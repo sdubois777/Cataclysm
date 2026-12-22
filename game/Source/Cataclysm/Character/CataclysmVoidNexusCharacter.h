@@ -23,11 +23,14 @@ struct FCataclysmOneCastsSweeps;
  * marked on the floor first: Smash near it, the Black Shot further away, and Erase, which leaves a slice of the room
  * burning. Every 30 seconds it Devours: it drags everything in, and whoever is on no lit seal (`ACataclysmNexusSeal`) is
  * hit. It roars at 60% of its health and at a quarter, and from the second Erase marks two slices. The figures and their
- * reasons are `FCataclysmVoidNexusFight`'s. Its voidlings are not built yet.
+ * reasons are `FCataclysmVoidNexusFight`'s.
  *
- * ONLY A PRACTICE FIGHT RAISES IT TODAY (`Cataclysm.PracticeBoss Void <tier>`,
- * `ACataclysmDungeonGameMode::CataclysmBossClassHere`). A campaign can draw the Void from tier 4, and there the
- * Gatekeeper stands in its room until this fight is whole.
+ * FROM 60% OF ITS HEALTH A VOIDLING CLIMBS OUT OF EACH DARK SEAL when a Devour has hit, and runs at the player. It clings,
+ * as on any Void floor (`ACataclysmDungeonGameMode::StepVoidParasite`), until the player steps on a lit seal. When the
+ * Nexus dies its voidlings die with it, those that cling come off, and none of them pays anything.
+ *
+ * IT IS THE BOSS OF THE VOID'S ARENA (`ACataclysmDungeonGameMode::CataclysmBossClassFor`), in a campaign and in a practice
+ * fight (`Cataclysm.PracticeBoss Void <tier>`).
  */
 UCLASS()
 class CATACLYSM_API ACataclysmVoidNexusCharacter : public ACataclysmGatekeeperCharacter
@@ -65,14 +68,27 @@ public:
 	virtual float DesignedSecondsBetweenAttacks() const override { return FCataclysmVoidNexusFight::SecondsBetweenAttacks; }
 	virtual float PhaseChangeLengthSeconds() const override { return FCataclysmVoidNexusFight::RoarSeconds; }
 
-	/** How long its fight has run, in seconds; below nought until the player's first action. */
+	/** How long its fight has run, in seconds, before a load and since; below nought until the player's first action. */
 	float FightSeconds() const;
+
+	/** What a save keeps of its fight: its seconds, below nought before it begins, and the dark seals, the longest dark first. */
+	void FightToSave(float& OutSeconds, TArray<int32>& OutDarkSeals) const;
+
+	/**
+	 * Puts a saved fight back: the dark seals at once, and the clock from the player's first action on, from
+	 * `FCataclysmVoidNexusFight::ResumeAt`. Its wedges, its marks and its shots are not saved, and an Erase that was due or
+	 * marked is let go by. Nothing when `Seconds` is below nought: no fight had begun.
+	 */
+	void GoOnFromASave(float Seconds, const TArray<int32>& Dark);
 
 	/** Whether an Erase has fallen due that it has not begun. */
 	bool IsEraseDue() const;
 
 	/** Whether an Erase marks two wedges now: it is past the last of its health's marks. */
 	bool ErasesTwice() const { return CurrentPhase() > PhaseHealthFractions.Num(); }
+
+	/** Whether a Devour raises voidlings now: it is past the first of its health's marks. */
+	bool RaisesVoidlings() const { return CurrentPhase() > 1; }
 
 	/** The wedges burning now. */
 	TArray<ACataclysmGroundZone*> BurningWedges() const;
@@ -230,7 +246,7 @@ private:
 
 	/**
 	 * One frame of its drawing things in: every living player at the pull's speed, or while a Devour drags every living
-	 * body in the room at the drag's. Nobody who stands on a lit seal.
+	 * body in the room at the drag's. Nobody who stands on a lit seal, and nobody immune to crowd control.
 	 */
 	void DrawThemIn(float DeltaSeconds);
 
@@ -246,8 +262,20 @@ private:
 	/** What its clock asks of Devour this frame: the seals' warning, the floor's mark, the clip, and the hit. */
 	void StepDevour();
 
-	/** Hits everything hostile that is on no lit seal, and puts out the seal the player used. */
+	/** Hits everything hostile that is on no lit seal, puts out the seal the player used, and raises its voidlings. */
 	void LandTheDevour();
+
+	/**
+	 * One voidling out of the middle of each dark seal, climbing. JUDGEMENT: it climbs as the Death arena's Risen do, 1.5
+	 * seconds, and that is its warning.
+	 */
+	void RaiseTheVoidlings();
+
+	/** The voidlings that cling to a player on a lit seal come off. */
+	void LetALitSealTakeThemOff();
+
+	/** The dungeon its room is a floor of, which raises voidlings and counts those that cling. Null in a room alone. */
+	class ACataclysmDungeonGameMode* Dungeon() const;
 
 	/** The roar it held back while an attack of its own was marked, in what is left of its phase change. */
 	void PlayTheRoarItHeldBack();
@@ -272,6 +300,9 @@ private:
 
 	/** How many of the Erases fallen due (`FCataclysmVoidNexusFight::ErasesDueBy`) it has begun or let go by. */
 	int32 ErasesBegun = 0;
+
+	/** How long the fight had run when it was saved, or nought for one that no load put back. */
+	float SecondsBeforeTheLoad = 0.0f;
 
 	/** Which way each wedge of the Erase being marked points, held to the blow: it burns the ground that was marked. */
 	TArray<FVector> MarkedFacings;

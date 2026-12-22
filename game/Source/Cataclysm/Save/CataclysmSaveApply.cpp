@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -420,6 +421,46 @@ bool FCataclysmSaveApply::PlacementInto(
 	return VitalsInto(Character, Saved.Health, Saved.Mana, Saved.EnergyShield);
 }
 
+int32 FCataclysmSaveApply::PlacesOutOfTheRock(const ACataclysmDungeonFloor& Floor, FCataclysmSavedFloor& Saved)
+{
+	int32 Moved = 0;
+	const auto Out = [&Floor, &Moved](FVector& Where)
+	{
+		const FVector To = Floor.OutOfTheRock(Where);
+		Moved += To.Equals(Where) ? 0 : 1;
+		Where = To;
+	};
+	for (FCataclysmSavedCreature& Creature : Saved.Creatures)
+	{
+		Out(Creature.Location);
+	}
+	for (FCataclysmSavedMinion& Minion : Saved.Minions)
+	{
+		Out(Minion.Location);
+	}
+	for (FCataclysmSavedGroundItem& Drop : Saved.GroundItems)
+	{
+		Out(Drop.Location);
+	}
+	for (FVector& Carcass : Saved.RuleState.CarrionCarcasses)
+	{
+		Out(Carcass);
+	}
+	for (FCataclysmSavedPandoraWaves& Waves : Saved.RuleState.PandoraWaves)
+	{
+		Out(Waves.At);
+	}
+	if (Saved.RuleState.bCorruptedStalkerStanding)
+	{
+		Out(Saved.RuleState.CorruptedStalkerLocation);
+	}
+	if (Saved.RuleState.bConsumptionDoubleStanding)
+	{
+		Out(Saved.RuleState.ConsumptionDoubleLocation);
+	}
+	return Moved;
+}
+
 FCataclysmFloorRestored FCataclysmSaveApply::DungeonFloorInto(
 	ACataclysmDungeonGameMode& Dungeon, const FCataclysmSavedFloor& Saved)
 {
@@ -667,6 +708,8 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	}
 
 	Minion->bSkillTrapUnreserved = Saved.bSkillTrapUnreserved;
+	Minion->MadeRoomMorePercent = Saved.MadeRoomMorePercent;
+	Minion->bIsATrapCopy = Saved.bIsATrapCopy;
 	Minion->bSkillTrapCastsItsOwnRow = Saved.bSkillTrapCastsItsOwnRow;
 	if (bOwnRowFound)
 	{
@@ -686,6 +729,10 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	Minion->SkillTrapSlot = Saved.SkillTrapSlot;
 	if (Saved.SkillTrapSlot != ECataclysmAbilitySlot::None)
 	{
+		// HOW OFTEN IT HAS GONE OFF BEFORE ITS ARMING BELOW, so one saved in its 3 seconds after a trigger still waits them
+		// out, and what Reinforced Housing holds on it, whose Fervour is in the extra reserve put back with every minion's.
+		Minion->SkillTrapTriggersMade = Saved.SkillTrapTriggersMade;
+		Minion->bReinforcedHousingHeld = Saved.bReinforcedHousingHeld;
 		if (Saved.bSkillTrapArmed)
 		{
 			// ARMED ALREADY, WITH NOTHING ANNOUNCED: `trap_armed` was raised when it armed, before the save.

@@ -7,7 +7,6 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
-#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -472,23 +471,15 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 			continue;
 		}
 		const FVector Stands = Enemy->GetActorLocation();
-		FVector Toward = Middle - Stands;
-		Toward.Z = 0.0;
-		const float Away = static_cast<float>(Toward.Size());
-		if (AnotherPullIsNearer(Stands) || UCataclysmSkillEffects::RefusesToBeMoved(Source, Enemy))
+		if (AnotherPullIsNearer(Stands)
+			|| !UCataclysmSkillEffects::DrawSteadily(Source, Enemy, Middle, EnemyPullPerSecond * StepSeconds))
 		{
 			continue;
 		}
 
-		// WITHIN A CENTIMETRE IS AT THE CENTRE, or rounding would have it moved and noted as moved on every frame.
-		if (Away > 1.0f)
+		// ONE WITHIN A CENTIMETRE OF THE CENTRE WAS NOT MOVED, and is not noted as displaced.
+		if (FVector::Dist2D(Stands, Middle) > 1.0)
 		{
-			// THE STEP IS SHORTENED BY RESISTANCE AND THEN HELD TO THE GAP, so a resisting enemy is drawn more slowly and
-			// nobody is drawn past the centre and out of the far side.
-			const float Step = FMath::Min(Away, UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(
-													Enemy, EnemyPullPerSecond * StepSeconds));
-			UCataclysmMovement::MoveWithoutSticking(Enemy, Toward / Away * Step);
-
 			// AND A HELD CREATURE'S OWN STEPS ARE MEASURED FROM WHERE IT NOW STANDS, as after every other displacement.
 			if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy))
 			{
@@ -687,6 +678,15 @@ void ACataclysmGroundZone::Sweep()
 	// below, and by only one half of it: `bDamage` is the damage and `bEffects` is everything else.
 	const auto Reach = [&](AActor* Target, bool bDamage, bool bEffects)
 	{
+		// NOTHING FROM THE GROUND REACHES A CHARACTER NOTHING CAN TOUCH, neither its damage nor what it lays. The owner,
+		// 2026-12-21: "Burning ground no longer hurts you during any skill that says 'nothing can touch you'. Today it
+		// does, which is a fault." Asked here because a sweep deals its damage by `ApplyDirectDamage`, and it is
+		// `UCataclysmSkillEffects::ApplyHit` that asks it for every blow. A burn already on the character goes on.
+		if (UCataclysmSkillEffects::IsUntargetable(Target))
+		{
+			return;
+		}
+
 		// AREA AND OVER TIME BOTH. A zone catches whatever is standing in it
 		// rather than striking one target, so it cannot be evaded; and it is
 		// damage over time, which restarts an energy shield's refill wait. Issue

@@ -1507,8 +1507,9 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 			? TWeakObjectPtr<const AActor>(SkillTrap)
 			: TWeakObjectPtr<const AActor>(NamedCastBy);
 		const int32 BlowsTriggering = SkillTrap ? SkillTrap->SkillTrapTriggersMade : SpentTrap.Triggering;
-		TrapsPlayer->TrapDamageNamingTrap(SkillTags, AilmentTarget, TrapIncreases, TrapMore, BlowsTrap,
-										  BlowsTriggering);
+		// AND WHAT IT CARRIES FOR THE OLD TRAPS THAT MADE ROOM FOR IT (Overwhelming Presence, 2026-12-21).
+		TrapsPlayer->TrapDamageNamingTrap(SkillTags, AilmentTarget, TrapIncreases, TrapMore, BlowsTrap, BlowsTriggering,
+										  SkillTrap ? SkillTrap->MadeRoomMorePercent : SpentTrap.MadeRoomMorePercent);
 	}
 	// AND A BLOW OF A TRAP'S CAST ON THE ENEMY THAT SET THAT TRIGGER OFF (traps layer 4, ruled 2026-10-21, F4 to F7), of a
 	// trap standing or used up, a late blow included, and no other enemy the cast strikes: "Traps deal 100%-200%
@@ -1597,6 +1598,9 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// question by different routes and neither should be able to cancel the other.
 	FCataclysmHitDelivery Arrived = Delivery;
 	Arrived.bIsArea = Arrived.bIsArea || IsAreaDamage(SkillTags);
+
+	// AND THE SKILL'S TAGS THEMSELVES, for the critical strike roll. See the field.
+	Arrived.SkillTagsOfTheHit = SkillTags;
 
 	// AND WHETHER IT WAS STRUCK IN MELEE, read the same way and combined the
 	// same way. Issue #1032. `Type.Melee` is on both sides' skills already: six
@@ -1964,6 +1968,12 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	if (!Result->bEvaded && !Result->bRefusedByImmunityToAttacker)
 	{
 		FCataclysmWarFervour::GainOnDeviceHit(MachinesPlayer, GadgetsTags);
+		// AND THE PLAYER STRIKES WITH THEIR GADGET, for the Army of One (2026-12-21), as a machine's own blow has them do in
+		// `ACataclysmMinion::DeliverBlowTo`. Not for a trap's blow.
+		if (GadgetsPlayer && SkillGadget)
+		{
+			SkillGadget->StrikeWithItsPlayer(Result->Struck);
+		}
 	}
 	return bDealt ? Sent : 0.0f;
 }
@@ -2682,6 +2692,9 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 			Spec.AddDynamicAssetTag(ColourOnly);
 		}
 	}
+
+	// AND THE SKILL'S OWN TAGS, WHICH ONLY THE CRITICAL STRIKE ROLL READS. See `FCataclysmHitDelivery::SkillTagsOfTheHit`.
+	Spec.CapturedSourceTags.GetSpecTags().AppendTags(Delivery.SkillTagsOfTheHit);
 
 	// HOW THE HIT ARRIVED, as two more tags on the same spec. Added only when
 	// true, so an ordinary direct blow carries nothing extra.
@@ -5287,6 +5300,26 @@ bool UCataclysmSkillEffects::RefusesToBeMoved(const AActor* Instigator, const AA
 	return (Fixed && Fixed->NothingMovesIt())
 		|| CrowdControlRefusedByHealthCeiling(Instigator, Target)
 		|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Displacement"));
+}
+
+bool UCataclysmSkillEffects::DrawSteadily(const AActor* Puller, AActor* Target, const FVector& Centre, float StepCm)
+{
+	if (!IsValid(Target) || RefusesToBeMoved(Puller, Target))
+	{
+		return false;
+	}
+	FVector Toward = Centre - Target->GetActorLocation();
+	Toward.Z = 0.0;
+	const float Away = static_cast<float>(Toward.Size());
+
+	// WITHIN A CENTIMETRE IS AT THE CENTRE, or rounding would have it moved on every frame. THE STEP IS SHORTENED BY
+	// RESISTANCE AND THEN HELD TO THE GAP, so nobody is drawn past the centre and out of the far side.
+	if (Away > 1.0f)
+	{
+		const float Step = FMath::Min(Away, ShoveAfterCrowdControlResistance(Target, StepCm));
+		UCataclysmMovement::MoveWithoutSticking(Target, Toward / Away * Step);
+	}
+	return true;
 }
 
 bool UCataclysmSkillEffects::ApplyKnockback(AActor* Instigator, AActor* Target,

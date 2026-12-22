@@ -895,6 +895,14 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	TWeakObjectPtr<AActor> CastBy;
 
 	/**
+	 * The tags `ApplyHit` was handed, which it writes here for every hit. `ApplyTypedSpec` puts them on the effect as captured
+	 * source tags, and the critical strike roll reads them beside the effect's own, so a critical strike row scoped to a tag
+	 * the effect does not carry -- `Slot.Movement`, `Use.SpentFervour`, `Type.AOE.Persistent` -- counts. NOT AS ASSET TAGS:
+	 * those say what the hit is, and a skill's tags would answer questions about the hit that they do not know. 2026-12-22.
+	 */
+	FGameplayTagContainer SkillTagsOfTheHit;
+
+	/**
 	 * The tags of the skill this blow is a blow of, FOR A BLOW THAT NAMES NO SKILL OBJECT. ITS WRITERS: a buried weapon's
 	 * leap, whose throwing use ended long before it (`UCataclysmBuriedWeapon::LeapFromDying`, with its own `SkillTags`);
 	 * and a projectile whose firing skill has gone since it was fired, a trap's rack axe landing after the trap's one-use
@@ -3948,6 +3956,20 @@ public:
 	 * resistance makes it. IT ONLY ASKS. A pull that is really made tells an immune target that it refused one.
 	 */
 	static bool RefusesToBeMoved(const AActor* Instigator, const AActor* Target);
+
+	/**
+	 * One step of a STEADY PULL: `Target` is moved across the ground up to `StepCm` towards `Centre` and never past it.
+	 * EVERY STEADY PULL MAKES ITS STEP HERE, on a creature or on the player: ground that draws enemies, the wells of a Void
+	 * dungeon, the Death boss's Harvest and Reaping, and the Void Nexus. The project owner, 2026-12-22, of an immunity to
+	 * crowd control and the bosses' pulls: "Immunity stops them".
+	 *
+	 * AN IMMUNITY STOPS IT (`RefusesToBeMoved`) AND CROWD CONTROL RESISTANCE SHORTENS IT. Not halved by the
+	 * diminishing-distance rule, which would end it within seconds, and it spends none of that rule. Swept, so a wall holds
+	 * the target. A step of a centimetre or less is not made.
+	 *
+	 * @return whether `Target` lets itself be moved, true as well for one that already stands at the centre.
+	 */
+	static bool DrawSteadily(const AActor* Puller, AActor* Target, const FVector& Centre, float StepCm);
 
 	/** The imported status effect table, held for the game's life. Public as every other table's loader is. Issue #2969. */
 	static const UDataTable* LoadStatusEffectTable();

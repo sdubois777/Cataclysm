@@ -1281,7 +1281,7 @@ public:
 	 * the one due at `Duration`, so `Duration / SpinInterval` rounded down. Six for the three spinning Ultimates' 3 s at
 	 * 0.5 s for a character swinging at its weapon's own rate, so their cast is seven swings and a final hit where the
 	 * row states one. Nought for a strike that does not spin. Issue #3019: Pyroclasm's, Annihilator's and Bladestorm's
-	 * 57.14% a swing is the Ultimate's 400% over those seven, and the count must not depend on which of two timers due
+	 * the row's damage a swing is written for those seven, and the count must not depend on which of two timers due
 	 * together runs first.
 	 *
 	 * MORE ATTACK SPEED, MORE SWINGS, since 2026-12-14 (attack speed's intervals, ruled 2026-12-13 and 2026-12-14): the
@@ -4642,6 +4642,10 @@ public:
 								 const FGameplayAbilityActivationInfo ActivationInfo,
 								 const FGameplayEventData* TriggerEventData) override;
 
+	/** A circling flicker and a stay inside an enemy start their cooldown at their end. The owner, 2026-12-21. */
+	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) const override;
+
 	/**
 	 * Stops a walk or a flicker that is still under way, however the skill
 	 * ended. Ruled 2026-10-08: an interrupted move stops where it is, and does
@@ -5396,10 +5400,41 @@ public:
 	/** Whether this skill has its character sunk right now. Read by tests and by `IsSinking`. */
 	bool IsSunk() const { return bSunk; }
 
-	/** Whether `Who` is sunk by a held leap right now: it takes no step and uses no other skill. */
+	/**
+	 * Whether `Who` is sunk by a held leap, or inside an enemy (`StepInside`), right now: it takes no step and uses no
+	 * other skill.
+	 */
 	static bool IsSinking(const AActor* Who);
 
-	/** The key came up: a sunk character bursts out. Nothing for every other movement skill. */
+	/**
+	 * UNDER ITS SKIN, `Mode=Inside` (2026-12-22, the owner's choice of 2026-12-21): "You step inside an enemy up to 10
+	 * m away, a boss too, and nothing can touch you there. The others crowd around it to get at you. Then you cut your
+	 * way out through its back."
+	 *
+	 * - The use is paid at the press; its cooldown starts when the character comes out, however it comes out.
+	 * - Inside, the character is hidden and untargetable as a sunk one is, goes where the enemy goes, takes no step and
+	 *   uses no other skill. Its body lets others pass, so the enemy still walks and the others reach it.
+	 * - It comes out when the key is let go, when `Duration` is up, or when the enemy dies or is gone: behind the
+	 *   enemy, where Shadow Step puts its user (`UCataclysmMovement::PlaceBehind`).
+	 * - THEN THE BLOWS: the enemy takes `MinDamagePercent` rising to `MaxDamagePercent` over `Duration`, always as a
+	 *   blow from behind, and every other enemy within `Radius` of it the row's own Damage Percent.
+	 * - A use no key made (a triggered skill) comes out at once, since nothing can let go of its key.
+	 */
+	bool IsInside() const { return bInside; }
+
+	/** The enemy it is inside, or null. */
+	AActor* InsideOf() const { return HostOfTheStay.Get(); }
+
+	/** The character comes out and strikes. Public so a test lets go of the key by calling it. */
+	void ComeOut();
+
+	/** The last coming out's blow on the enemy it was inside, in percent of weapon damage. Nought for one that died. */
+	float HostPercentDealt = 0.0f;
+
+	/** Whether this skill goes to an enemy (`Mode=Inside`, or `SwapsWithEnemy=1`) and `Self` has none it may go to. */
+	bool HasNoEnemyToGoTo(AActor* Self, const FCataclysmSkillShapeParams& Now) const;
+
+	/** The key came up: a sunk character bursts out, one inside an enemy comes out. Nothing for every other move. */
 	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle,
 							   const FGameplayAbilityActorInfo* ActorInfo,
 							   const FGameplayAbilityActivationInfo ActivationInfo) override;
@@ -5443,16 +5478,13 @@ public:
 	 * and a fight with three enemies is meant to see each of them four times
 	 * rather than to stop after three.
 	 *
-	 * THE LIST IS FIXED WHEN THE SKILL GOES UP AND IS NOT RE-SEARCHED. "Every
-	 * enemy within 10 meters" is read at the moment of casting; a creature that
-	 * wanders into range afterwards was not one of them. It also stops the skill
-	 * chasing a fleeing enemy across the level, because each arrival moves the
-	 * caster and a fresh search would be centred somewhere new every time.
+	 * THE LIST IS FIXED WHEN THE SKILL GOES UP and searched again only once nobody in it is left to strike. That stops the
+	 * skill chasing a fleeing enemy across the level, because each arrival moves the caster and a fresh search at every
+	 * one would be centred somewhere new every time.
 	 *
-	 * ANYTHING THAT DIED OR LEFT IS SKIPPED, and a circuit with nothing left in
-	 * it stops moving the caster while the skill runs out its duration. The
-	 * untargetability is the other half of what the row pays for, so ending
-	 * early would take that away as well.
+	 * ANYTHING THAT DIED OR LEFT IS SKIPPED. With a circuit spent, a fresh one is gathered round where the caster stands:
+	 * Danse Macabre since N10, and every flicker since the owner's answer of 2026-12-21. With nobody there either the
+	 * caster stands where it is, still untouchable, and its other skills may be used again: `bNobodyLeftToStrike`.
 	 *
 	 * Public so a test can drive it without a world that ticks.
 	 */
@@ -5540,7 +5572,22 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 DeathsDuringTheFlicker = 0;
 
-	/** How many fresh circles a flicker lengthened by deaths has gathered since its first. Read by tests. N10. */
+	/**
+	 * Whether this flicker's last arrival found nobody to strike. The owner, 2026-12-21: "When Everywhere at Once or Danse
+	 * Macabre has no enemy left in reach, you can use your other skills again, and the first one you use ends it." While it
+	 * is set the run keeps no other skill waiting; an enemy that comes within reach before one is used is struck, and the
+	 * others wait again.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	bool bNobodyLeftToStrike = false;
+
+	/**
+	 * End every flicker of `User` that has nobody left to strike, and its untouchability with it. Called where a press of
+	 * another skill or of the basic attack begins a use (`UCataclysmSkillTemplate::CommitAndBegin`).
+	 */
+	static void EndFlickersWithNobodyLeft(UCataclysmAbilitySystemComponent* User);
+
+	/** How many fresh circles a flicker has gathered since its first. Read by tests. N10. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 FreshCirclesGathered = 0;
 
@@ -5841,10 +5888,16 @@ private:
 	void FinishFlicker();
 
 	/**
-	 * Whether this is a flicker its deaths lengthen: `Mode=Flicker; ScalingSource=Kill` and a `DurationPer` above
-	 * nought. Issue #2885, N10, Danse Macabre. Such a flicker gathers a fresh circle when its last has fallen.
+	 * Set `bNobodyLeftToStrike`, and when that changes let the player's other skills go, or keep them waiting again. Only a
+	 * player's press keeps anybody waiting (`UCataclysmSkillTemplate::CommitAndBegin`), so for any other use only the flag.
 	 */
-	bool LengthensWithDeaths() const;
+	void NoteNobodyLeftToStrike(bool bNobody);
+
+	/** Set by `ApplyCooldown` when it put this use's cooldown off to its end; `EndAbility` starts it. */
+	mutable bool bCooldownWaitsForTheEnd = false;
+
+	/** Set while `EndAbility` starts the put-off cooldown, so `ApplyCooldown` starts it rather than waiting. */
+	mutable bool bStartingTheCooldownAtTheEnd = false;
 
 	/**
 	 * Gather a fresh circuit of every living enemy within the move's range of `Around`, nearest first, and start it from
@@ -6281,8 +6334,45 @@ private:
 	/** The press of a held leap: hide the character, make it untargetable, and wait for the key or the seconds. */
 	void BeginTheSink();
 
-	/** Bring the sunk character back into sight and take back the untargetable the sink added, and only that. */
+	/** Hide the character and give it one loose untargetable tag of this skill's own, for the sink and for the stay. */
+	void HideUntouchable();
+
+	/** Bring the character back into sight and take back the untargetable `HideUntouchable` added, and only that. */
 	void RiseFromTheSink();
+
+	/**
+	 * The enemies a skill that goes to one may choose, the nearest to the aim first: within the skill's range, in
+	 * sight, and neither untargetable (a diving Diver, a split Psyker) nor a floor's object rather than a creature (a
+	 * portal, a siege standard). `bToBeMoved` leaves out the ones that may not be moved: a boss, and one immune to
+	 * displacement.
+	 */
+	TArray<AActor*> EnemiesNearestTheAim(AActor* Self, bool bToBeMoved) const;
+
+	/** Goes into `Host`. See `IsInside`. */
+	void StepInside(AActor* Host);
+
+	/** Keeps the character where the enemy it is inside stands, and brings it out when that enemy is dead or gone. */
+	void FollowTheHost();
+
+	/** Ends the stay without a blow: behind the enemy, in sight, touchable and solid again. */
+	void LeaveTheHost();
+
+	/** Inside `HostOfTheStay`, from the press until it comes out. */
+	bool bInside = false;
+	TWeakObjectPtr<AActor> HostOfTheStay;
+
+	/** Where the enemy last stood, where the character went in from, and when. */
+	FVector HostStoodAt = FVector::ZeroVector;
+	FVector WentInFrom = FVector::ZeroVector;
+	double WentInAtSeconds = 0.0;
+
+	/** How the character's body met others before it went in, put back as it comes out. */
+	TEnumAsByte<ECollisionResponse> BodyMetPawnsWith = ECR_Block;
+
+	/** Brings it out when `Duration` is up, and follows the enemy until then. */
+	FTimerHandle StayTimer;
+	FTimerHandle FollowTimer;
+	static constexpr float FollowEverySeconds = 0.02f;
 
 	/**
 	 * Whether this use was paid for, so its end is a movement skill's end: set once `CommitAndBegin` succeeds in
@@ -6940,25 +7030,44 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Skill")
 	ACataclysmMinion* DeployOne(const FString& InTypeName);
 
-	/** What one machine of this skill reserves for the caster now: the row's figure, levelled and reduced. Issue #2802. */
+	/**
+	 * What one machine of this skill reserves for the caster now: the row's figure, levelled and reduced. Issue #2802. One
+	 * GADGET of the set, and one of the set's first kind where it holds none: the figure the skill's pop-up names.
+	 */
 	float FervourReserveOfOne() const;
 
 	/**
 	 * What one machine of the minion type `TypeName` reserves for `Self` now: the row's `TrapFervourReserve` for a
-	 * trap when the row states one, and its `FervourReserve` otherwise, levelled and reduced as `FervourReserveOfOne`
-	 * is. The Saboteur rework's slice (a), approved 2026-12-02, for Iron Fortress's two kinds.
+	 * trap when the row states one, and its `FervourReserve` otherwise, levelled and reduced. The Saboteur rework's slice
+	 * (a), approved 2026-12-02, for Iron Fortress's two kinds. REDUCED BY THE ROWS THAT NAME THE MACHINE since 2026-12-21:
+	 * asked with the skill's tags and `ACataclysmMinion::TagsOfType` of the kind, so a row naming `Type.Gadget` reaches a
+	 * Bolt Turret as it reaches a gadget an enchantment makes, and one naming `Type.Trap` reaches a trap alone.
 	 */
 	float FervourReserveOfKind(const AActor* Self, const FString& TypeName) const;
 
-	/** What the whole set one use places reserves for `Self`: each kind's count times `FervourReserveOfKind`. */
+	/**
+	 * What the whole set one use places reserves for `Self`: each kind's count times `FervourReserveOfKind`. NO MORE TRAPS
+	 * THAN MAY STAND while Precision Placement's limit is held (`trap_most_active`): each trap of the set takes the one
+	 * before it away, so the set holds one trap's reserve in the end (a judgement of 2026-12-21).
+	 */
 	float FervourReserveOfSet(const AActor* Self) const;
+
+	/** How many machines of the set are traps: Iron Fortress's three spike traps. */
+	int32 TrapsInTheSet() const;
+
+	/**
+	 * What the traps of the set being placed deal more, in per cent, because the oldest standing traps made room for the
+	 * whole set: Overwhelming Presence, 2026-12-21. Held while `ActivateAbility` places the set and nought otherwise.
+	 */
+	float TrapsOfThisSetMorePercent = 0.0f;
 
 	/**
 	 * Whether any machine this skill places is a gadget (`ACataclysmMinion::TypeIsAGadget`). A use that cannot fit its
 	 * whole set's reserve then moves every gadget the caster commands to the aimed point instead, at the use's cost and
-	 * cooldown (V5g, ruled G3). A set of traps alone is refused as before, and traps never move.
+	 * cooldown (V5g, ruled G3). A set of traps alone is refused as before, and traps never move. Read too by
+	 * `UCataclysmAbilitySystemComponent::MayBeginBesideAnother`, for Field Engineer (2026-12-21).
 	 */
-	bool PlacesAGadget() const;
+	virtual bool PlacesAGadget() const override;
 
 	/** How many gadgets the last use moved instead of placing anything. Read by tests. */
 	int32 GadgetsMovedForWantOfRoom = 0;

@@ -1550,10 +1550,33 @@ public:
 
 	/**
 	 * Where a save records this creature as standing (`FCataclysmSaveGather::CreatureFrom`): where it is, unless it is
-	 * part-way into a movement a load does not resume. A Risen climbing out of its grave is saved where it will stand, so
-	 * it loads standing (slice 3c of the Death boss, G7).
+	 * part-way into a movement a load does not resume. One climbing out of the ground is saved where it will stand, so it
+	 * loads standing (slice 3c of the Death boss, G7).
 	 */
-	virtual FVector LocationToSave() const { return GetActorLocation(); }
+	FVector LocationToSave() const;
+
+	/**
+	 * CLIMB OUT OF THE GROUND: put it `FCataclysmOpenGrave::ClimbDepthCm` below `StandingZ` with its walking switched off,
+	 * to rise to `StandingZ` over `FCataclysmOpenGrave::ClimbSeconds`. It does nothing hostile meanwhile and can be struck
+	 * throughout. THE DEATH ARENA'S RISEN DO, from their graves (slice 3c of the Death boss, G6), and since 2026-12-22 THE
+	 * VOID NEXUS'S VOIDLINGS, from its dark seals: one climb, so a player reads both the same way.
+	 */
+	void BeginTheClimb(double StandingZ);
+
+	/** Steps the climb by `Seconds`: raised to its depth at that point, and ended when it is done. Its `Tick` calls it. */
+	void StepTheClimb(float Seconds);
+
+	/**
+	 * Ends the climb now: at its standing height, walking again unless it is dead. The Death boss's Harvest calls it when
+	 * it draws a climbing Risen (G9), and a test may.
+	 */
+	void EndTheClimb();
+
+	/** Whether it is still climbing out of the ground. */
+	bool IsClimbing() const { return bClimbing; }
+
+	/** Seconds since its climb began. */
+	float ClimbedSeconds() const { return ClimbSeconds; }
 
 	/**
 	 * A creature the floor made its medic starts nothing hostile.
@@ -1577,8 +1600,9 @@ public:
 		// long as the player stays away, so a modifier aura or charge of its own would be a second attack. Issue #2740.
 		// AND A CATACLYSM ARENA'S BOSS THAT IS STILL WAITING FOR THE PLAYER'S FIRST ACTION, which also pauses its modifier
 		// rows (`bWaitsForThePlayersFirstAction`).
+		// AND ONE CLIMBING OUT OF THE GROUND (`BeginTheClimb`), until it stands.
 		return bHealsAlliesForTheFloorRule || bGuidesThePlayerForTheFloorRule || bIsPlaguebearer || bIsAnEchoOfThePast
-			|| bWaitsForThePlayersFirstAction;
+			|| bWaitsForThePlayersFirstAction || bClimbing;
 	}
 
 	/**
@@ -3401,4 +3425,9 @@ private:
 	 */
 	bool SetChargeStepHeight(const FVector& From, float RemainingCm,
 							 float StepCm, FVector& Step) const;
+
+	/** The climb out of the ground (`BeginTheClimb`): whether one is under way, for how long, and where it will stand. */
+	bool bClimbing = false;
+	float ClimbSeconds = 0.0f;
+	double ClimbStandingZ = 0.0;
 };

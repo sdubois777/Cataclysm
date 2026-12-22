@@ -19,12 +19,14 @@ from __future__ import annotations
 
 import csv
 import pathlib
+import shutil
 import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_heavy_no_cooldown_2026_12_16 as heavy  # noqa: E402
+import apply_saboteur_tree_edit_2026_12_21 as tree_edit  # noqa: E402
 import reapply_saboteur_rework_workbook as rework  # noqa: E402
 
 DATA = REPO_ROOT / "game" / "Data"
@@ -33,10 +35,16 @@ DATA = REPO_ROOT / "game" / "Data"
 def test_the_repository_holds_the_rework(tmp_path):
     """The committed workbook and tree file are already written: a check finds nothing to do. Checked against the
     workbook with the Heavy script of 2026-12-16 taken out (`before_heavy_no_cooldown.py`), which repriced the two Heavy
-    traps this rework wrote, Gut Wire and Impaler."""
+    traps this rework wrote, Gut Wire and Impaler, and with the owner's tree edit of 2026-12-21 taken out of the workbook
+    and the tree files, which moved Tinkerer's threshold from 7 points to 6 and reworded nodes."""
     from before_heavy_no_cooldown import workbook
 
-    assert rework.apply(workbook(tmp_path), rework.DOCS, check_only=True)[-1] == (
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    for file in (heavy.WORKBOOK, *rework.DOCS.glob("*_Class_Tree_*.json")):
+        shutil.copyfile(file, docs / file.name)
+    tree_edit.take_out(docs / heavy.WORKBOOK.name, docs)
+    assert rework.apply(workbook(tmp_path, docs / heavy.WORKBOOK.name), docs, check_only=True)[-1] == (
         "everything is already written; nothing written")
 
 
@@ -110,8 +118,9 @@ def test_the_generated_passive_rows_carry_the_rework():
                 for row in rows if row["Node"] == rework.THIN_AIR}
     assert thin_air == {("evasion", "flat", 15.0, "while_moving"),
                         ("cannot_be_targeted_beyond_metres_while_moving", "flat", 10.0, "")}
+    # SIX POINTS SINCE THE OWNER'S TREE EDIT OF 2026-12-21, seven as this rework wrote it.
     tinkerer = [(row["Stat"], float(row["ValuePerPoint"]), row["MinPoints"], row["PerPointFrom"])
-                for row in rows if row["Node"] == rework.TINKERER and row["MinPoints"] == "7"]
-    assert tinkerer == [("minion_health", 8.0, "7", "7")]
+                for row in rows if row["Node"] == rework.TINKERER and row["MinPoints"] != "0"]
+    assert tinkerer == [("minion_health", 8.0, "6", "6")]
     assert [row["ActionEvent"] for row in rows if row["Node"] == rework.OATH and row["Option"] == "2"] == [
         "gadget_destroyed"]

@@ -1182,7 +1182,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		// SLICE DS3.
 		{TEXT("Sword"), ESlot::Support, TEXT("Cold Blood"), EShape::SelfBuff, 0.0f, 0.0f, -1.0f, TEXT(""), 0.0f, TEXT(""),
 		 false, 0.0f},
-		{TEXT("Sword"), ESlot::Ultimate, TEXT("Danse Macabre"), EShape::Movement, 0.0f, 10.0f, 30.0f, TEXT(""), 0.0f,
+		{TEXT("Sword"), ESlot::Ultimate, TEXT("Danse Macabre"), EShape::Movement, 0.0f, 10.0f, 140.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f},
 		{TEXT("Sword"), ESlot::Special, TEXT("Death Warrant"), EShape::Debuff, 1.5f, 15.0f, -1.0f, TEXT("Cripple"), 30.0f,
 		 TEXT(""), false, 0.0f},
@@ -1196,7 +1196,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 TEXT("Necrosis"), false, 0.0f},
 		{TEXT("Whip"), ESlot::Ultimate, TEXT("Last Toll"), EShape::Strike, 12.0f, 0.0f, 350.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f},
-		{TEXT("Spear"), ESlot::Ultimate, TEXT("Pale Rider"), EShape::Movement, 2.5f, 14.0f, 300.0f, TEXT("Cripple"), 50.0f,
+		{TEXT("Spear"), ESlot::Ultimate, TEXT("Pale Rider"), EShape::Movement, 2.5f, 14.0f, 675.0f, TEXT("Cripple"), 50.0f,
 		 TEXT(""), false, 0.0f},
 		// SLICE DS4.
 		{TEXT("Sword"), ESlot::Heavy, TEXT("Mercy Stroke"), EShape::Strike, 2.5f, 0.0f, 348.0f, TEXT(""), 0.0f, TEXT(""),
@@ -3712,15 +3712,15 @@ bool FCataclysmDeathSkillsFlickerLengthenedByDeathsTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsFlickerGathersAFreshCircleTest,
-	"Cataclysm.DeathSkills.AFlickerItsDeathsLengthenGathersAFreshCircleOnceItsFirstHasFallen",
+	"Cataclysm.DeathSkills.AFlickerGathersAFreshCircleOnceItsFirstHasFallen",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * N10's "re-gathering its circle" (`UCataclysmMovementSkill::FlickerOnce`, `GatherAFreshCircle`): a flicker its deaths
- * lengthen arrives at the one creature within its 10 m, 3 m along +X, which then dies; a second creature comes within
- * reach afterwards, 6 m from where the dancer stands, and the next arrival gathers a fresh circle and strikes it. THE
- * CONTROL, 100 m along +Y: a flicker stating none of the keys keeps the circle it gathered at the cast, and the next
- * arrival, finding nobody standing in it, goes nowhere and strikes the newcomer not at all.
+ * lengthen, and one they do not, arrives at the one creature within its 10 m, 3 m along +X, which then dies; a second creature comes within
+ * reach afterwards, 6 m from where the dancer stands, and the next arrival gathers a fresh circle and strikes it. The
+ * second flicker, 100 m along +Y, states none of the lengthening keys: until the owner's answer of 2026-12-21 it kept the
+ * circle it gathered at the cast. THE CONTROL: with nobody within its 10 m it arrives nowhere.
  */
 bool FCataclysmDeathSkillsFlickerGathersAFreshCircleTest::RunTest(const FString&)
 {
@@ -3754,27 +3754,27 @@ bool FCataclysmDeathSkillsFlickerGathersAFreshCircleTest::RunTest(const FString&
 	TestEqual(TEXT("and arrived"), Dance->Arrivals, 2);
 	TestTrue(TEXT("at the newcomer, 6 m from where the dancer stood, and struck it"), DeathSkillHealthLost(Second) > 0.0f);
 
-	// THE CONTROL: a flicker stating none of the keys.
+	// A FLICKER STATING NONE OF THE LENGTHENING KEYS.
 	FDeathSkillFighter Plain(World, FVector(0.0f, 100.0f * DeathSkillMetre, 0.0f));
 	FDeathSkillCreature PlainFirst(World, FVector(3.0f * DeathSkillMetre, 100.0f * DeathSkillMetre, 0.0f),
 								   ECataclysmTeam::Monsters);
 	UCataclysmMovementSkill* PlainDance = GrantDeathSkill<UCataclysmMovementSkill>(
 		Plain.AbilitySystem, Plain.Actor, ECataclysmAbilitySlot::Movement,
-		TEXT("Mode=Flicker; Range=10; Duration=4; Interval=0.33"), TEXT("A flicker that keeps its circle"));
-	if (!TestNotNull(TEXT("set-up: the control flicker is granted"), PlainDance)
-		|| !TestTrue(TEXT("set-up: the control flicker begins"), ActivateDeathSkill(Plain.AbilitySystem, PlainDance))
+		TEXT("Mode=Flicker; Range=10; Duration=4; Interval=0.33"), TEXT("A plain flicker that moves on"));
+	if (!TestNotNull(TEXT("set-up: the plain flicker is granted"), PlainDance)
+		|| !TestTrue(TEXT("set-up: the plain flicker begins"), ActivateDeathSkill(Plain.AbilitySystem, PlainDance))
 		|| !TestEqual(TEXT("set-up: its first arrival"), PlainDance->Arrivals, 1))
 	{
 		return false;
 	}
 	DeathSkillKillCreature(PlainFirst);
+	PlainDance->FlickerOnce();
+	TestEqual(TEXT("control: with nobody in reach it makes no arrival"), PlainDance->Arrivals, 1);
 	FDeathSkillCreature PlainSecond(World, FVector(3.0f * DeathSkillMetre, 106.0f * DeathSkillMetre, 0.0f),
 									ECataclysmTeam::Monsters);
 	PlainDance->FlickerOnce();
-	TestEqual(TEXT("control: it gathers no fresh circle"), PlainDance->FreshCirclesGathered, 0);
-	TestEqual(TEXT("control: and makes no arrival"), PlainDance->Arrivals, 1);
-	TestEqual(TEXT("control: so the newcomer is untouched"), DeathSkillHealthLost(PlainSecond), 0.0f,
-			  DeathSkillAllowance);
+	TestEqual(TEXT("**the plain flicker goes on to the newcomer too**"), PlainDance->Arrivals, 2);
+	TestTrue(TEXT("and strikes it"), DeathSkillHealthLost(PlainSecond) > 0.0f);
 	return true;
 }
 

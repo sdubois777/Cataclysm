@@ -13,7 +13,7 @@ AND A WORKBOOK WITHOUT THE EDIT. The War vows scripts' own checks (`test_war_vow
 `test_war_vows_v2b_scripts.py`) run their scripts on the workbook, and the scripts refuse a capstone option holding rows
 they did not write. Since the edit was written into the real workbook (2026-12-21) they read `workbook()`, a copy with
 only this edit and those of the same day that came after it, the Berserker's, the Ravager's, the Singularity's, the
-Necromancer's and the Masochist's, taken out, made once a run.
+Necromancer's, the Masochist's and the Saboteur's, taken out, made once a run.
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ import apply_bulwark_tree_edit_2026_12_21 as sentences  # noqa: E402
 import apply_masochist_tree_edit_2026_12_21 as masochist_tree_edit  # noqa: E402
 import apply_necromancer_tree_edit_2026_12_21 as necromancer_tree_edit  # noqa: E402
 import apply_ravager_tree_edit_2026_12_21 as ravager_tree_edit  # noqa: E402
+import apply_saboteur_tree_edit_2026_12_21 as saboteur_tree_edit  # noqa: E402
 import reapply_bulwark_tree_edit_workbook as edit  # noqa: E402
 import reapply_singularity_tree_workbook as singularity_tree  # noqa: E402
 
@@ -45,14 +46,15 @@ REPLACED_NODES = frozenset(node.key for node in edit.NODES)
 
 @functools.lru_cache(maxsize=1)
 def workbook() -> pathlib.Path:
-    """A copy of the real workbook, with every class tree file beside it, this edit and the five after it, the
-    Berserker's, the Ravager's, the four nodes the Singularity's tree rewrote, the Necromancer's and the Masochist's, taken
-    out. Made once a run."""
+    """A copy of the real workbook, with every class tree file beside it, this edit and the six after it, the
+    Berserker's, the Ravager's, the four nodes the Singularity's tree rewrote, the Necromancer's, the Masochist's and the
+    Saboteur's, taken out. Made once a run."""
     docs = REPO_ROOT / "docs"
     folder = pathlib.Path(tempfile.mkdtemp(prefix="without_bulwark_tree_edit_"))
     shutil.copyfile(docs / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in docs.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
+    saboteur_tree_edit.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     masochist_tree_edit.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     necromancer_tree_edit.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     singularity_tree.take_out(folder / "All_Things_Cataclysm.xlsx")

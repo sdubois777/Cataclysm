@@ -4,6 +4,11 @@
 `trap_armed`, and Trail of Wire's `place_last_trap_again` on `movement_skill`. `tools/generate_datatables.py` gains
 the two actions and the event `trap_armed`, which names the wearer's own trap and so may carry no strike.
 
+THE OWNER'S SABOTEUR TREE EDIT OF 2026-12-21 replaced Trail of Wire's row by a copy of the last trap and removed
+`place_last_trap_again`, so the script runs here on a workbook without that edit, the generated table is held to the row
+that stands in its place, and the generator's rules for the removed action are gone with it. The rules of the action the
+edit wrote are held by `test_saboteur_tree_edit_scripts.py`.
+
 These tests hold the rulings' rows, that the workbook and the generated table hold them, that the script is idempotent
 and refuses what somebody wrote since; and each new generator rule, with its control. The game's half is
 `game/Source/Cataclysm/Tests/CataclysmWarVowsV4aTests.cpp`.
@@ -24,7 +29,15 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import generate_datatables as gen  # noqa: E402
 import reapply_war_vows_v4a_workbook as rows  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_bulwark_tree_edit  # noqa: E402
+import without_the_saboteur_tree_edit  # noqa: E402
+
+
+def _workbook() -> pathlib.Path:
+    """The real workbook with the owner's tree edits of 2026-12-21 taken out: the Saboteur's rewrote rows this script wrote,
+    and the script refuses a node or option holding rows it did not write."""
+    return without_the_bulwark_tree_edit.workbook()
 
 
 def _rows_of(node: str) -> tuple:
@@ -54,7 +67,7 @@ def test_trail_of_wire_places_the_last_trap_again_on_the_movement_skill():
 
 
 def test_the_workbook_holds_the_rows():
-    report = rows.apply(WORKBOOK, check_only=True)
+    report = rows.apply(_workbook(), check_only=True)
     assert report[-1] == "every row is already written; nothing written", report
 
 
@@ -65,9 +78,12 @@ def test_the_generated_csv_holds_the_rows():
     baited = written[("Saboteur_capstone_25", "1")]
     assert (baited["Action"], baited["ActionEvent"], float(baited["ValuePerPoint"]), float(baited["EventValue"]),
             baited["FractionOf"]) == ("taunt_enemies_near_trap", "trap_armed", 4.0, 8.0, "")
+    # TRAIL OF WIRE'S OWN ROW IS GONE, and the owner's Saboteur tree edit's stands there.
+    (old,) = _rows_of("Saboteur_capstone_50")
+    assert without_the_saboteur_tree_edit.replaced("Saboteur_capstone_50", 1, old)
     trail = written[("Saboteur_capstone_50", "1")]
     assert (trail["Action"], trail["ActionEvent"], float(trail["ValuePerPoint"]), trail["FractionOf"]) == (
-        "place_last_trap_again", "movement_skill", 100.0, "")
+        "copy_last_trap", "movement_skill", 4.0, "")
 
 
 # ---------------------------------------------------------------------------
@@ -76,7 +92,7 @@ def test_the_generated_csv_holds_the_rows():
 
 def _workbook_without_ours(tmp_path) -> pathlib.Path:
     copy = tmp_path / "workbook.xlsx"
-    shutil.copy(WORKBOOK, copy)
+    shutil.copy(_workbook(), copy)
     book = openpyxl.load_workbook(copy)
     sheet = book[rows.base.SHEET]
     header = [cell.value for cell in sheet[1]]
@@ -124,9 +140,6 @@ HEADERS = ["Node", "Stat", "Value Kind", "Value Per Point", "Required Tags", "Co
 BAITED = {"Node": "Saboteur_capstone_25", "Option": 1, "Value Per Point": 4, "Action": "taunt_enemies_near_trap",
           "Action Event": "trap_armed", "Event Value": 8}
 
-TRAIL = {"Node": "Saboteur_capstone_50", "Option": 1, "Value Per Point": 100, "Action": "place_last_trap_again",
-         "Action Event": "movement_skill"}
-
 
 def _read(tmp_path, cells: dict) -> list[dict]:
     book = openpyxl.Workbook()
@@ -160,26 +173,8 @@ def test_baited_beyond_thirty_seconds_is_refused(tmp_path):
         _read(tmp_path, {**BAITED, "Value Per Point": 31})
 
 
-def test_the_control_trail_of_wire_is_read_with_no_fraction(tmp_path):
-    (got,) = _read(tmp_path, TRAIL)
-    assert (got["Action"], got["ActionEvent"], got["ValuePerPoint"], got["FractionOf"]) == (
-        "place_last_trap_again", "movement_skill", 100.0, "")
-
-
-def test_trail_of_wire_with_a_value_other_than_100_is_refused(tmp_path):
-    with pytest.raises(gen.DataError, match="It is 100, always"):
-        _read(tmp_path, {**TRAIL, "Value Per Point": 50})
-
-
-def test_trail_of_wire_on_an_event_other_than_the_movement_skill_is_refused(tmp_path):
-    with pytest.raises(gen.DataError, match="It is ruled on movement_skill only"):
-        _read(tmp_path, {**TRAIL, "Action Event": "skill_use"})
-
-
 def test_the_names_are_the_generators():
     assert gen.TAUNT_NEAR_TRAP_ACTION == "taunt_enemies_near_trap"
-    assert gen.PLACE_LAST_TRAP_AGAIN_ACTION == "place_last_trap_again"
     assert gen.TAUNT_NEAR_TRAP_EVENTS == ("trap_armed",)
-    assert gen.PLACE_LAST_TRAP_AGAIN_EVENTS == ("movement_skill",)
     assert "trap_armed" in gen.action_events()
     assert "trap_armed" in gen.EVENTS_WHOSE_CHARACTER_CANNOT_BE_STRUCK

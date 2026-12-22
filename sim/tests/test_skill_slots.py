@@ -146,23 +146,43 @@ def test_the_designed_skills_already_state_weapon_damage_multipliers():
     same figure.
     """
     stated = stated_multipliers("War")
+    # AND FOUR ULTIMATES THAT KEEP THEIR USER FROM ATTACKING, which since
+    # 2026-12-22 state what each strike deals. Annihilator's 300% is its
+    # closing blow, which the next test reads.
     assert stated == {"Haymaker": 100.0, "Braced Guard": 200.0,
-                      "Annihilator": 300.0, "Skull Splitter": 500.0}
+                      "Annihilator": 150.0, "Skull Splitter": 500.0,
+                      "Bladestorm": 195.0, "Whirlwind of Steel": 200.0,
+                      "Worldbreaker": 675.0}
 
 
 def test_the_ultimate_band_is_the_two_designed_ultimates():
-    """Derived rather than picked. Annihilator states 300% and Skull Splitter
-    states 500%, so the band is exactly those two."""
+    """Derived rather than picked. Annihilator's closing blow states 300% and
+    Skull Splitter states 500%, so the band is exactly those two."""
     ultimate = ch.SKILL_SLOTS["Ultimate"]
     stated = stated_multipliers()
-    assert ultimate.lowest == stated["Annihilator"] == 300.0
+    with WEAPON_SKILLS.open(encoding="utf-8-sig") as handle:
+        [annihilator] = [row for row in csv.DictReader(handle)
+                         if row["SkillName"] == "Annihilator"]
+    assert "a closing blow of 300% weapon damage" in annihilator["SkillDescription"]
+    assert ultimate.lowest == 300.0
     assert ultimate.highest == stated["Skull Splitter"] == 500.0
+
+
+#: ONE BLOW FOR SEVERAL SECONDS OF THEIR USER'S TIME. The owner, 2026-12-21: an
+#: Ultimate that keeps its user from attacking deals 450% for every second it
+#: lasts. These three strike once, so the one blow holds all of it: 3 s, 1.5 s
+#: and 1.5 s. A band holds what a skill used in one attack's time deals.
+ONE_BLOW_FOR_SECONDS = {"The Whole Weight": 3.0, "Worldbreaker": 1.5,
+                        "Pale Rider": 1.5}
 
 
 def test_every_designed_multiplier_fits_inside_some_slots_band():
     """A stated figure outside every band would mean the bands are wrong."""
     bands = [(s.lowest, s.highest) for s in ch.SKILL_SLOTS.values()]
     for name, value in stated_multipliers().items():
+        if name in ONE_BLOW_FOR_SECONDS:
+            assert value == 450.0 * ONE_BLOW_FOR_SECONDS[name], name
+            continue
         assert any(low <= value <= high for low, high in bands), (
             f"{name} states {value}% and no slot's band contains it")
 

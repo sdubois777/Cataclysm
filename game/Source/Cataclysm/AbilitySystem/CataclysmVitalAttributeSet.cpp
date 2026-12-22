@@ -1355,11 +1355,19 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// same physical distance read from the other end; the stagger
 						// is the struck character's own, where `Hit.bFromStaggered`
 						// above is the attacker's.
+						//
+						// AND WITH THE TAGS OF THE SKILL THAT STRUCK, beside the effect's own, for everything a critical
+						// strike asks below. The effect says melee, ranged, spell, area and no more, so until 2026-12-22 a
+						// row scoped to any other tag of the skill gave nothing on a hit: Blade on Arrival
+						// (`Slot.Movement`) and Soul Shatter (`Use.SpentFervour`).
+						FGameplayTagContainer CriticalTags = AssetTags;
+						CriticalTags.AppendTags(Data.EffectSpec.CapturedSourceTags.GetSpecTags());
+
 						const UCataclysmAbilitySystemComponent* Asking =
 							Cast<const UCataclysmAbilitySystemComponent>(Attacker);
 						const float OwnCritChance = Asking
 							? Asking->StatForSkill(FName(TEXT("crit_chance")),
-												   AssetTags,
+												   CriticalTags,
 												   Offence->GetCritChance(),
 												   /*SkillHealthCostPercent=*/-1.0f,
 												   FCataclysmBlowContext(),
@@ -1386,7 +1394,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						const float Ceiling = Asking
 							? FMath::Clamp(Asking->StatAppliedTo(
 											  FName(UCataclysmCombatAttributeSet::MaxCritChanceStat),
-											  AssetTags, Offence->GetMaxCritChance()),
+											  CriticalTags, Offence->GetMaxCritChance()),
 										  0.0f, Offence->GetMaxCritChance())
 							: Offence->GetMaxCritChance();
 						// AND THE NAILS THE ATTACKER HAS DRIVEN INTO WHAT IT STRIKES, ADDED TO WHICHEVER CHANCE THE BLOW
@@ -1415,7 +1423,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// Kept on the hit, so the spending below leaves a held charge for a blow that needs it.
 						Hit.bCriticalByARowOfTheAttack = Asking
 							&& Asking->StatForSkill(FName(UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat),
-													AssetTags, 0.0f) > 0.0f;
+													CriticalTags, 0.0f) > 0.0f;
 						const bool bRaisedToTheCeiling =
 							Hit.bNextHitCriticalChargeHeld || Hit.bCriticalByARowOfTheAttack;
 						const bool bChargeIsCertain =
@@ -1442,7 +1450,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// row saying "Spell critical strikes deal 50%-100%
 						// increased damage" would be dropped in silence.
 						//
-						// THE SAME `Asking` AND THE SAME `AssetTags`, so the two
+						// THE SAME `Asking` AND THE SAME `CriticalTags`, so the two
 						// halves of one critical strike are read on identical
 						// terms. A tag that scopes the chance and not the
 						// multiplier would be the worse outcome of the two.
@@ -1454,7 +1462,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// is never given a character stat line.
 						Hit.CritMultiplier = Asking
 							? Asking->StatForSkill(FName(TEXT("crit_multiplier")),
-												   AssetTags,
+												   CriticalTags,
 												   Offence->GetCritMultiplier(),
 												   /*SkillHealthCostPercent=*/-1.0f,
 												   FCataclysmBlowContext(),
@@ -1469,7 +1477,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// a 2:1 ratio": every 2% of chance above 100, before the ceiling, adds 1% to the multiplier (the War
 						// trees' engine slice E3, 2026-11-27). The chance the blow keeps is still held to the ceiling above.
 						if (Asking
-							&& Asking->StatForSkill(FName(TEXT("crit_chance_past_cap_to_multiplier")), AssetTags, 0.0f)
+							&& Asking->StatForSkill(FName(TEXT("crit_chance_past_cap_to_multiplier")), CriticalTags, 0.0f)
 								   > 0.0f)
 						{
 							const float Past = (Stated >= 0.0f ? Stated : OwnCritChance) + FromNails - 100.0f;
@@ -1481,11 +1489,11 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// `UCataclysmDamageCalculation::Resolve` above nought, so a critical strike is still rolled,
 						// reported and heard by every on-crit row, ruled 2026-10-23 on Path of Exile's Elemental
 						// Overload. A MULTIPLIER ALREADY BELOW 100 STAYS BELOW IT: the Edict takes extra damage away
-						// and adds none. With the same `Asking` and `AssetTags` as the multiplier; a creature has no
+						// and adds none. With the same `Asking` and `CriticalTags` as the multiplier; a creature has no
 						// stat line and reads the fallback, nought, so no creature is held.
 						if (Asking
 							&& Asking->StatForSkill(
-								   FName(UCataclysmDamageCalculation::CriticalStrikesDealNoExtraDamageStat), AssetTags,
+								   FName(UCataclysmDamageCalculation::CriticalStrikesDealNoExtraDamageStat), CriticalTags,
 								   0.0f) > 0.0f)
 						{
 							Hit.CritMultiplier = FMath::Min(Hit.CritMultiplier,
@@ -1513,7 +1521,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						Hit.NonCriticalDamagePercent = Asking
 							? Asking->StatForSkill(
 								FName(UCataclysmDamageCalculation::NonCriticalDamageStat),
-								AssetTags,
+								CriticalTags,
 								UCataclysmDamageCalculation::NormalNonCriticalDamage,
 								-1.0f, FCataclysmBlowContext(), -1.0f,
 								Hit.OpponentDistanceMetres,
@@ -3232,6 +3240,17 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Cataclysm->NoteEvaded(
 						UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()),
 						Hit.bIsMelee);
+
+					// AND WHEN A GADGET EVADED IT WITH ITS PLAYER'S EVASION, THE PLAYER EVADED IT TOO: Mechanical Familiar, "A
+					// hit that one of them evades counts as one you evaded, no more than once a second" (2026-12-21).
+					if (const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(CataclysmDefendingBody(*this)))
+					{
+						if (UCataclysmAbilitySystemComponent* Players = Gadget->PlayerItEvadesAs())
+						{
+							Players->NoteEvadedByAGadget(
+								UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()), Hit.bIsMelee);
+						}
+					}
 				}
 
 				// AND WHETHER IT LANDED, which only a row's own stack asks. Issue

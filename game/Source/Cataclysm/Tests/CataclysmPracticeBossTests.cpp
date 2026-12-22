@@ -18,6 +18,7 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonStairs.h"
+#include "Dungeon/CataclysmNexusSeal.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Empire/CataclysmDungeonKind.h"
@@ -26,12 +27,14 @@
 #include "Empire/CataclysmRoster.h"
 #include "Empire/CataclysmSurge.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "Interface/CataclysmCharacterSelectWidget.h"
+#include "Items/CataclysmDroppedItem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Paths.h"
 #include "Misc/StringOutputDevice.h"
@@ -41,6 +44,8 @@
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmDurableFile.h"
 #include "Save/CataclysmKeptCampaign.h"
+#include "Save/CataclysmSaveApply.h"
+#include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSaveLoad.h"
 #include "Save/CataclysmSavePartition.h"
 #include "Save/CataclysmSaveRecords.h"
@@ -342,6 +347,22 @@ namespace CataclysmPracticeBossTest
 								 && PracticeHeld(Level, Instance).Contains(TEXT("1500 gold")));
 	}
 
+	/** A level with a run that faces the Void and its boss's dungeon entered, no campaign kept. INDEX_NONE if it was not. */
+	int32 EnterTheVoidsArena(FAutomationTestBase& Test, FPracticeLevel& Level, UCataclysmGameInstance& Instance)
+	{
+		if (!Level.Open(Test, Instance, /*bWithFloors=*/true))
+		{
+			return INDEX_NONE;
+		}
+		UCataclysmEmpireRun* Run = Instance.BeginAPracticeRun(ECataclysmType::Void, 1);
+		const int32 DungeonId = Run ? Run->OpenTheBossForPractice(ECataclysmType::Void) : INDEX_NONE;
+		return Test.TestTrue(TEXT("set-up: the Void's boss's dungeon was entered"),
+							 DungeonId != INDEX_NONE && Level.Floors->EnterEmpireDungeon(DungeonId))
+				&& Test.TestFalse(TEXT("set-up: no campaign is kept"), UCataclysmKeptCampaign::IsKeptIn(Level.World))
+			? DungeonId
+			: INDEX_NONE;
+	}
+
 	/** The campaign's run, character and account records are byte for byte what they were as the fight began. */
 	void CheckTheSlotsAreUntouched(FAutomationTestBase& Test, const FPracticeCampaign& Campaign)
 	{
@@ -486,37 +507,205 @@ bool FCataclysmPracticeFromAWalkTest::RunTest(const FString&)
 	return true;
 }
 
-/**
- * CONTROL for the body: the same boss's dungeon entered with no campaign kept, as a campaign that faces the Void enters
- * it, has the Nexus's room and still the plain Gatekeeper, because the Nexus's fight is not whole yet.
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCampaignKeepsTheGatekeeperTest,
-	"Cataclysm.VoidNexus.ACampaignsVoidArenaIsTheNexusRoomWithTheGatekeeper",
+/** The Void's boss's dungeon entered with no campaign kept, as a campaign that faces the Void enters it, has the Nexus too. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCampaignHasTheNexusTest,
+	"Cataclysm.VoidNexus.ACampaignsVoidArenaIsTheNexusRoomWithTheNexus",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmCampaignKeepsTheGatekeeperTest::RunTest(const FString&)
+bool FCataclysmCampaignHasTheNexusTest::RunTest(const FString&)
 {
 	using namespace CataclysmPracticeBossTest;
 
 	const TStrongObjectPtr<UCataclysmGameInstance> Instance(NewObject<UCataclysmGameInstance>());
 	FPracticeLevel Level;
-	if (!Level.Open(*this, *Instance, /*bWithFloors=*/true))
-	{
-		return false;
-	}
-	UCataclysmEmpireRun* Run = Instance->BeginAPracticeRun(ECataclysmType::Void, 1);
-	if (!TestNotNull(TEXT("set-up: a run facing the Void"), Run)
-		|| !TestTrue(TEXT("set-up: its boss's dungeon was entered"),
-					 Level.Floors->EnterEmpireDungeon(Run->OpenTheBossForPractice(ECataclysmType::Void))))
+	if (EnterTheVoidsArena(*this, Level, *Instance) == INDEX_NONE)
 	{
 		return false;
 	}
 	const ACataclysmEnemyCharacter* Boss = Level.Floors->CataclysmBossNow();
-	TestFalse(TEXT("set-up: no campaign is kept"), UCataclysmKeptCampaign::IsKeptIn(Level.World));
 	TestTrue(TEXT("**the arena is the Nexus's room**"),
 			 Level.Floors->CurrentFloor && Level.Floors->CurrentFloor->IsNexusRoom());
-	TestTrue(TEXT("**and its boss is the plain Gatekeeper**"),
-			 Boss && Boss->GetClass() == ACataclysmGatekeeperCharacter::StaticClass());
+	TestTrue(TEXT("**and its boss is the Void Nexus**"),
+			 Boss && Boss->GetClass() == ACataclysmVoidNexusCharacter::StaticClass());
+	return true;
+}
+
+/**
+ * A fight saved 70 seconds in, two seals dark, goes on after a load as it was: the Nexus is back, the same two are dark at
+ * once, its clock waits for the player's first action and then stands at 70, and the next two Devours put out one seal
+ * each and light the one that was longest dark. A save made before that first action keeps the same. After its death a load
+ * has the steps out drawn and every seal lit. And a fight saved in a Devour goes back to before its warning. Prints
+ * "NEXUS SAVED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusSavedTest,
+	"Cataclysm.VoidNexusCampaign.ASavedFightGoesOnWithItsClockAndItsDarkSeals",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNexusSavedTest::RunTest(const FString&)
+{
+	using namespace CataclysmPracticeBossTest;
+	using FFigures = FCataclysmVoidNexusFight;
+
+	TestEqual(TEXT("**a fight not begun is saved as such**"), FFigures::ResumeAt(-1.0f), -1.0f);
+	TestEqual(TEXT("**between two Devours it goes on where it was**"), FFigures::ResumeAt(70.0f), 70.0f);
+	TestEqual(TEXT("**and in a rest**"), FFigures::ResumeAt(91.0f), 91.0f);
+	TestEqual(TEXT("**in a warning it goes back to before it**"), FFigures::ResumeAt(84.0f), 81.4f, 0.01f);
+	TestEqual(TEXT("**and in a drag**"), FFigures::ResumeAt(89.0f), 81.4f, 0.01f);
+
+	const TStrongObjectPtr<UCataclysmGameInstance> Instance(NewObject<UCataclysmGameInstance>());
+	FPracticeLevel Level;
+	const int32 DungeonId = EnterTheVoidsArena(*this, Level, *Instance);
+	if (DungeonId == INDEX_NONE)
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Level.Floors;
+	const auto LitNow = [&Level]()
+	{
+		FString Lit;
+		for (const ACataclysmNexusSeal* Seal : ACataclysmNexusSeal::AllIn(Level.World))
+		{
+			Lit += Seal->IsLit() ? FString::FromInt(Seal->Which()) : FString();
+		}
+		return Lit;
+	};
+	// ITS BRAIN TAKEN AWAY, so nothing it chooses kills the player in the minutes this passes.
+	const auto NexusNow = [Mode]()
+	{
+		ACataclysmVoidNexusCharacter* Boss = Cast<ACataclysmVoidNexusCharacter>(Mode->CataclysmBossNow());
+		if (Boss)
+		{
+			Boss->DetachFromControllerPendingDestroy();
+		}
+		return Boss;
+	};
+	const auto PassOnSeal = [&Level](ACataclysmVoidNexusCharacter* Boss, int32 Which, float Seconds)
+	{
+		Level.Character->SetActorLocation(
+			ACataclysmNexusSeal::AllIn(Level.World)[Which]->GetActorLocation()
+			+ FVector(0.0, 0.0, Level.Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0));
+		CataclysmTestWorld::RunClock(Level.World, Seconds - Boss->FightSeconds(), 0.25f);
+		Boss->Tick(0.05f);
+	};
+	const auto SaveAndLoad = [this, Mode, &Level, DungeonId](FCataclysmSavedFloorRuleState& OutRules)
+	{
+		OutRules = Mode->FloorRuleStateNow();
+		const FCataclysmSavedFloor Floor =
+			FCataclysmSaveGather::FloorFrom(*Level.World, FName(TEXT("NexusSaved")), /*Floor=*/1, FGuid::NewGuid());
+		if (!TestTrue(TEXT("set-up: the arena was entered again"), Mode->EnterEmpireDungeon(DungeonId)))
+		{
+			return;
+		}
+		const FCataclysmFloorRestored Restored = FCataclysmSaveApply::DungeonFloorInto(*Mode, Floor);
+		for (const TPair<ACataclysmEnemyCharacter*, int32>& Back : Restored.Spawned)
+		{
+			Mode->RestoreCreatureRoles(*Back.Key, Floor.Creatures[Back.Value]);
+		}
+		Mode->RestoreFloorRuleState(OutRules);
+	};
+
+	ACataclysmVoidNexusCharacter* Boss = NexusNow();
+	if (!TestNotNull(TEXT("set-up: the Nexus stands"), Boss))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**a fight not begun saves none**"), Mode->FloorRuleStateNow().VoidNexusFightSeconds < 0.0f);
+	Mode->WakeTheCataclysmBoss(TEXT("the test: the player acts"));
+	Boss->Tick(0.05f);
+	PassOnSeal(Boss, 2, 31.0f);
+	PassOnSeal(Boss, 4, 61.0f);
+	PassOnSeal(Boss, 4, 70.0f);
+	TestEqual(TEXT("set-up: two seals are dark"), LitNow(), FString(TEXT("013")));
+
+	FCataclysmSavedFloorRuleState Saved;
+	SaveAndLoad(Saved);
+	TestEqual(TEXT("**the save holds the fight's seconds**"), Saved.VoidNexusFightSeconds, 70.0f, 0.3f);
+	TestTrue(TEXT("**and the dark seals, the longest dark first**"), Saved.VoidNexusDarkSeals == TArray<int32>({2, 4}));
+	Boss = NexusNow();
+	if (!TestNotNull(TEXT("**a load puts the Void Nexus back**"), Boss))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**which waits for the player**"), Mode->IsTheCataclysmBossWaiting() && Boss->FightSeconds() < 0.0f);
+	TestEqual(TEXT("**with the same two seals dark**"), LitNow(), FString(TEXT("013")));
+	TestTrue(TEXT("**and the steps out away**"), Mode->Stairs && Mode->Stairs->IsHidden());
+	const FCataclysmSavedFloorRuleState Again = Mode->FloorRuleStateNow();
+	TestTrue(TEXT("**saved again before the player acts, it is the same fight**"),
+			 FMath::IsNearlyEqual(Again.VoidNexusFightSeconds, Saved.VoidNexusFightSeconds)
+				 && Again.VoidNexusDarkSeals == Saved.VoidNexusDarkSeals);
+
+	Mode->WakeTheCataclysmBoss(TEXT("the test: the player acts after the load"));
+	Boss->Tick(0.05f);
+	const float GoesOnAt = Boss->FightSeconds();
+	TestEqual(TEXT("**at the first action its clock goes on from there**"), GoesOnAt, Saved.VoidNexusFightSeconds, 0.1f);
+	TestEqual(TEXT("**with two Devours behind it**"), Boss->DevoursLanded, 2);
+	TestFalse(TEXT("**and no Erase to make up for**"), Boss->IsEraseDue());
+	PassOnSeal(Boss, 0, 91.0f);
+	TestEqual(TEXT("**the third puts a third seal out**"), LitNow(), FString(TEXT("13")));
+	PassOnSeal(Boss, 1, 121.0f);
+	TestEqual(TEXT("**the fourth lights the one longest dark**"), LitNow(), FString(TEXT("23")));
+
+	ReadyThePracticeBossToDie(*Boss);
+	UCataclysmSkillEffects::ApplyHit(Level.Character, Boss, 100000.0f);
+	TestTrue(TEXT("set-up: the boss was killed"), UCataclysmSkillEffects::IsDead(Boss));
+	FCataclysmSavedFloorRuleState AfterItsDeath;
+	SaveAndLoad(AfterItsDeath);
+	TestTrue(TEXT("**after its death no fight is saved**"), AfterItsDeath.VoidNexusFightSeconds < 0.0f);
+	TestNull(TEXT("**nor is it back after a load**"), Mode->CataclysmBossNow());
+	TestTrue(TEXT("**the steps out are drawn**"), Mode->Stairs && !Mode->Stairs->IsHidden());
+	TestEqual(TEXT("**and every seal is lit**"), LitNow(), FString(TEXT("01234")));
+	AddInfo(FString::Printf(TEXT("NEXUS SAVED: at %.2f s, %d dark; it went on from %.2f s"), Saved.VoidNexusFightSeconds,
+							Saved.VoidNexusDarkSeals.Num(), GoesOnAt));
+	return true;
+}
+
+/**
+ * It dies on the way out, which takes the player on contact, so no loot is left within the steps' reach: neither what it
+ * drops itself, nor the hoard, nor what lay there before. All of it is on the floor. Prints "NEXUS LOOT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusLootTest,
+	"Cataclysm.VoidNexusCampaign.NoLootIsLeftOnTheStepsOut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNexusLootTest::RunTest(const FString&)
+{
+	using namespace CataclysmPracticeBossTest;
+
+	const TStrongObjectPtr<UCataclysmGameInstance> Instance(NewObject<UCataclysmGameInstance>());
+	FPracticeLevel Level;
+	if (EnterTheVoidsArena(*this, Level, *Instance) == INDEX_NONE
+		|| !TestNotNull(TEXT("set-up: the way out is placed"), Level.Floors->Stairs.Get()))
+	{
+		return false;
+	}
+	const FVector Middle = Level.Floors->Stairs->GetActorLocation();
+	ACataclysmDroppedItem* Before = Level.World->SpawnActor<ACataclysmDroppedItem>(Middle, FRotator::ZeroRotator);
+	ACataclysmEnemyCharacter* Boss = Level.Floors->CataclysmBossNow();
+	if (!TestNotNull(TEXT("set-up: something lies there"), Before) || !TestNotNull(TEXT("set-up: the boss"), Boss))
+	{
+		return false;
+	}
+	ReadyThePracticeBossToDie(*Boss);
+	UCataclysmSkillEffects::ApplyHit(Level.Character, Boss, 100000.0f);
+	TestTrue(TEXT("set-up: the boss was killed"), UCataclysmSkillEffects::IsDead(Boss));
+
+	int32 Drops = 0;
+	int32 WithinReach = 0;
+	int32 OffTheFloor = 0;
+	double Nearest = 1.0e6;
+	for (TActorIterator<ACataclysmDroppedItem> It(Level.World); It; ++It)
+	{
+		const FVector At = It->GetActorLocation();
+		++Drops;
+		Nearest = FMath::Min(Nearest, FVector::Dist2D(At, Middle));
+		WithinReach += FVector::Dist2D(At, Middle) <= ACataclysmDungeonGameMode::StairwellDropClearanceCm ? 1 : 0;
+		OffTheFloor +=
+			Level.Floors->CurrentFloor->GetPlan().IsFloor(Level.Floors->CurrentFloor->CellOfWorld(At)) ? 0 : 1;
+	}
+	TestTrue(TEXT("set-up: it dropped something"), Drops > 1);
+	TestEqual(TEXT("**nothing lies within the steps' reach**"), WithinReach, 0);
+	TestEqual(TEXT("**and everything on the floor**"), OffTheFloor, 0);
+	AddInfo(FString::Printf(TEXT("NEXUS LOOT: %d drops, the nearest %.0f cm from the steps' middle"), Drops, Nearest));
 	return true;
 }
 
@@ -564,10 +753,6 @@ bool FCataclysmPracticeEveryBossTest::RunTest(const FString&)
 
 		const ACataclysmEnemyCharacter* Boss = Level.Floors->CataclysmBossNow();
 		const UClass* Wanted = ACataclysmDungeonGameMode::CataclysmBossClassFor(Cataclysm).Get();
-		if (Cataclysm == ECataclysmType::Void)
-		{
-			Wanted = ACataclysmVoidNexusCharacter::StaticClass();
-		}
 		TestTrue(FString::Printf(TEXT("**%s: its boss stands, a %s**"), *Name, *GetNameSafe(Wanted)),
 				 Boss && Boss->GetClass() == Wanted);
 		TestTrue(FString::Printf(TEXT("%s: and belongs to it"), *Name),

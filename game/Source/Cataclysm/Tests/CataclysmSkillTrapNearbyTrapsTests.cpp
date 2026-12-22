@@ -128,7 +128,7 @@ namespace CataclysmNearbyTrapsTest
 		return {FName(UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat), 1.0f, TEXT("Slot.Ultimate")};
 	}
 
-	/** "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed" at 100: every trap rearms. */
+	/** "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds instead of being consumed" at 100: all do. */
 	FNearbyTrapsStat NearbyTrapsRearmAlways()
 	{
 		return {FName(ACataclysmMinion::TrapRearmChanceStat), 100.0f, TEXT("Type.Trap")};

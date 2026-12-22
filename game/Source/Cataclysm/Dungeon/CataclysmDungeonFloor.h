@@ -488,6 +488,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Dungeon")
 	FIntPoint CellOfWorld(FVector World) const;
 
+	/**
+	 * `World` itself when somebody can stand there, else the middle of the nearest walkable cell, at the height of `World`.
+	 *
+	 * FOR WHAT A LOAD PUTS BACK. A save keeps where everybody stood and not the floor's cells, which are carved again from
+	 * the seed. When the generator has changed since, the same seed can carve rock where somebody stood.
+	 *
+	 * ONLY ON A FLOOR CARVED FROM ITS SEED. The four Cataclysm rooms are the same for every seed, and their round walls do
+	 * not follow the cells, so there it is always `World`.
+	 */
+	FVector OutOfTheRock(const FVector& World) const;
+
 	/** Where the player arrives, in world space. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Dungeon")
 	FVector EntranceWorld() const { return WorldOfCell(Plan.Entrance); }

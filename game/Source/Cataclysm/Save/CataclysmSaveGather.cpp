@@ -174,7 +174,11 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 	Saved.bSkillTrapArmed = Minion.bSkillTrapArmed;
 	Saved.SkillTrapSecondsToArm =
 		Minion.bSkillTrapArmed ? 0.0f : FMath::Max(0.0f, Minion.SkillTrapArmsAtAgeSeconds - Minion.GetGameTimeSinceCreation());
+	Saved.SkillTrapTriggersMade = Minion.SkillTrapTriggersMade;
+	Saved.bReinforcedHousingHeld = Minion.bReinforcedHousingHeld;
 	Saved.bSkillTrapUnreserved = Minion.bSkillTrapUnreserved;
+	Saved.MadeRoomMorePercent = Minion.MadeRoomMorePercent;
+	Saved.bIsATrapCopy = Minion.bIsATrapCopy;
 	Saved.bSkillTrapCastsItsOwnRow = Minion.bSkillTrapCastsItsOwnRow;
 	if (Minion.bSkillTrapCastsItsOwnRow)
 	{

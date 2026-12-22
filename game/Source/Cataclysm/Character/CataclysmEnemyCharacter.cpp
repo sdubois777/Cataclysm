@@ -47,6 +47,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmEnemyScore.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Player/CataclysmGameMode.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -831,6 +832,62 @@ void ACataclysmEnemyCharacter::Tick(float DeltaSeconds)
 	{
 		Brain->LandWindUpIfDue();
 	}
+	StepTheClimb(DeltaSeconds);
+}
+
+void ACataclysmEnemyCharacter::BeginTheClimb(double StandingZ)
+{
+	bClimbing = true;
+	ClimbSeconds = 0.0f;
+	ClimbStandingZ = StandingZ;
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+	// SET, NOT SWEPT: a swept move would stop at the floor it has to start under. Teleported, so no velocity is derived.
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, StandingZ - FCataclysmOpenGrave::ClimbDepthAt(0.0f)), /*bSweep=*/false,
+					 nullptr, ETeleportType::TeleportPhysics);
+}
+
+void ACataclysmEnemyCharacter::StepTheClimb(float Seconds)
+{
+	if (!bClimbing)
+	{
+		return;
+	}
+	ClimbSeconds += FMath::Max(0.0f, Seconds);
+	if (ClimbSeconds >= FCataclysmOpenGrave::ClimbSeconds)
+	{
+		EndTheClimb();
+		return;
+	}
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ - FCataclysmOpenGrave::ClimbDepthAt(ClimbSeconds)),
+					 /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+void ACataclysmEnemyCharacter::EndTheClimb()
+{
+	if (!bClimbing)
+	{
+		return;
+	}
+	bClimbing = false;
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ), /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	if (Movement && !UCataclysmSkillEffects::IsDead(this))
+	{
+		Movement->SetMovementMode(MOVE_Walking);
+	}
+}
+
+FVector ACataclysmEnemyCharacter::LocationToSave() const
+{
+	const FVector Here = GetActorLocation();
+	return bClimbing ? FVector(Here.X, Here.Y, ClimbStandingZ) : Here;
 }
 
 void ACataclysmEnemyCharacter::NoteHeldBy(const AActor* Holder, float UntilSeconds,

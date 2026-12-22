@@ -32,8 +32,9 @@ PROJECTILE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "Ca
 #: The rows the coordinating session ruled placed areas, by skill name: their sentences send them "at a point" or "at a
 #: target location".
 LANDS_AT_AIM = frozenset({"Dark Star", "Bile Flask", "Nightshade", "Blood Pyre", "Sundering Throw"})
-#: The charges ruled to pass through enemy bodies, and Wraithwalk, which stated it before.
-PASSES_THROUGH = frozenset({"Grapple", "Reel", "Retch Rush", "Severing Rush", "Wraithwalk"})
+#: The charges ruled to pass through enemy bodies, Wraithwalk, which stated it before, and Slip Out, the Void Dagger's
+#: run straight through enemies, since 2026-12-22.
+PASSES_THROUGH = frozenset({"Grapple", "Reel", "Retch Rush", "Severing Rush", "Slip Out", "Wraithwalk"})
 
 
 def parse(text: str, shape: str) -> dict[str, str]:

@@ -131,13 +131,22 @@ struct CATACLYSM_API FCataclysmVoidNexusFight
 	/** What `Seconds` into the fight is to Devour. */
 	static EDevour DevourAt(float Seconds);
 
+	/**
+	 * Where a fight saved `Seconds` into it goes on after a load: there, or, when a Devour was near or under way, where the
+	 * boss begins to hold back for it, so that its whole warning is given again.
+	 */
+	static float ResumeAt(float Seconds);
+
 	/** How many Devours have hit by `Seconds` into the fight. */
 	static int32 DevoursBy(float Seconds) { return FMath::Max(0, FMath::FloorToInt(Seconds / RoundSeconds)); }
 
 	/** Seconds from `Seconds` into the fight to the next Devour's hit. */
 	static float SecondsToDevour(float Seconds) { return (DevoursBy(Seconds) + 1) * RoundSeconds - Seconds; }
 
-	/** AT 60% OF ITS HEALTH IT ROARS, and its voidlings, which are not built yet, join from there. */
+	/**
+	 * AT 60% OF ITS HEALTH IT ROARS, and from there every Devour raises one voidling out of each dark seal, the seal it has
+	 * just put out among them: three at most, because no more are dark at once (`DevoursASealStaysDark`).
+	 */
 	static constexpr float VoidlingsHealthFraction = 0.6f;
 
 	/** AT A QUARTER it roars again, and from there every Erase marks a second wedge straight across from the first. */

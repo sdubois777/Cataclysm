@@ -4326,8 +4326,9 @@ bool FCataclysmBossFloorGraveHarvestPullTest::RunTest(const FString& Parameters)
 	const float PlayerFrom = FVector::Dist2D(Target->GetActorLocation(), Bier);
 	Pass(World, Grave, 1.0f);
 	const float PlayerTo = FVector::Dist2D(Target->GetActorLocation(), Bier);
-	TestEqual(TEXT("**the player standing still is pulled 3.5 m towards the bier in a second**"), PlayerFrom - PlayerTo,
-			  Rule::PullCmPerSecond, 25.0f);
+	TestEqual(TEXT("**the player standing still is pulled 3.5 m towards the bier in a second, less their resistance's share**"),
+			  PlayerFrom - PlayerTo,
+			  UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Target, Rule::PullCmPerSecond), 25.0f);
 	FString Draws;
 	for (int32 Index = 0; Index < Risen.Num(); ++Index)
 	{
@@ -9224,12 +9225,14 @@ bool FCataclysmBossFloorReapingPullTest::RunTest(const FString& Parameters)
 		SecondIn = Now;
 	});
 	TestFalse(TEXT("**not pulled during the hover**"), bPulledInTheHover);
-	TestEqual(TEXT("set-up: the pull began as it arrived, one step in"), From - AtTheLight,
-			  Attacks::ReapingPullCmPerSecond * 0.05f, 1.0f);
+	// WHAT ITS PULL OF A SECOND MOVES THIS PLAYER, whose class's crowd control resistance shortens it.
+	const float PullOfASecond =
+		UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Target, Attacks::ReapingPullCmPerSecond);
+	TestEqual(TEXT("set-up: the pull began as it arrived, one step in"), From - AtTheLight, PullOfASecond * 0.05f, 1.0f);
 	// THE ARRIVAL'S FRAME PULLS TOO, so the run to 2.2 s pulls on 21 steps of 0.05 s: 3.675 m at 3.5 m a second.
 	const float Pulled = From - SecondIn;
 	TestEqual(FString::Printf(TEXT("**pulled at 3.5 m a second towards the steps from the light: %.0f cm in 1.05 s**"), Pulled),
-			  Pulled, Attacks::ReapingPullCmPerSecond * 1.05f, 30.0f);
+			  Pulled, PullOfASecond * 1.05f, 30.0f);
 	RunTheReaping(World, Grave, 30.0f, 0.05f, [](float) {});
 
 	// WALKING AWAY AT 5.92 M A SECOND: ABOUT 2.4 M A SECOND GAINED.
@@ -9246,7 +9249,7 @@ bool FCataclysmBossFloorReapingPullTest::RunTest(const FString& Parameters)
 	});
 	const float Gained = FVector::Dist2D(Target->GetActorLocation(), Place) - WalkFrom;
 	TestEqual(FString::Printf(TEXT("**walking away at 5.92 m a second gains about 2.4 m in a second: %.0f cm**"), Gained),
-			  Gained, WalkCmPerSecond - Attacks::ReapingPullCmPerSecond, 40.0f);
+			  Gained, WalkCmPerSecond - PullOfASecond, 40.0f);
 	RunTheReaping(World, Grave, 30.0f, 0.05f, [](float) {});
 
 	// BRACED BEHIND A HEADSTONE AT THE SOUTH END: HELD.
@@ -9285,6 +9288,147 @@ bool FCataclysmBossFloorReapingPullTest::RunTest(const FString& Parameters)
 								 "%.0f from it)"),
 							bPulledInTheHover ? TEXT("pulled") : TEXT("not pulled"), Pulled, Gained,
 							*Braced.ToCompactString(), *At.ToCompactString(), Moved, Touching, FromStone));
+	return true;
+}
+
+/**
+ * A player immune to crowd control is not pulled by the Death boss's Harvest. The project owner, 2026-12-22: "Immunity stops
+ * them". CONTROL: with the immunity taken back, the same wind-up pulls them. Prints "HARVEST PULL IMMUNE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHarvestPullImmuneTest,
+	"Cataclysm.SteadyPull.AnImmunePlayerIsNotPulledByTheHarvest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHarvestPullImmuneTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmReapingTest;
+	using Rule = FCataclysmGraveHarvest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	UCataclysmAbilitySystemComponent* System =
+		Cast<UCataclysmAbilitySystemComponent>(Target->GetAbilitySystemComponent());
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave)
+		|| !TestNotNull(TEXT("set-up: the player's ability system"), System))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	Toughen(Target);
+	const FVector Bier = BierOf(Mode);
+	PutAt(Grave, Bier);
+	PutAt(Target, Bier - FVector(800.0, 0.0, 0.0));
+	System->GrantImmunity(FName(TEXT("CrowdControl")), Grave, 600.0f);
+	Grave->BeginTheHarvest();
+	Pass(World, Grave, Rule::TravelSeconds + 0.05f);
+	if (!TestTrue(TEXT("set-up: it winds up"), Grave->IsHarvestWindingUp()))
+	{
+		return false;
+	}
+	/** How much nearer the bier the player is after half a second of the wind-up. */
+	const auto Drawn = [&]()
+	{
+		const double From = FVector::Dist2D(Target->GetActorLocation(), Bier);
+		Pass(World, Grave, 0.5f);
+		return From - FVector::Dist2D(Target->GetActorLocation(), Bier);
+	};
+	const double Immune = Drawn();
+	System->RevokeImmunitiesFrom(Grave);
+	const double Ordinary = Drawn();
+	TestTrue(TEXT("set-up: it still winds up"), Grave->IsHarvestWindingUp());
+	TestTrue(FString::Printf(TEXT("**an immune player is not pulled (%.1f cm)**"), Immune), FMath::Abs(Immune) <= 0.5);
+	TestEqual(TEXT("CONTROL: an ordinary one is"), static_cast<float>(Ordinary),
+			  UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Target, Rule::PullCmPerSecond * 0.5f), 20.0f);
+	AddInfo(FString::Printf(TEXT("HARVEST PULL IMMUNE: immune %.1f cm, ordinary %.1f, each in half a second"), Immune,
+							Ordinary));
+	return true;
+}
+
+/**
+ * A player immune to crowd control is not pulled by the Death boss's Reaping while its doorway is lit. The project owner,
+ * 2026-12-22: "Immunity stops them". CONTROL: with the immunity taken back, the same light pulls them. Prints "REAPING PULL
+ * IMMUNE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReapingPullImmuneTest,
+	"Cataclysm.SteadyPull.AnImmunePlayerIsNotPulledByTheReaping",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmReapingPullImmuneTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmReapingTest;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	UCataclysmAbilitySystemComponent* System =
+		Cast<UCataclysmAbilitySystemComponent>(Target->GetAbilitySystemComponent());
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave)
+		|| !TestNotNull(TEXT("set-up: the player's ability system"), System))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	LowerTo(Grave, 0.15f);
+	Toughen(Target);
+	const FVector Bier = BierOf(Mode);
+	const FVector Place = PlaceOf(Mode);
+	PutAt(Grave, Bier);
+	PutAt(Target, Bier - FVector(800.0, 0.0, 0.0));
+	System->GrantImmunity(FName(TEXT("CrowdControl")), Grave, 600.0f);
+	Grave->BeginTheReaping();
+	RunTheReaping(World, Grave, Attacks::ReapingTravelSeconds + 0.05f, 0.05f, [](float) {});
+	if (!TestTrue(TEXT("set-up: the doorway is lit and it pulls"), Grave->IsReapingPulling()))
+	{
+		return false;
+	}
+	/** How much nearer the steps the player is after half a second of the light. */
+	const auto Drawn = [&]()
+	{
+		const double From = FVector::Dist2D(Target->GetActorLocation(), Place);
+		RunTheReaping(World, Grave, 0.5f, 0.05f, [](float) {});
+		return From - FVector::Dist2D(Target->GetActorLocation(), Place);
+	};
+	const double Immune = Drawn();
+	System->RevokeImmunitiesFrom(Grave);
+	const double Ordinary = Drawn();
+	TestTrue(TEXT("set-up: it still pulls"), Grave->IsReapingPulling());
+	TestTrue(FString::Printf(TEXT("**an immune player is not pulled (%.1f cm)**"), Immune), FMath::Abs(Immune) <= 0.5);
+	TestEqual(TEXT("CONTROL: an ordinary one is"), static_cast<float>(Ordinary),
+			  UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Target, Attacks::ReapingPullCmPerSecond * 0.5f), 20.0f);
+	AddInfo(FString::Printf(TEXT("REAPING PULL IMMUNE: immune %.1f cm, ordinary %.1f, each in half a second"), Immune,
+							Ordinary));
 	return true;
 }
 

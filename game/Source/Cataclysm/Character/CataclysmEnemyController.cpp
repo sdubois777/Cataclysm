@@ -1508,7 +1508,8 @@ ECataclysmBrainAction ACataclysmEnemyController::OrderTheOrdinaryAttack(ACatacly
 		* UCataclysmCommand::AttackIntervalScaleFor(Driven, Target);
 	if (!bHasAttacked || Now - LastAttackTime >= Interval)
 	{
-		LastAttackTime = Now;
+		// AS OF WHEN IT WAS DUE, IF THIS IS THE FIRST THOUGHT SINCE. See `LateByAThought`.
+		LastAttackTime = Now - (bHasAttacked ? LateByAThought(LastAttackTime + Interval, Now) : 0.0f);
 		bHasAttacked = true;
 		// SEEN AS IT SWINGS: Death's Shadow Step, "Become invisible when not attacking", 2026-11-24. Before the swing,
 		// so a blow that lands at once is struck by a creature already seen.
@@ -2010,7 +2011,7 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 
 	if (AbilityLastUsedAt.IsValidIndex(Landing))
 	{
-		AbilityLastUsedAt[Landing] = Now;
+		AbilityLastUsedAt[Landing] = Now - WindUpCooldownLateSeconds;
 	}
 	// ON WHAT IT SWUNG AT, where a basic attack began on what stood in its reach rather than its target.
 	AActor* LandsOn = WindUpStruckInstead.IsValid() ? WindUpStruckInstead.Get() : CurrentTarget.Get();
@@ -2045,11 +2046,19 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	// and then swings a quarter of a second later has attacked twice in the
 	// time its designed interval allows one attack, so the interval was not
 	// doing what it says.
-	LastAttackTime = Now;
+	LastAttackTime = Now - WindUpIntervalLateSeconds;
 	bHasAttacked = true;
 
 	LastAction = ECataclysmBrainAction::Attacking;
 	return true;
+}
+
+float ACataclysmEnemyController::LateByAThought(float DueAt, float Now) const
+{
+	const UWorld* World = GetWorld();
+	const float Late = Now - DueAt;
+	const float AThought = ThinkIntervalSeconds + (World ? World->GetDeltaSeconds() : 0.0f) + UE_KINDA_SMALL_NUMBER;
+	return Late > 0.0f && Late <= AThought ? Late : 0.0f;
 }
 
 bool ACataclysmEnemyController::IsAbilityReady(int32 Index) const
@@ -2418,6 +2427,12 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	{
 		WindingUpAbility = Chosen;
 		WindUpLandsAt = Now + Abilities[Chosen].WindUpSeconds;
+		// HOW LATE IT BEGINS, for the two clocks it stamps when it lands. See `LateByAThought`.
+		WindUpIntervalLateSeconds =
+			bHasAttacked && AbilityInterval > 0.0f ? LateByAThought(LastAttackTime + AbilityInterval, Now) : 0.0f;
+		WindUpCooldownLateSeconds = Abilities[Chosen].CooldownSeconds > 0.0f
+			? LateByAThought(AbilityLastUsedAt[Chosen] + Abilities[Chosen].CooldownSeconds, Now)
+			: 0.0f;
 		// ON THE FLOOR, NOT AT THE TARGET'S MIDDLE. Issue #471. A character's
 		// actor location is its capsule centre, which for the player is 96 cm
 		// up, and this value is BOTH what the marker is drawn at and what the
@@ -2462,7 +2477,10 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	// telegraphed path for the reason issue #471 records: an ability that reads
 	// the aim point must not get a different answer depending on whether it was
 	// telegraphed.
-	AbilityLastUsedAt[Chosen] = Now;
+	AbilityLastUsedAt[Chosen] = Now
+		- (Abilities[Chosen].CooldownSeconds > 0.0f
+			   ? LateByAThought(AbilityLastUsedAt[Chosen] + Abilities[Chosen].CooldownSeconds, Now)
+			   : 0.0f);
 	// SEEN AS IT ACTS, an ability with no wind-up: Death's Shadow Step, 2026-11-24.
 	UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
 	// SAID AS IT BEGINS, as a wound-up one is above.

@@ -21726,19 +21726,15 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * THE SABOTEUR'S TRAP TIMING, ruled 2026-11-25 (the C1 plan): four figures of the player's, each against a control
-	 * without it.
-	 * - `traps_arm_instantly` (`ACataclysmMinion::SkillTrapArmingSecondsFor`): one second without it, none with it.
-	 * - `trap_arming_seconds_added` (the same reader): one second without it, two with 1 of it.
-	 * - `trap_arming_seconds_less_per_other_trap` (the same reader): with a second trap of the player's standing, one
-	 *   second without it, three quarters with 0.25 of it.
+	 * DELAYED FUSE'S TWO FIGURES, ruled 2026-11-25 (the C1 plan), each against a control without it.
+	 * - `trap_arming_seconds_added` (`ACataclysmMinion::SkillTrapArmingSecondsFor`): one second without it, two with 1 of it.
 	 * - `traps_not_set_off_while_arming` (`ACataclysmMinion::SetOffSkillTrapsNear`): an unarmed trap is passed over with
 	 *   it, and recorded without it. The flagged call comes first, since a recorded trap joins the chain and is never
 	 *   chosen again in it.
 	 *
 	 * WHAT THIS DOES NOT REACH. A trap arming or set off by them: `Cataclysm.SaboteurTrapTiming.`.
 	 */
-	void ProbeTrapTiming(FAutomationTestBase& Test, int32 Which)
+	void ProbeTrapTiming(FAutomationTestBase& Test, bool bSpares)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -21750,18 +21746,11 @@ namespace CataclysmStatExemptionTest
 			FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false));
 		const float Plain = ACataclysmMinion::SkillTrapArmSeconds;
 
-		if (Which <= 1)
+		if (!bSpares)
 		{
 			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
 			Test.TestEqual(TEXT("control: with no row a trap arms in its ruled second"),
 						   ACataclysmMinion::SkillTrapArmingSecondsFor(Fighter.Actor, TrapTags), Plain, 0.0001f);
-			if (Which == 0)
-			{
-				GrantFlat(Fighter.Actor, ACataclysmMinion::TrapsArmInstantlyStat, 1.0f);
-				Test.TestEqual(TEXT("with traps_arm_instantly it arms at once, so SkillTrapArmingSecondsFor reads it"),
-							   ACataclysmMinion::SkillTrapArmingSecondsFor(Fighter.Actor, TrapTags), 0.0f, 0.0001f);
-				return;
-			}
 			GrantFlat(Fighter.Actor, ACataclysmMinion::TrapArmingSecondsAddedStat, 1.0f);
 			Test.TestEqual(TEXT("with 1 of trap_arming_seconds_added it arms in two, so SkillTrapArmingSecondsFor reads it"),
 						   ACataclysmMinion::SkillTrapArmingSecondsFor(Fighter.Actor, TrapTags), Plain + 1.0f, 0.0001f);
@@ -21788,24 +21777,6 @@ namespace CataclysmStatExemptionTest
 			ACataclysmMinion::PlaceSkillTrap(Player, ECataclysmAbilitySlot::Heavy, FVector(300.0f, 0.0f, 0.0f));
 		if (!Test.TestNotNull(TEXT("a trap is placed"), First))
 		{
-			return;
-		}
-
-		if (Which == 2)
-		{
-			ACataclysmMinion* Second =
-				ACataclysmMinion::PlaceSkillTrap(Player, ECataclysmAbilitySlot::Heavy, FVector(600.0f, 0.0f, 0.0f));
-			if (!Test.TestNotNull(TEXT("a second trap is placed"), Second))
-			{
-				return;
-			}
-			Test.TestEqual(TEXT("control: with a second trap standing and no row, the first arms in its second"),
-						   ACataclysmMinion::SkillTrapArmingSecondsFor(Player, TrapTags, First), Plain, 0.0001f);
-			GrantFlats(Player, {{Converted, 1.0f},
-								{FName(ACataclysmMinion::TrapArmingSecondsLessPerOtherTrapStat), 0.25f}});
-			Test.TestEqual(TEXT("with 0.25 of trap_arming_seconds_less_per_other_trap it arms in three quarters, so "
-								"SkillTrapArmingSecondsFor reads it"),
-						   ACataclysmMinion::SkillTrapArmingSecondsFor(Player, TrapTags, First), Plain - 0.25f, 0.0001f);
 			return;
 		}
 
@@ -23525,6 +23496,13 @@ namespace CataclysmStatExemptionTest
 			[](const AActor* Who) { return ACataclysmMinion::TrapsMostActiveFor(Who); }, TEXT("TrapsMostActiveFor"));
 	}
 
+	void ProbeTrapReplacesOldestMorePercent(FAutomationTestBase& Test)
+	{
+		ProbeWindowTwoReader(Test, ACataclysmMinion::TrapReplacesOldestMorePercentStat, 50.0f, 50.0f,
+			[](const AActor* Who) { return ACataclysmMinion::TrapReplacesOldestMorePercentFor(Who); },
+			TEXT("TrapReplacesOldestMorePercentFor"));
+	}
+
 	void ProbeTrapCopyOnPlaceChance(FAutomationTestBase& Test)
 	{
 		ProbeWindowTwoReader(Test, ACataclysmMinion::TrapCopyOnPlaceChanceStat, 10.0f, 10.0f,
@@ -23550,6 +23528,166 @@ namespace CataclysmStatExemptionTest
 		ProbeWindowTwoReader(Test, ACataclysmMinion::CoordinatedStrikeAllGadgetsStat, 1.0f, 1.0f,
 			[](const AActor* Who) { return ACataclysmMinion::CoordinatedStrikeReachesEveryGadgetFor(Who) ? 1.0f : 0.0f; },
 			TEXT("CoordinatedStrikeReachesEveryGadgetFor"));
+	}
+
+	/** Mechanical Familiar's `gadgets_evade_with_your_evasion`, read by `ACataclysmMinion::PlayerItEvadesAs`: nobody's for a
+	 * gadget of a summoner without it, and the summoner's own with it. The Saboteur tree edit, 2026-12-21. */
+	void ProbeGadgetsEvadeWithYourEvasion(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		GrantFlats(Holding.Actor, {{FName(ACataclysmMinion::GadgetsEvadeWithYourEvasionStat), 1.0f}});
+		const ACataclysmMinion* Unheld = SpawnWindowTwoGadget(Plain.Actor);
+		const ACataclysmMinion* Held = SpawnWindowTwoGadget(Holding.Actor);
+		if (!Test.TestTrue(TEXT("gadgets_evade_with_your_evasion: two gadgets"), Unheld && Held))
+		{
+			return;
+		}
+		Test.TestTrue(TEXT("a gadget of a summoner without gadgets_evade_with_your_evasion evades as nobody"),
+					  Unheld->PlayerItEvadesAs() == nullptr);
+		Test.TestTrue(TEXT("one of a summoner holding it evades as the summoner, so PlayerItEvadesAs really reads it"),
+					  Held->PlayerItEvadesAs() == Holding.AbilitySystem);
+	}
+
+	/** Combat Engineer's `gadget_shots_pass_through_walls`, read by `ACataclysmMinion::ShotsPassThroughWalls`: no for a gadget
+	 * of a summoner without it, and yes with it. The Saboteur tree edit, 2026-12-21. */
+	void ProbeGadgetShotsPassThroughWalls(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		GrantFlats(Holding.Actor, {{FName(ACataclysmMinion::GadgetShotsPassThroughWallsStat), 1.0f}});
+		const ACataclysmMinion* Unheld = SpawnWindowTwoGadget(Plain.Actor);
+		const ACataclysmMinion* Held = SpawnWindowTwoGadget(Holding.Actor);
+		if (!Test.TestTrue(TEXT("gadget_shots_pass_through_walls: two gadgets"), Unheld && Held))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("walls stop the shots of a gadget without gadget_shots_pass_through_walls"),
+					   Unheld->ShotsPassThroughWalls());
+		Test.TestTrue(TEXT("and not with 1 granted, so ShotsPassThroughWalls really reads it"), Held->ShotsPassThroughWalls());
+	}
+
+	/** Volatile Mixture's `trap_burning_patch_seconds`, read by `UCataclysmSkillTemplate::LeaveTheTrapsBurningPatch` as a trap's
+	 * cast begins: a trap of a player without it leaves no ground, and with 2 granted one zone staying 2 seconds. The Saboteur
+	 * tree edit, 2026-12-21. */
+	void ProbeTrapBurningPatchSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		FCataclysmWeaponSkill Blast;
+		Blast.Name = TEXT("A Trap Of The Probe");
+		Blast.Slot = ECataclysmAbilitySlot::Special;
+		Blast.Shape = ECataclysmSkillShape::Strike;
+		Blast.Params = UCataclysmSkillShapes::ParseParams(TEXT("PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360"));
+		Blast.Tags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Trap, Slot.Special"));
+		Blast.DamagePercent = 100.0f;
+		// THE SECONDS THE GROUND OF ONE TRAP THAT GOES OFF WITH NO ENEMY NEAR STAYS, or -1 where it leaves none.
+		const auto PatchSeconds = [&]()
+		{
+			ACataclysmMinion* Trap = ACataclysmMinion::PlaceRowTrap(Holder.Actor, Blast, FVector(1000.0f, 0.0f, 0.0f),
+																	/*bReservesFervour=*/false);
+			if (!Trap || !Trap->TriggerSkillTrap(nullptr))
+			{
+				return -2.0f;
+			}
+			float Seconds = -1.0f;
+			for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+			{
+				if (IsValid(*It))
+				{
+					Seconds = It->GetLifeSpan();
+					It->Destroy();
+				}
+			}
+			return Seconds;
+		};
+		Test.TestEqual(TEXT("nothing granted: a trap that goes off leaves no ground"), PatchSeconds(), -1.0f, 0.001f);
+		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::TrapBurningPatchSecondsStat, 2.0f);
+		Test.TestEqual(TEXT("trap_burning_patch_seconds is read: 2 granted leaves ground for 2 seconds"), PatchSeconds(), 2.0f,
+					   0.01f);
+	}
+
+	/** Field Engineer's `gadget_skills_never_wait`, read by `UCataclysmAbilitySystemComponent::MayBeginBesideAnother` with the
+	 * pressed skill's tags: with another skill in use, a skill placing a Bolt Turret waits without it and not with 1 granted,
+	 * and a skill placing nothing waits either way. The Saboteur tree edit, 2026-12-21. */
+	void ProbeGadgetSkillsNeverWait(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Shot = ProjectileSkillOn(Holder);
+		const auto Give = [&](TSubclassOf<UCataclysmGameplayAbility> Class, ECataclysmAbilitySlot Slot) -> UCataclysmSkillTemplate*
+		{
+			const FGameplayAbilitySpecHandle Handle =
+				Holder.AbilitySystem->GiveAbilityInSlot(Class, Slot, /*Level=*/1, Holder.Actor);
+			FGameplayAbilitySpec* Spec = Handle.IsValid() ? Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+			return Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+		};
+		UCataclysmSkillTemplate* Turret = Give(UCataclysmDeployableSkill::StaticClass(), ECataclysmAbilitySlot::Ultimate);
+		const UCataclysmSkillTemplate* InUse = Give(UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy);
+		if (!Test.TestTrue(TEXT("gadget_skills_never_wait: three skills"), Shot && Turret && InUse))
+		{
+			return;
+		}
+		Turret->Params = UCataclysmSkillShapes::ParseParams(TEXT("Duration=600; Minions=BoltTurret:1"));
+		Turret->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Deployable, Type.Minion"));
+		Holder.AbilitySystem->NoteSkillUseBegan(InUse->GetCurrentAbilitySpecHandle(), /*SwingSeconds=*/5.0f,
+												/*bWholeRunBlocks=*/false);
+		const auto Waits = [&](const UCataclysmSkillTemplate* Pressed)
+		{ return Holder.AbilitySystem->ASkillInUseBlocks(Pressed->GetCurrentAbilitySpecHandle()); };
+		Test.TestTrue(TEXT("nothing granted: the turret's skill waits for the skill in use"), Waits(Turret));
+		GrantFlat(Holder.Actor, UCataclysmAbilitySystemComponent::GadgetSkillsNeverWaitStat, 1.0f);
+		Test.TestFalse(TEXT("gadget_skills_never_wait is read: 1 granted and it does not wait"), Waits(Turret));
+		Test.TestTrue(TEXT("and a skill that places no gadget still does"), Waits(Shot));
+	}
+
+	/** The Army of One's `strike_with_gadgets_percent`, read by `ACataclysmMinion::StrikeWithItsPlayer`: a gadget's hit brings
+	 * no strike of its summoner's without it, and one with 25. The Saboteur tree edit, 2026-12-21. */
+	void ProbeStrikeWithGadgetsPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Summoner = nullptr;
+		ACataclysmEnemyCharacter* Near = nullptr;
+		if (!AVeilPair(Test, World, /*Metres=*/8.0f, Summoner, Near))
+		{
+			return;
+		}
+		Near->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		const ACataclysmMinion* Gadget = SpawnWindowTwoGadget(Summoner);
+		if (!Test.TestNotNull(TEXT("strike_with_gadgets_percent: a gadget"), Gadget))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("without strike_with_gadgets_percent a gadget's hit brings no strike"),
+					   Gadget->StrikeWithItsPlayer(100.0f));
+		GrantFlats(Summoner, {{FName(ACataclysmMinion::StrikeWithGadgetsPercentStat), 25.0f}});
+		Test.TestTrue(TEXT("with 25 it does, so StrikeWithItsPlayer really reads it"), Gadget->StrikeWithItsPlayer(100.0f));
 	}
 
 	void ProbeGadgetPowerSurge(FAutomationTestBase& Test)
@@ -24686,11 +24824,20 @@ namespace CataclysmStatExemptionTest
 			{TEXT("gadget_ignore_hit_chance"), &ProbeGadgetIgnoreHitChance},
 			{TEXT("coordinated_strike_all_gadgets"), &ProbeCoordinatedStrikeAllGadgets},
 			{TEXT("gadget_power_surge"), &ProbeGadgetPowerSurge},
+			// AND MECHANICAL FAMILIAR'S AND THE ARMY OF ONE'S, the Saboteur tree edit, 2026-12-21.
+			{TEXT("gadgets_evade_with_your_evasion"), &ProbeGadgetsEvadeWithYourEvasion},
+			{TEXT("strike_with_gadgets_percent"), &ProbeStrikeWithGadgetsPercent},
+			// AND COMBAT ENGINEER'S AND FIELD ENGINEER'S FLAGS, of the same edit.
+			{TEXT("gadget_shots_pass_through_walls"), &ProbeGadgetShotsPassThroughWalls},
+			{TEXT("trap_burning_patch_seconds"), &ProbeTrapBurningPatchSeconds},
+			{TEXT("gadget_skills_never_wait"), &ProbeGadgetSkillsNeverWait},
 			{TEXT("trap_copy_on_place_chance"), &ProbeTrapCopyOnPlaceChance},
 			{TEXT("trap_reuse_fervour_cost"), &ProbeTrapReuseFervourCost},
 			{TEXT("trap_reuse_fervour_cost_less"), &ProbeTrapReuseFervourCostLess},
 			{TEXT("trap_reuse_more_percent"), &ProbeTrapReuseMorePercent},
 			{TEXT("trap_most_active"), &ProbeTrapMostActive},
+			// AND OVERWHELMING PRESENCE'S, the Saboteur tree edit, 2026-12-21.
+			{TEXT("trap_replaces_oldest_more_percent"), &ProbeTrapReplacesOldestMorePercent},
 			{TEXT("trap_first_trigger_stun_seconds"), &ProbeTrapFirstTriggerStunSeconds},
 			{TEXT("trap_last_surprise"), &ProbeTrapLastSurprise},
 			{TEXT("trap_unreserved_drain_per_second"), &ProbeTrapUnreservedDrainPerSecond},
@@ -24972,11 +25119,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("blood_price_percent_of_maximum_fervour"),
 			 [](FAutomationTestBase& Test) { ProbeSkullDeathmarkBlood(Test, 7); }},
 			{TEXT("blood_price_seconds"), [](FAutomationTestBase& Test) { ProbeSkullDeathmarkBlood(Test, 8); }},
-			// THE SABOTEUR'S TRAP TIMING, 2026-11-25 (the C1 plan).
-			{TEXT("traps_arm_instantly"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 0); }},
-			{TEXT("trap_arming_seconds_added"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 1); }},
-			{TEXT("trap_arming_seconds_less_per_other_trap"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 2); }},
-			{TEXT("traps_not_set_off_while_arming"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 3); }},
+			// DELAYED FUSE'S TWO, 2026-11-25 (the C1 plan).
+			{TEXT("trap_arming_seconds_added"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, false); }},
+			{TEXT("traps_not_set_off_while_arming"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, true); }},
 			// PROXIMITY MINE THROWN, WAR-DAG-S-3, 2026-12-09.
 			{TEXT("trap_thrown_metres"), &ProbeTrapThrownMetres},
 			{TEXT("buff_ground_thrown_metres"), &ProbeBuffGroundThrownMetres},

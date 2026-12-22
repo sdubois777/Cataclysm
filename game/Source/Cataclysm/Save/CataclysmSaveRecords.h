@@ -1185,6 +1185,17 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 GraveGatekeeperSouls = -1;
+
+	/**
+	 * THE VOID NEXUS'S FIGHT (`ACataclysmVoidNexusCharacter::FightToSave`): the seconds it had run, and its dark seals by
+	 * their number, the longest dark first. BELOW NOUGHT MEANS NOT SAVED: no Void Nexus on the floor, one whose fight had
+	 * not begun, or a file from before 2026-12-22, and its fight begins anew with every seal lit. No version change.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float VoidNexusFightSeconds = -1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<int32> VoidNexusDarkSeals;
 };
 
 /**
@@ -1300,8 +1311,31 @@ struct CATACLYSM_API FCataclysmSavedMinion
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float SkillTrapSecondsToArm = 0.0f;
 
+	/**
+	 * How many times it has gone off, and whether Reinforced Housing's reserve is held on it: `ACataclysmMinion::
+	 * SkillTrapTriggersMade` and `bReinforcedHousingHeld`, since 2026-12-21, so a loaded trap still waits out its 3
+	 * seconds, keeps the damage its earlier triggers gave it, and does not reserve a second time. NO VERSION RAISED: a trap
+	 * saved before reads as one that has not gone off, as every loaded trap did.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 SkillTrapTriggersMade = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bReinforcedHousingHeld = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bSkillTrapUnreserved = false;
+
+	/**
+	 * What it deals more because the oldest traps made room for it, and whether it is a copy its player did not place:
+	 * `ACataclysmMinion::MadeRoomMorePercent` and `bIsATrapCopy`, since 2026-12-21. NO VERSION RAISED: a trap saved before
+	 * reads as one that made no old trap go and was placed.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float MadeRoomMorePercent = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bIsATrapCopy = false;
 
 	/** A trap that casts its skill's own row: the row, and whether it is the blast a move or a volley leaves (`UCataclysmSkillTemplate::RowForALeftTrap`). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")

@@ -5,6 +5,11 @@ writes every row of six nodes, three of which it took over from `tools/reapply_w
 `tools/apply_saboteur_rewordings_2026_11_25.py` rewords the four sentences the game cannot have. These tests hold the
 shapes the rulings give the rows, the hand-over, that the workbook, the generated table and the tree file hold what
 was written, that each script is idempotent, and that each refuses what somebody wrote since.
+
+THE OWNER'S SABOTEUR TREE EDIT OF 2026-12-21 replaced two of the rows, Hair Trigger's traps armed at once and Volatile
+Casing's shorter arming, and rewrote two of the reworded sentences, Volatile Casing's and Field Engineer's, so both
+scripts run here on a workbook and a tree file without that edit, and the generated table is held not to hold those two
+rows.
 """
 from __future__ import annotations
 
@@ -24,8 +29,22 @@ import apply_saboteur_rewordings_2026_11_25 as reword  # noqa: E402
 import reapply_war_saboteur_rows_workbook as earlier  # noqa: E402
 import reapply_war_saboteur_trap_timing_workbook as rows  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
-TREE = REPO_ROOT / "docs" / "Saboteur_Class_Tree_Final.json"
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_bulwark_tree_edit  # noqa: E402
+import without_the_saboteur_tree_edit  # noqa: E402
+
+
+def _workbook() -> pathlib.Path:
+    """The real workbook with the owner's tree edits of 2026-12-21 taken out: the Saboteur's rewrote rows this script wrote,
+    and the script refuses a node or option holding rows it did not write."""
+    return without_the_bulwark_tree_edit.workbook()
+
+
+def _tree() -> pathlib.Path:
+    """The Saboteur's tree file beside that workbook, the same edits taken out."""
+    return _workbook().parent / "Saboteur_Class_Tree_Final.json"
+
+
 ROW_COUNT = 11
 #: The rows the three taken-over nodes held from the earlier script.
 HELD_BEFORE = 3
@@ -74,7 +93,7 @@ def test_delayed_fuse_is_trap_damage_an_extra_second_and_a_flag():
 
 
 def test_the_workbook_holds_the_rows():
-    report = rows.apply(WORKBOOK, check_only=True)
+    report = rows.apply(_workbook(), check_only=True)
     assert report[-1] == "every row is already written; nothing written", report
 
 
@@ -85,16 +104,22 @@ def test_the_generated_csv_holds_the_rows():
     with open(REPO_ROOT / "game" / "Data" / "PassiveEffects.csv", encoding="utf-8", newline="") as handle:
         written = [(row["Node"], row["Stat"], row["ValueKind"], number(row["ValuePerPoint"]), row["RequiredTags"],
                     number(row["MinPoints"])) for row in csv.DictReader(handle)]
+    gone = []
     for node, _, wanted in rows.NODES:
         for row in wanted:
             key = (node, row.stat, row.kind, float(row.value), row.tags or "", float(row.min_points or 0))
-            assert written.count(key) == 1, key
+            if without_the_saboteur_tree_edit.replaced(node, 0, row):
+                gone.append(row.stat)
+                assert written.count(key) == 0, key
+            else:
+                assert written.count(key) == 1, key
+    assert sorted(gone) == ["trap_arming_seconds_less_per_other_trap", "traps_arm_instantly"]
 
 
 def _workbook_without(tmp_path, keep) -> pathlib.Path:
     """A copy of the workbook with this script's nodes' rows deleted, except those `keep(stat)` keeps."""
     copy = tmp_path / "workbook.xlsx"
-    shutil.copy(WORKBOOK, copy)
+    shutil.copy(_workbook(), copy)
     book = openpyxl.load_workbook(copy)
     sheet = book[rows.base.SHEET]
     header = [cell.value for cell in sheet[1]]
@@ -164,15 +189,15 @@ def test_a_sentence_reworded_here_that_an_earlier_fix_wrote_is_that_fixs_later_s
 
 
 def test_the_tree_file_holds_the_reworded_sentences():
-    data = json.loads(TREE.read_text(encoding="utf-8"))
+    data = json.loads(_tree().read_text(encoding="utf-8"))
     for fix in reword.REWORDS:
         assert reword.order.node_named(data, fix.node, reword.TREE)["data"]["description"] == fix.after, fix.node
-    assert reword.main(["--check", str(TREE)]) == 0
+    assert reword.main(["--check", str(_tree())]) == 0
 
 
 def test_the_reword_script_rewords_the_ruled_sentences_once(tmp_path):
-    copy = tmp_path / TREE.name
-    raw = TREE.read_bytes()
+    copy = tmp_path / _tree().name
+    raw = _tree().read_bytes()
     text = raw.decode("utf-8")
     for fix in reword.REWORDS:
         assert text.count(json.dumps(fix.after)[1:-1]) == 1, fix.node
@@ -185,8 +210,8 @@ def test_the_reword_script_rewords_the_ruled_sentences_once(tmp_path):
 
 
 def test_the_reword_script_refuses_a_sentence_somebody_changed(tmp_path):
-    copy = tmp_path / TREE.name
+    copy = tmp_path / _tree().name
     fix = reword.REWORDS[0]
-    text = TREE.read_bytes().decode("utf-8").replace(json.dumps(fix.after)[1:-1], "Somebody wrote this since.")
+    text = _tree().read_bytes().decode("utf-8").replace(json.dumps(fix.after)[1:-1], "Somebody wrote this since.")
     copy.write_bytes(text.encode("utf-8"))
     assert reword.main([str(copy)]) == 2

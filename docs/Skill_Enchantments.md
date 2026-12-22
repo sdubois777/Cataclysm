@@ -516,7 +516,7 @@ Built: yes (ground at the start for a Blink STs.cpp:5150-5153, and at the arriva
 | DEM-DAG-M-6 | Ashwalk carries every enemy within 2 meters of where you stood along with you, setting them down around the point you arrive | The escape becomes a way to move a pack into place. | Pack-gathering daggers. | PARTIAL: forced movement exists (the `ForcedMovement` shape key); setting enemies down at the blink's arrival is new | M | 3 | Original | - |
 
 #### Demonic_Dagger_Ultimate -- Everywhere at Once (Ultimate, Movement)
-What it does now: 4 s untargetable flicker between enemies within 10 m, each struck from behind for 30% and burned.
+What it does now: 4 s untargetable flicker between enemies within 10 m, 13 strikes from behind for 140% each, burning; it goes on to new enemies, and with none left the first other skill used ends it; its cooldown starts at its end.
 Built: yes (Flicker dispatch STs.cpp:4539-4554; RearHits ST.cpp:3343; Untargetable STs.cpp:5571)
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
@@ -722,7 +722,7 @@ Built: yes (ScalingSource=Meter ST.cpp:2725; ChargeBreaksOn=None)
 | DEM-GS-M-7 | Inexorable starts at a walk and gains speed every meter, covering its last meters three times as fast, and meters run at full speed count double for its bonus | Enemies near the start take a shove; those at the far end take the blow. | Greatswords who line up long runs. | NEW: the charge's speed is fixed by its range and duration (Mode dispatch STs.cpp:5085-5117); acceleration is new | M | 3 | Original | - |
 
 #### Demonic_Greatsword_Ultimate -- The Whole Weight (Ultimate, Strike)
-What it does now: 3 s hold, no moving, acting or healing; each hit taken adds 8% up to 500%; lands for 350% in a 9 m 180 degree arc; dying cancels it.
+What it does now: 3 s hold, no moving, acting or healing; each hit taken adds 8% up to 1930%; lands for 1350% in a 9 m 180 degree arc; dying cancels it.
 Built: yes (ChargeTime STs.cpp:816; HitTaken ST.cpp:2787; HoldForbids STs.cpp:770; ChargeBreaksOn STs.cpp:750)
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
@@ -1841,8 +1841,9 @@ Read-only, at `origin/development` `f0bc369d3`. Paths are relative to the reposi
   `smite_nearby_by_hit` and `smite_line_by_hit` take `hit_dealt`/`first_hit_dealt`/`critical_strike` only (gen:9095);
   `knock_back_target` takes `STRIKE_TARGET_EVENTS`, which include `hit_dealt`; `echo_strike_later` and
   `gadgets_attack_hit_enemy` take `hit_dealt` only, and `cast_earthquake_by_fervour` takes `movement_skill_ends` only
-  (gen:9800); `execute_target` takes `hit_dealt` only (gen:9843); `burst_slain_for_share_of_maximum_health`,
-  `dash_to_strongest_and_strike` and `copy_last_trap_at_kill` take `kill` (gen:17862, 17923, 10043); `repeat_skill`
+  (gen:9800); `execute_target` takes `hit_dealt` only (gen:9843); `burst_slain_for_share_of_maximum_health` and
+  `dash_to_strongest_and_strike` take `kill` (gen:17862, 17923); `copy_last_trap` takes `kill`, `dodge` and
+  `movement_skill` (since 2026-12-21; until then `copy_last_trap_at_kill`, on `kill` only); `repeat_skill`
   takes `skill_use`/`attack_use` (gen:9520).
 - **N3 Machines cannot be singled out today.** Ballista and Iron Fortress's ballistas are the MinionTypes row
   `Ballista`, whose Tags cell is identical to `BoltTurret`'s (`game/Data/MinionTypes.csv`). Gadget stats, `minion_*`
@@ -2034,7 +2035,7 @@ Built: yes (`PlacesTrap`, `PlaceItsTrapInstead` ST.cpp:3040; slice WS3).
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
 |---|---|---|---|---|---|---|---|---|
-| WAR-SPR-H-1 | An enemy killed by your Impaler leaves an armed copy of your last trap where it fell | Kills plant more traps. | Trap players. | EXISTS: `copy_last_trap_at_kill` on `kill` (the trap's cast carries Impaler's tags, N5). NOT BUILT: the figures are unstated, it chains trap copies, and the order it relies on is inferred | S | 1 | D4 Eyes in the Dark (trap rearms) | Saboteur Where They Fall uses the same action on any kill near a trap; Calculated Chaos removes the reserve limit |
+| WAR-SPR-H-1 | An enemy killed by your Impaler leaves an armed copy of your last trap where it fell | Kills plant more traps. | Trap players. | EXISTS: `copy_last_trap` on `kill` (the trap's cast carries Impaler's tags, N5). NOT BUILT: the figures are unstated, it chains trap copies, and the order it relies on is inferred | S | 1 | D4 Eyes in the Dark (trap rearms) | Saboteur Where They Fall uses the same action on any kill near a trap; Calculated Chaos removes the reserve limit |
 | WAR-SPR-H-2 | Your Impaler's spike circle grows by 0.5 meters for each second it waits armed, up to 5 meters | Plant it early and the eruption covers a room. | Trap players who set up ahead. | PARTIAL when proposed. BUILT 2026-12-21 as `trap_blast_grows_metres_per_second` 0.5 (the code 2026-12-21); its workbook row was written 2026-12-21 by `tools/apply_code_built_rows_batch13_2026_12_21.py`. Counted without steps from the moment the trap is armed, so the skill's own 2 metres are 5 after 6 seconds; a trap armed again starts again from 2; area of effect then widens what it has grown to; how near an enemy must come to set it off is unchanged (2026-12-21) | M | 2 | PoE Cleave of Rage (area grows) | Saboteur Precision Placement also raises a single trap's area |
 | WAR-SPR-H-3 | Your Impaler pulls every enemy within 4 meters into its circle before the spikes erupt | The trap gathers before it pins. | Trap players. | PARTIAL: `ForcedMovement=Pull,Pin` is Snare Line's (ST.cpp:4217) | S | 2 | Original | Saboteur Overwhelming Presence doubles trigger radius |
 | WAR-SPR-H-4 | Your Impaler's spikes stay up for 3 seconds as a thicket enemies cannot cross | Pins become a barricade. | Control players. | PARTIAL: `Terrain=Thicket` (ST.cpp:4526-4592) | M | 3 | Original | - |
@@ -2043,7 +2044,7 @@ Built: yes (`PlacesTrap`, `PlaceItsTrapInstead` ST.cpp:3040; slice WS3).
 | WAR-SPR-H-7 | Your Impaler has +200% bleed chance, so its bleed lands at twice its strength or more | The trap becomes a damage over time source. | Bleed builds. | EXISTS: `apply_status` Bleed on `hit_dealt`. Chance: above 100% the excess raises magnitude (`UCataclysmAilments::Application`, `CataclysmAilments.cpp:209-214`). BUILT in batch 2 of skill enchantments (#2882, 2026-12-09) with this sentence, as a flat row on `bleed_chance` rather than an `apply_status` action, so the chance is the ailment's own, read with the skill's tags | S | 4 | Original | - |
 
 #### War_Spear_Special -- Ballista (Special, Deployable)
-What it does now: places a ballista that every 2 s strikes the furthest enemy within 15 m; it stands until destroyed and reserves 20 Fervour.
+What it does now: places a ballista that every 2.1 s strikes the furthest enemy within 15 m; it stands until destroyed and reserves 20 Fervour.
 Built: yes, with caveat (the sentence's "pinning struck enemies in place for 1 second" is not acted: the row states no `Effect` and no `ForcedMovement`; the deployable path teaches a machine only the row's `Effect` (`TeachTheRowsEffectsTo`, STs.cpp about 6085; ST.cpp:2025-2040); a machine lays only Status Effects rows (Minion.cpp:2508-2523), and Pin is a `ForcedMovement` verb, not a Status Effects row. `docs/DECISIONS.md` 2026-08-15 "The ballista's one-second pin" recorded the gap and nothing has filled it since. No test asserts a ballista pin.)
 
 All rows below need N3 (machine scoping) and work against N4 (the shot is a direct blow).
@@ -2145,7 +2146,7 @@ Built: yes (Charge mode, `Effect=Stun`).
 | WAR-SW-M-6 | Your Lunge throws its target 4-6 meters back | Engage and push away. | Kiting players. | EXISTS when proposed: `knock_back_target` on `hit_dealt`. BUILT 2026-12-14 as `knock_back_target` 4-6 on `hit_dealt`, with no wait | S | 4 | Original | - |
 
 #### War_Sword_Ultimate -- Bladestorm (Ultimate, Strike)
-What it does now: a 3 s spin striking everything within 3 m every 0.5 s (seven strikes at 57.14%); each bleeds and removes 20% armour for 6 s, up to 100%.
+What it does now: a 3 s spin striking everything within 3 m every 0.5 s (seven strikes at 195%); each bleeds and removes 20% armour for 6 s, up to 100%.
 Built: yes (`Duration`/`Interval` repeat STs.cpp:355-375, `ArmourRemovedCap` read; slice WS4c).
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
@@ -2221,7 +2222,7 @@ Built: yes (`CastDelay`, `HoldsDuringDelay`, Speed=0 land; slice WS4d; walk refu
 |---|---|---|---|---|---|---|---|---|
 | WAR-HAM-U-1 | Your Worldbreaker splits the ground: 4-6 fissures run 10 meters outward from the impact | The ultimate claims the whole screen. | Two-hander players. | PARTIAL: `LeaveZoneAlong` (ST.cpp:4654) and `Terrain=Fissure` | M | 1 | PoE "Earthshatter creates +1 fissures" [F/S] | - |
 | WAR-HAM-U-2 | Your Worldbreaker pulls every enemy within 16 meters into the impact as it lands | Gathers everything into the blast. | Clear builds. | PARTIAL: `ForcedMovement=Pull` acts on struck enemies; a wider pull before the blast is new | M | 2 | Original | - |
-| WAR-HAM-U-3 | Your Worldbreaker no longer holds you, but its blast deals 30% less damage | Mobility for power. | Players who hate rooting. | PARTIAL when proposed: `HoldsDuringDelay` (Shape.cpp:1421) has no stat; dropping it puts Worldbreaker in `repeat_skill`'s reach (N7). BUILT 2026-12-14 as `cast_delay_does_not_hold` 1 with `attack_damage` more -30 (the code the same day, #3361). The stat leaves the row's own flag as it is, so the skill stays out of `repeat_skill` and Wild Magic (ruled 2026-12-14; see `docs/DECISIONS.md`) | S | 3 | LE "Anchored Timeline" (trade) | - |
+| WAR-HAM-U-3 | Your Worldbreaker no longer holds you, but its blast deals 60% less damage | Mobility for power. | Players who hate rooting. | PARTIAL when proposed: `HoldsDuringDelay` (Shape.cpp:1421) has no stat; dropping it puts Worldbreaker in `repeat_skill`'s reach (N7). BUILT 2026-12-14 as `cast_delay_does_not_hold` 1 with `attack_damage` more -30 (the code the same day, #3361); -60 since 2026-12-22, when the blast went from 400% to 675%. The stat leaves the row's own flag as it is, so the skill stays out of `repeat_skill` and Wild Magic (ruled 2026-12-14; see `docs/DECISIONS.md`) | S | 3 | LE "Anchored Timeline" (trade) | - |
 | WAR-HAM-U-4 | Your Worldbreaker's fissure erupts every 2 seconds for 50% of the blast's damage | The fissure keeps hitting hard. | Burst builds. | NEW: a periodic blast from a zone | M | 2 | D4 Aspect of Frozen Orbit | - |
 | WAR-HAM-U-5 | Your Worldbreaker leaves a crater that enemies inside cannot leave for 3 seconds | Holds the pack in the fissure. | Control builds. | PARTIAL: `Terrain=Pit` (Open Grave, Crater rows) | M | 2 | Original | - |
 | WAR-HAM-U-6 | During your Worldbreaker's 1.5 second hold, the marked point follows your aim at up to 6 meters a second | You steer the impact onto a moving pack. | Players who dislike a fixed ultimate. | NEW: the mark is fixed at the press (STs.cpp:1581) | M | 2 | Original | - |
@@ -2291,7 +2292,7 @@ Built: yes (spin by `Duration`/`Interval`, STs.cpp:355-375; slice WS4d added onl
 | WAR-WHP-U-3 | Your Whirlwind of Steel ends with a crack dealing 250%-350% weapon damage to everything within 7 meters | A payoff at the end. | Burst builds. | PARTIAL: `FinalHitPercent` (STs.cpp:697-699) | S | 2 | Original | - |
 | WAR-WHP-U-4 | Once each time your Whirlwind of Steel strikes, a critical strike from it also strikes every enemy within 12 meters of you for 30%-50% of the damage that critical strike dealt | Crits reach past 7 m. | Crit builds. | EXISTS: `smite_nearby_by_hit` on `critical_strike`, EventValue 12. BUILT in War's batch 1 (#2882, 2026-12-09), reworded to say what the rows do: "Once each time your Whirlwind of Steel strikes, a critical strike from it also strikes every enemy within 12 meters of you for 30%-50% of the damage that critical strike dealt"; the trigger cooldown is the default 0.25 seconds, one smite per spin tick, the coordinating session's ruling, because with none k critical strikes on N enemies would deal damage growing with k times N. The sentence column gives the built sentence since 2026-12-10 (`docs/DECISIONS.md`, 2026-12-09, War's batch 1 of skill enchantments, ruling 1 (the rewording rule)); the proposal said: "Critical lashes from your Whirlwind of Steel crack outward to 12 meters for 30%-50% of the hit". | S | 3 | PoE Cast On Critical Strike | Berserker Pure Carnage |
 | WAR-WHP-U-5 | Your Whirlwind of Steel cuts down enemy projectiles that enter it | A defensive ultimate against ranged packs. | Players facing archers. | NEW: destroying projectiles in a radius | M | 2 | Original | - |
-| WAR-WHP-U-6 | Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds, and you act freely meanwhile | The spin becomes a zone. | Players who want to keep moving. | PARTIAL when proposed. BUILT 2026-12-19 as `strike_spin_left_where_cast` 1 (the code 2026-12-19); its workbook row was written 2026-12-20 by `tools/apply_code_built_rows_batch11_2026_12_20.py`. The spin's point is fixed where it is cast and each lash is the skill's own swing from there, so its other rows reach every lash; once the first swing lands the user is let go: other skills no longer wait for the spin and a hit no longer cuts it short. The cooldown starts at the cast (ruled 2026-12-19). No ground zone is used | M | 2 | TLI "Freezing Point" (no casting action) | - |
+| WAR-WHP-U-6 | Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds, and you act freely meanwhile, but its lashes deal 78% less damage | The spin becomes a zone. | Players who want to keep moving. | PARTIAL when proposed. BUILT 2026-12-19 as `strike_spin_left_where_cast` 1 (the code 2026-12-19); its workbook row was written 2026-12-20 by `tools/apply_code_built_rows_batch11_2026_12_20.py`. The 78% is an `attack_damage` more row since 2026-12-22: nine lashes of 200% would deal 1,800% while you attack as well, and an Ultimate that leaves you free deals about 400%. The spin's point is fixed where it is cast and each lash is the skill's own swing from there, so its other rows reach every lash; once the first swing lands the user is let go: other skills no longer wait for the spin and a hit no longer cuts it short. The cooldown starts at the cast (ruled 2026-12-19). No ground zone is used | M | 2 | TLI "Freezing Point" (no casting action) | - |
 | WAR-WHP-U-7 | Enemies killed in your Whirlwind of Steel pass their bleed to the strongest enemy within 10 meters | Bleed moves to the next target. | Bleed builds. | PARTIAL: `pass_bleed_left_to_strongest` acts on an afflicted death, not tagged with the skill | S | 3 | Original | - |
 
 ---
@@ -2791,7 +2792,7 @@ Built: yes (Leap mode; plain shape).
 Status notes: M-2 `ForcedMovement=Pin`. M-4 `ForcedMovement=Knockdown`. M-5 `Terrain=Fissure` (`LeaveTerrainAlong`, `ST.cpp:4526`), needs a strike along it.
 
 #### Death_Spear_Ultimate -- Pale Rider (Ultimate, Movement Charge)
-What it does now: unstoppable 14 m charge in 1.5 s; 300% to everything in the path, Cripple 50%; 5 Fervour per kill.
+What it does now: unstoppable 14 m charge in 1.5 s; 675% to everything in the path, Cripple 50%; 5 Fervour per kill.
 Built: yes (Charge; `Immune` read for a running skill `ST.cpp:1665`; `KillFervour`).
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
@@ -2951,7 +2952,7 @@ Built: yes (`Requires=Target` `ST.cpp:1419`; `RefundsCooldown`).
 Status notes: M-1 `RefundsCooldown` plus Flicker's auto-chain (`FlickerOnce`, `STs.cpp:5409`). M-3 `RearHits` (`ST.cpp:3343`). M-4 `Backward` (`STs.cpp:4676`). M-5 `Mode=Swap`. M-6 `UCataclysmTriggeredSkill::Trigger` (hard-wired for a named row only).
 
 #### Death_Sword_Ultimate -- Danse Macabre (Ultimate, Movement Flicker)
-What it does now: 4 s of flickering between enemies within 10 m, striking from behind for 30%, untargetable; each kill gives 5 Fervour and 0.5 s, up to 8 s.
+What it does now: 4 s of flickering between enemies within 10 m, striking from behind for 140%, 13 times, untargetable; each kill gives 5 Fervour and 0.5 s, up to 8 s.
 Built: yes (Flicker `STs.cpp:4851`; `DurationPer` `STs.cpp:3238-3260`, 5503; `bRearHits`; `bUntargetable`).
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |

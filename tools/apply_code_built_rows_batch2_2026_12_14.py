@@ -28,7 +28,7 @@ tags, no action and no condition. Three have a second row, on a stat the game ha
 | DEM-SPR-S-1 | Skewer | `projectile_more_damage_per_enemy_pierced` flat 15-25 | The sentence's "15%-25% more" per enemy |
 | WAR-GAX-S-5 | Spinning Axe | `projectile_lands_at_aim` flat 1 | A switch |
 | WAR-2HXB-U-5 | Artillery Strike | `projectile_lands_where_cast_after_seconds` flat 1.5; `attack_damage` more 40 | "1.5 seconds later", "40% more damage" |
-| WAR-HAM-U-3 | Worldbreaker | `cast_delay_does_not_hold` flat 1; `attack_damage` more -30 | A switch; "30% less damage" |
+| WAR-HAM-U-3 | Worldbreaker | `cast_delay_does_not_hold` flat 1; `attack_damage` more -60 | A switch; "60% less damage" (-30 and "30%" until 2026-12-22) |
 | WAR-GS-S-3 | Sundering Throw | `throw_does_not_disarm` flat 1; `persistent_area_duration` more -40 | A switch; its 5 second ground to "3 seconds" |
 
 THE WEIGHTS ARE THE POOL'S "Wt" COLUMN: 2, 2, 3, 2 and 2 for Death's, 3 for each of War's.
@@ -115,8 +115,9 @@ SKILL_ENCHANTMENTS = (
         "it, dealing 40% more damage", 3,
         ARTILLERY_STRIKE, (_flat("projectile_lands_where_cast_after_seconds", 1.5), _more("attack_damage", 40))),
     SkillEnchantment(
-        "WAR-HAM-U-3", "Your Worldbreaker no longer holds you, but its blast deals 30% less damage", 3,
-        WORLDBREAKER, (_flat("cast_delay_does_not_hold", 1), _more("attack_damage", -30))),
+        # 60 SINCE 2026-12-22, 30 BEFORE, written by `apply_many_hit_ultimates_2026_12_22.py`.
+        "WAR-HAM-U-3", "Your Worldbreaker no longer holds you, but its blast deals 60% less damage", 3,
+        WORLDBREAKER, (_flat("cast_delay_does_not_hold", 1), _more("attack_damage", -60))),
     SkillEnchantment(
         "WAR-GS-S-3",
         "Your Sundering Throw no longer disarms you; the sword is back in your hand at once and its ground lasts 3 "

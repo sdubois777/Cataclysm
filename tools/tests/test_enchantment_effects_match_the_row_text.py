@@ -620,8 +620,9 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # 2026-10-22 (traps layer 5, H8); reworded by issue #3201.
     "trigger_traps_nearby": {"all": 0.0},
     # "SHOT" IS 100 ON `gadget_fires_at_trap_enemy`: "When a trap is triggered near an active gadget, the gadget fires an
-    # immediate bonus shot at the triggering enemy" fires one whole shot, a "more" of 100 per cent; the every-third row
-    # states its own 200%-400%. Ruled by the coordinating session on 2026-10-22 (traps layer 6, J2, J6).
+    # immediate bonus shot at the triggering enemy, no more than once a second" fires one whole shot, a "more" of 100 per
+    # cent; the every-third row states its own 200%-400%. Ruled by the coordinating session on 2026-10-22 (traps layer 6,
+    # J2, J6).
     "gadget_fires_at_trap_enemy": {"shot": 100.0},
     # "ECHO" IS 100 ON `repeat_skill`, whose value is a chance: "Your spells
     # echo +1 time" repeats every time. Mechanism B2, ruled 2026-10-05: an
@@ -1415,7 +1416,9 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 1045 OVER 828 SINCE A SECOND ENCHANTMENT FOR TEN HEAVY SKILLS THAT HAD ONE
 #: (`tools/apply_code_built_rows_batch14_2026_12_22.py`, 2026-12-22): ten enchantments, five with one effect row and five
 #: with two.
-AUTHORED_ROWS = 1045
+#: AND 1046 OVER THE SAME 828 SINCE WHIRLWIND OF STEEL LEFT AS A STORM DEALS 78% LESS
+#: (`tools/apply_many_hit_ultimates_2026_12_22.py`, 2026-12-22): its second effect row.
+AUTHORED_ROWS = 1046
 AUTHORED_ENCHANTMENTS = 828
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.

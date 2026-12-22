@@ -598,8 +598,11 @@ namespace CataclysmSkillShapeTest
 		// A FLICKER BUILDS ITS CIRCUIT OUT OF `Range` AND RETURNS BEFORE THE
 		// SWITCH THAT READS THE RADIUS, so Everywhere at Once is the one
 		// movement row that needs none.
+		//
+		// AND A TRADE OF PLACES WITH AN ENEMY FINDS IT BY ITS `Range` and strikes it alone (the Void Dagger's Trade
+		// Places, 2026-12-22), so it needs none either.
 		case ECataclysmSkillShape::Movement:
-			return Params.MovementMode != ECataclysmMovementMode::Flicker;
+			return Params.MovementMode != ECataclysmMovementMode::Flicker && !Params.bSwapsWithEnemy;
 
 		// A SUMMON NEVER SEARCHES WITH ITS RADIUS. Summon Imp's radius is read
 		// by `Collapse`, which guards it, and since issue #1529 one that takes a

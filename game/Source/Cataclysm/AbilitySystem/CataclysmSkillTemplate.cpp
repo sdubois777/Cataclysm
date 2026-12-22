@@ -6,6 +6,7 @@
 // For UCataclysmSelfBuffSkill, which is the one shape that reacts to a kill.
 // A base including its own subclass is confined to this .cpp; the header
 // knows nothing about it.
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmCastEffect.h"
 // For a weapon waiting on its thrower, buried by the thrower's next landed blow (DTH-WND-H-4).
@@ -838,7 +839,9 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		// AND THE SHARE A FREE START WAS GIVEN, which is 1 for Follow Through, Wild Magic and Echo Chamber and less
 		// for a row that says so. Written into the per-use multiplier because every damage path of a use already
 		// reads that one.
-		LastNextUseMoreMultiplier = bFreeRepeat ? FreeRepeatDamageShare : 1.0f;
+		// AND AN ULTIMATE THAT WOULD KEEP ITS USER FROM ATTACKING DEALS ONE HIT'S 400% IN ALL when something else makes it:
+		// its user is free to attack meanwhile. The owner, 2026-12-21. See `ShareWhenMadeForItsUser`.
+		LastNextUseMoreMultiplier = bFreeRepeat ? FreeRepeatDamageShare * ShareWhenMadeForItsUser() : 1.0f;
 	}
 
 	// AND WHAT THIS USE SPENT IN ALL, AND ITS MARK. The Death finish slice A (2026-11-26): the cost the commit took and
@@ -969,7 +972,14 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		// "you did something that is not a swing".
 		const bool bAuraToggle =
 			Shape() == ECataclysmSkillShape::Aura && Params.Duration <= 0.0f;
-		if (Shape() != ECataclysmSkillShape::Movement && !bAuraToggle)
+
+		// AND NOT A GADGET PLACED WHILE ANOTHER SKILL IS IN USE (Field Engineer at 4 points, 2026-12-21): its clip would cut
+		// short the clip of the use under way, whose blow still lands at its own moment. A judgement.
+		const UCataclysmAbilitySystemComponent* const Placing = PlacesAGadget()
+			? Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo())
+			: nullptr;
+		const bool bPlacedDuringAnother = Placing && Placing->AnotherSkillIsInUse(Handle);
+		if (Shape() != ECataclysmSkillShape::Movement && !bAuraToggle && !bPlacedDuringAnother)
 		{
 			// A PLAYER'S CLIP IS FITTED TO THIS SKILL'S RATE, asked with its own tags (attack speed's intervals,
 			// 2026-12-14), as `SecondsOfTheWholeSwing` below asks. A creature's is fitted as before.
@@ -1022,10 +1032,17 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 			}
 			else if (Shape() != ECataclysmSkillShape::Aura)
 			{
+				// A FLICKER WITH NOBODY LEFT TO STRIKE ENDS AT THIS USE. The owner, 2026-12-21: "you can use your other
+				// skills again, and the first one you use ends it." The basic attack comes here too. A movement skill and
+				// an aura could be used all along, and end nothing.
+				UCataclysmMovementSkill::EndFlickersWithNobodyLeft(User);
 				User->NoteSkillUseBegan(Handle, SecondsOfTheWholeSwing(), ItsWholeRunBlocksOtherSkills());
 			}
 		}
 	}
+
+	// AND THE BURNING PATCH OF THE TRAP THAT CASTS THIS USE (Volatile Mixture at 5 points, 2026-12-21).
+	LeaveTheTrapsBurningPatch();
 
 	return true;
 }
@@ -1131,7 +1148,43 @@ bool UCataclysmSkillTemplate::IsAMovementSkill() const
 
 bool UCataclysmSkillTemplate::NeverWaitsForAnotherSkill() const
 {
-	return IsAMovementSkill() || Shape() == ECataclysmSkillShape::Aura;
+	// EVERY ULTIMATE WAITS, WHATEVER ITS SHAPE. The owner, 2026-12-21 ("Yes, all four", the page on Ultimates that strike
+	// many times, its change 1): until then Everywhere at Once, Danse Macabre and Pale Rider, which are movement skills by
+	// their shape, and Living Pyre, an aura, could be started during a Bladestorm and both ran.
+	return GetDesignedSlot() != ECataclysmAbilitySlot::Ultimate
+		&& (IsAMovementSkill() || Shape() == ECataclysmSkillShape::Aura);
+}
+
+float UCataclysmSkillTemplate::PercentOneEnemyTakesInAll() const
+{
+	// THE ROW'S OWN PARAMETERS AND NOT WHAT WORN ROWS MADE OF THEM, so a row that lengthens the skill still makes a copy
+	// of it deal more.
+	const FCataclysmSkillShapeParams Row = StampedParamsOf();
+	const bool bRepeats = Row.Duration > 0.0f && Row.Interval > 0.0f
+		&& (Shape() == ECataclysmSkillShape::Strike || Row.MovementMode == ECataclysmMovementMode::Flicker);
+	// ONE AT ONCE AND ONE EACH INTERVAL AFTER, with the hair `UCataclysmStrikeSkill::RepeatsInTheSpin` adds.
+	const int32 Strikes = bRepeats ? 1 + FMath::FloorToInt(Row.Duration / Row.Interval + 1.0e-3f) : 1;
+	return Strikes * FMath::Max(0.0f, GetDamagePercent()) + FMath::Max(0.0f, Row.FinalHitPercent);
+}
+
+float UCataclysmSkillTemplate::ShareWhenMadeForItsUser() const
+{
+	if (GetDesignedSlot() != ECataclysmAbilitySlot::Ultimate || !ItsWholeRunBlocksOtherSkills())
+	{
+		return 1.0f;
+	}
+	// WHIRLWIND OF STEEL LEFT AS A STORM already deals one hit's figure in all by that row's own "less damage", which this
+	// use carries too, so it is not lowered twice. Worldbreaker freed by its row (WAR-HAM-U-3) was answered above: a cast
+	// that does not hold its caster keeps nobody waiting.
+	const UCataclysmStrikeSkill* Spin = Cast<UCataclysmStrikeSkill>(this);
+	if (Spin && Spin->SpinIsLeftWhereCast())
+	{
+		return 1.0f;
+	}
+	const float OneHit = UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(),
+														  ECataclysmAbilitySlot::Ultimate).DamagePercent;
+	const float InAll = PercentOneEnemyTakesInAll();
+	return OneHit > 0.0f && InAll > OneHit ? OneHit / InAll : 1.0f;
 }
 
 bool UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills() const
@@ -1172,7 +1225,8 @@ bool UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills() const
 		}
 		return Params.Duration > 0.0f
 			&& (Params.MovementMode == ECataclysmMovementMode::Charge
-				|| Params.MovementMode == ECataclysmMovementMode::Flicker);
+				|| Params.MovementMode == ECataclysmMovementMode::Flicker
+				|| Params.MovementMode == ECataclysmMovementMode::Inside);
 	}
 	default:
 		return false;
@@ -1187,6 +1241,14 @@ bool UCataclysmSkillTemplate::SlowsWhileInUse() const
 	const ECataclysmSkillShape Kind = Shape();
 	if (IsAMovementSkill() || Kind == ECataclysmSkillShape::Aura || Kind == ECataclysmSkillShape::SelfBuff
 		|| Kind == ECataclysmSkillShape::Summon || Kind == ECataclysmSkillShape::Deployable)
+	{
+		return false;
+	}
+
+	// NOR A SKILL THAT PLACES OR LEAVES A TRAP, whatever its shape (the owner's approval of 2026-12-21: "skills that place or
+	// leave traps no longer slow you"). ONE RULE FOR ALL TRAPS: a trap made by an enchantment is placed without a use of
+	// its skill, so it never slowed, while Gut Wire, Impaler, Bolt Trap, Proximity Mine, Snare Line and Artillery Barrage did.
+	if (Params.bPlacesTrap || Params.LeavesATrap())
 	{
 		return false;
 	}
@@ -1905,6 +1967,7 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 
 	// A SUNK CHARACTER USES NO OTHER SKILL, ITS BASIC ATTACK INCLUDED (Q16 of Barrow Leap's held sink, DTH-GS-M-4,
 	// 2026-12-13). Its own leap is running, so the engine never asks it to activate again here; its burst is a release.
+	// AND ONE INSIDE AN ENEMY THE SAME WAY (Under Its Skin, 2026-12-22), which `IsSinking` answers for as well.
 	if (UCataclysmMovementSkill::IsSinking(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar()))
 	{
 		return false;
@@ -1940,11 +2003,19 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	//
 	// THE MODE THE PLAYER'S ROWS LEAVE IT, asked now (issue #3098): a row may turn a stamped Swap into another mode,
 	// and this is decided before the use that would rebuild `Params`. No row sets Swap, so only a stamped one is asked.
-	if (StampedParamsOf().MovementMode == ECataclysmMovementMode::Swap
+	if (StampedParamsOf().MovementMode == ECataclysmMovementMode::Swap && !StampedParamsOf().bSwapsWithEnemy
 		&& CurrentParams(ActorInfo).MovementMode == ECataclysmMovementMode::Swap
 		&& UCataclysmCommand::ThingsCommandedInSightOf(
 			   ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar(),
 			   ScaledRangeCm()).IsEmpty())
+	{
+		return false;
+	}
+
+	// AND A MOVE THAT GOES TO AN ENEMY NEEDS ONE IT CAN GO TO, refused here for the same reason: the Void Dagger's
+	// Trade Places and Under Its Skin (2026-12-22).
+	if (const UCataclysmMovementSkill* Move = Cast<UCataclysmMovementSkill>(this);
+		Move && Move->HasNoEnemyToGoTo(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar(), CurrentParams(ActorInfo)))
 	{
 		return false;
 	}
@@ -2063,8 +2134,15 @@ bool UCataclysmSkillTemplate::RequirementsAreMet(
 	// THE AVATAR'S WORLD AND NOT THE ABILITY'S. This runs before the ability is
 	// active, and an ability that has not been activated has no world of its
 	// own, so asking it would find nobody and refuse every conditional skill.
-	const TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(
+	TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(
 		Self->GetWorld(), Self, Self->GetActorLocation(), ReachCm);
+	// A MOVE GOES TO AN ENEMY THE GAME CHOOSES, AND NEVER TO ONE BEHIND A WALL (`UCataclysmMovementSkill::
+	// RequiredEnemyFrom`), so with no other in reach it is refused here and costs nothing. A skill that strikes round
+	// the caster goes nowhere and asks no sight. 2026-12-22.
+	if (Cast<UCataclysmMovementSkill>(this))
+	{
+		Nearby.RemoveAll([Self](const AActor* One) { return !UCataclysmMovement::CanSee(Self, One); });
+	}
 	if (Nearby.IsEmpty())
 	{
 		// UNLESS A ROW SENDS THE MOVE TO THE AIMED POINT WHEN NO ENEMY IS IN REACH: Emberhaul's skill enchantment
@@ -4093,7 +4171,8 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 			Place = ThrownLandingWithin(ThrownCm);
 		}
 		// AND STANDING FOR EACH ENEMY ONCE, FOR A TIME, INSTEAD OF BEING USED UP BY THE FIRST, while
-		// `trap_cuts_each_for_seconds` gives this skill a figure (WAR-DAG-H-2, 2026-12-21).
+		// `trap_cuts_each_for_seconds` gives this skill a figure (WAR-DAG-H-2, 2026-12-21). THE TRAP TAKES IT FROM THE ROW
+		// (`ACataclysmMinion::CastAs`), so a second one Scattershot places stands so too.
 		FCataclysmWeaponSkill ItsRow = RowForItsTrap();
 		const float CutsEachSeconds = TrapCutsEachForSeconds();
 		if (CutsEachSeconds > 0.0f)
@@ -4103,10 +4182,6 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 		}
 		ACataclysmMinion* Placed = ACataclysmMinion::PlaceRowTrap(Self, ItsRow, Place);
 		PutInItsVolley(Placed);
-		if (Placed && CutsEachSeconds > 0.0f)
-		{
-			Placed->StayForEachEnemyOnce();
-		}
 		if (Placed && WornRearmSeconds > 0.0f)
 		{
 			Placed->WearOn(Self, WornRearmSeconds);
@@ -4298,6 +4373,11 @@ void UCataclysmSkillTemplate::PutInItsVolley(ACataclysmMinion* Trap) const
 	if (Trap && Which)
 	{
 		Trap->PlacedByACastOfAVolley = *Which;
+		// AND THE SECOND TRAP SCATTERSHOT BROUGHT, which this cast placed too (2026-12-22).
+		if (ACataclysmMinion* const Second = Trap->ScattershotsSecond.Get())
+		{
+			Second->PlacedByACastOfAVolley = *Which;
+		}
 	}
 }
 
@@ -6690,7 +6770,8 @@ FName UCataclysmSkillTemplate::MergeKeyFor(FName Source) const
 	return FName(*FString::Printf(TEXT("%s|%s"), *Skill, *Source.ToString()));
 }
 
-ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location)
+ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location,
+															  float AtLeastCm)
 {
 	// A SKILL THAT STATES GROUND KEEPS ITS OWN AND GETS NONE FROM A ROW. Ruled 2026-10-06.
 	if (Params.LeavesGround())
@@ -6710,8 +6791,20 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* Secon
 
 	// THE ROW'S ZONE STAT IS ITS SOURCE in the merge key, so a skill under both zone rows keeps two kinds of zone
 	// that never merge into each other. Ruled 2026-12-06.
-	return LeaveZoneAlong(Location, Location, RowZoneRadiusCm * AreaOfEffectMultiplier(), Seconds,
+	return LeaveZoneAlong(Location, Location, FMath::Max(AtLeastCm, RowZoneRadiusCm * AreaOfEffectMultiplier()), Seconds,
 						  RowZonePercentPerSweep, /*bTheSkillsOwnGround=*/false, FName(SecondsStat));
+}
+
+const TCHAR* UCataclysmSkillTemplate::TrapBurningPatchSecondsStat = TEXT("trap_burning_patch_seconds");
+
+void UCataclysmSkillTemplate::LeaveTheTrapsBurningPatch()
+{
+	if (!ACataclysmMinion::SkillTrapCasting(this))
+	{
+		return;
+	}
+	const bool bStrikes = Shape() == ECataclysmSkillShape::Strike;
+	LeaveRowZoneAt(TrapBurningPatchSecondsStat, bStrikes ? CastOrigin() : FreeRepeatAim, bStrikes ? ScaledRadiusCm() : 0.0f);
 }
 
 FGameplayTagContainer UCataclysmSkillTemplate::WithoutDeliveryTags(const FGameplayTagContainer& Tags)
@@ -6757,12 +6850,30 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 	UCataclysmAbilitySystemComponent::FSpentSkillTrap SpentTrap;
 	float TrapIncreases = 0.0f;
 	float TrapsPartOfTheTick = 1.0f;
+	const ACataclysmMinion* const LayingTrap = ACataclysmMinion::SkillTrapCasting(this);
 	if (LaysForATrap && !ACataclysmMinion::SkillGadgetCasting(this)
-		&& (ACataclysmMinion::SkillTrapCasting(this) || LaysForATrap->SpentSkillTrapNamed(FreeRepeatCastBy, SpentTrap)))
+		&& (LayingTrap || LaysForATrap->SpentSkillTrapNamed(FreeRepeatCastBy, SpentTrap)))
 	{
+		// AND WHAT THE TRAP ITSELF CARRIES SINCE 2026-12-21, as its blows do: Reinforced Housing's "Each earlier trigger gives
+		// it 20% more damage" and Overwhelming Presence's "the new trap deals 50% more damage". Until then a kept trap's
+		// ground was priced as its first trigger's.
 		float TrapMore = 1.0f;
-		LaysForATrap->TrapDamageNamingTrap(SkillTags, /*Target=*/nullptr, TrapIncreases, TrapMore);
+		LaysForATrap->TrapDamageNamingTrap(
+			SkillTags, /*Target=*/nullptr, TrapIncreases, TrapMore,
+			LayingTrap ? TWeakObjectPtr<const AActor>(LayingTrap) : TWeakObjectPtr<const AActor>(FreeRepeatCastBy),
+			LayingTrap ? LayingTrap->SkillTrapTriggersMade : SpentTrap.Triggering,
+			LayingTrap ? LayingTrap->MadeRoomMorePercent : SpentTrap.MadeRoomMorePercent);
 		TrapsPartOfTheTick = TrapMore;
+
+		// AND IT LASTS AS MUCH LONGER AS THE ROWS THAT NAME TRAPS SAY: "Damage over time from your traps lasts 50% longer"
+		// (Death Ground at 6 points, the Saboteur tree edit, 2026-12-21), and ground is damage over time since 2026-12-09.
+		// ONLY THOSE ROWS, so what the same rows give without the trap's tag is taken off: every other increase of how long
+		// damage over time lasts reaches no ground, a trap's or any other, as before. A judgement.
+		const FName DotDuration(TEXT("dot_duration"));
+		FGameplayTagContainer NotATraps = SkillTags;
+		NotATraps.RemoveTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false));
+		Seconds *= 1.0f + LaysForATrap->IncreasesForStat(DotDuration, SkillTags)
+			- LaysForATrap->IncreasesForStat(DotDuration, NotATraps);
 	}
 
 	// PRICED WITH THE CASTER'S MODIFIERS APPLIED, and priced once, when the

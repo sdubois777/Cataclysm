@@ -98,7 +98,7 @@ def test_the_written_check_reports_a_row_one_off_its_figure(heavy, csv_by_name):
 def test_the_batch_is_every_heavy_strike_and_projectile(heavy, rows):
     expected = {row.name for row in rows if row.slot == "Heavy" and row.shape in ("Strike", "Projectile")}
     assert set(heavy) == expected
-    assert len(heavy) == 44
+    assert len(heavy) == 45
 
 
 # ---------------------------------------------------------------------------------------------------------------------
