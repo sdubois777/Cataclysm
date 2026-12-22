@@ -150,7 +150,8 @@ def test_the_respec_is_priced_in_days_in_the_services_table(services):
     """Where a reader looking for the service will actually land. The section
     already says every service costs time; the row says it too, because a reader
     scanning the table may not read the sentence above it."""
-    assert "Both cost days" in services, (
+    # "Both cost days" UNTIL 2026-12-21, when the attribute points became the row's third respec.
+    assert "Each costs days." in services, (
         "the Trainer row does not say a respec is paid for in days. Every "
         "capital service is priced in time rather than gold, and that is what "
         "keeps the choice real: a day at the capital is a day not defending the "
