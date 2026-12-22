@@ -325,6 +325,133 @@ the damage of the table is worked out and not measured.
 
 ---
 
+## 2026-12-22 — The Singularity's passive tree as the owner approved it, the first of three stages: moving an enemy becomes an event that pays, and 48 of the tree's 82 lines work
+
+**SAID FIRST.**
+- **34 of the 82 numbered lines do nothing yet**, and the game says so on each: "(not built yet: it does nothing)". They are the
+  keystones 1 to 14, the twelve choices at 25, 50, 100 and 200 points, and eight small nodes: Shoulder to Shoulder, Packed Tight,
+  No Room to Dodge, Bone on Bone, Toward the Middle, Cut Off, Pulled Short and Nothing to Hold. They are the second and the third
+  stage, which wait for the owner's word.
+- **Nobody has played it.** Every number is a first guess. **Slingshot could be too strong.**
+- **What ran in Unreal before this was written**: the code of the event, of Fervour and of Slingshot, on rows written by hand, before
+  two other branches were joined to this one. The tests on the tables' own rows are written and none has run.
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, 22:14, on `.claude/windows/tree_singularity_for_the_owner_2026-12-21.md`, a page of 82
+numbered lines and six questions: "I like the singularity tree, should be a fun playstyle". The coordinating session took this as
+yes to every line, with the page's recommended answer to each question:
+1. The pulls that nodes of this tree add stand outside the rule that a second pull within 5 seconds goes half as far.
+2. A steady pull moves each enemy inside it once a second.
+3. Crushed Together deals its damage by the pull itself.
+4. Heavy Centre stays as written, and Pressed Too Close gets the page's new effect.
+5. Each hit on a Boss gives 1 Fervour.
+6. One Body and Black Star keep their strength until they have been played.
+
+Answers 1, 3, 4 and 6 are about the later stages.
+
+**WHAT CHANGED.**
+- **The tree**: 74 nodes and 440 points, `docs/Singularity_Class_Tree_Final.json`. The links and the points are the Ravager's, the
+  shape is a spiral. It opens with a Void weapon.
+- **An event, "you moved an enemy".** The knockback, the push aside, the pull, the knockdown, a steady pull and a chain's drag tell
+  whoever caused them (`UCataclysmSkillEffects::NoteEnemyMoved`). That character's ability system counts each enemy at most once a
+  second and raises `enemy_moved`, on which a row can act.
+- **A Python check reads every function that moves somebody** and fails for one that neither tells of the move nor stands in its list
+  with a reason (`tools/tests/test_every_move_of_an_enemy_is_noted.py`). **A skill that leaves an enemy out of its pull because it is
+  near enough already has to call `UCataclysmSkillEffects::NoteEnemyAlreadyThere`.**
+- **Ysolde the Starless, the Corrupted Stalker on the Singularity's stats, has no point in this tree**, as Morwen has none in the
+  Shadow's. The entry of 2026-12-21 on those two says that the Singularity has no tree yet; from this change on it has one.
+
+| Node | Rows |
+|---|---|
+| Fervour (28) | `fervour_per_enemy_moved` 2; the action `class_resource` 1 on `hit_dealt` under `target_is_boss`; `fervour_move_decay_per_second` 5; `fervour_move_decay_grace_seconds` 4 |
+| Greater Mass (36) | `fervour_per_enemy_moved` 0.5 a point under `target_rarity_at_least` 1 |
+| Carried Along (30), Weight Behind It (31) | `movement_speed`, and `attack_damage` with `spell_damage`, each 2 a point under `seconds_after_enemy_moved` 4 |
+| Afterglow (37) | `fervour_decay_grace_seconds` 1 a point |
+| Everything Feeds It (49) | the action `health` 0.05 a point on `enemy_moved` |
+| Slingshot (15) | the action `cooldown_reduce_movement` 0.3 on `enemy_moved`, Event Value 5 |
+| the other 41 small nodes that work | rows of stats and conditions the game already had |
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** They are the building session's. None was put to the owner.
+- **An enemy killed by the blow that moves it counts**, because its body is moved all the same.
+- **A chain that drags two enemies back together counts for each of them**, also for one that is immune to displacement, because the
+  chain asks neither end and drags it too.
+- **An enemy that stands exactly on the centre of a push is not moved and does not count**: a push has no direction there.
+- **The enemy that others are drawn to does not count.** Crack Together, Anchor and Weight pull a pack toward one of its own members;
+  each of the others is moved and that one is not.
+- **An enemy already within the 2 metres of the Ravager's Overreach counts**, as one that stands at the end of any other pull does.
+- **A follower's pull is the follower's own**, and its commander's only under the Ritualist's Conduit: the Wraith's Soul Grab
+  included, also on an enemy that already stands beside the Wraith.
+- **Not a move, beside the Trade Places and Dragged Under the page names**: a launch, Grave Return's carry, Grave Swap, Vesselstep's
+  trade and Pale Stride's swap.
+- **A hit on a Boss starts the wait before the decay again** exactly when it gives Fervour: a hit that lands, and no damage over time.
+- **Slingshot's limit of 5 counts only enemies whose move shortened the cooldown**, in any one second.
+- **A move that a row's own action makes counts too**, and its event is raised after the event that caused it has ended.
+- **A row that acts on `enemy_moved` may not strike**, because a strike can move somebody. A limit of enemies a second can stand only
+  on a row that shortens a cooldown, and at most 20.
+- **Warm Core (77) works outside of combat too**, because its sentence names none, and it counts each whole 100 of maximum health. The
+  enchantment "Regenerate 1%-3% of your maximum HP per second" has both already.
+
+**RESEARCH.** None for what this stage builds: Fervour for each enemy moved, at most once a second for each, and a movement cooldown
+that each move shortens are the page's own, and all of it is judgement. The page names the games its other ideas come from. Those
+ideas are keystones and choices of the later stages, and their pages are read again before those are built.
+
+**THE DESIGN DOCUMENT** says in section IV what "move an enemy" means, once for every node, and now also that the enemy others are
+drawn to does not count. Its table of Fervour generators has a row for the Singularity.
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. How much Fervour a pack gives in a real dungeon, how often
+Slingshot makes the Movement skill ready, and how strong a full build is beside another class are not measured.
+
+---
+
+## 2026-12-22 — One sentence about the decay of Fervour means the same for every class: what stops it, slows it, delays it or pays for it holds for all four kinds of decay
+
+**WHAT WAS DECIDED.** By the coordinating session on 2026-12-21, under the owner's rule of 2026-12-16 that a player must not have to
+find an exception by testing. A character whose weapon carries several damage types can hold several classes' Fervour, and each
+empties the one bar by its own rule. A sentence that says "Fervour" and names no class holds for each of them. A class's own starting
+node, and a sentence that changes that class's own number, stay with the class.
+
+**THE FOUR KINDS OF DECAY.**
+
+| Whose | When it runs | Rate a second | Stat |
+|---|---|---|---|
+| the Ravager's | 3 seconds after the last enemy within 4 metres | 5 | `fervour_decay_per_second` |
+| the Soul Collector's, the Shadow's | 4 seconds after your last kill | 5, 10 | `fervour_kill_decay_per_second` |
+| the Bulwark's, the Berserker's | 3 seconds out of combat | 5, 10 | `fervour_decay_out_of_combat_per_second` |
+| the Singularity's | 4 seconds after you moved an enemy or hit a Boss | 5 | `fervour_move_decay_per_second` |
+
+**THE SENTENCES THAT NAME NO CLASS, AND HOW EACH REACHES ALL FOUR.**
+
+| Sentence | How |
+|---|---|
+| No Ground Given (Ravager, `keystone_d_kC`), Reaper's Due (Soul Collector, `capstone_25`, option 2), Battle Cry (Berserker, `trunk_007`), Siege of One (Shadow, `basic_b_c1`) | a row for each of the four rates |
+| the enchantments "Your Fervour does not decay out of combat" and "Your Fervour decays twice as fast" | a row for each of the four rates |
+| Stoked (Ravager, `basic_spine_009`), Afterglow (Singularity, `basic_spine_009`) | one stat, `fervour_decay_grace_seconds`, that each decay asks |
+| Nowhere to Run (Ravager, `capstone_200`, option 1) | the code of each decay asks it |
+| **Grave Patience (Soul Collector, `basic_spine_004`) and Unquiet Souls (Soul Collector, `keystone_spine_002`)** | the code of each decay notes what it took, and every 5 noted raise the event both act on |
+| Cold Blood, the Death Sword's Buff | the code of each decay asks whether a buff that holds Fervour runs |
+
+**WHAT IS NEW IN IT.** Nine rows: two for Siege of One, three each for Reaper's Due and Battle Cry, and one for No Ground Given.
+Fervour lost to the Bulwark's and the Berserker's decay now pays Grave Patience and Unquiet Souls; until this change only Fervour lost
+to the Ravager's and to the one after a kill did. **This replaces a sentence of the Ravager tree's entry of 2026-12-21**, that Siege
+of One has no row for the decay out of combat. It has one now. A Boss struck in the last 2 seconds is combat, so that row changes
+nothing today; it stands so that the rule has no exception.
+
+**THE SENTENCES THAT STAY WITH THEIR CLASS**: the starting nodes; Battle Scars (Bulwark, `basic_trunk_005`), "2.5 per second rather than
+5"; and Momentum (Shadow, `keystone_spine_001`), "6 seconds after your last kill, rather than 4".
+
+**A CHECK HOLDS THE RULE.** `tools/tests/test_apply_fervour_decay_rows.py` finds every sentence of a passive node and of an enchantment
+that speaks of decay, and fails for one that has no row for one of the rates and does not stand in its list with a reason. A fifth kind
+of decay fails it until every such sentence has a row for it.
+
+**FOUND, NOT CHANGED.**
+- The starting nodes of the Ritualist and the Necromancer say "While you have this, Fervour does not decay", and the Saboteur's says
+  that it does not decay on its own. That is not true for a character that also holds one of the four.
+- The four decays are four functions that repeat the same steps.
+- The stat `fervour_decay_floor_percent` is asked by the decays and no row states it.
+
+**NOT PROVED.** Nobody has played a character with two of these decays.
+
+---
+
 ## 2026-12-22 — Ten more skill enchantments, a second one for each of ten Heavy skills: Sundering Arc strikes one armoured enemy for everyone in it, Gut Wire is not used up, Molten Crush keeps an enemy down, Emberpierce's wound bursts, Molten Cleave swings from its slag, Searing Hook goes to whoever hit you, Soul Lash moves Necrosis, Backswing walks, Compel's lance arcs on, Marrow Lance's minions drive lances (rows batch 14); and the chained half of a follower's hit is the follower's own blow
 
 **SAID FIRST.**

@@ -99,6 +99,11 @@ HOOKS = {
                 "kill generator, 2026-11-24). Deleting it leaves the pool "
                 "never draining between kills, while each test of the decay, "
                 "which calls the step directly, still passes",
+            "UCataclysmFervour::MoveDecayStep":
+                "the Fervour a Singularity loses once 4 seconds have passed "
+                "since it last moved an enemy or hit a Boss (the Singularity's "
+                "tree, 2026-12-21). Without the call its pool never empties by "
+                "itself",
             "FCataclysmSiphon::Step":
                 "the Soul Collector's Siphon (the Death trees' slice C2, "
                 "2026-11-25): who is in it, the cut to what each member deals "

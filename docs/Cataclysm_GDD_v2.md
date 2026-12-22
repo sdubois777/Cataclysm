@@ -998,6 +998,10 @@ The ten generators designed so far, one per class, each granted by that class's 
 
   
 
+**It also empties by each generator's own rule, and a sentence about decay that names no class means all of them.** "Your Fervour does not decay", "Fervour decays 8% slower per point" and "Your Fervour starts to decay 1 second later per point" hold for the Ravager's decay, the Soul Collector's and the Shadow's after a kill, the Bulwark's and the Berserker's out of combat, and the Singularity's alike, and so does what pays for Fervour lost to decay. A starting node's own sentence, and one that changes a class's own number, stay with that class. Decided on 2026-12-21, so that a player never has to find out by testing which decay a sentence means.
+
+  
+
 The node graphs are the ten files `docs/<class>_Class_Tree_Final.json`: the three War, the three Demonic and the three Death classes, and the Singularity, the first of the Void's. The other 14 class trees are not designed; issue #24 covers them.
 
   
@@ -3058,7 +3062,7 @@ of its uses.
 
   
 
-**"Move an enemy" is one thing with one count.** The Singularity's tree pays for it, and the words mean the same on every node: a pull, a push or a knockdown, a steady pull included. Each enemy counts at most once a second, however many pulls, pushes and knockdowns reach it. It counts when a wall stops the enemy at once, when the enemy already stands where the pull goes, and when the blow that moves the enemy also kills it, because its body is moved all the same. A chain that drags two enemies back together counts for each enemy it drags. An enemy that refuses the movement does not count: one that is immune to displacement, one whose crowd control resistance leaves no distance, the Void Nexus for a pull or a push, and any enemy for a knockdown that a Boss's immunity, the damage threshold or the 5 second window refused. A launch is not one of the three and does not count, for the reason it does not stagger. Changing places with an enemy (Trade Places) and taking one along (Dragged Under) do not count either.
+**"Move an enemy" is one thing with one count.** The Singularity's tree pays for it, and the words mean the same on every node: a pull, a push or a knockdown, a steady pull included. Each enemy counts at most once a second, however many pulls, pushes and knockdowns reach it. It counts when a wall stops the enemy at once, when the enemy already stands where the pull goes, and when the blow that moves the enemy also kills it, because its body is moved all the same. A chain that drags two enemies back together counts for each enemy it drags. An enemy that refuses the movement does not count: one that is immune to displacement, one whose crowd control resistance leaves no distance, the Void Nexus for a pull or a push, and any enemy for a knockdown that a Boss's immunity, the damage threshold or the 5 second window refused. A launch is not one of the three and does not count, for the reason it does not stagger. Changing places with an enemy (Trade Places) and taking one along (Dragged Under) do not count either. Nor does the enemy the others are drawn to: a skill that pulls a pack toward one of its own members moves each of the others and not that one.
 
   
 
