@@ -60,10 +60,10 @@ namespace CataclysmBasicAttackPaceTest
 	struct FPaceRig
 	{
 		/**
-		 * `bAsInTheGame` HAS THE CONTROLLER OWN THE PLAYER STATE AND COUNT AS THE LOCAL ONE, as the game's does. A test
-		 * world's controller is not local by itself, and an ability of such a player is started twice by one activation and
-		 * ended once: see the last test of this file. Every other rig here leaves the player state unowned, and then the
-		 * ability system finds no controller and starts each ability once.
+		 * `bOwnsTheState` HAS THE CONTROLLER OWN THE PLAYER STATE, AND `bIsTheLocalOne` HAS IT COUNT AS THE LOCAL ONE, both as
+		 * the game's does. A test world's controller is not local by itself. The last test of this file measures what a held
+		 * attack does with such a player and with the game's. Every other rig here leaves the player state unowned, and then
+		 * the ability system finds no controller.
 		 */
 		FPaceRig(UWorld* World, const TCHAR* InWeaponType, float AttacksASecond, bool bOwnsTheState = false,
 				 bool bIsTheLocalOne = false)
@@ -355,6 +355,67 @@ CATACLYSM_PACE_TEST(FCataclysmPaceHeldRangedTest,
 		{
 			TestEqual(*FString::Printf(TEXT("control: %s fires nothing"), *Who), Got.Shots, 0);
 		}
+	}
+	return true;
+}
+
+/**
+ * AND A HELD ATTACK'S INTERVAL IS NOT ROUNDED UP TO WHOLE FRAMES. Held for eight seconds at 20 frames a second and at 60,
+ * each weapon's swings together take as long as the stated speed says, to within one frame for all of them and not one for
+ * each. At 20 frames a second an interval of 0.370 s used to last 0.4 s. AND NO SWING IS OWED: after a second with the
+ * button up, the next press swings once, and the swing after that waits a whole interval. Prints "PACE FRAMES".
+ */
+CATACLYSM_PACE_TEST(FCataclysmPaceFramesTest,
+	"Cataclysm.BasicAttackPace.AHeldAttacksIntervalIsNotRoundedUpToWholeFrames")
+{
+	using namespace CataclysmBasicAttackPaceTest;
+
+	struct FCase
+	{
+		const TCHAR* WeaponType;
+		float AttacksASecond;
+		float Frame;
+	};
+	const FCase Cases[] = {
+		{TEXT("Whip"), 2.8f, 0.05f},
+		{TEXT("Wand"), 2.7f, 0.05f},
+		{TEXT("2H Crossbow"), 1.3f, 0.05f},
+		{TEXT("Wand"), 2.7f, PaceFrame},
+	};
+	constexpr float HeldSeconds = 8.0f;
+
+	for (const FCase& Case : Cases)
+	{
+		FPaceWorld Scope;
+		if (!TestNotNull(TEXT("set-up: a world"), Scope.World))
+		{
+			return false;
+		}
+		UWorld* World = Scope.World;
+		// THE LENGTH OF A FRAME, which the engine writes as it ticks a world and nothing writes here.
+		World->DeltaTimeSeconds = Case.Frame;
+		const FPaceRig Rig(World, Case.WeaponType, Case.AttacksASecond);
+		if (!Rig.IsUsable(*this, Case.AttacksASecond))
+		{
+			return false;
+		}
+		const FString Who = FString::Printf(TEXT("%s at %.1f a second, %.0f frames a second"), Case.WeaponType,
+											Case.AttacksASecond, 1.0f / Case.Frame);
+		const float Interval = Rig.Interval();
+		const FPaceMeasured Got = PaceHoldFor(World, Rig, HeldSeconds, Case.Frame);
+		const float Stated = Interval * (Got.Swings - 1);
+		AddInfo(FString::Printf(TEXT("PACE FRAMES: %s: %d swings, the last %.4f s after the first, against %.4f s stated"),
+								*Who, Got.Swings, Got.SecondsFromFirstToLastSwing, Stated));
+		TestTrue(*FString::Printf(TEXT("%s: %d swings took %.4f s, no more than one frame over the %.4f s stated"), *Who,
+								  Got.Swings, Got.SecondsFromFirstToLastSwing, Stated),
+				 Got.Swings > 5 && Got.SecondsFromFirstToLastSwing <= Stated + Case.Frame + 0.002f);
+		TestTrue(*FString::Printf(TEXT("%s: and no less"), *Who), Got.SecondsFromFirstToLastSwing >= Stated - 0.002f);
+
+		// A SECOND WITH THE BUTTON UP, THEN HELD AGAIN for a little less than one interval: one swing and not two.
+		CataclysmTestWorld::RunClock(World, 1.0f, Case.Frame);
+		const FPaceMeasured Again = PaceHoldFor(World, Rig, Interval - 2.0f * Case.Frame, Case.Frame);
+		TestEqual(*FString::Printf(TEXT("%s: after a second with the button up it swings once within one interval"), *Who),
+				  Again.Swings, 1);
 	}
 	return true;
 }

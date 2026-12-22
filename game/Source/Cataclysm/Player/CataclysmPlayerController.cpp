@@ -3231,9 +3231,8 @@ bool ACataclysmPlayerController::TrySwing(AActor* Target)
 	// weapon or gaining an attack speed affix takes effect on the next swing
 	// rather than on the next possession -- which is what the timer did too.
 	const float Now = World->GetTimeSeconds();
-	if (!UCataclysmBasicAttack::IntervalHasPassed(
-			LastSwingSeconds, Now,
-			UCataclysmBasicAttack::SecondsBetweenSwingsFor(AbilitySystem)))
+	const float Interval = UCataclysmBasicAttack::SecondsBetweenSwingsFor(AbilitySystem);
+	if (!UCataclysmBasicAttack::IntervalHasPassed(LastSwingSeconds, Now, Interval))
 	{
 		return false;
 	}
@@ -3249,7 +3248,15 @@ bool ACataclysmPlayerController::TrySwing(AActor* Target)
 	// RECORDED ONLY WHEN A SWING ACTUALLY STARTED. Writing it on every attempt
 	// would let a refused activation -- no basic attack granted, or the previous
 	// swing still running -- push the next allowed swing further away.
-	LastSwingSeconds = Now;
+	//
+	// AS OF WHEN IT WAS DUE, IF THAT WAS WITHIN THIS FRAME. A swing can only start as a frame begins, so counting the next
+	// interval from that frame rounded every interval of a held attack up to a whole number of frames, and the player got
+	// less than the stated attack speed: the more, the faster the weapon and the slower the machine. Ruled 2026-12-21: "The
+	// stated attack speed is what the player gets." The repeating timer that swung before issue #1187 carried what was left
+	// over the same way. A SWING DUE IN AN EARLIER FRAME, because nothing was held or something else kept it waiting, is
+	// counted from now, so no swing is ever owed.
+	const float DueAt = LastSwingSeconds + Interval;
+	LastSwingSeconds = Now - DueAt <= World->GetDeltaSeconds() ? DueAt : Now;
 	return true;
 }
 

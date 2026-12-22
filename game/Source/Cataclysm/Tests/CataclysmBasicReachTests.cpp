@@ -1047,8 +1047,8 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachOpenGroundTest,
 	TestTrue(TEXT("held, the next frame after the interval swings again"), SecondSwing > FirstSwing);
 	TestEqual(TEXT("and no walk was ordered by any of it"), Rig.Controller->AttackWalksOrderedForTest(), WalksBefore);
 
-	// RELEASED. The bolt is landed too: a swing's use lasts until its bolt has, and until then nothing could swing whether
-	// the button were let go of or not.
+	// RELEASED. The second swing is finished first: until its shot has left the hand nothing could swing, whether the button
+	// were let go of or not. Its bolt is landed too, though no swing waits for one (ruled 2026-12-21).
 	Rig.Controller->ReleaseTheButtonForTest();
 	ReachFinishTheSwing(World, Basic);
 	ReachLandEveryProjectile(World, Done);
@@ -1115,7 +1115,7 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachStandStillTest,
 	}
 
 	Rig.Controller->HoldStandStillForTest(false);
-	// THE BOLT LANDED, because a swing's use lasts until its bolt has, and nothing here ticks one.
+	// THE BOLT LANDED, since nothing here ticks one. No swing waits for it (ruled 2026-12-21).
 	TSet<const ACataclysmProjectile*> Done;
 	ReachLandEveryProjectile(World, Done);
 	CataclysmTestWorld::RunClock(World, UCataclysmBasicAttack::SecondsBetweenSwingsFor(Rig.System) + 0.1f);
@@ -1552,7 +1552,7 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachHeldAttackEndsTest,
 	constexpr float FrameSeconds = 1.0f / 60.0f;
 	const float Interval = UCataclysmBasicAttack::SecondsBetweenSwingsFor(Rig.System);
 	const auto LastSwing = [&Rig] { return Rig.Controller->LastSwingSecondsForTest(); };
-	// THE BOLT LANDED TOO, because a swing's use lasts until its bolt has, and nothing here ticks one.
+	// THE BOLT LANDED TOO, since nothing here ticks one. No swing waits for it (ruled 2026-12-21).
 	TSet<const ACataclysmProjectile*> Done;
 	const auto WaitForTheWeapon = [World, Basic, Interval, &Done]
 	{

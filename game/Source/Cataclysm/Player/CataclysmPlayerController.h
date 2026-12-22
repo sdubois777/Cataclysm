@@ -1563,7 +1563,8 @@ private:
 	FVector LastAttackWalkDestination = FVector::ZeroVector;
 
 	/**
-	 * When the last basic attack swing was started, in world seconds.
+	 * When the last basic attack swing was started, in world seconds, or was due, for one that was due within the frame it
+	 * started in: see the end of `TrySwing`. The next swing's interval is counted from it.
 	 *
 	 * FAR ENOUGH IN THE PAST THAT THE FIRST SWING IS ALLOWED. A character that
 	 * has never swung must not have to wait one interval before its first hit,

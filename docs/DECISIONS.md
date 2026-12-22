@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-21 — A held ranged basic attack fires at the weapon's stated speed: its use ends as the shot leaves the hand
+## 2026-12-21 — A held basic attack swings at the weapon's stated speed: a ranged one's use ends as the shot leaves the hand, and no interval is rounded up to a whole frame
 
 **SAID FIRST.**
 - **Not run in Unreal when this was written**, and nobody has played it. The shots a second below were worked out from the
@@ -27,10 +27,16 @@ as the shot leaves the hand; skills keep the rule of 2026-10-12. The stated atta
 - **A basic attack started in the player's name keeps the old end**: a trap's, a gadget's, an afterimage's, a Stalker's. Each
   is an ability of its own that is removed when its use ends, and no swing waits for it.
 
+- **A held attack's interval is no longer rounded up to a whole number of frames, melee and ranged alike.** A swing starts
+  in the first frame after it is due, and the next one was counted from that frame. It is now counted from when the swing was
+  due, if that was within the frame. At 60 frames a second and 2.7 attacks a second the old count comes to 2.61; at 20 frames
+  to 2.5. Found while building this, under the same sentence of the ruling. A swing due earlier than that, because nothing
+  was held, is counted from the frame it starts in, so none is ever owed.
+
 **WHAT DOES NOT CHANGE.** Every other skill runs until its last projectile has finished (2026-10-12). Another skill still
 waits for the whole swing of a basic attack.
 
-**Tests:** `Cataclysm.BasicAttackPace.`, five.
+**Tests:** `Cataclysm.BasicAttackPace.`, six.
 
 ---
 
