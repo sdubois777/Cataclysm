@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmSecondSelf.h"
@@ -517,15 +518,15 @@ namespace
 {
 	FGameplayTag DeployableTag()
 	{
-		return FGameplayTag::RequestGameplayTag(
-			FName(TEXT("Type.Deployable")), /*ErrorIfNotFound=*/false);
+		static const FCataclysmNamedTag Named(TEXT("Type.Deployable"));
+		return Named.Get();
 	}
 
 	/** The tag that makes a machine a trap. Ruled 2026-10-07. See `IsTrap`. */
 	FGameplayTag TagOfATrap()
 	{
-		return FGameplayTag::RequestGameplayTag(
-			FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false);
+		static const FCataclysmNamedTag Named(TEXT("Type.Trap"));
+		return Named.Get();
 	}
 
 	/**
@@ -535,8 +536,8 @@ namespace
 	 */
 	FGameplayTag TagOfAGadget()
 	{
-		return FGameplayTag::RequestGameplayTag(
-			FName(TEXT("Type.Gadget")), /*ErrorIfNotFound=*/false);
+		static const FCataclysmNamedTag Named(TEXT("Type.Gadget"));
+		return Named.Get();
 	}
 
 	/** The tags a machine's own blow reads its summoner's rows by: `Type.Deployable`, and `Type.Gadget` since 2026-11-25. */

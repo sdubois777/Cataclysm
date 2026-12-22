@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmDetonation.h"
 // For UCataclysmSelfBuffSkill, which is the one shape that reacts to a kill.
 // A base including its own subclass is confined to this .cpp; the header
@@ -214,9 +215,11 @@ void UCataclysmSkillTemplate::ApplySkillTagChanges(const TArray<FCataclysmSkillT
 
 FGameplayTag UCataclysmSkillTemplate::SpentFervourTag()
 {
-	// ASKED AFRESH RATHER THAN KEPT IN A STATIC, for the reason `CommitAndBegin` gives for its own tags: a static filled
-	// before the tag table loaded would hold an invalid tag for the life of the process.
-	return FGameplayTag::RequestGameplayTag(FName(TEXT("Use.SpentFervour")), /*ErrorIfNotFound=*/false);
+	// KEPT ONLY ONCE IT HAS BEEN FOUND (`FCataclysmNamedTag`), and not in a plain static, for the reason `CommitAndBegin`
+	// gives for its own tags: a static filled before the tag table loaded would hold an invalid tag for the life of the
+	// process.
+	static const FCataclysmNamedTag Named(TEXT("Use.SpentFervour"));
+	return Named.Get();
 }
 
 bool UCataclysmSkillTemplate::SoulFuelReaches() const
