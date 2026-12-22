@@ -770,7 +770,7 @@ CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneBehindTest, "Cataclysm.OneOnOne.Step
  * east of the centre. THE CONTROL, before the arena forms: the player stands 11 m from the centre. With the arena, and
  * every draw that same point, the player stays. With each draw turned a third of the way round from the one before, the
  * first point is refused and the second, inside, is taken. The arena stands after both. AND IT HOLDS NOBODY WHO IS
- * OUTSIDE: a player 11 m from the centre is moved, though every point 6 m from there is outside as well.
+ * OUTSIDE: a player 11 m from the centre is moved, though the first point drawn, 17 m from it, is outside as well.
  */
 CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneTeleportTest, "Cataclysm.OneOnOne.ARandomTeleportNeverCrossesTheEdge")
 {
