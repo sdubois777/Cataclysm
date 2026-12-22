@@ -1610,6 +1610,7 @@ bool FCataclysmWarSkillsHeavilyArmouredTest::RunTest(const FString&)
 	};
 	static const TCHAR* const LightRows[] = {
 		TEXT("Baseline"), TEXT("Imp"), TEXT("Succubus"), TEXT("Lich"), TEXT("Hellhound"), TEXT("Wraith"),
+		TEXT("Rift_Duelist"),
 	};
 	for (const TCHAR* const Heavy : HeavyRows)
 	{

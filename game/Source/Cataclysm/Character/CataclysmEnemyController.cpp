@@ -1338,6 +1338,15 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 			return Used;
 		}
 
+		// A CREATURE THAT GETS ROUND TO ITS TARGET'S SIDE BEFORE ITS ATTACK RUNS THERE instead of swinging or chasing: the
+		// Rift Duelist, step 5a of the Void plan (2026-12-21). AFTER ITS ABILITIES, so the pass on which it is no longer
+		// held back is the pass its attack begins. Every other creature answers that it is not circling.
+		const ECataclysmBrainAction Circled = CircleRoundTo(Driven, Target);
+		if (Circled != ECataclysmBrainAction::Idle)
+		{
+			return Circled;
+		}
+
 		// A PLAIN SWING AT WHAT STANDS IN ITS REACH, its target being out of it: its basic attack only, so its other
 		// abilities stay on its target. The owner, 2026-12-12: "There's nothing wrong with a good sword swing against
 		// nearby enemies" (fix/warlord-play-1). Only a creature that says so; every other creature is unchanged.
@@ -2153,6 +2162,30 @@ ECataclysmBrainAction ACataclysmEnemyController::SwingAtWhatIsInReach(ACataclysm
 		UseAbilitiesOn(Driven, Near, FVector::Dist2D(Driven->GetActorLocation(), Near->GetActorLocation()));
 	bChoosingTheBasicAttackOnly = false;
 	return Swung;
+}
+
+ECataclysmBrainAction ACataclysmEnemyController::CircleRoundTo(ACataclysmCharacterBase* Driven, AActor* Target)
+{
+	ACataclysmEnemyCharacter* Circler = Cast<ACataclysmEnemyCharacter>(Driven);
+	FVector Place;
+	if (!Circler || !Target || !Circler->CirclePlaceFor(Target, Place))
+	{
+		return ECataclysmBrainAction::Idle;
+	}
+	LastCirclePlace = Place;
+	// THE WAR FORMATION'S WALK TO A PLACE: facing the way it runs, and a straight line where there is no navigation mesh
+	// or the place is off it, a pillar in the way included. The creature's own time limit ends a run that gets nowhere.
+	FaceTravelDirection(Driven);
+	FAIMoveRequest Request(Place);
+	Request.SetAcceptanceRadius(CircleAcceptanceRadiusCm);
+	Request.SetUsePathfinding(true);
+	if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
+	{
+		Request.SetUsePathfinding(false);
+		MoveTo(Request);
+	}
+	LastAction = ECataclysmBrainAction::Circling;
+	return LastAction;
 }
 
 AActor* ACataclysmEnemyController::NearestOtherWithinBasicReach(const ACataclysmCharacterBase* Driven,

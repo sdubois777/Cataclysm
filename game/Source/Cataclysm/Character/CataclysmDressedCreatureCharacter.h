@@ -29,8 +29,8 @@ class UAnimSequence;
  * Centurion's return marks its sword and the Rift Duelist's cuts mark where its target stood, none of which
  * `ACataclysmEnemyController::AimPointFor` knows. Such an ability sets `bDrawsNoMarker`, draws its own circle in
  * `BeginEnemyAbilityWindUp` and hands it to `MarkUntilTheStrike`, as the Psyker draws Hurled Ruin's; this class takes the
- * circle away when the wind-up is given up, and the subclass takes it away when its last blow has landed
- * (`DismissOwnMarkers`).
+ * circle away when the wind-up is given up or the creature dies, and the subclass takes it away when its last blow has
+ * landed (`DismissOwnMarkers`).
  *
  * THE ART IS A PACK, only in the main checkout (gitignored, as every pack is). Without it `ResolveBody` keeps the
  * placeholder cylinder and every rule still runs; the tests that check the body report a skipped half. The body plays
@@ -50,6 +50,13 @@ public:
 	virtual bool IsPlayingAOneShot() const override;
 	virtual float PlayFlinchClip(UAnimSequence* Clip) override;
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
+
+	/**
+	 * Its death, and the circles it drew itself go with it. HERE AND NOT IN `Tick`, because the death switches its Tick
+	 * off (`ACataclysmEnemyCharacter::HandleDeath`), so `DropAbandonedOwnMarkers` never sees it dead. The fault the
+	 * project owner reported of the Psyker on 2026-12-06: the area "should go away if the boss is dead" (issue #3199).
+	 */
+	virtual void HandleDeath() override;
 
 	/** Loads the skin and the clips; false, keeping the placeholder cylinder, when the pack is not installed. */
 	bool ResolveBody(bool bIncludeAnimation = true);

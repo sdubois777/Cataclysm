@@ -96,11 +96,18 @@ EXPECTED: dict[str, tuple[str, tuple[str, str, str, str]]] = {
     "Centurion": (
         "ParagonKwang/Characters/Heroes/Kwang/Animations",
         ("Hitreact_Fwd", "Hitreact_Bwd", "Hitreact_Left", "Hitreact_Right")),
+    # THE VOID'S FIRST, step 5a of the Void plan (2026-12-21). The owner's pack
+    # has two hit clips, not four: the first front and back, the second left and
+    # right, as the Lich's.
+    "RiftDuelist": (
+        "Alien5Remake/Animations",
+        ("Anim_Gethit1_Alien5Remake", "Anim_Gethit1_Alien5Remake",
+         "Anim_Gethit2_Alien5Remake", "Anim_Gethit2_Alien5Remake")),
 }
 
 #: The creatures whose body, one-shot and flinch code is their shared base class's,
-#: `ACataclysmDressedCreatureCharacter`; each names only its own clips. War's six.
-DRESSED_BY_THE_SHARED_CLASS = {"Shieldbearer", "Archer", "Legionary", "Gunner", "Diver", "Centurion"}
+#: `ACataclysmDressedCreatureCharacter`; each names only its own clips. War's six and the Void's first.
+DRESSED_BY_THE_SHARED_CLASS = {"Shieldbearer", "Archer", "Legionary", "Gunner", "Diver", "Centurion", "RiftDuelist"}
 
 #: How each creature is named in the asset record's table.
 RECORD_NAMES = {
@@ -118,6 +125,7 @@ RECORD_NAMES = {
     "Gunner": "The Gunner",
     "Diver": "The Diver",
     "Centurion": "The Centurion",
+    "RiftDuelist": "The Rift Duelist",
 }
 
 #: The function each creature's one-shots all pass through. Two creatures play a
@@ -138,6 +146,7 @@ ONE_SHOT = {
     "Gunner": "PlayOneShotAtRate",
     "Diver": "PlayOneShotAtRate",
     "Centurion": "PlayOneShotAtRate",
+    "RiftDuelist": "PlayOneShotAtRate",
 }
 
 LITERAL = re.compile(r'TEXT\(\s*((?:"[^"]*"\s*)+)\)')

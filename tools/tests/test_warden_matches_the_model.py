@@ -684,9 +684,11 @@ def test_every_dressed_enemy_hides_its_placeholder_cylinder():
     # and neither has a placeholder body to hide.
     character_dir = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character"
 
+    # AND THE VOID'S FIRST CREATURE, whose pack is the owner's and not Paragon's
+    # (step 5a, 2026-12-21): it is dressed by the class War's are.
     dressed = [
         path for path in character_dir.rglob("*.cpp")
-        if "/Game/Paragon" in path.read_text(encoding="utf-8", errors="replace")
+        if re.search(r"/Game/(?:Paragon|Alien5Remake/)", path.read_text(encoding="utf-8", errors="replace"))
     ]
 
     assert dressed, (

@@ -35,6 +35,16 @@ void ACataclysmDressedCreatureCharacter::Tick(float DeltaSeconds)
 	UpdateLoopingAnimation();
 }
 
+void ACataclysmDressedCreatureCharacter::HandleDeath()
+{
+	Super::HandleDeath();
+	// ONLY IF IT DIED: Super refuses a creature that is nobody's target.
+	if (UCataclysmSkillEffects::IsDead(this))
+	{
+		DismissOwnMarkers();
+	}
+}
+
 UAnimSequence* ACataclysmDressedCreatureCharacter::ClipFor(int32 Index, float& OutReleaseSeconds,
 														   float& OutWindUpSeconds) const
 {
@@ -157,11 +167,11 @@ void ACataclysmDressedCreatureCharacter::DropAbandonedOwnMarkers()
 		return;
 	}
 	// STILL WINDING THAT ONE UP, OR A BLOW OF IT STILL TO COME: keep them. Otherwise its brain gave it up -- an
-	// interruption, a stun, a death -- and a marker of an attack that never comes teaches the player to distrust markers.
-	// The Psyker's rule.
+	// interruption, a stun -- and a marker of an attack that never comes teaches the player to distrust markers. The
+	// Psyker's rule. A death takes them away itself (`HandleDeath`), having switched off the Tick that calls this.
 	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 	const bool bWindingItUp = Brain && Brain->WindingUpAbility == OwnMarkersAbility;
-	if ((bWindingItUp || StillStrikesInItsOwnMarkers()) && !UCataclysmSkillEffects::IsDead(this))
+	if (bWindingItUp || StillStrikesInItsOwnMarkers())
 	{
 		return;
 	}
@@ -277,7 +287,8 @@ bool ACataclysmDressedCreatureCharacter::ResolveBody(bool bIncludeAnimation)
 
 	// FEET ON THE CAPSULE BOTTOM AND THE ENGINE'S -90 DEGREE YAW, every dressed creature's convention. AT THE SIZE IT WAS
 	// AUTHORED: a Paragon hero is a person's height. Neither the mesh's bounds nor its forward axis was measured for the
-	// Paragon packs or for the Rift Duelist's.
+	// Paragon packs. BOTH WERE READ for the Rift Duelist's on 2026-12-21: its feet point along +Y, which the -90 turns to
+	// the front, and it stands 187.6 cm (`game/docs/enemy-source-assets.md`).
 	MeshComponent->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -CapsuleHalfHeightCm),
 												  FRotator(0.0f, -90.0f, 0.0f));
 

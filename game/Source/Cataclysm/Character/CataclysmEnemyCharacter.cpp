@@ -1921,10 +1921,16 @@ bool ACataclysmEnemyCharacter::StepCharge(float StepCm)
 	const FGameplayTagContainer AbilityTags =
 		UCataclysmSkillShapes::TagsFromCell(ChargeTags);
 
+	// UNLESS IT ONLY CARRIES THE BODY: a charge with no damage and no shove is the
+	// Rift Duelist's roll (2026-12-21), and it touches nobody. Without this each
+	// thing it passed would take a hit of nought, which is still a hit to
+	// everything that answers one: thorns, a block, an evasion, a rider.
+	const bool bTouchesNobody = ChargeDamagePercent <= 0.0f && ChargeKnockbackCm <= 0.0f;
+
 	for (AActor* Caught : UCataclysmTargeting::FindEnemiesInLine(
 			World, this, From, Landed, ChargeHalfWidthCm))
 	{
-		if (!Caught || ChargeAlreadyHit.Contains(Caught))
+		if (bTouchesNobody || !Caught || ChargeAlreadyHit.Contains(Caught))
 		{
 			continue;
 		}

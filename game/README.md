@@ -135,7 +135,8 @@ by `git add` with no error and no warning. Guarded by
   flame (the owner's picks, 2026-12-11). The Warlord, War's Cataclysm boss,
   wears Paragon's Greystone in the White Tiger skin with its tiger helm
   (slice L1a, 2026-12-11; the helm is provisional). The count is of character classes
-  naming a Paragon content path, so the Wraith, the Lich and the Psyker, which
+  naming a Paragon content path, so the Wraith, the Lich, the Psyker and the
+  Void's Rift Duelist, which
   wear packs of their own, are not in it, and nor are the graveyard's arch,
   steps and bier or the soul ember, which are not characters. The player,
   the summoned imp and the training dummies are still primitive meshes from
@@ -488,6 +489,17 @@ by `git add` with no error and no warning. Guarded by
   the map (below); anywhere else the press is refused and the screen says why.
   `Cataclysm.EnterDungeon <id>` still walks any of them from the console.
 
+  **`Cataclysm.OpenDungeon` walks a dungeon of one Cataclysm at any difficulty
+  tier**, for playing a Cataclysm that no run can draw yet, as the Void:
+  `Cataclysm.OpenDungeon void 1 yes`. It begins a fresh run that faces only that
+  Cataclysm and then does what a Walk button does, in the capital or in a dungeon
+  level: it walks the shallowest ordinary dungeon, never a boss's. **It throws away
+  the run in progress**, so while there is one it does nothing without the word
+  `yes` and names the run that would go. The character is the real one and keeps
+  what it earns. A number after the tier is the run's seed, which the line always
+  prints, so the same floors can be opened again (step 5a of the Void plan,
+  2026-12-21).
+
   **Clicking a city opens its screen.** `UCataclysmCityScreenWidget` shows what
   the city is worth, the dungeons standing on it soonest to bite first, what it
   has already built, and one button per upgrade it can still buy; pressing one
@@ -525,10 +537,10 @@ by `git add` with no error and no warning. Guarded by
   [docs/Play_Loop_Checklist.md](../docs/Play_Loop_Checklist.md): what to click,
   and what each step shows on screen and as a `PLAY LOOP:` line in the log
   (issue [#2733](https://github.com/sdubois777/Cataclysm/issues/2733) slice 4).
-  **No walk can be left early**: a Walk press, `Cataclysm.LeaveDungeon`
-  and `Cataclysm.EnterDungeon` are refused while one is under way. `L_Dungeon`
-  opened directly in the editor still enters a dungeon by a Walk button or the
-  console. **Only walking a dungeon, dying in one, a respec of the empire upgrade
+  **No walk can be left early**: a Walk press, `Cataclysm.LeaveDungeon`,
+  `Cataclysm.EnterDungeon` and `Cataclysm.OpenDungeon` are refused while one is
+  under way. `L_Dungeon` opened directly in the editor still enters a dungeon by a
+  Walk button or the console. **Only walking a dungeon, dying in one, a respec of the empire upgrade
   tree, an upgrade at the forge and the console commands move the day**: a death
   inside a dungeon of the
   empire costs 5, 10 or 15 days by
