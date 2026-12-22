@@ -33,6 +33,8 @@
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
+#if WITH_AUTOMATION_TESTS
+
 /**
  * WHICH SOUND IS ASKED FOR, WHEN AND HOW OFTEN. NO TEST HERE HEARS ANYTHING: the listener's `PlayHookForTests` takes the
  * cue instead of the audio device, and a test run has no audio device. Whether a sound suits what it is for is the
@@ -805,3 +807,5 @@ bool FCataclysmSoundSavedTest::RunTest(const FString&)
 	TestEqual(TEXT("Voices is read back"), Reader->GetVolumePercent(ECataclysmVolume::Voices), 70);
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS
