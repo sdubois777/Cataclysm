@@ -1184,11 +1184,11 @@ def performed_from_completed_lines(text: str) -> int | None:
 
     THE REQUESTED TESTS ARE THE ENGINE'S OWN LIST FOR THIS RUN: the "Found N automation tests based on '<prefix>'"
     line and the N full test paths printed after it (`TESTS_FOUND`, `FOUND_PATH`). Not the prefix, whose matching is
-    the engine's (case-insensitive, a string and not a group), and not the declared count, which is read from the
-    source and has never been exact. THE LAST SUCH BLOCK, in case a log ever holds more than one; only the "Test
-    Completed" lines after it are counted. Measured on 2026-11-01: window w131's suite log printed "Found 4504", 4504
-    paths, and 4504 "Test Completed" lines; its P3 broken half printed "Found 1", one path and one "Test Completed"
-    line, and stopped there.
+    the engine's (case-insensitive, a string and not a group), and not the declared names, which are read from the
+    source and can miss a test the engine holds: they missed 51 until 2026-12-21. THE LAST SUCH BLOCK, in case a log
+    ever holds more than one; only the "Test Completed" lines after it are counted. Measured on 2026-11-01: window
+    w131's suite log printed "Found 4504", 4504 paths, and 4504 "Test Completed" lines; its P3 broken half printed
+    "Found 1", one path and one "Test Completed" line, and stopped there.
 
     N ONLY WHEN EVERY LISTED TEST HAS A "Test Completed" LINE. A listed test with none -- the log cut off during it,
     or before it started -- leaves the run unfinished, and None keeps it reading as crashed. So does a block whose
@@ -2012,8 +2012,8 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
              "prove_cpp_guard run saved, then you rebuild (issue #1917).")
     parser.add_argument(
         "--prefix", default=WHOLE_SUITE,
-        help="only run tests whose name starts with this (default: Cataclysm). Several groups may be joined "
-             "with '+' in one editor start, each ending in a dot; a 'Group' line then gives each one's count")
+        help="only run tests whose full name holds this text anywhere, whatever the case (default: Cataclysm). Several "
+             "groups may be joined with '+' in one run, each ending in a dot; a 'Group' line then gives each one's count")
     parser.add_argument(
         "--processes", type=int, default=None, metavar="N",
         help="with `tests`, how many editors to run the tests in at once (default: several for the whole suite, one "

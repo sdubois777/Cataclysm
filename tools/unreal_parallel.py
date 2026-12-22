@@ -1,8 +1,7 @@
 """Run the automation tests in several headless editors at once, and show that every test ran exactly once.
 
-WHY. A whole run in one editor took 23 to 25 minutes on 2026-12-21 (8,103 and 8,108 tests), nearly all of it on one
-processor core of eight, and one Unreal run happens at a time on this desktop, so every branch waits for it. In four
-editors the same day it took 6 to 6.5 minutes.
+WHY. A whole run in one editor took 23 to 25 minutes on 2026-12-21 (8,103 and 8,108 tests), and one Unreal run happens at
+a time on this desktop, so every branch waits for it. In four editors the same day it took 6 to 6.5 minutes.
 
     python tools/unreal_build.py tests                    # the whole suite, in several editors
     python tools/unreal_build.py tests --processes 1      # the whole suite in one editor, as it was before
@@ -13,8 +12,8 @@ editors the same day it took 6 to 6.5 minutes.
 ## How the tests are divided
 
 THE ENGINE TAKES PIECES OF NAMES, NOT A LIST OF TESTS THAT WOULD FIT. Its command line holds 16,384 characters
-(`FCommandLine::MaxCommandLineSize`, `Runtime/Core/Public/Misc/CommandLine.h`) and the suite's names are about half a
-million. So the names the source declares are cut into prefixes that no two of share a test (`units`), each cheap enough
+(`FCommandLine::MaxCommandLineSize`, `Runtime/Core/Public/Misc/CommandLine.h`) and the suite's names are about 610,000
+characters. So the names the source declares are cut into prefixes that no two of share a test (`units`), each cheap enough
 to balance, and the prefixes are dealt out by the time `tools/unreal_test_times.json` records for them (`shares`).
 
 A FILTER PICKS EVERY TEST WHOSE NAME HOLDS IT ANYWHERE (`picked_by`), so "Cataclysm.A" picks tests of
@@ -69,7 +68,7 @@ DEFAULT_PROCESSES = 4
 
 #: What one of those editors may use at its highest, and what is left for everything else on the desktop, in megabytes.
 #: `processes_that_fit` starts fewer editors when the machine has less free than they need. The eight of those two runs
-#: used at most 4,615 to 6,143. Windows had 18,027 left to give of 38,107 in the first and 14,145 of 38,391 in the second,
+#: used at most 4,615 to 6,143. Windows had 18,027 left to give of 38,107 in the first and 14,145 of 35,645 in the second,
 #: other programs' use included.
 PROCESS_MEMORY_MB = 6_200
 MEMORY_LEFT_FREE_MB = 6_000
