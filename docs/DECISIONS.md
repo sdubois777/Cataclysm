@@ -542,8 +542,8 @@ and no generated asset changes. A long zone of ground that hurts still shows no 
 **The fault.** Fifteen loaders kept nothing. In a packaged game the engine frees such a table at its next garbage
 collection, about once a minute, and the next read loads it from disk again on the frame that asked.
 
-**What was built.** Every loader goes through `CataclysmHeldTable::Load`, which keeps the table for the game's life. A
-Python test fails when a loader is written without it.
+**What was built.** Each of the fifteen now goes through `CataclysmHeldTable::Load`, which keeps the table for the game's
+life. The loaders in four other files already kept theirs. A Python test fails when a loader keeps nothing.
 
 **How much it is worth is not known.** The owner's log of 2026-12-21 holds 304 loads during play, in 151 groups. Half took
 1 ms or less, nine in ten 3 ms or less, and the longest 26 ms. That these tables caused them has not been shown. The next
