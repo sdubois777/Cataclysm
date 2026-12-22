@@ -12993,7 +12993,7 @@ bool FCataclysmTravelArriveTest::RunTest(const FString&)
 	UCataclysmEmpireRun* Loaded = Scene.Base.Instance->EmpireRun.Get();
 	const FCataclysmDungeon* Drawn = Loaded ? Loaded->FindDungeon(Handed.DungeonId) : nullptr;
 	const float PartDayBefore = Loaded && Loaded->Clock ? Loaded->Clock->PartialDay : -1.0f;
-	const float Rate = Drawn ? Drawn->WalkDaysPerFloor() : -1.0f;
+	const float Rate = Drawn ? Drawn->WalkDays / FMath::Max(1, Drawn->FloorsWalked()) : -1.0f;
 	const FString SubType = Drawn ? UCataclysmSurgeScheduler::SubTypeName(Drawn->SubType) : FString(TEXT("NONE"));
 
 	// AND ENTERING SAYS IT REPLACED THE FREE-PLAY FLOOR `StartPlay` BUILT, WITH ITS CREATURES COUNTED. Issue #2749

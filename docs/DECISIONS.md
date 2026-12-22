@@ -190,6 +190,226 @@ with a lane that has no row as its control. The six stats are in the four lists 
 
 ---
 
+## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
+
+**SAID FIRST.**
+- **Nobody has played it.** Its Unreal evidence is in the pull request; this entry records the ruling and the shape.
+- **The description says so.** The design workbook's Enemy Modifiers sheet, Thorns of Glass, now ends
+  "It cannot kill you, and its damage to you is never delayed or turned into Bleeding."
+  (`tools/apply_thorns_cannot_kill_2026_12_21.py`), and `game/Data/EnemyModifiers.csv` carries it.
+
+**THE RULING.** The owner, 2026-12-21, relayed by the coordinating session: "thorns of glass is still ridiculous. I
+think we just need to make it so it can't kill you." The coordinating session ruled the rest that day:
+- A strike-back that would take the player to 0 health leaves the player at 1 health instead.
+- Everything else stays: its damage (the creature's own attack damage), at most once per the creature's own attack
+  interval, and hits only.
+- **Minions can still die to it.** The owner said "you"; the coordinating session told the owner so.
+- **The strike-back also carries no ailment chance**, so no bleed, burn or poison it laid can tick on and kill the
+  player afterwards, which would contradict a description that says it cannot kill you.
+- **On the player it is neither delayed nor turned into bleeding: it lands at once.** Ruled by the coordinating session
+  under the owner's delegation, 2026-12-21, after a review of this change found that either could still kill. The other two
+  options were to cover only a single delayed strike-back, and to record both as known exceptions; each left a death the
+  player could only find by testing.
+  - **Its cost:** "25%-50% of damage taken is dealt over 4-8 seconds" and the Masochist's The Breaking Point ("converts
+    all damage you take into Bleeding over 5 seconds") do not soften a strike-back.
+  - **Thorns of Glass's description names the exception, and those two keep their text.** The coordinating session's
+    ruling: a player must not have to test to find an exception, and one modifier naming its own is better than two
+    player effects each naming it.
+  - A minion is unchanged, any delay or bleed of its own included.
+
+**WHAT IT CHANGES IN PLAY.**
+- A strike-back larger than the player's health now leaves 1 health rather than killing.
+- The ailment half changes nothing today: no creature has an ailment chance. Every creature's eleven ailment-chance
+  attributes start at 0 (`UCataclysmCombatAttributeSet`), and only the player's class stats write them
+  (`CataclysmPlayerClassStats.cpp`). It is there so a future creature with a chance cannot break the description.
+
+**THE SHAPE, AND WHY.**
+- A new flag on the blow, `FCataclysmHitDelivery::bCannotKillThePlayer`, stamped on the effect as
+  `Cataclysm.CannotKillThePlayer`. `UCataclysmRetaliation::StrikeBack` is the only place that sets it.
+- **Not `bIsRetaliation`**, which the strike-back already carries: that mark is also on the player's own retaliation,
+  War Fervour's bursts and reflected blows, so reading it would have changed blows the ruling does not name.
+- `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` reads it as **the first of its saves from a lethal blow**, a
+  judgement: it costs nothing, so no save after it (Final Onslaught's cooldown, the Berserker's Fervour, the Demon
+  King's reprieve, Titanfall) is spent on a blow that could not have killed. It sets health to 1 the way every other
+  save there does (`DealtToHealth = Health - 1`).
+- **The player only**: `bCannotKillThisPlayer`, worked out once there, asks that the defending body is an
+  `ACataclysmPlayerCharacter`. The save, the conversion to bleeding and the delayed share all read it.
+- **The save does not subtract the delayed share**, as the saves after it do: none of this blow is delayed.
+- A hit only, as the other blow saves: a damage over time tick is never saved by it, which is why the ailment chance
+  goes too.
+
+**KNOWN AND LEFT.** The drawback "You take 5%-15% damage done to nearby allies" can pass the player a share of a
+strike-back on a minion, and that share can kill. The coordinating session ruled to leave it: that damage comes from the
+drawback the player chose to wear.
+
+**EVIDENCE.** Seven new tests in `Cataclysm.ThornsOfGlass.`:
+- `AStrikeBackLargerThanThePlayersHealthLeavesExactlyOne`
+- `AStrikeBackSmallerThanThePlayersHealthIsUnchanged`
+- `AMinionCanStillBeKilledByAStrikeBack`
+- `AnOrdinaryHitByTheSameCreatureCanStillKillThePlayer`
+- `AStrikeBackFromACreatureWithAnAilmentChanceAppliesNoAilment`
+- `AStrikeBackOnAPlayerWhoseDamageIsDelayedLandsAtOnceAndLeavesOne`
+- `AStrikeBackOnAPlayerTurningDamageIntoBleedingLandsAtOnceAndLeavesOne`
+
+Their run and the guard proofs are recorded in the pull request.
+
+---
+
+## 2026-12-21 — Dungeons with the same days left are listed, and removed by city upgrades, in the order they arrived
+
+**SAID FIRST.**
+- **Nobody has played it, and it has not yet been built or run in Unreal.** Its results belong here once it has run, and
+  not before.
+- **It follows from the entry below.** Timers became whole days there, so two dungeons on one city now often have the
+  same days left. Before that a tie was rare.
+
+**WHAT WAS DECIDED.** The coordinating session ruled it on 2026-12-21, on this session's proposal. It is not the owner's
+ruling and no genre research was done for it. Until this, three places sorted dungeons by days left alone with an engine
+sort that does not keep tied items in the order they came: read from its code, three tied dungeons A, B, C come out as
+B, C, A.
+
+**WHAT CHANGED.**
+- `UCataclysmEmpireRun::SortSoonestFirst` puts dungeons in the order they resolve, and tied dungeons in the order of
+  their identifiers. That is the order they arrived on the map, because `NextDungeonId` only counts up. A Quest dungeon
+  that moved to another city keeps its identifier, so it counts from when it first arrived.
+- The city screen's list, the city upgrade that removes a share of a city's dungeons, and the cleanse all read it. Each
+  held its own copy of the sort. The empire tree's removal (`TheWarlordsDungeonOn`) already took the first to arrive.
+- `FCataclysmDungeon::WalkDaysPerFloor` is removed. Only tests read it. They read the stored walk now, and two checks
+  that repeated the one beside them are gone. What an unset walk costs is held by the test in
+  `CataclysmEmpireTreeWalkTests.cpp` that walks 12 floors with nothing stored.
+
+**NOT CHANGED.** A dungeon from a save made before whole-day timers keeps its fraction, so two such dungeons that show the
+same whole days can still differ by part of a day, and the sooner one is first.
+
+**TESTS.** `Cataclysm.TiedDungeons.`, three tests, each with three dungeons tied: the city screen's list, the removal of a
+quarter of four, and the cleanse's half of three.
+
+---
+
+## 2026-12-21 — A dungeon's walk and its timer are whole days: the walk is rounded to the nearest day where it is worked out, each floor is charged whole days, a new timer is rounded where it is rolled, and no day figure is printed with a fraction
+
+**SAID FIRST.**
+- **Nobody has played it, and it has not yet been built or run in Unreal.** The Unreal window (a build,
+  `Cataclysm.WholeDayWalk.` and three guard proofs, then the whole run) is registered and waits its turn on the build
+  machine. Its results belong here once it has run, and not before.
+- **A TIMER WHOSE FRACTION WAS BELOW A HALF NOW BITES A DAY SOONER.** The clock bit on the first whole day at or after
+  the timer, so a timer of 12.3 days bit on day 13 while the screens printed "12". It is now rolled as 12 and bites on
+  day 12. A fraction of a half or more bites on the same day as before.
+- **Nothing rounds a loaded save.** A timer already in one keeps its fraction until that dungeon resolves. A part of a
+  day already spent stays on the run's clock for the rest of that run and never becomes a day, because only whole days
+  are added to it now.
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, verbatim: "for some reason i'm getting dungeon walk times of decimals. We've been
+over this, you can't have .x of a day. It's either a day or it isn't. So we need to fix that. It's from the run time
+reductions, but it needs to round to the nearest whole number." The coordinating session ruled the same day that the
+timers are rounded too, that the simulation's walk follows the game, and that each floor is charged whole days.
+
+**THE RULE IS THE OWNER'S, NOT DERIVED FROM RESEARCH.** No genre research was done for this entry. A half rounds up,
+because `FMath::RoundToFloat` is the floor of the figure plus a half.
+
+**WHAT CHANGED.**
+- `UCataclysmDayClock::WholeDays` gives the nearest whole day, never below 0. It is the one place the rounding is
+  written.
+- `UCataclysmEmpireRun::EffectiveWalkDaysFor` rounds the reduced walk before its minimum (half the base floors, at least
+  1). The empire tree's share nodes (Pacing, Rapid Descent, Fleet Footed) were the only source of a fraction; the flat
+  nodes and the city upgrade remove whole days.
+- `UCataclysmEmpireRun::WalkDaysForFloor` replaces `WalkDaysPerFloorFor`. It charges the floor just reached its whole
+  share of the walk, spread so the floors of a whole walk add up to exactly the figure shown. A float rate's floors did
+  not add up exactly, and `UCataclysmDayClock::TakeAWholeDay` carried the remainder into the next walk. Its only caller
+  in game code is `UCataclysmEmpireRun::SpendFloorTime`, which the game mode now calls with whole days.
+- `UCataclysmSurgeScheduler::MakeDungeon` rounds the jittered timer where it is rolled.
+- **Two empire tree rewards read the rounded walk**, because they read `EffectiveWalkDaysFor`. The days a walk was
+  shortened by, which Speed Runner and Efficiency Premium count in whole days, are now the default walk less the figure
+  on the screen: a 20-day walk cut to 10.4 counts 10 days removed, where it counted 9. A walk that rounds to its minimum
+  now is at its minimum for One-Day Specialist, so 10.4 against a minimum of 10 doubles, where it did not.
+- **Two dungeons on one city now often have the same days left**, because timers are whole. The city screen's order and
+  the upgrades that remove the soonest dungeons take tied dungeons in an order nothing states. Not changed here.
+- The map's walk text prints whole days; its surge label reads the status bar's whole figure
+  (`UCataclysmEmpireStatusBar::DaysToNextSurgeIn`), so the two cannot differ by a day; two debug lines print whole days.
+- **The simulation's `run_days_for` rounds to the nearest whole day, at least 1.** It rounded up until this entry.
+  `experiments.py` was not run.
+- **The design document's paragraph on a floor's starting rate states the whole-day rule and the shortest walk**, half
+  the starting depth. It still said an invested player could run a fifty floor dungeon "in a couple of days", which the
+  owner's ruling of 2026-12-17 had ended. `game/README.md` and the comments that said a floor costs part of a day are
+  corrected with it.
+
+**THE TWO EXPLORER ANALYSIS SCRIPTS KEEP ROUNDING UP**, as records of the 2026-12-06 sizing of the walk-time nodes
+(`sim/analyse_explorer_rate.py`, `sim/analyse_explorer_shape.py`), and are unchanged. Moving them to the new rounding
+would move their recorded conclusions: the multiplier window's lower bound from x0.125 to x0.1875, and the per-point
+values inside it from 0.025 and 0.03 to 0.025 alone. Three tests whose only job was to hold the scripts' walk formula to
+the live simulation are removed, by the coordinating session's ruling of 2026-12-21, because from this entry the two
+differ by design:
+- `sim/tests/test_explorer_rate.py::test_the_scripts_walk_days_match_the_shipped_engine`
+- `sim/tests/test_explorer_shape.py::test_the_shape_table_matches_the_engine`
+- `sim/tests/test_explorer_shape.py::test_a_cow_level_keeps_its_doubled_walk_under_every_candidate`
+
+The scripts' conclusion tests are unchanged and pass. **The shipped walk-node values do not depend on this**: 0.01 a point
+for Pacing, 0.025 for Rapid Descent and 0.12 for Fleet Footed are the empire tree's own data.
+
+**NOT CHANGED.**
+- The simulation's resolve timers keep their fractions.
+- `UCataclysmEmpireRun::AddDungeon`'s default timer is `ResolveDaysFor(floors)`, unrounded. Every path in the game sets
+  the rolled timer straight after, so no game timer keeps it.
+- Forge days, city upgrade build days, respec and death days were already whole.
+
+**TESTS.**
+- `Cataclysm.WholeDayWalk.`, five tests: a reduced walk is rounded to the nearest day (8.4 to 8, 7.5 to 8); a walk
+  reduced below a day costs 1; every floor is charged whole days and a whole walk spends the figure shown; no walk
+  figure has a fraction, over 14,520 combinations of the walk nodes; a rolled timer is whole and the screen shows the day
+  it bites.
+- The surge, rift, empire tree walk, empire screen and city screen tests that expected fractions now expect whole days.
+- `tools/tests/test_day_figures_are_whole_on_screen.py`: no format string in game code prints a figure with decimal
+  places followed straight after by "day" or "days". On its first run it found one game line, the run's description of
+  its dungeons ("%.1f days until it resolves"), changed here; the walk console command's "%.1f days" was changed before
+  the check was written.
+- `sim/tests/test_engine.py`: the simulation rounds to the nearest (7.5 to 8, 8.4 to 8, 5.6 to 6) and never below 1.
+
+---
+
+## 2026-12-21 — A whole Unreal test run is divided between 4 editors by pieces of test names, and fails unless every test ran exactly once
+
+**SAID FIRST.**
+- **More than 4 editors has not been measured.** The runs planned with 6 and 8 were not made.
+- **The timings are approximate.** Other sessions were working. The processor load was recorded in the runs with 4
+  editors and not in the run with one.
+- **The run in one editor and the passing run in 4 were not on the same commit.** Their game code differs by the tiers
+  3 to 8 change, which renamed two tests. The comparison by name allowed exactly those two.
+- **Two faults were found by running and not by reading**: a cache file all the editors wrote, and a wrong rule for
+  which tests a filter picks. The engine's `.cpp` files are not in this install. The editors may share another file that
+  no run has shown yet.
+
+**WHY.** The project owner asked on 2026-12-21 for continuous integration to be faster (the entry below on the Python
+suite), and the coordinating session asked for the same of the Unreal run. One Unreal run happens at a time on this
+desktop, so every branch waits for the whole run of the one before it.
+
+**WHAT WAS MEASURED.**
+
+| Run | Result |
+|---|---|
+| One editor, at `65d226b0e` | 8108 performed, 8108 succeeded, 104 skipped halves, 0 saves left behind; about 1,366 s by its log |
+| 3 editors, 165 tests, at `26d3ba39e` | 1 failed. All three wrote `game/Intermediate/CachedAssetRegistry` within two seconds; one could not move its file into place, and the engine charged that error to the test then running. Alone it passed |
+| 3 editors, the same 165, at `6410aded9`, with `-NoAssetRegistryCacheWrite` | 165 succeeded; no editor wrote that file |
+| 4 editors, at `6410aded9` | 8116 succeeded, so the run failed: 8 tests ran in two editors. 357 s; editors' peaks 4,615 to 6,143 MB |
+| **4 editors, at `4851beb2e`, by the plain command** | 8108 performed, 8108 succeeded, each once, the same 104 skipped halves, 0 saves left behind; 385 s; peaks 4,973 to 5,827 MB |
+
+**WHAT WAS DECIDED.**
+
+| Question | Decision | Why |
+|---|---|---|
+| How to say which tests an editor runs | Pieces of names, cut from the declared names | The engine's command line holds 16,384 characters and the names are about 610,000 |
+| What a filter picks | Every test whose full name holds it anywhere, whatever the case | Measured: that rule gives exactly the tests each of four editors ran. `CLAUDE.md` said "prefix". `Cataclysm.A`, `Cataclysm.I` and `Cataclysm.T` also picked eight tests of `Cataclysm.CreatureCataclysm.` |
+| What proves the division complete | After the run, every declared name and every name in the engine's own list must have run exactly once | A check of the plan alone passed the division that ran 8 tests twice |
+| A crashed editor | The whole run has no count and fails | Otherwise a shorter run reads as a pass |
+| How many editors | 4, fewer when less than 6,200 MB for each and 6,000 MB besides are free | 4 is what was measured. From 4 to 6 could save about 2 minutes, and other sessions use the desktop |
+| Guard proofs and narrower prefixes | One editor, as before | Their results are read from one log, and each editor takes about 28 seconds to reach its first test |
+| Making single tests faster | None changed | None could be made faster by a change that is plainly equivalent and stays out of game code |
+
+**Affects:** the new `tools/unreal_parallel.py`, `tools/unreal_test_times.json` and
+`tools/tests/test_unreal_parallel.py`; `tools/unreal_build.py` (the `tests` command, `--processes`, the declared count,
+the `Group` lines); `tools/tests/conftest.py`, where no Python test can start an editor; `CLAUDE.md`; `.gitignore`.
+
+---
+
 ## 2026-12-21 — Tiers 3 to 8 are scaled from tier 2: each tier's enemies hit 1.54 times as hard and have 1.49 times the health of the tier before's, the owner's growth from tier 1 to tier 2 carried with 5% and 10% on top
 
 **SAID FIRST.**

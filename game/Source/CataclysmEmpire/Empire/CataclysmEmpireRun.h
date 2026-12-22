@@ -924,14 +924,22 @@ public:
 	 * above 50 floors, until then) -- the coordinating session's W1 of 2026-11-19, the simulation's order. A Cow Level is
 	 * not reduced ("cannot be reduced"). The Last Stand option makes it one day, whatever else applies (W5).
 	 *
+	 * ALWAYS A WHOLE NUMBER OF DAYS, the owner, 2026-12-21: the reduced figure is rounded to the nearest whole day
+	 * (`UCataclysmDayClock::WholeDays`) before the minimum, so the screens and the clock read the same whole figure.
+	 *
 	 * READ WHERE IT IS CHARGED AND NOT STORED, so a bought node reaches a dungeon already standing and a respec takes it
 	 * away at once (Q10); the tree cannot change during a walk, so a walk is charged one figure throughout. With no walk
 	 * node held it is exactly the stored figure.
 	 */
 	float EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const;
 
-	/** `EffectiveWalkDaysFor` over the dungeon's floors: the rate the game mode charges each floor. */
-	float WalkDaysPerFloorFor(const FCataclysmDungeon& Dungeon) const;
+	/**
+	 * The whole days the game mode charges for arriving on floor `Floor` (1 is the first) of this dungeon: its share of
+	 * `EffectiveWalkDaysFor`, spread over the floors walked so that every floor costs a whole number of days and the
+	 * floors of a whole walk add up to exactly that figure. A floor past the last is charged as the last. A floor the
+	 * player falls past (the dark floor) is charged nothing, as before.
+	 */
+	int32 WalkDaysForFloor(const FCataclysmDungeon& Dungeon, int32 Floor) const;
 
 	/**
 	 * The defence the hits already scheduled on a city over the next `Days` days would take, as the run deals them: an
@@ -1977,14 +1985,14 @@ public:
 	TArray<FCataclysmDayReport> AdvanceDays(int32 Days);
 
 	/**
-	 * One floor's worth of time passes, which is usually less than a day.
+	 * One floor's worth of time passes, which can be no day at all.
 	 *
 	 * WHY A FLOOR IS NOT ALWAYS A DAY. One floor costs one day to begin with,
-	 * and a city upgrade lowers that rate for the dungeons that city receives
-	 * **without lowering their floor count**. A fifty floor dungeon can be made
-	 * to cost two days rather than fifty: still fifty floors deep, still worth
-	 * what that is worth, still biting on the same schedule, and a quarter of a
-	 * month quicker to walk. `FCataclysmDungeon::WalkDaysPerFloor` is the rate.
+	 * and city upgrades and the empire tree shorten a dungeon's walk **without
+	 * lowering its floor count**. A fifty floor dungeon can be made to cost
+	 * twenty-five days rather than fifty: still fifty floors deep, still worth
+	 * what that is worth, still biting on the same schedule. The game passes
+	 * whole days since 2026-12-21, `WalkDaysForFloor` of the floor reached.
 	 *
 	 * IT SPENDS WHOLE DAYS THROUGH `AdvanceDay` AND NOTHING ELSE, so a day that
 	 * accumulates out of twenty-five floors fires its surge, repairs its cities
@@ -2077,6 +2085,17 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	TArray<int32> DungeonsOn(int32 CityId) const;
+
+	/**
+	 * Puts dungeons in the order they resolve, soonest first, and dungeons with
+	 * the same days left in the order they arrived on the map.
+	 *
+	 * THE CITY SCREEN AND THE TWO CITY UPGRADES THAT REMOVE DUNGEONS ALL READ
+	 * THIS ONE, so the first dungeon on the screen is the first an upgrade
+	 * removes, unless it is of a kind that upgrade leaves alone. Timers are whole
+	 * days since 2026-12-21, so ties are common.
+	 */
+	void SortSoonestFirst(TArray<int32>& DungeonIds) const;
 
 	/**
 	 * The Divine Edict this dungeon carries today because an Ascendant left it

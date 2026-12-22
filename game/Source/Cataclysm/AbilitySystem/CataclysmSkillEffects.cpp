@@ -434,6 +434,7 @@ const TCHAR* UCataclysmSkillEffects::FirstHitDealsNoDamageStat = TEXT("first_hit
 const TCHAR* UCataclysmSkillEffects::RetaliationDataName = TEXT("Cataclysm.Retaliation");
 const TCHAR* UCataclysmSkillEffects::CannotBeEvadedDataName = TEXT("Cataclysm.CannotBeEvaded");
 const TCHAR* UCataclysmSkillEffects::CannotBeMitigatedDataName = TEXT("Cataclysm.CannotBeMitigated");
+const TCHAR* UCataclysmSkillEffects::CannotKillThePlayerDataName = TEXT("Cataclysm.CannotKillThePlayer");
 const TCHAR* UCataclysmSkillEffects::NamedArmorPenetrationDataName =
 	TEXT("Cataclysm.NamedArmorPenetration");
 const TCHAR* UCataclysmSkillEffects::RowsAnswerToAnEventDataName = TEXT("Cataclysm.RowsAnswerToAnEvent");
@@ -2682,6 +2683,13 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	if (Delivery.bCannotBeMitigated)
 	{
 		Spec.SetSetByCallerMagnitude(FName(CannotBeMitigatedDataName), 1.0f);
+	}
+
+	// AND WHETHER IT CANNOT KILL THE PLAYER, which the target reads among its saves from a lethal blow. The owner's
+	// ruling of 2026-12-21 for Thorns of Glass. Not stamped when false, so every other blow is as it was.
+	if (Delivery.bCannotKillThePlayer)
+	{
+		Spec.SetSetByCallerMagnitude(FName(CannotKillThePlayerDataName), 1.0f);
 	}
 
 	// AND THE SHARE OF ARMOUR A MODIFIER NAMING THE BLOW'S KIND SAYS IT IGNORES, which the target adds to

@@ -373,9 +373,10 @@ public:
 	//
 	// A STARTING RATE AND NOT AN INVARIANT. City upgrades and the empire tree
 	// lower the days a dungeon takes to walk while its floor count stays where
-	// it is, so a floor of an invested player's fifty floor dungeon can cost a
-	// fraction of a day. `FCataclysmDungeon::WalkDaysPerFloor` is the rate this
-	// actually charges, and `SpendFloorTimeInTheEmpire` below spends it.
+	// it is, so some floors of an invested player's dungeon cost a day and others
+	// none: a floor is charged whole days since 2026-12-21, never part of one.
+	// `UCataclysmEmpireRun::WalkDaysForFloor` is what a floor is charged, and
+	// `SpendFloorTimeInTheEmpire` below spends it.
 	//
 	// DEPTH AND REWARD ARE THE SAME AXIS. DEPTH AND TIME ARE NOT, once a player
 	// has invested in separating them. A dungeon made shallower is made poorer;
@@ -415,8 +416,8 @@ public:
 	 *   3. Spends a floor's worth of time, because the player is now standing
 	 *      on floor 1. A floor costs a day to begin with, so walking N floors
 	 *      costs N days at that starting rate -- one for arriving and one for
-	 *      each descent -- and less once a city upgrade has lowered the
-	 *      dungeon's `WalkDaysPerFloor`.
+	 *      each descent -- and less once a city upgrade or the empire tree has
+	 *      shortened the walk (`UCataclysmEmpireRun::WalkDaysForFloor`).
 	 *
 	 * @return whether a dungeon of that number is standing on the map
 	 */
@@ -8055,12 +8056,12 @@ private:
 	 * `tools/tests/test_game_readme_is_true.py` is what holds that claim to
 	 * whatever `game/README.md` says.
 	 *
-	 * NOT ALWAYS A WHOLE DAY. A floor costs one day by default, and a city
-	 * upgrade can lower the rate for the dungeons that city receives WITHOUT
-	 * lowering their floor count -- a fifty floor dungeon may cost two days, so
-	 * one of its floors costs a twenty-fifth of a day.
-	 * `FCataclysmDungeon::WalkDaysPerFloor` is the rate and
-	 * `UCataclysmDayClock::SpendDays` is what turns fractions into whole days.
+	 * ALWAYS WHOLE DAYS, AND SOMETIMES NONE. A floor costs one day by default,
+	 * and city upgrades and the empire tree shorten a dungeon's walk WITHOUT
+	 * lowering its floor count -- a fifty floor dungeon may cost twenty-five
+	 * days, so every other floor is charged a day and the rest none.
+	 * `UCataclysmEmpireRun::WalkDaysForFloor` spreads the days, since the owner's
+	 * rule of 2026-12-21; until then each floor cost the same part of a day.
 	 *
 	 * A WHOLE DAY WHEN NO DUNGEON IS BOUND, which is what pressing Play gives
 	 * you: a sandbox descent has no empire dungeon to take a rate from.
