@@ -89,7 +89,7 @@ still hold?
 - Run the full fast suite and the linter:
 
 ```bash
-python -m pytest
+python tools/run_test_suite.py run
 python -m ruff check .
 ```
 

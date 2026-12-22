@@ -1818,11 +1818,14 @@ def test_no_node_grants_the_same_stat_twice(effects):
         #
         # AND THE CAPSTONE OPTION AND THE POINT THRESHOLD, since 2026-11-24, which
         # is the key `passive_effects` in the generator has used since issues
-        # #1029 and #1755. The Demonic tree rework made it matter: the project
-        # owner chose whole-number "for every 2 points" steps over per-point
-        # values below 1 (question 4 of the Masochist audit), and each step is
-        # the same row at its own `MinPoints`. Without the threshold in the key
-        # five steps of Brutal Determination read as one row written five times.
+        # #1029 and #1755. The Demonic tree rework made it matter: under the
+        # project owner's rule of 2026-11-24 (question 4 of the Masochist audit),
+        # whole-number "for every 2 points" steps replaced per-point values below
+        # 1, and each step was the same row at its own `MinPoints`, so without
+        # the threshold in the key five steps of Brutal Determination read as one
+        # row written five times. The owner reversed that rule on 2026-12-20:
+        # every point pays, a decimal is allowed, and no node has such steps
+        # since #3480. An "At N points:" row still sits at its own `MinPoints`.
         #
         # AND THE SECOND CONDITION, since the War riders of 2026-11-25:
         # Hair-Trigger's two crit chance rows are both under `in_frenzy`, the
@@ -5616,10 +5619,12 @@ def test_at_least_one_effect_is_scoped_by_a_tag(effects):
 #: A NODE SENTENCE'S THRESHOLD CLAUSE, "At 4 points: ...". Issue #1755.
 AT_N_POINTS = re.compile(r"\bAt (\d+) points:")
 
-#: A NODE SENTENCE'S STEP CLAUSE, "... for every 2 points". The project owner's
-#: answer of 2026-11-24 to question 4 of the Masochist audit: a per-point value
-#: below 1 becomes a whole number granted at every Nth point, one row per step,
-#: each from its own `MinPoints`.
+#: A NODE SENTENCE'S STEP CLAUSE, "... for every 2 points". It was the shape of
+#: the project owner's rule of 2026-11-24 (question 4 of the Masochist audit): a
+#: per-point value below 1 became a whole number granted at every Nth point, one
+#: row per step. The owner reversed that rule on 2026-12-20 (every point pays,
+#: decimals allowed), and `test_no_node_says_for_every_n_points` now fails on any
+#: node sentence this pattern matches.
 FOR_EVERY_N_POINTS = re.compile(r"\bfor every (\d+) points\b")
 
 

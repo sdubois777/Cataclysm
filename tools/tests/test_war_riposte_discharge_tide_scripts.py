@@ -44,7 +44,11 @@ def test_the_tree_files_hold_the_new_sentences(tree):
 
 
 def test_no_figure_in_crimson_tide_is_a_fraction():
-    """The design document's rule "A threshold or a step, never a fraction"."""
+    """The design document's rule of its day, 2026-11-25: "A threshold or a step, never a fraction".
+
+    The owner reversed it on 2026-12-20: every point pays and a decimal is allowed. This checks only the 2026-11-25
+    script's sentence; #3480 has since rewritten Crimson Tide as "+0.5% life leech on melee attacks per point".
+    """
     (fix,) = sentences.FIXES["Berserker"]
     assert "0.5" not in fix.after and "0.5" in fix.before
 
