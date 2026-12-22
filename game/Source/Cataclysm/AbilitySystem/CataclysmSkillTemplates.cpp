@@ -2065,6 +2065,9 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// wearer are still found in the cone alone: no line row reaches a point-blank or deployable strike.
 	const float LineCm = LineReachCm();
 	const int32 MostTargets = ArcAtLeastDegrees() > 0.0f || LineCm > 0.0f ? 0 : Params.MaxTargets;
+	// A CAST OF A GADGET'S VOLLEY LOOKS FOR EVERYBODY IN THE CONE, and its limit is given below to those it may still strike
+	// (`LeaveOutWhomAnotherCastStruck`, 2026-12-21): a one-target strike would else find the nearest again each time.
+	const bool bOfAVolley = IsACastOfAVolley();
 	//
 	// AND A STRIKE A ROW CASTS ON THE AIMED ENEMY IS CENTRED ON THAT ENEMY (DTH-DAG-U-1, `SwingApex`), and then reaches
 	// to each enemy's centre: it is not swung from the player's own body.
@@ -2091,7 +2094,8 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 			GetWorld(), Self, Apex, FMath::Max(ThisUseHitsAllWithinCm, SwingReachCm()))
 		: UCataclysmTargeting::FindEnemiesInCone(
 			GetWorld(), Self, Apex, AimDirection(),
-			SwingReachCm(), ArcDegrees(), MostTargets, bToTheBodyEdge);
+			SwingReachCm(), ArcDegrees(), bOfAVolley ? 0 : MostTargets, bToTheBodyEdge);
+	LeaveOutWhomAnotherCastStruck(Targets, ThisUseHitsAllWithinCm > 0.0f ? 0 : MostTargets);
 	if (LineCm > 0.0f)
 	{
 		const int32 InTheCone = Targets.Num();
@@ -2159,6 +2163,10 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 			   *GetNameSafe(MinionsTarget));
 	}
 
+	// AND NOBODY ANOTHER CAST OF ITS VOLLEY STRUCK, among those the parts above added (2026-12-21): before the hauls, and
+	// before the fires go out, so an enemy this cast may not strike keeps its fire.
+	LeaveOutWhomAnotherCastStruck(Targets);
+
 	// AND A SWING A ROW HAULS ONE AT A TIME STRIKES NOBODY NOW: each enemy it caught is struck in turn, nearest first,
 	// over the row's seconds (Last Toll's skill enchantment, DTH-WHP-U-4, 2026-12-19). See
 	// `StrikeHaulsOneAtATimeSecondsStat`. A swing that caught nobody swings as usual.
@@ -2189,6 +2197,7 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 				Rear.Add(Behind);
 			}
 		}
+		LeaveOutWhomAnotherCastStruck(Rear);
 	}
 
 	// AND EVERY ALLY INSIDE THE SAME AREA, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15, for "Your AOE
@@ -9668,7 +9677,9 @@ void UCataclysmSelfBuffSkill::FireTheGadgetsVolley()
 	for (const TWeakObjectPtr<ACataclysmMinion>& Each : Gadgets)
 	{
 		ACataclysmMinion* Gadget = Each.Get();
-		// ONE THAT CANNOT ACT FIRES NOTHING, as the timed volley's clock has it.
+		// ONE THAT CANNOT ACT FIRES NOTHING, as the timed volley's clock has it. ONE THAT CASTS A SKILL IS KEPT and fires as
+		// this activation ends, because it locks the caster's ability list (`FireVolley`, 2026-12-21): it is counted among
+		// the gadgets here, and its attacks are not.
 		if (!IsValid(Gadget) || Gadget->IsActorBeingDestroyed() || UCataclysmSkillEffects::IsDead(Gadget)
 			|| UCataclysmSkillEffects::CannotAct(Gadget))
 		{
@@ -9677,8 +9688,8 @@ void UCataclysmSelfBuffSkill::FireTheGadgetsVolley()
 		GadgetVolleyBlows += Gadget->FireVolley();
 		++GadgetsFiredAtCast;
 	}
-	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' had %d gadget(s) fire, striking %d."), *SkillName, GadgetsFiredAtCast,
-		   GadgetVolleyBlows);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' had %d gadget(s) fire, with %d attack(s) made at once."), *SkillName,
+		   GadgetsFiredAtCast, GadgetVolleyBlows);
 }
 
 const TCHAR* UCataclysmSelfBuffSkill::BuffPlantedAsBannerMetresStat = TEXT("buff_planted_as_banner_metres");
@@ -17017,6 +17028,9 @@ void UCataclysmDebuffSkill::ActivateAbility(
 		// gadget's copy curses within its range of the gadget. Ruled 2026-10-14; see `CastOrigin`.
 		TArray<AActor*> InRange = UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Caster, CastOrigin(), ScaledRangeCm());
+		// AND NOBODY ANOTHER CAST OF ITS VOLLEY TOOK, when a gadget's volley cast it (`FCataclysmVolley`, 2026-12-21): before
+		// the first is chosen and the count is given out.
+		LeaveOutWhomAnotherCastStruck(InRange);
 
 		const FVector Aim = AimPoint();
 		InRange.Sort([&Aim](const AActor& A, const AActor& B)
@@ -17066,9 +17080,12 @@ void UCataclysmDebuffSkill::ActivateAbility(
 				{
 					continue;
 				}
-				// NEAREST FIRST, as the search answers; never one this use already took or tied.
-				for (AActor* Other :
-					 UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Caster, Held->GetActorLocation(), TieCm))
+				// NEAREST FIRST, as the search answers; never one this use already took or tied, nor one another cast of its
+				// volley took.
+				TArray<AActor*> Near =
+					UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Caster, Held->GetActorLocation(), TieCm);
+				LeaveOutWhomAnotherCastStruck(Near);
+				for (AActor* Other : Near)
 				{
 					if (IsValid(Other) && Other != Held && !UCataclysmSkillEffects::IsDead(Other) && !InRange.Contains(Other))
 					{

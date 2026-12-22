@@ -1091,7 +1091,14 @@ public:
 	void JoinsAUse(const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>>& InLandedOnInItsUse,
 				   int32 InNumberInItsUse);
 
-	/** Whether another projectile of the use that fired this one has landed on this enemy. False for one fired alone. */
+	/**
+	 * Whether another projectile of the use that fired this one has landed on this enemy. False for one fired alone.
+	 *
+	 * AND WHETHER ANOTHER CAST OF ITS VOLLEY HAS STRUCK THIS ENEMY, when a gadget's volley fired it (`FCataclysmVolley`,
+	 * 2026-12-21): asked of the firer by this projectile's `UseNumber`, so it holds after the gadget and the cast's own
+	 * skill have gone. Every place that leaves an enemy to another shot of the use leaves one to another cast as well. NOT
+	 * LIFTED BY `bShotguns`, whose rows speak of what one use sends out.
+	 */
 	bool WasLandedOnByAnotherOfItsUse(AActor* Target) const;
 
 	/** This projectile's number among those its use fired. Nought for one fired alone. Read by tests. */

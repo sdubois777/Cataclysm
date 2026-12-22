@@ -18,6 +18,8 @@
 // header carries the enumerator and forward-declares this class, so including
 // it here does not make a circle.
 #include "AbilitySystem/CataclysmStacks.h"
+// For the casts of a gadget's volley, kept by their use numbers (2026-12-21).
+#include "AbilitySystem/CataclysmStruckOnce.h"
 // For the potion heal this component carries. Issue #806. Its header
 // forward-declares this class, so including it here does not make a circle.
 #include "AbilitySystem/CataclysmPotions.h"
@@ -6700,6 +6702,9 @@ public:
 	 *
 	 * RECORDS AS IT ANSWERS: the first call for a use names its enemy. So a caller asks only for a blow it is about
 	 * to deal.
+	 *
+	 * AND FALSE FOR AN ENEMY ANOTHER CAST OF THE USE'S VOLLEY HAS STRUCK, whoever holds the stat (`MayStrikeInItsVolley`,
+	 * 2026-12-21). Asked first, so such an enemy never becomes the one enemy of a use that may not strike it.
 	 */
 	bool MayStrikeInThisUse(int32 UseNumber, const AActor* Target, const FGameplayTagContainer& SkillTags);
 
@@ -6722,6 +6727,28 @@ public:
 
 	/** The enemy use `UseNumber` has struck, or null when it has struck none yet or the record has gone. For tests. */
 	const AActor* EnemyStruckInUse(int32 UseNumber) const;
+
+	/**
+	 * Record that use `UseNumber` is `Cast` of a gadget's volley, so its blows ask the volley whom they may strike
+	 * (`FCataclysmVolley`, 2026-12-21). Called by `UCataclysmSkillTemplate::BeginANewUse`; nothing for a cast of no volley.
+	 *
+	 * KEPT HERE AND BY USE NUMBER because a blow may land when the gadget and the cast's own skill have both gone: a shot
+	 * carries its use's number and nothing else of it. KEPT FOR `CastsOfVolleysAreKeptSeconds`, not for a number of uses as
+	 * `EnemyStruckByUse` is: one volley begins as many uses at once as there are enemies in reach.
+	 */
+	void NoteCastOfAVolley(int32 UseNumber, const FCataclysmCastOfAVolley& Which);
+
+	/** Which cast of a gadget's volley use `UseNumber` is, or null when it is none. */
+	const FCataclysmCastOfAVolley* CastOfAVolley(int32 UseNumber) const;
+
+	/**
+	 * Whether a blow of use `UseNumber` may strike `Target` as far as its volley goes: false once another cast of the same
+	 * volley has struck it, true for every use that is no cast of a volley. Records nothing.
+	 */
+	bool MayStrikeInItsVolley(int32 UseNumber, const AActor* Target) const;
+
+	/** Note that a blow of use `UseNumber` landed on `Target`, for the other casts of its volley. Nothing with no volley. */
+	void NoteStruckInItsVolley(int32 UseNumber, const AActor* Target);
 
 	/**
 	 * Record that a blow of use `UseNumber` was resolved on `Target`, and whether it was a critical strike, for
@@ -7651,9 +7678,28 @@ public:
 	void DrainWaitingGadgetDeathCasts();
 
 	/**
+	 * THE GADGETS WHOSE VOLLEY WAITS FOR THE ABILITY LIST, 2026-12-21: Phalanx Stance has its caster's gadgets fire inside
+	 * its own activation, which locks the list, and every cast a gadget makes under the lock is refused (#2472). Held
+	 * weakly: one gone by then fires nothing.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmMinion>> GadgetVolleysWaiting;
+
+	/**
+	 * Asked by `ACataclysmMinion::FireVolley` for a volley that casts a skill: while the list is locked, keep `Gadget`'s
+	 * volley for later and answer true, so nothing fires now; otherwise false.
+	 */
+	bool KeepGadgetVolleyWhileLocked(ACataclysmMinion* Gadget);
+
+	/**
+	 * Have each gadget kept above fire its volley, once, as its clock would: at depth nought, so its blows raise their
+	 * events. Nothing inside an event, while the list is locked, or with nobody kept.
+	 */
+	void DrainWaitingGadgetVolleys();
+
+	/**
 	 * Called after each `TryActivateAbility` this project makes, when an activation has ended: at depth nought and with
 	 * the list unlocked, drain what waited, in the order the death's own event drains it: the kept death casts, the
-	 * queued deaths, the set-off traps, the gadgets' shots.
+	 * queued deaths, the set-off traps, the gadgets' shots. And then the gadgets' volleys.
 	 */
 	void ActOnWhatWaitedForTheAbilityList();
 
@@ -8859,6 +8905,20 @@ protected:
 	 */
 	TMap<int32, TWeakObjectPtr<const AActor>> EnemyStruckByUse;
 	static constexpr int32 UsesWhoseEnemyIsKept = 64;
+
+	/**
+	 * The uses that are casts of a gadget's volley, by use number, each with when it began, for `CastOfAVolley`. The old
+	 * ones go as a new one is noted, looked through once a second at most. A minute is longer than any blow that carries a
+	 * use number takes to land.
+	 */
+	struct FKeptCastOfAVolley
+	{
+		FCataclysmCastOfAVolley Which;
+		double BeganAtSeconds = 0.0;
+	};
+	TMap<int32, FKeptCastOfAVolley> CastsOfVolleys;
+	double CastsOfVolleysLookedThroughAtSeconds = 0.0;
+	static constexpr double CastsOfVolleysAreKeptSeconds = 60.0;
 
 	/** The use `CriticalByTargetInUse` is a record of, for `NoteBlowOfAUse`. 0 before the first. */
 	int32 CriticalRecordUse = 0;

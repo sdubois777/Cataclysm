@@ -3663,16 +3663,18 @@ public:
 	 * range at once" (Phalanx Stance's skill enchantment, WAR-SPR-P-1, 2026-12-21). Flat metres, asked with the buff's
 	 * tags. At the cast, after the buff's figures are laid on them, each of the caster's own gadgets within the metres
 	 * strikes every enemy within its reach once (`ACataclysmMinion::FireVolley`, which a Machinist's timed volley already
-	 * calls). A gadget that cannot act fires nothing. A GADGET THAT CASTS ONE OF THE CASTER'S SKILLS DEALS NOTHING IN THE
-	 * VOLLEY, because its own blow is nought. It starts no clock and moves none: a gadget goes on with its own attacks
-	 * and its own timed volley as before. No gameplay attribute.
+	 * calls). A gadget that cannot act fires nothing. A GADGET THAT CASTS ONE OF THE CASTER'S SKILLS CASTS IT AT EVERY ENEMY
+	 * WITHIN THAT SKILL'S REACH, at full damage, and an enemy takes damage from only one of those casts; it does so as this
+	 * buff's activation ends, because nothing can be cast inside it. It starts no clock and moves none: a gadget goes on
+	 * with its own attacks, its own casts and its own timed volley as before. No gameplay attribute.
 	 */
 	static const TCHAR* BuffGadgetsVolleyMetresStat;
 
 	/** What `BuffGadgetsVolleyMetresStat` comes to for this buff, in centimetres: nought with no row. */
 	float GadgetsVolleyCm() const;
 
-	/** How many gadgets this activation had fire a volley, and how many blows those volleys struck. Read by tests. */
+	/** How many gadgets this activation had fire a volley, and how many attacks those volleys made inside it: a gadget that
+	 * casts a skill makes its own as the activation ends, and they are not counted here. Read by tests. */
 	int32 GadgetsFiredAtCast = 0;
 	int32 GadgetVolleyBlows = 0;
 
