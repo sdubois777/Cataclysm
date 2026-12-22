@@ -474,6 +474,13 @@ public:
 	float TrapWornRearmSeconds() const;
 
 	/**
+	 * `trap_burning_patch_seconds`: how many seconds the burning patch of a trap that goes off stays (Volatile Mixture at 5
+	 * points; the Saboteur tree edit, 2026-12-21). Asked with the tags of the trap's cast by `LeaveTheTrapsBurningPatch`.
+	 * Nought is no patch. Flat; no gameplay attribute; in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* TrapBurningPatchSecondsStat;
+
+	/**
 	 * `terrain_wall_ring_metres`: the radius of a ring of wall a skill whose row raises a wall raises round the caster
 	 * instead of a wall along a line, Upthrust's skill enchantment (DEM-HAM-S-2, accepted by the coordinating session
 	 * 2026-12-13), "Upthrust raises a 5 meter ring of rock around you instead of a line". Read by `LeaveTerrainAlong`,
@@ -2995,16 +3002,32 @@ protected:
 	/**
 	 * Leave the zone a ROW gives this skill, at a point, if a row gives one. Ruled 2026-10-06.
 	 *
-	 * `SecondsStat` IS ONE OF THE TWO STATS in `UCataclysmDamageCalculation` that say how long the zone lasts,
-	 * asked with this skill's own tags. Nought, which is every character with no such row, leaves nothing.
+	 * `SecondsStat` IS ONE OF THE TWO STATS in `UCataclysmDamageCalculation` that say how long the zone lasts, or
+	 * `TrapBurningPatchSecondsStat`, asked with this skill's own tags. Nought, which is every character with no such
+	 * row, leaves nothing.
 	 *
 	 * A SKILL THAT STATES GROUND OF ITS OWN KEEPS IT AND GETS NONE FROM A ROW, whatever the row says.
 	 *
 	 * THE ZONE IS PRICED AND LEFT AS A SKILL'S OWN GROUND IS, by `LeaveZoneAlong`, so the duration row, the
 	 * only-one row and every row a zone reads reach it. It carries the skill's own damage type. It does not carry
 	 * the skill's curse or heal its owner: those are what one skill's designed ground does.
+	 *
+	 * `AtLeastCm` widens it: the zone is that wide in radius where that is more than a row's zone is.
 	 */
-	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location);
+	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location, float AtLeastCm = 0.0f);
+
+	/**
+	 * Leave the burning patch of the trap that casts this use, if a row of its player's gives one: "Trap explosions leave a
+	 * burning patch for 2 seconds dealing 10% of their damage per second" (Volatile Mixture at 5 points; the Saboteur tree
+	 * edit, 2026-12-21). Called once, as a use begins, and nothing for every use that no trap casts.
+	 *
+	 * ONE EACH TIME A TRAP GOES OFF, WHATEVER IT CASTS: where a strike is centred, and otherwise where the cast is aimed,
+	 * which is the enemy that set the trap off, or the trap itself when none did. AS WIDE AS THE STRIKE, and never narrower
+	 * than a row's other zones. The rest is `LeaveRowZoneAt`'s: a skill that states ground of its own keeps that ground
+	 * instead. A TRAP THAT NOTHING SETS OFF LEAVES NONE: Iron Fortress's spike trap, which strikes by a clock, and the one
+	 * Scrap Mines leaves, which fires a gadget's shot. Judgements, in `docs/DECISIONS.md`.
+	 */
+	void LeaveTheTrapsBurningPatch();
 
 	/**
 	 * What `LeaveGroundAlong` and `LeaveRowZoneAt` both do once each has decided there is a zone to leave: price a

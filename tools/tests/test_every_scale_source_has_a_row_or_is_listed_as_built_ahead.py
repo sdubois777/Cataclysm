@@ -153,8 +153,12 @@ EFFECT_TABLES = (REPO_ROOT / "game" / "Data" / "EnchantmentEffects.csv",
 #: coordinating session had built and tested with hand-built pool actions and no
 #: workbook rows. Its row lands in the one workbook slice that carries all
 #: fourteen new-code drawbacks, and it leaves with that row.
+#: AND `minions_held_besides_devices` JOINED ON 2026-12-22, BUILT AHEAD: "for
+#: each minion you have, not counting traps and gadgets", the Ritualist's eight
+#: nodes and options (the owner's answer of 2026-12-21 to question 7 of the
+#: Saboteur's changes). It leaves with their rows on the same branch.
 BUILT_AHEAD_OF_THEIR_ROWS: set[str] = {"damage_reduction", "class_resource_spent_recently",
-                                       "skills_ready"}
+                                       "skills_ready", "minions_held_besides_devices"}
 
 #: A scale source many effect rows name. The control.
 KNOWN_USED = "debuffs_carried"

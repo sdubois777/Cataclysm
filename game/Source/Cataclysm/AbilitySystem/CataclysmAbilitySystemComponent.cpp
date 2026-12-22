@@ -1861,6 +1861,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 				: FMath::Min(State.MetresToNearestOwnGadget, Metres);
 		}
 	}
+	// AND HOW MANY ARE NEITHER TRAP NOR GADGET, for the Ritualist's rows (2026-12-21): `DeployablesActive` holds both.
+	State.MinionsHeldBesidesDevices = State.MinionsHeld - State.DeployablesActive;
 
 	// AND THE SELF-BUFF SKILLS RUNNING. Issue #1815. The same test
 	// `ClearWhatDeathEnds` uses to find the buffs a death ends, so "a buff"

@@ -1025,6 +1025,9 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		}
 	}
 
+	// AND THE BURNING PATCH OF THE TRAP THAT CASTS THIS USE (Volatile Mixture at 5 points, 2026-12-21).
+	LeaveTheTrapsBurningPatch();
+
 	return true;
 }
 
@@ -6380,7 +6383,8 @@ FName UCataclysmSkillTemplate::MergeKeyFor(FName Source) const
 	return FName(*FString::Printf(TEXT("%s|%s"), *Skill, *Source.ToString()));
 }
 
-ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location)
+ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location,
+															  float AtLeastCm)
 {
 	// A SKILL THAT STATES GROUND KEEPS ITS OWN AND GETS NONE FROM A ROW. Ruled 2026-10-06.
 	if (Params.LeavesGround())
@@ -6400,8 +6404,20 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* Secon
 
 	// THE ROW'S ZONE STAT IS ITS SOURCE in the merge key, so a skill under both zone rows keeps two kinds of zone
 	// that never merge into each other. Ruled 2026-12-06.
-	return LeaveZoneAlong(Location, Location, RowZoneRadiusCm * AreaOfEffectMultiplier(), Seconds,
+	return LeaveZoneAlong(Location, Location, FMath::Max(AtLeastCm, RowZoneRadiusCm * AreaOfEffectMultiplier()), Seconds,
 						  RowZonePercentPerSweep, /*bTheSkillsOwnGround=*/false, FName(SecondsStat));
+}
+
+const TCHAR* UCataclysmSkillTemplate::TrapBurningPatchSecondsStat = TEXT("trap_burning_patch_seconds");
+
+void UCataclysmSkillTemplate::LeaveTheTrapsBurningPatch()
+{
+	if (!ACataclysmMinion::SkillTrapCasting(this))
+	{
+		return;
+	}
+	const bool bStrikes = Shape() == ECataclysmSkillShape::Strike;
+	LeaveRowZoneAt(TrapBurningPatchSecondsStat, bStrikes ? CastOrigin() : FreeRepeatAim, bStrikes ? ScaledRadiusCm() : 0.0f);
 }
 
 FGameplayTagContainer UCataclysmSkillTemplate::WithoutDeliveryTags(const FGameplayTagContainer& Tags)
@@ -6461,6 +6477,16 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 			LayingTrap ? LayingTrap->SkillTrapTriggersMade : SpentTrap.Triggering,
 			LayingTrap ? LayingTrap->MadeRoomMorePercent : SpentTrap.MadeRoomMorePercent);
 		TrapsPartOfTheTick = TrapMore;
+
+		// AND IT LASTS AS MUCH LONGER AS THE ROWS THAT NAME TRAPS SAY: "Damage over time from your traps lasts 50% longer"
+		// (Death Ground at 6 points, the Saboteur tree edit, 2026-12-21), and ground is damage over time since 2026-12-09.
+		// ONLY THOSE ROWS, so what the same rows give without the trap's tag is taken off: every other increase of how long
+		// damage over time lasts reaches no ground, a trap's or any other, as before. A judgement.
+		const FName DotDuration(TEXT("dot_duration"));
+		FGameplayTagContainer NotATraps = SkillTags;
+		NotATraps.RemoveTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false));
+		Seconds *= 1.0f + LaysForATrap->IncreasesForStat(DotDuration, SkillTags)
+			- LaysForATrap->IncreasesForStat(DotDuration, NotATraps);
 	}
 
 	// PRICED WITH THE CASTER'S MODIFIERS APPLIED, and priced once, when the

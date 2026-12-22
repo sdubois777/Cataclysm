@@ -225,6 +225,7 @@ namespace
 		{ TEXT("carnage_stacks"),      ECataclysmStatScale::PerStackOfCarnage },
 		{ TEXT("debuffs_carried"),     ECataclysmStatScale::PerDebuffCarried },
 		{ TEXT("minions_held"),        ECataclysmStatScale::PerMinionHeld },
+		{ TEXT("minions_held_besides_devices"), ECataclysmStatScale::PerMinionHeldBesidesDevices },
 		{ TEXT("minion_kinds_beyond_the_first"), ECataclysmStatScale::PerMinionKindBeyondTheFirst },
 		{ TEXT("enemies_in_siphon"),   ECataclysmStatScale::PerEnemyInSiphon },
 		{ TEXT("enemies_in_reach"),    ECataclysmStatScale::PerEnemyInReach },
@@ -2441,6 +2442,10 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	// a Ritualist standing alone.
 	case ECataclysmStatScale::PerMinionHeld:
 		return StackedValue(Modifier, State.MinionsHeld);
+
+	// AND WITHOUT THE TRAPS AND GADGETS AMONG THEM, for the Ritualist's rows (2026-12-21).
+	case ECataclysmStatScale::PerMinionHeldBesidesDevices:
+		return StackedValue(Modifier, State.MinionsHeldBesidesDevices);
 
 	// MOTLEY HOST'S KINDS BEYOND THE FIRST, the Death line's finishing slice B (2026-11-26): a count, as minions held is.
 	case ECataclysmStatScale::PerMinionKindBeyondTheFirst:

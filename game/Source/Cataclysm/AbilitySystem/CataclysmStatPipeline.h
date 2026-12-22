@@ -3364,6 +3364,15 @@ enum class ECataclysmStatScale : uint8
 	 */
 	PerSkillReady
 		UMETA(DisplayName = "Per Skill Ready"),
+
+	/**
+	 * `Value` per minion the character commands that is NEITHER A TRAP NOR A GADGET: the Ritualist's eight nodes and options
+	 * that grow with "each minion you have, not counting traps and gadgets" (the owner's answer of 2026-12-21 to question 7
+	 * of the Saboteur's changes). Every other `PerMinionHeld` row still counts traps and gadgets. Read from
+	 * `FCataclysmStatConditions::MinionsHeldBesidesDevices`. Appended, so no other scale's value moves.
+	 */
+	PerMinionHeldBesidesDevices
+		UMETA(DisplayName = "Per Minion Held Besides Traps And Gadgets"),
 };
 
 /**
@@ -4142,6 +4151,9 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 * default is 0 and not the -1 the readings above use to mean "not asked".
 	 */
 	int32 MinionsHeld = 0;
+
+	/** How many of those are neither a trap nor a gadget. See `ECataclysmStatScale::PerMinionHeldBesidesDevices`. */
+	int32 MinionsHeldBesidesDevices = 0;
 
 	/**
 	 * How many kinds of minion those are, beyond the first. The Death line's finishing slice B (2026-11-26). See

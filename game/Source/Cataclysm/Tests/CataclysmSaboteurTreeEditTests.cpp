@@ -2413,6 +2413,269 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditSpikeTrapsPlacedTest
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// Lines 18 and 19. Volatile Mixture's burning patch, and Death Ground's longer damage over time on a trap's ground
+// ---------------------------------------------------------------------------
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditBurningPatchTest,
+	"Cataclysm.SaboteurTreeEdit.EachTrapThatGoesOffLeavesABurningPatchAsWideAsItsStrikeAndASpikeTrapLeavesNone")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// FOUR TRAPS, each set off by an enemy a metre from it, without the row (THE CONTROL: no ground) and with it: one patch
+	// for 2 seconds, dealing a tenth of the trap's blow a second. PROXIMITY MINE'S is as wide as its blast, 3 metres, and
+	// GUT WIRE'S, which strikes 1 metre, the 1.5 metres of every zone a row gives; both lie under the enemy. SNARE LINE hauls
+	// its enemy to the trap, so its patch of 4 metres lies there. BOLT TRAP fires a bolt: 1.5 metres, under the enemy. THEN
+	// what leaves none: Iron Fortress's spike trap, and a trap whose skill burns the ground itself keeps that ground alone.
+	const FTreeEditWorld In;
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	if (!TestNotNull(TEXT("a world"), In.World)
+		|| !TestNotNull(TEXT("set-up: the critical strike roll is pinned at 100"), NeverCritical.Variable))
+	{
+		return false;
+	}
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a possessed player with its parts"), Player.IsUsable()))
+	{
+		return false;
+	}
+	struct FPatch
+	{
+		int32 Zones = 0;
+		FVector At = FVector::ZeroVector;
+		float RadiusCm = 0.0f;
+		float Seconds = 0.0f;
+		float ASweep = 0.0f;
+	};
+	// WHAT GROUND OF THE PLAYER'S LIES THERE NOW, taken away once it is read, so the next is not merged into it.
+	const auto Patches = [&]()
+	{
+		FPatch Read;
+		for (TActorIterator<ACataclysmGroundZone> It(In.World); It; ++It)
+		{
+			if (IsValid(*It) && It->GetOwner() == Player.Character)
+			{
+				++Read.Zones;
+				Read.At = It->GetActorLocation();
+				Read.RadiusCm = It->RadiusCm;
+				Read.Seconds = It->GetLifeSpan();
+				Read.ASweep = It->DamagePerTick;
+				It->Destroy();
+			}
+		}
+		return Read;
+	};
+	const FTreeEditRow PatchRow{UCataclysmSkillTemplate::TrapBurningPatchSecondsStat, 2.0f};
+
+	struct FCase
+	{
+		const TCHAR* RowName;
+		float RadiusCm;
+		bool bAtTheTrap;
+		/** Whether its blow lands as it goes off, so it can be measured beside the patch. */
+		bool bStrikesAtOnce;
+	};
+	const FCase Cases[] = {{TreeEditProximityMine, 300.0f, false, true},
+						   {TreeEditGutWire, 150.0f, false, true},
+						   {TEXT("War_Whip_Special"), 400.0f, true, true},
+						   {TEXT("War_2H_Crossbow_Special"), 150.0f, false, false}};
+	float EastOf = 0.0f;
+	for (const FCase& Each : Cases)
+	{
+		EastOf += 40.0f * TreeEditMetre;
+		const FVector TrapAt(EastOf, 0.0f, 0.0f);
+		const FVector EnemyAt = TrapAt + FVector(TreeEditMetre, 0.0f, 0.0f);
+		ACataclysmEnemyCharacter* Enemy = TreeEditCreature(In.World, EnemyAt);
+		if (!TestNotNull(TEXT("set-up: a creature"), Enemy))
+		{
+			return false;
+		}
+		Player.Holds({});
+		const float Blow = TreeEditTrapBlowOf(TreeEditTrap(*this, Player, Each.RowName, TrapAt), Enemy);
+		TestEqual(*FString::Printf(TEXT("control: %s leaves no ground without the row"), Each.RowName), Patches().Zones, 0);
+		if (Each.bStrikesAtOnce && !TestTrue(*FString::Printf(TEXT("set-up: %s takes %.2f"), Each.RowName, Blow), Blow > 1.0f))
+		{
+			return false;
+		}
+		Enemy->SetActorLocation(EnemyAt);
+
+		Player.Holds({PatchRow});
+		TreeEditTrapBlowOf(TreeEditTrap(*this, Player, Each.RowName, TrapAt), Enemy);
+		const FPatch Left = Patches();
+		if (!TestEqual(*FString::Printf(TEXT("%s leaves one patch"), Each.RowName), Left.Zones, 1))
+		{
+			continue;
+		}
+		TestEqual(*FString::Printf(TEXT("%s: how wide it is"), Each.RowName), Left.RadiusCm, Each.RadiusCm, 0.1f);
+		TestEqual(*FString::Printf(TEXT("%s: how far from where it should lie"), Each.RowName),
+				  static_cast<float>(FVector::Dist2D(Left.At, Each.bAtTheTrap ? TrapAt : EnemyAt)), 0.0f, 1.0f);
+		TestEqual(*FString::Printf(TEXT("%s: how long it stays"), Each.RowName), Left.Seconds, 2.0f, 0.01f);
+		if (Each.bStrikesAtOnce)
+		{
+			TestEqual(*FString::Printf(TEXT("%s: a tenth of its blow a second"), Each.RowName), Left.ASweep, 0.1f * Blow,
+					  0.01f * Blow);
+		}
+	}
+
+	// A SPIKE TRAP STRIKES BY A CLOCK AND IS NEVER SET OFF.
+	const FVector Far(0.0f, 60.0f * TreeEditMetre, 0.0f);
+	ACataclysmMinion* Spike = ACataclysmMinion::Spawn(Player.Character, Far, 600.0f, /*bBurns=*/false, TEXT("SpikeTrap"));
+	ACataclysmEnemyCharacter* OnTheSpikes = TreeEditCreature(In.World, Far + FVector(TreeEditMetre, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a spike trap and a creature"), Spike && OnTheSpikes)
+		|| !TestTrue(TEXT("set-up: it strikes"), TreeEditBlowOf(Spike, OnTheSpikes) > 1.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a spike trap's blow leaves no patch"), Patches().Zones, 0);
+
+	// AND A TRAP WHOSE SKILL BURNS THE GROUND ITSELF, 2 metres of it for 5 seconds: that ground and no second.
+	FCataclysmWeaponSkill Burning;
+	if (!TreeEditTrapRow(*this, TreeEditGutWire, Burning))
+	{
+		return false;
+	}
+	Burning.Params.GroundRadiusCm = 2.0f * TreeEditMetre;
+	Burning.Params.GroundDuration = 5.0f;
+	Burning.Params.GroundPercent = 20.0f;
+	ACataclysmMinion* OwnGround = ACataclysmMinion::PlaceRowTrap(Player.Character, Burning, Far);
+	if (!TestTrue(TEXT("set-up: it goes off"), OwnGround && OwnGround->TriggerSkillTrap(OnTheSpikes)))
+	{
+		return false;
+	}
+	const FPatch Own = Patches();
+	TestEqual(TEXT("a trap whose skill burns the ground leaves one zone"), Own.Zones, 1);
+	TestEqual(TEXT("which is the skill's own"), Own.RadiusCm, 200.0f, 0.1f);
+	return true;
+}
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditDeathGroundTest,
+	"Cataclysm.SaboteurTreeEdit.DeathGroundsHalfLongerReachesATrapsBleedAndItsGroundAndNoOtherRowDoes")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// "DAMAGE OVER TIME FROM YOUR TRAPS LASTS 50% LONGER". PROXIMITY MINE'S BLEED, on one enemy with nothing held, on a second
+	// with the node's row and on a third with THE CONTROL, the same increase naming damage over time from the player's own
+	// Heavy skills. AND ITS BURNING PATCH of 2 seconds: 3 with the row, and still 2 with an increase that names no trap, which
+	// reaches the bleed and no ground.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a possessed player with its parts"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const FTreeEditRow PatchRow{UCataclysmSkillTemplate::TrapBurningPatchSecondsStat, 2.0f};
+	const FGameplayTag Bleed = FGameplayTag::RequestGameplayTag(TEXT("Keyword.DoT.Bleed"), /*ErrorIfNotFound=*/false);
+	float EastOf = 0.0f;
+	const auto SetOff = [&](const TCHAR* RequiredTag, float Longer, float& BleedSeconds, float& PatchSeconds)
+	{
+		BleedSeconds = -1.0f;
+		PatchSeconds = -1.0f;
+		EastOf += 40.0f * TreeEditMetre;
+		const FVector At(EastOf, 0.0f, 0.0f);
+		TArray<FTreeEditRow> Rows = {PatchRow};
+		if (Longer > 0.0f)
+		{
+			Rows.Add({TEXT("dot_duration"), Longer, ECataclysmStatBucket::Increased, RequiredTag});
+		}
+		Player.Holds(Rows);
+		ACataclysmEnemyCharacter* Enemy = TreeEditCreature(In.World, At + FVector(TreeEditMetre, 0.0f, 0.0f));
+		ACataclysmMinion* Mine = TreeEditTrap(*this, Player, TreeEditProximityMine, At);
+		if (!Enemy || !Mine || !Mine->TriggerSkillTrap(Enemy))
+		{
+			return;
+		}
+		const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Enemy);
+		for (const FActiveGameplayEffectHandle& Handle :
+			 Theirs->GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Bleed))))
+		{
+			const FActiveGameplayEffect* Active = Theirs->GetActiveGameplayEffect(Handle);
+			BleedSeconds = Active ? FMath::Max(BleedSeconds, Active->GetDuration()) : BleedSeconds;
+		}
+		for (TActorIterator<ACataclysmGroundZone> It(In.World); It; ++It)
+		{
+			if (IsValid(*It) && It->GetOwner() == Player.Character)
+			{
+				PatchSeconds = It->GetLifeSpan();
+				It->Destroy();
+			}
+		}
+	};
+	float PlainBleed = 0.0f;
+	float PlainPatch = 0.0f;
+	SetOff(nullptr, 0.0f, PlainBleed, PlainPatch);
+	if (!TestTrue(*FString::Printf(TEXT("set-up: the mine's bleed lasts %.2f seconds"), PlainBleed), PlainBleed > 0.5f)
+		|| !TestEqual(TEXT("set-up: and its patch 2"), PlainPatch, 2.0f, 0.01f))
+	{
+		return false;
+	}
+	float BleedSeconds = 0.0f;
+	float PatchSeconds = 0.0f;
+	SetOff(TEXT("Type.Trap"), 50.0f, BleedSeconds, PatchSeconds);
+	TestEqual(TEXT("with the node's row the bleed lasts half again"), BleedSeconds, 1.5f * PlainBleed, 0.01f);
+	TestEqual(TEXT("and the patch 3 seconds"), PatchSeconds, 3.0f, 0.01f);
+	SetOff(TEXT("Slot.Heavy"), 50.0f, BleedSeconds, PatchSeconds);
+	TestEqual(TEXT("control: a row naming another kind of skill leaves the bleed"), BleedSeconds, PlainBleed, 0.01f);
+	TestEqual(TEXT("control: and the patch"), PatchSeconds, 2.0f, 0.01f);
+	SetOff(nullptr, 50.0f, BleedSeconds, PatchSeconds);
+	TestEqual(TEXT("a row naming nothing reaches the bleed"), BleedSeconds, 1.5f * PlainBleed, 0.01f);
+	TestEqual(TEXT("and no ground"), PatchSeconds, 2.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Question 7. The Ritualist's count of minions leaves traps and gadgets out
+// ---------------------------------------------------------------------------
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditMinionsBesidesDevicesTest,
+	"Cataclysm.SaboteurTreeEdit.TheRitualistsCountOfMinionsLeavesTrapsAndGadgetsOutAndTheOtherCountKeepsThem")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// TWO IMPS, A BOLT TURRET, A SPIKE TRAP AND A GUT WIRE. A row worth 1 for each minion that is no trap and no gadget is
+	// worth 2, and THE CONTROL, one worth 1 for each minion, 5. With the imps gone, 0 and 3.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a possessed player with its parts"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const FVector East(TreeEditMetre, 0.0f, 0.0f);
+	ACataclysmMinion* Imps[2] = {};
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		Imps[Index] = ACataclysmMinion::Spawn(Player.Character, East * (5.0f + 3.0f * Index), 600.0f, /*bBurns=*/false,
+											  TEXT("Imp"));
+	}
+	const ACataclysmMinion* Turret = TreeEditTurret(Player, East * -5.0f);
+	const ACataclysmMinion* Spike =
+		ACataclysmMinion::Spawn(Player.Character, East * -10.0f, 600.0f, /*bBurns=*/false, TEXT("SpikeTrap"));
+	const ACataclysmMinion* Wire = TreeEditTrap(*this, Player, TreeEditGutWire, East * -15.0f);
+	if (!TestTrue(TEXT("set-up: two imps, a turret, a spike trap and a wire"), Imps[0] && Imps[1] && Turret && Spike && Wire))
+	{
+		return false;
+	}
+	const TCHAR* const Besides = TEXT("tree_edit_probe_besides_devices");
+	const TCHAR* const All = TEXT("tree_edit_probe_all_minions");
+	Player.Holds({{Besides, 1.0f, ECataclysmStatBucket::Flat, nullptr, ECataclysmStatCondition::Always, 0.0f,
+				   ECataclysmStatScale::PerMinionHeldBesidesDevices, 1.0f},
+				  {All, 1.0f, ECataclysmStatBucket::Flat, nullptr, ECataclysmStatCondition::Always, 0.0f,
+				   ECataclysmStatScale::PerMinionHeld, 1.0f}});
+	const auto Reads = [&](const TCHAR* Stat)
+	{ return Player.System->StatForSkill(FName(Stat), FGameplayTagContainer(), 0.0f); };
+	TestEqual(TEXT("the imps alone count"), Reads(Besides), 2.0f, 0.001f);
+	TestEqual(TEXT("control: every minion counts for the other"), Reads(All), 5.0f, 0.001f);
+	Imps[0]->Destroy();
+	Imps[1]->Destroy();
+	TestEqual(TEXT("with the imps gone it is worth nothing"), Reads(Besides), 0.0f, 0.001f);
+	TestEqual(TEXT("control: and the other 3"), Reads(All), 3.0f, 0.001f);
+	return true;
+}
+
 #undef CATACLYSM_SABOTEUR_TREE_EDIT_TEST
 
 #endif // WITH_DEV_AUTOMATION_TESTS

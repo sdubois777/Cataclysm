@@ -7822,6 +7822,10 @@ SCALES = {
     # reserves 30 and an imp 10 against the Ritualist's 150. A step of ten
     # minions stays a sanity limit on what a row may state.
     "minions_held": (0.0, 10.0, "a number of minions"),
+    # THE SAME WITHOUT THE TRAPS AND GADGETS AMONG THEM: the Ritualist's "each
+    # minion you have, not counting traps and gadgets", the owner's answer of
+    # 2026-12-21 to question 7 of the Saboteur's changes.
+    "minions_held_besides_devices": (0.0, 10.0, "a number of minions, traps and gadgets not counted"),
     # MOTLEY HOST'S "for each kind of minion you have beyond the first", the
     # Death line's finishing slice B (2026-11-26): counted from the same list
     # as `minions_held`, each type row a kind and every thrall one kind.

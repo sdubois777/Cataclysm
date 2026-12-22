@@ -23143,6 +23143,51 @@ namespace CataclysmStatExemptionTest
 		Test.TestTrue(TEXT("and not with 1 granted, so ShotsPassThroughWalls really reads it"), Held->ShotsPassThroughWalls());
 	}
 
+	/** Volatile Mixture's `trap_burning_patch_seconds`, read by `UCataclysmSkillTemplate::LeaveTheTrapsBurningPatch` as a trap's
+	 * cast begins: a trap of a player without it leaves no ground, and with 2 granted one zone staying 2 seconds. The Saboteur
+	 * tree edit, 2026-12-21. */
+	void ProbeTrapBurningPatchSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		FCataclysmWeaponSkill Blast;
+		Blast.Name = TEXT("A Trap Of The Probe");
+		Blast.Slot = ECataclysmAbilitySlot::Special;
+		Blast.Shape = ECataclysmSkillShape::Strike;
+		Blast.Params = UCataclysmSkillShapes::ParseParams(TEXT("PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360"));
+		Blast.Tags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Trap, Slot.Special"));
+		Blast.DamagePercent = 100.0f;
+		// THE SECONDS THE GROUND OF ONE TRAP THAT GOES OFF WITH NO ENEMY NEAR STAYS, or -1 where it leaves none.
+		const auto PatchSeconds = [&]()
+		{
+			ACataclysmMinion* Trap = ACataclysmMinion::PlaceRowTrap(Holder.Actor, Blast, FVector(1000.0f, 0.0f, 0.0f),
+																	/*bReservesFervour=*/false);
+			if (!Trap || !Trap->TriggerSkillTrap(nullptr))
+			{
+				return -2.0f;
+			}
+			float Seconds = -1.0f;
+			for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+			{
+				if (IsValid(*It))
+				{
+					Seconds = It->GetLifeSpan();
+					It->Destroy();
+				}
+			}
+			return Seconds;
+		};
+		Test.TestEqual(TEXT("nothing granted: a trap that goes off leaves no ground"), PatchSeconds(), -1.0f, 0.001f);
+		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::TrapBurningPatchSecondsStat, 2.0f);
+		Test.TestEqual(TEXT("trap_burning_patch_seconds is read: 2 granted leaves ground for 2 seconds"), PatchSeconds(), 2.0f,
+					   0.01f);
+	}
+
 	/** Field Engineer's `gadget_skills_never_wait`, read by `UCataclysmAbilitySystemComponent::MayBeginBesideAnother` with the
 	 * pressed skill's tags: with another skill in use, a skill placing a Bolt Turret waits without it and not with 1 granted,
 	 * and a skill placing nothing waits either way. The Saboteur tree edit, 2026-12-21. */
@@ -23928,6 +23973,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("strike_with_gadgets_percent"), &ProbeStrikeWithGadgetsPercent},
 			// AND COMBAT ENGINEER'S AND FIELD ENGINEER'S FLAGS, of the same edit.
 			{TEXT("gadget_shots_pass_through_walls"), &ProbeGadgetShotsPassThroughWalls},
+			{TEXT("trap_burning_patch_seconds"), &ProbeTrapBurningPatchSeconds},
 			{TEXT("gadget_skills_never_wait"), &ProbeGadgetSkillsNeverWait},
 			{TEXT("trap_copy_on_place_chance"), &ProbeTrapCopyOnPlaceChance},
 			{TEXT("trap_reuse_fervour_cost"), &ProbeTrapReuseFervourCost},

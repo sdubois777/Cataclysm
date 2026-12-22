@@ -2297,6 +2297,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmAbilitySystemComponent::MayBeginBesideAnother as a gadget skill's key is pressed.
 		TEXT("gadget_shots_pass_through_walls"),
 		TEXT("gadget_skills_never_wait"),
+		// AND HOW LONG THE BURNING PATCH OF A TRAP THAT WENT OFF STAYS, read with the cast's tags by
+		// UCataclysmSkillTemplate::LeaveTheTrapsBurningPatch (Volatile Mixture, the same edit).
+		TEXT("trap_burning_patch_seconds"),
 		TEXT("trap_copy_on_place_chance"),
 		TEXT("trap_reuse_fervour_cost"),
 		TEXT("trap_reuse_fervour_cost_less"),
