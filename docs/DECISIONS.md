@@ -2,6 +2,80 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Clearing a Void dungeon takes 1 Void stack off its city and clearing a Hollow takes 3, while the city stands; a city that fell with fewer than ten can be retaken, now by the owner's own ruling
+
+**SAID FIRST.**
+- **Not built in Unreal and not run when this was written.** The Python suite reads the game's source; no automation
+  test had run against it. Nobody has played it, and nobody has seen the new words on the city screen.
+- **The measurement understates what the rule is worth to a player who uses it.** No way of playing in the simulation
+  values a dungeon for the stacks its clear takes off, so every stack removed there came off by chance.
+
+**The ruling.** Step 7a of the Void plan the project owner approved on 2026-12-21. The plan's words: "Clearing a Void
+dungeon removes 1 stack from its city. Clearing a Hollow removes 3. An erased city never comes back". The owner,
+verbatim: "I can agree with the how to remove void stacks part, however once a city is lost to the void, it's gone
+forever. It doesn't get the fallen city dungeon mechanic like the rest do."
+
+**And on a city that falls with fewer than ten stacks**, asked the same day, the owner, verbatim: "They should be able to
+be retaken, as they weren't consumed by the void. Otherwise you could have one void stack when the city falls and lose
+it forever." The simulation has done this since 2026-10-18 and the game since 2026-10-22, by the coordinating session's
+ruling of 2026-10-16. From this entry on it is the owner's.
+
+**Until this entry nothing took a stack off a city that still stood.** Only retaking a fallen city cleared them.
+
+**What was already true and is not changed.** A city erased by its tenth stack never comes back and gets no Fallen City
+dungeon. `Cataclysm.EmpireRun.AVoidDungeonThatBringsItsCityToTenStacksErasesItAndTheFallAbsorbsTheRest`,
+`Cataclysm.EmpireMap.AnErasedCityCannotBeRetaken` and the model's `test_ten_stacks_erase_the_city` already held it.
+
+**Readings of the ruling, each a judgement of the session that built it.**
+
+| Case | What happens | Why |
+|---|---|---|
+| A Hollow is cleared on a city with 1 or 2 stacks | The city goes to none. Nothing is carried over | A count below none would be protection in advance, which nobody asked for |
+| A Void dungeon leaves the map without being cleared: absorbed by a fall, taken by The Warlord, by a city upgrade or by a stopped Cataclysm | It takes none off | The ruling says clearing. Such a dungeon pays nothing else either |
+| A Void dungeon is cleared on a city that has already fallen | It takes none off. The city keeps its count until it is retaken, which clears it | A fallen city's stacks do nothing, and its screen says that retaking clears them |
+| A bonus dungeon from Scout Parties, sent by the Void | It takes 1 off | It is an ordinary Void dungeon the player cleared |
+| A Void dungeon's own depth | It does not change what a clear takes, though it changes what the timer adds | The ruling gives one number for each kind |
+| The days the walk owed | The stacks come off before those days are run | The clear's other rewards are counted then, in both halves |
+
+**What was built.**
+- The game: `UCataclysmEmpireMap::RemoveVoidStacks`, `FCataclysmDungeon::VoidStacksItsClearRemoves`, and one call in
+  `UCataclysmEmpireRun::ClearDungeon`. The numbers are `UCataclysmSurgeScheduler::VoidStacksAClearRemoves` and
+  `VoidStacksAHollowsClearRemoves`. A city's stacks were already saved, so the save version does not move.
+- The city screen: a Void dungeon's line ends ", clearing it removes 1 Void stack", or the number the city has to give
+  when that is lower. A city with no stacks reads as before. The status already counted them, "Void stacks 4 / 10".
+- The simulation: `TuningConfig.void_stacks_a_clear_removes` and `void_stacks_a_hollows_clear_removes`, and
+  `Simulation._remove_void_stacks`. 0 and 0 is the model as it was.
+
+**Measured in the simulation**, on `1f13cadea` with this change: tier 1, every campaign facing the Void alone, 4,000
+campaigns a row, the same seeds with the rule off (0 and 0) and on (1 and 3). `triage` is the way of playing that defends.
+
+| Player | Rule | Won (95% interval) | Cities lost | Of them erased | Stacks added | Stacks removed |
+|---|---|---|---|---|---|---|
+| `triage`, no upgrade tree | off | 54.4% (52.9 to 56.0) | 2.99 | 2.18 | 64.7 | 0 |
+| `triage`, no upgrade tree | on | 54.0% (52.5 to 55.5) | 2.47 | 1.67 | 65.5 | 9.3 |
+| `triage`, Explorer tree | off | 51.8% (50.2 to 53.3) | 2.19 | 1.24 | 50.8 | 0 |
+| `triage`, Explorer tree | on | 52.9% (51.4 to 54.4) | 1.82 | 0.87 | 50.8 | 8.2 |
+| nobody clears anything | off and on | 0% | 16.69 | 13.71 | 191.0 | 0 |
+
+- **A defending player loses fewer cities**: 0.52 fewer a campaign without the tree (95% interval 0.47 to 0.56) and 0.37
+  fewer with it (0.33 to 0.40), seed by seed. Nearly all of the difference is cities the Void would have erased.
+- **The chance of winning did not move by more than the measurement can see**: 0.4 points lower (plus or minus 1.7)
+  without the tree, 1.1 points higher (plus or minus 1.4) with it.
+- **CONTROL: with nobody clearing, all 4,000 campaigns are the same with the rule off and on.** So an empire nobody
+  defends falls exactly as fast as before.
+- With nobody clearing, each campaign was stopped on the day the path to the Pillar was lost, and half had stopped by day
+  339. Such a player cannot win, so that row's 0% is not a measurement.
+- These rows are not comparable with October's Void figures, which an older model produced.
+
+**Tests.** `Cataclysm.VoidStackRemoval.` (6), `sim/tests/test_clearing_a_void_dungeon_takes_stacks_off_its_city.py` (7),
+and five more in `tools/tests/test_void_stacks_in_the_model_and_in_the_game.py`, which compare the two numbers, the
+dungeons they apply to and the one place they are applied.
+
+**Design document.** The Void section says the rule, the owner's two statements, and that the stacks and the Hollow are in
+the game. It said "Built in the simulation only" until this entry, which had been out of date since 2026-10-22.
+
+---
+
 ## 2026-12-21 — The Imps a Gatekeeper calls are the floor's creatures and pay nothing, and a picked-up piece goes on by itself when a slot is empty (#3051, #2981)
 
 **SAID FIRST.**
@@ -124508,7 +124582,8 @@ the next layer. The coordinating session ruled the same day:
 
 - the stacks go by which third of the row's depth the dungeon's natural floors fall in;
 - a Void Siege's daily bite stays damage;
-- a city that falls with fewer than ten stacks is not erased and can be retaken, and retaking it clears them;
+- a city that falls with fewer than ten stacks is not erased and can be retaken, and retaking it clears them
+  (the owner's own ruling since 2026-12-21: the entry headed "Clearing a Void dungeon takes 1 Void stack off its city…");
 - the doomed mark goes.
 
 ### How it is built

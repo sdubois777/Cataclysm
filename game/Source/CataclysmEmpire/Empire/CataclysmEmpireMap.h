@@ -651,7 +651,15 @@ struct CATACLYSMEMPIRE_API FCataclysmCity
 	 *
 	 * A CITY THAT FALLS WITH FEWER IS NOT ERASED, AND RETAKING IT CLEARS THEM.
 	 * See `UCataclysmEmpireMap::Retake`. A fallen city keeps the count it fell
-	 * with until then, so the city screen can say what retaking clears.
+	 * with until then, so the city screen can say what retaking clears. THE
+	 * OWNER, 2026-12-21, VERBATIM, on whether such a city can be retaken: "They
+	 * should be able to be retaken, as they weren't consumed by the void.
+	 * Otherwise you could have one void stack when the city falls and lose it
+	 * forever."
+	 *
+	 * AND WHILE IT STANDS, CLEARING THE VOID'S DUNGEONS ON IT TAKES THEM OFF,
+	 * since 2026-12-21: 1 for an ordinary Void dungeon and 3 for a Hollow, the
+	 * owner's decision. See `FCataclysmDungeon::VoidStacksItsClearRemoves`.
 	 *
 	 * THE VOID'S AIM READS THEM. A wave slot the Void sends weighs a city by its
 	 * stacks as well as its tier, up to twice at ten; see
@@ -1352,14 +1360,36 @@ public:
 	 * 2026-10-22 that this reuse `Fall`'s. Defence and population are left as
 	 * they are, and `Fall` then sets defence to nought like any fall.
 	 *
-	 * @param Stacks how many to add. Negative is read as nought; nothing here
-	 *               takes stacks away, and `Retake` is what clears them.
+	 * @param Stacks how many to add. Negative is read as nought:
+	 *               `RemoveVoidStacks` is what takes them off a standing city,
+	 *               and `Retake` clears a fallen one's.
 	 * @return whether the city fell as a result. False if it had already fallen
 	 *         or does not exist, and then nothing is added -- there is nothing
 	 *         left to mark.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Empire")
 	bool AddVoidStacks(int32 CityId, int32 Stacks);
+
+	/**
+	 * Takes Void stacks off a city that still stands, never below none.
+	 *
+	 * A PORT OF `Simulation._remove_void_stacks`, since 2026-12-21. Clearing a
+	 * dungeon the Void sent is the only caller, `UCataclysmEmpireRun::
+	 * ClearDungeon`; how many is `FCataclysmDungeon::VoidStacksItsClearRemoves`.
+	 *
+	 * A STANDING CITY ONLY. An erased city never comes back, whatever is cleared:
+	 * the owner, 2026-12-21, verbatim: "once a city is lost to the void, it's
+	 * gone forever." A city that fell with fewer than ten keeps its count until
+	 * it is retaken, which clears it; see `Retake`.
+	 *
+	 * A CITY WITH FEWER THAN `Stacks` GOES TO NONE, and what is left over is not
+	 * kept for later or for another city.
+	 *
+	 * @param Stacks how many to take off. Negative is read as nought.
+	 * @return how many came off.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Empire")
+	int32 RemoveVoidStacks(int32 CityId, int32 Stacks);
 
 	/**
 	 * An Ascendant leaves a Divine Edict on a city for `LeftEdictDays` from
@@ -1482,7 +1512,9 @@ public:
 	 *
 	 * AND WITH NO VOID STACKS, since 2026-10-22: retaking a city clears them, as
 	 * `Simulation._retake` does, ruled by the coordinating session on
-	 * 2026-10-16. An erased city cannot be retaken, so its stacks stay.
+	 * 2026-10-16. An erased city cannot be retaken, so its stacks stay. THAT A
+	 * CITY FELLED WITH FEWER THAN TEN CAN BE RETAKEN IS THE OWNER'S RULING since
+	 * 2026-12-21; the words are at `FCataclysmCity::VoidStacks`.
 	 *
 	 * AND EVERY OTHER CITY KEEPS ITS SHARE OF ITS MAXIMUM, since issue #2859, for
 	 * `Fall`'s reason the other way: a city holding a defensive upgrade is counted
