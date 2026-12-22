@@ -50,7 +50,7 @@ def test_a_size_is_read_from_what_differs_and_a_few_pixels_are_not_an_effect(tmp
     assert effect_shots.seen(drawn, nothing) == (1000, 300, 1240, 420)
     assert effect_shots.seen(nothing, nothing) is None
 
-    for n in range(6):
+    for n in range(len(effect_shots.MOMENTS)):
         (drawn if n == 2 else nothing).save(tmp_path / f"one_{n + 1}.png")
     (tmp_path / "list.txt").write_text("one /Game/A.A 1 -\ntwo /Game/B.B 1 -\n", encoding="utf-8")
     (tmp_path / "pictures.log").write_text("x: EFFECT SHOT one: ended after 0.45 s\n", encoding="utf-8")

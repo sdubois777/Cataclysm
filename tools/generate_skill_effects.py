@@ -204,7 +204,7 @@ class System:
         self.module(name, UPDATE, "/Niagara/Modules/Update/Color/ScaleColor", ScaleA=True,
                     Scale_Alpha=f"={spec['alpha'].format(age=AGE)}")
         self.module(name, UPDATE, "/Niagara/Modules/Update/Size/ScaleSpriteSize",
-                    Uniform_Scale_Factor=f"={spec['grow'].format(age=AGE)}")
+                    Scale_Sprite_Size_Mode="Uniform", Uniform_Scale_Factor=f"={spec['grow'].format(age=AGE)}")
         tool("SetRendererData", renderer=self.at(name, renderer=0), rendererData={"propertyValues": json.dumps({
             "Material": asset(f"{MATERIALS}/{spec['material']}.{spec['material']}"), "bCastShadows": False,
             "Alignment": "VelocityAligned" if spec.get("along") else "Automatic",

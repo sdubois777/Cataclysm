@@ -7,7 +7,7 @@ IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_
 started twice: once for pictures and once to measure cost, by the command `Cataclysm.EffectShots`
 (`CataclysmEffectShots.cpp`), and quits by itself. Only a game this script started is ever ended by it.
 
-WITHOUT `--list` it plays our own two effects, and then the 33 of the V1 pack: each at its own size and colours, then twice
+WITHOUT `--list` it plays our own two effects, and then the 33 of the V1 pack: each at its own size and colours, then half
 as large in the Void's colours. The second says whether the pack's `Color` setting colours all of an effect, and whether its
 size follows the scale.
 
@@ -32,7 +32,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 EDITOR = pathlib.Path("C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe")
 MAP = "/Game/Maps/L_Sandbox"
 WIDTH, HEIGHT = 1920, 1080
-MOMENTS = (0.05, 0.15, 0.3, 0.5, 0.8, 1.2)
+MOMENTS = (0.05, 0.15, 0.3, 0.5, 0.8, 1.2, 2.0, 3.5)
 #: How far the camera stands from the body, and how wide it sees: `CataclysmPlayerCharacter` and the engine's default.
 CAMERA_CM, CAMERA_DEGREES = 800.0, 90.0
 #: How many effects each number of the V1 pack's folders holds.
@@ -44,13 +44,13 @@ MOST_SECONDS = 2700.0
 
 
 def pack_lines() -> list[str]:
-    """The 33 effects, each as it comes and then twice as large in the Void's colours."""
+    """The 33 effects, each as it comes and then half as large in the Void's colours."""
     lines = []
     for skill, count in PACK.items():
         for one in range(1, count + 1):
             asset = f"NS_Skill{skill:02}_{one:02}"
             path = f"/Game/V1_Pack/Niagara/Skill/Skill{skill:02}/{asset}.{asset}"
-            lines += [f"{skill:02}_{one:02} {path} 1 -", f"{skill:02}_{one:02}_twice {path} 2 Void"]
+            lines += [f"{skill:02}_{one:02} {path} 1 -", f"{skill:02}_{one:02}_half {path} 0.5 Void"]
     return lines
 
 
@@ -107,7 +107,7 @@ def facts(log: str) -> dict[str, str]:
 
 
 def read(folder: pathlib.Path) -> int:
-    """The sheets and the table. Answers how many effects have all six pictures."""
+    """The sheets and the table. Answers how many effects have all their pictures."""
     log = folder / "pictures.log"
     said = facts(log.read_text(encoding="utf-8", errors="replace")) if log.is_file() else {}
     names = [line.split()[0] for line in (folder / "list.txt").read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -123,7 +123,7 @@ def read(folder: pathlib.Path) -> int:
         there = [file for file in files if file.is_file()]
         whole += len(there) == len(files)
         widest, when = 0.0, []
-        sheet = Image.new("RGB", (3 * 640, 2 * 360))
+        sheet = Image.new("RGB", (4 * 640, 2 * 360))
         for n, file in enumerate(files):
             if not file.is_file():
                 continue
@@ -134,7 +134,7 @@ def read(folder: pathlib.Path) -> int:
                 when.append(f"{MOMENTS[n]:g}")
             small = picture.convert("RGB").resize((640, 360))
             ImageDraw.Draw(small).text((8, 8), f"{name}  {MOMENTS[n]:g} s", fill="white")
-            sheet.paste(small, ((n % 3) * 640, (n // 3) * 360))
+            sheet.paste(small, ((n % 4) * 640, (n // 4) * 360))
         sheet.save(sheets / f"{name}.png")
         rows.append(f"| {name} | {widest:.0f} | {', '.join(when) or 'never'} | {said.get(name, 'nothing')} |")
     (folder / "table.md").write_text("\n".join(rows) + "\n", encoding="utf-8")

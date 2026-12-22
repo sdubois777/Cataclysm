@@ -8,9 +8,12 @@
 #include "AbilitySystem/CataclysmParticleEffect.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -36,7 +39,7 @@
  * effect's own colours, with spaces between.
  *
  * `pictures` first plays every effect once unseen, so that its shaders are compiled, and waits until none is left to
- * compile. Then it saves one picture with nothing playing and six of each effect, at the seconds in `Moments`. THE CLOCK
+ * compile. Then it saves one picture with nothing playing and eight of each effect, at the seconds in `Moments`. THE CLOCK
  * GOES A SIXTIETH OF A SECOND A FRAME, however long a picture takes to save, so two runs show the same moments.
  *
  * `cost` saves no pictures: it plays each effect three times a second for three seconds, as Everywhere at Once would, while
@@ -46,7 +49,7 @@
  */
 namespace CataclysmEffectShots
 {
-	constexpr float Moments[] = {0.05f, 0.15f, 0.3f, 0.5f, 0.8f, 1.2f};
+	constexpr float Moments[] = {0.05f, 0.15f, 0.3f, 0.5f, 0.8f, 1.2f, 2.0f, 3.5f};
 	/** An effect still playing after this long is written down as lasting. */
 	constexpr float LongestSeconds = 4.0f;
 	constexpr float CostSecondsEach = 3.0f;
@@ -150,6 +153,19 @@ namespace CataclysmEffectShots
 		return true;
 	}
 
+	/** No enemy and no interface: the map sends enemies at the player, and either would be measured as part of an effect. */
+	void ClearTheScene(UWorld* World)
+	{
+		for (TActorIterator<ACataclysmEnemyCharacter> Enemy(World); Enemy; ++Enemy)
+		{
+			Enemy->Destroy();
+		}
+		if (UGameViewportClient* Viewport = World->GetGameViewport())
+		{
+			Viewport->RemoveAllViewportWidgets();
+		}
+	}
+
 	/** One frame. Answers whether there is another. */
 	bool Step(FRun& Run)
 	{
@@ -158,6 +174,7 @@ namespace CataclysmEffectShots
 		{
 			return false;
 		}
+		ClearTheScene(World);
 		const double Now = World->GetTimeSeconds();
 		const float Seconds = static_cast<float>(Now - Run.StepBegan);
 
@@ -224,7 +241,7 @@ namespace CataclysmEffectShots
 			Picture(Run, FString::Printf(TEXT("%s_%d"), *One.Name, Run.Moment + 1));
 			++Run.Moment;
 		}
-		// WHEN IT ENDED, written once, and the next only when all six pictures are taken.
+		// WHEN IT ENDED, written once, and the next only when all pictures are taken.
 		if (Run.LastPlayed < 0.0 && (!bPlays || Seconds >= LongestSeconds))
 		{
 			Run.LastPlayed = Now;
