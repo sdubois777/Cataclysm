@@ -3384,8 +3384,9 @@ bool FCataclysmPassiveConditionReachesTheModifierTest::RunTest(const FString&)
 
 	// AND HOW FAR "NEAR" IS MAKES THE TRIP AS A COLUMN OF ITS OWN. Issue
 	// #1597. The same node carries `enemies_in_reach_at_least` with a count of
-	// 3 and a reach of 4, which is the shape `Unbreaking` uses: "You take 15%
-	// less damage while three or more enemies are within 4 metres of you".
+	// 3 and a reach of 4, which is the shape `Unbreaking` uses: "While three or
+	// more enemies are within 4 metres of you, no single hit can take more than a
+	// quarter of your maximum health".
 	//
 	// THREE NUMBERS HAVE TO ARRIVE SEPARATELY -- the value, the count and the
 	// radius -- and the radius is the one with nothing to fall back on. A
@@ -24171,75 +24172,6 @@ bool FCataclysmPassiveOnsetOnARealCharacterTest::RunTest(const FString&)
 			  0.001f);
 	TestEqual(TEXT("**a later hit on the same enemy ignores none**"), IgnoredWhen(true, true), 0.0f, 0.001f);
 	TestEqual(TEXT("and a lookup with no target in hand ignores none"), IgnoredWhen(false, false), 0.0f, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveUnbreakingOnARealCharacterTest,
-	"Cataclysm.ReachRows.UnbreakingCutsTheDamageARealRavagerTakesOnlyWithThreeEnemiesNear",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * `Ravager_keystone_a_kA` Unbreaking: "You take 15% less damage while three or
- * more enemies are within 4 metres of you."
- *
- * TWO NEAR IS THE CONTROL THAT MATTERS. A row asking for one enemy instead of
- * three passes a test that only places three. `damage_taken` is read as
- * `DefenderStat` reads it for every hit, from the attribute's own figure.
- */
-bool FCataclysmPassiveUnbreakingOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmReachRowTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!Ready(*this, Player))
-	{
-		return false;
-	}
-
-	const FName Node(TEXT("Ravager_keystone_a_kA"));
-	FCataclysmPassiveAllocation Allocation;
-	Allocation.Add(Node, 1);
-	Take(Player, Allocation);
-
-	const auto Taken = [&Player]()
-	{
-		return Player.AbilitySystem->StatForSkill(
-			FName(UCataclysmDamageCalculation::DamageTakenStat),
-			FGameplayTagContainer(),
-			Player.AbilitySystem->GetNumericAttribute(
-				UCataclysmCombatAttributeSet::GetDamageTakenAttribute()));
-	};
-
-	const float Alone = Taken();
-	if (!TestTrue(TEXT("damage taken reads a figure to cut"), Alone > 0.0f))
-	{
-		return false;
-	}
-
-	SpawnHostile(World, NearSpot(Player, 0));
-	SpawnHostile(World, NearSpot(Player, 1));
-	TestEqual(TEXT("two enemies near are not three, so nothing is cut"),
-			  Taken(), Alone, 0.001f);
-
-	if (!TestNotNull(TEXT("a third enemy two metres off"),
-					 SpawnHostile(World, NearSpot(Player, 2))))
-	{
-		return false;
-	}
-	TestEqual(TEXT("with three near, a Ravager takes 15% less"),
-			  Taken(), Alone * 0.85f, 0.001f);
-
-	Take(Player, FCataclysmPassiveAllocation());
-	TestEqual(TEXT("and with the point given back, three near cut nothing"),
-			  Taken(), Alone, 0.001f);
 	return true;
 }
 

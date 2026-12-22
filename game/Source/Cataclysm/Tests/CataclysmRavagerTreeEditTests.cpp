@@ -373,6 +373,66 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerUnstoppableTest,
 }
 
 // ---------------------------------------------------------------------------
+// Unbreaking
+// ---------------------------------------------------------------------------
+
+CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerUnbreakingTest,
+	"Cataclysm.RavagerTreeEdit.UnbreakingLimitsAHitToAQuarterOfMaximumHealthWithThreeEnemiesNear")
+{
+	using namespace CataclysmRavagerTreeEditTest;
+	// UNBREAKING (Ravager_keystone_a_kA): "While three or more enemies are within 4 metres of you, no single hit can take
+	// more than a quarter of your maximum health. A Boss's hits are not limited." One of three creatures strikes a player
+	// at full health for 60% of its maximum. THE CONTROLS: the same hit without the node, with two creatures near, from a
+	// Boss and as damage over time, each taking the whole 60%, and a hit of 20%, which the limit does not touch.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FRavagerEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Striker = RavagerEditCreatureAt(World, 2.0f, 0.0f, 100000.0f);
+	ACataclysmEnemyCharacter* Second = RavagerEditCreatureAt(World, 0.0f, 2.0f, 100000.0f);
+	ACataclysmEnemyCharacter* Third = RavagerEditCreatureAt(World, 0.0f, 9.0f, 100000.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable())
+		|| !TestTrue(TEXT("set-up: three creatures"), Striker && Second && Third)
+		|| !Player.WearGreataxeOf(*this, RavagerEditThreeTypes))
+	{
+		return false;
+	}
+	const auto LostTo = [&Player, Striker](float ShareOfMaximum, bool bDamageOverTime = false)
+	{
+		Player.SetHealthShare(1.0f);
+		FCataclysmHitDelivery Delivery;
+		Delivery.bIsDamageOverTime = bDamageOverTime;
+		UCataclysmSkillEffects::ApplyDirectDamage(Striker, Player.Character, Player.MaxHealth() * ShareOfMaximum, Delivery);
+		return 1.0f - Player.Health() / Player.MaxHealth();
+	};
+	const FVector Near(0.0f, -200.0f, 0.0f);
+
+	Player.Take({});
+	Third->SetActorLocation(Near);
+	TestEqual(TEXT("control: without the node and three near, the hit takes 60%"), LostTo(0.6f), 0.6f, 0.001f);
+
+	Player.Take({{TEXT("Ravager_keystone_a_kA"), 1, 0}});
+	Third->SetActorLocation(FVector(0.0f, 900.0f, 0.0f));
+	TestEqual(TEXT("control: with it and two near, 60%"), LostTo(0.6f), 0.6f, 0.001f);
+	Third->SetActorLocation(Near);
+	TestEqual(TEXT("**with it and three near, a quarter**"), LostTo(0.6f), 0.25f, 0.001f);
+	TestEqual(TEXT("a hit of 20% still takes 20%"), LostTo(0.2f), 0.2f, 0.001f);
+	TestEqual(TEXT("damage over time is not a hit and takes 60%"), LostTo(0.6f, /*bDamageOverTime=*/true), 0.6f, 0.001f);
+	Striker->RarityStep = ACataclysmEnemyCharacter::FirstBossRarityStep;
+	TestEqual(TEXT("**and a Boss's hit takes 60%**"), LostTo(0.6f), 0.6f, 0.001f);
+	Striker->RarityStep = 0;
+
+	// WITH THE BULWARK'S UNBROKEN TOO, the limit comes first: 15% of the quarter is paid by Fervour, not of the 60%.
+	Player.Take({{TEXT("Ravager_keystone_a_kA"), 1, 0}, {TEXT("Bulwark_keystone_trunk_001"), 1, 0}});
+	Player.SetFervour(80.0f);
+	TestEqual(TEXT("with Unbroken above 50 Fervour, 85% of the quarter"), LostTo(0.6f), 0.2125f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
 // What stops or slows the decay of every class's Fervour
 // ---------------------------------------------------------------------------
 

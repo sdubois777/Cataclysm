@@ -851,8 +851,8 @@ enum class ECataclysmStatCondition : uint8
 	 * ONE NAME FOR BOTH SHAPES THE ROWS USE, because "while an enemy is within 4
 	 * metres" is "at least one". Two names would have been two things to hold
 	 * equal for no gain. `Ravager_keystone_a_kA` is the row that needs a number
-	 * other than one: "You take 15% less damage while THREE OR MORE enemies are
-	 * within 4 metres of you."
+	 * other than one: "While THREE OR MORE enemies are within 4 metres of you, no
+	 * single hit can take more than a quarter of your maximum health."
 	 *
 	 * THE RADIUS IS ON THE ROW AND NOT HERE, which is why this reads a count and
 	 * `ReachMetres` carries the distance. A condition holds one number and this

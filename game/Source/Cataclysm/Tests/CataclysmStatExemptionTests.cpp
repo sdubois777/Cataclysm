@@ -9766,6 +9766,36 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `single_hit_cap_percent_of_maximum_health`, read by `UCataclysmVitalAttributeSet` at each hit taken. The owner's
+	 * Ravager tree edit (2026-12-21), shipped under `enemies_in_reach_at_least` (Unbreaking); a health condition stands for
+	 * it here, as for every conditioned probe. Held at 10 on 10,000 maximum health, it limits a hit of 3,000 to 1,000: at
+	 * full health the whole 3,000 is taken, and below half health 1,000.
+	 */
+	void ProbeConditionedSingleHitCap(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Attacker(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Defender(World, /*AttackDamage=*/0.0f);
+		ConditionedBelowHalf(Defender, TEXT("single_hit_cap_percent_of_maximum_health"), ECataclysmStatBucket::Flat, 10.0f,
+							 0.0f);
+		const auto TakenAt = [&Attacker, &Defender](float Share)
+		{
+			AtHealthShare(Defender, Share);
+			const float Before = Defender.Health();
+			UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Defender.Actor, 3000.0f);
+			return Before - Defender.Health();
+		};
+		Test.TestEqual(TEXT("single_hit_cap_percent_of_maximum_health at full health: a hit of 3,000 takes 3,000"),
+					   TakenAt(1.0f), 3000.0f, 0.5f);
+		Test.TestEqual(TEXT("it is asked for, so below half health the same hit takes 1,000"), TakenAt(0.4f), 1000.0f, 0.5f);
+	}
+
+	/**
 	 * `immune_to_stagger`, read by `UCataclysmSkillTemplate::IsImmuneTo`. The War trees' slice E1 (2026-11-27); a health
 	 * condition stands for the shipped one, as for every conditioned probe: this measures the ask.
 	 */
@@ -20592,6 +20622,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("immune_to_stagger"), &ProbeConditionedImmuneToStagger},
 			// AND UNBROKEN'S SHARE OF A HIT TAKEN FROM FERVOUR, the owner's Bulwark tree edit (2026-12-21).
 			{TEXT("hit_share_taken_from_fervour"), &ProbeConditionedHitShareTakenFromFervour},
+			// AND UNBREAKING'S LIMIT ON ONE HIT, the owner's Ravager tree edit (2026-12-21).
+			{TEXT("single_hit_cap_percent_of_maximum_health"), &ProbeConditionedSingleHitCap},
 			// AND VITAL STRIKES AND UNSTOPPABLE, the owner's Berserker tree edit (2026-12-21).
 			{TEXT("every_blow_is_critical"), &ProbeConditionedEveryBlowIsCritical},
 			{TEXT("attacks_counted_at_full_fervour"), &ProbeConditionedAttacksCountedAtFullFervour},
@@ -23771,8 +23803,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("leech_overheal_absorb_decay_percent_per_second"), &ProbeLeechOverhealAbsorbDecay},
 			{TEXT("lethal_hit_survived_above_health"), &ProbeLethalHitSurvivedAboveHealth},
 			// UNBROKEN'S SOAK IS STATED UNDER A CONDITION, so its probe is the conditioned one, as Fervour per
-			// kill's is.
+			// kill's is. And so is Unbreaking's limit on one hit.
 			{TEXT("hit_share_taken_from_fervour"), &ProbeConditionedHitShareTakenFromFervour},
+			{TEXT("single_hit_cap_percent_of_maximum_health"), &ProbeConditionedSingleHitCap},
 			{TEXT("lethal_hit_paid_from_fervour"), &ProbeLethalHitPaidFromFervour},
 			{TEXT("fervour_spent_heal_cap_percent"), &ProbeFervourSpentHealCap},
 			{TEXT("regeneration_of_mitigated_from_hits"), &ProbeRegenerationOfMitigatedFromHits},
@@ -24369,7 +24402,8 @@ bool FCataclysmEveryConditionedProbeTest::RunTest(const FString&)
 	// Protocol's and Jury Rigged's gadget attack speed. FIFTY-ONE SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21):
 	// Unbroken's share of a hit taken from Fervour. FIFTY-THREE SINCE THE OWNER'S BERSERKER TREE EDIT THE SAME DAY: Vital
 	// Strikes' critical blows and Unstoppable's counted attacks. FIFTY-FOUR THE SAME DAY: the Ravager's Fervour decay.
-	if (!TestEqual(TEXT("the fifty-four probes are all here"), ConditionedProbes().Num(), 54))
+	// FIFTY-FIVE SINCE THE OWNER'S RAVAGER TREE EDIT, THE SAME DAY: Unbreaking's limit on one hit.
+	if (!TestEqual(TEXT("the fifty-five probes are all here"), ConditionedProbes().Num(), 55))
 	{
 		return false;
 	}

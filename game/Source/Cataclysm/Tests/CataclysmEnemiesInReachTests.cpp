@@ -19,13 +19,12 @@
 /**
  * Rows that count the enemies standing near a character. Issue #1597.
  *
- * WHAT THESE ARE FOR. Five Ravager nodes are written as a count of nearby
- * enemies -- "+2% increased Attack Damage per point while an enemy is within 4
- * metres", "You take 15% less damage while three or more enemies are within 4
- * metres of you", "You deal 2% more damage for each enemy within 4 metres of
- * you", and the Wade In capstone option's armour and attack damage per enemy.
- * Two shapes serve all five: a condition, `EnemiesInReachAtLeast`, and a scale,
- * `PerEnemyInReach`.
+ * WHAT THESE ARE FOR. Ravager nodes are written as a count of nearby enemies:
+ * "+2% increased Attack Damage per point while an enemy is within 4 metres",
+ * "While three or more enemies are within 4 metres of you, no single hit can
+ * take more than a quarter of your maximum health", and "you deal 2% more damage
+ * for each enemy within 8 metres of you". Two shapes serve them: a condition,
+ * `EnemiesInReachAtLeast`, and a scale, `PerEnemyInReach`.
  *
  * NOTHING IN ANY TEST HERE STATES A COUNT OR A DISTANCE TO THE PIPELINE. Every
  * case spawns characters and lets the game measure. That is deliberate and it is
