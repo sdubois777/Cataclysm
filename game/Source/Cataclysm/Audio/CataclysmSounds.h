@@ -134,6 +134,7 @@ private:
 	void OnSkillUsed(const FCataclysmSkillUsedNotice& Notice);
 
 	void OnWarning(const FCataclysmWarningNotice& Notice);
+	void OnCreatureBeginsAttack(const AActor* Creature);
 
 	/** Asks for the voice of this creature, if its body has one. */
 	void AskForVoice(const AActor* Creature, const FVector& Where, bool bDeath);

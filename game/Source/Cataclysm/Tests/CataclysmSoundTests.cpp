@@ -12,8 +12,10 @@
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmDiverCharacter.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmSuccubusCharacter.h"
 #include "Components/AudioComponent.h"
 #include "Components/PanelWidget.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -400,10 +402,71 @@ bool FCataclysmSoundUseTest::RunTest(const FString&)
 	TestEqual(TEXT("ten uses at once: ten swings"), Room.Times(FCataclysmSoundCues::SwingLight), 10);
 	TestEqual(TEXT("and no hit sound"), Room.Times(FCataclysmSoundCues::Hit), 0);
 
-	const int32 Before = Room.Asked.Num();
 	UCataclysmCombatEvents::NoteSkillUsed(Brute, TEXT("Not the player's"), Melee, ECataclysmAbilitySlot::None);
 	TestEqual(TEXT("control: no swing for anybody else"), Room.Times(FCataclysmSoundCues::SwingLight), 10);
-	TestTrue(TEXT("control: a creature asks for its voice at most"), Room.Asked.Num() <= Before + 1);
+	TestEqual(TEXT("control: and nothing else was asked for"), Room.Asked.Num(), 10);
+	return true;
+}
+
+/**
+ * A creature's attack is announced as it BEGINS. The Gunner's long shot: at the first moment of its wind-up, once, and
+ * before the announcement of the shot itself. The Succubus' curse, which has no wind-up: as it is cast.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoundAttackBeginsTest, "Cataclysm.SoundOnTime.ACreaturesAttackIsAnnouncedAsItBegins",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSoundAttackBeginsTest::RunTest(const FString&)
+{
+	const auto Try = [this](TSubclassOf<ACataclysmEnemyCharacter> Kind, const float Ahead, const bool bWindsUp)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Creature =
+			World->SpawnActor<ACataclysmEnemyCharacter>(Kind, FVector::ZeroVector, FRotator::ZeroRotator, Params);
+		ACataclysmEnemyCharacter* Target =
+			World->SpawnActor<ACataclysmEnemyCharacter>(FVector(Ahead, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
+		ACataclysmEnemyController* Brain = Creature ? Cast<ACataclysmEnemyController>(Creature->GetController()) : nullptr;
+		UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+		if (!TestTrue(TEXT("set-up: a creature with a brain, a target and the events"), Brain && Target && Events))
+		{
+			return;
+		}
+		Target->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+		Target->SetHealth(100000.0f);
+		Target->SetAttackDamage(0.0f);
+
+		TArray<FString> Heard;
+		Events->OnCreatureBeginsAttack.AddLambda([&Heard, Creature](const AActor* Who)
+		{
+			Heard.Add(Who == Creature ? TEXT("begins") : TEXT("somebody else"));
+		});
+		Events->OnSkillUsed.AddLambda([&Heard, Creature](const FCataclysmSkillUsedNotice& Notice)
+		{
+			Heard.Add(Notice.User == Creature ? TEXT("lands") : TEXT("somebody else"));
+		});
+
+		const FString Name = Kind->GetName();
+		Brain->Think();
+		TestEqual(FString::Printf(TEXT("set-up: %s winds up or not"), *Name), Brain->WindingUpAbility != INDEX_NONE, bWindsUp);
+		TestEqual(FString::Printf(TEXT("%s: what was announced in its first thought"), *Name), FString::Join(Heard, TEXT(", ")),
+				  FString(bWindsUp ? TEXT("begins") : TEXT("begins, lands")));
+		for (int32 Step = 0; bWindsUp && Step < 400 && !Brain->LandWindUpIfDue(); ++Step)
+		{
+			World->TimeSeconds += 0.01;
+		}
+		TestEqual(FString::Printf(TEXT("%s: and by the time it landed"), *Name), FString::Join(Heard, TEXT(", ")),
+				  FString(TEXT("begins, lands")));
+		Events->OnCreatureBeginsAttack.Clear();
+		Events->OnSkillUsed.Clear();
+	};
+	Try(ACataclysmGunnerCharacter::StaticClass(), 1200.0f, /*bWindsUp=*/true);
+	Try(ACataclysmSuccubusCharacter::StaticClass(), 600.0f, /*bWindsUp=*/false);
 	return true;
 }
 
@@ -464,15 +527,16 @@ bool FCataclysmSoundBruteTest::RunTest(const FString&)
 	}
 	if (!Near->GetMesh()->GetSkeletalMeshAsset())
 	{
-		UCataclysmCombatEvents::NoteCreatureAbility(Near, 0);
+		UCataclysmCombatEvents::NoteCreatureBeginsAttack(Near);
 		TestEqual(TEXT("a Brute with no body is silent"), Room.Asked.Num(), 0);
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Paragon Rampage pack is absent, so the Brute has no body and no voice"));
 		return true;
 	}
-	UCataclysmCombatEvents::NoteCreatureAbility(Far, 0);
+	UCataclysmCombatEvents::NoteCreatureBeginsAttack(Far);
 	TestEqual(TEXT("a Brute out of earshot asks for nothing"), Room.Asked.Num(), 0);
+	UCataclysmCombatEvents::NoteCreatureBeginsAttack(Near);
+	TestEqual(TEXT("the start of its attack asks for the attack voice"), Room.Times(TEXT("Voice_Brute_Attack")), 1);
 	UCataclysmCombatEvents::NoteCreatureAbility(Near, 0);
-	TestEqual(TEXT("its ability asks for the attack voice"), Room.Times(TEXT("Voice_Brute_Attack")), 1);
 	UCataclysmCombatEvents::NoteDeath(Near);
 	TestEqual(TEXT("its death asks for the death voice"), Room.Times(TEXT("Voice_Brute_Death")), 1);
 	TestEqual(TEXT("and nothing else was asked for"), Room.Asked.Num(), 2);

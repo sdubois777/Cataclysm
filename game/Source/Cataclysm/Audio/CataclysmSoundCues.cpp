@@ -24,25 +24,30 @@ const TCHAR* FCataclysmSoundCues::QuickCast = TEXT("Telegraph_QuickCast");
  */
 static const FCataclysmSoundCue GCataclysmSoundTable[] = {
 	// A blow of the player's lands. Loudest within 0.01 s of its start. Blows less than 0.05 s apart are one moment.
-	// THIS AND THE FOUR AFTER IT ARE THIS PROJECT'S OWN: tools/generate_sounds.py makes them.
+	// THIS, THE SWINGS, THE SHOT AND THE CAST ARE THIS PROJECT'S OWN: tools/generate_sounds.py makes them.
 	{TEXT("Combat_Hit"), ECataclysmSoundBus::Combat,
 	 TEXT("/Game/Sounds/SFX_Hit_"), TEXT("01 02 03 04"),
 	 0.22f, -16.1f, 0.0f, 0.05f},
+	// THE HIT SOUND UNTIL 2026-12-22. NOTHING IN THE GAME ASKS FOR IT: it is here for the project owner to compare with the
+	// one above through `Cataclysm.PlaySound`. Whichever they do not choose is removed.
+	{TEXT("Combat_HitShockwave"), ECataclysmSoundBus::Combat,
+	 TEXT("/Game/Vefects/Easy_Shockwaves_VFX/Audio/Waves/SFX_Vefects_Shockwave_"), TEXT("04_500ms 05_500ms 07_500ms"),
+	 0.52f, -6.7f, 0.0f, 0.05f},
 
 	// The player uses a skill, whether it hits anything or not. Each at once, and with no least time between two, so that
-	// every use is heard. Quieter than the blow that follows. Which one: `FCataclysmSoundCues::UseOf`.
+	// every use is heard. 8 dB under the blow that follows, which comes within 0.16 s. Which one: `FCataclysmSoundCues::UseOf`.
 	{TEXT("Combat_SwingLight"), ECataclysmSoundBus::Combat,
-	 TEXT("/Game/Sounds/SFX_SwingLight_"), TEXT("01 02 03"),
-	 0.24f, -13.9f, -6.0f, 0.0f},
+	 TEXT("/Game/Sounds/SFX_SwingLight_"), TEXT("01 02 03 04"),
+	 0.24f, -13.9f, -8.0f, 0.0f},
 	{TEXT("Combat_SwingHeavy"), ECataclysmSoundBus::Combat,
-	 TEXT("/Game/Sounds/SFX_SwingHeavy_"), TEXT("01 02 03"),
-	 0.44f, -12.8f, -4.0f, 0.0f},
+	 TEXT("/Game/Sounds/SFX_SwingHeavy_"), TEXT("01 02 03 04"),
+	 0.44f, -12.8f, -8.0f, 0.0f},
 	{TEXT("Combat_Shot"), ECataclysmSoundBus::Combat,
-	 TEXT("/Game/Sounds/SFX_Shot_"), TEXT("01 02 03"),
-	 0.20f, -15.0f, -4.0f, 0.0f},
+	 TEXT("/Game/Sounds/SFX_Shot_"), TEXT("01 02 03 04"),
+	 0.20f, -15.2f, -8.0f, 0.0f},
 	{TEXT("Combat_Cast"), ECataclysmSoundBus::Combat,
-	 TEXT("/Game/Sounds/SFX_Cast_"), TEXT("01 02 03"),
-	 0.34f, -11.8f, -6.0f, 0.0f},
+	 TEXT("/Game/Sounds/SFX_Cast_"), TEXT("01 02 03 04"),
+	 0.36f, -12.1f, -8.0f, 0.0f},
 
 	// The player is below a fifth of health: a hero's own low-health breathing, played again while it lasts.
 	{TEXT("Player_LowHealth"), ECataclysmSoundBus::PlayerState,

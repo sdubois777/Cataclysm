@@ -564,6 +564,13 @@ struct CATACLYSM_API FCataclysmWarningNotice
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnWarning, const FCataclysmWarningNotice&);
 
 /**
+ * A creature begins an attack: at the first moment of its wind-up, or as it acts for an attack with none. `OnSkillUsed`
+ * says the same attack was made when it LANDS, so an attack that is interrupted is announced here and not there. The
+ * sounds are the one listener. 2026-12-22.
+ */
+DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnCreatureBeginsAttack, const AActor*);
+
+/**
  * The one place a hit, a death or a skill used is announced. Issue #41, slice 4.
  *
  * WHAT WAS HERE BEFORE IT. No hit or death notice existed. The game's multicast
@@ -600,6 +607,7 @@ public:
 	FCataclysmOnLootTaken OnLootTaken;
 	FCataclysmOnCleansed OnCleansed;
 	FCataclysmOnWarning OnWarning;
+	FCataclysmOnCreatureBeginsAttack OnCreatureBeginsAttack;
 
 	/**
 	 * Whose blow this is: the minion that dealt it, unless its summoner holds
@@ -757,6 +765,9 @@ public:
 	/** Announces a warning as it is shown. Called by `ACataclysmTelegraphMarker`'s four warning shapes, and by
 	 *  `ACataclysmEnemyController` for a wind-up that marked nothing on the ground, a quick cast for example. */
 	static void NoteWarning(const AActor* Source, bool bOnTheGround);
+
+	/** Announces a creature beginning an attack. Called by `ACataclysmEnemyController::UseAbilitiesOn` only. */
+	static void NoteCreatureBeginsAttack(const AActor* Creature);
 
 	/** How many of each have been sent in this world. Read by tests. */
 	uint32 HitsSent() const { return Hits; }

@@ -161,6 +161,7 @@ void UCataclysmSounds::Deinitialize()
 		Events->OnDeath.RemoveAll(this);
 		Events->OnSkillUsed.RemoveAll(this);
 		Events->OnWarning.RemoveAll(this);
+		Events->OnCreatureBeginsAttack.RemoveAll(this);
 	}
 	bListening = false;
 	Loaded.Reset();
@@ -178,6 +179,7 @@ void UCataclysmSounds::StartListening()
 	Events->OnDeath.AddUObject(this, &UCataclysmSounds::OnDeath);
 	Events->OnSkillUsed.AddUObject(this, &UCataclysmSounds::OnSkillUsed);
 	Events->OnWarning.AddUObject(this, &UCataclysmSounds::OnWarning);
+	Events->OnCreatureBeginsAttack.AddUObject(this, &UCataclysmSounds::OnCreatureBeginsAttack);
 	bListening = true;
 }
 
@@ -348,6 +350,7 @@ void UCataclysmSounds::OnDeath(const FCataclysmDeathNotice& Notice)
 void UCataclysmSounds::OnSkillUsed(const FCataclysmSkillUsedNotice& Notice)
 {
 	// THE PLAYER'S OWN SKILL, AS IT IS PAID FOR and before anything lands: the button is answered at once, hit or miss.
+	// NOBODY ELSE'S: a creature is heard as its attack begins, in `OnCreatureBeginsAttack`.
 	if (Notice.User && Notice.User == PlayersBody())
 	{
 		const UCataclysmEquipmentComponent* Worn = Notice.User->FindComponentByClass<UCataclysmEquipmentComponent>();
@@ -357,9 +360,15 @@ void UCataclysmSounds::OnSkillUsed(const FCataclysmSkillUsedNotice& Notice)
 		{
 			Ask(*Cue, &Notice.Location);
 		}
-		return;
 	}
-	AskForVoice(Notice.User, Notice.Location, /*bDeath=*/false);
+}
+
+void UCataclysmSounds::OnCreatureBeginsAttack(const AActor* Creature)
+{
+	if (Creature)
+	{
+		AskForVoice(Creature, Creature->GetActorLocation(), /*bDeath=*/false);
+	}
 }
 
 void UCataclysmSounds::OnWarning(const FCataclysmWarningNotice& Notice)

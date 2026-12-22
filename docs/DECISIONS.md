@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-22 — The sounds of a fight come on time: every skill of the player's is heard as it is used, a blow that lands is never silent, and both sounds are our own
+## 2026-12-22 — The sounds of a fight come on time: every skill of the player's is heard as it is used, a blow that lands is never silent, and a creature's voice begins with its wind-up
 
 **THE OWNER, 2026-12-22, playing:** "the sounds seem off, like delayed/not consistent on their timing."
 
@@ -24,12 +24,18 @@ a recording.
 - **The oldest combat sound makes room, and the new one is never refused.** The oldest of the same kind first, so that blows do
   not silence the swing beside them. Voices still refuse the fifth: one cut off in the middle is worse than one that is missing.
 - **Six combat sounds at once and not four,** for the swing beside a burst of blows. Each is at most 0.44 s long.
-- **Our own recordings.** No bought pack holds a swing, a shot or a cast, only heroes' voices. The hit sound came from a pack whose
-  shop page says "Allows usage with AI: No", so its files are not opened to measure where they are loudest, and it is replaced.
+- **The swing, the shot and the cast are 8 dB under the blow that lands,** because both play within 0.16 s.
+- **A creature's attack voice begins with its wind-up,** or as it acts for an attack without one, by a new announcement,
+  `UCataclysmCombatEvents::OnCreatureBeginsAttack`. It came when the attack landed. `OnSkillUsed` is unchanged.
+- **Our own recordings, four of each,** because one file repeated three times a second is heard as a repeat. Filtered noise and
+  no tone that could be heard as a beep: the game is to sound dark, heavy and real, as Path of Exile 2 and Diablo IV do. No bought pack holds a swing, a shot or a cast, only heroes' voices. The hit sound came from a pack whose
+  shop page says "Allows usage with AI: No", so its files are not opened to measure where they are loudest, and it is replaced. Until the owner has compared the two
+  by ear the old one stays playable, unchanged, as `Combat_HitShockwave`; nothing in the game asks for it. The loser is removed.
 - **The start of every sound file is kept in memory.** The engine otherwise reads a file's sound when it is first played. That this
   delayed the first plays is likely and was not measured.
 
-**NOT DONE.** What the player's followers and gadgets do makes no sound as it begins. The two warning zaps, from
+**NOT DONE.** A voice is not stopped when its creature's wind-up is interrupted: a wind-up ends early in seven places of the
+creature's brain, and each would have to announce it. What the player's followers and gadgets do makes no sound as it begins. The two warning zaps, from
 another pack of the same seller, are unchanged.
 
 **WHERE.** `game/Source/Cataclysm/Audio/`, `tools/generate_sounds.py`, `tools/generate_sound_assets.py`. Tests:

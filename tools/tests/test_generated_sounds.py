@@ -35,6 +35,7 @@ def test_the_file_is_what_the_script_makes(name):
 
 
 def test_the_game_plays_every_one_of_them_and_no_other():
+    assert all(len(files) >= 4 for files, _, _ in rows().values()), "one file repeated three times a second is heard as a repeat"
     assert sorted(name for files, _, _ in rows().values() for name in files) == sorted(sounds.SOUNDS)
 
 
