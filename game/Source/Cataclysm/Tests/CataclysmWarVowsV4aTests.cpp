@@ -133,8 +133,8 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aBaitedTest,
 {
 	using namespace CataclysmWarVowsV4aTest;
 	// A PLAYER HOLDING BAITED'S ACTION AND A VERY HIGH ARMING SPEED places a trap 2 metres east: it arms a thousandth of a
-	// second later, which the clock reaches before any quarter-second step looks for an enemy to set it off, raises
-	// `trap_armed`, and the creatures 5 and 9 metres east (3 and 7 from the trap) go for it; the one 13 metres east, 11 from
+	// second later, looks for an enemy within its 3 metres at once and finds none, so it stands. It raises `trap_armed`, and
+	// the creatures 7 and 9 metres east (5 and 7 from the trap) go for it; the one 13 metres east, 11 from
 	// the trap, does not. THE FIRST CONTROL: a trap placed without that speed, 30 metres away, has not armed by then, and the
 	// creature beside it is not taunted. Ending the trap's taunts frees the two, as a trap that goes off and rearms ends
 	// them.
@@ -145,7 +145,7 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aBaitedTest,
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const FWarVowsV4aTrapper Player(World);
-	ACataclysmEnemyCharacter* Near = WarVowsV4aCreatureAt(World, 5.0f);
+	ACataclysmEnemyCharacter* Near = WarVowsV4aCreatureAt(World, 7.0f);
 	ACataclysmEnemyCharacter* Edge = WarVowsV4aCreatureAt(World, 9.0f);
 	ACataclysmEnemyCharacter* Beyond = WarVowsV4aCreatureAt(World, 13.0f);
 	ACataclysmEnemyCharacter* ByTheSlowTrap = WarVowsV4aCreatureAt(World, 32.0f);
@@ -179,7 +179,7 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aBaitedTest,
 	}
 	TestFalse(TEXT("control: a trap with an arming time has not armed"), Slow->bSkillTrapArmed);
 	TestNull(TEXT("control: so the creature beside it is not taunted"), UCataclysmTaunt::TaunterOf(ByTheSlowTrap));
-	TestTrue(TEXT("the creature 3 metres from the trap goes for it"), UCataclysmTaunt::TaunterOf(Near) == Bait);
+	TestTrue(TEXT("the creature 5 metres from the trap goes for it"), UCataclysmTaunt::TaunterOf(Near) == Bait);
 	TestTrue(TEXT("and the one 7 metres from it"), UCataclysmTaunt::TaunterOf(Edge) == Bait);
 	TestNull(TEXT("and the one 11 metres from it does not"), UCataclysmTaunt::TaunterOf(Beyond));
 	TestEqual(TEXT("for 4 seconds, of which at most the 0.15 the clock ran are gone"), UCataclysmTaunt::SecondsLeftOn(Near),

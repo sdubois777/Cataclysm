@@ -192,15 +192,18 @@ namespace CataclysmSkillGadgetVolleyTest
 								  FString(SkillName));
 		}
 
-		/** One row as the modifier it is: flat, an enchantment's, requiring its tag. */
+		/** One row as the modifier it is: flat, an enchantment's, requiring its tag when it has one. */
 		static FCataclysmStatModifier ModifierOf(const FVolleyTestRow& Each)
 		{
 			FCataclysmStatModifier Row;
 			Row.Bucket = ECataclysmStatBucket::Flat;
 			Row.Source = ECataclysmModifierSource::Enchantment;
 			Row.Value = Each.Value;
-			Row.RequiredTags.AddTag(
-				FGameplayTag::RequestGameplayTag(FName(Each.RequiredTag), /*ErrorIfNotFound=*/false));
+			if (Each.RequiredTag)
+			{
+				Row.RequiredTags.AddTag(
+					FGameplayTag::RequestGameplayTag(FName(Each.RequiredTag), /*ErrorIfNotFound=*/false));
+			}
 			return Row;
 		}
 
@@ -712,7 +715,8 @@ bool FCataclysmSkillGadgetVolleyScattershotTest::RunTest(const FString&)
 		return false;
 	}
 	Rig.Wears({VolleyTestConverts(TEXT("Slot.Heavy")),
-			   {ACataclysmMinion::TrapCopyOnPlaceChanceStat, 10.0f, TEXT("Type.Trap")}});
+			   // WITH NO TAG, as Scattershot's own row has none: the chance is asked for with none.
+			   {ACataclysmMinion::TrapCopyOnPlaceChanceStat, 10.0f, nullptr}});
 	ACataclysmMinion* Gadget = VolleyTestPlace(*this, Rig, ECataclysmAbilitySlot::Heavy);
 	ACataclysmEnemyCharacter* Nearer = VolleyTestEnemy(World, 1.3f, 0.0f);
 	ACataclysmEnemyCharacter* Other = VolleyTestEnemy(World, -1.4f, 0.0f);

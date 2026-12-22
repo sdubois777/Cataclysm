@@ -560,7 +560,7 @@ generator name and its tests.
     judged on the player. Not for a dead player. It may evade every hit. Only what the player is told is limited, to one a
     second for all gadgets together, and the player's own evades neither wait for that second nor begin it.
   - Army of One's strike is a share of the gadget's finished hit, its critical strike included, before the defences of the
-    enemy the gadget hit. The enemy it strikes may evade or block it, and armour and resistances count. It is never critical
+    enemy the gadget hit, and without the 10% a slashing weapon adds to what reaches health. The enemy it strikes may evade or block it, and armour and resistances count. It is never critical
     itself, and it brings no ailment, leech, Fervour or row. A kill it makes is the player's. Its second begins only when an
     enemy was struck. A gadget made of several is one gadget.
   - A Bolt Turret or a Ballista that a row asks to fire answers with its own blow, at once, at any distance and through
