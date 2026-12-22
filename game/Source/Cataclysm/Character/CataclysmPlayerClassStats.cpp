@@ -481,10 +481,6 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Set Stance's "cannot be knocked back", above zero meaning held, read
 		// by UCataclysmSkillEffects::ApplyKnockback. Issue #1755.
 		TEXT("knockback_suppressed"),
-		// Unstoppable's "cannot be rooted", a pin counted as the root, above zero
-		// meaning held, read by UCataclysmSkillEffects::ApplyPin. The War vow
-		// options' second slice, 2026-11-25.
-		TEXT("pin_suppressed"),
 		// The block's two figures, read in UCataclysmDamageCalculation::Resolve
 		// at the block step: the share a block removes, on a base of 50 that
 		// `EngineSuppliedBases` states, and the chance it removes all of the hit.
@@ -902,7 +898,7 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// until the owner's Bulwark tree edit of 2026-12-21 removed it.)
 		TEXT("blocked_damage_added_to_next_retaliation"),
 		// Absorb and Return's share for a big hit, read by UCataclysmRetaliation::AmountFor while a big hit is paid
-		// for; and Eternal Hunger's cap and decay, read by UCataclysmAbilitySystemComponent::NoteLeechHealed and
+		// for; and Open Wounds' cap and decay, read by UCataclysmAbilitySystemComponent::NoteLeechHealed and
 		// DecayLeechAbsorb. The War vow options' third slice, V3a, 2026-11-25. No gameplay attribute and no base.
 		TEXT("retaliation_for_big_hits"),
 		TEXT("leech_overheal_absorb_percent_of_maximum_health"),
@@ -917,6 +913,13 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("lethal_hit_paid_from_fervour"),
 		// And Last Resort's cap, read by UCataclysmAbilitySystemComponent::ApplyPoolAction. The same edit.
 		TEXT("fervour_spent_heal_cap_percent"),
+		// Three of the owner's Berserker tree edit, 2026-12-21, none with a gameplay attribute or a base: Unstoppable's
+		// count, read by UCataclysmAbilitySystemComponent::GrantAttacksCountedAtFullFervour when an attack begins at a
+		// full pool; Vital Strikes' flag, read by UCataclysmVitalAttributeSet where a blow takes its critical strike
+		// chance; and Iron Will's share of the damage past an enemy's life, read by UCataclysmLeech::NoteHit.
+		TEXT("attacks_counted_at_full_fervour"),
+		TEXT("every_blow_is_critical"),
+		TEXT("overkill_leeched_as_life_percent"),
 		TEXT("max_health_increases_count_twice"),
 		// Magnum Opus's flag, read by ACataclysmMinion::EldestGadgetCastsEverySkillFor at each skill use. V4b,
 		// 2026-11-25. No gameplay attribute.

@@ -1765,6 +1765,19 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					// (2026-12-20).
 					Action.bDashToStrongestStrikeIfMarked = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::DashToStrongestStrikeIfMarkedAction, ESearchCase::IgnoreCase);
+					// AND CUT AND RUN'S MOVE TO THE ENEMY NEAREST THE ONE SLAIN, the owner's Berserker tree edit of
+					// 2026-12-21. The value is the metres.
+					Action.bMoveToNearestOfTheSlain = Effect->Action.Equals(
+						UCataclysmAbilitySystemComponent::MoveToNearestOfTheSlainAction, ESearchCase::IgnoreCase);
+					// AND WHETHER A CRITICAL STRIKE ADDS TO THE WEARER'S BARRIER, Thick Skin, the same edit. The value is
+					// the per cent of maximum health, Event Value the cap, and Stack Seconds how long one keeps it.
+					Action.bCriticalStrikeBarrier = Effect->Action.Equals(
+						UCataclysmAbilitySystemComponent::CriticalStrikeBarrierAction, ESearchCase::IgnoreCase);
+					if (Action.bCriticalStrikeBarrier)
+					{
+						Action.StackSeconds =
+							UCataclysmItemModifiers::RolledStackSeconds(*Effect, Roll);
+					}
 					// AND THE NEAREST ENEMY'S, the War trees' engine slice E2 (2026-11-27).
 					Action.bStrikeNearestNear = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::StrikeNearestNearAction, ESearchCase::IgnoreCase);

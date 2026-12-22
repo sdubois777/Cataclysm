@@ -1572,7 +1572,7 @@ public:
 		DamageCut,
 		RetaliationTaken,
 		// THE WAR TREES' ENGINE SLICE E2 (2026-11-27): issue #964's mark, "the target takes +3% increased damage per
-		// point from all sources" (Open Wound, Marked Territory), read at the damage taken step with the Deathmark;
+		// point from all sources" (Gash, Marked Territory), read at the damage taken step with the Deathmark;
 		DamageTaken,
 		// and Rend's "reduces the target's damage reduction by 1% per point", taken from its damage reduction.
 		DamageReductionRemoved,
@@ -2632,6 +2632,19 @@ public:
 	 */
 	static const TCHAR* DashToStrongestStrikeIfMarkedAction;
 
+	/**
+	 * Cut and Run's, the owner's Berserker tree edit of 2026-12-21: a move beside the living enemy nearest to the one
+	 * slain, within the row's value in metres of it, and no hit. `MOVE_TO_NEAREST_OF_THE_SLAIN_ACTION` in
+	 * `tools/generate_datatables.py`. See `FCataclysmPoolAction::bMoveToNearestOfTheSlain`.
+	 */
+	static const TCHAR* MoveToNearestOfTheSlainAction;
+
+	/**
+	 * Thick Skin's, the same edit: a critical strike adds to the wearer's barrier. `CRITICAL_STRIKE_BARRIER_ACTION` in
+	 * `tools/generate_datatables.py`. See `FCataclysmPoolAction::bCriticalStrikeBarrier`.
+	 */
+	static const TCHAR* CriticalStrikeBarrierAction;
+
 	/** "The strongest enemy within 10 metres": Blade Echo's and Thousand Cuts' reach. */
 	static constexpr float StrongestNearReachCm = 1000.0f;
 
@@ -3164,28 +3177,26 @@ public:
 	float TemporaryAbsorbHeld() const { return TemporaryAbsorb; }
 
 	/**
-	 * Eternal Hunger, the War vow options' third slice, V3a, 2026-11-25: "Life leech can heal you up to 100% above your
-	 * Maximum HP. Health above your maximum decays at 1% of your Maximum HP per second while you are not leeching, and
-	 * damage you take removes it first." Ruled that day: what a leech payment offers beyond what fits is held in the
-	 * temporary absorb, which damage already removes first, up to this stat's per cent of maximum health. LEECH ONLY:
-	 * regeneration and every other heal do not overflow into it.
+	 * Open Wounds, "Life leech can overheal you up to 30% above your Maximum HP": what a leech payment offers beyond what
+	 * fits is held in the temporary absorb, which damage already removes first, up to this stat's per cent of maximum
+	 * health. Built for Eternal Hunger (V3a, 2026-11-25), which the owner's Berserker tree edit of 2026-12-21 gave
+	 * another sentence. LEECH ONLY: regeneration and every other heal do not overflow into it.
 	 *
 	 * A FLAT STAT WITH NO GAMEPLAY ATTRIBUTE AND NO BASE, asked with no tags. Nought, which is every character without
-	 * the option, adds nothing.
+	 * the node, adds nothing.
 	 */
 	static const TCHAR* LeechOverhealAbsorbCapStat;
 
 	/**
-	 * The per cent of maximum health a second Eternal Hunger's part of the absorb loses while its wearer is not leeching.
-	 * V3a, 2026-11-25: 1, "a judgement, play-test". A flat stat with no gameplay attribute, asked with no tags.
+	 * The per cent of maximum health a second the barrier loses while its wearer is not leeching: Open Wounds' 1. V3a,
+	 * 2026-11-25, "a judgement, play-test". A flat stat with no gameplay attribute, asked with no tags.
 	 */
 	static const TCHAR* LeechOverhealAbsorbDecayStat;
 
 	/**
 	 * The LARGEST of one stat's rows, each judged alone with this character's state, rather than their sum; nought with
-	 * none. The War trees' engine slice E3 (2026-11-27), for the two overleech stats: R14 says a character with Open
-	 * Wounds (30%) and Eternal Hunger (100%) heals up to 100% above its maximum, not 130%, and decays at 1% a second,
-	 * not 2%.
+	 * none. The War trees' engine slice E3 (2026-11-27), for the two overleech stats: R14 says two rows allow the larger
+	 * and never the sum. (It was ruled for Open Wounds beside Eternal Hunger, whose rows went on 2026-12-21.)
 	 */
 	float LargestOfItsRows(FName Stat) const;
 
@@ -3197,23 +3208,89 @@ public:
 
 	/**
 	 * A leech payment healed this character's health and offered `Overheal` points more than fitted under the heal's
-	 * ceiling (nought when it all fitted). Notes the payment's time, which `DecayLeechAbsorb` reads, and adds the
-	 * overheal to the temporary absorb, counted as Eternal Hunger's part, to no more than `LeechOverhealAbsorbCapStat`
-	 * per cent of maximum health in that part. Called from `UCataclysmRegeneration::TopUp` for a heal of health
-	 * carrying the leech tag, and from nowhere else outside a test.
+	 * ceiling (nought when it all fitted). Notes the payment's time, which `IsLeechingLife` reads, and, for a character
+	 * holding `LeechOverhealAbsorbCapStat` (Open Wounds), adds the overheal to the barrier, to no more than
+	 * `BarrierCapPercent` of maximum health. Called from `UCataclysmRegeneration::TopUp` for a heal of health carrying the
+	 * leech tag, and from nowhere else outside a test.
 	 */
 	void NoteLeechHealed(float Overheal);
 
 	/**
-	 * Eternal Hunger's part of the temporary absorb loses `LeechOverhealAbsorbDecayStat` per cent of maximum health a
-	 * second, for `Seconds`, when no leech payment has healed this character in the last second ("not leeching", ruled
-	 * 2026-11-25). ONLY THAT PART: a shield another source granted is not drained (ruled the same day). Called at each
-	 * regeneration step.
+	 * What time does to the barrier, for `Seconds`. Called at each regeneration step. ONLY THE BARRIER: a shield another
+	 * source granted is not drained (ruled 2026-11-25).
+	 *
+	 * ONE BARRIER WITH TWO SOURCES, the owner's answer of 2026-12-21 (Berserker tree edit): Thick Skin's critical strikes
+	 * and Open Wounds' overleech fill one store, and it is kept while either source keeps it.
+	 * - Within the Thick Skin row's seconds of its last critical strike, nothing is lost.
+	 * - After that, with no row letting leech fill it, all of it is lost at once: "The barrier is lost 4 seconds after
+	 *   your last critical strike."
+	 * - After that, with Open Wounds, it loses `LeechOverhealAbsorbDecayStat` per cent of maximum health a second while
+	 *   this character is not leeching life (`IsLeechingLife`), ruled 2026-11-25.
 	 */
 	void DecayLeechAbsorb(float Seconds);
 
-	/** Eternal Hunger's part of the temporary absorb now. Never more than the whole absorb. */
+	/** The barrier's part of the temporary absorb now. Never more than the whole absorb. */
 	float LeechAbsorbHeld() const { return LeechAbsorb; }
+
+	/**
+	 * A critical strike of this character's landed while it holds Thick Skin's row, `Row`: adds the row's per cent of
+	 * maximum health to the barrier, up to `BarrierCapPercent`, and stamps the time, which `DecayLeechAbsorb` reads. The
+	 * time is stamped at the cap too, since the barrier is kept by striking and not by filling it. The owner's Berserker
+	 * tree edit, 2026-12-21. Called by `ApplyPoolAction`.
+	 */
+	void AddCriticalStrikeBarrier(const FCataclysmPoolAction& Row);
+
+	/**
+	 * The most the barrier may hold, in per cent of maximum health: THE LARGER of the two sources' caps, never their sum
+	 * (the owner's answer of 2026-12-21). Open Wounds' is the largest `LeechOverhealAbsorbCapStat` row; Thick Skin's is
+	 * its row's Event Value. Whichever source is adding, it may fill the barrier to this.
+	 */
+	float BarrierCapPercent() const;
+
+	/** How long a critical strike keeps the barrier, in seconds: the held Thick Skin row's, or nought without one. */
+	float CriticalStrikeBarrierSeconds() const;
+
+	/**
+	 * Whether this character is LEECHING LIFE: a leech payment of life arrived in the last second, whether or not it
+	 * fitted (ruled 2026-11-25 for Open Wounds' "when you are not leeching"; Iron Will's "While you are leeching life"
+	 * reads the same since 2026-12-21).
+	 */
+	bool IsLeechingLife() const;
+
+	/**
+	 * Unstoppable, the owner's Berserker tree edit of 2026-12-21: "After an attack at maximum Fervour, your next attacks
+	 * also count as attacks at maximum Fervour: one for every 25 maximum Fervour you have. Attacks counted this way do
+	 * not add more." HOW MANY, whole ones; nought is no such row. Asked with the attack's tags at an attack that began
+	 * with a full pool. No gameplay attribute and no base.
+	 */
+	static const TCHAR* AttacksCountedAtFullFervourStat;
+
+	/**
+	 * An attack that struck somebody began with the pool really full: SETS how many attacks after it count as at maximum
+	 * Fervour. Set and never added to, so attacks at a full pool one after another never store more than the row gives.
+	 * Called by `UCataclysmSkillTemplate::BeginAttackOn`, after its own attack was judged.
+	 */
+	void GrantAttacksCountedAtFullFervour(const FGameplayTagContainer& SkillTags);
+
+	/**
+	 * Take one counted attack for an attack beginning WITHOUT a full pool. True when it now counts as at maximum Fervour.
+	 * An attack the row does not reach (its two-handed weapon put away) loses the rest instead.
+	 */
+	bool TakeAttackCountedAtFullFervour(const FGameplayTagContainer& SkillTags);
+
+	/**
+	 * How many attacks still to come count as at maximum Fervour: nought when the row no longer reaches this character
+	 * (its two-handed weapon put away). Shown in the player's list of effects.
+	 */
+	int32 AttacksCountedAtFullFervourLeft(const FGameplayTagContainer& SkillTags = FGameplayTagContainer()) const;
+
+	/**
+	 * Vital Strikes' flag, the same edit: above nought, every blow of this character's able to be a critical strike is
+	 * one. Its row stands under `attack_at_full_fervour`, so it holds for the blows of such an attack alone. Read where a
+	 * blow's critical strike chance is taken (`UCataclysmVitalAttributeSet`), which raises the chance to its ceiling as a
+	 * held charge does and spends no charge. No gameplay attribute and no base.
+	 */
+	static const TCHAR* EveryBlowIsCriticalStat;
 
 	/** The shield rate this character's last regeneration step gave it, per
 	 *  second, which Shared Blood's minions share. Issue #1515. */
@@ -7944,10 +8021,16 @@ protected:
 	/** The temporary absorb, separate from the energy shield. See `GrantTemporaryAbsorb`. */
 	float TemporaryAbsorb = 0.0f;
 
-	/** Eternal Hunger's part of `TemporaryAbsorb`. See `NoteLeechHealed`. V3a, 2026-11-25. */
+	/** The barrier: the part of `TemporaryAbsorb` leech overheal and Thick Skin fill. See `DecayLeechAbsorb`. */
 	float LeechAbsorb = 0.0f;
 
-	/** When a leech payment last healed this character, or below nought for never. See `DecayLeechAbsorb`. */
+	/** When a critical strike last kept the barrier, or below nought for never. See `AddCriticalStrikeBarrier`. */
+	float LastCriticalStrikeBarrierAtSeconds = -1.0f;
+
+	/** See `AttacksCountedAtFullFervourLeft`. The owner's Berserker tree edit, 2026-12-21. */
+	int32 AttacksCountedAtFullFervour = 0;
+
+	/** When a leech payment last healed this character, or below nought for never. See `IsLeechingLife`. */
 	float LastLeechHealedAtSeconds = -1.0f;
 
 	/** Whether retaliation is being paid for a big hit now. See `IsPayingForABigHit`. V3a, 2026-11-25. */
@@ -8029,13 +8112,10 @@ protected:
 	void StrikeDueEchoes();
 
 	/**
-	 * Whether some row in `StatInputs` is scaled by `increased_max_health`, set by `NoteWhatTheRowsAsk` whenever the
-	 * inputs are written. `CurrentConditions` sums the increases only then, because it runs on every stat asked. The War
-	 * trees' slice E1 (2026-11-27).
+	 * Whether some row in `StatInputs` is scaled by `max_health_from_other_sources` (Colossus, R3), set by
+	 * `NoteWhatTheRowsAsk` whenever the inputs are written. `CurrentConditions` works the reading out only then, because
+	 * it runs on every stat asked. The War trees' slice E3 (2026-11-27).
 	 */
-	bool bSomeRowAsksIncreasedMaximumHealth = false;
-
-	/** The same for `max_health_from_other_sources` (Colossus, R3). The War trees' slice E3 (2026-11-27). */
 	bool bSomeRowAsksMaximumHealthFromOtherSources = false;
 
 	/** The same for `evasion_before_removal` (Calculated Risk) and `trap_kinds_active` (Hair Wire Expertise). Window 2. */
@@ -8059,7 +8139,7 @@ protected:
 	/** The class resource spent in the last 5 seconds. */
 	float FervourSpentRecently() const;
 
-	/** Sets `bSomeRowAsksIncreasedMaximumHealth` and `bSomeRowAsksMaximumHealthFromOtherSources` from `StatInputs`. */
+	/** Sets each `bSomeRowAsks...` flag above from `StatInputs`. */
 	void NoteWhatTheRowsAsk();
 
 	/** See `LastShieldRechargeRate`. */

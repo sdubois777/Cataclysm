@@ -40,11 +40,12 @@
  */
 namespace CataclysmWarVowsV2bTest
 {
-	/** One capstone option to hand over. */
+	/** One capstone option to hand over, or a node with no options (0) and its points. */
 	struct FWarVowsV2bOption
 	{
 		const TCHAR* Node;
 		int32 Option;
+		int32 Points = 1;
 	};
 
 	/** A possessed level 100 War player, its equipment and its ability system. */
@@ -82,14 +83,17 @@ namespace CataclysmWarVowsV2bTest
 								 Result == ECataclysmEquipResult::Equipped || Result == ECataclysmEquipResult::Swapped);
 		}
 
-		/** Hand over one point in each of these capstones with these options, and refresh. */
+		/** Hand over these capstones with these options, and these nodes, and refresh. */
 		void Take(const TArray<FWarVowsV2bOption>& Options) const
 		{
 			FCataclysmPassiveAllocation Allocation;
 			for (const FWarVowsV2bOption& Each : Options)
 			{
-				Allocation.Add(FName(Each.Node), 1);
-				Allocation.SetChosenOption(FName(Each.Node), Each.Option);
+				Allocation.Add(FName(Each.Node), Each.Points);
+				if (Each.Option > 0)
+				{
+					Allocation.SetChosenOption(FName(Each.Node), Each.Option);
+				}
 			}
 			State->SetPassiveAllocation(Allocation, TArray<FName>());
 			Equipment->RefreshAttributes(System);
@@ -192,10 +196,11 @@ CATACLYSM_WAR_VOWS_V2B_TEST(FCataclysmWarVowsV2bFervourShareTest,
 	"Cataclysm.WarVowsV2b.AFervourShareIsJudgedAgainstTheMaximumRagnaroksDoublingMakes")
 {
 	using namespace CataclysmWarVowsV2bTest;
-	// A LEVEL 100 WAR PLAYER WEARING A GREATAXE, holding Unstoppable and Ragnarok through `SetPassiveAllocation`: its
-	// maximum Fervour attribute is 100 and Ragnarok's row makes the bar 200, so Unstoppable's "above 75% Fervour" holds
-	// at 151 held and not at 76. Its pin flag is the reading. THE CONTROL: the same player holding Eternal Hunger in
-	// Ragnarok's place has a bar of 100, and the same row holds at 76 and not at 75.
+	// A LEVEL 100 WAR PLAYER WEARING A GREATAXE, holding 5 points of Berserker_twoh_010 and Ragnarok through
+	// `SetPassiveAllocation`: its maximum Fervour attribute is 100 and Ragnarok's row makes the bar 200, so that node's
+	// "above 50% Fervour" holds at 101 held and not at 76. Its immunity to a stun is the reading (Unstoppable's pin flag
+	// above 75% was, until the owner's Berserker tree edit of 2026-12-21). THE CONTROL: the same player holding Eternal
+	// Hunger in Ragnarok's place has a bar of 100, and the same row holds at 76 and not at 50.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -211,12 +216,11 @@ CATACLYSM_WAR_VOWS_V2B_TEST(FCataclysmWarVowsV2bFervourShareTest,
 	const auto Holds = [&Player](float Held)
 	{
 		Player.SetFervour(Held);
-		return Player.System->StatForSkill(FName(UCataclysmSkillEffects::PinSuppressedStat), FGameplayTagContainer(),
-										   0.0f) > 0.0f;
+		return Player.System->StatForSkill(FName(TEXT("immune_to_stun")), FGameplayTagContainer(), 0.0f) > 0.0f;
 	};
 	const FGameplayAttribute MaximumAttribute = UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute();
 
-	Player.Take({{TEXT("Berserker_capstone_50"), 1}, {TEXT("Berserker_capstone_200"), 1}});
+	Player.Take({{TEXT("Berserker_twoh_010"), 0, 5}, {TEXT("Berserker_capstone_200"), 1}});
 	if (!TestEqual(TEXT("set-up: the maximum Fervour attribute is 100"),
 				   Player.System->GetNumericAttribute(MaximumAttribute), 100.0f, 0.001f)
 		|| !TestEqual(TEXT("set-up: Ragnarok's row makes the bar 200"), Player.System->MaximumClassResource(), 200.0f,
@@ -226,14 +230,14 @@ CATACLYSM_WAR_VOWS_V2B_TEST(FCataclysmWarVowsV2bFervourShareTest,
 	}
 	TestEqual(TEXT("the conditions read a maximum of 200"),
 			  Player.System->CurrentConditions().ClassResourceMaximum, 200.0f, 0.001f);
-	TestTrue(TEXT("Unstoppable holds at 151 of 200"), Holds(151.0f));
+	TestTrue(TEXT("the row holds at 101 of 200"), Holds(101.0f));
 	TestFalse(TEXT("and not at 76 of 200"), Holds(76.0f));
 
-	Player.Take({{TEXT("Berserker_capstone_50"), 1}, {TEXT("Berserker_capstone_200"), 3}});
+	Player.Take({{TEXT("Berserker_twoh_010"), 0, 5}, {TEXT("Berserker_capstone_200"), 3}});
 	TestEqual(TEXT("control: with Eternal Hunger the conditions read a maximum of 100"),
 			  Player.System->CurrentConditions().ClassResourceMaximum, 100.0f, 0.001f);
-	TestTrue(TEXT("control: and Unstoppable holds at 76 of 100"), Holds(76.0f));
-	TestFalse(TEXT("control: and not at 75 of 100"), Holds(75.0f));
+	TestTrue(TEXT("control: and the row holds at 76 of 100"), Holds(76.0f));
+	TestFalse(TEXT("control: and not at 50 of 100"), Holds(50.0f));
 	return true;
 }
 

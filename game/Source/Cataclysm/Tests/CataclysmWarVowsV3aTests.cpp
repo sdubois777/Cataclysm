@@ -32,8 +32,9 @@
 
 /**
  * THE WAR VOW OPTIONS' THIRD SLICE, V3a, 2026-11-25, on the coordinating session's rulings that day: Thornwall's stack
- * on the attacker, the big hit with Wrath Incarnate's pulse and Absorb and Return's share, and Eternal Hunger's health
- * above the maximum held in the temporary absorb. The three new stats are measured by their probes in
+ * on the attacker, the big hit with Wrath Incarnate's pulse and Absorb and Return's share, and leeched health above the
+ * maximum held in the temporary absorb: Eternal Hunger's until the owner's Berserker tree edit of 2026-12-21, and Open
+ * Wounds' alone since. The three new stats are measured by their probes in
  * `CataclysmStatExemptionTests.cpp`; this file holds the mechanisms in the engine and that a War player is handed them.
  *
  * Helper types and functions are named after the subject, so no unity build meets two of one name.
@@ -338,19 +339,19 @@ CATACLYSM_WAR_VOWS_V3A_TEST(FCataclysmWarVowsV3aBigHitPulseTest,
 }
 
 // ---------------------------------------------------------------------------
-// Eternal Hunger
+// The leeched part of the absorb, Open Wounds'
 // ---------------------------------------------------------------------------
 
-CATACLYSM_WAR_VOWS_V3A_TEST(FCataclysmWarVowsV3aEternalHungerTest,
-	"Cataclysm.WarVowsV3a.EternalHungersPartOfTheAbsorbIsCutByDamageAndDecaysAloneWhileNotLeeching")
+CATACLYSM_WAR_VOWS_V3A_TEST(FCataclysmWarVowsV3aLeechedPartTest,
+	"Cataclysm.WarVowsV3a.TheLeechedPartOfTheAbsorbIsCutByDamageAndDecaysAloneWhileNotLeeching")
 {
 	using namespace CataclysmWarVowsV3aTest;
-	// A WEARER AT FULL HEALTH, 100,000, HOLDING ETERNAL HUNGER'S TWO STATS: a cap of 100% and a decay of 1% a second,
+	// A WEARER AT FULL HEALTH, 100,000, HOLDING THE TWO OVERLEECH STATS: a cap of 100% and a decay of 1% a second,
 	// 1,000 a second. A leech payment of 3,000 at full health puts all 3,000 in the absorb as its part. Another
 	// source's shield of 5,000 raises the whole to 5,000 and leaves the part at 3,000. THE CONTROL: within a second of
 	// the leech nothing decays. After it, five seconds take the part's 3,000 and no more: the whole stops at 2,000.
 	// THEN THE CUT: a fresh part of 3,000, and damage that takes 1,000 of the absorb leaves part and whole at 2,000.
-	// THE SECOND CONTROL: a heal that is not leech overflows into nothing this option counts.
+	// THE SECOND CONTROL: a heal that is not leech overflows into nothing the part counts.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -363,7 +364,7 @@ CATACLYSM_WAR_VOWS_V3A_TEST(FCataclysmWarVowsV3aEternalHungerTest,
 
 	UCataclysmRegeneration::TopUp(*Wearer.System, UCataclysmVitalAttributeSet::GetHealthAttribute(),
 								  UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 3000.0f);
-	TestEqual(TEXT("control: a heal that is not leech puts nothing in Eternal Hunger's part"),
+	TestEqual(TEXT("control: a heal that is not leech puts nothing in the leeched part"),
 			  Wearer.System->LeechAbsorbHeld(), 0.0f, 0.01f);
 
 	Wearer.Leech(3000.0f);
@@ -408,8 +409,10 @@ CATACLYSM_WAR_VOWS_V3A_TEST(FCataclysmWarVowsV3aHandedOverTest,
 	// LEVEL 100 WAR PLAYERS THROUGH `SetPassiveAllocation`, the way the game hands a build over. A Bulwark holding
 	// Thornwall, Wrath Incarnate and 2 points of Absorb and Return is handed Thornwall's placed stack (5%, 10 seconds,
 	// 10 stacks, on a hit taken), the pulse (200% within 4 metres on a big hit) and 6 of `retaliation_for_big_hits`. A
-	// Berserker holding Eternal Hunger is handed the cap of 100 and the decay of 1. THE CONTROLS: the first options of
-	// the same capstones, and no Absorb and Return, hand over none of it.
+	// Berserker holding Open Wounds is handed the overleech cap of 30 and the decay of 1; and one holding Eternal Hunger
+	// is handed leech paid at once and health from nothing else, and neither of those two since the owner's Berserker
+	// tree edit of 2026-12-21. THE CONTROLS: the first options of the same capstones, and no Absorb and Return, hand over
+	// none of it.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -460,11 +463,21 @@ CATACLYSM_WAR_VOWS_V3A_TEST(FCataclysmWarVowsV3aHandedOverTest,
 	Berserker.Take({{TEXT("Berserker_capstone_200"), 1, 1}});
 	TestEqual(TEXT("control: Ragnarok hands over no leech absorb cap"),
 			  Berserker.Stat(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat), 0.0f, 0.001f);
-	Berserker.Take({{TEXT("Berserker_capstone_200"), 1, 3}});
-	TestEqual(TEXT("Eternal Hunger hands over a cap of 100"),
-			  Berserker.Stat(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat), 100.0f, 0.001f);
+	TestEqual(TEXT("control: nor health from nothing but leech"), Berserker.Stat(TEXT("health_recovered_only_from_leech")),
+			  0.0f, 0.001f);
+	TestEqual(TEXT("control: nor leech paid sooner"), Berserker.Stat(TEXT("leech_payout_rate")), 0.0f, 0.001f);
+	Berserker.Take({{TEXT("Berserker_trunk_006"), 1, 0}});
+	TestEqual(TEXT("Open Wounds hands over a cap of 30"),
+			  Berserker.Stat(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat), 30.0f, 0.001f);
 	TestEqual(TEXT("and a decay of 1"), Berserker.Stat(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbDecayStat),
 			  1.0f, 0.001f);
+	Berserker.Take({{TEXT("Berserker_capstone_200"), 1, 3}});
+	TestEqual(TEXT("Eternal Hunger hands over health from nothing but leech"),
+			  Berserker.Stat(TEXT("health_recovered_only_from_leech")), 1.0f, 0.001f);
+	TestEqual(TEXT("and leech paid twelve times as fast, which is the three seconds in one quarter-second step"),
+			  Berserker.Stat(TEXT("leech_payout_rate")), 1100.0f, 0.001f);
+	TestEqual(TEXT("and no overleech cap"),
+			  Berserker.Stat(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat), 0.0f, 0.001f);
 	return true;
 }
 

@@ -1272,7 +1272,8 @@ void ACataclysmHUD::DrawPlayerVitals()
 				UCataclysmCombatOverlay::ColourFromHex(
 					UCataclysmCombatOverlay::TemporaryAbsorbFillHex), 1.0f);
 		DrawPoolText(UCataclysmCombatOverlay::ShieldBarTextFor(ShieldHeld, ShieldTop, Absorb,
-															   UCataclysmCombatOverlay::LeechAbsorbOf(Pawn)),
+															   UCataclysmCombatOverlay::LeechAbsorbOf(Pawn),
+															   UCataclysmCombatOverlay::CriticalStrikesFillTheBarrierOf(Pawn)),
 					 FString(),
 					 FBox2D(FVector2D(Px(PlayerBarMarginPx), Top),
 							FVector2D(Px(PlayerBarMarginPx) + Px(PlayerBarWidthPx), Top + Px(PlayerBarHeightPx))),

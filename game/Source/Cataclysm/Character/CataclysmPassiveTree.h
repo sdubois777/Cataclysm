@@ -673,7 +673,7 @@ public:
 	 * THE LARGEST AND NOT THE SUM, because a stat read with `LargestOfItsRows` grants its largest row. A caller that
 	 * reads a stat summed must not use this.
 	 *
-	 * AN OPTION ROW IS NAMED BY ITS OPTION ("Eternal Hunger"), any other by its node ("Open Wounds"); an option with no
+	 * AN OPTION ROW IS NAMED BY ITS OPTION ("Ragnarok"), any other by its node ("Open Wounds"); an option with no
 	 * name falls back to its node's. Two rows of the same value: the first counted keeps it.
 	 */
 	static FString LargestRowSourceFor(

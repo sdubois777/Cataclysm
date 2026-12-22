@@ -1950,6 +1950,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	// AND WHETHER THIS CHARACTER IS HELD BY CROWD CONTROL NOW, for `while_crowd_controlled` (Dead Weight, R27). The War
 	// trees' slice E1 (2026-11-27). The one reading every "is held" question uses.
 	State.bSelfCrowdControlled = UCataclysmSkillEffects::IsCrowdControlled(GetAvatarActor());
+	// AND WHETHER IT IS LEECHING LIFE, for `leeching_life` (Iron Will, the Berserker tree edit of 2026-12-21).
+	State.bLeechingLife = IsLeechingLife();
 	// AND WHETHER THE HIT TAKEN IN HAND WAS BLOCKED, for `hit_taken_was_unblocked` (the War trees' engine slice E2).
 	State.HitTakenBlocked = HitTakenBlockedNow;
 
@@ -1969,18 +1971,6 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 		}
 	}
 
-	// AND THE INCREASED MAXIMUM HEALTH, only when some row asks (`bSomeRowAsksIncreasedMaximumHealth`), for
-	// `increased_max_health` (Iron Will). The War trees' slice E1 (2026-11-27). The line's unconditional rows, evaluated
-	// with an empty state, so this can never ask for itself; no line is nought.
-	if (bSomeRowAsksIncreasedMaximumHealth)
-	{
-		const FCataclysmStatInputs* Health = StatInputs.Find(FName(TEXT("max_health")));
-		State.IncreasedMaximumHealthPercent = Health
-			? FMath::Max(0.0f, UCataclysmStatPipeline::Evaluate(Health->Base, Health->Modifiers,
-																FGameplayTagContainer(), FCataclysmStatConditions())
-								   .SumOfIncreases)
-			: 0.0f;
-	}
 	// AND THE MAXIMUM HEALTH FROM OTHER SOURCES, only when some row asks, for `max_health_from_other_sources` (Colossus,
 	// R3). The War trees' slice E3 (2026-11-27). The line evaluated with an empty state, so no scaled row -- this scale's
 	// own included -- is in it.
@@ -4199,9 +4189,12 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// until damage removes it. A judgement by the writing session that a respawn
 	// empties it: it is temporary, and this function removes what is temporary.
 	TemporaryAbsorb = 0.0f;
-	// AND ETERNAL HUNGER'S PART OF IT, with it (V3a, 2026-11-25).
+	// AND THE BARRIER, WHICH IS PART OF IT, with it (V3a, 2026-11-25), and what kept it.
 	LeechAbsorb = 0.0f;
 	LastLeechHealedAtSeconds = -1.0f;
+	LastCriticalStrikeBarrierAtSeconds = -1.0f;
+	// AND THE ATTACKS UNSTOPPABLE STILL COUNTED, earned in the life that ended (the Berserker tree edit, 2026-12-21).
+	AttacksCountedAtFullFervour = 0;
 	// AND TRAIL OF WIRE'S LAST TRAP, ruled 2026-11-25: the record clears at death (V4a).
 	LastSkillTrapSlotPlaced = ECataclysmAbilitySlot::None;
 
@@ -5937,7 +5930,6 @@ void UCataclysmAbilitySystemComponent::RemoveOwnStacksOf(const FString& Node)
 
 void UCataclysmAbilitySystemComponent::NoteWhatTheRowsAsk()
 {
-	bSomeRowAsksIncreasedMaximumHealth = false;
 	bSomeRowAsksMaximumHealthFromOtherSources = false;
 	bSomeRowAsksEvasionBeforeRemoval = false;
 	bSomeRowAsksTrapKindsActive = false;
@@ -5946,7 +5938,6 @@ void UCataclysmAbilitySystemComponent::NoteWhatTheRowsAsk()
 	{
 		for (const FCataclysmStatModifier& Row : Line.Value.Modifiers)
 		{
-			bSomeRowAsksIncreasedMaximumHealth |= Row.Scale == ECataclysmStatScale::PerPercentOfIncreasedMaximumHealth;
 			bSomeRowAsksMaximumHealthFromOtherSources |=
 				Row.Scale == ECataclysmStatScale::PerPointOfMaximumHealthFromOtherSources;
 			bSomeRowAsksEvasionBeforeRemoval |= Row.Scale == ECataclysmStatScale::PerPercentOfEvasionBeforeRemoval;
@@ -7702,6 +7693,11 @@ const TCHAR* UCataclysmAbilitySystemComponent::StrikeNearestNearAction = TEXT("s
 const TCHAR* UCataclysmAbilitySystemComponent::DashToStrongestAndStrikeAction = TEXT("dash_to_strongest_and_strike");
 const TCHAR* UCataclysmAbilitySystemComponent::DashToStrongestStrikeIfMarkedAction =
 	TEXT("dash_to_strongest_strike_if_marked");
+const TCHAR* UCataclysmAbilitySystemComponent::MoveToNearestOfTheSlainAction = TEXT("move_to_nearest_of_the_slain");
+const TCHAR* UCataclysmAbilitySystemComponent::CriticalStrikeBarrierAction = TEXT("critical_strike_barrier");
+const TCHAR* UCataclysmAbilitySystemComponent::AttacksCountedAtFullFervourStat =
+	TEXT("attacks_counted_at_full_fervour");
+const TCHAR* UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat = TEXT("every_blow_is_critical");
 const TCHAR* UCataclysmAbilitySystemComponent::CritIncreasesToAilmentsStat =
 	TEXT("crit_multiplier_increases_to_poison_and_bleed_percent");
 const TCHAR* UCataclysmAbilitySystemComponent::InterposeChanceStat = TEXT("interpose_chance");
@@ -9288,8 +9284,8 @@ void UCataclysmAbilitySystemComponent::NoteOverheal(float Overheal)
 void UCataclysmAbilitySystemComponent::SpendTemporaryAbsorb(float Taken)
 {
 	TemporaryAbsorb = FMath::Max(0.0f, TemporaryAbsorb - FMath::Max(0.0f, Taken));
-	// AND ETERNAL HUNGER'S PART IS CUT TO WHAT REMAINS, ruled 2026-11-25 ("its own count cut by damage"): damage takes
-	// the absorb as one pool, and the part can never be more than the whole.
+	// AND THE BARRIER IS CUT TO WHAT REMAINS, ruled 2026-11-25 ("its own count cut by damage"): damage takes the absorb
+	// as one pool, and the part can never be more than the whole.
 	LeechAbsorb = FMath::Min(LeechAbsorb, TemporaryAbsorb);
 }
 
@@ -9334,23 +9330,109 @@ void UCataclysmAbilitySystemComponent::NoteLeechHealed(float Overheal)
 	{
 		return;
 	}
-	// THE LARGEST ROW AND NOT THEIR SUM, R14 (the War trees' engine slice E3, 2026-11-27): Open Wounds and Eternal Hunger
-	// together allow 100% above maximum, not 130%.
-	const float CapPercent = LargestOfItsRows(FName(LeechOverhealAbsorbCapStat));
+	// ONLY A CHARACTER HOLDING OPEN WOUNDS' ROW OVERFLOWS INTO THE BARRIER. Thick Skin's row lets critical strikes fill
+	// it and says nothing of leech.
 	const FGameplayAttribute MaxHealthAttribute = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
-	if (CapPercent <= 0.0f || !HasAttributeSetForAttribute(MaxHealthAttribute))
+	if (LargestOfItsRows(FName(LeechOverhealAbsorbCapStat)) <= 0.0f || !HasAttributeSetForAttribute(MaxHealthAttribute))
 	{
 		return;
 	}
-	// ETERNAL HUNGER'S PART HAS ITS OWN CAP, "up to 100% above your Maximum HP", of the whole maximum. ADDED TO THE
-	// ONE ABSORB, which damage takes first, and counted in the part so the decay can find it.
-	const float Cap = GetNumericAttribute(MaxHealthAttribute) * CapPercent / 100.0f;
+	// ADDED TO THE ONE ABSORB, which damage takes first, and counted in the barrier so the decay can find it. THE CAP IS
+	// THE LARGER OF THE TWO SOURCES', of the whole maximum.
+	const float Cap = GetNumericAttribute(MaxHealthAttribute) * BarrierCapPercent() / 100.0f;
 	const float Added = FMath::Min(Overheal, FMath::Max(0.0f, Cap - LeechAbsorb));
 	if (Added > 0.0f)
 	{
 		LeechAbsorb += Added;
 		TemporaryAbsorb += Added;
 	}
+}
+
+namespace CataclysmBarrier
+{
+	/** The Thick Skin row among `Actions` with the largest cap, or null when none is held. */
+	const FCataclysmPoolAction* CriticalStrikeRowOf(const TArray<FCataclysmPoolAction>& Actions)
+	{
+		const FCataclysmPoolAction* Largest = nullptr;
+		for (const FCataclysmPoolAction& Action : Actions)
+		{
+			if (Action.bCriticalStrikeBarrier && (!Largest || Action.EventValue > Largest->EventValue))
+			{
+				Largest = &Action;
+			}
+		}
+		return Largest;
+	}
+}
+
+float UCataclysmAbilitySystemComponent::BarrierCapPercent() const
+{
+	// THE LARGER OF THE TWO, NEVER THEIR SUM: the owner's answer of 2026-12-21. Each source's own largest row, as R14
+	// ruled for the leech rows on 2026-11-27.
+	const FCataclysmPoolAction* const CriticalRow = CataclysmBarrier::CriticalStrikeRowOf(PoolActions);
+	return FMath::Max(LargestOfItsRows(FName(LeechOverhealAbsorbCapStat)), CriticalRow ? CriticalRow->EventValue : 0.0f);
+}
+
+float UCataclysmAbilitySystemComponent::CriticalStrikeBarrierSeconds() const
+{
+	const FCataclysmPoolAction* const CriticalRow = CataclysmBarrier::CriticalStrikeRowOf(PoolActions);
+	return CriticalRow ? CriticalRow->StackSeconds : 0.0f;
+}
+
+void UCataclysmAbilitySystemComponent::AddCriticalStrikeBarrier(const FCataclysmPoolAction& Row)
+{
+	const FGameplayAttribute MaxHealthAttribute = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
+	if (!HasAttributeSetForAttribute(MaxHealthAttribute))
+	{
+		return;
+	}
+	// THE TIME FIRST, AT THE CAP TOO: "The barrier is lost 4 seconds after your last critical strike", full or not.
+	if (const UWorld* World = GetWorld())
+	{
+		LastCriticalStrikeBarrierAtSeconds = World->GetTimeSeconds();
+	}
+	const float MaximumHealth = GetNumericAttribute(MaxHealthAttribute);
+	const float Added = FMath::Min(MaximumHealth * Row.Percent / 100.0f,
+								   FMath::Max(0.0f, MaximumHealth * BarrierCapPercent() / 100.0f - LeechAbsorb));
+	if (Added > 0.0f)
+	{
+		LeechAbsorb += Added;
+		TemporaryAbsorb += Added;
+	}
+}
+
+bool UCataclysmAbilitySystemComponent::IsLeechingLife() const
+{
+	const UWorld* World = GetWorld();
+	return World && LastLeechHealedAtSeconds >= 0.0f && World->GetTimeSeconds() - LastLeechHealedAtSeconds < 1.0f;
+}
+
+void UCataclysmAbilitySystemComponent::GrantAttacksCountedAtFullFervour(const FGameplayTagContainer& SkillTags)
+{
+	// SET, NEVER ADDED TO, and whole attacks only: "one for every 25 maximum Fervour you have". Nought for a character
+	// without the row, and for one whose attack its condition does not hold for, which ends any it had left as
+	// `TakeAttackCountedAtFullFervour` does.
+	AttacksCountedAtFullFervour = FMath::Max(
+		0, FMath::FloorToInt32(StatForSkill(FName(AttacksCountedAtFullFervourStat), SkillTags, 0.0f) + KINDA_SMALL_NUMBER));
+}
+
+bool UCataclysmAbilitySystemComponent::TakeAttackCountedAtFullFervour(const FGameplayTagContainer& SkillTags)
+{
+	if (AttacksCountedAtFullFervourLeft(SkillTags) <= 0)
+	{
+		AttacksCountedAtFullFervour = 0;
+		return false;
+	}
+	--AttacksCountedAtFullFervour;
+	return true;
+}
+
+int32 UCataclysmAbilitySystemComponent::AttacksCountedAtFullFervourLeft(const FGameplayTagContainer& SkillTags) const
+{
+	return AttacksCountedAtFullFervour > 0
+			&& StatForSkill(FName(AttacksCountedAtFullFervourStat), SkillTags, 0.0f) > 0.0f
+		? AttacksCountedAtFullFervour
+		: 0;
 }
 
 void UCataclysmAbilitySystemComponent::DecayLeechAbsorb(float Seconds)
@@ -9360,8 +9442,24 @@ void UCataclysmAbilitySystemComponent::DecayLeechAbsorb(float Seconds)
 	{
 		return;
 	}
-	// "WHILE YOU ARE NOT LEECHING": no leech payment in the last second, ruled 2026-11-25.
-	if (LastLeechHealedAtSeconds >= 0.0f && World->GetTimeSeconds() - LastLeechHealedAtSeconds < 1.0f)
+	// THICK SKIN KEEPS ALL OF IT FOR ITS SECONDS AFTER A CRITICAL STRIKE, whichever source put it there: one barrier (the
+	// owner's answer of 2026-12-21).
+	const float KeptSeconds = CriticalStrikeBarrierSeconds();
+	if (KeptSeconds > 0.0f && LastCriticalStrikeBarrierAtSeconds >= 0.0f
+		&& World->GetTimeSeconds() - LastCriticalStrikeBarrierAtSeconds < KeptSeconds)
+	{
+		return;
+	}
+	// AND WITH NO ROW LETTING LEECH FILL IT, NOTHING ELSE KEEPS IT: all of it is lost at once. Thick Skin's own sentence,
+	// and a barrier whose rows were taken off.
+	if (LargestOfItsRows(FName(LeechOverhealAbsorbCapStat)) <= 0.0f)
+	{
+		TemporaryAbsorb = FMath::Max(0.0f, TemporaryAbsorb - LeechAbsorb);
+		LeechAbsorb = 0.0f;
+		return;
+	}
+	// "WHEN YOU ARE NOT LEECHING", ruled 2026-11-25.
+	if (IsLeechingLife())
 	{
 		return;
 	}
@@ -9372,7 +9470,7 @@ void UCataclysmAbilitySystemComponent::DecayLeechAbsorb(float Seconds)
 	{
 		return;
 	}
-	// ONLY ETERNAL HUNGER'S PART, AND THE WHOLE ABSORB BY THE SAME AMOUNT, so another source's shield keeps what it held.
+	// ONLY THE BARRIER, AND THE WHOLE ABSORB BY THE SAME AMOUNT, so another source's shield keeps what it held.
 	const float Lost = FMath::Min(LeechAbsorb,
 								  GetNumericAttribute(MaxHealthAttribute) * PercentPerSecond / 100.0f * Seconds);
 	LeechAbsorb -= Lost;
@@ -11126,6 +11224,29 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				if (bCertainBleed)
 				{
 					UCataclysmAilments::ClearChanceSetBy(this);
+				}
+			}
+			continue;
+		}
+		// CUT AND RUN, the owner's Berserker tree edit of 2026-12-21: "each enemy you kill moves you to the nearest other
+		// enemy within 6 metres of it". Measured from the SLAIN enemy, not the wearer, as the sentence says; the sphere
+		// search answers nearest first and the slain is passed over. It strikes nothing. No wait of its own: "each enemy
+		// you kill", so two kills of one attack move the wearer twice.
+		if (Action.bMoveToNearestOfTheSlain)
+		{
+			AActor* Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
+			if (bLanded && Self && EventTarget && Action.Percent > 0.0f && !UCataclysmSkillEffects::IsDead(Self)
+				&& !StackedThisEvent.Contains(Action.TriggerKey))
+			{
+				StackedThisEvent.Add(Action.TriggerKey);
+				for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(
+						 GetWorld(), Self, EventTarget->GetActorLocation(), Action.Percent * 100.0f))
+				{
+					if (Near && Near != EventTarget && !UCataclysmSkillEffects::IsDead(Near))
+					{
+						UCataclysmMovement::PlaceBeside(Self, Near);
+						break;
+					}
 				}
 			}
 			continue;
@@ -13756,6 +13877,16 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 		{
 			UCataclysmRetaliation::PayPulseFor(this, GetAvatarActor(), Action.EventValue, BigHitBlowWorth,
 											   Action.Percent, /*bApplyBleed=*/false);
+		}
+		return;
+	}
+
+	if (Action.bCriticalStrikeBarrier)
+	{
+		// TOUCH OF NOTHING REFUSES IT, as it refuses the absorb below. Issue #1722.
+		if (!RefusedByTouchOfNothing(Action))
+		{
+			AddCriticalStrikeBarrier(Action);
 		}
 		return;
 	}
