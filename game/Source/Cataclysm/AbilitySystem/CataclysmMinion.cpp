@@ -2629,6 +2629,7 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 	{
 		FCataclysmHitDelivery Blow;
 		Blow.bIsAnExtraStrike = bStrikingAgain;
+		Blow.bIsAStrikeWithTheSummoner = bStrikingWithItsSummoner;
 		UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects(this, Target, Blow, Dealt, Resolved.bWasCritical, [&]()
 		{
 			TGuardValue<bool> Again(bStrikingAgain, true);

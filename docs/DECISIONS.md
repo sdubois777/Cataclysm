@@ -2,6 +2,127 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Necromancer tree as the owner approved it: minions with a lifespan die for the ones you keep, a minion raised on a rare enemy's remains takes its rarity, minions take heavy hits for you, strike what you hit and share their own hits, Heavy skills start from a minion, and the health each minion had for every other one goes
+
+**SAID FIRST.**
+- **Only a part of it has run in Unreal.** One short run, at `e8361e7f2`, performed 264 tests: 263 succeeded, and one failed by a
+  mistake of the test itself, corrected since. What came after that commit has been read by the compiler and has not run: where a
+  Heavy skill starts, the new rows, the removal of the old Bound Bones, and the merge with the fourth batch of skill enchantments.
+- **Nobody has played it.** Every new number is a first guess. The page said of **Grave Robber, Bone Armour, Gathering Dark and Bound
+  Bones** that they could be too strong.
+- **Two changes also take something away.** With 20 minions, Bone Armour and Strength in Numbers each lowered the damage you take by
+  20%, and Strength in Numbers gave 20% more damage. Both are gone.
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, about 21:26, on `.claude/windows/tree_necromancer_for_the_owner_2026-12-21.md`, a page of
+twenty-four numbered changes and five questions: "Yes, all five". The coordinating session took this as the page's recommended answer
+to each question and as yes to all twenty-four changes.
+1. Made Room: only its sentence is made true. No summon skill releases minions.
+2. Gathering Dark: Heavy skills may start from a minion.
+3. Grave Robber: a stronger minion reserves 1.5, 2 or 3 times the Fervour, as a thrall of that rarity does.
+4. Marrow Feast: no limit on the healing.
+5. Festering: weapon skills that land on remains detonate them by themselves.
+
+**WHAT CHANGED, NODE BY NODE.** "Permanent minions" are Barrow Guards, Bone Reapers, Skeletal Mages and thralls. A minion "with a
+lifespan" lasts a set time. The Abomination and the Bone Colossus are neither.
+
+| # | Node | Was | Is | Rows |
+|---|---|---|---|---|
+| 1 | Grave Pact (`keystone_lg_kC`) | minions took 30% less damage | when damage would kill a permanent minion, the nearest one with a lifespan within 8 metres dies instead, and the permanent one is restored to 30% of its maximum health | `another_minion_dies_for_a_permanent_one_restoring_percent` 30 in place of `minion_damage_taken` 30 less |
+| 2 | Grave Robber (`keystone_os_kB`) | raising on remains gave 5 Fervour | the minion has the size, health and damage of the rarity that died there, for 1.5, 2 or 3 times the Fervour; a Boss counts as a Herald | `minion_on_remains_takes_rarity` 1 in place of 5 Fervour on `minion_raised_on_remains` |
+| 3 | Bone Armour (`keystone_gr_kA`) | 1% less damage taken for each minion, up to 20 | a hit of more than 10% of maximum health is taken by the nearest minion within 6 metres that can: each once in 20 seconds, all together once in 4 | `minion_takes_hits_above_health_percent` 10 in place of `damage_taken` 1 less for each minion |
+| 4 | Strength in Numbers (`capstone_25`, 3) | 1% more damage and 1% less damage taken for each minion, up to 20 | each minion within 10 metres of an enemy you hit strikes it too, once a second each, for 25% of its own hit | `minions_strike_what_you_hit_percent` 25 in place of three rows |
+| 5 | Gathering Dark (`capstone_50`, 3) | 2% area for each minion | the same, and Heavy skills start from you or from a minion within 15 metres, whichever is nearest to where you aim, and do not detonate it | `skill_starts_from_a_minion_within_metres` 15 for `Slot.Heavy`, beside the old row |
+| 6 | Bound Bones (`capstone_100`, 3) | each minion had 5% of your maximum health for every other minion | each hit on a minion, up to its maximum health, is divided among all your minions by their maximum health | `minion_hits_divided_among_minions` 1 in place of the old row |
+| 7 | Made Room (`basic_ch_stem1`) | the minions the Abomination releases did not detonate, and the nodes about detonations did nothing for a minion no summon skill raised | they do; a minion no summon skill raised detonates for three times its own hit | code |
+| 8 | Marrow Feast (`keystone_gr_kB`) | 1% of maximum health for a minion's death, at most once in 0.1 seconds | for every death and detonation | the row's wait goes |
+| 9 | Fervour (`basic_spine_000`) | an enemy your minion killed more than 10 metres from you gave nothing | it gives 1 | `fervour_on_far_enemy_death_to_a_minion` 1, beside the old row |
+| 10 | Shielding Ranks (`basic_gr_a0`), Death Ward (`basic_gr_b1`), Steadfast Among Them (`basic_gr_c0`) | raised what the character already had by 1%, 2% and 2% a point | add 1, 2 and 2 points | `increased` becomes `flat` |
+| 11 | Bone Knit (`basic_gr_b2`) | 3% increased Health Regeneration a point | 0.25% of maximum health each second a point | `health_regen` 0.01 for every 4 `max_health`, flat |
+| 12 | Many Made One (`basic_lg_d0`) | only let the Abomination rise sooner | also 2% increased health a point for permanent minions and the Abomination | `minion_health` 2 increased, one row for `Minion.Permanent` and one for the new tag `Minion.Abomination` |
+| 13 | Reforged (`basic_lg_stem1`) | healed when a summon skill had no room, but the skills it was for were refused because their Fervour was reserved | such a skill costs no Fervour when too much is reserved to pay for it | code |
+| 14 | Ringed in Bone (`keystone_gr_kC`) | 100 Crowd Control Resistance, which the tree's drawback lowers | an immunity | `immune_to_crowd_control` 1 in place of `crowd_control_resistance` 100 |
+| Question 5 | Festering (`basic_os_c0`) | changed what detonated remains do and detonated none | weapon skills that land on remains detonate them for 0.25% a point of the dead creature's maximum health | `weapon_skills_detonate_remains` 1 and `remains_detonation_percent_of_maximum_health` 0.25 |
+| 19 | The Horde Ascendant (`capstone_200`, 3) | a minion's copy of Gravebell or Marrow Lance detonated your minions | a copy detonates none of them; the sentence names what is not copied | code |
+| 23 | Mantle of Bone (`basic_os_a0`) | the basic attack detonated remains too | only weapon skills do | code |
+
+**Sentences only** (15 to 18, 20 to 22, 24), each to say what the game does: The Restless Dead, Bone Colossus, Grave Swap, Shared Flesh,
+Lit Fuse, Mass Grave, Living Bombs and Ripened. The Restless Dead's chance, 20%, is stated for the first time.
+
+**REMOVED, BY THE OWNER'S RULE OF 2026-12-20 THAT A MECHANISM WITH NO ROW GOES IN THE SAME CHANGE.** The health each minion had for
+every other minion: the stat `minion_health_percent_of_yours_per_other_minion`, its reader, what each minion remembered of it, and its
+tests.
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** They are the building session's. None was put to the owner.
+- **1, Grave Pact.** Every death of a permanent minion is answered, however its health reached nought, so one that the Ritualist's
+  Sacrificial Ward would spend is saved too. "Nearest" and 8 metres are measured from the minion that would die. It is asked after
+  Eternal Army. The one that dies instead is killed by nobody, and its death pays every node on a minion's death. A thrall is saved
+  and never dies for another. Giants and machines take no part.
+- **2, Grave Robber.** The minion gets no armour, which the sentence does not name. The remains' tag names the rarity only for a holder
+  of the node. The minion's reach grows with its body. Its reserve keeps the multiple when the skill gains a level and through a save.
+  With remains that all cost too much, the minion rises as usual, not on remains. Exhume's skill enchantment, two Bone Reapers for one
+  reserve, and the rarity's multiple both apply.
+- **3, Bone Armour.** A hit is everything that is not damage over time, a returned blow included. It is measured against maximum health
+  without the energy shield, and is asked after Interpose. Its damage type does not go with it, as with Interpose and Shared Flesh. The
+  two clocks are not saved.
+- **4, Strength in Numbers.** The strikes come when your hit's damage has been written, so a strike never takes a kill your own hit makes,
+  and a hit that kills uses nobody's turn. Of several enemies hit together each minion strikes the one nearest to it. No line of sight is
+  asked. A strike is a hit and no attack, so nothing that happens once for each attack is set off. A thrall strikes at once, without its
+  swing. The Abomination and the Bone Colossus strike, machines do not. **Under Conduit** a minion's ordinary hit is yours and sets the
+  others off (the owner's rulings of 2026-12-20); a strike does not, and neither does the half of one that Unchained Fury chains to
+  another enemy.
+- **5, Gathering Dark.** Thralls and giants count as minions to start from, machines do not. Fifteen metres is measured from you, "nearest
+  to where you aim" along the ground, and a tie is yours. The minion is chosen at the press and followed until the blow lands; if it is
+  gone by then, the blow lands from where it stood at the press. A swing that is held chooses when it is let go. You still turn, swing
+  and pay. What a skill measures from you is measured from the minion: its reach, its pull and push, "from behind", the ground it leaves
+  and the trap it places. The body a use starts from is never detonated by that use, whichever rule chose it. **Four skill enchantments
+  meet it:** Compel's, Armor Piercing Bolt's and Mercy Stroke's choose their own minion or gadget first, and Searing Hook, carried to the
+  enemy that last hit you, starts from whoever stands nearest to that enemy. A second use an item grants chooses anew by the same aim.
+  Follow Through's repeat starts where the use it repeats did. An item that turns the Heavy key into a trap or a gadget puts it at the
+  minion. The Ravager's Overreach still pulls to you.
+- **6, Bound Bones.** The others' parts arrive at the end of the frame, and one attacker's hits of a frame are joined into one: an area
+  attack on 45 husks then strikes each twice and not forty-five times, and took 8.73 ms in the run named above. The striker's on-hit
+  effects reach only the minion it struck. A lone minion's hit counts only up to its maximum health too. A thrall's own creatures take no
+  part.
+- **7, Made Room.** The coming follower's room is kept as a figure while the released minions detonate, so a husk raised by one of the
+  blasts cannot take it. A creature that is being taken is held alive meanwhile, which extends the owner's ruling of 2026-11-22 ("it
+  should still take them even if it would kill"). An enemy is struck by one of the detonations that go off together (the ruling of
+  2026-12-05), and each minion goes off once.
+- **9, Fervour.** Gadgets, traps and a thrall's own creatures count as "one of your minions" here. The ground Lingering Rot leaves does not.
+  This builds what the entry on the Necromancer's first rows left out: "A minion's kill farther away than that is not built".
+- **10, 11.** The rows were shares of the little the character already had. The figures are the old ones, as points.
+- **12, Many Made One.** The Abomination has a tag of its own, so that this 2% joins its other increases in one sum, and Standing Army's
+  and Lone Revenant's rows, which name permanent minions, still do not reach it.
+- **13, Reforged.** A pool that could hold the cost and is not full enough pays as ever: only reserved Fervour makes the skill free. A use
+  that raised at least one minion heals nothing.
+- **14, Ringed in Bone.** An immunity stops a silence and Madness since this branch's commit `e562cdde8`. Cripple and Wither still land.
+- **19 and 23.** A copy that any other actor casts, a gadget's or a set minion's too, detonates none of your minions, as under Lit Fuse
+  already. The basic attack leaves remains alone as Lit Fuse leaves your minions alone.
+
+**WITH OTHER TREES.** A hit a minion takes for you (3) does not reach you, so it does not start the Bulwark's Titanfall; with 6 it is then
+divided among all your minions. A minion that dies for another (1) sets off the Ritualist's Dominion, Shared Ruin and Every One Bursts.
+**Shared Ruin with 2 could be too strong**: a dying minion deals 20% of its maximum health to everything within 4 metres.
+
+**RESEARCH.** The page's sources. Four pages were read again on 2026-12-22. Blizzard's page answered "not found" that day; what it said is
+what the session that wrote the page read there on 2026-12-21.
+
+| # | Source | Settled by it | Judgement |
+|---|---|---|---|
+| 1 | Path of Exile 2's Wooden Wall: 30% of damage from hits is taken from your nearest totem's life before yours (poe2db.tw/us/Warbringer); and this game's Sacrificial Ward | that what you summon may lose life in another's place | a whole death for a whole death, 8 metres, and 30% |
+| 2 | Path of Exile's Raise Spectre: a spectre keeps the abilities of the creature that died, and **not** its rarity (poedb.tw/us/Raise_Spectre) | that what you raise on may matter | the rarity, its price, and the Boss as a Herald |
+| 3 | Path of Exile's Bone Armour: 70% of damage from hits is taken from a buff on you and your minions, up to a fixed amount (poedb.tw/us/Bone_Armour) | bone in front of the caster takes hits first | a minion as what takes it, whole hits above 10%, 20 and 4 seconds |
+| 5 | Path of Exile's Perfect Crime: "Your Triggered Spells Trigger twice, once from each Triggerbot's location" (poedb.tw/us/Saboteur) | that a skill may start from what you command | Heavy skills only, one start, 15 metres |
+| 8 | Diablo III's Final Service (us.diablo3.blizzard.com/en-us/class/necromancer/passive): it heals 10% of life for each minion | healing for each minion lost, with no limit | 1% |
+| 4, 6, 7, 13 | none | nothing | all of it |
+
+**THE DESIGN DOCUMENT** now names the minions you have as this tree's core count, says that the Grave limb adds to damage reduction and
+crowd control resistance and does not multiply them, and names Ringed in Bone where it says what "nothing lowers your Movement Speed" means.
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. How often a hit takes more than 10% of a Necromancer's health, how
+many minions stand near what they hit, and what a minion raised on a Herald's remains does to a floor are not measured. The figures on
+the page are worked out from the tables and not from play.
+
+---
+
 ## 2026-12-21 — Creatures' blows fall when their animations show them: six moments that were taken as half a clip are measured, The Eleven is warned of for 0.80 seconds, and the Hellhound's charge keeps its 0.83
 
 **SAID FIRST.**

@@ -2489,6 +2489,12 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	const TGuardValue<TWeakObjectPtr<const AActor>> AimedAtIt(
 		ClickedTarget, GoneTo ? TWeakObjectPtr<const AActor>(GoneTo) : ClickedTarget);
 	const TGuardValue<FVector> AndSoIsARepeat(FreeRepeatAim, GoneTo ? GoneTo->GetActorLocation() : FreeRepeatAim);
+	// AND IT STARTS FROM WHOEVER STANDS NEAREST TO THAT ENEMY, the player beside it or a minion of theirs (Gathering Dark,
+	// 2026-12-21). The start chosen at the press was the one nearest the cursor, which may be far from it.
+	if (GoneTo)
+	{
+		ChooseWhereItStarts(/*NamedByARow=*/nullptr, /*bAimedAnew=*/true);
+	}
 
 	// Aimed at the cursor rather than at wherever the character happens to be
 	// facing. A top-down game gives the player no other way to point a cone.

@@ -1052,6 +1052,8 @@ void UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects(AActor* Follower, A
 		AsItsOwn.bIsMelee = Blow.bIsMelee;
 		AsItsOwn.bCannotCriticallyStrike = Cast<ACataclysmMinion>(Follower) != nullptr;
 		AsItsOwn.bCannotPenetrate = AsItsOwn.bCannotCriticallyStrike;
+		// AND THE HALF OF A STRIKE WITH THE SUMMONER SETS OFF NO MORE OF THEM, as that strike sets off none.
+		AsItsOwn.bIsAStrikeWithTheSummoner = Blow.bIsAStrikeWithTheSummoner;
 		UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, HitAsDealt, /*Delivering=*/nullptr, &AsItsOwn);
 	}
 	// READ ONCE, BEFORE THE FIRST, as `UCataclysmShadowImages::StrikeAgain` reads it.

@@ -911,7 +911,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditStrengthInNumbersTest,
  * their own blow. Of two creatures hit together a minion strikes the one nearest to it, and only that one, and the guard at
  * 12 metres from the first is 7.6 from the second and strikes that; for one that the player's own hit kills nobody uses its
  * turn. None of them decides anything by itself: what drives them is taken away. Under Conduit a guard's own blow sets the
- * strikes off and a strike does not. CONTROL: with no row only the player's hit lands.
+ * strikes off and a strike does not, and neither does the half of one that Unchained Fury chains to another enemy. CONTROL:
+ * with no row only the player's hit lands.
  */
 bool FCataclysmTreeEditStrengthInNumbersTest::RunTest(const FString&)
 {
@@ -1041,6 +1042,31 @@ bool FCataclysmTreeEditStrengthInNumbersTest::RunTest(const FString&)
 	WithTheMageRestedSoonAfter([&]() { YouHit(Struck); CataclysmTestWorld::RunClock(World, 0.1f); FarGuard->DeliverBlowTo(Struck.Actor, 1.0f); });
 	TestEqual(TEXT("CONTROL: a minion's own hit does"), AreHeard(),
 			  FString(TEXT("far guard, guard, mage, player, thrall")));
+
+	// AND THE HALF OF A STRIKE THAT A RUNNING BUFF CHAINS TO THE SECOND ENEMY, 5.8 metres from the first. The guard 12 metres
+	// from the first is within 10 of the second, rested, and strikes it if that half sets anything off.
+	UCataclysmSelfBuffSkill* Chain = Grant<UCataclysmSelfBuffSkill>(Player, ECataclysmAbilitySlot::Support,
+																	TEXT("Duration=60; Radius=10"), TEXT("A chain"));
+	Player.Hold({Numbers, {TEXT("minion_hits_count_as_yours"), Flat(1.0f)},
+				 {UCataclysmSelfBuffSkill::BuffMeleeHitsChainMetresStat, Flat(7.0f)}});
+	if (!TestNotNull(TEXT("set-up: a buff that chains melee hits"), Chain))
+	{
+		return false;
+	}
+	Chain->ManaCostOverride = 0.0f;
+	Chain->FervourCostOverride = 0.0f;
+	TestTrue(TEXT("set-up: and it runs"),
+			 Player.System->TryActivateAbility(Chain->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false)
+				 && Chain->IsActive());
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	YouHit(Struck);
+	CataclysmTestWorld::RunClock(World, 0.4f);
+	TestEqual(TEXT("**THE HALF OF A STRIKE CHAINED TO ANOTHER ENEMY SETS OFF NO MORE OF THEM**"), AreHeard(),
+			  FString(TEXT("guard, guard on the second, mage, player, thrall, thrall on the second")));
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	Guard->DeliverBlowTo(Struck.Actor, 1.0f);
+	CataclysmTestWorld::RunClock(World, 0.1f);
+	TestTrue(TEXT("CONTROL: the half of a minion's own blow does"), AreHeard().Contains(TEXT("far guard on the second")));
 	Events->OnHit.Remove(Listening);
 	return true;
 }
@@ -1465,6 +1491,94 @@ bool FCataclysmTreeEditGatheringDarkHoldsTest::RunTest(const FString&)
 			 UCataclysmFollowThrough::MakePendingRepeat(Holder.Actor));
 	TestTrue(TEXT("**and strikes it from there**"), AtItsSide.Lost() > 0.0f);
 	TestEqual(TEXT("CONTROL: the creature before you is untouched"), BeforeYou.Lost(), 0.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditGatheringDarkCarriedTest,
+	"Cataclysm.NecromancerTreeEdit.AStrikeThatCarriesYouToAnEnemyStartsFromWhoeverStandsNearestToThatEnemy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Searing Hook's skill enchantment, "strikes the enemy that last hit you, if you can see it within 10 meters, carrying you
+ * to it", together with Gathering Dark. The Necromancer aims just past a guard 10 metres ahead, and the last to hit them
+ * stands 6 metres to one side. The push says where the blow comes from: from the Necromancer, who stands beside that enemy
+ * by then, and not from the guard nearest the aim. With an imp nearer to that enemy than the Necromancer is, from the imp.
+ * Follow Through's repeat of a use that started from the guard goes to that enemy as well, and its blow comes from the
+ * Necromancer. CONTROL: while nobody has hit the Necromancer the blow comes from the guard.
+ */
+bool FCataclysmTreeEditGatheringDarkCarriedTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	const ACataclysmMinion* Guard = Raise(Holder, TEXT("BarrowGuard"), FVector(10 * M, 0, 0), 0.0f);
+	UCataclysmStrikeSkill* Hook =
+		GrantFree<UCataclysmStrikeSkill>(Holder, TEXT("Radius=2.5; Angle=60; MaxTargets=1; Knockback=2"),
+										 ECataclysmAbilitySlot::Heavy, TEXT("A hook"));
+	if (!TestTrue(TEXT("set-up: a guard and a hook"), Guard && Hook))
+	{
+		return false;
+	}
+	const TPair<const TCHAR*, FCataclysmStatModifier> Carries{
+		UCataclysmStrikeSkill::StrikeCarriesYouToLastStrikerMetresStat, Flat(10.0f)};
+	const FVector PastTheGuard(11.5f * M, 0, 0);
+	const FVector AtTheSide(0, 6 * M, 0);
+	const auto MetresX = [](const FFoe& Foe) { return static_cast<float>(Foe.Actor->GetActorLocation().X) / M; };
+	const auto MetresY = [](const FFoe& Foe) { return static_cast<float>(Foe.Actor->GetActorLocation().Y) / M; };
+	Holder.Hold({StartsFromAMinion(), Carries});
+	{
+		const FFoe BeforeTheGuard(World, PastTheGuard);
+		TestTrue(TEXT("CONTROL: while nobody has hit you the blow comes from the guard and pushes its way"),
+				 UseAt(Holder, Hook, PastTheGuard) && BeforeTheGuard.Lost() > 0.0f && MetresX(BeforeTheGuard) > 13.0f);
+	}
+	{
+		const FFoe BeforeTheGuard(World, PastTheGuard);
+		const FFoe Striker(World, AtTheSide);
+		HitBy(Striker, Holder.Actor, 10.0f);
+		TestTrue(TEXT("set-up: the hook is used, and carries you beside the enemy that hit you"),
+				 UseAt(Holder, Hook, PastTheGuard)
+					 && FVector::Dist2D(Holder.Actor->GetActorLocation(), AtTheSide) < 1.5f * M);
+		TestTrue(TEXT("set-up: that enemy alone is struck"), Striker.Lost() > 0.0f && BeforeTheGuard.Lost() <= 0.0f);
+		TestTrue(*FString::Printf(TEXT("**THE BLOW COMES FROM YOU, NOT FROM THE GUARD**: it stands at %.1f, %.1f"),
+								  MetresX(Striker), MetresY(Striker)),
+				 FMath::Abs(MetresX(Striker)) < 0.3f && MetresY(Striker) > 7.5f);
+	}
+	Holder.Actor->SetActorLocation(FVector::ZeroVector);
+	{
+		// WITHIN THE HOOK'S REACH, so nobody is carried.
+		const FFoe Striker(World, FVector(0, 2.2f * M, 0));
+		ACataclysmMinion* Imp = Raise(Holder, TEXT("Imp"), FVector(1.2f * M, 2.2f * M, 0), 0.0f);
+		HitBy(Striker, Holder.Actor, 10.0f);
+		TestTrue(TEXT("set-up: an imp, and the hook is used"), Imp && UseAt(Holder, Hook, PastTheGuard));
+		TestTrue(*FString::Printf(TEXT("**FROM A MINION THAT STANDS NEARER TO IT THAN YOU**: it stands at %.1f, %.1f"),
+								  MetresX(Striker), MetresY(Striker)),
+				 Striker.Lost() > 0.0f && MetresX(Striker) < -1.5f);
+		if (Imp)
+		{
+			Imp->Destroy();
+		}
+	}
+	Holder.Actor->SetActorLocation(FVector::ZeroVector);
+	Holder.Hold({StartsFromAMinion(), Carries, {UCataclysmFollowThrough::EverySecondsStat, Flat(3.0f)}});
+	{
+		const FFoe Weak(World, PastTheGuard, /*Health=*/1.0f);
+		const FFoe NextToIt(World, FVector(12 * M, 1 * M, 0));
+		const FFoe Striker(World, AtTheSide);
+		TestTrue(TEXT("set-up: a use that starts from the guard kills"),
+				 UseAt(Holder, Hook, PastTheGuard) && UCataclysmSkillEffects::IsDead(Weak.Actor));
+		HitBy(Striker, Holder.Actor, 10.0f);
+		TestTrue(TEXT("set-up: and is repeated"),
+				 UCataclysmFollowThrough::NoteMeleeKill(Holder.Actor, FName(*Hook->SkillName))
+					 && UCataclysmFollowThrough::MakePendingRepeat(Holder.Actor));
+		TestTrue(*FString::Printf(TEXT("**THE REPEAT GOES TO IT TOO, AND COMES FROM YOU**: it stands at %.1f, %.1f"),
+								  MetresX(Striker), MetresY(Striker)),
+				 NextToIt.Lost() <= 0.0f && FMath::Abs(MetresX(Striker)) < 0.3f && MetresY(Striker) > 7.5f);
+	}
 	return true;
 }
 
