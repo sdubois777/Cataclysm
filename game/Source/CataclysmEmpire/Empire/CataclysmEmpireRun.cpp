@@ -629,6 +629,21 @@ void UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned()
 	}
 }
 
+int32 UCataclysmEmpireRun::OpenTheBossForPractice(ECataclysmType Cataclysm)
+{
+	if (!LivingCataclysms().Contains(Cataclysm))
+	{
+		return INDEX_NONE;
+	}
+	QuestObjectivesByCataclysm.FindOrAdd(Cataclysm) = QuestObjectivesToFinish(Cataclysm);
+	OpenCataclysmDungeonIfEarned();
+	const FCataclysmDungeon* Opened = Dungeons.FindByPredicate([Cataclysm](const FCataclysmDungeon& Standing)
+	{
+		return Standing.Type == ECataclysmDungeonType::Cataclysm && Standing.Arenas.Contains(Cataclysm);
+	});
+	return Opened != nullptr ? Opened->DungeonId : INDEX_NONE;
+}
+
 void UCataclysmEmpireRun::DeepenCataclysmDungeon()
 {
 	// NO BOSS GROWS SINCE 2026-12-09, so this keeps each standing boss dungeon's walk at one floor an arena -- one for

@@ -95,6 +95,7 @@
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmVoidNexusCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
@@ -126,6 +127,7 @@
 // For `CapitalMap`, the level a walk's end returns to. Issue #2733 slice 3.
 #include "Interface/CataclysmCharacterSelectWidget.h"
 #include "HAL/IConsoleManager.h"
+#include "Save/CataclysmKeptCampaign.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveWriter.h"
@@ -1557,7 +1559,7 @@ bool ACataclysmDungeonGameMode::EnterThePendingWalkIfReady()
 {
 	UWorld* World = GetWorld();
 	UCataclysmGameInstance* Instance = World ? Cast<UCataclysmGameInstance>(World->GetGameInstance()) : nullptr;
-	if (!Instance || Instance->PendingWalkDungeonId == INDEX_NONE)
+	if (!Instance || (Instance->PendingWalkDungeonId == INDEX_NONE && Instance->PendingPracticeTier == 0))
 	{
 		return false;
 	}
@@ -1572,6 +1574,7 @@ bool ACataclysmDungeonGameMode::EnterThePendingWalkIfReady()
 	if (!FrontEndRequested().IsEmpty())
 	{
 		Instance->PendingWalkDungeonId = INDEX_NONE; // A refused arrival's: no walk.
+		Instance->PendingPracticeTier = 0;			 // And no practice fight.
 		return false;
 	}
 
@@ -1581,6 +1584,23 @@ bool ACataclysmDungeonGameMode::EnterThePendingWalkIfReady()
 	if (!Writer || !Writer->IsWriting() || !Controller || !Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()))
 	{
 		return false;
+	}
+
+	// A PRACTICE FIGHT IN PLACE OF A WALK, cleared before it begins as a walk is.
+	if (Instance->PendingPracticeTier > 0)
+	{
+		const int32 Tier = Instance->PendingPracticeTier;
+		Instance->PendingPracticeTier = 0;
+		const FString Refusal = BeginPracticeFight(Instance->PendingPracticeCataclysm, Tier);
+		if (!Refusal.IsEmpty())
+		{
+			UE_LOG(LogCataclysm, Error, TEXT("The practice fight did not begin: %s"), *Refusal);
+			if (!UCataclysmKeptCampaign::IsKeptIn(this)) // A campaign kept is on its way back already.
+			{
+				TravelTo(UCataclysmCharacterSelectWidget::CapitalMap); // A practice fight refused: no walk was made.
+			}
+		}
+		return Refusal.IsEmpty();
 	}
 
 	// CLEARED BEFORE IT IS ENTERED, so nothing can enter it a second time.
@@ -1650,6 +1670,11 @@ bool ACataclysmDungeonGameMode::ReturnToTheCapital()
 {
 	// AND A WALK ENDED HERE, if `LeaveEmpireDungeon` did not write the last floor's summary. Ruled 2026-12-20.
 	NoteTheFloorLeft();
+	// A WALK MADE WHILE THE CAMPAIGN WAS KEPT GIVES IT BACK, not a capital restocked for a walk the campaign never made.
+	if (UCataclysmKeptCampaign::IsKeptIn(this))
+	{
+		return UCataclysmKeptCampaign::In(this)->GiveBack();
+	}
 	UE_LOG(LogCataclysm, Log, TEXT("The walk is over: back to the capital."));
 	// THE MERCHANT RESTOCKS AFTER EVERY WALK, won or lost, one tier above this walk's (crafting slice 5, the owner's
 	// rulings of 2026-12-17). BEFORE THE TRIP, which writes the character record (`TravelTo` hands over), so the new
@@ -1657,6 +1682,40 @@ bool ACataclysmDungeonGameMode::ReturnToTheCapital()
 	// every hit and drop of the walk read, the developer's console variable included.
 	UCataclysmMerchant::RestockAfterAWalk(this, DifficultyTierIn(this));
 	return TravelTo(UCataclysmCharacterSelectWidget::CapitalMap); // A walk's end: back to the capital.
+}
+
+FString ACataclysmDungeonGameMode::BeginPracticeFight(ECataclysmType Cataclysm, int32 Tier)
+{
+	const UWorld* World = GetWorld();
+	UCataclysmGameInstance* Instance = UCataclysmGameInstance::In(this);
+	UCataclysmKeptCampaign* Campaign = UCataclysmKeptCampaign::In(this);
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	const APawn* Player = Controller ? Controller->GetPawn() : nullptr;
+	if (!Instance || !Campaign || !Player)
+	{
+		return TEXT("Nobody is playing in this level.");
+	}
+	if (UCataclysmSkillEffects::IsDead(Player))
+	{
+		return TEXT("The character is dead. Stand up again first.");
+	}
+	if (!Campaign->Keep())
+	{
+		return TEXT("The character and its run could not be saved, so the fight did not begin. The log says why.");
+	}
+
+	// THE FLOOR LEFT WRITES ITS COMBAT SUMMARY BEFORE THE RUN IS REPLACED: it says the tier it was fought at.
+	NoteTheFloorLeft();
+
+	UCataclysmEmpireRun* Run = Instance->BeginAPracticeRun(Cataclysm, Tier);
+	if (!EnterEmpireDungeon(Run->OpenTheBossForPractice(Cataclysm)))
+	{
+		Campaign->GiveBack();
+		return TEXT("The boss's dungeon could not be entered, so the character is loaded again as it was.");
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("A practice fight began: the %s Cataclysm's boss at tier %d. Nothing of it is saved."),
+		   *UCataclysmRoster::NameFor(Cataclysm).ToString(), Tier);
+	return FString();
 }
 
 int32 ACataclysmDungeonGameMode::ChooseSeed(int64 Entropy) const
@@ -3309,7 +3368,7 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	const bool bTheCataclysmBoss = FixedRung == CataclysmBossRungHere()
 		&& Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsTheCataclysmBossFloor();
 	const TSubclassOf<ACataclysmEnemyCharacter> Class = bTheCataclysmBoss
-		? CataclysmBossClassFor(CataclysmTheBossBelongsTo())
+		? CataclysmBossClassHere()
 		: ClassFor(Placement.Creature);
 	if (!Class)
 	{
@@ -7049,8 +7108,8 @@ bool ACataclysmDungeonGameMode::CreatureCannotMove(const AActor* Creature)
 	// A FLOOR SOURCE, OR A CREATURE DESIGNED NOT TO WALK, asked of the design and not of the kind. Until 2026-11-27 this
 	// named the Corrupted Sentinel; since the owner's "Walk everywhere" it walks to the player and can be led out of
 	// Shadowy Enemies' dark or Necrotic Ground's fog, so the coordinating session took it off the list (2026-11-27).
-	// No creature but a floor source is designed not to walk today. A creature that has not begun play has no designed
-	// speed yet (`ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond`) and is not counted.
+	// The Void Nexus is the one creature designed not to walk. A creature that has not begun play has no designed speed
+	// yet (`ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond`) and is not counted.
 	if (Creature == nullptr)
 	{
 		return false;
@@ -7437,6 +7496,14 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossCl
 	default:
 		return ACataclysmGatekeeperCharacter::StaticClass();
 	}
+}
+
+TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossClassHere() const
+{
+	const ECataclysmType Cataclysm = CataclysmTheBossBelongsTo();
+	return Cataclysm == ECataclysmType::Void && UCataclysmKeptCampaign::IsKeptIn(this)
+		? TSubclassOf<ACataclysmEnemyCharacter>(ACataclysmVoidNexusCharacter::StaticClass())
+		: CataclysmBossClassFor(Cataclysm);
 }
 
 TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassToRestore(const FCataclysmSavedCreature& Saved) const

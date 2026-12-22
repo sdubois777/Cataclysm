@@ -140,6 +140,13 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRunFacing(
 	return EmpireRun;
 }
 
+UCataclysmEmpireRun* UCataclysmGameInstance::BeginAPracticeRun(ECataclysmType Cataclysm, int32 Tier)
+{
+	const int32 Seed = static_cast<int32>(FDateTime::Now().GetTicks() & 0x7FFFFFFF);
+	return BeginACharactersEmpireRunFacing(Seed, Seed, ECataclysmSurgeMode::Static, /*LethalityRung=*/0, Tier,
+										   {Cataclysm});
+}
+
 UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(ACataclysmPlayerState& Winner,
 																  UCataclysmSaveWriter* Writer)
 {

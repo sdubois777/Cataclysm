@@ -1577,8 +1577,8 @@ void ACataclysmEnemyCharacter::RefreshWalkSpeed()
 	// zero here would freeze every creature in place for a frame.
 	//
 	// AND A CREATURE DESIGNED AT ZERO THAT NOBODY COMMANDS STAYS AT ZERO, and is put back to it when a commander had
-	// moved it, so it roots again rather than walking on at its last commander's pace. Issue #2793. No creature is
-	// designed at zero today: the Corrupted Sentinel was, and walks since the owner's "Walk everywhere" of 2026-11-27.
+	// moved it, so it roots again rather than walking on at its last commander's pace. Issue #2793. The Void Nexus is
+	// designed at zero. The Corrupted Sentinel was, and walks since the owner's "Walk everywhere" of 2026-11-27.
 	if (Base <= 0.0f)
 	{
 		if (bWasCommanded)
@@ -3076,9 +3076,9 @@ void ACataclysmEnemyCharacter::BeginPlay()
 	// rather than declaring it again per creature means there is one copy of
 	// the number and it cannot drift.
 	//
-	// A CREATURE DESIGNED AT ZERO STAYS AT ZERO. The Corrupted Sentinel's
-	// designed speed really is 0.0, and 20% more of nothing is nothing, which is
-	// the right answer: an aura does not un-root a turret.
+	// A CREATURE DESIGNED AT ZERO STAYS AT ZERO. The Void Nexus's designed
+	// speed really is 0.0, and 20% more of nothing is nothing, which is the
+	// right answer: an aura does not un-root what stands in the middle of its room.
 	//
 	// A COMMANDER DOES, SINCE ISSUE #2793: a creature the player has taken walks at 1.25 times its commander's pace
 	// whatever it was designed at (`RefreshWalkSpeed`). This designed figure is left as it is, so everything that

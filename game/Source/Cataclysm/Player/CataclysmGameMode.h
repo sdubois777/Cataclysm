@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "Dungeon/CataclysmEnemyScore.h"
+#include "Empire/CataclysmRoster.h"
 #include "CataclysmGameMode.generated.h"
 
 /**
@@ -112,6 +113,18 @@ public:
 
 	/** The level `TravelTo` asked for, for tests; empty until it did. */
 	FString TravelRequested() const { return TravelRequest; }
+
+	/**
+	 * Begin a practice fight: `Cataclysm`'s boss at difficulty `Tier`, in its own arena, on a run held only in memory.
+	 * `Cataclysm.PracticeBoss` calls it. NOTHING OF THE FIGHT IS SAVED: the character's campaign is kept first, and given
+	 * back when the fight ends (`UCataclysmKeptCampaign`).
+	 *
+	 * HERE, A LEVEL WITH NO FLOORS -- the capital, the sandbox -- it takes the character to the dungeon level, which
+	 * begins the fight when it arrives (`ACataclysmDungeonGameMode::EnterThePendingWalkIfReady`).
+	 *
+	 * @return why it did not begin, in words to print, or empty when it did
+	 */
+	virtual FString BeginPracticeFight(ECataclysmType Cataclysm, int32 Tier);
 
 	/** The select screen's level. Made in step 3b. */
 	static constexpr const TCHAR* FrontEndMap = TEXT("/Game/Maps/L_FrontEnd");

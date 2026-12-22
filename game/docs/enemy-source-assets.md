@@ -25,6 +25,12 @@ Terra, Sparrow, Feng Mao, Murdock, Serath and Kwang. Measured on 2026-12-10 from
 as .uasset counts and bytes on disk in GiB, the unit the rows above are in (`ParagonSevarog/` is 1,448,860,252 bytes,
 1.35 GiB, and 1,067 .uasset files). Slice 1a dresses the first three, and slice 1b the other three.
 
+The Void's Cataclysm boss, the Void Nexus, wears `ParagonMinions/Characters/Minions/Prime_Helix`, a golem of the Minions
+pack that also dresses the Imp and the Corrupted Sentinel (the owner's pick of 2026-12-21, "larger, black and purple"):
+the mesh `Meshes/Prime_Helix` and the clips `Idle`, `Death` and `Hitreact_Fwd`, `_Bwd`, `_Left` and `_Right` in
+`Animations`. Its material folder holds three materials, which the game tints through their own parameters. Its size, 480 cm
+tall and 648 cm wide, was worked out from the bounds stored in the mesh file and has not been measured in the editor.
+
 One more free Paragon pack, `ParagonGreystone/`, plays War's Cataclysm boss, the Warlord (`docs/Proposal_War_Cataclysm_Boss.md`,
 the owner's pick of 2026-12-09): the White Tiger body `Skins/WhiteTiger/Meshes/Greystone_WhiteTiger`, its helm
 `SM_Greystone_TigerHelm`, the clips in `Greystone/Animations`, and the Deflect effect `P_Greystone_Deflect_Looping`.
@@ -176,8 +182,7 @@ plays but its bite does: the pack has one skeleton for the pair.
 
 **Not used:** the `Down_Minions` folder's `Ranged` and `Super` hit reactions,
 which belong to minions no creature wears, `HitReact_FullBody_A` among them; and
-`ParagonMinions/Characters/Buff/Buff_Black` and `Prime_Helix`, which no creature
-wears either.
+`ParagonMinions/Characters/Buff/Buff_Black`, which no creature wears either.
 
 ## How big each one actually is
 

@@ -473,6 +473,17 @@ public:
 	virtual bool StaysWhereItIsPut() const { return false; }
 
 	/**
+	 * Whether nothing can move this character: no knockback, pull, launch, tether or other push of a rule or a skill.
+	 *
+	 * ONE CREATURE SAYS SO, the Void Nexus, "which stands in the middle and never walks" (the owner, 2026-12-21). A shove
+	 * on it still lands -- it staggers, and it counts as crowd control -- and moves it nowhere, as one into a wall does.
+	 * Asked in the one place every such move is made, `UCataclysmMovement::MoveWithoutSticking`.
+	 *
+	 * NOT THE DEPLOYED GADGETS OF `StaysWhereItIsPut`, which a shove does move.
+	 */
+	virtual bool NothingMovesIt() const { return false; }
+
+	/**
 	 * True when this character must start no hostile action at all.
 	 *
 	 * WHAT IT STOPS, AND WHERE. Its own swing and its abilities, refused in
@@ -488,11 +499,13 @@ public:
 	 * creature that cannot be safely hit is a different thing from one that
 	 * attacks. Issue #1680 records that reading.
 	 *
-	 * FALSE HERE, WHICH IS THE ANSWER FOR THE PLAYER AND FOR EVERY CREATURE
-	 * BUT FOUR. A floor's Field Medic, Demonic Guide's guide, the Plaguebearer
-	 * and an echo of Echoes of the Past say otherwise
-	 * (`ACataclysmEnemyCharacter::TakesNoHostileAction`). This comment said
-	 * "but one" until issue #2740, two rules after it had stopped being true.
+	 * FALSE HERE, WHICH IS THE ANSWER FOR THE PLAYER AND FOR NEARLY EVERY
+	 * CREATURE. A floor's Field Medic, Demonic Guide's guide, the Plaguebearer,
+	 * an echo of Echoes of the Past and a Cataclysm's boss still waiting for the
+	 * player's first action say otherwise
+	 * (`ACataclysmEnemyCharacter::TakesNoHostileAction`). So do the Psyker, the
+	 * Death boss and its Risen at moments of their own fights, and the Void
+	 * Nexus always, because it has no attack yet.
 	 *
 	 * NOT AN ATTACK A RULE ORDERS. The game mode makes an echo's one attack
 	 * (`StrikeAsARuleOrders`, `UseEnemyAbility`), and neither asks this.

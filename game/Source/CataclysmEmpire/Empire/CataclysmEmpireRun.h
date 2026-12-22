@@ -1727,6 +1727,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	bool IsCataclysmDungeonUnlocked() const;
 
+	/**
+	 * Opens `Cataclysm`'s boss dungeon now, for a practice fight (`UCataclysmGameInstance::BeginAPracticeRun`): its
+	 * objective count is met, and the opening every boss comes through does the rest, so the dungeon has the arena, the
+	 * depth and the modifiers a campaign's would.
+	 *
+	 * @return the dungeon's number, or INDEX_NONE when the run does not face `Cataclysm` or its boss has died
+	 */
+	int32 OpenTheBossForPractice(ECataclysmType Cataclysm);
+
 	// ----------------------------------------------------------------------
 	// The Cataclysm boss dungeon, once earned -- issue #1324 slice 6b
 	// ----------------------------------------------------------------------
