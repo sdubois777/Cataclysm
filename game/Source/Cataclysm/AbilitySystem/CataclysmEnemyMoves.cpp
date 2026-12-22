@@ -298,9 +298,12 @@ void UCataclysmEnemyMoves::PullAllNear(AActor* Puller, const FVector& Where, flo
 	Rules.EndsAgainst = EndsAgainst;
 	TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(Puller->GetWorld(), Puller, Where,
 																	  WithinMetres * EnemyMovesCmPerMetre);
-	Caught.RemoveAll([EndsAgainst](const AActor* Each)
+	// FROM MIDDLE TO MIDDLE ALONG THE FLOOR, as the tree measures every distance between two enemies (`UCataclysmNeighbours`).
+	// The search counts a body whose edge is inside, which would catch one almost half a metre further away.
+	Caught.RemoveAll([EndsAgainst, &Where, WithinMetres](const AActor* Each)
 	{
-		return Each == EndsAgainst || UCataclysmSkillEffects::IsDead(Each);
+		return Each == EndsAgainst || UCataclysmSkillEffects::IsDead(Each)
+			|| FVector::Dist2D(Each->GetActorLocation(), Where) > WithinMetres * EnemyMovesCmPerMetre;
 	});
 	Rules.bCatchesOthers = Caught.Num() > 1;
 	for (AActor* Near : Caught)
