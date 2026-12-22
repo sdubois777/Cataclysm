@@ -126,7 +126,7 @@ def test_only_the_character_dying_and_leaving_the_level_are_written_before_the_f
               "ChangedFloor", "InventoryChanged", "AccountChanged", "DeathProcessed",
               "CharacterCreated", "RunWon", "EmpireTreeRespecced",
               "CityUpgradeBought", "OwnEmpireTreeChanged", "CharacterBuildChanged",
-              "ForgeCrafted")
+              "ForgeCrafted", "BuildRespecced")
     for other in others:
         assert other not in body, (
             f"MustBeWrittenBeforeTheFrameEnds mentions {other}. Section 6: "

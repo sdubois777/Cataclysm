@@ -4386,25 +4386,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmSpendAttributeP
 				return;
 			}
 
-			// THE STAT LINE IS REBUILT, NOT NUDGED. An attribute scales sixteen
-			// stats through game/Data/Attributes.csv and several of those have
-			// gear increases of their own, so the only correct answer is to run
-			// the whole pipeline again.
-			using namespace CataclysmEquipConsole;
-			if (ACataclysmPlayerCharacter* Character = Player(World, Ar))
-			{
-				if (Character->GetEquipment())
-				{
-					// RefreshAttributes AND NOT OnEquipmentChanged, although the
-					// latter would work. Nothing about what is worn changed, and
-					// a call named for equipment would say it did. It also
-					// leaves the pools where they are, so spending a point into
-					// Vitality raises maximum health without healing anybody.
-					Character->GetEquipment()->RefreshAttributes(
-						Character->GetAbilitySystemComponent());
-				}
-			}
-
+			// THE STAT LINE IS WORKED OUT AGAIN BY THE SPEND ITSELF, since 2026-12-21. This command did it here until
+			// then, and the character sheet, which spends through the same function, did not.
 			Ar.Logf(TEXT("Spent %d into %s. %d of %d points now unspent."),
 					Count, *Args[0], PlayerState->AttributePointsUnspent(),
 					PlayerState->AttributePointsAvailable());
@@ -4412,7 +4395,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmSpendAttributeP
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetAttributePoints(
 	TEXT("Cataclysm.ResetAttributePoints"),
-	TEXT("Take back every spent attribute point."),
+	TEXT("Take back every spent attribute point, for nothing. The character sheet's "
+		 "Respec button does it for days of the run."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
@@ -4425,21 +4409,6 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetAttributeP
 			}
 
 			PlayerState->ResetAttributePoints();
-
-			using namespace CataclysmEquipConsole;
-			if (ACataclysmPlayerCharacter* Character = Player(World, Ar))
-			{
-				if (Character->GetEquipment())
-				{
-					// RefreshAttributes AND NOT OnEquipmentChanged, although the
-					// latter would work. Nothing about what is worn changed, and
-					// a call named for equipment would say it did. It also
-					// leaves the pools where they are, so spending a point into
-					// Vitality raises maximum health without healing anybody.
-					Character->GetEquipment()->RefreshAttributes(
-						Character->GetAbilitySystemComponent());
-				}
-			}
 
 			Ar.Logf(TEXT("Returned every point. %d unspent."),
 					PlayerState->AttributePointsUnspent());
@@ -5374,8 +5343,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmChoosePassiveOp
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetPassivePoints(
 	TEXT("Cataclysm.ResetPassivePoints"),
-	TEXT("Return every passive point, and every capstone choice with them. "
-		 "What the Trainer sells, at a cost in days nothing charges yet."),
+	TEXT("Return every passive point, and every capstone choice with them, for "
+		 "nothing. The passive tree's Respec button does it for days of the run."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
@@ -5388,7 +5357,12 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetPassivePoi
 			}
 
 			const int32 Returned = PlayerState->GetPassiveAllocation().Total();
-			PlayerState->ResetPassivePoints();
+			FString Reason;
+			if (!PlayerState->ResetPassivePoints(Reason))
+			{
+				Ar.Logf(TEXT("Refused: %s"), *Reason);
+				return;
+			}
 			Ar.Logf(TEXT("%d passive point%s returned. %d to spend."), Returned,
 					Returned == 1 ? TEXT("") : TEXT("s"),
 					PlayerState->PassivePointsUnspent());

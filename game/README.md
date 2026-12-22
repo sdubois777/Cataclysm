@@ -529,8 +529,8 @@ by `git add` with no error and no warning. Guarded by
   **No walk can be left early**: a Walk press, `Cataclysm.LeaveDungeon`
   and `Cataclysm.EnterDungeon` are refused while one is under way. `L_Dungeon`
   opened directly in the editor still enters a dungeon by a Walk button or the
-  console. **Only walking a dungeon, dying in one, a respec of the empire upgrade
-  tree, an upgrade at the forge and the console commands move the day**: a death
+  console. **Only walking a dungeon, dying in one, a respec, an upgrade at the forge
+  and the console commands move the day**: a death
   inside a dungeon of the
   empire costs 5, 10 or 15 days by
   lethality mode, resolves an ordinary dungeon at once so that it hits its city
@@ -539,7 +539,9 @@ by `git add` with no error and no warning. Guarded by
   Cataclysm boss dungeon stands the player back up inside it. A respec of the
   empire upgrade tree costs the same 5, 10 or 15 days (issue
   [#2741](https://github.com/sdubois777/Cataclysm/issues/2741)), offered by the
-  tree's screen, two presses, since slice 2. An upgrade at the Cataclysmic Forge
+  tree's screen, two presses, since slice 2, and so, since 2026-12-21, does a
+  respec of the class passives, from the passive tree screen, and one of the
+  attribute points, from the character sheet. An upgrade at the Cataclysmic Forge
   raises an item one gear level for a day and the residue's time penalty,
   offered by the forge's screen from the empire map's "Forge" button, two presses,
   ruled 2026-11-19; a combine of two upgrade stones costs no day, and the forge's

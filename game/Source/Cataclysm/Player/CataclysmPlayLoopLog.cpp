@@ -440,6 +440,14 @@ FString FCataclysmPlayLoopLog::AttributeResetLine(int32 PointsBack, int32 Unspen
 						   PointsBack == 1 ? TEXT("") : TEXT("s"), Unspent);
 }
 
+FString FCataclysmPlayLoopLog::BuildRespecLine(const FString& What, int32 PointsBack, int32 ToSpend, int32 Days,
+											   int32 DayFrom, int32 DayTo)
+{
+	return FString::Printf(
+		TEXT("respecced the %s: %d point%s back, %d to spend; it cost %d days, day %d to day %d"), *What, PointsBack,
+		PointsBack == 1 ? TEXT("") : TEXT("s"), ToSpend, Days, DayFrom, DayTo);
+}
+
 FString FCataclysmPlayLoopLog::SkillChosenLine(const FString& Skill, const FString& Slot)
 {
 	return FString::Printf(TEXT("put %s in the %s slot"), *Skill, *Slot);

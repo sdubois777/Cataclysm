@@ -327,9 +327,15 @@ until then they waited for the next item, death or trip to be written, and stopp
 
   `PLAY LOOP: the Fist added 5 skills to the pool on no key, and 0 not built yet`
 
-- **A reset** gives the points back, and has a line of its own. Only the console resets, with
-  `Cataclysm.ResetPassivePoints` and `Cataclysm.ResetAttributePoints`; **skip them here**, so step 15 has the points
-  to show:
+- **A respec** gives every point back for 5, 10 or 15 days of the run, by the character's lethality mode: the Respec
+  button on the passive tree screen for the class passives, and the one on the character sheet for the attribute points
+  (since 2026-12-21). The first press asks, naming the days and any dungeon whose timer they run out; the second does
+  it. **Skip both here**, so step 15 has the points to show. **In the log**, followed by what the days did:
+
+  `PLAY LOOP: respecced the class passives: 3 points back, 3 to spend; it cost 5 days, day 12 to day 17`
+
+- **A reset** by the console, `Cataclysm.ResetPassivePoints` or `Cataclysm.ResetAttributePoints`, gives them back for
+  nothing, and has a line of its own. **Skip these too**:
 
   `PLAY LOOP: reset the passive tree: 3 points back; 3 to spend`
 

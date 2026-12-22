@@ -429,9 +429,10 @@ public:
 	 *
 	 * A RESPEC OR A CHANGED ALLOCATION CAN TAKE THE OPTION AWAY while both hands
 	 * hold one, and the rules then allow only one. The weapon in Weapon2 goes to
-	 * the bag, or on the floor at `At` when the bag is full. The respec is never
-	 * refused for it; ruled 2026-09-24 as a judgement, recorded in
-	 * docs/DECISIONS.md.
+	 * the bag, or on the floor at `At` when the bag is full. A RESPEC NEVER REACHES
+	 * THE FLOOR since 2026-12-21: it is refused before anything changes when the bag
+	 * has no room (`RefusalForGivingUpBothHandsFull`). A change of gear or an
+	 * allocation handed over still can.
 	 *
 	 * @return TakenOff when it went to the bag, Dropped when it went on the
 	 *         floor, TheFloorRefusedIt when neither could take it and it is still
@@ -441,6 +442,18 @@ public:
 	static ECataclysmWearResult ReturnSecondTwoHandedWeapon(
 		UCataclysmInventoryComponent* Inventory,
 		UCataclysmEquipmentComponent* Equipment, UWorld* World, const FVector& At);
+
+	/**
+	 * Why the passive points that allow two two-handed weapons cannot be given back now, or empty when they can: two are
+	 * held and the bag has no room for the second. Ruled by the coordinating session on 2026-12-21, for the respec that
+	 * costs days and the console's free reset alike; it replaces that session's ruling of 2026-09-24 that a respec is
+	 * never refused, since a weapon left on a floor can be lost when that floor ends.
+	 *
+	 * ASKED OF THE HANDS AND THE BAG ALONE. Both Hands Full is the one source of the stat that allows the second
+	 * (`game/Data/PassiveEffects.csv`), so two held means the passive points are what allow it.
+	 */
+	static FString RefusalForGivingUpBothHandsFull(const UCataclysmInventoryComponent* Inventory,
+												   const UCataclysmEquipmentComponent* Equipment);
 
 	/** What a result should say to somebody, in one line. */
 	static FString Explain(ECataclysmWearResult Result);

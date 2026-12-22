@@ -2,6 +2,50 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The class passives and the attribute points can be respecced for days of the run; a respec that would leave a two-handed weapon with nowhere to go is refused; a point spent on the character sheet changes its stat at once
+
+**SAID FIRST.**
+- **Nobody has played it, and no picture of either button has been taken yet.** What was run is in the pull request.
+- **A crash exactly between two file writes loses the days and gives no points.** The run and the character are two
+  files. The coordinating session accepted that on 2026-12-21, as for a craft at the forge. It cannot give points for no
+  days.
+
+**WHY.** Issue #2879: only two console commands gave spent points back, for nothing, while the design sells the service
+for days. Issue #48 is the capital that would hold the Trainer.
+
+**THE RULINGS**, by the coordinating session under the owner's delegation, 2026-12-21:
+- **The price of each is the empire upgrade tree's**: 5, 10 or 15 days by the run's lethality mode, from the same function
+  (`UCataclysmEmpireTree::RespecDays`). The class passives and the attribute points are respecced apart, each for its own
+  days.
+- **Attribute points get a respec too**, from a button on the character sheet. The design named only the class passives
+  and the empire upgrade tree.
+- **A class stays chosen while a point of it is spent**, and a respec of the class passives frees the choice, as the owner
+  ruled on 2026-09-24 ("VIA THE RESPEC"). Nothing was built for it: which class a damage type has is read from the points
+  spent.
+- **A respec of the class passives is refused while the character holds two two-handed weapons and the bag is full.** It
+  changes nothing and says "Make room in your bag for" and the weapon's name. The console's free reset obeys the same rule.
+  **This replaces "The respec is never refused" of 2026-09-24**, which was the coordinating session's own judgement and not
+  the owner's: that rule put the second weapon on the floor, and a weapon left on a floor can be lost when that floor ends.
+  A change of gear, and an allocation handed over by a test, still use the floor.
+
+**THE FAULT CORRECTED WITH IT.** A point spent on the character sheet changed no stat until a passive point, a level or a
+change of gear worked the stats out again. `ACataclysmPlayerState::SpendAttributePoints` now does it, as a passive point
+does. Until this only the console command `Cataclysm.SpendAttributePoint` did, in its own code, which is removed. It was
+found by reading; nobody reported it.
+
+**THE SHAPE, AND WHY.**
+- `FCataclysmBuildRespec` holds the price, the refusals and the act for both, and `FCataclysmRespecButton` the two presses
+  for both screens. Any other press on the screen, and opening it again, cancels the first press.
+- **The days pass before the points come back.** Giving passive points back can put a weapon in the bag, and an item
+  entering the bag saves both records at once. With the points first, a crash after that save would keep the points and not
+  the days.
+- **One save trigger, `BuildRespecced`**, writes the run record, which holds the days, and then the character record, which
+  holds the points. It writes the run record even when an earlier write in the same frame did, because that write gathered
+  the run before the days passed.
+- **Refused during a walk, with nothing spent, and with no run**, as the empire upgrade tree's respec is.
+
+---
+
 ## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
 
 **SAID FIRST.**
@@ -183059,7 +183103,8 @@ Ruled by the coordinating session:
 - **Sockets are a stated limit.** "Their sockets" does nothing yet for any loadout: a socket is a count
   and no gem reaches a stat (#46).
 - **When the option is lost, the weapon in the second hand goes to the bag, or on the floor in front of
-  the character when the bag is full. The respec is never refused.** A judgement, as above.
+  the character when the bag is full. The respec is never refused.** A judgement, as above. *Replaced for a
+  respec on 2026-12-21: it is refused while the bag is full, before anything changes.*
 
 ### HOW IT IS BUILT
 

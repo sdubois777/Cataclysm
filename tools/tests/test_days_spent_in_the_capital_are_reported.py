@@ -10,10 +10,10 @@ its days. Continuous integration compiles no C++, so the automation tests `Catac
 holds what can be read from the files:
 
   1. no caller in the game throws away the reports a run of days returns -- the shape of the bug itself;
-  2. the forge's one craft sequence and the empire upgrade tree's respec name the dungeons standing before their days,
-     keep the days' reports, say the days' account after their own line, and keep it for their screen;
+  2. the forge's one craft sequence, the empire upgrade tree's respec and the character's build's respec (2026-12-21)
+     name the dungeons standing before their days, keep the days' reports, say the days' account after their own line, and keep it for their screen;
   3. every question the forge's screen asks before a craft that costs days ends with the timers those days run out, and
-     every craft it reports done ends with what the days did; the respec's two presses do the same.
+     every craft it reports done ends with what the days did; each respec's two presses do the same.
 
 WHAT IS NOT. That the words and the forecast are right: the automation tests named above check those.
 """
@@ -30,6 +30,7 @@ CRAFT = GAME / "Player" / "CataclysmForgeCraft.cpp"
 GAME_INSTANCE = GAME / "Player" / "CataclysmGameInstance.cpp"
 FORGE_WIDGET = GAME / "Interface" / "CataclysmForgeWidget.cpp"
 TREE_WIDGET = GAME / "Interface" / "CataclysmEmpireTreeWidget.cpp"
+BUILD_RESPEC = GAME / "Player" / "CataclysmBuildRespec.cpp"
 PLAYER_CHARACTER = GAME / "Character" / "CataclysmPlayerCharacter.cpp"
 
 #: The one day the game may still pass without reading its report: `Cataclysm.WalkDungeon`, a console command, spends a
@@ -130,18 +131,20 @@ def test_no_caller_throws_away_what_the_days_reported() -> None:
         "hits are never told to the player or the log (issue #2857):\n  " + "\n  ".join(thrown))
 
 
-def test_the_forges_craft_and_the_respec_keep_and_tell_their_days() -> None:
-    for path, signature, days, own_line, lead in (
+def test_the_forges_craft_and_the_respecs_keep_and_tell_their_days() -> None:
+    for path, signature, days, own_line, lead, world in (
             (CRAFT, "ECataclysmForgeResult UCataclysmForgeCraft::DoItemCraft(", "Run->AdvanceDays(Step.Days);",
-             "SayTheLine(Name, DayBefore, Run->Day());", 'TEXT("at the forge")'),
+             "SayTheLine(Name, DayBefore, Run->Day());", 'TEXT("at the forge")', "WorldContext"),
             (GAME_INSTANCE, "bool UCataclysmGameInstance::RespecEmpireTree(", "Run->AdvanceDays(Days);",
-             "FCataclysmPlayLoopLog::TreeRespecLine(", 'TEXT("for the respec")')):
+             "FCataclysmPlayLoopLog::TreeRespecLine(", 'TEXT("for the respec")', "WorldContext"),
+            (BUILD_RESPEC, "bool FCataclysmBuildRespec::Respec(", "Run->AdvanceDays(Days);",
+             "FCataclysmPlayLoopLog::BuildRespecLine(", 'TEXT("for the respec")', "State")):
         text = body(code(path), signature)
         named = text.find("FCataclysmPlayLoopLog::NamesStanding(Run)")
         ran = text.find(f"TheDays = {days}")
         account = text.find("FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::AwayAccount(DayBefore, Run->Day(), TheDays, "
                             "NamesBeforeTheDays, Run, " + lead + "))")
-        kept = text.find("KeepCapitalDays(WorldContext, DayBefore, Run->Day(), TheDays, NamesBeforeTheDays, Run);")
+        kept = text.find(f"KeepCapitalDays({world}, DayBefore, Run->Day(), TheDays, NamesBeforeTheDays, Run);")
         said = text.find(own_line)
         assert -1 not in (named, ran, account, kept, said), (
             f"{signature}: expected the dungeons named, the days' reports kept as TheDays, the account said with "
@@ -182,12 +185,17 @@ def test_every_forge_question_warns_and_every_forge_craft_done_says_what_its_day
         "goes unmentioned on the screen:\n  " + "\n  ".join(untold))
 
 
-def test_the_respecs_two_presses_warn_and_then_tell() -> None:
-    text = body(code(TREE_WIDGET), "bool UCataclysmEmpireTreeWidget::PressRespec()")
-    warned = text.find("UCataclysmEmpireMapLayout::TimersRunningOutText(")
-    respecced = text.find("UCataclysmGameInstance::RespecEmpireTree(")
-    told = text.find("LastRefusal = UCataclysmGameInstance::CapitalDaysAccountIn(Context());")
-    assert -1 not in (warned, respecced, told), (
-        "the respec's first press no longer warns of the timers its days run out, or its second no longer says what "
-        f"they did: {warned}, {respecced}, {told}")
-    assert warned < respecced < told
+def test_each_respecs_two_presses_warn_and_then_tell() -> None:
+    for path, signature, respec, tell in (
+            (TREE_WIDGET, "bool UCataclysmEmpireTreeWidget::PressRespec()", "UCataclysmGameInstance::RespecEmpireTree(",
+             "LastRefusal = UCataclysmGameInstance::CapitalDaysAccountIn(Context());"),
+            (BUILD_RESPEC, "bool FCataclysmRespecButton::Press(", "FCataclysmBuildRespec::Respec(",
+             "OutSaid = UCataclysmGameInstance::CapitalDaysAccountIn(State);")):
+        text = body(code(path), signature)
+        warned = text.find("UCataclysmEmpireMapLayout::TimersRunningOutText(")
+        respecced = text.find(respec)
+        told = text.find(tell)
+        assert -1 not in (warned, respecced, told), (
+            f"{signature}: the first press no longer warns of the timers its days run out, or the second no longer says "
+            f"what they did: {warned}, {respecced}, {told}")
+        assert warned < respecced < told, f"{signature} warns, respecs and tells out of order"

@@ -2256,7 +2256,8 @@ bool FCataclysmClassPointsHandedAllocationTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Player.State->ResetPassivePoints();
+	FString Refused;
+	TestTrue(TEXT("respec: it is not refused"), Player.State->ResetPassivePoints(Refused));
 	TestEqual(TEXT("respec: nothing is spent"),
 			  Player.State->GetPassiveAllocation().Total(), 0);
 	TestEqual(TEXT("respec: the record is nought"),
@@ -20277,7 +20278,7 @@ bool FCataclysmOneClassRespecFreesTest::RunTest(const FString&)
 		return false;
 	}
 
-	State->ResetPassivePoints();
+	TestTrue(TEXT("the respec is not refused"), State->ResetPassivePoints(Reason));
 
 	Reason.Empty();
 	TestTrue(TEXT("after a respec Masochist takes a point"),

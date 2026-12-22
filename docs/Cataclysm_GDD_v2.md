@@ -284,7 +284,7 @@ WASD moves the character, so the Support ability moves off W to 1. The left mous
 
 **Everything in play stops while paused**, because the pause is the engine's own: the world stops ticking its actors and its timers, and its clock stands still. Combat, creature brains, cooldowns, damage over time, ground zones, projectiles, buffs and debuffs, and every dungeon timer (The Reaper's ten seconds, the floor's clocks) stop together, and go on from where they were. Nothing in play runs on the real clock. The player's own frame takes nothing while paused: no material is swept up and no attack is swung. The interface does not pause, so the pause screen works.
 
-**The empire does not run in real time, so there is nothing more to stop there.** Days pass only by what the player does: a floor walked, a death, a craft at the forge, a respec of the empire upgrade tree. On the empire map Esc closes the map, and a second Esc pauses as anywhere else.
+**The empire does not run in real time, so there is nothing more to stop there.** Days pass only by what the player does: a floor walked, a death, a craft at the forge, a respec. On the empire map Esc closes the map, and a second Esc pauses as anywhere else.
 
 **A pause is never saved.** The game saves itself on a clock and on events (Save System Design, section 6). The clock stops with the game, and play, which raises the events, has stopped too, so the game writes nothing during a pause (a console command that changes the character still writes it, as it is); nothing a record holds says whether the game was paused, and a game loaded or continued always starts running. Quitting from a pause keeps what the last save held, as quitting at any other moment does.
 
@@ -1004,7 +1004,8 @@ returned.
 This is what Path of Exile 2 does with Weapon Set Passive Points. The alternative
 — refunding the points, as Path of Exile 1 does when a cluster jewel is
 unsocketed — would make a weapon swap an unlimited free respec, and this design
-already sells a class passive respec at the Trainer for a cost in days.
+already sells a class passive respec at the Trainer for a cost in days (Capital
+Services, below).
 
 So a character that spreads across two trees and then wears a weapon carrying one
 damage type is carrying dead points. That is the cost of multiclassing rather
@@ -5448,7 +5449,7 @@ The capital houses all NPC services. All services cost time, reinforcing the tim
 | Smith (Cataclysmic Forge) | Crafting, upgrading gear, Forge interactions |
 | Jeweler | Combines and sockets gems |
 | Auction House | Buy and sell items. One market per lethality mode, and offline characters have none at all (disabled in SSF) |
-| Trainer | Respec class passive skill points, and respec the empire upgrade tree. Both cost days. |
+| Trainer | Respec class passive skill points, respec attribute points, and respec the empire upgrade tree. Each costs days. |
 | Side Quests | Random missions for crafting materials, gear, and gold |
 | Stash | Shared storage. One stash per lethality mode per population, offline and online never sharing one. A Solo Self-Found character opens a private one of its own instead |
 | Merchant | Buys a carried piece of gear for gold, sells a stock of unknown pieces one tier above the last walk, and sells back recent sales. Costs no day |
@@ -5457,7 +5458,9 @@ The capital houses all NPC services. All services cost time, reinforcing the tim
 
 **The merchant also sells, and sells back.** Its screen has three tabs, Sell, Buy and Buy back, and trades only on Shift + left click; a plain click chooses a piece and trades nothing (the owner, 2026-12-17: "It's easy to accidentally click something"). **Buy** offers 14 pieces, one for each of the ten armour and jewellery slots and four weapons of different types, each rolled as an ordinary drop with no magic find **one difficulty tier above the walk that ended**, at most tier 8. The stock is rolled again when each walk ends, won or lost; a character with no stock yet gets one at one above its own difficulty tier. A piece shows its base, its slot and "rarity unknown" until it is bought, beside the stock's tier and that tier's rarity chances. Every piece of a stock costs the same, three times the tier's mean sell value rounded to 50: 650, 850, 1,050, 1,200, 1,350, 1,500, 1,650 and 1,750 gold at tiers 1 to 8. Each piece can be bought once. **Buy back** keeps the 12 most recent sales, newest first, at exactly the price each sold for; a 13th removes the oldest, and the list is emptied when the next walk begins. The stock, its seed and the list are saved with the character. No trade costs a day; each is refused during a walk, with a full bag, or with too little gold. Crafting slice 5; `DECISIONS.md` carries the research and the rulings.
 
-**A service that costs days says what they will do before they are spent, and what they did after.** The days pass through the run's own day loop, so a dungeon whose timer runs out inside them resolves and hits its city exactly as it would during a walk. So before the press that spends them, the service names every dungeon whose timer runs out within those days, the city it would hit and the day; and after it, what the days did: the dungeons resolved, the cities hit and by how much, the cities fallen, and any surge, in the same words the capital uses for a walk's days away. Nothing is added when nothing would happen, or nothing did. Built for the forge's crafts and the empire upgrade tree's respec, the two services that cost days today. The owner's ruling of 2026-11-22 on issue #2857, after a playtest in which 45 days spent at the forge resolved six dungeons with nothing saying so, and their absence read as if clearing another dungeon had taken them.
+**Each of the three respecs gives every point back and costs 5, 10 or 15 days**: the days a death costs in the run's lethality mode, Standard, Hardcore or Heretic. The class passives and the attribute points are respecced apart, each for its own days. Each takes two presses, is refused during a walk, with nothing spent and with no run, and is saved with the days it cost. A class passive respec takes back every point in every tree and every capstone choice, which frees the choice of class. **It is refused while the character holds two two-handed weapons and the bag is full**, because without the passive points it may hold only one, and the second must go to the bag; the screen names the weapon to make room for. Until the capital is built, each is a Respec button on the screen that spends its points: the class tree, the character sheet and the empire upgrade tree. Decided 2026-12-21; `DECISIONS.md` carries the rulings.
+
+**A service that costs days says what they will do before they are spent, and what they did after.** The days pass through the run's own day loop, so a dungeon whose timer runs out inside them resolves and hits its city exactly as it would during a walk. So before the press that spends them, the service names every dungeon whose timer runs out within those days, the city it would hit and the day; and after it, what the days did: the dungeons resolved, the cities hit and by how much, the cities fallen, and any surge, in the same words the capital uses for a walk's days away. Nothing is added when nothing would happen, or nothing did. Built for the forge's crafts and the three respecs, the services that cost days today. The owner's ruling of 2026-11-22 on issue #2857, after a playtest in which 45 days spent at the forge resolved six dungeons with nothing saying so, and their absence read as if clearing another dungeon had taken them.
 
   
 

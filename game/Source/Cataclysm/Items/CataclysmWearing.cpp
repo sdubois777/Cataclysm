@@ -409,6 +409,32 @@ ECataclysmWearResult UCataclysmWearing::DropCarried(
 // Both Hands Full taken away. Issue #1515.
 // ---------------------------------------------------------------------------
 
+namespace CataclysmBothHandsFull
+{
+	/** Whether each hand holds a two-handed weapon, whatever allows it. */
+	bool HoldsTwoTwoHanded(const UCataclysmEquipmentComponent& Equipment)
+	{
+		const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+		const FCataclysmItem* First = Equipment.EquippedAt(ECataclysmGearSlot::Weapon1);
+		const FCataclysmItem* Second = Equipment.EquippedAt(ECataclysmGearSlot::Weapon2);
+		return First && Second && UCataclysmItemModifiers::IsTwoHanded(*First, BaseTable)
+			&& UCataclysmItemModifiers::IsTwoHanded(*Second, BaseTable);
+	}
+}
+
+FString UCataclysmWearing::RefusalForGivingUpBothHandsFull(const UCataclysmInventoryComponent* Inventory,
+														   const UCataclysmEquipmentComponent* Equipment)
+{
+	if (!Inventory || !Equipment || !Inventory->IsFull() || !CataclysmBothHandsFull::HoldsTwoTwoHanded(*Equipment))
+	{
+		return FString();
+	}
+	return FString::Printf(
+		TEXT("Make room in your bag for %s first: without these points you can hold only one two-handed weapon."),
+		*UCataclysmForge::NameOf(*Equipment->EquippedAt(ECataclysmGearSlot::Weapon2),
+								 UCataclysmItemModifiers::LoadBaseTable(), UCataclysmDropRoll::LoadAffixTable()));
+}
+
 ECataclysmWearResult UCataclysmWearing::ReturnSecondTwoHandedWeapon(
 	UCataclysmInventoryComponent* Inventory, UCataclysmEquipmentComponent* Equipment,
 	UWorld* World, const FVector& At)
@@ -420,19 +446,13 @@ ECataclysmWearResult UCataclysmWearing::ReturnSecondTwoHandedWeapon(
 
 	// ONLY TWO TWO-HANDED WEAPONS HELD WITHOUT THE OPTION. Every other loadout
 	// is one the rules allow, so there is nothing to return.
-	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
-	const FCataclysmItem* First = Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
-	const FCataclysmItem* Second = Equipment->EquippedAt(ECataclysmGearSlot::Weapon2);
-	if (!First || !Second
-		|| !UCataclysmItemModifiers::IsTwoHanded(*First, BaseTable)
-		|| !UCataclysmItemModifiers::IsTwoHanded(*Second, BaseTable)
-		|| Equipment->MayHoldTwoTwoHanded())
+	if (!CataclysmBothHandsFull::HoldsTwoTwoHanded(*Equipment) || Equipment->MayHoldTwoTwoHanded())
 	{
 		return ECataclysmWearResult::NothingWorn;
 	}
 
-	// TO THE BAG WHEN IT HAS ROOM. The respec that took the option away is
-	// never refused for want of it: ruled 2026-09-24.
+	// TO THE BAG WHEN IT HAS ROOM, which a respec has asked before it takes the option away
+	// (`RefusalForGivingUpBothHandsFull`). Ruled 2026-12-21.
 	if (!Inventory->IsFull())
 	{
 		FCataclysmItem TakenOff;
@@ -443,7 +463,7 @@ ECataclysmWearResult UCataclysmWearing::ReturnSecondTwoHandedWeapon(
 
 	// AND ON THE FLOOR WHEN IT HAS NONE, asked first, as DropCarried asks it:
 	// a refused spawn leaves the weapon held rather than destroyed.
-	const FCataclysmItem Leaving = *Second;
+	const FCataclysmItem Leaving = *Equipment->EquippedAt(ECataclysmGearSlot::Weapon2);
 	if (!UCataclysmDropSpawner::PutOnTheFloor(World, At, Leaving, NAME_None, 0))
 	{
 		UE_LOG(LogCataclysm, Warning,
