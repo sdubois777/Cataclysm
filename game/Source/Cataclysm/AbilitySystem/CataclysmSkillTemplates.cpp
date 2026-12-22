@@ -8515,7 +8515,8 @@ float UCataclysmSelfBuffSkill::MeleeHitsChainCmWithRows() const
 }
 
 AActor* UCataclysmSelfBuffSkill::ChainAMeleeHit(const UAbilitySystemComponent* Source, AActor* Struck, float HitAsDealt,
-												const UCataclysmSkillTemplate* Delivering, bool bAFollowersHit)
+												const UCataclysmSkillTemplate* Delivering,
+												const FCataclysmHitDelivery* AsTheFollowersOwn)
 {
 	const UCataclysmAbilitySystemComponent* Holder = Cast<const UCataclysmAbilitySystemComponent>(Source);
 	if (!Holder || HitAsDealt <= 0.0f || !IsValid(Struck))
@@ -8544,11 +8545,12 @@ AActor* UCataclysmSelfBuffSkill::ChainAMeleeHit(const UAbilitySystemComponent* S
 			Chaining = Buff;
 		}
 	}
-	return Chaining ? Chaining->ChainTheHit(Struck, HitAsDealt, ReachCm, Delivering, bAFollowersHit) : nullptr;
+	return Chaining ? Chaining->ChainTheHit(Struck, HitAsDealt, ReachCm, Delivering, AsTheFollowersOwn) : nullptr;
 }
 
 AActor* UCataclysmSelfBuffSkill::ChainTheHit(AActor* Struck, float HitAsDealt, float ReachCm,
-											 const UCataclysmSkillTemplate* Delivering, bool bAFollowersHit)
+											 const UCataclysmSkillTemplate* Delivering,
+											 const FCataclysmHitDelivery* AsTheFollowersOwn)
 {
 	AActor* Self = Avatar();
 	UWorld* World = GetWorld();
@@ -8587,18 +8589,38 @@ AActor* UCataclysmSelfBuffSkill::ChainTheHit(AActor* Struck, float HitAsDealt, f
 		return nullptr;
 	}
 
-	// HALF THE HIT AS IT WAS SENT, BY THE DIRECT ROUTE, credited to this buff as Martyr's Ember's echo is.
+	// HALF THE HIT AS IT WAS SENT, BY THE DIRECT ROUTE. OF THE WEARER'S OWN HIT, credited to this buff as Martyr's Ember's
+	// echo is, with the wearer's critical strike chance, penetration and leech; and its weapon's own bonus once, as the hit
+	// had it, because the figure halved is the one sent, before that bonus.
 	const float Amount = HitAsDealt * ChainedHitPercent / 100.0f;
 	FCataclysmHitDelivery Delivery;
 	Delivery.Skill = this;
-	// HALF OF A FOLLOWER'S HIT CARRIES NO WEAPON SUB-TYPE, because the hit carried none: a Slashing weapon's 10% is "applied
-	// once, to the blow the weapon dealt" (2026-12-05), and this one is read off the wearer's weapon, which dealt neither.
-	// Found by a test on 2026-12-21: half of a taken enemy's 100 landed 55. HALF OF THE WEARER'S OWN HIT MEETS IT ONCE, as
-	// that hit did, because the figure halved is the one sent, before the bonus.
-	Delivery.bCarriesNoWeaponSubType = bAFollowersHit;
-	if (!UCataclysmSkillEffects::ApplyDirectDamage(Self, Nearest, Amount, Delivery))
+	AActor* Dealer = Self;
+	// OF A FOLLOWER'S HIT, DEALT BY THE FOLLOWER, as the repeat the Chorus has a minion make is (`UCataclysmChorus`): see
+	// `ChainAMeleeHit`'s `AsTheFollowersOwn`. The struck enemy pays the follower its commander's leech as for any blow of
+	// its own (`UCataclysmLeech::NoteMinionHit`). Until 2026-12-21 the wearer dealt it: half of a taken enemy's 100 landed
+	// 55, by the 10% of the wearer's Slashing weapon, which is "applied once, to the blow the weapon dealt" (2026-12-05).
+	if (AsTheFollowersOwn)
+	{
+		Delivery = *AsTheFollowersOwn;
+		Delivery.BlowName = FName(*SkillName);
+		Dealer = AsTheFollowersOwn->DealtBy.Get();
+	}
+	FCataclysmDamageResult Landed;
+	if (!IsValid(Dealer) || !UCataclysmSkillEffects::ApplyDirectDamage(Dealer, Nearest, Amount, Delivery, &Landed))
 	{
 		return nullptr;
+	}
+	// AND A FOLLOWER'S AILMENT ROLL, the wearer's chances and its minions', which the wearer's own half carries on the blow.
+	if (AsTheFollowersOwn)
+	{
+		const ACataclysmMinion* AsMinion = Cast<ACataclysmMinion>(Dealer);
+		UCataclysmAilments::RollForAFollowersBlow(
+			Dealer, Nearest, Landed.Landed(), Landed.DealtToHealth, Landed.bWasCritical,
+			Landed.bEvaded || Landed.bRefusedByImmunityToAttacker, UCataclysmCommand::CommanderOf(Dealer),
+			AsMinion ? AsMinion->TypeTags : UCataclysmCommand::ThrallMinionTags(), /*bArea=*/false,
+			/*LevelFactor=*/1.0f, AsMinion ? AsMinion->SummoningSkillRow : NAME_None,
+			/*bAddChancesSetOnTheDefender=*/true, /*bOnlyUnderConduit=*/true);
 	}
 	++HitsChained;
 	LastChainedAmount = Amount;

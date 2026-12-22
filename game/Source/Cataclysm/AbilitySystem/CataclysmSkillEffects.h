@@ -1194,7 +1194,7 @@ public:
 	 *
 	 * - Carrion Crows, on a critical strike, an extra strike's included (`NoteCriticalStrikeLanded`).
 	 * - Unchained Fury's chain, on a melee blow, never an extra strike's (`ChainAMeleeHit`). Half the follower's hit as it
-	 *   was sent, with no weapon sub-type of the commander's, as the hit had none.
+	 *   was sent, dealt by the follower as a blow of its own.
 	 * - Flurry of the Dead and Final Cut's third option (`hits_strike_again`): `StrikeOnceMore` that many times, never for
 	 *   an extra strike, until the target or the follower is dead.
 	 *

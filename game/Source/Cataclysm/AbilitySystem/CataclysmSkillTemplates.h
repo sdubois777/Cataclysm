@@ -3818,12 +3818,19 @@ public:
 	 * on `Struck`, sent at `HitAsDealt`, by the skill `Delivering` (null for none). Called by
 	 * `UCataclysmSkillEffects::ApplyHit` for every hit that counts; nothing with no such buff. Answers the enemy struck.
 	 *
-	 * @param bAFollowersHit  whether the hit is a follower's, which counts as `Source`'s under Conduit
-	 *                        (`UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects`). Its half carries no weapon
-	 *                        sub-type, because the hit carried none: `Source`'s weapon did not deal it. 2026-12-21.
+	 * @param AsTheFollowersOwn  null for a hit of `Source`'s own. For a follower's hit, which counts as `Source`'s under
+	 *                           Conduit (`UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects`): how a blow of that
+	 *                           follower's own is delivered, naming it in `DealtBy`. THE FOLLOWER DEALS THE HALF, ruled
+	 *                           by the coordinating session 2026-12-21: "the half of a follower's hit does what the
+	 *                           follower's own blow does", at half the figure. So nothing of `Source`'s critical strike
+	 *                           chance, penetration or weapon reaches it, what strikes back strikes the follower, and
+	 *                           what `Source` leeches is paid to the follower, by the project owner's ruling of
+	 *                           2026-12-20: "Leech is also an on hit effect, but it shouldn't heal you, it should heal
+	 *                           your minions."
 	 */
 	static AActor* ChainAMeleeHit(const UAbilitySystemComponent* Source, AActor* Struck, float HitAsDealt,
-								  const UCataclysmSkillTemplate* Delivering, bool bAFollowersHit = false);
+								  const UCataclysmSkillTemplate* Delivering,
+								  const FCataclysmHitDelivery* AsTheFollowersOwn = nullptr);
 
 	/** How many hits this buff has chained this activation, the last chained hit's amount, and whom it struck. */
 	int32 HitsChained = 0;
@@ -3835,7 +3842,7 @@ public:
 
 	/** Chain one hit, as `ChainAMeleeHit` describes, `ReachCm` from `Struck`. Answers the enemy struck, or null. */
 	AActor* ChainTheHit(AActor* Struck, float HitAsDealt, float ReachCm, const UCataclysmSkillTemplate* Delivering,
-						bool bAFollowersHit);
+						const FCataclysmHitDelivery* AsTheFollowersOwn);
 
 	/** How much damage this buff has reflected at attackers for blocks, this activation. Fortress. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")

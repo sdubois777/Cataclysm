@@ -1021,8 +1021,13 @@ void UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects(AActor* Follower, A
 		UCataclysmCombatEvents::FollowerBlowTags(Follower, Blow.bIsArea, Blow.bIsMelee, Blow.bIsRanged);
 	if (HitAsDealt > 0.0f && AsTags.HasTagExact(UCataclysmDamageCalculation::MeleeTag()))
 	{
-		UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, HitAsDealt, /*Delivering=*/nullptr,
-												/*bAFollowersHit=*/true);
+		// THE HALF IS A BLOW OF THE FOLLOWER'S OWN, melee where the hit said it was. A TAKEN ENEMY'S MAY CRITICALLY STRIKE
+		// AND PENETRATE BY ITS OWN FIGURES, as its own swing may; a summoned minion's swing may do neither.
+		FCataclysmHitDelivery AsItsOwn = ACataclysmMinion::OwnBlowDelivery(Follower);
+		AsItsOwn.bIsMelee = Blow.bIsMelee;
+		AsItsOwn.bCannotCriticallyStrike = Cast<ACataclysmMinion>(Follower) != nullptr;
+		AsItsOwn.bCannotPenetrate = AsItsOwn.bCannotCriticallyStrike;
+		UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, HitAsDealt, /*Delivering=*/nullptr, &AsItsOwn);
 	}
 	// READ ONCE, BEFORE THE FIRST, as `UCataclysmShadowImages::StrikeAgain` reads it.
 	const int32 Times = UCataclysmShadowImages::ExtraStrikesOf(Commander, AsTags);
