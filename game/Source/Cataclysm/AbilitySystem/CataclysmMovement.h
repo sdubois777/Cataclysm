@@ -191,6 +191,9 @@ public:
 	 */
 	static bool PlaceBesideInSight(AActor* Mover, const AActor* Creature);
 
+	/** Whether `PlaceBesideInSight` would put the mover beside this creature now, and where. Moves nobody. */
+	static bool MayBePlacedBesideInSight(const AActor* Mover, const AActor* Creature, FVector& OutSpot);
+
 	/**
 	 * WHETHER A MOVE THE PLAYER DID NOT CHOOSE MAY PUT THEM AT `Spot`, beside `Creature` when it is beside one. Ruled by
 	 * the coordinating session on 2026-12-21, on the owner's words of 2026-10-08 about chasms: "The point is that players
@@ -201,7 +204,7 @@ public:
 	 * (`ACataclysmOneOnOneArena::WouldBeLeft`).
 	 *
 	 * ASK IT BEFORE THE PLAYER IS MOVED, since it reads where they stand for the arena. WHO ASKS: Cut and Run, Thousand
-	 * Cuts, the Lunge enchantment and Searing Hook's (DEM-FST-H-1), through `PlaceBesideInSight`; Emberpierce's step from behind, through
+	 * Cuts, the Lunge enchantment, Searing Hook's (DEM-FST-H-1) and Freefall, through `PlaceBesideInSight`; Emberpierce's step from behind, through
 	 * `PlaceBehindInSight`; Soul Lash's drag and Pyroclasm's steps, through `BlinkThroughEnemiesAutomatically`, which asks
 	 * after its sweep because the arena's ring has stopped that; the random teleport when hit
 	 * (`UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly`); and Phylactery's revival

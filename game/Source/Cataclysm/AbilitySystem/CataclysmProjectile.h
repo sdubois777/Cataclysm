@@ -250,7 +250,14 @@ public:
 	/** How far to the side a falling shot starts: 3 metres, the approved plan's figure, so the fall is steep. */
 	static constexpr float FallsFromSideCm = 300.0f;
 
-	/** Whether this is a shot that is only seen (`FallOnto`). */
+	/**
+	 * A shot that is only seen and circles `Around` until it is destroyed, with the body of `LooksLike`: one Orbit caught (the
+	 * Singularity's tree, 2026-12-22). It strikes nobody. Null in a world that spawns nothing.
+	 */
+	static ACataclysmProjectile* CircleOnlySeen(AActor* Around, const ACataclysmProjectile& LooksLike, float CircleCm,
+												float SecondsPerTurn, float StartYawDegrees);
+
+	/** Whether this is a shot that is only seen (`FallOnto`, `CircleOnlySeen`). */
 	bool IsOnlySeen() const { return bOnlySeen; }
 
 	/** Whether its body is pitched along its flight each step (`FallOnto`'s `bPointsAlong`). */
@@ -370,6 +377,21 @@ public:
 	 * `UCataclysmProjectileSkill` just after `Fire`. See `TurnTowardWhatItSeeks`.
 	 */
 	float SeeksCursedWithinCm = 0.0f;
+
+	/**
+	 * Lens, a keystone of the Singularity's tree (`Singularity_keystone_b_kC`, 2026-12-22): "Until they first hit, your
+	 * projectiles turn toward the enemy ahead of them, within 5 metres, that has the most other enemies within 2 metres of it.
+	 * They pass through staggered enemies." A figure in metres, asked in `Fire` of whoever fires, so it reaches every
+	 * projectile of theirs. The neighbours are the real ones; of two enemies with as many, the nearer. A cursed enemy that the
+	 * figure above finds comes first. NOT FOR A SHOT THAT IS SENT AT ONE ENEMY, which turns toward that one alone.
+	 */
+	static const TCHAR* SeeksTheCrowdMetresStat;
+
+	/** What the stat above came to as this was fired, in centimetres. Nought with no keystone. */
+	float SeeksTheCrowdWithinCm = 0.0f;
+
+	/** Whether this passes through a staggered enemy, striking it and spending no pierce: the same keystone's. */
+	bool bPassesThroughStaggered = false;
 
 	/**
 	 * The share of its figure, in percent, this projectile strikes for on its way back, or nought for the whole of it,
@@ -1652,6 +1674,12 @@ private:
 	/** Seconds since it last looked for an enemy to seek. A whole interval to begin with, so its first sub-step looks. */
 	float SecondsSinceSeekSearch = SeekSearchEverySeconds;
 
-	/** Whether `Enemy` is one `TurnTowardWhatItSeeks` would turn toward from `At`, no further than `ReachCm`. */
-	bool IsWorthSeeking(AActor* Enemy, const FVector& At, float ReachCm) const;
+	/** Whether `Enemy` is one `TurnTowardWhatItSeeks` could turn toward from `At`, no further than `ReachCm`, cursed or not. */
+	bool IsAheadAndStrikeable(AActor* Enemy, const FVector& At, float ReachCm) const;
+
+	/** The enemy it would turn toward from `At`: the nearest cursed one, or the one Lens names. Null with neither. */
+	AActor* LookForOneToSeek(const FVector& At) const;
+
+	/** Whether the enemy it is turning toward now is still one it would turn toward. */
+	bool StillWorthSeeking(AActor* Enemy, const FVector& At) const;
 };

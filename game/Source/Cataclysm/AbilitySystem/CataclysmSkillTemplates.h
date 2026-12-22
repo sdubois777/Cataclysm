@@ -1365,6 +1365,9 @@ private:
 	/** For a row of `StrikeCarriesYouToLastStrikerMetresStat`: go to the enemy that last hit the user, and note it (`WentTo`). */
 	void GoToTheLastStriker();
 
+	/** Freefall: go to the nearest enemy when none is in this strike's reach, and note it (`WentTo`). See `UCataclysmFreefall`. */
+	void GoToTheNearestEnemy();
+
 	/** The user within this strike's reach of `Enemy` and facing it, moved beside it if need be; false when it cannot be. */
 	bool StandWithinReachOf(AActor* Enemy);
 

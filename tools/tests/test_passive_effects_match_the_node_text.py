@@ -934,7 +934,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: of two capstones.
 #: AND 1266 WITH THE PULL OF THE BASIC ATTACK on the Singularity's starting node (the owner's "Yes, pull", 2026-12-22).
 #: AND 1276 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): ten rows on seven lines.
-AUTHORED_ROWS = 1276
+#: AND 1285 WITH WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, the same stage: nine rows, and every line of the tree has one.
+AUTHORED_ROWS = 1285
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1479,7 +1480,8 @@ AUTHORED_ROWS = 1276
 #: them, wait for its stages 2 and 3 and are listed in `test_singularity_tree_workbook_script.py`.
 #: AND 727 SINCE ITS STAGE 2 (2026-12-22): eighteen more of its nodes, two of its capstones among them.
 #: AND 731 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): two keystones and two capstones.
-AUTHORED_NODES = 731
+#: AND 735 WITH THE STAGE'S LAST FOUR KEYSTONES: all 74 nodes of the tree.
+AUTHORED_NODES = 735
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -1648,7 +1650,8 @@ AUTHORED_NODES = 731
 #: AND TO 110 ON 2026-12-22, the Singularity's stage 2: Heaviest Body and Inversion.
 #: AND TO 115 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): Lasting Pull, Binary, Fixed Star, Black Star and
 #: Satellite.
-AUTHORED_OPTIONS = 115
+#: AND TO 120 WITH THE LAST FIVE: Pressed Too Close, Freefall, Quick in the Press, Slow Crush and One Body.
+AUTHORED_OPTIONS = 120
 
 #: How many capstone options are named at all, across every tree.
 #:
@@ -3439,6 +3442,14 @@ VALUE_FORMS = {
     "area_skills_keep_drawing_metres_per_second": "at {value:g} metres per second",
     "standing_still_draws_metres_per_second": "at {value:g} metres per second",
     "area_skills_second_centre_within_metres": "within {value:g} metres of that centre",
+    # AND WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, and where shots and the player go, the same stage.
+    "lone_hit_shared_with_neighbours_percent": "takes {value:g}% of that hit's damage",
+    "hit_crushes_percent_per_neighbour": "{value:g}% of that hit's damage for each other enemy",
+    "hit_shortens_other_cooldowns_percent_per_neighbour": "takes {value:g}% off the remaining cooldown",
+    "enemy_hits_stray_percent_per_neighbour": "{value:g}% chance for each other enemy",
+    "melee_attack_moves_to_nearest_metres": "nearest enemy within {value:g} metres",
+    "caught_projectiles_deal_weapon_percent": "deals {value:g}% of your weapon damage",
+    "projectiles_seek_the_crowd_metres": "within {value:g} metres",
 
     # "reserve 10 more fervour": Hive Mind's Fervour added to each minion's
     # reserve, the owner's Ritualist tree edit of 2026-12-20. Press-Ganged's
@@ -3891,6 +3902,8 @@ VALUE_IN_WORDS = {
     # AND ITS STAGE 3 (2026-12-22): Black Star's switch, and Heavy Centre's half a point of damage for each per cent of the
     # way from the edge to the centre, which is the sentence's 50% at the middle.
     ("Singularity_capstone_200", "area_skills_half_as_wide"): ("your area skills strike half as wide", 1.0),
+    ("Singularity_capstone_200", "hits_pass_on_to_neighbours"): ("also strikes every other enemy within 2 metres of it", 1.0),
+    ("Singularity_keystone_a_kC", "controls_pass_on_to_neighbours"): ("suffers the same", 1.0),
     ("Singularity_keystone_b_kA", "attack_damage"): ("50% more in the middle", 0.5),
     ("Singularity_keystone_b_kA", "spell_damage"): ("50% more in the middle", 0.5),
     # GRAVE COLD: "Every hit your minions land inflicts Necrosis", a minion chance of 100. Until 2026-12-06 it was an

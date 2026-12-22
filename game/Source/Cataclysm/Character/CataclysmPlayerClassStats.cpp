@@ -2128,6 +2128,18 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("area_skills_half_as_wide"),
 		TEXT("aimed_area_skills_circle_you_percent"),
 		TEXT("standing_still_draws_metres_per_second"),
+		// AND WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, the same stage: One Body, Shared Burden, Slow Crush, Quick in the Press,
+		// Pressed Too Close and Common Fate, all asked by `UCataclysmNeighbourHits`; Freefall by `UCataclysmFreefall`, Orbit by
+		// `UCataclysmOrbit`, and Lens by `ACataclysmProjectile::Fire`.
+		TEXT("hits_pass_on_to_neighbours"),
+		TEXT("lone_hit_shared_with_neighbours_percent"),
+		TEXT("hit_crushes_percent_per_neighbour"),
+		TEXT("hit_shortens_other_cooldowns_percent_per_neighbour"),
+		TEXT("enemy_hits_stray_percent_per_neighbour"),
+		TEXT("controls_pass_on_to_neighbours"),
+		TEXT("melee_attack_moves_to_nearest_metres"),
+		TEXT("caught_projectiles_deal_weapon_percent"),
+		TEXT("projectiles_seek_the_crowd_metres"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic

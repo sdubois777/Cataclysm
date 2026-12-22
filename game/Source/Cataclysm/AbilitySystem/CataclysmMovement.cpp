@@ -214,21 +214,23 @@ bool UCataclysmMovement::CanSee(const AActor* Mover, const AActor* Creature)
 
 bool UCataclysmMovement::PlaceBesideInSight(AActor* Mover, const AActor* Creature)
 {
-	if (!CanSee(Mover, Creature))
-	{
-		return false;
-	}
 	// THE PLACE FIRST AND THE MOVE LAST, so a creature passed over moves nobody, not even there and back: that would
 	// begin the mover's standing-still clock again.
-	const FVector From = Mover->GetActorLocation();
-	FVector Spot = From;
-	if (!CataclysmMovementPlaces::RoomBeside(Mover, Creature, Spot) || !AutomaticMoveMayEndAt(Mover, Spot, Creature))
+	FVector Spot;
+	if (!MayBePlacedBesideInSight(Mover, Creature, Spot))
 	{
 		return false;
 	}
+	const FVector From = Mover->GetActorLocation();
 	Mover->SetActorLocation(Spot, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
 	NoteRelocatedInstantly(Mover, From);
 	return true;
+}
+
+bool UCataclysmMovement::MayBePlacedBesideInSight(const AActor* Mover, const AActor* Creature, FVector& OutSpot)
+{
+	return CanSee(Mover, Creature) && CataclysmMovementPlaces::RoomBeside(Mover, Creature, OutSpot)
+		&& AutomaticMoveMayEndAt(Mover, OutSpot, Creature);
 }
 
 bool UCataclysmMovement::AutomaticMoveMayEndAt(const AActor* Player, const FVector& Spot, const AActor* Creature)

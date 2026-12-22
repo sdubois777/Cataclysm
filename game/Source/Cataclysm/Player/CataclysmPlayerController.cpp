@@ -32,6 +32,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmFreefall.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
@@ -3224,9 +3225,11 @@ bool ACataclysmPlayerController::TrySwing(AActor* Target, const bool bOnTheSpot)
 
 	// AN ATTACK TOWARD THE CURSOR ASKS FOR NOTHING IN REACH: it names no target. Issue #2949. Nor does one made on the spot
 	// by a player who cannot walk into reach.
+	// AND A HOLDER OF FREEFALL SWINGS FROM AFAR, since the swing then first moves them to the nearest enemy (2026-12-22).
 	if (Target && !bOnTheSpot && !UCataclysmBasicAttack::TargetIsInReach(
 			ControlledPawn, Target,
-			UCataclysmBasicAttack::ReachCmOf(AbilitySystem)))
+			UCataclysmBasicAttack::ReachCmOf(AbilitySystem))
+		&& !UCataclysmFreefall::BasicAttackWouldMove(AbilitySystem, Target))
 	{
 		return false;
 	}
@@ -3311,7 +3314,8 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 
 	if (UCataclysmBasicAttack::TargetIsInReach(
 			ControlledPawn, Target,
-			UCataclysmBasicAttack::ReachCmOf(AbilitySystem)))
+			UCataclysmBasicAttack::ReachCmOf(AbilitySystem))
+		|| UCataclysmFreefall::BasicAttackWouldMove(AbilitySystem, Target))
 	{
 		// CLOSE ENOUGH. Swing whenever the weapon is ready. The target is KEPT
 		// rather than cleared, so a held button keeps swinging and a click that

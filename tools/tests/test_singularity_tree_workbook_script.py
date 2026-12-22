@@ -28,13 +28,8 @@ import reapply_singularity_tree_workbook as script  # noqa: E402
 DATA = REPO_ROOT / "game" / "Data"
 SHEET = script.base.EFFECTS_SHEET
 
-#: THE NODES AND OPTIONS THAT DO NOTHING YET, because each needs a mechanism of stage 2 or 3. Take one out with its rows.
-NO_ROW_YET = (
-    {(f"Singularity_keystone_{each}", 0)
-     for each in ("a_kB", "a_kC", "b_kC", "d_kB")}
-    | {("Singularity_capstone_25", 3), ("Singularity_capstone_50", 2), ("Singularity_capstone_50", 3),
-       ("Singularity_capstone_100", 3), ("Singularity_capstone_200", 3)}
-)
+#: THE NODES AND OPTIONS THAT DO NOTHING YET: none since the third stage (2026-12-22). Every line of the tree has its rows.
+NO_ROW_YET: frozenset[tuple[str, int]] = frozenset()
 
 
 def _csv(name: str) -> list[dict[str, str]]:

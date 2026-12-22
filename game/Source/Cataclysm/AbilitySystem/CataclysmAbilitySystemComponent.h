@@ -22,6 +22,7 @@
 // For the casts of a gadget's volley, kept by their use numbers (2026-12-21).
 #include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmNeighbourHits.h"
+#include "AbilitySystem/CataclysmOrbit.h"
 #include "AbilitySystem/CataclysmStruckArea.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 // For the potion heal this component carries. Issue #806. Its header
@@ -6905,6 +6906,12 @@ public:
 
 	/** What its nodes about the enemies near a struck one remember between hits. Kept by `UCataclysmNeighbourHits`. */
 	FCataclysmNeighbourHitState NeighbourHits;
+
+	/** The enemy shots it has caught that still circle it. Kept by `UCataclysmOrbit`. */
+	FCataclysmOrbitState Orbit;
+
+	/** When Freefall may move this character again, on the world's clock. Kept by `UCataclysmFreefall`. */
+	float FreefallReadyAtSeconds = 0.0f;
 
 	/** How long ago this character last moved an enemy, in seconds, or -1 if it never has. */
 	float SecondsSinceEnemyMoved() const;

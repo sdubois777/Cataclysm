@@ -156,6 +156,19 @@ TREE: tuple[Node, ...] = (
     Node(SING + "capstone_200", "Black Star", (R("area_skills_half_as_wide", "flat", 1),), option=1),
     Node(SING + "capstone_200", "Satellite", (R("aimed_area_skills_circle_you_percent", "flat", 30),), option=2),
 
+    # ---- what the enemies near a struck one take, and where shots and the player go (2026-12-22). The 2 metres, the seconds and
+    # the most that are counted are the game's (`UCataclysmNeighbourHits`, `UCataclysmFreefall`, `UCataclysmOrbit`).
+    Node(SING + "keystone_a_kB", "Shared Burden", (R("lone_hit_shared_with_neighbours_percent", "flat", 50),)),
+    Node(SING + "keystone_a_kC", "Common Fate", (R("controls_pass_on_to_neighbours", "flat", 1),)),
+    Node(SING + "keystone_b_kC", "Lens", (R("projectiles_seek_the_crowd_metres", "flat", 5),)),
+    Node(SING + "keystone_d_kB", "Orbit", (R("caught_projectiles_deal_weapon_percent", "flat", 100),)),
+    Node(SING + "capstone_25", "Pressed Too Close", (R("enemy_hits_stray_percent_per_neighbour", "flat", 3),), option=3),
+    Node(SING + "capstone_50", "Freefall", (R("melee_attack_moves_to_nearest_metres", "flat", 8),), option=2),
+    Node(SING + "capstone_50", "Quick in the Press",
+         (R("hit_shortens_other_cooldowns_percent_per_neighbour", "flat", 2),), option=3),
+    Node(SING + "capstone_100", "Slow Crush", (R("hit_crushes_percent_per_neighbour", "flat", 4),), option=3),
+    Node(SING + "capstone_200", "One Body", (R("hits_pass_on_to_neighbours", "flat", 1),), option=3),
+
     # ---- the first arm: many enemies close together
     Node(SING + "basic_a_stem0", "Shoulder to Shoulder",
          damage("increased", 2, cond="target_neighbours_at_least", cond_value=1)),

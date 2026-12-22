@@ -110,6 +110,7 @@
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmSingularityTestPlayer.h"
 #include "AbilitySystem/CataclysmEnemyMoves.h"
+#include "AbilitySystem/CataclysmOrbit.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 
@@ -24657,6 +24658,155 @@ namespace CataclysmStatExemptionTest
 					  Measure(true) > 0.1f);
 	}
 
+	/** Which stat of what the enemies near a struck one take a probe is about. */
+	enum class ESingularityCrowd : uint8
+	{
+		HitsPassOn,
+		SharesALoneHit,
+		Crushes,
+		ShortensCooldowns,
+		EnemyHitsStray,
+		ControlsPassOn,
+		MovesToTheNearest,
+		CatchesShots,
+		SeeksTheCrowd
+	};
+
+	/** That tree's stage 3, its second half (2026-12-22): `UCataclysmNeighbourHits`, Freefall, Orbit and Lens. As the one above. */
+	void ProbeSingularityCrowd(FAutomationTestBase& Test, ESingularityCrowd Which)
+	{
+		using namespace CataclysmSingularityNodeTest;
+		struct FAsked
+		{
+			const TCHAR* Stat;
+			FSingularityPick Node;
+		};
+		static const FAsked Each[] = {
+			{TEXT("hits_pass_on_to_neighbours"), {TEXT("Singularity_capstone_200"), 1, 3}},
+			{TEXT("lone_hit_shared_with_neighbours_percent"), {TEXT("Singularity_keystone_a_kB"), 1, 0}},
+			{TEXT("hit_crushes_percent_per_neighbour"), {TEXT("Singularity_capstone_100"), 1, 3}},
+			{TEXT("hit_shortens_other_cooldowns_percent_per_neighbour"), {TEXT("Singularity_capstone_50"), 1, 3}},
+			{TEXT("enemy_hits_stray_percent_per_neighbour"), {TEXT("Singularity_capstone_25"), 1, 3}},
+			{TEXT("controls_pass_on_to_neighbours"), {TEXT("Singularity_keystone_a_kC"), 1, 0}},
+			{TEXT("melee_attack_moves_to_nearest_metres"), {TEXT("Singularity_capstone_50"), 1, 2}},
+			{TEXT("caught_projectiles_deal_weapon_percent"), {TEXT("Singularity_keystone_d_kB"), 1, 0}},
+			{TEXT("projectiles_seek_the_crowd_metres"), {TEXT("Singularity_keystone_b_kC"), 1, 0}},
+		};
+		const FAsked& Asked = Each[static_cast<int32>(Which)];
+		const auto Measure = [&Test, &Asked, Which](bool bHeld)
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return 0.0f;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			const FSingularityPlayer Player(World);
+			if (!Player.IsReady(Test))
+			{
+				return 0.0f;
+			}
+			Player.Take(bHeld ? TArray<FSingularityPick>({Asked.Node}) : TArray<FSingularityPick>());
+			ACataclysmEnemyCharacter* Enemy = SingularityCreatureAt(World, 6.0f, 0.0f);
+			ACataclysmEnemyCharacter* Near = SingularityCreatureAt(World, 6.0f, 1.5f);
+			const float Full = SingularityHealthOf(Near);
+			const auto HitIt = [&Player, Enemy]
+			{
+				FCataclysmHitDelivery Delivery;
+				Delivery.UseNumber = 1;
+				FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(SingularityMelee);
+				Tags.AddTag(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Heavy));
+				UCataclysmSkillEffects::ApplyHit(Player.Character, Enemy, 100.0f, Tags, Delivery);
+			};
+			const auto Shoots = [World](AActor* By, float From, float To)
+			{
+				ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
+					By, SingularityAreaPlace(From), SingularityAreaPlace(To), 30.0f, 1000.0f, 0, false, 100.0f,
+					UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile")), false);
+				return Shot;
+			};
+			switch (Which)
+			{
+			case ESingularityCrowd::HitsPassOn:
+			case ESingularityCrowd::SharesALoneHit:
+				HitIt();
+				CataclysmTestWorld::RunClock(World, 0.2f);
+				return Full - SingularityHealthOf(Near);
+			case ESingularityCrowd::Crushes:
+			{
+				HitIt();
+				const float Held = SingularityHealthOf(Enemy);
+				CataclysmTestWorld::RunClock(World, 1.2f);
+				return Held - SingularityHealthOf(Enemy);
+			}
+			case ESingularityCrowd::ShortensCooldowns:
+			{
+				SingularityStartMovementCooldown(Player.System, 100.0f);
+				HitIt();
+				const float Held = SingularityMovementCooldownOf(Player.System);
+				CataclysmTestWorld::RunClock(World, 0.1f);
+				// MORE THAN THE CLOCK ITSELF TAKES.
+				return FMath::Max(0.0f, Held - SingularityMovementCooldownOf(Player.System) - 0.2f);
+			}
+			case ESingularityCrowd::EnemyHitsStray:
+			{
+				HitIt();
+				IConsoleVariable* Roll = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.PressedTooCloseRoll"));
+				if (Roll)
+				{
+					Roll->Set(0.0f, ECVF_SetByCode);
+				}
+				UCataclysmSkillEffects::ApplyDirectDamage(Enemy, Player.Character, 40.0f, FCataclysmHitDelivery());
+				if (Roll)
+				{
+					Roll->Set(-1.0f, ECVF_SetByCode);
+				}
+				return Full - SingularityHealthOf(Near);
+			}
+			case ESingularityCrowd::ControlsPassOn:
+				UCataclysmSkillEffects::ApplyPin(Player.Character, Enemy, 2.0f);
+				return UCataclysmSkillEffects::IsPinned(Near) ? 1.0f : 0.0f;
+			case ESingularityCrowd::MovesToTheNearest:
+			{
+				UCataclysmStrikeSkill* Swing = SingularityAreaSkill<UCataclysmStrikeSkill>(
+					Player, ECataclysmAbilitySlot::Heavy, TEXT("Radius=2; Angle=90"), TEXT("Type.Melee, Type.Strike"));
+				if (Swing)
+				{
+					Player.System->TryActivateAbility(Swing->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
+				}
+				return SingularityAreaMetres(Player.Character, 0.0f);
+			}
+			case ESingularityCrowd::CatchesShots:
+			{
+				UCataclysmOrbit::Step(Player.Character);
+				if (ACataclysmProjectile* Shot = Shoots(Enemy, 5.0f, -1.0f))
+				{
+					for (int32 Frame = 0; Frame < 60 && IsValid(Shot) && !Shot->bFinished; ++Frame)
+					{
+						Shot->Step(1.0f / 60.0f);
+					}
+				}
+				return static_cast<float>(Player.System->Orbit.Circling.Num());
+			}
+			case ESingularityCrowd::SeeksTheCrowd:
+			{
+				ACataclysmProjectile* Shot = Shoots(Player.Character, 2.0f, 12.0f);
+				if (Shot)
+				{
+					Shot->Step(1.0f / 60.0f);
+				}
+				return Shot && Shot->SoughtEnemy() ? 1.0f : 0.0f;
+			}
+			default:
+				return 0.0f;
+			}
+		};
+		Test.TestEqual(FString::Printf(TEXT("%s: control, without it the reading is nothing"), Asked.Stat), Measure(false), 0.0f,
+					   0.01f);
+		Test.TestTrue(FString::Printf(TEXT("%s is asked for, so with it the reading is above nothing"), Asked.Stat),
+					  Measure(true) > 0.1f);
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
 		static const TMap<FString, FProbe> Made = []
@@ -24775,6 +24925,25 @@ namespace CataclysmStatExemptionTest
 			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::CirclesYou); }},
 			{TEXT("standing_still_draws_metres_per_second"),
 			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::StandingDraws); }},
+			// AND WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, THE SAME STAGE: one probe again.
+			{TEXT("hits_pass_on_to_neighbours"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::HitsPassOn); }},
+			{TEXT("lone_hit_shared_with_neighbours_percent"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::SharesALoneHit); }},
+			{TEXT("hit_crushes_percent_per_neighbour"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::Crushes); }},
+			{TEXT("hit_shortens_other_cooldowns_percent_per_neighbour"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::ShortensCooldowns); }},
+			{TEXT("enemy_hits_stray_percent_per_neighbour"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::EnemyHitsStray); }},
+			{TEXT("controls_pass_on_to_neighbours"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::ControlsPassOn); }},
+			{TEXT("melee_attack_moves_to_nearest_metres"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::MovesToTheNearest); }},
+			{TEXT("caught_projectiles_deal_weapon_percent"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::CatchesShots); }},
+			{TEXT("projectiles_seek_the_crowd_metres"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::SeeksTheCrowd); }},
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
 			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
 			{TEXT("can_shotgun"), &ProbeCanShotgun},

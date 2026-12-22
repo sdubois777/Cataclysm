@@ -25,6 +25,8 @@
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmNeighbours.h"
+#include "AbilitySystem/CataclysmOrbit.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -241,6 +243,27 @@ ACataclysmProjectile* ACataclysmProjectile::FallOnto(AActor* Source, const FVect
 	if (bPointsAlong)
 	{
 		Shot->SetActorRotation((Where - From).Rotation());
+	}
+	return Shot;
+}
+
+ACataclysmProjectile* ACataclysmProjectile::CircleOnlySeen(AActor* Around, const ACataclysmProjectile& LooksLike,
+															float CircleCm, float SecondsPerTurn, float StartYawDegrees)
+{
+	if (!Around)
+	{
+		return nullptr;
+	}
+	const FVector From = Around->GetActorLocation();
+	ACataclysmProjectile* Shot = Fire(
+		Around, From, From + FRotator(0.0f, StartYawDegrees, 0.0f).Vector() * CircleCm, LooksLike.BodyRadiusCm,
+		DefaultBodyRadiusCm, /*InPierce=*/1, /*bInReturns=*/false, /*InDamagePercent=*/0.0f, LooksLike.SkillTags,
+		/*bInBurns=*/false, LooksLike.PlaceholderBody ? LooksLike.PlaceholderBody->GetStaticMesh() : nullptr);
+	if (Shot)
+	{
+		Shot->bOnlySeen = true;
+		Shot->EndBurstRadiusCm = 0.0f;
+		Shot->CirclesItsThrower(CircleCm, /*Seconds=*/TNumericLimits<float>::Max(), SecondsPerTurn, StartYawDegrees);
 	}
 	return Shot;
 }
@@ -491,6 +514,11 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 			FMath::Max(0.0f, Asking->StatForSkill(FName(EndBurstMetresStat), InSkillTags, 0.0f)) * 100.0f;
 		Projectile->EndBurstDamagePercent =
 			FMath::Max(0.0f, Asking->StatForSkill(FName(EndBurstDamageStat), InSkillTags, 100.0f));
+
+		// AND LENS, asked here so that it is true of every projectile this character fires (2026-12-22).
+		Projectile->SeeksTheCrowdWithinCm =
+			FMath::Max(0.0f, Asking->StatForSkill(FName(SeeksTheCrowdMetresStat), InSkillTags, 0.0f)) * 100.0f;
+		Projectile->bPassesThroughStaggered = Projectile->SeeksTheCrowdWithinCm > 0.0f;
 	}
 	Projectile->bBurns = bInBurns;
 
@@ -643,6 +671,12 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		// knows how far out it got, and by which way it went and came. That is
 		// what the burning ground it leaves is measured along.
 		NoteStep(Previous, Reached);
+
+		// ORBIT BEFORE ANY HIT, and before a void aura's chance: it catches without one (2026-12-22). It has ended the shot.
+		if (!bOnlySeen && UCataclysmOrbit::Catches(*this, Previous, Reached))
+		{
+			return false;
+		}
 
 		// A VOID AURA BEFORE ANY HIT, so a shot it consumes on this step strikes nothing. The Null Emperor ten-piece.
 		if (!bOnlySeen && TakenByAVoidAura(Previous, Reached))
@@ -1081,6 +1115,16 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 		}
 		AlreadyHit.Add(Target);
 		LastTouchedEnemy = Target;
+
+		// THROUGH A STAGGERED ENEMY IT FLIES ON, striking it and spending neither a pierce nor a glance: Lens of the
+		// Singularity's tree (2026-12-22). Asked before the hit, which may stagger. THE BLAST WHERE IT STOPS LEAVES THIS ONE
+		// OUT, as it does one struck on a glance: one shot strikes one enemy once.
+		if (bPassesThroughStaggered && UCataclysmSkillEffects::IsStaggered(Target))
+		{
+			HitOne(Target);
+			StruckOnAGlance.Add(Target);
+			continue;
+		}
 
 		// ON ITS WAY BACK A SHOT THAT DOES NOT PIERCE STRIKES EVERY ENEMY IT TOUCHES AND FLIES ON TO THE HAND. Ruled by
 		// the coordinating session 2026-12-12 for Thrown Axe's skill enchantment (WAR-AXE-S-1), "returns to your hand
@@ -1771,6 +1815,7 @@ void ACataclysmProjectile::CirclesItsThrower(float CircleCm, float Seconds, floa
 	// AND NO STEERING FIGURE (Q8): no glance, seek, return, split, one enemy only, or blast where it stops.
 	BouncesLeft = 0;
 	SeeksCursedWithinCm = 0.0f;
+	SeeksTheCrowdWithinCm = 0.0f;
 	bWillReturn = false;
 	SplitsInto = 0;
 	bGlancesBetweenFirstTwo = false;
@@ -1835,7 +1880,10 @@ bool ACataclysmProjectile::StepRoundItsThrower(float DeltaSeconds)
 		// `tools/tests/test_a_circling_throw_leaves_no_ground.py` fails when a row makes a skill that states ground circle:
 		// eight turns of it would leave about 64 patches.
 		NoteStep(Previous, At);
-		HitAlongStep(Previous, At);
+		if (!bOnlySeen)
+		{
+			HitAlongStep(Previous, At);
+		}
 	}
 
 	if (!bFinished && CircleSecondsLeft <= 0.0f)
@@ -1922,13 +1970,16 @@ void ACataclysmProjectile::TurnTowardAPull(const FVector& At, float Seconds)
 	SetActorRotation(Direction.Rotation());
 }
 
+const TCHAR* ACataclysmProjectile::SeeksTheCrowdMetresStat = TEXT("projectiles_seek_the_crowd_metres");
+
 bool ACataclysmProjectile::StillSeeks() const
 {
-	return SeeksCursedWithinCm > 0.0f && FlightSeconds <= 0.0f && !bReturning && !bIsASplitSword && BouncesMade == 0
+	const bool bByLens = SeeksTheCrowdWithinCm > 0.0f && !bStrikesOnlyOne && !bIsAMachinesBolt;
+	return (SeeksCursedWithinCm > 0.0f || bByLens) && FlightSeconds <= 0.0f && !bReturning && !bIsASplitSword && BouncesMade == 0
 		&& AlreadyHit.IsEmpty();
 }
 
-bool ACataclysmProjectile::IsWorthSeeking(AActor* Enemy, const FVector& At, float ReachCm) const
+bool ACataclysmProjectile::IsAheadAndStrikeable(AActor* Enemy, const FVector& At, float ReachCm) const
 {
 	// ALIVE AND HOSTILE TO ITS FIRER, and not one a hit would pass over (C3, ruled 2026-12-09), or it would turn toward an
 	// enemy it then flies through.
@@ -1937,11 +1988,6 @@ bool ACataclysmProjectile::IsWorthSeeking(AActor* Enemy, const FVector& At, floa
 	{
 		return false;
 	}
-	if (!UCataclysmSkillEffects::CarriesACurse(Enemy))
-	{
-		return false;
-	}
-
 	// IN REACH AND AHEAD, on the ground plane as the flight is. An enemy at its very centre is one this step strikes.
 	const FVector Flat = (Enemy->GetActorLocation() - At) * FVector(1.0, 1.0, 0.0);
 	if (Flat.IsNearlyZero() || Flat.SizeSquared() > FMath::Square(ReachCm))
@@ -1952,6 +1998,50 @@ bool ACataclysmProjectile::IsWorthSeeking(AActor* Enemy, const FVector& At, floa
 		>= FMath::Cos(FMath::DegreesToRadians(SeekAheadDegrees)) - KINDA_SMALL_NUMBER;
 }
 
+AActor* ACataclysmProjectile::LookForOneToSeek(const FVector& At) const
+{
+	// NO FURTHER THAN IT CAN STILL FLY, ruled 2026-12-09, judgement (b): it never turns toward an enemy it cannot reach.
+	// `FindEnemiesInSphere` answers nearest first.
+	if (const float CursedCm = FMath::Min(SeeksCursedWithinCm, RemainingRangeCm); CursedCm > 0.0f)
+	{
+		for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), GetOwner(), At, CursedCm))
+		{
+			if (UCataclysmSkillEffects::CarriesACurse(Candidate) && IsAheadAndStrikeable(Candidate, At, CursedCm))
+			{
+				return Candidate;
+			}
+		}
+	}
+
+	AActor* Crowded = nullptr;
+	int32 Most = -1;
+	const float LensCm = FMath::Min(SeeksTheCrowdWithinCm, RemainingRangeCm);
+	if (LensCm > 0.0f && !bStrikesOnlyOne && !bIsAMachinesBolt)
+	{
+		for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), GetOwner(), At, LensCm))
+		{
+			if (!IsAheadAndStrikeable(Candidate, At, LensCm))
+			{
+				continue;
+			}
+			const int32 Others = UCataclysmNeighbours::RealCount(GetOwner(), Candidate);
+			if (Others > Most)
+			{
+				Most = Others;
+				Crowded = Candidate;
+			}
+		}
+	}
+	return Crowded;
+}
+
+bool ACataclysmProjectile::StillWorthSeeking(AActor* Enemy, const FVector& At) const
+{
+	return (UCataclysmSkillEffects::CarriesACurse(Enemy)
+			&& IsAheadAndStrikeable(Enemy, At, FMath::Min(SeeksCursedWithinCm, RemainingRangeCm)))
+		|| IsAheadAndStrikeable(Enemy, At, FMath::Min(SeeksTheCrowdWithinCm, RemainingRangeCm));
+}
+
 void ACataclysmProjectile::TurnTowardWhatItSeeks(const FVector& At, float Seconds)
 {
 	if (!StillSeeks())
@@ -1960,32 +2050,21 @@ void ACataclysmProjectile::TurnTowardWhatItSeeks(const FVector& At, float Second
 		return;
 	}
 
-	// NO FURTHER THAN IT CAN STILL FLY, ruled 2026-12-09, judgement (b): it never turns toward an enemy it cannot reach.
-	const float ReachCm = FMath::Min(SeeksCursedWithinCm, RemainingRangeCm);
-
 	// THE ENEMY IT HAS, while it is still one it would pick.
 	AActor* Enemy = Sought.Get();
-	if (Enemy && !IsWorthSeeking(Enemy, At, ReachCm))
+	if (Enemy && !StillWorthSeeking(Enemy, At))
 	{
 		Sought.Reset();
 		Enemy = nullptr;
 	}
 
-	// OR THE NEAREST IT WOULD PICK, looked for at most every `SeekSearchEverySeconds`. `FindEnemiesInSphere` answers
-	// nearest first.
+	// OR THE ONE IT WOULD PICK, looked for at most every `SeekSearchEverySeconds`.
 	SecondsSinceSeekSearch += Seconds;
 	if (!Enemy && SecondsSinceSeekSearch >= SeekSearchEverySeconds - KINDA_SMALL_NUMBER)
 	{
 		SecondsSinceSeekSearch = 0.0f;
-		for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), GetOwner(), At, ReachCm))
-		{
-			if (IsWorthSeeking(Candidate, At, ReachCm))
-			{
-				Enemy = Candidate;
-				Sought = Candidate;
-				break;
-			}
-		}
+		Enemy = LookForOneToSeek(At);
+		Sought = Enemy;
 	}
 	if (!Enemy)
 	{

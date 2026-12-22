@@ -14,6 +14,7 @@
 #include "Character/CataclysmSkillLevels.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmStacks.h"
+#include "AbilitySystem/CataclysmFreefall.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 // The bodies a trade fits into each other's places. Issue #2792.
@@ -371,6 +372,9 @@ void UCataclysmStrikeSkill::ActivateAbility(
 	// A ROW THAT CARRIES THE USER TO THE ENEMY THAT LAST HIT THEM DOES IT NOW, AT THE PRESS, so the swing is made beside it
 	// (Searing Hook's skill enchantment, DEM-FST-H-1, 2026-12-21). See `StrikeCarriesYouToLastStrikerMetresStat`.
 	GoToTheLastStriker();
+
+	// AND FREEFALL, for a use that has gone to nobody yet and that no enemy is in reach of. The Singularity's tree, 2026-12-22.
+	GoToTheNearestEnemy();
 
 	if (Params.ChargeTime > 0.0f)
 	{
@@ -1140,6 +1144,28 @@ void UCataclysmStrikeSkill::GoToTheLastStriker()
 	{
 		WentTo = Striker;
 		UE_LOG(LogCataclysm, Verbose, TEXT("'%s' goes to %s, the last to hit its user."), *SkillName, *GetNameSafe(Striker));
+	}
+}
+
+void UCataclysmStrikeSkill::GoToTheNearestEnemy()
+{
+	UCataclysmAbilitySystemComponent* const Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	// "WHEN YOU USE": not a free repeat. AND NOT A STRIKE THAT STARTS SOMEWHERE ELSE, from a minion or driven into the ground
+	// at the aim: where its user stands does not change whom that one reaches.
+	if (!Mine || WentTo.IsValid() || bFreeRepeat || bStrikesAtAFixedPoint || StartsElsewhere())
+	{
+		return;
+	}
+	AActor* const Nearest = UCataclysmFreefall::WhereTo(Mine, SkillTags, SwingReachCm());
+	const FVector From = Nearest ? Avatar()->GetActorLocation() : FVector::ZeroVector;
+	if (Nearest && StandWithinReachOf(Nearest))
+	{
+		WentTo = Nearest;
+		if (!Avatar()->GetActorLocation().Equals(From))
+		{
+			UCataclysmFreefall::NoteMoved(Mine);
+		}
 	}
 }
 
