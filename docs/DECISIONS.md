@@ -322,6 +322,103 @@ names the pack's material if anything cooks it; what matters is that nothing dra
 
 ---
 
+## 2026-12-21 — A player killed by their corrupted double loses the run: the same tier begins again, the character is kept, its mark is cleared and its residue is not, and the screen warns of it three times a floor
+
+**SAID FIRST.**
+- **Nobody has played it.**
+- **It has not been built or run in Unreal as this is written.** The window's own entry says what ran.
+- **The snapshot written to the shared library of corrupted characters, which the design also calls being consumed, is not
+  part of this.** Nor is the rule for a party, that nobody is consumed when one player leaves alive: there are no parties
+  yet ([#56](https://github.com/sdubois777/Cataclysm/issues/56)).
+
+**WHERE IT COMES FROM.** The design has said since the double was designed that a player it kills is consumed and the run
+ends. It waited on a way for a run to end
+([#2693](https://github.com/sdubois777/Cataclysm/issues/2693)), and until this a player killed by the double took an
+ordinary death and stayed marked (O3 of 2026-11-02). A death in an arena of the Cataclysm dungeon has lost the run since
+2026-12-04 ([#3034](https://github.com/sdubois777/Cataclysm/issues/3034)); this uses the same path. No genre research was
+done: the rule is the owner's design, and what is new here is what it covers and how it is said.
+
+**WHAT HAPPENS.** On any floor of any dungeon of the empire, a kill by the double:
+- ends the walk, loses the run, and begins the next one at once at the same tier against the same Cataclysms. Nothing
+  resolves and no day is charged, as for a death in an arena;
+- takes the mark and the captured build off the character, and leaves the residue on its worn items. The owner's
+  decision O1 of 2026-11-02: "ONLY KILLING THE DOUBLE CLEARS THE MARK (or being consumed, once that exists)"; confirmed
+  for this change by the coordinating session on 2026-12-21. What that left open is under PAST THE THRESHOLD, UNMARKED;
+- is named on the next run's empire map and in the notice the player stands up to: "Run lost on day 40 at tier 2: killed
+  by your corrupted double on floor 3 of 12 of the Horde dungeon on Bulwark (1,2). This run replays tier 2 against ...".
+
+A dungeon level played with no run bound has nothing to lose, so there the player stands back up marked, as before.
+
+**PAST THE THRESHOLD, UNMARKED.** The question was asked, and the mark set, only by an item or craft that took the Worn
+Residue from below the threshold to at or past it. A consumed character keeps its residue, so it is past the threshold
+already: it could have worn any amount more and never been asked, marked or hunted again. Now a character past the
+threshold with no mark is asked at the next item or craft that raises its residue, and a yes marks it and captures its
+build as it is then. One that lowers the residue, or leaves it as it was, asks nothing, and a marked character is asked
+nothing more. Proposed by this session with the other way (the mark stays), which goes against O1, and accepted by the
+coordinating session on 2026-12-21, with one sentence more on the empire map after such a loss, for as long as it is
+true: "Your Worn Residue is still past the Consumption Threshold. The next item or craft that raises it brings the double
+back." **What stays true:** a consumed character that changes no gear is not hunted in its new run.
+
+**WHAT COUNTS AS THE DOUBLE'S KILL.** Accepted by the coordinating session on 2026-12-21, so that no case is left for a
+player to find by testing. The double killed the player when its damage took the last of their health:
+
+| How the last health was lost | Whose kill |
+|---|---|
+| Its blow or skill, an execute, or the blow of anything it commands | The double's |
+| Its damage over time, also on the next floor, where the double itself is gone | The double's |
+| Its blow turned into the player's own Bleeding (The Breaking Point) | The double's |
+| The part of its blow a worn row delays; a step that holds some of its damage and some of another's | The double's |
+| The player's own health debt or cost, within 5 seconds of the double taking health | The double's |
+| The same, later than that | Ordinary |
+| A death sentence (Demon King's Regalia, ten pieces) in place of a killing blow | Whoever dealt that blow |
+| Another creature or a floor rule (Forced March, Mortal Decay, Suffering Aura and Leech Spores drain health), however recently the double struck | Ordinary |
+| Damage left by a double the player has already killed | Ordinary |
+
+- **The five seconds are the debt's own.** The Reckoning bleeds its owner out over at most
+  `UCataclysmHealthDebt::DrainSeconds` once a blow leaves the health under the debt. Without this row nearly every death
+  of that build at the double's hands would have been the debt's. A judgement of this session, not a derived figure.
+- **A double that dies while the player lies dead** has still killed the player: the run was lost when they fell.
+
+**THE WARNINGS**, each on the screen for six seconds, in the style of the notice that says new skills were added:
+1. As a hunted floor is entered: "Your corrupted double hunts this floor. If it kills you, the run is lost."
+2. Ten seconds before it arrives: "Your corrupted double arrives in 10 seconds. If it kills you, the run is lost."
+3. As it arrives: "Your corrupted double is on this floor. If it kills you, the run is lost."
+
+The waves of a Horde dungeon in one arena count as one floor for this, as they do for the double's arrival.
+
+A load puts the player back with the notice that fits: the seconds left, or that it is here. The arrival times are not
+changed: 60 seconds into the first floor it hunts, 30 into each later one. The floor panel's line and the question asked
+before crossing the threshold name the cost too.
+
+**HOW IT IS KNOWN, AND WHY NOT BY THE EFFECT'S INSTIGATOR ALONE.** A floor change destroys the double while the bleeding
+it left goes on, and an effect holds its instigator weakly. The Breaking Point's bleed names the player as its
+instigator, and a delayed share names nobody. So an effect of the double's on a player is stamped
+(`FCataclysmDoublesDamage`), and each write that takes a player's health says whose it is while it runs
+(`FCataclysmHealthTakenBy`). The death happens inside that write, so it reads the answer there. For any other creature the
+second does nothing past one cast.
+
+**THE SAVE.** The run is lost when the character stands back up, some seconds after it falls. A player who quits in
+between loads a dead character, and nothing in the record said who killed it, so quitting would have saved the run. The
+walk's record now holds `bKilledByTheConsumptionDouble`, written with the death. The run record also holds whether the
+last run was lost to the double and the dungeon's name, for the map's line. No version was raised: a file without them
+reads as an ordinary death and as a loss in an arena.
+
+**KNOWN AND LEFT.** A player who kills the double, and within the seconds its damage over time still has to run crosses
+the threshold again and dies of that damage, loses the run: the mark is what is asked, not which double laid it.
+
+**TESTS.** `Cataclysm.DoubleEndsTheRun.`, six tests:
+- `AKillByTheDoubleLosesTheRunAndTheSameTierBeginsAgain`
+- `InAnArenaOfTheCataclysmDungeonTheLineSaysTheDoubleKilledThePlayer`
+- `EveryWayItsDamageTakesTheLastHealthIsItsKillAndNoOtherDeathIs`
+- `ThePlayerIsWarnedAsTheFloorIsEnteredTenSecondsBeforeAndAsItComes`
+- `AQuitBetweenTheKillAndStandingUpStillLosesTheRunWhenLoaded`
+- `ACharacterPastTheThresholdWithNoMarkIsAskedAtTheNextResidueItAdds`
+
+Three tests of `Cataclysm.ConsumptionDouble.` and one of `Cataclysm.ThresholdQuestion.` were changed for the new words, and
+`APlayerKilledByTheDoubleStaysMarked` now says it is the case with no run bound.
+
+---
+
 ## 2026-12-21 — Hovering a stat on the character sheet lists where it comes from; attack damage has a line there; the sheet's cooldown reduction is the share a cooldown really loses
 
 **SAID FIRST.**

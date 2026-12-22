@@ -25,6 +25,7 @@
 #include "AbilitySystem/CataclysmDamageConversion.h"
 // For the share of a blow that is taken later instead of now. Ruled 2026-10-12.
 #include "AbilitySystem/CataclysmDelayedDamage.h"
+#include "AbilitySystem/CataclysmDoublesDamage.h"
 // For the share of a blow on an ally that each wearer beside it takes. Ruled 2026-10-15.
 #include "AbilitySystem/CataclysmAllyDamageShare.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
@@ -509,6 +510,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				GetHealth(), GetMaxHealth(), AsEnemy && AsEnemy->IsBoss())
 			: GetDamage();
 		SetDamage(0.0f);
+
+		// WHOSE DAMAGE THIS IS, FOR THE WHOLE OF WHAT FOLLOWS: a player's death runs inside the write below that empties the
+		// health, and the conversion to bleeding and the delayed share both keep it for later. Issue #2693.
+		const FCataclysmHealthTakenBy TakenBy(GetOwningAbilitySystemComponent(), Data.EffectSpec);
 
 		if (LocalDamage > 0.0f)
 		{

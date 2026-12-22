@@ -6,6 +6,7 @@
 
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
+#include "GameFramework/Pawn.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmForge.h"
@@ -15,6 +16,7 @@
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayLoopLog.h"
+#include "Player/CataclysmPlayerState.h"
 
 ECataclysmWearResult UCataclysmWearing::WearFromCarried(
 	UCataclysmInventoryComponent* Inventory,
@@ -582,6 +584,9 @@ FCataclysmThresholdCrossing UCataclysmWearing::CrossingOf(
 	{
 		Crossing.After = CountedWornResidue(Equipment, Equipment->WornResidueIfEquipped(*Item, Into));
 	}
+	const APawn* Wearer = Cast<APawn>(Equipment->GetOwner());
+	const ACataclysmPlayerState* State = Wearer ? Wearer->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	Crossing.bUnmarked = State && !State->IsMarkedByConsumption();
 	return Crossing;
 }
 
@@ -600,12 +605,18 @@ float UCataclysmWearing::CountedWornResidue(const UObject* WorldContext, float W
 	return CountedWornResidueOf(WornResidue, IgnoredWornResidueShare(WorldContext));
 }
 
+bool UCataclysmWearing::StandsPastTheThresholdUnmarked(UCataclysmEquipmentComponent* Equipment)
+{
+	const FCataclysmThresholdCrossing AsItIs = CrossingFor(nullptr, Equipment, INDEX_NONE);
+	return AsItIs.bUnmarked && AsItIs.Now >= AsItIs.Threshold;
+}
+
 FString UCataclysmWearing::ThresholdQuestion(const FString& ItemName,
 											 const FCataclysmThresholdCrossing& Crossing)
 {
 	// AND THE CONSEQUENCE, IN THE DESIGN'S WORDS, now that the double exists (issue #2688): `docs/Cataclysm_GDD_v2.md`,
-	// "What crossing it does", its first two sentences word for word. Nothing about being consumed, which does not
-	// exist yet (#2693).
+	// "What crossing it does", its first two sentences word for word, and since issue #2693 a third of this game's own: a
+	// kill by the double loses the run.
 	return FString::Printf(
 		TEXT("Wearing %s brings your Worn Residue to %d, past this tier's Consumption Threshold of %d. %s"),
 		ItemName.IsEmpty() ? TEXT("this") : *ItemName, FMath::RoundToInt(Crossing.After),

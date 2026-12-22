@@ -128,13 +128,25 @@ struct FCataclysmThresholdCrossing
 	int32 Tier = 1;
 
 	/**
+	 * Whether the wearer is a character that does not carry the Consumption mark. False for a wearer that is no
+	 * character, which has no mark to carry. Issue #2693.
+	 */
+	bool bUnmarked = false;
+
+	/**
 	 * Whether the player is asked: below the threshold now, and at or past it
 	 * once it is on. ONLY THE CROSSING ASKS, a reading of the design's "would
 	 * take Worn Residue to or past the threshold" ruled on 2026-11-01: a character
 	 * already past it is not asked again at every equip, and an equip that
 	 * brings it back below is never asked about.
+	 *
+	 * AND A CHARACTER PAST THE THRESHOLD WITH NO MARK IS ASKED AT THE NEXT THING THAT RAISES ITS RESIDUE. Issue #2693. A
+	 * character its double killed keeps its residue and loses its mark, so it stands past the threshold already, and
+	 * without this it could put on any amount more and never be asked, marked or hunted again. A marked character is
+	 * asked nothing more, and neither is anybody about a change that lowers the residue or leaves it as it was.
+	 * The hundredth is for two sums of the same residues added in another order.
 	 */
-	bool Crosses() const { return Now < Threshold && After >= Threshold; }
+	bool Crosses() const { return After >= Threshold && (Now < Threshold || (bUnmarked && After > Now + 0.01f)); }
 };
 
 /**
@@ -324,19 +336,27 @@ public:
 
 	/**
 	 * What crossing the threshold does, in the design's words: `docs/Cataclysm_GDD_v2.md`, "What crossing it does",
-	 * its first two sentences word for word. Issue #2688 added it when the mark and the double became real.
+	 * its first two sentences word for word, and since issue #2693 a third of this game's own: a kill by the double loses
+	 * the run. Issue #2688 added it when the mark and the double became real.
 	 */
 	static constexpr const TCHAR* ThresholdConsequence =
 		TEXT("The character is marked. On entering the next dungeon floor, a corrupted double of the character is "
-			 "placed in the dungeon and hunts the player: same class, same level, same equipment, same skills.");
+			 "placed in the dungeon and hunts the player: same class, same level, same equipment, same skills. If the "
+			 "double kills the player, the run is lost.");
+
+	/**
+	 * Whether the character wearing this stands at or past its tier's threshold with no mark, as one its double killed
+	 * does: the next thing that raises its residue asks the question (`FCataclysmThresholdCrossing::Crosses`). False for
+	 * equipment no character wears. Issue #2693.
+	 */
+	static bool StandsPastTheThresholdUnmarked(UCataclysmEquipmentComponent* Equipment);
 
 	/**
 	 * The question asked before an equip crosses the threshold, in one line.
 	 *
 	 * IT STATES THE TOTAL, THE THRESHOLD AND THE CONSEQUENCE, AND PROMISES NOTHING ELSE. Ruled 2026-11-01 that it
 	 * promises nothing that does not happen; the consequence, `ThresholdConsequence`, was added by issue #2688 once the
-	 * mark and the double that hunts a marked character existed. Being consumed is not mentioned: it does not exist
-	 * yet (#2693).
+	 * mark and the double that hunts a marked character existed, and by issue #2693 once a kill by it ended the run.
 	 */
 	static FString ThresholdQuestion(const FString& ItemName,
 									 const FCataclysmThresholdCrossing& Crossing);

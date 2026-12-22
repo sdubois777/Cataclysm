@@ -274,11 +274,13 @@ FString FCataclysmPlayLoopLog::DeathLine(int32 DungeonId, int32 Floor, int32 Flo
 						   DungeonId, Floor, Floors, *CataclysmPlayLoopLog::DaysText(DaysTheDeathCost));
 }
 
-FString FCataclysmPlayLoopLog::LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier)
+FString FCataclysmPlayLoopLog::LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier, bool bToTheDouble,
+										   bool bInAnArena)
 {
-	return FString::Printf(TEXT("died in arena %d of %d of dungeon %d: the run is lost: the next run replays tier %d: "
+	return FString::Printf(TEXT("%s %s %d of %d of dungeon %d: the run is lost: the next run replays tier %d: "
 								"back to the capital"),
-						   Arena, Arenas, DungeonId, Tier);
+						   bToTheDouble ? TEXT("killed by the corrupted double") : TEXT("died"),
+						   bInAnArena ? TEXT("in arena") : TEXT("on floor"), Arena, Arenas, DungeonId, Tier);
 }
 
 FString FCataclysmPlayLoopLog::GoldLine(int32 DungeonId, int64 PickedUp, int64 Held)

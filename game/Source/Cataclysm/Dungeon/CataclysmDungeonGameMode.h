@@ -35,6 +35,9 @@ class UDataTable;
  * floor, the share of its health and its potion charges it carries to the next floor, and the creature. Leaving a
  * dungeon alive resets all of it but not the mark ("the doubles return on the next dungeon"); killing it resets it
  * too, so a later crossing brings a fresh double a minute into a floor (J4, accepted 2026-11-02).
+ *
+ * AND WHETHER IT KILLED THE PLAYER, from the killing blow until the character stands back up, when the run is lost. Saved
+ * with the walk, because a player who quits between the two loads the death again. Issue #2693.
  */
 struct FCataclysmDoubleHunt
 {
@@ -44,6 +47,10 @@ struct FCataclysmDoubleHunt
 	float HealthShare = 1.0f;
 	TArray<float> PotionCharges;
 	TWeakObjectPtr<ACataclysmConsumptionDoubleCharacter> Creature;
+	bool bKilledThePlayer = false;
+
+	/** Whether the player has been warned of it on this floor. Not saved, so a load warns again. Issue #2693. */
+	bool bWarnedThisFloor = false;
 };
 
 /**
@@ -633,6 +640,18 @@ public:
 	 * here, after the days are charged. `DeathCostLine` below reads it back as words.
 	 */
 	bool EndTheDungeonForADeath();
+
+	/**
+	 * Keeps that the player's corrupted double killed them, for `EndTheDungeonForADeath` to lose the run by when the
+	 * character stands back up. Issue #2693. `ACataclysmPlayerCharacter::HandleDeath` is the caller, before the death's
+	 * save is written, when `FCataclysmDoublesDamage::IsKilling` says the damage was the double's.
+	 *
+	 * NOTHING FOR A PLAYER WHO IS NOT MARKED: killing the double clears the mark, and nothing it left behind loses the run.
+	 */
+	void NoteThePlayerKilledByTheDouble();
+
+	/** Whether the death not yet stood up from was the double's. For the walk's save and tests. */
+	bool ThePlayerWasKilledByTheDouble() const { return DoubleHunt.bKilledThePlayer; }
 
 	/**
 	 * The words saying what the last death in a dungeon of the empire cost, from the run this game mode walks for:
@@ -1770,13 +1789,17 @@ public:
 
 private:
 	/**
-	 * The lost-run half of `EndTheDungeonForADeath`, for a death in an arena of the Cataclysm boss dungeon. Issue #3034.
-	 * Reads the arena died in (the floor being walked) and how many there were, marks the run lost
+	 * The lost-run half of `EndTheDungeonForADeath`, for a death in an arena of the Cataclysm boss dungeon (issue #3034)
+	 * and, since issue #2693, for a death by the player's corrupted double in any dungeon.
+	 * Reads the arena or floor died in (the floor being walked) and how many there were, marks the run lost
 	 * (`UCataclysmEmpireRun::LoseTheRun`, which drops the walk's owed days), leaves the walk, says the play loop's line,
 	 * and hands over to `UCataclysmGameInstance::BeginTheRunAfterALoss`, which begins the next run at the same tier.
 	 * Answers true: the walk ended.
+	 *
+	 * A PLAYER THE DOUBLE KILLED IS CONSUMED, which takes the mark and the captured build off the character and leaves the
+	 * residue on its worn items: only killing the double clears that. The owner's decision of 2026-11-02 (O1).
 	 */
-	bool LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon);
+	bool LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon, bool bToTheDouble);
 
 	/** See `LastDeathLostTheRun`. */
 	bool bLastDeathLostTheRun = false;
@@ -4864,6 +4887,9 @@ private:
 
 	/** The double's hunt, all of it, back to where a dungeon begins: leaving a dungeon, and killing the double. */
 	void ResetTheConsumptionDoubleHunt();
+
+	/** Puts a warning of the double on the player's screen. Nothing for empty words. See `FCataclysmDoubleWarning`. */
+	void WarnOfTheDouble(const FString& Words);
 
 	/**
 	 * Sets `bDoubleHuntsThisFloor` from the mark, as a floor is entered, and redraws the floor panel when it changed.

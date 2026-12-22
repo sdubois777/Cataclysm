@@ -10,8 +10,12 @@
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmHoard.h"
+#include "Items/CataclysmWearing.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/World.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -1284,10 +1288,32 @@ FString UCataclysmEmpireMapLayout::LastRunLostLine(const UCataclysmEmpireRun* Ru
 		Against += Index == 0 ? Name : (Index == Count - 1 ? FString(TEXT(" and ")) : FString(TEXT(", "))) + Name;
 	}
 
-	return FString::Printf(TEXT("Run lost on day %d at tier %d: died in arena %d of %d of the Cataclysm dungeon. This "
-								"run replays tier %d against %s."),
-						   Run->LastRunLostDay, Run->LastRunLostTier, Run->LastRunLostArena, Run->LastRunLostArenas,
+	// WHERE: an arena of the Cataclysm dungeon, or a floor of a dungeon with a name, where only the corrupted double's kill
+	// loses a run. AND HOW, when it was the double. Issue #2693.
+	const FString Where = Run->LastRunLostDungeon.IsEmpty()
+		? FString::Printf(TEXT("in arena %d of %d of the Cataclysm dungeon"), Run->LastRunLostArena, Run->LastRunLostArenas)
+		: FString::Printf(TEXT("on floor %d of %d of %s"), Run->LastRunLostArena, Run->LastRunLostArenas,
+						  *Run->LastRunLostDungeon);
+	return FString::Printf(TEXT("Run lost on day %d at tier %d: %s %s. This run replays tier %d against %s."),
+						   Run->LastRunLostDay, Run->LastRunLostTier,
+						   Run->bLastRunLostToTheDouble ? TEXT("killed by your corrupted double") : TEXT("died"), *Where,
 						   Run->LastRunLostTier, *Against);
+}
+
+FString UCataclysmEmpireMapLayout::StillPastTheThresholdLineIn(const UObject* WorldContext, const UCataclysmEmpireRun* Run)
+{
+	if (Run == nullptr || !Run->bLastRunLostToTheDouble)
+	{
+		return FString();
+	}
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	const ACataclysmPlayerCharacter* Player =
+		Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
+	return Player && UCataclysmWearing::StandsPastTheThresholdUnmarked(Player->GetEquipment())
+		? FString(TEXT("Your Worn Residue is still past the Consumption Threshold. The next item or craft that raises it "
+					   "brings the double back."))
+		: FString();
 }
 
 FString UCataclysmEmpireMapLayout::ScoreText(int32 Score)

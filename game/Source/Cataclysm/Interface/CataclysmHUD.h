@@ -249,6 +249,13 @@ private:
 	void DrawSkillPoolNotice();
 
 	/**
+	 * The warning of the player's corrupted double, while `ACataclysmPlayerCharacter::DoubleWarningIsUpAt` says one is up.
+	 * Issue #2693. One line, centred, shrunk to fit, between the skill pool's notice and the death cost's, so none of the
+	 * three is drawn over another.
+	 */
+	void DrawDoubleWarning();
+
+	/**
 	 * "Press any key or button to resume", centred, while the player's controller says a resumed walk is held
 	 * (`ACataclysmPlayerController::IsHeldUntilFirstInput`). Issue #2970. The heads-up display is drawn while the game
 	 * is paused, which is when this line is up.
@@ -611,6 +618,11 @@ private:
 	static constexpr float SkillPoolNoticeScale = 1.0f;
 	static constexpr float SkillPoolNoticeTopShare = 0.22f;
 	static constexpr float SkillPoolNoticeWidthShare = 0.9f;
+
+	/** The corrupted double's warning: the same three figures, a little under the skill pool's notice. Issue #2693. */
+	static constexpr float DoubleWarningScale = 1.0f;
+	static constexpr float DoubleWarningTopShare = 0.26f;
+	static constexpr float DoubleWarningWidthShare = 0.9f;
 
 	/**
 	 * The line asking for a key while a resumed walk is held: its text size and how far down the screen it sits, below

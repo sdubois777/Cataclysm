@@ -114,8 +114,12 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	/** A death that ended a walk. */
 	static FString DeathLine(int32 DungeonId, int32 Floor, int32 Floors, int32 DaysTheDeathCost);
 
-	/** A death in an arena of the Cataclysm boss dungeon, which lost the run. Issue #3034. */
-	static FString LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier);
+	/**
+	 * A death that lost the run: in an arena of the Cataclysm boss dungeon (issue #3034), or by the player's corrupted
+	 * double on any floor of any dungeon (issue #2693).
+	 */
+	static FString LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier, bool bToTheDouble = false,
+							   bool bInAnArena = true);
 
 	/**
 	 * The gold a walk picked up and the balance it left, said at the walk's end after the clear's or the death's line:

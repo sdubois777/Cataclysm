@@ -45,6 +45,7 @@
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Data/CataclysmDataRows.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Dungeon/CataclysmDoubleWarning.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
@@ -4563,13 +4564,40 @@ void ACataclysmDungeonGameMode::ResetTheConsumptionDoubleHunt()
 	DoubleHunt = FCataclysmDoubleHunt();
 }
 
+void ACataclysmDungeonGameMode::WarnOfTheDouble(const FString& Words)
+{
+	const UWorld* World = GetWorld();
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	ACataclysmPlayerCharacter* Player = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
+	if (Player && !Words.IsEmpty())
+	{
+		Player->PostDoubleWarning(Words);
+		DoubleHunt.bWarnedThisFloor = true; // Only once somebody was there to be told.
+	}
+}
+
+void ACataclysmDungeonGameMode::NoteThePlayerKilledByTheDouble()
+{
+	if (ThePlayerIsMarkedByConsumption())
+	{
+		DoubleHunt.bKilledThePlayer = true;
+		UE_LOG(LogCataclysm, Log, TEXT("The corrupted double killed the player on floor %d."), FloorNumber);
+	}
+}
+
 void ACataclysmDungeonGameMode::StepTheConsumptionDouble()
 {
 	using Effects = UCataclysmDungeonModifierEffects;
+	using Warning = FCataclysmDoubleWarning;
 
 	// WHILE IT STANDS, ITS HEALTH AND POTIONS ARE KEPT ON THE BEAT, so the next floor raises it with what it had.
 	if (ACataclysmConsumptionDoubleCharacter* Double = DoubleHunt.Creature.Get())
 	{
+		// AND THE PLAYER IS TOLD IT IS HERE, when nothing has said so: a load that put it back where it stood. #2693.
+		if (!DoubleHunt.bWarnedThisFloor)
+		{
+			WarnOfTheDouble(Warning::IsOnThisFloor());
+		}
 		float Share = 1.0f;
 		TArray<float> Charges;
 		if (CorruptedStalkerCarriesNow(Double, Share, Charges))
@@ -4588,15 +4616,26 @@ void ACataclysmDungeonGameMode::StepTheConsumptionDouble()
 	{
 		return;
 	}
+	const float ArrivesAt =
+		DoubleHunt.bHasHunted ? Effects::CorruptedStalkerFollowSeconds : Effects::CorruptedStalkerFirstFloorSeconds;
+	const float LeftBefore = ArrivesAt - DoubleHunt.SecondsOnFloor;
 	DoubleHunt.SecondsOnFloor += BeatSeconds;
 
 	// THE STALKER'S TIMINGS (J1, accepted 2026-11-02): sixty seconds into the first floor it hunts, thirty after.
 	if (!Effects::CorruptedStalkerIsDue(DoubleHunt.SecondsOnFloor, DoubleHunt.bHasHunted))
 	{
+		// AND THE PLAYER IS WARNED, as the floor is entered and ten seconds before it comes: a kill by it loses the run.
+		// Issue #2693.
+		WarnOfTheDouble(Warning::ForAStep(LeftBefore, ArrivesAt - DoubleHunt.SecondsOnFloor,
+										  /*bFirstStep=*/!DoubleHunt.bWarnedThisFloor));
 		return;
 	}
 	DoubleHunt.bRaisedThisFloor = true;
 	RaiseTheConsumptionDouble();
+	if (DoubleHunt.Creature.IsValid())
+	{
+		WarnOfTheDouble(Warning::IsOnThisFloor()); // And as it comes.
+	}
 	RefreshFloorModifierPanel();
 }
 
@@ -4690,8 +4729,12 @@ void ACataclysmDungeonGameMode::NoteDeathForTheConsumptionDouble(const FCataclys
 			State->ClearConsumptionMark(); // The double's death's: the mark and the build taken off.
 		}
 
-		// AND THE HUNT ENDS: a later crossing brings a fresh double a minute into a floor (J4).
+		// AND THE HUNT ENDS: a later crossing brings a fresh double a minute into a floor (J4). BUT A PLAYER IT HAS ALREADY
+		// KILLED STAYS KILLED BY IT: a minion or a bleed of theirs can finish it while they lie dead, and the run was lost
+		// when they fell. Issue #2693.
+		const bool bItHadKilledThePlayer = DoubleHunt.bKilledThePlayer;
 		ResetTheConsumptionDoubleHunt();
+		DoubleHunt.bKilledThePlayer = bItHadKilledThePlayer;
 		bDoubleHuntsThisFloor = false;
 
 		// AND THE CHARACTER RECORD IS WRITTEN, which a creature's death does not do: the inventory's trigger, the one
@@ -19613,6 +19656,7 @@ FCataclysmSavedWalk ACataclysmDungeonGameMode::WalkStateNow() const
 	// AND THE CORRUPTED DOUBLE'S HUNT, THE SAME WAY: its health and potions as they are now while it stands, or as the
 	// last beat kept them. Issue #2688, run record version 2.
 	Walk.bConsumptionDoubleHasHunted = DoubleHunt.bHasHunted;
+	Walk.bKilledByTheConsumptionDouble = DoubleHunt.bKilledThePlayer; // A death not yet stood up from. Issue #2693.
 	Walk.ConsumptionDoubleHealthShare = DoubleHunt.HealthShare;
 	Walk.ConsumptionDoublePotionCharges = DoubleHunt.PotionCharges;
 	{
@@ -19708,6 +19752,7 @@ void ACataclysmDungeonGameMode::RestoreWalkState(const FCataclysmSavedWalk& Walk
 	CorruptedStalkerPotionCharges = Walk.CorruptedStalkerPotionCharges;
 	// AND THE CORRUPTED DOUBLE'S HUNT. Issue #2688.
 	DoubleHunt.bHasHunted = Walk.bConsumptionDoubleHasHunted; // A load's: the double's hunt.
+	DoubleHunt.bKilledThePlayer = Walk.bKilledByTheConsumptionDouble; // A load's: who killed a character saved dead.
 	DoubleHunt.HealthShare = Walk.ConsumptionDoubleHealthShare;
 	DoubleHunt.PotionCharges = Walk.ConsumptionDoublePotionCharges;
 	auto Back = [](const TArray<FCataclysmSavedEcho>& Saved)
@@ -21182,8 +21227,8 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 
 	// AND THE CORRUPTED DOUBLE'S HUNT, BUT NOT THE MARK: "Leaving alive is a reprieve rather than a solution -- residue
 	// is unchanged and the doubles return on the next dungeon" (R2, ruled 2026-11-02). The next dungeon entered while
-	// marked is hunted from its first floor, a minute in. A death comes through here too, so a player killed by the
-	// double keeps the mark and meets it again (O3). Issue #2688.
+	// marked is hunted from its first floor, a minute in. A death comes through here too, and keeps the mark, unless the
+	// double was what killed: `LoseTheRunForADeath` takes it off then. Issues #2688 and #2693.
 	ResetTheConsumptionDoubleHunt();
 	bDoubleHuntsThisFloor = false;
 
@@ -26718,8 +26763,9 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 	if (bDoubleHuntsThisFloor || DoubleHunt.Creature.IsValid())
 	{
 		Counting.Add(FName(UCataclysmFloorModifierPanelLayout::ConsumptionDoubleKey), DoubleHunt.Creature.IsValid()
-			? FString(TEXT("it is on this floor; killing it clears the mark and your worn residue"))
-			: FString::Printf(TEXT("it comes %.0f seconds into the floor"),
+			? FString(TEXT("it is on this floor; if it kills you, the run is lost; killing it clears the mark and your worn "
+						   "residue"))
+			: FString::Printf(TEXT("it comes %.0f seconds into the floor; if it kills you, the run is lost"),
 							  DoubleHunt.bHasHunted ? Effects::CorruptedStalkerFollowSeconds
 													: Effects::CorruptedStalkerFirstFloorSeconds));
 	}
@@ -29408,6 +29454,7 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		{
 			DoubleHunt.SecondsOnFloor = 0.0f;
 			DoubleHunt.bRaisedThisFloor = false;
+			DoubleHunt.bWarnedThisFloor = false;
 		}
 
 		// AND BLOOD BOND LETS GO: a bond is this floor's. A Horde wave keeps its creatures, so
@@ -29946,6 +29993,11 @@ static TAutoConsoleVariable<int32> CVarDeathKeepsThePlayerInTheDungeon(
 
 bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 {
+	// WHETHER THE PLAYER'S CORRUPTED DOUBLE KILLED THEM, TAKEN BEFORE ANYTHING CAN RETURN, so it answers for this death and
+	// for no later one. Issue #2693.
+	const bool bToTheDouble = DoubleHunt.bKilledThePlayer;
+	DoubleHunt.bKilledThePlayer = false;
+
 	// THE PLAYTEST SWITCH, READ HERE AND NOWHERE ELSE. See the variable above.
 	if (CVarDeathKeepsThePlayerInTheDungeon.GetValueOnAnyThread() != 0)
 	{
@@ -29976,10 +30028,14 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	// days are not run (the coordinating session's ruling R6 of 2026-12-04). The empire is discarded, and the next run
 	// begins at once at the same tier (`UCataclysmGameInstance::BeginTheRunAfterALoss`). AFTER THE PLAYTEST SWITCH
 	// above, which still keeps the player inside an arena with nothing lost (ruling R5).
-	if (DungeonDiedIn != nullptr
-		&& DungeonDiedIn->Type == ECataclysmDungeonType::Cataclysm)
+	//
+	// AND SO DOES A DEATH BY THE PLAYER'S CORRUPTED DOUBLE, IN ANY DUNGEON OF THE EMPIRE. Issue #2693; the design: "If the
+	// double kills the player, the character is consumed. The run ends". Any other death while the double hunts is an
+	// ordinary one and goes on below.
+	if (bToTheDouble
+		|| (DungeonDiedIn != nullptr && DungeonDiedIn->Type == ECataclysmDungeonType::Cataclysm))
 	{
-		return LoseTheRunForADeath(*Run, DiedInDungeon);
+		return LoseTheRunForADeath(*Run, DiedInDungeon, bToTheDouble);
 	}
 
 	// READ BEFORE THE RESOLVE, FOR THE LOG LINE BELOW. `DungeonDiedIn` is not
@@ -30104,12 +30160,24 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	return true;
 }
 
-bool ACataclysmDungeonGameMode::LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon)
+bool ACataclysmDungeonGameMode::LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon, bool bToTheDouble)
 {
 	// THE ARENA DIED IN AND HOW MANY THERE WERE, READ BEFORE THE WALK IS LEFT: leaving unbinds the dungeon. Each arena
-	// is one floor of the walk.
+	// is one floor of the walk, and in any other dungeon, where only the double's kill loses the run, they are the floor
+	// and the floors, and the dungeon's name says which dungeon. Issue #2693.
 	const int32 Arena = FloorNumber;
 	const int32 Arenas = EmpireDungeonFloors();
+	const FCataclysmDungeon* DungeonDiedIn = Run.FindDungeon(DiedInDungeon);
+	const bool bInAnArena = DungeonDiedIn != nullptr && DungeonDiedIn->Type == ECataclysmDungeonType::Cataclysm;
+	FString DungeonsName;
+	if (!bInAnArena)
+	{
+		DungeonsName = Run.NameOfDungeon(DiedInDungeon);
+		if (DungeonsName.IsEmpty())
+		{
+			DungeonsName = TEXT("a dungeon"); // A number bound by hand with no dungeon behind it, as two test files do.
+		}
+	}
 
 	// 1. THE EMPIRE'S HALF: the run is marked lost and the walk's owed days are dropped, as a win drops them.
 	Run.LoseTheRun();
@@ -30120,7 +30188,8 @@ bool ACataclysmDungeonGameMode::LoseTheRunForADeath(UCataclysmEmpireRun& Run, in
 	bLastDeathLostTheRun = true;
 
 	// THE PLAY LOOP'S LINE, before the next run replaces this one.
-	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::LostRunLine(DiedInDungeon, Arena, Arenas, Run.DifficultyTier));
+	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::LostRunLine(DiedInDungeon, Arena, Arenas, Run.DifficultyTier,
+																  bToTheDouble, bInAnArena));
 
 	// 3. THE CHARACTER'S HALF AND THE NEXT RUN, the game instance's, the one door into a run. NOT WITHOUT A GAME
 	// INSTANCE OF THIS PROJECT'S CLASS HOLDING THIS RUN, as a win's is not: a run handed over through
@@ -30129,14 +30198,23 @@ bool ACataclysmDungeonGameMode::LoseTheRunForADeath(UCataclysmEmpireRun& Run, in
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 	ACataclysmPlayerState* Loser = Controller ? Controller->GetPlayerState<ACataclysmPlayerState>() : nullptr;
 	UCataclysmGameInstance* Instance = World ? Cast<UCataclysmGameInstance>(World->GetGameInstance()) : nullptr;
+
+	// AND A PLAYER THE DOUBLE KILLED HAS BEEN CONSUMED: the mark and the captured build come off, so the next run is not
+	// hunted for a crossing it did not make. THE WORN RESIDUE STAYS: "Only killing the double clears residue". The owner's
+	// decision O1 of 2026-11-02 on issue #2688, confirmed for this change by the coordinating session on 2026-12-21.
+	if (bToTheDouble && Loser != nullptr)
+	{
+		Loser->ClearConsumptionMark(); // The consumed player's: the mark and the build taken off.
+	}
 	if (Loser != nullptr && Instance != nullptr && Instance->EmpireRun == &Run)
 	{
-		Instance->BeginTheRunAfterALoss(*Loser, UCataclysmSaveWriter::In(World), Arena, Arenas);
+		Instance->BeginTheRunAfterALoss(*Loser, UCataclysmSaveWriter::In(World), Arena, Arenas, bToTheDouble,
+										DungeonsName);
 	}
 
-	UE_LOG(LogCataclysm, Log,
-		   TEXT("The death in arena %d of %d of the Cataclysm dungeon %d lost the run on day %d."), Arena, Arenas,
-		   DiedInDungeon, Run.LostDay);
+	UE_LOG(LogCataclysm, Log, TEXT("The death %s %d of %d of dungeon %d%s lost the run on day %d."),
+		   bInAnArena ? TEXT("in arena") : TEXT("on floor"), Arena, Arenas, DiedInDungeon,
+		   bToTheDouble ? TEXT(", by the corrupted double,") : TEXT(""), Run.LostDay);
 	return true;
 }
 
