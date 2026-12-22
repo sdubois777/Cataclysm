@@ -6,10 +6,12 @@ Decisions made outside the Google Drive documents, newest first.
 
 **SAID FIRST.**
 - **Nobody has played it.** 1.5 is a first guess, to tune in play.
-- **A LEVELLED HEAVY ATTACK IS NO LONGER PAID FOR BY REGENERATION ALONE.** At character level 100 it spends 10 mana a second
-  at skill level 1 and 15.0 at skill level 20, against 10.9 regenerated. From skill level 6 it needs basic attacks to land
-  too: the two together give 18.7 a second. The basic attack is automatic, so this adds no button press. The design document
-  said that regeneration alone keeps mana on hit from being a generator, and now says where that holds.
+- **A LEVELLED HEAVY ATTACK IS NO LONGER PAID FOR BY REGENERATION ALONE.** At character level 100, used without a pause, it
+  spends 10.4 mana a second at skill level 1 and 15.6 at skill level 20, against 10.9 regenerated. From skill level 4 it
+  spends more than is regenerated. At skill level 20 a full pool of 644 lasts about 137 seconds; to go on without end the
+  player spends about a fifth of the time on the basic attack, which is a button of its own (issue #1187) and cannot swing
+  while a Heavy Attack is in use. The design document said that regeneration alone keeps mana on hit from being a
+  generator, and now says where that holds.
 - **THREE ULTIMATES COST MORE THAN A CHARACTER ON THE RAVAGER'S MANA LINE HAS WITH NO MANA FROM GEAR OR MIND.** Pandemic,
   Worldbreaker and Whirlwind of Steel cost 300 at skill level 1 and 450 at 20; that line has 436 at level 100. It happens
   from character level 67. No other priced skill, and no other class's mana line, reaches its whole pool.

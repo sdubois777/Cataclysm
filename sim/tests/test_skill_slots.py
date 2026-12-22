@@ -530,6 +530,32 @@ def test_the_primary_damage_button_is_affordable_without_landing_a_single_hit():
             "land basic attacks to use its primary damage button")
 
 
+def test_a_levelled_heavy_attack_needs_a_small_share_of_basic_attacks():
+    """A skill's level raises its mana cost (issue #3021), so regeneration alone
+    pays for a Heavy Attack that never stops at skill levels 1 to 3 only. The
+    design document and docs/DECISIONS.md state these figures. The basic attack
+    cannot swing while a Heavy is in use, so time on one is time off the other."""
+    from cataclysm_sim import skill_levels as sl
+
+    heavy = ch.SKILL_SLOTS["Heavy"]
+    regen = ch.DEFAULT_STAT_LINE["mana_regen"].at(ch.MANA_COST_LEVEL)
+    pool = ch.DEFAULT_STAT_LINE["max_mana"].at(ch.MANA_COST_LEVEL)
+    spend = {level: heavy.mana_cost * sl.mana_cost_factor(level)
+             / heavy.seconds_between_uses() for level in range(1, 21)}
+    assert [level for level, each in spend.items() if each <= regen] == [1, 2, 3]
+    assert spend[1] == pytest.approx(10.4, abs=0.05)
+    assert spend[10] == pytest.approx(12.6, abs=0.05)
+    assert spend[20] == pytest.approx(15.6, abs=0.05)
+    assert pool / (spend[20] - regen) == pytest.approx(137.0, abs=0.5)
+
+    income = ch.BASIC_ATTACK_MANA_ON_HIT * ch.TYPICAL_WEAPON_ATTACKS_PER_SECOND
+    share = (spend[20] - regen) / (spend[20] + income)
+    assert share == pytest.approx(0.20, abs=0.005)
+    swings_per_heavy = (share * ch.TYPICAL_WEAPON_ATTACKS_PER_SECOND
+                        / ((1.0 - share) / heavy.seconds_between_uses()))
+    assert swings_per_heavy == pytest.approx(0.4, abs=0.03)
+
+
 def test_mana_on_hit_is_a_supplement_rather_than_the_main_income():
     """The Diablo 4 complaint is a ratio: generators give 3 to 4 and spenders
     cost 30 to 40, so roughly five filler casts buy one real one. Basic attack

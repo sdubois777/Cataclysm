@@ -795,12 +795,12 @@ class SkillSlot:
 # THE BASIC ATTACK RESTORES MANA ON HIT, AND THIS IS NOT A GENERATOR. What makes
 # the Diablo 4 pattern tiresome, in its players' own words, is casting a weak
 # skill roughly five times to afford one real one. Two things here prevent that.
-# The basic attack is automatic, so there is no button to press and no rotation
+# The basic attack is one button held on a target (issue #1187), with no rotation
 # to perform; it is income for being in a fight. And the Heavy Attack, the
 # primary damage button, is affordable from mana regeneration alone with no hits
-# landing at all, at skill levels 1 to 5 -- see the guard below, which checks
-# skill level 1. A skill's level raises its mana cost (issue #3021), and from
-# level 6 the automatic hits are needed too. Mana on hit pays for everything else, so
+# landing at all, at skill levels 1 to 3 -- see the guard below, which checks
+# skill level 1. A skill's level raises its mana cost (issue #3021), and at skill
+# level 20 about a fifth of the time goes to basic attacks to sustain it. Mana on hit pays for everything else, so
 # it is a supplement rather than the source. Path of Exile treats mana on hit as
 # ordinary sustain for exactly this reason.
 # --------------------------------------------------------------------------
@@ -965,7 +965,8 @@ def _check_the_primary_damage_button_needs_no_basic_attacks() -> None:
 
     AT SKILL LEVEL 1, whose costs the slot table states. A skill's level raises its
     mana cost to about 1.5 times (issue #3021), which regeneration alone does not
-    pay from skill level 6 up; the automatic basic attack makes up the rest.
+    pay from skill level 4 up. `test_a_levelled_heavy_attack_needs_a_small_share_of_basic_attacks`
+    holds how much of the time the basic attack then takes.
 
     Checked against the WORST case, the class with the smallest regeneration
     relative to its costs. Costs are the same for every class, so whichever

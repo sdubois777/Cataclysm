@@ -62,7 +62,7 @@ struct CATACLYSM_API FCataclysmDelayedHeal
  * regenerates at level 100, so the primary damage button is affordable from
  * regeneration alone. That still holds at the level the sandbox runs at. It is
  * the cost at skill level 1: a skill's level raises it (issue #3021), and from
- * skill level 6 a level 100 character needs basic attacks to land as well.
+ * skill level 4 a level 100 character that never stops using it spends more than it regenerates.
  *
  * THE ENERGY SHIELD IS THE ONE WITH A DELAY, and it is the design's number
  * rather than a guess. Its section says the shield "refills 3 seconds after the
