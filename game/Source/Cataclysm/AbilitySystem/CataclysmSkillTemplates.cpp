@@ -15383,6 +15383,7 @@ void UCataclysmAuraSkill::ActivateAbility(
 	}
 
 	bHeld = true;
+	BeganAtSeconds = World->GetTimeSeconds();
 	bEndedForLackOfMana = false;
 	Pulses = 0;
 
@@ -15474,6 +15475,29 @@ void UCataclysmAuraSkill::ActivateAbility(
 			FinishTimer, this, &UCataclysmAuraSkill::Finish,
 			Params.Duration, /*bLoop=*/false);
 	}
+}
+
+bool UCataclysmAuraSkill::StrikesFromBehindAsItBegins(const AActor* Attacker)
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Attacker));
+	const UWorld* World = Attacker ? Attacker->GetWorld() : nullptr;
+	if (!Mine || !World)
+	{
+		return false;
+	}
+	// EVERY RUNNING AURA, ASKED AFRESH, as `UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving` asks every running self
+	// buff: there is nothing to clear when one ends.
+	for (const FGameplayAbilitySpec& Spec : Mine->GetActivatableAbilities())
+	{
+		const UCataclysmAuraSkill* Aura = Spec.IsActive() ? Cast<UCataclysmAuraSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Aura && Aura->bHeld && Aura->Params.RearHitsSeconds > 0.0f
+			&& World->GetTimeSeconds() - Aura->BeganAtSeconds <= Aura->Params.RearHitsSeconds)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 bool UCataclysmAuraSkill::Reserves(const UAbilitySystemComponent* AbilitySystem) const

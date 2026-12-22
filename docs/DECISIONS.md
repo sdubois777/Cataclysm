@@ -2,6 +2,30 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — For Grave Shroud's first 5 seconds every hit its holder lands counts as from behind, beside the aura it keeps (issue #2885)
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written**, and nobody has played it.
+- The sentence and the parameter of the row `Death_Dagger_Support` are on a branch of their own,
+  `docs/grave-shroud-sentence`, because the design workbook cannot be merged. Both branches land together.
+
+**THE RULING.** The project owner, 2026-12-21, "Yes, all five" to a list whose Grave Shroud line was: the aura of Necrosis
+stays, and the skill also gets the 5 second window in which every hit you land counts as from behind. The three enchantments
+that act on the aura stay as they are.
+
+**WHAT CHANGED.**
+- An aura's row may state `RearHitsSeconds=<seconds>`. Grave Shroud's states 5 of its 6.
+- **From its start, every hit its holder lands counts as from behind**, of any skill and wherever the holder stands: a
+  strike's, a shot's, and a blow cast from another place, such as a gadget's copy of a skill. So a skill's more damage from
+  behind, Slipstream's refund and every bonus that asks for a hit from behind all count it.
+- The holder's own hits, not its minions'. A second use opens the window again; an aura ended early closes it.
+- **One function answers for a holder's own skills**, `UCataclysmSkillEffects::CountsEveryHitAsFromBehind`: Slipstream's
+  skill enchantment after a move, and this. The four places that judge who struck from behind ask it.
+
+**Tests:** `Cataclysm.GraveShroudWindow.`, three.
+
+---
+
 ## 2026-12-21 — A press on an enemy out of reach attacks from where the player stands while a movement key steers or Left Shift is held, a held attack goes on after its enemy's death, and three smaller faults found by reading
 
 **SAID FIRST.**

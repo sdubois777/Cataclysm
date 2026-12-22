@@ -4439,11 +4439,11 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		// depending on which way each creature happened to turn.
 		//
 		// MEASURED FROM WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy strikes from the gadget's place.
-		// `IsBehind` ALSO ANSWERS YES FOR A STRIKER WHOSE BUFF COUNTS ITS HITS AFTER A MOVE AS FROM BEHIND (DEM-DAG-P-2);
-		// a use cast from another place asks that beside the place.
+		// `IsBehind` ALSO ANSWERS YES FOR A STRIKER WHOSE OWN SKILL COUNTS ITS EVERY HIT AS FROM BEHIND (Slipstream's row
+		// after a move, Grave Shroud's first seconds); a use cast from another place asks that beside the place.
 		const bool bFromBehind = Params.bRearHits
 			|| (bFreeRepeatHasOrigin ? UCataclysmSkillEffects::IsBehindFrom(FreeRepeatOrigin, Target)
-										   || UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Self)
+										   || UCataclysmSkillEffects::CountsEveryHitAsFromBehind(Self)
 									 : UCataclysmSkillEffects::IsBehind(Self, Target));
 
 		// AND A ROW MAY ASK FOR MORE DAMAGE WHEN IT IS. The Dagger's Emberpierce:
@@ -4780,7 +4780,7 @@ float UCataclysmSkillTemplate::ShareTheBlowWithAllies(const TArray<AActor*>& All
 		// what the blow is worth where the ally stands, and not a rider.
 		const bool bFromBehind = Params.bRearHits
 			|| (bFreeRepeatHasOrigin ? UCataclysmSkillEffects::IsBehindFrom(FreeRepeatOrigin, Ally)
-										   || UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Self)
+										   || UCataclysmSkillEffects::CountsEveryHitAsFromBehind(Self)
 									 : UCataclysmSkillEffects::IsBehind(Self, Ally));
 		const float PercentThisBlow =
 			bFromBehind && Params.MoreDamageFromBehind > 0.0f
