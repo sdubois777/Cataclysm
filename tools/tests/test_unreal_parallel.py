@@ -288,6 +288,7 @@ def test_a_skipped_half_in_any_editor_is_named_once(editors: Editors, capsys) ->
     editors.change[2] = editors.change[3] = lambda lines: [*lines[:-1], skip, skip, lines[-1]]
     code, printed = command_line(capsys)
     assert code == 0 and "1 skipped part of what they check: Cataclysm.Alpha.TestADoesItsWork" in printed, printed
+    assert printed.count("skipped part of what they check") == 1, "once for the run, and not again for each editor"
 
 
 def test_each_editor_has_its_own_folder_and_log_and_starts_no_server(editors: Editors, capsys) -> None:
@@ -296,6 +297,8 @@ def test_each_editor_has_its_own_folder_and_log_and_starts_no_server(editors: Ed
         assert f"-saveddirsuffix=Tests{number}" in command
         assert f"-abslog={unreal_parallel.process_log(number)}" in command
         assert unreal_build.MCP_SERVER_OFF in command and set(unreal_parallel.MESSAGING_OFF) <= set(command)
+        assert "-NoAssetRegistryCacheWrite" in command, (
+            "each editor would write game/Intermediate/CachedAssetRegistry, and the one that loses fails a test")
     assert ["List;" in " ".join(command) for command in editors.commands] == [True, False, False]
 
 

@@ -25,6 +25,7 @@ WHOLE GROUPS WOULD NOT BALANCE: `Cataclysm.DungeonModifierEffects` alone was 40%
 | Saves, settings, everything under `FPaths::ProjectSavedDir()` | `-saveddirsuffix=TestsK`: `game/Saved_TestsK/`, one an editor |
 | The log | `-abslog=`: one file an editor, joined into `Cataclysm.log` afterwards |
 | The engine's message bus, which reaches other editors over the network | the UDP and TCP transports are turned off |
+| The asset registry's cache in `game/Intermediate`, which every editor writes | `NO_ASSET_CACHE_WRITE`: read only |
 | The MCP server's port | `unreal_build.MCP_SERVER_OFF`, as in every test editor |
 
 ## What makes a run fail that one editor could not get wrong
@@ -81,6 +82,12 @@ FILTER_LIMIT = 14_000
 #: `EnableTransport` is a config property of both settings classes (`UdpMessagingSettings.h`; `BaseEngine.ini`).
 MESSAGING_OFF = ("-ini:Engine:[/Script/UdpMessaging.UdpMessagingSettings]:EnableTransport=False",
                  "-ini:Engine:[/Script/TcpMessaging.TcpMessagingSettings]:EnableTransport=False")
+
+#: Seconds after it starts, an editor writes what it learned of the assets to `game/Intermediate/CachedAssetRegistry`.
+#: Off, it still reads what an ordinary editor wrote there (`AssetDataGatherer.h`, `IsCacheReadEnabled` and
+#: `HasSerializedDiscoveryCache`). MEASURED 2026-12-21, three editors without this: one could not move its file into
+#: place, the engine logged that as an error, and the test then running failed. It passed alone.
+NO_ASSET_CACHE_WRITE = "-NoAssetRegistryCacheWrite"
 
 #: The engine's answer to `Automation List`: this line, then one line a test. Not `unreal_build.TESTS_FOUND`, which is
 #: the list of the tests a filter picked.
@@ -272,7 +279,8 @@ def editor_command(number: int, share: Share) -> list[str]:
     """
     listing = "List;" if number == 1 else ""
     return [*unreal_build.test_editor_command(share.filter, before=listing),
-            f"-saveddirsuffix=Tests{number}", f"-abslog={process_log(number)}", *MESSAGING_OFF]
+            f"-saveddirsuffix=Tests{number}", f"-abslog={process_log(number)}", *MESSAGING_OFF,
+            NO_ASSET_CACHE_WRITE]
 
 
 def start_editor(command: Sequence[str]) -> subprocess.Popen:
@@ -320,7 +328,9 @@ class ProcessResult:
     def summary(self, of: int) -> str:
         peak = PEAK_MEMORY.search(self.text)
         memory = f", at most {int(peak.group(1)):,} MB" if peak else ""
-        return f"Process {self.number} of {of}: {self.tests.summary}. {self.seconds:.0f} s{memory}."
+        # The skipped halves and refused tests are named once, in the whole run's line.
+        tests = dataclasses.replace(self.tests, skipped_half=(), refused_registration=())
+        return f"Process {self.number} of {of}: {tests.summary}. {self.seconds:.0f} s{memory}."
 
 
 def read_log(number: int, joined) -> str:
