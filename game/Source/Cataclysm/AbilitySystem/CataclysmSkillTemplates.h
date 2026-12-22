@@ -1761,6 +1761,41 @@ public:
 	float SplinterDamageWithRows() const;
 
 	/**
+	 * `projectile_arcs_on_to` and `projectile_arcs_on_metres`: Compel's skill enchantment (DEM-STF-H-2, accepted by the
+	 * coordinating session 2026-12-21), "Compel's lance arcs on to 2-3 more enemies within 6 meters, and your minions split
+	 * their strike between all of them". How many more (flat, rounded) and how far each arc reaches (flat, metres). Both
+	 * asked with the skill's tags; rows ADD; either at nought gives no arc. No gameplay attribute.
+	 *
+	 * FOR A USE THAT PUTS NOTHING IN THE AIR (`Land`), which Compel's is. FROM THE FIRST ENEMY IT STRUCK TO THE NEAREST ONE
+	 * IT HAS NOT, and from that one to the next (`EnemiesItArcsOnTo`). They are struck with the first, in one attack, at the
+	 * skill's full damage and with what it lays, so what counts the enemies struck together counts them. AN ORDER THE ROW
+	 * GIVES (`CommandStrike=1`) IS THEN DEALT OUT among every enemy the lance struck (`OrderEveryCommandedStrikeAmong`).
+	 * The arcs detonate nothing. With nobody where the lance lands nothing arcs and nobody is ordered.
+	 */
+	static const TCHAR* ProjectileArcsOnToStat;
+	static const TCHAR* ProjectileArcsOnMetresStat;
+
+	/** What `ProjectileArcsOnToStat` holds for this skill, rounded and never below nought. Nought with no row. */
+	int32 ArcsOnToWithRows() const;
+
+	/** What `ProjectileArcsOnMetresStat` holds for this skill, in centimetres, never below nought. */
+	float ArcsOnCmWithRows() const;
+
+	/** Whether a lance of this skill arcs on: both rows held, and not a skill held to one enemy a use (`one_enemy_per_use`). */
+	bool ArcsOn() const;
+
+	/**
+	 * `detonated_minions_lance_metres`: Marrow Lance's second skill enchantment (DTH-STF-H-1, reworded, accepted by the
+	 * coordinating session 2026-12-21), "Every minion your Marrow Lance detonates drives an 8 meter bone lance of its own at
+	 * the nearest enemy no lance has struck; those lances detonate no more minions". Flat metres, asked with the skill's
+	 * tags; rows ADD; nought with no row. No gameplay attribute. See `DriveALanceFromEachDetonated`.
+	 */
+	static const TCHAR* DetonatedMinionsLanceMetresStat;
+
+	/** What `DetonatedMinionsLanceMetresStat` holds for this skill, in centimetres, never below nought. */
+	float DetonatedMinionsLanceCm() const;
+
+	/**
 	 * `projectile_break_bounces` and `projectile_break_bounce_metres`: Nightshade's skill enchantment (DTH-FST-S-2,
 	 * accepted by the coordinating session 2026-12-14), "Nightshade's vial bounces on from where it breaks 2-3 times, 4
 	 * meters each toward the nearest enemy, breaking again each time". How many bounces (flat, rounded) and how far each
@@ -2926,6 +2961,9 @@ private:
 	 */
 	void DrawTheLanding() const;
 
+	/** `DrawTheLanding` at `Where`, turned `Toward`: where a lance arcs on to (`ProjectileArcsOnToStat`), 2026-12-21. */
+	void DrawTheLandingAt(const FVector& Where, const FVector& Toward) const;
+
 	/** Called when a fired projectile stops. Leaves ground and ends the ability. */
 	void OnProjectileFinished(ACataclysmProjectile* Projectile);
 
@@ -2960,6 +2998,21 @@ private:
 
 	/** Heard when a projectile of this skill stops where it splits: fires its swords. See `ProjectileSplitCountStat`. */
 	void FireTheSplit(ACataclysmProjectile* Parent);
+
+	/**
+	 * For `DetonatedMinionsLanceMetresStat`: one more projectile of this skill from where each minion that `Finished`
+	 * detonated stood (`DetonatedAt`), at the nearest enemy within the row's metres that no lance of the use has struck and
+	 * none of these is on its way through; with no such enemy, none. It flies the row's metres and passes through whom the
+	 * skill passes through, at what `Finished` dealt and with what the skill lays, and splinters where it ends as any lance
+	 * of the user's does. ONE ENEMY IS STRUCK BY AT MOST ONE LANCE OF ONE USE (ruled 2026-10-12). IT DETONATES NOTHING, by
+	 * the rule Mass Grave's ring has, or one cast would use up the whole army.
+	 *
+	 * @param bOfThisUse  whether `Finished` is one of the use now running, which then stays open until these have finished
+	 */
+	void DriveALanceFromEachDetonated(ACataclysmProjectile& Finished, bool bOfThisUse);
+
+	/** For `ProjectileArcsOnToStat`: the enemies a lance that struck `Struck` arcs on to, in order. Empty with no row. */
+	TArray<AActor*> EnemiesItArcsOnTo(const TArray<AActor*>& Struck) const;
 
 	/**
 	 * Draw the weapon a fired projectile throws, if this skill throws one (`ThrownWeaponBaseFor`): the mesh the hand

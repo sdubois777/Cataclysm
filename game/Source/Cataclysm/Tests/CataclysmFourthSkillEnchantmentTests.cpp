@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -27,6 +28,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
+#include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -113,6 +115,21 @@ namespace CataclysmFourthSkillEnchantmentTest
 		TEXT("Item.Weapon.Greatsword, Element.Demonic, Type.Strike, Type.Melee, Type.AOE.PointBlank, Keyword.DoT.Burn, "
 			 "Slot.Heavy");
 	constexpr const TCHAR* BackswingRowTags = TEXT("Item.Weapon.Greatsword, Element.Demonic, Slot.Heavy");
+
+	/** Compel, the Demonic Staff's heavy, verbatim, and its 195%. */
+	constexpr const TCHAR* CompelCell = TEXT("Range=14; Radius=1.5; Pierce=0; Speed=0; Burn=1; CommandStrike=1");
+	constexpr const TCHAR* CompelTags =
+		TEXT("Item.Weapon.Staff, Element.Demonic, Type.Spell, Type.Projectile, Keyword.Summon, Keyword.DoT.Burn, "
+			 "Stat.Offense.Global, Type.Ranged, Slot.Heavy");
+	constexpr const TCHAR* CompelRowTags = TEXT("Item.Weapon.Staff, Element.Demonic, Slot.Heavy");
+
+	/** Marrow Lance, the Death Staff's heavy, verbatim, and its 143%. */
+	constexpr const TCHAR* MarrowLanceCell =
+		TEXT("Range=14; Radius=1.2; Pierce=99; Speed=2400; Ailment=Necrosis; Detonates=1");
+	constexpr const TCHAR* MarrowLanceTags =
+		TEXT("Item.Weapon.Staff, Element.Death, Type.Spell, Type.Projectile, Keyword.DoT.Necrosis, Keyword.Summon, "
+			 "Type.Ranged, Slot.Heavy");
+	constexpr const TCHAR* MarrowLanceRowTags = TEXT("Item.Weapon.Staff, Element.Death, Slot.Heavy");
 
 	/** One line of a worn enchantment, scoped by a tag cell. Flat, as every row of this batch is. */
 	struct FRow
@@ -258,6 +275,66 @@ namespace CataclysmFourthSkillEnchantmentTest
 		Set(Who, UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
 		UCataclysmSkillEffects::RemoveEffectsGranting(Who, UCataclysmSkillSlots::CooldownTag(Slot));
 		return System && Skill && System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle());
+	}
+
+	/** `UseAfresh`, aimed at `Point`: a creature that uses a skill unaimed aims it at its own feet. */
+	bool UseAfreshAt(AActor* Who, UCataclysmSkillTemplate* Skill, ECataclysmAbilitySlot Slot, const FVector& Point)
+	{
+		ATargetPoint* There =
+			Who ? Who->GetWorld()->SpawnActor<ATargetPoint>(Point, FRotator::ZeroRotator) : nullptr;
+		if (!Skill || !There)
+		{
+			return false;
+		}
+		Skill->ClickedTarget = There;
+		return UseAfresh(Who, Skill, Slot);
+	}
+
+	/** An imp of `Commander`'s at `Where` for 20 seconds, its brain's timer stopped, so it strikes only when ordered. */
+	ACataclysmMinion* ImpAt(ACataclysmEnemyCharacter* Commander, const FVector& Where)
+	{
+		ACataclysmMinion* Imp =
+			ACataclysmMinion::Spawn(Commander, Where, /*Lifetime=*/20.0f, /*bBurns=*/false, TEXT("Imp"));
+		if (const AController* Brain = Imp ? Imp->GetController() : nullptr)
+		{
+			Imp->GetWorld()->GetTimerManager().ClearAllTimersForObject(Brain);
+		}
+		return Imp;
+	}
+
+	/** Every projectile `Firer` has fired in `World`, finished or not. */
+	TArray<ACataclysmProjectile*> ShotsOf(UWorld* World, const AActor* Firer)
+	{
+		TArray<ACataclysmProjectile*> Shots;
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			if (It->GetOwner() == Firer)
+			{
+				Shots.Add(*It);
+			}
+		}
+		return Shots;
+	}
+
+	/**
+	 * Step what `Firer` has in the air, sixty steps a second and with no clock, until nothing is: what a finishing projectile
+	 * fires is stepped from the next round. The test clock moves no projectile.
+	 */
+	void FlyEveryShotOf(UWorld* World, const AActor* Firer)
+	{
+		bool bAnyInTheAir = true;
+		for (int32 Steps = 0; bAnyInTheAir && Steps < 1200; ++Steps)
+		{
+			bAnyInTheAir = false;
+			for (ACataclysmProjectile* Shot : ShotsOf(World, Firer))
+			{
+				if (!Shot->bFinished)
+				{
+					bAnyInTheAir = true;
+					Shot->Step(1.0f / 60.0f);
+				}
+			}
+		}
 	}
 
 	bool Burns(const AActor* Actor)
@@ -1468,6 +1545,294 @@ bool FCataclysmBackswingWalkTest::RunTest(const FString&)
 		TestEqual(Say(TEXT("what the swing landed for")), Swing->ReleasedAtPercent, This.Percent, 7.0f);
 		TestTrue(Say(TEXT("and it struck the enemy")), LostBy(Enemy) > 0.0f);
 		TestEqual(Say(TEXT("the share of its speed it has after the swing")), User.WalkShare(), This.After, 0.001f);
+	}
+	return true;
+}
+
+// ==========================================================================
+// Compel: DEM-STF-H-2
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCompelArcsOnTest,
+	"Cataclysm.FourthSkillEnchantment.CompelsLanceArcsFromEnemyToEnemyWithin6MetresAndTheCreaturesStrikeThemInTurn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Compel's lance arcs on to 2-3 more enemies within 6 meters, and your minions split their strike between all of them":
+ * `projectile_arcs_on_to`, 2 to 3, and `projectile_arcs_on_metres`, 6.
+ *
+ * Each lane: the lance lands 14 m ahead, on A. B stands 4 m to A's one side, C 5 m further that way and 9 m from A, D 5 m
+ * further still. E stands 5.3 m to A's other side: within 6 m of the first enemy and never struck, because the lance goes to
+ * the nearest, B, and on from there. The user's imps stand 30 m behind it. WHAT IS READ is each enemy's loss in the lance's
+ * own blow and in one imp's blow, both measured in the first two lanes.
+ */
+bool FCataclysmCompelArcsOnTest::RunTest(const FString&)
+{
+	using namespace CataclysmFourthSkillEnchantmentTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+
+	struct FLane
+	{
+		const TCHAR* What;
+		/** What `projectile_arcs_on_to` is given, nought for no row. */
+		float ArcsTo;
+		bool bOneEnemyAUse;
+		int32 Imps;
+		/** Whether A dies of the lance's blow. */
+		bool bFirstDies;
+		/** Whether the lance strikes A to E, and how many imps' blows each takes. */
+		bool bStruck[5];
+		int32 ImpBlows[5];
+	};
+	const FLane Lanes[] = {
+		{TEXT("two arcs and no creature"), 2.0f, false, 0, false, {true, true, true, false, false}, {0, 0, 0, 0, 0}},
+		{TEXT("CONTROL without the row, three imps"), 0.0f, false, 3, false, {true, false, false, false, false},
+		 {3, 0, 0, 0, 0}},
+		{TEXT("two arcs and three imps"), 2.0f, false, 3, false, {true, true, true, false, false}, {1, 1, 1, 0, 0}},
+		{TEXT("three arcs and three imps"), 3.0f, false, 3, false, {true, true, true, true, false}, {1, 1, 1, 0, 0}},
+		{TEXT("the first enemy dies of the lance"), 2.0f, false, 3, true, {true, true, true, false, false},
+		 {0, 2, 1, 0, 0}},
+		{TEXT("each skill hits at most one enemy a use"), 2.0f, true, 3, false, {true, false, false, false, false},
+		 {3, 0, 0, 0, 0}},
+	};
+	const TCHAR* const Names[] = {TEXT("A"), TEXT("B"), TEXT("C"), TEXT("D"), TEXT("E")};
+	const float Beside[] = {0.0f, 4.0f, 9.0f, 14.0f, -5.3f};
+
+	float LancesOwn = 0.0f;
+	float AnImpsOwn = 0.0f;
+	for (int32 Lane = 0; Lane < UE_ARRAY_COUNT(Lanes); ++Lane)
+	{
+		const FLane& This = Lanes[Lane];
+		const auto Say = [&This](const TCHAR* What) { return FString::Printf(TEXT("%s: %s"), This.What, What); };
+		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
+		const FVector Aim = Origin + FVector(14.0f * M, 0.0f, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Enemies[5] = {};
+		bool bAllThere = User != nullptr;
+		for (int32 Who = 0; Who < 5; ++Who)
+		{
+			Enemies[Who] = EnemyAt(World, Aim + FVector(0.0f, Beside[Who] * M, 0.0f));
+			bAllThere &= Enemies[Who] != nullptr;
+		}
+		for (int32 Each = 0; bAllThere && Each < This.Imps; ++Each)
+		{
+			bAllThere &= ImpAt(User, Origin + FVector(-30.0f * M, 3.0f * M * Each, 0.0f)) != nullptr;
+		}
+		if (!TestTrue(Say(TEXT("set-up: a user, five enemies and its imps")), bAllThere))
+		{
+			return false;
+		}
+		if (This.bFirstDies)
+		{
+			Enemies[0]->SetHealth(1.0f);
+		}
+		if (This.ArcsTo > 0.0f)
+		{
+			Wear(User, {{UCataclysmProjectileSkill::ProjectileArcsOnToStat, This.ArcsTo, CompelRowTags},
+						{UCataclysmProjectileSkill::ProjectileArcsOnMetresStat, 6.0f, CompelRowTags},
+						{UCataclysmAbilitySystemComponent::OneEnemyPerUseStat, This.bOneEnemyAUse ? 1.0f : 0.0f,
+						 TEXT("")}});
+		}
+		UCataclysmProjectileSkill* Compel = Grant<UCataclysmProjectileSkill>(
+			User, ECataclysmAbilitySlot::Heavy, CompelCell, CompelTags, TEXT("Compel"), 195.0f);
+		if (!TestTrue(Say(TEXT("set-up: Compel is used")),
+					  UseAfreshAt(User, Compel, ECataclysmAbilitySlot::Heavy, Aim)))
+		{
+			return false;
+		}
+		for (int32 Steps = 0; Compel->IsActive() && Steps < 40; ++Steps)
+		{
+			CataclysmTestWorld::RunClock(World, 0.05f);
+		}
+
+		TestEqual(Say(TEXT("how many creatures were ordered to strike")), Compel->CommandedStrikes, This.Imps);
+		TestEqual(Say(TEXT("whether the first enemy is dead")), !IsValid(Enemies[0]), This.bFirstDies);
+		float Lost[5] = {};
+		for (int32 Who = 0; Who < 5; ++Who)
+		{
+			Lost[Who] = IsValid(Enemies[Who]) ? LostBy(Enemies[Who]) : 0.0f;
+		}
+		AddInfo(FString::Printf(TEXT("COMPEL, %s: A lost %.2f, B %.2f, C %.2f, D %.2f, E %.2f"), This.What, Lost[0],
+								Lost[1], Lost[2], Lost[3], Lost[4]));
+		if (Lane == 0)
+		{
+			LancesOwn = Lost[0];
+		}
+		else if (Lane == 1)
+		{
+			AnImpsOwn = (Lost[0] - LancesOwn) / 3.0f;
+		}
+		if (!TestTrue(Say(TEXT("set-up: the lance's own blow, and an imp's once measured")),
+					  LancesOwn > 0.0f && (Lane == 0 || AnImpsOwn > 0.0f)))
+		{
+			return false;
+		}
+		for (int32 Who = This.bFirstDies ? 1 : 0; Who < 5; ++Who)
+		{
+			const float Expected = (This.bStruck[Who] ? LancesOwn : 0.0f) + AnImpsOwn * This.ImpBlows[Who];
+			TestEqual(*FString::Printf(TEXT("%s: WHAT %s LOST, the lance's whole blow if struck and each imp's sent to it"),
+									   This.What, Names[Who]),
+					  Lost[Who], Expected, 0.1f);
+			TestEqual(*FString::Printf(TEXT("%s: whether %s burns"), This.What, Names[Who]), Burns(Enemies[Who]),
+					  This.bStruck[Who]);
+		}
+	}
+	return true;
+}
+
+// ==========================================================================
+// Marrow Lance: DTH-STF-H-1
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMarrowLanceMinionsLancesTest,
+	"Cataclysm.FourthSkillEnchantment.EachMinionMarrowLanceDetonatesDrivesALanceAtTheNearestEnemyNoLanceHasStruck",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Every minion your Marrow Lance detonates drives an 8 meter bone lance of its own at the nearest enemy no lance has struck;
+ * those lances detonate no more minions": `detonated_minions_lance_metres`, 8.
+ *
+ * Each lane: the lance is thrown along +X and flies its 14 m. ON THE LINE an enemy stands 12 m along, and the user's imps 5 m
+ * and 7 m along, each of whose blast reaches 3 m. ASIDE one enemy stands 5 m to the left of the first imp and another
+ * 7.2 m to its left, both on the way of a lance driven at the nearer; one stands 6 m to the right of the second imp; one 12.5 m
+ * to the left, past where a driven lance ends. A third imp stands 3 m to the left of the first, on that lance's way. Whichever
+ * of the two imps goes off first, the same enemies are struck. WHAT IS READ is each enemy's loss in the thrown lance's own
+ * blow, measured on the enemy on its line.
+ */
+bool FCataclysmMarrowLanceMinionsLancesTest::RunTest(const FString&)
+{
+	using namespace CataclysmFourthSkillEnchantmentTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+
+	struct FLane
+	{
+		const TCHAR* What;
+		bool bRow;
+		/** Whether the user also holds the skill's other enchantment: 5 shards where a lance ends, at 40% each. */
+		bool bSplinters;
+		bool bSecondImp;
+		/** Whether the enemies aside stand there at all. */
+		bool bEnemiesAside;
+		/** How many projectiles the use fires in all, and the share of the lance's blow each of the four aside takes. */
+		int32 Shots;
+		float Takes[4];
+	};
+	const FLane Lanes[] = {
+		{TEXT("CONTROL without the row"), false, false, true, true, 1, {0.0f, 0.0f, 0.0f, 0.0f}},
+		{TEXT("two imps detonated"), true, false, true, true, 3, {1.0f, 1.0f, 1.0f, 0.0f}},
+		{TEXT("nobody left to strike"), true, false, true, false, 1, {0.0f, 0.0f, 0.0f, 0.0f}},
+		{TEXT("one imp, and the lance also splinters"), true, true, false, true, 12, {1.0f, 1.0f, 0.0f, 0.4f}},
+	};
+	const TCHAR* const Names[] = {TEXT("the nearer on the left"), TEXT("the one behind it"), TEXT("the one on the right"),
+								  TEXT("the one past the driven lance's end")};
+	const FVector Aside[] = {FVector(5.0f * M, 5.0f * M, 0.0f), FVector(5.0f * M, 7.2f * M, 0.0f),
+							 FVector(7.0f * M, -6.0f * M, 0.0f), FVector(5.0f * M, 12.5f * M, 0.0f)};
+
+	for (int32 Lane = 0; Lane < UE_ARRAY_COUNT(Lanes); ++Lane)
+	{
+		const FLane& This = Lanes[Lane];
+		const auto Say = [&This](const TCHAR* What) { return FString::Printf(TEXT("%s: %s"), This.What, What); };
+		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* OnTheLine = EnemyAt(World, Origin + FVector(12.0f * M, 0.0f, 0.0f));
+		ACataclysmMinion* First = User ? ImpAt(User, Origin + FVector(5.0f * M, 0.0f, 0.0f)) : nullptr;
+		ACataclysmMinion* Second =
+			User && This.bSecondImp ? ImpAt(User, Origin + FVector(7.0f * M, 0.0f, 0.0f)) : nullptr;
+		ACataclysmMinion* OnADrivenLancesWay =
+			User ? ImpAt(User, Origin + FVector(5.0f * M, 3.0f * M, 0.0f)) : nullptr;
+		if (!TestTrue(Say(TEXT("set-up: a user, an enemy and its imps")),
+					  User && OnTheLine && First && (Second || !This.bSecondImp) && OnADrivenLancesWay))
+		{
+			return false;
+		}
+		ACataclysmEnemyCharacter* Enemies[4] = {};
+		for (int32 Who = 0; This.bEnemiesAside && Who < 4; ++Who)
+		{
+			Enemies[Who] = EnemyAt(World, Origin + Aside[Who]);
+			if (!TestNotNull(Say(Names[Who]), Enemies[Who]))
+			{
+				return false;
+			}
+		}
+		for (ACataclysmMinion* Imp : {First, Second, OnADrivenLancesWay})
+		{
+			if (Imp)
+			{
+				Imp->RecordExplosionRadius(3.0f * M);
+			}
+		}
+		if (This.bRow)
+		{
+			Wear(User, {{UCataclysmProjectileSkill::DetonatedMinionsLanceMetresStat, 8.0f, MarrowLanceRowTags},
+						{UCataclysmProjectileSkill::ProjectileSplintersAtEndStat, This.bSplinters ? 5.0f : 0.0f,
+						 MarrowLanceRowTags},
+						{UCataclysmProjectileSkill::ProjectileSplinterDamageStat, This.bSplinters ? 40.0f : 0.0f,
+						 MarrowLanceRowTags}});
+		}
+		UCataclysmProjectileSkill* Lance = Grant<UCataclysmProjectileSkill>(
+			User, ECataclysmAbilitySlot::Heavy, MarrowLanceCell, MarrowLanceTags, TEXT("Marrow Lance"), 143.0f);
+		if (!TestTrue(Say(TEXT("set-up: Marrow Lance is used")),
+					  UseAfreshAt(User, Lance, ECataclysmAbilitySlot::Heavy, Origin + FVector(20.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		for (int32 Steps = 0; !Lance->InFlight && Lance->IsActive() && Steps < 40; ++Steps)
+		{
+			CataclysmTestWorld::RunClock(World, 0.05f);
+		}
+		ACataclysmProjectile* Thrown = Lance->InFlight.Get();
+		if (!TestNotNull(Say(TEXT("set-up: the lance is in the air")), Thrown))
+		{
+			return false;
+		}
+		for (int32 Steps = 0; !Thrown->bFinished && Steps < 600; ++Steps)
+		{
+			Thrown->Step(1.0f / 60.0f);
+		}
+		TestFalse(Say(TEXT("set-up: the imp 5 m along its line went off")), IsValid(First));
+		TestFalse(Say(TEXT("set-up: and the one 7 m along, when there was one")), IsValid(Second));
+		TestEqual(Say(TEXT("whether the use still runs once the thrown lance has finished")), Lance->IsActive(),
+				  This.Shots > 1);
+
+		FlyEveryShotOf(World, User);
+		const TArray<ACataclysmProjectile*> Shots = ShotsOf(World, User);
+		const float LancesOwn = LostBy(OnTheLine);
+		AddInfo(FString::Printf(TEXT("MARROW LANCE, %s: %d projectiles; the enemy on the line lost %.2f; aside lost %.2f, "
+									 "%.2f, %.2f and %.2f"),
+								This.What, Shots.Num(), LancesOwn, Enemies[0] ? LostBy(Enemies[0]) : 0.0f,
+								Enemies[1] ? LostBy(Enemies[1]) : 0.0f, Enemies[2] ? LostBy(Enemies[2]) : 0.0f,
+								Enemies[3] ? LostBy(Enemies[3]) : 0.0f));
+		if (!TestTrue(Say(TEXT("set-up: the thrown lance struck the enemy on its line")), LancesOwn > 0.0f))
+		{
+			return false;
+		}
+		TestEqual(Say(TEXT("HOW MANY PROJECTILES THE USE FIRED")), Shots.Num(), This.Shots);
+		TestFalse(Say(TEXT("and it ends when the last has finished")), Lance->IsActive());
+		TestTrue(Say(TEXT("THE IMP ON A DRIVEN LANCE'S WAY STANDS")), IsValid(OnADrivenLancesWay));
+		TestEqual(Say(TEXT("how many imps went off in all")), Lance->MinionsDetonated, This.bSecondImp ? 2 : 1);
+		for (int32 Who = 0; This.bEnemiesAside && Who < 4; ++Who)
+		{
+			TestEqual(*FString::Printf(TEXT("%s: WHAT %s LOST, in the thrown lance's own blow"), This.What, Names[Who]),
+					  LostBy(Enemies[Who]) / LancesOwn, This.Takes[Who], 0.005f);
+			TestEqual(*FString::Printf(TEXT("%s: whether %s carries Necrosis"), This.What, Names[Who]),
+					  Carries(Enemies[Who], TEXT("Necrosis")), This.Takes[Who] > 0.0f);
+		}
 	}
 	return true;
 }

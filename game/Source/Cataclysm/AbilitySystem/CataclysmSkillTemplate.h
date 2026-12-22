@@ -883,6 +883,14 @@ public:
 	int32 MinionsDetonated = 0;
 
 	/**
+	 * Where each minion this skill's last detonation set off stood, in the order they were found: those in the skill's
+	 * area, one an earlier one's blast set off first (Mass Grave) included, and not one that ring reached outside the
+	 * area. Read by Marrow Lance's skill enchantment (`UCataclysmProjectileSkill::DetonatedMinionsLanceMetresStat`),
+	 * which empties it. 2026-12-21.
+	 */
+	TArray<FVector> DetonatedAt;
+
+	/**
 	 * Which enemies the detonations of this skill's open group have struck, so each enemy is struck by one blast of the
 	 * group (`FCataclysmStruckOnce`, the shotgun stat ruled 2026-12-05). Null while no group is open, and always null for
 	 * a skill that can shotgun (`CanShotgun`).
@@ -2665,6 +2673,14 @@ protected:
 	 * distance. Null or a target already gone orders nobody.
 	 */
 	int32 OrderEveryCommandedStrikeOn(AActor* Target);
+
+	/**
+	 * `OrderEveryCommandedStrikeOn` with the creatures dealt out among several enemies: the first ordered strikes the first
+	 * of them, the second the second, and so on round again. One that has died before its turn is passed over while
+	 * another of them stands. For Compel's skill enchantment (`UCataclysmProjectileSkill::ProjectileArcsOnToStat`),
+	 * "your minions split their strike between all of them", 2026-12-21. Nobody among them orders nobody.
+	 */
+	int32 OrderEveryCommandedStrikeAmong(const TArray<AActor*>& Targets);
 
 	/**
 	 * This skill's damage type as the name the resistance slots are keyed by,

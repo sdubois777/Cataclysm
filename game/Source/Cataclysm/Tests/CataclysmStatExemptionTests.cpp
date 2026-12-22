@@ -17512,12 +17512,14 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * THE FOURTH BATCH'S STATS OF A HEAVY STRIKE, 2026-12-21, each asked in one way: `Read`, its one reader, answers nought
-	 * with nothing granted; `Answer` once `Granted` is granted on a line requiring `Slot.Heavy`; and nought once the same
-	 * skill is retagged off that slot. What each does to a swing is `Cataclysm.FourthSkillEnchantment.`'s.
+	 * THE FOURTH BATCH'S STATS OF A HEAVY SKILL OF CLASS `T`, whose tag of what it is is `Kind`, 2026-12-21, each asked in
+	 * one way: `Read`, its one reader, answers nought with nothing granted; `Answer` once `Granted` is granted on a line
+	 * requiring `Slot.Heavy`; and nought once the same skill is retagged off that slot. What each does to a use is
+	 * `Cataclysm.FourthSkillEnchantment.`'s.
 	 */
-	void ProbeAHeavyStrikesStat(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Cell, float Granted, float Answer,
-								TFunctionRef<float(const UCataclysmStrikeSkill&)> Read)
+	template <typename T>
+	void ProbeAHeavySkillsStat(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Cell, const TCHAR* Kind,
+							   float Granted, float Answer, TFunctionRef<float(const T&)> Read)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -17526,18 +17528,30 @@ namespace CataclysmStatExemptionTest
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 		FScopedSwinger Holder(World, FVector::ZeroVector);
-		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
-			Holder, ECataclysmAbilitySlot::Heavy, Cell, TEXT("Type.Strike, Slot.Heavy"));
-		if (!Test.TestNotNull(TEXT("a heavy strike"), Skill))
+		T* Skill = ImpSnareReapingSkillOn<T>(Holder, ECataclysmAbilitySlot::Heavy, Cell,
+											 *FString::Printf(TEXT("%s, Slot.Heavy"), Kind));
+		if (!Test.TestNotNull(TEXT("a heavy skill"), Skill))
 		{
 			return;
 		}
 		Test.TestEqual(*FString::Printf(TEXT("%s: nothing granted gives nought"), Stat), Read(*Skill), 0.0f, 0.01f);
 		GrantFlatRequiring(Holder.Actor, Stat, Granted, TEXT("Slot.Heavy"));
 		Test.TestEqual(*FString::Printf(TEXT("%s is read: %.1f granted"), Stat, Granted), Read(*Skill), Answer, 0.01f);
-		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(Kind);
 		Test.TestEqual(*FString::Printf(TEXT("%s: the same skill retagged off the heavy slot gives nought"), Stat),
 					   Read(*Skill), 0.0f, 0.01f);
+	}
+
+	void ProbeAHeavyStrikesStat(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Cell, float Granted, float Answer,
+								TFunctionRef<float(const UCataclysmStrikeSkill&)> Read)
+	{
+		ProbeAHeavySkillsStat<UCataclysmStrikeSkill>(Test, Stat, Cell, TEXT("Type.Strike"), Granted, Answer, Read);
+	}
+
+	void ProbeAHeavyProjectilesStat(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Cell, float Granted,
+									float Answer, TFunctionRef<float(const UCataclysmProjectileSkill&)> Read)
+	{
+		ProbeAHeavySkillsStat<UCataclysmProjectileSkill>(Test, Stat, Cell, TEXT("Type.Projectile"), Granted, Answer, Read);
 	}
 
 	/** `strike_onto_one_armoured_percent_per_other`: Sundering Arc, WAR-GAX-H-6. */
@@ -17626,6 +17640,33 @@ namespace CataclysmStatExemptionTest
 		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::HoldWalkSpeedPercentStat,
 							   TEXT("Radius=4.5; Angle=140; ChargeTime=2"), 30.0f, 30.0f,
 							   [](const UCataclysmStrikeSkill& Skill) { return Skill.WalksWhileHoldingPercent(); });
+	}
+
+	/** `projectile_arcs_on_to`: Compel, DEM-STF-H-2. */
+	void ProbeProjectileArcsOnTo(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyProjectilesStat(
+			Test, UCataclysmProjectileSkill::ProjectileArcsOnToStat,
+			TEXT("Range=14; Radius=1.5; Pierce=0; Speed=0; Burn=1; CommandStrike=1"), 3.0f, 3.0f,
+			[](const UCataclysmProjectileSkill& Skill) { return static_cast<float>(Skill.ArcsOnToWithRows()); });
+	}
+
+	/** `projectile_arcs_on_metres`: Compel, DEM-STF-H-2. */
+	void ProbeProjectileArcsOnMetres(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyProjectilesStat(
+			Test, UCataclysmProjectileSkill::ProjectileArcsOnMetresStat,
+			TEXT("Range=14; Radius=1.5; Pierce=0; Speed=0; Burn=1; CommandStrike=1"), 6.0f, 600.0f,
+			[](const UCataclysmProjectileSkill& Skill) { return Skill.ArcsOnCmWithRows(); });
+	}
+
+	/** `detonated_minions_lance_metres`: Marrow Lance, DTH-STF-H-1. */
+	void ProbeDetonatedMinionsLance(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyProjectilesStat(
+			Test, UCataclysmProjectileSkill::DetonatedMinionsLanceMetresStat,
+			TEXT("Range=14; Radius=1.2; Pierce=99; Speed=2400; Ailment=Necrosis; Detonates=1"), 8.0f, 800.0f,
+			[](const UCataclysmProjectileSkill& Skill) { return Skill.DetonatedMinionsLanceCm(); });
 	}
 
 	/**
@@ -23790,6 +23831,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("strike_carries_you_to_last_striker_metres"), &ProbeStrikeCarriesYouToLastStriker},
 			{TEXT("strike_moves_necrosis_metres"), &ProbeStrikeMovesNecrosis},
 			{TEXT("hold_walk_speed_percent"), &ProbeHoldWalkSpeed},
+			{TEXT("projectile_arcs_on_to"), &ProbeProjectileArcsOnTo},
+			{TEXT("projectile_arcs_on_metres"), &ProbeProjectileArcsOnMetres},
+			{TEXT("detonated_minions_lance_metres"), &ProbeDetonatedMinionsLance},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},

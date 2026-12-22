@@ -2923,6 +2923,7 @@ int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere(TFunctionRef<bool(const A
 	// every weapon skill's landing reaches this function, and the remains need no `Detonates=1`. AT THE TOP, before
 	// slice C's rule for the caster's minions (`DetonatesOwnMinions`, below), as slice C left room for.
 	UCataclysmRemains::DetonateWhere(Self, IsInside, DetonationsStruck.Get());
+	DetonatedAt.Reset();
 	if (!Self)
 	{
 		MinionsDetonated = 0;
@@ -2946,6 +2947,7 @@ int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere(TFunctionRef<bool(const A
 	// GATHERED FIRST AND EXPLODED AFTER. An explosion strikes enemies, and a kill it makes may raise or destroy things
 	// in its turn; the list is settled before the first one goes off, and each is asked again as it comes up.
 	TArray<TWeakObjectPtr<ACataclysmMinion>> Caught;
+	TArray<FVector> StoodAt;
 	int32 Held = 0;
 	for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Self))
 	{
@@ -2956,6 +2958,7 @@ int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere(TFunctionRef<bool(const A
 			if (IsInside(*Minion))
 			{
 				Caught.Add(Minion);
+				StoodAt.Add(Minion->GetActorLocation());
 			}
 		}
 	}
@@ -2967,10 +2970,16 @@ int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere(TFunctionRef<bool(const A
 	// the shield a minion killed grants (`UCataclysmFervour::GainOnMinionDeath`): those pay for a loss, and a minion
 	// spent on purpose is not one. `UCataclysmDetonation::Detonate` tells it, since slice C.
 	int32 Exploded = 0;
-	for (const TWeakObjectPtr<ACataclysmMinion>& One : Caught)
+	for (int32 Index = 0; Index < Caught.Num(); ++Index)
 	{
-		ACataclysmMinion* Minion = One.Get();
-		if (IsValid(Minion) && !UCataclysmSkillEffects::IsDead(Minion))
+		ACataclysmMinion* Minion = Caught[Index].Get();
+		if (!IsValid(Minion))
+		{
+			// AN EARLIER ONE'S BLAST SET IT OFF FIRST, Mass Grave's ring: detonated all the same.
+			DetonatedAt.Add(StoodAt[Index]);
+			continue;
+		}
+		if (!UCataclysmSkillEffects::IsDead(Minion))
 		{
 			// AS THIS SKILL'S AREA HIT, since 2026-11-26: 200% of the caster's weapon damage (`ExplodeSetOffBy`). THROUGH
 			// `UCataclysmDetonation::Detonate` since the finishing of the Death Cataclysm, slice C, which tells the caster
@@ -2978,6 +2987,7 @@ int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere(TFunctionRef<bool(const A
 			if (UCataclysmDetonation::Detonate(Minion, this))
 			{
 				++Exploded;
+				DetonatedAt.Add(StoodAt[Index]);
 			}
 		}
 	}
@@ -3033,12 +3043,30 @@ int32 UCataclysmSkillTemplate::DetonateOwnMinionsAlongPath(const TArray<FVector>
 
 int32 UCataclysmSkillTemplate::OrderEveryCommandedStrikeOn(AActor* Target)
 {
+	return OrderEveryCommandedStrikeAmong({Target});
+}
+
+int32 UCataclysmSkillTemplate::OrderEveryCommandedStrikeAmong(const TArray<AActor*>& Targets)
+{
 	CommandedStrikes = 0;
 	AActor* Self = Avatar();
-	if (!Self || !IsValid(Target))
+	if (!Self || !Targets.ContainsByPredicate([](const AActor* One) { return IsValid(One); }))
 	{
 		return 0;
 	}
+
+	// WHOSE TURN IT IS TO BE STRUCK. One order goes to each in turn, and an enemy that has died is passed over while another
+	// is left to try. With one enemy, which is every order but that of Compel's arcs, it is always that one.
+	int32 Turn = 0;
+	const auto NextToStrike = [&Targets, &Turn]()
+	{
+		AActor* Next = Targets[Turn++ % Targets.Num()];
+		for (int32 Tried = 1; Tried < Targets.Num() && (!IsValid(Next) || UCataclysmSkillEffects::IsDead(Next)); ++Tried)
+		{
+			Next = Targets[Turn++ % Targets.Num()];
+		}
+		return Next;
+	};
 
 	// "WHEREVER IT HAPPENS TO BE STANDING" IS THE HALF THAT NEEDED SAYING, and it is why nothing here checks a
 	// distance. A creature ordered onto an enemy across the room strikes it from where it is; the row is explicit
@@ -3063,6 +3091,7 @@ int32 UCataclysmSkillTemplate::OrderEveryCommandedStrikeOn(AActor* Target)
 			//
 			// A THRALL STRIKES AS A RULE ORDERS IT, issue #783: its blow waits for its swing and is not measured
 			// against reach when it lands, which is "wherever it happens to be standing" kept true.
+			AActor* const Target = NextToStrike();
 			if (ACataclysmEnemyCharacter* Thrall = Cast<ACataclysmEnemyCharacter>(Body))
 			{
 				Thrall->StrikeAsARuleOrders(Target);
@@ -3077,8 +3106,8 @@ int32 UCataclysmSkillTemplate::OrderEveryCommandedStrikeOn(AActor* Target)
 
 	if (CommandedStrikes > 0)
 	{
-		UE_LOG(LogCataclysm, Verbose, TEXT("'%s' ordered %d commanded creatures onto '%s'."), *SkillName,
-			   CommandedStrikes, *Target->GetName());
+		UE_LOG(LogCataclysm, Verbose, TEXT("'%s' ordered %d commanded creatures onto %d enemies."), *SkillName,
+			   CommandedStrikes, Targets.Num());
 	}
 	return CommandedStrikes;
 }

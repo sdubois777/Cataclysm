@@ -17843,7 +17843,7 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "projectile_fired_from_a_gadget": CodeBuiltStat(exactly=1.0),
     "tether_most_enemies": CodeBuiltStat(above=0.0),
     # The fourth batch, 2026-12-21: a second enchantment for ten Heavy skills (WAR-GAX-H-6, DEM-HAM-H-5, WAR-DAG-H-2,
-    # DEM-DAG-H-1, DEM-GAX-H-6, DEM-FST-H-1, DTH-WHP-H-7, DEM-GS-H-2).
+    # DEM-DAG-H-1, DEM-GAX-H-6, DEM-FST-H-1, DTH-WHP-H-7, DEM-GS-H-2, DEM-STF-H-2, DTH-STF-H-1).
     "strike_onto_one_armoured_percent_per_other": CodeBuiltStat(above=0.0),
     "strike_more_to_the_downed_percent": CodeBuiltStat(above=0.0),
     "strike_keeps_down_longer_seconds": CodeBuiltStat(above=0.0),
@@ -17855,6 +17855,9 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "strike_carries_you_to_last_striker_metres": CodeBuiltStat(above=0.0),
     "strike_moves_necrosis_metres": CodeBuiltStat(above=0.0),
     "hold_walk_speed_percent": CodeBuiltStat(above=0.0),
+    "projectile_arcs_on_to": CodeBuiltStat(above=0.0),
+    "projectile_arcs_on_metres": CodeBuiltStat(above=0.0),
+    "detonated_minions_lance_metres": CodeBuiltStat(above=0.0),
     # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
     "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
     "impact_erupts_again_percent": CodeBuiltStat(above=0.0),

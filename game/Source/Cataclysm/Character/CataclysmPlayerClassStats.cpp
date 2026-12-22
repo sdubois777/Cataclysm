@@ -1520,6 +1520,17 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmStrikeSkill::WalksWhileHoldingPercent: "You can walk at 30% speed while holding Backswing, but a full hold
 		// takes 3 seconds" (DEM-GS-H-2). The longer hold is shape_charge_time's.
 		TEXT("hold_walk_speed_percent"),
+		// How many more enemies a skill that puts nothing in the air strikes after the first, going from each to the nearest
+		// not yet struck, and how far each of those steps reaches, in metres, read by
+		// UCataclysmProjectileSkill::ArcsOnToWithRows and ArcsOnCmWithRows where it lands: "Compel's lance arcs on to 2-3
+		// more enemies within 6 meters, and your minions split their strike between all of them" (DEM-STF-H-2).
+		TEXT("projectile_arcs_on_to"),
+		TEXT("projectile_arcs_on_metres"),
+		// How long a lance each minion a projectile detonates drives at the nearest enemy no lance has struck, in metres,
+		// read by UCataclysmProjectileSkill::DetonatedMinionsLanceCm where the projectile finishes: "Every minion your
+		// Marrow Lance detonates drives an 8 meter bone lance of its own at the nearest enemy no lance has struck; those
+		// lances detonate no more minions" (DTH-STF-H-1).
+		TEXT("detonated_minions_lance_metres"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.

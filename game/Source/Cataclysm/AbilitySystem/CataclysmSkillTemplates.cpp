@@ -4685,6 +4685,9 @@ void UCataclysmProjectileSkill::FireTheSplit(ACataclysmProjectile* Parent)
 	const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>> LandedOn = Parent->LandedOnInItsUse.IsValid()
 		? Parent->LandedOnInItsUse
 		: MakeShared<TMap<TWeakObjectPtr<AActor>, int32>>();
+	// THE PARENT KEEPS IT, for the lances of the minions its own finish detonates (DTH-STF-H-1, 2026-12-21). Its strikes
+	// are made, so nothing it does itself reads it again.
+	Parent->LandedOnInItsUse = LandedOn;
 	const bool bSwordsShotgun = CanShotgun();
 	if (!Parent->DetonationsOfItsUse.IsValid())
 	{
@@ -4729,6 +4732,100 @@ void UCataclysmProjectileSkill::FireTheSplit(ACataclysmProjectile* Parent)
 			{
 				FiredThisUse.Add(Sword);
 				AlsoInFlight.Add(Sword);
+			}
+		}
+	}
+}
+
+const TCHAR* UCataclysmProjectileSkill::DetonatedMinionsLanceMetresStat = TEXT("detonated_minions_lance_metres");
+
+float UCataclysmProjectileSkill::DetonatedMinionsLanceCm() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine
+		? FMath::Max(0.0f, Mine->StatForSkill(FName(DetonatedMinionsLanceMetresStat), SkillTags, 0.0f)) * 100.0f
+		: 0.0f;
+}
+
+void UCataclysmProjectileSkill::DriveALanceFromEachDetonated(ACataclysmProjectile& Finished, bool bOfThisUse)
+{
+	const TArray<FVector> Places = MoveTemp(DetonatedAt);
+	DetonatedAt.Reset();
+	const float LengthCm = Places.IsEmpty() ? 0.0f : DetonatedMinionsLanceCm();
+	AActor* Caster = Finished.GetOwner();
+	if (LengthCm <= 0.0f || !Caster)
+	{
+		return;
+	}
+
+	// THEY JOIN THE RECORD OF WHOM THE USE'S LANCES HAVE LANDED ON, or one made now for a lance thrown alone.
+	const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>> LandedOn = Finished.LandedOnInItsUse.IsValid()
+		? Finished.LandedOnInItsUse
+		: MakeShared<TMap<TWeakObjectPtr<AActor>, int32>>();
+	const bool bLancesShotgun = CanShotgun();
+
+	// WHOM A LANCE HAS STRUCK, and below whom one of these will: they leave together, so without that every minion would
+	// aim at the same enemy.
+	TSet<const AActor*> Taken;
+	for (const AActor* One : Finished.EnemiesItSplitFrom())
+	{
+		Taken.Add(One);
+	}
+	for (const TPair<TWeakObjectPtr<AActor>, int32>& One : *LandedOn)
+	{
+		Taken.Add(One.Key.Get());
+	}
+
+	for (const FVector& From : Places)
+	{
+		// NEAREST FIRST, as the search lists them.
+		const AActor* Aim = nullptr;
+		for (const AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Caster, From, LengthCm))
+		{
+			if (!Taken.Contains(Near))
+			{
+				Aim = Near;
+				break;
+			}
+		}
+		if (!Aim)
+		{
+			continue;
+		}
+		FVector Way = Aim->GetActorLocation() - From;
+		Way.Z = 0.0f;
+		const FVector To =
+			From + (Way.IsNearlyZero() ? Finished.TravelDirection() : Way.GetSafeNormal()) * LengthCm;
+		ACataclysmProjectile* Lance = FireOneOfTheUse(Caster, From, To, /*FlightSeconds=*/0.0f);
+		if (!Lance)
+		{
+			continue;
+		}
+		Lance->BeginsAsALanceDrivenBy(Finished, /*bMayStrikeWhomItStruck=*/bLancesShotgun);
+		Lance->JoinsAUse(LandedOn, SplitSwordNumbersFrom + SplitSwordsFired);
+		++SplitSwordsFired;
+		Lance->bShotguns = bLancesShotgun;
+		Lance->DetonationsOfItsUse = Finished.DetonationsOfItsUse;
+		Lance->OnFinished.AddUObject(this, &UCataclysmProjectileSkill::OnProjectileFinished);
+		for (const AActor* Along :
+			 UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Caster, From, To, ScaledRadiusCm(), PierceWithRows() + 1))
+		{
+			Taken.Add(Along);
+		}
+
+		// AND THE USE STAYS OPEN UNTIL IT HAS FINISHED, as it does for a split's swords. The one that detonated these has
+		// already been taken off the use's list, so the first of these may be the only one in the air.
+		if (bOfThisUse)
+		{
+			FiredThisUse.Add(Lance);
+			if (InFlight)
+			{
+				AlsoInFlight.Add(Lance);
+			}
+			else
+			{
+				InFlight = Lance;
 			}
 		}
 	}
@@ -5820,6 +5917,7 @@ void UCataclysmProjectileSkill::OnProjectileFinished(
 	//
 	// A PROJECTILE THAT IS NEITHER is one an earlier use fired, finishing after that use was cut short and the skill
 	// used again. It changes neither, so it cannot end this use; what it leaves below, it leaves as before.
+	const bool bOfThisUse = Projectile && (Projectile == InFlight || AlsoInFlight.Contains(Projectile));
 	if (!Projectile || Projectile == InFlight)
 	{
 		InFlight = nullptr;
@@ -5840,6 +5938,8 @@ void UCataclysmProjectileSkill::OnProjectileFinished(
 		// that hits twice does.
 		Landings += Projectile->LegsFlown();
 		FinishOneShot(Projectile);
+		// AND EACH MINION IT DETONATED DRIVES A LANCE OF ITS OWN, WHEN A ROW SAYS SO (DTH-STF-H-1, 2026-12-21).
+		DriveALanceFromEachDetonated(*Projectile, bOfThisUse);
 	}
 	else
 	{
@@ -6061,6 +6161,7 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 			TGuardValue<TSharedPtr<FCataclysmStruckOnce>> AsOneOfItsUse(DetonationsStruck,
 																	   Projectile->DetonationsOfItsUse);
 			// AND NOT FOR A SHARD (DTH-STF-H-3, 2026-12-14): see `ACataclysmProjectile::bDetonatesNoMinions`.
+			DetonatedAt.Reset();
 			if (!Projectile->bDetonatesNoMinions)
 			{
 				DetonateOwnMinionsAlongPath(Path, ScaledRadiusCm());
@@ -7074,13 +7175,79 @@ FVector UCataclysmProjectileSkill::PullTowardAimPoint() const
 
 void UCataclysmProjectileSkill::DrawTheLanding() const
 {
+	DrawTheLandingAt(Destination, FVector::ForwardVector);
+}
+
+void UCataclysmProjectileSkill::DrawTheLandingAt(const FVector& Where, const FVector& Toward) const
+{
 	const AActor* Self = Avatar();
 	if (!Self)
 	{
 		return;
 	}
-	UCataclysmStrikeEffect::PlayAt(Self, Destination, FVector::ForwardVector,
-								   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), ScaledRadiusCm());
+	UCataclysmStrikeEffect::PlayAt(Self, Where, Toward, UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()),
+								   ScaledRadiusCm());
+}
+
+const TCHAR* UCataclysmProjectileSkill::ProjectileArcsOnToStat = TEXT("projectile_arcs_on_to");
+const TCHAR* UCataclysmProjectileSkill::ProjectileArcsOnMetresStat = TEXT("projectile_arcs_on_metres");
+
+int32 UCataclysmProjectileSkill::ArcsOnToWithRows() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine
+		? FMath::Max(0, FMath::RoundToInt(Mine->StatForSkill(FName(ProjectileArcsOnToStat), SkillTags, 0.0f)))
+		: 0;
+}
+
+float UCataclysmProjectileSkill::ArcsOnCmWithRows() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ProjectileArcsOnMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+bool UCataclysmProjectileSkill::ArcsOn() const
+{
+	return ArcsOnToWithRows() > 0 && ArcsOnCmWithRows() > 0.0f
+		&& !UCataclysmAbilitySystemComponent::StrikesOneEnemyAtATime(Avatar(), SkillTags);
+}
+
+TArray<AActor*> UCataclysmProjectileSkill::EnemiesItArcsOnTo(const TArray<AActor*>& Struck) const
+{
+	TArray<AActor*> ArcedTo;
+	AActor* Self = Avatar();
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (!Self || !Mine || Struck.IsEmpty() || !ArcsOn())
+	{
+		return ArcedTo;
+	}
+	const float ReachCm = ArcsOnCmWithRows();
+	const AActor* From = Struck[0];
+	for (int32 Left = ArcsOnToWithRows(); Left > 0; --Left)
+	{
+		// THE NEAREST FIRST, as the search lists them, and not one another cast of a gadget's volley has struck.
+		AActor* Next = nullptr;
+		for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, From->GetActorLocation(), ReachCm))
+		{
+			if (!Struck.Contains(Near) && !ArcedTo.Contains(Near) && Mine->MayStrikeInItsVolley(UseNumber, Near))
+			{
+				Next = Near;
+				break;
+			}
+		}
+		if (!Next)
+		{
+			break;
+		}
+		DrawTheLandingAt(Next->GetActorLocation(), Next->GetActorLocation() - From->GetActorLocation());
+		ArcedTo.Add(Next);
+		From = Next;
+	}
+	return ArcedTo;
 }
 
 int32 UCataclysmProjectileSkill::Land()
@@ -7113,6 +7280,8 @@ int32 UCataclysmProjectileSkill::Land()
 		// AND THE AREA IS SEEN, whether or not anybody stood in it.
 		DrawTheLanding();
 	}
+	// AND THOSE IT ARCS ON TO, WHEN A ROW SAYS SO (Compel's skill enchantment, DEM-STF-H-2, 2026-12-21), struck with them.
+	Targets.Append(EnemiesItArcsOnTo(Targets));
 
 	// AND THE USER ITSELF, WHEN ITS DEPLOYABLE CAST THIS AND IT STANDS INSIDE THE RADIUS IT LANDS IN. Ruled 2026-10-19
 	// (B2, B5), for "Your deployables and traps deal full damage to you if you are within their blast radius". NOT A
@@ -7167,13 +7336,21 @@ int32 UCataclysmProjectileSkill::Land()
 	// `UCataclysmSkillTemplate::OrderEveryCommandedStrikeOn` since 2026-11-24, so a
 	// strike can give it too (issue #2885, the Greatsword's Gravebell).
 	//
-	// THE ENEMY THE BOLT ITSELF HIT, AND ONLY ONE. Compel states `MaxTargets=1`
-	// and `Pierce=0`, so the search above answers at most one creature and "that
-	// same enemy" is it. Taking the first is the only reading a singular sentence
-	// allows.
+	// THE FIRST ENEMY THE LANCE HIT, AND ONLY THAT ONE: "that same enemy" is one, and the
+	// search above lists the nearest to where it landed first.
+	//
+	// UNLESS A ROW MAKES THE LANCE ARC ON (DEM-STF-H-2, 2026-12-21): "your minions split
+	// their strike between all of them", every enemy the lance struck.
 	if (Params.bCommandStrike && !Targets.IsEmpty())
 	{
-		OrderEveryCommandedStrikeOn(Targets[0]);
+		if (ArcsOn())
+		{
+			OrderEveryCommandedStrikeAmong(Targets);
+		}
+		else
+		{
+			OrderEveryCommandedStrikeOn(Targets[0]);
+		}
 	}
 
 	++Landings;

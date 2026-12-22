@@ -813,16 +813,8 @@ TArray<AActor*> ACataclysmProjectile::EnemiesItSplitFrom() const
 	return Struck.Array();
 }
 
-void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
+void ACataclysmProjectile::CarriesWhatWasFiredWith(const ACataclysmProjectile& Parent)
 {
-	bIsASplitSword = true;
-	SplitsInto = 0;
-	SplintersAtEndInto = 0;
-
-	// IT DOES NOT RETURN. The forks replace the original, as in Path of Exile (judgement A), and a split sword's own start
-	// is where it split, not the hand.
-	bWillReturn = false;
-
 	// WHAT ITS PARENT DEALT, AS ITS PARENT WAS FIRED: no reduction (judgement D; the sentence states none, and Path of
 	// Exile 1 states none for fork). Copied from the parent and not read off the skill, because the skill's own figures
 	// may already belong to a later use by the time a shot splits. Each split sword counts its own landed contacts for
@@ -839,6 +831,32 @@ void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
 	UseNumber = Parent.UseNumber;
 	HitFervourStatedInItsUse = Parent.HitFervourStatedInItsUse;
 	bPaidManaOnHit = Parent.bPaidManaOnHit;
+}
+
+void ACataclysmProjectile::BeginsAsALanceDrivenBy(const ACataclysmProjectile& Parent, bool bMayStrikeWhomItStruck)
+{
+	CarriesWhatWasFiredWith(Parent);
+	bDetonatesNoMinions = true;
+	if (!bMayStrikeWhomItStruck)
+	{
+		for (AActor* Struck : Parent.EnemiesItSplitFrom())
+		{
+			NeverStrikes.Add(Struck);
+		}
+	}
+}
+
+void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
+{
+	bIsASplitSword = true;
+	SplitsInto = 0;
+	SplintersAtEndInto = 0;
+
+	// IT DOES NOT RETURN. The forks replace the original, as in Path of Exile (judgement A), and a split sword's own start
+	// is where it split, not the hand.
+	bWillReturn = false;
+
+	CarriesWhatWasFiredWith(Parent);
 
 	// A SHARD DEALS ITS ROW'S SHARE OF WHAT ITS PARENT DEALT, AND DETONATES NOTHING (Marrow Lance's skill enchantment,
 	// DTH-STF-H-3, 2026-12-14): "each dealing 40% of its damage".

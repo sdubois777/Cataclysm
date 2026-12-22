@@ -2001,6 +2001,21 @@ INVENTORY = {
         "(Backswing's skill enchantment, DEM-GS-H-2, 2026-12-21), asked with the "
         "skill's tags; a speed and no blow's figure",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileArcsOnToStat), SkillTags, 0.0f'):
+        "how many more enemies a landed lance goes on to (Compel's skill "
+        "enchantment, DEM-STF-H-2, 2026-12-21), asked with the skill's tags; a "
+        "count and no blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileArcsOnMetresStat), SkillTags, 0.0f'):
+        "how far each of those steps reaches (Compel's skill enchantment, "
+        "DEM-STF-H-2, 2026-12-21), asked with the skill's tags; a distance and no "
+        "blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(DetonatedMinionsLanceMetresStat), SkillTags, 0.0f'):
+        "how long a lance each minion the skill detonates drives (Marrow Lance's "
+        "skill enchantment, DTH-STF-H-1, 2026-12-21), asked with the skill's tags; "
+        "a distance and no blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(CashInDealtToStruckPercentStat), SkillTags, 0.0f'):
         "the share of a cash-in the enemy struck loses as well (Quietus's "
         "skill enchantment, DTH-FST-U-1, 2026-12-21), asked with the skill's "
