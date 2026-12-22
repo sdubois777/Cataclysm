@@ -126,16 +126,18 @@ def test_the_skill_accepted_above_the_method_is_above_it_in_both_figures():
     # ULTIMATE: 150 x V / 800, and 20 x V / 800 held to 12 to 40 s.
     ("Extinction", "ultimate", 164, 21.9),
     ("Butcher's Bill", "ultimate", 79, 12.0),
-    ("Pandemic", "ultimate", 300, 40.0),      # mana held at the 40 s share
     ("Fortress", "ultimate", 150, 20.0),      # no damage of its own: the slot's reference
-    # A spin swings at the press and each 0.5 s after: 7 swings in 3 s (`RepeatsInTheSpin`, plus the press).
-    # Its ground counts at half its 8 s since the per-skill damage ruling (ruled Q4): V 1,457, where it was 1,514.
-    ("Pyroclasm", "ultimate", 273, 36.4),     # 57.14% x 7 x 2 (3.5 m) + 300% x 2 + half its ground
-    ("Annihilator", "ultimate", 262, 35.0),
-    ("Bladestorm", "ultimate", 112, 15.0),
-    # NINE LASHES PRICED AS ONE HIT (`PRICED_AS_ONE_HIT`, the owner, 2026-12-21): 400% x 2.5 (8 m) x 1.25 (it drags what
-    # it hits) is V 1,250, so 150 x 1,250 / 800 = 234.4 mana and 20 x 1,250 / 800 = 31.25 s.
+    # THE ULTIMATES THAT KEEP THEIR USER FROM ATTACKING ARE PRICED AS ONE HIT OF 400% (`PRICED_AS_ONE_HIT`, the owner,
+    # 2026-12-21), however often they strike. Many Arms: 400% x 2.5 (8 m) x 1.25 (it drags what it hits) is V 1,250, so
+    # 150 x 1,250 / 800 = 234.4 mana and 20 x 1,250 / 800 = 31.25 s.
     ("Many Arms", "ultimate", 234, 31.3),
+    ("Annihilator", "ultimate", 150, 20.0),   # 400% x 2 (3.5 m) = V 800
+    ("Pyroclasm", "ultimate", 178, 23.8),     # the same, and half its ground's 8 s: V 950
+    ("Pandemic", "ultimate", 178, 23.8),
+    ("Bladestorm", "ultimate", 113, 15.0),    # 400% x 1.5 (3 m) = V 600: 112.5, halves up
+    ("Whirlwind of Steel", "ultimate", 188, 25.0),  # 400% x 2.5 (7 m) = V 1,000
+    ("Everywhere at Once", "ultimate", 75, 12.0),   # 400% to one enemy = V 400, and 10 s held up to 12
+    ("Danse Macabre", "ultimate", 75, 12.0),
     # THE ROWS SIX UNREAL TESTS READ AS THEIR EXPECTED FIGURE, pinned here as literals so a wrong figure in the row is
     # caught (the coordinating session, 2026-12-03): the skill gadget and Tyrant ten-piece tests hold the Demonic Whip,
     # and the Corrupted Stalker test the Demonic Greataxe, whose Ultimate, Pyroclasm, is above.
@@ -235,14 +237,16 @@ def test_the_script_fills_an_empty_cell_keeps_a_stated_one_and_refuses_text(work
         workbook_script.apply(copy)
 
 
-def test_many_arms_costs_what_one_hit_of_the_slots_damage_over_its_reach_costs():
+def test_an_ultimate_that_keeps_its_user_busy_costs_what_one_hit_of_the_slots_damage_over_its_reach_costs():
     """The owner's ruling of 2026-12-21, for an Ultimate that strikes many times and keeps its user from attacking."""
-    assert skill_costs.PRICED_AS_ONE_HIT == {"Many Arms", "Under Its Skin"}
+    import apply_many_hit_ultimates_2026_12_22 as script
+
+    assert skill_costs.PRICED_AS_ONE_HIT == {"Many Arms", "Under Its Skin"} | {skill.name for skill in script.SKILLS}
     slots = skill_costs.slot_damage_percents()
     [row] = [row for row in named_rows() if row["SkillName"] == "Many Arms"]
     once = skill_costs.price("Any", "Ultimate", "Strike", 400.0, "Radius=8; Angle=360; ForcedMovement=Pull", slots)
     assert method_price(row) == once
-    # THE CONTROL: with each lash counted, as in every other row, it stands at the method's limits.
+    # THE CONTROL: with each lash counted, as in a row not named there, it stands at the method's limits.
     lashes = skill_costs.price("Any", row["Slot"], row["Shape"], float(row["DamagePercent"]), row["ShapeParams"], slots)
     assert (lashes.value, lashes.mana, lashes.cooldown) == (9 * 200.0 * 2.5 * 1.25, 300, 40.0)
 

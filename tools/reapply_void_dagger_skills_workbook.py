@@ -54,6 +54,7 @@ ROWS: tuple[VoidSkill, ...] = (
               cooldown=0, mana=8, damage=230, use_time=1.2),
     VoidSkill("Dagger", "Ultimate", "Under Its Skin",
               "Step inside the enemy nearest your aim, up to 10 meters away, a boss too. Nothing can touch you there. "
+              "You can use nothing else while you are inside. "
               "Hold the key to stay inside, for up to 2 seconds; let go to cut your way out through its back. The enemy "
               "you were inside takes 400% weapon damage if you come out at once and up to 900% after 2 seconds, always "
               "as a blow from behind. Every other enemy within 6 meters of it takes 300%. The cooldown starts when you "

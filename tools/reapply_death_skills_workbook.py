@@ -38,6 +38,9 @@ refuses if any cell other than the ones it meant to write changed. A cell holdin
 wrote there, before a ruling changed it, is its own and is rewritten (`SUPERSEDED`): the four ranges the coordinating
 session's ruling of 2026-11-24 brought down to 14 m.
 
+DANSE MACABRE AND PALE RIDER HOLD THEIR FIGURES AND SENTENCES OF 2026-12-22
+(`tools/apply_many_hit_ultimates_2026_12_22.py`), because a test holds the repository's workbook to these rows.
+
 MANA COST AND COOLDOWN, since 2026-12-03. Every row states its own, priced by the method in `tools/skill_costs.py`
 (`tools/reapply_skill_costs_workbook.py` writes the same figures for every weapon skill; `docs/DECISIONS.md` has the
 entry). Until then 39 rows left both empty and the other six left Mana Cost empty, taking their slot's. The six cooldowns the coordinating session ruled
@@ -234,16 +237,18 @@ ROWS: tuple[DeathRow, ...] = (
         crit=10, damage=281, cooldown=4, mana=15, needs=('N9',)),
     DeathRow(
         'Sword', 'Ultimate', 'Danse Macabre',
-        ('Dance with death for 4 seconds. You flicker between every enemy within 10 meters, striking each '
-         'from behind for 30% weapon damage as you arrive, and nothing can touch you between arrivals. '
-         'Every enemy that dies during the dance gives you 5 Fervour and adds half a second to it, up to 8'
-         ' seconds in all.'),
+        ('Dance with death for 4 seconds. You flicker between the enemies you can see within 10 meters, 13'
+         ' times in 4 seconds and more often with a higher attack speed, striking each from behind for '
+         '140% weapon damage as you arrive. Nothing can touch you until it ends. Every enemy that dies '
+         'during the dance gives you 5 Fervour and adds half a second to it, up to 8 seconds in all. You '
+         'can use only movement skills and auras until it ends, but when no enemy is left within reach you'
+         ' can use any skill, and the first one you use ends it.'),
         ('Item.Weapon.Sword, Element.Death, Type.Strike, Type.Melee, Stat.Defense.Evasion, '
          'Stat.Resource.ClassResource, Trigger.OnKill'),
         'Movement',
         ('Mode=Flicker; Range=10; Duration=4; Interval=0.33; RearHits=1; Untargetable=1; '
          'DurationPer=0.5; ScalingSource=Kill; MaxDuration=8; KillFervour=5'),
-        damage=30, mana=68, cooldown=12, needs=('N6', 'N10')),
+        damage=140, mana=75, cooldown=12, needs=('N6', 'N10')),
     DeathRow(
         'Sword', 'Movement', 'Pale Stride',
         ('Lunge at the first enemy within 12 meters and cut it as you arrive, Crippling it so it moves and'
@@ -592,14 +597,14 @@ ROWS: tuple[DeathRow, ...] = (
     DeathRow(
         'Spear', 'Ultimate', 'Pale Rider',
         ('Ride as Death rides. You charge 14 meters in 1.5 seconds and nothing turns you aside: everything'
-         ' in your path is run through for 300% weapon damage and Crippled, moving and attacking 50% '
+         ' in your path is run through for 675% weapon damage and Crippled, moving and attacking 50% '
          'slower for 4 seconds. Every enemy it kills gives you 5 Fervour.'),
         ('Item.Weapon.Spear, Element.Death, Type.Strike, Type.Melee, Keyword.Charge, Type.Debuff, '
          'Stat.Resource.ClassResource, Trigger.OnKill, Keyword.CC'),
         'Movement',
         ('Mode=Charge; Range=14; Duration=1.5; Radius=2.5; Immune=CrowdControl; Effect=Cripple; '
          'EffectMagnitude=50; EffectDuration=4; KillFervour=5'),
-        damage=300, mana=84, cooldown=12, needs=('N6', 'N22')),
+        damage=675, mana=113, cooldown=15, needs=('N6', 'N22')),
     DeathRow(
         'Spear', 'Movement', 'Pale Vault',
         ('Vault on the spear to a point up to 10 meters away and land point first, striking every enemy '
