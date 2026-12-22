@@ -508,6 +508,21 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnLootTaken, const FCataclysmLootT
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnCleansed, AActor*);
 
 /**
+ * A warning that an attack is coming was just shown: a marker was drawn on the ground, or a creature's quick cast lit it
+ * at the start of its wind-up. SENT BY WHAT DRAWS THE WARNING, so a sound for it cannot begin at another moment than the
+ * sight of it, nor announce what is not shown (`docs/Cataclysm_GDD_v2.md`, "The telegraph rule"). 2026-12-21.
+ */
+struct CATACLYSM_API FCataclysmWarningNotice
+{
+	/** Whose attack it warns of. Not always a creature: whoever the marker was drawn for. */
+	const AActor* Source = nullptr;
+
+	/** Whether a marker was drawn on the ground. False for the light of a quick cast. */
+	bool bOnTheGround = false;
+};
+DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnWarning, const FCataclysmWarningNotice&);
+
+/**
  * The one place a hit, a death or a skill used is announced. Issue #41, slice 4.
  *
  * WHAT WAS HERE BEFORE IT. No hit or death notice existed. The game's multicast
@@ -543,6 +558,7 @@ public:
 	FCataclysmOnSkillUsed OnSkillUsed;
 	FCataclysmOnLootTaken OnLootTaken;
 	FCataclysmOnCleansed OnCleansed;
+	FCataclysmOnWarning OnWarning;
 
 	/**
 	 * Whose blow this is: the minion that dealt it, unless its summoner holds
@@ -686,6 +702,10 @@ public:
 
 	/** Announces that `Character` was cleansed. Called by `UCataclysmDebuffs::Cleanse` only. */
 	static void NoteCleansed(AActor* Character);
+
+	/** Announces a warning as it is shown. Called by `ACataclysmTelegraphMarker`'s four warning shapes, and by
+	 *  `ACataclysmEnemyController::ShowWindUpMarker` for a quick cast. */
+	static void NoteWarning(const AActor* Source, bool bOnTheGround);
 
 	/** How many of each have been sent in this world. Read by tests. */
 	uint32 HitsSent() const { return Hits; }

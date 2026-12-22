@@ -4,6 +4,8 @@
 
 const TCHAR* FCataclysmSoundCues::Hit = TEXT("Combat_Hit");
 const TCHAR* FCataclysmSoundCues::LowHealth = TEXT("Player_LowHealth");
+const TCHAR* FCataclysmSoundCues::GroundMarker = TEXT("Telegraph_GroundMarker");
+const TCHAR* FCataclysmSoundCues::QuickCast = TEXT("Telegraph_QuickCast");
 
 /**
  * THE TABLE. To change a sound, change its row: nothing else names a file. NOBODY HAS LISTENED TO THESE; they were
@@ -25,6 +27,16 @@ static const FCataclysmSoundCue GCataclysmSoundTable[] = {
 	{TEXT("Player_LowHealth"), ECataclysmSoundBus::PlayerState,
 	 TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Sounds/SoundWaves/Kwang_Effort_BreathingLowHealth_"), TEXT("01"),
 	 7.47f, -19.2f, 0.0f, 8.0f},
+
+	// An enemy's attack is marked on the ground, as the marker appears. Every marked attack, whatever its damage type.
+	{TEXT("Telegraph_GroundMarker"), ECataclysmSoundBus::Telegraph,
+	 TEXT("/Game/Vefects/Zap_VFX/Audio/SFX_Vefects_Zap_Medium_"), TEXT("01"),
+	 1.2f, -8.9f, 0.0f, 0.4f},
+
+	// An enemy begins a quick cast, which draws no marker: a bolt, and the Archer's and the Gunner's shots.
+	{TEXT("Telegraph_QuickCast"), ECataclysmSoundBus::Telegraph,
+	 TEXT("/Game/Vefects/Zap_VFX/Audio/SFX_Vefects_Zap_Small_"), TEXT("01"),
+	 1.0f, -9.9f, -4.0f, 0.3f},
 
 	// The creatures' voices: what each hero's pack calls its attack effort and its death.
 	{TEXT("Voice_Brute_Attack"), ECataclysmSoundBus::Voice,
@@ -195,6 +207,9 @@ int32 FCataclysmSoundLimiter::MostAtOnce(const ECataclysmSoundBus Bus)
 	case ECataclysmSoundBus::PlayerState:
 	case ECataclysmSoundBus::Music:
 		return 1;
+	case ECataclysmSoundBus::Telegraph:
+		// ENOUGH THAT NO WARNING IS EVER REFUSED FOR WANT OF A PLACE: only its own gap holds one back.
+		return 8;
 	default:
 		return 4;
 	}

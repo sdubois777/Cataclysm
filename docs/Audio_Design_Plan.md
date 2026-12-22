@@ -4,7 +4,7 @@ How the audio design in section XIII of `Cataclysm_GDD_v2.md` gets built: what
 system plays it, what things are called, how they are mixed, and how a telegraph
 cue is authored so it stays lined up with the animation it belongs to.
 
-**The buses and the first 26 sounds are built, since 2026-12-21; nobody has listened
+**The buses and the first 28 sounds are built, since 2026-12-21; nobody has listened
 to them.** Section 7 says what is built and lists every sound. The rest is still the
 plan implementation is built to. It answers issue #33.
 
@@ -119,6 +119,11 @@ so the same clip runs at different speeds on different enemies.
 **A cue fired by a timer would drift the moment a play rate changed, and nothing
 would report it.**
 
+**The two general warning sounds of 2026-12-21 use neither.** What draws the warning
+announces it: the marker on the ground as it appears, or the light of a quick cast. So
+the sound and the sight begin together whatever the animation does. A sound of one
+attack's own, made to fit its animation, still needs the notify.
+
 ### The rule the cue has to satisfy
 
 Section X caps an enemy's wind-up at **half its attack interval**. A cue placed by
@@ -149,7 +154,7 @@ In this order, because each one makes the next testable.
 
 1. **The bus structure and the six sound classes.** Silent, but it is the thing
    everything else attaches to, and getting it wrong later means re-routing every
-   asset. **Built 2026-12-21.** The ducking is not: nothing plays on `Telegraph` yet.
+   asset. **Built 2026-12-21**, the ducking too.
 2. **The low-health cue.** **Built 2026-12-21.** It is the single highest-value sound in the game: in
    Heretic it is the only warning a player gets that they are about to die, and it
    needs no animation work and no measurement.
@@ -161,6 +166,10 @@ In this order, because each one makes the next testable.
    Brute, because it is the enemy with a finished ability design and it is not the
    timing-risky one.
 5. **The remaining six**, following the path the first one proved.
+
+**Before 4 and 5, one sound for every marked attack and one for every quick cast are
+built, since 2026-12-21** (section 7). They say that an attack is coming and from where,
+not which one.
 
 Music and ambience come after all of it. Nothing in them is load-bearing, and
 they are the first thing ducked.
@@ -196,7 +205,7 @@ Since 2026-12-21. `docs/DECISIONS.md` of that date has the reasons.
 - **The buses are engine sound classes made in C++**, with no asset
   (`FCataclysmSoundBuses`).
 - **Limits:** at most four sounds of one bus at once, one for `PlayerState` and
-  `Music`, and each sound has a shortest time between two starts. A place more than
+  `Music`, eight for `Telegraph`, which is more than its sounds can ask for, and each sound has a shortest time between two starts. A place more than
   35 m from the player is not heard.
 - **Loudness:** each file set is brought to its bus's level, 16 dB below full scale for
   `Telegraph` and `PlayerState` and 20 dB for the others, from its measured loudest
@@ -213,17 +222,26 @@ Since 2026-12-21. `docs/DECISIONS.md` of that date has the reasons.
 pack has no sounds), the Wraith, the Lich and the Psyker (their packs have no voice),
 damage taken, class resource, ambience, loot, the empire and music.
 
+- **While a telegraph sounds, the other five buses are at half**, 6 dB down.
+
 **A creature's attack voice comes when its ability lands, not when its wind-up begins.**
-It is not a warning. The warnings are step 4 of section 5.
+It is not a warning. The two `Telegraph` sounds are.
+
+**What the warning sounds do not do yet,** against "The telegraph rule" of section XIII:
+they start with the marker and do not last until it ends; they are the same for all
+eight damage types; and a second marker drawn within 0.4 s of another has no sound of
+its own.
 
 **Every sound in the game.** "Longest" is the longest of its files. "Loudest" is the
 loudest tenth of a second in any of them, below full scale. Both were measured from the
-files.
+files. A `Telegraph` file is longer than its figure and is faded out over that time.
 
 | Sound | Bus | Asked for when | Files | Longest | Loudest | At least this long between two |
 | :-- | :-- | :-- | :-- | --: | --: | --: |
 | `Combat_Hit` | Combat | the player's own blow gets through | Vefects: `SFX_Vefects_Shockwave_` 04_500ms, 05_500ms, 07_500ms | 0.52 s | -6.7 dB | 0.08 s |
 | `Player_LowHealth` | PlayerState | health is below a fifth | ParagonKwang: `Kwang_Effort_BreathingLowHealth_` 01 | 7.47 s | -19.2 dB | 8.0 s |
+| `Telegraph_GroundMarker` | Telegraph | an enemy's attack is marked on the ground | Vefects: `SFX_Vefects_Zap_Medium_` 01 | 1.20 s | -8.9 dB | 0.4 s |
+| `Telegraph_QuickCast` | Telegraph | an enemy begins a quick cast, which draws no marker | Vefects: `SFX_Vefects_Zap_Small_` 01 | 1.00 s | -9.9 dB | 0.3 s |
 | `Voice_Brute_Attack` | Voice | that creature's ability lands | ParagonRampage: `Rampage_Effort_Attack_` 01, 03, 04 | 1.36 s | -13.8 dB | 1.2 s |
 | `Voice_Brute_Death` | Voice | that creature dies | ParagonRampage: `Rampage_Effort_Death_` 06, 07, 18 | 2.50 s | -9.6 dB | 0.25 s |
 | `Voice_AbyssalWarden_Attack` | Voice | that creature's ability lands | ParagonGrux: `Grux_Effort_Attack_` 01, 02, 03 | 1.96 s | -14.8 dB | 1.2 s |

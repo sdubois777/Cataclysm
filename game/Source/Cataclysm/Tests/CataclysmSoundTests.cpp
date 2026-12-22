@@ -4,8 +4,12 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmLowHealthRelief.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Blueprint/WidgetTree.h"
 #include "Character/CataclysmBruteCharacter.h"
+#include "Character/CataclysmCorruptedSentinelCharacter.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/AudioComponent.h"
 #include "Components/PanelWidget.h"
@@ -22,6 +26,7 @@
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Sound/SoundClass.h"
+#include "Sound/SoundMix.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -399,6 +404,136 @@ bool FCataclysmSoundStartTest::RunTest(const FString&)
 	const FCataclysmSoundCue Gone{TEXT("Gone"), ECataclysmSoundBus::Combat, TEXT("/Game/NoSuchPack/NoSuchSound_"),
 								  TEXT("01"), 1.0f, -20.0f, 0.0f, 0.0f};
 	TestNull(TEXT("a file that is not there plays nothing"), Room.Sounds->Play(Gone, nullptr));
+	return true;
+}
+
+/**
+ * A marker an enemy draws on the ground asks for the warning sound, whichever of the four shapes it is. An aura's ring,
+ * ground that already hurts, a marker too small to be drawn, the player's own and that of a creature on the player's side
+ * ask for none.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoundMarkerTest, "Cataclysm.Sound.AnEnemysMarkerOnTheGroundWarns",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSoundMarkerTest::RunTest(const FString&)
+{
+	using namespace CataclysmSoundTest;
+	using FMarker = ACataclysmTelegraphMarker;
+	FListening Room;
+	ACataclysmBruteCharacter* Brute = Room.IsUsable() ? Room.AddBrute(FVector(300.0f, 0.0f, 0.0f)) : nullptr;
+	ACataclysmBruteCharacter* Friend = Room.IsUsable() ? Room.AddBrute(FVector(-300.0f, 0.0f, 0.0f)) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a Brute"), Brute) || !TestNotNull(TEXT("set-up: another"), Friend))
+	{
+		return false;
+	}
+	Friend->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+	const FVector At(300.0f, 0.0f, 0.0f);
+	const FVector Far(900.0f, 0.0f, 0.0f);
+
+	FMarker::ShowAuraRing(Brute, At, 400.0f, TEXT("#FF0000"));
+	FMarker::ShowGroundHazard(Brute, At, At, 200.0f, FLinearColor::Red);
+	FMarker::ShowCircle(Brute, At, 1.0f, 1.0f);
+	FMarker::ShowCircle(Room.Player, At, 200.0f, 1.0f);
+	FMarker::ShowCircle(Friend, At, 200.0f, 1.0f);
+	TestEqual(TEXT("a ring, burning ground, a speck, the player's marker and a friend's warn of nothing"),
+			  Room.Asked.Num(), 0);
+
+	TArray<float> Reach;
+	Reach.Init(300.0f, 16);
+	const TFunction<const FMarker*()> Shapes[] = {
+		[&]() { return FMarker::ShowCircle(Brute, At, 200.0f, 1.0f); },
+		[&]() { return FMarker::ShowLine(Brute, At, Far, 100.0f, 1.0f); },
+		[&]() { return FMarker::ShowCone(Brute, At, FVector::ForwardVector, 300.0f, 90.0f, 1.0f); },
+		[&]() { return FMarker::ShowReach(Brute, At, Reach, 1.0f); },
+	};
+	int32 Drawn = 0;
+	for (const TFunction<const FMarker*()>& Show : Shapes)
+	{
+		TestNotNull(TEXT("set-up: the shape is drawn"), Show());
+		++Drawn;
+		TestEqual(FString::Printf(TEXT("shape %d warns once"), Drawn), Room.Times(FCataclysmSoundCues::GroundMarker), Drawn);
+		TestTrue(TEXT("at a place in the world"), Room.bLastHadAPlace);
+		Room.World->TimeSeconds += 1.0;
+	}
+	TestEqual(TEXT("and nothing else was asked for"), Room.Asked.Num(), Drawn);
+	return true;
+}
+
+/** A real quick cast, begun by a Corrupted Sentinel's own brain, asks for the cast sound and not for the marker's. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoundQuickCastTest, "Cataclysm.Sound.ABoltBeingCastAsksForTheCastSound",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSoundQuickCastTest::RunTest(const FString&)
+{
+	using namespace CataclysmSoundTest;
+	FListening Room;
+	if (!TestTrue(TEXT("set-up: a player and a listener"), Room.IsUsable()))
+	{
+		return false;
+	}
+	FActorSpawnParameters Anywhere;
+	Anywhere.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmCorruptedSentinelCharacter* Sentinel = Room.World->SpawnActor<ACataclysmCorruptedSentinelCharacter>(
+		FVector(1000.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Anywhere);
+	// SOMETHING ON THE PLAYER'S SIDE 3 M FROM IT, which is where it casts its bolt.
+	ACataclysmBruteCharacter* Target = Room.AddBrute(FVector(20000.0f, 20000.0f, 0.0f));
+	ACataclysmEnemyController* Brain = Sentinel ? Cast<ACataclysmEnemyController>(Sentinel->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a Sentinel's brain"), Brain) || !TestNotNull(TEXT("set-up: a target"), Target))
+	{
+		return false;
+	}
+	Target->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+	Target->SetActorLocation(FVector(1300.0f, 0.0f, Target->GetActorLocation().Z));
+
+	TestEqual(TEXT("set-up: it winds up"), static_cast<int32>(Brain->Think()),
+			  static_cast<int32>(ECataclysmBrainAction::WindingUp));
+	TestEqual(TEXT("set-up: its bolt"), Brain->WindingUpAbility,
+			  static_cast<int32>(ACataclysmCorruptedSentinelCharacter::SiegeBoltAbility));
+	TestEqual(TEXT("one cast sound as it begins"), Room.Times(FCataclysmSoundCues::QuickCast), 1);
+	TestEqual(TEXT("and no marker sound"), Room.Times(FCataclysmSoundCues::GroundMarker), 0);
+	return true;
+}
+
+/**
+ * A warning is never held back because other warnings are playing: with both kinds asked for as often as their gaps
+ * allow, for ten seconds, each one starts. And while one plays, the other five buses are turned down.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoundTelegraphTest, "Cataclysm.Sound.AWarningAlwaysHasAPlaceAndTheRestIsTurnedDown",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSoundTelegraphTest::RunTest(const FString&)
+{
+	FCataclysmSoundLimiter Limiter;
+	int32 Kinds = 0;
+	int32 Refused = 0;
+	TMap<const FCataclysmSoundCue*, double> Next;
+	for (double Now = 0.0; Now < 10.0; Now += 0.01)
+	{
+		for (const FCataclysmSoundCue& Cue : FCataclysmSoundCues::All())
+		{
+			if (Cue.Bus == ECataclysmSoundBus::Telegraph && Now >= Next.FindRef(&Cue))
+			{
+				Refused += Limiter.TryStart(Cue, Now) ? 0 : 1;
+				// A hundredth over the gap, so that rounding does not decide it.
+				Next.Add(&Cue, Now + Cue.GapSeconds + 0.01);
+			}
+		}
+	}
+	for (const FCataclysmSoundCue& Cue : FCataclysmSoundCues::All())
+	{
+		Kinds += Cue.Bus == ECataclysmSoundBus::Telegraph ? 1 : 0;
+	}
+	TestEqual(TEXT("set-up: two kinds of warning"), Kinds, 2);
+	TestEqual(TEXT("none was refused"), Refused, 0);
+
+	const USoundMix* Mix = FCataclysmSoundBuses::Ducking();
+	TestEqual(TEXT("five buses are turned down"), Mix->SoundClassEffects.Num(), static_cast<int32>(ECataclysmSoundBus::Count) - 1);
+	for (const FSoundClassAdjuster& Each : Mix->SoundClassEffects)
+	{
+		TestTrue(TEXT("not the warnings' own"),
+				 Each.SoundClassObject != FCataclysmSoundBuses::ClassOf(ECataclysmSoundBus::Telegraph));
+		TestEqual(TEXT("to the figure"), Each.VolumeAdjuster, FCataclysmSoundBuses::DuckedTo);
+	}
 	return true;
 }
 

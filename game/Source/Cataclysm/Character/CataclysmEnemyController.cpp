@@ -1740,6 +1740,7 @@ void ACataclysmEnemyController::ShowWindUpMarker(
 	{
 		UCataclysmCastEffect::PlayFor(Driven, WindUpAimedAt - Driven->GetActorLocation(),
 			UCataclysmSkillEffects::DamageTypeOf(Driven), Ability.MarkerRadiusCm);
+		UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);
 		return;
 	}
 

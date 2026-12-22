@@ -4,6 +4,7 @@
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmLowHealthRelief.h"
+#include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "AudioDevice.h"
@@ -25,6 +26,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundClass.h"
+#include "Sound/SoundMix.h"
 
 namespace CataclysmSoundsDetail
 {
@@ -70,8 +72,42 @@ USoundClass* FCataclysmSoundBuses::ClassOf(const ECataclysmSoundBus Bus)
 	return CataclysmSoundsDetail::Classes()[1 + static_cast<int32>(Bus)];
 }
 
+USoundMix* FCataclysmSoundBuses::Ducking()
+{
+	static USoundMix* Made = nullptr;
+	if (!Made)
+	{
+		Made = NewObject<USoundMix>(GetTransientPackage(), TEXT("SM_CataclysmTelegraphDucking"), RF_Transient);
+		Made->AddToRoot();
+		Made->InitialDelay = 0.0f;
+		Made->FadeInTime = 0.05f;
+		// BELOW NOUGHT: for as long as a telegraph sounds.
+		Made->Duration = -1.0f;
+		Made->FadeOutTime = 0.3f;
+		for (int32 Index = 0; Index < static_cast<int32>(ECataclysmSoundBus::Count); ++Index)
+		{
+			const ECataclysmSoundBus Bus = static_cast<ECataclysmSoundBus>(Index);
+			if (Bus != ECataclysmSoundBus::Telegraph)
+			{
+				FSoundClassAdjuster& Each = Made->SoundClassEffects.AddDefaulted_GetRef();
+				Each.SoundClassObject = ClassOf(Bus);
+				Each.VolumeAdjuster = DuckedTo;
+			}
+		}
+	}
+	return Made;
+}
+
 void FCataclysmSoundBuses::Register()
 {
+	USoundClass* Telegraph = ClassOf(ECataclysmSoundBus::Telegraph);
+	if (Telegraph->PassiveSoundMixModifiers.IsEmpty())
+	{
+		Telegraph->PassiveSoundMixModifiers.AddDefaulted_GetRef().SoundMix = Ducking();
+		// NEVER THE ONE THE ENGINE DROPS when it has too many sounds to play.
+		Telegraph->Properties.bAlwaysPlay = true;
+		ClassOf(ECataclysmSoundBus::PlayerState)->Properties.bAlwaysPlay = true;
+	}
 	if (FAudioDeviceManager* Devices = GEngine ? GEngine->GetAudioDeviceManager() : nullptr)
 	{
 		for (USoundClass* Class : CataclysmSoundsDetail::Classes())
@@ -121,6 +157,7 @@ void UCataclysmSounds::Deinitialize()
 		Events->OnHit.RemoveAll(this);
 		Events->OnDeath.RemoveAll(this);
 		Events->OnSkillUsed.RemoveAll(this);
+		Events->OnWarning.RemoveAll(this);
 	}
 	bListening = false;
 	Loaded.Reset();
@@ -137,6 +174,7 @@ void UCataclysmSounds::StartListening()
 	Events->OnHit.AddUObject(this, &UCataclysmSounds::OnHit);
 	Events->OnDeath.AddUObject(this, &UCataclysmSounds::OnDeath);
 	Events->OnSkillUsed.AddUObject(this, &UCataclysmSounds::OnSkillUsed);
+	Events->OnWarning.AddUObject(this, &UCataclysmSounds::OnWarning);
 	bListening = true;
 }
 
@@ -242,6 +280,10 @@ UAudioComponent* UCataclysmSounds::Play(const FCataclysmSoundCue& Cue, const FVe
 		Component->SetPitchMultiplier(FMath::FRandRange(1.0f - PitchVariation, 1.0f + PitchVariation));
 	}
 	Component->Play();
+	if (Cue.Bus == ECataclysmSoundBus::Telegraph)
+	{
+		Component->FadeOut(Cue.Seconds, 0.0f);
+	}
 	return Component;
 }
 
@@ -269,6 +311,22 @@ void UCataclysmSounds::OnDeath(const FCataclysmDeathNotice& Notice)
 void UCataclysmSounds::OnSkillUsed(const FCataclysmSkillUsedNotice& Notice)
 {
 	AskForVoice(Notice.User, Notice.Location, /*bDeath=*/false);
+}
+
+void UCataclysmSounds::OnWarning(const FCataclysmWarningNotice& Notice)
+{
+	// AN ENEMY'S ATTACK ONLY, FROM WHERE THE ENEMY STANDS, so that an attack from off the screen is heard from its side.
+	if (!Notice.Source || !Notice.Source->IsA<ACataclysmEnemyCharacter>()
+		|| UCataclysmTeams::AttitudeBetween(Notice.Source, PlayersBody()) == ETeamAttitude::Friendly)
+	{
+		return;
+	}
+	const FVector Where = Notice.Source->GetActorLocation();
+	const TCHAR* Name = Notice.bOnTheGround ? FCataclysmSoundCues::GroundMarker : FCataclysmSoundCues::QuickCast;
+	if (const FCataclysmSoundCue* Cue = FCataclysmSoundCues::Find(Name))
+	{
+		Ask(*Cue, &Where);
+	}
 }
 
 void UCataclysmSounds::AskForVoice(const AActor* Creature, const FVector& Where, const bool bDeath)

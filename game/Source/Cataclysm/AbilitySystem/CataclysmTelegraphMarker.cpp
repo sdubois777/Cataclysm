@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmCharacterBase.h"
@@ -715,6 +716,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
 		TEXT("A telegraph circle of %.0f cm was drawn for %s for %.2f s."),
 		RadiusCm, *GetNameSafe(Caster), Seconds);
 
+	UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
 	return Marker;
 }
 
@@ -848,6 +850,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 			 "for %.2f s."),
 		Length, HalfWidthCm * 2.0f, *GetNameSafe(Caster), Seconds);
 
+	UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
 	return Marker;
 }
 
@@ -882,6 +885,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCone(AActor* Caster, c
 
 	UE_LOG(LogCataclysm, Verbose, TEXT("A telegraph cone of %.0f cm and %.0f degrees was drawn for %s for %.2f s."),
 		   RadiusCm, AngleDegrees, *GetNameSafe(Caster), Seconds);
+	UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
 	return Marker;
 }
 
@@ -914,6 +918,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowReach(AActor* Caster, 
 
 	UE_LOG(LogCataclysm, Verbose, TEXT("A reach area of %d rays, the longest %.0f cm, was drawn for %s for %.2f s."),
 		   ReachCm.Num(), Furthest, *GetNameSafe(Caster), Seconds);
+	UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
 	return Marker;
 }
 

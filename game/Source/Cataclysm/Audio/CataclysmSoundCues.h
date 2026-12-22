@@ -33,7 +33,8 @@ struct FCataclysmSoundCue
 	/** What each file has after the prefix, separated by spaces. One is picked at random each time. */
 	const TCHAR* Files;
 
-	/** The longest of the files, in seconds. Measured. */
+	/** The longest of the files, in seconds. Measured. ON `Telegraph`, how long it plays: the file is faded out over this
+	 *  time, because its end is too quiet to hear and would go on lowering the other sounds. */
 	float Seconds;
 
 	/** The loudest tenth of a second in any of the files, in decibels below full scale. Measured. */
@@ -61,6 +62,8 @@ struct CATACLYSM_API FCataclysmSoundCues
 {
 	static const TCHAR* Hit;
 	static const TCHAR* LowHealth;
+	static const TCHAR* GroundMarker;
+	static const TCHAR* QuickCast;
 
 	static TConstArrayView<FCataclysmSoundCue> All();
 

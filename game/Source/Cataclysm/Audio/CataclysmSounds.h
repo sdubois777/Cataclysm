@@ -13,20 +13,31 @@ class UCataclysmGameUserSettings;
 class USoundAttenuation;
 class USoundBase;
 class USoundClass;
+class USoundMix;
 struct FCataclysmDeathNotice;
 struct FCataclysmHitNotice;
 struct FCataclysmSkillUsedNotice;
+struct FCataclysmWarningNotice;
 struct FStreamableHandle;
 
 /**
  * The buses as the engine's own sound classes: Master, and the six of `ECataclysmSoundBus` under it, so the engine
  * multiplies each one's volume by Master's. MADE IN C++, WITH NO ASSET, as the pause screen is: they hold seven volumes.
  * Made once, on first use, and kept until the program ends.
+ *
+ * WHILE A TELEGRAPH SOUNDS, EVERY OTHER BUS IS TURNED DOWN to `DuckedTo` (`docs/Audio_Design_Plan.md` section 2), by the
+ * engine's own passive sound mix on the Telegraph class.
  */
 struct CATACLYSM_API FCataclysmSoundBuses
 {
 	static USoundClass* Master();
 	static USoundClass* ClassOf(ECataclysmSoundBus Bus);
+
+	/** What the other buses are multiplied by while a telegraph sounds: half, which is 6 dB down. A judgement. */
+	static constexpr float DuckedTo = 0.5f;
+
+	/** The mix that turns them down. */
+	static USoundMix* Ducking();
 
 	/** Tells every audio device about the classes. A device that has not been told plays them all at full volume. */
 	static void Register();
@@ -117,6 +128,8 @@ private:
 	void OnHit(const FCataclysmHitNotice& Notice);
 	void OnDeath(const FCataclysmDeathNotice& Notice);
 	void OnSkillUsed(const FCataclysmSkillUsedNotice& Notice);
+
+	void OnWarning(const FCataclysmWarningNotice& Notice);
 
 	/** Asks for the voice of this creature, if its body has one. */
 	void AskForVoice(const AActor* Creature, const FVector& Where, bool bDeath);

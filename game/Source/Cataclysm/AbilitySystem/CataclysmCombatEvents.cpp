@@ -597,6 +597,15 @@ void UCataclysmCombatEvents::NoteLootTaken(AActor* Taker, const FVector& Where, 
 	Events->OnLootTaken.Broadcast(Notice);
 }
 
+void UCataclysmCombatEvents::NoteWarning(const AActor* Source, const bool bOnTheGround)
+{
+	const UCataclysmCombatEvents* Events = Source ? In(Source->GetWorld()) : nullptr;
+	if (Events && Events->OnWarning.IsBound())
+	{
+		Events->OnWarning.Broadcast({Source, bOnTheGround});
+	}
+}
+
 void UCataclysmCombatEvents::NoteCleansed(AActor* Character)
 {
 	UCataclysmCombatEvents* Events = Character ? In(Character->GetWorld()) : nullptr;

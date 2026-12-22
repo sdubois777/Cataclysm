@@ -2,6 +2,35 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — An enemy's attack is heard coming: one sound as a marker appears on the ground, one as a quick cast begins, and the other sounds are turned down while either plays
+
+**SAID FIRST.**
+- **Nobody has listened to them, and nobody has played it.** Both are electric zaps from the bought Zap pack, chosen by
+  length, loudness and pitch. The Archer's arrow and the Gunner's shot make the same zap as a bolt, which may sound wrong.
+- **One sound for every marked attack and one for every quick cast.** They say that an attack is coming and from where,
+  not which attack and not which damage type.
+
+**WHAT WAS CHOSEN, AND WHY.** These are judgements of the session that built it, within `docs/Audio_Design_Plan.md`.
+- **What shows the warning announces it** (`UCataclysmCombatEvents::NoteWarning`): the marker as it is drawn, or the light
+  of a quick cast. So a sound cannot begin at another moment than the sight, nor announce what is not shown, which is
+  "The telegraph rule" of `docs/Cataclysm_GDD_v2.md`. An aura's ring and ground that already hurts announce nothing.
+- **Heard from where the enemy stands**, not from the marked ground, so that an attack from off the screen is heard from
+  its side.
+- **While one plays, every other bus is at half** (6 dB down), the low-health warning too: the design puts the telegraph
+  first.
+- **Zaps and not the low booms of the shockwave pack.** The loud part of most of those is near 30 Hz, which small speakers
+  do not play.
+- **A warning is refused only when the same sound began less than 0.4 s before** (0.3 s for a cast), never for want of a
+  place.
+
+**NOT DONE.** The sound starts with the marker and does not last until the marker ends. The eight damage types have no
+sound of their own.
+
+**WHERE.** `CataclysmSounds.cpp`, `CataclysmTelegraphMarker.cpp`, `CataclysmEnemyController.cpp`,
+`CataclysmCombatEvents.h`. Tests: `CataclysmSoundTests.cpp`. Issue #2817.
+
+---
+
 ## 2026-12-21 — The game plays its first sounds: a hit, twelve creatures' attack and death voices and a low-health warning, from the bought packs, with three volumes on the pause screen
 
 **SAID FIRST.**
