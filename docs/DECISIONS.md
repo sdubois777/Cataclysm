@@ -86,7 +86,8 @@ this game already has, and every figure is a row's.
 parser and the five cells that needed code. `tools/tests/test_reapply_void_last_skills_workbook.py` holds that the workbook holds
 every cell the script writes. **In Unreal**, the twelve tests of `Cataclysm.VoidWandWhipDagger.` (`CataclysmVoidLastSkillsTests.cpp`)
 read the ten rows from the game's own table: what a Void Wand and a Void Whip give, what the four new parameters refuse, and what
-each of the ten skills does.
+each of the ten skills does. One test of `Cataclysm.DeathDelivery.` plays judgement 6 on Grave Return: with a wall behind the shade
+the enemy lands on the shade's side of it.
 
 ---
 
