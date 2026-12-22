@@ -2431,9 +2431,10 @@ enum class ECataclysmStatScale : uint8
 	 * Multiplied by how many whole `ScaleStep` points of the class resource the
 	 * character is currently holding. Issue #980.
 	 *
-	 * Reciprocity is the node: "Your Retaliation damage is increased by 1% for
-	 * each point of Fervour you currently hold." A step of 1, so the count is
-	 * the Fervour itself.
+	 * The Bulwark's Endless Spite is such a node: "+1% retaliation damage per
+	 * point for every 10 Fervour currently held." A step of 10, so the count is
+	 * the whole tens of Fervour. The first was the Masochist's Reciprocity, with
+	 * a step of 1, until the owner's edit of 2026-12-21.
 	 *
 	 * THE CLASS RESOURCE RATHER THAN FERVOUR BY NAME. There is one pool and
 	 * every class shares it -- `UCataclysmFervour` records the project owner's

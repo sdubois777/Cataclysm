@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
+#include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
@@ -17,11 +18,13 @@
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmNova.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
+#include "AbilitySystem/CataclysmRetaliation.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStacks.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -130,7 +133,9 @@ namespace CataclysmMasochistTreeEditTest
 				// 17, Flagellant.
 				"MasochistEdit#14,Masochist_keystone_fl_kC,damage_over_time_dealt_at_once_when_it_would_kill,flat,1,,,0,,0,0,-1,0,0\r\n"
 				// 15, Sanguine Ledger.
-				"MasochistEdit#15,Masochist_keystone_spine_002,ultimate_fervour_shortfall_paid_from_health,flat,1,,,0,,0,0,-1,0,0\r\n"));
+				"MasochistEdit#15,Masochist_keystone_spine_002,ultimate_fervour_shortfall_paid_from_health,flat,1,,,0,,0,0,-1,0,0\r\n"
+				// 2, Reciprocity.
+				"MasochistEdit#16,Masochist_keystone_spine_003,retaliation_strikes_as_your_own_hits,flat,1,,,0,,0,0,-1,0,0\r\n"));
 			if (!Table.IsValid() || Problems.Num() > 0)
 			{
 				Table.Reset();
@@ -151,6 +156,7 @@ namespace CataclysmMasochistTreeEditTest
 				{TEXT("Masochist_capstone_100"), 2},
 				{TEXT("Masochist_keystone_ll_kC"), 0},
 				{TEXT("Masochist_keystone_spine_002"), 0},
+				{TEXT("Masochist_keystone_spine_003"), 0},
 			};
 			TArray<FName> Gone;
 			Table->ForeachRow<FCataclysmPassiveEffectRow>(TEXT("MasochistEditRows"),
@@ -465,6 +471,7 @@ namespace CataclysmMasochistTreeEditTest
 						++Blows;
 						NotAHit += Notice.bNotAHit ? 1 : 0;
 						Critical += Notice.bCritical ? 1 : 0;
+						CritMultiplier = Notice.bCritical ? Notice.CritMultiplier : CritMultiplier;
 						Blocked += Notice.bBlocked ? 1 : 0;
 						Evaded += Notice.bEvaded ? 1 : 0;
 						Melee += Notice.bIsMelee ? 1 : 0;
@@ -487,6 +494,8 @@ namespace CataclysmMasochistTreeEditTest
 		int32 Blows = 0;
 		int32 NotAHit = 0;
 		int32 Critical = 0;
+		/** What the last critical one of them was multiplied by, in per cent. */
+		float CritMultiplier = 0.0f;
 		int32 Blocked = 0;
 		int32 Evaded = 0;
 		int32 Melee = 0;
@@ -2399,6 +2408,237 @@ bool FCataclysmMasochistEditSpendsAllFervourTest::RunTest(const FString&)
 		TestEqual(FString::Printf(TEXT("holding %.0f Fervour: the health left"), Held), Player.HealthShare(),
 				  Held < 50.0f ? 0.7f : 1.0f, 0.001f);
 	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 2, Reciprocity: "Your retaliation can critically strike and applies your ailments, as your own hits do."
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditReciprocityTest,
+	"Cataclysm.MasochistTreeEdit.ReciprocityLetsYourRetaliationStrikeCriticallyAndApplyYourAilments",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A player whose hits always bleed pays for a blow of 10,000 and then sends a retaliation pulse at two enemies. THE CONTROL
+ * IS THE SAME PLAYER WITHOUT THE KEYSTONE, with the critical strike roll pinned so that every blow that may be one is: its
+ * retaliation is never critical and lays nothing. With the keystone the roll is pinned both ways: a blow that is not critical
+ * still bleeds. NONE OF IT OWES LEECH, though the player leeches from its hits: Feeding Wound alone gives that.
+ */
+bool FCataclysmMasochistEditReciprocityTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	struct FCase
+	{
+		const TCHAR* Who;
+		bool bHeld;
+		float CritRoll;
+	};
+	const TArray<FCase> Cases = {
+		{TEXT("control, without Reciprocity"), false, 0.0f},
+		{TEXT("with it, the roll never critical"), true, 100.0f},
+		{TEXT("with it"), true, 0.0f},
+	};
+	float Plain = 0.0f;
+	for (const FCase& Each : Cases)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		// PINNED AFTER THE WORLD IS MADE, which sets the critical strike roll to 100 itself.
+		const CataclysmTestWorld::FScopedCritRoll Pinned(Each.CritRoll);
+		const FMasochistEditPlayer Player(World);
+		ACataclysmEnemyCharacter* Striker = MasochistEditCreatureAt(World, 3.0f, 0.0f);
+		ACataclysmEnemyCharacter* Beside = MasochistEditCreatureAt(World, 0.0f, 3.0f);
+		if (!TestTrue(TEXT("set-up: a possessed player and two enemies"), Player.IsUsable() && Striker && Beside))
+		{
+			return false;
+		}
+		TArray<FMasochistEditPick> Picks = {{TEXT("Masochist_basic_spine_004"), 8, 0}};
+		if (Each.bHeld)
+		{
+			Picks.Add({TEXT("Masochist_keystone_spine_003"), 1, 0});
+		}
+		Player.Take(Picks);
+		Player.Set(Combat::GetBleedChanceAttribute(), 100.0f);
+		FMasochistEditEvents Criticals(Player.System, TEXT("critical_strike"));
+		const FMasochistEditBlows Heard(World, Player.Character);
+		const bool bCritical = Each.bHeld && Each.CritRoll <= 0.0f;
+		const auto Bleeds = [](const AActor* Struck)
+		{
+			return MasochistEditSecondsLeft(Struck, UCataclysmDebuffs::BleedTag()) > 0.0f;
+		};
+
+		const float Took = UCataclysmRetaliation::Pay(Player.System, Player.Character, Striker, /*DamageTaken=*/10000.0f);
+		if (!Each.bHeld)
+		{
+			Plain = Took;
+			TestTrue(*FString::Printf(TEXT("set-up: the payment takes health (%.1f)"), Plain), Plain > 100.0f);
+		}
+		TestEqual(FString::Printf(TEXT("%s: critical strikes among a payment's one blow"), Each.Who), Heard.Critical,
+				  bCritical ? 1 : 0);
+		TestEqual(FString::Printf(TEXT("%s: what the payment takes"), Each.Who), Took,
+				  bCritical ? Plain * Heard.CritMultiplier / 100.0f : Plain, 0.5f);
+		TestEqual(FString::Printf(TEXT("%s: critical_strike is raised"), Each.Who), Criticals.Count, bCritical ? 1 : 0);
+		TestEqual(FString::Printf(TEXT("%s: the striker bleeds"), Each.Who), Bleeds(Striker), Each.bHeld);
+
+		UCataclysmRetaliation::PayPulseFor(Player.System, Player.Character, /*RadiusMetres=*/4.0f, /*BlowWorth=*/10000.0f,
+										   /*PercentOfPayment=*/100.0f, /*bApplyBleed=*/false);
+		TestEqual(FString::Printf(TEXT("%s: blows in all, the pulse's two among them"), Each.Who), Heard.Blows, 3);
+		TestEqual(FString::Printf(TEXT("%s: critical strikes among them"), Each.Who), Heard.Critical, bCritical ? 3 : 0);
+		TestEqual(FString::Printf(TEXT("%s: the enemy only the pulse struck bleeds"), Each.Who), Bleeds(Beside), Each.bHeld);
+		TestEqual(FString::Printf(TEXT("%s: none of it owes the player leech"), Each.Who),
+				  Player.System->GetLeechPayments().Num(), 0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditReciprocityDrawbacksTest,
+	"Cataclysm.MasochistTreeEdit.TheDrawbacksOnYourHitsReachTheRetaliationReciprocityMakesLikeThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "As your own hits do" holds for the two drawbacks on the chance rolls of your hits. "Non-critical hits cannot inflict
+ * ailments": a payment that is not critical bleeds nobody and a row that answers it cripples nobody; a critical one does both.
+ * "Chance rolls on your hits are made twice and the worse result kept": drawn 10 and 90 against a chance of 50 it is not
+ * critical. THE CONTROL HOLDS THE FIRST DRAWBACK WITHOUT RECIPROCITY: its retaliation is no hit of its own, so the row acts on
+ * it, as ruled on 2026-12-18.
+ *
+ * GIVEN BY HAND, in place of every line the player's refresh recorded, because no row in the game states either drawback yet.
+ */
+bool FCataclysmMasochistEditReciprocityDrawbacksTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Player.Take({});
+	Player.Set(Combat::GetRetaliationAttribute(), 20.0f);
+	Player.Set(Combat::GetBleedChanceAttribute(), 100.0f);
+	Player.Set(Combat::GetCritChanceAttribute(), 50.0f);
+	FCataclysmPoolAction Cripples;
+	Cripples.Event = FName(TEXT("hit_dealt"));
+	Cripples.Pool = FName(UCataclysmAbilitySystemComponent::ApplyStatusAction);
+	Cripples.Percent = 100.0f;
+	Cripples.ApplyStatus = ECataclysmApplyStatus::Chance;
+	Cripples.StatusName = TEXT("Cripple");
+	Cripples.TriggerKey = FName(TEXT("Test:Cripples"));
+	Player.System->SetPoolActions({Cripples});
+
+	struct FPaid
+	{
+		bool bCritical = false;
+		bool bBled = false;
+		bool bCrippled = false;
+	};
+	const auto PaysHolding = [World, &Player](const TArray<const TCHAR*>& Held, float CritRoll)
+	{
+		TMap<FName, FCataclysmStatInputs> Lines;
+		for (const TCHAR* Stat : Held)
+		{
+			FCataclysmStatModifier Flat;
+			Flat.Bucket = ECataclysmStatBucket::Flat;
+			Flat.Source = ECataclysmModifierSource::PassiveKeystone;
+			Flat.Value = 1.0f;
+			Lines.FindOrAdd(FName(Stat)).Modifiers = {Flat};
+		}
+		Player.System->SetStatInputs(MoveTemp(Lines));
+		FPaid Paid;
+		if (ACataclysmEnemyCharacter* Struck = MasochistEditCreatureAt(World, 3.0f, 0.0f))
+		{
+			const CataclysmTestWorld::FScopedCritRoll Pinned(CritRoll);
+			const FMasochistEditBlows Heard(World, Player.Character);
+			UCataclysmRetaliation::Pay(Player.System, Player.Character, Struck, /*DamageTaken=*/10000.0f);
+			Paid.bCritical = Heard.Critical > 0;
+			Paid.bBled = MasochistEditSecondsLeft(Struck, UCataclysmDebuffs::BleedTag()) > 0.0f;
+			Paid.bCrippled = MasochistEditSecondsLeft(Struck, UCataclysmDebuffs::CrippleTag()) > 0.0f;
+			Struck->Destroy();
+		}
+		return Paid;
+	};
+	const TCHAR* const OnlyCriticalHits = CataclysmChanceRolls::NonCriticalHitsInflictNoAilmentsStat;
+	const TCHAR* const Reciprocity = UCataclysmRetaliation::StrikesAsYourOwnHitsStat;
+
+	const FPaid Returned = PaysHolding({OnlyCriticalHits}, 100.0f);
+	TestFalse(TEXT("control: without Reciprocity a payment bleeds nobody"), Returned.bBled);
+	TestTrue(TEXT("control: and is no hit of the player's, so the row cripples on it"), Returned.bCrippled);
+	const FPaid NotCritical = PaysHolding({OnlyCriticalHits, Reciprocity}, 100.0f);
+	TestFalse(TEXT("with Reciprocity a payment that is not critical bleeds nobody"), NotCritical.bBled);
+	TestFalse(TEXT("and the row cripples nobody"), NotCritical.bCrippled);
+	const FPaid Critical = PaysHolding({OnlyCriticalHits, Reciprocity}, 0.0f);
+	TestTrue(TEXT("one that is critical bleeds"), Critical.bCritical && Critical.bBled);
+	TestTrue(TEXT("and the row cripples"), Critical.bCrippled);
+
+	const FMasochistEditPin SecondDraw(TEXT("Cataclysm.SecondRoll"), 90.0f);
+	TestTrue(TEXT("control: drawn 10 against a chance of 50 a payment is critical"),
+			 PaysHolding({Reciprocity}, 10.0f).bCritical);
+	TestFalse(TEXT("drawn again at 90 for the second drawback it is not"),
+			  PaysHolding({CataclysmChanceRolls::HitChanceRollsTwiceWorseKeptStat, Reciprocity}, 10.0f).bCritical);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditReciprocityLeechTest,
+	"Cataclysm.MasochistTreeEdit.CrimsonPactLetsFeedingWoundLeechFromCriticalRetaliationOnly",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Feeding Wound: "Your life leech applies to your retaliation damage". The Berserker's Crimson Pact: "Only your critical
+ * strikes leech life, and they leech twice as much." With both, retaliation leeches nothing until Reciprocity lets it strike
+ * critically. The leech is 4%, and every blow that may be critical is.
+ */
+bool FCataclysmMasochistEditReciprocityLeechTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll EveryBlowThatMay(0.0f);
+	const FMasochistEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Enemy = MasochistEditCreatureAt(World, 3.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player and an enemy"), Player.IsUsable() && Enemy != nullptr))
+	{
+		return false;
+	}
+	const FMasochistEditPick Leech = {TEXT("Masochist_basic_spine_004"), 8, 0};
+	const FMasochistEditPick Feeding = {TEXT("Masochist_capstone_50"), 1, 2};
+	const FMasochistEditPick Pact = {TEXT("Berserker_capstone_100"), 1, 3};
+	const FMasochistEditPick Reciprocity = {TEXT("Masochist_keystone_spine_003"), 1, 0};
+	/** The life one payment owes, in per cent of what it took. */
+	const auto LeechOf = [&Player, Enemy](const TArray<FMasochistEditPick>& Picks)
+	{
+		Player.Take(Picks);
+		Player.System->SetLeechPayments(TArray<FCataclysmLeechPayment>());
+		const float Took = UCataclysmRetaliation::Pay(Player.System, Player.Character, Enemy, /*DamageTaken=*/10000.0f);
+		float Owed = 0.0f;
+		for (const FCataclysmLeechPayment& Each : Player.System->GetLeechPayments())
+		{
+			Owed += Each.Pool == ECataclysmLeechPool::Health ? Each.Remaining : 0.0f;
+		}
+		return Took > 0.0f ? 100.0f * Owed / Took : -1.0f;
+	};
+
+	TestEqual(TEXT("control: with Feeding Wound retaliation leeches the 4%"), LeechOf({Leech, Feeding}), 4.0f, 0.01f);
+	TestEqual(TEXT("control: with Crimson Pact too it leeches nothing"), LeechOf({Leech, Feeding, Pact}), 0.0f, 0.001f);
+	TestEqual(TEXT("with Feeding Wound and Reciprocity a critical payment leeches 4%"), LeechOf({Leech, Feeding, Reciprocity}),
+			  4.0f, 0.01f);
+	TestEqual(TEXT("and with all three twice that"), LeechOf({Leech, Feeding, Pact, Reciprocity}), 8.0f, 0.01f);
 	return true;
 }
 

@@ -308,7 +308,7 @@ float UCataclysmLeech::ReturnDamageTaken(UAbilitySystemComponent* Attacker, cons
 }
 
 void UCataclysmLeech::NoteRetaliation(UAbilitySystemComponent* Retaliator,
-									  float DamageDealt)
+									  float DamageDealt, bool bCritical)
 {
 	if (DamageDealt <= 0.0f)
 	{
@@ -347,11 +347,11 @@ void UCataclysmLeech::NoteRetaliation(UAbilitySystemComponent* Retaliator,
 	// retaliation. That is a behavioural disagreement, not only a comment going
 	// stale, and it is exactly what "the two paths have to agree" forbids.
 	//
-	// AS A BLOW THAT WAS NOT CRITICAL, because retaliation never is. Crimson Pact's "Only your critical strikes leech
-	// life" (the owner's Berserker tree edit, 2026-12-21) therefore leaves this leech nothing. Until then no blow was in
-	// hand here, so a row asking "was not critical" was refused and retaliation would have leeched as if the node were
-	// not taken. A row asking "was critical" is refused either way.
-	const int32 WasCritical = Cataclysm->SetHitBeingAnnouncedCritical(0);
+	// AS A BLOW THAT WAS CRITICAL OR WAS NOT, for Crimson Pact's "Only your critical strikes leech life" (the owner's
+	// Berserker tree edit, 2026-12-21), which leaves this leech nothing unless Reciprocity let the retaliation strike
+	// critically. Until that node no blow was in hand here, so a row asking "was not critical" was refused and retaliation
+	// would have leeched as if the node were not taken.
+	const int32 WasCritical = Cataclysm->SetHitBeingAnnouncedCritical(bCritical ? 1 : 0);
 	ON_SCOPE_EXIT { Cataclysm->SetHitBeingAnnouncedCritical(WasCritical); };
 	const float Amount = AmountFrom(
 		DamageDealt,

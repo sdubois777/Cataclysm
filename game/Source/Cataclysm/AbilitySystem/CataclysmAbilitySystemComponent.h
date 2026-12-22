@@ -5498,7 +5498,8 @@ public:
 	 * Whether the hit being announced is a blow THE WEARER dealt, for the two drawbacks that change the chance rolls
 	 * made for a hit (`CataclysmChanceRolls`): 1 a critical strike of the wearer's, 0 a non-critical blow of the
 	 * wearer's, -1 no such hit in hand. The wearer's means not a minion's and not a blow returned for a blow taken, as
-	 * the coordinating session ruled on 2026-12-18 (R3). Set by `ACataclysmPlayerCharacter::OnSomethingWasHit` around
+	 * the coordinating session ruled on 2026-12-18 (R3), but for the retaliation of a holder of Reciprocity
+	 * (`FCataclysmHitNotice::bReturnedAsAHit`). Set by `ACataclysmPlayerCharacter::OnSomethingWasHit` around
 	 * every event it raises for the hit, `striking_a_boss` included; returns what it held before, for the caller to put
 	 * back. The new-code drawbacks' slice 5.
 	 *

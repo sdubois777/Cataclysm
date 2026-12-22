@@ -112,8 +112,9 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * SET IN THREE PLACES: `UCataclysmRetaliation::Pay`, which pays both the retaliation stat and a reflected melee
 	 * hit; `UCataclysmRetaliation::StrikeBack`, the creature modifier Thorns of Glass's blow for a hit taken since issue
 	 * #2749 (B2), which until then gave the creature the retaliation stat that `Pay` paid; and the worn row that
-	 * reflects a share of a blocked blow (`UCataclysmAbilitySystemComponent::ActOnEvent`). IT CHANGES NOTHING ABOUT HOW THE BLOW RESOLVES: it is read only
-	 * by the announcement. Whether a returned blow can itself be returned is `bCannotBeRetaliatedAgainst`'s business.
+	 * reflects a share of a blocked blow (`UCataclysmAbilitySystemComponent::ActOnEvent`). IT CHANGES NOTHING ABOUT WHAT THE BLOW DEALS: it is read by
+	 * the announcement, and by the struck character's attribute set for whose hit a blow is and for Blood for Blood.
+	 * Whether a returned blow can itself be returned is `bCannotBeRetaliatedAgainst`'s business.
 	 */
 	bool bIsRetaliation = false;
 
@@ -1438,6 +1439,14 @@ public:
 
 	/** Whether an effect carries `NotAHitDataName`. Asked by the struck character's attribute set and the announcement. */
 	static bool IsStampedNotAHit(const FGameplayEffectSpec& Spec);
+
+	/**
+	 * Whether an effect is a blow returned for a blow taken that strikes as its dealer's own hits do: the retaliation of a
+	 * holder of the Masochist's Reciprocity, the owner's edit of 2026-12-21. KNOWN BY NOT BEING BARRED FROM A CRITICAL
+	 * STRIKE, which every other returned blow is. Asked by the struck character's attribute set and the announcement, for
+	 * whose hit a blow is.
+	 */
+	static bool IsReturnedAsAHit(const FGameplayEffectSpec& Spec);
 
 	/** The stamp `FCataclysmHitDelivery::bIsAnExtraStrike` leaves on the effect (Flurry of the Dead). */
 	static const TCHAR* ExtraStrikeDataName;

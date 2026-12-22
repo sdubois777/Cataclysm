@@ -1551,9 +1551,9 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	State.bIsChannelling = IsChannelling();
 	State.SecondsChannelling = SecondsChannelling();
 
-	// AND HOW MUCH OF THE CLASS RESOURCE IS IN HAND. Issue #980. The Masochist's
-	// Reciprocity keystone grows with it: "Your Retaliation damage is increased
-	// by 1% for each point of Fervour you currently hold."
+	// AND HOW MUCH OF THE CLASS RESOURCE IS IN HAND. Issue #980. The Bulwark's
+	// Endless Spite grows with it: "+1% retaliation damage per point for every 10
+	// Fervour currently held."
 	//
 	// NO CLASS RESOURCE ATTRIBUTE SET MEANS UNKNOWN, which is every enemy in the
 	// game, and a bonus that counts points of a pool the character does not have

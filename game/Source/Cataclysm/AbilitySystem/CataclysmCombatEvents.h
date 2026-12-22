@@ -156,9 +156,17 @@ struct CATACLYSM_API FCataclysmHitNotice
 	/**
 	 * Whether the blow is one returned for a blow taken: a retaliation payment, a reflected melee hit, or a share of a
 	 * blocked blow paid back. Issue #2749 (B1). See `FCataclysmHitDelivery::bIsRetaliation`. Read by the player's hit
-	 * log (`FCataclysmHitLog`) only, so a reflected blow is not reported as an attack the creature made.
+	 * log (`FCataclysmHitLog`), so a reflected blow is not reported as an attack the creature made; by the sound of a hit
+	 * landing; and by the player's own rows about an attack (`ACataclysmPlayerCharacter::OnSomethingWasHit`).
 	 */
 	bool bRetaliation = false;
+
+	/**
+	 * Whether that returned blow strikes as its dealer's own hits do: the retaliation of a holder of the Masochist's
+	 * Reciprocity, the owner's edit of 2026-12-21. Never true without `bRetaliation`. See
+	 * `UCataclysmSkillEffects::IsReturnedAsAHit`.
+	 */
+	bool bReturnedAsAHit = false;
 
 	/**
 	 * Whether the target emptied the blow because it has become immune to this attacker's damage. Ruled

@@ -2107,6 +2107,10 @@ INVENTORY = {
         "same function beside the chance and for the same reason: no tags "
         "and no blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmRetaliation.cpp',
+     'FName(StrikesAsYourOwnHitsStat), FGameplayTagContainer(), 0.0f'):
+        "Reciprocity's switch, asked once for a whole retaliation payment "
+        'before any blow of it: no skill, so no tags',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRetaliation.cpp',
      'FName(CannotBeMitigatedStat), FGameplayTagContainer(), 0.0f'):
         "whether what this character's retaliation strikes cannot reduce or "
         "mitigate it (ruled 2026-10-12), asked by CannotBeMitigatedFor where "

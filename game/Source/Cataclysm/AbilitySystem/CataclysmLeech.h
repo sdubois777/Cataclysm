@@ -201,12 +201,9 @@ public:
 	 * Start a payout on a character whose retaliation took this much. Issue
 	 * #1048.
 	 *
-	 * A SECOND WAY IN, BECAUSE RETALIATION IS NOT A HIT AND MUST NOT BECOME ONE.
-	 * `NoteHit` above is reached where the `Damage` meta attribute is
-	 * intercepted; retaliation writes the `Health` attribute directly, on
-	 * purpose, so that it cannot critically strike, cannot apply an ailment and
-	 * cannot be retaliated against in turn. It therefore never reaches `NoteHit`
-	 * and leeches nothing for every character in the game.
+	 * A SECOND WAY IN, BECAUSE A RETALIATION BLOW LEECHES NOTHING BY ITSELF: it is
+	 * marked `FCataclysmHitDelivery::bCannotLeech`, so `NoteHit` above is never
+	 * asked for it.
 	 *
 	 * THE MASOCHIST'S FEEDING WOUND BUYS THE EXCEPTION: "Your life leech applies
 	 * to your retaliation damage as well as to your attacks." This is only
@@ -222,9 +219,12 @@ public:
 	 * The caller passes what was ACTUALLY taken off the targets rather than what
 	 * was sent, which is what keeps the design's rule that "overkill does not
 	 * count" true here as well.
+	 *
+	 * @param bCritical  whether critical strikes took it, which only the retaliation of a holder of the Masochist's
+	 *                   Reciprocity makes (2026-12-21). For a row that asks, as Crimson Pact's do.
 	 */
 	static void NoteRetaliation(UAbilitySystemComponent* Retaliator,
-								float DamageDealt);
+								float DamageDealt, bool bCritical = false);
 
 	/**
 	 * A minion's or a thrall's blow took this much from its target: its commander leeches the share its

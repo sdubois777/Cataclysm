@@ -2466,6 +2466,17 @@ bool UCataclysmSkillEffects::IsStampedNotAHit(const FGameplayEffectSpec& Spec)
 	return Spec.GetSetByCallerMagnitude(FName(NotAHitDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
 }
 
+bool UCataclysmSkillEffects::IsReturnedAsAHit(const FGameplayEffectSpec& Spec)
+{
+	if (Spec.GetSetByCallerMagnitude(FName(RetaliationDataName), /*WarnIfNotFound=*/false, 0.0f) <= 0.0f)
+	{
+		return false;
+	}
+	FGameplayTagContainer Marks;
+	Spec.GetAllAssetTags(Marks);
+	return !Marks.HasTag(UCataclysmDamageCalculation::NoCriticalStrikeTag());
+}
+
 bool UCataclysmSkillEffects::IsAnAurasPulse(const FGameplayEffectContextHandle& Context)
 {
 	// THE INSTANCE AND NOT THE CLASS, as the hit notices read it: see `FCataclysmHitDelivery::Skill`.

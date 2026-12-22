@@ -167,7 +167,8 @@ namespace
 	 * WHOSE HIT THIS BLOW IS, for the two drawbacks that change the chance rolls made for a hit (`CataclysmChanceRolls`,
 	 * the new-code drawbacks' slice 5, 2026-12-18): the blow's instigator, or null when the blow is not a hit of its
 	 * instigator's as ruled. Not a damage over time tick, not a blow returned for a blow taken (a retaliation payment, a
-	 * reflected hit), not a blow that is a consequence of a death, and not damage that is not a hit; the last three by the
+	 * reflected hit) unless Reciprocity makes it strike as its dealer's own hits do, not a blow that is a consequence of a
+	 * death, and not damage that is not a hit; the last three by the
 	 * stamps their deliveries leave, which the hit announcement reads too. And not a minion's blow, whichever of the context's instigator,
 	 * causer or source names the minion: a minion's blow may be credited to its summoner (`UCataclysmCombatEvents::
 	 * AttackerOf`), and the ruling is that it is not the summoner's hit. A thrall's blow names the thrall, which wears
@@ -179,8 +180,9 @@ namespace
 		if (bIsDamageOverTime
 			|| Cast<ACataclysmMinion>(Context.GetInstigator()) || Cast<ACataclysmMinion>(Context.GetEffectCauser())
 			|| Cast<ACataclysmMinion>(Context.GetSourceObject())
-			|| Spec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::RetaliationDataName),
-											/*WarnIfNotFound=*/false, 0.0f) > 0.0f
+			|| (Spec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::RetaliationDataName),
+											 /*WarnIfNotFound=*/false, 0.0f) > 0.0f
+				&& !UCataclysmSkillEffects::IsReturnedAsAHit(Spec))
 			|| Spec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::ConsequenceOfADeathDataName),
 											/*WarnIfNotFound=*/false, 0.0f) > 0.0f
 			|| UCataclysmSkillEffects::IsStampedNotAHit(Spec))
@@ -2580,8 +2582,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					// WHAT `Pay` STILL DOES UNCHANGED for every character in the
 					// game today: it asks for the figure rather than reading the
 					// attribute, because a bonus whose SIZE grows with a state --
-					// Reciprocity gives "+1% for each point of Fervour you
-					// currently hold" -- is never folded into a gameplay
+					// the Bulwark's Endless Spite gives "+1% retaliation damage
+					// per point for every 10 Fervour currently held" -- is never
+					// folded into a gameplay
 					// attribute and would be dropped in silence (issue #980); it
 					// asks the DEFENDER'S ability system, because this is the
 					// defender's retaliation; it passes NO SKILL TAGS, because

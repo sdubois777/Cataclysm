@@ -17,7 +17,9 @@ class AActor;
  * WHAT COUNTS AS "A HIT OF YOURS", ruled by the coordinating session on 2026-12-18 (questions Q6, Q7, R1-R3 of the
  * slice's plan): a blow the holder deals, however it applies the ailment or makes the roll. Not a damage over time
  * tick, a ground zone's sweep, a minion's or thrall's blow, an effect of a death or a timer, or the enemy's or the
- * dungeon's own roll against the hit (evasion, block, Holy Repercussions). An enchantment row counts when its event is
+ * dungeon's own roll against the hit (evasion, block, Holy Repercussions). Nor a blow returned for a blow taken, but for
+ * the retaliation of a holder of the Masochist's Reciprocity, which strikes "as your own hits do" (the owner's edit of
+ * 2026-12-21). An enchantment row counts when its event is
  * `hit_dealt`, `first_hit_dealt`, `critical_strike` or `striking_a_boss` and the wearer dealt the blow.
  *
  * NEITHER DECIDES WHICH ROLL IS A HIT'S. The caller does, by passing the holder or passing null. A null actor is

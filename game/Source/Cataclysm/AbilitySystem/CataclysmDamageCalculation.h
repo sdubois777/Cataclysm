@@ -215,7 +215,7 @@ struct CATACLYSM_API FCataclysmIncomingHit
 
 	/**
 	 * Whether this blow is able to critically strike: not a damage over time tick, and not a blow tagged
-	 * `NoCriticalStrikeTag` (a minion's, retaliation, the echo of a plain hit). Set where the chance is set, in
+	 * `NoCriticalStrikeTag` (a minion's, retaliation without Reciprocity, the echo of a plain hit). Set where the chance is set, in
 	 * `UCataclysmVitalAttributeSet`, and read there again by the spending of a held charge: only a blow able to crit
 	 * spends one (ruled 2026-12-18), so a tick landing while a charge is held leaves it in place.
 	 */

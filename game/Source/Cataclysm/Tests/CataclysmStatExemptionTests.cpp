@@ -23802,6 +23802,32 @@ namespace CataclysmStatExemptionTest
 					   Heavy->FervourShortfallPaidFromHealth(Holder.AbilitySystem, 50.0f), 0.0f, 0.01f);
 	}
 
+	/** `retaliation_strikes_as_your_own_hits`. Reciprocity: a retaliator whose hits always bleed pays once for a blow. */
+	void ProbeRetaliationStrikesAsYourOwnHits(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		for (const bool bHeld : {false, true})
+		{
+			FScopedFighter Attacker(World, /*AttackDamage=*/0.0f);
+			FScopedFighter Paying(World, /*AttackDamage=*/0.0f);
+			Paying.AbilitySystem->SetNumericAttributeBase(Combat::GetRetaliationAttribute(), 20.0f);
+			Paying.AbilitySystem->SetNumericAttributeBase(Combat::GetBleedChanceAttribute(), 100.0f);
+			if (bHeld)
+			{
+				GrantFlats(Paying.Actor, {{FName(UCataclysmRetaliation::StrikesAsYourOwnHitsStat), 1.0f}});
+			}
+			UCataclysmRetaliation::Pay(Paying.AbilitySystem, Paying.Actor, Attacker.Actor, /*DamageTaken=*/500.0f);
+			Test.TestEqual(bHeld ? TEXT("with retaliation_strikes_as_your_own_hits the payment bleeds")
+								 : TEXT("without retaliation_strikes_as_your_own_hits the payment bleeds nobody"),
+						   Attacker.AbilitySystem->HasMatchingGameplayTag(UCataclysmDebuffs::BleedTag()), bHeld);
+		}
+	}
+
 	/** `debuff_spent_on_a_big_hit`. Stigmatic: a hit of a fifth of maximum health costs the one debuff carried. */
 	void ProbeDebuffSpentOnABigHit(FAutomationTestBase& Test)
 	{
@@ -24554,6 +24580,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_held_counts_twice_up_to"), &ProbeFervourHeldCountsTwice},
 			{TEXT("damage_over_time_dealt_at_once_when_it_would_kill"), &ProbeDamageOverTimeDealtAtOnce},
 			{TEXT("ultimate_fervour_shortfall_paid_from_health"), &ProbeFervourShortfallPaidFromHealth},
+			{TEXT("retaliation_strikes_as_your_own_hits"), &ProbeRetaliationStrikesAsYourOwnHits},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())

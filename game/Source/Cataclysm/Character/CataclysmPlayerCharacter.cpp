@@ -1409,10 +1409,12 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	const int32 WasCriticalForHitDealt = Acting->SetHitBeingAnnouncedCritical(Notice.bCritical ? 1 : 0);
 	// WHETHER THIS IS A HIT OF THE WEARER'S, held around every event this function raises for it, for the two drawbacks
 	// that change the chance rolls made for a hit (`CataclysmChanceRolls`). Not a follower's blow and not a blow returned
-	// for a blow taken, as the coordinating session ruled on 2026-12-18 (R3). The new-code drawbacks' slice 5. ONE OF
+	// for a blow taken, as the coordinating session ruled on 2026-12-18 (R3), unless Reciprocity makes it strike as this
+	// character's own hits do. The new-code drawbacks' slice 5. ONE OF
 	// THE TWO THINGS HERE THAT STILL TELL A FOLLOWER'S BLOW APART: the drawbacks' own question, not an effect.
-	const int32 WasTheWearers = Acting->SetHitBeingAnnouncedAsTheWearers(
-		!bAFollowersBlow && !Notice.bRetaliation ? (Notice.bCritical ? 1 : 0) : -1);
+	const bool bThisCharactersHit = !bAFollowersBlow && (!Notice.bRetaliation || Notice.bReturnedAsAHit);
+	const int32 WasTheWearers =
+		Acting->SetHitBeingAnnouncedAsTheWearers(bThisCharactersHit ? (Notice.bCritical ? 1 : 0) : -1);
 	ON_SCOPE_EXIT { Acting->SetHitBeingAnnouncedAsTheWearers(WasTheWearers); };
 	// AND THE MULTIPLIER IT WAS DEALT AT, for an `echo_hit_later` echo struck at it (issue #3258, 2026-12-11).
 	const float WasCritMultiplier = Acting->SetHitBeingAnnouncedCritMultiplier(Notice.CritMultiplier);
