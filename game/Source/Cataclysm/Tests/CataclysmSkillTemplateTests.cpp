@@ -15152,12 +15152,12 @@ namespace CataclysmRenderingBlowsTest
 	 *  health readings to well inside the tolerance. Issue #1728. */
 	constexpr float Pool = 10'000.0f;
 
-	/** Rendering Blows at its designed 20% and 6 seconds, as its row will give it. */
+	/** Rendering Blows at its designed 50% and 6 seconds, as its row will give it. */
 	void HoldRendingBlows(FScopedFighter& Holder)
 	{
 		TMap<FName, FCataclysmStatInputs> Stats;
 		for (const TPair<const TCHAR*, float>& Stat :
-			 {TPair<const TCHAR*, float>(UCataclysmAbilitySystemComponent::RendPercentStat, 20.0f),
+			 {TPair<const TCHAR*, float>(UCataclysmAbilitySystemComponent::RendPercentStat, 50.0f),
 			  TPair<const TCHAR*, float>(UCataclysmAbilitySystemComponent::RendSecondsStat, 6.0f)})
 		{
 			FCataclysmStatModifier Flat;
@@ -15213,20 +15213,20 @@ namespace CataclysmRenderingBlowsTest
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRenderingBlowsThirdHitTest,
-	"Cataclysm.RenderingBlows.TheThirdMeleeHitRemovesAFifthOfTheArmour",
+	"Cataclysm.RenderingBlows.TheThirdMeleeHitRemovesHalfTheArmour",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * Rendering Blows, `Ravager_capstone_50` option 1. Issue #1515: "Every third
- * melee attack against the same enemy removes 20% of its Armor for 6 seconds."
+ * melee hit on the same enemy removes half its Armor for 6 seconds, and for those
+ * 6 seconds you have that Armor yourself."
  *
- * THE STATS ARE GIVEN BY HAND, as the row will give them: the option has no row
- * yet, so this cannot see a missing or wrong one. The rows change has to add a
- * test that wears the real row.
+ * THE STATS ARE GIVEN BY HAND, as the rows give them. The rows themselves and the
+ * armour the striker has are `Cataclysm.RavagerCapstones.`.
  *
- * AGAINST AN ENEMY WITH 800 ARMOUR, not a figure worked out here: the fourth
+ * AGAINST AN ENEMY WITH 500 ARMOUR, not a figure worked out here: the fourth
  * blow on a 1,000 armour enemy has to take exactly what a plain blow takes from
- * one with 800. And the third blow is not itself reduced (ruled 2026-09-24).
+ * one with 500. And the third blow is not itself reduced (ruled 2026-09-24).
  */
 bool FCataclysmRenderingBlowsThirdHitTest::RunTest(const FString&)
 {
@@ -15237,10 +15237,10 @@ bool FCataclysmRenderingBlowsThirdHitTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	const float Against1000 = AgainstArmour(World, 1000.0f);
-	const float Against800 = AgainstArmour(World, 800.0f);
-	if (!TestTrue(TEXT("800 armour lets more through than 1,000, which every figure "
+	const float Against500 = AgainstArmour(World, 500.0f);
+	if (!TestTrue(TEXT("500 armour lets more through than 1,000, which every figure "
 					   "below depends on"),
-				  Against800 > Against1000 + 1.0f))
+				  Against500 > Against1000 + 1.0f))
 	{
 		return false;
 	}
@@ -15262,13 +15262,13 @@ bool FCataclysmRenderingBlowsThirdHitTest::RunTest(const FString&)
 	TestEqual(TEXT("and so does the second"), Second, Against1000, 0.01f);
 	TestEqual(TEXT("and so does the third, which is not itself reduced"),
 			  Third, Against1000, 0.01f);
-	TestEqual(TEXT("the fourth takes what 800 armour lets through"),
-			  Fourth, Against800, 0.01f);
+	TestEqual(TEXT("the fourth takes what 500 armour lets through"),
+			  Fourth, Against500, 0.01f);
 	TestEqual(TEXT("and the enemy's Armor attribute still reads 1,000"),
 			  Enemy.Get(UCataclysmCombatAttributeSet::GetArmorAttribute()), 1000.0f);
 	TestEqual(TEXT("and the display under its bar says so"),
 			  UCataclysmCombatOverlay::ArmourRemovedTextFor(Enemy.Actor),
-			  FString(TEXT("Armor -20%")));
+			  FString(TEXT("Armor -50%")));
 	return true;
 }
 
@@ -15290,7 +15290,7 @@ bool FCataclysmRenderingBlowsLastsTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	const float Against1000 = AgainstArmour(World, 1000.0f);
-	const float Against800 = AgainstArmour(World, 800.0f);
+	const float Against500 = AgainstArmour(World, 500.0f);
 
 	FScopedFighter Holder(World, FVector::ZeroVector);
 	FScopedFighter Other(World, FVector(0, 2 * M, 0));
@@ -15323,19 +15323,19 @@ bool FCataclysmRenderingBlowsLastsTest::RunTest(const FString&)
 	}
 	World->TimeSeconds += 4.0f;
 	TestEqual(TEXT("eight seconds after it was removed, the refreshed removal "
-				   "still holds: a blow meets 800"),
-			  Hit(Holder, Enemy, Melee()), Against800, 0.01f);
+				   "still holds: a blow meets 500"),
+			  Hit(Holder, Enemy, Melee()), Against500, 0.01f);
 
-	// A SECOND HOLDER'S THIRD HIT, WHILE IT RUNS. The share stays a fifth.
+	// A SECOND HOLDER'S THIRD HIT, WHILE IT RUNS. The share stays a half.
 	for (int32 Each = 0; Each < 3; ++Each)
 	{
 		Hit(Other, Enemy, Melee());
 	}
-	TestEqual(TEXT("a second holder's removal leaves it at 800, not 640"),
-			  Hit(Other, Enemy, Melee()), Against800, 0.01f);
-	TestEqual(TEXT("and the display still says a fifth"),
+	TestEqual(TEXT("a second holder's removal leaves it at 500, not 250"),
+			  Hit(Other, Enemy, Melee()), Against500, 0.01f);
+	TestEqual(TEXT("and the display still says a half"),
 			  UCataclysmCombatOverlay::ArmourRemovedTextFor(Enemy.Actor),
-			  FString(TEXT("Armor -20%")));
+			  FString(TEXT("Armor -50%")));
 	return true;
 }
 
@@ -15357,7 +15357,7 @@ bool FCataclysmRenderingBlowsCountsApartTest::RunTest(const FString&)
 	UWorld* World = MakeWorld();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	const FString Removed(TEXT("Armor -20%"));
+	const FString Removed(TEXT("Armor -50%"));
 
 	// A SWEEP: a 360 degree strike on two enemies, three times.
 	{
@@ -19559,7 +19559,7 @@ bool FCataclysmPlacedStacksTest::RunTest(const FString&)
 	{
 		TMap<FName, FCataclysmStatInputs> Inputs;
 		for (const TPair<const TCHAR*, float>& Stat :
-			 {TPair<const TCHAR*, float>(UCataclysmAbilitySystemComponent::RendPercentStat, 20.0f),
+			 {TPair<const TCHAR*, float>(UCataclysmAbilitySystemComponent::RendPercentStat, 50.0f),
 			  TPair<const TCHAR*, float>(UCataclysmAbilitySystemComponent::RendSecondsStat, 6.0f)})
 		{
 			FCataclysmStatModifier Flat;
@@ -19576,24 +19576,24 @@ bool FCataclysmPlacedStacksTest::RunTest(const FString&)
 	{
 		Struck->NoteLandedMeleeHitFrom(Render.AbilitySystem);
 	}
-	TestEqual(TEXT("Rending Blows' 20 and the placed 15 sum: 35"),
-		Struck->ArmourRemovedPercentNow(), 35.0f, 0.001f);
+	TestEqual(TEXT("Rending Blows' 50 and the placed 15 sum: 65"),
+		Struck->ArmourRemovedPercentNow(), 65.0f, 0.001f);
 	TestEqual(TEXT("the enemy's line says both"),
 		UCataclysmCombatOverlay::StatusLineFor(Enemy.Actor),
-		FString(TEXT("Armor -35%  Damage -20%")));
+		FString(TEXT("Armor -65%  Damage -20%")));
 
 	// EACH ROW'S COUNT LAPSES TOGETHER WHEN ITS OWN WINDOW PASSES.
 	World->TimeSeconds += 3.1f;
 	TestEqual(TEXT("3.1 seconds on, the damage cut's 3-second window has passed"),
 		Struck->DamageCutPercentNow(), 0.0f, 0.001f);
-	TestEqual(TEXT("and the armour stacks' 5-second window has not: 35"),
-		Struck->ArmourRemovedPercentNow(), 35.0f, 0.001f);
+	TestEqual(TEXT("and the armour stacks' 5-second window has not: 65"),
+		Struck->ArmourRemovedPercentNow(), 65.0f, 0.001f);
 	World->TimeSeconds += 2.0f;
-	TestEqual(TEXT("5.1 seconds on, the armour stacks have lapsed together: Rending's 20"),
-		Struck->ArmourRemovedPercentNow(), 20.0f, 0.001f);
+	TestEqual(TEXT("5.1 seconds on, the armour stacks have lapsed together: Rending's 50"),
+		Struck->ArmourRemovedPercentNow(), 50.0f, 0.001f);
 	ASC->ActOnEvent(Armour.Event, &Strike, 0.0f, true, Enemy.Actor);
-	TestEqual(TEXT("and the next strike hit starts the count at one: 25"),
-		Struck->ArmourRemovedPercentNow(), 25.0f, 0.001f);
+	TestEqual(TEXT("and the next strike hit starts the count at one: 55"),
+		Struck->ArmourRemovedPercentNow(), 55.0f, 0.001f);
 
 	// A ROW WITH NO CAP, CLAMPED WITH RENDING BLOWS AT 100.
 	FCataclysmPoolAction Uncapped = Armour;
@@ -19606,12 +19606,12 @@ bool FCataclysmPlacedStacksTest::RunTest(const FString&)
 	{
 		ASC->ActOnEvent(Uncapped.Event, nullptr, 0.0f, true, Enemy.Actor);
 	}
-	TestEqual(TEXT("20 + 5 + 90 is clamped at 100"),
+	TestEqual(TEXT("50 + 5 + 90 is clamped at 100"),
 		Struck->ArmourRemovedPercentNow(), 100.0f, 0.001f);
 
 	Struck->ClearWhatDeathEnds();
-	TestEqual(TEXT("the enemy's death ends what was placed on it, leaving Rending's 20"),
-		Struck->ArmourRemovedPercentNow(), 20.0f, 0.001f);
+	TestEqual(TEXT("the enemy's death ends what was placed on it, leaving Rending's 50"),
+		Struck->ArmourRemovedPercentNow(), 50.0f, 0.001f);
 	return true;
 }
 

@@ -33,6 +33,7 @@
 #include "AbilitySystem/CataclysmDamageConversion.h"
 // For the debuffs the five new nodes read. Issue #962.
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmNeverLetsGo.h"
 // For the three Fervour rate stat names and the function that reads one back
 // through the stat pipeline. Issue #978.
 #include "AbilitySystem/CataclysmFervour.h"
@@ -14639,23 +14640,23 @@ bool FCataclysmPassiveFedByTheFallenRowTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveNeverLetsGoRowTest,
-	"Cataclysm.Passives.NeverLetsGoAlwaysCripplesAndAddsDamageAgainstCrippledEnemies",
+	"Cataclysm.Passives.NeverLetsGoAlwaysCripplesAndDragsWithinFourMetres",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * The First Onslaught's second option, Never Lets Go, read out of the tables the
  * game loads. Issue #1515.
  *
- * "Enemies you hit are Crippled for 4 seconds, and your attacks deal 20% more
- * damage to Crippled enemies." "20% increased" until the Ravager tree rework of
- * 2026-11-24, which moved the vows' damage clauses to "more".
+ * "Enemies you hit are Crippled for 4 seconds. When you walk away from an enemy
+ * within 4 metres that carries your Cripple, it is dragged along at the same
+ * distance, unless it is preparing an attack marked on the ground. A Movement
+ * skill leaves it behind." The owner's text of 2026-12-21.
  *
- * ITS TWO ROWS ARE DELIVERED BY DIFFERENT ROUTES, which is why both are asserted
- * here. The Cripple chance carries no condition, so it folds into the gameplay
- * attribute that the ailment roll reads -- `UCataclysmAilments` asks
- * `GetCrippleChanceAttribute`, and a conditioned row would never reach it. The
- * attack damage row does carry a condition, so it is resolved at the blow with
- * the target's debuffs in hand and never touches an attribute at all.
+ * The Cripple chance carries no condition, so it folds into the gameplay
+ * attribute that the ailment roll reads: `UCataclysmAilments` asks
+ * `GetCrippleChanceAttribute`. The metres are asked by
+ * `UCataclysmNeverLetsGo::Step`, and what it does with them is
+ * `Cataclysm.RavagerCapstones.`.
  *
  * FOUR SECONDS IS NOT A ROW. Cripple already lasts four seconds in
  * `game/Data/StatusEffects.csv`, so the sentence's figure is true without a row
@@ -14687,19 +14688,15 @@ bool FCataclysmPassiveNeverLetsGoRowTest::RunTest(const FString&)
 			  Chance->Condition, FString());
 	TestEqual(TEXT("and on no scale"), Chance->Scale, FString());
 
-	const FCataclysmPassiveEffectRow* Damage = RowFor(
-		EffectTable, TEXT("Ravager_capstone_25"), 2, TEXT("attack_damage"));
-	if (!TestNotNull(TEXT("and an attack damage row"), Damage))
+	const FCataclysmPassiveEffectRow* Metres = RowFor(
+		EffectTable, TEXT("Ravager_capstone_25"), 2, UCataclysmNeverLetsGo::WithinMetresStat);
+	if (!TestNotNull(TEXT("and a row of how near an enemy is dragged from"), Metres))
 	{
 		return false;
 	}
-	TestEqual(TEXT("stated as a multiplier, the rework of 2026-11-24: 20% more"), Damage->ValueKind,
-			  FString(TEXT("more")));
-	TestEqual(TEXT("of twenty"), Damage->ValuePerPoint, 20.0f);
-	TestEqual(TEXT("only against a crippled target"), Damage->Condition,
-			  FString(TEXT("target_carries_cripple")));
-	TestEqual(TEXT("for every attack rather than melee alone"),
-			  Damage->RequiredTags, FString());
+	TestEqual(TEXT("stated flat"), Metres->ValueKind, FString(TEXT("flat")));
+	TestEqual(TEXT("four metres"), Metres->ValuePerPoint, 4.0f);
+	TestEqual(TEXT("under no condition"), Metres->Condition, FString());
 
 	TMap<FName, TArray<FCataclysmStatModifier>> Out;
 	const TArray<FCataclysmStatModifier>* Chances = Granted(
@@ -14718,38 +14715,10 @@ bool FCataclysmPassiveNeverLetsGoRowTest::RunTest(const FString&)
 				UCataclysmPlayerClassStats::StatToAttribute().Find(
 					FString(TEXT("cripple_chance"))));
 
-	const TArray<FCataclysmStatModifier>* AttackDamage =
-		Out.Find(FName(TEXT("attack_damage")));
-	if (!TestNotNull(TEXT("and the attack damage"), AttackDamage))
-	{
-		return false;
-	}
-	// ONE ROW AND NOT THE OTHER OPTIONS' TWO. The First Onslaught's first and
-	// third options both grant attack damage as well, so a chosen option that
-	// was not honoured would show up here as three modifiers.
-	TestEqual(TEXT("one attack damage row, the chosen option's"),
-			  AttackDamage->Num(), 1);
-
-	const FGameplayTag Cripple = UCataclysmDebuffs::CrippleTag();
-	if (!TestTrue(TEXT("the Cripple tag exists in the vocabulary"),
-				  Cripple.IsValid()))
-	{
-		return false;
-	}
-
-	FCataclysmStatConditions Crippled;
-	Crippled.TargetDebuffs.AddTag(Cripple);
-	TestEqual(TEXT("20% more against a crippled target"),
-			  UCataclysmStatPipeline::Evaluate(100.0f, *AttackDamage,
-											   FGameplayTagContainer(), Crippled)
-				  .MoreMultiplier,
-			  1.2f, 0.001f);
-	TestEqual(TEXT("and nothing against a target that is not"),
-			  UCataclysmStatPipeline::Evaluate(100.0f, *AttackDamage,
-											   FGameplayTagContainer(),
-											   FCataclysmStatConditions())
-				  .MoreMultiplier,
-			  1.0f, 0.001f);
+	// THE OTHER TWO OPTIONS' ROWS ARE NOT GRANTED WITH IT, and the damage against
+	// Crippled enemies went with the text of 2026-12-21.
+	TestNotNull(TEXT("and the metres"), Out.Find(FName(UCataclysmNeverLetsGo::WithinMetresStat)));
+	TestEqual(TEXT("and nothing else"), Out.Num(), 2);
 	return true;
 }
 
@@ -21143,13 +21112,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonicRowsRenderingBlowsTest,
 	"Cataclysm.DemonicRows.RenderingBlowsReachesARealRavagerFromItsRows",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** `Ravager_capstone_50` option 1, Rendering Blows: "Every third melee attack
- *  against the same enemy removes 20% of its Armor for 6 seconds." */
+/** `Ravager_capstone_50` option 1, Rendering Blows: "Every third melee hit on
+ *  the same enemy removes half its Armor for 6 seconds, and for those 6 seconds
+ *  you have that Armor yourself." */
 bool FCataclysmDemonicRowsRenderingBlowsTest::RunTest(const FString&)
 {
 	return CataclysmDemonicRowsTest::WearsTheRows(
 		*this, TEXT("Ravager"), FName(TEXT("Ravager_capstone_50")), 1,
-		{{UCataclysmAbilitySystemComponent::RendPercentStat, 20.0f},
+		{{UCataclysmAbilitySystemComponent::RendPercentStat, 50.0f},
 		 {UCataclysmAbilitySystemComponent::RendSecondsStat, 6.0f}});
 }
 
