@@ -297,7 +297,8 @@ bool UCataclysmSaveWriter::WriteTheRunRecord(ECataclysmSaveTrigger Trigger)
 	}
 	LastRunWriteFrame = GFrameCounter;
 
-	// NAMED IN A CSV CAPTURE: the gather and the JSON run on the game thread, inside whatever raised the trigger.
+	// NAMED IN A CSV CAPTURE: the gather runs on the game thread, inside whatever raised the trigger. The copy and the
+	// text have timers of their own in CataclysmSaveStorage.cpp, and an asynchronous write builds its text in its task.
 	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(RunRecordWrite);
 
 	if (!LastRun)
