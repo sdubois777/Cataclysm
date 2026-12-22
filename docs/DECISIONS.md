@@ -2,6 +2,73 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Character creation offers a damage type only when a skill is written for it with the chosen weapon; one the weapon can never carry is still listed greyed, and a saved character keeps the pair it has
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written.** The Python checks of the same tables were run.
+- **It is about the creation screen and the console command only.** A dropped weapon, the forge and an item's tooltip
+  still count a damage type whether or not its skills are written, so a weapon found later can still carry a type that
+  gives its holder no skill. That is a question put to the coordinating session, not answered when this was written.
+- **Nobody has played it.**
+
+**THE RULING.** The coordinating session, 2026-12-21, on a finding of the open-issue review: "hide the choice, do not
+show it disabled; a saved character must still load".
+
+**WHY.** 13 weapon types can be chosen at creation, and with the damage types each can carry they make 77 pairs. Each
+pair has all five of its weapon's skills written, or none. **40 of the 77 have none**, and a character made from one of
+those had its basic attack and nothing on its six keys. The screen said so in one line under the choice and let the
+player confirm it.
+
+| Weapon | Offered | Left off the list | Greyed, never carried |
+|---|---|---|:-:|
+| Sword | Death, Demonic, Famine, War | Celestial, Chaos, Pestilence | 1 |
+| Dagger | Death, Demonic, War | Chaos, Famine, Pestilence, Void | 1 |
+| Axe | Demonic, War | Chaos, Famine | 4 |
+| Fist | Death, Demonic, Pestilence, War | Chaos, Famine, Void | 1 |
+| Wand | Death, Demonic | Celestial, Chaos, Famine, Pestilence, Void | 1 |
+| Whip | Chaos, Death, Demonic, War | Famine, Pestilence, Void | 1 |
+| Crossbow | Death, War | Celestial, Chaos, Pestilence | 3 |
+| Greatsword | Death, Demonic, Void, War | Celestial, Chaos | 2 |
+| Greataxe | Death, Demonic, War | Chaos | 4 |
+| Spear | Death, Demonic, War | Celestial, Chaos, Pestilence, Void | 1 |
+| Staff | Death, Demonic | Celestial, Chaos, Famine, Pestilence, Void | 1 |
+| 2H Crossbow | War | Chaos, Pestilence | 5 |
+| Warhammer | Celestial, Demonic, War | Chaos, Famine, Void | 2 |
+
+Counted from `game/Data/WeaponSkills.csv` at `1f13cadea`. The game reads the table each time, so a pair joins the list
+when its skills are written and nothing here has to change.
+
+**WHAT CHANGED.**
+- `UCataclysmCharacterCreation::RefusalFor` refuses a pair with no skill written, after the refusals it had: a weapon no
+  character starts with, and a damage type the weapon cannot carry. The screen and `Cataclysm.ChooseAtCreation` both ask
+  it, so neither can make such a character.
+- The creation screen's damage list is the eight types less those the chosen weapon carries with no skill written. With no
+  weapon chosen all eight are listed, as before.
+- Choosing another weapon drops a chosen damage type that the new weapon cannot start with, where before it dropped only
+  one the new weapon could never carry.
+- **A saved character is judged by nothing.** Loading sets the choice directly, so one made with a pair that is no longer
+  offered loads with it. A test holds that.
+
+**A JUDGEMENT: A TYPE THE WEAPON CAN NEVER CARRY STAYS LISTED AND GREYED.** The ruling was about pairs with no skill
+written. The greyed ones say something the player keeps needing, which weapons go with which types, and that does not
+change as skills are written. Hiding both would be one line.
+
+**ALSO CORRECTED.** The design document said the design allows 390 pairs and 58 have a skill designed, and that the creator
+says how many skills exist before the choice is taken. Both counts were old, and the sentence is replaced.
+
+No genre research: this is what a screen offers while its content is unfinished, not a formula, an affix or a mechanic.
+
+**NOT PROVED.** Nobody has played it, and the screen itself has not been looked at with a shorter list. The tests ask the
+screen's two rules, which list and which button, and cannot see the buttons drawn.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmCharacterCreation.cpp` and `.h`,
+`game/Source/Cataclysm/Interface/CataclysmCharacterCreationWidget.cpp` and `.h`,
+`game/Source/Cataclysm/Interface/CataclysmChoiceButton.h` (a comment),
+`game/Source/Cataclysm/Tests/CataclysmCharacterCreationTests.cpp`,
+`tools/tests/test_character_creation_matches_the_design.py`, `docs/Cataclysm_GDD_v2.md`.
+
+---
+
 ## 2026-12-21 — Tiers 3 to 8 are scaled from tier 2: each tier's enemies hit 1.54 times as hard and have 1.49 times the health of the tier before's, the owner's growth from tier 1 to tier 2 carried with 5% and 10% on top
 
 **SAID FIRST.**

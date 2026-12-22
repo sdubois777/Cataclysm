@@ -84,10 +84,12 @@ anything, because the Shield grants no attack damage and every skill's damage is
 a percentage of weapon damage. Nothing else about the Shield changes: a character
 may still pick one up and hold it in the second hand, which is what it is for.
 
-**Not every choice has skills written for it yet.** The design allows 390 pairings
-of weapon type and damage type and 58 of them have a skill designed, so the
-creator says how many of a pairing's six skills exist before the choice is taken.
-Issues #62 and #836 are the rest.
+**A damage type with no skills written for the chosen weapon is not offered.** Many
+pairings of weapon type and damage type have none yet, and a character made from
+one would have only its basic attack, so the creator leaves that damage type off
+its list until the skills are written. A damage type the weapon can never carry is
+listed and cannot be chosen. A character saved with a pairing that is not offered
+still loads with it.
 
 **The appearance choices are not built.** The game has no player character art for
 them to change. Issue #931.
