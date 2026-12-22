@@ -577,8 +577,8 @@ public:
 	static FString DeathmarkTextFor(const AActor* Actor);
 
 	/**
-	 * What is said under a creature's health bar while Ground Down slows it,
-	 * such as "Slowed -15%", or empty while nothing does. Issue #1515.
+	 * What is said under a creature's health bar while Ground Down or the Siphon
+	 * slows it, such as "Slowed -15%", or empty while neither does. Issue #1515.
 	 *
 	 * STATE ON THE CREATURE, like the armour removed, so nothing else on screen
 	 * would say it was there. Cripple is not said here: it is a tagged debuff,

@@ -12,7 +12,7 @@
 // For the share of its summoner's armour and resistances a minion takes: who
 // the minion is, whose it is, and whether that character still lives.
 #include "AbilitySystem/CataclysmMinion.h"
-// For a commanded defender's damage taken from its commander, Grave Pact. The Death trees' slice C6d1.
+// For a commanded defender's damage taken from its commander, Called to Heel. The Death trees' slice C6d1.
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -355,9 +355,10 @@ namespace
 	}
 
 	/**
-	 * What a commanded defender takes of a blow, from its commander's `minion_damage_taken`: Grave Pact, "Your minions
-	 * take 30% less damage", the Death trees' slice C6d1 (2026-11-25). One plus its increases, times its more rows, with
-	 * the follower's own tags, as every minion stat is read; 1 for anything nobody commands.
+	 * What a commanded defender takes of a blow, from its commander's `minion_damage_taken`: Called to Heel, "Your
+	 * permanent minions take 3% reduced damage per point while they are within 8 metres of you" (built for Grave Pact in
+	 * the Death trees' slice C6d1, 2026-11-25, which has no such row since 2026-12-21). One plus its increases, times its
+	 * more rows, with the follower's own tags, as every minion stat is read; 1 for anything nobody commands.
 	 */
 	float MinionDamageTakenFactor(const UAbilitySystemComponent* Defender)
 	{
@@ -1450,8 +1451,8 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		}
 	}
 
-	// 6a. A COMMANDED DEFENDER'S SHARE FROM ITS COMMANDER, Grave Pact (the Death trees' slice C6d1): "Your minions take
-	// 30% less damage". A STEP OF ITS OWN AND NOT INSIDE STEP 6, which runs only for a defender with a combat set: an
+	// 6a. A COMMANDED DEFENDER'S SHARE FROM ITS COMMANDER (the Death trees' slice C6d1): Called to Heel, "Your permanent
+	// minions take 3% reduced damage per point". A STEP OF ITS OWN AND NOT INSIDE STEP 6, which runs only for a defender with a combat set: an
 	// Imp has none, and window death3-w2 found the share never applied to one. The same two rules as step 6: only a blow
 	// that meets defences, and a blow that cannot be mitigated is not lowered by it (ruled 2026-10-12).
 	if (bMeetsDefences)

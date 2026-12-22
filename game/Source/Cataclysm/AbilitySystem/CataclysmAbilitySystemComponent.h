@@ -19,6 +19,8 @@
 // header carries the enumerator and forward-declares this class, so including
 // it here does not make a circle.
 #include "AbilitySystem/CataclysmStacks.h"
+// For the casts of a gadget's volley, kept by their use numbers (2026-12-21).
+#include "AbilitySystem/CataclysmStruckOnce.h"
 // For the potion heal this component carries. Issue #806. Its header
 // forward-declares this class, so including it here does not make a circle.
 #include "AbilitySystem/CataclysmPotions.h"
@@ -33,7 +35,6 @@ struct FCataclysmEnchantmentEffectRow;
 class ACataclysmMinion;
 // CAT'S CRADLE'S SEEN WIRES, V5b2: pointers only.
 class ACataclysmDeviceWire;
-class UCataclysmDebuffSkill;
 
 /**
  * What `UCataclysmAbilitySystemComponent::ClearWhatDeathEnds` took away when a
@@ -250,8 +251,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Abilities")
 	int32 DisplacementsInWindow() const;
 
-	/** Records that the key for this slot went down. Does not activate anything yet. */
-	void AbilityInputTagPressed(const FGameplayTag& InputTag);
+	/**
+	 * Records that the key for this slot went down. Does not activate anything yet. `AimAt` is the point under the cursor,
+	 * for a key an item turned into a gadget or a trap; null for a press that points nowhere.
+	 */
+	void AbilityInputTagPressed(const FGameplayTag& InputTag, const FVector* AimAt = nullptr);
 
 	/** Records that the key for this slot came up. */
 	void AbilityInputTagReleased(const FGameplayTag& InputTag);
@@ -1070,6 +1074,14 @@ public:
 	void SetStrikingFromBehindByRule(bool bByRule) { bStrikingFromBehindByRule = bByRule; }
 	bool IsStrikingFromBehindByRule() const { return bStrikingFromBehindByRule; }
 
+	/**
+	 * The place the hit now being priced is struck from, when that is not this character's own: what
+	 * `target_struck_from_behind` then measures from. Set around each hit by `UCataclysmSkillEffects::ApplyHit`, from
+	 * `FCataclysmHitDelivery::bStruckFromAPoint`.
+	 */
+	void SetStrikingFrom(const TOptional<FVector>& Place) { StrikingFromPlace = Place; }
+	const TOptional<FVector>& StrikingFrom() const { return StrikingFromPlace; }
+
 	/** Patient Blade's clock: record a payment for a Boss tick now. The Death trees' slice C4d2 (2026-11-25). */
 	void NoteBossTickPaid();
 
@@ -1251,7 +1263,7 @@ public:
 	/**
 	 * The event raised once for each `FervourDecayedPerEvent` Fervour a decay takes: the Soul Collector's Unquiet Souls,
 	 * "Every 5 Fervour you lose to decay strikes ...", and Grave Patience, "Every 5 Fervour you lose to decay restores
-	 * ..." (issue #2951, the keystone rework of 2026-11-27). Raised by `NoteFervourDecayed`, which both decays call, with
+	 * ..." (issue #2951, the keystone rework of 2026-11-27). Raised by `NoteFervourDecayed`, which each decay calls, with
 	 * no tags, no character and the 5 as its amount. `tools/generate_datatables.py` holds the same name.
 	 */
 	static const TCHAR* FervourDecayedEvent;
@@ -1895,9 +1907,10 @@ public:
 	static const TCHAR* ApplyStatusToSelfSizedAction;
 
 	/**
-	 * Two more statuses, which only an action that lays a status on the wearer may name. `StunStatus` is a stun for
-	 * the row's seconds. `AppliedDotStatus` is the ailment the wearer has just applied to another character, which
-	 * `NoteDotApplied` records before the `dot_applied` event is raised.
+	 * Two more statuses. `StunStatus` is a stun for the row's seconds: on the wearer, or on the event's other character by
+	 * `ApplyStatusSecondsAction` (Riposte, ruled 2026-11-25; Nothing Moves You, 2026-12-21). `AppliedDotStatus`, which only
+	 * an action that lays a status on the wearer may name, is the ailment the wearer has just applied to another
+	 * character, which `NoteDotApplied` records before the `dot_applied` event is raised.
 	 */
 	static const TCHAR* StunStatus;
 	static const TCHAR* AppliedDotStatus;
@@ -5236,6 +5249,15 @@ public:
 	float SecondsSinceLandedHitTaken() const;
 
 	/**
+	 * The character that last landed a hit on this one, or null: "the enemy that last hit you" (Searing Hook's skill
+	 * enchantment, DEM-FST-H-1, 2026-12-21). A blocked hit landed and an evaded one did not. NEVER A DAMAGE-OVER-TIME TICK
+	 * OR AN AURA'S PULSE, which are no hits (the owner, 2026-12-21), nor this character's own blow. Whoever
+	 * `UCataclysmCombatEvents::AttackerOf` names, so a minion's hit names the minion. No time limit: the caller asks
+	 * whether it still lives and where it stands. Forgotten at this character's death. Set by `NoteHitTaken`.
+	 */
+	AActor* LastToLandAHit() const { return LastToLandAHitOnThis.Get(); }
+
+	/**
 	 * THIN AIR (`Saboteur_basic_trunk_013`), as the Saboteur rework of 2026-12-02 rewrote it on the owner's ruling 4:
 	 * "While moving, +15% evasion chance and enemies more than 10 metres away cannot target you." The metres beyond which
 	 * this character cannot be chosen as a target now: `CannotBeTargetedBeyondMetresWhileMovingStat` while it is moving
@@ -6012,15 +6034,35 @@ public:
 
 
 	/**
-	 * Record that `Hex` is on this character as the effect `HexTag`, until that effect ends, and that burn ticks on it
-	 * splash: Hex of Cinders' skill enchantment (`UCataclysmDebuffSkill::DebuffBurnTicksSplashPercentStat`, 2026-12-21).
-	 * The later of two hexes is the one kept. How long it holds is read from the effect as it was laid, so what lengthened
-	 * or shortened the hex on this character does the same here.
+	 * A hex on this character whose burn ticks splash: Hex of Cinders' skill enchantment
+	 * (`UCataclysmDebuffSkill::DebuffBurnTicksSplashPercentStat`, 2026-12-21). WHAT THE SPLASH NEEDS OF THE SKILL AND NOT
+	 * THE SKILL ALONE: a cast made by a gadget or a free start is a skill object that is removed when its use ends
+	 * (`UCataclysmTriggeredSkill::Trigger`), and its hex lasts on.
 	 */
-	void NoteHexThatSplashesBurnTicks(UCataclysmDebuffSkill* Hex, const FGameplayTag& HexTag);
+	struct FSplashingHex
+	{
+		/** Whose hex it is: the splash is dealt in this character's name, and its rows say how large it is. */
+		TWeakObjectPtr<AActor> Hexer;
 
-	/** The hex above while it still holds: null once its time is up, its effect was taken off, or its skill has gone. */
-	UCataclysmDebuffSkill* HexThatSplashesBurnTicks() const;
+		/** The skill that laid it, so a kill names it while it is still there, and its tags and levelling row for after. */
+		TWeakObjectPtr<const UGameplayAbility> Skill;
+		FGameplayTagContainer SkillTags;
+		FName SkillRow;
+
+		/** The effect the hex is on this character, and the world second it ends at (`NoteHexThatSplashesBurnTicks`). */
+		FGameplayTag HexTag;
+		double UntilSeconds = 0.0;
+	};
+
+	/**
+	 * Record that `Hex` is on this character until its effect ends, and that burn ticks on it splash. The later of two
+	 * hexes is the one kept. How long it holds is read from the effect as it was laid, so what lengthened or shortened the
+	 * hex on this character does the same here.
+	 */
+	void NoteHexThatSplashesBurnTicks(const FSplashingHex& Hex);
+
+	/** The hex above while it still holds: null once its time is up or its effect was taken off. */
+	const FSplashingHex* HexThatSplashesBurnTicks() const;
 
 	/**
 	 * Mark the start and the end of paying a kill's Fervour (`UCataclysmFervour::GainOnOwnKill`). The Death trees' slice
@@ -6035,7 +6077,8 @@ public:
 	bool IsPayingForAKill() const { return KillPaymentsOpen > 0; }
 
 	/**
-	 * Note Fervour a decay just took: the Death decay after a kill and the Ravager's decay out of contact both call this.
+	 * Note Fervour a decay just took. Each class's decay calls this: the Ravager's out of contact, the Death classes'
+	 * after a kill, the Singularity's after a move and, since 2026-12-21, the War classes' out of combat.
 	 * It raises `FervourDecayedEvent` once for each whole `FervourDecayedPerEvent` taken, counting across steps, so a
 	 * decay of 1.25 a step raises it on every fourth (issue #2951). Nothing for an amount of nought or less.
 	 */
@@ -6077,6 +6120,9 @@ public:
 	 * a second (ruled 2026-11-25), so `FCataclysmSiphon::Step` adds each step's seconds here and pays at one.
 	 */
 	float SiphonPulseSeconds = 0.0f;
+
+	/** The seconds counted toward Wade In's next payment, kept by `FCataclysmWadeIn::Step`. */
+	float WadeInPulseSeconds = 0.0f;
 
 	/**
 	 * Count one step toward the next whole second, and answer whether that second has now passed. One clock for all a
@@ -6590,11 +6636,37 @@ public:
 	float SecondsSinceMinionDied() const;
 
 	/**
-	 * What Bound Bones last added to this follower's maximum health, so `UCataclysmRegeneration::BoundBonesStep` writes
-	 * only the difference when the count of followers changes. The Death trees' slice C6d2 (2026-11-25). 0 on
-	 * everything that follows nobody.
+	 * Fervour kept free for a follower about to be taken or raised, while the followers released to make its room go
+	 * off. The Necromancer tree edit's change 7, 2026-12-21. `UCataclysmCommand::HasRoomToReserve` counts it beside what
+	 * the followers hold back, so nothing a release sets off -- a husk Living Bombs raises, a skeleton risen from a kill
+	 * -- takes the room the release made. Set only by `UCataclysmCommand::ReleaseOldestUntil`, around each release, and
+	 * nought at every other moment.
 	 */
-	float BoundBonesHealthAdded = 0.0f;
+	float FervourKeptForAComingFollower = 0.0f;
+
+	/**
+	 * The world's time when one of this character's minions last took a hit for it (Bone Armour, the Necromancer tree edit of
+	 * 2026-12-21, `UCataclysmNecromancerArmy::LeftAfterAMinionTakes`); below nought for never.
+	 */
+	double MinionTookAHitAtSeconds = -1.0;
+
+	/**
+	 * The enemies this character has hit since its minions last struck with it (Strength in Numbers, the same edit), for
+	 * `UCataclysmNecromancerArmy::StrikeWithYou`.
+	 */
+	TArray<TWeakObjectPtr<AActor>> StruckForItsMinions;
+
+	/** A hit on one of this character's minions whose parts wait to be sent: who dealt it, whom it struck, how much. */
+	struct FDividedHit
+	{
+		TWeakObjectPtr<AActor> Attacker;
+		TWeakObjectPtr<AActor> Struck;
+		/** The share of its maximum health each of the other minions loses to it. */
+		float Share = 0.0f;
+	};
+
+	/** Bound Bones (the same edit): this frame's hits on this character's minions, for `SendDividedHits` to send on. */
+	TArray<FDividedHit> DividedHits;
 
 	/**
 	 * THE SHADOW'S DEATHMARK AND TWO MARKS, the Death trees' slice C6e (2026-11-25), as ruled (Q5): "The strongest enemy
@@ -6739,6 +6811,38 @@ public:
 	/** How long ago that was, in seconds, or -1 if it has never happened. */
 	float SecondsSinceCrowdControlApplied() const;
 
+	/**
+	 * Record that this character has just moved `Enemy`. The Singularity's tree (2026-12-21): "each enemy you move (pull,
+	 * push or knock down, steady pulls included)".
+	 *
+	 * WHETHER IT WAS A MOVE IS NOT ASKED HERE. `UCataclysmSkillEffects::NoteEnemyMoved` decides it, and is what a skill,
+	 * an area and a chain call.
+	 *
+	 * EVERY MOVE STARTS BOTH CLOCKS AGAIN: the one `seconds_after_enemy_moved` reads, and the wait before Fervour decays
+	 * (`NoteMoveDecayRestarted`). A steady pull calls this every frame, so both stay at nought while it draws somebody.
+	 *
+	 * WHAT A MOVE PAYS COMES AT MOST ONCE A SECOND FOR EACH ENEMY, however many pulls, pushes and knockdowns reach it: the
+	 * Fervour (`UCataclysmFervour::GainOnEnemyMoved`), and the event `enemy_moved` that action rows answer, which names
+	 * the enemy. `action_events()` in `tools/generate_datatables.py` derives the event from the condition's name.
+	 */
+	void NoteEnemyMoved(AActor* Enemy);
+
+	/** How long ago this character last moved an enemy, in seconds, or -1 if it never has. */
+	float SecondsSinceEnemyMoved() const;
+
+	/**
+	 * Start the wait before the Singularity's Fervour decays again: "Fervour decays at 5 per second after 4 seconds
+	 * without either", of a move and a hit on a Boss. Called by `NoteEnemyMoved`, and by
+	 * `ACataclysmPlayerCharacter::OnSomethingWasHit` for a hit on a Boss. Read by `UCataclysmFervour::MoveDecayStep`.
+	 */
+	void NoteMoveDecayRestarted();
+
+	/** How long ago that wait last started, in seconds, or -1 if it never has. */
+	float SecondsSinceMoveDecayRestarted() const;
+
+	/** "At most once a second for each enemy": the seconds between two moves of one enemy that both pay. */
+	static constexpr float EnemyMovePaysEverySeconds = 1.0f;
+
 	/** Promise this character one hit's worth of leech. */
 	void AddLeechPayment(const FCataclysmLeechPayment& Payment)
 	{
@@ -6832,6 +6936,9 @@ public:
 	 *
 	 * RECORDS AS IT ANSWERS: the first call for a use names its enemy. So a caller asks only for a blow it is about
 	 * to deal.
+	 *
+	 * AND FALSE FOR AN ENEMY ANOTHER CAST OF THE USE'S VOLLEY HAS STRUCK, whoever holds the stat (`MayStrikeInItsVolley`,
+	 * 2026-12-21). Asked first, so such an enemy never becomes the one enemy of a use that may not strike it.
 	 */
 	bool MayStrikeInThisUse(int32 UseNumber, const AActor* Target, const FGameplayTagContainer& SkillTags);
 
@@ -6854,6 +6961,28 @@ public:
 
 	/** The enemy use `UseNumber` has struck, or null when it has struck none yet or the record has gone. For tests. */
 	const AActor* EnemyStruckInUse(int32 UseNumber) const;
+
+	/**
+	 * Record that use `UseNumber` is `Cast` of a gadget's volley, so its blows ask the volley whom they may strike
+	 * (`FCataclysmVolley`, 2026-12-21). Called by `UCataclysmSkillTemplate::BeginANewUse`; nothing for a cast of no volley.
+	 *
+	 * KEPT HERE AND BY USE NUMBER because a blow may land when the gadget and the cast's own skill have both gone: a shot
+	 * carries its use's number and nothing else of it. KEPT FOR `CastsOfVolleysAreKeptSeconds`, not for a number of uses as
+	 * `EnemyStruckByUse` is: one volley begins as many uses at once as there are enemies in reach.
+	 */
+	void NoteCastOfAVolley(int32 UseNumber, const FCataclysmCastOfAVolley& Which);
+
+	/** Which cast of a gadget's volley use `UseNumber` is, or null when it is none. */
+	const FCataclysmCastOfAVolley* CastOfAVolley(int32 UseNumber) const;
+
+	/**
+	 * Whether a blow of use `UseNumber` may strike `Target` as far as its volley goes: false once another cast of the same
+	 * volley has struck it, true for every use that is no cast of a volley. Records nothing.
+	 */
+	bool MayStrikeInItsVolley(int32 UseNumber, const AActor* Target) const;
+
+	/** Note that a blow of use `UseNumber` landed on `Target`, for the other casts of its volley. Nothing with no volley. */
+	void NoteStruckInItsVolley(int32 UseNumber, const AActor* Target);
 
 	/**
 	 * Record that a blow of use `UseNumber` was resolved on `Target`, and whether it was a critical strike, for
@@ -6994,7 +7123,7 @@ public:
 	/**
 	 * How many slots `IsReadyToUse` answers yes for: the count of the scale `skills_ready`. NOT FILLED BY
 	 * `CurrentConditions`, because `IsReadyToUse` asks `CanActivateAbility`, which asks stats, which build the
-	 * conditions: it would call itself without end. `ApplyPoolAction` fills it for a pool action of that scale, the one
+	 * conditions: it would call itself without end. `ScaledByItsRow` fills it for a pool action of that scale, the one
 	 * kind of row the generator lets name it.
 	 */
 	int32 CountSkillsReady() const;
@@ -7294,12 +7423,13 @@ public:
 	/**
 	 * A press of a slot key, before anything is queued (S7). FALSE, AND NOTHING DONE, for a slot that is not
 	 * converted. TRUE for one that is: on the first frame of the press, THE GADGET RULE (V5g, 2026-11-25): another
-	 * gadget is placed at the character's feet whenever the pool can hold its reserve (G1), and only when it cannot,
-	 * every gadget the character commands moves to `AimAt` (`ACataclysmMinion::MoveEveryGadgetOf`), at the character's
-	 * own height, or to its feet when no aim is given. Every later frame of the same press does nothing, because the
-	 * binding fires every frame the key is held. Placing is free: no mana, no cooldown, no skill-used notice, and no
-	 * lock, stun or cooldown refuses it. Called by `AbilityInputTagPressed`, and by the player controller BEFORE its stun
-	 * check, so a stunned player still places; the controller hands over the point under the cursor.
+	 * gadget is placed at the character's feet, or at those of the minion the slot's skill would start from for this aim
+	 * (`UCataclysmNecromancerArmy::MinionASkillStartsFrom`), whenever the pool can hold its reserve (G1), and only when it
+	 * cannot, every gadget the character commands moves to `AimAt` (`ACataclysmMinion::MoveEveryGadgetOf`), at the
+	 * character's own height, or to its feet when no aim is given. Every later frame of the same press does nothing,
+	 * because the binding fires every frame the key is held. Placing is free: no mana, no cooldown, no skill-used notice,
+	 * and no lock, stun or cooldown refuses it. Called by `AbilityInputTagPressed`, and by the player controller BEFORE its
+	 * stun check, so a stunned player still places; the controller hands over the point under the cursor.
 	 *
 	 * ON THE AUTHORITY ONLY: a gadget is a spawned actor, and in a client and server game the press would need a
 	 * call to the server, which nothing makes yet. In standalone play the two are one machine.
@@ -7407,14 +7537,15 @@ public:
 	 * A press of a slot key, before anything is queued. FALSE, AND NOTHING DONE, for a slot that is not converted into a
 	 * trap. TRUE for one that is, and on the first frame of the press: THE PRESS IS THE SKILL USE (T5, T19). When the
 	 * slot's cooldown is ready, the skill's cost can be paid and no lock holds the skill, a trap is placed at the
-	 * character's feet (T3), the cost is paid, the cooldown is started and the skill-used notice is sent, so the press
-	 * raises `skill_use` as a use does; otherwise nothing is placed and nothing paid. Every later frame of the same press
-	 * does nothing. Called by `AbilityInputTagPressed`, so a stunned player, whose press the player controller drops
+	 * character's feet (T3), or at those of the minion the slot's skill would start from for the aim `AimAt`, as the skill
+	 * gadget's press places its own; the cost is paid, the cooldown is started and the skill-used notice is sent, so the
+	 * press raises `skill_use` as a use does; otherwise nothing is placed and nothing paid. Every later frame of the same
+	 * press does nothing. Called by `AbilityInputTagPressed`, so a stunned player, whose press the player controller drops
 	 * before it reaches the ability system, places nothing, as a stunned player uses no skill.
 	 *
 	 * ON THE AUTHORITY ONLY, as the skill gadget's press.
 	 */
-	bool PressOfASkillTrapSlot(const FGameplayTag& SlotTag);
+	bool PressOfASkillTrapSlot(const FGameplayTag& SlotTag, const FVector* AimAt = nullptr);
 
 	/**
 	 * Whether a press of `Slot`, made into a skill trap, would place a trap now: every question
@@ -7560,6 +7691,13 @@ public:
 
 	/** The skill trap whose `trap_triggered` is being raised now, set by `ACataclysmMinion::TriggerSkillTrap` around it. */
 	TWeakObjectPtr<AActor> SkillTrapRaisingItsTrigger;
+
+	/**
+	 * The knockdown on this character that a strike has already been asked to lengthen, so it is asked once each time this
+	 * character is knocked down (`UCataclysmSkillEffects::KeepKnockedDownLonger`, Molten Crush's DEM-HAM-H-5, 2026-12-21). A
+	 * later knockdown is another effect and has another handle.
+	 */
+	FActiveGameplayEffectHandle KnockdownKeptLonger;
 
 	/**
 	 * A blow of the trap `CastBy` names has landed on `Struck`, taking `DealtToHealth` (and `Landed` in all, its shield's
@@ -7792,9 +7930,28 @@ public:
 	void DrainWaitingGadgetDeathCasts();
 
 	/**
+	 * THE GADGETS WHOSE VOLLEY WAITS FOR THE ABILITY LIST, 2026-12-21: Phalanx Stance has its caster's gadgets fire inside
+	 * its own activation, which locks the list, and every cast a gadget makes under the lock is refused (#2472). Held
+	 * weakly: one gone by then fires nothing.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmMinion>> GadgetVolleysWaiting;
+
+	/**
+	 * Asked by `ACataclysmMinion::FireVolley` for a volley that casts a skill: while the list is locked, keep `Gadget`'s
+	 * volley for later and answer true, so nothing fires now; otherwise false.
+	 */
+	bool KeepGadgetVolleyWhileLocked(ACataclysmMinion* Gadget);
+
+	/**
+	 * Have each gadget kept above fire its volley, once, as its clock would: at depth nought, so its blows raise their
+	 * events. Nothing inside an event, while the list is locked, or with nobody kept.
+	 */
+	void DrainWaitingGadgetVolleys();
+
+	/**
 	 * Called after each `TryActivateAbility` this project makes, when an activation has ended: at depth nought and with
 	 * the list unlocked, drain what waited, in the order the death's own event drains it: the kept death casts, the
-	 * queued deaths, the set-off traps, the gadgets' shots.
+	 * queued deaths, the set-off traps, the gadgets' shots. And then the gadgets' volleys.
 	 */
 	void ActOnWhatWaitedForTheAbilityList();
 
@@ -7946,9 +8103,21 @@ protected:
 	 * before, carried as the event's amount, at or above it, and the share now
 	 * below it. For `fervour_spent`, whether at least the Event Value was spent;
 	 * for `nearby_death`, whether the death, carried as the amount in metres,
-	 * was within the row's radius. True for every other event.
+	 * was within the row's radius; for `enemy_moved`, whether the row has acted
+	 * for fewer enemies in the last second than its Event Value allows. True for
+	 * every other event.
 	 */
 	bool EventThresholdCrossed(const FCataclysmPoolAction& Action, float EventAmount) const;
+
+	/**
+	 * When each `enemy_moved` row with an Event Value last acted, in world seconds, by its `ResetKey`: the Singularity's
+	 * Slingshot, "for at most 5 enemies a second" (2026-12-21). ANY ONE SECOND, measured back from now, so no two seconds
+	 * side by side hold ten.
+	 */
+	TMap<FName, TArray<float>> EnemyMovedRowActedAtSeconds;
+
+	/** Record that `Action` acted now, if it is such a row. Its own second's worth is kept and nothing older. */
+	void NoteEnemyMovedRowActed(const FCataclysmPoolAction& Action);
 
 	/** The share of maximum health last noted, in percent, or -1 before any. */
 	float LastHealthPercentNoted = -1.0f;
@@ -8366,6 +8535,10 @@ protected:
 	 * KEPT FOR THE BLAST AND FOR NOTHING ELSE. Ruled 2026-10-08: the stun of
 	 * `StunNearTheDyingAction` hangs on the same event and is NOT kept, so an
 	 * afflicted enemy that dies to a row's own action stuns nobody.
+	 *
+	 * AND `enemy_moved` WAITS UNTIL THE DEPTH IS NOUGHT, SO NO ROW ON IT IS PASSED OVER (2026-12-21): a row of this
+	 * character's that pulls or pushes moved the enemy, and "each enemy you move" says nothing of what moved it. Its
+	 * enemies wait in `QueuedEnemiesMoved`.
 	 */
 	int32 PoolActionDepth = 0;
 
@@ -8389,6 +8562,19 @@ protected:
 	 * once. Dropped whole if this character has no avatar by then.
 	 */
 	void DrainQueuedAfflictedDeaths();
+
+	/** The enemies `NoteEnemyMoved` has counted and `enemy_moved` has not been raised for yet, in the order moved. */
+	TArray<TWeakObjectPtr<const AActor>> QueuedEnemiesMoved;
+
+	/** While `DrainQueuedEnemiesMoved` works, so that only the outermost call does. */
+	bool bDrainingQueuedEnemiesMoved = false;
+
+	/**
+	 * Raise `enemy_moved` for each enemy waiting, in the order moved, unless this character is acting on an event: that
+	 * one's end calls this again. An enemy that a row answering it moves joins the end of the queue. It ends because no
+	 * enemy pays twice in a second (`NoteEnemyMoved`). Dropped whole if this character has no avatar.
+	 */
+	void DrainQueuedEnemiesMoved();
 
 	/**
 	 * Smite or heal every enemy within `NearbyActionRadiusCm` of the avatar.
@@ -8426,6 +8612,18 @@ protected:
 	void ApplyPoolAction(const FCataclysmPoolAction& Action,
 						 const FGameplayTagContainer* EventTags, float EventAmount);
 
+	/**
+	 * `Amount` for each step of this row's scale, by the pipeline's own `ScaledValue`, so a scaled action means what a
+	 * scaled stat means, step and cap included. `Amount` itself for a row with no scale. Asked for what a pool action
+	 * moves, and since the owner's Ravager tree edit (2026-12-21) for the chance of a row that repeats the skill just used.
+	 *
+	 * THE READY SKILLS ARE COUNTED HERE AND NOWHERE ELSE: see `CountSkillsReady`. ENEMIES IN REACH ARE COUNTED WITHIN THE
+	 * ROW'S `EventValue` IN METRES, because an action carries no `ReachMetres`: In Among Them's "each enemy within 4
+	 * metres of you". The generator requires that radius on a repeat row with the scale `enemies_in_reach`, and refuses
+	 * the scale on every other action.
+	 */
+	float ScaledByItsRow(const FCataclysmPoolAction& Action, float Amount) const;
+
 	/** Whether this row's tags and condition allow it to fire on this event. */
 	bool PoolActionAllowed(const FCataclysmPoolAction& Action,
 						   const FGameplayTagContainer* EventTags,
@@ -8459,10 +8657,8 @@ protected:
 	 */
 	TMap<FName, TArray<FCataclysmStatModifier>> EmpireTreeStatModifiers;
 
-	/** See `NoteHexThatSplashesBurnTicks`. The skill, its effect's tag, and the world second the effect ends at. */
-	TWeakObjectPtr<UCataclysmDebuffSkill> BurnTickHex;
-	FGameplayTag BurnTickHexTag;
-	double BurnTickHexUntil = 0.0;
+	/** See `NoteHexThatSplashesBurnTicks`. Its tag is none until one is recorded. */
+	FSplashingHex BurnTickHex;
 
 	/** One line a running self buff lays on a stat by name. The War weapon skills' W6 (issue #2972). */
 	struct FSkillBuffStatLine
@@ -8861,6 +9057,15 @@ protected:
 	/** When this character last stunned, knocked down or displaced a character, in world seconds; negative means never. */
 	float LastCrowdControlAtSeconds = -1.0f;
 
+	/** When this character last moved an enemy, in world seconds; negative means never. See `NoteEnemyMoved`. */
+	float LastEnemyMovedAtSeconds = -1.0f;
+
+	/** When the wait before the Singularity's Fervour decays last started, in world seconds; negative means never. */
+	float LastMoveDecayRestartAtSeconds = -1.0f;
+
+	/** Each enemy moved in the last second, and when a move of it pays again, in world seconds. See `NoteEnemyMoved`. */
+	TMap<TWeakObjectPtr<const AActor>, float> EnemyMovePaysAgainAtSeconds;
+
 	/**
 	 * When this character last evaded a blow, in world seconds. Issue #1815.
 	 * Negative means never, as above.
@@ -8879,6 +9084,9 @@ protected:
 
 	/** When a blow that landed last reached this character, or -1. See `SecondsSinceLandedHitTaken`. */
 	float LastLandedHitTakenAtSeconds = -1.0f;
+
+	/** See `LastToLandAHit`. Weak, so it keeps nobody. */
+	TWeakObjectPtr<AActor> LastToLandAHitOnThis;
 
 	/**
 	 * When this character's class resource last became full, in world
@@ -9038,6 +9246,20 @@ protected:
 	 */
 	TMap<int32, TWeakObjectPtr<const AActor>> EnemyStruckByUse;
 	static constexpr int32 UsesWhoseEnemyIsKept = 64;
+
+	/**
+	 * The uses that are casts of a gadget's volley, by use number, each with when it began, for `CastOfAVolley`. The old
+	 * ones go as a new one is noted, looked through once a second at most. A minute is longer than any blow that carries a
+	 * use number takes to land.
+	 */
+	struct FKeptCastOfAVolley
+	{
+		FCataclysmCastOfAVolley Which;
+		double BeganAtSeconds = 0.0;
+	};
+	TMap<int32, FKeptCastOfAVolley> CastsOfVolleys;
+	double CastsOfVolleysLookedThroughAtSeconds = 0.0;
+	static constexpr double CastsOfVolleysAreKeptSeconds = 60.0;
 
 	/** The use `CriticalByTargetInUse` is a record of, for `NoteBlowOfAUse`. 0 before the first. */
 	int32 CriticalRecordUse = 0;
@@ -9203,6 +9425,9 @@ protected:
 
 	/** Set only around a `RearHits=1` skill's hit. See `SetStrikingFromBehindByRule`. */
 	bool bStrikingFromBehindByRule = false;
+
+	/** Set only around a hit struck from another place. See `SetStrikingFrom`. */
+	TOptional<FVector> StrikingFromPlace;
 
 	/** When the last Boss tick was paid for, in world seconds; -1 for never. See `NoteBossTickPaid`. */
 	float BossTickPaidAtSeconds = -1.0f;

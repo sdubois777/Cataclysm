@@ -3,7 +3,7 @@
 "Every 5 seconds you lose 1%-2% of your maximum health for each of your skills
 that is ready to use" (D2-6, the new-code drawbacks' slice 3, 2026-12-18) is a
 pool action on `every_seconds`, scaled by `skills_ready`. The game counts the
-ready skills in one place, `UCataclysmAbilitySystemComponent::ApplyPoolAction`,
+ready skills in one place, `UCataclysmAbilitySystemComponent::ScaledByItsRow`,
 for a pool action of that scale: whether a skill is ready asks its activation
 test, which asks the character's stats, which are judged against the
 conditions, so the count cannot be one of the conditions. Everywhere else it

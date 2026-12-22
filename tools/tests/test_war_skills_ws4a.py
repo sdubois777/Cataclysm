@@ -75,7 +75,8 @@ ROWS = (
 #: The keys this slice added, and the shapes allowed to state each.
 NEW_KEYS = {
     "ArmourIgnored": {"Strike", "Projectile"},
-    "KillsBelowPercent": {"Strike"},
+    # AND A BUFF WHOSE RIDERS GO WITH EVERY BLOW since 2026-12-21: the Void Fist's Appetite.
+    "KillsBelowPercent": {"Strike", "SelfBuff"},
     "StaggerAbovePercent": {"Strike"},
     "StaggerBecomesDamage": {"SelfBuff"},
     "StaggerBecomesDamageSeconds": {"SelfBuff"},

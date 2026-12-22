@@ -310,7 +310,7 @@ def refused(made: Made, tmp_path_factory: pytest.TempPathFactory) -> tuple[str, 
             ".gitattributes": "*.bin filter=lfs -text\n",
             "game/Content/Big.bin": "version https://git-lfs.github.com/spec/v1\noid sha256:" + "0" * 64 + "\nsize 9\n"})
         write(tree.root, {ALPHA_CPP: "float Reach() { return 250.0f + 250.0f; }\n", "game/Source/Cataclysm/New.cpp": "",
-                          "game/Saved_Tests2/x": "", ".git/cpp_guard_originals.json": "{}"})
+                          ".git/cpp_guard_originals.json": "{}"})
         tree.alpha |= {"GROUPS": {"Cataclysm.AlphaReach.": 3, "Cataclysm.Nobody.": 1}, "BROUGHT": 5}
         tree.alpha["PROOFS"][0] |= {"fails": ["ItWalksFourMetresASecond"], "files": {
             "game/Source/Cataclysm/CataclysmMixed.cpp": [("one", "two")], "game/Source/None.cpp": [("a", "b")],
@@ -330,8 +330,7 @@ def refused(made: Made, tmp_path_factory: pytest.TempPathFactory) -> tuple[str, 
 
 @pytest.mark.parametrize("said", [
     "HEAD is ", f"not committed: {ALPHA_CPP}", "Unreal would compile files git does not have: game/Source/Cataclysm/New.cpp",
-    "a guard proof was interrupted", "left over from a run in several editors: Saved_Tests2",
-    "1 git LFS files are here as pointers only: game/Content/Big.bin",
+    "a guard proof was interrupted", "1 git LFS files are here as pointers only: game/Content/Big.bin",
     "alpha: at its commit Cataclysm.AlphaReach. picks 2 tests, not 3", "alpha: it adds 2 tests and removes 0, so it brings 2, not 5",
     "beta: this tree does not hold its commit " + "f" * 40, f"declared twice, and the engine keeps one of each: {GAMMA}",
     "no test of this tree has Cataclysm.Nobody. in its name", "ItWalksFourMetresASecond is not a test that runs there",
@@ -498,7 +497,7 @@ def test_a_fault_shown_in_the_first_run_is_corrected_and_the_groups_run_again(tr
 
 def test_the_whole_suite_may_run_where_the_groups_would_and_then_not_again(tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:
     """For many joined branches: one run in several editors says of every test what the groups say of their own."""
-    tree.beta["PRINTS"] = [r"MEASURED: \d+ frames"]
+    tree.beta["PRINTS"] = ["MEASURED:"]  # the start of the line, and the whole line is kept
     assert tree.ask("--check", "--whole-first") == 0
     printed = capsys.readouterr().out
     assert "Whole run, in place of the groups (3 tests, 2 filters): 6 tests. Must fail in the first run: none" in printed
@@ -532,6 +531,13 @@ def test_a_fault_the_whole_suite_shows_first_is_run_alone_after_its_correction(t
     assert "To go on after a correction: --from first-run --groups Cataclysm.Gamma.\n" in printed
     with pytest.raises(SystemExit):
         tree.window("--whole-first", "--from", "first-run", "--groups", "Cataclysm.Gamma.")
+
+    # The failed run in several editors keeps their folders, which the next such run deletes by itself.
+    write(tree.root, {"game/Saved_Tests1/Logs/One.log": ""})
+    tree.desktop.failing, tree.desktop.did = {}, []
+    assert tree.window("--from", "first-run", "--groups", "Cataclysm.Gamma.") == 0, capsys.readouterr().out
+    assert tree.desktop.did[:2] == ["unreal_build build", "first tests --no-build --prefix Cataclysm.Gamma."]
+    assert tree.ran[2:] == ["proof", "proof", "whole"]
 
 
 def fails(run: str, *tests: str, error: str = "Expected 'x' to be true."):
@@ -679,4 +685,4 @@ def test_an_error_or_an_interrupt_takes_the_breaks_out_and_gives_the_lock_back(t
 def test_the_programs_of_unreal_and_of_the_runner_are_known_by_name() -> None:
     listed = "".join(f'"{name}","1234","Console","1","1,000 K"\n' for name in (
         "UnrealEditor-Cmd.exe", "UnrealEditor.exe", "Runner.Worker.exe", "Runner.Listener.exe", "cl.exe", "claude.exe", "python.exe"))
-    assert unreal_window.unreal_in(listed) == ["Runner.Worker.exe", "UnrealEditor-Cmd.exe", "UnrealEditor.exe", "cl.exe"]
+    assert unreal_window.unreal_in(listed) == ["Runner.Worker.exe", "UnrealEditor-Cmd.exe", "UnrealEditor.exe"]

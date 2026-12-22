@@ -179,6 +179,7 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 	{
 		Saved.SkillTrapOwnRow = Minion.SkillTrapOwnRow.RowName;
 		Saved.bSkillTrapOwnRowIsALeftTrap = Minion.bSkillTrapOwnRowIsALeftTrap;
+		Saved.bSkillTrapStaysForEach = Minion.bSkillTrapStaysForEach;
 	}
 
 	for (const ACataclysmMinion::FBoltedAttack& Attack : Minion.BoltedAttacks)
@@ -214,6 +215,8 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 		Saved.HealthFromRows = Mark->HealthFromRows;
 		Saved.HealthShare = Mark->HealthShare;
 		Saved.DamageShare = Mark->DamageShare;
+		Saved.RaisedAtRarityStep = Mark->RaisedAtRarityStep;
+		Saved.ReserveSharedBetween = Mark->ReserveSharedBetween;
 	}
 	return Saved;
 }

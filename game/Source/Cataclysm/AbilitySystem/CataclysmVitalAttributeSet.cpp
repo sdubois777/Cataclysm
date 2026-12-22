@@ -737,12 +737,28 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Hit.Damage = 0.0f;
 				}
 
+				// BONE ARMOUR, the Necromancer's keystone: "A hit of more than 10% of your maximum health, counted before your
+				// defences, is taken for you by your nearest minion within 6 metres that can" (its tree's edit of 2026-12-21).
+				// AFTER INTERPOSE'S ROLL, so a hit Interpose takes, which leaves nothing here, uses no minion's turn.
+				Hit.Damage = UCataclysmNecromancerArmy::LeftAfterAMinionTakes(
+					GetOwningAbilitySystemComponent(), Interposer, Hit.Damage);
+
 				// SHARED FLESH, the Necromancer's Third Rite's second option: "Damage you take is split evenly between you
 				// and your minions." After Interpose, which takes a whole hit or none; each minion's part is sent to it
 				// and meets its own defences, and the defender keeps its own part (the Death line's finishing slice B,
 				// 2026-11-26). The hit as sent, before the defender's evasion and mitigation, as Interpose's is.
 				Hit.Damage = UCataclysmNecromancerArmy::SplitWithMinions(
 					GetOwningAbilitySystemComponent(), Interposer, Hit.Damage, Hit.bIsDamageOverTime);
+
+				// BOUND BONES, the same rite's third option, WHEN THIS CHARACTER IS SOMEBODY'S MINION: "Each hit one of your
+				// minions takes, up to that minion's maximum health, is divided among all your minions in proportion to their
+				// maximum health." The hit as sent, as the two above are; a part of such a hit is not divided again.
+				if (Data.EffectSpec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::PartOfADividedHitDataName),
+															/*WarnIfNotFound=*/false, 0.0f) <= 0.0f)
+				{
+					Hit.Damage = UCataclysmNecromancerArmy::OwnPartOfADividedHit(
+						CataclysmDefendingBody(*this), Interposer, Hit.Damage);
+				}
 			}
 
 			// AND WHETHER THE ATTACKER'S MODIFIERS SAY IT CANNOT BE DODGED. The
@@ -1946,23 +1962,36 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				const bool bEmptiedBeforeTheSaves = Guarded->IsDamageImmune()
 					|| Guarded->IsImmuneToDamageType(Hit.DamageType) || bAbsorbed || bReflected || Rod
 					|| bIgnoredByAGadget || UCataclysmEnemyModifiers::IsPhasedOut(CataclysmDefendingBody(*this));
-				// AND UNBROKEN'S SOAK, BEFORE THE SAVES, the owner's Bulwark tree edit of 2026-12-21: "15% of the
-				// damage of each hit you take is taken from your Fervour instead of your health". A HIT, NOT A TICK
-				// OR AN AURA'S PULSE, as the sentence says (the owner's ruling of 2026-12-16, hits only); not a blow
-				// emptied above, which deals nothing to take a share of. Before the
-				// saves, so a save is never spent on a blow the soak brings under the health held. The share is of
-				// the whole blow, what reached health and its overkill together, and both are worked out again from
-				// what is left.
+				// AND TWO THINGS THAT TAKE FROM ONE HIT BEFORE THE SAVES, so a save is never spent on a blow they bring
+				// under the health held. A HIT, NOT A TICK OR AN AURA'S PULSE, as both sentences say (the owner's ruling of
+				// 2026-12-16, hits only); not a blow emptied above, which deals nothing. Each measures the whole blow, what
+				// reached health and its overkill together, and both are worked out again from what is left.
 				if (!bEmptiedBeforeTheSaves && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse && GetHealth() > 0.0f
 					&& GetMaxHealth() > 0.0f)
 				{
+					const auto LeaveOfTheHit = [this, &Resolved](float Left)
+					{
+						Resolved.DealtToHealth = FMath::Min(Left, GetHealth());
+						Resolved.Overkill = FMath::Max(0.0f, Left - GetHealth());
+					};
+					// UNBREAKING'S LIMIT FIRST, the owner's Ravager tree edit of 2026-12-21: "no single hit can take more
+					// than a quarter of your maximum health. A Boss's hits are not limited." What the energy shield took is
+					// not counted: the sentence is about health.
+					const float MostShare = Hit.bFromBoss
+						? 0.0f
+						: Guarded->StatForSkill(FName(SingleHitCapPercentStat), FGameplayTagContainer(), 0.0f);
+					const float Most = GetMaxHealth() * MostShare / 100.0f;
+					if (MostShare > 0.0f && Resolved.DealtToHealth + Resolved.Overkill > Most)
+					{
+						LeaveOfTheHit(Most);
+					}
+					// THEN UNBROKEN'S SOAK, OF WHAT THE LIMIT LEFT, the owner's Bulwark tree edit of 2026-12-21: "15% of the
+					// damage of each hit you take is taken from your Fervour instead of your health".
 					const float Whole = Resolved.DealtToHealth + Resolved.Overkill;
 					const float Paid = FCataclysmWarFervour::SoakHitWithFervour(Guarded, Whole, GetMaxHealth());
 					if (Paid > 0.0f)
 					{
-						const float Left = FMath::Max(0.0f, Whole - Paid);
-						Resolved.DealtToHealth = FMath::Min(Left, GetHealth());
-						Resolved.Overkill = FMath::Max(0.0f, Left - GetHealth());
+						LeaveOfTheHit(FMath::Max(0.0f, Whole - Paid));
 					}
 				}
 				// AND A DEBUFF GIVEN FOR A THIRD OF A BIG HIT, Stigmatic, the owner's Masochist tree edit of 2026-12-21. A
@@ -2414,7 +2443,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						LeechTags,
 						// AND WHAT A HIT DEALT PAST THE LIFE THE ENEMY HAD LEFT, for Iron Will alone (the owner's Berserker
 						// tree edit, 2026-12-21). "Your hits": not a damage-over-time tick, nor an aura's pulse.
-						Hit.bIsDamageOverTime || Hit.bIsAnAurasPulse ? 0.0f : Outcome.Overkill);
+						Hit.bIsDamageOverTime || Hit.bIsAnAurasPulse ? 0.0f : Outcome.Overkill,
+						// AND THE LIFE LEECH THE ROW OF THE SKILL THAT DEALT IT STATES (the Void Fist's Rip Away, 2026-12-21),
+						// for the same blows: its hit, and no tick of what it laid.
+						Hit.bIsDamageOverTime || Hit.bIsAnAurasPulse
+							? 0.0f
+							: UCataclysmSkillEffects::LifeLeechOfTheSkill(Data.EffectSpec.GetContext()));
 				}
 				// AND A MINION'S OR A THRALL'S BLOW PAYS ITS COMMANDER'S SHARED LEECH, the same figure (the Death trees'
 				// slice C6d2, 2026-11-25). OUTSIDE THE NO-LEECH CHECK ABOVE: every minion's blow carries that tag, so
@@ -3681,7 +3715,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// splashes 20% of its damage to enemies within 3 meters" (Hex of Cinders' skill enchantment, DEM-WND-P-6,
 			// 2026-12-21). WHAT THE TICK TOOK, the energy shield's part and the temporary absorb's included: an energy
 			// shield absorbs a burn (issue #2014). THE SPLASH GRANTS NO BURN TAG, so it never reaches this line for the
-			// enemy it lands on. The hexer's skill is asked for its share now; nothing for an enemy carrying no such hex.
+			// enemy it lands on. The hexer's rows are asked for the share now; nothing for an enemy carrying no such hex.
 			if (Hit.bIsDamageOverTime && Hit.DamageOverTimeTags.HasTag(UCataclysmSkillEffects::BurnTag()))
 			{
 				UCataclysmDebuffSkill::SplashABurnTick(
@@ -3893,6 +3927,13 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 				return;
 			}
 		}
+	}
+
+	// AND GRAVE PACT: A MINION WITH A LIFESPAN DIES IN PLACE OF A PERMANENT ONE. The owner's Necromancer tree edit of
+	// 2026-12-21. HERE for Eternal Army's reason, and after it, so a minion that rule keeps costs nobody's death.
+	if (UCataclysmNecromancerArmy::AnotherDiesFor(Character))
+	{
+		return;
 	}
 
 	// PHYLACTERY: A PLAYER AT A FULL BAR IS REVIVED INSTEAD, ONCE PER DUNGEON. The Soul Collector tree's slice 8a

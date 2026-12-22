@@ -509,6 +509,14 @@ public:
 	 */
 	TSharedPtr<FCataclysmOneCastsSweeps> OneCastsSweeps;
 
+	/**
+	 * The record this zone shares with the patches of every cast of one gadget's volley, or none (`FCataclysmVolley`,
+	 * 2026-12-21). Asked IN PLACE OF `OneCastsSweeps`: whatever a patch of its own cast damaged is in it too. It keeps
+	 * nothing from merging and spares nothing under "only 1 persistent AOE", as `OneCastsSweeps` does: patches of two
+	 * casts are two areas, whoever cast them.
+	 */
+	TSharedPtr<FCataclysmOneCastsSweeps> ItsVolleysSweeps;
+
 	/** How many times it has swept. Read by tests; there is nothing else to see. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
 	int32 TicksElapsed = 0;
@@ -693,6 +701,10 @@ public:
 	 * displacement is not moved, nor one above the health ceiling its owner's drawback sets on crowd control; crowd
 	 * control resistance slows the draw by its share. It staggers nobody and raises no crowd control event, because it
 	 * would raise one every frame.
+	 *
+	 * IT DOES COUNT AS MOVING EACH ENEMY IT DRAWS, one already at the centre included, for the Singularity's tree, which
+	 * pays at most once a second for each (`UCataclysmSkillEffects::NoteEnemyMoved`, 2026-12-21). The number answered
+	 * here is still how many it really moved.
 	 */
 	int32 PullStep(float StepSeconds);
 

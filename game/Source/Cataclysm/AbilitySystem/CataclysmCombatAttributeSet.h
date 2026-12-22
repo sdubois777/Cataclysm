@@ -744,13 +744,13 @@ public:
 	 * Above zero, nothing may lower this character's movement speed. Issue
 	 * #1515.
 	 *
-	 * TWO NODES GRANT IT AND THEY DIFFER ONLY IN THEIR ROW'S CONDITION.
+	 * THREE NODES GRANT IT AND THEY DIFFER ONLY IN THEIR ROW'S CONDITION.
 	 * `Ravager_keystone_d_kA` Relentless grants it always: "Your Movement Speed
 	 * cannot be reduced by any effect." `Ravager_keystone_spine_003`
-	 * Unstoppable grants the same stat while an enemy is within four metres,
-	 * which is the clause about being slowed in "You cannot be stunned,
-	 * slowed, knocked back or knocked down while an enemy is within 4 metres
-	 * of you."
+	 * Unstoppable grants the same stat while an enemy is within four metres:
+	 * "While an enemy is within 4 metres of you, nothing lowers your Movement
+	 * Speed and no crowd control can be applied to you." `Ravager_keystone_a_kB`
+	 * Nothing Moves You grants it at 50 or more Fervour, in the same words.
 	 *
 	 * IT DROPS THE REDUCING MODIFIERS RATHER THAN FLOORING THE ANSWER, and the
 	 * difference is not academic. A character with a node worth +20% standing
@@ -759,41 +759,15 @@ public:
 	 * along with the reduction they are supposed to ignore.
 	 *
 	 * READ THROUGH THE STAT PIPELINE AND NEVER OFF THIS ATTRIBUTE, because
-	 * Unstoppable's row carries a condition and a conditioned row is never
+	 * two of the three rows carry a condition and a conditioned row is never
 	 * folded into a gameplay attribute. Reading the attribute would report the
-	 * base for ever and that clause would silently do nothing -- the defect
+	 * base for ever and those clauses would silently do nothing -- the defect
 	 * fixed for evasion in #1784, the regeneration rates in #1038 and crowd
 	 * control resistance in #1515.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Defence", ReplicatedUsing = OnRep_MovementSpeedReductionSuppressed)
 	FGameplayAttributeData MovementSpeedReductionSuppressed;
 	ATTRIBUTE_ACCESSORS(UCataclysmCombatAttributeSet, MovementSpeedReductionSuppressed)
-
-	/**
-	 * Above zero, a crowd control effect on this character ends when the
-	 * enemy that applied it dies. Issue #1515.
-	 *
-	 * ONE NODE GRANTS IT. `Ravager_keystone_a_kB` Nothing Moves You: "Crowd
-	 * control effects on you last half as long, and one ends entirely when you
-	 * kill the enemy that applied it." Its first clause is a separate row
-	 * granting fifty crowd control resistance; this is the second.
-	 *
-	 * NAMED FOR CROWD CONTROL RATHER THAN DEBUFFS, AND THAT IS A CORRECTION.
-	 * It was going to be `debuffs_end_when_their_applier_dies`, which
-	 * overclaims: a Debuff-kind status effect is not what this ends. Crowd
-	 * control in this game is a stun and displacement, displacement is
-	 * instantaneous and has nothing to end, so a STUN is what it reaches
-	 * today -- and the name still holds if displacement ever gains a duration.
-	 *
-	 * IT DOES NOT TOUCH THE RE-STUN WINDOW. `ApplyStun` also applies a
-	 * StunImmune tag for five seconds. That is the target's PROTECTION rather
-	 * than a crowd control effect on them, and removing it would leave the
-	 * character re-stunnable sooner than before -- the opposite of what the
-	 * node promises.
-	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Defence", ReplicatedUsing = OnRep_CrowdControlEndsWhenItsApplierDies)
-	FGameplayAttributeData CrowdControlEndsWhenItsApplierDies;
-	ATTRIBUTE_ACCESSORS(UCataclysmCombatAttributeSet, CrowdControlEndsWhenItsApplierDies)
 
 	/**
 	 * What share of an incoming hit this character actually takes, in percent.
@@ -1197,7 +1171,6 @@ protected:
 	UFUNCTION() void OnRep_ArmorPenetrationSuppressed(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_MeleeEvasionSuppressed(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_MovementSpeedReductionSuppressed(const FGameplayAttributeData& OldValue);
-	UFUNCTION() void OnRep_CrowdControlEndsWhenItsApplierDies(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_DamageTaken(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_DamageOverTimeTaken(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_DebuffDamageSuppressed(const FGameplayAttributeData& OldValue);

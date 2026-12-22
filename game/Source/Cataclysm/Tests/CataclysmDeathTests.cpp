@@ -1498,6 +1498,9 @@ bool FCataclysmDeathClosesEveryEventWindow::RunTest(const FString&)
 			 &FSystem::SecondsSinceMeleeHitTaken},
 			{TEXT("crowd control applied"), &FSystem::NoteCrowdControlApplied,
 			 &FSystem::SecondsSinceCrowdControlApplied},
+			// THE SINGULARITY'S WAIT BEFORE ITS DECAY (2026-12-21), restarted by a move of an enemy and by a hit on a Boss.
+			{TEXT("the wait before the Singularity's decay"), &FSystem::NoteMoveDecayRestarted,
+			 &FSystem::SecondsSinceMoveDecayRestarted},
 		};
 
 		// OPENED ON THE CORPSE, for the reason the test above gives.
@@ -1506,6 +1509,8 @@ bool FCataclysmDeathClosesEveryEventWindow::RunTest(const FString&)
 		// until slice C3a) and a spend of Fervour (slice C3a, 2026-11-25).
 		System->NoteOwnKill(/*GraceSeconds=*/4.0f);
 		System->NoteFervourSpent(/*Amount=*/10.0f);
+		// AND A MOVE OF AN ENEMY, which takes the enemy: the Singularity's tree (2026-12-21).
+		System->NoteEnemyMoved(Killer);
 		for (const FWindow& Window : Windows)
 		{
 			(System->*Window.Open)();
@@ -1516,6 +1521,7 @@ bool FCataclysmDeathClosesEveryEventWindow::RunTest(const FString&)
 		TestTrue(TEXT("a kill counts as recent"), System->SecondsSinceOwnKill() >= 0.0f);
 		TestTrue(TEXT("and holds the decay after it"), System->KillDecayIsHeld());
 		TestTrue(TEXT("a spend of Fervour counts as recent"), System->SecondsSinceFervourSpent() >= 0.0f);
+		TestTrue(TEXT("a move of an enemy counts as recent"), System->SecondsSinceEnemyMoved() >= 0.0f);
 		for (const FWindow& Window : Windows)
 		{
 			TestTrue(FString::Printf(TEXT("before the respawn, %s counts as recent"),
@@ -1530,6 +1536,7 @@ bool FCataclysmDeathClosesEveryEventWindow::RunTest(const FString&)
 		TestTrue(TEXT("after it, no kill counts as recent"), System->SecondsSinceOwnKill() < 0.0f);
 		TestFalse(TEXT("and the decay after a kill is no longer held"), System->KillDecayIsHeld());
 		TestTrue(TEXT("after it, no spend of Fervour counts as recent"), System->SecondsSinceFervourSpent() < 0.0f);
+		TestTrue(TEXT("after it, no move of an enemy counts as recent"), System->SecondsSinceEnemyMoved() < 0.0f);
 		for (const FWindow& Window : Windows)
 		{
 			TestTrue(FString::Printf(TEXT("after the respawn, %s no longer counts"),

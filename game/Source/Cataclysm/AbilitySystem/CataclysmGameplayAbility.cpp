@@ -14,6 +14,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 // A cost paid from health is refused when it would take the last of it at once, and part of it may be owed instead.
 #include "AbilitySystem/CataclysmHealthDebt.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 // For the flag saying this character pays with health where others pay with
@@ -486,7 +487,12 @@ float UCataclysmGameplayAbility::FervourCostFor(
 		const float Less = Cataclysm->StatForSkill(FName(UltimateFervourCostReductionStat), SkillTagsForStats(), 0.0f);
 		Cost = FMath::Max(0.0f, Cost - FMath::Max(0.0f, Less));
 	}
-	return Cost;
+
+	// AND NOTHING AT ALL FOR A SKILL THAT RAISES PERMANENT MINIONS WHEN TOO MUCH OF THE POOL IS RESERVED TO PAY FOR IT,
+	// for a character with Reforged (the owner's Necromancer tree edit, 2026-12-21). Last, so the cost it judges is the
+	// one that would be paid.
+	return UCataclysmNecromancerArmy::CostsNoFervourForWantOfRoom(AbilitySystem->GetAvatarActor(), this, Cost) ? 0.0f
+																											   : Cost;
 }
 
 float UCataclysmGameplayAbility::ManaReservationFor(const UAbilitySystemComponent* AbilitySystem) const

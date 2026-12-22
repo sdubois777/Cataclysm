@@ -32,7 +32,8 @@
  * The Necromancer's ranks of the dead (the Death trees' slice C6d1, 2026-11-25, as ruled): rows that hold while some
  * of the character's own minions stand within reach, Ringed in Bone's immunity to slows read where every slow check
  * reads it, a minion's landed blow announced to its summoner as `minion_hit`, Grave Cold's damage against an enemy
- * carrying Necrosis, Hasty Dead's walk and Grave Pact's damage taken.
+ * carrying Necrosis, Hasty Dead's walk, and what a summoner's `minion_damage_taken` leaves of a blow on its minions:
+ * Grave Pact's row until the tree edit of 2026-12-21, Called to Heel's since.
  */
 
 namespace CataclysmMinionRanksTest
@@ -164,12 +165,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRanksRingedInBoneTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Ringed in Bone, as ruled: "While five or more of your minions are within 6 metres of you, you cannot be stunned,
- * slowed or knocked back." Its two rows by hand, as the sheet writes them: `crowd_control_resistance` flat 100 and
- * `immune_to_slow` flat 1, each under `minions_in_reach_at_least` 5 within 6 metres. A player at 5 m a second, held a
- * 15% slow, with four Imps within 3 metres and a fifth at 8: slowed to 4.25, not immune, no resistance. A fifth within
- * reach: immune through `UCataclysmSkillTemplate::IsImmuneTo`, the slow dropped and the walk 5 again, 100 resistance.
- * A 15% haste beside it is kept, 5.75. One Imp gone: four again, and the slow is back beside the haste, 4.8875.
+ * Ringed in Bone's first half: "While five or more of your minions are within 6 metres of you, nothing lowers your Movement
+ * Speed except using a skill". Its row by hand, as the sheet writes it: `immune_to_slow` flat 1 under
+ * `minions_in_reach_at_least` 5 within 6 metres. A player at 5 m a second, held a 15% slow, with four Imps within 3
+ * metres and a fifth at 8: slowed to 4.25 and not immune. A fifth within reach: immune through
+ * `UCataclysmSkillTemplate::IsImmuneTo`, the slow dropped and the walk 5 again. A 15% haste beside it is kept, 5.75. One
+ * Imp gone: four again, and the slow is back beside the haste, 4.8875. The second half, "no crowd control can be applied
+ * to you", is measured by `Cataclysm.NecromancerTreeEdit.RingedInBoneStopsEveryCrowdControlWithFiveMinionsNear`.
  */
 bool FCataclysmMinionRanksRingedInBoneTest::RunTest(const FString&)
 {
@@ -200,8 +202,6 @@ bool FCataclysmMinionRanksRingedInBoneTest::RunTest(const FString&)
 	Character->OnRep_PlayerState();
 
 	TMap<FName, FCataclysmStatInputs> Lines;
-	Lines.FindOrAdd(FName(TEXT("crowd_control_resistance"))).Modifiers = {
-		MinionsWithinSix(ECataclysmStatBucket::Flat, 100.0f, 5.0f)};
 	Lines.FindOrAdd(FName(TEXT("immune_to_slow"))).Modifiers = {MinionsWithinSix(ECataclysmStatBucket::Flat, 1.0f, 5.0f)};
 	AbilitySystem->SetStatInputs(MoveTemp(Lines));
 
@@ -209,10 +209,6 @@ bool FCataclysmMinionRanksRingedInBoneTest::RunTest(const FString&)
 	{
 		Character->RefreshMovementSpeed();
 		return Character->GetCharacterMovement()->MaxWalkSpeed / 100.0f;
-	};
-	auto Resistance = [AbilitySystem]()
-	{
-		return AbilitySystem->StatForSkill(FName(TEXT("crowd_control_resistance")), FGameplayTagContainer(), 0.0f);
 	};
 
 	// FOUR WITHIN 3 METRES, AT THE CORNERS OF A SQUARE, AND A FIFTH AT 8: four count and the fifth does not.
@@ -240,7 +236,6 @@ bool FCataclysmMinionRanksRingedInBoneTest::RunTest(const FString&)
 	AbilitySystem->HoldAuraShare(ECataclysmAuraShareKind::MovementReduced, Character, 15.0f, 60.0f);
 	const float FourSlowed = Walk();
 	const bool bFourImmune = UCataclysmSkillTemplate::IsImmuneTo(Character, TEXT("Slow"));
-	const float FourResistance = Resistance();
 
 	ACataclysmMinion* Fifth = SpawnImp(Character, FVector(2.0f * M, 2.0f * M, 0));
 	if (!TestNotNull(TEXT("set-up: a fifth Imp within reach"), Fifth))
@@ -249,7 +244,7 @@ bool FCataclysmMinionRanksRingedInBoneTest::RunTest(const FString&)
 	}
 	const float FiveSlowed = Walk();
 	const bool bFiveImmune = UCataclysmSkillTemplate::IsImmuneTo(Character, TEXT("Slow"));
-	const float FiveResistance = Resistance();
+	const bool bFiveImmuneToStun = UCataclysmSkillTemplate::IsImmuneTo(Character, TEXT("Stun"));
 	AbilitySystem->HoldAuraShare(ECataclysmAuraShareKind::MovementRaised, PlayerState, 15.0f, 60.0f);
 	const float FiveSlowedAndFaster = Walk();
 
@@ -257,24 +252,20 @@ bool FCataclysmMinionRanksRingedInBoneTest::RunTest(const FString&)
 	const float FourAgainSlowedAndFaster = Walk();
 	const bool bFourAgainImmune = UCataclysmSkillTemplate::IsImmuneTo(Character, TEXT("Slow"));
 
-	AddInfo(FString::Printf(TEXT("RINGED IN BONE: %.4f unslowed; four within reach %.4f slowed, immune %s, resistance "
-								 "%.1f; five %.4f slowed, immune %s, resistance %.1f, %.4f with a haste; four again "
-								 "%.4f, immune %s (metres a second)"),
-							Unslowed, FourSlowed, bFourImmune ? TEXT("yes") : TEXT("no"), FourResistance, FiveSlowed,
-							bFiveImmune ? TEXT("yes") : TEXT("no"), FiveResistance, FiveSlowedAndFaster,
-							FourAgainSlowedAndFaster, bFourAgainImmune ? TEXT("yes") : TEXT("no")));
+	AddInfo(FString::Printf(TEXT("RINGED IN BONE: %.4f unslowed; four within reach %.4f slowed, immune %s; five %.4f "
+								 "slowed, immune %s, %.4f with a haste; four again %.4f, immune %s (metres a second)"),
+							Unslowed, FourSlowed, bFourImmune ? TEXT("yes") : TEXT("no"), FiveSlowed,
+							bFiveImmune ? TEXT("yes") : TEXT("no"), FiveSlowedAndFaster, FourAgainSlowedAndFaster,
+							bFourAgainImmune ? TEXT("yes") : TEXT("no")));
 	TestEqual(TEXT("set-up: the player walks at 5"), Unslowed, 5.0f, 0.01f);
 	TestEqual(TEXT("CONTROL: with four within reach the slow applies, 4.25"), FourSlowed, 4.25f, 0.01f);
 	TestFalse(TEXT("CONTROL: and the player is not immune to a slow"), bFourImmune);
-	TestEqual(TEXT("CONTROL: nor resists crowd control"), FourResistance, 0.0f, 0.001f);
 	TestTrue(TEXT("with five within 6 metres the player is immune to a slow"), bFiveImmune);
 	TestEqual(TEXT("so the slow is dropped and the walk is 5"), FiveSlowed, 5.0f, 0.01f);
-	TestEqual(TEXT("and crowd control resistance is 100"), FiveResistance, 100.0f, 0.001f);
 	TestEqual(TEXT("and a haste held beside it is kept, 5.75"), FiveSlowedAndFaster, 5.75f, 0.01f);
 	TestFalse(TEXT("one Imp gone, four again: not immune"), bFourAgainImmune);
 	TestEqual(TEXT("and the slow is back beside the haste, 5 x 1.15 x 0.85"), FourAgainSlowedAndFaster, 4.8875f, 0.01f);
-	TestFalse(TEXT("CONTROL: immunity to slows is not immunity to stuns"),
-			  UCataclysmSkillTemplate::IsImmuneTo(Character, TEXT("Stun")));
+	TestFalse(TEXT("CONTROL: immunity to slows is not immunity to stuns"), bFiveImmuneToStun);
 	return true;
 }
 
@@ -506,16 +497,16 @@ bool FCataclysmMinionRanksHastyDeadTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRanksGravePactTest,
-	"Cataclysm.MinionRanks.GravePactMakesTheSummonersMinionsTakeThirtyPercentLess",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRanksDamageTakenTest,
+	"Cataclysm.MinionRanks.ASummonersRowMakesItsMinionsTakeThirtyPercentLess",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Grave Pact: `minion_damage_taken` 30 less, read where a blow's damage taken is multiplied. The same enemy strikes
+ * A row of `minion_damage_taken`, 30 less, read where a blow's damage taken is multiplied. The same enemy strikes
  * the same Imp twice through `UCataclysmSkillEffects::ApplyHit`, without and with the row: the second costs 0.7 of
  * the first. The enemy cannot critically strike, and a blow the Imp evades is struck again.
  */
-bool FCataclysmMinionRanksGravePactTest::RunTest(const FString&)
+bool FCataclysmMinionRanksDamageTakenTest::RunTest(const FString&)
 {
 	using namespace CataclysmMinionRanksTest;
 
@@ -563,7 +554,7 @@ bool FCataclysmMinionRanksGravePactTest::RunTest(const FString&)
 	Summoner.AbilitySystem->SetStatInputs(MoveTemp(Lines));
 	const float With = LandedLoss();
 
-	AddInfo(FString::Printf(TEXT("GRAVE PACT: the Imp lost %.3f without the row, %.3f with it"), Without, With));
+	AddInfo(FString::Printf(TEXT("MINION DAMAGE TAKEN: the Imp lost %.3f without the row, %.3f with it"), Without, With));
 	if (!TestTrue(TEXT("set-up: the blow hurt the Imp"), Without > 0.0f))
 	{
 		return false;
@@ -596,12 +587,13 @@ bool FCataclysmMinionRanksRealRowsTest::RunTest(const FString&)
 	const FExpected Expected[] = {
 		{TEXT("Necromancer_basic_spine_005"), TEXT("max_health"), TEXT("increased"), 1.0f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_basic_spine_005"), TEXT("armor"), TEXT("increased"), 1.0f, TEXT("minions_in_reach_at_least"), 3.0f},
-		{TEXT("Necromancer_basic_gr_a0"), TEXT("damage_reduction"), TEXT("increased"), 1.0f, TEXT("minions_in_reach_at_least"), 5.0f},
+		{TEXT("Necromancer_basic_gr_a0"), TEXT("damage_reduction"), TEXT("flat"), 1.0f, TEXT("minions_in_reach_at_least"), 5.0f},
+		{TEXT("Necromancer_keystone_gr_kC"), TEXT("immune_to_crowd_control"), TEXT("flat"), 1.0f, TEXT("minions_in_reach_at_least"), 5.0f},
 		{TEXT("Necromancer_keystone_gr_kC"), TEXT("immune_to_slow"), TEXT("flat"), 1.0f, TEXT("minions_in_reach_at_least"), 5.0f},
 		{TEXT("Necromancer_keystone_spine_002"), TEXT("minion_damage"), TEXT("more"), 15.0f, TEXT("target_carries_necrosis"), 0.0f},
 		{TEXT("Necromancer_basic_ch_b0"), TEXT("minion_attack_speed"), TEXT("increased"), 2.0f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_basic_ch_b0"), TEXT("minion_movement_speed"), TEXT("increased"), 2.0f, TEXT(""), 0.0f},
-		{TEXT("Necromancer_keystone_lg_kC"), TEXT("minion_damage_taken"), TEXT("more"), -30.0f, TEXT(""), 0.0f},
+		{TEXT("Necromancer_keystone_lg_kC"), TEXT("another_minion_dies_for_a_permanent_one_restoring_percent"), TEXT("flat"), 30.0f, TEXT(""), 0.0f},
 		// COLD HANDS AND GRAVE COLD lay Necrosis through the minion's own chance since 2026-12-06 (the owner: "oh, yeah
 		// those should be moved to minion chance"), no longer an `apply_status` row on `minion_hit`.
 		{TEXT("Necromancer_basic_spine_004"), TEXT("minion_necrosis_chance"), TEXT("flat"), 4.0f, TEXT(""), 0.0f},

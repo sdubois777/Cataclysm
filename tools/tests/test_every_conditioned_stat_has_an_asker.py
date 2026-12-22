@@ -145,9 +145,13 @@ def test_the_three_probe_tables_can_be_read_and_are_three_tables():
     # `hit_share_taken_from_fervour` (Unbroken). 53 SINCE THE OWNER'S BERSERKER TREE EDIT (the same day):
     # `every_blow_is_critical` (Vital Strikes) and `attacks_counted_at_full_fervour` (Unstoppable). 54 THE SAME DAY:
     # `fervour_decay_per_second`, for the enchantment "Your Fervour does not decay out of combat".
-    # STILL 54 SINCE THE OWNER'S MASOCHIST TREE EDIT (2026-12-21): `nova_damage_of_missing_health` left the code, which no
+    # 55 SINCE THE OWNER'S RAVAGER TREE EDIT (the same day): `single_hit_cap_percent_of_maximum_health` (Unbreaking).
+    # 58 SINCE THE SINGULARITY'S TREE (the same day): `fervour_per_enemy_moved` (Greater Mass),
+    # `fervour_move_decay_per_second`, for that same enchantment, and `fervour_decay_out_of_combat_per_second`, for
+    # Reaper's Due.
+    # STILL 58 WITH THE OWNER'S MASOCHIST TREE EDIT (the same day): `nova_damage_of_missing_health` left the code, which no
     # row stated, and `fervour_held_counts_twice_up_to` (Low Life) came.
-    assert sizes["ConditionedProbes"] == 54, sizes
+    assert sizes["ConditionedProbes"] == 58, sizes
     assert sizes["ScaledProbes"] >= 20, sizes
     assert sizes["Probes"] >= 40, sizes
     assert len({frozenset(names) for names in names_in.values()}) == 3, sizes

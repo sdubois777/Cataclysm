@@ -53,10 +53,11 @@ namespace
 	 * summoner's own minions asks this first -- a skill's (`Detonates=1` or Lit Fuse, through `Detonate`), Made Room's
 	 * release, Living Bombs' contact and Mass Grave's spread -- so the Abomination and the Bone Colossus are exempt from
 	 * all of them in this one place (the coordinating session's ruling of 2026-11-26 at the bundle's assembly).
+	 * AND NONE WHOSE BLAST IS GOING ON: it goes off once (`ACataclysmMinion::bGoingOff`).
 	 */
 	bool MayDetonate(const ACataclysmMinion* Minion)
 	{
-		return IsValid(Minion) && !Minion->IsActorBeingDestroyed() && !Minion->bIsMachine
+		return IsValid(Minion) && !Minion->IsActorBeingDestroyed() && !Minion->bIsMachine && !Minion->bGoingOff
 			&& !UCataclysmSkillEffects::IsDead(Minion) && !UCataclysmBoneGiants::IsAGiant(Minion);
 	}
 }
@@ -134,7 +135,7 @@ TArray<ACataclysmMinion*> UCataclysmDetonation::RaisedMinionsAround(const AActor
 }
 
 bool UCataclysmDetonation::Detonate(ACataclysmMinion* Minion, UCataclysmSkillTemplate* SetOffBy, float SharePercent,
-									bool bMaySpread)
+									bool bMaySpread, FCataclysmStruckOnce* Together)
 {
 	if (!MayDetonate(Minion) || SharePercent <= 0.0f)
 	{
@@ -173,8 +174,8 @@ bool UCataclysmDetonation::Detonate(ACataclysmMinion* Minion, UCataclysmSkillTem
 		Told->NoteMinionDied(Minion, Tags);
 	}
 
-	// THE BLAST. With a skill, the detonation's figure at this share; with none, the minion's own explosion.
-	const float Figure = Minion->ExplodeSetOffBy(Skill, SharePercent / 100.0f);
+	// THE BLAST. With a skill, the detonation's figure at this share; with none, the minion's own explosion at it.
+	const float Figure = Minion->ExplodeSetOffBy(Skill, SharePercent / 100.0f, Together);
 	++DetonationsMade;
 
 	if (IsValid(Summoner) && Told)
@@ -191,7 +192,8 @@ bool UCataclysmDetonation::Detonate(ACataclysmMinion* Minion, UCataclysmSkillTem
 
 		// LINGERING ROT: ground where it went off, for its seconds, dealing its share of the detonation's figure each
 		// second (`ACataclysmGroundZone::TickSeconds` is one), as the skill that set it off: the same radius, credited to
-		// the skill. ONLY A DETONATION WITH A FIGURE: the minion's own explosion, with no skill, leaves none.
+		// the skill. A minion no skill raised leaves its own explosion's share, credited to nothing, since 2026-12-21.
+		// ONLY A DETONATION WITH A FIGURE: one with no blast radius deals nothing and leaves none.
 		const float RotSeconds = SummonerStat(Summoner, RotSecondsStat, Tags);
 		const float RotPercent = SummonerStat(Summoner, RotPercentStat, Tags);
 		if (RotSeconds > 0.0f && RotPercent > 0.0f && Figure > 0.0f && RadiusCm > 0.0f)
@@ -221,7 +223,7 @@ bool UCataclysmDetonation::Detonate(ACataclysmMinion* Minion, UCataclysmSkillTem
 	// AND THE RING, EACH AT MASS GRAVE'S SHARE OF THE WHOLE DETONATION, as the same skill's hit.
 	for (const TWeakObjectPtr<ACataclysmMinion>& Each : Ring)
 	{
-		Detonate(Each.Get(), Skill, SpreadPercent, /*bMaySpread=*/false);
+		Detonate(Each.Get(), Skill, SpreadPercent, /*bMaySpread=*/false, Together);
 	}
 	return true;
 }
@@ -240,14 +242,15 @@ void UCataclysmDetonation::NoteDetonation(AActor* Character, const FGameplayTagC
 					   /*EventTarget=*/nullptr);
 }
 
-bool UCataclysmDetonation::DetonateOnRelease(ACataclysmMinion* Minion)
+bool UCataclysmDetonation::DetonateOnRelease(ACataclysmMinion* Minion, FCataclysmStruckOnce* Together)
 {
 	if (!MayDetonate(Minion) || SummonerStat(Minion->Summoner.Get(), DetonatesWhenReleasedStat, Minion->TypeTags) <= 0.0f)
 	{
 		return false;
 	}
-	// "WITH THE RADIUS AND DAMAGE OF THE SKILL THAT RAISED IT": no skill named, so `Detonate` takes the raising skill.
-	return Detonate(Minion, /*SetOffBy=*/nullptr);
+	// "WITH THE RADIUS AND DAMAGE OF THE SUMMON SKILL THAT RAISED IT, OR FOR THREE TIMES ITS OWN HIT IF NO SUMMON SKILL
+	// DID": no skill named, so `Detonate` takes the raising skill, or the minion's own explosion.
+	return Detonate(Minion, /*SetOffBy=*/nullptr, /*SharePercent=*/100.0f, /*bMaySpread=*/true, Together);
 }
 
 bool UCataclysmDetonation::RipenAtLifespanEnd(ACataclysmMinion* Minion)

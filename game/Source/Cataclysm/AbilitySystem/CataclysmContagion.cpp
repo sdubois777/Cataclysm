@@ -9,6 +9,8 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 // For the effect table lookup and the two functions that apply a lasting effect.
 #include "AbilitySystem/CataclysmSkillEffects.h"
+// For Hex of Cinders, whose copy splashes burn ticks as the one it was copied from does.
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 // For finding the enemies standing in the radius, and for the ability system of
 // an actor.
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -401,6 +403,8 @@ int32 UCataclysmContagion::SpreadOnDeath(AActor* Dying, AActor* Killer,
 		if (SpreadOne(Killer, Receiving, Tag, 0.0f))
 		{
 			++Passed;
+			// AND A HEX WHOSE BURN TICKS SPLASH GOES ON SPLASHING THEM FROM ITS NEW HOLDER (DEM-WND-P-6, ruled 2026-12-21).
+			UCataclysmDebuffSkill::CarryTheSplashTo(Dying, Receiving, Tag);
 		}
 	}
 

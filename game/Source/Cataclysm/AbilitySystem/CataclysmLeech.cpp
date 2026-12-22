@@ -148,8 +148,29 @@ void UCataclysmLeech::NoteMinionHit(UAbilitySystemComponent* Dealer, float Damag
 	}
 }
 
+namespace
+{
+	/**
+	 * What multiplies this character's life leech for one hit: its increases and its more multipliers, or nought when a
+	 * row removes its life leech. One for a character with no row on it. For the leech that is not the character's own
+	 * stat: Iron Will's share of overkill, and what a skill's row states.
+	 */
+	float WhatMultipliesLifeLeech(const UCataclysmAbilitySystemComponent& Leecher, const FGameplayTagContainer& SkillTags)
+	{
+		FCataclysmStatBreakdown LifeLeech;
+		if (!Leecher.StatBreakdownForSkill(FName(TEXT("life_leech")), SkillTags, LifeLeech))
+		{
+			return 1.0f;
+		}
+		return LifeLeech.RemovedCount > 0
+			? 0.0f
+			: FMath::Max(0.0f, 1.0f + LifeLeech.SumOfIncreases / 100.0f) * LifeLeech.MoreMultiplier;
+	}
+}
+
 void UCataclysmLeech::NoteHit(UAbilitySystemComponent* Attacker,
-							  float DamageTaken, const FGameplayTagContainer& SkillTags, float Overkill)
+							  float DamageTaken, const FGameplayTagContainer& SkillTags, float Overkill,
+							  float SkillsOwnPercent)
 {
 	if (DamageTaken <= 0.0f)
 	{
@@ -204,9 +225,13 @@ void UCataclysmLeech::NoteHit(UAbilitySystemComponent* Attacker,
 		return Cataclysm->StatForSkill(FName(Stat), SkillTags, FromAttribute);
 	};
 
+	// AND THE LIFE LEECH THE SKILL'S OWN ROW STATES, beside the character's (the Void Fist's Rip Away, 2026-12-21).
+	const float OfTheSkill =
+		SkillsOwnPercent > 0.0f ? SkillsOwnPercent * WhatMultipliesLifeLeech(*Cataclysm, SkillTags) : 0.0f;
+
 	const FSource Sources[] = {
 		{ECataclysmLeechPool::Health,
-		 Asked(TEXT("life_leech"), Vitals->GetLifeLeech())},
+		 Asked(TEXT("life_leech"), Vitals->GetLifeLeech()) + OfTheSkill},
 		{ECataclysmLeechPool::Mana,
 		 Asked(TEXT("mana_leech"), Vitals->GetManaLeech())},
 		{ECataclysmLeechPool::EnergyShield,
@@ -239,15 +264,7 @@ void UCataclysmLeech::NoteHit(UAbilitySystemComponent* Attacker,
 		Overkill > 0.0f ? Cataclysm->StatForSkill(FName(OverkillLeechedStat), SkillTags, 0.0f) : 0.0f;
 	if (OverkillShare > 0.0f)
 	{
-		float Multiplier = 1.0f;
-		FCataclysmStatBreakdown LifeLeech;
-		if (Cataclysm->StatBreakdownForSkill(FName(TEXT("life_leech")), SkillTags, LifeLeech))
-		{
-			Multiplier = LifeLeech.RemovedCount > 0
-				? 0.0f
-				: FMath::Max(0.0f, 1.0f + LifeLeech.SumOfIncreases / 100.0f) * LifeLeech.MoreMultiplier;
-		}
-		const float Amount = AmountFrom(Overkill, OverkillShare * Multiplier);
+		const float Amount = AmountFrom(Overkill, OverkillShare * WhatMultipliesLifeLeech(*Cataclysm, SkillTags));
 		if (Amount > 0.0f)
 		{
 			FCataclysmLeechPayment FromOverkill;

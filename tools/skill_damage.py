@@ -146,7 +146,10 @@ NO_DAMAGE_VALUE: dict[str, str] = {
     "Duration": "part of the spread", "Interval": "part of the spread",
     "StrikesAgainAfter": "part of the spread, as a second hit",
     "PullsToLandingPoint": "read with ForcedMovement", "PullsAtDelayStart": "read with ForcedMovement",
+    "PullsToStart": "read with ForcedMovement", "PullsNeighboursWithin": "read with ForcedMovement",
     "GroundPullSpeed": "moves enemies; the ground's damage is read with GroundPercent (judgement)",
+    "LifeLeech": "health for its user, not damage (judgement)",
+    "PullsToFarthest": "read with ForcedMovement",
     "Range": "reach, not damage", "Speed": "travel, not damage",
     "Returns": "the return is how the weapon comes back; it is not counted as a hit (judgement)",
     "PlacesTrap": "how it is delivered", "ArmingSeconds": "how it is delivered", "TriggerRadius": "how it is delivered",
@@ -367,6 +370,13 @@ def terms(row: Row, cooldown: float, status: dict[str, dict[str, str]]) -> Terms
         average = sum(sc.number(params, "IncreasedDamagePer") / 100.0 * k for k in range(targets)) / targets
         t.c *= (1.0 + REFERENCE_INCREASED + average) / (1.0 + REFERENCE_INCREASED)
         why.append("more per bounce")
+    if source == "Pierced":
+        # A SHOT THAT STRIKES EACH ENEMY HARDER THAN THE ONE BEFORE: Lance of Nothing, 2026-12-21. The spread counts
+        # the enemy first struck and `PIERCE_COUNTED_AT_MOST` more, so the average is over those: five enemies at 20%
+        # each take 1.4 times what the first takes.
+        struck = int(1 + min(sc.number(params, "Pierce"), sc.PIERCE_COUNTED_AT_MOST))
+        t.c *= sum(1.0 + sc.number(params, "MoreDamagePer") / 100.0 * k for k in range(struck)) / struck
+        why.append("more per enemy passed")
     if source == "Fervour":
         bonus = 1.0 + sc.number(params, "MoreDamagePer") / 100.0 * FERVOUR_HELD
         t.c *= min(bonus, ratio) if ratio else bonus

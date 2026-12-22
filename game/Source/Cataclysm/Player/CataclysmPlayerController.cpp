@@ -462,7 +462,9 @@ bool ACataclysmPlayerController::PawnCannotWalk() const
 	// skill may be holding them still. The Greatsword's Backswing is "you cannot
 	// move while holding" and its The Whole Weight "you cannot move, act or be
 	// healed", so while either is drawn back the character stands where it is.
-	// Issue #1141.
+	// Issue #1141. UNLESS A ROW LETS IT WALK, which `HoldStopsWalking` asks:
+	// Backswing's skill enchantment, "You can walk at 30% speed while holding
+	// Backswing" (DEM-GS-H-2, 2026-12-21).
 	//
 	// THE THIRD AND THE FOURTH BELONG TOGETHER, though one is a skill moving the
 	// player and the other a skill rooting them. Both are things the player
@@ -519,7 +521,7 @@ bool ACataclysmPlayerController::PawnCannotWalk() const
 	return IsPawnStunned() || IsPawnPinned()
 		|| UCataclysmMovementSkill::IsBeingWalkedByASkill(GetPawn())
 		|| UCataclysmMovementSkill::IsSinking(GetPawn())
-		|| UCataclysmStrikeSkill::IsHoldingASwing(GetPawn())
+		|| UCataclysmStrikeSkill::HoldStopsWalking(GetPawn())
 		|| UCataclysmProjectileSkill::IsHoldingACast(GetPawn())
 		|| UCataclysmSkillEffects::CannotWalkByARow(GetPawn());
 }
@@ -1357,11 +1359,13 @@ void ACataclysmPlayerController::Input_AbilitySlotPressed(FGameplayTag SlotTag)
 	// STUN CHECK. Ruled 2026-10-16 (S7): placing is free and nothing refuses it,
 	// a stun included; only the gadget's cast can be refused. A slot that is not
 	// converted answers false and goes on below as before.
-	// AND THE POINT UNDER THE CURSOR GOES WITH IT, where every gadget moves when there is no room for another (V5g, G1).
+	// AND THE POINT UNDER THE CURSOR GOES WITH IT, where every gadget moves when there is no room for another (V5g, G1),
+	// and which says whether the key's gadget or trap is put down at a minion (Gathering Dark, 2026-12-21).
+	FVector Aim;
+	const FVector* const AimAt = AimPointUnderCursor(Aim) ? &Aim : nullptr;
 	if (UCataclysmAbilitySystemComponent* Placing = GetCataclysmAbilitySystem())
 	{
-		FVector Aim;
-		if (Placing->PressOfASkillGadgetSlot(SlotTag, AimPointUnderCursor(Aim) ? &Aim : nullptr))
+		if (Placing->PressOfASkillGadgetSlot(SlotTag, AimAt))
 		{
 			return;
 		}
@@ -1376,7 +1380,7 @@ void ACataclysmPlayerController::Input_AbilitySlotPressed(FGameplayTag SlotTag)
 
 	if (UCataclysmAbilitySystemComponent* ASC = GetCataclysmAbilitySystem())
 	{
-		ASC->AbilityInputTagPressed(SlotTag);
+		ASC->AbilityInputTagPressed(SlotTag, AimAt);
 	}
 }
 

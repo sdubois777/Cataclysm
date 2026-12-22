@@ -328,6 +328,15 @@ public:
 	static bool CarriesPoisonLaidBy(const AActor* Carrier, const AActor* Applier);
 
 	/**
+	 * Whether `Carrier` carries a Necrosis whose effect names `Applier` as its instigator, whichever skill of theirs laid
+	 * it; and the ending of every such Necrosis, true when there was one. For Soul Lash's skill enchantment, which tears it
+	 * out of one enemy and lays another (DTH-WHP-H-7, 2026-12-21). WHAT IT HAD STILL TO DEAL IS NOT DEALT. What it denied is
+	 * paid, as whenever a Necrosis ends (issue #920): the healing it kept from its carrier, over the 5 seconds after.
+	 */
+	static bool CarriesNecrosisLaidBy(const AActor* Carrier, const AActor* Applier);
+	static bool EndNecrosisLaidBy(AActor* Carrier, const AActor* Applier);
+
+	/**
 	 * The damage `Applier`'s Bleeds on `Carrier` have left to deal, held to what a Bleed's movement still allows
 	 * (`UCataclysmSkillEffects::RemainingDamageOverTime`). Blood Debt's figure, the Death trees' slice C4c2 (2026-11-25).
 	 */
@@ -624,29 +633,33 @@ public:
 	static int32 PassCrippleAndWeakenOnDeath(AActor* Dying);
 
 	/**
-	 * Ground Down's radius in metres and its share of both speeds, the
-	 * `Ravager_capstone_100` option 1 stats its row will carry. Issue #1515:
-	 * "Enemies within 4 metres of you have 15% reduced Movement Speed and 15%
-	 * reduced Attack Speed." Both above zero means the option is held.
+	 * Ground Down, `Ravager_capstone_100` option 1. Issue #1515, and since the
+	 * owner's Ravager tree edit of 2026-12-21: "Each second an enemy stays within
+	 * 4 metres of you, it moves and attacks 3% slower, up to 30%. It recovers when
+	 * it leaves." Its radius in metres, what each second adds, and the most. All
+	 * three above zero means the option is held.
 	 */
 	static const TCHAR* GroundDownMetresStat;
-	static const TCHAR* GroundDownPercentStat;
+	static const TCHAR* GroundDownPercentPerSecondStat;
+	static const TCHAR* GroundDownMostPercentStat;
 
-	/** How many steps a creature stays slowed after it was last within the
+	/** How many steps a creature counts as near after it was last within the
 	 *  radius: three, so one missed step cannot make it flicker, which is the
 	 *  Succubus's Dominion rule. 0.75 s at the regeneration step. */
 	static constexpr int32 GroundDownHeldSteps = 3;
 
 	/**
-	 * Slow, for `GroundDownHeldSteps` steps, every creature within `Character`'s
-	 * Ground Down radius. Issue #1515.
+	 * Tell every creature within `Character`'s Ground Down radius that it is near,
+	 * for `GroundDownHeldSteps` steps. Issue #1515. The creature counts how long it
+	 * has stayed and works out its own slow: `ACataclysmEnemyCharacter::
+	 * NoteNearGroundDown`.
 	 *
 	 * CREATURES ONLY. The search returns hostile actors, which excludes the
 	 * player's minions, thralls and a second player unless something has
 	 * Maddened them, and a hostile actor that is not a creature has no speed
 	 * multiplier, so each is cast.
 	 *
-	 * @return how many creatures were slowed, zero for every character without
+	 * @return how many creatures were near, zero for every character without
 	 *         the option
 	 */
 	static int32 GroundDownStep(AActor* Character, float StepSeconds);
@@ -659,7 +672,9 @@ public:
 	 * THE SAME STAT GIVES THE FERVOUR CLAUSE, "Your Fervour does not decay while
 	 * any enemy is held this way": every hostile within the radius is held, so
 	 * `UCataclysmFervour::DecayStep` reads this as a no-decay radius at least
-	 * this wide. Ruled 2026-09-25.
+	 * this wide. Ruled 2026-09-25. The Death and War classes' decays ask it too,
+	 * through `UCataclysmFervour::NowhereToRunHoldsAnEnemyNear`, since the
+	 * owner's Ravager tree edit of 2026-12-21.
 	 */
 	static const TCHAR* NowhereToRunMetresStat;
 

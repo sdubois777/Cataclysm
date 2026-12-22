@@ -26,6 +26,9 @@ CSV = REPO_ROOT / "game" / "Data" / "WeaponSkills.csv"
 KEPT_COOLDOWNS = {"Cold Blood": 10.0, "Grave Muster": 10.0, "Hemlock": 10.0, "Death Grip": 10.0,
                   "Carrion Crows": 10.0}
 KEPT_BEFORE_HEAVY = {**KEPT_COOLDOWNS, "Mercy Stroke": 4.0}
+#: The skill whose mana and cooldown the owner's accepted list states above the method's figures (2026-12-21): the method
+#: does not count the health Rip Away gives back. Its mana and its seconds.
+STATED_ABOVE_THE_METHOD = {"Rip Away": (15.0, 1.5)}
 #: Each weapon type's base attacks per second, which turn a Heavy's Use Time into seconds.
 RATES = skill_costs.weapon_attacks_per_second()
 
@@ -50,7 +53,7 @@ def method_price(row: dict[str, str]) -> skill_costs.Price:
 
 def test_every_named_skill_outside_the_aura_slot_states_its_own_cost_and_cooldown():
     rows = named_rows()
-    assert len(rows) == 200, "the ruling's 190 and the Void's ten; a new skill must state its own figures too"
+    assert len(rows) == 220, "the ruling's 190 and the Void's thirty; a new skill must state its own figures too"
     unstated = [row["SkillName"] for row in rows if float(row["ManaCost"]) < 0.0 or float(row["Cooldown"]) < 0.0]
     assert unstated == [], "these still take their slot's figure, which the ruling of 2026-12-03 ended"
 
@@ -71,18 +74,18 @@ def test_every_heavy_and_only_a_heavy_has_no_cooldown():
     none = {row["SkillName"] for row in named_rows() if float(row["Cooldown"]) == 0.0}
     heavies = {row["SkillName"] for row in named_rows() if row["Slot"] == "Heavy"}
     assert none == heavies
-    assert len(heavies) == 40
+    assert len(heavies) == 44
     assert {"Gut Wire", "Impaler"} <= heavies
 
 
-def test_every_figure_is_the_methods_but_the_five_ruled_cooldowns():
+def test_every_figure_is_the_methods_but_the_five_ruled_cooldowns_and_the_one_accepted_above_it():
     wrong = []
     for row in named_rows():
         price = method_price(row)
         name = row["SkillName"]
-        cooldown = KEPT_COOLDOWNS.get(name, price.cooldown)
-        if float(row["ManaCost"]) != price.mana or float(row["Cooldown"]) != cooldown:
-            wrong.append((name, row["ManaCost"], row["Cooldown"], price.mana, cooldown))
+        mana, cooldown = STATED_ABOVE_THE_METHOD.get(name, (price.mana, KEPT_COOLDOWNS.get(name, price.cooldown)))
+        if float(row["ManaCost"]) != mana or float(row["Cooldown"]) != cooldown:
+            wrong.append((name, row["ManaCost"], row["Cooldown"], mana, cooldown))
     assert wrong == [], "the CSV and the method disagree; rerun tools/reapply_skill_costs_workbook.py"
 
 
@@ -92,6 +95,15 @@ def test_the_five_ruled_cooldowns_are_kept_and_differ_from_the_method():
             if row["SkillName"] in KEPT_COOLDOWNS}
     assert {name: cooldown for name, (cooldown, _) in held.items()} == KEPT_COOLDOWNS
     assert all(cooldown != method for cooldown, method in held.values())
+
+
+def test_the_skill_accepted_above_the_method_is_above_it_in_both_figures():
+    # THE CONTROL of the exception: were the method to reach its figures, the exception would prove nothing.
+    above = {row["SkillName"]: method_price(row) for row in named_rows() if row["SkillName"] in STATED_ABOVE_THE_METHOD}
+    assert above.keys() == STATED_ABOVE_THE_METHOD.keys()
+    for name, price in above.items():
+        mana, cooldown = STATED_ABOVE_THE_METHOD[name]
+        assert price.mana < mana and price.cooldown < cooldown, name
 
 
 @pytest.mark.parametrize(("name", "rule", "mana", "cooldown"), [
@@ -121,6 +133,9 @@ def test_the_five_ruled_cooldowns_are_kept_and_differ_from_the_method():
     ("Pyroclasm", "ultimate", 273, 36.4),     # 57.14% x 7 x 2 (3.5 m) + 300% x 2 + half its ground
     ("Annihilator", "ultimate", 262, 35.0),
     ("Bladestorm", "ultimate", 112, 15.0),
+    # NINE LASHES PRICED AS ONE HIT (`PRICED_AS_ONE_HIT`, the owner, 2026-12-21): 400% x 2.5 (8 m) x 1.25 (it drags what
+    # it hits) is V 1,250, so 150 x 1,250 / 800 = 234.4 mana and 20 x 1,250 / 800 = 31.25 s.
+    ("Many Arms", "ultimate", 234, 31.3),
     # THE ROWS SIX UNREAL TESTS READ AS THEIR EXPECTED FIGURE, pinned here as literals so a wrong figure in the row is
     # caught (the coordinating session, 2026-12-03): the skill gadget and Tyrant ten-piece tests hold the Demonic Whip,
     # and the Corrupted Stalker test the Demonic Greataxe, whose Ultimate, Pyroclasm, is above.
@@ -189,7 +204,8 @@ def test_the_committed_workbook_holds_the_edit(workbook_script, tmp_path):
 
     writes, kept = workbook_script.plan(openpyxl.load_workbook(workbook(tmp_path)))
     assert writes == []
-    assert {(item.name, item.value) for item in kept} == set(KEPT_BEFORE_HEAVY.items())
+    above = {(name, figure) for name, figures in STATED_ABOVE_THE_METHOD.items() for figure in figures}
+    assert {(item.name, item.value) for item in kept} == set(KEPT_BEFORE_HEAVY.items()) | above
 
 
 def test_the_script_fills_an_empty_cell_keeps_a_stated_one_and_refuses_text(workbook_script, tmp_path):
@@ -217,6 +233,28 @@ def test_the_script_fills_an_empty_cell_keeps_a_stated_one_and_refuses_text(work
     book.save(copy)
     with pytest.raises(workbook_script.ApplyError, match="not a number"):
         workbook_script.apply(copy)
+
+
+def test_many_arms_alone_costs_what_one_hit_of_the_slots_damage_over_its_reach_costs():
+    """The owner's ruling of 2026-12-21, for an Ultimate that strikes many times and keeps its user from attacking."""
+    assert skill_costs.PRICED_AS_ONE_HIT == {"Many Arms"}
+    slots = skill_costs.slot_damage_percents()
+    [row] = [row for row in named_rows() if row["SkillName"] == "Many Arms"]
+    once = skill_costs.price("Any", "Ultimate", "Strike", 400.0, "Radius=8; Angle=360; ForcedMovement=Pull", slots)
+    assert method_price(row) == once
+    # THE CONTROL: with each lash counted, as in every other row, it stands at the method's limits.
+    lashes = skill_costs.price("Any", row["Slot"], row["Shape"], float(row["DamagePercent"]), row["ShapeParams"], slots)
+    assert (lashes.value, lashes.mana, lashes.cooldown) == (9 * 200.0 * 2.5 * 1.25, 300, 40.0)
+
+
+def test_many_arms_deals_450_percent_for_every_second_and_its_sentence_counts_its_lashes():
+    """The same ruling's damage, and its text: "9 times in 4 seconds"."""
+    [row] = [row for row in named_rows() if row["SkillName"] == "Many Arms"]
+    params = skill_costs.shape_params(row["ShapeParams"])
+    seconds, interval = float(params["Duration"]), float(params["Interval"])
+    lashes = 1 + int(seconds / interval)
+    assert lashes * float(row["DamagePercent"]) == 450.0 * seconds
+    assert f" {lashes} times in {seconds:g} seconds," in row["SkillDescription"]
 
 
 def test_a_spin_counts_the_swing_at_the_press_and_a_pulse_does_not():

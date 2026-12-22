@@ -98,7 +98,7 @@ def test_the_written_check_reports_a_row_one_off_its_figure(heavy, csv_by_name):
 def test_the_batch_is_every_heavy_strike_and_projectile(heavy, rows):
     expected = {row.name for row in rows if row.slot == "Heavy" and row.shape in ("Strike", "Projectile")}
     assert set(heavy) == expected
-    assert len(heavy) == 40
+    assert len(heavy) == 44
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -219,6 +219,15 @@ def test_a_setup_or_a_cost_to_its_user_raises_the_figure(added):
 def test_a_wider_reach_lowers_the_figure_and_a_single_target_raises_it():
     assert raw_figure("Radius=5; Angle=180") < raw_figure(BASE) < raw_figure(f"{BASE}; MaxTargets=1")
     assert raw_figure("Range=14; Radius=1; Pierce=2") < raw_figure("Range=14; Radius=1")
+
+
+def test_more_damage_for_each_enemy_a_shot_ran_through_lowers_the_figure():
+    """The Void Spear's Lance of Nothing. THE CONTROL: the same growth on a shot that stops at its first enemy."""
+    through = "Range=14; Radius=1; Speed=2600; Pierce=99"
+    grows = "MoreDamagePer=20; ScalingSource=Pierced"
+    assert raw_figure(f"{through}; {grows}") < raw_figure(through)
+    stops = "Range=14; Radius=1; Speed=2600"
+    assert raw_figure(f"{stops}; {grows}") == raw_figure(stops)
 
 
 def test_a_feature_that_adds_value_is_counted_even_on_a_single_target():

@@ -614,34 +614,20 @@ CATACLYSM_TEST(FCataclysmEveryClassStatDrivesAnAttribute,
 			  "the attacker where a blow is assembled")},
 
 		// Issue #1515. Whether anything may lower this character's movement
-		// speed. TWO KEYSTONES ARE ITS SOURCE, which no other entry in this
-		// list has: the Ravager's Relentless grants it always and the third
-		// clause of the Ravager's Unstoppable grants it while an enemy is
-		// within four metres. They differ only in their row's condition, so
-		// they share one stat.
+		// speed. THREE KEYSTONES ARE ITS SOURCE, which no other entry in this
+		// list has: the Ravager's Relentless grants it always, its Unstoppable
+		// while an enemy is within four metres and its Nothing Moves You at 50
+		// or more Fervour. They differ only in their row's condition, so they
+		// share one stat.
 		//
-		// THE CONDITIONED ONE IS WHY IT IS READ THROUGH THE PIPELINE. A
+		// THE CONDITIONED ONES ARE WHY IT IS READ THROUGH THE PIPELINE. A
 		// conditioned row is never folded into the attribute, so a read off
-		// the attribute would report zero for ever and the Unstoppable clause
+		// the attribute would report zero for ever and those two clauses
 		// would silently do nothing.
 		{TEXT("movement_speed_reduction_suppressed"),
-		 TEXT("the Ravager's Relentless keystone and the slow clause of its "
-			  "Unstoppable keystone, as a flat flag read where the player's "
-			  "movement speed resolves")},
-
-		// Issue #1515. Whether a stun on this character ends outright when the
-		// character kills the enemy that applied it. Zero for every class, and
-		// the second clause of the Ravager's Nothing Moves You is its only
-		// source.
-		//
-		// A STAT OF ITS OWN RATHER THAN THE NODE'S OTHER ONE, and that is
-		// measured rather than preferred. The obvious gate is crowd control
-		// resistance, which the node's FIRST clause grants -- but ten data rows
-		// grant that stat, including two class lines, so reusing it would hand
-		// this clause to two whole classes and anyone wearing one affix.
-		{TEXT("crowd_control_ends_when_its_applier_dies"),
-		 TEXT("the applier-death clause of the Ravager's Nothing Moves You "
-			  "keystone, as a flat flag read when a death is announced")},
+		 TEXT("the Ravager's Relentless keystone and the movement clauses of its "
+			  "Unstoppable and Nothing Moves You keystones, as a flat flag read "
+			  "where the player's movement speed resolves")},
 
 		// Issue #1039. Whether damage over time deals this character nothing at
 		// all. Zero for every class, and the Masochist's Vessel Unbroken

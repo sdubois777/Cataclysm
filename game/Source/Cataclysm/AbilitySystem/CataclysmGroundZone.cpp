@@ -442,30 +442,31 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 		FVector Toward = Middle - Stands;
 		Toward.Z = 0.0;
 		const float Away = static_cast<float>(Toward.Size());
+		if (AnotherPullIsNearer(Stands) || UCataclysmSkillEffects::RefusesToBeMoved(Source, Enemy))
+		{
+			continue;
+		}
+
 		// WITHIN A CENTIMETRE IS AT THE CENTRE, or rounding would have it moved and noted as moved on every frame.
-		if (Away <= 1.0f || AnotherPullIsNearer(Stands)
-			|| UCataclysmSkillEffects::CrowdControlRefusedByHealthCeiling(Source, Enemy)
-			|| UCataclysmSkillTemplate::IsImmuneTo(Enemy, TEXT("Displacement")))
+		if (Away > 1.0f)
 		{
-			continue;
+			// THE STEP IS SHORTENED BY RESISTANCE AND THEN HELD TO THE GAP, so a resisting enemy is drawn more slowly and
+			// nobody is drawn past the centre and out of the far side.
+			const float Step = FMath::Min(Away, UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(
+													Enemy, EnemyPullPerSecond * StepSeconds));
+			UCataclysmMovement::MoveWithoutSticking(Enemy, Toward / Away * Step);
+
+			// AND A HELD CREATURE'S OWN STEPS ARE MEASURED FROM WHERE IT NOW STANDS, as after every other displacement.
+			if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy))
+			{
+				Creature->NoteDisplaced();
+			}
+			++Moved;
 		}
 
-		// THE STEP IS SHORTENED BY RESISTANCE AND THEN HELD TO THE GAP, so a resisting enemy is drawn more slowly and
-		// nobody is drawn past the centre and out of the far side.
-		const float Step = FMath::Min(Away, UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(
-												Enemy, EnemyPullPerSecond * StepSeconds));
-		if (Step <= 0.0f)
-		{
-			continue;
-		}
-		UCataclysmMovement::MoveWithoutSticking(Enemy, Toward / Away * Step);
-
-		// AND A HELD CREATURE'S OWN STEPS ARE MEASURED FROM WHERE IT NOW STANDS, as after every other displacement.
-		if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy))
-		{
-			Creature->NoteDisplaced();
-		}
-		++Moved;
+		// AND THE OWNER MOVED IT, at the centre too, where the draw goes on: "steady pulls included", the Singularity's
+		// tree (2026-12-21). Every frame, which pays at most once a second for each enemy.
+		UCataclysmSkillEffects::NoteEnemyMoved(Source, Enemy);
 	}
 	return Moved;
 }
@@ -687,8 +688,10 @@ void ACataclysmGroundZone::Sweep()
 		// as an attack that did nothing.
 		// AND A PATCH OF ONE CAST, OF WHICH SEVERAL MAY COVER ONE ENEMY, ASKS ITS CAST. Earthquake's star (WAR-HAM-H-1),
 		// K2, accepted 2026-12-10: once a second between them. Every other zone has no record and asks nothing.
+		// OR THE WHOLE VOLLEY ITS CAST WAS ONE OF, a gadget's (2026-12-21). See `ItsVolleysSweeps`.
+		FCataclysmOneCastsSweeps* const Shared = ItsVolleysSweeps.IsValid() ? ItsVolleysSweeps.Get() : OneCastsSweeps.Get();
 		if (bDamage && bDamages && (!Hazard || Hazard->MayBurn(BurnsOnceASecondAs, Target, Now))
-			&& (!OneCastsSweeps.IsValid() || OneCastsSweeps->MayDamage(Target, Now)))
+			&& (!Shared || Shared->MayDamage(Target, Now)))
 		{
 			// THE FIRST SWEEP MAY DEAL ITS OWN FIGURE. Issue #1686. `TicksElapsed`
 			// is still nought during it, because it moves after the sweep.

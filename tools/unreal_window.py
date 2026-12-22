@@ -62,7 +62,7 @@ WHAT ELSE A BRANCH MAY NEED:
 |---|---|
 | `COPY_FIRST` | Folders git ignores, copied into the tree before the build: `[{"from": "C:/...", "to": "game/Content/APack", "without": ["Maps"]}]`. One that is there already is left alone |
 | a step's `"delete_first": [paths]` | Files to delete before the step runs, for a generator that leaves alone what is there |
-| `PRINTS` | Patterns of lines in the groups' log to print and to keep: what a test measured |
+| `PRINTS` | Patterns of lines in the groups' log to print and to keep, from where the pattern begins: what a test measured |
 | `AFTERWARDS` | Commands to run when the whole run has passed and the window still has Unreal, to take pictures for example. One that fails is reported, and the window has passed all the same |
 
 `run` and `AFTERWARDS` hold one command, or several as a list of lists. They may use `{log}`, the first run's log, `{commit}`,
@@ -111,9 +111,10 @@ MOST_PROOFS = 3
 STAGES = ("steps", "step-2", "step-3", "step-4", "step-5", "step-6", "first-run", "second-run", "proofs", "round-B", "round-C",
           "whole")
 
-#: What must not run beside a window. The continuous integration runner compiles with the same engine.
+#: What must not run beside a window. The continuous integration runner compiles with the same engine. NOT THE COMPILER: a
+#: session may have it read C++ without a build, and the tool's own build waits for another session's.
 UNREAL_PROGRAM = re.compile(r"(Runner\.Worker|UnrealEditor|UnrealEditor-Cmd|UnrealBuildTool|ShaderCompileWorker|UbaHost|"
-                            r"UbaAgent|cl)\.exe$", re.IGNORECASE)
+                            r"UbaAgent)\.exe$", re.IGNORECASE)
 
 #: The lines of the `tests` command that a report quotes.
 QUOTED = re.compile(r"^(?:Process \d|Tests: |Group |Test saves: |MCP server: |Declared: |FAILED|.*memory is free)")
@@ -641,8 +642,6 @@ def problems_of_the_tree(commit: str) -> list[str]:
     if unreal_build.recovery_file().exists():
         found.append(f"a guard proof was interrupted: {unreal_build.recovery_file()} is still there. "
                      "`python tools/unreal_build.py restore-proof` writes the files back")
-    if left := sorted(one.name for one in unreal_build.GAME_DIR.glob("Saved_Tests*")):
-        found.append(f"left over from a run in several editors: {', '.join(left)}")
     if pointers := pointer_files():
         found.append(f"{len(pointers)} git LFS files are here as pointers only: {', '.join(pointers[:5])}. "
                      "`git lfs pull` gets them")
@@ -959,8 +958,8 @@ class Window:
             if not filters or not line.startswith(("Group ", "Declared: ")):
                 self.say(line[:700])
         patterns = [re.compile(one) for registration in self.plan.registrations for one in registration.prints if run != "whole"]
-        printed = sorted({found[0] for line in log_text.splitlines() for one in patterns if (found := one.search(line))}
-                         if patterns else ())
+        printed = sorted({line[found.start():] for line in log_text.splitlines() for one in patterns
+                          if (found := one.search(line))} if patterns else ())
         for line in printed:
             self.say("  " + line[:600])
 

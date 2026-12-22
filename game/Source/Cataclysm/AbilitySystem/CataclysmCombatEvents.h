@@ -197,6 +197,12 @@ struct CATACLYSM_API FCataclysmHitNotice
 	bool bExtraStrike = false;
 
 	/**
+	 * Whether the blow is a minion's strike at an enemy its summoner hit (Strength in Numbers, 2026-12-21). It fires on-hit
+	 * effects as any hit does and sets off no more such strikes. See `FCataclysmHitDelivery::bIsAStrikeWithTheSummoner`.
+	 */
+	bool bStrikeWithTheSummoner = false;
+
+	/**
 	 * Whether the blow is a wearer's share of what another blow did to an ally beside it, and not a blow its attacker
 	 * struck at the target. Ruled 2026-10-15. See `FCataclysmHitDelivery::bIsAShareOfDamageDoneToAnAlly`. The
 	 * attacker and the kill credit are those of the ally's blow; the player's on-hit rows read this and act on none of
@@ -365,6 +371,13 @@ struct CATACLYSM_API FCataclysmDeathNotice
 	 * Fervour reads it through the kill handler's mark. The Death trees' slice C4d1 (2026-11-25).
 	 */
 	bool bByAnExecute = false;
+
+	/**
+	 * Whether the killing blow was a minion's detonation: a hit of the killer's own skill, struck from where a minion of
+	 * its went off (`FCataclysmHitDelivery::bIsAMinionsDetonation`). `Killer` is the skill's character then, so nothing
+	 * else here says that a minion made the kill. Read by `UCataclysmCombatEvents::IsAKillByAFollowerOf`. 2026-12-21.
+	 */
+	bool bByAMinionsDetonation = false;
 };
 
 /**
@@ -478,6 +491,9 @@ struct CATACLYSM_API FCataclysmLastBlow
 
 	/** Whether it was a blow returned for a blow taken (a Thorns of Glass strike-back among them). The same line. */
 	bool bRetaliation = false;
+
+	/** Whether it was a minion's detonation, handed to the death notice as `bByAMinionsDetonation`. 2026-12-21. */
+	bool bAMinionsDetonation = false;
 
 	bool IsOnRecord() const { return WorldSeconds >= 0.0; }
 };
@@ -625,6 +641,16 @@ public:
 	 * holds the list of who asks.
 	 */
 	static bool IsACountedFollowersBlow(const AActor* Attacker, const AActor* DealtBy);
+
+	/**
+	 * Whether something that fights for `Commander` made this kill: a minion, a machine, a thrall or a thrall's own
+	 * creature, whether or not Conduit credits its blows to the character; and a minion's detonation, which is a hit of the
+	 * character's own skill struck from the minion's body.
+	 *
+	 * THE COUNTERPART OF `Notice.Killer == Commander`, which a follower's kill answers only under Conduit and a detonation
+	 * always does. For "an enemy dies to one of your minions" (the Necromancer's starting node, 2026-12-21).
+	 */
+	static bool IsAKillByAFollowerOf(const AActor* Commander, const FCataclysmDeathNotice& Notice);
 
 	/**
 	 * The delivery tags a follower's blow is matched by, for the commander's rows and stat lookups only: `Type.AOE`

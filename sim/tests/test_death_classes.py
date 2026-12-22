@@ -119,12 +119,10 @@ INCREASED_BY_THE_TREE = {
         "area_of_effect": ("Gathered Weight", "increased Area of Effect"),
         "class_resource": ("Deep Urn", "increased maximum Fervour"),
     },
+    # DAMAGE REDUCTION, CROWD CONTROL RESISTANCE AND HEALTH REGENERATION LEFT THIS LIST ON 2026-12-21, with the owner's edit
+    # of the tree: Shielding Ranks, Steadfast Among Them and Bone Knit give points of them now, which need no base.
     "Necromancer": {
         "armor": ("Gravekeeper's Hide", "increased Armor"),
-        "damage_reduction": ("Shielding Ranks", "increased Damage Reduction"),
-        "crowd_control_resistance": ("Steadfast Among Them",
-                                     "increased Crowd Control Resistance"),
-        "health_regen": ("Bone Knit", "increased Health Regeneration"),
         "max_health": ("Carapace", "increased Maximum Health"),
         "class_resource": ("Wider Grave", "increased maximum Fervour"),
     },
