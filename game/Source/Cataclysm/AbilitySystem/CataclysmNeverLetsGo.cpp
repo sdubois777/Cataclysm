@@ -82,7 +82,9 @@ int32 UCataclysmNeverLetsGo::Step(AActor* Character, const FVector& Velocity, fl
 		{
 			Creature->NoteDisplaced();
 		}
-		UCataclysmSkillEffects::NoteEnemyMoved(Character, Enemy);
+		// AS A STEP OF A STEADY PULL, which the Singularity's nodes pay for by the second. IT TAKES THE ENEMY ALONG, so
+		// Inversion does not turn it round (`FCataclysmPullRules::bCarriedAlong` says the same of a skill's drag).
+		UCataclysmSkillEffects::NoteSteadyMove(Character, Enemy, /*bPush=*/false, /*bAgainstAWallOrAnEnemy=*/false);
 		++Dragged;
 	}
 	return Dragged;
