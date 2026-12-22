@@ -27,6 +27,7 @@
 #include "AbilitySystem/CataclysmDelayedDamage.h"
 #include "AbilitySystem/CataclysmDoublesDamage.h"
 #include "AbilitySystem/CataclysmEating.h"
+#include "AbilitySystem/CataclysmMawPrey.h"
 // For the share of a blow on an ally that each wearer beside it takes. Ruled 2026-10-15.
 #include "AbilitySystem/CataclysmAllyDamageShare.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
@@ -1994,9 +1995,21 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// AND A CHARACTER DEATH'S SPECTRAL SHIFT HAS OUT OF EXISTENCE, any wearer since issue #2899 (a player one
 				// Wearer of the Dead lent it): "becoming immune to damage", emptied here, BEFORE THE SAVES BELOW, so no
 				// save is spent on a blow that deals nothing. A creature's is emptied again further down with the Reaper's.
-				const bool bEmptiedBeforeTheSaves = Guarded->IsDamageImmune()
+				bool bEmptiedBeforeTheSaves = Guarded->IsDamageImmune()
 					|| Guarded->IsImmuneToDamageType(Hit.DamageType) || bAbsorbed || bReflected || Rod
 					|| bIgnoredByAGadget || UCataclysmEnemyModifiers::IsPhasedOut(CataclysmDefendingBody(*this));
+				// AND TWO OF THE MAW'S, WHICH TURN A WHOLE HIT ASIDE (2026-12-22): it eats who struck it, or the hit destroys a
+				// meal. LAST, so neither acts on a hit that something above has stopped, and before everything that takes a part of
+				// one. A HIT, NOT A TICK OR AN AURA'S PULSE.
+				if (!bEmptiedBeforeTheSaves && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse && !Resolved.bEvaded
+					&& Hit.Damage > 0.0f && GetHealth() > 0.0f && !UCataclysmSkillEffects::IsStampedNotAHit(Data.EffectSpec))
+				{
+					bEmptiedBeforeTheSaves = UCataclysmMawPrey::TurnsTheHitAside(
+						Guarded, RodAttacker,
+						Resolved.DealtToHealth + Resolved.Overkill + Resolved.AbsorbedByShield + Resolved.AbsorbedByMana
+							+ Resolved.AbsorbedByTemporary,
+						GetMaxHealth());
+				}
 				// AND TWO THINGS THAT TAKE FROM ONE HIT BEFORE THE SAVES, so a save is never spent on a blow they bring
 				// under the health held. A HIT, NOT A TICK OR AN AURA'S PULSE, as both sentences say (the owner's ruling of
 				// 2026-12-16, hits only); not a blow emptied above, which deals nothing. Each measures the whole blow, what

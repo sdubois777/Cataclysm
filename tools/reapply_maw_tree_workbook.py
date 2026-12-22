@@ -5,10 +5,10 @@
     python tools/reapply_maw_tree_workbook.py --workbook <copy.xlsx> --no-generate
 
 THE OWNER APPROVED THE TREE ON 2026-12-22. Its sentences are in `docs/The_Maw_Class_Tree_Final.json` and
-`docs/DECISIONS.md` has the record. TWO OF ITS FOUR STEPS ARE HERE: eating and Fervour, the limit, hunger and the class's
-stats, and then the belly with everything that fills, counts, digests or spits it. A node of a later step has no row and does
-nothing yet;
-`tools/tests/test_maw_tree_workbook_script.py` lists them.
+`docs/DECISIONS.md` has the record. THREE OF ITS FOUR STEPS ARE HERE: eating and Fervour, the limit, hunger and the class's
+stats; then the belly with everything that fills, counts, digests or spits it; then the other keystones and choices. So every
+line of the tree has a row. The fourth step, eating pieces of gear, is not part of the tree's lines but of two nodes' sentences
+and is not built yet.
 
 AND ONE CHOICE OF ANOTHER CLASS. The Soul Collector's Reaper's Edge says "those kills give double Fervour", and since a
 character can hold both classes the Fervour of an enemy eaten is Fervour of that kill too. Its row was on `fervour_per_kill`
@@ -119,7 +119,24 @@ TREE: tuple[Node, ...] = (
     Node(MAW + "keystone_a_kA", "Second Helping",
          (R(LIMIT, "flat", 2, scale=base.OWN, step=1, cap=5, event=EATEN, stack_seconds=3),)),
 
-    # ---- the choices that are about meals
+    # ---- the other keystones (step 3), in the order of their numbers on the page
+    Node(MAW + "keystone_spine_003", "Long Tongue", (R("pulled_enemies_are_eaten_seconds", "flat", 1),)),
+    Node(MAW + "keystone_a_kB", "Carrion", (R("eats_the_dead_within_metres", "flat", 5),)),
+    Node(MAW + "keystone_a_kC", "Five Courses", (R("enemies_eaten_per_skills_ready", "flat", 5),)),
+    Node(MAW + "keystone_b_kC", "Iron Stomach", (R("eating_removes_oldest_debuff_seconds", "flat", 5),)),
+    Node(MAW + "keystone_c_kA", "Bite Through", (R("boss_health_percent_per_bite", "flat", 5),)),
+    Node(MAW + "keystone_c_kB", "Gnaw", (R("gnaw_percent_of_maximum_health", "flat", 3),)),
+    Node(MAW + "keystone_c_kC", "They Watched", (R("eating_an_elite_holds_others_seconds", "flat", 2),)),
+    Node(MAW + "keystone_d_kA", "Jaws First", (R("eats_where_a_move_ends_within_metres", "flat", 3),)),
+    Node(MAW + "keystone_d_kB", "Lean",
+         (R("walks_through_enemies", "flat", 1, **EMPTY), R("movement_speed_reduction_suppressed", "flat", 1, **EMPTY))),
+    Node(MAW + "keystone_d_kC", "Eat the Hand", (R("eats_who_hits_within_metres", "flat", 3),)),
+
+    # ---- the choices, those about meals and those of step 3
+    Node(MAW + "capstone_50", "Something in the Way", (R("meal_stops_a_large_hit_every_seconds", "flat", 4),), option=1),
+    Node(MAW + "capstone_50", "Mouth in the Ground", (R("area_skills_open_mouths_seconds", "flat", 2),), option=2),
+    Node(MAW + "capstone_100", "Bite Off More", (R("full_fervour_bite_weapon_damage", "flat", 1000),), option=2),
+    Node(MAW + "capstone_100", "Swallowed Pain", (R("hit_damage_swallowed_percent", "flat", 50),), option=3),
     Node(MAW + "capstone_25", "Drawn Breath", (R("prey_drawn_metres_per_second", "flat", 0.5, **EACH_MEAL),), option=1),
     Node(MAW + "capstone_25", "Spit It Out", (R("weapon_damage_of_a_meal_spat_by_heavy", "flat", 150),), option=2),
     Node(MAW + "capstone_25", "First Bite", (R("eating_reach_on_an_empty_belly_metres", "flat", 12),), option=3),

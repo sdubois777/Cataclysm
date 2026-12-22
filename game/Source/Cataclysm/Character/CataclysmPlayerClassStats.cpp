@@ -2137,6 +2137,23 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("eats_without_a_hit_within_metres"),
 		TEXT("weapon_damage_of_each_meal_of_a_full_belly"),
 		TEXT("hunger_takes_health_percent_per_second"),
+		// AND ITS OTHER KEYSTONES AND CHOICES, 2026-12-22, all asked by UCataclysmMawPrey: Long Tongue, Carrion, Five Courses, Iron
+		// Stomach, Bite Through, Gnaw, They Watched, Jaws First, Lean, Eat the Hand, Something in the Way, Mouth in the Ground,
+		// Bite Off More and Swallowed Pain. No attribute and no base.
+		TEXT("pulled_enemies_are_eaten_seconds"),
+		TEXT("eats_the_dead_within_metres"),
+		TEXT("enemies_eaten_per_skills_ready"),
+		TEXT("eating_removes_oldest_debuff_seconds"),
+		TEXT("boss_health_percent_per_bite"),
+		TEXT("gnaw_percent_of_maximum_health"),
+		TEXT("eating_an_elite_holds_others_seconds"),
+		TEXT("eats_where_a_move_ends_within_metres"),
+		TEXT("walks_through_enemies"),
+		TEXT("eats_who_hits_within_metres"),
+		TEXT("meal_stops_a_large_hit_every_seconds"),
+		TEXT("area_skills_open_mouths_seconds"),
+		TEXT("full_fervour_bite_weapon_damage"),
+		TEXT("hit_damage_swallowed_percent"),
 		// THE SINGULARITY'S KEYSTONE A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four
 		// other enemies near it. Asked by UCataclysmNeighbours::CountsAsACrowd. No attribute and no base.
 		TEXT("lone_enemy_counts_as_a_crowd"),

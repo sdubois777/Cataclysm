@@ -2380,6 +2380,13 @@ bool UCataclysmSkillTemplate::IsImmuneTo(const AActor* Who,
 		{
 			return true;
 		}
+		// AND A FEAR THAT EATING REMOVED A MOMENT AGO: Iron Stomach of The Maw's tree (2026-12-22). Every other effect it removes
+		// is refused by `UCataclysmDebuffs::RefusedByARow`.
+		if (Effect.Equals(TEXT("Fear"), ESearchCase::IgnoreCase)
+			&& UCataclysmMawPrey::RefusesTheEffect(Who, UCataclysmFear::FearedTag()))
+		{
+			return true;
+		}
 		// AND "YOU CANNOT BE PULLED, PUSHED OR KNOCKED DOWN": Dense Matter of the Singularity's tree (2026-12-22). A pull
 		// and a push are one displacement, and a steady pull asks for it too (`RefusesToBeMoved`).
 		if ((Effect.Equals(TEXT("Displacement"), ESearchCase::IgnoreCase)

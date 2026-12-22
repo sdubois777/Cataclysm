@@ -15429,6 +15429,10 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "mana_pool_becomes_health": ASKER_PASSES_NOTHING_MORE,
     "movement_speed": ASKER_PASSES_NOTHING_MORE,
     "movement_speed_reduction_suppressed": ASKER_PASSES_NOTHING_MORE,
+    # WHETHER THE CHARACTER WALKS THROUGH ENEMIES (The Maw's Lean, "while your
+    # belly is empty", 2026-12-22). Asked by `UCataclysmMawPrey::Step` each
+    # regeneration step through `StatForSkill`, with nothing in hand.
+    "walks_through_enemies": ASKER_PASSES_NOTHING_MORE,
     # ADDED 2026-11-24 FOR THE MASOCHIST TREE REWORK. Unstable Aura's share of
     # weapon damage, under `health_at_or_below` 50, asked by `UCataclysmNova::Step`
     # with the wearer's state and no tags (its probe is in `Probes`). And

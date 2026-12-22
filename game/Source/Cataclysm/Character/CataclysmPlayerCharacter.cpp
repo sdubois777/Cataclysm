@@ -1200,6 +1200,10 @@ void ACataclysmPlayerCharacter::OnClassResourceChanged(const FOnAttributeChangeD
 		// filled; a pool sitting at its maximum restores nothing more. Nought
 		// for every character without the node.
 		UCataclysmFervour::RestoreHealthOnFervourFull(Cataclysm);
+
+		// AND BITE OFF MORE IS READY, on the same crossing: hunger takes from a full bar at once, so the hit cannot ask whether it
+		// is full now (The Maw, 2026-12-22).
+		UCataclysmMawPrey::NoteFervourFull(Cataclysm);
 	}
 
 	// EMPTY IS ONLY EVER THE POOL, NOT THE MAXIMUM. "Hits zero" is about what
@@ -1246,6 +1250,11 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	{
 		return;
 	}
+
+	// WHAT THIS CHARACTER HAS TAKEN OFF A BOSS, for the pieces The Maw's Bite Through bites off it (2026-12-22): everything that
+	// reached its health, damage over time and damage that is no hit included, because the sentence says "taken".
+	UCataclysmMawPrey::NoteHealthTaken(Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent()), Notice.Target,
+									   Notice.bEvaded ? 0.0f : Notice.DealtToHealth);
 
 	// A FOLLOWER'S BLOW CREDITED HERE IS A HIT OF THIS CHARACTER'S IN FULL: Conduit, under the project owner's rulings of
 	// 2026-12-20 ("any on kill effects you have should be triggered by conduit"; "what the player expects is what we
@@ -1408,6 +1417,8 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	if (Notice.Landed > 0.0f && (!Notice.bRetaliation || Notice.bReturnedAsAHit))
 	{
 		UCataclysmEating::AskToEat(Acting, Notice.Target);
+		// AND WHAT A HIT ON LARGE PREY DOES BESIDES: Bite Off More and Gnaw. After the request, which the first of them replaces.
+		UCataclysmMawPrey::NoteHit(Acting, Notice.Target, EventTags);
 	}
 	// AND WHAT AN ATTACK SENT, HELD WHILE THE EVENT'S ROWS ACT, for Thousand Deaths' chain (V3b, 2026-11-25): "your
 	// attacks chain ... for 60% damage", ruled a share of what the hit sent before defences. NOUGHT FOR WHAT IS NOT AN
@@ -1750,6 +1761,13 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 	if (UCataclysmAbilitySystemComponent* Acting =
 			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent()))
 	{
+		// CARRION OF THE MAW'S TREE EATS WHAT ANYBODY ELSE KILLED NEAR THIS CHARACTER, or what died of nothing (2026-12-22). The
+		// kill still belongs to whoever made it. This character's own kills are eaten below.
+		if (Notice.Killer != this && UCataclysmMawPrey::EatsTheDead(Acting, Notice.Victim))
+		{
+			UCataclysmEating::NoteEaten(Acting, Notice.Victim);
+		}
+
 		// A KILL IS THIS CHARACTER'S KILL, including one its damage over time
 		// finished: the ruling of 2026-09-14 credits the character either way,
 		// and "melee kills" is settled by the killing blow's own tags rather
@@ -1788,7 +1806,8 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			UCataclysmFervour::GainOnOwnKill(Acting, Notice.Victim);
 			// AND WHAT EATING IT PAYS, when this character ate it: The Maw's Fervour, clocks and event (2026-12-22). Beside the
 			// kill's own, so an execute's mark reaches both.
-			if (Notice.bEatenByTheKiller)
+			// AND SO DOES CARRION'S, for one that died near this character of its doing but of no hit.
+			if (Notice.bEatenByTheKiller || UCataclysmMawPrey::EatsTheDead(Acting, Notice.Victim))
 			{
 				UCataclysmEating::NoteEaten(Acting, Notice.Victim, Notice.KillingSkillTags);
 			}

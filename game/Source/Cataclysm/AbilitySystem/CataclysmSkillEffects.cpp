@@ -5334,6 +5334,11 @@ namespace
 		Move.bStoodAsTheHeaviest = bStoodAsTheHeaviest;
 		Move.bAgainstAWallOrAnEnemy =
 			Moved.bStoppedShort && CataclysmSkillEffectsIsAWallOrAnEnemy(Instigator, Moved.StoppedBy.Get());
+		if (!bPush)
+		{
+			// LONG TONGUE OF THE MAW'S TREE (2026-12-22).
+			UCataclysmMawPrey::NotePulled(Instigator, Target);
+		}
 		UCataclysmEnemyMoves::NoteMove(CataclysmSkillEffectsMoverOf(Instigator, Target), Move);
 	}
 
@@ -5357,6 +5362,7 @@ void UCataclysmSkillEffects::NoteEnemyAlreadyThere(AActor* Instigator, AActor* T
 	if (!RefusesToBeMoved(Instigator, Target))
 	{
 		NoteEnemyMoved(Instigator, Target);
+		UCataclysmMawPrey::NotePulled(Instigator, Target);
 		// AND IT IS A PULL OF NO LENGTH, which reached its end: Crushed Together counts the enemies near it all the same.
 		FCataclysmEnemyMove Move;
 		Move.Enemy = Target;

@@ -2900,7 +2900,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 	{
 		if (const ACataclysmEnemyCharacter* Creature = Cast<const ACataclysmEnemyCharacter>(Target))
 		{
-			State.TargetRarityStep = Creature->RarityStep;
+			State.TargetRarityStep = UCataclysmEating::RungCounted(
+				Cast<UCataclysmAbilitySystemComponent>(State.AskingAbilitySystem), Target, Creature->RarityStep);
 		}
 	}
 
@@ -4521,6 +4522,9 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	Belly.DigestedByUltimate = 0;
 	Belly.SecondsTowardJaws = 0.0f;
 	Belly.SecondsTowardHungerDigest = 0.0f;
+	// AND THE REST OF ITS KEYSTONES AND CHOICES: what is pulled, the open mouths, the bites off a Boss, what cannot be suffered
+	// again, and a bite made ready by a full bar.
+	UCataclysmMawPrey::Clear(this);
 	DamageToBleedingUntilSeconds = -1.0f;
 	DisplacementCount = 0;
 	LastDisplacedAtSeconds = -1.0f;
@@ -7417,6 +7421,9 @@ void UCataclysmAbilitySystemComponent::NoteMovementSkillEnded()
 		LastMovementSkillEndedAtSeconds = World->GetTimeSeconds();
 	}
 
+	// JAWS FIRST OF THE MAW'S TREE EATS WHERE IT ENDED (2026-12-22), and then the rows hear that it did.
+	UCataclysmMawPrey::NoteMovementSkillEnded(this);
+
 	ActOnEvent(FName(TEXT("movement_skill_ends")));
 }
 
@@ -9371,6 +9378,29 @@ int32 UCataclysmAbilitySystemComponent::RollAndResetCooldowns(
 	return RemoveActiveEffectsWithGrantedTags(Clearing);
 }
 
+int32 UCataclysmAbilitySystemComponent::MakeSkillsReadyButTheUltimate()
+{
+	FGameplayTagContainer Clearing;
+	for (const ECataclysmAbilitySlot Slot : CataclysmAbilitySlots::All())
+	{
+		if (Slot != ECataclysmAbilitySlot::Ultimate)
+		{
+			Clearing.AppendTags(CooldownTagsOfSkillsDesignedFor(Slot));
+		}
+	}
+	// AN ULTIMATE ON ANOTHER SLOT'S KEY KEEPS ITS COOLDOWN, as "all other" leaves out the skill that fired.
+	Clearing.RemoveTags(CooldownTagsOfSkillsDesignedFor(ECataclysmAbilitySlot::Ultimate));
+	for (auto Kept = CooldownsOffTheKeys.CreateIterator(); Kept; ++Kept)
+	{
+		if (!Kept.Value().Value.bOfAnUltimate)
+		{
+			Kept.RemoveCurrent();
+		}
+	}
+	RefillSkillCharges(Clearing);
+	return Clearing.IsEmpty() ? 0 : RemoveActiveEffectsWithGrantedTags(Clearing);
+}
+
 ECataclysmAbilitySlot UCataclysmAbilitySystemComponent::SlotOfTheEventsSkill(const FGameplayTagContainer* EventTags)
 {
 	if (EventTags)
@@ -11236,7 +11266,7 @@ void UCataclysmAbilitySystemComponent::ForgetKeptStacksOfAnotherDungeon()
 	}
 }
 
-bool UCataclysmAbilitySystemComponent::HoldDelayedDamage(float Amount, float Seconds)
+bool UCataclysmAbilitySystemComponent::HoldDelayedDamage(float Amount, float Seconds, bool bSwallowed)
 {
 	const UWorld* World = GetWorld();
 	if (!World || Amount <= 0.0f || Seconds <= 0.0f)
@@ -11253,8 +11283,14 @@ bool UCataclysmAbilitySystemComponent::HoldDelayedDamage(float Amount, float Sec
 	Parcel.DungeonId = DungeonBeingWalked();
 	// AND WHETHER THE BLOW BEING TAKEN NOW IS THE CORRUPTED DOUBLE'S, since the parcel names nobody. Issue #2693.
 	Parcel.bTheDoubles = HealthTaker == ECataclysmHealthTaker::TheDouble;
+	Parcel.bSwallowed = bSwallowed;
 	DelayedDamageParcels.Add(Parcel);
 	return true;
+}
+
+void UCataclysmAbilitySystemComponent::ForgetSwallowedDamage()
+{
+	DelayedDamageParcels.RemoveAll([](const FDelayedDamageParcel& Parcel) { return Parcel.bSwallowed; });
 }
 
 float UCataclysmAbilitySystemComponent::DelayedDamageOwed() const
@@ -11723,6 +11759,9 @@ void UCataclysmAbilitySystemComponent::DrainEnemiesEaten()
 		{
 			UCataclysmEating::MoveToWhatWasEaten(this, *Next.MoveTo);
 		}
+		// A PIECE OF A BOSS COUNTS AS AN ELITE FOR THE ROWS TOO.
+		const TGuardValue<TWeakObjectPtr<const AActor>> Whom(Eating.CountsAs, Next.Enemy);
+		const TGuardValue<int32> As(Eating.CountsAsRung, Next.CountsAsRung);
 		ActOnEvent(FName(TEXT("enemy_eaten")), Next.SkillTags.GetPtrOrNull(), 0.0f, /*bLanded=*/true,
 				   Next.Enemy.Get());
 	}

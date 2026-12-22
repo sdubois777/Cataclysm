@@ -627,6 +627,12 @@ public:
 	 */
 	void SetMovesThroughHostiles(bool bThrough);
 
+	/**
+	 * The same for as long as a rule lets this character WALK through hostile creatures: Lean of The Maw's tree (2026-12-22).
+	 * Apart from the one above, so the end of a Movement skill does not end this, nor the end of this cut one short.
+	 */
+	void SetWalksThroughHostiles(bool bThrough);
+
 	/** Whether this character's moves pass through hostile creatures now. */
 	bool MovesThroughHostiles() const;
 
@@ -982,6 +988,11 @@ protected:
 	 * runtime would need this replicated, and nothing does.
 	 */
 	FGenericTeamId TeamId = FGenericTeamId::NoTeam;
+
+	/** Whether a move, and whether a walk, passes through hostile creatures now; and the capsule told of either. */
+	bool bMovesThroughHostiles = false;
+	bool bWalksThroughHostiles = false;
+	void WriteMovesThroughHostiles();
 
 	/**
 	 * Points the ability system at this pawn and grants the starting kit.

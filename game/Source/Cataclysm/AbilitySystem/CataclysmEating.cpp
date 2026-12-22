@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmMawPrey.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -49,7 +50,8 @@ bool UCataclysmEating::WouldEat(const UCataclysmAbilitySystemComponent* Eater, c
 	const AActor* Self = Eater ? Eater->GetAvatarActor() : nullptr;
 	// THE REACH FIRST: nought for every character without the starting node, so nothing else is asked of them.
 	const float Reach = ReachMetres(Eater);
-	return Self && Reach > 0.0f && CanBeEaten(Enemy) && UCataclysmTargeting::MetresBetween(Self, Enemy) <= Reach
+	return Self && Reach > 0.0f && CanBeEaten(Enemy)
+		&& (UCataclysmTargeting::MetresBetween(Self, Enemy) <= Reach || UCataclysmMawPrey::IsPulled(Eater, Enemy))
 		&& LimitPercent(Eater, Enemy) > 0.0f;
 }
 
@@ -80,7 +82,7 @@ bool UCataclysmEating::EatIfLeftBelow(UCataclysmAbilitySystemComponent* Enemy, c
 	return Enemy && Asked.IsAsked() && Enemy->ExecuteWithNoRow(Asked.By.Get(), Asked.BelowPercent);
 }
 
-bool UCataclysmEating::EatOutright(UCataclysmAbilitySystemComponent* Eater, AActor* Enemy)
+bool UCataclysmEating::EatOutright(UCataclysmAbilitySystemComponent* Eater, AActor* Enemy, float LimitMore)
 {
 	AActor* Self = Eater ? Eater->GetAvatarActor() : nullptr;
 	UCataclysmAbilitySystemComponent* Theirs =
@@ -98,7 +100,8 @@ bool UCataclysmEating::EatOutright(UCataclysmAbilitySystemComponent* Eater, AAct
 	Bite.WorldSeconds = World->GetTimeSeconds();
 	Theirs->RecordLastBlow(MoveTemp(Bite));
 	const FCataclysmEatenIfItDies Eaten(Theirs, Self);
-	if (Theirs->ExecuteWithNoRow(Self, LimitPercent(Eater, Enemy)))
+	const float Limit = LimitPercent(Eater, Enemy);
+	if (Theirs->ExecuteWithNoRow(Self, Limit > 0.0f ? FMath::Min(MostLimitPercent, Limit + LimitMore) : 0.0f))
 	{
 		return true;
 	}
@@ -147,21 +150,38 @@ void UCataclysmEating::NoteEaten(UCataclysmAbilitySystemComponent* Eater, const 
 	UCataclysmFervour::GainOnEnemyEaten(Eater, Enemy);
 	const bool bOnAnEmptyBelly = UCataclysmBelly::MealsHeld(Eater) <= 0;
 	UCataclysmBelly::TakeIn(Eater, Enemy);
+	UCataclysmMawPrey::NoteEaten(Eater, Enemy);
 
 	FCataclysmEatenWaiting& Next = State.Waiting.AddDefaulted_GetRef();
 	Next.Enemy = Enemy;
+	Next.CountsAsRung = State.CountsAs.Get() == Enemy ? State.CountsAsRung : -1;
 	if (SkillTags)
 	{
 		Next.SkillTags = *SkillTags;
 	}
 	// FIRST BITE: "and when you do, you move to it at once". AFTER THE HIT IS OVER, with the event, because a skill may still
 	// be going through those it strikes.
-	if (bOnAnEmptyBelly
+	if (bOnAnEmptyBelly && Next.CountsAsRung < 0
 		&& Eater->StatForSkill(FName(UCataclysmBelly::EmptyBellyReachStat), FGameplayTagContainer(), 0.0f) > 0.0f)
 	{
 		Next.MoveTo = Enemy->GetActorLocation();
 	}
 	Eater->DrainEnemiesEaten();
+}
+
+void UCataclysmEating::NoteEatenAs(UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy, int32 Rung)
+{
+	if (Eater && Enemy)
+	{
+		const TGuardValue<TWeakObjectPtr<const AActor>> Whom(Eater->Eating.CountsAs, Enemy);
+		const TGuardValue<int32> As(Eater->Eating.CountsAsRung, Rung);
+		NoteEaten(Eater, Enemy);
+	}
+}
+
+int32 UCataclysmEating::RungCounted(const UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy, int32 Own)
+{
+	return Eater && Eater->Eating.CountsAsRung >= 0 && Eater->Eating.CountsAs.Get() == Enemy ? Eater->Eating.CountsAsRung : Own;
 }
 
 float UCataclysmEating::SecondsSinceEaten(const UCataclysmAbilitySystemComponent* Eater)
