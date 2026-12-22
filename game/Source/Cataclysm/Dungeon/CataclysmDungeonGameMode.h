@@ -142,9 +142,19 @@ public:
 	 * A DEATH IN THE CATACLYSM'S OWN DUNGEON comes here too since issue #3034: it loses the run, and the capital the
 	 * character goes back to is the next run's, begun at once at the same tier.
 	 *
+	 * A WALK MADE WHILE THE CAMPAIGN IS KEPT, a practice fight's, ends here as well, won or lost: the campaign is given
+	 * back in its place, and nothing is restocked or written (`UCataclysmKeptCampaign::GiveBack`).
+	 *
 	 * @return whether the trip began
 	 */
 	bool ReturnToTheCapital();
+
+	/**
+	 * Begin a practice fight on this level's floors, at once: see `ACataclysmGameMode::BeginPracticeFight`. In the middle
+	 * of a walk too, which goes on from where it was when the fight ends; and during a practice fight, which begins again as
+	 * asked.
+	 */
+	virtual FString BeginPracticeFight(ECataclysmType Cataclysm, int32 Tier) override;
 
 	/**
 	 * Looks at the wave every `SecondsBetweenWaveChecks` and brings the next one
@@ -630,6 +640,7 @@ public:
 	 *
 	 * AFTER A DEATH THAT LOST THE RUN, the lost-run line of the run begun after it instead
 	 * (`UCataclysmEmpireMapLayout::LastRunLostLine`): the coordinating session's ruling R2 of 2026-12-04 on issue #3034.
+	 * AND AFTER A DEATH IN A PRACTICE FIGHT, that the fight is over and nothing of it is kept (`BeginPracticeFight`).
 	 *
 	 * HERE BECAUSE `ACataclysmPlayerCharacter::Revive` NEEDS THE RUN THIS GAME MODE USES, and a test world's run is
 	 * handed to the game mode through `SetEmpireRunForTests` rather than found on a game instance.
@@ -3047,8 +3058,8 @@ public:
 
 	/**
 	 * Whether `Creature` is one that never moves: a floor source -- the Heavenly Core, a beacon, a bloom, a sarcophagus
-	 * and the rest of `ACataclysmFloorSourceCharacter`'s kinds -- or a creature designed not to walk, which none is
-	 * today. Issue #2334. The Corrupted Sentinel was on this list until it began to walk (2026-11-27).
+	 * and the rest of `ACataclysmFloorSourceCharacter`'s kinds -- or a creature designed not to walk, which the Void Nexus
+	 * is. Issue #2334. The Corrupted Sentinel was on this list until it began to walk (2026-11-27).
 	 *
 	 * A PLAYER CANNOT LEAD ONE ANYWHERE, so a floor rule that makes a creature unkillable where it stands makes one of
 	 * these unkillable for good, and a floor whose stairs need it dead cannot be finished. The two rules that could,
@@ -3251,6 +3262,13 @@ public:
 	 * built with no empire behind it is the floor it always was.
 	 */
 	static TSubclassOf<class ACataclysmEnemyCharacter> CataclysmBossClassFor(ECataclysmType Cataclysm);
+
+	/**
+	 * The class of the boss this arena is given: `CataclysmBossClassFor`'s, except that THE VOID NEXUS STANDS ONLY WHILE
+	 * THE CAMPAIGN IS KEPT, as in a practice fight. It has no attack yet and a campaign can face the Void from tier 4, where
+	 * a boss that does nothing would be a win for nothing. This function goes when `CataclysmBossClassFor` names the Nexus.
+	 */
+	TSubclassOf<class ACataclysmEnemyCharacter> CataclysmBossClassHere() const;
 
 	/**
 	 * The class a saved creature comes back as in place of its archetype's, or null for its archetype's: the Cataclysm

@@ -460,6 +460,33 @@ public:
 	static FCataclysmFloorPlan CataclysmColosseumPlan(int32 Seed);
 
 	// ----------------------------------------------------------------------
+	// The Void Cataclysm's Nexus room. Step 6 of the Void plan, 2026-12-21.
+	// ----------------------------------------------------------------------
+
+	/**
+	 * How far from the centre cell, in cells, the Nexus room's walkable cells reach: every cell whose centre is at least
+	 * 2 m inside the wall, the built rooms' rule. The wall's inner face is 18 m from the middle
+	 * (`ACataclysmDungeonFloor::NexusRoomWallRadiusCm`), so 4 cells, 16 m: 49 cells, by row 1, 5, 7, 7, 9, 7, 7, 5, 1.
+	 * `CataclysmDungeonFloor.cpp` asserts that it is the last cell that rule allows.
+	 */
+	static constexpr int32 CataclysmNexusRoomRadiusCells = 4;
+
+	/**
+	 * The Nexus room's grid, in cells on a side: the walkable cells and one ring of solid cells, 11 (44 m), which covers
+	 * the wall's outer face, 40 m across. The centre cell is `(CataclysmNexusRoomSide / 2, CataclysmNexusRoomSide / 2)`,
+	 * (5, 5).
+	 */
+	static constexpr int32 CataclysmNexusRoomSide = 2 * CataclysmNexusRoomRadiusCells + 3;
+
+	/**
+	 * The Void Cataclysm's Nexus room. Draws nothing at random: the room is the same on every seed, and the seed is kept
+	 * on the plan only so the plan says which floor it is. THE STAIRS AND THE BOSS STAND ON THE CENTRE CELL, which is
+	 * `Plan.Exit`; the player on the centre row, `CataclysmNexusRoomRadiusCells` cells towards minus X, 16 m from the
+	 * middle and midway between two seals. No cell inside the wall is Solid.
+	 */
+	static FCataclysmFloorPlan CataclysmNexusRoomPlan(int32 Seed);
+
+	// ----------------------------------------------------------------------
 
 	/**
 	 * The seed for one floor of one dungeon.

@@ -61,9 +61,10 @@ namespace CataclysmDungeonFloorTest
 	/**
 	 * Every layout built as a block per walkable cell: every layout but the Cataclysm boss room, whose ground is one
 	 * round floor (`ACataclysmDungeonFloor::RoundRoom`), issue #3037, the Death Cataclysm's graveyard, whose ground
-	 * is one block at its exact size (`ACataclysmDungeonFloor::IsGraveyard`), and the War Cataclysm's colosseum, whose
-	 * ground is one oval floor (`ACataclysmDungeonFloor::IsColosseum`). Each room's own tests are at the end of this
-	 * file.
+	 * is one block at its exact size (`ACataclysmDungeonFloor::IsGraveyard`), the War Cataclysm's colosseum, whose
+	 * ground is one oval floor (`ACataclysmDungeonFloor::IsColosseum`), and the Void Cataclysm's Nexus room, whose ground
+	 * is one round floor (`ACataclysmDungeonFloor::IsNexusRoom`). The first three rooms' own tests are at the end of this
+	 * file, and the Nexus room's are in `CataclysmVoidNexusRoomTests.cpp`.
 	 */
 	TArray<ECataclysmFloorLayout> EveryLayoutBuiltOfBlocks()
 	{
@@ -71,6 +72,7 @@ namespace CataclysmDungeonFloorTest
 		Out.Remove(ECataclysmFloorLayout::CataclysmBossRoom);
 		Out.Remove(ECataclysmFloorLayout::CataclysmGraveyard);
 		Out.Remove(ECataclysmFloorLayout::CataclysmColosseum);
+		Out.Remove(ECataclysmFloorLayout::CataclysmNexusRoom);
 		return Out;
 	}
 

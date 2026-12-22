@@ -2203,6 +2203,38 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::CataclysmColosseumPlan(int32 Seed)
 	return Plan;
 }
 
+FCataclysmFloorPlan FCataclysmFloorGenerator::CataclysmNexusRoomPlan(int32 Seed)
+{
+	FCataclysmFloorPlan Plan;
+	Plan.Reset(CataclysmNexusRoomSide, CataclysmNexusRoomSide);
+	Plan.Layout = ECataclysmFloorLayout::CataclysmNexusRoom;
+	Plan.Seed = Seed;
+	Plan.Attempts = 1;
+	Plan.Shape.Width = CataclysmNexusRoomSide;
+	Plan.Shape.Height = CataclysmNexusRoomSide;
+
+	// EVERY CELL WHOSE CENTRE IS WITHIN THE RADIUS, compared squared, as the round boss room's are.
+	const FIntPoint Centre(CataclysmNexusRoomSide / 2, CataclysmNexusRoomSide / 2);
+	const int32 RadiusSquared = CataclysmNexusRoomRadiusCells * CataclysmNexusRoomRadiusCells;
+	for (int32 Y = 0; Y < Plan.Height; ++Y)
+	{
+		for (int32 X = 0; X < Plan.Width; ++X)
+		{
+			const int32 DX = X - Centre.X;
+			const int32 DY = Y - Centre.Y;
+			if (DX * DX + DY * DY <= RadiusSquared)
+			{
+				Plan.Carve(FIntPoint(X, Y));
+			}
+		}
+	}
+
+	// THE BOSS AND THE STAIRS IN THE MIDDLE, AND THE PLAYER AT THE WEST EDGE on the centre row.
+	Plan.Exit = Centre;
+	Plan.Entrance = Centre - FIntPoint(CataclysmNexusRoomRadiusCells, 0);
+	return Plan;
+}
+
 FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequest& Request)
 {
 	const int32 Seed = SeedForFloor(Request.DungeonSeed, Request.FloorNumber);
@@ -2222,6 +2254,11 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 	if (Request.Layout == ECataclysmFloorLayout::CataclysmColosseum)
 	{
 		return CataclysmColosseumPlan(Seed);
+	}
+	// AND THE VOID CATACLYSM'S NEXUS ROOM, FOR THE SAME REASON.
+	if (Request.Layout == ECataclysmFloorLayout::CataclysmNexusRoom)
+	{
+		return CataclysmNexusRoomPlan(Seed);
 	}
 
 	FCataclysmFloorPlan Plan;

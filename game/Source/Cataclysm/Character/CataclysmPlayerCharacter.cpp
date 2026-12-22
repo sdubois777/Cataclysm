@@ -105,6 +105,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "TimerManager.h"
 #include "UObject/SoftObjectPath.h"
+#include "Save/CataclysmKeptCampaign.h"
 #include "Save/CataclysmSaveWriter.h"
 // For Reaper's Embrace's ten-piece: a minion's own blow does not cull, and a kill spawns a minion. Ruled 2026-10-19.
 #include "AbilitySystem/CataclysmMinion.h"
@@ -6092,6 +6093,72 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmLeaveDungeon(
 			// sentence as a Walk press mid-walk, and no override. Until then this left the walk, its days run and the
 			// dungeon still standing.
 			Ar.Log(FCataclysmWalkFromTheScreen::NoLeavingEarlyText(Mode->EmpireDungeonId));
+		}));
+
+static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmPracticeBoss(
+	TEXT("Cataclysm.PracticeBoss"),
+	TEXT("Fight one Cataclysm's boss in its own arena: Cataclysm.PracticeBoss <Cataclysm> <difficulty tier 1-8>, for "
+		 "example Cataclysm.PracticeBoss Void 1. The character and its run are saved first and loaded again when the fight "
+		 "ends, won or lost, and nothing of the fight is saved. Cataclysm.PracticeBoss end stops it."),
+	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
+		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
+		{
+			ACataclysmGameMode* Mode = World ? World->GetAuthGameMode<ACataclysmGameMode>() : nullptr;
+			if (!Mode)
+			{
+				Ar.Log(TEXT("Nobody is playing in this level. Continue a character first."));
+				return;
+			}
+
+			if (Args.Num() == 1 && Args[0].Equals(TEXT("end"), ESearchCase::IgnoreCase))
+			{
+				UCataclysmKeptCampaign* Campaign = UCataclysmKeptCampaign::In(World);
+				Ar.Log(Campaign && Campaign->GiveBack()
+						   ? TEXT("The practice fight is over. The character is loaded again as it was before it.")
+						   : TEXT("No practice fight is under way."));
+				return;
+			}
+
+			ECataclysmType Cataclysm = ECataclysmType::None;
+			TArray<FString> Names;
+			for (const ECataclysmType Each : UCataclysmRoster::All())
+			{
+				Names.Add(UCataclysmRoster::NameFor(Each).ToString());
+				if (Args.Num() == 2 && Names.Last().Equals(Args[0], ESearchCase::IgnoreCase))
+				{
+					Cataclysm = Each;
+				}
+			}
+			const int32 Tier = Args.Num() == 2 ? FCString::Atoi(*Args[1]) : 0;
+			if (Cataclysm == ECataclysmType::None || Tier < ACataclysmGameMode::LowestDifficultyTier
+				|| Tier > ACataclysmGameMode::HighestDifficultyTier)
+			{
+				Ar.Logf(TEXT("Name a Cataclysm and a difficulty tier from %d to %d, for example Cataclysm.PracticeBoss Void 1. "
+							 "The Cataclysms are %s."),
+						ACataclysmGameMode::LowestDifficultyTier, ACataclysmGameMode::HighestDifficultyTier,
+						*FString::Join(Names, TEXT(", ")));
+				return;
+			}
+
+			// THE DEVELOPER'S VARIABLE WINS OVER ANY RUN'S TIER (`ACataclysmGameMode::DifficultyTierFor`), so while it is
+			// set the fight would not be at the tier asked for.
+			const IConsoleVariable* Override = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.DifficultyTier"));
+			if (Override && Override->GetInt() > 0 && Override->GetInt() != Tier)
+			{
+				Ar.Logf(TEXT("Cataclysm.DifficultyTier is set to %d, which would decide the fight's tier. Set it to 0 first."),
+						Override->GetInt());
+				return;
+			}
+
+			const FString Refusal = Mode->BeginPracticeFight(Cataclysm, Tier);
+			if (!Refusal.IsEmpty())
+			{
+				Ar.Log(Refusal);
+				return;
+			}
+			Ar.Logf(TEXT("The %s Cataclysm's boss at tier %d. Nothing of this fight is saved. Cataclysm.PracticeBoss end stops "
+						 "it."),
+					*UCataclysmRoster::NameFor(Cataclysm).ToString(), Tier);
 		}));
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowResistances(

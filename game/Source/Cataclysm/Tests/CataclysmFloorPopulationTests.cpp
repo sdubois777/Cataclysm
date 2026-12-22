@@ -37,8 +37,8 @@ namespace CataclysmPopulationTest
 	 * THE BOSS ROOM IS LEFT OUT, issue #3037. A boss room is never populated with groups: an arena holds its boss and
 	 * nothing else, which `Cataclysm.BossFloor.AnArenaHoldsItsBossAndNothingElse` pins. Populated here as an ordinary
 	 * floor, its 77 cells round the boss, the stairs and four pillars cannot hold an ordinary floor's density or
-	 * variety, so sweeping it measures a case play never makes. Only that one value is left out: the loop still runs
-	 * to Count, so a layout added later is swept.
+	 * variety, so sweeping it measures a case play never makes. Only it and the other three rooms made for a Cataclysm's
+	 * boss are left out: the loop still runs to Count, so a layout added later is swept.
 	 */
 	TArray<ECataclysmFloorLayout> EveryLayout()
 	{
@@ -46,10 +46,11 @@ namespace CataclysmPopulationTest
 		for (uint8 Index = 0; Index < static_cast<uint8>(ECataclysmFloorLayout::Count); ++Index)
 		{
 			const ECataclysmFloorLayout Layout = static_cast<ECataclysmFloorLayout>(Index);
-			// AND NOT THE DEATH CATACLYSM'S GRAVEYARD OR THE WAR CATACLYSM'S COLOSSEUM, arenas too, for the same reason:
-			// 63 and 67 cells round a boss.
+			// AND NOT THE DEATH CATACLYSM'S GRAVEYARD, THE WAR CATACLYSM'S COLOSSEUM OR THE VOID CATACLYSM'S NEXUS ROOM,
+			// arenas too, for the same reason: 63, 67 and 49 cells round a boss.
 			if (Layout != ECataclysmFloorLayout::CataclysmBossRoom && Layout != ECataclysmFloorLayout::CataclysmGraveyard
-				&& Layout != ECataclysmFloorLayout::CataclysmColosseum)
+				&& Layout != ECataclysmFloorLayout::CataclysmColosseum
+				&& Layout != ECataclysmFloorLayout::CataclysmNexusRoom)
 			{
 				Out.Add(Layout);
 			}

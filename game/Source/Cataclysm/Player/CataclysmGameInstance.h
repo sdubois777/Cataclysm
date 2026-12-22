@@ -149,6 +149,14 @@ public:
 	int32 PendingWalkDungeonId = INDEX_NONE;
 
 	/**
+	 * A PRACTICE FIGHT ASKED FOR IN A LEVEL WITH NO FLOORS, carried to the dungeon level with the character as
+	 * `PendingWalkDungeonId` is, and cleared before it begins: whose boss, and at which difficulty tier. Tier 0 when none is
+	 * pending. See `ACataclysmGameMode::BeginPracticeFight`.
+	 */
+	ECataclysmType PendingPracticeCataclysm = ECataclysmType::None;
+	int32 PendingPracticeTier = 0;
+
+	/**
 	 * THE PLAY LOOP LOG'S ACCOUNT OF A WALK'S DAYS AWAY, carried from the dungeon level to the capital, which says it in
 	 * its arrival line and empties it (`FCataclysmPlayLoopLog::AwayAccount`). Built where the days' own reports still
 	 * exist: the run record keeps only their summary, and a dungeon the days resolved is no longer on the run. NOT SAVED:
@@ -266,12 +274,20 @@ public:
 		int32 LethalityRung = 0,
 		int32 DifficultyTier = 0);
 
+	/**
+	 * Replaces the run held with one that faces `Cataclysm` alone at `Tier`, for a practice fight. THE CALLER HAS KEPT THE
+	 * CHARACTER'S OWN RUN FIRST (`UCataclysmKeptCampaign::Keep`). Its seed is the clock's, so each fight's dungeon rolls its
+	 * own modifiers. Standard lethality, whatever the character's is: a run's rung decides surges, city slots and what a
+	 * death costs in days, and a practice fight reaches none of them.
+	 */
+	UCataclysmEmpireRun* BeginAPracticeRun(ECataclysmType Cataclysm, int32 Tier);
+
 private:
 	/**
 	 * `BeginACharactersEmpireRun`, facing `Facing` in its order rather than the character's draw at the tier
 	 * (`UCataclysmEmpireRun::BeginForCharacterFacing`): the run after a win and the run after a loss keep the Cataclysms
-	 * the character already faced. An empty `Facing` draws, which is how `BeginACharactersEmpireRun` calls it. Ruled
-	 * 2026-12-05. Private, since those two are its only other callers.
+	 * the character already faced, and a practice fight's run faces the one named. An empty `Facing` draws, which is how
+	 * `BeginACharactersEmpireRun` calls it. Ruled 2026-12-05. Private, since those three are its only other callers.
 	 */
 	UCataclysmEmpireRun* BeginACharactersEmpireRunFacing(int32 Seed, int32 CataclysmOrderSeed, ECataclysmSurgeMode Mode,
 														 int32 LethalityRung, int32 DifficultyTier,
