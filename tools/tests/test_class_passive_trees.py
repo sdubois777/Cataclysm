@@ -312,13 +312,17 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # NODES_RELYING_ON_THE_WIDENED_RULE rise by one.
 # 106 SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21): Unstoppable's "Attacks counted this way do not add more", the
 # word as ordinary English, so only this count rises.
-STRINGS_CONTAINING_THE_WORD = 106
+# 105 SINCE THE OWNER'S RAVAGER TREE EDIT (2026-12-21): Wade In's "2% more Attack Damage" and In Among Them's "2% more
+# damage" are gone with their sentences, and Shoulder Through's says "no more than once a second", ordinary English.
+STRINGS_CONTAINING_THE_WORD = 105
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 # 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
 # 54 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): Titan's Blood's "10% more Maximum HP", as
 # STRINGS_CONTAINING_THE_WORD says.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 54
+# 51 SINCE THE OWNER'S RAVAGER TREE EDIT (2026-12-21): Wade In's and In Among Them's, as that line says, and Unbreaking's
+# "15% less damage", whose new sentence still says "three or more enemies".
+STRINGS_USING_IT_AS_A_MAGNITUDE = 51
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.

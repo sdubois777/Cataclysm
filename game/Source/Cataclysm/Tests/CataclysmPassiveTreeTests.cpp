@@ -12475,29 +12475,21 @@ bool FCataclysmPassiveEverySwingOnARealCharacterTest::RunTest(const FString&)
 // --- the three that move a crowd control or movement stat ------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveNothingMovesYouOnARealCharacterTest,
-	"Cataclysm.Passives.NothingMovesYouHalvesCrowdControlOnARealRavager",
+	"Cataclysm.Passives.NothingMovesYouGrantsItsThreeRowsOnARealRavager",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** `Ravager_keystone_a_kB` Nothing Moves You, first clause: "Crowd control
- *  effects on you last half as long." Fifty is that half, by the arithmetic
- *  `AfterCrowdControlResistance` already uses.
+/**
+ * `Ravager_keystone_a_kB` Nothing Moves You: "At 50 or more Fervour, nothing lowers your Movement Speed and no crowd
+ * control can be applied to you. At any Fervour, when any immunity of yours stops an enemy's crowd control, that enemy is
+ * stunned for 1 second, unless it is a Boss." The owner's Ravager tree edit of 2026-12-21.
  *
- *  THE NODE HAS TWO ROWS NOW, one per clause, so this looks its row up BY
- *  STAT NAME rather than taking the first. The second clause -- a stun ending
- *  when the character kills the enemy that applied it -- is
- *  `Ravager_keystone_a_kB#2` and is checked by
- *  `NothingMovesYouGrantsTheEndOnApplierDeathFlagOnARealRavager`.
- *
- *  THIS SAID THE SECOND CLAUSE "IS NOT BUILT" AND ASSERTED ONE ROW. Both were
- *  true when written and both stopped being true in the change that built it;
- *  the whole-suite run is what said so, with 'Expected ... to be 1, but it was
- *  2'. A positional Effects[0] would have gone on passing silently against
- *  whichever row the table happened to return first. */
+ * ITS THREE ROWS, read out of the built asset, and that it no longer adds crowd control resistance. What they do in play is
+ * `Cataclysm.RavagerTreeEdit.NothingMovesYouStunsAnEnemyWhoseCrowdControlAnImmunityOfYoursStops`.
+ */
 bool FCataclysmPassiveNothingMovesYouOnARealCharacterTest::RunTest(const FString&)
 {
 	using namespace CataclysmPassiveTest;
 	using namespace CataclysmKeystoneRowTest;
-	using Combat = UCataclysmCombatAttributeSet;
 
 	FScopedPlayerClass AsRavager(TEXT("Ravager"));
 	if (!TestTrue(TEXT("the class console variable exists"),
@@ -12519,95 +12511,39 @@ bool FCataclysmPassiveNothingMovesYouOnARealCharacterTest::RunTest(const FString
 	}
 
 	const FName Node(TEXT("Ravager_keystone_a_kB"));
-	const TArray<const FCataclysmPassiveEffectRow*> Effects =
-		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node);
-	// FOUR ROWS SINCE THE RAVAGER TREE REWORK OF 2026-11-24: the two clauses
-	// below, and the third sentence's two, "While you have 50 or more Fervour,
-	// no crowd control can be applied to you" -- crowd control resistance 100
-	// and the movement speed flag under `class_resource_points_at_least` 50,
-	// Unstoppable's shape. A real Ravager here holds no Fervour, so the third
-	// sentence is not in force and every figure below is the first clause's.
-	if (!TestEqual(TEXT("Nothing Moves You grants four rows, two clauses and the "
-						"third sentence's two"),
-				   Effects.Num(), 4))
+	int32 Flags = 0;
+	int32 Stuns = 0;
+	for (const FCataclysmPassiveEffectRow* Row : UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node))
 	{
-		return false;
-	}
-
-	// BY STAT NAME AND CONDITION, NOT BY POSITION. The table's order is not
-	// something this test may rely on, and two rows name crowd control
-	// resistance now: the unconditioned fifty is the halving.
-	const FCataclysmPassiveEffectRow* Halving = nullptr;
-	const FCataclysmPassiveEffectRow* Immunity = nullptr;
-	for (const FCataclysmPassiveEffectRow* Row : Effects)
-	{
-		if (Row && Row->Stat ==
-				FString(UCataclysmSkillEffects::CrowdControlResistanceStat))
+		if (Row->Stat == TEXT("immune_to_crowd_control")
+			|| Row->Stat == ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat)
 		{
-			(Row->Condition.IsEmpty() ? Halving : Immunity) = Row;
+			++Flags;
+			TestEqual(*FString::Printf(TEXT("%s is a flag"), *Row->Stat), Row->ValuePerPoint, 1.0f);
+			TestEqual(*FString::Printf(TEXT("%s holds by the Fervour held"), *Row->Stat), Row->Condition,
+					  FString(TEXT("class_resource_points_at_least")));
+			TestEqual(*FString::Printf(TEXT("%s from 50 of it"), *Row->Stat), Row->ConditionValue, 50.0f);
+			continue;
 		}
+		++Stuns;
+		TestEqual(TEXT("the third row applies a status for some seconds"), Row->Action,
+				  FString(TEXT("apply_status_seconds")));
+		TestEqual(TEXT("a stun"), Row->Ailment, FString(TEXT("Stun")));
+		TestEqual(TEXT("of one second"), Row->ValuePerPoint, 1.0f);
+		TestEqual(TEXT("when an immunity stops crowd control"), Row->ActionEvent, FString(TEXT("crowd_control_refused")));
+		TestEqual(TEXT("at any Fervour"), Row->Condition, FString());
 	}
-	if (TestNotNull(TEXT("the third sentence's resistance row is there"), Immunity))
-	{
-		TestEqual(TEXT("a whole hundred"), Immunity->ValuePerPoint, 100.0f);
-		TestEqual(TEXT("while 50 or more Fervour is held"), Immunity->Condition,
-				  FString(TEXT("class_resource_points_at_least")));
-		TestEqual(TEXT("fifty of it"), Immunity->ConditionValue, 50.0f);
-	}
-	if (!TestNotNull(TEXT("one of them is crowd control resistance"), Halving))
-	{
-		return false;
-	}
-	TestEqual(TEXT("stated as a flat amount, because the stat has no base"),
-			  Halving->ValueKind, FString(TEXT("flat")));
-	TestEqual(TEXT("of fifty, which is what 'half as long' means"),
-			  Halving->ValuePerPoint, 50.0f);
-	TestEqual(TEXT("and carrying no condition"), Halving->Condition,
-			  FString());
+	TestEqual(TEXT("the immunity and the movement flag"), Flags, 2);
+	TestEqual(TEXT("and the stun"), Stuns, 1);
 
-	const FGameplayAttribute Resistance =
-		Combat::GetCrowdControlResistanceAttribute();
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	const float Before =
-		Player.AbilitySystem->GetNumericAttribute(Resistance);
-
+	const float Before = UCataclysmSkillEffects::AfterCrowdControlResistance(Player.Character, 3.0f);
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 1);
 	Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestEqual(TEXT("taking Nothing Moves You adds fifty resistance"),
-			  Player.AbilitySystem->GetNumericAttribute(Resistance),
-			  Before + 50.0f, 0.001f);
-
-	// AND FIFTY IS HALF **OF WHAT IS LEFT**, THROUGH THE FUNCTION THAT SCALES
-	// THE EFFECT rather than by arithmetic repeated here.
-	//
-	// THE CLASS LINE ALREADY GRANTS SOME AND THE FIRST VERSION OF THIS TEST
-	// ASSUMED IT DID NOT. game/Data/ClassStats.csv gives a Ravager
-	// crowd_control_resistance 5 plus 0.15 a level, so a real one carries
-	// 7.85 before a point is spent and a three second stun is already 2.76.
-	// The node's promise is fifty MORE, so the reading has to be worked from
-	// what the character had rather than from zero.
-	if (!TestTrue(TEXT("a Ravager carries some resistance from its class line, "
-					   "which is why nothing below is written as an absolute"),
-				  Before > 0.0f))
-	{
-		return false;
-	}
-	TestEqual(TEXT("which shortens a three second stun by fifty points more "
-				   "than the class line alone"),
-			  UCataclysmSkillEffects::AfterCrowdControlResistance(
-				  Player.Character, 3.0f),
-			  3.0f * (1.0f - (Before + 50.0f) / 100.0f), 0.01f);
-
-	Player.State->SetPassiveAllocation(FCataclysmPassiveAllocation(),
-									   TArray<FName>());
-	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestEqual(TEXT("and giving the point back leaves only what the class line "
-				   "grants"),
-			  UCataclysmSkillEffects::AfterCrowdControlResistance(
-				  Player.Character, 3.0f),
-			  3.0f * (1.0f - Before / 100.0f), 0.01f);
+	TestEqual(TEXT("crowd control that lands is no shorter with the node than without it"),
+			  UCataclysmSkillEffects::AfterCrowdControlResistance(Player.Character, 3.0f), Before, 0.001f);
 	return true;
 }
 
@@ -13092,39 +13028,26 @@ bool FCataclysmPassiveUnstoppableOnARealCharacterTest::RunTest(const FString&)
 
 
 // ---------------------------------------------------------------------------
-// NOTHING MOVES YOU'S SECOND CLAUSE. Issue #1515.
-//
-// "Crowd control effects on you last half as long, AND ONE ENDS ENTIRELY WHEN
-// YOU KILL THE ENEMY THAT APPLIED IT." The first clause is a separate row
-// granting fifty crowd control resistance and is tested elsewhere; these four
-// are the second.
-//
-// A STUN IS WHAT "CROWD CONTROL" REACHES TODAY, and that was ruled rather than
-// assumed: crowd control in this game is a stun and displacement, displacement
-// is instantaneous and has nothing to end, and the first clause's own mechanism
-// draws the same line.
+// A death by a real blow of the player's. Issue #1515.
 //
 // THE DEATH IS A REAL ONE. The player lands a real blow with `ApplyHit`, which
 // is what records the victim's last blow, and `NoteDeath` then names the player
 // as the killer from that record. Nothing here writes a death notice by hand,
-// so a build where killer attribution broke would fail these rather than pass
-// them.
+// so a build where killer attribution broke would fail the tests that use it
+// rather than pass them.
+//
+// THE NAME IS OLDER THAN ITS USE: it held the tests of a clause of Nothing Moves
+// You that the owner's Ravager tree edit of 2026-12-21 removed.
 // ---------------------------------------------------------------------------
 
 namespace CataclysmApplierDeathTest
 {
 	using namespace CataclysmFourRowTest;
 
-	/** The node, and the stun it is asked to end. */
-	const TCHAR* const Node = TEXT("Ravager_keystone_a_kB");
-
-	/** A stun long enough that it would plainly still be running. */
-	constexpr float TenSeconds = 10.0f;
-
 	/** One whole swing, as a share of the attacker's weapon damage. */
 	constexpr float FullSwing = 100.0f;
 
-	/** A hostile body that can stun and can be killed. */
+	/** A hostile body that can be killed. */
 	static ACataclysmEnemyCharacter* SpawnEnemy(UWorld* World,
 											    const FVector& Where)
 	{
@@ -13140,18 +13063,6 @@ namespace CataclysmApplierDeathTest
 			Made->SetAttackDamage(0.0f);
 		}
 		return Made;
-	}
-
-	/** Spend the node's point, or take it back again. */
-	static void Hold(FRealCharacter& Player, bool bHeld)
-	{
-		FCataclysmPassiveAllocation Allocation;
-		if (bHeld)
-		{
-			Allocation.Add(FName(Node), 1);
-		}
-		Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
-		Player.Equipment->RefreshAttributes(Player.AbilitySystem);
 	}
 
 	/**
@@ -13294,276 +13205,6 @@ bool FCataclysmPassivePointOfNoReturnOnARealCharacterTest::RunTest(const FString
 								  /*Gain=*/Maximum * 5.0f, FGameplayTagContainer());
 	TestEqual(TEXT("and the same healing then fills the pool"),
 			  Player.AbilitySystem->GetNumericAttribute(Health), Maximum, 0.05f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveEndOnApplierDeathFlagTest,
-	"Cataclysm.Passives.NothingMovesYouGrantsTheEndOnApplierDeathFlagOnARealRavager",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The row reaches a real character, read out of the built ASSET.
- *
- * NOTHING MOVES YOU NOW HAS TWO ROWS, one per clause, and this asserts both are
- * there rather than only the one it is about. A build that dropped the first
- * would leave the node half working with this test still green.
- */
-bool FCataclysmPassiveEndOnApplierDeathFlagTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmApplierDeathTest;
-	using Combat = UCataclysmCombatAttributeSet;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager with an effect table"),
-				  Player.IsComplete()))
-	{
-		AddError(TEXT("If the effect table is what is missing, run  python "
-					  "tools/run_editor_python.py "
-					  "tools/generate_datatable_assets.py"));
-		return false;
-	}
-
-	const TArray<const FCataclysmPassiveEffectRow*> Effects =
-		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, FName(Node));
-	// FOUR SINCE THE RAVAGER TREE REWORK OF 2026-11-24: the two clauses this
-	// test is about, unconditioned, and the third sentence's two under 50 or
-	// more Fervour. The two clauses are the unconditioned rows.
-	if (!TestEqual(TEXT("Nothing Moves You grants four rows"), Effects.Num(), 4))
-	{
-		return false;
-	}
-	TSet<FString> Stats;
-	int32 Conditioned = 0;
-	for (const FCataclysmPassiveEffectRow* Row : Effects)
-	{
-		TestEqual(TEXT("each stated flat"), Row->ValueKind,
-				  FString(TEXT("flat")));
-		if (Row->Condition.IsEmpty())
-		{
-			Stats.Add(Row->Stat);
-		}
-		else
-		{
-			++Conditioned;
-			TestEqual(TEXT("the third sentence's rows ask for 50 or more Fervour"), Row->Condition,
-					  FString(TEXT("class_resource_points_at_least")));
-		}
-	}
-	TestEqual(TEXT("two clauses carry no condition"), Stats.Num(), 2);
-	TestEqual(TEXT("and two rows are the third sentence's"), Conditioned, 2);
-	TestTrue(TEXT("one is the resistance that halves an effect's length"),
-			 Stats.Contains(
-				 FString(UCataclysmSkillEffects::CrowdControlResistanceStat)));
-	TestTrue(TEXT("and one ends an effect when its applier dies"),
-			 Stats.Contains(FString(
-				 ACataclysmPlayerCharacter::
-					 CrowdControlEndsWhenItsApplierDiesStat)));
-
-	const FGameplayAttribute Flag =
-		Combat::GetCrowdControlEndsWhenItsApplierDiesAttribute();
-	Hold(Player, false);
-	TestEqual(TEXT("an unspent Ravager's stuns outlive whoever applied them"),
-			  Player.AbilitySystem->GetNumericAttribute(Flag), 0.0f, 0.001f);
-
-	Hold(Player, true);
-	TestEqual(TEXT("taking Nothing Moves You turns the flag on"),
-			  Player.AbilitySystem->GetNumericAttribute(Flag), 1.0f, 0.001f);
-
-	Hold(Player, false);
-	TestEqual(TEXT("and giving the point back turns it off"),
-			  Player.AbilitySystem->GetNumericAttribute(Flag), 0.0f, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveEndsAStunOnItsAppliersDeathTest,
-	"Cataclysm.Passives.NothingMovesYouEndsAStunWhenYouKillTheEnemyThatAppliedIt",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The clause itself, end to end through a real death.
- *
- * THE STUN IS ASSERTED RUNNING FIRST. Without that opening reading this test
- * would pass against a build where the stun never landed at all, which is the
- * failure it is least able to notice otherwise.
- */
-bool FCataclysmPassiveEndsAStunOnItsAppliersDeathTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmApplierDeathTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager with an effect table"),
-				  Player.IsComplete()))
-	{
-		return false;
-	}
-	Hold(Player, true);
-
-	ACataclysmEnemyCharacter* Stunner =
-		SpawnEnemy(World, FVector(300.0f, 0.0f, 0.0f));
-	if (!TestNotNull(TEXT("an enemy to do the stunning"), Stunner))
-	{
-		return false;
-	}
-
-	UCataclysmSkillEffects::ApplyStun(Stunner, Player.Character, TenSeconds,
-									  /*DamageDealt=*/0.0f,
-									  /*bStunIsDesigned=*/true);
-	if (!TestTrue(TEXT("the enemy's stun landed, which every reading below is "
-					   "about"),
-				  UCataclysmSkillEffects::IsStunned(Player.Character)))
-	{
-		return false;
-	}
-
-	KilledByThePlayer(Player, Stunner);
-
-	TestFalse(TEXT("killing the enemy that applied it ends the stun outright"),
-			  UCataclysmSkillEffects::IsStunned(Player.Character));
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveAStunSurvivesAnotherKillTest,
-	"Cataclysm.Passives.AStunSurvivesWhenYouKillSomeOtherEnemy",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The applier and not just anybody, which is the whole rule.
- *
- * WITHOUT THIS THE CHANGE LOOKS CORRECT WHILE ENDING STUNS FROM ENEMIES THE
- * PLAYER NEVER TOUCHED. The test above passes just as well against a build that
- * removed every stun on any kill; only this one separates them.
- */
-bool FCataclysmPassiveAStunSurvivesAnotherKillTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmApplierDeathTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager with an effect table"),
-				  Player.IsComplete()))
-	{
-		return false;
-	}
-	Hold(Player, true);
-
-	ACataclysmEnemyCharacter* Stunner =
-		SpawnEnemy(World, FVector(300.0f, 0.0f, 0.0f));
-	ACataclysmEnemyCharacter* Bystander =
-		SpawnEnemy(World, FVector(0.0f, 300.0f, 0.0f));
-	if (!TestNotNull(TEXT("an enemy to do the stunning"), Stunner)
-		|| !TestNotNull(TEXT("and another to kill instead"), Bystander))
-	{
-		return false;
-	}
-
-	UCataclysmSkillEffects::ApplyStun(Stunner, Player.Character, TenSeconds,
-									  /*DamageDealt=*/0.0f,
-									  /*bStunIsDesigned=*/true);
-	if (!TestTrue(TEXT("the stun landed"),
-				  UCataclysmSkillEffects::IsStunned(Player.Character)))
-	{
-		return false;
-	}
-
-	// THE ONE KILLED IS NOT THE ONE THAT STUNNED.
-	KilledByThePlayer(Player, Bystander);
-
-	TestTrue(TEXT("killing some other enemy leaves the stun running"),
-			 UCataclysmSkillEffects::IsStunned(Player.Character));
-
-	// AND KILLING THE RIGHT ONE STILL ENDS IT, so this test cannot pass because
-	// the rule never fires at all.
-	KilledByThePlayer(Player, Stunner);
-	TestFalse(TEXT("and killing the one that did stun ends it"),
-			  UCataclysmSkillEffects::IsStunned(Player.Character));
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveNoNodeNoEndingTest,
-	"Cataclysm.Passives.WithoutNothingMovesYouAKillEndsNoStun",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The node and not a rule everybody has.
- *
- * Being stunned until the stun runs out is what happens to every character in
- * the game. A test that only checked the half WITH the node would pass against
- * a build where killing anything ended every stun for everyone.
- */
-bool FCataclysmPassiveNoNodeNoEndingTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmApplierDeathTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager with an effect table"),
-				  Player.IsComplete()))
-	{
-		return false;
-	}
-
-	// NO POINT SPENT.
-	Hold(Player, false);
-
-	ACataclysmEnemyCharacter* Stunner =
-		SpawnEnemy(World, FVector(300.0f, 0.0f, 0.0f));
-	if (!TestNotNull(TEXT("an enemy to do the stunning"), Stunner))
-	{
-		return false;
-	}
-
-	UCataclysmSkillEffects::ApplyStun(Stunner, Player.Character, TenSeconds,
-									  /*DamageDealt=*/0.0f,
-									  /*bStunIsDesigned=*/true);
-	if (!TestTrue(TEXT("the stun landed"),
-				  UCataclysmSkillEffects::IsStunned(Player.Character)))
-	{
-		return false;
-	}
-
-	KilledByThePlayer(Player, Stunner);
-
-	TestTrue(TEXT("without the node the stun outlives the enemy that applied "
-				  "it, as it does for every character"),
-			 UCataclysmSkillEffects::IsStunned(Player.Character));
 	return true;
 }
 

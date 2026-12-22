@@ -47,6 +47,17 @@ bool UCataclysmFear::ApplyFear(AActor* Instigator, AActor* Target, float Seconds
 	Seconds = UCataclysmSkillEffects::HeldSecondsAfterCrowdControlResistance(Target, Seconds);
 	if (Seconds <= 0.0f)
 	{
+		UCataclysmSkillEffects::NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
+		return false;
+	}
+
+	// DIRGE RESONANCE'S "FEAR IMMUNITY", and any skill, node or item that names fear or all crowd control. TOLD TO THE
+	// ONE IT WOULD HAVE FRIGHTENED, and asked before the window below as `ApplyStun` asks it, since the Ravager's tree
+	// edit of 2026-12-21.
+	if (UCataclysmSkillEffects::HasTag(Target, FearImmuneTag())
+		|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Fear")))
+	{
+		UCataclysmSkillEffects::NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 		return false;
 	}
 
@@ -55,13 +66,6 @@ bool UCataclysmFear::ApplyFear(AActor* Instigator, AActor* Target, float Seconds
 	// Fear, Hex, Knockback or Taunt effect"; Diablo IV: "Fear has no effect on
 	// bosses".
 	if (RefusedByTheRedirectionRules(Target))
-	{
-		return false;
-	}
-
-	// DIRGE RESONANCE'S "FEAR IMMUNITY", and any skill that names fear.
-	if (UCataclysmSkillEffects::HasTag(Target, FearImmuneTag())
-		|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Fear")))
 	{
 		return false;
 	}

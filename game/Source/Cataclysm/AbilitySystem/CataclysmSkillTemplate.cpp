@@ -2221,11 +2221,12 @@ bool UCataclysmSkillTemplate::IsImmuneTo(const AActor* Who,
 		{
 			return true;
 		}
-		// AND A ROW THAT SAYS NOTHING MAY LOWER THE CHARACTER'S SPEED, `movement_speed_reduction_suppressed`:
-		// Ravager's Unstoppable ("nothing lowers your Movement Speed" while an enemy is within 4 metres) and Relentless. The Death
+		// AND A ROW THAT SAYS NOTHING MAY LOWER THE CHARACTER'S SPEED, `movement_speed_reduction_suppressed`: the Ravager's
+		// Unstoppable ("nothing lowers your Movement Speed" while an enemy is within 4 metres), Nothing Moves You (the same
+		// at 50 or more Fervour) and Relentless. The Death
 		// trees' slice C6d2 (2026-11-25), ruled by the coordinating session as a fix to bundle 1's ruling that an
 		// immunity to Slow works everywhere: until then a War aura's movement reduction, which only this function's
-		// answer drops, still slowed both. Asked as `ACataclysmPlayerCharacter::RefreshMovementSpeed` asks it, with
+		// answer drops, still slowed their holders. Asked as `ACataclysmPlayerCharacter::RefreshMovementSpeed` asks it, with
 		// its conditions judged and the attribute as the answer when no row states it, because Relentless's row has
 		// no condition and is folded into the attribute. That reader is unchanged.
 		if (Effect.Equals(TEXT("Slow"), ESearchCase::IgnoreCase))
@@ -2241,6 +2242,17 @@ bool UCataclysmSkillTemplate::IsImmuneTo(const AActor* Who,
 				return true;
 			}
 		}
+	}
+
+	// AND 100 OR MORE CROWD CONTROL RESISTANCE, which lets nothing it shortens land and so is an immunity like any other.
+	// The owner's Ravager tree edit of 2026-12-21, Nothing Moves You: "when any immunity of yours stops an enemy's crowd
+	// control". HERE, so every function that applies crowd control hears it and tells the character what it refused. NOT A
+	// STAGGER, which resistance does not shorten (ruled 2026-09-23), AND NOT A SLOW, which is no crowd control. The
+	// resistance asks nothing of this function, so it cannot recurse.
+	if (!Effect.Equals(TEXT("Stagger"), ESearchCase::IgnoreCase) && !Effect.Equals(TEXT("Slow"), ESearchCase::IgnoreCase)
+		&& UCataclysmSkillEffects::AfterCrowdControlResistance(Who, 1.0f) <= 0.0f)
+	{
+		return true;
 	}
 
 	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())

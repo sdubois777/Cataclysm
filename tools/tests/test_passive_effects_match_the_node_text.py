@@ -914,7 +914,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: 1156 SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21, `tools/reapply_berserker_tree_edit_workbook.py`): Iron Will,
 #: Vital Strikes and Crimson Pact each go from one row to two, Unstoppable from three to one, and Weaving, Thick Skin,
 #: Cut and Run and Eternal Hunger keep their counts.
-AUTHORED_ROWS = 1156
+#: 1160 SINCE THE OWNER'S RAVAGER TREE EDIT (2026-12-21, `tools/reapply_ravager_tree_edit_workbook.py`): Overreach and
+#: Ground Down each gain one, No Ground Given two (a decay stopped for each of the three stats that hold one) and the
+#: Shadow's Siege of One one, and Nothing Moves You goes from four to three; every other node rewritten keeps its count.
+AUTHORED_ROWS = 1160
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -3359,9 +3362,11 @@ VALUE_FORMS = {
     # "three or more minions" -- so it is exempted in `VALUE_IN_WORDS` instead.
     "minions_draw_nearby_enemies_metres": "{value:g} metres",
 
-    # "Your melee attacks reach 2 metres further than the skill states": a flat
-    # distance, written with its unit. Overreach, issue #1515.
+    # "Your melee attacks reach 2 metres further and pull each enemy they hit to
+    # within 2 metres of you": two flat distances, written with their unit.
+    # Overreach, issue #1515, and the owner's Ravager tree edit of 2026-12-21.
     "melee_reach_metres": "{value:g} metres",
+    "melee_hits_pull_to_within_metres": "to within {value:g} metres",
 
     # "reserve 10 more fervour": Hive Mind's Fervour added to each minion's
     # reserve, the owner's Ritualist tree edit of 2026-12-20. Press-Ganged's
@@ -3632,6 +3637,9 @@ VALUE_FORMS = {
     # (Sacrificial Ward). The singular matches the plural, as above.
     "minion_death_blast_radius_metres": "{value:g} metres",
     "enemies_near_slowed_within_metres": "{value:g} metres",
+    # AND WADE IN'S "each enemy within 4 metres of you takes", the owner's
+    # Ravager tree edit of 2026-12-21.
+    "enemies_near_damaged_within_metres": "{value:g} metres",
     "applied_cripple_and_weaken_held_within_metres": "{value:g} metres",
     "lethal_hit_survived_every_seconds": "{value:g} second",
     "damage_immunity_after_lethal_hit_seconds": "{value:g} second",
@@ -4252,15 +4260,23 @@ VALUE_IN_WORDS = {
         ("your hits cannot be evaded", 1.0),
 
     # UNSTOPPABLE IS ONE SENTENCE AND TWO ROWS, so it appears twice with two
-    # different phrases from it. The stun, the shove and the knockdown are one
-    # stat at a hundred -- the knockdown since issue #1815 on 2026-09-17, which
-    # is why the sentence now names it -- and that is what "cannot" means for a
-    # stat that scales an amount;
-    # the slow is a separate flag because movement speed is not crowd control
-    # resistance and is resolved somewhere else entirely.
-    ("Ravager_keystone_spine_003", "crowd_control_resistance"):
-        ("cannot be stunned", 100.0),
-    # AND RINGED IN BONE'S, the same words under five or more minions within 6
+    # different phrases from it: a flag of one for the immunity, and one for the
+    # walking speed, which is resolved somewhere else entirely. NOTHING MOVES
+    # YOU SAYS BOTH IN THE SAME WORDS. The owner's Ravager tree edit of
+    # 2026-12-21.
+    ("Ravager_keystone_spine_003", "immune_to_crowd_control"):
+        ("no crowd control can be applied to you", 1.0),
+    ("Ravager_keystone_spine_003", "movement_speed_reduction_suppressed"):
+        ("nothing lowers your movement speed", 1.0),
+    ("Ravager_keystone_a_kB", "immune_to_crowd_control"):
+        ("no crowd control can be applied to you", 1.0),
+    ("Ravager_keystone_a_kB", "movement_speed_reduction_suppressed"):
+        ("nothing lowers your movement speed", 1.0),
+    # AND UNBREAKING'S LIMIT, "no single hit can take more than a quarter of
+    # your maximum health", which is 25 per cent of it. The same edit.
+    ("Ravager_keystone_a_kA", "single_hit_cap_percent_of_maximum_health"):
+        ("more than a quarter of your maximum health", 25.0),
+    # RINGED IN BONE'S CROWD CONTROL under five or more minions within 6
     # metres (the Death trees' slice C6d1, 2026-11-25). Its slow is the flag
     # `immune_to_slow`, read by `UCataclysmSkillTemplate::IsImmuneTo`.
     ("Necromancer_keystone_gr_kC", "crowd_control_resistance"):
@@ -4315,8 +4331,6 @@ VALUE_IN_WORDS = {
     # that carries the rule.
     ("Ritualist_basic_spine_000", "curse_death_raises_imp"):
         ("rises as a lesser imp that fights for you", 1.0),
-    ("Ravager_keystone_spine_003", "movement_speed_reduction_suppressed"):
-        ("slowed", 1.0),
     # THE SHADOW'S MARKS, the Death trees' slice C6e (2026-11-25): a count of
     # one each, Deathmark's "is marked" and Two Marks' "You mark two enemies".
     ("Shadow_keystone_b_kB", "death_marks_held"): ("the strongest enemy within 15 metres is marked", 1.0),
@@ -4367,22 +4381,6 @@ VALUE_IN_WORDS = {
     ("Necromancer_capstone_50", "minions_detonate_on_contact"): ("detonate on contact", 1.0),
     ("Necromancer_keystone_ch_kC", "fervour_on_minion_detonated_reserve_multiple"): ("equal to twice what it reserved", 2.0),
 
-    # FIFTY IS "HALF", by the arithmetic the resistance already uses:
-    # Amount x (1 - Resisted / 100). Its second clause, about an effect ending
-    # when its applier dies, is not this row: it is the node's second row,
-    # `crowd_control_ends_when_its_applier_dies`, read by the player's death
-    # handling. This comment said "not built yet" after that row was built.
-    ("Ravager_keystone_a_kB", "crowd_control_resistance"):
-        ("last half as long", 50.0),
-
-    # AND THE SAME NODE'S SECOND CLAUSE, WHICH IS A FLAG. Issue #1515. This
-    # is the first node in this list with TWO entries, because its one
-    # sentence carries two rules and they are two stats. The phrase here is
-    # the second clause and the one above is the first, so a reword that drops
-    # either still fails for that one alone.
-    ("Ravager_keystone_a_kB", "crowd_control_ends_when_its_applier_dies"):
-        ("ends entirely when you kill the enemy that applied it", 1.0),
-
     ("Ravager_keystone_d_kA", "movement_speed_reduction_suppressed"):
         ("cannot be reduced by any effect", 1.0),
 
@@ -4423,6 +4421,14 @@ VALUE_IN_WORDS = {
         ("at least a half circle", 180.0),
     ("Ravager_keystone_d_kC", "fervour_decay_per_second"):
         ("your fervour does not decay", 1.0),
+    # AND THE TWO OTHER DECAYS THE SAME SENTENCE STOPS, the Shadow's and the
+    # Soul Collector's, counted from the last kill, and the Bulwark's and the
+    # Berserker's, counted from the last combat: the owner's Ravager tree edit
+    # of 2026-12-21, question 6.
+    ("Ravager_keystone_d_kC", "fervour_kill_decay_per_second"):
+        ("your fervour does not decay", 1.0),
+    ("Ravager_keystone_d_kC", "fervour_decay_out_of_combat_per_second"):
+        ("your fervour does not decay", 1.0),
     ("Ritualist_capstone_25", "curse_death_extra_imps"):
         ("two imps rather than one", 1.0),
     # AND SET STANCE'S KNOCKBACK CLAUSE, a switch since issue #1755 that needed no
@@ -4431,15 +4437,6 @@ VALUE_IN_WORDS = {
     ("Ravager_basic_spine_006", "knockback_suppressed"):
         ("cannot be knocked back", 1.0),
 
-    # AND NOTHING MOVES YOU'S SECOND CLAUSE, keyed by its condition as well,
-    # because the keystone's first clause already holds the (node, stat) key for
-    # its flat 50: one stat, two rows, two phrases. See `in_words` below.
-    ("Ravager_keystone_a_kB", "crowd_control_resistance",
-     "class_resource_points_at_least"):
-        ("no crowd control can be applied", 100.0),
-    ("Ravager_keystone_a_kB", "movement_speed_reduction_suppressed",
-     "class_resource_points_at_least"):
-        ("no crowd control can be applied", 1.0),
     # THE SOUL COLLECTOR TREE'S SLICES 5 AND 8 (2026-12-20). Full Lantern's second clause, "Fervour reserved counts as
     # Fervour held", all of it, Chained Souls' stat at 100; and Spent Souls Rise's "Every 10 Fervour you spend creates
     # a Risen minion", one husk for each 10, the 10 written in `UCataclysmAbilitySystemComponent::NoteFervourSpent`.
@@ -4565,6 +4562,10 @@ ACTION_VALUE_FORMS = {
     "crossfire": ("at {value:g}% of its damage",),
     "titanfall": ("for {value:g} seconds",),
     "apply_status": ("{value:g}% chance",),
+    # IN AMONG THEM'S "a 4% chance to repeat at once at no cost" AND NOTHING MOVES YOU'S "stunned for 1 second", the
+    # owner's Ravager tree edit of 2026-12-21.
+    "repeat_skill": ("{value:g}% chance to repeat",),
+    "apply_status_seconds": ("for {value:g} second",),
     # Chain Reaction's "the nearest inactive trap within 8 meters" (the War trees' data rows, 2026-11-27): the radius.
     "trigger_traps_nearby": ("within {value:g} meters",),
     # THE FERRYMAN, the Death trees' slice C4c1 (2026-11-25): "bursts for 10% of

@@ -1193,6 +1193,10 @@ INVENTORY = {
         "Iron Will's share of what a hit dealt past the enemy's life (the owner's Berserker tree edit, 2026-12-21), "
         "asked beside the three leeches with the same tags they are asked with",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
+     'FName(SingleHitCapPercentStat), FGameplayTagContainer(), 0.0f'):
+        "Unbreaking's limit on one hit (the owner's Ravager tree edit, 2026-12-21), asked of the character struck, who has "
+        "no skill in hand; whether the striker is a Boss is asked beside it",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat), AssetTags, 0.0f'):
         "Vital Strikes' flag (the owner's Berserker tree edit, 2026-12-21), asked of the dealer as each blow's critical "
         "chance is set, with the blow's own tags as its critical chance is asked",
@@ -1609,10 +1613,6 @@ INVENTORY = {
      'FName(UCataclysmDamageCalculation::NonCriticalDamageStat), AssetTags, UCataclysmDamageCalculation::NormalNonCriticalDamage, -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered(GetOwningActor()), GetOwningActor()'):
         'the share a hit keeps when its critical roll fails, asked on '
         'the same terms as the critical multiplier beside it (issue #1686)',
-    ('game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp',
-     'FName(CrowdControlEndsWhenItsApplierDiesStat), FGameplayTagContainer(), Cataclysm->GetNumericAttribute( UCataclysmCombatAttributeSet:: GetCrowdControlEndsWhenItsApplierDiesAttribute())'):
-        'a character sheet reading, which has no skill or target in '
-        'hand at all',
     ('game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp',
      'FName(TEXT("movement_speed")), FGameplayTagContainer(), FromAttribute'):
         'a character sheet reading, which has no skill or target in '

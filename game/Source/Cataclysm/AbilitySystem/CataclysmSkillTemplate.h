@@ -1693,18 +1693,23 @@ public:
 	 * so narrowing this to one shape would have covered one of the two rows it
 	 * was written for.
 	 *
-	 * `CrowdControl` IN A ROW ANSWERS TRUE FOR ALL SIX EFFECTS, because that is
-	 * what "immune to all crowd control" says and listing six things to mean one
-	 * is how a row loses one of them in a later edit.
+	 * `CrowdControl` IN A ROW ANSWERS TRUE FOR EVERY EFFECT, because that is
+	 * what "immune to all crowd control" says and listing each of them to mean
+	 * all is how a row loses one of them in a later edit.
+	 *
+	 * 100 OR MORE CROWD CONTROL RESISTANCE ANSWERS TRUE TOO, since the Ravager's tree edit of 2026-12-21, for every effect
+	 * but `Stagger`, which resistance does not shorten, and `Slow`, which is no crowd control.
+	 *
+	 * WHO ASKS. A function that applies crowd control asks for its own effect and tells the character what its immunity
+	 * refused (`UCataclysmSkillEffects::NoteCrowdControlReceived`); a silence and Madness ask since the Necromancer's tree
+	 * edit of 2026-12-21. `UCataclysmMovementSkill::CanBeRelocatedByARow` and the steady pull of `ACataclysmGroundZone`
+	 * ask for `Displacement` and tell nobody. `Slow` is asked by the code that works out a walking speed, since
+	 * 2026-11-25: an actor immune to Slow ignores every movement reduction
+	 * (`ACataclysmPlayerCharacter::RefreshMovementSpeed`, `ACataclysmEnemyCharacter::WalkSpeedMultiplierWithSlows`).
 	 *
 	 * @param Who     the character that might be immune
-	 * `Slow` IS ASKED BY THE CODE THAT WORKS OUT A WALKING SPEED, since 2026-11-25: an actor immune to Slow ignores
-	 * every movement reduction (`ACataclysmPlayerCharacter::RefreshMovementSpeed`,
-	 * `ACataclysmEnemyCharacter::WalkSpeedMultiplierWithSlows`). `Pin` and `Madness` are asked by no code.
-	 *
-	 * @param Effect  one of `Stun`, `Knockdown`, `Slow`, `Displacement`, `Pin`
-	 *                or `Madness`. The design's own words, from its table of
-	 *                which effects the anti-stun-lock rule covers
+	 * @param Effect  one of `Stun`, `Knockdown`, `Stagger`, `Displacement`, `Pin`, `Fear`, `Taunt`, `Silence`, `Madness` or
+	 *                `Slow`
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	static bool IsImmuneTo(const AActor* Who, const FString& Effect);

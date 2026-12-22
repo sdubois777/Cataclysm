@@ -115,18 +115,16 @@ bool UCataclysmTaunt::ApplyTaunt(AActor* Taunter, AActor* Target, float Seconds)
 		return false;
 	}
 
-	// A SKILL THE TARGET IS RUNNING MAY REFUSE IT, as it may a stun: `Immune=Taunt`, or `Immune=CrowdControl`.
+	// A SKILL THE TARGET IS RUNNING MAY REFUSE IT, as it may a stun: `Immune=Taunt`, or `Immune=CrowdControl`. So does 100%
+	// or more crowd-control resistance (#6). The target is told, as of a stun it refuses, since 2026-12-21.
 	if (UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Taunt")))
 	{
+		UCataclysmSkillEffects::NoteCrowdControlReceived(Taunter, Target, /*bRefused=*/true);
 		return false;
 	}
 
-	// CROWD-CONTROL RESISTANCE SHORTENS IT, as it does a stun, and at 100% or more nothing is left (#6).
+	// LESS CROWD-CONTROL RESISTANCE SHORTENS IT, as it does a stun (#6).
 	Seconds = UCataclysmSkillEffects::HeldSecondsAfterCrowdControlResistance(Target, Seconds);
-	if (Seconds <= 0.0f)
-	{
-		return false;
-	}
 
 	// GONE CREATURES' ENTRIES ARE DROPPED BEFORE ONE IS ADDED, so the register holds only the living.
 	for (auto It = TauntsHeld().CreateIterator(); It; ++It)

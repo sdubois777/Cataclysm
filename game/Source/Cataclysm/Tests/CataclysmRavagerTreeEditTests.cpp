@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmFollowThrough.h"
+#include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -26,6 +27,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
@@ -33,6 +35,7 @@
 #include "Tests/CataclysmTestWorld.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
@@ -93,13 +96,14 @@ namespace CataclysmRavagerTreeEditTest
 								 Result == ECataclysmEquipResult::Equipped || Result == ECataclysmEquipResult::Swapped);
 		}
 
-		/** Put on boots carrying this drawback at its worst roll. */
-		bool WearBootsWith(FAutomationTestBase& Test, const TCHAR* Drawback) const
+		/** Put on boots carrying this benefit, and this drawback at its worst roll. */
+		bool WearBootsWith(FAutomationTestBase& Test, const TCHAR* Drawback,
+						   const TCHAR* Benefit = TEXT("Positive_Ultimate_has_1_3_additional_charges")) const
 		{
 			FCataclysmItem Item;
 			Item.Base = FName(TEXT("Boots_Sabatons"));
 			FCataclysmRolledEnchantment Rolled;
-			Rolled.Positive = FName(TEXT("Positive_Ultimate_has_1_3_additional_charges"));
+			Rolled.Positive = FName(Benefit);
 			Rolled.Negative = FName(Drawback);
 			Rolled.NegativeRoll = 1.0f;
 			Item.Enchantments.Add(Rolled);
@@ -254,6 +258,22 @@ namespace CataclysmRavagerTreeEditTest
 			{TEXT("a fear"), [](AActor* By, AActor* To)
 			 { return UCataclysmFear::ApplyFear(By, To, 2.0f, By->GetActorLocation()); }},
 			{TEXT("a taunt"), [](AActor* By, AActor* To) { return UCataclysmTaunt::ApplyTaunt(By, To, 2.0f); }}};
+	}
+
+	/** The seconds of stun left on `Who`, or nought. */
+	float RavagerEditStunLeftOn(const AActor* Who)
+	{
+		const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Who);
+		float Longest = 0.0f;
+		if (Its)
+		{
+			for (const float Left : Its->GetActiveEffectsTimeRemaining(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(
+					 FGameplayTagContainer(UCataclysmSkillEffects::StunnedTag()))))
+			{
+				Longest = FMath::Max(Longest, Left);
+			}
+		}
+		return Longest;
 	}
 
 	/** What one second of each class's Fervour decay takes from a player holding 50. */
@@ -875,6 +895,146 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerInAmongThemTest,
 	}
 	Slots->EquipWeaponType(TEXT("Crossbow"));
 	TestFalse(TEXT("control: a ranged basic attack never repeats"), Repeats(HeldBasic(TEXT("Crossbow")), 0.0f));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Nothing Moves You
+// ---------------------------------------------------------------------------
+
+CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerNothingMovesYouTest,
+	"Cataclysm.RavagerTreeEdit.NothingMovesYouStunsAnEnemyWhoseCrowdControlAnImmunityOfYoursStops")
+{
+	using namespace CataclysmRavagerTreeEditTest;
+	using Effects = UCataclysmSkillEffects;
+	// NOTHING MOVES YOU (Ravager_keystone_a_kB): "At 50 or more Fervour, nothing lowers your Movement Speed and no crowd
+	// control can be applied to you. At any Fervour, when any immunity of yours stops an enemy's crowd control, that enemy
+	// is stunned for 1 second, unless it is a Boss." An enemy 3 metres away applies each kind to a player. THE CONTROLS:
+	// without the node, with it at 49 Fervour, and beside every immunity below a kind that immunity does not stop. A
+	// silence and Madness stopped by the immunity itself are measured in the Necromancer's tree edit.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FRavagerEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Enemy = RavagerEditCreatureAt(World, 3.0f, 0.0f, 100000.0f);
+	ACataclysmFloorHazardSource* FloorSource = ACataclysmFloorHazardSource::ForFloor(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()) || !TestNotNull(TEXT("set-up: an enemy"), Enemy)
+		|| !TestNotNull(TEXT("set-up: the source of a floor's own crowd control"), FloorSource)
+		|| !Player.WearBootsWith(*this, TEXT("Negative_Can_t_use_a_basic_attack"),
+								 TEXT("Positive_While_below_30_HP_you_are_immune_to_crowd_contr")))
+	{
+		return false;
+	}
+	const auto StartAgain = [&Player, Enemy]
+	{
+		Player.Release();
+		Effects::RemoveEffectsGranting(Player.Character, UCataclysmSilence::SilencedTag());
+		Effects::RemoveEffectsGranting(Enemy, Effects::StunnedTag());
+		Effects::RemoveEffectsGranting(Enemy, Effects::StunImmuneTag());
+		Effects::RemoveEffectsGranting(Enemy, Effects::StaggeredTag());
+		Enemy->SetActorLocation(FVector(300.0f, 0.0f, 0.0f));
+		UCataclysmTaunt::EndTauntsBy(Enemy);
+	};
+	// EVERY KIND, AND THE KINDS `Stopped` NAMES ARE REFUSED AND ANSWERED BY A STUN OF `Answer` SECONDS ON THE ENEMY.
+	TArray<FRavagerEditHold> Kinds = RavagerEditHolds();
+	TArray<FString> AllKinds;
+	for (const FRavagerEditHold& Each : Kinds)
+	{
+		AllKinds.Add(Each.Kind);
+	}
+	const auto Expect = [this, &Player, Enemy, &Kinds, &StartAgain](const TCHAR* Case, const TArray<FString>& Stopped,
+																	float Answer)
+	{
+		for (const FRavagerEditHold& Each : Kinds)
+		{
+			StartAgain();
+			const bool bStopped = Stopped.Contains(Each.Kind);
+			TestEqual(*FString::Printf(TEXT("%s: whether %s takes hold"), Case, Each.Kind),
+					  Each.TakesHold(Enemy, Player.Character), !bStopped);
+			TestEqual(*FString::Printf(TEXT("%s: the seconds the enemy is stunned for %s"), Case, Each.Kind),
+					  RavagerEditStunLeftOn(Enemy), bStopped ? Answer : 0.0f, 0.01f);
+		}
+		StartAgain();
+	};
+	const auto WalksAt = [&Player]
+	{
+		Player.Character->RefreshMovementSpeed();
+		return Player.Character->GetCharacterMovement()->MaxWalkSpeed;
+	};
+	const FRavagerEditPick Node = {TEXT("Ravager_keystone_a_kB"), 1, 0};
+
+	// AT 50 FERVOUR.
+	Player.Take({});
+	Player.SetFervour(50.0f);
+	Expect(TEXT("control, without the node at 50 Fervour"), {}, 0.0f);
+	Player.Take({Node});
+	Player.SetFervour(49.0f);
+	Expect(TEXT("control, with it at 49 Fervour"), {}, 0.0f);
+	const float Unslowed = WalksAt();
+	Player.System->HoldAuraShare(ECataclysmAuraShareKind::MovementReduced, Enemy, 20.0f, 60.0f);
+	TestEqual(TEXT("control: at 49 Fervour a reduction of 20% lowers the walking speed"), WalksAt(), Unslowed * 0.8f, 0.5f);
+	Player.SetFervour(50.0f);
+	TestEqual(TEXT("**at 50 it lowers nothing**"), WalksAt(), Unslowed, 0.5f);
+	Player.System->ReleaseAuraSharesFrom(Enemy);
+	Expect(TEXT("**at 50 Fervour**"), AllKinds, 1.0f);
+
+	// INSIDE THE 5 SECONDS A STUN, A KNOCKDOWN AND A FEAR SHARE, the player's own and the enemy's.
+	for (const FRavagerEditHold& Each : Kinds)
+	{
+		const FString Kind = Each.Kind;
+		if (Kind != TEXT("a stun") && Kind != TEXT("a knockdown") && Kind != TEXT("a fear"))
+		{
+			continue;
+		}
+		StartAgain();
+		Player.SetFervour(49.0f);
+		TestTrue(TEXT("set-up: a stun lands at 49 Fervour and opens the player's 5 seconds"),
+				 Effects::ApplyStun(Enemy, Player.Character, 1.0f, 0.0f, /*bStunIsDesigned=*/true));
+		Player.SetFervour(50.0f);
+		TestFalse(*FString::Printf(TEXT("%s inside them does not take hold at 50"), Each.Kind),
+				  Each.TakesHold(Enemy, Player.Character));
+		TestEqual(*FString::Printf(TEXT("**and the enemy is still stunned for %s**"), Each.Kind),
+				  RavagerEditStunLeftOn(Enemy), 1.0f, 0.01f);
+		Effects::RemoveEffectsGranting(Enemy, Effects::StunnedTag());
+		Each.TakesHold(Enemy, Player.Character);
+		TestEqual(*FString::Printf(TEXT("but not a second time inside its own 5 seconds, for %s"), Each.Kind),
+				  RavagerEditStunLeftOn(Enemy), 0.0f, 0.01f);
+	}
+
+	// A BOSS IS REFUSED AND NOT STUNNED.
+	Enemy->RarityStep = ACataclysmEnemyCharacter::FirstBossRarityStep;
+	Expect(TEXT("**a Boss, at 50 Fervour**"), AllKinds, 0.0f);
+	Enemy->RarityStep = 0;
+
+	// A FLOOR'S OWN STUN COMES FROM NO ENEMY, so it is stopped and nothing is stunned for it.
+	TestFalse(TEXT("a dungeon rule's stun does not take hold at 50 Fervour"),
+			  Effects::ApplyStun(FloorSource, Player.Character, 2.0f, 0.0f, /*bStunIsDesigned=*/true));
+	TestEqual(TEXT("**and its source, which is no enemy, is not stunned**"), RavagerEditStunLeftOn(FloorSource), 0.0f, 0.01f);
+
+	// AT NO FERVOUR, SET STANCE (Ravager_basic_spine_006, 4 points) STOPS A KNOCKBACK AND A PUSH.
+	Player.Take({Node, {TEXT("Ravager_basic_spine_006"), 4, 0}});
+	Expect(TEXT("**no Fervour, with Set Stance**"), {TEXT("a knockback"), TEXT("a push aside")}, 1.0f);
+	TestFalse(TEXT("a knockback the player gives itself is stopped too"),
+			  Effects::ApplyKnockbackFrom(Player.Character, Player.Character, FVector(100.0f, 0.0f, 0.0f), 200.0f));
+	TestEqual(TEXT("**and does not stun the player, who is no enemy**"), RavagerEditStunLeftOn(Player.Character), 0.0f, 0.01f);
+
+	// AND THE BOOTS' "WHILE BELOW 30% HP YOU ARE IMMUNE TO CROWD CONTROL", which is a crowd control resistance of 100. A
+	// stagger is not shortened by resistance and lands.
+	Kinds.Add({TEXT("a silence"), [](AActor* By, AActor* To) { return UCataclysmSilence::ApplySilence(By, To, 2.0f); }});
+	Player.Take({Node});
+	Expect(TEXT("control, no Fervour, the boots at full health"), {}, 0.0f);
+	Player.SetHealthShare(0.2f);
+	TArray<FString> ByResistance = AllKinds;
+	ByResistance.Remove(TEXT("a stagger"));
+	ByResistance.Add(TEXT("a silence"));
+	Expect(TEXT("**no Fervour, the boots at 20% health**"), ByResistance, 1.0f);
+	TestTrue(TEXT("a resistance of 100 is an immunity to Madness"),
+			 UCataclysmSkillTemplate::IsImmuneTo(Player.Character, TEXT("Madness")));
+	TestFalse(TEXT("and none to a stagger"), UCataclysmSkillTemplate::IsImmuneTo(Player.Character, TEXT("Stagger")));
+	TestFalse(TEXT("nor to a slow"), UCataclysmSkillTemplate::IsImmuneTo(Player.Character, TEXT("Slow")));
 	return true;
 }
 

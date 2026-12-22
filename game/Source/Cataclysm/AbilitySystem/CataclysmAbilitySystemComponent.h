@@ -1891,9 +1891,10 @@ public:
 	static const TCHAR* ApplyStatusToSelfSizedAction;
 
 	/**
-	 * Two more statuses, which only an action that lays a status on the wearer may name. `StunStatus` is a stun for
-	 * the row's seconds. `AppliedDotStatus` is the ailment the wearer has just applied to another character, which
-	 * `NoteDotApplied` records before the `dot_applied` event is raised.
+	 * Two more statuses. `StunStatus` is a stun for the row's seconds: on the wearer, or on the event's other character by
+	 * `ApplyStatusSecondsAction` (Riposte, ruled 2026-11-25; Nothing Moves You, 2026-12-21). `AppliedDotStatus`, which only
+	 * an action that lays a status on the wearer may name, is the ailment the wearer has just applied to another
+	 * character, which `NoteDotApplied` records before the `dot_applied` event is raised.
 	 */
 	static const TCHAR* StunStatus;
 	static const TCHAR* AppliedDotStatus;

@@ -21,9 +21,8 @@
  *
  * THE RAVAGER'S UNSTOPPABLE HELD THIS ROW until the owner's Ravager tree edit of 2026-12-21, and these tests keep its
  * name. It holds `immune_to_crowd_control` instead now, which a drawback on the resistance cannot take below immunity;
- * `CataclysmRavagerTreeEditTests.cpp` measures that. Rows of 100 resistance under a condition still ship: Ringed in Bone
- * (`Necromancer_keystone_gr_kC`), Unyielding (`SoulCollector_capstone_200`, option 1) and "While below 30% HP you are
- * immune to crowd control".
+ * `CataclysmRavagerTreeEditTests.cpp` measures that. Rows of 100 resistance under a condition still ship: Unyielding
+ * (`SoulCollector_capstone_200`, option 1) and "While below 30% HP you are immune to crowd control".
  *
  * WHAT THESE SHOW is that `UCataclysmSkillEffects::AfterCrowdControlResistance` ASKS THE STAT PIPELINE instead of
  * reading the gameplay attribute, because a CONDITIONED row is never folded into an attribute. The stat means "shorten

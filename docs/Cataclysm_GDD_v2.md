@@ -2975,6 +2975,14 @@ of its uses.
 
   
 
+**An immunity to crowd control stops every kind of it:** a stun, a knockdown, a stagger, a knockback, a push, a pull, a launch, a pin, a fear, a taunt, a silence and Madness. Madness since 2026-12-21, by the owner's answer to "Does immunity to crowd control also stop Madness?", so that no sentence needs an exception. **A Crowd Control Resistance of 100% or more is an immunity too**, to all of these but a stagger, which resistance does not shorten. Below 100% it shortens each of them but a stagger and Madness. Cripple, Wither and Weaken are not crowd control, and an immunity to it does not stop them landing.
+
+  
+
+**What an immunity stops can be answered, however often it comes.** The Ravager's Nothing Moves You stuns the enemy whose crowd control was stopped for 1 second, and the Bulwark's Immovable Object strikes it for 3% of maximum health. A stun, a knockdown and a fear ask the target's immunity before they ask its 5 second window, so one that arrives inside that window is answered as well. The stun that answers obeys all three parts of the rule itself: it never holds a boss, and it cannot hold an enemy again within 5 seconds.
+
+  
+
 **A slow is not a stun and is not covered by this rule.** Cripple reduces an enemy's movement and attack speed and leaves it able to act, which is why its reduction caps below total — a full stop would be a stun by another name. The same reasoning applies to Weaken.
 
   
