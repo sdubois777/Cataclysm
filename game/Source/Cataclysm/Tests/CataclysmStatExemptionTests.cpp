@@ -24579,6 +24579,84 @@ namespace CataclysmStatExemptionTest
 					  Measure(true) > 0.1f);
 	}
 
+	/** Which stat of the Singularity's third stage a probe is about. */
+	enum class ESingularityArea : uint8
+	{
+		CollapsingStar,
+		KeepsDrawing,
+		SecondCentre,
+		HalfAsWide,
+		CirclesYou,
+		StandingDraws
+	};
+
+	/** How an area skill strikes, that tree's stage 3 (2026-12-22): `UCataclysmAreaStrikes` reads these. As the probe above. */
+	void ProbeSingularityArea(FAutomationTestBase& Test, ESingularityArea Which)
+	{
+		using namespace CataclysmSingularityNodeTest;
+		struct FAsked
+		{
+			const TCHAR* Stat;
+			FSingularityPick Node;
+		};
+		static const FAsked Each[] = {
+			{TEXT("area_skill_more_per_fervour_of_a_full_bar"), {TEXT("Singularity_keystone_spine_003"), 1, 0}},
+			{TEXT("area_skills_keep_drawing_metres_per_second"), {TEXT("Singularity_capstone_25"), 1, 1}},
+			{TEXT("area_skills_second_centre_within_metres"), {TEXT("Singularity_capstone_50"), 1, 1}},
+			{TEXT("area_skills_half_as_wide"), {TEXT("Singularity_capstone_200"), 1, 1}},
+			{TEXT("aimed_area_skills_circle_you_percent"), {TEXT("Singularity_capstone_200"), 1, 2}},
+			{TEXT("standing_still_draws_metres_per_second"), {TEXT("Singularity_capstone_100"), 1, 2}},
+		};
+		const FAsked& Asked = Each[static_cast<int32>(Which)];
+		const auto Measure = [&Test, &Asked, Which](bool bHeld)
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return 0.0f;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			const FSingularityPlayer Player(World);
+			UCataclysmProjectileSkill* Skill = Player.IsReady(Test) ? SingularityAimed(Player, SingularityFalls) : nullptr;
+			if (!Test.TestNotNull(TEXT("an aimed area skill"), Skill))
+			{
+				return 0.0f;
+			}
+			Player.Take(bHeld ? TArray<FSingularityPick>({Asked.Node}) : TArray<FSingularityPick>());
+			ACataclysmEnemyCharacter* Enemy = SingularityCreatureAt(World, 5.0f, 0.0f);
+			const float Full = SingularityHealthOf(Enemy);
+			switch (Which)
+			{
+			case ESingularityArea::CollapsingStar:
+				Player.SetFervour(Player.Get(NodeResource::GetMaxClassResourceAttribute()));
+				SingularityUseAt(Player, Skill, 12.0f);
+				return Player.Get(NodeResource::GetMaxClassResourceAttribute()) - Player.Fervour();
+			case ESingularityArea::KeepsDrawing:
+				SingularityUseAt(Player, Skill, 12.0f);
+				return static_cast<float>(SingularityDrawingGrounds(World).Num());
+			case ESingularityArea::SecondCentre:
+				// THE ENEMY STANDS 7 METRES FROM THE AIM, outside the first strike.
+				SingularityUseAt(Player, Skill, 12.0f);
+				return Full - SingularityHealthOf(Enemy);
+			case ESingularityArea::HalfAsWide:
+				return FMath::Max(0.0f, 4.0f - Skill->ScaledRadiusCm() / 100.0f);
+			case ESingularityArea::CirclesYou:
+				SingularityUseAt(Player, Skill, 12.0f);
+				CataclysmTestWorld::RunClock(World, 1.2f);
+				return Full - SingularityHealthOf(Enemy);
+			case ESingularityArea::StandingDraws:
+				CataclysmTestWorld::RunClock(World, 0.6f);
+				return static_cast<float>(SingularityDrawingGrounds(World).Num());
+			default:
+				return 0.0f;
+			}
+		};
+		Test.TestEqual(FString::Printf(TEXT("%s: control, without it the reading is nothing"), Asked.Stat), Measure(false), 0.0f,
+					   0.01f);
+		Test.TestTrue(FString::Printf(TEXT("%s is asked for, so with it the reading is above nothing"), Asked.Stat),
+					  Measure(true) > 0.1f);
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
 		static const TMap<FString, FProbe> Made = []
@@ -24684,6 +24762,19 @@ namespace CataclysmStatExemptionTest
 			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::ToTheStrongest); }},
 			{TEXT("hit_pulls_the_struck_metres"),
 			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::BasicAttackPulls); }},
+			// AND HOW ITS AREA SKILLS STRIKE, THE THIRD STAGE (2026-12-22): one probe, told which stat.
+			{TEXT("area_skill_more_per_fervour_of_a_full_bar"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::CollapsingStar); }},
+			{TEXT("area_skills_keep_drawing_metres_per_second"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::KeepsDrawing); }},
+			{TEXT("area_skills_second_centre_within_metres"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::SecondCentre); }},
+			{TEXT("area_skills_half_as_wide"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::HalfAsWide); }},
+			{TEXT("aimed_area_skills_circle_you_percent"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::CirclesYou); }},
+			{TEXT("standing_still_draws_metres_per_second"),
+			 [](FAutomationTestBase& Test) { ProbeSingularityArea(Test, ESingularityArea::StandingDraws); }},
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
 			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
 			{TEXT("can_shotgun"), &ProbeCanShotgun},

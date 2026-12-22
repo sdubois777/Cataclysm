@@ -43,6 +43,7 @@
 #include "AbilitySystem/CataclysmHealthDebt.h"
 // For the stack a cost paid soon after the last one builds. Issue #1002.
 #include "AbilitySystem/CataclysmStacks.h"
+#include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 // For the type a skill's own ground is drawn in. Issue #818.

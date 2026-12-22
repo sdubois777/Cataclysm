@@ -202,6 +202,9 @@ EXPRESSED_ANOTHER_WAY = {
     ("Singularity_basic_d_b1", "0", "target_beyond_metres"):
         "Turned Aside's 'evasion chance against enemies more than 6 metres from you' is the attacker's distance on a blow "
         "taken, attacker_beyond_metres",
+    ("Singularity_capstone_50", "1", "target_neighbours_at_least"):
+        "Binary's 'the most other enemies within 2 metres of it' chooses the enemy the second strike lands on "
+        "(UCataclysmAreaStrikes::MostCrowdedNear) and is no condition on a bonus",
     ("SoulCollector_basic_b_a0", "0", "seconds_after_kill"):
         "Kill Chain's 'within 2 seconds of each other' is its stacks' 2-second life (own_stacks, StackSeconds 2)",
     ("SoulCollector_basic_c_b0", "0", "target_in_your_siphon"):

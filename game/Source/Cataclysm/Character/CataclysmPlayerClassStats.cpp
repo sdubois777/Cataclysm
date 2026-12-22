@@ -2120,6 +2120,14 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// AND ITS STARTING NODE'S PULL of each enemy the basic attack hits, in metres (2026-12-22), asked there too with the
 		// hit's tags. No attribute and no base.
 		TEXT("hit_pulls_the_struck_metres"),
+		// THE SINGULARITY'S TREE, STAGE 3 (2026-12-22): how an area skill strikes, all asked by `UCataclysmAreaStrikes`:
+		// Collapsing Star, Lasting Pull, Binary, Black Star, Satellite and Fixed Star.
+		TEXT("area_skill_more_per_fervour_of_a_full_bar"),
+		TEXT("area_skills_keep_drawing_metres_per_second"),
+		TEXT("area_skills_second_centre_within_metres"),
+		TEXT("area_skills_half_as_wide"),
+		TEXT("aimed_area_skills_circle_you_percent"),
+		TEXT("standing_still_draws_metres_per_second"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic

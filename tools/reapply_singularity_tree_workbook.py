@@ -142,6 +142,20 @@ TREE: tuple[Node, ...] = (
          (R("pulls_push_away", "flat", 1),
           R("weapon_damage_when_pushed_into_a_wall_or_an_enemy", "flat", 150)), option=1),
 
+    # ---- how an area skill strikes (2026-12-22). The seconds, the metres, the widths and the damage kept that a sentence states
+    # beside its row's figure are the game's (`UCataclysmAreaStrikes`).
+    Node(SING + "keystone_spine_003", "Collapsing Star", (R("area_skill_more_per_fervour_of_a_full_bar", "flat", 1),)),
+    # HEAVY CENTRE: half a percent for each percent of the way in from the edge, which is 50% in the middle.
+    Node(SING + "keystone_b_kA", "Heavy Centre",
+         damage("more", 0.5, tags="Type.AOE", scale="percent_nearer_the_centre_of_area", step=1, cap=100)),
+    Node(SING + "capstone_25", "Lasting Pull", (R("area_skills_keep_drawing_metres_per_second", "flat", 1.5),), option=1),
+    Node(SING + "capstone_50", "Binary", (R("area_skills_second_centre_within_metres", "flat", 8),), option=1),
+    Node(SING + "capstone_100", "Fixed Star",
+         (R("standing_still_draws_metres_per_second", "flat", 1.5),)
+         + damage("more", 30, cond="while_stationary", cond2="target_within_metres", cond_value2=3), option=2),
+    Node(SING + "capstone_200", "Black Star", (R("area_skills_half_as_wide", "flat", 1),), option=1),
+    Node(SING + "capstone_200", "Satellite", (R("aimed_area_skills_circle_you_percent", "flat", 30),), option=2),
+
     # ---- the first arm: many enemies close together
     Node(SING + "basic_a_stem0", "Shoulder to Shoulder",
          damage("increased", 2, cond="target_neighbours_at_least", cond_value=1)),
@@ -246,15 +260,31 @@ SNATCH_BEFORE = "Every enemy within 3 meters of it is struck, dragged to it, hel
 SNATCH_NOW = "Every enemy within 3 meters of it is dragged to it, struck, held in place"
 
 
-def snatchs_sentence(book) -> tuple[object, str] | None:
-    """The cell of Snatch's sentence and what it should hold, or None when it holds that already."""
+#: DARK STAR BURSTS OVER AN AREA AND ITS TAGS DID NOT SAY SO, so nothing that speaks of area skills reached it (2026-12-22).
+#: Fold Space and the other Void skills that strike an area carry this tag. ITS HIT CAN NO LONGER BE EVADED and its burst grows
+#: with Area of Effect, as for every skill that carries it.
+DARK_STARS_TAGS_BEFORE = ("Item.Weapon.Greatsword, Element.Void, Type.Spell, Type.Projectile, Keyword.CC, "
+                          "Keyword.DoT.VoidSplinter, Type.Ranged")
+DARK_STARS_TAGS_NOW = DARK_STARS_TAGS_BEFORE + ", Type.AOE.PointBlank"
+
+
+def skill_cells(book) -> list[tuple[object, str, str]]:
+    """The two cells of the weapon skills this tree changed that do not hold it yet: the cell, its new text, what changes."""
     sheet = book[SKILLS_SHEET]
     cells = [cell for row in sheet.iter_rows() for cell in row
              if isinstance(cell.value, str) and (SNATCH_BEFORE in cell.value or SNATCH_NOW in cell.value)]
     if len(cells) != 1:
         raise ReapplyError(f"{len(cells)} cells of {SKILLS_SHEET!r} hold Snatch's sentence, not one; look at it by hand")
-    now = cells[0].value.replace(SNATCH_BEFORE, SNATCH_NOW)
-    return None if now == cells[0].value else (cells[0], now)
+    sentence = cells[0].value.replace(SNATCH_BEFORE, SNATCH_NOW)
+
+    heads = [cell.value for cell in sheet[1]]
+    tags = [row[heads.index("Tags")] for row in sheet.iter_rows(min_row=2)
+            if row[heads.index("Skill Name")].value == "Dark Star"]
+    if len(tags) != 1 or tags[0].value not in (DARK_STARS_TAGS_BEFORE, DARK_STARS_TAGS_NOW):
+        raise ReapplyError(f"Dark Star's tags are not the ones this script knows in {SKILLS_SHEET!r}; look at it by hand")
+    wanted = [(cells[0], sentence, "Snatch's sentence names the drag before the blow"),
+              (tags[0], DARK_STARS_TAGS_NOW, "Dark Star carries the tag of a skill that strikes an area")]
+    return [each for each in wanted if each[0].value != each[1]]
 
 
 def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
@@ -262,15 +292,15 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
     book = openpyxl.load_workbook(path)
     base.refuse_what_a_save_would_lose(book)
     effects = base.plan_effects(book[base.EFFECTS_SHEET], NODES, any_tree=True)
-    sentence = snatchs_sentence(book)
-    if not effects.changed and not sentence:
+    skills = skill_cells(book)
+    if not effects.changed and not skills:
         return ["every row of the Singularity's tree is already written; nothing written"]
-    report = effects.report + (["Snatch's sentence names the drag before the blow"] if sentence else [])
+    report = effects.report + [what for _, _, what in skills]
     if check_only:
-        return report + [f"{effects.changed + bool(sentence)} change(s) to make; nothing written (--check)"]
+        return report + [f"{effects.changed + len(skills)} change(s) to make; nothing written (--check)"]
 
-    if sentence:
-        sentence[0].value = sentence[1]
+    for cell, text, _ in skills:
+        cell.value = text
     others = {s.title: base._snapshot(s) for s in book.worksheets if s.title != base.EFFECTS_SHEET}
     base._write(book[base.EFFECTS_SHEET], effects)
     book.save(path)
@@ -283,7 +313,7 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
         if base._snapshot(after[title]) != cells:
             raise ReapplyError(f"the sheet {title!r} changed on saving, and it was not written")
     base._read_back(after, effects, base.EFFECTS_SHEET)
-    return report + [f"wrote {effects.changed + bool(sentence)} change(s); {base.EFFECTS_SHEET!r} now holds "
+    return report + [f"wrote {effects.changed + len(skills)} change(s); {base.EFFECTS_SHEET!r} now holds "
                      f"{len(effects.new)} rows (was {len(effects.old)}), and nothing else changed"]
 
 
