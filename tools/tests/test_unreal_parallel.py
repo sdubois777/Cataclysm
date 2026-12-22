@@ -135,7 +135,7 @@ def test_a_division_that_leaves_a_test_out_or_gives_it_twice_is_refused() -> Non
         unreal_parallel.refuse_a_bad_division(SUITE, [long])
 
 
-def test_fewer_editors_start_when_the_memory_for_them_is_not_free() -> None:
+def test_how_many_editors_the_free_memory_has_room_for() -> None:
     each, left = unreal_parallel.PROCESS_MEMORY_MB, unreal_parallel.MEMORY_LEFT_FREE_MB
     fit = unreal_parallel.processes_that_fit
     assert fit(6, left + 6 * each) == 6 and fit(6, left + 99 * each) == 6
@@ -279,8 +279,11 @@ def test_a_test_the_source_reader_misses_fails_the_run_from_the_engines_list(edi
     assert "the source declares ran in no process" not in printed, printed
 
 
-def test_a_run_without_the_engines_list_fails(editors: Editors, capsys) -> None:
-    editors.change[1] = lambda lines: [line for line in lines if "Automation Tests" not in line]
+@pytest.mark.parametrize("missing", ["Automation Tests", "\t'Cataclysm.Zeta."], ids=["all of it", "one name"])
+def test_a_run_without_the_engines_whole_list_fails(editors: Editors, capsys, missing) -> None:
+    """The name left out is of a test the source reader misses, so nothing else would say that it did not run."""
+    editors.engine_holds = (*SUITE, "Cataclysm.Zeta.DeclaredInAWayNothingReads")
+    editors.change[1] = lambda lines: [line for line in lines if missing not in line]
     code, printed = command_line(capsys)
     assert code == 1 and "no process printed the engine's own list" in printed, printed
 
@@ -372,6 +375,23 @@ def test_an_editor_that_never_starts_fails_the_run(editors: Editors, capsys) -> 
     assert "FAILED: process 3 wrote no log, so its editor failed to start." in printed, printed
 
 
+def test_a_log_an_earlier_run_left_is_not_read_as_this_ones(editors: Editors, capsys) -> None:
+    """A run that was stopped leaves the logs of the editors that had finished. Editor 3 writes none this time."""
+    share = shares("Cataclysm", SUITE, unreal_parallel.read_times(), 3)[2]
+    unreal_parallel.process_log(3).write_text(
+        editors.log(unreal_parallel.editor_command(3, share), 3), encoding="utf-8")
+    editors.no_log.add(3)
+    code, printed = command_line(capsys)
+    assert code == 1 and "FAILED: process 3 wrote no log, so its editor failed to start." in printed, printed
+
+
+def test_a_saved_folder_an_earlier_run_left_is_not_taken_for_this_ones(editors: Editors, capsys) -> None:
+    unreal_parallel.saved_folder(2).mkdir()
+    editors.no_saved_folder.add(2)
+    code, printed = command_line(capsys)
+    assert code == 1 and "FAILED: process 2 made no Saved_Tests2 folder" in printed, printed
+
+
 def test_an_editor_that_performed_nothing_fails_the_run(editors: Editors, capsys) -> None:
     editors.change[3] = lambda lines: [lines[0], "LogAutomationCommandLine: Display: ...Automation Test Queue Empty 0 "
                                                  "tests performed."]
@@ -385,19 +405,20 @@ def test_an_editor_that_shared_the_saved_folder_fails_the_run(editors: Editors, 
     assert code == 1 and "FAILED: process 2 made no Saved_Tests2 folder" in printed, printed
 
 
+@pytest.mark.parametrize("number", [1, 2, 3])
 @pytest.mark.parametrize("old, new, said", [
     ("Result={Success}", "Result={Fail}", "failed: "),
     ("2 written and deleted, 0 left behind", "2 written and deleted, 1 left behind: Run_A",
-     "FAILED: the tests left 1 save slot behind: Run_A (in game/Saved_Tests3/SaveGames)."),
+     "FAILED: the tests left 1 save slot behind: Run_A (in game/Saved_Tests{number}/SaveGames)."),
     ("Test saves:", "Nothing about saves:", "FAILED: the clean-up's summary was not logged"),
     ("Log file open", "LogModelContextProtocol: Starting MCP server on port 8000", "MCP server: started on port 8000"),
     ("Log file open", "LogInit: Failed to register test with the name 'FTwin'", "refused to register 1 test"),
 ], ids=["a failed test", "a save left", "no save line", "an MCP server", "a refused test"])
-def test_what_fails_one_editors_run_fails_the_run_of_several(editors: Editors, capsys, old, new, said) -> None:
-    """In the LAST editor, so a reader that stops at the first does not pass."""
-    editors.change[3] = lambda lines: [line.replace(old, new) for line in lines]
+def test_what_fails_one_editors_run_fails_the_run_of_several(editors: Editors, capsys, old, new, said, number) -> None:
+    """In each editor in turn, so a reader that keeps only the first's or the last's does not pass."""
+    editors.change[number] = lambda lines: [line.replace(old, new) for line in lines]
     code, printed = command_line(capsys)
-    assert code == 1 and said in printed, printed
+    assert code == 1 and said.replace("{number}", str(number)) in printed, printed
 
 
 def test_a_log_another_process_still_holds_does_not_cost_the_results(editors: Editors, capsys, monkeypatch) -> None:
@@ -429,7 +450,9 @@ def test_each_editor_has_its_own_folder_and_log_and_starts_no_server(editors: Ed
     for number, command in enumerate(editors.commands, 1):
         assert f"-saveddirsuffix=Tests{number}" in command
         assert f"-abslog={unreal_parallel.process_log(number)}" in command
-        assert unreal_build.MCP_SERVER_OFF in command and set(unreal_parallel.MESSAGING_OFF) <= set(command)
+        assert unreal_build.MCP_SERVER_OFF in command
+        for bus in ("Udp", "Tcp"):
+            assert f"-ini:Engine:[/Script/{bus}Messaging.{bus}MessagingSettings]:EnableTransport=False" in command
         assert "-NoAssetRegistryCacheWrite" in command, (
             "each editor would write game/Intermediate/CachedAssetRegistry, and the one that loses fails a test")
     assert ["List;" in " ".join(command) for command in editors.commands] == [True, False, False]
@@ -445,6 +468,16 @@ def test_the_editors_still_running_are_stopped_when_the_run_is(editors: Editors)
         unreal_parallel.run("Cataclysm", shares("Cataclysm", SUITE, Times(), 3), SUITE, start=editors.start,
                             wait=interrupted)
     assert editors.killed == [1, 2, 3]
+
+
+@pytest.mark.parametrize("free_mb, started", [(30_800, 4), (30_799, 3), (24_600, 3), (18_400, 2)])
+def test_a_whole_run_starts_as_many_editors_as_there_is_memory_for(editors: Editors, capsys, monkeypatch, free_mb,
+                                                                  started) -> None:
+    """The editors that start, not only the arithmetic. For less than 18,400 MB it is one: the tests of one editor."""
+    monkeypatch.setattr(unreal_parallel, "free_memory_mb", lambda: free_mb)
+    code, printed = command_line(capsys, "--prefix", "Cataclysm")
+    assert len(editors.commands) == started and not editors.alone and code == 0, printed
+    assert (f"the tests run in {started} processes at once and not 4" in printed) == (started < 4), printed
 
 
 # ---------------------------------------------------------------------------
@@ -530,8 +563,15 @@ def test_no_python_test_can_start_an_editor(monkeypatch: pytest.MonkeyPatch, tmp
 # What is read, and what is recorded
 # ---------------------------------------------------------------------------
 
+#: The patterns that are not read from an editor's kept lines: four read the build's output or the C++ source, one reads
+#: a line already found, and one reads the time at the start of a line. EVERY OTHER PATTERN IS HELD TO `READ_LINES`.
+#: A new one that belongs here is added here; any other needs its line below and its text in `READ_LINES`.
+NOT_READ_FROM_THE_KEPT_LINES = {"COMPILE_LINE", "RESULT_LINE", "ACTION_COUNT", "DECLARED_TEST", "TEST_SAVES_PARTS", "STAMP"}
+
+
 def test_every_line_a_reader_wants_is_kept(editors: Editors) -> None:
-    """Each pattern read from a log matches the same text in the kept lines as in the whole log."""
+    """Each pattern read from a log matches the same text in the kept lines as in the whole log. A pattern whose lines
+    are not kept finds nothing in a run in several editors, and its check never fails one."""
     whole = "\n".join([
         "LogModelContextProtocol: Starting MCP server on port 8000 (override with -ModelContextProtocolPort=N).",
         "Failed to register test with the name 'FTwin'", "LogAutomationCommandLine: Display: Found 2 Automation Tests",
@@ -545,15 +585,14 @@ def test_every_line_a_reader_wants_is_kept(editors: Editors) -> None:
     with unreal_build.TEST_LOG.open("wb") as joined:
         kept = unreal_parallel.read_log(1, joined)
     assert "nobody reads this" not in kept and len(kept.splitlines()) == len(whole.splitlines()) - 2
-    patterns = [value for module in (unreal_build, unreal_parallel) for name, value in vars(module).items()
-                if isinstance(value, re.Pattern) and name in (
-                    "TEST_RESULT", "TESTS_PERFORMED", "TESTS_FOUND", "FOUND_PATH", "COMPLETED_PATH", "SKIPPED_HALF",
-                    "COMPLETED_RESULT_PATH", "TEST_SAVES", "MCP_SERVER_STARTED", "REFUSED_REGISTRATION", "ENGINE_LIST",
-                    "LISTED_TEST", "PEAK_MEMORY", "STARTED_PATH")]
-    assert len(patterns) == 14
-    for pattern in patterns:
-        found = [[pattern.findall(line) for line in text.splitlines() if pattern.search(line)] for text in (whole, kept)]
-        assert found[0] and found[0] == found[1], pattern.pattern
+    patterns = {name: value for module in (unreal_build, unreal_parallel) for name, value in vars(module).items()
+                if isinstance(value, re.Pattern)}
+    assert NOT_READ_FROM_THE_KEPT_LINES < set(patterns)
+    for name in set(patterns) - NOT_READ_FROM_THE_KEPT_LINES:
+        found = [[patterns[name].findall(line) for line in text.splitlines() if patterns[name].search(line)]
+                 for text in (whole, kept)]
+        assert found[0], f"no line above matches {name}, so nothing shows that its lines are kept"
+        assert found[0] == found[1], f"READ_LINES lacks the text of {name}'s line, so a divided run never sees it"
     assert unreal_build.TEST_LOG.read_bytes().endswith(whole.encode())
 
 

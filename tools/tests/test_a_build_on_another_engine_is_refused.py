@@ -23,6 +23,7 @@ import pytest
 import run_editor_python
 import unreal_build
 import unreal_lock
+import unreal_parallel
 
 
 def an_engine(root: pathlib.Path, major: int, minor: int) -> pathlib.Path:
@@ -164,6 +165,18 @@ def test_a_test_run_on_another_engine_is_refused_before_the_editor_starts(marker
     monkeypatch.setattr(subprocess, "run", no_editor)
     with pytest.raises(unreal_build.EngineMismatch, match="Refusing to run the automation tests"):
         unreal_build.run_automation_tests("Cataclysm.Nothing.")
+
+
+def test_a_test_run_in_several_editors_on_another_engine_is_refused_before_any_starts(marker, on_58, monkeypatch):
+    marker.write_text("5.9\n", encoding="utf-8")
+    started = []
+    monkeypatch.setattr(unreal_parallel, "start_editor", started.append)
+    names = ("Cataclysm.Nothing.One", "Cataclysm.Nothing.Two")
+    divided = unreal_parallel.shares("Cataclysm", names, unreal_parallel.Times(), 2)
+    assert len(divided) == 2
+    with pytest.raises(unreal_build.EngineMismatch, match="Refusing to run the automation tests"):
+        unreal_parallel.run("Cataclysm", divided, names)
+    assert not started
 
 
 def test_an_editor_script_on_another_engine_is_refused(marker, on_58):
