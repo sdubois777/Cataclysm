@@ -5,8 +5,10 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "Character/CataclysmArtLookup.h"
+#include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Misc/Guid.h"
@@ -14,14 +16,15 @@
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "UObject/Package.h"
 
 /**
- * What a creature does on a machine that does not have its art pack: it looks for its body once in the process and says
- * once that the body is missing.
+ * What a creature does on a machine that does not have its art pack: it looks for its body once in the process, says once
+ * that the body is missing, and asks nothing of a mesh with no model.
  *
  * WHY IT IS TESTED. No pack is in git, so every worktree and every continuous integration run is such a machine, and the
- * test suite creates hundreds of thousands of creatures there. One whole run on 2026-12-21 wrote 671,976 warnings that a
- * body is missing, and the engine's test controller keeps every warning until the run ends.
+ * test suite creates hundreds of thousands of creatures there. One whole run on 2026-12-21 wrote 1,029,332 warnings, 98 of
+ * every 100 of them these, and the engine's test controller keeps every warning until the run ends.
  *
  * WHERE THE PACK IS INSTALLED a creature wears its body, so the tests that create one check that instead and say so.
  */
@@ -68,6 +71,9 @@ namespace CataclysmMissingArtTest
 		const TCHAR* Wanted = nullptr;
 		TArray<FString> Lines;
 	};
+
+	/** The engine's warning when a mesh with no model is asked for a bone or a socket. */
+	const TCHAR* NoModelWarning = TEXT("No SkeletalMesh for Component");
 
 	/** Five Imps spawned into a running world, as a floor spawns them. */
 	TArray<ACataclysmImpCharacter*> SpawnFiveImps(UWorld* World)
@@ -217,6 +223,67 @@ bool FCataclysmMissingArtImpsSayTest::RunTest(const FString&)
 	}
 
 	TestTrue(FString::Printf(TEXT("five Imps say at most once that their body is missing: %d"), Times), Times <= 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMissingArtBruteRockTest,
+	"Cataclysm.MissingArt.ABrutesRockRegistersOnlyOnAMeshWithAModel",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmMissingArtBruteRockTest::RunTest(const FString&)
+{
+	using namespace CataclysmMissingArtTest;
+
+	// CONTROL: the count sees the engine's warning. Without this a count that sees nothing would read as no warnings.
+	{
+		FScopedLines Asked(NoModelWarning);
+		NewObject<USkeletalMeshComponent>(GetTransientPackage())->GetSocketTransform(TEXT("hand_r"));
+		if (!TestTrue(TEXT("CONTROL: a mesh with no model warns when it is asked for a bone"), Asked.Kept().Num() > 0))
+		{
+			return false;
+		}
+	}
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FScopedLines Asked(NoModelWarning);
+	ACataclysmBruteCharacter* Brute =
+		World->SpawnActor<ACataclysmBruteCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("brute"), Brute) || !TestNotNull(TEXT("its rock"), Brute->CarriedRock.Get()))
+	{
+		return false;
+	}
+	Brute->SetActorLocation(FVector(300.0f, 0.0f, 0.0f));
+	TestEqual(TEXT("nothing asks an empty mesh for the hand while a Brute is created and moved"), Asked.Kept().Num(),
+			  0);
+
+	if (Brute->GetMesh()->GetSkeletalMeshAsset())
+	{
+		TestTrue(TEXT("a Brute with its model registers its rock"), Brute->CarriedRock->IsRegistered());
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("The Paragon Rampage pack is installed, so this Brute has its "
+														 "model. That its rock registers is checked; what a Brute "
+														 "without the model does is not."));
+	}
+	else
+	{
+		TestFalse(TEXT("a Brute with no model leaves its rock unregistered"), Brute->CarriedRock->IsRegistered());
+	}
+
+	// AND WITH A MODEL THE ROCK IS LEFT TO REGISTER, on every machine: the engine's cube stands in for the pack's model.
+	USkeletalMesh* StandIn = LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EngineMeshes/SkeletalCube.SkeletalCube"));
+	if (!TestNotNull(TEXT("set-up: the engine's skeletal cube"), StandIn))
+	{
+		return false;
+	}
+	Brute->GetMesh()->SetSkeletalMesh(StandIn);
+	Brute->CarriedRock->bAutoRegister = true;
+	Brute->PreRegisterAllComponents();
+	TestTrue(TEXT("with a model on the mesh the rock is left to register"), Brute->CarriedRock->bAutoRegister);
 	return true;
 }
 
