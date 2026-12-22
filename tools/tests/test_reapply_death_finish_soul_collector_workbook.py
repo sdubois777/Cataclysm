@@ -67,8 +67,9 @@ def test_the_tag_the_rows_name_is_declared_for_unreal():
 
 
 def test_the_tag_the_code_puts_on_a_use_is_the_one_the_rows_name():
-    text = (SOURCE / "CataclysmSkillTemplate.cpp").read_text(encoding="utf-8")
-    assert f'RequestGameplayTag(FName(TEXT("{script.SPENT_FERVOUR_TAG[0]}"))' in text
+    code = _code_of((SOURCE / "CataclysmSkillTemplate.cpp").read_text(encoding="utf-8"),
+                    "FGameplayTag UCataclysmSkillTemplate::SpentFervourTag()")
+    assert f'FCataclysmNamedTag Named(TEXT("{script.SPENT_FERVOUR_TAG[0]}"));' in code, code
 
 
 def _code_of(text: str, signature: str) -> str:

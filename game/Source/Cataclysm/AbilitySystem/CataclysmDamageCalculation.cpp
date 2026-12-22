@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 // For asking the defender for a stat instead of reading its attribute. #1022.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -535,81 +536,84 @@ const TCHAR* UCataclysmDamageCalculation::SkillCritChanceDataTagName =
 const TCHAR* UCataclysmDamageCalculation::ElementIsForColourOnlyTagName =
 	TEXT("Data.ElementIsForColourOnly");
 
-namespace
-{
-	/**
-	 * Requested by name rather than declared natively, for the same reason
-	 * UCataclysmSkillEffects::BurnTag is: a native declaration would create the
-	 * tag whether or not the vocabulary still lists it, which hides exactly the
-	 * disagreement worth catching. `CataclysmDamageTypeTests.cpp` checks each of
-	 * these is valid, because an invalid one would silently stop a property
-	 * travelling and every test that did not look would still pass.
-	 */
-	FGameplayTag TagNamed(const TCHAR* Name)
-	{
-		return UGameplayTagsManager::Get().RequestGameplayTag(
-			FName(Name), /*ErrorIfNotFound=*/false);
-	}
-}
+// THE TWELVE TAGS BELOW ARE REQUESTED BY NAME RATHER THAN DECLARED NATIVELY, for
+// the same reason UCataclysmSkillEffects::BurnTag is: a native declaration would
+// create the tag whether or not the vocabulary still lists it, which hides
+// exactly the disagreement worth catching. `CataclysmDamageTypeTests.cpp` checks
+// each of these is valid, because an invalid one would silently stop a property
+// travelling and every test that did not look would still pass. Each is searched
+// for once and then kept (`FCataclysmNamedTag`).
 
 FGameplayTag UCataclysmDamageCalculation::AreaDamageTag()
 {
-	return TagNamed(AreaDamageTagName);
+	static const FCataclysmNamedTag Named(AreaDamageTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::DamageOverTimeTag()
 {
-	return TagNamed(DamageOverTimeTagName);
+	static const FCataclysmNamedTag Named(DamageOverTimeTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::MeleeTag()
 {
-	return TagNamed(MeleeTagName);
+	static const FCataclysmNamedTag Named(MeleeTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::RangedTag()
 {
-	return TagNamed(RangedTagName);
+	static const FCataclysmNamedTag Named(RangedTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::ProjectileTag()
 {
-	return TagNamed(ProjectileTagName);
+	static const FCataclysmNamedTag Named(ProjectileTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::NoCriticalStrikeTag()
 {
-	return TagNamed(NoCriticalStrikeTagName);
+	static const FCataclysmNamedTag Named(NoCriticalStrikeTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::NoPenetrationTag()
 {
-	return TagNamed(NoPenetrationTagName);
+	static const FCataclysmNamedTag Named(NoPenetrationTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::NoWeaponSubTypeTag()
 {
-	return TagNamed(NoWeaponSubTypeTagName);
+	static const FCataclysmNamedTag Named(NoWeaponSubTypeTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::NoLeechTag()
 {
-	return TagNamed(NoLeechTagName);
+	static const FCataclysmNamedTag Named(NoLeechTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::NoRetaliationTag()
 {
-	return TagNamed(NoRetaliationTagName);
+	static const FCataclysmNamedTag Named(NoRetaliationTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::ElementIsForColourOnlyTag()
 {
-	return TagNamed(ElementIsForColourOnlyTagName);
+	static const FCataclysmNamedTag Named(ElementIsForColourOnlyTagName);
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDamageCalculation::SkillCritChanceDataTag()
 {
-	return TagNamed(SkillCritChanceDataTagName);
+	static const FCataclysmNamedTag Named(SkillCritChanceDataTagName);
+	return Named.Get();
 }
 
 FGameplayAttribute UCataclysmDamageCalculation::ResistanceAttributeFor(

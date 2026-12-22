@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmRemains.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 // For `DrawWhole`, which every mesh drawn with the marker material needs. 2026-12-02.
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 
@@ -203,7 +204,8 @@ void ACataclysmRemainsMarker::ShowDisc(float FloorBelowCm)
 
 FGameplayTag UCataclysmRemains::RaisedOnRemainsTag()
 {
-	return FGameplayTag::RequestGameplayTag(FName(RaisedOnRemainsTagName), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(RaisedOnRemainsTagName);
+	return Named.Get();
 }
 
 float UCataclysmRemains::StatOf(const AActor* Player, const TCHAR* Stat)

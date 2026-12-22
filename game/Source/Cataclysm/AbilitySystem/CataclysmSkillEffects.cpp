@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 // For the reach every spread of an ailment has.
 #include "AbilitySystem/CataclysmContagion.h"
 // For the chances to apply an ailment that a blow carries. Issue #899.
@@ -483,8 +484,8 @@ float UCataclysmSkillEffects::WeaponDamageOf(const UAbilitySystemComponent* Abil
 
 FGameplayTag UCataclysmSkillEffects::SpellTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(SpellTagName), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(SpellTagName);
+	return Named.Get();
 }
 
 bool UCataclysmSkillEffects::IsSpell(const FGameplayTagContainer& SkillTags)
@@ -646,10 +647,11 @@ namespace
 	 */
 	FGameplayTagContainer SkillEffectsTagsNamingGadgets()
 	{
+		static const FCataclysmNamedTag NamedDeployable(TEXT("Type.Deployable"));
+		static const FCataclysmNamedTag NamedGadget(TEXT("Type.Gadget"));
 		FGameplayTagContainer Named;
-		for (const TCHAR* Name : {TEXT("Type.Deployable"), TEXT("Type.Gadget")})
+		for (const FGameplayTag& Tag : {NamedDeployable.Get(), NamedGadget.Get()})
 		{
-			const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(FName(Name), /*ErrorIfNotFound=*/false);
 			if (Tag.IsValid())
 			{
 				Named.AddTag(Tag);
@@ -4369,9 +4371,10 @@ FGameplayTag UCataclysmSkillEffects::BurnTag()
 	// Requested by name rather than declared as a native tag, for the same
 	// reason CataclysmAbilitySlots requests the slot tags by name: a native
 	// declaration would create the tag whether or not the workbook still lists
-	// it, hiding exactly the disagreement that matters.
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Keyword.DoT.Burn")), /*ErrorIfNotFound=*/false);
+	// it, hiding exactly the disagreement that matters. Searched for once and then
+	// kept, as every function here that answers with one tag keeps its own.
+	static const FCataclysmNamedTag Named(TEXT("Keyword.DoT.Burn"));
+	return Named.Get();
 }
 
 bool UCataclysmSkillEffects::ApplyBurn(AActor* Instigator, AActor* Target,
@@ -4454,32 +4457,32 @@ FGameplayTag UCataclysmSkillEffects::StunnedTag()
 	// Requested by name rather than declared natively, for the reason BurnTag
 	// gives: a native declaration would create the tag whether or not the
 	// workbook still lists it, hiding exactly the disagreement that matters.
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.Stunned")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.Stunned"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmSkillEffects::StunImmuneTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.StunImmune")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.StunImmune"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmSkillEffects::KnockedDownTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.KnockedDown")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.KnockedDown"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmSkillEffects::PinnedTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.Pinned")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.Pinned"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmSkillEffects::StaggeredTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.Staggered")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.Staggered"));
+	return Named.Get();
 }
 
 bool UCataclysmSkillEffects::IsStunned(const AActor* Actor)
@@ -4559,8 +4562,8 @@ FGameplayTag UCataclysmSkillEffects::UntargetableTag()
 	// Requested by name rather than declared natively, for the reason `BurnTag`
 	// gives: a native declaration would create the tag whether or not the
 	// workbook still lists it, hiding exactly the disagreement that matters.
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.Untargetable")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.Untargetable"));
+	return Named.Get();
 }
 
 bool UCataclysmSkillEffects::ApplyUntargetable(AActor* Instigator,
@@ -5245,15 +5248,8 @@ bool UCataclysmSkillEffects::ApplyLaunch(AActor* Instigator, AActor* Target,
 
 FGameplayTag UCataclysmSkillEffects::DeadTag()
 {
-	// REMEMBERED ONCE FOUND, because `IsDead` is asked many times for each creature in every frame. Issue #3032. Still
-	// asked for by name, for the reason `BurnTag` gives. Every caller is on the game thread.
-	static FGameplayTag Dead;
-	if (!Dead.IsValid())
-	{
-		Dead = UGameplayTagsManager::Get().RequestGameplayTag(
-			FName(TEXT("State.Dead")), /*ErrorIfNotFound=*/false);
-	}
-	return Dead;
+	static const FCataclysmNamedTag Named(TEXT("State.Dead"));
+	return Named.Get();
 }
 
 bool UCataclysmSkillEffects::IsDead(const AActor* Actor)

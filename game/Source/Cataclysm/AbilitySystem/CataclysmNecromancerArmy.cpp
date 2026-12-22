@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
@@ -153,7 +154,8 @@ const UCataclysmArmyMark* UCataclysmArmyMark::Of(const AActor* Follower)
 
 FGameplayTag UCataclysmNecromancerArmy::PermanentTag()
 {
-	return FGameplayTag::RequestGameplayTag(FName(TEXT("Minion.Permanent")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Minion.Permanent"));
+	return Named.Get();
 }
 
 void UCataclysmNecromancerArmy::MakePermanent(ACataclysmMinion* Minion)

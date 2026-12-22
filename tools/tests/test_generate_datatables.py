@@ -8158,7 +8158,7 @@ class TestABurnThatEndsByTimeMayExplode:
             gen.DOT_EXPLODES_AT_EXPIRY_CHANCE_STAT)
         (burn,) = re.findall(
             r'FGameplayTag UCataclysmSkillEffects::BurnTag\(\)\s*\{.*?'
-            r'FName\(TEXT\("([^"]+)"\)\)', source, flags=re.S)
+            r'FCataclysmNamedTag Named\(TEXT\("([^"]+)"\)\)', source, flags=re.S)
         assert gen.EXPLODING_AILMENT_TAGS == (burn,) == (self.BURN,)
 
     def test_every_wrong_shape_is_refused_by_its_own_sentence(self, tmp_path):

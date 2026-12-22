@@ -1,20 +1,20 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSilence.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmCharacterBase.h"
-#include "GameplayTagsManager.h"
 
 FGameplayTag UCataclysmSilence::SilencedTag()
 {
 	// THE ONE PLACE THE NAME IS WRITTEN. The workbook's Tags sheet carries it; until it does, this is an invalid tag
 	// and no character is ever silenced.
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.Silenced")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.Silenced"));
+	return Named.Get();
 }
 
 bool UCataclysmSilence::ApplySilence(AActor* Instigator, AActor* Target, float Seconds)
