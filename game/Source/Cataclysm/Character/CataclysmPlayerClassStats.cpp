@@ -2414,6 +2414,16 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("health_owed_counts_as_missing"),
 		// Doctrine Made Flesh's "for 2 seconds", read by UCataclysmContagion::CopyEveryDebuff. Above nought means held.
 		TEXT("debuffs_copied_seconds"),
+		// Communion of Pain, Doctrine of Pain and Wounds That Feed, all three read by UCataclysmNova::EachSecond.
+		TEXT("overflow_nova_damage_per_fervour"),
+		TEXT("aura_damage_per_shared_debuff"),
+		TEXT("leech_restored_harms_enemies_near"),
+		// Exsanguinate and Blood Tithe, both read by UCataclysmAbilitySystemComponent::NoteHealthCostPaid.
+		TEXT("health_cost_strike_damage_per_percent"),
+		TEXT("health_cost_takes_off_cooldowns_seconds"),
+		// Flesh Craver, read by UCataclysmLeech::ReturnDamageTaken, and Stigmatic, by UCataclysmDebuffs::SpendOneOnABigHit.
+		TEXT("melee_hits_return_damage_taken_percent"),
+		TEXT("debuff_spent_on_a_big_hit"),
 	};
 	return Stats;
 }

@@ -1955,6 +1955,26 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						Resolved.Overkill = FMath::Max(0.0f, Left - GetHealth());
 					}
 				}
+				// AND A DEBUFF GIVEN FOR A THIRD OF A BIG HIT, Stigmatic, the owner's Masochist tree edit of 2026-12-21. A
+				// HIT, NOT A TICK OR AN AURA'S PULSE, as the sentence says. Before the saves, for the reason above.
+				if (!bEmptiedBeforeTheSaves && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse && GetHealth() > 0.0f)
+				{
+					const float WouldTake = Resolved.DealtToHealth + Resolved.Overkill + Resolved.AbsorbedByShield
+						+ Resolved.AbsorbedByMana + Resolved.AbsorbedByTemporary;
+					if (UCataclysmDebuffs::SpendOneOnABigHit(Guarded, WouldTake, GetMaxHealth()))
+					{
+						// TAKEN OFF WHAT WOULD HAVE PAID LAST, so the rest stands as a hit that much smaller would have left
+						// it: a barrier and a shield still take theirs before health does.
+						float Spared = WouldTake * UCataclysmDebuffs::SpentOnABigHitLessShare;
+						for (float* Part : {&Resolved.Overkill, &Resolved.DealtToHealth, &Resolved.AbsorbedByShield,
+											&Resolved.AbsorbedByMana, &Resolved.AbsorbedByTemporary})
+						{
+							const float Less = FMath::Min(Spared, FMath::Max(0.0f, *Part));
+							*Part -= Less;
+							Spared -= Less;
+						}
+					}
+				}
 				if (bEmptiedBeforeTheSaves)
 				{
 					Resolved.DealtToHealth = 0.0f;
@@ -2369,6 +2389,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 							Leeching->SetHitBeingAnnouncedCritical(WasCritical);
 						}
 					};
+					// FLESH CRAVER GIVES BACK A SHARE OF WHAT ENEMY HITS TOOK, at the character's melee hit. The owner's
+					// Masochist tree edit of 2026-12-21. Before the leech of this hit, for the reason above.
+					if (Hit.bIsMelee && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse)
+					{
+						UCataclysmLeech::ReturnDamageTaken(Leeching, LeechTags);
+					}
 					UCataclysmLeech::NoteHit(
 						const_cast<UAbilitySystemComponent*>(
 							Data.EffectSpec.GetContext()
@@ -2943,9 +2969,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// WHAT THE SHIELD LOST, `Outcome.AbsorbedByShield`, in the shield's own points: a magic blow's bonus and
 			// the defender's "energy shield takes increased damage" make it lose more than the raw blow held, as a
 			// slashing blow's bonus makes health lose more. A judgement of the writing session: the figure on the bar
-			// is the figure that fills Fervour, for the shield as for health. NOT THE TEMPORARY ABSORB AND NOT THE
-			// MANA a row puts first: the owner named the energy shield, and ruled on 2026-10-07 that the temporary
-			// absorb is separate from it. A judgement too.
+			// is the figure that fills Fervour, for the shield as for health. NOT THE MANA a row puts first: the owner named
+			// the energy shield. A judgement too.
+			//
+			// AND WHAT A BARRIER TOOK, EVERY BARRIER'S, at the same rate, since 2026-12-21: the owner's answer to the fifth
+			// question of the Masochist tree edit. "Damage to your energy shield or barrier counts as health lost." Until
+			// then the temporary absorb gave none.
 			//
 			// OUTSIDE THE BLOCK THAT WRITES HEALTH, BECAUSE A BLOW THE SHIELD TOOK WHOLE NEVER ENTERS IT. That block
 			// runs only when something reaches health, so a shield-only blow filled nothing for as long as this line
@@ -2980,10 +3009,11 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// character did not take. Its shield share fills none either, for the same reason.
 			const float HealthLostToTheBlow = FMath::Max(0.0f, ToHealth);
 			const float ShieldLostToTheBlow = FMath::Max(0.0f, Outcome.AbsorbedByShield);
-			if (!bShareOfAnAllysDamage && HealthLostToTheBlow + ShieldLostToTheBlow > 0.0f)
+			const float BarrierLostToTheBlow = FMath::Max(0.0f, Outcome.AbsorbedByTemporary);
+			const float LostToTheBlow = HealthLostToTheBlow + ShieldLostToTheBlow + BarrierLostToTheBlow;
+			if (!bShareOfAnAllysDamage && LostToTheBlow > 0.0f)
 			{
-				UCataclysmFervour::GainFromDamage(
-					GetOwningAbilitySystemComponent(), HealthLostToTheBlow + ShieldLostToTheBlow, AssetTags);
+				UCataclysmFervour::GainFromDamage(GetOwningAbilitySystemComponent(), LostToTheBlow, AssetTags);
 			}
 
 			// AND UNDYING'S RESTORE, NOW THAT THE BLOW HAS LEFT ONE POINT. Through `TopUp`, so every rule of a heal
@@ -3201,6 +3231,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					if (!Outcome.bEvaded && bStruckByAHit)
 					{
 						Cataclysm->NoteDamageTakenAmount(GotThrough);
+						// AND THE HEALTH AN ENEMY'S HIT TOOK, which Flesh Craver gives a share of back: not what a shield or a
+						// barrier took, and not what The Breaking Point turned into Bleeding, which took no health.
+						if (UCataclysmTargeting::IsHostileTo(BigHitAttacker, Cataclysm->GetAvatarActor()))
+						{
+							UCataclysmLeech::NoteHealthTakenByAnEnemysHit(*Cataclysm, HealthLostToTheBlow);
+						}
 					}
 					const bool bOwnBlow = BigHitAttacker
 						&& (BigHitAttacker == Cataclysm->GetAvatarActor() || BigHitAttacker == Cataclysm->GetOwnerActor());

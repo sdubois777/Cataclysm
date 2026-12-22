@@ -259,6 +259,54 @@ void UCataclysmLeech::NoteHit(UAbilitySystemComponent* Attacker,
 	}
 }
 
+const TCHAR* UCataclysmLeech::MeleeHitsReturnDamageTakenStat = TEXT("melee_hits_return_damage_taken_percent");
+
+void UCataclysmLeech::NoteHealthTakenByAnEnemysHit(UCataclysmAbilitySystemComponent& Struck, float HealthTaken)
+{
+	const UWorld* World = Struck.GetWorld();
+	if (World && HealthTaken > 0.0f)
+	{
+		const float Now = World->GetTimeSeconds();
+		Struck.HealthTakenByEnemyHits.RemoveAll([Now](const TPair<float, float>& Taken)
+			{ return Now - Taken.Key > DamageReturnedWithinSeconds; });
+		Struck.HealthTakenByEnemyHits.Emplace(Now, HealthTaken);
+	}
+}
+
+float UCataclysmLeech::ReturnDamageTaken(UAbilitySystemComponent* Attacker, const FGameplayTagContainer& SkillTags)
+{
+	UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(Attacker);
+	const UWorld* World = Cataclysm ? Cataclysm->GetWorld() : nullptr;
+	if (!World || Cataclysm->HealthTakenByEnemyHits.IsEmpty())
+	{
+		return 0.0f;
+	}
+
+	const float Now = World->GetTimeSeconds();
+	float Taken = 0.0f;
+	for (const TPair<float, float>& Each : Cataclysm->HealthTakenByEnemyHits)
+	{
+		Taken += Now - Each.Key <= DamageReturnedWithinSeconds ? Each.Value : 0.0f;
+	}
+	// FORGOTTEN WHETHER OR NOT ANYTHING IS OWED: the next melee hit counts from this one.
+	Cataclysm->HealthTakenByEnemyHits.Reset();
+
+	const float Owed = AmountFrom(Taken,
+		Cataclysm->StatForSkill(FName(MeleeHitsReturnDamageTakenStat), FGameplayTagContainer(), 0.0f));
+	FCataclysmStatBreakdown LifeLeech;
+	if (Owed <= 0.0f
+		|| (Cataclysm->StatBreakdownForSkill(FName(TEXT("life_leech")), SkillTags, LifeLeech) && LifeLeech.RemovedCount > 0))
+	{
+		return 0.0f;
+	}
+	FCataclysmLeechPayment Payment;
+	Payment.Pool = ECataclysmLeechPool::Health;
+	Payment.Remaining = Owed;
+	Payment.SecondsLeft = PayoutSecondsFor(Cataclysm);
+	Cataclysm->AddLeechPayment(Payment);
+	return Owed;
+}
+
 void UCataclysmLeech::NoteRetaliation(UAbilitySystemComponent* Retaliator,
 									  float DamageDealt)
 {
@@ -374,6 +422,8 @@ void UCataclysmLeech::PayOutStep(AActor* Character, float SecondsInStep)
 				// round -- "healing from Life Leech does not remove Fervour" --
 				// and carrying nothing cannot answer that, because a future
 				// healing source would carry nothing too and be caught by it.
+				// That keystone reads otherwise since 2026-12-21; the overheal of
+				// leech and the two drawbacks on healing read the tag still.
 				//
 				// HEALTH ONLY, LIKE THE FERVOUR RULE IT FEEDS. Mana and the
 				// energy shield have nothing to do with Fervour, and the two
@@ -381,11 +431,15 @@ void UCataclysmLeech::PayOutStep(AActor* Character, float SecondsInStep)
 				FGameplayTagContainer Leech;
 				Leech.AddTag(UCataclysmFervour::LeechTag());
 
+				const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+				const float Before = AbilitySystem->GetNumericAttribute(Health);
 				UCataclysmRegeneration::TopUp(
-					*AbilitySystem,
-					UCataclysmVitalAttributeSet::GetHealthAttribute(),
+					*AbilitySystem, Health,
 					UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), Paid,
 					Leech);
+				// WHAT IT RESTORED AND NOT WHAT IT OFFERED: leech with no room restores nothing. For Wounds That Feed.
+				AbilitySystem->HealthLeechedThisSecond +=
+					FMath::Max(0.0f, AbilitySystem->GetNumericAttribute(Health) - Before);
 				break;
 			}
 			case ECataclysmLeechPool::Mana:

@@ -130,4 +130,46 @@ public:
 	 *         all, which is every character in the game without the node.
 	 */
 	static float Step(AActor* Character);
+
+	/**
+	 * The stat naming what share of weapon damage each Fervour gained above the maximum deals, as a percentage: Communion
+	 * of Pain's 5. "Every second, Fervour gained above your maximum becomes a nova that deals 5% of your weapon damage for
+	 * each Fervour, up to 100%, to enemies within 6 metres. The rest is lost."
+	 */
+	static const TCHAR* OverflowDamagePerFervourStat;
+
+	/**
+	 * The stat naming what share of weapon damage an enemy takes for each debuff it shares with the character, as a
+	 * percentage: Doctrine of Pain's 15. "Every second, each enemy within 6 metres takes 15% of your weapon damage for
+	 * each debuff on you that it also carries, up to 100%."
+	 */
+	static const TCHAR* DamagePerSharedDebuffStat;
+
+	/**
+	 * Above nought, what the character's Life Leech restores hurts the enemies near it: Wounds That Feed. "Every second,
+	 * each enemy within 4 metres takes damage equal to the health your Life Leech restored in that second, up to 100% of
+	 * your weapon damage."
+	 */
+	static const TCHAR* LeechRestoredHarmsStat;
+
+	/** The most any one of the three deals to one enemy in a second, as a share of weapon damage. */
+	static constexpr float MostPerSecondPercent = 100.0f;
+
+	/** How far Wounds That Feed reaches, in metres. */
+	static constexpr float LeechRestoredHarmsMetres = 4.0f;
+
+	/**
+	 * What the character deals around itself because a second has passed: the three above, in that order. The owner's
+	 * Masochist tree edit of 2026-12-21. Asked once a second by `ACataclysmCharacterBase::RegenerationStep`, on the
+	 * clock every such effect shares.
+	 *
+	 * IT TAKES THE SECOND'S FERVOUR AND LEECH TO NOUGHT WHATEVER IT DEALS, so neither is counted in a later second. A
+	 * corpse deals nothing. Each is cut by Withered Touch as every blow of the character's is, a judgement.
+	 */
+	static void EachSecond(AActor* Character);
+
+private:
+	/** As `ReleaseAround`, with an amount of its own for each enemy; an enemy whose amount is nought is not touched. */
+	static int32 ReleaseOnEach(AActor* Character, TFunctionRef<float(const AActor&)> AmountFor, float Metres,
+							   const TCHAR* Name);
 };

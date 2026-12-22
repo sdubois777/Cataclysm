@@ -1474,9 +1474,10 @@ def test_how_fervour_is_lost_and_what_fills_past_the_bar_are_wired() -> None:
                      r"Overflowing->NoteFervourOverflow\(Overflow, Window\);.*?if \(Added <= 0\.0f\)", fervour, re.S)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     # SINCE THE MERGE OF development (2026-11-25), the Masochist's gain reads the health AND the energy shield a blow
-    # took (#2873).
-    assert re.search(r"UCataclysmFervour::GainFromDamage\(\s*GetOwningAbilitySystemComponent\(\), "
-                     r"HealthLostToTheBlow \+ ShieldLostToTheBlow, AssetTags\);\s*\}", vitals)
+    # took (#2873), and since the owner's Masochist tree edit of 2026-12-21 what a barrier took too.
+    assert re.search(r"const float LostToTheBlow = HealthLostToTheBlow \+ ShieldLostToTheBlow \+ BarrierLostToTheBlow;"
+                     r".*?UCataclysmFervour::GainFromDamage\(GetOwningAbilitySystemComponent\(\), LostToTheBlow, "
+                     r"AssetTags\);\s*\}", vitals, re.S)
     assert "LoseFromDamage" not in vitals
     engine = code_without_comments(SOURCE)
     assert re.search(r'const float ChainSeconds =\s*Event == FName\(TEXT\("kill"\)\) '

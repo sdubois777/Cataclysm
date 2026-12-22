@@ -2963,7 +2963,11 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 	return State;
 }
 
-void UCataclysmAbilitySystemComponent::NoteHealthCostPaid(float HealthSpent)
+const TCHAR* UCataclysmAbilitySystemComponent::HealthCostStrikeStat = TEXT("health_cost_strike_damage_per_percent");
+const TCHAR* UCataclysmAbilitySystemComponent::HealthCostCooldownSecondsStat =
+	TEXT("health_cost_takes_off_cooldowns_seconds");
+
+void UCataclysmAbilitySystemComponent::NoteHealthCostPaid(float HealthSpent, ECataclysmAbilitySlot PaidFor)
 {
 	// NO WORLD MEANS NO CLOCK, so there is nothing to record and nothing that
 	// could read it back. Leaving the stamp at its "never" value is right: a
@@ -2976,6 +2980,83 @@ void UCataclysmAbilitySystemComponent::NoteHealthCostPaid(float HealthSpent)
 	// THE AMOUNT GOES ACROSS, because one authored row restores THAT AMOUNT as
 	// mana rather than a fraction of a pool.
 	ActOnEvent(FName(TEXT("health_cost")), /*EventTags=*/nullptr, HealthSpent);
+
+	ShortenCooldownsForAHealthCost(HealthSpent, PaidFor);
+	StrikeForAHealthCost(HealthSpent);
+}
+
+int32 UCataclysmAbilitySystemComponent::StrikeForAHealthCost(float HealthSpent)
+{
+	AActor* Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
+	const float Maximum = MaximumHealthNow();
+	if (HealthSpent <= 0.0f || Maximum <= 0.0f || !Self || UCataclysmSkillEffects::IsDead(Self))
+	{
+		return 0;
+	}
+	const float Percent = FMath::Min(
+		StatForSkill(FName(HealthCostStrikeStat), FGameplayTagContainer(), 0.0f) * HealthSpent / Maximum * 100.0f,
+		HealthCostStrikeMostPercent);
+	if (Percent <= 0.0f)
+	{
+		return 0;
+	}
+
+	// AS `strike_nearest_near` STRIKES: a full hit of the character's own with no skill's tags, so not a melee one, that is
+	// not evaded and is not the character's first blow on its target. The sphere search answers nearest first.
+	FCataclysmHitDelivery Delivery;
+	Delivery.bCannotBeEvaded = true;
+	Delivery.bIsARowsAnswerToAnEvent = true;
+	int32 Struck = 0;
+	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Self->GetActorLocation(),
+																 HealthCostStrikeReachCm))
+	{
+		if (Struck >= HealthCostStrikeEnemies)
+		{
+			break;
+		}
+		if (IsValid(Near) && !UCataclysmSkillEffects::IsDead(Near))
+		{
+			UCataclysmSkillEffects::ApplyHit(Self, Near, Percent, FGameplayTagContainer(), Delivery);
+			++Struck;
+		}
+	}
+	return Struck;
+}
+
+float UCataclysmAbilitySystemComponent::ShortenCooldownsForAHealthCost(float HealthSpent, ECataclysmAbilitySlot PaidFor)
+{
+	const float SecondsEach = StatForSkill(FName(HealthCostCooldownSecondsStat), FGameplayTagContainer(), 0.0f);
+	const float Maximum = MaximumHealthNow();
+	if (SecondsEach <= 0.0f || Maximum <= 0.0f)
+	{
+		// EVERY CHARACTER WITHOUT BLOOD TITHE, so nothing is counted toward it before it is taken.
+		HealthCostTowardACooldownCut = 0.0f;
+		return 0.0f;
+	}
+
+	// WHAT IS LEFT OVER IS KEPT FOR THE NEXT COST, and one cost of several tenths takes off that many times.
+	HealthCostTowardACooldownCut += FMath::Max(0.0f, HealthSpent) / Maximum * 100.0f;
+	const int32 Times = FMath::FloorToInt32(
+		(HealthCostTowardACooldownCut + KINDA_SMALL_NUMBER) / HealthCostPerCooldownCutPercent);
+	if (Times <= 0)
+	{
+		return 0.0f;
+	}
+	HealthCostTowardACooldownCut =
+		FMath::Max(0.0f, HealthCostTowardACooldownCut - Times * HealthCostPerCooldownCutPercent);
+
+	FCataclysmPoolAction Cut;
+	Cut.CooldownReduce = ECataclysmCooldownReset::Others;
+	Cut.Percent = Times * SecondsEach;
+	// THE PAYING SKILL'S OWN COOLDOWN IS RUNNING ALREADY, since a skill commits before it pays, so it is named to be left.
+	FGameplayTagContainer JustUsed;
+	const FGameplayTag ItsSlot = CataclysmAbilitySlots::Tag(PaidFor);
+	if (ItsSlot.IsValid())
+	{
+		JustUsed.AddTag(ItsSlot);
+	}
+	ReduceCooldowns(Cut, &JustUsed);
+	return Cut.Percent;
 }
 
 float UCataclysmAbilitySystemComponent::SecondsSinceHealthCostPaid() const
@@ -4251,6 +4332,10 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 		SetNumericAttributeBase(Owed, 0.0f);
 	}
 	ClearHealthDebtDue();
+	// AND WHAT SKILLS HAD COST TOWARD BLOOD TITHE'S NEXT SECOND, a judgement: it was paid in the life that ended. And what
+	// Flesh Craver would have given back, for the same reason.
+	HealthCostTowardACooldownCut = 0.0f;
+	HealthTakenByEnemyHits.Reset();
 
 	// AND WHEN THE CORRUPTED DOUBLE LAST TOOK HEALTH, which is asked only of a death. Issue #2693.
 	TheDoubleLastTookHealthAtSeconds = -1.0;
@@ -8280,11 +8365,15 @@ bool UCataclysmAbilitySystemComponent::TriggerReady(const FCataclysmPoolAction& 
 
 void UCataclysmAbilitySystemComponent::NoteTriggerFired(const FCataclysmPoolAction& Action)
 {
+	StartWait(Action.TriggerKey, Action.TriggerCooldownSeconds);
+}
+
+void UCataclysmAbilitySystemComponent::StartWait(FName TriggerKey, float Seconds)
+{
 	const UWorld* World = GetWorld();
-	if (World && Action.TriggerCooldownSeconds > 0.0f && !Action.TriggerKey.IsNone())
+	if (World && Seconds > 0.0f && !TriggerKey.IsNone())
 	{
-		TriggerReadyAtSeconds.Add(Action.TriggerKey,
-			World->GetTimeSeconds() + Action.TriggerCooldownSeconds);
+		TriggerReadyAtSeconds.Add(TriggerKey, World->GetTimeSeconds() + Seconds);
 	}
 }
 

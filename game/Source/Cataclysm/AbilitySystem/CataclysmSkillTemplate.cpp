@@ -7113,7 +7113,8 @@ void UCataclysmSkillTemplate::PayHealthCost()
 			// same figure `GainFromHealthCost` above reads, so the Fervour a
 			// cost grants and the mana a cost restores cannot disagree about
 			// what the cost was.
-			Cataclysm->NoteHealthCostPaid(Cost);
+			// AND FOR WHICH SKILL, whose own cooldown Blood Tithe leaves alone.
+			Cataclysm->NoteHealthCostPaid(Cost, GetDesignedSlot());
 		}
 	}
 

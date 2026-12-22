@@ -1820,6 +1820,9 @@ public:
 	 */
 	bool TriggerCoolingDown(FName TriggerKey) const;
 
+	/** Let nothing kept under this key act for this many seconds, as `TriggerCoolingDown` answers. */
+	void StartWait(FName TriggerKey, float Seconds);
+
 	/**
 	 * The action that lowers health to a share of its maximum and never raises
 	 * it. Issue #1833 group D part 2, ruled 2026-09-30.
@@ -3899,8 +3902,29 @@ public:
 	 * @param HealthSpent how much the cost took, which a row restoring "that
 	 *                    amount" as something else reads. Zero is allowed and
 	 *                    means such a row moves nothing.
+	 * @param PaidFor     the slot the paying skill was designed for, whose
+	 *                    cooldown Blood Tithe leaves alone.
 	 */
-	void NoteHealthCostPaid(float HealthSpent = 0.0f);
+	void NoteHealthCostPaid(float HealthSpent = 0.0f, ECataclysmAbilitySlot PaidFor = ECataclysmAbilitySlot::None);
+
+	/**
+	 * The stat naming what share of weapon damage each 1% of maximum health a skill cost deals, as a percentage:
+	 * Exsanguinate's 15. "When a skill costs health, paid or owed, it also strikes the three enemies nearest to you within
+	 * 8 metres, each for 15% of your weapon damage for every 1% of your maximum health it cost, up to 100%. These are hits,
+	 * but not melee hits." The owner's Masochist tree edit of 2026-12-21, as is the one below.
+	 */
+	static const TCHAR* HealthCostStrikeStat;
+	static constexpr float HealthCostStrikeMostPercent = 100.0f;
+	static constexpr float HealthCostStrikeReachCm = 800.0f;
+	static constexpr int32 HealthCostStrikeEnemies = 3;
+
+	/**
+	 * The stat naming how many seconds come off the cooldown of every other skill each time skills have cost
+	 * `HealthCostPerCooldownCutPercent` of maximum health: Blood Tithe's 1. "Each time your skills have cost 10% of your
+	 * maximum health in total, paid or owed, 1 second is taken off the cooldown of every skill except the one you just used."
+	 */
+	static const TCHAR* HealthCostCooldownSecondsStat;
+	static constexpr float HealthCostPerCooldownCutPercent = 10.0f;
 
 	/**
 	 * How long ago that was, in seconds, or -1 if it has never happened.
@@ -6012,6 +6036,20 @@ public:
 	bool CountTowardTheNextSecond(float StepSeconds);
 
 	/**
+	 * The Fervour gained above the maximum since the last whole second, and the health Life Leech restored in it.
+	 * `UCataclysmFervour::RaisePool` and `UCataclysmLeech::PayOutStep` add to them; `UCataclysmNova::EachSecond` takes
+	 * both to nought, whatever it does with them.
+	 */
+	float FervourOverflowedThisSecond = 0.0f;
+	float HealthLeechedThisSecond = 0.0f;
+
+	/**
+	 * When and how much health each hit of an enemy's took since this character's last melee hit, oldest first. Written and
+	 * emptied by `UCataclysmLeech`, for Flesh Craver.
+	 */
+	TArray<TPair<float, float>> HealthTakenByEnemyHits;
+
+	/**
 	 * On a character in somebody's Siphon: record that it deals `Percent` less until `UntilSeconds` (the Death trees'
 	 * slice C2: Sapping Cold and Enfeeble). The largest of several Siphons holds, as one Siphon's effects do not stack
 	 * with another's. Read by `UCataclysmDebuffs::DealLessPercentOn` through `SiphonDamageCutPercentNow`.
@@ -7834,6 +7872,15 @@ protected:
 	 * dying is not a reason for a once-a-while effect to be ready again.
 	 */
 	TMap<FName, float> TriggerReadyAtSeconds;
+
+	/** Exsanguinate's strikes for a cost of this much health. Answers how many enemies they struck. */
+	int32 StrikeForAHealthCost(float HealthSpent);
+
+	/** Blood Tithe's part of a cost of this much health, paid for a skill of this slot. Answers the seconds taken off. */
+	float ShortenCooldownsForAHealthCost(float HealthSpent, ECataclysmAbilitySlot PaidFor);
+
+	/** What skills have cost toward Blood Tithe's next second, in percent of maximum health. */
+	float HealthCostTowardACooldownCut = 0.0f;
 
 	/** What `CountTowardTheNextSecond` has counted since the last whole second. */
 	float SecondsTowardTheNext = 0.0f;

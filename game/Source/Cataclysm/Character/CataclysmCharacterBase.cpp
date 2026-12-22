@@ -407,6 +407,8 @@ void ACataclysmCharacterBase::RegenerationStep()
 		EachSecond && EachSecond->CountTowardTheNextSecond(UCataclysmRegeneration::StepSeconds))
 	{
 		UCataclysmContagion::CopyEveryDebuff(this);
+		// AFTER THE COPIES, so that Doctrine of Pain counts what they have just laid.
+		UCataclysmNova::EachSecond(this);
 	}
 
 	// AND THE DEBUFFS ON A CHARACTER MAY BE HELD STILL RATHER THAN COUNTING

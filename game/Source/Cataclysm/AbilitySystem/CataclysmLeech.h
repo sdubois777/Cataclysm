@@ -165,6 +165,28 @@ public:
 						const FGameplayTagContainer& SkillTags, float Overkill = 0.0f);
 
 	/**
+	 * The stat naming what share of the health enemy hits took the character's next melee hit gives back, as a percentage:
+	 * Flesh Craver's 25. "Your melee hits give back, as Life Leech, a quarter of the health enemy hits took from you since
+	 * your last melee hit, counting only the last 5 seconds." The owner's Masochist tree edit of 2026-12-21.
+	 */
+	static const TCHAR* MeleeHitsReturnDamageTakenStat;
+
+	/** How far back Flesh Craver counts, in seconds. */
+	static constexpr float DamageReturnedWithinSeconds = 5.0f;
+
+	/** Record the health one hit of an enemy's took from this character, for `ReturnDamageTaken`. */
+	static void NoteHealthTakenByAnEnemysHit(UCataclysmAbilitySystemComponent& Struck, float HealthTaken);
+
+	/**
+	 * A melee hit of this character's landed: owe it its share of what was recorded, as a payment of life leech over the
+	 * leech's own time, and forget the record. Answers what is owed.
+	 *
+	 * THE SHARE IS THE SENTENCE'S, so what raises life leech does not raise it. A character whose life leech is taken away
+	 * ("You have no health leech") is owed nothing, for this is life leech too. Both are judgements.
+	 */
+	static float ReturnDamageTaken(UAbilitySystemComponent* Attacker, const FGameplayTagContainer& SkillTags);
+
+	/**
 	 * Iron Will, the owner's Berserker tree edit of 2026-12-21: "20% of the damage your hits deal beyond an enemy's
 	 * remaining life is leeched as life." The per cent of `NoteHit`'s `Overkill` paid as life leech.
 	 *

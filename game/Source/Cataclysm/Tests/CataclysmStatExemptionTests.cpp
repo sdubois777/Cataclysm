@@ -23457,6 +23457,215 @@ namespace CataclysmStatExemptionTest
 		Test.TestTrue(TEXT("which then carries it"), UCataclysmSkillEffects::HasTag(Creature, Weaken));
 	}
 
+	/** What one enemy a metre from a holder of 1,000 weapon damage loses to `UCataclysmNova::EachSecond`. */
+	float MasochistNovaTakes(FAutomationTestBase& Test, const TCHAR* Stat, float Value, bool bHeld,
+							 TFunctionRef<void(ACataclysmEnemyCharacter&, ACataclysmEnemyCharacter&,
+											   UCataclysmAbilitySystemComponent&)> SetUp)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return -1.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		ACataclysmEnemyCharacter* Creature = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+		UCataclysmAbilitySystemComponent* System =
+			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+		if (!Creature || !System)
+		{
+			return -1.0f;
+		}
+		Holder->SetAttackDamage(1000.0f);
+		Creature->SetHealth(100000.0f);
+		Creature->SetArmour(0.0f);
+		UAbilitySystemComponent* Its = Creature->GetAbilitySystemComponent();
+		Its->SetNumericAttributeBase(UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 0.0f);
+		if (bHeld)
+		{
+			HoldOnlyFlat(System, Stat, Value);
+		}
+		SetUp(*Holder, *Creature, *System);
+		const float Before = Its->GetNumericAttribute(Vital::GetHealthAttribute());
+		UCataclysmNova::EachSecond(Holder);
+		return Before - Its->GetNumericAttribute(Vital::GetHealthAttribute());
+	}
+
+	/** `overflow_nova_damage_per_fervour`. Communion of Pain: four Fervour above the maximum at 5% each. */
+	void ProbeOverflowNovaDamagePerFervour(FAutomationTestBase& Test)
+	{
+		const auto FourAbove = [](ACataclysmEnemyCharacter&, ACataclysmEnemyCharacter&,
+								  UCataclysmAbilitySystemComponent& System) { UCataclysmFervour::RaisePool(&System, 54.0f); };
+		const TCHAR* Stat = UCataclysmNova::OverflowDamagePerFervourStat;
+		Test.TestEqual(TEXT("without overflow_nova_damage_per_fervour the overflow is lost"),
+					   MasochistNovaTakes(Test, Stat, 5.0f, /*bHeld=*/false, FourAbove), 0.0f, 0.01f);
+		Test.TestEqual(TEXT("and with it four Fervour deal 20% of the 1,000 weapon damage"),
+					   MasochistNovaTakes(Test, Stat, 5.0f, /*bHeld=*/true, FourAbove), 200.0f, 0.1f);
+	}
+
+	/** `aura_damage_per_shared_debuff`. Doctrine of Pain: one Cripple on both at 15%. */
+	void ProbeAuraDamagePerSharedDebuff(FAutomationTestBase& Test)
+	{
+		const auto BothCrippled = [](ACataclysmEnemyCharacter& Holder, ACataclysmEnemyCharacter& Creature,
+									 UCataclysmAbilitySystemComponent&)
+		{
+			const FGameplayTag Cripple = UCataclysmDebuffs::CrippleTag();
+			UCataclysmSkillEffects::ApplyTagForDuration(&Creature, &Holder, Cripple, 30.0f);
+			UCataclysmSkillEffects::ApplyTagForDuration(&Holder, &Creature, Cripple, 30.0f);
+		};
+		const TCHAR* Stat = UCataclysmNova::DamagePerSharedDebuffStat;
+		Test.TestEqual(TEXT("without aura_damage_per_shared_debuff sharing a debuff deals nothing"),
+					   MasochistNovaTakes(Test, Stat, 15.0f, /*bHeld=*/false, BothCrippled), 0.0f, 0.01f);
+		Test.TestEqual(TEXT("and with it 15% of the 1,000 weapon damage"),
+					   MasochistNovaTakes(Test, Stat, 15.0f, /*bHeld=*/true, BothCrippled), 150.0f, 0.1f);
+	}
+
+	/** `leech_restored_harms_enemies_near`. Wounds That Feed: 120 health leeched in the second. */
+	void ProbeLeechRestoredHarmsEnemiesNear(FAutomationTestBase& Test)
+	{
+		const auto Leeched = [](ACataclysmEnemyCharacter&, ACataclysmEnemyCharacter&,
+								UCataclysmAbilitySystemComponent& System) { System.HealthLeechedThisSecond = 120.0f; };
+		const TCHAR* Stat = UCataclysmNova::LeechRestoredHarmsStat;
+		Test.TestEqual(TEXT("without leech_restored_harms_enemies_near leech harms nobody"),
+					   MasochistNovaTakes(Test, Stat, 1.0f, /*bHeld=*/false, Leeched), 0.0f, 0.01f);
+		Test.TestEqual(TEXT("and with it the enemy near takes as much as was restored"),
+					   MasochistNovaTakes(Test, Stat, 1.0f, /*bHeld=*/true, Leeched), 120.0f, 0.1f);
+	}
+
+	/** `health_cost_strike_damage_per_percent`. Exsanguinate: a cost of 2% of maximum health at 15% each. */
+	void ProbeHealthCostStrikeDamagePerPercent(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			ACataclysmEnemyCharacter* Creature = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!Creature || !System)
+			{
+				return;
+			}
+			Holder->SetAttackDamage(1000.0f);
+			Creature->SetHealth(100000.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmAbilitySystemComponent::HealthCostStrikeStat, 15.0f);
+			}
+			UAbilitySystemComponent* Its = Creature->GetAbilitySystemComponent();
+			const float Before = Its->GetNumericAttribute(Vital::GetHealthAttribute());
+			System->NoteHealthCostPaid(System->GetNumericAttribute(Vital::GetMaxHealthAttribute()) * 0.02f,
+									   ECataclysmAbilitySlot::Special);
+			const bool bStruck = Its->GetNumericAttribute(Vital::GetHealthAttribute()) < Before;
+			Test.TestEqual(bHeld ? TEXT("with health_cost_strike_damage_per_percent a health cost strikes the enemy near")
+								 : TEXT("without health_cost_strike_damage_per_percent a health cost strikes nobody"),
+						   bStruck, bHeld);
+		}
+	}
+
+	/** `health_cost_takes_off_cooldowns_seconds`. Blood Tithe: a cost of a tenth of maximum health takes a second off. */
+	void ProbeHealthCostTakesOffCooldownsSeconds(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!System)
+			{
+				return;
+			}
+			const FGameplayTag Heavy = UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy);
+			UCataclysmGameplayAbility::ApplyCooldownEffect(System, Heavy, 10.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmAbilitySystemComponent::HealthCostCooldownSecondsStat, 1.0f);
+			}
+			System->NoteHealthCostPaid(System->GetNumericAttribute(Vital::GetMaxHealthAttribute()) * 0.1f,
+									   ECataclysmAbilitySlot::Special);
+			float Left = 0.0f;
+			for (const float Seconds : System->GetActiveEffectsTimeRemaining(
+					 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Heavy))))
+			{
+				Left = FMath::Max(Left, Seconds);
+			}
+			Test.TestEqual(bHeld ? TEXT("with health_cost_takes_off_cooldowns_seconds another skill waits a second less")
+								 : TEXT("without health_cost_takes_off_cooldowns_seconds another skill waits as long"),
+						   Left, bHeld ? 9.0f : 10.0f, 0.01f);
+		}
+	}
+
+	/** `melee_hits_return_damage_taken_percent`. Flesh Craver: a quarter of the 400 health an enemy's hit took. */
+	void ProbeMeleeHitsReturnDamageTakenPercent(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!System)
+			{
+				return;
+			}
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmLeech::MeleeHitsReturnDamageTakenStat, 25.0f);
+			}
+			UCataclysmLeech::NoteHealthTakenByAnEnemysHit(*System, 400.0f);
+			Test.TestEqual(bHeld ? TEXT("with melee_hits_return_damage_taken_percent a melee hit is owed a quarter")
+								 : TEXT("without melee_hits_return_damage_taken_percent a melee hit is owed nothing"),
+						   UCataclysmLeech::ReturnDamageTaken(System, FGameplayTagContainer()), bHeld ? 100.0f : 0.0f, 0.01f);
+		}
+	}
+
+	/** `debuff_spent_on_a_big_hit`. Stigmatic: a hit of a fifth of maximum health costs the one debuff carried. */
+	void ProbeDebuffSpentOnABigHit(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!System)
+			{
+				return;
+			}
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmDebuffs::SpentOnABigHitStat, 1.0f);
+			}
+			UCataclysmSkillEffects::ApplyTagForDuration(Holder, Holder, UCataclysmDebuffs::CrippleTag(), 30.0f);
+			Test.TestEqual(bHeld ? TEXT("with debuff_spent_on_a_big_hit the debuff is given for the hit")
+								 : TEXT("without debuff_spent_on_a_big_hit it is kept"),
+						   UCataclysmDebuffs::SpendOneOnABigHit(System, 200.0f, 1000.0f), bHeld);
+			Test.TestEqual(TEXT("and carried after it accordingly"),
+						   System->HasMatchingGameplayTag(UCataclysmDebuffs::CrippleTag()), !bHeld);
+		}
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
 		static const TMap<FString, FProbe> Made = []
@@ -24167,6 +24376,13 @@ namespace CataclysmStatExemptionTest
 			// THE OWNER'S MASOCHIST TREE EDIT (2026-12-21).
 			{TEXT("health_owed_counts_as_missing"), &ProbeHealthOwedCountsAsMissing},
 			{TEXT("debuffs_copied_seconds"), &ProbeDebuffsCopiedSeconds},
+			{TEXT("overflow_nova_damage_per_fervour"), &ProbeOverflowNovaDamagePerFervour},
+			{TEXT("aura_damage_per_shared_debuff"), &ProbeAuraDamagePerSharedDebuff},
+			{TEXT("leech_restored_harms_enemies_near"), &ProbeLeechRestoredHarmsEnemiesNear},
+			{TEXT("health_cost_strike_damage_per_percent"), &ProbeHealthCostStrikeDamagePerPercent},
+			{TEXT("health_cost_takes_off_cooldowns_seconds"), &ProbeHealthCostTakesOffCooldownsSeconds},
+			{TEXT("melee_hits_return_damage_taken_percent"), &ProbeMeleeHitsReturnDamageTakenPercent},
+			{TEXT("debuff_spent_on_a_big_hit"), &ProbeDebuffSpentOnABigHit},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())

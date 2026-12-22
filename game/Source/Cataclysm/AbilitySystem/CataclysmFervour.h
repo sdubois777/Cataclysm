@@ -1082,10 +1082,13 @@ public:
 						 FName Stat, const FGameplayTagContainer& Context);
 
 	/**
-	 * Fill the bar from health and energy shield this character lost to damage.
+	 * Fill the bar from health, energy shield and barrier this character lost
+	 * to damage.
 	 *
-	 * @param HealthLost  what reached HEALTH plus what the ENERGY SHIELD lost to
-	 *                    the same blow, not what the hit was worth. The shield's
+	 * @param HealthLost  what reached HEALTH plus what the ENERGY SHIELD and
+	 *                    every BARRIER lost to the same blow, not what the hit
+	 *                    was worth. A barrier's counts since the owner's
+	 *                    Masochist tree edit of 2026-12-21. The shield's
 	 *                    share counts exactly as health lost, at the one rate per
 	 *                    1% of maximum HEALTH: the project owner, 2026-11-24, "the
 	 *                    massochist doesn't gain fervour with damage to energy
@@ -1093,7 +1096,7 @@ public:
 	 *                    ruling of the same day on the rate. Issue #2873. Until
 	 *                    then a blow the shield absorbed generated nothing. The
 	 *                    one caller, `UCataclysmVitalAttributeSet::
-	 *                    PostGameplayEffectExecute`, adds the two; a shield
+	 *                    PostGameplayEffectExecute`, adds the three; a shield
 	 *                    recharging removes nothing, because `RemoveForHealing`
 	 *                    is asked for health alone
 	 * @return how much Fervour was really added, after the clamp at the maximum

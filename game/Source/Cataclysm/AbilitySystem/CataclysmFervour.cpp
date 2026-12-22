@@ -212,6 +212,8 @@ float UCataclysmFervour::RaisePool(UAbilitySystemComponent* AbilitySystem, float
 	if (UCataclysmAbilitySystemComponent* Overflowing = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
 		const float Overflow = Change - FMath::Max(0.0f, Added);
+		// AND COMMUNION OF PAIN'S, which gives back a second's overflow as a nova (`UCataclysmNova::EachSecond`).
+		Overflowing->FervourOverflowedThisSecond += Overflow;
 		const float Window = Overflow > 0.0f
 			? Overflowing->StatForSkill(FName(OverflowAttackSpeedSecondsStat), FGameplayTagContainer(), 0.0f)
 			: 0.0f;

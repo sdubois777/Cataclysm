@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmNova.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystemComponent.h"
@@ -9,6 +10,9 @@
 #include "GameFramework/Actor.h"
 
 const TCHAR* UCataclysmNova::WeaponDamageStat = TEXT("nova_damage_of_weapon_damage");
+const TCHAR* UCataclysmNova::OverflowDamagePerFervourStat = TEXT("overflow_nova_damage_per_fervour");
+const TCHAR* UCataclysmNova::DamagePerSharedDebuffStat = TEXT("aura_damage_per_shared_debuff");
+const TCHAR* UCataclysmNova::LeechRestoredHarmsStat = TEXT("leech_restored_harms_enemies_near");
 
 float UCataclysmNova::AmountFromWeaponDamage(float SharePercent, float WeaponDamage)
 {
@@ -23,7 +27,13 @@ float UCataclysmNova::AmountFromWeaponDamage(float SharePercent, float WeaponDam
 
 int32 UCataclysmNova::ReleaseAround(AActor* Character, float Amount, float Metres, const TCHAR* Name)
 {
-	if (!Character || Amount <= 0.0f)
+	return Amount > 0.0f ? ReleaseOnEach(Character, [Amount](const AActor&) { return Amount; }, Metres, Name) : 0;
+}
+
+int32 UCataclysmNova::ReleaseOnEach(AActor* Character, TFunctionRef<float(const AActor&)> AmountFor, float Metres,
+									const TCHAR* Name)
+{
+	if (!Character)
 	{
 		return 0;
 	}
@@ -43,6 +53,11 @@ int32 UCataclysmNova::ReleaseAround(AActor* Character, float Amount, float Metre
 		// NOT A HIT, by the sentence of every node that reaches this. The target's
 		// armour, resistance and pools still apply, so what lands is smaller than
 		// what was sent. `FCataclysmHitDelivery::NotAHit` says the rest.
+		const float Amount = AmountFor(*Enemy);
+		if (Amount <= 0.0f)
+		{
+			continue;
+		}
 		UCataclysmSkillEffects::ApplyDirectDamage(Character, Enemy, Amount, FCataclysmHitDelivery::NotAHit(FName(Name)));
 		++Reached;
 	}
@@ -111,4 +126,65 @@ float UCataclysmNova::Step(AActor* Character)
 	AbilitySystem->NoteNovaReleased(IntervalSeconds);
 
 	return Amount;
+}
+
+void UCataclysmNova::EachSecond(AActor* Character)
+{
+	UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Character));
+	if (!AbilitySystem)
+	{
+		return;
+	}
+
+	// TAKEN BEFORE ANYTHING IS REFUSED, so what one second gave is never dealt in a later one.
+	const float Overflowed = AbilitySystem->FervourOverflowedThisSecond;
+	const float Leeched = AbilitySystem->HealthLeechedThisSecond;
+	AbilitySystem->FervourOverflowedThisSecond = 0.0f;
+	AbilitySystem->HealthLeechedThisSecond = 0.0f;
+	if (UCataclysmSkillEffects::IsDead(Character))
+	{
+		return;
+	}
+
+	const float PerFervour = Overflowed > 0.0f
+		? AbilitySystem->StatForSkill(FName(OverflowDamagePerFervourStat), FGameplayTagContainer(), 0.0f)
+		: 0.0f;
+	const float PerDebuff =
+		AbilitySystem->StatForSkill(FName(DamagePerSharedDebuffStat), FGameplayTagContainer(), 0.0f);
+	const bool bLeechHarms = Leeched > 0.0f
+		&& AbilitySystem->StatForSkill(FName(LeechRestoredHarmsStat), FGameplayTagContainer(), 0.0f) > 0.0f;
+	if (PerFervour <= 0.0f && PerDebuff <= 0.0f && !bLeechHarms)
+	{
+		// EVERY CHARACTER WITHOUT ONE OF THE THREE KEYSTONES.
+		return;
+	}
+
+	const float WeaponDamage = UCataclysmSkillEffects::WeaponDamageOf(AbilitySystem);
+	const float Kept = UCataclysmSkillEffects::KeptUnderWitheredTouch(Character);
+
+	// COMMUNION OF PAIN.
+	ReleaseAround(Character,
+				  AmountFromWeaponDamage(FMath::Min(PerFervour * Overflowed, MostPerSecondPercent), WeaponDamage) * Kept,
+				  RadiusMetres, TEXT("Communion of Pain"));
+
+	// DOCTRINE OF PAIN, by what each enemy carries now.
+	if (PerDebuff > 0.0f)
+	{
+		ReleaseOnEach(Character,
+			[AbilitySystem, PerDebuff, WeaponDamage, Kept](const AActor& Enemy)
+			{
+				const int32 Shared = UCataclysmDebuffs::CountSharedWith(AbilitySystem, &Enemy);
+				return AmountFromWeaponDamage(FMath::Min(PerDebuff * Shared, MostPerSecondPercent), WeaponDamage) * Kept;
+			},
+			RadiusMetres, TEXT("Doctrine of Pain"));
+	}
+
+	// WOUNDS THAT FEED.
+	if (bLeechHarms)
+	{
+		ReleaseAround(Character,
+					  FMath::Min(Leeched, AmountFromWeaponDamage(MostPerSecondPercent, WeaponDamage)) * Kept,
+					  LeechRestoredHarmsMetres, TEXT("Wounds That Feed"));
+	}
 }

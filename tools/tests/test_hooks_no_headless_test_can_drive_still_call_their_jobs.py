@@ -115,6 +115,10 @@ HOOKS = {
                 "once a second, every debuff on a character put on each enemy "
                 "near it, Doctrine Made Flesh, the owner's Masochist tree edit "
                 "of 2026-12-21",
+            "UCataclysmNova::EachSecond":
+                "once a second, the novas of Communion of Pain, Doctrine of "
+                "Pain and Wounds That Feed, the owner's Masochist tree edit "
+                "of 2026-12-21",
             "UCataclysmDebuffs::HoldStep":
                 "the debuffs on a character being held still rather than "
                 "counting down, issue #1070",

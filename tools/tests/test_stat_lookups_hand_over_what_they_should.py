@@ -902,6 +902,34 @@ INVENTORY = {
     ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
      'FName(WeaponDamageStat), FGameplayTagContainer(), 0.0f'):
         "a nova's own figures, asked before it strikes anything",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(HealthCostStrikeStat), FGameplayTagContainer(), 0.0f'):
+        "what a skill's health cost deals to the enemies near, Exsanguinate; "
+        "the strikes carry no skill's tags, so none is asked with",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(HealthCostCooldownSecondsStat), FGameplayTagContainer(), 0.0f'):
+        "what a skill's health cost takes off the other cooldowns, Blood "
+        'Tithe; it is for the cost and not for one kind of skill',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmLeech.cpp',
+     'FName(MeleeHitsReturnDamageTakenStat), FGameplayTagContainer(), 0.0f'):
+        'the share of the health enemy hits took that a melee hit gives back, '
+        'Flesh Craver; the caller has already asked whether the hit is melee',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmDebuffs.cpp',
+     'FName(SpentOnABigHitStat), FGameplayTagContainer(), 0.0f'):
+        "Stigmatic's switch, asked of the character a big hit would strike; "
+        'the hit is the attacker\'s and its skill is not asked about',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
+     'FName(OverflowDamagePerFervourStat), FGameplayTagContainer(), 0.0f'):
+        "what a second's overflow of Fervour deals, Communion of Pain; no "
+        'skill and no blow is in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
+     'FName(DamagePerSharedDebuffStat), FGameplayTagContainer(), 0.0f'):
+        'what each shared debuff deals in a second, Doctrine of Pain; no '
+        'skill and no blow is in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
+     'FName(LeechRestoredHarmsStat), FGameplayTagContainer(), 0.0f'):
+        "Wounds That Feed's switch, asked once a second with no skill and no "
+        'blow in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp',
      'FName(UCataclysmDamageCalculation::ProjectileLaterHitDamageStat), SkillTags, UCataclysmDamageCalculation::NormalProjectileLaterHitDamage'):
         "the share a projectile's later contact keeps (issue #1686), with "

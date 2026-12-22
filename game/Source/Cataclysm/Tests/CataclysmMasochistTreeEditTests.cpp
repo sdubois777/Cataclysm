@@ -18,6 +18,7 @@
 #include "AbilitySystem/CataclysmNova.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -108,7 +109,17 @@ namespace CataclysmMasochistTreeEditTest
 				"MasochistEdit#1,Masochist_capstone_100,deferred_health_cost_share,flat,50,,,0,,0,1,-1,0,0\r\n"
 				"MasochistEdit#2,Masochist_capstone_100,health_owed_counts_as_missing,flat,1,,,0,,0,1,-1,0,0\r\n"
 				// 10, Doctrine Made Flesh.
-				"MasochistEdit#3,Masochist_capstone_100,debuffs_copied_seconds,flat,2,,,0,,0,3,-1,0,0\r\n"));
+				"MasochistEdit#3,Masochist_capstone_100,debuffs_copied_seconds,flat,2,,,0,,0,3,-1,0,0\r\n"
+				// 1, 4 and 16, Communion of Pain, Doctrine of Pain and Wounds That Feed.
+				"MasochistEdit#4,Masochist_keystone_spine_001,overflow_nova_damage_per_fervour,flat,5,,,0,,0,0,-1,0,0\r\n"
+				"MasochistEdit#5,Masochist_keystone_fl_kB,aura_damage_per_shared_debuff,flat,15,,,0,,0,0,-1,0,0\r\n"
+				"MasochistEdit#6,Masochist_keystone_fc_kB,leech_restored_harms_enemies_near,flat,1,,,0,,0,0,-1,0,0\r\n"
+				// 5 and 6, Exsanguinate and Blood Tithe.
+				"MasochistEdit#7,Masochist_keystone_bt_kB,health_cost_strike_damage_per_percent,flat,15,,,0,,0,0,-1,0,0\r\n"
+				"MasochistEdit#8,Masochist_keystone_bt_kC,health_cost_takes_off_cooldowns_seconds,flat,1,,,0,,0,0,-1,0,0\r\n"
+				// 3, Flesh Craver, and 7, Stigmatic.
+				"MasochistEdit#9,Masochist_keystone_fc_kC,melee_hits_return_damage_taken_percent,flat,25,,,0,,0,0,-1,0,0\r\n"
+				"MasochistEdit#10,Masochist_capstone_25,debuff_spent_on_a_big_hit,flat,1,,,0,,0,3,-1,0,0\r\n"));
 			if (!Table.IsValid() || Problems.Num() > 0)
 			{
 				Table.Reset();
@@ -118,6 +129,13 @@ namespace CataclysmMasochistTreeEditTest
 			const TArray<TPair<FString, int32>> Replaced = {
 				{TEXT("Masochist_capstone_100"), 1},
 				{TEXT("Masochist_capstone_100"), 3},
+				{TEXT("Masochist_keystone_spine_001"), 0},
+				{TEXT("Masochist_keystone_fl_kB"), 0},
+				{TEXT("Masochist_keystone_fc_kB"), 0},
+				{TEXT("Masochist_keystone_bt_kB"), 0},
+				{TEXT("Masochist_keystone_bt_kC"), 0},
+				{TEXT("Masochist_keystone_fc_kC"), 0},
+				{TEXT("Masochist_capstone_25"), 3},
 			};
 			TArray<FName> Gone;
 			Table->ForeachRow<FCataclysmPassiveEffectRow>(TEXT("MasochistEditRows"),
@@ -217,8 +235,11 @@ namespace CataclysmMasochistTreeEditTest
 		/** What one of its stats comes to now, with no tags. */
 		float Stat(const TCHAR* Name) const { return System->StatForSkill(FName(Name), FGameplayTagContainer(), 0.0f); }
 
-		/** Uses a skill of the test's own in this slot, once, costing this percentage of current health. False if refused. */
-		bool UseASkill(ECataclysmAbilitySlot Slot, float HealthCostPercent) const
+		/**
+		 * Uses a skill of the test's own in this slot, once, costing this percentage of current health. False if refused.
+		 * It waits this many seconds before it can be used again, or its slot's.
+		 */
+		bool UseASkill(ECataclysmAbilitySlot Slot, float HealthCostPercent, float CooldownSeconds = -1.0f) const
 		{
 			const FGameplayAbilitySpecHandle Handle =
 				System->GiveAbilityInSlot(UCataclysmProjectileSkill::StaticClass(), Slot, /*Level=*/100, Character);
@@ -231,6 +252,7 @@ namespace CataclysmMasochistTreeEditTest
 			Skill->SkillName = TEXT("A skill of the test's own");
 			Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Speed=0"));
 			Skill->Params.HealthCostPercent = HealthCostPercent;
+			Skill->CooldownOverride = CooldownSeconds;
 			return System->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false);
 		}
 
@@ -355,6 +377,7 @@ namespace CataclysmMasochistTreeEditTest
 						Critical += Notice.bCritical ? 1 : 0;
 						Blocked += Notice.bBlocked ? 1 : 0;
 						Evaded += Notice.bEvaded ? 1 : 0;
+						Melee += Notice.bIsMelee ? 1 : 0;
 					}
 				});
 			}
@@ -376,6 +399,7 @@ namespace CataclysmMasochistTreeEditTest
 		int32 Critical = 0;
 		int32 Blocked = 0;
 		int32 Evaded = 0;
+		int32 Melee = 0;
 	};
 }
 
@@ -958,6 +982,561 @@ bool FCataclysmMasochistEditStunEndsTest::RunTest(const FString&)
 	Player.SetHealthShare(0.3f);
 	CataclysmTestWorld::RunClock(World, 2.3f);
 	TestFalse(TEXT("control: below half health the Weaken ends too"), UCataclysmSkillEffects::HasTag(Player.Character, Weaken));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditCommunionTest,
+	"Cataclysm.MasochistTreeEdit.CommunionOfPainTurnsASecondsOverflowingFervourIntoANova",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Every second, Fervour gained above your maximum becomes a nova that deals 5% of your weapon damage for each Fervour, up to
+ * 100%, to enemies within 6 metres. The rest is lost. It is not a hit."
+ *
+ * Fervour is gained through `UCataclysmFervour::RaisePool`, which every gain goes through, and the clock runs, so the
+ * player's own step releases the nova. One creature stands five metres off and one seven. THE CONTROLS are the gain that
+ * fits, which releases nothing, and the same gains without the keystone.
+ */
+bool FCataclysmMasochistEditCommunionTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	for (const bool bHeld : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const CataclysmTestWorld::FScopedCritRoll EveryBlowThatMay(0.0f);
+		const FMasochistEditPlayer Player(World);
+		ACataclysmEnemyCharacter* Near = MasochistEditCreatureAt(World, 5.0f, 0.0f);
+		ACataclysmEnemyCharacter* Far = MasochistEditCreatureAt(World, -7.0f, 0.0f);
+		if (!TestTrue(TEXT("set-up: a possessed player and two creatures"), Player.IsUsable() && Near && Far))
+		{
+			return false;
+		}
+		TArray<FMasochistEditPick> Picks;
+		if (bHeld)
+		{
+			Picks.Add({TEXT("Masochist_keystone_spine_001"), 1, 0});
+		}
+		Player.Take(Picks);
+		const FMasochistEditBlows Heard(World, Player.Character);
+		const auto TookInASecond = [World, &Player](ACataclysmEnemyCharacter* Creature, float Gained)
+		{
+			const float Before = MasochistEditHealthOf(Creature);
+			UCataclysmFervour::RaisePool(Player.System, Gained);
+			CataclysmTestWorld::RunClock(World, 1.0f);
+			return Before - MasochistEditHealthOf(Creature);
+		};
+
+		// THE CLOCK IS MOVED FIRST TO JUST PAST A STEP, so that each second below holds one whole second's steps.
+		CataclysmTestWorld::RunClock(World, 0.1f);
+		Player.SetFervour(80.0f);
+		TestEqual(TEXT("control: twenty Fervour that fit release nothing"), TookInASecond(Near, 20.0f), 0.0f, 0.1f);
+		TestEqual(TEXT("ten above the maximum deal half of the 1,000 weapon damage, with the keystone alone"),
+				  TookInASecond(Near, 10.0f), bHeld ? 500.0f : 0.0f, 0.5f);
+		TestEqual(TEXT("sixty above it deal all of it and no more"), TookInASecond(Near, 60.0f), bHeld ? 1000.0f : 0.0f, 0.5f);
+		TestEqual(TEXT("and a second without a gain deals nothing: the rest is lost"), TookInASecond(Near, 0.0f), 0.0f, 0.1f);
+		TestEqual(TEXT("the pool stands at its maximum"), Player.Fervour(), 100.0f, 0.01f);
+		TestEqual(TEXT("the creature seven metres off loses nothing"), MasochistEditHealthOf(Far), 100000.0f, 0.1f);
+		TestEqual(TEXT("two novas, one blow each"), Heard.Blows, bHeld ? 2 : 0);
+		TestEqual(TEXT("none of them a hit"), Heard.NotAHit, Heard.Blows);
+		TestEqual(TEXT("and none a critical strike, whatever the roll"), Heard.Critical, 0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditDoctrineOfPainTest,
+	"Cataclysm.MasochistTreeEdit.DoctrineOfPainHurtsEachEnemyForEveryDebuffItSharesWithYou",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Every second, each enemy within 6 metres takes 15% of your weapon damage for each debuff on you that it also carries, up
+ * to 100%."
+ *
+ * The player carries four debuffs that lower no figure of its own. Four creatures: one carries one of them, one all four,
+ * one a debuff the player does not carry, and one all four but seven metres off. Then the same second with Vessel of
+ * Plagues, under which each debuff on the player counts twice: eight, which the 100% stops.
+ */
+bool FCataclysmMasochistEditDoctrineOfPainTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll EveryBlowThatMay(0.0f);
+	const FMasochistEditPlayer Player(World);
+	ACataclysmEnemyCharacter* One = MasochistEditCreatureAt(World, 5.0f, 0.0f);
+	ACataclysmEnemyCharacter* Four = MasochistEditCreatureAt(World, 0.0f, 5.0f);
+	ACataclysmEnemyCharacter* Other = MasochistEditCreatureAt(World, 0.0f, -5.0f);
+	ACataclysmEnemyCharacter* Far = MasochistEditCreatureAt(World, -7.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player and four creatures"), Player.IsUsable() && One && Four && Other && Far))
+	{
+		return false;
+	}
+	const TCHAR* const Names[] = {TEXT("Infernal Brand"), TEXT("Withering"), TEXT("Beguiling"), TEXT("Soul Tether")};
+	const auto Lay = [this](AActor* From, AActor* On, const TCHAR* Name)
+	{
+		TestTrue(FString::Printf(TEXT("set-up: %s is laid"), Name),
+				 UCataclysmSkillEffects::ApplyTagForDuration(From, On, UCataclysmSkillShapes::StatusTagFor(Name), 600.0f));
+	};
+	for (const TCHAR* Name : Names)
+	{
+		Lay(Far, Player.Character, Name);
+		Lay(Player.Character, Four, Name);
+		Lay(Player.Character, Far, Name);
+	}
+	Lay(Player.Character, One, TEXT("Beguiling"));
+	Lay(Player.Character, Other, TEXT("Cripple"));
+
+	const auto Taken = [&Player](ACataclysmEnemyCharacter* Creature)
+	{
+		const float Before = MasochistEditHealthOf(Creature);
+		UCataclysmNova::EachSecond(Player.Character);
+		return Before - MasochistEditHealthOf(Creature);
+	};
+	Player.Take({});
+	TestEqual(TEXT("control: without the keystone sharing debuffs deals nothing"), Taken(Four), 0.0f, 0.1f);
+
+	Player.Take({{TEXT("Masochist_keystone_fl_kB"), 1, 0}});
+	{
+		const FMasochistEditBlows Heard(World, Player.Character);
+		TestEqual(TEXT("one shared debuff deals 15% of the 1,000 weapon damage"), Taken(One), 150.0f, 0.1f);
+		TestEqual(TEXT("two enemies near share one, so two blows"), Heard.Blows, 2);
+		TestEqual(TEXT("and neither is a hit"), Heard.NotAHit, 2);
+		TestEqual(TEXT("nor a critical strike, whatever the roll"), Heard.Critical, 0);
+	}
+	TestEqual(TEXT("four deal 60%"), Taken(Four), 600.0f, 0.1f);
+	TestEqual(TEXT("control: a debuff you do not carry deals nothing"), MasochistEditHealthOf(Other), 100000.0f, 0.1f);
+	TestEqual(TEXT("control: nor does any at seven metres"), MasochistEditHealthOf(Far), 100000.0f, 0.1f);
+
+	Player.Take({{TEXT("Masochist_keystone_fl_kB"), 1, 0}, {TEXT("Masochist_keystone_fl_kA"), 1, 0}});
+	TestEqual(TEXT("under Vessel of Plagues one counts twice, 30%"), Taken(One), 300.0f, 0.1f);
+	TestEqual(TEXT("and four count eight, which stop at 100%"), Taken(Four), 1000.0f, 0.1f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditWoundsThatFeedTest,
+	"Cataclysm.MasochistTreeEdit.WoundsThatFeedDealsWhatYourLifeLeechRestoredInTheSecond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Every second, each enemy within 4 metres takes damage equal to the health your Life Leech restored in that second, up to
+ * 100% of your weapon damage."
+ *
+ * A payment of leech is paid out by the player's own step while the clock runs. One creature stands three metres off and one
+ * five. THE CONTROLS are the same payment without the keystone and a payment to a player at full health, which restores
+ * nothing. The player's own regeneration heals it all the while and adds nothing to the figure.
+ */
+bool FCataclysmMasochistEditWoundsThatFeedTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll EveryBlowThatMay(0.0f);
+	const FMasochistEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Near = MasochistEditCreatureAt(World, 3.0f, 0.0f);
+	ACataclysmEnemyCharacter* Far = MasochistEditCreatureAt(World, -5.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player and two creatures"), Player.IsUsable() && Near && Far))
+	{
+		return false;
+	}
+	const auto TookFrom = [World, &Player, Near](float Leech, float HealthShare)
+	{
+		Player.SetHealthShare(HealthShare);
+		FCataclysmLeechPayment Payment;
+		Payment.Pool = ECataclysmLeechPool::Health;
+		Payment.Remaining = Leech;
+		Payment.SecondsLeft = 0.5f;
+		Player.System->AddLeechPayment(Payment);
+		const float Before = MasochistEditHealthOf(Near);
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		return Before - MasochistEditHealthOf(Near);
+	};
+
+	Player.Take({});
+	CataclysmTestWorld::RunClock(World, 0.1f);
+	TestEqual(TEXT("control: without the keystone leech harms nobody"), TookFrom(300.0f, 0.5f), 0.0f, 0.1f);
+
+	Player.Take({{TEXT("Masochist_keystone_fc_kB"), 1, 0}});
+	{
+		const FMasochistEditBlows Heard(World, Player.Character);
+		TestEqual(TEXT("300 health leeched back is 300 damage to the enemy near"), TookFrom(300.0f, 0.5f), 300.0f, 0.5f);
+		TestEqual(TEXT("in one blow"), Heard.Blows, 1);
+		TestEqual(TEXT("which is not a hit"), Heard.NotAHit, 1);
+		TestEqual(TEXT("nor a critical strike, whatever the roll"), Heard.Critical, 0);
+	}
+	TestTrue(TEXT("set-up: the next payment restores more than the 1,000 weapon damage"), Player.MaxHealth() * 0.9f > 1100.0f);
+	TestEqual(TEXT("more than your weapon damage stops at it"), TookFrom(1100.0f, 0.1f), 1000.0f, 0.5f);
+	TestEqual(TEXT("control: leech with no room restores nothing and harms nobody"), TookFrom(300.0f, 1.0f), 0.0f, 0.1f);
+	TestEqual(TEXT("the creature five metres off loses nothing"), MasochistEditHealthOf(Far), 100000.0f, 0.1f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditExsanguinateTest,
+	"Cataclysm.MasochistTreeEdit.ExsanguinateStrikesTheThreeNearestEnemiesForWhatASkillCost",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When a skill costs health, paid or owed, it also strikes the three enemies nearest to you within 8 metres, each for 15% of
+ * your weapon damage for every 1% of your maximum health it cost, up to 100%. These are hits, but not melee hits."
+ *
+ * Five creatures stand 2, 4, 6, 7 and 9 metres off. The skill used is a test's own, whose projectile does not move while no
+ * actor ticks, so what the creatures lose is the strikes'. What a whole hit of the player's deals is measured first and the
+ * strikes are compared with it. THE CONTROL is the same skill without the keystone.
+ */
+bool FCataclysmMasochistEditExsanguinateTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	for (const bool bHeld : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItMay(0.0f);
+		const FMasochistEditPlayer Player(World);
+		ACataclysmEnemyCharacter* const Creatures[] = {
+			MasochistEditCreatureAt(World, 0.0f, 2.0f), MasochistEditCreatureAt(World, 0.0f, -4.0f),
+			MasochistEditCreatureAt(World, -6.0f, 0.0f), MasochistEditCreatureAt(World, 0.0f, 7.0f),
+			MasochistEditCreatureAt(World, 0.0f, -9.0f)};
+		for (ACataclysmEnemyCharacter* Each : Creatures)
+		{
+			if (!TestTrue(TEXT("set-up: a possessed player and five creatures"), Player.IsUsable() && Each != nullptr))
+			{
+				return false;
+			}
+		}
+		// ALL TEN POINTS OF DEFERRED PAYMENT, so the whole cost is owed: "paid or owed".
+		TArray<FMasochistEditPick> Picks = {{TEXT("Masochist_basic_bt_a0"), 10, 0}};
+		if (bHeld)
+		{
+			Picks.Add({TEXT("Masochist_keystone_bt_kB"), 1, 0});
+		}
+		Player.Take(Picks);
+		const float WholeHit = Player.Strike(Creatures[0]);
+		TestTrue(TEXT("set-up: a whole hit of the player's takes health"), WholeHit > 0.0f);
+
+		const auto LostToASkill = [&](float CostPercent, ECataclysmAbilitySlot Slot, TArray<float>& Lost)
+		{
+			TArray<float> Before;
+			for (ACataclysmEnemyCharacter* Each : Creatures)
+			{
+				Each->GetAbilitySystemComponent()->SetNumericAttributeBase(Combat::GetEvasionAttribute(), 60.0f);
+				Before.Add(MasochistEditHealthOf(Each));
+			}
+			TestTrue(TEXT("set-up: the skill is used"), Player.UseASkill(Slot, CostPercent));
+			Lost.Reset();
+			for (int32 Index = 0; Index < Before.Num(); ++Index)
+			{
+				Lost.Add(Before[Index] - MasochistEditHealthOf(Creatures[Index]));
+			}
+		};
+		TArray<float> Lost;
+		const FMasochistEditBlows Heard(World, Player.Character);
+		LostToASkill(4.0f, ECataclysmAbilitySlot::Special, Lost);
+		TestEqual(TEXT("set-up: all of the cost is owed"), Player.OwedShare(), 0.04f, 0.0005f);
+		for (int32 Index = 0; Index < 5; ++Index)
+		{
+			TestEqual(FString::Printf(TEXT("creature %d: 4%% of maximum health strikes the three nearest for 60%%"), Index + 1),
+					  Lost[Index], bHeld && Index < 3 ? WholeHit * 0.6f : 0.0f, WholeHit * 0.002f);
+		}
+		TestEqual(TEXT("three hits"), Heard.Blows, bHeld ? 3 : 0);
+		TestEqual(TEXT("which are hits"), Heard.NotAHit, 0);
+		TestEqual(TEXT("but not melee hits"), Heard.Melee, 0);
+		TestEqual(TEXT("and are not evaded"), Heard.Evaded, 0);
+
+		LostToASkill(20.0f, ECataclysmAbilitySlot::Heavy, Lost);
+		TestEqual(TEXT("20% of maximum health stops at a whole hit"), Lost[0], bHeld ? WholeHit : 0.0f, WholeHit * 0.002f);
+		LostToASkill(0.0f, ECataclysmAbilitySlot::Movement, Lost);
+		TestEqual(TEXT("control: a skill that costs no health strikes nobody"), Lost[0], 0.0f, 0.1f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditBloodTitheTest,
+	"Cataclysm.MasochistTreeEdit.BloodTitheTakesASecondOffEveryOtherCooldownForEachTenthOfHealthSkillsCost",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Each time your skills have cost 10% of your maximum health in total, paid or owed, 1 second is taken off the cooldown of
+ * every skill except the one you just used."
+ *
+ * The Heavy and the Ultimate wait 30 seconds. Three skills are used that wait 20 seconds each: one costing 6% of maximum
+ * health, one 6% again, which reaches 12, and one 29%, which with the 2 left over reaches 31. THE CONTROL is the same
+ * without the keystone.
+ */
+bool FCataclysmMasochistEditBloodTitheTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	for (const bool bHeld : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FMasochistEditPlayer Player(World);
+		if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+		{
+			return false;
+		}
+		TArray<FMasochistEditPick> Picks = {{TEXT("Masochist_basic_bt_a0"), 5, 0}};
+		if (bHeld)
+		{
+			Picks.Add({TEXT("Masochist_keystone_bt_kC"), 1, 0});
+		}
+		Player.Take(Picks);
+		using ESlot = ECataclysmAbilitySlot;
+		for (const ESlot Waiting : {ESlot::Heavy, ESlot::Ultimate})
+		{
+			UCataclysmGameplayAbility::ApplyCooldownEffect(Player.System, UCataclysmSkillSlots::CooldownTag(Waiting), 30.0f);
+		}
+		const auto Waits = [&Player](ESlot Slot)
+		{ return MasochistEditSecondsLeft(Player.Character, UCataclysmSkillSlots::CooldownTag(Slot)); };
+		/** Uses a skill of this slot that costs this share of maximum health, half of it owed, and waits 20 seconds. */
+		const auto Use = [this, &Player](ESlot Slot, float CostPercent)
+		{
+			Player.SetHealthShare(1.0f);
+			TestTrue(TEXT("set-up: the skill is used"), Player.UseASkill(Slot, CostPercent, /*CooldownSeconds=*/20.0f));
+		};
+
+		Use(ESlot::Special, 6.0f);
+		const float ItsOwn = Waits(ESlot::Special);
+		TestTrue(TEXT("set-up: the skill used waits for its own cooldown"), ItsOwn > 5.0f);
+		TestEqual(TEXT("6% is not a tenth yet"), Waits(ESlot::Heavy), 30.0f, 0.01f);
+
+		Use(ESlot::Movement, 6.0f);
+		const float TheSecondOnes = Waits(ESlot::Movement);
+		TestEqual(TEXT("12% in all takes a second off the Heavy"), Waits(ESlot::Heavy), bHeld ? 29.0f : 30.0f, 0.01f);
+		TestEqual(TEXT("off the Ultimate"), Waits(ESlot::Ultimate), bHeld ? 29.0f : 30.0f, 0.01f);
+		TestEqual(TEXT("and off the skill used before"), Waits(ESlot::Special), ItsOwn - (bHeld ? 1.0f : 0.0f), 0.01f);
+		TestEqual(TEXT("but not off the one just used"), TheSecondOnes, ItsOwn, 0.01f);
+
+		Use(ESlot::Support, 29.0f);
+		TestEqual(TEXT("the 2 left over and 29 more take off three"), Waits(ESlot::Heavy), bHeld ? 26.0f : 30.0f, 0.01f);
+		TestEqual(TEXT("off the one used before as well"), Waits(ESlot::Movement), ItsOwn - (bHeld ? 3.0f : 0.0f), 0.01f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditFleshCraverTest,
+	"Cataclysm.MasochistTreeEdit.FleshCraverGivesBackAQuarterOfTheHealthEnemyHitsTook",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your melee hits give back, as Life Leech, a quarter of the health enemy hits took from you since your last melee hit,
+ * counting only the last 5 seconds."
+ *
+ * Every blow on the player and by it is a real one. What is owed is read from the player's leech payments. THE CONTROLS are
+ * the same without the keystone, a hit that is not melee, and a blow the player's own barrier took whole.
+ */
+bool FCataclysmMasochistEditFleshCraverTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Enemy = MasochistEditCreatureAt(World, 1.0f, 0.0f);
+	const FGameplayTag Melee = UCataclysmDamageCalculation::MeleeTag();
+	if (!TestTrue(TEXT("set-up: a possessed player, an enemy and the melee tag"),
+				  Player.IsUsable() && Enemy && Melee.IsValid()))
+	{
+		return false;
+	}
+	/** What one hit of the player's adds to the leech it is owed. */
+	const auto OwedByAHit = [&Player, Enemy](const FGameplayTagContainer& Tags)
+	{
+		const auto Owed = [&Player]()
+		{
+			float Sum = 0.0f;
+			for (const FCataclysmLeechPayment& Each : Player.System->GetLeechPayments())
+			{
+				Sum += Each.Pool == ECataclysmLeechPool::Health ? Each.Remaining : 0.0f;
+			}
+			return Sum;
+		};
+		const float Before = Owed();
+		Player.Strike(Enemy, Tags);
+		return Owed() - Before;
+	};
+	const FGameplayTagContainer AMeleeHit(Melee);
+
+	Player.Take({});
+	TestEqual(TEXT("set-up: an enemy's hit takes 400 health"), MasochistEditBlowTook(Enemy, Player.Character, 400.0f), 400.0f, 0.1f);
+	TestEqual(TEXT("control: without the keystone a melee hit gives nothing back"), OwedByAHit(AMeleeHit), 0.0f, 0.01f);
+
+	Player.Take({{TEXT("Masochist_keystone_fc_kC"), 1, 0}});
+	TestEqual(TEXT("what was taken before the last melee hit is not counted"), OwedByAHit(AMeleeHit), 0.0f, 0.01f);
+	MasochistEditBlowTook(Enemy, Player.Character, 400.0f);
+	TestEqual(TEXT("control: a hit that is not melee gives nothing back"), OwedByAHit(FGameplayTagContainer()), 0.0f, 0.01f);
+	TestEqual(TEXT("a melee hit gives back a quarter"), OwedByAHit(AMeleeHit), 100.0f, 0.1f);
+	TestEqual(TEXT("and the next one nothing"), OwedByAHit(AMeleeHit), 0.0f, 0.01f);
+
+	MasochistEditBlowTook(Enemy, Player.Character, 400.0f);
+	MasochistEditPass(World, 3.0f);
+	MasochistEditBlowTook(Enemy, Player.Character, 200.0f);
+	MasochistEditPass(World, 3.0f);
+	TestEqual(TEXT("of two hits three seconds apart only the one of the last five seconds counts"), OwedByAHit(AMeleeHit),
+			  50.0f, 0.1f);
+
+	Player.System->GrantTemporaryAbsorb(5000.0f);
+	TestEqual(TEXT("set-up: a barrier takes the next hit whole"), MasochistEditBlowTook(Enemy, Player.Character, 400.0f), 0.0f, 0.1f);
+	TestEqual(TEXT("control: a hit that took no health gives nothing back"), OwedByAHit(AMeleeHit), 0.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditStigmaticTest,
+	"Cataclysm.MasochistTreeEdit.StigmaticGivesTheOldestDebuffForAThirdOfABigHit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "While you carry a debuff that a cleanse can remove, a hit that would take more than 10% of your maximum health removes the
+ * oldest one and deals a third less damage, at most once every 5 seconds. The Breaking Point's Bleeding is never removed."
+ *
+ * The player carries an Infernal Brand, a second later a Soul Tether and a Beguiling after that. THE CONTROLS are the same
+ * hit without the option, a hit of 8%, a second big hit within the 5 seconds, and one with no debuff left.
+ */
+bool FCataclysmMasochistEditStigmaticTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Enemy = MasochistEditCreatureAt(World, 1.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player and an enemy"), Player.IsUsable() && Enemy != nullptr))
+	{
+		return false;
+	}
+	const TCHAR* const Names[] = {TEXT("Infernal Brand"), TEXT("Soul Tether"), TEXT("Beguiling")};
+	for (const TCHAR* Name : Names)
+	{
+		TestTrue(FString::Printf(TEXT("set-up: %s is laid"), Name),
+				 UCataclysmSkillEffects::ApplyTagForDuration(Enemy, Player.Character, UCataclysmSkillShapes::StatusTagFor(Name),
+															 600.0f));
+		MasochistEditPass(World, 1.0f);
+	}
+	const auto Carried = [&Player, &Names]()
+	{
+		FString Held;
+		for (const TCHAR* Name : Names)
+		{
+			Held += Player.System->HasMatchingGameplayTag(UCataclysmSkillShapes::StatusTagFor(Name)) ? TEXT("1") : TEXT("0");
+		}
+		return Held;
+	};
+	/** What a hit worth this share of maximum health takes from a player at full health, as a share of it. */
+	const auto Takes = [&Player, Enemy](float Share)
+	{
+		Player.SetHealthShare(1.0f);
+		return MasochistEditBlowTook(Enemy, Player.Character, Player.MaxHealth() * Share) / Player.MaxHealth();
+	};
+
+	Player.Take({});
+	TestEqual(TEXT("control: without the option a hit of 30% takes 30%"), Takes(0.3f), 0.3f, 0.001f);
+	TestEqual(TEXT("and removes nothing"), Carried(), FString(TEXT("111")));
+
+	Player.Take({{TEXT("Masochist_capstone_25"), 1, 3}});
+	TestEqual(TEXT("control: a hit of 8% takes 8%"), Takes(0.08f), 0.08f, 0.001f);
+	TestEqual(TEXT("and removes nothing"), Carried(), FString(TEXT("111")));
+	TestEqual(TEXT("a hit of 30% takes 20%"), Takes(0.3f), 0.2f, 0.001f);
+	TestEqual(TEXT("and removes the oldest debuff"), Carried(), FString(TEXT("011")));
+	TestEqual(TEXT("the next within five seconds takes all of its 30%"), Takes(0.3f), 0.3f, 0.001f);
+	TestEqual(TEXT("and removes nothing"), Carried(), FString(TEXT("011")));
+
+	// AN ENERGY SHIELD OF A TENTH OF MAXIMUM HEALTH TAKES ITS SHARE FIRST, and the third less is of the whole hit.
+	MasochistEditPass(World, 5.1f);
+	Player.Set(Vital::GetMaxEnergyShieldAttribute(), Player.MaxHealth() * 0.1f);
+	Player.Set(Vital::GetEnergyShieldAttribute(), Player.MaxHealth() * 0.1f);
+	TestEqual(TEXT("five seconds later the next takes 10% from the shield and 10% from health"), Takes(0.3f), 0.1f, 0.001f);
+	TestEqual(TEXT("the shield is empty"), Player.System->GetNumericAttribute(Vital::GetEnergyShieldAttribute()), 0.0f, 0.1f);
+	TestEqual(TEXT("and the next oldest is gone"), Carried(), FString(TEXT("001")));
+
+	MasochistEditPass(World, 5.1f);
+	TestEqual(TEXT("the last debuff goes the same way"), Takes(0.3f), 0.2f, 0.001f);
+	TestEqual(TEXT("and none is left"), Carried(), FString(TEXT("000")));
+	MasochistEditPass(World, 5.1f);
+	TestEqual(TEXT("control: with no debuff a hit of 30% takes 30%"), Takes(0.3f), 0.3f, 0.001f);
+
+	// THE BREAKING POINT'S BLEEDING, laid by its own conversion: a hit to below half opens it, the next becomes Bleeding.
+	Player.Take({{TEXT("Masochist_capstone_25"), 1, 3}, {TEXT("Masochist_basic_ll_b1"), 1, 0}});
+	MasochistEditBlowTook(Enemy, Player.Character, Player.MaxHealth() * 0.55f);
+	MasochistEditBlowTook(Enemy, Player.Character, Player.MaxHealth() * 0.05f);
+	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
+	TestTrue(TEXT("set-up: the player bleeds by The Breaking Point"), Player.System->HasMatchingGameplayTag(Bleed));
+	MasochistEditPass(World, 4.0f);
+	TestEqual(TEXT("with only that Bleeding a hit of 30% takes 30%"), Takes(0.3f), 0.3f, 0.001f);
+	TestTrue(TEXT("and the Bleeding stays"), Player.System->HasMatchingGameplayTag(Bleed));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditBarrierFervourTest,
+	"Cataclysm.MasochistTreeEdit.DamageABarrierTakesGivesFervourAsHealthLostDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Damage to your energy shield or barrier counts as health lost."
+ *
+ * With the tree's first node, a hit of 30% of maximum health on a barrier that takes all of it, one that a barrier and
+ * health share, and THE CONTROL, one that health takes alone, each give 30 Fervour.
+ */
+bool FCataclysmMasochistEditBarrierFervourTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Enemy = MasochistEditCreatureAt(World, 1.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player and an enemy"), Player.IsUsable() && Enemy != nullptr))
+	{
+		return false;
+	}
+	Player.Take({{TEXT("Masochist_basic_spine_000"), 1, 0}});
+	const auto GainedBehind = [&Player, Enemy](float BarrierShare)
+	{
+		Player.SetHealthShare(1.0f);
+		Player.SetFervour(0.0f);
+		Player.System->GrantTemporaryAbsorb(Player.MaxHealth() * BarrierShare);
+		MasochistEditBlowTook(Enemy, Player.Character, Player.MaxHealth() * 0.3f);
+		return Player.Fervour();
+	};
+	TestEqual(TEXT("control: 30% of maximum health lost gives 30"), GainedBehind(0.0f), 30.0f, 0.05f);
+	TestEqual(TEXT("a barrier that takes all of it gives 30"), GainedBehind(0.3f), 30.0f, 0.05f);
+	TestEqual(TEXT("set-up: and health lost none"), Player.HealthShare(), 1.0f, 0.001f);
+	TestEqual(TEXT("a barrier that takes a third of it gives 30 with the health"), GainedBehind(0.1f), 30.0f, 0.05f);
+	TestEqual(TEXT("set-up: and health lost the rest"), Player.HealthShare(), 0.8f, 0.001f);
 	return true;
 }
 
