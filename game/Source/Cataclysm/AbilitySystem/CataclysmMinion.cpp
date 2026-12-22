@@ -2038,8 +2038,8 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	// does not reach, and nothing where no surface is found.
 	StandGadgetOnTheFloor(Minion, Location.Z);
 
-	// AND A GADGET TAKES ITS FIRST STEP AS IT IS PLACED. Ruled 2026-10-13. The step every character has comes a
-	// quarter of a second after the spawn, and a gadget whose summoner's row says it takes no damage would take
+	// AND A GADGET TAKES ITS FIRST STEP AS IT IS PLACED. Ruled 2026-10-13. The step every character has comes up to
+	// a quarter of a second after the spawn, and a gadget whose summoner's row says it takes no damage would take
 	// damage until then. It does nothing for anything that is not a gadget, and at an age of nought the drain is
 	// owed nothing and no volley's clock has come round; it is here for the window, and it records the maximum
 	// health the gadget was placed with.
