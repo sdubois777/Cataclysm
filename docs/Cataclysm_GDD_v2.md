@@ -6673,6 +6673,8 @@ An Imp moves at 6.5 metres per second. The three Demonic classes move at 3.5, 4.
 
 **Built on 2026-12-13, for the player's side only.** A Leap or a Blink used by the player or a minion passes through every creature's body and ends clear of them, stepping back along its line when it would end inside one; a wall still stops it. A Smoke Bomb's blink to its cloud passes through the same way. A creature's own Leap is still stopped by a body: restricting the rule to the player's side is a judgement, recorded in `docs/DECISIONS.md` under 2026-12-13.
 
+**A move that your own skill, node or item makes by itself never ends in a chasm and never takes you out of a 1 On 1 arena you are inside. Enemies and the floor can still push or pull you into a chasm.** Ruled by the coordinating session on 2026-12-21; the moves it reaches, and what each does when a place is refused, are in `docs/DECISIONS.md` under that date. A Leap, a Blink and every other move you press a button for goes where you send it, a chasm included.
+
   
 
 **Bring area damage.** An Imp has 25% evasion and evasion avoids direct attacks only, so a single-target build fighting twenty of them misses a quarter of its swings while an area skill does not. That is the general rule in section X applied to the enemy it was written for.
