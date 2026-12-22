@@ -201,6 +201,7 @@ bool FCataclysmNexusVoidlingsEndTest::RunTest(const FString&)
 	for (const bool bByItsOwnDevour : {false, true})
 	{
 		bool bAnswered = false;
+		int32 StoodAtTheAnswer = 0;
 		FNexusFight Fight(*this);
 		FNexus* Boss = StandTheNexus(*this, Fight, /*bWithItsBrain=*/false);
 		ACataclysmDungeonGameMode* Mode = Boss ? GiveTheRoomADungeon(*this, Fight) : nullptr;
@@ -224,11 +225,12 @@ bool FCataclysmNexusVoidlingsEndTest::RunTest(const FString&)
 		if (bByItsOwnDevour)
 		{
 			// ONCE, AND SAID BEFORE THE BLOW: the answer is a hit too, and is heard here while the Nexus still lives.
-			Events->OnHit.AddLambda([&Fight, &bAnswered, Boss](const FCataclysmHitNotice&)
+			Events->OnHit.AddLambda([&Fight, &bAnswered, &StoodAtTheAnswer, Mode, Boss](const FCataclysmHitNotice&)
 									{
 										if (!bAnswered)
 										{
 											bAnswered = true;
+											StoodAtTheAnswer = Mode->VoidlingsNow().Num();
 											KillTheNexus(Fight.Player, Boss);
 										}
 									});
@@ -253,8 +255,15 @@ bool FCataclysmNexusVoidlingsEndTest::RunTest(const FString&)
 				++(UCataclysmSkillEffects::IsDead(*It) ? Fallen : Standing);
 			}
 		}
-		TestEqual(FString::Printf(TEXT("**its two voidlings died with it, its own Devour answered: %d**"), bByItsOwnDevour),
-				  Fallen, 2);
+		if (bByItsOwnDevour)
+		{
+			// THE BODIES ARE GONE BY NOW: the fight went on for some steps after this death. So those that stood are counted.
+			TestEqual(TEXT("CONTROL: two stood when its own Devour was answered"), StoodAtTheAnswer, 2);
+		}
+		else
+		{
+			TestEqual(TEXT("**its two voidlings died with it**"), Fallen, 2);
+		}
 		TestEqual(TEXT("**none stands**"), Standing, 0);
 		TestEqual(TEXT("**and none clings**"), Mode->VoidParasiteStacksHeld(), 0);
 	}
