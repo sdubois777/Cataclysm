@@ -3,7 +3,9 @@
 ONLY TIER 2'S FIT IS ADOPTED. Run on development 8fa427e3c's tables on 2026-12-19, it fitted every tier with a fault
 in `gate` (below) that left the dropped gear's health out; tier 2 was then fitted again with the fault corrected,
 and the coordinating session adopted that tier 2 fit alone. Tiers 3 to 8 have not been fitted with the correction
-(`docs/DECISIONS.md`, 2026-12-19, has the whole table and why tiers 3 to 8 were not adopted). Run again, it starts
+(`docs/DECISIONS.md`, 2026-12-19, has the whole table and why tiers 3 to 8 were not adopted). Tiers 3 to 8 were scaled
+from tier 2 instead on 2026-12-21, with a health scale of their own (`enemy_stats.HEALTH_SCALE_BY_TIER`) that this
+fit leaves in place. Run again, it starts
 from the tables as they stand, so tier 2 starts from its adopted figures. About 80 minutes on ten workers. Not run
 by any test: `tools/tests/test_the_second_tier_curve.py` holds what it found for tier 2.
 

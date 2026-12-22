@@ -3129,8 +3129,8 @@ public:
 
 	/**
 	 * EVERY ARENA BOSS OF THE CATACLYSM BOSS DUNGEON HOLDS A MULTIPLE OF THE HEALTH ITS RUNG GIVES, before its
-	 * contributions: 1.75 at tier 1, 1.89 at tier 2 and five from tier 3. Every arena of all three Cataclysms, at both
-	 * rungs.
+	 * contributions: 1.75 at tier 1, 1.89 at tier 2, then 2.32, 2.65, 2.83, 2.99, 3.16 and 3.24 at tiers 3 to 8 since
+	 * 2026-12-21 (five from tier 3 until then). Every arena of all three Cataclysms, at both rungs.
 	 *
 	 * FIVE was ruled by the coordinating session on 2026-12-05 under the owner's delegation, after the owner's play of
 	 * the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and their answer
@@ -3150,12 +3150,20 @@ public:
 	 * model's weakest part, the player's damage growth across a tier. In the model the tier 2 fight then runs about 1.9
 	 * times as long as tier 1's. `docs/DECISIONS.md`, 2026-12-19, "Tier 2's Cataclysm boss hits harder".
 	 *
+	 * TIERS 3 TO 8 SCALED FROM TIER 2 SINCE 2026-12-21, with the tiers' ordinary enemies
+	 * (`UCataclysmEnemyScore::DamageScaleFromThirdTier`): each tier's arena boss has 1.485 times the health of the tier
+	 * before's, the same rise as its Common, so the fight against the carried character lasts x1.10 as long a tier.
+	 * Gatekeeper rung, Pillar, three significant figures. The project owner: "the t2 difficulty felt good. Probably good
+	 * to scale it through the rest of the tiers". Five until then, which gave tier 3's boss 4.4 times tier 2's health.
+	 * `docs/DECISIONS.md`, 2026-12-21.
+	 *
 	 * Written by `GiveTheArenaBossItsContributions`, never on a restored boss, whose saved health already holds it.
 	 */
-	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 1.89f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
+	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 1.89f, 2.32f, 2.65f, 2.83f, 2.99f, 3.16f, 3.24f };
 
 	/**
-	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.00807 at tier 2, nothing from tier 3. Every arena of
+	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.00807 at tier 2, then 0.00956,
+	 * 0.0105, 0.0109, 0.0112, 0.0114 and 0.0114 at tiers 3 to 8 since 2026-12-21 (nothing from tier 3 until then). Every arena of
 	 * all three Cataclysms, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
 	 * end-game character survives one hit from full, but not two", then, for the bosses' critical strikes, "Keep crits,
 	 * and lower damage so even a critical big hit lands about 85%".
@@ -3181,10 +3189,17 @@ public:
 	 * boss's plain hit stays where it shipped. 0.0946 x 0.0220 = 0.0020812 and 0.00807 x 0.258 = 0.0020821, 1.0004 of it.
 	 * The fit's 0.0076 was offered first and left it 0.942 of the shipped hit, which the ruling did not accept.
 	 *
+	 * TIERS 3 TO 8 SCALED FROM TIER 2 SINCE 2026-12-21, as the health table above: each tier's arena boss's plain hit is
+	 * 1.5435 times the tier before's, the same rise as its Common, so every boss hits harder than the last, as the owner
+	 * ruled on 2026-12-19. Gatekeeper rung on the Pillar at `DamageScaleFromThirdTier`'s Pillar row, the Cataclysm Boss
+	 * rung's cut folded in, three significant figures: tiers 7 and 8 both round to 0.0114 and tier 8's hit is still the
+	 * larger, by its higher score. Nothing until then, which made tier 3's boss hit 441 times tier 2's.
+	 * `docs/DECISIONS.md`, 2026-12-21.
+	 *
 	 * Written by `GiveTheArenaBossItsContributions` with the contributions' damage, never on a restored boss, whose saved
 	 * attack damage already holds it.
 	 */
-	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.00807f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.00807f, 0.00956f, 0.0105f, 0.0109f, 0.0112f, 0.0114f, 0.0114f };
 
 	/** The tables' figures at this tier, held to tiers 1 to 8. */
 	static float CataclysmArenaBossHealthMultiplier(int32 Tier);
