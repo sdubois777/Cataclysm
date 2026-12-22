@@ -115,11 +115,9 @@ class Desktop:
             said = "Sword.h(4): Error: Unrecognized type 'FBlade'" if code else ""
             for one in json.loads(pathlib.Path(command[4]).read_text(encoding="utf-8"))["Modules"]:
                 if one["Name"] in MODULES:
-                    assert all(str(self.root) in path.replace("\\", "/") or str(self.root) in path for path in one["PrivateHeaders"])
-                    for header in one["PrivateHeaders"]:
-                        stem = header.replace("\\", "/").rsplit("/", 1)[-1][:-2]
-                        folder = pathlib.Path(one["OutputDirectory"].replace("\\", "/"))
-                        (folder / f"{stem}.gen.cpp").write_text("//\n", encoding="utf-8")
+                    for header in map(pathlib.Path, one["PrivateHeaders"]):
+                        assert header.is_relative_to(self.root)
+                        pathlib.Path(one["OutputDirectory"], f"{header.stem}.gen.cpp").write_text("//\n", encoding="utf-8")
         else:
             rsp = pathlib.Path(command[1][1:]).read_text(encoding="utf-8")
             text = pathlib.Path(rsp.splitlines()[0].strip('"')).read_text(encoding="utf-8")
@@ -153,7 +151,7 @@ def desktop(tmp_path, monkeypatch):
             f'/I "{tmp_path.as_posix()}/VS/MSVC/14.1/INCLUDE"\n', encoding="utf-8")
         (folder / "One.cpp.obj.rsp").write_text(f'"One.cpp"\n/Fp"{precompiled.as_posix()}"\n/Fo"One.obj"\n/std:c++20\n', encoding="utf-8")
     precompiled.touch()
-    manifest = {"Modules": [{"Name": name, "BaseDirectory": compile_check.windows(built / "game/Source" / name), "IncludePaths": [],
+    manifest = {"Modules": [{"Name": name, "BaseDirectory": str(built / "game/Source" / name), "IncludePaths": [],
                              "PrivateHeaders": []} for name in MODULES]
                 + [{"Name": "Core", "BaseDirectory": "C:\\engine\\Core", "IncludePaths": [], "PrivateHeaders": ["C:\\engine\\Core\\A.h"]}]}
     path = built / compile_check.MANIFEST
