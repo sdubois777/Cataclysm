@@ -18048,16 +18048,22 @@ bool FCataclysmPassiveOverreachOnARealCharacterTest::RunTest(const FString&)
 	const FName Node(TEXT("Ravager_keystone_b_kC"));
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node);
-	if (!TestEqual(TEXT("Overreach carries two rows, the reach first"), Effects.Num(), 2))
+	// THE REACH IS TAKEN BY ITS STAT AND NOT BY ITS PLACE: `EffectsFor` hands a
+	// node's rows over sorted by the name of their stat, so the pull comes first.
+	const FCataclysmPassiveEffectRow* const* Found = Effects.FindByPredicate(
+		[](const FCataclysmPassiveEffectRow* Each)
+		{
+			return Each->Stat == FString(UCataclysmSkillTemplate::MeleeReachMetresStat);
+		});
+	if (!TestEqual(TEXT("Overreach carries two rows"), Effects.Num(), 2)
+		|| !TestTrue(TEXT("one of them on melee reach, in metres"), Found != nullptr))
 	{
 		AddError(TEXT("The node's row is missing from the data, so it grants "
 					  "nothing in play. Author it in the Passive Effects sheet "
 					  "of docs/All_Things_Cataclysm.xlsx and regenerate."));
 		return false;
 	}
-	const FCataclysmPassiveEffectRow* Row = Effects[0];
-	TestEqual(TEXT("on melee reach, in metres"), Row->Stat,
-			  FString(UCataclysmSkillTemplate::MeleeReachMetresStat));
+	const FCataclysmPassiveEffectRow* Row = *Found;
 	TestEqual(TEXT("stated flat"), Row->ValueKind, FString(TEXT("flat")));
 	TestEqual(TEXT("for melee attacks only"), Row->RequiredTags,
 			  FString(TEXT("Type.Melee")));

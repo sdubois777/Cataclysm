@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmFervour.h"
@@ -688,6 +689,10 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerWadeInTest,
 	// damage for each enemy within 4 metres, up to 50%. This is damage over time, not a hit." A player of 1000 weapon
 	// damage, whose step runs every quarter of a second as the game runs it, beside creatures with no defences. THE
 	// CONTROLS: two seconds without the option, and an enemy 4.3 metres away throughout, whose edge is within 4.
+	//
+	// EVERY FIGURE HAS A TENTH ON TOP, because the Greataxe this player starts with is a Slashing weapon: "10% more damage
+	// vs. HP". It is no rule of Wade In: whatever damage over time a character's own weapon prices takes it, a tick of a
+	// burn and a sweep of a patch of ground included.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -699,10 +704,13 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerWadeInTest,
 	ACataclysmEnemyCharacter* Far = RavagerEditCreatureAt(World, 0.0f, 4.3f, 100000.0f);
 	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
 	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable())
-		|| !TestTrue(TEXT("set-up: two creatures"), Near && Far) || !TestNotNull(TEXT("set-up: the hit notices"), Events))
+		|| !TestTrue(TEXT("set-up: two creatures"), Near && Far) || !TestNotNull(TEXT("set-up: the hit notices"), Events)
+		|| !TestEqual(TEXT("set-up: the player holds a Slashing weapon"),
+					  UCataclysmWeaponSlotsComponent::SubTypeOf(Player.Character), FString(TEXT("Slashing"))))
 	{
 		return false;
 	}
+	constexpr float Slashing = 1.0f + UCataclysmDamageCalculation::SubtypeBonus / 100.0f;
 	int32 Ticks = 0;
 	int32 Hits = 0;
 	const FDelegateHandle Listening = Events->OnHit.AddLambda([&Ticks, &Hits](const FCataclysmHitNotice& Notice)
@@ -738,14 +746,14 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerWadeInTest,
 	const FRavagerEditPick WadeIn = {TEXT("Ravager_capstone_25"), 1, 1};
 	TakeAt1000({WadeIn});
 	TestEqual(TEXT("within the first second it takes nothing"), LosesIn(Near, 0.75f), 0.0f, 0.01f);
-	TestEqual(TEXT("**at the end of the second, 5% of the weapon damage: one enemy is near**"), LosesIn(Near, 0.25f), 50.0f,
-			  0.05f);
-	TestEqual(TEXT("**and as much again each second**"), LosesIn(Near, 3.0f), 150.0f, 0.05f);
+	TestEqual(TEXT("**at the end of the second, 5% of the weapon damage: one enemy is near**"), LosesIn(Near, 0.25f),
+			  50.0f * Slashing, 0.05f);
+	TestEqual(TEXT("**and as much again each second**"), LosesIn(Near, 3.0f), 150.0f * Slashing, 0.05f);
 	TestEqual(TEXT("each time as damage over time"), Ticks, 4);
 
 	// STIGMATA'S "+3% increased damage over time per point", from the Masochist's tree, at six points.
 	TakeAt1000({WadeIn, {TEXT("Masochist_basic_fl_stem0"), 6, 0}});
-	TestEqual(TEXT("**18% increased damage over time raises it by 18%**"), LosesIn(Near, 1.0f), 59.0f, 0.05f);
+	TestEqual(TEXT("**18% increased damage over time raises it by 18%**"), LosesIn(Near, 1.0f), 59.0f * Slashing, 0.05f);
 
 	TakeAt1000({WadeIn});
 	ACataclysmEnemyCharacter* Third = nullptr;
@@ -757,14 +765,14 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerWadeInTest,
 	{
 		return false;
 	}
-	TestEqual(TEXT("**with three near, 15%**"), LosesIn(Near, 1.0f), 150.0f, 0.05f);
-	TestEqual(TEXT("**for each of the three**"), 100000.0f - HealthOf(Third), 150.0f, 0.05f);
+	TestEqual(TEXT("**with three near, 15%**"), LosesIn(Near, 1.0f), 150.0f * Slashing, 0.05f);
+	TestEqual(TEXT("**for each of the three**"), 100000.0f - HealthOf(Third), 150.0f * Slashing, 0.05f);
 
 	for (int32 Index = 0; Index < 9; ++Index)
 	{
 		RavagerEditCreatureAt(World, 2.0f * FMath::Cos(0.6f * Index), 2.0f * FMath::Sin(0.6f * Index), 100000.0f);
 	}
-	TestEqual(TEXT("**with twelve near, 50% and no more**"), LosesIn(Near, 1.0f), 500.0f, 0.05f);
+	TestEqual(TEXT("**with twelve near, 50% and no more**"), LosesIn(Near, 1.0f), 500.0f * Slashing, 0.05f);
 	TestEqual(TEXT("and the screen says so"), FCataclysmWadeIn::DisplayLine(Player.System),
 			  FString(TEXT("Wade In: 12 within 4 m, 50% a second")));
 
