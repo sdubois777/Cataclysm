@@ -7,8 +7,9 @@ IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_
 started twice: once for pictures and once to measure cost, by the command `Cataclysm.EffectShots`
 (`CataclysmEffectShots.cpp`), and quits by itself. Only a game this script started is ever ended by it.
 
-WITHOUT `--list` it plays the 33 effects of the V1 pack: each at its own size and colours, then twice as large in the Void's
-colours. The second says whether the pack's `Color` setting colours all of an effect, and whether its size follows the scale.
+WITHOUT `--list` it plays our own two effects, and then the 33 of the V1 pack: each at its own size and colours, then twice
+as large in the Void's colours. The second says whether the pack's `Color` setting colours all of an effect, and whether its
+size follows the scale.
 
 THE FOLDER MUST BE OUTSIDE THE REPOSITORY, which is public: no picture of a bought pack's effect may go into it.
 
@@ -38,7 +39,8 @@ CAMERA_CM, CAMERA_DEGREES = 800.0, 90.0
 PACK = {1: 4, 2: 3, 3: 2, 4: 6, 5: 7, 6: 4, 7: 5, 8: 2}
 #: A pixel counts as part of the effect when a colour of it moved by more than this, of 255.
 SEEN = 24
-MOST_SECONDS = 900.0
+#: The first run compiles every shader of the pack, so it is given long.
+MOST_SECONDS = 2700.0
 
 
 def pack_lines() -> list[str]:
@@ -50,6 +52,11 @@ def pack_lines() -> list[str]:
             path = f"/Game/V1_Pack/Niagara/Skill/Skill{skill:02}/{asset}.{asset}"
             lines += [f"{skill:02}_{one:02} {path} 1 -", f"{skill:02}_{one:02}_twice {path} 2 Void"]
     return lines
+
+
+def our_lines() -> list[str]:
+    return [f"{name} /Game/Effects/Systems/Skills/{asset}.{asset} 1 Demonic"
+            for name, asset in (("our_layer", "NS_Layer_Demonic"), ("our_glow", "NS_Body_Glow"))]
 
 
 def outside_the_repository(folder: pathlib.Path) -> bool:
@@ -166,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     asked = parser.parse_args(argv)
     if asked.what == "read":
         return 0 if read(asked.folder) else 1
-    lines = asked.list.read_text(encoding="utf-8").splitlines() if asked.list else pack_lines()
+    lines = asked.list.read_text(encoding="utf-8").splitlines() if asked.list else our_lines() + pack_lines()
     return run(asked.root.resolve(), asked.folder.resolve(), [line for line in lines if line.strip()], not asked.no_cost)
 
 

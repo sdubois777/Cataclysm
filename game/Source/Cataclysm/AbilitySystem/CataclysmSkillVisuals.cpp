@@ -35,32 +35,38 @@ namespace CataclysmSkillVisualsFile
 	 */
 	constexpr float NotMeasuredCm = 100.0f;
 
+	// OUR OWN TWO, as `tools/generate_skill_effects.py` makes them. The layer reaches 100 cm from its middle; on a body it is
+	// drawn at three quarters of that, so that it covers what was struck and not its neighbours.
+	constexpr float LayerRadiusCm = 100.0f;
+	constexpr float LayerBodyCm = 240.0f;
+	constexpr float GlowBodyCm = 180.0f;
+
 	constexpr FCataclysmSkillVisual Rows[] = {
 		// Emberpierce: the thrust as long as the stab reaches, and fire on the one enemy it struck.
 		{TEXT("Demonic_Dagger_Heavy"), EMoment::Way, Thrust, ESize::Length, NotMeasuredCm, 2},
-		{TEXT("Demonic_Dagger_Heavy"), EMoment::Hit, DemonicLayer, ESize::Body, NotMeasuredCm, 4},
+		{TEXT("Demonic_Dagger_Heavy"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 4},
 
 		// Everywhere at Once: cuts across each enemy it arrives at, and a flash as it begins and as it ends.
 		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Leave, BodyFlash, ESize::Body, NotMeasuredCm, 2},
 		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, CrissCross, ESize::Body, NotMeasuredCm, 4},
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, DemonicLayer, ESize::Body, NotMeasuredCm, 4},
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 4},
 		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Arrive, BodyFlash, ESize::Body, NotMeasuredCm, 2},
 
 		// Ashwalk: a flash and fire over both circles it strikes, and a streak between them.
 		{TEXT("Demonic_Dagger_Movement"), EMoment::Leave, BodyFlash, ESize::Radius, NotMeasuredCm, 4},
-		{TEXT("Demonic_Dagger_Movement"), EMoment::Leave, DemonicLayer, ESize::Radius, NotMeasuredCm, 4},
+		{TEXT("Demonic_Dagger_Movement"), EMoment::Leave, DemonicLayer, ESize::Radius, LayerRadiusCm, 4},
 		{TEXT("Demonic_Dagger_Movement"), EMoment::Way, DashStreak, ESize::Length, NotMeasuredCm, 2},
 		{TEXT("Demonic_Dagger_Movement"), EMoment::Arrive, BodyFlash, ESize::Radius, NotMeasuredCm, 4},
-		{TEXT("Demonic_Dagger_Movement"), EMoment::Arrive, DemonicLayer, ESize::Radius, NotMeasuredCm, 4},
+		{TEXT("Demonic_Dagger_Movement"), EMoment::Arrive, DemonicLayer, ESize::Radius, LayerRadiusCm, 4},
 
 		// Echo's return: the streak back to the image, and its burst as wide as it strikes.
 		{TEXT("Demonic_Dagger_Special"), EMoment::Way, DashStreak, ESize::Length, NotMeasuredCm, 2},
 		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, WideFlash, ESize::Radius, NotMeasuredCm, 2},
-		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, DemonicLayer, ESize::Radius, NotMeasuredCm, 4},
+		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, DemonicLayer, ESize::Radius, LayerRadiusCm, 4},
 
 		// Slipstream: the body glows while it lasts, and flares each time it gives the movement skill back.
-		{TEXT("Demonic_Dagger_Support"), EMoment::While, BodyGlow, ESize::Body, NotMeasuredCm, 2},
-		{TEXT("Demonic_Dagger_Support"), EMoment::Hit, DemonicLayer, ESize::Body, NotMeasuredCm, 4},
+		{TEXT("Demonic_Dagger_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},
+		{TEXT("Demonic_Dagger_Support"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 4},
 	};
 
 	FCataclysmSkillVisuals::FScopedTestAnswer* TestAnswer = nullptr;
