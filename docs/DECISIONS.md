@@ -2,6 +2,45 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — "Your Fervour decays twice as fast" and "Your Fervour does not decay out of combat" reach every class that loses Fervour by itself, not the Ravager alone
+
+**SAID FIRST.**
+- **Not built or run in Unreal when this was written.**
+- **Two items a player holds today change.** A Bulwark, a Berserker, a Soul Collector or a Shadow wearing the drawback now
+  loses Fervour twice as fast, and it cost them nothing before. A Ravager wearing the benefit now loses Fervour during a
+  fight, and did not before.
+
+**WHAT WAS WRONG.** The game has three kinds of Fervour decay, each a rate of its own, and both enchantments had a row for
+the first alone.
+
+| Stat | Whose | When it runs |
+|---|---|---|
+| `fervour_decay_per_second` | the Ravager's 5 a second | once no enemy has been near for 3 seconds |
+| `fervour_decay_out_of_combat_per_second` | the Bulwark's 5 and the Berserker's 10 | out of combat |
+| `fervour_kill_decay_per_second` | the Soul Collector's 5 and the Shadow's 10 | from 4 seconds after a kill |
+
+**WHAT THEY DO NOW**, ruled by the coordinating session on 2026-12-21. Each has a row for each rate.
+- **"Decays twice as fast"** is 100% more on each. It does not count twice for a character with two kinds of decay: each rate
+  drains on its own and is doubled once.
+- **"Does not decay out of combat"** removes each, and only out of combat. The Ravager's row had no condition, so it removed
+  that decay during a fight as well, which the sentence does not say. The owner's rule of 2026-12-16 is that a player finds
+  nothing out by testing, so one sentence has one meaning for every class. The second row needs no condition, because that
+  decay runs only out of combat.
+
+**No test pinned the old behaviour of the Ravager's row**, and no game code changed: the game asked for that rate with the
+character's state already, so the row's condition is judged. `CONDITIONED_STATS_WITH_AN_ASKER` in
+`tools/generate_datatables.py` now names the stat, with a probe in `CataclysmStatExemptionTests.cpp`.
+
+**No genre research**, because no formula and no figure is new.
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantment Effects, 1016 rows to 1020), written by
+`tools/apply_fervour_decay_rows_2026_12_21.py`; `game/Data/EnchantmentEffects.csv`.
+**Tests:** `tools/tests/test_apply_fervour_decay_rows.py`: an enchantment naming one rate names every one. In Unreal
+`Cataclysm.Enchantments.TheFervourDecayRowDoublesTheDecayANodeSupplies` and
+`TheNoFervourDecayRowsRemoveEveryDecayOutOfCombatAndNoneInAFight`.
+
+---
+
 ## 2026-12-21 — The code for the Void Staff and Warhammer skills: pulls to a landing point, a pull as a delay begins, blows that drag the neighbours of what they strike, a strike that lands twice, and ground that draws enemies in
 
 **SAID FIRST.**

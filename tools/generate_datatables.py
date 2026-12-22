@@ -14907,6 +14907,9 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "boss_ticks_pay_a_kill_every_seconds": ASKER_PASSES_A_HIT_DEALT,
     "boss_hits_counted_as_a_kill_every": ASKER_PASSES_A_HIT_DEALT,
     "fervour_kill_decay_per_second": ASKER_PASSES_NOTHING_MORE,
+    # AND THE RAVAGER'S DECAY (2026-12-21), asked by `UCataclysmFervour::DecayStep` with the wearer's state alone. The
+    # row under a condition is the enchantment "Your Fervour does not decay out of combat"'s.
+    "fervour_decay_per_second": ASKER_PASSES_NOTHING_MORE,
     # THE DEATH LINE'S FINISHING SLICE B (2026-11-26). A minion's health and the
     # damage it takes, each asked for that minion by the summoner's lookup with
     # the minion named, so First Among the Dead's and Called to Heel's conditions

@@ -1399,7 +1399,9 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_code_built_rows_batch12_2026_12_21.py`, 2026-12-21): fourteen
 #: enchantments, one effect row each but Shield Charge's two and Exhume's three, and a tag row for each of four
 #: enchantments that make a skill strike an area (issue #3265).
-AUTHORED_ROWS = 1016
+#: AND 1020 OVER THE SAME 811 SINCE THE TWO FERVOUR DECAY ENCHANTMENTS REACH EVERY CLASS'S DECAY
+#: (`tools/apply_fervour_decay_rows_2026_12_21.py`, 2026-12-21): two more rows each.
+AUTHORED_ROWS = 1020
 AUTHORED_ENCHANTMENTS = 811
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
@@ -1418,7 +1420,9 @@ AUTHORED_ENCHANTMENTS = 811
 #: from 32, issue #1833: a removal under a rolled health_above.
 #: AND 34 SINCE "Kills no longer generate any experience",
 #: from 33, issue #1833: experience_gain removed.
-REMOVED_ROWS = 34
+#: AND 36 SINCE "Your Fervour does not decay out of combat" removes all three
+#: kinds of Fervour decay (2026-12-21), from 34: it removed the Ravager's alone.
+REMOVED_ROWS = 36
 
 #: The named sets whose rows are written, by the identifier their Weight column
 #: carries: Archon's Aegis (5), Mana Weaver (8), Brute's Heart (9), Demon King's

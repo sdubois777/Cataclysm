@@ -143,8 +143,9 @@ def test_the_three_probe_tables_can_be_read_and_are_three_tables():
     # 49 SINCE THE WAR TREES' WINDOW 2 (2026-11-28): `minion_range` (Siege Mode). 50 THE SAME DAY:
     # `minion_attack_speed` (Last Stand Protocol, Jury Rigged). 51 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21):
     # `hit_share_taken_from_fervour` (Unbroken). 53 SINCE THE OWNER'S BERSERKER TREE EDIT (the same day):
-    # `every_blow_is_critical` (Vital Strikes) and `attacks_counted_at_full_fervour` (Unstoppable).
-    assert sizes["ConditionedProbes"] == 53, sizes
+    # `every_blow_is_critical` (Vital Strikes) and `attacks_counted_at_full_fervour` (Unstoppable). 54 THE SAME DAY:
+    # `fervour_decay_per_second`, for the enchantment "Your Fervour does not decay out of combat".
+    assert sizes["ConditionedProbes"] == 54, sizes
     assert sizes["ScaledProbes"] >= 20, sizes
     assert sizes["Probes"] >= 40, sizes
     assert len({frozenset(names) for names in names_in.values()}) == 3, sizes
