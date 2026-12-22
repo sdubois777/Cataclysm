@@ -31,14 +31,16 @@ WHOLE GROUPS WOULD NOT BALANCE: `Cataclysm.DungeonModifierEffects` alone was 40%
 | The asset registry's cache in `game/Intermediate`, which every editor writes | `NO_ASSET_CACHE_WRITE`: read only |
 | The MCP server's port | `unreal_build.MCP_SERVER_OFF`, as in every test editor |
 
-## What makes a run fail that one editor could not get wrong
+## What makes a run fail though every test that ran passed
 
 - An editor that crashes, never starts, or performs no test. Its share is missing, so the whole run has no count.
-- A test that ran in no editor, or in two (`coverage_problems`; a run in one editor is held to it too). It is asked of
-  the names the source declares AND of the engine's own list of every test it holds, which the first editor prints. The
-  second is what notices a test declared in a way `unreal_build.DECLARED_TEST` does not read: 51 were until 2026-12-21,
-  their macros having a digit in the name.
+- An editor that ends with another code than 0 (`unreal_build.exit_failure`). It crashed after its last test.
+- A test that ran in no editor, or in two (`coverage_problems`). It is asked of the names the source declares AND of the
+  engine's own list of every test it holds, which the first editor prints. The second is what notices a test declared
+  in a way `unreal_build.DECLARED_TEST` does not read: 51 were until 2026-12-21, their macros having a digit in the name.
 - An editor that did not make its own Saved folder, so it shared one.
+
+A run in one editor is held to the second, and to the third for the names the source declares.
 """
 
 from __future__ import annotations
@@ -335,6 +337,8 @@ class ProcessResult:
 
     number: int
     seconds: float
+    #: What it ended with (`unreal_build.exit_failure`).
+    exit_code: int
     #: The log's lines that anything reads (`READ_LINES`); empty when the editor wrote no log.
     text: str
     wrote_a_log: bool
@@ -488,7 +492,8 @@ def run(prefix: str, divided: Sequence[Share], declared: Sequence[str], *,
 
     began = time.monotonic()
     running: dict[int, subprocess.Popen] = {}
-    took: dict[int, float] = {}
+    #: The seconds each editor took and the code it ended with, for those that have ended.
+    ended: dict[int, tuple[float, int]] = {}
     results = []
     # OPEN FROM BEFORE THE FIRST EDITOR STARTS, though nothing is written to it until the last has ended. The one editor
     # of an ordinary run holds this file while it runs, so another run in the same worktree waits for it and is refused
@@ -502,20 +507,20 @@ def run(prefix: str, divided: Sequence[Share], declared: Sequence[str], *,
                 running[number] = start(editor_command(number, share))
             while True:
                 for number, editor in running.items():
-                    if number not in took and editor.poll() is not None:
-                        took[number] = time.monotonic() - began
-                if len(took) == len(running):
+                    if number not in ended and (code := editor.poll()) is not None:
+                        ended[number] = time.monotonic() - began, code
+                if len(ended) == len(running):
                     break
                 wait(0.5)
         finally:
             # STOPPED IF THIS IS, as `subprocess.run` does for the one editor of an ordinary run.
             for number, editor in running.items():
-                if number not in took:
+                if number not in ended:
                     editor.kill()
 
         for number in numbers:
             wrote = process_log(number).is_file()
-            results.append(ProcessResult(number, took[number], read_log(number, joined) if wrote else "", wrote,
+            results.append(ProcessResult(number, *ended[number], read_log(number, joined) if wrote else "", wrote,
                                          saved_folder(number).is_dir()))
     for number in numbers:
         # ONE ANOTHER PROCESS STILL HOLDS IS LEFT, not waited for and not a reason to lose the results (issue #2459 is
@@ -533,6 +538,8 @@ def run(prefix: str, divided: Sequence[Share], declared: Sequence[str], *,
             problems.append(f"FAILED: process {result.number} never said how many tests it performed, so it crashed or "
                             f"ran none; {len(result.ran)} finished. Its part of {unreal_build.TEST_LOG.name} starts at "
                             f"\"==== The log of test process {result.number}\".")
+        if ended_badly := unreal_build.exit_failure(result.exit_code, f"process {result.number}"):
+            problems.append(ended_badly)
         if result.wrote_a_log and not result.made_its_saved_folder:
             problems.append(f"FAILED: process {result.number} made no {saved_folder(result.number).name} folder, so it "
                             "used game/Saved, which the other processes may have been using.")

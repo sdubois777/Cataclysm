@@ -230,6 +230,7 @@ def test_run_automation_tests_waits_for_a_held_log_instead_of_crashing(
             "Name={AttributeDefaults}\n"
             "LogAutomationController: Display: ...Automation Test Queue Empty "
             "1 tests performed.\n", encoding="utf-8")
+        return 0
     monkeypatch.setattr(unreal_build, "run_editor", editor)
 
     handle = open(log, "a", encoding="utf-8")  # closed by the wait, or by the finally

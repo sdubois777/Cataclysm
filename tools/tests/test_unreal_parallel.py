@@ -168,6 +168,8 @@ class Editors:
         self.change: dict[int, object] = {}
         self.no_log: set[int] = set()
         self.no_saved_folder: set[int] = set()
+        #: What an editor ends with, when it is not 0.
+        self.exit_codes: dict[int, int] = {}
         self.killed: list[int] = []
         self.never_end = False
 
@@ -181,10 +183,11 @@ class Editors:
             unreal_parallel.saved_folder(number).mkdir(parents=True)
         return self.Process(self, number)
 
-    def run_alone(self, command, timeout=None) -> None:
+    def run_alone(self, command, timeout=None) -> int:
         """In place of `unreal_build.run_editor`."""
         self.alone.append(next(word for word in command if word.startswith("-ExecCmds=")).split("RunTests ")[1])
         unreal_build.TEST_LOG.write_text(self.log(command, 1), encoding="utf-8")
+        return self.exit_codes.get(1, 0)
 
     def log(self, command, number: int) -> str:
         runs = next(word for word in command if word.startswith("-ExecCmds=")).split("RunTests ")
@@ -207,7 +210,7 @@ class Editors:
             self.editors, self.number = editors, number
 
         def poll(self):
-            return None if self.editors.never_end else 0
+            return None if self.editors.never_end else self.editors.exit_codes.get(self.number, 0)
 
         def kill(self) -> None:
             self.editors.killed.append(self.number)
@@ -298,6 +301,19 @@ def test_a_test_that_ran_in_two_editors_fails_the_run(editors: Editors, capsys) 
     editors.change[2] = and_one_more
     code, printed = command_line(capsys)
     assert code == 1 and f"FAILED: 1 test ran more than once: {ran_again[0]}." in printed, printed
+
+
+@pytest.mark.parametrize("processes, number, whose", [("3", 1, "process 1"), ("3", 3, "process 3"), ("1", 1, "the editor")])
+@pytest.mark.parametrize("code, said", [(3, "3"), (0xC0000005, "0xc0000005")])
+def test_an_editor_that_crashes_after_its_last_test_fails_the_run(editors: Editors, capsys, processes, number, whose, code,
+                                                                  said) -> None:
+    """Every result and the total are in its log, so nothing but the code it ended with shows it. CONTROL: with 0, the
+    same run passes; that is every other test here."""
+    editors.exit_codes[number] = code
+    result, printed = command_line(capsys, "--processes", processes)
+    assert "Tests: 24 tests performed, 24 succeeded, 0 failed\n" in printed, printed
+    assert result == 1 and printed.count("FAILED: ") == 1, printed
+    assert f"FAILED: {whose} ended with exit code {said}." in printed, printed
 
 
 @pytest.mark.parametrize("processes", ["3", "1"])
@@ -554,12 +570,21 @@ def test_a_guard_proof_runs_its_tests_in_one_editor() -> None:
 
 def test_no_python_test_can_start_an_editor(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
     """Neither of several nor the one of an ordinary run, which `run_automation_tests` starts."""
+    editor = tmp_path / "UnrealEditor-Cmd.exe"  # an empty file: started after all, it would fail another way
+    editor.touch()
     monkeypatch.setattr(unreal_build, "TEST_LOG", tmp_path / "Cataclysm.log")
-    monkeypatch.setattr(unreal_build, "EDITOR_CMD", pathlib.Path(__file__))
+    monkeypatch.setattr(unreal_build, "EDITOR_CMD", editor)
     with pytest.raises(AssertionError, match="started a real editor"):
-        unreal_parallel.start_editor(["UnrealEditor-Cmd.exe"])
+        unreal_parallel.start_editor([str(editor)])
     with pytest.raises(AssertionError, match="started a real editor"):
         unreal_build.run_automation_tests("Cataclysm.Brute.")
+
+
+def test_the_code_a_program_ends_with_is_what_the_two_ways_to_start_one_give() -> None:
+    """Every other test replaces both, so one that lost the code would pass them all and never fail a run."""
+    ends_with_3 = [sys.executable, "-c", "raise SystemExit(3)"]
+    assert unreal_build.run_editor(ends_with_3) == 3
+    assert unreal_parallel.start_editor(ends_with_3).wait() == 3
 
 
 # ---------------------------------------------------------------------------
