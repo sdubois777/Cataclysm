@@ -2,6 +2,49 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The game plays its first sounds: a hit, twelve creatures' attack and death voices and a low-health warning, from the bought packs, with three volumes on the pause screen
+
+**SAID FIRST.**
+- **Nobody has listened to any of it, and nobody has played it.** The files were chosen by their names, their lengths
+  and their measured loudness. The project owner judges them by ear, with `Cataclysm.PlaySound`.
+- **The Hellhound's voice is the least certain choice.** Its pack is Iggy and Scorch, a rider and his mount, and the
+  files do not say which of the two is heard.
+- **A creature's attack voice comes when its ability lands, not when its wind-up begins**, so it is no warning. The
+  first warnings are the next change.
+
+**THE PERMISSION.** The project owner, 2026-12-21, relayed by the coordinating session: the sounds of all the bought
+packs may be used (Paragon, Vefects, SoulCave).
+
+**WHAT WAS CHOSEN, AND WHY.** These are judgements of the session that built it.
+- **The packs' recordings, and no MetaSound yet.** `docs/Audio_Design_Plan.md` section 1 wants MetaSounds so that a crowd
+  does not repeat one sample. Three to seven files a sound, a pitch up to 6% either way, and the limits below do that for
+  now with no asset to author.
+- **The table of sounds is C++ and not a DataTable.** Changing it then needs neither the design workbook nor an editor
+  run, and the packager can read it.
+- **The six buses are engine sound classes made in C++**, as the pause screen is a widget made in C++.
+- **A voice belongs to the art pack a creature's body comes from**, not to the creature's name. A creature that wears
+  another's body speaks with that body's voice.
+- **Limits:** four sounds of one bus at once, and a shortest time between two starts of one sound. The hit sound's is
+  0.08 s.
+- **The low-health warning begins below a fifth of health**, the share the game already calls low health
+  (`UCataclysmLowHealthRelief::HealthShare`), comes again every 8 s while it lasts and fades when health is back.
+- **Three volumes on the pause screen: Master, Combat and Voices.** The low-health warning follows Master alone, so a
+  player who turns the fight down still hears it.
+- **The packager is given the files one at a time**, by the editor module, and not their folders. A hero's sound folder
+  holds hundreds of files the game never plays. `tools/package_game.py` refuses to package when a file is missing.
+
+**THE COST IN FRAME TIME WAS NOT MEASURED.** It is kept down by loading every file in the background when a level
+begins, by the limits above, and by looking at health ten times a second rather than every frame.
+
+**EVERY SOUND, with its files, is in the one table of `docs/Audio_Design_Plan.md` section 7.** A Python test holds that
+table to the game's.
+
+**WHERE.** `game/Source/Cataclysm/Audio/`, the volume rows in `CataclysmPauseScreenWidget.cpp`, the volumes in
+`CataclysmGameUserSettings.h`, the cook in `CataclysmEditor.cpp`. Tests: `CataclysmSoundTests.cpp`, group
+`Cataclysm.Sound.`. Issue #2817.
+
+---
+
 ## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
 
 **SAID FIRST.**

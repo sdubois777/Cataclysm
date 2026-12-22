@@ -4,9 +4,9 @@ How the audio design in section XIII of `Cataclysm_GDD_v2.md` gets built: what
 system plays it, what things are called, how they are mixed, and how a telegraph
 cue is authored so it stays lined up with the animation it belongs to.
 
-**Nothing here is implemented.** A search of `game/Source/` on 2026-08-12 finds no
-audio code, and `game/Content/` holds no authored sound. This is the plan
-implementation is built to. It answers issue #33.
+**The buses and the first 26 sounds are built, since 2026-12-21; nobody has listened
+to them.** Section 7 says what is built and lists every sound. The rest is still the
+plan implementation is built to. It answers issue #33.
 
 ---
 
@@ -35,6 +35,10 @@ implementation is built to. It answers issue #33.
    copies of one sample is a machine-gun artefact; twenty procedurally varied
    instances is a crowd. That is what MetaSounds is best at and what sample-based
    middleware needs work to fake.
+
+**No MetaSound exists yet.** The first sounds are recordings that came with the bought
+art packs, played as they are, with a random file and a small random change of pitch
+each time (section 7). A MetaSound is still the answer where that is not enough.
 
 **What this costs.** Engineering time, and it is real. MetaSounds gives no
 authoring application for a non-programmer sound designer to work in, so anyone
@@ -145,11 +149,12 @@ In this order, because each one makes the next testable.
 
 1. **The bus structure and the six sound classes.** Silent, but it is the thing
    everything else attaches to, and getting it wrong later means re-routing every
-   asset.
-2. **The low-health cue.** It is the single highest-value sound in the game: in
+   asset. **Built 2026-12-21.** The ducking is not: nothing plays on `Telegraph` yet.
+2. **The low-health cue.** **Built 2026-12-21.** It is the single highest-value sound in the game: in
    Heretic it is the only warning a player gets that they are about to die, and it
    needs no animation work and no measurement.
-3. **Hit confirmation.** The vertical slice's combat has never been judged by play
+3. **Hit confirmation.** **Built 2026-12-21, with twelve creatures' attack and death
+   voices.** The vertical slice's combat has never been judged by play
    (#525), and one reason is that a player cannot tell a hit landed — #518 covers
    the visual half. Audio is the cheaper half of the same problem.
 4. **One enemy's telegraph, end to end**, once #526 has measured its wind-up. The
@@ -175,6 +180,74 @@ they are the first thing ducked.
   Not designed here.
 - **Loudness targets and platform compliance.** These matter at ship and are
   measured, not argued. Nothing to decide yet.
+
+---
+
+## 7. What is built
+
+Since 2026-12-21. `docs/DECISIONS.md` of that date has the reasons.
+
+- **One table** of sounds, `Audio/CataclysmSoundCues.cpp`: which files, which bus, how
+  loud, how often. Nothing else in the game names a sound file. To change a sound,
+  change its row.
+- **One listener**, `UCataclysmSounds`. It hears the game's own announcements of hits,
+  deaths and abilities, and looks at the player's health ten times a second. No
+  ability and no creature knows that it exists.
+- **The buses are engine sound classes made in C++**, with no asset
+  (`FCataclysmSoundBuses`).
+- **Limits:** at most four sounds of one bus at once, one for `PlayerState` and
+  `Music`, and each sound has a shortest time between two starts. A place more than
+  35 m from the player is not heard.
+- **Loudness:** each file set is brought to its bus's level, 16 dB below full scale for
+  `Telegraph` and `PlayerState` and 20 dB for the others, from its measured loudest
+  tenth of a second.
+- **The pause screen has three volumes:** Master, Combat and Voices, 0% to 100% in
+  steps of 10, saved for the machine. `Telegraph` and `PlayerState` follow Master
+  alone.
+- **A checkout or a package without a bought pack is silent there**, with no error.
+- **To listen:** in the game's console, `Cataclysm.PlaySound` lists every sound, and
+  `Cataclysm.PlaySound Combat_Hit` plays one. A number after the name picks one of its
+  files.
+
+**Silent on purpose or for want of a sound:** the Imp and the Corrupted Sentinel (their
+pack has no sounds), the Wraith, the Lich and the Psyker (their packs have no voice),
+damage taken, class resource, ambience, loot, the empire and music.
+
+**A creature's attack voice comes when its ability lands, not when its wind-up begins.**
+It is not a warning. The warnings are step 4 of section 5.
+
+**Every sound in the game.** "Longest" is the longest of its files. "Loudest" is the
+loudest tenth of a second in any of them, below full scale. Both were measured from the
+files.
+
+| Sound | Bus | Asked for when | Files | Longest | Loudest | At least this long between two |
+| :-- | :-- | :-- | :-- | --: | --: | --: |
+| `Combat_Hit` | Combat | the player's own blow gets through | Vefects: `SFX_Vefects_Shockwave_` 04_500ms, 05_500ms, 07_500ms | 0.52 s | -6.7 dB | 0.08 s |
+| `Player_LowHealth` | PlayerState | health is below a fifth | ParagonKwang: `Kwang_Effort_BreathingLowHealth_` 01 | 7.47 s | -19.2 dB | 8.0 s |
+| `Voice_Brute_Attack` | Voice | that creature's ability lands | ParagonRampage: `Rampage_Effort_Attack_` 01, 03, 04 | 1.36 s | -13.8 dB | 1.2 s |
+| `Voice_Brute_Death` | Voice | that creature dies | ParagonRampage: `Rampage_Effort_Death_` 06, 07, 18 | 2.50 s | -9.6 dB | 0.25 s |
+| `Voice_AbyssalWarden_Attack` | Voice | that creature's ability lands | ParagonGrux: `Grux_Effort_Attack_` 01, 02, 03 | 1.96 s | -14.8 dB | 1.2 s |
+| `Voice_AbyssalWarden_Death` | Voice | that creature dies | ParagonGrux: `Grux_Effort_Death_` 01, 02, 03 | 2.88 s | -16.6 dB | 0.25 s |
+| `Voice_Gatekeeper_Attack` | Voice | that creature's ability lands | ParagonSevarog: `Sevarog_Effort_Attack_` 01, 02, 03 | 2.51 s | -15.6 dB | 1.2 s |
+| `Voice_Gatekeeper_Death` | Voice | that creature dies | ParagonSevarog: `Sevarog_Effort_Death_` 01, 02, 03 | 5.16 s | -15.9 dB | 0.25 s |
+| `Voice_Succubus_Attack` | Voice | that creature's ability lands | ParagonCountess: `Countess_Effort_Attack_` 01, 02, 03 | 1.20 s | -10.2 dB | 1.2 s |
+| `Voice_Succubus_Death` | Voice | that creature dies | ParagonCountess: `Countess_Effort_Death_` 01, 02, 03 | 3.20 s | -11.3 dB | 0.25 s |
+| `Voice_Hellhound_Attack` | Voice | that creature's ability lands | ParagonIggyScorch: `IggyScorch_Effort_Attack_` 010, 011, 012, 013, 014 | 2.08 s | -19.2 dB | 1.2 s |
+| `Voice_Hellhound_Death` | Voice | that creature dies | ParagonIggyScorch: `IggyScorch_Effort_Death_` 010, 011, 012, 013, 014 | 2.52 s | -23.5 dB | 0.25 s |
+| `Voice_Shieldbearer_Attack` | Voice | that creature's ability lands | ParagonTerra: `Terra_Effort_Attack_` 010, 011, 012, 013, 014 | 1.93 s | -16.9 dB | 1.2 s |
+| `Voice_Shieldbearer_Death` | Voice | that creature dies | ParagonTerra: `Terra_Effort_Death_` 010, 011, 012, 013, 014 | 5.00 s | -16.0 dB | 0.25 s |
+| `Voice_Archer_Attack` | Voice | that creature's ability lands | ParagonSparrow: `Sparrow_Effort_Attack_` 010, 011, 012, 013, 014 | 1.66 s | -14.3 dB | 1.2 s |
+| `Voice_Archer_Death` | Voice | that creature dies | ParagonSparrow: `Sparrow_Effort_Death_` 010, 011, 012 | 3.72 s | -17.1 dB | 0.25 s |
+| `Voice_Legionary_Attack` | Voice | that creature's ability lands | ParagonFengMao: `FengMao_Effort_Attack_` 01, 02, 03 | 1.13 s | -15.9 dB | 1.2 s |
+| `Voice_Legionary_Death` | Voice | that creature dies | ParagonFengMao: `FengMao_Effort_Death_` 01, 02, 03, 04 | 2.85 s | -13.4 dB | 0.25 s |
+| `Voice_Gunner_Attack` | Voice | that creature's ability lands | ParagonMurdock: `Murdock_Effort_Attack_` 01, 02, 03, 04, 05, 06, 07 | 1.38 s | -16.6 dB | 1.2 s |
+| `Voice_Gunner_Death` | Voice | that creature dies | ParagonMurdock: `Murdock_Effort_Death_` 01, 02, 03, 04 | 3.25 s | -19.1 dB | 0.25 s |
+| `Voice_Diver_Attack` | Voice | that creature's ability lands | ParagonSerath: `Serath_Effort_Attack_` 01, 02, 03 | 1.68 s | -13.0 dB | 1.2 s |
+| `Voice_Diver_Death` | Voice | that creature dies | ParagonSerath: `Serath_Effort_Death_` 01, 02, 03 | 1.89 s | -12.7 dB | 0.25 s |
+| `Voice_Centurion_Attack` | Voice | that creature's ability lands | ParagonKwang: `Kwang_Effort_Attack_` 01, 02, 03 | 1.32 s | -13.4 dB | 1.2 s |
+| `Voice_Centurion_Death` | Voice | that creature dies | ParagonKwang: `Kwang_Effort_Death_` 01, 02, 03 | 3.19 s | -12.1 dB | 0.25 s |
+| `Voice_Warlord_Attack` | Voice | that creature's ability lands | ParagonGreystone: `Greystone_Effort_Attack_` 010, 011, 012, 013, 014 | 2.16 s | -18.4 dB | 1.2 s |
+| `Voice_Warlord_Death` | Voice | that creature dies | ParagonGreystone: `Greystone_Effort_Death_` 010, 011, 012, 013 | 4.27 s | -17.6 dB | 0.25 s |
 
 ---
 
