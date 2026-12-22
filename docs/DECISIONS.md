@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-21 — Three more faults a player would notice: a click that had to be exactly on an enemy, tables read from disk again during play, and a bonus that paid one step too few (#2949, #2969, #2905)
+## 2026-12-21 — Four more faults a player would notice: a click that had to be exactly on an enemy, charge lanes and sweeps warned of with no outline, tables read from disk again during play, and a bonus that paid one step too few (#2949, #553, #2969, #2905)
 
 **SAID FIRST.**
 - **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
@@ -11,8 +11,10 @@ Decisions made outside the Google Drive documents, newest first.
 - **The click rules are the recommended answer to a question the coordinating session had not answered when this was
   written.**
 - **The one metre is a judgement**, to be tuned in play.
+- **The missing outlines were worked out from the material's own terms and the drawn heights.** Nobody has looked at a
+  lane, a cone or a reach area before or after this.
 
-**Affects:** `CataclysmPlayerController.h` and `.cpp`; `CataclysmStatPipeline.cpp`; the new `CataclysmHeldTable.h` and
+**Affects:** `CataclysmPlayerController.h` and `.cpp`; `CataclysmTelegraphMarker.h` and `.cpp`; `CataclysmStatPipeline.cpp`; the new `CataclysmHeldTable.h` and
 `.cpp` and the 14 files that load a data table through it; the controls section of `docs/Cataclysm_GDD_v2.md`; the tests
 named below.
 
@@ -43,6 +45,24 @@ nothing then. The panel that describes the creature under the cursor still needs
 **What it brings with it.** A swing at nothing is a use of the basic attack, so what a use sets off is set off, as it
 already was for every skill on a key. What needs a hit still needs one.
 
+### A charge lane, a cone sweep and a reach area show their whole edge from the start (#553)
+
+**The fault.** A circle's warning has three outline bands: a dark rim, a bright ring and a light line.
+
+| Shape | What was drawn of its outline |
+|---|---|
+| A lane: a charge, a line of fire | nothing. Its bands were told only a colour, and the marker's material draws such a mesh fully transparent once the world clock runs |
+| A cone: a sweep | nothing, for the same reason |
+| A reach area: the Warlord's volley, the Psyker's nova | the bright ring and the light line. The dark rim was built 0.4 cm below the floor |
+
+So a lane or a cone was a see-through fill growing out of the creature, and the player saw where it ended only when the
+attack landed. Issue #553 described an opaque pale plate instead; that stopped being true on 2026-08-14, when the fill began
+to sweep (#552).
+
+**What was built.** The three bands of all three shapes are strips along the edge, in the circle's widths and colours, all
+at one height above the floor and shown from the first frame. The ground inside is covered by the fill alone. No material
+and no generated asset changes. A long zone of ground that hurts still shows no outline, as the owner asked on 2026-12-12.
+
 ### A data table stays in memory once it is loaded (#2969)
 
 **The fault.** Fifteen loaders kept nothing. In a packaged game the engine frees such a table at its next garbage
@@ -63,10 +83,12 @@ allows a ten-thousandth of a step.
 
 ### Tests
 
-Five new, and one extended. `Cataclysm.HeldTables.`, one: every table is held after it is loaded. `Cataclysm.StatPipeline.`,
+Six new, and two extended. `Cataclysm.HeldTables.`, one: every table is held after it is loaded. `Cataclysm.StatPipeline.`,
 one: a reading a hair under a step counts as on it. `Cataclysm.BasicReach.`, three: a press beside an enemy; a press on open
 ground under keyboard movement; the same under mouse movement, with and without the stand-still key. The basic gadget's
-click test also presses open ground. **The tests are told where the cursor is; the trace that finds it in play, and the walk
+click test also presses open ground. `Cataclysm.Telegraph.`, one: the outline of a lane, a cone and a reach area is drawn
+round its edge, opaque at a clock of 100 seconds, above the floor, and nowhere inside; the test of the designed colours now
+reads a lane's strips. **The tests are told where the cursor is; the trace that finds it in play, and the walk
 a press orders, are not driven.**
 
 ---
