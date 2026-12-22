@@ -241,9 +241,9 @@ void UCataclysmMovement::PlaceBehind(AActor* Mover, const AActor* Creature)
 	CataclysmMovementPlaces::StandFacing(Mover, Creature, Spot);
 }
 
-bool UCataclysmMovement::PlaceBehindAutomatically(AActor* Mover, const AActor* Creature)
+bool UCataclysmMovement::PlaceBehindInSight(AActor* Mover, const AActor* Creature)
 {
-	if (!Mover || !Mover->GetWorld() || !Creature)
+	if (!CanSee(Mover, Creature))
 	{
 		return false;
 	}

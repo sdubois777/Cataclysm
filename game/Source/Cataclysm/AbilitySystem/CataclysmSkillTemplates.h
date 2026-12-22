@@ -490,18 +490,18 @@ public:
 	bool PullsYouToTheFarthest() const;
 
 	/**
-	 * `rear_hit_moves_behind_next_metres`: "An Emberpierce from behind moves you behind the nearest other enemy within
-	 * 6 meters" (Emberpierce's skill enchantment, DEM-DAG-H-2, accepted by the coordinating session 2026-12-19). Flat,
-	 * in metres, asked with the skill's tags after each swing. Above nought, a swing one of whose blows LANDED FROM
-	 * BEHIND (`bRearBlowLandedThisSwing`: sent, not evaded, carrying damage, its side asked before the blow) puts its
+	 * `rear_hit_moves_behind_next_metres`: "An Emberpierce from behind moves you behind the nearest other enemy you can
+	 * see within 6 meters" (Emberpierce's skill enchantment, DEM-DAG-H-2, accepted by the coordinating session
+	 * 2026-12-19). Flat, in metres, asked with the skill's tags after each swing. Above nought, a swing one of whose blows
+	 * LANDED FROM BEHIND (`bRearBlowLandedThisSwing`: sent, not evaded, carrying damage, its side asked before the blow) puts its
 	 * user behind the living enemy nearest the user within that many metres along the floor, none the swing sent a blow
 	 * at being "other" (judgements of the proposal), as Veilstep's chain puts it, noted once as an instant relocation
-	 * (`MoveBehindTheNextAfterARearBlow`). THE PLAYER PRESSED AN ATTACK AND NOT A MOVE, so it never ends in a chasm and
-	 * never takes them out of a 1 On 1 arena they are inside (`UCataclysmMovement::PlaceBehindAutomatically`, ruled by the
-	 * coordinating session on 2026-12-21): an enemy whose place fails is passed over for the next nearest. A stab from
-	 * the front, an evaded stab, or no such enemy moves nobody, and the stab is what it is without the row. A step behind
-	 * the next enemy is this game's own: Path of Exile's Flicker Strike goes TO a nearby monster, not behind it. No
-	 * gameplay attribute.
+	 * (`MoveBehindTheNextAfterARearBlow`). THE PLAYER PRESSED AN ATTACK AND NOT A MOVE, so it never ends in a chasm, never
+	 * takes them out of a 1 On 1 arena they are inside and never goes through a wall
+	 * (`UCataclysmMovement::PlaceBehindInSight`, ruled by the coordinating session on 2026-12-21): an enemy out of sight,
+	 * or whose place fails, is passed over for the next nearest. A stab from the front, an evaded stab, or no such enemy
+	 * moves nobody, and the stab is what it is without the row. A step behind the next enemy is this game's own: Path of
+	 * Exile's Flicker Strike goes TO a nearby monster, not behind it. No gameplay attribute.
 	 */
 	static const TCHAR* RearHitMovesBehindNextMetresStat;
 

@@ -2634,8 +2634,8 @@ public:
 	 */
 	static const TCHAR* DashToStrongestAndStrikeAction;
 	/**
-	 * Thousand Cuts' since the Shadow tree's slice S5 (2026-12-20): a move beside the strongest enemy within 10 metres
-	 * on every kill, and a hit only if this character's own mark is on it. `DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION`
+	 * Thousand Cuts' since the Shadow tree's slice S5 (2026-12-20): a move beside the strongest enemy it can see within
+	 * 10 metres on every kill, and a hit only if this character's own mark is on it. `DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION`
 	 * in `tools/generate_datatables.py`.
 	 */
 	static const TCHAR* DashToStrongestStrikeIfMarkedAction;

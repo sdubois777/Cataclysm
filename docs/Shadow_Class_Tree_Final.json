@@ -1380,7 +1380,7 @@
         "options": [
           {
             "name": "Thousand Cuts",
-            "description": "Each kill moves you straight to the strongest enemy within 10 metres and strikes it if they are Deathmarked."
+            "description": "Each kill moves you straight to the strongest enemy you can see within 10 metres and strikes it if they are Deathmarked."
           },
           {
             "name": "Death Sentence",

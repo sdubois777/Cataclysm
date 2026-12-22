@@ -1278,8 +1278,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("consume_spread_cone_metres"),
 		// How far a stab from behind moves its user to the next enemy, in metres, read by
 		// UCataclysmStrikeSkill::MovesBehindNextCmWithRows after each swing, with the skill's tags: "An Emberpierce from
-		// behind moves you behind the nearest other enemy within 6 meters" (DEM-DAG-H-2, accepted 2026-12-19). No
-		// gameplay attribute and no base.
+		// behind moves you behind the nearest other enemy you can see within 6 meters" (DEM-DAG-H-2, accepted
+		// 2026-12-19). No gameplay attribute and no base.
 		TEXT("rear_hit_moves_behind_next_metres"),
 		// Whether a flicker's arrivals go to the enemy nearest the aim, read by
 		// UCataclysmMovementSkill::ArrivesNearestAimWithRows at each arrival, with the skill's tags: "Everywhere at Once

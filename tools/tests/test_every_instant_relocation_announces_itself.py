@@ -71,7 +71,7 @@ SITES = (
 #: The library's own moves that announce themselves, so that no caller does. Cut and Run, Thousand Cuts and the Lunge
 #: enchantment go by the second, and Emberpierce's step behind the next enemy (DEM-DAG-H-2) by the third, 2026-12-21.
 LIBRARY_SITES = ("void UCataclysmMovement::PlaceBeside(", "bool UCataclysmMovement::PlaceBesideInSight(",
-                 "bool UCataclysmMovement::PlaceBehindAutomatically(")
+                 "bool UCataclysmMovement::PlaceBehindInSight(")
 
 #: The random teleport when hit calls the component's own function, not the library's.
 COMPONENT_SITE = ("AbilitySystem/CataclysmAbilitySystemComponent.cpp",

@@ -1891,6 +1891,20 @@ def test_blade_echo_and_thousand_cuts_are_wired_as_the_owner_edited_them() -> No
     assert "Chance = bFloors ? FMath::Max(Chance, One.AtLeast) : Chance + ChanceSetOnAnEnemyPercent;" in ailments
 
 
+def test_the_moves_that_need_sight_say_so() -> None:
+    """Thousand Cuts and the Lunge enchantment pass over an enemy the player cannot see (`PlaceBesideInSight`, held by the
+    test below), and so does Emberpierce's step from behind, so each sentence says "you can see". Ruled 2026-12-21."""
+    data = ROOT / "game" / "Data"
+    nodes = {r["Name"]: r for r in csv.DictReader((data / "PassiveNodes.csv").open(encoding="utf-8"))}
+    benefits = {r["Name"]: r for r in csv.DictReader((data / "EnchantmentsPositive.csv").open(encoding="utf-8"))}
+    assert nodes["Shadow_capstone_200"]["Option1Name"] == "Thousand Cuts"
+    for sentence in (nodes["Shadow_capstone_200"]["Option1Description"],
+                     benefits["Positive_When_your_Lunge_kills_you_move_beside_the_stron"]["Effect"]):
+        assert "the strongest enemy you can see within 10 met" in sentence, sentence
+    behind = benefits["Positive_An_Emberpierce_from_behind_moves_you_behind_the"]["Effect"]
+    assert behind.endswith("the nearest other enemy you can see within 6 meters"), behind
+
+
 def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
     """The Death trees' slice C6e (2026-11-25), as ruled (Q6, Q8, Q9). The two
     kill actions are converted from their rows and strike the strongest near,

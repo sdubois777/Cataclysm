@@ -1118,13 +1118,13 @@ bool UCataclysmStrikeSkill::MoveBehindTheNextAfterARearBlow()
 		return FVector::Dist2D(Here, A.GetActorLocation()) < FVector::Dist2D(Here, B.GetActorLocation());
 	});
 
-	// BEHIND THE NEAREST ONE THE USER MAY GO TO. The player pressed an attack and not a move, so a place in a chasm or out
-	// of a 1 On 1 arena is passed over for the next nearest, and with none the user stays (ruled by the coordinating
-	// session on 2026-12-21). The move is noted there, once, as an instant one, so the movement sampler does not count it
-	// as ground walked.
+	// BEHIND THE NEAREST ONE THE USER MAY GO TO. The player pressed an attack and not a move, so an enemy the user cannot
+	// see is passed over for the next nearest, and so is a place in a chasm or out of a 1 On 1 arena; with none the user
+	// stays (ruled by the coordinating session on 2026-12-21). The move is noted there, once, as an instant one, so the
+	// movement sampler does not count it as ground walked.
 	for (AActor* Next : Others)
 	{
-		if (UCataclysmMovement::PlaceBehindAutomatically(Self, Next))
+		if (UCataclysmMovement::PlaceBehindInSight(Self, Next))
 		{
 			MovedBehindLastSwing = Next;
 			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' landed from behind and moved its user behind '%s'."), *SkillName,

@@ -181,7 +181,7 @@ public:
 	 * (`ACataclysmOneOnOneArena::WouldBeLeft`).
 	 *
 	 * ASK IT BEFORE THE PLAYER IS MOVED, since it reads where they stand. WHO ASKS: Cut and Run, Thousand Cuts and the
-	 * Lunge enchantment, through `PlaceBesideInSight`; Emberpierce's step from behind, through `PlaceBehindAutomatically`;
+	 * Lunge enchantment, through `PlaceBesideInSight`; Emberpierce's step from behind, through `PlaceBehindInSight`;
 	 * the random teleport when hit (`UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly`); and Phylactery's
 	 * revival (`ACataclysmDungeonGameMode::MovePhylacteryRevived`). A move the player presses a button for (Shadow Step, a
 	 * flicker, a blink, a trade) does not, and falls or crosses as it always has. EVERY NEW MOVE THE PLAYER DOES NOT CHOOSE
@@ -206,11 +206,12 @@ public:
 
 	/**
 	 * The same move for one the player did not choose, Emberpierce's step from behind (DEM-DAG-H-2), ruled by the
-	 * coordinating session on 2026-12-21: to where `PlaceBehind` puts the mover, only where it has room and where such a
-	 * move may end (`AutomaticMoveMayEndAt`), turned to face the creature. False for a creature that fails, and then the
-	 * mover has not been moved at all. Noted here as an instant relocation, as `PlaceBesideInSight` is.
+	 * coordinating session on 2026-12-21: to where `PlaceBehind` puts the mover, turned to face the creature, on
+	 * `PlaceBesideInSight`'s three conditions: the mover can see the creature (`CanSee`), the place has room, and such a
+	 * move may end there (`AutomaticMoveMayEndAt`). False for a creature that fails any of them, and then the mover has not
+	 * been moved at all. Noted here as an instant relocation, as `PlaceBesideInSight` is.
 	 */
-	static bool PlaceBehindAutomatically(AActor* Mover, const AActor* Creature);
+	static bool PlaceBehindInSight(AActor* Mover, const AActor* Creature);
 
 	/** How far apart two touching capsules are put behind a creature, past their two radii. */
 	static constexpr float BehindGapCm = 5.0f;

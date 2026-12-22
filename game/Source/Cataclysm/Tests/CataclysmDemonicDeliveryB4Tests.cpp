@@ -33,7 +33,7 @@
  * - DEM-SW-S-6, "Touch Off's bursts are thrown away from you: each one fires a 6 meter cone pointing away from you
  *   instead of a 3 meter circle". `consume_spread_cone_metres`. THE AREA IS ASKED DIRECTLY HERE (`BurstIsACone`,
  *   `EnemiesTheConeReaches`); the bursts' damage through it is tested in `Cataclysm.TouchOffBursts.`.
- * - DEM-DAG-H-2, "An Emberpierce from behind moves you behind the nearest other enemy within 6 meters".
+ * - DEM-DAG-H-2, "An Emberpierce from behind moves you behind the nearest other enemy you can see within 6 meters".
  *   `rear_hit_moves_behind_next_metres`.
  * - DEM-DAG-U-1, "Everywhere at Once goes where you point: each arrival is at the enemy nearest your cursor, not the next
  *   one in turn". `flicker_arrives_nearest_aim`.

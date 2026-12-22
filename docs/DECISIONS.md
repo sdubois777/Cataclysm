@@ -344,10 +344,13 @@ accepted all three on 2026-12-21.
 
   | Move | When a place fails |
   |---|---|
-  | Thousand Cuts (Shadow, The Final Cut, option 1), and the enchantment "When your Lunge kills, you move beside the strongest enemy within 10 meters" | the enemy is passed over for the next strongest, the marked one first for Lunge; with none the player stays and strikes nobody. Both take the sight and the room check too, as Cut and Run does |
-  | Emberpierce from behind (DEM-DAG-H-2) | the enemy is passed over for the next nearest other one within 6 metres; with none the player stays. The stab is unchanged |
+  | Thousand Cuts (Shadow, The Final Cut, option 1), and the enchantment "When your Lunge kills, you move beside the strongest enemy you can see within 10 meters" | the enemy is passed over for the next strongest, the marked one first for Lunge; with none the player stays and strikes nobody. Both take the sight and the room check too, as Cut and Run does |
+  | Emberpierce from behind (DEM-DAG-H-2) | the enemy is passed over for the next nearest other one within 6 metres; with none the player stays. It takes the sight and the room check too. The stab is unchanged |
   | "Teleport to a random location within 4 meters when hit" | another point is drawn, 8 draws in all; with none the player stays, and the row's wait does not begin, as before |
   | Phylactery | the next of its eight directions is tried, then its nearest reachable points; with none the player is revived where they fell. The revival is never refused |
+
+  **The three that take the sight check say so.** "You can see" is added to the sentences of Thousand Cuts and of the Lunge
+  enchantment, ruled by the coordinating session, and to Emberpierce's, which the building session added for the same reason.
 
   **Two more moves of this kind can still end in a chasm:** Soul Lash's "drags you to the farthest enemy it struck" and
   Pyroclasm's "carries you 1.5 meters toward the nearest enemy". Both stop at a wall and at the ring, because they sweep.

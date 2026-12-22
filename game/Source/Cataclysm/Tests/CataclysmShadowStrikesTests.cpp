@@ -353,10 +353,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowStrikesThousandCutsTest,
 
 /**
  * Thousand Cuts' action by hand on a kill, as the owner edited it (the Shadow tree's slice S5, 2026-12-20): "Each kill
- * moves you straight to the strongest enemy within 10 metres and strikes it if they are Deathmarked". Twice, in a fresh
- * world each time: the wearer is moved from the origin to stand beside a creature 7 metres away, its capsule touching
- * and not inside the creature's, both times. With the wearer's mark on the creature it is struck; with no mark it is
- * not.
+ * moves you straight to the strongest enemy you can see within 10 metres and strikes it if they are Deathmarked". Twice,
+ * in a fresh world each time: the wearer is moved from the origin to stand beside a creature 7 metres away, its capsule
+ * touching and not inside the creature's, both times. With the wearer's mark on the creature it is struck; with no mark
+ * it is not.
  */
 bool FCataclysmShadowStrikesThousandCutsTest::RunTest(const FString&)
 {
@@ -456,8 +456,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowStrikesLungeMarkTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The Lunge enchantment's action, "the strongest enemy within 10 meters (the enemy Deathmark marked, if you have
- * Deathmark)", which makes Thousand Cuts' move. A marked creature of 3000 and an unmarked one of 5000. THE CONTROL,
+ * The Lunge enchantment's action, "the strongest enemy you can see within 10 meters (the enemy Deathmark marked, if you
+ * have Deathmark)", which makes Thousand Cuts' move. A marked creature of 3000 and an unmarked one of 5000. THE CONTROL,
  * first: the marked one is gone to and struck though the other is stronger. With an arena that leaves the marked one
  * outside, it is passed over for the other, inside, which is struck without a mark.
  */
@@ -589,8 +589,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLungeKillRowTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "When your Lunge kills, you move beside the strongest enemy within 10 meters (the enemy Deathmark marked, if you have
- * Deathmark) and strike it for 100% of weapon damage", as its real row's actions, built by the walk equipping a helm
+ * "When your Lunge kills, you move beside the strongest enemy you can see within 10 meters (the enemy Deathmark marked, if
+ * you have Deathmark) and strike it for 100% of weapon damage", as its real row's actions, built by the walk equipping a helm
  * carrying it takes (issue #2882, PR 1). The action is `dash_to_strongest_and_strike`, whose mark
  * `TheLungeEnchantmentTriesItsOwnMarkFirstAndPassesOverItOutsideTheArena` above proves; this proves its reach, and that
  * the row carries it, at 100, and only for Lunge. A creature of 1000 health 3
