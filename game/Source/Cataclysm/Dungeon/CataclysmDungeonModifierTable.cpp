@@ -4,6 +4,7 @@
 
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Empire/CataclysmRoster.h"
 #include "Engine/DataTable.h"
 
@@ -11,8 +12,7 @@ const TCHAR* UCataclysmDungeonModifierTable::GenericCataclysm = TEXT("Generic");
 
 const UDataTable* UCataclysmDungeonModifierTable::LoadDungeonModifierTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(
-		nullptr, TEXT("/Game/Data/DT_DungeonModifiers.DT_DungeonModifiers"));
+	const UDataTable* Table = CataclysmHeldTable::Load(TEXT("/Game/Data/DT_DungeonModifiers.DT_DungeonModifiers"));
 	if (!Table)
 	{
 		// NAMES BOTH SCRIPTS, because the two failures look the same from here:

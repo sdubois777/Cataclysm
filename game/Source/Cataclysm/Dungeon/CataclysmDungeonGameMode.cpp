@@ -2486,6 +2486,46 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 	}
 }
 
+float ACataclysmDungeonGameMode::CalledImpAttackDamage(const ACataclysmEnemyCharacter& Imp) const
+{
+	// THE FLOOR AND THE FIGURES `ApplyDesignedStats` BUILDS AN IMP WITH, at the rung the Imp already stands at. Issue
+	// #3040. Its fallback is the same too: the kind's fixed figure when a table is missing or has no row.
+	const FCataclysmScoredFloor Floor = UCataclysmEnemyScore::FloorFor(this, DifficultyTierIn(this));
+	FCataclysmStartingFigures Built;
+	if (UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+													 UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+													 Imp.ArchetypeRow, Floor, Imp.RarityStep, Built))
+	{
+		return Built.AttackDamage;
+	}
+	return ImpAttackDamage;
+}
+
+void ACataclysmDungeonGameMode::NoteACalledCreature(ACataclysmEnemyCharacter& Called)
+{
+	// THE MARKS AND THE LISTS `StepPlagueConvergence` GIVES ITS ARRIVALS, and the mark a save knows this kind by.
+	Called.bCalledOntoTheFloor = true;
+	Called.bRaisedByARule = true;
+	CreaturesRaisedByARule.Add(&Called);
+	FloorEnemies.AddUnique(&Called);
+}
+
+float ACataclysmDungeonGameMode::CalledImpHealth(const ACataclysmEnemyCharacter& Imp) const
+{
+	// THE SAME FLOOR AND FIGURES AS `CalledImpAttackDamage` ABOVE, and its health rather than its damage. Issue #3040;
+	// the owner, 2026-12-02: "Scale their health too." The kind's fixed figure when a table is missing or has no row,
+	// as `ApplyDesignedStats` falls back to.
+	const FCataclysmScoredFloor Floor = UCataclysmEnemyScore::FloorFor(this, DifficultyTierIn(this));
+	FCataclysmStartingFigures Built;
+	if (UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+													 UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+													 Imp.ArchetypeRow, Floor, Imp.RarityStep, Built))
+	{
+		return Built.Health;
+	}
+	return ImpHealth;
+}
+
 void ACataclysmDungeonGameMode::GiveTheDungeonsCataclysm(ACataclysmEnemyCharacter* Enemy) const
 {
 	// THE SENDER'S DAMAGE TYPE, OR NOTHING WRITTEN WHEN NOBODY SENT THE DUNGEON: the creature then keeps its class's
@@ -19946,6 +19986,26 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 			}
 			FloorEnemies.Remove(&Creature); // A load's: a hunter off the floor's list.
 		}
+		// ISSUE #3051: an Imp the Gatekeeper called, paying nothing, on the floor's list, where the load put it. AND ITS
+		// CALLER COUNTS IT AGAIN, or a Gatekeeper loaded beside six Imps would call six more. The first living free
+		// Gatekeeper on the list: a floor holding two is not told apart. Every creature is on the list before any role is
+		// given back, so the order of the records does not matter.
+		else if (Saved.RaisedBy == FName(RaisedCalledOntoTheFloor))
+		{
+			Creature.bDiesUnpaid = true; // A load's: a called Imp pays nothing.
+			Creature.bCalledOntoTheFloor = true; // A load's: a called Imp.
+			ACataclysmImpCharacter* Imp = Cast<ACataclysmImpCharacter>(&Creature);
+			for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
+			{
+				ACataclysmGatekeeperCharacter* Caller = Cast<ACataclysmGatekeeperCharacter>(Enemy.Get());
+				if (Imp && !UCataclysmCommand::CommanderOf(Imp) && IsValid(Caller)
+					&& !UCataclysmSkillEffects::IsDead(Caller) && !UCataclysmCommand::CommanderOf(Caller))
+				{
+					Caller->CalledImps.AddUnique(Imp); // A load's: counted by its caller again.
+					break;
+				}
+			}
+		}
 		// SLICE 2b OF THE DEATH BOSS: a Risen, paying nothing and not on the floor's list, from which the load is taken
 		// off again; its health and maximum are its record's, and its hit is the boss's share again, since the record
 		// holds no attack damage. A Risen put back before the boss is given its hit on the next beat.
@@ -20093,6 +20153,12 @@ bool ACataclysmDungeonGameMode::RaisedByOf(const ACataclysmEnemyCharacter& Creat
 			OutTag = FName(RaisedGraveRisen);
 			return true;
 		}
+	}
+	// AN IMP THE GATEKEEPER CALLED, by its own mark and no list, since no rule keeps one of them. Issue #3051.
+	if (Creature.bCalledOntoTheFloor)
+	{
+		OutTag = FName(RaisedCalledOntoTheFloor);
+		return true;
 	}
 	OutTag = NAME_None;
 	return false;
@@ -28269,9 +28335,23 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 	// THE FOG IS DRAWN ON THE FLOOR'S FIRST BEAT, ONCE: one height fog the floor owns, its base at the player's feet,
 	// in the row's colour. Issue #3026. The floor's reset destroys it (`ApplyFloorRulesToPlayer`), so a floor without
 	// the row has none. The figures that make it low and thick are the rule library's.
+	//
+	// HELD BY AN ACTOR SPAWNED FOR IT, NOT BY THE GAME MODE: the game mode is an `AInfo`, hidden in game, and a
+	// component whose owner is hidden is never drawn. Until 2026-12-09 the game mode held it, and the owner reported
+	// "it has definitely never been viewable in game".
 	if (!IsValid(NecroticGroundFog))
 	{
-		UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(this);
+		FActorSpawnParameters HolderSpawn;
+		HolderSpawn.Owner = this;
+		HolderSpawn.ObjectFlags |= RF_Transient;
+		HolderSpawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AActor* Holder = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, HolderSpawn);
+		NecroticGroundFogHolder = Holder;
+		UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(Holder);
+		if (Holder)
+		{
+			Holder->SetRootComponent(Fog);
+		}
 		const FVector Standing = Player->GetActorLocation();
 		Fog->SetWorldLocation(
 			FVector(Standing.X, Standing.Y, Standing.Z - Player->GetSimpleCollisionHalfHeight()));
@@ -28902,6 +28982,11 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		NecroticGroundFog->DestroyComponent();
 	}
 	NecroticGroundFog = nullptr;
+	if (IsValid(NecroticGroundFogHolder))
+	{
+		NecroticGroundFogHolder->Destroy();
+	}
+	NecroticGroundFogHolder = nullptr;
 
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 

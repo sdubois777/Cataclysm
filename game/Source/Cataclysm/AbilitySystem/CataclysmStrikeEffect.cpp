@@ -21,6 +21,7 @@ const FName UCataclysmStrikeEffect::ScaleParameter(
 	CataclysmEffectParameterNames::Scale);
 
 int32 UCataclysmStrikeEffect::TimesAsked = 0;
+FVector UCataclysmStrikeEffect::LastDirectionAsked = FVector::ZeroVector;
 
 namespace
 {
@@ -119,6 +120,16 @@ FRotator UCataclysmStrikeEffect::FacingFor(const FVector& Direction)
 	return Flat.GetSafeNormal().Rotation();
 }
 
+FVector UCataclysmStrikeEffect::DirectionOfSwing(const FVector& Aim, int32 SwingIndex, bool bAllRound)
+{
+	if (!bAllRound || SwingIndex <= 0)
+	{
+		return Aim;
+	}
+	// THROUGH `FacingFor`, so a caster with no aim yet, which it draws along +X, still draws its spin all round.
+	return FRotator(0.0f, FacingFor(Aim).Yaw + SpinTurnDegrees * static_cast<float>(SwingIndex), 0.0f).Vector();
+}
+
 UNiagaraComponent* UCataclysmStrikeEffect::PlayAt(
 	const UObject* WorldContextObject, const FVector& Location,
 	const FVector& Direction, FName DamageType, float RadiusCm)
@@ -127,6 +138,7 @@ UNiagaraComponent* UCataclysmStrikeEffect::PlayAt(
 	// the only thing an automation test can observe about this function, and it
 	// has to record "a swing asked for an arc" rather than "an arc appeared".
 	++TimesAsked;
+	LastDirectionAsked = Direction;
 
 	if (!WorldContextObject)
 	{

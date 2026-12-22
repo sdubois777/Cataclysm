@@ -610,6 +610,9 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 		&& PlacedBy.Shape == ECataclysmSkillShape::Deployable)
 	{
 		Minion->SummoningSkillTags = PlacedBy.Tags;
+		// AND THE SHARE OF ITS TYPE'S HEALTH THAT ROW STATES, for the live re-read (issue #2927); the maximum it was saved
+		// with is written below.
+		Minion->DeployedHealthPercent = PlacedBy.Params.MinionHealthPercent;
 	}
 	Minion->LevelFactorOnCreatures = Saved.LevelFactorOnCreatures;
 	Minion->OwnDamagePerHit = Saved.OwnDamagePerHit;
@@ -686,6 +689,8 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 			Mark->bHealthKeptLive = Saved.bHealthKeptLive;
 			Mark->TypeHealth = Saved.TypeHealth;
 			Mark->HealthFromRows = Saved.HealthFromRows;
+			Mark->HealthShare = Saved.HealthShare;
+			Mark->DamageShare = Saved.DamageShare;
 		}
 	}
 

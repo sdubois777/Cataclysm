@@ -338,6 +338,25 @@ namespace
 	{
 		return CountWithin(State.CrippledHostileDistancesMetres, ReachMetres);
 	}
+
+	/**
+	 * How many whole steps of `Step` a reading holds, rounded down: "for every 5% missing" at 12% is two. `Step` is above
+	 * nought; every caller has refused one that is not.
+	 *
+	 * A READING THAT IS A HAIR UNDER A WHOLE STEP COUNTS AS ON IT. Issue #2905: the readings are worked out in floats, so a
+	 * fifth of a maximum health can read 19.999998%, and steps of 2 then gave 9 and not 10. The hair is a ten-thousandth of
+	 * a step, far more than a float is out by and far less than any player could see.
+	 *
+	 * AND NEVER MORE THAN HALF A UNIT of what is counted: a row that counts kills has steps of 100,000, a ten-thousandth of
+	 * that is 10 kills, and 99,999 kills then paid the step. The division is made in doubles, so that half a unit is not
+	 * lost on a large count.
+	 */
+	float CataclysmWholeSteps(float Reading, float Step)
+	{
+		const double Hair = FMath::Min(0.0001 * static_cast<double>(Step), 0.5);
+		return static_cast<float>(
+			FMath::FloorToDouble((static_cast<double>(Reading) + Hair) / static_cast<double>(Step)));
+	}
 }
 
 bool UCataclysmStatPipeline::ConditionNamed(const FString& Name,
@@ -1942,8 +1961,7 @@ namespace
 			return 0.0f;
 		}
 
-		const float Steps = FMath::FloorToFloat(
-			static_cast<float>(Stacks) / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(static_cast<float>(Stacks), Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 }
@@ -2002,7 +2020,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// two and two fifths. See the enumerator for the words and the genre
 		// precedent this is read from.
 		const float Missing = 100.0f - State.HealthPercent;
-		const float Steps = FMath::FloorToFloat(Missing / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(Missing, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2027,9 +2045,9 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// THE FERVOUR COUNTED AS HELD, Chained Souls' share included (the Death trees' slice C3e).
 		// LESS THE ROW'S OFFSET, WHICH IS NOT COUNTED: Heavy Urn's "for each Fervour you hold above 50", the Soul
 		// Collector keystone rework (issue #2951, 2026-11-27). Below the offset the reading is nothing.
-		const float Steps = FMath::FloorToFloat(
-			FMath::Max(0.0f, UCataclysmStatPipeline::FervourHeldCounted(State) - FMath::Max(0.0f, Modifier.ScaleOffset))
-			/ Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(
+			FMath::Max(0.0f, UCataclysmStatPipeline::FervourHeldCounted(State) - FMath::Max(0.0f, Modifier.ScaleOffset)),
+			Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2055,7 +2073,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// owe", so owing 12% is two completed blocks rather than two and two
 		// fifths.
 		const float Steps =
-			FMath::FloorToFloat(State.HealthOwedPercent / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.HealthOwedPercent, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2079,7 +2097,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// uses a step of 1, where rounding cannot show, so the rule is read off
 		// the other scales rather than off this node's words.
 		const float Steps =
-			FMath::FloorToFloat(State.LifeLeechPercent / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.LifeLeechPercent, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2101,7 +2119,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// WHOLE STEPS, ROUNDED DOWN, the rule every scale here follows. Weight
 		// Against Them's step is 2, so 9% is four steps, not four and a half.
 		const float Steps =
-			FMath::FloorToFloat(State.DamageReductionPercent / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.DamageReductionPercent, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2118,7 +2136,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// WHOLE STEPS, ROUNDED DOWN. Drawn Deep says "every full 200", so 399
 		// maximum mana is one step.
 		const float Steps =
-			FMath::FloorToFloat(State.MaximumMana / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.MaximumMana, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2137,7 +2155,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// WHOLE STEPS, ROUNDED DOWN, as every reading here is. "For each meter
 		// of distance to the target" with a step of one makes 4.9 metres four.
 		const float Steps =
-			FMath::FloorToFloat(State.TargetDistanceMetres / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.TargetDistanceMetres, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2160,7 +2178,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// increased row would have had no such floor. Measured and ruled on
 		// 2026-09-18; `docs/DECISIONS.md` carries both halves.
 		const float Steps =
-			FMath::FloorToFloat(State.SecondsSinceMoved / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.SecondsSinceMoved, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2178,7 +2196,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			return 0.0f;
 		}
 
-		const float Steps = FMath::FloorToFloat(Seconds / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(Seconds, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2200,7 +2218,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		}
 
 		const float Steps =
-			FMath::FloorToFloat(State.MaximumHealth / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.MaximumHealth, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2395,7 +2413,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			return 0.0f;
 		}
 
-		const float Steps = FMath::FloorToFloat(State.ManaHeld / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(State.ManaHeld, Modifier.ScaleStep);
 		return Modifier.Value / 100.0f * FMath::Max(0.0f, Steps);
 	}
 
@@ -2460,8 +2478,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		{
 			return 0.0f;
 		}
-		const float Steps = FMath::FloorToFloat(FMath::Max(0.0f, 100.0f - State.TargetHealthPercent)
-												/ Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(FMath::Max(0.0f, 100.0f - State.TargetHealthPercent), Modifier.ScaleStep);
 		return Modifier.Value * Steps;
 	}
 
@@ -2472,7 +2489,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		{
 			return 0.0f;
 		}
-		return Modifier.Value * FMath::Max(0.0f, FMath::FloorToFloat(State.IncreasedMaximumHealthPercent / Modifier.ScaleStep));
+		return Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(State.IncreasedMaximumHealthPercent, Modifier.ScaleStep));
 	}
 
 	// SECONDS OF COMBAT HELD IN WHOLE STEPS, the shape of the seconds in combat one. The War trees' slice E3.
@@ -2482,7 +2499,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		{
 			return 0.0f;
 		}
-		return Modifier.Value * FMath::Max(0.0f, FMath::FloorToFloat(State.CombatSecondsHeld / Modifier.ScaleStep));
+		return Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(State.CombatSecondsHeld, Modifier.ScaleStep));
 	}
 
 	// THE WAR TREES' WINDOW 2 (2026-11-28): the Saboteur's six, each whole steps, each nothing when unread.
@@ -2537,7 +2554,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		{
 			return 0.0f;
 		}
-		return Modifier.Value * FMath::Max(0.0f, FMath::FloorToFloat(Reading / Modifier.ScaleStep));
+		return Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(Reading, Modifier.ScaleStep));
 	}
 
 	case ECataclysmStatScale::PerTrapKindActive:
@@ -2551,7 +2568,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			return 0.0f;
 		}
 		return Modifier.Value
-			* FMath::Max(0.0f, FMath::FloorToFloat(State.MaximumHealthFromOtherSources / Modifier.ScaleStep));
+			* FMath::Max(0.0f, CataclysmWholeSteps(State.MaximumHealthFromOtherSources, Modifier.ScaleStep));
 	}
 
 	// TWO COUNTS OF CHARACTERS, the War trees' slice E1 (2026-11-27). Unread, -1, counts none.
@@ -2575,8 +2592,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		}
 		const float Percent =
 			UCataclysmStatPipeline::FervourHeldCounted(State) * 100.0f / State.ClassResourceMaximum;
-		const float Steps = FMath::FloorToFloat(
-			FMath::Max(0.0f, Percent - FMath::Max(0.0f, Modifier.ScaleOffset)) / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(FMath::Max(0.0f, Percent - FMath::Max(0.0f, Modifier.ScaleOffset)), Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2619,7 +2635,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			return 0.0f;
 		}
 		const float Steps =
-			FMath::FloorToFloat(State.IncreasedMovementSpeedPercent / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.IncreasedMovementSpeedPercent, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2633,7 +2649,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		{
 			return 0.0f;
 		}
-		const float Steps = FMath::FloorToFloat(State.ClassResourceMaximumNow / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(State.ClassResourceMaximumNow, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2643,7 +2659,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		{
 			return 0.0f;
 		}
-		const float Steps = FMath::FloorToFloat(State.BlockChance / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(State.BlockChance, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2656,7 +2672,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			return 0.0f;
 		}
 		const float Current = State.HealthPercent / 100.0f * State.MaximumHealth;
-		const float Steps = FMath::FloorToFloat(Current / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(Current, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 	}

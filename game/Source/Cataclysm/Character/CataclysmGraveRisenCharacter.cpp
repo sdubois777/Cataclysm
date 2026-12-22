@@ -4,6 +4,7 @@
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Components/CapsuleComponent.h"
@@ -177,7 +178,7 @@ bool ACataclysmGraveRisenCharacter::ResolveBody(bool bIncludeAnimation)
 	{
 		return false;
 	}
-	USkeletalMesh* Body = Cast<USkeletalMesh>(FSoftObjectPath(Lich::BodyMeshPath).TryLoad());
+	USkeletalMesh* Body = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(Lich::BodyMeshPath));
 	if (!Body)
 	{
 		UE_LOG(LogCataclysm, Log,

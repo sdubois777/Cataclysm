@@ -1771,9 +1771,9 @@ bool FCataclysmDungeonModeClearsTheFloorTest::RunTest(const FString& Parameters)
 	 * worth was the most there could be.
 	 *
 	 * THE UNTRACKED CREATURE IS THE POINT OF THE IMP HERE.
-	 * `ClearFloorEnemies` only empties the array `PopulateFloor` filled, and a
-	 * Gatekeeper's called Imps are spawned straight into the world mid-fight and
-	 * were never in it. One spawned by hand stands in for that.
+	 * `ClearFloorEnemies` only empties the floor's list, and some creatures
+	 * spawned mid-fight are never on it. One spawned by hand stands in for them.
+	 * A free Gatekeeper's Imps were such until issue #3051 put them on it.
 	 */
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
