@@ -2304,8 +2304,11 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		BeginTheWave(Apex, AimDirection(), UsersPercent, Targets);
 	}
 
-	// DRAWN WHERE THE SWING WAS MADE, the apex above. Ruled 2026-10-14.
-	UCataclysmStrikeEffect::PlayAt(Self, Apex, AimDirection(),
+	// DRAWN WHERE THE SWING WAS MADE, the apex above. Ruled 2026-10-14. AND EACH SWING OF A SPIN FURTHER ROUND THAN THE
+	// LAST, so a strike that hits on every side is seen on every side (issue #813).
+	UCataclysmStrikeEffect::PlayAt(Self, Apex,
+								   UCataclysmStrikeEffect::DirectionOfSwing(AimDirection(), SwingsMade,
+																			ArcDegrees() >= 360.0f),
 								   UCataclysmStrikeEffect::DamageTypeFor(
 									   Self, ElementTag()),
 								   ScaledRadiusCm());

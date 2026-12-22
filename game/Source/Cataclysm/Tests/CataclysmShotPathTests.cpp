@@ -274,7 +274,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShotPathGlancedMinionsTest,
 
 /**
  * A shot is thrown at an enemy 6 m along +X and glances from it to another 6 m to the side. The user has three minions: on
- * the first leg, on the second, and on the straight line between where it was thrown from and where it ended, 2.7 m or so
+ * the first leg, on the second, and on the straight line between where it was thrown from and where it ended, 2 m or more
  * from either leg. The shot is 1.2 m wide either side. The two on the legs explode and the third stands. THE SAME THROW
  * COMING BACK flies home over that third minion, and all three explode.
  */
@@ -294,9 +294,11 @@ bool FCataclysmShotPathGlancedMinionsTest::RunTest(const FString&)
 		ACataclysmEnemyCharacter* User = BodyAt(World, FVector::ZeroVector, ECataclysmTeam::Players);
 		ACataclysmEnemyCharacter* Near = BodyAt(World, FVector(6.0f * M, 0.0f, 0.0f), ECataclysmTeam::Monsters);
 		ACataclysmEnemyCharacter* Aside = BodyAt(World, FVector(6.0f * M, 6.0f * M, 0.0f), ECataclysmTeam::Monsters);
-		const FVector BetweenTheEnds(2.7f * M, 2.7f * M, 0.0f);
+		const FVector BetweenTheEnds(2.4f * M, 2.9f * M, 0.0f);
+		// THE SHOT TURNS WHERE IT TOUCHES THE FIRST ENEMY, up to 1.5 m short of its centre, so its second leg is flown between
+		// 4.4 and 5.2 m along +X, and the minion on it stands at 5 m.
 		ACataclysmMinion* OnTheFirstLeg = User ? ImpOf(User, FVector(3.0f * M, 0.0f, 0.0f)) : nullptr;
-		ACataclysmMinion* OnTheSecondLeg = User ? ImpOf(User, FVector(5.7f * M, 3.0f * M, 0.0f)) : nullptr;
+		ACataclysmMinion* OnTheSecondLeg = User ? ImpOf(User, FVector(5.0f * M, 3.0f * M, 0.0f)) : nullptr;
 		ACataclysmMinion* OnTheLineBetween = User ? ImpOf(User, BetweenTheEnds) : nullptr;
 		if (!TestTrue(FString::Printf(TEXT("set-up: a user, two enemies and three minions, %s"), Which),
 					  User && Near && Aside && OnTheFirstLeg && OnTheSecondLeg && OnTheLineBetween))
@@ -312,9 +314,9 @@ bool FCataclysmShotPathGlancedMinionsTest::RunTest(const FString&)
 		}
 		const TArray<FVector> Places = Fly(Shot);
 		const FVector Turned = Shot->FurthestReached;
-		AddInfo(FString::Printf(TEXT("%s: %d legs, furthest out (%.0f, %.0f), ended at (%.0f, %.0f) (%s); the third minion "
+		AddInfo(FString::Printf(TEXT("%s: furthest out (%.0f, %.0f), ended at (%.0f, %.0f) (%s); the third minion "
 									 "is %.0f cm from the line between its ends"),
-								Which, Shot->LegsFlown(), Turned.X, Turned.Y, Places.Last().X, Places.Last().Y,
+								Which, Turned.X, Turned.Y, Places.Last().X, Places.Last().Y,
 								Shot->WhyItStopped(), OffTheLine(BetweenTheEnds, Places[0], Turned)));
 		if (!TestTrue(FString::Printf(TEXT("set-up: it glanced: both enemies are struck, %s"), Which),
 					  LostBy(Near) > 0.0f && LostBy(Aside) > 0.0f)
@@ -388,6 +390,11 @@ bool FCataclysmShotPathCornerOnceTest::RunTest(const FString&)
 	if (!TestTrue(TEXT("set-up: two enemies"), AtTheCorner && OnOne))
 	{
 		return false;
+	}
+	// NONE OF THE THREE THINKS: each is possessed by its AI as it spawns, and would walk and swing while the clock runs.
+	for (ACataclysmEnemyCharacter* Body : {User, AtTheCorner, OnOne})
+	{
+		Body->DetachFromControllerPendingDestroy();
 	}
 	CataclysmTestWorld::RunClock(World, ACataclysmGroundZone::TickSeconds + 0.1f);
 	AddInfo(FString::Printf(TEXT("after one sweep: at the corner %.2f, on one patch %.2f"), LostBy(AtTheCorner),
