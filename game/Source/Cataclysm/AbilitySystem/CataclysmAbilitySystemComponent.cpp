@@ -4488,6 +4488,7 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	EnemyMovePaysAgainAtSeconds.Reset();
 	EnemyMovedRowActedAtSeconds.Reset();
 	QueuedEnemiesMoved.Reset();
+	EnemyMoves = FCataclysmEnemyMoveState();
 	DamageToBleedingUntilSeconds = -1.0f;
 	DisplacementCount = 0;
 	LastDisplacedAtSeconds = -1.0f;
@@ -7460,6 +7461,8 @@ void UCataclysmAbilitySystemComponent::NoteEnemyMoved(AActor* Enemy)
 	const float Now = World->GetTimeSeconds();
 	LastEnemyMovedAtSeconds = Now;
 	NoteMoveDecayRestarted();
+	// AND LONG HORIZON'S 3 SECONDS, which are counted from the last move too.
+	UCataclysmEnemyMoves::SlowAMovedEnemy(this, Enemy);
 
 	// THE REST AT MOST ONCE A SECOND FOR EACH ENEMY.
 	const TWeakObjectPtr<const AActor> Moved(Enemy);

@@ -1943,6 +1943,12 @@ float UCataclysmFervour::GainOnEnemyMoved(UAbilitySystemComponent* AbilitySystem
 	return GainStated(AbilitySystem, PerMove);
 }
 
+float UCataclysmFervour::GainOnAMoveFallingShort(UAbilitySystemComponent* AbilitySystem, float Stated)
+{
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on a move falling short"), /*bPerSecond=*/true);
+	return GainStated(AbilitySystem, Stated);
+}
+
 float UCataclysmFervour::MoveDecayStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep)
 {
 	UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);

@@ -463,16 +463,28 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 
 	// THE SEARCH THE SWEEP MAKES, so what this patch slows and what it draws in cannot disagree about who is inside.
 	int32 Moved = 0;
-	const FVector Middle = Centre();
-	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm))
+	FVector Middle = Centre();
+	// "YOUR PULLS PUSH ENEMIES AWAY INSTEAD": Inversion turns this one round too, and drives them out of the patch.
+	const bool bAway = UCataclysmEnemyMoves::TurnsPullsRound(Source);
+	const TArray<AActor*> Inside =
+		UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm);
+	// AND HEAVIEST BODY DRAWS THEM TO THE STRONGEST NEAR ITS CENTRE, who stays where it is while it is not alone inside.
+	const AActor* const Heaviest = bAway ? nullptr : UCataclysmEnemyMoves::HeaviestNear(Source, Middle);
+	if (Heaviest && !(Inside.Num() == 1 && Inside[0] == Heaviest))
+	{
+		Middle = Heaviest->GetActorLocation();
+	}
+	for (AActor* Enemy : Inside)
 	{
 		if (!IsValid(Enemy))
 		{
 			continue;
 		}
 		const FVector Stands = Enemy->GetActorLocation();
+		bool bAgainstAWallOrAnEnemy = false;
 		if (AnotherPullIsNearer(Stands)
-			|| !UCataclysmSkillEffects::DrawSteadily(Source, Enemy, Middle, EnemyPullPerSecond * StepSeconds))
+			|| !UCataclysmSkillEffects::MoveSteadily(Source, Enemy, Middle, EnemyPullPerSecond * StepSeconds, bAway,
+													 bAgainstAWallOrAnEnemy))
 		{
 			continue;
 		}
@@ -490,7 +502,7 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 
 		// AND THE OWNER MOVED IT, at the centre too, where the draw goes on: "steady pulls included", the Singularity's
 		// tree (2026-12-21). Every frame, which pays at most once a second for each enemy.
-		UCataclysmSkillEffects::NoteEnemyMoved(Source, Enemy);
+		UCataclysmSkillEffects::NoteSteadyMove(Source, Enemy, bAway, bAgainstAWallOrAnEnemy);
 	}
 	return Moved;
 }

@@ -1986,10 +1986,21 @@ int32 UCataclysmStrikeSkill::DragToTheFarthestOf(const TArray<AActor*>& Landed, 
 	});
 	const auto Away = [&There](const AActor& Each) { return FVector::DistSquared2D(Each.GetActorLocation(), There); };
 	Others.Sort([&Away](const AActor& A, const AActor& B) { return Away(A) < Away(B); });
+	// TO THE STRONGEST INSTEAD, WITH HEAVIEST BODY, and the farthest goes there too when it is not that one.
+	const bool bTurnedRound = UCataclysmEnemyMoves::TurnsPullsRound(Self);
+	const AActor* const Heaviest = bTurnedRound ? nullptr : UCataclysmEnemyMoves::HeaviestNear(Self, There);
+	AActor* const AlsoPulled = Heaviest && Heaviest != Farthest ? Landed[Landed.IndexOfByKey(Farthest)] : nullptr;
+	if (AlsoPulled && !UCataclysmSkillEffects::IsDead(AlsoPulled))
+	{
+		Others.Insert(AlsoPulled, 0);
+	}
+	FCataclysmPullRules Rules;
+	Rules.EndsAgainst = Farthest;
+	Rules.bCatchesOthers = Others.Num() > 1;
 	int32 Dragged = 0;
 	for (AActor* Each : Others)
 	{
-		Dragged += UCataclysmSkillEffects::ApplyPullFrom(Self, Each, There, Params.ForcedMovementDistanceCm) ? 1 : 0;
+		Dragged += UCataclysmSkillEffects::ApplyPullFrom(Self, Each, There, Params.ForcedMovementDistanceCm, Rules) ? 1 : 0;
 	}
 	return Dragged;
 }
@@ -2551,7 +2562,7 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	{
 		StartFrom(DealingMinion);
 	}
-	const FVector Apex = bDealtByMinion ? DealingMinion->GetActorLocation() : SwingApex();
+	FVector Apex = bDealtByMinion ? DealingMinion->GetActorLocation() : SwingApex();
 	// AND A STORM'S LASH IS NOT SWUNG FROM THE PLAYER'S BODY EITHER (WAR-WHP-U-6): it reaches each enemy's centre.
 	// BUT A LATER BLOW OF A USE REACHES AS ITS FIRST BLOW DID (Fault, 2026-12-21), or an enemy standing at the edge of the
 	// first would be missed by "the same blow" where it had not moved.
@@ -2559,6 +2570,18 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		? FirstBlowsFigures.bReachesToTheBodyEdge
 		: !bCentredOnAnEnemy && !bLeftAsAStormThisUse
 			&& CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody(Self, *this);
+	// HEAVIEST BODY OF THE SINGULARITY'S TREE (2026-12-22): a strike all round that pulls before it strikes pulls to the
+	// strongest first and is then made round that enemy. NOT ONE THAT TAKES ONE ENEMY, which is no area.
+	bPulledFirst = false;
+	if (!bDealtByMinion && Params.MaxTargets != 1 && ArcDegrees() >= 360.0f && PullsBeforeItStrikes())
+	{
+		if (const TOptional<FVector> There = PullToTheStrongestFirst(
+				Apex, UCataclysmTargeting::FindEnemiesInCone(GetWorld(), Self, Apex, AimDirection(), SwingReachCm(),
+															 ArcDegrees(), /*MaxTargets=*/0, bToTheBodyEdge)))
+		{
+			Apex = There.GetValue();
+		}
+	}
 	LastSwingApex = Apex;
 	bLastSwingReachedTheBodyEdge = bToTheBodyEdge;
 	TArray<AActor*> Targets = ThisUseHitsAllWithinCm > 0.0f
@@ -5081,6 +5104,7 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	Landings = 0;
 	bPulledAtDelayStart = false;
 	PulledAtDelayStart = 0;
+	bPulledFirst = false;
 
 	// The aim fixed here and not re-read later. A projectile that followed the
 	// cursor after it was thrown would be a homing missile, which none of these
@@ -5533,10 +5557,21 @@ int32 UCataclysmProjectileSkill::PullToTheMarkedPoint()
 	// SET WHETHER OR NOT ANYBODY WAS IN REACH: this use's one pull has been made.
 	bPulledAtDelayStart = true;
 	PulledAtDelayStart = 0;
-	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(
-			 GetWorld(), Self, Destination, ScaledRadiusCm(), Params.MaxTargets))
+	// IT PULLS BEFORE IT STRIKES, so Inversion leaves it a pull (the Singularity's tree, 2026-12-22).
+	FCataclysmPullRules Rules;
+	Rules.bStaysAPull = true;
+	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(
+		GetWorld(), Self, Destination, ScaledRadiusCm(), Params.MaxTargets);
+	// AND WITH HEAVIEST BODY THE MOON COMES DOWN WHERE THE STRONGEST STANDS, who is where the others are pulled to.
+	if (const TOptional<FVector> There = PullToTheStrongestFirst(Destination, Caught))
 	{
-		if (UCataclysmSkillEffects::ApplyPullFrom(Self, Enemy, Destination, Params.ForcedMovementDistanceCm))
+		Destination = There.GetValue();
+		PulledAtDelayStart = Caught.Num();
+		return PulledAtDelayStart;
+	}
+	for (AActor* Enemy : Caught)
+	{
+		if (UCataclysmSkillEffects::ApplyPullFrom(Self, Enemy, Destination, Params.ForcedMovementDistanceCm, Rules))
 		{
 			++PulledAtDelayStart;
 		}
@@ -7446,8 +7481,22 @@ int32 UCataclysmProjectileSkill::Land()
 	}
 	else
 	{
-		Targets = UCataclysmTargeting::FindEnemiesInSphere(
-			GetWorld(), Self, Destination, ScaledRadiusCm(), Params.MaxTargets);
+		const auto InReach = [this, Self]
+		{
+			return UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Destination, ScaledRadiusCm(),
+															Params.MaxTargets);
+		};
+		Targets = InReach();
+		// HEAVIEST BODY: one that pulls before it strikes pulls to the strongest first and then strikes there.
+		if (!bPulledAtDelayStart && PullsBeforeItStrikes())
+		{
+			bPulledFirst = false;
+			if (const TOptional<FVector> There = PullToTheStrongestFirst(Destination, Targets))
+			{
+				Destination = There.GetValue();
+				Targets = InReach();
+			}
+		}
 		// AND THE AREA IS SEEN, whether or not anybody stood in it.
 		DrawTheLanding();
 	}
@@ -11457,7 +11506,10 @@ void UCataclysmMovementSkill::PullNearbyToWhereItArrived()
 	}
 
 	const FVector Here = Self->GetActorLocation();
-	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Here, PullReachCm))
+	const TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Here, PullReachCm);
+	FCataclysmPullRules Rules;
+	Rules.bCatchesOthers = Nearby.Num() > 1;
+	for (AActor* Near : Nearby)
 	{
 		// TO 1.5 METRES FROM THE USER AND NOT ONTO IT. `ApplyPull` hauls a target a stated distance toward its
 		// instigator, so the distance asked for is the gap less 1.5 metres.
@@ -11475,7 +11527,7 @@ void UCataclysmMovementSkill::PullNearbyToWhereItArrived()
 		// EVERYTHING A PULL IN THIS GAME DOES, AND NO DAMAGE. A target immune to displacement is not moved; its
 		// crowd control resistance shortens the haul; a second displacement inside five seconds moves it half
 		// as far; and a pull that landed leaves it staggered for a second.
-		UCataclysmSkillEffects::ApplyPull(Self, Near, GapCm - PullStandsAtCm);
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Near, Here, GapCm - PullStandsAtCm, Rules);
 	}
 }
 

@@ -2247,6 +2247,8 @@ int32 ACataclysmEnemyController::ChooseAbility(float DistanceCm) const
 	const TArray<FCataclysmEnemyAbility> Abilities = Driven->EnemyAbilities();
 	const int32 Phase = Driven->CurrentPhase();
 	const bool bSilenced = UCataclysmSilence::IsSilenced(Driven);
+	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Driven);
+	const bool bMayNotMoveItself = Creature && Creature->IsKeptFromMovingItself();
 	const auto CanChoose = [&](int32 Index)
 	{
 		const FCataclysmEnemyAbility& Ability = Abilities[Index];
@@ -2273,6 +2275,12 @@ int32 ACataclysmEnemyController::ChooseAbility(float DistanceCm) const
 			return false;
 		}
 		if (DistanceCm < Ability.MinRangeCm || DistanceCm > Ability.MaxRangeCm)
+		{
+			return false;
+		}
+		// NOR A CHARGE, A LEAP, A DASH OR A BLINK BY ONE THAT MAY NOT MOVE ITSELF (`KeepFromMovingItself`), so it does not
+		// wind up a move it would then not make.
+		if (bMayNotMoveItself && Ability.Shape == ECataclysmSkillShape::Movement)
 		{
 			return false;
 		}

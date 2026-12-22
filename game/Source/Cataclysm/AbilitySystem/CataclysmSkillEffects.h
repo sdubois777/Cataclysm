@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmStruckArea.h"
 #include "AttributeSet.h"
 #include "GameplayTagContainer.h"
@@ -3807,8 +3808,9 @@ public:
 	 */
 	static bool IsBehindFrom(const FVector& AttackerAt, const AActor* Target);
 	static bool ApplyKnockbackFrom(AActor* Instigator, AActor* Target, const FVector& From, float DistanceCm,
-								   bool* bOutStoppedShort = nullptr);
-	static bool ApplyPullFrom(AActor* Instigator, AActor* Target, const FVector& From, float DistanceCm);
+								   bool* bOutStoppedShort = nullptr, bool bOutsideTheHalving = false);
+	static bool ApplyPullFrom(AActor* Instigator, AActor* Target, const FVector& Centre, float DistanceCm,
+							  const FCataclysmPullRules& Rules = FCataclysmPullRules());
 
 	/**
 	 * Whether this actor's health has reached zero.
@@ -3959,6 +3961,12 @@ public:
 	static void NoteEnemyAlreadyThere(AActor* Instigator, AActor* Target);
 
 	/**
+	 * The same for one step of a steady pull or push, which is no single one: it never falls short and pays half
+	 * (`UCataclysmEnemyMoves`).
+	 */
+	static void NoteSteadyMove(AActor* Instigator, AActor* Target, bool bPush, bool bAgainstAWallOrAnEnemy);
+
+	/**
 	 * Whether `Target` would refuse any pull or push by `Instigator`: a creature nothing can move, one above the health
 	 * ceiling a drawback of the instigator's sets, and one immune to displacement, which 100 or more crowd control
 	 * resistance makes it. IT ONLY ASKS. A pull that is really made tells an immune target that it refused one.
@@ -3978,6 +3986,15 @@ public:
 	 * @return whether `Target` lets itself be moved, true as well for one that already stands at the centre.
 	 */
 	static bool DrawSteadily(const AActor* Puller, AActor* Target, const FVector& Centre, float StepCm);
+
+	/**
+	 * The same step towards `Centre` or, with `bAway`, away from it: the steady pull of a holder of Inversion (the
+	 * Singularity's tree, 2026-12-22). `DrawSteadily` is this one towards it.
+	 *
+	 * @param bOutAgainstAWallOrAnEnemy  whether a wall or another enemy of the puller's stopped the step
+	 */
+	static bool MoveSteadily(const AActor* Puller, AActor* Target, const FVector& Centre, float StepCm, bool bAway,
+							 bool& bOutAgainstAWallOrAnEnemy);
 
 	/** The imported status effect table, held for the game's life. Public as every other table's loader is. Issue #2969. */
 	static const UDataTable* LoadStatusEffectTable();

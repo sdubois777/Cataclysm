@@ -183,8 +183,8 @@ WAND_AND_WHIP: tuple[VoidSkill, ...] = (
               "Movement", "Mode=Blink; Range=12; Radius=3; TakesEnemiesAlong=1",
               cooldown=4.4, mana=16),
     VoidSkill("Whip", "Special", "Snatch",
-              "Arms come up at a point up to 14 meters away. Every enemy within 3 meters of it is struck, dragged to "
-              "it, held in place for 2 seconds and splintered: " + SPLINTERS + ". A held enemy cannot move but can "
+              "Arms come up at a point up to 14 meters away. Every enemy within 3 meters of it is dragged to it, "
+              "struck, held in place for 2 seconds and splintered: " + SPLINTERS + ". A held enemy cannot move but can "
               "still attack.",
               "Type.Projectile, Type.Ranged, Type.AOE.PointBlank, Keyword.DoT.VoidSplinter, Keyword.CC",
               "Projectile",

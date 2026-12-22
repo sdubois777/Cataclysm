@@ -1071,6 +1071,11 @@ INVENTORY = {
         "the commander's share of its minion's damage leeched as health (the "
         "Death trees' slice C6d2, Shared Leech), asked of the commander with its "
         "own state; the blow is the minion's, not the commander's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEnemyMoves.cpp',
+     'FName(Stat), FGameplayTagContainer(), 0.0f'):
+        "what a move of an enemy does (the Singularity's tree, stage 2, "
+        "2026-12-22): each of its nodes' own figures or switches, asked of the "
+        "character that moved it when the move has ended, which is no blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmNeighbours.cpp',
      'FName(CrowdOfOneStat), FGameplayTagContainer(), 0.0f'):
         "the Singularity's keystone A Crowd of One (2026-12-22), a switch of the "
@@ -1257,6 +1262,10 @@ INVENTORY = {
      'FName(TEXT("immune_to_crowd_control")), NoTags, 0.0f'):
         "whether the character is immune to all crowd control (Immovable Object), asked in IsImmuneTo with the "
         "character's own state; a flag of the character's, so no tags",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmEnemyMoves::CannotBeMovedStat), NoTags, 0.0f'):
+        "whether the character cannot be pulled, pushed or knocked down (Dense Matter, 2026-12-22), asked in IsImmuneTo; a "
+        "flag of the character's, so no tags",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TEXT("immune_to_stun")), NoTags, 0.0f'):
         "whether the character cannot be stunned (Unbroken, Juggernaut), asked in IsImmuneTo for Stun; no tags",

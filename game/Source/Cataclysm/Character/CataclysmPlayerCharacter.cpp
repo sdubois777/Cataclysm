@@ -1452,6 +1452,9 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	Acting->SetHitBeingAnnouncedSent(WasHitSent);
 	Acting->SetAttackBeingAnnouncedSent(WasSent);
 
+	// AND MUTUAL ATTRACTION OF THE SINGULARITY'S TREE, on the same hits: "when you hit an enemy" (2026-12-22).
+	UCataclysmEnemyMoves::NoteHit(Acting, Notice.Target);
+
 	// AND A HIT ON A BOSS STARTS THE SINGULARITY'S WAIT BEFORE DECAY AGAIN, as a move of an enemy does: "Fervour decays at
 	// 5 per second after 4 seconds without either" (2026-12-21). HERE, ON EXACTLY THE HITS THAT RAISE `hit_dealt`, because
 	// the 1 Fervour such a hit pays is a row on that event under `target_is_boss`, which asks `IsBoss` as this does.
@@ -1774,6 +1777,9 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			Acting->SetActingOnAKillByAnExecute(Notice.bByAnExecute);
 			UCataclysmFervour::GainOnOwnKill(Acting, Notice.Victim);
 			UCataclysmFervour::NoteOwnKill(Acting, Notice.Victim);
+			// AND INFALL OF THE SINGULARITY'S TREE: "when you kill an enemy, every enemy within 4 metres of it is pulled to
+			// where it fell" (2026-12-22). Every kill credited here.
+			UCataclysmEnemyMoves::NoteKill(Acting, Notice.Location);
 			// AND GRIM WAKE'S MARK on the enemies near the body, the Death trees' slice C4c2 (2026-11-25).
 			UCataclysmFervour::MarkNearAKill(Acting, Notice.Victim, Notice.Location);
 			// AND WEARER OF THE DEAD'S MODIFIERS, from an Elite or stronger body, the Death trees' slice C4d3 (2026-11-25).

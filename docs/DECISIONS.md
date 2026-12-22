@@ -28,6 +28,30 @@ as having at least 4 others near it. It raises the count of `target_neighbours_a
   does a placed skill that can hit one enemy only. A sweep from the player always strikes one, the basic attack in melee included, as
   the approved page says.
 
+**WHAT A MOVE DOES**, ten nodes: Mutual Attraction (1), Long Horizon (2), Crushed Together (4), Infall (8), Spent Distance (10), Heavy
+Landing (12), Dense Matter (13), Heaviest Body (17), Inversion (22) and Pulled Short (64). Each has a stat of its own, asked by
+`UCataclysmEnemyMoves`. A pull and a push now tell it how far they should have gone, how far they went and what stopped them. It acts one
+frame later, once for all moves of the frame, because "once all the enemies of that pull or push have stopped" is only then.
+
+**JUDGEMENTS ABOUT THEM**, the building session's too:
+- **A pull that ends against the body standing at its end has gone its full distance.** That is your own body for a pull to your feet and
+  the strongest enemy's for Heaviest Body. Otherwise every pull to your feet would fall short, by the width of two bodies. Another
+  enemy's body on the way does make it fall short, as the sentence says.
+- **Inversion: only a wall or another enemy counts as pushed into.** You, your minions and your turrets do not.
+- **Inversion's damage is paid for every push you make**, a knockback of your own included, and not only for a pull it turned round.
+- **What stays a pull with Inversion is read from the skill's cells**: a pull to where the skill lands, and a strike whose pull goes the
+  whole way to you. Those are No Way Out, Fallen Moon, Snatch, Collapse, The Gathering, Last Toll, Pandemonium and Snare Line. A trap that
+  pulls before it strikes stays one too. A drag that takes an enemy along with you (Reel, Nail Down, Cavalry Charge) is no pull.
+- **Snatch's sentence now names the drag before the blow**, because the approved page counts it among the skills that pull first.
+  Nothing else about it changed.
+- **"The strongest enemy" is the game's own rule**: the highest rank, then the most health, then the nearest. A steady pull keeps the one
+  it has while no enemy of a higher rank is near, or two alike would take turns as the centre.
+- **Heavy Landing's more damage on a Boss is one amount**, renewed by each move and never added to itself.
+- **Long Horizon slows the walk only.** Its sentence says Movement Speed, and a Cripple would slow attacks too.
+- **Pulled Short's second is the character's**, and the second of 4, 10 and 22 is each enemy's, as the page's notes for the builder say.
+
+**WHERE THE SHAPES COME FROM.** The approved page lists its sources ("Where the ideas come from"). Nothing was added to them here.
+
 ---
 
 ## 2026-12-22 — Creatures, minions and turrets attack as often as they are stated to: enemies attack 4% to 14% more often, and the player's minions stay as strong as they were

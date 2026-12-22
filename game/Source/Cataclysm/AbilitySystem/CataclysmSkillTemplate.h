@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmStruckArea.h"
@@ -2603,6 +2604,26 @@ protected:
 	 */
 	virtual void ActOnALandedBlow(AActor* Target, float PercentThisBlow, float Dealt, bool bCritical,
 								  const FCataclysmHitDelivery& Delivery) {}
+
+	/**
+	 * Whether this skill pulls before it strikes, by its own sentence: the pulls that Inversion leaves pulls and after which
+	 * Heaviest Body strikes where the strongest stands (the Singularity's tree, 2026-12-22).
+	 */
+	bool PullsBeforeItStrikes() const;
+
+	/** What a pull this skill's blow makes is told about the attack it is part of. */
+	FCataclysmPullRules PullRules() const;
+
+	/**
+	 * HEAVIEST BODY: "an area skill that pulls before it strikes then strikes there" (2026-12-22). Pulls everyone in `Caught`
+	 * toward the strongest enemy near `Centre` before anything is struck, and answers where that enemy stands, which is
+	 * where the caller then strikes. The blows of this use make no Pull of their own after it (`bPulledFirst`). Unset, with
+	 * nothing moved, for a player without the choice, with no such enemy, and when it alone was caught.
+	 */
+	TOptional<FVector> PullToTheStrongestFirst(const FVector& Centre, const TArray<AActor*>& Caught);
+
+	/** Whether this strike has made its pull already. Each strike that asks `PullToTheStrongestFirst` clears it first. */
+	bool bPulledFirst = false;
 
 	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.

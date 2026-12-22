@@ -120,6 +120,23 @@ TREE: tuple[Node, ...] = (
     # A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four others near it.
     Node(SING + "keystone_c_kB", "A Crowd of One", (R("lone_enemy_counts_as_a_crowd", "flat", 1),)),
 
+    # ---- what a pull or push does once it has ended (2026-12-22). The seconds, the metres and the "up to 10" that a sentence
+    # states beside its row's figure are the game's (`UCataclysmEnemyMoves`), as the 2 metres of a neighbour are.
+    Node(SING + "keystone_spine_001", "Mutual Attraction", (R("hit_pulls_neighbours_metres", "flat", 2),)),
+    Node(SING + "keystone_spine_002", "Long Horizon", (R("moved_enemies_slowed_percent", "flat", 40),)),
+    Node(SING + "keystone_a_kA", "Crushed Together", (R("weapon_damage_per_neighbour_of_a_moved_enemy", "flat", 10),)),
+    Node(SING + "keystone_b_kB", "Infall", (R("kill_pulls_enemies_within_metres", "flat", 4),)),
+    Node(SING + "keystone_c_kA", "Spent Distance", (R("weapon_damage_per_metre_a_move_falls_short", "flat", 25),)),
+    Node(SING + "keystone_c_kC", "Heavy Landing", (R("long_moves_knock_down_seconds", "flat", 1),)),
+    Node(SING + "keystone_d_kA", "Dense Matter",
+         (R("cannot_be_moved", "flat", 1),
+          R("damage_reduction", "flat", 1, scale=base.HELD, step=5, cap=25))),
+    Node(SING + "basic_c_a0", "Pulled Short", (R("fervour_on_a_move_falling_short", "flat", 0.5),)),
+    Node(SING + "capstone_25", "Heaviest Body", (R("pulls_go_to_the_strongest", "flat", 1),), option=2),
+    Node(SING + "capstone_100", "Inversion",
+         (R("pulls_push_away", "flat", 1),
+          R("weapon_damage_when_pushed_into_a_wall_or_an_enemy", "flat", 150)), option=1),
+
     # ---- the first arm: many enemies close together
     Node(SING + "basic_a_stem0", "Shoulder to Shoulder",
          damage("increased", 2, cond="target_neighbours_at_least", cond_value=1)),
@@ -216,17 +233,39 @@ ELSEWHERE: tuple[Node, ...] = (
 
 NODES = TREE + ELSEWHERE
 
+#: SNATCH'S SENTENCE NAMES THE DRAG BEFORE THE BLOW since 2026-12-22. Two choices of the tree speak of "a skill that pulls
+#: before it strikes" (Heaviest Body and Inversion), the owner's page counts Snatch among those skills, and its sentence
+#: said "is struck, dragged to it": a player could have found out only by trying. Its cells are otherwise untouched.
+SKILLS_SHEET = "Weapon Skills"
+SNATCH_BEFORE = "Every enemy within 3 meters of it is struck, dragged to it, held in place"
+SNATCH_NOW = "Every enemy within 3 meters of it is dragged to it, struck, held in place"
+
+
+def snatchs_sentence(book) -> tuple[object, str] | None:
+    """The cell of Snatch's sentence and what it should hold, or None when it holds that already."""
+    sheet = book[SKILLS_SHEET]
+    cells = [cell for row in sheet.iter_rows() for cell in row
+             if isinstance(cell.value, str) and (SNATCH_BEFORE in cell.value or SNATCH_NOW in cell.value)]
+    if len(cells) != 1:
+        raise ReapplyError(f"{len(cells)} cells of {SKILLS_SHEET!r} hold Snatch's sentence, not one; look at it by hand")
+    now = cells[0].value.replace(SNATCH_BEFORE, SNATCH_NOW)
+    return None if now == cells[0].value else (cells[0], now)
+
 
 def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
     """Write the tree's rows and the four nodes elsewhere into the workbook at `path`; return the report."""
     book = openpyxl.load_workbook(path)
     base.refuse_what_a_save_would_lose(book)
     effects = base.plan_effects(book[base.EFFECTS_SHEET], NODES, any_tree=True)
-    if not effects.changed:
+    sentence = snatchs_sentence(book)
+    if not effects.changed and not sentence:
         return ["every row of the Singularity's tree is already written; nothing written"]
+    report = effects.report + (["Snatch's sentence names the drag before the blow"] if sentence else [])
     if check_only:
-        return effects.report + [f"{effects.changed} change(s) to make; nothing written (--check)"]
+        return report + [f"{effects.changed + bool(sentence)} change(s) to make; nothing written (--check)"]
 
+    if sentence:
+        sentence[0].value = sentence[1]
     others = {s.title: base._snapshot(s) for s in book.worksheets if s.title != base.EFFECTS_SHEET}
     base._write(book[base.EFFECTS_SHEET], effects)
     book.save(path)
@@ -239,8 +278,8 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
         if base._snapshot(after[title]) != cells:
             raise ReapplyError(f"the sheet {title!r} changed on saving, and it was not written")
     base._read_back(after, effects, base.EFFECTS_SHEET)
-    return effects.report + [f"wrote {effects.changed} change(s); {base.EFFECTS_SHEET!r} now holds "
-                             f"{len(effects.new)} rows (was {len(effects.old)}), and no other sheet changed"]
+    return report + [f"wrote {effects.changed + bool(sentence)} change(s); {base.EFFECTS_SHEET!r} now holds "
+                     f"{len(effects.new)} rows (was {len(effects.old)}), and nothing else changed"]
 
 
 def take_out(workbook: pathlib.Path) -> None:

@@ -930,8 +930,9 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: Systems, Volatile Mixture, Death Ground, Reinforced Frame, Field Engineer, Combat Engineer and Trapsmith each gain one;
 #: every other node rewritten keeps its count, the Ritualist's eight among them.
 #: 1253 SINCE THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): twelve rows on eight nodes that ask who stands near an enemy or
-#: where in an area it stands.
-AUTHORED_ROWS = 1253
+#: where in an area it stands. AND 1265 WITH WHAT A MOVE DOES (2026-12-22): twelve rows on nine nodes and one option each
+#: of two capstones.
+AUTHORED_ROWS = 1265
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1474,8 +1475,8 @@ AUTHORED_ROWS = 1253
 #: AND 661, EVERY NODE, SINCE THE WAR WEAPON SKILLS' SLICE WS1 (issue #2972, 2026-11-28) gave Colossus its row.
 #: AND 709 SINCE THE SINGULARITY'S TREE, STAGE 1 (2026-12-21): 48 of its 74 nodes. The other 26, its four capstones among
 #: them, wait for its stages 2 and 3 and are listed in `test_singularity_tree_workbook_script.py`.
-#: AND 717 SINCE ITS STAGE 2 (2026-12-22): eight more of its nodes.
-AUTHORED_NODES = 717
+#: AND 727 SINCE ITS STAGE 2 (2026-12-22): eighteen more of its nodes, two of its capstones among them.
+AUTHORED_NODES = 727
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -3863,6 +3864,9 @@ VALUE_FORMS = {
 VALUE_IN_WORDS = {
     # THE SINGULARITY'S SWITCH, its tree's stage 2 (2026-12-22).
     ("Singularity_keystone_c_kB", "lone_enemy_counts_as_a_crowd"): ("counts as having at least 4 other enemies", 1.0),
+    ("Singularity_keystone_d_kA", "cannot_be_moved"): ("you cannot be pulled, pushed or knocked down", 1.0),
+    ("Singularity_capstone_25", "pulls_go_to_the_strongest"): ("your pulls go toward the strongest enemy", 1.0),
+    ("Singularity_capstone_100", "pulls_push_away"): ("your pulls push enemies away instead", 1.0),
     # GRAVE COLD: "Every hit your minions land inflicts Necrosis", a minion chance of 100. Until 2026-12-06 it was an
     # `apply_status` row on `minion_hit` (the Death trees' slice C6d1); the owner moved it onto the minion's own chance:
     # "oh, yeah those should be moved to minion chance".

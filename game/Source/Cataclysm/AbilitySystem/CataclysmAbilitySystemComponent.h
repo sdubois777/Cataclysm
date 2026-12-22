@@ -20,6 +20,7 @@
 // it here does not make a circle.
 #include "AbilitySystem/CataclysmStacks.h"
 // For the casts of a gadget's volley, kept by their use numbers (2026-12-21).
+#include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmStruckArea.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 // For the potion heal this component carries. Issue #806. Its header
@@ -6891,6 +6892,9 @@ public:
 	 * the enemy. `action_events()` in `tools/generate_datatables.py` derives the event from the condition's name.
 	 */
 	void NoteEnemyMoved(AActor* Enemy);
+
+	/** What the Singularity's nodes about moves remember between two of them. Kept by `UCataclysmEnemyMoves`. */
+	FCataclysmEnemyMoveState EnemyMoves;
 
 	/** How long ago this character last moved an enemy, in seconds, or -1 if it never has. */
 	float SecondsSinceEnemyMoved() const;

@@ -780,6 +780,12 @@ public:
 	static float GainOnEnemyMoved(UAbilitySystemComponent* AbilitySystem, const AActor* Enemy);
 
 	/**
+	 * Pay `Stated` Fervour for a pull or push that fell short: Pulled Short of the Singularity's tree (2026-12-22). The
+	 * figure and the second between two payments are `UCataclysmEnemyMoves`'.
+	 */
+	static float GainOnAMoveFallingShort(UAbilitySystemComponent* AbilitySystem, float Stated);
+
+	/**
 	 * Stamp a kill this character made: the clock `seconds_after_kill` reads, and the time the decay after a kill is
 	 * held off until (`UCataclysmAbilitySystemComponent::NoteOwnKill`), with the grace asked against `Slain`.
 	 *

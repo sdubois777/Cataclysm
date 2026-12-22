@@ -123,8 +123,11 @@ public:
 	 * skill asks, so that what its arrival does is done where it really ended (2026-12-21). FALSE WHEN A BODY STOPPED
 	 * IT, a creature's or a character's: a charge that stops against the first enemy still strikes the whole line it
 	 * was aimed along.
+	 *
+	 * @param OutHit  when given, what the move ran against, as the engine tells it: `bBlockingHit` is false when nothing
+	 * stopped it. For who an enemy was pushed into (the Singularity's Inversion, 2026-12-22).
 	 */
-	static bool MoveWithoutSticking(AActor* Actor, const FVector& Delta);
+	static bool MoveWithoutSticking(AActor* Actor, const FVector& Delta, FHitResult* OutHit = nullptr);
 
 	/**
 	 * A mover whose capsule overlaps a living hostile creature is put back along the line toward `LineStart`, in steps
