@@ -638,6 +638,7 @@
 				"HealthFromRows": 40,
 				"HealthShare": 0.5,
 				"DamageShare": 0.75,
+				"RaisedAtRarityStep": 3,
 				"ReserveSharedBetween": 2
 			}
 		]
