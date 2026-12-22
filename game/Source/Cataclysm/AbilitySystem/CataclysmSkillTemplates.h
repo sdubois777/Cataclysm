@@ -479,10 +479,11 @@ public:
 	 * to you" (Soul Lash's skill enchantment, DTH-WHP-H-2, accepted by the coordinating session 2026-12-14). Flat, 1 to
 	 * grant, asked with the skill's tags. With it, the swing's own `Pull` and `Drag` move nothing
 	 * (`bLeavesItsPullOut`), and once the swing has struck, its user is moved toward the farthest enemy the blow landed
-	 * on, to `PulledShortOfCm` short of it, along the ground: a blink through enemy bodies that a wall still stops
-	 * (`UCataclysmMovement::BlinkThroughEnemies`, the rule of a player's Leap and Blink since #3356, ruled 2026-12-14),
-	 * not a pull applied to the user, because a pull that lands staggers what it moves. Nothing landed, nothing moves.
-	 * No gameplay attribute.
+	 * on, to `PulledShortOfCm` short of it, along the ground: a blink through enemy bodies that a wall still stops, the
+	 * rule of a player's Leap and Blink since #3356 (ruled 2026-12-14), and that never ends in a chasm, since the player
+	 * pressed an attack and not a move (`UCataclysmMovement::BlinkThroughEnemiesAutomatically`, ruled 2026-12-21). Not a
+	 * pull applied to the user, because a pull that lands staggers what it moves. Nothing landed, nothing moves. No
+	 * gameplay attribute.
 	 */
 	static const TCHAR* StrikePullsYouToFarthestStat;
 
@@ -490,15 +491,18 @@ public:
 	bool PullsYouToTheFarthest() const;
 
 	/**
-	 * `rear_hit_moves_behind_next_metres`: "An Emberpierce from behind moves you behind the nearest other enemy within
-	 * 6 meters" (Emberpierce's skill enchantment, DEM-DAG-H-2, accepted by the coordinating session 2026-12-19). Flat,
-	 * in metres, asked with the skill's tags after each swing. Above nought, a swing one of whose blows LANDED FROM
-	 * BEHIND (`bRearBlowLandedThisSwing`: sent, not evaded, carrying damage, its side asked before the blow) puts its
+	 * `rear_hit_moves_behind_next_metres`: "An Emberpierce from behind moves you behind the nearest other enemy you can
+	 * see within 6 meters" (Emberpierce's skill enchantment, DEM-DAG-H-2, accepted by the coordinating session
+	 * 2026-12-19). Flat, in metres, asked with the skill's tags after each swing. Above nought, a swing one of whose blows
+	 * LANDED FROM BEHIND (`bRearBlowLandedThisSwing`: sent, not evaded, carrying damage, its side asked before the blow) puts its
 	 * user behind the living enemy nearest the user within that many metres along the floor, none the swing sent a blow
-	 * at being "other" (judgements of the proposal), as Veilstep's chain puts it: `UCataclysmMovement::PlaceBehind`,
-	 * noted once as an instant relocation (`MoveBehindTheNextAfterARearBlow`). A stab from the front, an evaded stab,
-	 * or no such enemy moves nobody, and the stab is what it is without the row. A step behind the next enemy is this
-	 * game's own: Path of Exile's Flicker Strike goes TO a nearby monster, not behind it. No gameplay attribute.
+	 * at being "other" (judgements of the proposal), as Veilstep's chain puts it, noted once as an instant relocation
+	 * (`MoveBehindTheNextAfterARearBlow`). THE PLAYER PRESSED AN ATTACK AND NOT A MOVE, so it never ends in a chasm, never
+	 * takes them out of a 1 On 1 arena they are inside and never goes through a wall
+	 * (`UCataclysmMovement::PlaceBehindInSight`, ruled by the coordinating session on 2026-12-21): an enemy out of sight,
+	 * or whose place fails, is passed over for the next nearest. A stab from the front, an evaded stab, or no such enemy
+	 * moves nobody, and the stab is what it is without the row. A step behind the next enemy is this game's own: Path of
+	 * Exile's Flicker Strike goes TO a nearby monster, not behind it. No gameplay attribute.
 	 */
 	static const TCHAR* RearHitMovesBehindNextMetresStat;
 
@@ -510,8 +514,8 @@ public:
 
 	/**
 	 * After a swing: for a row of `RearHitMovesBehindNextMetresStat` and a blow of the swing that landed from behind,
-	 * put the user behind the nearest other living enemy within the row's reach, and note it as an instant relocation.
-	 * Answers whether it moved the user.
+	 * put the user behind the nearest other living enemy within the row's reach that such a move may go to, and note it
+	 * as an instant relocation. Answers whether it moved the user.
 	 */
 	bool MoveBehindTheNextAfterARearBlow();
 
@@ -672,9 +676,9 @@ public:
 	 * 2026-12-14). Flat metres, asked with the skill's tags. With it, every swing of the skill -- the first, each turn of a
 	 * spin and a closing hit -- ends by moving its user toward the nearest living enemy within `CarriedTowardReachCm`, by
 	 * the stated metres or by the distance to that enemy's centre when that is shorter, along the ground: a blink through
-	 * enemy bodies that a wall still stops and that never ends inside one (`UCataclysmMovement::BlinkThroughEnemies`), as
-	 * Soul Lash's move is made. AFTER THE SWING, so each turn strikes from where the last one carried it. No enemy in
-	 * reach, nothing moves. No gameplay attribute.
+	 * enemy bodies that a wall still stops and that never ends inside a body or in a chasm
+	 * (`UCataclysmMovement::BlinkThroughEnemiesAutomatically`), as Soul Lash's move is made. AFTER THE SWING, so each turn
+	 * strikes from where the last one carried it. No enemy in reach, nothing moves. No gameplay attribute.
 	 */
 	static const TCHAR* StrikeTurnsCarryYouMetresStat;
 

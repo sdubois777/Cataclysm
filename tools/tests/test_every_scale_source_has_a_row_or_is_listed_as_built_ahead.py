@@ -247,7 +247,9 @@ KNOWN_USED = "debuffs_carried"
 #: and `class_resource_spent_recently` lost it. 70 sources; those two are the ones no row names.
 #: AND 69 WITH THE OWNER'S RITUALIST TREE EDIT (2026-12-20): `energy_shield_before_removal`, For the Horde's. 72 sources;
 #: those two and one more are the ones no row names.
-EXPECTED_NAMED_BY_A_ROW = 69
+#: AND 67 WITH THE OWNER'S BERSERKER TREE EDIT (2026-12-21): `class_resource_held_percent` and `increased_max_health` lost
+#: their last rows, Thick Skin's and Iron Will's, and were removed from the game with them. 70 sources.
+EXPECTED_NAMED_BY_A_ROW = 67
 
 
 def scales_named_by_a_row() -> set[str]:

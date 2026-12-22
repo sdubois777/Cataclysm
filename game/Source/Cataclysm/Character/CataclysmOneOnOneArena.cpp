@@ -135,6 +135,25 @@ bool ACataclysmOneOnOneArena::IsInside(const FVector& Point) const
 	return FVector::Dist2D(Point, Centre) <= RadiusCm;
 }
 
+bool ACataclysmOneOnOneArena::WouldBeLeft(const AActor* Character, const FVector& Point)
+{
+	UWorld* World = Character ? Character->GetWorld() : nullptr;
+	if (!World)
+	{
+		return false;
+	}
+	for (TActorIterator<ACataclysmOneOnOneArena> It(World); It; ++It)
+	{
+		const ACataclysmOneOnOneArena* Arena = *It;
+		if (IsValid(Arena) && (Arena->Carrier.Get() == Character || Arena->Player.Get() == Character)
+			&& Arena->IsInside(Character->GetActorLocation()) && !Arena->IsInside(Point))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void ACataclysmOneOnOneArena::Lower()
 {
 	if (IsValid(this) && !IsActorBeingDestroyed())

@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "GameFramework/Actor.h"
+#include "Misc/ScopeExit.h"
 
 float UCataclysmLeech::AmountFrom(float DamageTaken, float LeechPercent)
 {
@@ -148,7 +149,7 @@ void UCataclysmLeech::NoteMinionHit(UAbilitySystemComponent* Dealer, float Damag
 }
 
 void UCataclysmLeech::NoteHit(UAbilitySystemComponent* Attacker,
-							  float DamageTaken, const FGameplayTagContainer& SkillTags)
+							  float DamageTaken, const FGameplayTagContainer& SkillTags, float Overkill)
 {
 	if (DamageTaken <= 0.0f)
 	{
@@ -231,6 +232,31 @@ void UCataclysmLeech::NoteHit(UAbilitySystemComponent* Attacker,
 		Payment.SecondsLeft = SecondsToPay;
 		Cataclysm->AddLeechPayment(Payment);
 	}
+
+	// AND IRON WILL'S SHARE OF WHAT WENT PAST THE ENEMY'S LIFE, a payment of its own over the same time. Multiplied by
+	// whatever multiplies this character's life leech for this hit and by none of its flat rows. See the header.
+	const float OverkillShare =
+		Overkill > 0.0f ? Cataclysm->StatForSkill(FName(OverkillLeechedStat), SkillTags, 0.0f) : 0.0f;
+	if (OverkillShare > 0.0f)
+	{
+		float Multiplier = 1.0f;
+		FCataclysmStatBreakdown LifeLeech;
+		if (Cataclysm->StatBreakdownForSkill(FName(TEXT("life_leech")), SkillTags, LifeLeech))
+		{
+			Multiplier = LifeLeech.RemovedCount > 0
+				? 0.0f
+				: FMath::Max(0.0f, 1.0f + LifeLeech.SumOfIncreases / 100.0f) * LifeLeech.MoreMultiplier;
+		}
+		const float Amount = AmountFrom(Overkill, OverkillShare * Multiplier);
+		if (Amount > 0.0f)
+		{
+			FCataclysmLeechPayment FromOverkill;
+			FromOverkill.Pool = ECataclysmLeechPool::Health;
+			FromOverkill.Remaining = Amount;
+			FromOverkill.SecondsLeft = SecondsToPay;
+			Cataclysm->AddLeechPayment(FromOverkill);
+		}
+	}
 }
 
 void UCataclysmLeech::NoteRetaliation(UAbilitySystemComponent* Retaliator,
@@ -272,6 +298,13 @@ void UCataclysmLeech::NoteRetaliation(UAbilitySystemComponent* Retaliator,
 	// the doubled figure from its attacks and the plain one from its
 	// retaliation. That is a behavioural disagreement, not only a comment going
 	// stale, and it is exactly what "the two paths have to agree" forbids.
+	//
+	// AS A BLOW THAT WAS NOT CRITICAL, because retaliation never is. Crimson Pact's "Only your critical strikes leech
+	// life" (the owner's Berserker tree edit, 2026-12-21) therefore leaves this leech nothing. Until then no blow was in
+	// hand here, so a row asking "was not critical" was refused and retaliation would have leeched as if the node were
+	// not taken. A row asking "was critical" is refused either way.
+	const int32 WasCritical = Cataclysm->SetHitBeingAnnouncedCritical(0);
+	ON_SCOPE_EXIT { Cataclysm->SetHitBeingAnnouncedCritical(WasCritical); };
 	const float Amount = AmountFrom(
 		DamageDealt,
 		FMath::Max(0.0f, Cataclysm->StatForSkill(

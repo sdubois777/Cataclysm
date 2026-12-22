@@ -3687,6 +3687,14 @@ public:
 		int32 Placed = 0;
 	};
 	const TArray<FIntPoint>& ThoseInTheDarkChasmCellsNow() const { return ThoseInTheDarkChasmCells; }
+
+	/**
+	 * Those in the Dark: whether a player standing at `Point` falls on the next beat. Within the ring of one of this
+	 * floor's chasms (`ThoseInTheDarkMarkRadiusCm`, flat, from the middle of its cell, so not its cell's corners), on a
+	 * floor that has recorded no fall. `OutChasm`, when given, is set to that chasm's cell. The beat asks it of where the
+	 * player stands, and `UCataclysmMovement::AutomaticMoveMayEndAt` of where a move the player did not choose would end.
+	 */
+	bool APlayerWouldFallAt(const FVector& Point, FIntPoint* OutChasm = nullptr) const;
 	int32 ThoseInTheDarkChasmZonesDrawn() const;
 	int32 ThoseInTheDarkFallsOnThisFloor() const { return ThoseInTheDarkFallsNoted; }
 	const FThoseInTheDarkCount& ThoseInTheDarkCountNow() const { return ThoseInTheDarkCount; }
@@ -4076,9 +4084,10 @@ public:
 	 * reachable point within that distance nearest one of those exact points; failing that, it stands where it is.
 	 * "Reachable" means on the navigation mesh with a path from where the player stands. The point is then fitted to
 	 * the character's collision, and refused if that pushed it past the metres by more than
-	 * `PhylacteryMoveExactToleranceCm`. `Cataclysm.PhylacteryDegrees` pins the first direction for tests. With no
-	 * navigation data, as in a test world, the exact points are tried in order unchecked by navigation, fitted all the
-	 * same.
+	 * `PhylacteryMoveExactToleranceCm`, or if the player would fall into a chasm there or leave a 1 On 1 arena it is
+	 * inside (`UCataclysmMovement::AutomaticMoveMayEndAt`, ruled 2026-12-21). `Cataclysm.PhylacteryDegrees` pins the first
+	 * direction for tests. With no navigation data, as in a test world, the exact points are tried in order unchecked by
+	 * navigation, and by every other check all the same.
 	 * Answers whether the player moved.
 	 */
 	bool MovePhylacteryRevived(class ACataclysmPlayerCharacter* Player) const;

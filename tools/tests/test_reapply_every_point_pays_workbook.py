@@ -22,6 +22,8 @@ sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 
 import reapply_death_trees_workbook as base  # noqa: E402
 import reapply_every_point_pays_workbook as batch  # noqa: E402
+import without_the_berserker_tree_edit  # noqa: E402
+import without_the_bulwark_tree_edit  # noqa: E402
 import without_the_every_point_pays_batch as without  # noqa: E402
 
 DATA = REPO_ROOT / "game" / "Data"
@@ -104,7 +106,9 @@ def test_lingering_rot_ground_outlasts_the_first_damage_sweep():
 @pytest.mark.parametrize("sentence", batch.SENTENCES, ids=lambda each: each.node)
 def test_the_tree_files_hold_the_new_sentences(sentence):
     text = (DOCS / batch.tree_file(sentence.tree)).read_text(encoding="utf-8")
-    assert text.count(f'"description": "{sentence.after}"') == 1
+    # CRIMSON TIDE'S was put in another order by the owner's Berserker tree edit of 2026-12-21.
+    now = without_the_berserker_tree_edit.sentence_now(sentence.after)
+    assert text.count(f'"description": "{now}"') == 1
     assert f'"description": "{sentence.before}"' not in text
 
 
@@ -138,8 +142,11 @@ def test_the_script_writes_the_batch_once_and_take_out_puts_it_all_back(tmp_path
 
     trees = tmp_path / "trees"
     trees.mkdir()
+    # THE TREE FILES AS THE BATCH LEFT THEM: with the owner's Bulwark and Berserker tree edits of 2026-12-21, which came
+    # after it, taken out.
+    as_the_batch_left_them = without_the_bulwark_tree_edit.workbook().parent
     for tree in {each.tree for each in batch.SENTENCES}:
-        shutil.copyfile(DOCS / batch.tree_file(tree), trees / batch.tree_file(tree))
+        shutil.copyfile(as_the_batch_left_them / batch.tree_file(tree), trees / batch.tree_file(tree))
     batch.take_out(copy, trees)
     assert base._snapshot(openpyxl.load_workbook(copy)[base.EFFECTS_SHEET]) == before
     for each in batch.SENTENCES:

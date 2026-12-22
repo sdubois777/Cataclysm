@@ -122,7 +122,7 @@ public:
 	/**
 	 * A mover whose capsule overlaps a living hostile creature is put back along the line toward `LineStart`, in steps
 	 * of 10 centimetres, to the first point where it overlaps none, never past `LineStart`; unswept. The Death trees'
-	 * slice C6e (2026-11-25), as ruled for Hollow Step (H1, condition 2), and used by Thousand Cuts. Answers whether it
+	 * slice C6e (2026-11-25), as ruled for Hollow Step (H1, condition 2), and used by `PlaceBeside`. Answers whether it
 	 * moved the mover.
 	 */
 	static bool StepOutOfEnemies(AActor* Mover, const FVector& LineStart);
@@ -145,11 +145,60 @@ public:
 	static void BlinkThroughEnemies(AActor* Mover, const FVector& Delta);
 
 	/**
-	 * Thousand Cuts' move, as ruled (Q6): the mover is put at `Creature`'s feet at its own height, unswept, as a Flicker
-	 * aims, and then out of any enemy's body back toward where it stood, so it stands beside the creature. Noted as an
-	 * instant relocation.
+	 * `BlinkThroughEnemies` for a move the player did not choose: Soul Lash's drag (DTH-WHP-H-2) and the step of each turn
+	 * of Pyroclasm (DEM-GAX-U-5), ruled by the coordinating session on 2026-12-21: it "ends at the last point that is not
+	 * over the chasm, as it does at a wall." A move whose end `AutomaticMoveMayEndAt` refuses is brought back along its
+	 * line, 10 centimetres a step, to the first place that function allows and that is in no enemy's body, and with none to
+	 * where it began. ONLY WHERE IT ENDS IS ASKED: a move that passes over a chasm and ends past it is left as it is, as the
+	 * rule's sentence has it, "never ends in a chasm". A 1 On 1 arena's ring stops the sweep itself.
+	 */
+	static void BlinkThroughEnemiesAutomatically(AActor* Mover, const FVector& Delta);
+
+	/**
+	 * The mover is put at `Creature`'s feet at its own height, unswept, and then out of any enemy's body back toward where
+	 * it stood, so it stands beside the creature. Noted as an instant relocation. Ruled for Thousand Cuts (Q6), which
+	 * since 2026-12-21 goes to the same place through `PlaceBesideInSight`. A minion brought beside an enemy goes by this,
+	 * and so does `PlaceBehind`'s mover when there is no room behind. IT CHECKS NOTHING, so a move the player did not
+	 * choose never goes by it.
 	 */
 	static void PlaceBeside(AActor* Mover, const AActor* Creature);
+
+	/**
+	 * Whether nothing on the visibility channel stands between the middles of the two, their own bodies left out: "that
+	 * you can see", as Shadow Step asks it and as a flicker's arrivals do. A wall or a pillar blocks the channel; a
+	 * character and a pit's blocker do not. One check for every move that puts the mover beside a creature, unswept.
+	 */
+	static bool CanSee(const AActor* Mover, const AActor* Creature);
+
+	/**
+	 * Cut and Run's move (the owner's Berserker tree edit, 2026-12-21; the coordinating session's ruling of that day that
+	 * it takes the Shadow's checks), and since a second ruling of that day Thousand Cuts' and the Lunge enchantment's: to
+	 * where `PlaceBeside` puts the mover, only for a creature the mover can see (`CanSee`), and then the nearest place the
+	 * world finds it room (`UWorld::FindTeleportSpot`), as `PlaceBehind` asks, so it never ends inside a wall or a pit's
+	 * blocker; AND ONLY WHERE A MOVE THE PLAYER DID NOT CHOOSE MAY END (`AutomaticMoveMayEndAt`). False for a creature that
+	 * fails any of these, and then the mover has not been moved at all: the place is worked out first, so its
+	 * standing-still clock runs on.
+	 */
+	static bool PlaceBesideInSight(AActor* Mover, const AActor* Creature);
+
+	/**
+	 * WHETHER A MOVE THE PLAYER DID NOT CHOOSE MAY PUT THEM AT `Spot`, beside `Creature` when it is beside one. Ruled by
+	 * the coordinating session on 2026-12-21, on the owner's words of 2026-10-08 about chasms: "The point is that players
+	 * who just spam their movement button to blaze through the floor are more likely to fall in". A kill is no movement
+	 * button. First for Cut and Run, and by a second ruling of that day for every such move, with no exception. No to a
+	 * place where the player would fall into a chasm (`ACataclysmDungeonGameMode::APlayerWouldFallAt`),
+	 * and no to leaving a 1 On 1 arena the player is inside, by the place or by the creature being outside it
+	 * (`ACataclysmOneOnOneArena::WouldBeLeft`).
+	 *
+	 * ASK IT BEFORE THE PLAYER IS MOVED, since it reads where they stand for the arena. WHO ASKS: Cut and Run, Thousand
+	 * Cuts and the Lunge enchantment, through `PlaceBesideInSight`; Emberpierce's step from behind, through
+	 * `PlaceBehindInSight`; Soul Lash's drag and Pyroclasm's steps, through `BlinkThroughEnemiesAutomatically`, which asks
+	 * after its sweep because the arena's ring has stopped that; the random teleport when hit
+	 * (`UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly`); and Phylactery's revival
+	 * (`ACataclysmDungeonGameMode::MovePhylacteryRevived`). A move the player presses a button for (Shadow Step, a flicker, a
+	 * blink, a trade) does not, and falls or crosses as it always has. EVERY NEW MOVE THE PLAYER DOES NOT CHOOSE ASKS IT.
+	 */
+	static bool AutomaticMoveMayEndAt(const AActor* Player, const FVector& Spot, const AActor* Creature = nullptr);
 
 	/**
 	 * Where Shadow Step puts the mover (the Death line's finishing slice E, 2026-11-26): behind `Creature`, opposite its
@@ -159,12 +208,21 @@ public:
 	static FVector SpotBehind(const AActor* Mover, const AActor* Creature);
 
 	/**
-	 * Shadow Step's move: the mover is put at `SpotBehind`, unswept, as Thousand Cuts' move is made; then, if a wall
-	 * leaves no room there, at the nearest place the world finds it room (`UWorld::FindTeleportSpot`), and failing
-	 * that beside the creature (`PlaceBeside`); then out of any OTHER enemy's body, further behind; and turned to face
-	 * the creature. NOT noted as an instant relocation here: the movement skill that calls it notes it, once.
+	 * Shadow Step's move: the mover is put at `SpotBehind`, unswept; then, if a wall leaves no room there, at the nearest
+	 * place the world finds it room (`UWorld::FindTeleportSpot`), and failing that beside the creature (`PlaceBeside`);
+	 * then out of any OTHER enemy's body, further behind; and turned to face the creature. NOT noted as an instant
+	 * relocation here: the movement skill that calls it notes it, once.
 	 */
 	static void PlaceBehind(AActor* Mover, const AActor* Creature);
+
+	/**
+	 * The same move for one the player did not choose, Emberpierce's step from behind (DEM-DAG-H-2), ruled by the
+	 * coordinating session on 2026-12-21: to where `PlaceBehind` puts the mover, turned to face the creature, on
+	 * `PlaceBesideInSight`'s three conditions: the mover can see the creature (`CanSee`), the place has room, and such a
+	 * move may end there (`AutomaticMoveMayEndAt`). False for a creature that fails any of them, and then the mover has not
+	 * been moved at all. Noted here as an instant relocation, as `PlaceBesideInSight` is.
+	 */
+	static bool PlaceBehindInSight(AActor* Mover, const AActor* Creature);
 
 	/** How far apart two touching capsules are put behind a creature, past their two radii. */
 	static constexpr float BehindGapCm = 5.0f;

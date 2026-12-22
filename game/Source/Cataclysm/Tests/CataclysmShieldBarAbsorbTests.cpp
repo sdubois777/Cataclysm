@@ -117,6 +117,13 @@ CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarOverleechTextTest,
 			  FOverlay::ShieldBarTextFor(85.0f, 85.0f, 100.0f, 150.0f), FString(TEXT("85 / 85  +100 overleech")));
 	TestEqual(TEXT("**less than one point of leech reads as one**"), FOverlay::ShieldBarTextFor(0.0f, 0.0f, 0.3f, 0.3f),
 			  FString(TEXT("1 overleech")));
+	// ONCE CRITICAL STRIKES FILL IT, "barrier", the word Thick Skin's sentence uses. The Berserker tree edit, 2026-12-21.
+	TestEqual(TEXT("**while critical strikes fill it: barrier**"),
+			  FOverlay::ShieldBarTextFor(85.0f, 85.0f, 1084.0f, 1084.0f, /*bCriticalStrikesFillIt=*/true),
+			  FString(TEXT("85 / 85  +1084 barrier")));
+	TestEqual(TEXT("**and another source beside it still reads absorb**"),
+			  FOverlay::ShieldBarTextFor(0.0f, 0.0f, 1284.0f, 1084.0f, /*bCriticalStrikesFillIt=*/true),
+			  FString(TEXT("1084 barrier  +200 absorb")));
 	TestEqual(TEXT("CONTROL: no leech part reads as before"), FOverlay::ShieldBarTextFor(85.0f, 85.0f, 200.0f, 0.0f),
 			  FString(TEXT("85 / 85  +200 absorb")));
 	TestEqual(TEXT("CONTROL: and with the leech part left out, as every caller before issue #3035 did"),
@@ -170,8 +177,19 @@ CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarAbsorbPopupLinesTest,
 			  FOverlay::AbsorbPopupLinesFor(10.0f, 10.0f, 12.5f, 1000.0f, 0.0f)[0],
 			  FString(TEXT("Overleech from your passive tree: 10 of at most 125 (12.5% of maximum health)")));
 	TestEqual(TEXT("**a source named by the lookup takes the place of the tree**"),
-			  FOverlay::AbsorbPopupLinesFor(1084.0f, 1084.0f, 100.0f, 3802.0f, 1.0f, TEXT("Eternal Hunger"))[0],
-			  FString(TEXT("Overleech from Eternal Hunger: 1084 of at most 3802 (100% of maximum health)")));
+			  FOverlay::AbsorbPopupLinesFor(1084.0f, 1084.0f, 30.0f, 3802.0f, 1.0f, TEXT("Open Wounds"))[0],
+			  FString(TEXT("Overleech from Open Wounds: 1084 of at most 1141 (30% of maximum health)")));
+	// THICK SKIN'S, the Berserker tree edit of 2026-12-21: filled by critical strikes alone, no decay row, so all of it is
+	// lost at once. WITH OPEN WOUNDS it is one barrier with both sources named, and it decays after those seconds.
+	TestEqual(TEXT("**filled by critical strikes alone: a barrier, its cap, and when all of it is lost**"),
+			  Joined(FOverlay::AbsorbPopupLinesFor(700.0f, 700.0f, 20.0f, 3802.0f, 0.0f, FString(), 4.0f)),
+			  Joined({FString(TEXT("Barrier from your critical strikes: 700 of at most 760 (20% of maximum health)")),
+					  FString(TEXT("All of it is lost 4 seconds after your last critical strike")), Order}));
+	TestEqual(TEXT("**filled by both: both named, kept for the same seconds, and then the decay**"),
+			  Joined(FOverlay::AbsorbPopupLinesFor(1084.0f, 1084.0f, 30.0f, 3802.0f, 1.0f, TEXT("Open Wounds"), 4.0f)),
+			  Joined({FString(TEXT("Barrier from your critical strikes and Open Wounds: 1084 of at most 1141 (30% of maximum "
+								   "health)")),
+					  FString(TEXT("None of it is lost for 4 seconds after a critical strike")), Decay, Order}));
 	TestEqual(TEXT("CONTROL: nothing held, no pop-up"), FOverlay::AbsorbPopupLinesFor(0.0f, 0.0f, 30.0f, 3802.0f, 1.0f).Num(),
 			  0);
 	return true;
@@ -184,7 +202,7 @@ CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarLeechWorldTest,
 	// of 3,000 at full health is all overheal, so the bar reads "3000 overleech" and the pop-up gives the cap of 30,000.
 	// THEN ANOTHER SOURCE raises the whole to 5,000: "3000 overleech  +2000 absorb". THE CONTROL: a second character with
 	// no leech rows, given a shield of 5,000 by another source, reads "5000 absorb". AND THE LARGEST ROW: a third with
-	// Open Wounds' 30 and Eternal Hunger's 100 shows the cap of 100%, which is what `NoteLeechHealed` uses.
+	// rows of 30 and 100 shows the cap of 100%, which is what `NoteLeechHealed` uses.
 	using namespace CataclysmShieldBarAbsorbTest;
 	using FOverlay = UCataclysmCombatOverlay;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -257,13 +275,14 @@ namespace CataclysmShieldBarAbsorbTest
 		return Allocation;
 	}
 
-	/** `LargestRowSourceFor` the overleech cap, on the tables the game loads, as "name = value". */
-	FString CapSourceOf(const FCataclysmPassiveAllocation& Allocation, const TArray<FName>& DamageTypes)
+	/** `LargestRowSourceFor` a stat, the overleech cap unless told, on the tables the game loads, as "name = value". */
+	FString CapSourceOf(const FCataclysmPassiveAllocation& Allocation, const TArray<FName>& DamageTypes,
+						const TCHAR* Stat = UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat)
 	{
 		float Value = 0.0f;
 		const FString Name = UCataclysmPassiveTree::LargestRowSourceFor(
 			Allocation, UCataclysmPassiveTree::LoadNodeTable(), UCataclysmPassiveTree::LoadEffectTable(), DamageTypes,
-			FString(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat), Value);
+			FString(Stat), Value);
 		return FString::Printf(TEXT("%s = %g"), *Name, Value);
 	}
 
@@ -305,9 +324,10 @@ namespace CataclysmShieldBarAbsorbTest
 CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarCapSourceTest,
 	"Cataclysm.ShieldBar.TheOverleechCapIsNamedByTheNodeOrOptionGrantingItsLargestRow")
 {
-	// THE LOOKUP ON THE RUNTIME TABLES. Open Wounds' row gives 30; Final Oath's third option, Eternal Hunger, gives 100
-	// and is named by its option. THE CONTROLS: the capstone with another option chosen, or none, counts only Open
-	// Wounds, and the tree a carried damage type does not reach counts nothing.
+	// THE LOOKUP ON THE RUNTIME TABLES. Open Wounds' row gives a cap of 30, and nothing else gives one since the owner's
+	// Berserker tree edit of 2026-12-21 took Eternal Hunger's 100 away. A CAPSTONE'S ROW IS NAMED BY ITS OPTION, asked
+	// of the rate Eternal Hunger pays leech at. THE CONTROLS: the capstone with another option chosen, or none, grants no
+	// such rate, and the tree a carried damage type does not reach counts nothing.
 	using namespace CataclysmShieldBarAbsorbTest;
 	if (!TestNotNull(TEXT("set-up: the node table loads"), UCataclysmPassiveTree::LoadNodeTable())
 		|| !TestNotNull(TEXT("set-up: the effect table loads"), UCataclysmPassiveTree::LoadEffectTable()))
@@ -317,22 +337,27 @@ CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarCapSourceTest,
 	const TArray<FName> War = {FName(TEXT("War"))};
 	TestEqual(TEXT("**Open Wounds alone: its node's name and 30**"), CapSourceOf(OpenWoundsAnd(-1), War),
 			  FString(TEXT("Open Wounds = 30")));
-	TestEqual(TEXT("**and Eternal Hunger chosen: the option's name and the larger 100**"),
-			  CapSourceOf(OpenWoundsAnd(3), War), FString(TEXT("Eternal Hunger = 100")));
-	TestEqual(TEXT("CONTROL: the capstone with Ragnarok chosen counts only Open Wounds"),
-			  CapSourceOf(OpenWoundsAnd(1), War), FString(TEXT("Open Wounds = 30")));
-	TestEqual(TEXT("CONTROL: the capstone with no option chosen counts only Open Wounds"),
-			  CapSourceOf(OpenWoundsAnd(0), War), FString(TEXT("Open Wounds = 30")));
+	TestEqual(TEXT("**and with Eternal Hunger chosen, still Open Wounds and 30**"),
+			  CapSourceOf(OpenWoundsAnd(3), War), FString(TEXT("Open Wounds = 30")));
+	const TCHAR* Rate = TEXT("leech_payout_rate");
+	TestEqual(TEXT("**the payout rate is named by the capstone's option**"),
+			  CapSourceOf(OpenWoundsAnd(3), War, Rate), FString(TEXT("Eternal Hunger = 1100")));
+	TestEqual(TEXT("CONTROL: the capstone with Ragnarok chosen grants none"),
+			  CapSourceOf(OpenWoundsAnd(1), War, Rate), FString(TEXT(" = 0")));
+	TestEqual(TEXT("CONTROL: nor does the capstone with no option chosen"),
+			  CapSourceOf(OpenWoundsAnd(0), War, Rate), FString(TEXT(" = 0")));
 	TestEqual(TEXT("CONTROL: carrying only Demonic, the Berserker tree counts nothing"),
 			  CapSourceOf(OpenWoundsAnd(3), {FName(TEXT("Demonic"))}), FString(TEXT(" = 0")));
 	return true;
 }
 
-CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarEternalHungerTest,
-	"Cataclysm.ShieldBar.APlayerHoldingEternalHungerSeesItNamedWithItsCapInThePopUp")
+CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarThickSkinTest,
+	"Cataclysm.ShieldBar.APlayerHoldingThickSkinSeesABarrierNamedWithItsSourcesInThePopUp")
 {
-	// A WAR PLAYER WITH OPEN WOUNDS AND ETERNAL HUNGER, leeching 100 at full health: the pop-up names Eternal Hunger
-	// and its 100% cap. THE CONTROL: the same points with Ragnarok chosen name Open Wounds and 30%.
+	// A WAR PLAYER WITH OPEN WOUNDS AND THICK SKIN, leeching 100 at full health: the pop-up says "Barrier" and names both
+	// sources with the larger cap, 30%. ONE WITH THICK SKIN ALONE, after a critical strike's 1%: its critical strikes and
+	// 20%. THE CONTROL: Open Wounds alone, with a capstone, reads "Overleech from Open Wounds" and 30%. The owner's
+	// Berserker tree edit, 2026-12-21; the test was Eternal Hunger's 100% cap until then.
 	using namespace CataclysmShieldBarAbsorbTest;
 	using FOverlay = UCataclysmCombatOverlay;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -352,32 +377,53 @@ CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarEternalHungerTest,
 		AddInfo(FString::Printf(TEXT("POP-UP: %s"), *Joined(Lines)));
 		return Lines.IsEmpty() ? FString() : Lines[0];
 	};
-	const auto Expected = [](const FLeechingPlayer& Player, const TCHAR* Name, float Percent) -> FString
+	const auto MaxHealthOf = [](const FLeechingPlayer& Player) -> float
 	{
-		const float MaxHealth = Player.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
-		return FString::Printf(TEXT("Overleech from %s: 100 of at most %d (%d%% of maximum health)"), Name,
-							   FMath::RoundToInt(MaxHealth * Percent / 100.0f), FMath::RoundToInt(Percent));
+		return Player.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+	};
+	const auto Expected = [&MaxHealthOf](const FLeechingPlayer& Player, const TCHAR* From, int32 Held,
+										 float Percent) -> FString
+	{
+		return FString::Printf(TEXT("%s: %d of at most %d (%d%% of maximum health)"), From, Held,
+							   FMath::RoundToInt(MaxHealthOf(Player) * Percent / 100.0f), FMath::RoundToInt(Percent));
 	};
 
-	const FLeechingPlayer Hungry(World, OpenWoundsAnd(3));
-	if (!TestTrue(TEXT("set-up: a War player"), Hungry.IsUsable()))
+	FCataclysmPassiveAllocation WithThickSkin = OpenWoundsAnd(-1);
+	WithThickSkin.Add(FName(TEXT("Berserker_trunk_011")), 1);
+	const FLeechingPlayer Both(World, WithThickSkin);
+	if (!TestTrue(TEXT("set-up: a War player"), Both.IsUsable()))
 	{
 		return false;
 	}
-	TestEqual(TEXT("**the source is Eternal Hunger**"), FOverlay::LeechAbsorbSourceOf(Hungry.Character),
-			  FString(TEXT("Eternal Hunger")));
-	TestEqual(TEXT("**the pop-up names it, with its 100% cap**"), FirstLineAfterLeeching(Hungry),
-			  Expected(Hungry, TEXT("Eternal Hunger"), 100.0f));
+	TestTrue(TEXT("**critical strikes fill its barrier**"), FOverlay::CriticalStrikesFillTheBarrierOf(Both.Character));
+	TestEqual(TEXT("**the pop-up names both sources, with the larger 30%**"), FirstLineAfterLeeching(Both),
+			  Expected(Both, TEXT("Barrier from your critical strikes and Open Wounds"), 100, 30.0f));
+
+	FCataclysmPassiveAllocation ThickSkin;
+	ThickSkin.Add(FName(TEXT("Berserker_trunk_011")), 1);
+	const FLeechingPlayer Critical(World, ThickSkin);
+	if (!TestTrue(TEXT("set-up: another War player"), Critical.IsUsable()))
+	{
+		return false;
+	}
+	Critical.System->ActOnEvent(FName(TEXT("critical_strike")));
+	const TArray<FString> CriticalLines = FOverlay::AbsorbPopupLinesOf(Critical.Character);
+	TestEqual(TEXT("**with Thick Skin alone it names critical strikes, with 20%**"),
+			  CriticalLines.IsEmpty() ? FString() : CriticalLines[0],
+			  Expected(Critical, TEXT("Barrier from your critical strikes"),
+					   FMath::RoundToInt(MaxHealthOf(Critical) / 100.0f), 20.0f));
 
 	const FLeechingPlayer Ragnarok(World, OpenWoundsAnd(1));
-	if (!TestTrue(TEXT("set-up: a second War player"), Ragnarok.IsUsable()))
+	if (!TestTrue(TEXT("set-up: a third War player"), Ragnarok.IsUsable()))
 	{
 		return false;
 	}
-	TestEqual(TEXT("CONTROL: with Ragnarok chosen the source is Open Wounds"),
+	TestFalse(TEXT("CONTROL: without Thick Skin critical strikes do not fill it"),
+			  FOverlay::CriticalStrikesFillTheBarrierOf(Ragnarok.Character));
+	TestEqual(TEXT("CONTROL: the source is Open Wounds"),
 			  FOverlay::LeechAbsorbSourceOf(Ragnarok.Character), FString(TEXT("Open Wounds")));
 	TestEqual(TEXT("CONTROL: and the pop-up names it, with its 30% cap"), FirstLineAfterLeeching(Ragnarok),
-			  Expected(Ragnarok, TEXT("Open Wounds"), 30.0f));
+			  Expected(Ragnarok, TEXT("Overleech from Open Wounds"), 100, 30.0f));
 	return true;
 }
 

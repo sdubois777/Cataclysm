@@ -3661,6 +3661,8 @@ namespace CataclysmPassiveConditionTest
 			|| Name == TEXT("blow_was_critical")
 			|| Name == TEXT("blow_was_not_critical")
 			|| Name == TEXT("while_crowd_controlled")
+			// IRON WILL'S "WHILE YOU ARE LEECHING LIFE", the owner's Berserker tree edit (2026-12-21): a state.
+			|| Name == TEXT("leeching_life")
 			|| Name == TEXT("dual_wielding_outside_frenzy")
 			|| Name == TEXT("hit_taken_was_unblocked")
 			|| Name == TEXT("gadget_reprieved_below_full_health");

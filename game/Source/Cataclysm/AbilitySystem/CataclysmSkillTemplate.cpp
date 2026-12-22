@@ -3825,13 +3825,24 @@ bool UCataclysmSkillTemplate::BeginAttackOn(const TArray<AActor*>& Targets)
 	if (UCataclysmAbilitySystemComponent* Attacking =
 			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
 	{
-		const bool bFull = Attacking->IsClassResourceFull();
+		const bool bPoolFull = Attacking->IsClassResourceFull();
+		// OR IT IS ONE OF THE ATTACKS UNSTOPPABLE COUNTS AS SUCH, the owner's Berserker tree edit of 2026-12-21: "your
+		// next attacks also count as attacks at maximum Fervour". Taken only by an attack that struck somebody and only
+		// when the pool is not full by itself, so an attack at a full pool never uses one up.
+		const bool bStruckSomebody = Targets.Num() > 0;
+		const bool bFull = bPoolFull || (bStruckSomebody && Attacking->TakeAttackCountedAtFullFervour(SkillTags));
 		Attacking->SetAttackBeganAtFullFervour(bFull);
 		// AND THE ATTACK'S FIRST LANDED BLOW IS STILL TO COME, for `first_hit_of_an_attack` (Seismic Slam, 2026-12-18).
 		Attacking->SetAttacksFirstHitPending(true);
 		if (bFull)
 		{
 			Attacking->ActOnEvent(FName(TEXT("attack_at_full_fervour")), &SkillTags);
+		}
+		// AND ONLY A POOL THAT WAS REALLY FULL GRANTS MORE OF THEM: "Attacks counted this way do not add more", or the
+		// first would keep every attack after it at maximum Fervour for ever.
+		if (bPoolFull && bStruckSomebody)
+		{
+			Attacking->GrantAttacksCountedAtFullFervour(SkillTags);
 		}
 	}
 

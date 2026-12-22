@@ -236,7 +236,7 @@ def test_a_sheet_with_no_port_column_is_refused_now_the_rows_have_them(tmp_path)
                                     "Stack Seconds", "Action", "Max Points"])
 def test_a_sheet_without_a_column_a_row_now_uses_is_refused(tmp_path, column):
     """Slice D put `Per Point From` in the workbook on 2026-11-24 with Pain is Power's row, the War riders put
-    `Condition 2` and `Condition Value 2` there on 2026-11-25 with Hair-Trigger's, Death Blow's and Brute Force's, and
+    `Condition 2` and `Condition Value 2` there on 2026-11-25 with Quickened Edge's, Death Blow's and Brute Force's, and
     the Saboteur's device conditions put `Action Event` and `Stack Seconds` there the same day with Sprung's; each
     declaration left `OPTIONAL_COLUMNS`, as `Scale Max Steps` did with Wall of Servants'. A sheet without one is now
     refused like any other column the generator reads, so a column deleted from the workbook cannot drop a threshold

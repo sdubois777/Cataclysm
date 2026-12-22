@@ -27,6 +27,7 @@ import generate_datatables as gen  # noqa: E402
 import reapply_war_vows_v2b_workbook as rows  # noqa: E402
 
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_berserker_tree_edit  # noqa: E402
 import without_the_bulwark_tree_edit  # noqa: E402
 
 #: THE REAL WORKBOOK WITH THE OWNER'S BULWARK TREE EDIT (2026-12-21) TAKEN OUT: the edit rewrote rows on capstone
@@ -107,7 +108,9 @@ def test_the_generated_csv_holds_the_rows():
                    float(row.stack_seconds or 0))
             # A ROW THE OWNER'S BULWARK TREE EDIT (2026-12-21) REPLACED IS GONE, held rather than skipped: Blood
             # Oath's retaliation penetration.
-            gone = without_the_bulwark_tree_edit.replaced(node, int(row.option or 0), row)
+            # And one the Berserker's of the same day replaced.
+            gone = (without_the_bulwark_tree_edit.replaced(node, int(row.option or 0), row)
+                    or without_the_berserker_tree_edit.replaced(node, int(row.option or 0), row))
             assert written.count(key) == (0 if gone else 1), key
 
 

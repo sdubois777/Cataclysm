@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmOneOnOneArena.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
@@ -41,7 +42,8 @@
  *
  * RULED 2026-12-20: each pool full at its new maximum (J1); every death, hits and ticks, decided where every death
  * begins (J2 A); exactly 6 m in up to 8 directions, then the nearest reachable point within 6 m, then where it stands
- * (J3 A); nothing outside a dungeon (J4); no Fervour spent.
+ * (J3 A); nothing outside a dungeon (J4); no Fervour spent. RULED 2026-12-21: never in a chasm, and never outside a 1 On 1
+ * arena the player is inside.
  *
  * THE RIG. A possessed player, as the game makes one, with a full bar of 100 Fervour, a dungeon game mode in the world
  * (the death point finds it by walking the level, as `ACataclysmPlayerCharacter::Revive` does, because a test world
@@ -406,6 +408,67 @@ CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowMoveAndSaveTest,
 		Loaded->RestoreWalkState(Walk);
 		TestEqual(TEXT("and a load restores it"), Loaded->PhylacteryMaximumsLessPercentNow(), ThirdVowLessPercent,
 				  0.001f);
+	}
+	return true;
+}
+
+/**
+ * THE PLAYER DID NOT CHOOSE THE MOVE, so it never takes them out of a 1 On 1 arena they are inside, ruled by the
+ * coordinating session on 2026-12-21; and the revival is never refused for it. The first direction is pinned along Y, and
+ * each case is a world of its own, since a dungeon revives once. THE CONTROL: with no arena the player stands 6 metres
+ * along Y. With an arena of 8 metres round a point 4 metres against Y, that place and the next, an eighth of the way round,
+ * are 10 and 9.3 metres from its centre, and the third, 6 metres against X, is 7.2: the player stands there. With one of 5
+ * metres round the player every place is outside: the player is revived where it fell.
+ */
+CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowArenaTest,
+	"Cataclysm.ThirdVow.TheRevivedPlayerIsNeverPutOutsideTheArenaThatHoldsThem")
+{
+	using namespace CataclysmThirdVowTest;
+	const FThirdVowPinnedDirection Pinned(90.0f);
+	if (!TestNotNull(TEXT("set-up: Cataclysm.PhylacteryDegrees exists"), Pinned.Variable))
+	{
+		return false;
+	}
+	struct FCase
+	{
+		const TCHAR* What;
+		FVector ArenaAt;
+		float ArenaMetres;
+		FVector StandsAt;
+	};
+	const FCase Cases[] = {
+		{TEXT("control: with no arena, 6 metres in the first direction"), FVector::ZeroVector, 0.0f, FVector(0.0, 600.0, 0.0)},
+		{TEXT("**in the first direction whose place is inside the arena**"), FVector(0.0, -400.0, 0.0), 8.0f,
+		 FVector(-600.0, 0.0, 0.0)},
+		{TEXT("**and with every place outside it, where the player fell**"), FVector::ZeroVector, 5.0f, FVector::ZeroVector}};
+	for (const FCase& Case : Cases)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const FThirdVowRig Rig(World);
+		if (!TestTrue(TEXT("set-up: a possessed player, a dungeon and a creature"), Rig.IsUsable()))
+		{
+			return false;
+		}
+		if (Case.ArenaMetres > 0.0f
+			&& !TestNotNull(TEXT("set-up: the arena"), ACataclysmOneOnOneArena::Raise(Rig.Killer, Rig.Player, Case.ArenaAt,
+																				  Case.ArenaMetres * 100.0f)))
+		{
+			return false;
+		}
+		Rig.WorkOutStats();
+		Rig.HoldFervour(100.0f);
+		Rig.HoldPhylactery();
+		const FVector Fell = Rig.Player->GetActorLocation();
+		Rig.Strike();
+		TestFalse(TEXT("the player is revived"), Rig.IsDead());
+		const FVector Went = Rig.Player->GetActorLocation() - Fell;
+		AddInfo(FString::Printf(TEXT("PHYLACTERY: %s: it went %s"), Case.What, *Went.ToCompactString()));
+		TestEqual(Case.What, static_cast<float>(FVector::Dist2D(Went, Case.StandsAt)), 0.0f, 1.0f);
 	}
 	return true;
 }

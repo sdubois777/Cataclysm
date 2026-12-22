@@ -1384,9 +1384,17 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// (`CataclysmPercentDraw::HighestDraw`), so a chance of 100 is already certain in play; marking
 						// it certain also keeps it so under a test's roll pinned at 100, which means "miss every
 						// chance" in 525 places and with which every charge test was written.
+						// AND VITAL STRIKES DOES THE SAME FOR EVERY BLOW OF AN ATTACK AT MAXIMUM FERVOUR, the owner's
+						// Berserker tree edit of 2026-12-21: raised to the ceiling, never past it, by the same rule.
+						// Kept on the hit, so the spending below leaves a held charge for a blow that needs it.
+						Hit.bCriticalByARowOfTheAttack = Asking
+							&& Asking->StatForSkill(FName(UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat),
+													AssetTags, 0.0f) > 0.0f;
+						const bool bRaisedToTheCeiling =
+							Hit.bNextHitCriticalChargeHeld || Hit.bCriticalByARowOfTheAttack;
 						const bool bChargeIsCertain =
-							Hit.bNextHitCriticalChargeHeld && Ceiling >= UCataclysmCombatAttributeSet::CritChanceCap;
-						if (Hit.bNextHitCriticalChargeHeld)
+							bRaisedToTheCeiling && Ceiling >= UCataclysmCombatAttributeSet::CritChanceCap;
+						if (bRaisedToTheCeiling)
 						{
 							Hit.CritChance = Ceiling;
 						}
@@ -1660,8 +1668,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// LANDED: not evaded, and a blow with damage (`Resolve` returns before the critical step for either).
 			// ABLE TO CRIT: a damage over time tick or a minion's blow never spends one, so play with no cap is
 			// unchanged. The first of a skill's hits to resolve spends it, so the others are rolled as usual.
-			// AN ECHO CERTAIN BY ITS OWN DELIVERY SPENDS NONE (2026-12-10).
+			// AN ECHO CERTAIN BY ITS OWN DELIVERY SPENDS NONE (2026-12-10), nor does a blow Vital Strikes made critical
+			// (2026-12-21): neither needed the charge.
 			if (Hit.bNextHitCriticalChargeHeld && Hit.bAbleToCriticallyStrike && !Hit.bCertainByItsDelivery
+				&& !Hit.bCriticalByARowOfTheAttack
 				&& !Resolved.bEvaded && Hit.Damage > 0.0f)
 			{
 				if (UCataclysmAbilitySystemComponent* Spending = Cast<UCataclysmAbilitySystemComponent>(
@@ -2355,7 +2365,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 								.GetInstigatorAbilitySystemComponent()),
 						Outcome.DealtToHealth + Outcome.AbsorbedByShield
 							+ Outcome.AbsorbedByMana + Outcome.AbsorbedByTemporary,
-						LeechTags);
+						LeechTags,
+						// AND WHAT A HIT DEALT PAST THE LIFE THE ENEMY HAD LEFT, for Iron Will alone (the owner's Berserker
+						// tree edit, 2026-12-21). "Your hits": not a damage-over-time tick, nor an aura's pulse.
+						Hit.bIsDamageOverTime || Hit.bIsAnAurasPulse ? 0.0f : Outcome.Overkill);
 				}
 				// AND A MINION'S OR A THRALL'S BLOW PAYS ITS COMMANDER'S SHARED LEECH, the same figure (the Death trees'
 				// slice C6d2, 2026-11-25). OUTSIDE THE NO-LEECH CHECK ABOVE: every minion's blow carries that tag, so
