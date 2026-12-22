@@ -290,17 +290,17 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityBasicAttackPullTest,
 	};
 
 	Player.Take({});
-	Player.Hit(One, Swing);
+	Player.HitNamingItsTags(One, Swing);
 	SingularitySettle(World);
 	TestEqual(TEXT("control: without the node nobody is pulled"), SingularityMetresFrom(One, 10.0f), 0.0f, 0.02f);
 
 	Player.Take({{TEXT("Singularity_basic_spine_000"), 1, 0}});
-	Player.Hit(One, SingularityMelee);
+	Player.HitNamingItsTags(One, SingularityMelee);
 	SingularitySettle(World);
 	TestEqual(TEXT("control: nor by a hit of a skill"), SingularityMetresFrom(One, 10.0f), 0.0f, 0.02f);
 
-	Player.Hit(One, Swing);
-	Player.Hit(Boss, Swing);
+	Player.HitNamingItsTags(One, Swing);
+	Player.HitNamingItsTags(Boss, Swing);
 	SingularitySettle(World);
 	TestEqual(TEXT("**the basic attack pulls the enemy it hits 1 metre**"), SingularityMetresFrom(One, 9.0f), 0.0f, 0.02f);
 	TestEqual(TEXT("**and a Boss it hits too**"), SingularityMetresFrom(Boss, 0.0f, 9.0f), 0.0f, 0.02f);
@@ -308,20 +308,20 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityBasicAttackPullTest,
 	TestEqual(TEXT("**each paid 2 Fervour, and the hit on the Boss 1**"), Player.Fervour(), 5.0f, 0.001f);
 
 	CataclysmTestWorld::RunClock(World, 1.5f);
-	Player.Hit(One, Swing);
+	Player.HitNamingItsTags(One, Swing);
 	SingularitySettle(World);
 	TestEqual(TEXT("**a hit 1.6 seconds later pulls nobody**"), SingularityMetresFrom(One, 9.0f), 0.0f, 0.02f);
 	ACataclysmEnemyCharacter* Another = SingularityCreatureAt(World, -10.0f, 0.0f);
-	Player.Hit(Another, Shot);
+	Player.HitNamingItsTags(Another, Shot);
 	SingularitySettle(World);
 	TestEqual(TEXT("**but another enemy has its own 2 seconds, and a shot pulls too**"), SingularityMetresFrom(Another, -9.0f),
 			  0.0f, 0.02f);
 
 	// OUTSIDE THE HALVING, both ways: three pulls of a metre inside 5 seconds are 3 metres, and a push after them is whole.
 	CataclysmTestWorld::RunClock(World, 0.5f);
-	Player.Hit(One, Swing);
+	Player.HitNamingItsTags(One, Swing);
 	CataclysmTestWorld::RunClock(World, 2.1f);
-	Player.Hit(One, Swing);
+	Player.HitNamingItsTags(One, Swing);
 	SingularitySettle(World);
 	TestEqual(TEXT("**earlier pulls do not shorten it**"), SingularityMetresFrom(One, 7.0f), 0.0f, 0.03f);
 	FEffects::ApplyKnockbackFrom(Player.Character, One, FVector::ZeroVector, 100.0f);
@@ -331,7 +331,7 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityBasicAttackPullTest,
 	CataclysmTestWorld::RunClock(World, 6.0f);
 	Back();
 	Player.Take({{TEXT("Singularity_basic_spine_000"), 1, 0}, {TEXT("Singularity_capstone_100"), 1, 1}});
-	Player.Hit(One, Swing);
+	Player.HitNamingItsTags(One, Swing);
 	SingularitySettle(World);
 	TestEqual(TEXT("**with Inversion it pushes 1 metre away**"), SingularityMetresFrom(One, 11.0f), 0.0f, 0.02f);
 
@@ -341,8 +341,8 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityBasicAttackPullTest,
 	One->SetActorLocation(SingularityAtMetres(4.0f, 0.0f));
 	Boss->SetActorLocation(SingularityAtMetres(4.0f, 4.0f));
 	Player.Take({{TEXT("Singularity_basic_spine_000"), 1, 0}, {TEXT("Singularity_capstone_25"), 1, 2}});
-	Player.Hit(One, Swing);
-	Player.Hit(Boss, Swing);
+	Player.HitNamingItsTags(One, Swing);
+	Player.HitNamingItsTags(Boss, Swing);
 	SingularitySettle(World);
 	TestEqual(TEXT("**with Heaviest Body it goes toward the Boss**"), SingularityMetresFrom(One, 4.0f, 1.0f), 0.0f, 0.02f);
 	TestEqual(TEXT("**which stays**"), SingularityMetresFrom(Boss, 4.0f, 4.0f), 0.0f, 0.02f);

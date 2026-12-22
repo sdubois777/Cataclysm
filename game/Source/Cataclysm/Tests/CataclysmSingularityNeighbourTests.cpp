@@ -177,7 +177,8 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityCrowdOfOneTest,
 	const auto DealtWith = [&Player, Lone](const TArray<FSingularityPick>& Picks)
 	{
 		Player.Take(Picks);
-		Player.KeepOnlyConditionalRowsOf({FName(TEXT("attack_damage")), FName(TEXT("spell_damage"))}, /*Base=*/100.0f);
+		Player.KeepOnlyConditionalRowsOf({FName(TEXT("attack_damage")), FName(TEXT("spell_damage"))}, /*Base=*/100.0f,
+										 /*KeptWhole=*/{FName(TEXT("lone_enemy_counts_as_a_crowd"))});
 		return Player.Hit(Lone, SingularityMelee).DealtToHealth;
 	};
 	const float Plain = DealtWith({});

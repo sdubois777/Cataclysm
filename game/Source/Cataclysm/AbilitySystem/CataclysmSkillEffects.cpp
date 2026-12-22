@@ -5625,7 +5625,12 @@ bool UCataclysmSkillEffects::ApplyPullFrom(AActor* Instigator, AActor* Target,
 	{
 		EndsAgainst = Instigator;
 	}
-	const float FullCm = FMath::Min(Move, FMath::Max(0.0f, Gap - CataclysmSkillEffectsTouchingCm(EndsAgainst, Target)));
+	// THE BODY THAT STOPPED IT SAYS SO, because a sweep ends a little before it: more than
+	// the one centimetre `StoppedShortToleranceCm` allows, on a pull of 4 metres (measured 2026-12-22).
+	const bool bReachedIt = EndsAgainst && Moved.StoppedBy.Get() == EndsAgainst;
+	const float FullCm = bReachedIt
+		? Moved.WentCm
+		: FMath::Min(Move, FMath::Max(0.0f, Gap - CataclysmSkillEffectsTouchingCm(EndsAgainst, Target)));
 
 	// AND A PULL THAT LANDED LEAVES THE TARGET STAGGERED, the second of the
 	// three verbs the owner named. A drag is this function applied after the
