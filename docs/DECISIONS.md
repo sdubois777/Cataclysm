@@ -34,6 +34,8 @@ Answers 1, 3, 4 and 6 are about the later stages.
 - **A Python check reads every function that moves somebody** and fails for one that neither tells of the move nor stands in its list
   with a reason (`tools/tests/test_every_move_of_an_enemy_is_noted.py`). **A skill that leaves an enemy out of its pull because it is
   near enough already has to call `UCataclysmSkillEffects::NoteEnemyAlreadyThere`.**
+- **Ysolde the Starless, the Corrupted Stalker on the Singularity's stats, has no point in this tree**, as Morwen has none in the
+  Shadow's. The entry of 2026-12-21 on those two says that the Singularity has no tree yet; from this change on it has one.
 
 | Node | Rows |
 |---|---|
