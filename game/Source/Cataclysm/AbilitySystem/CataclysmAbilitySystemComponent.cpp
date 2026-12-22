@@ -8344,6 +8344,45 @@ void UCataclysmAbilitySystemComponent::ReflectBloodForBlood(float Taken, AActor*
 	UCataclysmSkillEffects::ApplyDirectDamage(Self, Attacker, Taken * Percent / 100.0f, Reflected);
 }
 
+void UCataclysmAbilitySystemComponent::HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
+															const FGameplayTagContainer* EventTags)
+{
+	const UWorld* World = GetWorld();
+	if (!World || !Target || Share <= 0.0f)
+	{
+		return;
+	}
+	FPendingEcho Echo;
+	Echo.Target = const_cast<AActor*>(Target);
+	Echo.DueAtSeconds = World->GetTimeSeconds() + FMath::Max(0.0f, AfterSeconds);
+	Echo.SentShare = Share;
+	Echo.bCritical = HitBeingAnnouncedCritical == 1;
+	Echo.CritMultiplier = Echo.bCritical ? HitBeingAnnouncedCritMultiplier : 0.0f;
+	if (EventTags)
+	{
+		Echo.Tags = *EventTags;
+	}
+	PendingEchoes.Add(Echo);
+}
+
+void UCataclysmAbilitySystemComponent::RepeatThisHitLater(const AActor* Target, const FGameplayTagContainer* EventTags)
+{
+	if (bStrikingAnEcho)
+	{
+		return;
+	}
+	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
+	{
+		const UCataclysmSkillTemplate* Running =
+			Spec.IsActive() ? Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Running && Running->Shape() == ECataclysmSkillShape::SelfBuff && Running->Params.HitsAgainPercent > 0.0f)
+		{
+			HoldAnEchoOfThisHit(Target, HitBeingAnnouncedSent * Running->Params.HitsAgainPercent / 100.0f,
+								Running->Params.HitsAgainAfterSeconds, EventTags);
+		}
+	}
+}
+
 void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 {
 	const UWorld* World = GetWorld();
@@ -11970,17 +12009,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				NoteTriggerFired(Action);
-				FPendingEcho Echo;
-				Echo.Target = const_cast<AActor*>(EventTarget);
-				Echo.DueAtSeconds = World->GetTimeSeconds() + FMath::Max(0.0f, Action.EventValue);
-				Echo.SentShare = Share;
-				Echo.bCritical = HitBeingAnnouncedCritical == 1;
-				Echo.CritMultiplier = Echo.bCritical ? HitBeingAnnouncedCritMultiplier : 0.0f;
-				if (EventTags)
-				{
-					Echo.Tags = *EventTags;
-				}
-				PendingEchoes.Add(Echo);
+				HoldAnEchoOfThisHit(EventTarget, Share, Action.EventValue, EventTags);
 			}
 			continue;
 		}

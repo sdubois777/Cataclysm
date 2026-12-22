@@ -76,6 +76,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 // For a thrall's Compel strike, ordered as a rule's. Issue #783.
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmFloorSourceCharacter.h"
 // For which enemy in Sundering Arc is heavily armoured (WAR-GAX-H-6, 2026-12-21).
 #include "Dungeon/CataclysmEnemyStrength.h"
 // Which floor the run is on, for a wound that must not burst on the next one (2026-12-21).
@@ -11108,7 +11109,12 @@ bool UCataclysmMovementSkill::ChooseTradePartner(AActor* Self, AActor*& OutPartn
 		return false;
 	}
 
-	for (AActor* Partner : UCataclysmCommand::ThingsCommandedInSightOf(Self, ScaledRangeCm()))
+	// AN ENEMY FOR A ROW STATING `SwapsWithEnemy=1` (the Void Dagger's Trade Places, 2026-12-22): "the enemy you point
+	// at".
+	const TArray<AActor*> Partners = Params.bSwapsWithEnemy
+		? EnemiesNearestTheAim(Self, /*bToBeMoved=*/true)
+		: UCataclysmCommand::ThingsCommandedInSightOf(Self, ScaledRangeCm());
+	for (AActor* Partner : Partners)
 	{
 		if (FitInEachOthersPlaces(Self, Partner, OutSelfTo, OutPartnerTo))
 		{
@@ -11862,12 +11868,25 @@ void UCataclysmMovementSkill::ActivateAbility(
 		&& !ChooseTradePartner(Avatar(), TradePartner, TradeSelfTo, TradePartnerTo))
 	{
 		UE_LOG(LogCataclysm, Verbose,
-			TEXT("'%s' commands nothing it can see within %.0fcm that fits in its place, so there was nothing "
+			TEXT("'%s' has nothing it can see within %.0fcm that fits in its place, so there was nothing "
 				 "to trade places with and nothing was spent."),
 			*SkillName, ScaledRangeCm());
 
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
 		return;
+	}
+
+	// AND THE ENEMY TO STEP INTO IS CHOSEN BEFORE THE COST TOO (Under Its Skin, 2026-12-22): the nearest to the aim.
+	AActor* Host = nullptr;
+	if (Params.MovementMode == ECataclysmMovementMode::Inside)
+	{
+		const TArray<AActor*> Hosts = EnemiesNearestTheAim(Avatar(), /*bToBeMoved=*/false);
+		if (Hosts.IsEmpty())
+		{
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+			return;
+		}
+		Host = Hosts[0];
 	}
 
 	// A HELD CHAIN'S LATER RUSHES ARE THE SAME USE (DTH-FST-M-1, 2026-12-14): committed and paid once, at the press.
@@ -11903,6 +11922,13 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// be hit. You flicker between every enemy within 10 meters, striking each
 	// from behind as you arrive."
 	//
+	// A STAY INSIDE AN ENEMY LEAVES HERE TOO: its blows come when the character comes out (`ComeOut`).
+	if (Params.MovementMode == ECataclysmMovementMode::Inside)
+	{
+		StepInside(Host);
+		return;
+	}
+
 	// EVERYTHING BELOW THIS ASSUMES ONE DEPARTURE AND ONE ARRIVAL -- one search,
 	// one `SetActorLocation`, one patch of ground -- and a repeat is none of
 	// those things. Threading it through the same body would mean a condition on
@@ -12235,6 +12261,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 		// A TRADE IS AN INSTANT RELOCATION FOR BOTH OF THEM, so neither's walked ground counts it. Issue #2388.
 		UCataclysmMovement::NoteRelocatedInstantly(TradePartner, PartnerWas);
+		if (ACataclysmEnemyCharacter* Creature =
+				Params.bSwapsWithEnemy ? Cast<ACataclysmEnemyCharacter>(TradePartner) : nullptr)
+		{
+			Creature->NoteDisplaced();
+		}
 
 		SwappedWith = TradePartner;
 	}
@@ -12365,6 +12396,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 		if (SwappedTarget)
 		{
 			Targets = {SwappedTarget};
+		}
+		// AND SO DOES A TRADE WITH AN ENEMY (Trade Places, 2026-12-22): "it is hit".
+		else if (Params.bSwapsWithEnemy && TradePartner)
+		{
+			Targets = {TradePartner};
 		}
 
 		// A VAULT STRIKES THE ENEMY IT WENT OVER, whether or not the landing circle reaches it (DTH-SPR-M-4,
@@ -13283,7 +13319,7 @@ bool UCataclysmMovementSkill::IsSinking(const AActor* Who)
 		const UCataclysmMovementSkill* Running = Spec.IsActive()
 			? Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance())
 			: nullptr;
-		if (Running && Running->IsSunk())
+		if (Running && (Running->IsSunk() || Running->IsInside()))
 		{
 			return true;
 		}
@@ -13305,22 +13341,226 @@ void UCataclysmMovementSkill::BeginTheSink()
 
 	// NOTHING CAN TOUCH IT, for at most the row's seconds: untargetable stops every blow (`ApplyHit`) and leaves what
 	// already burns burning (Q16). Taken back at the burst, since the sentence's "up to" ends when the key is let go.
-	// ONE LOOSE TAG OF ITS OWN, ruled by the coordinating session 2026-12-13: the burst takes back only what the sink
-	// added, so an untargetable from another source outlasts it. A timed effect cannot do that, because every timed
-	// untargetable on a character is merged into one effect. The timer below bounds it to the row's seconds.
-	if (UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(Self))
-	{
-		Mine->AddLooseGameplayTag(UCataclysmSkillEffects::UntargetableTag());
-		bSinkMadeUntargetable = true;
-	}
-
-	// HIDDEN WHILE SUNK (Q17): the placeholder for a body lowered into the ground, which the art can replace.
-	Self->SetActorHiddenInGame(true);
+	// The timer below bounds it to the row's seconds. HIDDEN WHILE SUNK (Q17): the placeholder for a body lowered into
+	// the ground, which the art can replace.
+	HideUntouchable();
 
 	World->GetTimerManager().SetTimer(SinkTimer, this, &UCataclysmMovementSkill::BurstFromTheSink, Seconds,
 									  /*bLoop=*/false);
 	UE_LOG(LogCataclysm, Log, TEXT("'%s' sank %s into the ground for up to %.1f seconds."), *SkillName,
 		   *GetNameSafe(Self), Seconds);
+}
+
+void UCataclysmMovementSkill::HideUntouchable()
+{
+	AActor* Self = Avatar();
+	if (!Self)
+	{
+		return;
+	}
+	// ONE LOOSE TAG OF ITS OWN, ruled by the coordinating session 2026-12-13: only what this added is taken back, so an
+	// untargetable from another source outlasts it. A timed effect cannot do that, because every timed untargetable on
+	// a character is merged into one effect.
+	if (UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(Self))
+	{
+		Mine->AddLooseGameplayTag(UCataclysmSkillEffects::UntargetableTag());
+		bSinkMadeUntargetable = true;
+	}
+	Self->SetActorHiddenInGame(true);
+}
+
+TArray<AActor*> UCataclysmMovementSkill::EnemiesNearestTheAim(AActor* Self, bool bToBeMoved) const
+{
+	if (!Self)
+	{
+		return TArray<AActor*>();
+	}
+	TArray<AActor*> Found =
+		UCataclysmTargeting::FindEnemiesInSphere(Self->GetWorld(), Self, Self->GetActorLocation(), ScaledRangeCm());
+	Found.RemoveAll([Self, bToBeMoved](const AActor* Enemy)
+	{
+		const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Enemy);
+		return UCataclysmSkillEffects::IsUntargetable(Enemy) || Enemy->IsA<ACataclysmFloorSourceCharacter>()
+			|| (bToBeMoved && (!CanBeRelocatedByARow(Enemy) || (Body && Body->NothingMovesIt())))
+			|| !UCataclysmMovement::CanSee(Self, Enemy);
+	});
+	// THE BODY NEAREST THE AIM, as Shadow Step measures it, but however far from it: these skills go to an enemy or are
+	// refused, so a press beside one goes to it.
+	const FVector Aim = AimPoint();
+	const auto FromAim = [&Aim](const AActor& Enemy)
+	{
+		return FVector::Dist2D(Aim, Enemy.GetActorLocation()) - UCataclysmTargeting::BodyRadiusOf(&Enemy);
+	};
+	Found.StableSort([&FromAim](const AActor& A, const AActor& B) { return FromAim(A) < FromAim(B); });
+	return Found;
+}
+
+bool UCataclysmMovementSkill::HasNoEnemyToGoTo(AActor* Self, const FCataclysmSkillShapeParams& Now) const
+{
+	const bool bTrades = Now.MovementMode == ECataclysmMovementMode::Swap && Now.bSwapsWithEnemy;
+	return (bTrades || Now.MovementMode == ECataclysmMovementMode::Inside)
+		&& EnemiesNearestTheAim(Self, /*bToBeMoved=*/bTrades).IsEmpty();
+}
+
+void UCataclysmMovementSkill::StepInside(AActor* Host)
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Self || !World || !IsValid(Host))
+	{
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, true);
+		return;
+	}
+	bInside = true;
+	HostOfTheStay = Host;
+	HostStoodAt = Host->GetActorLocation();
+	WentInFrom = Self->GetActorLocation();
+	WentInAtSeconds = World->GetTimeSeconds();
+	HostPercentDealt = 0.0f;
+	HideUntouchable();
+
+	// OTHER BODIES PASS THROUGH ITS OWN, so the enemy it is inside still walks. IT IS STILL FOUND, because a search
+	// asks what a body is and not what it blocks: that is why the others still come for it.
+	if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Self->GetRootComponent()))
+	{
+		BodyMetPawnsWith = Body->GetCollisionResponseToChannel(ECC_Pawn);
+		Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' took %s inside %s for up to %.1f seconds."), *SkillName, *GetNameSafe(Self),
+		   *GetNameSafe(Host), Params.Duration);
+	FollowTheHost();
+
+	if (bFreeRepeat)
+	{
+		ComeOut();
+		return;
+	}
+	World->GetTimerManager().SetTimer(StayTimer, this, &UCataclysmMovementSkill::ComeOut, Params.Duration,
+									  /*bLoop=*/false);
+	World->GetTimerManager().SetTimer(FollowTimer, this, &UCataclysmMovementSkill::FollowTheHost, FollowEverySeconds,
+									  /*bLoop=*/true);
+}
+
+void UCataclysmMovementSkill::FollowTheHost()
+{
+	AActor* Self = Avatar();
+	AActor* Host = HostOfTheStay.Get();
+	if (!bInside || !Self)
+	{
+		return;
+	}
+	if (!IsValid(Host) || UCataclysmSkillEffects::IsDead(Host))
+	{
+		ComeOut();
+		return;
+	}
+	HostStoodAt = Host->GetActorLocation();
+
+	// ITS FEET WHERE THE ENEMY'S ARE, as a trade puts them (`FitInEachOthersPlaces`). NOT GROUND THE CHARACTER WALKED.
+	const UPrimitiveComponent* SelfBody = Cast<UPrimitiveComponent>(Self->GetRootComponent());
+	const UPrimitiveComponent* HostBody = Cast<UPrimitiveComponent>(Host->GetRootComponent());
+	const double SelfHalf = SelfBody ? SelfBody->GetCollisionShape().GetExtent().Z : 0.0;
+	const double HostHalf = HostBody ? HostBody->GetCollisionShape().GetExtent().Z : 0.0;
+	const FVector Was = Self->GetActorLocation();
+	const FVector To(HostStoodAt.X, HostStoodAt.Y, HostStoodAt.Z - HostHalf + SelfHalf);
+	if (const ACharacter* Character = Cast<ACharacter>(Self); Character && Character->GetCharacterMovement())
+	{
+		Character->GetCharacterMovement()->StopMovementImmediately();
+	}
+	if (!Was.Equals(To, 0.1))
+	{
+		Self->SetActorLocation(To, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+		UCataclysmMovement::NoteRelocatedInstantly(Self, Was);
+	}
+}
+
+void UCataclysmMovementSkill::LeaveTheHost()
+{
+	if (!bInside)
+	{
+		return;
+	}
+	bInside = false;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(StayTimer);
+		World->GetTimerManager().ClearTimer(FollowTimer);
+	}
+	AActor* Self = Avatar();
+	if (Self)
+	{
+		if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Self->GetRootComponent()))
+		{
+			Body->SetCollisionResponseToChannel(ECC_Pawn, BodyMetPawnsWith);
+		}
+		// "OUT THROUGH ITS BACK". WITH NO ROOM BEHIND IT OR BESIDE IT, back toward where the character went in, until
+		// it stands in nobody.
+		const FVector Was = Self->GetActorLocation();
+		if (const AActor* Host = HostOfTheStay.Get(); IsValid(Host))
+		{
+			UCataclysmMovement::PlaceBehind(Self, Host);
+		}
+		UCataclysmMovement::StepOutOfEnemies(Self, WentInFrom);
+		UCataclysmMovement::NoteRelocatedInstantly(Self, Was);
+		ArrivedAt = Self->GetActorLocation();
+	}
+	RiseFromTheSink();
+}
+
+void UCataclysmMovementSkill::ComeOut()
+{
+	const UWorld* World = GetWorld();
+	if (!bInside || !IsActive() || !World)
+	{
+		return;
+	}
+	AActor* Host = HostOfTheStay.Get();
+	const float Held = bFreeRepeat ? 0.0f : static_cast<float>(World->GetTimeSeconds() - WentInAtSeconds);
+	const float ShareHeld = FMath::Clamp(Held / FMath::Max(Params.Duration, UE_KINDA_SMALL_NUMBER), 0.0f, 1.0f);
+	const float Percent = FMath::Lerp(Params.MinDamagePercent, Params.MaxDamagePercent, ShareHeld);
+	LeaveTheHost();
+
+	// ROUND THE ENEMY IT WAS INSIDE, where the others have crowded, and not round where the character now stands. ONE
+	// ATTACK, whose blow on that enemy has its own figure, as a vault's has.
+	TArray<AActor*> Others = UCataclysmTargeting::FindEnemiesInSphere(World, Avatar(), HostStoodAt, ScaledRadiusCm());
+	Others.Remove(Host);
+	const bool bHostLives = IsValid(Host) && !UCataclysmSkillEffects::IsDead(Host);
+	TArray<AActor*> Everyone = Others;
+	if (bHostLives)
+	{
+		Everyone.Insert(Host, 0);
+	}
+	EnemiesHit = Everyone.Num();
+	const bool bBegan = BeginAttackOn(Everyone);
+	if (bHostLives)
+	{
+		// ALWAYS FROM BEHIND, whichever way it turned and wherever there was room to come out. THIS BLOW ALONE.
+		TGuardValue<bool> FromBehind(Params.bRearHits, true);
+		HostPercentDealt = Percent;
+		HitTargets({Host}, Percent);
+	}
+	HitScaled(Others, TArray<AActor*>());
+	if (bBegan)
+	{
+		EndAttack();
+	}
+	LayTheRowsEffectsOn(Everyone);
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' brought %s out of %s after %.2f seconds: %.0f%% to it, and %d others struck."),
+		   *SkillName, *GetNameSafe(Avatar()), *GetNameSafe(Host), Held, HostPercentDealt, Others.Num());
+	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+}
+
+void UCataclysmMovementSkill::ApplyCooldown(const FGameplayAbilitySpecHandle Handle,
+											const FGameplayAbilityActorInfo* ActorInfo,
+											const FGameplayAbilityActivationInfo ActivationInfo) const
+{
+	// "20 s FROM THE MOMENT YOU COME OUT" (Under Its Skin): put off here, at the commit, and started by `EndAbility`.
+	if (!bStartingTheCooldownAtTheEnd && Params.MovementMode == ECataclysmMovementMode::Inside)
+	{
+		bCooldownWaitsForTheEnd = true;
+		return;
+	}
+	Super::ApplyCooldown(Handle, ActorInfo, ActivationInfo);
 }
 
 void UCataclysmMovementSkill::InputReleased(const FGameplayAbilitySpecHandle Handle,
@@ -13331,6 +13571,11 @@ void UCataclysmMovementSkill::InputReleased(const FGameplayAbilitySpecHandle Han
 	if (bSunk)
 	{
 		BurstFromTheSink();
+	}
+	if (bInside)
+	{
+		ComeOut();
+		return;
 	}
 	// A LEAP'S RETURN WINDOW COUNTS ONLY A PRESS MADE AFTER THIS. See `InputPressed`.
 	if (bMayReturn)
@@ -14351,6 +14596,18 @@ void UCataclysmMovementSkill::EndAbility(
 		RiseFromTheSink();
 	}
 	bBurstingFromTheSink = false;
+
+	// AND A STAY INSIDE AN ENEMY CUT SHORT COMES OUT WITHOUT A BLOW; and its cooldown, put off by `ApplyCooldown`,
+	// starts however it ended, before the base ends the use, as a held rack's does.
+	LeaveTheHost();
+	HostOfTheStay.Reset();
+	if (bCooldownWaitsForTheEnd)
+	{
+		bCooldownWaitsForTheEnd = false;
+		bStartingTheCooldownAtTheEnd = true;
+		ApplyCooldown(Handle, ActorInfo, ActivationInfo);
+		bStartingTheCooldownAtTheEnd = false;
+	}
 
 	// A USE THAT WAS PAID FOR HAS ENDED, which Arrival's clock counts from (the Death trees' slice C6b2, 2026-11-25).
 	// A move cut short counts as well: it has ended. ONLY FOR A SKILL MADE FOR THE MOVEMENT SLOT, the slot the use's

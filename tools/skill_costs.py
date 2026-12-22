@@ -110,7 +110,9 @@ TRAP_FIGURES: dict[str, tuple[int, float]] = {
 #: reaches as many enemies at once. MANY ARMS ALONE (`Void_Whip_Ultimate`), the first row written under that ruling. The
 #: older Ultimates it changes join this set together with their new damage; until then each of their strikes counts, as
 #: for every other row.
-PRICED_AS_ONE_HIT = frozenset({"Many Arms"})
+#: AND UNDER ITS SKIN (`Void_Dagger_Ultimate`), 2026-12-22, which strikes once with two figures: the owner's sentence says
+#: 150 mana and 20 seconds, and that is this rule's answer for its 6 m.
+PRICED_AS_ONE_HIT = frozenset({"Many Arms", "Under Its Skin"})
 
 #: The shapes that place or grant something rather than hit, which count one hit only when the row states a damage
 #: percent of its own.

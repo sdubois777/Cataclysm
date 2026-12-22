@@ -5556,6 +5556,15 @@ public:
 	}
 
 	/**
+	 * HOLLOW EDGE (the Void Dagger, 2026-12-22): "every hit you land lands on the same enemy again a moment later, for
+	 * part of its damage". While a self buff stating `HitsAgainPercent` and `HitsAgainAfter` runs, the hit being
+	 * announced is held to be struck again as `echo_hit_later`'s is (`StrikeDueEchoes`): the same critical strike, no
+	 * ailment, no leech, and never repeated itself, since an echo's hit is not announced. A hit made while the buff
+	 * runs comes again after it has ended. Called by `ACataclysmPlayerCharacter::OnSomethingWasHit` beside `hit_dealt`.
+	 */
+	void RepeatThisHitLater(const AActor* Target, const FGameplayTagContainer* EventTags);
+
+	/**
 	 * Whether the attack in hand began at a full Fervour pool, for the condition `attack_at_full_fervour`. The War trees'
 	 * slice E1 (2026-11-27). Set by `UCataclysmSkillTemplate::BeginAttackOn` before anything that attack spends, and
 	 * cleared by `EndAttack`.
@@ -8467,6 +8476,10 @@ protected:
 	};
 	TArray<FPendingEcho> PendingEchoes;
 	bool bStrikingAnEcho = false;
+
+	/** Record the hit being announced to land again after `AfterSeconds` for `Share` of what a hit sends. */
+	void HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
+							 const FGameplayTagContainer* EventTags);
 
 	/** Strike every echo whose time has come; drop those whose target is gone or dead. Run by `StepTimedGrants`. */
 	void StrikeDueEchoes();

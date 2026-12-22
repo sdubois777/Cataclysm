@@ -30,8 +30,15 @@ The ten of the Wand and the Whip, the same evening, brought four:
 - `PullsToFarthest=1` on a Strike: the row's Pull draws toward the farthest enemy the swing hit (Crack Together).
 - `TakesEnemiesAlong=1` on a blink: the enemies beside the point it left come along (Dragged Under).
 
+The five of the Dagger, 2026-12-22, brought three and a movement mode:
+
+- `HitsAgainPercent=<percent>` and `HitsAgainAfter=<seconds>` on a self buff, together: each hit its holder lands comes
+  again on the same enemy (Hollow Edge).
+- `SwapsWithEnemy=1` on a swap: its other half is the enemy nearest the aim (Trade Places).
+- `Mode=Inside`: into an enemy's body for as long as the key is held, then out through its back (Under Its Skin).
+
 EACH KEY IS SHOWN BOTH WAYS, accepted and refused. What each does in play is the Unreal groups `Cataclysm.VoidSkillCode`,
-`Cataclysm.VoidFistAndSpear` and `Cataclysm.VoidWandWhipDagger`.
+`Cataclysm.VoidFistAndSpear`, `Cataclysm.VoidWandWhipDagger` and `Cataclysm.VoidDagger`.
 """
 
 from __future__ import annotations
@@ -90,6 +97,13 @@ DRAGGED_UNDER = "Mode=Blink; Range=12; Radius=3; TakesEnemiesAlong=1"
 WAND_AND_WHIP_CELLS = {"Silence": SILENCE, "Step Between": STEP_BETWEEN, "Dread Whisper": DREAD_WHISPER,
                        "Crack Together": CRACK_TOGETHER, "Dragged Under": DRAGGED_UNDER}
 
+HOLLOW_EDGE = "Duration=8; HitsAgainPercent=30; HitsAgainAfter=1.5"
+TRADE_PLACES = "Mode=Swap; Range=12; SwapsWithEnemy=1; Ailment=VoidSplinter"
+UNDER_ITS_SKIN = "Mode=Inside; Range=10; Radius=6; Duration=2; MinDamagePercent=400; MaxDamagePercent=900"
+
+#: The three cells of the Dagger that needed code.
+DAGGER_CELLS = {"Hollow Edge": HOLLOW_EDGE, "Trade Places": TRADE_PLACES, "Under Its Skin": UNDER_ITS_SKIN}
+
 #: The keys these changes added, and the shapes allowed to state each. None for a rider, which every shape may state.
 NEW_KEYS = {
     "PullsToLandingPoint": {"Projectile"},
@@ -103,6 +117,9 @@ NEW_KEYS = {
     "FearSeconds": {"Debuff"},
     "PullsToFarthest": {"Strike"},
     "TakesEnemiesAlong": {"Movement"},
+    "HitsAgainPercent": {"SelfBuff"},
+    "HitsAgainAfter": {"SelfBuff"},
+    "SwapsWithEnemy": {"Movement"},
 }
 
 PULLED = "Range=14; Radius=10; Speed=0; ForcedMovement=Pull"
@@ -114,6 +131,9 @@ SHOT = "Range=14; Radius=1; Speed=2600"
 NEIGHBOURS_NEED = "PullsNeighboursWithin needs a ForcedMovement naming Pull, and EveryBlow=1 or a Speed above nought"
 FARTHEST_NEEDS = "PullsToFarthest needs a ForcedMovement naming Pull and more than one target"
 ALONG_NEEDS = "TakesEnemiesAlong needs Mode=Blink and a Radius above nought"
+AGAIN_NEEDS = "HitsAgainPercent and HitsAgainAfter are stated together"
+TRADE_NEEDS = "SwapsWithEnemy needs Mode=Swap and a Range above nought"
+INSIDE_NEEDS = "Mode=Inside needs a Range, a Radius, a Duration and a MinDamagePercent above nought"
 
 
 def parse(text: str, shape: str) -> dict[str, str]:
@@ -148,6 +168,10 @@ def refused(text: str, shape: str) -> str:
     (DREAD_WHISPER, "Debuff", "FearSeconds", "3"),
     (CRACK_TOGETHER, "Strike", "PullsToFarthest", "1"),
     (DRAGGED_UNDER, "Movement", "TakesEnemiesAlong", "1"),
+    (HOLLOW_EDGE, "SelfBuff", "HitsAgainPercent", "30"),
+    (HOLLOW_EDGE, "SelfBuff", "HitsAgainAfter", "1.5"),
+    (TRADE_PLACES, "Movement", "SwapsWithEnemy", "1"),
+    (UNDER_ITS_SKIN, "Movement", "Mode", "Inside"),
 ])
 def test_the_cells_the_rows_state_are_accepted(text, shape, key, value):
     assert parse(text, shape)[key] == value
@@ -162,8 +186,9 @@ def test_the_cells_here_and_in_the_unreal_tests_are_the_rows_own():
         assert "".join(re.findall(r'"([^"]*)"', typed)) == cell, name
 
 
-@pytest.mark.parametrize("cells", [FIST_AND_SPEAR_CELLS, WAND_AND_WHIP_CELLS], ids=["Fist and Spear", "Wand and Whip"])
-def test_the_five_cells_of_each_later_pair_of_weapons_here_are_the_rows_own(cells):
+@pytest.mark.parametrize("cells", [FIST_AND_SPEAR_CELLS, WAND_AND_WHIP_CELLS, DAGGER_CELLS],
+                         ids=["Fist and Spear", "Wand and Whip", "Dagger"])
+def test_the_cells_of_each_later_weapon_here_are_the_rows_own(cells):
     assert cells_of_the_table(cells) == cells
 
 
@@ -222,6 +247,20 @@ def test_the_five_cells_of_each_later_pair_of_weapons_here_are_the_rows_own(cell
     (f"{BLINK}; TakesEnemiesAlong=0", "Movement", "TakesEnemiesAlong=0 must be 1"),
     ("Mode=Leap; Range=10; Radius=5; TakesEnemiesAlong=1", "Movement", ALONG_NEEDS),
     ("Mode=Blink; Range=10; TakesEnemiesAlong=1", "Movement", ALONG_NEEDS),
+    # The Dagger's.
+    ("Duration=8; HitsAgainPercent=0; HitsAgainAfter=1.5", "SelfBuff", "HitsAgainPercent=0 must be above nought"),
+    ("Duration=8; HitsAgainPercent=30; HitsAgainAfter=0", "SelfBuff", "HitsAgainAfter=0 must be above nought"),
+    ("Duration=8; HitsAgainPercent=30", "SelfBuff", AGAIN_NEEDS),
+    ("Duration=8; HitsAgainAfter=1.5", "SelfBuff", AGAIN_NEEDS),
+    ("Mode=Swap; Range=12; SwapsWithEnemy=0", "Movement", "SwapsWithEnemy=0 must be 1"),
+    ("Mode=Blink; Range=12; SwapsWithEnemy=1", "Movement", TRADE_NEEDS),
+    ("Mode=Swap; SwapsWithEnemy=1", "Movement", TRADE_NEEDS),
+    ("Mode=Inside; Radius=6; Duration=2; MinDamagePercent=400; MaxDamagePercent=900", "Movement", INSIDE_NEEDS),
+    ("Mode=Inside; Range=10; Duration=2; MinDamagePercent=400; MaxDamagePercent=900", "Movement", INSIDE_NEEDS),
+    ("Mode=Inside; Range=10; Radius=6; MinDamagePercent=400; MaxDamagePercent=900", "Movement", INSIDE_NEEDS),
+    ("Mode=Inside; Range=10; Radius=6; Duration=2; MaxDamagePercent=900", "Movement", INSIDE_NEEDS),
+    ("Mode=Inside; Range=10; Radius=6; Duration=2; MinDamagePercent=400; MaxDamagePercent=300", "Movement",
+     INSIDE_NEEDS),
 ])
 def test_a_bad_value_or_a_missing_partner_is_refused_with_the_reason(text, shape, says):
     assert says in refused(text, shape)
@@ -236,7 +275,8 @@ def test_the_controls_of_the_refusals_are_accepted_without_the_new_keys():
                         ("Duration=8", "SelfBuff"), (f"{SHOT}; Pierce=99", "Projectile"),
                         ("Radius=4; Duration=3; Interval=0.5", "Strike"), (GROUND, "Projectile"),
                         (CURSE, "Debuff"), ("Radius=5; MaxTargets=1; ForcedMovement=Pull", "Strike"),
-                        ("Mode=Leap; Range=10; Radius=5", "Movement"), ("Mode=Blink; Range=10", "Movement")):
+                        ("Mode=Leap; Range=10; Radius=5", "Movement"), ("Mode=Blink; Range=10", "Movement"),
+                        ("Mode=Swap; Range=12", "Movement")):
         assert not NEW_KEYS.keys() & parse(text, shape).keys()
 
 
@@ -276,6 +316,8 @@ def test_the_cpp_reader_reads_each_key_in_the_second_half_and_refuses_what_the_g
                     "ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought",
                     "SilenceSeconds=%s must be above nought", "FearSeconds=%s must be above nought",
                     "PullsToFarthest=%s must be 1", "TakesEnemiesAlong=%s must be 1", FARTHEST_NEEDS, ALONG_NEEDS,
+                    "HitsAgainPercent=%s must be above nought", "HitsAgainAfter=%s must be above nought",
+                    "SwapsWithEnemy=%s must be 1", AGAIN_NEEDS, TRADE_NEEDS, INSIDE_NEEDS,
                     "StrikesAgainAfter repeats one blow",
                     "GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above nought"):
         assert refusal in source, f"{PARSER.name} no longer refuses with '{refusal}'"
@@ -286,6 +328,12 @@ def test_a_curse_that_frightens_is_priced_by_how_long_its_fear_lasts():
     area: 3 seconds and 3 x 3 x 1.5 = 13.5 mana, which rounds up."""
     price = sc.price("Dread Whisper", "Special", "Debuff", 150.0, DREAD_WHISPER, {"Special": 150.0})
     assert (price.rule, price.mana, price.cooldown) == ("debuff", 14, 3.0)
+
+
+def test_under_its_skin_costs_what_the_owners_sentence_says():
+    """150 mana and 20 seconds, from the rule for an Ultimate priced as one hit over its reach, and not from its 300%."""
+    price = sc.price("Under Its Skin", "Ultimate", "Movement", 300.0, UNDER_ITS_SKIN, {"Ultimate": 400.0})
+    assert (price.rule, price.mana, price.cooldown) == ("ultimate", 150, 20.0)
 
 
 def test_a_strike_that_lands_again_is_priced_as_two_blows():

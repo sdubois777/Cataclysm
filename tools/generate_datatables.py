@@ -1108,7 +1108,12 @@ SHAPE_PARAMS = {
                  # each blow its holder lands kills an enemy it leaves below
                  # this percent of its health, never a boss, as a Strike's own
                  # blows do (`check_void_skill_keys`).
-                 "KillsBelowPercent"},
+                 "KillsBelowPercent",
+                 # THE VOID DAGGER'S HOLLOW EDGE, 2026-12-22: while the buff
+                 # runs, each hit its holder lands is dealt to the same enemy
+                 # again `HitsAgainAfter` seconds later, at this share
+                 # (`check_void_skill_keys`).
+                 "HitsAgainPercent", "HitsAgainAfter"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -1166,7 +1171,11 @@ SHAPE_PARAMS = {
                  # takes the enemies within its Radius of the place it left
                  # along, and puts them round its user where it arrives
                  # (`check_void_skill_keys`).
-                 "TakesEnemiesAlong"},
+                 "TakesEnemiesAlong",
+                 # THE VOID DAGGER'S TRADE PLACES, 2026-12-22: a swap whose
+                 # other half is the enemy nearest the aim and not a minion
+                 # (`check_void_skill_keys`).
+                 "SwapsWithEnemy"},
     # Subjugate takes ONE enemy, which is what MaxTargets says everywhere else.
     #
     # `Taunts` JOINED ON 2026-11-24 WITH THE DEATH SKILLS, issue #2885: the
@@ -1253,7 +1262,12 @@ SHAPE_PARAMS = {
 #: what separates the Dagger's Echo from its Ashwalk. `Flicker` repeats,
 #: arriving at one enemy after another, and is the only movement that is also an
 #: ultimate.
-MOVEMENT_MODES = {"Leap", "Charge", "Blink", "Swap", "Recall", "Flicker"}
+#:
+#: `Inside` JOINED ON 2026-12-22 with the Void Dagger's Under Its Skin: into an
+#: enemy's body, where nothing can touch the caster, for as long as the key is
+#: held and at most the row's `Duration`, then out through its back
+#: (`check_void_skill_keys` says what such a row states).
+MOVEMENT_MODES = {"Leap", "Charge", "Blink", "Swap", "Recall", "Flicker", "Inside"}
 
 #: The two shapes a basic attack may take. `docs/Cataclysm_GDD_v2.md` says the
 #: basic attack is the weapon's own swing -- a Strike for a melee weapon, a
@@ -1552,6 +1566,14 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
     `TakesEnemiesAlong` (Dragged Under) is a switch written 1 on a blink with a
     `Radius` above nought: that is how near an enemy must stand to be taken.
 
+    AND THREE WITH THE DAGGER, 2026-12-22. `HitsAgainPercent` and
+    `HitsAgainAfter` (Hollow Edge) are above nought and stated together.
+    `SwapsWithEnemy` (Trade Places) is a switch written 1 on a swap with a
+    `Range` above nought. And `Mode=Inside` (Under Its Skin) states a `Range`, a
+    `Radius`, a `Duration` and a `MinDamagePercent` above nought, and a
+    `MaxDamagePercent` no lower: what the enemy it was inside takes, from the
+    least to the most, over the seconds the key is held.
+
     The engine's `UCataclysmSkillShapes::ParseParams` refuses the same rows, a
     self buff's `KillsBelowPercent` excepted, which it cannot tell from a
     strike's; which shapes may state each key is `SHAPE_PARAMS` and
@@ -1562,10 +1584,12 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
 
     pulls = "Pull" in [each.strip() for each in params.get("ForcedMovement", "").split(",")]
 
-    for key in ("PullsToLandingPoint", "PullsAtDelayStart", "PullsToStart", "PullsToFarthest", "TakesEnemiesAlong"):
+    for key in ("PullsToLandingPoint", "PullsAtDelayStart", "PullsToStart", "PullsToFarthest", "TakesEnemiesAlong",
+                "SwapsWithEnemy"):
         if key in params and number(key) != 1.0:
             raise DataError(f"{where}: {key}={params[key]} must be 1")
-    for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed", "SilenceSeconds", "FearSeconds"):
+    for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed", "SilenceSeconds", "FearSeconds",
+                "HitsAgainPercent", "HitsAgainAfter"):
         if key in params and number(key) <= 0.0:
             raise DataError(f"{where}: {key}={params[key]} must be above nought")
 
@@ -1608,6 +1632,17 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
     if "TakesEnemiesAlong" in params and not (params.get("Mode") == "Blink" and number("Radius") > 0.0):
         raise DataError(f"{where}: TakesEnemiesAlong needs Mode=Blink and a Radius above nought, or nobody is near enough "
                         f"to be taken")
+    if ("HitsAgainPercent" in params) != ("HitsAgainAfter" in params):
+        raise DataError(f"{where}: HitsAgainPercent and HitsAgainAfter are stated together: a share of each hit and when "
+                        f"it comes again")
+    if "SwapsWithEnemy" in params and not (params.get("Mode") == "Swap" and number("Range") > 0.0):
+        raise DataError(f"{where}: SwapsWithEnemy needs Mode=Swap and a Range above nought, or there is no enemy to "
+                        f"change places with")
+    if params.get("Mode") == "Inside" and (
+            any(number(key) <= 0.0 for key in ("Range", "Radius", "Duration", "MinDamagePercent"))
+            or number("MaxDamagePercent") < number("MinDamagePercent")):
+        raise DataError(f"{where}: Mode=Inside needs a Range, a Radius, a Duration and a MinDamagePercent above nought, "
+                        f"and a MaxDamagePercent no lower than that")
 
 
 def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:
@@ -22461,6 +22496,10 @@ def shape_searches_with_the_radius(shape: str, params: dict[str, str]) -> bool:
         # `DepartureTrapNeedsEnemyWithin`, and a radius would add a blow at
         # both ends that the sentence does not give it (a judgement).
         if params.get("Mode") == "Blink" and "DepartureTrapNeedsEnemyWithin" in params:
+            return False
+        # A TRADE WITH AN ENEMY STRIKES THAT ENEMY ALONE: the Void Dagger's
+        # Trade Places, 2026-12-22, "it is hit".
+        if "SwapsWithEnemy" in params:
             return False
         return params.get("Mode") != "Flicker"
     return False

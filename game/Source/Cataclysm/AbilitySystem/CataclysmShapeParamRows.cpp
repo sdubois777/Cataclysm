@@ -75,7 +75,7 @@ namespace CataclysmShapeParamRows
 
 	bool ModeFromWord(const FString& Word, ECataclysmMovementMode& Out)
 	{
-		// SWAP IS NOT HERE: it is not built and runs as a Leap (`ECataclysmMovementMode::Swap`), so no row may set it.
+		// SWAP AND INSIDE ARE NOT HERE: each needs figures or a creature that a skill of another mode does not state.
 		static const TPair<const TCHAR*, ECataclysmMovementMode> Modes[] = {
 			{TEXT("Leap"), ECataclysmMovementMode::Leap},
 			{TEXT("Charge"), ECataclysmMovementMode::Charge},

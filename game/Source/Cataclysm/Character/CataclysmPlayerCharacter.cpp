@@ -1441,6 +1441,9 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 		bAFollowersBlow ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Notice.DealtBy))
 						: Acting;
 	const bool bFirstOfTheAttack = !Notice.bRetaliation && WhoseAttack && WhoseAttack->TakeAttacksFirstHit();
+	// AND THE HIT AGAIN LATER, WHILE A BUFF SAYS SO: the Void Dagger's Hollow Edge, 2026-12-22. Before the rows act, so
+	// it is this hit's figures that are held and not those of a blow a row deals.
+	Acting->RepeatThisHitLater(Notice.Target, EventTags);
 	Acting->ActOnEvent(FName(TEXT("hit_dealt")), EventTags,
 					   /*EventAmount=*/Notice.DealtToHealth, /*bLanded=*/true,
 					   Notice.Target);
