@@ -491,8 +491,9 @@ by `git add` with no error and no warning. Guarded by
   `Cataclysm.EnterDungeon <id>` still walks any of them from the console.
 
   **`Cataclysm.OpenDungeon` walks a dungeon of one Cataclysm at any difficulty
-  tier**, for playing a Cataclysm that no run can draw yet, as the Void:
-  `Cataclysm.OpenDungeon void 1 yes`. It begins a fresh run that faces only that
+  tier**, for playing one that is still being built, as the Void, which no run
+  below difficulty tier 4 meets yet: `Cataclysm.OpenDungeon void 1 yes`. It begins
+  a fresh run that faces only that
   Cataclysm and then does what a Walk button does, in the capital or in a dungeon
   level: it walks the shallowest ordinary dungeon, never a boss's. **It throws away
   the run in progress**, so while there is one it does nothing without the word

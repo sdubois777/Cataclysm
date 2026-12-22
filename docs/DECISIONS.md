@@ -2,6 +2,109 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Rift Duelist, the Void's first creature: it runs round to its target's side, rolls into a marked circle and cuts it twice; and `Cataclysm.OpenDungeon`, a console line that walks a dungeon of one Cataclysm at any difficulty tier
+
+**SAID FIRST.**
+- **Not built in Unreal when this was written.** Python tests that read the source had passed. No automation test had run,
+  and the table the game reads the creature's figures from had not been made again from `game/Data/EnemyArchetypes.csv`.
+- **Nobody has seen the creature.** Its clips were read from the art pack's files, with no editor and nothing drawn in the
+  game.
+- **Every figure of it is a judgement**, taken from this game's own light creatures where one fits. The research below
+  supports the shape of its circling. It gave no distance, no time and no damage.
+
+**THE RULING.** Step 5a of the Void plan the project owner approved on 2026-12-21. On how many creatures the Void has:
+"Three, and Demonic creatures fill the rest". On this one: "Circles to your side, rolls in and strikes twice", with the
+owner's pack `Alien5Remake` as its body.
+
+**WHAT IT DOES.**
+1. With its Twin Cut ready and its target within 6 metres and facing it, it runs round the target, 4 metres out, toward the
+   side it is nearer to.
+2. It attacks once it is 70 degrees from the way its target faces, or 2 seconds after it began, whichever comes first. A
+   player who keeps turning to it is attacked from in front.
+3. A circle 2 metres in radius is marked where the target stood. The creature rolls to 1 metre from its middle and touches
+   nobody on the way. As the wind-up ends, 0.97 seconds after the circle appeared, it cuts everything in the circle, and half
+   a second later it cuts the same circle again. Each cut is 60% of its attack. Then it stands for half a second.
+4. Between Twin Cuts it cuts and kicks in turn, one target, 1.2 metres, unmarked.
+5. A Void dungeon has it where the others have the Hellhound, in the same groups of three. Every other creature there is
+   still Demonic.
+
+**WHAT SHIPPED GAMES SETTLED, read 2026-12-21.**
+- **An enemy that waits for its turn takes a place round the player rather than standing in line.** Michael Dawe, "Beyond the
+  Kung-Fu Circle", Game AI Pro chapter 28, on Kingdoms of Amalur: Reckoning: eight places round the player, the waiting
+  creatures standing at a free one, which "made for natural flanking behavior".
+  http://www.gameaipro.com/GameAIPro/GameAIPro_Chapter28_Beyond_the_Kung-Fu_Circle_A_Flexible_System_for_Managing_NPC_Attacks.pdf
+- **The waiting is short.** Kenneth Backus, "Battle Circle AI" (Envato Tuts+, 2014): an enemy that may not attack yet moves
+  sideways for a second or two and asks again. The limit of 2 seconds is taken from that.
+  https://code.tutsplus.com/battle-circle-ai-let-your-player-feel-like-theyre-fighting-lots-of-enemies--gamedev-13535t
+- **An attack that comes in with a leap and lands after a false start is an accepted shape** (Elden Ring's Black Knife
+  Assassin, https://eldenring.wiki.fextralife.com/Black+Knife+Assassin). A weak precedent: that page gives no timings.
+- **Not found:** a shipped creature that circles, rolls in and strikes twice. Its distances, times and damage are therefore
+  the judgements below.
+
+**JUDGEMENTS, each labelled as one, to be moved by play.**
+
+| What | Figure | Where it comes from |
+|---|---|---|
+| Health, armour and damage | 80%, 30% and 100% of an enemy's | The Diver's, War's flanker |
+| Critical strikes | 10% at 175% | The Wraith's |
+| Evasion | 15% | The Legionary's |
+| Speed | 5.0 metres a second | The Diver's, the Legionary's and the Wraith's. Every class walks slower |
+| Ordinary attack | Every 1.2 seconds at 1.2 metres | One sword's reach; the pack's two short clips fit inside it |
+| Twin Cut | 60% twice, every 6 seconds | 120% for whoever stands in both cuts, against 100% for a Movement attack that lands once |
+| Twin Cut's wind-up | 0.97 seconds | Not a judgement: the wind-up rule for a circle of 2 metres |
+| Running round | 4 metres out, 70 degrees, 2 seconds | Outside every melee reach and inside its own roll |
+| Standing after the cuts | 0.5 seconds | The player's opening |
+| Its place on a floor | The Hellhound's group | It is what the Hellhound is there, a fast creature that leaves the pack to reach the player |
+
+If every blow lands it deals 0.70 of its attack a second over a whole cycle of about 8.9 seconds. The ordinary attacks alone
+of the Wraith and the Hellhound come to 0.75 and 0.86.
+
+**READINGS, for the cases the plan does not name.**
+- **It cuts only from inside its own circle.** A wall, a pin or a pit can stop the roll short. Then neither cut happens and
+  the circle goes.
+- **A stun or fear ends the attack in the frame it comes**, before the first cut or between the two, and so does its death.
+  Its brain, which asks four times a second, would have let a stunned creature roll on for up to a quarter of a second.
+- **It never runs round while its Twin Cut could not follow**: not while that cools down, not silenced, not pinned, not in a
+  pit, and not when a creature that holds it (Nowhere to Run) would not let it reach the place.
+- **An echo of a dead one** (Echoes of the Past) makes the attack with no wind-up, so it cuts round its target's feet at
+  once and again half a second later.
+- **Its circle is about four fifths full when the first cut lands, and two thirds full at the second.** Every marker in the
+  game is given its wind-up and one more pass of the creature's brain, so this is the same rule as for every other attack.
+
+**WHAT THIS CHANGES FOR OTHER CREATURES.**
+- **A circle a creature marked itself now goes in the moment it dies, for War's Diver and Centurion too.** The project owner
+  asked this of the Psyker on 2026-12-06: the area "should go away if the boss is dead" (issue #3199). A death switches a
+  creature's own frame off, and the circles were cleaned up there, so theirs stayed until their time ran out.
+- **A charge with no damage and no shove touches nobody.** Only this creature's roll is one. Without the rule everyone it
+  passed would have taken a hit of nought, which thorns and a block still answer.
+- The code that puts a body on a War creature moved, unchanged, to a class of its own
+  (`ACataclysmDressedCreatureCharacter`), so that a Void creature can use it without being a War creature, which its brain
+  and the dungeon would give squads and orders.
+
+**NOT COUNTED IN THE SKILL PRICES YET.** `tools/skill_damage.py` prices a skill that breaks armour by how many of the
+creatures a floor places are heavily armoured. Counting this one moves that from 5 of 14 to 5 of 15 and Sundering Arc's
+price from 307 to 308, a change to the design workbook. A run below difficulty tier 4 does not meet the Void yet, because
+the Void is not among the finished Cataclysms (`UCataclysmRoster::Built`). The step that adds it there counts this creature.
+Until then it is named in that file's `NOT_YET_ON_A_FLOOR`.
+
+**THE CONSOLE LINE.** `Cataclysm.OpenDungeon <cataclysm> [tier 1-8] [seed] yes` begins a fresh run that faces only that
+Cataclysm at that tier and walks the shallowest ordinary dungeon it sent, in the way a Walk button does. It is for playing a
+Cataclysm while it is being built.
+- **It throws away the run in progress**, so while there is one it does nothing without the word `yes`, and says which run
+  would go. The character is the one being played and keeps what it earns.
+- **Ordinary dungeons only**, by the coordinating session's decision of the same day. A Cataclysm's boss gets a line of its
+  own, which another branch builds.
+- **Not while a walk is under way**: there is no leaving a dungeon early (the ruling of 2026-11-17).
+
+**Tests.** `Cataclysm.VoidDungeon.` (15: 3 for the console line and 12 for the creature), and
+`tools/tests/test_the_rift_duelist_matches_the_model.py`, which holds the creature's figures in the simulation, the C++
+class, the table row, the design document and the art record to one another.
+
+**Design document.** The Rift Duelist has a subsection beside the other designed creatures, and its row in the table of
+marked attacks.
+
+---
+
 ## 2026-12-21 — The code for the Void Staff and Warhammer skills: pulls to a landing point, a pull as a delay begins, blows that drag the neighbours of what they strike, a strike that lands twice, and ground that draws enemies in
 
 **SAID FIRST.**

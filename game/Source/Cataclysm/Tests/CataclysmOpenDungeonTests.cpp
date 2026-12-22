@@ -31,7 +31,7 @@ namespace CataclysmOpenDungeonTest
 	using FLine = FCataclysmOpenDungeon;
 
 	/** A test world with a game instance to hold the run and a dungeon game mode walking nothing. */
-	struct FScene
+	struct FOpenDungeonScene
 	{
 		UWorld* World = nullptr;
 		UCataclysmGameInstance* Instance = nullptr;
@@ -40,9 +40,9 @@ namespace CataclysmOpenDungeonTest
 		bool IsWhole() const { return World && Instance && Mode; }
 	};
 
-	FScene MakeSceneForTheLine()
+	FOpenDungeonScene MakeSceneForTheLine()
 	{
-		FScene Out;
+		FOpenDungeonScene Out;
 		Out.World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (Out.World)
 		{
@@ -125,7 +125,7 @@ bool FCataclysmOpenDungeonWalkTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmOpenDungeonTest;
 
-	const FScene Scene = MakeSceneForTheLine();
+	const FOpenDungeonScene Scene = MakeSceneForTheLine();
 	if (!TestTrue(TEXT("set-up: a world, a game instance and a dungeon game mode"), Scene.IsWhole()))
 	{
 		return false;
@@ -209,7 +209,7 @@ bool FCataclysmOpenDungeonNoRunTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmOpenDungeonTest;
 
-	const FScene Scene = MakeSceneForTheLine();
+	const FOpenDungeonScene Scene = MakeSceneForTheLine();
 	if (!TestTrue(TEXT("set-up: a world, a game instance and a dungeon game mode"), Scene.IsWhole()))
 	{
 		return false;
