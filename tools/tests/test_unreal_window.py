@@ -114,7 +114,9 @@ class Desktop(unreal_window.Programs):
         self.notices = {"return 0.0f;": REACH, "return 1;": HITS, "Speed() { return 1.0f;": SPEED}
         self.left_out: dict[str, set[str]] = {}
         self.saves_left = 0
-        self.changes = {ASSET: "built from 2\n", RECORD: record_of("Name,Worth\nThing,2\n")}
+        #: What each script of an editor step writes.
+        self.writes = {"rebuild": {ASSET: "built from 2\n", RECORD: record_of("Name,Worth\nThing,2\n")},
+                       "record": {ALPHA_CPP: "float Reach() { return 250.0f; }\nint Hits() { return 3; }\n// recorded\n"}}
         self.on: list[str] = []
         #: The asset the step rebuilds, as each command found it.
         self.found: list[bool] = []
@@ -137,7 +139,7 @@ class Desktop(unreal_window.Programs):
             text, code = "1 picture of 2\n", 3
         else:
             self.found.append((unreal_build.REPO_ROOT / ASSET).is_file())
-            write(unreal_build.REPO_ROOT, self.changes)
+            write(unreal_build.REPO_ROOT, self.writes[pathlib.Path(command[2]).stem])
         out.write_text(text, encoding="utf-8")
         return code
 
@@ -203,6 +205,11 @@ class Tree:
 
     def window(self, *more: str) -> int:
         return self.ask("--name", "a-session", "--commit", git(self.root, "rev-parse", "HEAD"), *more)
+
+    @property
+    def ran(self) -> list[str]:
+        """The first word of everything the tool ran."""
+        return [line.split()[0] for line in self.desktop.did]
 
     @property
     def kept(self) -> pathlib.Path:
@@ -280,9 +287,10 @@ def test_a_check_says_what_will_run_and_changes_nothing(tree: Tree, capsys: pyte
     before = sorted(str(path) for path in tree.root.rglob("*"))
     assert tree.ask("--check") == 0
     printed = capsys.readouterr().out
-    for line in ("alpha: " + tree.made.alpha[:9] + ", 2 tests more", "Editor step: DT_Things is rebuilt",
+    for line in ("alpha: " + tree.made.alpha[:9] + ", 2 tests more", "beta: " + tree.made.beta[:9] + ", 1 test more",
+                 "Editor step: DT_Things is rebuilt",
                  "Groups, in one editor: 3 tests, 2 filters. Must fail in the first run: none",
-                 "ROUND A: 2 breaks in 2 files; 2 of 3 tests must fail", "ROUND B: 1 breaks in 1 files; 1 of 2 tests must fail",
+                 "ROUND A: 2 breaks in 2 files; 2 of 3 tests must fail", "ROUND B: 1 break in 1 file; 1 of 2 tests must fail",
                  "Whole run: 6 tests", "The Unreal editor is free.", "CHECK PASSED"):
         assert line in printed, printed
     assert tree.desktop.did == [] and not tree.lock.exists()
@@ -351,7 +359,7 @@ def test_what_is_committed_on_the_joined_branch_itself_may_be_registered(tree: T
         ("alpha", tree.made.alpha, {}, 2), ("beta", tree.made.beta, {}, 1), ("joined", fixed, group, 1))]
     said = [unreal_window.counts_line(one, "origin/development", all_three) for one in all_three]
     assert [wrong for _, wrong in said] == [[], [], []], said
-    assert said[2][0] == f"joined: {fixed[:9]}, 1 tests more"
+    assert said[2][0] == f"joined: {fixed[:9]}, 1 test more"
 
 
 def test_a_branch_that_stood_on_one_that_has_landed_brings_only_its_own_tests(tree: Tree) -> None:
@@ -366,7 +374,7 @@ def test_a_branch_that_stood_on_one_that_has_landed_brings_only_its_own_tests(tr
                                             "game/Source/Cataclysm/Tests/CataclysmDeltaTests.cpp": test_code("Cataclysm.Delta.One")})
     registration = unreal_window.Registration("top", "top", on_top, {"Cataclysm.Delta.": 1}, 1)
     line, wrong = unreal_window.counts_line(registration, "origin/development", [registration])
-    assert wrong == [] and line == f"top: {on_top[:9]}, 1 tests more"
+    assert wrong == [] and line == f"top: {on_top[:9]}, 1 test more"
 
 
 def test_the_older_tests_the_branches_touch_are_named_and_run_when_asked(tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:
@@ -376,7 +384,7 @@ def test_the_older_tests_the_branches_touch_are_named_and_run_when_asked(tree: T
            {"game/Source/Cataclysm/Tests/CataclysmGammaTests.cpp": text.replace("return true", "return 1 + 1 == 2")})
     assert tree.ask("--check") == 0
     printed = capsys.readouterr().out
-    assert f"edited: 1 tests, 0 s: {GAMMA}" in printed, printed
+    assert f"edited: 1 test, 0 s: {GAMMA}" in printed, printed
     assert "groups of changed source files: 2 tests, 0 s\n      CataclysmAlphaRuleTests.cpp: Cataclysm.AlphaOld.\n" in printed, printed
     assert "Groups, in one editor: 3 tests" in printed
 
@@ -392,7 +400,7 @@ def test_a_proof_goes_to_a_later_round_when_it_does_not_fit_beside_the_others(tr
     assert tree.ask("--check") == 0
     printed = capsys.readouterr().out
     rounds = [line.split(";")[0] for line in printed.splitlines() if line.startswith("ROUND")]
-    assert rounds == ["ROUND A: 1 breaks in 1 files", "ROUND B: 1 breaks in 1 files", "ROUND C: 1 breaks in 1 files"], printed
+    assert rounds == [f"ROUND {letter}: 1 break in 1 file" for letter in "ABC"], printed
 
 
 # ---------------------------------------------------------------------------
@@ -442,16 +450,8 @@ def test_a_window_runs_its_steps_in_order_and_keeps_the_evidence(tree: Tree, cap
 def test_a_fault_shown_in_the_first_run_is_corrected_and_the_groups_run_again(tree: Tree) -> None:
     """Alpha's step waits for a test that fails, and changes the source, so the tool builds again. Beta's waits for a test that
     passes, and does not run."""
-    tree.desktop.failing = {"first": {REACH: ["Expected 'the drawn pairs' to be as recorded."], HITS: ["Expected 'three' to be 3."]}}
-    source = (tree.root / ALPHA_CPP).read_text(encoding="utf-8")
-    given: list[str] = []
-
-    def answer(command, out: pathlib.Path, run=tree.desktop.run) -> int:
-        if "tools/record.py" in command:
-            given.extend(command[3:])
-            tree.desktop.changes = {ALPHA_CPP: source + "// recorded\n"}
-        return run(command, out)
-    tree.desktop.run = answer
+    tree.desktop.failing = {"first": {REACH: ["Expected 'the drawn pairs' to be as recorded."],
+                                      HITS: ["Expected 'three' to be 3."]}}
     tree.alpha |= {
         "FIRST_RUN_FAILS": {"ItReachesTwoAndAHalfMetres": "the drawn pairs"}, "FIRST_RUN_MAY_FAIL": [HITS],
         "EDITOR_STEPS": [
@@ -462,9 +462,8 @@ def test_a_fault_shown_in_the_first_run_is_corrected_and_the_groups_run_again(tr
                                    "only_if_failed": SPEED}]
     commit(tree.root, "the script exists", {"tools/nobody.py": ""})
     assert tree.window() == 0
-    assert [line.split()[0] for line in tree.desktop.did] == [
-        "unreal_build", "rebuild", "first", "record", "unreal_build", "second", "proof", "proof", "whole"]
-    assert given == [str(tree.kept / "first.log"), git(tree.root, "rev-parse", "HEAD~1")[:9]]
+    assert tree.ran == ["unreal_build", "rebuild", "first", "record", "unreal_build", "second", "proof", "proof", "whole"]
+    assert tree.desktop.did[3] == f"record {tree.kept / 'first.log'} {git(tree.root, 'rev-parse', 'HEAD~1')[:9]}"
     evidence = (tree.kept / "evidence.md").read_text(encoding="utf-8")
     assert "first run:** 3 tests, 1 passed, 2 failed (`ItReachesTwoAndAHalfMetres`, `ItStrikesThreeTimes`), as predicted" in evidence
 
@@ -490,31 +489,35 @@ def and_(*changes):
 @pytest.mark.parametrize(("change", "last", "said"), [
     (lambda tree: setattr(tree.desktop, "build", "Build: Failed - 1 action\nx.cpp(1): error C2143: syntax error"),
      "unreal_build", ("the build failed", "x.cpp(1): error C2143: syntax error")),
-    (lambda tree: tree.desktop.changes.update({BETA_CPP: "int Other;\n"}),
+    (lambda tree: tree.desktop.writes["rebuild"].update({BETA_CPP: "int Other;\n"}),
      "rebuild", ("nothing is committed", f"Changed besides: ['{BETA_CPP}']. Not changed: []")),
-    (lambda tree: tree.desktop.changes.pop(ASSET), "rebuild", (f"Changed besides: []. Not changed: ['{ASSET}']",)),
+    (lambda tree: tree.desktop.writes["rebuild"].pop(ASSET), "rebuild", (f"Changed besides: []. Not changed: ['{ASSET}']",)),
     (fails("first", REACH), "first", (f"failed and was not predicted to: {REACH}", f"{REACH} failed (alpha):",
-                                      "Expected 'x' to be true.")),
+                                      "Expected 'x' to be true.", "To go on after a correction: --from first-run\n")),
     (predicted, "first", (f"was predicted to fail and did not: {REACH}",)),
     (and_(predicted, fails("first", REACH, error="Expected 'the set-up' to hold.")), "first",
      ("failed for another reason than registered",)),
     (lambda tree: tree.desktop.left_out.update(first={HITS}), "first", ("2 tests were performed, not 3", f"did not run: {HITS}")),
     (lambda tree: setattr(tree.desktop, "saves_left", 1), "first", ("save slots were left behind",)),
-    (lambda tree: tree.desktop.notices.pop("return 0.0f;"), "proof", ("round A is not as predicted", "Did not fail: ['ItReaches")),
+    (lambda tree: tree.desktop.notices.pop("return 0.0f;"), "proof",
+     ("round A is not as predicted", "Did not fail: ['ItReaches", "--from proofs\n")),
+    (lambda tree: tree.desktop.notices.pop("return 1;"), "proof", ("round B is not as predicted", "--from round-B\n")),
     (fails("proof", HITS), "proof", ("Failed besides: ['ItStrikesThreeTimes']", f"{HITS} failed (alpha):", "Expected 'x' to be true.")),
     (fails("restored", HITS), "proof", ("round A is not as predicted",)),
     (lambda tree: tree.desktop.left_out.update(restored={HITS}), "proof", ("Performed with the breaks and without: [3, 2], of 3",)),
-    (fails("whole", GAMMA), "whole", (f"failed and was not predicted to: {GAMMA}", f"{GAMMA} failed (in no registration):")),
+    (fails("whole", GAMMA), "whole", (f"failed and was not predicted to: {GAMMA}", f"{GAMMA} failed (in no registration):",
+                                      "To go on after a correction: --from whole --groups Cataclysm.Gamma.\n")),
 ], ids=["a build that fails", "a step that changes more", "a step that changes less", "an unpredicted failure",
         "a predicted failure that passed", "a failure for another reason", "a test that did not run", "a save left behind",
-        "a break nothing notices", "a break too much notices", "a failure without the break", "a proof that lost a test",
+        "a break nothing notices", "one in the second round", "a break too much notices", "a failure without the break",
+        "a proof that lost a test",
         "a failure in the whole run"])
 def test_a_window_stops_at_the_first_difference(tree: Tree, capsys: pytest.CaptureFixture[str], change, last: str,
                                                 said: tuple[str, ...]) -> None:
     change(tree)
     assert tree.window() == 1
     printed = capsys.readouterr().out
-    assert tree.desktop.did[-1].split()[0] == last, tree.desktop.did
+    assert tree.ran[-1] == last, tree.desktop.did
     for words in said:
         assert words in printed, printed
     assert tree.results["outcome"].startswith("stopped: ")
@@ -522,16 +525,34 @@ def test_a_window_stops_at_the_first_difference(tree: Tree, capsys: pytest.Captu
     assert not tree.lock.exists(), "the lock is given back"
 
 
-@pytest.mark.parametrize(("begin", "ran"), [
-    ("first-run", ["unreal_build", "first", "proof", "proof", "whole"]),
-    ("second-run", ["unreal_build", "second", "proof", "proof", "whole"]),
-    ("proofs", ["unreal_build", "proof", "proof", "whole"]), ("whole", ["unreal_build", "whole"])])
-def test_a_start_after_a_stop_builds_and_leaves_out_what_is_done(tree: Tree, begin: str, ran: list[str]) -> None:
-    write(tree.root, tree.desktop.changes)
-    commit(tree.root, "DT_Things is rebuilt")
-    assert tree.window("--from", begin, "--groups", "Cataclysm.Gamma.") == 0
-    assert [line.split()[0] for line in tree.desktop.did] == ran
-    assert all(line.endswith("--prefix Cataclysm.Gamma.") for line in tree.desktop.did if line.split()[0] in ("first", "second"))
+@pytest.mark.parametrize(("asked", "ran"), [
+    ("first-run", ["first", "proof", "proof", "whole"]), ("first-run --groups Cataclysm.Gamma.", ["first", "proof", "proof", "whole"]),
+    ("second-run", ["second", "proof", "proof", "whole"]), ("proofs", ["proof", "proof", "whole"]), ("round-B", ["proof", "whole"]),
+    ("whole", ["whole"]), ("whole --groups Cataclysm.Gamma.", ["second", "whole"])])
+def test_a_start_after_a_stop_builds_and_leaves_out_what_is_done(tree: Tree, asked: str, ran: list[str]) -> None:
+    commit(tree.root, "DT_Things is rebuilt", tree.desktop.writes["rebuild"])
+    assert tree.window("--from", *asked.split()) == 0
+    assert tree.ran == ["unreal_build", *ran]
+    groups = "Cataclysm.Gamma." if "Gamma" in asked else "Cataclysm.AlphaReach.+Cataclysm.BetaSpeed."
+    assert all(line.endswith(f"--prefix {groups}") for line in tree.desktop.did if line.startswith(("first", "second")))
+    if asked == "round-B":
+        assert tree.desktop.did[1] == "proof Cataclysm.AlphaReach.", "round A was made before"
+
+
+def test_a_stop_says_how_to_go_on_and_that_start_does_no_step_again(tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:
+    """Two editor steps, and the second one writes nothing at first. The first one is committed by then."""
+    screen = "game/Content/Interface/WBP_Screen.uasset"
+    tree.alpha["EDITOR_STEPS"] = [{"run": ["tools/record.py"], "changes": [screen], "commit": "the screen is made"}]
+    tree.desktop.writes["record"] = {screen: "drawn\n"}
+    written, tree.desktop.writes["rebuild"] = tree.desktop.writes["rebuild"], {}
+    assert tree.window("--out", str(tree.folder / "one")) == 1
+    assert tree.ran == ["unreal_build", "record", "rebuild"]
+    assert "To go on after a correction: --from step-2\n" in capsys.readouterr().out
+
+    tree.desktop.writes["rebuild"] = written
+    tree.desktop.did.clear()
+    assert tree.window("--out", str(tree.folder / "two"), "--from", "step-2") == 0
+    assert tree.ran == ["unreal_build", "rebuild", "first", "proof", "proof", "whole"]
 
 
 def test_a_window_does_not_start_while_unreal_runs_or_the_lock_is_taken(tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:

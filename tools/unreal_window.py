@@ -15,9 +15,10 @@ Run a window in the background, without a timeout (CLAUDE.md), and only when the
 your turn. It tests the tree this file lies in. It takes the Unreal lock and releases it however it ends. It commits what
 the editor steps change. It pushes nothing.
 
-After a stop, correct the fault, commit it, and give `--from` with the part to begin at: the window builds and leaves out
-what came before. `--groups A+B` then runs only those groups. `--older` adds the tests that `--check` found the branches
-change and no registration names, so that a fault in them shows before the guard proofs and not in the whole run.
+After a stop, correct the fault, commit it, and start again with the `--from` that the window printed as its last line: it
+builds and leaves out the parts before that one. `--groups A+B` runs only those groups, before a start at the proofs or at
+the whole run as well. `--older` adds the tests that `--check` found the branches change and no registration names, so that
+a fault in them shows before the guard proofs and not in the whole run.
 
 ## The registration: a Python file of plain values, `<tag>_window.py`
 
@@ -102,8 +103,9 @@ import unreal_parallel
 #: The owner's limit for one change, 2026-09-14.
 MOST_PROOFS = 3
 
-#: Where a window may begin again after a stop. It always builds first.
-STAGES = ("steps", "first-run", "second-run", "proofs", "whole")
+#: The parts of a window, in order. It may begin again at each after a stop, and always builds first.
+STAGES = ("steps", "step-2", "step-3", "step-4", "step-5", "step-6", "first-run", "second-run", "proofs", "round-B", "round-C",
+          "whole")
 
 #: What must not run beside a window. The continuous integration runner compiles with the same engine.
 UNREAL_PROGRAM = re.compile(r"(Runner\.Worker|UnrealEditor|UnrealEditor-Cmd|UnrealBuildTool|ShaderCompileWorker|UbaHost|"
@@ -552,13 +554,25 @@ class Plan:
     older: tuple[str, ...] = ()
 
     @property
+    def registered(self) -> list[str]:
+        return list(dict.fromkeys(group for one in self.registrations for group in one.groups))
+
+    @property
     def filters(self) -> list[str]:
-        registered = [group for one in self.registrations for group in one.groups]
+        """What the run of the groups picks. From the proofs on, only what `--groups` and `--older` name."""
+        registered = self.registered if STAGES.index(self.begin) <= STAGES.index("second-run") else []
         return list(dict.fromkeys([*(self.only or registered), *self.older]))
 
     @property
-    def steps(self) -> list[Step]:
-        return steps_of(self.registrations)
+    def first_steps(self) -> list[tuple[str, Step]]:
+        """The editor steps this start runs directly after the build, each with its name in `STAGES`."""
+        steps = [step for step in steps_of(self.registrations) if not step.after_first_run]
+        return list(zip(STAGES, steps, strict=False))[STAGES.index(self.begin):]
+
+    @property
+    def later_steps(self) -> list[Step]:
+        """The steps that wait for the first run of the groups."""
+        return [step for step in steps_of(self.registrations) if step.after_first_run]
 
     @property
     def copies(self) -> list[Copy]:
@@ -571,10 +585,18 @@ class Plan:
     def in_the_groups(self, declared: Sequence[str]) -> list[str]:
         return unreal_parallel.picked_by(declared, self.filters) if self.filters else []
 
+    def rounds(self, declared: Sequence[str]) -> list[tuple[str, Round]]:
+        """The rounds of guard proofs this start makes, each with its name in `STAGES`."""
+        if self.begin == "whole":
+            return []
+        names = STAGES[STAGES.index("proofs"):STAGES.index("whole")]
+        every = [(names[min(number, len(names) - 1)], one) for number, one in enumerate(rounds_of(self.registrations, declared))]
+        return every[max(0, STAGES.index(self.begin) - STAGES.index("proofs")):]
+
     def failures(self, declared: Sequence[str], allowed: bool = False) -> dict[str, str]:
         """The tests the first run must fail, or with `allowed` may fail, each with the words its errors must hold."""
         groups = self.in_the_groups(declared)
-        everywhere = unreal_parallel.picked_by(declared, [group for one in self.registrations for group in one.groups])
+        everywhere = unreal_parallel.picked_by(declared, self.registered)
         found = {meant(test, everywhere): words for one in self.registrations
                  for test, words in (one.may_fail if allowed else one.fails).items()}
         return {test: words for test, words in found.items() if test in groups}
@@ -627,7 +649,7 @@ def counts_line(registration: Registration, base: str, others: Sequence[Registra
     if len(added) - len(removed) != registration.brought:
         wrong.append(f"{tag}: it adds {len(added)} tests and removes {len(removed)}, so it brings "
                      f"{len(added) - len(removed)}, not {registration.brought}")
-    line = f"{tag}: {commit[:9]}, {registration.brought} tests more"
+    line = f"{tag}: {commit[:9]}, {several(registration.brought, 'test')} more"
     return line + (f"; NO LONGER THERE: {', '.join(sorted(removed))}" if removed else ""), wrong
 
 
@@ -645,7 +667,9 @@ def problems_of(plan: Plan, declared: Sequence[str]) -> list[str]:
     if len(set(declared)) != len(declared):
         twice = sorted({name for name in declared if declared.count(name) > 1})
         found.append(f"declared twice, and the engine keeps one of each: {', '.join(twice)}")
-    for group in plan.filters:
+    if len(plan.first_steps) > STAGES.index("first-run"):
+        found.append(f"{len(plan.first_steps)} editor steps after the build, and `--from` can name {STAGES.index('first-run')}")
+    for group in dict.fromkeys([*plan.registered, *plan.filters]):
         if not unreal_parallel.picked_by(declared, [group]):
             found.append(f"no test of this tree has {group} in its name")
     for one in plan.registrations:
@@ -683,8 +707,7 @@ def problems_of(plan: Plan, declared: Sequence[str]) -> list[str]:
             found.append(f"{one.tag}: a test may fail in the first run and no step after it corrects that")
 
     # AN ASSET OLDER THAN ITS TABLE fails tests nobody predicted, and one that is already current is a step for nothing.
-    registered = {path for step in plan.steps if not step.after_first_run for path in step.changes
-                  if path.startswith("game/Content/Data/DT_")} if plan.begin == "steps" else set()
+    registered = {path for _, step in plan.first_steps for path in step.changes if path.startswith("game/Content/Data/DT_")}
     stale = stale_assets()
     if missing := sorted(stale - registered):
         found.append(f"older than their table, and no step rebuilds them: {', '.join(missing)}")
@@ -714,7 +737,7 @@ def older_tests(plan: Plan, declared: Sequence[str], commit: str) -> tuple[list[
     before the proofs. The first joined window, 2026-12-21, had changed a saved struct, and no branch had named
     `Cataclysm.SaveRecords.`.
     """
-    already = set(plan.in_the_groups(declared))
+    already = set(unreal_parallel.picked_by(declared, [*plan.registered, *plan.only]))
     #: Every changed file with the lines that are new in it, first and last.
     changed: dict[str, list[tuple[int, int]]] = {}
     for line in git("diff", "-U0", "--diff-filter=d", f"{plan.base}...{commit}", "--", "game/Source").splitlines():
@@ -771,6 +794,10 @@ class Programs:
                                         check=True).stdout)
 
 
+def several(count: int, what: str) -> str:
+    return f"{count:,} {what}{'' if count == 1 else 's'}"
+
+
 def as_time(seconds: float) -> str:
     return f"{seconds:.0f} s" if seconds < 60 else f"{int(seconds) // 60} min {int(seconds) % 60} s"
 
@@ -786,9 +813,13 @@ class Window:
     def __init__(self, plan: Plan, name: str, commit: str, out: pathlib.Path, programs: Programs):
         self.plan, self.name, self.out, self.programs = plan, name, out.resolve(), programs
         self.out.mkdir(parents=True)
+        #: The part it is at, where a start after a stop would go on.
+        self.at = plan.begin
+        self.failed: set[str] = set()
         self.results: dict = {
             # `tested` moves on with each editor step's commit; every step below keeps the one it ran on.
             "session": name, "commit": commit, "tested": commit, "outcome": "not finished", "began": self.now(),
+            "only": list(plan.only),
             "registrations": [{"tag": one.tag, "title": one.title, "commit": one.commit} for one in plan.registrations],
             "steps": []}
 
@@ -890,7 +921,7 @@ class Window:
     def tests(self, run: str, title: str, filters: Sequence[str], names: Sequence[str], must: Mapping[str, str],
               may: Mapping[str, str]) -> set[str]:
         """Run tests and return those that failed. Stops unless exactly `names` ran, `must` failed, and at most `may` besides."""
-        began = self.begin(f"{title}: {len(names)} tests")
+        began = self.begin(f"{title}: {several(len(names), 'test')}")
         out = self.out / f"{run}.out"
         command = [sys.executable, "-u", "tools/unreal_build.py", "tests", "--no-build"]
         code = self.programs.run(command + (["--prefix", "+".join(filters)] if filters else []), out)
@@ -911,7 +942,7 @@ class Window:
             self.say("  " + line[:600])
 
         results = {path: result for result, _, path in unreal_build.COMPLETED_RESULT_PATH.findall(log_text)}
-        failed = {path for path, result in results.items() if result != "Success"}
+        self.failed = failed = {path for path, result in results.items() if result != "Success"}
         errors = errors_of(log_text) if failed else {}
         wrong = []
         performed = PERFORMED.search(text)
@@ -959,19 +990,18 @@ class Window:
         declared = unreal_build.declared_tests()
         must = self.plan.failures(declared) if predicted else {}
         may = self.plan.failures(declared, allowed=True) if predicted else {}
-        filters = self.plan.filters
-        return self.tests(run, f"THE GROUPS OF {len(self.plan.registrations)} REGISTRATION"
-                               f"{'' if len(self.plan.registrations) == 1 else 'S'}, {run} run",
-                          filters, self.plan.in_the_groups(declared), must, may)
+        whose = "GIVEN" if self.plan.only else f"OF {several(len(self.plan.registrations), 'registration').upper()}"
+        return self.tests(run, f"THE GROUPS {whose}, {run} run", self.plan.filters, self.plan.in_the_groups(declared), must, may)
 
     def proofs(self) -> None:
         """The guard proofs, round by round. Each must fail exactly the predicted tests, and pass all with the breaks out."""
         declared = unreal_build.declared_tests()
-        for one in rounds_of(self.plan.registrations, declared):
+        for part, one in self.plan.rounds(declared):
+            self.at = part
             names = unreal_parallel.picked_by(declared, one.filters)
             expected = {last_part(test) for test in one.fails(declared)}
-            began = self.begin(f"GUARD PROOFS, ROUND {one.letter}: {len(one.parts)} breaks, {len(expected)} of {len(names)} "
-                               "tests must fail")
+            began = self.begin(f"GUARD PROOFS, ROUND {one.letter}: {several(len(one.parts), 'break')}, {len(expected)} of "
+                               f"{several(len(names), 'test')} must fail")
             for registration, proof in one.parts:
                 self.say(f"  {registration.tag}: {proof.name}: {len(proof.fails)}")
             result = self.programs.prove({path: functools.partial(with_breaks, pairs=pairs, path=path)
@@ -998,35 +1028,36 @@ class Window:
             self.must_be_clean(f"after round {one.letter}")
 
     def go(self) -> None:
-        """The window's steps in order."""
-        plan, begin = self.plan, STAGES.index(self.plan.begin)
+        """The parts of the window in order."""
+        plan = self.plan
+
+        def build_after(steps: Iterable[Step]) -> None:
+            if any(path.startswith("game/Source/") for step in steps for path in step.changes):
+                self.build()
+
         for one in plan.copies:
             self.copy(one)
         self.build()
-
-        def corrected(steps: Iterable[Step]) -> bool:
-            """Run the steps, and build again when one changed the source."""
-            ran = list(steps)
-            for step in ran:
-                self.step(step)
-            if any(path.startswith("game/Source/") for step in ran for path in step.changes):
-                self.build()
-            return bool(ran)
-
-        if begin <= STAGES.index("steps"):
-            corrected(step for step in plan.steps if not step.after_first_run)
-        if plan.filters and begin <= STAGES.index("second-run"):
-            failed: set[str] = set()
-            again = begin == STAGES.index("second-run")
+        for part, step in plan.first_steps:
+            self.at = part
+            self.step(step)
+        build_after(step for _, step in plan.first_steps)
+        if plan.filters:
+            again = STAGES.index(plan.begin) >= STAGES.index("second-run")
             if not again:
+                self.at = "first-run"
                 failed = self.groups("first", predicted=True)
                 names = {last_part(test) for test in failed} | failed
-                again = corrected(step for step in plan.steps if step.after_first_run
-                                  and (not step.only_if_failed or step.only_if_failed in names)) or bool(failed)
+                due = [step for step in plan.later_steps if not step.only_if_failed or step.only_if_failed in names]
+                for step in due:
+                    self.step(step)
+                build_after(due)
+                again = bool(due or failed)
             if again:
+                self.at = "second-run" if STAGES.index(plan.begin) <= STAGES.index("second-run") else plan.begin
                 self.groups("second", predicted=False)
-        if begin <= STAGES.index("proofs"):
-            self.proofs()
+        self.proofs()
+        self.at = "whole"
         self.tests("whole", "THE WHOLE RUN", (), unreal_build.declared_tests(), {}, {})
         for command in plan.afterwards:
             self.afterwards(command)
@@ -1048,20 +1079,28 @@ class Window:
         self.end(began, "afterwards", command=pathlib.PurePath(command[0]).name, ended=ended, changed=changed)
 
 
+    def how_to_go_on(self) -> str:
+        """The options of a start after this stop. A test that failed runs with its group before the whole run is made again."""
+        groups = sorted({test.rsplit(".", 1)[0] + "." for test in self.failed}) if self.at == "whole" else []
+        return f"--from {self.at}" + (f" --groups {'+'.join(groups)}" if 0 < len(groups) <= 10 else "")
+
+
 def evidence(results: Mapping) -> str:
     """The lines a pull request's text quotes, from what the window kept."""
     lines = [f"**Unreal, at `{results['tested']}`**" + ("" if results["outcome"] == "passed" else
                                                        f" (THE WINDOW DID NOT PASS: {results['outcome']})")]
     names = {"first": "The changed parts' own test groups, first run", "second": "The same groups, second run",
              "whole": "The whole run"}
+    if only := ", ".join(f"`{one}`" for one in results.get("only", ())):
+        names |= {"first": only, "second": only}
     for one in results["steps"]:
         if one["kind"] == "build":
             lines.append(f"- **Build:** {one['line']}.")
         elif one["kind"] == "editor step":
-            lines.append(f"- **Editor step:** {one['message']}. {len(one['changed'])} files, `{one['tested'][:9]}`.")
+            lines.append(f"- **Editor step:** {one['message']}. {several(len(one['changed']), 'file')}, `{one['tested'][:9]}`.")
         elif one["kind"] == "tests" and one["performed"] is not None:
-            line = f"- **{names[one['run']]}:** {one['performed']:,} tests, {one['performed'] - len(one['failed']):,} passed, " \
-                   f"{len(one['failed'])} failed"
+            line = f"- **{names[one['run']]}:** {several(one['performed'], 'test')}, " \
+                   f"{one['performed'] - len(one['failed']):,} passed, {len(one['failed'])} failed"
             if one["failed"]:
                 line += f" ({', '.join(f'`{last_part(test)}`' for test in one['failed'])})"
             if one["not_as_registered"]:
@@ -1080,17 +1119,14 @@ def evidence(results: Mapping) -> str:
     proofs = [one for one in results["steps"] if one["kind"] == "proof"]
     if proofs:
         bad = [one["round"] for one in proofs if not one["as_predicted"]]
-        lines += ["", f"**Guard proofs, in {len(proofs)} round{'' if len(proofs) == 1 else 's'}.** A round puts one break of "
+        lines += ["", f"**Guard proofs, in {several(len(proofs), 'round')}.** A round puts one break of "
                       "every part into the source at once, runs the tests, takes the breaks out and runs them again. "
                   + (f"ROUND {' AND '.join(bad)} IS NOT AS PREDICTED." if bad else
                      "Each time exactly the predicted tests failed, and all passed with the breaks out."), "",
                   "| Part | " + " | ".join(f"Round {one['round']}" for one in proofs) + " |", "|---" * (len(proofs) + 1) + "|"]
-
-        def tests(count: int) -> str:
-            return f"{count} test{'' if count == 1 else 's'}"
         for part in results["registrations"]:
-            cells = ["; ".join(f"{said['proof']}: {tests(said['fails'])}" for said in one["parts"] if said["tag"] == part["tag"])
-                     for one in proofs]
+            cells = ["; ".join(f"{said['proof']}: {several(said['fails'], 'test')}" for said in one["parts"]
+                               if said["tag"] == part["tag"]) for one in proofs]
             if any(cells):
                 lines.append(f"| {part['title']} | " + " | ".join(cells) + " |")
         lines.append("| **All** | " + " | ".join(f"**{len(one['failed'])} of {one['performed']}**" for one in proofs) + " |")
@@ -1104,28 +1140,29 @@ def evidence(results: Mapping) -> str:
 
 def what_it_will_do(plan: Plan, declared: Sequence[str]) -> Iterator[str]:
     """The prediction, for the message in which a session registers its window."""
-    begin = STAGES.index(plan.begin)
+    first_run = STAGES.index(plan.begin) <= STAGES.index("first-run")
     for one in plan.copies:
         yield f"Copied first: {one.source} to {one.to}" + (f", without {', '.join(one.without)}" if one.without else "")
-    for step in plan.steps if begin <= STAGES.index("first-run") else []:
-        if step.after_first_run:
-            yield (f"Step after the first run: {step.commit.splitlines()[0]}: {', '.join(sorted(step.changes))}"
-                   + (f" (only if {step.only_if_failed} failed)" if step.only_if_failed else ""))
-        elif plan.begin == "steps":
-            yield f"Editor step: {step.commit.splitlines()[0]}: {', '.join(sorted(step.changes))}"
-    if plan.filters and begin <= STAGES.index("second-run"):
-        line = f"Groups, in one editor: {len(plan.in_the_groups(declared))} tests, {len(plan.filters)} filters"
-        if plan.begin != "second-run":
+    for _, step in plan.first_steps:
+        yield f"Editor step: {step.commit.splitlines()[0]}: {', '.join(sorted(step.changes))}"
+    if plan.filters:
+        line = (f"Groups, in one editor: {several(len(plan.in_the_groups(declared)), 'test')}, "
+                f"{several(len(plan.filters), 'filter')}")
+        if first_run:
             must, may = plan.failures(declared), plan.failures(declared, allowed=True)
             line += f". Must fail in the first run: {', '.join(map(last_part, sorted(must))) or 'none'}"
             line += f". May fail there: {', '.join(map(last_part, sorted(may)))}" if may else ""
         yield line
-    for one in rounds_of(plan.registrations, declared) if begin <= STAGES.index("proofs") else []:
-        yield (f"ROUND {one.letter}: {len(one.parts)} breaks in {len(one.files)} files; {len(one.fails(declared))} of "
-               f"{len(unreal_parallel.picked_by(declared, one.filters))} tests must fail")
+    for step in plan.later_steps if first_run else []:
+        yield (f"Step after the first run: {step.commit.splitlines()[0]}: {', '.join(sorted(step.changes))}"
+               + (f" (only if {step.only_if_failed} failed)" if step.only_if_failed else ""))
+    for _, one in plan.rounds(declared):
+        tests = unreal_parallel.picked_by(declared, one.filters)
+        yield (f"ROUND {one.letter}: {several(len(one.parts), 'break')} in {several(len(one.files), 'file')}; "
+               f"{len(one.fails(declared))} of {several(len(tests), 'test')} must fail")
         for registration, proof in one.parts:
             yield f"    {registration.tag}: {proof.name}: {', '.join(sorted(proof.fails))}"
-    yield f"Whole run: {len(declared)} tests"
+    yield f"Whole run: {several(len(declared), 'test')}"
     for command in plan.afterwards:
         yield f"Afterwards: {' '.join(command)}"
 
@@ -1139,9 +1176,9 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--commit", help="the full id of the commit to test; needed without --check")
     parser.add_argument("--out", type=pathlib.Path,
                         help="where to keep the output; without it, a folder <name>_out beside the first registration")
-    parser.add_argument("--from", dest="begin", choices=STAGES, default=STAGES[0],
-                        help="begin here after a stop: what came before is done and committed. It builds first")
-    parser.add_argument("--groups", default="", help="after a stop: run only these filters, joined with +, as the groups")
+    parser.add_argument("--from", dest="begin", choices=STAGES, default=STAGES[0], metavar="PART",
+                        help=f"after a stop, begin at this part: what came before is done and committed. {', '.join(STAGES)}")
+    parser.add_argument("--groups", default="", help="run only these filters, joined with +, as the groups")
     parser.add_argument("--older", action="store_true",
                         help="run the older tests that --check names with the groups")
     parser.add_argument("--base", default="origin/development", help="what the branches were made from")
@@ -1178,14 +1215,14 @@ def main(argv: Sequence[str] | None = None, programs: Programs | None = None) ->
         print(f"  NOTE: {plan.base} had {came} tests and the parts bring {added_up - came}, together {added_up}; "
               f"this tree declares {len(declared)}")
     if behind := int(git("rev-list", "--count", f"HEAD..{plan.base}")):
-        print(f"  NOTE: {plan.base} has {behind} commits this tree does not hold")
+        print(f"  NOTE: {plan.base} has {several(behind, 'commit')} this tree does not hold")
     edited, groups = older_tests(plan, declared, commit)
     if edited or groups:
         times = unreal_parallel.read_times()
 
         def cost(filters: Collection[str]) -> str:
             tests = unreal_parallel.picked_by(declared, list(filters)) if filters else []
-            return f"{len(tests)} tests, {sum(map(times.of, tests)):.0f} s"
+            return f"{several(len(tests), 'test')}, {sum(map(times.of, tests)):.0f} s"
         print("  IN NO REGISTRATION, AND THE BRANCHES CHANGE WHAT THEY TEST. "
               + ("--older runs them with the groups:" if asked.older else
                  "The whole run covers them; --older runs them with the groups, before the proofs:"))
@@ -1205,7 +1242,7 @@ def main(argv: Sequence[str] | None = None, programs: Programs | None = None) ->
     for line in wrong:
         print(f"WRONG: {line}")
     if wrong:
-        print(f"NOT READY: {len(wrong)} things to correct. Nothing was started.")
+        print(f"NOT READY: {several(len(wrong), 'thing')} to correct. Nothing was started.")
         return 1
     if asked.check:
         print("CHECK PASSED: nothing was locked, built or started.")
@@ -1244,6 +1281,8 @@ def main(argv: Sequence[str] | None = None, programs: Programs | None = None) ->
                                                 f"STOP: {window.results['outcome'][:3000]}"))
         window.say(f"    all of it took {as_time(time.monotonic() - began)}. "
                    f"The text for the pull request: {window.out / 'evidence.md'}")
+        if not passed:
+            window.say(f"To go on after a correction: {window.how_to_go_on()}")
         return 0 if passed else 1
     finally:
         print(unreal_lock.release(asked.name, lock)[1], flush=True)
