@@ -17,12 +17,7 @@
 
 namespace
 {
-	/** The two words a line may hold besides the name and the numbers. */
-	const TCHAR* OpenDungeonBossWord()
-	{
-		return TEXT("boss");
-	}
-
+	/** The one word a line may hold besides the name and the numbers. */
 	const TCHAR* OpenDungeonYesWord()
 	{
 		return TEXT("yes");
@@ -61,8 +56,7 @@ FString FCataclysmOpenDungeon::UsageText()
 	{
 		Names.Add(UCataclysmRoster::NameFor(Cataclysm).ToString());
 	}
-	return FString::Printf(TEXT("Write Cataclysm.OpenDungeon <cataclysm> [tier %d to %d] [boss] [seed] yes. The Cataclysms: "
-								"%s."),
+	return FString::Printf(TEXT("Write Cataclysm.OpenDungeon <cataclysm> [tier %d to %d] [seed] yes. The Cataclysms: %s."),
 						   ACataclysmGameMode::LowestDifficultyTier, ACataclysmGameMode::HighestDifficultyTier,
 						   *FString::Join(Names, TEXT(", ")));
 }
@@ -92,11 +86,7 @@ FString FCataclysmOpenDungeon::Read(const TArray<FString>& Words, FRequest& Out)
 	for (int32 Index = 1; Index < Words.Num(); ++Index)
 	{
 		const FString& Word = Words[Index];
-		if (Word.Equals(OpenDungeonBossWord(), ESearchCase::IgnoreCase))
-		{
-			Out.bBoss = true;
-		}
-		else if (Word.Equals(OpenDungeonYesWord(), ESearchCase::IgnoreCase))
+		if (Word.Equals(OpenDungeonYesWord(), ESearchCase::IgnoreCase))
 		{
 			Out.bMayThrowTheRunAway = true;
 		}
@@ -189,7 +179,7 @@ FString FCataclysmOpenDungeon::Open(UWorld* World, const TArray<FString>& Words)
 	const FString Begun = FString::Printf(TEXT("A fresh run, seed %d, difficulty tier %d, facing only %s."), Seed,
 										  Run->DifficultyTier, *UCataclysmRoster::NameFor(Request.Cataclysm).ToString());
 
-	const int32 DungeonId = Request.bBoss ? Run->OpenTheBossDungeonOf(Request.Cataclysm) : DungeonToWalk(*Run);
+	const int32 DungeonId = DungeonToWalk(*Run);
 	const FString Refusal = FCataclysmWalkFromTheScreen::Walk(Run, Mode, DungeonId, Capital);
 	const FCataclysmDungeon* Dungeon = Run->FindDungeon(DungeonId);
 	if (!Refusal.IsEmpty() || Dungeon == nullptr)
@@ -198,10 +188,6 @@ FString FCataclysmOpenDungeon::Open(UWorld* World, const TArray<FString>& Words)
 	}
 
 	const TCHAR* Doing = Mode != nullptr ? TEXT("Walking") : TEXT("Travelling to");
-	if (Request.bBoss)
-	{
-		return FString::Printf(TEXT("%s %s its boss dungeon."), *Begun, Doing);
-	}
 	const FCataclysmCity* City = Run->Map != nullptr ? Run->Map->Find(Dungeon->CityId) : nullptr;
 	return FString::Printf(TEXT("%s %s dungeon %d on %s, %d floors deep."), *Begun, Doing, DungeonId,
 						   City != nullptr ? *City->Name : TEXT("no city"), Dungeon->Floors);
@@ -209,11 +195,10 @@ FString FCataclysmOpenDungeon::Open(UWorld* World, const TArray<FString>& Words)
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmOpenDungeon(
 	TEXT("Cataclysm.OpenDungeon"),
-	TEXT("Walk a dungeon of one Cataclysm at any difficulty tier: Cataclysm.OpenDungeon <cataclysm> [tier 1-8] [boss] "
-		 "[seed] yes. It begins a fresh empire run that faces only that Cataclysm and walks the shallowest ordinary "
-		 "dungeon it sent, or with the word boss its boss dungeon. THROWS AWAY THE RUN IN PROGRESS, so while there is one "
-		 "nothing happens without the word yes. Works in the capital and in a dungeon level, and not while a walk is under "
-		 "way: there is no leaving a dungeon early."),
+	TEXT("Walk a dungeon of one Cataclysm at any difficulty tier: Cataclysm.OpenDungeon <cataclysm> [tier 1-8] [seed] "
+		 "yes. It begins a fresh empire run that faces only that Cataclysm and walks the shallowest ordinary dungeon it "
+		 "sent. THROWS AWAY THE RUN IN PROGRESS, so while there is one nothing happens without the word yes. Works in the "
+		 "capital and in a dungeon level, and not while a walk is under way: there is no leaving a dungeon early."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{

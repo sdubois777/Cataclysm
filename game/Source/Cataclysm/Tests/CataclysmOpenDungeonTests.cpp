@@ -60,8 +60,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOpenDungeonReadTest,
 
 /**
  * The words of the line. Every Cataclysm's name is known in either case. The first number is the tier and the second the
- * seed, wherever `boss` and `yes` stand among them. A line that is not understood is refused, with a reason that names the
- * word: no name, a name that is no Cataclysm, tiers 0 and 9, a word of no meaning, a negative number and a third number.
+ * seed, wherever `yes` stands among them. A line that is not understood is refused, with a reason that names the word: no
+ * name, a name that is no Cataclysm, tiers 0 and 9, words it does not know (`boss` among them, since it opens no boss's
+ * dungeon), a negative number and a third number.
  */
 bool FCataclysmOpenDungeonReadTest::RunTest(const FString& Parameters)
 {
@@ -78,15 +79,12 @@ bool FCataclysmOpenDungeonReadTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a name alone is a whole line"), FLine::Read({TEXT("void")}, Read), FString());
 	TestEqual(TEXT("it names no tier"), Read.Tier, 0);
 	TestFalse(TEXT("nor a seed"), Read.Seed.IsSet());
-	TestFalse(TEXT("nor the boss"), Read.bBoss);
 	TestFalse(TEXT("and does not say the run may go"), Read.bMayThrowTheRunAway);
 
-	TestEqual(TEXT("a full line is read"), FLine::Read({TEXT("Void"), TEXT("yes"), TEXT("8"), TEXT("BOSS"), TEXT("77")}, Read),
-			  FString());
+	TestEqual(TEXT("a full line is read"), FLine::Read({TEXT("Void"), TEXT("8"), TEXT("YES"), TEXT("77")}, Read), FString());
 	TestEqual(TEXT("its first number is the tier"), Read.Tier, 8);
 	TestEqual(TEXT("and its second the seed"), Read.Seed.Get(-1), 77);
-	TestTrue(TEXT("it asks for the boss"), Read.bBoss);
-	TestTrue(TEXT("and says the run may go"), Read.bMayThrowTheRunAway);
+	TestTrue(TEXT("and it says the run may go"), Read.bMayThrowTheRunAway);
 
 	struct FRefused
 	{
@@ -99,6 +97,7 @@ bool FCataclysmOpenDungeonReadTest::RunTest(const FString& Parameters)
 		{{TEXT("void"), TEXT("0"), TEXT("yes")}, TEXT("0")},
 		{{TEXT("void"), TEXT("9"), TEXT("yes")}, TEXT("9")},
 		{{TEXT("void"), TEXT("3"), TEXT("please")}, TEXT("please")},
+		{{TEXT("void"), TEXT("3"), TEXT("boss"), TEXT("yes")}, TEXT("boss")},
 		{{TEXT("void"), TEXT("-1"), TEXT("yes")}, TEXT("-1")},
 		{{TEXT("void"), TEXT("3"), TEXT("77"), TEXT("5"), TEXT("yes")}, TEXT("5")},
 	};
@@ -198,16 +197,15 @@ bool FCataclysmOpenDungeonWalkTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOpenDungeonBossTest,
-	"Cataclysm.VoidDungeon.TheConsoleLineWithBossWalksTheVoidsBossDungeonOfARunThatHasClearedNothing",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOpenDungeonNoRunTest,
+	"Cataclysm.VoidDungeon.WithNoRunInProgressTheConsoleLineNeedsNoYes",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * With no run in progress there is nothing to ask about, so "void 2 boss" needs no `yes`. It walks the Void's own boss
- * dungeon, one arena, one floor, in a run that has cleared nothing and is not won. The run then opens no second one, and
- * none for a Cataclysm it does not face. Prints "OPEN BOSS DUNGEON".
+ * With no run in progress there is none to lose, so "void 2 77" needs no `yes`: it begins a tier 2 run that faces only the
+ * Void and walks an ordinary dungeon of it. The answer names the seed it was given. Prints "OPEN DUNGEON".
  */
-bool FCataclysmOpenDungeonBossTest::RunTest(const FString& Parameters)
+bool FCataclysmOpenDungeonNoRunTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmOpenDungeonTest;
 
@@ -223,35 +221,23 @@ bool FCataclysmOpenDungeonBossTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	const FString Opened = FLine::Open(Scene.World, {TEXT("void"), TEXT("2"), TEXT("boss")});
-	AddInfo(FString::Printf(TEXT("OPEN BOSS DUNGEON: %s"), *Opened));
-	UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(Scene.World, /*bStartIfNone=*/false);
-	if (!TestNotNull(TEXT("the line begins a run without being told yes, since there was none to lose"), Run))
+	const FString Opened = FLine::Open(Scene.World, {TEXT("void"), TEXT("2"), TEXT("77")});
+	AddInfo(FString::Printf(TEXT("OPEN DUNGEON: with no run in progress: %s"), *Opened));
+	const UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(Scene.World, /*bStartIfNone=*/false);
+	if (!TestNotNull(TEXT("the line begins a run without being told yes"), Run))
 	{
 		return false;
 	}
+	TestEqual(TEXT("at difficulty tier 2"), Run->DifficultyTier, 2);
+	TestTrue(TEXT("facing the Void and nobody else"),
+			 Run->ActiveCataclysms.Num() == 1 && Run->ActiveCataclysms.Contains(ECataclysmType::Void));
+	TestTrue(TEXT("and the answer names the seed"), Opened.Contains(TEXT("seed 77")));
 	const FCataclysmDungeon* Walked = Run->FindDungeon(Scene.Mode->EmpireDungeonId);
-	if (!TestNotNull(TEXT("and one of its dungeons is being walked"), Walked))
+	if (!TestNotNull(TEXT("one of its dungeons is being walked"), Walked))
 	{
 		return false;
 	}
-	TestTrue(TEXT("its Cataclysm boss dungeon"), Walked->Type == ECataclysmDungeonType::Cataclysm);
-	TestEqual(TEXT("with one arena"), Walked->Arenas.Num(), 1);
-	TestTrue(TEXT("the Void's"), Walked->Arenas.Contains(ECataclysmType::Void));
-	TestEqual(TEXT("walked as one floor"), Scene.Mode->TotalFloors, 1);
-	TestTrue(TEXT("and the line says so"), Opened.Contains(TEXT("its boss dungeon")));
-
-	TestEqual(TEXT("the run has cleared nothing"), Run->DungeonsCleared, 0);
-	TestFalse(TEXT("and is not won"), Run->bWon);
-	TestEqual(TEXT("its total of quest objectives is the Void's count"), Run->QuestObjectives,
-			  Run->QuestObjectivesFor(ECataclysmType::Void));
-
-	const int32 Standing = Run->DungeonCount();
-	TestEqual(TEXT("a second boss for the Void is not opened"), Run->OpenTheBossDungeonOf(ECataclysmType::Void),
-			  static_cast<int32>(INDEX_NONE));
-	TestEqual(TEXT("nor one for a Cataclysm the run does not face"), Run->OpenTheBossDungeonOf(ECataclysmType::War),
-			  static_cast<int32>(INDEX_NONE));
-	TestEqual(TEXT("and no dungeon was added by either"), Run->DungeonCount(), Standing);
+	TestTrue(TEXT("an ordinary one"), Walked->Type == ECataclysmDungeonType::Basic);
 	return true;
 }
 

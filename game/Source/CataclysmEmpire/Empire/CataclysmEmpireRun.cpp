@@ -629,28 +629,6 @@ void UCataclysmEmpireRun::OpenCataclysmDungeonIfEarned()
 	}
 }
 
-int32 UCataclysmEmpireRun::OpenTheBossDungeonOf(ECataclysmType Cataclysm)
-{
-	if (Clock == nullptr || !LivingCataclysms().Contains(Cataclysm) || HasHadItsBoss(Cataclysm))
-	{
-		return INDEX_NONE;
-	}
-
-	// THE COUNT THAT EARNS IT, AND THE RUN'S TOTAL BY AS MUCH, since the total is the sum of the counts
-	// (`QuestObjectives`).
-	const int32 Missing = FMath::Max(0, QuestObjectivesToFinish(Cataclysm) - QuestObjectivesFor(Cataclysm));
-	QuestObjectivesByCataclysm.FindOrAdd(Cataclysm) += Missing;
-	QuestObjectives += Missing;
-	OpenCataclysmDungeonIfEarned();
-
-	const FCataclysmDungeon* Boss = Dungeons.FindByPredicate(
-		[Cataclysm](const FCataclysmDungeon& Standing)
-		{
-			return Standing.Type == ECataclysmDungeonType::Cataclysm && Standing.Cataclysm == Cataclysm;
-		});
-	return Boss != nullptr ? Boss->DungeonId : INDEX_NONE;
-}
-
 void UCataclysmEmpireRun::DeepenCataclysmDungeon()
 {
 	// NO BOSS GROWS SINCE 2026-12-09, so this keeps each standing boss dungeon's walk at one floor an arena -- one for

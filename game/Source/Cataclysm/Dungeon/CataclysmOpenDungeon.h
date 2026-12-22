@@ -11,7 +11,7 @@ class UWorld;
 
 /**
  * `Cataclysm.OpenDungeon`: one console line that puts the player in a dungeon of a named Cataclysm at a named difficulty
- * tier. For playing and checking one Cataclysm's creatures, modifiers and boss room.
+ * tier. For playing and checking one Cataclysm's creatures and floor modifiers.
  *
  * WHY IT EXISTS. A run faces the Cataclysms its character's seed draws, the built ones first (`UCataclysmRoster::
  * Built`), so nobody meets a Cataclysm while it is being built: with three built, no run below difficulty tier 4 can
@@ -22,6 +22,8 @@ class UWorld;
  * BeginEmpireRunFacing`) and then does what a Walk button does (`FCataclysmWalkFromTheScreen::Walk`). So the dungeon is
  * one the game made in the ordinary way, with its tier's modifiers, its own floors and its own creatures; and the line
  * works in the capital, where a Walk travels, as well as in a dungeon level.
+ *
+ * NEVER A BOSS'S DUNGEON: a fresh run has none, since a boss's has to be earned.
  *
  * WHAT IT COSTS. The run in progress is thrown away, and the next save holds the fresh one. So while a run is in
  * progress the line must hold the word `yes`: without it nothing changes, and the answer says which run would go. The
@@ -44,9 +46,6 @@ struct CATACLYSM_API FCataclysmOpenDungeon
 		/** The run's seed, so a floor can be opened again. Unset takes one from the clock. */
 		TOptional<int32> Seed;
 
-		/** Its boss dungeon, rather than an ordinary one. */
-		bool bBoss = false;
-
 		/** The line holds the word `yes`: the run in progress may be thrown away. */
 		bool bMayThrowTheRunAway = false;
 	};
@@ -56,7 +55,7 @@ struct CATACLYSM_API FCataclysmOpenDungeon
 
 	/**
 	 * Read a line's words: the Cataclysm's name first, in either case, then in any order a tier, a seed (the second
-	 * number), `boss` and `yes`.
+	 * number) and `yes`.
 	 *
 	 * @return why the line was refused, or empty when `Out` holds what it asks for. A word that is none of these is
 	 *         refused and not skipped, and so is a tier outside 1 to 8.

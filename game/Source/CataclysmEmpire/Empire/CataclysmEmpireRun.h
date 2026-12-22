@@ -1727,19 +1727,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	bool IsCataclysmDungeonUnlocked() const;
 
-	/**
-	 * Opens this Cataclysm's boss dungeon now, as if its last quest dungeon had just been cleared, and answers that
-	 * dungeon's identifier. FOR LOOKING AT A BOSS WITHOUT PLAYING A RUN TO IT: the console line `Cataclysm.OpenDungeon`
-	 * with the word `boss` is its only caller, and nothing a player does in play reaches it.
-	 *
-	 * IT RAISES THE CATACLYSM'S QUEST COUNT TO WHAT IT ASKS FOR, and `OpenCataclysmDungeonIfEarned` does the rest, so a
-	 * boss dungeon is still made in one place and one way. No dungeon is cleared, so nothing is paid for it.
-	 *
-	 * @return `INDEX_NONE`, with nothing changed, for a Cataclysm this run does not face, one that has had its boss, or a
-	 *         run that has not begun
-	 */
-	int32 OpenTheBossDungeonOf(ECataclysmType Cataclysm);
-
 	// ----------------------------------------------------------------------
 	// The Cataclysm boss dungeon, once earned -- issue #1324 slice 6b
 	// ----------------------------------------------------------------------
@@ -2782,9 +2769,8 @@ private:
 	 * runs out, and made as deep as `CataclysmDungeonFloorsNow` says.
 	 *
 	 * CALLED AT THE END OF `ClearDungeon`'S QUEST BRANCH, which is where
-	 * `Simulation._finish_current` calls `_maybe_open_cataclysm`, and by the
-	 * console's `OpenTheBossDungeonOf`; nowhere else.
-	 * Nothing when `IsCataclysmDungeonUnlocked` answers false, when it
+	 * `Simulation._finish_current` calls `_maybe_open_cataclysm`, and nowhere
+	 * else. Nothing when `IsCataclysmDungeonUnlocked` answers false, when it
 	 * has opened before this run (`bCataclysmDungeonOpened`), or when the run
 	 * has not begun.
 	 *
