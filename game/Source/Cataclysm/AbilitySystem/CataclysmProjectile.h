@@ -1173,11 +1173,18 @@ public:
 	/**
 	 * Where the use that fired this was cast from, when that was not its firer's own place: read while
 	 * `bStrikesFromAPoint` is set. Ruled 2026-10-14, for a gadget's copy of its summoner's skill: the firer is the
-	 * summoner and the shot leaves the gadget. Set by `UCataclysmProjectileSkill` just after `Fire`. Only whether a
-	 * contact is FROM BEHIND reads it; everything else a contact does is the firer's, as for any shot.
+	 * summoner and the shot leaves the gadget. So for a use that starts from a minion (Gathering Dark, 2026-12-21). Set by
+	 * the skill that fires it, just after `Fire`. Whether a contact is FROM BEHIND and how far off the target is are asked
+	 * from there, and a shot that returns comes back there (`WhereItReturnsTo`); everything else is the firer's.
 	 */
 	bool bStrikesFromAPoint = false;
 	FVector StrikesFromPoint = FVector::ZeroVector;
+
+	/**
+	 * The body its use started from (`UCataclysmSkillTemplate::StartsFrom`), which what it sets off on its path leaves
+	 * standing. Kept by the shot, because it finishes after its use has ended.
+	 */
+	TWeakObjectPtr<AActor> StartedFrom;
 
 	/**
 	 * The ailment the firing row's `Ailment=` names, copied when it is fired, or empty. Laid on what it lands on beside

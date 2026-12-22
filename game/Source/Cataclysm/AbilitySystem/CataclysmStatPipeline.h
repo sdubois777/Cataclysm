@@ -1896,10 +1896,11 @@ enum class ECataclysmStatCondition : uint8
 
 	/**
 	 * The character struck is struck from behind: the asker stands inside `UCataclysmSkillEffects::RearArcDegrees` about
-	 * its back (`IsBehind`), or the asker's skill counts every hit as from behind (`RearHits=1`, marked on the asker
-	 * around the hit: `UCataclysmAbilitySystemComponent::SetStrikingFromBehindByRule`). The Shadow's From Behind,
-	 * "hits that strike an enemy from behind, including hits a skill counts as struck from behind". The Death trees'
-	 * slice C6b1 (2026-11-25). IT TAKES NO VALUE.
+	 * its back (`IsBehind`), or, for a blow struck from another place (`FCataclysmHitDelivery::bStruckFromAPoint`), that
+	 * place is inside it, or the asker's skill counts every hit as from behind (`RearHits=1`, marked on the asker around
+	 * the hit: `UCataclysmAbilitySystemComponent::SetStrikingFromBehindByRule`). The Shadow's From Behind, "hits that strike
+	 * an enemy from behind, including hits a skill counts as struck from behind". The Death trees' slice C6b1 (2026-11-25).
+	 * IT TAKES NO VALUE.
 	 */
 	TargetStruckFromBehind
 		UMETA(DisplayName = "Target Struck From Behind"),

@@ -14,10 +14,12 @@
 #include "AbilitySystem/CataclysmDetonation.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmFollowThrough.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmHordeAscendant.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmRemains.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
@@ -31,6 +33,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
@@ -39,6 +42,7 @@
 #include "Character/CataclysmSkillLevels.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
+#include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
@@ -392,6 +396,18 @@ namespace CataclysmNecromancerTreeEditTest
 		TArray<AActor*> Bodies;
 		TArray<FVector> Places;
 	};
+
+	/** Take away what decides for each of these creatures, so that it does only what the test has it do. */
+	void StopTheirOwnDecisions(std::initializer_list<ACharacter*> Creatures)
+	{
+		for (ACharacter* Each : Creatures)
+		{
+			if (AController* Brain = Each ? Each->GetController() : nullptr)
+			{
+				Brain->UnPossess();
+			}
+		}
+	}
 
 	bool Stands(const ACataclysmMinion* Minion)
 	{
@@ -888,9 +904,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditStrengthInNumbersTest,
  * minions' own hits and kills and never set off more of them." A player hits a creature 20 metres off that has a guard at 5
  * metres, a Skeletal Mage at 9 and a thrall at 2, and also a guard at 12, a stunned imp and a turret beside it. Every blow
  * the creature takes is heard with who dealt it and what was sent. The first three strike once a second for a quarter of
- * their own blow. Of two creatures hit together a minion strikes the one nearest to it, and only that one; for one that the
- * player's own hit kills nobody uses its turn. Under Conduit a guard's own blow sets the strikes off and a strike does not.
- * CONTROL: with no row only the player's hit lands.
+ * their own blow. Of two creatures hit together a minion strikes the one nearest to it, and only that one, and the guard at
+ * 12 metres from the first is 7.6 from the second and strikes that; for one that the player's own hit kills nobody uses its
+ * turn. None of them decides anything by itself: what drives them is taken away. Under Conduit a guard's own blow sets the
+ * strikes off and a strike does not. CONTROL: with no row only the player's hit lands.
  */
 bool FCataclysmTreeEditStrengthInNumbersTest::RunTest(const FString&)
 {
@@ -924,6 +941,7 @@ bool FCataclysmTreeEditStrengthInNumbersTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	StopTheirOwnDecisions({Struck.Actor, Second.Actor, Taken.Actor, Guard, Mage, FarGuard, Stunned, Turret});
 
 	// WHO STRUCK WHOM, AND FOR WHAT, in the order the blows landed.
 	const TMap<const AActor*, FString> Names{{Player.Actor, TEXT("player")}, {Guard, TEXT("guard")},
@@ -990,7 +1008,7 @@ bool FCataclysmTreeEditStrengthInNumbersTest::RunTest(const FString&)
 	YouHit(Second);
 	CataclysmTestWorld::RunClock(World, 0.1f);
 	TestEqual(TEXT("**of two enemies hit together each strikes the one nearest to it, and one only**"), AreHeard(),
-			  FString(TEXT("guard on the second, mage, player, player on the second, thrall")));
+			  FString(TEXT("far guard on the second, guard on the second, mage, player, player on the second, thrall")));
 
 	CataclysmTestWorld::RunClock(World, 1.0f);
 	{
@@ -1020,6 +1038,492 @@ bool FCataclysmTreeEditStrengthInNumbersTest::RunTest(const FString&)
 	TestEqual(TEXT("CONTROL: a minion's own hit does"), AreHeard(),
 			  FString(TEXT("far guard, guard, mage, player, thrall")));
 	Events->OnHit.Remove(Listening);
+	return true;
+}
+
+// ==========================================================================
+// 5. Gathering Dark
+// ==========================================================================
+
+namespace CataclysmNecromancerTreeEditTest
+{
+	/** Gathering Dark's own row: 15 metres, for Heavy skills. */
+	TPair<const TCHAR*, FCataclysmStatModifier> StartsFromAMinion()
+	{
+		return {UCataclysmNecromancerArmy::SkillStartsFromMinionMetresStat,
+				Requiring(Flat(15.0f), CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Heavy))};
+	}
+
+	/** A skill of these cells that carries its slot's tag, as a row's skill does, and costs nothing. */
+	template <typename T>
+	T* GrantFree(const FHolder& Holder, const TCHAR* Cells, ECataclysmAbilitySlot Slot = ECataclysmAbilitySlot::Heavy,
+				 const TCHAR* Name = TEXT("A reaching swing"))
+	{
+		T* Skill = Grant<T>(Holder, Slot, Cells, Name);
+		if (Skill)
+		{
+			Skill->SkillTags.AddTag(CataclysmAbilitySlots::Tag(Slot));
+			Skill->ManaCostOverride = 0.0f;
+			Skill->FervourCostOverride = 0.0f;
+			Skill->CooldownOverride = 0.0f;
+		}
+		return Skill;
+	}
+
+	/** Have `Skill` aimed at this point from now on. */
+	void AimAt(UCataclysmSkillTemplate* Skill, const FVector& Point)
+	{
+		Skill->ClickedTarget = Skill->GetAvatarActorFromActorInfo()->GetWorld()->SpawnActor<ATargetPoint>(
+			Point, FRotator::ZeroRotator);
+	}
+
+	/** Press `Skill` aimed at this point. */
+	bool UseAt(const FHolder& Holder, UCataclysmSkillTemplate* Skill, const FVector& Point)
+	{
+		if (!Skill)
+		{
+			return false;
+		}
+		AimAt(Skill, Point);
+		return Holder.System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditGatheringDarkStartTest,
+	"Cataclysm.NecromancerTreeEdit.AHeavySkillStartsFromTheMinionNearestToWhereYouAim",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * GATHERING DARK (Necromancer_capstone_50, option 3): "Your Heavy skills start from you or from a minion of yours within 15
+ * metres, whichever is nearest to where you aim, and do not detonate that minion." A swing with a reach of 4 metres, and a
+ * creature 3 metres beyond each of what it could start from: the Necromancer, a guard 10 metres ahead, a guard 16 metres
+ * ahead, a turret 12 metres to one side and a thrall 12 metres to the other. The creature struck says where it started.
+ * CONTROLS: without the row, and for a skill in another slot, it starts from the Necromancer.
+ */
+bool FCataclysmTreeEditGatheringDarkStartTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	const FFoe BeforeYou(World, FVector(3 * M, 0, 0));
+	const FFoe BeforeTheGuard(World, FVector(13 * M, 0, 0));
+	const FFoe BeforeTheFarGuard(World, FVector(19 * M, 0, 0));
+	const FFoe BeforeTheTurret(World, FVector(0, 15 * M, 0));
+	const FFoe BeforeTheThrall(World, FVector(0, -15 * M, 0));
+	const FFoe Taken(World, FVector(0, -12 * M, 0), /*Health=*/1000.0f);
+	const ACataclysmMinion* Guard = Raise(Holder, TEXT("BarrowGuard"), FVector(10 * M, 0, 0), 0.0f);
+	const ACataclysmMinion* FarGuard = Raise(Holder, TEXT("BarrowGuard"), FVector(16 * M, 0, 0), 0.0f);
+	ACataclysmMinion* Turret = Raise(Holder, TEXT("BoltTurret"), FVector(0, 12 * M, 0), 0.0f);
+	UCataclysmStrikeSkill* Heavy = GrantFree<UCataclysmStrikeSkill>(Holder, TEXT("Radius=4; Angle=90"));
+	UCataclysmStrikeSkill* Special =
+		GrantFree<UCataclysmStrikeSkill>(Holder, TEXT("Radius=4; Angle=90"), ECataclysmAbilitySlot::Special);
+	if (!TestTrue(TEXT("set-up: two guards, a turret, a thrall and two swings"),
+				  Guard && FarGuard && Turret && Turret->IsDeployable()
+					  && UCataclysmCommand::Subjugate(Holder.Actor, Taken.Actor) && Heavy && Special))
+	{
+		return false;
+	}
+	FBodies Struck;
+	Struck.Add(TEXT("yours"), BeforeYou.Actor, FVector(3 * M, 0, 0));
+	Struck.Add(TEXT("the guard's"), BeforeTheGuard.Actor, FVector(13 * M, 0, 0));
+	Struck.Add(TEXT("the far guard's"), BeforeTheFarGuard.Actor, FVector(19 * M, 0, 0));
+	Struck.Add(TEXT("the turret's"), BeforeTheTurret.Actor, FVector(0, 15 * M, 0));
+	Struck.Add(TEXT("the thrall's"), BeforeTheThrall.Actor, FVector(0, -15 * M, 0));
+	const auto AimedAt = [&Holder, &Struck](UCataclysmStrikeSkill* Swing, float XMetres, float YMetres = 0.0f)
+	{
+		Struck.Restore();
+		return UseAt(Holder, Swing, FVector(XMetres * M, YMetres * M, 0)) ? Struck.Hurt() : FString(TEXT("not used"));
+	};
+
+	TestEqual(TEXT("CONTROL: without the row it starts from you"), AimedAt(Heavy, 13.0f), FString(TEXT("yours")));
+	Holder.Hold({StartsFromAMinion()});
+	TestEqual(TEXT("**AIMED NEAREST TO THE GUARD IT STARTS FROM THE GUARD**"), AimedAt(Heavy, 13.0f),
+			  FString(TEXT("the guard's")));
+	TestEqual(TEXT("**aimed nearest to you it starts from you**"), AimedAt(Heavy, 4.0f), FString(TEXT("yours")));
+	TestEqual(TEXT("**a guard 16 metres from you is too far, and the nearer one is used**"), AimedAt(Heavy, 19.0f),
+			  FString(TEXT("the guard's")));
+	TestEqual(TEXT("**it starts from a thrall as from any minion**"), AimedAt(Heavy, 0.0f, -15.0f),
+			  FString(TEXT("the thrall's")));
+	TestEqual(TEXT("**and from no turret**"), AimedAt(Heavy, 0.0f, 15.0f), FString(TEXT("nobody")));
+	TestEqual(TEXT("CONTROL: a skill that is not Heavy starts from you"), AimedAt(Special, 13.0f), FString(TEXT("yours")));
+
+	// A COPY STARTS WHERE ITS CASTER STANDS; a second use that a row grants is the player's own, and chooses as theirs does.
+	FCataclysmWeaponSkill Copied;
+	Copied.Name = TEXT("A reaching swing");
+	Copied.Slot = ECataclysmAbilitySlot::Heavy;
+	Copied.Shape = ECataclysmSkillShape::Strike;
+	Copied.Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=4; Angle=90"));
+	Copied.Tags = Heavy->SkillTags;
+	Copied.DamagePercent = 100.0f;
+	const auto CastAgain = [&](const FVector& Aim, const FVector* CastFrom, AActor* CastBy)
+	{
+		Struck.Restore();
+		return UCataclysmTriggeredSkill::Trigger(Holder.Actor, Copied, Aim, /*DamageShare=*/1.0f, /*bPaysCost=*/false,
+												 CastFrom, CastBy)
+			? Struck.Hurt() : FString(TEXT("not cast"));
+	};
+	const FVector AtTheTurret = Turret->GetActorLocation();
+	TestEqual(TEXT("**the turret's own copy of it starts from the turret**"),
+			  CastAgain(FVector(0, 15 * M, 0), &AtTheTurret, Turret), FString(TEXT("the turret's")));
+	TestEqual(TEXT("**and your second use of it from the guard**"), CastAgain(FVector(13 * M, 0, 0), nullptr, nullptr),
+			  FString(TEXT("the guard's")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditGatheringDarkMeasuredTest,
+	"Cataclysm.NecromancerTreeEdit.AHeavySkillThatStartsFromAMinionPullsPushesAndStrikesFromBehindFromThere",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * What a Heavy skill measures from its user is measured from the minion it starts from. An enemy 11 metres ahead of the
+ * Necromancer, between them and a guard at 14, and a swing that reaches it from either. With the row the blow comes from
+ * the guard: it strikes "from behind" an enemy whose back is to the guard, for the skill's own "more damage from behind"
+ * and for a row that asks the same of a hit's critical chance, and not one whose back is to the Necromancer; a pull and a
+ * push go the guard's way; and a trap is laid, and burning ground left, at the guard's feet. A use that is cancelled inside
+ * its own blow still leaves its ground there and still spares the guard. CONTROL for each: without the row, the other way
+ * round.
+ */
+bool FCataclysmTreeEditGatheringDarkMeasuredTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll HalfWay(50.0f);
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	const ACataclysmMinion* Guard = Raise(Holder, TEXT("BarrowGuard"), FVector(14 * M, 0, 0), 2.0f);
+	const FVector Between(11 * M, 0, 0);
+	UCataclysmStrikeSkill* Backstab =
+		GrantFree<UCataclysmStrikeSkill>(Holder, TEXT("Radius=12; Angle=90; MoreDamageFromBehind=50"));
+	UCataclysmStrikeSkill* Plain = GrantFree<UCataclysmStrikeSkill>(Holder, TEXT("Radius=12; Angle=90"));
+	if (!TestTrue(TEXT("set-up: a guard and two swings"), Guard && Backstab && Plain))
+	{
+		return false;
+	}
+	FCataclysmStatModifier SureFromBehind = Flat(100.0f);
+	SureFromBehind.Condition = ECataclysmStatCondition::TargetStruckFromBehind;
+	const TPair<const TCHAR*, FCataclysmStatModifier> Critical{TEXT("crit_chance"), SureFromBehind};
+
+	/** What one use takes from an enemy that turns its back to the Necromancer, or to the guard. */
+	const auto Takes = [&](UCataclysmStrikeSkill* Swing, bool bBackToYou)
+	{
+		const FFoe Enemy(World, Between);
+		Enemy.Actor->SetActorRotation(FRotator(0.0f, bBackToYou ? 0.0f : 180.0f, 0.0f));
+		return UseAt(Holder, Swing, Between) ? Enemy.Lost() : -1.0f;
+	};
+	const auto MeasureBehind = [&](UCataclysmStrikeSkill* Swing, const FRows& Without, const FRows& With, const TCHAR* What)
+	{
+		Holder.Hold(Without);
+		const float YouAtItsBack = Takes(Swing, /*bBackToYou=*/true);
+		const float YouBeforeIt = Takes(Swing, /*bBackToYou=*/false);
+		TestTrue(*FString::Printf(TEXT("CONTROL, %s: struck by you, more from behind"), What),
+				 YouBeforeIt > 0.0f && YouAtItsBack > YouBeforeIt * 1.2f);
+		Holder.Hold(With);
+		TestEqual(*FString::Printf(TEXT("**%s: not from behind when its back is to you**"), What),
+				  Takes(Swing, /*bBackToYou=*/true), YouBeforeIt, 0.01f);
+		TestEqual(*FString::Printf(TEXT("**%s: from behind when its back is to the guard**"), What),
+				  Takes(Swing, /*bBackToYou=*/false), YouAtItsBack, 0.01f);
+	};
+	MeasureBehind(Backstab, {}, {StartsFromAMinion()}, TEXT("the skill's own"));
+	MeasureBehind(Plain, {Critical}, {Critical, StartsFromAMinion()}, TEXT("a row's"));
+
+	/** Where one use leaves an enemy that stood at 11 metres. */
+	const auto Leaves = [&](const TCHAR* Cells)
+	{
+		const FFoe Enemy(World, Between);
+		UCataclysmStrikeSkill* Swing = GrantFree<UCataclysmStrikeSkill>(Holder, Cells);
+		return UseAt(Holder, Swing, Between) ? static_cast<float>(Enemy.Actor->GetActorLocation().X) / M : -1.0f;
+	};
+	const TCHAR* const Pulls = TEXT("Radius=12; Angle=90; ForcedMovement=Pull; ForcedMovementDistance=2");
+	const TCHAR* const Pushes = TEXT("Radius=12; Angle=90; Knockback=2");
+	Holder.Hold({});
+	TestTrue(TEXT("CONTROL: a pull brings it nearer to you"), Leaves(Pulls) < 10.0f);
+	TestTrue(TEXT("CONTROL: a push takes it away from you"), Leaves(Pushes) > 12.0f);
+	Holder.Hold({StartsFromAMinion()});
+	TestTrue(TEXT("**A PULL BRINGS IT NEARER TO THE GUARD**"), Leaves(Pulls) > 12.0f);
+	TestTrue(TEXT("**A PUSH TAKES IT AWAY FROM THE GUARD**"), Leaves(Pushes) < 10.0f);
+
+	/** Where one use lays its trap. */
+	const auto LaysAt = [&]()
+	{
+		const TArray<ACataclysmMinion*> Before = ACataclysmMinion::DevicesOf(Holder.Actor);
+		UCataclysmStrikeSkill* Wire = GrantFree<UCataclysmStrikeSkill>(
+			Holder, TEXT("PlacesTrap=1; ArmingSeconds=5; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1"));
+		UseAt(Holder, Wire, Between);
+		for (const ACataclysmMinion* Each : ACataclysmMinion::DevicesOf(Holder.Actor))
+		{
+			if (!Before.Contains(Each))
+			{
+				return static_cast<float>(Each->GetActorLocation().X) / M;
+			}
+		}
+		return -1.0f;
+	};
+	TestEqual(TEXT("**A TRAP IS LAID AT THE GUARD'S FEET**"), LaysAt(), 14.0f, 0.5f);
+
+	/** Where one use that detonates minions leaves its burning ground, cancelled as its blow lands when asked for. */
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	const auto LeavesGroundAt = [&](bool bCancelled)
+	{
+		TSet<const AActor*> Before;
+		for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+		{
+			Before.Add(*It);
+		}
+		const FFoe Enemy(World, Between);
+		UCataclysmStrikeSkill* Swing = GrantFree<UCataclysmStrikeSkill>(
+			Holder, TEXT("Radius=12; Angle=90; GroundRadius=2; GroundDuration=5; GroundPercent=20; Detonates=1"));
+		int32 Cancelled = 0;
+		const FDelegateHandle Listening = Events->OnHit.AddLambda([&](const FCataclysmHitNotice&)
+		{
+			if (bCancelled)
+			{
+				Cancelled += Swing->IsActive() ? 1 : 0;
+				Holder.System->CancelAllAbilities();
+			}
+		});
+		UseAt(Holder, Swing, Between);
+		Events->OnHit.Remove(Listening);
+		TestEqual(TEXT("set-up: cancelled inside its blow only when asked for"), Cancelled, bCancelled ? 1 : 0);
+		for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+		{
+			if (!Before.Contains(*It))
+			{
+				return static_cast<float>(It->GetActorLocation().X) / M;
+			}
+		}
+		return -1.0f;
+	};
+	TestEqual(TEXT("**BURNING GROUND IS LEFT AT THE GUARD'S FEET**"), LeavesGroundAt(/*bCancelled=*/false), 14.0f, 0.5f);
+	TestEqual(TEXT("**and there too when the use is cancelled inside its blow**"), LeavesGroundAt(/*bCancelled=*/true),
+			  14.0f, 0.5f);
+	TestTrue(TEXT("**and the guard stands after both**"), Stands(Guard));
+
+	Holder.Hold({});
+	TestEqual(TEXT("CONTROL: without the row the trap is laid at yours"), LaysAt(), 0.0f, 0.5f);
+	TestEqual(TEXT("CONTROL: and the ground left at yours"), LeavesGroundAt(/*bCancelled=*/false), 0.0f, 0.5f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditGatheringDarkSparesTest,
+	"Cataclysm.NecromancerTreeEdit.TheMinionASkillStartsFromIsNotDetonatedByIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "And do not detonate that minion." A guard 10 metres ahead that both skills start from, an imp on the way of a lance and
+ * an imp beside it: the lance sets off the first, the swing the second, and the guard stands after each. So does the minion
+ * that deals a blow for its commander under Mercy Stroke's skill enchantment. CONTROL: a skill that starts from the
+ * Necromancer and reaches the guard detonates it.
+ */
+bool FCataclysmTreeEditGatheringDarkSparesTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	const FFoe Enemy(World, FVector(20 * M, 0, 0));
+	const ACataclysmMinion* Guard = Raise(Holder, TEXT("BarrowGuard"), FVector(10 * M, 0, 0), 2.0f);
+	const ACataclysmMinion* OnTheWay = Raise(Holder, TEXT("Imp"), FVector(14 * M, 0, 0), 2.0f);
+	const ACataclysmMinion* Beside = Raise(Holder, TEXT("Imp"), FVector(10 * M, 3 * M, 0), 2.0f);
+	UCataclysmProjectileSkill* Lance = GrantFree<UCataclysmProjectileSkill>(
+		Holder, TEXT("Range=14; Radius=1.2; Pierce=99; Speed=2400; Detonates=1"));
+	UCataclysmStrikeSkill* Swing =
+		GrantFree<UCataclysmStrikeSkill>(Holder, TEXT("Radius=4; Angle=360; Detonates=1"));
+	if (!TestTrue(TEXT("set-up: a guard, two imps, a lance and a swing"), Guard && OnTheWay && Beside && Lance && Swing))
+	{
+		return false;
+	}
+	Holder.Hold({StartsFromAMinion()});
+
+	// Aimed 1 metre beyond the guard, on the line to the enemy, so the guard is the nearest to the aim.
+	TestTrue(TEXT("set-up: the lance is used"), UseAt(Holder, Lance, FVector(11 * M, 0, 0)));
+	for (int32 Steps = 0; Steps < 240 && IsValid(Lance->InFlight) && Lance->InFlight->Step(1.0f / 60.0f); ++Steps)
+	{
+	}
+	TestTrue(TEXT("**the lance strikes an enemy 20 metres away, 10 from the guard**"), Enemy.Lost() > 0.0f);
+	TestTrue(TEXT("**THE GUARD IT STARTED FROM STANDS**"), Stands(Guard));
+	TestTrue(TEXT("and the imp on its way went off, the one beside it did not"), !Stands(OnTheWay) && Stands(Beside));
+
+	TestTrue(TEXT("set-up: the swing is used"), UseAt(Holder, Swing, FVector(11 * M, 0, 0)));
+	TestTrue(TEXT("**THE GUARD THE SWING STARTED FROM STANDS**"), Stands(Guard));
+	TestFalse(TEXT("and the imp beside it went off"), Stands(Beside));
+
+	// A BLOW A MINION DEALS STARTS FROM THAT MINION. An enemy 2 metres from the guard, and an imp within its reach.
+	const FFoe AtTheGuard(World, FVector(12 * M, 0, 0));
+	const ACataclysmMinion* Another = Raise(Holder, TEXT("Imp"), FVector(12 * M, -2 * M, 0), 2.0f);
+	Holder.Hold({{UCataclysmStrikeSkill::StrikeDealtByMinionMetresStat, Flat(11.0f)}});
+	TestTrue(TEXT("set-up: the swing is used again"), Another && UseAt(Holder, Swing, FVector(1 * M, 0, 0)));
+	TestTrue(TEXT("set-up: the guard, the nearest minion, dealt it"), Swing->LastDealtBy.Get() == Guard);
+	TestTrue(TEXT("**THE GUARD THAT DEALT THE BLOW STANDS**"), Stands(Guard));
+	TestFalse(TEXT("and an imp in reach of it went off"), Stands(Another));
+
+	Holder.Hold({});
+	UCataclysmStrikeSkill* Wide =
+		GrantFree<UCataclysmStrikeSkill>(Holder, TEXT("Radius=11; Angle=90; Detonates=1"));
+	TestTrue(TEXT("set-up: a wide swing of the Necromancer's own"), UseAt(Holder, Wide, FVector(11 * M, 0, 0)));
+	TestFalse(TEXT("CONTROL: a skill that starts from you and reaches the guard detonates it"), Stands(Guard));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditGatheringDarkHoldsTest,
+	"Cataclysm.NecromancerTreeEdit.WhereAHeavySkillStartsIsChosenAtThePressAndHoldsUntilItsBlowLands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The minion is chosen when the skill is used. A skill whose blow lands a second later lands where that minion has gone, and
+ * where it stood at the press when it has left the world by then. A swing that is held back chooses when it is let go, for
+ * the player aims until then. Follow Through's repeat starts where the use it repeats did. A second blow of the same use
+ * holds the same start.
+ */
+bool FCataclysmTreeEditGatheringDarkHoldsTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	const FVector Ahead(13 * M, 0, 0);
+	const FFoe BeforeYou(World, FVector(3 * M, 0, 0));
+	const FFoe BeforeTheGuard(World, Ahead);
+	const FFoe WhereItWent(World, FVector(11 * M, 5 * M, 0));
+	ACataclysmMinion* Guard = Raise(Holder, TEXT("BarrowGuard"), FVector(10 * M, 0, 0), 0.0f);
+	UCataclysmStrikeSkill* Held = GrantFree<UCataclysmStrikeSkill>(
+		Holder, TEXT("Radius=4; Angle=90; ChargeTime=2; MinDamagePercent=100; MaxDamagePercent=200"));
+	UCataclysmStrikeSkill* Swing = GrantFree<UCataclysmStrikeSkill>(Holder, TEXT("Radius=4; Angle=90"));
+	UCataclysmStrikeSkill* Again =
+		GrantFree<UCataclysmStrikeSkill>(Holder, TEXT("Radius=4; Angle=90; MaxTargets=1"), ECataclysmAbilitySlot::Heavy,
+										 TEXT("A swing that is repeated"));
+	if (!TestTrue(TEXT("set-up: a guard and three swings"), Guard && Held && Swing && Again))
+	{
+		return false;
+	}
+	StopTheirOwnDecisions({BeforeYou.Actor, BeforeTheGuard.Actor, WhereItWent.Actor, Guard});
+	FBodies Struck;
+	Struck.Add(TEXT("yours"), BeforeYou.Actor, FVector(3 * M, 0, 0));
+	Struck.Add(TEXT("the guard's"), BeforeTheGuard.Actor, Ahead);
+	Struck.Add(TEXT("where it went"), WhereItWent.Actor, FVector(11 * M, 5 * M, 0));
+
+	Holder.Hold({StartsFromAMinion()});
+	TestTrue(TEXT("set-up: a swing is held back, aimed at your feet"), UseAt(Holder, Held, FVector(1 * M, 0, 0)));
+	AimAt(Held, Ahead);
+	Held->ReleaseTheSwing();
+	TestEqual(TEXT("**A HELD SWING STARTS WHERE YOU AIM WHEN YOU LET GO**"), Struck.Hurt(), FString(TEXT("the guard's")));
+
+	Holder.Hold({StartsFromAMinion(), {UCataclysmSkillTemplate::BlowDelaySecondsStat, Flat(1.0f)}});
+	Struck.Restore();
+	TestTrue(TEXT("set-up: a swing that lands a second later"), UseAt(Holder, Swing, Ahead));
+	Guard->SetActorLocation(FVector(10 * M, 8 * M, 0));
+	CataclysmTestWorld::RunClock(World, 1.2f);
+	TestEqual(TEXT("**IT LANDS WHERE THE GUARD HAS GONE**"), Struck.Hurt(), FString(TEXT("where it went")));
+
+	Guard->SetActorLocation(FVector(10 * M, 0, 0));
+	Struck.Restore();
+	TestTrue(TEXT("set-up: another"), UseAt(Holder, Swing, Ahead));
+	const FCataclysmUseFigures First = Swing->FiguresOfThisUse();
+	Guard->Destroy();
+	CataclysmTestWorld::RunClock(World, 1.2f);
+	TestEqual(TEXT("**AND WHERE IT STOOD AT THE PRESS WHEN IT IS GONE BY THEN**"), Struck.Hurt(),
+			  FString(TEXT("the guard's")));
+
+	// A LATER BLOW OF THE SAME USE, on an instance of its own, is told what the first held.
+	Again->TakeTheFiguresOf(First);
+	TestTrue(TEXT("**a later blow of that use starts where it did**"),
+			 Again->StartsFrom.IsSet() && FVector::Dist2D(Again->StartsFrom.Place(), FVector(10 * M, 0, 0)) < 1.0f);
+	Again->StartsFrom = FCataclysmUseStart();
+
+	// FOLLOW THROUGH. The creature before the guard dies, and the nearest to the guard is at its side.
+	const ACataclysmMinion* Next = Raise(Holder, TEXT("BarrowGuard"), FVector(10 * M, 0, 0), 0.0f);
+	const FFoe Weak(World, FVector(13 * M, 1 * M, 0), /*Health=*/1.0f);
+	const FFoe AtItsSide(World, FVector(10 * M, -3 * M, 0));
+	Struck.Restore();
+	BeforeTheGuard.Actor->SetActorLocation(FVector(40 * M, 40 * M, 0));
+	Holder.Hold({StartsFromAMinion(), {UCataclysmFollowThrough::EverySecondsStat, Flat(3.0f)}});
+	TestTrue(TEXT("set-up: a swing from the next guard kills"),
+			 Next && UseAt(Holder, Again, FVector(13 * M, 1 * M, 0)) && UCataclysmSkillEffects::IsDead(Weak.Actor));
+	TestTrue(TEXT("set-up: and earns a repeat"),
+			 UCataclysmFollowThrough::NoteMeleeKill(Holder.Actor, FName(*Again->SkillName)));
+	TestTrue(TEXT("**THE REPEAT FINDS THE ENEMY NEAREST TO THE GUARD**"),
+			 UCataclysmFollowThrough::MakePendingRepeat(Holder.Actor));
+	TestTrue(TEXT("**and strikes it from there**"), AtItsSide.Lost() > 0.0f);
+	TestEqual(TEXT("CONTROL: the creature before you is untouched"), BeforeYou.Lost(), 0.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditGatheringDarkKeyTest,
+	"Cataclysm.NecromancerTreeEdit.AHeavyKeyThatPlacesAGadgetOrATrapPlacesItAtTheMinionTheSkillWouldStartFrom",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Items turn the Heavy key into one that places a gadget or a trap, which then casts the Heavy skill from its own place. Its
+ * place is the minion the skill would have started from, a guard 10 metres ahead, for an aim nearest to the guard, and the
+ * player's feet for one nearest to the player. CONTROL: without the row the player's feet for both.
+ */
+bool FCataclysmTreeEditGatheringDarkKeyTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPlayer Player(World);
+	ACataclysmMinion* Guard = Raise(Player, TEXT("BarrowGuard"), FVector(10 * M, 0, 0), 0.0f);
+	if (!TestTrue(TEXT("set-up: a player and a guard"), Player.IsUsable() && Guard))
+	{
+		return false;
+	}
+	StopTheirOwnDecisions({Guard});
+	Player.Set(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 10000.0f);
+	Player.Set(UCataclysmVitalAttributeSet::GetManaAttribute(), 10000.0f);
+	const FGameplayTag HeavyKey = CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Heavy);
+	const auto PlacedAt = [&](float AimMetres)
+	{
+		// The time a use of the skill takes, for its key places one trap in that time.
+		CataclysmTestWorld::RunClock(World, 3.0f);
+		const TArray<ACataclysmMinion*> Before = ACataclysmMinion::DevicesOf(Player.Actor);
+		const FVector Aim(AimMetres * M, 0, 0);
+		// AS THE CONTROLLER PRESSES IT: the gadget's press first, then the key.
+		if (!Player.System->PressOfASkillGadgetSlot(HeavyKey, &Aim))
+		{
+			Player.System->AbilityInputTagPressed(HeavyKey, &Aim);
+		}
+		Player.System->AbilityInputTagReleased(HeavyKey);
+		for (const ACataclysmMinion* Each : ACataclysmMinion::DevicesOf(Player.Actor))
+		{
+			if (!Before.Contains(Each))
+			{
+				return static_cast<float>(FVector::Dist2D(Each->GetActorLocation(), Player.Actor->GetActorLocation())) / M;
+			}
+		}
+		return -1.0f;
+	};
+	for (const TCHAR* Turned : {UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat,
+								UCataclysmAbilitySystemComponent::SkillSlotIsATrapStat})
+	{
+		const TPair<const TCHAR*, FCataclysmStatModifier> Converts{Turned, Requiring(Flat(1.0f), HeavyKey)};
+		Player.Hold({Converts});
+		TestEqual(*FString::Printf(TEXT("CONTROL, %s: without the row at your feet"), Turned), PlacedAt(12.0f), 0.0f, 0.5f);
+		Player.Hold({Converts, StartsFromAMinion()});
+		TestEqual(*FString::Printf(TEXT("**%s: AT THE GUARD**"), Turned), PlacedAt(12.0f), 10.0f, 0.5f);
+		TestEqual(*FString::Printf(TEXT("**%s: and at your feet for an aim nearest to you**"), Turned), PlacedAt(2.0f),
+				  0.0f, 0.5f);
+	}
 	return true;
 }
 

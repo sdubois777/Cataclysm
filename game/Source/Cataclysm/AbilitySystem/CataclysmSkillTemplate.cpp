@@ -52,6 +52,7 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 // For binding together the creatures one throw pinned, so that killing any of
 // them frees the rest. The Spear's Skewer. Issue #37.
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmPinnedLine.h"
 // For the weapon Buried Fire leaves standing in the ground, which decides both
 // how long a plant has been growing hotter and which skills are refused while it
@@ -480,6 +481,12 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	// EVERY USE BEGINS HITTING WHAT ITS OWN SHAPE HITS. Written here and not below, because a free start skips the
 	// block that takes what a row rolled.
 	ThisUseHitsAllWithinCm = 0.0f;
+
+	// AND FROM ITS USER, until its shape chooses otherwise (`ChooseWhereItStarts`). The last use's start is let go here and
+	// not as that use ended, because a hit its user took inside its own blow may have cancelled it there
+	// (`hit_taken_cancels_skills`), and the rest of that blow, the minion it spares and the ground it leaves still ask where
+	// it started. 2026-12-21.
+	StartsFrom = FCataclysmUseStart();
 
 	// A NEW USE, NUMBERED AND AIMED, BEFORE ANYTHING READS THE AIM: the skill-use announcement below reads it. The new-code
 	// drawbacks' slice 1 (2026-12-18): D1-1 and D3-4. See `BeginANewUse`.
@@ -1552,8 +1559,6 @@ void UCataclysmSkillTemplate::EndAbility(
 	// AND THAT IT WAS A LATER BLOW OF A USE (2026-12-21), for the same reason.
 	bLaterBlowOfAUse = false;
 	FirstBlowsFigures = FCataclysmUseFigures();
-	// AND THE CREATURE A ROW CAST IT THROUGH (DEM-STF-H-6, 2026-12-18): one use's origin.
-	CastThrough.Reset();
 	// AND THE ENEMY A CLICK SWUNG THIS USE AT, ruled 2026-10-16 (P7-b): it is one use's aim.
 	ClickedTarget.Reset();
 }
@@ -2914,7 +2919,8 @@ bool UCataclysmSkillTemplate::DetonatesOwnMinions() const
 		&& UCataclysmDetonation::WeaponSkillsDetonateOwnMinions(Avatar());
 }
 
-int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere(TFunctionRef<bool(const AActor&)> IsInside)
+int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere(TFunctionRef<bool(const AActor&)> IsInside,
+													   const AActor* StartedFrom)
 {
 	AActor* Self = Avatar();
 
@@ -2964,7 +2970,7 @@ int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere(TFunctionRef<bool(const A
 		if (Minion && Minion->Summoner.Get() == Self && !Minion->bIsMachine)
 		{
 			++Held;
-			if (IsInside(*Minion))
+			if (Minion != StartedFrom && IsInside(*Minion))
 			{
 				Caught.Add(Minion);
 			}
@@ -3014,15 +3020,16 @@ int32 UCataclysmSkillTemplate::DetonateOwnMinionsAround(const FVector& Centre, f
 	{
 		const float Reach = RadiusCm + UCataclysmTargeting::BodyRadiusOf(&Minion);
 		return FVector::DistSquared2D(Minion.GetActorLocation(), Centre) <= Reach * Reach;
-	});
+	}, StartsFrom.Body.Get());
 }
 
 int32 UCataclysmSkillTemplate::DetonateOwnMinionsAlong(const FVector& Start, const FVector& End, float HalfWidthCm)
 {
-	return DetonateOwnMinionsAlongPath({Start, End}, HalfWidthCm);
+	return DetonateOwnMinionsAlongPath({Start, End}, HalfWidthCm, StartsFrom.Body.Get());
 }
 
-int32 UCataclysmSkillTemplate::DetonateOwnMinionsAlongPath(const TArray<FVector>& Path, float HalfWidthCm)
+int32 UCataclysmSkillTemplate::DetonateOwnMinionsAlongPath(const TArray<FVector>& Path, float HalfWidthCm,
+														   const AActor* StartedFrom)
 {
 	// EACH BODY MEASURED AT ITS CENTRE, as `UCataclysmTargeting::FindEnemiesInLine` measures an enemy.
 	if (HalfWidthCm <= 0.0f)
@@ -3039,7 +3046,7 @@ int32 UCataclysmSkillTemplate::DetonateOwnMinionsAlongPath(const TArray<FVector>
 			}
 		}
 		return false;
-	});
+	}, StartedFrom);
 }
 
 int32 UCataclysmSkillTemplate::OrderEveryCommandedStrikeOn(AActor* Target)
@@ -3918,10 +3925,59 @@ FVector UCataclysmSkillTemplate::CastOrigin() const
 	{
 		return FreeRepeatOrigin;
 	}
-	// AND THE CREATURE OR GADGET A ROW CASTS THIS USE THROUGH, while it stands (DEM-STF-H-6, 2026-12-18). See `CastThrough`.
-	if (const AActor* Through = CastThrough.Get())
+	// AND WHERE THE BODY IT STARTS FROM IS (DEM-STF-H-6, 2026-12-18; Gathering Dark, 2026-12-21). See `StartsFrom`.
+	if (StartsFrom.IsSet())
 	{
-		return Through->GetActorLocation();
+		return StartsFrom.Place();
+	}
+	const AActor* Self = Avatar();
+	return Self ? Self->GetActorLocation() : FVector::ZeroVector;
+}
+
+FVector FCataclysmUseStart::Place() const
+{
+	const AActor* Standing = Body.Get();
+	return Standing ? Standing->GetActorLocation() : At.Get(FVector::ZeroVector);
+}
+
+void UCataclysmSkillTemplate::StartFrom(AActor* Body)
+{
+	StartsFrom = FCataclysmUseStart();
+	if (IsValid(Body))
+	{
+		StartsFrom.Body = Body;
+		StartsFrom.At = Body->GetActorLocation();
+	}
+}
+
+void UCataclysmSkillTemplate::ChooseWhereItStarts(AActor* NamedByARow)
+{
+	// A COPY STARTS WHERE IT WAS TOLD TO: a gadget's and a trap's from their place, a follower's from the follower, which
+	// is its avatar. "Your Heavy skills" are the ones the player uses.
+	if (bFreeRepeatHasOrigin || !FreeRepeatCastBy.IsExplicitlyNull())
+	{
+		return;
+	}
+	// FOLLOW THROUGH REPEATS A USE, SO IT STARTS WHERE THAT USE DID, and it has looked for its enemy from there. A free start
+	// on an instance of its own, a row's second swing, has no use before it and chooses by the same aim as the first.
+	if (bFreeRepeat && LastStart.IsSet())
+	{
+		StartsFrom = LastStart.GetValue();
+		return;
+	}
+	StartFrom(NamedByARow ? NamedByARow
+						  : UCataclysmNecromancerArmy::MinionASkillStartsFrom(Avatar(), SkillTags, AimPointAsAimed()));
+	if (!bFreeRepeat)
+	{
+		LastStart = StartsFrom;
+	}
+}
+
+FVector UCataclysmSkillTemplate::WhereARepeatStarts() const
+{
+	if (LastStart.IsSet() && LastStart->IsSet())
+	{
+		return LastStart->Place();
 	}
 	const AActor* Self = Avatar();
 	return Self ? Self->GetActorLocation() : FVector::ZeroVector;
@@ -3957,10 +4013,10 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 		return false;
 	}
 
-	// W8 (issue #2972, slice WS3): THE USE PLACES THE TRAP AND DOES NOTHING ELSE. Placed where the use is cast from, the
-	// caster's feet for a press (T3). A use that places none (the type row missing) has still been paid for, as a press
-	// of a converted slot that placed nothing is not; the type row is generated with the game, so it is a broken build
-	// and not a play state. Logged by `PlaceRowTrap`.
+	// W8 (issue #2972, slice WS3): THE USE PLACES THE TRAP AND DOES NOTHING ELSE. Placed where the use is cast from: for a
+	// press the caster's feet (T3), or those of the minion it starts from (Gathering Dark, 2026-12-21). A use that places
+	// none (the type row missing) has still been paid for, as a press of a converted slot that placed nothing is not; the
+	// type row is generated with the game, so it is a broken build and not a play state. Logged by `PlaceRowTrap`.
 	// THROWN RATHER THAN PLACED while `trap_thrown_metres` gives this skill a reach (WAR-DAG-S-3, ruled 2026-12-09): at
 	// the aim clamped to that reach, at the caster's height as `AimedPointWithin` gives it, then moved up or down by as
 	// much as the floor under it differs from the floor under the cast origin, so the trap stands as high above the
@@ -4111,6 +4167,7 @@ FCataclysmUseFigures UCataclysmSkillTemplate::FiguresOfThisUse() const
 	Figures.HitsAllWithinCm = ThisUseHitsAllWithinCm;
 	Figures.FervourSpent = FervourSpentByThisUse;
 	Figures.CastBy = FreeRepeatCastBy;
+	Figures.Start = StartsFrom;
 	return Figures;
 }
 
@@ -4124,6 +4181,7 @@ void UCataclysmSkillTemplate::TakeTheFiguresOf(const FCataclysmUseFigures& First
 	LastHealthCostPercentOfMaximum = First.HealthCostPercent;
 	ThisUseHitsAllWithinCm = First.HitsAllWithinCm;
 	FervourSpentByThisUse = First.FervourSpent;
+	StartsFrom = First.Start;
 	MarkTheUseAsSpendingFervour();
 }
 
@@ -4394,10 +4452,11 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	Delivery.Skill = this;
 	Delivery.UseNumber = UseNumber; // D1-1: this use's blow.
 
-	// AND WHERE THIS USE WAS CAST FROM, when a free start was given a place: a gadget's copy. Ruled 2026-10-14. The
-	// distance to the target is then measured from there; see `FCataclysmHitDelivery::bStruckFromAPoint`.
-	Delivery.bStruckFromAPoint = bFreeRepeatHasOrigin;
-	Delivery.StruckFromPoint = FreeRepeatOrigin;
+	// AND WHERE THIS USE WAS CAST FROM, when that was not the player's own place: a gadget's copy (ruled 2026-10-14), or a
+	// use that starts from another body (`StartsFrom`). The distance to the target is then measured from there; see
+	// `FCataclysmHitDelivery::bStruckFromAPoint`.
+	Delivery.bStruckFromAPoint = StartsElsewhere();
+	Delivery.StruckFromPoint = CastOrigin();
 
 	// AND HOW MANY ENEMIES THIS ATTACK STRUCK TOGETHER, with any damage it bought
 	// with Fervour. Issue #1515. Begun here only when no attack is already in
@@ -4467,13 +4526,14 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		// the far side and then measuring -- would leave the row's own sentence
 		// depending on which way each creature happened to turn.
 		//
-		// MEASURED FROM WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy strikes from the gadget's place.
+		// MEASURED FROM WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy strikes from the gadget's place, and a use
+		// that starts from a minion from the minion's (Gathering Dark, 2026-12-21).
 		// `IsBehind` ALSO ANSWERS YES FOR A STRIKER WHOSE OWN SKILL COUNTS ITS EVERY HIT AS FROM BEHIND (Slipstream's row
 		// after a move, Grave Shroud's first seconds); a use cast from another place asks that beside the place.
 		const bool bFromBehind = Params.bRearHits
-			|| (bFreeRepeatHasOrigin ? UCataclysmSkillEffects::IsBehindFrom(FreeRepeatOrigin, Target)
-										   || UCataclysmSkillEffects::CountsEveryHitAsFromBehind(Self)
-									 : UCataclysmSkillEffects::IsBehind(Self, Target));
+			|| (StartsElsewhere() ? UCataclysmSkillEffects::IsBehindFrom(CastOrigin(), Target)
+										|| UCataclysmSkillEffects::CountsEveryHitAsFromBehind(Self)
+								  : UCataclysmSkillEffects::IsBehind(Self, Target));
 
 		// AND A ROW MAY ASK FOR MORE DAMAGE WHEN IT IS. The Dagger's Emberpierce:
 		// "the strike deals 40% more damage from behind."
@@ -4782,8 +4842,8 @@ float UCataclysmSkillTemplate::ShareTheBlowWithAllies(const TArray<AActor*>& All
 	Delivery.ChargeRangeMetres = BlowChargeRangeMetres;
 	Delivery.Skill = this;
 	Delivery.UseNumber = UseNumber; // D1-1: as the swing's own blow, field for field (R4).
-	Delivery.bStruckFromAPoint = bFreeRepeatHasOrigin;
-	Delivery.StruckFromPoint = FreeRepeatOrigin;
+	Delivery.bStruckFromAPoint = StartsElsewhere();
+	Delivery.StruckFromPoint = CastOrigin();
 	Delivery.EnemiesStruckTogether = AttackEnemiesStruckTogether;
 	Delivery.IncreasedDamageBoughtPercent = AttackIncreasedDamageBoughtPercent;
 	Delivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
@@ -4808,9 +4868,9 @@ float UCataclysmSkillTemplate::ShareTheBlowWithAllies(const TArray<AActor*>& All
 		// AND THE SKILL'S OWN MORE DAMAGE FROM BEHIND, as `HitTargets` gives each target before `ApplyHit`: part of
 		// what the blow is worth where the ally stands, and not a rider.
 		const bool bFromBehind = Params.bRearHits
-			|| (bFreeRepeatHasOrigin ? UCataclysmSkillEffects::IsBehindFrom(FreeRepeatOrigin, Ally)
-										   || UCataclysmSkillEffects::CountsEveryHitAsFromBehind(Self)
-									 : UCataclysmSkillEffects::IsBehind(Self, Ally));
+			|| (StartsElsewhere() ? UCataclysmSkillEffects::IsBehindFrom(CastOrigin(), Ally)
+										|| UCataclysmSkillEffects::CountsEveryHitAsFromBehind(Self)
+								  : UCataclysmSkillEffects::IsBehind(Self, Ally));
 		const float PercentThisBlow =
 			bFromBehind && Params.MoreDamageFromBehind > 0.0f
 				? DamagePercent * (1.0f + Params.MoreDamageFromBehind / 100.0f)
@@ -5426,7 +5486,8 @@ bool UCataclysmSkillTemplate::ApplyKnockbackTo(AActor* Self, AActor* Target) con
 			return bStoppedShort;
 		}
 	}
-	UCataclysmSkillEffects::ApplyKnockback(Self, Target, Params.KnockbackCm, &bStoppedShort);
+	// AWAY FROM WHERE THE USE IS CAST: the player, or the body it starts from (`StartsFrom`).
+	UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Target, CastOrigin(), Params.KnockbackCm, &bStoppedShort);
 	return bStoppedShort;
 }
 
@@ -5736,21 +5797,17 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 		// Void Warhammer's Fallen Moon, 2026-12-21). ASKED FIRST, so a gadget's copy of such a skill heaps its catch where
 		// the copy lands and not at the gadget.
 		//
-		// OTHERWISE TOWARD WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy hauls its catch to the gadget.
+		// OTHERWISE TOWARD WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy hauls its catch to the gadget, and a use
+		// that starts from a minion hauls it to the minion (Gathering Dark, 2026-12-21).
 		if (Params.bPullsToLandingPoint)
 		{
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(),
 												  Params.ForcedMovementDistanceCm);
 		}
-		else if (bFreeRepeatHasOrigin)
-		{
-			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, FreeRepeatOrigin,
-												  Params.ForcedMovementDistanceCm);
-		}
 		else
 		{
-			UCataclysmSkillEffects::ApplyPull(Self, Target,
-											  Params.ForcedMovementDistanceCm);
+			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, CastOrigin(),
+												  Params.ForcedMovementDistanceCm);
 		}
 	}
 

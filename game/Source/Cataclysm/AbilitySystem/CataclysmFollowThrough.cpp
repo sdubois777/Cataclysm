@@ -130,13 +130,14 @@ bool UCataclysmFollowThrough::MakePendingRepeat(AActor* Character)
 		return false;
 	}
 
-	// THE NEAREST LIVING ENEMY WITHIN THE SKILL'S OWN REACH. The basic attack's
+	// THE NEAREST LIVING ENEMY WITHIN THE SKILL'S OWN REACH, from where the use it repeats started: the character, or a
+	// minion of theirs (Gathering Dark, 2026-12-21), which the repeat starts from too. The basic attack's
 	// reach is the one its swing uses; every other skill's is its range, or its
 	// radius when it states no range.
 	const float ReachCm = Skill->GetDesignedSlot() == ECataclysmAbilitySlot::BasicAttack
 		? UCataclysmBasicAttack::ReachCmOf(System)
 		: Skill->RequirementReachCm();
-	const FVector From = Character->GetActorLocation();
+	const FVector From = Skill->WhereARepeatStarts();
 	const AActor* Nearest = nullptr;
 	float NearestSquared = TNumericLimits<float>::Max();
 	for (const AActor* Enemy :

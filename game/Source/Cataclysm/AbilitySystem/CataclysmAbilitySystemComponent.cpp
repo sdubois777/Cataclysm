@@ -326,7 +326,7 @@ float UCataclysmAbilitySystemComponent::TakeNextDisplacementShare()
 	return 1.0f / static_cast<float>(1 << Halvings);
 }
 
-void UCataclysmAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag& InputTag)
+void UCataclysmAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag& InputTag, const FVector* AimAt)
 {
 	if (!InputTag.IsValid())
 	{
@@ -335,14 +335,14 @@ void UCataclysmAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag
 
 	// A SLOT CONVERTED INTO A SKILL TRAP PLACES ONE AS A PAID USE AND QUEUES NOTHING, so the skill itself is never
 	// started from the player. Ruled 2026-10-19 (T5, T19). First, because a slot converted both ways makes a trap (T17).
-	if (PressOfASkillTrapSlot(InputTag))
+	if (PressOfASkillTrapSlot(InputTag, AimAt))
 	{
 		return;
 	}
 
 	// A SLOT CONVERTED INTO A SKILL GADGET PLACES OR MOVES ITS GADGET AND QUEUES NOTHING, so the player's skill is
 	// never tried: no mana, no cooldown, no lock and no skill-used notice. Ruled 2026-10-16 (S7).
-	if (PressOfASkillGadgetSlot(InputTag))
+	if (PressOfASkillGadgetSlot(InputTag, AimAt))
 	{
 		return;
 	}
@@ -2800,12 +2800,17 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 
 	// AND WHETHER IT IS STRUCK FROM BEHIND: the asker inside the rear arc of the target's facing, or the asker's skill
 	// counting every hit as from behind (`RearHits=1`, marked on the asker around the hit). The Death trees' slice C6b1.
+	// FROM WHERE THE BLOW IS STRUCK, when that is another place (`SetStrikingFrom`, 2026-12-21).
 	if (bWantsBehind && State.AskingAbilitySystem)
 	{
 		const UCataclysmAbilitySystemComponent* Asker =
 			Cast<const UCataclysmAbilitySystemComponent>(State.AskingAbilitySystem);
+		const AActor* Striker = State.AskingAbilitySystem->GetAvatarActor();
 		State.bTargetStruckFromBehind = (Asker && Asker->IsStrikingFromBehindByRule())
-			|| UCataclysmSkillEffects::IsBehind(State.AskingAbilitySystem->GetAvatarActor(), Target);
+			|| (Asker && Asker->StrikingFrom().IsSet()
+					? UCataclysmSkillEffects::IsBehindFrom(Asker->StrikingFrom().GetValue(), Target)
+						|| UCataclysmSkillEffects::CountsEveryHitAsFromBehind(Striker)
+					: UCataclysmSkillEffects::IsBehind(Striker, Target));
 	}
 
 	// THE TARGET'S RARITY RUNG, the Death trees of 2026-11-24: the rung the spawner set, as `IsBoss` reads it below.
@@ -14336,6 +14341,23 @@ bool UCataclysmAbilitySystemComponent::SlotIsASkillGadget(ECataclysmAbilitySlot 
 		&& StatForSkill(FName(SkillSlotIsAGadgetStat), SkillGadgetSlotTags(Slot), 0.0f) > 0.0f;
 }
 
+namespace
+{
+	/**
+	 * Where a press of `Slot` puts the gadget or trap an item turned it into: the player's feet, or those of the minion the
+	 * slot's skill would start from for this aim (Gathering Dark, 2026-12-21), so that what the skill would have done from
+	 * there is done there.
+	 */
+	FVector FeetForAConvertedSlot(const UCataclysmAbilitySystemComponent& System, AActor* Player, ECataclysmAbilitySlot Slot,
+								  const FVector* AimAt)
+	{
+		const AActor* Minion = AimAt
+			? UCataclysmNecromancerArmy::MinionASkillStartsFrom(Player, System.SkillGadgetSlotTags(Slot), *AimAt)
+			: nullptr;
+		return Minion ? Minion->GetActorLocation() : Player->GetActorLocation();
+	}
+}
+
 bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTag& SlotTag, const FVector* AimAt)
 {
 	const ECataclysmAbilitySlot Slot = SkillGadgetSlotNamedBy(SlotTag);
@@ -14372,7 +14394,7 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTa
 	// there is no longer one per slot.
 	if (SkillGadgetMayBePlacedNow(Slot))
 	{
-		ACataclysmMinion::PlaceSkillGadget(Player, Slot, At);
+		ACataclysmMinion::PlaceSkillGadget(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt));
 		return true;
 	}
 	// AND WITH NO ROOM, EVERY GADGET MOVES TO WHERE THE PLAYER AIMS (G1), keeping each one's health and clock, at the
@@ -14561,7 +14583,7 @@ bool UCataclysmAbilitySystemComponent::SlotIsASkillTrap(ECataclysmAbilitySlot Sl
 		&& StatForSkill(FName(SkillSlotIsATrapStat), SkillGadgetSlotTags(Slot), 0.0f) > 0.0f;
 }
 
-bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag& SlotTag)
+bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag& SlotTag, const FVector* AimAt)
 {
 	const ECataclysmAbilitySlot Slot = SkillGadgetSlotNamedBy(SlotTag);
 	if (!SlotIsASkillTrap(Slot))
@@ -14609,8 +14631,9 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 	const bool bBasicTrap = Slot == ECataclysmAbilitySlot::BasicAttack;
 	const bool bTimedByItsUse = !bBasicTrap && Ability && Ability->GetBaseCooldown() <= 0.0f;
 
-	// AT THE CHARACTER'S FEET (T3).
-	const ACataclysmMinion* Placed = ACataclysmMinion::PlaceSkillTrap(Player, Slot, Player->GetActorLocation());
+	// AT THE CHARACTER'S FEET (T3), or at those of the minion the slot's skill would start from.
+	const ACataclysmMinion* Placed =
+		ACataclysmMinion::PlaceSkillTrap(Player, Slot, FeetForAConvertedSlot(*this, Player, Slot, AimAt));
 	if (Placed && bBasicTrap)
 	{
 		const float Now = GetWorld()->GetTimeSeconds();

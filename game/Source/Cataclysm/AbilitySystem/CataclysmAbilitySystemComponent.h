@@ -250,8 +250,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Abilities")
 	int32 DisplacementsInWindow() const;
 
-	/** Records that the key for this slot went down. Does not activate anything yet. */
-	void AbilityInputTagPressed(const FGameplayTag& InputTag);
+	/**
+	 * Records that the key for this slot went down. Does not activate anything yet. `AimAt` is the point under the cursor,
+	 * for a key an item turned into a gadget or a trap; null for a press that points nowhere.
+	 */
+	void AbilityInputTagPressed(const FGameplayTag& InputTag, const FVector* AimAt = nullptr);
 
 	/** Records that the key for this slot came up. */
 	void AbilityInputTagReleased(const FGameplayTag& InputTag);
@@ -1069,6 +1072,14 @@ public:
 	 */
 	void SetStrikingFromBehindByRule(bool bByRule) { bStrikingFromBehindByRule = bByRule; }
 	bool IsStrikingFromBehindByRule() const { return bStrikingFromBehindByRule; }
+
+	/**
+	 * The place the hit now being priced is struck from, when that is not this character's own: what
+	 * `target_struck_from_behind` then measures from. Set around each hit by `UCataclysmSkillEffects::ApplyHit`, from
+	 * `FCataclysmHitDelivery::bStruckFromAPoint`.
+	 */
+	void SetStrikingFrom(const TOptional<FVector>& Place) { StrikingFromPlace = Place; }
+	const TOptional<FVector>& StrikingFrom() const { return StrikingFromPlace; }
 
 	/** Patient Blade's clock: record a payment for a Boss tick now. The Death trees' slice C4d2 (2026-11-25). */
 	void NoteBossTickPaid();
@@ -7219,12 +7230,13 @@ public:
 	/**
 	 * A press of a slot key, before anything is queued (S7). FALSE, AND NOTHING DONE, for a slot that is not
 	 * converted. TRUE for one that is: on the first frame of the press, THE GADGET RULE (V5g, 2026-11-25): another
-	 * gadget is placed at the character's feet whenever the pool can hold its reserve (G1), and only when it cannot,
-	 * every gadget the character commands moves to `AimAt` (`ACataclysmMinion::MoveEveryGadgetOf`), at the character's
-	 * own height, or to its feet when no aim is given. Every later frame of the same press does nothing, because the
-	 * binding fires every frame the key is held. Placing is free: no mana, no cooldown, no skill-used notice, and no
-	 * lock, stun or cooldown refuses it. Called by `AbilityInputTagPressed`, and by the player controller BEFORE its stun
-	 * check, so a stunned player still places; the controller hands over the point under the cursor.
+	 * gadget is placed at the character's feet, or at those of the minion the slot's skill would start from for this aim
+	 * (`UCataclysmNecromancerArmy::MinionASkillStartsFrom`), whenever the pool can hold its reserve (G1), and only when it
+	 * cannot, every gadget the character commands moves to `AimAt` (`ACataclysmMinion::MoveEveryGadgetOf`), at the
+	 * character's own height, or to its feet when no aim is given. Every later frame of the same press does nothing,
+	 * because the binding fires every frame the key is held. Placing is free: no mana, no cooldown, no skill-used notice,
+	 * and no lock, stun or cooldown refuses it. Called by `AbilityInputTagPressed`, and by the player controller BEFORE its
+	 * stun check, so a stunned player still places; the controller hands over the point under the cursor.
 	 *
 	 * ON THE AUTHORITY ONLY: a gadget is a spawned actor, and in a client and server game the press would need a
 	 * call to the server, which nothing makes yet. In standalone play the two are one machine.
@@ -7332,14 +7344,15 @@ public:
 	 * A press of a slot key, before anything is queued. FALSE, AND NOTHING DONE, for a slot that is not converted into a
 	 * trap. TRUE for one that is, and on the first frame of the press: THE PRESS IS THE SKILL USE (T5, T19). When the
 	 * slot's cooldown is ready, the skill's cost can be paid and no lock holds the skill, a trap is placed at the
-	 * character's feet (T3), the cost is paid, the cooldown is started and the skill-used notice is sent, so the press
-	 * raises `skill_use` as a use does; otherwise nothing is placed and nothing paid. Every later frame of the same press
-	 * does nothing. Called by `AbilityInputTagPressed`, so a stunned player, whose press the player controller drops
+	 * character's feet (T3), or at those of the minion the slot's skill would start from for the aim `AimAt`, as the skill
+	 * gadget's press places its own; the cost is paid, the cooldown is started and the skill-used notice is sent, so the
+	 * press raises `skill_use` as a use does; otherwise nothing is placed and nothing paid. Every later frame of the same
+	 * press does nothing. Called by `AbilityInputTagPressed`, so a stunned player, whose press the player controller drops
 	 * before it reaches the ability system, places nothing, as a stunned player uses no skill.
 	 *
 	 * ON THE AUTHORITY ONLY, as the skill gadget's press.
 	 */
-	bool PressOfASkillTrapSlot(const FGameplayTag& SlotTag);
+	bool PressOfASkillTrapSlot(const FGameplayTag& SlotTag, const FVector* AimAt = nullptr);
 
 	/**
 	 * Whether a press of `Slot`, made into a skill trap, would place a trap now: every question
@@ -9090,6 +9103,9 @@ protected:
 
 	/** Set only around a `RearHits=1` skill's hit. See `SetStrikingFromBehindByRule`. */
 	bool bStrikingFromBehindByRule = false;
+
+	/** Set only around a hit struck from another place. See `SetStrikingFrom`. */
+	TOptional<FVector> StrikingFromPlace;
 
 	/** When the last Boss tick was paid for, in world seconds; -1 for never. See `NoteBossTickPaid`. */
 	float BossTickPaidAtSeconds = -1.0f;

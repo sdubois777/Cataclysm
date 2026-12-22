@@ -22864,6 +22864,16 @@ namespace CataclysmStatExemptionTest
 			};
 			break;
 		}
+		case 19:
+			// GATHERING DARK (2026-12-21): a skill aimed 5 metres ahead starts from the Imp at 3.
+			Stat = Army::SkillStartsFromMinionMetresStat;
+			Value = 15.0f;
+			Read = [&]()
+			{
+				const FGameplayTagContainer None;
+				return Army::MinionASkillStartsFrom(Commander.Actor, None, FVector(5.0f * M, 0, 0)) == Imp ? 1.0f : 0.0f;
+			};
+			break;
 		default:
 			Stat = Army::ReserveStat;
 			Value = 300.0f;
@@ -24241,6 +24251,8 @@ namespace CataclysmStatExemptionTest
 				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 17); }},
 			{TEXT("minions_strike_what_you_hit_percent"),
 				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 18); }},
+			{TEXT("skill_starts_from_a_minion_within_metres"),
+				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 19); }},
 			// A BORROWED RELENTLESS'S FLAG (2026-12-16).
 			{TEXT("relentless_regeneration_held"), &ProbeRelentlessRegenerationHeld},
 			// THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5.

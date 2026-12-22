@@ -842,6 +842,7 @@ void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
 	SpentMoreMultiplier = Parent.SpentMoreMultiplier;
 	bStrikesFromAPoint = Parent.bStrikesFromAPoint;
 	StrikesFromPoint = Parent.StrikesFromPoint;
+	StartedFrom = Parent.StartedFrom;
 	CastBy = Parent.CastBy;
 	HitFervourStatedInItsUse = Parent.HitFervourStatedInItsUse;
 	bPaidManaOnHit = Parent.bPaidManaOnHit;

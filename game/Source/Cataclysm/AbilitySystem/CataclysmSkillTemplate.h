@@ -19,6 +19,21 @@ class ACataclysmMinion;
 class ACataclysmTerrain;
 
 /**
+ * WHERE A USE STARTS WHEN THAT IS NOT ITS USER'S OWN BODY: the body it starts from, and where that stood when it was chosen.
+ * Unset for a use that starts from its user. See `UCataclysmSkillTemplate::StartsFrom`.
+ */
+struct FCataclysmUseStart
+{
+	TWeakObjectPtr<AActor> Body;
+	TOptional<FVector> At;
+
+	bool IsSet() const { return At.IsSet(); }
+
+	/** Where the body stands now, or, once it is gone, where it stood when it was chosen. */
+	FVector Place() const;
+};
+
+/**
  * WHAT ONE USE OF A SKILL HOLDS FOR EVERY BLOW IT DEALS, kept for a blow of that same use which lands after the use has
  * ended: the second blow of a strike stating `StrikesAgainAfter`, the Void Warhammer's Fault (2026-12-21).
  *
@@ -54,6 +69,9 @@ struct FCataclysmUseFigures
 
 	/** Who the use was cast by when that was not the player: a trap or a gadget (`FreeRepeatCastBy`). */
 	TWeakObjectPtr<AActor> CastBy;
+
+	/** `StartsFrom`: the later blow lands where the first did and does not detonate the body it started from either. */
+	FCataclysmUseStart Start;
 };
 
 /**
@@ -133,15 +151,33 @@ public:
 	FVector FreeRepeatOrigin = FVector::ZeroVector;
 
 	/**
-	 * A creature the player commands that this use is cast FROM, when a row says so: Compel's skill enchantment, "Compel
-	 * can be cast through a creature you command: the lance starts from the one nearest your aim and reaches 14 meters
-	 * from where it stands" (DEM-STF-H-6, approved by the coordinating session 2026-12-18). `CastOrigin` answers its place
-	 * while it is set and living, after a free start's place, so every read of where the use is cast from (the aim's
-	 * direction, the range's clamp, the release's origin) starts at the creature. The player's own use is still the
-	 * player's: unlike a free start it turns, swings and pays as before. Set only by
-	 * `UCataclysmProjectileSkill::ActivateAbility`; cleared when the use ends.
+	 * THE BODY THIS USE STARTS FROM, when that is not the player's own. Chosen by `ChooseWhereItStarts` for:
+	 *
+	 * - A row of the skill's own that names one: Compel's skill enchantment, "Compel can be cast through a creature you
+	 *   command: the lance starts from the one nearest your aim and reaches 14 meters from where it stands" (DEM-STF-H-6,
+	 *   approved by the coordinating session 2026-12-18), and Armor Piercing Bolt's gadget (2026-12-21).
+	 * - Gathering Dark, "Your Heavy skills start from you or from a minion of yours within 15 metres, whichever is nearest
+	 *   to where you aim, and do not detonate that minion" (the owner's Necromancer tree edit of 2026-12-21). See
+	 *   `UCataclysmNecromancerArmy::MinionASkillStartsFrom`.
+	 *
+	 * And set by `UCataclysmStrikeSkill::SwingOnce` for a blow Mercy Stroke's enchantment has a minion deal.
+	 *
+	 * `CastOrigin` answers its place, after a free start's, so everything measured from where the use is cast starts there:
+	 * the aim's direction, the reach, the pull, the push, "from behind", the ground it leaves and the trap it places. A body
+	 * that dies before the blow lands leaves the blow where the body stood when it was chosen. NO USE DETONATES THE BODY IT
+	 * STARTS FROM, whichever rule chose it. The player's own use is still the player's: unlike a free start it turns, swings
+	 * and pays as before. Kept until the next use of this instance begins (`CommitAndBegin`).
 	 */
-	TWeakObjectPtr<AActor> CastThrough;
+	FCataclysmUseStart StartsFrom;
+
+	/**
+	 * Where the last use of this instance that was no repeat started; not set until there was one. A repeat on the same
+	 * instance, which Follow Through alone makes, starts there again.
+	 */
+	TOptional<FCataclysmUseStart> LastStart;
+
+	/** Where a repeat of the last use starts, which is where Follow Through looks for its enemy: see `LastStart`. */
+	FVector WhereARepeatStarts() const;
 
 	/**
 	 * A line this skill's knockback shoves away from, sideways, instead of away from the caster: set while Cinder Rush's
@@ -1925,21 +1961,38 @@ protected:
 	AActor* Avatar() const;
 
 	/**
-	 * Where this use is cast from: `FreeRepeatOrigin` while `bFreeRepeatHasOrigin` is set, and the avatar's own
-	 * location otherwise, or the world origin with no avatar. Ruled 2026-10-14; see `bFreeRepeatHasOrigin`.
+	 * Where this use is cast from: `FreeRepeatOrigin` while `bFreeRepeatHasOrigin` is set (ruled 2026-10-14), then the place
+	 * of the body it starts from when it has one (`StartsFrom`), and the avatar's own location otherwise, or the world
+	 * origin with no avatar.
 	 */
 	FVector CastOrigin() const;
 
+	/** Whether that is another place than the avatar's own. */
+	bool StartsElsewhere() const { return bFreeRepeatHasOrigin || StartsFrom.IsSet(); }
+
+	/** Have this use start from `Body`, or from the avatar for null. See `StartsFrom`. */
+	void StartFrom(AActor* Body);
+
+	/**
+	 * Choose the body this use starts from, once it is paid for and before anything asks `CastOrigin`: `NamedByARow` when a
+	 * row of the skill's own names one, otherwise what Gathering Dark answers. Called by the strike and the projectile, the
+	 * two shapes every Heavy row has. A held swing calls it when it is let go, because the player aims until then.
+	 *
+	 * NOTHING FOR A COPY, which was given its place or its caster. A REPEAT ON THE SAME INSTANCE STARTS WHERE THE USE BEFORE
+	 * IT DID (`LastStart`).
+	 */
+	void ChooseWhereItStarts(AActor* NamedByARow = nullptr);
+
 	/**
 	 * W8, A TRAP THAT CASTS ITS OWN ROW (the War weapon skills, issue #2972, slice WS3). For a row stating
-	 * `PlacesTrap=1`: place its trap where this use is cast from (`CastOrigin`, the caster's feet for a press, T3) by
-	 * `ACataclysmMinion::PlaceRowTrap`, or, while `TrapThrownCm` is above nought, at the aim clamped to that reach
-	 * (`AimedPointWithin`) and moved up or down by the difference between the floor under that point and the floor
-	 * under the cast origin (WAR-DAG-S-3, 2026-12-09); then end the ability, and answer true, so the shape's own body -- the swing or the
-	 * throw -- does not run. Called by `UCataclysmStrikeSkill` and `UCataclysmProjectileSkill` right after
-	 * `CommitAndBegin`, so the use has been paid for, its cooldown started and its `skill_use` raised, as the press of a
-	 * converted slot is the skill use (T19). False, with nothing done, for every other row. The trap's own cast never
-	 * reaches here: it holds the row with the flag off.
+	 * `PlacesTrap=1`: place its trap where this use is cast from (`CastOrigin`: for a press the caster's feet, T3, or those
+	 * of the minion it starts from) by `ACataclysmMinion::PlaceRowTrap`, or, while `TrapThrownCm` is above nought, at the
+	 * aim clamped to that reach (`AimedPointWithin`) and moved up or down by the difference between the floor under that
+	 * point and the floor under the cast origin (WAR-DAG-S-3, 2026-12-09); then end the ability, and answer true, so the
+	 * shape's own body -- the swing or the throw -- does not run. Called by `UCataclysmStrikeSkill` and
+	 * `UCataclysmProjectileSkill` right after `CommitAndBegin`, so the use has been paid for, its cooldown started and its
+	 * `skill_use` raised, as the press of a converted slot is the skill use (T19). False, with nothing done, for every
+	 * other row. The trap's own cast never reaches here: it holds the row with the flag off.
 	 */
 	bool PlaceItsTrapInstead();
 
@@ -2559,12 +2612,16 @@ protected:
 	 * `IsInside` IS THE SKILL'S AREA, measured as its enemy search measures an enemy: the two wrappers below for a
 	 * sphere and a line, and a strike's cone at its call.
 	 *
+	 * `StartedFrom` IS NOT DETONATED: the body the use started from (`StartsFrom`), "and do not detonate that minion"
+	 * (Gathering Dark, 2026-12-21). Handed over rather than read here, because a shot finishes after its use has ended and
+	 * carries its own.
+	 *
 	 * AN EXPLOSION AND NOT A DEATH: `ACataclysmMinion::Explode`, which deals the minion's own blast with the radius
 	 * its summoning row told it and destroys it, freeing its reserve at once. So nothing a minion's death raises --
 	 * a re-summon, Shared Ruin, Fervour for a lost minion -- is raised by a detonation, a judgement of
 	 * slice DS2 recorded in `docs/DECISIONS.md`.
 	 */
-	int32 DetonateOwnMinionsWhere(TFunctionRef<bool(const AActor&)> IsInside);
+	int32 DetonateOwnMinionsWhere(TFunctionRef<bool(const AActor&)> IsInside, const AActor* StartedFrom);
 
 	/**
 	 * Whether this use detonates the caster's minions in its area: its row states `Detonates=1`, or it is a weapon skill
@@ -2589,9 +2646,10 @@ protected:
 
 	/**
 	 * `DetonateOwnMinionsWhere` for a path with corners: every minion of the caster's within `HalfWidthCm` of any stretch
-	 * of `Path`, each once. What a finished shot sets off along `ACataclysmProjectile::PathFlown`. Issue #3250.
+	 * of `Path`, each once. What a finished shot sets off along `ACataclysmProjectile::PathFlown`. Issue #3250. The shot
+	 * hands over the body it started from, `ACataclysmProjectile::StartedFrom`.
 	 */
-	int32 DetonateOwnMinionsAlongPath(const TArray<FVector>& Path, float HalfWidthCm);
+	int32 DetonateOwnMinionsAlongPath(const TArray<FVector>& Path, float HalfWidthCm, const AActor* StartedFrom);
 
 	/**
 	 * Order everything the caster commands to strike `Target` at once, wherever each is standing; answers how many

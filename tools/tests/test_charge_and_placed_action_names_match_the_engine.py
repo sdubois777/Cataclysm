@@ -1295,15 +1295,23 @@ def test_the_movement_cut_and_brims_condition_are_wired() -> None:
 def test_the_four_facts_of_a_hits_target_are_filled_and_judged() -> None:
     """The Death trees' slice C6b1 (2026-11-25). From behind: the target-state
     fill asks the geometry and the striker's mark, and a `RearHits=1` strike
-    sets that mark around its hit and clears it after. Full health reads the
-    health share already filled for `target_health_below`. Your Poison alone is
-    filled beside your Poison or Bleed. Beyond metres reads the distance
-    `target_within_metres` reads, strictly. Read from the code with comments
-    taken out."""
+    sets that mark around its hit and clears it after. The geometry is asked
+    from where the blow is struck, which `ApplyHit` names around the hit and
+    puts back, when that is not the striker's own place (Gathering Dark's
+    start at a minion, 2026-12-21). Full health reads the health share already
+    filled for `target_health_below`. Your Poison alone is filled beside your
+    Poison or Bleed. Beyond metres reads the distance `target_within_metres`
+    reads, strictly. Read from the code with comments taken out."""
     engine = code_without_comments(SOURCE)
     assert re.search(r"State\.bTargetStruckFromBehind = \(Asker && Asker->IsStrikingFromBehindByRule\(\)\)\s*"
-                     r"\|\| UCataclysmSkillEffects::IsBehind\(State\.AskingAbilitySystem->GetAvatarActor\(\), Target\);",
-                     engine)
+                     r"\|\| \(Asker && Asker->StrikingFrom\(\)\.IsSet\(\)\s*"
+                     r"\? UCataclysmSkillEffects::IsBehindFrom\(Asker->StrikingFrom\(\)\.GetValue\(\), Target\)\s*"
+                     r"\|\| UCataclysmSkillEffects::CountsEveryHitAsFromBehind\(Striker\)\s*"
+                     r": UCataclysmSkillEffects::IsBehind\(Striker, Target\)\);", engine)
+    effects = code_without_comments(SOURCE.parent / "CataclysmSkillEffects.cpp")
+    named = effects.index("Pricing->SetStrikingFrom(Delivery.bStruckFromAPoint ? "
+                          "TOptional<FVector>(Delivery.StruckFromPoint)")
+    assert named < effects.index("Pricing->SetStrikingFrom(StrikingFromBefore);", named)
     assert re.search(r"State\.bTargetCarriesYourPoison =\s*UCataclysmDebuffs::CarriesPoisonLaidBy\(Target,", engine)
     template = code_without_comments(SOURCE.parent / "CataclysmSkillTemplate.cpp")
     assert re.search(r"RearStriker->SetStrikingFromBehindByRule\(true\);\s*\}\s*"

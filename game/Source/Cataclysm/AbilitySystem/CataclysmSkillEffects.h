@@ -835,7 +835,9 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * summoner and the blow is struck from the gadget. THE DISTANCE TO THE TARGET IS MEASURED FROM HERE, by
 	 * `ApplyHit` for the attacker's own lookups and, through the effect's stamp
 	 * `UCataclysmSkillEffects::StruckFromXDataName` and its two siblings, by the hit announcement and by the
-	 * defender's reading, so all three still agree about one strike. See `MetresFromWhereItWasStruck`.
+	 * defender's reading, so all three still agree about one strike. See `MetresFromWhereItWasStruck`. AND WHETHER IT IS
+	 * STRUCK FROM BEHIND, for a row that asks (`TargetStruckFromBehind`), since 2026-12-21. A blow of a use that starts from
+	 * a minion is struck from the minion the same way (`UCataclysmSkillTemplate::StartsFrom`).
 	 */
 	bool bStruckFromAPoint = false;
 	FVector StruckFromPoint = FVector::ZeroVector;

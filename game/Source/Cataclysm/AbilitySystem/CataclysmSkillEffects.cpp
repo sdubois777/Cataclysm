@@ -78,6 +78,7 @@
 #include "GameplayTagsManager.h"
 // For the console variable that pins the roll of an ailment exploding at its end. Ruled 2026-10-13.
 #include "HAL/IConsoleManager.h"
+#include "Misc/ScopeExit.h"
 
 namespace
 {
@@ -1059,6 +1060,24 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	{
 		return 0.0f;
 	}
+
+	// WHERE THE BLOW IS STRUCK FROM, for a row that asks while it is priced whether its target is struck from behind
+	// (`TargetStruckFromBehind`): from the place the blow states, as the skill's own "more damage from behind" is asked, and
+	// not from where the striker stands. 2026-12-21. Put back after, because one hit can set off another.
+	UCataclysmAbilitySystemComponent* const Pricing = Cast<UCataclysmAbilitySystemComponent>(Source);
+	const TOptional<FVector> StrikingFromBefore = Pricing ? Pricing->StrikingFrom() : TOptional<FVector>();
+	if (Pricing)
+	{
+		Pricing->SetStrikingFrom(Delivery.bStruckFromAPoint ? TOptional<FVector>(Delivery.StruckFromPoint)
+															: TOptional<FVector>());
+	}
+	ON_SCOPE_EXIT
+	{
+		if (Pricing)
+		{
+			Pricing->SetStrikingFrom(StrikingFromBefore);
+		}
+	};
 
 	// "EACH OF YOUR SKILLS HITS AT MOST ONE ENEMY PER USE" (D1-1, the new-code drawbacks' slice 1, 2026-12-18): a blow of
 	// a use that has already struck another enemy is not dealt. NOT A TICK: damage over time is not a hit. NOT A BLOW ON

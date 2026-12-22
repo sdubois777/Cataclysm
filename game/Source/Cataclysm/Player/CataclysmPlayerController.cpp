@@ -1357,11 +1357,13 @@ void ACataclysmPlayerController::Input_AbilitySlotPressed(FGameplayTag SlotTag)
 	// STUN CHECK. Ruled 2026-10-16 (S7): placing is free and nothing refuses it,
 	// a stun included; only the gadget's cast can be refused. A slot that is not
 	// converted answers false and goes on below as before.
-	// AND THE POINT UNDER THE CURSOR GOES WITH IT, where every gadget moves when there is no room for another (V5g, G1).
+	// AND THE POINT UNDER THE CURSOR GOES WITH IT, where every gadget moves when there is no room for another (V5g, G1),
+	// and which says whether the key's gadget or trap is put down at a minion (Gathering Dark, 2026-12-21).
+	FVector Aim;
+	const FVector* const AimAt = AimPointUnderCursor(Aim) ? &Aim : nullptr;
 	if (UCataclysmAbilitySystemComponent* Placing = GetCataclysmAbilitySystem())
 	{
-		FVector Aim;
-		if (Placing->PressOfASkillGadgetSlot(SlotTag, AimPointUnderCursor(Aim) ? &Aim : nullptr))
+		if (Placing->PressOfASkillGadgetSlot(SlotTag, AimAt))
 		{
 			return;
 		}
@@ -1376,7 +1378,7 @@ void ACataclysmPlayerController::Input_AbilitySlotPressed(FGameplayTag SlotTag)
 
 	if (UCataclysmAbilitySystemComponent* ASC = GetCataclysmAbilitySystem())
 	{
-		ASC->AbilityInputTagPressed(SlotTag);
+		ASC->AbilityInputTagPressed(SlotTag, AimAt);
 	}
 }
 

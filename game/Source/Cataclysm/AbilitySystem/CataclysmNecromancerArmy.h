@@ -177,6 +177,8 @@ public:
 	static const TCHAR* TakesHitsAbovePercentStat;
 	/** Bound Bones: a flag; a hit one of your minions takes is divided among all of them. */
 	static const TCHAR* HitsDividedStat;
+	/** Gathering Dark: how many metres from you a minion may stand for a skill the row reaches to start from it. */
+	static const TCHAR* SkillStartsFromMinionMetresStat;
 
 	// ------------------------------------------------------------------ figures
 
@@ -522,6 +524,18 @@ public:
 
 	/** Send `Commander`'s minions their parts of the hits divided since it last ran. See `OwnPartOfADividedHit`. */
 	static void SendDividedHits(AActor* Commander);
+
+	// ------------------------------------------------------------------ Gathering Dark
+
+	/**
+	 * GATHERING DARK, the same edit: "Your Heavy skills start from you or from a minion of yours within 15 metres, whichever
+	 * is nearest to where you aim, and do not detonate that minion." The minion of `User`'s that a skill of these tags aimed
+	 * at `Aim` starts from, or null for one that starts from the user. The row's required tag keeps it to Heavy skills. The
+	 * 15 metres are from the user; "nearest" is along the ground, and a tie is the user's. Thralls and the two giants are
+	 * among the minions; placed machines are not. Asked by `UCataclysmSkillTemplate::ChooseWhereItStarts`, and by the press
+	 * of a Heavy key an item turned into a gadget or a trap, which is put down where the skill would have started.
+	 */
+	static AActor* MinionASkillStartsFrom(AActor* User, const FGameplayTagContainer& SkillTags, const FVector& Aim);
 
 	// ------------------------------------------------------------------ chance
 

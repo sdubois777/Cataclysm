@@ -205,6 +205,13 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		return;
 	}
 
+	// WHERE IT STARTS, before anything below asks where it is cast from: the player, or a minion of theirs (Gathering Dark,
+	// 2026-12-21). NOT YET FOR A HELD SWING, which the player aims until it is let go: see `ReleaseTheSwing`.
+	if (Params.ChargeTime <= 0.0f)
+	{
+		ChooseWhereItStarts();
+	}
+
 	// A ROW THAT PLACES A TRAP (W8, issue #2972, slice WS3) PLACES IT AND SWINGS NOTHING: the trap casts this row later.
 	if (PlaceItsTrapInstead())
 	{
@@ -313,8 +320,8 @@ void UCataclysmStrikeSkill::ActivateAbility(
 
 	// A ROW THAT RECALLS THE THROWN AXE DOES IT NOW, AT THE PRESS (Sundering Arc's skill enchantment, WAR-GAX-H-1, approved
 	// by the coordinating session 2026-12-19): the axe's flight ends where it is, and this use's swing reaches as far as
-	// the axe was from the user, capped by the row. Before the swing waits for its animation, so "at once" is the press.
-	// NOT FOR A FREE REPEAT, which is not a use. See `StrikeRecallsTheThrownAxeMetresStat`.
+	// the axe was from where the swing starts, capped by the row. Before the swing waits for its animation, so "at once" is
+	// the press. NOT FOR A FREE REPEAT, which is not a use. See `StrikeRecallsTheThrownAxeMetresStat`.
 	bAxeRecalledThisUse = false;
 	RecalledAxeReachCm = 0.0f;
 	if (const float RecallCapCm = bFreeRepeat ? 0.0f : RecallsTheThrownAxeCm(); RecallCapCm > 0.0f)
@@ -323,7 +330,7 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		if (UCataclysmProjectileSkill* Thrower = Holder ? ThrownAxeInFlight() : nullptr)
 		{
 			ACataclysmProjectile* Axe = Thrower->InFlight;
-			const float AxeCm = static_cast<float>(FVector::Dist2D(Axe->GetActorLocation(), Holder->GetActorLocation()));
+			const float AxeCm = static_cast<float>(FVector::Dist2D(Axe->GetActorLocation(), CastOrigin()));
 			RecalledAxeReachCm = FMath::Min(AxeCm, RecallCapCm);
 			bAxeRecalledThisUse = true;
 			Axe->EndRecalledToTheHand();
@@ -413,12 +420,12 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			// zone and the terrain below: a gadget's copy leaves them at the
 			// gadget. Ruled 2026-10-14; see `CastOrigin`.
 			ACataclysmGroundZone* const CentreGround = LeaveStrikeGround(
-				CastOrigin(), bFreeRepeatHasOrigin ? AimDirection() : Self->GetActorForwardVector());
+				CastOrigin(), StartsElsewhere() ? AimDirection() : Self->GetActorForwardVector());
 
 			// AND THE FISSURES A ROW OPENS FROM THAT GROUND IN A STAR, the first along the facing the ridge below takes:
 			// the swing's own, or the aim for a use cast from another place. Earthquake's star (WAR-HAM-H-1), accepted
 			// 2026-12-10. Nothing for a character with no row, and nothing for a Strike that leaves no ground.
-			LeaveGroundStarAt(CastOrigin(), bFreeRepeatHasOrigin ? AimDirection() : Self->GetActorForwardVector(),
+			LeaveGroundStarAt(CastOrigin(), StartsElsewhere() ? AimDirection() : Self->GetActorForwardVector(),
 							  CentreGround);
 
 			// AND THE ZONE A ROW GIVES A STRIKE THAT STATES NO GROUND, in the same place: "your spells leave a
@@ -445,7 +452,7 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			// A USE CAST FROM ANOTHER PLACE RUNS ITS RIDGE ALONG ITS AIM, because
 			// it turned nobody to face it. Ruled 2026-10-14.
 			const FVector Feet = CastOrigin();
-			const FVector Ahead = bFreeRepeatHasOrigin ? AimDirection() : Self->GetActorForwardVector();
+			const FVector Ahead = StartsElsewhere() ? AimDirection() : Self->GetActorForwardVector();
 			const bool bIsWall = ACataclysmTerrain::KindFromCell(Params.Terrain)
 				== ECataclysmTerrainKind::Wall;
 			// UNLESS A ROW LAYS THE ROUND TERRAIN AS A LINE THE WAY THE CASTER FACES: Thicket's skill enchantment,
@@ -1086,7 +1093,7 @@ void UCataclysmStrikeSkill::BeginTheBowls(int32 Count)
 
 	// ALONG THE FACING THE SWING CONNECTS WITH, as the ridge below it takes: the aim for a use cast from another place.
 	BowlsFrom = CastOrigin();
-	FVector Way = bFreeRepeatHasOrigin ? AimDirection() : Self->GetActorForwardVector();
+	FVector Way = StartsElsewhere() ? AimDirection() : Self->GetActorForwardVector();
 	Way.Z = 0.0f;
 	BowlsAhead = Way.IsNearlyZero() ? FVector::ForwardVector : Way.GetSafeNormal();
 	BowlsToOpen = Count;
@@ -1822,9 +1829,10 @@ void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 	{
 		return;
 	}
-	Shot->bStrikesFromAPoint = bFreeRepeatHasOrigin;
+	Shot->bStrikesFromAPoint = StartsElsewhere();
 	Shot->StrikesFromPoint = From;
 	Shot->CastBy = FreeRepeatCastBy;
+	Shot->StartedFrom = StartsFrom.Body;
 
 	// AND A THROW THAT COMES BACK SETS OFF THE THROWER'S MINIONS ON ITS PATH AND ORDERS THE COMMAND STRIKE WHEN IT IS
 	// BACK, as the swing it replaces does in its arc (DTH-GS-H-2). See `FinishTheReturningThrow`.
@@ -1913,7 +1921,7 @@ void UCataclysmStrikeSkill::FinishTheReturningThrow(ACataclysmProjectile* Shot)
 	// THE THROWER'S MINIONS ON THE PATH IT FLEW GO OFF, ALONG THE WHOLE FLIGHT, AS WIDE AS THE THROWN WEAPON: Marrow
 	// Lance's rule (`UCataclysmProjectileSkill::FinishOneShot`), whose line is known only when it finishes. Out and back,
 	// corners and all (issue #3250).
-	DetonateOwnMinionsAlongPath(Shot->PathFlown(), ThrownRadiusCm);
+	DetonateOwnMinionsAlongPath(Shot->PathFlown(), ThrownRadiusCm, Shot->StartedFrom.Get());
 
 	// AND EVERYTHING ELSE THE THROWER COMMANDS STRIKES THE FIRST ENEMY THE WEAPON LANDED ON GOING OUT, the row's command
 	// strike (Q1, ruled 2026-12-14), after the minions have gone off, as the swing orders it. Not onto a dead enemy.
@@ -2082,6 +2090,12 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	AActor* MinionsTarget = nullptr;
 	const bool bDealtByMinion = FindTheMinionThatDealsIt(DealingMinion, MinionsTarget);
 	LastDealtBy = DealingMinion;
+	// AND THAT MINION IS WHERE THE USE STARTS, so its push, its "from behind" and the ground it leaves are measured from
+	// there, and it is not detonated (2026-12-21). See `StartsFrom`.
+	if (bDealtByMinion)
+	{
+		StartFrom(DealingMinion);
+	}
 	const FVector Apex = bDealtByMinion ? DealingMinion->GetActorLocation() : SwingApex();
 	// AND A STORM'S LASH IS NOT SWUNG FROM THE PLAYER'S BODY EITHER (WAR-WHP-U-6): it reaches each enemy's centre.
 	// BUT A LATER BLOW OF A USE REACHES AS ITS FIRST BLOW DID (Fault, 2026-12-21), or an enemy standing at the edge of the
@@ -2450,7 +2464,7 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		DetonateOwnMinionsWhere([&Apex, &Facing, Reach, Arc](const AActor& Minion)
 		{
 			return UCataclysmTargeting::IsActorInCone(Apex, Facing, &Minion, Reach, Arc);
-		});
+		}, StartsFrom.Body.Get());
 	}
 
 	// THE FIRST ENEMY THE SWING STRUCK THAT IT LEFT STANDING, a judgement of slice DS2: the search answers nearest
@@ -2800,16 +2814,18 @@ int32 UCataclysmStrikeSkill::ReleaseTheSwing()
 		World->GetTimerManager().ClearTimer(HoldTimer);
 	}
 
+	// WHERE IT STARTS IS CHOSEN NOW, by where the player aims as it is let go. See `ChooseWhereItStarts`.
+	ChooseWhereItStarts();
 	const int32 Caught = SwingOnce(ReleasedAtPercent);
 
 	// AND THE BURNING GROUND, THE SAME WAY AN ORDINARY STRIKE LEAVES IT. Neither
 	// held row states any today, so this is inert for both; leaving it out would
 	// make a third charged row silently drop the rider every other Strike has.
-	if (const AActor* Self = Avatar())
+	if (Avatar())
 	{
-		LeaveGroundAt(Self->GetActorLocation());
+		LeaveGroundAt(CastOrigin());
 		// AND A ROW'S ZONE, as the ordinary strike leaves it. Ruled 2026-10-06.
-		LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtImpactSecondsStat, Self->GetActorLocation());
+		LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtImpactSecondsStat, CastOrigin());
 	}
 
 	UE_LOG(LogCataclysm, Verbose,
@@ -2841,13 +2857,15 @@ void UCataclysmStrikeSkill::LetTheHoldFinish()
 		World->GetTimerManager().ClearTimer(HoldTimer);
 	}
 
+	// AND WHERE IT STARTS IS CHOSEN NOW, as for one let go sooner.
+	ChooseWhereItStarts();
 	const int32 Caught = SwingOnce(ReleasedAtPercent);
 
-	if (const AActor* Self = Avatar())
+	if (Avatar())
 	{
-		LeaveGroundAt(Self->GetActorLocation());
+		LeaveGroundAt(CastOrigin());
 		// AND A ROW'S ZONE, as the ordinary strike leaves it. Ruled 2026-10-06.
-		LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtImpactSecondsStat, Self->GetActorLocation());
+		LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtImpactSecondsStat, CastOrigin());
 	}
 
 	UE_LOG(LogCataclysm, Verbose,
@@ -3959,9 +3977,10 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// WHERE ITS USE WAS CAST FROM, for whether a contact is from behind (ruled 2026-10-14). WHO IT WAS CAST BY, which
 	// outlives the use: a skill gadget's shot is its own when it lands (stack 2). AND THE USE'S RECORD OF THE FERVOUR PAID
 	// FOR ENEMIES HIT (issue #2885, N19).
-	Shot->bStrikesFromAPoint = bFreeRepeatHasOrigin;
+	Shot->bStrikesFromAPoint = StartsElsewhere();
 	Shot->StrikesFromPoint = From;
 	Shot->CastBy = FreeRepeatCastBy;
+	Shot->StartedFrom = StartsFrom.Body;
 	Shot->HitFervourStatedInItsUse = HitFervourOfThisUse;
 
 	// ITS GLANCES, stated or added by a row (ruled 2026-10-07).
@@ -4306,6 +4325,11 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		return;
 	}
 
+	// WHERE IT STARTS, before anything below asks where it is cast from: the creature a row of the skill's own casts it
+	// through (DEM-STF-H-6, 2026-12-18), or the gadget one fires it from (Armor Piercing Bolt, 2026-12-21); with neither, the
+	// player or a minion of theirs (Gathering Dark, 2026-12-21).
+	ChooseWhereItStarts(CommandedToCastThrough());
+
 	// A ROW THAT PLACES A TRAP (W8, issue #2972, slice WS3) PLACES IT AND THROWS NOTHING: the trap casts this row later,
 	// its shot flying from the trap at the enemy that set it off.
 	if (PlaceItsTrapInstead())
@@ -4347,10 +4371,6 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// THE AIM IS KEPT AS IT STOOD, for a shot that flies its whole range to read again at the release: where the use
 	// was cast from, the point aimed at (the cursor's, or the clicked enemy's place now), and the direction between.
 	// The Destination set here is that shot's until the release replaces it; see below.
-	// THE CREATURE A ROW CASTS THIS USE THROUGH, chosen before anything reads where the use is cast from (DEM-STF-H-6,
-	// 2026-12-18), or the gadget a row fires it from (Armor Piercing Bolt, 2026-12-21). Null leaves the use cast from the
-	// player.
-	CastThrough = CommandedToCastThrough();
 	OriginAtPress = CastOrigin();
 	AimedAtPress = AimPoint();
 	AimDirectionAtPress = AimDirection();
@@ -5521,7 +5541,7 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 			// AND NOT FOR A SHARD (DTH-STF-H-3, 2026-12-14): see `ACataclysmProjectile::bDetonatesNoMinions`.
 			if (!Projectile->bDetonatesNoMinions)
 			{
-				DetonateOwnMinionsAlongPath(Path, ScaledRadiusCm());
+				DetonateOwnMinionsAlongPath(Path, ScaledRadiusCm(), Projectile->StartedFrom.Get());
 			}
 		}
 

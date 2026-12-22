@@ -1952,7 +1952,7 @@ public:
 	 * `projectile_cast_through_commanded`: "Compel can be cast through a creature you command: the lance starts from the
 	 * one nearest your aim and reaches 14 meters from where it stands" (DEM-STF-H-6, approved by the coordinating session
 	 * 2026-12-18). Flat, 1 to grant, asked with the skill's tags. Set, the player's own press casts the use from the
-	 * living creature they command whose place is nearest the aimed point (`CastThrough`), at any distance from the
+	 * living creature they command whose place is nearest the aimed point (`StartsFrom`), at any distance from the
 	 * player. "Can": with no creature commanded, the use is cast from the player as before. Never for a free start,
 	 * which has a place of its own. No gameplay attribute.
 	 */

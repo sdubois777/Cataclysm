@@ -2429,6 +2429,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And Strength in Numbers': the share of its own blow a minion deals to an enemy the character hit, read by
 		// UCataclysmNecromancerArmy::NoteYourHit and StrikeWithYou.
 		TEXT("minions_strike_what_you_hit_percent"),
+		// And Gathering Dark's: how far from the character a minion may stand for a Heavy skill to start from it, read by
+		// UCataclysmNecromancerArmy::MinionASkillStartsFrom.
+		TEXT("skill_starts_from_a_minion_within_metres"),
 	};
 	return Stats;
 }

@@ -66,6 +66,8 @@ const TCHAR* UCataclysmNecromancerArmy::AnotherDiesForAPermanentOneStat =
 const TCHAR* UCataclysmNecromancerArmy::StrikesWhatYouHitPercentStat = TEXT("minions_strike_what_you_hit_percent");
 const TCHAR* UCataclysmNecromancerArmy::TakesHitsAbovePercentStat = TEXT("minion_takes_hits_above_health_percent");
 const TCHAR* UCataclysmNecromancerArmy::HitsDividedStat = TEXT("minion_hits_divided_among_minions");
+const TCHAR* UCataclysmNecromancerArmy::SkillStartsFromMinionMetresStat =
+	TEXT("skill_starts_from_a_minion_within_metres");
 
 namespace
 {
@@ -1558,6 +1560,32 @@ void UCataclysmNecromancerArmy::SendDividedHits(AActor* Commander)
 			}
 		}
 	}
+}
+
+// ==========================================================================
+// Gathering Dark
+// ==========================================================================
+
+AActor* UCataclysmNecromancerArmy::MinionASkillStartsFrom(AActor* User, const FGameplayTagContainer& SkillTags,
+														  const FVector& Aim)
+{
+	const float ReachCm = User ? CommanderStat(User, SkillStartsFromMinionMetresStat, SkillTags) * 100.0f : 0.0f;
+	if (ReachCm <= 0.0f)
+	{
+		return nullptr;
+	}
+	AActor* Nearest = nullptr;
+	double NearestCm = FVector::DistSquared2D(User->GetActorLocation(), Aim);
+	for (AActor* Each : MinionsOf(User, ReachCm))
+	{
+		const double Cm = FVector::DistSquared2D(Each->GetActorLocation(), Aim);
+		if (Cm < NearestCm)
+		{
+			NearestCm = Cm;
+			Nearest = Each;
+		}
+	}
+	return Nearest;
 }
 
 // ==========================================================================
