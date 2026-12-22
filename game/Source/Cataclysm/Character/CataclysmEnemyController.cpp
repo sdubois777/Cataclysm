@@ -14,6 +14,7 @@
 // For the walking surface under an aim point. Issue #2878.
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmSilence.h"
 // For the target a gadget takes when its summoner's row says the most health. Ruled 2026-10-13.
 #include "AbilitySystem/CataclysmMinion.h"
@@ -2033,6 +2034,7 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	{
 		Recorded->LastAttackUsed = Landing;
 	}
+	UCataclysmMadness::NoteAttackConnects(Driven, Abilities.IsValidIndex(Landing) ? Abilities[Landing].DamagePercent : 0.0f);
 
 	// AN ABILITY THAT LANDS COUNTS AS AN ATTACK FOR THE ATTACK INTERVAL.
 	//
@@ -2504,6 +2506,7 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	{
 		Recorded->LastAttackUsed = Chosen;
 	}
+	UCataclysmMadness::NoteAttackConnects(Driven, Abilities[Chosen].DamagePercent);
 
 	LastAction = ECataclysmBrainAction::Attacking;
 	return LastAction;

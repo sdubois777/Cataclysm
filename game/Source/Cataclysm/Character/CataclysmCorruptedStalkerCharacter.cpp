@@ -547,6 +547,11 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 		Choice.MinRangeCm = bMay ? Nearest : 1.0f;
 		Choice.MaxRangeCm = bMay ? Farthest : 0.0f;
 		Choice.Shape = Skill ? Skill->Shape : ECataclysmSkillShape::None;
+		// THE SKILL'S OWN PERCENTAGE. Its aura is switched on and is no attack.
+		if (Skill && Slot != ECataclysmAbilitySlot::Aura)
+		{
+			Choice.DamagePercent = Skill->DamagePercent >= 0.0f ? Skill->DamagePercent : Numbers.DamagePercent;
+		}
 		Choice.CooldownSeconds = Skill
 			? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Cooldown, EffectiveTags) : 0.0f;
 		// A SKILL WITH NO COOLDOWN, A HEAVY SINCE 2026-12-16, WAITS ITS USE TIME instead: its Use Time times this

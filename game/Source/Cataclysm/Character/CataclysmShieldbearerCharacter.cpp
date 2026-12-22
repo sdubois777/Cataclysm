@@ -81,6 +81,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmShieldbearerCharacter::EnemyAbilities()
 	Wide.MaxRangeCm = WideSwingRadiusCm;
 	Wide.CooldownSeconds = WideSwingCooldownSeconds;
 	Wide.WindUpSeconds = WideSwingWindUpSeconds;
+	Wide.DamagePercent = WideSwingDamagePercent;
 	Wide.Shape = ECataclysmSkillShape::Strike;
 	Wide.bArcsOntoItsTarget = false;
 	// THE MARKER IS THE AREA THAT HURTS: a half circle from its feet toward where the wind-up was aimed.

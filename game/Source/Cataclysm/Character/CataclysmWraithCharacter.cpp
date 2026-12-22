@@ -193,6 +193,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmWraithCharacter::EnemyAbilities() const
 	PhaseDash.MaxRangeCm = PhaseDashRangeCm;
 	PhaseDash.CooldownSeconds = PhaseDashCooldownSecondsInUse();
 	PhaseDash.WindUpSeconds = PhaseDashWindUpSeconds;
+	PhaseDash.DamagePercent = PhaseDashDamagePercent;
 	PhaseDash.Shape = ECataclysmSkillShape::Movement;
 	PhaseDash.MarkerRadiusCm = PhaseDashRadiusCm;
 
@@ -203,6 +204,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmWraithCharacter::EnemyAbilities() const
 	SoulGrab.MaxRangeCm = SoulGrabRadiusCm;
 	SoulGrab.CooldownSeconds = SoulGrabCooldownSecondsInUse();
 	SoulGrab.WindUpSeconds = SoulGrabWindUpSeconds;
+	SoulGrab.DamagePercent = SoulGrabDamagePercent;
 	SoulGrab.Shape = ECataclysmSkillShape::Strike;
 	SoulGrab.MarkerRadiusCm = SoulGrabRadiusCm;
 

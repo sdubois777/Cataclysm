@@ -63,6 +63,14 @@ struct FCataclysmEnemyAbility
 	float WindUpSeconds = 0.0f;
 
 	/**
+	 * What one of its blows is worth, in percent of the creature's own damage: the constant its own code strikes with. Nought
+	 * for one that deals none, which is then no attack: a summoning, a curse, a guard. Read where an attack strikes the
+	 * creature itself (`UCataclysmMadness::NoteAttackConnects`).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
+	float DamagePercent = 0.0f;
+
+	/**
 	 * What shape of ground marker warns of it, if any.
 	 *
 	 * THE SAME ENUMERATION A PLAYER SKILL USES, because the model says an enemy

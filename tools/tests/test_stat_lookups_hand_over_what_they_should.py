@@ -580,10 +580,16 @@ INVENTORY = {
         "skill; no attribute, so nought, the old radius, is the fallback. The "
         "Death trees' slice C4c1",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAilments.cpp',
-     'FName(Kind.Stat), SkillTags, FromAttribute, SkillHealthCostPercent'):
-        "an ailment's chance and magnitude, asked with the skill's tags "
-        'so a row scoped to a kind of skill reaches it; no blow is in '
-        'hand',
+     'FName(Kind.Stat), SkillTags, FromAttribute, SkillHealthCostPercent, FCataclysmBlowContext(), -1.0f, Metres, bStaggered, Target'):
+        "an ailment's chance, asked with the skill's tags so a row scoped to "
+        'a kind of skill reaches it, and with the enemy struck where there is '
+        "one, for the Avatar of Madness' Bad Company and Wear It Down "
+        '(2026-12-22); no blow is in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMadness.cpp',
+     'FName(Stat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, Enemy ? UCataclysmTargeting::MetresBetween(System->GetAvatarActor(), Enemy) : -1.0f, UCataclysmSkillEffects::IsStaggered(Enemy), Enemy'):
+        "every stat of the Avatar of Madness that has no attribute, asked with "
+        'the enemy in hand and no tags, because none is about a skill; no '
+        'blow of the character is in hand (2026-12-22)',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAilments.cpp',
      'FName(Kind.MagnitudeStat), SkillTags, Held, SkillHealthCostPercent'):
         "an ailment's chance and magnitude, asked with the skill's tags "

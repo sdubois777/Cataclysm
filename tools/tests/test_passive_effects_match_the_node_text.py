@@ -941,7 +941,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: 1369 SINCE THE MAW'S TREE, STEP 1 (2026-12-22, `tools/reapply_maw_tree_workbook.py`): 74 rows on the 45 of its nodes that
 #: ask nothing of the belly, one on Reaper's Edge for the Fervour of an enemy eaten, and one for hunger, the fifth kind of
 #: Fervour decay, on each of the four nodes of other classes that speak of decay in general.
-AUTHORED_ROWS = 1369
+#: 1452 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22, `tools/reapply_avatar_tree_workbook.py`): 83 rows on 57 nodes.
+AUTHORED_ROWS = 1452
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1488,7 +1489,8 @@ AUTHORED_ROWS = 1369
 #: AND 731 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): two keystones and two capstones.
 #: AND 735 WITH THE STAGE'S LAST FOUR KEYSTONES: all 74 nodes of the tree.
 #: AND 780 SINCE THE MAW'S TREE, STEP 1 (2026-12-22): 45 of its 74 nodes; `test_maw_tree_workbook_script.py` lists the rest.
-AUTHORED_NODES = 780
+#: AND 837 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22): 57 of its 74 nodes.
+AUTHORED_NODES = 837
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -1671,7 +1673,8 @@ AUTHORED_OPTIONS = 120
 #: AND TO 120 ON 2026-12-21, when the Singularity's tree landed with twelve. None of its options has a row yet, so
 #: `AUTHORED_OPTIONS` does not move.
 #: AND TO 132 ON 2026-12-22, when The Maw's tree landed with twelve.
-NAMED_OPTIONS = 132
+#: AND TO 144 ON 2026-12-22, when the Avatar of Madness' tree landed with twelve, none with a row yet.
+NAMED_OPTIONS = 144
 
 #: How many nodes there are altogether, so the share is visible in the failure
 #: message rather than needing to be worked out.
@@ -1692,7 +1695,8 @@ NAMED_OPTIONS = 132
 #: 661 UNTIL 2026-12-21, when the Singularity's tree landed with 74 nodes.
 #:
 #: 735 UNTIL 2026-12-22, when The Maw's tree landed with 74 nodes.
-TOTAL_NODES = 809
+#: 809 until the Avatar of Madness' 74 the same day.
+TOTAL_NODES = 883
 
 
 def rows_of(path: pathlib.Path) -> list[dict]:
@@ -2143,7 +2147,8 @@ CONDITION_WORDS = {
 
     # "while you have not attacked in the last 3 seconds" is the only wording in
     # the trees, and "not attacked" is unique to it.
-    "not_attacked_for_seconds": ("not attacked", "{value:g} second"),
+    # AND THE AVATAR OF MADNESS' "while no enemy has hit you in the last 3 seconds" (Quiet Corner).
+    "not_attacked_for_seconds": (("not attacked", "no enemy has hit you in the last"), "{value:g} second"),
 
     # THE FIRST PREDICATE THAT COMPARES A DISTANCE. Standing Apart, the
     # Ritualist's 100-point capstone third option, reads "You take 25% less
@@ -2283,6 +2288,16 @@ CONDITION_WORDS = {
     "ate_an_elite_within_seconds": ("after you eat an elite", "{value:g} second"),
     "opponent_health_below": ("% health deal", {50.0: "50%"}),
     "target_cannot_move": ("enemies that cannot move", None),
+    # THE AVATAR OF MADNESS' NINE, 2026-12-22.
+    "target_is_mad_or_frightened": (("against mad and frightened enemies", "of a mad or frightened enemy"), None),
+    "target_is_frightened": (("against frightened enemies", "enemy you frighten"), None),
+    "opponent_is_mad": ("against mad enemies", None),
+    "target_struck_by_an_enemy_within_seconds": ("took a blow between enemies in the last", "{value:g} second"),
+    "opponent_struck_by_an_enemy_within_seconds": ("took a blow between enemies in the last", "{value:g} second"),
+    "target_madness_or_fear_ended_within_seconds": ("whose madness or fear ended in the last", "{value:g} second"),
+    "seconds_after_enemy_maddened": ("after you madden or frighten an enemy", "{value:g} second"),
+    "mad_enemy_near": ("while a mad enemy is within 10 metres of you", None),
+    "target_has_another_enemy_within_metres": ("has another enemy within", "within {value:g} metres of it"),
     # AND ITS STAGE 2'S THREE, 2026-12-22.
     "target_neighbours_at_least": ("within 2 metres of it", {1.0: "has another enemy", 2.0: "two or more other enemies"}),
     "target_stands_alone": ("no other enemy within 4 metres of it", None),
@@ -2996,6 +3011,9 @@ SCALE_WORDS = {
     "target_debuffs": (("for each debuff", ("they carry", "it carries")), None, None),
     # THE SINGULARITY'S PACKED TIGHT AND BONE ON BONE, 2026-12-22.
     "target_neighbours": (("for each other enemy within 2 metres of the enemy you hit",), None, None),
+    # THE AVATAR OF MADNESS' TWO, 2026-12-22.
+    "mad_enemies_near": (("for each mad enemy within 10 metres of you, up to 4",), None, None),
+    "target_madness_stacks": (("against a boss for each stack it has",), None, None),
     # ITS HEAVY CENTRE, 2026-12-22. The step of 1 is a percent of the way in from the edge, which the sentence does not count.
     "percent_nearer_the_centre_of_area": (("the nearer an enemy is to their centre", "falling evenly"), None, None),
     "metres_to_target": (("for every", "metres between you and"), "{value:g} metres",
@@ -3072,6 +3090,8 @@ SCALES_STATED_AS_A_SHARE = {
     ("Singularity_basic_d_a2", "max_health"): "of your maximum health",
     # AND BONE KNIT'S, the same words (the owner's Necromancer tree edit, the same day).
     ("Necromancer_basic_gr_b2", "max_health"): "of your maximum health",
+    # AND QUIET CORNER'S (the Avatar of Madness, 2026-12-22).
+    ("AvatarofMadness_basic_d_a2", "max_health"): "of your maximum health",
 }
 
 
@@ -3668,6 +3688,19 @@ VALUE_FORMS = {
     # THE SINGULARITY'S OWN FERVOUR, 2026-12-21: "Each enemy you move ... generates 2 Fervour", "Each Elite or stronger
     # enemy you move generates 0.5 more Fervour per point", "Fervour decays at 5 per second after 4 seconds without either".
     "fervour_per_enemy_moved": ("generates {value:g} Fervour", "generates {value:g} more Fervour"),
+    # THE AVATAR OF MADNESS, step 1, 2026-12-22.
+    "killing_hit_maddens_nearest_within_metres": "within {value:g} metres that can be maddened",
+    "fervour_per_enemy_maddened": ("madden or frighten generates {value:g} Fervour", "generates {value:g} more Fervour"),
+    "fervour_per_blow_between_enemies": "each blow between enemies {value:g},",
+    "fervour_lost_per_enemy_hit": ("removes {value:g} Fervour", "removes {value:g} less Fervour"),
+    "madness_chance_on_critical_strikes": "{value:g}% chance to madden per point for critical strikes",
+    "mana_restored_per_enemy_maddened_percent": "restores {value:g}% of your maximum mana",
+    "health_restored_per_blow_between_enemies_percent": "restores {value:g}% of your maximum health",
+    "fervour_per_death_by_an_enemys_blow": "generates {value:g} Fervour",
+    "enemy_blow_damage": "deal {value:g}% increased damage",
+    "enemy_blow_weapon_percent": "deals {value:g}% of your weapon damage",
+    "mad_enemy_attack_speed": "attack {value:g}% faster",
+    "mad_enemy_damage_taken": "take {value:g}% increased damage from all sources",
     "fervour_move_decay_per_second": "decays at {value:g} per second",
     # THE MAW'S, 2026-12-22: "your eating limit, which is 15% of its health", "rises by 0.5% per point" and "by 1% for every
     # 10 Fervour"; "within 3 metres when your hit" and "from 0.1 metres further away"; "generates 4 Fervour, or 8 for" and
@@ -3932,6 +3965,9 @@ EVERY_RESISTANCE = [f"resistance_{kind}" for kind in
 #: KEYED BY NODE AND STAT, so it exempts one row rather than a stat everywhere.
 VALUE_IN_WORDS = {
     # THE SINGULARITY'S SWITCH, its tree's stage 2 (2026-12-22).
+    # THE AVATAR OF MADNESS' TWO SWITCHES, 2026-12-22.
+    ("AvatarofMadness_keystone_spine_001", "boss_gains_madness_stacks"): ("it gains a stack instead", 1.0),
+    ("AvatarofMadness_keystone_spine_002", "blows_between_enemies_are_your_kills"): ("counts as your kill", 1.0),
     ("Singularity_keystone_c_kB", "lone_enemy_counts_as_a_crowd"): ("counts as having at least 4 other enemies", 1.0),
     ("Singularity_keystone_d_kA", "cannot_be_moved"): ("you cannot be pulled, pushed or knocked down", 1.0),
     ("Singularity_capstone_25", "pulls_go_to_the_strongest"): ("your pulls go toward the strongest enemy", 1.0),
@@ -4821,7 +4857,8 @@ ACTION_VALUE_FORMS = {
     # A FLAT AMOUNT OF FERVOUR, the Death trees' slice C6b3 (2026-11-25):
     # Opening Found's "generates 1 Fervour per point", Reaper's Due's "gives 5
     # Fervour" and Tear Loose's "to give you 1 Fervour". AND THE SINGULARITY'S "Your hits on a Boss generate 1 each".
-    "class_resource": ("{value:g} Fervour", "generate {value:g} each"),
+    # AND THE AVATAR OF MADNESS' "each of your hits on a Boss 1" (2026-12-22).
+    "class_resource": ("{value:g} Fervour", "generate {value:g} each", "each of your hits on a Boss {value:g}"),
     # BLADE ECHO'S "for 100% weapon damage" (the Death trees' slice C6e).
     # AND GLEANING'S AND UNQUIET SOULS' "for 50% of your weapon damage" (the Soul Collector keystone rework).
     "strike_strongest_near": ("{value:g}% weapon damage", "{value:g}% of your weapon damage"),

@@ -75,6 +75,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmGunnerCharacter::EnemyAbilities() const
 	Eleven.MaxRangeCm = TheElevenRangeCm;
 	Eleven.CooldownSeconds = TheElevenCooldownSeconds;
 	Eleven.WindUpSeconds = TheElevenWindUpSeconds;
+	Eleven.DamagePercent = TheElevenDamagePercent;
 	Eleven.Shape = ECataclysmSkillShape::Projectile;
 	// FLAT, SO ITS BRAIN MARKS THE LANE: from its feet to where it aimed, 1 m either side, for the whole wind-up. The
 	// shot flies exactly that far (`ACataclysmProjectile::Fire` stops a flat shot at its aim) and, piercing, that wide.
@@ -87,6 +88,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmGunnerCharacter::EnemyAbilities() const
 	Spread.MaxRangeCm = SpreadShotRangeCm;
 	Spread.CooldownSeconds = 0.0f;
 	Spread.WindUpSeconds = SpreadShotWindUpSeconds;
+	Spread.DamagePercent = SpreadShotDamagePercent;
 	Spread.Shape = ECataclysmSkillShape::Projectile;
 	Spread.bArcsOntoItsTarget = false;
 	Spread.MarkerRadiusCm = SpreadShotRadiusCm;

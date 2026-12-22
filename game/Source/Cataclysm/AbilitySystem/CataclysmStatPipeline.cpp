@@ -216,6 +216,16 @@ namespace
 		{ TEXT("ate_an_elite_within_seconds"),  ECataclysmStatCondition::WithinSecondsOfEliteEaten },
 		{ TEXT("opponent_health_below"),        ECataclysmStatCondition::OpponentHealthBelowPercent },
 		{ TEXT("target_cannot_move"),           ECataclysmStatCondition::TargetCannotMove },
+		// THE AVATAR OF MADNESS, 2026-12-22.
+		{ TEXT("target_is_mad_or_frightened"),  ECataclysmStatCondition::TargetIsMadOrFrightened },
+		{ TEXT("target_is_frightened"),         ECataclysmStatCondition::TargetIsFrightened },
+		{ TEXT("opponent_is_mad"),              ECataclysmStatCondition::OpponentIsMad },
+		{ TEXT("target_struck_by_an_enemy_within_seconds"), ECataclysmStatCondition::TargetStruckByAnEnemyWithinSeconds },
+		{ TEXT("opponent_struck_by_an_enemy_within_seconds"), ECataclysmStatCondition::OpponentStruckByAnEnemyWithinSeconds },
+		{ TEXT("target_madness_or_fear_ended_within_seconds"), ECataclysmStatCondition::TargetMadnessOrFearEndedWithinSeconds },
+		{ TEXT("seconds_after_enemy_maddened"), ECataclysmStatCondition::WithinSecondsOfEnemyMaddened },
+		{ TEXT("mad_enemy_near"),               ECataclysmStatCondition::MadEnemyNear },
+		{ TEXT("target_has_another_enemy_within_metres"), ECataclysmStatCondition::TargetHasAnotherEnemyWithinMetres },
 	};
 
 	struct FNamedStatScale
@@ -237,6 +247,8 @@ namespace
 		{ TEXT("minions_held_besides_devices"), ECataclysmStatScale::PerMinionHeldBesidesDevices },
 		{ TEXT("target_neighbours"),   ECataclysmStatScale::PerTargetNeighbour },
 		{ TEXT("percent_nearer_the_centre_of_area"), ECataclysmStatScale::PerPercentNearerTheCentreOfArea },
+		{ TEXT("mad_enemies_near"),    ECataclysmStatScale::PerMadEnemyNear },
+		{ TEXT("target_madness_stacks"), ECataclysmStatScale::PerTargetMadnessStack },
 		{ TEXT("minion_kinds_beyond_the_first"), ECataclysmStatScale::PerMinionKindBeyondTheFirst },
 		{ TEXT("enemies_in_siphon"),   ECataclysmStatScale::PerEnemyInSiphon },
 		{ TEXT("enemies_in_reach"),    ECataclysmStatScale::PerEnemyInReach },
@@ -526,8 +538,12 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::TargetStandsAlone:
 	case ECataclysmStatCondition::TargetInInnerHalfOfArea:
 	case ECataclysmStatCondition::TargetCannotMove:
+	case ECataclysmStatCondition::TargetIsMadOrFrightened:
+	case ECataclysmStatCondition::TargetIsFrightened:
+	case ECataclysmStatCondition::OpponentIsMad:
+	case ECataclysmStatCondition::MadEnemyNear:
 		// NAMES A STATE OR A KIND OF BLOW RATHER THAN A THRESHOLD, so there is
-		// nothing for a number to be compared against. Each of the sixty-six says
+		// nothing for a number to be compared against. Each of the seventy says
 		// so in its own comment in the header, and
 		// `tools/tests/test_the_condition_count_sentences_agree_with_the_code.py`
 		// holds this count and the header's to the case labels (issue #1640).
@@ -686,6 +702,7 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::WithinSecondsOfEnemyMoved:
 	case C::WithinSecondsOfEnemyEaten:
 	case C::WithinSecondsOfEliteEaten:
+	case C::WithinSecondsOfEnemyMaddened:
 	case C::StationaryForSeconds:
 	case C::PlayerStationaryForSeconds:
 	// AND A GADGET'S OWN HEALTH AND ITS FALL BELOW A QUARTER, which change with no notice this pipeline hears (window 2).
@@ -731,6 +748,7 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::EnemiesInReachAtLeast:
 	case C::EnemyOfRarityInReach:
 	case C::MinionsInReachAtLeast:
+	case C::MadEnemyNear:
 		return EOn::Surroundings;
 
 	// THE LAST LABEL OF THIS GROUP, `OpponentFirstStruckByYouSecondsAgo`, IS A
@@ -819,6 +837,13 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::TargetInInnerHalfOfArea:
 	case C::OpponentHealthBelowPercent:
 	case C::TargetCannotMove:
+	case C::TargetIsMadOrFrightened:
+	case C::TargetIsFrightened:
+	case C::OpponentIsMad:
+	case C::TargetStruckByAnEnemyWithinSeconds:
+	case C::OpponentStruckByAnEnemyWithinSeconds:
+	case C::TargetMadnessOrFearEndedWithinSeconds:
+	case C::TargetHasAnotherEnemyWithinMetres:
 		return EOn::TheBlowOrSkill;
 
 	// WHETHER THE CHARACTER IS HELD BY CROWD CONTROL, which ends on a timer nothing tells a cached stat about. The War
@@ -1404,6 +1429,36 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 
 	case ECataclysmStatCondition::TargetCannotMove:
 		return State.bTargetCannotMove;
+
+	// THE AVATAR OF MADNESS, 2026-12-22. Every reading's "no" and "never" refuses, and so does a target nobody read; each
+	// window includes its last instant, as every clock's does.
+	case ECataclysmStatCondition::TargetIsMadOrFrightened:
+		return State.bTargetIsMad || State.bTargetIsFrightened;
+
+	case ECataclysmStatCondition::TargetIsFrightened:
+		return State.bTargetIsFrightened;
+
+	case ECataclysmStatCondition::OpponentIsMad:
+		return State.Blow.bOpponentIsMad;
+
+	case ECataclysmStatCondition::TargetStruckByAnEnemyWithinSeconds:
+		return State.SecondsSinceTargetStruckByAnEnemy >= 0.0f && State.SecondsSinceTargetStruckByAnEnemy <= Value;
+
+	case ECataclysmStatCondition::OpponentStruckByAnEnemyWithinSeconds:
+		return State.Blow.SecondsSinceOpponentStruckByAnEnemy >= 0.0f
+			&& State.Blow.SecondsSinceOpponentStruckByAnEnemy <= Value;
+
+	case ECataclysmStatCondition::TargetMadnessOrFearEndedWithinSeconds:
+		return State.SecondsSinceTargetMadnessEnded >= 0.0f && State.SecondsSinceTargetMadnessEnded <= Value;
+
+	case ECataclysmStatCondition::WithinSecondsOfEnemyMaddened:
+		return State.SecondsSinceEnemyMaddened >= 0.0f && State.SecondsSinceEnemyMaddened <= Value;
+
+	case ECataclysmStatCondition::MadEnemyNear:
+		return State.MadEnemiesNear > 0;
+
+	case ECataclysmStatCondition::TargetHasAnotherEnemyWithinMetres:
+		return State.NearestOtherEnemyToTargetMetres >= 0.0f && State.NearestOtherEnemyToTargetMetres <= Value;
 
 	case ECataclysmStatCondition::TargetCarriesCripple:
 		// THE EXPLICIT TAG AND NOT AN IMPLIED PARENT. Issue #1515.
@@ -2330,6 +2385,13 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	// AND HOW NEAR THE TARGET STANDS TO THE MIDDLE OF WHAT IS STRUCK, whole percents (Heavy Centre, 2026-12-22).
 	case ECataclysmStatScale::PerPercentNearerTheCentreOfArea:
 		return StackedValue(Modifier, State.TargetPercentOfTheWayToTheCentre);
+
+	// AND THE MAD ENEMIES NEAR, AND A BOSS' STACKS OF MADNESS, whole things (the Avatar of Madness, 2026-12-22).
+	case ECataclysmStatScale::PerMadEnemyNear:
+		return StackedValue(Modifier, State.MadEnemiesNear);
+
+	case ECataclysmStatScale::PerTargetMadnessStack:
+		return StackedValue(Modifier, State.TargetMadnessStacks);
 
 	case ECataclysmStatScale::PerBuffHeld:
 		return StackedValue(Modifier, State.BuffsHeld);

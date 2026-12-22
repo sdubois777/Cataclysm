@@ -8,12 +8,16 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNeighbours.h"
+#include "AbilitySystem/CataclysmRuntimeEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmSkillLevels.h"
 #include "GameplayEffect.h"
 #include "GameplayTagsManager.h"
 #include "HAL/IConsoleManager.h"
@@ -118,7 +122,7 @@ namespace
 		{TEXT("Madness"), TEXT("madness_chance"),
 		 TEXT("Cataclysm.AilmentChance.Madness"),
 		 TEXT("Debuff_Madness"), TEXT("Status.Debuff.Madness"),
-		 &Combat::GetMadnessChanceAttribute, nullptr, nullptr, EShape::LongerWithMagnitude},
+		 &Combat::GetMadnessChanceAttribute, nullptr, nullptr, EShape::AtItsRowsDuration},
 		{TEXT("Cripple"), TEXT("cripple_chance"),
 		 TEXT("Cataclysm.AilmentChance.Cripple"),
 		 TEXT("Debuff_Cripple"), TEXT("Status.Debuff.Cripple"),
@@ -241,7 +245,7 @@ void UCataclysmAilments::Application(float TotalChance, float& OutChance,
 
 TMap<FName, float> UCataclysmAilments::ChancesFor(
 	const UAbilitySystemComponent* Attacker, const FGameplayTagContainer& SkillTags,
-	float SkillHealthCostPercent)
+	float SkillHealthCostPercent, const AActor* Target)
 {
 	TMap<FName, float> Chances;
 	if (!Attacker)
@@ -255,6 +259,8 @@ TMap<FName, float> UCataclysmAilments::ChancesFor(
 	// state is missing from it.
 	const UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<const UCataclysmAbilitySystemComponent>(Attacker);
+	const float Metres = Target ? UCataclysmTargeting::MetresBetween(Attacker->GetAvatarActor(), Target) : -1.0f;
+	const bool bStaggered = UCataclysmSkillEffects::IsStaggered(Target);
 
 	for (const FCataclysmAilmentKind& Kind : EveryKind)
 	{
@@ -267,7 +273,7 @@ TMap<FName, float> UCataclysmAilments::ChancesFor(
 		const float FromAttribute = Attacker->GetNumericAttribute(Attribute);
 		const float Chance = Cataclysm
 			? Cataclysm->StatForSkill(FName(Kind.Stat), SkillTags, FromAttribute,
-									  SkillHealthCostPercent)
+									  SkillHealthCostPercent, FCataclysmBlowContext(), -1.0f, Metres, bStaggered, Target)
 			: FromAttribute;
 
 		if (Chance > 0.0f)
@@ -340,17 +346,90 @@ TMap<FName, float> UCataclysmAilments::MinionChancesFor(const AActor* Summoner, 
 	return Chances;
 }
 
+void UCataclysmAilments::AddWhatTheTargetGives(const UAbilitySystemComponent* Attacker,
+											   const FGameplayTagContainer& SkillTags, const AActor* Target,
+											   TMap<FName, float>& Chances)
+{
+	const TMap<FName, float> With = ChancesFor(Attacker, SkillTags, -1.0f, Target);
+	const TMap<FName, float> Without = ChancesFor(Attacker, SkillTags);
+	for (const FCataclysmAilmentKind& Kind : EveryKind)
+	{
+		const FName Key(Kind.DataName);
+		if (const float More = With.FindRef(Key) - Without.FindRef(Key); More > 0.0f)
+		{
+			Chances.FindOrAdd(Key) += More;
+		}
+	}
+}
+
+namespace
+{
+	/**
+	 * "IF SUCH A HIT KILLS IT, THE NEAREST ENEMY WITHIN 6 METRES THAT CAN BE MADDENED GOES MAD INSTEAD": the first node of the
+	 * Avatar of Madness. A dead enemy takes no ailment, so the chance to madden is rolled here, once, for a killing hit.
+	 *
+	 * @return whether an enemy went mad
+	 */
+	bool PassAKillingHitsMadnessOn(AActor* By, AActor* Killed, float Chance, bool bCritical, const AActor* HitOf)
+	{
+		const UCataclysmAbilitySystemComponent* const Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(By));
+		const FCataclysmAilmentKind* const Madness = UCataclysmAilments::KindNamed(TEXT("Madness"));
+		const float Within = UCataclysmMadness::StatOf(Theirs, UCataclysmMadness::KillMaddensWithinMetresStat);
+		if (Chance <= 0.0f || Within <= 0.0f || !Madness || !UCataclysmSkillEffects::IsDead(Killed)
+			|| !UCataclysmTargeting::IsHostileTo(Killed, By))
+		{
+			return false;
+		}
+		if (bCritical)
+		{
+			Chance += UCataclysmMadness::StatOf(Theirs, UCataclysmMadness::ChanceOnCriticalStrikesStat, Killed);
+		}
+		if (Chance < UCataclysmAilments::ChanceCap && AilmentRoll(HitOf) >= Chance)
+		{
+			return false;
+		}
+		for (AActor* Near : UCataclysmNeighbours::Around(By, Killed, Within))
+		{
+			if (UCataclysmMadness::CanBeMaddened(Near)
+				&& UCataclysmAilments::Apply(By, Near, *Madness, /*Magnitude=*/1.0f))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
 int32 UCataclysmAilments::RollForAFollowersBlow(AActor* Follower, AActor* Defender, float Landed, float DealtToHealth,
 												bool bCritical, bool bEvadedOrRefused, const AActor* MinionChancesOf,
 												const FGameplayTagContainer& MinionTags, bool bArea, float LevelFactor,
 												FName SkillRowToCredit, bool bAddChancesSetOnTheDefender,
 												bool bOnlyUnderConduit)
 {
-	if (!IsValid(Follower) || !IsValid(Defender) || bEvadedOrRefused || !BlowCanCarryAnAilment(Defender, Landed))
+	if (!IsValid(Follower) || !IsValid(Defender) || bEvadedOrRefused)
 	{
 		return 0;
 	}
 	AActor* const Yours = UCataclysmCommand::CommanderCountedFor(Follower);
+	// UNDER CONDUIT THE BLOW IS THE COMMANDER'S HIT, so its killing blow passes the commander's madness on as well.
+	const bool bMayPassMadnessOn =
+		Yours && Landed > 0.0f && CataclysmChanceRolls::HitMayInflictAilments(Yours, bCritical);
+	const FCataclysmMadnessCause Because(SkillRowToCredit);
+	if (!BlowCanCarryAnAilment(Defender, Landed))
+	{
+		if (bMayPassMadnessOn)
+		{
+			FGameplayTagContainer KillersTags = MinionTags;
+			KillersTags.AppendTags(UCataclysmCombatEvents::FollowerBlowTags(Follower, bArea, /*bIsMelee=*/false,
+																			 /*bIsRanged=*/false));
+			PassAKillingHitsMadnessOn(Yours, Defender,
+									  ChancesFor(UCataclysmTargeting::AbilitySystemOf(Yours), KillersTags, -1.0f, Defender)
+										  .FindRef(FName(KindNamed(TEXT("Madness"))->DataName)),
+									  bCritical, Yours);
+		}
+		return 0;
+	}
 	if (bOnlyUnderConduit && !Yours)
 	{
 		return 0;
@@ -361,7 +440,8 @@ int32 UCataclysmAilments::RollForAFollowersBlow(AActor* Follower, AActor* Defend
 		FGameplayTagContainer BlowTags = MinionTags;
 		BlowTags.AppendTags(UCataclysmCombatEvents::FollowerBlowTags(Follower, bArea, /*bIsMelee=*/false,
 																	  /*bIsRanged=*/false));
-		const TMap<FName, float> Theirs = ChancesFor(UCataclysmTargeting::AbilitySystemOf(Yours), BlowTags);
+		const TMap<FName, float> Theirs =
+			ChancesFor(UCataclysmTargeting::AbilitySystemOf(Yours), BlowTags, -1.0f, Defender);
 		for (const FCataclysmAilmentKind& Kind : EveryKind)
 		{
 			const FName Key(Kind.DataName);
@@ -651,10 +731,20 @@ int32 UCataclysmAilments::RollOnLandedBlow(const FGameplayEffectSpec& Spec,
 	{
 		return 0;
 	}
+	// THE SKILL THAT LEARNS FROM WHAT A MAD ENEMY'S BLOWS DO, as the blow itself names it.
+	const UCataclysmRuntimeEffect* const Laid = Cast<UCataclysmRuntimeEffect>(Spec.Def.Get());
+	const FCataclysmMadnessCause Because(Laid ? Laid->SkillRowToCredit : NAME_None);
 	// WHAT LANDED, the shield's part included (the owner's ruling of 2026-11-26). The stun below still reads the
 	// health figure against its own tenth, and a bleed asks for health of its own.
 	if (!BlowCanCarryAnAilment(Defender, Landed))
 	{
+		if (Landed > 0.0f && IsValid(Defender))
+		{
+			PassAKillingHitsMadnessOn(Spec.GetContext().GetInstigator(), Defender,
+									  Spec.GetSetByCallerMagnitude(FName(KindNamed(TEXT("Madness"))->DataName),
+										  /*WarnIfNotFound=*/false, /*DefaultIfNotFound=*/0.0f),
+									  bCritical, HitOf);
+		}
 		return 0;
 	}
 
@@ -735,6 +825,14 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 		if (Total <= 0.0f)
 		{
 			continue;
+		}
+		// STRAIGHT TO THE HEAD: a critical strike has more chance to madden. Asked here, because whether a hit is one is not
+		// known where its chances are worked out.
+		if (bCritical && Kind.Shape == EShape::AtItsRowsDuration)
+		{
+			Total += UCataclysmMadness::StatOf(
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(AppliedBy)),
+				UCataclysmMadness::ChanceOnCriticalStrikesStat, Defender);
 		}
 		// A BLEED ONLY FROM A BLOW THAT REACHED HEALTH: "bleed should be the only ailment that doesn't apply against
 		// energy shield" (the owner, 2026-11-26).
@@ -986,9 +1084,20 @@ bool UCataclysmAilments::Apply(AActor* Instigator, AActor* Target,
 		return UCataclysmSkillEffects::ApplyNamedEffect(Instigator, Target, Tag,
 			Lasts, Row.Strength * Scale, NAME_None);
 
-	case EShape::LongerWithMagnitude:
-		return UCataclysmSkillEffects::ApplyNamedEffect(Instigator, Target, Tag,
-			Lasts * Scale);
+	case EShape::AtItsRowsDuration:
+	{
+		// AND THE SKILL WHOSE HIT IT WAS, which learns from what the enemy's blows then do. The caller's own answer stands
+		// where neither the skill nor a row is named here.
+		const FName OfSkill = !SkillRowWithNoSkill.IsNone() ? SkillRowWithNoSkill
+			: LaidByAMinion ? LaidByAMinion->SkillRowToCredit
+							: UCataclysmSkillLevels::RowThatLevels(Skill);
+		TOptional<FCataclysmMadnessCause> Because;
+		if (!OfSkill.IsNone())
+		{
+			Because.Emplace(OfSkill);
+		}
+		return UCataclysmSkillEffects::ApplyNamedEffect(Instigator, Target, Tag, Lasts);
+	}
 
 	case EShape::StrongerThenLongerOnAStat:
 	{

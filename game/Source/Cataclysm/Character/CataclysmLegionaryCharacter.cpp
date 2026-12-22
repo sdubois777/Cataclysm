@@ -71,6 +71,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmLegionaryCharacter::EnemyAbilities() co
 	Lunge.MaxRangeCm = LungeRangeCm;
 	Lunge.CooldownSeconds = LungeCooldownSeconds;
 	Lunge.WindUpSeconds = LungeWindUpSeconds;
+	Lunge.DamagePercent = LungeDamagePercent;
 	Lunge.Shape = ECataclysmSkillShape::Movement;
 	Lunge.bArcsOntoItsTarget = false;
 	Lunge.MarkerRadiusCm = LungeRadiusCm;

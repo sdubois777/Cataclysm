@@ -87,6 +87,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmDiverCharacter::EnemyAbilities() const
 	Dive.MaxRangeCm = DiveRangeCm;
 	Dive.CooldownSeconds = DiveCooldownSeconds;
 	Dive.WindUpSeconds = DiveWindUpSeconds;
+	Dive.DamagePercent = DiveDamagePercent;
 	Dive.Shape = ECataclysmSkillShape::Movement;
 	Dive.bArcsOntoItsTarget = false;
 	Dive.MarkerRadiusCm = DiveRadiusCm;
@@ -100,6 +101,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmDiverCharacter::EnemyAbilities() const
 	Flap.MaxRangeCm = WingFlapRadiusCm;
 	Flap.CooldownSeconds = WingFlapCooldownSeconds;
 	Flap.WindUpSeconds = WingFlapWindUpSeconds;
+	Flap.DamagePercent = WingFlapDamagePercent;
 	Flap.Shape = ECataclysmSkillShape::Strike;
 	Flap.bArcsOntoItsTarget = false;
 	// A CIRCLE ROUND ITS FEET, which its brain draws for a Strike with no cone.

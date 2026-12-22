@@ -37,6 +37,7 @@
 #include "AbilitySystem/CataclysmDeployableSelfBlast.h"
 // For refusing a feared character's skill, as the key press refuses it. Issue #1627.
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmMadness.h"
 // For turning a health cost into Fervour. Issue #954.
 #include "AbilitySystem/CataclysmFervour.h"
 // For the part of a cost that is taken later instead of now. Issue #991.
@@ -2355,6 +2356,17 @@ bool UCataclysmSkillTemplate::IsImmuneTo(const AActor* Who,
 		return false;
 	}
 
+	// THE REAPER CANNOT GO MAD: the owner's rule is that it attacks only the player, so a madness would change nothing about
+	// it and still be paid for (the Avatar of Madness' page, 2026-12-22).
+	if (Effect == TEXT("Madness"))
+	{
+		const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Who);
+		if (Creature && Creature->HuntsOnlyThePlayer())
+		{
+			return true;
+		}
+	}
+
 	// WHAT ANOTHER CHARACTER'S SKILL GRANTED IT, FIRST. Issue #1833 group E part
 	// 4c: an ally inside an aura that makes its caster immune. HERE, so every
 	// caller of this function sees it; a minion runs no skill of its own, and
@@ -3028,6 +3040,7 @@ int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
 			continue;
 		}
 
+		const FCataclysmMadnessCause Because(UCataclysmSkillLevels::RowThatLevels(this));
 		if (UCataclysmSkillEffects::ApplyNamedEffect(
 				Self, Target, EffectTag, Seconds, Params.EffectMagnitude, Type))
 		{

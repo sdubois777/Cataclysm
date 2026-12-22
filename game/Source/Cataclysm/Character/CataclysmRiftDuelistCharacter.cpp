@@ -89,6 +89,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmRiftDuelistCharacter::EnemyAbilities() 
 	Cut.MaxRangeCm = TwinCutRangeCm;
 	Cut.CooldownSeconds = TwinCutCooldownSeconds;
 	Cut.WindUpSeconds = TwinCutWindUpSeconds;
+	Cut.DamagePercent = TwinCutDamagePercent;
 	Cut.Shape = ECataclysmSkillShape::Movement;
 	Cut.bArcsOntoItsTarget = false;
 	Cut.MarkerRadiusCm = TwinCutRadiusCm;

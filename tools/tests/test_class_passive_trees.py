@@ -109,10 +109,10 @@ GDD = DOCS / "Cataclysm_GDD_v2.md"
 #: `Soul_Collector_Class_Tree_Final.json`, which `tree_path` spells.
 #:
 #: THE SINGULARITY JOINED ON 2026-12-21, the first Void class with a tree,
-#: approved by the project owner that day.
+#: approved by the project owner that day. AND THE AVATAR OF MADNESS ON 2026-12-22, approved that day.
 CLASS_TREES = ("Berserker", "Bulwark", "Saboteur", "Masochist", "Ravager",
                "Ritualist", "Soul Collector", "Necromancer", "Shadow",
-               "Singularity", "The Maw")
+               "Singularity", "The Maw", "Avatar of Madness")
 
 #: The tree issue #63 added, and the one the Phase 1 vertical slice needs.
 DEMONIC_TREE = "Masochist"
@@ -337,7 +337,9 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # 123 SINCE THE MAW'S TREE (2026-12-22): eight. Three are magnitudes: No Getting Up's "1.5% less damage", Strong
 # Constitution's "4% less long" and the option Everything at Once's "10% more damage". The other five are a smaller or
 # larger plain number, such as "0.1 less Fervour", or ordinary English, such as "less than 30 Fervour".
-STRINGS_CONTAINING_THE_WORD = 123
+# 129 SINCE THE AVATAR OF MADNESS' TREE (the same day): six of its strings hold the word, all as
+# ordinary English: "0.5 more Fervour" twice, "0.5 less Fervour", "5 more in each second", "50 or more" and "more than 6 metres".
+STRINGS_CONTAINING_THE_WORD = 129
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 # 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
@@ -1235,8 +1237,9 @@ def test_no_death_vow_promises_a_stat_this_game_does_not_have():
 # ---------------------------------------------------------------------------
 
 def test_the_first_void_tree_exists_under_its_class_name():
-    """The first of the Void's three classes, so the one a new Void character's points go to."""
+    """The Void's three classes, in the order they were built."""
     assert load("Singularity")["metadata"]["name"] == "Singularity Class Tree"
+    assert load("Avatar of Madness")["metadata"]["name"] == "Avatar of Madness Class Tree"
 
 
 def test_the_maws_tree_exists_under_its_class_name():
@@ -1274,6 +1277,19 @@ def test_the_singularitys_generator_says_what_fills_it_and_what_empties_it():
     assert ("| Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each "
             "of its hits on a Boss. Its basic attack pulls each enemy it hits 1 metre toward it, at most once every 2 seconds "
             "for each enemy | Fervour decays at 5 per second after 4 seconds without either |") in document
+
+
+def test_the_avatars_generator_says_what_fills_it_and_what_empties_it():
+    """Its first node and the design document's generator table state the same figures."""
+    text = [n["data"]["description"] for n in load("Avatar of Madness")["nodes"] if n["data"]["name"] == "Fervour"][0]
+    assert ("Each enemy you madden or frighten generates 5 Fervour, each blow between enemies 1, at most once a second for "
+            "each enemy that strikes, and each of your hits on a Boss 1." in text), text
+    assert "an enemy's hit on you removes 5 Fervour, at most once a second" in text, text
+
+    document = " ".join(GDD.read_text(encoding="utf-8").split())
+    assert ("| Avatar of Madness (Void) | 5 for each enemy it maddens or frightens, 1 for each blow between enemies, at most "
+            "once a second for each enemy that strikes, and 1 for each of its hits on a Boss | An enemy's hit on it removes 5 "
+            "Fervour, at most once a second |") in document
 
 
 def test_the_ritualist_tree_grows_the_army_by_growing_the_pool():

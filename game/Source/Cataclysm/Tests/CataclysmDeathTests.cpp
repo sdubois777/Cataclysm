@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
@@ -1514,6 +1515,8 @@ bool FCataclysmDeathClosesEveryEventWindow::RunTest(const FString&)
 		System->NoteEnemyMoved(Killer);
 		// AND AN ENEMY EATEN: The Maw's tree (2026-12-22).
 		UCataclysmEating::NoteEaten(System, Killer);
+		// AND A MADNESS OR A FEAR IT CAUSED: the Avatar of Madness (2026-12-22).
+		UCataclysmMadness::NoteFrightened(Player, Killer);
 		for (const FWindow& Window : Windows)
 		{
 			(System->*Window.Open)();
@@ -1526,6 +1529,7 @@ bool FCataclysmDeathClosesEveryEventWindow::RunTest(const FString&)
 		TestTrue(TEXT("a spend of Fervour counts as recent"), System->SecondsSinceFervourSpent() >= 0.0f);
 		TestTrue(TEXT("a move of an enemy counts as recent"), System->SecondsSinceEnemyMoved() >= 0.0f);
 		TestTrue(TEXT("an enemy eaten counts as recent"), UCataclysmEating::SecondsSinceEaten(System) >= 0.0f);
+		TestTrue(TEXT("a fear it caused counts as recent"), UCataclysmMadness::SecondsSinceMaddened(System) >= 0.0f);
 		for (const FWindow& Window : Windows)
 		{
 			TestTrue(FString::Printf(TEXT("before the respawn, %s counts as recent"),
@@ -1542,6 +1546,7 @@ bool FCataclysmDeathClosesEveryEventWindow::RunTest(const FString&)
 		TestTrue(TEXT("after it, no spend of Fervour counts as recent"), System->SecondsSinceFervourSpent() < 0.0f);
 		TestTrue(TEXT("after it, no move of an enemy counts as recent"), System->SecondsSinceEnemyMoved() < 0.0f);
 		TestTrue(TEXT("after it, no enemy eaten counts as recent"), UCataclysmEating::SecondsSinceEaten(System) < 0.0f);
+		TestTrue(TEXT("after it, no fear it caused does"), UCataclysmMadness::SecondsSinceMaddened(System) < 0.0f);
 		for (const FWindow& Window : Windows)
 		{
 			TestTrue(FString::Printf(TEXT("after the respawn, %s no longer counts"),

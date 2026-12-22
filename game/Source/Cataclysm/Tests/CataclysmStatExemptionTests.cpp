@@ -113,6 +113,8 @@
 #include "Tests/CataclysmMawTestWorld.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmSingularityTestPlayer.h"
+#include "Tests/CataclysmAvatarStatCases.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmOrbit.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
@@ -10532,6 +10534,56 @@ namespace CataclysmStatExemptionTest
 		AtHealthShare(Fighter, 0.4f);
 		Test.TestEqual(TEXT("fervour_kill_decay_per_second is asked for, so below half health a second takes 10"),
 					   UCataclysmFervour::KillDecayStep(Fighter.AbilitySystem, 1.0f), -10.0f, 0.001f);
+	}
+
+	/**
+	 * The three stats of the Avatar of Madness that hold a row asking about the enemy (2026-12-22): the chance to madden, as a
+	 * hit asks for it (Bad Company, Wear It Down), what a madness pays (Great Minds, Taste of Fear), and what a blow between
+	 * enemies deals (Drag Them Down). Here under the health condition, which needs no enemy.
+	 */
+	void ProbeConditionedMadnessStat(FAutomationTestBase& Test, const TCHAR* Stat, ECataclysmStatBucket Bucket,
+									 float AtFullHealth, float BelowHalf,
+									 TFunctionRef<float(const FScopedFighter&)> Read)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		ConditionedBelowHalf(Fighter, Stat, Bucket, 10.0f, 0.0f);
+		Test.TestEqual(*FString::Printf(TEXT("%s at full health"), Stat), Read(Fighter), AtFullHealth, 0.001f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(*FString::Printf(TEXT("%s is asked for, so below half health its 10 counts"), Stat), Read(Fighter),
+					   BelowHalf, 0.001f);
+	}
+	void ProbeConditionedMadnessChance(FAutomationTestBase& Test)
+	{
+		ProbeConditionedMadnessStat(Test, TEXT("madness_chance"), ECataclysmStatBucket::Flat, 0.0f, 10.0f,
+									[](const FScopedFighter& Fighter)
+									{
+										return UCataclysmAilments::ChancesFor(Fighter.AbilitySystem, FGameplayTagContainer())
+											.FindRef(FName(UCataclysmAilments::KindNamed(TEXT("Madness"))->DataName));
+									});
+	}
+	void ProbeConditionedFervourPerEnemyMaddened(FAutomationTestBase& Test)
+	{
+		ProbeConditionedMadnessStat(Test, UCataclysmMadness::FervourPerMaddenedStat, ECataclysmStatBucket::Flat, 0.0f, 10.0f,
+									[](const FScopedFighter& Fighter)
+									{
+										return UCataclysmMadness::StatOf(Fighter.AbilitySystem,
+																		 UCataclysmMadness::FervourPerMaddenedStat);
+									});
+	}
+	void ProbeConditionedEnemyBlowDamage(FAutomationTestBase& Test)
+	{
+		ProbeConditionedMadnessStat(Test, UCataclysmMadness::BlowDamageStat, ECataclysmStatBucket::Increased, 1.0f, 1.1f,
+									[](const FScopedFighter& Fighter)
+									{
+										return Fighter.AbilitySystem->MultiplierForStatAgainst(
+											FName(UCataclysmMadness::BlowDamageStat), FGameplayTagContainer(), nullptr);
+									});
 	}
 
 	/**
@@ -21185,6 +21237,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_kill_decay_grace_seconds"), &ProbeConditionedFervourKillDecayGraceSeconds},
 			// AND THE RAVAGER'S DECAY, for the enchantment "Your Fervour does not decay out of combat" (2026-12-21).
 			{TEXT("fervour_decay_per_second"), &ProbeConditionedFervourDecayPerSecond},
+			// AND THE AVATAR OF MADNESS' THREE (2026-12-22).
+			{TEXT("madness_chance"), &ProbeConditionedMadnessChance},
+			{TEXT("fervour_per_enemy_maddened"), &ProbeConditionedFervourPerEnemyMaddened},
+			{TEXT("enemy_blow_damage"), &ProbeConditionedEnemyBlowDamage},
 			// AND THE SINGULARITY'S GENERATOR, for Greater Mass, and its decay, for that enchantment (2026-12-21).
 			{TEXT("fervour_per_enemy_moved"), &ProbeConditionedFervourPerEnemyMoved},
 			{TEXT("fervour_move_decay_per_second"), &ProbeConditionedFervourMoveDecayPerSecond},
@@ -25142,6 +25198,21 @@ namespace CataclysmStatExemptionTest
 			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::CatchesShots); }},
 			{TEXT("projectiles_seek_the_crowd_metres"),
 			 [](FAutomationTestBase& Test) { ProbeSingularityCrowd(Test, ESingularityCrowd::SeeksTheCrowd); }},
+			// AND THE AVATAR OF MADNESS' OWN (2026-12-22): one probe, told which stat, on that tree's own nodes.
+			{TEXT("fervour_per_enemy_maddened"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("fervour_per_enemy_maddened")); }},
+			{TEXT("fervour_per_blow_between_enemies"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("fervour_per_blow_between_enemies")); }},
+			{TEXT("fervour_lost_per_enemy_hit"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("fervour_lost_per_enemy_hit")); }},
+			{TEXT("killing_hit_maddens_nearest_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("killing_hit_maddens_nearest_within_metres")); }},
+			{TEXT("madness_chance_on_critical_strikes"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("madness_chance_on_critical_strikes")); }},
+			{TEXT("mana_restored_per_enemy_maddened_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("mana_restored_per_enemy_maddened_percent")); }},
+			{TEXT("health_restored_per_blow_between_enemies_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("health_restored_per_blow_between_enemies_percent")); }},
+			{TEXT("fervour_per_death_by_an_enemys_blow"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("fervour_per_death_by_an_enemys_blow")); }},
+			{TEXT("enemy_blow_damage"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("enemy_blow_damage")); }},
+			{TEXT("enemy_blow_weapon_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("enemy_blow_weapon_percent")); }},
+			{TEXT("mad_enemy_attack_speed"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("mad_enemy_attack_speed")); }},
+			{TEXT("mad_enemy_damage_taken"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("mad_enemy_damage_taken")); }},
+			{TEXT("boss_gains_madness_stacks"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("boss_gains_madness_stacks")); }},
+			{TEXT("blows_between_enemies_are_your_kills"), [](FAutomationTestBase& Test) { CataclysmAvatarTest::ProbeStat(Test, TEXT("blows_between_enemies_are_your_kills")); }},
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
 			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
 			{TEXT("can_shotgun"), &ProbeCanShotgun},
@@ -26070,8 +26141,9 @@ bool FCataclysmEveryConditionedProbeTest::RunTest(const FString&)
 	// which Reaper's Due stops near a Boss.
 	// STILL FIFTY-EIGHT WITH THE OWNER'S MASOCHIST TREE EDIT, THE SAME DAY: `nova_damage_of_missing_health` left the code,
 	// no row stated it, and Low Life's second count of the Fervour held came.
-	// SIXTY SINCE THE MAW'S TREE (2026-12-22): the Fervour an enemy eaten pays, and hunger.
-	if (!TestEqual(TEXT("the sixty probes are all here"), ConditionedProbes().Num(), 60))
+	// SIXTY-THREE SINCE THE VOID'S TWO TREES OF 2026-12-22. The Maw's two: the Fervour an enemy eaten pays, and hunger. The
+	// Avatar of Madness' three: the chance to madden, Fervour for an enemy maddened, and what a blow between enemies deals.
+	if (!TestEqual(TEXT("the sixty-three probes are all here"), ConditionedProbes().Num(), 63))
 	{
 		return false;
 	}

@@ -2,6 +2,54 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Avatar of Madness' passive tree as the owner approved it, the first of four steps: enemies that strike each other are counted and paid for, a Boss gains stacks of madness, and 57 of the tree's 82 lines work
+
+**SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the page the owner approved on 2026-12-22.
+The other 25 lines are in the tree and do nothing yet: thirteen keystones and the twelve choices.
+
+**THE OWNER'S ANSWERS**, all of 2026-12-22, to the page's questions:
+- Broken Mind stays a keystone at 14 points: a Boss gains stacks where another enemy would go mad.
+- "What an enemy loses to a blow between enemies" counts as experience for the skill whose hit caused the madness.
+- A madness lasts at most 3 seconds, except where a choice of this tree says otherwise.
+- An enemy's hit takes 5 Fervour from the character.
+
+**WHAT THE GAME NOW KNOWS**, in one class, `UCataclysmMadness`:
+- **You madden an enemy** when a madness starts on it by your doing or your minions', whichever skill, item or passive laid it.
+  A fear is counted the same way.
+- **A blow between enemies** is a hit of one enemy on another while one of the two is mad because of you, and a hit of an enemy
+  on itself. A tick of damage over time is none. What Lent Strength (42) adds belongs to the blow.
+- **With Whose Kill (2)** the record of the enemy's last blow names the character before its health is written, so everything
+  that asks who killed it gets one answer. The kill then names no skill: it is no melee, ranged or spell kill.
+- **A Boss' stacks (1)** stand above its health bar, and in the strip of a Cataclysm boss. Each creature's list of attacks now
+  states what each attack deals, because "three times its damage" needs it. A curse, a summoning or a guard is no attack.
+
+**THE NAMES A ROW MAY USE FROM NOW ON.** Conditions: `target_is_mad_or_frightened`, `target_is_frightened`,
+`opponent_is_mad`, `target_struck_by_an_enemy_within_seconds`, `opponent_struck_by_an_enemy_within_seconds`,
+`target_madness_or_fear_ended_within_seconds`, `seconds_after_enemy_maddened`, `mad_enemy_near` and
+`target_has_another_enemy_within_metres`. Scales: `mad_enemies_near`, within 10 metres, and `target_madness_stacks`. The event
+`enemy_maddened` is raised for each madness, fear or stack that pays.
+
+**DECIDED ON THE WAY, each so that no sentence has an exception:**
+- **No madness of any source is longer than its row or its skill says.** Until now a chance above 100% lengthened it and so did
+  "increased duration" of debuffs. Skills keep the seconds they state: Whisper of Madness 6, Anathema 10.
+- **The Reaper cannot be maddened.** It attacks the player and nobody else, so a madness would be paid for and change nothing.
+- **A hit that kills rolls its chance once**, for the enemy struck; when it succeeds, the nearest enemy within 6 metres that can
+  be maddened goes mad instead.
+- **Chances that name the target** ("against Bosses", "that has another enemy within 3 metres") are asked for each enemy by
+  itself, by area skills, by ground that burns and by retaliation too. Until now one chance was read for all of them.
+
+**THE CLASS** stands on six stats of its own, the rest are the default line's: 80 health and 11 a level, 80 mana and 10, 25
+energy shield and 5, 1.8 mana regeneration and 0.2, 5 energy shield regeneration and 1, 4.2 metres a second. It is the second
+class with an energy shield. The shield starts to refill after 3 seconds without damage, which is as long as a madness lasts.
+
+**WHERE THE SHAPES COME FROM.** The page the owner approved names its sources for each node. The rule for a Boss that cannot be
+controlled is the shape of games that turn a refused control into a counter, and the number of stacks, the 5% limit and the
+three times are this project's own judgements, with no other game behind them.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, 83 rows, six stats and one sentence.
+
+---
+
 ## 2026-12-22 — The Maw's passive tree, the first of four steps: it eats enemies within 3 metres for Fervour, hunger takes 2 Fervour a second in a dungeon, and 45 of its 74 nodes work
 
 **SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the page the owner approved. The other 29 nodes, the four

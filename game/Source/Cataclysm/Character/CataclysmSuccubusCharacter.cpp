@@ -336,6 +336,7 @@ ACataclysmSuccubusCharacter::EnemyAbilities() const
 	Soulfire.WindUpSeconds = SoulfireWindUpSeconds;
 
 	// A FLAT PROJECTILE, so the creature still turns to face before it casts.
+	Soulfire.DamagePercent = SoulfireDamagePercent;
 	Soulfire.Shape = ECataclysmSkillShape::Projectile;
 	Soulfire.bArcsOntoItsTarget = false;
 	Soulfire.MarkerRadiusCm = SoulfireRadiusCm;

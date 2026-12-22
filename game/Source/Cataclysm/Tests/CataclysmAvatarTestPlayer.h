@@ -1,0 +1,76 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "Tests/CataclysmSingularityTestPlayer.h"
+#include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmMadness.h"
+
+/**
+ * What the tests of the Avatar of Madness' passive tree share. The player and the creatures are the Singularity's tests': they
+ * take any class' nodes. Here stands what is this tree's own: driving an enemy mad, and one enemy striking another.
+ */
+namespace CataclysmAvatarTest
+{
+	using namespace CataclysmSingularityNodeTest;
+
+	/** Lay a madness on `Enemy` as the player's own ailment does. */
+	inline bool Madden(const FSingularityPlayer& Player, AActor* Enemy, float Magnitude = 1.0f)
+	{
+		return UCataclysmAilments::Apply(Player.Character, Enemy, *UCataclysmAilments::KindNamed(TEXT("Madness")), Magnitude);
+	}
+
+	inline bool Frighten(const FSingularityPlayer& Player, AActor* Enemy)
+	{
+		return UCataclysmFear::ApplyFear(Player.Character, Enemy, 3.0f, Player.Character->GetActorLocation());
+	}
+
+	/** End its madness and its fear, and the 5 seconds in which it would refuse another. */
+	inline void Calm(AActor* Enemy)
+	{
+		for (const FGameplayTag& Each : {UCataclysmTeams::MadnessTag(), UCataclysmFear::FearedTag(),
+										 UCataclysmFear::FearImmuneTag(), UCataclysmSkillEffects::StunImmuneTag()})
+		{
+			UCataclysmSkillEffects::RemoveEffectsGranting(Enemy, Each);
+		}
+	}
+
+	/** `Striker` lands one melee attack on `Struck` that deals its whole damage, 100 unless the test set another. */
+	inline FCataclysmDamageResult Strikes(ACataclysmEnemyCharacter* Striker, AActor* Struck)
+	{
+		const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+		FCataclysmDamageResult Found;
+		UCataclysmSkillEffects::ApplyHit(Striker, Struck, 100.0f, UCataclysmSkillShapes::TagsFromCell(SingularityMelee),
+										 FCataclysmHitDelivery(), &Found);
+		return Found;
+	}
+
+	/** A creature that deals 100 a blow. */
+	inline ACataclysmEnemyCharacter* StrikerAt(UWorld* World, float X, float Y, int32 RarityStep = 0)
+	{
+		ACataclysmEnemyCharacter* Made = SingularityCreatureAt(World, X, Y, RarityStep);
+		Made->SetAttackDamage(100.0f);
+		return Made;
+	}
+
+	/** What `Act` adds to the Fervour of a player who held 50 before it. */
+	inline float Gained(const FSingularityPlayer& Player, TFunctionRef<void()> Act)
+	{
+		Player.SetFervour(50.0f);
+		Act();
+		return Player.Fervour() - 50.0f;
+	}
+}
+
+/** One test of these files: its class, its name, and its body after it. */
+#define CATACLYSM_AVATAR_TEST(TestClass, TestName) \
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(TestClass, TestName, \
+		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter) \
+	bool TestClass::RunTest(const FString& Parameters)
+
+#endif // WITH_AUTOMATION_TESTS

@@ -25,6 +25,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmTeams.h"
 // For the copy of its summoner's last skill a gadget casts. Ruled 2026-10-14.
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -3094,6 +3095,7 @@ int32 ACataclysmMinion::LayTheEffectsItsBlowsLay(AActor* Target)
 	// row's magnitude, held to the effect's cap, and the skill's damage type for a Shred. THE MINION IS THE INSTIGATOR,
 	// as it is of the blow; it carries no stat that lengthens or strengthens an effect, so the figures are the row's.
 	int32 Laid = 0;
+	const FCataclysmMadnessCause Because(SummoningSkillRow);
 	const int32 Count = FMath::Min(EffectTagsItsBlowsLay.Num(), EffectSecondsItsBlowsLay.Num());
 	for (int32 Index = 0; Index < Count; ++Index)
 	{

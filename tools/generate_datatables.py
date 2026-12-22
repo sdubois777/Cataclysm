@@ -5564,7 +5564,8 @@ def enemy_rarities(_book=None) -> list[dict]:
 
 #: The eleven class trees that exist: the three War, the three Demonic, since
 #: 2026-11-24 the three Death, since 2026-12-21 the Singularity, the first of the
-#: Void's, and since 2026-12-22 The Maw. The other thirteen are issue #24.
+#: Void's, and since 2026-12-22 The Maw and the Avatar of Madness. The other
+#: twelve are issue #24.
 #:
 #: EACH IS THE CLASS'S NAME AS THE GAME SPELLS IT, space included.
 #: `UCataclysmCharacterCreation::ClassesByDamageType` names the Death classes
@@ -5575,7 +5576,7 @@ def enemy_rarities(_book=None) -> list[dict]:
 #: `tree_file` and `tree_row_prefix`.
 CLASS_TREES = ("Berserker", "Bulwark", "Saboteur", "Masochist", "Ravager",
                "Ritualist", "Soul Collector", "Necromancer", "Shadow",
-               "Singularity", "The Maw")
+               "Singularity", "The Maw", "Avatar of Madness")
 
 #: How many options a capstone offers, from the design document: "Player chooses
 #: one of three options per tier." Fixed at three, which is why the options are
@@ -7015,6 +7016,31 @@ CONDITIONS = {
     "target_stands_alone": None,
     "target_in_inner_half_of_area": None,
 
+    # THE AVATAR OF MADNESS (2026-12-22). "Against mad and frightened enemies" is
+    # `target_is_mad_or_frightened`, whoever made them so, and "against frightened
+    # enemies" `target_is_frightened`; "from mad enemies" is `opponent_is_mad`, of
+    # whoever threw the blow. "An enemy that took a blow between enemies in the
+    # last 3 seconds" is `target_struck_by_an_enemy_within_seconds` with 3 where
+    # the character strikes it, and `opponent_struck_by_an_enemy_within_seconds`
+    # where it strikes the character. "Whose madness or fear ended in the last 4
+    # seconds" is `target_madness_or_fear_ended_within_seconds` with 4. "For 4
+    # seconds after you madden or frighten an enemy" is
+    # `seconds_after_enemy_maddened` with 4, stamped by
+    # `UCataclysmMadness::NoteMaddened` and `NoteFrightened`, and by a Boss' stack.
+    # "While a mad enemy is within 10 metres of you" is `mad_enemy_near`; THE 10
+    # METRES ARE THE GAME'S, so a row states no reach. "That has another enemy
+    # within 3 metres of it" is `target_has_another_enemy_within_metres` with 3;
+    # A Crowd of One does not change it: that keystone speaks of 2 metres.
+    "target_is_mad_or_frightened": None,
+    "target_is_frightened": None,
+    "opponent_is_mad": None,
+    "target_struck_by_an_enemy_within_seconds": (0.0, 60.0, "a number of seconds"),
+    "opponent_struck_by_an_enemy_within_seconds": (0.0, 60.0, "a number of seconds"),
+    "target_madness_or_fear_ended_within_seconds": (0.0, 60.0, "a number of seconds"),
+    "seconds_after_enemy_maddened": (0.0, 60.0, "a number of seconds"),
+    "mad_enemy_near": None,
+    "target_has_another_enemy_within_metres": (0.0, 10.0, "a distance in metres"),
+
     # "a skill whose health cost is above 10% of your maximum health" is
     # `skill_health_cost_above` with 10. Issue #983.
     #
@@ -8173,6 +8199,12 @@ SCALES = {
     # stands, 0 at the edge and 100 in the middle, with a step of 1. Nothing for a
     # blow that strikes no area.
     "percent_nearer_the_centre_of_area": (0.0, 100.0, "a percent of the way in"),
+    # "For each mad enemy within 10 metres of you, up to 4" is `mad_enemies_near`
+    # with a step of 1 and a Scale Max Steps of 4, and "for each stack it has" is
+    # `target_madness_stacks` with a step of 1: a Boss' stacks under Broken Mind.
+    # The Avatar of Madness, 2026-12-22.
+    "mad_enemies_near": (0.0, 10.0, "a number of enemies"),
+    "target_madness_stacks": (0.0, 10.0, "a number of stacks"),
     "buffs_held": (0.0, 10.0, "a number of buffs"),
 
     # "Critical strikes grant a stack of power increasing all damage by 3%-5%
@@ -10266,6 +10298,9 @@ EVENTS_WHOSE_CHARACTER_CANNOT_BE_STRUCK = (
     # The Maw's tree, 2026-12-22. `enemy_eaten` carries the enemy eaten, which is
     # dead: nothing a row may strike.
     "enemy_eaten",
+    # The Avatar of Madness' tree, 2026-12-22. `enemy_maddened` carries the enemy
+    # that went mad or took fright, and NO STRIKE ON IT IS RULED either.
+    "enemy_maddened",
 )
 
 #: The most a strike may be, in per cent of attack damage. A bound for typing
@@ -15071,6 +15106,9 @@ CONDITIONS_OF_A_BLOW_TAKEN = frozenset({
     "opponent_is_crowd_controlled",
     "opponent_is_staggered",
     "opponent_within_metres",
+    # THE AVATAR OF MADNESS (2026-12-22): the attacker's madness, and whether one of its own side struck it.
+    "opponent_is_mad",
+    "opponent_struck_by_an_enemy_within_seconds",
 })
 
 #: The conditions that ask about A HIT BEING DEALT: the character struck, how
@@ -15082,6 +15120,12 @@ CONDITIONS_OF_A_HIT_DEALT = frozenset({
     "target_in_inner_half_of_area",
     # THE MAW'S NOWHERE QUICK (2026-12-22): the character struck is held, rooted, stunned or knocked down.
     "target_cannot_move",
+    # THE AVATAR OF MADNESS (2026-12-22): madness and fear on the character struck, and who stands near it.
+    "target_is_mad_or_frightened",
+    "target_is_frightened",
+    "target_struck_by_an_enemy_within_seconds",
+    "target_madness_or_fear_ended_within_seconds",
+    "target_has_another_enemy_within_metres",
     # THE WAR TREES' SLICE E1 (2026-11-27): a Bleed the character struck carries.
     "target_carries_bleed",
     "enemies_hit_at_least",
@@ -15212,6 +15256,13 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     # the wearer's state alone (`UCataclysmFervour::HungerStep`).
     "fervour_per_enemy_eaten": ASKER_PASSES_A_HIT_DEALT,
     "fervour_hunger_decay_per_second": ASKER_PASSES_NOTHING_MORE,
+    # AND THE AVATAR OF MADNESS (2026-12-22): the chance to madden, asked with the enemy struck as the target
+    # (`UCataclysmAilments::ChancesFor`), for Bad Company and Wear It Down; the Fervour a madness or a fear pays, asked with
+    # the enemy maddened (`UCataclysmMadness::PayForMaddening`), for Great Minds and Taste of Fear; and what a blow between
+    # enemies deals, asked with the enemy struck (`UCataclysmMadness::ReadABlow`), for Drag Them Down.
+    "madness_chance": ASKER_PASSES_A_HIT_DEALT,
+    "fervour_per_enemy_maddened": ASKER_PASSES_A_HIT_DEALT,
+    "enemy_blow_damage": ASKER_PASSES_A_HIT_DEALT,
     # AND THE RAVAGER'S DECAY (2026-12-21), asked by `UCataclysmFervour::DecayStep` with the wearer's state alone. The
     # row under a condition is the enchantment "Your Fervour does not decay out of combat"'s.
     "fervour_decay_per_second": ASKER_PASSES_NOTHING_MORE,
@@ -15485,7 +15536,12 @@ CONDITIONS_OF_A_HIT_DEALT_AN_ASKER_DOES_NOT_PASS: dict[str, frozenset[str]] = {
                     # nothing else (the Singularity's tree, 2026-12-21).
                     "fervour_per_enemy_moved",
                     # AND THE FERVOUR AN ENEMY EATEN PAYS, the same way (The Maw's tree, 2026-12-22).
-                    "fervour_per_enemy_eaten")},
+                    "fervour_per_enemy_eaten",
+                    # AND THE AVATAR OF MADNESS' THREE, each asked with the
+                    # enemy and nothing else (2026-12-22).
+                    "madness_chance",
+                    "fervour_per_enemy_maddened",
+                    "enemy_blow_damage")},
 }
 
 
@@ -18576,7 +18632,9 @@ ENEMY_EATEN_CLOCK = "seconds_after_enemy_eaten"
 #: Each event whose own clock is stamped before its rows act, with that clock.
 EVENTS_STAMPING_THEIR_CLOCK_FIRST = {KILL_EVENT: KILL_CLOCK, SPENT_EVENT: SPENT_CLOCK,
                                      ENEMY_MOVED_EVENT: ENEMY_MOVED_CLOCK,
-                                     ENEMY_EATEN_EVENT: ENEMY_EATEN_CLOCK}
+                                     ENEMY_EATEN_EVENT: ENEMY_EATEN_CLOCK,
+                                     # The Avatar of Madness' tree (2026-12-22).
+                                     "enemy_maddened": "seconds_after_enemy_maddened"}
 
 
 def refuse_a_kill_clock_on_a_kill_action(sheet: str,
