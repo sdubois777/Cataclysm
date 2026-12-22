@@ -121,7 +121,7 @@ by `git add` with no error and no warning. Guarded by
 
 ## What is not here yet
 
-- **Sixteen characters have art. Everything else is an engine primitive.** The
+- **Seventeen characters have art. Everything else is an engine primitive.** The
   Brute wears the Paragon Rampage model, the Abyssal Warden wears GruxMolten
   from the Paragon Grux pack, the Hellhound wears IggyScorch, the Succubus
   wears SM_Countess from the Paragon Countess pack, the Gatekeeper wears
