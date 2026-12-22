@@ -730,7 +730,7 @@ and fails on the next one.
 ## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
 
 **SAID FIRST.**
-- **Nobody has played it.** Its Unreal evidence is in the pull request; this entry records the ruling and the shape.
+- **Nobody has played it.** What was run is under EVIDENCE.
 - **The description says so.** The design workbook's Enemy Modifiers sheet, Thorns of Glass, now ends
   "It cannot kill you, and its damage to you is never delayed or turned into Bleeding."
   (`tools/apply_thorns_cannot_kill_2026_12_21.py`), and `game/Data/EnemyModifiers.csv` carries it.
@@ -788,7 +788,21 @@ drawback the player chose to wear.
 - `AStrikeBackOnAPlayerWhoseDamageIsDelayedLandsAtOnceAndLeavesOne`
 - `AStrikeBackOnAPlayerTurningDamageIntoBleedingLandsAtOnceAndLeavesOne`
 
-Their run and the guard proofs are recorded in the pull request.
+Measured on 2026-12-21 at `983e97499`, the commit that holds the rebuilt `DT_EnemyModifiers`:
+- `Cataclysm.ThornsOfGlass.`: "19 tests performed, 19 succeeded, 0 failed". `Cataclysm.AnswersHitsOnly.`: "10 tests
+  performed, 10 succeeded, 0 failed".
+- The whole suite, in four editors: "8123 tests performed, 8123 succeeded, 0 failed", of which 104 skipped part of what
+  they check, none of them in those two groups; "8123 performed, gap 0".
+- Three guard proofs. In each, exactly the tests predicted failed with the break in, and all 19 passed with it out:
+
+| What was broken | Tests that failed |
+|---|---|
+| The strike-back is not marked `bCannotKillThePlayer` | 5: the first, third, fourth, sixth and seventh above |
+| The save asks for any body rather than the player | 1: `AMinionCanStillBeKilledByAStrikeBack` |
+| The blow is turned into bleeding and delayed like any other | 2: the sixth and seventh above |
+
+**NOT PROVED.** No guard proof covers the ailment half; its test's control is an ordinary blow by the same creature, which
+does lay a bleed. No test covers the drawback under KNOWN AND LEFT.
 
 ---
 
