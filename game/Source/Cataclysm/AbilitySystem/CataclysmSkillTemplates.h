@@ -5964,13 +5964,14 @@ public:
 	static const TCHAR* SummonJoinedByALineCripplePercentStat;
 
 	/**
-	 * `summon_health_and_damage`: "Exhume raises 2 Bone Reapers, each with 40% less health and damage" (Exhume's skill
-	 * enchantment, DTH-GAX-U-3, 2026-12-21), with `shape_count` 1 on the same row for the second. A percent of the figures
-	 * the skill gives what it raises, asked with the skill's tags on a base of 100, so `more -40` is 60, and two such rows
-	 * 36. Every minion the skill makes is raised at that share of its type row's health and of its own blow, and keeps it
-	 * while it stands: a later change to its row's figures, its summoner's level or `minion_health` reaches it at the same
-	 * share, as it does a husk raised at a share of a husk's (`UCataclysmNecromancerArmy::RaiseAtAShareOfItsRow`). Asked
-	 * once, as it rises. The Fervour each reserves is not changed by this stat. No gameplay attribute.
+	 * `summon_health_and_damage`: "Exhume raises 2 Bone Reapers for the Fervour of one, each with 40% less health and
+	 * damage" (Exhume's skill enchantment, DTH-GAX-U-3, 2026-12-21), with a `shape_count` row of 1 beside it for the
+	 * second. A percent of the figures the skill gives what it raises, asked with the skill's tags on a base of 100, so
+	 * `more -40` is 60, and two such rows 36. Every minion the skill makes is raised at that share of its type row's
+	 * health and of its own blow, and keeps it while it stands: a later change to its row's figures, its summoner's level
+	 * or `minion_health` reaches it at the same share, as it does a husk raised at a share of a husk's
+	 * (`UCataclysmNecromancerArmy::RaiseAtAShareOfItsRow`). Asked once, as it rises. The Fervour each reserves is not
+	 * changed by this stat but by `summon_reserve_shared_with`, below. No gameplay attribute.
 	 */
 	static const TCHAR* SummonHealthAndDamageStat;
 

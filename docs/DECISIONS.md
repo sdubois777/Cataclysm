@@ -31,7 +31,9 @@ action `roll_skill_ailments` has been in the game since 2026-12-05 with no row u
 generator held its radius to 10 metres; that limit is now 15, Blood Frenzy's own radius.
 
 **What each row does, and the figures its sentence does not state.** Every point below is the building session's
-judgement; none has been ruled, except where a ruling is named.
+judgement, accepted as written by the coordinating session on 2026-12-21, except where a ruling is named. Not yet
+accepted, because they were written after it read this entry: how the skill bar rounds Exhume's shared reserve, how a
+second such row shares it, and what Bone Lord's two more reserve.
 
 - **Ashen Edge (DEM-SW-P-1).** One count for the whole buff, across every enemy, so hits on three different burning
   enemies reach the third as three on one do. A hit counts when it lands on an enemy already burning: the character's own
@@ -131,7 +133,8 @@ the reason and the entry that gives it.
 All six stats are new. `swap_ground_follows_partner` is a yes when above nought; the other five add.
 
 **What each row does, and the figures its sentence does not state.** Every point below is the building session's
-judgement; none has been ruled.
+judgement. The coordinating session read as far as Phalanx Stance and accepted those as written on 2026-12-21. Pale
+Rider's, the last, is not yet accepted.
 
 - **Slipstream (DEM-DAG-P-2).** The second is counted from the end of the last skill used from the Movement slot, the
   clock other rows already read. A hit landed during the move is judged by where the attacker stands, since the sentence
