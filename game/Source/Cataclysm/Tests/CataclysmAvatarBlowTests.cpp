@@ -25,14 +25,14 @@ namespace CataclysmAvatarBlowTest
 	const TCHAR* const At100 = TEXT("AvatarofMadness_capstone_100");
 
 	/** A world, a level 100 player at its middle, and no evasion and no critical strikes. */
-	struct FScene
+	struct FAvatarBlowScene
 	{
-		explicit FScene(FAutomationTestBase& Test)
+		explicit FAvatarBlowScene(FAutomationTestBase& Test)
 			: NeverEvaded(100.0f), NeverCritical(100.0f), World(CataclysmTestWorld::MakeWorldThatHasBegunPlay()), Player(World)
 		{
 			bReady = Test.TestNotNull(TEXT("a world"), World) && Player.IsReady(Test);
 		}
-		~FScene()
+		~FAvatarBlowScene()
 		{
 			if (World)
 			{
@@ -54,7 +54,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarMobRuleTest,
 	"Cataclysm.AvatarTree.MobRuleTurnsTheEnemiesNearTheOneStruckOnTheMadOneUntilItsMadnessEnds")
 {
 	using namespace CataclysmAvatarBlowTest;
-	const FScene Scene(*this);
+	const FAvatarBlowScene Scene(*this);
 	if (!Scene.bReady)
 	{
 		return false;
@@ -105,7 +105,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarWhomTheyAttackTest,
 	"Cataclysm.AvatarTree.NotYouPointTheFingerAndTurnedInwardDecideWhomAMadEnemyAttacks")
 {
 	using namespace CataclysmAvatarBlowTest;
-	const FScene Scene(*this);
+	const FAvatarBlowScene Scene(*this);
 	if (!Scene.bReady)
 	{
 		return false;
@@ -174,7 +174,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarFlailingTest,
 	"Cataclysm.AvatarTree.CatchingMaddensTheOneStruckAndFlailingStrikesAllNearTheMadOneThePlayerToo")
 {
 	using namespace CataclysmAvatarBlowTest;
-	const FScene Scene(*this);
+	const FAvatarBlowScene Scene(*this);
 	if (!Scene.bReady)
 	{
 		return false;
@@ -246,7 +246,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarSweetReliefTest,
 	"Cataclysm.AvatarTree.SweetReliefTakesHalfOfWhatItsOwnBlowsDealtAndEveryHandAddsYourWeaponDamage")
 {
 	using namespace CataclysmAvatarBlowTest;
-	const FScene Scene(*this);
+	const FAvatarBlowScene Scene(*this);
 	if (!Scene.bReady)
 	{
 		return false;
