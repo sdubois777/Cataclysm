@@ -398,9 +398,10 @@ public:
 	/**
 	 * The accumulated sum of cooldown increases, NOT the displayed percentage.
 	 *
-	 * A skill's final cooldown is its base divided by (1 + this). The displayed
-	 * reduction is this divided by (1 + this). Storing the sum rather than the
-	 * displayed figure is what keeps cooldowns from ever reaching zero.
+	 * IN PERCENTAGE POINTS, as every percentage stat is: 12 for a 12% affix. A
+	 * skill's final cooldown is its base divided by (1 + this / 100), and the
+	 * displayed reduction is what that division takes off. Storing the sum rather
+	 * than the displayed figure is what keeps cooldowns from ever reaching zero.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Utility", ReplicatedUsing = OnRep_CooldownReduction)
 	FGameplayAttributeData CooldownReduction;

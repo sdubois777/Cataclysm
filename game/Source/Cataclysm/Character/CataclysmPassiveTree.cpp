@@ -1133,6 +1133,44 @@ FString UCataclysmPassiveTree::EnchantmentNameFor(FName Node, int32 Option)
 		: FString::Printf(TEXT("%s%s"), PassiveEnchantmentPrefix, *Node.ToString());
 }
 
+FString UCataclysmPassiveTree::PlayerNameFor(FName EnchantmentName, const UDataTable* NodeTable)
+{
+	FString Rest = EnchantmentName.ToString();
+	if (!Rest.RemoveFromStart(PassiveEnchantmentPrefix))
+	{
+		return FString();
+	}
+	// AN ACTION ROW'S ENDINGS, WHICH `EnchantmentRowsFor` PUTS ON IN THE OTHER ORDER.
+	for (const TCHAR* Ending : {TEXT("_Row"), TEXT("_From")})
+	{
+		FString Before;
+		FString After;
+		if (Rest.Split(Ending, &Before, &After, ESearchCase::IgnoreCase, ESearchDir::FromEnd) && After.IsNumeric())
+		{
+			Rest = Before;
+		}
+	}
+	if (const FCataclysmPassiveNodeRow* Whole = FindNode(NodeTable, FName(*Rest)))
+	{
+		return Whole->NodeName;
+	}
+	// THE LAST "_Option", so a node whose own name held the word would still be found.
+	FString Node;
+	FString Option;
+	if (Rest.Split(TEXT("_Option"), &Node, &Option, ESearchCase::IgnoreCase, ESearchDir::FromEnd))
+	{
+		if (const FCataclysmPassiveNodeRow* Capstone = FindNode(NodeTable, FName(*Node)))
+		{
+			const int32 Number = FCString::Atoi(*Option);
+			const FString& Chosen = Number == 1 ? Capstone->Option1Name
+				: Number == 2 ? Capstone->Option2Name
+				: Capstone->Option3Name;
+			return Chosen.IsEmpty() ? Capstone->NodeName : Chosen;
+		}
+	}
+	return FString();
+}
+
 TArray<FCataclysmEnchantmentEffectRow> UCataclysmPassiveTree::EnchantmentRowsFor(
 	const FCataclysmPassiveAllocation& Allocation, const UDataTable* NodeTable,
 	const UDataTable* EffectTable, const TArray<FName>& DamageTypes, TArray<FName>* OutKillChainStackKeys)
@@ -1273,7 +1311,7 @@ int32 UCataclysmPassiveTree::AccumulateInto(
 	const TMap<FName, TArray<const FCataclysmPassiveEffectRow*>> RowsOfEachNode = EffectsByNode(EffectTable);
 	ForEachCountedPassiveEffectRow(
 		Allocation, NodeTable, EffectTable, DamageTypes,
-		[&Totals, &Added, &RowsOfEachNode](const FCataclysmPassiveEffectRow& Row, FName, int32 Paid)
+		[&Totals, &Added, &RowsOfEachNode](const FCataclysmPassiveEffectRow& Row, FName Node, int32 Paid)
 		{
 			const FCataclysmPassiveEffectRow* Effect = &Row;
 
@@ -1287,6 +1325,8 @@ int32 UCataclysmPassiveTree::AccumulateInto(
 
 			FCataclysmStatModifier Modifier;
 			Modifier.Source = ECataclysmModifierSource::PassiveKeystone;
+			// THE NAME THE NODE'S ENCHANTMENT-ROW COPIES CARRY, so `PlayerNameFor` reads both kinds of row.
+			Modifier.GivenBy = FName(*UCataclysmPassiveTree::EnchantmentNameFor(Node, Effect->Option));
 
 			// AN "AT N POINTS" ROW APPLIES FROM N POINTS, AND ONCE. Issue #1755. So eight points in Scarred Plate
 			// grant its 5 crowd control resistance and not 10. UNLESS THE ROW IS PAID PER POINT FROM A POINT ON, the

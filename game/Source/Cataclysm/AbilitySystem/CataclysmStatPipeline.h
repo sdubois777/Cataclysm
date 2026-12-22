@@ -5078,6 +5078,31 @@ struct CATACLYSM_API FCataclysmStatModifier
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Stats")
 	bool bStandsAlone = false;
+
+	//~ What gave it, for the character sheet's stat text (`UCataclysmCharacterSheetLayout::SourcesTooltipFor`).
+	//~ NO FIGURE IS WORKED OUT FROM THESE FOUR, and a writer that leaves them empty changes nothing: the text then says
+	//~ what `Source` alone says. NAMES OF DATA ROWS AND NOT WORDS, so that copying a modifier, which every stat refresh
+	//~ does with all of them, copies no text. 2026-12-21.
+
+	/**
+	 * The data row that gave it: an affix, a gem, or the name an enchantment effect row carries, which for a passive node
+	 * is `UCataclysmPassiveTree::EnchantmentNameFor`. None for an item's own implicit, an attribute, a dungeon rule, a
+	 * running skill's buff and the empire tree, whose lines are sums over several nodes.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	FName GivenBy;
+
+	/** The base of the worn item it is on, `FCataclysmItem::Base`, for an implicit, an affix and a gem. None otherwise. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	FName OnItem;
+
+	/** That item's upgrade level, 5 for +5. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	int32 OnItemLevel = 0;
+
+	/** What `Value` would be with that item at +0. For an implicit and an affix; an upgrade does not raise a gem. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float ValueAtLevelNought = 0.0f;
 };
 
 /**

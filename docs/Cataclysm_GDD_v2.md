@@ -1307,6 +1307,14 @@ A character has 46 stats, grouped the way the gameplay tag list groups its Stat 
 
   
 
+**Hovering a stat says where it comes from**: its base, every item, gem, enchantment, attribute, passive, running skill, dungeon rule and empire upgrade tree line that is counted in it, each with its amount, and the sum. An upgraded item's line also says what that item would give at +0. What the figure leaves out, because it is for certain skills or for certain moments, is listed apart. The empire upgrade tree raises a character only inside a dungeon, and the text says so on each stat the tree can raise.
+
+  
+
+**One line more stands at the end of the Offence group: attack damage.** It is the weapon's and not the character's, so it is not one of the 46, and it is shown because a weapon's upgrades raise it. It is one figure for both hands, and every skill deals a percentage of it, whichever weapon the skill comes from: two weapons' damage is summed, as Dual Wielding sets out.
+
+  
+
 The tag list also has entries for defence against melee, ranged and spell damage. Those are **scopes that modifiers target**, not separate lines on the sheet. An enchantment reading "you cannot evade or block melee attacks" targets a scope; it does not describe a stat a character has.
 
   
@@ -1320,7 +1328,7 @@ Attributes only scale. A stat therefore needs a base value before any attribute 
 | Source | Stats |
 | :-: | :-- |
 | The class | Vitals, recovery, defences, resistances, movement speed, area of effect, and the three damage over time stats |
-| The equipped weapon | Attack speed, and off this sheet, attack range and attack damage |
+| The equipped weapon | Attack speed; attack damage, which has a line beside the 46; and off this sheet, attack range |
 | The skill being used | Critical strike chance, and off this sheet, the base cooldown, projectile count and duration |
 
   

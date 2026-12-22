@@ -118,7 +118,7 @@ ACataclysmPlayerState* UCataclysmCharacterSheetWidget::Points() const
 // The stat rows
 // ---------------------------------------------------------------------------
 
-void UCataclysmCharacterSheetWidget::AddRow(const FString& Text, bool bIsHeading)
+void UCataclysmCharacterSheetWidget::AddRow(const FString& Text, bool bIsHeading, const FString& ToolTip)
 {
 	if (StatBox == nullptr)
 	{
@@ -145,6 +145,13 @@ void UCataclysmCharacterSheetWidget::AddRow(const FString& Text, bool bIsHeading
 	Row->SetFont(Font);
 	Row->SetColorAndOpacity(bIsHeading ? HeadingColour : RowColour);
 
+	// VISIBLE, SAID HERE RATHER THAN LEFT TO THE ENGINE'S DEFAULT, because a widget the mouse cannot hit shows no tooltip.
+	if (!ToolTip.IsEmpty())
+	{
+		Row->SetVisibility(ESlateVisibility::Visible);
+		Row->SetToolTipText(FText::FromString(ToolTip));
+	}
+
 	StatBox->AddChild(Row);
 	StatRows.Add(Row);
 }
@@ -156,7 +163,7 @@ void UCataclysmCharacterSheetWidget::WriteStatRows()
 		return;
 	}
 
-	// EVERY ROW REPLACED RATHER THAN EDITED. The sheet is 51 lines and it is
+	// EVERY ROW REPLACED RATHER THAN EDITED. The sheet is 52 lines and it is
 	// rewritten only when the screen is opened, so there is nothing to gain from
 	// keeping the old ones and a real cost to getting the pairing wrong.
 	StatBox->ClearChildren();
@@ -169,10 +176,13 @@ void UCataclysmCharacterSheetWidget::WriteStatRows()
 	{
 		AddRow(UCataclysmCharacterSheetLayout::HeadingFor(Group), /*bIsHeading*/ true);
 
-		for (const FCataclysmStatLine& Line :
-			 UCataclysmCharacterSheetLayout::LinesIn(Group, ASC, Tier))
+		// ONE LINE FOR EACH STAT OF THE GROUP, IN ITS ORDER, and where that stat comes from on hover. 2026-12-21.
+		const TArray<FString> Stats = UCataclysmCharacterSheetLayout::RowsIn(Group);
+		const TArray<FCataclysmStatLine> Lines = UCataclysmCharacterSheetLayout::LinesIn(Group, ASC, Tier);
+		for (int32 Index = 0; Index < Lines.Num(); ++Index)
 		{
-			AddRow(Line.AsLine(), /*bIsHeading*/ false);
+			AddRow(Lines[Index].AsLine(), /*bIsHeading*/ false,
+				   UCataclysmCharacterSheetLayout::SourcesTooltipFor(Stats[Index], ASC));
 		}
 	}
 }
@@ -368,6 +378,12 @@ FString UCataclysmCharacterSheetWidget::RowText(int32 Index) const
 	}
 
 	return StatRows[Index]->GetText().ToString();
+}
+
+FString UCataclysmCharacterSheetWidget::RowToolTip(int32 Index) const
+{
+	const UTextBlock* Row = StatRows.IsValidIndex(Index) ? StatRows[Index].Get() : nullptr;
+	return Row && Row->GetVisibility() == ESlateVisibility::Visible ? Row->GetToolTipText().ToString() : FString();
 }
 
 FString UCataclysmCharacterSheetWidget::StatusText() const
