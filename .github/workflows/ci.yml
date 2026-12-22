@@ -40,7 +40,7 @@ jobs:
       # One part failing does not stop the others, so a run names every failing test.
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     env:
       # The power model tests look here for the private reference, which is not checked out in this job, so they
       # skip and say so.
@@ -65,7 +65,7 @@ jobs:
       # together. Without them, three sessions spent real time on 2026-09-07 reconstructing why this runner skips more
       # tests than a development machine does. Issues #1417 and #1418.
       - name: Tests
-        run: python tools/run_test_suite.py run --part ${{ matrix.part }}/3 --workers 4 --out ${{ runner.temp }}/suite
+        run: python tools/run_test_suite.py run --part ${{ matrix.part }}/4 --workers 4 --out ${{ runner.temp }}/suite
 
       # `overwrite`, so that re-running a failed part replaces its results rather than adding a second set.
       - name: Keep this part's results
@@ -206,7 +206,7 @@ jobs:
           path: ${{ runner.temp }}/suite
 
       - name: Every test ran once and passed
-        run: python tools/run_test_suite.py total ${{ runner.temp }}/suite --parts 3
+        run: python tools/run_test_suite.py total ${{ runner.temp }}/suite --parts 4
 
       - name: Every other job succeeded
         if: always()

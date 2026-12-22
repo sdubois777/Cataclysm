@@ -5,11 +5,19 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-21 — The Python suite runs in parts on several machines, cut by a standard library script rather than pytest-xdist, and no longer runs again after a merge into `development`
 
 **SAID FIRST.**
-- **The split has not run on GitHub's machines yet.** This entry is written before its first hosted run.
+- **The first hosted run in parts was red, and no test had failed.** Every test ran once: 13112 passed, 40 skipped. Eight
+  processes reported writes inside the repository that had not happened. On Linux Python deletes a folder tree by bare
+  file names, each with the number of its open folder, and the write check read those names as files in the repository's
+  root. That is corrected and has a test. This entry is written before a hosted run of the corrected version.
 - **`tools/run_test_suite.py run` has not been run whole on the desktop.** The coordinating session kept the machine for
   other sessions. A fortieth of the suite and the three files that run alone were: 475 and 76 passed.
 - **The write check does not see child processes.** A test that starts another program which writes in the repository
-  is not caught by it. On 2026-12-21 three files wrote there in their own process, and those run alone.
+  is not caught by it. On 2026-12-21 three files wrote there in their own process, and those run alone. After
+  that, 18 other test files were run once with the same recorder inside the Python programs they start: it recorded no
+  write (569 passed, 1 skipped, at `a96ed33fd`). They include every other test file whose own code starts a Python
+  program. A Python program started by the code a test calls may have been missed, and git's writes are not recorded.
+  On Linux the check can also miss a file opened for writing by a name relative to an open folder, because Python does
+  not report which folder.
 - **The repeated workbook work is grouped, not removed.** Two chains of about 45 workbook edits still take over a
   minute each, once per run.
 
@@ -21,9 +29,10 @@ limits how much can land in a day.
 
 | Run | Result |
 |---|---|
-| Hosted, one process (run 50903433749) | 13097 passed, 39 skipped in 1497.14 s |
-| Desktop, seven processes at once, then three files alone | 13116 passed, 20 skipped in 10.5 minutes |
-| Hosted, three parts of four processes | not run yet |
+| Hosted, one process, the push run on `development` (run 50903433749) | 13097 passed, 39 skipped in 1497.14 s; the whole run took 25m21s |
+| Hosted, one process, a pull request's run the same day (run 50897301325) | 13096 passed, 40 skipped in 1845.61 s |
+| Desktop, seven processes at once, then three files alone, while other sessions were also testing | 13116 passed, 20 skipped in 10.5 minutes |
+| Hosted, three parts of four processes, at `a96ed33fd` (run 50929546059) | 13112 passed, 40 skipped, 0 failed; 6m38s from the start to the end of the last job. The parts' test steps took 4m04s, 5m16s and 5m47s |
 
 The desktop run used an audit hook to record every write inside the repository. Exactly three test files made one:
 `test_prove_guard.py`, `test_deleting_a_character.py` and `test_what_a_run_ending_costs.py`.
@@ -34,13 +43,25 @@ The desktop run used an audit hook to record every write inside the repository. 
 |---|---|---|
 | pytest-xdist | Not added | Each of its workers collects the whole suite, which took 78 seconds here before any test ran. It has no way to run three files after all the others. The standard library does what is needed in one script |
 | What proves the split complete | The last job compares the tests that ran with pytest's own list, by name, and with the JUnit counts | A check of the plan alone would trust the code that makes the plan |
+| How many parts | Four, of four processes each. The first hosted run had three | The recorded times came from the busy desktop, so the three parts were uneven. By the hosted times, which are now the recorded ones, the longest process has about 247 s of tests in three parts and 200 s in four. One file takes 200 s, so a fifth part would gain nothing |
 | Files that share a workbook chain | One process runs them all (`SHARED_WORK`) | Every process that needs a chain walks it again: 115 and 155 seconds each in the measured run |
 | The name to read | `Simulation checks`, now the last job | It keeps the name the single job had |
+| Processes at once on the desktop | At most 4, the one that lists the suite included; `--workers` changes it | Several sessions share the machine |
 | The run on `development` after a merge | Removed. `main` keeps its own | The last 25 merges each have the same git tree as their pull request's head. `.github/workflows/unreal.yml` made the same change on 2026-11-27 |
 | Retrying a failed test | Not added | A test that fails only sometimes has to be seen |
 
-**WHAT THE LAST ROW BUT ONE RELIES ON.** `Game compiles` is the only required check, so a pull request can still be
+**WHAT DROPPING THE RUN ON `development` COSTS IN INSTALL TIME: about 5 seconds a job, and not every time.** A pull
+request can restore the pip cache of its base branch and of `main`, the default branch
+(https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching). `development` will no longer
+save one, so its present cache is used until the requirements or the Python version change, or until nothing has used it
+for seven days. With no cache at all the install step took 6 seconds and saving a new cache 2 (run 44157546633,
+2026-11-17); with one the install took 3 (run 50903433749).
+
+**WHAT ELSE IT COSTS.** `Game compiles` is the only required check, so a pull request can still be
 merged while `Simulation checks` is running or red. Until this change the run after the merge would have shown that.
+The push run also ran one test that a pull request's run skips, because a pull request's checkout holds one commit:
+`test_the_allowance_list_gained_no_heading_since_its_branch_began`. On `development` that test compares a file with
+itself, so it could not fail there.
 
 **Affects:** the new `tools/run_test_suite.py`, `tools/test_file_seconds.json` and `tools/tests/test_run_test_suite.py`;
 `.github/workflows/ci.yml`; `CLAUDE.md`; `.claude/skills/work-issue/SKILL.md`.

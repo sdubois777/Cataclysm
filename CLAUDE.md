@@ -29,7 +29,7 @@ cheaper than re-tuning in the editor.
 Run from the repository root unless stated otherwise.
 
 ```bash
-python tools/run_test_suite.py run        # the whole fast suite, in 8 processes
+python tools/run_test_suite.py run        # the whole fast suite, in 4 processes
 python -m pytest <test files>             # some of it, while you work
 python -m ruff check .                    # lint
 ```
@@ -40,9 +40,13 @@ the count to quote, the same count from pytest's JUnit files, every skip reason,
 and `THE WHOLE SUITE RAN, EACH TEST ONCE, AND PASSED`. It exits non-zero for
 anything less: it compares the tests that ran, by name, with the ones pytest
 collects when it is given no paths. On 2026-12-21, at `5ce232722`, the suite cut by
-hand into seven processes took 10.5 minutes on this desktop: 13,116 passed, 20
-skipped. That was before the script, whose own whole run here has not been timed.
-Only one session runs the whole suite at a time.
+hand into seven processes took 10.5 minutes on this desktop while other sessions
+were also testing: 13,116 passed, 20 skipped. The script's own whole run here has
+not been timed. Only one session runs the whole suite at a time.
+
+**It never runs more than four pytest processes at once**, because several sessions
+share this desktop. `--workers N` changes that: pass `--workers 1` while another
+session holds the Unreal lock (`python tools/unreal_lock.py status`).
 
 **A test must not write inside the repository**, because other tests are reading
 it at the same moment. Use `tmp_path`. The script fails a test that does and names
@@ -52,15 +56,17 @@ beside another test run in the same worktree. The script does not see a write
 made by a program the test starts.
 
 **Continuous integration runs the same script on GitHub's hosted `ubuntu-latest`
-machines**, in three parts of four processes each, and the check to read is
+machines**, in four parts of four processes each, and the check to read is
 **`Simulation checks`**: it is green only when every other job is and every test
 ran exactly once. Only the Unreal workflow uses the runner installed on this
 desktop. Before the split one process ran all of it: 13,097 passed and 39 skipped
 in 24m57s on `5ce232722` (run 50903433749), and 30m49s in another run the same
-day. The hosted machine skips 19 more tests than this desktop: it has no Unreal
-install, no `DungeonSimulator` checkout, no crafting mocks and no effects pack, and
-it is not Windows. A merge into `development` does not run it again, because the
-pull request has just tested the same tree.
+day. The first run in parts, three of them, took 6m38s from its start to the end of
+its last job (run 50929546059). A pull request's run skips 20 more tests than this
+desktop: the hosted machine has no Unreal install, no `DungeonSimulator` checkout, no
+crafting mocks and no effects pack, it is not Windows, and it checks out one commit,
+so nothing there can be compared with `development`. A merge into `development` does
+not run the suite again, because the pull request has just tested the same tree.
 
 `tools/test_file_seconds.json` holds what each slow test file cost, so the parts
 come out even. A new file needs no entry. When one process runs much longer than

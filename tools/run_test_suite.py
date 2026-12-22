@@ -1,6 +1,6 @@
 """Runs the whole Python suite in parallel processes, and proves that every test ran exactly once.
 
-    python tools/run_test_suite.py run                              the whole suite on this machine, 8 processes
+    python tools/run_test_suite.py run                              the whole suite on this machine, 4 processes
     python tools/run_test_suite.py run --part 2/3 --workers 4 --out DIR     one part of three, as a CI job runs it
     python tools/run_test_suite.py collect --out DIR                every test pytest finds when it is given no paths
     python tools/run_test_suite.py total DIR                        add the parts up; fails unless they are the suite
@@ -21,6 +21,9 @@ others read the same files. Those files are in `ALONE` and run after every other
 A test in any other file that writes inside the repository fails its process, and the message names the test and the
 path: see `RepositoryWrites`. That is checked while the tests run, not looked for in their text.
 
+NEVER MORE PROCESSES THAN `--workers`, the one that lists the suite included. The default is 4 because several sessions
+share the desktop; pass 1 while another session is building or testing in Unreal.
+
 NO DEPENDENCY WAS ADDED. pytest-xdist was considered and refused: docs/DECISIONS.md, 2026-12-21.
 """
 
@@ -28,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import concurrent.futures
 import json
 import os
 import pathlib
@@ -43,6 +47,9 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 TEST_FOLDERS = ("sim/tests", "tools/tests")
 SECONDS_FILE = REPO_ROOT / "tools" / "test_file_seconds.json"
+
+#: How many pytest processes run at once unless `--workers` says otherwise.
+WORKERS = 4
 
 #: What a file with no entry in SECONDS_FILE is taken to cost.
 UNLISTED_SECONDS = 0.5
@@ -107,10 +114,17 @@ def plan(files: list[str], parts: int, workers: int, seconds: dict[str, float],
 
 
 class RepositoryWrites:
-    """Records each write inside the repository, with the test that was running. A child process is not seen."""
+    """Records each write inside the repository, with the test that was running.
+
+    Two things are not seen. A child process is one. The other is a file opened for writing by a name relative to an
+    open folder, which only Linux allows: Python's `open` event does not say which folder, so the name is read as
+    relative to the current one, and a write in the repository is missed when that is somewhere else."""
 
     WRITING = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
-    CHANGING = {"os.remove", "os.rename", "os.mkdir", "os.rmdir", "os.truncate", "shutil.rmtree", "shutil.move"}
+    #: The events that change a path. For each path: which argument it is, and which argument is the number of the open
+    #: folder it is relative to. Linux deletes a folder tree by bare file names and such numbers. -1 or None: no folder.
+    CHANGING = {"os.remove": ((0, 1),), "os.rmdir": ((0, 1),), "os.mkdir": ((0, 2),), "os.rename": ((0, 2), (1, 3)),
+                "os.truncate": ((0, None),), "shutil.rmtree": ((0, 1),), "shutil.move": ((0, None), (1, None))}
 
     def __init__(self) -> None:
         self.root = os.path.normcase(str(REPO_ROOT)) + os.sep
@@ -121,15 +135,23 @@ class RepositoryWrites:
         if event == "open":
             path, mode, flags = arguments
             writes = any(letter in mode for letter in "wax+") if isinstance(mode, str) else flags & self.WRITING
-            paths = (path,) if writes else ()
+            paths = ((path, None),) if writes else ()
         elif event in self.CHANGING:
-            paths = arguments[:2] if event in ("os.rename", "shutil.move") else arguments[:1]
+            paths = [(arguments[path], None if folder is None else arguments[folder])
+                     for path, folder in self.CHANGING[event]]
         else:
             return
-        for path in paths:
+        for path, folder in paths:
             if not isinstance(path, (str, bytes, os.PathLike)):
                 continue
-            full = os.path.normcase(os.path.abspath(os.fsdecode(path)))
+            path = os.fsdecode(path)
+            if folder not in (None, -1):
+                try:
+                    path = os.path.join(os.readlink(f"/proc/self/fd/{folder}"), path)
+                except OSError:
+                    self.found.append(f"{self.running}: {event} {path}, in open folder {folder}, whose path could not be read")
+                    continue
+            full = os.path.normcase(os.path.abspath(path))
             if full.startswith(self.root) and not any(part in CACHE_FOLDERS for part in full.split(os.sep)):
                 self.found.append(f"{self.running}: {event} {full[len(self.root):]}")
 
@@ -212,34 +234,33 @@ def collect(out: pathlib.Path) -> int:
     return code
 
 
-def _start(out: pathlib.Path, label: str, *arguments: str) -> tuple[subprocess.Popen, pathlib.Path]:
-    log = out / f"log-{label}.txt"
+def _process(out: pathlib.Path, *arguments: str) -> int:
+    """Runs this script again as a process of its own, waits for it, and prints what it printed."""
+    log = out / f"log-{arguments[-1]}.txt"
     with open(log, "w", encoding="utf-8") as stream:
-        return subprocess.Popen([sys.executable, "-u", str(pathlib.Path(__file__).resolve()), *arguments,
-                                 "--out", str(out)], cwd=REPO_ROOT, stdout=stream, stderr=subprocess.STDOUT,
-                                env={**os.environ, "PYTHONIOENCODING": "utf-8"}), log
+        code = subprocess.run([sys.executable, "-u", str(pathlib.Path(__file__).resolve()), *arguments,
+                               "--out", str(out)], cwd=REPO_ROOT, stdout=stream, stderr=subprocess.STDOUT,
+                              env={**os.environ, "PYTHONIOENCODING": "utf-8"}).returncode
+    print(f"===== process {arguments[-1]}: exit {code} =====\n{log.read_text(encoding='utf-8', errors='replace')}",
+          flush=True)
+    return code
 
 
 def run(part: int, parts: int, workers: int, out: pathlib.Path, whole: bool) -> int:
-    """Runs one part. `whole` also collects the suite beside it and adds everything up, for a run on one machine."""
+    """Runs one part. `whole` also lists the suite and adds everything up, for a run on one machine."""
     seconds = json.loads(SECONDS_FILE.read_text(encoding="utf-8")) if SECONDS_FILE.exists() else {}
     files = test_files()
     mine = {name: held for name, held in plan(files, parts, workers, seconds, sharing(files)).items()
             if name.split(".")[0] == str(part)}
     for name, files in mine.items():
         (out / f"files-{name}.json").write_text(json.dumps(files), encoding="utf-8")
-    together = [name for name in mine if not name.endswith(".alone")]
-    after = [name for name in mine if name.endswith(".alone")]
+    together = [("collect",)] if whole else []
+    together += [("work", name) for name in mine if not name.endswith(".alone")]
+    after = [("work", name) for name in mine if name.endswith(".alone")]
     failed = False
     for group in (together, after):
-        running = {name: _start(out, name, "work", name) for name in group}
-        if whole and group is together:
-            running["collect"] = _start(out, "collect", "collect")
-        for name, (process, log) in running.items():
-            code = process.wait()
-            failed = failed or code != 0
-            print(f"===== process {name}: exit {code} =====\n{log.read_text(encoding='utf-8', errors='replace')}",
-                  flush=True)
+        with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+            failed = any(list(pool.map(lambda arguments: _process(out, *arguments), group))) or failed
     # Before anything is added up: a file a test wrote must not be read as a result.
     for folder in out.glob("tmp-*"):
         shutil.rmtree(folder, ignore_errors=True)
@@ -316,7 +337,8 @@ def main(arguments: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     running = commands.add_parser("run", help="run the suite, or one part of it, in parallel processes")
     running.add_argument("--part", default="1/1", help="k/n: the k-th of n parts (default: the whole suite)")
-    running.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
+    running.add_argument("--workers", type=int, default=WORKERS,
+                         help=f"how many pytest processes run at once (default: {WORKERS})")
     running.add_argument("--out", type=pathlib.Path, help="where results go (default: a new temporary folder)")
     for name, text in (("work", "one process of a part; `run` starts it"), ("collect", "list the whole suite")):
         each = commands.add_parser(name, help=text)
