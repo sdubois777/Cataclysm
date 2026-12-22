@@ -1381,6 +1381,10 @@ def keep_the_break_log(testing_from: float, test_prefix: str) -> pathlib.Path | 
 
     A COPY THAT CANNOT BE MADE IS NOT A REASON TO LOSE THE PROOF. It returns
     None, and the summary says no log was kept.
+
+    THE NAME HOLDS AT MOST 100 CHARACTERS OF THE FILTER, because a file name may
+    have 255. Until 2026-12-21 it held all of them, so a proof of ten joined
+    groups kept no log.
     """
     try:
         if not TEST_LOG.is_file() or TEST_LOG.stat().st_mtime < testing_from - 1.0:
@@ -1388,7 +1392,7 @@ def keep_the_break_log(testing_from: float, test_prefix: str) -> pathlib.Path | 
         folder = break_log_dir()
         folder.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(testing_from))
-        named = re.sub(r"[^A-Za-z0-9_.-]+", "_", test_prefix).strip("._") or "tests"
+        named = re.sub(r"[^A-Za-z0-9_.-]+", "_", test_prefix)[:100].strip("._") or "tests"
         kept = folder / f"{stamp}-{named}-break.log"
         kept.write_bytes(TEST_LOG.read_bytes())
         return kept
