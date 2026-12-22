@@ -143,6 +143,25 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularitySharedBurdenTest,
 	SingularityHitOfUse(Player, Struck, 3);
 	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestEqual(TEXT("**with One Body it adds nothing to the hit that strikes them**"), SingularityLost(Near) / Plain, 2.5f, 0.01f);
+
+	// WITH A BLUNT WEAPON, whose hits may stun. The share is no hit, so it stuns nobody, though the roll would allow it.
+	FCataclysmItem Hammer;
+	Hammer.Base = FName(TEXT("Weapon_Warhammer"));
+	Hammer.GearLevel = 0;
+	Hammer.DamageTypes = {FName(TEXT("Void"))};
+	FCataclysmItem Removed;
+	FCataclysmItem AlsoRemoved;
+	Player.Equipment->EquipInto(Hammer, ECataclysmGearSlot::Weapon1, Removed, AlsoRemoved);
+	Player.Take({{TEXT("Singularity_keystone_a_kB"), 1, 0}});
+	// SO LITTLE HEALTH THAT THE SHARE TAKES THE TENTH A WEAPON'S STUN ASKS FOR.
+	ACataclysmEnemyCharacter* Stunned = SingularityCreatureAt(World, -5.0f, 0.0f, /*RarityStep=*/0, /*Health=*/200.0f);
+	ACataclysmEnemyCharacter* Beside = SingularityCreatureAt(World, -5.0f, 1.5f, /*RarityStep=*/0, /*Health=*/200.0f);
+	const CataclysmTestWorld::FScopedAilmentRoll Lowest(0.0f);
+	SingularityHitOfUse(Player, Stunned, 4);
+	CataclysmTestWorld::RunClock(World, 0.1f);
+	TestTrue(TEXT("set-up: the Warhammer's hit stuns"), UCataclysmSkillEffects::IsStunned(Stunned));
+	TestTrue(TEXT("set-up: the share takes a tenth of its neighbour's health"), SingularityHealthOf(Beside) <= 180.0f);
+	TestFalse(TEXT("**the share does not stun**"), UCataclysmSkillEffects::IsStunned(Beside));
 	return true;
 }
 

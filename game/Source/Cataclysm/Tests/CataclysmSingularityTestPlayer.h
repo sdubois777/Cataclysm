@@ -30,6 +30,7 @@
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmTestSwings.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
@@ -333,13 +334,23 @@ namespace CataclysmSingularityNodeTest
 		return Skill;
 	}
 
+	/** The Singularity's own area of effect, 110% in `ClassStats.csv`: what holding any node of its tree gives. */
+	constexpr float SingularityClassArea = 1.1f;
+
+	/** An aimed skill that reaches the metres its cell states FOR A HOLDER OF A NODE. With no node taken it reaches 1.1 times less. */
 	inline UCataclysmProjectileSkill* SingularityAimed(const FSingularityPlayer& Player, const TCHAR* Cell,
 													   const TCHAR* Tags = TEXT("Type.Spell, Type.AOE.PointBlank"))
 	{
-		return SingularityAreaSkill<UCataclysmProjectileSkill>(Player, ECataclysmAbilitySlot::Special, Cell, Tags);
+		UCataclysmProjectileSkill* Skill =
+			SingularityAreaSkill<UCataclysmProjectileSkill>(Player, ECataclysmAbilitySlot::Special, Cell, Tags);
+		if (Skill)
+		{
+			Skill->Params.RadiusCm /= SingularityClassArea;
+		}
+		return Skill;
 	}
 
-	/** Use `Skill` at (X, Y) metres, paying its cost or not, and fly its shots to their ends. */
+	/** Use `Skill` at (X, Y) metres, paying its cost or not, let its swing connect, and fly its shots to their ends. */
 	inline bool SingularityUseAt(const FSingularityPlayer& Player, UCataclysmSkillTemplate* Skill, float X, float Y = 0.0f,
 								 bool bPays = true)
 	{
@@ -348,6 +359,11 @@ namespace CataclysmSingularityNodeTest
 		Skill->FreeRepeatAim = SingularityAreaPlace(X, Y);
 		Skill->FreeRepeatDamageShare = 1.0f;
 		if (!Player.System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false))
+		{
+			return false;
+		}
+		// THE BLOW WAITS FOR THE PLAYER'S SWING, on a timer. While it waits the skill is in use and cannot be used again.
+		if (!CataclysmTestSwings::FinishTheSwingsOf(Player.Character->GetWorld(), Player.Character))
 		{
 			return false;
 		}

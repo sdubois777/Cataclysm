@@ -24713,7 +24713,8 @@ namespace CataclysmStatExemptionTest
 				SingularityUseAt(Player, Skill, 12.0f);
 				return Full - SingularityHealthOf(Enemy);
 			case ESingularityArea::HalfAsWide:
-				return FMath::Max(0.0f, 4.0f - Skill->ScaledRadiusCm() / 100.0f);
+				// 2 METRES WITH IT. Without it the skill reaches more than 3.
+				return FMath::Max(0.0f, 3.0f - Skill->ScaledRadiusCm() / 100.0f);
 			case ESingularityArea::CirclesYou:
 				SingularityUseAt(Player, Skill, 12.0f);
 				CataclysmTestWorld::RunClock(World, 1.2f);
@@ -24789,6 +24790,8 @@ namespace CataclysmStatExemptionTest
 				Delivery.UseNumber = 1;
 				FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(SingularityMelee);
 				Tags.AddTag(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Heavy));
+				// NAMED AS A SKILL'S OWN HIT IS, or nothing knows whose cooldown is not "another skill's".
+				Delivery.SkillTagsWithNoSkill = &Tags;
 				UCataclysmSkillEffects::ApplyHit(Player.Character, Enemy, 100.0f, Tags, Delivery);
 			};
 			const auto Shoots = [World](AActor* By, float From, float To)

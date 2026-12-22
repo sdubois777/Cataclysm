@@ -53,8 +53,6 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityHeavyCentreTest,
 		return false;
 	}
 	Player.Take({});
-	const float Reach = Skill->ScaledRadiusCm() / 100.0f;
-	TestEqual(TEXT("set-up: it reaches 4 metres"), Reach, 4.0f, 0.01f);
 	ACataclysmEnemyCharacter* Middle = SingularityCreatureAt(World, 10.0f, 0.0f);
 	ACataclysmEnemyCharacter* Halfway = SingularityCreatureAt(World, 10.0f, 2.0f);
 	ACataclysmEnemyCharacter* Edge = SingularityCreatureAt(World, 10.0f, -3.98f);
@@ -63,6 +61,7 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityHeavyCentreTest,
 	TestTrue(TEXT("set-up: it deals damage"), Plain > 0.0f);
 
 	Player.Take({{TEXT("Singularity_keystone_b_kA"), 1, 0}});
+	TestEqual(TEXT("set-up: it reaches 4 metres"), Skill->ScaledRadiusCm(), 400.0f, 1.0f);
 	const float HalfwayHeld = SingularityHealthOf(Halfway);
 	const float EdgeHeld = SingularityHealthOf(Edge);
 	TestEqual(TEXT("**50% more in the middle**"), SingularityAreaTaken(Middle, Use) / Plain, 1.5f, 0.01f);
