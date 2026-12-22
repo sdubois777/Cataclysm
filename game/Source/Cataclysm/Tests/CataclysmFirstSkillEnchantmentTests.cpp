@@ -21,9 +21,11 @@
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/Controller.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "TimerManager.h"
 
 /**
  * The first batch of skill enchantments for skills that had none an item could roll (2026-12-21):
@@ -99,7 +101,12 @@ namespace CataclysmFirstSkillEnchantmentTest
 		return Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
 	}
 
-	/** A character on `Team`'s side at `Where`, facing +X, with this health, 100 attack damage for a user, and mana. */
+	/**
+	 * A character on `Team`'s side at `Where`, facing +X, with this health, 100 attack damage for a user, and mana. ITS
+	 * BRAIN'S TIMER STOPPED: a user's brain would strike the enemy beside it while the clock runs, so a blow no skill
+	 * dealt would be counted. Not unpossessed, as `CataclysmWarDeliveryThreeTests.cpp` stops one, because Pale Rider's
+	 * walk is moved by a movement component, which moves no character without a controller.
+	 */
 	ACataclysmEnemyCharacter* BodyAt(UWorld* World, const FVector& Where, ECataclysmTeam Team, float HealthOfIt = Health)
 	{
 		FActorSpawnParameters Spawn;
@@ -111,6 +118,10 @@ namespace CataclysmFirstSkillEnchantmentTest
 			Made->SetGenericTeamId(UCataclysmTeams::IdFor(Team));
 			Made->SetHealth(HealthOfIt);
 			Made->SetAttackDamage(Team == ECataclysmTeam::Players ? 100.0f : 0.0f);
+			if (const AController* Brain = Made->GetController())
+			{
+				World->GetTimerManager().ClearAllTimersForObject(Brain);
+			}
 			UAbilitySystemComponent* System = Made->GetAbilitySystemComponent();
 			if (System && Team == ECataclysmTeam::Players)
 			{
