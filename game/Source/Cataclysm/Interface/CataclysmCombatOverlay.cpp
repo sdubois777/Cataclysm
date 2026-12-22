@@ -537,6 +537,21 @@ float UCataclysmCombatOverlay::AnchorHeightFor(const AActor* Actor)
 	return FMath::Max(TopOfBody, 0.0f) + AnchorMarginCm;
 }
 
+bool UCataclysmCombatOverlay::CanReachTheScreen(const FVector& Projected, const FVector2D& ScreenSize, float ReachPx)
+{
+	// THE Z TEST IS WHAT REJECTS ANYTHING BEHIND THE CAMERA, where X and Y mean nothing. Either value of
+	// bClampToZeroPlane works for it: with it true a point behind the camera comes back with Z forced to zero, and with
+	// it false the engine's reversed-Z projection makes Z negative there.
+	if (Projected.Z <= 0.0)
+	{
+		return false;
+	}
+
+	const double Aside = ScreenSize.X * 0.5;
+	return Projected.X >= -Aside && Projected.X <= ScreenSize.X + Aside
+		&& Projected.Y >= -ReachPx && Projected.Y <= ScreenSize.Y + ReachPx;
+}
+
 float UCataclysmCombatOverlay::RisePixelsFor(float Age)
 {
 	const float Fraction =

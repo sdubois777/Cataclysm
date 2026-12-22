@@ -11,6 +11,7 @@
 #include "Math/Box2D.h"
 #include "CataclysmHUD.generated.h"
 
+class ACataclysmCharacterBase;
 class ACataclysmDroppedItem;
 class ACataclysmFloorObject;
 class ACataclysmEnemyCharacter;
@@ -63,6 +64,17 @@ public:
 	 * 2026-12-17; the play-in-editor window reads it during play.
 	 */
 	float HudScaleDrawn() const { return HudScale; }
+
+	/**
+	 * WHERE THE WORDS OVER A CREATURE GO, from the height of its anchor on the screen, which is where its bar starts: the
+	 * top of its name, above the bar, and the top of its status line, under it. `LineHeight` is how tall the font makes
+	 * a line at this `Scale`, the display's.
+	 */
+	static float OverheadNameTop(float AnchorY, float LineHeight, float Scale);
+	static float OverheadStatusTop(float AnchorY, float Scale);
+
+	/** How far above or below the anchor any of it is drawn, the words' outline included. */
+	static float OverheadReach(float LineHeight, float Scale);
 
 	/** The health bar as last drawn, and the text placed on it: for the window that measures them with the real font. */
 	const FBox2D& HealthBarDrawn() const { return HealthBarLast; }
@@ -255,8 +267,29 @@ private:
 	 */
 	void DrawResumeHoldLine();
 
+	/** A character something can be drawn over this frame, and the point on the screen that all of it is placed by. */
+	struct FOverhead
+	{
+		const ACataclysmCharacterBase* Character = nullptr;
+		FVector2D At = FVector2D::ZeroVector;
+	};
+
+	/**
+	 * Every character whose bar, name or status line can reach the screen (`UCataclysmCombatOverlay::CanReachTheScreen`).
+	 *
+	 * FOUND ONCE A FRAME FOR ALL THREE. Each of them went over every character in the world by itself, and asked where
+	 * the creature is on the screen only after its words were written. A floor holds up to about three hundred creatures
+	 * and the screen shows a few of them. Used in the frame it was found in and kept nowhere.
+	 *
+	 * EVERY CHARACTER RATHER THAN EVERY ENEMY. ACataclysmCharacterBase covers the enemy branch, both its subclasses, and
+	 * a minion, which is a separate branch off the same base. A minion is the player's rather than an opponent, and a bar
+	 * over one is the same answer to the same question: something with health has been hurt. Last Epoch treats minions
+	 * the same way, with their own toggle beside enemies and players.
+	 */
+	TArray<FOverhead> FindOverheads();
+
 	/** A bar over every creature that has been hurt and is not the player. */
-	void DrawOverheadBars();
+	void DrawOverheadBars(const TArray<FOverhead>& Overheads);
 
 	/**
 	 * The rarity of every enemy that is not Common, said in a word over it.
@@ -267,20 +300,16 @@ private:
 	 * to start one and has to be there before anything is hit. Sharing a loop
 	 * would mean sharing a condition, and the whole point is that they differ.
 	 *
-	 * A SECOND WALK OVER THE CREATURES IN THE WORLD, and that is affordable: a
-	 * dungeon floor holds tens of them, not thousands, and the same walk already
-	 * happens for the bars and again for the drop names.
-	 *
 	 * NOTHING HERE DECIDES ANYTHING. Whether a word is drawn at all is
 	 * UCataclysmCombatOverlay::ShouldShowRarityNameFor and what it says is
 	 * UCataclysmEnemyRarity::RarityNameForStep, for the reason this class's
 	 * header gives.
 	 */
-	void DrawRarityNames();
+	void DrawRarityNames(const TArray<FOverhead>& Overheads);
 
 	/** The status line under a creature's bar -- "Armor -20%", "Slowed -15%"
 	 *  -- while either holds. Issue #1515. */
-	void DrawStatusLines();
+	void DrawStatusLines(const TArray<FOverhead>& Overheads);
 
 	/**
 	 * The panel at the top of the screen describing the creature under the

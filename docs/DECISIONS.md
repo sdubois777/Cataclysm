@@ -2,6 +2,44 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A creature's bar, name and status line are worked out only when they can be on the screen
+
+**SAID FIRST.**
+- **Nobody has played it.** No automation test draws the heads-up display either, so that the picture is the same is read
+  from the code and from two tests of the rule.
+- **How much time it saves is not measured yet.** The figures under WHY are from before the change.
+
+**WHY.** The project owner, 2026-12-18: "my fps is pretty rough at times and it's almost painful to look at." Issue #3032
+asks for a steady 60 frames a second, which is 16.67 ms a frame. The frame benchmark was played once on 2026-12-21 with
+the owner's graphics settings, without a window and at 1280x720. With about 220 creatures standing, the game thread took
+20.3 ms a frame on average. The heads-up display was the largest part of it, 5.7 ms.
+
+**WHAT CHANGED.**
+- `ACataclysmHUD::FindOverheads` goes over the characters once a frame and keeps the ones near enough to the screen. The
+  bars, the names and the status lines go over that list.
+- Until now each of the three went over every character on the floor. A status line was put together from every effect it
+  can name before anything asked where the creature stood. A name was given to the engine to draw, nine times over for
+  its outline, for every creature in front of the camera, however far outside the picture.
+- `UCataclysmCombatOverlay::CanReachTheScreen` is the rule: in front of the camera, at most half the screen's width
+  outside it at either side, and above and below at most as far as anything is drawn (`ACataclysmHUD::OverheadReach`).
+- A profile capture now has a column for each part of the display and one for how many characters were near the screen.
+
+**WHAT DOES NOT CHANGE.** Which creatures have a bar, a name or a status line, what they say, and where they are drawn.
+
+**HOW FAR IS NEAR ENOUGH.** The coordinating session asked for a margin of about 10% of the picture's width, so that a name
+is there before its creature is. Half the width is used instead, a judgement: each of the three is centred on its
+creature, and a status line names every effect at once. One as wide as the screen still shows its last letter when its
+creature is half a screen outside. It costs little, because few creatures stand in the added space.
+
+**TESTS.** `Cataclysm.Overlay.NothingIsWorkedOutForACreatureFarFromTheScreen` holds the rule in twelve places.
+`Cataclysm.Overlay.EverythingOverACreatureIsDrawnFromItsFirstPixelOnTheScreen` measures with the real font at three sizes
+of the display. `tools/tests/test_the_display_finds_the_creatures_on_the_screen_once.py` holds that the three parts use
+the list, and that no part of the display goes over the whole floor again.
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmHUD.*` and `CataclysmCombatOverlay.*`.
+
+---
+
 ## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
 
 **SAID FIRST.**
