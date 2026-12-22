@@ -2894,6 +2894,14 @@ int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
 
 bool UCataclysmSkillTemplate::DetonatesOwnMinions() const
 {
+	// THE CASTER'S OWN USE, NOT A COPY ANOTHER ACTOR CASTS FROM WHERE IT STANDS: a minion casting The Horde Ascendant's
+	// copy, or a gadget its own, stands at the heart of that copy's area and would detonate itself. "A copy detonates none
+	// of your minions", the owner's Necromancer tree edit of 2026-12-21; until then only Lit Fuse asked this, and a copy of
+	// a skill whose row states `Detonates=1` (Gravebell, Marrow Lance) went through.
+	if (!FreeRepeatCastBy.IsExplicitlyNull())
+	{
+		return false;
+	}
 	// THE ROW'S KEY, OR LIT FUSE. The finishing of the Death Cataclysm, slice C (2026-11-26), `Necromancer_basic_ch_stem0`:
 	// "Your weapon skills that land on one of your own minions detonate it, whatever kind it is."
 	if (Params.bDetonates)
@@ -2901,11 +2909,8 @@ bool UCataclysmSkillTemplate::DetonatesOwnMinions() const
 		return true;
 	}
 	// A WEAPON SKILL, NOT THE BASIC ATTACK, a judgement: the basic attack is the one slot the design calls automatic, and
-	// is no skill use (ruled 2026-09-14); a Necromancer swinging it beside his minions would pop them all the time. AND
-	// THE CASTER'S OWN USE, NOT A COPY ANOTHER ACTOR CASTS FROM WHERE IT STANDS (`FreeRepeatCastBy`), a judgement: a
-	// minion casting The Horde Ascendant's copy, or a gadget its own, stands at the heart of that copy's area and would
-	// detonate itself.
-	return Slot != ECataclysmAbilitySlot::BasicAttack && FreeRepeatCastBy.IsExplicitlyNull()
+	// is no skill use (ruled 2026-09-14); a Necromancer swinging it beside his minions would pop them all the time.
+	return Slot != ECataclysmAbilitySlot::BasicAttack
 		&& UCataclysmDetonation::WeaponSkillsDetonateOwnMinions(Avatar());
 }
 
@@ -2919,11 +2924,16 @@ int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere(TFunctionRef<bool(const A
 	// projectiles) keeps it. Put back as it was when this call ends, so no record outlives the group it was made for.
 	TGuardValue<TSharedPtr<FCataclysmStruckOnce>> OneGroup(
 		DetonationsStruck, DetonationsStruck.IsValid() ? DetonationsStruck : NewGroupRecord());
-	// AND THE CASTER'S OWN REMAINS INSIDE THE SAME AREA, BEFORE THE MINIONS' OWN RULE: Mantle of Bone, "Your weapon skills
-	// that land on remains detonate them". The Death finish's slice D (2026-11-26), approved by the coordinating session:
-	// every weapon skill's landing reaches this function, and the remains need no `Detonates=1`. AT THE TOP, before
-	// slice C's rule for the caster's minions (`DetonatesOwnMinions`, below), as slice C left room for.
-	UCataclysmRemains::DetonateWhere(Self, IsInside, DetonationsStruck.Get());
+	// AND THE CASTER'S OWN REMAINS INSIDE THE SAME AREA, BEFORE THE MINIONS' OWN RULE: Mantle of Bone and Festering, "Your
+	// weapon skills that land on remains detonate them. Your basic attack does not." The Death finish's slice D
+	// (2026-11-26), approved by the coordinating session: every weapon skill's landing reaches this function, and the
+	// remains need no `Detonates=1`. AT THE TOP, before slice C's rule for the caster's minions (`DetonatesOwnMinions`,
+	// below), as slice C left room for. THE BASIC ATTACK IS LEFT OUT since the owner's Necromancer tree edit of 2026-12-21,
+	// as Lit Fuse leaves it out; until then its landing detonated them too.
+	if (Slot != ECataclysmAbilitySlot::BasicAttack)
+	{
+		UCataclysmRemains::DetonateWhere(Self, IsInside, DetonationsStruck.Get());
+	}
 	if (!Self)
 	{
 		MinionsDetonated = 0;

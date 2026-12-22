@@ -75,9 +75,12 @@ def test_the_key_is_asked_around_the_minions_and_no_call_site_asks_it():
 
 def test_lit_fuse_is_the_row_key_or_a_weapon_skill_the_caster_uses_itself():
     body = body_of(SKILL_TEMPLATE, "bool UCataclysmSkillTemplate::DetonatesOwnMinions")
-    position(body, "Params.bDetonates", "DetonatesOwnMinions")
+    key = position(body, "Params.bDetonates", "DetonatesOwnMinions")
     position(body, "Slot != ECataclysmAbilitySlot::BasicAttack", "DetonatesOwnMinions")
-    position(body, "FreeRepeatCastBy.IsExplicitlyNull()", "DetonatesOwnMinions")
+    # "A COPY DETONATES NONE OF YOUR MINIONS" (The Horde Ascendant, the owner's tree edit of 2026-12-21): asked before the
+    # row's key, so a minion's copy of a skill that states `Detonates=1` is refused too.
+    copy = position(body, "if (!FreeRepeatCastBy.IsExplicitlyNull())", "DetonatesOwnMinions")
+    assert copy < key, "a copy of a skill whose row states Detonates=1 detonates the caster's minions again"
     position(body, "UCataclysmDetonation::WeaponSkillsDetonateOwnMinions(Avatar())", "DetonatesOwnMinions")
 
 

@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmHordeAscendant.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
@@ -31,6 +32,7 @@
 #include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -2350,6 +2352,109 @@ bool FCataclysmTreeEditRingedInBoneTest::RunTest(const FString&)
 	Fifth->SetActorLocation(FifthFar);
 	Expect(TEXT("CONTROL, four near and the fifth 8 metres away"), true);
 	Player.System->OnActionEvent.Remove(Heard);
+	return true;
+}
+
+// ==========================================================================
+// 19, 23 and Festering. What a skill's landing detonates
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditCopyDetonatesNothingTest,
+	"Cataclysm.NecromancerTreeEdit.ACopyOneOfYourMinionsCastsDetonatesNoneOfYourMinions",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE HORDE ASCENDANT (Necromancer_capstone_200, option 3): "A copy detonates none of your minions." An all-round strike
+ * whose row detonates its caster's minions, as Gravebell's does. Two imps 5 and 7 metres off cast it too, each inside the
+ * other's 3 metres: both stand, and the creature between them is struck. CONTROL: the Necromancer's own use of the skill,
+ * with both in its reach, detonates both.
+ */
+bool FCataclysmTreeEditCopyDetonatesNothingTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	const FFoe Foe(World, FVector(6 * M, 1 * M, 0));
+	Holder.Hold({{UCataclysmHordeAscendant::ReachMetresStat, Flat(10.0f)},
+				 {UCataclysmHordeAscendant::DamagePercentStat, Flat(10.0f)}});
+	const ACataclysmMinion* First = Raise(Holder, TEXT("Imp"), FVector(5 * M, 0, 0), 5.0f);
+	const ACataclysmMinion* Next = Raise(Holder, TEXT("Imp"), FVector(7 * M, 0, 0), 5.0f);
+	UCataclysmStrikeSkill* Own = Grant<UCataclysmStrikeSkill>(
+		Holder, ECataclysmAbilitySlot::Heavy, TEXT("Radius=9; Angle=360; Detonates=1"), TEXT("A tolling swing"));
+	if (!TestTrue(TEXT("set-up: two imps and the Necromancer's own use"), First && Next && Own))
+	{
+		return false;
+	}
+	FCataclysmWeaponSkill Copied;
+	Copied.Name = TEXT("A tolling swing");
+	Copied.Slot = ECataclysmAbilitySlot::Heavy;
+	Copied.Shape = ECataclysmSkillShape::Strike;
+	Copied.Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Angle=360; Detonates=1"));
+	Copied.DamagePercent = 100.0f;
+
+	TestEqual(TEXT("set-up: both imps cast it"),
+			  UCataclysmHordeAscendant::EveryFollowerNearCasts(Holder.Actor, Copied, Foe.Actor->GetActorLocation()), 2);
+	TestTrue(TEXT("and the creature between them is struck"), Foe.Lost() > 0.0f);
+	TestTrue(TEXT("**BOTH IMPS STAND**"), Stands(First) && Stands(Next));
+
+	Own->SwingOnce();
+	TestEqual(TEXT("CONTROL: the Necromancer's own use detonates both"), Own->MinionsDetonated, 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditRemainsWeaponSkillTest,
+	"Cataclysm.NecromancerTreeEdit.AWeaponSkillThatLandsOnRemainsDetonatesThemAndTheBasicAttackDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * MANTLE OF BONE (Necromancer_basic_os_a0) and FESTERING (Necromancer_basic_os_c0): "Your weapon skills that land on
+ * remains detonate them, dealing 0.25% per point of the dead creature's maximum health to enemies within 3 metres. Your
+ * basic attack does not." Festering's two rows at its 8 points, 2% of a creature of 100,000 health. The same swing lands on
+ * the remains from the basic attack's slot, and they stay; then from the Heavy slot, and they go off: a creature 2.9 metres
+ * from them, outside the swing, loses what a hit of 2,000 takes from it. CONTROL: with no row they stay.
+ */
+bool FCataclysmTreeEditRemainsWeaponSkillTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	const FFoe Fallen(World, FVector(60 * M, 0, 0));
+	const FFoe Near(World, FVector(0.5f * M, -2.5f * M, 0));
+	const TWeakObjectPtr<ACataclysmRemainsMarker> Left = LeaveRemains(Holder, Fallen, /*Rung=*/0, /*XMetres=*/2.0f);
+	const auto Swing = [&Holder](ECataclysmAbilitySlot From)
+	{
+		UCataclysmStrikeSkill* Strike =
+			Grant<UCataclysmStrikeSkill>(Holder, From, TEXT("Radius=4; Angle=90"), TEXT("A plain swing"));
+		if (Strike)
+		{
+			Strike->SwingOnce();
+		}
+		return Strike != nullptr;
+	};
+	if (!TestTrue(TEXT("set-up: remains 2 metres ahead"), Left.IsValid()))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("CONTROL: with no row a weapon skill leaves them"), Swing(ECataclysmAbilitySlot::Special) && Left.IsValid());
+	Holder.Hold({{UCataclysmRemains::DetonateStat, Flat(1.0f)}, {UCataclysmRemains::DetonationPercentStat, Flat(2.0f)}});
+	TestTrue(TEXT("**THE BASIC ATTACK LEAVES THEM**"), Swing(ECataclysmAbilitySlot::BasicAttack) && Left.IsValid());
+	TestEqual(TEXT("and the creature near them has lost nothing"), Near.Lost(), 0.0f, 0.01f);
+	TestTrue(TEXT("**a Heavy skill detonates them**"), Swing(ECataclysmAbilitySlot::Heavy) && !Left.IsValid());
+	const float ToTheBlast = Near.Lost();
+	HitBy(Fallen, Near.Actor, 2000.0f);
+	TestEqual(TEXT("**for 2% of the dead creature's 100,000**"), ToTheBlast, Near.Lost() - ToTheBlast,
+			  ToTheBlast * 0.001f + 0.01f);
 	return true;
 }
 

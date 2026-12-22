@@ -217,6 +217,10 @@ def test_every_weapon_skills_landing_detonates_remains_before_the_minions_rule()
     body = _code(_function_body(SOURCE / "AbilitySystem" / "CataclysmSkillTemplate.cpp",
                                 "int32 UCataclysmSkillTemplate::DetonateOwnMinionsWhere("))
     assert "UCataclysmRemains::DetonateWhere(Self, IsInside, DetonationsStruck.Get());" in body
+    # NOT FOR THE BASIC ATTACK (Mantle of Bone and Festering, the owner's tree edit of 2026-12-21).
+    flat = re.sub(r"\s+", " ", body)
+    assert ("if (Slot != ECataclysmAbilitySlot::BasicAttack) { UCataclysmRemains::DetonateWhere(Self, IsInside,"
+            " DetonationsStruck.Get()); }") in flat
     # SLICE C'S RULE FOR THE MINIONS IS `DetonatesOwnMinions()`, the row's key or Lit Fuse; it asked
     # `Params.bDetonates` itself before the bundle (2026-11-26) joined the two slices.
     assert body.index("UCataclysmRemains::DetonateWhere") < body.index("DetonatesOwnMinions()")

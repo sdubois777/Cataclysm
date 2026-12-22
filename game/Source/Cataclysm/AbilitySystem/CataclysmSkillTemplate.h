@@ -2569,8 +2569,9 @@ protected:
 	/**
 	 * Whether this use detonates the caster's minions in its area: its row states `Detonates=1`, or it is a weapon skill
 	 * the caster uses itself while holding Lit Fuse (`Necromancer_basic_ch_stem0`, the finishing of the Death Cataclysm,
-	 * slice C, 2026-11-26). NOT THE BASIC ATTACK AND NOT A COPY ANOTHER ACTOR CASTS (`FreeRepeatCastBy`): two judgements,
-	 * which the definition gives.
+	 * slice C, 2026-11-26). NOT A COPY ANOTHER ACTOR CASTS (`FreeRepeatCastBy`), WHICHEVER OF THE TWO WOULD GIVE IT:
+	 * "A copy detonates none of your minions" (The Horde Ascendant, the owner's tree edit of 2026-12-21). AND NOT THE BASIC
+	 * ATTACK UNDER LIT FUSE, a judgement the definition gives.
 	 */
 	bool DetonatesOwnMinions() const;
 
