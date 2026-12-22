@@ -458,10 +458,7 @@ AActor* UCataclysmShadowImages::ShadowStepTarget(const AActor* Mover, const FVec
 		}
 		// "THAT YOU CAN SEE": nothing on the visibility channel between the two middles, the two bodies left out, as a
 		// trade asks it of a creature commanded.
-		FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmShadowStepSight), /*bInTraceComplex=*/false, Mover);
-		Query.AddIgnoredActor(Enemy);
-		FHitResult Blocked;
-		if (World->LineTraceSingleByChannel(Blocked, Here, Enemy->GetActorLocation(), ECC_Visibility, Query))
+		if (!UCataclysmMovement::CanSee(Mover, Enemy))
 		{
 			continue;
 		}

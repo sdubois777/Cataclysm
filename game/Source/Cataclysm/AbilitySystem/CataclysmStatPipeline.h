@@ -2287,6 +2287,16 @@ enum class ECataclysmStatCondition : uint8
 	 */
 	ClassResourcePointsAbove
 		UMETA(DisplayName = "Class Resource Points Above"),
+
+	/**
+	 * The character is LEECHING LIFE: a leech payment healed it, or offered to, in the last second. Iron Will, the
+	 * owner's Berserker tree edit of 2026-12-21, "While you are leeching life, you cannot be stunned". Read from
+	 * `bLeechingLife`, which `CurrentConditions` fills from `UCataclysmAbilitySystemComponent::IsLeechingLife`, the
+	 * reading Open Wounds' decay takes for "when you are not leeching", so the two sentences mean one thing. IT TAKES NO
+	 * VALUE: it names a state. Appended, so no other condition's value moves.
+	 */
+	LeechingLife
+		UMETA(DisplayName = "Leeching Life"),
 };
 
 /**
@@ -3227,16 +3237,6 @@ enum class ECataclysmStatScale : uint8
 		UMETA(DisplayName = "Per Bleeding Enemy In Reach"),
 
 	/**
-	 * `Value` per `ScaleStep` PER CENT OF THE MAXIMUM the class resource holds: Thick Skin, "1% damage reduction for
-	 * every 4% of your maximum Fervour you currently hold". The War trees' slice E1 (2026-11-27). The Fervour counted as
-	 * held (`UCataclysmStatPipeline::FervourHeldCounted`) over `ClassResourceMaximum`, in whole steps, rounded down, less
-	 * the row's `ScaleOffset` in per cent ("for each point above 50% of your maximum" counts from 50). A maximum of
-	 * nothing, or an unknown reading, scales to nothing.
-	 */
-	PerPercentOfClassResourceHeld
-		UMETA(DisplayName = "Per Percent Of Class Resource Held"),
-
-	/**
 	 * `Value` per `ScaleStep` PER CENT OF ITS MAXIMUM HEALTH the character being struck is MISSING: Executioner, "+1%
 	 * damage per point for every 1% of HP the target is missing", and Death Strike. The War trees' slice E1
 	 * (2026-11-27). 100 less `TargetHealthPercent`, which `WithTargetState` fills when a row asks; a target whose health
@@ -3246,23 +3246,11 @@ enum class ECataclysmStatScale : uint8
 		UMETA(DisplayName = "Per Percent Of Target Health Missing"),
 
 	/**
-	 * `Value` per `ScaleStep` per cent of INCREASED MAXIMUM HEALTH the character's `max_health` line sums: Iron Will,
-	 * "Your maximum HP bonus from all sources also increases your maximum Fervour by 1 point for every 2% maximum HP bonus
-	 * you have". The War trees' slice E1 (2026-11-27). Read from `IncreasedMaximumHealthPercent`, which
-	 * `CurrentConditions` fills -- and only for a component some row of which asks
-	 * (`UCataclysmAbilitySystemComponent::bSomeRowAsksIncreasedMaximumHealth`) -- from the line's unconditional rows:
-	 * the line evaluated with an empty state, so filling it can never ask for itself. A conditioned increase to maximum
-	 * health is left out, a judgement.
-	 */
-	PerPercentOfIncreasedMaximumHealth
-		UMETA(DisplayName = "Per Percent Of Increased Maximum Health"),
-
-	/**
 	 * `Value` per `ScaleStep` points of MAXIMUM HEALTH FROM OTHER SOURCES: Colossus (R3), "+10 flat Maximum HP per point
 	 * for every 1,000 Maximum HP you have from other sources". The War trees' engine slice E3 (2026-11-27). Read from
 	 * `MaximumHealthFromOtherSources`, which `CurrentConditions` fills -- only for a component some row of which asks --
 	 * from the `max_health` line evaluated with an empty state: every unconditional, unscaled row, and never a scaled
-	 * one, so a row of this scale is never in what it reads. A conditioned addition is left out, as Iron Will's is.
+	 * one, so a row of this scale is never in what it reads. A conditioned addition is left out.
 	 */
 	PerPointOfMaximumHealthFromOtherSources
 		UMETA(DisplayName = "Per Point Of Maximum Health From Other Sources"),
@@ -3903,9 +3891,6 @@ struct CATACLYSM_API FCataclysmStatConditions
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float IncreasedMovementSpeedPercent = -1.0f;
 
-	/** Increased maximum health, in per cent, for `PerPercentOfIncreasedMaximumHealth`, or -1 unread. War trees E1. */
-	float IncreasedMaximumHealthPercent = -1.0f;
-
 	/** Maximum health from other sources, for `PerPointOfMaximumHealthFromOtherSources`, or -1 unread. War trees E3. */
 	float MaximumHealthFromOtherSources = -1.0f;
 
@@ -3988,6 +3973,10 @@ struct CATACLYSM_API FCataclysmStatConditions
 	/** Whether the character is held by crowd control now, for `WhileCrowdControlled`. The War trees' slice E1. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bSelfCrowdControlled = false;
+
+	/** Whether a leech payment of life arrived in the last second, for `LeechingLife`. The Berserker edit, 2026-12-21. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bLeechingLife = false;
 
 	/** Whether the hit taken in hand was blocked: 1, 0, or -1 with none. For `HitTakenWasUnblocked`. War trees E2. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
@@ -6316,20 +6305,30 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bStrikeNearestNear = false;
 
 	/**
-	 * The Lunge enchantment's move beside the strongest enemy within 10 metres, the wearer's own Shadow mark first if
-	 * it is that near, and its hit: `dash_to_strongest_and_strike`, Thousand Cuts' until the Shadow tree's slice S5.
+	 * The Lunge enchantment's move beside the strongest enemy it can see within 10 metres, the wearer's own Shadow mark first if
+	 * it is that near, and its hit: `dash_to_strongest_and_strike`, Thousand Cuts' until the Shadow tree's slice S5. An
+	 * enemy the move may not go to is passed over for the next
+	 * (`UCataclysmAbilitySystemComponent::MoveBesideTheStrongestNear`), since 2026-12-21.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bDashToStrongestAndStrike = false;
 
 	/**
 	 * Thousand Cuts since the Shadow tree's slice S5 (2026-12-20), "Each kill moves you straight to the strongest enemy
-	 * within 10 metres and strikes it if they are Deathmarked": on a kill, the wearer is moved beside the strongest
-	 * enemy within 10 metres, and struck for `Percent` of weapon damage only if the wearer's own mark is on it (J10
-	 * (a)).
+	 * you can see within 10 metres and strikes it if they are Deathmarked": on a kill, the wearer is moved beside that
+	 * enemy, which is struck for `Percent` of weapon damage only if the wearer's own mark is on it (J10 (a)). An enemy
+	 * the move may not go to is passed over, as the Lunge enchantment's is above.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bDashToStrongestStrikeIfMarked = false;
+
+	/**
+	 * Cut and Run, the owner's Berserker tree edit of 2026-12-21, "each enemy you kill moves you to the nearest other
+	 * enemy you can see within 6 metres of it": on a kill, the wearer is moved beside the living enemy it can see nearest
+	 * to the one slain and within `Percent` METRES of it, and strikes nothing. With none the wearer stays where it is.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bMoveToNearestOfTheSlain = false;
 
 	/**
 	 * Set, this action pays `Percent` of the damage its block removed back to the
@@ -6392,6 +6391,15 @@ struct CATACLYSM_API FCataclysmPoolAction
 	 * `tools/generate_datatables.py` holds the name and allows it on the timed event only.
 	 */
 	bool bTemporaryAbsorb = false;
+
+	/**
+	 * Set, this action ADDS TO THE WEARER'S BARRIER: `Percent` of its maximum health, up to `EventValue` per cent of it
+	 * held, kept for `StackSeconds` after the last time it fired. Thick Skin, the owner's Berserker tree edit of
+	 * 2026-12-21, on `critical_strike`. The barrier is the part of the temporary absorb leech overheal fills, so Thick
+	 * Skin and Open Wounds share one. See `UCataclysmAbilitySystemComponent::AddCriticalStrikeBarrier`;
+	 * `CRITICAL_STRIKE_BARRIER_ACTION` in `tools/generate_datatables.py` holds the name.
+	 */
+	bool bCriticalStrikeBarrier = false;
 
 	/**
 	 * Set, this action PAYS A RETALIATION PULSE: `Percent` of the retaliation the big hit being answered earns, to every
@@ -6830,7 +6838,7 @@ public:
 	 *
 	 * FOR A TEST THAT HAS TO COVER ALL OF THEM RATHER THAN A LIST WRITTEN OUT
 	 * TWICE. A test naming the conditions by hand passes for ever after somebody
-	 * adds a hundred-and-twenty-seventh, which is the drift that put the passive tree eight
+	 * adds a hundred-and-twenty-eighth, which is the drift that put the passive tree eight
 	 * names behind this table in the first place.
 	 */
 	static void AllConditionNames(TArray<FString>& OutNames);
@@ -6847,7 +6855,7 @@ public:
 	 * Whether a condition compares `ConditionValue` against anything.
 	 * Issue #1581.
 	 *
-	 * SIXTY-THREE OF THE HUNDRED-AND-TWENTY-SIX COMPARE NOTHING. They are the case labels
+	 * SIXTY-FOUR OF THE HUNDRED-AND-TWENTY-SEVEN COMPARE NOTHING. They are the case labels
 	 * before the first `return false;` in `ConditionTakesAValue`, and this
 	 * sentence no longer lists them by hand: the hand list rotted with the
 	 * count. Both numbers are read out of the code by

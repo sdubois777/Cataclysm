@@ -1104,35 +1104,35 @@ bool UCataclysmStrikeSkill::MoveBehindTheNextAfterARearBlow()
 	// "THE NEAREST OTHER ENEMY WITHIN 6 METERS": living, measured from the user's place along the floor, and none the
 	// swing sent a blow at (a judgement of the proposal).
 	const FVector Here = Self->GetActorLocation();
-	AActor* Next = nullptr;
-	double NearestCm = TNumericLimits<double>::Max();
+	TArray<AActor*> Others;
 	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Self, Here, ReachCm))
 	{
-		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || StruckThisSwing.Contains(Enemy))
+		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && !StruckThisSwing.Contains(Enemy)
+			&& FVector::Dist2D(Here, Enemy->GetActorLocation()) <= ReachCm)
 		{
-			continue;
-		}
-		const double Cm = FVector::Dist2D(Here, Enemy->GetActorLocation());
-		if (Cm <= ReachCm && Cm < NearestCm)
-		{
-			Next = Enemy;
-			NearestCm = Cm;
+			Others.Add(Enemy);
 		}
 	}
-	if (!Next)
+	Others.StableSort([&Here](const AActor& A, const AActor& B)
 	{
-		return false;
-	}
+		return FVector::Dist2D(Here, A.GetActorLocation()) < FVector::Dist2D(Here, B.GetActorLocation());
+	});
 
-	// BEHIND IT, AS VEILSTEP'S CHAIN PUTS ITS USER (`UCataclysmMovementSkill::ChainOnce`), AND NOTED ONCE AS AN INSTANT
-	// MOVE, so the movement sampler does not count it as ground walked.
-	const FVector SelfWas = Self->GetActorLocation();
-	UCataclysmMovement::PlaceBehind(Self, Next);
-	UCataclysmMovement::NoteRelocatedInstantly(Self, SelfWas);
-	MovedBehindLastSwing = Next;
-	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' landed from behind and moved its user behind '%s'."), *SkillName,
-		   *Next->GetName());
-	return true;
+	// BEHIND THE NEAREST ONE THE USER MAY GO TO. The player pressed an attack and not a move, so an enemy the user cannot
+	// see is passed over for the next nearest, and so is a place in a chasm or out of a 1 On 1 arena; with none the user
+	// stays (ruled by the coordinating session on 2026-12-21). The move is noted there, once, as an instant one, so the
+	// movement sampler does not count it as ground walked.
+	for (AActor* Next : Others)
+	{
+		if (UCataclysmMovement::PlaceBehindInSight(Self, Next))
+		{
+			MovedBehindLastSwing = Next;
+			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' landed from behind and moved its user behind '%s'."), *SkillName,
+				   *Next->GetName());
+			return true;
+		}
+	}
+	return false;
 }
 
 const TCHAR* UCataclysmStrikeSkill::StrikeFinalHitReachesStruckMetresStat =
@@ -1423,11 +1423,12 @@ void UCataclysmStrikeSkill::PullTheUserToTheFarthestOf(const TArray<AActor*>& La
 	}
 
 	// ALONG THE GROUND TO `PulledShortOfCm` SHORT OF IT, through enemy bodies and stopped by a wall, as a player's Leap
-	// or Blink is (ruled 2026-12-14).
+	// or Blink is (ruled 2026-12-14). AND NEVER ENDING IN A CHASM: the player pressed an attack and not a move, so it ends
+	// at the last point that is not over one (ruled by the coordinating session on 2026-12-21).
 	FVector Toward = Farthest->GetActorLocation() - Here;
 	Toward.Z = 0.0f;
 	const FVector Delta = Toward.GetSafeNormal() * static_cast<float>(FarthestCm - PulledShortOfCm);
-	UCataclysmMovement::BlinkThroughEnemies(Self, Delta);
+	UCataclysmMovement::BlinkThroughEnemiesAutomatically(Self, Delta);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' pulled its user %.0fcm toward %s."), *SkillName, Delta.Size(),
 		   *GetNameSafe(Farthest));
 }
@@ -1469,7 +1470,8 @@ void UCataclysmStrikeSkill::CarryTheUserTowardTheNearest(float Cm)
 
 	// ALONG THE GROUND, THE STATED DISTANCE OR TO ITS CENTRE IF THAT IS NEARER: through enemy bodies, stopped by a wall,
 	// and put beside a body it would end inside, as Soul Lash's move is. A spin standing on its nearest enemy therefore
-	// stays beside it until that one dies, and then goes on to the next: "the spin travels through the pack".
+	// stays beside it until that one dies, and then goes on to the next: "the spin travels through the pack". AND NEVER
+	// ENDING IN A CHASM, as Soul Lash's move does not (ruled by the coordinating session on 2026-12-21).
 	FVector Toward = Nearest->GetActorLocation() - Here;
 	Toward.Z = 0.0f;
 	const float Step = FMath::Min(Cm, static_cast<float>(Toward.Size()));
@@ -1478,7 +1480,7 @@ void UCataclysmStrikeSkill::CarryTheUserTowardTheNearest(float Cm)
 		return;
 	}
 	const FVector Delta = Toward.GetSafeNormal() * Step;
-	UCataclysmMovement::BlinkThroughEnemies(Self, Delta);
+	UCataclysmMovement::BlinkThroughEnemiesAutomatically(Self, Delta);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' carried its user %.0fcm toward %s."), *SkillName, Step,
 		   *GetNameSafe(Nearest));
 }
@@ -10104,7 +10106,7 @@ void UCataclysmMovementSkill::PassThroughEnemies(bool bThrough)
 
 void UCataclysmMovementSkill::StepOutOfEnemies(const FVector& LineStart)
 {
-	// THE ONE STEP OUT, shared with Thousand Cuts' move (`UCataclysmMovement::StepOutOfEnemies`).
+	// THE ONE STEP OUT, shared with the library's own moves (`UCataclysmMovement::StepOutOfEnemies`).
 	AActor* Mover = Avatar();
 	if (Mover && UCataclysmMovement::StepOutOfEnemies(Mover, LineStart))
 	{
@@ -11299,8 +11301,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 	else if (SteppedBehind)
 	{
-		// SHADOW STEP'S ARRIVAL: put behind the creature, unswept, as Thousand Cuts puts the wearer beside one, since a
-		// sweep would stop against the creature it is going round.
+		// SHADOW STEP'S ARRIVAL: put behind the creature, unswept, since a sweep would stop against the creature it is
+		// going round.
 		UCataclysmMovement::PlaceBehind(Self, SteppedBehind);
 	}
 	else
@@ -11752,21 +11754,14 @@ void UCataclysmMovementSkill::FlickerOnce()
 	{
 		// AND ONE THE CASTER CAN SEE FROM WHERE IT STANDS, or it is passed over for this arrival (ruled by the
 		// coordinating session, 2026-12-19). An arrival is put behind its creature, not swept, so without this a
-		// flicker would carry the caster through a wall. The check is Shadow Step's (`ShadowStepTarget`): nothing on
+		// flicker would carry the caster through a wall. The check is Shadow Step's (`CanSee`): nothing on
 		// the visibility channel between the two middles, the two bodies left out. Walls and pillars block that
 		// channel; a character does not (`UCataclysmCommand::ThingsCommandedInSightOf` gives the profiles), so an
 		// enemy standing between is no cover. A creature passed over is tried again on a later arrival, from wherever
 		// the caster then stands.
-		if (UWorld* World = GetWorld())
+		if (!UCataclysmMovement::CanSee(Self, Next))
 		{
-			FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmFlickerSight), /*bInTraceComplex=*/false, Self);
-			Query.AddIgnoredActor(Next);
-			FHitResult Blocked;
-			if (World->LineTraceSingleByChannel(Blocked, Self->GetActorLocation(), Next->GetActorLocation(),
-												ECC_Visibility, Query))
-			{
-				return false;
-			}
+			return false;
 		}
 
 		// BEHIND THE CREATURE, PUT THERE RATHER THAN SWEPT TOWARD IT (ruled a bug by the coordinating session,

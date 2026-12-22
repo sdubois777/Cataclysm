@@ -172,7 +172,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEvadeAndFullSteppedTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The real tables: Open Wound's damage-taken action is six rows, one for each point count from 1 to 6 (each from its
+ * The real tables: Gash's damage-taken action is six rows, one for each point count from 1 to 6 (each from its
  * count and below the next), because the wound's seconds, 2 a point, sit in a column that does not grow with points.
  * Each row is named for the count it starts at, so each holds its own keys. At 6 points only the row from 6 is copied,
  * paying 3% a point, 18%; at 4 points only the row from 4, 12%. THE CONTROL: Brim's damage, a stat row at every point,

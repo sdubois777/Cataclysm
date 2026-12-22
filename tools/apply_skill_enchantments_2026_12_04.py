@@ -12,7 +12,7 @@ benefit on the Enchantments sheet and one row on the Enchantment Effects sheet:
   DEM-SW-M-2   Flashpoint      a kill with its burst, not a burn tick, resets its cooldown
   WAR-WHP-S-1  Snare Line      the trap seizes every enemy within its reach, not one
   DEM-SW-H-1   Quench          cuts twice, the second cut at 60% damage
-  WAR-SW-M-1   Lunge           a kill moves you beside the strongest enemy within 10 meters and strikes it; worded to
+  WAR-SW-M-1   Lunge           a kill moves you beside the strongest enemy you can see within 10 meters and strikes it; worded to
                                the code by the coordinating session's ruling B of 2026-12-04, as the pool's "dash on
                                to ... within 8 meters" is not what the action does
 
@@ -111,8 +111,9 @@ SKILL_ENCHANTMENTS = (
     # per cent of weapon damage. 100, the per cent the shipped row on this action carries (Thousand Cuts,
     # `Shadow_capstone_200`).
     SkillEnchantment(
-        "WAR-SW-M-1", "When your Lunge kills, you move beside the strongest enemy within 10 meters (the enemy Deathmark "
-        "marked, if you have Deathmark) and strike it for 100% of weapon damage", 1,
+        # "YOU CAN SEE" SINCE 2026-12-21, written by `apply_sight_sentences_2026_12_21.py`.
+        "WAR-SW-M-1", "When your Lunge kills, you move beside the strongest enemy you can see within 10 meters (the enemy "
+        "Deathmark marked, if you have Deathmark) and strike it for 100% of weapon damage", 1,
         "Item.Weapon.Sword, Element.War, Slot.Movement", "Trigger.OnKill",
         (("Value Low", 100), ("Value High", 100), ("Action", "dash_to_strongest_and_strike"),
          ("Action Event", "kill"))),

@@ -77,6 +77,45 @@ the job asks for it. The pull request of this change quotes its own run.
 
 ---
 
+## 2026-12-21 — "Your Fervour decays twice as fast" and "Your Fervour does not decay out of combat" reach every class that loses Fervour by itself, not the Ravager alone
+
+**SAID FIRST.**
+- **Not built or run in Unreal when this was written.**
+- **Two items a player holds today change.** A Bulwark, a Berserker, a Soul Collector or a Shadow wearing the drawback now
+  loses Fervour twice as fast, and it cost them nothing before. A Ravager wearing the benefit now loses Fervour during a
+  fight, and did not before.
+
+**WHAT WAS WRONG.** The game has three kinds of Fervour decay, each a rate of its own, and both enchantments had a row for
+the first alone.
+
+| Stat | Whose | When it runs |
+|---|---|---|
+| `fervour_decay_per_second` | the Ravager's 5 a second | once no enemy has been near for 3 seconds |
+| `fervour_decay_out_of_combat_per_second` | the Bulwark's 5 and the Berserker's 10 | out of combat |
+| `fervour_kill_decay_per_second` | the Soul Collector's 5 and the Shadow's 10 | from 4 seconds after a kill |
+
+**WHAT THEY DO NOW**, ruled by the coordinating session on 2026-12-21. Each has a row for each rate.
+- **"Decays twice as fast"** is 100% more on each. It does not count twice for a character with two kinds of decay: each rate
+  drains on its own and is doubled once.
+- **"Does not decay out of combat"** removes each, and only out of combat. The Ravager's row had no condition, so it removed
+  that decay during a fight as well, which the sentence does not say. The owner's rule of 2026-12-16 is that a player finds
+  nothing out by testing, so one sentence has one meaning for every class. The second row needs no condition, because that
+  decay runs only out of combat.
+
+**No test pinned the old behaviour of the Ravager's row**, and no game code changed: the game asked for that rate with the
+character's state already, so the row's condition is judged. `CONDITIONED_STATS_WITH_AN_ASKER` in
+`tools/generate_datatables.py` now names the stat, with a probe in `CataclysmStatExemptionTests.cpp`.
+
+**No genre research**, because no formula and no figure is new.
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantment Effects, 1016 rows to 1020), written by
+`tools/apply_fervour_decay_rows_2026_12_21.py`; `game/Data/EnchantmentEffects.csv`.
+**Tests:** `tools/tests/test_apply_fervour_decay_rows.py`: an enchantment naming one rate names every one. In Unreal
+`Cataclysm.Enchantments.TheFervourDecayRowDoublesTheDecayANodeSupplies` and
+`TheNoFervourDecayRowsRemoveEveryDecayOutOfCombatAndNoneInAFight`.
+
+---
+
 ## 2026-12-21 — The code for the Void Staff and Warhammer skills: pulls to a landing point, a pull as a delay begins, blows that drag the neighbours of what they strike, a strike that lands twice, and ground that draws enemies in
 
 **SAID FIRST.**
@@ -300,6 +339,129 @@ is `UCataclysmSkillTemplate::SetAlightAround`, split out of `IgniteAroundConsume
 each with a lane that has no row as its control, and one existing save test extended
 (`APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark`). The five stats are in the lists every stat is registered
 in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Python can see.
+
+---
+
+## 2026-12-21 — The Berserker tree as the owner approved it: critical strikes build a barrier, Iron Will leeches from overkill, an attack at maximum Fervour is always critical, Unstoppable counts the next attacks as at maximum Fervour, Eternal Hunger leaves leech as the only recovery of life, and three unused mechanisms go
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal when this was written.** The Unreal tests are written and none has been compiled.
+- **The design workbook holds the edit's rows**, written by `tools/reapply_berserker_tree_edit_workbook.py`: the Passive
+  Effects sheet goes from 1155 rows to 1156.
+- **Nobody has played it.**
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, on `.claude/windows/berserker_proposal_2026-12-21.md` and
+`Berserker_Class_Tree_Proposed.json`: "Yes, recommended", which accepts every change and the recommended answer to each
+of its eight questions.
+1. The Berserker's core count is maximum Fervour. Whether the Bulwark should name one is left open.
+2. Titan and Thrill of the Hunt stay as they are.
+3. Crimson Pact stays at twice the leech, even for a character whose every blow is a critical strike.
+4. Eternal Hunger makes no exception for Undying, and its sentence names what stops restoring life.
+5. The two names that repeated another node's are changed: the dual-wield Open Wound is Gash, and the dual-wield
+   Hair-Trigger is Quickened Edge. Their node ids stay, so no saved character loses points.
+6. Thick Skin's barrier and Open Wounds' overleech share one barrier with the larger of the two caps.
+7. The split between two-handed and dual-wield nodes stays.
+8. All three shockwaves stay.
+
+The coordinating session ruled that Vital Strikes makes EVERY blow of the attack a critical strike, not only the first.
+
+**WHAT CHANGED, NODE BY NODE.**
+
+| Node | Was | Is | Rows |
+|---|---|---|---|
+| Weaving (`dw_003`) | "each stack you gain costs 3 Fervour", charged 3 for each point, 24 at 8 points | 3 whatever the points, as the sentence says | the `class_resource` -3 row gets Min Points 1 |
+| Overwhelming Force (`twoh_008`) | "30% of your attack damage per point" on a node of one point | "30% of your attack damage" | text only |
+| Crimson Tide (`leech_001`) | the heal for Fervour spent stood after "At 5 points:" | it stands before it, because it pays from the first point | text only |
+| Thick Skin (`trunk_011`) | 1% damage reduction for every 4% of maximum Fervour held | each critical strike adds 1% of Maximum HP to a barrier, up to 20%, lost 4 seconds after the last | the action `critical_strike_barrier` 1 on `critical_strike`, Event Value 20, Stack Seconds 4 |
+| Iron Will (`leech_002`) | 1 maximum Fervour for every 2% increased Maximum HP | 20% of the damage a hit deals past an enemy's remaining life is leeched as life; no stun while leeching life | `overkill_leeched_as_life_percent` 20; `immune_to_stun` 1 under `leeching_life` |
+| Vital Strikes (`capstone_25`, 3) | above 50% Fervour, damage taken reduced by the life leech held | an attack at maximum Fervour is always critical, with 1% increased life leech for every 2 maximum Fervour | `every_blow_is_critical` 1, `life_leech` increased 1 scaled by `max_class_resource` step 2, both under `attack_at_full_fervour` |
+| Unstoppable (`capstone_50`, 1) | above 75% Fervour, no slow, root or knock back | after an attack at maximum Fervour, the next attacks count as at maximum Fervour, one for every 25 maximum Fervour | `attacks_counted_at_full_fervour` 1 scaled by `max_class_resource` step 25, under `wielding_two_handed_weapon` |
+| Cut and Run (`capstone_50`, 2) | 5% movement speed for each enemy near, in Frenzy | each kill in Frenzy moves the character to the nearest other enemy it can see within 6 metres of the one killed | the action `move_to_nearest_of_the_slain` 6 on `kill` |
+| Crimson Pact (`capstone_100`, 3) | 10% critical multiplier for every 1% of life leech | only critical strikes leech life, and they leech twice as much | `life_leech` removed under `blow_was_not_critical`, more 100 under `blow_was_critical` |
+| Eternal Hunger (`capstone_200`, 3) | overleech to 100% above Maximum HP, 50% increased leech | life leech doubled and applied instantly; nothing else restores life | `life_leech` more 100, `leech_payout_rate` 1100, `health_recovered_only_from_leech` 1 |
+
+**REMOVED, BY THE OWNER'S RULE OF 2026-12-20 THAT A MECHANISM WITH NO ROW GOES IN THE SAME CHANGE.** The scale
+`class_resource_held_percent` (Thick Skin's only row), the scale `increased_max_health` (Iron Will's) and the stat
+`pin_suppressed` (Unstoppable's), each with its generator name and its tests.
+
+**ONE CLAIM OF THE PROPOSAL WAS WRONG.** Its section 4 counts "no recovery except leech" as code to write. The game had
+it already: the flag `health_recovered_only_from_leech`, a drawback of 2026-12-18, asked in
+`UCataclysmRegeneration::TopUp`. Eternal Hunger uses that flag, so it stops what the drawback stops.
+
+**THREE POINTS SETTLED BEFORE THE CODE.** Each was the building session's recommendation, and the coordinating session
+accepted all three on 2026-12-21.
+- **Potions restore nothing under Eternal Hunger**, by the owner's ruling of 2026-12-18 on that same flag. Undying still
+  leaves 1 health and restores nothing after it. A revival still works. The sentence names potions, regeneration,
+  healing, life on kill, Undying, Crimson Tide and Feast.
+- **One barrier, kept while either node keeps it.** For 4 seconds after a critical strike nothing is lost. After that a
+  character with Thick Skin alone loses all of it, and one with Open Wounds as well loses 1% of Maximum HP a second
+  while not leeching. The cap is 20% with Thick Skin alone, 30% with Open Wounds alone and 30% with both. Thick Skin's
+  sentence says so. What stands above the cap is lost at the next step of time, so Open Wounds taken off at 30% leaves
+  20%, and both taken off leave none (the coordinating session asked for that case).
+- **Counted attacks cannot run without end.** Only an attack begun with the pool really full grants them, and it SETS
+  their number: 4 at 100 maximum Fervour, 8 at 200. An attack that strikes nobody neither grants nor uses one, and an
+  attack made after putting the two-handed weapon away ends them. The sentence says a counted attack adds no more.
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** The coordinating session accepted each on 2026-12-21.
+- **Iron Will's payment is life leech**, so what multiplies the character's life leech multiplies it: Eternal Hunger
+  doubles it, and Crimson Pact pays it, twice, only for a critical strike. The flat leech rows do not add to it. It
+  answers hits, not damage over time or aura pulses.
+- **"Leeching life" is a leech payment of life in the last second**, the reading ruled on 2026-11-25 for Open Wounds.
+- **Vital Strikes raises the critical chance to its ceiling, as a held "next hit is critical" charge does**, so a cap on
+  critical chance still limits it. It adds no chance past 100%, so Hair Trigger gains no multiplier from it, and it
+  leaves a held charge for a blow that needs one. The shockwaves of the attack are blows of it.
+- **Cut and Run moves on every kill in Frenzy**, damage over time's included, with no wait between moves. It moves and
+  does not strike. **It takes the Shadow's two checks**, ruled by the coordinating session: the enemy must be in sight
+  from where the character stands, and there must be room beside it. One that fails is passed over for the next nearest,
+  and with none the character stays. The sentence says "you can see", as Shadow Step's does. The sight check is now one
+  function, `UCataclysmMovement::CanSee`, used by Shadow Step, the flicker and Cut and Run.
+- **Cut and Run never ends in a chasm and never leaves a 1 On 1 arena**, ruled by the coordinating session on 2026-12-21,
+  because it moves the player without asking and Shadow Step is a button. It rests on the owner's words of 2026-10-08 on
+  Those in the Dark: "The point is that players who just spam their movement button to blaze through the floor are more
+  likely to fall in". An enemy is passed over when the place beside it lies in the ring of a chasm a player can fall into,
+  and when it stands outside an arena the player is inside. The next nearest is tried, and with none the player stays.
+  One function answers for every such move, `UCataclysmMovement::AutomaticMoveMayEndAt`.
+- **THE SAME RULE FOR EVERY MOVE OF ITS KIND**, ruled by the coordinating session on 2026-12-21, on the owner's standing
+  wish for rules with no exceptions a player has to find by testing: "A move that your own skill, node or item makes by
+  itself never ends in a chasm and never takes you out of a 1 On 1 arena you are inside. Enemies and the floor can still
+  push or pull you into a chasm." **The owner did not rule it and is to be told.** It is in the design document, section
+  XI. **It changes the entry "1 On 1 is ruled" of 2026-12-03**, whose list of moves that cross the ring has "stepping
+  beside a struck creature, and a row's random teleport": both now stay inside. Trading places, the grave swap, Shadow
+  Step, a flicker and a blink are buttons and are unchanged.
+
+  | Move | When a place fails |
+  |---|---|
+  | Thousand Cuts (Shadow, The Final Cut, option 1), and the enchantment "When your Lunge kills, you move beside the strongest enemy you can see within 10 meters" | the enemy is passed over for the next strongest, the marked one first for Lunge; with none the player stays and strikes nobody. Both take the sight and the room check too, as Cut and Run does |
+  | Emberpierce from behind (DEM-DAG-H-2) | the enemy is passed over for the next nearest other one within 6 metres; with none the player stays. It takes the sight and the room check too. The stab is unchanged |
+  | "Teleport to a random location within 4 meters when hit" | another point is drawn, 8 draws in all; with none the player stays, and the row's wait does not begin, as before |
+  | Phylactery | the next of its eight directions is tried, then its nearest reachable points; with none the player is revived where they fell. The revival is never refused |
+  | Soul Lash's drag to the farthest enemy it struck (DTH-WHP-H-2), and the step of each of Pyroclasm's turns toward the nearest (DEM-GAX-U-5) | the move "ends at the last point that is not over the chasm, as it does at a wall" (the ruling's words). The arena's ring already stopped both, because they sweep |
+
+  **The three that take the sight check say so.** "You can see" is added to the sentences of Thousand Cuts and of the Lunge
+  enchantment, ruled by the coordinating session, and to Emberpierce's, which the building session added for the same reason.
+
+  **Only where a move ends is asked**, a judgement of the building session on the word "ends": a drag or a step that passes
+  over a chasm and ends past it is as it was.
+
+  `MarkedOrStrongestNear`, which only the Lunge enchantment used, is gone: `MoveBesideTheStrongestNear` chooses and moves.
+- **Leech paid by retaliation counts as leech from a blow that was not critical**, so Crimson Pact removes it.
+- **The energy shield bar says "barrier"** in place of "overleech" for a character with Thick Skin.
+
+**RESEARCH.** Every quote was fetched again on 2026-12-21 before this entry was written.
+
+| Node | Source | Settled by it | Judgement |
+|---|---|---|---|
+| Thick Skin | None does exactly this. The nearest: Path of Exile's Slayer, Brutal Fervour, "Life Leech effects are not removed when Unreserved Life is Filled" (poedb.tw/us/Slayer) | nothing beyond leech continuing past full life | critical strikes filling the barrier; 1%, 20% and 4 seconds |
+| Iron Will | Path of Exile's Slayer, Endless Hunger: "20% of Overkill Damage is Leeched as Life", "Cannot be Stunned while Leeching" (poedb.tw/us/Slayer) | both parts and the 20% | hits only; what counts as leeching |
+| Vital Strikes | Diablo III Barbarian, Berserker Rage: "You deal 25% additional damage while near maximum Fury." (us.diablo3.blizzard.com/en-us/class/barbarian/passive/) | a reward for acting at a full resource | a certain critical strike, and leech scaled by maximum Fervour |
+| Unstoppable | No source found | nothing | all of it, with one attack for every 25 maximum Fervour |
+| Cut and Run | Path of Exile's Slayer, Headsman: 10% increased movement speed for 20 seconds on a kill (poedb.tw/us/Slayer) | movement as the reward for a kill | a move to the next enemy, and 6 metres |
+| Crimson Pact | Path of Exile's Perfect Agony: "Non-Critical Strikes cannot inflict Ailments" (poedb.tw/us/Perfect_Agony) | an effect kept for critical strikes alone | leech as that effect, and twice as much |
+| Eternal Hunger | Path of Exile's Vaal Pact: "Cannot Recover Life other than from Leech", with instant leech from melee damage (poedb.tw/us/Vaal_Pact) | instant leech, and no other recovery | the doubling, and every leech rather than melee leech |
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. A minion's own leech under Conduit is neither
+removed nor doubled by Crimson Pact. A critical strike raised while another event is being answered adds nothing to the
+barrier, because the engine drops an event raised inside another's handling.
 
 ---
 
@@ -24038,7 +24200,9 @@ the nearest player comes within 6 m; its radius is 8 m; it forms once per carrie
 4. **The edge.** Walking stops at it, and so does every movement skill that travels or sweeps: a leap, a charge
    (including one that passes through enemies), a blink and a return to a mark. A move that places the player without
    checking the path crosses it: trading places with one's own minion, the grave swap, stepping behind a creature,
-   stepping beside a struck creature, and a row's random teleport. The edge stops every creature both ways: the
+   stepping beside a struck creature, and a row's random teleport. (**Changed 2026-12-21:** a move the player did not
+   press a button for never takes them out, so the last two no longer cross it. That day's entry on the Berserker tree
+   names every such move.) The edge stops every creature both ways: the
    carrier stays in, the player's minions inside stay inside, minions and the carrier's allies outside stay outside,
    and a minion summoned while the player is inside appears beside the player, inside (Summon Imp, which raises its
    imp at the summoner, is tested; a summon that raises at a point it is aimed at was not checked against the ring).
@@ -24134,7 +24298,7 @@ else one is spawned after the ring stands, so a test of the edge is never also a
 | 10 | `AReturnToAMarkOutsideStopsAtTheEdge` | a mark left 12 m east before the arena; the return from 5 m stops within 8 m, past 6.5 m |
 | 11 | `TradingPlacesWithAMinionOutsideCrossesTheEdgeAndEndsTheArena` | the player outside; the next step ends it and takes the ring away; the carrier keeps what it ate |
 | 12 | `SteppingBehindACreatureOutsideCrossesTheEdge` | put behind a creature 12 m east by `UCataclysmMovement::PlaceBehind`, Shadow Step's arrival, the player is outside and the arena ends |
-| 13 | `ARandomTeleportCanCrossTheEdge` | `TeleportTheWearerRandomly(6)` pinned east at its whole reach puts the player outside; the arena ends |
+| 13 | `ARandomTeleportCanCrossTheEdge`; since 2026-12-21 `ARandomTeleportNeverCrossesTheEdge` | `TeleportTheWearerRandomly(6)` pinned east at its whole reach puts the player outside; the arena ends. Since 2026-12-21 the player stays, or goes to the next point drawn that is inside, and the arena stands |
 | 14 | `TheCarriersDeathEndsTheArenaAndRemovesTheRing` | the ring taken away at the death, before any step |
 | 15 | `ThePlayersDeathEndsTheArena` | the next step ends it and takes the ring away (addition d) |
 | 16 | `AProjectileCrossesTheEdge` | a projectile from inside strikes a creature 12 m east |

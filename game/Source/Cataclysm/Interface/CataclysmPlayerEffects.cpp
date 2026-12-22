@@ -319,6 +319,15 @@ TArray<FCataclysmPlayerEffect> UCataclysmPlayerEffects::EntriesFor(const AActor*
 			Held.SecondsLeft = BloodPriceHolder->BloodPriceSecondsLeft();
 			Buffs.Add(Held);
 		}
+		// AND HOW MANY OF THE NEXT ATTACKS COUNT AS AT MAXIMUM FERVOUR: Unstoppable, the owner's Berserker tree edit of
+		// 2026-12-21. No seconds, since they wait for the attacks.
+		if (const int32 Counted = BloodPriceHolder->AttacksCountedAtFullFervourLeft(); Counted > 0)
+		{
+			FCataclysmPlayerEffect Unstoppable;
+			Unstoppable.Name = TEXT("Unstoppable");
+			Unstoppable.Stacks = Counted;
+			Buffs.Add(Unstoppable);
+		}
 		// AND THIN AIR WHILE THE PLAYER MOVES HOLDING IT (the Saboteur's Thin Air, 2026-11-25, as the rework of 2026-12-02
 		// made it): no seconds, since it lasts while the player moves.
 		if (BloodPriceHolder->ThinAirHidesBeyondMetres() > 0.0f)

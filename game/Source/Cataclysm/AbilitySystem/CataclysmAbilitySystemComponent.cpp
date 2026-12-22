@@ -1950,6 +1950,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	// AND WHETHER THIS CHARACTER IS HELD BY CROWD CONTROL NOW, for `while_crowd_controlled` (Dead Weight, R27). The War
 	// trees' slice E1 (2026-11-27). The one reading every "is held" question uses.
 	State.bSelfCrowdControlled = UCataclysmSkillEffects::IsCrowdControlled(GetAvatarActor());
+	// AND WHETHER IT IS LEECHING LIFE, for `leeching_life` (Iron Will, the Berserker tree edit of 2026-12-21).
+	State.bLeechingLife = IsLeechingLife();
 	// AND WHETHER THE HIT TAKEN IN HAND WAS BLOCKED, for `hit_taken_was_unblocked` (the War trees' engine slice E2).
 	State.HitTakenBlocked = HitTakenBlockedNow;
 
@@ -1969,18 +1971,6 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 		}
 	}
 
-	// AND THE INCREASED MAXIMUM HEALTH, only when some row asks (`bSomeRowAsksIncreasedMaximumHealth`), for
-	// `increased_max_health` (Iron Will). The War trees' slice E1 (2026-11-27). The line's unconditional rows, evaluated
-	// with an empty state, so this can never ask for itself; no line is nought.
-	if (bSomeRowAsksIncreasedMaximumHealth)
-	{
-		const FCataclysmStatInputs* Health = StatInputs.Find(FName(TEXT("max_health")));
-		State.IncreasedMaximumHealthPercent = Health
-			? FMath::Max(0.0f, UCataclysmStatPipeline::Evaluate(Health->Base, Health->Modifiers,
-																FGameplayTagContainer(), FCataclysmStatConditions())
-								   .SumOfIncreases)
-			: 0.0f;
-	}
 	// AND THE MAXIMUM HEALTH FROM OTHER SOURCES, only when some row asks, for `max_health_from_other_sources` (Colossus,
 	// R3). The War trees' slice E3 (2026-11-27). The line evaluated with an empty state, so no scaled row -- this scale's
 	// own included -- is in it.
@@ -4215,9 +4205,12 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// until damage removes it. A judgement by the writing session that a respawn
 	// empties it: it is temporary, and this function removes what is temporary.
 	TemporaryAbsorb = 0.0f;
-	// AND ETERNAL HUNGER'S PART OF IT, with it (V3a, 2026-11-25).
+	// AND THE BARRIER, WHICH IS PART OF IT, with it (V3a, 2026-11-25), and what kept it.
 	LeechAbsorb = 0.0f;
 	LastLeechHealedAtSeconds = -1.0f;
+	LastCriticalStrikeBarrierAtSeconds = -1.0f;
+	// AND THE ATTACKS UNSTOPPABLE STILL COUNTED, earned in the life that ended (the Berserker tree edit, 2026-12-21).
+	AttacksCountedAtFullFervour = 0;
 	// AND TRAIL OF WIRE'S LAST TRAP, ruled 2026-11-25: the record clears at death (V4a).
 	LastSkillTrapSlotPlaced = ECataclysmAbilitySlot::None;
 
@@ -5953,7 +5946,6 @@ void UCataclysmAbilitySystemComponent::RemoveOwnStacksOf(const FString& Node)
 
 void UCataclysmAbilitySystemComponent::NoteWhatTheRowsAsk()
 {
-	bSomeRowAsksIncreasedMaximumHealth = false;
 	bSomeRowAsksMaximumHealthFromOtherSources = false;
 	bSomeRowAsksEvasionBeforeRemoval = false;
 	bSomeRowAsksTrapKindsActive = false;
@@ -5962,7 +5954,6 @@ void UCataclysmAbilitySystemComponent::NoteWhatTheRowsAsk()
 	{
 		for (const FCataclysmStatModifier& Row : Line.Value.Modifiers)
 		{
-			bSomeRowAsksIncreasedMaximumHealth |= Row.Scale == ECataclysmStatScale::PerPercentOfIncreasedMaximumHealth;
 			bSomeRowAsksMaximumHealthFromOtherSources |=
 				Row.Scale == ECataclysmStatScale::PerPointOfMaximumHealthFromOtherSources;
 			bSomeRowAsksEvasionBeforeRemoval |= Row.Scale == ECataclysmStatScale::PerPercentOfEvasionBeforeRemoval;
@@ -7718,6 +7709,11 @@ const TCHAR* UCataclysmAbilitySystemComponent::StrikeNearestNearAction = TEXT("s
 const TCHAR* UCataclysmAbilitySystemComponent::DashToStrongestAndStrikeAction = TEXT("dash_to_strongest_and_strike");
 const TCHAR* UCataclysmAbilitySystemComponent::DashToStrongestStrikeIfMarkedAction =
 	TEXT("dash_to_strongest_strike_if_marked");
+const TCHAR* UCataclysmAbilitySystemComponent::MoveToNearestOfTheSlainAction = TEXT("move_to_nearest_of_the_slain");
+const TCHAR* UCataclysmAbilitySystemComponent::CriticalStrikeBarrierAction = TEXT("critical_strike_barrier");
+const TCHAR* UCataclysmAbilitySystemComponent::AttacksCountedAtFullFervourStat =
+	TEXT("attacks_counted_at_full_fervour");
+const TCHAR* UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat = TEXT("every_blow_is_critical");
 const TCHAR* UCataclysmAbilitySystemComponent::CritIncreasesToAilmentsStat =
 	TEXT("crit_multiplier_increases_to_poison_and_bleed_percent");
 const TCHAR* UCataclysmAbilitySystemComponent::InterposeChanceStat = TEXT("interpose_chance");
@@ -7733,25 +7729,27 @@ float UCataclysmAbilitySystemComponent::LethalDoseLentBy(const UCataclysmAbility
 		: 0.0f;
 }
 
-AActor* UCataclysmAbilitySystemComponent::MarkedOrStrongestNear(float RadiusCm) const
+AActor* UCataclysmAbilitySystemComponent::MoveBesideTheStrongestNear(AActor* Self, const AActor* Slain,
+																	 bool bOwnMarkFirst)
 {
-	const AActor* Self = GetAvatarActor();
-	if (!Self)
+	TArray<AActor*> Choices =
+		UCataclysmDebuffs::EnemiesNearStrongestFirst(Self, Self, StrongestNearReachCm, {Slain});
+	if (bOwnMarkFirst)
 	{
-		return nullptr;
-	}
-	// THE WEARER'S OWN MARK FIRST, as Blade Echo's and Thousand Cuts' sentences say "(the enemy Deathmark marked, if
-	// you have Deathmark)", while it lives and is that near.
-	for (const TWeakObjectPtr<AActor>& Mark : ShadowMarks)
-	{
-		AActor* Marked = Mark.Get();
-		if (Marked && !UCataclysmSkillEffects::IsDead(Marked)
-			&& FVector::Dist(Self->GetActorLocation(), Marked->GetActorLocation()) <= RadiusCm)
+		// AND AMONG THE MARKED, AND AMONG THE REST, STILL THE STRONGEST FIRST.
+		Choices.StableSort([this](const AActor& A, const AActor& B)
 		{
-			return Marked;
+			return HoldsShadowMarkOn(&A) && !HoldsShadowMarkOn(&B);
+		});
+	}
+	for (AActor* Choice : Choices)
+	{
+		if (UCataclysmMovement::PlaceBesideInSight(Self, Choice))
+		{
+			return Choice;
 		}
 	}
-	return UCataclysmDebuffs::StrongestEnemyNear(Self, Self, RadiusCm);
+	return nullptr;
 }
 const TCHAR* UCataclysmAbilitySystemComponent::ExecuteTargetAction = TEXT("execute_target");
 const TCHAR* UCataclysmAbilitySystemComponent::TemporaryAbsorbAction = TEXT("temporary_absorb");
@@ -9304,8 +9302,8 @@ void UCataclysmAbilitySystemComponent::NoteOverheal(float Overheal)
 void UCataclysmAbilitySystemComponent::SpendTemporaryAbsorb(float Taken)
 {
 	TemporaryAbsorb = FMath::Max(0.0f, TemporaryAbsorb - FMath::Max(0.0f, Taken));
-	// AND ETERNAL HUNGER'S PART IS CUT TO WHAT REMAINS, ruled 2026-11-25 ("its own count cut by damage"): damage takes
-	// the absorb as one pool, and the part can never be more than the whole.
+	// AND THE BARRIER IS CUT TO WHAT REMAINS, ruled 2026-11-25 ("its own count cut by damage"): damage takes the absorb
+	// as one pool, and the part can never be more than the whole.
 	LeechAbsorb = FMath::Min(LeechAbsorb, TemporaryAbsorb);
 }
 
@@ -9350,17 +9348,16 @@ void UCataclysmAbilitySystemComponent::NoteLeechHealed(float Overheal)
 	{
 		return;
 	}
-	// THE LARGEST ROW AND NOT THEIR SUM, R14 (the War trees' engine slice E3, 2026-11-27): Open Wounds and Eternal Hunger
-	// together allow 100% above maximum, not 130%.
-	const float CapPercent = LargestOfItsRows(FName(LeechOverhealAbsorbCapStat));
+	// ONLY A CHARACTER HOLDING OPEN WOUNDS' ROW OVERFLOWS INTO THE BARRIER. Thick Skin's row lets critical strikes fill
+	// it and says nothing of leech.
 	const FGameplayAttribute MaxHealthAttribute = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
-	if (CapPercent <= 0.0f || !HasAttributeSetForAttribute(MaxHealthAttribute))
+	if (LargestOfItsRows(FName(LeechOverhealAbsorbCapStat)) <= 0.0f || !HasAttributeSetForAttribute(MaxHealthAttribute))
 	{
 		return;
 	}
-	// ETERNAL HUNGER'S PART HAS ITS OWN CAP, "up to 100% above your Maximum HP", of the whole maximum. ADDED TO THE
-	// ONE ABSORB, which damage takes first, and counted in the part so the decay can find it.
-	const float Cap = GetNumericAttribute(MaxHealthAttribute) * CapPercent / 100.0f;
+	// ADDED TO THE ONE ABSORB, which damage takes first, and counted in the barrier so the decay can find it. THE CAP IS
+	// THE LARGER OF THE TWO SOURCES', of the whole maximum.
+	const float Cap = GetNumericAttribute(MaxHealthAttribute) * BarrierCapPercent() / 100.0f;
 	const float Added = FMath::Min(Overheal, FMath::Max(0.0f, Cap - LeechAbsorb));
 	if (Added > 0.0f)
 	{
@@ -9369,28 +9366,138 @@ void UCataclysmAbilitySystemComponent::NoteLeechHealed(float Overheal)
 	}
 }
 
-void UCataclysmAbilitySystemComponent::DecayLeechAbsorb(float Seconds)
+namespace CataclysmBarrier
 {
-	const UWorld* World = GetWorld();
-	if (LeechAbsorb <= 0.0f || Seconds <= 0.0f || !World)
+	/** The Thick Skin row among `Actions` with the largest cap, or null when none is held. */
+	const FCataclysmPoolAction* CriticalStrikeRowOf(const TArray<FCataclysmPoolAction>& Actions)
+	{
+		const FCataclysmPoolAction* Largest = nullptr;
+		for (const FCataclysmPoolAction& Action : Actions)
+		{
+			if (Action.bCriticalStrikeBarrier && (!Largest || Action.EventValue > Largest->EventValue))
+			{
+				Largest = &Action;
+			}
+		}
+		return Largest;
+	}
+}
+
+float UCataclysmAbilitySystemComponent::BarrierCapPercent() const
+{
+	// THE LARGER OF THE TWO, NEVER THEIR SUM: the owner's answer of 2026-12-21. Each source's own largest row, as R14
+	// ruled for the leech rows on 2026-11-27.
+	const FCataclysmPoolAction* const CriticalRow = CataclysmBarrier::CriticalStrikeRowOf(PoolActions);
+	return FMath::Max(LargestOfItsRows(FName(LeechOverhealAbsorbCapStat)), CriticalRow ? CriticalRow->EventValue : 0.0f);
+}
+
+float UCataclysmAbilitySystemComponent::CriticalStrikeBarrierSeconds() const
+{
+	const FCataclysmPoolAction* const CriticalRow = CataclysmBarrier::CriticalStrikeRowOf(PoolActions);
+	return CriticalRow ? CriticalRow->StackSeconds : 0.0f;
+}
+
+void UCataclysmAbilitySystemComponent::AddCriticalStrikeBarrier(const FCataclysmPoolAction& Row)
+{
+	const FGameplayAttribute MaxHealthAttribute = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
+	if (!HasAttributeSetForAttribute(MaxHealthAttribute))
 	{
 		return;
 	}
-	// "WHILE YOU ARE NOT LEECHING": no leech payment in the last second, ruled 2026-11-25.
-	if (LastLeechHealedAtSeconds >= 0.0f && World->GetTimeSeconds() - LastLeechHealedAtSeconds < 1.0f)
+	// THE TIME FIRST, AT THE CAP TOO: "The barrier is lost 4 seconds after your last critical strike", full or not.
+	if (const UWorld* World = GetWorld())
+	{
+		LastCriticalStrikeBarrierAtSeconds = World->GetTimeSeconds();
+	}
+	const float MaximumHealth = GetNumericAttribute(MaxHealthAttribute);
+	const float Added = FMath::Min(MaximumHealth * Row.Percent / 100.0f,
+								   FMath::Max(0.0f, MaximumHealth * BarrierCapPercent() / 100.0f - LeechAbsorb));
+	if (Added > 0.0f)
+	{
+		LeechAbsorb += Added;
+		TemporaryAbsorb += Added;
+	}
+}
+
+bool UCataclysmAbilitySystemComponent::IsLeechingLife() const
+{
+	const UWorld* World = GetWorld();
+	return World && LastLeechHealedAtSeconds >= 0.0f && World->GetTimeSeconds() - LastLeechHealedAtSeconds < 1.0f;
+}
+
+void UCataclysmAbilitySystemComponent::GrantAttacksCountedAtFullFervour(const FGameplayTagContainer& SkillTags)
+{
+	// SET, NEVER ADDED TO, and whole attacks only: "one for every 25 maximum Fervour you have". Nought for a character
+	// without the row, and for one whose attack its condition does not hold for, which ends any it had left as
+	// `TakeAttackCountedAtFullFervour` does.
+	AttacksCountedAtFullFervour = FMath::Max(
+		0, FMath::FloorToInt32(StatForSkill(FName(AttacksCountedAtFullFervourStat), SkillTags, 0.0f) + KINDA_SMALL_NUMBER));
+}
+
+bool UCataclysmAbilitySystemComponent::TakeAttackCountedAtFullFervour(const FGameplayTagContainer& SkillTags)
+{
+	if (AttacksCountedAtFullFervourLeft(SkillTags) <= 0)
+	{
+		AttacksCountedAtFullFervour = 0;
+		return false;
+	}
+	--AttacksCountedAtFullFervour;
+	return true;
+}
+
+int32 UCataclysmAbilitySystemComponent::AttacksCountedAtFullFervourLeft(const FGameplayTagContainer& SkillTags) const
+{
+	return AttacksCountedAtFullFervour > 0
+			&& StatForSkill(FName(AttacksCountedAtFullFervourStat), SkillTags, 0.0f) > 0.0f
+		? AttacksCountedAtFullFervour
+		: 0;
+}
+
+void UCataclysmAbilitySystemComponent::DecayLeechAbsorb(float Seconds)
+{
+	const UWorld* World = GetWorld();
+	const FGameplayAttribute MaxHealthAttribute = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
+	if (LeechAbsorb <= 0.0f || Seconds <= 0.0f || !World || !HasAttributeSetForAttribute(MaxHealthAttribute))
+	{
+		return;
+	}
+	// NEVER MORE THAN IT MAY HOLD NOW, first of all: Open Wounds taken off leaves Thick Skin's 20%, and both taken off
+	// leave nothing. The coordinating session's ruling of 2026-12-21.
+	const float MaximumHealth = GetNumericAttribute(MaxHealthAttribute);
+	const float OverTheCap = LeechAbsorb - MaximumHealth * BarrierCapPercent() / 100.0f;
+	if (OverTheCap > 0.0f)
+	{
+		LeechAbsorb -= OverTheCap;
+		TemporaryAbsorb = FMath::Max(0.0f, TemporaryAbsorb - OverTheCap);
+	}
+	// THICK SKIN KEEPS ALL OF IT FOR ITS SECONDS AFTER A CRITICAL STRIKE, whichever source put it there: one barrier (the
+	// owner's answer of 2026-12-21).
+	const float KeptSeconds = CriticalStrikeBarrierSeconds();
+	if (KeptSeconds > 0.0f && LastCriticalStrikeBarrierAtSeconds >= 0.0f
+		&& World->GetTimeSeconds() - LastCriticalStrikeBarrierAtSeconds < KeptSeconds)
+	{
+		return;
+	}
+	// AND WITH NO ROW LETTING LEECH FILL IT, NOTHING ELSE KEEPS IT: all of it is lost at once. Thick Skin's own sentence.
+	if (LargestOfItsRows(FName(LeechOverhealAbsorbCapStat)) <= 0.0f)
+	{
+		TemporaryAbsorb = FMath::Max(0.0f, TemporaryAbsorb - LeechAbsorb);
+		LeechAbsorb = 0.0f;
+		return;
+	}
+	// "WHEN YOU ARE NOT LEECHING", ruled 2026-11-25.
+	if (IsLeechingLife())
 	{
 		return;
 	}
 	// THE LARGEST ROW, as the ceiling above is: two 1%-a-second decays are 1% a second (the War trees' engine slice E3).
 	const float PercentPerSecond = LargestOfItsRows(FName(LeechOverhealAbsorbDecayStat));
-	const FGameplayAttribute MaxHealthAttribute = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
-	if (PercentPerSecond <= 0.0f || !HasAttributeSetForAttribute(MaxHealthAttribute))
+	if (PercentPerSecond <= 0.0f)
 	{
 		return;
 	}
-	// ONLY ETERNAL HUNGER'S PART, AND THE WHOLE ABSORB BY THE SAME AMOUNT, so another source's shield keeps what it held.
-	const float Lost = FMath::Min(LeechAbsorb,
-								  GetNumericAttribute(MaxHealthAttribute) * PercentPerSecond / 100.0f * Seconds);
+	// ONLY THE BARRIER, AND THE WHOLE ABSORB BY THE SAME AMOUNT, so another source's shield keeps what it held.
+	const float Lost = FMath::Min(LeechAbsorb, MaximumHealth * PercentPerSecond / 100.0f * Seconds);
 	LeechAbsorb -= Lost;
 	TemporaryAbsorb = FMath::Max(0.0f, TemporaryAbsorb - Lost);
 }
@@ -11073,15 +11180,15 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// Thousand Cuts puts the wearer beside it first. Dealt inside this loop, as the strike below is, so its own
 		// kill acts on none of the wearer's rows and cannot chain. SINCE THE SHADOW TREE'S SLICE S5 (2026-12-20)
 		// neither prefers the wearer's own mark; only the Lunge enchantment's `dash_to_strongest_and_strike` still
-		// does, as its sentence says.
+		// does, as its sentence says. AND SINCE 2026-12-21 THE TWO THAT MOVE THE WEARER GO ONLY WHERE A MOVE THE PLAYER
+		// DID NOT CHOOSE MAY GO (`MoveBesideTheStrongestNear`), the checks Cut and Run makes below.
 		if (Action.bStrikeStrongestNear || Action.bDashToStrongestAndStrike || Action.bStrikeNearestNear
 			|| Action.bDashToStrongestStrikeIfMarked)
 		{
 			AActor* Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
 			const bool bMayAct = bLanded && Self && Action.Percent > 0.0f && !UCataclysmSkillEffects::IsDead(Self);
-			AActor* Struck = !bMayAct ? nullptr
-				: Action.bDashToStrongestAndStrike ? MarkedOrStrongestNear(StrongestNearReachCm)
-				: UCataclysmDebuffs::StrongestEnemyNear(Self, Self, StrongestNearReachCm);
+			AActor* Struck =
+				bMayAct ? UCataclysmDebuffs::StrongestEnemyNear(Self, Self, StrongestNearReachCm) : nullptr;
 			// OR THE NEAREST LIVING ENEMY THAT NEAR, for `strike_nearest_near` (the War trees' engine slice E2,
 			// 2026-11-27). The sphere search answers nearest first; the event's own character, dead on a kill, is passed
 			// over.
@@ -11107,11 +11214,17 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				&& ChancePercentComesUp(Action.ChancePercent, HitOfTheWearer))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
-				NoteTriggerFired(Action);
+				// THE MOVE FIRST, AND THE STRIKE IS FOR THE ONE IT WENT TO. With no enemy it may go to, the wearer stays where
+				// it is and strikes nobody, and no wait begins.
 				if (Action.bDashToStrongestAndStrike || Action.bDashToStrongestStrikeIfMarked)
 				{
-					UCataclysmMovement::PlaceBeside(Self, Struck);
+					Struck = MoveBesideTheStrongestNear(Self, EventTarget, Action.bDashToStrongestAndStrike);
+					if (!Struck)
+					{
+						continue;
+					}
 				}
+				NoteTriggerFired(Action);
 				// THOUSAND CUTS STRIKES ONLY AN ENEMY THE WEARER HAS MARKED, and has moved the wearer either way (J10
 				// (a)).
 				if (Action.bDashToStrongestStrikeIfMarked && !HoldsShadowMarkOn(Struck))
@@ -11142,6 +11255,33 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				if (bCertainBleed)
 				{
 					UCataclysmAilments::ClearChanceSetBy(this);
+				}
+			}
+			continue;
+		}
+		// CUT AND RUN, the owner's Berserker tree edit of 2026-12-21: "each enemy you kill moves you to the nearest other
+		// enemy you can see within 6 metres of it". Measured from the SLAIN enemy, not the wearer, as the sentence says; the
+		// sphere search answers nearest first and the slain is passed over. SEEN FROM WHERE THE WEARER STANDS, and with
+		// room beside it, the Shadow's checks (`PlaceBesideInSight`), so no kill, one by damage over time from another
+		// room included, carries the wearer through a wall or into a pit. NOR INTO A CHASM NOR OUT OF A 1 ON 1 ARENA, which
+		// a move the player pressed a button for may do (`AutomaticMoveMayEndAt`). One that fails is passed over for the
+		// next nearest. It strikes nothing. No wait of its own: "each enemy you kill", so two kills of one attack move the
+		// wearer twice.
+		if (Action.bMoveToNearestOfTheSlain)
+		{
+			AActor* Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
+			if (bLanded && Self && EventTarget && Action.Percent > 0.0f && !UCataclysmSkillEffects::IsDead(Self)
+				&& !StackedThisEvent.Contains(Action.TriggerKey))
+			{
+				StackedThisEvent.Add(Action.TriggerKey);
+				for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(
+						 GetWorld(), Self, EventTarget->GetActorLocation(), Action.Percent * 100.0f))
+				{
+					if (Near && Near != EventTarget && !UCataclysmSkillEffects::IsDead(Near)
+						&& UCataclysmMovement::PlaceBesideInSight(Self, Near))
+					{
+						break;
+					}
 				}
 			}
 			continue;
@@ -12281,6 +12421,16 @@ static TAutoConsoleVariable<float> CVarTeleportRandomlyShare(
 	TEXT("With Cataclysm.TeleportRandomlyDegrees pinned, the share of the row's metres the wearer is moved, 0 to 1."),
 	ECVF_Default);
 
+/**
+ * With the direction pinned, how far round each draw of `TeleportTheWearerRandomly` after the first is turned from the
+ * one before, in degrees. Nought, the default, draws the pinned point every time, so a pinned point that fails leaves the
+ * character where it stands. A test of a point being drawn again sets it.
+ */
+static TAutoConsoleVariable<float> CVarTeleportRandomlyTurnDegrees(
+	TEXT("Cataclysm.TeleportRandomlyTurnDegrees"), 0.0f,
+	TEXT("With Cataclysm.TeleportRandomlyDegrees pinned, the degrees each later draw is turned from the one before."),
+	ECVF_Default);
+
 bool UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly(float Metres)
 {
 	AActor* Self = GetAvatarActor();
@@ -12305,87 +12455,88 @@ bool UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly(float Metres)
 
 	const FVector From = Self->GetActorLocation();
 	const float ReachCm = Metres * 100.0f;
-	FVector To = From;
-	bool bDrawn = false;
-
 	const float PinnedDegrees = CVarTeleportRandomlyDegrees.GetValueOnAnyThread();
-	if (PinnedDegrees >= 0.0f)
+	UNavigationSystemV1* Navigation =
+		PinnedDegrees >= 0.0f ? nullptr : FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+
+	// ONE POINT AT A TIME, AND THE FIRST THAT PASSES EVERY CHECK IS TAKEN. One that fails is thrown away and another is
+	// drawn, a fixed small number of times, and then the character stays. Ruled by the coordinating session on
+	// 2026-12-21; until then only a point past the metres was drawn again.
+	for (int32 Draw = 0; Draw < TeleportRandomlyDraws; ++Draw)
 	{
-		// PINNED FOR A TEST, AND TAKEN AS REACHABLE. Along the ground, at the character's own height.
-		const float Share = FMath::Clamp(CVarTeleportRandomlyShare.GetValueOnAnyThread(), 0.0f, 1.0f);
-		const float Radians = FMath::DegreesToRadians(PinnedDegrees);
-		To = From + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * (ReachCm * Share);
-		bDrawn = true;
-	}
-	else if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World))
-	{
-		// THE NAVIGATION SYSTEM'S ANSWER, as `ACataclysmEnemyController` asks it for a place to roam to: a point on
-		// the navigation mesh that a path exists to from here. NOT A const UWorld*, for the reason given there.
-		for (int32 Draw = 0; Draw < TeleportRandomlyDraws && !bDrawn; ++Draw)
+		FVector Fitted = From;
+		if (PinnedDegrees >= 0.0f)
 		{
+			// PINNED FOR A TEST, AND TAKEN AS REACHABLE. Along the ground, at the character's own height.
+			const float Share = FMath::Clamp(CVarTeleportRandomlyShare.GetValueOnAnyThread(), 0.0f, 1.0f);
+			const float Radians = FMath::DegreesToRadians(
+				PinnedDegrees + CVarTeleportRandomlyTurnDegrees.GetValueOnAnyThread() * static_cast<float>(Draw));
+			Fitted = From + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * (ReachCm * Share);
+		}
+		else
+		{
+			// THE NAVIGATION SYSTEM'S ANSWER, as `ACataclysmEnemyController` asks it for a place to roam to: a point on
+			// the navigation mesh that a path exists to from here. NOT A const UWorld* above, for the reason given there.
+			//
+			// WITH NO NAVIGATION SYSTEM, OR NO POINT IN REACH, THE CHARACTER STAYS PUT. No fallback to an unchecked point:
+			// a point nothing has said is reachable may be behind a wall or off the floor.
 			FNavLocation Reachable;
-			if (!Navigation->GetRandomReachablePointInRadius(From, ReachCm, Reachable))
+			if (!Navigation || !Navigation->GetRandomReachablePointInRadius(From, ReachCm, Reachable))
 			{
-				break;
+				return false;
 			}
 
 			// THE POINT IS ON THE GROUND AND THE CHARACTER'S PLACE IS ITS MIDDLE, so it stands half its own height
 			// above the point. AND NO FURTHER THAN THE ROW'S METRES ALONG THE GROUND: see `TeleportRandomlyDraws`.
-			const FVector Standing =
-				Reachable.Location + FVector(0.0f, 0.0f, Self->GetSimpleCollisionHalfHeight());
-			if (FVector::Dist2D(From, Standing) <= ReachCm)
+			Fitted = Reachable.Location + FVector(0.0f, 0.0f, Self->GetSimpleCollisionHalfHeight());
+			if (FVector::Dist2D(From, Fitted) > ReachCm)
 			{
-				To = Standing;
-				bDrawn = true;
+				continue;
 			}
 		}
+
+		// AND WHERE THE CHARACTER FITS. `FindTeleportSpot` moves the point out of anything that blocks the character's
+		// collision, by the little a point on the navigation mesh can sit inside the floor, and refuses a point it
+		// cannot make fit. A point it had to move past the row's metres is refused here.
+		//
+		// PAST THE METRES BY MORE THAN A HUNDREDTH OF A CENTIMETRE, AND NOT BY LESS. Corrected 2026-10-13. The pinned
+		// point is built from a cosine and a sine held as floats, and the two do not make a vector of length exactly
+		// one: at 90 degrees the cosine is -0.0000000437 and not nought, so a point pinned at the whole of 4 metres
+		// measures 400.0000000000004 centimetres from the character, and at 180 degrees a row of 2 metres measures
+		// 200.0000000000008. Compared with no allowance, both were past the metres and the character stayed put, which
+		// the first compiled run of the tests showed. Over every whole degree the excess is at most 0.00007 centimetres
+		// for the 20 metres the generator allows a row. The allowance is 0.01 centimetres, a tenth of a millimetre.
+		// IT APPLIES TO A POINT THE NAVIGATION SYSTEM GAVE AS WELL, after the fit: such a point may now stand up to a
+		// tenth of a millimetre past the row's metres.
+		//
+		// A POINT WITHIN ONE CENTIMETRE OF WHERE IT STANDS IS NO MOVE.
+		//
+		// AND THE PLAYER DID NOT CHOOSE THIS MOVE, so it never ends in a chasm and never takes them out of a 1 On 1 arena
+		// they are inside.
+		const double ReachAllowanceCm = 0.01;
+		if (!World->FindTeleportSpot(Self, Fitted, Self->GetActorRotation())
+			|| FVector::Dist2D(From, Fitted) > ReachCm + ReachAllowanceCm
+			|| FVector::DistSquared(From, Fitted) <= 1.0f
+			|| !UCataclysmMovement::AutomaticMoveMayEndAt(Self, Fitted))
+		{
+			continue;
+		}
+
+		// UNSWEPT AND UNCHECKED, as the dungeon's own relocations are: the fit was asked above, and a swept move would
+		// stop at whatever stands between the two points, which a teleport does not cross.
+		if (!Self->TeleportTo(Fitted, Self->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true))
+		{
+			return false;
+		}
+
+		// AND IT IS NOT MOVEMENT, and the standing-still clock starts again, as for every instant relocation since
+		// issue #2388 (ruled 2026-10-24; until then this move left that clock alone). See `NoteRelocatedInstantly`.
+		NoteRelocatedInstantly(Self->GetActorLocation() - From);
+		return true;
 	}
 
-	// WITH NO NAVIGATION SYSTEM, OR NO POINT IN REACH, THE CHARACTER STAYS PUT. No fallback to an unchecked point: a
-	// point nothing has said is reachable may be behind a wall or off the floor.
-	if (!bDrawn)
-	{
-		return false;
-	}
-
-	// AND WHERE THE CHARACTER FITS. `FindTeleportSpot` moves the point out of anything that blocks the character's
-	// collision, by the little a point on the navigation mesh can sit inside the floor, and refuses a point it
-	// cannot make fit. A point it had to move past the row's metres is refused here.
-	//
-	// PAST THE METRES BY MORE THAN A HUNDREDTH OF A CENTIMETRE, AND NOT BY LESS. Corrected 2026-10-13. The pinned
-	// point is built from a cosine and a sine held as floats, and the two do not make a vector of length exactly
-	// one: at 90 degrees the cosine is -0.0000000437 and not nought, so a point pinned at the whole of 4 metres
-	// measures 400.0000000000004 centimetres from the character, and at 180 degrees a row of 2 metres measures
-	// 200.0000000000008. Compared with no allowance, both were past the metres and the character stayed put, which
-	// the first compiled run of the tests showed. Over every whole degree the excess is at most 0.00007 centimetres
-	// for the 20 metres the generator allows a row. The allowance is 0.01 centimetres, a tenth of a millimetre.
-	// IT APPLIES TO A POINT THE NAVIGATION SYSTEM GAVE AS WELL, after the fit: such a point may now stand up to a
-	// tenth of a millimetre past the row's metres.
-	const double ReachAllowanceCm = 0.01;
-	FVector Fitted = To;
-	if (!World->FindTeleportSpot(Self, Fitted, Self->GetActorRotation())
-		|| FVector::Dist2D(From, Fitted) > ReachCm + ReachAllowanceCm)
-	{
-		return false;
-	}
-
-	// A POINT WITHIN ONE CENTIMETRE OF WHERE IT STANDS IS NO MOVE, and starts no cooldown.
-	if (FVector::DistSquared(From, Fitted) <= 1.0f)
-	{
-		return false;
-	}
-
-	// UNSWEPT AND UNCHECKED, as the dungeon's own relocations are: the fit was asked above, and a swept move would
-	// stop at whatever stands between the two points, which a teleport does not cross.
-	if (!Self->TeleportTo(Fitted, Self->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true))
-	{
-		return false;
-	}
-
-	// AND IT IS NOT MOVEMENT, and the standing-still clock starts again, as for every instant relocation since
-	// issue #2388 (ruled 2026-10-24; until then this move left that clock alone). See `NoteRelocatedInstantly`.
-	NoteRelocatedInstantly(Self->GetActorLocation() - From);
-	return true;
+	// NO DRAW PASSED, SO THE CHARACTER STAYS PUT.
+	return false;
 }
 
 bool UCataclysmAbilitySystemComponent::PoolActionAllowed(
@@ -13819,6 +13970,16 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 		{
 			UCataclysmRetaliation::PayPulseFor(this, GetAvatarActor(), Action.EventValue, BigHitBlowWorth,
 											   Action.Percent, /*bApplyBleed=*/false);
+		}
+		return;
+	}
+
+	if (Action.bCriticalStrikeBarrier)
+	{
+		// TOUCH OF NOTHING REFUSES IT, as it refuses the absorb below. Issue #1722.
+		if (!RefusedByTouchOfNothing(Action))
+		{
+			AddCriticalStrikeBarrier(Action);
 		}
 		return;
 	}
