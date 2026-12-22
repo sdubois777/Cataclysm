@@ -360,8 +360,10 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
 **Corrected on 2026-12-21, after the coordinating session's readers compared the code with these sentences.** Ashen
 Edge's count left out two kinds of hit it now takes: those of a skill that puts the fire out itself, and a follower's
 under Conduit. Cold Blood took what Death Warrant, Hungering Soul and Danse Macabre pay for a death somebody else dealt,
-which they now pay. That a copy of the hex does not splash, and how a Reaper raised before the row is priced, are how the
-code already worked and were not written here.
+which they now pay. The coordinating session accepted both that day; the owner was not asked. That a copy of the hex does
+not splash, and how a Reaper raised before the row is priced, are how the code already worked and were not written here.
+The same session ruled that both are to change: a copy is to splash too, and a Reaper raised before the row was worn is to
+keep the right share of the reserve. This change does neither.
 
 **The research,** read 2026-12-21.
 
@@ -600,8 +602,9 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
 **Corrected on 2026-12-21, after the coordinating session's readers compared the code with these sentences.**
 Vesselstep's following ground went to the caster when the creature was removed, and did not follow at all when the
 creature had stood within 3 metres of the caster, because the ground at the arrival took its place. Both now do what the
-sentence says. That a gadget casting one of the character's skills deals nothing in the volley is how the code already
-worked and was not written here.
+sentence says; the coordinating session accepted it that day, and the owner was not asked. That a gadget casting one of
+the character's skills deals nothing in the volley is how the code already worked and was not written here. The same
+session ruled that such a gadget is to cast its skill in the volley. This change does not do that.
 
 **The tests,** in `CataclysmFirstSkillEnchantmentTests.cpp` under `Cataclysm.FirstSkillEnchantment.`, one per row, each
 with a lane that has no row as its control. The six stats are in the four lists every stat is registered in:
