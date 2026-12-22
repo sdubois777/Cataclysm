@@ -96,3 +96,23 @@ TArray<ACataclysmNexusSeal*> UCataclysmOffScreenArrow::SealsToPointAt(const ACat
 	return ACataclysmNexusSeal::AllIn(Boss->GetWorld()).FilterByPredicate(
 		[](const ACataclysmNexusSeal* Seal) { return Seal->IsLit(); });
 }
+
+bool UCataclysmOffScreenArrow::LightToPointAt(const ACataclysmDungeonGameMode* Mode, const FVector& From,
+											  FVector& OutLight)
+{
+	if (!Mode || Mode->VoidParasiteStacksHeld() <= 0)
+	{
+		return false;
+	}
+	double Nearest = TNumericLimits<double>::Max();
+	for (const FVector& Light : Mode->LightsOfThisFloor())
+	{
+		const double Away = FVector::DistSquared2D(From, Light);
+		if (Away < Nearest)
+		{
+			Nearest = Away;
+			OutLight = Light;
+		}
+	}
+	return Nearest < TNumericLimits<double>::Max();
+}

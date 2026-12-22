@@ -318,48 +318,74 @@ CATACLYSM_RIFT_DUELIST_TEST(FCataclysmRiftDuelistProfileTest,
 }
 
 /**
- * ITS PLACE ON A FLOOR. A Void dungeon's groups are the Demonic ones with the Hellhound's given to the Rift Duelist, the
- * same sizes, weights and order; and the same plan populated for a dungeon the Void sent and one nobody sent places a
- * creature on the same cell in the same group every time, a Rift Duelist wherever the other holds a Hellhound and every
- * other creature unchanged, the Succubus with it: "and Demonic creatures fill the rest" (the plan of 2026-12-21).
+ * ITS PLACE ON A FLOOR, AND THE VOIDLINGS'. A Void dungeon draws the Demonic groups with the Hellhound's given to the Rift
+ * Duelist, the same sizes, weights and order, and after them a sixth kind: three voidlings, at the weight every other kind
+ * has (steps 5a and 5b of the Void plan, 2026-12-21). On the same twenty floors a dungeon the Void sent holds Rift
+ * Duelists, voidlings and Succubi and no Hellhound, "and Demonic creatures fill the rest"; and no group of voidlings is
+ * larger than three.
  *
- * THE CONTROLS: one group is the Hellhound's, and the floor compared holds a Hellhound and a Succubus.
+ * NOT COMPARED CELL BY CELL, as a Death floor is (`Cataclysm.CreatureCataclysm.`): a sixth kind moves every draw after it.
+ *
+ * THE CONTROLS: one group is the Hellhound's, and the same floors of a dungeon nobody sent hold Hellhounds and Succubi and
+ * neither of the Void's two. Prints "VOID FLOORS".
  */
 CATACLYSM_RIFT_DUELIST_TEST(FCataclysmRiftDuelistVoidFloorTest,
-	"Cataclysm.VoidDungeon.AVoidFloorHasTheRiftDuelistWhereAnotherHasTheHellhoundAndNothingElseDiffers")
+	"Cataclysm.VoidDungeon.AVoidFloorDrawsTheOthersGroupsWithTheRiftDuelistsAndASixthOfThreeVoidlings")
 {
-	const auto VoidsKindFor = [](ECataclysmDungeonCreature Creature)
-	{
-		return Creature == ECataclysmDungeonCreature::Hellhound ? ECataclysmDungeonCreature::RiftDuelist : Creature;
-	};
-
 	const TArray<FCataclysmFloorPopulator::FPackKind>& Demonic = FCataclysmFloorPopulator::PackKinds();
 	const TArray<FCataclysmFloorPopulator::FPackKind>& TheVoids =
 		FCataclysmFloorPopulator::PackKindsFor(ECataclysmType::Void);
-	if (!TestEqual(TEXT("the Void draws from as many kinds of group as a Demonic dungeon"), TheVoids.Num(), Demonic.Num()))
+	if (!TestEqual(TEXT("the Void draws from one kind of group more than a Demonic dungeon"), TheVoids.Num(),
+				   Demonic.Num() + 1))
 	{
 		return false;
 	}
 	int32 Given = 0;
 	for (int32 Index = 0; Index < Demonic.Num(); ++Index)
 	{
-		const ECataclysmDungeonCreature Expected = VoidsKindFor(Demonic[Index].Creature);
+		const bool bTheHellhounds = Demonic[Index].Creature == ECataclysmDungeonCreature::Hellhound;
+		const ECataclysmDungeonCreature Expected =
+			bTheHellhounds ? ECataclysmDungeonCreature::RiftDuelist : Demonic[Index].Creature;
 		TestEqual(FString::Printf(TEXT("the Void's group %d is of %s"), Index, CataclysmDungeonCreatureName(Expected)),
 				  static_cast<int32>(TheVoids[Index].Creature), static_cast<int32>(Expected));
 		TestEqual(FString::Printf(TEXT("of the same size, group %d"), Index), TheVoids[Index].Count, Demonic[Index].Count);
 		TestEqual(FString::Printf(TEXT("and weight, group %d"), Index), TheVoids[Index].Weight, Demonic[Index].Weight);
-		Given += Demonic[Index].Creature == ECataclysmDungeonCreature::Hellhound ? 1 : 0;
+		TestEqual(FString::Printf(TEXT("which is the voidlings' weight too, group %d"), Index), TheVoids.Last().Weight,
+				  Demonic[Index].Weight);
+		Given += bTheHellhounds ? 1 : 0;
 	}
 	TestEqual(TEXT("CONTROL: exactly one group was the Hellhound's to give"), Given, 1);
+	TestEqual(TEXT("the one more is of voidlings"), static_cast<int32>(TheVoids.Last().Creature),
+			  static_cast<int32>(ECataclysmDungeonCreature::Voidling));
+	TestEqual(TEXT("three together"), TheVoids.Last().Count, 3);
 
-	// THE FIRST SEED FROM 11 WHOSE FLOOR HOLDS A HELLHOUND AND A SUCCUBUS, so the one that changes and one that must not
-	// are both there.
+	// WHAT TWENTY FLOORS HOLD, each populated for a dungeon nobody sent and for one the Void sent.
+	struct FRiftDuelistFloorsHeld
+	{
+		int32 Creatures = 0;
+		int32 Hellhounds = 0;
+		int32 Succubi = 0;
+		int32 RiftDuelists = 0;
+		int32 Voidlings = 0;
+
+		void Add(const FCataclysmFloorPopulation& Floor)
+		{
+			Creatures += Floor.Enemies.Num();
+			Hellhounds += Floor.HowMany(ECataclysmDungeonCreature::Hellhound);
+			Succubi += Floor.HowMany(ECataclysmDungeonCreature::Succubus);
+			RiftDuelists += Floor.HowMany(ECataclysmDungeonCreature::RiftDuelist);
+			Voidlings += Floor.HowMany(ECataclysmDungeonCreature::Voidling);
+		}
+	};
 	FCataclysmFloorBrief ByNobody;
 	FCataclysmFloorBrief ByTheVoid;
 	ByTheVoid.Cataclysm = ECataclysmType::Void;
-	FCataclysmFloorPopulation Nobodys;
-	FCataclysmFloorPopulation Voids;
-	for (int32 Seed = 11; Seed < 211; ++Seed)
+	FRiftDuelistFloorsHeld Nobodys;
+	FRiftDuelistFloorsHeld Voids;
+	int32 Floors = 0;
+	int32 GroupsOfThree = 0;
+	int32 GroupsOfMore = 0;
+	for (int32 Seed = 11; Seed < 31; ++Seed)
 	{
 		FCataclysmFloorRequest Request;
 		Request.DungeonSeed = Seed;
@@ -370,40 +396,41 @@ CATACLYSM_RIFT_DUELIST_TEST(FCataclysmRiftDuelistVoidFloorTest,
 		{
 			continue;
 		}
-		Nobodys = FCataclysmFloorPopulator::Populate(Plan, 1.0f, ByNobody);
-		Voids = FCataclysmFloorPopulator::Populate(Plan, 1.0f, ByTheVoid);
-		if (Nobodys.HowMany(ECataclysmDungeonCreature::Hellhound) > 0
-			&& Nobodys.HowMany(ECataclysmDungeonCreature::Succubus) > 0)
+		++Floors;
+		Nobodys.Add(FCataclysmFloorPopulator::Populate(Plan, 1.0f, ByNobody));
+		const FCataclysmFloorPopulation Ours = FCataclysmFloorPopulator::Populate(Plan, 1.0f, ByTheVoid);
+		Voids.Add(Ours);
+		TMap<int32, int32> VoidlingsInGroup;
+		for (const FCataclysmEnemyPlacement& Enemy : Ours.Enemies)
 		{
-			break;
+			if (Enemy.Creature == ECataclysmDungeonCreature::Voidling)
+			{
+				++VoidlingsInGroup.FindOrAdd(Enemy.Pack);
+			}
+		}
+		for (const TPair<int32, int32>& Group : VoidlingsInGroup)
+		{
+			GroupsOfThree += Group.Value == 3 ? 1 : 0;
+			GroupsOfMore += Group.Value > 3 ? 1 : 0;
 		}
 	}
-	if (!TestTrue(TEXT("CONTROL: the floor holds a Hellhound"), Nobodys.HowMany(ECataclysmDungeonCreature::Hellhound) > 0)
-		|| !TestTrue(TEXT("CONTROL: and a Succubus"), Nobodys.HowMany(ECataclysmDungeonCreature::Succubus) > 0)
-		|| !TestEqual(TEXT("a floor of a dungeon the Void sent holds as many creatures as one nobody sent"),
-					  Voids.Enemies.Num(), Nobodys.Enemies.Num()))
+	AddInfo(FString::Printf(TEXT("VOID FLOORS: %d floors hold %d creatures, %d Rift Duelists, %d voidlings (%d groups of "
+								 "three) and %d Succubi; sent by nobody they hold %d creatures, %d Hellhounds and %d Succubi"),
+							Floors, Voids.Creatures, Voids.RiftDuelists, Voids.Voidlings, GroupsOfThree, Voids.Succubi,
+							Nobodys.Creatures, Nobodys.Hellhounds, Nobodys.Succubi));
+	if (!TestTrue(TEXT("CONTROL: the floors were built"), Floors > 0)
+		|| !TestTrue(TEXT("CONTROL: sent by nobody they hold Hellhounds"), Nobodys.Hellhounds > 0)
+		|| !TestTrue(TEXT("CONTROL: and Succubi"), Nobodys.Succubi > 0))
 	{
 		return false;
 	}
-	int32 Differ = 0;
-	for (int32 Index = 0; Index < Nobodys.Enemies.Num(); ++Index)
-	{
-		const FCataclysmEnemyPlacement& Theirs = Nobodys.Enemies[Index];
-		const FCataclysmEnemyPlacement& Ours = Voids.Enemies[Index];
-		Differ += (Theirs.Cell != Ours.Cell || Ours.Creature != VoidsKindFor(Theirs.Creature) || Theirs.Pack != Ours.Pack)
-			? 1
-			: 0;
-	}
-	TestEqual(TEXT("each on the same cell in the same group, a Rift Duelist for each Hellhound and every other unchanged"),
-			  Differ, 0);
-	TestEqual(TEXT("as many Rift Duelists as Hellhounds"), Voids.HowMany(ECataclysmDungeonCreature::RiftDuelist),
-			  Nobodys.HowMany(ECataclysmDungeonCreature::Hellhound));
-	TestEqual(TEXT("no Hellhound left"), Voids.HowMany(ECataclysmDungeonCreature::Hellhound), 0);
-	TestEqual(TEXT("as many Succubi"), Voids.HowMany(ECataclysmDungeonCreature::Succubus),
-			  Nobodys.HowMany(ECataclysmDungeonCreature::Succubus));
-	TestEqual(TEXT("CONTROL: and no Rift Duelist where nobody sent the dungeon"),
-			  Nobodys.HowMany(ECataclysmDungeonCreature::RiftDuelist), 0);
-	TestEqual(TEXT("in as many groups"), Voids.PackCount, Nobodys.PackCount);
+	TestEqual(TEXT("CONTROL: and no Rift Duelist"), Nobodys.RiftDuelists, 0);
+	TestEqual(TEXT("CONTROL: nor a voidling"), Nobodys.Voidlings, 0);
+	TestTrue(TEXT("sent by the Void they hold Rift Duelists"), Voids.RiftDuelists > 0);
+	TestEqual(TEXT("and no Hellhound"), Voids.Hellhounds, 0);
+	TestTrue(TEXT("Succubi still"), Voids.Succubi > 0);
+	TestTrue(TEXT("and voidlings, three together"), GroupsOfThree > 0);
+	TestEqual(TEXT("never more than three"), GroupsOfMore, 0);
 	return true;
 }
 

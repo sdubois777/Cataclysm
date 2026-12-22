@@ -29,14 +29,20 @@ struct CATACLYSM_API FCataclysmEdgeArrow
  * D3). THE VOID NEXUS'S LIT SEALS: "Arrows at the edge of your screen always point to the lit ones", the page of that
  * fight the owner accepted on 2026-12-21.
  *
- * WHAT IT POINTS AT: every active headstone not yet broken, while the Death boss stands (`HeadstonesToPointAt`), and every
- * lit seal while the Void Nexus stands (`SealsToPointAt`). WHEN: while the top of the stone or the middle of the seal
- * projects outside the screen, or behind the camera. WHERE: on the line from the screen's centre to that point, where it
- * crosses a rectangle `InsetPx` inside the screen's edge, pointing outward (`ArrowFor`).
+ * AND ONE FOR THE LIGHT NEAREST TO A PLAYER WHOM VOIDLINGS CLING TO, since 2026-12-21 (step 5b of the Void plan): light is
+ * what takes them off, and it may be off screen. The Void Nexus's room has no light of that kind: its lit seals take them
+ * off, and every one of them has its arrow already.
  *
- * EVERY JUDGEMENT IS HERE AND NOT IN THE HUD, which only draws (`ACataclysmHUD::DrawEdgeArrows`), because DrawHUD never
- * runs under the automation tests' -nullrhi. The sizes and the inset are this file's judgements. The edge-clamp is the
- * common shape for such an arrow; no shipped game was researched for it, as it is not a game rule.
+ * WHAT IT POINTS AT: every active headstone not yet broken, while the Death boss stands (`HeadstonesToPointAt`), every lit
+ * seal while the Void Nexus stands (`SealsToPointAt`), and that one light (`LightToPointAt`). WHEN: while the top of the
+ * stone, or the middle of the seal or of the light, projects outside the screen, or behind the camera. WHERE: on the line
+ * from the screen's centre to that point, where it crosses a rectangle `InsetPx` inside the screen's edge, pointing
+ * outward (`ArrowFor`).
+ *
+ * EVERY JUDGEMENT IS HERE AND NOT IN THE HUD, which only draws (`ACataclysmHUD::DrawBossFightArrows` and
+ * `DrawLightArrow`), because DrawHUD never runs under the automation tests' -nullrhi. The sizes and the inset are this
+ * file's judgements. The edge-clamp is the common shape for such an arrow; no shipped game was researched for it, as it
+ * is not a game rule.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmOffScreenArrow : public UBlueprintFunctionLibrary
@@ -80,4 +86,12 @@ public:
 
 	/** The seals the arrows point at: the lit ones of `Boss`'s room while it is a living Void Nexus, and otherwise none. */
 	static TArray<ACataclysmNexusSeal*> SealsToPointAt(const ACataclysmEnemyCharacter* Boss);
+
+	/**
+	 * The middle of the light zone nearest to `From` in a straight line, while any voidling clings to the player: of every
+	 * light of the floor, of either kind (`ACataclysmDungeonGameMode::LightsOfThisFloor`). False, leaving `OutLight` alone,
+	 * with no game mode, while none clings, and on a floor without a light. NEAREST IN A STRAIGHT LINE and not by walking,
+	 * a judgement: an arrow points in a straight line too.
+	 */
+	static bool LightToPointAt(const ACataclysmDungeonGameMode* Mode, const FVector& From, FVector& OutLight);
 };

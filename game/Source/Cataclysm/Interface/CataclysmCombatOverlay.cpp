@@ -29,6 +29,7 @@
 #include "Character/CataclysmChorusSourceCharacter.h"
 #include "Character/CataclysmSpireCharacter.h"
 #include "Character/CataclysmVeinCharacter.h"
+#include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmPortalCharacter.h"
 #include "Character/CataclysmCarcassCharacter.h"
@@ -963,8 +964,7 @@ FString UCataclysmCombatOverlay::VeinTextFor(const AActor* Actor)
 
 FString UCataclysmCombatOverlay::VoidlingTextFor(const AActor* Actor)
 {
-	const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Actor);
-	return Enemy && Enemy->bIsAVoidling && !UCataclysmSkillEffects::IsDead(Actor)
+	return Actor && Actor->IsA<ACataclysmVoidlingCharacter>() && !UCataclysmSkillEffects::IsDead(Actor)
 		? FString(TEXT("Voidling"))
 		: FString();
 }

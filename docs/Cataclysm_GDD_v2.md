@@ -6019,6 +6019,7 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Diver | 1.1 s | 0.5 m | **No**, for its basic attack |
 | Centurion | 1.6 s | 1.4 m | **No**, for its basic attack |
 | Rift Duelist | 1.2 s | 0.7 m | **No**, for its basic attack |
+| Voidling | 0.9 s | 0.2 m | **No** |
 
   
 
@@ -6608,7 +6609,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's first. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist on 2026-12-21.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's two. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21.
 
   
 
@@ -6806,7 +6807,7 @@ The ring behaviour is not scripted. It is what crowd avoidance produces when twe
 
 **A modifier belonging to a different Cataclysm is not a clash**, because that enemy can never roll it. Two Demonic modifiers, Abyssal Aura and Infernal Brand, are also named in the effect table and are therefore closed to Demonic enemies as innate abilities. Nothing else is.
 
-**Since 2026-11-25 the seven Demonic creatures stand in for every Cataclysm's in that Cataclysm's dungeons and draw its column there** (Enemy Modifiers, above), **so a stand-in can roll a modifier of another column, and one clash exists: the Succubus's Dominion grants Commander, and Commander is also War's enemy modifier `War_Commander`.** A War dungeon's Succubus could therefore have rolled the effect it already gives innately. The War enemy modifier slice closed it in bundle 4, by this subsection's own rule: a creature cannot draw a modifier its innate ability already grants (`UCataclysmEnemyModifiers::ClosedByInnateEffects`), so a War dungeon's Succubus never rolls `War_Commander`. **Since 2026-12-12 a War dungeon holds War's own creatures in squads and no Succubus** (War creature squads slice S1), so this case no longer arises there; the Demonic stand-ins remain in every other Cataclysm's dungeons, Death's included beside its Wraith and Lich, and the Void's beside its Rift Duelist.
+**Since 2026-11-25 the seven Demonic creatures stand in for every Cataclysm's in that Cataclysm's dungeons and draw its column there** (Enemy Modifiers, above), **so a stand-in can roll a modifier of another column, and one clash exists: the Succubus's Dominion grants Commander, and Commander is also War's enemy modifier `War_Commander`.** A War dungeon's Succubus could therefore have rolled the effect it already gives innately. The War enemy modifier slice closed it in bundle 4, by this subsection's own rule: a creature cannot draw a modifier its innate ability already grants (`UCataclysmEnemyModifiers::ClosedByInnateEffects`), so a War dungeon's Succubus never rolls `War_Commander`. **Since 2026-12-12 a War dungeon holds War's own creatures in squads and no Succubus** (War creature squads slice S1), so this case no longer arises there; the Demonic stand-ins remain in every other Cataclysm's dungeons, Death's included beside its Wraith and Lich, and the Void's beside its Rift Duelist and Voidling.
 
   
 
@@ -7756,7 +7757,7 @@ It swings its greatsword at contact reach every 1.6 seconds, one target at a tim
 
   
 
-**The Rift Duelist is the Void's first creature of its own, and its flanker.** It wears the owner's Alien5Remake pack, a thin figure with a sword in each hand. Since 2026-12-21 a Void dungeon has it where the others have the Hellhound, in groups of three, and the Demonic creatures fill the rest, as the Void plan the project owner approved that day says. It is built as light as the Diver: what keeps it alive is that it is seldom in front of the player. Every figure in this subsection is a judgement, to be moved by play; `docs/DECISIONS.md`, 2026-12-21, says what was read about shipped games and what they did not settle.
+**The Rift Duelist is the Void's first creature of its own, and its flanker.** It wears the owner's Alien5Remake pack, a thin figure with a sword in each hand. Since 2026-12-21 a Void dungeon has it where the others have the Hellhound, in groups of three, and besides the Void's own Voidling (below) the Demonic creatures fill the rest, as the Void plan the project owner approved that day says. It is built as light as the Diver: what keeps it alive is that it is seldom in front of the player. Every figure in this subsection is a judgement, to be moved by play; `docs/DECISIONS.md`, 2026-12-21, says what was read about shipped games and what they did not settle.
 
   
 
@@ -7784,6 +7785,38 @@ A circle 2 metres in radius is marked for 0.97 seconds where the player stood. T
 #### **A cut and a low kick**
 
 Between its Twin Cuts it cuts with one sword and kicks low, in turn, at 1.2 metres every 1.2 seconds, one target at a time, unmarked. It runs faster than every class, so it cannot be walked away from: a flanker that can be outrun is no flanker.
+
+  
+
+### **The Voidling**
+
+  
+
+**The Voidling is the Void's second creature of its own: small, fast, and it clings.** It wears the melee lane minion of the owned Paragon Minions pack in its Dusk colours, which no other creature wears, at seven tenths of its size. The Void plan the project owner approved on 2026-12-21 names it ("a small voidling"), and since that day a Void dungeon's floors place voidlings three together, as often as any other kind of group and in no other kind's place. Until then the only voidlings were those the dungeon modifier Void Parasite leaves where the player kills, and each of them was an Imp with a mark on it. They are this creature now, and what follows holds for every voidling, wherever it came from. It has the Imp's health, damage, speed and evasion, as a voidling has had since 2026-09-25. `docs/DECISIONS.md`, 2026-12-21, says which of the rules here are the coordinating session's rulings, which are judgements, and what was read about shipped games. Every figure is there to be moved by play.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Gnaw | Basic | Strike | `Radius=1.32; Angle=90; MaxTargets=1` | its 0.9 s attack interval | No |
+
+  
+
+#### **It runs at the player and clings**
+
+Within 1.5 metres of the player it leaves the floor and clings to them. Each one that clings takes 6% of the player's damage, resistances and movement speed, and five at most count: a sixth is gone as the others are and takes nothing more. It did not die, so it pays no experience and drops nothing, whatever its rarity. Killing it before it arrives is the first answer to it, and it has as little health as an Imp. Stopping it is the second: a voidling that is stunned or frozen does not cling, nor does one that flees in fear, for as long as that lasts. Nor does one that fights for the player.
+
+  
+
+#### **Light takes them off**
+
+Standing in a light takes every one of them off at once, and the light stays where it is. A Void dungeon's floor has three, each a circle 3 metres in radius, at least 20 metres from the entrance and from one another, and one more at the stairs where a boss stands. Two dungeon modifiers bring lights of their own, and a floor with either has those instead: Void Parasite a single one, and Shadowy Enemies its own. Every light does both things: it takes voidlings off the player, and it lets a shrouded creature be harmed. A Cataclysm's arena has none. While any voidling clings, the panel of the floor's modifiers says how many and what they take, and while the nearest light is off the screen an arrow at the screen's edge points to it. They let go when the floor ends.
+
+  
+
+#### **A gnaw for whatever else it fights**
+
+It clings from further off than it bites, so what it bites is mostly the player's minions: a quick swipe at 1.32 metres every 0.9 seconds, one target at a time, unmarked.
 
   
 

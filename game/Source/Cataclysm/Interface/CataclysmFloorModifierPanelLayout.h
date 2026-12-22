@@ -80,6 +80,20 @@ struct CATACLYSM_API FCataclysmFloorModifierLine
 	bool bIsTheFloorBoss = false;
 
 	/**
+	 * Whether the line is about the voidlings that cling to the player (`UCataclysmFloorModifierPanelLayout::VoidlingsKey`):
+	 * not a row and not a modifier. Step 5b of the Void plan. Named plainly, not dimmed, and not counted in the heading's
+	 * modifiers, as the Cataclysm Boss's.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	bool bIsTheVoidlings = false;
+
+	/** Whether it is one of the lines above that are no row: named plainly, not dimmed and counted as no modifier. */
+	bool IsALineOfItsOwn() const
+	{
+		return bIsTheConsumptionDouble || bIsTheCataclysmBoss || bIsTheRiftAltars || bIsTheFloorBoss || bIsTheVoidlings;
+	}
+
+	/**
 	 * What this row is counting right now, e.g. "3 of 20", or empty for a row
 	 * that counts nothing.
 	 *
@@ -165,6 +179,16 @@ public:
 
 	/** What a boss floor's Boss line is named. */
 	static constexpr const TCHAR* FloorBossName = TEXT("The floor's boss");
+
+	/**
+	 * The key the dungeon game mode lists the voidlings that cling to the player by, after the floor's rows, while any
+	 * does and on a floor without Void Parasite, whose own line says it. Step 5b of the Void plan, 2026-12-21. Not a row
+	 * key.
+	 */
+	static constexpr const TCHAR* VoidlingsKey = TEXT("Clinging_Voidlings");
+
+	/** What that line is named. */
+	static constexpr const TCHAR* VoidlingsName = TEXT("Voidlings cling to you");
 
 	/**
 	 * One line per modifier, in the order the floor carries them.

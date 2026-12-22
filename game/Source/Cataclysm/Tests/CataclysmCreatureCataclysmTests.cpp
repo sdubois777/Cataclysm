@@ -295,8 +295,9 @@ namespace CataclysmCreatureCataclysmTest
  * as the enemy modifier table's column spells it (a misspelling would leave a creature drawing the Generic column alone);
  * Death's roster is the Demonic seven's with the Wraith where the Hellhound is (the owner's ruling of 2026-11-26),
  * War's is empty because a War floor places squads and draws no kind of group (War creature squads slice S1,
- * 2026-12-12), the Void's has the Rift Duelist there (2026-12-21; its own test, in `Cataclysm.VoidDungeon.`, says so), and
- * every other Cataclysm's, `None` included, is the very array the Demonic seven are; and the same plan populated for a
+ * 2026-12-12), the Void's has the Rift Duelist there and a sixth group, of voidlings (2026-12-21; its own test, in
+ * `Cataclysm.VoidDungeon.`, says so), and every other Cataclysm's, `None` included, is the very array the Demonic seven
+ * are; and the same plan populated for a
  * dungeon Death sent and one nobody sent places a creature on the same cell in the same group every time, a Wraith
  * wherever the other holds a Hellhound and a Lich wherever it holds a Succubus (Death's escort, `EscortFor`, from the
  * Lich's branch, joined to this one at the Death finish bundle, 2026-11-26), so no draw was added.
@@ -389,8 +390,9 @@ bool FCataclysmCreatureCataclysmRulesTest::RunTest(const FString& Parameters)
 					  FCataclysmFloorPopulator::PackKindsFor(One).Num(), 0);
 			continue;
 		}
-		// THE VOID'S HAS THE RIFT DUELIST WHERE THE HELLHOUND IS, since 2026-12-21, and is checked with its floor by
-		// `Cataclysm.VoidDungeon.AVoidFloorHasTheRiftDuelistWhereAnotherHasTheHellhoundAndNothingElseDiffers`.
+		// THE VOID'S HAS THE RIFT DUELIST WHERE THE HELLHOUND IS AND A SIXTH GROUP OF VOIDLINGS, since 2026-12-21, and is
+		// checked with its floors by
+		// `Cataclysm.VoidDungeon.AVoidFloorDrawsTheOthersGroupsWithTheRiftDuelistsAndASixthOfThreeVoidlings`.
 		if (One == ECataclysmType::Void)
 		{
 			continue;

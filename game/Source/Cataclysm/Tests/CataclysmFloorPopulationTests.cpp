@@ -980,7 +980,8 @@ bool FCataclysmPopulationVarietyTest::RunTest(const FString& Parameters)
 				EverSeen.Add(Enemy.Creature);
 			}
 
-			// AND AS A VOID DUNGEON'S, whose packs have the Rift Duelist since 2026-12-21. Held to the same variety.
+			// AND AS A VOID DUNGEON'S, whose packs have the Rift Duelist and the Voidling since 2026-12-21. Held to the
+			// same variety.
 			FCataclysmFloorBrief ByTheVoid;
 			ByTheVoid.Cataclysm = ECataclysmType::Void;
 			const FCataclysmFloorPopulation VoidPopulation = FCataclysmFloorPopulator::Populate(Plan, 1.0f, ByTheVoid);

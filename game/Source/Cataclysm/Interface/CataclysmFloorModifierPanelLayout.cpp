@@ -75,6 +75,21 @@ TArray<FCataclysmFloorModifierLine> UCataclysmFloorModifierPanelLayout::LinesFor
 			continue;
 		}
 
+		// AND THE VOIDLINGS THAT CLING TO THE PLAYER: no row, named for what they do, with how many and what takes them off.
+		// Step 5b of the Void plan, 2026-12-21.
+		if (Key == FName(VoidlingsKey))
+		{
+			Line.bIsTheVoidlings = true;
+			Line.Built = ECataclysmModifierBuilt::Built;
+			Line.Name = VoidlingsName;
+			if (const FString* Counting = LiveCounts.Find(Key))
+			{
+				Line.LiveCount = *Counting;
+			}
+			Lines.Add(MoveTemp(Line));
+			continue;
+		}
+
 		Line.Built = UCataclysmDungeonModifierEffects::BuiltStateOf(Key);
 
 		const FCataclysmDungeonModifierRow* Row =
@@ -115,10 +130,10 @@ FString UCataclysmFloorModifierPanelLayout::NameLineFor(const FCataclysmFloorMod
 {
 	FString Named;
 
-	if (Line.bIsTheConsumptionDouble || Line.bIsTheCataclysmBoss || Line.bIsTheRiftAltars || Line.bIsTheFloorBoss)
+	if (Line.IsALineOfItsOwn())
 	{
-		// The double's, the Cataclysm Boss's, a Rift's or a boss floor's Boss: no row, and not marked as a missing one.
-		// Issues #2688, #1324, #51 and #3047.
+		// The double's, the Cataclysm Boss's, a Rift's, a boss floor's Boss or the voidlings': no row, and not marked as a
+		// missing one. Issues #2688, #1324, #51 and #3047.
 		Named = Line.Name;
 	}
 	else if (!Line.bIsARow)

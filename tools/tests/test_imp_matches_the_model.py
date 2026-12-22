@@ -275,18 +275,17 @@ def test_it_outruns_every_player_class():
 
 
 def test_it_is_the_second_fastest_creature_in_the_slice():
-    """Behind the Hellhound and ahead of everything else."""
+    """Behind the Hellhound and ahead of everything else, but for the Void's Voidling, which has the Imp's own figures
+    since 2026-12-21 and is not one of the slice's seven."""
     from cataclysm_sim.enemy_stats import ARCHETYPES
 
-    speeds = sorted(
-        ((a.move_speed, name) for name, a in ARCHETYPES.items()
-         if name != "Baseline"),
-        reverse=True)
+    faster = {name for name, a in ARCHETYPES.items() if a.move_speed > imp().move_speed}
+    as_fast = {name for name, a in ARCHETYPES.items() if a.move_speed == imp().move_speed} - {"Imp"}
 
-    assert speeds[1][1] == "Imp", (
-        f"the Imp is no longer the second fastest creature; the order is now "
-        f"{[name for _, name in speeds]}. The class comment says it is behind "
-        f"the Hellhound and ahead of every player class.")
+    assert faster == {"Hellhound"} and as_fast == {"Voidling"}, (
+        f"the Imp is no longer the second fastest creature beside the Voidling: {sorted(faster)} are faster and "
+        f"{sorted(as_fast)} are as fast. The class comment says it is behind the Hellhound and ahead of every player "
+        f"class.")
 
 
 # --------------------------------------------------------------------------
