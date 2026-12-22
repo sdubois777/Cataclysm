@@ -637,12 +637,15 @@ public:
 	 * maximum and gives Overflow what does not fit, as every gain here is.
 	 *
 	 * A ROW'S `KillFervour` IS A KILL'S PAYMENT: `bForAKill` opens the kill-payment marker for the whole gain, as
-	 * `GainOnOwnKill` does (its readers were retired by issue #2951). Every
-	 * `KillFervour` route passes true; a row's `HitFervour` does not. The Death skills merge, obligation 4.
+	 * `GainOnOwnKill` does (its readers were retired by issue #2951). A `KillFervour` route passes true for a kill
+	 * credited to the character, and a row's `HitFervour` never does. The Death skills merge, obligation 4. A KILL
+	 * SOMEBODY ELSE MADE THAT A MARK STILL PAYS FOR -- Death Warrant's curse, Hungering Soul's host, a death during Danse
+	 * Macabre -- passes false (`UCataclysmKillFervour::IsCreditedTo`, 2026-12-21), so Cold Blood's skill enchantment,
+	 * "your kills give no Fervour", does not take it.
 	 *
 	 * @param AbilitySystem  whoever's skill it was: the caster's, never the dying creature's
 	 * @param Stated         the row's figure; nought or less adds nothing
-	 * @param bForAKill      whether this pays for a death (`KillFervour`), not a hit
+	 * @param bForAKill      whether this pays for a kill credited to this character, not a hit and not another's kill
 	 * @return how much Fervour was really added, which is zero for a full bar and for no class resource set
 	 */
 	static float GainStated(UAbilitySystemComponent* AbilitySystem, float Stated, bool bForAKill = false);
@@ -884,6 +887,14 @@ public:
 	 */
 	static bool CreditAFollowersKill(UAbilitySystemComponent* AbilitySystem, AActor* Commander,
 									 const FCataclysmDeathNotice& Notice);
+
+	/**
+	 * Whether a kill `Killer` made counts as `Commander`'s own: `Killer` is a follower of `Commander`'s and `Commander`'s
+	 * ability system, `AbilitySystem`, holds `FollowerKillsCountAsYoursStat`. False for a kill of `Commander`'s own.
+	 * `CreditAFollowersKill` asks it, and `UCataclysmKillFervour::IsCreditedTo` for a payment a mark makes (2026-12-21).
+	 */
+	static bool AFollowersKillCountsAs(const UCataclysmAbilitySystemComponent* AbilitySystem, const AActor* Commander,
+									   const AActor* Killer);
 
 	/**
 	 * The Ferryman's burst: `SharePercent` of `SlainMaximum` dealt to every enemy of `Killer` within

@@ -77,6 +77,123 @@ the job asks for it. The pull request of this change quotes its own run.
 
 ---
 
+## 2026-12-21 — Seven more skill enchantments, each changing whom a skill reaches or where it starts: Flashpoint carries on through enemies to the next burning ones, Impaler's circle grows while its trap waits, Impale tears the spear out of a pinned enemy, Quietus deals the enemy struck a share of its cash-in, Searing Lash cracks behind too, Armor Piercing Bolt is fired from a gadget, Tether binds up to 4 (rows batch 13)
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Nobody has played it.** No item rolled with these rows has been seen in a game.
+- **One point departs from a sentence of the design, and the enchantment says so.** Flashpoint's added darts pass through
+  enemy bodies, and the design says a charge does not. The reason is under Flashpoint below.
+- **Three sentences are changed and one is new.** Flashpoint's had no "through enemies", Tether's had no "up to", and
+  Searing Lash's read "Searing Lash cracks back the other way at once for 30% less damage". Armor Piercing Bolt's was not
+  in the pool; it is there now as WAR-XB-H-8.
+
+**What this is.** On `af05a214e` each of these seven skills had exactly one enchantment, and none of the seven changes whom
+the skill reaches or where it starts: five are an ailment's chance, one resets a cooldown and one removes armour. The
+owner prefers enchantments that change how a skill is delivered, so the coordinating session gave each of the seven a
+second one, "one delivery change each", from a proposal of the same day
+(`.claude/windows/skill_enchantments_batch3_2026-12-21.md`).
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| DEM-SW-M-1 | Flashpoint carries on through enemies to the next burning enemy within 8 meters, 2-3 more times, bursting at each | `movement_leap_chain_reach_metres`; with `movement_leap_chain_leaps` 2-3 | 8 | `Item.Weapon.Sword, Element.Demonic, Slot.Movement` | 1 |
+| WAR-SPR-H-2 | Your Impaler's spike circle grows by 0.5 meters for each second it waits armed, up to 5 meters | `trap_blast_grows_metres_per_second` | 0.5 | `Item.Weapon.Spear, Element.War, Slot.Heavy` | 2 |
+| DEM-SPR-H-4 | Impaling an enemy that is already pinned tears the spear out: it deals 150%-250% weapon damage to everything within 3 meters and ends the pin | `strike_tears_out_of_pinned_percent` | 150-250 | `Item.Weapon.Spear, Element.Demonic, Slot.Heavy` | 2 |
+| DEM-WHP-S-2 | Tether binds up to 3-4 enemies into one burning web instead of 2 | `tether_most_enemies` | 3-4 | `Item.Weapon.Whip, Element.Demonic, Slot.Special` | 2 |
+| DTH-FST-U-1 | Quietus's strike also deals the enemy you strike 30%-50% of everything its cash-in dealt; that added damage cannot be a critical strike | `cash_in_dealt_to_struck_percent` | 30-50 | `Item.Weapon.Fist, Element.Death, Slot.Ultimate` | 1 |
+| DEM-WHP-H-5 | Searing Lash cracks behind you as well, for 70% of its damage | `strike_cracks_back_percent` | 70 | `Item.Weapon.Whip, Element.Demonic, Slot.Heavy` | 3 |
+| WAR-XB-H-8 | Your Armor Piercing Bolt is fired from your gadget nearest your aim, if one stands, and flies 14 meters from there | `projectile_fired_from_a_gadget` | 1 | `Item.Weapon.Crossbow, Element.War, Slot.Heavy` | 3 |
+
+Every row is `flat`. Six stats are new: four add over several items, `projectile_fired_from_a_gadget` is a yes when above
+nought, and of rows of `tether_most_enemies` the largest counts, because each states a total. Flashpoint reuses Savage
+Leap's two stats, which until now acted on a leap only.
+
+**The workbook rows** were written the same day by `tools/apply_code_built_rows_batch13_2026_12_21.py`, on top of the
+Berserker tree edit's: 7 positive enchantments and 8 effect rows, Flashpoint having two. No enchantment built in code waits
+for its workbook row now.
+
+**What each does, and what its sentence does not state.** Each point was in the proposal the coordinating session accepted
+on 2026-12-21, or is its ruling. What follows "Decided while building" was the building session's judgement, and the
+coordinating session accepted every one of them the same day. The owner has not ruled on any.
+
+- **Flashpoint (DEM-SW-M-1).** After its first burst it darts to the nearest burning enemy within 8 metres of the character
+  that no burst of this use has struck, and bursts as the first dart does: it puts out the fires within 3 metres of the
+  line it ran, strikes everything there at the full figure and sets it alight. It stops when there is no such enemy or its
+  2-3 are spent. One press, one cooldown, one mana cost. No enemy is struck twice unless the skill can shotgun, as for
+  Savage Leap. *Decided while building:* the added darts pass through enemy bodies. The design says "A Leap and a Blink
+  clear a ring of bodies. A Charge does not." (`docs/Cataclysm_GDD_v2.md`). The enemy just struck usually stands between
+  the character and the next one, and a move stopped by it would reach nobody, so the sentence would be false in most
+  packs. The coordinating session accepted it on the condition that the sentence says "through enemies". The first dart is
+  unchanged. A wall and the ring of a 1 On 1 arena stop an added dart, because it sweeps. The darts are part of a skill the
+  player pressed a movement button for, as Savage Leap's leaps and Veilstep's arrivals are, so the rule of the same day for
+  moves without a button does not reach them, and one can end in a chasm as any charge can. The darts are 0.3 seconds apart,
+  less with attack speed, and the character's other skills wait until the last, both as for Savage Leap; what the first
+  arrival leaves on the ground is not repeated.
+- **Impaler (WAR-SPR-H-2).** Counted without steps from the moment the trap is armed, so the skill's 2 metres are 5 after 6
+  seconds. A trap armed again counts again from 2. Area of effect then widens what it has grown to. The 1.5 metres that set
+  it off do not grow. The game draws no circle for a waiting trap, so the player sees the size only when the spikes erupt.
+  *Decided while building:* a trap set off before it is armed has the skill's own circle, and a trap loaded from a save
+  counts from the load, because a save keeps whether a trap was armed and not since when.
+- **Impale (DEM-SPR-H-4).** Ruled: "Any pin counts, Nail Down's included, so the two skills work together. The press still
+  lands its own blow; it does not pin again on that press." *Decided while building:* the blow lands first, then the tear,
+  and then the pin ends, so the enemy torn from takes the tear with whatever its pin adds. The tear strikes every enemy
+  within 3 metres of the pinned one, itself among them, once, as an area hit of the skill, so area of effect widens it; it
+  lays no burn and no pin. An evaded blow tears nothing out and leaves the pin, by the owner's rule that an evaded blow
+  applies nothing it carries. An enemy the blow killed is still torn from.
+- **Quietus (DTH-FST-U-1).** What its cash-in dealt is what the ailments took from every enemy within 10 metres, the struck
+  one among them, energy shield included and nothing past an enemy's last point. The share is one more hit on the enemy
+  struck, if that enemy still lives and the strike was not evaded. It meets that enemy's armour and resistances, is no
+  critical strike and leeches nothing. *Decided while building:* the character's own modifiers are not applied to it a second
+  time, since the ailments already had them, and it carries no weapon sub-type; the skill is credited with it; and if
+  another row has widened the strike to several enemies, the nearest living one takes it.
+- **Searing Lash (DEM-WHP-H-5).** The lash's own 5 metres and 45 degrees turned round behind the character, in the same
+  attack. An enemy there is struck for 70% and set alight, and an enemy the lash itself reaches is struck once, at the full
+  figure. Reaping Arc's two stats for a strike behind exist, and they strike the whole half circle there. With them the
+  crack behind would be four times as wide as the one in front, so this row has a stat of its own on the same code.
+- **Armor Piercing Bolt (WAR-XB-H-8).** It is the character's own shot, at its own damage and its own 14 metres; only its
+  start moves. The gadget is the one nearest the aimed point, at any distance from the character, and with none standing the
+  bolt is fired from the character. A turret or a ballista is a gadget and a trap is not. *Decided while building:* a skill
+  another row turned into a gadget is one too.
+- **Tether (DEM-WHP-S-2).** Ruled: "It still binds two when only two are there. One line between each pair; when one dies
+  only its own lines go." So three enemies have 3 lines and four have 6. Each is an ordinary tether: it holds its two within
+  5 metres for 8 seconds and sets alight what touches it.
+
+**What was left out.** Impale was proposed with DEM-SPR-H-3, which spreads its pin to the enemies around; the coordinating
+session ruled it a repeat of Nail Down's built row, which pins up to 3 more. Two pool lines are marked as covered, by the
+same ruling: Flashpoint's DEM-SW-M-4, because its blow already takes every enemy within 3 metres of the whole line it ran,
+and Impaler's WAR-SPR-H-5, because Proximity Mine's built row already throws a War trap to a place.
+
+**The research,** read 2026-12-21.
+
+- **Flashpoint.** Path of Exile's Vaal Flicker Strike "repeatedly teleports to enemies and hits them"
+  (`poedb.tw/us/Vaal_Flicker_Strike`). It settles that one press striking enemy after enemy is a shipped shape. Burning
+  enemies only, the 8 metres and the 2-3 are the pool's.
+- **Impaler.** Path of Exile's Cleave of Rage gains "+0.1 metres to Radius per 5 Rage" (`poedb.tw/us/Cleave_of_Rage`), so an
+  area that grows with something counted is a shipped shape. Its Explosive Trap does not grow with waiting
+  (`poedb.tw/us/Explosive_Trap`), and no source was found for a trap that does.
+- **Impale.** Path of Exile 2's Fragmentation Rounds "consumes Freeze on enemies Hit to trigger a secondary explosion at
+  their location", 2 metres wide in radius (`poe2db.tw/us/Fragmentation_Rounds`). It settles the shape: a hit that ends a
+  hold and strikes around the enemy held.
+- **Tether.** Diablo 3's Entangling Shot "entangles up to 2 enemies", and its rune Chain Gang makes it "up to 4 enemies"
+  (`us.diablo3.blizzard.com/en-us/class/demon-hunter/active/entangling-shot`). It settles "up to", and a step from 2 to 4.
+- **Armor Piercing Bolt.** With Diablo 3's Marauder set "Sentries fire a Hatred Spender when you do"
+  (`maxroll.gg/d3/guides/marauder-sentry-demon-hunter-guide/2`). There the machine's shot is added to the player's; here
+  the player's one shot starts at the machine.
+- **Quietus and Searing Lash.** No precedent was read. The page tried for a skill that takes all of a bleed at once (Diablo
+  4's Rupture, `www.purediablo.com/diablo4/Rupture`) describes it without that now, and two searches found no swing that
+  also strikes behind its user.
+
+**What moved to make room.** The cash-in (`UCataclysmSkillTemplate::CashInOwnAilmentsAround`) now records what it dealt.
+Tether binds its enemies pair by pair, which for two is the one line it always bound. The code that casts Compel through a
+creature also takes a gadget alone, and the code of Reaping Arc's strike behind also takes the swing's own reach and arc.
+
+**The tests,** in `CataclysmThirdSkillEnchantmentTests.cpp` under `Cataclysm.ThirdSkillEnchantment.`, one per enchantment,
+each with a lane that has no row as its control. The six new stats are in the lists every stat is registered in.
+`tools/tests/test_third_skill_enchantments_batch_3.py` holds the parts Python can see, and
+`tools/tests/test_apply_code_built_rows_batch13.py` the workbook rows.
+
+---
+
 ## 2026-12-21 — "Your Fervour decays twice as fast" and "Your Fervour does not decay out of combat" reach every class that loses Fervour by itself, not the Ravager alone
 
 **SAID FIRST.**
@@ -279,18 +396,20 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
 
 - **Ashen Edge (DEM-SW-P-1).** One count for the whole buff, across every enemy, so hits on three different burning
   enemies reach the third as three on one do. A hit counts when it lands on an enemy already burning: the character's own
-  skills, basic attacks, projectiles and extra strikes. Damage over time and aura pulses are not hits (the owner,
-  2026-12-21) and do not count; nor do retaliation, a minion's, gadget's or trap's blow, or an explosion at a death or
-  an ailment's end. The third deals 50% more, a `more`, then removes every burn on that enemy, one the same hit has just
-  laid by its own chance included, and starts the count again. What it consumed then sets alight the enemies within Ashen
-  Edge's own 4 metres, as the skill already says of any fire consumed while it lasts. A burn the skill's own sentence
-  lays after its hit is a new fire and stays.
+  skills, basic attacks, projectiles and extra strikes. A hit of a skill that puts the fire out itself (Quench,
+  Flashpoint, Touch Off, Extinction) counts too: the enemy burned when the skill struck it. Damage over time and aura
+  pulses are not hits (the owner, 2026-12-21) and do not count; nor do retaliation, a minion's, gadget's or trap's blow,
+  or an explosion at a death or an ailment's end. Under the Ritualist's Conduit keystone the hits of what fights for the
+  character are its own, so a minion's, a gadget's or a taken enemy's blow counts. The third deals 50% more, a `more`,
+  then removes every burn on that enemy, one the same hit has just laid by its own chance included, and starts the count
+  again. What it consumed then sets alight the enemies within Ashen Edge's own 4 metres, as the skill already says of
+  any fire consumed while it lasts. A burn the skill's own sentence lays after its hit is a new fire and stays.
 - **Hex of Cinders (DEM-WND-P-6).** The splash is 20% of what the tick took, its energy shield's part included, to each
   other enemy within 3 metres of the hexed one, whoever lit the fire. It is damage over time and not a hit, so nothing
   that answers a hit answers it; it lights nothing and does not splash on. It is not raised again by the character's own
-  modifiers, which the tick already had. It holds for every enemy the use hexed, spread ones included, for as long as
-  the hex is on them. As every other blow of damage over time does, a splash that reaches health spreads debuffs for a
-  character whose passive says debuff damage does.
+  modifiers, which the tick already had. It holds for the enemy the use hexed, for as long as the hex is on it; a copy
+  of the hex on another enemy (by Malefice, Anathema or a passive) does not splash. As every other blow of damage over
+  time does, a splash that reaches health spreads debuffs for a character whose passive says debuff damage does.
 - **Blood Frenzy (WAR-GAX-P-1).** Rolled at the cast, before the buff counts the bleeding enemies around it, so the new
   bleeds count toward its 5% each. With no blow, a bleed lands only on an enemy with no energy shield left, the rule for
   this action since 2026-12-05. The action rolls the character's other ailment chances on the same enemies too, as it
@@ -298,8 +417,9 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
 - **Cold Blood (DTH-SW-P-4).** The 12 seconds are the whole buff, its own 6 included. "Your kills give no Fervour" is
   read as every payment for a kill credited to the character: the class's own, a skill's or a passive's for a kill, a
   row on the `kill` event, and what pays for an enemy dying near it when the character is the killer. An enemy killed
-  near the character by somebody else still pays that last one. A row that spends Fervour on a kill still spends it.
-  Every kill credited to the character adds the second, a minion's made its own included.
+  near the character by somebody else still pays that last one, and one that dies marked by the character but killed by
+  somebody else still pays what the mark pays (Death Warrant, Hungering Soul). A row that spends Fervour on a kill still
+  spends it. Every kill credited to the character adds the second, a minion's made its own included.
 - **Exhume (DTH-GAX-U-3).** Health and damage are each 60% of what the Reaper would have with everything else the
   character has, and stay at that share when a later level or item changes its figures, and after a save and a load,
   which now keeps both shares. The 400% blow is struck once. What one Reaper would reserve is worked out whole, with
@@ -308,12 +428,21 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
   rows add together and are held to 75%: beside 60% less from elsewhere the two would have reserved 7.5 where one
   reserves 6. The skill bar rounds what each reserves up, as it rounds every cost, so it reads 8 for 7.5. A second such
   row is one more Reaper and shares the same figure between three. Bone Lord's two more are priced at the divided figure
-  too, and are added to it.
+  too, and are added to it. A Reaper raised before the row was worn is re-priced as one of two when Exhume gains a level
+  while the row is worn.
 - **Grim Reach (DTH-SPR-P-4).** However the buff ends, unless the character is dead. The 2 metres are taken from melee
   attacks alone, as the buff's own 3 are given to them alone, and a skill never falls under half its own reach, the floor
   every row that shortens it already keeps. The 40% is `increased` attack speed, so it speeds what attack speed speeds.
   A second end inside the 5 seconds starts them again and lays nothing twice. Casting Grim Reach again inside them does
   not end them, so for what is left of them its reach is 1 metre more and not 3. A death clears them.
+
+**Corrected on 2026-12-21, after the coordinating session's readers compared the code with these sentences.** Ashen
+Edge's count left out two kinds of hit it now takes: those of a skill that puts the fire out itself, and a follower's
+under Conduit. Cold Blood took what Death Warrant, Hungering Soul and Danse Macabre pay for a death somebody else dealt,
+which they now pay. The coordinating session accepted both that day; the owner was not asked. That a copy of the hex does
+not splash, and how a Reaper raised before the row is priced, are how the code already worked and were not written here.
+The same session ruled that both are to change: a copy is to splash too, and a Reaper raised before the row was worn is to
+keep the right share of the reserve. This change does neither.
 
 **The research,** read 2026-12-21.
 
@@ -337,8 +466,9 @@ is `UCataclysmSkillTemplate::SetAlightAround`, split out of `IgniteAroundConsume
 
 **The tests,** in `CataclysmSecondSkillEnchantmentTests.cpp` under `Cataclysm.SecondSkillEnchantment.`, one per row,
 each with a lane that has no row as its control, and one existing save test extended
-(`APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark`). The five stats are in the lists every stat is registered
-in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Python can see.
+(`APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark`). A save written before a minion kept its shares reads both
+as whole (`Cataclysm.SaveRecords.ARunFileWithoutAMinionsSharesLoadsItWhole`). The five stats are in the lists every stat
+is registered in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Python can see.
 
 ---
 
@@ -510,7 +640,9 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
   is not a hit from where the character stands, is unchanged.
 - **Vesselstep (DEM-STF-M-6).** A trade leaves ground at both ends. The ground where the caster stood, which is where the
   creature now stands, stays under the creature however fast it moves; the ground at the caster's arrival stays, as
-  before. When the creature dies or is gone, the ground stays where it last was for the rest of its 4 seconds.
+  before. When the creature dies or is gone, the ground stays where it last was for the rest of its 4 seconds. The two
+  stay two when the creature stood so near that they would otherwise have merged into one, and an enemy in both is burned
+  once a second between them.
 - **The Gathering (DEM-WHP-U-2).** Each enemy the blow strikes goes the whole way to the aim, held to 12 metres from
   where the use is cast, in place of the skill's own pull; its knockdown applies there. Crowd control resistance and
   displacement immunity apply as to every pull. It has its own stat because `pull_toward_aim_metres` has no limit on how
@@ -524,7 +656,8 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
 - **Phalanx Stance (WAR-SPR-P-1).** One volley, at the cast, after the stance's damage and health are on the gadgets.
   Each gadget within 10 metres attacks every enemy within its own reach once, through the volley a Machinist's gadgets
   already fire on a clock. It starts no clock and moves none. A gadget that cannot act does not fire; a trap or a
-  creature is not a gadget and does not either. The 10 metres are not widened by area of effect, as the stance's own
+  creature is not a gadget and does not either. A gadget that casts one of the character's skills deals nothing in the
+  volley, because its own blow is nought. The 10 metres are not widened by area of effect, as the stance's own
   ally radius is not.
 - **Pale Rider (DTH-SPR-U-2).** Each enemy a step of the charge strikes and kills makes the walk 2 metres longer, on
   along the way it is going and at the same speed, so it lasts longer too, and its immunity to crowd control with it. The
@@ -548,6 +681,13 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
 - **Slipstream and Vesselstep.** No precedent was found. The page tried for a hit counted as from behind after a dash
   (Last Epoch's Shift) did not answer, and Path of Exile's Close Combat Support works the other way round: a melee hit
   helps the next travel skill.
+
+**Corrected on 2026-12-21, after the coordinating session's readers compared the code with these sentences.**
+Vesselstep's following ground went to the caster when the creature was removed, and did not follow at all when the
+creature had stood within 3 metres of the caster, because the ground at the arrival took its place. Both now do what the
+sentence says; the coordinating session accepted it that day, and the owner was not asked. That a gadget casting one of
+the character's skills deals nothing in the volley is how the code already worked and was not written here. The same
+session ruled that such a gadget is to cast its skill in the volley. This change does not do that.
 
 **The tests,** in `CataclysmFirstSkillEnchantmentTests.cpp` under `Cataclysm.FirstSkillEnchantment.`, one per row, each
 with a lane that has no row as its control. The six stats are in the four lists every stat is registered in:

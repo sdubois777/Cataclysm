@@ -1,5 +1,13 @@
 """`tools/apply_code_built_rows_batch12_2026_12_21.py`, run on copies of the real workbook.
 
+SINCE THE SAME DAY ONLY THE TESTS THAT NEED NO COPY OF THE WORKBOOK ARE KEPT HERE, among them the check that the
+repository's own workbook already holds what this script writes. That one still fails if a later edit changes a
+row or cell this script wrote. Nothing runs the script again, so the tests that ran it on a copy were removed, by the
+owner's choice recorded in `docs/DECISIONS.md` (2026-12-11, the workbook-script tests). THE PARAGRAPHS BELOW DESCRIBE
+THIS FILE AS IT WAS BEFORE THAT; the removed tests are in git history. They were removed when
+`apply_code_built_rows_batch13_2026_12_21` became the newest script in `tools/tests/enchantment_scripts_in_order.py`, so
+this one is no longer the newest.
+
 WHAT IS HELD, as `test_apply_code_built_rows_batch11.py` held its seven before it stopped being the newest. The
 repository's workbook holds the fourteen skill enchantments of War, Death and Demonic built in code with no workbook row:
 the two batches of 2026-12-21 for skills no item could enchant, and Smoke Bomb's and Shield Charge's from 2026-12-10 and
@@ -29,10 +37,8 @@ from __future__ import annotations
 import csv
 import pathlib
 import re
-import shutil
 import sys
 
-import openpyxl
 import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -40,10 +46,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 
 import apply_code_built_rows_batch12_2026_12_21 as script  # noqa: E402
-from apply_skill_enchantments_2026_12_04 import POSITIVES, WEIGHT  # noqa: E402
-from enchantment_scripts_in_order import take_out_after, take_out_once  # noqa: E402
 
-SHEETS = ("Enchantments", "Enchantment Effects")
 SKILLS = (
     'Slipstream',
     'Vesselstep',
@@ -62,129 +65,8 @@ SKILLS = (
 )
 
 
-@pytest.fixture(scope="module")
-def repository(tmp_path_factory) -> pathlib.Path:
-    """The repository's workbook with every enchantment script that wrote after this one taken out, the latest
-    first (`enchantment_scripts_in_order.py`): what this one was written against."""
-    workbook = tmp_path_factory.mktemp("as_this_script_found_it") / "All_Things_Cataclysm.xlsx"
-    shutil.copyfile(script.WORKBOOK, workbook)
-    take_out_after(script.__name__, workbook)
-    return workbook
-
-
-@pytest.fixture
-def taken_out(tmp_path, repository) -> pathlib.Path:
-    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
-    shutil.copyfile(repository, workbook)
-    take_out_once(script, workbook)
-    return workbook
-
-
-def _values(path: pathlib.Path, name: str) -> list[tuple]:
-    """A sheet's rows, trailing empty cells and trailing empty rows dropped."""
-    book = openpyxl.load_workbook(path, read_only=True)
-    rows = []
-    for row in book[name].iter_rows(values_only=True):
-        row = list(row)
-        while row and row[-1] is None:
-            row.pop()
-        rows.append(tuple(row))
-    while rows and not rows[-1]:
-        rows.pop()
-    return rows
-
-
 def test_the_repository_holds_the_fourteen():
     assert script.apply(script.WORKBOOK, check_only=True)[-1] == "everything is already written; nothing written"
-
-
-def test_check_reports_work_pending_on_a_copy_without_them_and_writes_nothing(taken_out):
-    before = taken_out.read_bytes()
-    assert script.main(["--check", "--workbook", str(taken_out)]) == 1
-    assert taken_out.read_bytes() == before
-
-
-def test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing(taken_out, repository):
-    report = script.apply(taken_out)
-    assert report[-1].endswith("cell(s) written, and read back"), report
-    for name in SHEETS:
-        assert _values(taken_out, name) == _values(repository, name), name
-    after_first = taken_out.read_bytes()
-    assert script.apply(taken_out)[-1] == "everything is already written; nothing written"
-    assert taken_out.read_bytes() == after_first
-
-
-def test_a_cell_holding_a_third_value_is_refused_and_nothing_is_saved(taken_out):
-    assert script.main(["--workbook", str(taken_out)]) == 0
-    book = openpyxl.load_workbook(taken_out)
-    sheet = book["Enchantments"]
-    (row,) = [r for r in range(2, sheet.max_row + 1)
-              if sheet.cell(r, POSITIVES).value == script.SKILL_ENCHANTMENTS[-1].sentence]
-    sheet.cell(row, WEIGHT).value = 9
-    book.save(taken_out)
-    before = taken_out.read_bytes()
-    assert script.main(["--workbook", str(taken_out)]) == 2
-    assert taken_out.read_bytes() == before
-    with pytest.raises(script.RulingError, match="DTH-SPR-P-4 weight is 9"):
-        script.apply(taken_out)
-
-
-def test_rows_moved_by_another_branch_are_still_found_by_their_keys(taken_out):
-    assert script.main(["--workbook", str(taken_out)]) == 0
-    book = openpyxl.load_workbook(taken_out)
-    for name in SHEETS:
-        book[name].insert_rows(2, amount=2)
-    book.save(taken_out)
-    assert script.apply(taken_out)[-1] == "everything is already written; nothing written"
-
-
-def test_take_out_refuses_a_copy_that_does_not_hold_them(taken_out):
-    with pytest.raises(script.RulingError, match="cannot take them out"):
-        script.take_out(taken_out)
-
-
-def test_the_17_effect_rows_are_written_as_ruled(taken_out):
-    """Written out, so a change to a stat, a figure, the kind or a tag shows here. Each row's stat, value and scope are
-    the ones its own `docs/DECISIONS.md` entry records. No condition and no tag row."""
-    assert script.main(["--workbook", str(taken_out)]) == 0
-    book = openpyxl.load_workbook(taken_out, read_only=True)
-    rows = list(book["Enchantment Effects"].iter_rows(values_only=True))
-    headers = {name: index for index, name in enumerate(rows[0]) if name}
-    keys = [each.key for each in script.ALL_ENCHANTMENTS]
-    columns = ("Stat", "Value Kind", "Value Low", "Value High", "Required Tags", "Action", "Action Event",
-               "Event Value", "Ailment", "Condition", "Trigger Cooldown", "Adds Tags", "Removes Tags")
-    written = [(keys.index(row[headers["Enchantment"]]),) + tuple(row[headers[name]] for name in columns)
-               for row in rows[1:] if row[headers["Enchantment"]] in keys]
-    no = None
-    assert written == [
-        (0, "buff_rear_hits_after_moving_seconds", "flat", 1, 1, "Item.Weapon.Dagger, Element.Demonic, Slot.Support", no, no, no, no, no, no, no, no),  # DEM-DAG-P-2
-        (1, "swap_ground_follows_partner", "flat", 1, 1, "Item.Weapon.Staff, Element.Demonic, Slot.Movement", no, no, no, no, no, no, no, no),  # DEM-STF-M-6
-        (2, "gathers_at_aim_within_metres", "flat", 12, 12, "Item.Weapon.Whip, Element.Demonic, Slot.Ultimate", no, no, no, no, no, no, no, no),  # DEM-WHP-U-2
-        (3, "debuff_passes_to_more_enemies", "flat", 3, 3, "Item.Weapon.Wand, Element.Demonic, Slot.Special", no, no, no, no, no, no, no, no),  # DEM-WND-S-1
-        (4, "buff_gadgets_volley_metres", "flat", 10, 10, "Item.Weapon.Spear, Element.War, Slot.Support", no, no, no, no, no, no, no, no),  # WAR-SPR-P-1
-        (5, "charge_extends_per_kill_metres", "flat", 2, 2, "Item.Weapon.Spear, Element.Death, Slot.Ultimate", no, no, no, no, no, no, no, no),  # DTH-SPR-U-2
-        (6, "buff_ground_thrown_metres", "flat", 10, 10, "Item.Weapon.Dagger, Element.War, Slot.Support", no, no, no, no, no, no, no, no),  # WAR-DAG-P-4
-        (7, "charge_turn_degrees", "flat", 90, 90, "Item.Weapon.Shield, Element.War, Slot.Movement", no, no, no, no, no, no, no, no),  # WAR-SHD-M-6
-        (7, "skill_range", "increased", 40, 40, "Item.Weapon.Shield, Element.War, Slot.Movement", no, no, no, no, no, no, no, no),  # WAR-SHD-M-6
-        (8, "buff_third_burning_hit_consumes_more_percent", "flat", 50, 50, "Item.Weapon.Sword, Element.Demonic, Slot.Support", no, no, no, no, no, no, no, no),  # DEM-SW-P-1
-        (9, "debuff_burn_ticks_splash_percent", "flat", 20, 20, "Item.Weapon.Wand, Element.Demonic, Slot.Support", no, no, no, no, no, no, no, no),  # DEM-WND-P-6
-        (10, no, no, 100, 100, "Item.Weapon.Greataxe, Element.War, Slot.Support", "roll_skill_ailments", "skill_use", 15, "Bleed", no, no, no, no),  # WAR-GAX-P-1
-        (11, "buff_kills_add_seconds_not_fervour", "flat", 1, 1, "Item.Weapon.Sword, Element.Death, Slot.Support", no, no, no, no, no, no, no, no),  # DTH-SW-P-4
-        (12, "shape_count", "flat", 1, 1, "Item.Weapon.Greataxe, Element.Death, Slot.Ultimate", no, no, no, no, no, no, no, no),  # DTH-GAX-U-3
-        (12, "summon_health_and_damage", "more", -40, -40, "Item.Weapon.Greataxe, Element.Death, Slot.Ultimate", no, no, no, no, no, no, no, no),  # DTH-GAX-U-3
-        (12, "summon_reserve_shared_with", "flat", 1, 1, "Item.Weapon.Greataxe, Element.Death, Slot.Ultimate", no, no, no, no, no, no, no, no),  # DTH-GAX-U-3
-        (13, "buff_end_quick_short_grip_seconds", "flat", 5, 5, "Item.Weapon.Spear, Element.Death, Slot.Support", no, no, no, no, no, no, no, no),  # DTH-SPR-P-4
-    ]
-
-
-def test_no_other_sheet_is_written(taken_out):
-    """The script writes the two enchantment sheets and nothing else: every other sheet is the same before and after a
-    run."""
-    book = openpyxl.load_workbook(taken_out, read_only=True)
-    others = [name for name in book.sheetnames if name not in SHEETS]
-    before = {name: _values(taken_out, name) for name in others}
-    assert script.main(["--workbook", str(taken_out)]) == 0
-    assert {name: _values(taken_out, name) for name in others} == before
 
 
 @pytest.mark.parametrize("stat", sorted({dict(row)["Stat"] for each in script.ALL_ENCHANTMENTS
@@ -221,24 +103,10 @@ def test_each_scope_names_its_one_skill(index, skill):
     assert reached == [skill], reached
 
 
-def test_the_four_area_tag_rows_are_written_as_ruled(taken_out):
-    """Issue #3265: one more row on each of four enchantments already on the sheet, holding its key, its sentence, the
-    skill's three tags and the tag it adds, and every other cell empty. The sentences are the pool's."""
-    before = list(openpyxl.load_workbook(taken_out, read_only=True)["Enchantment Effects"].iter_rows(values_only=True))
-    adds = list(before[0]).index("Adds Tags")
-    keys = [script.enchantment_key("Positive", sentence) for _, sentence, _ in script.AREA_TAG_ROWS]
-    # CONTROL: each enchantment stands without the script, and no row of it adds a tag.
-    for key in keys:
-        own = [row for row in before if key in row]
-        assert own and all(row[adds] is None for row in own), key
-    assert script.main(["--workbook", str(taken_out)]) == 0
-    rows = list(openpyxl.load_workbook(taken_out, read_only=True)["Enchantment Effects"].iter_rows(values_only=True))
-    headers = list(rows[0])
-    written = [{name: value for name, value in zip(headers, row, strict=True) if name and value is not None}
-               for row in rows[1:] if row[adds] == "Type.AOE.PointBlank" and row[headers.index("Enchantment")] in keys]
-    assert written == [
-        {"Enchantment": key, "Effect": sentence, "Required Tags": tags, "Adds Tags": "Type.AOE.PointBlank"}
-        for key, (_, sentence, tags) in zip(keys, script.AREA_TAG_ROWS, strict=True)]
+def test_the_four_area_tag_rows_are_on_the_pool_s_enchantments():
+    """Issue #3265: each of the four is named by the pool's own sentence. That the rows stand in the workbook is held by
+    the first test above, and what they add by `test_enchantment_tag_rows.py`."""
     pool = (REPO_ROOT / "docs" / "Skill_Enchantments.md").read_text(encoding="utf-8")
+    assert len(script.AREA_TAG_ROWS) == 4 and script.AREA_TAG == "Type.AOE.PointBlank"
     for pool_id, sentence, _ in script.AREA_TAG_ROWS:
         assert f"| {pool_id} | {sentence} |" in pool, pool_id

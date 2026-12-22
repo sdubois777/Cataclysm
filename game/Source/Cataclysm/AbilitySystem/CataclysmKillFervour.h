@@ -75,4 +75,12 @@ public:
 	 * stating `ScalingSource=Kill`, Danse Macabre's. `UCataclysmMovementSkill::NoteADeathWhileItRuns` pays it.
 	 */
 	static bool CountsTheDeathsWhileItRuns(const FCataclysmSkillShapeParams& Params);
+
+	/**
+	 * Whether the death of `Dying` is a kill credited to `Who`: `Who` dealt the last blow or tick on record, which is what
+	 * a death names its killer from (`UCataclysmCombatEvents::NoteDeath`), or a follower whose kills count as `Who`'s did
+	 * (`UCataclysmFervour::AFollowersKillCountsAs`). Asked by the three marks that pay for a death whoever dealt it, for
+	 * Cold Blood's skill enchantment, "While Cold Blood lasts your kills give no Fervour" (DTH-SW-P-4, 2026-12-21).
+	 */
+	static bool IsCreditedTo(const AActor* Dying, const AActor* Who);
 };
