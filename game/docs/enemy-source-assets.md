@@ -277,7 +277,8 @@ coordinating session accepted the faster rate the same day. Until then the
 interval was 2.0 and the rate 1.20, the gentlest scaling in the project. The pack
 has nothing shorter — its unrooted alternatives are 2.80. The Succubus's interval
 went from 2.6 to 1.0 on the same day; its 0.90 second clip still fits as authored. For comparison the Brute
-plays its walk at 1.11, its chase at 1.43 and its rip-and-throw montage at 1.67.
+plays its walk at 1.11, its chase at 1.43 and its rip-and-throw montage at 1.00
+(1.67 until issue #416 made that attack's wind-up as long as its animation).
 
 **There is no gap between one shot and the next.** 2.40 ÷ 2.40 is exactly
 1.00, so the clip finishes as the next one starts (2.40 ÷ 1.20 = 2.00 before). The pack ships two rooted
@@ -825,14 +826,14 @@ at 0.173 s against the ordinary clip's 40 cm at 0.067 s -- but the right hand,
 which is the one holding the rock, follows the same arc to the same peak at the
 same time.
 
-**How much the throw montage is compressed, and why.** The rock does not leave
-the hand until 1.133 + 0.539 = **1.672 s** into the montage, and
-`ACataclysmBruteCharacter::RockThrowWindUpSeconds` is **1.000 s**. So
-`MontageRateFor` compresses the whole rip and throw to a play rate of **1.672**,
-running it in 1.196 s rather than the authored 2.000 s. That is inside the 2.5
-ceiling the class treats as usable, so nothing rejects it. Whether it reads as
-hurried on a creature designed as "heavily armoured slow melee" has not been
-judged by playing it. Issue #416.
+**The throw montage plays as it was made.** The rock does not leave the hand until
+1.133 + 0.539 = **1.672 s** into the montage, and
+`ACataclysmBruteCharacter::RockThrowWindUpSeconds` is **1.67 s** since issue #416,
+so `MontageRateFor` gives it a play rate of **1.00**. Until 2026-12-21 the wind-up
+was 1.000 s and the whole rip and throw ran at 1.672 times its speed. The project
+owner judged that by playing it on 2026-08-09: "oh, his arms do move too fast. It
+looks like he's throwing the rock super fast but then it comes out much slower
+than expected."
 
 The pack also ships the rock itself and the mess it makes. One of the four rows
 below is in use.
@@ -840,7 +841,7 @@ below is in use.
 | Asset | Folder under `game/Content/ParagonRampage/` | State |
 |---|---|---|
 | `SM_Rock_To_Hold` | `Characters/Heroes/Rampage/Meshes/Rocks/` | **In use.** The throw flies it. `ACataclysmBruteCharacter::RockMeshPath` names it and hands it to `ACataclysmProjectile::Fire`. Issue #404 |
-| `M_Rock_To_Throw` | `Characters/Heroes/Rampage/Materials/Rocks/` | In use without being named anywhere: a static mesh carries its own material slots |
+| `M_Rock_To_Throw` | `Characters/Heroes/Rampage/Materials/Rocks/` | Not drawn since issue #2975. Four of its texture nodes name no texture, so it does not compile for a packaged game, which drew the rock and the hole in the engine's default material. The Brute paints `/Game/Effects/M_WarlordStone`, the project's own stone, on both |
 | `SM_Rampage_Rock_Rip_Crater` | `FX/Meshes/Debris/` | Not used. The hole left where the rock was torn out. Issue #421, with the carry state |
 | `SM_Rampage_Rock_FragA` to `FragE` | `FX/Meshes/Debris/` | **In use.** The thrown rock breaks into them where it stops. Issue #422 |
 
@@ -899,8 +900,8 @@ them as they come puts large checkered lumps on the floor, which is worse than
 nothing appearing at all.
 
 `ACataclysmDebrisBurst::Scatter` therefore takes the material as an argument, and
-`ACataclysmBruteCharacter` passes `M_Rock_To_Throw` -- the material on the rock
-the fragments are pieces of. Two other debris meshes beside them do carry real
+`ACataclysmBruteCharacter` passes the stone it paints on the rock itself, the
+project's own since issue #2975. Two other debris meshes beside them do carry real
 materials, which is what shows the placeholder is a property of these particular
 assets rather than of the pack:
 
@@ -933,8 +934,8 @@ first version of it measured X, got symmetric extremes about zero -- the
 signature of a side-to-side axis -- and reported a nonsense jog speed.
 
 **The clip is 1.1333 s long**, so the hands reach the ground 23% of the way
-through it. The montage compresses the rip, so the wall-clock moment is that
-0.2644 divided by the play rate rather than 0.2644 of wall clock.
+through it. The wall-clock moment is that 0.2644 divided by the montage's play
+rate, which is 1.00 since issue #416.
 
 **The fragments are also large.** Their half-widths run from 56 to 96 cm against
 the whole rock's 103, so five of them at their authored size would be five more
@@ -945,11 +946,10 @@ The rock is scaled to the projectile's own body width rather than shown at its
 authored size, so what is drawn and what the sweep hits are one thing rather than
 two numbers that can disagree. That is why it is not boulder-sized in flight.
 
-**The rip clip is longer than the telegraph it plays inside.** The throw's
-wind-up is 1.0 s and the clip is 1.13 s, so at authored speed it is cut off
-before the rock comes free. `ACataclysmBruteCharacter::PlayOneShot` compresses it
-to fit. That is the whole reason that function speeds a clip up but never slows
-one down.
+**The rip clip was longer than the telegraph it played inside** until issue #416:
+the wind-up was 1.0 s and the clip is 1.13 s, so at authored speed it was cut off
+before the rock came free. `ACataclysmBruteCharacter::PlayOneShot` speeds a clip
+up to fit and never slows one down for that reason.
 
 The ground smash splitting into start, loop and end matters for #351, the Brute's
 ability design, which makes the stomp the only attack that stuns. A telegraph

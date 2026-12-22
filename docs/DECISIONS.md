@@ -2,6 +2,57 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Brute's rock throw is warned of for as long as its animation lasts, 1.67 seconds instead of 1, and the rock is drawn in the project's own stone (issues #416, #2975)
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written**, and nobody has played it. The Python checks of the same
+  figures were run.
+- **The rock becomes easier to avoid.** A player has two thirds of a second more to walk out of the circle. The rock's
+  damage, its 12 second cooldown and its flight are unchanged.
+- **The rock's colour, 6B6159, a dark warm grey, is a judgement.** Nobody has seen it.
+
+**WHAT WAS WRONG WITH THE THROW.** The rock leaves the Brute's hand 1.672 seconds into its animation: 1.133 to tear it out
+of the ground and 0.539 into the clip after that. The warning was 1 second, what the wind-up rule (0.4 + Radius ÷ 3.5)
+gives a 2.1 metre circle, so the whole movement was played 1.67 times as fast as it was made. The project owner on
+2026-08-09, from playing it: "oh, his arms do move too fast. It looks like he's throwing the rock super fast but then it
+comes out much slower than expected."
+
+**THE RULING.** The coordinating session, 2026-12-21: the warning lasts as long as the animation, 1.67 seconds, and the
+design's wind-up rule says a warning is at least as long as the animation that shows it.
+
+**WHAT CHANGED.**
+- `RockThrowWindUpSeconds` is 1.67. The animation plays at the speed it was made at, and still lets the rock go exactly
+  when the warning ends.
+- The design document states the rule in its Attack Telegraphs section, and the Brute's own section states the new
+  figures: a player has about 2.4 seconds at the shortest throw and 3.1 at the longest, from the circle appearing to the
+  rock landing.
+- The simulation has the rule as `warning_seconds` in `sim/cataclysm_sim/enemy_abilities.py`: the longer of the marker's
+  own time and the animation's.
+
+**OTHER ATTACKS THAT ARE PLAYED FASTER TO FIT THEIR WARNING, NOT CHANGED HERE.** Read from the constants in the code, not
+looked at in play. Whether they follow the same rule is asked of the coordinating session.
+
+| Attack | Its animation, to the blow | Its warning | Played at |
+| :-- | :-: | :-: | :-: |
+| the Gunner's The Eleven | 1.717 s | 0.6857 s | 2.50 |
+| the Hellhound's Hellrush, the clip of its wind-up | 1.133 s | 0.83 s | 1.37 |
+| the Centurion's throw | 1.25 s | 0.9714 s | 1.29 |
+| the Gunner's Spread Shot, a quick cast with no marker | 0.617 s | 0.5 s | 1.23 |
+
+The Gatekeeper's Soulfall and Soul Harvest play whole clips of 1.833 and 2.633 seconds inside warnings of 1.257 and 2.0.
+When the blow falls inside those clips is not recorded, so whether they are too fast is not known.
+
+**WHAT WAS WRONG WITH THE ROCK.** Its material came with the art pack, and four of its texture nodes name no texture, so it
+does not compile for a packaged game (the packaging log of 2026-11-28, and again of 2026-12-21). A packaged game drew the
+rock, and the hole it came out of, in the engine's default material.
+
+**WHAT CHANGED.** The rock in the hand, the rock in the air and the hole in the floor wear one material, the project's own
+stone `/Game/Effects/M_WarlordStone`, which the Warlord turns to stone in and which is lit, opaque and cooked. The art pack
+is not in git, so an edit of the pack's material would have existed on one machine only. The next packaging log still
+names the pack's material if anything cooks it; what matters is that nothing draws it.
+
+---
+
 ## 2026-12-21 — A hybrid affix starts at tier 3 wherever one is made: the forge adds it there for the price of the addition and both raises, a shift below tier 3 never draws one, and a saved one below tier 3 is read as tier 3 (issue #2915)
 
 **SAID FIRST.**

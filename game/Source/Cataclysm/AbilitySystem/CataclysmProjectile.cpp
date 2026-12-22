@@ -192,6 +192,14 @@ void ACataclysmProjectile::SetBodyMesh(UStaticMesh* Mesh)
 	PlaceholderBody->SetRelativeScale3D(FVector(Scale, Scale, Scale));
 }
 
+void ACataclysmProjectile::SetBodyMaterial(UMaterialInterface* Material)
+{
+	for (int32 Slot = 0; Material && PlaceholderBody && Slot < PlaceholderBody->GetNumMaterials(); ++Slot)
+	{
+		PlaceholderBody->SetMaterial(Slot, Material);
+	}
+}
+
 bool ACataclysmProjectile::bNextShotDrawsNoGlow = false;
 
 ACataclysmProjectile* ACataclysmProjectile::FallOnto(AActor* Source, const FVector& Where, const FVector& FromSide,
