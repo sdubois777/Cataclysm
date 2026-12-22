@@ -74,8 +74,16 @@ accepted all three on 2026-12-21.
   does not strike. **It takes the Shadow's two checks**, ruled by the coordinating session: the enemy must be in sight
   from where the character stands, and there must be room beside it. One that fails is passed over for the next nearest,
   and with none the character stays. The sentence says "you can see", as Shadow Step's does. The sight check is now one
-  function, `UCataclysmMovement::CanSee`, used by Shadow Step, the flicker and Cut and Run. A chasm of the modifier Those
-  in the Dark blocks nothing, so neither the Shadow's moves nor this one avoids it.
+  function, `UCataclysmMovement::CanSee`, used by Shadow Step, the flicker and Cut and Run.
+- **Cut and Run never ends in a chasm and never leaves a 1 On 1 arena**, ruled by the coordinating session on 2026-12-21,
+  because it moves the player without asking and Shadow Step is a button. It rests on the owner's words of 2026-10-08 on
+  Those in the Dark: "The point is that players who just spam their movement button to blaze through the floor are more
+  likely to fall in". An enemy is passed over when the place beside it lies in the ring of a chasm a player can fall into,
+  and when it stands outside an arena the player is inside. The next nearest is tried, and with none the player stays.
+  One function answers for every move the player did not choose, `UCataclysmMovement::AutomaticMoveMayEndAt`. Shadow Step
+  and the flicker do not ask it and are unchanged. Three older moves the player does not press a button for do not ask it
+  either: the Shadow's Thousand Cuts and an item row's random teleport, which the entry "1 On 1 is ruled" of 2026-12-03
+  lets cross the ring, and Emberpierce's step behind the next enemy after a blow from behind (DEM-DAG-H-2).
 - **Leech paid by retaliation counts as leech from a blow that was not critical**, so Crimson Pact removes it.
 - **The energy shield bar says "barrier"** in place of "overleech" for a character with Thick Skin.
 

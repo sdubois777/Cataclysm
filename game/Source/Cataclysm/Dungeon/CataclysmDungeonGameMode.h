@@ -3646,6 +3646,14 @@ public:
 		int32 Placed = 0;
 	};
 	const TArray<FIntPoint>& ThoseInTheDarkChasmCellsNow() const { return ThoseInTheDarkChasmCells; }
+
+	/**
+	 * Those in the Dark: whether a player standing at `Point` falls on the next beat. Within the ring of one of this
+	 * floor's chasms (`ThoseInTheDarkMarkRadiusCm`, flat, from the middle of its cell, so not its cell's corners), on a
+	 * floor that has recorded no fall. `OutChasm`, when given, is set to that chasm's cell. The beat asks it of where the
+	 * player stands, and `UCataclysmMovement::AutomaticMoveMayEndAt` of where a move the player did not choose would end.
+	 */
+	bool APlayerWouldFallAt(const FVector& Point, FIntPoint* OutChasm = nullptr) const;
 	int32 ThoseInTheDarkChasmZonesDrawn() const;
 	int32 ThoseInTheDarkFallsOnThisFloor() const { return ThoseInTheDarkFallsNoted; }
 	const FThoseInTheDarkCount& ThoseInTheDarkCountNow() const { return ThoseInTheDarkCount; }

@@ -11239,8 +11239,9 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// enemy you can see within 6 metres of it". Measured from the SLAIN enemy, not the wearer, as the sentence says; the
 		// sphere search answers nearest first and the slain is passed over. SEEN FROM WHERE THE WEARER STANDS, and with
 		// room beside it, the Shadow's checks (`PlaceBesideInSight`), so no kill, one by damage over time from another
-		// room included, carries the wearer through a wall or into a pit; one that fails is passed over for the next
-		// nearest. It strikes nothing. No wait of its own: "each enemy you kill", so two kills of one attack move the
+		// room included, carries the wearer through a wall or into a pit. NOR INTO A CHASM NOR OUT OF A 1 ON 1 ARENA, which
+		// a move the player pressed a button for may do (`AutomaticMoveMayEndAt`). One that fails is passed over for the
+		// next nearest. It strikes nothing. No wait of its own: "each enemy you kill", so two kills of one attack move the
 		// wearer twice.
 		if (Action.bMoveToNearestOfTheSlain)
 		{

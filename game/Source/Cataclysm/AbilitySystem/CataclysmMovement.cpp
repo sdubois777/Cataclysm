@@ -9,19 +9,27 @@
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "Character/CataclysmCharacterBase.h"
+#include "Character/CataclysmOneOnOneArena.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
-bool UCataclysmMovement::StepOutOfEnemies(AActor* Mover, const FVector& LineStart)
+namespace CataclysmMovementPlaces
+{
+/**
+ * Where `Mover`, put at `Ended`, stands clear of every living hostile creature's body: the first such place on the way
+ * back toward `LineStart`, 10 cm a step and never past it. `Ended` itself when it is clear there, when no place on the way
+ * is, or when the mover has no capsule. Moves nothing.
+ */
+FVector ClearOfEnemies(const AActor* Mover, const FVector& Ended, const FVector& LineStart)
 {
 	const ACharacter* Body = Cast<ACharacter>(Mover);
-	UWorld* World = Mover ? Mover->GetWorld() : nullptr;
+	const UWorld* World = Mover ? Mover->GetWorld() : nullptr;
 	if (!Body || !World || !Body->GetCapsuleComponent())
 	{
-		return false;
+		return Ended;
 	}
 	const float MyRadius = Body->GetCapsuleComponent()->GetScaledCapsuleRadius();
-	const FVector Ended = Mover->GetActorLocation();
 	const FVector Toward = FVector(LineStart.X - Ended.X, LineStart.Y - Ended.Y, 0.0f);
 	const float Length = Toward.Size();
 	const FVector Back = Length > 0.0f ? Toward / Length : FVector::ZeroVector;
@@ -44,15 +52,33 @@ bool UCataclysmMovement::StepOutOfEnemies(AActor* Mover, const FVector& LineStar
 		const FVector At = Ended + Back * FMath::Min(Walked, Length);
 		if (!Overlaps(At))
 		{
-			if (Walked > 0.0f)
-			{
-				Mover->SetActorLocation(At, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
-				return true;
-			}
-			return false;
+			return At;
 		}
 	}
-	return false;
+	return Ended;
+}
+
+/** The feet of `Creature` at the mover's own height, where Thousand Cuts' and Cut and Run's moves both aim. */
+FVector FeetOf(const AActor* Creature, const AActor* Mover)
+{
+	return FVector(Creature->GetActorLocation().X, Creature->GetActorLocation().Y, Mover->GetActorLocation().Z);
+}
+}
+
+bool UCataclysmMovement::StepOutOfEnemies(AActor* Mover, const FVector& LineStart)
+{
+	if (!Mover)
+	{
+		return false;
+	}
+	const FVector Ended = Mover->GetActorLocation();
+	const FVector Clear = CataclysmMovementPlaces::ClearOfEnemies(Mover, Ended, LineStart);
+	if (Clear == Ended)
+	{
+		return false;
+	}
+	Mover->SetActorLocation(Clear, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	return true;
 }
 
 bool UCataclysmMovement::ClearsBodies(const AActor* Mover)
@@ -83,8 +109,8 @@ void UCataclysmMovement::PlaceBeside(AActor* Mover, const AActor* Creature)
 		return;
 	}
 	const FVector From = Mover->GetActorLocation();
-	const FVector Feet(Creature->GetActorLocation().X, Creature->GetActorLocation().Y, From.Z);
-	Mover->SetActorLocation(Feet, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	Mover->SetActorLocation(CataclysmMovementPlaces::FeetOf(Creature, Mover), /*bSweep=*/false, nullptr,
+							ETeleportType::TeleportPhysics);
 	StepOutOfEnemies(Mover, From);
 	NoteRelocatedInstantly(Mover, From);
 }
@@ -109,16 +135,31 @@ bool UCataclysmMovement::PlaceBesideInSight(AActor* Mover, const AActor* Creatur
 	{
 		return false;
 	}
+	// THE PLACE FIRST AND THE MOVE LAST, so a creature passed over moves nobody, not even there and back: that would
+	// begin the mover's standing-still clock again. ROOM: `FindTeleportSpot` leaves a free place as it is, moves a blocked
+	// one to the nearest free place, and answers false with none near.
 	const FVector From = Mover->GetActorLocation();
-	PlaceBeside(Mover, Creature);
-	// AND ROOM THERE: `FindTeleportSpot` leaves a free place as it is, moves a blocked one to the nearest free place, and
-	// answers false with none near, when the mover goes back to where it stood.
-	const FVector Beside = Mover->GetActorLocation();
-	FVector Spot = Beside;
-	const bool bRoom = Mover->GetWorld()->FindTeleportSpot(Mover, Spot, Mover->GetActorRotation());
-	Mover->SetActorLocation(bRoom ? Spot : From, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
-	NoteRelocatedInstantly(Mover, Beside);
-	return bRoom;
+	FVector Spot =
+		CataclysmMovementPlaces::ClearOfEnemies(Mover, CataclysmMovementPlaces::FeetOf(Creature, Mover), From);
+	if (!Mover->GetWorld()->FindTeleportSpot(Mover, Spot, Mover->GetActorRotation())
+		|| !AutomaticMoveMayEndAt(Mover, Spot, Creature))
+	{
+		return false;
+	}
+	Mover->SetActorLocation(Spot, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	NoteRelocatedInstantly(Mover, From);
+	return true;
+}
+
+bool UCataclysmMovement::AutomaticMoveMayEndAt(const AActor* Player, const FVector& Spot, const AActor* Creature)
+{
+	if (!Player)
+	{
+		return false;
+	}
+	const ACataclysmDungeonGameMode* Floor = ACataclysmDungeonGameMode::InWorld(Player->GetWorld());
+	return !(Floor && Floor->APlayerWouldFallAt(Spot)) && !ACataclysmOneOnOneArena::WouldBeLeft(Player, Spot)
+		&& !(Creature && ACataclysmOneOnOneArena::WouldBeLeft(Player, Creature->GetActorLocation()));
 }
 
 FVector UCataclysmMovement::SpotBehind(const AActor* Mover, const AActor* Creature)

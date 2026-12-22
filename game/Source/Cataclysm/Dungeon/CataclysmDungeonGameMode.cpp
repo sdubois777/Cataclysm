@@ -11040,28 +11040,45 @@ void ACataclysmDungeonGameMode::StepThoseInTheDark(ACataclysmPlayerCharacter* Pl
 		}
 	}
 
-	// THE FALL: THE PLAYER STANDS WITHIN A CHASM'S RING. Ruled 2026-10-09: the place that falls is the place that is
-	// marked. The flat distance from the player to the middle of the nearest chasm's cell is at or within the mark's
-	// radius. So the corners of a chasm's cell, which lie outside the ring, are safe ground. No two chasms are side
-	// by side, so their middles are 5.6 metres or more apart and no place is within two rings. Asked here, on the
-	// beat, and nowhere else. Only the player is asked, so no creature, minion or follower falls. Once a floor.
-	const FVector PlayerAt = Player->GetActorLocation();
+	// THE FALL: THE PLAYER STANDS WITHIN A CHASM'S RING (`APlayerWouldFallAt`). A player falls here, on the beat, and
+	// nowhere else. Only the player is asked, so no creature, minion or follower falls. Once a floor.
+	FIntPoint Chasm(-1, -1);
+	if (APlayerWouldFallAt(Player->GetActorLocation(), &Chasm))
+	{
+		ThePlayerFellIntoAChasm(Player, Chasm);
+	}
+}
+
+bool ACataclysmDungeonGameMode::APlayerWouldFallAt(const FVector& Point, FIntPoint* OutChasm) const
+{
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || ThoseInTheDarkFallsNoted != 0)
+	{
+		return false;
+	}
+	// Ruled 2026-10-09: the place that falls is the place that is marked. The flat distance from the point to the middle
+	// of the nearest chasm's cell is at or within the mark's radius. So the corners of a chasm's cell, which lie outside
+	// the ring, are safe ground. No two chasms are side by side, so their middles are 5.6 metres or more apart and no
+	// place is within two rings.
 	FIntPoint NearestChasm(-1, -1);
 	float NearestCm = TNumericLimits<float>::Max();
 	for (const FIntPoint& Chasm : ThoseInTheDarkChasmCells)
 	{
-		const float Cm = static_cast<float>(FVector::Dist2D(CurrentFloor->WorldOfCell(Chasm), PlayerAt));
+		const float Cm = static_cast<float>(FVector::Dist2D(CurrentFloor->WorldOfCell(Chasm), Point));
 		if (Cm < NearestCm)
 		{
 			NearestCm = Cm;
 			NearestChasm = Chasm;
 		}
 	}
-	const bool bWithinAChasmsRing = NearestCm <= Effects::ThoseInTheDarkMarkRadiusCm;
-	if (bWithinAChasmsRing && ThoseInTheDarkFallsNoted == 0)
+	if (NearestCm > UCataclysmDungeonModifierEffects::ThoseInTheDarkMarkRadiusCm)
 	{
-		ThePlayerFellIntoAChasm(Player, NearestChasm);
+		return false;
 	}
+	if (OutChasm)
+	{
+		*OutChasm = NearestChasm;
+	}
+	return true;
 }
 
 void ACataclysmDungeonGameMode::ThePlayerFellIntoAChasm(ACataclysmPlayerCharacter* Player, FIntPoint Chasm)

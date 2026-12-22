@@ -49,6 +49,13 @@ public:
 	/** Whether `Point` is inside the ring, measured along the floor from its centre. */
 	bool IsInside(const FVector& Point) const;
 
+	/**
+	 * Whether going to `Point` would take `Character` out of an arena that holds it and that it is inside: every arena
+	 * standing is asked, since two carriers can each have raised one. Asked by a move the player did not choose
+	 * (`UCataclysmMovement::AutomaticMoveMayEndAt`), 2026-12-21; no move the player presses a button for asks it.
+	 */
+	static bool WouldBeLeft(const AActor* Character, const FVector& Point);
+
 	/** Takes the ring away. Safe to call twice. */
 	void Lower();
 

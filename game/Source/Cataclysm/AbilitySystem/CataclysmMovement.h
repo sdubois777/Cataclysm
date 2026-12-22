@@ -160,11 +160,27 @@ public:
 
 	/**
 	 * Cut and Run's move (the owner's Berserker tree edit, 2026-12-21; the coordinating session's ruling of that day that
-	 * it takes the Shadow's checks): `PlaceBeside`, only for a creature the mover can see (`CanSee`), and then the nearest
-	 * place the world finds it room (`UWorld::FindTeleportSpot`), as `PlaceBehind` asks, so it never ends inside a wall or
-	 * a pit's blocker. False, with the mover where it stood, for a creature out of sight or with no room beside it.
+	 * it takes the Shadow's checks): to where `PlaceBeside` puts the mover, only for a creature the mover can see
+	 * (`CanSee`), and then the nearest place the world finds it room (`UWorld::FindTeleportSpot`), as `PlaceBehind` asks,
+	 * so it never ends inside a wall or a pit's blocker; AND ONLY WHERE A MOVE THE PLAYER DID NOT CHOOSE MAY END
+	 * (`AutomaticMoveMayEndAt`). False for a creature that fails any of these, and then the mover has not been moved at
+	 * all: the place is worked out first, so its standing-still clock runs on.
 	 */
 	static bool PlaceBesideInSight(AActor* Mover, const AActor* Creature);
+
+	/**
+	 * WHETHER A MOVE THE PLAYER DID NOT CHOOSE MAY PUT THEM AT `Spot`, beside `Creature` when it is beside one. Ruled by
+	 * the coordinating session on 2026-12-21, on the owner's words of 2026-10-08 about chasms: "The point is that players
+	 * who just spam their movement button to blaze through the floor are more likely to fall in". A kill is no movement
+	 * button. No to a place where the player would fall into a chasm (`ACataclysmDungeonGameMode::APlayerWouldFallAt`),
+	 * and no to leaving a 1 On 1 arena the player is inside, by the place or by the creature being outside it
+	 * (`ACataclysmOneOnOneArena::WouldBeLeft`).
+	 *
+	 * ASK IT BEFORE THE PLAYER IS MOVED, since it reads where they stand. Cut and Run asks it; a move the player presses a
+	 * button for (Shadow Step, a flicker, a blink) does not, and falls or crosses as it always has. EVERY NEW MOVE THAT
+	 * HAPPENS TO THE PLAYER ON AN EVENT ASKS IT.
+	 */
+	static bool AutomaticMoveMayEndAt(const AActor* Player, const FVector& Spot, const AActor* Creature = nullptr);
 
 	/**
 	 * Where Shadow Step puts the mover (the Death line's finishing slice E, 2026-11-26): behind `Creature`, opposite its

@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmLeech.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -22,10 +23,16 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmClassStats.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyModifiers.h"
+#include "Character/CataclysmOneOnOneArena.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPlayerClassStats.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmFloorObstacle.h"
+#include "Dungeon/CataclysmFloorPlan.h"
 #include "Interface/CataclysmPlayerEffects.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
@@ -208,11 +215,13 @@ namespace CataclysmBerserkerTreeEditTest
 		UCataclysmEquipmentComponent* Equipment = nullptr;
 	};
 
-	/** A creature on the monsters' side at (X, Y) metres holding `Health`, with no defences and no attack. */
-	ACataclysmEnemyCharacter* BerserkerEditCreatureAt(UWorld* World, float X, float Y, float Health)
+	/** A creature on the monsters' side at `Where` holding `Health`, with no defences and no attack. */
+	ACataclysmEnemyCharacter* BerserkerEditCreatureAt(UWorld* World, const FVector& Where, float Health)
 	{
-		ACataclysmEnemyCharacter* Made = World->SpawnActor<ACataclysmEnemyCharacter>(
-			FVector(X * 100.0f, Y * 100.0f, 0.0f), FRotator::ZeroRotator);
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Made =
+			World->SpawnActor<ACataclysmEnemyCharacter>(Where, FRotator::ZeroRotator, Spawn);
 		if (Made)
 		{
 			Made->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
@@ -226,6 +235,12 @@ namespace CataclysmBerserkerTreeEditTest
 			Its->SetNumericAttributeBase(UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 0.0f);
 		}
 		return Made;
+	}
+
+	/** The same at (X, Y) metres on the ground a test world has none of. */
+	ACataclysmEnemyCharacter* BerserkerEditCreatureAt(UWorld* World, float X, float Y, float Health)
+	{
+		return BerserkerEditCreatureAt(World, FVector(X * 100.0f, Y * 100.0f, 0.0f), Health);
 	}
 
 	float BerserkerEditHealthOf(const AActor* Actor)
@@ -927,6 +942,285 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCutAndRunBlockedTest,
 	TestTrue(*FString::Printf(TEXT("**and does not stand in the pit (%.1f cm from it, its body %.1f)**"), FromPit(Pitted.At),
 							  Pitted.BodyRadius),
 			 FromPit(Pitted.At) > Pitted.BodyRadius - 2.0f);
+	return true;
+}
+
+CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCutAndRunChasmTest,
+	"Cataclysm.BerserkerEdit.CutAndRunPassesOverAnEnemyBesideWhichThePlayerWouldFallIntoAChasm")
+{
+	using namespace CataclysmBerserkerTreeEditTest;
+	// A MOVE THE PLAYER DID NOT CHOOSE NEVER ENDS IN A CHASM, the coordinating session's ruling of 2026-12-21. On a floor
+	// carrying Those in the Dark the player stands on a cell beside a chasm's. The enemy nearest to the one it kills
+	// stands on the chasm, where a creature does not fall: it is passed over for the next nearest, and with no other the
+	// player stays. THE CONTROL: the same floor from the same seed without the row, where the player goes to that same
+	// enemy, and to a place inside the chasm's ring. AND THE RING, NOT THE CELL: the corner of the chasm's cell is allowed.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	const FBerserkerEditPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestTrue(TEXT("set-up: a possessed player and a dungeon"), Player.IsUsable() && Mode)
+		|| !Player.WearSwordAndAxe(*this))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+
+	/**
+	 * Floor 2 of the dungeon of this seed, with the chasms or without, and none of its own creatures. THE SAME CHASMS
+	 * EVERY TIME: a cell the player stands on as a floor is filled takes no chasm, nor does one the last floor's stairs
+	 * are on. So the player stands 2 kilometres off the floor first, and the floor is built twice, which puts the stairs on
+	 * this floor's own exit before the build that counts. The build stands the player at the entrance.
+	 */
+	const auto Enter = [Mode, &Player](int32 Seed, bool bChasms) -> bool
+	{
+		Mode->DungeonModifiers.Reset();
+		if (bChasms)
+		{
+			Mode->DungeonModifiers.Add(FName(UCataclysmDungeonModifierEffects::ThoseInTheDarkKey));
+		}
+		Mode->DungeonSeed = Seed;
+		bool bThere = true;
+		for (int32 Build = 0; Build < 2 && bThere; ++Build)
+		{
+			Player.Character->SetActorLocation(FVector(-200000.0, -200000.0, 0.0));
+			bThere = Mode->GoToFloor(2, Player.Character) && Mode->CurrentFloor && Mode->CurrentFloor->IsBuilt()
+				&& Mode->CurrentFloor->CellOfWorld(Player.Character->GetActorLocation())
+					== Mode->CurrentFloor->GetPlan().Entrance;
+		}
+		Mode->ClearFloorEnemies();
+		return bThere;
+	};
+	/** The middle of a cell, at the height the floor stands the player. */
+	const auto MiddleOf = [Mode, &Player](FIntPoint Cell) -> FVector
+	{
+		const FVector Middle = Mode->CurrentFloor->WorldOfCell(Cell);
+		return FVector(Middle.X, Middle.Y, Player.Character->GetActorLocation().Z);
+	};
+
+	// A CHASM, A CELL BESIDE IT TO STAND ON, AND ANOTHER BESIDE THAT ONE, all three empty, on the first seed that has them.
+	const FIntPoint Sides[4] = {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)};
+	int32 Seed = 0;
+	FIntPoint OnChasm(-1, -1);
+	FIntPoint Stand(-1, -1);
+	FIntPoint Elsewhere(-1, -1);
+	for (int32 Tried = 1; Tried <= 20 && Seed == 0; ++Tried)
+	{
+		if (!Enter(Tried, /*bChasms=*/true))
+		{
+			continue;
+		}
+		const FCataclysmFloorPlan& Plan = Mode->CurrentFloor->GetPlan();
+		const TArray<FIntPoint>& Chasms = Mode->ThoseInTheDarkChasmCellsNow();
+		const auto IsEmpty = [World, &Plan, &MiddleOf](FIntPoint Cell)
+		{
+			return Plan.IsFloor(Cell) && Cell != Plan.Entrance && Cell != Plan.Exit
+				&& !World->OverlapBlockingTestByChannel(MiddleOf(Cell), FQuat::Identity, ECC_Pawn,
+														FCollisionShape::MakeSphere(60.0f));
+		};
+		const auto SeenFrom = [World, &MiddleOf](FIntPoint From, FIntPoint To)
+		{
+			return !World->LineTraceTestByChannel(MiddleOf(From), MiddleOf(To), ECC_Visibility);
+		};
+		for (const FIntPoint& Chasm : Chasms)
+		{
+			for (const FIntPoint& Side : Sides)
+			{
+				for (const FIntPoint& Next : Sides)
+				{
+					const FIntPoint Here = Chasm + Side;
+					const FIntPoint There = Here + Next;
+					if (Seed == 0 && There != Chasm && !Chasms.Contains(Here) && !Chasms.Contains(There) && IsEmpty(Chasm)
+						&& IsEmpty(Here) && IsEmpty(There) && SeenFrom(Here, Chasm) && SeenFrom(Here, There))
+					{
+						Seed = Tried;
+						OnChasm = Chasm;
+						Stand = Here;
+						Elsewhere = There;
+					}
+				}
+			}
+		}
+	}
+	if (!TestTrue(TEXT("set-up: one of 20 seeds has a chasm and two empty cells in a row from it"), Seed > 0))
+	{
+		return false;
+	}
+
+	struct FEnded
+	{
+		bool bUsable = false;
+		FVector Began = FVector::ZeroVector;
+		FVector At = FVector::ZeroVector;
+		float FromNearest = -1.0f;
+		float FromOther = -1.0f;
+	};
+	const auto Kill = [&](bool bChasms, bool bAnother) -> FEnded
+	{
+		FEnded Ended;
+		if (!TestTrue(TEXT("set-up: the floor"), Enter(Seed, bChasms))
+			|| !TestTrue(TEXT("set-up: the three cells are floor, and the chasm is there when the row is"),
+						 Mode->CurrentFloor->GetPlan().IsFloor(OnChasm) && Mode->CurrentFloor->GetPlan().IsFloor(Stand)
+							 && Mode->CurrentFloor->GetPlan().IsFloor(Elsewhere)
+							 && Mode->ThoseInTheDarkChasmCellsNow().Contains(OnChasm) == bChasms))
+		{
+			return Ended;
+		}
+		Player.Character->SetActorLocation(MiddleOf(Stand));
+		Player.Take({{TEXT("Berserker_dw_001"), 1, 0}, {TEXT("Berserker_capstone_50"), 1, 2}});
+		Player.FillFervour();
+		// THE ONE TO KILL IS A METRE FROM THE PLAYER ON THE CHASM'S SIDE, so the enemy on the chasm is the nearer to it.
+		const FVector Toward = (MiddleOf(OnChasm) - MiddleOf(Stand)).GetSafeNormal2D();
+		ACataclysmEnemyCharacter* Slain = BerserkerEditCreatureAt(World, MiddleOf(Stand) + 100.0f * Toward, 100.0f);
+		ACataclysmEnemyCharacter* Nearest = BerserkerEditCreatureAt(World, MiddleOf(OnChasm), 100000.0f);
+		ACataclysmEnemyCharacter* Other =
+			bAnother ? BerserkerEditCreatureAt(World, MiddleOf(Elsewhere), 100000.0f) : nullptr;
+		if (!TestTrue(TEXT("set-up: the creatures"), Slain && Nearest && (Other || !bAnother)))
+		{
+			return Ended;
+		}
+		Ended.Began = Player.Character->GetActorLocation();
+		BerserkerEditBlow(Player.Character, Slain, 10000000.0f);
+		Ended.bUsable = TestTrue(TEXT("set-up: it dies"), UCataclysmSkillEffects::IsDead(Slain));
+		Ended.At = Player.Character->GetActorLocation();
+		Ended.FromNearest = BerserkerEditMetresBetween(Player.Character, Nearest);
+		Ended.FromOther = Other ? BerserkerEditMetresBetween(Player.Character, Other) : -1.0f;
+		for (ACataclysmEnemyCharacter* Made : {Slain, Nearest, Other})
+		{
+			if (IsValid(Made))
+			{
+				Made->Destroy();
+			}
+		}
+		return Ended;
+	};
+
+	const FEnded Open = Kill(/*bChasms=*/false, /*bAnother=*/true);
+	const FEnded Passed = Kill(/*bChasms=*/true, /*bAnother=*/true);
+	const FEnded Alone = Kill(/*bChasms=*/true, /*bAnother=*/false);
+	if (!Open.bUsable || !Passed.bUsable || !Alone.bUsable)
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("CUT AND RUN AND A CHASM: seed %d, chasm cell %s, stands on %s; with no chasm %.2f m from the "
+								 "nearest; with it %.2f from it and %.2f from the other; alone it moved %.1f cm"),
+							Seed, *OnChasm.ToString(), *Stand.ToString(), Open.FromNearest, Passed.FromNearest,
+							Passed.FromOther, FVector::Dist2D(Alone.At, Alone.Began)));
+	TestTrue(TEXT("control: with no chasm there the player stands beside the nearest"), Open.FromNearest < 2.0f);
+	// THE LAST FLOOR ENTERED CARRIES THE CHASMS, and the places are the same in all three.
+	TestTrue(TEXT("control: and that place is one the player would fall from, with the chasm there"),
+			 Mode->APlayerWouldFallAt(Open.At));
+	TestTrue(TEXT("**with the chasm there that enemy is passed over for the next nearest**"), Passed.FromOther < 2.0f);
+	TestEqual(TEXT("**and with no other the player stays where it was**"),
+			  static_cast<float>(FVector::Dist2D(Alone.At, Alone.Began)), 0.0f, 1.0f);
+	TestFalse(TEXT("no move the player did not choose may end in the middle of the chasm"),
+			  UCataclysmMovement::AutomaticMoveMayEndAt(Player.Character, MiddleOf(OnChasm)));
+	TestTrue(TEXT("but the corner of its cell, outside the ring, is allowed"),
+			 UCataclysmMovement::AutomaticMoveMayEndAt(Player.Character,
+													   MiddleOf(OnChasm) + FVector(170.0f, 170.0f, 0.0f)));
+	return true;
+}
+
+CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCutAndRunArenaTest,
+	"Cataclysm.BerserkerEdit.CutAndRunPassesOverAnEnemyOutsideTheArenaThatHoldsThePlayer")
+{
+	using namespace CataclysmBerserkerTreeEditTest;
+	// NOR DOES IT TAKE THE PLAYER OUT OF A 1 ON 1 ARENA, the same ruling. A carrier 5 metres from the player raises its
+	// ring, 8 metres round itself, by its own timed steps. The player kills a creature inside. The enemy nearest to the
+	// slain stands outside the ring: it is passed over for the next nearest, which is inside; with no other the player
+	// stays, and has not moved at all, so its standing-still clock runs on. The arena stands after both. THE CONTROL: the
+	// same creatures in the same places and no arena, where the player goes to that same enemy.
+	struct FEnded
+	{
+		bool bUsable = false;
+		FVector At = FVector::ZeroVector;
+		float FromOutside = -1.0f;
+		float FromInside = -1.0f;
+		float StillFor = -1.0f;
+		bool bArenaStands = false;
+	};
+	const auto Kill = [this](bool bArena, bool bAnother) -> FEnded
+	{
+		FEnded Ended;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return Ended;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+		const FBerserkerEditPlayer Player(World);
+		if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()) || !Player.WearSwordAndAxe(*this))
+		{
+			return Ended;
+		}
+		Player.Take({{TEXT("Berserker_dw_001"), 1, 0}, {TEXT("Berserker_capstone_50"), 1, 2}});
+		ACataclysmEnemyCharacter* Carrier = BerserkerEditCreatureAt(World, -5.0f, 0.0f, 100000.0f);
+		if (!TestNotNull(TEXT("set-up: the carrier"), Carrier))
+		{
+			return Ended;
+		}
+		if (bArena)
+		{
+			// THE CALL ON THE FIRST STEP, AND THE SECOND OF WARNING ON THE FOUR AFTER IT. The other creatures come after, since
+			// the forming eats every ally inside.
+			Carrier->ModifierRows.Add(FName(UCataclysmEnemyModifiers::OneOnOneRow));
+			for (int32 Step = 0; Step < 5; ++Step)
+			{
+				UCataclysmEnemyModifiers::TimedStep(Carrier, 0.25f);
+			}
+		}
+		if (!TestTrue(TEXT("set-up: an arena holds the player when one is asked for"),
+					  (ACataclysmOneOnOneArena::Holding(Player.Character) != nullptr) == bArena))
+		{
+			return Ended;
+		}
+		// STILL FOR 5 SECONDS: the first sample remembers the place, and the second finds the player there.
+		UCataclysmMovement::SampleStep(Player.Character);
+		UCataclysmMovement::SampleStep(Player.Character);
+		World->TimeSeconds += 5.0;
+		Player.FillFervour();
+		ACataclysmEnemyCharacter* Slain = BerserkerEditCreatureAt(World, 2.0f, 2.0f, 100.0f);
+		ACataclysmEnemyCharacter* Outside = BerserkerEditCreatureAt(World, 6.0f, 0.0f, 100000.0f);
+		ACataclysmEnemyCharacter* Inside = bAnother ? BerserkerEditCreatureAt(World, -2.0f, -1.0f, 100000.0f) : nullptr;
+		if (!TestTrue(TEXT("set-up: the creatures"), Slain && Outside && (Inside || !bAnother)))
+		{
+			return Ended;
+		}
+		BerserkerEditBlow(Player.Character, Slain, 10000000.0f);
+		Ended.bUsable = TestTrue(TEXT("set-up: it dies"), UCataclysmSkillEffects::IsDead(Slain));
+		Ended.At = Player.Character->GetActorLocation();
+		Ended.FromOutside = BerserkerEditMetresBetween(Player.Character, Outside);
+		Ended.FromInside = Inside ? BerserkerEditMetresBetween(Player.Character, Inside) : -1.0f;
+		Ended.StillFor = Player.System->SecondsSinceMoved();
+		// THE STEP THAT ENDS AN ARENA ITS PLAYER HAS LEFT.
+		UCataclysmEnemyModifiers::TimedStep(Carrier, 0.25f);
+		Ended.bArenaStands = ACataclysmOneOnOneArena::Holding(Player.Character) != nullptr;
+		return Ended;
+	};
+
+	const FEnded Open = Kill(/*bArena=*/false, /*bAnother=*/true);
+	const FEnded Passed = Kill(/*bArena=*/true, /*bAnother=*/true);
+	const FEnded Alone = Kill(/*bArena=*/true, /*bAnother=*/false);
+	if (!Open.bUsable || !Passed.bUsable || !Alone.bUsable)
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("CUT AND RUN AND AN ARENA: with none %.2f m from the one outside; with one %.2f from it and "
+								 "%.2f from the one inside; alone at %s, still for %.2f s"),
+							Open.FromOutside, Passed.FromOutside, Passed.FromInside, *Alone.At.ToCompactString(),
+							Alone.StillFor));
+	TestTrue(TEXT("control: with no arena the player stands beside the nearest, 6 metres off"), Open.FromOutside < 2.0f);
+	TestEqual(TEXT("control: and that move begins its standing-still clock again"), Open.StillFor, 0.0f, 0.01f);
+	TestTrue(TEXT("**with the arena that enemy is passed over for the next nearest, inside**"), Passed.FromInside < 2.0f);
+	TestTrue(TEXT("**and the arena still stands**"), Passed.bArenaStands);
+	TestEqual(TEXT("**with no other the player stays where it was**"), static_cast<float>(Alone.At.Size2D()), 0.0f, 1.0f);
+	TestEqual(TEXT("**and has stood still for all of the 5 seconds**"), Alone.StillFor, 5.0f, 0.01f);
+	TestTrue(TEXT("and the arena still stands"), Alone.bArenaStands);
 	return true;
 }
 
