@@ -2,6 +2,42 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A minion beside its walking player walks on at the player's own speed instead of stopping and setting off again (issue #3023)
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written**, and nobody has played it.
+- **Two figures are judgements**: a minion comes no nearer than 1 metre to a player who is walking, and a player whose walk
+  points within 60 degrees of straight at the minion is one the minion waits for.
+- **A minion can still stop, once, after the player turns sharply**: a turn brings the player nearer to it, and within 1
+  metre it stands until the player has gone on.
+
+**WHAT WAS WRONG.** The project owner, 2026-12-02: "Brutes have stopped walking fluidly, instead they're kinda stutter
+stepping. The skelly mages and risen minions appear to do the same". The Brute's half was settled earlier today: a chasing
+Brute has no slow frame on a floor with a navigation mesh. The minion's half was measured by
+`Cataclysm.SteadyWalk.AMinionFollowingAWalkingPlayerIsMeasuredFrameByFrame` in the joint run of 2026-12-21: a Skeletal
+Mage following a player at 400 cm/s for 20 seconds stopped **13 times, and 105 of 570 frames were under half its speed**.
+A minion walks at 1.25 times its player's speed (the owner's ruling of 2026-11-20), so it caught the player up, stopped 3
+metres from it, and set off again when the player had gone on.
+
+**THE RULING.** The coordinating session, 2026-12-21, under the owner's delegation: within 3 metres of the place it is
+walking to, while that place moves, a minion walks at its player's own speed, and at 1.25 times again once it falls behind.
+
+**WHAT CHANGED.**
+- `ACataclysmEnemyController::FollowCommander` stops a follower within 3 metres only when its commander does not walk, or
+  walks toward it. Otherwise it walks on, and `IsKeepingPace` says so.
+- `UCataclysmCommand::HeldToTheCommandersPace` holds such a follower to its commander's walking speed, before the slow a
+  skill use puts on it. It is asked last, after the follower's own hastes, because any speed above the player's would carry
+  it into the player. It is asked in the three places a follower's speed is written: a summoned minion's, a creature's and
+  a Brute's.
+- **It is one rule for every follower**, so it holds for a summon, a thrall, a minion led to the point ahead of the player,
+  and a monster's own followers.
+- A player that blinks or dashes has no walk while it does, so nothing changes there.
+
+**Tests:** `Cataclysm.FollowerPace.`, three; and the measured walk above now runs twice, with the player's walk hidden from
+the minion as its control, and holds the second run to a third of the control's stops at most.
+
+---
+
 ## 2026-12-21 — The Brute's rock throw is warned of for as long as its animation lasts, 1.67 seconds instead of 1, and the rock is drawn in the project's own stone (issues #416, #2975)
 
 **SAID FIRST.**

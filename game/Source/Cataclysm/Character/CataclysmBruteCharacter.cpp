@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmBruteCharacter.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDebrisBurst.h"
 #include "AbilitySystem/CataclysmMeshWidth.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -369,7 +370,8 @@ void ACataclysmBruteCharacter::ApplyChaseSpeed()
 	//
 	// AND WITHOUT THE VENGEFUL WRAITHS RULE'S 1.2 WHILE SOMETHING COMMANDS IT, as `RefreshWalkSpeed` does: a Brute is one
 	// of the kinds a wraith rises as. Issue #2793; see `WalkSpeedMultiplier`.
-	Movement->MaxWalkSpeed = Designed * WalkSpeedMultiplierWithSlows();
+	Movement->MaxWalkSpeed =
+		UCataclysmCommand::HeldToTheCommandersPace(this, Designed * WalkSpeedMultiplierWithSlows());
 }
 
 void ACataclysmBruteCharacter::RefreshWalkSpeed()
