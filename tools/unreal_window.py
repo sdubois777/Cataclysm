@@ -829,12 +829,22 @@ def errors_of(log: str) -> dict[str, list[str]]:
     return {test: found for test, lines in EVENTS.findall(log) if (found := ERROR.findall(lines))}
 
 
+def new_folder(path: pathlib.Path) -> pathlib.Path:
+    """`path`, made; or the first of `path`_2, _3 and so on that is not there yet. Two starts can fall in one second."""
+    for number in itertools.count(1):
+        one = path if number == 1 else path.with_name(f"{path.name}_{number}")
+        try:
+            one.mkdir(parents=True)
+        except FileExistsError:
+            continue
+        return one
+
+
 class Window:
     """One start of a window: what it did, in order, printed as it goes and kept in `results.json`."""
 
     def __init__(self, plan: Plan, name: str, commit: str, out: pathlib.Path, programs: Programs):
-        self.plan, self.name, self.out, self.programs = plan, name, out.resolve(), programs
-        self.out.mkdir(parents=True)
+        self.plan, self.name, self.out, self.programs = plan, name, new_folder(out.resolve()), programs
         #: The part it is at, where a start after a stop would go on.
         self.at = plan.begin
         self.failed: set[str] = set()

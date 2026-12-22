@@ -86,7 +86,9 @@ attacks are marked.
 ## 2026-12-21 — For Grave Shroud's first 5 seconds every hit its holder lands counts as from behind, beside the aura it keeps (issue #2885)
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written**, and nobody has played it.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: Grave Shroud's five seconds never asked about.
+- **Nobody has played it.**
 - The sentence and the parameter of the row `Death_Dagger_Support` are on a branch of their own,
   `docs/grave-shroud-sentence`, because the design workbook cannot be merged. Both branches land together.
 
@@ -110,8 +112,10 @@ that act on the aura stay as they are.
 ## 2026-12-21 — A press on an enemy out of reach attacks from where the player stands while a movement key steers or Left Shift is held, a held attack goes on after its enemy's death, and three smaller faults found by reading
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written**, and nobody has played it. The bent flight of Cinder Rush's
-  wave was worked out in a copy of the turning rule, not flown.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  No guard proof was made for this entry's changes.
+- **Nobody has played it.**
+- The bent flight of Cinder Rush's wave was worked out in a copy of the turning rule, not flown.
 - All five were found by other sessions reading today's earlier fixes, and not in play.
 
 **THE TWO RULINGS ON THE BASIC ATTACK** (the coordinating session, 2026-12-21, under the owner's delegation), both so that a
@@ -148,7 +152,9 @@ reading in `Cataclysm.StatPipeline.AReadingAHairUnderAWholeStepCountsAsOnIt`.
 
 **SAID FIRST.**
 - **Nobody has played it, and every figure is a first guess** for the owner to tune after playing.
-- **It has not been built or run in Unreal as this is written.** The window's own entry says what ran.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: seconds left that do not carry over, a clock that runs out and
+  kills nobody, and a loaded walk with no seconds left.
 - **Nothing was measured above tier 2.** The figures for tiers 3 to 8 continue a straight line and nothing supports them.
 - **The third sentence of the design's row, "Rewards scale with clear speed", is not built here.** It is the next change.
 
@@ -327,7 +333,9 @@ new names: `FourAurasFitTheMaximumAndAFifthDoesNot` and `AFallingMaximumLetsNoAu
 ## 2026-12-21 — A minion beside its walking player walks on at the player's own speed instead of stopping and setting off again (issue #3023)
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written**, and nobody has played it.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: a minion that never keeps the player's pace.
+- **Nobody has played it.**
 - **Two figures are judgements**: a minion comes no nearer than 1 metre to a player who is walking, and a player whose walk
   points within 60 degrees of straight at the minion is one the minion waits for.
 - **A minion can still stop, once, after the player turns sharply**: a turn brings the player nearer to it, and within 1
@@ -339,7 +347,8 @@ Brute has no slow frame on a floor with a navigation mesh. The minion's half was
 `Cataclysm.SteadyWalk.AMinionFollowingAWalkingPlayerIsMeasuredFrameByFrame` in the joint run of 2026-12-21: a Skeletal
 Mage following a player at 400 cm/s for 20 seconds stopped **13 times, and 105 of 570 frames were under half its speed**.
 A minion walks at 1.25 times its player's speed (the owner's ruling of 2026-11-20), so it caught the player up, stopped 3
-metres from it, and set off again when the player had gone on.
+metres from it, and set off again when the player had gone on. **With the rule below, the same walk had no slow frame in 576**
+(the second joined run of 2026-12-21).
 
 **THE RULING.** The coordinating session, 2026-12-21, under the owner's delegation: within 3 metres of the place it is
 walking to, while that place moves, a minion walks at its player's own speed, and at 1.25 times again once it falls behind.
@@ -363,9 +372,11 @@ the minion as its control, and holds the second run to a third of the control's 
 ## 2026-12-21 — An Unreal window is run by one tool from registration files, for one branch or for several joined ones, and stops at the first difference from what was registered
 
 **SAID FIRST.**
-- **The tool has not run a window with Unreal yet.** Its first use is to be the second joined window. Its tests put a
-  stand-in in the place of the build, of the test run and of the list of running programs. What was tried on real material
-  is under EVIDENCE.
+- **Its first window with Unreal was the second joined one, on 2026-12-21**, with 17 registrations of twelve parts. Its
+  tests put a stand-in in the place of the build, of the test run and of the list of running programs.
+- **What that window showed of the tool, and is corrected:** after a failed whole run it refused to start again, because it
+  took that run's `Saved_Tests` folders for left-overs. It kept only the first words of some lines that tests print. It took
+  another session's compile check for a build, and did not start.
 - **It cannot name every group a change can break.** In the first joined window two tests of `Cataclysm.Enchantments.`
   failed only in the whole run. No registration had named that group, and `--check` does not propose it.
 - **It does not make one branch's window shorter.** It makes several branches cost about the window of one.
@@ -475,8 +486,9 @@ drawn only as it lands. Nobody has ruled on them.
 ## 2026-12-21 — The ten Void skills for the Staff and the Warhammer get their rows, and the Singularity is the first Void class with stats of its own
 
 **SAID FIRST.**
-- **Not run in Unreal when this entry was written.** The editor step that rebuilds `DT_WeaponSkills` and `DT_ClassStats` from
-  the tables had not run either. Until it has, the game holds neither the skills nor the class line.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: Fold Space striking only where the player arrives, a skill that
+  pulls and knocks nobody down, and Shard Rain throwing at the farthest enemy instead of the nearest.
 - **Nobody has played it.** Every number of a skill and of the class is a first guess.
 - **The Singularity has no passive tree yet.** A character stands on its line and has nothing of the class to spend points on.
 - **The list the owner read did not state how long one use of the two Heavy skills takes.** Those two figures are judgement 1.
@@ -565,7 +577,7 @@ script refuses a cell somebody else changed, and that the simulation holds the s
 document names every Ultimate whose knockdown is longer than every stun. **In Unreal**, the six tests of
 `Cataclysm.VoidSkillRows.` (`CataclysmVoidSkillCodeTests.cpp`) use the rows of the game's own table: what a Void Staff and a Void
 Warhammer give, and what Fold Space, Gravity Drop, Shard Rain, Dent and Crush do. One test of `Cataclysm.ClassLine.` holds the
-Singularity's figures at levels 1 and 100. They had not run when this entry was written.
+Singularity's figures at levels 1 and 100. They passed in the joined run named at the top of this entry.
 
 ---
 
@@ -615,8 +627,9 @@ table to the game's.
 ## 2026-12-21 — The Brute's rock throw is warned of for as long as its animation lasts, 1.67 seconds instead of 1, and the rock is drawn in the project's own stone (issues #416, #2975)
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written**, and nobody has played it. The Python checks of the same
-  figures were run.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  No guard proof was made for this entry's changes.
+- **Nobody has played it.**
 - **The rock becomes easier to avoid.** A player has two thirds of a second more to walk out of the circle. The rock's
   damage, its 12 second cooldown and its flight are unchanged.
 - **The rock's colour, 6B6159, a dark warm grey, is a judgement.** Nobody has seen it.
@@ -667,7 +680,9 @@ names the pack's material if anything cooks it; what matters is that nothing dra
 
 **SAID FIRST.**
 - **Nobody has played it.**
-- **It has not been built or run in Unreal as this is written.** The window's own entry says what ran.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: the double's damage over time no longer known as its own, a saved
+  death that does not say who dealt it, and a character past the threshold with no mark that is never asked again.
 - **The snapshot written to the shared library of corrupted characters, which the design also calls being consumed, is not
   part of this.** Nor is the rule for a party, that nobody is consumed when one player leaves alive: there are no parties
   yet ([#56](https://github.com/sdubois777/Cataclysm/issues/56)).
@@ -893,7 +908,8 @@ game's, and `tools/tests/test_a_skills_level_lowers_its_costs.py` checks which f
 ## 2026-12-21 — A hybrid affix starts at tier 3 wherever one is made: the forge adds it there for the price of the addition and both raises, a shift below tier 3 never draws one, and a saved one below tier 3 is read as tier 3 (issue #2915)
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written.** The Python checks of the same rules were run.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  No guard proof was made for this entry's changes.
 - **Adding a hybrid takes 1 day of the run, where adding a plain affix and raising it to tier 3 by hand takes 3.** It is 6
   forge days, and the run spends a fifth of them, rounded, and at least one. Three crafts of 1, 2 and 3 forge days cost the
   run a day each.
@@ -974,8 +990,9 @@ for forty frames not drawn and thirteen drawn. What it looks like is not checked
 ## 2026-12-21 — The Rift Duelist, the Void's first creature: it runs round to its target's side, rolls into a marked circle and cuts it twice; and `Cataclysm.OpenDungeon`, a console line that walks a dungeon of one Cataclysm at any difficulty tier
 
 **SAID FIRST.**
-- **Not built in Unreal when this was written.** Python tests that read the source had passed. No automation test had run,
-  and the table the game reads the creature's figures from had not been made again from `game/Data/EnemyArchetypes.csv`.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: the roll harming whom it passes, a stun that ends the attack only
+  a quarter of a second later, and a circle that stays on the floor when its creature dies.
 - **Nobody has seen the creature.** Its clips were read from the art pack's files, with no editor and nothing drawn in the
   game.
 - **Every figure of it is a judgement**, taken from this game's own light creatures where one fits. The research below
@@ -1077,7 +1094,9 @@ marked attacks.
 ## 2026-12-21 — The Void Nexus has its room and its body, and a console command fights any Cataclysm's boss at any tier without touching the save
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: a boss that a push can move, the plain round room in place of its
+  own, and what was played in a practice fight going on into the next level.
 - **Nobody has seen any of it.** Not whether the room reads as black, not whether the golem reads as black and purple, not
   how much of the player a 7 metre boss hides.
 - **The boss has no attack yet.** It stands in the middle and turns to the player. A campaign that faces the Void still
@@ -1166,7 +1185,9 @@ seen.
 ## 2026-12-21 — Seven more skill enchantments, each changing whom a skill reaches or where it starts: Flashpoint carries on through enemies to the next burning ones, Impaler's circle grows while its trap waits, Impale tears the spear out of a pinned enemy, Quietus deals the enemy struck a share of its cash-in, Searing Lash cracks behind too, Armor Piercing Bolt is fired from a gadget, Tether binds up to 4 (rows batch 13)
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: Quietus's added damage being a critical strike, Impaler's circle
+  growing past 5 metres, and Impale laying a new pin before the spear is torn out.
 - **Nobody has played it.** No item rolled with these rows has been seen in a game.
 - **One point departs from a sentence of the design, and the enchantment says so.** Flashpoint's added darts pass through
   enemy bodies, and the design says a charge does not. The reason is under Flashpoint below.
@@ -1457,7 +1478,8 @@ character's state already, so the row's condition is judged. `CONDITIONED_STATS_
 ## 2026-12-21 — A weapon drops with, and the forge adds, only a damage type that has skills written for that weapon type; a weapon that already carries another keeps it
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written.** The Python checks of the same tables were run.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: a weapon carrying a type that has no skill.
 - **A Shield and a two-handed Crossbow now drop with War and nothing else**, because War is the only damage type with
   skills for either. The enchantment "This weapon has 2-4 damage types" therefore adds nothing on those two, and reaches
   no more than 2 on an Axe, a Crossbow, a Staff or a Wand, until more skills are written.
@@ -1666,7 +1688,8 @@ the round trip. The older scripts that wrote the four enchantments leave a later
 ## 2026-12-21 — Character creation offers a damage type only when a skill is written for it with the chosen weapon; one the weapon can never carry is still listed greyed, and a saved character keeps the pair it has
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this was written.** The Python checks of the same tables were run.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  No guard proof was made for this entry's changes.
 - **It is about the creation screen and the console command only.** A dropped weapon, the forge and an item's tooltip
   still count a damage type whether or not its skills are written, so a weapon found later can still carry a type that
   gives its holder no skill. That is a question put to the coordinating session, not answered when this was written.
@@ -1845,7 +1868,9 @@ is registered in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds 
 ## 2026-12-21 — The Berserker tree as the owner approved it: critical strikes build a barrier, Iron Will leeches from overkill, an attack at maximum Fervour is always critical, Unstoppable counts the next attacks as at maximum Fervour, Eternal Hunger leaves leech as the only recovery of life, and three unused mechanisms go
 
 **SAID FIRST.**
-- **Not yet built or run in Unreal when this was written.** The Unreal tests are written and none has been compiled.
+- **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
+  Its guard proofs failed exactly the tests predicted: Unstoppable's counted attacks not counting as at maximum Fervour,
+  Vital Strikes making only the first blow critical, and a chasm that does not stop a move the player did not choose.
 - **The design workbook holds the edit's rows**, written by `tools/reapply_berserker_tree_edit_workbook.py`: the Passive
   Effects sheet goes from 1155 rows to 1156.
 - **Nobody has played it.**
