@@ -8,6 +8,10 @@ Decisions made outside the Google Drive documents, newest first.
 - **Not built, not run and not measured when this was written.** The frame benchmark (issue #3032) has not run yet, so
   no figure here says what either change saves.
 - **Nobody has played it.**
+- **The build to compare with is `9c2ab831b`**, which has the benchmark and not this change. It is older than the change
+  to difficulty tiers 3 to 8 of the same day, which the build with this change contains. The benchmark's creatures are
+  tier 1: it opens the dungeon map with no campaign, and the game mode's own tier is then the lowest. That change left
+  tiers 1 and 2 as they were, so it does not alter the fight. Read from the code, not from a run.
 
 **WHAT WAS FOUND.** The owner's play log of 2026-12-21, 76 minutes, has 4,213 writes of the run record: 2,591 for "a
 fight starting", 1,113 for a creature dying, 490 for an item, 17 for a floor and 2 for a build change. Frames that wrote
