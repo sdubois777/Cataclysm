@@ -294,6 +294,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmSkillTemplate::MeleeReachBonusCm for the swing and for the
 		// basic attack's walk into reach. Issue #1515, the Overreach keystone.
 		TEXT("melee_reach_metres"),
+		// How near a landed melee blow pulls what it strikes, in metres from the
+		// attacker, read by UCataclysmSkillTemplate::MeleePullToWithinCm with the
+		// skill's tags in LayTheLandedBlowsHolds. The owner's Ravager tree edit,
+		// 2026-12-21: Overreach. No base.
+		TEXT("melee_hits_pull_to_within_metres"),
 		// Flat centimetres of reach on a melee strike, read by the same
 		// function and added to the metres. The reach enchantment's stat since
 		// issue #2883 (D8), so its roll is a whole number.
@@ -381,11 +386,18 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Weaken the holder applied does not run down on an enemy that near.
 		// Issue #1515.
 		TEXT("applied_cripple_and_weaken_held_within_metres"),
-		// Ground Down's radius and share of both speeds, read by
+		// Ground Down's radius, the share of both speeds a creature loses for
+		// each second it has stayed inside, and the most it may lose, read by
 		// UCataclysmDebuffs::GroundDownStep for the creatures near the holder.
-		// Issue #1515.
+		// Issue #1515, and the owner's Ravager tree edit of 2026-12-21.
 		TEXT("enemies_near_slowed_within_metres"),
-		TEXT("enemies_near_slowed_percent"),
+		TEXT("enemies_near_slowed_percent_per_second"),
+		TEXT("enemies_near_slowed_most_percent"),
+		// Wade In's radius and the share of weapon damage each enemy inside it
+		// takes a second, read by FCataclysmWadeIn::Step. The owner's Ravager
+		// tree edit, 2026-12-21.
+		TEXT("enemies_near_damaged_within_metres"),
+		TEXT("enemies_near_damaged_weapon_percent"),
 		// Nothing Wasted's cap, as a share of the melee hit the store is added
 		// to, read by UCataclysmAbilitySystemComponent::NoteMitigatedDamage and
 		// SpendStoredMitigatedDamage. Issue #1515.
@@ -911,6 +923,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// The owner's Bulwark tree edit, 2026-12-21. No gameplay attribute and no base.
 		TEXT("hit_share_taken_from_fervour"),
 		TEXT("lethal_hit_paid_from_fervour"),
+		// Unbreaking's limit on what one hit may take, as a share of maximum
+		// health, read by UCataclysmVitalAttributeSet before the soak above. The
+		// owner's Ravager tree edit, 2026-12-21. No gameplay attribute and no base.
+		TEXT("single_hit_cap_percent_of_maximum_health"),
 		// And Last Resort's cap, read by UCataclysmAbilitySystemComponent::ApplyPoolAction. The same edit.
 		TEXT("fervour_spent_heal_cap_percent"),
 		// Three of the owner's Berserker tree edit, 2026-12-21, none with a gameplay attribute or a base: Unstoppable's

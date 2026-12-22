@@ -2373,7 +2373,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						LeechTags,
 						// AND WHAT A HIT DEALT PAST THE LIFE THE ENEMY HAD LEFT, for Iron Will alone (the owner's Berserker
 						// tree edit, 2026-12-21). "Your hits": not a damage-over-time tick, nor an aura's pulse.
-						Hit.bIsDamageOverTime || Hit.bIsAnAurasPulse ? 0.0f : Outcome.Overkill);
+						Hit.bIsDamageOverTime || Hit.bIsAnAurasPulse ? 0.0f : Outcome.Overkill,
+						// AND THE LIFE LEECH THE ROW OF THE SKILL THAT DEALT IT STATES (the Void Fist's Rip Away, 2026-12-21),
+						// for the same blows: its hit, and no tick of what it laid.
+						Hit.bIsDamageOverTime || Hit.bIsAnAurasPulse
+							? 0.0f
+							: UCataclysmSkillEffects::LifeLeechOfTheSkill(Data.EffectSpec.GetContext()));
 				}
 				// AND A MINION'S OR A THRALL'S BLOW PAYS ITS COMMANDER'S SHARED LEECH, the same figure (the Death trees'
 				// slice C6d2, 2026-11-25). OUTSIDE THE NO-LEECH CHECK ABOVE: every minion's blow carries that tag, so

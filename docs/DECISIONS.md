@@ -2,6 +2,176 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The ten Void skills of the Wand and the Whip: two skills that silence, one that frightens, a lash that drags everything to the farthest enemy it hit, and a blink that takes the enemies beside its user along
+
+**SAID FIRST.**
+- **Not run in Unreal when this entry was written**, and the editor step that rebuilds `DT_WeaponSkills` from the table had not
+  run either. Until it has, the game does not hold these skills.
+- **Nobody has played it.** Every number is a first guess.
+- **MANY ARMS' DAMAGE IS NOT DECIDED.** The owner decides one rule for every Ultimate that hits many times. Until then its row
+  says 100% a lash.
+- **Many Arms lashes nine times and not eight**, as the list the owner read said: once at the press, then every half second for
+  4 seconds. War's Whirlwind of Steel, which has the same length and the same interval, also swings nine times. More attack speed
+  gives more lashes in the same time, as it does for every skill that spins.
+- **Dread Whisper does not frighten the same enemy twice in a row.** It is ready again after 3 seconds, and an enemy that was
+  stunned, knocked down or frightened cannot be again for 5. The second whisper strikes it and it does not run.
+- **Two skill enchantments of the Death trees change a little**, judgement 6.
+
+**THE OWNER'S WORDS, 2026-12-21**, on the lists of the last twenty-five Void skills: "Void skills: Dagger - the ultimate seems to
+be basically the same thing as the death dagger ultimate everywhere at once. Ultimates with multiple hits - I came across this issue
+for the death dagger ultimate, when an ultimate hits a bunch of times, we've pre nerfed its damage. So what ends up happening is your
+ultimate does basically nothing, which feels pretty bad considering the cost. Seeing "Many Arms" made me think of this. The rest
+seems good". So these ten are written as listed, apart from Many Arms' damage.
+
+**WHAT.** `tools/reapply_void_last_skills_workbook.py`, which wrote the Fist's and the Spear's ten rows, fills ten more.
+
+| Skill | Slot | What it does | Damage | Cooldown | Mana |
+|---|---|---|---|---|---|
+| Unmaking | Wand, Support | A curse on an enemy up to 14 meters away and up to 5 more within 4 meters of it. For 8 seconds each takes 15% increased damage from all sources and deals 20% less | none | 8 s | 36 |
+| Null Bolt | Wand, Heavy | A bolt through every enemy up to 14 meters ahead. Each loses 1% of its current health a second for 4 seconds | 151% | none | 9 |
+| Silence | Wand, Ultimate | Strikes every enemy within 12 meters and silences each for 4 seconds: it can use no ability but its basic attack | 350% | 21.9 s | 164 |
+| Step Between | Wand, Movement | A blink of up to 10 meters. Every enemy within 3 meters of either end is struck and silenced for 1.5 seconds | 100% | 4 s | 16 |
+| Dread Whisper | Wand, Special | Strikes an enemy up to 14 meters away and up to 3 more within 4 meters of it. Each runs from the player for 3 seconds | 150% | 3 s | 14 |
+| Grasping Dark | Whip, Support | For 8 seconds every enemy within 5 meters is made 40% slower each second and loses 1% of its current health a second for 4 seconds | none | 8 s | 24 |
+| Crack Together | Whip, Heavy | A narrow cone of 5 meters. Every enemy struck is dragged to the farthest one struck and loses 1% of its current health a second for 4 seconds | 224% | none | 9 |
+| Many Arms | Whip, Ultimate | For 4 seconds every enemy within 8 meters is struck every half second, and each time it is dragged closer to the player: 2 meters, then 1, then half a meter, and so on | not decided; 100% a lash until it is | 40 s | 300 |
+| Dragged Under | Whip, Movement | A blink of up to 12 meters. Every enemy within 3 meters is taken along and set down around the player. Every enemy within 3 meters of either end is struck | 100% | 4.4 s | 16 |
+| Snatch | Whip, Special | Every enemy within 3 meters of a point up to 14 meters away is struck, dragged to it, held there for 2 seconds, and loses 1% of its current health a second for 4 seconds | 150% | 1.4 s | 14 |
+
+An Ultimate also costs 50 Fervour, the slot's figure.
+
+**THE CODE.** Five of the ten needed some. Four parameters of a row are new. The generator and the game refuse each where it could
+do nothing.
+
+| Parameter | What it does | For |
+|---|---|---|
+| `SilenceSeconds=<seconds>` | On a Strike or a Movement skill: each enemy the blow lands on is silenced for that long | Silence, Step Between |
+| `FearSeconds=<seconds>` | On a Debuff: each enemy the blow lands on runs from the skill's user for that long | Dread Whisper |
+| `PullsToFarthest=1` | On a Strike that pulls: it drags what it struck to where the farthest of them stood | Crack Together |
+| `TakesEnemiesAlong=1` | On a blink with a radius: the enemies within it of the place it began arrive with its user | Dragged Under |
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **One use of Null Bolt takes 1.2 times a basic attack, and one of Crack Together 1.3 times.** The first is Malefice's, the
+   Demonic Wand's Heavy, the second Soul Lash's, the Death Whip's. The list did not state them. The accepted mana and damage follow
+   from them.
+2. **Crack Together measures who is farthest from the middle of the player to the middle of each enemy, as the lash strikes.** The
+   farthest one stays. If the blow kills it, the others are still dragged to where it stood. The rule that a second pull inside 5
+   seconds goes half as far applies, so a second lash at once drags the same enemies half the way.
+3. **Each lash of Many Arms drags toward where the player stands at that lash.**
+4. **Dragged Under sets the enemies down 2 meters from the player**, spread evenly around, the first on the far side. Two skill
+   enchantments already do it so. It is no pull: nothing is halved, and it does not shorten a pull that follows.
+5. **An enemy for whom there is no room around the place of arrival stays where it was**, and is struck there. So does a boss.
+6. **An enemy is never put down behind a wall.** A blink often ends against one. Up to eight spots around the player are tried for
+   each enemy, and one counts only when the player's place can see it. The two skill enchantments that carry enemies the same way
+   get this rule too: Grave Return's ("every enemy within 4 meters of where you left is dragged with you") and Soul Herd's ("drags
+   every enemy within 6 meters of where you leave along with you"). By reading the code, and not by play, both could put an enemy
+   behind a wall until now, where nobody could reach it again.
+7. **Grasping Dark carries the tag of a debuff and not that of a buff.** It gives its user nothing, so what lengthens or strengthens
+   the user's buffs does not reach it.
+8. **The Wand's five skills are spells and the Whip's Snatch is a ranged attack**, as the other damage types' are.
+9. **Bosses:** Silence and Step Between silence them, Unmaking weakens them, Crack Together, Many Arms and Snatch drag them, and
+   Snatch holds them. Dread Whisper strikes one and does not frighten it, and Dragged Under leaves one where it stands. These are
+   the rules already written for a silence, a pull, a hold, a fear and a relocation.
+
+**WHAT IT MEETS.** The Null Emperor set's six pieces gain one stack for each hit on a silenced enemy, whoever silenced it. So both of
+the Wand's silences fill it.
+
+**FOUND ON THE WAY, NOT CHANGED.** Soul Herd's enchantment carries the enemies to the point aimed at, also when a wall stops the leap
+short of it. Read in the code, not seen in play.
+
+**No genre research for this entry.** It adds no formula: the silence, the fear, the pulls, the hold and the relocation are rules
+this game already has, and every figure is a row's.
+
+**Tests.** `tools/tests/test_void_skill_keys.py` holds each parameter accepted and refused, the simulation's copy, the game's
+parser and the five cells that needed code. `tools/tests/test_reapply_void_last_skills_workbook.py` holds that the workbook holds
+every cell the script writes. **In Unreal**, the twelve tests of `Cataclysm.VoidWandWhipDagger.` (`CataclysmVoidLastSkillsTests.cpp`)
+read the ten rows from the game's own table: what a Void Wand and a Void Whip give, what the four new parameters refuse, and what
+each of the ten skills does.
+
+---
+
+## 2026-12-21 — The ten Void skills of the Fist and the Spear: a blow that gives health back, a shot that drags the neighbours of the enemy it holds, a blink that drags what it strikes to where it began, a line that hits each enemy harder than the last, and a buff whose hits kill the weakest
+
+**SAID FIRST.**
+- **Not run in Unreal when this entry was written**, and the editor step that rebuilds `DT_WeaponSkills` from the table had not
+  run either. Until it has, the game does not hold these skills.
+- **Nobody has played it.** Every number is a first guess.
+- **Rip Away costs more than the price method answers**, 15 mana and 1.5 seconds where it answers 8 and 0.8. The list the owner
+  accepted states the higher figures, because the method does not count the health the blow gives back.
+- **The list the owner read did not state how long one use of the two Heavy skills takes.** Those two figures are judgement 1.
+
+**THE OWNER'S WORDS, 2026-12-21**, on the lists of the last twenty-five Void skills: "The rest seems good", after naming two
+Ultimates of the Dagger and the Whip, which are not in this entry. So these ten are written as listed.
+
+**WHAT.** `tools/reapply_void_last_skills_workbook.py` fills ten rows of the Weapon Skills sheet, which until now named only a
+weapon, the damage type and a slot.
+
+| Skill | Slot | What it does | Damage | Cooldown | Mana |
+|---|---|---|---|---|---|
+| Appetite | Fist, Support | For 8 seconds an enemy that the player's hit leaves below 10% of its health dies. A boss does not; the player's hits deal 10% more damage to a boss instead | none | 8 s | 24 |
+| Beckon | Fist, Heavy | Strikes one enemy up to 5 meters away, drags it 3 meters closer, and it loses 1% of its current health a second for 4 seconds | 268% | none | 10 |
+| Swallow | Fist, Ultimate | One blow on one enemy. Left below 25% of its health it dies, a boss excepted. If it dies, the cooldown is over at once | 400% | 12 s | 75 |
+| Pounce | Fist, Movement | A leap of up to 8 meters. Every enemy within 2.5 meters of the landing is struck and held in place for 2 seconds | 100% | 3.6 s | 17 |
+| Rip Away | Fist, Special | One blow on one enemy. 20% of the damage it takes comes back as health over 3 seconds | 150% | 1.5 s | 15 |
+| Long Dark | Spear, Support | For 8 seconds enemies more than 5 meters away take 25% more damage from the player's hits, and the player takes 25% less from them | none | 8 s | 24 |
+| Lance of Nothing | Spear, Heavy | A line through every enemy up to 14 meters ahead. Each takes 20% more for every enemy struck before it, up to 100% more | 137% to 274% | none | 11 |
+| Axis | Spear, Ultimate | Strikes every enemy within 8 meters of a point up to 12 meters away. For 6 seconds the ground there draws them to that point at a steady 3 meters a second, hurts them and makes them 40% slower | 300%, then 50% a second | 28.1 s | 211 |
+| Vanishing Point | Spear, Movement | A blink of up to 10 meters. Every enemy within 5 meters of either end is struck and dragged to the place the player left | 100% | 4 s | 21 |
+| Anchor | Spear, Special | Strikes the first enemy within 14 meters and holds it for 2 seconds. Every other enemy within 4 meters of it is dragged to it | 150% | 0.9 s | 9 |
+
+An Ultimate also costs 50 Fervour, the slot's figure. Swallow gives its cooldown back and neither its mana nor its Fervour.
+
+**THE CODE.** Five of the ten needed some. Two parameters of a row are new, and three work on another kind of skill than before.
+The generator and the game refuse each where it could do nothing.
+
+| Parameter | What is new | For |
+|---|---|---|
+| `LifeLeech=<percent>` | New, on a Strike: that percent of what its blow took comes back as life leech | Rip Away |
+| `PullsToStart=1` | New, on a blink that pulls: it drags to the point the blink began at | Vanishing Point |
+| `PullsNeighboursWithin=<metres>` | Also on a shot that flies: the enemy it lands on is where the others are dragged to | Anchor |
+| `ScalingSource=Pierced` with `MoreDamagePer` | Was accepted, and nothing in the game counted it | Lance of Nothing |
+| `KillsBelowPercent=<percent>` | Also on a self buff that works on every hit. The game already did it; the generator refused it | Appetite |
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **One use of Beckon takes 1.4 times a basic attack, and one of Lance of Nothing 1.5 times.** The first is Septic Hook's, the
+   Death Fist's Heavy, the second Impale's, the Demonic Spear's. The accepted mana and damage follow from them.
+2. **Rip Away's 20% is added to the character's own life leech**, and what raises, lowers or removes that leech does the same to
+   it. It is paid over 3 seconds from the hit and counts only the damage the enemy took, as all leech does.
+3. **Rip Away is not a healing skill.** It carries no tag under `Stat.Recovery`, because the owner's healing skills are Living
+   Pyre and Blood Pyre alone (2026-10-09).
+4. **Anchor's drag is not a hit.** The enemies dragged take no damage from it. The one enemy it lands on is not dragged. If the
+   shot kills that enemy, the others are dragged to where it fell, as Weight does.
+5. **Vanishing Point drags all the way**, up to 15 meters, and the rule that a second pull inside 5 seconds goes half as far
+   applies to it. Its cooldown is 4 seconds, so a second blink at once drags the same enemies half the way. An enemy passes
+   the player's own body on the way, which can stand between it and that place, and the enemy nearest the place goes first.
+6. **Lance of Nothing counts five enemies at most.** That is what "up to 100% more" is at 20% each, and the same limit that a
+   skill enchantment of the Demonic Spear's Skewer already has. With that enchantment on another skill the two do not meet.
+7. **Appetite works on hits.** Damage over time that leaves an enemy below 10% does not kill it, and neither does a minion's
+   blow. The next hit does.
+8. **Long Dark measures from the middle of the player to the middle of the enemy, at the moment of the hit.** A hit that a
+   gadget repeats is measured from the gadget, as for every row that asks a distance.
+9. **Bosses:** Beckon, Vanishing Point, Anchor and Axis drag them, Pounce and Anchor hold them, and Appetite and Swallow do not
+   kill them. These are the rules already written for a pull, for a hold and for a kill.
+10. **The two values the Heavy skills are priced by stay where they were**, judgement 7 of the entry on the Staff's and the
+    Warhammer's skills.
+
+**THE MAW.** Its own planned rule eats an enemy below 15% of its health, and Appetite's 10% is added to it: 25%. The design
+document says so where it describes the class. Nothing of it is built, because the class has no tree.
+
+**No genre research for this entry.** It adds no formula: the leech, the kill below a share of health, the pulls and the hold
+are rules this game already has, and every figure is a row's.
+
+**CORRECTED ON THE WAY.** A comment in `CataclysmSkillShape.h` listed `Pierced` among the things a row may count and nothing
+reads.
+
+**Tests.** `tools/tests/test_void_skill_keys.py` holds each parameter accepted and refused, the simulation's copy, the game's
+parser and the five cells that needed code. `tools/tests/test_reapply_void_last_skills_workbook.py` holds that the workbook holds
+every cell the script writes and that the script refuses a cell somebody else changed. **In Unreal**, the twelve tests of
+`Cataclysm.VoidFistAndSpear.` (`CataclysmVoidLastSkillsTests.cpp`) read the ten rows from the game's own table: what a Void Fist and
+a Void Spear give, what the two new parameters refuse, and what each of the ten skills does.
+
+---
+
 ## 2026-12-21 — For Grave Shroud's first 5 seconds every hit its holder lands counts as from behind, beside the aura it keeps (issue #2885)
 
 **SAID FIRST.**

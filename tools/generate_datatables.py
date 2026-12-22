@@ -951,7 +951,19 @@ SHAPE_PARAMS = {
                # THE VOID WARHAMMER'S FAULT, 2026-12-21: the same blow lands
                # again this many seconds later, where the first one was struck
                # (`check_void_skill_keys`).
-               "StrikesAgainAfter"},
+               "StrikesAgainAfter",
+               # THE VOID FIST'S RIP AWAY, 2026-12-21: this percent of what the
+               # row's own blows deal comes back to their striker as health, as
+               # life leech does (`check_void_skill_keys`).
+               "LifeLeech",
+               # THE VOID WAND'S SILENCE, 2026-12-21: what each blow lands on
+               # can use nothing but its basic attack for this many seconds,
+               # bosses too (`check_void_skill_keys`).
+               "SilenceSeconds",
+               # THE VOID WHIP'S CRACK TOGETHER, the same day: the Pull draws
+               # what the swing hit to the farthest enemy it hit, and not to
+               # its user (`check_void_skill_keys`).
+               "PullsToFarthest"},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -1007,7 +1019,13 @@ SHAPE_PARAMS = {
                    # draws toward where the area lands and not toward the
                    # caster (No Way Out), and one made as the `CastDelay`
                    # begins (Fallen Moon) (`check_void_skill_keys`).
-                   "PullsToLandingPoint", "PullsAtDelayStart"},
+                   "PullsToLandingPoint", "PullsAtDelayStart",
+                   # THE VOID SPEAR'S ANCHOR, 2026-12-21: a flown shot whose
+                   # Pull draws the enemies within this many metres of the one
+                   # it strikes toward that one, and leaves the one struck
+                   # where it is, as a self buff's blows do
+                   # (`check_void_skill_keys`).
+                   "PullsNeighboursWithin"},
     # `Interval` JOINED ON 2026-09-02 WITH THE SPEAR'S HELD FAST, whose
     # sentence has a per-second half: "any pinned enemy within 12 meters is
     # set alight again each second it is held". Until then a self buff was
@@ -1085,7 +1103,12 @@ SHAPE_PARAMS = {
                  # enemies within this many metres of the one struck toward it,
                  # in place of moving the one struck
                  # (`check_void_skill_keys`).
-                 "PullsNeighboursWithin"},
+                 "PullsNeighboursWithin",
+                 # THE VOID FIST'S APPETITE, 2026-12-21: while the buff runs,
+                 # each blow its holder lands kills an enemy it leaves below
+                 # this percent of its health, never a boss, as a Strike's own
+                 # blows do (`check_void_skill_keys`).
+                 "KillsBelowPercent"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -1132,7 +1155,18 @@ SHAPE_PARAMS = {
                  # now states (`check_war_skill_keys_ws4c`).
                  "TriggerRadius", "ArmingSeconds", "DepartureTrapNeedsEnemyWithin",
                  "TrapLifeSeconds", "TrapStrikesEach", "TrapAilment",
-                 "TrapAilmentMagnitude"},
+                 "TrapAilmentMagnitude",
+                 # THE VOID SPEAR'S VANISHING POINT, 2026-12-21: a blink whose
+                 # Pull draws what it struck to the place it LEFT, and not to
+                 # where its user now stands (`check_void_skill_keys`).
+                 "PullsToStart",
+                 # THE VOID WAND'S STEP BETWEEN, 2026-12-21, as on Strike.
+                 "SilenceSeconds",
+                 # THE VOID WHIP'S DRAGGED UNDER, the same day: a blink that
+                 # takes the enemies within its Radius of the place it left
+                 # along, and puts them round its user where it arrives
+                 # (`check_void_skill_keys`).
+                 "TakesEnemiesAlong"},
     # Subjugate takes ONE enemy, which is what MaxTargets says everywhere else.
     #
     # `Taunts` JOINED ON 2026-11-24 WITH THE DEATH SKILLS, issue #2885: the
@@ -1201,8 +1235,12 @@ SHAPE_PARAMS = {
     # `OnDeath=SpreadDebuff` beside it. `RisesAs` JOINED THE SAME DAY, N5: the
     # kind that rises from a creature dying under the curse, beside
     # `OnDeath=Rise` (Death Rattle's husk).
+    #
+    # `FearSeconds` JOINED ON 2026-12-21, the Void Wand's Dread Whisper: each
+    # enemy the curse lands on runs from its user for this many seconds
+    # (`check_void_skill_keys`).
     "Debuff": {"Range", "Radius", "MaxTargets", "Duration",
-               "SpreadWhen", "SpreadRadius", "KillFervour", "RisesAs"},
+               "SpreadWhen", "SpreadRadius", "KillFervour", "RisesAs", "FearSeconds"},
 }
 
 #: The movement modes, and what each one is.
@@ -1301,7 +1339,7 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_war_skill_keys_ws4b(params, shape, where)
     check_war_skill_keys_ws4c(params, where)
     check_war_skill_keys_ws4d(params, where)
-    check_void_skill_keys(params, where)
+    check_void_skill_keys(params, shape, where)
     # LAST, so a key's own check names its own partner first: Shield Wall's `WallSheltersPercent` asks for a
     # `TerrainSize` and a `TerrainDuration` in its own words (`check_war_skill_keys_ws4d`).
     check_a_reach_at_death_and_a_terrains_size(params, where)
@@ -1485,29 +1523,49 @@ def check_war_skill_keys_ws4d(params: dict[str, str], where: str) -> None:
                             f"buff's cast")
 
 
-def check_void_skill_keys(params: dict[str, str], where: str) -> None:
-    """Refuse the first Void weapon skills' keys where they could not do what they say. 2026-12-21.
+def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> None:
+    """Refuse the Void weapon skills' keys where they could not do what they say. 2026-12-21.
 
     `PullsToLandingPoint` (No Way Out, Fallen Moon) is a switch written 1
     beside a `ForcedMovement` naming Pull, on an area placed at the aim: a
     `Speed` or a `Pierce` strikes along a line. `PullsAtDelayStart` (Fallen
     Moon) is a switch written 1 beside it and a `CastDelay` above nought.
-    `PullsNeighboursWithin` (Weight) is above nought, beside `EveryBlow=1` and a
-    `ForcedMovement` naming Pull. `StrikesAgainAfter` (Fault) is above nought,
-    on a strike that lands one blow. `GroundPullSpeed` (Gravity Well) is above
-    nought, beside the three Ground keys above nought. The engine's
-    `UCataclysmSkillShapes::ParseParams` refuses the same rows; which shapes may
-    state each key is `SHAPE_PARAMS` and `SHAPE_RIDERS`.
+    `PullsNeighboursWithin` (Weight, Anchor) is above nought, beside a
+    `ForcedMovement` naming Pull and either `EveryBlow=1` (a buff's blows) or a
+    `Speed` above nought (a shot that flies). `StrikesAgainAfter` (Fault) is
+    above nought, on a strike that lands one blow. `GroundPullSpeed` (Gravity
+    Well) is above nought, beside the three Ground keys above nought.
+
+    FOUR MORE WITH THE FIST AND THE SPEAR, the same day. `PullsToStart`
+    (Vanishing Point) is a switch written 1 on a blink whose `ForcedMovement`
+    names Pull. `LifeLeech` (Rip Away) is above nought and at most 100.
+    `KillsBelowPercent` on a SelfBuff (Appetite) needs `EveryBlow=1`, because
+    it is the holder's blows that kill. And `ScalingSource=Pierced` (Lance of
+    Nothing) needs a `MoreDamagePer` above nought on a shot that flies through
+    enemies, a `Speed` and a `Pierce` above nought: nothing else counts what it
+    has passed.
+
+    AND FOUR WITH THE WAND AND THE WHIP. `SilenceSeconds` (Silence, Step
+    Between) and `FearSeconds` (Dread Whisper) are above nought.
+    `PullsToFarthest` (Crack Together) is a switch written 1 beside a
+    `ForcedMovement` naming Pull, on a strike that can hit more than one enemy.
+    `TakesEnemiesAlong` (Dragged Under) is a switch written 1 on a blink with a
+    `Radius` above nought: that is how near an enemy must stand to be taken.
+
+    The engine's `UCataclysmSkillShapes::ParseParams` refuses the same rows, a
+    self buff's `KillsBelowPercent` excepted, which it cannot tell from a
+    strike's; which shapes may state each key is `SHAPE_PARAMS` and
+    `SHAPE_RIDERS`.
     """
     def number(key: str) -> float:
         return float(params.get(key, "0"))
 
     pulls = "Pull" in [each.strip() for each in params.get("ForcedMovement", "").split(",")]
 
-    for key in ("PullsToLandingPoint", "PullsAtDelayStart"):
+    for key in ("PullsToLandingPoint", "PullsAtDelayStart", "PullsToStart", "PullsToFarthest", "TakesEnemiesAlong"):
         if key in params and number(key) != 1.0:
             raise DataError(f"{where}: {key}={params[key]} must be 1")
-    for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed"):
+    for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed", "SilenceSeconds", "FearSeconds"):
         if key in params and number(key) <= 0.0:
             raise DataError(f"{where}: {key}={params[key]} must be above nought")
 
@@ -1521,9 +1579,9 @@ def check_void_skill_keys(params: dict[str, str], where: str) -> None:
     if "PullsAtDelayStart" in params and ("PullsToLandingPoint" not in params or number("CastDelay") <= 0.0):
         raise DataError(f"{where}: PullsAtDelayStart needs PullsToLandingPoint=1 and a CastDelay above nought, or there "
                         f"is no delay whose start could pull")
-    if "PullsNeighboursWithin" in params and not (is_on(params, "EveryBlow") and pulls):
-        raise DataError(f"{where}: PullsNeighboursWithin needs EveryBlow=1 and a ForcedMovement naming Pull, or no blow "
-                        f"pulls anything")
+    if "PullsNeighboursWithin" in params and not (pulls and (is_on(params, "EveryBlow") or number("Speed") > 0.0)):
+        raise DataError(f"{where}: PullsNeighboursWithin needs a ForcedMovement naming Pull, and EveryBlow=1 or a Speed "
+                        f"above nought, or no blow pulls anything")
     if "StrikesAgainAfter" in params and any(
             number(key) > 0.0 for key in ("Duration", "Interval", "ChargeTime", "PlacesTrap", "DisarmsUntilRecalled")):
         raise DataError(f"{where}: StrikesAgainAfter repeats one blow: a spin, a held swing, a placed trap and a planted "
@@ -1532,6 +1590,24 @@ def check_void_skill_keys(params: dict[str, str], where: str) -> None:
             number(key) <= 0.0 for key in ("GroundRadius", "GroundDuration", "GroundPercent")):
         raise DataError(f"{where}: GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above "
                         f"nought, or no ground is left to pull")
+    if "PullsToStart" in params and not (params.get("Mode") == "Blink" and pulls):
+        raise DataError(f"{where}: PullsToStart needs Mode=Blink and a ForcedMovement naming Pull, or nothing is pulled "
+                        f"to where the move began")
+    if "LifeLeech" in params and not 0.0 < number("LifeLeech") <= 100.0:
+        raise DataError(f"{where}: LifeLeech={params['LifeLeech']} must be above nought and at most 100")
+    if shape == "SelfBuff" and "KillsBelowPercent" in params and not is_on(params, "EveryBlow"):
+        raise DataError(f"{where}: a SelfBuff's KillsBelowPercent needs EveryBlow=1, or none of its holder's blows kills "
+                        f"by it")
+    if params.get("ScalingSource") == "Pierced" and not (
+            number("MoreDamagePer") > 0.0 and number("Speed") > 0.0 and number("Pierce") > 0.0):
+        raise DataError(f"{where}: ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought, or no "
+                        f"shot flies through an enemy it could count")
+    if "PullsToFarthest" in params and (not pulls or number("MaxTargets") == 1.0):
+        raise DataError(f"{where}: PullsToFarthest needs a ForcedMovement naming Pull and more than one target, or there "
+                        f"is nobody to drag to the farthest")
+    if "TakesEnemiesAlong" in params and not (params.get("Mode") == "Blink" and number("Radius") > 0.0):
+        raise DataError(f"{where}: TakesEnemiesAlong needs Mode=Blink and a Radius above nought, or nobody is near enough "
+                        f"to be taken")
 
 
 def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:
@@ -2057,7 +2133,8 @@ def check_a_bursting_rift_and_a_buff_on_every_blow(params: dict[str, str],
     other two to a SelfBuff. Only a rift closes -- a summon spawning one every
     `Interval` over its `Duration`, Open the Rift's pattern -- so a summon that
     is not one would never burst what it raised. A buff laying its riders with
-    every blow lays its `Ailment`, `Effect` and `ForcedMovement`, so one naming
+    every blow lays its `Ailment`, `Effect` and `ForcedMovement`, and kills by
+    its `KillsBelowPercent` (the Void Fist's Appetite, 2026-12-21), so one naming
     none of them lays nothing. And a buff adding nought or less to its holder's
     melee reach lengthens nothing, which no row means.
     """
@@ -2069,12 +2146,13 @@ def check_a_bursting_rift_and_a_buff_on_every_blow(params: dict[str, str],
                 f"and is not a rift (an Interval and a Duration above "
                 f"nought), so it never closes and nothing would burst")
     if is_on(params, "EveryBlow"):
-        lays = [key for key in ("Ailment", "Effect", "ForcedMovement") if (params.get(key) or "").strip()]
+        lays = [key for key in ("Ailment", "Effect", "ForcedMovement", "KillsBelowPercent")
+                if (params.get(key) or "").strip()]
         if not lays:
             raise DataError(
                 f"{where}: states EveryBlow={params['EveryBlow']} and no "
-                f"Ailment, Effect or ForcedMovement, so its holder's blows "
-                f"would lay nothing")
+                f"Ailment, Effect, ForcedMovement or KillsBelowPercent, so its "
+                f"holder's blows would lay nothing")
     if "MeleeReachMetres" in params and float(params["MeleeReachMetres"]) <= 0.0:
         raise DataError(
             f"{where}: states MeleeReachMetres={params['MeleeReachMetres']}, "
@@ -8824,8 +8902,13 @@ def passive_effects(book) -> list[dict]:
 
             # NO RADIUS, because the enchantment rows' builder carries none: it
             # would count nobody. No authored passive row needs both yet.
+            #
+            # BUT FOR A REPEAT'S CHANCE FOR EACH ENEMY NEAR, whose radius is its
+            # Event Value. The owner's Ravager tree edit, 2026-12-21. See
+            # `REPEAT_SKILL_SCALE`.
             reach_named = PASSIVE_REACH_NAMES & {
-                shared["Condition"], shared["Condition2"], shared["Scale"]}
+                shared["Condition"], shared["Condition2"],
+                "" if shared["Action"] == REPEAT_SKILL_ACTION else shared["Scale"]}
             if reach_named or clean(_cell(raw, headers, "Reach Metres")):
                 raise DataError(
                     f"Passive Effects row {index}: {node} states an action column "
@@ -9119,13 +9202,18 @@ def passive_effects(book) -> list[dict]:
     # point if the attacker is Elite or stronger" is 1 always and 1 more under
     # `target_rarity_at_least` 1. Two rows under the SAME conditions are still
     # refused: nothing would tell them apart but their order.
+    #
+    # AND A SECOND ROW THAT REACHES OTHER SKILLS, since the owner's Ravager tree
+    # edit (2026-12-21): a row requires every tag it names, so In Among Them's
+    # "melee basic attack and melee Heavy skills" is one row for each slot.
     keyed: dict[tuple, set] = {}
     for row in out:
         if row["Action"]:
             key = (row["Node"], row["Option"], row["Action"], row["ActionEvent"],
                    row["MinPoints"])
             conditions = (row["Condition"], row["ConditionValue"],
-                          row["Condition2"], row["ConditionValue2"])
+                          row["Condition2"], row["ConditionValue2"],
+                          row["RequiredTags"])
             seen = keyed.setdefault(key, set())
             if conditions in seen:
                 keyed[key] = None
@@ -9138,7 +9226,7 @@ def passive_effects(book) -> list[dict]:
                            for node, option, action, event, points in shared_keys)
         raise DataError(
             f"the Passive Effects sheet gives one node two rows of the same "
-            f"action on the same event under the same conditions: {listed}. The "
+            f"action on the same event under the same conditions and tags: {listed}. The "
             f"game keeps one cooldown and one count for each such row, and nothing "
             f"would tell the two apart. Write the two as one row.")
 
@@ -9540,6 +9628,10 @@ APPLY_STATUS_EVENTS = (
     # AN ENEMY YOUR DETONATED REMAINS STRUCK: Grave Spores, the Death finish's
     # slice D (2026-11-26).
     "remains_detonation_hit",
+    # WHOEVER APPLIED A CROWD CONTROL EFFECT THE WEARER'S IMMUNITY STOPPED:
+    # Nothing Moves You, "that enemy is stunned for 1 second", the owner's
+    # Ravager tree edit (2026-12-21). `NoteCrowdControlReceived` names them.
+    "crowd_control_refused",
 )
 
 #: The statuses `apply_status` may name: every ailment
@@ -9848,6 +9940,16 @@ REPEAT_SKILL_ACTION = "repeat_skill"
 #: `skill_use` is every paid use but the basic attack; `attack_use` is every
 #: paid use, the basic attack included. `basic_attack` carries no skill.
 REPEAT_SKILL_EVENTS = ("skill_use", "attack_use")
+
+#: The scale a repeat's chance may carry, and the furthest its radius may reach.
+#: The owner's Ravager tree edit, 2026-12-21, In Among Them: "Each enemy within 4
+#: metres of you gives your melee basic attack and melee Heavy skills a 4% chance
+#: to repeat". THE RADIUS IS THE ROW'S EVENT VALUE IN METRES, required with the
+#: scale and refused without it, because an action row carries no Reach Metres:
+#: a nova's radius is read there too. `UCataclysmAbilitySystemComponent` counts
+#: the enemies within it when the use is made.
+REPEAT_SKILL_SCALE = "enemies_in_reach"
+MAX_REPEAT_SKILL_METRES = 20.0
 
 #: The action that GAINS A KEPT STACK ON A CLOCK AND, ON A USE OF A SKILL, SPENDS
 #: THEM ALL TO CAST THAT SKILL AGAIN a number of times drawn from 1 to the
@@ -11787,6 +11889,11 @@ def _check_repeat_skill_action(index: int, who: str, action: str, event: str,
     kind and a scale each mean nothing here, so each is refused rather than
     dropped.
 
+    BUT FOR ONE SCALE ON ONE ACTION, since the owner's Ravager tree edit of
+    2026-12-21: a `repeat_skill` row's chance may grow with the enemies near its
+    wearer (`REPEAT_SKILL_SCALE`), and its Event Value is then the radius, which
+    is checked where that column is read.
+
     THE SAME FOR A ROW THAT TRIGGERS A DIFFERENT HELD SKILL, which needs the
     skill of the use to leave it out. The messages say "repeats a skill" for
     all three, and name the action.
@@ -11796,9 +11903,12 @@ def _check_repeat_skill_action(index: int, who: str, action: str, event: str,
             f"Enchantment Effects row {index}: {who} repeats a skill on the "
             f"event {event or '(none)'!r}, which names no skill to repeat. "
             f"Known: {', '.join(REPEAT_SKILL_EVENTS)}.")
+    scale = clean(_cell(raw, headers, "Scale")).lower()
+    if action == REPEAT_SKILL_ACTION and scale == REPEAT_SKILL_SCALE:
+        scale = ""
     for column, written in (("Fraction Of", fraction_of),
                             ("Value Kind", kind),
-                            ("Scale", clean(_cell(raw, headers, "Scale")))):
+                            ("Scale", scale)):
         if written:
             raise DataError(
                 f"Enchantment Effects row {index}: {who} repeats a skill and "
@@ -13470,6 +13580,18 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"Enchantment Effects row {index}: {name} reaches "
                 f"{event_value:g} metres. The radius is above 0 and up to "
                 f"{MAX_SMITE_NEARBY_BY_HIT_METRES:g}.")
+    elif action == REPEAT_SKILL_ACTION and scale == REPEAT_SKILL_SCALE:
+        # OR THE RADIUS WITHIN WHICH A REPEAT'S CHANCE COUNTS ENEMIES, in metres, required. The owner's Ravager tree edit
+        # (2026-12-21). See `REPEAT_SKILL_SCALE`.
+        if not event_value_text:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} repeats a skill with a chance for each enemy near and states "
+                f"no Event Value. It is the radius in metres.")
+        event_value = number(event_value_text, "Event Value", index)
+        if not 0 < event_value <= MAX_REPEAT_SKILL_METRES:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} counts the enemies within {event_value:g} metres. The radius "
+                f"is above 0 and up to {MAX_REPEAT_SKILL_METRES:g}.")
     elif action == STRIKE_NEAREST_NEAR_ACTION:
         # OR HOW MANY STRIKES THE NEAREST ENEMY TAKES, a whole number, empty for one. The War trees' engine slice E2.
         if event_value_text:
@@ -14758,6 +14880,10 @@ STATS_WITH_AN_ASKER = frozenset({
     # asks it through `StatForSkill` after each landed hit; `ProbeHitsStrikeAgain`
     # measures the scaled row.
     "hits_strike_again",
+    # THE OWNER'S RAVAGER TREE EDIT, 2026-12-21: Wade In's "5% of your weapon damage for each enemy within 4 metres".
+    # `FCataclysmWadeIn::Step` asks it through `StatForSkill` with the holder's state once a second;
+    # `ProbeScaledEnemiesNearDamaged` measures the scaled row.
+    "enemies_near_damaged_weapon_percent",
 })
 
 
@@ -14767,11 +14893,16 @@ def refuse_a_scale_nothing_asks_for(sheet: str, rows: list[dict]) -> list[str]:
     THE ROW IS ACCEPTED AND DEAD OTHERWISE, which is the whole reason this
     exists: the generator writes it, the table builds, the asset imports, and the
     player gets nothing. Refusing it here is the only moment anybody is looking.
+
+    AN ACTION ROW IS NOT ASKED, because it has no stat to ask for: the action
+    reads its own scale when it acts, and `_check_pool_action` refuses a scale on
+    every action that reads none. In Among Them's two rows (the owner's Ravager
+    tree edit, 2026-12-21) are the first shipped rows with both.
     """
     problems = []
     for row in rows:
         scale = str(row.get("Scale") or "").strip()
-        if not scale:
+        if not scale or row.get("Action"):
             continue
         stat = row["Stat"]
         if stat not in STATS_WITH_AN_ASKER:
@@ -14987,6 +15118,10 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     # (2026-12-21). Asked by `FCataclysmWarFervour::SoakHitWithFervour` through `StatForSkill` at each hit taken;
     # `ProbeConditionedHitShareTakenFromFervour` measures it.
     "hit_share_taken_from_fervour": ASKER_PASSES_NOTHING_MORE,
+    # AND UNBREAKING'S LIMIT ON ONE HIT, under "While three or more enemies are within 4 metres", the owner's Ravager
+    # tree edit (2026-12-21). Asked by `UCataclysmVitalAttributeSet` through `StatForSkill` at each hit taken, before the
+    # share above; `ProbeConditionedSingleHitCap` measures it.
+    "single_hit_cap_percent_of_maximum_health": ASKER_PASSES_NOTHING_MORE,
     # AND RETALIATION THAT CANNOT BE MITIGATED, the same slice: Undying Rage's "While below 25% HP, retaliation ...
     # cannot be reduced by enemy resistances". Asked by `UCataclysmRetaliation` through `StatForSkill`;
     # `ProbeConditionedRetaliationCannotBeMitigated` measures it.

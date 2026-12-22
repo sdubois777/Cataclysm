@@ -160,9 +160,13 @@ public:
 	 *
 	 * `Overkill` IS WHAT A HIT THAT KILLED DEALT PAST THE LIFE ITS TARGET HAD LEFT, and nothing leeches it but
 	 * `OverkillLeechedStat`. Nought from every blow that is not such a hit.
+	 *
+	 * `SkillsOwnPercent` IS THE LIFE LEECH THE SKILL ITSELF STATES, its row's `LifeLeech` (the Void Fist's Rip Away,
+	 * 2026-12-21): paid with the character's own in one payment, and multiplied by whatever multiplies the character's
+	 * life leech for this hit, as Iron Will's share is. Nought from every other skill and from a tick.
 	 */
 	static void NoteHit(UAbilitySystemComponent* Attacker, float DamageTaken,
-						const FGameplayTagContainer& SkillTags, float Overkill = 0.0f);
+						const FGameplayTagContainer& SkillTags, float Overkill = 0.0f, float SkillsOwnPercent = 0.0f);
 
 	/**
 	 * Iron Will, the owner's Berserker tree edit of 2026-12-21: "20% of the damage your hits deal beyond an enemy's
