@@ -27,6 +27,7 @@ const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
 	case ECataclysmDungeonCreature::Diver:				return TEXT("Diver");
 	case ECataclysmDungeonCreature::Centurion:			return TEXT("Centurion");
 	case ECataclysmDungeonCreature::RiftDuelist:		return TEXT("RiftDuelist");
+	case ECataclysmDungeonCreature::Voidling:			return TEXT("Voidling");
 	default:											return TEXT("Unknown");
 	}
 }
@@ -173,6 +174,12 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 		}
 		return Kinds;
 	};
+	// AND THOSE GROUPS WITH ONE MORE AFTER THEM, whose weight is its share of all of them.
+	const auto AndAGroupOf = [](TArray<FPackKind> Kinds, const FPackKind& OneMore)
+	{
+		Kinds.Add(OneMore);
+		return Kinds;
+	};
 
 	// DEATH HAS THE WRAITH WHERE THE OTHERS HAVE THE HELLHOUND, a group of three, the project owner's ruling of
 	// 2026-11-26 ("for 4. yes use the wraith"). Every Cataclysm with no creature of its own still points at the Demonic
@@ -185,10 +192,15 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 	// THE VOID HAS THE RIFT DUELIST THERE, since 2026-12-21: the first of its three creatures, "and Demonic creatures fill
 	// the rest" (the Void plan the owner approved that day). ITS PLACE IN THE HELLHOUND'S GROUP is a judgement: it is
 	// what the Hellhound is there, a fast creature that comes at the player out of the pack.
+	//
+	// AND A SIXTH KIND, THREE VOIDLINGS, since step 5b the same day, the coordinating session's ruling: the owner's plan
+	// names a small voidling among the Void's own creatures, and it takes no other kind's place. THREE, because five that
+	// cling is the most there can be: one group left alone costs the player 18% and not everything at once.
 	if (Cataclysm == ECataclysmType::Void)
 	{
 		static const TArray<FPackKind> VoidKinds =
-			WithTheHellhoundsGroupGivenTo(ECataclysmDungeonCreature::RiftDuelist);
+			AndAGroupOf(WithTheHellhoundsGroupGivenTo(ECataclysmDungeonCreature::RiftDuelist),
+						{ ECataclysmDungeonCreature::Voidling, 3, 1.0f });
 		return VoidKinds;
 	}
 	// WAR DRAWS SQUADS, NOT KINDS OF GROUP (`WarSquadMembers`), since War creature squads slice S1 (2026-12-12). Its

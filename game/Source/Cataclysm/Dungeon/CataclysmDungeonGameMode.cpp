@@ -101,6 +101,7 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmRiftDuelistCharacter.h"
+#include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
@@ -1100,6 +1101,24 @@ namespace
 	{
 		const float Pinned = CVarVoidParasiteRoll.GetValueOnAnyThread();
 		return Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f);
+	}
+
+	/** Whether any voidling is in the world, wherever it came from. */
+	bool DungeonGameModeAVoidlingStands(UWorld* World)
+	{
+		return World && static_cast<bool>(TActorIterator<ACataclysmVoidlingCharacter>(World));
+	}
+
+	/**
+	 * Whether a floor rule that picks one of the floor's creatures for a part may pick this one: its Commander, its medic,
+	 * a Plague Harbinger, the Plaguebearer, a group's morale leader, the one Blood Bond binds, a seal's or a gate's bearer.
+	 * NEVER A VOIDLING, which leaves the floor without dying when it clings to the player: a part that ends with its
+	 * holder's death would not end, and one that pays for that death could not be earned. Step 5b of the Void plan, the
+	 * writing session's judgement of 2026-12-21.
+	 */
+	bool DungeonGameModeMayHoldAPart(const ACataclysmEnemyCharacter* Creature)
+	{
+		return Creature && !Creature->IsA<ACataclysmVoidlingCharacter>();
 	}
 
 	float DungeonGameModeUnstablePortalRoll()
@@ -2343,6 +2362,8 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassFor(
 		return ACataclysmCenturionCharacter::StaticClass();
 	case ECataclysmDungeonCreature::RiftDuelist:
 		return ACataclysmRiftDuelistCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Voidling:
+		return ACataclysmVoidlingCharacter::StaticClass();
 	default:
 		// NOT A FALLBACK TO SOMETHING SPAWNABLE, deliberately. A creature added
 		// to the enum and forgotten here should show up as a creature that never
@@ -2487,6 +2508,11 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 	// THE VOID'S FIRST, step 5a of the Void plan (2026-12-21), the same way.
 	case ECataclysmDungeonCreature::RiftDuelist:
 		Build(RiftDuelistRarityStep, RiftDuelistHealth, RiftDuelistAttackDamage, &RiftDuelistArmour);
+		break;
+
+	// AND ITS SECOND, step 5b (2026-12-21): no armour, as the Imp, whose figures it has.
+	case ECataclysmDungeonCreature::Voidling:
+		Build(VoidlingRarityStep, VoidlingHealth, VoidlingAttackDamage, nullptr);
 		break;
 
 	default:
@@ -2876,10 +2902,10 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		ForgetTheVeins();
 		PlaceTheVeins();
 
-		// AND VOID PARASITE: a new arena's voidlings, light and stacks start again, and a Horde arena's
-		// waves keep them. Issues #1820 and #41.
+		// AND VOID PARASITE AND A VOID FLOOR'S LIGHTS: a new arena's voidlings, lights and stacks start again, and a
+		// Horde arena's waves keep them. Issues #1820 and #41.
 		ForgetTheVoidParasite();
-		PlaceTheLight();
+		PlaceTheVoidlingLights();
 
 		// AND GRIM TOTEMS, FOR THE SAME REASON: a new arena's totems; a Horde arena's waves keep them. Issues #1820
 		// and #41.
@@ -3157,8 +3183,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		TEXT("Put %d creatures on the dungeon floor now and %d more arrive over "
 			 "the next %d frames, %d in all, in %d groups: %d Imps, %d "
 			 "Hellhounds, %d Brutes, %d Abyssal Wardens, %d Corrupted Sentinels, "
-			 "%d Succubi, %d Gatekeepers, %d Wraiths, %d Liches and %d Rift Duelists. The floor has %d walkable cells and "
-			 "the density asked for %d. No creature stands within %d cells of "
+			 "%d Succubi, %d Gatekeepers, %d Wraiths, %d Liches, %d Rift Duelists and %d Voidlings. The floor has %d "
+			 "walkable cells and the density asked for %d. No creature stands within %d cells of "
 			 "where the player arrives. It is %s, and its modifiers are worth "
 			 "%.1f. It is wave %d of this arena, it notices from %.1f times the "
 			 "ordinary distance, and the next wave arrives at %d still alive."),
@@ -3175,6 +3201,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		Population.HowMany(ECataclysmDungeonCreature::Wraith),
 		Population.HowMany(ECataclysmDungeonCreature::Lich),
 		Population.HowMany(ECataclysmDungeonCreature::RiftDuelist),
+		Population.HowMany(ECataclysmDungeonCreature::Voidling),
 		CurrentFloor->GetPlan().FloorCount(), Population.Wanted,
 		FCataclysmFloorPopulator::LeastCellsFromEntranceOn(CurrentFloor->GetPlan().Layout),
 		FloorBrief.bWaveWalksIn
@@ -3508,7 +3535,7 @@ void ACataclysmDungeonGameMode::ChooseTheFloorsMedic()
 	ACataclysmEnemyCharacter* Rarest = nullptr;
 	for (ACataclysmEnemyCharacter* Enemy : FloorEnemies)
 	{
-		if (!IsValid(Enemy))
+		if (!IsValid(Enemy) || !DungeonGameModeMayHoldAPart(Enemy))
 		{
 			continue;
 		}
@@ -3597,7 +3624,7 @@ void ACataclysmDungeonGameMode::ChooseTheFloorsCommander()
 	ACataclysmEnemyCharacter* Highest = nullptr;
 	for (ACataclysmEnemyCharacter* Enemy : FloorEnemies)
 	{
-		if (!IsValid(Enemy))
+		if (!IsValid(Enemy) || !DungeonGameModeMayHoldAPart(Enemy))
 		{
 			continue;
 		}
@@ -4819,7 +4846,7 @@ void ACataclysmDungeonGameMode::StepBloodBond(ACataclysmPlayerCharacter* Player)
 	float NearestCm = 0.0f;
 	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
 	{
-		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy))
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || !DungeonGameModeMayHoldAPart(Enemy))
 		{
 			continue;
 		}
@@ -5543,7 +5570,7 @@ void ACataclysmDungeonGameMode::ChooseThePlagueHarbingers()
 	for (ACataclysmEnemyCharacter* Enemy : CurrentWave)
 	{
 		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && !Enemy->bPlagueHarbinger
-			&& !DiedAsAFloorsBoss(Enemy))
+			&& !DiedAsAFloorsBoss(Enemy) && DungeonGameModeMayHoldAPart(Enemy))
 		{
 			Candidates.Add(Enemy);
 		}
@@ -7499,6 +7526,12 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassToRestore(
 	{
 		return ACataclysmGraveRisenCharacter::StaticClass();
 	}
+	// AND A VOIDLING A RULE RAISED, BY ITS TAG: a save from before 2026-12-21 names the Imp's row, because until then a
+	// voidling was an Imp with a mark on it. Step 5b of the Void plan.
+	if (Saved.RaisedBy == FName(RaisedVoidling))
+	{
+		return ACataclysmVoidlingCharacter::StaticClass();
+	}
 	return bTheCataclysmBoss ? CataclysmBossClassFor(CataclysmTheBossBelongsTo()) : nullptr;
 }
 
@@ -9057,7 +9090,8 @@ void ACataclysmDungeonGameMode::ChooseThePlaguebearer()
 	TArray<ACataclysmEnemyCharacter*> Commons;
 	for (ACataclysmEnemyCharacter* Enemy : CurrentWave)
 	{
-		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || DiedAsAFloorsBoss(Enemy))
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || DiedAsAFloorsBoss(Enemy)
+			|| !DungeonGameModeMayHoldAPart(Enemy))
 		{
 			continue;
 		}
@@ -9274,7 +9308,8 @@ void ACataclysmDungeonGameMode::ChooseTheMoraleLeaders()
 	TArray<int32> Order;
 	for (ACataclysmEnemyCharacter* Enemy : CurrentWave)
 	{
-		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || Enemy->PackGroup == INDEX_NONE)
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || Enemy->PackGroup == INDEX_NONE
+			|| !DungeonGameModeMayHoldAPart(Enemy))
 		{
 			continue;
 		}
@@ -11445,7 +11480,8 @@ void ACataclysmDungeonGameMode::ChooseTheSoulChainBearers()
 	{
 		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && Enemy->PaysForItsDeath()
 			&& !Enemy->bRaisedByARule && !CreaturesRaisedByARule.Contains(Enemy.Get()) && !Enemy->bCannotBeHurt
-			&& !DungeonGameModeIsAPlayersFollower(Enemy) && !Enemy->bIsASealBearer)
+			&& !DungeonGameModeIsAPlayersFollower(Enemy) && !Enemy->bIsASealBearer
+			&& DungeonGameModeMayHoldAPart(Enemy.Get()))
 		{
 			Candidates.Add(Enemy.Get());
 		}
@@ -11702,10 +11738,7 @@ TSet<FIntPoint> ACataclysmDungeonGameMode::CellsTheFloorHolds() const
 	// barricaded cells, which are Solid already and are named so the list is whole. 2026-12-03.
 	Held.Append(SiegeLineGaps);
 	Held.Append(SiegeLineCells);
-	if (VoidParasiteLightCell != FIntPoint(-1, -1))
-	{
-		Held.Add(VoidParasiteLightCell);
-	}
+	Held.Append(VoidlingLightCells);
 	for (const FVector& Mark : RawSewageMarkPoints)
 	{
 		HoldWhere(Mark);
@@ -14998,9 +15031,58 @@ TArray<ACataclysmEnemyCharacter*> ACataclysmDungeonGameMode::VoidlingsNow() cons
 	return Standing;
 }
 
+TArray<ACataclysmGroundZone*> ACataclysmDungeonGameMode::VoidlingLightsNow() const
+{
+	TArray<ACataclysmGroundZone*> Drawn;
+	for (const TWeakObjectPtr<ACataclysmGroundZone>& One : VoidlingLights)
+	{
+		if (ACataclysmGroundZone* Light = One.Get())
+		{
+			Drawn.Add(Light);
+		}
+	}
+	return Drawn;
+}
+
 ACataclysmGroundZone* ACataclysmDungeonGameMode::VoidParasiteLightNow() const
 {
-	return VoidParasiteLight.Get();
+	const TArray<ACataclysmGroundZone*> Drawn = VoidlingLightsNow();
+	return Drawn.IsEmpty() ? nullptr : Drawn[0];
+}
+
+bool ACataclysmDungeonGameMode::StandsInALight(const FVector& At) const
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+	if (!CurrentFloor || !CurrentFloor->IsBuilt())
+	{
+		return false;
+	}
+	const auto OneReaches = [this, &At](const TArray<FIntPoint>& Cells, float RadiusCm)
+	{
+		return Cells.ContainsByPredicate([this, &At, RadiusCm](const FIntPoint& Cell)
+		{
+			return FVector::Dist2D(At, CurrentFloor->WorldOfCell(Cell)) <= RadiusCm;
+		});
+	};
+	return OneReaches(VoidlingLightCells, Effects::VoidParasiteLightRadiusCm)
+		|| OneReaches(ShadowLightCells, Effects::ShadowyEnemiesLightRadiusCm);
+}
+
+TArray<FVector> ACataclysmDungeonGameMode::LightsOfThisFloor() const
+{
+	TArray<FVector> Centres;
+	if (CurrentFloor && CurrentFloor->IsBuilt())
+	{
+		for (const FIntPoint& Cell : VoidlingLightCells)
+		{
+			Centres.Add(CurrentFloor->WorldOfCell(Cell));
+		}
+		for (const FIntPoint& Cell : ShadowLightCells)
+		{
+			Centres.Add(CurrentFloor->WorldOfCell(Cell));
+		}
+	}
+	return Centres;
 }
 
 TArray<FVector> ACataclysmDungeonGameMode::ShadowyEnemiesLightsNow() const
@@ -15096,13 +15178,7 @@ void ACataclysmDungeonGameMode::StepShadowyEnemies(ACataclysmPlayerCharacter* Pl
 				continue;
 			}
 			const FVector At = Creature->GetActorLocation();
-			bool bReached = false;
-			for (const FIntPoint& Cell : ShadowLightCells)
-			{
-				bReached = bReached
-					|| FVector::Dist2D(At, CurrentFloor->WorldOfCell(Cell)) <= Effects::ShadowyEnemiesLightRadiusCm;
-			}
-			if (!bReached)
+			if (!StandsInALight(At))
 			{
 				ShadowLightCells.Add(CurrentFloor->CellOfWorld(At));
 			}
@@ -15110,8 +15186,7 @@ void ACataclysmDungeonGameMode::StepShadowyEnemies(ACataclysmPlayerCharacter* Pl
 	}
 
 	// THE LIGHT ZONES DRAWN AGAIN whenever one is missing, which is after a Horde arena's every wave. They do no
-	// damage, and are drawn in Celestial's colours, as Void Parasite's light is.
-	TArray<FVector> Centres;
+	// damage, and are drawn in Celestial's colours, as the voidlings' lights are.
 	if (bRow)
 	{
 		if (ShadowLights.Num() != ShadowLightCells.Num())
@@ -15122,7 +15197,6 @@ void ACataclysmDungeonGameMode::StepShadowyEnemies(ACataclysmPlayerCharacter* Pl
 		for (int32 Index = 0; Index < ShadowLightCells.Num(); ++Index)
 		{
 			const FVector Where = CurrentFloor->WorldOfCell(ShadowLightCells[Index]);
-			Centres.Add(Where);
 			if (!ShadowLights[Index].IsValid() && Source)
 			{
 				ShadowLights[Index] = ACataclysmGroundZone::SpawnForTheFloor(
@@ -15142,7 +15216,8 @@ void ACataclysmDungeonGameMode::StepShadowyEnemies(ACataclysmPlayerCharacter* Pl
 		}
 	}
 
-	// EVERY FLOOR CREATURE SHROUDED UNLESS A LIGHT REACHES IT, measured flat. Not a creature a rule raised, and not
+	// EVERY FLOOR CREATURE SHROUDED UNLESS A LIGHT REACHES IT, measured flat, a light a voidling is taken off in as much
+	// as this rule's own (`StandsInALight`, the coordinating session, 2026-12-21). Not a creature a rule raised, and not
 	// one that cannot be hurt anyway: neither is a creature the floor put there, and the word under its bar would say
 	// something untrue of it.
 	const FVector Feet = Player->GetActorLocation();
@@ -15158,13 +15233,9 @@ void ACataclysmDungeonGameMode::StepShadowyEnemies(ACataclysmPlayerCharacter* Pl
 			continue;
 		}
 		const FVector At = Creature->GetActorLocation();
-		bool bLit = !bRow || Creature->bRaisedByARule || Creature->bCannotBeHurt
+		const bool bLit = !bRow || Creature->bRaisedByARule || Creature->bCannotBeHurt
 			|| CreaturesRaisedByARule.Contains(Creature) || ShadowFireSecondsLeft.Contains(Creature)
-			|| (bOrb && FVector::Dist2D(At, Feet) <= Effects::BlackestShadowLightCm);
-		for (int32 Index = 0; !bLit && Index < Centres.Num(); ++Index)
-		{
-			bLit = FVector::Dist2D(At, Centres[Index]) <= Effects::ShadowyEnemiesLightRadiusCm;
-		}
+			|| (bOrb && FVector::Dist2D(At, Feet) <= Effects::BlackestShadowLightCm) || StandsInALight(At);
 		if (Creature->bShrouded == bLit)
 		{
 			Creature->bShrouded = !bLit;
@@ -15245,12 +15316,12 @@ void ACataclysmDungeonGameMode::ForgetTheVoidParasite()
 		}
 	}
 	Voidlings.Reset();
-	if (ACataclysmGroundZone* Light = VoidParasiteLight.Get())
+	for (ACataclysmGroundZone* Light : VoidlingLightsNow())
 	{
 		Light->Destroy();
 	}
-	VoidParasiteLight = nullptr;
-	VoidParasiteLightCell = FIntPoint(-1, -1);
+	VoidlingLights.Reset();
+	VoidlingLightCells.Reset();
 
 	// THE STACKS AND NOT WHAT WAS APPLIED: the next beat sees the two differ and takes the figure off the
 	// character, on a floor carrying the row or not.
@@ -15258,26 +15329,77 @@ void ACataclysmDungeonGameMode::ForgetTheVoidParasite()
 	VoidParasitePanelStacks = -1;
 }
 
-void ACataclysmDungeonGameMode::PlaceTheLight()
+void ACataclysmDungeonGameMode::PlaceTheVoidlingLights()
 {
 	using Effects = UCataclysmDungeonModifierEffects;
 
-	if (!CurrentFloor || !CurrentFloor->IsBuilt()
-		|| !FloorBrief.Modifiers.Contains(FName(Effects::VoidParasiteKey)))
+	if (!CurrentFloor || !CurrentFloor->IsBuilt())
 	{
 		return;
 	}
 
-	// ONE A FLOOR, AND ONE ON A HORDE ARENA, KEPT, at least `EternalChorusApartCm` from the entrance by
-	// Eternal Chorus's picker, so a player does not start the floor standing in it.
-	const TArray<FIntPoint> Cells =
-		EternalChorusCells(*CurrentFloor, Effects::VoidParasiteLightZonesPerFloor, Effects::VoidParasiteCellsSalt);
-	if (!Cells.IsEmpty())
+	// WHICH FLOORS HAVE ANY. A floor with Void Parasite has its ONE, whoever sent the dungeon: the row's own words are
+	// that they are rare. A FLOOR OF A VOID DUNGEON without that row has `VoidFloorLightZonesPerFloor`, and one more at
+	// the stairs where a boss stands, because its own groups bring voidlings: the coordinating session, 2026-12-21.
+	// NOT A CATACLYSM'S ARENA, which holds its boss and nothing else, and NOT A FLOOR WITH SHADOWY ENEMIES, whose own
+	// lights are as many, stand in the same places and take voidlings off too (`StandsInALight`): the writing session's
+	// judgement.
+	const bool bRow = FloorBrief.Modifiers.Contains(FName(Effects::VoidParasiteKey));
+	const bool bVoidFloor = FloorBrief.Cataclysm == ECataclysmType::Void && !FloorBrief.bArena
+		&& !FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey));
+	if (!bRow && !bVoidFloor)
 	{
-		VoidParasiteLightCell = Cells[0];
+		return;
 	}
-	UE_LOG(LogCataclysm, Log, TEXT("Void Parasite: %d light zone(s) on floor %d"), Cells.Num(), FloorNumber);
+
+	// AS MANY ON A HORDE ARENA, KEPT, at least `EternalChorusApartCm` from the entrance and from each other by Eternal
+	// Chorus's picker, so a player does not start the floor standing in one.
+	VoidlingLightCells = EternalChorusCells(
+		*CurrentFloor, bRow ? Effects::VoidParasiteLightZonesPerFloor : Effects::VoidFloorLightZonesPerFloor,
+		Effects::VoidParasiteCellsSalt);
+	if (!bRow && FloorBrief.bBossAtTheExit)
+	{
+		VoidlingLightCells.Add(CurrentFloor->GetPlan().Exit);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Voidlings: %d light zone(s) on floor %d"), VoidlingLightCells.Num(), FloorNumber);
 	RefreshFloorModifierPanel();
+}
+
+ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::RaiseAVoidling(const FVector& Where)
+{
+	if (!CurrentFloor || !CurrentFloor->IsBuilt())
+	{
+		return nullptr;
+	}
+
+	// A COMMON, seeing as far as a wraith does so that it comes for the player from anywhere on the floor.
+	FCataclysmEnemyPlacement Placement;
+	Placement.Cell = CurrentFloor->CellOfWorld(Where);
+	Placement.Creature = ECataclysmDungeonCreature::Voidling;
+	ACataclysmEnemyCharacter* Raised = SpawnPlacedCreature(
+		Placement, UCataclysmDungeonModifierEffects::VengefulWraithsSightMultiplier, /*FixedRung=*/0);
+	if (!Raised)
+	{
+		return nullptr;
+	}
+
+	// IT PAYS NOTHING, IS RAISED BY A RULE AND IS NOT ONE OF THE FLOOR'S CREATURES, as ruled on 2026-09-25.
+	Raised->bDiesUnpaid = true;
+	Raised->bRaisedByARule = true;
+	CreaturesRaisedByARule.Add(Raised);
+	Voidlings.Add(Raised);
+	return Raised;
+}
+
+int32 ACataclysmDungeonGameMode::TakeTheVoidlingsOff(const TCHAR* Why)
+{
+	const int32 Off = VoidParasiteStacks;
+	if (Off > 0)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("Voidlings: %s took %d off the player on floor %d"), Why, Off, FloorNumber);
+		VoidParasiteStacks = 0;
+	}
+	return Off;
 }
 
 TArray<ACataclysmFloorObject*> ACataclysmDungeonGameMode::GrimTotemsNow() const
@@ -17343,54 +17465,59 @@ void ACataclysmDungeonGameMode::StepVoidParasite(
 		return;
 	}
 
-	if (FloorBrief.Modifiers.Contains(FName(Effects::VoidParasiteKey)) && CurrentFloor && CurrentFloor->IsBuilt())
+	// THE LIGHT ZONES DRAWN AGAIN whenever one is missing, which is after a Horde arena's every wave. They do no damage,
+	// and are drawn in Celestial's colours because the row calls them light and the Void's own colours would draw them as
+	// more of the void.
+	if (CurrentFloor && CurrentFloor->IsBuilt() && !VoidlingLightCells.IsEmpty())
 	{
-		const FVector Feet = Player->GetActorLocation();
-
-		// THE LIGHT ZONE DRAWN AGAIN whenever it is missing, which is after a Horde arena's every wave. It
-		// does no damage, and it is drawn in Celestial's colours because the row calls it light and the
-		// row's own Void colours would draw it as more of the void.
-		ACataclysmGroundZone* Light = VoidParasiteLight.Get();
-		if (!Light && VoidParasiteLightCell != FIntPoint(-1, -1))
+		VoidlingLights.SetNum(VoidlingLightCells.Num());
+		ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
+		for (int32 Index = 0; Source && Index < VoidlingLightCells.Num(); ++Index)
 		{
-			if (ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World))
+			if (!VoidlingLights[Index].IsValid())
 			{
-				const FVector Where = CurrentFloor->WorldOfCell(VoidParasiteLightCell);
-				Light = ACataclysmGroundZone::SpawnForTheFloor(
+				const FVector Where = CurrentFloor->WorldOfCell(VoidlingLightCells[Index]);
+				VoidlingLights[Index] = ACataclysmGroundZone::SpawnForTheFloor(
 					Source, Where, Where, Effects::VoidParasiteLightRadiusCm, 0.0f,
 					/*bAffectsEveryone=*/false, /*InDrawnAsType=*/FName(TEXT("Celestial")));
-				VoidParasiteLight = Light;
 			}
 		}
+	}
 
-		// EACH VOIDLING WITHIN REACH ATTACHES: it is gone, paying nothing because it did not die, and the
-		// player carries one more stack, never past the most. A killed voidling is forgotten; in play it
-		// is destroyed on the next tick, and a test world keeps it.
-		for (auto Entry = Voidlings.CreateIterator(); Entry; ++Entry)
+	// EVERY VOIDLING THAT MAY CLING NOW DOES, WHEREVER IT CAME FROM: a floor's own groups, Void Parasite's kills, a boss's
+	// room, or a rule that brought one back. The coordinating session, 2026-12-21: one rule for all of them, on any floor.
+	// It is gone, paying nothing because it did not die, and the player carries one more, never past the most.
+	TArray<ACataclysmVoidlingCharacter*> Clinging;
+	for (TActorIterator<ACataclysmVoidlingCharacter> It(World); It; ++It)
+	{
+		if (It->MayClingTo(Player))
 		{
-			ACataclysmEnemyCharacter* Voidling = Entry->Get();
-			if (!IsValid(Voidling) || UCataclysmSkillEffects::IsDead(Voidling))
-			{
-				Entry.RemoveCurrent();
-				continue;
-			}
-			if (FVector::Dist2D(Voidling->GetActorLocation(), Feet) <= Effects::VoidParasiteAttachCm)
-			{
-				VoidParasiteStacks = Effects::VoidParasiteStacksAfterAttaching(VoidParasiteStacks);
-				Entry.RemoveCurrent();
-				Voidling->Destroy();
-				UE_LOG(LogCataclysm, Log, TEXT("Void Parasite: a voidling attached on floor %d; %d attached"),
-					   FloorNumber, VoidParasiteStacks);
-			}
+			Clinging.Add(*It);
 		}
+	}
+	for (ACataclysmVoidlingCharacter* Voidling : Clinging)
+	{
+		VoidParasiteStacks = Effects::VoidParasiteStacksAfterAttaching(VoidParasiteStacks);
+		Voidling->Destroy();
+		UE_LOG(LogCataclysm, Log, TEXT("Voidlings: one clings to the player on floor %d; %d cling"), FloorNumber,
+			   VoidParasiteStacks);
+	}
 
-		// STANDING IN THE LIGHT CLEARS EVERY STACK AT ONCE. The zone stays.
-		if (VoidParasiteStacks > 0 && Light && Light->Covers(Feet))
+	// AND A RAISED ONE THAT CLUNG OR WAS KILLED IS FORGOTTEN. In play a killed one is destroyed on the next tick, and a
+	// test world keeps it.
+	for (auto Entry = Voidlings.CreateIterator(); Entry; ++Entry)
+	{
+		const ACataclysmEnemyCharacter* Raised = Entry->Get();
+		if (!IsValid(Raised) || UCataclysmSkillEffects::IsDead(Raised))
 		{
-			UE_LOG(LogCataclysm, Log, TEXT("Void Parasite: the light cleared %d voidling(s) on floor %d"),
-				   VoidParasiteStacks, FloorNumber);
-			VoidParasiteStacks = 0;
+			Entry.RemoveCurrent();
 		}
+	}
+
+	// STANDING IN ANY LIGHT TAKES EVERY ONE OFF AT ONCE. The zone stays.
+	if (VoidParasiteStacks > 0 && StandsInALight(Player->GetActorLocation()))
+	{
+		TakeTheVoidlingsOff(TEXT("a light"));
 	}
 
 	// THE PLAYER'S STATS WRITTEN AGAIN WHEN THE STACKS CHANGED, on any floor, as Chaos Touched's are.
@@ -18545,7 +18672,8 @@ void ACataclysmDungeonGameMode::ChooseTheSealBearers()
 	{
 		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && Enemy->PaysForItsDeath()
 			&& !Enemy->bRaisedByARule && !CreaturesRaisedByARule.Contains(Enemy.Get()) && !Enemy->bCannotBeHurt
-			&& !DungeonGameModeIsAPlayersFollower(Enemy) && !Enemy->bIsASealBearer)
+			&& !DungeonGameModeIsAPlayersFollower(Enemy) && !Enemy->bIsASealBearer
+			&& DungeonGameModeMayHoldAPart(Enemy.Get()))
 		{
 			Candidates.Add(Enemy.Get());
 		}
@@ -19929,9 +20057,8 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 		}
 		else if (Saved.RaisedBy == FName(RaisedVoidling))
 		{
-			Creature.bIsAVoidling = true;
 			Creature.bDiesUnpaid = true;
-			Voidlings.Add(&Creature); // A load's: a voidling.
+			Voidlings.Add(&Creature); // A load's: a voidling, of its own class whatever row the save names (`ClassToRestore`).
 			FloorEnemies.Remove(&Creature);
 		}
 		else if (Saved.RaisedBy == FName(RaisedCarrionFeeder))
@@ -22010,11 +22137,13 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	const bool bShadowyEnemies = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::ShadowyEnemiesKey))
 		|| ShroudedCreatures.Num() > 0;
-	// AND VOID PARASITE, ON EVERY FLOOR CARRYING IT, AND ON ANY FLOOR WHERE ITS STACKS ARE NOT WHAT IS ON
-	// THE CHARACTER, as Chaos Touched is stepped. Issues #1820 and #41.
+	// AND THE VOIDLINGS, ON EVERY FLOOR CARRYING VOID PARASITE OR HOLDING LIGHTS OF THEIR OWN, WHILE ONE STANDS OR CLINGS,
+	// AND ON ANY FLOOR WHERE THOSE THAT CLING ARE NOT WHAT IS ON THE CHARACTER, as Chaos Touched is stepped. Issues #1820
+	// and #41, and step 5b of the Void plan.
 	const bool bVoidParasite = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::VoidParasiteKey))
-		|| VoidParasiteStacks != VoidParasiteStacksApplied;
+		|| !VoidlingLightCells.IsEmpty() || VoidParasiteStacks > 0 || VoidParasiteStacks != VoidParasiteStacksApplied
+		|| DungeonGameModeAVoidlingStands(GetWorld());
 	// AND GRIM TOTEMS, ON EVERY FLOOR CARRYING IT, AND WHILE AN EMBRACE IS ON THE CHARACTER. Issues #1820 and #41.
 	const bool bGrimTotems = FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::GrimTotemsKey))
 		|| GrimEmbraceApplied > 0.0f || GrimEmbraceLeft > 0.0f;
@@ -24655,8 +24784,8 @@ void ACataclysmDungeonGameMode::NoteDeathForVoidParasite(const FCataclysmDeathNo
 		return;
 	}
 
-	// A DEATH THAT PAYS NOTHING LEAVES NOTHING: a floor source, a creature a rule brought back, and a
-	// voidling itself, so one voidling cannot leave another.
+	// A DEATH THAT PAYS NOTHING LEAVES NOTHING: a floor source, a creature a rule brought back, and a voidling this rule
+	// left, so one of those cannot leave another. A voidling of a Void floor's own groups pays, and may leave one.
 	ACataclysmEnemyCharacter* Fallen = Cast<ACataclysmEnemyCharacter>(Notice.Victim);
 	if (!Fallen || !Fallen->PaysForItsDeath())
 	{
@@ -24687,27 +24816,12 @@ void ACataclysmDungeonGameMode::NoteDeathForVoidParasite(const FCataclysmDeathNo
 		return;
 	}
 
-	// AN IMP AT COMMON WHERE THE CREATURE DIED, with the Imp's brain, attack and health, seeing as far as a
-	// wraith does so that it comes for the player from anywhere on the floor.
-	FCataclysmEnemyPlacement Placement;
-	Placement.Cell = CurrentFloor->CellOfWorld(Notice.Location);
-	Placement.Creature = ECataclysmDungeonCreature::Imp;
-	ACataclysmEnemyCharacter* Voidling =
-		SpawnPlacedCreature(Placement, Effects::VengefulWraithsSightMultiplier, /*FixedRung=*/0);
-	if (!Voidling)
+	// WHERE THE CREATURE DIED.
+	if (RaiseAVoidling(Notice.Location))
 	{
-		return;
+		UE_LOG(LogCataclysm, Log, TEXT("Void Parasite: the player's kill of %s left a voidling on floor %d"),
+			   *Fallen->GetName(), FloorNumber);
 	}
-
-	// IT PAYS NOTHING, IS RAISED BY THE RULE AND IS NOT ONE OF THE FLOOR'S CREATURES, as ruled.
-	Voidling->bIsAVoidling = true;
-	Voidling->bDiesUnpaid = true;
-	Voidling->bRaisedByARule = true;
-	CreaturesRaisedByARule.Add(Voidling);
-	Voidlings.Add(Voidling);
-
-	UE_LOG(LogCataclysm, Log, TEXT("Void Parasite: the player's kill of %s left a voidling on floor %d"),
-		   *Fallen->GetName(), FloorNumber);
 }
 
 void ACataclysmDungeonGameMode::NoteDeathForUndyingWill(const FCataclysmDeathNotice& Notice)
@@ -25802,6 +25916,15 @@ TArray<FName> ACataclysmDungeonGameMode::RowsTheFloorPanelLists() const
 		Listed.AddUnique(FName(UCataclysmFloorModifierPanelLayout::ConsumptionDoubleKey));
 	}
 
+	// AND THE VOIDLINGS THAT CLING TO THE PLAYER, WHILE ANY DOES, LAST: not a row, named by its own line
+	// (`UCataclysmFloorModifierPanelLayout::VoidlingsKey`) with how many and what takes them off. NOT ON A FLOOR WITH VOID
+	// PARASITE, whose own line says it. Step 5b of the Void plan, 2026-12-21.
+	if (VoidParasiteStacks > 0
+		&& !FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::VoidParasiteKey)))
+	{
+		Listed.AddUnique(FName(UCataclysmFloorModifierPanelLayout::VoidlingsKey));
+	}
+
 	// AND THE CATACLYSM BOSS, ON THE LAST FLOOR OF THE CATACLYSM BOSS DUNGEON, LAST: not a row, named by its own line
 	// (`UCataclysmFloorModifierPanelLayout::CataclysmBossKey`) with whether it still seals the stairs. Issue #1324 slice 6d.
 	if (IsTheCataclysmBossFloor())
@@ -26505,6 +26628,15 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 								   "speed); a light zone clears them"),
 							  VoidParasiteStacks, Effects::VoidParasitePercentPerStack)
 			: FString(TEXT("void parasite: none attached")));
+	}
+	// AND THE SAME ON A FLOOR WITHOUT THE ROW, on a line of its own while any clings.
+	else if (VoidParasiteStacks > 0)
+	{
+		Counting.Add(FName(UCataclysmFloorModifierPanelLayout::VoidlingsKey),
+					 FString::Printf(TEXT("%d of %d: %.0f%% less damage, resistances and movement speed; standing in light "
+										  "takes them off"),
+									 VoidParasiteStacks, Effects::VoidParasiteMostStacks,
+									 Effects::VoidParasiteLessPercent(VoidParasiteStacks)));
 	}
 
 	// AND GOLDEN SPIRES: how many stand. Issues #1820 and #41.
@@ -29455,9 +29587,8 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		// reward back. Issues #1820 and #41.
 		AbyssalRiftSuccessesApplied = 0;
 
-		// AND VOID PARASITE THE SAME WAY: the call above took the voidlings' figure off the character,
-		// and a Horde arena's next wave keeps its stacks, so the next beat puts them back. Issues #1820
-		// and #41.
+		// AND THE VOIDLINGS THE SAME WAY: the call above took their figure off the character, and a Horde arena's next
+		// wave keeps those that cling, so the next beat puts it back. Issues #1820 and #41.
 		VoidParasiteStacksApplied = 0;
 
 		// AND GRASPING TENTACLES FORGETS ALL FOUR OF ITS THINGS. Issues #1786

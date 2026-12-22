@@ -77,6 +77,13 @@ enum class ECataclysmDungeonCreature : uint8
 	 */
 	RiftDuelist,
 
+	/**
+	 * The Void's second, step 5b of the Void plan (2026-12-21): the small thing that clings to the player. A sixth kind of
+	 * group on a Void floor, three together, and what Void Parasite's kills leave. After the Rift Duelist, for the same
+	 * reason.
+	 */
+	Voidling,
+
 	/** Not a creature. How many there are, for a test that must cover each. */
 	Count
 };
@@ -494,16 +501,18 @@ public:
 	 * DEATH'S HAS THE WRAITH WHERE THE OTHERS HAVE THE HELLHOUND, since 2026-11-26 (the owner: "for 4. yes use the
 	 * wraith"), AND THE VOID'S HAS THE RIFT DUELIST THERE, since 2026-12-21 (the Void plan the owner approved that day:
 	 * its own creatures, "and Demonic creatures fill the rest"): each a copy of `PackKinds()` with that one kind changed,
-	 * the same weights and order. War's is empty, because its floors place squads. Every other Cataclysm's, and `None`'s,
-	 * is still `PackKinds()` itself, the Demonic seven as stand-ins until their own rosters exist (the plan's slices B35
-	 * and B36; the owner accepted the stand-ins on 2026-11-24, Q16).
+	 * the same weights and order. THE VOID'S HAS A SIXTH KIND AFTER THEM, THREE VOIDLINGS, at the weight every kind has, so
+	 * about one group in six is theirs and each other kind comes a sixth less often (step 5b, the coordinating session's
+	 * ruling of 2026-12-21). War's is empty, because its floors place squads. Every other Cataclysm's, and `None`'s, is
+	 * still `PackKinds()` itself, the Demonic seven as stand-ins until their own rosters exist (the plan's slices B35 and
+	 * B36; the owner accepted the stand-ins on 2026-11-24, Q16).
 	 *
-	 * THE SAME ARRAY FOR EVERY OTHER CATACLYSM, AND THE SAME DRAWS FOR DEATH AND THE VOID: the same seed builds the same
-	 * floor whoever sent the dungeon, a Death floor holding a Wraith and a Void floor a Rift Duelist wherever another holds
-	 * a Hellhound.
+	 * THE SAME ARRAY FOR EVERY OTHER CATACLYSM, AND THE SAME DRAWS FOR DEATH: the same seed builds the same floor whoever
+	 * sent the dungeon, a Death floor holding a Wraith wherever another holds a Hellhound. NOT FOR THE VOID, whose sixth
+	 * kind moves every draw after it.
 	 * `Cataclysm.CreatureCataclysm.TheBriefCarriesTheSenderAndDeathHasTheWraithWhereTheOthersHaveTheHellhound` holds
 	 * it for Death and
-	 * `Cataclysm.VoidDungeon.AVoidFloorHasTheRiftDuelistWhereAnotherHasTheHellhoundAndNothingElseDiffers` for the Void.
+	 * `Cataclysm.VoidDungeon.AVoidFloorDrawsTheOthersGroupsWithTheRiftDuelistsAndASixthOfThreeVoidlings` for the Void.
 	 * What the Cataclysm also changes is what each creature IS once placed: see `FCataclysmDungeonIdentity::Cataclysm`.
 	 *
 	 * THE BOSS AND THE ESCORT ARE NOT IN IT, as they are not in `PackKinds()`: `Populate` places them by their own

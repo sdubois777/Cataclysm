@@ -25,13 +25,18 @@ struct CATACLYSM_API FCataclysmEdgeArrow
  * `docs/Proposal_Death_Cataclysm_Boss.md`: "an arrow at the edge of the screen when it is off screen". The coordinating
  * session accepted the plan and ruled on 2026-12-10 that it shows from the moment of activation (D3).
  *
- * WHAT IT POINTS AT: every active headstone not yet broken, while the Death boss stands (`HeadstonesToPointAt`). WHEN:
- * while the top of the stone projects outside the screen, or behind the camera. WHERE: on the line from the screen's
- * centre to that point, where it crosses a rectangle `InsetPx` inside the screen's edge, pointing outward (`ArrowFor`).
+ * AND ONE FOR THE LIGHT NEAREST TO A PLAYER WHOM VOIDLINGS CLING TO, since 2026-12-21 (step 5b of the Void plan): light is
+ * what takes them off, and it may be off screen.
  *
- * EVERY JUDGEMENT IS HERE AND NOT IN THE HUD, which only draws (`ACataclysmHUD::DrawHeadstoneArrows`), because DrawHUD
- * never runs under the automation tests' -nullrhi. The sizes and the inset are this slice's judgements. The edge-clamp
- * is the common shape for such an arrow; no shipped game was researched for it, as it is not a game rule.
+ * WHAT IT POINTS AT: every active headstone not yet broken, while the Death boss stands (`HeadstonesToPointAt`), and that
+ * one light (`LightToPointAt`). WHEN: while the top of the stone, or the light's middle, projects outside the screen, or
+ * behind the camera. WHERE: on the line from the screen's centre to that point, where it crosses a rectangle `InsetPx`
+ * inside the screen's edge, pointing outward (`ArrowFor`).
+ *
+ * EVERY JUDGEMENT IS HERE AND NOT IN THE HUD, which only draws (`ACataclysmHUD::DrawHeadstoneArrows` and
+ * `DrawLightArrow`), because DrawHUD never runs under the automation tests' -nullrhi. The sizes and the inset are this
+ * slice's judgements. The edge-clamp is the common shape for such an arrow; no shipped game was researched for it, as it
+ * is not a game rule.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmOffScreenArrow : public UBlueprintFunctionLibrary
@@ -72,4 +77,12 @@ public:
 	 * is taken off the floor on the game mode's next beat; it is left out from its death.
 	 */
 	static TArray<ACataclysmHeadstoneCharacter*> HeadstonesToPointAt(const ACataclysmDungeonGameMode* Mode);
+
+	/**
+	 * The middle of the light zone nearest to `From` in a straight line, while any voidling clings to the player: of every
+	 * light of the floor, of either kind (`ACataclysmDungeonGameMode::LightsOfThisFloor`). False, leaving `OutLight` alone,
+	 * with no game mode, while none clings, and on a floor without a light. NEAREST IN A STRAIGHT LINE and not by walking,
+	 * a judgement: an arrow points in a straight line too.
+	 */
+	static bool LightToPointAt(const ACataclysmDungeonGameMode* Mode, const FVector& From, FVector& OutLight);
 };

@@ -84,3 +84,23 @@ TArray<ACataclysmHeadstoneCharacter*> UCataclysmOffScreenArrow::HeadstonesToPoin
 	}
 	return Out;
 }
+
+bool UCataclysmOffScreenArrow::LightToPointAt(const ACataclysmDungeonGameMode* Mode, const FVector& From,
+											  FVector& OutLight)
+{
+	if (!Mode || Mode->VoidParasiteStacksHeld() <= 0)
+	{
+		return false;
+	}
+	double Nearest = TNumericLimits<double>::Max();
+	for (const FVector& Light : Mode->LightsOfThisFloor())
+	{
+		const double Away = FVector::DistSquared2D(From, Light);
+		if (Away < Nearest)
+		{
+			Nearest = Away;
+			OutLight = Light;
+		}
+	}
+	return Nearest < TNumericLimits<double>::Max();
+}

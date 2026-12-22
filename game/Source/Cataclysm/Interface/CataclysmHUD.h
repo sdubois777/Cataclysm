@@ -319,6 +319,15 @@ private:
 	 */
 	void DrawHeadstoneArrows();
 
+	/**
+	 * An arrow at the edge of the screen for the light nearest to a player whom voidlings cling to, while it is off
+	 * screen. Step 5b of the Void plan, 2026-12-21. Which light is `UCataclysmOffScreenArrow::LightToPointAt`'s.
+	 */
+	void DrawLightArrow();
+
+	/** One such arrow for a point of the world, filled with `Fill`; nothing while the point is on screen. */
+	void DrawEdgeArrowTo(const FVector& Where, const FLinearColor& Fill);
+
 	/** The bottom of the boss bar's panel this frame, or a negative number when it was not drawn. */
 	float BossBarBottomPx = -1.0f;
 

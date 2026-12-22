@@ -3873,11 +3873,38 @@ public:
 	/** The health a vein is given: the Imp's at Common, 87, as the other floor sources have. A play-test value. */
 	float InfestedVeinHealth() const { return ImpHealth; }
 
-	/** Void Parasite, for the panel and tests: the voidlings standing now, not yet attached or killed. */
+	/**
+	 * The voidlings a rule raised that stand now, neither killed nor clinging: Void Parasite's and a boss's room's. NOT
+	 * those of a Void floor's own groups, which are the floor's creatures.
+	 */
 	TArray<ACataclysmEnemyCharacter*> VoidlingsNow() const;
 
-	/** Void Parasite, for the panel and tests: how many voidlings the player carries. */
+	/** How many voidlings cling to the player now, wherever they came from. For the panel, the arrow and the tests. */
 	int32 VoidParasiteStacksHeld() const { return VoidParasiteStacks; }
+
+	/**
+	 * One voidling raised by a rule where the point falls: a Common that sees as far as a Vengeful Wraith, so it comes for
+	 * the player from anywhere on the floor, and that pays nothing. Void Parasite's kills ask for one, and a boss's room
+	 * may. Null when none could be placed. Step 5b of the Void plan, 2026-12-21.
+	 */
+	ACataclysmEnemyCharacter* RaiseAVoidling(const FVector& Where);
+
+	/**
+	 * Every voidling that clings to the player taken off, as standing in light takes them. For a room whose light is not
+	 * one of this class's zones, such as a boss's. Answers how many came off, none when none clung. What they took from
+	 * the player's stats comes back on the next beat. `Why` is for the log: "a light".
+	 */
+	int32 TakeTheVoidlingsOff(const TCHAR* Why);
+
+	/**
+	 * Whether a light zone of this floor covers the point, measured flat: a zone voidlings are taken off in or one of
+	 * Shadowy Enemies'. EITHER KIND DOES BOTH JOBS, taking voidlings off the player and lighting a shrouded creature, so
+	 * a player learns one thing about light. The coordinating session, 2026-12-21.
+	 */
+	bool StandsInALight(const FVector& At) const;
+
+	/** The centres of every light zone of this floor, of either kind: what the arrow at the screen's edge chooses from. */
+	TArray<FVector> LightsOfThisFloor() const;
 
 	/** Wasting Sickness, for tests: how many stacks the player carries. */
 	int32 WastingSicknessStacksHeld() const { return WastingSicknessStacks; }
@@ -4092,7 +4119,13 @@ public:
 	FVector ExitAltarWorld(FName RuleKey) const;
 	TArray<ACataclysmEnemyCharacter*> GrimTotemElitesStanding() const;
 
-	/** Void Parasite, for tests: this floor's light zone, or null before its first beat or on a floor without one. */
+	/**
+	 * For tests: the light zones placed for voidlings and drawn now, on a floor with Void Parasite or of a Void dungeon.
+	 * Empty before its first beat and on every other floor.
+	 */
+	TArray<class ACataclysmGroundZone*> VoidlingLightsNow() const;
+
+	/** The first of them, which is Void Parasite's only one, or null. For tests. */
 	class ACataclysmGroundZone* VoidParasiteLightNow() const;
 
 	/**
@@ -4878,7 +4911,8 @@ private:
 
 	/**
 	 * Shadowy Enemies, on the beat: the light zones kept drawn, and every floor creature shrouded or exposed as the
-	 * lights, The Blackest Shadow's light and its fire seconds say; on a floor without the row, every shroud taken off.
+	 * lights (`StandsInALight`), The Blackest Shadow's light and its fire seconds say; on a floor without the row, every
+	 * shroud taken off.
 	 */
 	void StepShadowyEnemies(class ACataclysmPlayerCharacter* Player);
 
@@ -5290,8 +5324,11 @@ private:
 	/** Every vein and its zone destroyed and forgotten. */
 	void ForgetTheVeins();
 
-	/** Void Parasite: this arena's light zone chosen, where a new arena is populated. Drawn on the next beat. */
-	void PlaceTheLight();
+	/**
+	 * This arena's lights for voidlings chosen, where a new arena is populated: Void Parasite's one, or a Void floor's
+	 * own. Drawn on the next beat.
+	 */
+	void PlaceTheVoidlingLights();
 
 	/**
 	 * Floor objects of one rule on this floor: up to `Count`, on Eternal Chorus's cells -- away from the entrance, so
@@ -5477,7 +5514,7 @@ private:
 	/** Grim Totems, on the beat: the totems' zones drawn, and an embrace's strength written and counted down. */
 	void StepGrimTotems(class ACataclysmPlayerCharacter* Player, class UCataclysmAbilitySystemComponent* AbilitySystem);
 
-	/** Every voidling, the light zone and the player's stacks forgotten: the floor has ended. */
+	/** Every voidling a rule raised, the lights placed for them and those that cling forgotten: the floor has ended. */
 	void ForgetTheVoidParasite();
 
 	/**
@@ -5487,8 +5524,10 @@ private:
 	ACataclysmEnemyCharacter* LayACarcassAt(const FVector& At);
 
 	/**
-	 * Void Parasite, on the beat: the light zone kept drawn, each voidling within reach attached, every stack
-	 * cleared in the light, and the player's stats written again when the stacks changed.
+	 * The voidlings, on the beat, on any floor: their light zones kept drawn, every one in the world that may cling to
+	 * the player clinging (`ACataclysmVoidlingCharacter::MayClingTo`), all of them taken off in any light, and the
+	 * player's stats written again when how many cling changed. Void Parasite's rule since 2026-09-25, and every
+	 * voidling's since step 5b of the Void plan.
 	 */
 	void StepVoidParasite(class ACataclysmPlayerCharacter* Player,
 						  class UCataclysmAbilitySystemComponent* AbilitySystem);
@@ -7659,14 +7698,15 @@ private:
 	TArray<FSarcophagus> Sarcophagi;
 
 	/**
-	 * Void Parasite: the voidlings standing, the stacks the player carries and what was last put on the
-	 * character, the light zone's cell and zone, and what the panel last showed. Issues #1820 and #41.
+	 * The voidlings: those a rule raised that stand, how many cling to the player and how many were last put on the
+	 * character, the cells and zones of the lights placed for them, and what the panel last showed. Named for Void
+	 * Parasite, the only thing that made any until step 5b of the Void plan. Issues #1820 and #41.
 	 */
 	TSet<TWeakObjectPtr<ACataclysmEnemyCharacter>> Voidlings;
 	int32 VoidParasiteStacks = 0;
 	int32 VoidParasiteStacksApplied = 0;
-	FIntPoint VoidParasiteLightCell = FIntPoint(-1, -1);
-	TWeakObjectPtr<class ACataclysmGroundZone> VoidParasiteLight;
+	TArray<FIntPoint> VoidlingLightCells;
+	TArray<TWeakObjectPtr<class ACataclysmGroundZone>> VoidlingLights;
 	int32 VoidParasitePanelStacks = -1;
 
 	/**
