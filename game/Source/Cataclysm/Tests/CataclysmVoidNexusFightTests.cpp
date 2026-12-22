@@ -36,7 +36,7 @@
  *
  * WHAT THESE CANNOT SAY. The harness draws nothing and plays no clip, so whether a marker reads as a warning, whether
  * burning ground reads apart from a seal and whether a clip's blow falls when the attack lands are for a picture and for a
- * person playing it. The damage is the boss's before a practice fight's multipliers.
+ * person playing it. How much a hit takes here is not what it takes in play, where the tier decides it.
  */
 namespace CataclysmVoidNexusFightTest
 {
@@ -50,15 +50,25 @@ namespace CataclysmVoidNexusFightTest
 	using CataclysmVoidNexusTest::Warnings;
 	using CataclysmVoidNexusTest::WoundTo;
 
-	/** What one second of burning ground of `Percent` of `Boss`'s ordinary hit takes: the control for a wedge's. */
-	void BurnOnce(ACataclysmEnemyCharacter* Boss, AActor* Target, float Percent)
+	/** What one second of an Erase's burning ground is worth, before the player's defences. */
+	float BurnPerSecond(const FNexus* Boss)
+	{
+		return UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(Boss))
+			* FFigures::EraseBurnPercent / 100.0f;
+	}
+
+	/** What that takes from the player, which has to be something: the control for what a wedge takes. */
+	float OneBurnTakes(FAutomationTestBase& Test, const FNexusFight& Fight, FNexus* Boss)
 	{
 		FCataclysmHitDelivery Delivery;
 		Delivery.bIsArea = true;
 		Delivery.bIsDamageOverTime = true;
-		UCataclysmSkillEffects::ApplyDirectDamage(
-			Boss, Target,
-			UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(Boss)) * Percent / 100.0f, Delivery);
+		const float Taken = LostTo(Fight, [&]() {
+			UCataclysmSkillEffects::ApplyDirectDamage(Boss, Fight.Player, BurnPerSecond(Boss), Delivery);
+		});
+		Test.TestTrue(FString::Printf(TEXT("CONTROL: a second of its burning ground takes health (%.1f)"), Taken),
+					  Taken > 1.0f);
+		return Taken;
 	}
 }
 
@@ -444,8 +454,7 @@ bool FCataclysmNexusEraseTest::RunTest(const FString&)
 		return false;
 	}
 	UWorld* World = Fight.Room.World;
-	const float OneBurn = LostTo(Fight, [&]() { BurnOnce(Boss, Fight.Player, FFigures::EraseBurnPercent); });
-	TestTrue(TEXT("CONTROL: 200% of its ordinary hit takes health"), OneBurn > 1.0f);
+	const float OneBurn = OneBurnTakes(*this, Fight, Boss);
 
 	Fight.PutThePlayer(108.0, 900.0);
 	const FVector Way = (Fight.Player->GetActorLocation() - Boss->GetActorLocation()).GetSafeNormal2D();
@@ -516,7 +525,7 @@ bool FCataclysmNexusTwoWedgesTest::RunTest(const FString&)
 		return false;
 	}
 	UWorld* World = Fight.Room.World;
-	const float OneBurn = LostTo(Fight, [&]() { BurnOnce(Boss, Fight.Player, FFigures::EraseBurnPercent); });
+	const float OneBurn = OneBurnTakes(*this, Fight, Boss);
 	Fight.PutThePlayer(180.0, 900.0);
 	const FVector There = Fight.Player->GetActorLocation();
 
@@ -536,14 +545,12 @@ bool FCataclysmNexusTwoWedgesTest::RunTest(const FString&)
 	{
 		Wedge->Destroy();
 	}
-	const float PerSecond = UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(Boss))
-		* FFigures::EraseBurnPercent / 100.0f;
 	const FVector Middle = Fight.Room.Floor->GetActorLocation();
 	const float Apart = LostTo(Fight, [&]() {
 		for (int32 Which = 0; Which < 2; ++Which)
 		{
 			ACataclysmGroundZone::SpawnWedge(Boss, Middle, There - Middle, FFigures::RoomReachCm,
-											 FFigures::EraseAngleDegrees, FFigures::EraseBurnSeconds, PerSecond);
+											 FFigures::EraseAngleDegrees, FFigures::EraseBurnSeconds, BurnPerSecond(Boss));
 			CataclysmTestWorld::RunClock(World, Which == 0 ? 0.5f : 4.2f);
 		}
 	});
@@ -638,7 +645,7 @@ bool FCataclysmNexusRoarTest::RunTest(const FString&)
 	}
 	Boss->UseEnemyAbility(FNexus::EraseAbility, Fight.Player, There);
 	TestEqual(TEXT("**and both burn**"), Boss->BurningWedges().Num(), 2);
-	const float OneBurn = LostTo(Fight, [&]() { BurnOnce(Boss, Fight.Player, FFigures::EraseBurnPercent); });
+	const float OneBurn = OneBurnTakes(*this, Fight, Boss);
 	Fight.PutThePlayer(0.0, 900.0);
 	const float Across =
 		LostTo(Fight, [&Fight]() { CataclysmTestWorld::RunClock(Fight.Room.World, 1.2f); });

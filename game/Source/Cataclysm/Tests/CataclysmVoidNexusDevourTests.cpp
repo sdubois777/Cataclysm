@@ -66,11 +66,13 @@ namespace CataclysmVoidNexusDevourTest
 		}
 	}
 
-	/** What a hit of Devour's share and kind takes from the player: the control for its own. */
-	float OneDevoursHit(const FNexusFight& Fight, FNexus* Boss)
+	/** What a hit of Devour's share and kind takes from the player, which has to be something: the control for its own. */
+	float OneDevoursHit(FAutomationTestBase& Test, const FNexusFight& Fight, FNexus* Boss)
 	{
 		const FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.AOE.PointBlank, Type.Ranged"));
-		return LostTo(Fight, [&]() { UCataclysmSkillEffects::ApplyHit(Boss, Fight.Player, 1200.0f, Tags); });
+		const float Taken = LostTo(Fight, [&]() { UCataclysmSkillEffects::ApplyHit(Boss, Fight.Player, 1200.0f, Tags); });
+		Test.TestTrue(FString::Printf(TEXT("CONTROL: a hit of 1200%% takes health (%.1f)"), Taken), Taken > 1.0f);
+		return Taken;
 	}
 
 	/** How many of the room's seals say `Warning`. */
@@ -443,8 +445,7 @@ bool FCataclysmNexusDevourTest::RunTest(const FString&)
 		return false;
 	}
 	Other->DetachFromControllerPendingDestroy();
-	const float OneHit = OneDevoursHit(Fight, Boss);
-	TestTrue(TEXT("CONTROL: a hit of 1200% takes health"), OneHit > 1.0f);
+	const float OneHit = OneDevoursHit(*this, Fight, Boss);
 
 	/** Stands both 10 m out, the player on bearing 100, and says how much nearer each is after `Seconds`. */
 	const auto Drawn = [&](float Seconds)
@@ -536,7 +537,7 @@ bool FCataclysmNexusOnASealTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const float OneHit = OneDevoursHit(Fight, Boss);
+	const float OneHit = OneDevoursHit(*this, Fight, Boss);
 	PassUntil(Fight, Boss, 22.9f);
 	// ITS INNER RIM, 20 cm inside, where a drag of one frame would take them off it.
 	const double Bearing = ACataclysmDungeonFloor::NexusSealBearingDegrees(3);
