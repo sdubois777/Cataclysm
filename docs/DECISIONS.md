@@ -385,8 +385,9 @@ is `UCataclysmSkillTemplate::SetAlightAround`, split out of `IgniteAroundConsume
 
 **The tests,** in `CataclysmSecondSkillEnchantmentTests.cpp` under `Cataclysm.SecondSkillEnchantment.`, one per row,
 each with a lane that has no row as its control, and one existing save test extended
-(`APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark`). The five stats are in the lists every stat is registered
-in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Python can see.
+(`APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark`). A save written before a minion kept its shares reads both
+as whole (`Cataclysm.SaveRecords.ARunFileWithoutAMinionsSharesLoadsItWhole`). The five stats are in the lists every stat
+is registered in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Python can see.
 
 ---
 
