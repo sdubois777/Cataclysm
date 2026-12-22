@@ -4562,11 +4562,11 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
 
   
 
-**What counts as killed by the double.** The double killed the player when its damage took the last of their health, however late it arrived: its own blows and skills, those of anything it commands, its damage over time even after the player has left its floor, any of its damage that the player's own items or passives turned into Bleeding or spread over time, and the player's own health debt or health costs within five seconds of the double taking health from them. A death to anything else while the double hunts is an ordinary death, and so is one to damage left behind by a double the player has already killed.
+**What counts as killed by the double.** The double killed the player when its damage took the last of their health, however late it arrived: its own blows and skills, those of anything it commands, its damage over time even after the player has left its floor, any of its damage that the player's own items or passives turned into Bleeding or spread over time, and the player's own health debt or health costs within five seconds of the double taking health from them. A death sentence that an item gives in place of a killing blow counts for whoever dealt that blow. A death to anything else while the double hunts, a floor that drains health included, is an ordinary death, and so is one to damage left behind by a double the player has already killed.
 
   
 
-**The player is warned on the screen.** Three times on every floor the double hunts: as the floor is entered, ten seconds before the double arrives, and as it arrives. Each notice ends "If it kills you, the run is lost." The question asked before crossing the threshold and the floor's modifier panel say the same.
+**The player is warned on the screen.** Three times on every floor the double hunts: as the floor is entered, ten seconds before the double arrives, and as it arrives. The waves of a Horde dungeon in one arena count as one floor for this, as they do for the double's arrival. Each notice ends "If it kills you, the run is lost." The question asked before crossing the threshold and the floor's modifier panel say the same.
 
   
 

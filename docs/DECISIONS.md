@@ -50,7 +50,8 @@ player to find by testing. The double killed the player when its damage took the
 | The part of its blow a worn row delays; a step that holds some of its damage and some of another's | The double's |
 | The player's own health debt or cost, within 5 seconds of the double taking health | The double's |
 | The same, later than that | Ordinary |
-| Another creature or a floor rule, however recently the double struck | Ordinary |
+| A death sentence (Demon King's Regalia, ten pieces) in place of a killing blow | Whoever dealt that blow |
+| Another creature or a floor rule (Forced March, Mortal Decay, Suffering Aura and Leech Spores drain health), however recently the double struck | Ordinary |
 | Damage left by a double the player has already killed | Ordinary |
 
 - **The five seconds are the debt's own.** The Reckoning bleeds its owner out over at most
@@ -62,6 +63,8 @@ player to find by testing. The double killed the player when its damage took the
 1. As a hunted floor is entered: "Your corrupted double hunts this floor. If it kills you, the run is lost."
 2. Ten seconds before it arrives: "Your corrupted double arrives in 10 seconds. If it kills you, the run is lost."
 3. As it arrives: "Your corrupted double is on this floor. If it kills you, the run is lost."
+
+The waves of a Horde dungeon in one arena count as one floor for this, as they do for the double's arrival.
 
 A load puts the player back with the notice that fits: the seconds left, or that it is here. The arrival times are not
 changed: 60 seconds into the first floor it hunts, 30 into each later one. The floor panel's line and the question asked

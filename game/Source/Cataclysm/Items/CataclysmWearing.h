@@ -307,8 +307,8 @@ public:
 
 	/**
 	 * What crossing the threshold does, in the design's words: `docs/Cataclysm_GDD_v2.md`, "What crossing it does",
-	 * its first three sentences word for word. Issue #2688 added it when the mark and the double became real, and issue
-	 * #2693 its third sentence, when being killed by the double began to end the run.
+	 * its first two sentences word for word, and since issue #2693 a third of this game's own: a kill by the double loses
+	 * the run. Issue #2688 added it when the mark and the double became real.
 	 */
 	static constexpr const TCHAR* ThresholdConsequence =
 		TEXT("The character is marked. On entering the next dungeon floor, a corrupted double of the character is "

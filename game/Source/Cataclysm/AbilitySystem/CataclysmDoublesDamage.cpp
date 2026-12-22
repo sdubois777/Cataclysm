@@ -93,9 +93,8 @@ FCataclysmHealthTakenBy::FCataclysmHealthTakenBy(UAbilitySystemComponent* Struck
 {
 	if (Of.IsValid())
 	{
-		Begin(Instigator == Of->GetAvatarActor() ? ECataclysmHealthTaker::Nobody
-			  : FCataclysmDoublesDamage::IsTheDoubles(Instigator) ? ECataclysmHealthTaker::TheDouble
-																  : ECataclysmHealthTaker::SomebodyElse);
+		Begin(FCataclysmDoublesDamage::IsTheDoubles(Instigator) ? ECataclysmHealthTaker::TheDouble
+																: ECataclysmHealthTaker::SomebodyElse);
 	}
 }
 

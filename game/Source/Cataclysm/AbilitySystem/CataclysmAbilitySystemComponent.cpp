@@ -3549,6 +3549,8 @@ void UCataclysmAbilitySystemComponent::NoteLethalHitReprieved()
 	{
 		DeathSentenceDueAtSeconds = Now + Seconds;
 		DeathSentenceLiftingRarity = Rarity;
+		// WHOSE BLOW IT WAS, known here because this runs inside the write that took the health. Issue #2693.
+		bDeathSentenceIsTheDoubles = HealthTaker == ECataclysmHealthTaker::TheDouble;
 	}
 
 	// AND THE EVENT THE CRITICAL STRIKE ROWS ARE GRANTED ON, LAST, so a row acting on it reads the window above.
@@ -3613,6 +3615,9 @@ bool UCataclysmAbilitySystemComponent::CarryOutDueDeathSentence()
 	// `UCataclysmVitalAttributeSet::PostAttributeBaseChange`, whose `NotifyIfHealthReachedZero` calls the avatar's
 	// `HandleDeath` once. NOT CALLED AGAIN HERE, because a player's `HandleDeath` notes the save trigger before its
 	// once-only guard, and a second call would write the death's save twice.
+	// AND THE DEATH IS WHOEVER'S BLOW WAS REPRIEVED, not the double's for having struck shortly before it. Issue #2693.
+	const FCataclysmHealthTakenBy TakenBy(this, bDeathSentenceIsTheDoubles ? ECataclysmHealthTaker::TheDouble
+																		  : ECataclysmHealthTaker::SomebodyElse);
 	SetNumericAttributeBase(Health, 0.0f);
 	return true;
 }

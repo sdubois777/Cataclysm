@@ -38,6 +38,8 @@ enum class ECataclysmHealthTaker : uint8
  * Reckoning bleeds its owner out over at most those seconds once a blow leaves the health under the debt, so without
  * this nearly every death of that build at the double's hands would be the debt's and not the double's.
  *
+ * AND A DEATH SENTENCE, which an item gives in place of a killing blow, is whoever's blow that was.
+ *
  * WHY A STAMP ON THE EFFECT and not the effect's instigator alone: a floor change destroys the double while the bleeding
  * it left on the player goes on ticking, and an effect holds its instigator weakly.
  *
@@ -88,7 +90,11 @@ struct CATACLYSM_API FCataclysmHealthTakenBy
 	/** A blow or a tick, by its effect. */
 	FCataclysmHealthTakenBy(UAbilitySystemComponent* Struck, const FGameplayEffectSpec& Spec);
 
-	/** A direct loss in an actor's name. The character's own name is `Nobody`. */
+	/**
+	 * A direct loss in an actor's name. THE CHARACTER'S OWN NAME IS SOMEBODY ELSE'S: the floor rules that drain health
+	 * (Forced March, Mortal Decay, Suffering Aura, Leech Spores) name the character because nobody dealt it. A debt or a
+	 * cost is written straight to the health and opens none of these, so it stays `Nobody`.
+	 */
 	FCataclysmHealthTakenBy(UAbilitySystemComponent* Struck, const AActor* Instigator);
 
 	/** A loss whose taker the caller knows. */

@@ -7,7 +7,6 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageConversion.h"
-#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmDelayedDamage.h"
 #include "AbilitySystem/CataclysmDoublesDamage.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -543,9 +542,10 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmDoubleKillWaysTest,
 		Scene.Abilities->SetStatInputs({});
 		Scene.State->MarkByConsumption();
 	};
+	// A BURN AND NOT A BLEED: a bleed takes nothing from a character that stands still, as this one does.
 	const auto Lay = [&](AActor* By, float DamagePerTick)
 	{
-		UCataclysmSkillEffects::ApplyDamageOverTime(By, Player, DamagePerTick, 5.0f, UCataclysmDebuffs::BleedTag(),
+		UCataclysmSkillEffects::ApplyDamageOverTime(By, Player, DamagePerTick, 5.0f, UCataclysmSkillEffects::BurnTag(),
 													/*bScalesWithInstigator=*/false);
 	};
 
@@ -562,7 +562,7 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmDoubleKillWaysTest,
 			Strike(Follower, Player, MoreThanItHas);
 		});
 
-	Case(TEXT("its bleeding, on the next floor, where it is gone"), true, [&](ACataclysmConsumptionDoubleCharacter* Double)
+	Case(TEXT("its burning, on the next floor, where it is gone"), true, [&](ACataclysmConsumptionDoubleCharacter* Double)
 		{
 			const TWeakObjectPtr<ACataclysmConsumptionDoubleCharacter> Was = Double;
 			Lay(Double, MoreThanItHas);
@@ -634,13 +634,50 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmDoubleKillWaysTest,
 			Strike(AnotherCreature(World), Player, MoreThanItHas);
 		});
 
-	Case(TEXT("another creature's bleeding"), false, [&](ACataclysmConsumptionDoubleCharacter*)
+	Case(TEXT("a floor rule's drain a moment after the double's blow"), false,
+		 [&](ACataclysmConsumptionDoubleCharacter* Double)
+		{
+			// IN THE PLAYER'S OWN NAME, as Forced March, Mortal Decay, Suffering Aura and Leech Spores take it.
+			Strike(Double, Player, 20.0f);
+			UCataclysmSkillEffects::ReduceHealthDirectly(Player, Player, MoreThanItHas);
+		});
+
+	/** The double takes some health, `Dealer`'s killing blow is reprieved, and three seconds later the sentence falls due. */
+	const auto Sentenced = [&](ACataclysmConsumptionDoubleCharacter* Double, AActor* Dealer)
+	{
+		using System = UCataclysmAbilitySystemComponent;
+		TMap<FName, FCataclysmStatInputs> Row;
+		struct FFigure { const TCHAR* Stat; float Value; };
+		const FFigure Figures[] = {{System::LethalHitReprieveEverySecondsStat, 10.0f},
+								   {System::LethalHitReprieveSecondsStat, 3.0f},
+								   {System::LethalHitReprieveKillRarityStat, 4.0f}};
+		for (const FFigure& Figure : Figures)
+		{
+			FCataclysmStatModifier Flat;
+			Flat.Bucket = ECataclysmStatBucket::Flat;
+			Flat.Source = ECataclysmModifierSource::Enchantment;
+			Flat.Value = Figure.Value;
+			Row.FindOrAdd(FName(Figure.Stat)).Modifiers = {Flat};
+		}
+		Scene.Abilities->SetStatInputs(MoveTemp(Row));
+		Strike(Double, Player, 20.0f);
+		Strike(Dealer, Player, MoreThanItHas);
+		TestFalse(TEXT("set-up: the killing blow was reprieved"), UCataclysmSkillEffects::IsDead(Player));
+		World->TimeSeconds += 3.1;
+		TestTrue(TEXT("set-up: the sentence was carried out"), Scene.Abilities->CarryOutDueDeathSentence());
+	};
+	Case(TEXT("the death sentence for its blow"), true,
+		 [&](ACataclysmConsumptionDoubleCharacter* Double) { Sentenced(Double, Double); });
+	Case(TEXT("the death sentence for another creature's blow"), false,
+		 [&](ACataclysmConsumptionDoubleCharacter* Double) { Sentenced(Double, AnotherCreature(World)); });
+
+	Case(TEXT("another creature's burning"), false, [&](ACataclysmConsumptionDoubleCharacter*)
 		{
 			Lay(AnotherCreature(World), MoreThanItHas);
 			CataclysmTestWorld::RunClock(World, 1.5f);
 		});
 
-	Case(TEXT("the bleeding of a double the player has killed"), false, [&](ACataclysmConsumptionDoubleCharacter* Double)
+	Case(TEXT("the burning of a double the player has killed"), false, [&](ACataclysmConsumptionDoubleCharacter* Double)
 		{
 			Lay(Double, MoreThanItHas);
 			UCataclysmSkillEffects::ReduceHealthDirectly(Player, Double, MoreThanItHas);

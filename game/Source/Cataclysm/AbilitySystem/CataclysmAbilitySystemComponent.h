@@ -8959,6 +8959,9 @@ protected:
 	float DeathSentenceDueAtSeconds = -1.0f;
 	int32 DeathSentenceLiftingRarity = 0;
 
+	/** Whether the blow the running death sentence stands in for was the corrupted double's. Issue #2693. */
+	bool bDeathSentenceIsTheDoubles = false;
+
 	/**
 	 * Until when, in world seconds, this character takes no damage of each damage type. Ruled 2026-10-12. A type
 	 * with no entry, or one whose time has passed, is not refused. See `GrantDamageTypeImmunity`.
