@@ -179,6 +179,11 @@ ACataclysmEnemyCharacter::ACataclysmEnemyCharacter()
 	GetMesh()->bAllowClothActors = false;
 	GetMesh()->bDisableClothSimulation = true;
 
+	// A CREATURE THAT IS NOT DRAWN ADVANCES ITS ANIMATION ONE FRAME IN FOUR, and a drawn one every frame. Issue #3032.
+	// The engine's own switch for it; the figures are given when the body registers. See `HiddenAnimationEveryNthFrame`.
+	GetMesh()->bEnableUpdateRateOptimizations = true;
+	GetMesh()->OnAnimUpdateRateParamsCreated.BindStatic(&ACataclysmEnemyCharacter::SetAnimationRates);
+
 	// EVERY ENEMY TICKS, BECAUSE A CHARGE ADVANCES PER FRAME.
 	// `ACataclysmCharacterBase` turns ticking off, and AdvanceCharge cannot be
 	// driven by the brain instead: the brain thinks four times a second and a
@@ -187,6 +192,21 @@ ACataclysmEnemyCharacter::ACataclysmEnemyCharacter()
 	// WHAT IT COSTS A CREATURE THAT NEVER CHARGES: one boolean test a frame.
 	// Tick below returns immediately unless a charge is running.
 	PrimaryActorTick.bCanEverTick = true;
+}
+
+void ACataclysmEnemyCharacter::SetAnimationRates(FAnimUpdateRateParameters* Rates)
+{
+	if (!Rates)
+	{
+		return;
+	}
+
+	// DRAWN: EVERY FRAME, however small on the screen. The engine's own rule skips frames for a small body. With this
+	// flag it reads a list of skipped frames by level of detail instead, and an empty list skips none.
+	Rates->bShouldUseLodMap = true;
+	Rates->LODToFrameSkipMap.Reset();
+
+	Rates->BaseNonRenderedUpdateRate = HiddenAnimationEveryNthFrame;
 }
 
 void ACataclysmEnemyCharacter::HandleDeath()

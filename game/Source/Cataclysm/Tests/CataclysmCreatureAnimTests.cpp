@@ -14,7 +14,9 @@
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/EngineTypes.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
@@ -607,6 +609,79 @@ bool FCataclysmCreatureAnimSlice2Test::RunTest(const FString&)
 			Shot ? TEXT("") : TEXT("; the Sentinel's shot was not checked"),
 			Hound && Hound->IdleAnimation ? TEXT("") : TEXT("; the Hellhound's idle was not checked")));
 	}
+	return true;
+}
+
+/**
+ * A creature that is not drawn advances its animation in one frame out of four, by the time of all four, and a drawn one
+ * every frame however small it is on the screen. Issue #3032.
+ *
+ * NO CLIP IS NEEDED: the engine decides which frames advance a body before it looks at any clip, and this asks that
+ * decision. WHETHER THE BODY IS DRAWN IS SAID BY HAND, since nothing is drawn in a test. What it looks like in play is
+ * not checked here.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCreatureAnimHiddenRateTest,
+	"Cataclysm.CreatureAnim.ACreatureThatIsNotDrawnAdvancesOneFrameInFourAndLosesNoTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCreatureAnimHiddenRateTest::RunTest(const FString&)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmEnemyCharacter* Creature =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	USkeletalMeshComponent* Mesh = Creature ? Creature->GetMesh() : nullptr;
+	if (!TestNotNull(TEXT("set-up: a creature's body"), Mesh)
+		|| !TestTrue(TEXT("set-up: the engine made its rates when the body registered"), Mesh->AnimUpdateRateParams != nullptr))
+	{
+		return false;
+	}
+
+	// ONE FRAME AFTER ANOTHER, asking the engine's own rule: how many of them advance the body, and by how much time.
+	constexpr float Frame = 1.0f / 60.0f;
+	struct FAdvanced
+	{
+		int32 Frames = 0;
+		float Seconds = 0.0f;
+	};
+	const auto Play = [&](int32 HowMany, bool bDrawn)
+	{
+		FAdvanced Advanced;
+		for (int32 Index = 0; Index < HowMany; ++Index)
+		{
+			++GFrameCounter;
+			Mesh->bRecentlyRendered = bDrawn;
+			Mesh->USkinnedMeshComponent::TickPose(Frame, /*bNeedsValidRootMotion=*/false);
+			if (!Mesh->AnimUpdateRateParams->ShouldSkipUpdate())
+			{
+				++Advanced.Frames;
+				Advanced.Seconds += Frame + Mesh->AnimUpdateRateParams->GetTimeAdjustment();
+			}
+		}
+		return Advanced;
+	};
+
+	constexpr int32 Every = ACataclysmEnemyCharacter::HiddenAnimationEveryNthFrame;
+	TestEqual(TEXT("the figure is four"), Every, 4);
+
+	// NOT DRAWN, for ten times four frames.
+	const FAdvanced Hidden = Play(10 * Every, /*bDrawn=*/false);
+	TestEqual(TEXT("not drawn, it advances in ten of forty frames"), Hidden.Frames, 10);
+
+	// THEN DRAWN, AND AS SMALL AS THE ENGINE CAN CALL IT: its own rule would advance so small a body one frame in three.
+	Mesh->MaxDistanceFactor = 0.01f;
+	const FAdvanced First = Play(1, /*bDrawn=*/true);
+	TestEqual(TEXT("the first frame it is drawn in advances it"), First.Frames, 1);
+	TestEqual(TEXT("and by then no time of the forty-one frames is lost"), Hidden.Seconds + First.Seconds, 41.0f * Frame,
+			  0.001f);
+	const FAdvanced Drawn = Play(12, /*bDrawn=*/true);
+	TestEqual(TEXT("drawn, it advances in every frame"), Drawn.Frames, 12);
+	TestEqual(TEXT("by one frame's time each"), Drawn.Seconds, 12.0f * Frame, 0.001f);
 	return true;
 }
 

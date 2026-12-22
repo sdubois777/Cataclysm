@@ -5182,8 +5182,15 @@ bool UCataclysmSkillEffects::ApplyLaunch(AActor* Instigator, AActor* Target,
 
 FGameplayTag UCataclysmSkillEffects::DeadTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.Dead")), /*ErrorIfNotFound=*/false);
+	// REMEMBERED ONCE FOUND, because `IsDead` is asked many times for each creature in every frame. Issue #3032. Still
+	// asked for by name, for the reason `BurnTag` gives. Every caller is on the game thread.
+	static FGameplayTag Dead;
+	if (!Dead.IsValid())
+	{
+		Dead = UGameplayTagsManager::Get().RequestGameplayTag(
+			FName(TEXT("State.Dead")), /*ErrorIfNotFound=*/false);
+	}
+	return Dead;
 }
 
 bool UCataclysmSkillEffects::IsDead(const AActor* Actor)

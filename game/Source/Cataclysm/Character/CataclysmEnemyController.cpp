@@ -34,6 +34,7 @@
 // The player's body, which every melee reach is designed against. Issue #2706.
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmTargetCandidates.h"
+#include "Character/CataclysmTimerSpread.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -70,50 +71,8 @@ CSV_DEFINE_CATEGORY(CataclysmAI, true);
 
 namespace
 {
-	/**
-	 * How many times any enemy controller has taken over a pawn IN EACH WORLD.
-	 * Each possession takes its world's next count, and the count is what spreads
-	 * first thinking passes across the interval. See `FirstThinkDelaySeconds` in
-	 * the header.
-	 *
-	 * ONE COUNT PER WORLD, SINCE ISSUE #2827, rather than one for the process.
-	 * The process-wide count gave a creature a first think that depended on how
-	 * many enemies every earlier test had possessed, so a test that moved the
-	 * clock with an enemy alive could give one result alone and another in the
-	 * whole suite. #2811's two tests did, in window D: one passed alone and
-	 * failed in the suite, and the other failed at its tier 5 only when its
-	 * group ran alone. In play nothing changes
-	 * within a world -- the counts still run consecutively, and the golden-ratio
-	 * spread holds from any starting count -- and creatures of two worlds never
-	 * share a timer manager, so the count only ever spread creatures of one world.
-	 * A new world starts at 0, whose first creature waits one whole interval, the
-	 * delay every creature had before issue #1543.
-	 *
-	 * KEYED BY `TObjectKey`, which carries the object's serial number, so a world
-	 * made where a destroyed one was is a new key. Entries for worlds that are gone
-	 * are removed at the next possession, so the map holds only the worlds alive.
-	 *
-	 * NAMED FOR THIS FILE, because Unreal compiles a module's `.cpp` files
-	 * together and two file-scope names that match would collide.
-	 *
-	 * WRAPPING IS HARMLESS. Each count is unsigned, so after 4294967295 it goes
-	 * back to 0, and the spread holds from any count.
-	 */
-	TMap<TObjectKey<UWorld>, uint32> GCataclysmEnemyControllerPossessionsByWorld;
-
-	/** The world's next possession count, taken: the number before it is raised. */
-	uint32 TakeThePossessionCountIn(const UWorld* World)
-	{
-		for (auto Entry = GCataclysmEnemyControllerPossessionsByWorld.CreateIterator(); Entry; ++Entry)
-		{
-			if (Entry.Key().ResolveObjectPtr() == nullptr)
-			{
-				Entry.RemoveCurrent();
-			}
-		}
-		uint32& Count = GCataclysmEnemyControllerPossessionsByWorld.FindOrAdd(TObjectKey<UWorld>(World));
-		return Count++;
-	}
+	/** Spreads the first thinking passes of each world's creatures. See `FirstThinkDelaySeconds` in the header. */
+	FCataclysmTimerSpread GCataclysmFirstThinks;
 }
 
 // A DETOUR CROWD AGENT RATHER THAN A PLAIN PATH FOLLOWER. Issue #761; see the
@@ -169,8 +128,7 @@ void ACataclysmEnemyController::OnPossess(APawn* InPawn)
 				Think();
 			}),
 			ThinkIntervalSeconds, /*bLoop=*/true,
-			/*InFirstDelay=*/FirstThinkDelaySeconds(
-				TakeThePossessionCountIn(World)));
+			/*InFirstDelay=*/GCataclysmFirstThinks.NextFirstDelaySeconds(World, ThinkIntervalSeconds));
 	}
 
 	// AFTER `Super::OnPossess`, WHICH IS WHERE THE CROWD IS JOINED:
@@ -290,16 +248,7 @@ FPathFollowingRequestResult ACataclysmEnemyController::MoveTo(const FAIMoveReque
 
 float ACataclysmEnemyController::FirstThinkDelaySeconds(uint32 PossessionsBefore)
 {
-	// FIBONACCI HASHING. 2654435769 is 2 to the 32nd divided by the golden
-	// ratio. The multiplication wraps at 2 to the 32nd, so the product divided
-	// by 2 to the 32nd is the fractional part of PossessionsBefore times
-	// 0.6180339887..., worked out exactly in whole numbers.
-	const uint32 Spread = PossessionsBefore * 2654435769u;
-	const double Fraction = static_cast<double>(Spread) / 4294967296.0;
-
-	// ONE MINUS IT, so the delay is never zero and a count of zero gets the
-	// whole interval, which is the delay every creature had before issue #1543.
-	return ThinkIntervalSeconds * static_cast<float>(1.0 - Fraction);
+	return FCataclysmTimerSpread::FirstDelaySeconds(ThinkIntervalSeconds, PossessionsBefore);
 }
 
 float ACataclysmEnemyController::SecondsUntilNextThink() const
