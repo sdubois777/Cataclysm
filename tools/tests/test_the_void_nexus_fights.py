@@ -32,6 +32,8 @@ FIGURES_H = GAME / "Character" / "CataclysmVoidNexusFight.h"
 NEXUS_CPP = GAME / "Character" / "CataclysmVoidNexusCharacter.cpp"
 FLOOR_H = GAME / "Dungeon" / "CataclysmDungeonFloor.h"
 TESTS_CPP = GAME / "Tests" / "CataclysmVoidNexusFightTests.cpp"
+#: The way out under it is tested where a practice fight's level is built.
+PRACTICE_TESTS_CPP = GAME / "Tests" / "CataclysmPracticeBossTests.cpp"
 
 HEADING = "## 2026-12-21 — The Void Nexus pulls, smashes, shoots and erases: the first half of its fight"
 
@@ -186,7 +188,8 @@ def test_its_tests_are_registered() -> None:
         "KilledWhileItMarksASmashItLeavesNoWarningAndStrikesNobody",
         "AMinuteOfItIsOneMarkedAttackAtATimeAndThreeErasesInEachHalf",
         "AWedgeOfGroundCoversItsAngleAndNothingElseAndIsDrawnAsOne",
+        "TheStepsOutStandInTheMiddleOnlyOnceItIsDead",
     }
     found = set(re.findall(r'IMPLEMENT_SIMPLE_AUTOMATION_TEST\(\w+,\s*"Cataclysm\.VoidNexusFight\.(\w+)"',
-                           TESTS_CPP.read_text(encoding="utf-8")))
+                           TESTS_CPP.read_text(encoding="utf-8") + PRACTICE_TESTS_CPP.read_text(encoding="utf-8")))
     assert found == expected, sorted(found ^ expected)
