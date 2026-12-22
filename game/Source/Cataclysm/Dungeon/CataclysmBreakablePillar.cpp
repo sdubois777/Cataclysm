@@ -4,6 +4,7 @@
 
 #include "Cataclysm.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonLook.h"
 #include "Dungeon/CataclysmRoundMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -124,6 +125,11 @@ FString ACataclysmBreakablePillar::BlockLine(const AActor* Pillar, int32 BlocksT
 void ACataclysmBreakablePillar::DarkenTo(float InBrightness)
 {
 	Brightness = InBrightness;
+	if (UMaterialInstanceDynamic* Worn = FCataclysmDungeonLooks::Darkened(Drawn->GetMaterial(0), this, InBrightness))
+	{
+		Drawn->SetMaterial(0, Worn);
+		return;
+	}
 	if (!CrackedMaterial)
 	{
 		return;

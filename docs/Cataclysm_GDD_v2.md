@@ -9041,11 +9041,74 @@ like Chaos.
 
   
 
-### **One thing this leaves open**
+### **How the eight dungeons are told apart**
 
-  - **How Death and Void environments are told apart**, given both are darkness,
-    and how Famine and Pestilence are told apart, given both are brown. This is an
-    environment and enemy question. It does not affect telegraphs.
+Decided 2026-12-21. Until then this section left one thing open: how Death and
+Void dungeons are told apart, given both are darkness, and Famine and Pestilence,
+given both are brown. **They are told apart by shape first, by which part is the
+lighter one second, and by colour last**, so the difference holds for a player
+who sees colour weakly.
+
+  
+
+| Pair | One is | The other is |
+| :-- | :-- | :-- |
+| Death and Void | Built: long worn slabs in rows, dull, frost in the joints lighter than the stone, walls of bone | Not built: sharp broken pieces, smooth, the gaps darker than the glass with a faint violet light in them |
+| Famine and Pestilence | Flat plates with straight edges, dry, pale, the cracks dark | Round swellings, wet, dark, the seams between them lighter |
+
+  
+
+**What each dungeon's floor and walls are made of.** Each surface has two
+colours: the stone itself, and the gaps in it, which are its joints, cracks,
+seams or inlaid lines. Every colour is at or under the 30% brightness this
+section allows a world surface, and a surface's tone only ever darkens its colour.
+
+  
+
+| Dungeon | Floor | Floor stone | Floor gaps | Wall stone | Wall gaps | Light from the gaps |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| Demonic | Cooled black-brown rock split by thin branching cracks, embers in them | `#2E201C` | `#170E0C` | `#3A1D16` | `#1E0E0A` | `#6A3524` |
+| Death | Long worn grave slabs, pale frost in the joints | `#1C2A34` | `#3B4850` | `#444033` | `#25231C` | None |
+| War | Large square blocks laid in straight rows | `#40464D` | `#1E2125` | `#2C3238` | `#15181B` | None |
+| Pestilence | Round swellings pressed together, narrow wet seams between them | `#252E14` | `#3A441E` | `#2A2415` | `#353D1F` | None |
+| Famine | Dried clay split into wide flat plates | `#503F28` | `#1F1810` | `#3B2A18` | `#1B130B` | None |
+| Celestial | Smooth pale stone, thin straight gold lines meeting in rayed stars | `#45443F` | `#5A4212` | `#38352C` | `#5A4212` | None |
+| Chaos | Black and white stone run together in uneven streaks | `#151515` | `#454545` | `#262626` | `#454545` | None |
+| Void | Near-black glass broken into sharp pieces | `#17102A` | `#0A0710` | `#1C1230` | `#0C0716` | `#45365E` |
+
+  
+
+**The light and the air of each**, decided with the table and not yet in the
+game:
+
+  
+
+| Dungeon | Light | Fog |
+| :-- | :-- | :-- |
+| Demonic | Warm orange-red | Thin, low, red-brown smoke |
+| Death | Pale ice blue, from above | White-blue, lying on the ground |
+| War | Plain cold daylight | Very thin grey dust |
+| Pestilence | Dim yellow-green | Low yellow-green vapour |
+| Famine | Harsh pale yellow sun | Brown dust, evenly thick |
+| Celestial | Warm white-gold, from above | Thin golden haze |
+| Chaos | Plain white | Grey, no colour |
+| Void | Weak purple | Black, hiding what is far away |
+
+  
+
+**Nothing in a floor's look may be taken for ground that hurts.** Every colour
+above is at least 30 points of brightness darker than its own Cataclysm's effect
+colour, and where the gaps give off light or look wet (Demonic, Pestilence, Void)
+the colour is at most half as strong as well. No floor has a closed round line or
+a pool, which is how the game marks ground about to be struck and ground that
+burns. Nothing in a floor pulses or grows. Chaos is the only floor that moves,
+a few centimetres a second.
+
+  
+
+**A boss's arena wears its own boss's look**, whichever Cataclysm sent the
+dungeon. **A dungeon nobody sent looks Demonic**, because its creatures deal
+Demonic damage.
 
   
 

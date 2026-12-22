@@ -90,10 +90,12 @@ public:
 	static constexpr int32 BlocksToBreakAtAbilityLevelFour = 2;
 
 	/**
-	 * How bright it is drawn after one block and after two, as a share of white: the tell that it is breaking. A
-	 * standing pillar is drawn with the walls' material, which has no colour to set (the engine's
-	 * `WorldGridMaterial`), so a struck one changes to the engine's basic shape material, whose "Color" a pillar
-	 * darkens. The coordinating session's judgement, 2026-12-04; provisional until the owner has seen it.
+	 * How bright it is drawn after one block and after two, as a share of a standing one: the tell that it is breaking.
+	 * It keeps the walls' own stone and pattern, darker (`FCataclysmDungeonLooks::Darkened`). On a floor that wears no
+	 * dungeon look, whose walls have no brightness to set, it is a share of white on the engine's basic shape material,
+	 * as it was on every floor until 2026-12-21: 0.4 of white is lighter than the walls of every look, so a pillar
+	 * about to break would have grown brighter. The steps are the coordinating session's judgement, 2026-12-04;
+	 * provisional until the owner has seen it.
 	 */
 	static constexpr float BrightnessAfterOneBlock = 0.4f;
 	static constexpr float BrightnessAfterTwoBlocks = 0.15f;
@@ -108,7 +110,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UNavModifierComponent> NavBlock;
 
-	/** The engine's basic shape material, loaded once, which a struck pillar is drawn with. */
+	/** The engine's basic shape material, loaded once: a struck pillar's on a floor that wears no dungeon look. */
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> CrackedMaterial;
 
@@ -118,6 +120,6 @@ private:
 	bool bBroken = false;
 	float Brightness = -1.0f;
 
-	/** Draws it at `InBrightness` of white with the basic shape material. */
+	/** Draws it at `InBrightness` of the walls' own, or of white. See `BrightnessAfterOneBlock`. */
 	void DarkenTo(float InBrightness);
 };

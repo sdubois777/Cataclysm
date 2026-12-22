@@ -131,13 +131,19 @@ private:
 	/** Leans it to `Degrees` and darkens it to `InBrightness`. */
 	void ShowCrashes(float Degrees, float InBrightness);
 
-	/** Draws it with the crashed material in `Colour`. */
+	/** Draws it with the basic shape material in `Colour`: its glow, and its crashes where the walls wear no look. */
 	void PaintWith(const FLinearColor& Colour);
+
+	/**
+	 * Draws it as its crashes left it, at `Brightness` of the walls' own stone, as a struck pillar is
+	 * (`ACataclysmBreakablePillar::BrightnessAfterOneBlock`), or of white where the walls wear no dungeon look.
+	 */
+	void PaintItsCrashes();
 
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
 	TObjectPtr<UProceduralMeshComponent> Drawn;
 
-	/** The engine's basic shape material, loaded once, which a crashed gate is drawn with, as a struck pillar is. */
+	/** The engine's basic shape material, loaded once, which `PaintWith` draws it with. */
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> CrashedMaterial;
 

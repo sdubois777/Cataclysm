@@ -2,6 +2,69 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Each Cataclysm's dungeons have a floor and walls of their own: eight looks told apart by shape first, none of which can be taken for ground that hurts
+
+**SAID FIRST.**
+- **Nobody has played it.** What was run is under EVIDENCE.
+- **This is the first of three parts: colour and material.** The light and the fog of each look are decided in the design
+  document and are not in the game. Real walls and props from the bought packs come last.
+
+**THE RULING.** The owner, 2026-12-21: "Each dungeon type will have its own look based on it's cataclysm eventually", and
+the same evening that it starts next. Issues #810 and #573. The coordinating session accepted the table of eight that day,
+with four choices this work proposed:
+- **Celestial stays under the 30% brightness limit** for a surface of the world, so it is a dark gold and ivory hall and
+  not a white one. Every skill effect's visibility rests on that limit.
+- **A dungeon nobody sent looks Demonic**, because its creatures deal Demonic damage.
+- **A boss's arena wears its own boss's look**, not that of the Cataclysm that sent the dungeon.
+- **Light and fog are decided now and built in the second part**, so no unread value stands in the code.
+
+**AND ONE RULE THE COORDINATING SESSION ADDED: nothing in a floor's look may be taken for a ground hazard.** Three looks came
+close: Demonic's glowing cracks, Pestilence's green pools and Void's violet light. What it changed:
+- Pestilence's pools became narrow wet seams between the swellings.
+- Celestial's gold circles, 6.4 m across, became straight lines that meet in rayed stars. A closed round line is how the
+  game marks ground about to be struck.
+- The three colours went down in strength: Demonic's glow from `#7A2607` to `#6A3524`, Void's from `#4F2A80` to `#45365E`,
+  Pestilence's gaps from `#3E4A19` to `#3A441E`.
+- The rule as numbers, both a judgement: every colour at least 30 points of brightness darker than its own Cataclysm's
+  effect colour, and for those three at most half as strong. No gap wider than 50 cm, and no streak of Chaos, which has no
+  colour, wider than 170 cm. The smallest patch of ground that hurts found in the code is 300 cm across, and the smallest
+  mark of any kind, the ring at a Demonic guide's feet, 180 cm.
+
+**ISSUE #573, HOW THE TWO PAIRS ARE TOLD APART.** By shape, then by which part is lighter, then by colour. Death is built of
+long slabs with joints lighter than the stone; Void is broken glass with gaps darker than it. Famine is flat plates with
+dark cracks; Pestilence is round swellings with lighter seams. The table is in `docs/Cataclysm_GDD_v2.md` section XIII,
+"How the eight dungeons are told apart", in place of "One thing this leaves open".
+
+**THE SHAPE, AND WHY.**
+- **One ground material and one wall material**, painted per dungeon from one table
+  (`FCataclysmDungeonLooks`, `CataclysmDungeonLook.cpp`), rather than sixteen materials. Each reads one picture twice, is
+  solid, and adds no light and no mesh.
+- **The eight pictures are drawn by a script of ours** (`tools/dungeon_look_patterns.py`), not taken from a bought pack.
+  The packs are in no git, so a floor made from one would be the grey grid again on every other checkout.
+- **Set before the floor is built**, because `ACataclysmDungeonFloor::Build` hands the ground's and walls' materials on to
+  the round room, the pillars, the colosseum and the graveyard's bier. The floor's own code is unchanged.
+- **No surface is smoother than 0.42.** Smoother than about 0.4, the engine's default as recalled and not measured here, it
+  traces reflections for the whole floor.
+- **A struck pillar and a crashed gate are the wall's own stone, darker.** They changed to a plain material at 0.4 and then
+  0.15 of white, and 0.4 of white is lighter than the walls of all eight looks, so a pillar about to break would have
+  become brighter. The steps are unchanged and are now shares of the wall's own brightness.
+- **Chaos moves a few centimetres a second**, by one number that can be 0. If its picture makes the ground hard to read it
+  stands still: the coordinating session's ruling.
+
+**RESEARCH.**
+- Fextralife's preview of Last Epoch (2018, press): Void creatures were "incredibly hard to see" on the purple Void
+  background. So Void's floor is near black and its violet is only in thin gaps.
+- Blizzard, Diablo IV quarterly update, March 2022 (its developers): dungeons reuse tile sets and differ by a layer of theme
+  and by lighting per dungeon, with detail chosen to help the readability of the play space. That is this shape.
+- Path of Exile's wiki could not be read, so nothing is claimed about it.
+- What the research does not settle, and is a judgement: every colour, every pattern, and the numbers of the hazard rule.
+
+**EVIDENCE.** `tools/tests/test_dungeon_looks.py` holds the table, the document, the scripts and the rules above together.
+Seven Unreal tests in `Cataclysm.DungeonLook.` check that every surface of a floor wears its look.
+Not compiled and not run in Unreal when this entry was written.
+
+---
+
 ## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
 
 **SAID FIRST.**

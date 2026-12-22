@@ -111,6 +111,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonLook.h"
 #include "Dungeon/CataclysmDungeonStairs.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorContents.h"
@@ -1889,6 +1890,9 @@ ACataclysmDungeonFloor* ACataclysmDungeonGameMode::BuildFloor()
 	// once the floor's creatures stand. Issues #1820 and #41, ruled 2026-10-08.
 	PlanTheSections(Plan);
 	BuiltArena.Reset();
+	// DRESSED BEFORE IT IS BUILT, in the look of the Cataclysm that sent the dungeon, or of the boss whose arena this is:
+	// `Build` hands the ground's and the walls' materials on to the round room, the gates and the rest. Issue #810.
+	FCataclysmDungeonLooks::Wear(*CurrentFloor, FCataclysmDungeonLooks::SenderFor(FloorBrief));
 	if (!CurrentFloor->Build(Plan))
 	{
 		return nullptr;

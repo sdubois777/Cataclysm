@@ -4,6 +4,7 @@
 
 #include "Cataclysm.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonLook.h"
 #include "Dungeon/CataclysmRoundMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -127,7 +128,19 @@ void ACataclysmArenaGate::ShowCrashes(float Degrees, float InBrightness)
 	Brightness = InBrightness;
 	// A CRASH ENDS ANY GLOW: what it shows now is its crashes.
 	bGlowing = false;
-	PaintWith(FLinearColor(InBrightness, InBrightness, InBrightness, 1.0f));
+	PaintItsCrashes();
+}
+
+void ACataclysmArenaGate::PaintItsCrashes()
+{
+	const FLinearColor Grey(Brightness, Brightness, Brightness, 1.0f);
+	if (UMaterialInstanceDynamic* Worn = FCataclysmDungeonLooks::Darkened(WallsMaterial, this, Brightness))
+	{
+		Painted = Grey;
+		Drawn->SetMaterial(0, Worn);
+		return;
+	}
+	PaintWith(Grey);
 }
 
 void ACataclysmArenaGate::PaintWith(const FLinearColor& Colour)
@@ -172,7 +185,7 @@ void ACataclysmArenaGate::ShowItWillStop(bool bShow)
 		}
 		return;
 	}
-	PaintWith(FLinearColor(Brightness, Brightness, Brightness, 1.0f));
+	PaintItsCrashes();
 }
 
 bool ACataclysmArenaGate::IsDrawnInTheWallsMaterial() const
