@@ -7,11 +7,11 @@
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmParticleEffect.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
+#include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
-#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
@@ -24,6 +24,7 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
 
 #if WITH_EDITOR
@@ -36,7 +37,7 @@
  * what comes out. Written 2026-12-22 for the Demonic Dagger's sample.
  *
  * A LINE OF THE LIST is a name for the pictures, the effect's asset path, a scale, and a damage type or `-` for the
- * effect's own colours, with spaces between.
+ * effect's own colours, with spaces between, and after those, if it is wanted, how many cm to the right of the body.
  *
  * `pictures` first plays every effect once unseen, so that its shaders are compiled, and waits until none is left to
  * compile. Then it saves one picture with nothing playing and eight of each effect, at the seconds in `Moments`. THE CLOCK
@@ -54,8 +55,8 @@ namespace CataclysmEffectShots
 	constexpr float LongestSeconds = 4.0f;
 	constexpr float CostSecondsEach = 3.0f;
 	constexpr float CostSecondsBetween = 1.0f / 3.0f;
-	/** Beside the body, to the right as the camera sees it. */
-	const FVector Beside(0.0f, 200.0f, 0.0f);
+	/** Beside the body, to the right as the camera sees it, when the line does not say otherwise. */
+	constexpr float BesideCm = 200.0f;
 
 	struct FOne
 	{
@@ -63,6 +64,7 @@ namespace CataclysmEffectShots
 		FString Path;
 		float Scale = 1.0f;
 		FName DamageType;
+		float RightCm = BesideCm;
 		TWeakObjectPtr<UNiagaraSystem> System;
 	};
 
@@ -92,7 +94,7 @@ namespace CataclysmEffectShots
 			return nullptr;
 		}
 		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-			World, One.System.Get(), Pawn->GetActorLocation() + Beside, FRotator::ZeroRotator, FVector(One.Scale),
+			World, One.System.Get(), Pawn->GetActorLocation() + FVector(0.0f, One.RightCm, 0.0f), FRotator::ZeroRotator, FVector(One.Scale),
 			/*bAutoDestroy=*/true, /*bAutoActivate=*/false, ENCPoolMethod::None, /*bPreCullCheck=*/false);
 		FLinearColor Primary;
 		FLinearColor Secondary;
@@ -160,9 +162,12 @@ namespace CataclysmEffectShots
 		{
 			Enemy->Destroy();
 		}
-		if (UGameViewportClient* Viewport = World->GetGameViewport())
+		for (TObjectIterator<UUserWidget> Widget; Widget; ++Widget)
 		{
-			Viewport->RemoveAllViewportWidgets();
+			if (Widget->GetWorld() == World && Widget->IsInViewport())
+			{
+				Widget->RemoveFromParent();
+			}
 		}
 	}
 
@@ -249,7 +254,10 @@ namespace CataclysmEffectShots
 				   bPlays ? TEXT("still playing after") : TEXT("ended after"), Seconds, Run.Extent.X * 2.0,
 				   Run.Extent.Y * 2.0, Run.Extent.Z * 2.0);
 		}
-		return Run.LastPlayed < 0.0 || Run.Moment < UE_ARRAY_COUNT(Moments) ? true : Next(Run, Now);
+		// A FEW FRAMES AFTER THE LAST PICTURE WAS ASKED FOR: it is taken at the end of the frame, and showed the next effect.
+		return Run.LastPlayed < 0.0 || Run.Moment < UE_ARRAY_COUNT(Moments) || Seconds < Moments[Run.Moment - 1] + 0.1f
+			? true
+			: Next(Run, Now);
 	}
 
 	void Begin(const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
@@ -268,7 +276,7 @@ namespace CataclysmEffectShots
 		for (const FString& Line : Lines)
 		{
 			TArray<FString> Parts;
-			if (Line.ParseIntoArrayWS(Parts) != 4)
+			if (Line.ParseIntoArrayWS(Parts) < 4)
 			{
 				continue;
 			}
@@ -277,6 +285,7 @@ namespace CataclysmEffectShots
 			One.Path = Parts[1];
 			One.Scale = FCString::Atof(*Parts[2]);
 			One.DamageType = Parts[3] == TEXT("-") ? NAME_None : FName(*Parts[3]);
+			One.RightCm = Parts.Num() > 4 ? FCString::Atof(*Parts[4]) : BesideCm;
 			UNiagaraSystem* System = Cast<UNiagaraSystem>(FCataclysmParticleEffect::Load(*One.Path));
 			if (!System)
 			{

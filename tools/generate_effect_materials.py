@@ -48,7 +48,8 @@ SCALARS = {
 
 #: Each instance: its shape, its noise, and what differs from the defaults.
 INSTANCES = {
-    "MI_FX_Flame": ("T_FX_Flame", "T_FX_Streaks", {"NoiseSpeed": 0.9, "Cover": 0.55}),
+    "MI_FX_Flame": ("T_FX_Flame", "T_FX_Streaks", {"NoiseSpeed": 0.9, "Wobble": 0.45, "Softness": 0.2, "Heat": 3.0,
+                                                   "Cover": 0.7}),
     "MI_FX_Smoke": ("T_FX_Soft", "T_FX_Noise", {"NoiseSpeed": 0.25, "Softness": 0.5, "Heat": 0.3, "Cover": 1.0}),
     "MI_FX_Glow": ("T_FX_Soft", "T_FX_Noise", {"NoiseAmount": 0.3, "Wobble": 0.0, "Softness": 1.0, "Heat": 1.0,
                                                "Cover": 0.15}),
@@ -199,8 +200,8 @@ def sprite_material(pictures):
                     g.add(first, g.pair(g.times(own, 7.31), g.add(g.times(own, 3.17), slide))))
     other = g.picture("Noise", pictures["T_FX_Noise"],
                       g.add(g.times(first, 2.0), g.pair(g.add(g.times(own, 5.93), 0.5), g.times(slide, 1.6))))
-    # TIMES FOUR: two middle greys multiplied are a quarter.
-    noise = g.held(g.times(g.times(one, other), 4.0))
+    # TIMES THREE: two middle greys multiplied are a quarter, and a flame needs gaps in it.
+    noise = g.held(g.times(g.times(one, other), 3.0))
 
     push = g.times(g.minus(one, 0.5), g.scalar("Wobble"))
     shape = g.picture("Shape", pictures["T_FX_Soft"], g.add(across, g.pair(push, 0.0)))

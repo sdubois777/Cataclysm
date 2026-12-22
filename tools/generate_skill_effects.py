@@ -37,52 +37,61 @@ AGE = "Particles.NormalizedAge"
 
 
 def disc(radius: float, low: float, high: float) -> str:
-    """A point inside a circle of this radius, between two heights. The same number twice would be a line, so two are drawn."""
+    """EVERY NUMBER INSIDE `rand` MUST HAVE A POINT: `rand(25)` is another function than `rand(25.0)`, and what it answers put
+    every particle ten thousand kilometres up (seen 2026-12-22).
+
+    A point inside a circle of this radius, between two heights. The same number twice would be a line, so two are drawn."""
     return (f"float3((rand(2.0) - 1.0) * {radius * 0.8}, (rand(2.0) - 1.0) * {radius * 0.8}, "
-            f"{low} + rand({high - low}))")
+            f"{float(low)} + rand({float(high - low)}))")
 
 
 #: One emitter: how many, how long, how large, from where, how fast, in what colour, and how it changes.
 #: `burst` makes them at once, `rate` so many a second for as long as the effect lasts. `follows` keeps them on the body.
 LAYER = {
     # CORE FLASH: gone before the eye rests on it.
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (190, 190), "tall": (190, 190),
-              "at": "float3(0, 0, 35)", "colour": "User.ElementColour.rgb * 14.0", "alpha": "1.0 - {age}",
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.14, 0.14), "wide": (330, 330), "tall": (330, 330),
+              "at": "float3(0, 0, 35)", "colour": "User.ElementColour.rgb * 9.0", "alpha": "1.0 - {age}",
               "grow": "0.6 + 0.6 * {age}"},
+    # LIGHT ON THE FLOOR under the flames, which ties them to it.
+    "Glow": {"material": "MI_FX_Glow", "burst": 2, "life": (0.55, 0.75), "wide": (300, 340), "tall": (240, 270),
+             "at": "float3(0, 0, 10)", "colour": "User.ElementColour.rgb * 1.6", "alpha": "1.0 - {age} * {age}",
+             "grow": "0.8 + 0.3 * {age}", "behind": True},
     # ENERGY AND GLOW, the primary shape: tongues of flame that stand up and are eaten away.
-    "Flames": {"material": "MI_FX_Flame", "burst": 11, "life": (0.4, 0.75), "wide": (45, 75), "tall": (90, 160),
-               "at": disc(65, 15, 40), "speed": "float3(0, 0, 60 + rand(110.0))",
-               "colour": "User.ElementColour.rgb * (5.0 + rand(4.0))", "alpha": "1.0 - {age} * {age}",
-               "grow": "0.55 + 0.65 * {age}"},
+    "Flames": {"material": "MI_FX_Flame", "burst": 16, "life": (0.4, 0.85), "wide": (70, 115), "tall": (100, 185),
+               "at": disc(80, 10, 45), "speed": "float3((rand(2.0) - 1.0) * 40.0, (rand(2.0) - 1.0) * 40.0, 60.0 + rand(130.0))",
+               "colour": "User.ElementColour.rgb * (1.6 + rand(1.6))", "alpha": "1.0 - {age} * {age}",
+               "grow": "0.5 + 0.7 * {age}"},
     # DARK SMOKE behind the flames, so they show on a light floor.
-    "Smoke": {"material": "MI_FX_Smoke", "burst": 5, "life": (0.7, 1.1), "wide": (80, 120), "tall": (80, 120),
-              "at": disc(60, 25, 55), "speed": "float3(0, 0, 50 + rand(50.0))",
-              "colour": "User.ElementColourDark.rgb * 1.5", "alpha": "0.75 * (1.0 - {age})",
-              "grow": "0.6 + 0.8 * {age}", "behind": True},
+    "Smoke": {"material": "MI_FX_Smoke", "burst": 9, "life": (0.8, 1.3), "wide": (150, 220), "tall": (150, 220),
+              "at": disc(75, 20, 60), "speed": "float3(0.0, 0.0, 60.0 + rand(60.0))",
+              "colour": "User.ElementColourDark.rgb * 1.5", "alpha": "0.95 * (1.0 - {age})",
+              "grow": "0.6 + 0.7 * {age}", "behind": True},
     # SPARKS: outlive the flash, thrown up and falling back.
-    "Embers": {"material": "MI_FX_Ember", "burst": 26, "life": (0.45, 1.0), "wide": (4, 7), "tall": (14, 26),
-               "at": disc(55, 10, 40), "speed": "float3((rand(2.0) - 1.0) * 170, (rand(2.0) - 1.0) * 170, 170 + rand(260.0))",
-               "falls": -520, "along": True, "colour": "User.ElementColour.rgb * (12.0 + rand(14.0))",
-               "alpha": "1.0 - {age}", "grow": "1.0 - 0.7 * {age}"},
+    "Embers": {"material": "MI_FX_Ember", "burst": 34, "life": (0.45, 1.1), "wide": (8, 13), "tall": (30, 55),
+               "at": disc(65, 10, 50),
+               "speed": "float3((rand(2.0) - 1.0) * 260.0, (rand(2.0) - 1.0) * 260.0, 180.0 + rand(300.0))",
+               "falls": -620, "along": True, "colour": "User.ElementColour.rgb * (5.0 + rand(6.0))",
+               "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
     # DISTORTION: heat above it.
-    "Haze": {"material": "M_FX_Haze", "burst": 2, "life": (0.5, 0.7), "wide": (150, 170), "tall": (170, 200),
-             "at": "float3(0, 0, 60)", "speed": "float3(0, 0, 60)", "colour": "float3(1, 1, 1)",
+    "Haze": {"material": "M_FX_Haze", "burst": 2, "life": (0.5, 0.8), "wide": (240, 270), "tall": (260, 300),
+             "at": "float3(0, 0, 60)", "speed": "float3(0.0, 0.0, 60.0)", "colour": "float3(1, 1, 1)",
              "alpha": "1.0 - {age}", "grow": "0.8 + 0.4 * {age}"},
 }
 GLOW = {
-    # A soft light around the body, two or three over each other, so that it swells and sinks and never stands still.
-    "Aura": {"material": "MI_FX_Glow", "rate": 2.5, "life": (0.9, 1.2), "wide": (150, 170), "tall": (210, 230),
-             "at": "float3(0, 0, 5)", "follows": True, "colour": "User.ElementColour.rgb * 1.6",
-             "alpha": "0.5 * min(1.0, {age} * 4.0) * (1.0 - {age})", "grow": "0.9 + 0.2 * {age}"},
+    # A soft light around the body, three or four over each other, so that it swells and sinks and never stands still.
+    "Aura": {"material": "MI_FX_Glow", "rate": 3.5, "life": (0.9, 1.2), "wide": (230, 260), "tall": (310, 350),
+             "at": "float3(0, 0, 5)", "follows": True, "colour": "User.ElementColour.rgb * 1.3",
+             "alpha": "min(1.0, {age} * 4.0) * (1.0 - {age} * {age})", "grow": "0.9 + 0.2 * {age}"},
     # Tongues that lick up the outline.
-    "Licks": {"material": "MI_FX_Flame", "rate": 16, "life": (0.45, 0.8), "wide": (22, 34), "tall": (55, 95),
-              "at": disc(34, -80, 35), "speed": "float3(0, 0, 60 + rand(50.0))", "follows": True,
-              "colour": "User.ElementColour.rgb * (4.0 + rand(3.0))", "alpha": "0.9 * (1.0 - {age} * {age})",
+    "Licks": {"material": "MI_FX_Flame", "rate": 26, "life": (0.45, 0.85), "wide": (38, 62), "tall": (80, 140),
+              "at": disc(42, -80, 30), "speed": "float3(0.0, 0.0, 60.0 + rand(60.0))", "follows": True,
+              "colour": "User.ElementColour.rgb * (1.4 + rand(1.4))", "alpha": "0.95 * (1.0 - {age} * {age})",
               "grow": "0.5 + 0.6 * {age}"},
     # Embers that stay behind where the body was, which shows the speed.
-    "Embers": {"material": "MI_FX_Ember", "rate": 14, "life": (0.5, 0.9), "wide": (3, 5), "tall": (10, 18),
-               "at": disc(36, -70, 60), "speed": "float3((rand(2.0) - 1.0) * 30, (rand(2.0) - 1.0) * 30, 70 + rand(90.0))",
-               "along": True, "colour": "User.ElementColour.rgb * (10.0 + rand(10.0))", "alpha": "1.0 - {age}",
+    "Embers": {"material": "MI_FX_Ember", "rate": 20, "life": (0.5, 1.0), "wide": (6, 9), "tall": (22, 36),
+               "at": disc(48, -70, 60),
+               "speed": "float3((rand(2.0) - 1.0) * 45.0, (rand(2.0) - 1.0) * 45.0, 80.0 + rand(110.0))",
+               "along": True, "colour": "User.ElementColour.rgb * (4.0 + rand(5.0))", "alpha": "1.0 - {age} * {age}",
                "grow": "1.0 - 0.6 * {age}"},
 }
 SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW}

@@ -19,7 +19,7 @@ def test_the_pack_has_33_effects_and_each_is_played_twice():
     lines = effect_shots.pack_lines()
     assert len({line.split()[1] for line in lines}) == 33
     assert len({line.split()[0] for line in lines}) == len(lines) == 66
-    assert all(len(line.split()) == 4 for line in lines), "the game reads exactly four words of a line"
+    assert all(len(line.split()) == 4 for line in lines), "the game reads at least four words of a line"
 
 
 def test_pictures_may_not_go_into_the_repository(tmp_path):
