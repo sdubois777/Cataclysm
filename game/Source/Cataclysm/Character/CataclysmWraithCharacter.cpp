@@ -269,6 +269,12 @@ void ACataclysmWraithCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 			{
 				UCataclysmSkillEffects::ApplyPull(this, Caught, Gap - SoulGrabLeavesAtCm);
 			}
+			else
+			{
+				// ONE ALREADY AT ITS SIDE STANDS WHERE IT IS AND COUNTS AS PULLED, as for every pull (the Singularity's
+				// tree, 2026-12-21). It matters for a Wraith that follows a player who holds the Ritualist's Conduit.
+				UCataclysmSkillEffects::NoteEnemyAlreadyThere(this, Caught);
+			}
 		}
 	}
 }

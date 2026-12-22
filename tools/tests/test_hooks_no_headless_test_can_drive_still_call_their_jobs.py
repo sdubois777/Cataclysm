@@ -107,6 +107,11 @@ HOOKS = {
                 "Fervour. Deleting it leaves the Siphon empty, so every node "
                 "of its limb does nothing, while each test that calls the "
                 "step directly still passes",
+            "FCataclysmWadeIn::Step":
+                "the damage a Ravager holding Wade In deals once a second to "
+                "every enemy within 4 metres (the Ravager tree edit, "
+                "2026-12-21). Deleting it leaves the option dealing nothing, "
+                "while its test, which calls the step directly, still passes",
             "UCataclysmNova::Step":
                 "the nova a character at very low health releases, issue #1050",
             "UCataclysmContagion::AuraStep":

@@ -151,8 +151,6 @@ float ACataclysmPlayerCharacter::CapsuleRadiusCm()
 
 const TCHAR* ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat =
 	TEXT("movement_speed_reduction_suppressed");
-const TCHAR* ACataclysmPlayerCharacter::CrowdControlEndsWhenItsApplierDiesStat =
-	TEXT("crowd_control_ends_when_its_applier_dies");
 
 const TCHAR* ACataclysmPlayerCharacter::BodyMeshPath =
 	TEXT("/Game/Characters/Mannequins/Meshes/"
@@ -1429,6 +1427,14 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	Acting->SetHitBeingAnnouncedSent(WasHitSent);
 	Acting->SetAttackBeingAnnouncedSent(WasSent);
 
+	// AND A HIT ON A BOSS STARTS THE SINGULARITY'S WAIT BEFORE DECAY AGAIN, as a move of an enemy does: "Fervour decays at
+	// 5 per second after 4 seconds without either" (2026-12-21). HERE, ON EXACTLY THE HITS THAT RAISE `hit_dealt`, because
+	// the 1 Fervour such a hit pays is a row on that event under `target_is_boss`, which asks `IsBoss` as this does.
+	if (const ACataclysmEnemyCharacter* Struck = Cast<ACataclysmEnemyCharacter>(Notice.Target); Struck && Struck->IsBoss())
+	{
+		Acting->NoteMoveDecayRestarted();
+	}
+
 	// AND FERVOUR FOR A BLOW CREDITED TO THIS CHARACTER: the Berserker's Frenzy, "all melee hits generate 2 additional
 	// Fervour", a row scoped to melee under `in_frenzy`, read with the blow's tags. The Berserker's states, 2026-11-25. A
 	// FOLLOWER'S BLOW UNDER CONDUIT PAYS IT TOO since 2026-12-20, read with the tags of what the blow physically is.
@@ -2007,9 +2013,8 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 	// returns for a death this character did not cause. `UCataclysmRemains::HearDeath` asks the team itself.
 	UCataclysmRemains::HearDeath(this, Notice);
 
-	// THIS CHARACTER HAS TO BE THE KILLER. The node says "when YOU kill the
-	// enemy that applied it", so a creature dying to anything else changes
-	// nothing here.
+	// THIS CHARACTER HAS TO BE THE KILLER for what is left: the node below says
+	// "Killing an enemy".
 	if (Notice.Killer != this || !Notice.Victim)
 	{
 		return;
@@ -2022,67 +2027,13 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		return;
 	}
 
-	// ASKED THROUGH THE STAT PIPELINE WITH THE ATTRIBUTE AS THE FALLBACK, the
-	// way every flag in this project is read. This row carries no condition
-	// today, so the attribute would answer correctly -- but a read off the
-	// attribute is what has failed four times here when a row later gained one,
-	// and the fallback makes the pipeline read cost nothing.
-	const float Ends = Cataclysm->StatForSkill(
-		FName(CrowdControlEndsWhenItsApplierDiesStat), FGameplayTagContainer(),
-		Cataclysm->GetNumericAttribute(
-			UCataclysmCombatAttributeSet::
-				GetCrowdControlEndsWhenItsApplierDiesAttribute()));
-	if (Ends > 0.0f)
-	{
-		EndCrowdControlAppliedBy(Notice.Victim);
-	}
-
-	// AND A KILL MAY BUY HEALTH WITH FERVOUR. Issue #1515.
+	// A KILL MAY BUY HEALTH WITH FERVOUR. Issue #1515.
 	// `Ravager_basic_d_c1` Wrung Out: "Killing an enemy spends 5 Fervour to
 	// restore 1% of your maximum health per point."
-	//
-	// THE CLAUSE ABOVE RETURNED EARLY UNTIL THIS WAS ADDED, and that early
-	// return is exactly what would have silenced this: every kill by a
-	// character without Nothing Moves You returned before reaching it. The two
-	// rules are independent -- one ends a stun, the other restores health --
-	// so neither may stop the other from running.
 	//
 	// ITS RETURN VALUE IS DROPPED. Zero is the ordinary answer for every
 	// character in the game, and it is returned for tests.
 	UCataclysmFervour::RestoreHealthOnKill(Cataclysm);
-}
-
-void ACataclysmPlayerCharacter::EndCrowdControlAppliedBy(const AActor* Applier)
-{
-	UCataclysmAbilitySystemComponent* Cataclysm =
-		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
-	if (!Cataclysm || !Applier)
-	{
-		return;
-	}
-
-	// THE STUN TAG AND NOT THE IMMUNITY TAG. `ApplyStun` applies both: the
-	// stun, which is done TO this character, and a StunImmune tag which
-	// protects it from being stunned again for five seconds. Ending the second
-	// would leave the character re-stunnable sooner than before, which is the
-	// opposite of what the node promises.
-	FGameplayTagContainer Wanted;
-	Wanted.AddTag(UCataclysmSkillEffects::StunnedTag());
-
-	// THE INSTIGATOR IS COMPARED AND THAT IS THE WHOLE RULE. Without it this
-	// would end every stun on the character, including ones applied by enemies
-	// still alive and never touched -- a far larger node than the sentence.
-	for (const FActiveGameplayEffectHandle& Handle :
-		 Cataclysm->GetActiveEffects(
-			 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(Wanted)))
-	{
-		const FActiveGameplayEffect* Effect =
-			Cataclysm->GetActiveGameplayEffect(Handle);
-		if (Effect && Effect->Spec.GetContext().GetInstigator() == Applier)
-		{
-			Cataclysm->RemoveActiveGameplayEffect(Handle);
-		}
-	}
 }
 
 void ACataclysmPlayerCharacter::OnCrippleChanged(const FGameplayTag /*Tag*/, int32 /*NewCount*/)
@@ -3781,7 +3732,7 @@ void ACataclysmPlayerCharacter::InitAbilityActorInfo()
 	ActionEventHandle = ASC->OnActionEvent.AddUObject(
 		this, &ACataclysmPlayerCharacter::OnActionEvent);
 
-	// AND A DEATH ANYWHERE REACHES NOTHING MOVES YOU. Issue #1515. Bound here
+	// AND A DEATH ANYWHERE REACHES `OnSomethingDied`. Issue #1515. Bound here
 	// with the attribute delegates because it is the same kind of thing: an
 	// event this character has to notice, which no attribute write announces.
 	//

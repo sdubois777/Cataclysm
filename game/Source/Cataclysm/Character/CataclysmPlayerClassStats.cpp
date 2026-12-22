@@ -294,6 +294,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmSkillTemplate::MeleeReachBonusCm for the swing and for the
 		// basic attack's walk into reach. Issue #1515, the Overreach keystone.
 		TEXT("melee_reach_metres"),
+		// How near a landed melee blow pulls what it strikes, in metres from the
+		// attacker, read by UCataclysmSkillTemplate::MeleePullToWithinCm with the
+		// skill's tags in LayTheLandedBlowsHolds. The owner's Ravager tree edit,
+		// 2026-12-21: Overreach. No base.
+		TEXT("melee_hits_pull_to_within_metres"),
 		// Flat centimetres of reach on a melee strike, read by the same
 		// function and added to the metres. The reach enchantment's stat since
 		// issue #2883 (D8), so its roll is a whole number.
@@ -381,11 +386,18 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Weaken the holder applied does not run down on an enemy that near.
 		// Issue #1515.
 		TEXT("applied_cripple_and_weaken_held_within_metres"),
-		// Ground Down's radius and share of both speeds, read by
+		// Ground Down's radius, the share of both speeds a creature loses for
+		// each second it has stayed inside, and the most it may lose, read by
 		// UCataclysmDebuffs::GroundDownStep for the creatures near the holder.
-		// Issue #1515.
+		// Issue #1515, and the owner's Ravager tree edit of 2026-12-21.
 		TEXT("enemies_near_slowed_within_metres"),
-		TEXT("enemies_near_slowed_percent"),
+		TEXT("enemies_near_slowed_percent_per_second"),
+		TEXT("enemies_near_slowed_most_percent"),
+		// Wade In's radius and the share of weapon damage each enemy inside it
+		// takes a second, read by FCataclysmWadeIn::Step. The owner's Ravager
+		// tree edit, 2026-12-21.
+		TEXT("enemies_near_damaged_within_metres"),
+		TEXT("enemies_near_damaged_weapon_percent"),
 		// Nothing Wasted's cap, as a share of the melee hit the store is added
 		// to, read by UCataclysmAbilitySystemComponent::NoteMitigatedDamage and
 		// SpendStoredMitigatedDamage. Issue #1515.
@@ -911,6 +923,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// The owner's Bulwark tree edit, 2026-12-21. No gameplay attribute and no base.
 		TEXT("hit_share_taken_from_fervour"),
 		TEXT("lethal_hit_paid_from_fervour"),
+		// Unbreaking's limit on what one hit may take, as a share of maximum
+		// health, read by UCataclysmVitalAttributeSet before the soak above. The
+		// owner's Ravager tree edit, 2026-12-21. No gameplay attribute and no base.
+		TEXT("single_hit_cap_percent_of_maximum_health"),
 		// And Last Resort's cap, read by UCataclysmAbilitySystemComponent::ApplyPoolAction. The same edit.
 		TEXT("fervour_spent_heal_cap_percent"),
 		// Three of the owner's Berserker tree edit, 2026-12-21, none with a gameplay attribute or a base: Unstoppable's
@@ -2032,6 +2048,12 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fervour_per_kill"),
 		TEXT("fervour_kill_decay_per_second"),
 		TEXT("fervour_kill_decay_grace_seconds"),
+		// THE SINGULARITY'S GENERATOR, 2026-12-21, the same way: Fervour a move of an enemy pays, asked by
+		// UCataclysmFervour::GainOnEnemyMoved with that enemy as the target; the decay without one, and its grace, both
+		// asked by UCataclysmFervour::MoveDecayStep.
+		TEXT("fervour_per_enemy_moved"),
+		TEXT("fervour_move_decay_per_second"),
+		TEXT("fervour_move_decay_grace_seconds"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic
@@ -3127,25 +3149,14 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			 Combat::GetArmorPenetrationSuppressedAttribute()},
 			{UCataclysmDamageCalculation::MeleeEvasionSuppressedStat,
 			 Combat::GetMeleeEvasionSuppressedAttribute()},
-			// AND THE ONE STAT THAT SERVES TWO MORE OF THEM. Issue #1515.
+			// AND THE ONE STAT THAT SERVES THREE MORE OF THEM. Issue #1515.
 			// `Ravager_keystone_d_kA` Relentless grants it always;
 			// `Ravager_keystone_spine_003` Unstoppable grants the same stat
-			// while an enemy is within four metres. The two differ only in
-			// their row's condition, so one entry here serves both.
+			// while an enemy is within four metres, and `Ravager_keystone_a_kB`
+			// Nothing Moves You at 50 or more Fervour. The three differ only in
+			// their row's condition, so one entry here serves them all.
 			{ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat,
 			 Combat::GetMovementSpeedReductionSuppressedAttribute()},
-			// AND THE SECOND CLAUSE OF NOTHING MOVES YOU. Issue #1515.
-			// `Ravager_keystone_a_kB#2` grants it: a stun ends outright when the
-			// character kills the enemy that applied it. A flag, like the five
-			// above -- zero or above zero, and nothing in between means anything.
-			//
-			// WITHOUT THIS ENTRY THE ROW WOULD BE DROPPED IN SILENCE. `ApplyTo`
-			// loops over THIS MAP rather than over the modifiers, so a node
-			// granting a stat missing from it applies nothing, reports nothing,
-			// and leaves the character exactly as if the node had never been
-			// bought. That is what `attack_speed` did for some time, issue #120.
-			{ACataclysmPlayerCharacter::CrowdControlEndsWhenItsApplierDiesStat,
-			 Combat::GetCrowdControlEndsWhenItsApplierDiesAttribute()},
 		};
 	}();
 

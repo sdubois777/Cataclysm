@@ -1903,9 +1903,10 @@ public:
 	static const TCHAR* ApplyStatusToSelfSizedAction;
 
 	/**
-	 * Two more statuses, which only an action that lays a status on the wearer may name. `StunStatus` is a stun for
-	 * the row's seconds. `AppliedDotStatus` is the ailment the wearer has just applied to another character, which
-	 * `NoteDotApplied` records before the `dot_applied` event is raised.
+	 * Two more statuses. `StunStatus` is a stun for the row's seconds: on the wearer, or on the event's other character by
+	 * `ApplyStatusSecondsAction` (Riposte, ruled 2026-11-25; Nothing Moves You, 2026-12-21). `AppliedDotStatus`, which only
+	 * an action that lays a status on the wearer may name, is the ailment the wearer has just applied to another
+	 * character, which `NoteDotApplied` records before the `dot_applied` event is raised.
 	 */
 	static const TCHAR* StunStatus;
 	static const TCHAR* AppliedDotStatus;
@@ -6002,6 +6003,9 @@ public:
 	 */
 	float SiphonPulseSeconds = 0.0f;
 
+	/** The seconds counted toward Wade In's next payment, kept by `FCataclysmWadeIn::Step`. */
+	float WadeInPulseSeconds = 0.0f;
+
 	/**
 	 * On a character in somebody's Siphon: record that it deals `Percent` less until `UntilSeconds` (the Death trees'
 	 * slice C2: Sapping Cold and Enfeeble). The largest of several Siphons holds, as one Siphon's effects do not stack
@@ -6675,6 +6679,38 @@ public:
 	/** How long ago that was, in seconds, or -1 if it has never happened. */
 	float SecondsSinceCrowdControlApplied() const;
 
+	/**
+	 * Record that this character has just moved `Enemy`. The Singularity's tree (2026-12-21): "each enemy you move (pull,
+	 * push or knock down, steady pulls included)".
+	 *
+	 * WHETHER IT WAS A MOVE IS NOT ASKED HERE. `UCataclysmSkillEffects::NoteEnemyMoved` decides it, and is what a skill,
+	 * an area and a chain call.
+	 *
+	 * EVERY MOVE STARTS BOTH CLOCKS AGAIN: the one `seconds_after_enemy_moved` reads, and the wait before Fervour decays
+	 * (`NoteMoveDecayRestarted`). A steady pull calls this every frame, so both stay at nought while it draws somebody.
+	 *
+	 * WHAT A MOVE PAYS COMES AT MOST ONCE A SECOND FOR EACH ENEMY, however many pulls, pushes and knockdowns reach it: the
+	 * Fervour (`UCataclysmFervour::GainOnEnemyMoved`), and the event `enemy_moved` that action rows answer, which names
+	 * the enemy. `action_events()` in `tools/generate_datatables.py` derives the event from the condition's name.
+	 */
+	void NoteEnemyMoved(AActor* Enemy);
+
+	/** How long ago this character last moved an enemy, in seconds, or -1 if it never has. */
+	float SecondsSinceEnemyMoved() const;
+
+	/**
+	 * Start the wait before the Singularity's Fervour decays again: "Fervour decays at 5 per second after 4 seconds
+	 * without either", of a move and a hit on a Boss. Called by `NoteEnemyMoved`, and by
+	 * `ACataclysmPlayerCharacter::OnSomethingWasHit` for a hit on a Boss. Read by `UCataclysmFervour::MoveDecayStep`.
+	 */
+	void NoteMoveDecayRestarted();
+
+	/** How long ago that wait last started, in seconds, or -1 if it never has. */
+	float SecondsSinceMoveDecayRestarted() const;
+
+	/** "At most once a second for each enemy": the seconds between two moves of one enemy that both pay. */
+	static constexpr float EnemyMovePaysEverySeconds = 1.0f;
+
 	/** Promise this character one hit's worth of leech. */
 	void AddLeechPayment(const FCataclysmLeechPayment& Payment)
 	{
@@ -6930,7 +6966,7 @@ public:
 	/**
 	 * How many slots `IsReadyToUse` answers yes for: the count of the scale `skills_ready`. NOT FILLED BY
 	 * `CurrentConditions`, because `IsReadyToUse` asks `CanActivateAbility`, which asks stats, which build the
-	 * conditions: it would call itself without end. `ApplyPoolAction` fills it for a pool action of that scale, the one
+	 * conditions: it would call itself without end. `ScaledByItsRow` fills it for a pool action of that scale, the one
 	 * kind of row the generator lets name it.
 	 */
 	int32 CountSkillsReady() const;
@@ -7872,9 +7908,21 @@ protected:
 	 * before, carried as the event's amount, at or above it, and the share now
 	 * below it. For `fervour_spent`, whether at least the Event Value was spent;
 	 * for `nearby_death`, whether the death, carried as the amount in metres,
-	 * was within the row's radius. True for every other event.
+	 * was within the row's radius; for `enemy_moved`, whether the row has acted
+	 * for fewer enemies in the last second than its Event Value allows. True for
+	 * every other event.
 	 */
 	bool EventThresholdCrossed(const FCataclysmPoolAction& Action, float EventAmount) const;
+
+	/**
+	 * When each `enemy_moved` row with an Event Value last acted, in world seconds, by its `ResetKey`: the Singularity's
+	 * Slingshot, "for at most 5 enemies a second" (2026-12-21). ANY ONE SECOND, measured back from now, so no two seconds
+	 * side by side hold ten.
+	 */
+	TMap<FName, TArray<float>> EnemyMovedRowActedAtSeconds;
+
+	/** Record that `Action` acted now, if it is such a row. Its own second's worth is kept and nothing older. */
+	void NoteEnemyMovedRowActed(const FCataclysmPoolAction& Action);
 
 	/** The share of maximum health last noted, in percent, or -1 before any. */
 	float LastHealthPercentNoted = -1.0f;
@@ -8269,6 +8317,10 @@ protected:
 	 * KEPT FOR THE BLAST AND FOR NOTHING ELSE. Ruled 2026-10-08: the stun of
 	 * `StunNearTheDyingAction` hangs on the same event and is NOT kept, so an
 	 * afflicted enemy that dies to a row's own action stuns nobody.
+	 *
+	 * AND `enemy_moved` WAITS UNTIL THE DEPTH IS NOUGHT, SO NO ROW ON IT IS PASSED OVER (2026-12-21): a row of this
+	 * character's that pulls or pushes moved the enemy, and "each enemy you move" says nothing of what moved it. Its
+	 * enemies wait in `QueuedEnemiesMoved`.
 	 */
 	int32 PoolActionDepth = 0;
 
@@ -8292,6 +8344,19 @@ protected:
 	 * once. Dropped whole if this character has no avatar by then.
 	 */
 	void DrainQueuedAfflictedDeaths();
+
+	/** The enemies `NoteEnemyMoved` has counted and `enemy_moved` has not been raised for yet, in the order moved. */
+	TArray<TWeakObjectPtr<const AActor>> QueuedEnemiesMoved;
+
+	/** While `DrainQueuedEnemiesMoved` works, so that only the outermost call does. */
+	bool bDrainingQueuedEnemiesMoved = false;
+
+	/**
+	 * Raise `enemy_moved` for each enemy waiting, in the order moved, unless this character is acting on an event: that
+	 * one's end calls this again. An enemy that a row answering it moves joins the end of the queue. It ends because no
+	 * enemy pays twice in a second (`NoteEnemyMoved`). Dropped whole if this character has no avatar.
+	 */
+	void DrainQueuedEnemiesMoved();
 
 	/**
 	 * Smite or heal every enemy within `NearbyActionRadiusCm` of the avatar.
@@ -8328,6 +8393,18 @@ protected:
 	/** Move one pool, by the rules the project owner's delegate ruled on 2026-09-14. */
 	void ApplyPoolAction(const FCataclysmPoolAction& Action,
 						 const FGameplayTagContainer* EventTags, float EventAmount);
+
+	/**
+	 * `Amount` for each step of this row's scale, by the pipeline's own `ScaledValue`, so a scaled action means what a
+	 * scaled stat means, step and cap included. `Amount` itself for a row with no scale. Asked for what a pool action
+	 * moves, and since the owner's Ravager tree edit (2026-12-21) for the chance of a row that repeats the skill just used.
+	 *
+	 * THE READY SKILLS ARE COUNTED HERE AND NOWHERE ELSE: see `CountSkillsReady`. ENEMIES IN REACH ARE COUNTED WITHIN THE
+	 * ROW'S `EventValue` IN METRES, because an action carries no `ReachMetres`: In Among Them's "each enemy within 4
+	 * metres of you". The generator requires that radius on a repeat row with the scale `enemies_in_reach`, and refuses
+	 * the scale on every other action.
+	 */
+	float ScaledByItsRow(const FCataclysmPoolAction& Action, float Amount) const;
 
 	/** Whether this row's tags and condition allow it to fire on this event. */
 	bool PoolActionAllowed(const FCataclysmPoolAction& Action,
@@ -8763,6 +8840,15 @@ protected:
 
 	/** When this character last stunned, knocked down or displaced a character, in world seconds; negative means never. */
 	float LastCrowdControlAtSeconds = -1.0f;
+
+	/** When this character last moved an enemy, in world seconds; negative means never. See `NoteEnemyMoved`. */
+	float LastEnemyMovedAtSeconds = -1.0f;
+
+	/** When the wait before the Singularity's Fervour decays last started, in world seconds; negative means never. */
+	float LastMoveDecayRestartAtSeconds = -1.0f;
+
+	/** Each enemy moved in the last second, and when a move of it pays again, in world seconds. See `NoteEnemyMoved`. */
+	TMap<TWeakObjectPtr<const AActor>, float> EnemyMovePaysAgainAtSeconds;
 
 	/**
 	 * When this character last evaded a blow, in world seconds. Issue #1815.

@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -239,6 +240,49 @@ CATACLYSM_WRAITH_TEST(FCataclysmWraithSoulGrabTest, "Cataclysm.Wraith.SoulGrabHi
 			 Gap <= Wraith_t::DesignedMeleeReachCm);
 	TestEqual(TEXT("CONTROL: the one outside took nothing"), WraithTestHealthOf(Outside), OutsideBefore, 0.01f);
 	TestTrue(TEXT("CONTROL: and was not moved"), FVector::Dist2D(Outside->GetActorLocation(), OutsideStood) < 1.0);
+	return true;
+}
+
+/**
+ * "Each enemy you move" counts an enemy Soul Grab leaves standing because it is at the Wraith's side already, as it
+ * counts one Soul Grab pulls there. The Singularity's tree, 2026-12-21: a Wraith that follows a player who holds the
+ * Ritualist's Conduit pulls in that player's name, so a gap of a few centimetres may not decide whether it pays. Asked
+ * here of the Wraith itself, which is its own mover without that keystone.
+ */
+CATACLYSM_WRAITH_TEST(FCataclysmWraithSoulGrabNearTest,
+					  "Cataclysm.SingularityTree.SoulGrabCountsAnEnemyAtItsSideAsItCountsOneItPullsThere")
+{
+	using namespace CataclysmWraithTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const float AtItsSide = Wraith_t::SoulGrabLeavesAtCm - 5.0f;
+	for (const TPair<const TCHAR*, float>& Case :
+		 {TPair<const TCHAR*, float>(TEXT("one at its side already"), AtItsSide),
+		  TPair<const TCHAR*, float>(TEXT("one it pulls there"), 300.0f)})
+	{
+		ACataclysmWraithCharacter* Wraith = SpawnWraith(World, FVector::ZeroVector);
+		ACataclysmEnemyCharacter* Caught = WraithTestTarget(World, FVector(Case.Value, 0.0f, 0.0f));
+		UCataclysmAbilitySystemComponent* System =
+			Wraith ? Cast<UCataclysmAbilitySystemComponent>(Wraith->GetAbilitySystemComponent()) : nullptr;
+		if (!TestNotNull(TEXT("a Wraith's ability system"), System) || !TestNotNull(TEXT("a target"), Caught))
+		{
+			return false;
+		}
+		TestTrue(TEXT("CONTROL: it has moved nobody yet"), System->SecondsSinceEnemyMoved() < 0.0f);
+		const FVector Stood = Caught->GetActorLocation();
+		Wraith->UseEnemyAbility(Wraith_t::SoulGrabAbility, Caught, Stood);
+		TestEqual(*FString::Printf(TEXT("%s: Soul Grab caught it"), Case.Key), Wraith->LastSoulGrabCaught, 1);
+		TestEqual(*FString::Printf(TEXT("%s: whether it was moved"), Case.Key),
+				  FVector::Dist2D(Caught->GetActorLocation(), Stood) > 1.0, Case.Value > AtItsSide);
+		TestTrue(*FString::Printf(TEXT("%s: it counts as moved"), Case.Key), System->SecondsSinceEnemyMoved() >= 0.0f);
+		// THE NEXT CASE STARTS ON EMPTY GROUND.
+		Wraith->Destroy();
+		Caught->Destroy();
+	}
 	return true;
 }
 

@@ -1202,8 +1202,9 @@ TArray<FCataclysmEnchantmentEffectRow> UCataclysmPassiveTree::EnchantmentRowsFor
 			// AND A SECOND ACTION ROW OF ONE NODE ON THE SAME ACTION AND EVENT IS KEYED APART TOO, as `_Row2`, so it keeps
 			// its own trigger cooldown and count. The Death trees' slice C6b3 (2026-11-25): Opening Found's "1 Fervour
 			// per point, or 2 per point if the attacker is Elite or stronger" is 1 always and 1 more for an Elite's
-			// attack, both on `dodge`. The generator accepts two such rows only under different conditions, and they come
-			// in the table's order, so the name is the same at every allocation.
+			// attack, both on `dodge`. The generator accepts two such rows only under different conditions or for different
+			// skills (In Among Them's basic attack and Heavy skills, 2026-12-21), and they come in the table's order, so the
+			// name is the same at every allocation.
 			if (!Effect.Action.IsEmpty())
 			{
 				const int32 Seen = ++ActionRowsSeen.FindOrAdd(Row.Enchantment + TEXT(":") + Effect.Action + TEXT(":")

@@ -64,6 +64,9 @@ const TCHAR* UCataclysmFervour::OnFarEnemyDeathToAFollowerStat = TEXT("fervour_o
 const TCHAR* UCataclysmFervour::PerKillStat = TEXT("fervour_per_kill");
 const TCHAR* UCataclysmFervour::KillDecayPerSecondStat = TEXT("fervour_kill_decay_per_second");
 const TCHAR* UCataclysmFervour::KillDecayGraceSecondsStat = TEXT("fervour_kill_decay_grace_seconds");
+const TCHAR* UCataclysmFervour::PerEnemyMovedStat = TEXT("fervour_per_enemy_moved");
+const TCHAR* UCataclysmFervour::MoveDecayPerSecondStat = TEXT("fervour_move_decay_per_second");
+const TCHAR* UCataclysmFervour::MoveDecayGraceSecondsStat = TEXT("fervour_move_decay_grace_seconds");
 const TCHAR* UCataclysmFervour::DecayFloorPercentStat = TEXT("fervour_decay_floor_percent");
 const TCHAR* UCataclysmFervour::OverflowAttackSpeedSecondsStat = TEXT("fervour_overflow_attack_speed_seconds");
 const TCHAR* UCataclysmFervour::KillChainSecondsStat = TEXT("kill_chain_seconds");
@@ -379,7 +382,7 @@ const TArray<const TCHAR*>& UCataclysmFervour::GainStats()
 	static const TArray<const TCHAR*> Stats = {FromDamageStat,	  FromCostStat,		 PerSecondStat,
 											   PerCastStat,		  OnDroppingLowStat, FromMinionsStat,
 											   OnMinionDeathStat, PerEnemyInReachStat, PerEnemyHitStat,
-											   OnEnemyDeathNearbyStat, PerKillStat,
+											   OnEnemyDeathNearbyStat, PerKillStat,		 PerEnemyMovedStat,
 											   OnFarEnemyDeathToAFollowerStat};
 	return Stats;
 }
@@ -795,15 +798,9 @@ float UCataclysmFervour::DecayStep(ACataclysmCharacterBase* Character,
 		}
 	}
 
-	// THE THREE SECONDS AND WHAT A ROW ADDS TO THEM. The Ravager tree rework of
-	// 2026-11-24, Stoked: "Your Fervour starts to decay 1 second later per
-	// point." Asked here, after the cheaper refusals above, so a character with
-	// no decay rate never asks; a fallback of nought, and a negative row is
-	// floored so nothing can make the grace shorter than the starting node's.
-	const float Grace = DecayGraceSeconds
-		+ FMath::Max(0.0f, Cataclysm->StatForSkill(FName(DecayGraceSecondsStat),
-												   FGameplayTagContainer(), 0.0f));
-	if (!Cataclysm->OutOfContactFor(Grace))
+	// THE THREE SECONDS AND WHAT STOKED ADDS TO THEM. Asked here, after the
+	// cheaper refusals above, so a character with no decay rate never asks.
+	if (!Cataclysm->OutOfContactFor(DecayGraceSeconds + DecayStartsLaterBySeconds(Cataclysm)))
 	{
 		// INSIDE THE GRACE. The node grants the grace so that stepping
 		// behind a pillar does not empty a bar the character spent a fight
@@ -830,6 +827,31 @@ float UCataclysmFervour::DecayStep(ACataclysmCharacterBase* Character,
 	// AND WHAT IT TOOK, KEPT FOR RECLAIMED (the Death trees' slice C4b2, as ruled: both decays count).
 	Cataclysm->NoteFervourDecayed(-Moved);
 	return Moved;
+}
+
+float UCataclysmFervour::DecayStartsLaterBySeconds(const UCataclysmAbilitySystemComponent* Cataclysm)
+{
+	return Cataclysm
+		? FMath::Max(0.0f, Cataclysm->StatForSkill(FName(DecayGraceSecondsStat), FGameplayTagContainer(), 0.0f))
+		: 0.0f;
+}
+
+bool UCataclysmFervour::NowhereToRunHoldsAnEnemyNear(const ACataclysmCharacterBase* Character)
+{
+	const UCataclysmAbilitySystemComponent* Cataclysm =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Character));
+	const float HeldMetres = Cataclysm
+		? Cataclysm->StatForSkill(FName(UCataclysmDebuffs::NowhereToRunMetresStat), FGameplayTagContainer(), 0.0f)
+		: 0.0f;
+	UCataclysmTargetCandidates* Candidates =
+		HeldMetres > 0.0f ? UCataclysmTargetCandidates::In(Character->GetWorld()) : nullptr;
+	if (!Candidates)
+	{
+		return false;
+	}
+	TArray<float> Distances;
+	Candidates->HostileDistancesWithinMetres(Character, Character->GetActorLocation(), HeldMetres, Distances);
+	return Distances.Num() > 0;
 }
 
 float UCataclysmFervour::GainForCast(UAbilitySystemComponent* AbilitySystem)
@@ -1449,7 +1471,9 @@ void UCataclysmFervour::NoteOwnKill(UAbilitySystemComponent* AbilitySystem, cons
 	const float Grace = Cataclysm->StatForSkill(
 		FName(KillDecayGraceSecondsStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f,
 		false, Slain);
-	Cataclysm->NoteOwnKill(Grace);
+	// AND STOKED'S SECONDS ON TOP, "Your Fervour starts to decay 1 second later per point", which is this decay's start as
+	// much as the Ravager's own. The owner's Ravager tree edit of 2026-12-21.
+	Cataclysm->NoteOwnKill(Grace + DecayStartsLaterBySeconds(Cataclysm));
 }
 
 float UCataclysmFervour::GainOnOwnKill(UAbilitySystemComponent* AbilitySystem, const AActor* Slain)
@@ -1913,6 +1937,13 @@ float UCataclysmFervour::KillDecayStep(UAbilitySystemComponent* AbilitySystem, f
 		return 0.0f;
 	}
 
+	// NOR WHILE NOWHERE TO RUN HOLDS AN ENEMY NEAR, asked last because it may search for bodies. The owner's Ravager tree
+	// edit of 2026-12-21.
+	if (NowhereToRunHoldsAnEnemyNear(Cast<ACataclysmCharacterBase>(Cataclysm->GetAvatarActor())))
+	{
+		return 0.0f;
+	}
+
 	// CLAMPED BEFORE IT IS WRITTEN, as `DecayStep` is and for its reason.
 	const float Change =
 		FMath::Clamp(Before - PerSecond * SecondsInStep, Floor, Resource->MaximumClassResourceAsked()) - Before;
@@ -1925,6 +1956,99 @@ float UCataclysmFervour::KillDecayStep(UAbilitySystemComponent* AbilitySystem, f
 	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
 	const float Moved = Cataclysm->GetNumericAttribute(Pool) - Before;
 	// AND WHAT IT TOOK, KEPT FOR RECLAIMED (the Death trees' slice C4b2, as ruled: both decays count).
+	Cataclysm->NoteFervourDecayed(-Moved);
+	return Moved;
+}
+
+float UCataclysmFervour::GainOnEnemyMoved(UAbilitySystemComponent* AbilitySystem, const AActor* Enemy)
+{
+	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	if (!Cataclysm || !Cataclysm->GetSet<UCataclysmClassResourceAttributeSet>())
+	{
+		// No class resource set means no pool to fill, which is every enemy.
+		return 0.0f;
+	}
+
+	// ASKED AGAINST THE ENEMY MOVED, so its rarity can pick a row. NO TAGS: the generator pays for the move, not for the
+	// skill that made it. NO FALLBACK BUT NOUGHT: the stat has no gameplay attribute.
+	const float PerMove =
+		Cataclysm->StatForSkill(FName(PerEnemyMovedStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(),
+								-1.0f, -1.0f, false, Enemy);
+	// SUMMED IN THE FERVOUR LOG AS A PER-SECOND SOURCE, since a steady pull pays for each of a pack every second.
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on an enemy moved"), /*bPerSecond=*/true);
+	return GainStated(AbilitySystem, PerMove);
+}
+
+float UCataclysmFervour::MoveDecayStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep)
+{
+	UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
+	if (!Cataclysm || SecondsInStep <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	// NOT A CREATURE HOLDING A PLAYER BUILD, as in `KillDecayStep`.
+	if (const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Cataclysm->GetAvatarActor());
+		Enemy && Enemy->bHoldsAPlayerBuild)
+	{
+		return 0.0f;
+	}
+
+	const UCataclysmClassResourceAttributeSet* Resource = Cataclysm->GetSet<UCataclysmClassResourceAttributeSet>();
+	if (!Resource)
+	{
+		return 0.0f;
+	}
+
+	// THE RATE FIRST, the question that refuses every character without the Singularity's starting node.
+	const float PerSecond = Cataclysm->StatForSkill(FName(MoveDecayPerSecondStat), FGameplayTagContainer(), 0.0f);
+	if (PerSecond <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
+	const float Before = Cataclysm->GetNumericAttribute(Pool);
+	if (Before <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	// HELD FOR THE GRACE AFTER THE LAST MOVE OF AN ENEMY OR HIT ON A BOSS, with Afterglow's and Stoked's seconds added.
+	const float Since = Cataclysm->SecondsSinceMoveDecayRestarted();
+	const float Grace = Cataclysm->StatForSkill(FName(MoveDecayGraceSecondsStat), FGameplayTagContainer(), 0.0f)
+		+ FMath::Max(0.0f, Cataclysm->StatForSkill(FName(DecayGraceSecondsStat), FGameplayTagContainer(), 0.0f));
+	if (Since >= 0.0f && Since < Grace)
+	{
+		return 0.0f;
+	}
+
+	// NOR WHILE A BUFF THAT HOLDS FERVOUR RUNS, as `DecayStep` and `KillDecayStep` ask it.
+	if (UCataclysmSkillTemplate::ARunningBuffHoldsFervour(Cataclysm->GetAvatarActor()))
+	{
+		return 0.0f;
+	}
+
+	// AND NEVER BELOW THE FLOOR, as in `KillDecayStep`.
+	const float FloorPercent = FMath::Clamp(
+		Cataclysm->StatForSkill(FName(DecayFloorPercentStat), FGameplayTagContainer(), 0.0f), 0.0f, 100.0f);
+	const float Floor = Resource->MaximumClassResourceAsked() * FloorPercent / 100.0f;
+	if (Before <= Floor)
+	{
+		return 0.0f;
+	}
+
+	const float Change =
+		FMath::Clamp(Before - PerSecond * SecondsInStep, Floor, Resource->MaximumClassResourceAsked()) - Before;
+	if (FMath::IsNearlyZero(Change))
+	{
+		return 0.0f;
+	}
+
+	const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("decay after a move"), /*bPerSecond=*/true);
+	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
+	const float Moved = Cataclysm->GetNumericAttribute(Pool) - Before;
+	// AND WHAT IT TOOK, as every decay notes it.
 	Cataclysm->NoteFervourDecayed(-Moved);
 	return Moved;
 }

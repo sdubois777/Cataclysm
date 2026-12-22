@@ -5782,10 +5782,12 @@ int32 ACataclysmMinion::PullEnemiesToThisSkillTrap(AActor* Player)
 			continue;
 		}
 		// TO 1 M FROM THE TRAP, so bodies do not overlap; ONE ALREADY THAT NEAR STAYS, since a pull of nought would be
-		// a pull of the whole way.
+		// a pull of the whole way. It counts as moved for the Singularity's tree, as one standing at the end of any pull
+		// does (2026-12-21).
 		const float Gap = static_cast<float>(FVector::Dist2D(TrapPlace, Each->GetActorLocation()));
 		if (Gap <= SkillTrapPullsToCm + ReachAllowanceCm)
 		{
+			UCataclysmSkillEffects::NoteEnemyAlreadyThere(Player, Each);
 			continue;
 		}
 		if (UCataclysmSkillEffects::ApplyPullFrom(Player, Each, TrapPlace, Gap - SkillTrapPullsToCm))

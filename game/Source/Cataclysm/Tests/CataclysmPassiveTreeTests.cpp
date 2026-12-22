@@ -36,6 +36,7 @@
 // For the three Fervour rate stat names and the function that reads one back
 // through the stat pipeline. Issue #978.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmWarFervour.h"
 // For putting a real bleed on a real character. Issue #962.
 #include "AbilitySystem/CataclysmSkillEffects.h"
 // For `StatusTagFor`, which names a Cripple or a Weaken as a skill does.
@@ -2648,8 +2649,10 @@ bool FCataclysmPassiveRealTablesLoadTest::RunTest(const FString&)
 	// NINE SINCE 2026-11-24, when the three Death trees were added. The Soul
 	// Collector's name holds a space, and the tree is named for the class as
 	// `UCataclysmCharacterCreation::ClassesFor` spells it, space included.
+	//
+	// TEN SINCE 2026-12-21, when the Singularity's was added, the first of the Void's.
 	const TArray<FString> Trees = UCataclysmPassiveTree::TreeNames(NodeTable);
-	TestEqual(TEXT("every class tree the design has"), Trees.Num(), 9);
+	TestEqual(TEXT("every class tree the design has"), Trees.Num(), 10);
 	TestTrue(TEXT("Berserker"), Trees.Contains(TEXT("Berserker")));
 	TestTrue(TEXT("Bulwark"), Trees.Contains(TEXT("Bulwark")));
 	TestTrue(TEXT("Masochist"), Trees.Contains(TEXT("Masochist")));
@@ -2659,6 +2662,7 @@ bool FCataclysmPassiveRealTablesLoadTest::RunTest(const FString&)
 	TestTrue(TEXT("Soul Collector"), Trees.Contains(TEXT("Soul Collector")));
 	TestTrue(TEXT("Necromancer"), Trees.Contains(TEXT("Necromancer")));
 	TestTrue(TEXT("Shadow"), Trees.Contains(TEXT("Shadow")));
+	TestTrue(TEXT("Singularity"), Trees.Contains(TEXT("Singularity")));
 
 	// EVERY TREE HOLDS FAR MORE THAN A CHARACTER CAN SPEND, which is the point
 	// the design makes: "The per-character point budget is 230, meaning players
@@ -3385,8 +3389,9 @@ bool FCataclysmPassiveConditionReachesTheModifierTest::RunTest(const FString&)
 
 	// AND HOW FAR "NEAR" IS MAKES THE TRIP AS A COLUMN OF ITS OWN. Issue
 	// #1597. The same node carries `enemies_in_reach_at_least` with a count of
-	// 3 and a reach of 4, which is the shape `Unbreaking` uses: "You take 15%
-	// less damage while three or more enemies are within 4 metres of you".
+	// 3 and a reach of 4, which is the shape `Unbreaking` uses: "While three or
+	// more enemies are within 4 metres of you, no single hit can take more than a
+	// quarter of your maximum health".
 	//
 	// THREE NUMBERS HAVE TO ARRIVE SEPARATELY -- the value, the count and the
 	// radius -- and the radius is the one with nothing to fall back on. A
@@ -11911,10 +11916,15 @@ namespace CataclysmPlainRowTest
 	 * points rather than per point, so "figure times the points" is not what it
 	 * does. It skips one Ravager row today, and the two rows with Min Points are
 	 * covered by `Cataclysm.AtPointsRows.*`.
+	 *
+	 * AND NO ACTION, since the owner's Ravager tree edit of 2026-12-21: a row with
+	 * an action states what happens at an event and names no stat, so no stat line
+	 * can carry it. It skips one Ravager row, the stun of Nothing Moves You
+	 * (`Ravager_keystone_a_kB#3`).
 	 */
 	bool IsPlain(const FCataclysmPassiveEffectRow& Row)
 	{
-		return Row.Condition.IsEmpty() && Row.Scale.IsEmpty()
+		return Row.Condition.IsEmpty() && Row.Scale.IsEmpty() && Row.Action.IsEmpty()
 			&& Row.RequiredTags.IsEmpty() && Row.Option == 0 && Row.MinPoints == 0;
 	}
 
@@ -12475,29 +12485,21 @@ bool FCataclysmPassiveEverySwingOnARealCharacterTest::RunTest(const FString&)
 // --- the three that move a crowd control or movement stat ------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveNothingMovesYouOnARealCharacterTest,
-	"Cataclysm.Passives.NothingMovesYouHalvesCrowdControlOnARealRavager",
+	"Cataclysm.Passives.NothingMovesYouGrantsItsThreeRowsOnARealRavager",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** `Ravager_keystone_a_kB` Nothing Moves You, first clause: "Crowd control
- *  effects on you last half as long." Fifty is that half, by the arithmetic
- *  `AfterCrowdControlResistance` already uses.
+/**
+ * `Ravager_keystone_a_kB` Nothing Moves You: "At 50 or more Fervour, nothing lowers your Movement Speed and no crowd
+ * control can be applied to you. At any Fervour, when any immunity of yours stops an enemy's crowd control, that enemy is
+ * stunned for 1 second, unless it is a Boss." The owner's Ravager tree edit of 2026-12-21.
  *
- *  THE NODE HAS TWO ROWS NOW, one per clause, so this looks its row up BY
- *  STAT NAME rather than taking the first. The second clause -- a stun ending
- *  when the character kills the enemy that applied it -- is
- *  `Ravager_keystone_a_kB#2` and is checked by
- *  `NothingMovesYouGrantsTheEndOnApplierDeathFlagOnARealRavager`.
- *
- *  THIS SAID THE SECOND CLAUSE "IS NOT BUILT" AND ASSERTED ONE ROW. Both were
- *  true when written and both stopped being true in the change that built it;
- *  the whole-suite run is what said so, with 'Expected ... to be 1, but it was
- *  2'. A positional Effects[0] would have gone on passing silently against
- *  whichever row the table happened to return first. */
+ * ITS THREE ROWS, read out of the built asset, and that it no longer adds crowd control resistance. What they do in play is
+ * `Cataclysm.RavagerTreeEdit.NothingMovesYouStunsAnEnemyWhoseCrowdControlAnImmunityOfYoursStops`.
+ */
 bool FCataclysmPassiveNothingMovesYouOnARealCharacterTest::RunTest(const FString&)
 {
 	using namespace CataclysmPassiveTest;
 	using namespace CataclysmKeystoneRowTest;
-	using Combat = UCataclysmCombatAttributeSet;
 
 	FScopedPlayerClass AsRavager(TEXT("Ravager"));
 	if (!TestTrue(TEXT("the class console variable exists"),
@@ -12519,95 +12521,39 @@ bool FCataclysmPassiveNothingMovesYouOnARealCharacterTest::RunTest(const FString
 	}
 
 	const FName Node(TEXT("Ravager_keystone_a_kB"));
-	const TArray<const FCataclysmPassiveEffectRow*> Effects =
-		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node);
-	// FOUR ROWS SINCE THE RAVAGER TREE REWORK OF 2026-11-24: the two clauses
-	// below, and the third sentence's two, "While you have 50 or more Fervour,
-	// no crowd control can be applied to you" -- crowd control resistance 100
-	// and the movement speed flag under `class_resource_points_at_least` 50,
-	// Unstoppable's shape. A real Ravager here holds no Fervour, so the third
-	// sentence is not in force and every figure below is the first clause's.
-	if (!TestEqual(TEXT("Nothing Moves You grants four rows, two clauses and the "
-						"third sentence's two"),
-				   Effects.Num(), 4))
+	int32 Flags = 0;
+	int32 Stuns = 0;
+	for (const FCataclysmPassiveEffectRow* Row : UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node))
 	{
-		return false;
-	}
-
-	// BY STAT NAME AND CONDITION, NOT BY POSITION. The table's order is not
-	// something this test may rely on, and two rows name crowd control
-	// resistance now: the unconditioned fifty is the halving.
-	const FCataclysmPassiveEffectRow* Halving = nullptr;
-	const FCataclysmPassiveEffectRow* Immunity = nullptr;
-	for (const FCataclysmPassiveEffectRow* Row : Effects)
-	{
-		if (Row && Row->Stat ==
-				FString(UCataclysmSkillEffects::CrowdControlResistanceStat))
+		if (Row->Stat == TEXT("immune_to_crowd_control")
+			|| Row->Stat == ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat)
 		{
-			(Row->Condition.IsEmpty() ? Halving : Immunity) = Row;
+			++Flags;
+			TestEqual(*FString::Printf(TEXT("%s is a flag"), *Row->Stat), Row->ValuePerPoint, 1.0f);
+			TestEqual(*FString::Printf(TEXT("%s holds by the Fervour held"), *Row->Stat), Row->Condition,
+					  FString(TEXT("class_resource_points_at_least")));
+			TestEqual(*FString::Printf(TEXT("%s from 50 of it"), *Row->Stat), Row->ConditionValue, 50.0f);
+			continue;
 		}
+		++Stuns;
+		TestEqual(TEXT("the third row applies a status for some seconds"), Row->Action,
+				  FString(TEXT("apply_status_seconds")));
+		TestEqual(TEXT("a stun"), Row->Ailment, FString(TEXT("Stun")));
+		TestEqual(TEXT("of one second"), Row->ValuePerPoint, 1.0f);
+		TestEqual(TEXT("when an immunity stops crowd control"), Row->ActionEvent, FString(TEXT("crowd_control_refused")));
+		TestEqual(TEXT("at any Fervour"), Row->Condition, FString());
 	}
-	if (TestNotNull(TEXT("the third sentence's resistance row is there"), Immunity))
-	{
-		TestEqual(TEXT("a whole hundred"), Immunity->ValuePerPoint, 100.0f);
-		TestEqual(TEXT("while 50 or more Fervour is held"), Immunity->Condition,
-				  FString(TEXT("class_resource_points_at_least")));
-		TestEqual(TEXT("fifty of it"), Immunity->ConditionValue, 50.0f);
-	}
-	if (!TestNotNull(TEXT("one of them is crowd control resistance"), Halving))
-	{
-		return false;
-	}
-	TestEqual(TEXT("stated as a flat amount, because the stat has no base"),
-			  Halving->ValueKind, FString(TEXT("flat")));
-	TestEqual(TEXT("of fifty, which is what 'half as long' means"),
-			  Halving->ValuePerPoint, 50.0f);
-	TestEqual(TEXT("and carrying no condition"), Halving->Condition,
-			  FString());
+	TestEqual(TEXT("the immunity and the movement flag"), Flags, 2);
+	TestEqual(TEXT("and the stun"), Stuns, 1);
 
-	const FGameplayAttribute Resistance =
-		Combat::GetCrowdControlResistanceAttribute();
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	const float Before =
-		Player.AbilitySystem->GetNumericAttribute(Resistance);
-
+	const float Before = UCataclysmSkillEffects::AfterCrowdControlResistance(Player.Character, 3.0f);
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 1);
 	Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestEqual(TEXT("taking Nothing Moves You adds fifty resistance"),
-			  Player.AbilitySystem->GetNumericAttribute(Resistance),
-			  Before + 50.0f, 0.001f);
-
-	// AND FIFTY IS HALF **OF WHAT IS LEFT**, THROUGH THE FUNCTION THAT SCALES
-	// THE EFFECT rather than by arithmetic repeated here.
-	//
-	// THE CLASS LINE ALREADY GRANTS SOME AND THE FIRST VERSION OF THIS TEST
-	// ASSUMED IT DID NOT. game/Data/ClassStats.csv gives a Ravager
-	// crowd_control_resistance 5 plus 0.15 a level, so a real one carries
-	// 7.85 before a point is spent and a three second stun is already 2.76.
-	// The node's promise is fifty MORE, so the reading has to be worked from
-	// what the character had rather than from zero.
-	if (!TestTrue(TEXT("a Ravager carries some resistance from its class line, "
-					   "which is why nothing below is written as an absolute"),
-				  Before > 0.0f))
-	{
-		return false;
-	}
-	TestEqual(TEXT("which shortens a three second stun by fifty points more "
-				   "than the class line alone"),
-			  UCataclysmSkillEffects::AfterCrowdControlResistance(
-				  Player.Character, 3.0f),
-			  3.0f * (1.0f - (Before + 50.0f) / 100.0f), 0.01f);
-
-	Player.State->SetPassiveAllocation(FCataclysmPassiveAllocation(),
-									   TArray<FName>());
-	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestEqual(TEXT("and giving the point back leaves only what the class line "
-				   "grants"),
-			  UCataclysmSkillEffects::AfterCrowdControlResistance(
-				  Player.Character, 3.0f),
-			  3.0f * (1.0f - Before / 100.0f), 0.01f);
+	TestEqual(TEXT("crowd control that lands is no shorter with the node than without it"),
+			  UCataclysmSkillEffects::AfterCrowdControlResistance(Player.Character, 3.0f), Before, 0.001f);
 	return true;
 }
 
@@ -12976,10 +12922,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveUnstoppableOnARealCharacterTes
 
 /**
  * `Ravager_keystone_spine_003` Unstoppable, and it is the only one of the eight
- * with TWO rows: "You cannot be stunned, slowed, knocked back or knocked down
- * while an enemy is within 4 metres of you."
+ * with TWO rows: "While an enemy is within 4 metres of you, nothing lowers your
+ * Movement Speed and no crowd control can be applied to you." The owner's Ravager
+ * tree edit of 2026-12-21 made the second an immunity, `immune_to_crowd_control`;
+ * it was 100 crowd control resistance.
  *
- * THE ATTRIBUTES DO NOT MOVE AND THAT IS THE POINT RATHER THAN A MISS. Both rows
+ * NO ATTRIBUTE MOVES AND THAT IS THE POINT RATHER THAN A MISS. Both rows
  * carry a condition, and a conditioned row is never folded into a gameplay
  * attribute, so this reads through `StatForSkill` instead.
  *
@@ -13013,7 +12961,7 @@ bool FCataclysmPassiveUnstoppableOnARealCharacterTest::RunTest(const FString&)
 	}
 
 	const FName Node(TEXT("Ravager_keystone_spine_003"));
-	const FName Resistance(UCataclysmSkillEffects::CrowdControlResistanceStat);
+	const FName Immunity(TEXT("immune_to_crowd_control"));
 	const FName SpeedFlag(
 		ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat);
 
@@ -13032,40 +12980,28 @@ bool FCataclysmPassiveUnstoppableOnARealCharacterTest::RunTest(const FString&)
 		TestEqual(TEXT("within four metres"), Row->ReachMetres, 4.0f);
 		TestEqual(TEXT("and stated flat"), Row->ValueKind,
 				  FString(TEXT("flat")));
+		TestTrue(*FString::Printf(TEXT("one is the immunity and one the movement flag (%s)"), *Row->Stat),
+				 Row->Stat == Immunity.ToString() || Row->Stat == SpeedFlag.ToString());
 	}
-
-	// WHAT THE CHARACTER CARRIES BEFORE A POINT IS SPENT, READ RATHER THAN
-	// ASSUMED TO BE ZERO. The first version of this test assumed zero and
-	// failed at 7.85: game/Data/ClassStats.csv grants a Ravager
-	// crowd_control_resistance 5 plus 0.15 a level. Every reading below is a
-	// difference from this, so the test survives that line being retuned.
-	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	const float Carried = Player.AbilitySystem->GetNumericAttribute(
-		Combat::GetCrowdControlResistanceAttribute());
 
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 1);
 	Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
 
-	// NEITHER ATTRIBUTE MOVES, because a conditioned row is never folded in.
-	TestEqual(TEXT("the crowd control resistance attribute does not move"),
-			  Player.AbilitySystem->GetNumericAttribute(
-				  Combat::GetCrowdControlResistanceAttribute()),
-			  Carried, 0.001f);
-	TestEqual(TEXT("and neither does the movement flag"),
+	// THE MOVEMENT FLAG'S ATTRIBUTE DOES NOT MOVE, because a conditioned row is
+	// never folded in. The immunity has no attribute at all.
+	TestEqual(TEXT("the movement flag's attribute does not move"),
 			  Player.AbilitySystem->GetNumericAttribute(
 				  Combat::GetMovementSpeedReductionSuppressedAttribute()),
 			  0.0f, 0.001f);
 
 	// ALONE, THE CONDITION IS FALSE AND BOTH ROWS GRANT NOTHING, so each stat
-	// answers the fallback it was given -- which for the resistance is what the
-	// class line already put on the attribute, exactly as the real read site
-	// passes it.
-	TestEqual(TEXT("alone, the resistance is what the class line grants"),
-			  Player.AbilitySystem->StatForSkill(Resistance,
-												 FGameplayTagContainer(), Carried),
-			  Carried, 0.001f);
+	// answers the fallback it was given.
+	TestEqual(TEXT("alone, the immunity is the fallback"),
+			  Player.AbilitySystem->StatForSkill(Immunity,
+												 FGameplayTagContainer(), 0.0f),
+			  0.0f, 0.001f);
 	TestEqual(TEXT("alone, the movement flag is the fallback"),
 			  Player.AbilitySystem->StatForSkill(SpeedFlag,
 												 FGameplayTagContainer(), 0.0f),
@@ -13075,65 +13011,53 @@ bool FCataclysmPassiveUnstoppableOnARealCharacterTest::RunTest(const FString&)
 	SpawnHostile(World, Player.Character->GetActorLocation()
 						+ FVector(10.0f * M, 0.0f, 0.0f));
 	TestEqual(TEXT("a body ten metres away does not satisfy the condition"),
-			  Player.AbilitySystem->StatForSkill(Resistance,
-												 FGameplayTagContainer(), Carried),
-			  Carried, 0.001f);
+			  Player.AbilitySystem->StatForSkill(Immunity,
+												 FGameplayTagContainer(), 0.0f),
+			  0.0f, 0.001f);
+	TestFalse(TEXT("control: and a stun would take hold"),
+			  UCataclysmSkillTemplate::IsImmuneTo(Player.Character, TEXT("Stun")));
 
 	// AND TWO METRES AWAY, ON A DIFFERENT AXIS so a spawn refused for
 	// overlapping cannot quietly move a body somewhere else.
 	SpawnHostile(World, Player.Character->GetActorLocation()
 						+ FVector(0.0f, 2.0f * M, 0.0f));
-	TestEqual(TEXT("one within four metres adds the whole hundred to it"),
-			  Player.AbilitySystem->StatForSkill(Resistance,
-												 FGameplayTagContainer(), Carried),
-			  Carried + 100.0f, 0.001f);
+	TestEqual(TEXT("one within four metres turns the immunity on"),
+			  Player.AbilitySystem->StatForSkill(Immunity,
+												 FGameplayTagContainer(), 0.0f),
+			  1.0f, 0.001f);
 	TestEqual(TEXT("and turns the movement flag on"),
 			  Player.AbilitySystem->StatForSkill(SpeedFlag,
 												 FGameplayTagContainer(), 0.0f),
 			  1.0f, 0.001f);
 
-	// AND A HUNDRED IS IMMUNITY, read through the function that scales it.
-	TestEqual(TEXT("which refuses a three second stun outright"),
-			  UCataclysmSkillEffects::AfterCrowdControlResistance(
-				  Player.Character, 3.0f), 0.0f, 0.01f);
+	// AND IT IS THE STAT EVERY KIND OF CROWD CONTROL ASKS.
+	TestTrue(TEXT("which refuses a stun outright"),
+			 UCataclysmSkillTemplate::IsImmuneTo(Player.Character, TEXT("Stun")));
 	return true;
 }
 
 
 // ---------------------------------------------------------------------------
-// NOTHING MOVES YOU'S SECOND CLAUSE. Issue #1515.
-//
-// "Crowd control effects on you last half as long, AND ONE ENDS ENTIRELY WHEN
-// YOU KILL THE ENEMY THAT APPLIED IT." The first clause is a separate row
-// granting fifty crowd control resistance and is tested elsewhere; these four
-// are the second.
-//
-// A STUN IS WHAT "CROWD CONTROL" REACHES TODAY, and that was ruled rather than
-// assumed: crowd control in this game is a stun and displacement, displacement
-// is instantaneous and has nothing to end, and the first clause's own mechanism
-// draws the same line.
+// A death by a real blow of the player's. Issue #1515.
 //
 // THE DEATH IS A REAL ONE. The player lands a real blow with `ApplyHit`, which
 // is what records the victim's last blow, and `NoteDeath` then names the player
 // as the killer from that record. Nothing here writes a death notice by hand,
-// so a build where killer attribution broke would fail these rather than pass
-// them.
+// so a build where killer attribution broke would fail the tests that use it
+// rather than pass them.
+//
+// THE NAME IS OLDER THAN ITS USE: it held the tests of a clause of Nothing Moves
+// You that the owner's Ravager tree edit of 2026-12-21 removed.
 // ---------------------------------------------------------------------------
 
 namespace CataclysmApplierDeathTest
 {
 	using namespace CataclysmFourRowTest;
 
-	/** The node, and the stun it is asked to end. */
-	const TCHAR* const Node = TEXT("Ravager_keystone_a_kB");
-
-	/** A stun long enough that it would plainly still be running. */
-	constexpr float TenSeconds = 10.0f;
-
 	/** One whole swing, as a share of the attacker's weapon damage. */
 	constexpr float FullSwing = 100.0f;
 
-	/** A hostile body that can stun and can be killed. */
+	/** A hostile body that can be killed. */
 	static ACataclysmEnemyCharacter* SpawnEnemy(UWorld* World,
 											    const FVector& Where)
 	{
@@ -13149,18 +13073,6 @@ namespace CataclysmApplierDeathTest
 			Made->SetAttackDamage(0.0f);
 		}
 		return Made;
-	}
-
-	/** Spend the node's point, or take it back again. */
-	static void Hold(FRealCharacter& Player, bool bHeld)
-	{
-		FCataclysmPassiveAllocation Allocation;
-		if (bHeld)
-		{
-			Allocation.Add(FName(Node), 1);
-		}
-		Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
-		Player.Equipment->RefreshAttributes(Player.AbilitySystem);
 	}
 
 	/**
@@ -13303,276 +13215,6 @@ bool FCataclysmPassivePointOfNoReturnOnARealCharacterTest::RunTest(const FString
 								  /*Gain=*/Maximum * 5.0f, FGameplayTagContainer());
 	TestEqual(TEXT("and the same healing then fills the pool"),
 			  Player.AbilitySystem->GetNumericAttribute(Health), Maximum, 0.05f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveEndOnApplierDeathFlagTest,
-	"Cataclysm.Passives.NothingMovesYouGrantsTheEndOnApplierDeathFlagOnARealRavager",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The row reaches a real character, read out of the built ASSET.
- *
- * NOTHING MOVES YOU NOW HAS TWO ROWS, one per clause, and this asserts both are
- * there rather than only the one it is about. A build that dropped the first
- * would leave the node half working with this test still green.
- */
-bool FCataclysmPassiveEndOnApplierDeathFlagTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmApplierDeathTest;
-	using Combat = UCataclysmCombatAttributeSet;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager with an effect table"),
-				  Player.IsComplete()))
-	{
-		AddError(TEXT("If the effect table is what is missing, run  python "
-					  "tools/run_editor_python.py "
-					  "tools/generate_datatable_assets.py"));
-		return false;
-	}
-
-	const TArray<const FCataclysmPassiveEffectRow*> Effects =
-		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, FName(Node));
-	// FOUR SINCE THE RAVAGER TREE REWORK OF 2026-11-24: the two clauses this
-	// test is about, unconditioned, and the third sentence's two under 50 or
-	// more Fervour. The two clauses are the unconditioned rows.
-	if (!TestEqual(TEXT("Nothing Moves You grants four rows"), Effects.Num(), 4))
-	{
-		return false;
-	}
-	TSet<FString> Stats;
-	int32 Conditioned = 0;
-	for (const FCataclysmPassiveEffectRow* Row : Effects)
-	{
-		TestEqual(TEXT("each stated flat"), Row->ValueKind,
-				  FString(TEXT("flat")));
-		if (Row->Condition.IsEmpty())
-		{
-			Stats.Add(Row->Stat);
-		}
-		else
-		{
-			++Conditioned;
-			TestEqual(TEXT("the third sentence's rows ask for 50 or more Fervour"), Row->Condition,
-					  FString(TEXT("class_resource_points_at_least")));
-		}
-	}
-	TestEqual(TEXT("two clauses carry no condition"), Stats.Num(), 2);
-	TestEqual(TEXT("and two rows are the third sentence's"), Conditioned, 2);
-	TestTrue(TEXT("one is the resistance that halves an effect's length"),
-			 Stats.Contains(
-				 FString(UCataclysmSkillEffects::CrowdControlResistanceStat)));
-	TestTrue(TEXT("and one ends an effect when its applier dies"),
-			 Stats.Contains(FString(
-				 ACataclysmPlayerCharacter::
-					 CrowdControlEndsWhenItsApplierDiesStat)));
-
-	const FGameplayAttribute Flag =
-		Combat::GetCrowdControlEndsWhenItsApplierDiesAttribute();
-	Hold(Player, false);
-	TestEqual(TEXT("an unspent Ravager's stuns outlive whoever applied them"),
-			  Player.AbilitySystem->GetNumericAttribute(Flag), 0.0f, 0.001f);
-
-	Hold(Player, true);
-	TestEqual(TEXT("taking Nothing Moves You turns the flag on"),
-			  Player.AbilitySystem->GetNumericAttribute(Flag), 1.0f, 0.001f);
-
-	Hold(Player, false);
-	TestEqual(TEXT("and giving the point back turns it off"),
-			  Player.AbilitySystem->GetNumericAttribute(Flag), 0.0f, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveEndsAStunOnItsAppliersDeathTest,
-	"Cataclysm.Passives.NothingMovesYouEndsAStunWhenYouKillTheEnemyThatAppliedIt",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The clause itself, end to end through a real death.
- *
- * THE STUN IS ASSERTED RUNNING FIRST. Without that opening reading this test
- * would pass against a build where the stun never landed at all, which is the
- * failure it is least able to notice otherwise.
- */
-bool FCataclysmPassiveEndsAStunOnItsAppliersDeathTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmApplierDeathTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager with an effect table"),
-				  Player.IsComplete()))
-	{
-		return false;
-	}
-	Hold(Player, true);
-
-	ACataclysmEnemyCharacter* Stunner =
-		SpawnEnemy(World, FVector(300.0f, 0.0f, 0.0f));
-	if (!TestNotNull(TEXT("an enemy to do the stunning"), Stunner))
-	{
-		return false;
-	}
-
-	UCataclysmSkillEffects::ApplyStun(Stunner, Player.Character, TenSeconds,
-									  /*DamageDealt=*/0.0f,
-									  /*bStunIsDesigned=*/true);
-	if (!TestTrue(TEXT("the enemy's stun landed, which every reading below is "
-					   "about"),
-				  UCataclysmSkillEffects::IsStunned(Player.Character)))
-	{
-		return false;
-	}
-
-	KilledByThePlayer(Player, Stunner);
-
-	TestFalse(TEXT("killing the enemy that applied it ends the stun outright"),
-			  UCataclysmSkillEffects::IsStunned(Player.Character));
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveAStunSurvivesAnotherKillTest,
-	"Cataclysm.Passives.AStunSurvivesWhenYouKillSomeOtherEnemy",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The applier and not just anybody, which is the whole rule.
- *
- * WITHOUT THIS THE CHANGE LOOKS CORRECT WHILE ENDING STUNS FROM ENEMIES THE
- * PLAYER NEVER TOUCHED. The test above passes just as well against a build that
- * removed every stun on any kill; only this one separates them.
- */
-bool FCataclysmPassiveAStunSurvivesAnotherKillTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmApplierDeathTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager with an effect table"),
-				  Player.IsComplete()))
-	{
-		return false;
-	}
-	Hold(Player, true);
-
-	ACataclysmEnemyCharacter* Stunner =
-		SpawnEnemy(World, FVector(300.0f, 0.0f, 0.0f));
-	ACataclysmEnemyCharacter* Bystander =
-		SpawnEnemy(World, FVector(0.0f, 300.0f, 0.0f));
-	if (!TestNotNull(TEXT("an enemy to do the stunning"), Stunner)
-		|| !TestNotNull(TEXT("and another to kill instead"), Bystander))
-	{
-		return false;
-	}
-
-	UCataclysmSkillEffects::ApplyStun(Stunner, Player.Character, TenSeconds,
-									  /*DamageDealt=*/0.0f,
-									  /*bStunIsDesigned=*/true);
-	if (!TestTrue(TEXT("the stun landed"),
-				  UCataclysmSkillEffects::IsStunned(Player.Character)))
-	{
-		return false;
-	}
-
-	// THE ONE KILLED IS NOT THE ONE THAT STUNNED.
-	KilledByThePlayer(Player, Bystander);
-
-	TestTrue(TEXT("killing some other enemy leaves the stun running"),
-			 UCataclysmSkillEffects::IsStunned(Player.Character));
-
-	// AND KILLING THE RIGHT ONE STILL ENDS IT, so this test cannot pass because
-	// the rule never fires at all.
-	KilledByThePlayer(Player, Stunner);
-	TestFalse(TEXT("and killing the one that did stun ends it"),
-			  UCataclysmSkillEffects::IsStunned(Player.Character));
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveNoNodeNoEndingTest,
-	"Cataclysm.Passives.WithoutNothingMovesYouAKillEndsNoStun",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The node and not a rule everybody has.
- *
- * Being stunned until the stun runs out is what happens to every character in
- * the game. A test that only checked the half WITH the node would pass against
- * a build where killing anything ended every stun for everyone.
- */
-bool FCataclysmPassiveNoNodeNoEndingTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmApplierDeathTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager with an effect table"),
-				  Player.IsComplete()))
-	{
-		return false;
-	}
-
-	// NO POINT SPENT.
-	Hold(Player, false);
-
-	ACataclysmEnemyCharacter* Stunner =
-		SpawnEnemy(World, FVector(300.0f, 0.0f, 0.0f));
-	if (!TestNotNull(TEXT("an enemy to do the stunning"), Stunner))
-	{
-		return false;
-	}
-
-	UCataclysmSkillEffects::ApplyStun(Stunner, Player.Character, TenSeconds,
-									  /*DamageDealt=*/0.0f,
-									  /*bStunIsDesigned=*/true);
-	if (!TestTrue(TEXT("the stun landed"),
-				  UCataclysmSkillEffects::IsStunned(Player.Character)))
-	{
-		return false;
-	}
-
-	KilledByThePlayer(Player, Stunner);
-
-	TestTrue(TEXT("without the node the stun outlives the enemy that applied "
-				  "it, as it does for every character"),
-			 UCataclysmSkillEffects::IsStunned(Player.Character));
 	return true;
 }
 
@@ -14680,10 +14322,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoGroundGivenWidensTheRadiusTest,
  * 2026-11-24.
  *
  * "Your Fervour does not decay." Until then it widened the no-decay radius from
- * 4 metres to 8, which this test measured. Its row is now
+ * 4 metres to 8, which this test measured. Its row then became
  * `fervour_decay_per_second` in the `removed` bucket, which takes the starting
  * node's 5 a second to nothing whatever else reaches it; the enchantment of the
  * same sentence is the precedent.
+ *
+ * THREE ROWS SINCE THE OWNER'S RAVAGER TREE EDIT OF 2026-12-21, one for each rate
+ * at which Fervour decays, because a character of another class may take this
+ * node: the Ravager's, named above, `fervour_kill_decay_per_second` (the Shadow's
+ * and the Death classes') and `fervour_decay_out_of_combat_per_second` (the
+ * Bulwark's and the Berserker's). This test measures the Ravager's.
+ * `Cataclysm.RavagerTreeEdit.NoGroundGivenAndNowhereToRunStopTheDecayOfEveryClass`
+ * measures all three.
  *
  * NO ENEMY AND A LONG TIME, the starting node's worst case: without the
  * keystone the bar drains once the grace lapses, with it nothing drains.
@@ -14710,13 +14360,22 @@ bool FCataclysmNoGroundGivenWidensTheRadiusTest::RunTest(const FString&)
 
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, FName(NoGroundGiven));
-	if (!TestEqual(TEXT("No Ground Given carries one row"), Effects.Num(), 1))
+	if (!TestEqual(TEXT("No Ground Given carries three rows"), Effects.Num(), 3))
 	{
 		return false;
 	}
-	TestEqual(TEXT("on the decay rate"), Effects[0]->Stat,
-			  FString(UCataclysmFervour::DecayPerSecondStat));
-	TestEqual(TEXT("which it removes"), Effects[0]->ValueKind, FString(TEXT("removed")));
+	TSet<FString> Removed;
+	for (const FCataclysmPassiveEffectRow* Each : Effects)
+	{
+		TestEqual(*FString::Printf(TEXT("its row on %s removes it"), *Each->Stat), Each->ValueKind,
+				  FString(TEXT("removed")));
+		Removed.Add(Each->Stat);
+	}
+	TestTrue(TEXT("one is on the Ravager's decay rate"), Removed.Contains(FString(UCataclysmFervour::DecayPerSecondStat)));
+	TestTrue(TEXT("one is on the decay rate after a kill"),
+			 Removed.Contains(FString(UCataclysmFervour::KillDecayPerSecondStat)));
+	TestTrue(TEXT("and one is on the decay rate out of combat"),
+			 Removed.Contains(FString(FCataclysmWarFervour::OutOfCombatDecayPerSecondStat)));
 
 	// WITHOUT THE KEYSTONE: nobody near, so the bar drains once the grace lapses.
 	Hold(Player, {{FName(StartingNode), 1}});
@@ -18349,9 +18008,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveOverreachOnARealCharacterTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ravager_keystone_b_kC` Overreach, from its row, on a real Ravager.
+ * `Ravager_keystone_b_kC` Overreach, from its first row, on a real Ravager.
  *
- * "Your melee attacks reach 2 metres further than the skill states."
+ * "Your melee attacks reach 2 metres further and pull each enemy they hit to
+ * within 2 metres of you." The pull, its second row since 2026-12-21, is
+ * measured by `Cataclysm.RavagerTreeEdit.`.
  *
  * THE REAL BASIC ATTACK OF A REAL SWORD, equipped on the character's own weapon
  * slots, whose reach comes from the item base table. Read from the row and
@@ -18391,7 +18052,7 @@ bool FCataclysmPassiveOverreachOnARealCharacterTest::RunTest(const FString&)
 	const FName Node(TEXT("Ravager_keystone_b_kC"));
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node);
-	if (!TestEqual(TEXT("Overreach carries one row"), Effects.Num(), 1))
+	if (!TestEqual(TEXT("Overreach carries two rows, the reach first"), Effects.Num(), 2))
 	{
 		AddError(TEXT("The node's row is missing from the data, so it grants "
 					  "nothing in play. Author it in the Passive Effects sheet "
@@ -21609,7 +21270,7 @@ bool FCataclysmDemonicRowsSharedRuinTest::RunTest(const FString&)
 // The clauses a real-row test left out. Issue #1755, its fifth batch.
 //
 // EACH NODE BELOW ALREADY HAS A TEST THROUGH ITS REAL ROW, AND EACH OF THOSE
-// SHOWS PART OF ITS SENTENCE. Unstoppable's shows the stun half and not the
+// SHOWS PART OF ITS SENTENCE. Unstoppable's shows the immunity and not the
 // slow; Never Lets Go's reads the Cripple chance off the attribute and never
 // lands a blow; Rekindled's shows a minion kept and not "no more than once every
 // N seconds" (Press-Ganged's was here too, until the owner's Ritualist tree edit
@@ -21667,8 +21328,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmUnstoppableSlowClauseTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ravager_keystone_spine_003` Unstoppable: "You cannot be ... slowed ... while an
- * enemy is within 4 metres of you." The slow is a real one worn on a helm,
+ * `Ravager_keystone_spine_003` Unstoppable: "While an enemy is within 4 metres of
+ * you, nothing lowers your Movement Speed". The slow is a real one worn on a helm,
  * "You are permanently slowed by 10%-20%" at a roll of 1, so 20% less. Read off
  * the movement component, which is what the character walks at.
  */
@@ -23417,14 +23078,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonicRowsGroundDownTest,
 	"Cataclysm.DemonicRows.GroundDownReachesARealRavagerFromItsRows",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** `Ravager_capstone_100` option 1, Ground Down: "Enemies within 4 metres of
- *  you have 15% reduced Movement Speed and 15% reduced Attack Speed." */
+/** `Ravager_capstone_100` option 1, Ground Down: "Each second an enemy stays
+ *  within 4 metres of you, it moves and attacks 3% slower, up to 30%." */
 bool FCataclysmDemonicRowsGroundDownTest::RunTest(const FString&)
 {
 	return CataclysmDemonicRowsTest::WearsTheRows(
 		*this, TEXT("Ravager"), FName(TEXT("Ravager_capstone_100")), 1,
 		{{UCataclysmDebuffs::GroundDownMetresStat, 4.0f},
-		 {UCataclysmDebuffs::GroundDownPercentStat, 15.0f}});
+		 {UCataclysmDebuffs::GroundDownPercentPerSecondStat, 3.0f},
+		 {UCataclysmDebuffs::GroundDownMostPercentStat, 30.0f}});
 }
 
 // ---------------------------------------------------------------------------
@@ -23973,22 +23635,21 @@ bool FCataclysmDemonicRowsSharedBloodTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------
-// Five Ravager rows that ask how many enemies stand within 4 metres, each
-// shown through its real row. Issue #1755.
+// Ravager rows that ask how many enemies stand within 4 metres, each shown
+// through its real row. Issue #1755.
 //
-// EACH OF THESE HAD A ROW AND NO TEST OF WHAT IT DOES. Weight of the Axe,
-// Onset, Unbreaking, In Among Them and Wade In were authored by rows whose
-// condition or scale counts enemies in reach, and the counting was tested only
-// with other nodes' rows or with the stat given by hand. A row with the wrong
-// condition value, the wrong reach or the wrong bucket passed everything.
+// EACH OF THESE HAD A ROW AND NO TEST OF WHAT IT DOES. They were authored by
+// rows whose condition or scale counts enemies in reach, and the counting was
+// tested only with other nodes' rows or with the stat given by hand. A row with
+// the wrong condition value, the wrong reach or the wrong bucket passed
+// everything. Unbreaking, In Among Them and Wade In stood here too until
+// 2026-12-21, when the owner's Ravager tree edit gave each a new sentence:
+// `Cataclysm.RavagerTreeEdit.` measures those.
 //
 // A BODY IS PLACED RATHER THAN A COUNT STATED, for the reason the Unstoppable
 // test gives: the game measures who is near, and a test that supplies the
-// count proves nothing about the measuring. Each reading goes through the
-// function a blow calls: `AttackDamageIncreasesForSkill` and
-// `AttackDamageMoreForSkill` for the attacker, `StatForSkill` for
-// `damage_taken` and `armor` as `DefenderStat` asks for them, and
-// `StatAppliedTo` for spell damage, which a Ravager holds none of by default.
+// count proves nothing about the measuring. The reading goes through the
+// function a blow calls, `AttackDamageIncreasesForSkill`.
 // ---------------------------------------------------------------------------
 
 namespace CataclysmReachRowTest
@@ -24181,267 +23842,6 @@ bool FCataclysmPassiveOnsetOnARealCharacterTest::RunTest(const FString&)
 			  0.001f);
 	TestEqual(TEXT("**a later hit on the same enemy ignores none**"), IgnoredWhen(true, true), 0.0f, 0.001f);
 	TestEqual(TEXT("and a lookup with no target in hand ignores none"), IgnoredWhen(false, false), 0.0f, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveUnbreakingOnARealCharacterTest,
-	"Cataclysm.ReachRows.UnbreakingCutsTheDamageARealRavagerTakesOnlyWithThreeEnemiesNear",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * `Ravager_keystone_a_kA` Unbreaking: "You take 15% less damage while three or
- * more enemies are within 4 metres of you."
- *
- * TWO NEAR IS THE CONTROL THAT MATTERS. A row asking for one enemy instead of
- * three passes a test that only places three. `damage_taken` is read as
- * `DefenderStat` reads it for every hit, from the attribute's own figure.
- */
-bool FCataclysmPassiveUnbreakingOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmReachRowTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!Ready(*this, Player))
-	{
-		return false;
-	}
-
-	const FName Node(TEXT("Ravager_keystone_a_kA"));
-	FCataclysmPassiveAllocation Allocation;
-	Allocation.Add(Node, 1);
-	Take(Player, Allocation);
-
-	const auto Taken = [&Player]()
-	{
-		return Player.AbilitySystem->StatForSkill(
-			FName(UCataclysmDamageCalculation::DamageTakenStat),
-			FGameplayTagContainer(),
-			Player.AbilitySystem->GetNumericAttribute(
-				UCataclysmCombatAttributeSet::GetDamageTakenAttribute()));
-	};
-
-	const float Alone = Taken();
-	if (!TestTrue(TEXT("damage taken reads a figure to cut"), Alone > 0.0f))
-	{
-		return false;
-	}
-
-	SpawnHostile(World, NearSpot(Player, 0));
-	SpawnHostile(World, NearSpot(Player, 1));
-	TestEqual(TEXT("two enemies near are not three, so nothing is cut"),
-			  Taken(), Alone, 0.001f);
-
-	if (!TestNotNull(TEXT("a third enemy two metres off"),
-					 SpawnHostile(World, NearSpot(Player, 2))))
-	{
-		return false;
-	}
-	TestEqual(TEXT("with three near, a Ravager takes 15% less"),
-			  Taken(), Alone * 0.85f, 0.001f);
-
-	Take(Player, FCataclysmPassiveAllocation());
-	TestEqual(TEXT("and with the point given back, three near cut nothing"),
-			  Taken(), Alone, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveInAmongThemOnARealCharacterTest,
-	"Cataclysm.ReachRows.InAmongThemMultipliesARealRavagersDamageForEachEnemyNear",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * `Ravager_keystone_d_kB` In Among Them: "You deal 2% more damage for each
- * enemy within 4 metres of you." Two rows, attack damage and spell damage,
- * each "more", scaled by the enemies in reach.
- *
- * MORE, NOT INCREASED: each reading is a MULTIPLIER, and one enemy against
- * three shows it counts bodies rather than asking for one.
- */
-bool FCataclysmPassiveInAmongThemOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmReachRowTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!Ready(*this, Player))
-	{
-		return false;
-	}
-
-	const FName Node(TEXT("Ravager_keystone_d_kB"));
-	FCataclysmPassiveAllocation Allocation;
-	Allocation.Add(Node, 1);
-	Take(Player, Allocation);
-
-	const auto AttackMore = [&Player]()
-	{
-		return Player.AbilitySystem->AttackDamageMoreForSkill(FGameplayTagContainer());
-	};
-	// SPELL DAMAGE AS A MULTIPLIER, THROUGH A READ THAT COUNTS ENEMIES IN REACH.
-	// `StatAppliedTo` never counts them, so every per-enemy-in-reach row reads
-	// zero there; a skill's spell damage goes through `StatForSkill`, which does.
-	// `MultiplierForStatAgainst` builds the same state and returns the increases
-	// and the "more" product, so the ratio holds whatever base is recorded.
-	const auto Spell = [&Player]()
-	{
-		return Player.AbilitySystem->MultiplierForStatAgainst(
-			FName(TEXT("spell_damage")), FGameplayTagContainer(), nullptr);
-	};
-
-	const float AttackAlone = AttackMore();
-	const float SpellAlone = Spell();
-	if (!TestTrue(TEXT("readings to compare"), AttackAlone > 0.0f && SpellAlone > 0.0f))
-	{
-		return false;
-	}
-
-	if (!TestNotNull(TEXT("one enemy two metres off"),
-					 SpawnHostile(World, NearSpot(Player, 0))))
-	{
-		return false;
-	}
-	TestEqual(TEXT("one enemy near: attack damage is 2% more"),
-			  AttackMore() / AttackAlone, 1.02f, 0.0001f);
-	TestEqual(TEXT("and spell damage is 2% more"), Spell() / SpellAlone, 1.02f,
-			  0.0001f);
-
-	SpawnHostile(World, NearSpot(Player, 1));
-	SpawnHostile(World, NearSpot(Player, 2));
-	SpawnHostile(World, FarSpot(Player));
-	TestEqual(TEXT("three near and one ten metres off: 6% more, the far one not "
-				   "counted"),
-			  AttackMore() / AttackAlone, 1.06f, 0.0001f);
-	TestEqual(TEXT("and spell damage 6% more too"), Spell() / SpellAlone, 1.06f,
-			  0.0001f);
-
-	Take(Player, FCataclysmPassiveAllocation());
-	TestEqual(TEXT("with the point given back, the enemies near add nothing"),
-			  AttackMore() / AttackAlone, 1.0f, 0.0001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveWadeInOnARealCharacterTest,
-	"Cataclysm.ReachRows.WadeInGrantsARealRavagerArmourAndAttackDamageForEachEnemyNear",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * `Ravager_capstone_25` option 1, Wade In: "Each enemy within 4 metres of you
- * grants 3% increased Armor and 2% more Attack Damage." "3% increased Attack
- * Damage" until the Ravager tree rework of 2026-11-24, which moved the vows'
- * damage clauses to "more".
- *
- * THE TREE IS FILLED TO THE CAPSTONE'S THRESHOLD, and whatever those 25 points
- * grant is on both sides of every comparison: each reading here is the option
- * CHOSEN against the same points with NO option chosen, at the same enemies.
- * That leaves only the option's rows, even where a filled node also counts
- * enemies near.
- */
-bool FCataclysmPassiveWadeInOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmReachRowTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!Ready(*this, Player))
-	{
-		return false;
-	}
-	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
-	if (!TestNotNull(TEXT("the node table loads"), NodeTable))
-	{
-		return false;
-	}
-
-	const FName Capstone(TEXT("Ravager_capstone_25"));
-	FCataclysmPassiveAllocation Unchosen;
-	int32 Filled = 0;
-	const int32 Threshold = CataclysmDemonicRowsTest::FillClassTreeToOpen(
-		NodeTable, TEXT("Ravager"), Capstone, Unchosen, Filled);
-	if (!TestTrue(TEXT("the capstone states a threshold"), Threshold > 0)
-		|| !TestEqual(TEXT("and the tree holds it"), Filled, Threshold))
-	{
-		return false;
-	}
-	Unchosen.Add(Capstone, 1);
-	FCataclysmPassiveAllocation Chosen = Unchosen;
-	Chosen.SetChosenOption(Capstone, 1);
-
-	// ARMOUR AS A HIT READS IT: `UCataclysmDamageCalculation` asks
-	// `StatForSkill` for "armor" with the attribute as its fallback, and that read
-	// counts enemies in reach. `StatAppliedTo`, which this test used first, never
-	// counts them, so the row read zero there.
-	const auto Armour = [&Player]()
-	{
-		return Player.AbilitySystem->StatForSkill(
-			FName(TEXT("armor")), FGameplayTagContainer(),
-			Player.AbilitySystem->GetNumericAttribute(
-				UCataclysmCombatAttributeSet::GetArmorAttribute()));
-	};
-
-	// WHAT OPTION 1 ADDS, AS THINGS STAND: to attack damage as a multiplier, the
-	// "more" its row has carried since the Ravager tree rework of 2026-11-24, and
-	// to armour as a hit reads it.
-	const auto AttackMore = [&Player]()
-	{
-		return Player.AbilitySystem->AttackDamageMoreForSkill(FGameplayTagContainer());
-	};
-	const auto OptionAdds = [&]()
-	{
-		Take(Player, Unchosen);
-		const float AttackWithout = AttackMore();
-		const float ArmourWithout = Armour();
-		Take(Player, Chosen);
-		return TPair<float, float>(AttackWithout > 0.0f ? AttackMore() / AttackWithout : -1.0f,
-								   Armour() - ArmourWithout);
-	};
-
-	const TPair<float, float> None = OptionAdds();
-	TestEqual(TEXT("with nothing near, Wade In multiplies attack damage by nothing"),
-			  None.Key, 1.0f, 0.0001f);
-	TestEqual(TEXT("and adds no armour"), None.Value, 0.0f, 0.001f);
-
-	SpawnHostile(World, FarSpot(Player));
-	if (!TestNotNull(TEXT("one enemy two metres off"),
-					 SpawnHostile(World, NearSpot(Player, 0))))
-	{
-		return false;
-	}
-	const TPair<float, float> One = OptionAdds();
-	TestEqual(TEXT("one near, and one ten metres off: 2% more attack damage"),
-			  One.Key, 1.02f, 0.0001f);
-	if (!TestTrue(TEXT("and some armour"), One.Value > 0.0f))
-	{
-		return false;
-	}
-
-	SpawnHostile(World, NearSpot(Player, 1));
-	const TPair<float, float> Two = OptionAdds();
-	TestEqual(TEXT("two near: 4% more attack damage, 2% for each"),
-			  Two.Key, 1.04f, 0.0001f);
-	TestEqual(TEXT("and twice the armour one enemy gave, since each grants 3%"),
-			  Two.Value, 2.0f * One.Value, 0.001f);
 	return true;
 }
 

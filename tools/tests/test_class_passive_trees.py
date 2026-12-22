@@ -107,8 +107,12 @@ GDD = DOCS / "Cataclysm_GDD_v2.md"
 #: Necromancer and the Shadow, which the project owner approved that day. "Soul
 #: Collector" is the first class name holding a space; its file is
 #: `Soul_Collector_Class_Tree_Final.json`, which `tree_path` spells.
+#:
+#: THE SINGULARITY JOINED ON 2026-12-21, the first Void class with a tree,
+#: approved by the project owner that day.
 CLASS_TREES = ("Berserker", "Bulwark", "Saboteur", "Masochist", "Ravager",
-               "Ritualist", "Soul Collector", "Necromancer", "Shadow")
+               "Ritualist", "Soul Collector", "Necromancer", "Shadow",
+               "Singularity")
 
 #: The tree issue #63 added, and the one the Phase 1 vertical slice needs.
 DEMONIC_TREE = "Masochist"
@@ -312,13 +316,21 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # NODES_RELYING_ON_THE_WIDENED_RULE rise by one.
 # 106 SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21): Unstoppable's "Attacks counted this way do not add more", the
 # word as ordinary English, so only this count rises.
-STRINGS_CONTAINING_THE_WORD = 106
+# 105 SINCE THE OWNER'S RAVAGER TREE EDIT (2026-12-21): Wade In's "2% more Attack Damage" and In Among Them's "2% more
+# damage" are gone with their sentences, and Shoulder Through's says "no more than once a second", ordinary English.
+# 119 SINCE THE SINGULARITY'S TREE (the same day): 14 of its strings hold the word. Five are magnitudes: the keystones
+# Collapsing Star, Heavy Centre and Dense Matter, and the options Binary and Fixed Star. The other nine are ordinary
+# English, such as "three or more enemies" and "more than 6 metres from you".
+STRINGS_CONTAINING_THE_WORD = 119
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 # 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
 # 54 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): Titan's Blood's "10% more Maximum HP", as
 # STRINGS_CONTAINING_THE_WORD says.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 54
+# 51 SINCE THE OWNER'S RAVAGER TREE EDIT (2026-12-21): Wade In's and In Among Them's, as that line says, and Unbreaking's
+# "15% less damage", whose new sentence still says "three or more enemies".
+# 56 SINCE THE SINGULARITY'S TREE (the same day): its five, as STRINGS_CONTAINING_THE_WORD says.
+STRINGS_USING_IT_AS_A_MAGNITUDE = 56
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.
@@ -404,7 +416,10 @@ BOTH_MAGNITUDE_WORDS = re.compile(
 # 25 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): the Bulwark's Second Oath, for its option Titan's Blood, "you
 # have 10% more Maximum HP, up to 50% more" for every 10 seconds in combat. A separate multiplier: the approved sentence
 # says "more", and its row is a More of 10 on maximum health a step.
-NODES_RELYING_ON_THE_WIDENED_RULE = 25
+# 27 SINCE THE SINGULARITY'S TREE (2026-12-21): two of its choices, by the sentences the owner approved. The Second
+# Collapse, for Binary's two strikes of "35% less damage" each, and The Third Collapse, for Fixed Star's "30% more
+# damage from you".
+NODES_RELYING_ON_THE_WIDENED_RULE = 27
 
 
 def tree_path(tree_name: str) -> pathlib.Path:
@@ -1174,6 +1189,29 @@ def test_no_death_vow_promises_a_stat_this_game_does_not_have():
             for text in texts:
                 assert "cast speed" not in text.lower(), (
                     f"{tree_name}/{body['name']} promises cast speed: {text!r}")
+
+
+# ---------------------------------------------------------------------------
+# The first Void tree, added 2026-12-21
+# ---------------------------------------------------------------------------
+
+def test_the_first_void_tree_exists_under_its_class_name():
+    """The Void's other two classes have no tree yet, so a Void character's points go here or nowhere."""
+    assert load("Singularity")["metadata"]["name"] == "Singularity Class Tree"
+
+
+def test_the_singularitys_generator_says_what_fills_it_and_what_empties_it():
+    """Both ways it fills and its one way it empties, as `test_the_new_generators_say_both_how_they_fill_and_what_
+    they_empty` asks of the Ravager. The same figures stand in the design document's generator table, so both are
+    read here: a change to one alone fails."""
+    text = [n["data"]["description"] for n in load("Singularity")["nodes"] if n["data"]["name"] == "Fervour"][0]
+    assert "generates 2 Fervour, at most once a second for each enemy" in text, text
+    assert "Your hits on a Boss generate 1 each" in text, text
+    assert "decays at 5 per second after 4 seconds without either" in text, text
+
+    document = " ".join(GDD.read_text(encoding="utf-8").split())
+    assert ("| Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each "
+            "of its hits on a Boss | Fervour decays at 5 per second after 4 seconds without either |") in document
 
 
 def test_the_ritualist_tree_grows_the_army_by_growing_the_pool():

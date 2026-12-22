@@ -1555,7 +1555,7 @@ def test_the_two_trap_actions_of_traps_layer_five_set_off_a_recorded_trap_whole_
     assert re.search(r'Event == FName\(TEXT\("afflicted_death"\)\)\)\s*\{\s*'
                      r"QueueAfflictedDeath\(Event, EventTags, EventAmount, EventTarget\);", engine)
     assert 'Event == FName(TEXT("trap_triggered")))' not in engine
-    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*"
+    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*DrainQueuedEnemiesMoved\(\);\s*"
                      r"DrainQueuedSkillTrapSetOffs\(\);\s*\};", engine)
     assert re.search(r"Trap->TriggerSkillTrap\(Trap->SkillTrapEnemyForAForcedTrigger\(\), "
                      r"Next\.bEvenForADeadPlayer\);", engine)
@@ -1585,7 +1585,7 @@ def test_a_gadgets_shot_at_a_traps_enemy_is_recorded_and_fired_at_depth_nought_a
     assert re.search(r"Action\.bGadgetFiresAtTrapEnemy = Effect->Action\.Equals\(\s*"
                      r"UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction,", item)
     engine = code_without_comments(SOURCE)
-    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*"
+    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*DrainQueuedEnemiesMoved\(\);\s*"
                      r"DrainQueuedSkillTrapSetOffs\(\);\s*\};", engine)
     assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedGadgetShotsAtTrapEnemies\(\);\s*\};\s*"
                      r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);", engine)

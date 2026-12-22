@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmRemains.h"
 #include "AbilitySystem/CataclysmSiphon.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmWadeIn.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -1131,6 +1132,9 @@ void ACataclysmHUD::DrawSkillBar()
 			  // AND THE SIPHON, for a character holding it: how many enemies are in it and its radius. The Death
 			  // trees' slice C2 (2026-11-25); every system has a basic interface.
 			  FCataclysmSiphon::DisplayLine(Cataclysm),
+			  // AND WADE IN: how many enemies are near and what each takes a second. The owner's Ravager tree edit,
+			  // 2026-12-21.
+			  FCataclysmWadeIn::DisplayLine(Cataclysm),
 			  // AND THE ENEMY MODIFIERS WORN, each with its seconds left. Wearer of the Dead, the Death trees' slice C4d3
 			  // (2026-11-25), as ruled (W6).
 			  UCataclysmFervour::WornModifiersLine(Cataclysm)})

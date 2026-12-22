@@ -37,6 +37,8 @@
 #include "AbilitySystem/CataclysmTauntAura.h"
 // For Chronomancer's Time-Lock's temporal rift, which appears by itself. Ruled 2026-10-19.
 #include "AbilitySystem/CataclysmTimeLockRift.h"
+// WADE IN, which this file's step runs. The owner's Ravager tree edit, 2026-12-21.
+#include "AbilitySystem/CataclysmWadeIn.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmTimerSpread.h"
@@ -325,6 +327,10 @@ void ACataclysmCharacterBase::RegenerationStep()
 		// those starting nodes, and its return value is dropped as every call above it is.
 		UCataclysmFervour::KillDecayStep(UCataclysmTargeting::AbilitySystemOf(this), UCataclysmRegeneration::StepSeconds);
 
+		// AND THE SINGULARITY'S, 2026-12-21: 5 a second once 4 seconds have passed without a move of an enemy or a hit on a
+		// Boss. A rule of its own beside the two above, and nought for every character without that class's starting node.
+		UCataclysmFervour::MoveDecayStep(UCataclysmTargeting::AbilitySystemOf(this), UCataclysmRegeneration::StepSeconds);
+
 		// AND THE SHARES OF EARLIER SPENDS THAT CINDERS KEPT RETURNS, once due (the Death trees' slice C3c, 2026-11-25).
 		// Nothing for a character with none waiting. Its return value is dropped as every call above it is.
 		if (UCataclysmAbilitySystemComponent* Returning =
@@ -342,6 +348,10 @@ void ACataclysmCharacterBase::RegenerationStep()
 		// carries, and once a second what each second pays. Nothing for a character without the keystone, whose
 		// record is cleared. Its return value is dropped as every call above it is.
 		FCataclysmSiphon::Step(this, UCataclysmRegeneration::StepSeconds);
+
+		// AND WADE IN, once a second damage over time to every enemy near (the owner's Ravager tree edit, 2026-12-21).
+		// Nothing for a character without the option. Its return value is dropped as every call above it is.
+		FCataclysmWadeIn::Step(this, UCataclysmRegeneration::StepSeconds);
 
 		// AND THE WAR CLASSES' DECAY, OUT OF COMBAT RATHER THAN OUT OF CONTACT. Slice C, 2026-11-24: the Bulwark's
 		// "your Fervour decays slowly out of combat" (5 a second, the owner's Q21) and the Berserker's "decays at 10 per

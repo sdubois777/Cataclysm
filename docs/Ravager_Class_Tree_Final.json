@@ -309,7 +309,7 @@
       "data": {
         "kind": "keystone",
         "name": "Unstoppable",
-        "description": "You cannot be stunned, slowed, knocked back or knocked down while an enemy is within 4 metres of you.",
+        "description": "While an enemy is within 4 metres of you, nothing lowers your Movement Speed and no crowd control can be applied to you.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -573,7 +573,7 @@
       "data": {
         "kind": "keystone",
         "name": "Unbreaking",
-        "description": "You take 15% less damage while three or more enemies are within 4 metres of you.",
+        "description": "While three or more enemies are within 4 metres of you, no single hit can take more than a quarter of your maximum health. A Boss's hits are not limited.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -595,7 +595,7 @@
       "data": {
         "kind": "keystone",
         "name": "Nothing Moves You",
-        "description": "Crowd control effects on you last half as long, and one ends entirely when you kill the enemy that applied it. While you have 50 or more Fervour, no crowd control can be applied to you.",
+        "description": "At 50 or more Fervour, nothing lowers your Movement Speed and no crowd control can be applied to you. At any Fervour, when any immunity of yours stops an enemy's crowd control, that enemy is stunned for 1 second, unless it is a Boss.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -903,7 +903,7 @@
       "data": {
         "kind": "keystone",
         "name": "Follow Through",
-        "description": "Killing an enemy with a melee attack immediately repeats that attack at no cost, no more than once every 3 seconds. A minion's kill repeats nothing, having no attack of yours to repeat.",
+        "description": "Killing an enemy with a melee attack immediately repeats that attack at no cost, no more than once every 3 seconds. Kills by a minion, a Movement skill or an attack that holds you in place repeat nothing.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -925,7 +925,7 @@
       "data": {
         "kind": "keystone",
         "name": "Overreach",
-        "description": "Your melee attacks reach 2 metres further than the skill states.",
+        "description": "Your melee attacks reach 2 metres further and pull each enemy they hit to within 2 metres of you. Attacks that already move enemies get only the reach, and Movement skills get neither.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1263,7 +1263,7 @@
         "options": [
           {
             "name": "Wade In",
-            "description": "Each enemy within 4 metres of you grants 2% more Attack Damage and 3% increased Armor."
+            "description": "Every second, each enemy within 4 metres of you takes 5% of your weapon damage for each enemy within 4 metres, up to 50%. This is damage over time, not a hit."
           },
           {
             "name": "Never Lets Go",
@@ -1302,11 +1302,11 @@
         "options": [
           {
             "name": "Rendering Blows",
-            "description": "Every third melee attack against the same enemy removes 20% of its Armor for 6 seconds."
+            "description": "Every third melee hit on the same enemy removes 20% of its Armor for 6 seconds."
           },
           {
             "name": "Nothing Wasted",
-            "description": "Damage your Armor and Damage Reduction remove is added to your next melee attack, up to 100% of that attack's damage."
+            "description": "Damage your Armor and Damage Reduction remove is added to the first blow of your next melee attack, up to 100% of that blow's damage. That blow uses up all of it, even if the enemy evades."
           },
           {
             "name": "Long Hold",
@@ -1341,7 +1341,7 @@
         "options": [
           {
             "name": "Ground Down",
-            "description": "Enemies within 4 metres of you have 15% reduced Movement Speed and 15% reduced Attack Speed."
+            "description": "Each second an enemy stays within 4 metres of you, it moves and attacks 3% slower, up to 30%. It recovers when it leaves."
           },
           {
             "name": "Thronged",
@@ -1349,7 +1349,7 @@
           },
           {
             "name": "Shoulder Through",
-            "description": "Moving into an enemy pushes it aside and deals your melee damage to it."
+            "description": "Moving into an enemy pushes it aside and deals your melee damage to it, no more than once a second for each enemy. It does nothing while a Movement skill carries you or while you walk to an enemy you clicked."
           }
         ],
         "selectedOption": null,
@@ -1388,7 +1388,7 @@
           },
           {
             "name": "Nothing Stops It",
-            "description": "You cannot be brought below 1 health by a single hit. When a hit would have done so you take no damage for 2 seconds, no more than once every 20 seconds."
+            "description": "A single hit that would kill you leaves you at 1 health instead, and you take no damage for 2 seconds. This happens no more than once every 20 seconds."
           }
         ],
         "selectedOption": null,
@@ -1631,7 +1631,7 @@
       "data": {
         "kind": "keystone",
         "name": "In Among Them",
-        "description": "You deal 2% more damage for each enemy within 4 metres of you.",
+        "description": "Each enemy within 4 metres of you gives your melee basic attack and melee Heavy skills a 4% chance to repeat at once at no cost, up to 40%. A repeat gives no further chance. Heavy skills that hold you in place never repeat.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
