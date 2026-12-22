@@ -638,29 +638,26 @@ def problems_of_the_tree(commit: str) -> list[str]:
     return found
 
 
-def counts_line(registration: Registration, base: str, others: Sequence[Registration]) -> tuple[str, list[str]]:
-    """What the branch adds to the tree it was made from, and what of that is not as registered."""
+def counts_line(registration: Registration, base: str, others: Sequence[Registration]) -> tuple[str, list[str], str]:
+    """What the branch adds to the tree it was made from, what of that is wrong, and what may be: the tests it brings."""
     commit, tag = registration.commit, registration.tag
     if not holds(commit, "HEAD"):
-        return f"{tag}: {commit[:9]}", [f"{tag}: this tree does not hold its commit {commit}"]
+        return f"{tag}: {commit[:9]}", [f"{tag}: this tree does not hold its commit {commit}"], ""
     wrong = []
     names = declared_at(commit)
     for group, count in registration.groups.items():
         if (here := len(unreal_parallel.picked_by(names, [group]))) != count:
             wrong.append(f"{tag}: at its commit {group} picks {here} tests, not {count}")
-    # A BRANCH MADE ON TOP OF ANOTHER ONE does not count that one's tests as its own: the other is given here as well, or it
-    # has landed. A landed branch is one new commit of `base`, which this branch's history does not hold.
-    start, now = (declared_at(git(*asked, base).strip()) for asked in (("merge-base", commit), ("rev-parse",)))
-    before = start | now
-    for other in others:
-        if other.commit != commit and holds(other.commit, commit):
-            before |= declared_at(other.commit)
-    added, removed = names - before, (start & now) - names
-    if len(added) - len(removed) != registration.brought:
-        wrong.append(f"{tag}: it adds {len(added)} tests and removes {len(removed)}, so it brings "
-                     f"{len(added) - len(removed)}, not {registration.brought}")
+    # A BRANCH MADE ON TOP OF ANOTHER ONE does not count that one's tests as its own, nor the tests that one removed: the other
+    # is given here as well, or it has landed. A landed branch is one new commit of `base`, which this branch's history does
+    # not hold.
+    below = [declared_at(git(*asked, base).strip()) for asked in (("merge-base", commit), ("rev-parse",))]
+    below += [declared_at(other.commit) for other in others if other.commit != commit and holds(other.commit, commit)]
+    added, removed = names.difference(*below), frozenset.intersection(*below) - names
+    doubt = "" if (brings := len(added) - len(removed)) == registration.brought else (
+        f"{tag}: it adds {len(added)} tests and removes {len(removed)}, so it brings {brings}, not {registration.brought}")
     line = f"{tag}: {commit[:9]}, {several(registration.brought, 'test')} more"
-    return line + (f"; NO LONGER THERE: {', '.join(sorted(removed))}" if removed else ""), wrong
+    return line + (f"; NO LONGER THERE: {', '.join(sorted(removed))}" if removed else ""), wrong, doubt
 
 
 def problems_of(plan: Plan, declared: Sequence[str]) -> list[str]:
@@ -1224,14 +1221,21 @@ def main(argv: Sequence[str] | None = None, programs: Programs | None = None) ->
     declared = unreal_build.declared_tests()
     wrong = problems_of_the_tree(commit)
     print(f"Commit {commit}, engine {unreal_build.ENGINE_ROOT}")
+    doubts = []
     for one in registrations:
-        line, more = counts_line(one, plan.base, registrations)
+        line, more, doubt = counts_line(one, plan.base, registrations)
         print(f"  {line}")
         wrong += more
+        doubts += [doubt] if doubt else []
+    # THE SUM DECIDES. Whose a test is cannot always be said: a branch may hold an early commit of another one. The sum of all
+    # parts is right only when each was counted once and no merge lost one.
     came = len(declared_at(git("merge-base", "HEAD", plan.base).strip()))
     if (added_up := came + sum(one.brought for one in registrations)) != len(declared):
-        print(f"  NOTE: {plan.base} had {came} tests and the parts bring {added_up - came}, together {added_up}; "
-              f"this tree declares {len(declared)}")
+        wrong += [*doubts, f"{plan.base} had {came} tests and the parts bring {added_up - came}, together {added_up}, but this "
+                  f"tree declares {len(declared)}: a registration counts wrongly, or a merge lost or doubled a test"]
+    else:
+        for doubt in doubts:
+            print(f"  NOTE: {doubt}. The sum of all parts is right, so another part counts the rest")
     if behind := int(git("rev-list", "--count", f"HEAD..{plan.base}")):
         print(f"  NOTE: {plan.base} has {several(behind, 'commit')} this tree does not hold")
     edited, groups = older_tests(plan, declared, commit)

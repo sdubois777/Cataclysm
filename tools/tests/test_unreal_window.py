@@ -362,7 +362,7 @@ def test_what_is_committed_on_the_joined_branch_itself_may_be_registered(tree: T
     all_three = [unreal_window.Registration(tag, tag, commit_, groups, brought) for tag, commit_, groups, brought in (
         ("alpha", tree.made.alpha, {}, 2), ("beta", tree.made.beta, {}, 1), ("joined", fixed, group, 1))]
     said = [unreal_window.counts_line(one, "origin/development", all_three) for one in all_three]
-    assert [wrong for _, wrong in said] == [[], [], []], said
+    assert [more for _, *more in said] == [[[], ""]] * 3, said
     assert said[2][0] == f"joined: {fixed[:9]}, 1 test more"
 
 
@@ -377,8 +377,32 @@ def test_a_branch_that_stood_on_one_that_has_landed_brings_only_its_own_tests(tr
     on_top = commit(tree.root, "on alpha", {OLD_TESTS: test_code(OLD),
                                             "game/Source/Cataclysm/Tests/CataclysmDeltaTests.cpp": test_code("Cataclysm.Delta.One")})
     registration = unreal_window.Registration("top", "top", on_top, {"Cataclysm.Delta.": 1}, 1)
-    line, wrong = unreal_window.counts_line(registration, "origin/development", [registration])
-    assert wrong == [] and line == f"top: {on_top[:9]}, 1 test more"
+    said = unreal_window.counts_line(registration, "origin/development", [registration])
+    assert said == (f"top: {on_top[:9]}, 1 test more", [], "")
+
+
+def test_a_test_that_the_branch_below_removed_is_not_removed_twice(tree: Tree) -> None:
+    """On 2026-12-21 one branch took six tests out, and the branch on top of it looked as if it had taken them out too."""
+    git(tree.root, "checkout", "-q", "-b", "below", tree.made.alpha)
+    below = commit(tree.root, "an old test is gone", {OLD_TESTS: test_code(OLD)})
+    on_top = commit(tree.root, "on it", {
+        "game/Source/Cataclysm/Tests/CataclysmDeltaTests.cpp": test_code("Cataclysm.Delta.One")})
+    both = [unreal_window.Registration("below", "below", below, {}, 1), unreal_window.Registration("top", "top", on_top, {}, 1)]
+    said = [unreal_window.counts_line(one, "origin/development", both) for one in both]
+    assert said == [(f"below: {below[:9]}, 1 test more; NO LONGER THERE: Cataclysm.AlphaOld.AnOlderOneHolds", [], ""),
+                    (f"top: {on_top[:9]}, 1 test more", [], "")]
+
+
+def test_the_sum_of_all_parts_must_be_what_the_tree_declares(tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:
+    """Of two branches that share work, only the sum says whether every test was counted once and none was lost."""
+    tree.alpha["BROUGHT"], tree.beta["BROUGHT"] = 1, 2
+    assert tree.ask("--check") == 0
+    assert "NOTE: alpha: it adds 2 tests and removes 0, so it brings 2, not 1. The sum" in capsys.readouterr().out
+    tree.beta["BROUGHT"] = 3
+    assert tree.ask("--check") == 1
+    printed = capsys.readouterr().out
+    assert "WRONG: alpha: it adds 2 tests" in printed, printed
+    assert "WRONG: origin/development had 3 tests and the parts bring 4, together 7, but this tree declares 6: " in printed, printed
 
 
 def test_the_older_tests_the_branches_touch_are_named_and_run_when_asked(tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:
