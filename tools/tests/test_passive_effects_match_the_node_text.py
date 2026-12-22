@@ -936,7 +936,9 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: 1246 SINCE THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): Long Hold goes from one row to five, Rendering Blows from
 #: two to three and Thronged from one to two, Headlong from two to one, and Never Lets Go and Nothing Stops It keep two.
 #: 1271 WITH BOTH, in the joined branch.
-AUTHORED_ROWS = 1271
+#: AND 1281 WITH HOW AN AREA SKILL STRIKES, THE SINGULARITY'S STAGE 3 (2026-12-22): ten rows on seven lines.
+#: AND 1290 WITH WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, the same stage: nine rows, and every line of the tree has one.
+AUTHORED_ROWS = 1290
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1480,7 +1482,9 @@ AUTHORED_ROWS = 1271
 #: AND 709 SINCE THE SINGULARITY'S TREE, STAGE 1 (2026-12-21): 48 of its 74 nodes. The other 26, its four capstones among
 #: them, wait for its stages 2 and 3 and are listed in `test_singularity_tree_workbook_script.py`.
 #: AND 727 SINCE ITS STAGE 2 (2026-12-22): eighteen more of its nodes, two of its capstones among them.
-AUTHORED_NODES = 727
+#: AND 731 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): two keystones and two capstones.
+#: AND 735 WITH THE STAGE'S LAST FOUR KEYSTONES: all 74 nodes of the tree.
+AUTHORED_NODES = 735
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -1647,7 +1651,10 @@ AUTHORED_NODES = 727
 #: AND TO 108 ON 2026-11-26, THE DEATH LINE'S FINISHING BUNDLE, every slice: C's two, E's four, D's two, A's
 #: one and B's four, on 95.
 #: AND TO 110 ON 2026-12-22, the Singularity's stage 2: Heaviest Body and Inversion.
-AUTHORED_OPTIONS = 110
+#: AND TO 115 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): Lasting Pull, Binary, Fixed Star, Black Star and
+#: Satellite.
+#: AND TO 120 WITH THE LAST FIVE: Pressed Too Close, Freefall, Quick in the Press, Slow Crush and One Body.
+AUTHORED_OPTIONS = 120
 
 #: How many capstone options are named at all, across every tree.
 #:
@@ -2105,7 +2112,8 @@ CONDITION_WORDS = {
     # still is what this predicate is. Widening the entry is what this
     # table's own comment says to do rather than wording the design prose
     # around the test.
-    "while_stationary": (("while stationary", "while standing still"), None),
+    # AND THE SINGULARITY'S Fixed Star, 2026-12-22, says "While you stand still".
+    "while_stationary": (("while stationary", "while standing still", "while you stand still"), None),
 
     # TWO WORDINGS EXIST FOR THIS ONE IN THE NODES, and the fragment chosen here
     # matches only the first: "after remaining stationary for 3 seconds" and
@@ -2226,7 +2234,8 @@ CONDITION_WORDS = {
     # are the Fervour held that the rows add damage for.
     "fervour_held_adds_damage": ("1% more damage for every 2 fervour you hold", None),
     # AND TITHE OF THE DEAD'S "against enemies within 6 metres of you" (issue #2951): the struck enemy's distance.
-    "target_within_metres": ("against enemies within", "{value:g} metres"),
+    # AND THE SINGULARITY'S Fixed Star, 2026-12-22: "enemies within 3 metres of you take 30% more damage from you".
+    "target_within_metres": (("against enemies within", "enemies within 3 metres of you take"), "{value:g} metres"),
     "in_wrath": ("while in wrath", None),
     "in_frenzy": ("while in frenzy", None),
     # THE WAR TREES' SLICE E1 (2026-11-27): Executioner's "Melee attacks made at maximum Fervour", Vital Strike's "on
@@ -2970,6 +2979,8 @@ SCALE_WORDS = {
     "target_debuffs": (("for each debuff", ("they carry", "it carries")), None, None),
     # THE SINGULARITY'S PACKED TIGHT AND BONE ON BONE, 2026-12-22.
     "target_neighbours": (("for each other enemy within 2 metres of the enemy you hit",), None, None),
+    # ITS HEAVY CENTRE, 2026-12-22. The step of 1 is a percent of the way in from the edge, which the sentence does not count.
+    "percent_nearer_the_centre_of_area": (("the nearer an enemy is to their centre", "falling evenly"), None, None),
     "metres_to_target": (("for every", "metres between you and"), "{value:g} metres",
                          None),
     "increased_movement_speed": (("for every", "increased movement speed"),
@@ -3431,6 +3442,18 @@ VALUE_FORMS = {
     "long_moves_knock_down_seconds": "knocked down for {value:g} second",
     "fervour_on_a_move_falling_short": "{value:g} Fervour",
     "melee_hits_pull_to_within_metres": "to within {value:g} metres",
+    # AND HOW AN AREA SKILL STRIKES, its stage 3 (2026-12-22).
+    "area_skills_keep_drawing_metres_per_second": "at {value:g} metres per second",
+    "standing_still_draws_metres_per_second": "at {value:g} metres per second",
+    "area_skills_second_centre_within_metres": "within {value:g} metres of that centre",
+    # AND WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, and where shots and the player go, the same stage.
+    "lone_hit_shared_with_neighbours_percent": "takes {value:g}% of that hit's damage",
+    "hit_crushes_percent_per_neighbour": "{value:g}% of that hit's damage for each other enemy",
+    "hit_shortens_other_cooldowns_percent_per_neighbour": "takes {value:g}% off the remaining cooldown",
+    "enemy_hits_stray_percent_per_neighbour": "{value:g}% chance for each other enemy",
+    "melee_attack_moves_to_nearest_metres": "nearest enemy within {value:g} metres",
+    "caught_projectiles_deal_weapon_percent": "deals {value:g}% of your weapon damage",
+    "projectiles_seek_the_crowd_metres": "within {value:g} metres",
 
     # "reserve 10 more fervour": Hive Mind's Fervour added to each minion's
     # reserve, the owner's Ritualist tree edit of 2026-12-20. Press-Ganged's
@@ -3880,6 +3903,13 @@ VALUE_IN_WORDS = {
     ("Singularity_keystone_d_kA", "cannot_be_moved"): ("you cannot be pulled, pushed or knocked down", 1.0),
     ("Singularity_capstone_25", "pulls_go_to_the_strongest"): ("your pulls go toward the strongest enemy", 1.0),
     ("Singularity_capstone_100", "pulls_push_away"): ("your pulls push enemies away instead", 1.0),
+    # AND ITS STAGE 3 (2026-12-22): Black Star's switch, and Heavy Centre's half a point of damage for each per cent of the
+    # way from the edge to the centre, which is the sentence's 50% at the middle.
+    ("Singularity_capstone_200", "area_skills_half_as_wide"): ("your area skills strike half as wide", 1.0),
+    ("Singularity_capstone_200", "hits_pass_on_to_neighbours"): ("also strikes every other enemy within 2 metres of it", 1.0),
+    ("Singularity_keystone_a_kC", "controls_pass_on_to_neighbours"): ("suffers the same", 1.0),
+    ("Singularity_keystone_b_kA", "attack_damage"): ("50% more in the middle", 0.5),
+    ("Singularity_keystone_b_kA", "spell_damage"): ("50% more in the middle", 0.5),
     # GRAVE COLD: "Every hit your minions land inflicts Necrosis", a minion chance of 100. Until 2026-12-06 it was an
     # `apply_status` row on `minion_hit` (the Death trees' slice C6d1); the owner moved it onto the minion's own chance:
     # "oh, yeah those should be moved to minion chance".
@@ -5246,7 +5276,14 @@ MULTIPLIED_BY_THE_ENGINE = frozenset({("Necromancer_capstone_200", 1),
                                       # The owner's Saboteur tree edit (2026-12-21): Coordinated Strike's "for 8% more
                                       # damage per point" (gadgets_attack_hit_enemy), a More the engine applies to the
                                       # gadgets' attack.
-                                      ("Saboteur_basic_gadget_deep_002", 0)})
+                                      ("Saboteur_basic_gadget_deep_002", 0),
+                                      # The Singularity tree's stage 3 (2026-12-22): Collapsing Star's "deals 1% more
+                                      # damage for each Fervour spent", a More `FCataclysmAreaStrike` puts on the use
+                                      # that spent it.
+                                      ("Singularity_keystone_spine_003", 0),
+                                      # And Binary's "Each strike deals 35% less damage", on both strikes of a use that
+                                      # finds a second centre and on neither of one that does not.
+                                      ("Singularity_capstone_50", 1)})
 
 #: A more-bucket row whose sentence says it multiplies in a word rather than as
 #: "N% more", by node and capstone option, with that word. NOT ADDED TO

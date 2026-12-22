@@ -1944,7 +1944,9 @@ def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
                      r"if \(!Struck\)\s*\{\s*continue;\s*\}\s*\}", engine)
     assert re.search(r"if \(UCataclysmMovement::PlaceBesideInSight\(Self, Choice\)\)\s*\{\s*return Choice;\s*\}", engine)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
-    assert re.search(r"Hit\.bIsBlunt && !bAreaSkillShareOnAnAlly,\s*Outcome\.bWasCritical,\s*"
+    # SINCE 2026-12-22 damage that is no hit rolls no blunt weapon's stun either (the Singularity's Shared Burden).
+    assert re.search(r"Hit\.bIsBlunt && !bAreaSkillShareOnAnAlly\s*"
+                     r"&& !UCataclysmSkillEffects::IsStampedNotAHit\(Data\.EffectSpec\),\s*Outcome\.bWasCritical,\s*"
                      r"HitOfItsInstigator\(Data\.EffectSpec, Hit\.bIsDamageOverTime\)\);", vitals)
     assert re.search(r"UCataclysmSkillEffects::ApplyDirectDamage\(Interposer, Guard, Hit\.Damage, Taken\);\s*"
                      r"Hit\.Damage = 0\.0f;", vitals)

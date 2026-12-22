@@ -33,6 +33,7 @@
 #include "AbilitySystem/CataclysmWarFervour.h"
 // For the share of a point-blank skill's blow struck at the allies inside its area. Ruled 2026-10-15.
 #include "AbilitySystem/CataclysmAreaShareOnAllies.h"
+#include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmDeployableSelfBlast.h"
 // For refusing a feared character's skill, as the key press refuses it. Issue #1627.
 #include "AbilitySystem/CataclysmFear.h"
@@ -41,7 +42,9 @@
 // For the part of a cost that is taken later instead of now. Issue #991.
 #include "AbilitySystem/CataclysmHealthDebt.h"
 // For the stack a cost paid soon after the last one builds. Issue #1002.
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStacks.h"
+#include "AbilitySystem/CataclysmStrikeEffect.h"
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 // For the type a skill's own ground is drawn in. Issue #818.
@@ -428,6 +431,27 @@ float UCataclysmSkillTemplate::GetDamagePercent() const
 	return Numbers.bFound ? Numbers.DamagePercent : 0.0f;
 }
 
+bool UCataclysmSkillTemplate::DrawsItsOwnEffects() const
+{
+	return FCataclysmSkillVisuals::HasOwn(SkillRow);
+}
+
+void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
+												const AActor* Body) const
+{
+	FCataclysmVisualPlace Place;
+	Place.At = At;
+	Place.Toward = Toward;
+	Place.RadiusCm = ScaledRadiusCm();
+	Place.Body = Body;
+	FCataclysmSkillVisuals::Play(Avatar(), SkillRow, Moment, TypeItsEffectsAreDrawnAs(), Place);
+}
+
+FName UCataclysmSkillTemplate::TypeItsEffectsAreDrawnAs() const
+{
+	return UCataclysmCastEffect::DamageTypeFor(Avatar(), ElementTag());
+}
+
 FGameplayTag UCataclysmSkillTemplate::ElementTag() const
 {
 	// ASKED OF THE TAG MANAGER RATHER THAN MATCHED BY STRING, so a tag renamed
@@ -498,7 +522,14 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	SoulBarrageSpentThisUse = 0.0f;
 	ReapAgainSpentThisUse = 0.0f;
 	FervourSpentByThisUse = 0.0f;
+	CollapseSpentThisUse = 0.0f;
+	CollapseSpentForBerserking = 0.0f;
+	bCollapseIsDue = false;
 	MarkTheUseAsSpendingFervour();
+
+	// WHETHER COLLAPSING STAR TAKES THIS USE'S BAR, ASKED BEFORE THE COST IS PAID: "used at full Fervour", and an Ultimate's
+	// own 50 would leave no bar full. The Singularity's tree, 2026-12-22.
+	const bool bCollapses = WillCollapse();
 
 	// AND A SKILL THAT ROLLS ITS DAMAGE DRAWS THIS USE'S FIGURE, before anything below reads `GetDamagePercent`.
 	// Issue #2580, [N3]: "drawn uniformly per use". A free repeat is a use of its own and draws again.
@@ -666,6 +697,12 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 					LastNextUseMoreMultiplier *= 1.0f + NthMorePercent / 100.0f;
 				}
 			}
+		}
+		// COLLAPSING STAR'S, FIRST OF THE SPENDS A USE MAKES BESIDE ITS COST: "spends it all", so those after it find none. Not
+		// for a use a row lets deal no damage, which is no "area skill that deals damage".
+		if (bCollapses && !bThisUseDealsNoDamage)
+		{
+			SpendTheFullBar();
 		}
 		// SOUL FUEL'S SPEND, AND THE DAMAGE IT BUYS. The Death finish slice A (2026-11-26), issue #2937: "Your skills that
 		// have a cooldown, other than movement skills, spend up to 10 Fervour when you use them, and deal +1% increased
@@ -845,12 +882,17 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		// AND AN ULTIMATE THAT WOULD KEEP ITS USER FROM ATTACKING DEALS ONE HIT'S 400% IN ALL when something else makes it:
 		// its user is free to attack meanwhile. The owner, 2026-12-21. See `ShareWhenMadeForItsUser`.
 		LastNextUseMoreMultiplier = bFreeRepeat ? FreeRepeatDamageShare * ShareWhenMadeForItsUser() : 1.0f;
+		// AND A FREE START THAT PAYS ITS COST SPENDS THE BAR FOR COLLAPSING STAR, as it does for Requiem.
+		if (bCollapses)
+		{
+			SpendTheFullBar();
+		}
 	}
 
 	// AND WHAT THIS USE SPENT IN ALL, AND ITS MARK. The Death finish slice A (2026-11-26): the cost the commit took and
 	// Soul Fuel's spend; Requiem adds its rest when it spends it. "Skills that spend Fervour" are the uses this marks.
 	FervourSpentByThisUse =
-		FervourPaidThisCommit + SoulFuelSpentThisUse + ReapAgainSpentThisUse + SoulBarrageSpentThisUse;
+		FervourPaidThisCommit + CollapseSpentThisUse + SoulFuelSpentThisUse + ReapAgainSpentThisUse + SoulBarrageSpentThisUse;
 	MarkTheUseAsSpendingFervour();
 
 	// AND A LATER BLOW OF A USE ALREADY MADE IS DEALT AT THAT USE'S FIGURES (Fault's second blow, 2026-12-21).
@@ -915,10 +957,11 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 			Self->SetActorRotation(Facing);
 		}
 
-		UCataclysmCastEffect::PlayFor(
-			Self, AimDirection(),
-			UCataclysmCastEffect::DamageTypeFor(Self, ElementTag()),
-			ScaledRadiusCm());
+		// A SKILL WITH EFFECTS OF ITS OWN DRAWS THOSE IN ITS PLACE, each at its moment (2026-12-22).
+		if (!DrawsItsOwnEffects())
+		{
+			UCataclysmCastEffect::PlayFor(Self, AimDirection(), TypeItsEffectsAreDrawnAs(), ScaledRadiusCm());
+		}
 
 		// AND THE CHARACTER MOVES. Issue #1126. Until this line the player used
 		// every skill it had without moving at all: the effect flashed, damage
@@ -4056,7 +4099,12 @@ bool UCataclysmSkillTemplate::BeginAttackOn(const TArray<AActor*>& Targets)
 	AttackIncreasedDamageBoughtPercent +=
 		FCataclysmBerserkerStates::SpendBerserking(
 			GetAbilitySystemComponentFromActorInfo(), SkillTags,
-			AttackEnemiesStruckTogether);
+			AttackEnemiesStruckTogether, CollapseSpentForBerserking);
+	// COUNTED ONCE, by the first attack of the use that struck somebody.
+	if (AttackEnemiesStruckTogether > 0)
+	{
+		CollapseSpentForBerserking = 0.0f;
+	}
 	return true;
 }
 
@@ -4695,6 +4743,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// Carried on the effect context; see `FCataclysmHitDelivery::Skill`.
 	Delivery.Skill = this;
 	Delivery.UseNumber = UseNumber; // D1-1: this use's blow.
+	Delivery.bOnlyRepeatsAHit = bLaterBlowOfAUse; // Fault's second, which One Body does not pass on.
 
 	// AND WHERE THIS USE WAS CAST FROM, when that was not the player's own place: a gadget's copy (ruled 2026-10-14), or a
 	// use that starts from another body (`StartsFrom`). The distance to the target is then measured from there; see
@@ -4721,8 +4770,11 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// THIS USE'S OWN TARGETS ARE STRUCK BY ITS BLOW, so none of them is struck again by the chain of a body thrown into
 	// it (Molten Crush, DEM-HAM-H-1, 2026-12-18). Before the first blow. Nothing with no row.
 	NoteThrownIntoOthersTargets(Struck);
-	Delivery.EnemiesStruckTogether = AttackEnemiesStruckTogether;
+	// AND THOSE ONE BODY WILL PASS THE BLOW TO, so an attack that strikes them too does not price as one that strikes one enemy.
+	Delivery.EnemiesStruckTogether =
+		UCataclysmNeighbourHits::StruckTogether(Self, Struck, AttackEnemiesStruckTogether);
 	Delivery.IncreasedDamageBoughtPercent = AttackIncreasedDamageBoughtPercent;
+	BoughtByTheLastStrike = AttackIncreasedDamageBoughtPercent;
 
 	// AND WHAT THIS USE SPENT FROM NEXT-USE CHARGES, into the same sum. Issue
 	// #1833, phase 2.
@@ -5095,6 +5147,7 @@ float UCataclysmSkillTemplate::ShareTheBlowWithAllies(const TArray<AActor*>& All
 	Delivery.ChargeRangeMetres = BlowChargeRangeMetres;
 	Delivery.Skill = this;
 	Delivery.UseNumber = UseNumber; // D1-1: as the swing's own blow, field for field (R4).
+	Delivery.bOnlyRepeatsAHit = bLaterBlowOfAUse;
 	Delivery.bStruckFromAPoint = StartsElsewhere();
 	Delivery.StruckFromPoint = CastOrigin();
 	Delivery.StruckArea = StrikingArea;
@@ -5160,6 +5213,7 @@ float UCataclysmSkillTemplate::StrikeTheWearerInItsDeployablesBlast(AActor* Wear
 	Delivery.ChargeRangeMetres = BlowChargeRangeMetres;
 	Delivery.Skill = this;
 	Delivery.UseNumber = UseNumber; // D1-1: as the swing's own blow, field for field (R4).
+	Delivery.bOnlyRepeatsAHit = bLaterBlowOfAUse;
 	Delivery.bStruckFromAPoint = bFreeRepeatHasOrigin;
 	Delivery.StruckFromPoint = FreeRepeatOrigin;
 	Delivery.StruckArea = StrikingArea;
@@ -6593,7 +6647,199 @@ float UCataclysmSkillTemplate::ScaledRadiusCm() const
 
 	// AND AFTER AREA OF EFFECT TOO, for a melee strike that also carries an area
 	// tag -- Backswing, Molten Cleave. Issue #1515, Overreach.
-	return WithMeleeReachBonusCm(Params.RadiusCm * AreaOfEffectMultiplier());
+	//
+	// AND HALF OF ALL THAT FOR A HOLDER OF BLACK STAR (the Singularity's tree, 2026-12-22), last, so that "half as wide" is half
+	// of what the skill would have reached.
+	return WithMeleeReachBonusCm(Params.RadiusCm * AreaOfEffectMultiplier())
+		* (StrikesHalfAsWide() ? UCataclysmAreaStrikes::HalfWidth : 1.0f);
+}
+
+bool UCataclysmSkillTemplate::StrikesAnArea() const
+{
+	static const FGameplayTag Aura =
+		FGameplayTag::RequestGameplayTag(FName(TEXT("Type.AOE.Aura")), /*ErrorIfNotFound=*/false);
+	const ECataclysmSkillShape Mine = Shape();
+	return Params.RadiusCm > 0.0f && Mine != ECataclysmSkillShape::Aura && Mine != ECataclysmSkillShape::SelfBuff
+		&& SkillTags.HasTag(UCataclysmDamageCalculation::AreaDamageTag()) && !(Aura.IsValid() && SkillTags.HasTag(Aura))
+		&& (GetDamagePercent() > 0.0f || Params.FinalHitPercent > 0.0f || Params.MaxDamagePercent > 0.0f);
+}
+
+bool UCataclysmSkillTemplate::StrikesHalfAsWide() const
+{
+	return StrikesAnArea()
+		&& UCataclysmAreaStrikes::StatOf(Avatar(), UCataclysmAreaStrikes::HalfAsWideStat, SkillTags) > 0.0f;
+}
+
+FVector UCataclysmSkillTemplate::GatherBeforeTheStrike(const FCataclysmStrikeReach& Reach)
+{
+	if (!StrikesAnArea())
+	{
+		return Reach.Centre;
+	}
+	const bool bCollapses = bCollapseIsDue;
+	bCollapseIsDue = false;
+	return UCataclysmAreaStrikes::Gather(Avatar(), Reach, bCollapses, StrikesHalfAsWide());
+}
+
+FVector UCataclysmSkillTemplate::GatherBeforeTheStrike(const FVector& Centre)
+{
+	FCataclysmStrikeReach Reach;
+	Reach.Centre = Centre;
+	Reach.ReachCm = ScaledRadiusCm();
+	return GatherBeforeTheStrike(Reach);
+}
+
+bool UCataclysmSkillTemplate::WillCollapse() const
+{
+	// A FREE START THAT PAYS NOTHING SPENDS NOTHING, as for Requiem and Soul Fuel, and a later blow is no use of its own.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && (!bFreeRepeat || bFreeRepeatPaysCost) && !bLaterBlowOfAUse && StrikesAnArea()
+		&& Mine->StatForSkill(FName(UCataclysmAreaStrikes::CollapseMorePerFervourStat), SkillTags, 0.0f) > 0.0f
+		&& Mine->IsClassResourceFull();
+}
+
+void UCataclysmSkillTemplate::SpendTheFullBar()
+{
+	UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (!Mine)
+	{
+		return;
+	}
+	CollapseSpentThisUse = UCataclysmFervour::SpendAll(Mine);
+	CollapseSpentForBerserking = CollapseSpentThisUse;
+	bCollapseIsDue = true;
+
+	// "1% MORE DAMAGE FOR EACH FERVOUR SPENT", the use's own cost among it ("An Ultimate's own cost is part of what is spent").
+	const float PerFervour =
+		UCataclysmAreaStrikes::StatOf(Avatar(), UCataclysmAreaStrikes::CollapseMorePerFervourStat, SkillTags);
+	LastNextUseMoreMultiplier *= 1.0f + PerFervour * (FervourPaidThisCommit + CollapseSpentThisUse) / 100.0f;
+
+	// AND IT IS A SPEND, recorded as Requiem's rest is (`UCataclysmStrikeSkill::ActivateAbility`).
+	if (CollapseSpentThisUse > 0.0f)
+	{
+		Mine->NoteFervourSpent(CollapseSpentThisUse, &SkillTagsForStats());
+		FCataclysmWarFervour::NoteFervourSpentOrDrained(Mine, CollapseSpentThisUse);
+	}
+}
+
+void UCataclysmSkillTemplate::StrikeRoundAPoint(const FCataclysmStruckArea& Area, float DamagePercent, int32 MostEnemies,
+												const TFunction<bool(AActor*)>& MayNotStrike)
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Self || !World || Area.Centres.IsEmpty())
+	{
+		return;
+	}
+	const FVector Centre = Area.Centres[0];
+	const float Percent = DamagePercent >= 0.0f ? DamagePercent : PercentHitScaledGivesAnAlly(TArray<AActor*>());
+	TArray<AActor*> Found = UCataclysmTargeting::FindEnemiesInSphere(World, Self, Centre, Area.RadiusCm);
+	if (MayNotStrike)
+	{
+		Found.RemoveAll([&MayNotStrike](AActor* Each) { return MayNotStrike(Each); });
+	}
+	if (MostEnemies > 0 && Found.Num() > MostEnemies)
+	{
+		Found.SetNum(MostEnemies);
+	}
+
+	// ITS OWN AREA, and its own pull if the skill's sentence pulls to where it strikes. WHO EVADED THE STRIKE BEFORE THIS ONE IS
+	// GIVEN BACK afterwards, for the caller, which lays that strike's effects next.
+	const TArray<TWeakObjectPtr<const AActor>> EvadedBefore = EvadedLastBlow;
+	TGuardValue<TOptional<FCataclysmStruckArea>> Here(StrikingArea, Area);
+	TGuardValue<bool> NotPulledYet(bPulledFirst, false);
+	TGuardValue<TOptional<FVector>> Toward(PullsThisUseToward,
+										   PullsBeforeItStrikes() ? TOptional<FVector>(Centre) : PullsThisUseToward);
+
+	// AN ATTACK OF ITS OWN, which counts whom it strikes together, AT NO LESS THAN THE FIRST BOUGHT: Berserking emptied the bar
+	// on that one, and both are the same use.
+	const bool bBegan = BeginAttackOn(Found);
+	AttackIncreasedDamageBoughtPercent = FMath::Max(AttackIncreasedDamageBoughtPercent, BoughtByTheLastStrike);
+	HitTargets(Found, Percent);
+	if (bBegan)
+	{
+		EndAttack();
+	}
+	for (AActor* Each : Found)
+	{
+		if (IsValid(Each) && BlowLandedOn(Each))
+		{
+			ApplyNamedEffectsTo(Each);
+		}
+	}
+	UCataclysmStrikeEffect::PlayAt(Self, Centre, FVector::ForwardVector,
+								   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), Area.RadiusCm);
+	EvadedLastBlow = EvadedBefore;
+}
+
+void UCataclysmSkillTemplate::BeginToCircle(const FCataclysmStruckArea& Struck, float DamagePercent, int32 MostEnemies)
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	const float Share = UCataclysmAreaStrikes::StatOf(Self, UCataclysmAreaStrikes::CirclesYouPercentStat, SkillTags);
+	UAbilitySystemComponent* const System = GetAbilitySystemComponentFromActorInfo();
+	if (Share <= 0.0f || !World || !System || bCirclesYou || !AimsItsArea() || UsesThatCircle.Contains(UseNumber))
+	{
+		return;
+	}
+	// ONCE FOR A USE, however many times the use itself strikes: "strikes where you aimed it, then circles you".
+	UsesThatCircle.Add(UseNumber);
+	if (UsesThatCircle.Num() > 16)
+	{
+		UsesThatCircle.RemoveAt(0);
+	}
+
+	// ONCE ROUND IN ITS FOUR SECONDS, a judgement: the page states the distance and the four strikes and not where they fall.
+	// FROM THE SIDE IT STRUCK FIRST.
+	FVector Way = Struck.Centres[0] - Self->GetActorLocation();
+	Way.Z = 0.0f;
+	Way = Way.GetSafeNormal(UE_SMALL_NUMBER, Self->GetActorForwardVector().GetSafeNormal2D());
+	const float Percent = (DamagePercent >= 0.0f ? DamagePercent : PercentHitScaledGivesAnAlly(TArray<AActor*>())) * Share / 100.0f;
+	// HELD BY THE ABILITY SYSTEM AND NOT BY THIS SKILL: the engine clears every timer bound to an ability as the ability ends,
+	// and a use that strikes once ends with that strike. Bound to the skill, no later strike ever came (2026-12-22).
+	const TWeakObjectPtr<UCataclysmSkillTemplate> Mine(this);
+	const FCataclysmUseFigures Figures = FiguresOfThisUse();
+	const float RadiusCm = Struck.RadiusCm;
+	for (int32 Which = 1; Which <= UCataclysmAreaStrikes::CircleStrikes; ++Which)
+	{
+		FTimerHandle Unused;
+		World->GetTimerManager().SetTimer(
+			Unused,
+			FTimerDelegate::CreateWeakLambda(System, [Mine, Figures, Way, RadiusCm, Percent, MostEnemies, Which]()
+			{
+				if (UCataclysmSkillTemplate* const Skill = Mine.Get())
+				{
+					Skill->CircleOnce(Figures, Way, RadiusCm, Percent, MostEnemies, Which);
+				}
+			}),
+			UCataclysmAreaStrikes::CircleEverySeconds * Which, /*bLoop=*/false);
+	}
+}
+
+void UCataclysmSkillTemplate::CircleOnce(FCataclysmUseFigures Figures, FVector FirstWay, float RadiusCm, float DamagePercent,
+										 int32 MostEnemies, int32 Which)
+{
+	AActor* Self = Avatar();
+	if (!IsValid(Self) || UCataclysmSkillEffects::IsDead(Self))
+	{
+		return;
+	}
+	const FVector Way =
+		FirstWay.RotateAngleAxis(360.0f * (Which - 1) / UCataclysmAreaStrikes::CircleStrikes, FVector::UpVector);
+	const FCataclysmStruckArea Area(Self->GetActorLocation() + Way * UCataclysmAreaStrikes::CircleMetres * 100.0f, RadiusCm);
+
+	// AT THE FIGURES OF THE USE IT BELONGS TO, whatever the skill has done since. AN AREA STRIKE LIKE ANY OTHER, so Binary and
+	// Lasting Pull act on it, and it begins no circle of its own.
+	const FCataclysmUseFigures Since = FiguresOfThisUse();
+	TakeTheFiguresOf(Figures);
+	{
+		TGuardValue<bool> Circling(bCirclesYou, true);
+		FCataclysmAreaStrike Strike(*this, TOptional<FCataclysmStruckArea>(Area), DamagePercent, MostEnemies);
+		StrikeRoundAPoint(Area, DamagePercent, MostEnemies, nullptr);
+	}
+	TakeTheFiguresOf(Since);
 }
 
 float UCataclysmSkillTemplate::ScaledGroundRadiusCm() const

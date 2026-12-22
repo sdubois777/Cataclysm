@@ -178,8 +178,8 @@
     {
       "asset": "DT_PassiveEffects",
       "csv": "PassiveEffects.csv",
-      "rows": 1271,
-      "csv_sha256": "add58ec2fbfe4d90995c252fabc8d0c79371df0beabebd98c2f672f2baa73ffa"
+      "rows": 1290,
+      "csv_sha256": "24ee5b7b9a2f01b0159a8b367ed4499043f0b7e28978069bdcc682ca7bd6580b"
     },
     {
       "asset": "DT_PassiveNodes",
@@ -209,7 +209,7 @@
       "asset": "DT_WeaponSkills",
       "csv": "WeaponSkills.csv",
       "rows": 409,
-      "csv_sha256": "1464210133bcf2f0264d5becf126e0409af7cd79f3814069f635bd59802bb246"
+      "csv_sha256": "94c71ccb7c8e827acae0d3cf2e067c7dfaf0923d886e571db900b2ae11d600c9"
     }
   ]
 }

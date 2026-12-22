@@ -118,6 +118,8 @@ game/Content/SoulCave/
 game/Content/Sword/
 game/Content/TheMessenger/
 game/Content/ZombieAnimationPack/
+# "V1 - Combat VFX [Top-Down]". Fab marks it as not allowed for use with AI: play its effects, never open one.
+game/Content/V1_Pack/
 # THIRD-PARTY-PACKS-END
 
 # The world-partition actor storage for the weapons pack's own demo levels.

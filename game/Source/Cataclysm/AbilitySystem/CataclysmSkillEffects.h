@@ -84,6 +84,19 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	int32 UseNumber = 0;
 
 	/**
+	 * The use whose hit One Body passed on, for a blow it strikes, and nought for every other: a `UseNumber`, or a number
+	 * below nought for a hit that belonged to no use. NOT `UseNumber` ITSELF, which would record the blow as one the use struck
+	 * by itself. The Singularity's tree, 2026-12-22. See `UCataclysmNeighbourHits`.
+	 */
+	int32 PassedOnFromUse = 0;
+
+	/**
+	 * Whether this blow only repeats one the same use has dealt: Fault's second. One Body passes no such hit on. The echoes of
+	 * Hollow Edge and of Phantom Blades raise no event at all, and an extra strike is told by `bIsAnExtraStrike`.
+	 */
+	bool bOnlyRepeatsAHit = false;
+
+	/**
 	 * Whether this is damage a character converted and has not yet taken: the bleed the Masochist's damage
 	 * conversion lays on its own character. Ruled 2026-10-06. The effect is stamped with
 	 * `UCataclysmSkillEffects::ConvertedDamageDataName`, and `UCataclysmDebuffs::Cleanse` keeps an effect that

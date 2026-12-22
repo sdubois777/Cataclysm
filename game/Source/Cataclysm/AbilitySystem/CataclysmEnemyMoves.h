@@ -6,6 +6,7 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "CataclysmEnemyMoves.generated.h"
 
+class ACataclysmGroundZone;
 class UCataclysmAbilitySystemComponent;
 struct FGameplayTagContainer;
 
@@ -110,6 +111,9 @@ struct FCataclysmEnemyMoveState
 
 	float AttractsAgainAtSeconds = -1.0f;
 	float FallingShortPaysAgainAtSeconds = -1.0f;
+
+	/** The ground that draws enemies to this character while it stands still: Fixed Star (`UCataclysmAreaStrikes`). */
+	TWeakObjectPtr<ACataclysmGroundZone> StandingPull;
 
 	bool bSettleIsDue = false;
 	bool bSettling = false;

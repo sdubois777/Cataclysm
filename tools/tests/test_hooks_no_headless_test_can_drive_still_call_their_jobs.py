@@ -99,6 +99,15 @@ HOOKS = {
                 "kill generator, 2026-11-24). Deleting it leaves the pool "
                 "never draining between kills, while each test of the decay, "
                 "which calls the step directly, still passes",
+            "UCataclysmAreaStrikes::StandingStillDraws":
+                "the enemies within 10 metres drawn to a player who stands "
+                "still, the Singularity's Fixed Star (2026-12-22). Without "
+                "the call nobody is drawn, while its test, which calls the "
+                "step directly, still passes",
+            "UCataclysmOrbit::Step":
+                "who holds the Singularity's Orbit, and the caught shots that "
+                "damage the first enemy within 3 metres (2026-12-22). Without "
+                "the call no shot is ever caught",
             "UCataclysmFervour::MoveDecayStep":
                 "the Fervour a Singularity loses once 4 seconds have passed "
                 "since it last moved an enemy or hit a Boss (the Singularity's "

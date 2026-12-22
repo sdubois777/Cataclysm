@@ -9,6 +9,7 @@
 
 class AActor;
 class UAbilitySystemComponent;
+class UCataclysmAbilitySystemComponent;
 
 /** Which of the three pools a leech payment fills. */
 UENUM()

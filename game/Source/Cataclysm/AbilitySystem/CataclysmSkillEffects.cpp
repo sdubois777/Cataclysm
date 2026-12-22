@@ -42,6 +42,7 @@
 // For a skill gadget's blow, priced as the gadget's. Ruled 2026-10-16.
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmNeighbourHits.h"
 #include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmShadowImages.h"
@@ -2114,6 +2115,9 @@ bool UCataclysmSkillEffects::ApplyDirectDamage(AActor* Instigator, AActor* Targe
 	Effect->SkillRowToCredit = Delivery.SkillRowToCredit;
 	// AND WHAT THE HIT LOG CALLS IT WHEN IT NAMES NO SKILL, on the same effect for the hit announcement. 2026-12-05.
 	Effect->BlowName = Delivery.BlowName;
+	// AND WHICH USE IT BELONGS TO, for what the hit does to the enemies near the one it strikes. 2026-12-22.
+	Effect->UseNumber = Delivery.PassedOnFromUse != 0 ? Delivery.PassedOnFromUse : Delivery.UseNumber;
+	Effect->bOnlyRepeatsAHit = Delivery.bOnlyRepeatsAHit;
 
 	const int32 Index = Effect->Modifiers.Num();
 	Effect->Modifiers.SetNum(Index + 1);
@@ -6040,6 +6044,7 @@ bool UCataclysmSkillEffects::ApplyStun(AActor* Instigator, AActor* Target,
 									   float DurationSeconds, float DamageDealt,
 									   bool bStunIsDesigned)
 {
+	const float SecondsAsked = DurationSeconds;
 	if (DurationSeconds <= 0.0f)
 	{
 		return false;
@@ -6169,6 +6174,12 @@ bool UCataclysmSkillEffects::ApplyStun(AActor* Instigator, AActor* Target,
 						StunImmunityWindowSeconds);
 
 	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
+	// COMMON FATE, the Singularity's tree (2026-12-22): every other enemy near it suffers the same, for the time asked for here.
+	// AS A STUN THAT IS DESIGNED: the hit that earned this one did not strike them, so its size is no question of theirs.
+	UCataclysmNeighbourHits::PassTheControlOn(Instigator, Target, [Instigator, SecondsAsked, DamageDealt](AActor* Near)
+	{
+		ApplyStun(Instigator, Near, SecondsAsked, DamageDealt, /*bStunIsDesigned=*/true);
+	});
 	return true;
 }
 
@@ -6177,6 +6188,7 @@ bool UCataclysmSkillEffects::ApplyKnockdown(AActor* Instigator, AActor* Target,
 											float DamageDealt,
 											bool bKnockdownIsDesigned)
 {
+	const float SecondsAsked = DurationSeconds;
 	if (DurationSeconds <= 0.0f)
 	{
 		return false;
@@ -6291,6 +6303,11 @@ bool UCataclysmSkillEffects::ApplyKnockdown(AActor* Instigator, AActor* Target,
 
 	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
 	NoteEnemyMoved(Instigator, Target);
+	// COMMON FATE, the Singularity's tree (2026-12-22), as after a stun.
+	UCataclysmNeighbourHits::PassTheControlOn(Instigator, Target, [Instigator, SecondsAsked, DamageDealt](AActor* Near)
+	{
+		ApplyKnockdown(Instigator, Near, SecondsAsked, DamageDealt, /*bKnockdownIsDesigned=*/true);
+	});
 	return true;
 }
 
@@ -6342,6 +6359,15 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 									  float DurationSeconds,
 									  float DamageTakenIncrease)
 {
+	// COMMON FATE, the Singularity's tree (2026-12-22): called where a pin has landed, as after a stun.
+	const auto PassOn = [Instigator, Target, SecondsAsked = DurationSeconds, DamageTakenIncrease]()
+	{
+		UCataclysmNeighbourHits::PassTheControlOn(Instigator, Target, [&](AActor* Near)
+		{
+			ApplyPin(Instigator, Near, SecondsAsked, DamageTakenIncrease);
+		});
+	};
+
 	if (DurationSeconds <= 0.0f)
 	{
 		return false;
@@ -6403,6 +6429,7 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 				 "%.0f%% stands."),
 			*GetNameSafe(Instigator), *GetNameSafe(Target), Stated,
 			Running.Stated);
+		PassOn();
 		return true;
 	}
 
@@ -6413,7 +6440,12 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 		UCataclysmCombatAttributeSet::GetDamageTakenAttribute();
 	if (DamageTakenIncrease <= 0.0f || !Defender->HasAttributeSetForAttribute(Taken))
 	{
-		return ApplyTagForDuration(Instigator, Target, Pinned, DurationSeconds);
+		const bool bPinned = ApplyTagForDuration(Instigator, Target, Pinned, DurationSeconds);
+		if (bPinned)
+		{
+			PassOn();
+		}
+		return bPinned;
 	}
 
 	if (OnTarget <= 0.0f)
@@ -6452,6 +6484,7 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 		*GetNameSafe(Instigator), *GetNameSafe(Target), OnTarget,
 		DamageTakenIncrease);
 
+	PassOn();
 	return true;
 }
 
@@ -6521,6 +6554,19 @@ bool UCataclysmSkillEffects::ApplyTagForDuration(
 		return false;
 	}
 
+	// COMMON FATE, the Singularity's tree (2026-12-22): every other enemy near one that is slowed is slowed as much. Called where
+	// the slow has landed. A CRIPPLE ALONE: a stun, a hold, a fear and a silence each have a function of their own, which asks.
+	const auto PassASlowOn = [Instigator, Target, &EffectTag, DurationSeconds, StatedStrength]()
+	{
+		if (EffectTag == UCataclysmDebuffs::CrippleTag())
+		{
+			UCataclysmNeighbourHits::PassTheControlOn(Instigator, Target, [&](AActor* Near)
+			{
+				ApplyTagForDuration(Instigator, Near, EffectTag, DurationSeconds, StatedStrength);
+			});
+		}
+	};
+
 	// HOW LONG IT REALLY LASTS, by the instigator's stat and then the target's.
 	const float OnTarget = SecondsLaidOn(Instigator, Target, EffectTag, DurationSeconds);
 	if (OnTarget <= 0.0f)
@@ -6567,6 +6613,7 @@ bool UCataclysmSkillEffects::ApplyTagForDuration(
 	if (Running.bFound && StatedStrength <= Running.Stated)
 	{
 		RefreshRunningApplication(Defender, Running, OnTarget);
+		PassASlowOn();
 		return true;
 	}
 
@@ -6595,6 +6642,7 @@ bool UCataclysmSkillEffects::ApplyTagForDuration(
 	// zero and the comparison was nothing against nothing.
 	ApplyStating(Effect, Source, Defender, Instigator, StatedStrength);
 
+	PassASlowOn();
 	return true;
 }
 
