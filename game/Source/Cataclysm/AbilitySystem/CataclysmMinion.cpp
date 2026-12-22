@@ -1782,6 +1782,12 @@ bool ACataclysmMinion::CastSlotSkillFromHere(ECataclysmAbilitySlot Slot, bool bE
 	{
 		AsTheGadgets.Tags.AddTag(TagOfAGadget());
 	}
+	// AND `Type.Trap` FOR A SCRAP TRAP'S, which is a trap now, so the rows naming traps reach its cast as they reach a Bolt
+	// Turret's scrap. It keeps the gadget's tags beside it, as that one does. Ruled by the coordinating session 2026-12-22.
+	if (bIsScrapTrap && TagOfATrap().IsValid())
+	{
+		AsTheGadgets.Tags.AddTag(TagOfATrap());
+	}
 	// AND WHICH VOLLEY IT IS A CAST OF, FOR AS LONG AS IT STARTS: the use it begins asks (`CastOfAVolleyFor`). SET FOR EVERY
 	// CAST, null for one of no volley, so a cast that a blow of a volley sets off is not counted among the volley's.
 	TGuardValue<TSharedPtr<FCataclysmVolley>> Casting(CastsVolley, OfAVolley);
@@ -3214,6 +3220,13 @@ bool ACataclysmMinion::FireScrapTrapAt(AActor* Enemy)
 	if (!bIsScrapTrap || !IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || IsActorBeingDestroyed())
 	{
 		return false;
+	}
+	// KEPT AMONG ITS PLAYER'S USED-UP TRAPS BEFORE IT CASTS, so every blow of a skill it casts, a late one too, is priced and
+	// announced as a trap's (`SpentSkillTrapNamed`). A machine's own blow reads its type tags and asks nothing of this.
+	if (UCataclysmAbilitySystemComponent* const Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner)))
+	{
+		Theirs->NoteSkillTrapSpent(this, TypeTags);
 	}
 	bool bFired = false;
 	if (SkillGadgetSlot != ECataclysmAbilitySlot::None)

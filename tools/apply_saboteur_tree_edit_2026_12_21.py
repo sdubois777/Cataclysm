@@ -84,13 +84,14 @@ SABOTEUR: tuple[tuple[str, str], ...] = (
      'random nearby location, which reserves Fervour as normal."',
      '"description": "When you place a trap, you have a 10% chance per point to place a second one nearby, which '
      'reserves Fervour as any trap does. Traps from Ultimates and Movement skills do not count."'),
-    # 9. PRECISION PLACEMENT.
+    # 9. PRECISION PLACEMENT. Its last sentence, on Scrap Mines, is not the page's: accepted by the coordinating session on
+    # 2026-12-22.
     ('"description": "You may only have one active trap at a time. That trap gains +10% damage and +25% area of '
      'effect for every 4 traps your maximum Fervour could hold. Anything that lowers what your traps reserve, or '
      'raises your maximum Fervour, still counts toward it."',
      '"description": "Only one trap you placed can stand at a time; placing another removes it. That trap and any '
      'copies gain +10% damage and +25% area of effect for every 4 traps your maximum Fervour could hold, counting '
-     'everything that lowers what a trap reserves."'),
+     'everything that lowers what a trap reserves. The shot of a trap that Scrap Mines leaves gains this too."'),
     # 10. COORDINATED STRIKE.
     ('"description": "Once per second when you hit an enemy your nearest active gadget also attacks that enemy '
      'dealing +8% bonus damage per point. At 4 points: This effect triggers for all active gadgets simultaneously."',

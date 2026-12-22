@@ -1591,6 +1591,75 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditStandingWireTest,
 	return true;
 }
 
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditScrapTrapTest,
+	"Cataclysm.SaboteurTreeEdit.TheScrapTrapOfAGadgetThatCastsASkillTakesTheRowsThatNameTraps")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// EARTHQUAKE, 6 METRES ALL ROUND, cast by a gadget of the Heavy slot. The trap Scrap Mines leaves of it casts it once. With
+	// 100% more trap damage it takes twice as much, and with 100% more area for traps it reaches an enemy 7.5 metres away: what
+	// Precision Placement gives. THE CONTROL: the gadget's own cast takes nothing from either row.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Player.Slots->SetDamageType(TEXT("War"));
+	Player.Slots->EquipWeaponType(TEXT("Warhammer"));
+	Player.Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+	Player.Pool(200.0f, 0.0f);
+	const FTreeEditRow IsAGadget{UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat, 1.0f, ECataclysmStatBucket::Flat,
+								 TEXT("Slot.Heavy")};
+	const FTreeEditRow Damage{TEXT("minion_damage"), 100.0f, ECataclysmStatBucket::More, TEXT("Type.Trap")};
+	const FTreeEditRow Area{TEXT("area_of_effect"), 100.0f, ECataclysmStatBucket::Increased, TEXT("Type.Trap")};
+	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
+	// WHAT ONE CAST TAKES FROM AN ENEMY 2 METRES AWAY AND FROM ONE 7.5 METRES AWAY.
+	const auto Taken = [&](const TArray<FTreeEditRow>& Rows, bool bScrap)
+	{
+		Player.Holds(Rows);
+		TPair<float, float> Lost(-1.0f, -1.0f);
+		ACataclysmMinion* const Gadget = ACataclysmMinion::PlaceSkillGadget(Player.Character, ECataclysmAbilitySlot::Heavy, North);
+		ACataclysmMinion* const Casting =
+			bScrap ? ACataclysmMinion::LeaveScrapTrapOf(Gadget, /*ShotMultiplier=*/2.0f, 3.0f * TreeEditMetre) : Gadget;
+		ACataclysmEnemyCharacter* const Near = TreeEditCreature(In.World, North + FVector(2.0f * TreeEditMetre, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* const Far = TreeEditCreature(In.World, North - FVector(7.5f * TreeEditMetre, 0.0f, 0.0f));
+		if (TestTrue(TEXT("set-up: a gadget, what casts and two enemies"), Gadget && Casting && Near && Far)
+			&& TestTrue(TEXT("set-up: it casts"),
+						bScrap ? Casting->FireScrapTrapAt(Near) : Casting->CastPlayersSkillFromHere(false, Near)))
+		{
+			Lost = TPair<float, float>(TreeEditTakenFrom(Near), TreeEditTakenFrom(Far));
+		}
+		for (AActor* Each : TArray<AActor*>{Gadget, Near, Far})
+		{
+			if (IsValid(Each))
+			{
+				Each->Destroy();
+			}
+		}
+		return Lost;
+	};
+
+	const TPair<float, float> Plain = Taken({IsAGadget}, /*bScrap=*/true);
+	const TPair<float, float> Named = Taken({IsAGadget, Damage, Area}, /*bScrap=*/true);
+	if (!TestTrue(TEXT("set-up: the scrap trap's cast takes something"), Plain.Key > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("without the rows it does not reach 7.5 metres"), Plain.Value, 0.0f);
+	TestEqual(TEXT("with trap damage it takes twice as much"), Named.Key, 2.0f * Plain.Key, 0.01f * Plain.Key);
+	TestTrue(TEXT("with area for traps it reaches 7.5 metres"), Named.Value > 0.0f);
+
+	const TPair<float, float> Own = Taken({IsAGadget, Damage, Area}, /*bScrap=*/false);
+	TestEqual(TEXT("control: the gadget's own cast takes half the scrap trap's, no trap damage in it"), Own.Key,
+			  0.5f * Plain.Key, 0.01f * Plain.Key);
+	TestEqual(TEXT("control: and does not reach 7.5 metres"), Own.Value, 0.0f);
+	return true;
+}
+
 CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditPrecisionPlacementTest,
 	"Cataclysm.SaboteurTreeEdit.UnderPrecisionPlacementOnePlacedTrapStandsWithItsCopiesAndASpikeTrapIsOneOfThem")
 {

@@ -573,7 +573,7 @@
       "data": {
         "kind": "keystone",
         "name": "Precision Placement",
-        "description": "Only one trap you placed can stand at a time; placing another removes it. That trap and any copies gain +10% damage and +25% area of effect for every 4 traps your maximum Fervour could hold, counting everything that lowers what a trap reserves.",
+        "description": "Only one trap you placed can stand at a time; placing another removes it. That trap and any copies gain +10% damage and +25% area of effect for every 4 traps your maximum Fervour could hold, counting everything that lowers what a trap reserves. The shot of a trap that Scrap Mines leaves gains this too.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1

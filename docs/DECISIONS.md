@@ -6,7 +6,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 **SAID FIRST.**
 - **Not built and not run in Unreal when this was written.** The compiler has read every changed C++ file without a
-  complaint. The Unreal tests are written and none has run: 28 in the group `Cataclysm.SaboteurTreeEdit.`, 4 in
+  complaint. The Unreal tests are written and none has run: 29 in the group `Cataclysm.SaboteurTreeEdit.`, 4 in
   `Cataclysm.SaboteurTreeEditRows.` and one in `Cataclysm.SkillGadgetVolley.`.
 - **Nobody has played it.** Every new number is a first guess, to tune in play. The page the owner read says so too.
 - The rows are written by `tools/reapply_saboteur_tree_edit_workbook.py` (30 nodes and options and two enchantments; the
@@ -39,7 +39,7 @@ Scrap Mines leaves. Both are among the player's active traps.
 | Trail of Wire (`capstone_50`, 1) | the last trap was placed again, whole, where the movement began | a copy appears there, by the rule of Saturation's | `copy_last_trap` 4 on `movement_skill` |
 | Where They Fall (`capstone_200`, 1) | a copy of the last trap, an Ultimate's too | the same copy, never of an Ultimate's or a Movement skill's trap | `copy_last_trap` 4 on `kill`, Event Value 10 |
 | Scattershot (`trap_qty_004`) | the second trap was laid as a copy | it is placed as any trap is: it gives Fervour, and what answers placing a trap answers it. It never brings a third. Traps from Ultimates and Movement skills do not count | sentence and code |
-| Precision Placement (`keystone_trap_ql`) | one active trap | one PLACED trap. Its copies stand beside it and share its bonus. Iron Fortress's spike traps are placed traps | sentence and code |
+| Precision Placement (`keystone_trap_ql`) | one active trap | one PLACED trap. Its copies stand beside it and share its bonus, and so does the shot of a trap that Scrap Mines leaves. Iron Fortress's spike traps are placed traps | sentence and code |
 | Coordinated Strike (`gadget_deep_002`) | once a second | once in 3 seconds | Trigger Cooldown 3 |
 | Synchronized (`gadget_mid_003`) | a shot for every trap that went off | at most one shot a second | Trigger Cooldown 1 |
 | Efficient Design (`gadget_stem_003`) | 1% a point for every other gadget | for at most 5 of them | Scale Max Steps 5 |
@@ -129,6 +129,9 @@ generator name and its tests.
   - When a gadget's volley places a trap, Scattershot's second one belongs to the same cast of that volley, so an enemy takes
     damage from only one cast of the volley there too.
   - A copy does not take over the 50% of a trap that old traps made room for.
+  - Ruled by the coordinating session on 2026-12-22: the trap that Scrap Mines leaves of a gadget an enchantment makes takes
+    every row that names traps, as the one it leaves of a Bolt Turret did. Its hits also count as a trap's hits for the rows on
+    `deployable_hit`. Until then its cast did not carry `Type.Trap`.
   - Which trap was placed last is not saved. After a load there is nothing to copy until a trap is placed.
 - **Old traps that make room (Overwhelming Presence, Precision Placement).**
   - Traps go strictly by age, copies and worn traps included, and only those that reserve Fervour.
@@ -192,9 +195,7 @@ source for the lines that are not here.
   turrets as a whole too, above all beside the Ritualist.
 - No test lays a copy where an enemy fell for a trap that a skill's own row places. Saturation's copy of one is tested.
 - Read in the code and not tested: the trap that Scrap Mines leaves of a Bolt Turret or a Ballista takes Precision Placement's
-  damage as it takes every row for trap damage. The one it leaves of a gadget that an enchantment makes takes neither that
-  damage nor that area, because its cast does not carry `Type.Trap`. The sentence names only the placed trap and its copies.
-  Both were so before.
+  damage. The one it leaves of a gadget that an enchantment makes is tested.
 - Left out on purpose, as the page says: minions decide to attack only four times a second; Calculated Risk counts too little
   evasion; "Each gadget on the battlefield doubles the damage of all your traps" has no limit; Iron Fortress's sentence does
   not say how its spike traps act; Steady Power leaves out the Fervour that Chained Souls counts as held; Support Network and
