@@ -125,6 +125,15 @@ namespace CataclysmVoidLastSkillsTest
 			}
 		}
 
+		/** Give it a body a wall stops, as a player's is: with the overlap-only one there is room for it inside a wall. */
+		void StopAtWalls() const
+		{
+			if (USphereComponent* Sphere = Cast<USphereComponent>(Actor->GetRootComponent()))
+			{
+				Sphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+			}
+		}
+
 		/** Grant `T` reading `Cell` into `Slot` and return its live instance. */
 		template <typename T>
 		T* Grant(ECataclysmAbilitySlot Slot, const FString& Cell, const FString& Name) const
@@ -2122,10 +2131,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerSlipOutTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Slip Out: a fighter runs 9 m east through two creatures that face them. A third of a second in they are untargetable;
- * at the end they stand 9 m away, can be targeted again, and each creature has been struck once. AS THOUGH FROM BEHIND:
- * a second fighter, whose skill is given 100% more damage from behind, takes twice as much from a creature facing them
- * too. THE CONTROL: a creature 4 m beside the path is not struck.
+ * Slip Out: a fighter runs 9 m east through two creatures that face them. Part way they are untargetable; at the end
+ * they can be targeted again, and each creature has been struck once. AS THOUGH FROM BEHIND: a second fighter, whose
+ * skill is given 100% more damage from behind, takes twice as much from a creature facing them too. THE CONTROL: a
+ * creature 4 m beside the path is not struck.
+ *
+ * THE TEST MOVES THE FIGHTERS, 1.5 m every tenth of a second, the row's own speed: the engine's force moves a character
+ * movement component, and a fighter built by hand has none. THAT A PLAYER COVERS THE 9 M IS NOT MEASURED HERE.
  */
 bool FCataclysmVoidDaggerSlipOutTest::RunTest(const FString&)
 {
@@ -2158,15 +2170,28 @@ bool FCataclysmVoidDaggerSlipOutTest::RunTest(const FString&)
 	}
 	Doubled->Params.MoreDamageFromBehind = 100.0f;
 
+	TestEqual(TEXT("it runs 9 m"), Skill->Params.RangeCm, 9.0f * LastVoidMetre, 0.1f);
+	TestEqual(TEXT("in six tenths of a second"), Skill->Params.Duration, 0.6f, 0.001f);
+
 	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, End));
 	TestTrue(TEXT("and by the second fighter"), Sharper.UseAimedAt(Doubled, Elsewhere + End));
+	TestTrue(TEXT("it heads for the aim"),
+			 UCataclysmMovementSkill::AdvanceDirectionFor(User.Actor).Equals(FVector::ForwardVector, 0.01f));
+	for (int32 Tenth = 1; Tenth <= 6; ++Tenth)
+	{
+		const FVector Along(1.5f * LastVoidMetre * Tenth, 0.0f, 0.0f);
+		User.Actor->SetActorLocation(Along);
+		Sharper.Actor->SetActorLocation(Elsewhere + Along);
+		CataclysmTestWorld::RunClock(World, 0.1f);
+		if (Tenth == 3)
+		{
+			TestTrue(TEXT("while they run they cannot be targeted"),
+					 UCataclysmSkillEffects::IsUntargetable(User.Actor));
+		}
+	}
 	CataclysmTestWorld::RunClock(World, 0.3f);
-	TestTrue(TEXT("while they run they cannot be targeted"), UCataclysmSkillEffects::IsUntargetable(User.Actor));
-	CataclysmTestWorld::RunClock(World, 0.6f);
-	TestFalse(TEXT("and at the end they can"), UCataclysmSkillEffects::IsUntargetable(User.Actor));
-	TestTrue(FString::Printf(TEXT("they stand 9 m away (%.0f cm off)"),
-							 FVector::Dist2D(User.Actor->GetActorLocation(), End)),
-			 FVector::Dist2D(User.Actor->GetActorLocation(), End) < 30.0f);
+	TestFalse(TEXT("at the end it is over"), Skill->IsActive());
+	TestFalse(TEXT("and they can be targeted"), UCataclysmSkillEffects::IsUntargetable(User.Actor));
 	TestTrue(TEXT("the first enemy passed is struck"), First.Lost() > 0.0f);
 	TestEqual(TEXT("and the second as hard, once each"), Second.Lost(), First.Lost(), First.Lost() * 0.01f);
 	TestEqual(TEXT("each blow counts as from behind"), Third.Lost(), First.Lost() * 2.0f, First.Lost() * 0.02f);
@@ -2286,14 +2311,17 @@ bool FCataclysmVoidDaggerInsideHeldTest::RunTest(const FString&)
 	const auto Holds = [&User](const FGameplayAttribute& Pool) { return User.System->GetNumericAttribute(Pool); };
 	const float Mana = Holds(UCataclysmVitalAttributeSet::GetManaAttribute());
 	const float Fervour = Holds(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute());
+	// WHAT THE ROW'S 150 COMES TO AT THIS FIGHTER'S LEVEL: a cost is written for level 100 and is less below it.
+	const float Price = Skill->ManaCostFor(User.System);
+	TestTrue(TEXT("set-up: it costs mana"), Price > 1.0f);
 	const auto BlowTakes = [&]()
 	{
 		return LastVoidPlainHit(Near.Actor, User.Actor, [&User]() { return 100000.0f - User.Health(); });
 	};
 
 	TestTrue(TEXT("it is pressed"), User.Use(Skill));
-	TestTrue(TEXT("its mana is paid at the press"),
-			 Holds(UCataclysmVitalAttributeSet::GetManaAttribute()) < Mana - 100.0f);
+	TestEqual(TEXT("its mana is paid at the press"),
+			  Mana - Holds(UCataclysmVitalAttributeSet::GetManaAttribute()), Price, 0.1f);
 	TestTrue(TEXT("and its Fervour"),
 			 Holds(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()) < Fervour - 40.0f);
 	TestTrue(TEXT("its user is inside the boss"), Skill->IsInside() && Skill->InsideOf() == Host.Actor);
@@ -2335,8 +2363,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerInsideLetGoTest,
 /**
  * Under Its Skin let go at once takes 400% of the enemy it was inside, against the 300% of the one beside it; let go a
  * second later, 650%. ALWAYS FROM BEHIND: with 100% more damage from behind given to the skill, let go at once takes
- * 800%, and so it does with a wall at the enemy's back, where the fighter comes out before it. A START NO KEY MADE,
- * which nothing could let go of, comes out at once for 400%.
+ * 800%, and so it does with a wall at the enemy's back, where the fighter does not come out behind it. A START NO KEY
+ * MADE, which nothing could let go of, comes out at once for 400%.
  */
 bool FCataclysmVoidDaggerInsideLetGoTest::RunTest(const FString&)
 {
@@ -2378,8 +2406,10 @@ bool FCataclysmVoidDaggerInsideLetGoTest::RunTest(const FString&)
 		LastVoidTurnWest(Near);
 		if (Each.bWallAtItsBack)
 		{
-			// 4 m DEEP AND 4 m WIDE, from 60 cm behind its middle, so there is no room there.
-			LastVoidWall(World, HostAt + FVector(260.0f, 0.0f, 0.0f), FVector(200.0f, 200.0f, 3.0f * LastVoidMetre));
+			// 4 m DEEP AND 4 m WIDE, from 30 cm behind its middle. The fighter's body is 34 cm round, so wherever the
+			// wall leaves it room on this side, its middle is not behind the enemy's.
+			User.StopAtWalls();
+			LastVoidWall(World, HostAt + FVector(230.0f, 0.0f, 0.0f), FVector(200.0f, 200.0f, 10.0f * LastVoidMetre));
 		}
 		UCataclysmMovementSkill* Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Ultimate"));
 		if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
