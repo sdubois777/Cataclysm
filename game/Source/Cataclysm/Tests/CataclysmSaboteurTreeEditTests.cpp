@@ -263,9 +263,16 @@ namespace CataclysmSaboteurTreeEditTest
 	}
 
 	/** A creature of the monsters' side with no armour, evasion or block and an attack that deals nothing. */
-	ACataclysmEnemyCharacter* TreeEditCreature(UWorld* World, const FVector& Where)
+	ACataclysmEnemyCharacter* TreeEditCreature(UWorld* World, const FVector& Where, bool bExactlyThere = false)
 	{
-		ACataclysmEnemyCharacter* Made = World->SpawnActor<ACataclysmEnemyCharacter>(Where, FRotator::ZeroRotator);
+		// EXACTLY THERE, or where the engine moves it to when its body would stand in another's.
+		FActorSpawnParameters Spawn;
+		if (bExactlyThere)
+		{
+			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		}
+		ACataclysmEnemyCharacter* Made =
+			World->SpawnActor<ACataclysmEnemyCharacter>(Where, FRotator::ZeroRotator, Spawn);
 		UAbilitySystemComponent* Its = Made ? Made->GetAbilitySystemComponent() : nullptr;
 		if (!Its)
 		{
@@ -1542,12 +1549,16 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditStandingWireTest,
 		return false;
 	}
 
-	// ONE METRE FROM THE WIRE, AND 0.9 METRES BESIDE THAT ONE; both within the wire's 1.5 metres.
+	// ONE METRE FROM THE WIRE, AND 0.9 METRES BESIDE THAT ONE; both within the wire's 1.5 metres. EXACTLY THERE: two bodies of
+	// 0.48 metres overlap at 0.9, and Scattershot's second wire stands at a random place 1.5 to 3 metres from the first, whose
+	// body can be where a creature is asked for. The engine then moves the creature, and at more than a metre from the one
+	// crossing, the cut rightly leaves it and the wire goes off again for it.
 	const auto TwoAt = [&](const ACataclysmMinion* Wire)
 	{
 		const FVector Ahead = Wire->GetActorLocation() + FVector(TreeEditMetre, 0.0f, 0.0f);
 		return TArray<ACataclysmEnemyCharacter*>{
-			TreeEditCreature(In.World, Ahead), TreeEditCreature(In.World, Ahead + FVector(0.0f, 0.9f * TreeEditMetre, 0.0f))};
+			TreeEditCreature(In.World, Ahead, /*bExactlyThere=*/true),
+			TreeEditCreature(In.World, Ahead + FVector(0.0f, 0.9f * TreeEditMetre, 0.0f), /*bExactlyThere=*/true)};
 	};
 	struct FNamedWire
 	{
@@ -1561,6 +1572,9 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditStandingWireTest,
 		ACataclysmMinion* const Wire = Each.Trap;
 		const TArray<ACataclysmEnemyCharacter*> Two = TwoAt(Wire);
 		if (!TestFalse(TEXT("set-up: two creatures"), Two.Contains(nullptr))
+			|| !TestEqual(*FString::Printf(TEXT("set-up: 0.9 metres apart at %s"), Each.Value),
+						  static_cast<float>(FVector::Dist(Two[0]->GetActorLocation(), Two[1]->GetActorLocation())),
+						  0.9f * TreeEditMetre, 0.1f)
 			|| !TestTrue(*FString::Printf(TEXT("%s goes off for an enemy crossing it"), Each.Value), Wire->StepSkillTrap()))
 		{
 			return false;
