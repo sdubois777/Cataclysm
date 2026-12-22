@@ -2916,8 +2916,9 @@ SCALE_WORDS = {
     # R22 to R25): "for every 1,000 Maximum HP" and "Each 1,000 Maximum HP", with
     # a thousands comma. A LIST of word sets, any one of which must be wholly
     # present, and a tuple of step forms, any one of which must appear.
+    # AND A SHARE, "0.25% of your maximum health" (Warm Core), checked with the value in `SCALES_STATED_AS_A_SHARE`.
     "max_health": ([("for every", "maximum health"), ("for every", "maximum hp"),
-                    ("each", "maximum hp")],
+                    ("each", "maximum hp"), ("% of your maximum health",)],
                    ("{value:g} maximum health", "{value:,g} maximum hp"), None),
     # THE SCALES SLICE D PUT ON A PASSIVE ROW FOR THE FIRST TIME, 2026-11-24.
     # Iron Constitution's "Gain HP equal to 10% of your Armor value" (1 for every
@@ -3014,6 +3015,9 @@ SCALE_WORDS = {
 #: options' third slice, second half (V3b, 2026-11-25).
 SCALES_STATED_AS_A_SHARE = {
     "current_health": "of your current hp",
+    # ONE NODE'S, by (node, scale): Warm Core's "You regenerate 0.25% of your maximum health each second" (2026-12-21), where
+    # the other rows on this scale say "for every 1,000 Maximum HP".
+    ("Singularity_basic_d_a2", "max_health"): "of your maximum health",
 }
 
 
@@ -3257,9 +3261,10 @@ def test_a_scale_matches_the_words_of_the_node_it_is_on(effects, nodes):
             continue
 
         # A SHARE OF A POOL, THE VALUE AND THE STEP TOGETHER. See `SCALES_STATED_AS_A_SHARE`.
-        if scale in SCALES_STATED_AS_A_SHARE:
+        share_of = SCALES_STATED_AS_A_SHARE.get((row["Node"], scale), SCALES_STATED_AS_A_SHARE.get(scale))
+        if share_of is not None:
             share = float(row["ValuePerPoint"]) * 100.0 / step
-            stated = f"{share:g}% {SCALES_STATED_AS_A_SHARE[scale]}"
+            stated = f"{share:g}% {share_of}"
             assert stated in words, (
                 f"{row['Node']} grants {row['ValuePerPoint']} for every {step:g} on the scale {scale!r}, which is "
                 f"{stated!r}, and the node says:\n    {described}")

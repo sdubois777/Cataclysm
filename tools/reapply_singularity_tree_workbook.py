@@ -165,8 +165,10 @@ TREE: tuple[Node, ...] = (
     Node(SING + "basic_d_stem2", "Held Weight", (R("damage_reduction", "flat", 1, **AT_50_FERVOUR),)),
     Node(SING + "basic_d_a0", "Room Inside", (R("class_resource", "flat", 5),)),
     Node(SING + "basic_d_a1", "Deep Layers", (R("armor", "increased", 1, **EVERY_20_FERVOUR),)),
+    # WARM CORE: health regeneration, as the enchantment "Regenerate 1%-3% of your maximum HP per second" is, for each whole
+    # 100 of maximum health. An action "every second" would run in combat only, which the sentence does not say.
     Node(SING + "basic_d_a2", "Warm Core",
-         (A("health", 0.25, event="every_seconds", every_seconds=1, fraction_of="maximum", **AT_50_FERVOUR),)),
+         (R("health_regen", "flat", 0.25, scale="max_health", step=100, **AT_50_FERVOUR),)),
     Node(SING + "basic_d_b0", "Bent Light",
          (R("damage_reduction", "flat", 1.5, cond="hit_is_ranged_attack"),
           R("damage_reduction", "flat", 1.5, cond="hit_is_spell"))),
