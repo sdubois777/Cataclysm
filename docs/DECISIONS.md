@@ -160,6 +160,83 @@ a press orders, are not driven.**
 
 ---
 
+## 2026-12-21 — Five more faults a player would notice: fire laid where the axe did not fly, a mine that spent a melee bonus, bolts projectile count never added, Iron Fortress's missing health, and a spin drawn as one slash (#3250, #3260, #3267, #2927, #813)
+
+**SAID FIRST.**
+- **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
+  line.
+- **Nobody has played it.**
+- **Two of these rest on a reading, ruled by the coordinating session on 2026-12-21 under the owner's delegation:** the
+  way back is part of a shot's path (#3250), and only a trap a skill leaves behind loses its tags (#3260).
+
+**Affects:** `CataclysmProjectile.h` and `.cpp`; `CataclysmSkillTemplate.h` and `.cpp`; `CataclysmSkillTemplates.cpp`;
+`CataclysmMinion.h` and `.cpp`; `CataclysmNecromancerArmy.cpp`; `CataclysmSaveApply.cpp`; `CataclysmStrikeEffect.h` and
+`.cpp`; the tests named below.
+
+### The ground a shot leaves follows the way it flew (#3250)
+
+**The fault.** Emberhurl's fire, and the minions a row sets off along a shot's path, were measured on one straight line
+from where the shot was thrown to the furthest point it reached. A shot that glanced off an enemy, or was bent by a
+Singularity Well, left its fire on a line it never flew.
+
+**What was built.** The shot records each corner of its flight (`ACataclysmProjectile::PathFlown`). One patch is laid along
+each straight piece, and a minion within the shot's width of any piece is set off once. The patches of one shot damage an
+enemy once a second between them, through the rule the patches of one cast already follow, so an enemy standing where two
+pieces meet is not burned twice. A shot that flew straight out and back leaves one patch, as before.
+
+**The way back counts where it is a different line from the way out:** after a glance, after a bend, or to a thrower who
+has moved. A judgement: Emberhurl's text says "leaving its flight path burning", and the return is part of its flight.
+**So a player who walks aside while the axe is out gets a second burning line.**
+
+**A throw that circles its thrower leaves no ground.** The one skill a row makes circle is Skirmish, whose own row states no
+ground, and `tools/tests/test_a_circling_throw_leaves_no_ground.py` fails if it is ever given some. Eight turns of a skill
+that leaves ground would lay about 64 patches.
+
+### A mine a skill leaves behind is no melee blow (#3260)
+
+**The fault.** The mine Grapple leaves kept Grapple's `Type.Melee`. Its blast, seconds later, took the bonuses that wait
+for the player's next melee attack.
+
+**The rule.** A trap a skill LEAVES BEHIND (`LeftTrapRowFrom`: Grapple, Artillery Barrage, Vanishing Trap, Death by a
+Thousand Cuts) drops the skill's delivery tags, as the ground a skill leaves already does. Its damage type and its other
+tags stay. A trap loaded from a save follows the same function.
+
+**A trap that is the skill itself keeps them.** Gut Wire, Impaler and Bolt Trap PLACE their traps; the skill shows the
+player Melee or Projectile, and its blast is the only blow it has. **This corrects the entry that said Gut Wire and
+Impaler "leave traps the same way"**: `LeftTrapRowFrom` is never called for them.
+
+### Projectile count adds bolts to Ballista and Bolt Turret (#3267)
+
+**The owner chose this on 2026-12-10.** One `projectile_count` is one more bolt at full damage, fired with the bolts a
+machine row adds. It asks what every projectile count row asks: that the skill has `Type.Projectile`. Ballista and Bolt
+Turret have it. **The ballistas Iron Fortress builds do not**, because that skill has no Projectile tag, and they gain
+nothing. Nor does a Skeletal Mage. **This replaces the line that said `projectile_count` adds nothing to a ballista.**
+
+### Iron Fortress's machines have the health it states (#2927)
+
+**The fault.** The skill's row says its machines have 150% health. The figure was carried to the machine and never read.
+It now multiplies the machine's health when it is built, each time its health is worked out again while it stands, and
+after a save is loaded.
+
+### A spin is drawn all round (#813)
+
+**The fault.** The slash was drawn where the cursor pointed whatever the swing's angle, so every swing of Pyroclasm,
+Bladestorm or Whirlwind of Steel, which hit on every side, was drawn on top of the last.
+
+**What was built.** Each swing of a 360 degree strike is drawn 120 degrees further round than the one before, so any three
+in a row are drawn on all sides. The first is still drawn where the player aimed. A cone is unchanged. The issue proposed
+360 divided by the number of swings; a fixed turn was chosen because attack speed changes that number during a use.
+**A 360 degree strike that swings once is still one slash in one direction.** A full ring would need new art.
+
+### Tests
+
+Seven new: `Cataclysm.ShotPath.`, three (a pierced shot bent by a well burns where it flew and not on the straight line; a
+glancing shot sets off the minions on its way and no other; an enemy where two pieces meet is burned once a second); two in
+`Cataclysm.BallistaFan.`; one in `Cataclysm.WarSkills.` with Impaler as its control; one in `Cataclysm.Effects.` with a cone
+as its control. **The last reads the direction the slash was asked for. No test can see it drawn.**
+
+---
+
 ## 2026-12-21 — Five faults a player would notice: minions that stand and are struck, the Gatekeeper's Imps that hit for nothing, Necrotic Ground's fog that was never drawn, warnings the fog would colour, and a walk read frame by frame (#3024, #3040, #3251, #3023, #3256)
 
 **SAID FIRST.**
@@ -265,80 +342,312 @@ and fails on the next one.
 
 ---
 
-## 2026-12-21 — Five more faults a player would notice: fire laid where the axe did not fly, a mine that spent a melee bonus, bolts projectile count never added, Iron Fortress's missing health, and a spin drawn as one slash (#3250, #3260, #3267, #2927, #813)
+## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
 
 **SAID FIRST.**
-- **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
-  line.
-- **Nobody has played it.**
-- **Two of these rest on a reading, ruled by the coordinating session on 2026-12-21 under the owner's delegation:** the
-  way back is part of a shot's path (#3250), and only a trap a skill leaves behind loses its tags (#3260).
+- **Nobody has played it.** Its Unreal evidence is in the pull request; this entry records the ruling and the shape.
+- **The description says so.** The design workbook's Enemy Modifiers sheet, Thorns of Glass, now ends
+  "It cannot kill you, and its damage to you is never delayed or turned into Bleeding."
+  (`tools/apply_thorns_cannot_kill_2026_12_21.py`), and `game/Data/EnemyModifiers.csv` carries it.
 
-**Affects:** `CataclysmProjectile.h` and `.cpp`; `CataclysmSkillTemplate.h` and `.cpp`; `CataclysmSkillTemplates.cpp`;
-`CataclysmMinion.h` and `.cpp`; `CataclysmNecromancerArmy.cpp`; `CataclysmSaveApply.cpp`; `CataclysmStrikeEffect.h` and
-`.cpp`; the tests named below.
+**THE RULING.** The owner, 2026-12-21, relayed by the coordinating session: "thorns of glass is still ridiculous. I
+think we just need to make it so it can't kill you." The coordinating session ruled the rest that day:
+- A strike-back that would take the player to 0 health leaves the player at 1 health instead.
+- Everything else stays: its damage (the creature's own attack damage), at most once per the creature's own attack
+  interval, and hits only.
+- **Minions can still die to it.** The owner said "you"; the coordinating session told the owner so.
+- **The strike-back also carries no ailment chance**, so no bleed, burn or poison it laid can tick on and kill the
+  player afterwards, which would contradict a description that says it cannot kill you.
+- **On the player it is neither delayed nor turned into bleeding: it lands at once.** Ruled by the coordinating session
+  under the owner's delegation, 2026-12-21, after a review of this change found that either could still kill. The other two
+  options were to cover only a single delayed strike-back, and to record both as known exceptions; each left a death the
+  player could only find by testing.
+  - **Its cost:** "25%-50% of damage taken is dealt over 4-8 seconds" and the Masochist's The Breaking Point ("converts
+    all damage you take into Bleeding over 5 seconds") do not soften a strike-back.
+  - **Thorns of Glass's description names the exception, and those two keep their text.** The coordinating session's
+    ruling: a player must not have to test to find an exception, and one modifier naming its own is better than two
+    player effects each naming it.
+  - A minion is unchanged, any delay or bleed of its own included.
 
-### The ground a shot leaves follows the way it flew (#3250)
+**WHAT IT CHANGES IN PLAY.**
+- A strike-back larger than the player's health now leaves 1 health rather than killing.
+- The ailment half changes nothing today: no creature has an ailment chance. Every creature's eleven ailment-chance
+  attributes start at 0 (`UCataclysmCombatAttributeSet`), and only the player's class stats write them
+  (`CataclysmPlayerClassStats.cpp`). It is there so a future creature with a chance cannot break the description.
 
-**The fault.** Emberhurl's fire, and the minions a row sets off along a shot's path, were measured on one straight line
-from where the shot was thrown to the furthest point it reached. A shot that glanced off an enemy, or was bent by a
-Singularity Well, left its fire on a line it never flew.
+**THE SHAPE, AND WHY.**
+- A new flag on the blow, `FCataclysmHitDelivery::bCannotKillThePlayer`, stamped on the effect as
+  `Cataclysm.CannotKillThePlayer`. `UCataclysmRetaliation::StrikeBack` is the only place that sets it.
+- **Not `bIsRetaliation`**, which the strike-back already carries: that mark is also on the player's own retaliation,
+  War Fervour's bursts and reflected blows, so reading it would have changed blows the ruling does not name.
+- `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` reads it as **the first of its saves from a lethal blow**, a
+  judgement: it costs nothing, so no save after it (Final Onslaught's cooldown, the Berserker's Fervour, the Demon
+  King's reprieve, Titanfall) is spent on a blow that could not have killed. It sets health to 1 the way every other
+  save there does (`DealtToHealth = Health - 1`).
+- **The player only**: `bCannotKillThisPlayer`, worked out once there, asks that the defending body is an
+  `ACataclysmPlayerCharacter`. The save, the conversion to bleeding and the delayed share all read it.
+- **The save does not subtract the delayed share**, as the saves after it do: none of this blow is delayed.
+- A hit only, as the other blow saves: a damage over time tick is never saved by it, which is why the ailment chance
+  goes too.
 
-**What was built.** The shot records each corner of its flight (`ACataclysmProjectile::PathFlown`). One patch is laid along
-each straight piece, and a minion within the shot's width of any piece is set off once. The patches of one shot damage an
-enemy once a second between them, through the rule the patches of one cast already follow, so an enemy standing where two
-pieces meet is not burned twice. A shot that flew straight out and back leaves one patch, as before.
+**KNOWN AND LEFT.** The drawback "You take 5%-15% damage done to nearby allies" can pass the player a share of a
+strike-back on a minion, and that share can kill. The coordinating session ruled to leave it: that damage comes from the
+drawback the player chose to wear.
 
-**The way back counts where it is a different line from the way out:** after a glance, after a bend, or to a thrower who
-has moved. A judgement: Emberhurl's text says "leaving its flight path burning", and the return is part of its flight.
-**So a player who walks aside while the axe is out gets a second burning line.**
+**EVIDENCE.** Seven new tests in `Cataclysm.ThornsOfGlass.`:
+- `AStrikeBackLargerThanThePlayersHealthLeavesExactlyOne`
+- `AStrikeBackSmallerThanThePlayersHealthIsUnchanged`
+- `AMinionCanStillBeKilledByAStrikeBack`
+- `AnOrdinaryHitByTheSameCreatureCanStillKillThePlayer`
+- `AStrikeBackFromACreatureWithAnAilmentChanceAppliesNoAilment`
+- `AStrikeBackOnAPlayerWhoseDamageIsDelayedLandsAtOnceAndLeavesOne`
+- `AStrikeBackOnAPlayerTurningDamageIntoBleedingLandsAtOnceAndLeavesOne`
 
-**A throw that circles its thrower leaves no ground.** The one skill a row makes circle is Skirmish, whose own row states no
-ground, and `tools/tests/test_a_circling_throw_leaves_no_ground.py` fails if it is ever given some. Eight turns of a skill
-that leaves ground would lay about 64 patches.
+Their run and the guard proofs are recorded in the pull request.
 
-### A mine a skill leaves behind is no melee blow (#3260)
+---
 
-**The fault.** The mine Grapple leaves kept Grapple's `Type.Melee`. Its blast, seconds later, took the bonuses that wait
-for the player's next melee attack.
+## 2026-12-21 — Dungeons with the same days left are listed, and removed by city upgrades, in the order they arrived
 
-**The rule.** A trap a skill LEAVES BEHIND (`LeftTrapRowFrom`: Grapple, Artillery Barrage, Vanishing Trap, Death by a
-Thousand Cuts) drops the skill's delivery tags, as the ground a skill leaves already does. Its damage type and its other
-tags stay. A trap loaded from a save follows the same function.
+**SAID FIRST.**
+- **Nobody has played it, and it has not yet been built or run in Unreal.** Its results belong here once it has run, and
+  not before.
+- **It follows from the entry below.** Timers became whole days there, so two dungeons on one city now often have the
+  same days left. Before that a tie was rare.
 
-**A trap that is the skill itself keeps them.** Gut Wire, Impaler and Bolt Trap PLACE their traps; the skill shows the
-player Melee or Projectile, and its blast is the only blow it has. **This corrects the entry that said Gut Wire and
-Impaler "leave traps the same way"**: `LeftTrapRowFrom` is never called for them.
+**WHAT WAS DECIDED.** The coordinating session ruled it on 2026-12-21, on this session's proposal. It is not the owner's
+ruling and no genre research was done for it. Until this, three places sorted dungeons by days left alone with an engine
+sort that does not keep tied items in the order they came: read from its code, three tied dungeons A, B, C come out as
+B, C, A.
 
-### Projectile count adds bolts to Ballista and Bolt Turret (#3267)
+**WHAT CHANGED.**
+- `UCataclysmEmpireRun::SortSoonestFirst` puts dungeons in the order they resolve, and tied dungeons in the order of
+  their identifiers. That is the order they arrived on the map, because `NextDungeonId` only counts up. A Quest dungeon
+  that moved to another city keeps its identifier, so it counts from when it first arrived.
+- The city screen's list, the city upgrade that removes a share of a city's dungeons, and the cleanse all read it. Each
+  held its own copy of the sort. The empire tree's removal (`TheWarlordsDungeonOn`) already took the first to arrive.
+- `FCataclysmDungeon::WalkDaysPerFloor` is removed. Only tests read it. They read the stored walk now, and two checks
+  that repeated the one beside them are gone. What an unset walk costs is held by the test in
+  `CataclysmEmpireTreeWalkTests.cpp` that walks 12 floors with nothing stored.
 
-**The owner chose this on 2026-12-10.** One `projectile_count` is one more bolt at full damage, fired with the bolts a
-machine row adds. It asks what every projectile count row asks: that the skill has `Type.Projectile`. Ballista and Bolt
-Turret have it. **The ballistas Iron Fortress builds do not**, because that skill has no Projectile tag, and they gain
-nothing. Nor does a Skeletal Mage. **This replaces the line that said `projectile_count` adds nothing to a ballista.**
+**NOT CHANGED.** A dungeon from a save made before whole-day timers keeps its fraction, so two such dungeons that show the
+same whole days can still differ by part of a day, and the sooner one is first.
 
-### Iron Fortress's machines have the health it states (#2927)
+**TESTS.** `Cataclysm.TiedDungeons.`, three tests, each with three dungeons tied: the city screen's list, the removal of a
+quarter of four, and the cleanse's half of three.
 
-**The fault.** The skill's row says its machines have 150% health. The figure was carried to the machine and never read.
-It now multiplies the machine's health when it is built, each time its health is worked out again while it stands, and
-after a save is loaded.
+---
 
-### A spin is drawn all round (#813)
+## 2026-12-21 — A dungeon's walk and its timer are whole days: the walk is rounded to the nearest day where it is worked out, each floor is charged whole days, a new timer is rounded where it is rolled, and no day figure is printed with a fraction
 
-**The fault.** The slash was drawn where the cursor pointed whatever the swing's angle, so every swing of Pyroclasm,
-Bladestorm or Whirlwind of Steel, which hit on every side, was drawn on top of the last.
+**SAID FIRST.**
+- **Nobody has played it, and it has not yet been built or run in Unreal.** The Unreal window (a build,
+  `Cataclysm.WholeDayWalk.` and three guard proofs, then the whole run) is registered and waits its turn on the build
+  machine. Its results belong here once it has run, and not before.
+- **A TIMER WHOSE FRACTION WAS BELOW A HALF NOW BITES A DAY SOONER.** The clock bit on the first whole day at or after
+  the timer, so a timer of 12.3 days bit on day 13 while the screens printed "12". It is now rolled as 12 and bites on
+  day 12. A fraction of a half or more bites on the same day as before.
+- **Nothing rounds a loaded save.** A timer already in one keeps its fraction until that dungeon resolves. A part of a
+  day already spent stays on the run's clock for the rest of that run and never becomes a day, because only whole days
+  are added to it now.
 
-**What was built.** Each swing of a 360 degree strike is drawn 120 degrees further round than the one before, so any three
-in a row are drawn on all sides. The first is still drawn where the player aimed. A cone is unchanged. The issue proposed
-360 divided by the number of swings; a fixed turn was chosen because attack speed changes that number during a use.
-**A 360 degree strike that swings once is still one slash in one direction.** A full ring would need new art.
+**WHAT THE OWNER DECIDED.** 2026-12-21, verbatim: "for some reason i'm getting dungeon walk times of decimals. We've been
+over this, you can't have .x of a day. It's either a day or it isn't. So we need to fix that. It's from the run time
+reductions, but it needs to round to the nearest whole number." The coordinating session ruled the same day that the
+timers are rounded too, that the simulation's walk follows the game, and that each floor is charged whole days.
 
-### Tests
+**THE RULE IS THE OWNER'S, NOT DERIVED FROM RESEARCH.** No genre research was done for this entry. A half rounds up,
+because `FMath::RoundToFloat` is the floor of the figure plus a half.
 
-Seven new: `Cataclysm.ShotPath.`, three (a pierced shot bent by a well burns where it flew and not on the straight line; a
-glancing shot sets off the minions on its way and no other; an enemy where two pieces meet is burned once a second); two in
-`Cataclysm.BallistaFan.`; one in `Cataclysm.WarSkills.` with Impaler as its control; one in `Cataclysm.Effects.` with a cone
-as its control. **The last reads the direction the slash was asked for. No test can see it drawn.**
+**WHAT CHANGED.**
+- `UCataclysmDayClock::WholeDays` gives the nearest whole day, never below 0. It is the one place the rounding is
+  written.
+- `UCataclysmEmpireRun::EffectiveWalkDaysFor` rounds the reduced walk before its minimum (half the base floors, at least
+  1). The empire tree's share nodes (Pacing, Rapid Descent, Fleet Footed) were the only source of a fraction; the flat
+  nodes and the city upgrade remove whole days.
+- `UCataclysmEmpireRun::WalkDaysForFloor` replaces `WalkDaysPerFloorFor`. It charges the floor just reached its whole
+  share of the walk, spread so the floors of a whole walk add up to exactly the figure shown. A float rate's floors did
+  not add up exactly, and `UCataclysmDayClock::TakeAWholeDay` carried the remainder into the next walk. Its only caller
+  in game code is `UCataclysmEmpireRun::SpendFloorTime`, which the game mode now calls with whole days.
+- `UCataclysmSurgeScheduler::MakeDungeon` rounds the jittered timer where it is rolled.
+- **Two empire tree rewards read the rounded walk**, because they read `EffectiveWalkDaysFor`. The days a walk was
+  shortened by, which Speed Runner and Efficiency Premium count in whole days, are now the default walk less the figure
+  on the screen: a 20-day walk cut to 10.4 counts 10 days removed, where it counted 9. A walk that rounds to its minimum
+  now is at its minimum for One-Day Specialist, so 10.4 against a minimum of 10 doubles, where it did not.
+- **Two dungeons on one city now often have the same days left**, because timers are whole. The city screen's order and
+  the upgrades that remove the soonest dungeons take tied dungeons in an order nothing states. Not changed here.
+- The map's walk text prints whole days; its surge label reads the status bar's whole figure
+  (`UCataclysmEmpireStatusBar::DaysToNextSurgeIn`), so the two cannot differ by a day; two debug lines print whole days.
+- **The simulation's `run_days_for` rounds to the nearest whole day, at least 1.** It rounded up until this entry.
+  `experiments.py` was not run.
+- **The design document's paragraph on a floor's starting rate states the whole-day rule and the shortest walk**, half
+  the starting depth. It still said an invested player could run a fifty floor dungeon "in a couple of days", which the
+  owner's ruling of 2026-12-17 had ended. `game/README.md` and the comments that said a floor costs part of a day are
+  corrected with it.
+
+**THE TWO EXPLORER ANALYSIS SCRIPTS KEEP ROUNDING UP**, as records of the 2026-12-06 sizing of the walk-time nodes
+(`sim/analyse_explorer_rate.py`, `sim/analyse_explorer_shape.py`), and are unchanged. Moving them to the new rounding
+would move their recorded conclusions: the multiplier window's lower bound from x0.125 to x0.1875, and the per-point
+values inside it from 0.025 and 0.03 to 0.025 alone. Three tests whose only job was to hold the scripts' walk formula to
+the live simulation are removed, by the coordinating session's ruling of 2026-12-21, because from this entry the two
+differ by design:
+- `sim/tests/test_explorer_rate.py::test_the_scripts_walk_days_match_the_shipped_engine`
+- `sim/tests/test_explorer_shape.py::test_the_shape_table_matches_the_engine`
+- `sim/tests/test_explorer_shape.py::test_a_cow_level_keeps_its_doubled_walk_under_every_candidate`
+
+The scripts' conclusion tests are unchanged and pass. **The shipped walk-node values do not depend on this**: 0.01 a point
+for Pacing, 0.025 for Rapid Descent and 0.12 for Fleet Footed are the empire tree's own data.
+
+**NOT CHANGED.**
+- The simulation's resolve timers keep their fractions.
+- `UCataclysmEmpireRun::AddDungeon`'s default timer is `ResolveDaysFor(floors)`, unrounded. Every path in the game sets
+  the rolled timer straight after, so no game timer keeps it.
+- Forge days, city upgrade build days, respec and death days were already whole.
+
+**TESTS.**
+- `Cataclysm.WholeDayWalk.`, five tests: a reduced walk is rounded to the nearest day (8.4 to 8, 7.5 to 8); a walk
+  reduced below a day costs 1; every floor is charged whole days and a whole walk spends the figure shown; no walk
+  figure has a fraction, over 14,520 combinations of the walk nodes; a rolled timer is whole and the screen shows the day
+  it bites.
+- The surge, rift, empire tree walk, empire screen and city screen tests that expected fractions now expect whole days.
+- `tools/tests/test_day_figures_are_whole_on_screen.py`: no format string in game code prints a figure with decimal
+  places followed straight after by "day" or "days". On its first run it found one game line, the run's description of
+  its dungeons ("%.1f days until it resolves"), changed here; the walk console command's "%.1f days" was changed before
+  the check was written.
+- `sim/tests/test_engine.py`: the simulation rounds to the nearest (7.5 to 8, 8.4 to 8, 5.6 to 6) and never below 1.
+
+---
+
+## 2026-12-21 — A whole Unreal test run is divided between 4 editors by pieces of test names, and fails unless every test ran exactly once
+
+**SAID FIRST.**
+- **More than 4 editors has not been measured.** The runs planned with 6 and 8 were not made.
+- **The timings are approximate.** Other sessions were working. The processor load was recorded in the runs with 4
+  editors and not in the run with one.
+- **The run in one editor and the passing run in 4 were not on the same commit.** Their game code differs by the tiers
+  3 to 8 change, which renamed two tests. The comparison by name allowed exactly those two.
+- **Two faults were found by running and not by reading**: a cache file all the editors wrote, and a wrong rule for
+  which tests a filter picks. The engine's `.cpp` files are not in this install. The editors may share another file that
+  no run has shown yet.
+
+**WHY.** The project owner asked on 2026-12-21 for continuous integration to be faster (the entry below on the Python
+suite), and the coordinating session asked for the same of the Unreal run. One Unreal run happens at a time on this
+desktop, so every branch waits for the whole run of the one before it.
+
+**WHAT WAS MEASURED.**
+
+| Run | Result |
+|---|---|
+| One editor, at `65d226b0e` | 8108 performed, 8108 succeeded, 104 skipped halves, 0 saves left behind; about 1,366 s by its log |
+| 3 editors, 165 tests, at `26d3ba39e` | 1 failed. All three wrote `game/Intermediate/CachedAssetRegistry` within two seconds; one could not move its file into place, and the engine charged that error to the test then running. Alone it passed |
+| 3 editors, the same 165, at `6410aded9`, with `-NoAssetRegistryCacheWrite` | 165 succeeded; no editor wrote that file |
+| 4 editors, at `6410aded9` | 8116 succeeded, so the run failed: 8 tests ran in two editors. 357 s; editors' peaks 4,615 to 6,143 MB |
+| **4 editors, at `4851beb2e`, by the plain command** | 8108 performed, 8108 succeeded, each once, the same 104 skipped halves, 0 saves left behind; 385 s; peaks 4,973 to 5,827 MB |
+
+**WHAT WAS DECIDED.**
+
+| Question | Decision | Why |
+|---|---|---|
+| How to say which tests an editor runs | Pieces of names, cut from the declared names | The engine's command line holds 16,384 characters and the names are about 610,000 |
+| What a filter picks | Every test whose full name holds it anywhere, whatever the case | Measured: that rule gives exactly the tests each of four editors ran. `CLAUDE.md` said "prefix". `Cataclysm.A`, `Cataclysm.I` and `Cataclysm.T` also picked eight tests of `Cataclysm.CreatureCataclysm.` |
+| What proves the division complete | After the run, every declared name and every name in the engine's own list must have run exactly once | A check of the plan alone passed the division that ran 8 tests twice |
+| A crashed editor | The whole run has no count and fails | Otherwise a shorter run reads as a pass |
+| How many editors | 4, fewer when less than 6,200 MB for each and 6,000 MB besides are free | 4 is what was measured. From 4 to 6 could save about 2 minutes, and other sessions use the desktop |
+| Guard proofs and narrower prefixes | One editor, as before | Their results are read from one log, and each editor takes about 28 seconds to reach its first test |
+| Making single tests faster | None changed | None could be made faster by a change that is plainly equivalent and stays out of game code |
+
+**Affects:** the new `tools/unreal_parallel.py`, `tools/unreal_test_times.json` and
+`tools/tests/test_unreal_parallel.py`; `tools/unreal_build.py` (the `tests` command, `--processes`, the declared count,
+the `Group` lines); `tools/tests/conftest.py`, where no Python test can start an editor; `CLAUDE.md`; `.gitignore`.
+
+---
+
+## 2026-12-21 — Tiers 3 to 8 are scaled from tier 2: each tier's enemies hit 1.54 times as hard and have 1.49 times the health of the tier before's, the owner's growth from tier 1 to tier 2 carried with 5% and 10% on top
+
+**SAID FIRST.**
+- **Nobody has played past tier 2.** Every figure for tiers 3 to 8 carries one measured step, tier 1's boss win to
+  tier 2's middle floors, forward six more times. **Each tier is to be re-fitted from the owner's play when the owner
+  reaches it**, as tier 2 was.
+- **Not yet built in Unreal when this was written.** The game's tables were edited and the Python suite reads them;
+  no automation test had run against them.
+- **The carried character loses more first floors each tier, by design of the rise.** Walked as
+  `tools/tests/test_tiers_scaled_from_tier_2.py` walks tier 3, the owner's tier 2 character grown by the carried ratio
+  lost 14 of 81 of tier 4's opening first floors, 22 of 82 at tier 5, 19 of 73 at tier 6, 42 of 85 at tier 7 and 47
+  of 80 at tier 8, the median lowest health on a won floor falling from 57% to 18%. The 5% and 10% rise compounds to
+  about twice the danger by tier 8 against a character that grows only by the carried ratio. No test pins these.
+  **The project owner, asked the same day whether to keep that rise or drop it: "You can leave it for now".** The rise
+  stays as built, and is to be revisited after the owner plays tier 3 or 4.
+- **The design's tier 8 table is a result now, not a target, and it moved a long way.** The reference character takes
+  about 13 times as many hits to die from a Common or an Elite (770 from an Imp where it was 60), about 25 times from
+  a Legendary or a Herald, and 1450 from the arena Gatekeeper where it was 2. The Elite Brute's slam (0.7% of its pool) and stomp (1.8%) no longer stun it at tier 8.
+- **A level 100 character with no gear is no longer killed by one plain hit of the tier 8 arena boss.**
+  `sim/tests/test_survivability.py` records that as the project owner's wish and still holds it, but for the design's
+  creature and not for the one the game builds. The game's hit averages 475 before defences, about 317,700 until this
+  entry; a level 100 Ravager with no gear has 2,110 health with no attribute points and 6,330 with 100 in Vitality.
+- **The owner's energy shield, 290, is a lower bound**: the most any hit in the log broke.
+
+**The ruling.** The project owner, 2026-12-21, after playing tier 2 on the packaged game: "the t2 difficulty felt
+good. Probably good to scale it through the rest of the tiers". The coordinating session, the same day, under the
+owner's delegation, accepted the figures below: the carried ratio, health x1.47 and damage x1.35 a tier, and a rise
+of 5% in hit and 10% in health a tier against it; all of tiers 3 to 8 shipped at once; the Herald and Legendary half
+held through tier 8; the tier 8 hits-to-kill table, the Elite Brute and the Legendary Sentinel recomputed, with the
+design's reference character kept as the row label.
+
+**The measurement.** Copies of the packaged game's logs, `Cataclysm-backup-2026.12.21-18.40.00.log` for tier 2:
+floors 12 to 23 of a 38-floor dungeon, levels 25 to 26, on the package that carries tier 2's 11.7 times damage.
+- Twelve floors in 851 combat seconds, one death. Damage taken a floor as a share of the 1,208 health pool: median
+  95%, mean 90%, most 202%. Biggest hits 829 and 739. Minions landed 76% of the damage; 8.8 minion deaths a floor.
+- Health grew from 820 at tier 1's boss win (level 18) to 1,208: **x1.47**.
+- Median damage sent a blow, tier 1's boss win to tier 2: Compel 1,120 to 1,472 (x1.31), the Skeletal Mage 1,687 to
+  2,339 (x1.39), the Imps 1,007 to 1,033 (x1.03). **x1.35 is the mean of the first two**; the Imps' was not counted.
+  A judgement, labelled as one: the two that rose are the character's main damage, and the Imps' blow hardly moved.
+
+**The fit.** For each tier past 2, the Outpost damage scale is set so the median Common hit over twelve floor shapes
+(12, 25, 38 and 50 floors; first, middle and last floor) is (1.47 x 1.05) = 1.5435 times the tier before's, and the
+health scale so its health is (1.35 x 1.10) = 1.485 times. The other rings keep tier 1's ratios to the Outpost: x2.0,
+x2.4 and x1.4. The arena boss (the Gatekeeper, Cataclysm Boss rung, last floor of a 125-floor Cataclysm on the Pillar)
+takes the same two ratios from tier 2's 0.00807 and 1.89 through its arena multiples.
+
+| Tier | Outpost | Bulwark | Sanctuary | Pillar | Health scale | Arena health | Arena damage |
+| :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| 3 | 0.1121 | 0.2242 | 0.2690 | 0.1569 | 0.7266 | 2.32 | 0.00956 |
+| 4 | 0.0949 | 0.1898 | 0.2278 | 0.1329 | 0.6878 | 2.65 | 0.0105 |
+| 5 | 0.0847 | 0.1694 | 0.2033 | 0.1186 | 0.7194 | 2.83 | 0.0109 |
+| 6 | 0.0753 | 0.1506 | 0.1807 | 0.1054 | 0.7391 | 2.99 | 0.0112 |
+| 7 | 0.0837 | 0.1674 | 0.2009 | 0.1172 | 0.8519 | 3.16 | 0.0114 |
+| 8 | 0.0937 | 0.1874 | 0.2249 | 0.1312 | 1.0121 | 3.24 | 0.0114 |
+
+Realised in the simulation, the Common hit is 1.544, 2.381, 3.677, 5.672, 8.756 and 13.521 times tier 2's at tiers 3
+to 8, and the boss's 1.543 to 13.571. Until this entry tiers 3 to 8 stood on a line from 0.429 to 1.00, the same on
+every ring, with no health scale, no Herald and Legendary cut, and arena bosses at five times their rung's health and
+unmoved damage: tier 3's Common hit 5.9 times tier 2's, and its arena boss 441 times.
+
+**Where the health scale lives, and why.** In a new table, `enemy_stats.HEALTH_SCALE_BY_TIER` and
+`UCataclysmEnemyScore::HealthScaleByTier`, multiplying the creature the game builds (`strength_on_floor`,
+`UCataclysmEnemyStrength::StartingFiguresFor`), and not in `HEALTH_FACTOR_BY_TIER`. Every affix value is fitted to
+the design's creature (`affixes.damage_target` reads `stats_on_floor`), so moving the health factor would have moved
+the player's affix damage with it. Tiers 1 and 2 are 1.0.
+
+**The Corrupted Stalker is re-fitted by its existing rule**, "as dangerous as the Boss rung on the same floor"
+(`fight.fitted_to_the_game`): health multipliers 0.36, 0.37, 0.38, 0.46, 0.49 and 0.47 at tiers 3 to 8 (0.42, 0.46,
+0.45, 0.51, 0.49 and 0.46 before), damage 0.58, 0.60, 0.66, 0.68, 0.93 and 1.26 (2.20, 3.43, 5.11, 6.93, 9.80 and
+13.43 before). Not in the brief; required by the rule, since the Boss rung it
+is measured against moved. Its damage on a ring follows the ring's damage scale over the Outpost's, as at tiers 1 and
+2. Tiers 1 and 2 reproduce their table.
+
+**No genre research.** This sets constants inside the existing shape: the damage scale by tier and ring, and the
+health a tier. The shape of the step, carry the player's measured growth and rise a little against it, is the
+coordinating session's judgement, labelled as one; it is the one tier 2 was fitted by, from play.
+
+**Tests.** `tools/tests/test_tiers_scaled_from_tier_2.py`: the game's tables equal the simulation's; the median
+Common and the arena boss each rise x1.5435 in hit and x1.485 in health a tier past 2, to 1%, and rise every tier;
+the owner's tier 2 character (level 26; x2.3778 health, 1,208 and 290 over the class's 630; x23.6548 damage, which
+removes 684 x 1.35 = 923 a second from tier 1's Cataclysm boss) loses at most 5 of tier 3's 75 opening first floors
+with a median lowest health of at least 65% (measured: 5, 70.2%); and tier 3's figures before this entry lose at
+least 60 (measured: all 75). Guard proof, `tools/prove_guard.py`: tier 5's Outpost figure lowered from 0.0847 to
+0.0747 in both the simulation and the game failed exactly
+`test_each_tier_hits_harder_and_lives_longer_than_the_last_by_the_ruled_step[the median Common]` and passed with it
+restored, 6 of 6.
 
 ---
 

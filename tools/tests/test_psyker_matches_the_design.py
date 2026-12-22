@@ -669,25 +669,29 @@ def arena_table(code, name):
 
 
 def test_every_arena_boss_holds_the_designed_multiple_of_its_health():
-    """The GDD, "The arenas": every arena's boss holds five times the health its rung gives from tier 3, 1.89 times at
-    tier 2 (the coordinating session's of 2026-12-19) and 1.75 times at tier 1 (the owner's ruling of 2026-12-18)."""
+    """The GDD, "The arenas": every arena's boss holds 1.75 times the health its rung gives at tier 1 (the owner's
+    ruling of 2026-12-18), 1.89 times at tier 2 (the coordinating session's of 2026-12-19), and six figures at tiers 3
+    to 8, scaled from tier 2 on 2026-12-21 (five at each until then)."""
     health = arena_table(without_comments(read(DUNGEON_MODE_HEADER)), "CataclysmArenaBossHealthMultiplierByTier")
-    stated = re.search(r"Every arena's boss holds (\w+) times the health its rung gives from tier 3, "
-                       r"(\d+(?:\.\d+)?) times at tier 2 and (\d+(?:\.\d+)?) times at\s+tier 1", read(DESIGN))
+    stated = re.search(r"Every arena's boss holds (\d+(?:\.\d+)?) times the health its rung gives at tier 1, "
+                       r"(\d+(?:\.\d+)?) times at tier 2, and ([\d.,\s]+?) and (\d+(?:\.\d+)?) times at tiers 3 to 8",
+                       " ".join(read(DESIGN).split()))
     assert stated is not None, "the GDD no longer says how many times its rung's health every arena boss holds"
-    assert health == pytest.approx([float(stated.group(3)), float(stated.group(2))] + [WORDS[stated.group(1)]] * 6)
+    later = [float(cell) for cell in stated.group(3).replace(",", " ").split()] + [float(stated.group(4))]
+    assert health == pytest.approx([float(stated.group(1)), float(stated.group(2))] + later)
 
 
 def test_every_arena_boss_strikes_for_the_designed_multiple_of_its_damage():
     """The GDD, "The arenas": every arena boss's attack damage is multiplied by 0.053 at tier 1 (the owner's ruling of
     2026-12-18), by 0.00807 at tier 2 (the coordinating session's end-of-tier rule of 2026-12-19, held at the same plain hit when tier
-    2's ordinary damage rose 11.7 times on 2026-12-20), and from tier 3 by
-    nothing."""
+    2's ordinary damage rose 11.7 times on 2026-12-20), and at tiers 3 to 8 by six figures scaled from tier 2 on
+    2026-12-21 (by nothing until then)."""
     damage = arena_table(without_comments(read(DUNGEON_MODE_HEADER)), "CataclysmArenaBossDamageMultiplierByTier")
-    stated = re.search(r"its attack damage is multiplied by (\d+(?:\.\d+)?) at tier 1\s+and (\d+(?:\.\d+)?) at tier 2",
-                       read(DESIGN))
-    assert stated is not None, "the GDD no longer says what multiplies an arena boss's damage at tiers 1 and 2"
-    assert damage == pytest.approx([float(stated.group(1)), float(stated.group(2))] + [1.0] * 6)
+    stated = re.search(r"attack damage is multiplied by (\d+(?:\.\d+)?) at tier 1, (\d+(?:\.\d+)?) at tier 2, and "
+                       r"([\d.,\s]+?) and (\d+(?:\.\d+)?) at tiers 3 to 8", " ".join(read(DESIGN).split()))
+    assert stated is not None, "the GDD no longer says what multiplies an arena boss's damage at each tier"
+    later = [float(cell) for cell in stated.group(3).replace(",", " ").split()] + [float(stated.group(4))]
+    assert damage == pytest.approx([float(stated.group(1)), float(stated.group(2))] + later)
 
 
 def test_a_critical_1200_percent_blow_lands_about_85_percent_of_the_measured_character_at_tier_1():

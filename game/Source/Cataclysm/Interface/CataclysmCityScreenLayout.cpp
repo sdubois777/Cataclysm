@@ -175,12 +175,7 @@ TArray<int32> UCataclysmCityScreenLayout::DungeonIdsFor(
 	// whether it is about to be bitten and by what, so the most urgent threat
 	// must not be buried under three that are weeks away.
 	TArray<int32> Standing = Run->DungeonsOn(CityId);
-
-	Standing.Sort([Run](const int32 Left, const int32 Right)
-				  {
-					  return Run->Clock->DaysUntilResolveFor(Left)
-							 < Run->Clock->DaysUntilResolveFor(Right);
-				  });
+	Run->SortSoonestFirst(Standing);
 
 	// ONLY WHAT THE RUN CAN FIND, so every identifier here has a line and the
 	// line and the Walk button under it stand for the same dungeon.

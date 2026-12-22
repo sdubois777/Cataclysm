@@ -121,7 +121,7 @@ def test_it_halves_the_counted_dungeons_and_what_each_city_holds() -> None:
     assert "if (!City.bFallen)" in cleanse, "the cleanse does not leave a fallen city out"
     for kind in ("Quest", "FallenCity", "Cataclysm"):
         assert f"Dungeon.Type != ECataclysmDungeonType::{kind}" in cleanse, f"a {kind} dungeon is counted"
-    assert "Clock->DaysUntilResolveFor(Left) < Clock->DaysUntilResolveFor(Right)" in cleanse, "not soonest first"
+    assert "SortSoonestFirst(Counted);" in cleanse, "not soonest first"
     assert "FMath::RoundToInt(Counted.Num() * UCataclysmCityUpgradeRules::CleanseDungeonShare)" in cleanse
     assert "RemoveDungeon(Counted[Index]);" in cleanse and "ClearDungeon" not in cleanse, (
         "the cleanse clears dungeons, which pays for them, where it should remove them")

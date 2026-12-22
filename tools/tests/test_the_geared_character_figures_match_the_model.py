@@ -13,7 +13,9 @@ WHERE THE FIGURES COME FROM, so a reader can recompute any of them:
     each layer                     `damage.armor_reduction`, `effective_resistance`, `BLOCK_DAMAGE_REDUCTION` and
                                    `effective_damage_reduction`, `sim/cataclysm_sim/damage.py`
     all four together              one less `reference_build.damage_taken_fraction(8)`
-    each enemy                     `enemy_stats.stats_on_floor(rarity, 8, "Cataclysm", kind=name)`, at the rarity it
+    each enemy                     `enemy_stats.strength_on_floor(rarity, 8, "Cataclysm", kind=name)`, the
+                                   creature the game builds (since 2026-12-21; the design's `stats_on_floor` until
+                                   then), the Cataclysm Boss on the Pillar times its arena multiple, at the rarity it
                                    is normally met at: the seven `sim/tests/test_survivability.py` names
     its hits                       `damage.hits_to_kill` with one of its average hits, as that file computes them
     its seconds                    those hits, rounded up, times its attack interval
@@ -42,6 +44,8 @@ import pytest
 from cataclysm_sim import damage as dmg
 from cataclysm_sim import enemy_stats as es
 from cataclysm_sim import reference_build as rb
+from cataclysm_sim.character import Attributes, Character
+from cataclysm_sim.classes import DEMONIC_CLASSES
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 GDD = REPO_ROOT / "docs" / "Cataclysm_GDD_v2.md"
@@ -123,11 +127,28 @@ def layers() -> dict[str, float]:
     }
 
 
+def arena_damage_multiple(tier: int) -> float:
+    """The game's `CataclysmArenaBossDamageMultiplierByTier` at this tier, read from the header."""
+    header = (pathlib.Path(__file__).resolve().parents[2] / "game" / "Source" / "Cataclysm" / "Dungeon"
+              / "CataclysmDungeonGameMode.h").read_text(encoding="utf-8")
+    cells = re.search(r"CataclysmArenaBossDamageMultiplierByTier\[8\]\s*=\s*\{([^}]*)\}", header).group(1)
+    return [float(cell.strip().rstrip("f")) for cell in cells.split(",")][tier - 1]
+
+
 def enemy_row(name: str, rarity: str) -> tuple[int, float]:
-    """Hits, rounded up, and seconds for one enemy to kill the reference character at tier 8."""
-    e = es.stats_on_floor(rarity, TIER, "Cataclysm", kind=name)
-    hits = dmg.hits_to_kill(dmg.Attacker(damage=e.average_damage_per_hit, damage_type=e.damage_type),
-                            rb.defender(TIER))
+    """Hits, rounded up, and seconds for one enemy to kill the reference character at tier 8.
+
+    AS THE GAME BUILDS IT SINCE 2026-12-21 (`enemy_stats.strength_on_floor`), when tiers 3 to 8 were scaled from tier 2
+    and the table became a result of that curve rather than its target: the last floor of a 50-floor Cataclysm dungeon
+    rolled on an Outpost, and a Cataclysm Boss on the Pillar with its arena's damage multiple, where it is met. The
+    design's creature (`stats_on_floor`) until then."""
+    if rarity == "Cataclysm Boss":
+        e = es.strength_on_floor(rarity, TIER, "Cataclysm", kind=name, ring="Pillar")
+        hit = e.average_damage_per_hit * arena_damage_multiple(TIER)
+    else:
+        e = es.strength_on_floor(rarity, TIER, "Cataclysm", kind=name)
+        hit = e.average_damage_per_hit
+    hits = dmg.hits_to_kill(dmg.Attacker(damage=hit, damage_type=e.damage_type), rb.defender(TIER))
     return math.ceil(hits), math.ceil(hits) * e.attack_interval
 
 
@@ -219,6 +240,21 @@ def test_the_pack_sentence_under_the_table_is_the_models(section):
     for text, pack in zip(stated.groups(), (1, 10, 20), strict=True):
         assert agrees(text, one / pack), (
             f"the section says {pack} Imp(s) take {text} s; the model gives {one / pack:.2f}")
+
+
+def test_the_gearless_sentence_is_the_models(section):
+    """The Gatekeeper's arena hit at tier 8 as the game builds it, beside the health of a level 100 character with
+    nothing on. The hit was many times that health until tiers 3 to 8 were scaled from tier 2 on 2026-12-21."""
+    stated = re.search(r"arena hit at tier 8 averages " + NUMBER + r" before defences, and a Ravager at level 100 with "
+                       r"no gear and no attribute points has " + NUMBER + r" health", flat(section))
+    assert stated, "the section no longer sets the Gatekeeper's hit beside a gearless character's health"
+    boss = es.strength_on_floor("Cataclysm Boss", TIER, "Cataclysm", kind="Gatekeeper", ring="Pillar")
+    hit = boss.average_damage_per_hit * arena_damage_multiple(TIER)
+    bare = Character(DEMONIC_CLASSES["Ravager"], level=100, attributes=Attributes())
+    pool = bare.stat("max_health") + bare.stat("max_energy_shield")
+    assert round(hit) == int(stated.group(1).replace(",", "")), f"the model's hit averages {hit:.1f}"
+    assert round(pool) == int(stated.group(2).replace(",", "")), f"the model's gearless pool is {pool:.1f}"
+    assert hit < pool, "a plain hit kills a gearless character again: the sentence says it does not"
 
 
 def test_the_imps_reach_quotes_the_same_pack_figures(document):

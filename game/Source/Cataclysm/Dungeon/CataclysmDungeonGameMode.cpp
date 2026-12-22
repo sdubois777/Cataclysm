@@ -18912,7 +18912,7 @@ bool ACataclysmDungeonGameMode::GoDownOneFloor(APawn* PawnToMove)
 
 	// AND A FLOOR COSTS TIME. One day as a starting rate, and less than that once
 	// a city upgrade or the empire tree has shortened the walk -- see
-	// `FCataclysmDungeon::WalkDaysPerFloor`, which is the rate this charges.
+	// `UCataclysmEmpireRun::WalkDaysForFloor`, which is what this charges.
 	// Until issue #1092 nothing in the game spent any of it.
 	//
 	// WHAT DOES NOT MOVE WHEN THE WALK GETS SHORTER: the floor count, what the
@@ -19220,15 +19220,20 @@ void ACataclysmDungeonGameMode::SpendFloorTimeInTheEmpire()
 		return;
 	}
 
-	// OTHERWISE THE DUNGEON'S OWN RATE, which is one day a floor unless a city
-	// upgrade lowered it. `SpendFloorTime` turns the cost into whole days, and
-	// while the player is inside the dungeon it OWES them rather than running
+	// OTHERWISE THE DUNGEON'S OWN WALK, which is one day a floor unless something
+	// shortened it. While the player is inside the dungeon `SpendFloorTime` OWES
+	// the days rather than running
 	// them: nothing resolves until the player leaves, the owner's decision of
 	// 2026-10-24. `LeaveEmpireDungeon` runs them, and adds their reports here.
 	//
-	// AS THE RUN READS IT WITH THE EMPIRE UPGRADE TREE, since issue #2741 slice 4: the stored rate, less the tree's
-	// walk nodes, which cannot change during a walk, so every floor of it is charged the same rate.
-	DaysSpentWalking.Append(Run->SpendFloorTime(Run->WalkDaysPerFloorFor(*Dungeon)));
+	// AS THE RUN READS IT WITH THE EMPIRE UPGRADE TREE, since issue #2741 slice 4: the stored walk, less the tree's
+	// walk nodes, which cannot change during a walk.
+	//
+	// WHOLE DAYS FOR THE FLOOR JUST REACHED, since 2026-12-21: the walk's whole figure spread over its floors, so a
+	// whole walk spends exactly the days the map shows and no part of a day is carried into the next one. The owner:
+	// "It's either a day or it isn't."
+	DaysSpentWalking.Append(
+		Run->SpendFloorTime(static_cast<float>(Run->WalkDaysForFloor(*Dungeon, ChooseFloorNumber()))));
 }
 
 bool ACataclysmDungeonGameMode::EnterEmpireDungeon(int32 DungeonId)
@@ -19291,8 +19296,8 @@ bool ACataclysmDungeonGameMode::EnterEmpireDungeon(int32 DungeonId)
 
 	// FLOOR 1 IS A FLOOR, AND A FLOOR COSTS A DAY TO BEGIN WITH. Walking N
 	// floors costs N days at that starting rate: one for arriving and one for
-	// each descent. `SpendFloorTimeInTheEmpire` charges the dungeon's own
-	// `WalkDaysPerFloor`, which a city upgrade can have lowered.
+	// each descent. `SpendFloorTimeInTheEmpire` charges the floor's share of the
+	// dungeon's own walk, which a city upgrade or the empire tree can have lowered.
 	SpendFloorTimeInTheEmpire();
 
 	// A WALK BEGINS HAVING PICKED UP NO GOLD, for the PLAY LOOP line its end says. Issue #2742. AND HAVING DROPPED NONE,

@@ -15,7 +15,8 @@ one; that the boss is not given Infinite Depths; that The Warlord takes no draw 
 WHAT IS CHECKED:
   1. the share nodes compound to `run_days_mult`, Sovereign's Haste is `run_days_flat_per_type` to its cap, the flat
      floor nodes at full are `floor_delta`, and Infinite Depths is `floor_delta_per_type`;
-  2. the game mode charges `Run->WalkDaysPerFloorFor(...)`;
+  2. the game mode charges `Run->WalkDaysForFloor(...)` of the floor just reached, whole days since 2026-12-21, and
+     the walk is rounded to whole days in `EffectiveWalkDaysFor`;
   3. the boss's floors are counted with `FloorsAddedTo(/*bTheBoss*/ true, ...)` and every other dungeon's with false;
   4. Veteran's Edge multiplies the award on the line after `EmpirePointsFor`;
   5. The Warlord's roll is a stream of its own and it removes through `RemoveDungeon`.
@@ -133,10 +134,27 @@ def test_every_reduced_walk_is_held_at_half_the_base_depth() -> None:
 
 
 def test_the_game_mode_charges_the_runs_effective_walk() -> None:
+    """SINCE 2026-12-21 IN WHOLE DAYS FOR THE FLOOR JUST REACHED: `WalkDaysForFloor` spreads the walk's whole figure over
+    its floors, so a whole walk spends exactly what the map shows. It charged `WalkDaysPerFloorFor`, a float rate, until
+    then, and a float rate's floors did not add up to the walk exactly."""
     charge = body(code(GAME_MODE), "void ACataclysmDungeonGameMode::SpendFloorTimeInTheEmpire()")
-    assert "Run->SpendFloorTime(Run->WalkDaysPerFloorFor(*Dungeon))" in charge, (
-        "the game mode no longer charges a floor at the run's effective walk, so the tree's walk nodes would not reach it")
-    assert "Dungeon->WalkDaysPerFloor()" not in charge
+    assert "Run->SpendFloorTime(static_cast<float>(Run->WalkDaysForFloor(*Dungeon, ChooseFloorNumber())))" in charge, (
+        "the game mode no longer charges a floor whole days of the run's effective walk")
+    assert "WalkDaysPerFloorFor" not in charge
+
+
+def test_the_walk_is_rounded_to_whole_days_where_it_is_worked_out() -> None:
+    """THE OWNER, 2026-12-21: "you can't have .x of a day ... it needs to round to the nearest whole number". The share
+    left is what makes a fraction, so the reduced figure is rounded through `UCataclysmDayClock::WholeDays` before the
+    minimum, and the stored figure is held to whole days too. A control: `WholeDays` is the floor of the figure plus a
+    half, the nearest with a half rounded up."""
+    walk = body(code(EMPIRE / "CataclysmEmpireRun.cpp"),
+                "float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const")
+    assert "return FMath::Max(Minimum, UCataclysmDayClock::WholeDays(Days));" in walk, walk
+    assert "const float Stored = UCataclysmDayClock::WholeDays(" in walk, walk
+    whole = body(code(SOURCE / "CataclysmEmpire" / "DayClock" / "CataclysmDayClock.cpp"),
+                 "float UCataclysmDayClock::WholeDays(float Days)")
+    assert "FMath::RoundToFloat(FMath::Max(0.0f, Days))" in whole, whole
 
 
 def test_the_boss_is_not_given_infinite_depths_and_every_other_dungeon_is() -> None:
