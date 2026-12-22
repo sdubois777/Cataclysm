@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmChorus.h"
 #include "AbilitySystem/CataclysmMeshWidth.h"
@@ -444,6 +445,10 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 		Projectile->SpentIncreasePercent = Firing->LastNextUseIncreasePercent;
 		Projectile->SpentMoreMultiplier = Firing->LastNextUseMoreMultiplier;
 
+		// AND WHETHER IT STRIKES AN AREA, and one half as wide, for the Singularity's choices (2026-12-22).
+		Projectile->bStrikesAnArea = Firing->StrikesAnArea();
+		Projectile->bHalfAsWide = Firing->StrikesHalfAsWide();
+
 		// AND THE AILMENT ITS ROW STATES, read off the firing skill here rather than added to the argument list above,
 		// so every shot `UCataclysmProjectileSkill::FireOneOfTheUse` fires carries it without being told. Issue #2580, [N1].
 		Projectile->StatedAilment = Firing->Params.Ailment;
@@ -843,6 +848,8 @@ void ACataclysmProjectile::CarriesWhatWasFiredWith(const ACataclysmProjectile& P
 	SkillHealthCostPercent = Parent.SkillHealthCostPercent;
 	SpentIncreasePercent = Parent.SpentIncreasePercent;
 	SpentMoreMultiplier = Parent.SpentMoreMultiplier;
+	bStrikesAnArea = Parent.bStrikesAnArea;
+	bHalfAsWide = Parent.bHalfAsWide;
 	bStrikesFromAPoint = Parent.bStrikesFromAPoint;
 	StrikesFromPoint = Parent.StrikesFromPoint;
 	StartedFrom = Parent.StartedFrom;
@@ -1680,7 +1687,13 @@ bool ACataclysmProjectile::LandAndSkipOn()
 	{
 		const int32 LandedBefore = LandedContacts;
 		bool bAnyLanded = false;
-		for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Firer, Here, SkipStrikeRadiusCm))
+		// EACH LANDING IS A STRIKE OF AN AREA, so the Singularity's choices act on it as on a shot that stops (2026-12-22).
+		const float LandsWithinCm = SkipStrikeRadiusCm * (bHalfAsWide ? UCataclysmAreaStrikes::HalfWidth : 1.0f);
+		FCataclysmShotsBurst AsAnAreaSkills(*this, Firer, LandsWithinCm);
+		TGuardValue<float> ItsMore(SpentMoreMultiplier, AsAnAreaSkills.MoreMultiplier());
+		TGuardValue<TOptional<FCataclysmStruckArea>> Bursting(
+			BurstArea, FCataclysmStruckArea(AsAnAreaSkills.BurstsAt(), LandsWithinCm));
+		for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Firer, AsAnAreaSkills.BurstsAt(), LandsWithinCm))
 		{
 			if (StruckWhereItStopped.Contains(Target) || NeverStrikes.Contains(Target) || PassesOver(Target)
 				|| WasLandedOnByAnotherOfItsUse(Target))
@@ -2331,10 +2344,15 @@ void ACataclysmProjectile::Finish()
 			// the count moves by one afterwards if any of them was landed on.
 			const int32 LandedBefore = LandedContacts;
 			bool bAnyLanded = false;
+			// THE SINGULARITY'S CHOICES FIRST: whom they pull to where it bursts, where that then is, and at how much of its
+			// damage. Everybody else's shot bursts where it stopped.
+			FCataclysmShotsBurst AsAnAreaSkills(*this, Firer, RadiusCm);
+			const FVector BurstsAt = AsAnAreaSkills.BurstsAt();
+			TGuardValue<float> ItsMore(SpentMoreMultiplier, AsAnAreaSkills.MoreMultiplier());
 			TGuardValue<TOptional<FCataclysmStruckArea>> Bursting(
-				BurstArea, FCataclysmStruckArea(GetActorLocation(), RadiusCm));
+				BurstArea, FCataclysmStruckArea(BurstsAt, RadiusCm));
 			for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(
-					GetWorld(), Firer, GetActorLocation(), RadiusCm))
+					GetWorld(), Firer, BurstsAt, RadiusCm))
 			{
 				// NOT ONE IT ALREADY STRUCK BY GLANCING FROM THEM. Ruled 2026-10-07. Empty unless a row gave
 				// the shot its bounces.

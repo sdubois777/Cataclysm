@@ -2729,6 +2729,12 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 			bWantsNeighbours = true;
 		}
 
+		// AND WHERE THE TARGET STANDS IN THE AREA STRUCK, as the inner-half condition above asks.
+		if (Modifier.Scale == ECataclysmStatScale::PerPercentNearerTheCentreOfArea)
+		{
+			bWantsInnerHalf = true;
+		}
+
 		// EVERY FLAG DECLARED ABOVE IS IN THIS LIST AND THE ONE BELOW. The Death trees' slice C4c2 (2026-11-25) found
 		// three that were in neither -- the Siphon's of slice C2, the poison-or-bleed of C4a and its own near kill -- so
 		// a stat line whose only question about the target was one of them returned below before the fill, and the
@@ -2779,6 +2785,9 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 			Cast<const UCataclysmAbilitySystemComponent>(State.AskingAbilitySystem);
 		State.bTargetInInnerHalfOfArea = Asker && Asker->StrikingArea().IsSet()
 			&& Asker->StrikingArea()->InnerHalfHolds(Target->GetActorLocation());
+		State.TargetPercentOfTheWayToTheCentre = Asker && Asker->StrikingArea().IsSet()
+			? FMath::RoundToInt32(100.0f * (1.0f - Asker->StrikingArea()->ShareOfTheWayToTheEdge(Target->GetActorLocation())))
+			: 0;
 	}
 
 	// WHETHER THE TARGET CARRIES A CURSE THE ASKER LAID. The demonic tree rework of 2026-11-24. THE ASKER IS THE

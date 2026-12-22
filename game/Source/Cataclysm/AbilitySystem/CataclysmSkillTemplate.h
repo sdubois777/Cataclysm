@@ -2653,15 +2653,19 @@ public:
 	 */
 	FVector GatherBeforeTheStrike(const FCataclysmStrikeReach& Reach);
 
+	/** Whether it would move anybody now. */
+	bool GathersFirst() const { return StrikesAnArea() && (bCollapseIsDue || StrikesHalfAsWide()); }
+
 	/** The same for a circle round `Centre` as wide as this skill's own. */
 	FVector GatherBeforeTheStrike(const FVector& Centre);
 
 	/** COLLAPSING STAR'S ONE PULL OF A USE that spent a full bar, until its first strike makes it. A shot in flight takes it along. */
 	bool bCollapseIsDue = false;
 
-protected:
 	/** Whether this skill's strikes are half as wide: Black Star, for a skill that `StrikesAnArea`. */
 	bool StrikesHalfAsWide() const;
+
+protected:
 
 	/** Whether this use will spend a full bar for Collapsing Star. Asked before the use pays anything. */
 	bool WillCollapse() const;

@@ -232,6 +232,7 @@ namespace
 		{ TEXT("minions_held"),        ECataclysmStatScale::PerMinionHeld },
 		{ TEXT("minions_held_besides_devices"), ECataclysmStatScale::PerMinionHeldBesidesDevices },
 		{ TEXT("target_neighbours"),   ECataclysmStatScale::PerTargetNeighbour },
+		{ TEXT("percent_nearer_the_centre_of_area"), ECataclysmStatScale::PerPercentNearerTheCentreOfArea },
 		{ TEXT("minion_kinds_beyond_the_first"), ECataclysmStatScale::PerMinionKindBeyondTheFirst },
 		{ TEXT("enemies_in_siphon"),   ECataclysmStatScale::PerEnemyInSiphon },
 		{ TEXT("enemies_in_reach"),    ECataclysmStatScale::PerEnemyInReach },
@@ -2279,6 +2280,10 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	// AND THE OTHER ENEMIES STANDING CLOSE TO THE TARGET, whole things again (the Singularity's tree, 2026-12-21).
 	case ECataclysmStatScale::PerTargetNeighbour:
 		return StackedValue(Modifier, State.TargetNeighbours);
+
+	// AND HOW NEAR THE TARGET STANDS TO THE MIDDLE OF WHAT IS STRUCK, whole percents (Heavy Centre, 2026-12-22).
+	case ECataclysmStatScale::PerPercentNearerTheCentreOfArea:
+		return StackedValue(Modifier, State.TargetPercentOfTheWayToTheCentre);
 
 	case ECataclysmStatScale::PerBuffHeld:
 		return StackedValue(Modifier, State.BuffsHeld);

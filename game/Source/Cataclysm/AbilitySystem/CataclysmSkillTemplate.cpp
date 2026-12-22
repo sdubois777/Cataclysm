@@ -33,6 +33,7 @@
 #include "AbilitySystem/CataclysmWarFervour.h"
 // For the share of a point-blank skill's blow struck at the allies inside its area. Ruled 2026-10-15.
 #include "AbilitySystem/CataclysmAreaShareOnAllies.h"
+#include "AbilitySystem/CataclysmAreaStrikes.h"
 #include "AbilitySystem/CataclysmDeployableSelfBlast.h"
 // For refusing a feared character's skill, as the key press refuses it. Issue #1627.
 #include "AbilitySystem/CataclysmFear.h"
@@ -498,7 +499,14 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	SoulBarrageSpentThisUse = 0.0f;
 	ReapAgainSpentThisUse = 0.0f;
 	FervourSpentByThisUse = 0.0f;
+	CollapseSpentThisUse = 0.0f;
+	CollapseSpentForBerserking = 0.0f;
+	bCollapseIsDue = false;
 	MarkTheUseAsSpendingFervour();
+
+	// WHETHER COLLAPSING STAR TAKES THIS USE'S BAR, ASKED BEFORE THE COST IS PAID: "used at full Fervour", and an Ultimate's
+	// own 50 would leave no bar full. The Singularity's tree, 2026-12-22.
+	const bool bCollapses = WillCollapse();
 
 	// AND A SKILL THAT ROLLS ITS DAMAGE DRAWS THIS USE'S FIGURE, before anything below reads `GetDamagePercent`.
 	// Issue #2580, [N3]: "drawn uniformly per use". A free repeat is a use of its own and draws again.
@@ -663,6 +671,12 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 					LastNextUseMoreMultiplier *= 1.0f + NthMorePercent / 100.0f;
 				}
 			}
+		}
+		// COLLAPSING STAR'S, FIRST OF THE SPENDS A USE MAKES BESIDE ITS COST: "spends it all", so those after it find none. Not
+		// for a use a row lets deal no damage, which is no "area skill that deals damage".
+		if (bCollapses && !bThisUseDealsNoDamage)
+		{
+			SpendTheFullBar();
 		}
 		// SOUL FUEL'S SPEND, AND THE DAMAGE IT BUYS. The Death finish slice A (2026-11-26), issue #2937: "Your skills that
 		// have a cooldown, other than movement skills, spend up to 10 Fervour when you use them, and deal +1% increased
@@ -842,12 +856,17 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		// AND AN ULTIMATE THAT WOULD KEEP ITS USER FROM ATTACKING DEALS ONE HIT'S 400% IN ALL when something else makes it:
 		// its user is free to attack meanwhile. The owner, 2026-12-21. See `ShareWhenMadeForItsUser`.
 		LastNextUseMoreMultiplier = bFreeRepeat ? FreeRepeatDamageShare * ShareWhenMadeForItsUser() : 1.0f;
+		// AND A FREE START THAT PAYS ITS COST SPENDS THE BAR FOR COLLAPSING STAR, as it does for Requiem.
+		if (bCollapses)
+		{
+			SpendTheFullBar();
+		}
 	}
 
 	// AND WHAT THIS USE SPENT IN ALL, AND ITS MARK. The Death finish slice A (2026-11-26): the cost the commit took and
 	// Soul Fuel's spend; Requiem adds its rest when it spends it. "Skills that spend Fervour" are the uses this marks.
 	FervourSpentByThisUse =
-		FervourPaidThisCommit + SoulFuelSpentThisUse + ReapAgainSpentThisUse + SoulBarrageSpentThisUse;
+		FervourPaidThisCommit + CollapseSpentThisUse + SoulFuelSpentThisUse + ReapAgainSpentThisUse + SoulBarrageSpentThisUse;
 	MarkTheUseAsSpendingFervour();
 
 	// AND A LATER BLOW OF A USE ALREADY MADE IS DEALT AT THAT USE'S FIGURES (Fault's second blow, 2026-12-21).
@@ -4032,7 +4051,12 @@ bool UCataclysmSkillTemplate::BeginAttackOn(const TArray<AActor*>& Targets)
 	AttackIncreasedDamageBoughtPercent +=
 		FCataclysmBerserkerStates::SpendBerserking(
 			GetAbilitySystemComponentFromActorInfo(), SkillTags,
-			AttackEnemiesStruckTogether);
+			AttackEnemiesStruckTogether, CollapseSpentForBerserking);
+	// COUNTED ONCE, by the first attack of the use that struck somebody.
+	if (AttackEnemiesStruckTogether > 0)
+	{
+		CollapseSpentForBerserking = 0.0f;
+	}
 	return true;
 }
 
@@ -4699,6 +4723,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	NoteThrownIntoOthersTargets(Struck);
 	Delivery.EnemiesStruckTogether = AttackEnemiesStruckTogether;
 	Delivery.IncreasedDamageBoughtPercent = AttackIncreasedDamageBoughtPercent;
+	BoughtByTheLastStrike = AttackIncreasedDamageBoughtPercent;
 
 	// AND WHAT THIS USE SPENT FROM NEXT-USE CHARGES, into the same sum. Issue
 	// #1833, phase 2.
@@ -6576,7 +6601,7 @@ bool UCataclysmSkillTemplate::StrikesAnArea() const
 	const ECataclysmSkillShape Mine = Shape();
 	return Params.RadiusCm > 0.0f && Mine != ECataclysmSkillShape::Aura && Mine != ECataclysmSkillShape::SelfBuff
 		&& SkillTags.HasTag(UCataclysmDamageCalculation::AreaDamageTag()) && !(Aura.IsValid() && SkillTags.HasTag(Aura))
-		&& (GetDamagePercent() > 0.0f || Params.FinalHitPercent > 0.0f);
+		&& (GetDamagePercent() > 0.0f || Params.FinalHitPercent > 0.0f || Params.MaxDamagePercent > 0.0f);
 }
 
 bool UCataclysmSkillTemplate::StrikesHalfAsWide() const

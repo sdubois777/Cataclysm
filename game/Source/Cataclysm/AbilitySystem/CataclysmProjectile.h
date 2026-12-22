@@ -87,6 +87,9 @@ class CATACLYSM_API ACataclysmProjectile : public AActor
 {
 	GENERATED_BODY()
 
+	/** The burst of one, made as an area skill's strike is. See `CataclysmAreaStrikes.h`. */
+	friend class FCataclysmShotsBurst;
+
 public:
 	ACataclysmProjectile();
 
@@ -1205,6 +1208,15 @@ public:
 	 * from there, and a shot that returns comes back there (`WhereItReturnsTo`); everything else is the firer's.
 	 */
 	bool bStrikesFromAPoint = false;
+
+	/**
+	 * THE SINGULARITY'S AREA CHOICES (2026-12-22), as they stood when it was fired: whether its skill strikes an area
+	 * (`UCataclysmSkillTemplate::StrikesAnArea`), whether that is half as wide (Black Star), and whether this shot of its use
+	 * makes Collapsing Star's one pull. Read by `FCataclysmShotsBurst`.
+	 */
+	bool bStrikesAnArea = false;
+	bool bHalfAsWide = false;
+	bool bMakesTheCollapse = false;
 
 	/** The area of the burst now being dealt, round where the shot stopped; unset while it flies. See `HitOne`. */
 	TOptional<FCataclysmStruckArea> BurstArea;

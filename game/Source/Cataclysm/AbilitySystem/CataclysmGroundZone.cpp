@@ -223,6 +223,37 @@ ACataclysmGroundZone* ACataclysmGroundZone::SpawnWedge(AActor* Owner, const FVec
 	return Zone;
 }
 
+ACataclysmGroundZone* ACataclysmGroundZone::SpawnPull(AActor* Owner, const FVector& Where, float RadiusCm, float Seconds,
+													  float CmPerSecond, bool bSeen, const FVector& Facing, float Degrees)
+{
+	const FVector Flat(Facing.X, Facing.Y, 0.0);
+	const bool bASlice = Degrees < 360.0f && !Flat.IsNearlyZero();
+	UWorld* World = IsValid(Owner) ? Owner->GetWorld() : nullptr;
+	if (!World || RadiusCm <= 0.0f || Seconds <= 0.0f || CmPerSecond <= 0.0f || Degrees <= 0.0f)
+	{
+		return nullptr;
+	}
+
+	// IN TWO STEPS, as `SpawnAlong` says why, and turned to face its middle, as `SpawnWedge` is.
+	const FTransform Placed(bASlice ? Flat.Rotation() : FRotator::ZeroRotator, Where);
+	ACataclysmGroundZone* Zone = World->SpawnActorDeferred<ACataclysmGroundZone>(
+		ACataclysmGroundZone::StaticClass(), Placed, Owner, /*Instigator=*/nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Zone)
+	{
+		return nullptr;
+	}
+	Zone->RadiusCm = RadiusCm;
+	Zone->WedgeDegrees = bASlice ? Degrees : 0.0f;
+	Zone->FarEnd = Zone->GetActorLocation();
+	Zone->bIsNotAPersistentArea = true;
+	Zone->bIsDrawn = bSeen;
+	Zone->SetLifeSpan(Seconds);
+	Zone->FinishSpawning(Placed);
+	Zone->PullEnemiesAt(CmPerSecond);
+	return Zone;
+}
+
 void ACataclysmGroundZone::BeginPlay()
 {
 	Super::BeginPlay();
@@ -349,7 +380,7 @@ TArray<TWeakObjectPtr<UNiagaraComponent>> ACataclysmGroundZone::AskForTheImpactD
 	// NOT FOR GROUND THAT CAN HURT THE PLAYER, which the floor marker draws with its own material and smoke. Ruled by
 	// the coordinating session on 2026-12-12: `NS_Impact_Ground` stays for the player's own ground and is off for
 	// hostile ground, which the marker's look replaces.
-	if (CanHurtThePlayer())
+	if (CanHurtThePlayer() || !bIsDrawn)
 	{
 		return {};
 	}
@@ -466,8 +497,10 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 	FVector Middle = Centre();
 	// "YOUR PULLS PUSH ENEMIES AWAY INSTEAD": Inversion turns this one round too, and drives them out of the patch.
 	const bool bAway = UCataclysmEnemyMoves::TurnsPullsRound(Source);
-	const TArray<AActor*> Inside =
-		UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm);
+	const TArray<AActor*> Inside = IsWedge()
+		? UCataclysmTargeting::FindEnemiesInCone(GetWorld(), Source, GetActorLocation(), GetActorForwardVector(), RadiusCm,
+												 WedgeDegrees)
+		: UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm);
 	// AND HEAVIEST BODY DRAWS THEM TO THE STRONGEST NEAR ITS CENTRE, who stays where it is while it is not alone inside.
 	const AActor* const Heaviest = bAway ? nullptr : UCataclysmEnemyMoves::HeaviestNear(Source, Middle);
 	if (Heaviest && !(Inside.Num() == 1 && Inside[0] == Heaviest))

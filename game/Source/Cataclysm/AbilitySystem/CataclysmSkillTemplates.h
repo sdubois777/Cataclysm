@@ -65,6 +65,12 @@ class CATACLYSM_API UCataclysmStrikeSkill : public UCataclysmSkillTemplate
 public:
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Strike; }
 
+	/** A strike is aimed when it lands at the point or on the enemy aimed at, and not round its user or where that stood. */
+	virtual bool AimsItsArea() const override
+	{
+		return (bStrikesAtAFixedPoint && !bLeftAsAStormThisUse) || bCentredOnAnEnemy;
+	}
+
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 								 const FGameplayAbilityActorInfo* ActorInfo,
 								 const FGameplayAbilityActivationInfo ActivationInfo,
@@ -1608,6 +1614,10 @@ class CATACLYSM_API UCataclysmProjectileSkill : public UCataclysmSkillTemplate
 
 public:
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Projectile; }
+
+	/** One that pierces strikes a line and not an area. One that does not lands where it was aimed. */
+	virtual bool StrikesAnArea() const override { return Super::StrikesAnArea() && PierceWithRows() <= 0; }
+	virtual bool AimsItsArea() const override { return true; }
 
 	/**
 	 * A SHOT WITH NO SPEED PULLS TOWARD THE POINT IT SEIZED AROUND: `Destination`, the aim clamped to the range and
@@ -4637,6 +4647,12 @@ class CATACLYSM_API UCataclysmMovementSkill : public UCataclysmSkillTemplate
 public:
 	virtual ECataclysmSkillShape Shape() const override { return ECataclysmSkillShape::Movement; }
 
+	/** A charge strikes along its path, which has no centre. */
+	virtual bool StrikesAnArea() const override
+	{
+		return Super::StrikesAnArea() && Params.MovementMode != ECataclysmMovementMode::Charge;
+	}
+
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 								 const FGameplayAbilityActorInfo* ActorInfo,
 								 const FGameplayAbilityActivationInfo ActivationInfo,
@@ -6410,6 +6426,9 @@ public:
 	{
 		return Params.GroundPercent > 0.0f;
 	}
+
+	/** One with a range is sent to where the player aims; one without comes up at the player's feet. */
+	virtual bool AimsItsArea() const override { return Params.RangeCm > 0.0f || ThrownCm() > 0.0f; }
 
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 								 const FGameplayAbilityActorInfo* ActorInfo,

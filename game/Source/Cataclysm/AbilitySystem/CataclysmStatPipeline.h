@@ -3402,6 +3402,15 @@ enum class ECataclysmStatScale : uint8
 	 */
 	PerTargetNeighbour
 		UMETA(DisplayName = "Per Target Neighbour"),
+
+	/**
+	 * `Value` per percent of the way from the edge of the area the blow strikes to its centre: 100 of them in the middle, none at
+	 * the edge. The Singularity's Heavy Centre, "50% more in the middle, falling evenly to no extra damage at the edge"
+	 * (2026-12-22). Read from `FCataclysmStatConditions::TargetPercentOfTheWayToTheCentre`; a blow that strikes no area counts
+	 * none. Appended.
+	 */
+	PerPercentNearerTheCentreOfArea
+		UMETA(DisplayName = "Per Percent Nearer The Centre Of Area"),
 };
 
 /**
@@ -4556,6 +4565,12 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	int32 TargetNeighbours = 0;
+
+	/**
+	 * How near the character struck stands to the centre of the area the blow strikes, in whole percent: 100 in the middle, 0 at
+	 * the edge and for a blow that strikes no area. The Singularity's Heavy Centre, 2026-12-22.
+	 */
+	int32 TargetPercentOfTheWayToTheCentre = 0;
 
 	/** Whether the character struck was read and has no other enemy within 4 metres. See `TargetStandsAlone`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")

@@ -184,6 +184,23 @@ public:
 											float AngleDegrees, float Duration, float DamagePerTick);
 
 	/**
+	 * Put ground in the world that only draws its owner's enemies in, toward its centre: Lasting Pull and Fixed Star of the
+	 * Singularity's tree (2026-12-22). It deals no damage and slows nobody, and it is NONE OF ITS OWNER'S PERSISTENT AREAS
+	 * (`bIsNotAPersistentArea`), as `UCataclysmTimeLockRift`'s is not, since no skill of theirs left it.
+	 *
+	 * @param CmPerSecond  how fast it draws; see `PullEnemiesAt`
+	 * @param bSeen        whether it is drawn on the floor
+	 * @param Facing       the middle of a slice of a circle, read when `Degrees` is below 360
+	 * @return the ground, or null if a number is not positive
+	 */
+	static ACataclysmGroundZone* SpawnPull(AActor* Owner, const FVector& Where, float RadiusCm, float Seconds, float CmPerSecond,
+										   bool bSeen, const FVector& Facing = FVector::ForwardVector, float Degrees = 360.0f);
+
+	/** Whether it is drawn on the floor. Set before it begins play. True for all but `SpawnPull`'s unseen ground. */
+	UPROPERTY(Transient)
+	bool bIsDrawn = true;
+
+	/**
 	 * Whether it burns whatever is standing in it, including its own owner.
 	 *
 	 * **NOTHING SETS THIS. It is false for every zone in the game.** The

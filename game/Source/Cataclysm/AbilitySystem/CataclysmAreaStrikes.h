@@ -8,6 +8,7 @@
 #include "CataclysmAreaStrikes.generated.h"
 
 class ACataclysmCharacterBase;
+class ACataclysmProjectile;
 class UCataclysmAbilitySystemComponent;
 class UCataclysmSkillTemplate;
 struct FGameplayTagContainer;
@@ -142,4 +143,31 @@ private:
 	TWeakObjectPtr<AActor> Second;
 	FVector SecondStoodAt = FVector::ZeroVector;
 	bool bHasSecond = false;
+};
+
+/**
+ * The same for the burst of a shot that flew, which lands after the use that fired it: it makes the pulls first, and holds the
+ * firing skill to that use's figures for as long as the burst goes on. A SHOT WHOSE SKILL HAS GONE, as a used-up trap's has,
+ * still pulls and deals Black Star's double damage; there is no skill left to strike a second centre or to circle its user.
+ */
+class FCataclysmShotsBurst
+{
+public:
+	FCataclysmShotsBurst(ACataclysmProjectile& InShot, AActor* Firer, float RadiusCm);
+	~FCataclysmShotsBurst();
+
+	FCataclysmShotsBurst(const FCataclysmShotsBurst&) = delete;
+	FCataclysmShotsBurst& operator=(const FCataclysmShotsBurst&) = delete;
+
+	FVector BurstsAt() const { return Where; }
+	float MoreMultiplier() const { return More; }
+
+private:
+	UCataclysmSkillTemplate* Skill = nullptr;
+	FVector Where = FVector::ZeroVector;
+	float More = 1.0f;
+	int32 UseBefore = 0;
+	float IncreaseBefore = 0.0f;
+	float MoreBefore = 1.0f;
+	TOptional<FCataclysmAreaStrike> Strike;
 };

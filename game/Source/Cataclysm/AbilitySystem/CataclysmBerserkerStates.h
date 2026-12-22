@@ -103,10 +103,12 @@ public:
 	 * A NON-MELEE ATTACK LEAVES IT ARMED: the row is scoped to `Type.Melee`, so it reads nought there and nothing is
 	 * spent. AN ATTACK THAT STRUCK NOBODY SPENDS NOTHING (a judgement: a swing at the air is not "that attack deals").
 	 *
+	 * @param SpentByTheUse  what Collapsing Star of the Singularity's tree took from the bar for this same use (2026-12-22):
+	 *                       "the bar is spent once, and Berserking and Collapsing Star both count it" (the owner's page)
 	 * @return the increased damage, in percent, the attack gains: the row's figure times the Fervour consumed
 	 */
 	static float SpendBerserking(UAbilitySystemComponent* AbilitySystem, const FGameplayTagContainer& SkillTags,
-								 int32 TargetsStruck);
+								 int32 TargetsStruck, float SpentByTheUse = 0.0f);
 
 	/** The words for the state `Actor` is in, or Berserking ready, or empty. For `UCataclysmPlayerEffects`. */
 	static FString StateTextFor(const AActor* Actor);

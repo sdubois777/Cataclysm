@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmStrikeEffect.h"
@@ -266,4 +267,63 @@ void FCataclysmAreaStrike::StrikeTheSecondCentre()
 	const TOptional<FCataclysmStruckArea> Area(FCataclysmStruckArea(SecondStoodAt, Struck->RadiusCm));
 	TGuardValue<bool> OnlyOnce(Skill.bStrikesTheSecondCentre, true);
 	Skill.StrikeRoundAPoint(*Area, Percent, MostEnemies, MayNotStrike);
+}
+
+FCataclysmShotsBurst::FCataclysmShotsBurst(ACataclysmProjectile& InShot, AActor* Firer, float RadiusCm)
+	: Where(InShot.GetActorLocation())
+	, More(InShot.SpentMoreMultiplier)
+{
+	if (!InShot.bStrikesAnArea)
+	{
+		return;
+	}
+	FCataclysmStrikeReach Reach;
+	Reach.Centre = Where;
+	Reach.ReachCm = RadiusCm;
+	Where = UCataclysmAreaStrikes::Gather(Firer, Reach, InShot.bMakesTheCollapse, InShot.bHalfAsWide);
+	InShot.bMakesTheCollapse = false;
+
+	// THE SHOT HOLDS THE SKILL IT WAS FIRED BY AS ONE NOBODY CHANGES; a strike of that skill is made here in its name.
+	Skill = const_cast<UCataclysmSkillTemplate*>(Cast<const UCataclysmSkillTemplate>(InShot.FiringSkill.Get()));
+	if (!Skill)
+	{
+		More *= InShot.bHalfAsWide ? UCataclysmAreaStrikes::HalfWidthDamage : 1.0f;
+		return;
+	}
+	UseBefore = Skill->UseNumber;
+	IncreaseBefore = Skill->LastNextUseIncreasePercent;
+	MoreBefore = Skill->LastNextUseMoreMultiplier;
+	Skill->UseNumber = InShot.UseNumberItCarries();
+	Skill->LastNextUseIncreasePercent = InShot.SpentIncreasePercent;
+	Skill->LastNextUseMoreMultiplier = InShot.SpentMoreMultiplier;
+	Strike.Emplace(*Skill, TOptional<FCataclysmStruckArea>(FCataclysmStruckArea(Where, RadiusCm)), InShot.DamagePercent,
+				   /*InMostEnemies=*/0, TOptional<bool>(true));
+	// WHOM THE BURST ITSELF MAY NOT STRIKE, asked as it stood before the burst; and whom it does is kept in the use's record.
+	const TSet<TWeakObjectPtr<AActor>> StruckBefore = InShot.StruckWhereItStopped;
+	Strike->MayNotStrike = [&InShot, StruckBefore](AActor* Each)
+	{
+		if (StruckBefore.Contains(Each) || InShot.StruckOnAGlance.Contains(Each) || InShot.NeverStrikes.Contains(Each)
+			|| InShot.PassesOver(Each) || InShot.WasLandedOnByAnotherOfItsUse(Each))
+		{
+			return true;
+		}
+		InShot.StruckWhereItStopped.Add(Each);
+		if (InShot.LandedOnInItsUse.IsValid() && !InShot.LandedOnInItsUse->Contains(Each))
+		{
+			InShot.LandedOnInItsUse->Add(Each, InShot.NumberInItsUse);
+		}
+		return false;
+	};
+	More = Skill->LastNextUseMoreMultiplier;
+}
+
+FCataclysmShotsBurst::~FCataclysmShotsBurst()
+{
+	Strike.Reset();
+	if (Skill)
+	{
+		Skill->UseNumber = UseBefore;
+		Skill->LastNextUseIncreasePercent = IncreaseBefore;
+		Skill->LastNextUseMoreMultiplier = MoreBefore;
+	}
 }

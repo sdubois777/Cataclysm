@@ -176,7 +176,8 @@ float FCataclysmBerserkerStates::DrainStep(ACataclysmCharacterBase* Character, f
 }
 
 float FCataclysmBerserkerStates::SpendBerserking(UAbilitySystemComponent* AbilitySystem,
-												 const FGameplayTagContainer& SkillTags, int32 TargetsStruck)
+												 const FGameplayTagContainer& SkillTags, int32 TargetsStruck,
+												 float SpentByTheUse)
 {
 	UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
 	// ARMED, OR ON EVERY MELEE ATTACK WHILE BLOODIED'S FLAG HOLDS (the War trees' engine slice E3, 2026-11-27), asked with
@@ -207,16 +208,18 @@ float FCataclysmBerserkerStates::SpendBerserking(UAbilitySystemComponent* Abilit
 	// THE WHOLE POOL, OR HALF OF IT UNDER BERSERKER'S RAGE (the project owner's ruling of 2026-11-27, the War trees'
 	// engine slice E3): "Berserking spends half the pool instead of all of it".
 	const bool bHalf = Cataclysm->StatForSkill(FName(BerserkingSpendsHalfStat), SkillTags, 0.0f) > 0.0f;
-	const float Consumed = Cataclysm->GetNumericAttribute(Pool) * (bHalf ? 0.5f : 1.0f);
+	const float Share = bHalf ? 0.5f : 1.0f;
+	const float Consumed = Cataclysm->GetNumericAttribute(Pool) * Share;
+	const float CountedTwice = SpentByTheUse * Share;
 	if (Consumed <= 0.0f)
 	{
-		return 0.0f;
+		return PerFervour * CountedTwice;
 	}
 	const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("berserking spend"));
 	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Consumed);
 	// A SPEND, for Crimson Tide (2026-11-25).
 	FCataclysmWarFervour::NoteFervourSpentOrDrained(Cataclysm, Consumed);
-	return PerFervour * Consumed;
+	return PerFervour * (Consumed + CountedTwice);
 }
 
 FString FCataclysmBerserkerStates::StateTextFor(const AActor* Actor)
