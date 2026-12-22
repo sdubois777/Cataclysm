@@ -205,6 +205,9 @@
 				"bIsADemonPrince": false,
 				"bIsAVampireLord": true,
 				"bInCurrentWave": true,
+				"bHasSplit": true,
+				"bIsASplitHalf": true,
+				"SplitHalfHealthAdded": 37.5,
 				"LowestHealthNotedForFeedingDark": 62.5
 			},
 			{
@@ -268,6 +271,9 @@
 				"bIsADemonPrince": true,
 				"bIsAVampireLord": false,
 				"bInCurrentWave": false,
+				"bHasSplit": false,
+				"bIsASplitHalf": false,
+				"SplitHalfHealthAdded": 0,
 				"LowestHealthNotedForFeedingDark": 100
 			}
 		],
