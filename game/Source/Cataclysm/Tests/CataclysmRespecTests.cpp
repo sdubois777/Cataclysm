@@ -107,8 +107,8 @@ namespace CataclysmRespecTest
 		Partition.Population = ECataclysmPopulation::Offline;
 		Partition.bSoloSelfFound = false;
 		Out.State->SetIdentity(TEXT("Respeccer"), Partition);
+		Out.State->SetLevelAndExperience(30, 0); // Before the choice, which works the stats out at the level it finds.
 		Out.State->SetCreationChoice(FName(TEXT("Greataxe")), FName(TEXT("Demonic")));
-		Out.State->SetLevelAndExperience(30, 0);
 
 		if (bWithARun)
 		{
@@ -646,6 +646,66 @@ bool FCataclysmRespecSheetTest::RunTest(const FString&)
 	CheckTheTwoPresses(
 		*this, Scene, *Sheet, ECataclysmBuildRespec::AttributePoints, TEXT("attribute points"),
 		[Sheet]() { return Sheet->SpendInto(Vitality); }, [Sheet]() { Sheet->SpendInto(Vitality); });
+	return true;
+}
+
+/**
+ * The first press on one day of the run and the next on a later one, as when another screen passed the days between: that
+ * press spends nothing and asks again, naming the timer that has come within the respec's days. The next one respecs.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRespecDaysBetweenTest,
+	"Cataclysm.Respec.DaysThatPassBetweenTheTwoPressesMakeTheButtonAskAgain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmRespecDaysBetweenTest::RunTest(const FString&)
+{
+	using namespace CataclysmRespecTest;
+
+	for (const ECataclysmBuildRespec What : { ECataclysmBuildRespec::ClassPassives, ECataclysmBuildRespec::AttributePoints })
+	{
+		const bool bPassives = What == ECataclysmBuildRespec::ClassPassives;
+		const FString Where = bPassives ? TEXT("class passives: ") : TEXT("attribute points: ");
+		const FRespecScene Scene = MakeScene(ECataclysmLethality::Standard);
+		ON_SCOPE_EXIT { Scene.Destroy(); };
+		UCataclysmEmpireRun* Run = Scene.Run();
+		FString Reason;
+		if (!TestTrue(*(Where + TEXT("set-up: the scene and its run")), Scene.IsUsable() && Run != nullptr)
+			|| !TestTrue(*(Where + TEXT("set-up: a point is spent")),
+						 bPassives ? Scene.State->SpendPassivePoint(Fervour, Reason)
+								   : Scene.State->SpendAttributePoints(Vitality, 1, Reason)))
+		{
+			return false;
+		}
+		const int32 Due = MakeOneTimerDue(*Run);
+		if (!TestTrue(*(Where + TEXT("set-up: an ordinary dungeon stands on a standing city")), Due != INDEX_NONE))
+		{
+			return false;
+		}
+		for (FCataclysmDungeonTimer& Timer : Run->Clock->Timers)
+		{
+			Timer.DaysUntilResolve = Timer.DungeonId == Due ? 7.0f : 60.0f; // Outside the 5 days now, inside them later.
+		}
+		const FString Names = FString::Printf(TEXT("dungeon %d ("), Due);
+
+		FCataclysmRespecButton Button(What);
+		FString Said;
+		TestFalse(*(Where + TEXT("the first press respecs nothing")), Button.Press(Scene.State, Said));
+		TestTrue(*(Where + TEXT("and waits for a second")), Button.IsAwaitingTheSecondPress());
+		TestFalse(*(Where + TEXT("CONTROL: the timer due in 7 days is not named")), Said.Contains(Names));
+
+		Run->AdvanceDays(3);
+		const int32 Later = Run->Day();
+		TestFalse(*(Where + TEXT("THREE DAYS LATER THE NEXT PRESS RESPECS NOTHING")), Button.Press(Scene.State, Said));
+		AddInfo(FString::Printf(TEXT("RESPEC LATER, %son day %d: \"%s\""), *Where, Later, *Said));
+		TestTrue(*(Where + TEXT("it waits for another")), Button.IsAwaitingTheSecondPress());
+		TestTrue(*(Where + TEXT("and names the timer now within its days")), Said.Contains(Names));
+		TestEqual(*(Where + TEXT("the point stays spent")), SpentIn(*Scene.State, What), 1);
+		TestEqual(*(Where + TEXT("no day is spent")), Run->Day(), Later);
+
+		TestTrue(*(Where + TEXT("CONTROL: the press after it, on the same day, respecs")), Button.Press(Scene.State, Said));
+		TestEqual(*(Where + TEXT("the point is back")), SpentIn(*Scene.State, What), 0);
+		TestEqual(*(Where + TEXT("for the mode's days")), Run->Day(), Later + 5);
+	}
 	return true;
 }
 

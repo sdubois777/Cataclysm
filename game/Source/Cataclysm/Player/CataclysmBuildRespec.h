@@ -54,6 +54,9 @@ struct CATACLYSM_API FCataclysmBuildRespec
 /**
  * The two presses of a Respec button: the class tree screen's and the character sheet's. The first press asks, naming the
  * dungeons whose timers run out within the days; the second respecs. The screen calls `Cancel` for any other press.
+ *
+ * A SECOND PRESS ON ANOTHER DAY OF THE RUN ASKS AGAIN, because the timers the first one named are not the ones the days
+ * would run out now. Another screen can pass days while this one waits: both respec screens can be open together.
  */
 struct CATACLYSM_API FCataclysmRespecButton
 {
@@ -78,4 +81,7 @@ struct CATACLYSM_API FCataclysmRespecButton
 private:
 	ECataclysmBuildRespec What;
 	bool bAwaitingTheSecondPress = false;
+
+	/** The run's day when the first press asked. */
+	int32 AskedOnDay = INDEX_NONE;
 };

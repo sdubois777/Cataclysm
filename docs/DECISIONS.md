@@ -81,6 +81,10 @@ found by reading; nobody reported it.
 **THE SHAPE, AND WHY.**
 - `FCataclysmBuildRespec` holds the price, the refusals and the act for both, and `FCataclysmRespecButton` the two presses
   for both screens. Any other press on the screen, and opening it again, cancels the first press.
+- **A second press on another day of the run asks again**, on these two screens and on the empire upgrade tree's. Another
+  screen can pass days while a button waits, and the timers its first press named are then the wrong ones. The empire
+  upgrade tree's first press is now also cancelled by opening that screen again. Both were found by the review of this
+  change on 2026-12-21.
 - **The days pass before the points come back.** Giving passive points back can put a weapon in the bag, and an item
   entering the bag saves both records at once. With the points first, a crash after that save would keep the points and not
   the days.
