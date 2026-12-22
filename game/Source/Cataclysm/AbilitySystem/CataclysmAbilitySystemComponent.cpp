@@ -1437,6 +1437,9 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 		// replaces every field, so a reading taken first would be discarded.
 		State.MaximumHealth = Vitals->GetMaxHealth();
 
+		// AND THE ARMOUR TAKEN FROM ENEMIES, for Rendering Blows (2026-12-22). After the assignment, as the maximum is.
+		State.ArmourTaken = ArmourTakenNow();
+
 		// AND THE ARMOR ATTRIBUTE, for "for every 100 points of armor you have".
 		// Issue #1833. The attribute, as the maximum above is, so no row can scale
 		// armour by armour.
@@ -3084,14 +3087,14 @@ float UCataclysmAbilitySystemComponent::SecondsSinceHealthCostPaid() const
 	return FMath::Max(0.0f, World->GetTimeSeconds() - LastHealthCostAtSeconds);
 }
 
-void UCataclysmAbilitySystemComponent::NoteMovedMetres(float Metres)
+void UCataclysmAbilitySystemComponent::NoteMovedMetres(float Metres, bool bOnFoot)
 {
 	bMovedInLastSample = true;
 
 	// THE DISTANCE IS COUNTED WHETHER OR NOT THERE IS A WORLD, because it needs
 	// no clock. A negative distance is refused rather than subtracted: a sampler
 	// measures a length, and a length is not negative.
-	MetresMovedSinceOwnAttackSoFar += FMath::Max(0.0f, Metres);
+	MetresMovedSinceMeleeAttackSoFar += bOnFoot ? FMath::Max(0.0f, Metres) : 0.0f;
 
 	// AND THE TOTAL, WHICH NO ATTACK RESETS. Issue #41, slice 2.
 	MetresWalkedTotalSoFar += FMath::Max(0.0f, Metres);
@@ -3208,11 +3211,6 @@ void UCataclysmAbilitySystemComponent::NoteRelocatedInstantly(const FVector& Dis
 
 void UCataclysmAbilitySystemComponent::NoteOwnAttack()
 {
-	// THE TALLY GOES BACK TO NOTHING WHETHER OR NOT THERE IS A WORLD, because
-	// that is what makes the next attack the first one after moving: the distance
-	// is counted from here.
-	MetresMovedSinceOwnAttackSoFar = 0.0f;
-
 	if (const UWorld* World = GetWorld())
 	{
 		LastOwnAttackAtSeconds = World->GetTimeSeconds();
@@ -4276,6 +4274,9 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 		Ended.Stacks += Held.Value.Count;
 	}
 	PlacedStacks.Empty();
+
+	// AND THE ARMOUR TAKEN FROM ENEMIES, Rendering Blows.
+	ArmourTakenFrom.Reset();
 
 	// AND WHAT RODE ON ITS AILMENTS. Issue #1833, 2026-10-06. A maximum one of
 	// them held down returns with them, since 2026-10-08.
@@ -6520,6 +6521,82 @@ int32 UCataclysmAbilitySystemComponent::SendFervourThresholdSpirits()
 	return Struck;
 }
 
+const TCHAR* UCataclysmAbilitySystemComponent::UltimateCooldownStandsStillStat =
+	TEXT("ultimate_cooldown_stands_still");
+const TCHAR* UCataclysmAbilitySystemComponent::UltimateCooldownTakenOffPerSecondStat =
+	TEXT("ultimate_cooldown_taken_off_per_second");
+
+bool UCataclysmAbilitySystemComponent::IsAnUltimateRunning() const
+{
+	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+	{
+		const UCataclysmGameplayAbility* Ability = Cast<UCataclysmGameplayAbility>(Spec.GetPrimaryInstance());
+		Ability = Ability ? Ability : Cast<UCataclysmGameplayAbility>(Spec.Ability);
+		if (Ability && Spec.IsActive() && Ability->GetDesignedSlot() == ECataclysmAbilitySlot::Ultimate)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+float UCataclysmAbilitySystemComponent::StepUltimateCooldown()
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0.0f;
+	}
+	const float Now = World->GetTimeSeconds();
+	const float Since = UltimateCooldownSteppedAtSeconds;
+	UltimateCooldownSteppedAtSeconds = Now;
+	const float Passed = Since < 0.0f ? 0.0f : Now - Since;
+	if (Passed <= 0.0f || StatForSkill(FName(UltimateCooldownStandsStillStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	// IT STANDS STILL: what ran since the last call is put back. NO MORE THAN HAS RUN, so a cooldown begun in between is not
+	// made longer than it began.
+	const FGameplayTagContainer Keys = CooldownTagsOfSkillsDesignedFor(ECataclysmAbilitySlot::Ultimate);
+	bool bAnyRuns = false;
+	for (const FActiveGameplayEffectHandle& Handle :
+		 GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(Keys)))
+	{
+		if (const FActiveGameplayEffect* Running = GetActiveGameplayEffect(Handle))
+		{
+			bAnyRuns = true;
+			ModifyActiveEffectStartTime(Handle, FMath::Clamp(Now - Running->StartWorldTime, 0.0f, Passed));
+		}
+	}
+	for (TPair<FName, TPair<float, FSkillCharges>>& Kept : CooldownsOffTheKeys)
+	{
+		if (Kept.Value.Value.bOfAnUltimate && Kept.Value.Key > Since)
+		{
+			bAnyRuns = true;
+			Kept.Value.Key += Passed;
+		}
+	}
+
+	// AND THE ENEMIES NEAR TAKE THEIR SECONDS OFF, once the Ultimate has ended.
+	if (!bAnyRuns || IsAnUltimateRunning())
+	{
+		return 0.0f;
+	}
+	const float Taken =
+		Passed * StatForSkill(FName(UltimateCooldownTakenOffPerSecondStat), FGameplayTagContainer(), 0.0f);
+	if (Taken <= 0.0f)
+	{
+		return 0.0f;
+	}
+	ShortenRunningCooldowns(Keys, Taken, /*bShare=*/false);
+	for (TPair<FName, TPair<float, FSkillCharges>>& Kept : CooldownsOffTheKeys)
+	{
+		Kept.Value.Key -= Kept.Value.Value.bOfAnUltimate ? Taken : 0.0f;
+	}
+	return Taken;
+}
+
 float UCataclysmAbilitySystemComponent::FervourThresholdStep(float StepSeconds)
 {
 	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
@@ -6655,7 +6732,7 @@ const TCHAR* UCataclysmAbilitySystemComponent::RendSecondsStat =
 	TEXT("third_melee_hit_armour_removed_seconds");
 
 void UCataclysmAbilitySystemComponent::NoteLandedMeleeHitFrom(
-	const UCataclysmAbilitySystemComponent* Striker)
+	UCataclysmAbilitySystemComponent* Striker)
 {
 	if (!Striker || Striker == this)
 	{
@@ -6687,6 +6764,55 @@ void UCataclysmAbilitySystemComponent::NoteLandedMeleeHitFrom(
 	const bool bRunning = Now < ArmourRemovedUntil;
 	ArmourRemovedPercent = bRunning ? FMath::Max(ArmourRemovedPercent, Percent) : Percent;
 	ArmourRemovedUntil = Now + Seconds;
+
+	// AND THE STRIKER HAS THAT ARMOUR FOR THE SAME SECONDS: its share of the armour a blow would meet with nothing removed.
+	// The owner, 2026-12-21.
+	const UCataclysmCombatAttributeSet* Combat = GetSet<UCataclysmCombatAttributeSet>();
+	const float Armour =
+		StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
+	Striker->TakeArmourFrom(this, Armour * FMath::Clamp(Percent, 0.0f, 100.0f) / 100.0f, Seconds);
+}
+
+void UCataclysmAbilitySystemComponent::TakeArmourFrom(const UAbilitySystemComponent* Enemy, float Amount, float Seconds)
+{
+	const UWorld* World = GetWorld();
+	if (!Enemy || !World || Seconds <= 0.0f)
+	{
+		return;
+	}
+	const float Now = World->GetTimeSeconds();
+	for (auto It = ArmourTakenFrom.CreateIterator(); It; ++It)
+	{
+		if (It.Value().UntilSeconds <= Now)
+		{
+			It.RemoveCurrent();
+		}
+	}
+	FArmourTaken& Taken = ArmourTakenFrom.FindOrAdd(FObjectKey(Enemy));
+	Taken.Amount = FMath::Max(0.0f, Amount);
+	Taken.UntilSeconds = Now + Seconds;
+}
+
+float UCataclysmAbilitySystemComponent::ArmourTakenNow() const
+{
+	const UWorld* World = GetWorld();
+	float Sum = 0.0f;
+	for (const TPair<FObjectKey, FArmourTaken>& Taken : ArmourTakenFrom)
+	{
+		Sum += World && World->GetTimeSeconds() < Taken.Value.UntilSeconds ? Taken.Value.Amount : 0.0f;
+	}
+	return Sum;
+}
+
+float UCataclysmAbilitySystemComponent::ArmourTakenSecondsLeft() const
+{
+	const UWorld* World = GetWorld();
+	float Left = 0.0f;
+	for (const TPair<FObjectKey, FArmourTaken>& Taken : ArmourTakenFrom)
+	{
+		Left = FMath::Max(Left, World ? Taken.Value.UntilSeconds - World->GetTimeSeconds() : 0.0f);
+	}
+	return Left;
 }
 
 float UCataclysmAbilitySystemComponent::ArmourRemovedPercentNow() const
@@ -9173,6 +9299,7 @@ void UCataclysmAbilitySystemComponent::SpendSkillCharge(
 	Charges.Spent = Spent;
 	Charges.RechargeSeconds = Seconds;
 	Charges.SkillTags = SkillTags;
+	Charges.bOfAnUltimate = CooldownTagsOfSkillsDesignedFor(ECataclysmAbilitySlot::Ultimate).HasTagExact(Tag);
 	if (!Charges.bWatching)
 	{
 		RegisterGameplayTagEvent(Tag, EGameplayTagEventType::NewOrRemoved)
@@ -9338,6 +9465,7 @@ void UCataclysmAbilitySystemComponent::CarryCooldownsToNewKeys(const TMap<ECatac
 			Charges.Spent = FMath::Max(Move.Value.Value.Spent, 1);
 			Charges.RechargeSeconds = Move.Value.Value.RechargeSeconds;
 			Charges.bBegunByAGadgetMove = Move.Value.Value.bBegunByAGadgetMove;
+			Charges.bOfAnUltimate = Move.Value.Value.bOfAnUltimate;
 		}
 	}
 }

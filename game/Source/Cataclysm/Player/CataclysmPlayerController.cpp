@@ -37,6 +37,7 @@
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmNeverLetsGo.h"
 #include "AbilitySystem/CataclysmShoulderThrough.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -667,6 +668,21 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 		{
 			UCataclysmShoulderThrough::Step(
 				ControlledPawn, Walker->GetCharacterMovement()->GetCurrentAcceleration());
+		}
+
+		// AND NEVER LETS GO DRAGS WHAT CARRIES THE CHARACTER'S CRIPPLE, on every walk, the one to a clicked enemy included:
+		// the sentence says "when you walk away". The velocity is what the last move covered. 2026-12-22.
+		if (Walker && Walker->GetCharacterMovement())
+		{
+			UCataclysmNeverLetsGo::Step(ControlledPawn, Walker->GetCharacterMovement()->Velocity, DeltaTime);
+		}
+
+		// AND THRONGED HOLDS THE ULTIMATE'S COOLDOWN STILL ON EVERY FRAME, beside its call in the regeneration step, so the
+		// tenths the skill bar shows do not move to and fro. 2026-12-22.
+		if (UCataclysmAbilitySystemComponent* Holder =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(ControlledPawn)))
+		{
+			Holder->StepUltimateCooldown();
 		}
 	}
 

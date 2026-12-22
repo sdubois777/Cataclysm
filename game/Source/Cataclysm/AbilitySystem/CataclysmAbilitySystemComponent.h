@@ -2179,7 +2179,7 @@ public:
 	 * measures its own walk from where the character was; the world has no navigation system, or that system finds no
 	 * reachable point; or no draw passes, a point within one centimetre of where the character already stands failing too.
 	 *
-	 * IT IS NOT MOVEMENT. No distance is added to `MetresMovedSinceOwnAttack` or `MetresWalkedTotal`, and the character
+	 * IT IS NOT MOVEMENT. No distance is added to `MetresMovedSinceMeleeAttack` or `MetresWalkedTotal`, and the character
 	 * is not marked as moving. The place the movement sampler last saw the character is moved by exactly what the
 	 * character was moved by, so the sampler's next step measures only what the character walked. The standing-still
 	 * clock starts again, as for every instant relocation (`NoteRelocatedInstantly`, issue #2388).
@@ -3832,8 +3832,8 @@ public:
 	 *        than read. Issue #983.
 	 * @param Blow  what the blow being taken is, for the four conditions that
 	 *        ask about it. Only the damage taken lookup has one. Issue #666.
-	 * @param MetresMovedBeforeBlow  how far the character moved since its own
-	 *        last attack, measured when the skill in hand was paid for, or -1
+	 * @param MetresMovedBeforeBlow  how far the character moved on foot since its
+	 *        own last melee attack, measured when the skill in hand was paid for, or -1
 	 *        for no blow in hand. Not a property of the character either, for
 	 *        the reason the two above are not. Issue #41, slice 2.
 	 * @param TargetDistanceMetres  how far away the character being HIT stood,
@@ -4004,10 +4004,13 @@ public:
 	 * caller says how far rather than this working it out.
 	 *
 	 * IT DOES THREE THINGS: stamps the clock the stationary conditions read, adds
-	 * the distance to the tally since this character's own last attack, and marks
-	 * the character as moving until a sample says otherwise.
+	 * the distance to the tally since this character's own last melee attack, and
+	 * marks the character as moving until a sample says otherwise.
+	 *
+	 * @param bOnFoot  false while a Movement skill carries the character, whose metres that tally leaves out: Headlong
+	 *        counts what was "moved on foot" (2026-12-22). The total walked counts them all the same.
 	 */
-	void NoteMovedMetres(float Metres);
+	void NoteMovedMetres(float Metres, bool bOnFoot = true);
 
 	/**
 	 * Record that the last sample saw this character in the same place.
@@ -4052,11 +4055,22 @@ public:
 	 * creatures and minions included, so a condition means the same thing on both
 	 * sides of a fight. That is a judgement recorded in `docs/DECISIONS.md`.
 	 *
-	 * IT RESETS THE DISTANCE TALLY TO NOTHING, which is what makes "your first
-	 * melee attack after moving 5 metres" the first one: the next attack reads
-	 * whatever has been walked since this one.
+	 * THE METRES MOVED ON FOOT ARE NOT CLEARED HERE: only a melee attack clears them, `NoteMeleeAttackBegan`.
 	 */
 	void NoteOwnAttack();
+
+	/**
+	 * Record that this character began a melee attack, so the metres moved on foot are counted from here. Headlong, "for
+	 * every 2 metres you have moved on foot since your last one" (2026-12-22). A spell, a thrown attack and a Movement
+	 * skill do not call it and leave the count as it is.
+	 */
+	void NoteMeleeAttackBegan() { MetresMovedSinceMeleeAttackSoFar = 0.0f; }
+
+	/**
+	 * Whether a Movement skill was carrying this character when the sampler last looked, for `UCataclysmMovement::
+	 * SampleStep`: the step in which a carried move ends is left out of the metres moved on foot too.
+	 */
+	bool bCarriedAtTheLastSample = false;
 
 	/**
 	 * How long ago this character moved, in seconds, or -1 if it has never been
@@ -4157,23 +4171,23 @@ public:
 	static constexpr float LongestTravelWindowSeconds = 10.0f;
 
 	/**
-	 * How far this character has moved since its own last attack, in metres.
-	 * Issue #41, slice 2.
+	 * How far this character has moved ON FOOT since its own last melee attack, in
+	 * metres. Issue #41, slice 2, and Headlong (2026-12-22).
 	 *
 	 * ZERO IS A REAL READING and means it has not moved since then, which is why
 	 * this is not -1 for a character that has never moved.
 	 */
-	float MetresMovedSinceOwnAttack() const
+	float MetresMovedSinceMeleeAttack() const
 	{
-		return MetresMovedSinceOwnAttackSoFar;
+		return MetresMovedSinceMeleeAttackSoFar;
 	}
 
 	/**
 	 * How far this character has walked in total, in metres. Issue #41, slice 2.
 	 *
 	 * NEVER RESET, which is what the tally above cannot be: that one goes back to
-	 * nothing at every attack, because "the first attack after moving 5 metres"
-	 * asks about the walk since the last one. A floor rule that takes something
+	 * nothing at every melee attack, because Headlong asks about the walk since
+	 * the last one. A floor rule that takes something
 	 * away until a kill gives it back needs a number no attack disturbs, and
 	 * remembers for itself where the count stood when it last gave it back.
 	 *
@@ -6014,6 +6028,31 @@ public:
 	float FervourThresholdStep(float StepSeconds);
 
 	/**
+	 * Thronged, the Ravager's `Ravager_capstone_100` option 2: "Your Ultimate's cooldown no longer runs down by itself. Once
+	 * the Ultimate has ended, every enemy within 4 metres of you takes half a second off it each second, up to 3 seconds for
+	 * six enemies or more" (the owner, 2026-12-21). The first is a flag; the second is flat, seconds taken off each second,
+	 * and its row is scaled by the enemies near. No attribute, no base.
+	 */
+	static const TCHAR* UltimateCooldownStandsStillStat;
+	static const TCHAR* UltimateCooldownTakenOffPerSecondStat;
+
+	/**
+	 * Thronged's step: every cooldown of a skill made for the Ultimate slot is moved on by the time since the last call, so
+	 * it stands still, and is then shortened by what the enemies near take off in that time, unless an Ultimate is running.
+	 * One kept off the keys is held and shortened alike. Every other thing that shortens or resets a cooldown works on it
+	 * as on any other.
+	 *
+	 * IT MEASURES THE TIME ITSELF, so it may be called from the regeneration step and from the player's frame both: the
+	 * frame's call is what keeps the skill bar's tenths from moving to and fro.
+	 *
+	 * @return the seconds taken off
+	 */
+	float StepUltimateCooldown();
+
+	/** Whether a skill made for the Ultimate slot is running now. */
+	bool IsAnUltimateRunning() const;
+
+	/**
 	 * The stat holding the percent of weapon damage each of Tolling Count's spirits deals: "Every second while you have
 	 * reached a Fervour threshold, you send a spirit to attack the nearest enemy for 30% of your weapon damage. This
 	 * happens for each unique threshold." The Soul Collector tree's slice 4 (2026-12-20). Read with no skill's tags. No
@@ -6258,9 +6297,10 @@ public:
 
 	/**
 	 * Rendering Blows, the Ravager's `Ravager_capstone_50` option 1. Issue
-	 * #1515: "Every third melee attack against the same enemy removes 20% of its
-	 * Armor for 6 seconds." The row will carry the 20 and the 6 on these two
-	 * stats; the third is `RendEveryHits`.
+	 * #1515: "Every third melee hit on the same enemy removes half its Armor for 6
+	 * seconds, and for those 6 seconds you have that Armor yourself" (the owner,
+	 * 2026-12-21). The rows carry the 50 and the 6 on these two stats; the third
+	 * is `RendEveryHits`; the armour taken is `ArmourTakenNow`.
 	 */
 	static const TCHAR* RendPercentStat;
 	static const TCHAR* RendSecondsStat;
@@ -6286,7 +6326,19 @@ public:
 	 * CALLED FROM `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` for a
 	 * melee blow that is not damage over time and was not evaded.
 	 */
-	void NoteLandedMeleeHitFrom(const UCataclysmAbilitySystemComponent* Striker);
+	void NoteLandedMeleeHitFrom(UCataclysmAbilitySystemComponent* Striker);
+
+	/**
+	 * Record that this character has `Amount` of `Enemy`'s armour for `Seconds`. ONE ENTRY AN ENEMY: a new one from the same
+	 * enemy replaces the last, as the removal on that enemy is refreshed and never added to. The entry outlives the enemy,
+	 * because the sentence states the seconds and nothing else.
+	 */
+	void TakeArmourFrom(const UAbilitySystemComponent* Enemy, float Amount, float Seconds);
+
+	/** The armour taken from enemies that this character has now, summed over the enemies, and the seconds the last of it
+	 *  has left. Nought for both when it has none. */
+	float ArmourTakenNow() const;
+	float ArmourTakenSecondsLeft() const;
 
 	/**
 	 * The share of this character's armour removed right now, 0 to 100, or 0
@@ -8390,8 +8442,14 @@ protected:
 
 		/** Whether the cooldown running now was begun by a gadget move. Off when it ends. See `CutNextGadgetMoveCooldown`. */
 		bool bBegunByAGadgetMove = false;
+
+		/** Whether the skill was made for the Ultimate slot, for a cooldown kept off the keys. See `StepUltimateCooldown`. */
+		bool bOfAnUltimate = false;
 	};
 	TMap<ECataclysmAbilitySlot, FSkillCharges> SkillCharges;
+
+	/** When `StepUltimateCooldown` was last called, in world seconds, or -1. */
+	float UltimateCooldownSteppedAtSeconds = -1.0f;
 
 	/**
 	 * Take `Taken` off every cooldown running under any tag of `Keys`: seconds, or per cent of what each has left for
@@ -9119,6 +9177,14 @@ protected:
 	float ArmourRemovedPercent = 0.0f;
 	float ArmourRemovedUntil = -1.0f;
 
+	/** One enemy's armour this character has, and when it goes back, in world seconds. See `TakeArmourFrom`. */
+	struct FArmourTaken
+	{
+		float Amount = 0.0f;
+		float UntilSeconds = -1.0f;
+	};
+	TMap<FObjectKey, FArmourTaken> ArmourTakenFrom;
+
 	/** When this character last used the skill in its Support slot, in world seconds; negative means never. */
 	float LastSupportSkillAtSeconds = -1.0f;
 
@@ -9220,14 +9286,14 @@ protected:
 	float LastOwnAttackAtSeconds = -1.0f;
 
 	/**
-	 * How far this character has moved since its own last attack, in metres.
-	 * Issue #41, slice 2.
+	 * How far this character has moved on foot since its own last melee attack, in
+	 * metres. Issue #41, slice 2, and Headlong (2026-12-22).
 	 *
 	 * ZERO RATHER THAN NEGATIVE, because it is a distance a sampler adds to
 	 * rather than a measurement that can be unknown, and zero is the true reading
 	 * for a character that has not moved. An instant relocation adds nothing.
 	 */
-	float MetresMovedSinceOwnAttackSoFar = 0.0f;
+	float MetresMovedSinceMeleeAttackSoFar = 0.0f;
 
 	/**
 	 * How far this character has walked in total, in metres. Issue #41, slice 2.

@@ -616,24 +616,6 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Gadget Fell Below Quarter Within Seconds"),
 
 	/**
-	 * The blow in hand was dealt after the character moved AT LEAST THAT FAR since
-	 * its own last attack. Issue #41, slice 2.
-	 *
-	 * "Your first melee attack after moving 5 metres deals 50% increased damage"
-	 * is a row. `ConditionValue` IS METRES and the comparison is at least.
-	 *
-	 * "FIRST" IS THE RESET RATHER THAN A FLAG, which is why this is a condition
-	 * and not an event. The distance is counted since the character's own last
-	 * attack and copied onto the blow when the skill is paid for, so the first
-	 * attack after moving five metres reads five or more and the next reads about
-	 * nothing.
-	 *
-	 * NEGATIVE MEANS NO BLOW IS IN HAND, the way `SkillHealthCostPercent` does.
-	 */
-	MetresMovedBeforeAttack
-		UMETA(DisplayName = "Metres Moved Before Attack"),
-
-	/**
 	 * The character has not attacked for AT LEAST THAT LONG. Issue #41, slice 2.
 	 *
 	 * "While you have not attacked in the last 3 seconds" is a row.
@@ -3369,6 +3351,23 @@ enum class ECataclysmStatScale : uint8
 	 */
 	PerMinionHeldBesidesDevices
 		UMETA(DisplayName = "Per Minion Held Besides Traps And Gadgets"),
+
+	/**
+	 * `Value` per `ScaleStep` METRES MOVED ON FOOT BEFORE THE ATTACK IN HAND, since the character's own melee attack before
+	 * it: Headlong, "Each melee attack reaches 1 metre further for every 2 metres you have moved on foot since your last
+	 * one, up to 5 metres" (the owner, 2026-12-21). Whole steps; the row's `ScaleMaxSteps` holds the five. Read from
+	 * `FCataclysmStatConditions::MetresMovedBeforeBlow`; -1, no attack in hand, scales to nothing. Appended.
+	 */
+	PerMetreMovedSinceMeleeAttack
+		UMETA(DisplayName = "Per Metre Moved Since Melee Attack"),
+
+	/**
+	 * `Value` per point of ARMOUR THE CHARACTER HAS TAKEN FROM ENEMIES and still has: Rendering Blows, "removes half its
+	 * Armor for 6 seconds, and for those 6 seconds you have that Armor yourself" (the owner, 2026-12-21). Read from
+	 * `FCataclysmStatConditions::ArmourTaken`. Appended.
+	 */
+	PerPointOfArmourTaken
+		UMETA(DisplayName = "Per Point Of Armour Taken"),
 };
 
 /**
@@ -4014,6 +4013,10 @@ struct CATACLYSM_API FCataclysmStatConditions
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float MaximumHealth = -1.0f;
 
+	/** The armour this character has taken from enemies and still has, for `PerPointOfArmourTaken`; nought with none. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float ArmourTaken = 0.0f;
+
 	/**
 	 * How many stacks of each kind the character is holding. Issues #1002,
 	 * #1003 and #1004.
@@ -4342,7 +4345,8 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 * instant apart from one character can hold different values.
 	 *
 	 * NEGATIVE MEANS NO BLOW IS IN HAND. Zero is a real reading and means the
-	 * character had not moved since its own last attack.
+	 * character had not moved on foot since its own last melee attack. Read by
+	 * the scale `PerMetreMovedSinceMeleeAttack` (Headlong, 2026-12-22).
 	 *
 	 * NOT EITHER DISTANCE BETWEEN THE TWO CHARACTERS. There are now three
 	 * distance-shaped readings in this struct and they are easy to confuse, so:

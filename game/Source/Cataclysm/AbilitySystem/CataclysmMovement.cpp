@@ -4,6 +4,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Components/CapsuleComponent.h"
@@ -391,9 +392,15 @@ void UCataclysmMovement::SampleStep(ACataclysmCharacterBase* Character)
 
 	Cataclysm->NoteSampledAt(Now);
 
+	// ON FOOT UNLESS A MOVEMENT SKILL CARRIED THE CHARACTER, now or when the sampler last looked: Headlong counts metres
+	// "moved on foot" (2026-12-22). A blink, a leap and a dash are relocations and are not in `Metres` at all.
+	const bool bCarriedNow = UCataclysmMovementSkill::IsBeingWalkedByASkill(Character);
+	const bool bOnFoot = !bCarriedNow && !Cataclysm->bCarriedAtTheLastSample;
+	Cataclysm->bCarriedAtTheLastSample = bCarriedNow;
+
 	if (Metres >= MovedMetresThreshold)
 	{
-		Cataclysm->NoteMovedMetres(Metres);
+		Cataclysm->NoteMovedMetres(Metres, bOnFoot);
 	}
 	else
 	{

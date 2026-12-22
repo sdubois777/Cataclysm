@@ -598,25 +598,28 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		PayHealthCost();
 	}
 
-	// AND HOW FAR THE CHARACTER HAD MOVED BEFORE THIS USE, READ AND THEN CLEARED.
-	// Issue #41, slice 2. Headlong asks about "your first melee attack after
-	// moving 5 metres", which is a question about this use rather than about the
-	// instant a blow resolves: a swing lands after its wind-up and a projectile
-	// lands later still, by which time the character has walked further.
+	// AND HOW FAR THE CHARACTER HAD MOVED ON FOOT BEFORE THIS USE, READ AND THEN
+	// CLEARED. Issue #41, slice 2. Headlong lengthens a melee attack by the metres
+	// moved since the one before, which is a question about this use rather than
+	// about the instant a blow resolves: a swing lands after its wind-up, by which
+	// time the character has walked further.
 	//
 	// A DIRECT CALL RATHER THAN THROUGH THE SKILL-USED NOTICE ABOVE, because that
 	// notice returns at once when nothing is listening, and this has to happen
 	// whether anything listens or not.
 	//
-	// CLEARING IT HERE IS WHAT MAKES THE NEXT ATTACK THE FIRST ONE. The
-	// character's tally starts again from this moment, so a second attack reads
-	// about nothing unless the character walked again in between.
+	// ONLY A MELEE ATTACK THAT IS NO MOVEMENT SKILL CLEARS IT, since 2026-12-22: "since your last one" is said of melee
+	// attacks, so a spell between two of them costs none of the run.
 	if (UCataclysmAbilitySystemComponent* Cataclysm = bFreeRepeat ? nullptr
 			: Cast<UCataclysmAbilitySystemComponent>(
 				GetAbilitySystemComponentFromActorInfo()))
 	{
-		LastMetresMovedBeforeUse = Cataclysm->MetresMovedSinceOwnAttack();
+		LastMetresMovedBeforeUse = Cataclysm->MetresMovedSinceMeleeAttack();
 		Cataclysm->NoteOwnAttack();
+		if (IsAMeleeAttackOnFoot())
+		{
+			Cataclysm->NoteMeleeAttackBegan();
+		}
 
 		// AND THE NEXT-USE CHARGES THIS USE SPENDS, here for the reason the
 		// tally above is: spent when the use is paid for, ruled 2026-09-24.
@@ -1144,6 +1147,13 @@ bool UCataclysmSkillTemplate::CastDelayHoldsItsCaster() const
 bool UCataclysmSkillTemplate::IsAMovementSkill() const
 {
 	return Shape() == ECataclysmSkillShape::Movement || GetDesignedSlot() == ECataclysmAbilitySlot::Movement;
+}
+
+bool UCataclysmSkillTemplate::IsAMeleeAttackOnFoot() const
+{
+	const FGameplayTag MeleeTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Melee")), /*ErrorIfNotFound=*/false);
+	return Shape() == ECataclysmSkillShape::Strike && !IsAMovementSkill() && MeleeTag.IsValid()
+		&& SkillTags.HasTag(MeleeTag);
 }
 
 bool UCataclysmSkillTemplate::NeverWaitsForAnotherSkill() const
@@ -6420,7 +6430,12 @@ float UCataclysmSkillTemplate::MeleeReachBonusCm() const
 	// the new-code drawbacks' slice 6, 2026-12-18) is the centimetres stat below
 	// nothing. Its floor is applied to the whole reach, in
 	// `WithMeleeReachBonusCm`, not here, because the floor is a share of the reach.
-	const float Metres = Mine->StatForSkill(FName(MeleeReachMetresStat), SkillTags, 0.0f);
+	// AND HEADLONG'S METRES ARE A ROW OF THE SAME STAT, scaled by what was moved on foot before THIS attack (2026-12-22).
+	// SAID ONLY WHILE THE ATTACK RUNS: the figure stays on the skill after its use, and between two uses this is asked for
+	// how near to a clicked enemy the character walks, which is the ordinary reach. Never for a Movement skill.
+	const float MovedOnFoot = IsActive() && IsAMeleeAttackOnFoot() ? LastMetresMovedBeforeUse : -1.0f;
+	const float Metres = Mine->StatForSkill(FName(MeleeReachMetresStat), SkillTags, 0.0f, /*SkillHealthCostPercent=*/-1.0f,
+											FCataclysmBlowContext(), /*MetresMovedBeforeBlow=*/MovedOnFoot);
 	const float Centimetres =
 		Mine->StatForSkill(FName(MeleeReachCentimetresStat), SkillTags, 0.0f);
 	const float FromTheStat = Metres * 100.0f + Centimetres;

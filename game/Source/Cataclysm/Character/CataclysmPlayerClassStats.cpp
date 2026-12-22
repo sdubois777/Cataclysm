@@ -2064,10 +2064,15 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// of UCataclysmDamageCalculation::Resolve: Overwhelm takes half as much
 		// from its armour.
 		TEXT("armor_overwhelm_halved"),
-		// Thronged, Fervour off the Ultimate's cost, read in
-		// UCataclysmGameplayAbility::FervourCostFor with the skill's tags; its
-		// row is scaled by the enemies within 4 metres.
-		TEXT("ultimate_fervour_cost_reduction"),
+		// Thronged, 2026-12-22: the flag that the Ultimate's cooldown stands still,
+		// and the seconds taken off it each second, whose row is scaled by the
+		// enemies within 4 metres. Both read in
+		// UCataclysmAbilitySystemComponent::StepUltimateCooldown.
+		TEXT("ultimate_cooldown_stands_still"),
+		TEXT("ultimate_cooldown_taken_off_per_second"),
+		// Never Lets Go, how near an enemy with the character's Cripple is
+		// dragged from, read in UCataclysmNeverLetsGo::Step.
+		TEXT("enemies_with_your_cripple_dragged_within_metres"),
 		// Stoked, seconds added to the grace before Fervour decays, read in
 		// UCataclysmFervour::DecayStep.
 		TEXT("fervour_decay_grace_seconds"),
