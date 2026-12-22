@@ -122,8 +122,8 @@ namespace CataclysmAuraPercentTest
 	}
 
 	/** A stat this file alone gives rows on, to ask whether a condition holds. Any name may carry a line. */
-	const TCHAR* AtOrBelowHalf = TEXT("aura_percent_test_at_or_below_half");
-	const TCHAR* StrictlyBelowHalf = TEXT("aura_percent_test_strictly_below_half");
+	const TCHAR* AtOrBelowHalf = TEXT("aura_percent_at_or_below_half");
+	const TCHAR* StrictlyBelowHalf = TEXT("aura_percent_strictly_below_half");
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraPercentShareTest,
