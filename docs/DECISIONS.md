@@ -2,6 +2,61 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The more time is left on a Timed dungeon's clock, the more items its last boss is sure to drop: half as many again from 25%, twice as many from 50%
+
+**SAID FIRST.**
+- **Nobody has played it, and both steps are first guesses** for the owner to tune after playing.
+- **It has not been built or run in Unreal as this is written.** The window's own entry says what ran.
+- **How often each step is reached is weak evidence**: walks drawn at random from floors played when there was no clock.
+
+**WHERE IT COMES FROM.** The last sentence of the design's row: "Rewards scale with clear speed." The scale was proposed by
+this session and ruled by the coordinating session the same day.
+
+**THE RULE.** The boss of a dungeon's last floor is sure to drop 2 items and one more for every 10 floors (issue #3047). In a
+Timed dungeon the share of all the time given that is left as it dies adds to those:
+
+| Time left | Items it is sure to drop | 5 to 9 floors | 10 to 19 | 20 to 29 |
+|---|---|---|---|---|
+| Under 25% | As in any dungeon | 2 | 3 | 4 |
+| 25% or more | Half as many again, rounded up | 3 | 5 | 6 |
+| 50% or more | Twice as many | 4 | 6 | 8 |
+
+- The added items are one rarity below the tier's best, so a dungeon's best items still come from its depth.
+- Nothing else changes: not the boss's other drops, gold, experience or any other kill.
+- The time given is every floor's seconds and every kill's, so a kill counts for the share as it does for the clock.
+- A line under the clock says how many items the boss would be sure to drop now, and the text shown before entering states
+  the scale in that dungeon's own numbers. The player has nothing to find out by testing.
+- A Cataclysm's boss dungeon has no clock, so it has no such scale.
+- A dungeon of one floor has no boss, and the Explorer upgrade can leave a dungeon only one. The text shown before entering
+  says that there is no boss and that the clock runs until the player leaves, and no line is drawn under the clock.
+- A Timed walk saved before the clock was built is given the seconds of the floor it is loaded on and no more, so its share
+  is of those alone and can be high. It can happen only to a walk that was under way then.
+
+**WHY A SHARE AND NOT SECONDS.** A dungeon of 30 floors gives far more seconds than one of 6, and tier 8 fewer than tier 1.
+A share asks the same of both.
+
+**WHY 25% AND 50%.** World of Warcraft's timed dungeons have the same shape, a second step at 20% of the time left and a
+third at 40% (Warcraft Wiki, "Mythic+"; Maxroll, "Mythic dungeon mechanics"). Its clock gives no time for a kill. Here a kill
+from level 6 gives 1 second and took 0.8, so more time is left over and the steps stand higher. In 4,000 walks of 6 floors
+drawn from the measured floors, at tier 1's figures:
+
+| Character | Ran out | Under 25% left | 25 to 50% | 50% or more |
+|---|---|---|---|---|
+| Level 1 to 5 | 17% | 29% | 48% | 7% |
+| Level 6 to 24 | 6% | 3% | 27% | 65% |
+
+So a character from level 6 mostly gets twice as many at tier 1. Nothing was measured above tier 2, where each floor gives
+less.
+
+**THE SIMULATION IS UNCHANGED.** It has no Timed clock. `loot.guaranteed_boss_drops` still copies what the boss is sure to
+drop in any dungeon, and that did not change.
+
+**TESTS.** Two more in `Cataclysm.TimedDungeon.`: `AQuarterAndAHalfOfTheTimeLeftAddItems` and
+`TheTimeLeftAsTheLastBossDiesDecidesItsItems`. `tools/tests/test_the_timed_clock_is_the_design.py` holds both steps against
+the design document's.
+
+---
+
 ## 2026-12-21 — For Grave Shroud's first 5 seconds every hit its holder lands counts as from behind, beside the aura it keeps (issue #2885)
 
 **SAID FIRST.**
@@ -75,7 +130,7 @@ reading in `Cataclysm.StatPipeline.AReadingAHairUnderAWholeStepCountsAsOnIt`.
   Its guard proofs failed exactly the tests predicted: seconds left that do not carry over, a clock that runs out and
   kills nobody, and a loaded walk with no seconds left.
 - **Nothing was measured above tier 2.** The figures for tiers 3 to 8 continue a straight line and nothing supports them.
-- **The third sentence of the design's row, "Rewards scale with clear speed", is not built here.** It is the next change.
+- **The third sentence of the design's row, "Rewards scale with clear speed", is not built here.** The entry above builds it.
 
 **WHERE IT COMES FROM.** The design's row: "Failing the time limit is treated as dying. Killing enemies adds time. Rewards
 scale with clear speed." The owner, 2026-12-21, as the coordinating session passed it on: running out counts as a death, as

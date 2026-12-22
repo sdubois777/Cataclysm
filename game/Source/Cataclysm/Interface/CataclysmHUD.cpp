@@ -601,9 +601,16 @@ void ACataclysmHUD::DrawTimedClock()
 		return;
 	}
 	const float Left = Mode->ClockOfTheWalk().SecondsLeft();
-	DrawTextCentred(FCataclysmTimedClock::Shown(Left),
-					Left <= FCataclysmTimedClock::SecondsThatWarn ? FLinearColor::Red : FLinearColor::White,
-					Canvas->SizeX * 0.5f, Canvas->SizeY * TimedClockTopShare, TimedClockScale);
+	const FBox2D Clock = DrawTextCentred(FCataclysmTimedClock::Shown(Left),
+										 Left <= FCataclysmTimedClock::SecondsThatWarn ? FLinearColor::Red
+																					   : FLinearColor::White,
+										 Canvas->SizeX * 0.5f, Canvas->SizeY * TimedClockTopShare, TimedClockScale);
+	const int32 Items = FCataclysmTimedClock::LastBossItems(Mode->ChooseTotalFloors()) + Mode->ItemsMoreForTheTimeLeft();
+	if (Items > 0) // None in a dungeon of one floor, which has no boss.
+	{
+		DrawTextCentred(FCataclysmTimedClock::LootLine(Items), FLinearColor::White, Canvas->SizeX * 0.5f, Clock.Max.Y,
+						TimedLootLineScale);
+	}
 }
 
 void ACataclysmHUD::DrawDeathCostNotice()

@@ -654,6 +654,9 @@ public:
 	/** The clock of the Timed dungeon being walked. Not running in any other. See `FCataclysmTimedClock`. */
 	const FCataclysmTimedClock& ClockOfTheWalk() const { return TimedClock; }
 
+	/** How many items more the last floor's boss would drop now for the time left on the clock. 0 while no clock runs. */
+	int32 ItemsMoreForTheTimeLeft() const;
+
 	/** Whether the death not yet stood up from was the double's. For the walk's save and tests. */
 	bool ThePlayerWasKilledByTheDouble() const { return DoubleHunt.bKilledThePlayer; }
 

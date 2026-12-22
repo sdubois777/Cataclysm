@@ -267,7 +267,8 @@ private:
 	 */
 	void DrawDoubleWarning();
 
-	/** A Timed dungeon's clock while it runs: the time left, centred at the top, red once little is left. */
+	/** A Timed dungeon's clock while it runs: the time left, centred at the top, red once little is left; and under it how
+	 *  many items the last floor's boss would drop now. */
 	void DrawTimedClock();
 
 	/**
@@ -659,6 +660,9 @@ private:
 	/** A Timed dungeon's clock: its text size and how far down the screen it sits, above every notice. */
 	static constexpr float TimedClockScale = 1.6f;
 	static constexpr float TimedClockTopShare = 0.12f;
+
+	/** The text size of the line under it. */
+	static constexpr float TimedLootLineScale = 0.9f;
 
 	/**
 	 * The line asking for a key while a resumed walk is held: its text size and how far down the screen it sits, below
