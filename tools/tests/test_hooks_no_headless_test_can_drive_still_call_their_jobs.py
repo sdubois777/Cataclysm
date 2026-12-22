@@ -119,6 +119,10 @@ HOOKS = {
                 "once a second, the novas of Communion of Pain, Doctrine of "
                 "Pain and Wounds That Feed, the owner's Masochist tree edit "
                 "of 2026-12-21",
+            "UCataclysmSkillTemplate::RecountFervourHeld":
+                "a running buff that counts the Fervour held counting it again, "
+                "because Low Life's second count moves with health, the owner's "
+                "Masochist tree edit of 2026-12-21",
             "UCataclysmDebuffs::HoldStep":
                 "the debuffs on a character being held still rather than "
                 "counting down, issue #1070",

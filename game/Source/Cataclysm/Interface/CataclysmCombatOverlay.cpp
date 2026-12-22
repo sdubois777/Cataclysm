@@ -472,13 +472,11 @@ FString UCataclysmCombatOverlay::PoolTextFor(float Current, float Maximum)
 
 FString UCataclysmCombatOverlay::CountsAsTextFor(float Current, float Counted)
 {
-	if (Counted < 0.0f || Counted >= Current)
-	{
-		return FString();
-	}
-	// The rule of `PoolTextFor`: what is above nought never reads nought.
-	return FString::Printf(TEXT(", counts as %d"),
-						   Counted > 0.0f ? FMath::Max(1, FMath::RoundToInt(Counted)) : 0);
+	// The rule of `PoolTextFor`: what is above nought never reads nought. Two figures that read the same say nothing.
+	const auto Figure = [](float Value) { return Value > 0.0f ? FMath::Max(1, FMath::RoundToInt(Value)) : 0; };
+	return Counted < 0.0f || Figure(Counted) == Figure(Current)
+		? FString()
+		: FString::Printf(TEXT(", counts as %d"), Figure(Counted));
 }
 
 float UCataclysmCombatOverlay::BarFractionFor(float Current, float Maximum)
@@ -1381,6 +1379,13 @@ float UCataclysmCombatOverlay::HealthCountedOf(const AActor* Actor)
 	return VitalsSetOf(Actor) ? UCataclysmHealthDebt::HealthCounted(UCataclysmTargeting::AbilitySystemOf(Actor)) : -1.0f;
 }
 
+float UCataclysmCombatOverlay::FervourCountedOf(const AActor* Actor)
+{
+	const UCataclysmAbilitySystemComponent* Holding =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	return Holding && Holding->GetSet<UCataclysmClassResourceAttributeSet>() ? Holding->FervourCountedAsHeld() : -1.0f;
+}
+
 float UCataclysmCombatOverlay::ManaReservedOf(const AActor* Actor)
 {
 	const UCataclysmAbilitySystemComponent* Reserving =
@@ -1405,7 +1410,7 @@ float UCataclysmCombatOverlay::AbsorbSegmentFractionFor(float Absorb, float MaxS
 }
 
 FString UCataclysmCombatOverlay::ShieldBarTextFor(float Shield, float MaxShield, float Absorb, float LeechPart,
-												  bool bCriticalStrikesFillIt)
+												  bool bBarrier)
 {
 	if (Absorb <= 0.0f)
 	{
@@ -1419,9 +1424,9 @@ FString UCataclysmCombatOverlay::ShieldBarTextFor(float Shield, float MaxShield,
 	TArray<FString> Parts;
 	if (Leech >= AbsorbPartFloor)
 	{
-		// "BARRIER" ONCE CRITICAL STRIKES FILL IT TOO (Thick Skin, 2026-12-21), the word its sentence uses.
-		Parts.Add(FString::Printf(TEXT("%d %s"), FigureFor(Leech),
-								  bCriticalStrikesFillIt ? TEXT("barrier") : TEXT("overleech")));
+		// "BARRIER" ONCE CRITICAL STRIKES OR HEALING WITHOUT ROOM FILL IT TOO (Thick Skin and Glutton, 2026-12-21), the
+		// word their sentences use.
+		Parts.Add(FString::Printf(TEXT("%d %s"), FigureFor(Leech), bBarrier ? TEXT("barrier") : TEXT("overleech")));
 	}
 	if (Rest >= AbsorbPartFloor || Parts.IsEmpty())
 	{
@@ -1460,7 +1465,8 @@ namespace CataclysmAbsorbPopup
 TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesFor(float Absorb, float LeechPart, float LeechCapPercent,
 															  float MaxHealth, float LeechDecayPercentPerSecond,
 															  const FString& LeechSource,
-															  float CriticalStrikeKeepsItSeconds)
+															  float CriticalStrikeKeepsItSeconds,
+															  float HealingKeepsItSeconds)
 {
 	TArray<FString> Lines;
 	if (Absorb <= 0.0f)
@@ -1474,28 +1480,55 @@ TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesFor(float Absorb, float
 	{
 		// ITS CAP, WHEN ONE IS KNOWN: the largest row's per cent of the whole maximum health, as `NoteLeechHealed` caps it.
 		const float Cap = MaxHealth * LeechCapPercent / 100.0f;
-		FString Source = LeechSource.IsEmpty() ? FString(TEXT("your passive tree")) : LeechSource;
-		// ONE BARRIER WITH TWO SOURCES (Thick Skin and Open Wounds, 2026-12-21): both are named when both can fill it, and
-		// what a player of only Thick Skin holds never says "overleech". A decay row is held with every cap row, so its
-		// figure says whether leech can fill it.
+		// ONE BARRIER WITH THREE SOURCES (Thick Skin, Glutton and Open Wounds, 2026-12-21): each that can fill it is named,
+		// and what a player without Open Wounds holds never says "overleech". A decay row is held with every cap row, so
+		// its figure says whether leech can fill it.
 		const bool bCriticalStrikesFillIt = CriticalStrikeKeepsItSeconds > 0.0f;
-		const bool bLeechFillsIt = !bCriticalStrikesFillIt || LeechDecayPercentPerSecond > 0.0f;
+		const bool bHealingFillsIt = HealingKeepsItSeconds > 0.0f;
+		const bool bBarrier = bCriticalStrikesFillIt || bHealingFillsIt;
+		const bool bLeechFillsIt = !bBarrier || LeechDecayPercentPerSecond > 0.0f;
+		TArray<FString> Sources;
 		if (bCriticalStrikesFillIt)
 		{
-			Source = bLeechFillsIt ? FString::Printf(TEXT("your critical strikes and %s"), *Source)
-								   : FString(TEXT("your critical strikes"));
+			Sources.Add(TEXT("your critical strikes"));
 		}
-		const TCHAR* Named = bCriticalStrikesFillIt ? TEXT("Barrier") : TEXT("Overleech");
+		if (bHealingFillsIt)
+		{
+			Sources.Add(TEXT("healing you have no room for"));
+		}
+		if (bLeechFillsIt)
+		{
+			Sources.Add(LeechSource.IsEmpty() ? FString(TEXT("your passive tree")) : LeechSource);
+		}
+		const FString LastSource = Sources.Pop();
+		const FString Source = Sources.IsEmpty()
+			? LastSource
+			: FString::Printf(TEXT("%s and %s"), *FString::Join(Sources, TEXT(", ")), *LastSource);
+		const TCHAR* Named = bBarrier ? TEXT("Barrier") : TEXT("Overleech");
 		Lines.Add(LeechCapPercent > 0.0f && MaxHealth > 0.0f
 			? FString::Printf(TEXT("%s from %s: %d of at most %d (%s of maximum health)"), Named, *Source,
 							  FigureFor(Leech), FigureFor(Cap), *CataclysmAbsorbPopup::PercentText(LeechCapPercent))
 			: FString::Printf(TEXT("%s from %s: %d"), Named, *Source, FigureFor(Leech)));
+		// WITH ONE OF THE TWO ALONE, all of it goes when its seconds end. ELSE each keeps all of it for its own seconds, and
+		// a line below says what happens after them.
+		const bool bOneAlone = bCriticalStrikesFillIt != bHealingFillsIt && !bLeechFillsIt;
 		if (bCriticalStrikesFillIt)
 		{
 			const FString Kept = FString::SanitizeFloat(CriticalStrikeKeepsItSeconds, 0);
-			Lines.Add(bLeechFillsIt
-				? FString::Printf(TEXT("None of it is lost for %s seconds after a critical strike"), *Kept)
-				: FString::Printf(TEXT("All of it is lost %s seconds after your last critical strike"), *Kept));
+			Lines.Add(bOneAlone
+				? FString::Printf(TEXT("All of it is lost %s seconds after your last critical strike"), *Kept)
+				: FString::Printf(TEXT("None of it is lost for %s seconds after a critical strike"), *Kept));
+		}
+		if (bHealingFillsIt)
+		{
+			const FString Kept = FString::SanitizeFloat(HealingKeepsItSeconds, 0);
+			Lines.Add(bOneAlone
+				? FString::Printf(TEXT("All of it is lost %s seconds after the last such healing"), *Kept)
+				: FString::Printf(TEXT("None of it is lost for %s seconds after such healing"), *Kept));
+		}
+		if (bCriticalStrikesFillIt && bHealingFillsIt && !bLeechFillsIt)
+		{
+			Lines.Add(TEXT("Then all of it is lost at once"));
 		}
 		if (LeechDecayPercentPerSecond > 0.0f)
 		{
@@ -1551,7 +1584,7 @@ TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesOf(const AActor* Actor)
 		TemporaryAbsorbOf(Actor), LeechAbsorbOf(Actor), Absorbing->BarrierCapPercent(), MaxHealth,
 		Absorbing->LargestOfItsRows(FName(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbDecayStat)),
 		LeechAbsorbOf(Actor) >= AbsorbPartFloor ? LeechAbsorbSourceOf(Actor) : FString(),
-		Absorbing->CriticalStrikeBarrierSeconds());
+		Absorbing->CriticalStrikeBarrierSeconds(), Absorbing->HealingBarrierSeconds());
 }
 
 bool UCataclysmCombatOverlay::CriticalStrikesFillTheBarrierOf(const AActor* Actor)
@@ -1559,6 +1592,13 @@ bool UCataclysmCombatOverlay::CriticalStrikesFillTheBarrierOf(const AActor* Acto
 	const UCataclysmAbilitySystemComponent* Absorbing =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
 	return Absorbing && Absorbing->CriticalStrikeBarrierSeconds() > 0.0f;
+}
+
+bool UCataclysmCombatOverlay::HealingFillsTheBarrierOf(const AActor* Actor)
+{
+	const UCataclysmAbilitySystemComponent* Absorbing =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	return Absorbing && Absorbing->HealingBarrierSeconds() > 0.0f;
 }
 
 bool UCataclysmCombatOverlay::IsOverBar(const FVector2D& Point, float Left, float Top, float Width, float Height)

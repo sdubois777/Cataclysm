@@ -477,10 +477,11 @@ public:
 	static FString PoolTextFor(float Current, float Maximum);
 
 	/**
-	 * What the player's health bar says after its figures (`PoolTextFor`) when the character counts as having less
-	 * health than it has: ", counts as 225" (Deficit). Nothing when it counts as having all of it.
+	 * What one of the player's bars says after its figures (`PoolTextFor`) when the character counts as having another
+	 * amount than it has: ", counts as 225" for less health (Deficit), or for more Fervour (Low Life, Chained Souls).
+	 * Nothing when the two read the same.
 	 *
-	 * @param Counted  what `HealthCountedOf` answers, or below 0 when it cannot be read
+	 * @param Counted  what `HealthCountedOf` or `FervourCountedOf` answers, or below 0 when it cannot be read
 	 */
 	static FString CountsAsTextFor(float Current, float Counted);
 
@@ -1071,6 +1072,12 @@ public:
 	static float HealthCountedOf(const AActor* Actor);
 
 	/**
+	 * The Fervour this actor counts as holding (`UCataclysmAbilitySystemComponent::FervourCountedAsHeld`), or below 0 for
+	 * an actor with no Fervour pool. The Fervour bar says it when it is not what the pool holds.
+	 */
+	static float FervourCountedOf(const AActor* Actor);
+
+	/**
 	 * How much of this actor's maximum mana its held auras reserve, or 0 for an actor whose ability system is not this
 	 * project's. Ruled 2026-11-27. The HUD draws it as the dark band at the end of the mana bar, with its figure.
 	 */
@@ -1101,12 +1108,12 @@ public:
 	 * word is a judgement, the issue's own example. A part below `AbsorbPartFloor` is not shown, so the two parts'
 	 * floating-point difference never prints a stray "+1 absorb".
 	 *
-	 * AND "barrier" IN PLACE OF "overleech" WHILE THICK SKIN'S CRITICAL STRIKES FILL IT, with or without Open Wounds
-	 * (`bCriticalStrikesFillIt`): one store, and the word Thick Skin's sentence uses. The owner's Berserker tree edit,
-	 * 2026-12-21.
+	 * AND "barrier" IN PLACE OF "overleech" WHILE THICK SKIN'S CRITICAL STRIKES OR GLUTTON'S HEALING FILL IT, with or
+	 * without Open Wounds (`bBarrier`): one store, and the word their sentences use. The owner's Berserker and Masochist
+	 * tree edits, 2026-12-21.
 	 */
 	static FString ShieldBarTextFor(float Shield, float MaxShield, float Absorb, float LeechPart = 0.0f,
-									bool bCriticalStrikesFillIt = false);
+									bool bBarrier = false);
 
 	/** The least a part of the absorb holds to be named on the bar or in its pop-up. See `ShieldBarTextFor`. */
 	static constexpr float AbsorbPartFloor = 0.01f;
@@ -1125,16 +1132,21 @@ public:
 	 * neither split nor named by row. THE ORDER is `UCataclysmDamageCalculation::Resolve`'s, step 6b: the absorb is
 	 * taken before every pool, so before energy shield and health.
 	 *
-	 * WITH THICK SKIN'S ROW HELD, `CriticalStrikeKeepsItSeconds` above nought, the part is "Barrier from your critical
-	 * strikes", with " and <LeechSource>" when leech fills it too, and a line says how long a critical strike keeps it.
+	 * WITH THICK SKIN'S ROW HELD, `CriticalStrikeKeepsItSeconds` above nought, or GLUTTON'S, `HealingKeepsItSeconds`, the
+	 * part is "Barrier from your critical strikes", "healing you have no room for" and `LeechSource`, those of the three
+	 * that fill it, and a line for each of the first two says how long it keeps the barrier.
 	 */
 	static TArray<FString> AbsorbPopupLinesFor(float Absorb, float LeechPart, float LeechCapPercent, float MaxHealth,
 											   float LeechDecayPercentPerSecond,
 											   const FString& LeechSource = FString(),
-											   float CriticalStrikeKeepsItSeconds = 0.0f);
+											   float CriticalStrikeKeepsItSeconds = 0.0f,
+											   float HealingKeepsItSeconds = 0.0f);
 
 	/** Whether this actor's critical strikes add to its barrier: it holds Thick Skin's row. */
 	static bool CriticalStrikesFillTheBarrierOf(const AActor* Actor);
+
+	/** Whether healing this actor has no room for adds to its barrier: it holds Glutton's row, and some Fervour. */
+	static bool HealingFillsTheBarrierOf(const AActor* Actor);
 
 	/**
 	 * The node or capstone option granting this actor's overleech cap: "Open Wounds". Issue #3035.

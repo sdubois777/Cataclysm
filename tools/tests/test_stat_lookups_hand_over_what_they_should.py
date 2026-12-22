@@ -1441,9 +1441,10 @@ INVENTORY = {
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
      'FName(OverhealAbsorbCapStat), FGameplayTagContainer(), 0.0f'):
         "the most the temporary absorb can hold from overheal (ruled "
-        "2026-10-07), asked of the healed character by NoteOverheal where a "
-        "heal of health did not all fit; a heal is not a skill and has no "
-        "target, so no tags and no state",
+        "2026-10-07), asked of the healed character by OverhealAbsorbCapPercent "
+        "where a heal of health did not all fit and where the barrier's limit is "
+        "worked out; a heal is not a skill and has no target, so no tags and no "
+        "state",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmLeech.cpp',
      'FName(PayoutRateStat), FGameplayTagContainer(), NormalPayoutRate'):
         "how fast a payment of leech arrives (ruled 2026-10-07), asked of the "

@@ -3274,7 +3274,7 @@ enum class ECataclysmStatScale : uint8
 	PerPointOfClassResourceSpentRecently
 		UMETA(DisplayName = "Per Point Of Class Resource Spent Recently"),
 
-	/** `Value` per `ScaleStep` points of the class resource HELD ABOVE HALF ITS MAXIMUM (Steady Power), from the pool. */
+	/** `Value` per `ScaleStep` points of the class resource COUNTED AS HELD ABOVE HALF ITS MAXIMUM (Steady Power). */
 	PerPointOfClassResourceAboveHalf
 		UMETA(DisplayName = "Per Point Of Class Resource Above Half"),
 
@@ -3818,6 +3818,9 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 * Fervour held". The Death trees' slice C3e (2026-11-25). Every reading of the amount held adds it, through
 	 * `UCataclysmStatPipeline::FervourHeldCounted`; whether the bar is FULL does not, nor what Phylactery spends, both
 	 * ruled by the coordinating session on 2026-11-25. NOUGHT BY DEFAULT.
+	 *
+	 * AND LOW LIFE'S SECOND COUNT of the first 100 held at or below 35% health (the owner's Masochist tree edit,
+	 * 2026-12-21), which leaves the same two alone.
 	 */
 	float ClassResourceCountedAsHeld = 0.0f;
 
@@ -6870,7 +6873,8 @@ public:
 
 	/**
 	 * The Fervour a reading of the amount held counts: the pool, and Chained Souls' share of what followers hold back
-	 * (`FCataclysmStatConditions::ClassResourceCountedAsHeld`). The Death trees' slice C3e (2026-11-25). An unknown
+	 * and Low Life's second count (`FCataclysmStatConditions::ClassResourceCountedAsHeld`). The Death trees' slice C3e
+	 * (2026-11-25). An unknown
 	 * pool (-1) stays unknown. Read by every condition and scale on the amount held and by the Fervour thresholds; NOT
 	 * by `ClassResourceAtMaximum`, which asks whether the bar itself is full.
 	 */

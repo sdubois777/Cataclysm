@@ -3182,9 +3182,13 @@ public:
 	 */
 	static const TCHAR* OverhealAbsorbCapStat;
 
+	/** `OverhealAbsorbCapStat` as this character holds it now, or nought without a row. */
+	float OverhealAbsorbCapPercent() const;
+
 	/**
 	 * A heal of this character's HEALTH offered `Overheal` points more than fitted. Adds them to the temporary
 	 * absorb through `AddTemporaryAbsorbUpTo`, to no more than `OverhealAbsorbCapStat` per cent of maximum health.
+	 * What that leaves over fills the barrier while `HealingOverflowBarrierCapStat` is held (Glutton, 2026-12-21).
 	 *
 	 * CALLED FROM ONE PLACE: `UCataclysmRegeneration::TopUp`, for the health pool only, with what was offered after
 	 * everything that changes a heal's size, less what fitted under the heal's ceiling. So every heal that goes
@@ -3194,9 +3198,12 @@ public:
 	 * ONE AMOUNT WITH THE CLOCK'S GRANT, ruled the same day. Each source raises the absorb to its own cap and never
 	 * lowers it, so a character already holding this cap or more, from either source, gains nothing here.
 	 *
-	 * NO DURATION, ruled the same day. What is added lasts until damage removes it or a respawn clears it.
+	 * NO DURATION, ruled the same day. What is added lasts until damage removes it or a respawn clears it. What goes
+	 * into the barrier is kept as `DecayLeechAbsorb` says.
+	 *
+	 * @return how much of `Overheal` was added, so that a leech payment is not counted a second time
 	 */
-	void NoteOverheal(float Overheal);
+	float NoteOverheal(float Overheal);
 
 	/** Take `Taken` from the temporary absorb, to no less than nothing. Called where a resolved blow is written. */
 	void SpendTemporaryAbsorb(float Taken);
@@ -3222,6 +3229,18 @@ public:
 	static const TCHAR* LeechOverhealAbsorbDecayStat;
 
 	/**
+	 * Glutton, the Masochist's Third Vow (the owner's Masochist tree edit of 2026-12-21): "Healing you have no room for,
+	 * except health regeneration, fills a barrier of up to 1% of your maximum health for every 5 Fervour you hold; the
+	 * limit falls with your Fervour. It takes damage before your health and is lost 4 seconds after such healing stops."
+	 * THE LIMIT, in per cent of maximum health: a flat 1 scaled by the Fervour held. Above nought means it is held and
+	 * some Fervour with it. No gameplay attribute and no base, asked with no tags.
+	 */
+	static const TCHAR* HealingOverflowBarrierCapStat;
+
+	/** How long healing without room keeps the barrier: Glutton's "4 seconds after such healing stops". */
+	static constexpr float HealingBarrierKeptSeconds = 4.0f;
+
+	/**
 	 * The LARGEST of one stat's rows, each judged alone with this character's state, rather than their sum; nought with
 	 * none. The War trees' engine slice E3 (2026-11-27), for the two overleech stats: R14 says two rows allow the larger
 	 * and never the sum. (It was ruled for Open Wounds beside Eternal Hunger, whose rows went on 2026-12-21.)
@@ -3236,7 +3255,8 @@ public:
 
 	/**
 	 * A leech payment healed this character's health and offered `Overheal` points more than fitted under the heal's
-	 * ceiling (nought when it all fitted). Notes the payment's time, which `IsLeechingLife` reads, and, for a character
+	 * ceiling and `NoteOverheal` added (nought when none is left). Notes the payment's time, which `IsLeechingLife`
+	 * reads, and, for a character
 	 * holding `LeechOverhealAbsorbCapStat` (Open Wounds), adds the overheal to the barrier, to no more than
 	 * `BarrierCapPercent` of maximum health. Called from `UCataclysmRegeneration::TopUp` for a heal of health carrying the
 	 * leech tag, and from nowhere else outside a test.
@@ -3247,10 +3267,12 @@ public:
 	 * What time does to the barrier, for `Seconds`. Called at each regeneration step. ONLY THE BARRIER: a shield another
 	 * source granted is not drained (ruled 2026-11-25).
 	 *
-	 * ONE BARRIER WITH TWO SOURCES, the owner's answer of 2026-12-21 (Berserker tree edit): Thick Skin's critical strikes
-	 * and Open Wounds' overleech fill one store, and it is kept while either source keeps it.
-	 * - What stands above `BarrierCapPercent` is lost first, at once: a source was taken off.
-	 * - Within the Thick Skin row's seconds of its last critical strike, nothing is lost.
+	 * ONE BARRIER WITH THREE SOURCES: Thick Skin's critical strikes and Open Wounds' overleech (the owner's answer of
+	 * 2026-12-21, Berserker tree edit), and Glutton's healing without room (the Masochist tree edit of the same day). They
+	 * fill one store, and it is kept while any source keeps it.
+	 * - What stands above its limit is lost first, at once: a source was taken off, or Glutton's Fervour fell.
+	 * - Within the Thick Skin row's seconds of its last critical strike, nothing is lost. Nor within
+	 *   `HealingBarrierKeptSeconds` of the last healing without room, for Glutton.
 	 * - After that, with no row letting leech fill it, all of it is lost at once: "The barrier is lost 4 seconds after
 	 *   your last critical strike."
 	 * - After that, with Open Wounds, it loses `LeechOverhealAbsorbDecayStat` per cent of maximum health a second while
@@ -3270,14 +3292,19 @@ public:
 	void AddCriticalStrikeBarrier(const FCataclysmPoolAction& Row);
 
 	/**
-	 * The most the barrier may hold, in per cent of maximum health: THE LARGER of the two sources' caps, never their sum
+	 * The most the barrier may hold, in per cent of maximum health: THE LARGEST of its sources' caps, never their sum
 	 * (the owner's answer of 2026-12-21). Open Wounds' is the largest `LeechOverhealAbsorbCapStat` row; Thick Skin's is
-	 * its row's Event Value. Whichever source is adding, it may fill the barrier to this.
+	 * its row's Event Value; Glutton's is `HealingOverflowBarrierCapStat`. AND THE OVERHEAL ENCHANTMENT'S
+	 * (`OverhealAbsorbCapStat`), whose shield takes up room in it (`BarrierRoom`), so holding both gives the larger limit.
+	 * Whichever source is adding, it may fill the barrier to this.
 	 */
 	float BarrierCapPercent() const;
 
 	/** How long a critical strike keeps the barrier, in seconds: the held Thick Skin row's, or nought without one. */
 	float CriticalStrikeBarrierSeconds() const;
+
+	/** How long healing without room keeps the barrier, in seconds: Glutton's, or nought while its limit is nought. */
+	float HealingBarrierSeconds() const;
 
 	/**
 	 * Whether this character is LEECHING LIFE: a leech payment of life arrived in the last second, whether or not it
@@ -4155,6 +4182,13 @@ public:
 
 	/** Forget when the debt falls due, for a debt that has been settled. */
 	void ClearHealthDebtDue();
+
+	/**
+	 * What is owed exceeds this character's health now, or does not. Answers for how many seconds it has without a break,
+	 * and nought while it does not. Rolling Debt delays The Reckoning's bleeding by it; called at each regeneration step
+	 * by `UCataclysmHealthDebt::DrainWhileDebtExceedsHealth`. The owner's Masochist tree edit, 2026-12-21.
+	 */
+	float NoteHealthDebtExceedsHealth(bool bExceeds);
 
 	/**
 	 * Whether health owed counts as missing for this character. `UCataclysmHealthDebt::HealthCounted` is what asks, and
@@ -5849,6 +5883,21 @@ public:
 	 * slice 5, 2026-12-20). Nought without either node.
 	 */
 	float ReservedFervourCountedAsHeld(float Reserved) const;
+
+	/**
+	 * Low Life (the owner's Masochist tree edit of 2026-12-21): "While you are at or below 35% health, the first 100
+	 * Fervour you hold count twice for everything that counts the Fervour you hold. What you can spend, and when your
+	 * Fervour is full, do not change." The stat is the 100. Read while the conditions are filled, on the readings filled
+	 * before it, so its own condition may ask health and not the Fervour counted as held. No attribute and no base.
+	 */
+	static const TCHAR* FervourCountsTwiceStat;
+
+	/**
+	 * The Fervour this character counts as holding: the pool, and what counts beside it (Low Life, Chained Souls, Full
+	 * Lantern). Nought with no pool. EVERY RULE THAT COUNTS THE FERVOUR HELD asks this or the conditions' own reading of
+	 * it; what is spent, and whether the bar is full, reads the pool.
+	 */
+	float FervourCountedAsHeld() const;
 
 	/**
 	 * The stat holding what Full Lantern adds to each of the eight attributes while the Fervour bar is full: "+10 to all
@@ -8150,11 +8199,24 @@ protected:
 	/** The temporary absorb, separate from the energy shield. See `GrantTemporaryAbsorb`. */
 	float TemporaryAbsorb = 0.0f;
 
-	/** The barrier: the part of `TemporaryAbsorb` leech overheal and Thick Skin fill. See `DecayLeechAbsorb`. */
+	/** The barrier: the part of `TemporaryAbsorb` leech overheal, Thick Skin and Glutton fill. See `DecayLeechAbsorb`. */
 	float LeechAbsorb = 0.0f;
+
+	/**
+	 * How much more the barrier may take, or below nought by how much it is over its limit. What the overheal enchantment
+	 * could hold of the rest of the absorb takes up room, so healing never fills two limits; a shield granted for a time
+	 * takes none beyond that.
+	 */
+	float BarrierRoom() const;
+
+	/** Add this much to the barrier, as far as `BarrierRoom` allows. Every source adds through here. */
+	void AddToTheBarrier(float Amount);
 
 	/** When a critical strike last kept the barrier, or below nought for never. See `AddCriticalStrikeBarrier`. */
 	float LastCriticalStrikeBarrierAtSeconds = -1.0f;
+
+	/** When healing without room last kept the barrier, or below nought for never. See `NoteOverheal`. */
+	float LastHealingOverflowAtSeconds = -1.0f;
 
 	/** See `AttacksCountedAtFullFervourLeft`. The owner's Berserker tree edit, 2026-12-21. */
 	int32 AttacksCountedAtFullFervour = 0;
@@ -8919,6 +8981,9 @@ protected:
 	 * the Rolling Debt node "extends the delay on what is owed", singular.
 	 */
 	float HealthDebtDueAtSeconds = -1.0f;
+
+	/** Since when what is owed exceeds health, or below nought while it does not. See `NoteHealthDebtExceedsHealth`. */
+	float HealthDebtExceedsSinceSeconds = -1.0f;
 
 	/**
 	 * World time at which the current turn of damage-into-Bleeding ends, and the

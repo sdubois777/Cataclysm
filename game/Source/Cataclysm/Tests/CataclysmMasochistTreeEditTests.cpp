@@ -16,10 +16,12 @@
 #include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmNova.h"
+#include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -119,7 +121,11 @@ namespace CataclysmMasochistTreeEditTest
 				"MasochistEdit#8,Masochist_keystone_bt_kC,health_cost_takes_off_cooldowns_seconds,flat,1,,,0,,0,0,-1,0,0\r\n"
 				// 3, Flesh Craver, and 7, Stigmatic.
 				"MasochistEdit#9,Masochist_keystone_fc_kC,melee_hits_return_damage_taken_percent,flat,25,,,0,,0,0,-1,0,0\r\n"
-				"MasochistEdit#10,Masochist_capstone_25,debuff_spent_on_a_big_hit,flat,1,,,0,,0,3,-1,0,0\r\n"));
+				"MasochistEdit#10,Masochist_capstone_25,debuff_spent_on_a_big_hit,flat,1,,,0,,0,3,-1,0,0\r\n"
+				// 9, Glutton; 12, what Deferred Payment says of a debt still owed; and 18, Low Life.
+				"MasochistEdit#11,Masochist_capstone_100,healing_overflow_barrier_cap_percent,flat,1,,,0,class_resource_held,5,2,-1,0,0\r\n"
+				"MasochistEdit#12,Masochist_basic_bt_a0,damage_reduction,flat,0.1,,,0,health_owed,5,0,-1,0,0\r\n"
+				"MasochistEdit#13,Masochist_keystone_ll_kC,fervour_held_counts_twice_up_to,flat,100,,health_at_or_below,35,,0,0,-1,0,0\r\n"));
 			if (!Table.IsValid() || Problems.Num() > 0)
 			{
 				Table.Reset();
@@ -136,6 +142,8 @@ namespace CataclysmMasochistTreeEditTest
 				{TEXT("Masochist_keystone_bt_kC"), 0},
 				{TEXT("Masochist_keystone_fc_kC"), 0},
 				{TEXT("Masochist_capstone_25"), 3},
+				{TEXT("Masochist_capstone_100"), 2},
+				{TEXT("Masochist_keystone_ll_kC"), 0},
 			};
 			TArray<FName> Gone;
 			Table->ForeachRow<FCataclysmPassiveEffectRow>(TEXT("MasochistEditRows"),
@@ -1537,6 +1545,263 @@ bool FCataclysmMasochistEditBarrierFervourTest::RunTest(const FString&)
 	TestEqual(TEXT("set-up: and health lost none"), Player.HealthShare(), 1.0f, 0.001f);
 	TestEqual(TEXT("a barrier that takes a third of it gives 30 with the health"), GainedBehind(0.1f), 30.0f, 0.05f);
 	TestEqual(TEXT("set-up: and health lost the rest"), Player.HealthShare(), 0.8f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditGluttonTest,
+	"Cataclysm.MasochistTreeEdit.GluttonKeepsHealingWithoutRoomInABarrierWhoseLimitFollowsYourFervour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Healing you have no room for, except health regeneration, fills a barrier of up to 1% of your maximum health for every 5
+ * Fervour you hold; the limit falls with your Fervour. It takes damage before your health and is lost 4 seconds after such
+ * healing stops." Every heal here is offered at full health, so there is room for none of it. THE CONTROL is another option
+ * of the same capstone, which keeps nothing.
+ */
+bool FCataclysmMasochistEditGluttonTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Enemy = MasochistEditCreatureAt(World, 3.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player and an enemy"), Player.IsUsable() && Enemy != nullptr))
+	{
+		return false;
+	}
+
+	const auto HealAtFullHealth = [&Player](float Share, const FGameplayTag& Kind = FGameplayTag())
+	{
+		Player.SetHealthShare(1.0f);
+		FGameplayTagContainer Tags;
+		if (Kind.IsValid())
+		{
+			Tags.AddTag(Kind);
+		}
+		UCataclysmRegeneration::TopUp(*Player.System, Vital::GetHealthAttribute(), Vital::GetMaxHealthAttribute(),
+									  Player.MaxHealth() * Share, Tags);
+	};
+	const auto Barrier = [&Player]() { return Player.System->LeechAbsorbHeld() / Player.MaxHealth(); };
+	const auto Step = [&Player]() { Player.System->DecayLeechAbsorb(0.25f); };
+
+	Player.Take({{TEXT("Masochist_capstone_100"), 1, 2}});
+	Player.SetFervour(100.0f);
+	HealAtFullHealth(0.3f, UCataclysmFervour::RegenerationTag());
+	TestEqual(TEXT("health regeneration fills nothing"), Barrier(), 0.0f, 0.0001f);
+	HealAtFullHealth(0.3f);
+	TestEqual(TEXT("a heal of 30% fills it to the 20% that 100 Fervour allows"), Barrier(), 0.2f, 0.001f);
+	TestEqual(TEXT("a blow of a twentieth takes no health"),
+			  MasochistEditBlowTook(Enemy, Player.Character, Player.MaxHealth() * 0.05f), 0.0f, 0.01f);
+	TestTrue(TEXT("but takes from the barrier"), Barrier() > 0.0f && Barrier() < 0.19f);
+
+	Player.SetFervour(50.0f);
+	Step();
+	TestEqual(TEXT("at 50 Fervour the next step leaves 10%"), Barrier(), 0.1f, 0.001f);
+	MasochistEditPass(World, 3.9f);
+	Step();
+	TestEqual(TEXT("3.9 seconds after the heal it still stands"), Barrier(), 0.1f, 0.001f);
+	MasochistEditPass(World, 0.2f);
+	Step();
+	TestEqual(TEXT("and 4.1 seconds after it all of it is lost"), Barrier(), 0.0f, 0.0001f);
+
+	HealAtFullHealth(0.05f, UCataclysmFervour::LeechTag());
+	TestEqual(TEXT("life leech without room fills it too, once"), Barrier(), 0.05f, 0.001f);
+
+	Player.Take({{TEXT("Masochist_capstone_100"), 1, 3}});
+	Player.SetFervour(100.0f);
+	Step();
+	TestEqual(TEXT("control: without the option the barrier goes at the next step"), Barrier(), 0.0f, 0.0001f);
+	HealAtFullHealth(0.3f);
+	TestEqual(TEXT("control: and healing without room keeps nothing"), Barrier(), 0.0f, 0.0001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditDeferredPaymentTest,
+	"Cataclysm.MasochistTreeEdit.DeferredPaymentLowersTheDamageYouTakeForTheHealthYouOwe",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "+0.1% Damage Reduction per point for every 5% of your maximum health you owe." Ten points and a debt of a quarter are
+ * five steps of 1%, so a blow takes 5% less than it takes from the same player owing nothing. THE CONTROL owes the same
+ * without the node.
+ */
+bool FCataclysmMasochistEditDeferredPaymentTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Enemy = MasochistEditCreatureAt(World, 3.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player and an enemy"), Player.IsUsable() && Enemy != nullptr))
+	{
+		return false;
+	}
+
+	for (const bool bHeld : {true, false})
+	{
+		const TCHAR* Who = bHeld ? TEXT("with ten points") : TEXT("control, without the node");
+		if (bHeld)
+		{
+			Player.Take({{TEXT("Masochist_basic_bt_a0"), 10, 0}});
+		}
+		else
+		{
+			Player.Take({});
+		}
+		const float ReductionBefore = Player.Stat(TEXT("damage_reduction"));
+		const float OwingNothing = MasochistEditBlowTook(Enemy, Player.Character, 100.0f);
+		Player.SetHealthShare(1.0f);
+		Player.SetOwedShare(0.26f);
+		TestEqual(FString::Printf(TEXT("%s, owing a quarter adds this much Damage Reduction"), Who),
+				  Player.Stat(TEXT("damage_reduction")) - ReductionBefore, bHeld ? 5.0f : 0.0f, 0.01f);
+		const float OwingAQuarter = MasochistEditBlowTook(Enemy, Player.Character, 100.0f);
+		if (TestTrue(FString::Printf(TEXT("set-up: %s, the blow takes health"), Who), OwingNothing > 1.0f))
+		{
+			TestEqual(FString::Printf(TEXT("%s, and a blow takes this share of what it took"), Who),
+					  OwingAQuarter / OwingNothing, bHeld ? 0.95f : 1.0f, 0.003f);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditRollingDebtTest,
+	"Cataclysm.MasochistTreeEdit.RollingDebtDelaysTheBleedingOfTheReckoning",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "With The Reckoning, you begin to bleed out 0.5 seconds later per point." Six points are three seconds, counted from the
+ * moment the debt comes to exceed health and anew each time it does. THE CONTROL holds The Reckoning alone and bleeds at
+ * the first step.
+ */
+bool FCataclysmMasochistEditRollingDebtTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const auto Bleed = [&Player]() { return UCataclysmHealthDebt::DrainWhileDebtExceedsHealth(Player.Character, 0.25f); };
+
+	Player.Take({{TEXT("Masochist_keystone_bt_kA"), 1, 0}});
+	Player.SetHealthShare(0.3f);
+	Player.SetOwedShare(0.5f);
+	TestTrue(TEXT("control: with The Reckoning alone the first step bleeds"), Bleed() > 0.0f);
+
+	Player.Take({{TEXT("Masochist_keystone_bt_kA"), 1, 0}, {TEXT("Masochist_basic_bt_a2"), 6, 0}});
+	Player.SetHealthShare(0.3f);
+	Player.SetOwedShare(0.5f);
+	TestEqual(TEXT("with six points the first step takes nothing"), Bleed(), 0.0f, 0.001f);
+	MasochistEditPass(World, 2.9f);
+	TestEqual(TEXT("nor does one 2.9 seconds later"), Bleed(), 0.0f, 0.001f);
+	MasochistEditPass(World, 0.2f);
+	TestTrue(TEXT("one 3.1 seconds later does"), Bleed() > 0.0f);
+
+	Player.SetHealthShare(0.6f);
+	TestEqual(TEXT("health above the debt stops it"), Bleed(), 0.0f, 0.001f);
+	Player.SetHealthShare(0.3f);
+	TestEqual(TEXT("once the debt exceeds health again the wait begins anew"), Bleed(), 0.0f, 0.001f);
+	MasochistEditPass(World, 3.1f);
+	TestTrue(TEXT("for the same three seconds"), Bleed() > 0.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditLowLifeTest,
+	"Cataclysm.MasochistTreeEdit.LowLifeCountsTheFirstHundredFervourTwiceAtLowHealth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "While you are at or below 35% health, the first 100 Fervour you hold count twice for everything that counts the Fervour
+ * you hold. What you can spend, and when your Fervour is full, do not change." Scar Tissue lets the player hold 140. THE
+ * CONTROL IS EVERY RULE READ AT HALF HEALTH FIRST: Carnage's more than 75 for a stack at a kill, the share of a full bar
+ * Colossus's cast deals, a buff that grows with the Fervour held, and what the Fervour bar says.
+ */
+bool FCataclysmMasochistEditLowLifeTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Player.Take({{TEXT("Masochist_keystone_ll_kC"), 1, 0}, {TEXT("Masochist_basic_spine_008"), 8, 0}});
+	const float Most = Player.System->GetNumericAttribute(Resource::GetMaxClassResourceAttribute());
+	if (!TestEqual(TEXT("set-up: the player can hold 140 Fervour"), Most, 140.0f, 0.01f))
+	{
+		return false;
+	}
+
+	const FGameplayAbilitySpecHandle Handle = Player.System->GiveAbilityInSlot(
+		UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, /*Level=*/100, Player.Character);
+	FGameplayAbilitySpec* Spec = Handle.IsValid() ? Player.System->FindAbilitySpecFromHandle(Handle) : nullptr;
+	UCataclysmSelfBuffSkill* Buff = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a buff that counts the Fervour held"), Buff))
+	{
+		return false;
+	}
+	Buff->SkillName = TEXT("A buff of the test's own");
+	Buff->Params = UCataclysmSkillShapes::ParseParams(TEXT("Duration=6; MoreDamagePer=0.25; ScalingSource=Fervour"));
+	Player.SetHealthShare(0.5f);
+	Player.SetFervour(40.0f);
+	if (!TestTrue(TEXT("set-up: the buff goes up"),
+				  Player.System->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false)))
+	{
+		return false;
+	}
+
+	for (const bool bLow : {false, true})
+	{
+		const TCHAR* Where = bLow ? TEXT("at 34% health") : TEXT("control, at half health");
+		const float Counted = bLow ? 80.0f : 40.0f;
+		Player.SetHealthShare(bLow ? 0.34f : 0.5f);
+		TestEqual(FString::Printf(TEXT("%s, the pool holds"), Where), Player.Fervour(), 40.0f, 0.01f);
+		TestEqual(FString::Printf(TEXT("%s, it counts as"), Where), Player.System->FervourCountedAsHeld(), Counted, 0.01f);
+		TestEqual(FString::Printf(TEXT("%s, the Fervour bar counts"), Where),
+				  UCataclysmCombatOverlay::FervourCountedOf(Player.Character), Counted, 0.01f);
+		TestEqual(FString::Printf(TEXT("%s, a kill gives a stack of Carnage"), Where),
+				  UCataclysmStacks::NoteEnemyKilled(Player.Character), bLow);
+		TestEqual(FString::Printf(TEXT("%s, Colossus's cast deals this share"), Where), Player.System->ColossusShare(25.0f),
+				  0.25f + 0.75f * Counted / Most, 0.001f);
+		// THE REGENERATION STEP COUNTS IT AGAIN, because health moved and the pool did not.
+		UCataclysmSkillTemplate::RecountFervourHeld(Player.Character);
+		TestEqual(FString::Printf(TEXT("%s, a buff of 0.25%% for each Fervour held gives"), Where), Buff->GrantedIncrease,
+				  Counted * 0.25f, 0.01f);
+	}
+
+	Player.SetFervour(120.0f);
+	TestEqual(TEXT("only the first 100 count twice"), Player.System->FervourCountedAsHeld(), 220.0f, 0.01f);
+	TestFalse(TEXT("120 of 140 is not a full bar, whatever it counts as"), Player.System->FervourBarIsFull());
+	Player.SetFervour(Most);
+	TestTrue(TEXT("control: 140 of 140 is"), Player.System->FervourBarIsFull());
+
+	TestEqual(TEXT("the bar's words name the Fervour counted when it is more"),
+			  UCataclysmCombatOverlay::CountsAsTextFor(40.0f, 80.0f), FString(TEXT(", counts as 80")));
+	TestTrue(TEXT("and say nothing when both read the same"),
+			 UCataclysmCombatOverlay::CountsAsTextFor(40.2f, 40.4f).IsEmpty());
 	return true;
 }
 

@@ -7144,6 +7144,7 @@ void UCataclysmSelfBuffSkill::GrantIncrease()
 	// counting the wrong thing; see the note on ScalingSource in
 	// CataclysmSkillShape.h.
 	const int32 Units = ScalingCount();
+	UnitsGranted = Units;
 	if (Params.MoreDamagePer <= 0.0f || Units <= 0)
 	{
 		// No increase to grant. Burning Wrath with nothing alight nearby is the
@@ -7247,7 +7248,7 @@ int32 UCataclysmSelfBuffSkill::ScalingCountOf(const FString& Source) const
 
 	// AND `Fervour` IS WHAT IS HELD NOW, IN WHOLE POINTS. Issue #2885, the Death draft's N7, slice DS3: the Sword's Cold
 	// Blood, `MoreDamagePer=0.25; ScalingSource=Fervour`, so 100 held is 25% more. Read afresh each time the bonus is
-	// put back, which `FervourChanged` does whenever the pool crosses a whole point.
+	// put back, which `RecountItsUnits` does whenever the count has moved.
 	if (Source.Equals(TEXT("Fervour"), ESearchCase::IgnoreCase))
 	{
 		return FMath::FloorToInt(FervourHeldBy(Avatar()));
@@ -7293,10 +7294,15 @@ void UCataclysmSelfBuffSkill::StopWatchingTheFervourHeld()
 
 void UCataclysmSelfBuffSkill::FervourChanged(const FOnAttributeChangeData& Change)
 {
-	// ONLY WHILE THE BUFF RUNS, AND ONLY ACROSS A WHOLE POINT: the count is whole points, so a fraction gained or spent
-	// inside one leaves the bonus where it is. The pool has already moved when this is heard, so `ScalingCount` reads
-	// the new figure.
-	if (!IsActive() || FMath::FloorToInt(Change.OldValue) == FMath::FloorToInt(Change.NewValue))
+	// The pool has already moved when this is heard, so `ScalingCount` reads the new figure.
+	RecountItsUnits();
+}
+
+void UCataclysmSelfBuffSkill::RecountItsUnits()
+{
+	// ONLY WHILE THE BUFF RUNS, AND ONLY WHEN THE COUNT HAS MOVED: Fervour counts in whole points, so a fraction gained or
+	// spent inside one leaves the bonus where it is.
+	if (!IsActive() || ScalingCount() == UnitsGranted)
 	{
 		return;
 	}

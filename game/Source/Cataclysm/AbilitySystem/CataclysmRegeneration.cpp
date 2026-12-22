@@ -402,15 +402,17 @@ void UCataclysmRegeneration::TopUp(UAbilitySystemComponent& AbilitySystem,
 				Cast<UCataclysmAbilitySystemComponent>(&AbilitySystem))
 		{
 			const float Room = Ceiling > 0.0f ? FMath::Max(0.0f, Ceiling - Current) : 0.0f;
-			Overhealed->NoteOverheal(Gain - FMath::Min(Gain, Room));
+			const float NoRoomFor = Gain - FMath::Min(Gain, Room);
+			const float Kept = Overhealed->NoteOverheal(NoRoomFor);
 
-			// AND A LEECH PAYMENT IS NOTED, WITH WHAT DID NOT FIT, for Open Wounds' "Life leech can overheal you" (built
-			// in the War vow options' third slice, V3a, 2026-11-25). LEECH ONLY, known by the tag `UCataclysmLeech` hands
-			// over; nothing for a character without the node but the payment's time, which `IsLeechingLife` reads.
+			// AND A LEECH PAYMENT IS NOTED, WITH WHAT DID NOT FIT AND WAS NOT KEPT ABOVE, for Open Wounds' "Life leech can
+			// overheal you" (built in the War vow options' third slice, V3a, 2026-11-25). LEECH ONLY, known by the tag
+			// `UCataclysmLeech` hands over; nothing for a character without the node but the payment's time, which
+			// `IsLeechingLife` reads.
 			const FGameplayTag Leech = UCataclysmFervour::LeechTag();
 			if (Leech.IsValid() && Healing.HasTag(Leech))
 			{
-				Overhealed->NoteLeechHealed(Gain - FMath::Min(Gain, Room));
+				Overhealed->NoteLeechHealed(NoRoomFor - Kept);
 			}
 		}
 	}

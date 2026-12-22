@@ -2978,6 +2978,12 @@ public:
 	void NoteKillOf(const AActor* Victim);
 
 	/**
+	 * Count again what the bonus scales by (`ScalingCount`), and put the bonus back at it when it has moved. Called when
+	 * the Fervour pool changes (`FervourChanged`) and at each regeneration step (`RecountFervourHeld`).
+	 */
+	void RecountItsUnits();
+
+	/**
 	 * `kill_drops_a_cut_seconds`: "During your Butcher's Heat, kills no longer add time by themselves: each drops a
 	 * burning cut, and walking over one within 5 seconds adds 2 seconds and 1% more" (Butcher's Heat's skill enchantment,
 	 * DEM-AXE-P-6, accepted by the coordinating session 2026-12-18). Flat, in seconds, asked with the skill's tags at
@@ -4169,11 +4175,14 @@ private:
 	 * rather than a figure taken from the wrong thing.
 	 *
 	 * AND `Fervour`, SINCE ISSUE #2885 SLICE DS3, the Death draft's N7: the whole
-	 * points of Fervour held now, read again each time the pool moves across a
-	 * whole point (`FervourChanged`). The Sword's Cold Blood: "your hits deal 1%
+	 * points of Fervour counted as held now, read again each time that moves
+	 * (`RecountItsUnits`). The Sword's Cold Blood: "your hits deal 1%
 	 * more damage for every 4 Fervour you hold".
 	 */
 	int32 ScalingCount() const;
+
+	/** What `ScalingCount` answered when the bonus was last put in place. See `RecountItsUnits`. */
+	int32 UnitsGranted = 0;
 
 	/** What one source counts, for `ScalingCount`, which sums it over every source listed. Issue #3098. */
 	int32 ScalingCountOf(const FString& Source) const;
@@ -4186,8 +4195,8 @@ private:
 	void StopWatchingTheFervourHeld();
 
 	/**
-	 * The pool moved while a buff scaling by `Fervour` runs: put the bonus back at what is held now, when a whole point
-	 * was crossed. Put back rather than adjusted, as `NoteKill` and `SecondPassed` put theirs back. Issue #2885, N7.
+	 * The pool moved while a buff scaling by `Fervour` runs: count it again (`RecountItsUnits`). The bonus is put back
+	 * rather than adjusted, as `NoteKill` and `SecondPassed` put theirs back. Issue #2885, N7.
 	 */
 	void FervourChanged(const FOnAttributeChangeData& Change);
 

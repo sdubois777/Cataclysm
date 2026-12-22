@@ -6025,6 +6025,35 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `healing_overflow_barrier_cap_percent`, scaled by the Fervour held as Glutton states it, 1% for every 5: a heal of
+	 * half at full health leaves a barrier of 10% at 50 Fervour and of 20% at 100.
+	 */
+	void ProbeScaledHealingOverflowBarrierCap(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const auto KeptAt = [World](float Held) -> float
+		{
+			FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
+			GiveAFervourPool(Healed);
+			Healed.AbilitySystem->SetNumericAttributeBase(
+				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), Held);
+			FlatPerFervourHeld(Healed, UCataclysmAbilitySystemComponent::HealingOverflowBarrierCapStat, 1.0f, 5.0f, 0.0f);
+			UCataclysmRegeneration::TopUp(*Healed.AbilitySystem, Vital::GetHealthAttribute(), Vital::GetMaxHealthAttribute(),
+										  TargetHealthPool * 0.5f);
+			return Healed.AbilitySystem->LeechAbsorbHeld();
+		};
+		Test.TestEqual(TEXT("healing_overflow_barrier_cap_percent by the Fervour held: 10% at 50"), KeptAt(50.0f),
+					   TargetHealthPool * 0.1f, 0.1f);
+		Test.TestEqual(TEXT("and 20% at 100, so it is asked with the Fervour held"), KeptAt(100.0f),
+					   TargetHealthPool * 0.2f, 0.1f);
+	}
+
+	/**
 	 * `retaliation_radius_metres`, scaled by the Fervour held, asked by
 	 * `UCataclysmRetaliation::RadiusMetresFor`. Reprisal Wave: "Your retaliation
 	 * damage strikes every enemy within 4 metres, not only the one that hit you,
@@ -6906,6 +6935,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("siphon_drain_weapon_percent"), &ProbeScaledSiphonDrain},
 			// THE DEATH LINE'S FINISHING SLICE E (2026-11-26): Flurry of the Dead's extra strikes by the Fervour held.
 			{TEXT("hits_strike_again"), [](FAutomationTestBase& Test) { ProbeHitsStrikeAgain(Test, true); }},
+			// AND GLUTTON'S BARRIER, the owner's Masochist tree edit (2026-12-21).
+			{TEXT("healing_overflow_barrier_cap_percent"), &ProbeScaledHealingOverflowBarrierCap},
 		};
 		return Made;
 	}
@@ -9604,6 +9635,32 @@ namespace CataclysmStatExemptionTest
 		AtHealthShare(Fighter, 0.4f);
 		Test.TestTrue(TEXT("fervour_loss_suppressed is asked for, so below half health: yes"),
 					  UCataclysmFervour::LossIsSuppressed(Fighter.AbilitySystem, FGameplayTagContainer()));
+	}
+
+	/**
+	 * `fervour_held_counts_twice_up_to`, read while `UCataclysmAbilitySystemComponent::CurrentConditions` fills the
+	 * Fervour counted as held. Low Life states it under `health_at_or_below` 35, so the line is judged on the health
+	 * filled before it: 40 held count as 40 at full health and as 80 below half.
+	 */
+	void ProbeConditionedFervourHeldCountsTwice(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 40.0f);
+		ConditionedBelowHalf(Fighter, UCataclysmAbilitySystemComponent::FervourCountsTwiceStat, ECataclysmStatBucket::Flat,
+							 100.0f, 0.0f);
+		Test.TestEqual(TEXT("fervour_held_counts_twice_up_to at full health: 40 held count as 40"),
+					   Fighter.AbilitySystem->FervourCountedAsHeld(), 40.0f, 0.01f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(TEXT("fervour_held_counts_twice_up_to is asked for, so below half health: 80"),
+					   Fighter.AbilitySystem->FervourCountedAsHeld(), 80.0f, 0.01f);
 	}
 
 	/**
@@ -20602,6 +20659,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("resistance_void"),       [](FAutomationTestBase& Test) { ProbeConditionedResistance(Test, 7); }},
 			// THE DEATH LINE'S FINISHING SLICE E (2026-11-26): Ever Moving's share of evasion, under `while_moving`.
 			{TEXT("evasion_against_area_percent"), &ProbeEvasionAgainstArea},
+			// AND LOW LIFE'S SECOND COUNT, the owner's Masochist tree edit (2026-12-21).
+			{TEXT("fervour_held_counts_twice_up_to"), &ProbeConditionedFervourHeldCountsTwice},
 		};
 		return Made;
 	}
@@ -23635,6 +23694,52 @@ namespace CataclysmStatExemptionTest
 		}
 	}
 
+	/** `healing_overflow_barrier_cap_percent`. Glutton: a heal of half at full health leaves a barrier of the stat's share. */
+	void ProbeHealingOverflowBarrierCap(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		for (const bool bHeld : {false, true})
+		{
+			FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(Healed.AbilitySystem, UCataclysmAbilitySystemComponent::HealingOverflowBarrierCapStat, 10.0f);
+			}
+			UCataclysmRegeneration::TopUp(*Healed.AbilitySystem, Vital::GetHealthAttribute(), Vital::GetMaxHealthAttribute(),
+										  TargetHealthPool * 0.5f);
+			Test.TestEqual(bHeld ? TEXT("with healing_overflow_barrier_cap_percent of 10 a tenth is kept")
+								 : TEXT("without healing_overflow_barrier_cap_percent nothing is kept"),
+						   Healed.AbilitySystem->LeechAbsorbHeld(), bHeld ? TargetHealthPool * 0.1f : 0.0f, 0.1f);
+		}
+	}
+
+	/** `fervour_held_counts_twice_up_to`. Low Life: 40 held count as 80, and with 25 only the first 25 count twice. */
+	void ProbeFervourHeldCountsTwice(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Holder(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Holder);
+		Holder.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 40.0f);
+		for (const TPair<float, float>& Each : {TPair<float, float>(0.0f, 40.0f), TPair<float, float>(100.0f, 80.0f),
+												TPair<float, float>(25.0f, 65.0f)})
+		{
+			HoldOnlyFlat(Holder.AbilitySystem, UCataclysmAbilitySystemComponent::FervourCountsTwiceStat, Each.Key);
+			Test.TestEqual(FString::Printf(TEXT("with fervour_held_counts_twice_up_to at %.0f, 40 held count as"), Each.Key),
+						   Holder.AbilitySystem->FervourCountedAsHeld(), Each.Value, 0.01f);
+		}
+	}
+
 	/** `debuff_spent_on_a_big_hit`. Stigmatic: a hit of a fifth of maximum health costs the one debuff carried. */
 	void ProbeDebuffSpentOnABigHit(FAutomationTestBase& Test)
 	{
@@ -24383,6 +24488,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("health_cost_takes_off_cooldowns_seconds"), &ProbeHealthCostTakesOffCooldownsSeconds},
 			{TEXT("melee_hits_return_damage_taken_percent"), &ProbeMeleeHitsReturnDamageTakenPercent},
 			{TEXT("debuff_spent_on_a_big_hit"), &ProbeDebuffSpentOnABigHit},
+			{TEXT("healing_overflow_barrier_cap_percent"), &ProbeHealingOverflowBarrierCap},
+			{TEXT("fervour_held_counts_twice_up_to"), &ProbeFervourHeldCountsTwice},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())
@@ -24611,9 +24718,9 @@ bool FCataclysmEveryConditionedProbeTest::RunTest(const FString&)
 	// Protocol's and Jury Rigged's gadget attack speed. FIFTY-ONE SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21):
 	// Unbroken's share of a hit taken from Fervour. FIFTY-THREE SINCE THE OWNER'S BERSERKER TREE EDIT THE SAME DAY: Vital
 	// Strikes' critical blows and Unstoppable's counted attacks. FIFTY-FOUR THE SAME DAY: the Ravager's Fervour decay.
-	// FIFTY-THREE SINCE THE OWNER'S MASOCHIST TREE EDIT (2026-12-21): `nova_damage_of_missing_health` left the code, no
-	// row stated it.
-	if (!TestEqual(TEXT("the fifty-three probes are all here"), ConditionedProbes().Num(), 53))
+	// STILL FIFTY-FOUR SINCE THE OWNER'S MASOCHIST TREE EDIT (2026-12-21): `nova_damage_of_missing_health` left the code, no
+	// row stated it, and Low Life's second count of the Fervour held came.
+	if (!TestEqual(TEXT("the fifty-four probes are all here"), ConditionedProbes().Num(), 54))
 	{
 		return false;
 	}

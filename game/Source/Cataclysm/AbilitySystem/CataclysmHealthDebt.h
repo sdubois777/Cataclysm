@@ -144,6 +144,9 @@ public:
 	 * Compound Interest pays more the larger the debt is. Issue #996 carries the
 	 * question, the genre precedent and the recommendation the project owner was
 	 * asked to confirm.
+	 *
+	 * AND THE LATEST THE RECKONING'S BLEEDING MAY BEGIN after the debt came to exceed health, since 2026-12-21. See
+	 * `DrainWhileDebtExceedsHealth`.
 	 */
 	static constexpr float MaxDelayExtensionSeconds = 3.0f;
 
@@ -338,6 +341,11 @@ public:
 	 *
 	 * STRICTLY GREATER, BECAUSE THE DESIGN WRITES "EXCEEDS". A debt exactly
 	 * equal to current health drains nothing.
+	 *
+	 * ROLLING DEBT MAKES IT BEGIN LATER, 0.5 seconds for each point: "With The
+	 * Reckoning, you begin to bleed out 0.5 seconds later per point." The owner's
+	 * Masochist tree edit, 2026-12-21. Counted from the moment the debt came to
+	 * exceed health, and anew each time it does.
 	 *
 	 * ONLY FOR A CHARACTER CARRYING THE RECKONING, and only that node's debt
 	 * behaves this way. An ordinary deferred debt drains through `DrainIfDue`

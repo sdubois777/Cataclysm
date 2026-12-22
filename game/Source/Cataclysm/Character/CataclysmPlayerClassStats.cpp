@@ -2424,6 +2424,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Flesh Craver, read by UCataclysmLeech::ReturnDamageTaken, and Stigmatic, by UCataclysmDebuffs::SpendOneOnABigHit.
 		TEXT("melee_hits_return_damage_taken_percent"),
 		TEXT("debuff_spent_on_a_big_hit"),
+		// Glutton, the barrier's limit, read by UCataclysmAbilitySystemComponent::BarrierCapPercent; and Low Life, read
+		// while the conditions are filled (UCataclysmAbilitySystemComponent::CurrentConditions).
+		TEXT("healing_overflow_barrier_cap_percent"),
+		TEXT("fervour_held_counts_twice_up_to"),
 	};
 	return Stats;
 }
@@ -2576,8 +2580,8 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			 Resource::GetFervourLossSuppressedAttribute()},
 
 			// AND HOW MUCH FERVOUR ARRIVES EVERY SECOND FROM NOTHING HAPPENING.
-			// Issue #1008. Zero for every class, and the Masochist's Low Life
-			// keystone is its only source.
+			// Issue #1008. Zero for every class; the Masochist's Bloodletting
+			// is one source.
 			{TEXT("fervour_per_second"),
 			 Resource::GetFervourPerSecondAttribute()},
 
@@ -2589,7 +2593,7 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			// THE RATE IS A SEPARATE STAT FROM `fervour_per_second` ABOVE, so
 			// that tree's `Binding Sigils` node -- "+2% increased Fervour
 			// gained from your minions" -- cannot also increase the Masochist's
-			// Low Life keystone, which grants Fervour for being hurt. One
+			// Bloodletting, which grants Fervour for being hurt. One
 			// character can reach all 24 class trees, so holding both is
 			// ordinary.
 			//
@@ -2610,7 +2614,7 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			// THE RATE IS A SEPARATE STAT FROM BOTH ABOVE, for the reason the
 			// minion rate gives for being separate from the flat one. `Held
 			// Ground` reads "+2% increased Fervour gained from enemies near
-			// you", and a shared stat would hand that increase to Low Life and
+			// you", and a shared stat would hand that increase to Bloodletting and
 			// to the Ritualist's minions as well.
 			//
 			// THE RATE'S ATTRIBUTE STAYS AT ZERO even for a Ravager holding the

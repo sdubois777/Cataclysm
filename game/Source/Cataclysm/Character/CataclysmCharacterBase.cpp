@@ -30,6 +30,7 @@
 #include "AbilitySystem/CataclysmSharedBuffs.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 // For the side a body's pass-through bit is read from. Issue #2861.
 #include "AbilitySystem/CataclysmTeams.h"
@@ -266,8 +267,8 @@ void ACataclysmCharacterBase::RegenerationStep()
 	}
 
 	// AND FERVOUR MAY ARRIVE FROM THE PASSAGE OF TIME ALONE. Issue #1008. The
-	// Masochist's Low Life keystone reads "While at or below 35% health you gain
-	// 10 Fervour per second", and it is the first thing that fills the pool
+	// Masochist's Bloodletting reads "While you are at or below 50% health, you
+	// gain 0.5 Fervour per second per point", and it fills the pool
 	// without health having moved at all.
 	//
 	// A FIFTH JOB ON THIS STEP RATHER THAN A TIMER OF ITS OWN, for the reason
@@ -410,6 +411,10 @@ void ACataclysmCharacterBase::RegenerationStep()
 		// AFTER THE COPIES, so that Doctrine of Pain counts what they have just laid.
 		UCataclysmNova::EachSecond(this);
 	}
+
+	// AND A RUNNING BUFF THAT COUNTS THE FERVOUR HELD COUNTS IT AGAIN, because what counts as held moves with health too:
+	// Low Life, the same tree edit.
+	UCataclysmSkillTemplate::RecountFervourHeld(this);
 
 	// AND THE DEBUFFS ON A CHARACTER MAY BE HELD STILL RATHER THAN COUNTING
 	// DOWN. Issue #1070. The Masochist's Ceaseless Penance reads "Debuffs on you

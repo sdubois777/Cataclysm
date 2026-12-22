@@ -1607,13 +1607,21 @@ public:
 	static int32 NoteKill(AActor* Killer, const AActor* Victim = nullptr);
 
 	/**
-	 * The Fervour this character holds now: its class resource pool's current value, or nought for a character with no
+	 * The Fervour this character counts as holding now (`UCataclysmAbilitySystemComponent::FervourCountedAsHeld`): the
+	 * pool, and since 2026-12-21 what counts beside it, or nought for a character with no
 	 * pool. Issue #2885, the Death draft's N7, slice DS3: what `ScalingSource=Fervour` counts, for a Strike's blow
 	 * (`ScalingUnits`, the Greataxe's Grim Swath) and a self buff's bonus (`UCataclysmSelfBuffSkill::ScalingCount`, the
 	 * Sword's Cold Blood). What is held, not the pool's maximum: a reservation lowers what may be held, and a Fervour
 	 * cost paid before the blow has already left.
 	 */
 	static float FervourHeldBy(const AActor* Who);
+
+	/**
+	 * Have every running self buff that counts the Fervour held count it again. Run on the regeneration step, because
+	 * what counts as held can move with no change to the pool a buff would hear of: Low Life's second count comes and goes
+	 * with health, Chained Souls' share with what followers hold back. The owner's Masochist tree edit, 2026-12-21.
+	 */
+	static void RecountFervourHeld(const AActor* Who);
 
 	/**
 	 * Whether a self buff running on this character holds its Fervour from decaying: one stating `HoldsFervour=1`.

@@ -144,8 +144,8 @@ public:
 	 *
 	 * SEPARATE FROM `PerSecondStat` ABOVE ON PURPOSE. The Ritualist's
 	 * `Binding Sigils` node increases "Fervour gained from your minions", and
-	 * one shared stat would carry that increase onto the Masochist's Low Life
-	 * keystone as well, which grants Fervour for being hurt.
+	 * one shared stat would carry that increase onto the Masochist's Bloodletting
+	 * as well, which grants Fervour for being hurt.
 	 */
 	static const TCHAR* FromMinionsStat;
 
@@ -498,8 +498,8 @@ public:
 	 * Issue #1008.
 	 *
 	 * THE FIRST THING THAT FILLS THE POOL WITHOUT HEALTH HAVING MOVED. The
-	 * Masochist's Low Life keystone is its only source: "While at or below 35%
-	 * health you gain 10 Fervour per second."
+	 * Masochist's Bloodletting is one source: "While you are at or below 50%
+	 * health, you gain 0.5 Fervour per second per point."
 	 *
 	 * ASKED FOR RATHER THAN READ OFF THE ATTRIBUTE, because that node carries a
 	 * health condition and a conditional bonus is never folded into an
@@ -557,7 +557,7 @@ public:
 	 * component does not know its own position.
 	 *
 	 * IT DRAINS WHATEVER FILLED THE POOL. A character holding both this node
-	 * and the Masochist's Low Life loses Fervour out of contact that Low Life
+	 * and the Masochist's Bloodletting loses Fervour out of contact that it
 	 * put there, and that is the sentence rather than an oversight: "While you
 	 * have this" scopes the rule to holding the node, not to the Fervour's
 	 * source.

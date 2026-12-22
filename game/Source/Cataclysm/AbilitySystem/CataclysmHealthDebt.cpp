@@ -478,6 +478,15 @@ float UCataclysmHealthDebt::DrainWhileDebtExceedsHealth(AActor* Character,
 	// otherwise be a coin toss on floating point.
 	if (Amount <= 0.0f || Amount <= Current)
 	{
+		AbilitySystem->NoteHealthDebtExceedsHealth(false);
+		return 0.0f;
+	}
+
+	// ROLLING DEBT: "With The Reckoning, you begin to bleed out 0.5 seconds later per point." The owner's Masochist tree
+	// edit, 2026-12-21. The wait begins anew each time the debt comes to exceed health. Without the node it is nothing.
+	if (AbilitySystem->NoteHealthDebtExceedsHealth(true)
+		< FMath::Min(DelayExtensionSeconds(AbilitySystem), MaxDelayExtensionSeconds))
+	{
 		return 0.0f;
 	}
 

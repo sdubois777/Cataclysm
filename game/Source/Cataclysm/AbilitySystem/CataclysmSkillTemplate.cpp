@@ -2135,14 +2135,30 @@ int32 UCataclysmSkillTemplate::NoteKill(AActor* Killer, const AActor* Victim)
 
 float UCataclysmSkillTemplate::FervourHeldBy(const AActor* Who)
 {
+	// NO POOL, NOTHING HELD: every creature and every minion. Issue #2885, N7.
+	const UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Who));
+	return AbilitySystem ? AbilitySystem->FervourCountedAsHeld() : 0.0f;
+}
+
+void UCataclysmSkillTemplate::RecountFervourHeld(const AActor* Who)
+{
 	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Who);
-	if (!AbilitySystem || !AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>())
+	if (!AbilitySystem)
 	{
-		// NO POOL, NOTHING HELD: every creature and every minion. Issue #2885, N7.
-		return 0.0f;
+		return;
 	}
-	return FMath::Max(0.0f, AbilitySystem->GetNumericAttribute(
-								UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()));
+
+	// THE SAME WALK `NoteKill` MAKES.
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		UCataclysmSelfBuffSkill* Buff =
+			Spec.IsActive() ? Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Buff && UCataclysmShapeParamRows::ListHolds(Buff->Params.ScalingSource, TEXT("Fervour")))
+		{
+			Buff->RecountItsUnits();
+		}
+	}
 }
 
 bool UCataclysmSkillTemplate::ARunningBuffHoldsFervour(const AActor* Who)

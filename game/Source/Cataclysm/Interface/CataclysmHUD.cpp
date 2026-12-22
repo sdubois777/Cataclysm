@@ -557,7 +557,7 @@ void ACataclysmHUD::DrawPlayerPool(float Top, float Current, float Maximum,
 	// one thing a health readout must not say about somebody still standing.
 	//
 	// EACH INSIDE THE BAR, the figures in the part the fill reaches and the label in the band: `PoolTextOnBar`.
-	// HEALTH THAT COUNTS AS LESS THAN IT IS SAYS SO AFTER ITS FIGURES (Deficit).
+	// HEALTH THAT COUNTS AS LESS THAN IT IS SAYS SO AFTER ITS FIGURES (Deficit), and Fervour that counts as more (Low Life).
 	DrawPoolText(UCataclysmCombatOverlay::PoolTextFor(Current, Maximum)
 					 + UCataclysmCombatOverlay::CountsAsTextFor(Current, Counted), ReservedLabel,
 				 FBox2D(FVector2D(Left, Top), FVector2D(Left + Px(PlayerBarWidthPx), Top + Px(PlayerBarHeightPx))), Band);
@@ -1358,7 +1358,8 @@ void ACataclysmHUD::DrawPlayerVitals()
 					UCataclysmCombatOverlay::TemporaryAbsorbFillHex), 1.0f);
 		DrawPoolText(UCataclysmCombatOverlay::ShieldBarTextFor(ShieldHeld, ShieldTop, Absorb,
 															   UCataclysmCombatOverlay::LeechAbsorbOf(Pawn),
-															   UCataclysmCombatOverlay::CriticalStrikesFillTheBarrierOf(Pawn)),
+															   UCataclysmCombatOverlay::CriticalStrikesFillTheBarrierOf(Pawn)
+																   || UCataclysmCombatOverlay::HealingFillsTheBarrierOf(Pawn)),
 					 FString(),
 					 FBox2D(FVector2D(Px(PlayerBarMarginPx), Top),
 							FVector2D(Px(PlayerBarMarginPx) + Px(PlayerBarWidthPx), Top + Px(PlayerBarHeightPx))),
@@ -1404,7 +1405,7 @@ void ACataclysmHUD::DrawPlayerVitals()
 		DrawPlayerPool(Top, Fervour, MaxFervour + ReservedFervour,
 					   UCataclysmCombatOverlay::FervourFillHex, ReservedFervour,
 					   UCataclysmCombatOverlay::ReservedFervourHex,
-					   /*bLabelReserved=*/true);
+					   /*bLabelReserved=*/true, UCataclysmCombatOverlay::FervourCountedOf(Pawn));
 	}
 
 	// AND EVERYTHING AFFECTING THE PLAYER, ABOVE THE BARS, IN ONE LIST. Issue #1591, ruled 2026-11-01 by the
