@@ -583,6 +583,7 @@ const TCHAR* ACataclysmMinion::CoordinatedStrikeAllGadgetsStat = TEXT("coordinat
 const TCHAR* ACataclysmMinion::GadgetPowerSurgeStat = TEXT("gadget_power_surge");
 const TCHAR* ACataclysmMinion::GadgetsEvadeWithYourEvasionStat = TEXT("gadgets_evade_with_your_evasion");
 const TCHAR* ACataclysmMinion::StrikeWithGadgetsPercentStat = TEXT("strike_with_gadgets_percent");
+const TCHAR* ACataclysmMinion::GadgetShotsPassThroughWallsStat = TEXT("gadget_shots_pass_through_walls");
 const TCHAR* ACataclysmMinion::TrapCopyOnPlaceChanceStat = TEXT("trap_copy_on_place_chance");
 const TCHAR* ACataclysmMinion::TrapReuseFervourCostStat = TEXT("trap_reuse_fervour_cost");
 const TCHAR* ACataclysmMinion::TrapReuseFervourCostLessStat = TEXT("trap_reuse_fervour_cost_less");
@@ -721,6 +722,11 @@ bool ACataclysmMinion::RollToIgnoreAHit()
 		Theirs->ActOnEvent(FName(TEXT("gadget_ignored_hit")), &TypeTags, /*EventAmount=*/0.0f, /*bLanded=*/true, this);
 	}
 	return true;
+}
+
+bool ACataclysmMinion::ShotsPassThroughWalls() const
+{
+	return SummonersGadgetStat(GadgetShotsPassThroughWallsStat) > 0.0f;
 }
 
 UCataclysmAbilitySystemComponent* ACataclysmMinion::PlayerItEvadesAs() const
@@ -2741,6 +2747,8 @@ ACataclysmProjectile* ACataclysmMinion::LooseAWeaponBoltAt(AActor* Target, float
 	// THAT ENEMY AND NO OTHER, turning toward it as it flies; a bolt that never touches it strikes nobody.
 	Bolt->StrikeOnly(Target);
 	Bolt->bDetonatesWhenItStops = false;
+	// THE SUMMONER FIRES IT, SO `Fire` COULD NOT TELL IT FOR A GADGET'S SHOT (Combat Engineer, 2026-12-21).
+	Bolt->bPassesThroughWalls = ShotsPassThroughWalls();
 	WeaponBoltsLoosed.Add(Bolt);
 	UE_LOG(LogCataclysm, Verbose, TEXT("MACHINE WEAPON BOLT: %s (%s) loosed a bolt at %s for %.1f%% weapon damage"),
 		   *TypeName, *GetName(), *GetNameSafe(Target), Percent);

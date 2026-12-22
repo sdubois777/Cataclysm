@@ -6888,8 +6888,9 @@ public:
 	 * Record that a press of a skill has begun a use that keeps the player's other skills waiting: for `SwingSeconds`
 	 * from now, and also for as long as the ability runs when `bWholeRunBlocks` (a channel, a held charge-up, a spin, a
 	 * cast the caster stands still for, a walked charge, a repeated teleport). CALLED FROM ONE PLACE,
-	 * `UCataclysmSkillTemplate::CommitAndBegin`, for a press of the player's and never for a free start. A later use's
-	 * swing replaces an earlier one's.
+	 * `UCataclysmSkillTemplate::CommitAndBegin`, for a press of the player's and never for a free start. EACH USE'S SWING
+	 * COUNTS UNTIL ITS OWN END since 2026-12-21, when Field Engineer let a gadget be placed inside another skill's swing;
+	 * until then a later use's swing replaced an earlier one's, which would have ended the longer swing's wait early.
 	 */
 	void NoteSkillUseBegan(FGameplayAbilitySpecHandle Handle, float SwingSeconds, bool bWholeRunBlocks);
 
@@ -6901,8 +6902,26 @@ public:
 	 * waiting by its own use: a held key's recast is its cooldown's and its charges' business. A SKILL WITH NO COOLDOWN
 	 * IS KEPT WAITING BY ITS OWN SWING (`WaitsOutItsOwnSwing`), since 2026-12-16 when Heavy skills lost theirs, so a held
 	 * Heavy repeats once per use time and not as soon as its blow has landed. A movement skill and an aura never ask.
+	 *
+	 * AND A SKILL THAT PLACES A GADGET IS KEPT WAITING BY NO OTHER SKILL while its player holds Field Engineer's fourth
+	 * point (`MayBeginBesideAnother`). Its own swing still keeps it waiting when it has no cooldown, as Iron Fortress has
+	 * none for a wearer of Mana Weaver's ten pieces: without that a held key would place a set on every frame.
 	 */
 	bool ASkillInUseBlocks(FGameplayAbilitySpecHandle Pressing) const;
+
+	/** Whether a skill other than `Than` is in use now: its swing's time has not passed, or it runs and its whole run blocks. */
+	bool AnotherSkillIsInUse(FGameplayAbilitySpecHandle Than) const;
+
+	/**
+	 * FIELD ENGINEER AT 4 POINTS, "You can use a skill that places a gadget while you are using another skill" (the owner's
+	 * approval of 2026-12-21, line 22). `gadget_skills_never_wait`, a flag asked with the pressed skill's tags: above nought,
+	 * a skill that places a gadget (`UCataclysmSkillTemplate::PlacesAGadget`) begins beside whatever is in use. The use under
+	 * way goes on, and the gadget skill's own swing keeps the other skills waiting as every use's does (a judgement: the
+	 * sentence lets the gadget be placed during another skill, and not the other way round). A slot an enchantment makes a
+	 * gadget never waited. No gameplay attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* GadgetSkillsNeverWaitStat;
+	bool MayBeginBesideAnother(FGameplayAbilitySpecHandle Pressing) const;
 
 	/**
 	 * WHETHER THE SKILL IN `Slot` IS READY TO USE: a press of its key would start a use now. The one test of "ready" for
@@ -8484,9 +8503,12 @@ protected:
 	/** Moved on by `EndTheSkillUseSlow`, so a use it released does not take from the count a second time. */
 	int32 SkillUseSlowEpochNow = 0;
 
-	/** The skill whose swing keeps the others waiting, and the world time its swing ends. `NoteSkillUseBegan`. */
-	FGameplayAbilitySpecHandle SwingInUse;
-	float SwingInUseUntilSeconds = -1.0f;
+	/**
+	 * The skills whose swing keeps the others waiting, each with the world time its swing ends. `NoteSkillUseBegan`. More than
+	 * one only when a gadget was placed inside another skill's swing (`MayBeginBesideAnother`). One whose time has passed
+	 * keeps nobody waiting and is dropped at the next note.
+	 */
+	TMap<FGameplayAbilitySpecHandle, float> SwingsInUse;
 
 	/** The running abilities whose whole run keeps the others waiting. `NoteSkillUseBegan` and `NoteSkillUseEnded`. */
 	TSet<FGameplayAbilitySpecHandle> WholeRunsInUse;

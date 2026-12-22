@@ -369,6 +369,15 @@ public:
 	mutable double LastStruckWithItsPlayerAtSeconds = -1.0;
 
 	/**
+	 * COMBAT ENGINEER AT 5 POINTS, "Your gadgets' shots pass through walls" (the owner's approval of 2026-12-21, line 23).
+	 * `gadget_shots_pass_through_walls` above nought is held. A gadget chose its enemy without looking for a wall before
+	 * this too (`UCataclysmTargetCandidates::NearestHostile`), and since 2026-12-14 the wall stopped the bolt. Nobody's for a
+	 * trap, an imp or a bone: `SummonersGadgetStat` answers for gadgets alone.
+	 */
+	static const TCHAR* GadgetShotsPassThroughWallsStat;
+	bool ShotsPassThroughWalls() const;
+
+	/**
 	 * Redundant Systems: whether this gadget ignores the hit in hand, rolled against its summoner's
 	 * `gadget_ignore_hit_chance` (the roll pinned by `Cataclysm.GadgetIgnoreRoll`). An ignored hit raises
 	 * `gadget_ignored_hit` on the summoner, naming this gadget. Window 2 (2026-11-28).

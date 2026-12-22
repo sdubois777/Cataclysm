@@ -1069,7 +1069,8 @@ public:
 	 * Whether a press of this skill slows its user: a skill on the basic attack, Heavy, Special or Ultimate slot, unless
 	 * it is an aura, a movement skill, a self buff, a summon or a deployable. A support never slows either. So only an
 	 * attack, a curse and a projectile skill slow: the owner's answer on issue #3197, 2026-12-06, "Yes, none of them
-	 * slow (Recommended)", for gadgets, summons and self buffs.
+	 * slow (Recommended)", for gadgets, summons and self buffs. AND NONE OF THOSE THAT PLACES OR LEAVES A TRAP since
+	 * 2026-12-21, for every character: the owner's approval of the Saboteur's changes, question 2, "No, none of them".
 	 */
 	bool SlowsWhileInUse() const;
 
@@ -1079,9 +1080,13 @@ public:
 	/**
 	 * Whether a press of this skill is never kept waiting by another skill in use: a movement skill, or an aura. The
 	 * owner, 2026-12-12: "Movement and aura (Recommended)". Every other skill waits (`UCataclysmAbilitySystemComponent::
-	 * ASkillInUseBlocks`).
+	 * ASkillInUseBlocks`), but for one that places a gadget in the hands of a player who holds Field Engineer's fourth
+	 * point, which that function answers.
 	 */
 	bool NeverWaitsForAnotherSkill() const;
+
+	/** Whether a use of this skill places a gadget. No skill does but one that places machines, which answers for its row. */
+	virtual bool PlacesAGadget() const { return false; }
 
 	/**
 	 * Whether this skill keeps the player's other skills waiting for as long as its ability runs, and not only for its

@@ -23119,6 +23119,68 @@ namespace CataclysmStatExemptionTest
 					  Held->PlayerItEvadesAs() == Holding.AbilitySystem);
 	}
 
+	/** Combat Engineer's `gadget_shots_pass_through_walls`, read by `ACataclysmMinion::ShotsPassThroughWalls`: no for a gadget
+	 * of a summoner without it, and yes with it. The Saboteur tree edit, 2026-12-21. */
+	void ProbeGadgetShotsPassThroughWalls(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		GrantFlats(Holding.Actor, {{FName(ACataclysmMinion::GadgetShotsPassThroughWallsStat), 1.0f}});
+		const ACataclysmMinion* Unheld = SpawnWindowTwoGadget(Plain.Actor);
+		const ACataclysmMinion* Held = SpawnWindowTwoGadget(Holding.Actor);
+		if (!Test.TestTrue(TEXT("gadget_shots_pass_through_walls: two gadgets"), Unheld && Held))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("walls stop the shots of a gadget without gadget_shots_pass_through_walls"),
+					   Unheld->ShotsPassThroughWalls());
+		Test.TestTrue(TEXT("and not with 1 granted, so ShotsPassThroughWalls really reads it"), Held->ShotsPassThroughWalls());
+	}
+
+	/** Field Engineer's `gadget_skills_never_wait`, read by `UCataclysmAbilitySystemComponent::MayBeginBesideAnother` with the
+	 * pressed skill's tags: with another skill in use, a skill placing a Bolt Turret waits without it and not with 1 granted,
+	 * and a skill placing nothing waits either way. The Saboteur tree edit, 2026-12-21. */
+	void ProbeGadgetSkillsNeverWait(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Shot = ProjectileSkillOn(Holder);
+		const auto Give = [&](TSubclassOf<UCataclysmGameplayAbility> Class, ECataclysmAbilitySlot Slot) -> UCataclysmSkillTemplate*
+		{
+			const FGameplayAbilitySpecHandle Handle =
+				Holder.AbilitySystem->GiveAbilityInSlot(Class, Slot, /*Level=*/1, Holder.Actor);
+			FGameplayAbilitySpec* Spec = Handle.IsValid() ? Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+			return Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+		};
+		UCataclysmSkillTemplate* Turret = Give(UCataclysmDeployableSkill::StaticClass(), ECataclysmAbilitySlot::Ultimate);
+		const UCataclysmSkillTemplate* InUse = Give(UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy);
+		if (!Test.TestTrue(TEXT("gadget_skills_never_wait: three skills"), Shot && Turret && InUse))
+		{
+			return;
+		}
+		Turret->Params = UCataclysmSkillShapes::ParseParams(TEXT("Duration=600; Minions=BoltTurret:1"));
+		Turret->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Deployable, Type.Minion"));
+		Holder.AbilitySystem->NoteSkillUseBegan(InUse->GetCurrentAbilitySpecHandle(), /*SwingSeconds=*/5.0f,
+												/*bWholeRunBlocks=*/false);
+		const auto Waits = [&](const UCataclysmSkillTemplate* Pressed)
+		{ return Holder.AbilitySystem->ASkillInUseBlocks(Pressed->GetCurrentAbilitySpecHandle()); };
+		Test.TestTrue(TEXT("nothing granted: the turret's skill waits for the skill in use"), Waits(Turret));
+		GrantFlat(Holder.Actor, UCataclysmAbilitySystemComponent::GadgetSkillsNeverWaitStat, 1.0f);
+		Test.TestFalse(TEXT("gadget_skills_never_wait is read: 1 granted and it does not wait"), Waits(Turret));
+		Test.TestTrue(TEXT("and a skill that places no gadget still does"), Waits(Shot));
+	}
+
 	/** The Army of One's `strike_with_gadgets_percent`, read by `ACataclysmMinion::StrikeWithItsPlayer`: a gadget's hit brings
 	 * no strike of its summoner's without it, and one with 25. The Saboteur tree edit, 2026-12-21. */
 	void ProbeStrikeWithGadgetsPercent(FAutomationTestBase& Test)
@@ -23864,6 +23926,9 @@ namespace CataclysmStatExemptionTest
 			// AND MECHANICAL FAMILIAR'S AND THE ARMY OF ONE'S, the Saboteur tree edit, 2026-12-21.
 			{TEXT("gadgets_evade_with_your_evasion"), &ProbeGadgetsEvadeWithYourEvasion},
 			{TEXT("strike_with_gadgets_percent"), &ProbeStrikeWithGadgetsPercent},
+			// AND COMBAT ENGINEER'S AND FIELD ENGINEER'S FLAGS, of the same edit.
+			{TEXT("gadget_shots_pass_through_walls"), &ProbeGadgetShotsPassThroughWalls},
+			{TEXT("gadget_skills_never_wait"), &ProbeGadgetSkillsNeverWait},
 			{TEXT("trap_copy_on_place_chance"), &ProbeTrapCopyOnPlaceChance},
 			{TEXT("trap_reuse_fervour_cost"), &ProbeTrapReuseFervourCost},
 			{TEXT("trap_reuse_fervour_cost_less"), &ProbeTrapReuseFervourCostLess},

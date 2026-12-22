@@ -6627,9 +6627,10 @@ public:
 	/**
 	 * Whether any machine this skill places is a gadget (`ACataclysmMinion::TypeIsAGadget`). A use that cannot fit its
 	 * whole set's reserve then moves every gadget the caster commands to the aimed point instead, at the use's cost and
-	 * cooldown (V5g, ruled G3). A set of traps alone is refused as before, and traps never move.
+	 * cooldown (V5g, ruled G3). A set of traps alone is refused as before, and traps never move. Read too by
+	 * `UCataclysmAbilitySystemComponent::MayBeginBesideAnother`, for Field Engineer (2026-12-21).
 	 */
-	bool PlacesAGadget() const;
+	virtual bool PlacesAGadget() const override;
 
 	/** How many gadgets the last use moved instead of placing anything. Read by tests. */
 	int32 GadgetsMovedForWantOfRoom = 0;

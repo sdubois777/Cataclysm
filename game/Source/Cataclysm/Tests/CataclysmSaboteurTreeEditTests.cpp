@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -24,6 +25,7 @@
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -338,6 +340,83 @@ namespace CataclysmSaboteurTreeEditTest
 		}
 		return Skill;
 	}
+
+	/**
+	 * A skill of class `T` in `Slot`, stamped as a weapon's is with these shape parameters and tags, free of Fervour and
+	 * with no cooldown, or null. Whatever the slot already holds stays: a test pressing its key clears the abilities first.
+	 */
+	template <typename T>
+	T* TreeEditSkill(const FTreeEditPlayer& Player, ECataclysmAbilitySlot Slot, const TCHAR* ShapeParams, const TCHAR* Tags)
+	{
+		const FGameplayAbilitySpecHandle Handle =
+			Player.System->GiveAbilityInSlot(T::StaticClass(), Slot, /*Level=*/100, Player.Character);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? Player.System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		T* Skill = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Skill)
+		{
+			Skill->SkillName = FString::Printf(TEXT("the skill of %s"), *CataclysmAbilitySlots::Tag(Slot).ToString());
+			Skill->Params = UCataclysmSkillShapes::ParseParams(ShapeParams);
+			Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
+			Skill->CooldownOverride = 0.0f;
+			Skill->FervourCostOverride = 0.0f;
+		}
+		return Skill;
+	}
+
+	/** The key of `Slot` goes down and comes up, a frame each, as the player's controller passes a tap on. */
+	void TreeEditTap(const FTreeEditPlayer& Player, ECataclysmAbilitySlot Slot)
+	{
+		Player.System->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(Slot));
+		Player.System->ProcessAbilityInput();
+		Player.System->AbilityInputTagReleased(CataclysmAbilitySlots::Tag(Slot));
+		Player.System->ProcessAbilityInput();
+	}
+
+	/** A wall of the world's geometry centred at `Where`, 40 cm thick from west to east, 8 metres wide and 8 high, or null. */
+	AActor* TreeEditWall(UWorld* World, const FVector& Where)
+	{
+		AActor* Wall = World->SpawnActor<AActor>(Where, FRotator::ZeroRotator);
+		if (!Wall)
+		{
+			return nullptr;
+		}
+		UBoxComponent* Body = NewObject<UBoxComponent>(Wall);
+		Body->InitBoxExtent(FVector(20.0f, 4.0f * TreeEditMetre, 4.0f * TreeEditMetre));
+		Body->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Body->SetCollisionObjectType(ECC_WorldStatic);
+		Body->SetCollisionResponseToAllChannels(ECR_Block);
+		Wall->SetRootComponent(Body);
+		Body->RegisterComponent();
+		Wall->SetActorLocation(Where);
+		return Wall;
+	}
+
+	/** Fly every projectile in the air out, a sixtieth of a second at a time; how many flew, and how many geometry stopped. */
+	struct FTreeEditFlight
+	{
+		explicit FTreeEditFlight(UWorld* World)
+		{
+			TArray<ACataclysmProjectile*> Shots;
+			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+			{
+				if (!It->bFinished)
+				{
+					Shots.Add(*It);
+				}
+			}
+			for (ACataclysmProjectile* Shot : Shots)
+			{
+				for (int32 Frame = 0; Frame < 600 && !Shot->bFinished; ++Frame)
+				{
+					Shot->Step(1.0f / 60.0f);
+				}
+				++Flew;
+				Stopped += Shot->bBlockedByGeometry ? 1 : 0;
+			}
+		}
+		int32 Flew = 0;
+		int32 Stopped = 0;
+	};
 
 	/** Seconds left of the Special slot's running cooldown, or nought with none running. */
 	float TreeEditSpecialCooldownLeft(const FTreeEditPlayer& Player)
@@ -1977,6 +2056,360 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditArmyOfOneTest,
 	const float Held = Player.Fervour();
 	TreeEditTakenByABlow(Player.Character, Next);
 	TestEqual(TEXT("control: a hit of the player's own pays the row"), Player.Fervour() - Held, 7.0f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Line 22. Field Engineer: "You can use a skill that places a gadget while you are using another skill"
+// ---------------------------------------------------------------------------
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditGadgetDuringASkillTest,
+	"Cataclysm.SaboteurTreeEdit.AFieldEngineerPlacesAGadgetDuringAnotherSkillAndItsOwnSwingStillKeepsItWaiting")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// TWO PLAYERS 200 M APART AT TWO ATTACKS A SECOND, the second with the flag. Each holds three skills with no cooldown: a
+	// strike on the Heavy key whose use takes four swings, 2 seconds, with its blow a second late; a Bolt Turret on the
+	// Special key, whose use takes one, half a second; and a strike on the Ultimate key. THE HEAVY KEY IS TAPPED AND THEN
+	// THE TURRET'S, inside the Heavy's swing. THEN, WITH THE FLAG: the Ultimate waits for the Heavy's swing, which the
+	// turret's shorter one has neither replaced nor cut short; and the turret's key places a second turret once the first
+	// one's swing is over, and none inside it. A THIRD PLAYER WITH THE FLAG places one during a channel, past its swing.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const TCHAR* const AStrike = TEXT("Radius=2; Angle=90");
+	const TCHAR* const ATurret = TEXT("Duration=600; Minions=BoltTurret:1");
+	const TCHAR* const Placing = TEXT("Type.Deployable, Type.Minion");
+	const FTreeEditRow Flag{UCataclysmAbilitySystemComponent::GadgetSkillsNeverWaitStat, 1.0f};
+	const auto TurretsOf = [](const FTreeEditPlayer& Player)
+	{ return UCataclysmCommand::ThingsCommandedBy(Player.Character).Num(); };
+	for (const bool bHeld : {false, true})
+	{
+		const FTreeEditPlayer Player(In.World, FVector(bHeld ? 200.0f * TreeEditMetre : 0.0f, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: a possessed player with its parts"), Player.IsUsable()))
+		{
+			return false;
+		}
+		Player.System->ClearAllAbilities();
+		Player.Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
+		TArray<FTreeEditRow> Rows;
+		Rows.Add({UCataclysmSkillTemplate::BlowDelaySecondsStat, 1.0f, ECataclysmStatBucket::Flat, TEXT("Type.Melee")});
+		if (bHeld)
+		{
+			Rows.Add(Flag);
+		}
+		Player.Holds(Rows);
+		UCataclysmStrikeSkill* Heavy =
+			TreeEditSkill<UCataclysmStrikeSkill>(Player, ECataclysmAbilitySlot::Heavy, AStrike, TEXT("Type.Melee"));
+		UCataclysmDeployableSkill* Turret =
+			TreeEditSkill<UCataclysmDeployableSkill>(Player, ECataclysmAbilitySlot::Special, ATurret, Placing);
+		UCataclysmStrikeSkill* Ultimate =
+			TreeEditSkill<UCataclysmStrikeSkill>(Player, ECataclysmAbilitySlot::Ultimate, AStrike, TEXT("Type.Melee"));
+		if (!TestTrue(TEXT("set-up: two strikes and a turret"), Heavy && Turret && Ultimate))
+		{
+			return false;
+		}
+		Heavy->UseTimeOverride = 4.0f;
+		Turret->UseTimeOverride = 1.0f;
+		if (!TestEqual(TEXT("set-up: the Heavy's use takes 2 seconds"), Heavy->SecondsOfTheWholeSwing(), 2.0f, 0.001f)
+			|| !TestEqual(TEXT("set-up: and the turret's half a second"), Turret->SecondsOfTheWholeSwing(), 0.5f, 0.001f))
+		{
+			return false;
+		}
+
+		TreeEditTap(Player, ECataclysmAbilitySlot::Heavy);
+		if (!TestTrue(TEXT("set-up: the strike is under way with its blow still to land"),
+					  Heavy->IsActive() && Heavy->IsWaitingForTheSwingToConnect()))
+		{
+			return false;
+		}
+		TreeEditTap(Player, ECataclysmAbilitySlot::Special);
+		TestTrue(TEXT("the strike goes on, with the flag and without it"),
+				 Heavy->IsActive() && Heavy->IsWaitingForTheSwingToConnect());
+		if (!bHeld)
+		{
+			TestEqual(TEXT("control: without the flag no turret is placed during the strike"), TurretsOf(Player), 0);
+			TestTrue(TEXT("control: and its press is saved"),
+					 Player.System->SavedPressHandle() == Turret->GetCurrentAbilitySpecHandle());
+			continue;
+		}
+		TestEqual(TEXT("with it the turret is placed at once"), TurretsOf(Player), 1);
+		TestFalse(TEXT("and no press is saved"), Player.System->HasASavedPress());
+
+		TreeEditTap(Player, ECataclysmAbilitySlot::Ultimate);
+		TestTrue(TEXT("a skill that places no gadget still waits"),
+				 Player.System->SavedPressHandle() == Ultimate->GetCurrentAbilitySpecHandle());
+		TreeEditPass(In.World, 1.0f);
+		Player.System->ProcessAbilityInput();
+		TestTrue(TEXT("and a second on, past the turret's own swing, it waits for the strike's 2 seconds"),
+				 Player.System->SavedPressHandle() == Ultimate->GetCurrentAbilitySpecHandle());
+		TreeEditTap(Player, ECataclysmAbilitySlot::Special);
+		TestEqual(TEXT("the turret's key places a second one there"), TurretsOf(Player), 2);
+		TreeEditTap(Player, ECataclysmAbilitySlot::Special);
+		TestEqual(TEXT("and none inside its own swing, for this skill has no cooldown"), TurretsOf(Player), 2);
+		TestTrue(TEXT("that press is saved instead"),
+				 Player.System->SavedPressHandle() == Turret->GetCurrentAbilitySpecHandle());
+	}
+
+	const FTreeEditPlayer Spinner(In.World, FVector(0.0f, 200.0f * TreeEditMetre, 0.0f));
+	if (!TestTrue(TEXT("set-up: a third player"), Spinner.IsUsable()))
+	{
+		return false;
+	}
+	Spinner.System->ClearAllAbilities();
+	Spinner.Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
+	Spinner.Holds({Flag});
+	const UCataclysmStrikeSkill* Spin = TreeEditSkill<UCataclysmStrikeSkill>(
+		Spinner, ECataclysmAbilitySlot::Heavy,
+		TEXT("Radius=3.5; Angle=360; Duration=3; Interval=0.5; FinalHitPercent=300"), TEXT("Type.Melee, Type.Channel"));
+	if (!TestTrue(TEXT("set-up: a channelled spin and a turret"),
+				  Spin && TreeEditSkill<UCataclysmDeployableSkill>(Spinner, ECataclysmAbilitySlot::Special, ATurret, Placing)))
+	{
+		return false;
+	}
+	Spinner.System->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Heavy));
+	Spinner.System->ProcessAbilityInput();
+	TreeEditPass(In.World, 1.5f);
+	if (!TestTrue(TEXT("set-up: the spin still runs, past its swing"), Spin->IsActive()))
+	{
+		return false;
+	}
+	TreeEditTap(Spinner, ECataclysmAbilitySlot::Special);
+	TestEqual(TEXT("a turret is placed during a channel too"), TurretsOf(Spinner), 1);
+	TestTrue(TEXT("and the channel goes on"), Spin->IsActive());
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Line 23. Combat Engineer: "Your gadgets' shots pass through walls"
+// ---------------------------------------------------------------------------
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditShotsThroughWallsTest,
+	"Cataclysm.SaboteurTreeEdit.EveryShotOfAGadgetPassesThroughWallsForACombatEngineerAndTheirOwnDoNot")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// TWO PLAYERS 200 M APART HOLD A WAR CROSSBOW, whose Heavy skill is one bolt flying 14 metres, with that slot made a
+	// gadget; the second holds Combat Engineer's flag as well. THREE LANES 20 M APART, EACH WITH A WALL 3 M EAST OF WHAT
+	// SHOOTS AND AN ENEMY 6 M EAST OF IT: the player's own, a Bolt Turret's and the enchantment's gadget's. The turret fires
+	// its own bolt and then one of its player's, as the Effigy's enchantment makes a machine do; the gadget casts the Heavy
+	// skill. THE CONTROL IS THE PLAYER'S OWN SHOT OF THAT SKILL, which the wall stops with the flag too. Last, what one of
+	// the turret's bolts would split into.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	const FVector Lane(0.0f, 20.0f * TreeEditMetre, 0.0f);
+	const FVector East(TreeEditMetre, 0.0f, 0.0f);
+	for (const bool bHeld : {false, true})
+	{
+		const TCHAR* const Who = bHeld ? TEXT("with the flag") : TEXT("without it");
+		const FVector Home(bHeld ? 200.0f * TreeEditMetre : 0.0f, 0.0f, 0.0f);
+		const FTreeEditPlayer Player(In.World, Home);
+		if (!TestTrue(TEXT("set-up: a possessed player with its parts"), Player.IsUsable()))
+		{
+			return false;
+		}
+		Player.Slots->SetDamageType(TEXT("War"));
+		Player.Slots->EquipWeaponType(TEXT("Crossbow"));
+		Player.Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+		Player.Pool(200.0f, 0.0f);
+		TArray<FTreeEditRow> Rows;
+		Rows.Add({UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat, 1.0f, ECataclysmStatBucket::Flat,
+				  TEXT("Slot.Heavy")});
+		if (bHeld)
+		{
+			Rows.Add({ACataclysmMinion::GadgetShotsPassThroughWallsStat, 1.0f, ECataclysmStatBucket::Flat,
+					  TEXT("Type.Gadget")});
+		}
+		Player.Holds(Rows);
+
+		ACataclysmEnemyCharacter* Behind[3] = {};
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			const FVector From = Home + Lane * Index;
+			Behind[Index] = TreeEditCreature(In.World, From + East * 6.0f);
+			if (!TestTrue(TEXT("set-up: a wall and an enemy behind it"),
+						  Behind[Index] && TreeEditWall(In.World, From + East * 3.0f)))
+			{
+				return false;
+			}
+		}
+		ACataclysmMinion* Turret = TreeEditTurret(Player, Home + Lane);
+		ACataclysmMinion* Casting =
+			ACataclysmMinion::PlaceSkillGadget(Player.Character, ECataclysmAbilitySlot::Heavy, Home + Lane * 2.0f);
+		const UCataclysmSkillTemplate* Bolt = nullptr;
+		for (const FGameplayAbilitySpec& Each : Player.System->GetActivatableAbilities())
+		{
+			if (Each.GetDynamicSpecSourceTags().HasTagExact(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Heavy)))
+			{
+				Bolt = Cast<UCataclysmSkillTemplate>(Each.GetPrimaryInstance());
+			}
+		}
+		if (!TestTrue(TEXT("set-up: a turret, a gadget of the Heavy slot and the crossbow's Heavy skill"),
+					  Turret && Casting && Bolt))
+		{
+			return false;
+		}
+
+		Turret->AttackChosenByItsBrain(Behind[1]);
+		const FTreeEditFlight Own(In.World);
+		TestEqual(*FString::Printf(TEXT("set-up: %s the turret fires one bolt"), Who), Own.Flew, 1);
+		TestEqual(*FString::Printf(TEXT("%s, the turret's bolts a wall stops"), Who), Own.Stopped, bHeld ? 0 : 1);
+		const float ByItsBolt = TreeEditTakenFrom(Behind[1]);
+		TestEqual(*FString::Printf(TEXT("%s, whether the turret's bolt reaches the enemy"), Who), ByItsBolt > 0.0f, bHeld);
+
+		TestNotNull(*FString::Printf(TEXT("set-up: %s the turret looses a bolt of its player's"), Who),
+					Turret->LooseAWeaponBoltAt(Behind[1], 100.0f));
+		const FTreeEditFlight Loosed(In.World);
+		TestEqual(*FString::Printf(TEXT("%s, the player's bolts loosed by the turret that a wall stops"), Who),
+				  Loosed.Stopped, bHeld ? 0 : 1);
+		TestEqual(*FString::Printf(TEXT("%s, whether that bolt reaches the enemy"), Who),
+				  TreeEditTakenFrom(Behind[1]) > ByItsBolt, bHeld);
+
+		TreeEditStep(Casting);
+		const FTreeEditFlight Cast(In.World);
+		TestTrue(*FString::Printf(TEXT("set-up: %s the gadget casts, and its skill fires"), Who),
+				 Casting->SkillGadgetCastsMade == 1 && Cast.Flew > 0);
+		TestEqual(*FString::Printf(TEXT("%s, the bolts of the gadget's cast a wall stops"), Who), Cast.Stopped,
+				  bHeld ? 0 : Cast.Flew);
+		TestEqual(*FString::Printf(TEXT("%s, whether the gadget's cast reaches the enemy"), Who),
+				  TreeEditTakenFrom(Behind[2]) > 0.0f, bHeld);
+
+		const auto OwnShot = [&]()
+		{
+			return ACataclysmProjectile::Fire(Player.Character, Home, Home + East * 14.0f, 50.0f, 3000.0f, /*InPierce=*/0,
+											  /*bInReturns=*/false, 100.0f, Bolt->SkillTags, /*bInBurns=*/false, nullptr,
+											  0.0f, -1.0f, -1.0f, Bolt);
+		};
+		if (!TestNotNull(TEXT("set-up: the player's own shot of the same skill"), OwnShot()))
+		{
+			return false;
+		}
+		const FTreeEditFlight Players(In.World);
+		TestEqual(*FString::Printf(TEXT("control: %s a wall stops the player's own shot"), Who), Players.Stopped, 1);
+		TestEqual(*FString::Printf(TEXT("control: %s it does not reach the enemy"), Who), TreeEditTakenFrom(Behind[0]), 0.0f);
+
+		// AND WHAT A GADGET'S SHOT SPLITS INTO PASSES AS IT DOES. Neither of these two is flown.
+		ACataclysmProjectile* const Parent = Turret->LooseAWeaponBoltAt(Behind[1], 100.0f);
+		ACataclysmProjectile* const Split = OwnShot();
+		if (!TestTrue(TEXT("set-up: a bolt loosed by the turret and one to split from it"), Parent && Split))
+		{
+			return false;
+		}
+		Split->BeginsAsASplitOf(*Parent);
+		TestEqual(*FString::Printf(TEXT("%s, whether a split of the turret's bolt passes through walls"), Who),
+				  Split->bPassesThroughWalls, bHeld);
+		Parent->Destroy();
+		Split->Destroy();
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Line 24. Trapsmith: no skill that places or leaves a trap slows, and what counts as placing one
+// ---------------------------------------------------------------------------
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditTrapsDoNotSlowTest,
+	"Cataclysm.SaboteurTreeEdit.NoSkillThatPlacesOrLeavesATrapSlowsItsUserAndEachWouldWithoutItsTrap")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// EACH OF THE SIX THAT SLOWED UNTIL 2026-12-21, as the generated table states it: whether a use of it slows, and THE
+	// CONTROL, the same skill with its trap taken off its row. THEN ONE USED: Gut Wire places its wire and the player is not
+	// slowed, and a plain strike used after it does slow them.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a possessed player with its parts"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const auto Granted = [&](const TCHAR* RowName) -> UCataclysmSkillTemplate*
+	{
+		Player.System->ClearAllAbilities();
+		FCataclysmWeaponSkill Row;
+		if (!UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), FName(RowName), Row))
+		{
+			return nullptr;
+		}
+		const FGameplayAbilitySpecHandle Handle = Player.System->GiveAbilityInSlot(
+			UCataclysmWeaponSkills::TemplateFor(Row.Shape), Row.Slot, /*Level=*/100, Player.Character);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? Player.System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmSkillTemplate* Skill = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Skill)
+		{
+			UCataclysmWeaponSkills::StampOnto(*Skill, Row);
+		}
+		return Skill;
+	};
+	for (const TCHAR* const RowName : {TreeEditGutWire, TEXT("War_Spear_Heavy"), TEXT("War_2H_Crossbow_Special"),
+									   TreeEditProximityMine, TEXT("War_Whip_Special"), TreeEditArtilleryBarrage})
+	{
+		UCataclysmSkillTemplate* Skill = Granted(RowName);
+		if (!TestNotNull(*FString::Printf(TEXT("set-up: %s of the generated table"), RowName), Skill))
+		{
+			return false;
+		}
+		TestFalse(*FString::Printf(TEXT("%s does not slow its user"), RowName), Skill->SlowsWhileInUse());
+		Skill->Params.bPlacesTrap = false;
+		Skill->Params.bLeavesTrapAtDeparture = false;
+		Skill->Params.bLeavesTrapWhereItLands = false;
+		Skill->Params.LeavesTrapsInARing = 0;
+		TestTrue(*FString::Printf(TEXT("control: %s without its trap does"), RowName), Skill->SlowsWhileInUse());
+	}
+
+	UCataclysmSkillTemplate* Wire = Granted(TreeEditGutWire);
+	UCataclysmStrikeSkill* Strike = TreeEditSkill<UCataclysmStrikeSkill>(
+		Player, ECataclysmAbilitySlot::Special, TEXT("Radius=2; Angle=90"), TEXT("Type.Melee"));
+	if (!TestTrue(TEXT("set-up: Gut Wire and a plain strike"), Wire && Strike)
+		|| !TestTrue(TEXT("set-up: Gut Wire is used"),
+					 Player.System->TryActivateAbility(Wire->GetCurrentAbilitySpecHandle(), false))
+		|| !TestEqual(TEXT("set-up: and its wire stands"), TreeEditTraps(Player, /*bCopies=*/false).Num(), 1))
+	{
+		return false;
+	}
+	TestFalse(TEXT("placing it does not slow the player"), Player.System->IsSlowedBySkillUse());
+	Player.System->TryActivateAbility(Strike->GetCurrentAbilitySpecHandle(), false);
+	TestTrue(TEXT("control: a plain strike does"), Player.System->IsSlowedBySkillUse());
+	return true;
+}
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditSpikeTrapsPlacedTest,
+	"Cataclysm.SaboteurTreeEdit.EachSpikeTrapOfIronFortressIsAPlacedTrapAndEachBallistaAPlacedGadget")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// IRON FORTRESS'S SET, two Ballistas and three spike traps, placed once in a pool of 200. Each of the five raises the
+	// event of a placed device; each spike trap that of a placed trap and each Ballista that of a placed gadget. A ROW
+	// PAYING 1 FERVOUR ON A PLACED TRAP is paid three times.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	UCataclysmDeployableSkill* Fortress = Player.IsUsable() ? TreeEditDeployable(Player, TreeEditFortress) : nullptr;
+	if (!TestNotNull(TEXT("set-up: Iron Fortress's set"), Fortress))
+	{
+		return false;
+	}
+	Player.Acts({TreeEditFervourOn(TEXT("trap_placed"), 1.0f)});
+	FTreeEditEventCount Traps(Player, TEXT("trap_placed"));
+	FTreeEditEventCount Gadgets(Player, TEXT("gadget_placed"));
+	FTreeEditEventCount Devices(Player, TEXT("device_placed"));
+	if (!TestTrue(TEXT("set-up: it is used"),
+				  Player.System->TryActivateAbility(Fortress->GetCurrentAbilitySpecHandle(), false)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("three traps are placed"), Traps.Count, 3);
+	TestEqual(TEXT("and two gadgets"), Gadgets.Count, 2);
+	TestEqual(TEXT("five devices in all"), Devices.Count, 5);
+	TestEqual(TEXT("a row on a placed trap is paid for each spike trap"), Player.Fervour(), 3.0f, 0.001f);
 	return true;
 }
 

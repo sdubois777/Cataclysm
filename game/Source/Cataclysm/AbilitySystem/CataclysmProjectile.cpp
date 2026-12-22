@@ -464,6 +464,17 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 
 		// AND WHETHER ITS END BURST MAY STRIKE AGAIN WHAT IT PIERCED, the shotgun stat asked of the firing skill now.
 		Projectile->bEndBurstStrikesAgain = Firing->CanShotgun();
+
+		// AND WHETHER THE GADGET THAT CASTS THIS USE SHOOTS THROUGH WALLS (Combat Engineer, 2026-12-21). HERE AND NOT WHERE
+		// EACH SKILL FIRES, so every shot a cast makes is one, a thrown weapon's and a blade's included.
+		const ACataclysmMinion* const CastByAGadget = Cast<const ACataclysmMinion>(Firing->FreeRepeatCastBy.Get());
+		Projectile->bPassesThroughWalls = CastByAGadget && CastByAGadget->ShotsPassThroughWalls();
+	}
+
+	// AND A MACHINE'S OWN BOLT, WHICH THE MACHINE FIRES WITH NO SKILL.
+	if (const ACataclysmMinion* const Machine = Cast<const ACataclysmMinion>(Instigator))
+	{
+		Projectile->bPassesThroughWalls = Machine->ShotsPassThroughWalls();
 	}
 
 	// AND ITS END BURST, asked of the firer with the tags it was fired with, now while the use is live, as the figures
@@ -843,6 +854,7 @@ void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
 	bStrikesFromAPoint = Parent.bStrikesFromAPoint;
 	StrikesFromPoint = Parent.StrikesFromPoint;
 	CastBy = Parent.CastBy;
+	bPassesThroughWalls = Parent.bPassesThroughWalls;
 	HitFervourStatedInItsUse = Parent.HitFervourStatedInItsUse;
 	bPaidManaOnHit = Parent.bPaidManaOnHit;
 
@@ -925,8 +937,9 @@ float ACataclysmProjectile::ArcHeightAfter(float HorizontalTravelledCm) const
 
 FVector ACataclysmProjectile::TraceStep(const FVector& From, const FVector& To)
 {
+	// NOR FOR A SHOT THAT PASSES THROUGH WALLS, which meets none (`bPassesThroughWalls`).
 	UWorld* World = GetWorld();
-	if (!World)
+	if (!World || bPassesThroughWalls)
 	{
 		return To;
 	}

@@ -960,7 +960,14 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		// "you did something that is not a swing".
 		const bool bAuraToggle =
 			Shape() == ECataclysmSkillShape::Aura && Params.Duration <= 0.0f;
-		if (Shape() != ECataclysmSkillShape::Movement && !bAuraToggle)
+
+		// AND NOT A GADGET PLACED WHILE ANOTHER SKILL IS IN USE (Field Engineer at 4 points, 2026-12-21): its clip would cut
+		// short the clip of the use under way, whose blow still lands at its own moment. A judgement.
+		const UCataclysmAbilitySystemComponent* const Placing = PlacesAGadget()
+			? Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo())
+			: nullptr;
+		const bool bPlacedDuringAnother = Placing && Placing->AnotherSkillIsInUse(Handle);
+		if (Shape() != ECataclysmSkillShape::Movement && !bAuraToggle && !bPlacedDuringAnother)
 		{
 			// A PLAYER'S CLIP IS FITTED TO THIS SKILL'S RATE, asked with its own tags (attack speed's intervals,
 			// 2026-12-14), as `SecondsOfTheWholeSwing` below asks. A creature's is fitted as before.
@@ -1178,6 +1185,14 @@ bool UCataclysmSkillTemplate::SlowsWhileInUse() const
 	const ECataclysmSkillShape Kind = Shape();
 	if (IsAMovementSkill() || Kind == ECataclysmSkillShape::Aura || Kind == ECataclysmSkillShape::SelfBuff
 		|| Kind == ECataclysmSkillShape::Summon || Kind == ECataclysmSkillShape::Deployable)
+	{
+		return false;
+	}
+
+	// NOR A SKILL THAT PLACES OR LEAVES A TRAP, whatever its shape (the owner's approval of 2026-12-21: "skills that place or
+	// leave traps no longer slow you"). ONE RULE FOR ALL TRAPS: a trap made by an enchantment is placed without a use of
+	// its skill, so it never slowed, while Gut Wire, Impaler, Bolt Trap, Proximity Mine, Snare Line and Artillery Barrage did.
+	if (Params.bPlacesTrap || Params.LeavesATrap())
 	{
 		return false;
 	}

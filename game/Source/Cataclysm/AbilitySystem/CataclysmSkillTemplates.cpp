@@ -14066,10 +14066,12 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		Machine->bWidensSummonersSiphon = Params.bSiphonsAround;
 
 		// AND THE SABOTEUR'S FERVOUR FOR PLACING IT, "Placing a trap or a gadget generates Fervour". Slice C, 2026-11-24.
-		// A MACHINE THAT IS A TRAP earns the trap-placed rate and raises no event: `trap_placed` is the skill traps'
-		// event (`ACataclysmMinion::PlaceSkillTrap`), and a War trap never raised it, so raising it here would reach
-		// rows written for skill traps. EVERY OTHER MACHINE IS A GADGET (`ACataclysmMinion::IsGadget`): it raises the new
-		// `gadget_placed`, with its tags and itself, as `PlaceSkillGadget` does, and earns the gadget-placed rate.
+		// A MACHINE THAT IS A TRAP earns the trap-placed rate and raises `trap_placed` since 2026-12-21, with its tags and
+		// itself, as `ACataclysmMinion::TellOfATrapPlaced` raises it: "A trap you placed is any trap that a skill of yours puts
+		// down, whatever the skill" (the page the owner approved), so Trapsmith's movement speed answers a spike trap, and so
+		// does the enchantment "Placing a trap generates a burst of evasion". Until then a War trap raised none.
+		// EVERY OTHER MACHINE IS A GADGET (`ACataclysmMinion::IsGadget`): it raises `gadget_placed`, with its tags and
+		// itself, as `PlaceSkillGadget` does, and earns the gadget-placed rate.
 		if (UCataclysmAbilitySystemComponent* Theirs =
 				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)))
 		{
@@ -14080,6 +14082,8 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 				// as a skill trap's placing takes both. The Saboteur tree edit, 2026-12-21.
 				Machine->MadeRoomMorePercent = FMath::Max(Room.MorePercent, TrapsOfThisSetMorePercent);
 				Theirs->NoteTrapsMaximumFervourCouldHold(Reserve);
+				Theirs->ActOnEvent(FName(TEXT("trap_placed")), &MachineTags,
+								   /*EventAmount=*/0.0f, /*bLanded=*/true, Machine);
 				FCataclysmWarFervour::GainOnTrapPlaced(Theirs, MachineTags);
 				// AND ARMED AS IT IS PLACED, for `trap_armed`: a War trap has no arming step (Baited, V4a, ruled
 				// 2026-11-25).
@@ -14096,9 +14100,7 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 			}
 
 			// AND `device_placed` FOR EITHER, a War trap included, a judgement: Razor Instincts says "after placing a trap
-			// or gadget", and `device_placed` is new, so no row written for skill traps alone can reach a War trap
-			// through it, which is the reason a War trap raises no `trap_placed`. The Saboteur's device conditions,
-			// 2026-11-25.
+			// or gadget". The Saboteur's device conditions, 2026-11-25.
 			Theirs->ActOnEvent(FName(TEXT("device_placed")), &MachineTags,
 							   /*EventAmount=*/0.0f, /*bLanded=*/true, Machine);
 		}

@@ -4043,8 +4043,7 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// A PRESS SAVED WHILE ANOTHER SKILL WAS IN USE IS FORGOTTEN, and so is the swing in use: a death ends the use, and
 	// the press must not fire on the far side of it (the coordinating session, J2, 2026-12-12).
 	ForgetTheSavedPress();
-	SwingInUse = FGameplayAbilitySpecHandle();
-	SwingInUseUntilSeconds = -1.0f;
+	SwingsInUse.Reset();
 
 	// THE RUNNING SELF BUFFS FIRST, AND ENDED RATHER THAN STRIPPED. Their own
 	// `EndAbility` takes the bonus back and stops their repeating timers.
@@ -5291,8 +5290,15 @@ void UCataclysmAbilitySystemComponent::NoteSkillUseBegan(const FGameplayAbilityS
 	const UWorld* World = GetWorld();
 	if (SwingSeconds > 0.0f && World)
 	{
-		SwingInUse = Handle;
-		SwingInUseUntilSeconds = World->GetTimeSeconds() + SwingSeconds;
+		const float Now = World->GetTimeSeconds();
+		for (auto Swing = SwingsInUse.CreateIterator(); Swing; ++Swing)
+		{
+			if (Swing.Value() <= Now)
+			{
+				Swing.RemoveCurrent();
+			}
+		}
+		SwingsInUse.Add(Handle, Now + SwingSeconds);
 	}
 	if (bWholeRunBlocks)
 	{
@@ -5307,14 +5313,29 @@ void UCataclysmAbilitySystemComponent::NoteSkillUseEnded(const FGameplayAbilityS
 
 bool UCataclysmAbilitySystemComponent::ASkillInUseBlocks(const FGameplayAbilitySpecHandle Pressing) const
 {
-	// A SWING OF ANOTHER SKILL WHOSE TIME HAS NOT PASSED, by the world's clock. OR OF THIS SKILL, WHEN IT HAS NO
-	// COOLDOWN to keep its next use waiting (a Heavy since 2026-12-16): without this a held key started it again in the
-	// frame after its blow landed, partway through its own swing.
+	// ITS OWN SWING, WHEN IT HAS NO COOLDOWN to keep its next use waiting (a Heavy since 2026-12-16): without this a held
+	// key started it again in the frame after its blow landed, partway through its own swing.
 	const UWorld* World = GetWorld();
-	if (World && SwingInUse.IsValid() && World->GetTimeSeconds() < SwingInUseUntilSeconds
-		&& (SwingInUse != Pressing || WaitsOutItsOwnSwing(Pressing)))
+	const float* const ItsOwnEnds = SwingsInUse.Find(Pressing);
+	if (World && ItsOwnEnds && World->GetTimeSeconds() < *ItsOwnEnds && WaitsOutItsOwnSwing(Pressing))
 	{
 		return true;
+	}
+
+	// OR ANOTHER SKILL IN USE, for every skill but one that places a gadget in the hands of a Field Engineer.
+	return AnotherSkillIsInUse(Pressing) && !MayBeginBesideAnother(Pressing);
+}
+
+bool UCataclysmAbilitySystemComponent::AnotherSkillIsInUse(const FGameplayAbilitySpecHandle Than) const
+{
+	// A SWING OF ANOTHER SKILL WHOSE TIME HAS NOT PASSED, by the world's clock.
+	const UWorld* World = GetWorld();
+	for (const TPair<FGameplayAbilitySpecHandle, float>& Swing : SwingsInUse)
+	{
+		if (World && Swing.Key != Than && World->GetTimeSeconds() < Swing.Value)
+		{
+			return true;
+		}
 	}
 
 	// OR ANOTHER SKILL WHOSE WHOLE RUN BLOCKS, STILL RUNNING. Asked of the spec, so a run whose ability ended without
@@ -5322,12 +5343,24 @@ bool UCataclysmAbilitySystemComponent::ASkillInUseBlocks(const FGameplayAbilityS
 	for (const FGameplayAbilitySpecHandle& Running : WholeRunsInUse)
 	{
 		const FGameplayAbilitySpec* Spec = FindAbilitySpecFromHandle(Running);
-		if (Running != Pressing && Spec && Spec->IsActive())
+		if (Running != Than && Spec && Spec->IsActive())
 		{
 			return true;
 		}
 	}
 	return false;
+}
+
+const TCHAR* UCataclysmAbilitySystemComponent::GadgetSkillsNeverWaitStat = TEXT("gadget_skills_never_wait");
+
+bool UCataclysmAbilitySystemComponent::MayBeginBesideAnother(const FGameplayAbilitySpecHandle Pressing) const
+{
+	const FGameplayAbilitySpec* Spec = FindAbilitySpecFromHandle(Pressing);
+	const UCataclysmSkillTemplate* Skill = Spec
+		? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance() ? Spec->GetPrimaryInstance() : Spec->Ability.Get())
+		: nullptr;
+	return Skill && Skill->PlacesAGadget()
+		&& StatForSkill(FName(GadgetSkillsNeverWaitStat), Skill->SkillTags, 0.0f) > 0.0f;
 }
 
 const TCHAR* UCataclysmAbilitySystemComponent::MovementSkillUsesItselfStat =
@@ -5428,9 +5461,12 @@ bool UCataclysmAbilitySystemComponent::WaitsOutItsOwnSwing(const FGameplayAbilit
 void UCataclysmAbilitySystemComponent::CancelTheSwingInUse()
 {
 	const UWorld* World = GetWorld();
-	bool bCutASwingShort = World && SwingInUse.IsValid() && World->GetTimeSeconds() < SwingInUseUntilSeconds;
-	SwingInUse = FGameplayAbilitySpecHandle();
-	SwingInUseUntilSeconds = -1.0f;
+	bool bCutASwingShort = false;
+	for (const TPair<FGameplayAbilitySpecHandle, float>& Swing : SwingsInUse)
+	{
+		bCutASwingShort = bCutASwingShort || (World && World->GetTimeSeconds() < Swing.Value);
+	}
+	SwingsInUse.Reset();
 
 	// EVERY SKILL WHOSE BLOW STILL WAITS FOR ITS SWING IS CANCELLED, and a cancelled end clears the blow's timer
 	// (`UCataclysmSkillTemplate::EndAbility`), so the blow never lands. Collected first: cancelling an ability may

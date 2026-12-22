@@ -13,7 +13,8 @@ WHAT IS CHECKED:
 
   1. a key's press tries the saved press first, once nothing keeps it waiting and its own charge delay is over, and
      saves a press another skill keeps waiting instead of trying it;
-  2. the two exceptions are a movement skill and an aura, and nothing else;
+  2. the two exceptions are a movement skill and an aura, and nothing else, but for the third that a passive node gives:
+     a skill that places a gadget, for a player holding Field Engineer's fourth point (2026-12-21);
   3. a use records itself only for the player's presses: a movement press cancels the swing, an aura records nothing,
      and every other press records its whole swing;
   4. a use whose whole run blocks stops blocking when its ability ends;
@@ -84,6 +85,21 @@ def test_a_keys_press_tries_the_saved_press_first_and_saves_one_that_must_wait()
 def test_the_two_exceptions_are_a_movement_skill_and_an_aura():
     never = body(code(TEMPLATE_CPP), "bool UCataclysmSkillTemplate::NeverWaitsForAnotherSkill(", "the template")
     assert never == "{ return IsAMovementSkill() || Shape() == ECataclysmSkillShape::Aura; }", never
+
+
+def test_a_skill_that_places_a_gadget_begins_beside_another_only_for_a_holder_of_the_row():
+    """The owner's approval of 2026-12-21 (the Saboteur's changes, line 22): "You can use a skill that places a gadget while
+    you are using another skill". ITS OWN SWING IS ASKED FIRST, whoever holds the row: without a cooldown a held key would
+    otherwise place a gadget on every frame."""
+    component = code(COMPONENT_CPP)
+    blocks = body(component, "bool UCataclysmAbilitySystemComponent::ASkillInUseBlocks(", "the component")
+    own = blocks.find("WaitsOutItsOwnSwing(Pressing)) { return true; }")
+    other = blocks.find("return AnotherSkillIsInUse(Pressing) && !MayBeginBesideAnother(Pressing);")
+    assert -1 < own < other, "a skill's own swing must be asked before another skill's, and the row only about another's"
+    may = body(component, "bool UCataclysmAbilitySystemComponent::MayBeginBesideAnother(", "the component")
+    assert ("return Skill && Skill->PlacesAGadget() && "
+            "StatForSkill(FName(GadgetSkillsNeverWaitStat), Skill->SkillTags, 0.0f) > 0.0f;" in may), (
+        "only a skill that places a gadget, and only with the row, may begin beside another")
 
 
 def test_a_use_records_itself_for_the_players_presses_only():

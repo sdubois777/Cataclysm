@@ -2293,6 +2293,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// edit, 2026-12-21).
 		TEXT("gadgets_evade_with_your_evasion"),
 		TEXT("strike_with_gadgets_percent"),
+		// AND COMBAT ENGINEER'S FLAG, read there as well, and FIELD ENGINEER'S, read by
+		// UCataclysmAbilitySystemComponent::MayBeginBesideAnother as a gadget skill's key is pressed.
+		TEXT("gadget_shots_pass_through_walls"),
+		TEXT("gadget_skills_never_wait"),
 		TEXT("trap_copy_on_place_chance"),
 		TEXT("trap_reuse_fervour_cost"),
 		TEXT("trap_reuse_fervour_cost_less"),
