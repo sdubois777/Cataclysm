@@ -5043,8 +5043,7 @@ bool UCataclysmSkillEffects::RefusesToBeMoved(const AActor* Instigator, const AA
 	const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Target);
 	return (Fixed && Fixed->NothingMovesIt())
 		|| CrowdControlRefusedByHealthCeiling(Instigator, Target)
-		|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Displacement"))
-		|| ShoveAfterCrowdControlResistance(Target, 1.0f) <= 0.0f;
+		|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Displacement"));
 }
 
 bool UCataclysmSkillEffects::ApplyKnockback(AActor* Instigator, AActor* Target,

@@ -3742,8 +3742,8 @@ public:
 
 	/**
 	 * Whether `Target` would refuse any pull or push by `Instigator`: a creature nothing can move, one above the health
-	 * ceiling a drawback of the instigator's sets, one immune to displacement, and one whose crowd control resistance
-	 * leaves no distance. IT ONLY ASKS. A pull that is really made tells an immune target that it refused one.
+	 * ceiling a drawback of the instigator's sets, and one immune to displacement, which 100 or more crowd control
+	 * resistance makes it. IT ONLY ASKS. A pull that is really made tells an immune target that it refused one.
 	 */
 	static bool RefusesToBeMoved(const AActor* Instigator, const AActor* Target);
 

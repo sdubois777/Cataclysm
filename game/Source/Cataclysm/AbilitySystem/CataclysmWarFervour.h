@@ -140,6 +140,9 @@ public:
 	 * decay asks it after its cheap refusals. Added by the Death skills merge (obligation 10), as agreed with the
 	 * coordinating session on 2026-11-24.
 	 *
+	 * WHAT IT TAKES IS NOTED (`UCataclysmAbilitySystemComponent::NoteFervourDecayed`), as every other decay's is, since
+	 * 2026-12-21: Unquiet Souls and Grave Patience count "every 5 Fervour you lose to decay".
+	 *
 	 * @return the change to the pool, nought or below
 	 */
 	static float OutOfCombatDecayStep(ACataclysmCharacterBase* Character, float SecondsInStep);

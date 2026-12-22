@@ -5057,6 +5057,11 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	{
 		UCataclysmSkillEffects::ApplyPull(Self, Target, TooFarCm);
 	}
+	else if (PullToWithinCm > 0.0f)
+	{
+		// IT COUNTS AS MOVED FOR THE SINGULARITY'S TREE, as an enemy that stands at the end of any other pull does.
+		UCataclysmSkillEffects::NoteEnemyAlreadyThere(Self, Target);
+	}
 
 	// AND SO IS A STUN. Issue #1195: four rows state a `StunSeconds` and
 	// nothing read it, so no player skill in the game stunned anything.

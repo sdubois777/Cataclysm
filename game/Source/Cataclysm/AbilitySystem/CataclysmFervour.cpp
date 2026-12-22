@@ -822,7 +822,7 @@ float UCataclysmFervour::DecayStep(ACataclysmCharacterBase* Character,
 	const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("decay"), /*bPerSecond=*/true);
 	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
 	const float Moved = Cataclysm->GetNumericAttribute(Pool) - Before;
-	// AND WHAT IT TOOK, KEPT FOR RECLAIMED (the Death trees' slice C4b2, as ruled: both decays count).
+	// AND WHAT IT TOOK, for Unquiet Souls and Grave Patience (issue #2951): every decay counts.
 	Cataclysm->NoteFervourDecayed(-Moved);
 	return Moved;
 }
@@ -1944,7 +1944,7 @@ float UCataclysmFervour::KillDecayStep(UAbilitySystemComponent* AbilitySystem, f
 	const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("decay after a kill"), /*bPerSecond=*/true);
 	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
 	const float Moved = Cataclysm->GetNumericAttribute(Pool) - Before;
-	// AND WHAT IT TOOK, KEPT FOR RECLAIMED (the Death trees' slice C4b2, as ruled: both decays count).
+	// AND WHAT IT TOOK, for Unquiet Souls and Grave Patience (issue #2951): every decay counts.
 	Cataclysm->NoteFervourDecayed(-Moved);
 	return Moved;
 }
@@ -2006,7 +2006,7 @@ float UCataclysmFervour::MoveDecayStep(UAbilitySystemComponent* AbilitySystem, f
 	// HELD FOR THE GRACE AFTER THE LAST MOVE OF AN ENEMY OR HIT ON A BOSS, with Afterglow's and Stoked's seconds added.
 	const float Since = Cataclysm->SecondsSinceMoveDecayRestarted();
 	const float Grace = Cataclysm->StatForSkill(FName(MoveDecayGraceSecondsStat), FGameplayTagContainer(), 0.0f)
-		+ FMath::Max(0.0f, Cataclysm->StatForSkill(FName(DecayGraceSecondsStat), FGameplayTagContainer(), 0.0f));
+		+ DecayStartsLaterBySeconds(Cataclysm);
 	if (Since >= 0.0f && Since < Grace)
 	{
 		return 0.0f;
@@ -2023,6 +2023,12 @@ float UCataclysmFervour::MoveDecayStep(UAbilitySystemComponent* AbilitySystem, f
 		Cataclysm->StatForSkill(FName(DecayFloorPercentStat), FGameplayTagContainer(), 0.0f), 0.0f, 100.0f);
 	const float Floor = Resource->MaximumClassResourceAsked() * FloorPercent / 100.0f;
 	if (Before <= Floor)
+	{
+		return 0.0f;
+	}
+
+	// NOR WHILE NOWHERE TO RUN HOLDS AN ENEMY NEAR, asked last because it may search for bodies.
+	if (NowhereToRunHoldsAnEnemyNear(Cast<ACataclysmCharacterBase>(Cataclysm->GetAvatarActor())))
 	{
 		return 0.0f;
 	}

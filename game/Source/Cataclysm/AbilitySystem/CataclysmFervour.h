@@ -196,12 +196,13 @@ public:
 	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute` lists it. Path of
 	 * Exile's "Inherent Rage Loss starts 2 seconds later" is the shipped shape.
 	 *
-	 * READ BY ALL THREE DECAYS, through `DecayStartsLaterBySeconds`: the
+	 * READ BY ALL FOUR DECAYS, through `DecayStartsLaterBySeconds`: the
 	 * Ravager's out of contact (`DecayStep`), the Death classes' after a kill
-	 * (`NoteOwnKill`, which sets how long that one is held) and the War classes'
-	 * out of combat (`FCataclysmWarFervour::OutOfCombatDecayStep`). Until the
-	 * owner's Ravager tree edit of 2026-12-21 only the first read it, though the
-	 * sentence says "your Fervour".
+	 * (`NoteOwnKill`, which sets how long that one is held), the War classes'
+	 * out of combat (`FCataclysmWarFervour::OutOfCombatDecayStep`) and the
+	 * Singularity's after a move (`MoveDecayStep`), whose Afterglow is the same
+	 * sentence and the same row. Until the owner's Ravager tree edit of
+	 * 2026-12-21 only the first read it, though the sentence says "your Fervour".
 	 */
 	static const TCHAR* DecayGraceSecondsStat;
 
@@ -213,7 +214,7 @@ public:
 	 * is held this way": every hostile within `UCataclysmDebuffs::NowhereToRunMetresStat` is held. False, with no search
 	 * of the world, for every character without the option.
 	 *
-	 * ASKED BY THE DEATH AND WAR CLASSES' DECAYS, since the owner's Ravager tree edit of 2026-12-21. The Ravager's own
+	 * ASKED BY THE DEATH CLASSES', THE WAR CLASSES' AND THE SINGULARITY'S DECAYS, since 2026-12-21. The Ravager's own
 	 * `DecayStep` searches for bodies anyway, so it widens that search instead. NO CLOCK IS TOUCHED HERE: once the enemy
 	 * is gone, each decay goes on from its own last kill or last blow, and only the Ravager's counts from lost contact.
 	 */
@@ -748,9 +749,9 @@ public:
 	 *
 	 * NOT THE RAVAGER'S `DecayPerSecondStat`. That one decays once nothing is in reach, and a Soul Collector holding it
 	 * would be drained by `DecayStep` whenever it stood alone for three seconds as well as by this. Two rules, two
-	 * stats, and a multiclassed character holding both loses Fervour to each when each says so. WHAT STOPS OR DELAYS
-	 * "YOUR FERVOUR" REACHES BOTH, and the War classes' decay too, since the owner's Ravager tree edit of 2026-12-21: No
-	 * Ground Given holds a row for each of the three stats, and all three ask Nowhere to Run and Stoked.
+	 * stats, and a multiclassed character holding both loses Fervour to each when each says so. WHAT STOPS, SLOWS OR
+	 * DELAYS "YOUR FERVOUR" REACHES BOTH, and the War classes' and the Singularity's decays too, since 2026-12-21: No
+	 * Ground Given holds a row for each of the four stats, and all four ask Nowhere to Run and Stoked.
 	 */
 	static const TCHAR* KillDecayPerSecondStat;
 
@@ -1111,7 +1112,7 @@ public:
 	 * out, and answer what left. The Singularity's "Fervour decays at 5 per second after 4 seconds without either"
 	 * (2026-12-21). ITS OWN FUNCTION BESIDE `KillDecayStep`, for the reason `KillDecayPerSecondStat` gives, and what that
 	 * one asks before it takes anything this asks too: a creature holding a player build, a running buff that holds
-	 * Fervour, and the floor.
+	 * Fervour, the floor, and Nowhere to Run.
 	 *
 	 * A CHARACTER THAT HAS DONE NEITHER YET IS NOT HELD, as one that has never killed is not.
 	 *

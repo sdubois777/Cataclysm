@@ -50,6 +50,8 @@ LEAVES_ONE_ALREADY_THERE = {
     "ACataclysmMinion::PullEnemiesToThisSkillTrap": "Gap <= SkillTrapPullsToCm + ReachAllowanceCm",
     # AN ENEMY'S OWN PULL, which is the player's when the Wraith follows one who holds the Ritualist's Conduit.
     "ACataclysmWraithCharacter::UseEnemyAbility": "Gap > SoulGrabLeavesAtCm",
+    # THE RAVAGER'S OVERREACH, whose gap is measured before the test.
+    "UCataclysmSkillTemplate::LayTheLandedBlowsHolds": "TooFarCm > 1.0f",
 }
 
 #: A member function's definition, which this project writes from the first column.
@@ -117,9 +119,10 @@ def test_a_pull_that_leaves_an_enemy_near_enough_notes_it(bodies):
 
 
 def test_no_other_pull_measures_the_gap_and_skips(bodies):
-    """A caller that shortens a pull to a gap less a constant is one that may skip somebody. Each is named above."""
+    """A caller that shortens a pull to a gap less a constant, or to how much too far off the enemy stands, is one that may
+    skip somebody. Each is named above."""
     callers = {name for name, body in bodies.items()
-               if re.search(r"\bApplyPull(?:From)?\([^;]*\b\w*Gap\w*\s*-", body)}
+               if re.search(r"\bApplyPull(?:From)?\([^;]*\b(?:\w*Gap\w*\s*-|TooFar\w*\s*\))", body)}
     assert callers == set(LEAVES_ONE_ALREADY_THERE) - {"UCataclysmSkillEffects::ApplyPullFrom"}, sorted(callers)
 
 

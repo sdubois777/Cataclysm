@@ -1251,7 +1251,7 @@ public:
 	/**
 	 * The event raised once for each `FervourDecayedPerEvent` Fervour a decay takes: the Soul Collector's Unquiet Souls,
 	 * "Every 5 Fervour you lose to decay strikes ...", and Grave Patience, "Every 5 Fervour you lose to decay restores
-	 * ..." (issue #2951, the keystone rework of 2026-11-27). Raised by `NoteFervourDecayed`, which both decays call, with
+	 * ..." (issue #2951, the keystone rework of 2026-11-27). Raised by `NoteFervourDecayed`, which each decay calls, with
 	 * no tags, no character and the 5 as its amount. `tools/generate_datatables.py` holds the same name.
 	 */
 	static const TCHAR* FervourDecayedEvent;
@@ -5949,7 +5949,8 @@ public:
 	bool IsPayingForAKill() const { return KillPaymentsOpen > 0; }
 
 	/**
-	 * Note Fervour a decay just took: the Death decay after a kill and the Ravager's decay out of contact both call this.
+	 * Note Fervour a decay just took. Each class's decay calls this: the Ravager's out of contact, the Death classes'
+	 * after a kill, the Singularity's after a move and, since 2026-12-21, the War classes' out of combat.
 	 * It raises `FervourDecayedEvent` once for each whole `FervourDecayedPerEvent` taken, counting across steps, so a
 	 * decay of 1.25 a step raises it on every fourth (issue #2951). Nothing for an amount of nought or less.
 	 */

@@ -8,8 +8,9 @@ classes. Nothing failed, because each check on the rows reads one row at a time.
 
 WHAT IS HELD, on the generated tables. An enchantment that names one rate names every one, once, with one kind and one
 value. So does a node whose sentence speaks of decay in general; the sentences that do not are listed with why
-(`NOT_GENERAL`). The script's list of rates is every rate the passive trees give a class, so a fifth kind of decay fails
-here until every such sentence has it. The enchantment's removal holds out of combat and not in a fight. And the
+(`NOT_GENERAL`). A general sentence that no row says is asked by the code, by each kind's own step (`STEPS`). The script's
+list of rates is every rate the passive trees give a class, so a fifth kind of decay fails here until every such sentence
+has it. The enchantment's removal holds out of combat and not in a fight. And the
 repository's workbook holds the rows. The Unreal tests `Cataclysm.Enchantments.TheFervourDecayRowDoublesTheDecayANodeSupplies`
 and `TheNoFervourDecayRowsRemoveEveryDecayOutOfCombatAndNoneInAFight` read the enchantments' worn.
 """
@@ -24,8 +25,10 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DATA = REPO_ROOT / "game" / "Data"
 sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import apply_fervour_decay_rows_2026_12_21 as script  # noqa: E402
+from test_every_move_of_an_enemy_is_noted import functions  # noqa: E402
 
 NO_DECAY, TWICE = (each.key for each in script.ENCHANTMENTS)
 
@@ -39,8 +42,6 @@ STARTS_EVERY_DECAY_LATER = "fervour_decay_grace_seconds"
 #: THE NODES AND OPTIONS WHOSE SENTENCE ABOUT DECAY IS NOT HELD TO THE RULE, each with why. Everything else is.
 ITS_OWN_KIND = "it gives, or names, the decay of its own class"
 BY_CODE = "it has no row: the game's code asks it for every kind"
-#: `UCataclysmAbilitySystemComponent::NoteFervourDecayed`, which `FCataclysmWarFervour::OutOfCombatDecayStep` does not call.
-ALL_BUT_THE_WAR_CLASSES = "it has no row: the game's code counts every kind but the Bulwark's and the Berserker's"
 NOT_GENERAL = {
     ("Berserker_trunk_000", 0): ITS_OWN_KIND,
     ("Bulwark_basic_trunk_000", 0): ITS_OWN_KIND,
@@ -54,8 +55,23 @@ NOT_GENERAL = {
     ("Shadow_keystone_spine_001", 0): ITS_OWN_KIND,
     ("Singularity_basic_spine_000", 0): ITS_OWN_KIND,
     ("SoulCollector_basic_spine_000", 0): ITS_OWN_KIND,
-    ("SoulCollector_basic_spine_004", 0): ALL_BUT_THE_WAR_CLASSES,
-    ("SoulCollector_keystone_spine_002", 0): ALL_BUT_THE_WAR_CLASSES,
+    ("SoulCollector_basic_spine_004", 0): BY_CODE,
+    ("SoulCollector_keystone_spine_002", 0): BY_CODE,
+}
+
+#: THE FUNCTIONS THAT RUN EACH KIND OF DECAY. The one after a kill is told how long it waits when the kill is noted.
+STEPS = {
+    "fervour_decay_per_second": ("UCataclysmFervour::DecayStep",),
+    "fervour_decay_out_of_combat_per_second": ("FCataclysmWarFervour::OutOfCombatDecayStep",),
+    "fervour_kill_decay_per_second": ("UCataclysmFervour::KillDecayStep", "UCataclysmFervour::NoteOwnKill"),
+    "fervour_move_decay_per_second": ("UCataclysmFervour::MoveDecayStep",),
+}
+#: WHAT EACH OF THEM ASKS FOR ITSELF, and the general sentences that rest on it.
+ASKED_BY_EVERY_KIND = {
+    "DecayStartsLaterBySeconds(": "Stoked and Afterglow",
+    "NowhereToRun": "Nowhere to Run",
+    "NoteFervourDecayed(-": "Unquiet Souls and Grave Patience",
+    "ARunningBuffHoldsFervour(": "Cold Blood, the Sword's skill",
 }
 
 
@@ -135,6 +151,23 @@ def test_that_check_names_a_node_missing_one_kind_or_stating_it_differently():
     assert _nodes_short_of_a_rate([row for row in effects if row is not last]) == named
     assert _nodes_short_of_a_rate([{**row, "ValuePerPoint": "-0.1"} if row is last else row for row in effects]) == named
     assert _nodes_short_of_a_rate([row for row in effects if row not in battle_cry]) == named
+
+
+def _kinds_that_do_not_ask(bodies: dict[str, str]) -> list[tuple[str, str]]:
+    """Each kind of decay whose functions do not ask what a general sentence rests on, with that sentence."""
+    return [(rate, whose) for rate, names in STEPS.items() for asked, whose in ASKED_BY_EVERY_KIND.items()
+            if not any(asked in bodies[name] for name in names)]
+
+
+def test_every_kind_of_decay_asks_what_the_general_sentences_with_no_row_rest_on():
+    bodies = functions()
+    assert set(STEPS) == set(script.DECAY_RATES)
+    assert _kinds_that_do_not_ask(bodies) == []
+    # THE CONTROL: the War classes' step without its count, which it lacked until 2026-12-21.
+    step = "FCataclysmWarFervour::OutOfCombatDecayStep"
+    silent = {**bodies, step: bodies[step].replace("NoteFervourDecayed(", "")}
+    assert _kinds_that_do_not_ask(silent) == [
+        ("fervour_decay_out_of_combat_per_second", "Unquiet Souls and Grave Patience")]
 
 
 def test_the_rates_are_every_one_the_passive_trees_give_a_class():

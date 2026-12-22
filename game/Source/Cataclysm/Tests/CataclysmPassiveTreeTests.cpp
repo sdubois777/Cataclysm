@@ -14327,13 +14327,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoGroundGivenWidensTheRadiusTest,
  * node's 5 a second to nothing whatever else reaches it; the enchantment of the
  * same sentence is the precedent.
  *
- * THREE ROWS SINCE THE OWNER'S RAVAGER TREE EDIT OF 2026-12-21, one for each rate
- * at which Fervour decays, because a character of another class may take this
- * node: the Ravager's, named above, `fervour_kill_decay_per_second` (the Shadow's
- * and the Death classes') and `fervour_decay_out_of_combat_per_second` (the
- * Bulwark's and the Berserker's). This test measures the Ravager's.
+ * FOUR ROWS SINCE 2026-12-21, one for each rate at which Fervour decays, because
+ * a character of another class may take this node: the Ravager's, named above,
+ * `fervour_kill_decay_per_second` (the Shadow's and the Soul Collector's),
+ * `fervour_decay_out_of_combat_per_second` (the Bulwark's and the Berserker's) and
+ * `fervour_move_decay_per_second` (the Singularity's). This test measures the
+ * Ravager's.
  * `Cataclysm.RavagerTreeEdit.NoGroundGivenAndNowhereToRunStopTheDecayOfEveryClass`
- * measures all three.
+ * measures the first three, and
+ * `Cataclysm.SingularityTree.WhatStopsSlowsOrDelaysFervourDecayReachesTheSingularitysToo`
+ * the fourth.
  *
  * NO ENEMY AND A LONG TIME, the starting node's worst case: without the
  * keystone the bar drains once the grace lapses, with it nothing drains.
@@ -14360,7 +14363,7 @@ bool FCataclysmNoGroundGivenWidensTheRadiusTest::RunTest(const FString&)
 
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, FName(NoGroundGiven));
-	if (!TestEqual(TEXT("No Ground Given carries three rows"), Effects.Num(), 3))
+	if (!TestEqual(TEXT("No Ground Given carries four rows"), Effects.Num(), 4))
 	{
 		return false;
 	}
@@ -14374,8 +14377,10 @@ bool FCataclysmNoGroundGivenWidensTheRadiusTest::RunTest(const FString&)
 	TestTrue(TEXT("one is on the Ravager's decay rate"), Removed.Contains(FString(UCataclysmFervour::DecayPerSecondStat)));
 	TestTrue(TEXT("one is on the decay rate after a kill"),
 			 Removed.Contains(FString(UCataclysmFervour::KillDecayPerSecondStat)));
-	TestTrue(TEXT("and one is on the decay rate out of combat"),
+	TestTrue(TEXT("one is on the decay rate out of combat"),
 			 Removed.Contains(FString(FCataclysmWarFervour::OutOfCombatDecayPerSecondStat)));
+	TestTrue(TEXT("and one is on the decay rate after a move"),
+			 Removed.Contains(FString(UCataclysmFervour::MoveDecayPerSecondStat)));
 
 	// WITHOUT THE KEYSTONE: nobody near, so the bar drains once the grace lapses.
 	Hold(Player, {{FName(StartingNode), 1}});

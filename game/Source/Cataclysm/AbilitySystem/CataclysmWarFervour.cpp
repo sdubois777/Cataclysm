@@ -588,7 +588,11 @@ float FCataclysmWarFervour::OutOfCombatDecayStep(ACataclysmCharacterBase* Charac
 
 	const FCataclysmFervourSource FervourLogSource(Cataclysm, TEXT("out of combat decay"), /*bPerSecond=*/true);
 	Cataclysm->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Change);
-	return Cataclysm->GetNumericAttribute(Pool) - Before;
+	const float Moved = Cataclysm->GetNumericAttribute(Pool) - Before;
+	// AND WHAT IT TOOK, as every other decay notes it, since 2026-12-21: Unquiet Souls and Grave Patience count "every 5
+	// Fervour you lose to decay", whichever class's decay takes it.
+	Cataclysm->NoteFervourDecayed(-Moved);
+	return Moved;
 }
 
 float FCataclysmWarFervour::SkullSplitterOnCriticalStrike(UAbilitySystemComponent* AbilitySystem, const AActor* Target,
