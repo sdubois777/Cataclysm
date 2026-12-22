@@ -16,6 +16,7 @@
 #include "Dungeon/CataclysmSoulEmber.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEventHorizon.h"
 #include "Character/CataclysmOneOnOneArena.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
@@ -135,6 +136,9 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 		Destroyed += FloorContentsDestroyEvery<ACataclysmEnemyCharacter>(World);
 	}
 	Destroyed += FloorContentsDestroyEvery<ACataclysmDroppedItem>(World);
+	// AND THE HOLE THAT WAS DRAWING THEM IN, the enemy modifier Event Horizon's, in every branch: it is not saved, and it
+	// stands where nothing died on the new floor. 2026-12-22.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmEventHorizon>(World);
 	// AND EVERY SOUL, WHICH LASTS THE FLOOR AND NO LONGER: Reaper's Embrace's six-piece, ruled 2026-10-17 (#8) and
 	// 2026-10-18 (R7). Beside the drops, the other thing lying on a floor to be picked up, and in both branches: a Soul
 	// follows nobody down the stairs.

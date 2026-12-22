@@ -7,6 +7,7 @@
 #include "AbilitySystemInterface.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "GenericTeamAgentInterface.h"
+#include "Character/CataclysmVoidModifiers.h"
 #include "CataclysmCharacterBase.generated.h"
 
 class FCataclysmTimerSpread;
@@ -347,6 +348,9 @@ public:
 	float FuneralPyreLastAt = -1.0f;
 	bool bUndyingWillSpent = false;
 	bool bRoseThroughUndyingWill = false;
+
+	/** What the Void's enemy modifiers are doing to this character, a player or a creature. 2026-12-22. NOT SAVED. */
+	FCataclysmVoidEffectsOnACharacter VoidEffectsOnIt;
 
 	/**
 	 * How far it actually notices a target, once its floor's multiplier is

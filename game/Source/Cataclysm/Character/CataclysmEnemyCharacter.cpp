@@ -2725,7 +2725,9 @@ void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller, bool
 		const float ScaledHealth = StartingMaxHealth * HealthScale
 			* UCataclysmEnemyModifiers::MaxHealthMultiplier(ModifierRows)
 			* CommanderHealthMultiplier
-			+ OneOnOneAddedMaxHealth;
+			+ OneOnOneAddedMaxHealth
+			// AND WHAT THE SECOND HALF OF A SPLIT CREATURE NEEDS TO HOLD ITS SHARE, for the same reason. 2026-12-22.
+			+ VoidModifierState.AddedMaxHealth;
 
 		// MAXIMUM FIRST, THEN CURRENT, and the order is not incidental. The vital
 		// attribute set clamps health to the maximum in PreAttributeChange, so
@@ -3204,6 +3206,8 @@ void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (EndPlayReason == EEndPlayReason::Destroyed)
 	{
 		UCataclysmEnemyModifiers::EndOneOnOne(this);
+		// AND SO DOES WHAT THE VOID'S MODIFIERS PUT DOWN: a field, a rift, a corrupted patch. 2026-12-22.
+		FCataclysmVoidModifiers::EndWhatItPutDown(this);
 	}
 	Super::EndPlay(EndPlayReason);
 }

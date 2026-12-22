@@ -157,11 +157,11 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * a gadget or a creature it lands on is not saved. The owner's ruling of 2026-12-21 for Thorns of Glass: "thorns of
 	 * glass is still ridiculous. I think we just need to make it so it can't kill you."
 	 *
-	 * SET IN ONE PLACE: `UCataclysmRetaliation::StrikeBack`. The effect is stamped with
-	 * `UCataclysmSkillEffects::CannotKillThePlayerDataName`, and `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`
+	 * SET IN TWO PLACES: `UCataclysmRetaliation::StrikeBack`, and an echo of Echoes of the Void (`FCataclysmVoidModifiers`,
+	 * 2026-12-22). The effect is stamped with `UCataclysmSkillEffects::CannotKillThePlayerDataName`, and `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`
 	 * reads it as the first of its saves from a lethal blow, so a save that costs something (a cooldown, the Fervour
 	 * pool, the Demon King's reprieve) is never spent on a blow that could not have killed. A hit only: a damage over
-	 * time tick is not saved by it, which is why `StrikeBack` also carries no ailment chance. AND THE WHOLE BLOW LANDS AT
+	 * time tick is not saved by it, which is why both also carry no ailment chance. AND THE WHOLE BLOW LANDS AT
 	 * ONCE on the player: no share of it is delayed (`UCataclysmDelayedDamage`) and none becomes Bleeding
 	 * (`UCataclysmDamageConversion`), because either could kill afterwards. Ruled by the coordinating session that day.
 	 */

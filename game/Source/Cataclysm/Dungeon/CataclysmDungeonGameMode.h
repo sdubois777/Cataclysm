@@ -3957,6 +3957,13 @@ public:
 	ACataclysmEnemyCharacter* RaiseAVoidling(const FVector& Where);
 
 	/**
+	 * A Common of `Living`'s kind on the nearest cell beside it, on the floor's list: the second half of a creature that
+	 * the enemy modifier Voidlings splits. Beside it and not on its cell, because `Living` still stands there. Null for a
+	 * kind this dungeon does not place, and with no floor. 2026-12-22.
+	 */
+	ACataclysmEnemyCharacter* PlaceACommonBeside(const ACataclysmEnemyCharacter& Living);
+
+	/**
 	 * Every voidling that clings to the player taken off, as standing in light takes them. For a room whose light is not
 	 * one of this class's zones, such as a boss's. Answers how many came off, none when none clung. What they took from
 	 * the player's stats comes back on the next beat. `Why` is for the log: "a light".

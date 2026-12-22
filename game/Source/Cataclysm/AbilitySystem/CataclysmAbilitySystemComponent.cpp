@@ -15166,7 +15166,8 @@ bool UCataclysmAbilitySystemComponent::SkillTrapMayBePlacedNow(ECataclysmAbility
 		// basic attacks function during this period"), so neither is its trap. Ruled 2026-10-21 (L1).
 		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Ability);
 		const bool bLocked = Template && Slot != ECataclysmAbilitySlot::BasicAttack
-			&& StatForSkill(FName(UCataclysmSkillSlots::LockedStat), Template->SkillTags, 0.0f) > 0.0f;
+			&& (StatForSkill(FName(UCataclysmSkillSlots::LockedStat), Template->SkillTags, 0.0f) > 0.0f
+				|| FCataclysmVoidModifiers::OnlyTheBasicAttackFor(GetAvatarActor()));
 		// AND NOT INSIDE THE DELAY BETWEEN TWO USES OF A SKILL WITH CHARGES, which a key's press asks in
 		// `ProcessAbilityInput` (the owner, 2026-12-12) and this press never reaches; `ApplyCooldown` below notes it.
 		if (bLocked || SkillChargeDelaySecondsLeft(Slot) > 0.0f || !Ability->CheckCooldown(Handle, Info, nullptr)

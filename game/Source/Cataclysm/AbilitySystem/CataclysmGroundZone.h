@@ -6,6 +6,7 @@
 // For the Status.* tag a zone may lay on whatever stands in it. The Wand's
 // Foul Wake strips resistance from anything that walks into its ground.
 #include "GameplayTagContainer.h"
+#include "Character/CataclysmVoidModifiers.h"
 #include "GameFramework/Actor.h"
 #include "CataclysmGroundZone.generated.h"
 
@@ -692,6 +693,12 @@ public:
 	 * `UCataclysmEnemyModifiers::TimedStep` beside the cut; read by `LingeringDecayHealingLessPercentAt`.
 	 */
 	uint8 HealingLessReachesTeamId = 0;
+
+	/**
+	 * Which of the Void's enemy modifiers left this patch, or `None`, which is every other patch. A player standing in a
+	 * corrupted one can use only the basic attack: `FCataclysmVoidModifiers::LockOn`. 2026-12-22.
+	 */
+	ECataclysmVoidGround VoidGround = ECataclysmVoidGround::None;
 
 	/** Whether this point falls inside this patch. Read by tests. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Ground Zone")

@@ -1709,7 +1709,8 @@ FString UCataclysmSkillTemplate::PressRefusalLine(const UAbilitySystemComponent*
 					: FString(TEXT("charges unread"));
 
 	const bool bLocked = Cataclysm && GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack
-		&& Cataclysm->StatForSkill(FName(UCataclysmSkillSlots::LockedStat), SkillTags, 0.0f) > 0.0f;
+		&& (Cataclysm->StatForSkill(FName(UCataclysmSkillSlots::LockedStat), SkillTags, 0.0f) > 0.0f
+			|| FCataclysmVoidModifiers::OnlyTheBasicAttackFor(Who));
 
 	// AND, FOR A TRAP SKILL, WHETHER ITS TRAP CAN BE PLACED, which `CanActivateAbility` asks since the Saboteur
 	// rework's slice (a) (2026-12-02): its reserve against the pool's room.
@@ -1844,6 +1845,12 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 		{
 			if (Cataclysm->StatForSkill(FName(UCataclysmSkillSlots::LockedStat),
 										SkillTags, 0.0f) > 0.0f)
+			{
+				return false;
+			}
+			// AND THE VOID'S ENEMY MODIFIERS, which leave only the basic attack: a Nullification Field, corrupted ground,
+			// or madness with no minion to turn on the player. 2026-12-22. The skill bar asks the same function.
+			if (FCataclysmVoidModifiers::OnlyTheBasicAttackFor(Cataclysm->GetAvatarActor()))
 			{
 				return false;
 			}

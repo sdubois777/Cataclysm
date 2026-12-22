@@ -1310,6 +1310,9 @@ public:
 	TWeakObjectPtr<class ACataclysmOneOnOneArena> OneOnOneArena;
 	float OneOnOneAddedMaxHealth = 0.0f;
 
+	/** What the Void's enemy modifiers keep on the creature that carries them. 2026-12-22. NOT SAVED. */
+	FCataclysmVoidModifierState VoidModifierState;
+
 	/**
 	 * Writes the attribute changes this creature's modifiers ask for.
 	 *
