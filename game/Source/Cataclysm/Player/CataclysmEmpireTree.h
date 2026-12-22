@@ -662,6 +662,12 @@ public:
 		const FCataclysmEmpireTreePlayerBonuses& Bonuses, const FCataclysmEmpireTreeDungeonState& State);
 
 	/**
+	 * Every stat `PlayerStatModifiersFor` can put a line on. The character sheet's stat text says of each that the tree
+	 * raises it only inside a dungeon. `Cataclysm.StatSources.` holds the two lists together. 2026-12-21.
+	 */
+	static const TArray<FName>& PlayerStats();
+
+	/**
 	 * The four chances the drop rules give a kill here. Issue #2741 slice 5b (D6): Opportunistic Looting's and
 	 * Plunderer's Eye's per point; Scavenger's per point; The High Roller's for each whole ten floors added (C3). The
 	 * three Explorer chances are doubled by One-Day Specialist where it doubles the branch's loot figures, and every

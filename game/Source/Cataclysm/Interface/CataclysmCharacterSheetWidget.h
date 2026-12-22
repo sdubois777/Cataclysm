@@ -15,8 +15,8 @@ class UPanelWidget;
 class UTextBlock;
 
 /**
- * What the character actually has: 46 stats, and the eight attributes a player
- * spends points into.
+ * What the character actually has: 46 stats and its attack damage, and the eight
+ * attributes a player spends points into.
  *
  * WHY IT EXISTS. Nothing in this game showed a player a single stat. Not
  * health, not armour, not resistance, and not the difficulty tier's resistance
@@ -58,10 +58,6 @@ class UTextBlock;
  *     armor" (scoped to traps), "Your first hit against each enemy ignores all
  *     armor" (conditioned) and `Ravager_keystone_b_kA` (scoped and
  *     conditioned) -- apply where a hit is priced and not here. Issue #1252.
- *   - **It does not show where a stat came from.** A player can read that they
- *     have 40% critical strike chance and not which piece of gear supplied it.
- *     `UCataclysmStatPipeline` knows; nothing asks it. Issue #1233 does not ask
- *     for this and it is the obvious next thing.
  *   - **It cannot take one point back**, only all of them, as the design has it.
  *
  * C opens and closes it, in both control schemes, since 2026-11-19 (ruled by the
@@ -155,6 +151,9 @@ public:
 	/** What one row says, or empty when there is no such row. */
 	FString RowText(int32 Index) const;
 
+	/** What hovering one row says, or empty: for a heading, for a row the mouse cannot hit, and for no such row. */
+	FString RowToolTip(int32 Index) const;
+
 	/** What the two labels say, for a test that cannot read the screen. */
 	FString StatusText() const;
 	FString PointsText() const;
@@ -195,9 +194,9 @@ protected:
 	TObjectPtr<UPanelWidget> AttributeBox;
 
 	/**
-	 * Where the 46 stat rows and the five headings go.
+	 * Where the stat rows and the five headings go: the 46 stats and attack damage.
 	 *
-	 * A SCROLL BOX IN THE BLUEPRINT, because 51 lines do not fit a window. This
+	 * A SCROLL BOX IN THE BLUEPRINT, because 52 lines do not fit a window. This
 	 * is typed as the general panel so that whoever opens the designer may
 	 * change it to a vertical box or a wrap box without breaking the bind.
 	 */
@@ -222,7 +221,7 @@ protected:
 	 * How the rows this screen builds are drawn.
 	 *
 	 * FOUR PROPERTIES RATHER THAN A STYLE IN THE BLUEPRINT, and it is not a
-	 * shortcut. The 51 rows are made at run time, and a text block made in C++
+	 * shortcut. The 52 rows are made at run time, and a text block made in C++
 	 * carries the ENGINE's defaults -- 24 point black -- rather than anything
 	 * the designer set, because there is no placed widget for them to inherit
 	 * from. Exposing them here is what puts the look back in the Blueprint's
@@ -258,7 +257,7 @@ private:
 	void WriteStatus();
 
 	/** One row into `StatBox`, as a text block. */
-	void AddRow(const FString& Text, bool bIsHeading);
+	void AddRow(const FString& Text, bool bIsHeading, const FString& ToolTip = FString());
 
 	UFUNCTION()
 	void HandleAttributeClicked(FName Value);

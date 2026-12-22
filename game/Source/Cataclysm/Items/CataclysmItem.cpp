@@ -626,8 +626,10 @@ void UCataclysmItemModifiers::AccumulateInto(
 
 	const bool bTwoHanded = Base->Hands == 2;
 
-	auto Add = [&Totals](FName Stat, ECataclysmStatBucket Bucket,
-						 ECataclysmModifierSource Source, float Value)
+	// `GivenBy` IS THE AFFIX, None for the base's own implicit, and `AtNought` is the value with the piece at +0: both are
+	// for the character sheet's text, which says what each piece gives and what its upgrades added. 2026-12-21.
+	auto Add = [&Totals, &Item](FName Stat, ECataclysmStatBucket Bucket,
+						 ECataclysmModifierSource Source, float Value, FName GivenBy, float AtNought)
 	{
 		FCataclysmStatModifier Modifier;
 		Modifier.Bucket = Bucket;
@@ -638,6 +640,10 @@ void UCataclysmItemModifiers::AccumulateInto(
 		// ruled 2026-12-02. A hybrid's two halves name two stats, and no hybrid has a spell half
 		// (`tools/tests/test_spinning_ultimates_and_the_wands_spell_damage.py` holds that).
 		Modifier.bStandsAlone = true;
+		Modifier.GivenBy = GivenBy;
+		Modifier.OnItem = Item.Base;
+		Modifier.OnItemLevel = Item.GearLevel;
+		Modifier.ValueAtLevelNought = AtNought;
 		Totals.FindOrAdd(Stat).Add(Modifier);
 	};
 
@@ -663,7 +669,9 @@ void UCataclysmItemModifiers::AccumulateInto(
 		Add(FName(*ImplicitStats[Index]), Bucket,
 			ECataclysmModifierSource::GearImplicit,
 			UCataclysmItemValues::ImplicitValueAtLevel(ImplicitsAtZero[Index],
-													   Item.GearLevel, bTwoHanded));
+													   Item.GearLevel, bTwoHanded),
+			/*GivenBy*/ NAME_None,
+			UCataclysmItemValues::ImplicitValueAtLevel(ImplicitsAtZero[Index], /*GearLevel*/ 0, bTwoHanded));
 	}
 
 	// The rolled affixes, and the Rough Draft affix in its own slot (empire tree slices 6 and 7): every affix whose
@@ -733,10 +741,16 @@ void UCataclysmItemModifiers::AccumulateInto(
 				Add(FName(*Part->Stat), PartBucket,
 					ECataclysmModifierSource::GearAffix,
 					UCataclysmItemValues::HybridHalfValue(
-						*Part, Rolled.Tier, Rolled.Roll, Item.GearLevel, bTwoHanded, bExalted));
+						*Part, Rolled.Tier, Rolled.Roll, Item.GearLevel, bTwoHanded, bExalted),
+					Rolled.Affix,
+					UCataclysmItemValues::HybridHalfValue(
+						*Part, Rolled.Tier, Rolled.Roll, /*GearLevel*/ 0, bTwoHanded, bExalted));
 			}
 			continue;
 		}
+
+		const float AtNought = UCataclysmItemValues::AffixValue(
+			*Affix, Rolled.Tier, Rolled.Roll, /*GearLevel*/ 0, bTwoHanded, bExalted);
 
 		ECataclysmStatBucket Bucket;
 		if (!BucketFromKind(Affix->ValueKind, Bucket))
@@ -761,7 +775,8 @@ void UCataclysmItemModifiers::AccumulateInto(
 						ECataclysmModifierSource::GearAffix,
 						UCataclysmItemValues::AffixValue(
 							*Affix, Rolled.Tier, Rolled.Roll, Item.GearLevel,
-							bTwoHanded, bExalted));
+							bTwoHanded, bExalted),
+						Rolled.Affix, AtNought);
 				}
 				else
 				{
@@ -797,7 +812,7 @@ void UCataclysmItemModifiers::AccumulateInto(
 			for (const FName& Type : Types)
 			{
 				Add(ResistanceStatFor(Type), Bucket,
-					ECataclysmModifierSource::GearAffix, Value);
+					ECataclysmModifierSource::GearAffix, Value, Rolled.Affix, AtNought);
 			}
 			continue;
 		}
@@ -809,7 +824,7 @@ void UCataclysmItemModifiers::AccumulateInto(
 				   *Rolled.Affix.ToString());
 			continue;
 		}
-		Add(FName(*Affix->Stat), Bucket, ECataclysmModifierSource::GearAffix, Value);
+		Add(FName(*Affix->Stat), Bucket, ECataclysmModifierSource::GearAffix, Value, Rolled.Affix, AtNought);
 	}
 
 	// AND THE GEMS IN ITS SOCKETS, since issue #46 (slice G3). Only worn pieces are passed here
@@ -981,6 +996,8 @@ namespace
 	{
 		Out = FCataclysmStatModifier();
 		Out.Source = ECataclysmModifierSource::Enchantment;
+		// THE ROW'S OWN NAME: a worn enchantment's, a passive node's copy, or a held random buff's. For the sheet's text.
+		Out.GivenBy = FName(*Effect.Enchantment);
 
 		// WHERE THIS ITEM'S ROLL LANDS INSIDE THE ROW'S RANGE, which for a row
 		// stating one number is that number whatever the roll. The hover text

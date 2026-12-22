@@ -322,6 +322,51 @@ names the pack's material if anything cooks it; what matters is that nothing dra
 
 ---
 
+## 2026-12-21 — Hovering a stat on the character sheet lists where it comes from; attack damage has a line there; the sheet's cooldown reduction is the share a cooldown really loses
+
+**SAID FIRST.**
+- **Nobody has played it, and no picture of the text has been taken yet.** What was run is in the pull request.
+- **The attack damage line is the coordinating session's ruling of 2026-12-21, not the owner's.**
+
+**WHY.** The owner asked twice for a way to see it: "Verify for me that the + upgrades I did to my equipment actually
+increased the stats" (2026-11-19) and "verify my empire passive tree is actually applying" (2026-12-03). The sheet showed
+one figure for each stat and nothing of what made it.
+
+**WHAT THE TEXT SAYS**, the building session's judgement, which the owner can change:
+- The base and what gives it; then the amounts added, the increases, and the multipliers, one line for each source, with
+  its amount; then the sum as it is worked out.
+- **An item's line names its upgrade level and what the item would give at +0**, for its base's own stat and its affixes.
+  A gem's line does not: an upgrade does not raise a gem.
+- **What the figure leaves out is listed apart**, at most eight lines and then a count: a bonus for certain skills only, or
+  at certain moments only. It is judged for the same moment as the figure beside it.
+- **The empire upgrade tree raises a character only inside a dungeon**, so outside one the text says that on each stat the
+  tree can raise. Inside one the tree is a line like any other, the sum of its nodes.
+- When a limit or an effect changes the stat after the sum, the text says so and gives the figure held.
+- A dungeon rule and a running skill are named by kind and not by name.
+
+**ATTACK DAMAGE HAS A LINE, LAST IN THE OFFENCE GROUP**, with the same hover text. Ruled by the coordinating session, because
+the owner asked on 2026-11-19 to verify that the upgrades raise the stats, and for a weapon this line is the only place where
+a player can see it. The design's table said "off this sheet, attack range and attack damage"; it now keeps only attack
+range off. The simulation's list of 46 stats is unchanged, and the item comparison, which reads that list, says what it said.
+- **One figure is true for both hands.** The game adds both weapons' damage into one stat, and every skill deals a percentage
+  of that stat (`UCataclysmSkillEffects::WeaponDamageOf`). No code that prices a hit reads one weapon alone, so the ruling's
+  other form, "124 / 98", is not needed. The line says "Two weapons count together, whichever skill you use."
+
+**THE SHAPE, AND WHY.** Each modifier (`FCataclysmStatModifier`) now carries the data row that gave it, the item it is on,
+that item's upgrade level, and its value at +0. Nothing is worked out from these four. They are row names and not words, and
+`UCataclysmCharacterSheetLayout::SourcesTooltipFor` makes the words when the sheet is drawn. The text is worked out from
+what the last stat refresh recorded, through the same pipeline as the figure, so it cannot be a second calculation that
+disagrees with the first.
+
+**THE FAULT CORRECTED WITH IT: COOLDOWN REDUCTION IS HELD IN PERCENTAGE POINTS.** 12 stands for a 12% affix, as in every
+other percentage stat of the sheet, and a cooldown is divided by 1 plus a hundredth of it
+(`UCataclysmGameplayAbility::CooldownAfterReduction`). The sheet, the attribute hover text and the item comparison read the
+12 as if it were 12 times the cooldown, so one 12% affix was shown as 92.3% where cooldowns were 10.7% shorter. Real
+cooldowns were right all along. The attribute's own comment gave the wrong unit and is corrected. It was found by reading;
+nobody reported it.
+
+---
+
 ## 2026-12-21 — A hybrid affix starts at tier 3 wherever one is made: the forge adds it there for the price of the addition and both raises, a shift below tier 3 never draws one, and a saved one below tier 3 is read as tier 3 (issue #2915)
 
 **SAID FIRST.**
