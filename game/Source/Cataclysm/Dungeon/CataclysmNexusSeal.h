@@ -13,17 +13,18 @@ class UProceduralMeshComponent;
 /**
  * One of the five round seals drawn on the floor at the edge of the Void Nexus's room (`ECataclysmFloorLayout::
  * CataclysmNexusRoom`). Step 6 of the Void plan the owner approved on 2026-12-21: the player survives the Nexus's
- * Devour by standing on a lit seal. THIS SLICE DRAWS THE SEALS AND NOTHING ELSE: every one is drawn lit, and standing on
- * one does nothing until the Nexus has a Devour.
+ * Devour by standing on a lit seal. THE NEXUS HAS NO DEVOUR YET, so every seal is lit; what one does today is stop the
+ * Nexus's pull on whoever stands on it (`Under`).
  *
  * THE FLOOR RAISES FIVE, each at `ACataclysmDungeonFloor::NexusSealMiddle`, only in the Nexus room
  * (`ACataclysmDungeonFloor::Build`), and destroys them when it builds again, as it does the colosseum's gates.
  *
  * DRAWN AND NOTHING ELSE: flat on the floor, with no collision and no part in navigation, so walking, shots and the
- * navigation mesh are what the floor makes them. Drawn in the Void's purple (`docs/Cataclysm_GDD_v2.md`, the visual
- * themes) with the telegraph markers' unlit material, so it is as bright on the black floor whatever the light is. An
- * attack's marker is red with a near-black rim, so a purple seal does not read as one; and a seal is drawn before them,
- * so a marker laid over a seal is drawn on top of it (`DrawnBeforeMarkers`).
+ * navigation mesh are what the floor makes them. Drawn nearly white with the telegraph markers' unlit material, so it is
+ * as bright on the black floor whatever the light is. NOT IN THE VOID'S PURPLE, because the floor the Nexus's Erase leaves
+ * burning is, and the one is safe where the other hurts. An attack's marker is red with a near-black rim, so a seal does
+ * not read as one either; and a seal is drawn before them, so a marker laid over a seal is drawn on top of it
+ * (`DrawnBeforeMarkers`).
  */
 UCLASS()
 class CATACLYSM_API ACataclysmNexusSeal : public AActor
@@ -45,8 +46,8 @@ public:
 	/** What it draws: `GlowSection` and `LinesSection`, neither with collision. */
 	UProceduralMeshComponent* Shape() const { return Drawn; }
 
-	/** The Void's accent colour, as hex. */
-	static const TCHAR* const ColourHex;
+	/** A lit seal's colour, as hex: white with a trace of the Void's violet. A judgement, not yet looked at. */
+	static const TCHAR* const LitColourHex;
 
 	/**
 	 * ITS SIZE: 6 m across, so a player who reaches it has a body's length to spare on every side, and it is not mistaken

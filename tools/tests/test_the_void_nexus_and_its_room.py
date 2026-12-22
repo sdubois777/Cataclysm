@@ -1,15 +1,17 @@
 """The Void Cataclysm's boss, the Void Nexus: its room, its body and the command it is fought through.
 
 WHY THIS EXISTS. Step 6 of the Void plan the owner approved on 2026-12-21: "a round black arena with five seals", and the
-golem Prime Helix "larger, black and purple", which "stands in the middle and never walks". This slice builds the room and
-the body, with no attack, and `Cataclysm.PracticeBoss <Cataclysm> <tier>`, which keeps the campaign while a boss is fought:
+golem Prime Helix "larger, black and purple", which "stands in the middle and never walks". It is fought through
+`Cataclysm.PracticeBoss <Cataclysm> <tier>`, which keeps the campaign while a boss is fought. Its attacks are
+`test_the_void_nexus_fights.py`'s:
 - `LayoutFor` gives the Void's arena `ECataclysmFloorLayout::CataclysmNexusRoom`, asked of the ARENA'S Cataclysm;
 - the wall is 18 m from the middle, the 49 walkable cells are at least 2 m inside it, and five seals 6 m across lie 14.5 m
   from the middle, 72 degrees apart, the player arriving midway between two;
-- the ground is dark enough to be ground, by the design document's rule, and a seal is in the Void's own colour;
+- the ground is dark enough to be ground, by the design document's rule, its lines are in the Void's own colour, and a seal,
+  which is safe, is drawn far brighter than that colour, which burning ground is drawn in;
 - nothing pushes or pulls the Nexus;
-- a campaign that faces the Void still fights the plain Gatekeeper, because the Nexus has no attack yet: only a practice
-  fight stands the Nexus;
+- a campaign that faces the Void still fights the plain Gatekeeper, because half of the Nexus's fight is not built yet: only
+  a practice fight stands the Nexus;
 - a practice fight writes the campaign before it changes anything, and a walk ended while a campaign is kept gives it back
   before anything of the walk's end is recorded.
 
@@ -138,35 +140,35 @@ def test_the_49_walkable_cells_are_2_metres_inside_the_wall_and_the_seals_fit() 
     assert min(abs(180.0 - bearing) for bearing in bearings) == 36.0
 
 
-def test_the_ground_is_ground_and_a_seal_is_the_voids_colour() -> None:
+def test_the_ground_is_ground_and_a_seal_does_not_look_like_burning_ground() -> None:
     design = DESIGN.read_text(encoding="utf-8")
     assert "**A world surface may not exceed 30% brightness." in design
     void = re.search(r"\| Void \| `#([0-9A-F]{6})` \| `#([0-9A-F]{6})` \|", design)
     assert void, "the design document's visual themes no longer give the Void two colours"
-    assert hex_named(SEAL_CPP, "ColourHex") == void.group(1), "a seal is not in the Void's primary"
+    assert hex_named(FLOOR_CPP, "NexusLineColourHex") == void.group(1), "the lines are not in the Void's primary"
     assert hex_named(FLOOR_CPP, "NexusWallColourHex") == void.group(2), "the wall is not in the Void's dark colour"
     assert brightness(hex_named(FLOOR_CPP, "NexusFloorColourHex")) <= 30.0
     assert brightness(hex_named(FLOOR_CPP, "NexusWallColourHex")) <= 30.0
     lines = brightness(void.group(1), constant(FLOOR_H, "float", "NexusLineOpacity"))
     assert lines <= 30.0, f"the lines on the floor are at {lines:.1f}% and are ground, not an effect"
-    assert brightness(void.group(1)) >= 60.0
+    # THE NEXUS'S BURNING GROUND IS DRAWN IN THE VOID'S PRIMARY, its damage type's (`ACataclysmGroundZone::MarkTheHazard`).
+    apart = brightness(hex_named(SEAL_CPP, "LitColourHex")) - brightness(void.group(1))
+    assert apart >= 25.0, f"a seal is only {apart:.1f}% brighter than the ground that burns, and it is the safe place"
 
 
-def test_nothing_moves_the_nexus_and_it_does_nothing_to_anybody_yet() -> None:
-    nexus = code(NEXUS_H)
-    assert "virtual bool NothingMovesIt() const override { return true; }" in nexus
-    assert "virtual bool TakesNoHostileAction() const override { return true; }" in nexus
+def test_nothing_moves_the_nexus() -> None:
+    assert "virtual bool NothingMovesIt() const override { return true; }" in code(NEXUS_H)
     move = body(code(MOVEMENT_CPP), "void UCataclysmMovement::MoveWithoutSticking(")
     refused = re.search(r"Fixed->NothingMovesIt\(\)\s*\)\s*\{\s*return;", move)
     assert refused, "a push no longer asks whether anything can move the creature"
     assert refused.start() < move.index("SafeMoveUpdatedComponent("), "it is asked after the creature has moved"
 
 
-def test_a_campaign_keeps_the_gatekeeper_until_the_nexus_has_attacks() -> None:
-    """THE VOID CAN COME UP IN A CAMPAIGN FROM TIER 4, so its boss there must be one that fights."""
+def test_a_campaign_keeps_the_gatekeeper_until_the_nexuss_fight_is_whole() -> None:
+    """THE VOID CAN COME UP IN A CAMPAIGN FROM TIER 4, so its boss there must be one whose fight is whole."""
     mode = code(MODE_CPP)
     by_cataclysm = body(mode, "TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossClassFor(")
-    assert "ACataclysmVoidNexusCharacter" not in by_cataclysm, "a campaign's Void arena would stand a boss with no attack"
+    assert "ACataclysmVoidNexusCharacter" not in by_cataclysm, "a campaign would stand a boss whose fight is half built"
     here = body(mode, "TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossClassHere(")
     assert re.search(r"Cataclysm == ECataclysmType::Void && UCataclysmKeptCampaign::IsKeptIn\(this\)", here), (
         "the Nexus is no longer stood only while a campaign is kept")
@@ -198,7 +200,7 @@ def test_its_tests_are_registered() -> None:
             "ItsRoomIsARoundBlackFloorARoundWallAndLinesThatBlockNothing",
             "ItsWallStopsAShotAndAWalkerAllTheWayRound",
             "FiveSealsLieInsideTheWallBlockNothingAndGoWithTheRoom",
-            "ItTurnsToThePlayerAndNeitherWalksNorAttacks",
+            "ItTurnsToThePlayerAndNeverWalks",
             "NoKnockbackPushPullOrLaunchMovesIt",
             "ItWearsTheGolemInBlackAndPurple"},
         GAME / "Tests" / "CataclysmPracticeBossTests.cpp": {

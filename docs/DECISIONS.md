@@ -2,6 +2,73 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Void Nexus pulls, smashes, shoots and erases: the first half of its fight
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Nobody has seen or played any of it.** Not whether a burning wedge can be told from a seal, not whether the golem's
+  clips fit its attacks. The moment each clip strikes is a guess; `tools/measure_prime_helix_clips.py` measures it in the
+  editor and has not been run.
+- **Half of the fight is not here:** Devour, the seals going dark, the page's "one lit seal is always left clear" by Erase,
+  which matters once Devour is there, and the voidlings. A campaign that faces the Void still fights the plain Gatekeeper
+  in this room.
+
+**THE OWNER, 2026-12-21**, read a page of the whole fight and accepted it with the coordinating session's picks for its
+three questions ("Yes, all five", which counts two of another session's). The figures below are that page's.
+
+| What | Damage at tier 1 (critical) | Warning | How often | Reach |
+| :-- | :-- | :-- | :-- | :-- |
+| The pull | none | always on | always | the whole room, 1 metre a second |
+| Smash | 60 (151) | 1.1 s, all round 1.6 s | every 3 s, near it | 6 metres |
+| Black Shot | 30 (75) | 1.0 s, then its flight | every 3 s, further away | to the wall |
+| Erase | 40 for each second on it | 1.5 s | three times in 30 s | from the middle to the wall |
+
+The damage is what lands on the character at the end of tier 1, who has 708 health.
+
+**WHAT WAS BUILT** (`ACataclysmVoidNexusCharacter`, its figures in `FCataclysmVoidNexusFight`).
+- **The pull** draws the player towards the middle from their first action until the boss dies. Standing on a seal stops it.
+- **Smash** hits a third of a circle in front of it, and every third Smash hits all the way round it.
+- **Black Shot** is one ball a metre above the floor, 2 metres across, at 10 metres a second, down a marked lane to the wall.
+- **Erase** marks a tenth of the room on the player, a wedge from the middle to the wall, that then burns whoever stands on
+  it for 30 seconds. The floor is never removed.
+- **At a quarter of its health** it roars for 2.5 seconds, taking 90% less damage as every boss does in a phase change, and
+  from then each Erase marks a second wedge straight across the room from the first.
+- **A wedge of ground**, as a kind of ground any attack can leave (`ACataclysmGroundZone::SpawnWedge`), found and drawn as
+  the same slice.
+
+**THE COORDINATING SESSION RULED, 2026-12-21:** nothing pushes or pulls the Void Nexus; and a campaign that draws the Void
+keeps the plain Gatekeeper in the new room until the Nexus's whole fight is in.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **A seal is drawn nearly white, `#EFE4FF`, and no longer in the Void's purple.** Ground that burns is drawn in the colour
+   of its damage type, which for this boss is that purple. The safe place and the dangerous one were the same colour.
+2. **An Erase falls due 2, 10 and 18 seconds into every 30 of the fight** and is the next attack begun, so up to 3.7 seconds
+   later. The rest of the 30 is kept for Devour. Three wedges burn at a time, and four for a moment when a new one lands
+   before the one from a round earlier is out.
+3. **A player in two wedges burns once a second and not twice.**
+4. **An attack begins 1.9 seconds after the one before it landed.** With the warning that is the page's "every 3 seconds".
+5. **Being pulled counts as moving**, for a rule that asks whether a character moved. Ground that draws a player in already
+   counts so on a dungeon's floor. On a seal the player stands still.
+6. **When it dies, its wedges and its warnings go at once.** A Black Shot already in the air flies on.
+7. **A silence stops Erase and nothing else.** Smash and Black Shot are its basic attack, one near and one far.
+
+**RESEARCH.** One of the page's three sources bears on this half: Echo of Lilith in Diablo IV (maxroll.gg) destroys parts of
+its arena at health thresholds, 6 seconds after she breaks them. It settles that floor may be lost as a boss weakens and
+that the loss is shown first. No source gave a figure for a steady pull or for a burning wedge. The figures are this game's
+own: every warning and reach follows the project's walk-out rule, by which a player at 5.92 metres a second who does
+nothing for 0.3 seconds can still walk out.
+
+**TESTS.** Eleven in `Cataclysm.VoidNexusFight.`: when an Erase falls due; every attack marked for 1 to 2 seconds and left
+in time from every 5 centimetres of the room, pulled all the while; the pull, and the seal that stops it; each of the three
+attacks on its own; two wedges over one body; the roar; its death; a minute of the fight chosen by its own brain; and the
+wedge of ground with another boss as its owner. `tools/tests/test_the_void_nexus_fights.py` holds this table, the design
+document and the code to the same figures on every pull request.
+
+**NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests' damage is the boss's before a practice
+fight's multipliers, so the first column of the table is worked out and not measured.
+
+---
+
 ## 2026-12-21 — The Void Nexus has its room and its body, and a console command fights any Cataclysm's boss at any tier without touching the save
 
 **SAID FIRST.**
@@ -69,8 +136,8 @@ A page of the fight was then put to the owner, and the owner took the coordinati
    wall, the War Fist's Haymaker with another 100% weapon damage for one, pays nothing against it. That is the coordinating
    session's ruling of 2026-12-21; before it the shove counted as stopped by a wall and always paid.
 6. **A campaign keeps the plain Gatekeeper until the Nexus has its attacks**, because the Void can come up in a campaign
-   from tier 4 and its boss there must fight back. Only a practice fight stands the Nexus. Put to the coordinating session
-   too, not answered when this was written.
+   from tier 4 and its boss there must fight back. Only a practice fight stands the Nexus. The coordinating session accepted
+   this and the fifth on 2026-12-21, after this was written.
 7. **A practice boss has none of what a campaign's ordinary dungeons add to its boss.** It has the tier's own multiples of
    health and damage and rolls random modifiers. The boss at the end of a campaign is stronger.
 

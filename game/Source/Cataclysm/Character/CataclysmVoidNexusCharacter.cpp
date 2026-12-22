@@ -45,7 +45,7 @@ const TCHAR* ACataclysmVoidNexusCharacter::RoarClipName = TEXT("Spawn");
 static_assert(FCataclysmVoidNexusFight::RoomReachCm == ACataclysmDungeonFloor::NexusRoomWallRadiusCm,
 	"A wedge and a Black Shot must end at the room's wall.");
 static_assert(FCataclysmVoidNexusFight::EraseBurnSeconds <= FCataclysmVoidNexusFight::RoundSeconds,
-	"A wedge must have burned out when the Erase one round later lands, or more would burn at once than a round has.");
+	"A wedge that burned for longer than a round would still burn beside every Erase of the next one.");
 
 ACataclysmVoidNexusCharacter::ACataclysmVoidNexusCharacter()
 {
@@ -67,7 +67,7 @@ TArray<ACataclysmVoidNexusCharacter::FTint> ACataclysmVoidNexusCharacter::Tints(
 	// 1.3 to 1.5 as shipped, which is the silver; the two glows are a quarter of what they are as shipped, because the
 	// material multiplies them until they show as pink.
 	const FLinearColor Black(0.10f, 0.07f, 0.16f);
-	const FLinearColor Purple(FColor::FromHex(ACataclysmNexusSeal::ColourHex));
+	const FLinearColor Purple(FColor::FromHex(ACataclysmDungeonFloor::NexusLineColourHex));
 	const FLinearColor Glow = (Purple * 0.06f).CopyWithNewOpacity(1.0f);
 	return {
 		{TEXT("BaseMetalTint"), Black},

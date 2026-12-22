@@ -482,7 +482,7 @@ bool FCataclysmPracticeFromAWalkTest::RunTest(const FString&)
 
 /**
  * CONTROL for the body: the same boss's dungeon entered with no campaign kept, as a campaign that faces the Void enters
- * it, has the Nexus's room and still the plain Gatekeeper, because the Nexus has no attack yet.
+ * it, has the Nexus's room and still the plain Gatekeeper, because the Nexus's fight is not whole yet.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCampaignKeepsTheGatekeeperTest,
 	"Cataclysm.VoidNexus.ACampaignsVoidArenaIsTheNexusRoomWithTheGatekeeper",

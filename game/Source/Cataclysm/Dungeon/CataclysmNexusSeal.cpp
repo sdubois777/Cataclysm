@@ -12,7 +12,7 @@
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
-const TCHAR* const ACataclysmNexusSeal::ColourHex = TEXT("B978F5");
+const TCHAR* const ACataclysmNexusSeal::LitColourHex = TEXT("EFE4FF");
 
 ACataclysmNexusSeal::ACataclysmNexusSeal()
 {
@@ -71,7 +71,7 @@ ACataclysmNexusSeal* ACataclysmNexusSeal::Raise(UWorld* World, const ACataclysmD
 		UMaterialInstanceDynamic* Made = Seal->Paint ? UMaterialInstanceDynamic::Create(Seal->Paint, Seal) : nullptr;
 		if (Made)
 		{
-			Made->SetVectorParameterValue(TEXT("Colour"), FLinearColor(FColor::FromHex(ColourHex)));
+			Made->SetVectorParameterValue(TEXT("Colour"), FLinearColor(FColor::FromHex(LitColourHex)));
 			Made->SetScalarParameterValue(TEXT("Opacity"), Section == GlowSection ? GlowOpacity : 1.0f);
 			// DRAWN WHOLE, or the material's band test draws it transparent once the world clock runs.
 			ACataclysmTelegraphMarker::DrawWhole(Made);

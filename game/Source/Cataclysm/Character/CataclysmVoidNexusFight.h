@@ -64,11 +64,12 @@ struct CATACLYSM_API FCataclysmVoidNexusFight
 	static constexpr float RoomReachCm = 1800.0f;
 
 	/**
-	 * WHEN IT ERASES: 3, 11 and 19 seconds into every 30 of the fight. The page's "every 8 seconds, never during Devour":
-	 * the rest of the 30 is where Devour goes, which the next slice builds. So three Erases burn at a time and no more.
+	 * WHEN AN ERASE FALLS DUE: 2, 10 and 18 seconds into every 30 of the fight. The page's "every 8 seconds, never during
+	 * Devour": the rest of the 30 is where Devour goes, which the next slice builds. It begins with the attack after the
+	 * one it fell due in, so up to 3.7 s later.
 	 */
 	static constexpr float RoundSeconds = 30.0f;
-	static constexpr float FirstEraseSeconds = 3.0f;
+	static constexpr float FirstEraseSeconds = 2.0f;
 	static constexpr float SecondsBetweenErases = 8.0f;
 	static constexpr int32 ErasesInARound = 3;
 
