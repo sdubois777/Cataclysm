@@ -2036,9 +2036,14 @@ public:
 	 * by asking the tag vocabulary for each of the three in turn, so a caller
 	 * writing Effect=Cripple in a skill cell does not have to know the kind and
 	 * the sheet stays the single place it is decided.
+	 *
+	 * A TAG ONCE FOUND IS REMEMBERED, so a caller may ask for the same one in every frame. Issue #3032.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill Shape")
 	static FGameplayTag StatusTagFor(const FString& EffectName);
+
+	/** How many times `StatusTagFor` has searched the tag list, which a name it remembers does not make it do. */
+	static int32 StatusTagSearchesForTests();
 
 	/**
 	 * Read a comma-separated Tags cell into a container.
