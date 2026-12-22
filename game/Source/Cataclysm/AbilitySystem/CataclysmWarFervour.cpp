@@ -543,8 +543,9 @@ float FCataclysmWarFervour::OutOfCombatDecayStep(ACataclysmCharacterBase* Charac
 	// OUT OF COMBAT: AT OR ABOVE NOUGHT, which `SecondsOutOfCombat` answers only once `CombatLapseSeconds` (3) have
 	// passed since the last blow dealt or taken. "After 3 seconds out of combat" is read as that moment, 3 seconds after
 	// the last blow, and not 3 seconds after the lapse (6 after the blow). A judgement: the clock's own comment counts the
-	// lapse as the 3 seconds.
-	if (Cataclysm->SecondsOutOfCombat() < 0.0f)
+	// lapse as the 3 seconds. STOKED'S SECONDS ARE COUNTED FROM THAT MOMENT (the owner's Ravager tree edit of 2026-12-21);
+	// nought for every character without it, and in combat the clock answers -1.
+	if (Cataclysm->SecondsOutOfCombat() < UCataclysmFervour::DecayStartsLaterBySeconds(Cataclysm))
 	{
 		return 0.0f;
 	}
@@ -565,6 +566,13 @@ float FCataclysmWarFervour::OutOfCombatDecayStep(ACataclysmCharacterBase* Charac
 		100.0f);
 	const float Floor = Resource->MaximumClassResourceAsked() * FloorPercent / 100.0f;
 	if (Before <= Floor)
+	{
+		return 0.0f;
+	}
+
+	// NOR WHILE NOWHERE TO RUN HOLDS AN ENEMY NEAR, asked last because it may search for bodies. The owner's Ravager tree
+	// edit of 2026-12-21.
+	if (UCataclysmFervour::NowhereToRunHoldsAnEnemyNear(Character))
 	{
 		return 0.0f;
 	}

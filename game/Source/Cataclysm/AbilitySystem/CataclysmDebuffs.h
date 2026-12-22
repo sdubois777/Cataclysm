@@ -624,7 +624,9 @@ public:
 	 * THE SAME STAT GIVES THE FERVOUR CLAUSE, "Your Fervour does not decay while
 	 * any enemy is held this way": every hostile within the radius is held, so
 	 * `UCataclysmFervour::DecayStep` reads this as a no-decay radius at least
-	 * this wide. Ruled 2026-09-25.
+	 * this wide. Ruled 2026-09-25. The Death and War classes' decays ask it too,
+	 * through `UCataclysmFervour::NowhereToRunHoldsAnEnemyNear`, since the
+	 * owner's Ravager tree edit of 2026-12-21.
 	 */
 	static const TCHAR* NowhereToRunMetresStat;
 

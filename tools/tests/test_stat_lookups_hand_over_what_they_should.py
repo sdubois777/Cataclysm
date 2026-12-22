@@ -1380,8 +1380,8 @@ INVENTORY = {
         'not a blow modifier',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(UCataclysmDebuffs::NowhereToRunMetresStat), FGameplayTagContainer(), 0.0f'):
-        "Nowhere to Run's radius as a no-decay radius, asked in the decay step "
-        'with no blow in hand',
+        "Nowhere to Run's radius as a no-decay radius, asked in each class's "
+        'decay step with no blow in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmShoulderThrough.cpp',
      'FName(Stat), FGameplayTagContainer(), 0.0f'):
         "Shoulder Through's switch, asked of the walker every frame it walks, "
@@ -2351,9 +2351,10 @@ INVENTORY = {
         "death is over and no blow or skill is in hand",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(DecayGraceSecondsStat), FGameplayTagContainer(), 0.0f'):
-        "Stoked's seconds added to the decay grace (the Ravager tree rework, "
-        "2026-11-24), asked in DecayStep on the regeneration step; time "
-        "passing is not a blow and no skill is in hand",
+        "Stoked's seconds before each class's decay (the Ravager tree rework, "
+        "2026-11-24, and the owner's tree edit of 2026-12-21), asked in "
+        "DecayStartsLaterBySeconds on the regeneration step and at a kill; "
+        "time passing is not a blow and no skill is in hand",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(HealthRestoredOnFullStat), FGameplayTagContainer(), 0.0f'):
         "Second Wind's share of maximum health (the Ravager tree rework, "
