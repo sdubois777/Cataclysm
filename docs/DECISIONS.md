@@ -584,6 +584,55 @@ the `Group` lines); `tools/tests/conftest.py`, where no Python test can start an
 
 ---
 
+## 2026-12-21 — A fight is saved once as it starts, not once for each creature in it, and a save's text is built away from the game thread
+
+**SAID FIRST.**
+- **Not built, not run and not measured when this was written.** The frame benchmark (issue #3032) has not run yet, so
+  no figure here says what either change saves.
+- **Nobody has played it.**
+- **The build to compare with is `ddc6a5da0`**, which has the benchmark and not this change. It is older than the change
+  to difficulty tiers 3 to 8 of the same day, which the build with this change contains. The benchmark's creatures are
+  tier 1: it opens the dungeon map with no campaign, and the game mode's own tier is then the lowest. That change left
+  tiers 1 and 2 as they were, so it does not alter the fight. Read from the code, not from a run.
+
+**WHAT WAS FOUND.** The owner's play log of 2026-12-21, 76 minutes, has 4,213 writes of the run record: 2,591 for "a
+fight starting", 1,113 for a creature dying, 490 for an item, 17 for a floor and 2 for a build change. Frames that wrote
+one took 29 ms at the median and frames that did not took 13 ms. Those are times read from log lines and not from a
+profiler, and more creatures stand in a frame that saves, so the difference is not all the save's.
+
+**WHAT CHANGED.**
+- **"A fight starting" is raised by three rules and not by every creature** (`ACataclysmEnemyController::StartsAFight`),
+  each asked when a creature or a minion that had no target finds one:
+  - a boss always raises it, whoever else is fighting: a Gatekeeper of any kind, a Cataclysm arena's boss, or any
+    creature at the Boss rung or above;
+  - finding the player raises it when no other living creature has that player as its target;
+  - finding anybody else raises it when no living creature or minion has a living target at all.
+- **An asynchronous save copies the record's persisted fields and its own task builds the JSON** from the copy. The game
+  thread built the JSON before. The gather stays on the game thread, because it reads the world.
+
+**WHAT DID NOT.** Every other reason to write is as it was: a creature dying, an item, a floor, a death, the health
+threshold and the 15 second clock. The owner set the frequent saving on 2026-08-20 so that nobody can leave a losing
+Hardcore fight by closing the game. The longest a fight goes unsaved is still the clock's 15 seconds.
+
+**RULINGS AND JUDGEMENTS.**
+- The coordinating session ruled on 2026-12-21: once per fight, the JSON off the game thread if the copy is safe, no other
+  trigger reduced, and the same day the boss rule: "a boss that notices the player always saves, whoever else is already
+  fighting", because the owner's reason for the frequent saving is a Hardcore character leaving a losing boss fight.
+- **The player's minions are counted apart from the player's own fight.** They are driven by the same controller class,
+  so a minion finding a target raised a save as well. One rule for both, "nobody at all was fighting", would leave the
+  moment a creature first notices the player unsaved whenever a minion was already fighting. Proposed by the session
+  that built it and accepted by the coordinating session.
+- **A boss that finds one of the player's minions first is saved too**, which is wider than the ruling's words. Turning
+  from the minion to the player is not a notice, because the boss already had a target, so the ruling's words alone would
+  leave that boss fight's start unsaved. A judgement by the session that built it.
+- **A kill and the next target are one save.** A brain keeps a dead target until it next chooses, so going straight to the
+  next one is not a notice. A different creature that notices somebody just after a kill ended every fight does raise
+  one, and that is a new fight.
+- **Writes queued behind a slow disk are not joined together.** Each holds its own copy until it is written. Before this
+  each held its text, so what waits is of the same kind.
+
+---
+
 ## 2026-12-21 — Tiers 3 to 8 are scaled from tier 2: each tier's enemies hit 1.54 times as hard and have 1.49 times the health of the tier before's, the owner's growth from tier 1 to tier 2 carried with 5% and 10% on top
 
 **SAID FIRST.**
