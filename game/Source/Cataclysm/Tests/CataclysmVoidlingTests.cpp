@@ -27,8 +27,10 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
+#include "Dungeon/CataclysmEnemyScore.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Dungeon/CataclysmFloorBrief.h"
+#include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Empire/CataclysmDungeonKind.h"
@@ -452,6 +454,13 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingClingsTest,
 	}
 	Voidling_t* Voidling = Scene.OneOfTheFloors(200.0f);
 	if (!TestNotNull(TEXT("one of the floor's own"), Voidling))
+	{
+		return false;
+	}
+	// OR "IT PAID NOTHING" WOULD SAY NOTHING: an Enemy Score of zero or less pays nothing for a kill either.
+	const int32 AKillPays =
+		UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(Scene.World), Voidling->RarityStep);
+	if (!TestTrue(FString::Printf(TEXT("set-up: a kill of its rung pays here, %d"), AKillPays), AKillPays > 0))
 	{
 		return false;
 	}
