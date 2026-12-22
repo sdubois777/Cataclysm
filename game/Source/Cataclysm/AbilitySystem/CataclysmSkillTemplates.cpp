@@ -11756,6 +11756,12 @@ AActor* UCataclysmMovementSkill::RequiredEnemyFrom(const FVector& Start) const
 		{
 			continue;
 		}
+		// THE GAME CHOOSES THIS ENEMY AND NOT THE PLAYER, SO ONE BEHIND A WALL IS PASSED OVER, as a flicker and Shadow
+		// Step pass it over. `RequirementsAreMet` asks the same before the cast is paid for. 2026-12-22.
+		if (!UCataclysmMovement::CanSee(Self, Candidate))
+		{
+			continue;
+		}
 		return Candidate;
 	}
 	return nullptr;
@@ -13424,7 +13430,9 @@ AActor* UCataclysmMovementSkill::NearestUnchained(const FVector& Around, float R
 	double NearestSquared = TNumericLimits<double>::Max();
 	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Avatar(), Around, ReachCm))
 	{
-		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || ChainStruck.Contains(Enemy))
+		// NOR ONE BEHIND A WALL FROM WHERE THE MOVER STANDS, as an ordinary flicker passes it over. 2026-12-22.
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || ChainStruck.Contains(Enemy)
+			|| !UCataclysmMovement::CanSee(Avatar(), Enemy))
 		{
 			continue;
 		}
@@ -13556,6 +13564,7 @@ AActor* UCataclysmMovementSkill::NextToLeapTo() const
 	// and the one just slammed may not, A, A.
 	// AND ONLY A BURNING ONE FOR A SKILL THAT GOES ONLY TO BURNING ENEMIES: "the next burning enemy" (Flashpoint's skill
 	// enchantment, DEM-SW-M-1, 2026-12-21), by the condition its own first dart asks.
+	// AND NEVER ONE BEHIND A WALL, because the game chooses it and not the player. 2026-12-22.
 	const bool bOnlyBurning = RequiresCondition(TEXT("Burning"));
 	const bool bAnyEnemy = CanShotgun();
 	const AActor* JustSlammed = LeptFrom.Get();
@@ -13566,7 +13575,8 @@ AActor* UCataclysmMovementSkill::NextToLeapTo() const
 	{
 		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || Enemy == JustSlammed
 			|| (!bAnyEnemy && SlammedThisUse.Contains(Enemy))
-			|| (bOnlyBurning && !UCataclysmSkillEffects::HasTag(Enemy, UCataclysmSkillEffects::BurnTag())))
+			|| (bOnlyBurning && !UCataclysmSkillEffects::HasTag(Enemy, UCataclysmSkillEffects::BurnTag()))
+			|| !UCataclysmMovement::CanSee(Self, Enemy))
 		{
 			continue;
 		}
