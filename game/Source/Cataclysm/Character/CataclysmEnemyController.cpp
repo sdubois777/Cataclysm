@@ -797,6 +797,13 @@ bool ACataclysmEnemyController::StartsAFight(const AActor* Target) const
 		return false;
 	}
 
+	if (const ACataclysmEnemyCharacter* Boss = Cast<ACataclysmEnemyCharacter>(GetPawn());
+		Boss && UCataclysmTeams::TeamOf(Boss) != UCataclysmTeams::IdFor(ECataclysmTeam::Players)
+		&& (Boss->IsBoss() || Boss->bIsACataclysmArenaBoss || ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Boss)))
+	{
+		return true;
+	}
+
 	const bool bThePlayers = Target->IsA<ACataclysmPlayerCharacter>();
 	for (TActorIterator<ACataclysmEnemyController> It(World); It; ++It)
 	{
@@ -1218,15 +1225,19 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		}
 	}
 
-	// A FIGHT STARTS WHEN SOMEBODY IT COULD NOT SEE BEFORE IS NOTICED AND NOBODY
-	// ELSE WAS FIGHTING. That is the first of the five events section 6 writes
-	// on, and this is the only moment in the game that answers to the
-	// description. Losing a target and finding it again counts as a second fight
-	// starting, which is right: the player walked away and came back.
+	// A FIGHT STARTS WHEN SOMEBODY IT COULD NOT SEE BEFORE IS NOTICED AND EITHER
+	// NOBODY ELSE WAS FIGHTING OR THIS IS A BOSS. That is the first of the five
+	// events section 6 writes on, and this is the only moment in the game that
+	// answers to the description. Losing a target and finding it again counts as
+	// a second fight starting, which is right: the player walked away and came
+	// back.
 	//
 	// UNTIL 2026-12-21 EVERY CREATURE THAT NOTICED SOMEBODY RAISED IT, so a pack
 	// wrote the whole run record once for each of its members. `StartsAFight` has
 	// the rule.
+	//
+	// A TARGET THAT DIED IS STILL HELD HERE, so going from it straight to the next
+	// one is not a notice, and the kill's own save is not followed by this one.
 	const bool bJustNoticedSomebody = Target != nullptr && CurrentTarget == nullptr;
 
 	CurrentTarget = Target;

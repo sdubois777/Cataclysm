@@ -445,12 +445,30 @@ The second is what makes the gap inside a fight near zero without writing
 constantly while a player walks around a city. **The interval and the health
 threshold are tuning constants and only playing settles them.**
 
+**What counts as a fight starting**, since 2026-12-21. A creature or a minion that
+had no target finds one, and one of these is true:
+
+1. **It is a boss**, whoever else is already fighting: a Gatekeeper of any kind, a
+   Cataclysm arena's boss, or any creature at the Boss rung or above. Leaving a
+   losing boss fight is what the frequent saving is there to stop, so a boss's
+   start never waits for the next event or the clock. A boss that finds one of the
+   player's minions first counts too. One the player commands does not.
+2. **It found the player, and nobody else was fighting that player.**
+3. **It found anybody else, and nobody at all was fighting.** This is the player's
+   minions starting a fight of their own.
+
+The second creature of a pack to notice the player is therefore not a fight
+starting, nor is a minion finding its next target while others fight. **Nor is
+going from a target that died straight to the next one**: the kill has just been
+saved. Until 2026-12-21 every creature and every minion that found a target
+counted, so one pack wrote the whole run record once for each of its members.
+
 ### What raises each trigger today
 
 | Trigger | What raises it |
 | :-- | :-- |
 | The clock | `UCataclysmSaveWriter::Tick`, every 15 seconds. **A starting figure, not a measured one** |
-| A fight starting | `ACataclysmEnemyController` the moment a creature notices somebody it could not see before, **when nobody else was fighting** (`StartsAFight`), since 2026-12-21. A player's fight starts when no other living creature has that player as its target; any other fight, a creature and a minion, starts when no living creature or minion has a living target at all. Until then every creature raised it, and so did every minion of the player's that found a target, so one pack wrote the whole run record once for each of its members |
+| A fight starting | `ACataclysmEnemyController::Think`, the moment a creature or a minion notices somebody it could not see before, when `StartsAFight` says that starts a fight: the three rules above |
 | A creature dying | `ACataclysmEnemyCharacter::HandleDeath` |
 | Health falling through the threshold | `UCataclysmSaveWriter::Tick`, sampling once a frame at half of maximum health. **Also a starting figure** |
 | Changing floor | `ACataclysmDungeonGameMode::GoToFloor` calls `UCataclysmSaveWriter::SetFloor`, while the writer is writing, with the dungeon's name, the floor number, whether the floor is the dark floor a fall leads to, and the floor fallen from. `ACataclysmDungeonGameMode::LeaveEmpireDungeon` calls it as well when the dungeon is left from the dark floor. `SetFloor` raises the trigger when any of the four differs from what the writer holds. **And a walk begun on arriving from the capital** raises it once the dungeon is entered, since 2026-11-17 (#2733 slice 3), because floor 1 of the dungeon is the floor the level already held and `SetFloor` would not |

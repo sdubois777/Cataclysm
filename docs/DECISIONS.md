@@ -15,9 +15,12 @@ one took 29 ms at the median and frames that did not took 13 ms. Those are times
 profiler, and more creatures stand in a frame that saves, so the difference is not all the save's.
 
 **WHAT CHANGED.**
-- **"A fight starting" is raised only when nobody was already fighting** (`ACataclysmEnemyController::StartsAFight`). A
-  player's fight starts when no other living creature has that player as its target. Any other fight starts when no
-  living creature or minion has a living target at all.
+- **"A fight starting" is raised by three rules and not by every creature** (`ACataclysmEnemyController::StartsAFight`),
+  each asked when a creature or a minion that had no target finds one:
+  - a boss always raises it, whoever else is fighting: a Gatekeeper of any kind, a Cataclysm arena's boss, or any
+    creature at the Boss rung or above;
+  - finding the player raises it when no other living creature has that player as its target;
+  - finding anybody else raises it when no living creature or minion has a living target at all.
 - **An asynchronous save copies the record's persisted fields and its own task builds the JSON** from the copy. The game
   thread built the JSON before. The gather stays on the game thread, because it reads the world.
 
@@ -26,12 +29,19 @@ threshold and the 15 second clock. The owner set the frequent saving on 2026-08-
 Hardcore fight by closing the game. The longest a fight goes unsaved is still the clock's 15 seconds.
 
 **RULINGS AND JUDGEMENTS.**
-- The coordinating session ruled the three points on 2026-12-21: once per fight, the JSON off the game thread if the copy
-  is safe, and no other trigger reduced.
+- The coordinating session ruled on 2026-12-21: once per fight, the JSON off the game thread if the copy is safe, no other
+  trigger reduced, and the same day the boss rule: "a boss that notices the player always saves, whoever else is already
+  fighting", because the owner's reason for the frequent saving is a Hardcore character leaving a losing boss fight.
 - **The player's minions are counted apart from the player's own fight.** They are driven by the same controller class,
-  so a minion finding a target raised a save as well, which the ruling did not mention. One rule for both, "nobody at
-  all was fighting", would leave the moment a creature first notices the player unsaved whenever a minion was already
-  fighting. A judgement by the session that built it.
+  so a minion finding a target raised a save as well. One rule for both, "nobody at all was fighting", would leave the
+  moment a creature first notices the player unsaved whenever a minion was already fighting. Proposed by the session
+  that built it and accepted by the coordinating session.
+- **A boss that finds one of the player's minions first is saved too**, which is wider than the ruling's words. Turning
+  from the minion to the player is not a notice, because the boss already had a target, so the ruling's words alone would
+  leave that boss fight's start unsaved. A judgement by the session that built it.
+- **A kill and the next target are one save.** A brain keeps a dead target until it next chooses, so going straight to the
+  next one is not a notice. A different creature that notices somebody just after a kill ended every fight does raise
+  one, and that is a new fight.
 - **Writes queued behind a slow disk are not joined together.** Each holds its own copy until it is written. Before this
   each held its text, so what waits is of the same kind.
 
