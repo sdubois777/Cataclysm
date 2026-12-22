@@ -37,7 +37,6 @@ namespace CataclysmSkillVisualsFile
 	constexpr float LayerBodyCm = 240.0f;
 	constexpr float WayLengthCm = 400.0f;
 	constexpr float GlowBodyCm = 180.0f;
-	constexpr float SweepRadiusCm = 350.0f;
 	/** Across one struck body, 150 cm to each side of a body 192 cm high. */
 	constexpr float SweepBodyCm = 446.0f;
 	/** ONLY PARTLY FOLLOWS ITS SCALE: 5.2 m across at one and 3.8 m at a half, so 4 m is a little above a half. */
@@ -48,18 +47,18 @@ namespace CataclysmSkillVisualsFile
 	constexpr float LayerInBurstCm = LayerRadiusCm * 1.5f;
 
 	constexpr FCataclysmSkillVisual Rows[] = {
-		// Emberpierce: a cut as wide and as long as the stab reaches, the stab through it, and fire on the enemy it struck.
-		{TEXT("Demonic_Dagger_Heavy"), EMoment::Way, Sweep, ESize::Radius, SweepRadiusCm, 2},
+		// Emberpierce: a line of flame as long as the stab reaches, and fire on the enemy it struck. WITHOUT THE PACK'S CUT:
+		// narrowed to the skill's 60 degrees it leaves pale streaks beside and behind the user (seen in play, 2026-12-22).
 		{TEXT("Demonic_Dagger_Heavy"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
 		{TEXT("Demonic_Dagger_Heavy"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 3},
 
 		// Everywhere at Once: a small cut and fire at each enemy it arrives at, three times a second, so few at once: two
-		// cuts and three fires cost the game thread about 0.25 ms (measured one by one, 2026-12-22). And fire where the user
+		// cuts and two fires cost the game thread 0.20 to 0.26 ms (measured one by one, 2026-12-22). And fire where the user
 		// goes and comes back.
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Leave, DemonicLayer, ESize::Body, LayerBodyCm, 3},
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Leave, DemonicLayer, ESize::Body, LayerBodyCm, 2},
 		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, Sweep, ESize::Body, SweepBodyCm, 2},
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 3},
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Arrive, DemonicLayer, ESize::Body, LayerBodyCm, 3},
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 2},
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Arrive, DemonicLayer, ESize::Body, LayerBodyCm, 2},
 
 		// Ashwalk: fire and ash over both circles it strikes, and a line of fire between them.
 		{TEXT("Demonic_Dagger_Movement"), EMoment::Leave, DemonicLayer, ESize::Radius, LayerRadiusCm, 3},
@@ -78,8 +77,6 @@ namespace CataclysmSkillVisualsFile
 		{TEXT("Demonic_Dagger_Support"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 3},
 	};
 
-	/** The two names the pack's sweeps have for how much of a turn they cover: a part of one, so a half is 0.5. */
-	const FName SweepParameters[] = {TEXT("Degree"), TEXT("Arc")};
 	/** Where our effects draw what lies on the ground: this far below themselves. */
 	const FName FloorParameter(TEXT("Floor"));
 
@@ -151,8 +148,7 @@ namespace CataclysmSkillVisualsFile
 		if (TestAnswer)
 		{
 			TestAnswer->Asked.Add({FName(Visual.SkillRow), Visual.Moment, Visual.Path, Place.At, Place.Toward, Scale,
-								   FCataclysmSkillVisuals::SweepFor(Visual, Place),
-								   static_cast<float>(FCataclysmSkillVisuals::FacingFor(Visual, Place, UserYaw).Yaw),
+								   static_cast<float>(FCataclysmSkillVisuals::FacingFor(Place, UserYaw).Yaw),
 								   DamageType});
 		}
 	}
@@ -166,13 +162,6 @@ namespace CataclysmSkillVisualsFile
 			return;
 		}
 		Colour(*Component, DamageType);
-		if (const float Turn = FCataclysmSkillVisuals::SweepFor(Visual, Place); Turn > 0.0f)
-		{
-			for (const FName& Name : SweepParameters)
-			{
-				Component->SetVariableFloat(Name, Turn);
-			}
-		}
 		// WITH NO FLOOR FOUND the effect keeps its own figure, which is a standing body's.
 		if (float FloorZ = 0.0f; CataclysmEffectPlacement::FloorSurfaceUnder(User.GetWorld(), Place.At, FloorZ))
 		{
@@ -230,21 +219,12 @@ float FCataclysmSkillVisuals::ScaleFor(const FCataclysmSkillVisual& Visual, cons
 	return SizeCm > 0.0f && Visual.MadeSizeCm > 0.0f ? SizeCm / Visual.MadeSizeCm : 1.0f;
 }
 
-float FCataclysmSkillVisuals::SweepFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place)
-{
-	return FCString::Strcmp(Visual.Path, CataclysmSkillVisualsFile::Sweep) == 0
-		? FMath::Clamp(Place.AngleDegrees / 360.0f, 0.0f, 1.0f)
-		: 0.0f;
-}
-
-FRotator FCataclysmSkillVisuals::FacingFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place,
-										   float UserYaw)
+FRotator FCataclysmSkillVisuals::FacingFor(const FCataclysmVisualPlace& Place, float UserYaw)
 {
 	// FLAT, so an effect made to lie along the ground is not tipped toward a point above or below.
 	const FVector Way = Place.Toward - Place.At;
 	const float Yaw = Way.SizeSquared2D() < 1.0 ? UserYaw : static_cast<float>(Way.Rotation().Yaw);
-	// A SWEEP BEGINS AT ITS FACING AND GOES LEFT, so it is turned right by half of what it covers to lie across the facing.
-	return FRotator(0.0f, Yaw + SweepFor(Visual, Place) * 180.0f, 0.0f);
+	return FRotator(0.0f, Yaw, 0.0f);
 }
 
 void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysmVisualMoment Moment, FName DamageType,
@@ -270,7 +250,7 @@ void FCataclysmSkillVisuals::Play(const AActor* User, FName SkillRow, ECataclysm
 			continue;
 		}
 		MakeRoomFor(Visual);
-		const FRotator Facing = FacingFor(Visual, Place, User->GetActorRotation().Yaw);
+		const FRotator Facing = FacingFor(Place, User->GetActorRotation().Yaw);
 		// WHAT A BLOW LANDED ON TAKES ITS FLAMES ALONG when it moves. The other moments stay where they happened: the user
 		// has gone from the place it left.
 		const bool bGoesAlong = Moment == EMoment::Hit && Place.Body && Place.Body->GetRootComponent();

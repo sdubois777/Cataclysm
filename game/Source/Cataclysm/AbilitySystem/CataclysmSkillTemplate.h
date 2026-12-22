@@ -1373,10 +1373,10 @@ public:
 
 	/**
 	 * Draws this skill's own effects of one moment, from `At` toward `Toward`, on `Body` when one is given. Nothing for
-	 * a skill with none. `AngleDegrees` is how wide it strikes, 0 for no arc. See `FCataclysmSkillVisuals`.
+	 * a skill with none. See `FCataclysmSkillVisuals`.
 	 */
 	void DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
-						   const AActor* Body = nullptr, float AngleDegrees = 0.0f) const;
+						   const AActor* Body = nullptr) const;
 
 	/** The damage type this skill's effects take their colour from. */
 	FName TypeItsEffectsAreDrawnAs() const;

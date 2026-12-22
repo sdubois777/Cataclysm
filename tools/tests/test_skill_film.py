@@ -56,16 +56,18 @@ def test_before_is_on_the_left_and_after_on_the_right():
     assert whole.getpixel((1500, 400)) == (0, 0, 200)
 
 
-def test_the_warning_is_shown_where_the_effect_is_brightest(tmp_path):
-    files = []
-    for n, bright in enumerate((40, 250, 90)):
-        files.append(tmp_path / f"{n:04d}.png")
-        Image.new("RGB", (64, 36), (bright, 30, 10)).save(files[-1])
-    assert skill_film.brightest(files) == files[1]
+def test_the_warning_is_shown_at_its_moment_and_a_missing_picture_is_named(tmp_path, capsys):
+    text = COMMAND.read_text(encoding="utf-8")
+    seconds = dict(re.findall(r'^\t\tAdd\(\{TEXT\("(\w+)"\), ([\d.]+)f,', text, re.M))
+    assert list(skill_film.WARNED_AT) == list(skill_film.TAKES)
+    assert all(0.3 < at < float(seconds[take]) for take, at in skill_film.WARNED_AT.items())
+    assert not skill_film.warnings(tmp_path)
+    assert "emberpierce: no picture with a warning at 0.8 s" in capsys.readouterr().out
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed here")
-def test_a_whole_set_of_pictures_becomes_two_films_a_skill_and_the_warnings_sheet(tmp_path):
+def test_a_whole_set_of_pictures_becomes_two_films_a_skill_and_the_warnings_sheet(tmp_path, monkeypatch):
+    monkeypatch.setattr(skill_film, "WARNED_AT", dict.fromkeys(skill_film.TAKES, 0.1))
     for mode in skill_film.MODES:
         for take in skill_film.TAKES:
             (tmp_path / mode / take).mkdir(parents=True)

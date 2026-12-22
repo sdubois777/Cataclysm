@@ -37,6 +37,9 @@ MODES = ("before", "after", "warned")
 #: Each film's name in the game's command, and what the owner reads on it.
 TAKES = {"emberpierce": "Emberpierce", "ashwalk": "Ashwalk", "echo": "Echo", "everywhere_at_once": "Everywhere at Once",
          "slipstream": "Slipstream"}
+#: When the warning is shown, in seconds: while the skill's fire is largest. NOT THE BRIGHTEST PICTURE, which was tried: the floor
+#: is as bright as fire, and in the picture in which the user moves the camera's jump blurs everything.
+WARNED_AT = {"emberpierce": 0.8, "ashwalk": 0.5, "echo": 1.93, "everywhere_at_once": 1.4, "slipstream": 1.4}
 #: What today's drawing is made of, one file of each.
 OLDER_PACKS = ("Vefects/Easy_Shockwaves_VFX/Shared/Meshes/SM_VFX_In_Out_Cyl_01.uasset", "Knife_light/Mesh/SM_slash.uasset")
 #: From the best to the smallest: tried in this order until the file is small enough.
@@ -126,23 +129,14 @@ def film(folder: pathlib.Path, take: str) -> bool:
         str(gif))) and small
 
 
-def brightest(files: list[pathlib.Path]) -> pathlib.Path:
-    """The picture with the most pixels near white or bright fire: the moment an effect could hide the most."""
-    def lit(file: pathlib.Path) -> int:
-        with Image.open(file) as one:
-            return sum(one.convert("RGB").getchannel("R").resize((320, 180)).histogram()[215:])
-    return max(files, key=lit)
-
-
 def warnings(folder: pathlib.Path) -> bool:
-    """An enemy's warning under each of the five, at the brightest moment, on one sheet."""
+    """An enemy's warning under each of the five, while its fire is largest, on one sheet."""
     sheet = Image.new("RGB", (2 * WIDTH, 3 * HEIGHT))
     for n, (take, name) in enumerate(TAKES.items()):
-        files = pictures(folder, "warned", take)
-        if not files:
-            print(f"{take}: no picture with a warning")
+        chosen = folder / "warned" / take / f"{round(WARNED_AT[take] * PICTURES_A_SECOND):04d}.png"
+        if not chosen.is_file():
+            print(f"{take}: no picture with a warning at {WARNED_AT[take]} s")
             return False
-        chosen = brightest(files)
         with Image.open(chosen) as one:
             whole = one.convert("RGB").resize((WIDTH, HEIGHT))
         ImageDraw.Draw(whole).text((20, 16), f"{name}, {int(chosen.stem) / PICTURES_A_SECOND:.2f} s", fill="white",

@@ -5,6 +5,7 @@
 #if !UE_BUILD_SHIPPING
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -292,6 +293,10 @@ namespace CataclysmSkillFilm
 			Abilities->SetNumericAttributeBase(
 				UCataclysmVitalAttributeSet::GetManaAttribute(),
 				Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxManaAttribute()));
+			// THE ULTIMATE NEEDS FERVOUR, and without it nothing at all is drawn.
+			Abilities->SetNumericAttributeBase(
+				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+				Abilities->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute()));
 		}
 		Set(TEXT("Cataclysm.SkillEffects"), static_cast<EMode>(Run.Mode) == EMode::Before ? TEXT("0") : TEXT("1"));
 		return true;

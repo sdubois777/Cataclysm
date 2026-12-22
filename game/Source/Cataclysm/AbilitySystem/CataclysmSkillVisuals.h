@@ -57,8 +57,6 @@ struct FCataclysmVisualPlace
 	/** What it faces, and where the line ends. The same as `At` when it faces nothing. */
 	FVector Toward = FVector::ZeroVector;
 	float RadiusCm = 0.0f;
-	/** How wide the skill strikes, in degrees; 0 for a skill that has no arc. */
-	float AngleDegrees = 0.0f;
 	/** The body it is drawn on, or null. */
 	const AActor* Body = nullptr;
 };
@@ -85,11 +83,8 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 	/** How many times its made size an effect is drawn, 1 when the place gives no figure for it. */
 	static float ScaleFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);
 
-	/** How much of a turn a sweep covers, 0 to 1. 0 for every other effect, and where the skill has no arc. */
-	static float SweepFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place);
-
 	/** Which way an effect is turned: toward what the place faces, or as the user stands when it faces nothing. */
-	static FRotator FacingFor(const FCataclysmSkillVisual& Visual, const FCataclysmVisualPlace& Place, float UserYaw);
+	static FRotator FacingFor(const FCataclysmVisualPlace& Place, float UserYaw);
 
 	/**
 	 * Draws a skill's effects of one moment. Nothing when `HasOwn` is false. `Moment` must not be `While`, which
@@ -113,8 +108,7 @@ struct CATACLYSM_API FCataclysmSkillVisuals
 		FVector At = FVector::ZeroVector;
 		FVector Toward = FVector::ZeroVector;
 		float Scale = 1.0f;
-		/** How much of a turn a sweep was told to cover, and which way the effect was turned. */
-		float Sweep = 0.0f;
+		/** Which way the effect was turned. */
 		float Yaw = 0.0f;
 		FName DamageType;
 	};

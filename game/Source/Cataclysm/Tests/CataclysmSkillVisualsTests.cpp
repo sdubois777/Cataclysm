@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCastEffect.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmImpactEffect.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
@@ -205,25 +206,22 @@ bool FCataclysmSkillVisualsEmberpierceTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	const int32 SharedBefore = UCataclysmImpactEffect::TimesAsked;
 	TestTrue(TEXT("Emberpierce is used"), UseAimedAt(User, Stab, FVector(2.0f * M, 0.0f, 0.0f)));
 	CataclysmTestWorld::RunClock(World, 2.0f);
+	TestEqual(TEXT("the effect every other skill's blow draws is not drawn"), UCataclysmImpactEffect::TimesAsked, SharedBefore);
 
 	const TArray<FCataclysmSkillVisuals::FAsked> Thrusts = At(Answer, EMoment::Way);
 	const TArray<FCataclysmSkillVisuals::FAsked> Fires = At(Answer, EMoment::Hit);
-	if (!TestEqual(TEXT("a cut and a thrust"), Thrusts.Num(), 2) || !TestEqual(TEXT("one fire"), Fires.Num(), 1))
+	if (!TestEqual(TEXT("one thrust"), Thrusts.Num(), 1) || !TestEqual(TEXT("one fire"), Fires.Num(), 1))
 	{
 		return false;
 	}
-	const FCataclysmSkillVisuals::FAsked& Cut = Thrusts[0];
-	const FCataclysmSkillVisuals::FAsked& Thrust = Thrusts[1];
+	const FCataclysmSkillVisuals::FAsked& Thrust = Thrusts[0];
 	const FVector Way = Thrust.Toward - Thrust.At;
 	const FVector ToEnemy = Enemy->GetActorLocation() - Thrust.At;
 	TestEqual(TEXT("the thrust is as long as the stab reaches"), static_cast<float>(Way.Size2D()), 2.5f * M, 1.0f);
 	TestTrue(TEXT("and points at the enemy"), FVector::DotProduct(Way.GetSafeNormal2D(), ToEnemy.GetSafeNormal2D()) > 0.999);
-	// A SWEEP BEGINS AT ITS FACING AND GOES LEFT, so half of the 60 degrees to the right puts its middle on the enemy.
-	TestEqual(TEXT("the cut covers 60 of 360 degrees"), Cut.Sweep, 60.0f / 360.0f, 0.001f);
-	TestEqual(TEXT("with its middle on the enemy"), Cut.Yaw, static_cast<float>(ToEnemy.Rotation().Yaw) + 30.0f, 0.1f);
-	TestEqual(TEXT("the thrust covers no arc"), Thrust.Sweep, 0.0f);
 	TestEqual(TEXT("and is turned at the enemy"), Thrust.Yaw, static_cast<float>(ToEnemy.Rotation().Yaw), 0.1f);
 	TestEqual(TEXT("the fire is on the enemy"), Fires[0].At, Enemy->GetActorLocation(), 1.0f);
 	TestEqual(TEXT("in the Demonic colour"), Fires[0].DamageType, FName(TEXT("Demonic")));

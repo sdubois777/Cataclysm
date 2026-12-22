@@ -18,14 +18,18 @@ learned from open sources (`docs/Niagara_Conventions.md`, section 5A).
 
 | Skill | The pack's | Ours |
 | :-- | :-- | :-- |
-| Emberpierce | a sweep cut to the skill's 60 degrees and 2.5 m | a line of flame through it, and flames on the enemy struck |
-| Everywhere at Once | a small sweep at each arrival, two at once at most | flames at each arrival and where the user goes and comes back, three at once at most |
+| Emberpierce | nothing | a line of flame as long as the stab reaches, and flames on the enemy struck |
+| Everywhere at Once | a small sweep at each arrival, two at once at most | flames at each arrival and where the user goes and comes back, two at once at most |
 | Ashwalk | dust at both ends | flames at both ends and a line of flame between them |
 | Echo | a burst where the user returns | flames in it, and a line of flame on the way back |
 | Slipstream | nothing | a glow on the body while it lasts, and flames each time it gives the movement skill back |
 
 **WHAT WAS DECIDED ON THE WAY:**
 - **The pack's straight effects are left out.** They are about 11 m long at every scale, and these skills reach 2.5 to 14 m.
+- **Emberpierce was to have the pack's sweep, cut to the skill's 60 degrees.** Seen in play it left pale streaks beside and
+  behind the user, outside what the skill strikes, so it was taken out.
+- **The effect every blow draws on what it struck is not drawn for these skills' blows.** Its wide pale rings lay over the new
+  flames. A basic attack and every other skill still draw it.
 - **The pack's effects keep their own colours.** Their colour setting changes nothing from outside. So the pack can only serve
   damage types near its red and its violet: by a judgement from pictures, 37 of the 228 skills that have a shape.
 - **No marker and no ring stays on the floor for a player's skill** (the owner's ruling of 2026-12-14). Our line leaves embers
@@ -34,10 +38,11 @@ learned from open sources (`docs/Niagara_Conventions.md`, section 5A).
 - **A switch, `Cataclysm.SkillEffects 0`, draws the five as before**, to compare the two.
 
 **WHAT IT COSTS**, on the game thread, measured on this desktop in an editor build with each effect started three times a second,
-as an average over its life: our flames 45 to 50 microseconds, our glow 33 to 34, our line 51 to 54 before its trail was made
-to last longer; the pack's sweep 54 and burst 20. The most at once, in Everywhere at Once, is two sweeps and three
-flames: about 0.25 milliseconds together, calculated from the figures above. Three and four would have been 0.36, over the 0.3
-this work was given.
+as an average over its life: our flames 45 to 62 microseconds, our glow 33 to 40, our line 75 with its longer trail; the pack's
+sweep 51 to 54 and burst 15 to 20. The higher figures are of one run, in which all three of ours cost a fifth to a third more
+than in the runs before it; the line with its longer trail was measured in that run only. The most at once, in Everywhere at
+Once, is two sweeps and two flames: about 0.2 milliseconds, and 0.26 if everything costs a quarter more, calculated from the
+figures above. This work was given 0.3.
 
 ---
 
