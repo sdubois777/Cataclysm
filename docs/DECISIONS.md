@@ -2,6 +2,44 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Void Nexus's voidlings: from 60% of its health each Devour raises one out of every dark seal, and a lit seal takes them off
+
+**SAID FIRST.**
+- **The compiler has read it. Nothing has been run in Unreal yet.**
+- **Nobody has played it.** Not whether a voidling is seen in time as it climbs out of a black floor, and not whether three of
+  them beside the wedges, the pull and a Black Shot are too much.
+- **They can add up.** Three is the most for one Devour. A player who kills none and lets none cling can have six at the next.
+
+**THE OWNER, 2026-12-21**, accepted on the page of the fight: "from 60% health. After each Devour one climbs out of each dark
+seal, three at most, and runs at you", and that it "clings to you, as on Void floors: 6% less damage, resistances and movement
+for each one, until you step on a lit seal".
+
+**THE COORDINATING SESSION RULED, 2026-12-22:** when the boss dies its voidlings die at once, those that cling fall off, and none
+of them pays anything; "three at most" is three for each Devour; and a voidling is seen climbing out of the seal's middle.
+
+**WHAT WAS BUILT.**
+- **Raised** (`ACataclysmVoidNexusCharacter::RaiseTheVoidlings`). When a Devour hits and the boss has 60% of its health or less,
+  one Common voidling comes out of the middle of every dark seal. The seal just used is dark by then, so one comes up where the
+  player stands. That is one, two or three, by how many Devours have hit.
+- **The climb is the Death arena's Risen's**, and is now every creature's to use (`ACataclysmEnemyCharacter::BeginTheClimb`): from
+  1.8 metres down, for 1.5 seconds. It strikes nobody and does not cling meanwhile, and can be struck. The Risen climb as before.
+- **They cling by the one rule every voidling has**, and here a lit seal takes all of them off, a dark one none. The panel of the
+  floor says "a lit seal takes them off" in this room.
+- **Their end** (`ACataclysmDungeonGameMode::EndTheVoidlings`): the boss's death ends those that stand and takes off those that
+  cling, also when it is the answer to its own Devour that kills it.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **The climb is the only warning**, 1.5 seconds, as the rule for every Cataclysm boss asks 1 to 2. No circle marks the seal.
+2. **A voidling left alive is dragged towards the middle by the next Devour**, as every creature in the room is, and is not hit.
+
+**RESEARCH.** None new. The creature, its clinging and the shape of the fight were researched for their own entries of 2026-12-21.
+
+**TESTS.** Three in `Cataclysm.VoidNexusVoidlings.`: when and where they are raised, how they climb and when they cling; that a lit
+seal takes them off and a dark one does not; and their end with the boss, killed by the player and by an answer to its Devour.
+`tools/tests/test_the_void_nexus_voidlings.py` reads the design document and the code on every pull request.
+
+---
+
 ## 2026-12-22 — Ground that burns a target once a second between its zones does so every second: the Void Nexus's wedges, six dungeon rules and the player's ground of several patches lost up to half of their burns
 
 **SAID FIRST.**
@@ -646,7 +684,8 @@ constructor's line.
 - **The first pictures of its room, taken the same day before this fight was built, showed two faults:** the golem was
   mostly silver, and it stood on the grey steps of the way out. Both are corrected here, and the pictures of a fight, taken
   the same evening, show neither.
-- **Its voidlings are not here.** A campaign that faces the Void still fights the plain Gatekeeper in this room.
+- **Its voidlings are not here**; the entry of 2026-12-22 on them has them. A campaign that faces the Void still fights the plain
+  Gatekeeper in this room.
 
 **THE OWNER, 2026-12-21**, accepted a page of the whole fight. This is that page's Devour, and what goes with it.
 
@@ -668,8 +707,8 @@ The damage is what lands on the character at the end of tier 1, who has 708 heal
 - **The boss bar counts down**, "Devour in 12", after the boss's name.
 - **An arrow at the edge of the screen points at each lit seal out of sight**, from before the first action until the boss
   is dead. They are the Death boss's headstone arrows, drawn in the seals' own colour.
-- **It roars at 60% of its health too**, for 2.5 seconds, taking 90% less damage meanwhile. Nothing else begins there until
-  the voidlings are built.
+- **It roars at 60% of its health too**, for 2.5 seconds, taking 90% less damage meanwhile. Its voidlings begin
+  there since 2026-12-22.
 - **A dark purple layer lies over its body, all but its eye.** The metal of its limbs has a fixed silver in the pack's
   material, which no parameter reaches. A tenth of the light on the metal comes through the layer. The lines on its limbs
   glow stronger under it, so that what comes through is about what the pack ships.

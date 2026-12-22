@@ -15631,6 +15631,23 @@ int32 ACataclysmDungeonGameMode::TakeTheVoidlingsOff(const TCHAR* Why)
 	return Off;
 }
 
+void ACataclysmDungeonGameMode::EndTheVoidlings(const TCHAR* Why)
+{
+	const TArray<ACataclysmEnemyCharacter*> Standing = VoidlingsNow();
+	for (ACataclysmEnemyCharacter* Voidling : Standing)
+	{
+		// THE ORDINARY DEATH, WITH AN EMPTIED LAST BLOW so no killer is named, as a beam of Divine Wrath destroys one.
+		if (UCataclysmAbilitySystemComponent* Its =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Voidling)))
+		{
+			Its->RecordLastBlow(FCataclysmLastBlow());
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+		}
+	}
+	TakeTheVoidlingsOff(Why);
+	UE_LOG(LogCataclysm, Log, TEXT("Voidlings: %s ended %d that stood on floor %d"), Why, Standing.Num(), FloorNumber);
+}
+
 TArray<ACataclysmFloorObject*> ACataclysmDungeonGameMode::GrimTotemsNow() const
 {
 	TArray<ACataclysmFloorObject*> Standing;
@@ -26891,10 +26908,11 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 	else if (VoidParasiteStacks > 0)
 	{
 		Counting.Add(FName(UCataclysmFloorModifierPanelLayout::VoidlingsKey),
-					 FString::Printf(TEXT("%d of %d: %.0f%% less damage, resistances and movement speed; standing in light "
-										  "takes them off"),
+					 FString::Printf(TEXT("%d of %d: %.0f%% less damage, resistances and movement speed; %s takes them off"),
 									 VoidParasiteStacks, Effects::VoidParasiteMostStacks,
-									 Effects::VoidParasiteLessPercent(VoidParasiteStacks)));
+									 Effects::VoidParasiteLessPercent(VoidParasiteStacks),
+									 CurrentFloor && CurrentFloor->IsNexusRoom() ? TEXT("a lit seal")
+																				 : TEXT("standing in light")));
 	}
 
 	// AND GOLDEN SPIRES: how many stand. Issues #1820 and #41.

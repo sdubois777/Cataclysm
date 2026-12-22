@@ -19,13 +19,14 @@
  *   player's minions.
  *
  * WHAT STOPS IT CLINGING (`MayClingTo`): killing it first; a stun, a freeze or a knockdown, for as long as that lasts;
- * fear, while it flees; and being the player's own (a thrall fights for the player).
+ * fear, while it flees; being the player's own (a thrall fights for the player); and climbing out of a seal of the Void
+ * Nexus's room, until it stands.
  *
  * THE CLINGING IS NOT HERE. The dungeon game mode does it on its beat for every voidling that stands, wherever it came
  * from (`ACataclysmDungeonGameMode::StepVoidParasite`), because the count of those that cling is the player's and not any
  * one creature's. WHERE THEY COME FROM: a Void floor's own groups, three together (`FCataclysmFloorPopulator::
- * PackKindsFor`); a kill on a floor with Void Parasite (`NoteDeathForVoidParasite`); and a boss's room that asks for one
- * (`RaiseAVoidling`).
+ * PackKindsFor`); a kill on a floor with Void Parasite (`NoteDeathForVoidParasite`); and the Void Nexus's Devour, out of
+ * its room's dark seals (`ACataclysmVoidNexusCharacter::RaiseTheVoidlings`).
  *
  * EVERY FIGURE IS THE IMP'S, by the ruling of 2026-09-25: until 2026-12-21 a voidling WAS an Imp with a mark on it, and
  * only Void Parasite made any. `ARCHETYPES["Voidling"]` and `ABILITIES["Voidling"]` in the simulation hold them, and
@@ -47,8 +48,9 @@ public:
 	virtual float RoamRadiusCm() const override { return VoidlingRoamRadiusCm; }
 
 	/**
-	 * Whether it clings to `Player` now: it stands, it is the player's enemy, nothing stops it acting, it is not fleeing,
-	 * and it is within `UCataclysmDungeonModifierEffects::VoidParasiteAttachCm` of the player, measured flat. The
+	 * Whether it clings to `Player` now: it stands and is not climbing out of the ground any more, so a player on the seal
+	 * it comes out of has that long to go; it is the player's enemy, nothing stops it acting, it is not fleeing, and it is
+	 * within `UCataclysmDungeonModifierEffects::VoidParasiteAttachCm` of the player, measured flat. The
 	 * coordinating session ruled the stun and the player's own on 2026-12-21; the fear is the writing session's judgement,
 	 * because every other thing a creature does to the player stops for both (`UCataclysmFear::FleeSourceOf`).
 	 */

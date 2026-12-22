@@ -137,7 +137,10 @@ struct CATACLYSM_API FCataclysmVoidNexusFight
 	/** Seconds from `Seconds` into the fight to the next Devour's hit. */
 	static float SecondsToDevour(float Seconds) { return (DevoursBy(Seconds) + 1) * RoundSeconds - Seconds; }
 
-	/** AT 60% OF ITS HEALTH IT ROARS, and its voidlings, which are not built yet, join from there. */
+	/**
+	 * AT 60% OF ITS HEALTH IT ROARS, and from there every Devour raises one voidling out of each dark seal, the seal it has
+	 * just put out among them: three at most, because no more are dark at once (`DevoursASealStaysDark`).
+	 */
 	static constexpr float VoidlingsHealthFraction = 0.6f;
 
 	/** AT A QUARTER it roars again, and from there every Erase marks a second wedge straight across from the first. */

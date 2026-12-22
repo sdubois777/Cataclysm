@@ -3302,8 +3302,8 @@ public:
 
 	/**
 	 * The class of the boss this arena is given: `CataclysmBossClassFor`'s, except that THE VOID NEXUS STANDS ONLY WHILE
-	 * THE CAMPAIGN IS KEPT, as in a practice fight. A campaign can face the Void from tier 4, and the Nexus's fight is not
-	 * whole yet: its voidlings are missing. This function goes when `CataclysmBossClassFor` names the Nexus.
+	 * THE CAMPAIGN IS KEPT, as in a practice fight. A campaign can face the Void from tier 4, and keeps the Gatekeeper until
+	 * a save holds the Nexus's fight. This function goes when `CataclysmBossClassFor` names the Nexus.
 	 */
 	TSubclassOf<class ACataclysmEnemyCharacter> CataclysmBossClassHere() const;
 
@@ -3947,8 +3947,8 @@ public:
 
 	/**
 	 * One voidling raised by a rule where the point falls: a Common that sees as far as a Vengeful Wraith, so it comes for
-	 * the player from anywhere on the floor, and that pays nothing. Void Parasite's kills ask for one, and a boss's room
-	 * may. Null when none could be placed. Step 5b of the Void plan, 2026-12-21.
+	 * the player from anywhere on the floor, and that pays nothing. Void Parasite's kills ask for one, and the Void Nexus
+	 * for one out of each dark seal. Null when none could be placed. Step 5b of the Void plan, 2026-12-21.
 	 */
 	ACataclysmEnemyCharacter* RaiseAVoidling(const FVector& Where);
 
@@ -3958,6 +3958,12 @@ public:
 	 * the player's stats comes back on the next beat. `Why` is for the log: "a light".
 	 */
 	int32 TakeTheVoidlingsOff(const TCHAR* Why);
+
+	/**
+	 * Every voidling a rule raised dies where it stands, by nobody's blow and paying nothing, and every one that clings
+	 * comes off the player. For the end of the fight they belong to. The coordinating session, 2026-12-22.
+	 */
+	void EndTheVoidlings(const TCHAR* Why);
 
 	/**
 	 * Whether a light zone of this floor covers the point, measured flat: a zone voidlings are taken off in or one of

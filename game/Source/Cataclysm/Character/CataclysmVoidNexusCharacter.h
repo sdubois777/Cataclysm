@@ -23,7 +23,11 @@ struct FCataclysmOneCastsSweeps;
  * marked on the floor first: Smash near it, the Black Shot further away, and Erase, which leaves a slice of the room
  * burning. Every 30 seconds it Devours: it drags everything in, and whoever is on no lit seal (`ACataclysmNexusSeal`) is
  * hit. It roars at 60% of its health and at a quarter, and from the second Erase marks two slices. The figures and their
- * reasons are `FCataclysmVoidNexusFight`'s. Its voidlings are not built yet.
+ * reasons are `FCataclysmVoidNexusFight`'s.
+ *
+ * FROM 60% OF ITS HEALTH A VOIDLING CLIMBS OUT OF EACH DARK SEAL when a Devour has hit, and runs at the player. It clings,
+ * as on any Void floor (`ACataclysmDungeonGameMode::StepVoidParasite`), until the player steps on a lit seal. When the
+ * Nexus dies its voidlings die with it, those that cling come off, and none of them pays anything.
  *
  * ONLY A PRACTICE FIGHT RAISES IT TODAY (`Cataclysm.PracticeBoss Void <tier>`,
  * `ACataclysmDungeonGameMode::CataclysmBossClassHere`). A campaign can draw the Void from tier 4, and there the
@@ -73,6 +77,9 @@ public:
 
 	/** Whether an Erase marks two wedges now: it is past the last of its health's marks. */
 	bool ErasesTwice() const { return CurrentPhase() > PhaseHealthFractions.Num(); }
+
+	/** Whether a Devour raises voidlings now: it is past the first of its health's marks. */
+	bool RaisesVoidlings() const { return CurrentPhase() > 1; }
 
 	/** The wedges burning now. */
 	TArray<ACataclysmGroundZone*> BurningWedges() const;
@@ -246,8 +253,20 @@ private:
 	/** What its clock asks of Devour this frame: the seals' warning, the floor's mark, the clip, and the hit. */
 	void StepDevour();
 
-	/** Hits everything hostile that is on no lit seal, and puts out the seal the player used. */
+	/** Hits everything hostile that is on no lit seal, puts out the seal the player used, and raises its voidlings. */
 	void LandTheDevour();
+
+	/**
+	 * One voidling out of the middle of each dark seal, climbing. JUDGEMENT: it climbs as the Death arena's Risen do, 1.5
+	 * seconds, and that is its warning.
+	 */
+	void RaiseTheVoidlings();
+
+	/** The voidlings that cling to a player on a lit seal come off. */
+	void LetALitSealTakeThemOff();
+
+	/** The dungeon its room is a floor of, which raises voidlings and counts those that cling. Null in a room alone. */
+	class ACataclysmDungeonGameMode* Dungeon() const;
 
 	/** The roar it held back while an attack of its own was marked, in what is left of its phase change. */
 	void PlayTheRoarItHeldBack();

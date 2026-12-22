@@ -51,20 +51,12 @@ namespace CataclysmVoidNexusDevourTest
 	using CataclysmVoidNexusTest::IsSameLoss;
 	using CataclysmVoidNexusTest::KillTheNexus;
 	using CataclysmVoidNexusTest::LostTo;
+	using CataclysmVoidNexusTest::PassUntil;
 	using CataclysmVoidNexusTest::StandTheNexus;
 	using CataclysmVoidNexusTest::Warnings;
 	using CataclysmVoidNexusTest::WoundTo;
 
 	const TCHAR* const NameOf[] = {TEXT("nothing"), TEXT("held"), TEXT("flash"), TEXT("drag"), TEXT("rest")};
-
-	/** `Boss`'s fight until its clock says `Seconds`. */
-	void PassUntil(const FNexusFight& Fight, FNexus* Boss, float Seconds, TFunctionRef<void()> EachStep = [] {})
-	{
-		for (int32 Steps = 0; Steps < 6000 && Boss->FightSeconds() < Seconds - 0.01f; ++Steps)
-		{
-			Fight.Pass(Boss, 0.05f, EachStep);
-		}
-	}
 
 	/** What a hit of Devour's share and kind takes from the player, which has to be something: the control for its own. */
 	float OneDevoursHit(FAutomationTestBase& Test, const FNexusFight& Fight, FNexus* Boss)

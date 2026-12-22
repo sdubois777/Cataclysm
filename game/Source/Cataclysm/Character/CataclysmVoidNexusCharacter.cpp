@@ -19,6 +19,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmNexusSeal.h"
 #include "Engine/SkeletalMesh.h"
@@ -51,6 +52,7 @@ static_assert(FCataclysmVoidNexusFight::RoomReachCm == ACataclysmDungeonFloor::N
 	"A wedge and a Black Shot must end at the room's wall.");
 static_assert(FCataclysmVoidNexusFight::EraseBurnSeconds <= FCataclysmVoidNexusFight::RoundSeconds,
 	"A wedge that burned for longer than a round would still burn beside every Erase of the next one.");
+static_assert(FCataclysmVoidNexusFight::DevoursASealStaysDark == 3, "The page's rule: three voidlings at most.");
 static_assert(ACataclysmDungeonFloor::NexusSealCount - FCataclysmVoidNexusFight::DevoursASealStaysDark >= 2,
 	"The page's rule: two seals are always lit.");
 
@@ -272,7 +274,14 @@ void ACataclysmVoidNexusCharacter::Tick(float DeltaSeconds)
 		DismissItsMarkers();
 	}
 	StepDevour();
+	LetALitSealTakeThemOff();
 	DrawThemIn(DeltaSeconds);
+}
+
+ACataclysmDungeonGameMode* ACataclysmVoidNexusCharacter::Dungeon() const
+{
+	const TActorIterator<ACataclysmDungeonGameMode> Mode(GetWorld());
+	return Mode ? *Mode : nullptr;
 }
 
 void ACataclysmVoidNexusCharacter::DrawThemIn(float DeltaSeconds)
@@ -401,8 +410,48 @@ void ACataclysmVoidNexusCharacter::LandTheDevour()
 		DarkSeals.Add(Used);
 	}
 
+	// AND ITS VOIDLINGS BEFORE THE HIT, for the same reason: its death ends those that stand.
+	RaiseTheVoidlings();
+
 	StrikeThese(Caught, Fight::DevourDamagePercent, DevourTags, TEXT("Devour"));
 	PlayTheRoarItHeldBack();
+}
+
+void ACataclysmVoidNexusCharacter::RaiseTheVoidlings()
+{
+	ACataclysmDungeonGameMode* Mode = RaisesVoidlings() ? Dungeon() : nullptr;
+	if (!Mode)
+	{
+		return;
+	}
+	int32 Raised = 0;
+	for (const TWeakObjectPtr<ACataclysmNexusSeal>& Seal : DarkSeals)
+	{
+		ACataclysmEnemyCharacter* One = Seal.IsValid() ? Mode->RaiseAVoidling(Seal->GetActorLocation()) : nullptr;
+		if (!One)
+		{
+			continue;
+		}
+		// OUT OF THE SEAL'S MIDDLE: a floor places a creature in the middle of a cell, which is up to 2.8 m beside it.
+		const FVector Middle = Seal->GetActorLocation();
+		const double Stands = One->GetActorLocation().Z;
+		One->SetActorLocation(FVector(Middle.X, Middle.Y, Stands), /*bSweep=*/false, nullptr,
+							  ETeleportType::TeleportPhysics);
+		One->BeginTheClimb(Stands);
+		++Raised;
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Void Nexus: %d voidling(s) climb out of %d dark seal(s)"), Raised, DarkSeals.Num());
+}
+
+void ACataclysmVoidNexusCharacter::LetALitSealTakeThemOff()
+{
+	ACataclysmDungeonGameMode* Mode = Dungeon();
+	const TActorIterator<ACataclysmPlayerCharacter> Player(GetWorld());
+	if (Mode && Player && Mode->VoidParasiteStacksHeld() > 0
+		&& ACataclysmNexusSeal::IsSafe(GetWorld(), Player->GetActorLocation()))
+	{
+		Mode->TakeTheVoidlingsOff(TEXT("a lit seal"));
+	}
 }
 
 void ACataclysmVoidNexusCharacter::PlayPhaseChangeClip(float Seconds)
@@ -641,6 +690,10 @@ void ACataclysmVoidNexusCharacter::ClearTheFloorOfItsAttacks()
 void ACataclysmVoidNexusCharacter::HandleDeath()
 {
 	ClearTheFloorOfItsAttacks();
+	if (ACataclysmDungeonGameMode* Mode = Dungeon())
+	{
+		Mode->EndTheVoidlings(TEXT("the Void Nexus's death"));
+	}
 	// AND A SMASH'S WARNING, which its brain draws and not it: that blow will not land.
 	if (ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController()))
 	{
