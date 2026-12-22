@@ -33,7 +33,7 @@ def book() -> openpyxl.Workbook:
     skills.append(script.SKILL_COLUMNS)
     skills.append(NEIGHBOUR)
     for skill in script.ROWS:
-        skills.append((skill.weapon, script.DAMAGE_TYPE, skill.slot))
+        skills.append((skill.weapon, script.last.DAMAGE_TYPE, skill.slot))
     return made
 
 

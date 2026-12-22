@@ -235,9 +235,9 @@ def test_the_script_fills_an_empty_cell_keeps_a_stated_one_and_refuses_text(work
         workbook_script.apply(copy)
 
 
-def test_many_arms_alone_costs_what_one_hit_of_the_slots_damage_over_its_reach_costs():
+def test_many_arms_costs_what_one_hit_of_the_slots_damage_over_its_reach_costs():
     """The owner's ruling of 2026-12-21, for an Ultimate that strikes many times and keeps its user from attacking."""
-    assert skill_costs.PRICED_AS_ONE_HIT == {"Many Arms"}
+    assert skill_costs.PRICED_AS_ONE_HIT == {"Many Arms", "Under Its Skin"}
     slots = skill_costs.slot_damage_percents()
     [row] = [row for row in named_rows() if row["SkillName"] == "Many Arms"]
     once = skill_costs.price("Any", "Ultimate", "Strike", 400.0, "Radius=8; Angle=360; ForcedMovement=Pull", slots)

@@ -2335,7 +2335,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerInsideLetGoTest,
 /**
  * Under Its Skin let go at once takes 400% of the enemy it was inside, against the 300% of the one beside it; let go a
  * second later, 650%. ALWAYS FROM BEHIND: with 100% more damage from behind given to the skill, let go at once takes
- * 800%. A START NO KEY MADE, which nothing could let go of, comes out at once for 400%.
+ * 800%, and so it does with a wall at the enemy's back, where the fighter comes out before it. A START NO KEY MADE, which nothing could let go of, comes out at once for 400%.
  */
 bool FCataclysmVoidDaggerInsideLetGoTest::RunTest(const FString&)
 {
@@ -2354,13 +2354,15 @@ bool FCataclysmVoidDaggerInsideLetGoTest::RunTest(const FString&)
 		float HeldSeconds;
 		float FromBehind;
 		bool bNoKey;
+		bool bWallAtItsBack;
 		float Percent;
 	};
 	const FTry Tries[] = {
-		{TEXT("let go at once"), 0.0f, 0.0f, false, 400.0f},
-		{TEXT("let go after a second"), 1.0f, 0.0f, false, 650.0f},
-		{TEXT("let go at once with twice the damage from behind"), 0.0f, 100.0f, false, 800.0f},
-		{TEXT("started by no key"), 0.0f, 0.0f, true, 400.0f},
+		{TEXT("let go at once"), 0.0f, 0.0f, false, false, 400.0f},
+		{TEXT("let go after a second"), 1.0f, 0.0f, false, false, 650.0f},
+		{TEXT("let go at once with twice the damage from behind"), 0.0f, 100.0f, false, false, 800.0f},
+		{TEXT("the same with a wall at its back"), 0.0f, 100.0f, false, true, 800.0f},
+		{TEXT("started by no key"), 0.0f, 0.0f, true, false, 400.0f},
 	};
 	int32 Place = 0;
 	for (const FTry& Each : Tries)
@@ -2373,6 +2375,11 @@ bool FCataclysmVoidDaggerInsideLetGoTest::RunTest(const FString&)
 		FLastVoidCreature Near(World, HostAt + FVector(4.0f * LastVoidMetre, 3.0f * LastVoidMetre, 0.0f));
 		LastVoidTurnWest(Host);
 		LastVoidTurnWest(Near);
+		if (Each.bWallAtItsBack)
+		{
+			// 4 m DEEP AND 4 m WIDE, from 60 cm behind its middle, so there is no room there.
+			LastVoidWall(World, HostAt + FVector(260.0f, 0.0f, 0.0f), FVector(200.0f, 200.0f, 3.0f * LastVoidMetre));
+		}
 		UCataclysmMovementSkill* Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Dagger_Ultimate"));
 		if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
 		{
@@ -2389,6 +2396,8 @@ bool FCataclysmVoidDaggerInsideLetGoTest::RunTest(const FString&)
 		}
 		TestFalse(FString::Printf(TEXT("%s: its user is out"), Each.What), Skill->IsInside() || Skill->IsActive());
 		TestTrue(FString::Printf(TEXT("%s: the enemy beside is struck"), Each.What), Near.Lost() > 0.0f);
+		TestEqual(FString::Printf(TEXT("set-up: %s: its user came out behind the enemy"), Each.What),
+				  UCataclysmSkillEffects::IsBehind(User.Actor, Host.Actor), !Each.bWallAtItsBack);
 		const float Percent = Near.Lost() > 0.0f ? Host.Lost() / Near.Lost() * 300.0f : 0.0f;
 		TestEqual(FString::Printf(TEXT("%s: per cent taken of the enemy it was inside"), Each.What), Percent,
 				  Each.Percent, 20.0f);

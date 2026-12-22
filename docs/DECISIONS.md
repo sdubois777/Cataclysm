@@ -2,6 +2,77 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The five Void skills of the Dagger: a buff whose hits land twice, a swap with an enemy, and an Ultimate that hides its user inside one
+
+**SAID FIRST.**
+- **Not yet run in Unreal when this was written.** The entry's last paragraph names the tests.
+- **Nobody has played it.** Every number is a first guess.
+- **With these five no weapon the Void can roll on has an empty skill slot.**
+- **"A Thousand Absences", the Ultimate first drafted for the Dagger, is not built.** The owner found it too like Everywhere at Once.
+
+**THE OWNER'S WORDS.** On 2026-12-21, on the lists of the last twenty-five Void skills: "Dagger - the ultimate seems to be
+basically the same thing as the death dagger ultimate everywhere at once", and "The rest seems good". The same evening, at 22:39,
+the owner chose Under Its Skin in its place, from a page of the coordinating session. Its text there: "You step inside an enemy up
+to 10 m away, a boss too, and nothing can touch you there. The others crowd around it to get at you. Then you cut your way out
+through its back." And: "Hold the key to stay inside, up to 2 seconds. Let go to come out." And: "The enemy you were inside takes 400% if you
+come out at once, and up to 900% after 2 seconds, always as a blow from behind. Every other enemy within 6 m takes 300%." And:
+"150 mana, 50 Fervour, and 20 s from the moment you come out."
+
+**WHAT.** `tools/reapply_void_dagger_skills_workbook.py` fills the five rows.
+
+| Skill | Slot | What it does | Damage | Cooldown | Mana |
+|---|---|---|---|---|---|
+| Hollow Edge | Support | For 8 seconds every hit the player lands lands on the same enemy again 1.5 seconds later. The second hit does not repeat | 30% of each hit | 8 s | 24 |
+| Absent Cut | Heavy | A stab at one enemy, which loses 1% of its current health a second for 4 seconds. Twice the damage from behind | 230%, 460% from behind | none | 8 |
+| Slip Out | Movement | A run of up to 9 meters in 0.6 seconds straight through enemies, during which the player cannot be targeted. Each enemy passed is struck as though from behind | 100% | 3.8 s | 16 |
+| Trade Places | Special | The player and the enemy nearest the aim, up to 12 meters away, change places. It is struck and loses 1% of its current health a second for 4 seconds. Never a boss | 150% | 4.4 s | 16 |
+| Under Its Skin | Ultimate | The owner's text above | 400% to 900%, and 300% to the others | 20 s | 150 |
+
+An Ultimate also costs 50 Fervour, the slot's figure.
+
+**THE CODE.** Three of the five needed some. Absent Cut and Slip Out are written with what rows could already state.
+
+| Parameter | What it does | For |
+|---|---|---|
+| `HitsAgainPercent=<percent>`, `HitsAgainAfter=<seconds>` | On a self buff, together: each hit its holder lands comes again | Hollow Edge |
+| `SwapsWithEnemy=1` | On a swap: with an enemy, and not with a minion | Trade Places |
+| `Mode=Inside` | A movement mode: into an enemy, held, and out through its back | Under Its Skin |
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **Hollow Edge's second hit is the delayed hit this game already has** (the skill enchantment of Flaying Lash): a critical strike
+   comes again as a critical strike, and the second hit gives no ailment, restores no health by leech and sets off nothing that a
+   hit sets off. A hit landed while the buff runs comes again after it has ended too. Damage over time is no hit and does not repeat.
+2. **"The enemy you point at" is the enemy whose body is nearest the aim**, within the skill's range and in the player's sight, for
+   Trade Places and for Under Its Skin alike. With none, the press is refused and costs nothing.
+3. **Trade Places passes over a boss**, and an enemy that nothing can move or that is immune to displacement, and takes the next
+   nearest. Both must fit where the other stood. It counts as a relocation and not as a pull.
+4. **Neither skill chooses an enemy that cannot be hit**: a Diver in its dive, a Psyker that has split. Nor a portal, a siege
+   standard or another object of the floor, which is no creature with a skin. The floor's objects within 6 meters are still struck.
+5. **Inside, the player goes where the enemy goes, takes no step and uses no other skill, movement skills and auras included.** The
+   enemies' own choice of whom to attack does not ask whether that one can be touched, so they still come and strike, and no blow
+   lands. Damage over time already on the player goes on: it is not a blow.
+6. **When the enemy dies or disappears, the player comes out at once** and the others within 6 meters take their 300%.
+7. **When something cancels the skill, the player comes out and nobody is struck.** The cost is paid at the press, so the cooldown
+   runs then too.
+8. **The 6 meters are measured from the enemy the player was inside**, not from the player.
+9. **With no room behind the enemy the player comes out beside it.** The blow is one from behind all the same.
+10. **A use that no key made comes out at once**, for 400%: nothing could let go of its key.
+11. **Under Its Skin costs what one hit of 400% over 6 meters costs**, which is the 150 mana and the 20 seconds of the owner's text.
+    `tools/skill_costs.py` names it beside Many Arms for that.
+12. **One use of Absent Cut takes 1.2 times a basic attack**, as the Dagger's two other stabs, Emberpierce and Gravepoint.
+13. **The drafted keystone Shared Burden**, "When a hit of yours strikes only one enemy", is not built. The two figures of Under Its
+    Skin are one attack, so by its words it would answer only when nobody else is within the 6 meters.
+
+**No genre research for this entry.** It adds no formula: the delayed hit, the swap, the untargetable state and the blow from behind
+are rules this game already has, and the growth from 400% to 900% is a straight line over the time held, as a charged swing's is.
+
+**Tests.** `tools/tests/test_void_skill_keys.py` holds each parameter accepted and refused, the simulation's copy, the game's parser
+and the three cells that needed code. `tools/tests/test_reapply_void_dagger_skills_workbook.py` holds that the workbook holds every
+cell the script writes. **In Unreal**, the nine tests of `Cataclysm.VoidDagger.` (`CataclysmVoidLastSkillsTests.cpp`) read the five
+rows from the game's own table: what a Void Dagger gives, what the new parameters refuse, and what each skill does.
+
+---
+
 ## 2026-12-22 — Ground that burns a target once a second between its zones does so every second: the Void Nexus's wedges, six dungeon rules and the player's ground of several patches lost up to half of their burns
 
 **SAID FIRST.**
