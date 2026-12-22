@@ -125,7 +125,9 @@ namespace CataclysmMasochistTreeEditTest
 				// 9, Glutton; 12, what Deferred Payment says of a debt still owed; and 18, Low Life.
 				"MasochistEdit#11,Masochist_capstone_100,healing_overflow_barrier_cap_percent,flat,1,,,0,class_resource_held,5,2,-1,0,0\r\n"
 				"MasochistEdit#12,Masochist_basic_bt_a0,damage_reduction,flat,0.1,,,0,health_owed,5,0,-1,0,0\r\n"
-				"MasochistEdit#13,Masochist_keystone_ll_kC,fervour_held_counts_twice_up_to,flat,100,,health_at_or_below,35,,0,0,-1,0,0\r\n"));
+				"MasochistEdit#13,Masochist_keystone_ll_kC,fervour_held_counts_twice_up_to,flat,100,,health_at_or_below,35,,0,0,-1,0,0\r\n"
+				// 17, Flagellant.
+				"MasochistEdit#14,Masochist_keystone_fl_kC,damage_over_time_dealt_at_once_when_it_would_kill,flat,1,,,0,,0,0,-1,0,0\r\n"));
 			if (!Table.IsValid() || Problems.Num() > 0)
 			{
 				Table.Reset();
@@ -137,6 +139,7 @@ namespace CataclysmMasochistTreeEditTest
 				{TEXT("Masochist_capstone_100"), 3},
 				{TEXT("Masochist_keystone_spine_001"), 0},
 				{TEXT("Masochist_keystone_fl_kB"), 0},
+				{TEXT("Masochist_keystone_fl_kC"), 0},
 				{TEXT("Masochist_keystone_fc_kB"), 0},
 				{TEXT("Masochist_keystone_bt_kB"), 0},
 				{TEXT("Masochist_keystone_bt_kC"), 0},
@@ -1802,6 +1805,121 @@ bool FCataclysmMasochistEditLowLifeTest::RunTest(const FString&)
 			  UCataclysmCombatOverlay::CountsAsTextFor(40.0f, 80.0f), FString(TEXT(", counts as 80")));
 	TestTrue(TEXT("and say nothing when both read the same"),
 			 UCataclysmCombatOverlay::CountsAsTextFor(40.2f, 40.4f).IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditFlagellantTest,
+	"Cataclysm.MasochistTreeEdit.FlagellantDealsTheRestOfYourDamageOverTimeAtOnceWhenItIsEnoughToKill",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When an enemy carries a debuff you also carry and your damage over time on it is enough to kill it, all that damage is
+ * dealt at once. It deals no more than your damage over time had left to deal." WHAT IS ENOUGH IS MEASURED AND NOT WORKED
+ * OUT: the same damage over time is paid at once to an enemy that survives it, and the enemies asked about hold a little
+ * more health than that, or a little less.
+ */
+bool FCataclysmMasochistEditFlagellantTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+	const FGameplayTag Poison = FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Poison")), /*ErrorIfNotFound=*/false);
+	if (!TestTrue(TEXT("set-up: a possessed player and both ailments"), Player.IsUsable() && Burn.IsValid() && Poison.IsValid()))
+	{
+		return false;
+	}
+	Player.Take({{TEXT("Masochist_keystone_fl_kC"), 1, 0}});
+
+	// ONE ENEMY MORE, four ticks of 100 of each ailment on it, all the player's.
+	float Metres = 0.0f;
+	const auto Suffering = [World, &Player, &Metres](float Health, const TArray<FGameplayTag>& Ailments,
+													 float Resistance = 0.0f, float Shield = 0.0f)
+	{
+		Metres += 8.0f;
+		ACataclysmEnemyCharacter* Made = MasochistEditCreatureAt(World, Metres, 0.0f, Health);
+		if (Made)
+		{
+			UAbilitySystemComponent* Its = Made->GetAbilitySystemComponent();
+			Its->SetNumericAttributeBase(UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), Resistance);
+			Its->SetNumericAttributeBase(Vital::GetMaxEnergyShieldAttribute(), Shield);
+			Its->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(), Shield);
+			for (const FGameplayTag& Each : Ailments)
+			{
+				UCataclysmSkillEffects::ApplyDamageOverTime(Player.Character, Made, /*DamagePerTick=*/100.0f,
+															/*DurationSeconds=*/4.0f, Each, /*bScalesWithInstigator=*/false);
+			}
+		}
+		return Made;
+	};
+	UCataclysmSkillEffects::ApplyDamageOverTime(Player.Character, Player.Character, 100.0f, 60.0f, Burn,
+												/*bScalesWithInstigator=*/false);
+
+	struct FFlagellantCase
+	{
+		const TCHAR* Name;
+		TArray<FGameplayTag> Ailments;
+		float Resistance;
+		float Shield;
+	};
+	float BurnAlone = 0.0f;
+	for (const FFlagellantCase& Each : {FFlagellantCase{TEXT("a burn"), {Burn}, 0.0f, 0.0f},
+										FFlagellantCase{TEXT("a burn under half resistance"), {Burn}, 50.0f, 0.0f},
+										FFlagellantCase{TEXT("a burn and a poison"), {Burn, Poison}, 0.0f, 0.0f},
+										FFlagellantCase{TEXT("the two through an energy shield"), {Burn, Poison}, 0.0f, 150.0f}})
+	{
+		ACataclysmEnemyCharacter* Survivor = Suffering(100000.0f, Each.Ailments, Each.Resistance, Each.Shield);
+		const float Before = MasochistEditHealthOf(Survivor);
+		UCataclysmSkillEffects::DealRemainingDamageOverTime(Player.Character, Survivor, 100.0f, FGameplayTag(), /*bEndEach=*/true);
+		const float Whole = Before - MasochistEditHealthOf(Survivor);
+		if (!TestTrue(FString::Printf(TEXT("set-up: %s takes something at once"), Each.Name), Whole > 50.0f))
+		{
+			return false;
+		}
+		BurnAlone = BurnAlone > 0.0f ? BurnAlone : Whole;
+
+		ACataclysmEnemyCharacter* Strong = Suffering(Whole * 1.05f, Each.Ailments, Each.Resistance, Each.Shield);
+		ACataclysmEnemyCharacter* Weak = Suffering(Whole * 0.95f, Each.Ailments, Each.Resistance, Each.Shield);
+		TestEqual(FString::Printf(TEXT("%s is not dealt at once to an enemy it would not kill"), Each.Name),
+				  UCataclysmSkillEffects::DealAtOnceWhatWouldKill(Strong), 0);
+		TestEqual(FString::Printf(TEXT("%s: and asking took nothing from it"), Each.Name), MasochistEditHealthOf(Strong),
+				  Whole * 1.05f, 0.1f);
+		TestTrue(FString::Printf(TEXT("%s: nor ended anything"), Each.Name), MasochistEditSecondsLeft(Strong, Burn) > 0.0f);
+		TestEqual(FString::Printf(TEXT("%s is dealt at once to one it would kill"), Each.Name),
+				  UCataclysmSkillEffects::DealAtOnceWhatWouldKill(Weak), Each.Ailments.Num());
+		TestEqual(FString::Printf(TEXT("%s: which dies"), Each.Name), MasochistEditHealthOf(Weak), 0.0f, 0.001f);
+	}
+
+	ACataclysmEnemyCharacter* OnlyPoisoned = Suffering(BurnAlone * 0.5f, {Poison});
+	TestEqual(TEXT("an enemy that carries no debuff the player carries is left alone"),
+			  UCataclysmSkillEffects::DealAtOnceWhatWouldKill(OnlyPoisoned), 0);
+
+	ACataclysmEnemyCharacter* Unhurt = Suffering(BurnAlone * 0.5f, {Burn});
+	Unhurt->bCannotBeHurt = true;
+	TestEqual(TEXT("so is one that no damage reaches"), UCataclysmSkillEffects::DealAtOnceWhatWouldKill(Unhurt), 0);
+	TestTrue(TEXT("and it keeps its burn"), MasochistEditSecondsLeft(Unhurt, Burn) > 0.0f);
+
+	Player.Set(Vital::GetHealthAttribute(), 50.0f);
+	TestEqual(TEXT("the player's own burn on the player, which would kill, is not dealt at once"),
+			  UCataclysmSkillEffects::DealAtOnceWhatWouldKill(Player.Character), 0);
+	Player.SetHealthShare(1.0f);
+
+	ACataclysmEnemyCharacter* OnItsStep = Suffering(BurnAlone * 0.5f, {Burn});
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestEqual(TEXT("an enemy asks on its own regeneration step, before the burn's first tick"),
+			  MasochistEditHealthOf(OnItsStep), 0.0f, 0.001f);
+
+	Player.Take({});
+	ACataclysmEnemyCharacter* Without = Suffering(BurnAlone * 0.5f, {Burn});
+	TestTrue(TEXT("control: the player still burns"), MasochistEditSecondsLeft(Player.Character, Burn) > 0.0f);
+	TestEqual(TEXT("control: without the keystone nothing is dealt at once"),
+			  UCataclysmSkillEffects::DealAtOnceWhatWouldKill(Without), 0);
 	return true;
 }
 

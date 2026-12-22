@@ -564,6 +564,12 @@ void ACataclysmCharacterBase::RegenerationStep()
 	// nought for every character holding no such row and refuses a corpse itself. Its return value is for tests.
 	UCataclysmTimeLockRift::Step(this);
 
+	// AND A CHARACTER THAT ANOTHER'S DAMAGE OVER TIME IS ENOUGH TO KILL TAKES ALL OF IT NOW. Flagellant, the owner's
+	// Masochist tree edit of 2026-12-21. ASKED OF THE ONE THAT CARRIES IT, because four things can make it true at any
+	// moment: its health falls, the damage over time on it grows, and either of the two gains a debuff the other carries.
+	// So it dies a quarter of a second late at worst. It refuses a corpse itself; its return value is for tests.
+	UCataclysmSkillEffects::DealAtOnceWhatWouldKill(this);
+
 	// AND WHATEVER A SUBCLASS KEEPS THAT MUST BE ASKED FOR AGAIN AS TIME PASSES.
 	// Issue #1821. LAST, so it sees this step's movement sample and every write
 	// the jobs above made.

@@ -23740,6 +23740,39 @@ namespace CataclysmStatExemptionTest
 		}
 	}
 
+	/** `damage_over_time_dealt_at_once_when_it_would_kill`. Flagellant: 400 of a burn left on a creature at 200 health. */
+	void ProbeDamageOverTimeDealtAtOnce(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			ACataclysmEnemyCharacter* Creature = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!Creature || !System)
+			{
+				return;
+			}
+			Creature->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 200.0f);
+			const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+			UCataclysmSkillEffects::ApplyDamageOverTime(Creature, Holder, 1.0f, 30.0f, Burn, /*bScalesWithInstigator=*/false);
+			UCataclysmSkillEffects::ApplyDamageOverTime(Holder, Creature, 100.0f, 4.0f, Burn, /*bScalesWithInstigator=*/false);
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmSkillEffects::DamageOverTimeDealtAtOnceStat, 1.0f);
+			}
+			Test.TestEqual(bHeld ? TEXT("with damage_over_time_dealt_at_once_when_it_would_kill the burn is dealt at once")
+								 : TEXT("without damage_over_time_dealt_at_once_when_it_would_kill the burn goes on ticking"),
+						   UCataclysmSkillEffects::DealAtOnceWhatWouldKill(Creature), bHeld ? 1 : 0);
+		}
+	}
+
 	/** `debuff_spent_on_a_big_hit`. Stigmatic: a hit of a fifth of maximum health costs the one debuff carried. */
 	void ProbeDebuffSpentOnABigHit(FAutomationTestBase& Test)
 	{
@@ -24490,6 +24523,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("debuff_spent_on_a_big_hit"), &ProbeDebuffSpentOnABigHit},
 			{TEXT("healing_overflow_barrier_cap_percent"), &ProbeHealingOverflowBarrierCap},
 			{TEXT("fervour_held_counts_twice_up_to"), &ProbeFervourHeldCountsTwice},
+			{TEXT("damage_over_time_dealt_at_once_when_it_would_kill"), &ProbeDamageOverTimeDealtAtOnce},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())

@@ -918,6 +918,10 @@ INVENTORY = {
      'FName(SpentOnABigHitStat), FGameplayTagContainer(), 0.0f'):
         "Stigmatic's switch, asked of the character a big hit would strike; "
         'the hit is the attacker\'s and its skill is not asked about',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillEffects.cpp',
+     'FName(DamageOverTimeDealtAtOnceStat), FGameplayTagContainer(), 0.0f'):
+        "Flagellant's switch, asked of whoever laid the damage over time; it is "
+        'for all of it together, so no one ailment is asked with',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
      'FName(OverflowDamagePerFervourStat), FGameplayTagContainer(), 0.0f'):
         "what a second's overflow of Fervour deals, Communion of Pain; no "

@@ -190,6 +190,10 @@ HOOKS = {
                 "and an enemy is within its radius, and every enemy coming "
                 "into it caught, ruled 2026-10-19 (K4, K5). Deleting it leaves "
                 "the rows worn and no rift ever placed",
+            "UCataclysmSkillEffects::DealAtOnceWhatWouldKill":
+                "the rest of a damage over time dealt at once to an enemy it is "
+                "enough to kill, Flagellant, the owner's Masochist tree edit of "
+                "2026-12-21. Deleting it leaves the keystone doing nothing",
         },
         "questions": {
             "UCataclysmSkillEffects::IsDead",

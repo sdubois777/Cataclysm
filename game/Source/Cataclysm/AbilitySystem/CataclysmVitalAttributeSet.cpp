@@ -1668,6 +1668,14 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					CVarEvasionRoll.GetValueOnAnyThread(), CVarBlockRoll.GetValueOnAnyThread(),
 					CritRoll);
 
+			// ONLY ASKED WHAT IT WOULD COME TO, by `UCataclysmSkillEffects::DealRemainingDamageOverTime`: answered here,
+			// before the blow changes anything.
+			if (UCataclysmSkillEffects::AnswerTo)
+			{
+				*UCataclysmSkillEffects::AnswerTo = Resolved;
+				return;
+			}
+
 			// A HELD CHARGE IS SPENT BY THE FIRST BLOW ABLE TO CRIT THAT LANDS, CRITICAL OR NOT. Ruled 2026-12-18 by
 			// the coordinating session. Until then it was spent by "the hit it made critical" (the Death trees' slice
 			// C4d1, 2026-11-25), which was the same hit while a charge was certain. Under a cap a charge's hit can fail

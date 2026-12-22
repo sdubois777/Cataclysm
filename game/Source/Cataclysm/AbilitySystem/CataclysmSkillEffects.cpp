@@ -64,6 +64,7 @@
 // For the boss check in ApplyStun: boss-ness lives on the enemy as its rarity
 // step, so rule three has to ask the enemy class. Issue #395.
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyModifiers.h"
 // For a Corrupted Stalker's damage over time, which takes the multiplier its hits carry. Issue #2749.
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 // For a skill's level: the factor its blows get, and the health they remove credited to it. Issue #2764.
@@ -4237,10 +4238,86 @@ bool UCataclysmSkillEffects::ApplySpreadCopy(AActor* Applier, AActor* Target,
 							   Running.Ailment, /*bScalesWithInstigator=*/false);
 }
 
+const TCHAR* UCataclysmSkillEffects::DamageOverTimeDealtAtOnceStat =
+	TEXT("damage_over_time_dealt_at_once_when_it_would_kill");
+
+FCataclysmDamageResult* UCataclysmSkillEffects::AnswerTo = nullptr;
+
+int32 UCataclysmSkillEffects::DealAtOnceWhatWouldKill(AActor* Carrier)
+{
+	UCataclysmAbilitySystemComponent* Defender =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Carrier));
+	const float Health =
+		Defender ? Defender->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : 0.0f;
+	if (Health <= 0.0f)
+	{
+		return 0;
+	}
+
+	TArray<AActor*> Appliers;
+	for (const FActiveGameplayEffectHandle& Handle : Defender->GetActiveEffects(FGameplayEffectQuery()))
+	{
+		const FActiveGameplayEffect* Active = Defender->GetActiveGameplayEffect(Handle);
+		AActor* Applier = Active ? Active->Spec.GetContext().GetInstigator() : nullptr;
+		if (Applier && RemainingDamageOverTime(Defender, Handle) > 0.0f)
+		{
+			Appliers.AddUnique(Applier);
+		}
+	}
+
+	for (AActor* Applier : Appliers)
+	{
+		const UCataclysmAbilitySystemComponent* Own =
+			Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Applier));
+		if (!Own || !UCataclysmTargeting::IsHostileTo(Carrier, Applier)
+			|| Own->StatForSkill(FName(DamageOverTimeDealtAtOnceStat), FGameplayTagContainer(), 0.0f) <= 0.0f
+			|| UCataclysmDebuffs::CountSharedWith(Own, Carrier) <= 0)
+		{
+			continue;
+		}
+
+		// ONE THAT CANNOT DIE NOW IS LEFT ALONE, or it would live on with the damage over time gone.
+		const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Carrier);
+		const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Carrier);
+		if (Defender->IsDamageImmune() || Defender->IsImmuneToDamageOf(Own) || (Creature && Creature->TakesNoDamage())
+			|| (Body && Body->HealthItCannotFallBelow() > 0.0f) || UCataclysmEnemyModifiers::IsPhasedOut(Carrier)
+			|| UCataclysmEnemyModifiers::IsProtectedBySigil(Carrier) || UCataclysmCommand::IsHeldAliveForATake(Carrier))
+		{
+			continue;
+		}
+
+		// WHAT IT WOULD COME TO, asked of the damage code itself, so that this and the damage cannot disagree. Each effect
+		// is asked alone and meets the whole of the shield, so what the shield and an absorb stop is added up in damage and
+		// taken off once. A bonded creature keeps only its share of what reaches health.
+		TArray<FCataclysmDamageResult> Asked;
+		DealRemainingDamageOverTime(Applier, Carrier, 100.0f, FGameplayTag(), /*bEndEach=*/false, &Asked);
+		float Through = 0.0f;
+		float StoppedOnce = FMath::Max(0.0f, Defender->TemporaryAbsorbHeld());
+		float StoppedForEachPointOfShield = 0.0f;
+		for (const FCataclysmDamageResult& One : Asked)
+		{
+			Through += One.AbsorbedByTemporary + One.StoppedByShield + One.DealtToHealth + One.Overkill;
+			if (One.AbsorbedByShield > 0.0f)
+			{
+				StoppedForEachPointOfShield = One.StoppedByShield / One.AbsorbedByShield;
+			}
+		}
+		StoppedOnce += StoppedForEachPointOfShield
+			* Defender->GetNumericAttribute(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute());
+		if ((Through - StoppedOnce) * UCataclysmEnemyModifiers::ShareOfDamageKept(Carrier) < Health)
+		{
+			continue;
+		}
+		return DealRemainingDamageOverTime(Applier, Carrier, 100.0f, FGameplayTag(), /*bEndEach=*/true);
+	}
+	return 0;
+}
+
 int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, AActor* Target,
 														  float Percent,
 														  const FGameplayTag& OnlyGranting,
-														  bool bEndEach)
+														  bool bEndEach,
+														  TArray<FCataclysmDamageResult>* OnlyAsked)
 {
 	UAbilitySystemComponent* Defender = UCataclysmTargeting::AbilitySystemOf(Target);
 	if (!Owner || !Defender || Percent <= 0.0f)
@@ -4286,7 +4363,8 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 			// it ends each damage over time, so only the payment is skipped. Found by asking again by the timer alone:
 			// an effect with ticks left there and none held to its movement is exactly such a bleed. NOT COUNTED in
 			// what this returns, which is the bursts paid.
-			if (bEndEach && RemainingDamageOverTime(Defender, Handle, /*bHeldToABleedsMovement=*/false) > 0.0f)
+			if (bEndEach && !OnlyAsked
+				&& RemainingDamageOverTime(Defender, Handle, /*bHeldToABleedsMovement=*/false) > 0.0f)
 			{
 				SpentBleeds.Add(Handle);
 			}
@@ -4312,7 +4390,7 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 
 	for (const FBurst& Burst : Bursts)
 	{
-		if (bEndEach)
+		if (bEndEach && !OnlyAsked)
 		{
 			Defender->RemoveActiveGameplayEffect(Burst.Handle);
 		}
@@ -4336,9 +4414,17 @@ int32 UCataclysmSkillEffects::DealRemainingDamageOverTime(const AActor* Owner, A
 		{
 			FCataclysmDoublesDamage::Stamp(Spec);
 		}
+		if (OnlyAsked)
+		{
+			FCataclysmDamageResult Answer;
+			const TGuardValue<FCataclysmDamageResult*> Asking(AnswerTo, &Answer);
+			Defender->ApplyGameplayEffectSpecToSelf(Spec);
+			OnlyAsked->Add(Answer);
+			continue;
+		}
 		Defender->ApplyGameplayEffectSpecToSelf(Spec);
 	}
-	return Bursts.Num();
+	return OnlyAsked ? 0 : Bursts.Num();
 }
 
 FGameplayTag UCataclysmSkillEffects::BurnTag()

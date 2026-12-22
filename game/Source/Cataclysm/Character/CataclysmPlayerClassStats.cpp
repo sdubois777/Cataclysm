@@ -2428,6 +2428,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// while the conditions are filled (UCataclysmAbilitySystemComponent::CurrentConditions).
 		TEXT("healing_overflow_barrier_cap_percent"),
 		TEXT("fervour_held_counts_twice_up_to"),
+		// Flagellant, read by UCataclysmSkillEffects::DealAtOnceWhatWouldKill. Above nought means held.
+		TEXT("damage_over_time_dealt_at_once_when_it_would_kill"),
 	};
 	return Stats;
 }

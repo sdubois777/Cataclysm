@@ -623,6 +623,14 @@ struct CATACLYSM_API FCataclysmDamageResult
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Damage")
 	float AbsorbedByShield = 0.0f;
 
+	/**
+	 * The DAMAGE the energy shield stopped, which is less than the shield lost when it loses more than it stops: a magic
+	 * weapon's bonus against shields, or a row that makes the shield take more. What `UCataclysmSkillEffects::
+	 * DealAtOnceWhatWouldKill` adds up, because only damage can be added to damage.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Damage")
+	float StoppedByShield = 0.0f;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Damage")
 	float DealtToHealth = 0.0f;
 

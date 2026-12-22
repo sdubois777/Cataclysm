@@ -2399,10 +2399,38 @@ public:
 	 *                      invalid tag takes every one
 	 * @param bEndEach      remove each effect once its share is dealt, and a bleed whose four seconds of
 	 *                      movement are spent too, which pays nothing (issue #918, ruled 2026-10-31)
+	 * @param OnlyAsked     when given, NOTHING IS DEALT AND NOTHING ENDS: what each instance would come to against the
+	 *                      target's defences now is added here instead, worked out by the same damage code. Each is
+	 *                      asked alone, so each meets the whole of the energy shield
 	 * @return how many effects were dealt; a spent bleed ended without pay is not counted
 	 */
 	static int32 DealRemainingDamageOverTime(const AActor* Owner, AActor* Target, float Percent,
-											 const FGameplayTag& OnlyGranting, bool bEndEach);
+											 const FGameplayTag& OnlyGranting, bool bEndEach,
+											 TArray<FCataclysmDamageResult>* OnlyAsked = nullptr);
+
+	/** Flagellant's switch: above nought, `DealAtOnceWhatWouldKill` does what it says for this character's enemies. */
+	static const TCHAR* DamageOverTimeDealtAtOnceStat;
+
+	/**
+	 * "When an enemy carries a debuff you also carry and your damage over time on it is enough to kill it, all that damage
+	 * is dealt at once. It deals no more than your damage over time had left to deal." Flagellant, the owner's Masochist
+	 * tree edit of 2026-12-21. Asked of the ENEMY, four times a second, for whoever's damage over time it carries.
+	 *
+	 * ENOUGH IS WHAT WOULD REACH ITS HEALTH, after its Armor, its resistance and its energy shield. While it has an energy
+	 * shield a Bleed counts nothing, because a Bleed deals nothing to it then.
+	 *
+	 * AN ENEMY THAT CANNOT DIE NOW KEEPS YOUR DAMAGE OVER TIME and is asked again: one no damage reaches, one an Unholy
+	 * Sigil protects or a take holds alive, one its own fight keeps above nought.
+	 *
+	 * @return how many damage over time effects were dealt at once
+	 */
+	static int32 DealAtOnceWhatWouldKill(AActor* Carrier);
+
+	/**
+	 * Where the damage code writes what a blow would come to, while `DealRemainingDamageOverTime` only asks; null at every
+	 * other moment. `UCataclysmVitalAttributeSet` answers and returns before the blow changes anything.
+	 */
+	static FCataclysmDamageResult* AnswerTo;
 
 	/**
 	 * Grant a tag for a duration and nothing else.
