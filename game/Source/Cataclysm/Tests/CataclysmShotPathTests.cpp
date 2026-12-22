@@ -43,6 +43,9 @@ namespace CataclysmShotPathTest
 		TEXT("Range=12; Radius=1.5; Pierce=99; Speed=1800; GroundRadius=1.5; GroundDuration=4; GroundPercent=25.0");
 	constexpr const TCHAR* ThrownTags = TEXT("Item.Weapon.Greataxe, Element.Demonic, Type.Projectile, "
 											 "Type.AOE.Persistent, Type.Ranged, Slot.Special");
+	/** The same, coming back, as its own cell states. */
+	constexpr const TCHAR* ThrownOutAndBackCell = TEXT(
+		"Range=12; Radius=1.5; Pierce=99; Returns=1; Speed=1800; GroundRadius=1.5; GroundDuration=4; GroundPercent=25.0");
 
 	/** Carom, the Demonic Axe's heavy, without its burn, and with the key that sets off the caster's own minions. */
 	constexpr const TCHAR* GlancingCell = TEXT("Range=11; Radius=1.2; Bounces=3; Speed=2000; Detonates=1");
@@ -401,6 +404,71 @@ bool FCataclysmShotPathCornerOnceTest::RunTest(const FString&)
 							LostBy(OnOne)));
 	TestTrue(TEXT("control: the enemy on one patch is burned"), LostBy(OnOne) > 0.0f);
 	TestEqual(TEXT("**THE ENEMY WHERE TWO MEET IS BURNED ONCE, NOT TWICE**"), LostBy(AtTheCorner), LostBy(OnOne), 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShotPathPastItsTurnTest,
+	"Cataclysm.ShotPath.AShotThatFliesOnPastWhereItTurnedToReachItsThrowerBurnsThatPartToo",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A shot that comes back is thrown 12 m along +X, and its thrower gets ahead of it on the same line, 18 m along. It turns
+ * round at 12 m and goes on the way it was going. What it flew over after 12 m burns. CONTROL, a thrower who stood still:
+ * one patch, and nothing burns past where it turned.
+ */
+bool FCataclysmShotPathPastItsTurnTest::RunTest(const FString&)
+{
+	using namespace CataclysmShotPathTest;
+
+	for (const bool bAhead : {true, false})
+	{
+		const TCHAR* Which = bAhead ? TEXT("the thrower ahead of it") : TEXT("control, the thrower where it was");
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		ACataclysmEnemyCharacter* User = BodyAt(World, FVector::ZeroVector, ECataclysmTeam::Players);
+		if (!TestNotNull(TEXT("set-up: a user"), User))
+		{
+			return false;
+		}
+		ACataclysmProjectile* Shot =
+			Throw(User, ECataclysmAbilitySlot::Special, ThrownOutAndBackCell, ThrownTags, FVector(20.0f * M, 0.0f, 0.0f));
+		if (!TestNotNull(FString::Printf(TEXT("set-up: the shot is in the air, %s"), Which), Shot))
+		{
+			return false;
+		}
+		Shot->Step(Sixtieth);
+		if (bAhead)
+		{
+			User->SetActorLocation(User->GetActorLocation() + FVector(18.0f * M, 0.0f, 0.0f));
+		}
+		const TArray<FVector> Places = Fly(Shot);
+		const FVector Turned = Shot->FurthestReached;
+		const FVector PastIt = Turned + FVector(3.0f * M, 0.0f, 0.0f);
+		const TArray<ACataclysmGroundZone*> Ground = ZonesOf(World, User);
+		AddInfo(FString::Printf(TEXT("%s: turned at %.0f cm, ended at %.0f cm (%s); %d patches, %d of them 3 m past the turn"),
+								Which, Turned.X, Places.Last().X, Shot->WhyItStopped(), Ground.Num(),
+								Covering(Ground, PastIt)));
+		if (!TestEqual(FString::Printf(TEXT("set-up: it turned round, %s"), Which), Shot->LegsFlown(), 2))
+		{
+			return false;
+		}
+		if (!bAhead)
+		{
+			TestEqual(TEXT("control: out and straight back is one patch"), Ground.Num(), 1);
+			TestEqual(TEXT("control: and nothing burns past where it turned"), Covering(Ground, PastIt), 0);
+			continue;
+		}
+		if (!TestTrue(TEXT("set-up: it flew on more than 4 m past where it turned"),
+					  Places.Last().X - Turned.X > 4.0f * M))
+		{
+			return false;
+		}
+		TestTrue(TEXT("**WHAT IT FLEW OVER AFTER IT TURNED BURNS TOO**"), Covering(Ground, PastIt) > 0);
+	}
 	return true;
 }
 

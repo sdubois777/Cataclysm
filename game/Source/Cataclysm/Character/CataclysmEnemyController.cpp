@@ -2334,8 +2334,10 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 
 	// THE INTERVAL, ASKED BEFORE THE CHOICE IS ACTED ON (its reasons are below, where it holds an ability back), so a
 	// boss's choice is said only when it is free to attack.
+	// FOR WHAT IT WOULD ATTACK, AS THE ORDINARY SWING ASKS, and not for `CurrentTarget`: a minion held on its way back has
+	// none, and beside its commander's Quarry it struck a plain blow in place of its ability. Issue #3024.
 	const float AbilityInterval = Driven->SecondsBetweenAttacks()
-		* UCataclysmCommand::AttackIntervalScaleFor(Driven, CurrentTarget.Get());
+		* UCataclysmCommand::AttackIntervalScaleFor(Driven, Target);
 	const bool bWaitingOnTheInterval = bHasAttacked && AbilityInterval > 0.0f && Now - LastAttackTime < AbilityInterval;
 
 	// A CATACLYSM ARENA BOSS SAYS WHAT IT CHOSE AND WHY THE REST WERE NOT, 2026-12-05: the owner's sixth Psyker fight

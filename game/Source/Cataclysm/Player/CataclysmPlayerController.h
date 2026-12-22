@@ -1297,12 +1297,13 @@ private:
 	 * End the attack the held left button is making, whether it began on an enemy or on open ground: nothing more is
 	 * swung or followed until the next press. Issue #2949. A click already let go is not a hold, and is left alone.
 	 *
-	 * FOR WHEN THE BUTTON'S RELEASE MAY NEVER REACH THIS CONTROLLER, so the character cannot go on attacking by itself: a
-	 * paused frame, an open menu screen, the player's death, and the pawn being let go of. A held skill key is let go of
-	 * by the first, the third and the last already. THE WINDOW LOSING FOCUS NEEDS NO CALL: the engine lets go of every
-	 * key then (`UInputSettings::bShouldFlushPressedKeysOnViewportFocusLost`, on by default and not changed by this
-	 * project), which is a release. NOR DOES A NEW FLOOR OF THE SAME DUNGEON: the button is still down and its release
-	 * still arrives, and an enemy held on is gone with its floor.
+	 * SO THE CHARACTER CANNOT GO ON ATTACKING BY ITSELF: a paused frame, the frame a menu screen opens on, the player's
+	 * death, and the pawn being let go of. A held skill key is let go of by the first, the third and the last already.
+	 * AFTER A PAUSE A BUTTON STILL DOWN IS A NEW PRESS, because the engine reports it as one when the game runs again, and
+	 * the attack starts again then, as a held skill key's does. THE WINDOW LOSING FOCUS NEEDS NO CALL: the engine lets go
+	 * of every key then (`UInputSettings::bShouldFlushPressedKeysOnViewportFocusLost`, on by default and not changed by
+	 * this project), which is a release. NOR DOES A NEW FLOOR OF THE SAME DUNGEON: the button is still down and its
+	 * release still arrives, and an enemy held on is gone with its floor.
 	 */
 	void EndTheHeldAttack();
 
@@ -1582,6 +1583,9 @@ private:
 	 * world. While it is set, the rest of the hold steers nothing and its release orders no walk. Issue #2949.
 	 */
 	bool bHeldAttackWasEnded = false;
+
+	/** Whether a menu screen was open on the last frame that was not paused, so the frame one opens on can be told. */
+	bool bMenuScreenWasOpen = false;
 
 	/**
 	 * True when a movement key moved the character this frame.
