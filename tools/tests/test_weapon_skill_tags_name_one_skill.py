@@ -38,12 +38,16 @@ def _with(prefix: str, tags: list[str]) -> list[str]:
 
 
 def skill_tag_problems(rows: list[dict[str, str]]) -> list[str]:
-    """One line per broken rule, naming the row, or both rows when two collide."""
+    """One line per broken rule, naming the row, or both rows when two collide.
+
+    A CORRUPTED STALKER'S OWN ROW IS LEFT OUT (Undertow, 2026-12-22): no player has that skill, so no player's
+    enchantment can reach it beside the damage type's own aura.
+    """
     problems: list[str] = []
     skill_owner: dict[tuple[str, str, str], str] = {}
     aura_owner: dict[str, str] = {}
     for row in rows:
-        if not row.get("SkillName", "").strip():
+        if not row.get("SkillName", "").strip() or row.get("WeaponType") == "Stalker":
             continue
         name = row.get("Name", "?")
         tags = _tags(row)
@@ -112,6 +116,8 @@ def test_the_rules_fire_on_rows_that_break_them():
     twin = dict(lunge, Name="twin", SkillName="Twin")
     problems = skill_tag_problems([lunge, twin])
     assert len(problems) == 1 and "twin" in problems[0] and "War_Sword_Movement" in problems[0], problems
+
+    assert skill_tag_problems([aura, dict(aura, Name="a_stalkers", WeaponType="Stalker")]) == []
 
     second_aura = dict(aura, Name="second_aura", SkillName="Other")
     problems = skill_tag_problems([aura, second_aura])
