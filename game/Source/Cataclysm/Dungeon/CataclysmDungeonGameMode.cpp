@@ -15342,8 +15342,8 @@ void ACataclysmDungeonGameMode::PlaceTheVoidlingLights()
 	// that they are rare. A FLOOR OF A VOID DUNGEON without that row has `VoidFloorLightZonesPerFloor`, and one more at
 	// the stairs where a boss stands, because its own groups bring voidlings: the coordinating session, 2026-12-21.
 	// NOT A CATACLYSM'S ARENA, which holds its boss and nothing else, and NOT A FLOOR WITH SHADOWY ENEMIES, whose own
-	// lights are as many, stand in the same places and take voidlings off too (`StandsInALight`): the writing session's
-	// judgement.
+	// lights are as many, are placed by the same rule, the one at a boss's stairs with them, and take voidlings off too
+	// (`StandsInALight`): the writing session's judgement.
 	const bool bRow = FloorBrief.Modifiers.Contains(FName(Effects::VoidParasiteKey));
 	const bool bVoidFloor = FloorBrief.Cataclysm == ECataclysmType::Void && !FloorBrief.bArena
 		&& !FloorBrief.Modifiers.Contains(FName(Effects::ShadowyEnemiesKey));
