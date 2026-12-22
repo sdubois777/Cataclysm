@@ -21,13 +21,13 @@
 #include "Misc/ScopeExit.h"
 
 /**
- * Ground Down, the Ravager's `Ravager_capstone_100` option 1. Issue #1515:
- * "Enemies within 4 metres of you have 15% reduced Movement Speed and 15%
- * reduced Attack Speed."
+ * Ground Down, the Ravager's `Ravager_capstone_100` option 1. Issue #1515, and
+ * since the owner's Ravager tree edit of 2026-12-21: "Each second an enemy stays
+ * within 4 metres of you, it moves and attacks 3% slower, up to 30%. It recovers
+ * when it leaves."
  *
- * THE STATS ARE GIVEN BY HAND, as the row will give them: the option has no row
- * yet, so these cannot see a missing or wrong one. The rows change has to add a
- * test that wears the real row.
+ * THE STATS ARE GIVEN BY HAND, so these cannot see a missing or wrong row:
+ * `Cataclysm.RavagerTreeEdit.` measures the option taken by a real player.
  *
  * THE STEP IS CALLED DIRECTLY, after moving the world's clock, which is what the
  * holder's own regeneration step does each time it runs. A creature's speeds
@@ -82,13 +82,14 @@ namespace CataclysmGroundDownTest
 			}
 		}
 
-		/** Hold Ground Down at its designed 4 metres and 15%, as its row will. */
+		/** Hold Ground Down at its designed 4 metres, 3% a second and 30%. */
 		void HoldGroundDown()
 		{
 			TMap<FName, FCataclysmStatInputs> Inputs;
 			for (const TPair<const TCHAR*, float>& Stat :
 				 {TPair<const TCHAR*, float>(UCataclysmDebuffs::GroundDownMetresStat, 4.0f),
-				  TPair<const TCHAR*, float>(UCataclysmDebuffs::GroundDownPercentStat, 15.0f)})
+				  TPair<const TCHAR*, float>(UCataclysmDebuffs::GroundDownPercentPerSecondStat, 3.0f),
+				  TPair<const TCHAR*, float>(UCataclysmDebuffs::GroundDownMostPercentStat, 30.0f)})
 			{
 				FCataclysmStatModifier Flat;
 				Flat.Bucket = ECataclysmStatBucket::Flat;
@@ -104,6 +105,16 @@ namespace CataclysmGroundDownTest
 		void StepOnce() const
 		{
 			UCataclysmDebuffs::GroundDownStep(Actor, Step);
+		}
+
+		/** The steps of these many seconds, the world's clock moved before each. */
+		void StepFor(UWorld* World, float Seconds) const
+		{
+			for (int32 Left = FMath::RoundToInt(Seconds / Step); Left > 0; --Left)
+			{
+				World->TimeSeconds += Step;
+				StepOnce();
+			}
 		}
 
 		AActor* Actor = nullptr;
@@ -134,13 +145,14 @@ namespace CataclysmGroundDownTest
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundDownSlowsTest,
-	"Cataclysm.GroundDown.AnEnemyWithinFourMetresIsFifteenPercentSlowerAtBoth",
+	"Cataclysm.GroundDown.EachSecondNearSlowsAnEnemyThreePercentAtBothUpToThirty",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * An Imp two metres from the holder attacks at its designed interval over 0.85
- * and walks at 0.85 of its designed speed; one six metres away is untouched.
- * The line under the near Imp's bar says so.
+ * An Imp two metres from the holder is slowed by nothing before its first second
+ * is up, by 3% after one second, 15% after five and 30% after ten and after
+ * fifteen, at its attack interval and its walk alike; one six metres away is
+ * untouched. The line under the near Imp's bar says how much.
  */
 bool FCataclysmGroundDownSlowsTest::RunTest(const FString&)
 {
@@ -168,20 +180,34 @@ bool FCataclysmGroundDownSlowsTest::RunTest(const FString&)
 		return false;
 	}
 
+	const auto ExpectNear = [this, Near, Interval, Walk](const TCHAR* When, float Multiplier)
+	{
+		const FSpeeds Now = SpeedsOf(Near);
+		TestEqual(*FString::Printf(TEXT("%s: the near Imp's attack interval"), When), Now.Interval,
+				  Interval / Multiplier, 0.001f);
+		TestEqual(*FString::Printf(TEXT("%s: its walk"), When), Now.Walk, Walk * Multiplier, 0.01f);
+	};
 	Holder.HoldGroundDown();
 	Holder.StepOnce();
+	ExpectNear(TEXT("as it comes near"), 1.0f);
+	Holder.StepFor(World, 0.75f);
+	ExpectNear(TEXT("three quarters of a second later"), 1.0f);
+	Holder.StepFor(World, 0.25f);
+	ExpectNear(TEXT("one second"), 0.97f);
+	Holder.StepFor(World, 4.0f);
+	ExpectNear(TEXT("five seconds"), 0.85f);
+	TestEqual(TEXT("the line under the near Imp's bar says it is slowed by 15%"),
+			  UCataclysmCombatOverlay::StatusLineFor(Near), FString(TEXT("Slowed -15%")));
+	Holder.StepFor(World, 5.0f);
+	ExpectNear(TEXT("ten seconds"), 0.7f);
+	Holder.StepFor(World, 5.0f);
+	ExpectNear(TEXT("fifteen seconds, no slower than at ten"), 0.7f);
 
-	const FSpeeds NearNow = SpeedsOf(Near);
 	const FSpeeds FarNow = SpeedsOf(Far);
-	TestEqual(TEXT("the Imp two metres away attacks 15% less often"),
-			  NearNow.Interval, Interval / 0.85f, 0.001f);
-	TestEqual(TEXT("and walks 15% slower"), NearNow.Walk, Walk * 0.85f, 0.01f);
 	TestEqual(TEXT("the Imp six metres away attacks at its designed interval"),
 			  FarNow.Interval, Interval, 0.001f);
 	TestEqual(TEXT("and walks at its designed speed"), FarNow.Walk, Walk, 0.01f);
-	TestEqual(TEXT("the line under the near Imp's bar says it is slowed"),
-			  UCataclysmCombatOverlay::StatusLineFor(Near), FString(TEXT("Slowed -15%")));
-	TestEqual(TEXT("and the far Imp's says nothing"),
+	TestEqual(TEXT("and the far Imp's line says nothing"),
 			  UCataclysmCombatOverlay::StatusLineFor(Far), FString());
 	return true;
 }
@@ -191,9 +217,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundDownEndsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * With no further step, the slow holds for three steps and then ends. And two
- * holders stepping together slow an Imp by 15%, not 15% twice. Ruled
- * 2026-09-24: three steps, 0.75 seconds, and the larger percent holds.
+ * With no further step, the slow holds for three steps and then ends, and the
+ * next step counts from nothing. Two holders stepping together slow an Imp by 3%
+ * a second, not by 3% twice; and beside the Siphon's slow the larger of the two
+ * holds, and only while it runs. Ruled 2026-09-24 and 2026-11-25.
  */
 bool FCataclysmGroundDownEndsTest::RunTest(const FString&)
 {
@@ -216,6 +243,7 @@ bool FCataclysmGroundDownEndsTest::RunTest(const FString&)
 	const float Interval = Imp->DesignedSecondsBetweenAttacks();
 	Holder.HoldGroundDown();
 	Holder.StepOnce();
+	Holder.StepFor(World, 5.0f);
 
 	World->TimeSeconds += 0.5f;
 	TestEqual(TEXT("half a second later, with no step, it is still slowed"),
@@ -232,12 +260,30 @@ bool FCataclysmGroundDownEndsTest::RunTest(const FString&)
 			  UCataclysmCombatOverlay::StatusLineFor(Imp), FString());
 
 	Second.HoldGroundDown();
+	const auto BothStepFor = [&Holder, &Second, World](float Seconds)
+	{
+		for (int32 Left = FMath::RoundToInt(Seconds / Step); Left > 0; --Left)
+		{
+			World->TimeSeconds += Step;
+			Holder.StepOnce();
+			Second.StepOnce();
+		}
+	};
 	Holder.StepOnce();
 	Second.StepOnce();
-	TestEqual(TEXT("two holders together slow it by 15%, not by 15% twice"),
-			  SpeedsOf(Imp).Interval, Interval / 0.85f, 0.001f);
-	TestEqual(TEXT("and the line still says 15%"),
-			  UCataclysmCombatOverlay::StatusLineFor(Imp), FString(TEXT("Slowed -15%")));
+	TestEqual(TEXT("the count starts again from nothing"), SpeedsOf(Imp).Interval, Interval, 0.001f);
+	BothStepFor(2.0f);
+	TestEqual(TEXT("two holders together slow it by 6% in two seconds, not by 6% twice"),
+			  SpeedsOf(Imp).Interval, Interval / 0.94f, 0.001f);
+
+	Imp->NoteBothSpeedsSlowed(20.0f, static_cast<float>(World->GetTimeSeconds()) + 0.6f);
+	TestEqual(TEXT("a Siphon's slow of 20% beside it: the larger holds, not both"),
+			  SpeedsOf(Imp).Interval, Interval / 0.8f, 0.001f);
+	BothStepFor(1.0f);
+	TestEqual(TEXT("**and once the Siphon's has ended, Ground Down's own 9%**"),
+			  SpeedsOf(Imp).Interval, Interval / 0.91f, 0.001f);
+	TestEqual(TEXT("and the line says 9%"),
+			  UCataclysmCombatOverlay::StatusLineFor(Imp), FString(TEXT("Slowed -9%")));
 	return true;
 }
 
@@ -246,9 +292,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundDownWithCrippleTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A crippled Imp near the holder is at Cripple's multiplier times 0.85, the two
- * multiplied rather than added (ruled 2026-09-24). And a character without the
- * option slows nothing.
+ * An Imp five seconds near the holder and crippled is at Cripple's multiplier
+ * times 0.85, the two multiplied rather than added (ruled 2026-09-24). And a
+ * character without the option slows nothing.
  */
 bool FCataclysmGroundDownWithCrippleTest::RunTest(const FString&)
 {
@@ -270,6 +316,9 @@ bool FCataclysmGroundDownWithCrippleTest::RunTest(const FString&)
 		return false;
 	}
 	const float Interval = Imp->DesignedSecondsBetweenAttacks();
+	Holder.HoldGroundDown();
+	Holder.StepOnce();
+	Holder.StepFor(World, 5.0f);
 
 	const FGameplayTag Cripple = UCataclysmSkillShapes::StatusTagFor(TEXT("Cripple"));
 	if (!TestTrue(TEXT("the Imp is crippled"),
@@ -286,13 +335,12 @@ bool FCataclysmGroundDownWithCrippleTest::RunTest(const FString&)
 		return false;
 	}
 
-	Holder.HoldGroundDown();
-	Holder.StepOnce();
-	TestEqual(TEXT("crippled and near the holder, it attacks at its interval over "
-				   "the Cripple times 0.85"),
+	TestEqual(TEXT("crippled and five seconds near the holder, it attacks at its interval "
+				   "over the Cripple times 0.85"),
 			  SpeedsOf(Imp).Interval, Interval / (Crippled * 0.85f), 0.001f);
 
 	Plain.StepOnce();
+	Plain.StepFor(World, 5.0f);
 	TestEqual(TEXT("an Imp near a character without the option attacks at its "
 				   "designed interval"),
 			  SpeedsOf(PlainsImp).Interval, PlainsImp->DesignedSecondsBetweenAttacks(),

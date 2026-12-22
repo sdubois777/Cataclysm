@@ -1152,8 +1152,8 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * The speed multiplier of an Imp two metres from `Holder` after one Ground
-	 * Down step. Issue #1515: 1 when the step slows nothing.
+	 * The speed multiplier of an Imp two metres from `Holder` after two seconds
+	 * of Ground Down's steps. Issue #1515: 1 when they slow nothing.
 	 */
 	float GroundDownImpSpeed(UWorld* World, const FScopedSwinger& Holder)
 	{
@@ -1168,14 +1168,18 @@ namespace CataclysmStatExemptionTest
 		{
 			return -1.0f;
 		}
-		UCataclysmDebuffs::GroundDownStep(Holder.Actor, 0.25f);
+		for (int32 Step = 0; Step < 9; ++Step)
+		{
+			World->TimeSeconds += 0.25f;
+			UCataclysmDebuffs::GroundDownStep(Holder.Actor, 0.25f);
+		}
 		const float Speed = Imp->SpeedMultiplier();
 		Imp->Destroy();
 		return Speed;
 	}
 
-	/** Ground Down with both of its stats, or with only `Stat`. */
-	void ProbeGroundDown(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Other)
+	/** Ground Down with its three stats, and with the two others alone. */
+	void ProbeGroundDown(FAutomationTestBase& Test, const TCHAR* Stat)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -1184,10 +1188,14 @@ namespace CataclysmStatExemptionTest
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
+		TMap<FName, float> Stats = {{FName(UCataclysmDebuffs::GroundDownMetresStat), 15.0f},
+									{FName(UCataclysmDebuffs::GroundDownPercentPerSecondStat), 15.0f},
+									{FName(UCataclysmDebuffs::GroundDownMostPercentStat), 15.0f}};
 		FScopedSwinger Held(World, FVector::ZeroVector);
-		GrantFlats(Held.Actor, {{FName(Stat), 15.0f}, {FName(Other), 15.0f}});
+		GrantFlats(Held.Actor, Stats);
+		Stats.Remove(FName(Stat));
 		FScopedSwinger Without(World, FVector(0, 100 * M, 0));
-		GrantFlats(Without.Actor, {{FName(Other), 15.0f}});
+		GrantFlats(Without.Actor, Stats);
 
 		Test.TestEqual(FString::Printf(TEXT("without %s a creature near the holder "
 											"is not slowed"), Stat),
@@ -1200,15 +1208,19 @@ namespace CataclysmStatExemptionTest
 	/** `enemies_near_slowed_within_metres`, read by `UCataclysmDebuffs::GroundDownStep`. */
 	void ProbeGroundDownMetres(FAutomationTestBase& Test)
 	{
-		ProbeGroundDown(Test, UCataclysmDebuffs::GroundDownMetresStat,
-						UCataclysmDebuffs::GroundDownPercentStat);
+		ProbeGroundDown(Test, UCataclysmDebuffs::GroundDownMetresStat);
 	}
 
-	/** `enemies_near_slowed_percent`, read by the same function. */
-	void ProbeGroundDownPercent(FAutomationTestBase& Test)
+	/** `enemies_near_slowed_percent_per_second`, read by the same function. */
+	void ProbeGroundDownPercentPerSecond(FAutomationTestBase& Test)
 	{
-		ProbeGroundDown(Test, UCataclysmDebuffs::GroundDownPercentStat,
-						UCataclysmDebuffs::GroundDownMetresStat);
+		ProbeGroundDown(Test, UCataclysmDebuffs::GroundDownPercentPerSecondStat);
+	}
+
+	/** `enemies_near_slowed_most_percent`, read by the same function. */
+	void ProbeGroundDownMostPercent(FAutomationTestBase& Test)
+	{
+		ProbeGroundDown(Test, UCataclysmDebuffs::GroundDownMostPercentStat);
 	}
 
 	/**
@@ -23575,7 +23587,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("potion_heal_less_percent_per_drink"), &ProbePotionHealLessPerDrink},
 			{TEXT("minion_held_longest_becomes_your_equal"), &ProbeSecondSelf},
 			{TEXT("enemies_near_slowed_within_metres"), &ProbeGroundDownMetres},
-			{TEXT("enemies_near_slowed_percent"), &ProbeGroundDownPercent},
+			{TEXT("enemies_near_slowed_percent_per_second"), &ProbeGroundDownPercentPerSecond},
+			{TEXT("enemies_near_slowed_most_percent"), &ProbeGroundDownMostPercent},
 			{TEXT("third_melee_hit_armour_removed_percent"), &ProbeRendPercent},
 			{TEXT("third_melee_hit_armour_removed_seconds"), &ProbeRendSeconds},
 			{TEXT("mana_on_hit"),         &ProbeManaOnHit},

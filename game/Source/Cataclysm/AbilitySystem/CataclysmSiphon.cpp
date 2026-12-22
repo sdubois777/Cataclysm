@@ -153,7 +153,7 @@ int32 FCataclysmSiphon::Step(ACataclysmCharacterBase* Holder, float StepSeconds)
 			{
 				if (ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Member))
 				{
-					Enemy->NoteGroundDown(Slow, Now + HoldSeconds);
+					Enemy->NoteBothSpeedsSlowed(Slow, Now + HoldSeconds);
 				}
 			}
 		}

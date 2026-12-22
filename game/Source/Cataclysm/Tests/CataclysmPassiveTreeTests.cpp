@@ -23408,14 +23408,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonicRowsGroundDownTest,
 	"Cataclysm.DemonicRows.GroundDownReachesARealRavagerFromItsRows",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** `Ravager_capstone_100` option 1, Ground Down: "Enemies within 4 metres of
- *  you have 15% reduced Movement Speed and 15% reduced Attack Speed." */
+/** `Ravager_capstone_100` option 1, Ground Down: "Each second an enemy stays
+ *  within 4 metres of you, it moves and attacks 3% slower, up to 30%." */
 bool FCataclysmDemonicRowsGroundDownTest::RunTest(const FString&)
 {
 	return CataclysmDemonicRowsTest::WearsTheRows(
 		*this, TEXT("Ravager"), FName(TEXT("Ravager_capstone_100")), 1,
 		{{UCataclysmDebuffs::GroundDownMetresStat, 4.0f},
-		 {UCataclysmDebuffs::GroundDownPercentStat, 15.0f}});
+		 {UCataclysmDebuffs::GroundDownPercentPerSecondStat, 3.0f},
+		 {UCataclysmDebuffs::GroundDownMostPercentStat, 30.0f}});
 }
 
 // ---------------------------------------------------------------------------

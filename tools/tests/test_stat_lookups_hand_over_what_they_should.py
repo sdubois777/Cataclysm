@@ -1535,8 +1535,12 @@ INVENTORY = {
         "Ground Down's radius, read in a regeneration step with no blow, "
         'target or skill in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDebuffs.cpp',
-     'FName(GroundDownPercentStat), FGameplayTagContainer(), 0.0f'):
-        "Ground Down's share of a creature's speeds, read in the same step",
+     'FName(GroundDownPercentPerSecondStat), FGameplayTagContainer(), 0.0f'):
+        "Ground Down's share of a creature's speeds for each second it stays, "
+        'read in the same step',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmDebuffs.cpp',
+     'FName(GroundDownMostPercentStat), FGameplayTagContainer(), 0.0f'):
+        "the most Ground Down slows a creature by, read in the same step",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDebuffs.cpp',
      'FName(AppliedHeldWithinMetresStat), FGameplayTagContainer(), 0.0f'):
         "No Second Wind's radius, read in a regeneration step with no blow, "

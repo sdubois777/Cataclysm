@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmFollowThrough.h"
@@ -429,6 +430,68 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerUnbreakingTest,
 	Player.Take({{TEXT("Ravager_keystone_a_kA"), 1, 0}, {TEXT("Bulwark_keystone_trunk_001"), 1, 0}});
 	Player.SetFervour(80.0f);
 	TestEqual(TEXT("with Unbroken above 50 Fervour, 85% of the quarter"), LostTo(0.6f), 0.2125f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Ground Down
+// ---------------------------------------------------------------------------
+
+CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerGroundDownTest,
+	"Cataclysm.RavagerTreeEdit.GroundDownSlowsAnEnemyMoreEachSecondItStaysAndLetsItRecover")
+{
+	using namespace CataclysmRavagerTreeEditTest;
+	// GROUND DOWN (Ravager_capstone_100, option 1): "Each second an enemy stays within 4 metres of you, it moves and attacks
+	// 3% slower, up to 30%. It recovers when it leaves." The player's step runs every quarter of a second, as the game
+	// runs it. THE CONTROLS: the same three seconds without the option, and an enemy 5 metres away throughout.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FRavagerEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Near = RavagerEditCreatureAt(World, 3.0f, 0.0f, 100000.0f);
+	ACataclysmEnemyCharacter* Far = RavagerEditCreatureAt(World, 0.0f, 5.0f, 100000.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable())
+		|| !TestTrue(TEXT("set-up: two creatures"), Near && Far))
+	{
+		return false;
+	}
+	const auto StepFor = [World, &Player](float Seconds)
+	{
+		constexpr float Step = 0.25f;
+		for (int32 Left = FMath::RoundToInt(Seconds / Step); Left > 0; --Left)
+		{
+			World->TimeSeconds += Step;
+			UCataclysmDebuffs::GroundDownStep(Player.Character, Step);
+		}
+	};
+
+	Player.Take({});
+	StepFor(3.0f);
+	TestEqual(TEXT("control: without the option the enemy is not slowed"), Near->SpeedMultiplier(), 1.0f, 0.0001f);
+
+	// THE FIRST STEP FINDS IT NEAR, AND THE SECONDS COUNT FROM THERE.
+	Player.Take({{TEXT("Ravager_capstone_100"), 1, 1}});
+	StepFor(0.25f);
+	StepFor(0.75f);
+	TestEqual(TEXT("within the first second it is not slowed"), Near->SpeedMultiplier(), 1.0f, 0.0001f);
+	StepFor(0.25f);
+	TestEqual(TEXT("**after one second it is 3% slower**"), Near->SpeedMultiplier(), 0.97f, 0.0001f);
+	StepFor(3.0f);
+	TestEqual(TEXT("**after four, 12%**"), Near->SpeedMultiplier(), 0.88f, 0.0001f);
+	StepFor(20.0f);
+	TestEqual(TEXT("**and never more than 30%**"), Near->SpeedMultiplier(), 0.7f, 0.0001f);
+	TestEqual(TEXT("control: the enemy 5 metres away is not slowed"), Far->SpeedMultiplier(), 1.0f, 0.0001f);
+
+	Near->SetActorLocation(FVector(500.0f, 0.0f, 0.0f));
+	StepFor(1.0f);
+	TestEqual(TEXT("**a second after it leaves it has recovered**"), Near->SpeedMultiplier(), 1.0f, 0.0001f);
+	Near->SetActorLocation(FVector(300.0f, 0.0f, 0.0f));
+	StepFor(0.25f);
+	StepFor(1.0f);
+	TestEqual(TEXT("and when it comes back it starts again at 3%"), Near->SpeedMultiplier(), 0.97f, 0.0001f);
 	return true;
 }
 

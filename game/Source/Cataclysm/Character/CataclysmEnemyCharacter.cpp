@@ -1490,11 +1490,13 @@ float ACataclysmEnemyCharacter::FeastingMultiplier() const
 float ACataclysmEnemyCharacter::GroundDownPercentNow() const
 {
 	const UWorld* World = GetWorld();
-	if (!World || World->GetTimeSeconds() >= GroundDownUntil)
+	if (!World)
 	{
 		return 0.0f;
 	}
-	return FMath::Clamp(GroundDownPercent, 0.0f, 100.0f);
+	const float GroundDown = World->GetTimeSeconds() < GroundDownUntil ? GroundDownPercent : 0.0f;
+	const float Siphon = World->GetTimeSeconds() < BothSpeedsSlowedUntil ? BothSpeedsSlowedPercent : 0.0f;
+	return FMath::Clamp(FMath::Max(GroundDown, Siphon), 0.0f, 100.0f);
 }
 
 float ACataclysmEnemyCharacter::GroundDownMultiplier() const
@@ -1502,15 +1504,37 @@ float ACataclysmEnemyCharacter::GroundDownMultiplier() const
 	return FMath::Max(1.0f - GroundDownPercentNow() / 100.0f, KINDA_SMALL_NUMBER);
 }
 
-void ACataclysmEnemyCharacter::NoteGroundDown(float Percent, float UntilSeconds)
+void ACataclysmEnemyCharacter::NoteNearGroundDown(float PercentPerSecond, float MostPercent, float UntilSeconds)
 {
-	if (Percent <= 0.0f)
+	const UWorld* World = GetWorld();
+	if (!World)
 	{
 		return;
 	}
-	const bool bRunning = GroundDownPercentNow() > 0.0f;
-	GroundDownPercent = bRunning ? FMath::Max(GroundDownPercent, Percent) : Percent;
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	if (Now >= GroundDownUntil)
+	{
+		GroundDownSince = Now;
+		GroundDownPercent = 0.0f;
+	}
 	GroundDownUntil = FMath::Max(GroundDownUntil, UntilSeconds);
+
+	// A HUNDREDTH OF A SECOND IS FORGIVEN, because the steps that make up a
+	// second are added in floating point and may sum to a little less than one.
+	const float Seconds = FMath::FloorToFloat(Now - GroundDownSince + 0.01f);
+	GroundDownPercent = FMath::Max(GroundDownPercent, FMath::Min(Seconds * PercentPerSecond, MostPercent));
+}
+
+void ACataclysmEnemyCharacter::NoteBothSpeedsSlowed(float Percent, float UntilSeconds)
+{
+	const UWorld* World = GetWorld();
+	if (!World || Percent <= 0.0f)
+	{
+		return;
+	}
+	const bool bRunning = World->GetTimeSeconds() < BothSpeedsSlowedUntil;
+	BothSpeedsSlowedPercent = bRunning ? FMath::Max(BothSpeedsSlowedPercent, Percent) : Percent;
+	BothSpeedsSlowedUntil = FMath::Max(BothSpeedsSlowedUntil, UntilSeconds);
 }
 
 float ACataclysmEnemyCharacter::AilmentSlowMultiplier() const
