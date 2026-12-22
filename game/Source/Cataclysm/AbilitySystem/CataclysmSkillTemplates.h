@@ -7511,12 +7511,14 @@ public:
 	 * aura-slot row that has no shape, for the Masochist's debuff aura, or for
 	 * a set bonus whose sentence says "aura".
 	 *
-	 * FIVE FIGURES ARE MULTIPLIED, AND NOTHING ELSE. `MoreEffective` is called
+	 * FIVE FIGURES OF THE FIRST TWO AURAS ARE MULTIPLIED. `MoreEffective` is called
 	 * for each: the pulse's damage and its growth for a hit taken, in `Pulse`;
 	 * the magnitude of the named debuff the pulse lays, in `Pulse`; the allies'
 	 * damage bonus, in `HelpAlliesInside`; and the health returned for a hit
 	 * taken, in `NoteBlowTaken`. The radius, the reservation, the duration, the burn
-	 * a pulse sets and an immunity are not multiplied.
+	 * a pulse sets and an immunity are not multiplied. A later aura's own figures
+	 * are read through it where they are used; Feeding Dark's health and seconds,
+	 * in `Feed`, since 2026-12-22, and not how much a Boss must lose for them.
 	 *
 	 * ASKED OF THE AURA'S HOLDER WITH THIS SKILL'S TAGS. It has no gameplay
 	 * attribute and no base, so it is in
@@ -7525,7 +7527,7 @@ public:
 	static const TCHAR* AuraEffectStat;
 
 	/**
-	 * One of this aura's five figures after the rows on `AuraEffectStat` its
+	 * One of this aura's figures after the rows on `AuraEffectStat` its
 	 * holder carries. 100 with a `more` row of 50 is 150.
 	 *
 	 * THE FIGURE IS HANDED BACK UNCHANGED for a holder with no such row, for an
@@ -7636,12 +7638,37 @@ private:
 
 	/**
 	 * Demonic's Conflagration, 2026-11-25 ("Go with A"): a burning enemy that died inside the ring passes its burn on.
-	 * Bound to `UCataclysmCombatEvents::OnDeath` while the aura runs and a row states `BurnPassesOnDeath`.
+	 * Bound to `UCataclysmCombatEvents::OnDeath` while the aura runs and a row states `BurnPassesOnDeath`, or the
+	 * Void's Feeding Dark's `DeathHealthPercent`, which a death inside any of the aura's rings pays.
 	 */
 	void OnSomeoneDied(const struct FCataclysmDeathNotice& Notice);
 
 	/** The binding above, removed when the aura ends. */
 	FDelegateHandle SomeoneDiedHandle;
+
+	/** Restore `Amount` of the holder's health as a healing skill's; the health that arrived. */
+	float RestoreAsAHealingSkill(UAbilitySystemComponent& AbilitySystem, float Amount);
+
+	/**
+	 * Feeding Dark, the Void's aura (2026-12-22): pay its holder `Times` over, once for each death inside and once for
+	 * each `BossHealthStepPercent` a Boss inside lost. Nothing for nought or less, and nothing to a dead holder.
+	 */
+	void Feed(int32 Times);
+
+	/**
+	 * How many whole steps of `BossHealthStepPercent` the Bosses inside have lost since the last look, and look at them
+	 * now. ONCE A PULSE, so a Boss inside several rings is counted once. Nought for a row stating no step.
+	 */
+	int32 NoteWhatBossesLost(const TArray<AActor*>& InsideNow);
+
+	/** The Bosses the last look found inside. */
+	TSet<TWeakObjectPtr<AActor>> BossesInside;
+
+	/** The followers that carry a ring of their own (Hive Mind), without the minion the main ring stands around. */
+	TArray<AActor*> FollowersWithARing() const;
+
+	/** Every enemy inside the aura's ring or a follower's, each once. */
+	TArray<AActor*> EnemiesInsideAnyRing();
 
 	/** See `IsSetOnAnEnemy`. */
 	bool bSetOnAnEnemy = false;
@@ -7655,6 +7682,9 @@ private:
 public:
 	/** How many burns this activation has passed on at a death. Public so tests can read it. */
 	int32 BurnsPassedOn = 0;
+
+	/** How many times this activation has paid what a death pays (Feeding Dark). Public so tests can read it. */
+	int32 TimesFed = 0;
 
 	/**
 	 * `burn_passes_on_death_count`: HOW MANY ENEMIES IN ALL a burn passes to when a burning enemy dies in the ring, asked

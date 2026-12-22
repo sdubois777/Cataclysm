@@ -383,8 +383,11 @@ bool ACataclysmCorruptedStalkerCharacter::WearTheBuild(const FCataclysmStalkerEn
 	// from 416.1 to 0 and crit from 0 to 5.
 	bHoldsAPlayerBuild = true;
 	BasicAttack = UCataclysmWeaponSkills::BasicAttackFor(UCataclysmItemModifiers::LoadBaseTable(), Entry.WeaponType);
-	Skills = UCataclysmWeaponSkills::SkillsFor(UCataclysmWeaponSkills::LoadGeneratedTable(), Entry.WeaponType,
-											   Entry.DamageType.ToString());
+	// THE WEAPON'S SKILLS, AND A STALKER'S OWN IN PLACE OF THEM WHERE A ROW STATES ONE: Ysolde's Undertow.
+	const UDataTable* SkillTable = UCataclysmWeaponSkills::LoadGeneratedTable();
+	Skills = UCataclysmWeaponSkills::WithAStalkersOwn(
+		SkillTable, Entry.DamageType.ToString(),
+		UCataclysmWeaponSkills::SkillsFor(SkillTable, Entry.WeaponType, Entry.DamageType.ToString()));
 	WornEntryName = Entry.Name;
 
 	// AND IT DEALS ITS ENTRY'S DAMAGE TYPE, as the corrupted former character wearing that build: a Void entry's blows

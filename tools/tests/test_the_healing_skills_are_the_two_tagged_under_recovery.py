@@ -1,21 +1,26 @@
-"""The healing skills are Living Pyre and Blood Pyre, and the two places the
-game pays a healing skill's bonus are those two skills' own.
+"""The healing skills are Living Pyre, Blood Pyre and Feeding Dark, and the
+places the game pays a healing skill's bonus are those three skills' own.
 
 WHY THIS EXISTS. The owner decided on 2026-10-09 that "the healing skills are
 Living Pyre and Blood Pyre." The ruling built on it the same day says a healing
 skill is a skill tagged under `Stat.Recovery`, and that no new tag is added to
 say so. Two stats were built on that ruling, `healing_skill_health_restored`
 and `healing_skill_health_as_energy_shield`. The game does not look for the tag
-when it reads them. It reads them at two places only: where an aura returns
-health from a blow its holder took, which is the parameter `HealthFromHitTaken`,
-and where the regeneration step pays the extra regeneration of a character's
-own ground, which is the parameter `OwnGroundRegenPercent`.
+when it reads them. It reads them at two places only. One is where an aura gives
+its holder health, `RestoreAsAHealingSkill`: from a blow it took, which is the
+parameter `HealthFromHitTaken`, and from a death inside it, which is
+`DeathHealthPercent`. The other is where the regeneration step pays the extra
+regeneration of a character's own ground, the parameter `OwnGroundRegenPercent`.
+
+THE THIRD SKILL CAME ON 2026-12-22. The coordinating session ruled that the
+health the Void's aura gives back counts as a healing skill's. This file keeps
+the name it was given for two.
 
 SO THREE THINGS HAVE TO STAY THE SAME SET, and nothing in the game compares
 them: the skills tagged under `Stat.Recovery`, the skills stating one of those
-two parameters, and the two skills the owner named. A third skill given a
-recovery tag would be a healing skill by the ruling and get nothing from either
-stat. A third skill given one of the parameters would get both stats without
+three parameters, and the skills named below. Another skill given a recovery
+tag would be a healing skill by the ruling and get nothing from either stat.
+Another skill given one of the parameters would get both stats without
 being a healing skill. This file fails in either case.
 
 WHAT IT READS. `game/Data/WeaponSkills.csv` for the tags and the parameters,
@@ -43,31 +48,42 @@ REGENERATION_CPP = ABILITY_SYSTEM / "CataclysmRegeneration.cpp"
 #: The tag a healing skill is tagged under, by the ruling of 2026-10-09.
 RECOVERY_ROOT = "Stat.Recovery"
 
-#: The two skills the owner named, by row name and by the name a player sees.
+#: The two skills the owner named on 2026-10-09 and the aura ruled on 2026-12-21,
+#: by row name and by the name a player sees.
 HEALING_SKILLS = {
     "Demonic_Fist_Ultimate": "Living Pyre",
     "Demonic_Fist_Special": "Blood Pyre",
+    "Void_All_Aura": "Feeding Dark",
 }
 
-#: The parameter each of the two places reads, and the skill whose row states it.
+#: Each parameter that gives such health, and the one skill whose row states it.
 PARAMETER_OF = {
     "HealthFromHitTaken": "Demonic_Fist_Ultimate",
     "OwnGroundRegenPercent": "Demonic_Fist_Special",
+    "DeathHealthPercent": "Void_All_Aura",
 }
 
 #: The two functions that read the two stats.
 READERS = ("HealingSkillAmount", "GiveHealingSkillShield")
 
 #: The function each place is, as its definition opens, and what in its body
-#: shows it is the place that pays that skill's health.
+#: shows it is a place that pays such health.
 PLACES = (
     (SKILL_TEMPLATES_CPP,
-     "float UCataclysmAuraSkill::NoteBlowTaken(float DealtToHealth)",
-     "Params.HealthFromHitTaken"),
+     "float UCataclysmAuraSkill::RestoreAsAHealingSkill(UAbilitySystemComponent& AbilitySystem, float Amount)",
+     "UCataclysmRegeneration::TopUp("),
     (REGENERATION_CPP,
      "void UCataclysmRegeneration::ApplyStep(AActor* Character, float SecondsInStep,",
      "ACataclysmGroundZone::RegenerationScaleFor("),
 )
+
+
+#: The two functions that pay an aura's health through the first place, and the
+#: parameter each reads.
+PAID_THROUGH_THE_AURAS_PLACE = {
+    "float UCataclysmAuraSkill::NoteBlowTaken(float DealtToHealth)": "Params.HealthFromHitTaken",
+    "void UCataclysmAuraSkill::Feed(": "Params.DeathHealthPercent",
+}
 
 
 def skill_rows() -> list[dict]:
@@ -141,7 +157,7 @@ def source_files_outside_the_tests() -> list[pathlib.Path]:
                   if path.suffix in (".cpp", ".h") and "Tests" not in path.parts)
 
 
-def test_the_skills_tagged_under_recovery_are_exactly_the_two_the_owner_named():
+def test_the_skills_tagged_under_recovery_are_exactly_the_ones_ruled():
     rows = skill_rows()
     # THE SCOPE, so an empty read cannot pass: the sheet holds hundreds of rows.
     assert len(rows) > 100, f"only {len(rows)} skill rows were read"
@@ -175,6 +191,16 @@ def test_the_two_stats_are_read_at_those_two_places_and_nowhere_else():
         assert named == {"CataclysmRegeneration.h": 1,
                          "CataclysmRegeneration.cpp": 2,
                          "CataclysmSkillTemplates.cpp": 1}, (reader, named)
+
+
+def test_both_auras_pay_their_health_through_the_auras_place():
+    text = read(SKILL_TEMPLATES_CPP)
+    for opening, parameter in PAID_THROUGH_THE_AURAS_PLACE.items():
+        body = code_only(body_of(text, opening))
+        assert parameter in body and calls_in(body, "RestoreAsAHealingSkill") == 1, opening
+        assert calls_in(body, "TopUp") == 0, opening
+    # Its definition and the two calls, so no third skill pays through it.
+    assert calls_in(code_only(text), "RestoreAsAHealingSkill") == 3
 
 
 def test_the_tag_check_can_fail():

@@ -124,6 +124,56 @@ tree, 2,000 campaigns that each face one Cataclysm alone. The Void is won about 
 
 ---
 
+## 2026-12-22 — The Void's aura is Feeding Dark: each death within 10 meters gives back 2% health and half a second of every cooldown, and Undertow stays only with Ysolde the Starless
+
+**SAID FIRST.** Nobody has played it. Its strength with large groups is the owner page's judgement and not a measurement.
+
+**THE OWNER'S WORDS**, 2026-12-21, to a page with three ideas in place of Undertow: "Feeding Dark sound sgood". On 2026-12-22 the owner
+asked for "the rest of void". The approved text, word for word:
+
+> Open a hunger in the ground 10 meters around you. When an enemy dies within it, you recover 2% of your maximum health and the remaining cooldowns of your skills become 0.5 seconds shorter. The same happens each time a Boss within it has lost 2% of its maximum health. Reserves part of your maximum mana while active.
+
+**WHY UNDERTOW WENT.** It dragged every enemy near the player every 6 seconds, and a drag within 5 seconds of the last goes half as
+far. So it weakened the Void's 14 other skills that make one drag. That rule stays as it is. Its 8% increased damage helped allies and
+not the player.
+
+**LOOKED AT FIRST: Redemption in Diablo 2** (https://diablo2.wiki.fextralife.com/Redemption), an aura that gives life and mana for dead
+enemies near its user, and uses the bodies up. This one leaves the bodies. The cooldowns and the Boss are this game's own. Slow Time in
+Diablo 3 and Singularity in League of Legends were the models of the two ideas not chosen.
+
+**THE NUMBERS, all on the page the owner approved:** 10 meters, 2% health, half a second, 2% of a Boss's health. No other number was
+chosen. If it is too strong with large groups, the half second is lowered first.
+
+**RULED BY THE COORDINATING SESSION, 2026-12-21, on what the page left open:**
+- The health counts as a healing skill's. So Feeding Dark is the third healing skill, tagged under `Stat.Recovery` as Living Pyre and
+  Blood Pyre are (the owner's decision of 2026-10-09 named those two). The two enchantments on a healing skill's health reach what a
+  death gives back. "Using a healing skill grants 10%-20% increased damage for 5 seconds" is paid when the aura is switched on, and not
+  for each death.
+- A death inside a follower's ring (Hive Mind) pays the player, once however many rings it is in.
+- A Boss that heals never pays twice for the same share.
+
+**HOW THE BOSS IS COUNTED, as built.** Once a second, and at its death, the aura compares a Boss's share of health with the lowest share
+noted for it. What it lost inside is added up, and each whole 2% pays. What it lost outside pays nothing. The blow that kills it pays
+for the health it took and for the death. The lowest share is saved with the creature. The part of a 2% step not yet paid is not saved,
+so a save and a load lose at most one payment for each Boss.
+
+**WHO KILLS DOES NOT MATTER.** The text says "when an enemy dies within it", so a minion's, a friend's and a trap's kill pay as the
+player's own does.
+
+**"YOUR AURAS ARE MORE EFFECTIVE" RAISES BOTH FIGURES A DEATH GIVES**, and leaves the 2% a Boss must lose as it is.
+
+**YSOLDE THE STARLESS KEEPS UNDERTOW**, as the owner's page said. It is a row of its own whose weapon type is "Stalker", the second name
+in that column that is no weapon, after "All". Such a row takes the place of the players' row of its damage type and slot in a Corrupted
+Stalker's kit, and no player's list, drop or character creation reads it. Its last sentence now says that it reserves mana, which is
+what every aura has done since 2026-11-27. So the code of a pulling aura stays, for her.
+
+**FOR THE SINGULARITY.** No Void aura moves an enemy any more, so none gives Fervour. No Void skill of the Wand or the Dagger pulls, pushes or
+knocks down either, so with those two weapons only nodes of the tree do. The Dagger's Trade Places changes places with an enemy.
+
+**NOT PROVED.** Whether it is too strong with large groups. How it looks: it has the plain ring every aura has.
+
+---
+
 ## 2026-12-22 — The Singularity's passive tree, the second of three stages: who stands near an enemy, where in an area it stands, and what a move does to it
 
 **SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the owner's approved page. The third stage, how an area

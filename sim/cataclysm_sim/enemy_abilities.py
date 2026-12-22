@@ -292,7 +292,10 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                    "TrapFervourReserve", "Taunts", "SiphonsAround"),
     # `RearHitsSeconds` joined on 2026-12-21 (issue #2885, Grave Shroud): the
     # caster's hits count as from behind for that long. No enemy ability uses it.
-    "Aura": ("Radius", "Duration", "Interval", "RearHitsSeconds"),
+    # The last three joined on 2026-12-22 (Feeding Dark): what a death inside pays,
+    # and how much a Boss loses for the same. No enemy ability uses them.
+    "Aura": ("Radius", "Duration", "Interval", "RearHitsSeconds", "DeathHealthPercent", "DeathCooldownSeconds",
+             "BossHealthStepPercent"),
     # `SpreadWhen` and `SpreadRadius` joined on 2026-09-02 with the
     # Wand's Hex of Cinders. No enemy ability states either yet.
     # `KillFervour` joined on 2026-11-24 with slice DS3 (N6), for the Sword's

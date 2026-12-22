@@ -1227,7 +1227,8 @@ Built: yes (EnemyArmourRemoved / EnemyMovementSpeedReduced acted at `STs.cpp:786
 | WAR-ALL-A-5 | A bleeding enemy that dies inside Blood and Iron passes its bleed to the 2 nearest enemies inside it | Bleeds chain through a pack without another skill | Bleed builds | PARTIAL | S | 3 | Original | - |
 | WAR-ALL-A-6 | Enemies that leave Blood and Iron are crippled by 40% for 3 seconds | Fleeing or kiting enemies are punished on exit | Melee builds facing ranged enemies | NEW | M | 4 | Original | - |
 
-Notes: A-1 reuses the aura pull Undertow states (`ForcedMovement=Pull` on an Aura row, keys_by_row "ForcedMovement");
+Notes: A-1 reuses the aura pull Undertow states (`ForcedMovement=Pull` on an Aura row, keys_by_row "ForcedMovement";
+Undertow is a Corrupted Stalker's own row since 2026-12-22, and the pull is still built);
 a stat or Grant would have to reach Blood and Iron's aura step. A-2: Conflagration and Miasma are damaging auras, so an
 aura pulse that hits exists; choosing the most armoured target is new. A-4: Pin is `ApplyForcedMovementTo`
 (`ST.cpp:4217`); the time-inside counter is new. A-5 copies Conflagration's `BurnPassesOnDeath` (`STs.cpp:7308,

@@ -1584,6 +1584,23 @@ float ACataclysmEnemyCharacter::FeastingMultiplier() const
 	return 1.0f + Stacks * PerStack / 100.0f;
 }
 
+int32 ACataclysmEnemyCharacter::NoteHealthForFeedingDark(float HealthPercentNow, bool bLostInside, float StepPercent)
+{
+	if (bLostInside)
+	{
+		UnpaidForFeedingDarkPercent += FMath::Max(0.0f, LowestHealthNotedForFeedingDark - HealthPercentNow);
+	}
+	LowestHealthNotedForFeedingDark = FMath::Min(LowestHealthNotedForFeedingDark, HealthPercentNow);
+	if (StepPercent <= 0.0f)
+	{
+		return 0;
+	}
+	// A HUNDREDTH OF A PERCENT OF ROOM, so shares that sum to a whole step are not a rounding short of it.
+	const int32 Steps = FMath::FloorToInt32((UnpaidForFeedingDarkPercent + 0.01f) / StepPercent);
+	UnpaidForFeedingDarkPercent = FMath::Max(0.0f, UnpaidForFeedingDarkPercent - Steps * StepPercent);
+	return Steps;
+}
+
 float ACataclysmEnemyCharacter::GroundDownPercentNow() const
 {
 	const UWorld* World = GetWorld();

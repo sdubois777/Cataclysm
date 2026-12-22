@@ -405,6 +405,15 @@ struct CATACLYSM_API FCataclysmSavedCreature
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float SplitHalfHealthAdded = 0.0f;
+
+	/**
+	 * THE LOWEST SHARE OF ITS HEALTH THE VOID AURA FEEDING DARK HAS NOTED, in percent
+	 * (`ACataclysmEnemyCharacter::LowestHealthNotedForFeedingDark`). Without it a Boss that had healed before the save
+	 * paid a second time after the load for health it had lost before. 100, none noted, IS THE HONEST DEFAULT and NOT A
+	 * SCHEMA VERSION BUMP, as `bInCurrentWave` above: a file without it loads as one whose Bosses paid for nothing.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float LowestHealthNotedForFeedingDark = 100.0f;
 };
 
 /**
