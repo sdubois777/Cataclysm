@@ -559,6 +559,15 @@ public:
 	void BeginsAsASplitOf(const ACataclysmProjectile& Parent);
 
 	/**
+	 * Make this a lance a minion that `Parent` detonated drives, just after `Fire` (Marrow Lance's skill enchantment,
+	 * DTH-STF-H-1, 2026-12-21): it carries what `Parent` carried when it was fired, as a split does, and detonates none of
+	 * its caster's minions. A WHOLE LANCE OTHERWISE, so it splinters where it ends when a row says so.
+	 *
+	 * @param bMayStrikeWhomItStruck  false, and it never strikes what `Parent` struck; true for a skill that can shotgun
+	 */
+	void BeginsAsALanceDrivenBy(const ACataclysmProjectile& Parent, bool bMayStrikeWhomItStruck);
+
+	/**
 	 * Keep `Marker`, the circle that warned where this lobbed shot comes down, on the floor until the shot lands, and
 	 * take it away then: when it stops (`Finish`), or when it is removed without stopping (`EndPlay`). Issue #3217, the
 	 * owner's report of 2026-12-09: "the telegraph goes away only to catch a lobbed projectile when you move back".
@@ -1098,7 +1107,14 @@ public:
 	void JoinsAUse(const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>>& InLandedOnInItsUse,
 				   int32 InNumberInItsUse);
 
-	/** Whether another projectile of the use that fired this one has landed on this enemy. False for one fired alone. */
+	/**
+	 * Whether another projectile of the use that fired this one has landed on this enemy. False for one fired alone.
+	 *
+	 * AND WHETHER ANOTHER CAST OF ITS VOLLEY HAS STRUCK THIS ENEMY, when a gadget's volley fired it (`FCataclysmVolley`,
+	 * 2026-12-21): asked of the firer by this projectile's `UseNumber`, so it holds after the gadget and the cast's own
+	 * skill have gone. Every place that leaves an enemy to another shot of the use leaves one to another cast as well. NOT
+	 * LIFTED BY `bShotguns`, whose rows speak of what one use sends out.
+	 */
 	bool WasLandedOnByAnotherOfItsUse(AActor* Target) const;
 
 	/** This projectile's number among those its use fired. Nought for one fired alone. Read by tests. */
@@ -1518,6 +1534,9 @@ private:
 
 	/** Whom `Finish`'s blast or end burst struck, for `EnemiesItSplitFrom`. Kept for every shot; read only by a split. */
 	TSet<TWeakObjectPtr<AActor>> StruckWhereItStopped;
+
+	/** What a projectile fired because `Parent` stopped takes from it: the figures `Parent` was fired with, and its use. */
+	void CarriesWhatWasFiredWith(const ACataclysmProjectile& Parent);
 
 	/** Whom this projectile never strikes: the enemies the projectile it was split from struck. Empty for every other. */
 	TSet<TWeakObjectPtr<AActor>> NeverStrikes;

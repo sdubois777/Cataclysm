@@ -1478,6 +1478,59 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmProjectileSkill::TetherMostEnemies: "Tether binds up to 3-4 enemies into one burning web instead of 2"
 		// (DEM-WHP-S-2).
 		TEXT("tether_most_enemies"),
+		// The percent more damage a strike turned onto one heavily armoured enemy deals it for each other enemy the strike
+		// would have hit, read by UCataclysmStrikeSkill::OntoOneArmouredPercentPerOther: "When a heavily armoured enemy
+		// stands in your Sundering Arc, the arc strikes only that enemy, for 25% more damage for each other enemy in it"
+		// (WAR-GAX-H-6).
+		TEXT("strike_onto_one_armoured_percent_per_other"),
+		// The percent more damage a strike deals an enemy that is knocked down, once a knockdown, read by
+		// UCataclysmStrikeSkill::MoreToTheDownedPercent: "Molten Crush on an enemy that is knocked down does not knock it
+		// back: it deals 60% more damage and keeps it down 2 seconds longer, once each time it is knocked down"
+		// (DEM-HAM-H-5).
+		TEXT("strike_more_to_the_downed_percent"),
+		// For how many seconds longer a strike keeps an enemy down that is knocked down, once a knockdown, read by
+		// UCataclysmStrikeSkill::KeepsDownLongerSeconds: the same sentence.
+		TEXT("strike_keeps_down_longer_seconds"),
+		// For how many seconds the trap a skill places stands and strikes each enemy once, instead of being used up, read by
+		// UCataclysmSkillTemplate::TrapCutsEachForSeconds as the trap is placed: "Your Gut Wire is not used up: it cuts each
+		// enemy that crosses it, once each, for 5 seconds" (WAR-DAG-H-2).
+		TEXT("trap_cuts_each_for_seconds"),
+		// The percent of a stab that the wound it leaves bursts for, and how far round it in metres, read by
+		// UCataclysmStrikeSkill::WoundBurstsPercent and WoundBurstMetres: "The wound Emberpierce leaves bursts 2 seconds
+		// later for 60%-80% of the stab's damage in a 2.5 meter radius" (DEM-DAG-H-1).
+		TEXT("strike_wound_bursts_percent"),
+		TEXT("strike_wound_burst_metres"),
+		// How near a strike's own ground must lie for the strike to be swung from it as well, in metres, and the percent of
+		// the swing that deals whoever the swing itself did not reach, read by
+		// UCataclysmStrikeSkill::StrikesFromOwnGroundWithinCm and StrikesFromOwnGroundPercent: "Molten Cleave also swings
+		// from every patch of its own slag within 8 meters, dealing 50% damage to enemies the cleave itself did not reach"
+		// (DEM-GAX-H-6).
+		TEXT("strike_from_own_ground_metres"),
+		TEXT("strike_from_own_ground_percent"),
+		// How far away the enemy that last hit the user may stand for a strike to go to it, in metres, read by
+		// UCataclysmStrikeSkill::CarriesYouToLastStrikerCm at the press: "Searing Hook strikes the enemy that last hit you,
+		// if you can see it within 10 meters, carrying you to it" (DEM-FST-H-1).
+		TEXT("strike_carries_you_to_last_striker_metres"),
+		// How far a strike looks for another enemy to lay a Necrosis on that it tears out of the first it strikes, in
+		// metres, read by UCataclysmStrikeSkill::MovesNecrosisWithinCm: "Your Soul Lash tears your Necrosis out of the first
+		// enemy it strikes and lays one twice as strong as the lash's own on the nearest other enemy within 4 meters"
+		// (DTH-WHP-H-7).
+		TEXT("strike_moves_necrosis_metres"),
+		// The share of its walking speed at which a player walks while it holds a swing, in place of standing still, read by
+		// UCataclysmStrikeSkill::WalksWhileHoldingPercent: "You can walk at 30% speed while holding Backswing, but a full hold
+		// takes 3 seconds" (DEM-GS-H-2). The longer hold is shape_charge_time's.
+		TEXT("hold_walk_speed_percent"),
+		// How many more enemies a skill that puts nothing in the air strikes after the first, going from each to the nearest
+		// not yet struck, and how far each of those steps reaches, in metres, read by
+		// UCataclysmProjectileSkill::ArcsOnToWithRows and ArcsOnCmWithRows where it lands: "Compel's lance arcs on to 2-3
+		// more enemies within 6 meters, and your minions split their strike between all of them" (DEM-STF-H-2).
+		TEXT("projectile_arcs_on_to"),
+		TEXT("projectile_arcs_on_metres"),
+		// How long a lance each minion a projectile detonates drives at the nearest enemy no lance has struck, in metres,
+		// read by UCataclysmProjectileSkill::DetonatedMinionsLanceCm where the projectile finishes: "Every minion your
+		// Marrow Lance detonates drives an 8 meter bone lance of its own at the nearest enemy no lance has struck; those
+		// lances detonate no more minions" (DTH-STF-H-1).
+		TEXT("detonated_minions_lance_metres"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.

@@ -17736,6 +17736,164 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * THE FOURTH BATCH'S STATS OF A HEAVY SKILL OF CLASS `T`, whose tag of what it is is `Kind`, 2026-12-21, each asked in
+	 * one way: `Read`, its one reader, answers nought with nothing granted; `Answer` once `Granted` is granted on a line
+	 * requiring `Slot.Heavy`; and nought once the same skill is retagged off that slot. What each does to a use is
+	 * `Cataclysm.FourthSkillEnchantment.`'s.
+	 */
+	template <typename T>
+	void ProbeAHeavySkillsStat(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Cell, const TCHAR* Kind,
+							   float Granted, float Answer, TFunctionRef<float(const T&)> Read)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		T* Skill = ImpSnareReapingSkillOn<T>(Holder, ECataclysmAbilitySlot::Heavy, Cell,
+											 *FString::Printf(TEXT("%s, Slot.Heavy"), Kind));
+		if (!Test.TestNotNull(TEXT("a heavy skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(*FString::Printf(TEXT("%s: nothing granted gives nought"), Stat), Read(*Skill), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, Stat, Granted, TEXT("Slot.Heavy"));
+		Test.TestEqual(*FString::Printf(TEXT("%s is read: %.1f granted"), Stat, Granted), Read(*Skill), Answer, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(Kind);
+		Test.TestEqual(*FString::Printf(TEXT("%s: the same skill retagged off the heavy slot gives nought"), Stat),
+					   Read(*Skill), 0.0f, 0.01f);
+	}
+
+	void ProbeAHeavyStrikesStat(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Cell, float Granted, float Answer,
+								TFunctionRef<float(const UCataclysmStrikeSkill&)> Read)
+	{
+		ProbeAHeavySkillsStat<UCataclysmStrikeSkill>(Test, Stat, Cell, TEXT("Type.Strike"), Granted, Answer, Read);
+	}
+
+	void ProbeAHeavyProjectilesStat(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Cell, float Granted,
+									float Answer, TFunctionRef<float(const UCataclysmProjectileSkill&)> Read)
+	{
+		ProbeAHeavySkillsStat<UCataclysmProjectileSkill>(Test, Stat, Cell, TEXT("Type.Projectile"), Granted, Answer, Read);
+	}
+
+	/** `strike_onto_one_armoured_percent_per_other`: Sundering Arc, WAR-GAX-H-6. */
+	void ProbeStrikeOntoOneArmoured(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeOntoOneArmouredPercentPerOtherStat,
+							   TEXT("Radius=4; Angle=120"), 25.0f, 25.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.OntoOneArmouredPercentPerOther(); });
+	}
+
+	/** `strike_more_to_the_downed_percent`: Molten Crush, DEM-HAM-H-5. */
+	void ProbeStrikeMoreToTheDowned(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeMoreToTheDownedPercentStat,
+							   TEXT("Radius=3.5; Angle=80; Knockback=3"), 60.0f, 60.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.MoreToTheDownedPercent(); });
+	}
+
+	/** `strike_keeps_down_longer_seconds`: Molten Crush, DEM-HAM-H-5. */
+	void ProbeStrikeKeepsDownLonger(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeKeepsDownLongerSecondsStat,
+							   TEXT("Radius=3.5; Angle=80; Knockback=3"), 2.0f, 2.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.KeepsDownLongerSeconds(); });
+	}
+
+	/** `trap_cuts_each_for_seconds`: Gut Wire, WAR-DAG-H-2, a strike that places a trap. */
+	void ProbeTrapCutsEachForSeconds(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmSkillTemplate::TrapCutsEachForSecondsStat,
+							   TEXT("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1"), 5.0f, 5.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.TrapCutsEachForSeconds(); });
+	}
+
+	/** `strike_wound_bursts_percent`: Emberpierce, DEM-DAG-H-1. */
+	void ProbeStrikeWoundBurstsPercent(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeWoundBurstsPercentStat,
+							   TEXT("Radius=2.5; Angle=60; MaxTargets=1"), 70.0f, 70.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.WoundBurstsPercent(); });
+	}
+
+	/** `strike_wound_burst_metres`: Emberpierce, DEM-DAG-H-1. */
+	void ProbeStrikeWoundBurstMetres(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeWoundBurstMetresStat,
+							   TEXT("Radius=2.5; Angle=60; MaxTargets=1"), 2.5f, 2.5f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.WoundBurstMetres(); });
+	}
+
+	/** `strike_from_own_ground_metres`: Molten Cleave, DEM-GAX-H-6; its reader answers in centimetres. */
+	void ProbeStrikeFromOwnGroundMetres(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeFromOwnGroundMetresStat, TEXT("Radius=4; Angle=120"), 8.0f,
+							   800.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.StrikesFromOwnGroundWithinCm(); });
+	}
+
+	/** `strike_from_own_ground_percent`: Molten Cleave, DEM-GAX-H-6. */
+	void ProbeStrikeFromOwnGroundPercent(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeFromOwnGroundPercentStat, TEXT("Radius=4; Angle=120"),
+							   50.0f, 50.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.StrikesFromOwnGroundPercent(); });
+	}
+
+	/** `strike_carries_you_to_last_striker_metres`: Searing Hook, DEM-FST-H-1; its reader answers in centimetres. */
+	void ProbeStrikeCarriesYouToLastStriker(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeCarriesYouToLastStrikerMetresStat,
+							   TEXT("Radius=2.5; Angle=60; MaxTargets=1"), 10.0f, 1000.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.CarriesYouToLastStrikerCm(); });
+	}
+
+	/** `strike_moves_necrosis_metres`: Soul Lash, DTH-WHP-H-7; its reader answers in centimetres. */
+	void ProbeStrikeMovesNecrosis(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeMovesNecrosisMetresStat,
+							   TEXT("Radius=5; Angle=45; Ailment=Necrosis"), 4.0f, 400.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.MovesNecrosisWithinCm(); });
+	}
+
+	/** `hold_walk_speed_percent`: Backswing, DEM-GS-H-2. */
+	void ProbeHoldWalkSpeed(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::HoldWalkSpeedPercentStat,
+							   TEXT("Radius=4.5; Angle=140; ChargeTime=2"), 30.0f, 30.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.WalksWhileHoldingPercent(); });
+	}
+
+	/** `projectile_arcs_on_to`: Compel, DEM-STF-H-2. */
+	void ProbeProjectileArcsOnTo(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyProjectilesStat(
+			Test, UCataclysmProjectileSkill::ProjectileArcsOnToStat,
+			TEXT("Range=14; Radius=1.5; Pierce=0; Speed=0; Burn=1; CommandStrike=1"), 3.0f, 3.0f,
+			[](const UCataclysmProjectileSkill& Skill) { return static_cast<float>(Skill.ArcsOnToWithRows()); });
+	}
+
+	/** `projectile_arcs_on_metres`: Compel, DEM-STF-H-2. */
+	void ProbeProjectileArcsOnMetres(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyProjectilesStat(
+			Test, UCataclysmProjectileSkill::ProjectileArcsOnMetresStat,
+			TEXT("Range=14; Radius=1.5; Pierce=0; Speed=0; Burn=1; CommandStrike=1"), 6.0f, 600.0f,
+			[](const UCataclysmProjectileSkill& Skill) { return Skill.ArcsOnCmWithRows(); });
+	}
+
+	/** `detonated_minions_lance_metres`: Marrow Lance, DTH-STF-H-1. */
+	void ProbeDetonatedMinionsLance(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyProjectilesStat(
+			Test, UCataclysmProjectileSkill::DetonatedMinionsLanceMetresStat,
+			TEXT("Range=14; Radius=1.2; Pierce=99; Speed=2400; Ailment=Necrosis; Detonates=1"), 8.0f, 800.0f,
+			[](const UCataclysmProjectileSkill& Skill) { return Skill.DetonatedMinionsLanceCm(); });
+	}
+
+	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
 	 * passively". The flag is granted after the turrets are placed, so each turret's step is called once by hand,
@@ -23991,6 +24149,20 @@ namespace CataclysmStatExemptionTest
 			{TEXT("trap_blast_grows_metres_per_second"), &ProbeTrapBlastGrowsMetresPerSecond},
 			{TEXT("projectile_fired_from_a_gadget"), &ProbeProjectileFiredFromAGadget},
 			{TEXT("tether_most_enemies"), &ProbeTetherMostEnemies},
+			{TEXT("strike_onto_one_armoured_percent_per_other"), &ProbeStrikeOntoOneArmoured},
+			{TEXT("strike_more_to_the_downed_percent"), &ProbeStrikeMoreToTheDowned},
+			{TEXT("strike_keeps_down_longer_seconds"), &ProbeStrikeKeepsDownLonger},
+			{TEXT("trap_cuts_each_for_seconds"), &ProbeTrapCutsEachForSeconds},
+			{TEXT("strike_wound_bursts_percent"), &ProbeStrikeWoundBurstsPercent},
+			{TEXT("strike_wound_burst_metres"), &ProbeStrikeWoundBurstMetres},
+			{TEXT("strike_from_own_ground_metres"), &ProbeStrikeFromOwnGroundMetres},
+			{TEXT("strike_from_own_ground_percent"), &ProbeStrikeFromOwnGroundPercent},
+			{TEXT("strike_carries_you_to_last_striker_metres"), &ProbeStrikeCarriesYouToLastStriker},
+			{TEXT("strike_moves_necrosis_metres"), &ProbeStrikeMovesNecrosis},
+			{TEXT("hold_walk_speed_percent"), &ProbeHoldWalkSpeed},
+			{TEXT("projectile_arcs_on_to"), &ProbeProjectileArcsOnTo},
+			{TEXT("projectile_arcs_on_metres"), &ProbeProjectileArcsOnMetres},
+			{TEXT("detonated_minions_lance_metres"), &ProbeDetonatedMinionsLance},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},

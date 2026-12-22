@@ -127,9 +127,12 @@ def test_ripened_is_asked_after_rekindled_and_before_the_actor_goes():
 
 
 def test_a_living_bombs_attack_is_its_detonation_before_any_blow():
-    body = body_of(MINION, "void ACataclysmMinion::AttackTarget")
-    contact = position(body, "UCataclysmDetonation::DetonateOnContact(this, Target)", "AttackTarget")
-    bolted = position(body, "FireBoltedAttacksAt(Target)", "AttackTarget")
+    """In `AttackTargetInAVolley`, which has held the whole of an attack since 2026-12-21; `AttackTarget` is its call for
+    an attack outside a volley."""
+    position(body_of(MINION, "void ACataclysmMinion::AttackTarget"), "AttackTargetInAVolley(Target,", "AttackTarget")
+    body = body_of(MINION, "void ACataclysmMinion::AttackTargetInAVolley")
+    contact = position(body, "UCataclysmDetonation::DetonateOnContact(this, Target)", "AttackTargetInAVolley")
+    bolted = position(body, "FireBoltedAttacksAt(Target, OfAVolley)", "AttackTargetInAVolley")
     assert contact < bolted
     reach = body_of(MINION, "float ACataclysmMinion::AttackReachCm")
     position(reach, "UCataclysmDetonation::AttackReachCmFor(this, ReachCm)", "AttackReachCm")

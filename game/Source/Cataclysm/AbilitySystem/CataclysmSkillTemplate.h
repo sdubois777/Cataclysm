@@ -11,6 +11,8 @@
 class UCataclysmAbilitySystemComponent;
 // The row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
 struct FCataclysmWeaponSkill;
+// The figures a blow travels with, `ActOnALandedBlow` (2026-12-21).
+struct FCataclysmHitDelivery;
 
 class ACataclysmGroundZone;
 struct FCataclysmOneCastsSweeps;
@@ -232,10 +234,11 @@ public:
 	/**
 	 * The enemy a click swung this use at: the basic attack's alone. Ruled 2026-10-16 by the coordinating session
 	 * (P7-b, brief 38): "A CLICK ATTACK ON AN ENEMY AIMS AT THAT ENEMY, NOT AT THE CURSOR". `AimPoint` answers its
-	 * place while it is set and the enemy is still an actor, after a free start's aim. SET ONLY BY
+	 * place while it is set and the enemy is still an actor, after a free start's aim. SET BY
 	 * `UCataclysmBasicAttack::Swing` WHEN ITS CALLER NAMES ONE, which `ACataclysmPlayerController::TrySwingAt` alone
-	 * does, just before the activation; cleared when the use ends, and by `Swing` when the activation is refused. Weak,
-	 * so it keeps no enemy alive.
+	 * does, just before the activation; cleared when the use ends, and by `Swing` when the activation is refused. AND FOR
+	 * THE LENGTH OF ONE SWING by a strike a row has carried to an enemy (Searing Hook's skill enchantment, DEM-FST-H-1,
+	 * 2026-12-21, `UCataclysmStrikeSkill::SwingOnce`). Weak, so it keeps no enemy alive.
 	 */
 	TWeakObjectPtr<const AActor> ClickedTarget;
 
@@ -524,6 +527,21 @@ public:
 
 	/** The seconds `trap_worn_rearm_seconds` gives this skill, asked with its tags: nought for a trap that is placed. */
 	float TrapWornRearmSeconds() const;
+
+	/**
+	 * `trap_cuts_each_for_seconds`: "Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5
+	 * seconds" (Gut Wire's skill enchantment, WAR-DAG-H-2, accepted by the coordinating session 2026-12-21). Asked with the
+	 * skill's tags; flat; rows from several items ADD. Above nought, a use of a row stating `PlacesTrap=1` places a trap
+	 * that stands for that many seconds, goes off for every enemy within its trigger radius it has not struck yet, and is
+	 * not used up: `TrapLifeSeconds` and `TrapStrikesEach`, which Vanishing Trap's blade trap has from its row. So, as that
+	 * one's, its life is lengthened by the player's rows on how long traps last and is not made endless by "Traps do not
+	 * expire". ONCE EACH FOR AS LONG AS IT STANDS (`ACataclysmMinion::StayForEachEnemyOnce`): an enemy cut beside the one
+	 * that set the wire off, by a row widening its cut, is not cut again when it crosses. No gameplay attribute.
+	 */
+	static const TCHAR* TrapCutsEachForSecondsStat;
+
+	/** The seconds `trap_cuts_each_for_seconds` gives this skill, asked with its tags: nought for a trap used up once. */
+	float TrapCutsEachForSeconds() const;
 
 	/**
 	 * `terrain_wall_ring_metres`: the radius of a ring of wall a skill whose row raises a wall raises round the caster
@@ -818,6 +836,22 @@ public:
 	 */
 	void BeginANewUse();
 
+	/** Whether this use is a cast of a gadget's volley (`FCataclysmVolley`, 2026-12-21). */
+	bool IsACastOfAVolley() const;
+
+	/**
+	 * Take out of `Found` everyone another cast of this use's volley has struck; then, with `AtMost` above nought, all but
+	 * the first `AtMost` of them. Nothing for a use that is no cast of a volley.
+	 *
+	 * ASKED OF WHAT A SEARCH FOUND, BEFORE THE USE DOES ANYTHING WITH IT, so an enemy left out is not counted among the
+	 * enemies struck together, its burn is not consumed and nothing is laid on it. A search that takes the nearest few is
+	 * made without its limit in a volley, and the limit is given here, so it takes the nearest it may still strike.
+	 */
+	void LeaveOutWhomAnotherCastStruck(TArray<AActor*>& Found, int32 AtMost = 0) const;
+
+	/** Give a trap this use placed the use's cast of a volley, for the blasts it will make. Nothing with no volley. */
+	void PutInItsVolley(ACataclysmMinion* Trap) const;
+
 	/**
 	 * Whether "You cannot use the same skill twice in a row" (D1-2) refuses this skill now: the user holds
 	 * `same_skill_twice_refused` for its tags and it is the last skill the user used. Never for the basic attack (Q1).
@@ -907,6 +941,14 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 MinionsDetonated = 0;
+
+	/**
+	 * Where each minion this skill's last detonation set off stood, in the order they were found: those in the skill's
+	 * area, one an earlier one's blast set off first (Mass Grave) included, and not one that ring reached outside the
+	 * area. Read by Marrow Lance's skill enchantment (`UCataclysmProjectileSkill::DetonatedMinionsLanceMetresStat`),
+	 * which empties it. 2026-12-21.
+	 */
+	TArray<FVector> DetonatedAt;
 
 	/**
 	 * Which enemies the detonations of this skill's open group have struck, so each enemy is struck by one blast of the
@@ -2108,7 +2150,8 @@ protected:
 	/**
 	 * `HitTargets`'s blows, to every one of `Targets`. `HitTargets` calls it with the enemies a trap's ring has not yet
 	 * struck, when this use is the cast of a trap of a ring set off together (`ACataclysmMinion::WentOffTogetherWith`,
-	 * the shotgun stat ruled 2026-12-05), and with every target otherwise.
+	 * the shotgun stat ruled 2026-12-05); with those no other cast of its volley has struck, when it is a cast of a
+	 * gadget's volley (`FCataclysmVolley`, 2026-12-21); and with every target otherwise.
 	 */
 	float HitEveryTarget(const TArray<AActor*>& Targets, float DamagePercent);
 
@@ -2181,6 +2224,9 @@ protected:
 	 * sends no blow, so nothing was evaded, so its curse and its shove still
 	 * land. Only an actual evasion answers false -- and the Nth attack of a
 	 * worn "every Nth attack" row, which lands no hit (issue #1833, phase 2).
+	 *
+	 * AND FALSE FOR ONE `HitTargets` LEFT OUT because another trap of its ring or another cast of its volley had struck it
+	 * (2026-12-21): the blow was kept from it, so what the blow carries is too.
 	 */
 	bool BlowLandedOn(const AActor* Target) const;
 
@@ -2478,6 +2524,30 @@ protected:
 	virtual bool LeavesThePinOff(const AActor* Target) const { return false; }
 
 	/**
+	 * Whether a row has this use leave `Target` where it is instead of knocking it back. Nobody but a strike that finds an
+	 * enemy on the floor (Molten Crush's skill enchantment, DEM-HAM-H-5, 2026-12-21,
+	 * `UCataclysmStrikeSkill::LeavesTheKnockbackOff`). Read by `LayTheLandedBlowsHolds`, which then neither shoves it nor
+	 * throws it into others; every other movement and hold is unaffected.
+	 */
+	virtual bool LeavesTheKnockbackOff(const AActor* Target) const { return false; }
+
+	/**
+	 * What a row multiplies this skill's blow on `Target` by, beside the two the skill's own row may state
+	 * (`MoreDamageFromBehind`, `MoreAgainstHeavilyArmoured`): 1 for everybody but the enemies two strikes' rows speak of
+	 * (`UCataclysmStrikeSkill::MoreDamageMultiplierAgainst`, 2026-12-21). Read by `HitEveryTarget` for each enemy it strikes.
+	 */
+	virtual float MoreDamageMultiplierAgainst(const AActor* Target) const { return 1.0f; }
+
+	/**
+	 * Told of each of this skill's own blows that landed, once for each enemy, after its damage and BEFORE THE BURN AND THE
+	 * AILMENT IT CARRIES ARE LAID: the percent of weapon damage it was dealt at, what it dealt, whether it was a critical
+	 * strike, and the figures it travelled with. Two strikes' rows act on it (`UCataclysmStrikeSkill::ActOnALandedBlow`,
+	 * 2026-12-21) and nothing else does. Called by `HitEveryTarget`, never for an evaded blow.
+	 */
+	virtual void ActOnALandedBlow(AActor* Target, float PercentThisBlow, float Dealt, bool bCritical,
+								  const FCataclysmHitDelivery& Delivery) {}
+
+	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.
 	 *
 	 * The same shape as `RequiresCondition` above, over a different comma
@@ -2703,6 +2773,14 @@ protected:
 	 * distance. Null or a target already gone orders nobody.
 	 */
 	int32 OrderEveryCommandedStrikeOn(AActor* Target);
+
+	/**
+	 * `OrderEveryCommandedStrikeOn` with the creatures dealt out among several enemies: the first ordered strikes the first
+	 * of them, the second the second, and so on round again. One that has died before its turn is passed over while
+	 * another of them stands. For Compel's skill enchantment (`UCataclysmProjectileSkill::ProjectileArcsOnToStat`),
+	 * "your minions split their strike between all of them", 2026-12-21. Nobody among them orders nobody.
+	 */
+	int32 OrderEveryCommandedStrikeAmong(const TArray<AActor*>& Targets);
 
 	/**
 	 * This skill's damage type as the name the resistance slots are keyed by,

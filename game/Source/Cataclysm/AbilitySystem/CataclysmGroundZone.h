@@ -509,6 +509,14 @@ public:
 	 */
 	TSharedPtr<FCataclysmOneCastsSweeps> OneCastsSweeps;
 
+	/**
+	 * The record this zone shares with the patches of every cast of one gadget's volley, or none (`FCataclysmVolley`,
+	 * 2026-12-21). Asked IN PLACE OF `OneCastsSweeps`: whatever a patch of its own cast damaged is in it too. It keeps
+	 * nothing from merging and spares nothing under "only 1 persistent AOE", as `OneCastsSweeps` does: patches of two
+	 * casts are two areas, whoever cast them.
+	 */
+	TSharedPtr<FCataclysmOneCastsSweeps> ItsVolleysSweeps;
+
 	/** How many times it has swept. Read by tests; there is nothing else to see. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
 	int32 TicksElapsed = 0;

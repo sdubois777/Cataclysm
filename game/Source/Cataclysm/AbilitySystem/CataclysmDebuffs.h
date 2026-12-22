@@ -297,6 +297,15 @@ public:
 	static bool CarriesPoisonLaidBy(const AActor* Carrier, const AActor* Applier);
 
 	/**
+	 * Whether `Carrier` carries a Necrosis whose effect names `Applier` as its instigator, whichever skill of theirs laid
+	 * it; and the ending of every such Necrosis, true when there was one. For Soul Lash's skill enchantment, which tears it
+	 * out of one enemy and lays another (DTH-WHP-H-7, 2026-12-21). WHAT IT HAD STILL TO DEAL IS NOT DEALT. What it denied is
+	 * paid, as whenever a Necrosis ends (issue #920): the healing it kept from its carrier, over the 5 seconds after.
+	 */
+	static bool CarriesNecrosisLaidBy(const AActor* Carrier, const AActor* Applier);
+	static bool EndNecrosisLaidBy(AActor* Carrier, const AActor* Applier);
+
+	/**
 	 * The damage `Applier`'s Bleeds on `Carrier` have left to deal, held to what a Bleed's movement still allows
 	 * (`UCataclysmSkillEffects::RemainingDamageOverTime`). Blood Debt's figure, the Death trees' slice C4c2 (2026-11-25).
 	 */

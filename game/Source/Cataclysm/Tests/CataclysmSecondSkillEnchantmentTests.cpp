@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmContagion.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmMinion.h"
@@ -24,9 +25,12 @@
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmSkillLevels.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
@@ -73,6 +77,11 @@ namespace CataclysmSecondSkillEnchantmentTest
 	constexpr const TCHAR* HexTags = TEXT("Item.Weapon.Wand, Element.Demonic, Type.Spell, Type.Debuff, "
 										  "Stat.Defense.Resist, Keyword.DoT.Burn, Type.Ranged, Slot.Support");
 	constexpr const TCHAR* HexRowTags = TEXT("Item.Weapon.Wand, Element.Demonic, Slot.Support");
+
+	/** Malefice, the Demonic Wand's heavy, verbatim: it copies what the hexed enemy carries. */
+	constexpr const TCHAR* MaleficeCell = TEXT("Range=14; Radius=1; Speed=2600; Burn=1; SpreadCurses=2");
+	constexpr const TCHAR* MaleficeTags = TEXT("Item.Weapon.Wand, Element.Demonic, Type.Spell, Type.Projectile, "
+											   "Type.Debuff, Keyword.DoT.Burn, Type.Ranged, Slot.Heavy");
 
 	/** Blood Frenzy, the War Greataxe's support, verbatim. */
 	constexpr const TCHAR* BloodFrenzyCell = TEXT("Duration=10; Radius=15; MoreDamagePer=5; ScalingSource=Bleeding");
@@ -616,6 +625,148 @@ bool FCataclysmHexOfCindersSplashTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHexOfCindersCopySplashTest,
+	"Cataclysm.SecondSkillEnchantment.ACopyOfHexOfCindersSplashesBurnTicksTooAndSoDoesAHexWhoseSkillIsGone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * HOW THE HEX CAME TO BE ON THE ENEMY THAT BURNS, one lane each (ruled 2026-12-21: "a copy of Hex of Cinders splashes too").
+ * An enemy 8 m along +X is hexed. The one that is then set alight, the holder, has one enemy 2.5 m from it, which loses a
+ * fifth of what the ticks take from the holder.
+ *
+ * LANE 0: Malefice copies the hexed enemy's curses to the two nearest others, 5 m and 7 m away; the first is the holder.
+ * LANE 1: the hexed enemy dies and a passive passes what it carried to the only enemy within its 6 m, the holder.
+ * LANE 2: the hexed enemy is the holder, and the hex was cast by a free start, as a gadget's cast is: its skill is removed
+ * as its use ends. LANE 3, CONTROL: lane 0 without the row, where the copy is laid and nothing splashes.
+ */
+bool FCataclysmHexOfCindersCopySplashTest::RunTest(const FString&)
+{
+	using namespace CataclysmSecondSkillEnchantmentTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	enum class EWay : uint8 { Malefice, Passive, FreeStart };
+	struct FLane
+	{
+		const TCHAR* What;
+		EWay Way;
+		bool bRow;
+	};
+	const FLane Lanes[] = {
+		{TEXT("copied by Malefice"), EWay::Malefice, true},
+		{TEXT("passed on by a passive at a death"), EWay::Passive, true},
+		{TEXT("cast by a free start whose skill is gone"), EWay::FreeStart, true},
+		{TEXT("CONTROL, copied by Malefice without the row"), EWay::Malefice, false},
+	};
+	FCataclysmWeaponSkill HexRow;
+	if (!TestTrue(TEXT("set-up: Hex of Cinders is found by its row's key"),
+				  UCataclysmTriggeredSkill::FindSkillRowNamed(FName(TEXT("Demonic_Wand_Support")), TEXT("Demonic"), HexRow)))
+	{
+		return false;
+	}
+	const FGameplayTag Shred = UCataclysmSkillShapes::StatusTagFor(TEXT("Shred"));
+	for (int32 Lane = 0; Lane < static_cast<int32>(UE_ARRAY_COUNT(Lanes)); ++Lane)
+	{
+		const FLane& This = Lanes[Lane];
+		const bool bCopied = This.Way != EWay::FreeStart;
+		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
+		const FVector At = Origin + FVector(8.0f * M, 0.0f, 0.0f);
+		const FVector HolderAt = bCopied ? At + FVector(0.0f, 5.0f * M, 0.0f) : At;
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Hexed = EnemyAt(World, At);
+		ACataclysmEnemyCharacter* Holder = bCopied ? EnemyAt(World, HolderAt) : Hexed;
+		// MALEFICE'S SECOND COPY GOES TO THIS ONE, nearer the hexed enemy than the one whose loss is measured.
+		ACataclysmEnemyCharacter* Second =
+			This.Way == EWay::Malefice ? EnemyAt(World, At + FVector(0.0f, -7.0f * M, 0.0f)) : nullptr;
+		ACataclysmEnemyCharacter* Near = EnemyAt(World, HolderAt + FVector(0.0f, 2.5f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user and its enemies"),
+					  User && Hexed && Holder && Near && (Second || This.Way != EWay::Malefice)))
+		{
+			return false;
+		}
+		const FRow PassesOn = {UCataclysmContagion::DeathChanceStat, 50.0f};
+		if (This.bRow)
+		{
+			Wear(User, {{UCataclysmDebuffSkill::DebuffBurnTicksSplashPercentStat, 20.0f, HexRowTags}, PassesOn});
+		}
+		else
+		{
+			Wear(User, {PassesOn});
+		}
+
+		// THE HEX, by a key's use or by a start that leaves no skill behind.
+		const int32 HeldBefore = SystemOf(User)->GetActivatableAbilities().Num();
+		if (bCopied)
+		{
+			UCataclysmDebuffSkill* Hex = Grant<UCataclysmDebuffSkill>(
+				User, ECataclysmAbilitySlot::Support, HexCell, HexTags, TEXT("Hex of Cinders"));
+			if (!TestTrue(TEXT("set-up: the hex is laid"), UseAimedAt(User, Hex, At)))
+			{
+				return false;
+			}
+		}
+		else if (!TestTrue(TEXT("set-up: the hex is started free"), UCataclysmTriggeredSkill::Trigger(User, HexRow, At))
+				 || !TestEqual(TEXT("set-up: and its skill has been taken away again"),
+							   SystemOf(User)->GetActivatableAbilities().Num(), HeldBefore))
+		{
+			return false;
+		}
+		if (!TestTrue(TEXT("set-up: the enemy aimed at is hexed"), UCataclysmSkillEffects::HasTag(Hexed, Shred))
+			|| !TestFalse(TEXT("set-up: and no other enemy yet"),
+						  (bCopied && UCataclysmSkillEffects::HasTag(Holder, Shred))
+							  || UCataclysmSkillEffects::HasTag(Near, Shred)))
+		{
+			return false;
+		}
+
+		// AND THE COPY.
+		if (This.Way == EWay::Malefice)
+		{
+			UCataclysmProjectileSkill* Malefice = Grant<UCataclysmProjectileSkill>(
+				User, ECataclysmAbilitySlot::Heavy, MaleficeCell, MaleficeTags, TEXT("Malefice"), 258.0f);
+			if (!TestNotNull(TEXT("set-up: Malefice"), Malefice)
+				|| !TestEqual(TEXT("set-up: it copies the one curse to two enemies"), Malefice->SpreadCursesFrom({Hexed}), 2))
+			{
+				return false;
+			}
+		}
+		else if (This.Way == EWay::Passive)
+		{
+			UCataclysmSkillEffects::MarkDead(Hexed);
+			if (!TestEqual(TEXT("set-up: the passive passes one debuff on"),
+						   UCataclysmContagion::SpreadOnDeath(Hexed, User, /*PinnedRoll=*/0.0f), 1))
+			{
+				return false;
+			}
+		}
+		if (!TestTrue(TEXT("set-up: the enemy that will burn carries the hex"), UCataclysmSkillEffects::HasTag(Holder, Shred))
+			|| !TestFalse(TEXT("set-up: and the one beside it does not"), UCataclysmSkillEffects::HasTag(Near, Shred))
+			|| !TestTrue(TEXT("set-up: it is set alight"), SetAlight(User, Holder)))
+		{
+			return false;
+		}
+
+		CataclysmTestWorld::RunClock(World, 2.2f);
+		const float Ticked = LostBy(Holder);
+		const float Splashed = LostBy(Near);
+		AddInfo(FString::Printf(TEXT("HEX COPY lane %d, %s: the ticks took %.2f; the enemy beside it lost %.2f"), Lane,
+								This.What, Ticked, Splashed));
+		if (!TestTrue(TEXT("set-up: the burn has ticked"), Ticked > 0.0f)
+			|| !TestTrue(TEXT("set-up: and the hex still holds"), UCataclysmSkillEffects::HasTag(Holder, Shred)))
+		{
+			return false;
+		}
+		TestEqual(*FString::Printf(TEXT("THE SHARE OF THE TICKS THE ENEMY BESIDE IT LOSES: %s"), This.What),
+				  Splashed / Ticked, This.bRow ? 0.2f : 0.0f, 0.005f);
+	}
+	return true;
+}
+
 // ==========================================================================
 // Blood Frenzy: WAR-GAX-P-1
 // ==========================================================================
@@ -1003,6 +1154,116 @@ bool FCataclysmExhumeTwoReapersTest::RunTest(const FString&)
 			}
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmExhumeKeepsItsShareTest,
+	"Cataclysm.SecondSkillEnchantment.ABoneReaperKeepsTheShareOfTheReserveItRoseWithWhenExhumeGainsALevel",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * ONE PLAYER, TWO USES OF EXHUME, TWO LEVELS OF IT (ruled 2026-12-21: "a Reaper raised before the row was worn keeps the
+ * right share of the reserve"). The first use, with no row, raises one Reaper reserving the skill's 15. The second, with
+ * the rows for two, raises two reserving 7.5 each. THE ROWS STILL WORN, Exhume reaches level 10: the first reserves 15 at
+ * that level's price and not half of it, and each of the two half. THE ROWS TAKEN OFF, it reaches level 11: the first the
+ * whole of that level's price and each of the two still half.
+ */
+bool FCataclysmExhumeKeepsItsShareTest::RunTest(const FString&)
+{
+	using namespace CataclysmSecondSkillEnchantmentTest;
+	using Levels = UCataclysmSkillLevels;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	const FName ExhumeRow(TEXT("Death_Greataxe_Ultimate"));
+	ACataclysmPlayerCharacter* Player = PlayerIn(World);
+	ACataclysmPlayerState* State = Player ? Player->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	UCataclysmAbilitySystemComponent* System = SystemOf(Player);
+	ACataclysmEnemyCharacter* Hewn = EnemyAt(World, FVector(3.0f * M, 0.0f, 0.0f));
+	UCataclysmSummonSkill* Exhume = Player ? Grant<UCataclysmSummonSkill>(
+		Player, ECataclysmAbilitySlot::Ultimate, ExhumeCell, ExhumeTags, TEXT("Exhume"), 400.0f) : nullptr;
+	if (!TestTrue(TEXT("set-up: a possessed player holding Exhume, and an enemy"),
+				  State && System && Hewn && Exhume))
+	{
+		return false;
+	}
+	// ITS ROW, so its level is the one the player's experience in that row gives it.
+	Exhume->SkillRow = ExhumeRow;
+	// LEVEL 36 IS WHAT A SKILL'S LEVEL 11 IS PAIRED WITH, so the skill can reach it.
+	State->SetLevelAndExperience(36, 0);
+
+	// THE POOL A RITUALIST HAS, before each use: laying a stat line writes the player's figures again.
+	const auto Fill = [Player]()
+	{
+		Set(Player, UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+		Set(Player, UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
+		Set(Player, UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+	};
+	const auto Raise = [Player, Exhume, Hewn, World, &Fill]()
+	{
+		Fill();
+		Exhume->ClickedTarget = World->SpawnActor<ATargetPoint>(Hewn->GetActorLocation(), FRotator::ZeroRotator);
+		return UseAfresh(Player, Exhume, ECataclysmAbilitySlot::Ultimate);
+	};
+
+	if (!TestTrue(TEXT("set-up: Exhume is used with no row worn"), Raise())
+		|| !TestEqual(TEXT("set-up: one Reaper rose"), Exhume->Minions.Num(), 1))
+	{
+		return false;
+	}
+	const ACataclysmMinion* Whole = Exhume->Minions[0];
+
+	TArray<int32> Lines;
+	for (const FRow& Row : {FRow{TEXT("shape_count"), 1.0f, ExhumeRowTags},
+							FRow{UCataclysmSummonSkill::SummonReserveSharedWithStat, 1.0f, ExhumeRowTags}})
+	{
+		Lines.Add(System->AddSkillBuffStatLine(FName(Row.Stat), LineOf(Row)));
+	}
+	if (!TestTrue(TEXT("set-up: Exhume is used with the rows for two worn"), Raise())
+		|| !TestEqual(TEXT("set-up: two more rose beside the first"), Exhume->Minions.Num(), 3))
+	{
+		return false;
+	}
+	const ACataclysmMinion* Halves[] = {Exhume->Minions[1], Exhume->Minions[2]};
+	if (!TestTrue(TEXT("set-up: three Reapers stand"), Whole && Halves[0] && Halves[1])
+		|| !TestEqual(TEXT("set-up: the first reserves the skill's 15"), Whole->ReservedFervour, 15.0f, 0.001f)
+		|| !TestEqual(TEXT("set-up: and each of the two half of it"), Halves[0]->ReservedFervour, 7.5f, 0.001f)
+		|| !TestEqual(TEXT("set-up: the other as well"), Halves[1]->ReservedFervour, 7.5f, 0.001f))
+	{
+		return false;
+	}
+
+	const auto CheckAt = [&](int32 Level, const TCHAR* Worn)
+	{
+		State->SetSkillExperience(ExhumeRow, Levels::ExperienceToReach(Level));
+		if (!TestEqual(TEXT("set-up: Exhume's level"), State->SkillLevelOf(ExhumeRow), Level))
+		{
+			return;
+		}
+		// WHAT ONE RESERVES AT THIS LEVEL, 0.9642 a level written out rather than read back from the code under test.
+		const float One = 15.0f * FMath::Pow(0.9642f, static_cast<float>(Level - 1));
+		AddInfo(FString::Printf(TEXT("EXHUME SHARE at level %d, %s: one reserves %.3f; the first holds %.3f, the two %.3f and %.3f"),
+								Level, Worn, One, Whole->ReservedFervour, Halves[0]->ReservedFervour,
+								Halves[1]->ReservedFervour));
+		TestEqual(*FString::Printf(TEXT("AT LEVEL %d, %s, THE ONE RAISED WITHOUT THEM RESERVES THE WHOLE"), Level, Worn),
+				  Whole->ReservedFervour, One, 0.01f);
+		for (const ACataclysmMinion* Half : Halves)
+		{
+			TestEqual(*FString::Printf(TEXT("AND EACH RAISED AS ONE OF TWO RESERVES HALF, at level %d, %s"), Level, Worn),
+					  Half->ReservedFervour, One / 2.0f, 0.01f);
+		}
+	};
+	CheckAt(10, TEXT("the rows worn"));
+	for (const int32 Line : Lines)
+	{
+		TestTrue(TEXT("set-up: a row is taken off"), System->RemoveSkillBuffStatLine(Line));
+	}
+	CheckAt(11, TEXT("the rows taken off"));
 	return true;
 }
 

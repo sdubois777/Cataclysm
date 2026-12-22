@@ -1049,7 +1049,7 @@ void ACataclysmPlayerCharacter::ApplyMovementSpeed(float MetresPerSecond)
 	}
 
 	Movement->MaxWalkSpeed = MetresPerSecond * CentimetresPerMetre;
-	bSkillUseSlowInTheWalkSpeed = false;
+	UseShareInTheWalkSpeed = 1.0f;
 }
 
 void ACataclysmPlayerCharacter::ApplyWalkSpeedWithTheSkillUseSlow(float MetresPerSecond, bool bSlowRemoved)
@@ -1062,16 +1062,29 @@ void ACataclysmPlayerCharacter::ApplyWalkSpeedWithTheSkillUseSlow(float MetresPe
 	// LAST, AFTER EVERY INCREASE AND EVERY OTHER SLOW. The owner's ruling of 2026-12-06: a final multiplier.
 	const UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
-	const bool bSlowed = !bSlowRemoved && Cataclysm && Cataclysm->IsSlowedBySkillUse();
-	ApplyMovementSpeed(bSlowed ? MetresPerSecond * SkillUseMovementSpeedShare : MetresPerSecond);
-	bSkillUseSlowInTheWalkSpeed = bSlowed && GetCharacterMovement() != nullptr;
+	float Share = 1.0f;
+	if (!bSlowRemoved)
+	{
+		// A HELD SWING'S OWN SHARE FIRST, and whether a use is counted is not asked then: a movement skill's press ends the
+		// count and leaves the swing held.
+		const float HeldPercent = UCataclysmStrikeSkill::HeldWalkPercentOn(this);
+		if (HeldPercent > 0.0f)
+		{
+			Share = HeldPercent / 100.0f;
+		}
+		else if (Cataclysm && Cataclysm->IsSlowedBySkillUse())
+		{
+			Share = SkillUseMovementSpeedShare;
+		}
+	}
+	ApplyMovementSpeed(MetresPerSecond * Share);
+	UseShareInTheWalkSpeed = GetCharacterMovement() ? Share : 1.0f;
 }
 
 float ACataclysmPlayerCharacter::WalkSpeedToKeepPaceWithCm() const
 {
-	// THE SPEED NOW, WITH THE SLOW TAKEN BACK OUT WHEN IT IS IN IT. The share is a constant above nought.
-	const float Now = Super::WalkSpeedToKeepPaceWithCm();
-	return bSkillUseSlowInTheWalkSpeed ? Now / SkillUseMovementSpeedShare : Now;
+	// THE SPEED NOW, WITH THE SLOW TAKEN BACK OUT. The share is above nought: 1, the constant, or a row's figure.
+	return Super::WalkSpeedToKeepPaceWithCm() / UseShareInTheWalkSpeed;
 }
 
 void ACataclysmPlayerCharacter::OnMovementSpeedChanged(const FOnAttributeChangeData& Data)

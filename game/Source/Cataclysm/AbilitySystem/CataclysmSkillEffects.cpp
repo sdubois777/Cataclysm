@@ -1021,6 +1021,45 @@ namespace CataclysmSkillEffectsLevels
 	}
 }
 
+void UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects(AActor* Follower, AActor* Target,
+															  const FCataclysmHitDelivery& Blow, float HitAsDealt,
+															  bool bWasCritical, TFunctionRef<void()> StrikeOnceMore)
+{
+	AActor* const Commander = UCataclysmCommand::CommanderCountedFor(Follower);
+	const UAbilitySystemComponent* const Commanders = UCataclysmTargeting::AbilitySystemOf(Commander);
+	if (!Commanders || !IsValid(Target))
+	{
+		return;
+	}
+	if (bWasCritical)
+	{
+		UCataclysmSkillTemplate::NoteCriticalStrikeLanded(Commander, Target, /*BySkill=*/nullptr);
+	}
+	// AN EXTRA STRIKE CHAINS NOTHING AND STRIKES NOTHING AGAIN, as one of the commander's own.
+	if (Blow.bIsAnExtraStrike)
+	{
+		return;
+	}
+	const FGameplayTagContainer AsTags =
+		UCataclysmCombatEvents::FollowerBlowTags(Follower, Blow.bIsArea, Blow.bIsMelee, Blow.bIsRanged);
+	if (HitAsDealt > 0.0f && AsTags.HasTagExact(UCataclysmDamageCalculation::MeleeTag()))
+	{
+		// THE HALF IS A BLOW OF THE FOLLOWER'S OWN, melee where the hit said it was. A TAKEN ENEMY'S MAY CRITICALLY STRIKE
+		// AND PENETRATE BY ITS OWN FIGURES, as its own swing may; a summoned minion's swing may do neither.
+		FCataclysmHitDelivery AsItsOwn = ACataclysmMinion::OwnBlowDelivery(Follower);
+		AsItsOwn.bIsMelee = Blow.bIsMelee;
+		AsItsOwn.bCannotCriticallyStrike = Cast<ACataclysmMinion>(Follower) != nullptr;
+		AsItsOwn.bCannotPenetrate = AsItsOwn.bCannotCriticallyStrike;
+		UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, HitAsDealt, /*Delivering=*/nullptr, &AsItsOwn);
+	}
+	// READ ONCE, BEFORE THE FIRST, as `UCataclysmShadowImages::StrikeAgain` reads it.
+	const int32 Times = UCataclysmShadowImages::ExtraStrikesOf(Commander, AsTags);
+	for (int32 Strike = 0; Strike < Times && !IsDead(Target) && !IsDead(Follower); ++Strike)
+	{
+		StrikeOnceMore();
+	}
+}
+
 float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 									   float DamagePercent,
 									   const FGameplayTagContainer& SkillTags,
@@ -1104,11 +1143,18 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// the caller as a blow that landed on nothing, which every caller reads from `bEvaded` (see
 	// `UCataclysmSkillTemplate::HitEveryTarget`), so it lays no ailment, burn or mark either; no announcement is made,
 	// because nothing reached the target.
-	if (Delivery.UseNumber > 0 && !Delivery.bIsDamageOverTime && UCataclysmTargeting::IsHostileTo(Target, Instigator))
+	//
+	// AND "AN ENEMY TAKES DAMAGE FROM ONLY ONE CAST OF A VOLLEY" (`FCataclysmVolley`, 2026-12-21), refused the same way.
+	// THAT ONE IS ASKED OF AN ALLY AND OF THE CASTER TOO, a judgement of the writing session: a row that has a gadget's
+	// blasts strike its own wearer would else strike them once for every enemy in the gadget's reach.
+	if (Delivery.UseNumber > 0 && !Delivery.bIsDamageOverTime)
 	{
 		if (UCataclysmAbilitySystemComponent* Striker = Cast<UCataclysmAbilitySystemComponent>(Source))
 		{
-			if (!Striker->MayStrikeInThisUse(Delivery.UseNumber, Target, SkillTags))
+			const bool bMayStrike = UCataclysmTargeting::IsHostileTo(Target, Instigator)
+				? Striker->MayStrikeInThisUse(Delivery.UseNumber, Target, SkillTags)
+				: Striker->MayStrikeInItsVolley(Delivery.UseNumber, Target);
+			if (!bMayStrike)
 			{
 				if (OutResolved)
 				{
@@ -1786,6 +1832,23 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		{
 			UCataclysmShadowImages::StrikeAgain(Instigator, Target, PercentAsAsked, SkillTags, Delivery);
 		}
+		// AND A TAKEN ENEMY'S HIT SETS OFF THE SAME THREE OF ITS COMMANDER'S, UNDER CONDUIT, as a summoned minion's blow does
+		// (ruled by the coordinating session 2026-12-21). The three above asked the instigator, and a taken enemy holds none
+		// of them. The crows' filter: a blow it struck and landed, one of its own extra strikes let through.
+		if (bDealt && !Landed->bEvaded && !Landed->bRefusedByImmunityToAttacker && !bAShareOnAnAlly
+			&& !Arrived.bIsDamageOverTime && !Arrived.bIsConsequenceOfADeath && !Arrived.bIsRetaliation
+			&& !Arrived.bIsAnExplosionAtAnAilmentsEnd && !Arrived.bIsAShareOfDamageDoneToAnAlly
+			&& (!Arrived.bIsARowsAnswerToAnEvent || Arrived.bIsAnExtraStrike))
+		{
+			SetOffTheCommandersOnHitEffects(Instigator, Target, Arrived, Sent, Landed->bWasCritical, [&]()
+			{
+				// THIS HIT AGAIN, WHOLE, MARKED AS `UCataclysmShadowImages::StrikeAgain` MARKS ONE.
+				FCataclysmHitDelivery Again = Delivery;
+				Again.bIsARowsAnswerToAnEvent = true;
+				Again.bIsAnExtraStrike = true;
+				ApplyHit(Instigator, Target, PercentAsAsked, SkillTags, Again);
+			});
+		}
 		return bDealt ? Sent : 0.0f;
 	}
 	// AND A LATE BLOW OF A TRAP ALREADY USED UP IS ANNOUNCED AS THE TRAP'S, with the tags it was kept with (ruled
@@ -2070,6 +2133,12 @@ bool UCataclysmSkillEffects::ApplyDirectDamage(AActor* Instigator, AActor* Targe
 		if (UCataclysmAbilitySystemComponent* Striker = Cast<UCataclysmAbilitySystemComponent>(Source))
 		{
 			Striker->NoteBlowOfAUse(Delivery.UseNumber, Target, Resolver->GetLastResolvedHit().bWasCritical);
+			// AND, FOR A CAST OF A GADGET'S VOLLEY, THAT IT STRUCK THIS ONE, so no other cast of that volley does. Not an
+			// evaded blow, which leaves the enemy to the next cast. 2026-12-21.
+			if (!Resolver->GetLastResolvedHit().bEvaded)
+			{
+				Striker->NoteStruckInItsVolley(Delivery.UseNumber, Target);
+			}
 		}
 	}
 
@@ -5084,8 +5153,7 @@ bool UCataclysmSkillEffects::RefusesToBeMoved(const AActor* Instigator, const AA
 	const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Target);
 	return (Fixed && Fixed->NothingMovesIt())
 		|| CrowdControlRefusedByHealthCeiling(Instigator, Target)
-		|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Displacement"))
-		|| ShoveAfterCrowdControlResistance(Target, 1.0f) <= 0.0f;
+		|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Displacement"));
 }
 
 bool UCataclysmSkillEffects::ApplyKnockback(AActor* Instigator, AActor* Target,
@@ -5938,6 +6006,50 @@ bool UCataclysmSkillEffects::ApplyKnockdown(AActor* Instigator, AActor* Target,
 	return true;
 }
 
+bool UCataclysmSkillEffects::IsKnockedDownAndNotKeptLonger(const AActor* Actor)
+{
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	const FRunningApplication Running = RunningApplicationOf(Theirs, KnockedDownTag());
+	return Running.bFound && Running.Handle != Theirs->KnockdownKeptLonger;
+}
+
+bool UCataclysmSkillEffects::KeepKnockedDownLonger(AActor* Instigator, AActor* Target, float Seconds)
+{
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target));
+	const FRunningApplication Running = RunningApplicationOf(Theirs, KnockedDownTag());
+	if (!Running.bFound || Running.Handle == Theirs->KnockdownKeptLonger)
+	{
+		return false;
+	}
+	// ONCE EACH KNOCKDOWN, WHATEVER COMES OF IT: noted before anything below may refuse.
+	Theirs->KnockdownKeptLonger = Running.Handle;
+
+	// THE REFUSAL AND THE SHARES `ApplyKnockdown` AND `ApplyTagForDuration` GIVE A KNOCKDOWN, in their order. The header
+	// says why none of the anti-stun-lock rules is asked: this is no second hold.
+	if (Seconds <= 0.0f || CrowdControlRefusedByHealthCeiling(Instigator, Target))
+	{
+		return false;
+	}
+	float Longer = HeldSecondsAfterCrowdControlResistance(Target, Seconds);
+	if (UCataclysmTargeting::IsHostileTo(Target, Instigator))
+	{
+		Longer *= DebuffDurationMultiplierOf(UCataclysmTargeting::AbilitySystemOf(Instigator));
+	}
+	Longer = UCataclysmDebuffs::DurationOn(Theirs, Longer, FGameplayTagContainer(KnockedDownTag()));
+	if (Longer <= 0.0f)
+	{
+		return false;
+	}
+
+	// BOTH RUNNING EFFECTS MOVED BY AS MUCH, the hold and the immunity it opened. One with no end is left as it is.
+	RefreshRunningApplication(Theirs, Running, Running.SecondsLeft + Longer);
+	const FRunningApplication Immune = RunningApplicationOf(Theirs, StunImmuneTag());
+	RefreshRunningApplication(Theirs, Immune, Immune.SecondsLeft + Longer);
+	return true;
+}
+
 bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 									  float DurationSeconds,
 									  float DamageTakenIncrease)
@@ -6754,6 +6866,8 @@ int32 UCataclysmSkillEffects::CopyDebuffsTo(
 								 /*Magnitude=*/0.0f, DamageType))
 			{
 				++Applied;
+				// AND A COPY OF A HEX WHOSE BURN TICKS SPLASH SPLASHES THEM TOO (DEM-WND-P-6, ruled 2026-12-21).
+				UCataclysmDebuffSkill::CarryTheSplashTo(From, Recipient, Curse);
 			}
 		}
 	}

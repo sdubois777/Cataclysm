@@ -603,6 +603,7 @@
 				"bSkillTrapCastsItsOwnRow": true,
 				"SkillTrapOwnRow": "War_Dagger_Special",
 				"bSkillTrapOwnRowIsALeftTrap": true,
+				"bSkillTrapStaysForEach": true,
 				"BoltedAttackSlots": [
 					"Heavy"
 				],
@@ -636,7 +637,8 @@
 				"TypeHealth": 160,
 				"HealthFromRows": 40,
 				"HealthShare": 0.5,
-				"DamageShare": 0.75
+				"DamageShare": 0.75,
+				"ReserveSharedBetween": 2
 			}
 		]
 	},

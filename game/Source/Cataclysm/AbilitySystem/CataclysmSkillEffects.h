@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "AttributeSet.h"
 #include "GameplayTagContainer.h"
+#include "Templates/Function.h"
 #include "CataclysmSkillEffects.generated.h"
 
 class UAbilitySystemComponent;
@@ -892,12 +893,13 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	TWeakObjectPtr<AActor> CastBy;
 
 	/**
-	 * The tags of the skill this blow is a blow of, FOR A BLOW THAT NAMES NO SKILL OBJECT. THREE WRITERS: a buried weapon's
+	 * The tags of the skill this blow is a blow of, FOR A BLOW THAT NAMES NO SKILL OBJECT. ITS WRITERS: a buried weapon's
 	 * leap, whose throwing use ended long before it (`UCataclysmBuriedWeapon::LeapFromDying`, with its own `SkillTags`);
 	 * and a projectile whose firing skill has gone since it was fired, a trap's rack axe landing after the trap's one-use
 	 * grant was removed (`ACataclysmProjectile::HitOne` and `StrikeTheWearerInItsBlast`, with the projectile's own
 	 * `SkillTags`, and only when `FiringSkill` is stale); AND, SINCE ISSUE #2683, a ground zone's sweep whose skill has
-	 * gone (`ACataclysmGroundZone::SkillTagsItWasLeftWith`). Ruled 2026-10-22 (#2465, N1 (a), N2 (a)): "a leap's kill carries
+	 * gone (`ACataclysmGroundZone::SkillTagsItWasLeftWith`); AND, SINCE 2026-12-21, the burst of a wound a strike left whose
+	 * skill has gone (`UCataclysmStrikeSkill::StrikeWoundBurstsPercentStat`). Ruled 2026-10-22 (#2465, N1 (a), N2 (a)): "a leap's kill carries
 	 * the throwing skill's tags", as a cast's blow's kill carries its skill's; and #2475 under the same N1.
 	 * `ApplyDirectDamage` hands them, for this blow's effect alone, to `UCataclysmCombatEvents::NoteBlow`, which keeps a
 	 * copy on the struck character's record of its last blow, which the death notice names as
@@ -930,7 +932,7 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	/**
 	 * The row of the skill this blow is a blow of, captured while the skill object was there, FOR A BLOW WHOSE SKILL
 	 * OBJECT MAY HAVE GONE: a projectile's (`ACataclysmProjectile::FiringSkillRow`), a ground zone's sweep
-	 * (`ACataclysmGroundZone::SkillRowItWasLeftWith`), a buried weapon's leap. Issue #2764, slice 2a. The row beside
+	 * (`ACataclysmGroundZone::SkillRowItWasLeftWith`), a buried weapon's leap, the burst of a wound a strike left. Issue #2764, slice 2a. The row beside
 	 * `SkillTagsWithNoSkill`, and for the same reason: a one-use grant -- a skill gadget's or a trap's cast -- is removed
 	 * after the use, while its shot, its ground and its axe go on. `ApplyHit` reads it, through `UCataclysmSkillLevels::
 	 * DamageFactorFor` and `RowOfBlow`, only when `Skill` names no levelling skill, so a blow whose skill is there is
@@ -1219,6 +1221,30 @@ public:
 						  const FGameplayTagContainer& SkillTags = FGameplayTagContainer(),
 						  const FCataclysmHitDelivery& Delivery = FCataclysmHitDelivery(),
 						  FCataclysmDamageResult* OutResolved = nullptr);
+
+	/**
+	 * Under Conduit, what a hit of the commander's does once it has landed, for a follower's blow that landed: the project
+	 * owner's rulings of 2026-12-20, every on-hit effect of the commander's fires for it. Each reads the commander's stats
+	 * and running buffs; a follower holds none of its own.
+	 *
+	 * - Carrion Crows, on a critical strike, an extra strike's included (`NoteCriticalStrikeLanded`).
+	 * - Unchained Fury's chain, on a melee blow, never an extra strike's (`ChainAMeleeHit`). Half the follower's hit as it
+	 *   was sent, dealt by the follower as a blow of its own.
+	 * - Flurry of the Dead and Final Cut's third option (`hits_strike_again`): `StrikeOnceMore` that many times, never for
+	 *   an extra strike, until the target or the follower is dead.
+	 *
+	 * ONE FUNCTION FOR A MINION'S OWN BLOW (`ACataclysmMinion::DeliverBlowTo`) AND A TAKEN ENEMY'S (`ApplyHit`), since
+	 * 2026-12-21: until then a taken enemy's hits did none of the three. THE CALLER ASKS WHETHER THE BLOW LANDED. Nothing
+	 * without Conduit, and nothing for a creature that follows nobody, which costs one `GetOwner`.
+	 *
+	 * NOT KNOWN HERE: which other enemies the same swing struck. Unchained Fury's chain leaves those out for a skill of the
+	 * wearer's; for the few creatures whose one swing or charge strikes several, a chain may fall on one of them.
+	 *
+	 * @param Blow        how it was delivered: melee, ranged or area, and whether it is itself an extra strike
+	 * @param HitAsDealt  the blow as it was sent, before the struck enemy's defences: what a chain deals half of
+	 */
+	static void SetOffTheCommandersOnHitEffects(AActor* Follower, AActor* Target, const FCataclysmHitDelivery& Blow,
+												float HitAsDealt, bool bWasCritical, TFunctionRef<void()> StrikeOnceMore);
 
 	/**
 	 * What one hit of this size, from this caster, is worth after the caster's
@@ -3289,6 +3315,28 @@ public:
 							   bool bKnockdownIsDesigned);
 
 	/**
+	 * Keep a knocked down `Target` on the floor `Seconds` longer, once each time it is knocked down: Molten Crush's skill
+	 * enchantment (`UCataclysmStrikeSkill::StrikeKeepsDownLongerSecondsStat`, DEM-HAM-H-5, 2026-12-21).
+	 *
+	 * WHAT SHORTENS A KNOCKDOWN SHORTENS THIS: the target's crowd control resistance, and a row of the instigator's that
+	 * refuses to hold a target above a share of its health; and what lengthens one, the instigator's debuff duration and the
+	 * target's own, lengthens it. The running effect is moved, not laid anew, so nothing waiting for it to end sees it end.
+	 *
+	 * AND THE IMMUNITY LASTS AS MUCH LONGER, a judgement of the building session: the 5 seconds run from the start of a hold
+	 * and leave the target the rest of them to act, which the design document names as what the longest stun is capped for.
+	 * Without this, a 3 second knockdown kept down 2 more would leave none, and the next could follow at once.
+	 *
+	 * ONCE EACH KNOCKDOWN, by whichever strike comes first and whether or not anything was added: the knockdown is noted on
+	 * the target (`UCataclysmAbilitySystemComponent::KnockdownKeptLonger`), and one laid later is another.
+	 *
+	 * @return whether it stays down longer. False for one that is standing, or already kept longer, or fully resistant.
+	 */
+	static bool KeepKnockedDownLonger(AActor* Instigator, AActor* Target, float Seconds);
+
+	/** Whether this actor is on the floor by a knockdown `KeepKnockedDownLonger` has not been asked to lengthen yet. */
+	static bool IsKnockedDownAndNotKeptLonger(const AActor* Actor);
+
+	/**
 	 * Hold a target where it stands for a duration, and optionally make it take
 	 * more damage while held.
 	 *
@@ -3793,8 +3841,8 @@ public:
 
 	/**
 	 * Whether `Target` would refuse any pull or push by `Instigator`: a creature nothing can move, one above the health
-	 * ceiling a drawback of the instigator's sets, one immune to displacement, and one whose crowd control resistance
-	 * leaves no distance. IT ONLY ASKS. A pull that is really made tells an immune target that it refused one.
+	 * ceiling a drawback of the instigator's sets, and one immune to displacement, which 100 or more crowd control
+	 * resistance makes it. IT ONLY ASKS. A pull that is really made tells an immune target that it refused one.
 	 */
 	static bool RefusesToBeMoved(const AActor* Instigator, const AActor* Target);
 

@@ -472,11 +472,6 @@ INVENTORY = {
         "the aura's tags as the flat reduction beside it is; no attribute, so "
         'a negative row survives and nought is the fallback; held to 75 by '
         'ReservedAfterReductions. Ruled 2026-11-27',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
-     'FName(UCataclysmShadowImages::ExtraStrikesStat), AsTags, 0.0f'):
-        "under Conduit, the commander's hits_strike_again (Flurry of the Dead, Final Cut's third option), "
-        "asked with what the minion's blow physically is; a stat with no attribute, so nought is the "
-        'fallback (ruled by the coordinating session 2026-12-20)',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
      'FName(TEXT("minion_hits_count_as_yours")), FGameplayTagContainer(), 0.0f'):
         "Conduit, asked of the top of a follower's chain of command for "
@@ -1936,7 +1931,7 @@ INVENTORY = {
         "skill enchantment, DTH-GAX-U-3, 2026-12-21), asked with the summon "
         "skill's tags whenever its reserve is; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
-     'FName(DebuffBurnTicksSplashPercentStat), SkillTags, 0.0f'):
+     'FName(DebuffBurnTicksSplashPercentStat), HexTags, 0.0f'):
         "how much of a burn tick on a hexed enemy splashes (Hex of Cinders' "
         "skill enchantment, DEM-WND-P-6, 2026-12-21), asked with the hex's "
         "tags; the tick is a burn's and no blow of the hex's",
@@ -1952,6 +1947,83 @@ INVENTORY = {
         "skill enchantment, DEM-SPR-H-4, 2026-12-21), asked with the skill's "
         "tags before the swing's blow; it is the tear's own figure, and each "
         "enemy the tear strikes is priced by `ApplyHit`",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeOntoOneArmouredPercentPerOtherStat), SkillTags, 0.0f'):
+        "how much more a swing turned onto one heavily armoured enemy deals it "
+        "for each of the others (Sundering Arc's skill enchantment, "
+        "WAR-GAX-H-6, 2026-12-21), asked with the skill's tags once the swing "
+        "knows whom it would strike, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeMoreToTheDownedPercentStat), SkillTags, 0.0f'):
+        "how much more a blow deals an enemy that is knocked down, once a "
+        "knockdown (Molten Crush's skill enchantment, DEM-HAM-H-5, "
+        "2026-12-21), asked with the skill's tags; who is on the floor is "
+        "asked of the enemy by the caller, and a crush no worn row changes "
+        "never asks",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeKeepsDownLongerSecondsStat), SkillTags, 0.0f'):
+        "for how much longer a swing keeps an enemy down that is knocked down "
+        "(the same enchantment), asked with the skill's tags before the "
+        "swing's blows; it is a time and no blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(TrapCutsEachForSecondsStat), SkillTags, 0.0f'):
+        "for how many seconds the trap a skill places stands for each enemy "
+        "once, and whether it stands so at all (Gut Wire's skill enchantment, "
+        "WAR-DAG-H-2, 2026-12-21), asked with the skill's tags as the trap is "
+        "placed, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeWoundBurstsPercentStat), SkillTags, 0.0f'):
+        "the percent of a stab that the wound it leaves bursts for (Emberpierce's "
+        "skill enchantment, DEM-DAG-H-1, 2026-12-21), asked with the skill's tags "
+        "as the wound is left; the burst is the stab's own figure times it, and "
+        "each enemy it strikes is priced by `ApplyHit`",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeWoundBurstMetresStat), SkillTags, 0.0f'):
+        "how far round the wounded enemy that burst reaches (the same "
+        "enchantment), asked with the skill's tags as the wound is left; a "
+        "distance and no blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeFromOwnGroundMetresStat), SkillTags, 0.0f'):
+        "how near a strike's own ground must lie for the strike to be swung from "
+        "it as well (Molten Cleave's skill enchantment, DEM-GAX-H-6, 2026-12-21), "
+        "asked with the skill's tags as the swing searches, before any blow "
+        "exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeFromOwnGroundPercentStat), SkillTags, 0.0f'):
+        "what share of the swing's figure strikes whoever only those swings "
+        "reach (the same enchantment), asked with the skill's tags as the swing "
+        "searches; the blow itself is priced by `ApplyHit`",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeCarriesYouToLastStrikerMetresStat), SkillTags, 0.0f'):
+        "how far away the enemy that last hit the user may stand for a strike to "
+        "go to it (Searing Hook's skill enchantment, DEM-FST-H-1, 2026-12-21), "
+        "asked with the skill's tags at the press, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeMovesNecrosisMetresStat), SkillTags, 0.0f'):
+        "how far a lash looks for another enemy to lay a Necrosis on that it "
+        "tears out of the first it strikes (Soul Lash's skill enchantment, "
+        "DTH-WHP-H-7, 2026-12-21), asked with the skill's tags; a distance and no "
+        "blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(HoldWalkSpeedPercentStat), SkillTags, 0.0f'):
+        "the share of its walking speed a player walks at while it holds a swing "
+        "(Backswing's skill enchantment, DEM-GS-H-2, 2026-12-21), asked with the "
+        "skill's tags; a speed and no blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileArcsOnToStat), SkillTags, 0.0f'):
+        "how many more enemies a landed lance goes on to (Compel's skill "
+        "enchantment, DEM-STF-H-2, 2026-12-21), asked with the skill's tags; a "
+        "count and no blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileArcsOnMetresStat), SkillTags, 0.0f'):
+        "how far each of those steps reaches (Compel's skill enchantment, "
+        "DEM-STF-H-2, 2026-12-21), asked with the skill's tags; a distance and no "
+        "blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(DetonatedMinionsLanceMetresStat), SkillTags, 0.0f'):
+        "how long a lance each minion the skill detonates drives (Marrow Lance's "
+        "skill enchantment, DTH-STF-H-1, 2026-12-21), asked with the skill's tags; "
+        "a distance and no blow's figure",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(CashInDealtToStruckPercentStat), SkillTags, 0.0f'):
         "the share of a cash-in the enemy struck loses as well (Quietus's "

@@ -14401,8 +14401,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionArmyMarkLoadTest,
  * A Barrow Guard made permanent and marked as a Death summon's (`UCataclysmNecromancerArmy::MakePermanent`, `NoteMadeBy`),
  * hurt to 70%, saved inside a dungeon and loaded: it comes back with the maximum and health it had and its army mark's
  * four fields, and the mark's health rule (`HealthStep`) then changes nothing. RAISED AT 60% OF ITS ROW since 2026-12-21,
- * as Exhume's two Bone Reapers are (`RaiseAtAShareOfItsRow`): the two shares and its blow come back too, and so does the
- * rarity it took from the remains it was raised on (Grave Robber). CONTROL: the same record put back with
+ * as Exhume's two Bone Reapers are (`RaiseAtAShareOfItsRow`), and as one of two sharing a reserve: the two shares, its
+ * blow and between how many its reserve is shared come back too, and so does the rarity it took from the remains it was
+ * raised on (Grave Robber). CONTROL: the same record put back with
  * the mark's `HealthFromRows` at nought, as a mark made fresh holds it, is rewritten by `HealthStep`, its maximum raised
  * by 60% of its whole type health again, the share it was raised at. That is why the mark's fields are saved. Prints
  * "ARMY MARK LOAD".
@@ -14451,6 +14452,7 @@ bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 		{
 			return false;
 		}
+		UCataclysmArmyMark::On(Guard)->ReserveSharedBetween = 2.0f;
 		HurtMinionTo(*Guard, 0.7f);
 		UCataclysmCommand::HoldReserve(&Player, Guard, 10.0f);
 		GuardAt = Guard->GetActorLocation();
@@ -14532,6 +14534,7 @@ bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 	TestEqual(TEXT("and of its blow"), Mark->DamageShare, 0.6f, 0.001f);
 	TestEqual(TEXT("and the rarity its remains gave it, which prices its reserve"), Mark->RaisedAtRarityStep, 3);
 	TestEqual(TEXT("which is the blow it had"), Guard->OwnDamagePerHit, SavedBlow, 0.01f);
+	TestEqual(TEXT("and between how many its reserve is shared"), Mark->ReserveSharedBetween, 2.0f, 0.001f);
 	TestEqual(TEXT("so the mark's health rule changes nothing"), AfterTheStep, GuardFigures);
 	TestTrue(TEXT("it still carries Minion.Permanent"), UCataclysmNecromancerArmy::IsPermanentMinion(Guard));
 	if (TestNotNull(TEXT("CONTROL: the record with the mark's rows at nought was put back"), Control))
@@ -14706,6 +14709,93 @@ bool FCataclysmMinionTrapRowLoadTest::RunTest(const FString&)
 			  static_cast<int32>(ECataclysmSkillShape::Strike));
 	TestNull(TEXT("CONTROL: a trap naming a row the table does not hold is not put back"), UnknownBack);
 	TestEqual(TEXT("CONTROL: and holds nothing, so only the mine's 5 is held"), Reserved, 5.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTrapStandingForEachLoadTest,
+	"Cataclysm.SaveLoad.ATrapStandingForEachEnemyOnceComesBackStandingForEachOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A GUT WIRE THAT IS NOT USED UP (its skill enchantment, WAR-DAG-H-2, 2026-12-21) stands for every enemy once, which the
+ * row it casts does not say: `FCataclysmSavedMinion::bSkillTrapStaysForEach` is written with the wire and read back. Two
+ * wires are put back, one with the key and one without, and one enemy stands on each. The first goes off, still stands, and
+ * does not go off at that enemy again; CONTROL, the second goes off and is used up. Prints "TRAP STANDING FOR EACH".
+ */
+bool FCataclysmTrapStandingForEachLoadTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmMinionSaveTest;
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	RoomForTheMinionsFervour(*Scene.Character);
+
+	const FVector At = Scene.Character->GetActorLocation();
+	FCataclysmSavedMinion StaysSaved;
+	StaysSaved.TypeName = FString(ACataclysmMinion::SkillTrapTypeName);
+	StaysSaved.Location = At + FVector(800.0f, 0.0f, 0.0f);
+	StaysSaved.MaxHealth = 50.0f;
+	StaysSaved.Health = 50.0f;
+	StaysSaved.LifeSecondsLeft = 4.0f;
+	StaysSaved.ReservedFervour = 5.0f;
+	StaysSaved.SkillTrapSlot = ECataclysmAbilitySlot::Heavy;
+	StaysSaved.bSkillTrapArmed = true;
+	StaysSaved.bSkillTrapCastsItsOwnRow = true;
+	StaysSaved.SkillTrapOwnRow = FName(TEXT("War_Dagger_Heavy"));
+	StaysSaved.bSkillTrapStaysForEach = true;
+	FCataclysmSavedMinion OnceSaved = StaysSaved;
+	OnceSaved.Location = At + FVector(-800.0f, 0.0f, 0.0f);
+	OnceSaved.bSkillTrapStaysForEach = false;
+
+	ACataclysmMinion* Stays = FCataclysmSaveApply::MinionInto(*Scene.World, StaysSaved, *Scene.Character);
+	ACataclysmMinion* Once = FCataclysmSaveApply::MinionInto(*Scene.World, OnceSaved, *Scene.Character);
+	if (!TestNotNull(TEXT("the wire that stays came back"), Stays) || !TestNotNull(TEXT("CONTROL: and the other"), Once))
+	{
+		return false;
+	}
+	TestTrue(TEXT("IT STANDS FOR EACH ENEMY ONCE"), Stays->SkillTrapStrikesEachEnemyOnce());
+	TestTrue(TEXT("and a save written now says so"), FCataclysmSaveGather::MinionFrom(*Stays).bSkillTrapStaysForEach);
+	TestFalse(TEXT("CONTROL: the other does not"), Once->SkillTrapStrikesEachEnemyOnce());
+	TestFalse(TEXT("CONTROL: nor does its save say so"), FCataclysmSaveGather::MinionFrom(*Once).bSkillTrapStaysForEach);
+
+	// ONE ENEMY ON EACH, SPAWNED AFTER THE LOAD, and each wire stepped by hand: a test world runs no quarter-second step.
+	for (const ACataclysmMinion* Trap : {Stays, Once})
+	{
+		FActorSpawnParameters Always;
+		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Enemy = Scene.World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), Trap->GetActorLocation() + FVector(100.0f, 0.0f, 0.0f),
+			FRotator::ZeroRotator, Always);
+		if (!TestNotNull(TEXT("set-up: an enemy on the wire"), Enemy))
+		{
+			return false;
+		}
+		Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Enemy->SetHealth(100000.0f);
+	}
+	const bool bStaysWentOff = Stays->StepSkillTrap();
+	const bool bStaysStands = !Stays->IsActorBeingDestroyed();
+	const bool bStaysWentOffAgain = bStaysStands && Stays->StepSkillTrap();
+	const bool bOnceWentOff = Once->StepSkillTrap();
+	const bool bOnceStands = !Once->IsActorBeingDestroyed();
+	AddInfo(FString::Printf(TEXT("TRAP STANDING FOR EACH: with the key it went off %d, stands %d, went off at the same enemy "
+								 "again %d; without it it went off %d, stands %d"),
+							bStaysWentOff ? 1 : 0, bStaysStands ? 1 : 0, bStaysWentOffAgain ? 1 : 0, bOnceWentOff ? 1 : 0,
+							bOnceStands ? 1 : 0));
+	TestTrue(TEXT("the wire that stays goes off at the enemy on it"), bStaysWentOff);
+	TestTrue(TEXT("AND STILL STANDS"), bStaysStands);
+	TestFalse(TEXT("and does not go off at that enemy again"), bStaysWentOffAgain);
+	TestTrue(TEXT("CONTROL: the other goes off as well"), bOnceWentOff);
+	TestFalse(TEXT("CONTROL: and is used up"), bOnceStands);
 	return true;
 }
 

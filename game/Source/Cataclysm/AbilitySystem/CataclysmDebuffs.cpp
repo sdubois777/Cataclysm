@@ -463,6 +463,51 @@ bool UCataclysmDebuffs::CarriesPoisonLaidBy(const AActor* Carrier, const AActor*
 	return false;
 }
 
+namespace CataclysmDebuffsNecrosis
+{
+	/** The running Necroses on `Theirs` whose effects name `Applier` as their instigator. */
+	TArray<FActiveGameplayEffectHandle> LaidBy(const UAbilitySystemComponent& Theirs, const AActor* Applier)
+	{
+		TArray<FActiveGameplayEffectHandle> Laid;
+		const FGameplayTag Necrosis = UCataclysmDebuffs::NecrosisTag();
+		if (!Applier || !Necrosis.IsValid())
+		{
+			return Laid;
+		}
+		for (const FActiveGameplayEffectHandle& Handle :
+			 Theirs.GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Necrosis))))
+		{
+			const FActiveGameplayEffect* Active = Theirs.GetActiveGameplayEffect(Handle);
+			if (Active && Active->Spec.GetContext().GetInstigator() == Applier)
+			{
+				Laid.Add(Handle);
+			}
+		}
+		return Laid;
+	}
+}
+
+bool UCataclysmDebuffs::CarriesNecrosisLaidBy(const AActor* Carrier, const AActor* Applier)
+{
+	const UAbilitySystemComponent* Theirs = Carrier ? UCataclysmTargeting::AbilitySystemOf(Carrier) : nullptr;
+	return Theirs && !CataclysmDebuffsNecrosis::LaidBy(*Theirs, Applier).IsEmpty();
+}
+
+bool UCataclysmDebuffs::EndNecrosisLaidBy(AActor* Carrier, const AActor* Applier)
+{
+	UAbilitySystemComponent* Theirs = Carrier ? UCataclysmTargeting::AbilitySystemOf(Carrier) : nullptr;
+	if (!Theirs)
+	{
+		return false;
+	}
+	const TArray<FActiveGameplayEffectHandle> Laid = CataclysmDebuffsNecrosis::LaidBy(*Theirs, Applier);
+	for (const FActiveGameplayEffectHandle& Handle : Laid)
+	{
+		Theirs->RemoveActiveGameplayEffect(Handle);
+	}
+	return !Laid.IsEmpty();
+}
+
 FGameplayTag UCataclysmDebuffs::BleedTag()
 {
 	return UGameplayTagsManager::Get().RequestGameplayTag(
