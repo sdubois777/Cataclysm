@@ -198,11 +198,15 @@ do not, except the new tests', so the other tests run without it.
 **THE POSE HAS TO BE FINISHED FIRST.** As the engine ships, a pose may be finished after the physics step, and its parts
 then wait for the step of the next frame. This change first left that as it was, and its own test failed: in a world with one
 creature, arms and legs stood in the pose of the frame before in 29 of 30 frames, up to 47.5 cm away. One line in
-`game/Config/DefaultEngine.ini`, `tick.AnimationDelaysEndGroup=0`, tells the engine to finish every pose before the step. It
-reaches every animated model of the game. The game thread waits for a pose that is not finished yet. In 121 frames recorded
-before the change, with about 220 creatures, it would not have waited at all: every one of the 26,677 poses was finished at
-least 0.97 ms before the step. With few creatures it may wait. The coordinating session's decision: a pose that is one frame
-late is not accepted for a saving of at most 2.6 ms, so without this line the change is not made.
+`game/Config/DefaultEngine.ini`, `tick.AnimationDelaysEndGroup=0`, tells the engine to finish every pose before the step. Run
+on 2026-12-22 with the line, without it and with it again, the test passed, failed and passed. The line reaches every
+animated model of the game, so all 415 tests of the thirteen groups that play animations or ask a model where a bone is ran
+each time: no other test changed.
+
+The game thread waits for a pose that is not finished yet. In 121 frames recorded before the change, with about 220
+creatures, it would not have waited at all: every one of the 26,677 poses was finished at least 0.97 ms before the step.
+With few creatures it may wait. The coordinating session's decision: a pose that is one frame late is not accepted for a
+saving of at most 2.6 ms, so without this line the change is not made.
 
 **A JUMP IS HANDED OVER AT ONCE.** `ACataclysmCharacterBase::BringBodyPartsAlong` looks after every move how far the parts
 are behind, and brings them along when it is more than half a metre (`BodyPartsMayLagCm`). Half a metre is a judgement:
