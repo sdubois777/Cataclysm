@@ -23,6 +23,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "EngineUtils.h"
 #include "Interface/CataclysmPauseScreenWidget.h"
+#include "Items/CataclysmEquipmentComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/PackageName.h"
@@ -390,20 +391,23 @@ bool FCataclysmSoundUseTest::RunTest(const FString&)
 		TestEqual(Case.What, Cue ? FString(Cue->Name) : FString(TEXT("none")), FString(Case.Expected));
 	}
 
+	// A NEW CHARACTER HOLDS A GREATAXE, and these uses name no weapon, as a basic attack names none: the heavy swing.
+	TestEqual(TEXT("set-up: the player holds a Greataxe"), Room.Player->GetEquipment()->EquippedWeaponType(),
+			  FString(TEXT("Greataxe")));
 	FGameplayTagContainer Melee;
 	Melee.AddTag(UCataclysmDamageCalculation::MeleeTag());
 	UCataclysmCombatEvents::NoteSkillUsed(Room.Player, TEXT("A miss"), Melee, ECataclysmAbilitySlot::BasicAttack);
-	TestEqual(TEXT("one use, nothing hit: one swing"), Room.Times(FCataclysmSoundCues::SwingLight), 1);
+	TestEqual(TEXT("one use, nothing hit: one swing"), Room.Times(FCataclysmSoundCues::SwingHeavy), 1);
 	TestTrue(TEXT("at a place in the world"), Room.bLastHadAPlace);
 	for (int32 Use = 0; Use < 9; ++Use)
 	{
 		UCataclysmCombatEvents::NoteSkillUsed(Room.Player, TEXT("A miss"), Melee, ECataclysmAbilitySlot::BasicAttack);
 	}
-	TestEqual(TEXT("ten uses at once: ten swings"), Room.Times(FCataclysmSoundCues::SwingLight), 10);
+	TestEqual(TEXT("ten uses at once: ten swings"), Room.Times(FCataclysmSoundCues::SwingHeavy), 10);
 	TestEqual(TEXT("and no hit sound"), Room.Times(FCataclysmSoundCues::Hit), 0);
 
 	UCataclysmCombatEvents::NoteSkillUsed(Brute, TEXT("Not the player's"), Melee, ECataclysmAbilitySlot::None);
-	TestEqual(TEXT("control: no swing for anybody else"), Room.Times(FCataclysmSoundCues::SwingLight), 10);
+	TestEqual(TEXT("control: no swing for anybody else"), Room.Times(FCataclysmSoundCues::SwingHeavy), 10);
 	TestEqual(TEXT("control: and nothing else was asked for"), Room.Asked.Num(), 10);
 	return true;
 }
