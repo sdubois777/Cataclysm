@@ -14853,11 +14853,12 @@ bool UCataclysmSummonSkill::Possess()
 	// nothing else would refuse the take -- the threshold was judged above and the command's own reasons are asked here
 	// -- so nothing is released for a take that is then refused; and only when releasing can make room at all
 	// (`UCataclysmCommand::ReleaseOldestForAThrall` asks). Each release logs its own line in the command.
+	// AND THE TARGET IS HELD ALIVE AGAIN WHILE THEY GO, since under Made Room each detonates as it goes (2026-12-21).
 	if (!UCataclysmCommand::HasRoomForAnotherThrall(Self, ThrallReserve)
 		&& UCataclysmCommand::WhySubjugateRefuses(Self, Target) == ECataclysmSubjugateRefusal::None)
 	{
 		ReleasedToMakeRoom = UCataclysmCommand::ReleaseOldestForAThrall(
-			Self, ThrallReserve);
+			Self, ThrallReserve, /*BeingTaken=*/Target, /*TakenWith=*/this);
 	}
 	if (!UCataclysmCommand::HasRoomForAnotherThrall(
 			Self, ThrallReserve))

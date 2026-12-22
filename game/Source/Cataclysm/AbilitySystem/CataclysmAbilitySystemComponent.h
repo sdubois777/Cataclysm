@@ -6482,6 +6482,15 @@ public:
 	float SecondsSinceMinionDied() const;
 
 	/**
+	 * Fervour kept free for a follower about to be taken or raised, while the followers released to make its room go
+	 * off. The Necromancer tree edit's change 7, 2026-12-21. `UCataclysmCommand::HasRoomToReserve` counts it beside what
+	 * the followers hold back, so nothing a release sets off -- a husk Living Bombs raises, a skeleton risen from a kill
+	 * -- takes the room the release made. Set only by `UCataclysmCommand::ReleaseOldestUntil`, around each release, and
+	 * nought at every other moment.
+	 */
+	float FervourKeptForAComingFollower = 0.0f;
+
+	/**
 	 * What Bound Bones last added to this follower's maximum health, so `UCataclysmRegeneration::BoundBonesStep` writes
 	 * only the difference when the count of followers changes. The Death trees' slice C6d2 (2026-11-25). 0 on
 	 * everything that follows nobody.

@@ -57,7 +57,8 @@ struct FCataclysmGiantsOfAPlayer
  *     "Route the Bone Colossus and the Abomination through ReserveFor, so reductions reach them"), asked with its type's
  *     tags, which carry no `Minion.Permanent`, so Lone Revenant's "more" still does not reach it; the player's followers are released oldest first (`UCataclysmCommand::ReleasableOldestFirst`)
  *     until it fits. When it could not fit with all of them gone, nothing is released and it does not rise; it is asked
- *     again at the next kill.
+ *     again at the next kill. UNDER MADE ROOM EACH DETONATES AS IT GOES, since 2026-12-21, as those a take releases do:
+ *     one loop does both (`UCataclysmCommand::ReleaseOldestUntil`).
  *   - LONE REVENANT (slice B's flag, read through `UCataclysmNecromancerArmy::LoneRevenantHeld`): 400% more health and
  *     damage.
  *   - GONE WHEN THE FLOOR CHANGES (`EndTheFloor`); it stays through a kept Horde arena's waves. Killed, it does not rise

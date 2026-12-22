@@ -139,13 +139,16 @@ public:
 	 *
 	 * @param SetOffBy      the skill whose hit the blast is; null for the skill that raised the minion
 	 *                      (`ACataclysmMinion::SummonedBy`), the judgement for Made Room ("with the radius and damage of
-	 *                      the skill that raised it") and Living Bombs. With neither, the minion's own explosion
-	 *                      (`ACataclysmMinion::Explode`), and nothing that needs the detonation's figure follows.
+	 *                      the summon skill that raised it") and Living Bombs. With neither -- a husk risen from a kill --
+	 *                      the minion's own explosion, "three times its own hit", which every node on a detonation
+	 *                      reaches as it reaches a skill's since 2026-12-21 (`ACataclysmMinion::ExplodeSetOffBy`).
 	 * @param SharePercent  100 for a whole detonation; Mass Grave's 40 for each it chains to
 	 * @param bMaySpread    false for a detonation Mass Grave's chain made: the chain is one ring, a judgement
+	 * @param Together      the record of whom blasts going off with this one have struck, handed on to Mass Grave's
+	 *                      chain: the releases that make one follower's room. Null asks the skill's own group.
 	 */
 	static bool Detonate(ACataclysmMinion* Minion, UCataclysmSkillTemplate* SetOffBy, float SharePercent = 100.0f,
-						 bool bMaySpread = true);
+						 bool bMaySpread = true, struct FCataclysmStruckOnce* Together = nullptr);
 
 	/**
 	 * Tell `Character` one of its detonations went off: raises `DetonatedEvent` on it, with `Tags`. PUBLIC FOR SLICE
@@ -155,10 +158,11 @@ public:
 	static void NoteDetonation(AActor* Character, const FGameplayTagContainer& Tags = FGameplayTagContainer());
 
 	/**
-	 * Made Room: `Minion`, being released to make room for another, detonates as it goes when its summoner holds the
-	 * node. Answers whether it did; false leaves the caller to destroy it as before.
+	 * Made Room: `Minion`, being released to make room for a thrall or the Abomination, detonates as it goes when its
+	 * summoner holds the node. Answers whether it did; false leaves the caller to destroy it as before. `Together` is the
+	 * record every release of that one take or rise shares, so an enemy is struck by one of them.
 	 */
-	static bool DetonateOnRelease(ACataclysmMinion* Minion);
+	static bool DetonateOnRelease(ACataclysmMinion* Minion, struct FCataclysmStruckOnce* Together = nullptr);
 
 	/**
 	 * Ripened: `Minion`'s lifespan has ended and nothing kept it, so it explodes anyway at its summoner's chance. Its

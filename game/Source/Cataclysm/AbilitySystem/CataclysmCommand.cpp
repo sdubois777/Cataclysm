@@ -13,6 +13,8 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 // Whether a character's auras are held from its health: Water to Blood. Issue #3021.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+// The record that lets one of several releases strike an enemy. The Necromancer tree edit, 2026-12-21.
+#include "AbilitySystem/CataclysmStruckOnce.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 // For healing a subjugated enemy to full when it is taken. Issue #340.
@@ -42,6 +44,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "EngineUtils.h"
 #include "GameplayTagsManager.h"
+#include "Misc/ScopeExit.h"
 
 // WHAT DOMINION GRANTS. Issue #1718: "A blow that leaves a target below 65%
 // health can take it, rather than below half." The 50 it is added to is on the
@@ -69,6 +72,18 @@ const TCHAR* UCataclysmCommand::ManaReserveStat = TEXT("mana_reserve");
 
 namespace
 {
+	/**
+	 * The most a thrall reserving `PerThrall` could count against this commander's pool: twice while A Second Self is
+	 * held, because with every releasable follower gone nothing is left to be chosen before it. Held is what
+	 * `UCataclysmSecondSelf` answers either way: a chosen follower, or a share owed to the next one taken.
+	 */
+	float MostAThrallCouldCount(const AActor* Commander, float PerThrall)
+	{
+		const bool bHoldsSecondSelf = UCataclysmSecondSelf::Chosen(Commander) != nullptr
+			|| UCataclysmSecondSelf::ExtraThrallShares(Commander) > 0;
+		return PerThrall * (bHoldsSecondSelf ? 2.0f : 1.0f);
+	}
+
 	/** Whether this creature follows that commander, either way it can. */
 	bool FollowsCommander(const AActor* Follower, const AActor* Commander)
 	{
@@ -995,9 +1010,16 @@ bool UCataclysmCommand::RoomCanBeMadeForAThrall(const AActor* Commander, float P
 		return false;
 	}
 
-	// WHAT STAYS WHEN EVERY RELEASABLE FOLLOWER IS GONE: the machines' reserves, each once, since none is ever chosen.
+	return ReserveThatCannotBeReleased(Commander) + MostAThrallCouldCount(Commander, PerThrall)
+		<= Pool->MaximumClassResource();
+}
+
+float UCataclysmCommand::ReserveThatCannotBeReleased(const AActor* Commander)
+{
+	const UCataclysmAbilitySystemComponent* Pool =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
+	float Staying = Pool ? Pool->FervourKeptForAComingFollower : 0.0f;
 	const TArray<ACataclysmCharacterBase*> Releasable = ReleasableOldestFirst(Commander);
-	float Staying = 0.0f;
 	for (AActor* Follower : ThingsCommandedBy(Commander))
 	{
 		const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Follower);
@@ -1006,15 +1028,11 @@ bool UCataclysmCommand::RoomCanBeMadeForAThrall(const AActor* Commander, float P
 			Staying += Body->ReservedFervourInAll();
 		}
 	}
-
-	// AND THE NEW THRALL, TWICE WHILE A SECOND SELF IS HELD, because nothing is left to be chosen before it. Held is
-	// what `UCataclysmSecondSelf` answers either way: a chosen follower, or a share owed to the next one taken.
-	const bool bHoldsSecondSelf = UCataclysmSecondSelf::Chosen(Commander) != nullptr
-		|| UCataclysmSecondSelf::ExtraThrallShares(Commander) > 0;
-	return Staying + PerThrall * (bHoldsSecondSelf ? 2.0f : 1.0f) <= Pool->MaximumClassResource();
+	return Staying;
 }
 
-int32 UCataclysmCommand::ReleaseOldestForAThrall(const AActor* Commander, float PerThrall)
+int32 UCataclysmCommand::ReleaseOldestForAThrall(const AActor* Commander, float PerThrall, AActor* BeingTaken,
+												 const UCataclysmSkillTemplate* TakenWith)
 {
 	if (!IsValid(Commander) || HasRoomForAnotherThrall(Commander, PerThrall)
 		|| !RoomCanBeMadeForAThrall(Commander, PerThrall))
@@ -1022,27 +1040,65 @@ int32 UCataclysmCommand::ReleaseOldestForAThrall(const AActor* Commander, float 
 		return 0;
 	}
 
+	// HELD ALIVE WHILE THEY GO OFF, AND ONLY THEN. A weak pointer, so a creature something else removed meanwhile is not
+	// written to.
+	const TWeakObjectPtr<ACataclysmCharacterBase> Held = Cast<ACataclysmCharacterBase>(BeingTaken);
+	if (Held.IsValid())
+	{
+		Held->bHeldAliveForATake = true;
+	}
+	ON_SCOPE_EXIT
+	{
+		if (Held.IsValid())
+		{
+			Held->bHeldAliveForATake = false;
+		}
+	};
+
+	// ONE RECORD FOR EVERY RELEASE OF THIS TAKE, and none for a skill that can shotgun.
+	const TSharedPtr<FCataclysmStruckOnce> Together =
+		TakenWith ? TakenWith->NewGroupRecord() : MakeShared<FCataclysmStruckOnce>();
+	return ReleaseOldestUntil(
+		Commander, MostAThrallCouldCount(Commander, PerThrall),
+		[Commander, PerThrall] { return HasRoomForAnotherThrall(Commander, PerThrall); }, Together.Get(),
+		FString::Printf(TEXT("for a thrall reserving %.0f"), PerThrall));
+}
+
+int32 UCataclysmCommand::ReleaseOldestUntil(const AActor* Commander, float RoomKept, TFunctionRef<bool()> HasRoom,
+											FCataclysmStruckOnce* Together, const FString& For)
+{
+	UCataclysmAbilitySystemComponent* Pool =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
+	if (!IsValid(Commander) || !Pool)
+	{
+		return 0;
+	}
+
 	int32 Released = 0;
 	for (ACataclysmCharacterBase* Oldest : ReleasableOldestFirst(Commander))
 	{
-		if (HasRoomForAnotherThrall(Commander, PerThrall))
+		if (HasRoom())
 		{
 			break;
 		}
-		if (!IsValid(Oldest))
+		// GONE ALREADY: Mass Grave's chain from an earlier release takes the minions round it, and holds nothing back now.
+		if (!IsValid(Oldest) || UCataclysmSkillEffects::IsDead(Oldest))
 		{
 			continue;
 		}
 		// SAID BEFORE IT GOES, with what it held and since when, so a play log shows which follower made the room.
 		UE_LOG(LogCataclysm, Log,
 			TEXT("RELEASED: '%s' released '%s', which held %.0f Fervour back and was commanded from %.1f s, to make room "
-				 "for a thrall reserving %.0f."),
+				 "%s."),
 			*Commander->GetName(), *Oldest->GetName(), Oldest->ReservedFervourInAll(), Oldest->CommandedSinceSeconds,
-			PerThrall);
+			*For);
+		// THE COMING FOLLOWER'S ROOM KEPT WHILE THIS ONE GOES, on top of what an outer release keeps: a blast's kill can
+		// raise the Abomination while a thrall's room is being made.
+		TGuardValue<float> Kept(Pool->FervourKeptForAComingFollower, Pool->FervourKeptForAComingFollower + RoomKept);
 		// MADE ROOM: a raised minion released detonates as it goes, when its commander holds the node (the finishing of
 		// the Death Cataclysm, slice C, 2026-11-26), which destroys it; otherwise it is destroyed as before. A thrall is
 		// an enemy taken and has nothing to detonate.
-		if (!UCataclysmDetonation::DetonateOnRelease(Cast<ACataclysmMinion>(Oldest)))
+		if (!UCataclysmDetonation::DetonateOnRelease(Cast<ACataclysmMinion>(Oldest), Together))
 		{
 			Oldest->Destroy();
 		}
@@ -1095,7 +1151,7 @@ bool UCataclysmCommand::HasRoomToReserve(const AActor* Commander, float NewReser
 	// AGAINST THE WHOLE MAXIMUM, NOT WHAT IS IN THE POOL RIGHT NOW. A reservation
 	// is a standing claim rather than a payment, so spending Fervour does not
 	// cost a thrall or an imp.
-	return ReservedFervourOf(Commander) + NewReserve
+	return ReservedFervourOf(Commander) + Cataclysm->FervourKeptForAComingFollower + NewReserve
 		<= Cataclysm->MaximumClassResource();
 }
 
@@ -1416,7 +1472,7 @@ AActor* UCataclysmCommand::TakeTheNearestOnAFollowersDeath(AActor* Commander, co
 		int32 Released = 0;
 		if (!HasRoomForAnotherThrall(Commander, Reserve))
 		{
-			Released = ReleaseOldestForAThrall(Commander, Reserve);
+			Released = ReleaseOldestForAThrall(Commander, Reserve, /*BeingTaken=*/Enemy);
 		}
 		if (!HasRoomForAnotherThrall(Commander, Reserve))
 		{

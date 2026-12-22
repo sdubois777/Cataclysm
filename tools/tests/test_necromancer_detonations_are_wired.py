@@ -26,6 +26,7 @@ SKILL_TEMPLATES = ABILITY / "CataclysmSkillTemplates.cpp"
 MINION = ABILITY / "CataclysmMinion.cpp"
 COMMAND = ABILITY / "CataclysmCommand.cpp"
 DETONATION = ABILITY / "CataclysmDetonation.cpp"
+GIANTS = ABILITY / "CataclysmBoneGiants.cpp"
 SYSTEM = ABILITY / "CataclysmAbilitySystemComponent.cpp"
 PLAYER = SOURCE / "Character" / "CataclysmPlayerCharacter.cpp"
 
@@ -81,7 +82,14 @@ def test_lit_fuse_is_the_row_key_or_a_weapon_skill_the_caster_uses_itself():
 
 
 def test_a_detonation_takes_its_own_damage_and_area():
-    body = body_of(MINION, "float ACataclysmMinion::ExplodeSetOffBy")
+    """ON BOTH PATHS, since the Necromancer tree edit of 2026-12-21: as a skill's hit, and as the minion's own burst when
+    no summon skill raised it, which until then took neither of the two, nor Mass Grave's share, nor gave a figure."""
+    whole = body_of(MINION, "float ACataclysmMinion::ExplodeSetOffBy")
+    split = position(whole, "bGoingOff = true;", "ExplodeSetOffBy")
+    its_own, body = whole[:split], whole[split:]
+    for needle in ("return BurstOfItsOwn(", "UCataclysmDetonation::DamageMultiplierFor(this)", "ShareOfFigure",
+                   "UCataclysmDetonation::AreaMultiplierFor(this)", "Together"):
+        position(its_own, needle, "ExplodeSetOffBy's path for a minion no summon skill raised")
     damage = position(body, "UCataclysmDetonation::DamageMultiplierFor(this)", "ExplodeSetOffBy")
     position(body, "ShareOfFigure", "ExplodeSetOffBy")
     area = position(body, "UCataclysmDetonation::AreaMultiplierFor(this)", "ExplodeSetOffBy")
@@ -90,11 +98,21 @@ def test_a_detonation_takes_its_own_damage_and_area():
 
 
 def test_made_room_detonates_a_released_minion_instead_of_destroying_it():
-    body = body_of(COMMAND, "int32 UCataclysmCommand::ReleaseOldestForAThrall")
-    detonates = position(body, "if (!UCataclysmDetonation::DetonateOnRelease(Cast<ACataclysmMinion>(Oldest)))",
-                         "ReleaseOldestForAThrall")
-    destroys = position(body, "Oldest->Destroy();", "ReleaseOldestForAThrall")
-    assert detonates < destroys, "the release destroys the minion before asking whether it detonates"
+    """ONE LOOP RELEASES, since the Necromancer tree edit of 2026-12-21: a take and the Abomination both go through it, so
+    neither can release a minion that Made Room does not reach. The room the coming follower needs is kept while each
+    goes, before it is set off."""
+    body = body_of(COMMAND, "int32 UCataclysmCommand::ReleaseOldestUntil")
+    kept = position(body, "Pool->FervourKeptForAComingFollower + RoomKept", "ReleaseOldestUntil")
+    detonates = position(
+        body, "if (!UCataclysmDetonation::DetonateOnRelease(Cast<ACataclysmMinion>(Oldest), Together))",
+        "ReleaseOldestUntil")
+    destroys = position(body, "Oldest->Destroy();", "ReleaseOldestUntil")
+    assert kept < detonates < destroys, "the release destroys the minion before asking whether it detonates"
+    for path, signature in ((COMMAND, "int32 UCataclysmCommand::ReleaseOldestForAThrall"),
+                            (GIANTS, "ACataclysmMinion* UCataclysmBoneGiants::RaiseAbomination")):
+        releasing = body_of(path, signature)
+        position(releasing, "ReleaseOldestUntil(", signature)
+        assert "->Destroy()" not in releasing, f"{signature} destroys a follower itself, which Made Room does not reach"
 
 
 def test_ripened_is_asked_after_rekindled_and_before_the_actor_goes():
@@ -119,10 +137,10 @@ def test_a_detonation_is_told_first_and_counted_after_the_blast():
     (Bursting Ranks) after it, so a detonation is raised by those before it and not by itself."""
     body = body_of(DETONATION, "bool UCataclysmDetonation::Detonate")
     told = position(body, "Told->NoteMinionDied(Minion, Tags)", "Detonate")
-    blast = position(body, "Minion->ExplodeSetOffBy(Skill, SharePercent / 100.0f)", "Detonate")
+    blast = position(body, "Minion->ExplodeSetOffBy(Skill, SharePercent / 100.0f, Together)", "Detonate")
     noted = position(body, "NoteDetonation(Summoner, Tags)", "Detonate")
     gain = position(body, "UCataclysmFervour::GainStated(Told, Reserved * Multiple)", "Detonate")
-    ring = position(body, "Detonate(Each.Get(), Skill, SpreadPercent, /*bMaySpread=*/false)", "Detonate")
+    ring = position(body, "Detonate(Each.Get(), Skill, SpreadPercent, /*bMaySpread=*/false, Together)", "Detonate")
     assert told < blast < gain < noted < ring
 
 

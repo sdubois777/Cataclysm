@@ -1,0 +1,841 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
+#include "AbilitySystem/CataclysmBoneGiants.h"
+#include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmDetonation.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
+#include "AbilitySystem/CataclysmResistanceAttributeSet.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystemComponent.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Components/SphereComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Actor.h"
+#include "Misc/ScopeExit.h"
+#include "Tests/CataclysmTestWorld.h"
+
+/**
+ * The Necromancer's passive tree, edited on 2026-12-21: the changes the owner approved that day with "Yes, all five".
+ * `docs/DECISIONS.md` carries the changes and the judgements made while building them.
+ *
+ * EVERY ROW BY HAND, so each mechanism is measured on its own and none of these waits on the passive effect table; what
+ * the real rows say is read by `tools/tests/test_necromancer_tree_edit_scripts.py`. Every case carries a control: the
+ * same scene without the row, or the neighbour the sentence leaves out.
+ */
+namespace CataclysmNecromancerTreeEditTest
+{
+	using CataclysmTestWorld::MakeWorldThatHasBegunPlay;
+
+	/** Centimetres in a metre. */
+	constexpr float M = 100.0f;
+
+	/** One row of a stat line, a passive keystone's. */
+	FCataclysmStatModifier Row(ECataclysmStatBucket Bucket, float Value)
+	{
+		FCataclysmStatModifier Made;
+		Made.Bucket = Bucket;
+		Made.Source = ECataclysmModifierSource::PassiveKeystone;
+		Made.Value = Value;
+		return Made;
+	}
+
+	FCataclysmStatModifier Flat(float Value)
+	{
+		return Row(ECataclysmStatBucket::Flat, Value);
+	}
+
+	FCataclysmStatModifier Increased(float Value)
+	{
+		return Row(ECataclysmStatBucket::Increased, Value);
+	}
+
+	using FRows = TArray<TPair<const TCHAR*, FCataclysmStatModifier>>;
+
+	/**
+	 * A Necromancer on the players' side: an actor a sphere search finds, holding what a skill reads and pays from, with
+	 * 100,000 health, a pool of Fervour, no armour, and a weapon worth 100. The shape of the Death detonation tests'
+	 * fighter, under its own name so the files can share a unity build. Its side is a creature 500 m away that owns it.
+	 */
+	struct FNecromancer
+	{
+		FNecromancer(UWorld* World, const FVector& Where, float Pool = 150.0f)
+		{
+			Side = World->SpawnActor<ACataclysmEnemyCharacter>(Where - FVector(0.0f, 500.0f * M, 0.0f),
+															   FRotator::ZeroRotator);
+			check(Side);
+			Side->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+
+			Actor = World->SpawnActor<AActor>(Where, FRotator::ZeroRotator);
+			check(Actor);
+			USphereComponent* Sphere = NewObject<USphereComponent>(Actor);
+			Sphere->InitSphereRadius(34.0f);
+			Sphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Sphere->SetCollisionObjectType(ECC_Pawn);
+			Sphere->SetCollisionResponseToAllChannels(ECR_Overlap);
+			Actor->SetRootComponent(Sphere);
+			Sphere->RegisterComponent();
+			Actor->SetActorLocation(Where);
+			Actor->SetOwner(Side);
+
+			System = NewObject<UCataclysmAbilitySystemComponent>(Actor);
+			System->RegisterComponent();
+			System->AddAttributeSetSubobject(NewObject<UCataclysmVitalAttributeSet>(Actor));
+			System->AddAttributeSetSubobject(NewObject<UCataclysmCombatAttributeSet>(Actor));
+			System->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Actor));
+			System->AddAttributeSetSubobject(NewObject<UCataclysmResistanceAttributeSet>(Actor));
+			System->InitAbilityActorInfo(Actor, Actor);
+
+			Set(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 100000.0f);
+			Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 100000.0f);
+			Set(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+			Set(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
+			Set(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), Pool);
+			Set(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), Pool);
+			Set(UCataclysmCombatAttributeSet::GetArmorAttribute(), 0.0f);
+			Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+			Set(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+			Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+			Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+		}
+
+		~FNecromancer()
+		{
+			for (AActor* Each : UCataclysmCommand::ThingsCommandedBy(Actor))
+			{
+				Each->Destroy();
+			}
+			if (IsValid(Actor))
+			{
+				Actor->Destroy();
+			}
+			if (IsValid(Side))
+			{
+				Side->Destroy();
+			}
+		}
+
+		void Set(const FGameplayAttribute& Attribute, float Value) const
+		{
+			System->SetNumericAttributeBase(Attribute, Value);
+		}
+
+		float Get(const FGameplayAttribute& Attribute) const
+		{
+			return System->GetNumericAttribute(Attribute);
+		}
+
+		float Fervour() const
+		{
+			return Get(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute());
+		}
+
+		/** One line per stat, each holding the rows given, replacing every line held before. */
+		void Hold(const FRows& Rows) const
+		{
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			for (const TPair<const TCHAR*, FCataclysmStatModifier>& Each : Rows)
+			{
+				Inputs.FindOrAdd(FName(Each.Key)).Modifiers.Add(Each.Value);
+			}
+			System->SetStatInputs(MoveTemp(Inputs));
+		}
+
+		ACataclysmEnemyCharacter* Side = nullptr;
+		AActor* Actor = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+	};
+
+	/** A real creature on the monsters' side with no defences, for a blow to be measured on. */
+	struct FFoe
+	{
+		FFoe(UWorld* World, const FVector& Where, float Health = 100000.0f)
+		{
+			Actor = World->SpawnActor<ACataclysmEnemyCharacter>(Where, FRotator::ZeroRotator);
+			check(Actor);
+			Actor->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Actor->SetHealth(Health);
+			Actor->SetArmour(0.0f);
+			System = Cast<UCataclysmAbilitySystemComponent>(Actor->GetAbilitySystemComponent());
+			check(System);
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+			System->SetNumericAttributeBase(UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 0.0f);
+			Started = Health;
+		}
+
+		~FFoe()
+		{
+			if (IsValid(Actor))
+			{
+				Actor->Destroy();
+			}
+		}
+
+		float Health() const
+		{
+			return System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		}
+
+		/** What it has lost since it was made. */
+		float Lost() const
+		{
+			return Started - Health();
+		}
+
+		ACataclysmEnemyCharacter* Actor = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+		float Started = 0.0f;
+	};
+
+	/** Grant a template into a slot at level 100, its shape cell parsed as the game parses a row's. */
+	template <typename T>
+	T* Grant(const FNecromancer& Holder, ECataclysmAbilitySlot Slot, const TCHAR* Shape, const TCHAR* Name)
+	{
+		const FGameplayAbilitySpecHandle Handle =
+			Holder.System->GiveAbilityInSlot(T::StaticClass(), Slot, /*Level=*/100, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? Holder.System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		T* Instance = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Instance)
+		{
+			Instance->SkillName = Name;
+			Instance->Params = UCataclysmSkillShapes::ParseParams(Shape);
+		}
+		return Instance;
+	}
+
+	/**
+	 * A minion of `Holder`'s, told `BlastMetres` as a summon skill tells it, holding `Reserve` of its Fervour and under
+	 * command since `Since` seconds, so the oldest is named rather than left to a tie.
+	 */
+	ACataclysmMinion* Raise(const FNecromancer& Holder, const TCHAR* Kind, const FVector& Where, float BlastMetres,
+							float Reserve = 0.0f, float Since = 0.0f, UCataclysmSummonSkill* RaisedBy = nullptr)
+	{
+		ACataclysmMinion* Minion =
+			ACataclysmMinion::Spawn(Holder.Actor, Where, /*Lifetime=*/60.0f, /*bBurns=*/false, FString(Kind));
+		if (!Minion)
+		{
+			return nullptr;
+		}
+		Minion->RecordExplosionRadius(BlastMetres * M);
+		Minion->SummonedBy = RaisedBy;
+		Minion->CommandedSinceSeconds = Since;
+		if (Reserve > 0.0f)
+		{
+			UCataclysmCommand::HoldReserve(Holder.Actor, Minion, Reserve);
+		}
+		return Minion;
+	}
+
+	bool Stands(const ACataclysmMinion* Minion)
+	{
+		return IsValid(Minion) && !Minion->IsActorBeingDestroyed() && !UCataclysmSkillEffects::IsDead(Minion);
+	}
+
+	/** What `Holder` takes from `Twin` with one area hit of `Skill` at `Percent` of its weapon: a detonation's figure. */
+	float TakenByTheSkill(const FNecromancer& Holder, const FFoe& Twin, UCataclysmSkillTemplate* Skill, float Percent)
+	{
+		const float Before = Twin.Health();
+		FCataclysmHitDelivery AsTheSkill;
+		AsTheSkill.bIsArea = true;
+		AsTheSkill.Skill = Skill;
+		UCataclysmSkillEffects::ApplyHit(Holder.Actor, Twin.Actor, Percent, Skill->SkillTagsForStats(), AsTheSkill);
+		return Before - Twin.Health();
+	}
+
+	/** Three blows of `Minion`'s, "three times its own hit", before any row. */
+	float ThreeOfItsOwnBlows(const ACataclysmMinion* Minion)
+	{
+		return Minion ? Minion->OwnDamagePerHit * 3.0f : 0.0f;
+	}
+
+	/** Tell the giants' tally `Holder` killed `Victim`, as a death notice does. */
+	void TellTheTally(const FNecromancer& Holder, const FFoe& Victim)
+	{
+		FCataclysmDeathNotice Notice;
+		Notice.Victim = Victim.Actor;
+		Notice.Killer = Holder.Actor;
+		Notice.Location = Victim.Actor->GetActorLocation();
+		UCataclysmBoneGiants::NoteDeath(Holder.Actor, Notice);
+	}
+}
+
+// ==========================================================================
+// 7. Made Room
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditAbominationReleasesTest,
+	"Cataclysm.NecromancerTreeEdit.TheMinionsTheAbominationReleasesDetonateAndAnEnemyIsStruckByOneOfThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Three Barrow Guards hold 50 each of a pool of 150, so the Abomination's 100 releases the two oldest. Under Made Room
+ * both detonate as they go: the first as the skill that raised it, the second, raised by no summon skill, for three
+ * times its own hit. An enemy within reach of both is struck by the first alone; an enemy only the second reaches loses
+ * its figure. The third guard stands, and the Abomination holds its 100. CONTROL: without the node the same two are
+ * released and nobody loses anything.
+ */
+bool FCataclysmTreeEditAbominationReleasesTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	struct FRose
+	{
+		bool bSetUp = false;
+		bool bRose = false;
+		int32 GuardsStanding = -1;
+		bool bNewestStands = false;
+		float Reserved = -1.0f;
+		float BetweenLost = -1.0f;
+		float FarLost = -1.0f;
+		float TwinLost = -1.0f;
+		float OwnBurst = -1.0f;
+	};
+	const auto Rise = [World](bool bMadeRoom, float AcrossMetres) -> FRose
+	{
+		FRose Out;
+		const FVector At(0.0f, AcrossMetres * M, 0.0f);
+		FNecromancer Holder(World, At);
+		Holder.Hold(bMadeRoom ? FRows{{UCataclysmDetonation::DetonatesWhenReleasedStat, Flat(1.0f)}} : FRows{});
+		UCataclysmSummonSkill* Raiser = Grant<UCataclysmSummonSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Minions=BarrowGuard:1; Radius=5"), TEXT("The raising skill"));
+
+		// THE OLDEST AT 10 M AND THE SECOND AT 14 M, EACH REACHING 5 M: the enemy between them at 12 m is in both, the
+		// enemy at 17.5 m only in the second's. The newest is 40 m off, clear of every blast.
+		ACataclysmMinion* Oldest = Raise(Holder, TEXT("BarrowGuard"), At + FVector(10 * M, 0, 0), 5.0f, 50.0f, 1.0f, Raiser);
+		ACataclysmMinion* Second = Raise(Holder, TEXT("BarrowGuard"), At + FVector(14 * M, 0, 0), 5.0f, 50.0f, 2.0f);
+		ACataclysmMinion* Newest = Raise(Holder, TEXT("BarrowGuard"), At + FVector(40 * M, 0, 0), 5.0f, 50.0f, 3.0f);
+		FFoe Between(World, At + FVector(12 * M, 0, 0));
+		FFoe Far(World, At + FVector(17.5f * M, 0, 0));
+		FFoe Twin(World, At + FVector(0, 40 * M, 0));
+		FFoe Fallen(World, At + FVector(0, -40 * M, 0));
+		if (!Raiser || !Oldest || !Second || !Newest)
+		{
+			return Out;
+		}
+		Out.OwnBurst = ThreeOfItsOwnBlows(Second);
+		Out.TwinLost = TakenByTheSkill(Holder, Twin, Raiser, ACataclysmMinion::DetonatedPercentOfWeaponDamage);
+		// ONE KILL FIRST: the Abomination's health is a share of the health of what died on the floor.
+		TellTheTally(Holder, Fallen);
+		Out.bSetUp = !UCataclysmCommand::HasRoomToReserve(Holder.Actor, UCataclysmBoneGiants::AbominationReserve);
+
+		Out.bRose = UCataclysmBoneGiants::RaiseAbomination(Holder.Actor, At + FVector(0, 20 * M, 0)) != nullptr;
+		Out.GuardsStanding = (Stands(Oldest) ? 1 : 0) + (Stands(Second) ? 1 : 0) + (Stands(Newest) ? 1 : 0);
+		Out.bNewestStands = Stands(Newest);
+		Out.Reserved = UCataclysmCommand::ReservedFervourOf(Holder.Actor);
+		Out.BetweenLost = Between.Lost();
+		Out.FarLost = Far.Lost();
+		return Out;
+	};
+
+	const FRose With = Rise(true, 0.0f);
+	const FRose Without = Rise(false, 300.0f);
+	AddInfo(FString::Printf(TEXT("RELEASED FOR THE ABOMINATION: between %.1f (the skill's %.1f), far %.1f (its own %.1f)"),
+							With.BetweenLost, With.TwinLost, With.FarLost, With.OwnBurst));
+	if (!TestTrue(TEXT("set-up: each pool has no room until some go"), With.bSetUp && Without.bSetUp)
+		|| !TestTrue(TEXT("set-up: the skill's hit and the guard's own burst are worth something"),
+					 With.TwinLost > 0.0f && With.OwnBurst > 0.0f))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the Abomination rises"), With.bRose);
+	TestEqual(TEXT("two guards were released"), With.GuardsStanding, 1);
+	TestTrue(TEXT("and the newest is the one left"), With.bNewestStands);
+	TestEqual(TEXT("the pool holds the guard's 50 and the Abomination's 100"), With.Reserved, 150.0f, 0.01f);
+	TestEqual(TEXT("AN ENEMY IN REACH OF BOTH IS STRUCK BY ONE, as the skill that raised the oldest"), With.BetweenLost,
+			  With.TwinLost, With.TwinLost * 0.01f);
+	TestEqual(TEXT("AND ONE ONLY THE SECOND REACHES LOSES THREE TIMES THAT GUARD'S OWN HIT"), With.FarLost, With.OwnBurst,
+			  With.OwnBurst * 0.01f);
+	TestTrue(TEXT("CONTROL: without Made Room the Abomination rises too"), Without.bRose);
+	TestEqual(TEXT("CONTROL: after the same two releases"), Without.GuardsStanding, 1);
+	TestEqual(TEXT("CONTROL: and the enemy between them loses nothing"), Without.BetweenLost, 0.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: nor the far one"), Without.FarLost, 0.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditTakeReleasesTest,
+	"Cataclysm.NecromancerTreeEdit.TheMinionsATakeReleasesStrikeAnEnemyOnceTogetherUnlessTheTakingSkillCanShotgun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Two husks hold 75 each of 150 and stand 2 m apart; a thrall that reserves 90 releases both. An enemy beside them loses
+ * one burst (the husks are alike and no skill raised them, so each is three times a husk's own hit). A TAKING SKILL THAT
+ * CAN SHOTGUN strikes it with both.
+ */
+bool FCataclysmTreeEditTakeReleasesTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	struct FTook
+	{
+		bool bSetUp = false;
+		int32 Released = -1;
+		float Lost = -1.0f;
+		float OwnBurst = -1.0f;
+	};
+	const auto Take = [World](bool bShotguns, float AcrossMetres) -> FTook
+	{
+		FTook Out;
+		const FVector At(0.0f, AcrossMetres * M, 0.0f);
+		FNecromancer Holder(World, At);
+		FRows Rows{{UCataclysmDetonation::DetonatesWhenReleasedStat, Flat(1.0f)}};
+		if (bShotguns)
+		{
+			Rows.Add({UCataclysmSkillTemplate::CanShotgunStat, Flat(1.0f)});
+		}
+		Holder.Hold(Rows);
+		UCataclysmSummonSkill* Taking = Grant<UCataclysmSummonSkill>(
+			Holder, ECataclysmAbilitySlot::Special, TEXT("Possess=1; Range=15"), TEXT("The taking skill"));
+		ACataclysmMinion* First = Raise(Holder, TEXT("Husk"), At + FVector(10 * M, -1 * M, 0), 4.0f, 75.0f, 1.0f);
+		ACataclysmMinion* Second = Raise(Holder, TEXT("Husk"), At + FVector(10 * M, 1 * M, 0), 4.0f, 75.0f, 2.0f);
+		FFoe Beside(World, At + FVector(12 * M, 0, 0));
+		if (!Taking || !First || !Second)
+		{
+			return Out;
+		}
+		Out.OwnBurst = ThreeOfItsOwnBlows(First);
+		Out.bSetUp = Taking->CanShotgun() == bShotguns
+			&& UCataclysmCommand::RoomCanBeMadeForAThrall(Holder.Actor, 90.0f);
+		Out.Released = UCataclysmCommand::ReleaseOldestForAThrall(Holder.Actor, 90.0f, /*BeingTaken=*/nullptr, Taking);
+		Out.Lost = Beside.Lost();
+		return Out;
+	};
+
+	const FTook Once = Take(false, 0.0f);
+	const FTook Twice = Take(true, 300.0f);
+	if (!TestTrue(TEXT("set-up: both scenes"), Once.bSetUp && Twice.bSetUp && Once.OwnBurst > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("both husks were released"), Once.Released, 2);
+	TestEqual(TEXT("and the enemy beside both loses one burst"), Once.Lost, Once.OwnBurst, Once.OwnBurst * 0.01f);
+	TestEqual(TEXT("CONTROL: with a taking skill that can shotgun both are released"), Twice.Released, 2);
+	TestEqual(TEXT("CONTROL: and the enemy loses both bursts"), Twice.Lost, Twice.OwnBurst * 2.0f, Twice.OwnBurst * 0.02f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditReleaseRoomTest,
+	"Cataclysm.NecromancerTreeEdit.AHuskRaisedByAReleasesBlastCannotTakeTheRoomTheReleaseMade",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Living Bombs at a certain chance raises a husk where a release goes off, "if your Fervour has room for it". One guard
+ * holding 80 is released for a thrall. When the thrall and a husk do not both fit, no husk rises and the thrall still
+ * fits; the Fervour in hand is not cut while the release goes off. CONTROL: with a thrall small enough for both, the husk
+ * rises and the thrall still fits.
+ */
+bool FCataclysmTreeEditReleaseRoomTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	struct FMade
+	{
+		bool bSetUp = false;
+		int32 Released = -1;
+		int32 Husks = -1;
+		bool bFits = false;
+		float Fervour = -1.0f;
+		float KeptAfter = -1.0f;
+	};
+	const auto Release = [World](float ForAThrallOf, float AcrossMetres) -> FMade
+	{
+		FMade Out;
+		const FVector At(0.0f, AcrossMetres * M, 0.0f);
+		FNecromancer Holder(World, At, /*Pool=*/100.0f);
+		Holder.Hold({{UCataclysmDetonation::DetonatesWhenReleasedStat, Flat(1.0f)},
+					 {UCataclysmDetonation::RaisesHuskChanceStat, Flat(100.0f)},
+					 {UCataclysmDetonation::HuskSecondsStat, Flat(8.0f)}});
+		ACataclysmMinion* Guard = Raise(Holder, TEXT("BarrowGuard"), At + FVector(10 * M, 0, 0), 5.0f, 80.0f, 1.0f);
+		if (!Guard)
+		{
+			return Out;
+		}
+		Out.bSetUp = Holder.Fervour() > 0.0f && !UCataclysmCommand::HasRoomForAnotherThrall(Holder.Actor, ForAThrallOf);
+		Out.Released = UCataclysmCommand::ReleaseOldestForAThrall(Holder.Actor, ForAThrallOf);
+		Out.Husks = UCataclysmCommand::MinionsOfTypeCommandedBy(Holder.Actor, TEXT("Husk")).Num();
+		Out.bFits = UCataclysmCommand::HasRoomForAnotherThrall(Holder.Actor, ForAThrallOf);
+		Out.Fervour = Holder.Fervour();
+		Out.KeptAfter = Holder.System->FervourKeptForAComingFollower;
+		return Out;
+	};
+
+	const FMade Full = Release(99.0f, 0.0f);
+	const FMade Room = Release(40.0f, 300.0f);
+	if (!TestTrue(TEXT("set-up: neither thrall fits before the release"), Full.bSetUp && Room.bSetUp))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the guard is released"), Full.Released, 1);
+	TestEqual(TEXT("A HUSK THAT WOULD TAKE THE THRALL'S ROOM DOES NOT RISE"), Full.Husks, 0);
+	TestTrue(TEXT("so the thrall fits"), Full.bFits);
+	TestEqual(TEXT("and the 20 Fervour in hand is still there"), Full.Fervour, 20.0f, 0.01f);
+	TestEqual(TEXT("and nothing is kept once the release is over"), Full.KeptAfter, 0.0f);
+	TestEqual(TEXT("CONTROL: with room for both, the husk rises"), Room.Husks, 1);
+	TestTrue(TEXT("CONTROL: and the thrall fits beside it"), Room.bFits);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditHeldForTheTakeTest,
+	"Cataclysm.NecromancerTreeEdit.ACreatureBeingTakenIsNotKilledByTheMinionsReleasedForIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A guard holding all 150 is released for a creature standing beside it with 10 health left, far less than the blast
+ * deals. It lives, is no longer held once the release is over, and is taken. CONTROL: a neighbour with as little health,
+ * which nobody is taking, dies to the same blast.
+ */
+bool FCataclysmTreeEditHeldForTheTakeTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FNecromancer Holder(World, FVector::ZeroVector);
+	Holder.Hold({{UCataclysmDetonation::DetonatesWhenReleasedStat, Flat(1.0f)}});
+	ACataclysmMinion* Guard = Raise(Holder, TEXT("BarrowGuard"), FVector(10 * M, 0, 0), 5.0f, 150.0f, 1.0f);
+	FFoe Wanted(World, FVector(12 * M, 0, 0));
+	FFoe Neighbour(World, FVector(10 * M, 2 * M, 0));
+	for (const FFoe* Weak : {&Wanted, &Neighbour})
+	{
+		Weak->System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10.0f);
+	}
+	if (!TestNotNull(TEXT("set-up: a guard"), Guard)
+		|| !TestTrue(TEXT("set-up: its burst would kill either"), ThreeOfItsOwnBlows(Guard) > 10.0f))
+	{
+		return false;
+	}
+
+	const int32 Released = UCataclysmCommand::ReleaseOldestForAThrall(Holder.Actor, 30.0f, Wanted.Actor);
+	TestEqual(TEXT("the guard is released"), Released, 1);
+	TestFalse(TEXT("THE CREATURE BEING TAKEN LIVES"), UCataclysmSkillEffects::IsDead(Wanted.Actor));
+	TestFalse(TEXT("and is held no longer"), Wanted.Actor->bHeldAliveForATake);
+	TestTrue(TEXT("CONTROL: its neighbour died to the same blast"), UCataclysmSkillEffects::IsDead(Neighbour.Actor));
+	TestTrue(TEXT("and it can be taken"), UCataclysmCommand::Subjugate(Holder.Actor, Wanted.Actor));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditOneAbominationTest,
+	"Cataclysm.NecromancerTreeEdit.TheKillsOfTheReleasedMinionsRaiseNoSecondAbomination",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A floor that started with two creatures; the first's death is half of them, so the Abomination rises and releases a
+ * guard holding 100. The guard's blast kills the second creature, whose death is told to the same tally while the first
+ * Abomination is still rising: one Abomination stands, holding 100, and it counts both deaths. CONTROL: before the first
+ * death none stands.
+ */
+bool FCataclysmTreeEditOneAbominationTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestNotNull(TEXT("set-up: the world's combat events"), Events))
+	{
+		return false;
+	}
+
+	FNecromancer Holder(World, FVector::ZeroVector);
+	Holder.Hold({{UCataclysmDetonation::DetonatesWhenReleasedStat, Flat(1.0f)},
+				 {UCataclysmBoneGiants::AbominationRisesStat, Flat(1.0f)}});
+	ACataclysmMinion* Guard = Raise(Holder, TEXT("BarrowGuard"), FVector(10 * M, 0, 0), 5.0f, 100.0f, 1.0f);
+	FFoe First(World, FVector(0, 30 * M, 0));
+	FFoe Second(World, FVector(12 * M, 0, 0));
+	Second.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10.0f);
+	UCataclysmBoneGiants::NoteStartedWith(First.Actor);
+	UCataclysmBoneGiants::NoteStartedWith(Second.Actor);
+	if (!TestNotNull(TEXT("set-up: a guard"), Guard)
+		|| !TestEqual(TEXT("set-up: one of the two must die"), UCataclysmBoneGiants::KillsNeededFor(Holder.Actor), 1)
+		|| !TestNull(TEXT("CONTROL: no Abomination yet"), UCataclysmBoneGiants::AbominationOf(Holder.Actor)))
+	{
+		return false;
+	}
+
+	// AS THE PLAYER'S CHARACTER TELLS IT: every death the world announces is told to the tally.
+	const FDelegateHandle Heard = Events->OnDeath.AddLambda([&Holder](const FCataclysmDeathNotice& Notice)
+	{
+		UCataclysmBoneGiants::NoteDeath(Holder.Actor, Notice);
+	});
+	TellTheTally(Holder, First);
+	Events->OnDeath.Remove(Heard);
+
+	const ACataclysmMinion* Abomination = UCataclysmBoneGiants::AbominationOf(Holder.Actor);
+	TestNotNull(TEXT("the Abomination stands"), Abomination);
+	TestTrue(TEXT("set-up: the guard's blast killed the second creature"), UCataclysmSkillEffects::IsDead(Second.Actor));
+	TestEqual(TEXT("and both deaths are counted"), UCataclysmBoneGiants::KilledOfStartBy(Holder.Actor), 2);
+	TestEqual(TEXT("ONE ABOMINATION STANDS and nothing else"),
+			  UCataclysmCommand::ThingsCommandedBy(Holder.Actor).Num(), 1);
+	TestEqual(TEXT("holding 100 Fervour"), UCataclysmCommand::ReservedFervourOf(Holder.Actor),
+			  UCataclysmBoneGiants::AbominationReserve, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditGoesOffOnceTest,
+	"Cataclysm.NecromancerTreeEdit.AMinionWhoseBlastRaisesTheAbominationGoesOffOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A guard holding 100 of 150 is detonated, and its blast kills the creature whose death raises the Abomination, which
+ * needs the guard's room: the guard is released from inside its own blast. It goes off once: a strong enemy beside it
+ * loses one burst. CONTROL: with no Abomination to raise, the same enemy loses the same.
+ */
+bool FCataclysmTreeEditGoesOffOnceTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestNotNull(TEXT("set-up: the world's combat events"), Events))
+	{
+		return false;
+	}
+
+	struct FWentOff
+	{
+		bool bSetUp = false;
+		bool bKilled = false;
+		bool bRose = false;
+		float Lost = -1.0f;
+		float OwnBurst = -1.0f;
+	};
+	const auto GoOff = [World, Events](bool bRises, float AcrossMetres) -> FWentOff
+	{
+		FWentOff Out;
+		const FVector At(0.0f, AcrossMetres * M, 0.0f);
+		FNecromancer Holder(World, At);
+		FRows Rows{{UCataclysmDetonation::DetonatesWhenReleasedStat, Flat(1.0f)}};
+		if (bRises)
+		{
+			Rows.Add({UCataclysmBoneGiants::AbominationRisesStat, Flat(1.0f)});
+		}
+		Holder.Hold(Rows);
+		ACataclysmMinion* Guard = Raise(Holder, TEXT("BarrowGuard"), At + FVector(10 * M, 0, 0), 5.0f, 100.0f, 1.0f);
+		FFoe Weak(World, At + FVector(12 * M, 0, 0));
+		FFoe Strong(World, At + FVector(10 * M, 2 * M, 0));
+		Weak.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10.0f);
+		if (!Guard)
+		{
+			return Out;
+		}
+		UCataclysmBoneGiants::NoteStartedWith(Weak.Actor);
+		Out.bSetUp = !UCataclysmBoneGiants::AbominationOf(Holder.Actor);
+		Out.OwnBurst = ThreeOfItsOwnBlows(Guard);
+
+		const FDelegateHandle Heard = Events->OnDeath.AddLambda([&Holder](const FCataclysmDeathNotice& Notice)
+		{
+			UCataclysmBoneGiants::NoteDeath(Holder.Actor, Notice);
+		});
+		UCataclysmDetonation::Detonate(Guard, /*SetOffBy=*/nullptr);
+		Events->OnDeath.Remove(Heard);
+
+		Out.bKilled = UCataclysmSkillEffects::IsDead(Weak.Actor);
+		Out.bRose = UCataclysmBoneGiants::AbominationOf(Holder.Actor) != nullptr;
+		Out.Lost = Strong.Lost();
+		return Out;
+	};
+
+	// THE CONTROL FIRST: the floor's starting count grows by one creature in each scene, and one kill of one or of two
+	// is what the Abomination needs in either.
+	const FWentOff Alone = GoOff(false, 0.0f);
+	const FWentOff Rises = GoOff(true, 300.0f);
+	if (!TestTrue(TEXT("set-up: both scenes"), Alone.bSetUp && Rises.bSetUp && Rises.OwnBurst > 0.0f)
+		|| !TestTrue(TEXT("set-up: the blast killed the weak creature in both"), Alone.bKilled && Rises.bKilled))
+	{
+		return false;
+	}
+	TestTrue(TEXT("its kill raised the Abomination"), Rises.bRose);
+	TestEqual(TEXT("AND THE GUARD WENT OFF ONCE"), Rises.Lost, Rises.OwnBurst, Rises.OwnBurst * 0.01f);
+	TestFalse(TEXT("CONTROL: none rises without the vow"), Alone.bRose);
+	TestEqual(TEXT("CONTROL: and the enemy loses the same burst"), Alone.Lost, Alone.OwnBurst, Alone.OwnBurst * 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditUnraisedDetonationTest,
+	"Cataclysm.NecromancerTreeEdit.EveryNodeOnADetonationCountsForAMinionNoSummonSkillRaised",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A husk no summon skill raised is detonated with 50% increased detonation damage, 100% increased detonation area,
+ * Lingering Rot's 10% for 4 seconds and Mass Grave's 40% within 3 m. Its 4 m burst is three times its own hit, raised by
+ * half, and strikes an enemy 6 m away; the second husk, 2.5 m off, goes for 40% of that and strikes an enemy only it
+ * reaches; and the first leaves ground dealing a tenth of what it dealt. CONTROLS: with none of the rows the enemy 6 m
+ * away is not struck, the near one loses three of the husk's hits, the second husk stands and no ground is left; and
+ * Ripened's explosion, which is no detonation, takes none of them.
+ */
+bool FCataclysmTreeEditUnraisedDetonationTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	struct FWentOff
+	{
+		bool bSetUp = false;
+		bool bSecondStands = false;
+		float NearLost = -1.0f;
+		float SixMetresLost = -1.0f;
+		float SecondsOwnLost = -1.0f;
+		float OwnBurst = -1.0f;
+		TArray<float> Rot;
+	};
+	const auto GoOff = [World](bool bHeld, bool bRipens, float AcrossMetres) -> FWentOff
+	{
+		FWentOff Out;
+		const FVector At(0.0f, AcrossMetres * M, 0.0f);
+		FNecromancer Holder(World, At);
+		FRows Rows;
+		if (bHeld)
+		{
+			Rows = {{UCataclysmDetonation::DetonationDamageStat, Increased(50.0f)},
+					{UCataclysmDetonation::DetonationAreaStat, Increased(100.0f)},
+					{UCataclysmDetonation::RotSecondsStat, Flat(4.0f)},
+					{UCataclysmDetonation::RotPercentStat, Flat(10.0f)},
+					{UCataclysmDetonation::SpreadPercentStat, Flat(40.0f)},
+					{UCataclysmDetonation::SpreadRadiusMetresStat, Flat(3.0f)}};
+		}
+		if (bRipens)
+		{
+			Rows.Add({UCataclysmDetonation::ExplodesAtLifespanEndChanceStat, Flat(100.0f)});
+		}
+		Holder.Hold(Rows);
+		// THE FIRST AT 20 M, THE SECOND 2.5 M PAST IT. Doubled, each burst reaches 8 m: the near enemy is 2 m from the
+		// first, on the side away from the second, and in both, which are no group when nothing makes room; the enemy at
+		// 11 m past the first is 8.5 m from the second, whose 8 m and both bodies reach it, and out of the first's.
+		ACataclysmMinion* First = Raise(Holder, TEXT("Husk"), At + FVector(20 * M, 0, 0), 4.0f);
+		ACataclysmMinion* Second = Raise(Holder, TEXT("Husk"), At + FVector(20 * M, 2.5f * M, 0), 4.0f);
+		FFoe SixMetres(World, At + FVector(20 * M, -6 * M, 0));
+		FFoe SecondsOwn(World, At + FVector(20 * M, 10.0f * M, 0));
+		if (!First || !Second)
+		{
+			return Out;
+		}
+		Out.bSetUp = !First->SummonedBy.IsValid();
+		Out.OwnBurst = ThreeOfItsOwnBlows(First);
+		if (bRipens)
+		{
+			UCataclysmDetonation::RipenAtLifespanEnd(First);
+		}
+		else
+		{
+			UCataclysmDetonation::Detonate(First, /*SetOffBy=*/nullptr);
+		}
+		Out.bSecondStands = Stands(Second);
+		Out.SixMetresLost = SixMetres.Lost();
+		Out.SecondsOwnLost = SecondsOwn.Lost();
+		for (TActorIterator<ACataclysmGroundZone> Zone(World); Zone; ++Zone)
+		{
+			if (IsValid(*Zone) && Zone->GetOwner() == Holder.Actor)
+			{
+				Out.Rot.Add(Zone->DamagePerTick);
+			}
+		}
+		return Out;
+	};
+
+	// WHAT ONE BURST DEALS WITH NO ROW, on an enemy 2 m from a husk alone.
+	float PlainLost = -1.0f;
+	{
+		FNecromancer Holder(World, FVector(0, 1200 * M, 0));
+		ACataclysmMinion* Alone = Raise(Holder, TEXT("Husk"), FVector(20 * M, 1200 * M, 0), 4.0f);
+		FFoe Near(World, FVector(22 * M, 1200 * M, 0));
+		if (!TestNotNull(TEXT("set-up: a husk alone"), Alone))
+		{
+			return false;
+		}
+		const float OwnBurst = ThreeOfItsOwnBlows(Alone);
+		UCataclysmDetonation::Detonate(Alone, /*SetOffBy=*/nullptr);
+		PlainLost = Near.Lost();
+		TestEqual(TEXT("CONTROL: with no row it deals three times its own hit"), PlainLost, OwnBurst, OwnBurst * 0.01f);
+	}
+
+	const FWentOff Held = GoOff(true, false, 0.0f);
+	const FWentOff None = GoOff(false, false, 400.0f);
+	const FWentOff Ripened = GoOff(true, true, 800.0f);
+	if (!TestTrue(TEXT("set-up: each scene"), Held.bSetUp && None.bSetUp && Ripened.bSetUp && PlainLost > 0.0f))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("A HUSK NO SKILL RAISED: plain %.1f, 6 m away %.1f, the second's own %.1f, %d patches"),
+							PlainLost, Held.SixMetresLost, Held.SecondsOwnLost, Held.Rot.Num()));
+	TestEqual(TEXT("THE ROWS ON A DETONATION REACH IT: an enemy 6 m away loses half as much again"), Held.SixMetresLost,
+			  PlainLost * 1.5f, PlainLost * 0.02f);
+	TestFalse(TEXT("MASS GRAVE SETS OFF THE SECOND HUSK"), Held.bSecondStands);
+	TestEqual(TEXT("AT 40% AND NOT 100%: the enemy only it reaches"), Held.SecondsOwnLost, PlainLost * 1.5f * 0.4f,
+			  PlainLost * 0.02f);
+	TestTrue(TEXT("LINGERING ROT DEALS A TENTH OF A DETONATION'S FIGURE EACH SECOND"),
+			 Held.Rot.ContainsByPredicate([&](float Tick)
+			 {
+				 return FMath::IsNearlyEqual(Tick, PlainLost * 0.15f, PlainLost * 0.005f)
+					 || FMath::IsNearlyEqual(Tick, PlainLost * 0.06f, PlainLost * 0.005f);
+			 }));
+	TestEqual(TEXT("CONTROL: with no row an enemy 6 m away is not struck"), None.SixMetresLost, 0.0f, 0.001f);
+	TestTrue(TEXT("CONTROL: the second husk stands"), None.bSecondStands);
+	TestEqual(TEXT("CONTROL: and no ground is left"), None.Rot.Num(), 0);
+	TestEqual(TEXT("CONTROL: RIPENED'S EXPLOSION TAKES NONE OF THEM: 6 m away nothing is lost"), Ripened.SixMetresLost,
+			  0.0f, 0.001f);
+	TestTrue(TEXT("CONTROL: nor sets off the second"), Ripened.bSecondStands);
+	TestEqual(TEXT("CONTROL: nor leaves ground"), Ripened.Rot.Num(), 0);
+	return true;
+}
+
+#endif // WITH_AUTOMATION_TESTS
