@@ -14,7 +14,9 @@ WHAT IS CHECKED, by reading the C++ with comments removed, so a comment naming t
      neither the trigger nor the player's skill acts;
   3. the skill screen and `Cataclysm.AssignSkill` call the player's acts, `ChooseSkill` and `ForgetSkillChoice`, and
      not `AssignSkill` or `ClearSkillChoice`;
-  4. the trigger is 15, writes the character record, and is neither synchronous nor exempt from the once-a-frame rule.
+  4. the trigger is 15, writes the character record, and is neither synchronous nor exempt from the once-a-frame rule;
+  5. a respec paid for in days passes the days, gives the points back and then saves both by one trigger, which is exempt
+     from that rule (2026-12-21).
 
 WHAT IS NOT. That the write reaches the slot and reads back: the `Cataclysm.BuildSave.` automation tests check that,
 each with the run record written earlier in the same frame.
@@ -35,6 +37,7 @@ from test_the_play_loop_is_logged_at_each_step import function_body, read_code, 
 
 SOURCE = ROOT / "game" / "Source" / "Cataclysm"
 STATE = SOURCE / "Player" / "CataclysmPlayerState.cpp"
+RESPEC = SOURCE / "Player" / "CataclysmBuildRespec.cpp"
 TRIGGERS_H = SOURCE / "Save" / "CataclysmSaveTriggers.h"
 TRIGGERS_CPP = SOURCE / "Save" / "CataclysmSaveTriggers.cpp"
 APPLY = SOURCE / "Save" / "CataclysmSaveApply.cpp"
@@ -48,9 +51,9 @@ TRIGGER = "CharacterBuildChanged"
 ACTS = [
     ("bool ACataclysmPlayerState::SpendPassivePoint(", "UCataclysmPassiveTree::Spend("),
     ("bool ACataclysmPlayerState::ChoosePassiveOption(", "PassiveAllocation = Attempt;"),
-    ("void ACataclysmPlayerState::ResetPassivePoints()", "PassiveAllocation.Clear();"),
+    ("bool ACataclysmPlayerState::ResetPassivePoints(", "GiveBackPassivePoints();"),
     ("bool ACataclysmPlayerState::SpendAttributePoints(", "SpentAttributePoints = Wanted;"),
-    ("void ACataclysmPlayerState::ResetAttributePoints()", "SpentAttributePoints = FCataclysmAttributePoints();"),
+    ("void ACataclysmPlayerState::ResetAttributePoints()", "GiveBackAttributePoints();"),
     ("bool ACataclysmPlayerState::ChooseSkill(", "AssignSkill(Slot, SkillRow, OutReason)"),
     ("bool ACataclysmPlayerState::ForgetSkillChoice(", "ClearSkillChoice(Slot)"),
 ]
@@ -66,6 +69,10 @@ RESTORES = [
     # defaults remembered after every fill. Neither is the player's act.
     "void ACataclysmPlayerState::RestoreSkillChoices(",
     "void ACataclysmPlayerState::RememberDefaults(",
+    # THE HALF A FREE RESET AND THE RESPEC FOR DAYS SHARE, 2026-12-21. The respec saves the points with the days it cost,
+    # by `BuildRespecced`, so these must not save the points on their own.
+    "int32 ACataclysmPlayerState::GiveBackPassivePoints()",
+    "int32 ACataclysmPlayerState::GiveBackAttributePoints()",
 ]
 
 
@@ -87,6 +94,24 @@ def test_putting_a_build_back_saves_nothing(signature: str) -> None:
     assert TRIGGER not in body and "NoteTriggerIn" not in body, (
         f"{signature} raises a save. A load puts the saved build back through it, and writing back what was just read "
         "is a write for nothing; the player's acts raise CharacterBuildChanged instead.")
+
+
+def test_the_respec_for_days_saves_the_days_and_the_points_together() -> None:
+    """2026-12-21. One trigger after both, which writes the run record whatever else wrote it that frame, and the days
+    before the points: giving passive points back can put a weapon in the bag, which writes both records at once."""
+    body = function_body(read_code(RESPEC), "bool FCataclysmBuildRespec::Respec(")
+    raise_ = "UCataclysmSaveWriter::NoteTriggerIn(State->GetWorld(), ECataclysmSaveTrigger::BuildRespecced);"
+    steps = ("Run->AdvanceDays(Days)", "State->GiveBackPassivePoints() : State->GiveBackAttributePoints()", raise_)
+    at = [body.find(step) for step in steps]
+    assert -1 not in at, f"the respec no longer does each of {steps}; found at {at}"
+    assert at == sorted(at), f"the respec must pass the days, give the points back and then save; found at {at}"
+    assert body.count("NoteTriggerIn(") == 1, "the respec must save once, after both"
+    triggers = read_code(TRIGGERS_CPP)
+    for function in ("bool UCataclysmSaveTriggers::WritesTheCharacterRecord(",
+                     "bool UCataclysmSaveTriggers::WritesEvenIfTheRunWasWrittenThisFrame("):
+        assert "ECataclysmSaveTrigger::BuildRespecced" in function_body(triggers, function), (
+            f"{function.split('::')[1].split('(')[0]} does not name BuildRespecced, so a respec could keep the points "
+            "without the days, or the days without the points.")
 
 
 def test_the_save_apply_uses_the_load_functions_and_raises_nothing() -> None:

@@ -419,6 +419,11 @@ bool ACataclysmPlayerState::SpendAttributePoints(const FString& Attribute,
 
 	SpentAttributePoints = Wanted;
 
+	// AND THE CHARACTER FEELS IT NOW, as a passive point is felt (`SpendPassivePoint`). 2026-12-21. Until then only
+	// `Cataclysm.SpendAttributePoint` worked the stat line out again, so a point spent on the character sheet changed no
+	// stat until a passive point, a level or a change of gear did it.
+	RefreshCharacterStats();
+
 	// AND THE CHARACTER RECORD IS WRITTEN, which holds the points. Issue #2763: until this a point spent waited for
 	// the next item, death or trip to reach the disk, and stopping play first lost it.
 	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::AttributePointLine(Count, Attribute,
@@ -427,10 +432,19 @@ bool ACataclysmPlayerState::SpendAttributePoints(const FString& Attribute,
 	return true;
 }
 
-void ACataclysmPlayerState::ResetAttributePoints()
+int32 ACataclysmPlayerState::GiveBackAttributePoints()
 {
 	const int32 PointsBack = SpentAttributePoints.Total();
 	SpentAttributePoints = FCataclysmAttributePoints();
+
+	// AND WHAT THEY GAVE GOES WITH THEM, for `SpendAttributePoints`' reason.
+	RefreshCharacterStats();
+	return PointsBack;
+}
+
+void ACataclysmPlayerState::ResetAttributePoints()
+{
+	const int32 PointsBack = GiveBackAttributePoints();
 
 	// AND THE CHARACTER RECORD IS WRITTEN, for `SpendAttributePoints`' reason. Issue #2763.
 	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::AttributeResetLine(PointsBack, AttributePointsUnspent()));
@@ -704,7 +718,15 @@ bool ACataclysmPlayerState::ChoosePassiveOption(FName Node, int32 Option,
 	return true;
 }
 
-void ACataclysmPlayerState::ResetPassivePoints()
+FString ACataclysmPlayerState::RefusalForGivingBackPassivePoints() const
+{
+	const ACataclysmPlayerCharacter* Character = Cast<ACataclysmPlayerCharacter>(GetPawn());
+	return Character ? UCataclysmWearing::RefusalForGivingUpBothHandsFull(Character->GetInventory(),
+																		  Character->GetEquipment())
+					 : FString();
+}
+
+int32 ACataclysmPlayerState::GiveBackPassivePoints()
 {
 	// THE CAPSTONE CHOICES GO WITH THE POINTS. Each capstone's own description
 	// ends "The choice is permanent", and a respec that returned the points
@@ -722,10 +744,22 @@ void ACataclysmPlayerState::ResetPassivePoints()
 	// clamps current health down to it, which `UCataclysmVitalAttributeSet`
 	// already does for any other way of losing it.
 	RefreshCharacterStats();
+	return PointsBack;
+}
+
+bool ACataclysmPlayerState::ResetPassivePoints(FString& OutReason)
+{
+	OutReason = RefusalForGivingBackPassivePoints();
+	if (!OutReason.IsEmpty())
+	{
+		return false;
+	}
+	const int32 PointsBack = GiveBackPassivePoints();
 
 	// AND THE CHARACTER RECORD IS WRITTEN, for `SpendPassivePoint`'s reason. Issue #2763.
 	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::PassiveResetLine(PointsBack, PassivePointsUnspent()));
 	UCataclysmSaveWriter::NoteTriggerIn(GetWorld(), ECataclysmSaveTrigger::CharacterBuildChanged);
+	return true;
 }
 
 void ACataclysmPlayerState::SetPassiveAllocation(
@@ -781,7 +815,8 @@ void ACataclysmPlayerState::RefreshCharacterStats() const
 	// Issue #1515. Every change to the allocation arrives here, a respec among
 	// them, and the stat line just refreshed is what says whether the option is
 	// still held. It goes to the bag, or on the floor in front of the character
-	// when the bag is full; the respec is never refused. Ruled 2026-09-24.
+	// when the bag is full. A respec is refused before that, since 2026-12-21
+	// (`RefusalForGivingBackPassivePoints`).
 	UCataclysmWearing::ReturnSecondTwoHandedWeapon(
 		Character->GetInventory(), Character->GetEquipment(), Character->GetWorld(),
 		UCataclysmDropSpawner::DropSpotInFrontOf(*Character));

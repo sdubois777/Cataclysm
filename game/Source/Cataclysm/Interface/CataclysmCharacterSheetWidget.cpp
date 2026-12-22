@@ -3,6 +3,7 @@
 #include "Interface/CataclysmCharacterSheetWidget.h"
 
 #include "AbilitySystemComponent.h"
+#include "Components/Button.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
 #include "Interface/CataclysmChoiceButton.h"
@@ -33,6 +34,17 @@ void UCataclysmCharacterSheetWidget::NativeConstruct()
 	if (TitleLabel)
 	{
 		TitleLabel->SetText(Title);
+	}
+
+	if (RespecButton)
+	{
+		RespecButton->OnClicked.AddUniqueDynamic(this, &UCataclysmCharacterSheetWidget::HandleRespecClicked);
+	}
+	// A RESPEC BEING ASKED ABOUT WHEN THE SHEET WAS CLOSED IS NOT STILL ASKED when it opens: this runs at every opening.
+	if (RespecPresses.IsAwaitingTheSecondPress())
+	{
+		RespecPresses.Cancel();
+		LastRefusal.Reset();
 	}
 
 	Refresh();
@@ -71,6 +83,11 @@ void UCataclysmCharacterSheetWidget::SetAbilitySystemForTests(
 	AbilitySystemForTests = ASC;
 }
 
+void UCataclysmCharacterSheetWidget::SetPlayerStateForTests(ACataclysmPlayerState* InState)
+{
+	PlayerStateForTests = InState;
+}
+
 void UCataclysmCharacterSheetWidget::SetDifficultyTierForTests(int32 Tier)
 {
 	DifficultyTierForTests = Tier;
@@ -92,7 +109,9 @@ int32 UCataclysmCharacterSheetWidget::ShownDifficultyTier() const
 
 ACataclysmPlayerState* UCataclysmCharacterSheetWidget::Points() const
 {
-	return GetOwningPlayerState<ACataclysmPlayerState>();
+	// THE OWNING PLAYER'S FIRST, ALWAYS, as `ShownAbilitySystem` has it.
+	ACataclysmPlayerState* Own = GetOwningPlayerState<ACataclysmPlayerState>();
+	return Own != nullptr ? Own : PlayerStateForTests.Get();
 }
 
 // ---------------------------------------------------------------------------
@@ -233,6 +252,16 @@ void UCataclysmCharacterSheetWidget::WriteStatus()
 			UCataclysmCharacterSheetLayout::UnspentPointsText(Unspent)));
 	}
 
+	if (RefusalLabel)
+	{
+		RefusalLabel->SetText(FText::FromString(LastRefusal));
+	}
+
+	if (RespecLabel)
+	{
+		RespecLabel->SetText(RespecText());
+	}
+
 	const TArray<FString> Names = FCataclysmAttributePoints::Names();
 
 	for (int32 Index = 0; Index < AttributeButtons.Num(); ++Index)
@@ -267,40 +296,31 @@ void UCataclysmCharacterSheetWidget::WriteStatus()
 void UCataclysmCharacterSheetWidget::HandleAttributeClicked(FName Value)
 {
 	const FString Attribute = AttributeForButton(Value);
-	if (Attribute.IsEmpty())
+	if (!Attribute.IsEmpty())
 	{
-		return;
+		SpendInto(Attribute);
 	}
+}
 
-	ACataclysmPlayerState* State = Points();
-	if (State == nullptr)
-	{
-		if (RefusalLabel)
-		{
-			RefusalLabel->SetText(NSLOCTEXT(
-				"Cataclysm", "SheetNoCharacter",
-				"There is no character to spend a point on."));
-		}
-		return;
-	}
+bool UCataclysmCharacterSheetWidget::SpendInto(const FString& Attribute)
+{
+	// ANY OTHER PRESS CANCELS A RESPEC BEING ASKED ABOUT.
+	RespecPresses.Cancel();
+	LastRefusal.Reset();
 
 	// THE PLAYER STATE REFUSES AND SAYS WHY, and this screen shows that reason
 	// rather than inventing one. `SpendAttributePoints` is refused rather than
 	// clamped on purpose, so the two possible refusals -- an unknown attribute
 	// and not enough points -- read differently.
-	FString Reason;
-	if (!State->SpendAttributePoints(Attribute, 1, Reason))
+	ACataclysmPlayerState* State = Points();
+	bool bSpent = false;
+	if (State == nullptr)
 	{
-		if (RefusalLabel)
-		{
-			RefusalLabel->SetText(FText::FromString(Reason));
-		}
-		return;
+		LastRefusal = TEXT("There is no character to spend a point on.");
 	}
-
-	if (RefusalLabel)
+	else
 	{
-		RefusalLabel->SetText(FText::GetEmpty());
+		bSpent = State->SpendAttributePoints(Attribute, 1, LastRefusal);
 	}
 
 	// THE WHOLE SHEET AND NOT ONLY THE BUTTON. An attribute point moves the
@@ -308,6 +328,19 @@ void UCataclysmCharacterSheetWidget::HandleAttributeClicked(FName Value)
 	// screen that showed the new point count beside the old health total would
 	// be worse than one that showed neither.
 	Refresh();
+	return bSpent;
+}
+
+void UCataclysmCharacterSheetWidget::HandleRespecClicked()
+{
+	PressRespec();
+}
+
+bool UCataclysmCharacterSheetWidget::PressRespec()
+{
+	const bool bRespecced = RespecPresses.Press(Points(), LastRefusal);
+	Refresh();
+	return bRespecced;
 }
 
 FString UCataclysmCharacterSheetWidget::AttributeForButton(FName Value) const
@@ -345,9 +378,4 @@ FString UCataclysmCharacterSheetWidget::StatusText() const
 FString UCataclysmCharacterSheetWidget::PointsText() const
 {
 	return PointsLabel ? PointsLabel->GetText().ToString() : FString();
-}
-
-FString UCataclysmCharacterSheetWidget::RefusalText() const
-{
-	return RefusalLabel ? RefusalLabel->GetText().ToString() : FString();
 }
