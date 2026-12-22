@@ -1705,6 +1705,20 @@ public:
 									 float* HealthShareKept = nullptr, float* ShieldShareKept = nullptr);
 
 	/**
+	 * The attack damage of an Imp a creature calls on this floor, as `ApplyDesignedStats` builds an Imp's: the floor's
+	 * enemy score for the Imp's archetype row at its own rung (`UCataclysmEnemyStrength::StartingFiguresFor`), and the
+	 * fixed `ImpAttackDamage` when a table is missing. Before the rung's scale, which the creature applies itself.
+	 * Issue #3040. The rung is not rolled and no modifiers are drawn: this gives the damage alone.
+	 */
+	virtual float CalledImpAttackDamage(const ACataclysmEnemyCharacter& Imp) const override;
+
+	/**
+	 * The health of an Imp a creature calls on this floor, from the same figures as `CalledImpAttackDamage`, and the
+	 * fixed `ImpHealth` when a table is missing. Issue #3040; the owner, 2026-12-02: "Scale their health too."
+	 */
+	virtual float CalledImpHealth(const ACataclysmEnemyCharacter& Imp) const override;
+
+	/**
 	 * Makes one creature belong to the Cataclysm that sent the dungeon being walked: its `DamageType` becomes
 	 * `FCataclysmDungeonFloorRules::CreatureDamageTypeFor(DungeonCataclysm)`, so its blows meet that Cataclysm's
 	 * resistance, a player's "damage against" that Cataclysm reads it, and a draw of its modifiers made after this pools
@@ -6727,6 +6741,14 @@ private:
 	 */
 	UPROPERTY(Transient)
 	TObjectPtr<class UExponentialHeightFogComponent> NecroticGroundFog;
+	/**
+	 * The actor that holds Necrotic Ground's fog, spawned for the floor and destroyed with it. THE GAME MODE CANNOT
+	 * HOLD THE FOG ITSELF: it is an `AInfo`, which is hidden in game, and a scene component whose owner is hidden is
+	 * never drawn (`USceneComponent::ShouldRender`), so the fog the game mode held from issue #3026 until 2026-12-09
+	 * worked and was never seen.
+	 */
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> NecroticGroundFogHolder;
 	float NecroticGroundSecondsToNextBurn = 0.0f;
 	float NecroticGroundHealingLessApplied = 0.0f;
 

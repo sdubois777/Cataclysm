@@ -5,6 +5,7 @@
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmShotModels.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -18,10 +19,14 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Character/CataclysmEnemyRarity.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmEnemyStrength.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayTagContainer.h"
+#include "Player/CataclysmGameMode.h"
 #include "UObject/SoftObjectPath.h"
 #include "Empire/CataclysmSeedMix.h"
 
@@ -551,6 +556,25 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 		FRandomStream Stream(CataclysmSeedMix::Mix(static_cast<int32>(GetUniqueID()), CallDrawSalt,
 			static_cast<int32>(World->GetTimeSeconds() * 1000.0f)));
 
+		// THE GAME MODE THAT DECIDES THE IMPS' ATTACK DAMAGE, issue #3040: the dungeon game mode found by walking the
+		// level first, as `ACataclysmEnemyCharacter::AttackTarget` finds it, because a world built for a test has no
+		// authority game mode; then the authority game mode, which is the sandbox's in play; then the class's own
+		// defaults when there is no game mode at all.
+		const ACataclysmGameMode* ModeForCalledImps = ACataclysmDungeonGameMode::InWorld(World);
+		if (!ModeForCalledImps)
+		{
+			ModeForCalledImps = World->GetAuthGameMode<ACataclysmGameMode>();
+		}
+		if (!ModeForCalledImps)
+		{
+			ModeForCalledImps = GetDefault<ACataclysmGameMode>();
+		}
+
+		// WHO COMMANDS THIS GATEKEEPER, when it has been taken: its Imps then follow the thrall rule (issue #3040, ruled
+		// by the coordinating session 2026-12-02), because they fight for the commander and scale as the thrall that
+		// called them does. The same commander the `SetOwner` branch below asks about.
+		const AActor* CallersCommander = UCataclysmCommand::CommanderOf(this);
+
 		for (int32 Index2 = 0; Index2 < Arriving; ++Index2)
 		{
 			// WITHIN `Range` OF THE CREATURE, AND OUTSIDE ITS OWN BODY. The
@@ -598,15 +622,40 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			// never reaches them. Common, so they draw no modifiers for it to decide.
 			Imp->DamageType = DamageType;
 
-			// A STARTING MAXIMUM, AS EVERY OTHER CREATURE PLAY SPAWNS HAS ONE: the maximum it arrived with, so its
-			// health in play does not change. Without it a rung change left its maximum where it was -- Volatile
-			// Evolution raised its rung without its rung's health -- and a rule that puts its health share back after
-			// a rung change put it on twice. Found by the sweep of every creature spawn that Famished Beasts' proof Pa
-			// started, 2026-09-30.
-			if (const UAbilitySystemComponent* Abilities = Imp->GetAbilitySystemComponent())
+			// ITS HEALTH AND ITS ATTACK DAMAGE, AS THE FLOOR BUILDS AN IMP'S. Issue #3040. Until it these Imps were given no
+			// attack damage, so it stayed at the attribute's starting 0 and `ApplyHit` deals nothing for a blow priced from
+			// 0; and their health was the vital attribute set's starting 100, handed back to `SetHealth` as the maximum
+			// they arrived with. The owner, 2026-12-02: "Scale their health too." So both figures are the ones the floor
+			// builds an Imp of this rung with (`ApplyDesignedStats`), or in the sandbox the sandbox's own Imp's; see
+			// `ACataclysmGameMode::CalledImpHealth`, `CalledImpAttackDamage` and `ModeForCalledImps` above.
+			//
+			// A TAKEN GATEKEEPER'S IMPS TAKE THE THRALL RULE'S FIGURES INSTEAD: what `UCataclysmCommand::Subjugate` gives
+			// a thrall, `UCataclysmEnemyStrength::ThrallFiguresFor` for the Imp's archetype row at its commander's level
+			// (`ACataclysmMinion::LevelOfSummonerFor`), the same three tables and the same level read. When a table is
+			// missing the function answers false and the floor's figures stand, as a thrall keeps its own figures then.
+			float CalledHealth = ModeForCalledImps->CalledImpHealth(*Imp);
+			float CalledAttackDamage = ModeForCalledImps->CalledImpAttackDamage(*Imp);
+			FCataclysmStartingFigures AsAThrallsImp;
+			if (CallersCommander
+				&& UCataclysmEnemyStrength::ThrallFiguresFor(
+					UCataclysmEnemyRarity::LoadEnemyRarityTable(), UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+					ACataclysmMinion::LoadTypeTable(), Imp->ArchetypeRow,
+					ACataclysmMinion::LevelOfSummonerFor(CallersCommander), AsAThrallsImp))
 			{
-				Imp->SetHealth(Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+				CalledHealth = AsAThrallsImp.Health;
+				CalledAttackDamage = AsAThrallsImp.AttackDamage;
 			}
+
+			// IN THE ORDER `ApplyDesignedStats` AND `Subjugate` SET THEM: health, then attack damage. Each setter stores
+			// its figure and recomputes, and `ApplyStartingAttributes` writes the maximum before the current value,
+			// because the vital set clamps health to the maximum.
+			//
+			// THROUGH `SetHealth`, SO IT IS A STARTING MAXIMUM, AS EVERY OTHER CREATURE PLAY SPAWNS HAS ONE. Without one a
+			// rung change left its maximum where it was -- Volatile Evolution raised its rung without its rung's health --
+			// and a rule that puts its health share back after a rung change put it on twice. Found by the sweep of every
+			// creature spawn that Famished Beasts' proof Pa started, 2026-09-30.
+			Imp->SetHealth(CalledHealth);
+			Imp->SetAttackDamage(CalledAttackDamage);
 
 			CalledImps.Add(Imp);
 		}

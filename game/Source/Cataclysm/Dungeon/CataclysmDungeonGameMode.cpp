@@ -2486,6 +2486,37 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 	}
 }
 
+float ACataclysmDungeonGameMode::CalledImpAttackDamage(const ACataclysmEnemyCharacter& Imp) const
+{
+	// THE FLOOR AND THE FIGURES `ApplyDesignedStats` BUILDS AN IMP WITH, at the rung the Imp already stands at. Issue
+	// #3040. Its fallback is the same too: the kind's fixed figure when a table is missing or has no row.
+	const FCataclysmScoredFloor Floor = UCataclysmEnemyScore::FloorFor(this, DifficultyTierIn(this));
+	FCataclysmStartingFigures Built;
+	if (UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+													 UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+													 Imp.ArchetypeRow, Floor, Imp.RarityStep, Built))
+	{
+		return Built.AttackDamage;
+	}
+	return ImpAttackDamage;
+}
+
+float ACataclysmDungeonGameMode::CalledImpHealth(const ACataclysmEnemyCharacter& Imp) const
+{
+	// THE SAME FLOOR AND FIGURES AS `CalledImpAttackDamage` ABOVE, and its health rather than its damage. Issue #3040;
+	// the owner, 2026-12-02: "Scale their health too." The kind's fixed figure when a table is missing or has no row,
+	// as `ApplyDesignedStats` falls back to.
+	const FCataclysmScoredFloor Floor = UCataclysmEnemyScore::FloorFor(this, DifficultyTierIn(this));
+	FCataclysmStartingFigures Built;
+	if (UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+													 UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+													 Imp.ArchetypeRow, Floor, Imp.RarityStep, Built))
+	{
+		return Built.Health;
+	}
+	return ImpHealth;
+}
+
 void ACataclysmDungeonGameMode::GiveTheDungeonsCataclysm(ACataclysmEnemyCharacter* Enemy) const
 {
 	// THE SENDER'S DAMAGE TYPE, OR NOTHING WRITTEN WHEN NOBODY SENT THE DUNGEON: the creature then keeps its class's
@@ -28264,9 +28295,23 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 	// THE FOG IS DRAWN ON THE FLOOR'S FIRST BEAT, ONCE: one height fog the floor owns, its base at the player's feet,
 	// in the row's colour. Issue #3026. The floor's reset destroys it (`ApplyFloorRulesToPlayer`), so a floor without
 	// the row has none. The figures that make it low and thick are the rule library's.
+	//
+	// HELD BY AN ACTOR SPAWNED FOR IT, NOT BY THE GAME MODE: the game mode is an `AInfo`, hidden in game, and a
+	// component whose owner is hidden is never drawn. Until 2026-12-09 the game mode held it, and the owner reported
+	// "it has definitely never been viewable in game".
 	if (!IsValid(NecroticGroundFog))
 	{
-		UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(this);
+		FActorSpawnParameters HolderSpawn;
+		HolderSpawn.Owner = this;
+		HolderSpawn.ObjectFlags |= RF_Transient;
+		HolderSpawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AActor* Holder = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, HolderSpawn);
+		NecroticGroundFogHolder = Holder;
+		UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(Holder);
+		if (Holder)
+		{
+			Holder->SetRootComponent(Fog);
+		}
 		const FVector Standing = Player->GetActorLocation();
 		Fog->SetWorldLocation(
 			FVector(Standing.X, Standing.Y, Standing.Z - Player->GetSimpleCollisionHalfHeight()));
@@ -28897,6 +28942,11 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		NecroticGroundFog->DestroyComponent();
 	}
 	NecroticGroundFog = nullptr;
+	if (IsValid(NecroticGroundFogHolder))
+	{
+		NecroticGroundFogHolder->Destroy();
+	}
+	NecroticGroundFogHolder = nullptr;
 
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 

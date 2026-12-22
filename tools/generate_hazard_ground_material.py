@@ -378,6 +378,9 @@ def build() -> None:
 
     set_and_check(material, "shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     set_and_check(material, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    # NOT FOGGED, for the reason `generate_telegraph_material.py` gives: Necrotic Ground's fog must not hide ground that
+    # can hurt the player. Issue #3251.
+    set_and_check(material, "use_translucency_vertex_fog", False)
 
     churn, shade = build_churn(material, pattern_texture)
     fade = build_fade(material)
