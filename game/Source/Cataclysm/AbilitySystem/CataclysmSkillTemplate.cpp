@@ -108,14 +108,7 @@ namespace CataclysmSkillTemplateHealth
 		{
 			return -1.0f;
 		}
-		const float Maximum = System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
-		if (Maximum <= 0.0f)
-		{
-			return -1.0f;
-		}
-		return FMath::Clamp(
-			System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) / Maximum * 100.0f,
-			0.0f, 100.0f);
+		return UCataclysmHealthDebt::HealthCountedPercent(System);
 	}
 }
 
@@ -3559,21 +3552,13 @@ float UCataclysmSkillTemplate::UnitsFromOneSource(const FString& Source, int32 C
 			return 0.0f;
 		}
 
-		using Vitals = UCataclysmVitalAttributeSet;
-		const float Maximum =
-			AbilitySystem->GetNumericAttribute(Vitals::GetMaxHealthAttribute());
-		if (Maximum <= 0.0f)
-		{
-			return 0.0f;
-		}
-
-		const float Current =
-			AbilitySystem->GetNumericAttribute(Vitals::GetHealthAttribute());
+		const float Counted = UCataclysmHealthDebt::HealthCountedPercent(AbilitySystem);
 
 		// PERCENTAGE POINTS MISSING, because the row is written per point:
 		// "1% increased damage for every 1% of your maximum health you are
 		// currently missing". A character at half health is 50 units, not 0.5.
-		return FMath::Clamp((Maximum - Current) / Maximum * 100.0f, 0.0f, 100.0f);
+		// Below nought is a character with no maximum health, which misses none.
+		return Counted < 0.0f ? 0.0f : 100.0f - Counted;
 	}
 
 	if (Source.Equals(TEXT("Meter"), ESearchCase::IgnoreCase))

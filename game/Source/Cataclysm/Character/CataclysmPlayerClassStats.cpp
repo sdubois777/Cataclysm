@@ -2409,6 +2409,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// "Chance rolls on your hits are made twice and the worse result kept"
 		// (D2-5), a flag read by CataclysmChanceRolls::WorseOfTwo. The same slice.
 		TEXT("hit_chance_rolls_twice_worse_kept"),
+		// THE OWNER'S MASOCHIST TREE EDIT OF 2026-12-21. Deficit's "Health you owe counts as missing for everything that
+		// asks how low your health is", a flag read by UCataclysmHealthDebt::HealthCounted.
+		TEXT("health_owed_counts_as_missing"),
 	};
 	return Stats;
 }

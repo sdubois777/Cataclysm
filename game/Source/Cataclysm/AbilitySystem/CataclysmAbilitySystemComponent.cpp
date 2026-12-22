@@ -38,6 +38,7 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmSiphon.h"
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmBerserkerStates.h"
 // For the cooldown tags and the self buffs a respawn tells apart. Issue #1535.
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -1412,7 +1413,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	if (const UCataclysmVitalAttributeSet* Vitals =
 			GetSet<UCataclysmVitalAttributeSet>())
 	{
-		State = FCataclysmStatConditions::FromHealth(Vitals->GetHealth(),
+		// THE HEALTH THE CHARACTER COUNTS AS HAVING, which leaves out what it owes under Deficit.
+		State = FCataclysmStatConditions::FromHealth(UCataclysmHealthDebt::HealthCounted(this),
 													 Vitals->GetMaxHealth());
 
 		// AND THE MAXIMUM ITSELF, WHICH `FromHealth` DOES NOT KEEP. Issue
@@ -2951,8 +2953,7 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 		{
 			State.TargetHealthPercent =
 				FCataclysmStatConditions::FromHealth(
-					Struck->GetNumericAttribute(
-						UCataclysmVitalAttributeSet::GetHealthAttribute()),
+					UCataclysmHealthDebt::HealthCounted(Struck),
 					Struck->GetNumericAttribute(
 						UCataclysmVitalAttributeSet::GetMaxHealthAttribute()))
 					.HealthPercent;
@@ -5971,6 +5972,12 @@ void UCataclysmAbilitySystemComponent::NoteWhatTheRowsAsk()
 	bSomeRowAsksEvasionBeforeRemoval = false;
 	bSomeRowAsksTrapKindsActive = false;
 	bSomeRowAsksEnergyShieldBeforeRemoval = false;
+
+	const FCataclysmStatInputs* Owed = StatInputs.Find(FName(UCataclysmHealthDebt::OwedCountsAsMissingStat));
+	bHealthOwedCountsAsMissing = Owed
+		&& UCataclysmStatPipeline::Evaluate(Owed->Base, Owed->Modifiers, FGameplayTagContainer(),
+											FCataclysmStatConditions()).Final > 0.0f;
+
 	for (const TPair<FName, FCataclysmStatInputs>& Line : StatInputs)
 	{
 		for (const FCataclysmStatModifier& Row : Line.Value.Modifiers)
@@ -8170,9 +8177,7 @@ namespace
 
 float UCataclysmAbilitySystemComponent::HealthPercentNow() const
 {
-	const UCataclysmVitalAttributeSet* Vitals = GetSet<UCataclysmVitalAttributeSet>();
-	const float Maximum = Vitals ? Vitals->GetMaxHealth() : 0.0f;
-	return Maximum > 0.0f ? Vitals->GetHealth() / Maximum * 100.0f : -1.0f;
+	return UCataclysmHealthDebt::HealthCountedPercent(this);
 }
 
 bool UCataclysmAbilitySystemComponent::EventThresholdCrossed(
@@ -12754,7 +12759,8 @@ bool UCataclysmAbilitySystemComponent::KillIfLeftBelow(AActor* By, float BelowPe
 	const float Health = GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
 	FCataclysmStatConditions State;
 	State.TargetHealthPercent = FCataclysmStatConditions::FromHealth(
-		Health, GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())).HealthPercent;
+		UCataclysmHealthDebt::HealthCounted(this),
+		GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())).HealthPercent;
 	if (Health <= 0.0f || !UCataclysmStatPipeline::ConditionHolds(
 			ECataclysmStatCondition::TargetHealthBelowPercent, BelowPercent, State))
 	{

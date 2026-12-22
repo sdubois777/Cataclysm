@@ -48,6 +48,8 @@
 #include "AbilitySystem/CataclysmCoffinNails.h"
 // For turning health lost to damage into Fervour. Issue #954.
 #include "AbilitySystem/CataclysmFervour.h"
+// For the health a character counts as having. Deficit, 2026-12-21.
+#include "AbilitySystem/CataclysmHealthDebt.h"
 // For the Bulwark's Fervour on a hit taken and on a block. Slice C of plan_death_and_war.md, 2026-11-24.
 #include "AbilitySystem/CataclysmWarFervour.h"
 // For the shield Warded Flesh gives a commander when one of its minions dies.
@@ -57,9 +59,6 @@
 // apart from its own. Issue #975.
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "AbilitySystem/CataclysmLeech.h"
-// For the debt cleared and the Fervour granted by dropping to low health.
-// Issue #1069.
-#include "AbilitySystem/CataclysmLowHealthRelief.h"
 // For how much a defender strikes back for, at whom, and what it leeches from
 // it. Issues #1047 and #1048.
 #include "AbilitySystem/CataclysmRetaliation.h"
@@ -784,12 +783,13 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Hit.bIgnoresEnergyShield || UCataclysmEnemyModifiers::IgnoresEnergyShield(CauserRows);
 
 				// AND DEATH'S GRAVE TOUCH, "Deal more damage to players with less than 50% health": half again, on a
-				// HIT and never a tick, judged on the health this character holds as the blow arrives. The same
+				// HIT and never a tick, judged on the health this character counts as holding as the blow arrives. The same
 				// "more" every bucket multiplies, so it is applied to the blow before the defences, as a stronger
 				// creature's figure would be. 2026-11-24.
 				if (!Hit.bIsDamageOverTime)
 				{
-					Hit.Damage *= UCataclysmEnemyModifiers::GraveTouchMultiplier(CauserRows, GetHealth(), GetMaxHealth());
+					Hit.Damage *= UCataclysmEnemyModifiers::GraveTouchMultiplier(
+						CauserRows, UCataclysmHealthDebt::HealthCounted(GetOwningAbilitySystemComponent()), GetMaxHealth());
 				}
 
 				// AND DEATH'S UNDYING WILL ON A WEARER THAT IS NOT A CREATURE AND HAS RISEN THROUGH IT: its blows deal
@@ -1984,7 +1984,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					const float SavedAbove = Guarded->StatForSkill(
 						FName(UGuarded::LethalHitSurvivedAboveHealthStat), FGameplayTagContainer(), 0.0f);
 					if (SavedAbove > 0.0f && GetMaxHealth() > 0.0f
-						&& GetHealth() / GetMaxHealth() * 100.0f > SavedAbove && EmptiesHealthLessTheDelayedShare())
+						&& UCataclysmHealthDebt::HealthCountedPercent(GetOwningAbilitySystemComponent()) > SavedAbove
+						&& EmptiesHealthLessTheDelayedShare())
 					{
 						bSavedFromALethalBlow = true;
 						Resolved.DealtToHealth = FMath::Max(0.0f, GetHealth() - 1.0f);
@@ -2109,7 +2110,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				if (!Guarded->IsDamageImmune() && !Guarded->IsImmuneToDamageType(Hit.DamageType)
 					&& GetHealth() > 1.0f
 					&& GetMaxHealth() > 0.0f && Resolved.DealtToHealth >= GetHealth()
-					&& Guarded->SavesLethalBlowByCrossing(GetHealth() / GetMaxHealth() * 100.0f)
+					&& Guarded->SavesLethalBlowByCrossing(
+						UCataclysmHealthDebt::HealthCountedPercent(GetOwningAbilitySystemComponent()))
 					&& EmptiesHealthLessTheDelayedShare())
 				{
 					bSavedFromALethalBlow = true;
@@ -3838,9 +3840,7 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 		{
 			const float AbovePercent =
 				Theirs->StatForSkill(FName(MinionCannotDieAboveHealthPercentStat), FGameplayTagContainer(), 0.0f);
-			const float TheirMaximum = Theirs->GetNumericAttribute(GetMaxHealthAttribute());
-			const float TheirHealth = Theirs->GetNumericAttribute(GetHealthAttribute());
-			if (AbovePercent > 0.0f && TheirMaximum > 0.0f && TheirHealth / TheirMaximum * 100.0f > AbovePercent)
+			if (AbovePercent > 0.0f && UCataclysmHealthDebt::HealthCountedPercent(Theirs) > AbovePercent)
 			{
 				const_cast<UAbilitySystemComponent*>(AbilitySystem)->SetNumericAttributeBase(GetHealthAttribute(), 1.0f);
 				return;
@@ -4057,31 +4057,10 @@ void UCataclysmVitalAttributeSet::NotifyHealthChanged() const
 	// `ACataclysmCharacterBase`, because what it guards needs the enemy phase
 	// machinery. This needs an ability system and nothing more, and refusing it
 	// for anything that is not a character would be a rule nobody chose.
-	UCataclysmDamageConversion::NoteHealthChanged(
-		AbilitySystem ? AbilitySystem->GetAvatarActor() : nullptr);
-
-	// AND HERE IS WHERE A SECOND THRESHOLD IS CROSSED. Issue #1069, Rock
-	// Bottom: "Dropping below 20% health clears all outstanding debt and grants
-	// 50 Fervour, no more than once every 30 seconds." A different line from the
-	// one above, with its own memory of where health was and its own cooldown,
-	// so a character holding both nodes gets each at its own moment.
 	//
-	// BESIDE THE CALL ABOVE AND NOT INSIDE IT. The two watch different lines for
-	// different nodes and neither reads what the other wrote; putting one inside
-	// the other would tie two options together for no reason a player could see.
-	//
-	// ITS RETURN VALUE IS DROPPED. Zero is the answer for every character in the
-	// game without that capstone option, and it is returned for tests.
-	UCataclysmLowHealthRelief::NoteHealthChanged(
-		AbilitySystem ? AbilitySystem->GetAvatarActor() : nullptr);
-
-	// AND THE WORN ROWS ON A FALL BELOW A SHARE OF MAXIMUM HEALTH, beside the two
-	// hard-coded crossers. Issue #1833 group D part 2.
-	if (UCataclysmAbilitySystemComponent* Crossing =
-			Cast<UCataclysmAbilitySystemComponent>(GetOwningAbilitySystemComponent()))
-	{
-		Crossing->NoteHealthForCrossing();
-	}
+	// EVERY RULE ON A HEALTH LINE IS TOLD BY ONE FUNCTION, since 2026-12-21, because what a character owes can carry it
+	// over a line as well (Deficit) and `UCataclysmClassResourceAttributeSet::PostAttributeChange` calls the same one.
+	UCataclysmHealthDebt::NoteHealthLevelMoved(GetOwningAbilitySystemComponent());
 
 	ACataclysmCharacterBase* Character = AbilitySystem
 		? Cast<ACataclysmCharacterBase>(AbilitySystem->GetAvatarActor())

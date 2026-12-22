@@ -41,6 +41,7 @@
 // For a skill gadget's blow, priced as the gadget's. Ruled 2026-10-16.
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmShadowImages.h"
 // A taunt is crowd control, as a silence is. Warlord's Will's six-piece, ruled 2026-10-18 (B).
@@ -4901,18 +4902,10 @@ bool UCataclysmSkillEffects::ApplyStagger(AActor* Instigator, AActor* Target,
 			return ApplyTagForDuration(Instigator, Target, StaggeredTag(), Seconds);
 		}
 
-		const float MaxHealth = Struck->GetNumericAttribute(
-			UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
-		const float Health = Struck->GetNumericAttribute(
-			UCataclysmVitalAttributeSet::GetHealthAttribute());
-		if (MaxHealth > 0.0f)
+		// Below nought for a target with no maximum health, which no ceiling refuses.
+		if (UCataclysmHealthDebt::HealthCountedPercent(Struck) > 100.0f - Reduction)
 		{
-			const float Percent =
-				FMath::Clamp(Health / MaxHealth * 100.0f, 0.0f, 100.0f);
-			if (Percent > 100.0f - Reduction)
-			{
-				return false;
-			}
+			return false;
 		}
 	}
 
@@ -5568,19 +5561,9 @@ bool UCataclysmSkillEffects::CrowdControlRefusedByHealthCeiling(
 		return false;
 	}
 
-	const float CeilingMaxHealth = Controlled->GetNumericAttribute(MaxHealthAttribute);
-	if (CeilingMaxHealth <= 0.0f)
-	{
-		return false;
-	}
-
-	// ABOVE, NOT AT: a target at exactly the ceiling can be controlled.
-	const float HealthPercent = FMath::Clamp(
-		Controlled->GetNumericAttribute(
-			UCataclysmVitalAttributeSet::GetHealthAttribute())
-			/ CeilingMaxHealth * 100.0f,
-		0.0f, 100.0f);
-	return HealthPercent > 100.0f - CeilingReduction;
+	// ABOVE, NOT AT: a target at exactly the ceiling can be controlled. Below nought for a target with no maximum
+	// health, which no ceiling refuses.
+	return UCataclysmHealthDebt::HealthCountedPercent(Controlled) > 100.0f - CeilingReduction;
 }
 
 bool UCataclysmSkillEffects::ApplyStun(AActor* Instigator, AActor* Target,

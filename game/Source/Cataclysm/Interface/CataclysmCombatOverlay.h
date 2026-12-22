@@ -192,6 +192,13 @@ public:
 	static const TCHAR* HealthReservedHex;
 
 	/**
+	 * The end of the player's health fill that is owed, while health owed counts as missing (Deficit, the owner's
+	 * Masochist tree edit of 2026-12-21): from the health the character counts as having to the health it has. Between
+	 * the fill and the reserved shade, because it is health that is there and that no low-health rule counts.
+	 */
+	static const TCHAR* HealthOwedHex;
+
+	/**
 	 * An energy shield, and the same blue a shield-absorbed number is drawn in.
 	 *
 	 * DELIBERATELY NOT DEATH'S #8FD8EC. That pale icy blue is a damage type's
@@ -468,6 +475,14 @@ public:
 	 *         creature and every character before its attributes arrive
 	 */
 	static FString PoolTextFor(float Current, float Maximum);
+
+	/**
+	 * What the player's health bar says after its figures (`PoolTextFor`) when the character counts as having less
+	 * health than it has: ", counts as 225" (Deficit). Nothing when it counts as having all of it.
+	 *
+	 * @param Counted  what `HealthCountedOf` answers, or below 0 when it cannot be read
+	 */
+	static FString CountsAsTextFor(float Current, float Counted);
 
 	//~ An enemy's rarity, said in a word over its head. Issue #740.
 
@@ -1048,6 +1063,12 @@ public:
 	 * as the dark band at the end of the health bar.
 	 */
 	static float HealthReservedOf(const AActor* Actor);
+
+	/**
+	 * The health this actor counts as having (`UCataclysmHealthDebt::HealthCounted`), or below 0 for an actor with no
+	 * vital attributes. The HUD draws the part of the health bar above it as owed.
+	 */
+	static float HealthCountedOf(const AActor* Actor);
 
 	/**
 	 * How much of this actor's maximum mana its held auras reserve, or 0 for an actor whose ability system is not this

@@ -3,6 +3,7 @@
 #include "Audio/CataclysmSounds.h"
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmLowHealthRelief.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -387,7 +388,10 @@ void UCataclysmSounds::Tick(const float DeltaTime)
 	const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(PlayersBody());
 	if (const UAbilitySystemComponent* System = Body ? Body->GetAbilitySystemComponent() : nullptr)
 	{
-		NoteHealth(System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()),
+		// THE HEALTH THE CHARACTER COUNTS AS HAVING, as the health bar shows it (Deficit, 2026-12-21). Kept above
+		// nought while it lives, because nought tells `NoteHealth` that it is dead.
+		const float Held = System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		NoteHealth(Held > 0.0f ? FMath::Max(UCataclysmHealthDebt::HealthCounted(System), UE_KINDA_SMALL_NUMBER) : 0.0f,
 				   System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
 	}
 }

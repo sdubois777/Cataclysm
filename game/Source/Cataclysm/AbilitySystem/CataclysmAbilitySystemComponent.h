@@ -4133,6 +4133,19 @@ public:
 	void ClearHealthDebtDue();
 
 	/**
+	 * Whether health owed counts as missing for this character. `UCataclysmHealthDebt::HealthCounted` is what asks, and
+	 * every rule about how low health is asks that. Deficit, 2026-12-21.
+	 */
+	bool HealthOwedCountsAsMissing() const { return bHealthOwedCountsAsMissing; }
+
+	/**
+	 * How much of the debt the health write now running pays, 0 outside `UCataclysmHealthDebt::DrainIfDue`. The health
+	 * and the debt fall in two writes, and what counts as missing is the same before and after both.
+	 */
+	void NoteHealthDebtBeingPaid(float Amount) { HealthDebtPaidByThisWrite = FMath::Max(0.0f, Amount); }
+	float HealthDebtBeingPaid() const { return HealthDebtPaidByThisWrite; }
+
+	/**
 	 * Push the debt's due time later by `Seconds`, but never further than
 	 * `MostAltogether` seconds past where it started. Issue #995.
 	 *
@@ -7818,7 +7831,7 @@ protected:
 	/** Whether this action may fire now, as far as its trigger cooldown goes. */
 	bool TriggerReady(const FCataclysmPoolAction& Action) const;
 
-	/** The share of maximum health held now, in percent, or -1 for none. */
+	/** The share of maximum health this character counts as holding, in percent, or -1 for none. */
 	float HealthPercentNow() const;
 
 	/**
@@ -8183,6 +8196,16 @@ protected:
 
 	/** The same for `energy_shield_before_removal` (For the Horde, the owner's Ritualist tree edit of 2026-12-20). */
 	bool bSomeRowAsksEnergyShieldBeforeRemoval = false;
+
+	/**
+	 * What `health_owed_counts_as_missing` comes to, set by `NoteWhatTheRowsAsk`. NOT ASKED FOR EACH TIME, because
+	 * `CurrentConditions` needs the answer and asking a stat calls `CurrentConditions`. So a row of it may carry no
+	 * condition: one that did would be read with nothing known, and refused. Deficit, 2026-12-21.
+	 */
+	bool bHealthOwedCountsAsMissing = false;
+
+	/** See `NoteHealthDebtBeingPaid`. */
+	float HealthDebtPaidByThisWrite = 0.0f;
 
 	/** When and how much of the class resource was spent, pruned past 5 seconds. Hot Deploy (window 2). */
 	TArray<TPair<float, float>> RecentFervourSpent;

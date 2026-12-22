@@ -27,6 +27,7 @@
 #include "AbilitySystem/CataclysmBerserkerStates.h"
 #include "AbilitySystem/CataclysmFollowThrough.h"
 #include "AbilitySystem/CataclysmGroundPound.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "Character/CataclysmEnemyModifiers.h"
@@ -23400,6 +23401,30 @@ namespace CataclysmStatExemptionTest
 					   0.0f, 0.001f);
 	}
 
+	/**
+	 * `health_owed_counts_as_missing`, read by `UCataclysmHealthDebt::HealthCounted`. Deficit: "Health you owe counts as
+	 * missing for everything that asks how low your health is." A fighter at full health owing a quarter of it.
+	 */
+	void ProbeHealthOwedCountsAsMissing(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Owing(World, /*AttackDamage=*/0.0f);
+		UCataclysmClassResourceAttributeSet* Pools = NewObject<UCataclysmClassResourceAttributeSet>(Owing.Actor);
+		Owing.AbilitySystem->AddAttributeSetSubobject(Pools);
+		Owing.AbilitySystem->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetHealthOwedAttribute(),
+													 TargetHealthPool * 0.25f);
+		Test.TestEqual(TEXT("without health_owed_counts_as_missing a debt leaves the level of health alone"),
+					   UCataclysmHealthDebt::HealthCountedPercent(Owing.AbilitySystem), 100.0f, 0.01f);
+		HoldOnlyFlat(Owing.AbilitySystem, UCataclysmHealthDebt::OwedCountsAsMissingStat, 1.0f);
+		Test.TestEqual(TEXT("and with it the quarter owed is missing"),
+					   UCataclysmHealthDebt::HealthCountedPercent(Owing.AbilitySystem), 75.0f, 0.01f);
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
 		static const TMap<FString, FProbe> Made = []
@@ -24107,6 +24132,8 @@ namespace CataclysmStatExemptionTest
 			// THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5.
 			{TEXT("non_critical_hits_inflict_no_ailments"), &ProbeNonCriticalHitsInflictNoAilments},
 			{TEXT("hit_chance_rolls_twice_worse_kept"), &ProbeHitChanceRollsTwiceWorseKept},
+			// THE OWNER'S MASOCHIST TREE EDIT (2026-12-21).
+			{TEXT("health_owed_counts_as_missing"), &ProbeHealthOwedCountsAsMissing},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())

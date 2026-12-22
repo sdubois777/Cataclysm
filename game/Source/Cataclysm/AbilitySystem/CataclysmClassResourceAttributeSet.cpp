@@ -5,6 +5,7 @@
 // forwarder below asks instead of reading the attribute. Issue #1515.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Cataclysm.h"
 #include "Engine/World.h"
@@ -281,6 +282,18 @@ void UCataclysmClassResourceAttributeSet::PostAttributeChange(const FGameplayAtt
 															  float NewValue)
 {
 	Super::PostAttributeChange(Attribute, OldValue, NewValue);
+
+	// WHAT IS OWED MOVES THE HEALTH A CHARACTER COUNTS AS HAVING, under Deficit alone. 2026-12-21.
+	if (Attribute == GetHealthOwedAttribute() && !FMath::IsNearlyEqual(OldValue, NewValue, 0.0001f))
+	{
+		UCataclysmAbilitySystemComponent* Owing =
+			Cast<UCataclysmAbilitySystemComponent>(GetOwningAbilitySystemComponent());
+		if (Owing && Owing->HealthOwedCountsAsMissing())
+		{
+			UCataclysmHealthDebt::NoteHealthLevelMoved(Owing);
+		}
+		return;
+	}
 
 	if (Attribute != GetClassResourceAttribute() || FMath::IsNearlyEqual(OldValue, NewValue, 0.0001f))
 	{

@@ -4615,6 +4615,11 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowDebt(
 				Ar.Logf(TEXT("  which is %.1f%% of maximum health, and that is "
 							 "what the damage bonuses read"),
 						Owed / Maximum * 100.0f);
+				if (ASC->HealthOwedCountsAsMissing())
+				{
+					Ar.Logf(TEXT("  Deficit: it counts as missing, so every rule on how low health is reads %.1f%%."),
+							Debt::HealthCountedPercent(ASC));
+				}
 			}
 
 			const bool bOnlyAKill = Debt::IsClearedOnlyByAKill(ASC);

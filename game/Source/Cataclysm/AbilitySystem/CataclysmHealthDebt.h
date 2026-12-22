@@ -87,6 +87,38 @@ public:
 	static const TCHAR* ClearedOnDroppingLowStat;
 
 	/**
+	 * Whether health this character owes counts as missing for every rule that asks how low its health is. Zero for no.
+	 * Deficit, the owner's Masochist tree edit of 2026-12-21. Read through `HealthCounted` and nowhere else.
+	 */
+	static const TCHAR* OwedCountsAsMissingStat;
+
+	/**
+	 * THE HEALTH THIS CHARACTER COUNTS AS HAVING, and the one function every rule that asks how low health is reads: its
+	 * health, less what it owes while a row states `OwedCountsAsMissingStat`, and never below 0. For any other character,
+	 * an enemy included, it is the health itself.
+	 *
+	 * READ BY the conditions and scales of every row (`CurrentConditions`), the rows on a fall below a share of maximum
+	 * health, Rock Bottom's and The Breaking Point's lines, Grave Touch, the hits survived above a share of health, a
+	 * skill that grows with missing health, every reading of a target's health level, the low-health sound and the
+	 * player's health bar. The owner's answer of 2026-12-21 was "everything", and that it also counts against the player.
+	 *
+	 * NOT READ BY what asks something else: what a blow or a cost takes, how far healing may go (Point of No Return's
+	 * limit included), and The Reckoning's comparison of the debt with the health left.
+	 */
+	static float HealthCounted(const UAbilitySystemComponent* AbilitySystem);
+
+	/** `HealthCounted` as a percentage of maximum health, 0 to 100. Below 0 for a character with no maximum health. */
+	static float HealthCountedPercent(const UAbilitySystemComponent* AbilitySystem);
+
+	/**
+	 * Tell the rules on a health line that the level may have moved: The Breaking Point's, Rock Bottom's, and the worn
+	 * rows on a fall below a share of health. Called for every write of health
+	 * (`UCataclysmVitalAttributeSet::NotifyHealthChanged`) and for every change of what is owed
+	 * (`UCataclysmClassResourceAttributeSet::PostAttributeChange`), because either moves `HealthCounted`.
+	 */
+	static void NoteHealthLevelMoved(UAbilitySystemComponent* AbilitySystem);
+
+	/**
 	 * How long a deferred cost waits before it falls due.
 	 *
 	 * THREE SECONDS, WHICH THE DESIGN STATES OUTRIGHT. Deferred Payment: "It is

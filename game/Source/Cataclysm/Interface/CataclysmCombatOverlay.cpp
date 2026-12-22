@@ -13,6 +13,7 @@
 // For asking whether this character can move Fervour at all. Issue #954.
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
 #include "AbilitySystem/CataclysmRisenImps.h"
 #include "AbilitySystem/CataclysmSecondSelf.h"
@@ -77,6 +78,7 @@ const TCHAR* UCataclysmCombatOverlay::BarBackingHex = TEXT("0A0F12");
 const TCHAR* UCataclysmCombatOverlay::HealthFillHex = TEXT("C0392B");
 const TCHAR* UCataclysmCombatOverlay::FollowerHealthFillHex = TEXT("3FA34D");
 const TCHAR* UCataclysmCombatOverlay::HealthReservedHex = TEXT("4A1712");
+const TCHAR* UCataclysmCombatOverlay::HealthOwedHex = TEXT("7A4A40");
 const TCHAR* UCataclysmCombatOverlay::ShieldFillHex = TEXT("4FA3E3");
 const TCHAR* UCataclysmCombatOverlay::TemporaryAbsorbFillHex = TEXT("E8D9A0");
 const TCHAR* UCataclysmCombatOverlay::ManaFillHex = TEXT("2E4FC0");
@@ -466,6 +468,17 @@ FString UCataclysmCombatOverlay::PoolTextFor(float Current, float Maximum)
 
 	return FString::Printf(TEXT("%d / %d"), Left,
 						   FMath::RoundToInt(Maximum));
+}
+
+FString UCataclysmCombatOverlay::CountsAsTextFor(float Current, float Counted)
+{
+	if (Counted < 0.0f || Counted >= Current)
+	{
+		return FString();
+	}
+	// The rule of `PoolTextFor`: what is above nought never reads nought.
+	return FString::Printf(TEXT(", counts as %d"),
+						   Counted > 0.0f ? FMath::Max(1, FMath::RoundToInt(Counted)) : 0);
 }
 
 float UCataclysmCombatOverlay::BarFractionFor(float Current, float Maximum)
@@ -1361,6 +1374,11 @@ float UCataclysmCombatOverlay::HealthReservedOf(const AActor* Actor)
 	const UCataclysmAbilitySystemComponent* Reserving =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
 	return Reserving ? Reserving->HealthReserved() : 0.0f;
+}
+
+float UCataclysmCombatOverlay::HealthCountedOf(const AActor* Actor)
+{
+	return VitalsSetOf(Actor) ? UCataclysmHealthDebt::HealthCounted(UCataclysmTargeting::AbilitySystemOf(Actor)) : -1.0f;
 }
 
 float UCataclysmCombatOverlay::ManaReservedOf(const AActor* Actor)

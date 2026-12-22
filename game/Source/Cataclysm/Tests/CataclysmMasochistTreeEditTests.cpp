@@ -9,18 +9,24 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmGameplayAbility.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmNova.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
+#include "Interface/CataclysmCombatOverlay.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -84,6 +90,56 @@ namespace CataclysmMasochistTreeEditTest
 	};
 
 	/**
+	 * THE EDIT'S OWN ROWS, until the design workbook holds them: a copy of the generated table without the rows the edit
+	 * replaces and with the rows it adds, set for as long as this is in scope. It goes with the workbook's save.
+	 */
+	struct FMasochistEditRows
+	{
+		FMasochistEditRows()
+		{
+			const UDataTable* Loaded = UCataclysmPassiveTree::LoadEffectTable();
+			Table.Reset(Loaded ? DuplicateObject<UDataTable>(Loaded, GetTransientPackage()) : nullptr);
+			UDataTable* Added = NewObject<UDataTable>();
+			Added->RowStruct = FCataclysmPassiveEffectRow::StaticStruct();
+			const TArray<FString> Problems = Added->CreateTableFromCSVString(TEXT(
+				"Name,Node,Stat,ValueKind,ValuePerPoint,RequiredTags,Condition,ConditionValue,Scale,ScaleStep,Option,ReachMetres,MinPoints,ScaleMaxSteps\r\n"
+				// 8, Deficit.
+				"MasochistEdit#1,Masochist_capstone_100,deferred_health_cost_share,flat,50,,,0,,0,1,-1,0,0\r\n"
+				"MasochistEdit#2,Masochist_capstone_100,health_owed_counts_as_missing,flat,1,,,0,,0,1,-1,0,0\r\n"));
+			if (!Table.IsValid() || Problems.Num() > 0)
+			{
+				Table.Reset();
+				return;
+			}
+			// The rows the edit takes out, by node and option.
+			const TArray<TPair<FString, int32>> Replaced = {
+				{TEXT("Masochist_capstone_100"), 1},
+			};
+			TArray<FName> Gone;
+			Table->ForeachRow<FCataclysmPassiveEffectRow>(TEXT("MasochistEditRows"),
+				[&Replaced, &Gone](const FName& Key, const FCataclysmPassiveEffectRow& Row)
+				{
+					if (Replaced.Contains(TPair<FString, int32>(Row.Node, Row.Option)))
+					{
+						Gone.Add(Key);
+					}
+				});
+			for (const FName& Key : Gone)
+			{
+				Table->RemoveRow(Key);
+			}
+			Added->ForeachRow<FCataclysmPassiveEffectRow>(TEXT("MasochistEditRows"),
+				[this](const FName& Key, const FCataclysmPassiveEffectRow& Row) { Table->AddRow(Key, Row); });
+			UCataclysmPassiveTree::SetEffectTableForTests(Table.Get());
+		}
+		~FMasochistEditRows() { UCataclysmPassiveTree::SetEffectTableForTests(nullptr); }
+		FMasochistEditRows(const FMasochistEditRows&) = delete;
+		FMasochistEditRows& operator=(const FMasochistEditRows&) = delete;
+
+		TStrongObjectPtr<UDataTable> Table;
+	};
+
+	/**
 	 * A possessed level 100 Masochist at the origin, holding the greataxe its creation choice gives it, whose 5% critical
 	 * strike chance the pinned roll of nought always beats.
 	 */
@@ -105,7 +161,7 @@ namespace CataclysmMasochistTreeEditTest
 			System = State->GetCataclysmAbilitySystemComponent();
 			Equipment = Character->GetEquipment();
 		}
-		bool IsUsable() const { return State && Character && System && Equipment; }
+		bool IsUsable() const { return State && Character && System && Equipment && Rows.Table.IsValid(); }
 
 		/**
 		 * Hold exactly these nodes, then stand at full health with no Fervour, no defence of its own against a blow, no
@@ -131,6 +187,10 @@ namespace CataclysmMasochistTreeEditTest
 			Set(Vital::GetHealthRegenAttribute(), 0.0f);
 			Set(Vital::GetMaxEnergyShieldAttribute(), 0.0f);
 			Set(Vital::GetEnergyShieldAttribute(), 0.0f);
+			Set(Vital::GetMaxManaAttribute(), 100000.0f);
+			Set(Vital::GetManaAttribute(), 100000.0f);
+			SetOwedShare(0.0f);
+			System->ClearHealthDebtDue();
 			SetFervour(0.0f);
 			SetHealthShare(1.0f);
 		}
@@ -145,6 +205,31 @@ namespace CataclysmMasochistTreeEditTest
 		float Fervour() const { return System->GetNumericAttribute(Resource::GetClassResourceAttribute()); }
 		void SetFervour(float Held) const { Set(Resource::GetClassResourceAttribute(), Held); }
 
+		/** What it owes, as a share of its maximum health. */
+		float OwedShare() const { return System->GetNumericAttribute(Resource::GetHealthOwedAttribute()) / MaxHealth(); }
+		void SetOwedShare(float Share) const { Set(Resource::GetHealthOwedAttribute(), MaxHealth() * Share); }
+		float HealthShare() const { return Health() / MaxHealth(); }
+
+		/** What one of its stats comes to now, with no tags. */
+		float Stat(const TCHAR* Name) const { return System->StatForSkill(FName(Name), FGameplayTagContainer(), 0.0f); }
+
+		/** Uses a skill of the test's own in this slot, once, costing this percentage of current health. False if refused. */
+		bool UseASkill(ECataclysmAbilitySlot Slot, float HealthCostPercent) const
+		{
+			const FGameplayAbilitySpecHandle Handle =
+				System->GiveAbilityInSlot(UCataclysmProjectileSkill::StaticClass(), Slot, /*Level=*/100, Character);
+			FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+			UCataclysmProjectileSkill* Skill = Spec ? Cast<UCataclysmProjectileSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!Skill)
+			{
+				return false;
+			}
+			Skill->SkillName = TEXT("A skill of the test's own");
+			Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Speed=0"));
+			Skill->Params.HealthCostPercent = HealthCostPercent;
+			return System->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false);
+		}
+
 		/** One hit of the player's whole attack damage on `Target`, with these tags. Answers what it took from health. */
 		float Strike(AActor* Target, const FGameplayTagContainer& Tags = FGameplayTagContainer()) const
 		{
@@ -154,11 +239,21 @@ namespace CataclysmMasochistTreeEditTest
 			return Resolved.DealtToHealth;
 		}
 
+		FMasochistEditRows Rows;
 		ACataclysmPlayerState* State = nullptr;
 		ACataclysmPlayerCharacter* Character = nullptr;
 		UCataclysmAbilitySystemComponent* System = nullptr;
 		UCataclysmEquipmentComponent* Equipment = nullptr;
 	};
+
+	/**
+	 * Move the world's clock on and run nothing, so that a test drives one step itself and no other: the regeneration
+	 * step would add the class's own health a second to every figure.
+	 */
+	void MasochistEditPass(UWorld* World, float Seconds)
+	{
+		World->TimeSeconds += Seconds;
+	}
 
 	/** A creature on the monsters' side this many metres along X and Y, with `Health`, no defences and no attack. */
 	ACataclysmEnemyCharacter* MasochistEditCreatureAt(UWorld* World, float X, float Y, float Health = 100000.0f)
@@ -186,6 +281,17 @@ namespace CataclysmMasochistTreeEditTest
 	{
 		const UAbilitySystemComponent* Its = IsValid(Actor) ? UCataclysmTargeting::AbilitySystemOf(Actor) : nullptr;
 		return Its ? Its->GetNumericAttribute(Vital::GetHealthAttribute()) : 0.0f;
+	}
+
+	/** A blow of `Damage` that is neither evaded nor critical, and the health it took. */
+	float MasochistEditBlowTook(AActor* From, AActor* Struck, float Damage)
+	{
+		const float Before = MasochistEditHealthOf(Struck);
+		FCataclysmHitDelivery Delivery;
+		Delivery.bCannotBeEvaded = true;
+		Delivery.bCannotCriticallyStrike = true;
+		UCataclysmSkillEffects::ApplyDirectDamage(From, Struck, Damage, Delivery);
+		return Before - MasochistEditHealthOf(Struck);
 	}
 
 	/** A stack granted each time `Event` is heard, so the count of stacks is the count of events. */
@@ -312,6 +418,262 @@ bool FCataclysmMasochistEditUnstableAuraTest::RunTest(const FString&)
 			  MasochistEditHeard(Player, TEXT("first_hit_dealt")), 1);
 	TestEqual(TEXT("control: and critical_strike"), MasochistEditHeard(Player, TEXT("critical_strike")), 1);
 	TestTrue(TEXT("control: and it owes the player leech"), Player.System->GetLeechPayments().Num() > 0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 8, Deficit: "Half of every health cost is owed instead of taken at once, added to Deferred Payment's share, up to the
+// whole cost. ... Health you owe counts as missing for everything that asks how low your health is."
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditDeficitCostTest,
+	"Cataclysm.MasochistTreeEdit.DeficitOwesHalfOfAHealthCostAndDeferredPaymentsShareOnTop",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** One real skill costing a fifth of current health, used at full health by a new player each time. */
+bool FCataclysmMasochistEditDeficitCostTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	struct FCase
+	{
+		const TCHAR* What;
+		TArray<FMasochistEditPick> Picks;
+		float Owed;
+	};
+	const FMasochistEditPick Deficit{TEXT("Masochist_capstone_100"), 1, 1};
+	const TArray<FCase> Cases = {
+		{TEXT("Deficit alone owes half"), {Deficit}, 0.10f},
+		{TEXT("with Deferred Payment's 30% it owes 80%"), {Deficit, {TEXT("Masochist_basic_bt_a0"), 3, 0}}, 0.16f},
+		{TEXT("with Deferred Payment's 80% it owes the whole cost and no more"),
+		 {Deficit, {TEXT("Masochist_basic_bt_a0"), 8, 0}}, 0.20f},
+		{TEXT("control: with neither nothing is owed"), {}, 0.0f},
+	};
+	for (const FCase& Each : Cases)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FMasochistEditPlayer Player(World);
+		if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+		{
+			return false;
+		}
+		Player.Take(Each.Picks);
+		if (!TestTrue(TEXT("set-up: the skill is used"), Player.UseASkill(ECataclysmAbilitySlot::Special, 20.0f)))
+		{
+			return false;
+		}
+		TestEqual(Each.What, Player.OwedShare(), Each.Owed, 0.001f);
+		TestEqual(FString::Printf(TEXT("%s, and the rest is taken at once"), Each.What), 1.0f - Player.HealthShare(),
+				  0.20f - Each.Owed, 0.001f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditDeficitLevelTest,
+	"Cataclysm.MasochistTreeEdit.HealthOwedUnderDeficitCountsAsMissingForEveryLowHealthRule",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A player at 70% health who owes a quarter counts as being at 45%: a bonus for low health is on, a bonus for high health
+ * is off, an enemy with Grave Touch hits half again as hard, and the health bar says so. THE CONTROL IS THE SAME PLAYER
+ * WITH THE CAPSTONE'S SECOND OPTION, for whom the debt changes none of it.
+ */
+bool FCataclysmMasochistEditDeficitLevelTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Graver = MasochistEditCreatureAt(World, 3.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player and an enemy"), Player.IsUsable() && Graver != nullptr))
+	{
+		return false;
+	}
+	Graver->ModifierRows.Add(FName(UCataclysmEnemyModifiers::GraveTouchRow));
+
+	for (const int32 Option : {1, 2})
+	{
+		const bool bDeficit = Option == 1;
+		const TCHAR* Who = bDeficit ? TEXT("with Deficit") : TEXT("control, without it");
+		// UNSTABLE AURA'S STAT STANDS AT OR BELOW HALF HEALTH, and Ceaseless Penance's above it.
+		Player.Take({{TEXT("Masochist_capstone_100"), 1, Option}, {TEXT("Masochist_basic_ll_b2"), 8, 0},
+					 {TEXT("Masochist_capstone_50"), 1, 3}});
+		Player.SetHealthShare(0.7f);
+		const float BlowOwingNothing = MasochistEditBlowTook(Graver, Player.Character, 100.0f);
+		Player.SetHealthShare(0.7f);
+		TestEqual(FString::Printf(TEXT("%s, owing nothing, 70%% health counts as 70%%"), Who),
+				  UCataclysmHealthDebt::HealthCountedPercent(Player.System), 70.0f, 0.01f);
+
+		Player.SetOwedShare(0.25f);
+		TestEqual(FString::Printf(TEXT("%s, owing a quarter, it counts as"), Who),
+				  UCataclysmHealthDebt::HealthCountedPercent(Player.System), bDeficit ? 45.0f : 70.0f, 0.01f);
+		TestEqual(FString::Printf(TEXT("%s, a row that stands at or below half health gives"), Who),
+				  Player.Stat(TEXT("nova_damage_of_weapon_damage")), bDeficit ? 80.0f : 0.0f, 0.01f);
+		TestEqual(FString::Printf(TEXT("%s, a row that stands above half health gives"), Who),
+				  Player.Stat(TEXT("debuffs_do_not_expire")), bDeficit ? 0.0f : 1.0f, 0.01f);
+		TestEqual(FString::Printf(TEXT("%s, the health bar counts"), Who),
+				  UCataclysmCombatOverlay::HealthCountedOf(Player.Character) / Player.MaxHealth(),
+				  bDeficit ? 0.45f : 0.7f, 0.001f);
+		const float BlowOwingAQuarter = MasochistEditBlowTook(Graver, Player.Character, 100.0f);
+		if (TestTrue(FString::Printf(TEXT("set-up: %s, the blow takes health"), Who), BlowOwingNothing > 1.0f))
+		{
+			TestEqual(FString::Printf(TEXT("%s, Grave Touch's blow is this much larger"), Who),
+					  BlowOwingAQuarter / BlowOwingNothing, bDeficit ? 1.5f : 1.0f, 0.01f);
+		}
+	}
+
+	TestEqual(TEXT("the bar's words name the health counted when it is less"),
+			  UCataclysmCombatOverlay::CountsAsTextFor(350.0f, 225.0f), FString(TEXT(", counts as 225")));
+	TestTrue(TEXT("and only then"), UCataclysmCombatOverlay::CountsAsTextFor(350.0f, 350.0f).IsEmpty());
+	TestEqual(TEXT("a debt of more than all of it counts as nought"),
+			  UCataclysmCombatOverlay::CountsAsTextFor(350.0f, 0.0f), FString(TEXT(", counts as 0")));
+	TestTrue(TEXT("a bar whose counted health cannot be read says nothing more"),
+			 UCataclysmCombatOverlay::CountsAsTextFor(350.0f, -1.0f).IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditDeficitCrossingTest,
+	"Cataclysm.MasochistTreeEdit.OwingMoreUnderDeficitCanDropYouBelowRockBottomsLine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Rock Bottom beside Deficit: a player at 30% health who begins to owe 15% counts as being at 15%, which is a fall below
+ * a fifth, so the whole debt is cleared, 50 Fervour comes and the next debt waits its own three seconds. THE CONTROL is
+ * the same debt without Deficit, which crosses nothing.
+ */
+bool FCataclysmMasochistEditDeficitCrossingTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+
+	Player.Take({{TEXT("Masochist_capstone_50"), 1, 1}, {TEXT("Masochist_capstone_100"), 1, 2}});
+	Player.SetHealthShare(0.3f);
+	UCataclysmHealthDebt::Defer(Player.System, Player.MaxHealth() * 0.15f);
+	TestEqual(TEXT("control: without Deficit the debt stands"), Player.OwedShare(), 0.15f, 0.001f);
+	TestEqual(TEXT("control: and no Fervour comes"), Player.Fervour(), 0.0f, 0.01f);
+
+	Player.Take({{TEXT("Masochist_capstone_50"), 1, 1}, {TEXT("Masochist_capstone_100"), 1, 1}});
+	Player.SetHealthShare(0.3f);
+	UCataclysmHealthDebt::Defer(Player.System, Player.MaxHealth() * 0.15f);
+	TestEqual(TEXT("with Deficit the debt itself crosses the line and is cleared"), Player.OwedShare(), 0.0f, 0.0001f);
+	TestEqual(TEXT("and the 50 Fervour comes"), Player.Fervour(), 50.0f, 0.01f);
+	TestEqual(TEXT("no health was taken"), Player.HealthShare(), 0.3f, 0.001f);
+	TestTrue(TEXT("nothing is left to fall due"), Player.System->HealthDebtDueAt() < 0.0f);
+
+	MasochistEditPass(World, 2.0f);
+	UCataclysmHealthDebt::Defer(Player.System, Player.MaxHealth() * 0.05f);
+	TestEqual(TEXT("a debt begun two seconds later falls due three seconds after that"),
+			  Player.System->HealthDebtDueAt() - static_cast<float>(World->GetTimeSeconds()),
+			  UCataclysmHealthDebt::DelaySeconds, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditClearedWhileDrainingTest,
+	"Cataclysm.MasochistTreeEdit.ADebtRockBottomClearsWhileItDrainsStaysCleared",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The fault this change found in `DrainIfDue`: the step's own write of health crosses Rock Bottom's line, the debt is
+ * cleared inside that write, and the next line wrote the rest of it back. Without Deficit, so the line is crossed by the
+ * drain alone: 20.5% health, a debt of 30%, and one quarter-second step of a five-second drain, which takes 1.5%.
+ */
+bool FCataclysmMasochistEditClearedWhileDrainingTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Player.Take({{TEXT("Masochist_capstone_50"), 1, 1}});
+	Player.SetHealthShare(0.205f);
+	UCataclysmHealthDebt::Defer(Player.System, Player.MaxHealth() * 0.3f);
+	MasochistEditPass(World, UCataclysmHealthDebt::DelaySeconds);
+	if (!TestTrue(TEXT("set-up: the debt is due"), Player.System->IsHealthDebtDue()))
+	{
+		return false;
+	}
+	const float Taken = UCataclysmHealthDebt::DrainIfDue(Player.Character, 0.25f);
+	TestEqual(TEXT("the step takes a twentieth of the debt"), Taken / Player.MaxHealth(), 0.015f, 0.0005f);
+	TestEqual(TEXT("which leaves 19% health, below the line"), Player.HealthShare(), 0.19f, 0.001f);
+	TestEqual(TEXT("so the 50 Fervour comes"), Player.Fervour(), 50.0f, 0.01f);
+	TestEqual(TEXT("and the rest of the debt is gone"), Player.OwedShare(), 0.0f, 0.0001f);
+	TestEqual(TEXT("so the next step takes nothing"), UCataclysmHealthDebt::DrainIfDue(Player.Character, 0.25f), 0.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditPayingCrossesNothingTest,
+	"Cataclysm.MasochistTreeEdit.PayingADebtUnderDeficitCrossesNoLineOfHealth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Health and debt fall by the same amount, so the level health counts at stands still while a debt is paid: 60% health
+ * owing 15% counts as 45% before, during and after. Health falls in one write and the debt in the next, so a rule on a
+ * line at 44.5% would hear each of the twenty steps cross it if the first write were judged alone. THE CONTROL is a real
+ * loss afterwards, which that rule does hear.
+ */
+bool FCataclysmMasochistEditPayingCrossesNothingTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Player.Take({{TEXT("Masochist_capstone_100"), 1, 1}});
+	Player.SetHealthShare(0.6f);
+	UCataclysmHealthDebt::Defer(Player.System, Player.MaxHealth() * 0.15f);
+	FCataclysmPoolAction BelowTheLine = MasochistEditCountOn(TEXT("health_falls_below"));
+	BelowTheLine.EventValue = 44.5f;
+	Player.System->SetPoolActions({BelowTheLine});
+
+	MasochistEditPass(World, UCataclysmHealthDebt::DelaySeconds);
+	for (int32 Step = 0; Step < 24; ++Step)
+	{
+		UCataclysmHealthDebt::DrainIfDue(Player.Character, 0.25f);
+		MasochistEditPass(World, 0.25f);
+	}
+	TestEqual(TEXT("the whole debt is paid"), Player.OwedShare(), 0.0f, 0.0001f);
+	TestEqual(TEXT("out of health"), Player.HealthShare(), 0.45f, 0.001f);
+	TestEqual(TEXT("health still counts as 45%"), UCataclysmHealthDebt::HealthCountedPercent(Player.System), 45.0f, 0.1f);
+	TestEqual(TEXT("and the line at 44.5% was never crossed"), MasochistEditHeard(Player, TEXT("health_falls_below")), 0);
+	Player.SetHealthShare(0.4f);
+	TestEqual(TEXT("control: a real loss crosses it"), MasochistEditHeard(Player, TEXT("health_falls_below")), 1);
 	return true;
 }
 
