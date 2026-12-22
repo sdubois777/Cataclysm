@@ -24567,7 +24567,7 @@ namespace CataclysmStatExemptionTest
 				FEffects::ApplyPull(Player.Character, Enemy, 50.0f);
 				return static_cast<float>(FMath::Abs(Enemy->GetActorLocation().Y - EnemyStood.Y));
 			case ESingularityMove::BasicAttackPulls:
-				Player.Hit(Enemy, TEXT("Type.Strike, Type.Melee, Slot.Basic"));
+				Player.HitNamingItsTags(Enemy, TEXT("Type.Strike, Type.Melee, Slot.Basic"));
 				Settle();
 				return MovedCm(Enemy, EnemyStood);
 			default:

@@ -126,11 +126,19 @@ namespace CataclysmSingularityNodeTest
 
 		/**
 		 * Leave only these stat lines, on this base and without the rows that always stand, so that the rows under a
-		 * condition are all that can change what is read from them. The next `Take` puts every line back.
+		 * condition are all that can change what is read from them. The next `Take` puts every line back. EVERY OTHER LINE GOES,
+		 * a keystone's among them, but for `KeptWhole`.
 		 */
-		void KeepOnlyConditionalRowsOf(const TArray<FName>& Stats, float Base = 0.0f) const
+		void KeepOnlyConditionalRowsOf(const TArray<FName>& Stats, float Base = 0.0f, const TArray<FName>& KeptWhole = {}) const
 		{
 			TMap<FName, FCataclysmStatInputs> Lines;
+			for (const FName& Stat : KeptWhole)
+			{
+				if (const FCataclysmStatInputs* Held = System->GetStatInputs(Stat))
+				{
+					Lines.Add(Stat, *Held);
+				}
+			}
 			for (const FName& Stat : Stats)
 			{
 				FCataclysmStatInputs& Line = Lines.Add(Stat);
@@ -158,6 +166,20 @@ namespace CataclysmSingularityNodeTest
 			return Found;
 		}
 
+		/**
+		 * The same hit, announced with its tags as a skill's own hit is. `Hit` names no skill, so what answers it is told no
+		 * tags: a row scoped to the basic attack or to another slot then never acts.
+		 */
+		FCataclysmDamageResult HitNamingItsTags(AActor* Enemy, const TCHAR* Tags) const
+		{
+			const FGameplayTagContainer Named = UCataclysmSkillShapes::TagsFromCell(Tags);
+			FCataclysmHitDelivery Delivery;
+			Delivery.SkillTagsWithNoSkill = &Named;
+			FCataclysmDamageResult Found;
+			UCataclysmSkillEffects::ApplyHit(Character, Enemy, 100.0f, Named, Delivery, &Found);
+			return Found;
+		}
+
 		/** Pull `Enemy` a metre nearer, which is one move of it. */
 		bool Pull(AActor* Enemy) const { return UCataclysmSkillEffects::ApplyPull(Character, Enemy, 100.0f); }
 
@@ -181,11 +203,11 @@ namespace CataclysmSingularityNodeTest
 
 	/**
 	 * A creature on the monsters' side at (X, Y) metres, `RarityStep` above Common, that stands still and has neither a
-	 * defence nor an attack of its own. ITS HEALTH is far more than a test takes, and small enough to be read to a thirtieth: at
-	 * the ten million it had until stage 3 it could only be lost in whole numbers, too coarse for a line that deals 4% of a hit.
+	 * defence nor an attack of its own. ITS HEALTH is far more than a test takes, and small enough to be read to a hundredth: ten
+	 * million could only be lost in whole numbers, too coarse for a line that deals 4% of a weapon's 29.
 	 */
 	inline ACataclysmEnemyCharacter* SingularityCreatureAt(UWorld* World, float X, float Y, int32 RarityStep = 0,
-													float Health = 500000.0f)
+													float Health = 100000.0f)
 	{
 		FActorSpawnParameters Spawn;
 		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

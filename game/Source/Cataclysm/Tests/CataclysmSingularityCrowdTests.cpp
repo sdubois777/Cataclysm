@@ -24,9 +24,9 @@ namespace CataclysmSingularityCrowdTest
 	using namespace CataclysmSingularityNodeTest;
 
 	/** What `Who` has lost of the health its creature is made with. */
-	inline float SingularityLost(const ACataclysmEnemyCharacter* Who) { return 500000.0f - SingularityHealthOf(Who); }
+	inline float SingularityLost(const ACataclysmEnemyCharacter* Who) { return 100000.0f - SingularityHealthOf(Who); }
 
-	/** One hit at the whole weapon damage, of the use with this number. */
+	/** One hit at the whole weapon damage, of the use with this number, announced with its tags as a skill's own hit is. */
 	inline void SingularityHitOfUse(const FSingularityPlayer& Player, AActor* Enemy, int32 Use, bool bRepeats = false,
 									ECataclysmAbilitySlot Slot = ECataclysmAbilitySlot::Heavy)
 	{
@@ -35,6 +35,7 @@ namespace CataclysmSingularityCrowdTest
 		Delivery.bOnlyRepeatsAHit = bRepeats;
 		FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(SingularityMelee);
 		Tags.AddTag(CataclysmAbilitySlots::Tag(Slot));
+		Delivery.SkillTagsWithNoSkill = &Tags;
 		UCataclysmSkillEffects::ApplyHit(Player.Character, Enemy, 100.0f, Tags, Delivery);
 	}
 
