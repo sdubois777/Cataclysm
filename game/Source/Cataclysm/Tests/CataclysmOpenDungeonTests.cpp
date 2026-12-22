@@ -7,6 +7,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmOpenDungeon.h"
 #include "Empire/CataclysmDungeonKind.h"
+#include "Empire/CataclysmDungeonModifier.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
 #include "Empire/CataclysmSurge.h"
@@ -182,7 +183,10 @@ bool FCataclysmOpenDungeonWalkTest::RunTest(const FString& Parameters)
 			: 0;
 	}
 	TestEqual(TEXT("and no shallower one of that kind stands"), Shallower, 0);
-	TestEqual(TEXT("with tier 5's five modifiers"), Walked->Modifiers.Num(), 5);
+	// THE CORRUPTED STALKER IS NOT COUNTED: one dungeon in twenty carries it beside its slots (issue #1308).
+	const FName StalkerRow = UCataclysmDungeonModifierRules::CorruptedStalkerKey();
+	TestEqual(TEXT("with tier 5's five modifiers"),
+			  Walked->Modifiers.FilterByPredicate([&StalkerRow](const FName& Row) { return Row != StalkerRow; }).Num(), 5);
 	TestTrue(TEXT("and the line says which dungeon it is"),
 			 Opened.Contains(FString::Printf(TEXT("dungeon %d on "), Walked->DungeonId)));
 
