@@ -2486,6 +2486,12 @@ protected:
 	int32 DetonateOwnMinionsAlong(const FVector& Start, const FVector& End, float HalfWidthCm);
 
 	/**
+	 * `DetonateOwnMinionsWhere` for a path with corners: every minion of the caster's within `HalfWidthCm` of any stretch
+	 * of `Path`, each once. What a finished shot sets off along `ACataclysmProjectile::PathFlown`. Issue #3250.
+	 */
+	int32 DetonateOwnMinionsAlongPath(const TArray<FVector>& Path, float HalfWidthCm);
+
+	/**
 	 * Order everything the caster commands to strike `Target` at once, wherever each is standing; answers how many
 	 * were ordered, and records it in `CommandedStrikes`.
 	 *
@@ -2825,6 +2831,16 @@ protected:
 	ACataclysmGroundZone* LeaveGroundAlong(const FVector& Start, const FVector& End);
 
 	/**
+	 * Leave burning ground along a path with corners: `LeaveGroundAlong` for each stretch of it. Issue #3250.
+	 *
+	 * THE STRETCHES ARE ONE CAST'S PATCHES, as Earthquake's fissures are (K2 to K4, 2026-12-10): an enemy standing where
+	 * two of them meet is damaged once a second between them, none merges into another, and none ends another under "You
+	 * can only have 1 persistent AOE effect active at a time". Two points are a straight line, which is laid as it always
+	 * was, by `LeaveGroundAlong` alone.
+	 */
+	void LeaveGroundAlongPath(const TArray<FVector>& Path);
+
+	/**
 	 * Open fissures that run outward from `Centre` in a star, if a worn row says how many and how long, and return them.
 	 * Earthquake's star, WAR-HAM-H-1: "Your Earthquake opens 3 fissures that run 8 meters outward in a star". Accepted
 	 * by the coordinating session on 2026-12-10 (judgements K1 to K7, `docs/DECISIONS.md`).
@@ -2894,8 +2910,9 @@ protected:
 	static const FName OwnGroundSource;
 
 	/**
-	 * The record of the cast `LeaveGroundStarAt` is laying fissures for, which `LeaveZoneAlong` hands each zone it
-	 * leaves meanwhile, or none. Earthquake's star (WAR-HAM-H-1), 2026-12-10. Set and cleared inside that one call.
+	 * The record of the cast `LeaveGroundStarAt` is laying fissures for, or `LeaveGroundAlongPath` stretches, which
+	 * `LeaveZoneAlong` hands each zone it leaves meanwhile, or none. Earthquake's star (WAR-HAM-H-1), 2026-12-10. Set and
+	 * cleared inside that one call.
 	 */
 	TSharedPtr<FCataclysmOneCastsSweeps> LayingForOneCast;
 

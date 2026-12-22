@@ -2989,14 +2989,26 @@ int32 UCataclysmSkillTemplate::DetonateOwnMinionsAround(const FVector& Centre, f
 
 int32 UCataclysmSkillTemplate::DetonateOwnMinionsAlong(const FVector& Start, const FVector& End, float HalfWidthCm)
 {
+	return DetonateOwnMinionsAlongPath({Start, End}, HalfWidthCm);
+}
+
+int32 UCataclysmSkillTemplate::DetonateOwnMinionsAlongPath(const TArray<FVector>& Path, float HalfWidthCm)
+{
 	// EACH BODY MEASURED AT ITS CENTRE, as `UCataclysmTargeting::FindEnemiesInLine` measures an enemy.
 	if (HalfWidthCm <= 0.0f)
 	{
 		return 0;
 	}
-	return DetonateOwnMinionsWhere([&Start, &End, HalfWidthCm](const AActor& Minion)
+	return DetonateOwnMinionsWhere([&Path, HalfWidthCm](const AActor& Minion)
 	{
-		return UCataclysmTargeting::IsInLine(Start, End, Minion.GetActorLocation(), HalfWidthCm);
+		for (int32 Index = 1; Index < Path.Num(); ++Index)
+		{
+			if (UCataclysmTargeting::IsInLine(Path[Index - 1], Path[Index], Minion.GetActorLocation(), HalfWidthCm))
+			{
+				return true;
+			}
+		}
+		return false;
 	});
 }
 
@@ -6134,6 +6146,20 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveGroundAlong(
 
 	return LeaveZoneAlong(Start, End, ScaledGroundRadiusCm(), Params.GroundDuration, Params.GroundPercent,
 						  /*bTheSkillsOwnGround=*/true, OwnGroundSource);
+}
+
+void UCataclysmSkillTemplate::LeaveGroundAlongPath(const TArray<FVector>& Path)
+{
+	if (Path.Num() == 2)
+	{
+		LeaveGroundAlong(Path[0], Path[1]);
+		return;
+	}
+	TGuardValue<TSharedPtr<FCataclysmOneCastsSweeps>> Laying(LayingForOneCast, MakeShared<FCataclysmOneCastsSweeps>());
+	for (int32 Index = 1; Index < Path.Num(); ++Index)
+	{
+		LeaveGroundAlong(Path[Index - 1], Path[Index]);
+	}
 }
 
 TArray<ACataclysmGroundZone*> UCataclysmSkillTemplate::LeaveGroundStarAt(

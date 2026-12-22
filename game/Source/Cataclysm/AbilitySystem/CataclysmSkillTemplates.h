@@ -2592,8 +2592,8 @@ private:
 	 */
 	int32 SwingAround(AActor* Caster);
 
-	/** Burn the path a projectile took, or the point it stopped at. */
-	void LeaveGroundForFlight(const FVector& From, const FVector& To);
+	/** Burn the path a projectile took (`ACataclysmProjectile::PathFlown`), or `To`, the point it stopped or turned at. */
+	void LeaveGroundForFlight(const TArray<FVector>& Path, const FVector& To);
 
 	/**
 	 * Fixed before the shot leaves, so aiming elsewhere mid-flight does not move it. `Origin` is read at the release;
