@@ -33,6 +33,7 @@
 #include "Character/CataclysmPassivePoints.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPlayerClassStats.h"
+#include "Character/CataclysmVoidlingCharacter.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -8870,7 +8871,10 @@ bool FCataclysmSaveLoadVoidlingsTest::RunTest(const FString&)
 				return Player && Victim && KillOnTheFloor(*this, *Player, Victim, TEXT("a creature to leave a voidling"));
 			},
 			[](const ACataclysmDungeonGameMode& Mode) { return Mode.VoidlingsNow(); },
-			[](const ACataclysmEnemyCharacter& One) { return One.bIsAVoidling && One.bDiesUnpaid; },
+			[](const ACataclysmEnemyCharacter& One)
+			{
+				return One.IsA<ACataclysmVoidlingCharacter>() && One.bDiesUnpaid;
+			},
 			[this](ACataclysmDungeonGameMode& Mode, int32)
 			{
 				int32 OnTheList = 0;

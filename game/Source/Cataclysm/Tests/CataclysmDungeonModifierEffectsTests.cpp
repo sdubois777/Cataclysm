@@ -56,6 +56,7 @@
 #include "Character/CataclysmSpireCharacter.h"
 #include "Character/CataclysmHeavenlyCoreCharacter.h"
 #include "Character/CataclysmVeinCharacter.h"
+#include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmPortalCharacter.h"
 #include "Character/CataclysmQuarantineCharacter.h"
@@ -34779,8 +34780,8 @@ bool FCataclysmParasiteFiguresTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A KILL OF THE PLAYER'S LEAVES A VOIDLING: AN IMP AT COMMON WHERE IT DIED, SAYING "VOIDLING", WITH A BRAIN, PAYING
-// NOTHING AND NOT ONE OF THE FLOOR'S CREATURES. A ROLL OF TEN, A CREATURE'S KILL AND A VOIDLING'S OWN DEATH LEAVE NONE.
+// A KILL OF THE PLAYER'S LEAVES A VOIDLING: A CREATURE OF ITS OWN SINCE 2026-12-21 AND NO IMP, AT COMMON WHERE THE
+// OTHER DIED, SAYING "VOIDLING", WITH A BRAIN, PAYING NOTHING AND NOT ONE OF THE FLOOR'S CREATURES. A ROLL OF TEN, A CREATURE'S KILL AND A VOIDLING'S OWN DEATH LEAVE NONE.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmParasiteRisesTest,
 	"Cataclysm.DungeonModifierEffects.AKillOfThePlayersLeavesAVoidlingAndNothingElseDoes",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -34813,8 +34814,8 @@ bool FCataclysmParasiteRisesTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestTrue(TEXT("a voidling"), Voidling->bIsAVoidling);
-	TestTrue(TEXT("which is an Imp"), Voidling->IsA<ACataclysmImpCharacter>());
+	TestTrue(TEXT("a voidling"), Voidling->IsA<ACataclysmVoidlingCharacter>());
+	TestFalse(TEXT("which is no Imp"), Voidling->IsA<ACataclysmImpCharacter>());
 	TestEqual(TEXT("at Common"), Voidling->RarityStep, 0);
 	TestNotNull(TEXT("with a brain"), Voidling->GetController());
 	TestFalse(TEXT("that pays nothing"), Voidling->PaysForItsDeath());
@@ -34851,7 +34852,7 @@ bool FCataclysmParasiteRisesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the creature killed the third Imp"), UCataclysmSkillEffects::IsDead(Slain));
 		TestEqual(TEXT("a creature's kill left no voidling"), Mode->VoidlingsNow().Num(), 1);
 
-		// IT CANNOT DODGE, so the kill is certain: an Imp placed on the floor has the Imp's evasion.
+		// IT CANNOT DODGE, so the kill is certain: a voidling has the Imp's evasion.
 		Voidling->GetAbilitySystemComponent()->SetNumericAttributeBase(
 			UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
 		UCataclysmSkillEffects::ApplyHit(Player.Character, Voidling, 100000.0f);
