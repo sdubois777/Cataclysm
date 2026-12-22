@@ -973,6 +973,14 @@ public:
 	int32 AilmentsCashedIn = 0;
 
 	/**
+	 * What the ailments this skill's last swing cashed in took from every enemy together, health and energy shield. Written
+	 * by `CashInOwnAilmentsAround`; read for a row of `UCataclysmStrikeSkill::CashInDealtToStruckPercentStat` (Quietus's
+	 * skill enchantment, DTH-FST-U-1, 2026-12-21) and by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float DamageCashedIn = 0.0f;
+
+	/**
 	 * Every Poison, Bleed and Necrosis this skill's caster laid on an enemy within the row's `CashInRadius` of `Centre`
 	 * deals all the damage it had left, at once, and ends; answers how many, and records it in `AilmentsCashedIn`.
 	 * Issue #2885, the Death draft's N15, slice DS4: the Fist's Quietus. THE PRECEDENT'S OWN CALL, the enchantment row
@@ -2295,6 +2303,13 @@ protected:
 	 * unaffected.
 	 */
 	virtual bool StaysWhereARowPutIt(const AActor* Target) const { return false; }
+
+	/**
+	 * Whether a row has this use lay no `Pin` on `Target`. Nobody but a strike that tears its weapon out of an enemy already
+	 * pinned (Impale's skill enchantment, DEM-SPR-H-4, 2026-12-21, `UCataclysmStrikeSkill::LeavesThePinOff`). Read by
+	 * `ApplyForcedMovementTo`; every other movement and hold is unaffected.
+	 */
+	virtual bool LeavesThePinOff(const AActor* Target) const { return false; }
 
 	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.

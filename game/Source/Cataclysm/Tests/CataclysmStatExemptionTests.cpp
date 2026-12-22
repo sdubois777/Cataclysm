@@ -13350,9 +13350,10 @@ namespace CataclysmStatExemptionTest
 	/**
 	 * `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps`, read by `UCataclysmMovementSkill::
 	 * LeapChainReachCm` and `LeapChainLeaps` through `WornRowStat` with the skill's tags after a leap lands. Savage Leap's
-	 * skill enchantment, WAR-GAX-M-1, accepted 2026-12-19. Nought with nothing granted; granted 8 and 2 on lines requiring
-	 * `Slot.Movement`, 800 cm and 2 leaps, and the leap leaps on; nought for the same skill as a charge, and nought once
-	 * retagged off that slot. What the chain does is `Cataclysm.WarDeathDeliveryTwo.SavageLeap`'s.
+	 * skill enchantment, WAR-GAX-M-1, accepted 2026-12-19, and Flashpoint's, DEM-SW-M-1, accepted 2026-12-21. Nought with
+	 * nothing granted; granted 8 and 2 on lines requiring `Slot.Movement`, 800 cm and 2 leaps; and nought once retagged off
+	 * that slot. What the chain does is `Cataclysm.WarDeathDeliveryTwo.SavageLeap`'s for a leap and
+	 * `Cataclysm.ThirdSkillEnchantment.`'s for a charge.
 	 */
 	void ProbeMovementLeapChain(FAutomationTestBase& Test, bool bReach)
 	{

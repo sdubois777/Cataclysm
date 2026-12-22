@@ -4119,6 +4119,37 @@ namespace
 	}
 }
 
+const TCHAR* ACataclysmMinion::TrapBlastGrowsMetresPerSecondStat = TEXT("trap_blast_grows_metres_per_second");
+
+float ACataclysmMinion::TrapBlastGrowsCmPerSecondFor(const AActor* Player, const FGameplayTagContainer& SkillTags)
+{
+	// WITH THE SKILL'S OWN TAGS, not the trap's: the row names Impaler. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+	return Theirs
+		? FMath::Max(0.0f, Theirs->StatForSkill(FName(TrapBlastGrowsMetresPerSecondStat), SkillTags, 0.0f)) * 100.0f
+		: 0.0f;
+}
+
+float ACataclysmMinion::SecondsWaitedArmed() const
+{
+	// `SkillTrapArmsAtAgeSeconds` IS THE AGE IT WAS ARMED AT once it is armed, on every path that arms a trap.
+	return IsSkillTrap() && bSkillTrapArmed
+		? FMath::Max(0.0f, GetGameTimeSinceCreation() - SkillTrapArmsAtAgeSeconds)
+		: 0.0f;
+}
+
+float ACataclysmMinion::GrownBlastRadiusCm(float RadiusCm, const FGameplayTagContainer& SkillTags) const
+{
+	const float CmPerSecond = TrapBlastGrowsCmPerSecondFor(Summoner.Get(), SkillTags);
+	if (CmPerSecond <= 0.0f || RadiusCm <= 0.0f)
+	{
+		return RadiusCm;
+	}
+	// NEVER SMALLER THAN THE SKILL'S OWN, for a skill whose circle is already past the most a row grows one to.
+	return FMath::Max(RadiusCm, FMath::Min(TrapBlastGrowsToCm, RadiusCm + CmPerSecond * SecondsWaitedArmed()));
+}
+
 float ACataclysmMinion::SkillTrapArmingSecondsFor(const AActor* Player, const FGameplayTagContainer& TrapTags,
 												  const ACataclysmMinion* Self)
 {
@@ -5175,6 +5206,9 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	// shot, and does not place another trap. A W8 trap holds its row with the flag already off; a converted slot that
 	// holds a W8 row casts that row's effect the same way.
 	AsTheTraps.Params.bPlacesTrap = false;
+	// AND ITS CIRCLE AS WIDE AS THE WAIT HAS MADE IT, WHEN A ROW SAYS SO (Impaler's skill enchantment, WAR-SPR-H-2,
+	// 2026-12-21): see `TrapBlastGrowsMetresPerSecondStat`. Before the cast, which widens it by area of effect.
+	AsTheTraps.Params.RadiusCm = GrownBlastRadiusCm(AsTheTraps.Params.RadiusCm, Skill.Tags);
 	AActor* const Enemy = IsValid(TriggeringEnemy) ? TriggeringEnemy : nullptr;
 	const FVector Place = Enemy ? Enemy->GetActorLocation() : GetActorLocation();
 	// BY THE SENTENCE OF THE SLOT THE SKILL WAS MADE FOR, NOT THE KEY THE TRAP WAS PLACED FROM: ruled 2026-10-25 (Q-L3b,

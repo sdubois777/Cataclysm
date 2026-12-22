@@ -717,6 +717,74 @@ public:
 	static constexpr float RearArcDegrees = 180.0f;
 
 	/**
+	 * `strike_cracks_back_percent`: "Searing Lash cracks behind you as well, for 70% of its damage" (Searing Lash's skill
+	 * enchantment, DEM-WHP-H-5, accepted by the coordinating session 2026-12-21). Flat, asked with the skill's tags; rows
+	 * from several items ADD, by the owner's rule of 2026-12-05. Above nought, each swing of this strike also strikes every
+	 * enemy in ITS OWN REACH AND ITS OWN ARC TURNED ROUND BEHIND THE AIM, for that percent of the figure the swing's own
+	 * blow is struck for. ONE ATTACK, as the rear reach above is: an enemy the swing's own area holds is struck once, by the
+	 * swing at the full figure; the count of enemies struck together includes those behind; and each is struck through the
+	 * same `HitTargets`, so what the skill's row states, Searing Lash's `Burn=1`, is laid on them too. Drawn behind as well
+	 * as in front. Used in place of the rear reach above on a skill given both, which no row does. Not for a use a row makes
+	 * hit every enemy nearby, whose sphere already reaches behind. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeCracksBackPercentStat;
+
+	/** What `StrikeCracksBackPercentStat` comes to for this skill, in percent of the swing's figure; never below nought. */
+	float CracksBackPercent() const;
+
+	/**
+	 * `strike_tears_out_of_pinned_percent`: "Impaling an enemy that is already pinned tears the spear out: it deals
+	 * 150%-250% weapon damage to everything within 3 meters and ends the pin" (Impale's skill enchantment, DEM-SPR-H-4,
+	 * ruled by the coordinating session 2026-12-21). Flat, the percent of weapon damage, asked with the skill's tags; rows
+	 * from several items ADD. Above nought:
+	 *
+	 * - AN ENEMY PINNED AS THE SWING STRIKES, BY ANY PIN (ruled: "Any pin counts, Nail Down's included"), is noted before the
+	 *   blow. The blow lands as it does without the row, and lays no pin of its own on that enemy in this use (ruled: "it does
+	 *   not pin again on that press"; `LeavesThePinOff`).
+	 * - AFTER THE BLOW, if it landed, every enemy within `TearsOutWithinCm` of where that enemy stands, itself among them, is
+	 *   struck for the percent (`TearTheWeaponOutOf`), and then its pin ends (`UCataclysmSkillEffects::ReleasePin`), with
+	 *   whatever the pin made it take. The pin ends AFTER the damage, so the enemy torn from still takes what its pin adds:
+	 *   a judgement of the building session.
+	 * - AN EVADED BLOW TEARS NOTHING OUT and the pin stands: an evaded blow applies nothing it carries (the owner,
+	 *   2026-09-05). One the blow KILLED is still torn from: the sentence asks for the impaling, not for a survivor.
+	 *
+	 * The damage is an area hit of this skill, widened by area of effect, dealt through `ApplyHit` and not `HitTargets`, so it
+	 * lays no pin and no burn. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeTearsOutOfPinnedPercentStat;
+
+	/** What `StrikeTearsOutOfPinnedPercentStat` comes to for this skill, in percent of weapon damage; never below nought. */
+	float TearsOutOfPinnedPercent() const;
+
+	/** "Everything within 3 meters", in centimetres, before area of effect. */
+	static constexpr float TearsOutWithinCm = 300.0f;
+
+	/** How many times this use has torn its weapon out of a pinned enemy. Read by tests. */
+	int32 TimesTornOut = 0;
+
+	/** Whether `Target` was already pinned when a swing of this use struck it, with the row: this use pins it no more. */
+	virtual bool LeavesThePinOff(const AActor* Target) const override;
+
+	/**
+	 * `cash_in_dealt_to_struck_percent`: "Quietus's strike also deals the enemy you strike 30%-50% of everything its cash-in
+	 * dealt; that added damage cannot be a critical strike" (Quietus's skill enchantment, DTH-FST-U-1, accepted by the
+	 * coordinating session 2026-12-21). Flat, asked with the skill's tags; rows from several items ADD. Above nought, for a
+	 * strike that cashes ailments in (`CashInRadius`): once they have been, the enemy the blow landed on, if it lives, takes
+	 * that percent of `DamageCashedIn` as one more hit of this skill. WHAT THE CASH-IN DEALT is what those ailments took from
+	 * every enemy, health and energy shield, so nothing past an enemy's last point is counted. The added hit meets the
+	 * enemy's own armour and resistances; no modifier of the user's is applied to it, since the ailments were priced with
+	 * them, and no weapon sub-type; it is no critical strike, as the sentence says, and it leeches nothing. An evaded blow
+	 * adds nothing. No gameplay attribute.
+	 */
+	static const TCHAR* CashInDealtToStruckPercentStat;
+
+	/** What `CashInDealtToStruckPercentStat` comes to for this skill, in percent of the cash-in; never below nought. */
+	float CashInDealtToStruckPercent() const;
+
+	/** What the last swing's cash-in sent at the enemy struck, before that enemy's defences; nought for none. Read by tests. */
+	float CashInSentAtTheStruck = 0.0f;
+
+	/**
 	 * How wide a strike's line is: 2 metres, 1 either side of the aim. The sentence states no width. The coordinating
 	 * session accepted 2 metres on 2026-12-11, the width of the Death trees' line (DTH-SPR-H-1); no fetched page of
 	 * another game stated a width for a thrust.
@@ -1067,6 +1135,18 @@ public:
 private:
 	void Repeat();
 	void Finish();
+
+	/**
+	 * For a row of `StrikeTearsOutOfPinnedPercentStat`: strike every enemy within `TearsOutWithinCm` of `Pinned`, which stood
+	 * at `StoodAt` as the swing struck it, for `Percent` of weapon damage, and end its pin. Nothing if the blow was evaded.
+	 */
+	void TearTheWeaponOutOf(AActor* Pinned, const FVector& StoodAt, float Percent);
+
+	/** The enemies already pinned when a swing of this use struck them, for `LeavesThePinOff`. Emptied by each use. */
+	TArray<TWeakObjectPtr<const AActor>> FoundPinnedThisUse;
+
+	/** For a row of `CashInDealtToStruckPercentStat`: strike the nearest living enemy of `Landed` for its share of the cash-in. */
+	void DealTheCashInToTheStruck(const TArray<AActor*>& Landed);
 
 	/** Start this use's ring (`StrikeRollsOutAsARingStat`) where it is cast, and its timer. */
 	void BeginTheRing();
@@ -1846,7 +1926,22 @@ public:
 	/** Whether a row gives this skill `ProjectileCastThroughCommandedStat`. */
 	bool CastsThroughCommandedWithRows() const;
 
-	/** The creature this use is cast through, or null to cast from the player. */
+	/**
+	 * `projectile_fired_from_a_gadget`: "Your Armor Piercing Bolt is fired from your gadget nearest your aim, if one stands,
+	 * and flies 14 meters from there" (Armor Piercing Bolt's skill enchantment, accepted by the coordinating session
+	 * 2026-12-21). Flat, 1 to grant, asked with the skill's tags. Set, the player's own press casts the use from their
+	 * living GADGET whose place is nearest the aimed point, at any distance from the player, exactly as
+	 * `ProjectileCastThroughCommandedStat` casts one through a creature: it is the player's own shot, at its own damage and
+	 * its own range, measured from the gadget. A gadget is `ACataclysmMinion::IsGadget`: a turret, a ballista or a skill
+	 * gadget, and not a trap. With none standing, the use is cast from the player as before. Never for a free start, which
+	 * has a place of its own. A skill holding both stats is cast through any creature commanded. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileFiredFromAGadgetStat;
+
+	/** Whether a row gives this skill `ProjectileFiredFromAGadgetStat`. */
+	bool FiredFromAGadgetWithRows() const;
+
+	/** The creature or gadget this use is cast through, or null to cast from the player. */
 	AActor* CommandedToCastThrough() const;
 
 	/**
@@ -1988,16 +2083,36 @@ public:
 	 * FEWER THAN IT ASKED FOR BINDS NOTHING AND IS NOT A FAILURE. A Tether thrown
 	 * at a lone enemy has nothing to tie it to. The bolt still flies.
 	 *
+	 * AND MORE, WHEN A ROW SAYS SO: up to `TetherMostEnemies`, with one line between
+	 * EACH PAIR of those found. See `TetherMostEnemiesStat`.
+	 *
 	 * Public so a test can bind a line without waiting for a throw to connect.
 	 *
-	 * @return the line, or null when none was made
+	 * @return the line, or null when none was made. The first of them when there are several
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Skill")
 	class ACataclysmTether* BindTether(AActor* Caster);
 
-	/** The line this use bound, or null. Read by tests. */
+	/** The line this use bound, or null. The first of `TethersBound`. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	TObjectPtr<class ACataclysmTether> Tethered;
+
+	/**
+	 * `tether_most_enemies`: "Tether binds up to 3-4 enemies into one burning web instead of 2" (Tether's skill enchantment,
+	 * DEM-WHP-S-2, accepted by the coordinating session 2026-12-21). Flat, asked with the skill's tags: THE MOST ENEMIES
+	 * BOUND, a total and not an addition, so of rows on several items THE LARGEST counts (`LargestOfItsRows`). Never fewer
+	 * than the row's own `TetherTargets`. The nearest are found as without the row, and with at least `TetherTargets` of
+	 * them ONE LINE IS BOUND BETWEEN EACH PAIR (ruled 2026-12-21): 3 for three enemies, 6 for four, one for two. Each is an
+	 * ordinary tether: it holds its two within the row's length for the row's seconds and sets alight what touches it, an
+	 * enemy bound by the other lines included; when an enemy dies, only its own lines go (ruled). No gameplay attribute.
+	 */
+	static const TCHAR* TetherMostEnemiesStat;
+
+	/** How many enemies this skill's tether binds at most: its row's `TetherTargets`, or `TetherMostEnemiesStat`'s if more. */
+	int32 TetherMostEnemies() const;
+
+	/** Every line the last use bound, in the order it bound them. Read by tests. */
+	TArray<TWeakObjectPtr<class ACataclysmTether>> TethersBound;
 
 	// `CommandedStrikes`, how many commanded creatures Compel's last use ordered onto its target, moved to
 	// `UCataclysmSkillTemplate` on 2026-11-24 with the order itself, so the Greatsword's Gravebell can give it from a
@@ -4636,8 +4751,11 @@ public:
 	/**
 	 * `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps`: "After landing, your Savage Leap leaps again to
 	 * the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage" (Savage Leap's skill
-	 * enchantment, WAR-GAX-M-1, accepted by the coordinating session 2026-12-19). Flat, asked with the skill's tags, so
-	 * the rows name Savage Leap alone. ONLY A LEAP. The leaps are a whole number, rounded. No gameplay attribute.
+	 * enchantment, WAR-GAX-M-1, accepted by the coordinating session 2026-12-19); and "Flashpoint carries on to the next
+	 * burning enemy within 8 meters, 2-3 more times, bursting at each" (Flashpoint's, DEM-SW-M-1, accepted 2026-12-21).
+	 * Flat, asked with the skill's tags, so each pair of rows names its own skill. A LEAP, OR A CHARGE THAT ARRIVES ONCE: a
+	 * walked charge, which states a duration, does not chain. The leaps are a whole number, rounded. No gameplay attribute.
+	 * What follows is the leap's; the charge's differences are at the end.
 	 *
 	 * WITH BOTH ABOVE NOUGHT, after the landing has done everything it does (`LeapOnFromEnemyToEnemy`), the leap goes on
 	 * `SecondsPerChainedLeap` apart, divided by the attack speed ratio as a chain's steps are:
@@ -4653,6 +4771,17 @@ public:
 	 * - with no such enemy in reach, or the leaps spent, the use ends where it stands. A first landing with no enemy in
 	 *   reach of it ends as it does without the rows (ruled 2026-12-19).
 	 * While it runs, the player's other skills wait (`ItsWholeRunBlocksOtherSkills`), as a chained flicker's run does.
+	 *
+	 * A CHARGE GOES ON AS IT ARRIVED (`DartOnTo`), by the same choice of enemy, the same time between and the same end:
+	 * - ONLY TO WHAT ITS ROW MAY REACH: a row stating `Requires=Burning`, as Flashpoint does, goes on only to a burning
+	 *   enemy ("the next burning enemy");
+	 * - it strikes everything within its radius of THE LINE IT RAN, as its first arrival does, and does what that arrival's
+	 *   blow does: puts out the fires it finds, strikes at THE FULL FIGURE, since the sentence takes nothing off, sets
+	 *   alight what it struck, shoves aside, and lays the row's named effects. What the first arrival leaves on the ground
+	 *   is not repeated, as for a leap;
+	 * - it passes through enemy bodies, which its first run does only when something says so: the enemy just struck usually
+	 *   stands between it and the next, and a move stopped there would carry on to nobody. A judgement of the building
+	 *   session.
 	 */
 	static const TCHAR* MovementLeapChainReachMetresStat;
 	static const TCHAR* MovementLeapChainLeapsStat;
@@ -4663,10 +4792,10 @@ public:
 	/** What `MovementLeapChainLeapsStat` comes to for this skill, rounded to a whole number, never below nought. */
 	int32 LeapChainLeaps() const;
 
-	/** Whether this move is a leap both leap chain rows reach. */
+	/** Whether this move is a leap, or a charge that arrives once, that both leap chain rows reach. */
 	bool LeapsOnFromEnemyToEnemy() const;
 
-	/** "each slam dealing 30% less damage": every chained slam's share of the first slam's figure. */
+	/** "each slam dealing 30% less damage": every chained slam's share of the first slam's figure. A leap's; not a charge's. */
 	static constexpr float ChainedSlamShare = 0.7f;
 
 	/**
@@ -4676,7 +4805,10 @@ public:
 	 */
 	static constexpr float SecondsPerChainedLeap = 0.3f;
 
-	/** The leaps this use has chained after its first landing, and every enemy its slams have struck. Read by tests. */
+	/**
+	 * The leaps, or a charge's darts, this use has chained after its first landing, and every enemy its slams have struck.
+	 * Read by tests.
+	 */
 	int32 LeapsChained = 0;
 	TArray<TWeakObjectPtr<AActor>> SlammedThisUse;
 
@@ -5549,6 +5681,9 @@ private:
 
 	/** One chained leap: to the next enemy, slam there, and end the use when there is no next or no leap left. */
 	void LeapOnOnce();
+
+	/** One chained dart of a charge: along the line to `Next`, striking what stands by it as the first arrival did. */
+	void DartOnTo(AActor* Next);
 
 	/** The enemy the next chained leap goes to, from where the caster stands, or null. */
 	AActor* NextToLeapTo() const;

@@ -1201,7 +1201,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// How far a landed leap may leap on to the next enemy, in metres, and how many more times, read by
 		// UCataclysmMovementSkill::LeapChainReachCm and LeapChainLeaps through WornRowStat with the skill's tags after
 		// the landing: "After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more
-		// times, each slam dealing 30% less damage" (WAR-GAX-M-1, accepted 2026-12-19). No gameplay attribute and no base.
+		// times, each slam dealing 30% less damage" (WAR-GAX-M-1, accepted 2026-12-19). And how a charge that arrives once
+		// carries on: "Flashpoint carries on to the next burning enemy within 8 meters, 2-3 more times, bursting at each"
+		// (DEM-SW-M-1, accepted 2026-12-21). No gameplay attribute and no base.
 		TEXT("movement_leap_chain_reach_metres"),
 		TEXT("movement_leap_chain_leaps"),
 		// Whether an aura stands around its caster's nearest permanent minion instead of the caster, read by
