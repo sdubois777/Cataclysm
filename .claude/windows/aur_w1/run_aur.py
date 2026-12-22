@@ -374,7 +374,7 @@ def window(head):
     code = run([sys.executable, "-u", "tools/unreal_build.py", "tests"], suite_log)
     suite_lines = suite_log.read_text(encoding="utf-8", errors="replace").splitlines()
     for l in suite_lines:
-        if l.startswith(("Build:", "Tests:", "Declared:", "Test saves:")) or "skipped part" in l:
+        if l.startswith(("Build:", "Process ", "Tests:", "Declared:", "Test saves:")) or "skipped part" in l:
             say(f"suite: {l[:400]}")
     for wanted in ("Tests:", "Declared:", "Test saves:"):
         if not any(l.startswith(wanted) for l in suite_lines):
@@ -406,11 +406,15 @@ def window(head):
         say(f"engine log kept as {kept.name}, {kept.stat().st_size} bytes")
         memory = [l for l in kept.read_text(encoding="utf-8", errors="replace").splitlines()
                   if "CataclysmTestMemorySummary:" in l]
-        say(f"memory: {(memory[-1].strip() if memory else '(no CataclysmTestMemorySummary: line found)')[:400]}")
-        # THE SUITE'S TIME AND MEMORY, beside the base run's (window bc-w1), recorded and not judged.
-        say(suite_seconds_line(kept.read_text(encoding="utf-8", errors="replace")))
-        if memory:
-            say(memory_against_base(memory[-1]))
+        for line in memory or ["(no CataclysmTestMemorySummary: line found)"]:
+            say(f"memory: {line.strip()[:400]}")
+        # THE SUITE'S TIME AND MEMORY, beside the base run's (window bc-w1), recorded and not judged. ONLY OF A RUN IN ONE
+        # EDITOR: since 2026-12-21 the suite runs in several, this log is theirs joined, and each one's seconds and
+        # memory are in its "Process" line above.
+        if not any(l.startswith("Process ") for l in suite_lines):
+            say(suite_seconds_line(kept.read_text(encoding="utf-8", errors="replace")))
+            if memory:
+                say(memory_against_base(memory[-1]))
 
     # THE PYTHON SUITE, started beside the Unreal suite: waited for here, before ruff and the proof.
     code = python.wait()

@@ -266,6 +266,10 @@ public:
 	 * request: "Horde, 12 floors, walk 12 days, 9 days until it bites", the walk
 	 * in `UCataclysmEmpireMapLayout::WalkPartFor`'s words. The examples above
 	 * are the lines as they were before it.
+	 *
+	 * A DUNGEON THE VOID SENT, ON A CITY HOLDING VOID STACKS, ENDS WITH WHAT
+	 * CLEARING IT TAKES OFF, since 2026-12-21: "..., 9 days until it bites,
+	 * clearing it removes 3 Void stacks". Never more than the city holds.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static TArray<FString> DungeonLinesFor(const UCataclysmEmpireRun* Run,

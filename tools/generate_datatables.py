@@ -470,6 +470,11 @@ SHAPE_RIDERS = {
     "GroundAilment": "the ailment the skill's own ground lays on whoever "
                      "stands in it, each sweep, one of SKILL_ROW_AILMENTS. "
                      "Needs GroundRadius and GroundDuration",
+    # THE VOID STAFF'S GRAVITY WELL, 2026-12-21. A rider because every shape
+    # that leaves ground leaves it through the same function in the game.
+    "GroundPullSpeed": "metres a second at which the skill's own ground draws "
+                       "the enemies standing in it toward its centre. Needs "
+                       "GroundRadius, GroundDuration and GroundPercent",
 }
 
 #: Closed value sets for the text riders above.
@@ -942,7 +947,11 @@ SHAPE_PARAMS = {
                # Skull Splitter's gore, the ailment a killing blow's explosion
                # lays beside `OnDeath=Gore` and `OnDeathRange` (the WS4 plan's
                # P9) (`check_war_skill_keys_ws4c`).
-               "OnDeathAilment", "OnDeathAilmentMagnitude"},
+               "OnDeathAilment", "OnDeathAilmentMagnitude",
+               # THE VOID WARHAMMER'S FAULT, 2026-12-21: the same blow lands
+               # again this many seconds later, where the first one was struck
+               # (`check_void_skill_keys`).
+               "StrikesAgainAfter"},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -993,7 +1002,12 @@ SHAPE_PARAMS = {
                    # placed area still lands at the cursor. The five rows whose
                    # sentences send them to a point state this
                    # (`check_a_shot_that_lands_at_its_aim`).
-                   "LandsAtAim"},
+                   "LandsAtAim",
+                   # THE FIRST VOID WEAPON SKILLS, 2026-12-21: a Pull that
+                   # draws toward where the area lands and not toward the
+                   # caster (No Way Out), and one made as the `CastDelay`
+                   # begins (Fallen Moon) (`check_void_skill_keys`).
+                   "PullsToLandingPoint", "PullsAtDelayStart"},
     # `Interval` JOINED ON 2026-09-02 WITH THE SPEAR'S HELD FAST, whose
     # sentence has a per-second half: "any pinned enemy within 12 meters is
     # set alight again each second it is held". Until then a self buff was
@@ -1066,7 +1080,12 @@ SHAPE_PARAMS = {
                  # the `Terrain=Wall` rider (P13). Smoke Bomb's cloud (P14)
                  # needs no key: a self buff now lays the Ground riders at the
                  # cast (`check_war_skill_keys_ws4d`).
-                 "WallSheltersPercent"},
+                 "WallSheltersPercent",
+                 # THE VOID WARHAMMER'S WEIGHT, 2026-12-21: each blow draws the
+                 # enemies within this many metres of the one struck toward it,
+                 # in place of moving the one struck
+                 # (`check_void_skill_keys`).
+                 "PullsNeighboursWithin"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -1279,6 +1298,7 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_war_skill_keys_ws4b(params, shape, where)
     check_war_skill_keys_ws4c(params, where)
     check_war_skill_keys_ws4d(params, where)
+    check_void_skill_keys(params, where)
     # LAST, so a key's own check names its own partner first: Shield Wall's `WallSheltersPercent` asks for a
     # `TerrainSize` and a `TerrainDuration` in its own words (`check_war_skill_keys_ws4d`).
     check_a_reach_at_death_and_a_terrains_size(params, where)
@@ -1460,6 +1480,55 @@ def check_war_skill_keys_ws4d(params: dict[str, str], where: str) -> None:
         if number("Duration") <= 0.0:
             raise DataError(f"{where}: WallSheltersPercent needs a Duration above nought: the wall is raised by a "
                             f"buff's cast")
+
+
+def check_void_skill_keys(params: dict[str, str], where: str) -> None:
+    """Refuse the first Void weapon skills' keys where they could not do what they say. 2026-12-21.
+
+    `PullsToLandingPoint` (No Way Out, Fallen Moon) is a switch written 1
+    beside a `ForcedMovement` naming Pull, on an area placed at the aim: a
+    `Speed` or a `Pierce` strikes along a line. `PullsAtDelayStart` (Fallen
+    Moon) is a switch written 1 beside it and a `CastDelay` above nought.
+    `PullsNeighboursWithin` (Weight) is above nought, beside `EveryBlow=1` and a
+    `ForcedMovement` naming Pull. `StrikesAgainAfter` (Fault) is above nought,
+    on a strike that lands one blow. `GroundPullSpeed` (Gravity Well) is above
+    nought, beside the three Ground keys above nought. The engine's
+    `UCataclysmSkillShapes::ParseParams` refuses the same rows; which shapes may
+    state each key is `SHAPE_PARAMS` and `SHAPE_RIDERS`.
+    """
+    def number(key: str) -> float:
+        return float(params.get(key, "0"))
+
+    pulls = "Pull" in [each.strip() for each in params.get("ForcedMovement", "").split(",")]
+
+    for key in ("PullsToLandingPoint", "PullsAtDelayStart"):
+        if key in params and number(key) != 1.0:
+            raise DataError(f"{where}: {key}={params[key]} must be 1")
+    for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed"):
+        if key in params and number(key) <= 0.0:
+            raise DataError(f"{where}: {key}={params[key]} must be above nought")
+
+    if "PullsToLandingPoint" in params:
+        if not pulls:
+            raise DataError(f"{where}: PullsToLandingPoint needs a ForcedMovement naming Pull, or there is no pull for "
+                            f"it to aim")
+        if number("Speed") > 0.0 or number("Pierce") > 0.0:
+            raise DataError(f"{where}: PullsToLandingPoint needs an area placed at the aim: a Speed or a Pierce "
+                            f"strikes along a line and lands at no one point")
+    if "PullsAtDelayStart" in params and ("PullsToLandingPoint" not in params or number("CastDelay") <= 0.0):
+        raise DataError(f"{where}: PullsAtDelayStart needs PullsToLandingPoint=1 and a CastDelay above nought, or there "
+                        f"is no delay whose start could pull")
+    if "PullsNeighboursWithin" in params and not (is_on(params, "EveryBlow") and pulls):
+        raise DataError(f"{where}: PullsNeighboursWithin needs EveryBlow=1 and a ForcedMovement naming Pull, or no blow "
+                        f"pulls anything")
+    if "StrikesAgainAfter" in params and any(
+            number(key) > 0.0 for key in ("Duration", "Interval", "ChargeTime", "PlacesTrap", "DisarmsUntilRecalled")):
+        raise DataError(f"{where}: StrikesAgainAfter repeats one blow: a spin, a held swing, a placed trap and a planted "
+                        f"weapon land none for it to repeat")
+    if "GroundPullSpeed" in params and any(
+            number(key) <= 0.0 for key in ("GroundRadius", "GroundDuration", "GroundPercent")):
+        raise DataError(f"{where}: GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above "
+                        f"nought, or no ground is left to pull")
 
 
 def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:
@@ -3222,6 +3291,15 @@ def parse_tier_one(effect: str, row: int) -> tuple[str, float, float]:
                     f"no magnitude at all, so there is no number to publish")
 
 
+#: A sentence corrected after its row's name was in use, and the name the row keeps. `row_name` builds a city upgrade's
+#: name from its sentence, so correcting one of its first 40 characters would rename the row, which the C++ finds the
+#: upgrade by (`UCataclysmCityUpgradeMapping`) and a saved run holds. Issue #1285, ruled 2026-09-14.
+CITY_UPGRADE_KEPT_ROW_NAMES = {
+    "Increases the chance of dungeons on this city being Volatile dungeons by 25%.":
+        "Explorer_Increases_the_chance_of_dungeons_on_thie",
+}
+
+
 def city_upgrades(book) -> list[dict]:
     """City upgrades and what each is worth at tiers 1, 2 and 3.
 
@@ -3285,7 +3363,8 @@ def city_upgrades(book) -> list[dict]:
         prices = _city_upgrade_prices(raw, headers, index, effect,
                                       bool(tier2_cell or tier3_cell))
 
-        out.append({"Name": row_name(branch or "Unbranched", effect[:40]),
+        out.append({"Name": CITY_UPGRADE_KEPT_ROW_NAMES.get(effect)
+                    or row_name(branch or "Unbranched", effect[:40]),
                     "Branch": branch,
                     "BranchUndecided": "True" if not branch else "False",
                     "IsOneTimeUse": "True" if one_time else "False",
@@ -17531,6 +17610,25 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "buff_planted_as_banner_metres": CodeBuiltStat(above=0.0),
     "aura_strikes_most_armoured_percent": CodeBuiltStat(above=0.0),
     "wall_bends_into_half_ring_metres": CodeBuiltStat(above=0.0),
+    # Shield Charge's turning walk (WAR-SHD-M-6, 2026-12-09) and Smoke Bomb's throw (WAR-DAG-P-4, 2026-12-10), built
+    # before this table and entered with their rows. Shield Charge's second row, on `skill_range`, is not code built.
+    "charge_turn_degrees": CodeBuiltStat(above=0.0),
+    "buff_ground_thrown_metres": CodeBuiltStat(above=0.0),
+    # The first batch for skills that had no enchantment an item could roll, 2026-12-21 (DEM-DAG-P-2, DEM-STF-M-6,
+    # DEM-WHP-U-2, DEM-WND-S-1, WAR-SPR-P-1, DTH-SPR-U-2).
+    "buff_rear_hits_after_moving_seconds": CodeBuiltStat(above=0.0),
+    "swap_ground_follows_partner": CodeBuiltStat(exactly=1.0),
+    "gathers_at_aim_within_metres": CodeBuiltStat(above=0.0),
+    "debuff_passes_to_more_enemies": CodeBuiltStat(above=0.0),
+    "buff_gadgets_volley_metres": CodeBuiltStat(above=0.0),
+    "charge_extends_per_kill_metres": CodeBuiltStat(above=0.0),
+    # The second such batch, 2026-12-21 (DEM-SW-P-1, DTH-SW-P-4, DTH-SPR-P-4, DEM-WND-P-6, DTH-GAX-U-3). Exhume's other
+    # stat, `summon_health_and_damage`, is a `more` row and has its own refusal below.
+    "buff_third_burning_hit_consumes_more_percent": CodeBuiltStat(above=0.0),
+    "buff_kills_add_seconds_not_fervour": CodeBuiltStat(above=0.0),
+    "buff_end_quick_short_grip_seconds": CodeBuiltStat(above=0.0),
+    "debuff_burn_ticks_splash_percent": CodeBuiltStat(above=0.0),
+    "summon_reserve_shared_with": CodeBuiltStat(above=0.0),
     # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
     "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
     "impact_erupts_again_percent": CodeBuiltStat(above=0.0),
@@ -17545,9 +17643,17 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "thrall_ignored_by_old_pack_seconds": CodeBuiltStat(above=0.0),
 }
 
-#: The code-built stats written before the table, each refused by its own function above it.
+#: THE HEALTH AND DAMAGE OF WHAT A SUMMON SKILL RAISES, as rows on a base of
+#: 100: Exhume's skill enchantment (DTH-GAX-U-3, 2026-12-21), "each with 40%
+#: less health and damage", a `more` row of -40.
+#: `UCataclysmSummonSkill::SummonHealthAndDamageStat` holds the same name.
+SUMMON_HEALTH_AND_DAMAGE_STAT = "summon_health_and_damage"
+
+#: The code-built stats refused by a function of their own and not by the table: the ones written before it, above, and
+#: `summon_health_and_damage`, whose row is `more` where the table asks for `flat`.
 CODE_BUILT_STATS_WITH_THEIR_OWN_REFUSAL = frozenset(BURIED_WEAPON_SPLIT_BOUNDS) | {
     PROJECTILE_SEEKS_CURSED_METRES_STAT,
+    SUMMON_HEALTH_AND_DAMAGE_STAT,
     # The Bolt Turret's fan (WAR-XB-S-1, 2026-12-14): refused with the two older machine-bolt stats by
     # `refuse_a_machine_bolt_row_the_game_cannot_read`, which also asks for a percent at most 100 and for Required Tags
     # that reach a machine with a bolt speed, which this table cannot say.
@@ -17584,6 +17690,40 @@ def refuse_a_code_built_stat_row_the_game_cannot_read(sheet: str, rows: list[dic
             if allowed.above is not None and value <= allowed.above:
                 problems.append(
                     f"{who}: states {value:g} on {stat!r}, and the figure must be above {allowed.above:g}.")
+    return problems
+
+
+def refuse_a_summon_health_and_damage_row_the_game_cannot_read(sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `SUMMON_HEALTH_AND_DAMAGE_STAT` is `more` or `increased`, has no action, is scoped, and states a figure
+    above -100 that is not nought. 2026-12-21.
+
+    `UCataclysmSummonSkill::HealthAndDamageShareOfWhatRises` applies the rows to a base of 100, so a `flat` 40 would
+    read as 40 percent MORE and never as the 40 percent less a sentence means. At -100 and below nothing is left.
+    """
+    problems = []
+    for row in rows:
+        if str(row.get("Stat") or "").strip() != SUMMON_HEALTH_AND_DAMAGE_STAT:
+            continue
+        who = f"{sheet}/{row['Name']}"
+        stat = SUMMON_HEALTH_AND_DAMAGE_STAT
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind not in ("more", "increased"):
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The skill applies the rows to a base of 100, so "
+                f"the row must be 'more' or 'increased'.")
+        action = str(row.get("Action") or "").strip()
+        if action:
+            problems.append(
+                f"{who}: states {stat!r} with the action {action!r}. The stat is a stat line the skill asks for, and "
+                f"an action row is not one.")
+        if not [tag for tag in str(row.get("RequiredTags") or "").split(",") if tag.strip()]:
+            problems.append(
+                f"{who}: states {stat!r} with no Required Tags. The skill asks for it with its own tags, so an "
+                f"unscoped row reaches every summon skill. Name the skill's tags.")
+        for value in sorted({float(row.get("ValueLow") or 0.0), float(row.get("ValueHigh") or 0.0)}):
+            if value == 0.0 or value <= -100.0:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}. The figure is above -100 and not 0.")
     return problems
 
 #: WHETHER A MOVE IS LAUNCHED FORWARD THROUGH ENEMIES WITH ITS BLAST AT THE
@@ -19299,7 +19439,7 @@ def refuse_a_reserve_percent_row_the_game_cannot_read(
     """A row on `MINION_RESERVE_PERCENT_LESS_STAT` is one its reader adds.
 
     IT IS READ AS A FLAT FIGURE, so any other kind works on a base of nought
-    and changes NOTHING; a tag but none, `Type.Deployable` or `Type.Trap`
+    and changes NOTHING; a tag outside `MINION_RESERVE_PERCENT_REQUIRED_TAGS`
     matches no kind that reserves; an action is not a stat line. EACH END IS A
     PERCENTAGE OTHER THAN NOUGHT AND NO FURTHER FROM IT THAN
     `MAX_MINION_RESERVE_PERCENT`, AND BOTH ENDS HAVE ONE SIGN: a row is less or
@@ -19325,8 +19465,8 @@ def refuse_a_reserve_percent_row_the_game_cannot_read(
             problems.append(
                 f"{who}: states {stat!r} under the required tags {tags!r}. "
                 f"The game asks with the tags of the kind that reserves, so "
-                f"the row requires nothing, 'Type.Deployable' or 'Type.Trap'; "
-                f"any other tag matches no kind that reserves.")
+                f"the row requires nothing, 'Type.Deployable', 'Type.Trap' or "
+                f"'Type.Gadget'; any other tag matches no kind that reserves.")
         action = str(row.get("Action") or "").strip()
         if action:
             problems.append(
@@ -19392,9 +19532,11 @@ ROLL_SKILL_AILMENTS_STATUSES = tuple(
     status for status in APPLY_STATUSES
     if status not in ("Stagger", "Random Debuff"))
 
-#: The furthest its Event Value may reach, in metres: the nova radius the
-#: nearby smites keep to.
-MAX_ROLL_SKILL_AILMENTS_METRES = 10.0
+#: The furthest its Event Value may reach, in metres. It was 10, the nova radius
+#: the nearby smites keep to, until 2026-12-21, when Blood Frenzy's skill
+#: enchantment (WAR-GAX-P-1) was written at the skill's own 15 metres: "Casting
+#: Blood Frenzy rolls 100% bleed chance on every enemy within 15 metres".
+MAX_ROLL_SKILL_AILMENTS_METRES = 15.0
 
 #: THE ACTIONS THAT READ A `Stack Seconds` CELL, built from the same names the
 #: reading branches of `enchantment_effects` test rather than typed again. Issue
@@ -21002,6 +21144,10 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # AND EACH CODE-BUILT SKILL ENCHANTMENT STAT IS FLAT, SCOPED, WITH NO ACTION,
     # AT ITS ALLOWED FIGURE: one table, `CODE_BUILT_STATS`. Ruled 2026-12-14.
     problems.extend(refuse_a_code_built_stat_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    # AND EXHUME'S SHARE OF HEALTH AND DAMAGE IS A PERCENTAGE LESS OR MORE,
+    # NOT A FLAT FIGURE. 2026-12-21.
+    problems.extend(refuse_a_summon_health_and_damage_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     return problems

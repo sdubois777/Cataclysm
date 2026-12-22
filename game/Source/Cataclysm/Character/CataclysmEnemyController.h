@@ -679,6 +679,26 @@ public:
 	ECataclysmBrainAction Think();
 
 	/**
+	 * Whether this brain noticing `Target`, having had no target, starts a fight, which is one of the moments the run is
+	 * saved at. Three rules, ruled by the coordinating session on 2026-12-21; `docs/Save_System_Design.md` section 6 has
+	 * them and why.
+	 *
+	 * A BOSS'S FIGHT ALWAYS STARTS ONE, whoever else is fighting, because leaving a losing boss fight by closing the game
+	 * is what the frequent saving is there to stop. A boss is a Gatekeeper of any kind, a Cataclysm arena's boss, or any
+	 * creature at the Boss rung or above. NOTICING ONE OF THE PLAYER'S MINIONS COUNTS AS WELL: a boss that turns from a
+	 * minion to the player never had no target, so that turn is not a notice and would otherwise go unsaved. One the
+	 * player commands is not a boss here.
+	 *
+	 * A PLAYER'S FIGHT STARTS when nobody else was fighting that player. ANY OTHER FIGHT -- a creature and a minion --
+	 * starts when nobody at all was fighting. So a pack that notices the player saves once and not once a creature, and
+	 * a creature that notices the player while the player's minions fight others is still saved at that moment.
+	 *
+	 * EVERY BRAIN IN THE WORLD IS ASKED, the player's minions' included, because they are driven by this class too. One
+	 * whose body or target is dead is not fighting: it holds its target only until its next pass.
+	 */
+	bool StartsAFight(const AActor* Target) const;
+
+	/**
 	 * Where to wander to next, or false if this character cannot pick a point.
 	 *
 	 * SEPARATE FROM THE STATE MACHINE ON PURPOSE, the same split

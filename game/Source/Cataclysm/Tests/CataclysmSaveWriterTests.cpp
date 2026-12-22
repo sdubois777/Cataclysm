@@ -104,12 +104,18 @@ namespace CataclysmSaveWriterTest
 	}
 
 	/**
-	 * Delete whatever a writer wrote, once anything in flight has landed.
+	 * Delete whatever a writer wrote, once nothing is still writing it.
+	 *
+	 * NOT WITH `WaitForSlot`, WHICH WAITS FOR A FILE TO APPEAR. Until 2026-12-21
+	 * it was, and a test that never writes one of the two slots, usually the
+	 * character's, waited the whole two seconds for it: 15 waits in 14 tests, 30
+	 * seconds of test time in every whole run. A write is on record before the
+	 * call that starts it returns, so with none in flight nothing can arrive.
 	 *
 	 * @param bWriteWasStarted  whether a write was started that has not been
-	 *                          seen to finish. When it was, this waits for the
-	 *                          file before deleting it, so the background write
-	 *                          cannot arrive afterwards and fail.
+	 *                          seen to finish. When it was, this waits for it to
+	 *                          finish before deleting the file, so that it
+	 *                          cannot land on a deleted file and fail.
 	 */
 	static void Forget(const UCataclysmSaveWriter* Writer,
 					   bool bWriteWasStarted = false)
@@ -128,7 +134,11 @@ namespace CataclysmSaveWriterTest
 
 			if (bWriteWasStarted)
 			{
-				WaitForSlot(Slot);
+				const double GiveUpAt = FPlatformTime::Seconds() + LongestWaitForAWriteSeconds;
+				while (FCataclysmSaveStorage::HasAWriteInFlight(Slot) && FPlatformTime::Seconds() < GiveUpAt)
+				{
+					FPlatformProcess::Sleep(0.01f);
+				}
 			}
 
 			if (UGameplayStatics::DoesSaveGameExist(Slot, UserIndex))

@@ -111,7 +111,10 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                # Skull Splitter's gore, the ailment a killing blow's explosion
                # lays, joined on 2026-11-29 with slice WS4c (issue #2972). No
                # enemy ability uses it.
-               "OnDeathAilment", "OnDeathAilmentMagnitude"),
+               "OnDeathAilment", "OnDeathAilmentMagnitude",
+               # The Void Warhammer's Fault, whose blow lands again later,
+               # joined on 2026-12-21. No enemy ability uses it.
+               "StrikesAgainAfter"),
     # A PROJECTILE MAY REPEAT since 2026-09-01. Butcher's Bill throws thirty
     # axes over ten seconds, which needs the Count, Duration and Interval a
     # Summon has always had. No enemy ability uses them on a projectile yet.
@@ -151,7 +154,12 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                    # flying its whole range joined on 2026-12-02 (Dark Star,
                    # Bile Flask, Nightshade, Blood Pyre, Sundering Throw). No
                    # enemy ability uses it: enemies fire their own shots.
-                   "LandsAtAim"),
+                   "LandsAtAim",
+                   # A pull toward where the area lands, and one made as the
+                   # delay begins, joined on 2026-12-21 with the first Void
+                   # weapon skills (No Way Out, Fallen Moon). No enemy ability
+                   # uses either.
+                   "PullsToLandingPoint", "PullsAtDelayStart"),
     # `Interval` joined on 2026-09-02 with the Spear's Held Fast, which is
     # the first self buff that repeats. No enemy ability states it yet.
     # `HoldsFervour` joined on 2026-11-24 with slice DS3 (the Death draft's N8,
@@ -193,7 +201,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  # Shield Wall's shelter behind the wall the buff raises,
                  # joined the same day with slice WS4d (issue #2972). No enemy
                  # ability uses it.
-                 "WallSheltersPercent"),
+                 "WallSheltersPercent",
+                 # The Void Warhammer's Weight, whose every blow draws the
+                 # enemies near the one struck, joined on 2026-12-21. No enemy
+                 # ability uses it.
+                 "PullsNeighboursWithin"),
     # `MaxTargets` JOINED ON 2026-09-01, and the engine had always read it: all
     # three movement modes that hit anything hand it straight to the targeting
     # search. The Spear's Nail Down impales "the first enemy you reach" where the
@@ -352,7 +364,10 @@ RIDERS = ("GroundRadius", "GroundDuration", "GroundPercent", "GroundHitsAllies",
           # `GroundAilment` joined on 2026-11-28 with the War weapon skills'
           # slice WS2 (issue #2972, Sundering Throw's embedded sword). No enemy
           # ability states it.
-          "GroundAilment")
+          "GroundAilment",
+          # `GroundPullSpeed` joined on 2026-12-21 with the Void Staff's Gravity
+          # Well, whose ground draws enemies in. No enemy ability states it.
+          "GroundPullSpeed")
 
 #: How long a target is immune to being stunned again, from the anti-stun-lock
 #: rule in section VI of `docs/Cataclysm_GDD_v2.md`. Any ability that stuns has

@@ -2070,11 +2070,10 @@ int32 UCataclysmEnemyModifiers::TimedStep(AActor* Character, float StepSeconds)
 						Max * SacrificeHealShareOfHealth);
 				}
 
-				// AND COMMANDER, WHICH THE DESIGN CHOSE FOR THE ROW'S "temporary damage buffs": "The damage buff
-				// is Commander" (docs/DECISIONS.md, 2026-09-05), rather than inventing a second buff. Commander is
-				// 20% increased movement speed and attack speed (`Buff_Commander`, the owner's two stats of
-				// 2026-08-20), so it hits more often, not harder. The row's own text still says "damage buffs";
-				// issue #2876 is that wording, which lives in the design workbook and is changed there.
+				// AND COMMANDER, WHICH THE ROW NAMES since 2026-12-21 (issue #2876). The design had chosen it for the row's
+				// older words, "temporary damage buffs": "The damage buff is Commander" (docs/DECISIONS.md, 2026-09-05),
+				// rather than inventing a second buff. Commander is 20% increased movement speed and attack speed
+				// (`Buff_Commander`, the owner's two stats of 2026-08-20), so it hits more often, not harder.
 				const FGameplayTag Buff =
 					UCataclysmSkillShapes::StatusTagFor(TEXT("Commander"));
 				if (Buff.IsValid())

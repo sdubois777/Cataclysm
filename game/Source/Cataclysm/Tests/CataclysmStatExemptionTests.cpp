@@ -16728,6 +16728,398 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `buff_rear_hits_after_moving_seconds` (Slipstream, DEM-DAG-P-2), read by
+	 * `UCataclysmSelfBuffSkill::RearHitsAfterMovingSeconds`.
+	 */
+	void ProbeBuffRearHitsAfterMovingSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=8; Requires=RearHit; RefundsCooldown=Movement"),
+			TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no such second"), Skill->RearHitsAfterMovingSeconds(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffRearHitsAfterMovingSecondsStat, 1.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_rear_hits_after_moving_seconds is read: 1 granted gives 1 second"),
+					   Skill->RearHitsAfterMovingSeconds(), 1.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->RearHitsAfterMovingSeconds(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `swap_ground_follows_partner` (Vesselstep, DEM-STF-M-6), read by
+	 * `UCataclysmMovementSkill::SwapGroundFollowsPartner`.
+	 */
+	void ProbeSwapGroundFollowsPartner(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = ImpSnareReapingSkillOn<UCataclysmMovementSkill>(
+			Holder, ECataclysmAbilitySlot::Movement, TEXT("Mode=Swap; Range=14; Radius=3; GroundRadius=3; GroundDuration=4; GroundPercent=25"),
+			TEXT("Type.Spell, Slot.Movement"));
+		if (!Test.TestNotNull(TEXT("a trade"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the ground stays"), Skill->SwapGroundFollowsPartner());
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::SwapGroundFollowsPartnerStat, 1.0f, TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("swap_ground_follows_partner is read: 1 granted gives true"), Skill->SwapGroundFollowsPartner());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Spell"));
+		Test.TestFalse(TEXT("and the same skill retagged off the movement slot gives false"), Skill->SwapGroundFollowsPartner());
+	}
+
+	/**
+	 * `gathers_at_aim_within_metres` (The Gathering, DEM-WHP-U-2), read by
+	 * `UCataclysmSkillTemplate::GathersAtAimWithinCm`.
+	 */
+	void ProbeGathersAtAimWithinMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=14; Angle=360; ForcedMovement=Pull, Knockdown; ForcedMovementDuration=2"),
+			TEXT("Type.Melee, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the heap is at the feet"), Skill->GathersAtAimWithinCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSkillTemplate::GathersAtAimWithinMetresStat, 12.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("gathers_at_aim_within_metres is read: 12 granted gives 1200 cm"),
+					   Skill->GathersAtAimWithinCm(), 1200.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->GathersAtAimWithinCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `debuff_passes_to_more_enemies` (Whisper of Madness, DEM-WND-S-1), read by
+	 * `UCataclysmDebuffSkill::PassesToMoreEnemies`.
+	 */
+	void ProbeDebuffPassesToMoreEnemies(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmDebuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmDebuffSkill>(
+			Holder, ECataclysmAbilitySlot::Special, TEXT("Range=15; MaxTargets=1; EffectDuration=6; Effect=Madness"),
+			TEXT("Type.Spell, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a curse"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it passes to nobody"), Skill->PassesToMoreEnemies(), 0);
+		GrantFlatRequiring(Holder.Actor, UCataclysmDebuffSkill::DebuffPassesToMoreEnemiesStat, 3.0f,
+						   TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("debuff_passes_to_more_enemies is read: 3 granted gives 3"),
+					   Skill->PassesToMoreEnemies(), 3);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Spell"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"),
+					   Skill->PassesToMoreEnemies(), 0);
+	}
+
+	/**
+	 * `buff_gadgets_volley_metres` (Phalanx Stance, WAR-SPR-P-1), read by
+	 * `UCataclysmSelfBuffSkill::GadgetsVolleyCm`.
+	 */
+	void ProbeBuffGadgetsVolleyMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=8; AllyRadius=10; AllyGadgetsOnly=1; AllyIncreasedDamage=15"),
+			TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no volley"), Skill->GadgetsVolleyCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffGadgetsVolleyMetresStat, 10.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_gadgets_volley_metres is read: 10 granted gives 1000 cm"),
+					   Skill->GadgetsVolleyCm(), 1000.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->GadgetsVolleyCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `charge_extends_per_kill_metres` (Pale Rider, DTH-SPR-U-2), read by
+	 * `UCataclysmMovementSkill::ExtendsPerKillCm`.
+	 */
+	void ProbeChargeExtendsPerKillMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = ImpSnareReapingSkillOn<UCataclysmMovementSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Mode=Charge; Range=14; Duration=1.5; Radius=2.5"),
+			TEXT("Type.Melee, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a walked charge"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a kill adds nothing"), Skill->ExtendsPerKillCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::ChargeExtendsPerKillMetresStat, 2.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("charge_extends_per_kill_metres is read: 2 granted gives 200 cm"),
+					   Skill->ExtendsPerKillCm(), 200.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->ExtendsPerKillCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `buff_third_burning_hit_consumes_more_percent`, read by `UCataclysmSelfBuffSkill::ThirdBurningHitMorePercent` with
+	 * the buff's tags for each hit on a burning enemy. Ashen Edge's skill enchantment, DEM-SW-P-1, 2026-12-21. Asked with
+	 * nothing granted it answers nought; granted 50 on a line requiring `Slot.Support` it answers 50, and nought once the
+	 * buff is retagged off that slot. The hits themselves are `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeBuffThirdBurningHitConsumes(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=10; ConsumeRadius=4"), TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no hit consumes a fire"), Skill->ThirdBurningHitMorePercent(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffThirdBurningHitConsumesStat, 50.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_third_burning_hit_consumes_more_percent is read: 50 granted gives 50"),
+					   Skill->ThirdBurningHitMorePercent(), 50.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->ThirdBurningHitMorePercent(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `buff_kills_add_seconds_not_fervour`, read by `UCataclysmSelfBuffSkill::SecondsAKillAddsNotFervour` with the buff's
+	 * tags at each kill. Cold Blood's skill enchantment, DTH-SW-P-4, 2026-12-21. Asked as the stat above is, at 1. What a
+	 * kill then pays and adds is `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeBuffKillsAddSecondsNotFervour(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=6; HoldsFervour=1"), TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a kill adds no time"), Skill->SecondsAKillAddsNotFervour(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffKillsAddSecondsNotFervourStat, 1.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_kills_add_seconds_not_fervour is read: 1 granted gives 1 second"),
+					   Skill->SecondsAKillAddsNotFervour(), 1.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->SecondsAKillAddsNotFervour(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `buff_end_quick_short_grip_seconds`, read by `UCataclysmSelfBuffSkill::QuickShortGripSeconds` with the buff's tags
+	 * as the buff ends. Grim Reach's skill enchantment, DTH-SPR-P-4, 2026-12-21. Asked as the two stats above are, at 5.
+	 * What the grip does is `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeBuffEndQuickShortGripSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=10; MeleeReachMetres=3"),
+			TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no short grip"), Skill->QuickShortGripSeconds(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffEndQuickShortGripSecondsStat, 5.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_end_quick_short_grip_seconds is read: 5 granted gives 5 seconds"),
+					   Skill->QuickShortGripSeconds(), 5.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->QuickShortGripSeconds(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `debuff_burn_ticks_splash_percent`, read by `UCataclysmDebuffSkill::BurnTickSplashPercent` with the hex's tags at
+	 * each burn tick. Hex of Cinders' skill enchantment, DEM-WND-P-6, 2026-12-21. Asked as the stats above are, at 20.
+	 * What a tick then splashes is `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeDebuffBurnTicksSplashPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmDebuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmDebuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Range=12; MaxTargets=1; EffectDuration=6; Effect=Shred"),
+			TEXT("Type.Debuff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a debuff skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no tick splashes"), Skill->BurnTickSplashPercent(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmDebuffSkill::DebuffBurnTicksSplashPercentStat, 20.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("debuff_burn_ticks_splash_percent is read: 20 granted gives 20"),
+					   Skill->BurnTickSplashPercent(), 20.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Debuff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->BurnTickSplashPercent(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `summon_health_and_damage`, read by `UCataclysmSummonSkill::HealthAndDamageShareOfWhatRises` on a base of 100 as
+	 * each minion rises. Exhume's skill enchantment, DTH-GAX-U-3, 2026-12-21. A `more -40` ROW, and not a flat one as the
+	 * stats above are: with nothing granted the share is 1; with the row, requiring `Slot.Ultimate`, 0.6; with two such
+	 * rows 0.36; and 1 again once the skill is retagged off that slot. What rises is
+	 * `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeSummonHealthAndDamage(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSummonSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSummonSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Count=1; Minions=BoneReaper:1; Permanent=1"),
+			TEXT("Type.Summon, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a summon skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it rises with its whole health and damage"),
+					   Skill->HealthAndDamageShareOfWhatRises(), 1.0f, 0.001f);
+		const auto Grant = [&Holder](int32 Rows)
+		{
+			FCataclysmStatModifier Less;
+			Less.Bucket = ECataclysmStatBucket::More;
+			Less.Source = ECataclysmModifierSource::Enchantment;
+			Less.Value = -40.0f;
+			Less.RequiredTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Slot.Ultimate"));
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmSummonSkill::SummonHealthAndDamageStat));
+			Line.Base = 0.0f;
+			Line.Modifiers.Init(Less, Rows);
+			Holder.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		};
+		Grant(1);
+		Test.TestEqual(TEXT("summon_health_and_damage is read: 40 percent less gives 0.6"),
+					   Skill->HealthAndDamageShareOfWhatRises(), 0.6f, 0.001f);
+		Grant(2);
+		Test.TestEqual(TEXT("two such rows multiply to 0.36"), Skill->HealthAndDamageShareOfWhatRises(), 0.36f, 0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Summon"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives the whole again"),
+					   Skill->HealthAndDamageShareOfWhatRises(), 1.0f, 0.001f);
+	}
+
+	/**
+	 * `summon_reserve_shared_with`, read by `FervourReserveFor` in CataclysmSkillTemplates.cpp, asked here through
+	 * `UCataclysmSummonSkill::FervourReserveOfOne`. A summon skill reserving 15 is priced at 15 with nothing granted, at
+	 * half with one more to share it, at a third with two, and at 15 again once it no longer holds the row's tag. The two
+	 * Reapers together, and beside other reductions, are `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeSummonReserveSharedWith(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSummonSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSummonSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Count=1; Minions=BoneReaper:1; FervourReserve=15; Permanent=1"),
+			TEXT("Type.Summon, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a summon skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: one reserves 15"), Skill->FervourReserveOfOne(), 15.0f, 0.001f);
+		const auto Grant = [&Holder](int32 Rows)
+		{
+			FCataclysmStatModifier Shared;
+			Shared.Bucket = ECataclysmStatBucket::Flat;
+			Shared.Source = ECataclysmModifierSource::Enchantment;
+			Shared.Value = 1.0f;
+			Shared.RequiredTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Slot.Ultimate"));
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			Inputs.FindOrAdd(FName(UCataclysmSummonSkill::SummonReserveSharedWithStat)).Modifiers.Init(Shared, Rows);
+			Holder.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		};
+		Grant(1);
+		Test.TestEqual(TEXT("summon_reserve_shared_with is read: shared with one more, each reserves 7.5"),
+					   Skill->FervourReserveOfOne(), 7.5f, 0.001f);
+		Grant(2);
+		Test.TestEqual(TEXT("and two such rows share it between three, 5 each"), Skill->FervourReserveOfOne(), 5.0f, 0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Summon"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot reserves 15 again"),
+					   Skill->FervourReserveOfOne(), 15.0f, 0.001f);
+	}
+
+	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
 	 * passively". The flag is granted after the turrets are placed, so each turret's step is called once by hand,
@@ -22851,6 +23243,18 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buff_planted_as_banner_metres"), &ProbeBuffPlantedAsBannerMetres},
 			{TEXT("aura_strikes_most_armoured_percent"), &ProbeAuraStrikesMostArmouredPercent},
 			{TEXT("wall_bends_into_half_ring_metres"), &ProbeWallBendsIntoHalfRingMetres},
+			{TEXT("buff_rear_hits_after_moving_seconds"), &ProbeBuffRearHitsAfterMovingSeconds},
+			{TEXT("swap_ground_follows_partner"), &ProbeSwapGroundFollowsPartner},
+			{TEXT("gathers_at_aim_within_metres"), &ProbeGathersAtAimWithinMetres},
+			{TEXT("debuff_passes_to_more_enemies"), &ProbeDebuffPassesToMoreEnemies},
+			{TEXT("buff_gadgets_volley_metres"), &ProbeBuffGadgetsVolleyMetres},
+			{TEXT("charge_extends_per_kill_metres"), &ProbeChargeExtendsPerKillMetres},
+			{TEXT("buff_third_burning_hit_consumes_more_percent"), &ProbeBuffThirdBurningHitConsumes},
+			{TEXT("buff_kills_add_seconds_not_fervour"), &ProbeBuffKillsAddSecondsNotFervour},
+			{TEXT("buff_end_quick_short_grip_seconds"), &ProbeBuffEndQuickShortGripSeconds},
+			{TEXT("debuff_burn_ticks_splash_percent"), &ProbeDebuffBurnTicksSplashPercent},
+			{TEXT("summon_health_and_damage"), &ProbeSummonHealthAndDamage},
+			{TEXT("summon_reserve_shared_with"), &ProbeSummonReserveSharedWith},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},

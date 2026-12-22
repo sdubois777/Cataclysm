@@ -15,6 +15,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/ScopeLock.h"
 #include "PlatformFeatures.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "SaveGameSystem.h"
 #include "Save/CataclysmDurableFile.h"
 #include "Save/CataclysmSaveRecord.h"
@@ -40,6 +41,116 @@ namespace
 		}
 		return Parsed;
 	}
+
+	/**
+	 * A record's fields as JSON text. `Fields` is the record itself or an `FRecordCopy` of one: only its class's
+	 * `UPROPERTY(SaveGame)` fields are read, so both hold everything this asks for.
+	 */
+	bool FieldsToJson(const UClass* Class, const void* Fields, int32 SchemaVersion, const FString& Type, FString& OutJson,
+					  FString& OutError)
+	{
+		// NAMED APART FROM THE GATHER in a CSV capture, whose own timer is in `UCataclysmSaveWriter::WriteTheRunRecord`.
+		CSV_SCOPED_TIMING_STAT_EXCLUSIVE(SaveRecordToJson);
+
+		const TSharedRef<FJsonObject> Json = MakeShared<FJsonObject>();
+
+		// THE VERSION FIELD IS CLAIMED FIRST, BEFORE ANY OTHER FIELD EXISTS, and
+		// that is the whole of how section 5 rule 1 is honoured. A JSON object has
+		// no inherent order; what it has is the order its keys were added in, which
+		// is the order they are written out in. Putting this key in the map before
+		// the converter runs is what puts it at the top of the file. The converter
+		// then overwrites the VALUE of a key that is already there, which does not
+		// move it. `Cataclysm.SaveStorage.TheSchemaVersionIsTheFirstThingInTheFile`
+		// reads the produced text and checks that this actually worked, rather than
+		// trusting the paragraph you are reading.
+		Json->SetNumberField(UCataclysmSaveRecord::SchemaVersionField, SchemaVersion);
+
+		// CPF_SaveGame IS WHAT DECIDES WHAT IS PERSISTED. Section 4: mark persisted
+		// fields UPROPERTY(SaveGame), so the set is declared on the field rather than
+		// maintained in a list beside it. Passing 0 here would write every property
+		// the class has, including whatever is transient.
+		//
+		// SkipStandardizeCase KEEPS THE JSON KEYS SPELLED THE WAY THE C++ FIELDS ARE.
+		// Without it the converter lowercases the first letter, so `SchemaVersion`
+		// would be written as `schemaVersion` while the reader looks the property up
+		// under its authored name. Reading would still work, because an FString map
+		// key compares without regard to case -- but a hand-written fixture and the
+		// C++ field would then be spelled two ways for no reason.
+		if (!FJsonObjectConverter::UStructToJsonAttributes(
+				Class, Fields, Json, CPF_SaveGame, 0, nullptr,
+				EJsonObjectConversionFlags::SkipStandardizeCase))
+		{
+			OutError = FString::Printf(TEXT("could not convert a %s record to JSON"), *Type);
+			return false;
+		}
+
+		const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+		if (!FJsonSerializer::Serialize(Json, Writer))
+		{
+			OutError = FString::Printf(TEXT("could not write a %s record out as text"), *Type);
+			return false;
+		}
+		Writer->Close();
+
+		return true;
+	}
+
+	/**
+	 * A RECORD'S PERSISTED FIELDS, COPIED, for the save's own task to turn into text while the game goes on and gathers
+	 * the next one into the record.
+	 *
+	 * PLAIN MEMORY AND NOT A SECOND RECORD OBJECT, so there is nothing for a garbage collection on the game thread to
+	 * collect or to wait for while the task reads it. It is laid out as the class is and holds only the
+	 * `UPROPERTY(SaveGame)` fields; every other byte is nought and nothing reads it.
+	 *
+	 * SAFE BECAUSE NO PERSISTED FIELD POINTS AT AN OBJECT, which a copy would not keep alive. A field that did would be
+	 * a fault in the record: `Cataclysm.SaveCost.NoRecordPersistsAPointerToAnObject` looks at every one.
+	 */
+	class FRecordCopy
+	{
+	public:
+		explicit FRecordCopy(const UCataclysmSaveRecord& Record)
+			: Class(Record.GetClass())
+			, SchemaVersion(Record.SchemaVersion)
+			, Type(Record.RecordType().ToString())
+			, Fields(FMemory::MallocZeroed(Class->GetPropertiesSize(), FMath::Max(Class->GetMinAlignment(), 16)))
+		{
+			for (TFieldIterator<FProperty> It(Class); It; ++It)
+			{
+				if (It->HasAnyPropertyFlags(CPF_SaveGame))
+				{
+					It->InitializeValue_InContainer(Fields);
+					It->CopyCompleteValue_InContainer(Fields, &Record);
+				}
+			}
+		}
+
+		~FRecordCopy()
+		{
+			for (TFieldIterator<FProperty> It(Class); It; ++It)
+			{
+				if (It->HasAnyPropertyFlags(CPF_SaveGame))
+				{
+					It->DestroyValue_InContainer(Fields);
+				}
+			}
+			FMemory::Free(Fields);
+		}
+
+		FRecordCopy(const FRecordCopy&) = delete;
+		FRecordCopy& operator=(const FRecordCopy&) = delete;
+
+		bool ToJson(FString& OutJson, FString& OutError) const
+		{
+			return FieldsToJson(Class, Fields, SchemaVersion, Type, OutJson, OutError);
+		}
+
+	private:
+		const UClass* Class;
+		int32 SchemaVersion;
+		FString Type;
+		void* Fields;
+	};
 
 	/** The text as the bytes that go in the file. UTF-8, and no byte order mark. */
 	void ToUtf8(const FString& Json, TArray<uint8>& OutBytes)
@@ -184,49 +295,7 @@ bool FCataclysmSaveStorage::ToJson(const UCataclysmSaveRecord* Record, FString& 
 		return false;
 	}
 
-	const TSharedRef<FJsonObject> Json = MakeShared<FJsonObject>();
-
-	// THE VERSION FIELD IS CLAIMED FIRST, BEFORE ANY OTHER FIELD EXISTS, and
-	// that is the whole of how section 5 rule 1 is honoured. A JSON object has
-	// no inherent order; what it has is the order its keys were added in, which
-	// is the order they are written out in. Putting this key in the map before
-	// the converter runs is what puts it at the top of the file. The converter
-	// then overwrites the VALUE of a key that is already there, which does not
-	// move it. `Cataclysm.SaveStorage.TheSchemaVersionIsTheFirstThingInTheFile`
-	// reads the produced text and checks that this actually worked, rather than
-	// trusting the paragraph you are reading.
-	Json->SetNumberField(UCataclysmSaveRecord::SchemaVersionField, Record->SchemaVersion);
-
-	// CPF_SaveGame IS WHAT DECIDES WHAT IS PERSISTED. Section 4: mark persisted
-	// fields UPROPERTY(SaveGame), so the set is declared on the field rather than
-	// maintained in a list beside it. Passing 0 here would write every property
-	// the class has, including whatever is transient.
-	//
-	// SkipStandardizeCase KEEPS THE JSON KEYS SPELLED THE WAY THE C++ FIELDS ARE.
-	// Without it the converter lowercases the first letter, so `SchemaVersion`
-	// would be written as `schemaVersion` while the reader looks the property up
-	// under its authored name. Reading would still work, because an FString map
-	// key compares without regard to case -- but a hand-written fixture and the
-	// C++ field would then be spelled two ways for no reason.
-	if (!FJsonObjectConverter::UStructToJsonAttributes(
-			Record->GetClass(), Record, Json, CPF_SaveGame, 0, nullptr,
-			EJsonObjectConversionFlags::SkipStandardizeCase))
-	{
-		OutError = FString::Printf(TEXT("could not convert a %s record to JSON"),
-			*Record->RecordType().ToString());
-		return false;
-	}
-
-	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
-	if (!FJsonSerializer::Serialize(Json, Writer))
-	{
-		OutError = FString::Printf(TEXT("could not write a %s record out as text"),
-			*Record->RecordType().ToString());
-		return false;
-	}
-	Writer->Close();
-
-	return true;
+	return FieldsToJson(Record->GetClass(), Record, Record->SchemaVersion, Record->RecordType().ToString(), OutJson, OutError);
 }
 
 bool FCataclysmSaveStorage::ReadSchemaVersion(const FString& Json, int32& OutVersion)
@@ -392,26 +461,23 @@ bool FCataclysmSaveStorage::WriteToSlotAsync(const UCataclysmSaveRecord* Record,
 		return false;
 	}
 
-	// BUILT NOW, ON THIS THREAD. See the header: handing the record itself to a
-	// background thread would race the next frame's gather, and using the
-	// engine's own async call would write binary instead of JSON.
-	FString Json;
-	if (!ToJson(Record, Json, OutError))
+	if (Record == nullptr)
 	{
+		OutError = TEXT("there is no record to write");
 		return false;
 	}
 
-	TSharedRef<TArray<uint8>> Bytes = MakeShared<TArray<uint8>>();
-	ToUtf8(Json, *Bytes);
-	if (Bytes->Num() == 0)
+	// COPIED NOW, ON THIS THREAD, AND TURNED INTO TEXT BY THE TASK. See the header: handing the record itself to the
+	// task would race the next frame's gather. The text took the game thread once for every creature standing, on every
+	// save, and nothing on the game thread waits for it.
+	TSharedPtr<const FRecordCopy> Copy;
 	{
-		OutError = FString::Printf(TEXT("a %s record produced no bytes to write"),
-			*Record->RecordType().ToString());
-		return false;
+		CSV_SCOPED_TIMING_STAT_EXCLUSIVE(SaveRecordCopy);
+		Copy = MakeShared<FRecordCopy>(*Record);
 	}
 
 	// ON THIS FILE'S OWN PIPE, SO `WriteToSlot` CAN WAIT FOR IT. Issue #2494. The
-	// task does what `ISaveGameSystem::SaveGameAsync` does on the engine's pipe:
+	// task builds the text, then does what `ISaveGameSystem::SaveGameAsync` does on the engine's pipe:
 	// the blocking write (the durable one on Windows, since 2026-12-16), then the
 	// callback handed to the core ticker, with the same flags. `OnAsyncComplete`, the engine's helper for that last step,
 	// is protected, so its one line is repeated here.
@@ -423,10 +489,17 @@ bool FCataclysmSaveStorage::WriteToSlotAsync(const UCataclysmSaveRecord* Record,
 	FScopeLock Guard(&Writes.Lock);
 	ForgetFinishedWrites(Writes);
 	Writes.LastBySlot.Add(SlotName, Writes.Pipe.Launch(UE_SOURCE_LOCATION,
-		[SlotName, UserIndex, Bytes, WhenDone]()
+		[SlotName, UserIndex, Copy, WhenDone]()
 		{
 			FString WriteError;
-			const bool bSucceeded = CataclysmSaveStorageFiles::WriteBytes(SlotName, UserIndex, *Bytes, WriteError);
+			FString Json;
+			bool bSucceeded = Copy->ToJson(Json, WriteError);
+			if (bSucceeded)
+			{
+				TArray<uint8> Bytes;
+				ToUtf8(Json, Bytes);
+				bSucceeded = CataclysmSaveStorageFiles::WriteBytes(SlotName, UserIndex, Bytes, WriteError);
+			}
 			if (!bSucceeded)
 			{
 				// THE REASON, which `WhenDone` cannot carry: the writer's own line says only that the write failed.

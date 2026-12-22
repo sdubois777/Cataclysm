@@ -359,9 +359,12 @@ public:
 	/**
 	 * Infernal Sacrifice: what killing one ally is worth, and how often.
 	 *
-	 * EVERY FIGURE IS A JUDGEMENT. The row says "Sacrifice nearby allies to
-	 * heal yourself and gain temporary damage buffs" and states no healing, no
-	 * damage and no interval.
+	 * EVERY FIGURE WAS A JUDGEMENT, AND THE ROW STATES THEM SINCE 2026-12-21
+	 * (issue #2876). Until then it said "Sacrifice nearby allies to heal
+	 * yourself and gain temporary damage buffs", with no healing, no interval
+	 * and a damage buff the design had not chosen.
+	 * `tools/tests/test_apply_infernal_sacrifice_text.py` holds the row's
+	 * sentence to these three figures and to Commander's.
 	 *
 	 * ONE ALLY AT A TIME RATHER THAN ALL OF THEM. A creature that ate its
 	 * whole pack at once would remove the fight the player was having and

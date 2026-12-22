@@ -50,7 +50,8 @@ public:
 	 * Puts the Rampage model on the mesh before any component registers. Issue
 	 * #1542. CarriedRock hangs from the mesh's `hand_r` bone, and registering it
 	 * asks the mesh where that bone is. See
-	 * ACataclysmCharacterBase::WearBodyBeforeComponentsRegister.
+	 * ACataclysmCharacterBase::WearBodyBeforeComponentsRegister. A Brute with no
+	 * model, on a machine without the pack, does not register the rock.
 	 */
 	virtual void PreRegisterAllComponents() override;
 

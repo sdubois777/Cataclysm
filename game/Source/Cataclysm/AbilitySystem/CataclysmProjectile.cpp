@@ -26,6 +26,7 @@
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 // For the Null Emperor ten-piece's aura, which consumes an enemy's shot in flight, and the word it shows.
@@ -1310,6 +1311,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	// FROM WHERE ITS USE WAS CAST when that was another place than the firer's, ruled 2026-10-14: a gadget's copy.
 	const bool bFromBehind = bStrikesFromAPoint
 		? UCataclysmSkillEffects::IsBehindFrom(StrikesFromPoint, Target)
+			|| UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Firer)
 		: UCataclysmSkillEffects::IsBehind(Firer, Target);
 
 	// AND EVERY LANDED CONTACT AFTER THE FIRST KEEPS THE FIRER'S LATER-HIT

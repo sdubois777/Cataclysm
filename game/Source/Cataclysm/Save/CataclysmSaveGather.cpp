@@ -212,6 +212,8 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 		Saved.bHealthKeptLive = Mark->bHealthKeptLive;
 		Saved.TypeHealth = Mark->TypeHealth;
 		Saved.HealthFromRows = Mark->HealthFromRows;
+		Saved.HealthShare = Mark->HealthShare;
+		Saved.DamageShare = Mark->DamageShare;
 	}
 	return Saved;
 }

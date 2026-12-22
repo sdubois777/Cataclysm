@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -41,9 +42,10 @@ ACataclysmGroundZone::ACataclysmGroundZone()
 	// often for the same answer.
 	//
 	// SO TICKING IS POSSIBLE AND OFF, RATHER THAN IMPOSSIBLE. A patch that
-	// travels needs a per-frame step, and `bCanEverTick = false` cannot be
-	// turned on later -- it is decided once, here. `TravelAt` enables it for
-	// the one patch that asks. Issue #1649.
+	// travels, follows its owner or a creature, or draws enemies in needs a
+	// per-frame step, and `bCanEverTick = false` cannot be turned on later --
+	// it is decided once, here. `TickOnlyWhileNeeded` enables it for a patch
+	// that asks for one of the four. Issue #1649.
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
@@ -352,16 +354,120 @@ void ACataclysmGroundZone::TravelAt(const FVector& CentimetresPerSecond)
 {
 	TravelPerSecond = CentimetresPerSecond;
 
-	// ONLY A PATCH THAT ACTUALLY MOVES TICKS. Setting this to zero turns it
-	// back off, so a patch that stops travelling stops costing a frame. One
-	// that follows its owner goes on ticking for that.
-	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f);
+	// ONLY A PATCH WITH WORK FOR EVERY FRAME TICKS. Setting this to zero turns
+	// it back off, so a patch that stops travelling stops costing a frame. One
+	// that follows its owner or a creature, or draws enemies in, goes on
+	// ticking for that.
+	TickOnlyWhileNeeded();
 }
 
 void ACataclysmGroundZone::FollowItsOwnerAt(float PercentOfTheOwnersSpeed)
 {
 	FollowsItsOwnerAtPercent = FMath::Max(0.0f, PercentOfTheOwnersSpeed);
-	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f);
+	TickOnlyWhileNeeded();
+}
+
+void ACataclysmGroundZone::FollowTheCreature(AActor* Creature)
+{
+	FollowsCreature = Creature;
+	TickOnlyWhileNeeded();
+}
+
+void ACataclysmGroundZone::TickOnlyWhileNeeded()
+{
+	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f
+						|| FollowsCreature.IsValid() || EnemyPullPerSecond > 0.0f);
+}
+
+TArray<TWeakObjectPtr<ACataclysmGroundZone>> ACataclysmGroundZone::EnemyPullZones;
+
+void ACataclysmGroundZone::PullEnemiesAt(float CentimetresPerSecond)
+{
+	EnemyPullPerSecond = FMath::Max(0.0f, CentimetresPerSecond);
+	EnemyPullZones.RemoveAll([this](const TWeakObjectPtr<ACataclysmGroundZone>& Zone)
+	{
+		return !Zone.IsValid() || Zone.Get() == this;
+	});
+	if (EnemyPullPerSecond > 0.0f)
+	{
+		EnemyPullZones.Add(this);
+	}
+	TickOnlyWhileNeeded();
+}
+
+bool ACataclysmGroundZone::AnotherPullIsNearer(const FVector& Point) const
+{
+	const double Mine = FVector::DistSquared2D(Point, Centre());
+	bool bPastThisOne = false;
+	for (const TWeakObjectPtr<ACataclysmGroundZone>& Each : EnemyPullZones)
+	{
+		const ACataclysmGroundZone* Other = Each.Get();
+		if (Other == this)
+		{
+			bPastThisOne = true;
+			continue;
+		}
+		if (!Other || Other->GetWorld() != GetWorld() || !Other->Covers(Point))
+		{
+			continue;
+		}
+		// EQUALLY NEAR, THE EARLIER LAID DRAWS IT, so exactly one of the two does.
+		const double Theirs = FVector::DistSquared2D(Point, Other->Centre());
+		if (Theirs < Mine || (Theirs == Mine && !bPastThisOne))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+int32 ACataclysmGroundZone::PullStep(float StepSeconds)
+{
+	AActor* Source = GetOwner();
+	if (StepSeconds <= 0.0f || EnemyPullPerSecond <= 0.0f || !IsValid(Source))
+	{
+		return 0;
+	}
+
+	// THE SEARCH THE SWEEP MAKES, so what this patch slows and what it draws in cannot disagree about who is inside.
+	int32 Moved = 0;
+	const FVector Middle = Centre();
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm))
+	{
+		if (!IsValid(Enemy))
+		{
+			continue;
+		}
+		const FVector Stands = Enemy->GetActorLocation();
+		FVector Toward = Middle - Stands;
+		Toward.Z = 0.0;
+		const float Away = static_cast<float>(Toward.Size());
+		// WITHIN A CENTIMETRE IS AT THE CENTRE, or rounding would have it moved and noted as moved on every frame.
+		if (Away <= 1.0f || AnotherPullIsNearer(Stands)
+			|| UCataclysmSkillEffects::CrowdControlRefusedByHealthCeiling(Source, Enemy)
+			|| UCataclysmSkillTemplate::IsImmuneTo(Enemy, TEXT("Displacement")))
+		{
+			continue;
+		}
+
+		// THE STEP IS SHORTENED BY RESISTANCE AND THEN HELD TO THE GAP, so a resisting enemy is drawn more slowly and
+		// nobody is drawn past the centre and out of the far side.
+		const float Step = FMath::Min(Away, UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(
+												Enemy, EnemyPullPerSecond * StepSeconds));
+		if (Step <= 0.0f)
+		{
+			continue;
+		}
+		UCataclysmMovement::MoveWithoutSticking(Enemy, Toward / Away * Step);
+
+		// AND A HELD CREATURE'S OWN STEPS ARE MEASURED FROM WHERE IT NOW STANDS, as after every other displacement.
+		if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy))
+		{
+			Creature->NoteDisplaced();
+		}
+		++Moved;
+	}
+	return Moved;
 }
 
 float ACataclysmGroundZone::WalkSpeedOf(const AActor* Who)
@@ -374,6 +480,22 @@ float ACataclysmGroundZone::WalkSpeedOf(const AActor* Who)
 
 void ACataclysmGroundZone::FollowStep(float StepSeconds)
 {
+	// UNDER THE CREATURE IT WAS TOLD TO FOLLOW, wherever that has got to, while it lives (DEM-STF-M-6). ALONG THE GROUND,
+	// as below. Once the creature is dead or gone the patch stays where it last was: it is not then drawn to its owner.
+	if (const AActor* Followed = FollowsCreature.Get())
+	{
+		if (StepSeconds > 0.0f && !UCataclysmSkillEffects::IsDead(Followed))
+		{
+			FVector ToIt = Followed->GetActorLocation() - GetActorLocation();
+			ToIt.Z = 0.0;
+			if (!ToIt.IsNearlyZero())
+			{
+				MoveBy(ToIt);
+			}
+		}
+		return;
+	}
+
 	const AActor* Leader = GetOwner();
 	if (StepSeconds <= 0.0f || FollowsItsOwnerAtPercent <= 0.0f || !IsValid(Leader))
 	{
@@ -402,6 +524,7 @@ void ACataclysmGroundZone::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	TravelStep(DeltaSeconds);
 	FollowStep(DeltaSeconds);
+	PullStep(DeltaSeconds);
 }
 
 void ACataclysmGroundZone::TravelStep(float StepSeconds)
@@ -728,11 +851,13 @@ void ACataclysmGroundZone::SetProjectilePull(float DegreesPerSecond)
 
 void ACataclysmGroundZone::EndPlay(const EEndPlayReason::Type Reason)
 {
-	// OUT OF THE PULL REGISTER, and any entry already gone with it, so the register never grows past what stands.
-	PullZones.RemoveAll([this](const TWeakObjectPtr<ACataclysmGroundZone>& Zone)
+	// OUT OF BOTH PULL REGISTERS, and any entry already gone with it, so neither grows past what stands.
+	const auto GoneOrThis = [this](const TWeakObjectPtr<ACataclysmGroundZone>& Zone)
 	{
 		return !Zone.IsValid() || Zone.Get() == this;
-	});
+	};
+	PullZones.RemoveAll(GoneOrThis);
+	EnemyPullZones.RemoveAll(GoneOrThis);
 
 	// A PATCH THAT FINISHED ITS OWN LIFE LEAVES ITS DRAWINGS ALONE, which is
 	// the whole of the recorded decision to spawn them detached: the fire burns
