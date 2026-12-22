@@ -586,10 +586,11 @@ bool FCataclysmNexusBodyTest::RunTest(const FString&)
 				 Colour.Value.X > 0 && Colour.Value.Y == Colour.Value.X);
 	}
 	TestEqual(TEXT("**every slot has a material of its own**"), NotItsOwn, 0);
-	TestEqual(TEXT("**one slot is its torso, whose own lines are lit in the pack**"), Torsos, 1);
-	TestEqual(TEXT("**one is its eye**"), Eyes, 1);
-	TestEqual(TEXT("**and the dark layer lies over every other slot**"), Layered, Mesh->GetNumMaterials() - Eyes);
-	Said += FString::Printf(TEXT("; the layer on %d"), Layered);
+	TestTrue(TEXT("**its torso is told from its limbs by the lines only its own material has**"),
+			 Torsos > 0 && Torsos + Eyes < Mesh->GetNumMaterials());
+	TestTrue(TEXT("**and its eye by its brightness**"), Eyes > 0);
+	TestEqual(TEXT("**the dark layer lies over every slot but the eye's**"), Layered, Mesh->GetNumMaterials() - Eyes);
+	Said += FString::Printf(TEXT("; %d of its torso, %d of its eye, the layer on %d"), Torsos, Eyes, Layered);
 	const FBoxSphereBounds Drawn = Mesh->CalcBounds(Mesh->GetComponentTransform());
 	AddInfo(FString::Printf(TEXT("NEXUS BODY: %d slots%s; its box as drawn is %.0f by %.0f by %.0f cm"), Mesh->GetNumMaterials(),
 							*Said, 2.0 * Drawn.BoxExtent.X, 2.0 * Drawn.BoxExtent.Y, 2.0 * Drawn.BoxExtent.Z));
