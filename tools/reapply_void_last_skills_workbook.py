@@ -16,6 +16,9 @@ played.
   and does not count the health it gives back.
 - THE FOUR USE TIMES are the ones the accepted mana costs come from: 1.4 for Beckon, as Septic Hook's; 1.5 for Lance of
   Nothing, as Impale's; 1.2 for Null Bolt, as Malefice's; and 1.3 for Crack Together, as Soul Lash's.
+- MANY ARMS' 200% A LASH IS THE OWNER'S RULING of 2026-12-21: an Ultimate that strikes many times and keeps its user
+  from attacking deals 450% for every second it lasts, here nine lashes in 4 seconds. Its cost is one hit's of 400% that
+  reaches as many enemies, which the cost method answers for it (`skill_costs.PRICED_AS_ONE_HIT`).
 - DREAD WHISPER STATES ITS 150%, the Special slot's figure, because a curse with an empty cell deals nothing.
 - RIP AWAY CARRIES NO `Stat.Recovery` TAG: a skill tagged under it is a healing skill, and the owner's healing skills are
   Living Pyre and Blood Pyre alone (2026-10-09). What Rip Away gives back is leech.
@@ -165,13 +168,13 @@ WAND_AND_WHIP: tuple[VoidSkill, ...] = (
               "Strike", "Radius=5; Angle=45; Ailment=VoidSplinter; ForcedMovement=Pull; PullsToFarthest=1",
               cooldown=0, mana=9, damage=224, use_time=1.3),
     VoidSkill("Whip", "Ultimate", "Many Arms",
-              "Arms lash every enemy within 8 meters of you for 4 seconds, at once and then every half second, for "
-              "100% weapon damage a lash. Each lash drags what it hits toward you, bosses too: 2 meters the first "
+              "Arms lash every enemy within 8 meters of you 9 times in 4 seconds, at once and then every half second, "
+              "for 200% weapon damage a lash. Each lash drags what it hits toward you, bosses too: 2 meters the first "
               "time, and each drag within 5 seconds of the last half as far as the one before. A higher attack speed "
-              "lashes more often in that time.",
+              "lashes more often in that time. You can use only movement skills and auras until it ends.",
               "Type.AOE.PointBlank, Type.Melee, Keyword.CC",
               "Strike", "Radius=8; Angle=360; Duration=4; Interval=0.5; ForcedMovement=Pull; ForcedMovementDistance=2",
-              cooldown=40, mana=300, damage=100),
+              cooldown=31.3, mana=234, damage=200),
     VoidSkill("Whip", "Movement", "Dragged Under",
               "An arm pulls you under the floor and puts you down up to 12 meters away. Every enemy within 3 meters of "
               "you is taken along and set down around you, except a boss. Every enemy within 3 meters of where you "
