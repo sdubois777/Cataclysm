@@ -12,11 +12,13 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDetonation.h"
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
+#include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -24,6 +26,7 @@
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
@@ -71,6 +74,15 @@ namespace CataclysmNecromancerTreeEditTest
 	FCataclysmStatModifier Increased(float Value)
 	{
 		return Row(ECataclysmStatBucket::Increased, Value);
+	}
+
+	/** A row that holds while at least this many of the character's minions are within 6 metres of it. */
+	FCataclysmStatModifier WithMinionsNear(FCataclysmStatModifier Made, float AtLeast)
+	{
+		Made.Condition = ECataclysmStatCondition::MinionsInReachAtLeast;
+		Made.ConditionValue = AtLeast;
+		Made.ReachMetres = 6.0f;
+		return Made;
 	}
 
 	using FRows = TArray<TPair<const TCHAR*, FCataclysmStatModifier>>;
@@ -1099,6 +1111,131 @@ bool FCataclysmTreeEditReforgedTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("CONTROL: with ten guards the pool can hold the cost, so a use costs 20 again"),
 			  Guards->FervourCostFor(Raiser.System), 20.0f, 0.001f);
+	return true;
+}
+
+// ==========================================================================
+// 14. Ringed in Bone
+// ==========================================================================
+
+namespace CataclysmNecromancerTreeEditTest
+{
+	/** One kind of crowd control, and `By` laying it on `To`: whether it took hold. */
+	struct FHoldOfAKind
+	{
+		const TCHAR* Kind;
+		TFunction<bool(AActor* By, AActor* To)> TakesHold;
+	};
+
+	TArray<FHoldOfAKind> EveryKindOfHold()
+	{
+		using Effects = UCataclysmSkillEffects;
+		return {
+			{TEXT("a stun"), [](AActor* By, AActor* To)
+			 { return Effects::ApplyStun(By, To, 2.0f, /*DamageDealt=*/0.0f, /*bStunIsDesigned=*/true); }},
+			{TEXT("a knockdown"), [](AActor* By, AActor* To)
+			 { return Effects::ApplyKnockdown(By, To, 2.0f, /*DamageDealt=*/0.0f, /*bKnockdownIsDesigned=*/true); }},
+			{TEXT("a stagger"), [](AActor* By, AActor* To) { return Effects::ApplyStagger(By, To); }},
+			{TEXT("a knockback"), [](AActor* By, AActor* To) { return Effects::ApplyKnockback(By, To, 200.0f); }},
+			{TEXT("a pull"), [](AActor* By, AActor* To) { return Effects::ApplyPull(By, To, 100.0f); }},
+			{TEXT("a pin"), [](AActor* By, AActor* To) { return Effects::ApplyPin(By, To, 2.0f); }},
+			{TEXT("a fear"), [](AActor* By, AActor* To)
+			 { return UCataclysmFear::ApplyFear(By, To, 2.0f, By->GetActorLocation()); }},
+			{TEXT("a taunt"), [](AActor* By, AActor* To) { return UCataclysmTaunt::ApplyTaunt(By, To, 2.0f); }},
+			{TEXT("a silence"), [](AActor* By, AActor* To)
+			 { return UCataclysmSilence::ApplySilence(By, To, UCataclysmSilence::SilenceSeconds); }},
+			{TEXT("Madness"), [](AActor* By, AActor* To)
+			 { return Effects::ApplyNamedEffect(By, To, UCataclysmTeams::MadnessTag(), 3.0f, 0.0f, NAME_None); }}};
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditRingedInBoneTest,
+	"Cataclysm.NecromancerTreeEdit.RingedInBoneStopsEveryCrowdControlWithFiveMinionsNear",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * RINGED IN BONE (Necromancer_keystone_gr_kC): "While five or more of your minions are within 6 metres of you, nothing
+ * lowers your Movement Speed except using a skill, and no crowd control can be applied to you." Its row by hand,
+ * `immune_to_crowd_control` 1 while five are near, beside the 70 less crowd control resistance of the drawback "CC effects
+ * applied to you last 40%-70% longer", which took the 100 resistance this node gave until 2026-12-21 below immunity. Ten
+ * kinds, a silence and Madness among them, which asked no immunity until then; the one refused is told. CONTROLS: with
+ * the fifth minion 8 metres away, and with five and the drawback but no node, each of the ten takes hold.
+ */
+bool FCataclysmTreeEditRingedInBoneTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	using Effects = UCataclysmSkillEffects;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable())
+		|| !TestTrue(TEXT("set-up: the tags of a silence and of Madness"),
+					 UCataclysmSilence::SilencedTag().IsValid() && UCataclysmTeams::MadnessTag().IsValid()))
+	{
+		return false;
+	}
+	const FFoe Foe(World, FVector(4 * M, 0, 0));
+	const FVector FifthNear(0, 3 * M, 0);
+	const FVector FifthFar(0, 8 * M, 0);
+	for (const FVector& At : {FVector(0, -2 * M, 0), FVector(0, -4 * M, 0), FVector(-2 * M, 0, 0), FVector(-4 * M, 0, 0)})
+	{
+		Raise(Player, TEXT("Imp"), At, 0.0f);
+	}
+	ACataclysmMinion* Fifth = Raise(Player, TEXT("Imp"), FifthNear, 0.0f);
+	if (!TestTrue(TEXT("set-up: five imps"), Fifth && UCataclysmCommand::ThingsCommandedBy(Player.Actor).Num() == 5))
+	{
+		return false;
+	}
+
+	int32 Refusals = 0;
+	const FDelegateHandle Heard = Player.System->OnActionEvent.AddLambda(
+		[&Refusals](FName Raised) { Refusals += Raised == FName(TEXT("crowd_control_refused")) ? 1 : 0; });
+	const auto Expect = [this, &Player, &Foe, &Refusals](const TCHAR* Case, bool bTakesHold)
+	{
+		const TArray<FGameplayTag> Left = {Effects::StunnedTag(), Effects::KnockedDownTag(), Effects::StaggeredTag(),
+										   Effects::PinnedTag(), UCataclysmFear::FearedTag(), Effects::StunImmuneTag(),
+										   UCataclysmSilence::SilencedTag(), UCataclysmTeams::MadnessTag()};
+		for (const FHoldOfAKind& Each : EveryKindOfHold())
+		{
+			// EVERY EARLIER HOLD OFF, the 5 second window of a stun with them, and back to the origin.
+			for (const FGameplayTag& Tag : Left)
+			{
+				Effects::RemoveEffectsGranting(Player.Actor, Tag);
+			}
+			Player.Actor->SetActorLocation(FVector::ZeroVector);
+			const int32 Before = Refusals;
+			TestEqual(*FString::Printf(TEXT("%s: whether %s takes hold"), Case, Each.Kind),
+					  Each.TakesHold(Foe.Actor, Player.Actor), bTakesHold);
+			const bool bToldOfEachRefusal =
+				FCString::Strcmp(Each.Kind, TEXT("a silence")) == 0 || FCString::Strcmp(Each.Kind, TEXT("Madness")) == 0;
+			if (bToldOfEachRefusal)
+			{
+				TestEqual(*FString::Printf(TEXT("%s: how often the player is told that %s was refused"), Case, Each.Kind),
+						  Refusals - Before, bTakesHold ? 0 : 1);
+			}
+		}
+		UCataclysmTaunt::EndTauntsBy(Foe.Actor);
+	};
+
+	const FRows Drawback{{UCataclysmSkillEffects::CrowdControlResistanceStat, Flat(-70.0f)}};
+	FRows WithTheNode = Drawback;
+	WithTheNode.Add({TEXT("immune_to_crowd_control"), WithMinionsNear(Flat(1.0f), 5.0f)});
+
+	Player.Hold(Drawback);
+	TestTrue(TEXT("set-up: the drawback makes a second of crowd control longer than a second"),
+			 Effects::AfterCrowdControlResistance(Player.Actor, 1.0f) > 1.0f);
+	Expect(TEXT("CONTROL, five near and no node"), true);
+
+	Player.Hold(WithTheNode);
+	Expect(TEXT("**FIVE NEAR**"), false);
+
+	Fifth->SetActorLocation(FifthFar);
+	Expect(TEXT("CONTROL, four near and the fifth 8 metres away"), true);
+	Player.System->OnActionEvent.Remove(Heard);
 	return true;
 }
 

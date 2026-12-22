@@ -6283,6 +6283,14 @@ bool UCataclysmSkillEffects::ApplyNamedEffect(
 	{
 		return false;
 	}
+	// AND AN IMMUNITY TO CROWD CONTROL STOPS MADNESS, the owner's answer of 2026-12-21 to "Does immunity to crowd control
+	// also stop Madness?", so that "no crowd control can be applied to you" needs no exception. The refusal is told to the
+	// one it would have maddened, as a stun's is.
+	if (bMadness && UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Madness")))
+	{
+		NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
+		return false;
+	}
 	const bool bApplied = ApplyNamedEffectOnly(Instigator, Target, EffectTag, DurationSeconds,
 											   Magnitude, DamageType);
 	if (bMadness && bApplied)

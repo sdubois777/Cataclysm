@@ -164,12 +164,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRanksRingedInBoneTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Ringed in Bone, as ruled: "While five or more of your minions are within 6 metres of you, you cannot be stunned,
- * slowed or knocked back." Its two rows by hand, as the sheet writes them: `crowd_control_resistance` flat 100 and
- * `immune_to_slow` flat 1, each under `minions_in_reach_at_least` 5 within 6 metres. A player at 5 m a second, held a
- * 15% slow, with four Imps within 3 metres and a fifth at 8: slowed to 4.25, not immune, no resistance. A fifth within
- * reach: immune through `UCataclysmSkillTemplate::IsImmuneTo`, the slow dropped and the walk 5 again, 100 resistance.
- * A 15% haste beside it is kept, 5.75. One Imp gone: four again, and the slow is back beside the haste, 4.8875.
+ * Ringed in Bone's first half: "While five or more of your minions are within 6 metres of you, nothing lowers your Movement
+ * Speed except using a skill". Its row by hand, as the sheet writes it: `immune_to_slow` flat 1 under
+ * `minions_in_reach_at_least` 5 within 6 metres. A player at 5 m a second, held a 15% slow, with four Imps within 3
+ * metres and a fifth at 8: slowed to 4.25 and not immune. A fifth within reach: immune through
+ * `UCataclysmSkillTemplate::IsImmuneTo`, the slow dropped and the walk 5 again. A 15% haste beside it is kept, 5.75. One
+ * Imp gone: four again, and the slow is back beside the haste, 4.8875. The second half, "no crowd control can be applied
+ * to you", is measured by `Cataclysm.NecromancerTreeEdit.RingedInBoneStopsEveryCrowdControlWithFiveMinionsNear`.
  */
 bool FCataclysmMinionRanksRingedInBoneTest::RunTest(const FString&)
 {
@@ -200,8 +201,6 @@ bool FCataclysmMinionRanksRingedInBoneTest::RunTest(const FString&)
 	Character->OnRep_PlayerState();
 
 	TMap<FName, FCataclysmStatInputs> Lines;
-	Lines.FindOrAdd(FName(TEXT("crowd_control_resistance"))).Modifiers = {
-		MinionsWithinSix(ECataclysmStatBucket::Flat, 100.0f, 5.0f)};
 	Lines.FindOrAdd(FName(TEXT("immune_to_slow"))).Modifiers = {MinionsWithinSix(ECataclysmStatBucket::Flat, 1.0f, 5.0f)};
 	AbilitySystem->SetStatInputs(MoveTemp(Lines));
 
@@ -209,10 +208,6 @@ bool FCataclysmMinionRanksRingedInBoneTest::RunTest(const FString&)
 	{
 		Character->RefreshMovementSpeed();
 		return Character->GetCharacterMovement()->MaxWalkSpeed / 100.0f;
-	};
-	auto Resistance = [AbilitySystem]()
-	{
-		return AbilitySystem->StatForSkill(FName(TEXT("crowd_control_resistance")), FGameplayTagContainer(), 0.0f);
 	};
 
 	// FOUR WITHIN 3 METRES, AT THE CORNERS OF A SQUARE, AND A FIFTH AT 8: four count and the fifth does not.
@@ -240,7 +235,6 @@ bool FCataclysmMinionRanksRingedInBoneTest::RunTest(const FString&)
 	AbilitySystem->HoldAuraShare(ECataclysmAuraShareKind::MovementReduced, Character, 15.0f, 60.0f);
 	const float FourSlowed = Walk();
 	const bool bFourImmune = UCataclysmSkillTemplate::IsImmuneTo(Character, TEXT("Slow"));
-	const float FourResistance = Resistance();
 
 	ACataclysmMinion* Fifth = SpawnImp(Character, FVector(2.0f * M, 2.0f * M, 0));
 	if (!TestNotNull(TEXT("set-up: a fifth Imp within reach"), Fifth))
@@ -249,7 +243,7 @@ bool FCataclysmMinionRanksRingedInBoneTest::RunTest(const FString&)
 	}
 	const float FiveSlowed = Walk();
 	const bool bFiveImmune = UCataclysmSkillTemplate::IsImmuneTo(Character, TEXT("Slow"));
-	const float FiveResistance = Resistance();
+	const bool bFiveImmuneToStun = UCataclysmSkillTemplate::IsImmuneTo(Character, TEXT("Stun"));
 	AbilitySystem->HoldAuraShare(ECataclysmAuraShareKind::MovementRaised, PlayerState, 15.0f, 60.0f);
 	const float FiveSlowedAndFaster = Walk();
 
@@ -257,24 +251,20 @@ bool FCataclysmMinionRanksRingedInBoneTest::RunTest(const FString&)
 	const float FourAgainSlowedAndFaster = Walk();
 	const bool bFourAgainImmune = UCataclysmSkillTemplate::IsImmuneTo(Character, TEXT("Slow"));
 
-	AddInfo(FString::Printf(TEXT("RINGED IN BONE: %.4f unslowed; four within reach %.4f slowed, immune %s, resistance "
-								 "%.1f; five %.4f slowed, immune %s, resistance %.1f, %.4f with a haste; four again "
-								 "%.4f, immune %s (metres a second)"),
-							Unslowed, FourSlowed, bFourImmune ? TEXT("yes") : TEXT("no"), FourResistance, FiveSlowed,
-							bFiveImmune ? TEXT("yes") : TEXT("no"), FiveResistance, FiveSlowedAndFaster,
-							FourAgainSlowedAndFaster, bFourAgainImmune ? TEXT("yes") : TEXT("no")));
+	AddInfo(FString::Printf(TEXT("RINGED IN BONE: %.4f unslowed; four within reach %.4f slowed, immune %s; five %.4f "
+								 "slowed, immune %s, %.4f with a haste; four again %.4f, immune %s (metres a second)"),
+							Unslowed, FourSlowed, bFourImmune ? TEXT("yes") : TEXT("no"), FiveSlowed,
+							bFiveImmune ? TEXT("yes") : TEXT("no"), FiveSlowedAndFaster, FourAgainSlowedAndFaster,
+							bFourAgainImmune ? TEXT("yes") : TEXT("no")));
 	TestEqual(TEXT("set-up: the player walks at 5"), Unslowed, 5.0f, 0.01f);
 	TestEqual(TEXT("CONTROL: with four within reach the slow applies, 4.25"), FourSlowed, 4.25f, 0.01f);
 	TestFalse(TEXT("CONTROL: and the player is not immune to a slow"), bFourImmune);
-	TestEqual(TEXT("CONTROL: nor resists crowd control"), FourResistance, 0.0f, 0.001f);
 	TestTrue(TEXT("with five within 6 metres the player is immune to a slow"), bFiveImmune);
 	TestEqual(TEXT("so the slow is dropped and the walk is 5"), FiveSlowed, 5.0f, 0.01f);
-	TestEqual(TEXT("and crowd control resistance is 100"), FiveResistance, 100.0f, 0.001f);
 	TestEqual(TEXT("and a haste held beside it is kept, 5.75"), FiveSlowedAndFaster, 5.75f, 0.01f);
 	TestFalse(TEXT("one Imp gone, four again: not immune"), bFourAgainImmune);
 	TestEqual(TEXT("and the slow is back beside the haste, 5 x 1.15 x 0.85"), FourAgainSlowedAndFaster, 4.8875f, 0.01f);
-	TestFalse(TEXT("CONTROL: immunity to slows is not immunity to stuns"),
-			  UCataclysmSkillTemplate::IsImmuneTo(Character, TEXT("Stun")));
+	TestFalse(TEXT("CONTROL: immunity to slows is not immunity to stuns"), bFiveImmuneToStun);
 	return true;
 }
 

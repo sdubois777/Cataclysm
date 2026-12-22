@@ -3701,7 +3701,7 @@ public:
 	 * own (`UCataclysmAbilitySystemComponent::NoteCrowdControlReceived`). The War trees' slice E1 (2026-11-27), for
 	 * Iron Mind, Dead Weight (R27) and Immovable Object (R4). Called beside every `NoteCrowdControlApplied`: the stun,
 	 * the knockdown, the four displacements, a fear, a silence and a taunt; and where the stun, the knockdown, the
-	 * displacements and the stagger are refused by an immunity.
+	 * displacements, the stagger, the pin, the silence and Madness are refused by an immunity.
 	 */
 	static void NoteCrowdControlReceived(const AActor* Instigator, AActor* Target, bool bRefused);
 
