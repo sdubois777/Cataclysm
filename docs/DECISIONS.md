@@ -4,7 +4,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-22 — Creatures, minions and turrets attack as often as they are stated to: enemies attack 4% to 14% more often, and the player's minions stay as strong as they were
 
-**SAID FIRST.** Not run in Unreal yet, and nobody has played it. The percentages are calculated and not measured in the game.
+**SAID FIRST.** Nobody has played it. Run in Unreal, joined with four other parts, at `c884fb7c2`: 8,620 tests performed, 8,620 succeeded. The percentages are calculated and not measured in the game.
 
 **THE FAULT.** A creature's brain thinks every quarter second and attacks at the first thought after its attack is due. The
 next interval was counted from that thought. So every interval was rounded up to a whole number of thoughts: a Mote with 0.80
@@ -125,7 +125,7 @@ gadget.
 ## 2026-12-22 — The five Void skills of the Dagger: a buff whose hits land twice, a swap with an enemy, and an Ultimate that hides its user inside one
 
 **SAID FIRST.**
-- **Not yet run in Unreal when this was written.** The entry's last paragraph names the tests.
+- **Run in Unreal, joined with four other parts, at `c884fb7c2`: 8,620 tests performed, 8,620 succeeded.** The entry's last paragraph names the tests.
 - **Nobody has played it.** Every number is a first guess.
 - **With these five no weapon the Void can roll on has an empty skill slot.**
 - **"A Thousand Absences", the Ultimate first drafted for the Dagger, is not built.** The owner found it too like Everywhere at Once.
@@ -196,7 +196,7 @@ rows from the game's own table: what a Void Dagger gives, what the new parameter
 ## 2026-12-22 — An immunity to crowd control stops every steady pull on the player, and crowd control resistance slows it: the Void Nexus, the Death boss's Harvest and Reaping, and the wells of a Void dungeon
 
 **SAID FIRST.**
-- **The compiler has read it. Nothing has been run in Unreal yet.**
+- **Run in Unreal, joined with four other parts, at `c884fb7c2`: 8,620 tests performed, 8,620 succeeded.**
 - **Nobody has played it.**
 - **It makes parts of two boss fights easier for an immune player.** The Void Nexus's pull is on for the whole fight, and an
   immune player walks freely in it and is not dragged before a Devour's hit. The hits themselves do not change.
@@ -226,7 +226,7 @@ ordinary one who has to be moved. The older tests that measure these pulls now e
 
 ## 2026-12-22 — A move for which the game picks the enemy passes over one behind a wall
 
-**SAID FIRST.** Not run in Unreal yet, and nobody has played it.
+**SAID FIRST.** Nobody has played it. Run in Unreal, joined with four other parts, at `c884fb7c2`: 8,620 tests performed, 8,620 succeeded.
 
 **RULED (the coordinating session, 2026-12-21).** When the GAME picks the enemy, one behind a wall is passed over, as a flicker and
 Shadow Step have done since 2026-12-19. When the PLAYER points at the enemy, the move goes toward it and stops at the wall, as before.
@@ -244,7 +244,7 @@ the character, as Touch Off does, asks no sight.
 
 ## 2026-12-22 — Every Caverns floor is a cave, and a saved run whose floor changed puts nobody into rock
 
-**SAID FIRST.** Not run in Unreal yet, and nobody has walked such a floor. The figures are from a copy of the generator in Python.
+**SAID FIRST.** Nobody has walked such a floor. Run in Unreal, joined with four other parts, at `c884fb7c2`: 8,620 tests performed, 8,620 succeeded. The figures are from a copy of the generator in Python.
 
 **THE FAULT.** A cave is carved from random rock in two ways. One of them left 95% or more of the floor open every time, and 218 of 508
 such floors were one whole empty rectangle. That was half of all Caverns floors.
@@ -267,7 +267,7 @@ minions, dropped items, remains and the like are then put on the nearest open gr
 
 ## 2026-12-22 — Four faults corrected: the Demonic boss's bolt, two enchantments that did nothing, Lingering Rot's ground, and two echoes
 
-**SAID FIRST.** Not run in Unreal yet, and nobody has played it.
+**SAID FIRST.** Nobody has played it. Run in Unreal, joined with four other parts, at `c884fb7c2`: 8,620 tests performed, 8,620 succeeded.
 
 - **The Demonic Cataclysm boss's Psychic Bolt starts 1 metre above the floor.** It started at the middle of the boss, which at
   the boss's size is above the player's head, and flew level. The coordinating session set the height, that of Black Shot. The bodies of its
@@ -285,7 +285,7 @@ minions, dropped items, remains and the like are then put on the nearest open gr
 ## 2026-12-22 — A campaign's Void arena has the Void Nexus: a save keeps its clock and its dark seals, and its loot is moved off the way out
 
 **SAID FIRST.**
-- **The compiler has read it. Nothing has been run in Unreal yet.**
+- **Run in Unreal, joined with four other parts, at `c884fb7c2`: 8,620 tests performed, 8,620 succeeded.**
 - **Nobody has played it**, neither the fight in a campaign nor a load in the middle of it.
 - **Whether a campaign can draw the Void does not change here.**
 
@@ -323,7 +323,7 @@ for the Nexus. `tools/tests/test_the_void_nexus_and_its_room.py` reads the class
 ## 2026-12-22 — The Void Nexus's voidlings: from 60% of its health each Devour raises one out of every dark seal, and a lit seal takes them off
 
 **SAID FIRST.**
-- **The compiler has read it. Nothing has been run in Unreal yet.**
+- **Run in Unreal, joined with four other parts, at `c884fb7c2`: 8,620 tests performed, 8,620 succeeded.**
 - **Nobody has played it.** Not whether a voidling is seen in time as it climbs out of a black floor, and not whether three of
   them beside the wedges, the pull and a Black Shot are too much.
 - **They can add up.** Three is the most for one Devour. A player who kills none and lets none cling can have six at the next.
@@ -419,8 +419,8 @@ zones laid a tenth of a second apart have to burn 20 times as well, and not 22.
 ## 2026-12-21 — The Saboteur tree as the owner approved it: evading leaves copies of the last trap, the oldest traps make room for a new one, gadgets evade and strike with the player, a trap that stays waits 3 seconds, no trap skill slows, and every node that names traps or gadgets works for all of them
 
 **SAID FIRST.**
-- **Not built and not run in Unreal when this was written.** The compiler has read every changed C++ file without a
-  complaint. The Unreal tests are written and none has run: 29 in the group `Cataclysm.SaboteurTreeEdit.`, 4 in
+- **Run in Unreal, joined with four other parts, at `c884fb7c2`: 8,620 tests performed, 8,620 succeeded.**
+  The tests: 30 in the group `Cataclysm.SaboteurTreeEdit.`, 4 in
   `Cataclysm.SaboteurTreeEditRows.` and one in `Cataclysm.SkillGadgetVolley.`.
 - **Nobody has played it.** Every new number is a first guess, to tune in play. The page the owner read says so too.
 - The rows are written by `tools/reapply_saboteur_tree_edit_workbook.py` (30 nodes and options and two enchantments; the
