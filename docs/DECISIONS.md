@@ -20,6 +20,13 @@ choices; (4) the gear.
 **WHAT WORKS NOW.** Eating, the limit and its reach of 3 metres, the Fervour by rarity, the 3 Fervour for a hit on a Boss, hunger, the
 class's four stats, Bigger Bites (1), Second Helping (4) and 43 of the 55 small nodes. The rows are 74 on the tree's own nodes.
 
+**FOUR NEW CONDITIONS A ROW MAY ASK.** Each refuses when what it asks about is not known.
+- `seconds_after_enemy_eaten`, a number of seconds: the character ate an enemy at most that long ago. It also names the event
+  `enemy_eaten`, raised for each enemy eaten.
+- `ate_an_elite_within_seconds`, a number of seconds: the same for an Elite or stronger enemy. It names no event.
+- `opponent_health_below`, a percentage of maximum health: whoever strikes the character is below it.
+- `target_cannot_move`, no number: the enemy struck is held, rooted, stunned or knocked down.
+
 **HUNGER IS A FIFTH KIND OF FERVOUR DECAY.** So a sentence about decay that names no class holds for it, by the rule of 2026-12-21. Four
 nodes of other trees and two enchantments got a row for it: Battle Cry (Berserker), No Ground Given (Ravager), Reaper's Due (Soul
 Collector) and Siege of One (Shadow). Stoked (Ravager) and Afterglow (Singularity) needed none: what

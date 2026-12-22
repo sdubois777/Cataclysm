@@ -163,6 +163,10 @@ def test_on_the_shipped_sheets_the_eight_rows_pass_the_whole_validation(tmp_path
     assert len(flats) == 8, [row["Name"] for row in flats]
     tables["EnchantmentEffects"] = [row for row in tables["EnchantmentEffects"]
                                     if row not in flats]
+    # AND THE MAW'S USED TO POISON (2026-12-22), a passive node that gives each of the eight resistances flat, which is a base
+    # as good as an affix's.
+    tables["PassiveEffects"] = [row for row in tables["PassiveEffects"]
+                                if not (row["Stat"] in STATS and row["ValueKind"] == "flat")]
     refused = [problem for problem in gen.validate_enchantment_effects(tables, set())
                if any(name in problem for name in names)]
     assert len(refused) == 8, refused
