@@ -29,38 +29,55 @@ cheaper than re-tuning in the editor.
 Run from the repository root unless stated otherwise.
 
 ```bash
-python -m pytest                          # fast test suite, about 6 minutes
+python tools/run_test_suite.py run        # the whole fast suite, in 4 processes
+python -m pytest <test files>             # some of it, while you work
 python -m ruff check .                    # lint
 ```
 
-**"About 65 seconds" is what this line said until 2026-09-07, and it had not been
-true for a long time.** Measured that day: **4,745 tests in 349.8 seconds**, five
-minutes fifty, on a developer machine with two other sessions working on it. In
-continuous integration the same suite takes longer still -- nine runs measured
-between 7m30s and 10m10s, which is why the job's cap was raised from ten minutes
-to thirty in [#1452](https://github.com/sdubois777/Cataclysm/pull/1452). On 2026-12-03 runs took 18 to
-30 minutes, one was stopped at that cap with no test failing, and the owner raised it to
-45 minutes. On 2026-12-11 runs that passed took 36 to 45 minutes, three were
-stopped at 45 with no test failing, and the owner raised it to 60 minutes.
+**Run the whole suite with `tools/run_test_suite.py`, not with a bare `python -m
+pytest`**, which runs the same tests in one process. The script ends by printing
+the count to quote, the same count from pytest's JUnit files, every skip reason,
+and `THE WHOLE SUITE RAN, EACH TEST ONCE, AND PASSED`. It exits non-zero for
+anything less: it compares the tests that ran, by name, with the ones pytest
+collects when it is given no paths. On 2026-12-21, at `5ce232722`, the suite cut by
+hand into seven processes took 10.5 minutes on this desktop while other sessions
+were also testing: 13,116 passed, 20 skipped. The script's own whole run here has
+not been timed. Only one session runs the whole suite at a time.
 
-**That job runs on GitHub's hosted `ubuntu-24.04` machine, not on this desktop**
-(`runs-on: ubuntu-latest` in `.github/workflows/ci.yml`); only the Unreal workflow
-uses the runner installed here. Measured on the same commit, `603f2efee`, on
-2026-10-29: **7035 passed, 8 skipped in 337.08 s on this desktop, and 7021
-passed, 22 skipped in 486.98 s on the hosted machine**, which skips 14 more
-because it has no Unreal install. `pytest --durations=40` here showed the 40
-slowest tests taking 62.9% of the per-test time, and
-`sim/tests/test_sweep_tier.py` the largest single file (issue #2602). The hosted
-job prints no per-test times. **This said "nobody knows why the runner is slower"
-and that nobody had run `pytest --durations`, until that measurement; issue
-#1451.** One trap recorded there: the suite's run-to-run variation is larger than
-what a whole pull request contributes, so two total times cannot attribute growth
-to any change.
+**It never runs more than four pytest processes at once**, because several sessions
+share this desktop. `--workers N` changes that: pass `--workers 1` while another
+session holds the Unreal lock (`python tools/unreal_lock.py status`).
 
-Those two are what continuous integration runs. `pytest` from the repository root
-collects `sim/tests/` and `tools/tests/` together. Running `sim/tests/` on its
+**A test must not write inside the repository**, because other tests are reading
+it at the same moment. Use `tmp_path`. The script fails a test that does and names
+the path. The three files whose subject is breaking a real file are listed in
+`ALONE` in that script and run after everything else; never start one of them
+beside another test run in the same worktree. The script does not see a write
+made by a program the test starts.
+
+**Continuous integration runs the same script on GitHub's hosted `ubuntu-latest`
+machines**, in four parts of four processes each, and the check to read is
+**`Simulation checks`**: it is green only when every other job is and every test
+ran exactly once. Only the Unreal workflow uses the runner installed on this
+desktop. Before the split one process ran all of it: 13,097 passed and 39 skipped
+in 24m57s on `5ce232722` (run 50903433749), and 30m49s in another run the same
+day. The first run in parts, three of them, took 6m38s from its start to the end of
+its last job (run 50929546059). A pull request's run skips 20 more tests than this
+desktop: the hosted machine has no Unreal install, no `DungeonSimulator` checkout, no
+crafting mocks and no effects pack, it is not Windows, and it checks out one commit,
+so nothing there can be compared with `development`. A merge into `development` does
+not run the suite again, because the pull request has just tested the same tree.
+
+`tools/test_file_seconds.json` holds what each slow test file cost, so the parts
+come out even. A new file needs no entry. When one process runs much longer than
+the others, rewrite it with `python tools/run_test_suite.py record-seconds
+<results folder>`. Two total times cannot attribute growth to a change: the
+suite's run-to-run variation is larger than what a whole pull request adds
+(issue #1451).
+
+The suite is `sim/tests/` and `tools/tests/` together. Running `sim/tests/` on its
 own, as the narrowed example further down this file does, misses more than half
-the suite; narrow deliberately, not by habit.
+of it; narrow deliberately, not by habit.
 
 **Never add `-q` to `python -m pytest`.** `pyproject.toml` already sets
 `addopts = "-q"`, so a second one gives pytest `-qq` -- and at `-qq` **no count
@@ -74,7 +91,8 @@ banner. Measured 2026-09-12; it cost two full suite runs and two sessions hit it
 independently. Issue #1612.
 
 **For any run you intend to quote, take a second count that no flag can
-silence:** `python -u -m pytest --junit-xml=<a path outside the repository>`. Its
+silence:** `python -u -m pytest --junit-xml=<a path outside the repository>`
+(`tools/run_test_suite.py` does this itself). Its
 `testsuite` element carries `tests`, `failures`, `errors` and `skipped` as
 attributes, so passes are `tests` minus the other three. Two sources agreeing is
 what makes a figure worth publishing.
@@ -122,10 +140,8 @@ took 37 minutes on this desktop while other sessions were working, and it has
 been seen to take 40. Both figures are being revisited in issue #693, which
 proposes fewer campaigns.
 
-Do not run it to check whether a change works; run `pytest`, which is several
-times shorter -- about six minutes against twenty or more. **This line said "more
-than ten times shorter" while the line above claimed the suite took 65 seconds;
-correcting the one made the other false.** Run it when you have deliberately
+Do not run it to check whether a change works; run the test suite, which is
+shorter. Run it when you have deliberately
 changed the power model, the
 day loop, or a tuning constant, and you need to see what moved. Run it in the
 background and keep working. Python block-buffers when redirected, so use
@@ -707,8 +723,8 @@ gh issue close 12 --comment "Fixed in #34"
   merging. A branch checked out in a git worktree cannot be deleted anyway; git
   refuses, which is the safe outcome.
 - Continuous integration runs lint and the fast tests on every pull request into
-  either branch. Do not open one you know is failing; run `pytest` and
-  `ruff check .` first.
+  either branch. Do not open one you know is failing; run
+  `python tools/run_test_suite.py run` and `ruff check .` first.
 - Explain in the pull request body what changed and why, and include the
   evidence that it works.
 - Do not commit compiled Python, build output, or engine intermediates. See
