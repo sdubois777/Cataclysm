@@ -342,6 +342,22 @@ def test_what_fails_one_editors_run_fails_the_run_of_several(editors: Editors, c
     assert code == 1 and said in printed, printed
 
 
+def test_a_log_another_process_still_holds_does_not_cost_the_results(editors: Editors, capsys, monkeypatch) -> None:
+    """Windows refuses to delete a file another process has open. The refusal is made here, so that it is tested on
+    every system."""
+    held, unlink = unreal_parallel.process_log(2), pathlib.Path.unlink
+
+    def refused_when_it_is_there(path: pathlib.Path, missing_ok: bool = False) -> None:
+        if path == held and path.exists():
+            raise PermissionError(13, "The process cannot access the file because it is being used by another process")
+        unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(pathlib.Path, "unlink", refused_when_it_is_there)
+    code, printed = command_line(capsys)
+    assert held.is_file(), "or nothing was refused"
+    assert code == 0 and "Tests: 24 tests performed, 24 succeeded, 0 failed" in printed, printed
+
+
 def test_a_skipped_half_in_any_editor_is_named_once(editors: Editors, capsys) -> None:
     skip = "LogCataclysm: Display: CATACLYSM_SKIPPED_HALF Cataclysm.Alpha.TestADoesItsWork -- no art"
     editors.change[2] = editors.change[3] = lambda lines: [*lines[:-1], skip, skip, lines[-1]]

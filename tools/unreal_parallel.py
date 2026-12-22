@@ -36,8 +36,9 @@ WHOLE GROUPS WOULD NOT BALANCE: `Cataclysm.DungeonModifierEffects` alone was 40%
 
 - An editor that crashes, never starts, or performs no test. Its share is missing, so the whole run has no count.
 - A test that ran in no editor, or in two (`coverage_problems`; a run in one editor is held to it too). It is asked of
-  the names the source declares AND of the engine's own list of every test it holds, which the first editor prints. The second is what notices a test declared
-  in a way `unreal_build.DECLARED_TEST` does not read: 51 were until 2026-12-21, their macros having a digit in the name.
+  the names the source declares AND of the engine's own list of every test it holds, which the first editor prints. The
+  second is what notices a test declared in a way `unreal_build.DECLARED_TEST` does not read: 51 were until 2026-12-21,
+  their macros having a digit in the name.
 - An editor that did not make its own Saved folder, so it shared one.
 """
 
@@ -45,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import contextlib
 import ctypes
 import dataclasses
 import datetime
@@ -503,7 +505,10 @@ def run(prefix: str, divided: Sequence[Share], declared: Sequence[str], *,
             results.append(ProcessResult(number, took[number], read_log(number, joined) if wrote else "", wrote,
                                          saved_folder(number).is_dir()))
     for number in numbers:
-        process_log(number).unlink(missing_ok=True)
+        # ONE ANOTHER PROCESS STILL HOLDS IS LEFT, not waited for and not a reason to lose the results (issue #2459 is
+        # about such a log): `Cataclysm.log` has its content by now, and the next run deletes it before it starts.
+        with contextlib.suppress(PermissionError):
+            process_log(number).unlink(missing_ok=True)
     for result in results:
         print(result.summary(len(results)), flush=True)
 
