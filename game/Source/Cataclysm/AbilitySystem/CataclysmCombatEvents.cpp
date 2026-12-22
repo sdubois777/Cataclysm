@@ -350,6 +350,9 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 	if (const UCataclysmRuntimeEffect* Runtime = Cast<UCataclysmRuntimeEffect>(Data.EffectSpec.Def.Get()))
 	{
 		Notice.BlowName = Runtime->BlowName;
+		Notice.UseNumber = Runtime->UseNumber;
+		Notice.bOnlyRepeatsAHit = Runtime->bOnlyRepeatsAHit;
+		Notice.SkillRowToCredit = Runtime->SkillRowToCredit;
 	}
 	Notice.Landed = Outcome.Landed();
 	Notice.DealtToHealth = Outcome.DealtToHealth;

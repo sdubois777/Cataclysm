@@ -8817,6 +8817,27 @@ int32 UCataclysmAbilitySystemComponent::ReduceCooldowns(const FCataclysmPoolActi
 	return ShortenRunningCooldowns(Reducing, Action.Percent, Action.bCooldownReduceShare);
 }
 
+void UCataclysmAbilitySystemComponent::ShortenOtherSkillsCooldowns(const FGameplayTagContainer& SkillTags,
+																	float SharePercent)
+{
+	const ECataclysmAbilitySlot Mine = SlotOfTheEventsSkill(&SkillTags);
+	if (Mine == ECataclysmAbilitySlot::None || Mine == ECataclysmAbilitySlot::BasicAttack)
+	{
+		return;
+	}
+	FGameplayTagContainer Others;
+	for (const ECataclysmAbilitySlot Slot : CataclysmAbilitySlots::All())
+	{
+		if (Slot != Mine)
+		{
+			Others.AppendTags(CooldownTagsOfSkillsDesignedFor(Slot));
+		}
+	}
+	Others.RemoveTags(CooldownTagsOfSkillsDesignedFor(Mine));
+	// THE COOLDOWNS RUNNING ON THE KEYS, as every other share of one takes (`ReduceCooldowns`).
+	ShortenRunningCooldowns(Others, SharePercent, /*bShare=*/true);
+}
+
 int32 UCataclysmAbilitySystemComponent::ShortenRunningCooldowns(const FGameplayTagContainer& Keys, float Taken,
 																bool bShare)
 {

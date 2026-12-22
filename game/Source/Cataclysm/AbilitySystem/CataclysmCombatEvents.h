@@ -197,6 +197,15 @@ struct CATACLYSM_API FCataclysmHitNotice
 	bool bExtraStrike = false;
 
 	/**
+	 * Which use dealt the blow, whether it only repeats one of that use's, and the skill row it is credited to. Nought, false
+	 * and None for a blow that says none. Read by `UCataclysmNeighbourHits` (the Singularity's tree, 2026-12-22). See
+	 * `FCataclysmHitDelivery::PassedOnFromUse`, whose number is this one for a hit One Body passed on.
+	 */
+	int32 UseNumber = 0;
+	bool bOnlyRepeatsAHit = false;
+	FName SkillRowToCredit;
+
+	/**
 	 * Whether the blow is a minion's strike at an enemy its summoner hit (Strength in Numbers, 2026-12-21). It fires on-hit
 	 * effects as any hit does and sets off no more such strikes. See `FCataclysmHitDelivery::bIsAStrikeWithTheSummoner`.
 	 */

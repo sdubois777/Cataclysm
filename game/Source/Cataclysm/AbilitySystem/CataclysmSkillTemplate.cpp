@@ -4696,6 +4696,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// Carried on the effect context; see `FCataclysmHitDelivery::Skill`.
 	Delivery.Skill = this;
 	Delivery.UseNumber = UseNumber; // D1-1: this use's blow.
+	Delivery.bOnlyRepeatsAHit = bLaterBlowOfAUse; // Fault's second, which One Body does not pass on.
 
 	// AND WHERE THIS USE WAS CAST FROM, when that was not the player's own place: a gadget's copy (ruled 2026-10-14), or a
 	// use that starts from another body (`StartsFrom`). The distance to the target is then measured from there; see
@@ -4722,7 +4723,9 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// THIS USE'S OWN TARGETS ARE STRUCK BY ITS BLOW, so none of them is struck again by the chain of a body thrown into
 	// it (Molten Crush, DEM-HAM-H-1, 2026-12-18). Before the first blow. Nothing with no row.
 	NoteThrownIntoOthersTargets(Struck);
-	Delivery.EnemiesStruckTogether = AttackEnemiesStruckTogether;
+	// AND THOSE ONE BODY WILL PASS THE BLOW TO, so an attack that strikes them too does not price as one that strikes one enemy.
+	Delivery.EnemiesStruckTogether =
+		UCataclysmNeighbourHits::StruckTogether(Self, Struck, AttackEnemiesStruckTogether);
 	Delivery.IncreasedDamageBoughtPercent = AttackIncreasedDamageBoughtPercent;
 	BoughtByTheLastStrike = AttackIncreasedDamageBoughtPercent;
 

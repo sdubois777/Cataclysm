@@ -5,6 +5,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmNeighbourHits.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -20,6 +21,7 @@ FGameplayTag UCataclysmSilence::SilencedTag()
 
 bool UCataclysmSilence::ApplySilence(AActor* Instigator, AActor* Target, float Seconds)
 {
+	const float SecondsAsked = Seconds;
 	if (!Cast<ACataclysmCharacterBase>(Target) || Seconds <= 0.0f)
 	{
 		return false;
@@ -70,6 +72,11 @@ bool UCataclysmSilence::ApplySilence(AActor* Instigator, AActor* Target, float S
 	}
 	// AND THE CHARACTER IT LANDED ON RECEIVED IT, the War trees' slice E1 (2026-11-27).
 	UCataclysmSkillEffects::NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/false);
+	// COMMON FATE, the Singularity's tree (2026-12-22): every other enemy near it is silenced too.
+	UCataclysmNeighbourHits::PassTheControlOn(Instigator, Target, [Instigator, SecondsAsked](AActor* Near)
+	{
+		ApplySilence(Instigator, Near, SecondsAsked);
+	});
 	return true;
 }
 
