@@ -159,6 +159,16 @@ int32 FCataclysmDungeon::HollowStacksOnto(int32 CityStacks) const
 	return FMath::Max(0, Stacks);
 }
 
+int32 FCataclysmDungeon::VoidStacksItsClearRemoves() const
+{
+	if (IsHollow())
+	{
+		return UCataclysmSurgeScheduler::VoidStacksAHollowsClearRemoves;
+	}
+
+	return AddsVoidStacks() ? UCataclysmSurgeScheduler::VoidStacksAClearRemoves : 0;
+}
+
 int32 FCataclysmDungeon::FloorsWalked() const
 {
 	// ONE FLOOR PER ARENA, slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04.

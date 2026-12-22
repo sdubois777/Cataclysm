@@ -2136,6 +2136,11 @@ public:
 	 * raised after the removal succeeds, so clearing the same identifier twice,
 	 * or one that never existed, adds nothing.
 	 *
+	 * **AND SINCE 2026-12-21 A DUNGEON THE VOID SENT TAKES VOID STACKS OFF ITS
+	 * CITY**, 1 for an ordinary one and 3 for a Hollow, while the city stands:
+	 * the owner's decision. `FCataclysmDungeon::VoidStacksItsClearRemoves` and
+	 * `UCataclysmEmpireMap::RemoveVoidStacks`.
+	 *
 	 * **AND SINCE 2026-11-02 IT IS WHERE THE CATACLYSM BOSS DUNGEON OPENS AND
 	 * GROWS.** A Quest clear that meets the requirement opens it
 	 * (`OpenCataclysmDungeonIfEarned`, last in the Quest branch), and an
