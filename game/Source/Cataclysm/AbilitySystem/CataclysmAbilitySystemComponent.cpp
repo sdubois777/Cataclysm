@@ -12235,19 +12235,20 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		{
 			continue;
 		}
-		// A ROW WITH A CHANCE ROLLS FIRST, so a failed roll pays nothing and starts no wait (the Death trees' slice
-		// C6b3, 2026-11-25, for Tear Loose).
-		if (!PoolActionChanceComesUp(Action, HitOfTheWearer))
-		{
-			continue;
-		}
 		// A KILL PAYS NO FERVOUR WHILE A BUFF TAKES ITS HOLDER'S KILLS FOR TIME (Cold Blood's skill enchantment,
 		// DTH-SW-P-4, 2026-12-21): "your kills give no Fervour". A row that spends Fervour on a kill is not a payment and
-		// still acts. The buff was lengthened where the kill was credited (`UCataclysmFervour::GainOnOwnKill`).
+		// still acts. BEFORE THE CHANCE BELOW, so a refused payment rolls nothing. The buff was lengthened where the kill was
+		// credited (`UCataclysmFervour::GainOnOwnKill`).
 		static const FName KillEvent(TEXT("kill"));
 		static const FName ClassResourcePool(TEXT("class_resource"));
 		if (Event == KillEvent && Action.Pool == ClassResourcePool && Action.Percent > 0.0f
 			&& UCataclysmSelfBuffSkill::TakingKillsForTime(this))
+		{
+			continue;
+		}
+		// A ROW WITH A CHANCE ROLLS FIRST, so a failed roll pays nothing and starts no wait (the Death trees' slice
+		// C6b3, 2026-11-25, for Tear Loose).
+		if (!PoolActionChanceComesUp(Action, HitOfTheWearer))
 		{
 			continue;
 		}

@@ -10,6 +10,7 @@ will be written and refuses the wrong ones.
 
 from __future__ import annotations
 
+import csv
 import re
 import sys
 from pathlib import Path
@@ -129,6 +130,27 @@ def test_exhume_s_row_passes_as_it_will_be_written():
 def test_exhume_s_row_is_refused_where_the_game_would_read_it_wrongly(wrong):
     refused = _exhume_refused(_exhume_row(**wrong))
     assert len(refused) == 1 and EXHUME in refused[0], refused
+
+
+def _reserve_refused(tags: str) -> list[str]:
+    return generator.refuse_a_reserve_percent_row_the_game_cannot_read("EnchantmentEffects", [
+        {"Name": "Positive_Test#3", "Stat": "minion_reserve_percent_less", "ValueKind": "flat", "ValueLow": 50.0,
+         "ValueHigh": 50.0, "RequiredTags": tags, "Action": ""}])
+
+
+def test_exhume_s_half_reserve_passes_and_another_skill_s_does_not():
+    """Exhume asks for its reserve with its own tags, which hold the row's three; the scope is one skill's, a Summon row
+    that states a reserve. A skill the generator does not name is still refused."""
+    assert generator.EXHUME_SCOPE == EXHUME_SCOPE
+    assert _reserve_refused(EXHUME_SCOPE) == []
+    refused = _reserve_refused("Item.Weapon.Crossbow, Element.War, Slot.Special")
+    assert len(refused) == 1 and "under the required tags" in refused[0], refused
+    with (REPO_ROOT / "game" / "Data" / "WeaponSkills.csv").open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    wanted = {tag.strip() for tag in EXHUME_SCOPE.split(",")}
+    named = [row for row in rows if wanted <= {tag.strip() for tag in row["Tags"].split(",")}]
+    assert [row["SkillName"] for row in named] == ["Exhume"], named
+    assert named[0]["Shape"] == "Summon" and "FervourReserve=15;" in named[0]["ShapeParams"], named
 
 
 def test_blood_frenzy_s_fifteen_metres_are_the_furthest_a_row_may_roll():

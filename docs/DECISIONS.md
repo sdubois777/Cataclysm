@@ -29,7 +29,9 @@ the entry below. When both batches' rows are written, every War, Death and Demon
 Five stats are new. Four are `flat` rows that add. `summon_health_and_damage` is worked on a base of 100, so its row is
 `more` and two such rows multiply; the generator refuses it as `flat`, unscoped, at nought, or at -100 and below. The
 action `roll_skill_ailments` has been in the game since 2026-12-05 with no row using it, and this is its first. The
-generator held its radius to 10 metres; that limit is now 15, Blood Frenzy's own radius.
+generator held its radius to 10 metres; that limit is now 15, Blood Frenzy's own radius. It also refused
+`minion_reserve_percent_less` scoped to a skill; it now accepts Exhume's scope, because a summon skill asks for its
+reserve with its own tags.
 
 **What each row does, and the figures its sentence does not state.** Every point below is the building session's
 judgement; none has been ruled, except where a ruling is named.
@@ -59,7 +61,9 @@ judgement; none has been ruled, except where a ruling is named.
   Every kill credited to the character adds the second, a minion's made its own included.
 - **Exhume (DTH-GAX-U-3).** Health and damage are each 60% of what the Reaper would have with everything else the
   character has, and stay at that share when a later level or item changes its figures, and after a save and a load,
-  which now keeps both shares. The 400% blow is struck once.
+  which now keeps both shares. The 400% blow is struck once. The half reserve adds to every other row that lowers a
+  minion's reserve, held to the 75% every such sum is held to, so with other reductions the two together reserve less
+  than one alone would.
 - **Grim Reach (DTH-SPR-P-4).** However the buff ends, unless the character is dead. The 2 metres are taken from melee
   attacks alone, as the buff's own 3 are given to them alone, and a skill never falls under half its own reach, the floor
   every row that shortens it already keeps. The 40% is `increased` attack speed, so it speeds what attack speed speeds.

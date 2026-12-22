@@ -17531,6 +17531,10 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "buff_planted_as_banner_metres": CodeBuiltStat(above=0.0),
     "aura_strikes_most_armoured_percent": CodeBuiltStat(above=0.0),
     "wall_bends_into_half_ring_metres": CodeBuiltStat(above=0.0),
+    # Shield Charge's turning walk (WAR-SHD-M-6, 2026-12-09) and Smoke Bomb's throw (WAR-DAG-P-4, 2026-12-10), built
+    # before this table and entered with their rows. Shield Charge's second row, on `skill_range`, is not code built.
+    "charge_turn_degrees": CodeBuiltStat(above=0.0),
+    "buff_ground_thrown_metres": CodeBuiltStat(above=0.0),
     # The first batch for skills that had no enchantment an item could roll, 2026-12-21 (DEM-DAG-P-2, DEM-STF-M-6,
     # DEM-WHP-U-2, DEM-WND-S-1, WAR-SPR-P-1, DTH-SPR-U-2).
     "buff_rear_hits_after_moving_seconds": CodeBuiltStat(above=0.0),
@@ -19342,7 +19346,17 @@ MINION_RESERVE_PERCENT_LESS_STAT = "minion_reserve_percent_less"
 #: AND `Type.Gadget` SINCE 2026-11-25, the tag for gadgets alone (the
 #: coordinating session's ruling): "Your gadgets reserve 10% reduced Fervour"
 #: reaches a skill gadget and not a skill trap.
-MINION_RESERVE_PERCENT_REQUIRED_TAGS = frozenset({"", "Type.Deployable", "Type.Trap", "Type.Gadget"})
+#:
+#: AND EXHUME'S OWN THREE TAGS SINCE 2026-12-21, for its skill enchantment "2
+#: Bone Reapers for the Fervour of one" (DTH-GAX-U-3). A summon skill asks for
+#: what it raises with its own tags (`FervourReserveFor` in
+#: `CataclysmSkillTemplates.cpp`), so a row scoped to one reaches that skill's
+#: minions alone. NAMED ONE BY ONE and not by shape, because a gadget's and a
+#: trap's skill does not ask with its own tags, so the same scope on one of
+#: those would change nothing.
+EXHUME_SCOPE = "Item.Weapon.Greataxe, Element.Death, Slot.Ultimate"
+MINION_RESERVE_PERCENT_REQUIRED_TAGS = frozenset(
+    {"", "Type.Deployable", "Type.Trap", "Type.Gadget", EXHUME_SCOPE})
 
 #: The most a row may state either way, in per cent. A bound for typing
 #: mistakes, as `MAX_STATUS_SIZE` is: the sentences say 5 to 30 less and 25 to
@@ -19355,7 +19369,7 @@ def refuse_a_reserve_percent_row_the_game_cannot_read(
     """A row on `MINION_RESERVE_PERCENT_LESS_STAT` is one its reader adds.
 
     IT IS READ AS A FLAT FIGURE, so any other kind works on a base of nought
-    and changes NOTHING; a tag but none, `Type.Deployable` or `Type.Trap`
+    and changes NOTHING; a tag outside `MINION_RESERVE_PERCENT_REQUIRED_TAGS`
     matches no kind that reserves; an action is not a stat line. EACH END IS A
     PERCENTAGE OTHER THAN NOUGHT AND NO FURTHER FROM IT THAN
     `MAX_MINION_RESERVE_PERCENT`, AND BOTH ENDS HAVE ONE SIGN: a row is less or
@@ -19381,8 +19395,10 @@ def refuse_a_reserve_percent_row_the_game_cannot_read(
             problems.append(
                 f"{who}: states {stat!r} under the required tags {tags!r}. "
                 f"The game asks with the tags of the kind that reserves, so "
-                f"the row requires nothing, 'Type.Deployable' or 'Type.Trap'; "
-                f"any other tag matches no kind that reserves.")
+                f"the row requires nothing, 'Type.Deployable', 'Type.Trap', "
+                f"'Type.Gadget', or the three tags of a summon skill named in "
+                f"MINION_RESERVE_PERCENT_REQUIRED_TAGS; any other tag matches "
+                f"no kind that reserves.")
         action = str(row.get("Action") or "").strip()
         if action:
             problems.append(
