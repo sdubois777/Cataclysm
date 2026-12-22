@@ -194,6 +194,36 @@ ACataclysmGroundZone* ACataclysmGroundZone::SpawnForTheFloor(
 	return Zone;
 }
 
+ACataclysmGroundZone* ACataclysmGroundZone::SpawnWedge(AActor* Owner, const FVector& Apex, const FVector& Facing,
+														float LengthCm, float AngleDegrees, float Duration,
+														float DamagePerTick)
+{
+	const FVector Flat(Facing.X, Facing.Y, 0.0);
+	UWorld* World = IsValid(Owner) ? Owner->GetWorld() : nullptr;
+	if (!World || LengthCm <= 0.0f || AngleDegrees <= 0.0f || Duration <= 0.0f || Flat.IsNearlyZero())
+	{
+		return nullptr;
+	}
+
+	// SPAWNED IN TWO STEPS, as `SpawnAlong` says why, and TURNED TO FACE ITS MIDDLE, which is where the sweep, `Covers`
+	// and the drawing read its facing from.
+	const FTransform Where(Flat.Rotation(), Apex);
+	ACataclysmGroundZone* Zone = World->SpawnActorDeferred<ACataclysmGroundZone>(
+		ACataclysmGroundZone::StaticClass(), Where, Owner, /*Instigator=*/nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Zone)
+	{
+		return nullptr;
+	}
+	Zone->RadiusCm = LengthCm;
+	Zone->WedgeDegrees = AngleDegrees;
+	Zone->DamagePerTick = DamagePerTick;
+	Zone->FarEnd = Zone->GetActorLocation();
+	Zone->SetLifeSpan(Duration);
+	Zone->FinishSpawning(Where);
+	return Zone;
+}
+
 void ACataclysmGroundZone::BeginPlay()
 {
 	Super::BeginPlay();
@@ -293,7 +323,10 @@ void ACataclysmGroundZone::MarkTheHazard()
 	{
 		Primary = FLinearColor::FromSRGBColor(FColor::FromHex(ACataclysmTelegraphMarker::DesignedFillHex));
 	}
-	HazardMarker = ACataclysmTelegraphMarker::ShowGroundHazard(this, GetActorLocation(), FarEnd, RadiusCm, Primary);
+	HazardMarker = IsWedge()
+		? ACataclysmTelegraphMarker::ShowWedgeHazard(this, GetActorLocation(), GetActorForwardVector(), RadiusCm,
+													 WedgeDegrees, Primary)
+		: ACataclysmTelegraphMarker::ShowGroundHazard(this, GetActorLocation(), FarEnd, RadiusCm, Primary);
 }
 
 FName ACataclysmGroundZone::TypeItIsDrawnAs() const
@@ -630,7 +663,12 @@ void ACataclysmGroundZone::Sweep()
 	// the rule asks `FindEveryoneInLine` directly when the shell lands. Whether
 	// the Hellhound's own lane should burn its own side is a question about the
 	// Hellhound and is not answered here.
-	const TArray<AActor*> Inside = bBurnsEveryone
+	//
+	// A WEDGE HAS ITS OWN SEARCH, and burns its owner's enemies only: nothing asks for one that burns everyone.
+	const TArray<AActor*> Inside = IsWedge()
+		? UCataclysmTargeting::FindEnemiesInCone(
+			GetWorld(), Source, GetActorLocation(), GetActorForwardVector(), RadiusCm, WedgeDegrees)
+		: bBurnsEveryone
 		? UCataclysmTargeting::FindEveryoneInLine(
 			GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm)
 		: UCataclysmTargeting::FindEnemiesInLine(
@@ -915,6 +953,10 @@ bool ACataclysmGroundZone::Covers(const FVector& Point) const
 	// with `IsInLine`, and a segment of no length is a circle at that point. So
 	// a round patch and a long one cannot disagree about their own extent, and
 	// what heals the owner covers exactly the ground that burns everybody else.
+	if (IsWedge())
+	{
+		return UCataclysmTargeting::IsInCone(GetActorLocation(), GetActorForwardVector(), Point, RadiusCm, WedgeDegrees);
+	}
 	return UCataclysmTargeting::IsInLine(GetActorLocation(), FarEnd, Point,
 										 RadiusCm);
 }

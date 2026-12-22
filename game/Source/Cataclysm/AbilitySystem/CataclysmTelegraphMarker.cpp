@@ -553,16 +553,20 @@ void ACataclysmTelegraphMarker::ApplyColours()
 		// THE FLAT MARKER, WHEN THE MATERIAL IS MISSING: the outline, the type's ring, the inner line and the fill, as
 		// first ruled, so ground that hurts is never left unmarked for want of an asset.
 		PaintOutline(HazardColour);
-		DrawWhole(Paint(Patch, HazardColour, FillOpacity));
+		DrawWhole(Paint(FillMesh(), HazardColour, FillOpacity));
 		return;
 	}
 
 	// A WARNING: ITS OUTLINE FROM THE FIRST FRAME AND ITS FILL OVER THE WIND-UP. A cone's and a reach area's fill is
 	// their own mesh; it sweeps out from the apex or the middle (`ApplySweep`).
 	PaintOutline(Ring3020);
-	UMeshComponent* const FillMesh = IsCone() || IsReachArea() ? static_cast<UMeshComponent*>(ConePatch.Get())
-															   : static_cast<UMeshComponent*>(Patch.Get());
-	ApplySweep(Paint(FillMesh, ResolveColour(CVarTelegraphRingColour.GetValueOnAnyThread(), DesignedFillHex), FillOpacity));
+	ApplySweep(Paint(FillMesh(), ResolveColour(CVarTelegraphRingColour.GetValueOnAnyThread(), DesignedFillHex), FillOpacity));
+}
+
+UMeshComponent* ACataclysmTelegraphMarker::FillMesh() const
+{
+	return IsCone() || IsReachArea() ? static_cast<UMeshComponent*>(ConePatch.Get())
+									 : static_cast<UMeshComponent*>(Patch.Get());
 }
 
 void ACataclysmTelegraphMarker::ApplySweep(UMaterialInstanceDynamic* Fill) const
@@ -924,6 +928,25 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCone(AActor* Caster, c
 	return Marker;
 }
 
+ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowWedgeHazard(AActor* Owner, const FVector& Apex,
+																		const FVector& Facing, float RadiusCm,
+																		float AngleDegrees, const FLinearColor& Colour)
+{
+	// SHAPED AND REFUSED AS A CONE'S WARNING IS, then kept and painted as ground that hurts now, as `ShowGroundHazard`
+	// keeps a circle: the one second is only the refusal of a wind-up of nought.
+	ACataclysmTelegraphMarker* Marker = ShowCone(Owner, Apex, Facing, RadiusCm, AngleDegrees, 1.0f);
+	if (!Marker)
+	{
+		return nullptr;
+	}
+	Marker->SetLifeSpan(0.0f);
+	Marker->WindUpSeconds = 0.0f;
+	Marker->bIsGroundHazard = true;
+	Marker->HazardColour = Colour;
+	Marker->ApplyColours();
+	return Marker;
+}
+
 ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowReach(AActor* Caster, const FVector& Centre,
 																  const TArray<float>& ReachCm, float Seconds,
 																  float InnerRadiusCm)
@@ -1165,7 +1188,8 @@ bool ACataclysmTelegraphMarker::PaintTheHazard()
 {
 	UMaterialInterface* Look = CataclysmHazardLook::Load<UMaterialInterface>(
 		CataclysmHazardLook::CVarMaterial, HazardMaterialPath, TEXT("as the flat marker instead"));
-	UMaterialInstanceDynamic* Fill = (Look && Patch) ? Patch->CreateDynamicMaterialInstance(0, Look) : nullptr;
+	UMeshComponent* const Ground = FillMesh();
+	UMaterialInstanceDynamic* Fill = (Look && Ground) ? Ground->CreateDynamicMaterialInstance(0, Look) : nullptr;
 	if (!Fill)
 	{
 		return false;
@@ -1185,11 +1209,22 @@ bool ACataclysmTelegraphMarker::PaintTheHazard()
 
 	// MEASURED IN THE MESH'S OWN SPACE, as the telegraph's sweep is: 50 units from the middle to the edge, before the
 	// mesh is scaled. A circle fades toward its rim; a lane across its width only, so its two long sides are the edge.
-	const float Half = ACataclysmCharacterBase::BasicShapeSize * 0.5f;
+	// A WEDGE'S FAN IS MADE IN CENTIMETRES FROM ITS APEX and fades toward its far edge only, so its two straight sides,
+	// which are what a player walks out over, stay sharp.
+	const float Half = IsCone() ? RadiusCm : ACataclysmCharacterBase::BasicShapeSize * 0.5f;
 	Fill->SetVectorParameterValue(TEXT("EdgeScale"),
 								  FLinearColor(FVector(IsLane() ? 0.0f : 1.0f / Half, 1.0f / Half, 0.0f)));
-	Patch->SetVisibility(true, /*bPropagateToChildren=*/false);
+	Ground->SetVisibility(true, /*bPropagateToChildren=*/false);
 	return true;
+}
+
+void ACataclysmTelegraphMarker::DrawAtPriority(int32 SortPriority)
+{
+	TInlineComponentArray<UMeshComponent*> Meshes(this);
+	for (UMeshComponent* Mesh : Meshes)
+	{
+		Mesh->SetTranslucentSortPriority(SortPriority);
+	}
 }
 
 void ACataclysmTelegraphMarker::Dismiss()

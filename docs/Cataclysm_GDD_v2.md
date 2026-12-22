@@ -6030,6 +6030,7 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Diver | 1.1 s | 0.5 m | **No**, for its basic attack |
 | Centurion | 1.6 s | 1.4 m | **No**, for its basic attack |
 | Rift Duelist | 1.2 s | 0.7 m | **No**, for its basic attack |
+| Voidling | 0.9 s | 0.2 m | **No** |
 
   
 
@@ -6619,7 +6620,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's first. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist on 2026-12-21.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's two. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21.
 
   
 
@@ -6817,7 +6818,7 @@ The ring behaviour is not scripted. It is what crowd avoidance produces when twe
 
 **A modifier belonging to a different Cataclysm is not a clash**, because that enemy can never roll it. Two Demonic modifiers, Abyssal Aura and Infernal Brand, are also named in the effect table and are therefore closed to Demonic enemies as innate abilities. Nothing else is.
 
-**Since 2026-11-25 the seven Demonic creatures stand in for every Cataclysm's in that Cataclysm's dungeons and draw its column there** (Enemy Modifiers, above), **so a stand-in can roll a modifier of another column, and one clash exists: the Succubus's Dominion grants Commander, and Commander is also War's enemy modifier `War_Commander`.** A War dungeon's Succubus could therefore have rolled the effect it already gives innately. The War enemy modifier slice closed it in bundle 4, by this subsection's own rule: a creature cannot draw a modifier its innate ability already grants (`UCataclysmEnemyModifiers::ClosedByInnateEffects`), so a War dungeon's Succubus never rolls `War_Commander`. **Since 2026-12-12 a War dungeon holds War's own creatures in squads and no Succubus** (War creature squads slice S1), so this case no longer arises there; the Demonic stand-ins remain in every other Cataclysm's dungeons, Death's included beside its Wraith and Lich, and the Void's beside its Rift Duelist.
+**Since 2026-11-25 the seven Demonic creatures stand in for every Cataclysm's in that Cataclysm's dungeons and draw its column there** (Enemy Modifiers, above), **so a stand-in can roll a modifier of another column, and one clash exists: the Succubus's Dominion grants Commander, and Commander is also War's enemy modifier `War_Commander`.** A War dungeon's Succubus could therefore have rolled the effect it already gives innately. The War enemy modifier slice closed it in bundle 4, by this subsection's own rule: a creature cannot draw a modifier its innate ability already grants (`UCataclysmEnemyModifiers::ClosedByInnateEffects`), so a War dungeon's Succubus never rolls `War_Commander`. **Since 2026-12-12 a War dungeon holds War's own creatures in squads and no Succubus** (War creature squads slice S1), so this case no longer arises there; the Demonic stand-ins remain in every other Cataclysm's dungeons, Death's included beside its Wraith and Lich, and the Void's beside its Rift Duelist and Voidling.
 
   
 
@@ -7767,7 +7768,7 @@ It swings its greatsword at contact reach every 1.6 seconds, one target at a tim
 
   
 
-**The Rift Duelist is the Void's first creature of its own, and its flanker.** It wears the owner's Alien5Remake pack, a thin figure with a sword in each hand. Since 2026-12-21 a Void dungeon has it where the others have the Hellhound, in groups of three, and the Demonic creatures fill the rest, as the Void plan the project owner approved that day says. It is built as light as the Diver: what keeps it alive is that it is seldom in front of the player. Every figure in this subsection is a judgement, to be moved by play; `docs/DECISIONS.md`, 2026-12-21, says what was read about shipped games and what they did not settle.
+**The Rift Duelist is the Void's first creature of its own, and its flanker.** It wears the owner's Alien5Remake pack, a thin figure with a sword in each hand. Since 2026-12-21 a Void dungeon has it where the others have the Hellhound, in groups of three, and besides the Void's own Voidling (below) the Demonic creatures fill the rest, as the Void plan the project owner approved that day says. It is built as light as the Diver: what keeps it alive is that it is seldom in front of the player. Every figure in this subsection is a judgement, to be moved by play; `docs/DECISIONS.md`, 2026-12-21, says what was read about shipped games and what they did not settle.
 
   
 
@@ -7795,6 +7796,38 @@ A circle 2 metres in radius is marked for 0.97 seconds where the player stood. T
 #### **A cut and a low kick**
 
 Between its Twin Cuts it cuts with one sword and kicks low, in turn, at 1.2 metres every 1.2 seconds, one target at a time, unmarked. It runs faster than every class, so it cannot be walked away from: a flanker that can be outrun is no flanker.
+
+  
+
+### **The Voidling**
+
+  
+
+**The Voidling is the Void's second creature of its own: small, fast, and it clings.** It wears the melee lane minion of the owned Paragon Minions pack in its Dusk colours, which no other creature wears, at seven tenths of its size. The Void plan the project owner approved on 2026-12-21 names it ("a small voidling"), and since that day a Void dungeon's floors place voidlings three together, as often as any other kind of group and in no other kind's place. Until then the only voidlings were those the dungeon modifier Void Parasite leaves where the player kills, and each of them was an Imp with a mark on it. They are this creature now, and what follows holds for every voidling, wherever it came from. It has the Imp's health, damage, speed and evasion, as a voidling has had since 2026-09-25. `docs/DECISIONS.md`, 2026-12-21, says which of the rules here are the coordinating session's rulings, which are judgements, and what was read about shipped games. Every figure is there to be moved by play.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Gnaw | Basic | Strike | `Radius=1.32; Angle=90; MaxTargets=1` | its 0.9 s attack interval | No |
+
+  
+
+#### **It runs at the player and clings**
+
+Within 1.5 metres of the player it leaves the floor and clings to them. Each one that clings takes 6% of the player's damage, resistances and movement speed, and five at most count: a sixth is gone as the others are and takes nothing more. It did not die, so it pays no experience and drops nothing, whatever its rarity. Killing it before it arrives is the first answer to it, and it has as little health as an Imp. Stopping it is the second: a voidling that is stunned or frozen does not cling, nor does one that flees in fear, for as long as that lasts. Nor does one that fights for the player.
+
+  
+
+#### **Light takes them off**
+
+Standing in a light takes every one of them off at once, and the light stays where it is. A Void dungeon's floor has three, each a circle 3 metres in radius, at least 20 metres from the entrance and from one another, and one more at the stairs where a boss stands. Two dungeon modifiers bring lights of their own, and a floor with either has those instead: Void Parasite a single one, and Shadowy Enemies its own. Every light does both things: it takes voidlings off the player, and it lets a shrouded creature be harmed. A Cataclysm's arena has none. While any voidling clings, the panel of the floor's modifiers says how many and what they take, and while the nearest light is off the screen an arrow at the screen's edge points to it. They let go when the floor ends.
+
+  
+
+#### **A gnaw for whatever else it fights**
+
+It clings from further off than it bites, so what it bites is mostly the player's minions: a quick swipe at 1.32 metres every 0.9 seconds, one target at a time, unmarked.
 
   
 
@@ -8164,7 +8197,7 @@ Clearing the Void's dungeons takes void stacks off the city they stand on, while
 
   
 
-**The Void Nexus is fought in a round black room with five seals at its edge.** The project owner accepted the room, the body and the shape of the fight on 2026-12-21. The room is 36 meters across and nothing else stands in it; each seal is a marked circle of floor 6 meters across. The boss is a black and purple golem that stands in the middle, turns to face the player, never walks and cannot be pushed. **The room and the body are built, and the attacks are not.** For the whole fight it is to pull the player towards the middle at 1 meter a second. Erase marks a wedge of floor, which then hurts to stand on for a time; the floor is never removed. Devour draws everything in, and the player survives it by standing on a lit seal, which is then dark for 90 seconds; two seals are always lit. A player who is not on a lit seal when it ends is hit for a third of their maximum health, 85% on a critical strike, which does not kill a player at full health. Below 60% of its health it brings voidlings: one that reaches the player clings and weakens them as on Void floors, until the player steps on a lit seal. Below 25% it erases two wedges at once. The pull's speed, Devour's hit and the clinging are the project owner's answers of 2026-12-21. Until it has these, the plain Gatekeeper stands in this room in a campaign, and the Void Nexus only in a practice fight (the console command `Cataclysm.PracticeBoss Void 1`).
+**The Void Nexus is fought in a round black room with five seals at its edge.** The project owner accepted the room, the body and the shape of the fight on 2026-12-21. The room is 36 meters across and nothing else stands in it; each seal is a marked circle of floor 6 meters across. The boss is a black and purple golem that stands in the middle, turns to face the player, never walks and cannot be pushed. From the player's first action to the end of the fight it pulls the player towards the middle at 1 meter a second, and a lit seal stops the pull. Its attacks are each marked on the floor first. Smash, at a player within 6 meters, hits a third of a circle in front of it, and every third Smash hits all the way round it. Black Shot, at a player further away, is one slow ball that flies down a marked lane to the wall. Erase, three times in every 30 seconds, marks a tenth of the room on the player, a wedge from the middle to the wall, which then hurts to stand on for 30 seconds; the floor is never removed, and one lit seal is always left clear of it. Devour hits every 30 seconds, and the boss bar counts down to it. The lit seals flash for 5 seconds, everything in the room is dragged towards the middle at 3.5 meters a second for 2 seconds while the whole floor is marked, and then everything that is not on a lit seal is hit; the boss rests for 3 seconds after it. The seal the player used, or the lit one nearest them if they used none, is then dark for 90 seconds, so two seals are always lit. A dark seal is ordinary floor. An arrow at the edge of the screen points at each lit seal that is out of sight. Devour's hit is 1200% of the boss's weapon damage and meets the player's defenses like any other. On a character at the end of difficulty tier 1 it takes a third of maximum health, 85% on a critical strike, so it does not kill one at full health. At 60% of its health it roars for 2.5 seconds, taking 90% less damage meanwhile, and again at 25%; from the second roar Erase marks a second wedge straight across the room from the first. **All of that is built since 2026-12-21. Its voidlings are not built yet.** They come from 60% of its health: after each Devour one climbs out of each dark seal, and one that reaches the player clings and weakens them as on Void floors, until the player steps on a lit seal. The pull's speed, Devour's hit and the clinging are the project owner's answers of 2026-12-21. Until it has its voidlings, the plain Gatekeeper stands in this room in a campaign, and the Void Nexus only in a practice fight (the console command `Cataclysm.PracticeBoss Void 1`).
 
   
 
@@ -8356,8 +8389,8 @@ add are about one in fifteen of its depth.
   does at half its health. A phase adds and never takes away.
 - **Who the bosses are.** Demonic's is the Psyker (below), Death's is the Gatekeeper of the graveyard and War's is the
   Warlord. Until another Cataclysm has its own, the plain Gatekeeper stands in for it, belonging to the Cataclysm it
-  stands in for. The Void's is the Void Nexus. It has its room and its body since 2026-12-21 and no attack yet, so in a
-  campaign the Gatekeeper still stands in that room.
+  stands in for. The Void's is the Void Nexus. It has its room, its body and its attacks since 2026-12-21. Its
+  voidlings are not built yet, so in a campaign the Gatekeeper still stands in that room.
 
 ### **What the player's clearing gives the bosses**
 

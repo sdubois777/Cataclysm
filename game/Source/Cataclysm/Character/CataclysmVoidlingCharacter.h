@@ -1,0 +1,97 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Character/CataclysmDressedCreatureCharacter.h"
+#include "CataclysmVoidlingCharacter.generated.h"
+
+/**
+ * The Voidling: the Void's second creature of its own, a small fast thing that clings to the player. Step 5b of the Void
+ * plan, which the project owner approved on 2026-12-21 ("a small voidling"): "Runs at you and attaches, as the Void
+ * Parasite floor modifier already does".
+ *
+ * WHAT IT DOES:
+ * - **It runs at the player and clings.** Within 1.5 m of the player, on a beat, it is gone and the player carries one
+ *   more voidling, five at most. Each that clings takes 6% of the player's damage, resistances and movement speed.
+ *   Standing in a light zone takes all of them off. It pays nothing for clinging: it did not die.
+ * - **Gnaw** (Basic): a quick swipe at 1.32 m, one target, unmarked. Clinging reaches further, so this is mostly for the
+ *   player's minions.
+ *
+ * WHAT STOPS IT CLINGING (`MayClingTo`): killing it first; a stun, a freeze or a knockdown, for as long as that lasts;
+ * fear, while it flees; and being the player's own (a thrall fights for the player).
+ *
+ * THE CLINGING IS NOT HERE. The dungeon game mode does it on its beat for every voidling that stands, wherever it came
+ * from (`ACataclysmDungeonGameMode::StepVoidParasite`), because the count of those that cling is the player's and not any
+ * one creature's. WHERE THEY COME FROM: a Void floor's own groups, three together (`FCataclysmFloorPopulator::
+ * PackKindsFor`); a kill on a floor with Void Parasite (`NoteDeathForVoidParasite`); and a boss's room that asks for one
+ * (`RaiseAVoidling`).
+ *
+ * EVERY FIGURE IS THE IMP'S, by the ruling of 2026-09-25: until 2026-12-21 a voidling WAS an Imp with a mark on it, and
+ * only Void Parasite made any. `ARCHETYPES["Voidling"]` and `ABILITIES["Voidling"]` in the simulation hold them, and
+ * `tools/tests/test_the_voidling_matches_the_model.py` holds the two together.
+ *
+ * ITS BODY is the melee lane minion of the owned Paragon Minions pack in its Dusk colours, which nothing else wears,
+ * worn at 0.7 of its size so that it reads as smaller than the Imp, which wears the same pack's Dawn body at full size.
+ */
+UCLASS()
+class CATACLYSM_API ACataclysmVoidlingCharacter : public ACataclysmDressedCreatureCharacter
+{
+	GENERATED_BODY()
+
+public:
+	ACataclysmVoidlingCharacter();
+
+	virtual void AttackTarget(AActor* Target) override;
+	virtual float DesignedSecondsBetweenAttacks() const override;
+	virtual float RoamRadiusCm() const override { return VoidlingRoamRadiusCm; }
+
+	/**
+	 * Whether it clings to `Player` now: it stands, it is the player's enemy, nothing stops it acting, it is not fleeing,
+	 * and it is within `UCataclysmDungeonModifierEffects::VoidParasiteAttachCm` of the player, measured flat. The
+	 * coordinating session ruled the stun and the player's own on 2026-12-21; the fear is the writing session's judgement,
+	 * because every other thing a creature does to the player stops for both (`UCataclysmFear::FleeSourceOf`).
+	 */
+	bool MayClingTo(const AActor* Player) const;
+
+	// ---- Its figures, the model's; the archetype row `Voidling` sets its health and damage -----------------------------
+
+	static constexpr float DesignedAttackIntervalSeconds = 0.9f;
+	static constexpr float DesignedResistancePercent = 0.0f;
+	static constexpr float DesignedCritChancePercent = 5.0f;
+	static constexpr float DesignedCritMultiplierPercent = 150.0f;
+	static constexpr float DesignedEvasionPercent = 25.0f;
+	static constexpr float DesignedEnergyShieldFraction = 0.0f;
+	static constexpr float DesignedWalkSpeedCmPerSecond = 650.0f;
+	static constexpr float DesignedTurnRateDegreesPerSecond = 480.0f;
+
+	/** The model's `ATTACK_REACH["Voidling"]` and the Gnaw's radius, 1.32 m, the Imp's. */
+	static constexpr float DesignedMeleeReachCm = 132.0f;
+
+	static constexpr float VoidlingNoticeRadiusCm = 1000.0f;
+	static constexpr float VoidlingRoamRadiusCm = 600.0f;
+
+	// ---- Its body ------------------------------------------------------------------------------------------------------
+
+	/**
+	 * HOW LARGE THE BODY IS WORN, A JUDGEMENT: 0.7 of the 175.9 cm it was authored at, so it stands 123 cm. Below 0.68 the
+	 * walk would need a rate above the ceiling every creature clamps to, and its feet would slide.
+	 */
+	static constexpr float VoidlingMeshScale = 0.7f;
+
+	/** Half the mesh's authored height, 87.95 cm (the Imp's body is the same mesh in other colours), at that size. */
+	static constexpr float VoidlingCapsuleHalfHeight = 87.95f * VoidlingMeshScale;
+
+	/** The model's body radius, 0.30 m, the Imp's. Its shoulders, 63.5 cm across as authored, are 44.5 cm at this size. */
+	static constexpr float VoidlingCapsuleRadius = 30.0f;
+
+	/** `NonCombat_JogFwd_B`'s own ground speed at the size it was authored, the Imp's measurement of 2026-08-20. */
+	static constexpr float VoidlingAuthoredJogSpeedCmPerSecond = 382.6f;
+
+	static_assert(DesignedWalkSpeedCmPerSecond / (VoidlingAuthoredJogSpeedCmPerSecond * VoidlingMeshScale) <= MaximumPlayRate,
+				  "The Voidling's walk needs a play rate above the ceiling, so its feet would slide: its body is worn too "
+				  "small for its speed, or its speed rose.");
+
+	static const TCHAR* BodyMeshPathInUse;
+	static const TCHAR* AnimationFolderPath;
+};

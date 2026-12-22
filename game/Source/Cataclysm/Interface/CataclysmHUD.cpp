@@ -4,6 +4,7 @@
 #include "Cataclysm.h"
 #include "Dungeon/CataclysmFloorObject.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
@@ -17,9 +18,11 @@
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmVoidNexusCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
+#include "Dungeon/CataclysmNexusSeal.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineTypes.h"
@@ -150,11 +153,16 @@ void ACataclysmHUD::DrawHUD()
 	// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
 	DrawResumeHoldLine();
 
-	// AN ARROW AT THE SCREEN'S EDGE FOR EACH ACTIVE HEADSTONE OFF SCREEN. Row 11 of the Death boss.
+	// AN ARROW AT THE SCREEN'S EDGE FOR EACH ACTIVE HEADSTONE OFF SCREEN, row 11 of the Death boss, and for each lit seal
+	// off screen in the Void Nexus's room.
 	if (UCataclysmOffScreenArrow::Enabled())
 	{
-		DrawHeadstoneArrows();
+		DrawBossFightArrows();
 	}
+
+	// AND ONE FOR THE NEAREST LIGHT WHILE VOIDLINGS CLING TO THE PLAYER. NOT BEHIND THE HEADSTONES' SWITCH, which says
+	// what it is for: light is the only thing that takes them off. Step 5b of the Void plan.
+	DrawLightArrow();
 
 	// THE CATACLYSM BOSS'S BAR, AND THE CREATURE PANEL UNDER IT. Issue #3037, slice S4.
 	BossBarBottomPx = -1.0f;
@@ -172,43 +180,77 @@ void ACataclysmHUD::DrawHUD()
 	}
 }
 
-void ACataclysmHUD::DrawHeadstoneArrows()
+void ACataclysmHUD::DrawBossFightArrows()
 {
-	UWorld* World = GetWorld();
-	if (!World || !Canvas)
+	const UWorld* World = GetWorld();
+	if (!World)
 	{
 		return;
 	}
-	const FVector2D Screen(Canvas->SizeX, Canvas->SizeY);
-	const FLinearColor Fill = UCataclysmCombatOverlay::ColourFromHex(ACataclysmSoulEmber::ColourHex);
-	const FLinearColor Edge = UCataclysmCombatOverlay::ColourFromHex(UCataclysmCombatOverlay::BarBackingHex);
+	const FLinearColor Ember = UCataclysmCombatOverlay::ColourFromHex(ACataclysmSoulEmber::ColourHex);
 	for (const ACataclysmHeadstoneCharacter* Stone :
 		 UCataclysmOffScreenArrow::HeadstonesToPointAt(World->GetAuthGameMode<ACataclysmDungeonGameMode>()))
 	{
-		const FVector Projected = Project(
-			Stone->GetActorLocation() + FVector(0.0, 0.0, UCataclysmOffScreenArrow::AnchorHeightCm), /*bClampToZeroPlane=*/false);
-		const FCataclysmEdgeArrow Arrow = UCataclysmOffScreenArrow::ArrowFor(Projected, Screen, HudScale);
-		if (!Arrow.bShown)
-		{
-			continue;
-		}
-		FVector2D Point;
-		FVector2D Left;
-		FVector2D Right;
-		UCataclysmOffScreenArrow::CornersOf(Arrow, Point, Left, Right, HudScale);
-
-		// FILLED WITH LINES FROM ITS POINT TO ITS BASE: the HUD draws no triangle without a new module dependency (the
-		// engine's triangle item needs RenderCore's white texture), and lines are what it already draws. Then its outline.
-		constexpr int32 Strokes = 12;
-		for (int32 Stroke = 0; Stroke <= Strokes; ++Stroke)
-		{
-			const FVector2D To = FMath::Lerp(Left, Right, static_cast<double>(Stroke) / Strokes);
-			DrawLine(Point.X, Point.Y, To.X, To.Y, Fill, Px(2.0f));
-		}
-		DrawLine(Point.X, Point.Y, Left.X, Left.Y, Edge, Px(1.0f));
-		DrawLine(Left.X, Left.Y, Right.X, Right.Y, Edge, Px(1.0f));
-		DrawLine(Right.X, Right.Y, Point.X, Point.Y, Edge, Px(1.0f));
+		DrawEdgeArrowTo(Stone->GetActorLocation() + FVector(0.0, 0.0, UCataclysmOffScreenArrow::AnchorHeightCm), Ember);
 	}
+	const FLinearColor Lit = UCataclysmCombatOverlay::ColourFromHex(ACataclysmNexusSeal::LitColourHex);
+	for (const ACataclysmNexusSeal* Seal :
+		 UCataclysmOffScreenArrow::SealsToPointAt(ACataclysmDungeonGameMode::CataclysmBossIn(this)))
+	{
+		DrawEdgeArrowTo(Seal->GetActorLocation(), Lit);
+	}
+}
+
+void ACataclysmHUD::DrawLightArrow()
+{
+	const UWorld* World = GetWorld();
+	const APawn* Player = GetOwningPawn();
+	if (!World || !Player)
+	{
+		return;
+	}
+	FVector Light = FVector::ZeroVector;
+	if (!UCataclysmOffScreenArrow::LightToPointAt(World->GetAuthGameMode<ACataclysmDungeonGameMode>(),
+												  Player->GetActorLocation(), Light))
+	{
+		return;
+	}
+	// IN THE COLOUR THE LIGHT ITSELF IS DRAWN IN, Celestial's, so the arrow and what it points at look alike.
+	FLinearColor Fill = FLinearColor::White;
+	FLinearColor Second = Fill;
+	UCataclysmElementVisuals::ColoursFor(FName(TEXT("Celestial")), Fill, Second);
+	DrawEdgeArrowTo(Light, Fill);
+}
+
+void ACataclysmHUD::DrawEdgeArrowTo(const FVector& Where, const FLinearColor& Fill)
+{
+	if (!Canvas)
+	{
+		return;
+	}
+	const FCataclysmEdgeArrow Arrow = UCataclysmOffScreenArrow::ArrowFor(
+		Project(Where, /*bClampToZeroPlane=*/false), FVector2D(Canvas->SizeX, Canvas->SizeY), HudScale);
+	if (!Arrow.bShown)
+	{
+		return;
+	}
+	FVector2D Point;
+	FVector2D Left;
+	FVector2D Right;
+	UCataclysmOffScreenArrow::CornersOf(Arrow, Point, Left, Right, HudScale);
+
+	// FILLED WITH LINES FROM ITS POINT TO ITS BASE: the HUD draws no triangle without a new module dependency (the
+	// engine's triangle item needs RenderCore's white texture), and lines are what it already draws. Then its outline.
+	constexpr int32 Strokes = 12;
+	for (int32 Stroke = 0; Stroke <= Strokes; ++Stroke)
+	{
+		const FVector2D To = FMath::Lerp(Left, Right, static_cast<double>(Stroke) / Strokes);
+		DrawLine(Point.X, Point.Y, To.X, To.Y, Fill, Px(2.0f));
+	}
+	const FLinearColor Edge = UCataclysmCombatOverlay::ColourFromHex(UCataclysmCombatOverlay::BarBackingHex);
+	DrawLine(Point.X, Point.Y, Left.X, Left.Y, Edge, Px(1.0f));
+	DrawLine(Left.X, Left.Y, Right.X, Right.Y, Edge, Px(1.0f));
+	DrawLine(Right.X, Right.Y, Point.X, Point.Y, Edge, Px(1.0f));
 }
 
 void ACataclysmHUD::AddDamageNumber(const FCataclysmDamageNumber& Number)
@@ -1889,6 +1931,11 @@ void ACataclysmHUD::DrawBossBar()
 	else if (const ACataclysmWarlordCharacter* Warlord = Cast<ACataclysmWarlordCharacter>(Boss))
 	{
 		StandingCount = UCataclysmBossBar::StandingCountText(0, 0, 0, 0, 0, 0, Warlord->GuardHeld());
+	}
+	// AND THE VOID NEXUS'S COUNT DOWN TO ITS DEVOUR, before that branch for the same reason.
+	else if (const ACataclysmVoidNexusCharacter* Nexus = Cast<ACataclysmVoidNexusCharacter>(Boss))
+	{
+		StandingCount = UCataclysmBossBar::DevourCountText(Nexus->SecondsToDevour());
 	}
 	// AND THE DEATH ARENA'S ACTIVE HEADSTONES AND ITS RISEN STANDING, which the game mode holds, and the Death boss's
 	// Souls. Slices 2a, 2b and 3a of the Death boss.

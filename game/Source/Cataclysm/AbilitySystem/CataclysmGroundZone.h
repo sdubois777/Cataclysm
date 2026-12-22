@@ -35,6 +35,8 @@ class ACataclysmTelegraphMarker;
  * one search because UCataclysmTargeting::IsInLine already treats a segment of
  * no length as a circle at its start, so there is no branch to get wrong.
  *
+ * ONE KIND IS A WEDGE INSTEAD, a slice of a circle (`SpawnWedge`), with a search and a drawing of its own.
+ *
  * NO MESH AND NO PARTICLE EFFECT. This project has no art content at all -- 14
  * data tables, 10 input actions and one map -- so the zone is invisible and its
  * effect is the only evidence it is there. That is a content gap, not a
@@ -168,6 +170,17 @@ public:
 												  bool bAffectsEveryone = false,
 												  FName InDrawnAsType = NAME_None,
 												  FName InDamageType = NAME_None);
+
+	/**
+	 * Put a wedge in the world: the ground within `LengthCm` of `Apex` and half of `AngleDegrees` either side of `Facing`.
+	 * The Void Nexus's Erase, 2026-12-21, the one attack that marks a slice of a round room. It burns its owner's
+	 * enemies, by its owner's damage type.
+	 *
+	 * @param Facing  the way its middle points; only its floor-plane part is read
+	 * @return the wedge, or null if a number is not positive or `Facing` points nowhere across the floor
+	 */
+	static ACataclysmGroundZone* SpawnWedge(AActor* Owner, const FVector& Apex, const FVector& Facing, float LengthCm,
+											float AngleDegrees, float Duration, float DamagePerTick);
 
 	/**
 	 * Whether it burns whatever is standing in it, including its own owner.
@@ -413,18 +426,28 @@ public:
 	/** The floor marker drawn for this zone, or null when it can not hurt the player. Read by tests. */
 	ACataclysmTelegraphMarker* GetHazardMarker() const;
 
-	/** How wide it is, in centimetres. Its radius when round, half its width when long. */
+	/** How wide it is, in centimetres. Its radius when round, half its width when long, its length when a wedge. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
 	float RadiusCm = 0.0f;
 
 	/**
-	 * The far end, in world space. Equal to the actor's own location when round.
+	 * The far end, in world space. Equal to the actor's own location when round or a wedge.
 	 *
 	 * The near end is the actor's own location, so a zone is where it says it is
 	 * in the outliner and its two ends cannot disagree.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
 	FVector FarEnd = FVector::ZeroVector;
+
+	/**
+	 * How many degrees of a circle a wedge covers, about the actor's own forward from the actor's own location. Nought
+	 * for every round and long zone. See `SpawnWedge`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
+	float WedgeDegrees = 0.0f;
+
+	/** Whether it covers a slice of a circle (`SpawnWedge`). */
+	bool IsWedge() const { return WedgeDegrees > 0.0f; }
 
 	/** Whether it covers a path rather than a point. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Ground Zone")

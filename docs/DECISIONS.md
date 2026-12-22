@@ -116,6 +116,72 @@ constructor's line. No Unreal test of these had run when this entry was written.
 
 ---
 
+## 2026-12-21 — The Void Nexus devours: every 30 seconds it hits whoever is on no lit seal, and the seal used goes dark
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Nobody has seen or played any of it.** Not whether a flashing seal is seen in time from across the room, not whether
+  arrows at five seals are too many, not whether its clip fits its hit. The moment that clip strikes is a guess, as its
+  other clips' are.
+- **Its voidlings are not here.** A campaign that faces the Void still fights the plain Gatekeeper in this room.
+
+**THE OWNER, 2026-12-21**, accepted a page of the whole fight. This is that page's Devour, and what goes with it.
+
+| What | Damage at tier 1 (critical) | Warning | How often | Reach |
+| :-- | :-- | :-- | :-- | :-- |
+| Devour | 241 (604) | 5 s of flashing seals, then the 2 s drag | every 30 s | the whole room but the lit seals |
+
+The damage is what lands on the character at the end of tier 1, who has 708 health.
+
+**WHAT WAS BUILT** (`ACataclysmVoidNexusCharacter::StepDevour`, its figures and its clock in `FCataclysmVoidNexusFight`).
+- **Devour.** For 5 seconds the lit seals flash. For 2 more everything in the room is dragged towards the middle, the
+  player's minions and other creatures too, and the whole floor is marked red under the seals. Then every enemy of the boss
+  that is not on a lit seal is hit once. The boss rests for 3 seconds.
+- **The seals go dark one by one.** The one the player stands on goes dark, or the lit one nearest them if they stand on
+  none, and is lit again at the third Devour after. So 4 are lit after the first, 3 after the second and 2 from then on. A
+  dark seal is ordinary floor: it stops no pull, no drag and no hit.
+- **An Erase always leaves one lit seal clear.** When it would burn every lit seal still clear at the next Devour, it is
+  turned by the fewest degrees that spare one, at most 31.4. It is marked where it will burn.
+- **The boss bar counts down**, "Devour in 12", after the boss's name.
+- **An arrow at the edge of the screen points at each lit seal out of sight**, from before the first action until the boss
+  is dead. They are the Death boss's headstone arrows, drawn in the seals' own colour.
+- **It roars at 60% of its health too**, for 2.5 seconds, taking 90% less damage meanwhile. Nothing else begins there until
+  the voidlings are built.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **The drag is 3.5 metres a second**, the speed of the Death boss's Harvest. The page gives its 2 seconds and no speed.
+   Every character walks at least 4 to begin with, so one who is late still gains ground on it.
+2. **The whole floor is marked red while it drags.** The rule of every Cataclysm boss is that each attack is marked for 1 to
+   2 seconds, and the flashing seals mark the safe places and not the dangerous one.
+3. **A seal flashes twice a second**, as a swell and not a blink. The accessibility standard WCAG 2.2 allows three.
+4. **It begins no attack in the 1.6 seconds before the warning**, which is its longest own warning, so a player does not have
+   to leave a Smash and go to a seal at once. Its brain acts every quarter of a second, so an attack begun at the last moment
+   lands up to 0.15 seconds after the first flash. A Black Shot already in the air flies on.
+5. **A dark seal is its lines, very faint.** A player can see where a seal will be lit again.
+6. **A roar that falls due while it drags is played after the hit**, so that the clip that shows when it hits is not cut.
+
+**WALKING, WORKED OUT AND NOT PLAYED.** Whichever two seals are lit, a player who does nothing for 0.3 seconds after the
+first flash and then walks to the nearer, round the boss's body, is on it before it hits: from anywhere within 6 metres of
+the middle at 4 metres a second, in 5.2 of the 7 seconds; from anywhere in the room at 5.92, in 4.9. At 4 metres a second it
+is not enough from the wall across the room, as the page says. Burning ground in the way is not counted.
+
+**RESEARCH.** Two of the page's three sources bear on this half. Dimensius's Devour in World of Warcraft (method.gg) is
+survived by standing in the right place, and those places run out. The Elder's ring in Path of Exile (maxroll.gg) explodes
+after about 9 seconds and the player must be inside it. They settle that a safe place is given more time to reach than an
+ordinary attack to leave, and that it may be used up. The seconds, the speed and the number of seals are this game's own.
+
+**TESTS.** Eleven in `Cataclysm.VoidNexusDevour.`: the clock and the count on the boss bar; that a lit seal can be reached,
+from every place for every two that can be lit; that no Erase burns the last clear seal, for every set of seals and every
+third degree, and the same in the fight with one wedge and with two; what a seal shows; the warning, the drag and the hit;
+a lit seal and a dark one; six Devours in a row; the arrows; its death in a Devour; and the two roars. The minute with its
+own brain in `Cataclysm.VoidNexusFight.` now runs through one Devour and into the drag of the next. `tools/tests/test_the_void_nexus_devours.py` holds the design
+document, this table and the code to the same figures on every pull request.
+
+**NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests' damage is the boss's before a practice
+fight's multipliers, so the damage of the table is worked out and not measured.
+
+---
+
 ## 2026-12-21 — A gadget that casts one of your skills casts it in a volley too, and each enemy takes the damage of one of those casts; under Conduit a taken enemy's hits set off what a minion's do; a copy of Hex of Cinders splashes burn ticks; a Bone Reaper keeps the share of the reserve it rose with
 
 **SAID FIRST.**
@@ -264,6 +330,87 @@ stands out farthest:
 
 ---
 
+## 2026-12-21 — The Voidling, the Void's second creature: small and fast, it clings to the player and weakens them until they stand in light; a Void dungeon's floors place three together and have three lights of their own
+
+**SAID FIRST.**
+- **Not built in Unreal when this was written**, and no automation test had run. The compiler had read every changed C++
+  file without a complaint, and Python tests that read the source had passed.
+- **Nobody has seen it.** Its body and its clips were read from the art pack's files, with no editor and nothing drawn in the
+  game. A voidling that clings is not drawn on the player: it is gone from the floor, and the panel and an arrow say so.
+- **One judgement of 2026-09-25 is replaced**, the one that a voidling is an Imp carrying a flag ("Void Parasite: a creature
+  the player kills leaves a voidling one time in ten", below). It is a creature of its own now, and that flag is gone.
+
+**THE PLAN.** Step 5b of the Void plan the project owner approved on 2026-12-21. On how many creatures the Void has: "Three,
+and Demonic creatures fill the rest", one of them "a small voidling". On this one: "Runs at you and attaches, as the Void
+Parasite floor modifier already does", in the body of a Dusk lane minion of the owned Paragon Minions pack.
+
+**RULINGS OF THE COORDINATING SESSION, 2026-12-21.**
+1. **One rule for every voidling, wherever it came from**: a floor's own group, Void Parasite's kill or a boss's room. Within
+   150 cm of the player it clings: it leaves the floor, and each one takes 6% of the player's damage, of their resistances
+   and of their movement speed, five at most, until the player stands in light. Those figures are the rulings of 2026-09-25
+   and have not moved. New is what stops one: **a stunned or frozen voidling does not cling, nor does one that fights for the
+   player.**
+2. **A Void dungeon's floor has one more kind of group, three voidlings**, about one group in six. Every other kind stays, and
+   none gives up its place.
+3. **A Void dungeon's floor has three lights**, the number Shadowy Enemies uses, **and one more at the stairs where a boss
+   stands.** A floor with Void Parasite keeps its single one, and that row's sentence says so since the same day: "these are
+   rare: this modifier puts only one on each floor". **Any light does both jobs**: it takes voidlings off the player, and it
+   lets one of Shadowy Enemies' creatures be harmed.
+
+**WHY IT IS A CLASS OF ITS OWN NOW.** The judgement of 2026-09-25 gave one reason against that: a class deriving from the Imp
+would name the Imp's row, and a saved Imp could then come back as a voidling. This one has a row of its own, `Voidling`, and
+does not derive from the Imp, so the reason no longer holds. It has every figure of the Imp's, as before. A voidling in a save
+from before this change is recorded under the Imp's row, and comes back as this creature by the mark that says which rule
+raised it (`ACataclysmDungeonGameMode::ClassToRestore`).
+
+**WHAT SHIPPED GAMES SETTLED, read again 2026-12-21.** The shape, and none of the figures.
+- **A weakness that light takes off is an accepted shape.** Path of Exile, Delve: "Stepping into a lit area clears the debuff",
+  and it takes every stack at once. https://poedb.tw/us/Darkness
+- **So is a marked place to stand in while the fight goes on.** World of Warcraft, Yogg-Saron: a Sanity Well gives back 20%
+  sanity every 2 seconds to whoever stands in it, and halves the damage they deal meanwhile. Here the light takes everything
+  off in one step and costs only the way to it. https://warcraft.wiki.gg/wiki/Yogg-Saron_(tactics)
+- **So are small enemies that hang on to the player until something is done about them.** Warframe: "Rolling shakes off certain
+  enemies or projectiles that cling to the player". https://wiki.warframe.com/w/Maneuvers
+- **Not found:** one small enemy that does all of this, that clings, weakens and is taken off by standing in a place. The 6%,
+  the five, the three lights and the groups of three are therefore this game's own, to be moved by play.
+
+**JUDGEMENTS OF THE WRITING SESSION, each labelled as one.**
+- **A voidling that flees in fear does not cling either.** A creature in fear makes no attack in this game, and one that ran
+  from the player and clung to them on the way would be an exception to that.
+- **It is worn at 0.7 of the minion's size**, so that it reads as smaller than an Imp, which wears the same minion in other
+  colours. That is almost as small as its walk allows (`game/docs/enemy-source-assets.md`).
+- **No floor rule picks a voidling for a part**: not as the floor's medic or its Commander, a leader of morale, a bearer of a
+  Soul Chain or of a seal, a Plague Harbinger, the Plaguebearer or half of a Blood Bond. A voidling leaves the floor without
+  dying when it clings, so a part that ends with its holder's death would not end, and what such a death pays could not be
+  earned.
+- **No lights in a Cataclysm's arena**, which holds its boss and nothing else, **and none beside Shadowy Enemies' own**, which
+  are as many and stand by the same rule.
+- **While any voidling clings and the nearest light is off the screen, an arrow at the screen's edge points to it**, in a
+  straight line and not along the way there. The panel's line on them is shown on any floor, not only on one with Void
+  Parasite.
+
+**ONE CONSEQUENCE TO LOOK AT IN PLAY.** A voidling of the floor's own groups that reaches the player pays no experience and
+drops nothing, because it did not die, and that holds for a rare one too. One of the floor's own that is killed pays as any
+creature of its rarity does. Three of every twenty creatures the groups of a Void floor bring are voidlings. If players find
+that they lose too much that way, a voidling could pay when light takes it off. Nobody has asked for that.
+
+**NOT COUNTED IN THE SKILL PRICES YET**, like the Rift Duelist and for the reason its entry of the same day gives. With both counted,
+the heavily armoured creatures are 5 of 16 and Sundering Arc's price goes from 307 to 309; no other price moves. The step that
+adds the Void to the finished Cataclysms counts both.
+
+**FOR THE VOID'S BOSS ROOM**, which another branch builds: `ACataclysmDungeonGameMode::RaiseAVoidling(Where)` puts one voidling
+on the floor, which comes for the player from anywhere and pays nothing, and `TakeTheVoidlingsOff(Why)` takes every one off
+the player.
+
+**Tests.** `Cataclysm.Voidling.` (13), and `tools/tests/test_the_voidling_matches_the_model.py`, which holds the creature's
+figures in the simulation, the C++ class, the table row and the design document to one another, and the design document's
+sentences on clinging and on lights to the figures of the rule.
+
+**Design document.** The Voidling has a subsection beside the other designed creatures, and its row in the table that says which
+attacks are marked.
+
+---
+
 ## 2026-12-21 — The ten Void skills of the Fist and the Spear: a blow that gives health back, a shot that drags the neighbours of the enemy it holds, a blink that drags what it strikes to where it began, a line that hits each enemy harder than the last, and a buff whose hits kill the weakest
 
 **SAID FIRST.**
@@ -398,6 +545,73 @@ drop in any dungeon, and that did not change.
 **TESTS.** Two more in `Cataclysm.TimedDungeon.`: `AQuarterAndAHalfOfTheTimeLeftAddItems` and
 `TheTimeLeftAsTheLastBossDiesDecidesItsItems`. `tools/tests/test_the_timed_clock_is_the_design.py` holds both steps against
 the design document's.
+
+---
+
+## 2026-12-21 — The Void Nexus pulls, smashes, shoots and erases: the first half of its fight
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Nobody has seen or played any of it.** Not whether a burning wedge can be told from a seal, not whether the golem's
+  clips fit its attacks. The moment each clip strikes is a guess; `tools/measure_prime_helix_clips.py` measures it in the
+  editor and has not been run.
+- **Half of the fight is not here:** Devour, the seals going dark, the page's "one lit seal is always left clear" by Erase,
+  which matters once Devour is there, the arrows at the screen's edge that point to the lit seals, the roar at 60% health,
+  and the voidlings that begin with it. A campaign that faces the Void still fights the plain Gatekeeper in this room.
+
+**THE OWNER, 2026-12-21**, read a page of the whole fight and accepted it with the coordinating session's picks for its
+three questions ("Yes, all five", which counts two of another session's). The figures below are that page's.
+
+| What | Damage at tier 1 (critical) | Warning | How often | Reach |
+| :-- | :-- | :-- | :-- | :-- |
+| The pull | none | always on | always | the whole room, 1 metre a second |
+| Smash | 60 (151) | 1.1 s, all round 1.6 s | every 3 s, near it | 6 metres |
+| Black Shot | 30 (75) | 1.0 s, then its flight | every 3 s, further away | to the wall |
+| Erase | 40 for each second on it | 1.5 s | three times in 30 s | from the middle to the wall |
+
+The damage is what lands on the character at the end of tier 1, who has 708 health.
+
+**WHAT WAS BUILT** (`ACataclysmVoidNexusCharacter`, its figures in `FCataclysmVoidNexusFight`).
+- **The pull** draws the player towards the middle from their first action until the boss dies. Standing on a seal stops it.
+- **Smash** hits a third of a circle in front of it, and every third Smash hits all the way round it.
+- **Black Shot** is one ball a metre above the floor, 2 metres across, at 10 metres a second, down a marked lane to the wall.
+- **Erase** marks a tenth of the room on the player, a wedge from the middle to the wall, that then burns whoever stands on
+  it for 30 seconds. The floor is never removed.
+- **At a quarter of its health** it roars for 2.5 seconds, taking 90% less damage as every boss does in a phase change, and
+  from then each Erase marks a second wedge straight across the room from the first.
+- **A wedge of ground**, as a kind of ground any attack can leave (`ACataclysmGroundZone::SpawnWedge`), found and drawn as
+  the same slice.
+
+**THE COORDINATING SESSION RULED, 2026-12-21:** nothing pushes or pulls the Void Nexus; and a campaign that draws the Void
+keeps the plain Gatekeeper in the new room until the Nexus's whole fight is in.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **A seal is drawn nearly white, `#EFE4FF`, and no longer in the Void's purple.** Ground that burns is drawn in the colour
+   of its damage type, which for this boss is that purple. The safe place and the dangerous one were the same colour.
+2. **An Erase falls due 1.5, 9.5 and 17.5 seconds into every 30 of the fight** and is the next attack begun, so up to 3.75
+   seconds later. The rest of the 30 is kept for Devour. Three wedges burn at a time, and four for a moment when a new one
+   lands before the one from a round earlier is out.
+3. **A player in two wedges burns once a second and not twice.**
+4. **An attack begins 1.9 seconds after the one before it landed.** With the warning that is the page's "every 3 seconds".
+5. **Being pulled counts as moving**, for a rule that asks whether a character moved. Ground that draws a player in already
+   counts so on a dungeon's floor. On a seal the player stands still.
+6. **When it dies, its wedges and its warnings go at once.** A Black Shot already in the air flies on.
+7. **A silence stops Erase and nothing else.** Smash and Black Shot are its basic attack, one near and one far.
+
+**RESEARCH.** One of the page's three sources bears on this half: Echo of Lilith in Diablo IV (maxroll.gg) destroys parts of
+its arena at health thresholds, 6 seconds after she breaks them. It settles that floor may be lost as a boss weakens and
+that the loss is shown first. No source gave a figure for a steady pull or for a burning wedge. The figures are this game's
+own: every warning and reach follows the project's walk-out rule, by which a player at 5.92 metres a second who does
+nothing for 0.3 seconds can still walk out.
+
+**TESTS.** Twelve in `Cataclysm.VoidNexusFight.`: when an Erase falls due; every attack marked for 1 to 2 seconds and left
+in time from every 5 centimetres of the room, pulled all the while; the pull, and the seal that stops it; each of the three
+attacks on its own; two wedges over one body; the roar; its death; a minute of the fight chosen by its own brain; and the
+wedge of ground with another boss as its owner. `tools/tests/test_the_void_nexus_fights.py` holds this table, the design
+document and the code to the same figures on every pull request.
+
+**NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests' damage is the boss's before a practice
+fight's multipliers, so the first column of the table is worked out and not measured.
 
 ---
 
@@ -1478,8 +1692,8 @@ A page of the fight was then put to the owner, and the owner took the coordinati
    wall, the War Fist's Haymaker with another 100% weapon damage for one, pays nothing against it. That is the coordinating
    session's ruling of 2026-12-21; before it the shove counted as stopped by a wall and always paid.
 6. **A campaign keeps the plain Gatekeeper until the Nexus has its attacks**, because the Void can come up in a campaign
-   from tier 4 and its boss there must fight back. Only a practice fight stands the Nexus. Put to the coordinating session
-   too, not answered when this was written.
+   from tier 4 and its boss there must fight back. Only a practice fight stands the Nexus. The coordinating session accepted
+   this and the fifth on 2026-12-21, after this was written.
 7. **A practice boss has none of what a campaign's ordinary dungeons add to its boss.** It has the tier's own multiples of
    health and damage and rolls random modifiers. The boss at the end of a campaign is stronger.
 

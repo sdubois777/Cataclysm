@@ -147,6 +147,7 @@ const TCHAR* const ACataclysmDungeonFloor::GraveyardDoorwayGlowPath =
 
 const TCHAR* const ACataclysmDungeonFloor::NexusFloorColourHex = TEXT("06040A");
 const TCHAR* const ACataclysmDungeonFloor::NexusWallColourHex = TEXT("140A20");
+const TCHAR* const ACataclysmDungeonFloor::NexusLineColourHex = TEXT("B978F5");
 
 namespace
 {
@@ -709,7 +710,7 @@ bool ACataclysmDungeonFloor::BuildTheNexusRoom()
 	InStone(NexusWallSection, NexusWallColourHex);
 	if (UMaterialInstanceDynamic* Dim = NexusLinePaint ? UMaterialInstanceDynamic::Create(NexusLinePaint, this) : nullptr)
 	{
-		Dim->SetVectorParameterValue(TEXT("Colour"), FLinearColor(FColor::FromHex(ACataclysmNexusSeal::ColourHex)));
+		Dim->SetVectorParameterValue(TEXT("Colour"), FLinearColor(FColor::FromHex(NexusLineColourHex)));
 		Dim->SetScalarParameterValue(TEXT("Opacity"), NexusLineOpacity);
 		// DRAWN WHOLE, or the material's band test draws them transparent once the world clock runs.
 		ACataclysmTelegraphMarker::DrawWhole(Dim);
