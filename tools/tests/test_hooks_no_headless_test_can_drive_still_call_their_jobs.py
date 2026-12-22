@@ -483,6 +483,11 @@ HOOKS = {
             # shows. A member call, written with its brackets.
             "RefreshFloorMapSeen()":
                 "the floor map's record of what the player has seen, issue #2805",
+            # On a paused frame, where the engine does not run `PlayerTick` below.
+            "ApplyThePause()":
+                "the engine's pause set to what the pause rule wants while the "
+                "game is paused, so a dungeon runs again once a screen's own "
+                "Close button has taken the screen away, 2026-12-21",
         },
         "questions": {
             "UCataclysmMovementSkill::AdvanceDirectionFor",
@@ -498,12 +503,11 @@ HOOKS = {
         },
     },
     # THE PLAYER CONTROLLER'S WHOLE FRAME, WHICH THE ENGINE RUNS ONLY FOR A
-    # CONTROLLER WITH A LOCAL PLAYER, and a test world has none. Issue #3204:
+    # CONTROLLER WITH A LOCAL PLAYER, and only while the game runs. Issue #3204:
     # a menu screen open in a dungeon pauses the game, and every frame sets the
-    # engine's pause to what the rule wants, so a screen closed by its own
-    # button lets the game run. The tests call `ApplyThePause` directly, and
-    # deleting this call would leave every one of them passing while closing
-    # the inventory with its Close button left the game paused.
+    # engine's pause to what the rule wants. This call is the one that pauses;
+    # a paused frame's, in `PostProcessInput` above, is the one that lets the
+    # game run again.
     "ACataclysmPlayerController::PlayerTick": {
         "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Player"
                  / "CataclysmPlayerController.cpp"),

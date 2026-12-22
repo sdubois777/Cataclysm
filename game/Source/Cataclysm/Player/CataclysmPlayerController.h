@@ -218,12 +218,16 @@ public:
 	virtual void PostProcessInput(const float DeltaTime, const bool bGamePaused) override;
 
 	/**
-	 * Each frame, paused or not, first sets the engine's pause to what `ApplyThePause` wants, then runs the engine's
-	 * own frame. A player controller ticks on a pause frame (`docs/DECISIONS.md`, 2026-11-24), so a menu screen closed
-	 * by any route -- its own Close button, Esc, `CloseEmpireScreens` when a walk starts, a console command -- lets the
-	 * game run again on the next frame. Issue #3204. The engine calls this only for a controller with a local player, so
-	 * no automation test reaches it; `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` pins
-	 * the call.
+	 * Each running frame first sets the engine's pause to what `ApplyThePause` wants, then runs the engine's own frame, so
+	 * a menu screen opened by any route pauses a dungeon. Issue #3204.
+	 *
+	 * THE ENGINE DOES NOT CALL THIS ON A PAUSED FRAME. It only gathers that frame's input, and `PostProcessInput` makes the
+	 * same call there, so a menu screen closed by any route -- its own Close button, Esc, `CloseEmpireScreens` when a walk
+	 * starts, a console command -- lets the game run again on the next frame. This comment said until 2026-12-21 that this
+	 * function ran then too, and a dungeon could stay paused with no screen open.
+	 *
+	 * THE ENGINE CALLS IT ONLY FOR A CONTROLLER WITH A LOCAL PLAYER, which few automation tests give one (`FLocalInput` in
+	 * CataclysmPauseTests.cpp); `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` pins the call.
 	 */
 	virtual void PlayerTick(float DeltaTime) override;
 
@@ -344,7 +348,8 @@ public:
 	 * Sets the engine's pause (`APlayerController::SetPause`) to what `PauseIsWanted` says, and does nothing when it
 	 * already matches. THE ONE PLACE THE GAME PAUSES OR RUNS, so a reason ending cannot let the game run while another
 	 * still holds it: the pause screen's Resume under an open inventory leaves the game paused, and closing the
-	 * inventory then lets it run. `PlayerTick` calls it every frame, and `PressEscape`, `PauseTheGame`,
+	 * inventory then lets it run. `PlayerTick` calls it on a running frame and `PostProcessInput` on a paused one, so it is
+	 * asked every frame, and `PressEscape`, `PauseTheGame`,
 	 * `ResumeTheGame`, `HoldUntilFirstInput` and `ReleaseTheHold` call it as they finish. True when the game is paused
 	 * afterwards. A client cannot pause, so there it stays false.
 	 */

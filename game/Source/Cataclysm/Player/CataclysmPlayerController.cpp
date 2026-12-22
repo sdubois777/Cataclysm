@@ -537,6 +537,10 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 	if (!bThePlayersFrameActs)
 	{
 		++PausedInputFramesCount; // Read by tests: `PausedInputFramesSeen`.
+		// THE PAUSE SET TO WHAT IS WANTED, HERE BECAUSE THE ENGINE DOES NOT RUN `PlayerTick` ON A PAUSED FRAME. A screen's own
+		// Close button (the forge's, the merchant's, the empire tree's) only takes the screen away, so until 2026-12-21 a
+		// dungeon stayed paused after it with no screen open. This frame is still a paused one; the game runs from the next.
+		ApplyThePause();
 		if (UCataclysmAbilitySystemComponent* PausedAbilities = GetCataclysmAbilitySystem())
 		{
 			PausedAbilities->ClearAbilityInput();
@@ -837,8 +841,8 @@ int32 ACataclysmPlayerController::UseWhatUsesItselfWhenReady(const bool bAllowed
 
 void ACataclysmPlayerController::PlayerTick(const float DeltaTime)
 {
-	// FIRST, so the frame's input is read with the pause as it now stands: a screen closed by its own button last frame
-	// lets this frame's input act. The header says why every frame.
+	// FIRST, so the frame's input is read with the pause as it now stands: a screen opened last frame pauses this one. A
+	// paused frame does not come here: `PostProcessInput` makes the same call there.
 	ApplyThePause();
 	// BEFORE THE ENGINE'S TICK, whose input step runs `ProcessAbilityInput`, so a press made here starts its skill this
 	// frame, as a key's does.
