@@ -167,8 +167,12 @@ def test_a_test_run_on_another_engine_is_refused_before_the_editor_starts(marker
         unreal_build.run_automation_tests("Cataclysm.Nothing.")
 
 
-def test_a_test_run_in_several_editors_on_another_engine_is_refused_before_any_starts(marker, on_58, monkeypatch):
+def test_a_test_run_in_several_editors_on_another_engine_is_refused_before_any_starts(
+        marker, on_58, monkeypatch, tmp_path):
     marker.write_text("5.9\n", encoding="utf-8")
+    # SOMEWHERE ELSE, for the day it is not refused: a run begins by deleting the last one's log and folders.
+    monkeypatch.setattr(unreal_build, "GAME_DIR", tmp_path)
+    monkeypatch.setattr(unreal_build, "TEST_LOG", tmp_path / "Saved" / "Logs" / "Cataclysm.log")
     started = []
     monkeypatch.setattr(unreal_parallel, "start_editor", started.append)
     names = ("Cataclysm.Nothing.One", "Cataclysm.Nothing.Two")
