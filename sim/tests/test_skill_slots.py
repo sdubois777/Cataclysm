@@ -575,10 +575,13 @@ def test_using_every_skill_on_cooldown_outruns_income():
 #: keeping one Ultimate and one Special's worth of mana unreserved, at character
 #: levels 1, 20, 50 and 100. The Default line is every class without its own
 #: mana line (the Masochist among them). Worked by hand from the class lines
-#: before the model existed, so this is a second source and not a copy of it.
+#: before the model existed, so this is a second source and not a copy of it;
+#: the Singularity and the Saboteur, which share one mana line, since 2026-12-21.
 AURAS_THAT_FIT = {
     "Default line": (0, 2, 4, 9),
     "Ravager": (0, 1, 2, 4),
+    "Saboteur": (0, 2, 6, 11),
+    "Singularity": (0, 2, 6, 11),
     "Necromancer": (1, 3, 8, 15),
     "Ritualist": (1, 5, 11, 21),
 }

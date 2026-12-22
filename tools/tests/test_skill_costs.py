@@ -50,7 +50,7 @@ def method_price(row: dict[str, str]) -> skill_costs.Price:
 
 def test_every_named_skill_outside_the_aura_slot_states_its_own_cost_and_cooldown():
     rows = named_rows()
-    assert len(rows) == 190, "the count this was ruled on; a new skill must state its own figures too"
+    assert len(rows) == 200, "the ruling's 190 and the Void's ten; a new skill must state its own figures too"
     unstated = [row["SkillName"] for row in rows if float(row["ManaCost"]) < 0.0 or float(row["Cooldown"]) < 0.0]
     assert unstated == [], "these still take their slot's figure, which the ruling of 2026-12-03 ended"
 
@@ -71,7 +71,7 @@ def test_every_heavy_and_only_a_heavy_has_no_cooldown():
     none = {row["SkillName"] for row in named_rows() if float(row["Cooldown"]) == 0.0}
     heavies = {row["SkillName"] for row in named_rows() if row["Slot"] == "Heavy"}
     assert none == heavies
-    assert len(heavies) == 38
+    assert len(heavies) == 40
     assert {"Gut Wire", "Impaler"} <= heavies
 
 

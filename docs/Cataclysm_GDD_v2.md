@@ -863,7 +863,7 @@ The project owner asked for it on 2026-11-27, choosing "Reserve, don't drain": "
 
   
 
-**How many auras fit, with no gear and no attribute points**, each at skill level 1 and reserving 50, keeping enough unreserved mana for one Ultimate and one Special at that level's costs (190 at level 100). The Default line is every class without its own mana line: the Masochist, Shadow, Soul Collector, Bulwark, Berserker and Saboteur. Mind, gear and the aura's own level all raise these counts, so they are the floor. At high level the six keys and the damage types a character carries bind before mana does.
+**How many auras fit, with no gear and no attribute points**, each at skill level 1 and reserving 50, keeping enough unreserved mana for one Ultimate and one Special at that level's costs (190 at level 100). The Default line is every class without its own mana line: the Masochist, Shadow, Soul Collector, Bulwark and Berserker. Mind, gear and the aura's own level all raise these counts, so they are the floor. At high level the six keys and the damage types a character carries bind before mana does.
 
   
 
@@ -871,6 +871,7 @@ The project owner asked for it on 2026-11-27, choosing "Reserve, don't drain": "
 | :-- | :-: | :-: | :-: | :-: | :-: |
 | Default line | 0 (50 mana) | 2 (164) | 4 (344) | 9 (644) | 5 |
 | Ravager | 0 (40) | 1 (116) | 2 (236) | 4 (436) | 13 |
+| Singularity and Saboteur | 0 (60) | 2 (193) | 6 (403) | 11 (753) | 2 |
 | Necromancer | 1 (70) | 3 (241) | 8 (511) | 15 (961) | 1 |
 | Ritualist | 1 (90) | 5 (318) | 11 (678) | 21 (1,278) | 1 |
 
@@ -1603,6 +1604,38 @@ The Soul Collector, the Necromancer and the Shadow, added on 2026-11-24 with the
 
 
 **Where the shapes come from.** In Diablo II the Necromancer gains 1.5 life and 2 mana a level against the Barbarian's 2 and 1. In Path of Exile the Shadow starts with 57 life against the Marauder's 66. So a summoner trades health for mana, and an assassin starts with less health than a fighter. Every number is a judgement under the owner's delegation of unstated numbers, and `docs/DECISIONS.md` has the sources.
+
+
+
+### **The First Void Class Stat Line**
+
+The Singularity, added on 2026-12-21, before its passive tree. The other two Void classes, the Avatar of Madness and The Maw, get their lines together with their trees. Values are at level 100 with no gear and no attribute points spent, for the same stats as the Death table. **A Void character with no point spent in any class tree stands on this line**, because the Singularity is the first of the Void's three classes.
+
+
+
+| Stat | Singularity |
+| :-- | :-: |
+| Maximum Health | 1,694 |
+| Maximum Mana | 753 |
+| Maximum Energy Shield | 0 |
+| Health Regeneration | 15.85 |
+| Mana Regeneration | 10.9 |
+| Armor | 267.5 |
+| Evasion | 0 |
+| Damage Reduction | 0 |
+| Crowd Control Resistance | 14.9 |
+| Critical Strike Multiplier | 150% |
+| Area of Effect | 110% |
+| Movement Speed | 3.8 |
+| Class Resource | 100 |
+
+
+
+**Singularity.** It drags enemies together and stands beside them, with no minions in front of it. So it has more health than the default line, some armor and a little crowd control resistance. Its area of effect is a tenth above the default, as the Ritualist's and the Saboteur's are, because area is what the class is about. Its mana is the Saboteur's, between a fighter's and a summoner's. It is slower on foot, because enemies come to it. It refuses evasion, energy shield, damage reduction and leech.
+
+
+
+**Every number is a first guess**, decided by the coordinating session under the owner's delegation of unstated numbers, beside the nearest existing class. Nobody has played it. `docs/DECISIONS.md` (2026-12-21) has a reason for each and the pages read.
 
 
 
@@ -2944,7 +2977,7 @@ of its uses.
 
   
 
-**Knocking a target back and knocking a target down are two different effects, and only one of them is covered.** Twelve weapon skills push or floor an enemy, and they do not all do the same thing.
+**Knocking a target back and knocking a target down are two different effects, and only one of them is covered.** Many weapon skills push or floor an enemy, and they do not all do the same thing.
 
   
 
@@ -2955,7 +2988,7 @@ of its uses.
 
   
 
-**A knockdown is a hard stop, so it carries all three parts of the rule.** It stops the target acting for a stated number of seconds, which is the whole of what a stun does; the target simply happens to be on the floor. Two Ultimates knock down for longer than every stun any skill grants, which run 0.75 to 1.5 seconds: Warlord's Decree for 2 seconds and Cataclysm for 3. Leaving knockdown outside the rule would mean the longest hold in the game is the one nothing limits, and that it works on a boss while Shield Bash's 1.5 seconds does not. Shorter knockdowns exist as well, the Death Whip's Last Toll for 1.5 seconds and the Death Greataxe's Open Grave for 1 (issue #2885, 2026-11-24), and the rule covers them as it covers a stun of the same length: a knockdown is a hard stop whatever its length. The same exemption applies as for stun: a skill whose stated effect is to knock down ignores the damage threshold, and does **not** ignore boss immunity or the immunity window. The two share one window rather than one each, because two 3-second holds taken in turn is exactly the failure the window exists to stop.
+**A knockdown is a hard stop, so it carries all three parts of the rule.** It stops the target acting for a stated number of seconds, which is the whole of what a stun does; the target simply happens to be on the floor. Six Ultimates knock down for longer than every stun any skill grants, which run 0.75 to 1.5 seconds: Warlord's Decree, The Gathering, Collapse, No Way Out and Fallen Moon for 2 seconds and Worldbreaker for 3. Leaving knockdown outside the rule would mean the longest hold in the game is the one nothing limits, and that it works on a boss while Shield Bash's 1.5 seconds does not. Shorter knockdowns exist as well, among them the Death Whip's Last Toll for 1.5 seconds and the Death Greataxe's Open Grave for 1 (issue #2885, 2026-11-24), and the rule covers them as it covers a stun of the same length: a knockdown is a hard stop whatever its length. The same exemption applies as for stun: a skill whose stated effect is to knock down ignores the damage threshold, and does **not** ignore boss immunity or the immunity window. The two share one window rather than one each, because two 3-second holds taken in turn is exactly the failure the window exists to stop.
 
   
 
@@ -2983,7 +3016,7 @@ of its uses.
 
   
 
-**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — every Heavy strike and projectile that is not a trap takes 1.2 to 2.2 swings to use, about 0.8 to 1.7 seconds at a weapon's base attack speed (no cooldown since 2026-12-16) — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. The halving above is what holds them, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
+**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — every Heavy strike and projectile that is not a trap takes 1.2 to 2.2 swings to use, about 0.8 to 1.7 seconds at a weapon's base attack speed (no cooldown since 2026-12-16) — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. Some pulls can land often as well: Death Grip and the Void Warhammer's Weight pull on every blow their user lands, and the Specials Gallows Chain, Dark Star and Snare Line pull whatever they catch. The halving above is what holds all of these, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
 
   
 

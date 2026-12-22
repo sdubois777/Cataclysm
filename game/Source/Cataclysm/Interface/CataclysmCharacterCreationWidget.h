@@ -38,11 +38,13 @@ class UTextBlock;
  * owner asked on 2026-08-24 to leave them out, because this project has no
  * player character art for them to change. Issue #931.
  *
- * WHAT CONFIRMING DOES NOT DO. It does not change which class stat line the
- * character sits on. A character created as War still stands on the Ravager
- * line, because twenty-one of the twenty-four classes have no stat line at all
- * and nothing decides which of a damage type's three a character gets. Issue
- * #932 carries that, and it cannot be settled here.
+ * WHAT THE DAMAGE TYPE DECIDES BESIDE THE SKILLS. The class stat line the
+ * character stands on until it spends a point:
+ * `UCataclysmPlayerClassStats::ClassFor` takes the first of the damage type's
+ * three classes, so a character created as War stands on the Bulwark's line. A
+ * class with no line of its own has the shared default line's figures. Issue #932,
+ * 2026-11-27. This said until 2026-12-21 that a War character stands on the
+ * Ravager's line.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmCharacterCreationWidget : public UUserWidget

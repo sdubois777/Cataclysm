@@ -77,6 +77,103 @@ the job asks for it. The pull request of this change quotes its own run.
 
 ---
 
+## 2026-12-21 — The ten Void skills for the Staff and the Warhammer get their rows, and the Singularity is the first Void class with stats of its own
+
+**SAID FIRST.**
+- **Not run in Unreal when this entry was written.** The editor step that rebuilds `DT_WeaponSkills` and `DT_ClassStats` from
+  the tables had not run either. Until it has, the game holds neither the skills nor the class line.
+- **Nobody has played it.** Every number of a skill and of the class is a first guess.
+- **The Singularity has no passive tree yet.** A character stands on its line and has nothing of the class to spend points on.
+- **The list the owner read did not state how long one use of the two Heavy skills takes.** Those two figures are judgement 1.
+
+**THE OWNER'S WORDS, 2026-12-21**, on the ten drafted skills: "those skills look like they're gonna be a lot of fun. Are the
+rest for the other weapons available to void being designed?" They are written as drafted, and the owner adjusts them after
+playing. The code they need is the entry of the same day, "The code for the Void Staff and Warhammer skills".
+
+**WHAT.** `tools/reapply_void_skills_workbook.py` fills ten rows of the Weapon Skills sheet, which until now named only a weapon,
+the damage type and a slot, and adds six rows to the Class Stats sheet.
+
+| Skill | Slot | What it does | Damage | Cooldown | Mana |
+|---|---|---|---|---|---|
+| Gravity Well | Staff, Support | For 6 seconds a well up to 14 meters away draws every enemy within 5 meters at a steady 1.2 meters a second and makes it 40% slower | none | 6 s | 27 |
+| Crush | Staff, Heavy | Strikes every enemy within 2.5 meters of a point up to 14 meters away and knocks it down for 1 second | 211% | none | 12 |
+| No Way Out | Staff, Ultimate | Drags every enemy within 10 meters of a point up to 14 meters away to it, strikes it and knocks it down for 2 seconds | 350% | 27.3 s | 205 |
+| Fold Space | Staff, Movement | A blink of up to 12 meters. Every enemy within 5 meters of either end is struck and dragged 3 meters toward the player | 100% | 4.4 s | 21 |
+| Shard Rain | Staff, Special | Eight shards in 2 seconds, each at the nearest enemy within 12 meters, which then loses 1% of its current health a second for 4 seconds | 25% each | 1 s | 10 |
+| Weight | Warhammer, Support | For 8 seconds each blow drags the enemies within 4 meters of the one struck 2 meters closer to it | none | 8 s | 24 |
+| Fault | Warhammer, Heavy | Strikes every enemy within 4 meters, and again in the same place one second later | 135% twice | none | 17 |
+| Fallen Moon | Warhammer, Ultimate | Drags every enemy within 6 meters of a point up to 8 meters away to it. 1.5 seconds later a moon strikes there and knocks down for 2 seconds | 450% | 28.1 s | 211 |
+| Gravity Drop | Warhammer, Movement | A leap of up to 9 meters. Every enemy within 5 meters of the landing is struck, dragged 2 meters toward the player and knocked down for 1 second | 100% | 3.8 s | 21 |
+| Dent | Warhammer, Special | Strikes every enemy within 4 meters, which takes 10% increased damage for 5 seconds. For 5 seconds the ground there damages enemies and makes them 40% slower | 100%, then 20% a second | 1.5 s | 15 |
+
+An Ultimate also costs 50 Fervour, the slot's figure.
+
+**WHERE THE NUMBERS COME FROM.** `tools/skill_costs.py` answers every cooldown and mana cost, and `tools/skill_damage.py` the
+damage of Crush and Fault. Every other number is the draft's, chosen beside the nearest skill already written.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **One use of Crush takes 1.6 times a basic attack, and one of Fault 2 times.** The first is Compel's, the Demonic Staff's
+   Heavy, which also strikes a place at the aim. The second is Earthquake's, the War Warhammer's slam. The damage and the mana
+   follow from them.
+2. **Dent states its 100%**, because the Special slot's own figure is 150%.
+3. **Fault carries no `Type.Strike`**, as Earthquake does not: a slam is not a swing.
+4. **Gravity Well counts as an area skill** beside being ground, so what raises or asks for area skills reaches it.
+5. **Gravity Well and Dent carry `Type.Debuff`**, as Grasping Dead and Entangle do. No enchantment's effect, no passive node
+   and no code asks a skill for that tag today.
+6. **Gravity Well's sentence says "steady"**, because the rule that moves a target half as far each time within 5 seconds does
+   not reach it. Weight's sentence states that rule, because it does.
+7. **The two values the Heavy skills are priced by stay where they were** (`PINNED_SCALE` of 2026-12-16 and `COST_SCALE` of
+   2026-12-03). Each records what the Heavy skills of its day gave. Solved again with Crush and Fault among them, the first
+   would be 1.368 and not 1.324, and every Heavy skill in the game would deal more damage because two were added. So a Heavy
+   skill written later is priced by both values and moves neither, and the tests that recompute Heavy figures leave out the
+   Heavy skills written since 2026-12-16.
+8. **Weight pulls on every blow, and what limits it stays the halving.** The decision of 2026-08-05 (issue #302) asks to be read
+   again when a skill outside the Heavy and Movement slots moves a target. Blows that land less than 5 seconds apart move one
+   enemy less than twice the stated distance in all, so less than 4 meters. Death Grip has pulled on every blow under the same
+   rule since the Death skills. The two Ultimates that drag wait 27 and 28 seconds.
+
+**THE SINGULARITY'S LINE.** A character who has spent no point in a class tree stands on the first class of the damage type
+chosen at creation, and for the Void that is the Singularity. It had no row, so a new Void character stood on the default
+line. The coordinating session decided the six figures under the owner's delegation of unstated numbers.
+
+| Stat | Level 1, and per level | At level 100 | Default line | Why |
+|---|---|---|---|---|
+| Maximum health | 110 + 16 | 1,694 | 1,585 | It stands beside the enemies it drags together, and no minions stand in front of it |
+| Maximum mana | 60 + 7 | 753 | 644 | Between a fighter and a summoner; the Saboteur's figures |
+| Armor | 20 + 2.5 | 267.5 | 0 | The draft of its tree increases armor by a percentage, which is worth nothing without a base |
+| Crowd control resistance | 5 + 0.1 | 14.9 | 0 | The Necromancer's, for the same reason |
+| Area of effect | 110% | 110% | 100% | Area is what the class is about; the Ritualist's and the Saboteur's figure |
+| Movement speed | 3.8 | 3.8 | 4 | The Necromancer's: enemies come to it, so it walks less |
+
+It takes no damage reduction, because the draft of its tree adds that as a flat amount. The Avatar of Madness and The Maw get
+their lines together with their trees.
+
+**RESEARCH, pages read on 2026-12-21.** Path of Exile's classes start with these amounts of life and mana: the Marauder 66 and
+47 (poedb.tw/us/Marauder), the Duelist 62 and 47 (poedb.tw/us/Duelist), the Templar 62 and 52 (poedb.tw/us/Templar), the Witch 57
+and 56 (poedb.tw/us/Witch). Diablo II's Sorceress gains 1 life and 2 mana a level
+(theamazonbasin.com/wiki/index.php/Sorceress). So a fighter who also casts sits between a fighter and a caster in both, and the
+Singularity does here. **The pages support that order and not one of the figures.**
+
+**CORRECTED ON THE WAY.** The design document listed the Saboteur among the classes on the default mana line. It has had its own
+since 2026-11-27, so it now shares a row with the Singularity in the table of how many auras fit. It named two Ultimates whose
+knockdown is longer than every stun, one of them by a name the skill no longer has. With these rows there are six, and it names
+each. It named no pull among the skills that can move a target often except Undertow, and now names the other five.
+
+**FOUND AND NOT DONE.** The design document has no section for the three War class lines, which are in the workbook and the
+simulation since 2026-11-27.
+
+**Tests.** `tools/tests/test_reapply_void_skills_workbook.py` holds that the workbook holds every cell the script writes, that the
+script refuses a cell somebody else changed, and that the simulation holds the same class figures.
+`sim/tests/test_death_classes.py` compares the design document's new class table with the simulation.
+`tools/tests/test_void_skill_keys.py` now holds the cells typed in it and in the Unreal tests equal to the rows.
+`sim/tests/test_anti_stun_lock.py` now reads "knocking each down" as a knockdown and not as a push, and holds that the design
+document names every Ultimate whose knockdown is longer than every stun. **In Unreal**, the six tests of
+`Cataclysm.VoidSkillRows.` (`CataclysmVoidSkillCodeTests.cpp`) use the rows of the game's own table: what a Void Staff and a Void
+Warhammer give, and what Fold Space, Gravity Drop, Shard Rain, Dent and Crush do. One test of `Cataclysm.ClassLine.` holds the
+Singularity's figures at levels 1 and 100. They had not run when this entry was written.
+
+---
+
 ## 2026-12-21 — Seven more skill enchantments, each changing whom a skill reaches or where it starts: Flashpoint carries on through enemies to the next burning ones, Impaler's circle grows while its trap waits, Impale tears the spear out of a pinned enemy, Quietus deals the enemy struck a share of its cash-in, Searing Lash cracks behind too, Armor Piercing Bolt is fired from a gadget, Tether binds up to 4 (rows batch 13)
 
 **SAID FIRST.**

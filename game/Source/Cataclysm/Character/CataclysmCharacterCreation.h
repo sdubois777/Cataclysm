@@ -228,8 +228,8 @@ public:
 	 * difference between a choice and a coin toss.
 	 *
 	 * STATED HERE RATHER THAN READ FROM A TABLE, because no table holds it.
-	 * `game/Data/ClassStats.csv` names only the four classes that have a stat
-	 * line and says nothing about damage types. The design document's "Classes
+	 * `game/Data/ClassStats.csv` names only the classes that have a stat line of
+	 * their own and says nothing about damage types. The design document's "Classes
 	 * by Damage Type" section is the only statement of it, and
 	 * `tools/tests/test_character_creation_matches_the_design.py` compares this
 	 * list against that section so the two cannot drift.
