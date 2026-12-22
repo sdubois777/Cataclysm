@@ -228,6 +228,7 @@ bool FCataclysmWalksOutOfItsClipTest::RunTest(const FString&)
 		return false;
 	}
 	Brain->WindingUpAbility = LongShot;
+	Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + 1.0f; // A second still to go, or this frame would land it.
 	TestTrue(TEXT("CONTROL: a Gunner still winding up is pushed and its clip goes on"),
 			 StillPlaysAfterAFrame(Gunner, LongShot, Clip, 200.0f));
 	Brain->WindingUpAbility = INDEX_NONE;
