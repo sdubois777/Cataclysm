@@ -139,9 +139,9 @@ def test_the_last_erase_of_a_round_leaves_a_devour_its_time() -> None:
     """AN ERASE BEGINS WITH THE ATTACK AFTER THE ONE IT FELL DUE IN: at most one attack and one wait later, and a think."""
     last = figure("FirstEraseSeconds") + (figure("ErasesInARound") - 1) * figure("SecondsBetweenErases")
     longest = max(figure("SmashWarningSeconds"), figure("RoundSmashWarningSeconds"), figure("ShotWarningSeconds"))
-    begun = last + longest + figure("SecondsBetweenAttacks") + 0.25
+    lands = last + longest + figure("SecondsBetweenAttacks") + 0.25 + figure("EraseWarningSeconds")
     # A DEVOUR'S FIVE SECONDS OF WARNING AND TWO OF DRAG END WITH THE ROUND, so its warning begins at 23.
-    assert begun < figure("RoundSeconds") - 7.0, f"an Erase can begin {begun:.2f} s into a round"
+    assert lands <= figure("RoundSeconds") - 7.0, f"an Erase can land {lands:.2f} s into a round"
 
 
 def test_its_brain_is_given_an_erase_only_when_one_is_due() -> None:

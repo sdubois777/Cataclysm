@@ -114,7 +114,7 @@ namespace CataclysmVoidNexusFightTest
 // ---------------------------------------------------------------------------
 
 /**
- * An Erase falls due 2, 10 and 18 seconds into every 30 of the fight and never in the last 12, none before the fight
+ * An Erase falls due 1.5, 9.5 and 17.5 seconds into every 30 of the fight and never in the last 12, none before the fight
  * begins; every third Smash goes all the way round; and an Erase points one way, or that way and straight back.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusEraseClockTest,
@@ -130,8 +130,8 @@ bool FCataclysmNexusEraseClockTest::RunTest(const FString&)
 		float Seconds;
 		int32 Due;
 	};
-	const FAt Cases[] = {{-1.0f, 0}, {0.0f, 0}, {1.9f, 0}, {2.0f, 1}, {9.9f, 1}, {10.0f, 2}, {17.9f, 2}, {18.0f, 3},
-						 {29.9f, 3}, {30.0f, 3}, {31.9f, 3}, {32.0f, 4}, {48.0f, 6}, {92.0f, 10}};
+	const FAt Cases[] = {{-1.0f, 0}, {0.0f, 0}, {1.4f, 0}, {1.5f, 1}, {9.4f, 1}, {9.5f, 2}, {17.4f, 2}, {17.5f, 3},
+						 {29.9f, 3}, {30.0f, 3}, {31.4f, 3}, {31.5f, 4}, {47.5f, 6}, {91.5f, 10}};
 	for (const FAt& Case : Cases)
 	{
 		TestEqual(FString::Printf(TEXT("**%.1f seconds in, %d have fallen due**"), Case.Seconds, Case.Due),
@@ -805,9 +805,9 @@ bool FCataclysmNexusMinuteTest::RunTest(const FString&)
 	for (int32 Half = 0; Half < 2; ++Half)
 	{
 		TestEqual(FString::Printf(TEXT("**half %d has three Erases**"), Half + 1), Begun[Half][FNexus::EraseAbility], 3);
-		TestTrue(FString::Printf(TEXT("**the last of them begun by 22 s, before a Devour's place (%.2f)**"),
+		TestTrue(FString::Printf(TEXT("**the last of them begun by 21.5 s, to land before a Devour's place (%.2f)**"),
 								 LastEraseAt[Half]),
-				 LastEraseAt[Half] >= 18.0 && LastEraseAt[Half] <= 22.0);
+				 LastEraseAt[Half] >= 17.5 && LastEraseAt[Half] <= 21.5);
 	}
 	TestTrue(FString::Printf(TEXT("**near it, it Smashes (%d) and never shoots (%d)**"), Begun[0][FNexus::SmashAbility],
 							 Begun[0][FNexus::BlackShotAbility]),

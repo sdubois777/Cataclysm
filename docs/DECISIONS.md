@@ -42,9 +42,9 @@ keeps the plain Gatekeeper in the new room until the Nexus's whole fight is in.
 **JUDGEMENTS, each labelled as one, for the owner to change after playing.**
 1. **A seal is drawn nearly white, `#EFE4FF`, and no longer in the Void's purple.** Ground that burns is drawn in the colour
    of its damage type, which for this boss is that purple. The safe place and the dangerous one were the same colour.
-2. **An Erase falls due 2, 10 and 18 seconds into every 30 of the fight** and is the next attack begun, so up to 3.7 seconds
-   later. The rest of the 30 is kept for Devour. Three wedges burn at a time, and four for a moment when a new one lands
-   before the one from a round earlier is out.
+2. **An Erase falls due 1.5, 9.5 and 17.5 seconds into every 30 of the fight** and is the next attack begun, so up to 3.75
+   seconds later. The rest of the 30 is kept for Devour. Three wedges burn at a time, and four for a moment when a new one
+   lands before the one from a round earlier is out.
 3. **A player in two wedges burns once a second and not twice.**
 4. **An attack begins 1.9 seconds after the one before it landed.** With the warning that is the page's "every 3 seconds".
 5. **Being pulled counts as moving**, for a rule that asks whether a character moved. Ground that draws a player in already
