@@ -89,7 +89,7 @@ struct CATACLYSM_API FCataclysmVoidNexusFight
 
 	/**
 	 * A wedge whose middle line points fewer degrees than this from a seal's middle reaches the seal, or a player whose own
-	 * middle is on its rim: about 31.3.
+	 * middle is on its rim: about 31.6.
 	 */
 	static double WedgeReachesASealDegrees();
 

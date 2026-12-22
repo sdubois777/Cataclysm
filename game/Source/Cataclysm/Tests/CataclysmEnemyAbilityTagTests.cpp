@@ -27,6 +27,7 @@
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
+#include "Character/CataclysmVoidNexusCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
 #include "Engine/World.h"
@@ -143,6 +144,9 @@ namespace CataclysmEnemyTagTest
 		// THE WRAITH'S SOUL GRAB, 2026-12-20: a ring at its own feet, melee, and Keyword.CC for its pull.
 		{ TEXT("the Wraith's Soul Grab"),
 		  ACataclysmWraithCharacter::SoulGrabTags },
+		// THE VOID'S BOSS, 2026-12-21: the Void Nexus's Devour, over its whole room.
+		{ TEXT("the Void Nexus's Devour"),
+		  ACataclysmVoidNexusCharacter::DevourTags },
 	};
 
 	/**
@@ -666,6 +670,9 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		// THE WRAITH'S SOUL GRAB, 2026-12-20: a ring at its own feet, neither ranged nor a spell.
 		{ TEXT("the Wraith's Soul Grab"),
 		  ACataclysmWraithCharacter::SoulGrabTags, false, false },
+		// THE VOID NEXUS'S DEVOUR: Type.Ranged makes it ranged, as the Death boss's Soulfall, and it is no spell.
+		{ TEXT("the Void Nexus's Devour"),
+		  ACataclysmVoidNexusCharacter::DevourTags, true, false },
 	};
 
 	// EVERY LIST IN THE GAME HAS AN ANSWER HERE, or one added to the list at the

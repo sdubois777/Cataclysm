@@ -264,7 +264,7 @@ bool FCataclysmNexusReachASealTest::RunTest(const FString&)
 /**
  * ERASE ALWAYS LEAVES A LIT SEAL CLEAR: whichever seals are lit and not burning, wherever it is aimed, with one wedge or
  * two. Asked for each of the 31 sets of seals and every third degree, by the test burning ground asks of a body, of a
- * player standing on 72 places of a seal's rim. It turns only when it would have reached them all, by no more than 31.5
+ * player standing on 72 places of a seal's rim. It turns only when it would have reached them all, by no more than 31.8
  * degrees, and not at all when no seal is clear any more. CONTROL: unturned it would have reached them all in many of
  * these. Prints "NEXUS CLEAR SEAL".
  */
@@ -339,7 +339,7 @@ bool FCataclysmNexusClearSealTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("**never is every lit seal reached**"), NoneClear, 0);
 	TestEqual(TEXT("**and it never turns when one was clear**"), Needless, 0);
-	TestTrue(FString::Printf(TEXT("**nor by more than it has to (%.1f degrees)**"), Furthest), Furthest <= 31.5);
+	TestTrue(FString::Printf(TEXT("**nor by more than it has to (%.1f degrees)**"), Furthest), Furthest <= 31.8);
 	TestTrue(FString::Printf(TEXT("CONTROL: unturned, %d of %d would have reached them all"), Turned, Asked), Turned > 100);
 	TestEqual(TEXT("**with no clear seal left to spare it does not turn**"),
 			  FFigures::TurnToLeaveASealClear(72.0, false, {}), 0.0);
@@ -542,8 +542,14 @@ bool FCataclysmNexusOnASealTest::RunTest(const FString&)
 	const double Bearing = ACataclysmDungeonFloor::NexusSealBearingDegrees(3);
 	const double Rim = ACataclysmDungeonFloor::NexusSealFromMiddleCm - ACataclysmNexusSeal::RadiusCm + 20.0;
 	Fight.PutThePlayer(Bearing, Rim);
-	const float Lost = LostTo(Fight, [&]() { PassUntil(Fight, Boss, 30.05f); });
-	const double Moved = Rim - Fight.PlayersDistance();
+	double Moved = 0.0;
+	const float Lost = LostTo(Fight, [&]()
+	{
+		// READ ONE STEP BEFORE THE HIT, which puts this seal dark: from then on they are pulled again.
+		PassUntil(Fight, Boss, 29.95f);
+		Moved = Rim - Fight.PlayersDistance();
+		PassUntil(Fight, Boss, 30.05f);
+	});
 	TestTrue(FString::Printf(TEXT("**on a lit seal nothing drags the player (%.1f cm)**"), Moved),
 			 FMath::Abs(Moved) <= 0.5);
 	TestTrue(FString::Printf(TEXT("**nor hits them (%.1f)**"), Lost), IsSameLoss(Lost, 0.0f));
