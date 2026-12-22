@@ -475,6 +475,13 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedLootScaleTest, "Cataclysm.TimedDunge
 	TestTrue(TEXT("the entry text states the scale in this dungeon's own numbers"),
 			 Clock::HowItWorks(1, 12).Contains(TEXT("That boss is sure to drop 3 items besides its other loot: 5 with 25% or "
 													"more of all the time given still left, 6 with 50% or more.")));
+
+	// A DUNGEON OF ONE FLOOR HAS NO BOSS, so nothing is said of one's items.
+	TestEqual(TEXT("one floor: no boss and no items"), Clock::LastBossItems(1), 0);
+	TestEqual(TEXT("CONTROL: two floors: two items"), Clock::LastBossItems(2), 2);
+	TestFalse(TEXT("one floor: the entry text promises no items"), Clock::HowItWorks(1, 1).Contains(TEXT("sure to drop")));
+	TestTrue(TEXT("one floor: and says that there is no boss"),
+			 Clock::HowItWorks(1, 1).Contains(TEXT("A dungeon of one floor has no boss, so the clock runs until you leave.")));
 	return true;
 }
 

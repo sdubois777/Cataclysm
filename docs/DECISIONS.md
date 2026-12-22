@@ -27,6 +27,8 @@ Timed dungeon the share of all the time given that is left as it dies adds to th
 - A line under the clock says how many items the boss would be sure to drop now, and the text shown before entering states
   the scale in that dungeon's own numbers. The player has nothing to find out by testing.
 - A Cataclysm's boss dungeon has no clock, so it has no such scale.
+- A dungeon of one floor has no boss, and the Explorer upgrade can leave a dungeon only one. The text shown before entering
+  says that there is no boss and that the clock runs until the player leaves, and no line is drawn under the clock.
 - A Timed walk saved before the clock was built is given the seconds of the floor it is loaded on and no more, so its share
   is of those alone and can be high. It can happen only to a walk that was under way then.
 

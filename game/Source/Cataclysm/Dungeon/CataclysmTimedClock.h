@@ -48,7 +48,10 @@ struct CATACLYSM_API FCataclysmTimedClock
 	/** MORE LOOT FOR MORE TIME LEFT, the most first. Under the last step the boss drops what it drops in any dungeon. */
 	static constexpr FLootStep LootSteps[] = {{0.5f, 2.0f}, {0.25f, 1.5f}};
 
-	/** How many items the last floor's boss is sure to drop in any dungeon of this many floors (issue #3047). */
+	/**
+	 * How many items the last floor's boss is sure to drop in any dungeon of this many floors (issue #3047). 0 for one floor,
+	 * which has no boss (`FCataclysmDungeonFloorRules::BossAtTheExit`); an upgrade of a city can leave a dungeon only one.
+	 */
 	static int32 LastBossItems(int32 Floors);
 
 	/** How many it drops in place of `Items` with this share of the time left, a part of an item rounded up. */

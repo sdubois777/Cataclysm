@@ -7,6 +7,10 @@
 
 int32 FCataclysmTimedClock::LastBossItems(int32 Floors)
 {
+	if (Floors <= 1)
+	{
+		return 0;
+	}
 	int32 AtTheBest = 0;
 	int32 OneRungBelow = 0;
 	UCataclysmDropSpawner::GuaranteedBossDrops(Floors, /*bLastFloor=*/true, AtTheBest, OneRungBelow);
@@ -98,19 +102,21 @@ FString FCataclysmTimedClock::HowItWorks(int32 DifficultyTier, int32 Floors)
 	const int32 Always = LastBossItems(Floors);
 	const FLootStep& Most = LootSteps[0];
 	const FLootStep& More = LootSteps[1];
-	const FString Loot = FString::Printf(
-		TEXT("That boss is sure to drop %d items besides its other loot: %d with %.0f%% or more of all the time given still "
-			 "left, %d with %.0f%% or more. The added ones are one rarity below this tier's best. The line under the clock "
-			 "says how many it would drop now."),
-		Always, ItemsWithLeft(Always, More.ShareLeft), More.ShareLeft * 100.0f, ItemsWithLeft(Always, Most.ShareLeft),
-		Most.ShareLeft * 100.0f);
+	const FString Boss = Always <= 0
+		? FString(TEXT("A dungeon of one floor has no boss, so the clock runs until you leave."))
+		: FString::Printf(
+			TEXT("The clock stops when the last floor's boss dies. That boss is sure to drop %d items besides its other loot: "
+				 "%d with %.0f%% or more of all the time given still left, %d with %.0f%% or more. The added ones are one "
+				 "rarity below this tier's best. The line under the clock says how many it would drop now."),
+			Always, ItemsWithLeft(Always, More.ShareLeft), More.ShareLeft * 100.0f, ItemsWithLeft(Always, Most.ShareLeft),
+			Most.ShareLeft * 100.0f);
 	static_assert(TimesOnTheFirstFloor == 2.0f, "The entry text says that the first floor gives twice a floor's seconds");
 	return FString::Printf(
 		TEXT("Timed: a clock runs from the first floor on. Each floor gives %s, the first one twice that, the last one %s "
 			 "more. Each enemy killed by you or by anything of yours gives %.0f second; one that gives no loot and no "
 			 "experience, raised or summoned, gives none. What is left carries over to the next floor, without limit. At "
-			 "0:00 you die, at the cost of any death here. The clock stops when the last floor's boss dies. %s It stands still "
-			 "while the game is paused, as every menu pauses it, but runs under the floor map and while a floor object "
-			 "offers you a choice. The time left is saved with the game."),
-		*Shown(SecondsAFloor(DifficultyTier)), *Shown(SecondsMoreOnTheLastFloor), SecondsAKill, *Loot);
+			 "0:00 you die, at the cost of any death here. %s The clock stands still while the game is paused, as every menu "
+			 "pauses it, but runs under the floor map and while a floor object offers you a choice. The time left is saved "
+			 "with the game."),
+		*Shown(SecondsAFloor(DifficultyTier)), *Shown(SecondsMoreOnTheLastFloor), SecondsAKill, *Boss);
 }

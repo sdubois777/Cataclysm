@@ -578,8 +578,11 @@ void ACataclysmHUD::DrawTimedClock()
 																					   : FLinearColor::White,
 										 Canvas->SizeX * 0.5f, Canvas->SizeY * TimedClockTopShare, TimedClockScale);
 	const int32 Items = FCataclysmTimedClock::LastBossItems(Mode->ChooseTotalFloors()) + Mode->ItemsMoreForTheTimeLeft();
-	DrawTextCentred(FCataclysmTimedClock::LootLine(Items), FLinearColor::White, Canvas->SizeX * 0.5f, Clock.Max.Y,
-					TimedLootLineScale);
+	if (Items > 0) // None in a dungeon of one floor, which has no boss.
+	{
+		DrawTextCentred(FCataclysmTimedClock::LootLine(Items), FLinearColor::White, Canvas->SizeX * 0.5f, Clock.Max.Y,
+						TimedLootLineScale);
+	}
 }
 
 void ACataclysmHUD::DrawDeathCostNotice()
