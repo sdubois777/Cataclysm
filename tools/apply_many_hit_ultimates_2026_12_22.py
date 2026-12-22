@@ -46,7 +46,7 @@ from apply_skill_enchantments_2026_12_04 import RulingError  # noqa: E402
 DONE = "everything is already written; nothing written"
 NOTHING_ELSE = "You can use only movement skills and auras until it ends."
 NOBODY_LEFT = ("You can use only movement skills and auras until it ends, but when no enemy is left within reach you can "
-               "use any skill, and the first one you use ends it.")
+               "use any other skill too, and that ends it.")
 
 
 class Skill(NamedTuple):
