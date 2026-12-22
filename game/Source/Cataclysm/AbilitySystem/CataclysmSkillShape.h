@@ -451,6 +451,9 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * asked once per blow; and `Bounce` by UCataclysmProjectileSkill, which
 	 * counts how far along a chain of glances a hit is.
 	 *
+	 * AND `Pierced` BY THE SHOT ITSELF SINCE 2026-12-21: each contact counts the enemies the shot has already landed on
+	 * (`UCataclysmProjectileSkill::FireOneOfTheUse`, `ACataclysmProjectile::HitOne`), the Void Spear's Lance of Nothing.
+	 *
 	 * THE REMAINING FOUR -- Second, Meter, HitTaken and Pierced -- are read so
 	 * the design can state them and scale by nothing, which is the state
 	 * StunSeconds is in and is recorded rather than hidden. A skill naming one
@@ -1710,7 +1713,8 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	float ArmourIgnoredPercent = 0.0f;
 
 	/**
-	 * `KillsBelowPercent=<percent>` on a Strike (slice WS4a, the WS4 plan's P10): a landed blow that leaves its target
+	 * `KillsBelowPercent=<percent>` on a Strike (slice WS4a, the WS4 plan's P10), or on a SelfBuff beside `EveryBlow=1`
+	 * for every blow its holder lands (the Void Fist's Appetite, 2026-12-21): a landed blow that leaves its target
 	 * alive and STRICTLY below that share of its maximum health kills it, through
 	 * `UCataclysmAbilitySystemComponent::KillIfLeftBelow`, which never kills a Boss or a Cataclysm Boss (reading 9,
 	 * ruled 2026-11-28: "Bosses are exempt, as they are from stun"). Judged AFTER the blow, as Path of Exile's Culling
@@ -1985,6 +1989,10 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * row's `ForcedMovementDistance`, and leaves the enemy struck where it is
 	 * (`UCataclysmSelfBuffSkill::PullTheNeighboursOf`). The Void Warhammer's Weight. Centimetres; nought for every row
 	 * that states none.
+	 *
+	 * AND BESIDE A `Speed` ON A PROJECTILE: each enemy the shot lands on is where every OTHER enemy within this distance
+	 * is drawn to, and is itself not pulled (`UCataclysmSkillTemplate::LayWhatALandedShotCarries`). The Void Spear's
+	 * Anchor.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float PullsNeighboursWithinCm = 0.0f;
@@ -2007,6 +2015,23 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float GroundPullCmPerSecond = 0.0f;
+
+	/**
+	 * THE LAST VOID WEAPON SKILLS (2026-12-21). `PullsToStart=1` on a Movement skill of `Mode=Blink`, beside a
+	 * `ForcedMovement` naming Pull: the Pull draws what the blink struck, at both its ends, to THE POINT IT BEGAN AT, and
+	 * not to its user, who has left that point (`UCataclysmSkillTemplate::PullsThisUseToward`). The Void Spear's Vanishing
+	 * Point. The parser refuses any figure but 1, and the key with another mode or with no Pull.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bPullsToStart = false;
+
+	/**
+	 * `LifeLeech=<percent>` on a Strike: that percent of the damage the target of each of its blows takes comes back to
+	 * its user as life leech, beside what the user's own `life_leech` gives (`UCataclysmLeech::NoteHit`). The Void Fist's
+	 * Rip Away. Nought for every row that states none; the parser refuses nought or less, and above 100.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float LifeLeechPercent = 0.0f;
 
 	/**
 	 * Whether this row leaves a trap of its own blast: at a move's departure point, where each scattered shot lands, or

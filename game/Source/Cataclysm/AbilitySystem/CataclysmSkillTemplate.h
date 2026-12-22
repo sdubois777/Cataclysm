@@ -671,6 +671,14 @@ public:
 	bool LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical = false) const;
 
 	/**
+	 * For a row stating `PullsNeighboursWithin`: draw every enemy but `Struck` within that distance of `Where`, widened by
+	 * area of effect, to `Where` by the row's `ForcedMovementDistance`, in `Puller`'s name, and answer how many moved. For
+	 * each enemy a self buff's blows strike (the Void Warhammer's Weight) and each enemy a flying shot lands on (the Void
+	 * Spear's Anchor), whether or not the blow killed it. Every pull rule applies, the halving inside 5 seconds included.
+	 */
+	int32 DrawTheNeighboursTo(AActor* Puller, const AActor* Struck, const FVector& Where) const;
+
+	/**
 	 * Pay this slot's mana on hit into `AbilitySystem`: what `ApplyManaOnHit` pays its own caster, for a contact that
 	 * never passes through `HitTargets`. Issue #2722, approved by the coordinating session on 2026-11-19: a ranged basic
 	 * attack's shot lands through `ACataclysmProjectile::HitOne`, so the design's "returns 6 mana each time it lands"
@@ -2366,6 +2374,14 @@ protected:
 	 * `ApplyForcedMovementTo`; the holds and a `Launch` are unaffected.
 	 */
 	bool bLeavesItsPullOut = false;
+
+	/**
+	 * WHERE A BLOW'S `Pull` AND `Drag` DRAW WHAT THEY MOVE when that is neither the user nor where the use landed: the
+	 * point a blink began at, for a row stating `PullsToStart=1` (the Void Spear's Vanishing Point, 2026-12-21). Set only
+	 * while the blows that pull there land, and unset otherwise. Asked before every other point by
+	 * `ApplyForcedMovementTo`, and the enemy so pulled passes the user's own body, which can stand on its way.
+	 */
+	TOptional<FVector> PullsThisUseToward;
 
 	/**
 	 * Whether this use has already put `Target` where it means it to be, so the blow's own `Pull` and `Drag` leave it
