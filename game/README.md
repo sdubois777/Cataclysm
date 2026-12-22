@@ -442,11 +442,12 @@ by `git add` with no error and no warning. Guarded by
   dungeon was rolled with, and `UpgradeFloors` holds what the upgrades moved.
   The upgrade that lowers the days a dungeon takes
   to walk moves **only** that: `FCataclysmDungeon::WalkDays` is separate from
-  `Floors`, so a fifty floor dungeon can be made to cost two days while staying
-  fifty floors deep, worth what that is worth, and biting on the same schedule.
-  `UCataclysmDayClock::PartialDay` holds time spent that has not yet added up to
-  a whole day, and `UCataclysmEmpireRun::SpendFloorTime` spends whole days
-  through the ordinary day loop as they accumulate.
+  `Floors`, so a fifty floor dungeon can be made to cost twenty-five days while
+  staying fifty floors deep, worth what that is worth, and biting on the same
+  schedule. A walk is a whole number of days, rounded to the nearest, and
+  `UCataclysmEmpireRun::WalkDaysForFloor` charges each floor whole days that add
+  up to it; `UCataclysmEmpireRun::SpendFloorTime` spends them through the
+  ordinary day loop.
 
   The other ten are refused at purchase rather than sold, because each waits on a
   system that does not exist — a dungeon sub-type roll, a walk that reads a
@@ -657,6 +658,31 @@ tests and `CataclysmEditor`), `Data/` and `Config/` for every `/Game/` and
 or screen loaded by path needs its folder added there**, or it is missing from the
 package while every editor test passes. The script refuses to start when that
 check fails, or when a listed folder or map does not exist in the main checkout.
+
+## Measuring the frame rate
+
+`tools/frame_benchmark.py` runs a packaged game that plays one fixed fight by
+itself, then says what a frame took and what it was spent on. Nobody plays. Issue
+#3032 asks for a steady 60 frames a second.
+
+```bash
+python tools/frame_benchmark.py run --exe <package>/Windows/Cataclysm/Binaries/Win64/Cataclysm.exe --out <empty folder> --runs 2
+python tools/frame_benchmark.py report <folder>/run1
+python tools/frame_benchmark.py compare <before> <after>
+```
+
+It takes the Unreal lock, and **the game draws on the main monitor while it runs**,
+so nothing else may use the machine. Each run has a user folder of its own, and no
+character's save is read or written. The fight starts only from the switch
+`-CataclysmBenchmark=fight`: there is no key and no console command for it, and a
+Shipping build does not contain it. `CataclysmFrameBenchmark.h` says what is in the
+fight. The run fails when the picture was not drawn with the settings in
+`OWNERS_SETTINGS`, because figures from other settings cannot be compared.
+
+The game's clock is fixed at a sixtieth of a second a frame, so every build plays
+the same fight, and what is recorded is the real time each frame took. `--trace`
+also records an Unreal Insights trace, which slows the game: do not compare a run
+that has one with a run that has not.
 
 ## Regenerating the content the workbook produces
 

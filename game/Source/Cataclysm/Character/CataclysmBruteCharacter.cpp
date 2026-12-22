@@ -10,6 +10,7 @@
 // player's skill row is read. Issue #519.
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -300,6 +301,20 @@ void ACataclysmBruteCharacter::PreRegisterAllComponents()
 	// BeginPlay, so registering the rock asked an empty mesh for the bone:
 	// 5,260 warnings for 1,728 Brutes in one run on 2026-09-10.
 	WearBodyBeforeComponentsRegister(BodyMeshPath);
+
+	// NO MODEL, NO HAND, SO NO ROCK IN IT. Without the Paragon Rampage pack the
+	// mesh has no bones, and a registered rock still asks it for `hand_r`, with
+	// a warning from the engine each time: 333,903 of them for 52,846 Brutes in
+	// one whole test run on 2026-12-21. That Brute has no rock to show either,
+	// because the rock's own mesh is in the same pack. In a game world only,
+	// where the line above has looked for the model.
+	const UWorld* World = GetWorld();
+	const USkeletalMeshComponent* MeshComponent = GetMesh();
+	if (CarriedRock && World && World->IsGameWorld() && MeshComponent
+		&& !MeshComponent->GetSkeletalMeshAsset())
+	{
+		CarriedRock->bAutoRegister = false;
+	}
 }
 
 void ACataclysmBruteCharacter::Tick(float DeltaSeconds)
@@ -1228,7 +1243,7 @@ bool ACataclysmBruteCharacter::ResolveBody(bool bIncludeAnimation)
 	}
 
 	USkeletalMesh* Body = Cast<USkeletalMesh>(
-		FSoftObjectPath(BodyMeshPath).TryLoad());
+		CataclysmArtLookup::TryLoad(BodyMeshPath));
 
 	if (!Body)
 	{
@@ -1237,7 +1252,7 @@ bool ACataclysmBruteCharacter::ResolveBody(bool bIncludeAnimation)
 		// clone and in continuous integration. The placeholder cylinder the base
 		// class made stays visible, so the Brute is still there to fight -- it
 		// just looks like every other enemy.
-		UE_LOG(LogCataclysm, Warning,
+		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(BodyMeshPath), LogCataclysm, Warning,
 			TEXT("Brute art not found at %s, so it is keeping the placeholder "
 				 "cylinder. This is expected without the Paragon Rampage pack; "
 				 "see game/docs/enemy-source-assets.md."),

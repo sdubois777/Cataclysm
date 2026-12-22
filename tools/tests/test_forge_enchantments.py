@@ -152,7 +152,13 @@ def test_an_imprint_needs_four_affixes_a_free_enchantment_slot_and_the_gear_leve
 
 
 def test_a_drop_draws_what_it_drew_before_and_only_the_imprint_passes_the_pairs_on_a_piece() -> None:
-    roll = body(code(DROP_CPP), "bool UCataclysmDropRoll::RollEnchantments(")
+    # THE DRAW IS `RollEnchantmentsFrom`'S SINCE 2026-12-21, from a pool `RollEnchantments` makes for each item. Making the
+    # pool takes no stream, so a drop draws what it drew before.
+    whole = body(code(DROP_CPP), "bool UCataclysmDropRoll::RollEnchantments(")
+    assert ("return RollEnchantmentsFrom(EnchantmentPoolFor(PositiveTable, NegativeTable, Slot, Favoured), Count, Stream, "
+            "OutRolled, AlreadyOn);") in whole and whole.count("Stream") == 1, (
+        "a drop no longer draws its pairs from one pool made from its own tables, slot and favoured weapons")
+    roll = body(code(DROP_CPP), "bool UCataclysmDropRoll::RollEnchantmentsFrom(")
     block = roll[roll.find("if (AlreadyOn)"):roll.find("for (int32 Filled = 0;")]
     assert "TakenPositives.Add(Held.Positive);" in block and "TakenNegatives.Add(Held.Negative);" in block, (
         "the pairs on the piece are not read into the taken sets")
@@ -196,10 +202,10 @@ def test_a_changed_negative_is_drawn_at_or_below_its_positives_weight_and_never_
     assert "UntakenIn(0, BenefitBand, Options);" in rule, (
         "the drawbacks offered are not held to the positive's weight, so a milder negative can be drawn (Q17)")
     assert rule.count("UntakenIn(") == 1, "the drawback rule reads a band other than weight 1 up to the positive's"
-    roll = body(code(DROP_CPP), "bool UCataclysmDropRoll::RollEnchantments(")
-    assert "DrawDrawbackFor(BenefitWeight, NegativesByWeight, NegativeWeights, TakenNegatives, Slot, Stream)" in roll, (
-        "the negative is not drawn as a drop draws one")
-    assert "for (int32 Band = LowestDrawbackBand; Band < PositivesByWeight.Num(); ++Band)" in roll, (
+    roll = body(code(DROP_CPP), "bool UCataclysmDropRoll::RollEnchantmentsFrom(")
+    assert ("DrawDrawbackFor(BenefitWeight, Pool.NegativesByWeight, Pool.NegativeWeights, TakenNegatives, Pool.Slot, "
+            "Stream)") in roll, "the negative is not drawn as a drop draws one"
+    assert "for (int32 Band = LowestDrawbackBand; Band < Pool.PositivesByWeight.Num(); ++Band)" in roll, (
         "a drop offers a benefit with no drawback left at or below its weight")
     assert "EnchantmentValueStreamSalt" in change and "OutPair.NegativeRoll = Values.GetFraction();" in change, (
         "the new negative's roll is not drawn from a stream of its own")

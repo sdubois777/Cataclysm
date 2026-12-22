@@ -797,6 +797,7 @@ bool FCataclysmSurgeTimerTest::RunTest(const FString& Parameters)
 	}
 
 	TSet<int32> Timers;
+	TMap<int32, TSet<int32>> TimersAtDepth;
 	for (int32 Roll = 0; Roll < 200; ++Roll)
 	{
 		const FCataclysmDungeon Dungeon =
@@ -809,21 +810,35 @@ bool FCataclysmSurgeTimerTest::RunTest(const FString& Parameters)
 		const float Least = Base * (1.0f - UCataclysmSurgeScheduler::ResolveJitter);
 		const float Most = Base * (1.0f + UCataclysmSurgeScheduler::ResolveJitter);
 
+		// WITHIN HALF A DAY OF THE BAND, because the timer is rounded to the
+		// nearest whole day since 2026-12-21 (`UCataclysmDayClock::WholeDays`),
+		// and IS that whole day.
 		TestTrue(FString::Printf(
 			TEXT("a %d-floor dungeon's timer of %.2f days is within 15%% of "
 				 "%.2f"), Dungeon.Floors, Dungeon.ResolveDays, Base),
-			Dungeon.ResolveDays >= Least - 0.001f
-			&& Dungeon.ResolveDays <= Most + 0.001f);
+			Dungeon.ResolveDays >= Least - 0.5f
+			&& Dungeon.ResolveDays <= Most + 0.5f);
+		TestEqual(TEXT("and it is a whole number of days"), Dungeon.ResolveDays,
+				  FMath::RoundToFloat(Dungeon.ResolveDays));
 
 		Timers.Add(FMath::RoundToInt(Dungeon.ResolveDays * 100.0f));
+		TimersAtDepth.FindOrAdd(Dungeon.Floors).Add(FMath::RoundToInt(Dungeon.ResolveDays));
 	}
 
-	// AND THEY ARE NOT ALL THE SAME. Without the jitter every dungeon of a given
-	// depth would come due on exactly the same day as every other, and triage
-	// would be arithmetic rather than a judgement.
+	// AND THEY ARE NOT ALL THE SAME, AT ONE DEPTH, which only the jitter does.
+	// Without it every dungeon of a given depth would come due on exactly the
+	// same day as every other, and triage would be arithmetic rather than a
+	// judgement. Until 2026-12-21 this asked for more than 100 different
+	// timers in 200 rolls, which whole days cannot give.
+	int32 DepthsThatVary = 0;
+	for (const TPair<int32, TSet<int32>>& Depth : TimersAtDepth)
+	{
+		DepthsThatVary += Depth.Value.Num() > 1 ? 1 : 0;
+	}
 	TestTrue(FString::Printf(
-		TEXT("200 rolls gave %d different timers"), Timers.Num()),
-		Timers.Num() > 100);
+		TEXT("200 rolls gave %d different timers, and %d depths held more "
+			 "than one"), Timers.Num(), DepthsThatVary),
+		Timers.Num() > 1 && DepthsThatVary > 0);
 
 	// A DEEPER DUNGEON IS ALWAYS SLOWER TO BITE THAN A SHALLOW ONE, even at the
 	// extremes of the jitter. 15% is small enough that the ranges of an
@@ -1001,16 +1016,24 @@ bool FCataclysmSurgeFloorUpgradeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and holding both gives the difference"), Both.Floors,
 			  Plain.Floors + 3);
 
+	// THE SAME DRAWS FOR BOTH, the jitter among them: two streams that began at
+	// one seed and stand at one seed have drawn equally often.
+	TestEqual(TEXT("both dungeons took the same draws"), B.GetCurrentSeed(),
+			  A.GetCurrentSeed());
+
 	// AND THE TIMER FOLLOWED THE DEPTH. Depth and reward are the same axis, so a
-	// deeper dungeon is worth more and slower to bite. Checked as a ratio, which
-	// also proves the jitter draw was the same for both: a different jitter would
-	// break the ratio even if the depth were right.
+	// deeper dungeon is worth more and slower to bite. With one jitter, the plain
+	// timer times the growth is the deeper timer, within what rounding each to a
+	// whole day can move: half a day on the deeper one, and half a day times the
+	// growth on the plain one. Until 2026-12-21 a timer kept its fraction and the
+	// ratio was exact.
 	const float PlainBase = UCataclysmDayClock::ResolveDaysFor(Plain.Floors);
 	const float DeeperBase = UCataclysmDayClock::ResolveDaysFor(Deeper.Floors);
+	const float Growth = DeeperBase / PlainBase;
 
 	TestEqual(TEXT("the deeper dungeon's timer grew in step with its depth"),
-			  Deeper.ResolveDays / Plain.ResolveDays, DeeperBase / PlainBase,
-			  0.0001f);
+			  Deeper.ResolveDays, Plain.ResolveDays * Growth,
+			  0.5f * Growth + 0.5f + 0.001f);
 
 	TestTrue(TEXT("so a deeper dungeon takes longer to bite"),
 			 Deeper.ResolveDays > Plain.ResolveDays);
@@ -1098,9 +1121,6 @@ bool FCataclysmSurgeWalkDaysTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and the upgraded one costs four days fewer"),
 			  Quicker.WalkDays, Plain.WalkDays - 4.0f, 0.0001f);
 
-	TestTrue(TEXT("so each of its floors costs less than a day"),
-			 Quicker.WalkDaysPerFloor() < Plain.WalkDaysPerFloor());
-
 	// A DUNGEON NEVER COSTS LESS THAN A DAY IN TOTAL, which the sheet states.
 	// One that cost nothing would be free, and the empire layer's whole tension
 	// is that nothing is.
@@ -1115,16 +1135,6 @@ bool FCataclysmSurgeWalkDaysTest::RunTest(const FString& Parameters)
 			  1.0f, 0.0001f);
 	TestEqual(TEXT("and it is still as deep as it was"), Floored.Floors,
 			  Plain.Floors);
-
-	// A DUNGEON NOBODY SET A WALK COST ON COSTS THE ORDINARY DAY A FLOOR, which
-	// is what a hand-built dungeon in a test and a save from before this field
-	// existed both are.
-	FCataclysmDungeon ByHand;
-	ByHand.Floors = 12;
-
-	TestEqual(TEXT("an unset walk cost is one day a floor"),
-			  ByHand.WalkDaysPerFloor(), UCataclysmDayClock::DaysPerFloor,
-			  0.0001f);
 
 	return true;
 }
@@ -1877,9 +1887,6 @@ bool FCataclysmSurgeCowLevelWalkTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a Cow Level costs two days a floor"), Plain.WalkDays,
 			  Plain.Floors * UCataclysmDayClock::DaysPerFloor * 2.0f, 0.0001f);
 
-	TestEqual(TEXT("so each of its floors costs two days"),
-			  Plain.WalkDaysPerFloor(), 2.0f, 0.0001f);
-
 	// AND CANNOT BE REDUCED. The upgrade is worth four days on any other dungeon
 	// this city receives, and nothing here.
 	TestEqual(TEXT("four days off a Cow Level is no days off a Cow Level"),
@@ -1897,9 +1904,10 @@ bool FCataclysmSurgeCowLevelWalkTest::RunTest(const FString& Parameters)
 	// as a ratio of about two rather than one.
 	const float Earned = UCataclysmDayClock::ResolveDaysFor(Plain.Floors);
 
+	// WITHIN HALF A DAY MORE, for the rounding to whole days (2026-12-21).
 	TestTrue(TEXT("the timer is within the jitter of what its depth gives"),
-			 FMath::Abs(Plain.ResolveDays / Earned - 1.0f) <=
-				 UCataclysmSurgeScheduler::ResolveJitter + 0.0001f);
+			 FMath::Abs(Plain.ResolveDays - Earned) <=
+				 Earned * UCataclysmSurgeScheduler::ResolveJitter + 0.5001f);
 
 	TestEqual(TEXT("and the upgraded city's Cow Level has the same timer"),
 			  Hurried.ResolveDays, Plain.ResolveDays, 0.0001f);
@@ -1978,13 +1986,16 @@ bool FCataclysmSurgeWaveSubTypesTest::RunTest(const FString& Parameters)
 			if (Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
 			{
 				TestEqual(TEXT("a Cow Level in a wave costs two days a floor"),
-						  Dungeon.WalkDaysPerFloor(), 2.0f, 0.0001f);
+						  Dungeon.WalkDays,
+						  Dungeon.Floors * UCataclysmDayClock::DaysPerFloor * 2.0f,
+						  0.0001f);
 			}
 			else
 			{
 				TestEqual(TEXT("and anything else costs the ordinary one"),
-						  Dungeon.WalkDaysPerFloor(),
-						  UCataclysmDayClock::DaysPerFloor, 0.0001f);
+						  Dungeon.WalkDays,
+						  Dungeon.Floors * UCataclysmDayClock::DaysPerFloor,
+						  0.0001f);
 			}
 		}
 	}
@@ -2918,8 +2929,9 @@ bool FCataclysmSurgeQuestDungeonTest::RunTest(const FString& Parameters)
 					 "within the jitter of %.2f"),
 				*UCataclysmEmpireMap::TierName(Tier), Made.Floors,
 				Made.ResolveDays, Base),
-				Made.ResolveDays >= Least - 0.001f
-				&& Made.ResolveDays <= Most + 0.001f);
+				// HALF A DAY MORE EACH WAY: whole days since 2026-12-21.
+				Made.ResolveDays >= Least - 0.5f
+				&& Made.ResolveDays <= Most + 0.5f);
 
 			const int32 Hundredths = FMath::RoundToInt(Made.ResolveDays * 100.0f);
 			Timers.Add(Hundredths);
@@ -3020,8 +3032,9 @@ bool FCataclysmSurgeQuestDungeonTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(
 			TEXT("and its timer of %.2f days came from its %d floors: within "
 				 "the jitter of %.2f"), Made.ResolveDays, Made.Floors, Base),
-			Made.ResolveDays >= Least - 0.001f
-			&& Made.ResolveDays <= Most + 0.001f);
+			// HALF A DAY MORE EACH WAY: whole days since 2026-12-21.
+			Made.ResolveDays >= Least - 0.5f
+			&& Made.ResolveDays <= Most + 0.5f);
 	}
 
 	return true;

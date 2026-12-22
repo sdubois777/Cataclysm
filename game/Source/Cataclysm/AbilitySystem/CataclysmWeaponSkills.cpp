@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 
 const TCHAR* UCataclysmWeaponSkills::WeaponIndependent = TEXT("All");
@@ -17,8 +18,7 @@ const TCHAR* UCataclysmWeaponSkills::TableAssetPath =
 
 const UDataTable* UCataclysmWeaponSkills::LoadGeneratedTable()
 {
-	const UDataTable* Table =
-		LoadObject<UDataTable>(nullptr, TableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(TableAssetPath);
 
 	if (!Table)
 	{

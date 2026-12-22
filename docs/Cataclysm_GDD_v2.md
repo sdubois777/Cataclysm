@@ -197,6 +197,10 @@ The following are default controls. Players with multiple damage types can map m
 
   
 
+**A click does not have to be exactly on an enemy.** A press within a metre of an enemy's body, along the floor, is a press on that enemy, and between two it is the nearer. The name of a dropped item or of a floor object under the cursor is taken first, so an item beside a creature can still be picked up. **And a press on open ground can attack:** under keyboard movement it attacks toward the cursor, and under mouse movement it does so while Left Shift is held and is a walk otherwise. Holding the button keeps attacking toward wherever the cursor then points. Opening a menu screen or pausing the game ends an attack being held, on an enemy or on open ground, and the next press starts a new one. Both are the same for every weapon. With the basic attack converted into a skill gadget or trap, only a press on an enemy places one. This answers the project owner's play test of 2026-11-26, "it's too strict with where the mouse cursor has to be, so you can't really run and gun because it just doesn't fire" (issue #2949).
+
+  
+
 **Every ability aims at the cursor, never the way the character is walking.** The project owner, 2026-11-23: "It should be towards the cursor." A basic attack clicked on an enemy is aimed at that enemy. An ability on a key is aimed at the point under the cursor, and when the cursor is on an enemy, at that enemy rather than at the floor seen behind its body. Only when the cursor points at nothing in the world, past the floor's edge, does an ability go the way the character faces.
 
   
@@ -209,7 +213,7 @@ The following are default controls. Players with multiple damage types can map m
 
 | Input | Action |
 | :-: | :-: |
-| LMB | Attack the enemy under the cursor, pick up the dropped item under the cursor, or move to the point clicked. Which one is decided by what is under the cursor. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
+| LMB | Attack the enemy under or beside the cursor, pick up the dropped item under the cursor, or move to the point clicked. Which one is decided by what is under the cursor. With Left Shift held, a press on open ground attacks toward the cursor instead of moving. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
 | Left Shift | Held: stand still. Abilities fire without the character moving. |
 | RMB | Heavy ability |
 | Q | Special ability |
@@ -243,7 +247,7 @@ WASD moves the character, so the Support ability moves off W to 1. The left mous
 | Input | Action |
 | :-: | :-: |
 | WASD | Directional movement |
-| LMB | Attack the enemy under the cursor, or pick up the dropped item under the cursor. It does not move the character; the keys do that. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
+| LMB | Attack the enemy under or beside the cursor, pick up the dropped item under the cursor, or attack toward the cursor on open ground. It does not move the character; the keys do that. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
 | Left Shift | Held: stand still. Abilities fire without the character moving. |
 | RMB | Heavy ability |
 | Q | Special ability |
@@ -2553,9 +2557,9 @@ The full weapon-and-damage-type matrix is 398 rows. Building each skill by hand 
 
 | Shape | What it does | Numbers it reads |
 | :-: | :-: | :-: |
-| Strike | Hits everything in a cone or ring around the caster. An angle of 360 is a ring. An enemy is in the cone when any part of its body is, so a narrow swing reaches a creature beside the character; its centre must still be within the radius, which is the reach. With a duration and an interval it repeats, which is what a spin is. | Radius, Angle, MaxTargets, Duration, Interval |
-| Projectile | Sends something out toward where the player is aiming. One that flies straight goes its whole range along the aim, wherever the cursor stands, unless it strikes something first (the owner, 2026-12-02); a lob, a beam with no speed, a trap, a delayed cast and a placed area (`LandsAtAim=1`) end at the aimed point. One that pierces hits what it passes along its line; one that does not hits in a radius where it stops. Pierce is how many enemies it passes through, so `Pierce=N` strikes N+1 and stops in the last, and `Pierce=0` strikes one (the owner, 2026-12-06, issue #3206). | Range, Radius, Pierce, Returns, Speed, LandsAtAim |
-| Self Buff | Grants the caster an effect for a duration. | Duration, Radius |
+| Strike | Hits everything in a cone or ring around the caster. An angle of 360 is a ring. An enemy is in the cone when any part of its body is, so a narrow swing reaches a creature beside the character; its centre must still be within the radius, which is the reach. With a duration and an interval it repeats, which is what a spin is. With `StrikesAgainAfter` the same blow lands once more, that many seconds later, where the first one was struck. | Radius, Angle, MaxTargets, Duration, Interval, StrikesAgainAfter |
+| Projectile | Sends something out toward where the player is aiming. One that flies straight goes its whole range along the aim, wherever the cursor stands, unless it strikes something first (the owner, 2026-12-02); a lob, a beam with no speed, a trap, a delayed cast and a placed area (`LandsAtAim=1`) end at the aimed point. One that pierces hits what it passes along its line; one that does not hits in a radius where it stops. Pierce is how many enemies it passes through, so `Pierce=N` strikes N+1 and stops in the last, and `Pierce=0` strikes one (the owner, 2026-12-06, issue #3206). A pull drags what it strikes to the caster, or to the point the area lands on with `PullsToLandingPoint=1`; with `PullsAtDelayStart=1` too, it does so as a delayed cast begins and the landing pulls nobody again. | Range, Radius, Pierce, Returns, Speed, LandsAtAim, PullsToLandingPoint, PullsAtDelayStart |
+| Self Buff | Grants the caster an effect for a duration. With `EveryBlow=1` it lays its effects on what the caster's blows hit while it runs, and `PullsNeighboursWithin` makes each of those blows drag the enemies near the one struck toward it. | Duration, Radius, EveryBlow, PullsNeighboursWithin |
 | Movement | Moves the caster. A leap hits where it lands, a charge hits everything on the way, a blink hits at both ends and nothing between. | Mode, Range, Radius |
 | Summon | Spawns minions that fight for the caster. They walk to the enemy. With a duration and an interval it spawns over time and collapses at the end, which is what a rift is. | Range, Radius, Count, MaxActive, Duration, Interval, Minions |
 | Deployable | Places machines that stay where they are put. A turret, a ballista, a spike trap. `HealthPercent` raises what it deploys above that type's own health, which is how Iron Fortress gives its gadgets 50% more. | Range, Radius, Count, MaxActive, Duration, Interval, Minions, HealthPercent |
@@ -2564,7 +2568,7 @@ The full weapon-and-damage-type matrix is 398 rows. Building each skill by hand 
 
   
 
-**A burning patch of ground is a rider, not a shape.** Eight of the sixteen slice skills leave one behind on top of whatever else they do: Molten Cleave drags a line of slag, Emberhurl leaves its flight path burning, Infernal Plunge leaves a pool of lava. Any shape may carry `GroundRadius`, `GroundDuration` and `GroundPercent`. Seven other riders work the same way: `GroundHitsAllies` makes that ground burn everything standing in it whatever side it is on, `Burn` sets what the skill hits alight, `Effect` names a status effect from the Buffs, Debuffs or DoTs sheets, `StunSeconds` is how long a stun lasts, `Knockback` is how many metres the skill pushes what it hits away from the caster, `FinalHitPercent` is a closing blow at the end of something that repeats, and `HealthCostPercent` is a cost in health rather than mana. One more says where a Strike's ground goes: `GroundAcrossArc` lays it as a line from one end of the swing's arc to the other, at its reach, with `GroundRadius` either side of the line, instead of a patch at the caster's feet. Molten Cleave states it, because its sentence says the arc drags a line of slag (added 2026-12-18).
+**A burning patch of ground is a rider, not a shape.** Eight of the sixteen slice skills leave one behind on top of whatever else they do: Molten Cleave drags a line of slag, Emberhurl leaves its flight path burning, Infernal Plunge leaves a pool of lava. Any shape may carry `GroundRadius`, `GroundDuration` and `GroundPercent`. Seven other riders work the same way: `GroundHitsAllies` makes that ground burn everything standing in it whatever side it is on, `Burn` sets what the skill hits alight, `Effect` names a status effect from the Buffs, Debuffs or DoTs sheets, `StunSeconds` is how long a stun lasts, `Knockback` is how many metres the skill pushes what it hits away from the caster, `FinalHitPercent` is a closing blow at the end of something that repeats, and `HealthCostPercent` is a cost in health rather than mana. One more says where a Strike's ground goes: `GroundAcrossArc` lays it as a line from one end of the swing's arc to the other, at its reach, with `GroundRadius` either side of the line, instead of a patch at the caster's feet. Molten Cleave states it, because its sentence says the arc drags a line of slag (added 2026-12-18). And one makes the ground move enemies: `GroundPullSpeed` is how many metres a second the ground draws whoever stands in it toward its centre (added 2026-12-21 for the Void Staff's Gravity Well).
 
   
 
@@ -2971,6 +2975,10 @@ of its uses.
 
   
 
+**A steady pull is not a displacement in this sense, and is not halved.** Ground that draws enemies in moves them a little every moment for as long as they stand in it, so there is no single shove to count: the Void Staff's Gravity Well draws at 1.2 metres a second from the first second to the last, bosses too, exactly as the wells of a Void dungeon draw the player. It also spends none of the rule, so a shove landed inside a well goes its full distance. The project owner, 2026-12-21, asked whether the well should ignore the halving: "your rec", which was yes. Immunity to displacement still stops it and crowd control resistance still slows it.
+
+  
+
 **The 5 seconds is the same 5 seconds.** It is the stun immunity window, reused rather than a second number to remember. The two do not interact otherwise — being displaced does not delay a stun and being stunned does not reset the displacement count.
 
   
@@ -3263,6 +3271,10 @@ So an Extremely Rare material is one material drop in 341, and since five materi
   
 
 **Crafting materials within fifteen metres are collected without a click; gear never is.** The three metres is how near a click has to happen from, not a radius that sweeps things up. Crafting materials are the exception, by the project owner's decision of 2026-08-23: a material lying within fifteen metres of the character, five times the click range, comes to them on its own, because a material is an interchangeable quantity and collecting it is not a decision (issues #851 and #883). A piece of gear is never collected automatically, at any distance, because taking one is a decision the player makes after reading it. **Gold is collected the same way as a material**, within the same fifteen metres; the Gold paragraphs below say why.
+
+  
+
+**A piece of gear goes on by itself when a slot it fits is empty, and into the bag when none is.** Asked for by the project owner on 2026-11-28; on 2026-12-21, asked whether rings and other two-of-a-kind slots fill the second one too, the owner answered "Fill both slots". So a ring goes on while any of the eight ring slots is empty. It never replaces something worn. A one-handed weapon goes on when a hand is free and the loadout stays legal; a two-handed weapon only when both hands are empty. A piece that would take Worn Residue to or past the Consumption Threshold is not put on, because putting one on asks the player first: it goes to the bag. A full bag does not stop a piece whose slot is empty (issue #2981).
 
   
 
@@ -4597,7 +4609,7 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
 
 A floor is **one level of the dungeon**: a single connected space with one entrance and one stairwell down, themed by the dungeon's Cataclysm and by its type and sub-type. A floor should take an efficient player between two and five minutes, including finding the stairs. One floor costs one day of empire time to begin with, which is why a floor is a substantial space rather than a single room.
 
-**That is a starting rate and not an invariant.** A dungeon's time-to-clear is its own property beside its floor count, and city upgrades and the empire upgrade tree lower it while the floor count stays where it is. An invested player can run a fifty floor dungeon in a couple of days; it is still fifty floors deep, still worth what fifty floors are worth, and its resolve timer is unchanged, because that scales with depth and never with the time to walk it. **Making a dungeon shallower makes it poorer. Making it quicker to walk does not** — which is what makes the two upgrades that do those things different choices rather than one written twice. Neither changes what the dungeon takes from its city: the hit is sized by the floors the dungeon was rolled with, so an upgrade that adds floors to a city's dungeons does not make them hit harder and one that removes floors does not make them hit less.
+**That is a starting rate and not an invariant.** A dungeon's time-to-clear is its own property beside its floor count, and city upgrades and the empire upgrade tree lower it while the floor count stays where it is. **A walk is a whole number of days**: what the reductions leave is rounded to the nearest day, a half rounded up, and each floor is charged whole days that add up to that figure, so some floors of a shortened walk cost none. A dungeon's resolve timer is rounded to a whole number of days where it is rolled. The owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't." The shortest walk is half the dungeon's starting depth, rounded up, the owner's ruling of 2026-12-17, so an invested player can run a fifty floor dungeon in twenty-five days; only the empire tree's The Last Stand option goes below that, to one day in a city within 7 days of falling. A fifty floor dungeon made quicker to walk is still fifty floors deep, still worth what fifty floors are worth, and its resolve timer is unchanged, because that scales with depth and never with the time to walk it. **Making a dungeon shallower makes it poorer. Making it quicker to walk does not** — which is what makes the two upgrades that do those things different choices rather than one written twice. Neither changes what the dungeon takes from its city: the hit is sized by the floors the dungeon was rolled with, so an upgrade that adds floors to a city's dungeons does not make them hit harder and one that removes floors does not make them hit less.
 
   
 
@@ -5091,7 +5103,29 @@ soonest and at the lowest levels. The ring is the one the dungeon's depth was ro
 keeps it, as it keeps its depth. Health, armour and the experience a kill grants do not change with the ring. **At
 difficulty tier 2 the same ratios hold on a larger base**: 0.1842 on an Outpost, 0.368 on a Bulwark, 0.442 on a Sanctuary
 and 0.258 on the Pillar, since 2026-12-20, when the project owner chose "Flat 11.7x now": 11.7 times the 0.0157, 0.0314,
-0.0377 and 0.0220 tier 2 had from 2026-12-19. From tier 3 the ring changes nothing. The project owner chose the rise by ring on 2026-11-19, over a rise with the character's
+0.0377 and 0.0220 tier 2 had from 2026-12-19. **From tier 3 the same ratios hold, on each tier's own figures**, scaled
+from tier 2 by the project owner's ruling of 2026-12-21: "the t2 difficulty felt good. Probably good to scale it through
+the rest of the tiers". Each tier's Common hits 1.5435 times and has 1.485 times the health of the tier before's: the
+owner's character grew 1.47 times in health and about 1.35 times in damage a blow from tier 1's boss win to tier 2's
+middle floors, that growth is carried to every later tier because nobody has played past tier 2, and against it each
+tier's enemies hit 5% harder and have 10% more health than the tier before's. Each tier is to be re-fitted from the
+owner's play when the owner reaches it, as tier 2 was. Until then tiers 3 to 8 stood on a line from 0.429 to 1.00, the
+same on every ring, which made tier 3's Common hit 5.9 times tier 2's.
+
+| Tier | Outpost | Bulwark | Sanctuary | Pillar | Health multiplied by |
+| :-: | :-: | :-: | :-: | :-: | :-: |
+| 3 | 0.1121 | 0.2242 | 0.2690 | 0.1569 | 0.7266 |
+| 4 | 0.0949 | 0.1898 | 0.2278 | 0.1329 | 0.6878 |
+| 5 | 0.0847 | 0.1694 | 0.2033 | 0.1186 | 0.7194 |
+| 6 | 0.0753 | 0.1506 | 0.1807 | 0.1054 | 0.7391 |
+| 7 | 0.0837 | 0.1674 | 0.2009 | 0.1172 | 0.8519 |
+| 8 | 0.0937 | 0.1874 | 0.2249 | 0.1312 | 1.0121 |
+
+The damage figures do not rise every tier because the design's score does not grow evenly between tiers; the hit built
+from them does rise every tier. The health figure multiplies the creature the game builds and not the design's creature
+in this section, which every affix value is fitted to. The Herald and Legendary half holds at every tier.
+
+The project owner chose the rise by ring on 2026-11-19, over a rise with the character's
 level and over leaving tier 1 flat (issue #2749); each figure is measured, and `docs/DECISIONS.md` has the measurement.
 The Bulwark's, the Sanctuary's and the Pillar's were 0.11, 0.13 and 0.10 until 2026-11-24, when the surge rulings of
 issue #2865 brought more waves and the same measurement found these; they are provisional until the gear drop rarity
@@ -5661,26 +5695,31 @@ So a hit lands for about **3%** of itself, 2.95%.
 
 | Enemy at tier 8 | Hits to kill it | Seconds |
 | :-- | :-: | :-: |
-| Common Imp | 60 | 54.0 |
-| Common Hellhound | 26 | 28.6 |
-| Elite Succubus | 29 | 29.0 |
-| Elite Brute | 11 | 13.2 |
-| Legendary Corrupted Sentinel | 25 | 25.0 |
-| Herald Abyssal Warden | 5 | 12.0 |
-| Cataclysm Boss Gatekeeper | 2 | 6.0 |
+| Common Imp | 770 | 693.0 |
+| Common Hellhound | 336 | 369.6 |
+| Elite Succubus | 371 | 371.0 |
+| Elite Brute | 137 | 164.4 |
+| Legendary Corrupted Sentinel | 629 | 629.0 |
+| Herald Abyssal Warden | 120 | 288.0 |
+| Cataclysm Boss Gatekeeper | 1450 | 4350.0 |
 
+**Since 2026-12-21 this table is a result of the tier 2-scaled curve, not its target.** Tiers 3 to 8 were scaled from
+the owner's measured tier 2 play (section X), and the design's reference character is far stronger at tier 8 than the
+owner's character carried there; until then the table was the target, and read 60, 26, 29, 11, 25, 5 and 2 hits.
 The hits are what `damage.hits_to_kill` in `sim/cataclysm_sim/damage.py` gives for one of that enemy's average hits against
-the reference character at tier 8, each enemy at the rarity it is normally met at; the seconds are those hits, rounded
+the reference character at tier 8, each enemy at the rarity it is normally met at, as the game builds it
+(`enemy_stats.strength_on_floor`) on the last floor of a 50-floor tier 8 Cataclysm dungeon rolled on an Outpost, and
+the Gatekeeper on the Pillar with its arena's damage multiple; the seconds are those hits, rounded
 up, times the enemy's attack interval. `tools/tests/test_the_geared_character_figures_match_the_model.py` recomputes
 both tables and the pack figures below, so a change to the model fails there rather than leaving this section wrong.
 
   
 
-**A single Common enemy is not the threat. A pack is.** One Imp takes 54.0 seconds to kill a geared character; ten take 5.4 seconds and twenty take 2.7. That is what makes the design's own description of the Imp — weak individually, overwhelming in packs — a mechanical fact rather than flavour.
+**A single Common enemy is not the threat. A pack is.** One Imp takes 693.0 seconds to kill a geared character; ten take 69.3 seconds and twenty take 34.7. That is what makes the design's own description of the Imp — weak individually, overwhelming in packs — a mechanical fact rather than flavour.
 
   
 
-**A geared character is never one-shot, and a gearless one still is.** Nothing in the table above kills in a single hit. The Gatekeeper's hit is several times a level 100 character's health before any gear, which is what the design intends for a character who arrives unequipped.
+**A geared character is never one-shot, and since 2026-12-21 a gearless one is not either, by a plain hit.** Nothing in the table above kills in a single hit. The Gatekeeper's arena hit at tier 8 averages 475 before defences, and a Ravager at level 100 with no gear and no attribute points has 2,110 health. Until tiers 3 to 8 were scaled from tier 2 that hit was many times such a character's health, which is what the design intended for a character who arrives unequipped.
 
 **Below tier 8 a Cataclysm Boss's plain hit is cut, and its big attacks can still kill from full health.** The project owner, 2026-12-12, chose "No cap, readable attacks" after the Death boss and the Warlord each killed a tier 2 character from full health: no blow is capped, every attack above a plain hit is warned for at least 1.1 seconds and drawn on the ground, and the Cataclysm Boss rung's damage is multiplied by 0.82 at tier 2, rising by 0.03 a tier to 1.00 at tier 8 (`UCataclysmEnemyScore::CataclysmBossDamageCutByTier`, the simulation's `enemy_stats.CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER`). The tier 2 figure is a prototype, fitted to one character: a plain Cataclysm Boss hit landed about 61% of the owner's level 24 character's health and now lands about half. The table above is at tier 8, where the cut is 1.00. `docs/DECISIONS.md`, 2026-12-12, has the measurement.
 
@@ -6557,7 +6596,7 @@ Two body measurements feed it, and both are already in the project. The player's
 
   
 
-**The Imp's reach is 1.32 metres, which is exactly the second rank.** It is set there because the document's own pack figures require it. Section X states that ten Imps kill a geared character in 5.4 seconds and twenty in 2.7. One rank is seven Imps, and seven take 7.7 seconds. A reach that let only the rank in contact swing would make both of the stated figures false, because the eighth Imp onward would be standing behind the first seven doing nothing.
+**The Imp's reach is 1.32 metres, which is exactly the second rank.** It is set there because the document's own pack figures require it. Section X states that ten Imps kill a geared character in 69.3 seconds and twenty in 34.7. One rank is seven Imps, and seven take 99.0 seconds. A reach that let only the rank in contact swing would make both of the stated figures false, because the eighth Imp onward would be standing behind the first seven doing nothing.
 
   
 
@@ -6581,7 +6620,7 @@ Two ranks are twenty Imps and the third is out of reach, so **twenty is the most
 
   
 
-Ten, because this document already names ten as the pack that kills a geared character in 5.4 seconds. It is three more than one full rank, which is what makes the second rank, and therefore the reach above, matter in an ordinary encounter rather than only in a swarm event.
+Ten, because this document already names ten as the pack that kills a geared character in 69.3 seconds. It is three more than one full rank, which is what makes the second rank, and therefore the reach above, matter in an ordinary encounter rather than only in a swarm event.
 
   
 
@@ -6991,7 +7030,7 @@ Section VI states them for a target, and a player is a target. The Brute is wher
 
   
 
-**Its ordinary slam lands at 9.1% of the reference build's effective health, just under the threshold.** An Elite Brute at difficulty tier 8 kills the reference character in 11 hits. So **the slam does not stun at all** and only the stomp does. That is the clearest evidence the threshold rule is doing work rather than being decoration: it lands on a real enemy, at the middle rarity, at the top tier.
+**Its ordinary slam lands at 0.7% of the reference build's effective health, far under the threshold.** An Elite Brute at difficulty tier 8 kills the reference character in 137 hits, as the game builds it since tiers 3 to 8 were scaled from tier 2 on 2026-12-21. So **the slam does not stun the reference character at all**. It landed at 9.1%, in 11 hits, until then, just under the threshold, which was the clearest evidence the threshold rule was doing work rather than being decoration.
 
   
 
@@ -6999,7 +7038,7 @@ Section VI states them for a target, and a player is a target. The Brute is wher
 
   
 
-**The stomp is a Heavy-slot ability at the Heavy slot's 250%, which lands at 22.7% of the same pool.** Well over twice the threshold, so it stuns through any reasonable amount of extra mitigation rather than only against the reference build.
+**The stomp is a Heavy-slot ability at the Heavy slot's 250%, which lands at 1.8% of the same pool.** Under the threshold, so since 2026-12-21 the stomp does not stun the reference character at tier 8 either; it stuns a character whose pool a stomp takes 10% of. It landed at 22.7%, well over twice the threshold, until then.
 
   
 
@@ -7104,7 +7143,7 @@ It got all of it when it could not move, and keeps it now that it walks slowly. 
 
 **Its speed of 1400 was derived from that wind-up and is kept, although the reason for it has gone.** The bolt had to land before the next one was marked; the wind-up took 1.0 second of the 2.0 second cycle, so the flight had the other 1.0, and fourteen metres in one second is 1400 centimetres per second, one of the ten speeds `game/Data/WeaponSkills.csv` uses. **It fires every second since 2026-11-21**, the owner's requirement that it be "a basic attack sort of thing", so at long range the next bolt is cast while the last is still in flight. The speed was not re-derived.
 
-**Its damage per second is what it was.** Its attack interval went from 2.0 seconds to 1.0, and the coordinating session ruled its damage per second held, so its damage share went from 1.10 to 0.55: a Legendary Sentinel at tier 8 hits for 4,802 rather than 9,604, at 4,802 a second either way. **Its mortar went from 150% of a hit to 300%**, so a shell is worth what it was. Infernal Brand's explosion, a Hellfire burst, Holy Repercussions' retaliation and Nothing Is Forgotten's portion read its hit and are half what they were.
+**Its damage per second is what it was.** Its attack interval went from 2.0 seconds to 1.0, and the coordinating session ruled its damage per second held, so its damage share went from 1.10 to 0.55: a Legendary Sentinel at tier 8 hits for 1,069 rather than 2,138, at 1,069 a second either way, as the game builds it on the last floor of a 50-floor tier 8 Cataclysm dungeon rolled on an Outpost since tiers 3 to 8 were scaled from tier 2 on 2026-12-21 (4,802 and 9,604 were written before the enemy rebalance of 2026-11-25). **Its mortar went from 150% of a hit to 300%**, so a shell is worth what it was. Infernal Brand's explosion, a Hellfire burst, Holy Repercussions' retaliation and Nothing Is Forgotten's portion read its hit and are half what they were.
 
   
 
@@ -7403,7 +7442,7 @@ The Gatekeeper moves at 3.0 metres per second against classes at 3.5, 4.0 and 4.
 
   
 
-From phase 2, it drives its hammer down and 3 Imps claw out of the ground within 4 metres, to a cap of 6 alive. The Imp is the slice's swarm enemy and arrives here unchanged — a boss is built from the vocabulary the other six establish, not from new creatures. A Summon draws no marker and is answered by killing the adds; the cap makes killing them worth it, because dead Imps are only replaced on the next cast, 10 seconds later.
+From phase 2, it drives its hammer down and 3 Imps claw out of the ground within 4 metres, to a cap of 6 alive. The Imp is the slice's swarm enemy and arrives here unchanged — a boss is built from the vocabulary the other six establish, not from new creatures. A Summon draws no marker and is answered by killing the adds; the cap makes killing them worth it, because dead Imps are only replaced on the next cast, 10 seconds later. **A called Imp has the health and attack damage the floor builds an Imp with, counts as one of the floor's creatures, and pays no experience and no loot** (issues #3040 and #3051, 2026-12-21); it never keeps the floor uncleared or the stairs shut.
 
   
 
@@ -7832,8 +7871,8 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   the standard 0.48 metre body's cap and smaller than the Psyker's.
 
 - **Its health, its pillars and its steady damage, 2026-12-05.** After playing the fight the project owner said,
-  verbatim: "I did the boss fight, and it was extremely easy. That guy needs a lot more health"; "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"; and "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". So it holds five
-  times its rung's health, as every arena's boss does ("The arenas"); each anchor and conduit holds
+  verbatim: "I did the boss fight, and it was extremely easy. That guy needs a lot more health"; "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"; and "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". So it held five
+  times its rung's health from that day, and it now holds its tier's multiple, as every arena's boss does ("The arenas"); each anchor and conduit holds
   30% of its maximum health; and three sources of damage land without a long warning, Psychic Bolt, Psychic
   Pressure and the pillar beams, which became dodgeable shots the same day (above). Their percentages are provisional until a play of the fight measures the boss's
   real hit. Ruled by the coordinating session under the owner's delegation; `docs/DECISIONS.md` has the reasons.
@@ -7969,7 +8008,9 @@ Chaotic Resolutions mean dungeons can have completely unpredictable outcomes whe
 
 Void dungeons accumulate void stacks on cities. When stacks reach a threshold, the city is permanently erased from the game world and cannot be reclaimed. Players must deploy void countermeasures, complete 5 Sealing Rituals, and ultimately defeat the Void Nexus.
 
-An ordinary Void dungeon whose timer runs out adds 1, 2 or 3 void stacks to its city, by which third of its depth range it was rolled in, and does no damage to the city's defences or population. At 10 stacks the city is erased. A city that falls with fewer than 10 is not erased and can be retaken, and retaking it clears its stacks. A Void Siege's daily bite is still damage. The Void's Quest dungeon, the Hollow, loses one floor a day from the day after it appears, down to half its depth (rounded up), so it becomes quicker to walk and worth less the longer it stands; its timer does not change. Its hit adds void stacks instead of damage: 1 at its full depth, rising evenly to 3 at its smallest, and no single hit can erase a city that has fewer than 8 stacks. The owner, 2026-10-16, verbatim: "All void dungeons when they resolve add 1-3 void stacks to a city instead of doing damage to the city or population and at 10 stacks the city is erased. So, maybe Hollow works, but we shouldn't just flat out erase a city if they player can't get to it in time." The thirds, the Siege and the retaking were ruled by the coordinating session the same day. Built in the simulation only.
+An ordinary Void dungeon whose timer runs out adds 1, 2 or 3 void stacks to its city, by which third of its depth range it was rolled in, and does no damage to the city's defences or population. At 10 stacks the city is erased. A city that falls with fewer than 10 is not erased and can be retaken, and retaking it clears its stacks. A Void Siege's daily bite is still damage. The Void's Quest dungeon, the Hollow, loses one floor a day from the day after it appears, down to half its depth (rounded up), so it becomes quicker to walk and worth less the longer it stands; its timer does not change. Its hit adds void stacks instead of damage: 1 at its full depth, rising evenly to 3 at its smallest, and no single hit can erase a city that has fewer than 8 stacks. The owner, 2026-10-16, verbatim: "All void dungeons when they resolve add 1-3 void stacks to a city instead of doing damage to the city or population and at 10 stacks the city is erased. So, maybe Hollow works, but we shouldn't just flat out erase a city if they player can't get to it in time." The thirds and the Siege were ruled by the coordinating session the same day. The retaking was too, and since 2026-12-21 it is the owner's own ruling, verbatim: "They should be able to be retaken, as they weren't consumed by the void. Otherwise you could have one void stack when the city falls and lose it forever." Built in the simulation since 2026-10-18 and in the game since 2026-10-22.
+
+Clearing the Void's dungeons takes void stacks off the city they stand on, while that city stands: clearing an ordinary Void dungeon removes 1, and clearing a Hollow removes 3. A city that has fewer goes to none, never below, and nothing carries over to another city. Only a clear removes them: a dungeon that leaves the map any other way removes none. A city that has fallen keeps its stacks until it is retaken. A city erased by its tenth stack never comes back and has no Fallen City dungeon. The owner, 2026-12-21, verbatim: "I can agree with the how to remove void stacks part, however once a city is lost to the void, it's gone forever. It doesn't get the fallen city dungeon mechanic like the rest do." Built in the game and the simulation.
 
   
 
@@ -8128,9 +8169,13 @@ add are about one in fifteen of its depth.
   enters, the boss is there, and the door seals until one of them dies.
 - **The oldest Cataclysm's boss first, the newest's last (replaced by the ruling of 2026-12-06 above: any order).** The last arena holds a boss at the Cataclysm Boss rung;
   the arenas before it hold bosses at the Boss rung.
-- **Every arena's boss holds five times the health its rung gives from tier 3, 1.89 times at tier 2 and 1.75 times at
-  tier 1**, before what the player's clearing gives it (below), **and its attack damage is multiplied by 0.053 at tier 1
-  and 0.00807 at tier 2**; from tier 3 its damage is not moved. The tier 2 figures are the coordinating session's of
+- **Every arena's boss holds 1.75 times the health its rung gives at tier 1, 1.89 times at tier 2, and 2.32, 2.65,
+  2.83, 2.99, 3.16 and 3.24 times at tiers 3 to 8**, before what the player's clearing gives it (below), **and its
+  attack damage is multiplied by 0.053 at tier 1, 0.00807 at tier 2, and 0.00956, 0.0105, 0.0109, 0.0112, 0.0114 and
+  0.0114 at tiers 3 to 8**. Tiers 3 to 8 are scaled from tier 2 since 2026-12-21, with the tiers' ordinary enemies
+  (section X): each tier's boss hits 1.54 times as hard as the tier before's and has 1.49 times its health, so every boss
+  hits harder than the last. Each tier is to be re-fitted from the owner's play when the owner reaches it. Five times
+  the health and an unmoved damage until then, which made tier 3's boss hit 441 times tier 2's. The tier 2 figures are the coordinating session's of
   2026-12-19, made with tier 2's lower enemy damage. Its damage follows the end-of-tier rule: the tier 2 boss is as
   dangerous to the character that has finished tier 2 as tier 1's boss is to the character that has finished tier 1,
   measured by its biggest critical blow as a share of that character's health, so it hits about 1.44 times as hard as

@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 #include "Items/CataclysmDropRoll.h"
 // The gems in an item's sockets, issue #46 slice G3.
@@ -851,7 +852,7 @@ const TCHAR* UCataclysmItemModifiers::BaseTableAssetPath =
 
 const UDataTable* UCataclysmItemModifiers::LoadBaseTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, BaseTableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(BaseTableAssetPath);
 	if (!Table)
 	{
 		// Loudly, and naming both scripts, because the two failures look the
@@ -872,8 +873,7 @@ const TCHAR* UCataclysmItemModifiers::EnchantmentEffectTableAssetPath =
 
 const UDataTable* UCataclysmItemModifiers::LoadEnchantmentEffectTable()
 {
-	const UDataTable* Table =
-		LoadObject<UDataTable>(nullptr, EnchantmentEffectTableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(EnchantmentEffectTableAssetPath);
 	if (!Table)
 	{
 		// Loudly, and naming both scripts, for the reason LoadBaseTable gives.

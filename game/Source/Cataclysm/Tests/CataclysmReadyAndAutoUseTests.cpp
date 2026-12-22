@@ -1,6 +1,9 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
@@ -615,3 +618,5 @@ bool FCataclysmReadyRespectsTheRepeatRefusalTest::RunTest(const FString&)
 		HeavyReadyAfterItsUse(true, FVector(0.0f, 2000.0f, 0.0f)));
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

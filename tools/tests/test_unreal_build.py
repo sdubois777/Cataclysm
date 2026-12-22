@@ -245,6 +245,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAttributeDefaultsTest,
 CATACLYSM_AILMENT_TEST(FCataclysmAilmentApplicationTest,
 \t"Cataclysm.Ailments.ChanceAboveCertaintyBecomesMagnitude")
 
+CATACLYSM_WAR_VOWS_V2A_TEST(FAWrapperWithDigitsInItsName, "Cataclysm.WarVowsV2a.ItsTestIsCounted")
+
 // A comment naming IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNotATest, "Cataclysm.Not.Declared") is not a declaration.
     IMPLEMENT_SIMPLE_AUTOMATION_TEST(FIndentedTest, "Cataclysm.Not.AtLineStart", 0)
 '''
@@ -255,7 +257,8 @@ def test_declared_tests_reads_both_macro_forms_and_only_at_line_start(
     (tmp_path / "ATests.cpp").write_text(A_SOURCE_WITH_BOTH_MACRO_FORMS, encoding="utf-8")
     assert unreal_build.declared_tests(tmp_path) == (
         "Cataclysm.AbilitySystem.AttributeDefaults",
-        "Cataclysm.Ailments.ChanceAboveCertaintyBecomesMagnitude")
+        "Cataclysm.Ailments.ChanceAboveCertaintyBecomesMagnitude",
+        "Cataclysm.WarVowsV2a.ItsTestIsCounted")
 
 
 def test_the_real_tree_declares_a_thousand_or_more() -> None:
@@ -1645,7 +1648,7 @@ def test_the_tests_command_reports_a_refused_registration_without_claiming_a_cra
         lambda *args, **kwargs: module.parse_test_log(
             TEST_LOG_WITH_A_REFUSED_REGISTRATION))
 
-    assert module.main(["tests"]) == 1, (
+    assert module.main(["tests", "--processes", "1"]) == 1, (
         "a run that lost a test to a refused registration must not exit 0")
     printed = capsys.readouterr().out
 
@@ -2031,6 +2034,15 @@ def test_control_a_prefix_without_its_dot_takes_the_longer_group_too() -> None:
     """Why the groups are named with their dots: `Cataclysm.Roster` also matches `Cataclysm.RosterExtra`."""
     (roster,) = unreal_build.group_results(SEVERAL_GROUPS_LOG, ["Cataclysm.Roster"])
     assert roster.performed == 3
+
+
+def test_a_group_holds_every_test_the_engine_picks_for_its_prefix() -> None:
+    """The engine picks a test whose name holds the prefix anywhere, so "Cataclysm.A" runs
+    `Cataclysm.CreatureCataclysm.AFallenCity` too, and the group's count must be the number that ran."""
+    log = "\n".join(f"LogAutomationController: Display: Test Completed. Result={{Success}} Name={{{path.split('.')[-1]}}} "
+                    f"Path={{{path}}}" for path in ("Cataclysm.Archer.One", "Cataclysm.CreatureCataclysm.AFallenCity"))
+    (group,) = unreal_build.group_results(log, ["Cataclysm.A"])
+    assert group.succeeded == ("One", "AFallenCity")
 
 
 def test_the_tests_command_prints_a_group_line_for_each_prefix_joined_with_plus(

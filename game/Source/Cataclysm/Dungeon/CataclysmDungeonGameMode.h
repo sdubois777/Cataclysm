@@ -373,9 +373,10 @@ public:
 	//
 	// A STARTING RATE AND NOT AN INVARIANT. City upgrades and the empire tree
 	// lower the days a dungeon takes to walk while its floor count stays where
-	// it is, so a floor of an invested player's fifty floor dungeon can cost a
-	// fraction of a day. `FCataclysmDungeon::WalkDaysPerFloor` is the rate this
-	// actually charges, and `SpendFloorTimeInTheEmpire` below spends it.
+	// it is, so some floors of an invested player's dungeon cost a day and others
+	// none: a floor is charged whole days since 2026-12-21, never part of one.
+	// `UCataclysmEmpireRun::WalkDaysForFloor` is what a floor is charged, and
+	// `SpendFloorTimeInTheEmpire` below spends it.
 	//
 	// DEPTH AND REWARD ARE THE SAME AXIS. DEPTH AND TIME ARE NOT, once a player
 	// has invested in separating them. A dungeon made shallower is made poorer;
@@ -415,8 +416,8 @@ public:
 	 *   3. Spends a floor's worth of time, because the player is now standing
 	 *      on floor 1. A floor costs a day to begin with, so walking N floors
 	 *      costs N days at that starting rate -- one for arriving and one for
-	 *      each descent -- and less once a city upgrade has lowered the
-	 *      dungeon's `WalkDaysPerFloor`.
+	 *      each descent -- and less once a city upgrade or the empire tree has
+	 *      shortened the walk (`UCataclysmEmpireRun::WalkDaysForFloor`).
 	 *
 	 * @return whether a dungeon of that number is standing on the map
 	 */
@@ -1703,6 +1704,31 @@ public:
 	 */
 	void RaiseKeepingWhatTheFloorSet(ACataclysmEnemyCharacter* Creature, int32 Rung, int32 ModifierSeed,
 									 float* HealthShareKept = nullptr, float* ShieldShareKept = nullptr);
+
+	/**
+	 * The attack damage of an Imp a creature calls on this floor, as `ApplyDesignedStats` builds an Imp's: the floor's
+	 * enemy score for the Imp's archetype row at its own rung (`UCataclysmEnemyStrength::StartingFiguresFor`), and the
+	 * fixed `ImpAttackDamage` when a table is missing. Before the rung's scale, which the creature applies itself.
+	 * Issue #3040. The rung is not rolled and no modifiers are drawn: this gives the damage alone.
+	 */
+	virtual float CalledImpAttackDamage(const ACataclysmEnemyCharacter& Imp) const override;
+
+	/**
+	 * The health of an Imp a creature calls on this floor, from the same figures as `CalledImpAttackDamage`, and the
+	 * fixed `ImpHealth` when a table is missing. Issue #3040; the owner, 2026-12-02: "Scale their health too."
+	 */
+	virtual float CalledImpHealth(const ACataclysmEnemyCharacter& Imp) const override;
+
+	/**
+	 * A creature another creature called during its fight joins the floor: on `FloorEnemies`, so every rule that reads the
+	 * floor's list reaches it, and marked as raised, so it never holds a floor uncleared or its stairs shut, as a Plague
+	 * Convergence's arrivals do not. Issue #3051, ruled by the coordinating session 2026-12-21. Its death's pay is the
+	 * caller's to take away (`ACataclysmEnemyCharacter::bDiesUnpaid`). Asked by the Gatekeeper's Call the Damned.
+	 *
+	 * NOT WHAT PLACING A CREATURE DOES (`SpawnPlacedCreature`): no illusion, no modifier every creature of the floor
+	 * holds, no raised rung and no floor section is given to it.
+	 */
+	void NoteACalledCreature(ACataclysmEnemyCharacter& Called);
 
 	/**
 	 * Makes one creature belong to the Cataclysm that sent the dungeon being walked: its `DamageType` becomes
@@ -3129,8 +3155,8 @@ public:
 
 	/**
 	 * EVERY ARENA BOSS OF THE CATACLYSM BOSS DUNGEON HOLDS A MULTIPLE OF THE HEALTH ITS RUNG GIVES, before its
-	 * contributions: 1.75 at tier 1, 1.89 at tier 2 and five from tier 3. Every arena of all three Cataclysms, at both
-	 * rungs.
+	 * contributions: 1.75 at tier 1, 1.89 at tier 2, then 2.32, 2.65, 2.83, 2.99, 3.16 and 3.24 at tiers 3 to 8 since
+	 * 2026-12-21 (five from tier 3 until then). Every arena of all three Cataclysms, at both rungs.
 	 *
 	 * FIVE was ruled by the coordinating session on 2026-12-05 under the owner's delegation, after the owner's play of
 	 * the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and their answer
@@ -3150,12 +3176,20 @@ public:
 	 * model's weakest part, the player's damage growth across a tier. In the model the tier 2 fight then runs about 1.9
 	 * times as long as tier 1's. `docs/DECISIONS.md`, 2026-12-19, "Tier 2's Cataclysm boss hits harder".
 	 *
+	 * TIERS 3 TO 8 SCALED FROM TIER 2 SINCE 2026-12-21, with the tiers' ordinary enemies
+	 * (`UCataclysmEnemyScore::DamageScaleFromThirdTier`): each tier's arena boss has 1.485 times the health of the tier
+	 * before's, the same rise as its Common, so the fight against the carried character lasts x1.10 as long a tier.
+	 * Gatekeeper rung, Pillar, three significant figures. The project owner: "the t2 difficulty felt good. Probably good
+	 * to scale it through the rest of the tiers". Five until then, which gave tier 3's boss 4.4 times tier 2's health.
+	 * `docs/DECISIONS.md`, 2026-12-21.
+	 *
 	 * Written by `GiveTheArenaBossItsContributions`, never on a restored boss, whose saved health already holds it.
 	 */
-	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 1.89f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
+	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 1.89f, 2.32f, 2.65f, 2.83f, 2.99f, 3.16f, 3.24f };
 
 	/**
-	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.00807 at tier 2, nothing from tier 3. Every arena of
+	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.00807 at tier 2, then 0.00956,
+	 * 0.0105, 0.0109, 0.0112, 0.0114 and 0.0114 at tiers 3 to 8 since 2026-12-21 (nothing from tier 3 until then). Every arena of
 	 * all three Cataclysms, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
 	 * end-game character survives one hit from full, but not two", then, for the bosses' critical strikes, "Keep crits,
 	 * and lower damage so even a critical big hit lands about 85%".
@@ -3181,10 +3215,17 @@ public:
 	 * boss's plain hit stays where it shipped. 0.0946 x 0.0220 = 0.0020812 and 0.00807 x 0.258 = 0.0020821, 1.0004 of it.
 	 * The fit's 0.0076 was offered first and left it 0.942 of the shipped hit, which the ruling did not accept.
 	 *
+	 * TIERS 3 TO 8 SCALED FROM TIER 2 SINCE 2026-12-21, as the health table above: each tier's arena boss's plain hit is
+	 * 1.5435 times the tier before's, the same rise as its Common, so every boss hits harder than the last, as the owner
+	 * ruled on 2026-12-19. Gatekeeper rung on the Pillar at `DamageScaleFromThirdTier`'s Pillar row, the Cataclysm Boss
+	 * rung's cut folded in, three significant figures: tiers 7 and 8 both round to 0.0114 and tier 8's hit is still the
+	 * larger, by its higher score. Nothing until then, which made tier 3's boss hit 441 times tier 2's.
+	 * `docs/DECISIONS.md`, 2026-12-21.
+	 *
 	 * Written by `GiveTheArenaBossItsContributions` with the contributions' damage, never on a restored boss, whose saved
 	 * attack damage already holds it.
 	 */
-	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.00807f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.00807f, 0.00956f, 0.0105f, 0.0109f, 0.0112f, 0.0114f, 0.0114f };
 
 	/** The tables' figures at this tier, held to tiers 1 to 8. */
 	static float CataclysmArenaBossHealthMultiplier(int32 Tier);
@@ -3919,6 +3960,8 @@ public:
 	static constexpr const TCHAR* RaisedAbyssalRiftHunter = TEXT("AbyssalRiftHunter");
 	/** A Risen of the Death arena: its group is the headstone it climbed from. Slice 2b of the Death boss. */
 	static constexpr const TCHAR* RaisedGraveRisen = TEXT("GraveRisen");
+	/** A creature another creature called onto the floor, the Gatekeeper's Imps (`bCalledOntoTheFloor`). Issue #3051. */
+	static constexpr const TCHAR* RaisedCalledOntoTheFloor = TEXT("CalledOntoTheFloor");
 
 	/** Trick or Treat, for tests: the pair a trick raised that still stands. Issue #753, Group 3d-4a. */
 	TArray<ACataclysmEnemyCharacter*> TrickOrTreatPairStanding() const;
@@ -6736,6 +6779,14 @@ private:
 	 */
 	UPROPERTY(Transient)
 	TObjectPtr<class UExponentialHeightFogComponent> NecroticGroundFog;
+	/**
+	 * The actor that holds Necrotic Ground's fog, spawned for the floor and destroyed with it. THE GAME MODE CANNOT
+	 * HOLD THE FOG ITSELF: it is an `AInfo`, which is hidden in game, and a scene component whose owner is hidden is
+	 * never drawn (`USceneComponent::ShouldRender`), so the fog the game mode held from issue #3026 until 2026-12-09
+	 * worked and was never seen.
+	 */
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> NecroticGroundFogHolder;
 	float NecroticGroundSecondsToNextBurn = 0.0f;
 	float NecroticGroundHealingLessApplied = 0.0f;
 
@@ -8049,12 +8100,12 @@ private:
 	 * `tools/tests/test_game_readme_is_true.py` is what holds that claim to
 	 * whatever `game/README.md` says.
 	 *
-	 * NOT ALWAYS A WHOLE DAY. A floor costs one day by default, and a city
-	 * upgrade can lower the rate for the dungeons that city receives WITHOUT
-	 * lowering their floor count -- a fifty floor dungeon may cost two days, so
-	 * one of its floors costs a twenty-fifth of a day.
-	 * `FCataclysmDungeon::WalkDaysPerFloor` is the rate and
-	 * `UCataclysmDayClock::SpendDays` is what turns fractions into whole days.
+	 * ALWAYS WHOLE DAYS, AND SOMETIMES NONE. A floor costs one day by default,
+	 * and city upgrades and the empire tree shorten a dungeon's walk WITHOUT
+	 * lowering its floor count -- a fifty floor dungeon may cost twenty-five
+	 * days, so every other floor is charged a day and the rest none.
+	 * `UCataclysmEmpireRun::WalkDaysForFloor` spreads the days, since the owner's
+	 * rule of 2026-12-21; until then each floor cost the same part of a day.
 	 *
 	 * A WHOLE DAY WHEN NO DUNGEON IS BOUND, which is what pressing Play gives
 	 * you: a sandbox descent has no empire dungeon to take a rate from.

@@ -667,6 +667,36 @@ public:
 	void Sweep();
 
 	/**
+	 * Draw every enemy of its owner standing inside this patch toward its centre, at this many centimetres a second;
+	 * nought draws nobody. The Void Staff's Gravity Well (2026-12-21), the skill parameter `GroundPullSpeed`. A pull on
+	 * enemies, where `SetProjectilePull` above turns projectiles.
+	 *
+	 * A STEADY DRAW IS NOT A SHOVE, the owner's ruling of 2026-12-21: the rule that halves each displacement inside 5
+	 * seconds does not apply, as it does not to a Void dungeon's wells
+	 * (`ACataclysmDungeonGameMode::StepSingularityWells`), which draw the player at the same speed. So it takes no share
+	 * of that rule either: a shove landed inside the well goes its full distance.
+	 *
+	 * THIS TURNS TICKING ON, as `TravelAt` does and for its reason: a patch that draws nobody does not tick.
+	 */
+	void PullEnemiesAt(float CentimetresPerSecond);
+
+	/** How fast this patch draws enemies toward its centre, in centimetres a second. Nought for almost every patch. */
+	float PullsEnemiesCmPerSecond() const { return EnemyPullPerSecond; }
+
+	/**
+	 * One step of the draw, and how many enemies it moved. Never past the centre, along the ground, and swept, so a wall
+	 * or a body in the way stops it. Public so a test can drive it, for the reason `TravelStep` gives.
+	 *
+	 * AN ENEMY INSIDE TWO SUCH PATCHES IS DRAWN BY THE ONE WHOSE CENTRE IS NEARER, once, as the dungeon's wells do it.
+	 *
+	 * WHAT STILL STOPS OR SLOWS IT, a judgement: what stops or shortens any pull but the halving rule. An enemy immune to
+	 * displacement is not moved, nor one above the health ceiling its owner's drawback sets on crowd control; crowd
+	 * control resistance slows the draw by its share. It staggers nobody and raises no crowd control event, because it
+	 * would raise one every frame.
+	 */
+	int32 PullStep(float StepSeconds);
+
+	/**
 	 * Make this patch travel, in centimetres per second along each axis.
 	 *
 	 * WHAT ASKS FOR IT. Funereal Procession: "A slow-moving line of spectral
@@ -676,10 +706,11 @@ public:
 	 * ZERO MEANS IT STAYS WHERE IT WAS PUT, which is every patch in the game
 	 * before this and every one after it that does not ask otherwise.
 	 *
-	 * THIS IS WHAT TURNS TICKING ON. A patch that does not travel still does
-	 * not tick, for the reason the constructor gives: it finds who is standing
-	 * in it on a timer a second apart, and ticking would ask sixty times as
-	 * often for the same answer.
+	 * THIS TURNS TICKING ON, as `FollowItsOwnerAt`, `FollowTheCreature` and
+	 * `PullEnemiesAt` do. A patch that asks for none of the four does not
+	 * tick, for the reason the constructor gives: it finds who is standing in
+	 * it on a timer a second apart, and ticking would ask sixty times as often
+	 * for the same answer.
 	 */
 	void TravelAt(const FVector& CentimetresPerSecond);
 
@@ -723,6 +754,18 @@ public:
 	 * NOUGHT, so its patches stay where they were left.
 	 */
 	static float WalkSpeedOf(const AActor* Who);
+
+	/**
+	 * Make this patch follow `Creature`, whoever left it: Vesselstep's skill enchantment, "Vesselstep's burning ground
+	 * follows the creature you traded with for its 4 seconds" (DEM-STF-M-6, 2026-12-21). It stands under the creature at
+	 * every step, however fast the creature moves, and stays where the creature last stood once it dies or is gone. It
+	 * comes before `FollowItsOwnerAt`: a patch told to follow a creature is not also drawn toward its owner while that
+	 * creature lives. Turns ticking on, as `TravelAt` does. Null: it follows nobody.
+	 */
+	void FollowTheCreature(AActor* Creature);
+
+	/** The creature this patch follows, or null. See `FollowTheCreature`. Read by tests. */
+	TWeakObjectPtr<AActor> FollowsCreature;
 
 	/** The percent of its owner's walking speed at which this patch follows them. Nought: it does not. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground")
@@ -886,6 +929,21 @@ private:
 
 	/** The register `ProjectilePullZones` answers. */
 	static TArray<TWeakObjectPtr<ACataclysmGroundZone>> PullZones;
+
+	/** See `PullEnemiesAt`. */
+	float EnemyPullPerSecond = 0.0f;
+
+	/** Every patch that draws enemies, in any world, so `PullStep` finds the nearest centre without a world search. */
+	static TArray<TWeakObjectPtr<ACataclysmGroundZone>> EnemyPullZones;
+
+	/** The middle of this patch: its place for a round one, half way along for a long one. */
+	FVector Centre() const { return (GetActorLocation() + FarEnd) * 0.5f; }
+
+	/** Whether another patch that draws enemies covers `Point` and has its centre nearer to it than this one's. */
+	bool AnotherPullIsNearer(const FVector& Point) const;
+
+	/** Tick only while something here needs every frame: travelling, following its owner or a creature, or drawing enemies in. */
+	void TickOnlyWhileNeeded();
 
 	/**
 	 * Ask to be drawn again, so a floor-lasting patch does not go invisible.

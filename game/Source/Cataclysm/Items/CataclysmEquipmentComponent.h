@@ -387,7 +387,9 @@ public:
 	 * AN EQUIP THE PLAYER CHOOSES GOES THROUGH `UCataclysmWearing::WearFromCarried`, NOT HERE. That is where the
 	 * player is asked before the Worn Residue crosses this tier's Consumption Threshold (issue #2687), and neither
 	 * this nor `Equip` asks. The callers that do not ask are the ones the player does not choose: the equips of
-	 * character creation, `RestoreWornGear` putting saved gear back, and the Corrupted Stalker dressing itself.
+	 * character creation, `RestoreWornGear` putting saved gear back, and the Corrupted Stalker dressing itself. A PICKUP
+	 * THAT GOES ON BY ITSELF (`UCataclysmWearing::WearPickedUp`, issue #2981) does not ask either: it checks the threshold
+	 * and goes to the bag instead of crossing it.
 	 */
 	ECataclysmEquipResult EquipInto(const FCataclysmItem& Item,
 									ECataclysmGearSlot Slot,

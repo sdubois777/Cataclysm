@@ -1888,9 +1888,10 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		// follower's kill made this character's for everything the Soul Collector tree asks, which the starting node
 		// grants since the keystone rework (issue #2951). Never for a kill this character made, which the block above
 		// has paid.
+		bool bCreditedAsAKill = Notice.Killer == this;
 		if (Notice.Killer != this && Notice.Victim)
 		{
-			UCataclysmFervour::CreditAFollowersKill(Acting, this, Notice);
+			bCreditedAsAKill = UCataclysmFervour::CreditAFollowersKill(Acting, this, Notice);
 		}
 
 		// AND LONG HOLD, BEFORE WRUNG OUT BELOW CAN BUY ANYTHING. Issue #1515.
@@ -1975,7 +1976,11 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		// OWN RADIUS, which is not the worn row's three metres:
 		// `UCataclysmFervour::GainOnEnemyDeathNearby` holds the ten the sentence
 		// states. 100 centimetres to the metre.
-		if (IsAnEnemysDeath(this, Notice))
+		//
+		// NOT FOR A KILL CREDITED TO THIS CHARACTER WHILE COLD BLOOD'S SKILL ENCHANTMENT TAKES ITS KILLS FOR TIME, "your
+		// kills give no Fervour" (DTH-SW-P-4, 2026-12-21). A death somebody else made near it still pays.
+		if (IsAnEnemysDeath(this, Notice)
+			&& !(bCreditedAsAKill && UCataclysmSelfBuffSkill::TakingKillsForTime(Acting)))
 		{
 			UCataclysmFervour::GainOnEnemyDeathNearby(
 				Acting, FVector::Dist(GetActorLocation(), Notice.Location) / 100.0f);
@@ -6051,8 +6056,9 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmEnterDungeon(
 			// "NO CITY" IS THE CATACLYSM BOSS DUNGEON'S, which stands on none since
 			// 2026-11-02 (issue #1324 slice 6b). It said "nowhere" until then.
 			// THE DAYS ARE THE WALK'S AS THE RUN CHARGES THEM, with any city upgrade and the empire upgrade tree, since
-			// issue #2741 slice 4; it printed the floors as the days until then.
-			Ar.Logf(TEXT("Walking dungeon %d on %s: %d floors, so %.1f days if you "
+			// issue #2741 slice 4; it printed the floors as the days until then. WHOLE DAYS since 2026-12-21, the walk's
+			// own figure; it printed a tenth until then.
+			Ar.Logf(TEXT("Walking dungeon %d on %s: %d floors, so %.0f days if you "
 						 "clear it. Day %d."),
 					DungeonId,
 					City ? *City->Name : TEXT("no city"),

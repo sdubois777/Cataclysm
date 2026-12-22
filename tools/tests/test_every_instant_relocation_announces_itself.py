@@ -1,7 +1,7 @@
 """Every instant relocation in the game announces itself to the movement sampler (#2388).
 
 Nothing in the game called `NoteRelocatedInstantly` until issue #2388, so every
-teleport was counted as ground walked. Twenty calls in seventeen functions now make
+teleport was counted as ground walked. Twenty-one calls in eighteen functions now make
 it, through `UCataclysmMovement::NoteRelocatedInstantly`, and three moves of the
 library make it themselves. Eight of the first nineteen had no
 Unreal test of their own, by the coordinating session's ruling of 2026-10-24:
@@ -63,6 +63,9 @@ SITES = (
     # an Unreal test that checks where it arrives (Cataclysm.Diver., Cataclysm.Centurion.).
     ("Character/CataclysmDiverCharacter.cpp", "void ACataclysmDiverCharacter::LandTheDive(", 1),
     ("Character/CataclysmCenturionCharacter.cpp", "void ACataclysmCenturionCharacter::ReturnToTheSword(", 1),
+    # THE FRAME BENCHMARK STANDING ITS CHARACTER WHERE THE MOST CREATURES ARE (#3032, 2026-12-21). Development builds
+    # only, and only with its command-line switch. No Unreal test: the run itself needs a game that draws.
+    ("Dungeon/CataclysmFrameBenchmark.cpp", "bool Begin(", 1),
 )
 
 #: The library's own moves that announce themselves, so that no caller does. Cut and Run, Thousand Cuts and the Lunge
@@ -146,10 +149,10 @@ def test_the_random_teleport_announces_itself_through_the_component():
 
 
 def test_every_call_is_listed_and_none_elsewhere():
-    """THE CONTROL ON THE LIST: every library call in the game is one of the twenty, so a new relocation that
+    """THE CONTROL ON THE LIST: every library call in the game is one of the twenty-one, so a new relocation that
     announces itself is added here, and the count above is not satisfied by calls this file does not name."""
     listed = sum(expected for _, _, expected in SITES)
-    assert listed == 20
+    assert listed == 21
     found = 0
     for path in SOURCE.rglob("*.cpp"):
         if "Tests" in path.parts or path.name == "CataclysmMovement.cpp":

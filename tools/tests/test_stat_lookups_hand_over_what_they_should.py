@@ -1887,6 +1887,51 @@ INVENTORY = {
         "enchantment, WAR-SHD-S-3, 2026-12-19), asked with the skill's tags "
         "as the wall is raised; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffRearHitsAfterMovingSecondsStat), SkillTags, 0.0f'):
+        "for how long after a movement skill a hit counts as from behind "
+        "while a buff runs (Slipstream's skill enchantment, DEM-DAG-P-2, "
+        "2026-12-21), asked with the buff's tags; the hit is another skill's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffGadgetsVolleyMetresStat), SkillTags, 0.0f'):
+        "how near a gadget must stand to fire a volley at a buff's cast "
+        "(Phalanx Stance's skill enchantment, WAR-SPR-P-1, 2026-12-21), "
+        "asked with the buff's tags at the press; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(DebuffPassesToMoreEnemiesStat), SkillTags, 0.0f'):
+        "how many more enemies a curse passes to (Whisper of Madness's skill "
+        "enchantment, DEM-WND-S-1, 2026-12-21), asked with the skill's tags "
+        "as the curse is laid; a curse deals no blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(GathersAtAimWithinMetresStat), SkillTags, 0.0f'):
+        "how far away a strike may gather what it catches (The Gathering's "
+        "skill enchantment, DEM-WHP-U-2, 2026-12-21), asked with the skill's "
+        "tags after the blow has landed, for where the target is put",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffThirdBurningHitConsumesStat), SkillTags, 0.0f'):
+        "how much more every third hit on a burning enemy deals while a buff "
+        "runs (Ashen Edge's skill enchantment, DEM-SW-P-1, 2026-12-21), "
+        "asked with the buff's tags; the hit is another skill's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffKillsAddSecondsNotFervourStat), SkillTags, 0.0f'):
+        "how long a kill adds to a running buff in place of its Fervour (Cold "
+        "Blood's skill enchantment, DTH-SW-P-4, 2026-12-21), asked with the "
+        "buff's tags after the kill; the blow that killed is another skill's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffEndQuickShortGripSecondsStat), SkillTags, 0.0f'):
+        "how long the grip is short after a buff ends (Grim Reach's skill "
+        "enchantment, DTH-SPR-P-4, 2026-12-21), asked with the buff's tags as "
+        "it ends; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(UCataclysmSummonSkill::SummonReserveSharedWithStat), SkillTags, 0.0f'):
+        "how many more minions share the Fervour one would reserve (Exhume's "
+        "skill enchantment, DTH-GAX-U-3, 2026-12-21), asked with the summon "
+        "skill's tags whenever its reserve is; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(DebuffBurnTicksSplashPercentStat), SkillTags, 0.0f'):
+        "how much of a burn tick on a hexed enemy splashes (Hex of Cinders' "
+        "skill enchantment, DEM-WND-P-6, 2026-12-21), asked with the hex's "
+        "tags; the tick is a burn's and no blow of the hex's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(GroundForwardLineMetresStat), SkillTags, 0.0f'):
         "how long a strike's burning ground runs forward as a line (Molten "
         "Cleave's skill enchantment, DEM-GAX-H-1, 2026-12-18), asked with the "
@@ -2074,6 +2119,11 @@ INVENTORY = {
      'FName(MachineExtraBoltLessPercentStat), Asking, 0.0f'):
         "the summoner's per cent less for each extra bolt of a machine's shot, asked by ExtraBoltsOfAShot with "
         "the same tags when it fires; the figure is the machine's, not a blow's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(UCataclysmProjectileSkill::ProjectileCountStat), Asking, 0.0f'):
+        "the summoner's projectile_count, one more whole bolt each for Ballista's and Bolt Turret's shots (issue #3267), "
+        "asked by ExtraBoltsOfAShot with the same tags when it fires, and only when they hold Type.Projectile; the count "
+        "is the machine's, not a blow's",
     # THE BOLT TURRET'S FAN, WAR-XB-S-1, 2026-12-14: how much less every bolt of a machine's shot deals.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
      'FName(MachineEveryBoltLessPercentStat), TypeAndPlacingSkillTags(), 0.0f'):

@@ -1818,6 +1818,16 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// share of the cut figure, as was done until 2026-10-13, which leaves a wearer of the second save well
 			// above the share of health its heal watches and so not healed by the blow the row cut for it.
 			bool bSavedFromALethalBlow = false;
+			// WHETHER THIS BLOW CANNOT KILL THE PLAYER IT LANDED ON: Thorns of Glass's strike-back, the owner's ruling of
+			// 2026-12-21, "I think we just need to make it so it can't kill you". A hit only. THE PLAYER ONLY: a minion or
+			// gadget is not "you", and can still die to it. READ IN THREE PLACES: the first of the saves below, which
+			// leaves 1 health; the conversion to bleeding; and the delayed share. The last two are skipped for it, so the
+			// whole blow lands now and nothing of it is left to kill later: ruled by the coordinating session that day
+			// under the owner's delegation. Its cost: neither of those two softens a strike-back.
+			const bool bCannotKillThisPlayer = !Hit.bIsDamageOverTime
+				&& Data.EffectSpec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::CannotKillThePlayerDataName),
+														   /*WarnIfNotFound=*/false, 0.0f) > 0.0f
+				&& Cast<ACataclysmPlayerCharacter>(CataclysmDefendingBody(*this)) != nullptr;
 			// THE HEALTH UNDYING RESTORES, paid after the blow's write below. The Fervour spends, 2026-11-25.
 			float UndyingRestore = 0.0f;
 			if (UCataclysmAbilitySystemComponent* Guarded =
@@ -1943,6 +1953,14 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Resolved.AbsorbedByShield = 0.0f;
 					Resolved.AbsorbedByMana = 0.0f;
 					Resolved.AbsorbedByTemporary = 0.0f;
+				}
+				// A BLOW THAT CANNOT KILL THE PLAYER, FIRST OF THE SAVES: it leaves the player 1 health. FIRST because it
+				// costs nothing, so no save below spends its cooldown, its Fervour or its reprieve on a blow that could not
+				// have killed. IT DOES NOT ASK `EmptiesHealthLessTheDelayedShare`, because none of this blow is delayed.
+				else if (bCannotKillThisPlayer && GetHealth() > 0.0f && Resolved.DealtToHealth >= GetHealth())
+				{
+					bSavedFromALethalBlow = true;
+					Resolved.DealtToHealth = FMath::Max(0.0f, GetHealth() - 1.0f);
 				}
 				else if (!Hit.bIsDamageOverTime && GetHealth() > 0.0f
 					&& Resolved.DealtToHealth >= GetHealth())
@@ -2690,10 +2708,13 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// energy shield by design -- `sim/cataclysm_sim/classes.py` says
 			// zero deliberately, because "a shield absorbs the damage the class
 			// needs to convert" -- so the order is stated rather than felt.
+			//
+			// NOT A BLOW THAT CANNOT KILL THIS PLAYER, which lands whole. See `bCannotKillThisPlayer` above.
 			const UAbilitySystemComponent* Defending =
 				GetOwningAbilitySystemComponent();
-			const float TurnedIntoBleeding =
-				UCataclysmDamageConversion::ConvertIfActive(
+			const float TurnedIntoBleeding = bCannotKillThisPlayer
+				? 0.0f
+				: UCataclysmDamageConversion::ConvertIfActive(
 					Defending ? Defending->GetAvatarActor() : nullptr,
 					Outcome.DealtToHealth, Hit.bIsDamageOverTime);
 
@@ -2763,9 +2784,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// `Outcome` IS NOT CHANGED, as for the bond: whoever struck leeches from the whole blow and is told of
 			// the whole blow, and the number drawn over the character is the whole blow.
 			//
-			// NOUGHT FOR A TICK AND FOR A CHARACTER WITH NO SUCH ROW, so every line below reads what it read.
+			// NOUGHT FOR A TICK AND FOR A CHARACTER WITH NO SUCH ROW, so every line below reads what it read. AND FOR A
+			// BLOW THAT CANNOT KILL THIS PLAYER, saved or not: see `bCannotKillThisPlayer` above.
 			const float WholeBeforeDelay = Arriving + Outcome.Overkill;
-			const float Delayed = Arriving > 0.0f && !bSavedFromALethalBlow
+			const float Delayed = Arriving > 0.0f && !bSavedFromALethalBlow && !bCannotKillThisPlayer
 				? UCataclysmDelayedDamage::DelayShare(
 					GetOwningAbilitySystemComponent(), WholeBeforeDelay, Hit.bIsDamageOverTime)
 				: 0.0f;
@@ -3594,6 +3616,18 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// the owner is the player state, at the world's origin, so
 				// Contagious Torment searched for enemies near the origin.
 				UCataclysmContagion::SpreadOnDebuffDamage(CataclysmDefendingBody(*this));
+			}
+
+			// AND A BURN TICK ON A HEXED ENEMY SPLASHES, when the hexer's row says so: "Each burn tick on a hexed enemy
+			// splashes 20% of its damage to enemies within 3 meters" (Hex of Cinders' skill enchantment, DEM-WND-P-6,
+			// 2026-12-21). WHAT THE TICK TOOK, the energy shield's part and the temporary absorb's included: an energy
+			// shield absorbs a burn (issue #2014). THE SPLASH GRANTS NO BURN TAG, so it never reaches this line for the
+			// enemy it lands on. The hexer's skill is asked for its share now; nothing for an enemy carrying no such hex.
+			if (Hit.bIsDamageOverTime && Hit.DamageOverTimeTags.HasTag(UCataclysmSkillEffects::BurnTag()))
+			{
+				UCataclysmDebuffSkill::SplashABurnTick(
+					CataclysmDefendingBody(*this),
+					Outcome.DealtToHealth + Outcome.AbsorbedByShield + Outcome.AbsorbedByTemporary);
 			}
 
 			// AND A CREATURE STRUCK BY A BLOW FLINCHES AWAY FROM IT. Issue #745, ruled 2026-11-02.

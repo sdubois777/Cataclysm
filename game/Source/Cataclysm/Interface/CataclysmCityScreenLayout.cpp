@@ -25,6 +25,23 @@ namespace
 
 		return Run->Map->Find(CityId);
 	}
+
+	/**
+	 * ", clearing it removes 3 Void stacks" for a dungeon the Void sent standing on a city that holds some, and nothing
+	 * for any other, so every other line reads as it did. WHAT WOULD COME OFF THIS CITY: a Hollow on a city holding 2
+	 * says 2. Since 2026-12-21, with the rule itself (`FCataclysmDungeon::VoidStacksItsClearRemoves`).
+	 */
+	FString CityScreenStacksAClearRemoves(const FCataclysmCity& City, const FCataclysmDungeon& Dungeon)
+	{
+		const int32 Removed = City.bFallen ? 0 : FMath::Min(City.VoidStacks, Dungeon.VoidStacksItsClearRemoves());
+		if (Removed <= 0)
+		{
+			return FString();
+		}
+
+		return FString::Printf(TEXT(", clearing it removes %d Void %s"), Removed,
+							   Removed == 1 ? TEXT("stack") : TEXT("stacks"));
+	}
 }
 
 FString UCataclysmCityScreenLayout::TitleTextFor(const UCataclysmEmpireRun* Run,
@@ -175,12 +192,7 @@ TArray<int32> UCataclysmCityScreenLayout::DungeonIdsFor(
 	// whether it is about to be bitten and by what, so the most urgent threat
 	// must not be buried under three that are weeks away.
 	TArray<int32> Standing = Run->DungeonsOn(CityId);
-
-	Standing.Sort([Run](const int32 Left, const int32 Right)
-				  {
-					  return Run->Clock->DaysUntilResolveFor(Left)
-							 < Run->Clock->DaysUntilResolveFor(Right);
-				  });
+	Run->SortSoonestFirst(Standing);
 
 	// ONLY WHAT THE RUN CAN FIND, so every identifier here has a line and the
 	// line and the Walk button under it stand for the same dungeon.
@@ -199,6 +211,12 @@ TArray<FString> UCataclysmCityScreenLayout::DungeonLinesFor(
 	const UCataclysmEmpireRun* Run, int32 CityId)
 {
 	TArray<FString> Lines;
+
+	const FCataclysmCity* City = CityIn(Run, CityId);
+	if (City == nullptr)
+	{
+		return Lines;
+	}
 
 	// THE ORDER IS `DungeonIdsFor`'s, soonest to resolve first, and it is that
 	// list rather than a second sort so that the Walk button under each line
@@ -245,6 +263,9 @@ TArray<FString> UCataclysmCityScreenLayout::DungeonLinesFor(
 		// and city upgrades. The days until it bites do not change with the walk.
 		const FString Walk = UCataclysmEmpireMapLayout::WalkPartFor(Run, DungeonId);
 
+		// AND, LAST ON THE LINE, WHAT CLEARING IT TAKES OFF THE CITY'S VOID STACKS, when it takes any.
+		const FString Removes = CityScreenStacksAClearRemoves(*City, *Dungeon);
+
 		// A HOLLOW SAYS WHETHER IT IS STILL SHRINKING AND TO WHAT, since
 		// 2026-10-22. It loses a floor a day down to half its natural depth,
 		// and a player choosing which dungeon to walk wants to know how deep
@@ -259,9 +280,9 @@ TArray<FString> UCataclysmCityScreenLayout::DungeonLinesFor(
 								  Dungeon->Floors - LeftToLose)
 				: FString(TEXT("no longer shrinking"));
 
-			Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %s, %.0f days until it bites"),
+			Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %s, %.0f days until it bites%s"),
 									  *Marked, Dungeon->Floors, *Shrinking, *Walk,
-									  Run->Clock->DaysUntilResolveFor(DungeonId)));
+									  Run->Clock->DaysUntilResolveFor(DungeonId), *Removes));
 			continue;
 		}
 
@@ -283,9 +304,9 @@ TArray<FString> UCataclysmCityScreenLayout::DungeonLinesFor(
 			continue;
 		}
 
-		Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %.0f days until it bites"),
+		Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %.0f days until it bites%s"),
 								  *Marked, Dungeon->Floors, *Walk,
-								  Run->Clock->DaysUntilResolveFor(DungeonId)));
+								  Run->Clock->DaysUntilResolveFor(DungeonId), *Removes));
 	}
 
 	return Lines;

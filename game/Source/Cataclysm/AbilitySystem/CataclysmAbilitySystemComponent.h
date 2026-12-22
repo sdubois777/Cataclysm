@@ -32,6 +32,7 @@ struct FCataclysmEnchantmentEffectRow;
 class ACataclysmMinion;
 // CAT'S CRADLE'S SEEN WIRES, V5b2: pointers only.
 class ACataclysmDeviceWire;
+class UCataclysmDebuffSkill;
 
 /**
  * What `UCataclysmAbilitySystemComponent::ClearWhatDeathEnds` took away when a
@@ -5902,6 +5903,17 @@ public:
 
 
 	/**
+	 * Record that `Hex` is on this character as the effect `HexTag`, until that effect ends, and that burn ticks on it
+	 * splash: Hex of Cinders' skill enchantment (`UCataclysmDebuffSkill::DebuffBurnTicksSplashPercentStat`, 2026-12-21).
+	 * The later of two hexes is the one kept. How long it holds is read from the effect as it was laid, so what lengthened
+	 * or shortened the hex on this character does the same here.
+	 */
+	void NoteHexThatSplashesBurnTicks(UCataclysmDebuffSkill* Hex, const FGameplayTag& HexTag);
+
+	/** The hex above while it still holds: null once its time is up, its effect was taken off, or its skill has gone. */
+	UCataclysmDebuffSkill* HexThatSplashesBurnTicks() const;
+
+	/**
 	 * Mark the start and the end of paying a kill's Fervour (`UCataclysmFervour::GainOnOwnKill`). The Death trees' slice
 	 * C4b1 (2026-11-25). While one is open, a gain is a kill's payment. COUNTED
 	 * RATHER THAN A FLAG, so a payment made inside another leaves the outer one marked. A skill's own kill Fervour must
@@ -8270,6 +8282,11 @@ protected:
 	 * replicated, as `DungeonStatModifiers` is not.
 	 */
 	TMap<FName, TArray<FCataclysmStatModifier>> EmpireTreeStatModifiers;
+
+	/** See `NoteHexThatSplashesBurnTicks`. The skill, its effect's tag, and the world second the effect ends at. */
+	TWeakObjectPtr<UCataclysmDebuffSkill> BurnTickHex;
+	FGameplayTag BurnTickHexTag;
+	double BurnTickHexUntil = 0.0;
 
 	/** One line a running self buff lays on a stat by name. The War weapon skills' W6 (issue #2972). */
 	struct FSkillBuffStatLine

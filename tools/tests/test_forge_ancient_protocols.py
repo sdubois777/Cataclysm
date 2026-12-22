@@ -64,9 +64,13 @@ def test_the_two_nodes_are_built_in_slice_fifteen_with_their_sentences() -> None
 
 
 def test_every_comparison_with_the_threshold_reads_the_one_function() -> None:
-    crossing = flat(body(code(WEARING_CPP), "FCataclysmThresholdCrossing UCataclysmWearing::CrossingFor("))
+    # A CARRIED SLOT'S CROSSING IS THE ITEM'S IN IT, since issue #2981: gear picked up is measured before it is in a slot.
+    carried = flat(body(code(WEARING_CPP), "FCataclysmThresholdCrossing UCataclysmWearing::CrossingFor("))
+    assert carried == ("{ return CrossingOf(Equipment, Inventory ? Inventory->ItemAt(CarriedSlot) : nullptr, "
+                       "DifficultyTier, Into); }")
+    crossing = flat(body(code(WEARING_CPP), "FCataclysmThresholdCrossing UCataclysmWearing::CrossingOf("))
     assert "Crossing.Now = CountedWornResidue(Equipment, Equipment->WornResidue());" in crossing
-    assert "Crossing.After = CountedWornResidue(Equipment, Equipment->WornResidueIfEquipped(*Carried, Into));" in crossing
+    assert "Crossing.After = CountedWornResidue(Equipment, Equipment->WornResidueIfEquipped(*Item, Into));" in crossing
     sequence = flat(body(code(CRAFT_CPP), "ECataclysmForgeResult UCataclysmForgeCraft::DoItemCraft("))
     assert "const float Now = UCataclysmWearing::CountedWornResidue(WorldContext, Equipment->WornResidue());" in sequence
     assert ("const float After = UCataclysmWearing::CountedWornResidue(WorldContext, Equipment->WornResidue() + Added);"

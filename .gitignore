@@ -21,6 +21,8 @@ Binaries/
 DerivedDataCache/
 Intermediate/
 Saved/
+# One for each editor of a whole test run (tools/unreal_parallel.py)
+Saved_Tests*/
 Build/
 
 # The packaged game tools/package_game.py writes into the main checkout, and

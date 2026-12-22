@@ -217,6 +217,10 @@ def value_of(slot: str, shape: str, damage_percent: float | None, params: dict[s
         hits = 1.0 + math.floor(duration / interval + 1.0e-3)
     elif duration > 0.0 and interval > 0.0:
         hits = duration / interval
+    elif number(params, "StrikesAgainAfter") > 0.0:
+        # THE SAME BLOW AGAIN, once: the Void Warhammer's Fault, 2026-12-21. The key is refused beside a Duration or an
+        # Interval, so no row reaches both this and the counts above.
+        hits = 2.0
     else:
         hits = 1.0
 
