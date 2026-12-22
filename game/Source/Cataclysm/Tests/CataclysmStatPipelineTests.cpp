@@ -1104,8 +1104,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPipelineWholeStepTest,
 
 /**
  * Issue #2905. "1% for every 2% of your maximum health you owe" at a fifth owed is 10 steps, and paid 9 when the fifth was
- * worked out as the float just under 20. Each of three readings is given that float: 10 steps. CONTROL: a hundredth of a
- * per cent under is still 9, so the count is rounded down as before.
+ * worked out as the float just under 20. Each of three readings is given that float: 10 steps. CONTROLS: a hundredth of a
+ * per cent under is still 9, so the count is rounded down as before; and one short of a step of 100,000 is no step.
  */
 bool FCataclysmPipelineWholeStepTest::RunTest(const FString& Parameters)
 {
@@ -1137,6 +1137,11 @@ bool FCataclysmPipelineWholeStepTest::RunTest(const FString& Parameters)
 		FPipeline::Evaluate(100.0f, Owed, NoTags, Owing(19.99f)).Final, 109.0f, 0.01f);
 	TestEqual(TEXT("control: 19.99 held is nine"),
 		FPipeline::Evaluate(100.0f, Held, NoTags, HoldingResource(19.99f)).Final, 109.0f, 0.01f);
+	const TArray<FCataclysmStatModifier> AHundredThousand = {IncreasedPerResourceHeld(1.0f, 100000.0f)};
+	TestEqual(TEXT("control: 99,999 at a step of 100,000 is none"),
+		FPipeline::Evaluate(100.0f, AHundredThousand, NoTags, HoldingResource(99999.0f)).Final, 100.0f, 0.01f);
+	TestEqual(TEXT("and 100,000 is one"),
+		FPipeline::Evaluate(100.0f, AHundredThousand, NoTags, HoldingResource(100000.0f)).Final, 101.0f, 0.01f);
 	return true;
 }
 
