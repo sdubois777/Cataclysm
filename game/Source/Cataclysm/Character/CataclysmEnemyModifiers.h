@@ -8,6 +8,7 @@
 
 class UDataTable;
 struct FCataclysmEnemyModifierRow;
+struct FGameplayTag;
 class UAbilitySystemComponent;
 class ACataclysmBonePyreCharacter;
 class ACataclysmEnemyCharacter;
