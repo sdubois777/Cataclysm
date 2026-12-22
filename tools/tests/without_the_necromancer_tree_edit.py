@@ -42,6 +42,11 @@ def replaced(node: str, option: int, row) -> bool:
     return _fields(row) not in {_fields(mine) for mine in rows_now(node, option)}
 
 
+def sentence_now(sentence: str) -> str:
+    """`sentence`, as an earlier script wrote it, as the repository holds it: the edit's own text where it rewrote it."""
+    return next((after for before, after in sentences.WORDS if before == sentence), sentence)
+
+
 def sentence_before(sentence: str) -> str:
     """`sentence`, as the repository holds it, before the edit: the edit's own old text where it rewrote it, else itself."""
     return next((before for before, after in sentences.WORDS if after == sentence), sentence)

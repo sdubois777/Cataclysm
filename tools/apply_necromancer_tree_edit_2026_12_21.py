@@ -200,12 +200,16 @@ def apply(folder: pathlib.Path = DOCS, check_only: bool = False) -> bool:
     return True
 
 
-def take_out(workbook: pathlib.Path, folder: pathlib.Path) -> None:
-    """Put the tree file in `folder`, and the workbook's rows and tag if it holds them, back as before the edit."""
+def take_out_the_sentences(folder: pathlib.Path) -> None:
+    """Put the tree file in `folder` back as before the edit."""
     path = folder / TREE
     text = path.read_bytes().decode("utf-8")
     path.write_bytes(_swap(text, SENTENCES, backwards=True, where=str(path)).encode("utf-8"))
 
+
+def take_out(workbook: pathlib.Path, folder: pathlib.Path) -> None:
+    """Put the tree file in `folder`, and the workbook's rows and tag if it holds them, back as before the edit."""
+    take_out_the_sentences(folder)
     backwards = tuple(base.Node(node.key, node.label, node.before[0], node.option, before=(node.rows,))
                       for node in rows.NODES)
     book = openpyxl.load_workbook(workbook)

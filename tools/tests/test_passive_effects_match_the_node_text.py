@@ -920,7 +920,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: 1245 SINCE THE SINGULARITY'S TREE, STAGE 1 (2026-12-21, `tools/reapply_singularity_tree_workbook.py`): 76 rows on its
 #: 48 nodes that work, and nine on four nodes of other classes whose sentence speaks of Fervour decay in general and now
 #: reaches all four kinds of it: Battle Cry and Reaper's Due three each, Siege of One two and No Ground Given one.
-AUTHORED_ROWS = 1245
+#: 1249 SINCE THE OWNER'S NECROMANCER TREE EDIT (2026-12-21, `tools/reapply_necromancer_tree_edit_workbook.py`): Many Made
+#: One and Festering gain two each, the starting node Fervour and Gathering Dark one each, and Strength in Numbers goes
+#: from three to one; every other node rewritten keeps its count.
+AUTHORED_ROWS = 1249
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -3018,6 +3021,8 @@ SCALES_STATED_AS_A_SHARE = {
     # ONE NODE'S, by (node, scale): Warm Core's "You regenerate 0.25% of your maximum health each second" (2026-12-21), where
     # the other rows on this scale say "for every 1,000 Maximum HP".
     ("Singularity_basic_d_a2", "max_health"): "of your maximum health",
+    # AND BONE KNIT'S, the same words (the owner's Necromancer tree edit, the same day).
+    ("Necromancer_basic_gr_b2", "max_health"): "of your maximum health",
 }
 
 
@@ -3651,6 +3656,11 @@ VALUE_FORMS = {
     "fervour_on_enemy_death_nearby": ("{value:g} Fervour whenever",
                                       "{value:g} Fervour per point whenever",
                                       "{value:g} each time an enemy dies"),
+    # THE NECROMANCER'S, for an enemy that dies farther away than that and to one of the character's minions (2026-12-21).
+    "fervour_on_far_enemy_death_to_a_minion": ("{value:g} each time an enemy dies within 10 metres of you or to one of "
+                                               "your minions",),
+    # AND GATHERING DARK'S, for the minions a Heavy skill may start from (2026-12-21).
+    "skill_starts_from_a_minion_within_metres": ("a minion of yours within {value:g} metres",),
 
     # THE RITUALIST'S TWO KEYSTONES THAT ADJUST A FIGURE A SKILL ROW STATES.
     # Issue #1718. Until the owner reworded both on 2026-09-16, each sentence
@@ -3860,13 +3870,22 @@ VALUE_IN_WORDS = {
     # THE NECROMANCER'S REMAINS, the Death finish's slice D (2026-11-26): six flags at 1, each a clause that switches a
     # mechanism on. Bone Fuse's "Dead creatures leave remains"; Mantle of Bone's "Your weapon skills that land on remains
     # detonate them"; Plague Pit's "pass every ailment"; the Abomination's "their remains combine into an Abomination";
-    # and the Bone Colossus's two, the giant and the remains it is fed (which Bone Fuse says the vow makes appear).
+    # and the Bone Colossus's two, the giant and the remains it is fed. AND FESTERING'S, which detonates remains by itself
+    # since the owner's tree edit of 2026-12-21.
     ("Necromancer_basic_os_stem0", "remains_left"): ("dead creatures leave remains", 1.0),
     ("Necromancer_basic_os_a0", "weapon_skills_detonate_remains"): ("land on remains detonate them", 1.0),
     ("Necromancer_keystone_os_kC", "detonated_remains_pass_ailments"): ("pass every ailment", 1.0),
     ("Necromancer_capstone_200", "abomination_rises"): ("combine into an abomination", 1.0),
     ("Necromancer_capstone_25", "bone_colossus"): ("one giant", 1.0),
-    ("Necromancer_capstone_25", "remains_left"): ("feed remains to over a floor", 1.0),
+    ("Necromancer_capstone_25", "remains_left"): ("dead creatures leave remains", 1.0),
+    ("Necromancer_basic_os_c0", "weapon_skills_detonate_remains"):
+        ("your weapon skills that land on remains detonate them", 1.0),
+    # AND THREE MORE OF THAT EDIT: Grave Robber's and Bound Bones' switches, and Bone Knit's share of maximum health, whose
+    # row pays 0.01 for every 4 of it.
+    ("Necromancer_keystone_os_kB", "minion_on_remains_takes_rarity"):
+        ("have that rarity's size and extra health and damage", 1.0),
+    ("Necromancer_capstone_100", "minion_hits_divided_among_minions"): ("is divided among all your minions", 1.0),
+    ("Necromancer_basic_gr_b2", "health_regen"): ("0.25% of your maximum health each second per point", 0.01),
     # THE SECOND AND FOURTH SOUL COLLECTOR VOWS' CLAUSES, the Death trees' slice
     # C3d (2026-11-25): "fire one extra projectile" is 1, and "your skill
     # cooldowns recover twice as fast" is 100 on the rate.
@@ -4321,11 +4340,14 @@ VALUE_IN_WORDS = {
     # your maximum health", which is 25 per cent of it. The same edit.
     ("Ravager_keystone_a_kA", "single_hit_cap_percent_of_maximum_health"):
         ("more than a quarter of your maximum health", 25.0),
-    # RINGED IN BONE'S CROWD CONTROL under five or more minions within 6
-    # metres (the Death trees' slice C6d1, 2026-11-25). Its slow is the flag
-    # `immune_to_slow`, read by `UCataclysmSkillTemplate::IsImmuneTo`.
-    ("Necromancer_keystone_gr_kC", "crowd_control_resistance"):
-        ("cannot be stunned", 100.0),
+    # RINGED IN BONE'S, in the same words, under five or more minions within 6
+    # metres. Its slow is the flag `immune_to_slow`, read by
+    # `UCataclysmSkillTemplate::IsImmuneTo`. The owner's Necromancer tree edit
+    # of 2026-12-21; until then it was 100 Crowd Control Resistance.
+    ("Necromancer_keystone_gr_kC", "immune_to_crowd_control"):
+        ("no crowd control can be applied to you", 1.0),
+    ("Necromancer_keystone_gr_kC", "immune_to_slow"):
+        ("nothing lowers your movement speed except using a skill", 1.0),
 
     # AND THE FIRST ONSLAUGHT'S SECOND OPTION, NEVER LETS GO. Issue #1515.
     # "Enemies you hit are Crippled for 4 seconds, and your attacks deal 20%
@@ -4405,20 +4427,13 @@ VALUE_IN_WORDS = {
     ("Necromancer_keystone_spine_001", "minion_death_rises_as_husk"): ("it rises where it fell as a husk", 1.0),
     ("Necromancer_keystone_spine_003", "permanent_minion_kill_rises_as_husk_chance"):
         ("every enemy your permanent minions kill rises", 100.0),
-    ("Necromancer_capstone_50", "movement_swaps_with_minion"): ("can swap places with any of your minions", 1.0),
+    ("Necromancer_capstone_50", "movement_swaps_with_minion"): ("you swap places with it", 1.0),
     ("Necromancer_capstone_100", "damage_taken_split_with_minions"):
         ("split evenly between you and your minions", 1.0),
     ("Necromancer_keystone_lg_kA", "lone_revenant_held"): ("400% more health and damage", 1.0),
-    # AND THE RESTLESS DEAD'S "have a chance", WHICH STATES NO FIGURE: 20, a
-    # judgement of the same slice, recorded in its DECISIONS entry and its re-apply
-    # script (`RESTLESS_DEAD_CHANCE`). This entry holds the clause and the figure
-    # together so a change to either is seen.
-    ("Necromancer_capstone_25", "kill_rises_as_skeleton_chance"): ("have a chance to rise on their own", 20.0),
     # AND DEATHMARK'S "each critical strike on it gives 5 Fervour", worded
     # differently from the forms `fervour_per_critical_strike` takes.
     ("Shadow_keystone_b_kB", "fervour_per_critical_strike"): ("each critical strike on it gives 5 fervour", 5.0),
-    ("Necromancer_keystone_gr_kC", "immune_to_slow"):
-        ("slowed", 1.0),
     # THE NECROMANCER'S DETONATIONS, the finishing of the Death Cataclysm, slice C (2026-11-26). Lit Fuse's and Made
     # Room's flags and Living Bombs' are each a switch of one; Last Breath's "twice what it reserved" is 2.
     ("Necromancer_basic_ch_stem0", "weapon_skills_detonate_own_minions"): ("minions detonate it", 1.0),

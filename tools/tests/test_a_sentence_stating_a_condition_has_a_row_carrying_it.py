@@ -81,6 +81,10 @@ EXPRESSED_ANOTHER_WAY = {
         "Interpose's 'one of your minions within 3 metres of you' is the reach the game searches for the minion that "
         "takes the hit (UCataclysmAbilitySystemComponent::InterposeReachCm), not a condition on a stat (the Death "
         "trees' slice C6e)",
+    ("Necromancer_capstone_25", "3", "minion_within_metres_of_you"):
+        "Strength in Numbers' 'each of your minions within 10 metres of it' is the reach round the enemy struck that the "
+        "game searches for the minions that strike it (UCataclysmNecromancerArmy::StrikesWithYouReachCm), not a "
+        "condition on a stat (the owner's Necromancer tree edit, 2026-12-21)",
     ("Necromancer_capstone_200", "2", "health_above"):
         "Eternal Army's 'while you are above 50% health' is the commander's health share its stat "
         "minion_cannot_die_above_health_percent 50 compares, read where a follower's health reaches nought "

@@ -321,6 +321,10 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # 119 SINCE THE SINGULARITY'S TREE (the same day): 14 of its strings hold the word. Five are magnitudes: the keystones
 # Collapsing Star, Heavy Centre and Dense Matter, and the options Binary and Fixed Star. The other nine are ordinary
 # English, such as "three or more enemies" and "more than 6 metres from you".
+# 119 STILL AFTER THE OWNER'S NECROMANCER TREE EDIT (the same day): of six rewritten strings three keep the word in
+# "five or more of your minions"; Grave Pact, Bone Armour and Strength in Numbers lose a magnitude each, and Bone
+# Armour ("A hit of more than 10%"), Strength in Numbers ("never set off more of them") and the Bone Colossus vow ("a
+# rarer creature's more") hold it as ordinary English.
 STRINGS_CONTAINING_THE_WORD = 119
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
@@ -330,7 +334,9 @@ STRINGS_CONTAINING_THE_WORD = 119
 # 51 SINCE THE OWNER'S RAVAGER TREE EDIT (2026-12-21): Wade In's and In Among Them's, as that line says, and Unbreaking's
 # "15% less damage", whose new sentence still says "three or more enemies".
 # 56 SINCE THE SINGULARITY'S TREE (the same day): its five, as STRINGS_CONTAINING_THE_WORD says.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 56
+# 53 SINCE THE OWNER'S NECROMANCER TREE EDIT (the same day): Grave Pact's "30% less damage", Bone Armour's "1% less
+# damage taken" and Strength in Numbers' "1% more damage and 1% less damage taken" are gone.
+STRINGS_USING_IT_AS_A_MAGNITUDE = 53
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.
@@ -419,7 +425,9 @@ BOTH_MAGNITUDE_WORDS = re.compile(
 # 27 SINCE THE SINGULARITY'S TREE (2026-12-21): two of its choices, by the sentences the owner approved. The Second
 # Collapse, for Binary's two strikes of "35% less damage" each, and The Third Collapse, for Fixed Star's "30% more
 # damage from you".
-NODES_RELYING_ON_THE_WIDENED_RULE = 27
+# 26 SINCE THE OWNER'S NECROMANCER TREE EDIT (the same day): the First Rite's Strength in Numbers no longer says "1% more
+# damage and 1% less damage taken"; no other option of that node uses the wording.
+NODES_RELYING_ON_THE_WIDENED_RULE = 26
 
 
 def tree_path(tree_name: str) -> pathlib.Path:

@@ -23,6 +23,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import reapply_death_remains_workbook as rows  # noqa: E402
 import without_the_every_point_pays_batch  # noqa: E402
+import without_the_necromancer_tree_edit  # noqa: E402
 
 # THE WORKBOOK WITH THE "EVERY POINT PAYS" BATCH (2026-12-20) TAKEN OUT, which rewrote rows this script wrote;
 # `without_the_every_point_pays_batch.py` says why.
@@ -50,7 +51,10 @@ def _sentence(node: str, option: int = 0) -> str:
         return without_the_every_point_pays_batch.sentence_before(node)
     with open(NODES_CSV, encoding="utf-8", newline="") as handle:
         (row,) = [row for row in csv.DictReader(handle) if row["Name"] == node]
-    return row["Description"] if option == 0 else row[f"Option{option}Description"]
+    # AND THE WORDS BEFORE THE OWNER'S TREE EDIT OF 2026-12-21, which rewrote Grave Robber's, Many Made One's, Festering's
+    # and the Bone Colossus vow's; `without_the_necromancer_tree_edit.py` says why.
+    return without_the_necromancer_tree_edit.sentence_before(
+        row["Description"] if option == 0 else row[f"Option{option}Description"])
 
 
 def test_every_ossuary_node_has_rows_and_so_do_many_made_one_and_the_two_vows():
@@ -146,6 +150,9 @@ def test_the_generated_csv_holds_the_rows():
             held = 1
             if node in without_the_every_point_pays_batch.REPLACED:
                 held = int(without_the_every_point_pays_batch.batch_still_writes(node, row))
+            # NOR IS GRAVE ROBBER'S FERVOUR, which the owner's tree edit of 2026-12-21 replaced.
+            if without_the_necromancer_tree_edit.replaced(node, row.option or 0, row):
+                held = 0
             assert written.count(key) == held, key
 
 
