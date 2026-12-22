@@ -9,6 +9,7 @@
 #include "Empire/CataclysmEmpireRun.h"
 #include "Interface/CataclysmChoiceButton.h"
 #include "Interface/CataclysmCityScreenLayout.h"
+#include "Interface/CataclysmEmpireStatusBar.h"
 #include "Interface/CataclysmWalkFromTheScreen.h"
 #include "Player/CataclysmCapitalGameMode.h"
 #include "Player/CataclysmGameInstance.h"
@@ -622,9 +623,11 @@ void UCataclysmEmpireMapWidget::WriteStatus()
 		}
 
 		SurgeLabel->SetText(FText::FromString(FString::Printf(
-			TEXT("%s   Next surge in %.0f days, bringing %d.%s%s%s%s"),
+			TEXT("%s   Next surge in %d days, bringing %d.%s%s%s%s"),
 			*Threat,
-			Run->Surges->DaysUntilNextSurge(Run->Day()),
+			// THE STATUS BAR'S WHOLE FIGURE, rounded up to the day the surge lands on, since 2026-12-21. This printed the
+			// fraction rounded to the nearest, and could show a day fewer than the status bar did.
+			UCataclysmEmpireStatusBar::DaysToNextSurgeIn(Run),
 			Run->Surges->DungeonsInNextSurge(),
 			LastHit.IsEmpty() ? TEXT("") : TEXT("   "),
 			*LastHit,

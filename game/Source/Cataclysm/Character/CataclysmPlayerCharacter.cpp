@@ -6052,8 +6052,9 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmEnterDungeon(
 			// "NO CITY" IS THE CATACLYSM BOSS DUNGEON'S, which stands on none since
 			// 2026-11-02 (issue #1324 slice 6b). It said "nowhere" until then.
 			// THE DAYS ARE THE WALK'S AS THE RUN CHARGES THEM, with any city upgrade and the empire upgrade tree, since
-			// issue #2741 slice 4; it printed the floors as the days until then.
-			Ar.Logf(TEXT("Walking dungeon %d on %s: %d floors, so %.1f days if you "
+			// issue #2741 slice 4; it printed the floors as the days until then. WHOLE DAYS since 2026-12-21, the walk's
+			// own figure; it printed a tenth until then.
+			Ar.Logf(TEXT("Walking dungeon %d on %s: %d floors, so %.0f days if you "
 						 "clear it. Day %d."),
 					DungeonId,
 					City ? *City->Name : TEXT("no city"),

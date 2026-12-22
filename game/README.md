@@ -444,11 +444,12 @@ by `git add` with no error and no warning. Guarded by
   dungeon was rolled with, and `UpgradeFloors` holds what the upgrades moved.
   The upgrade that lowers the days a dungeon takes
   to walk moves **only** that: `FCataclysmDungeon::WalkDays` is separate from
-  `Floors`, so a fifty floor dungeon can be made to cost two days while staying
-  fifty floors deep, worth what that is worth, and biting on the same schedule.
-  `UCataclysmDayClock::PartialDay` holds time spent that has not yet added up to
-  a whole day, and `UCataclysmEmpireRun::SpendFloorTime` spends whole days
-  through the ordinary day loop as they accumulate.
+  `Floors`, so a fifty floor dungeon can be made to cost twenty-five days while
+  staying fifty floors deep, worth what that is worth, and biting on the same
+  schedule. A walk is a whole number of days, rounded to the nearest, and
+  `UCataclysmEmpireRun::WalkDaysForFloor` charges each floor whole days that add
+  up to it; `UCataclysmEmpireRun::SpendFloorTime` spends them through the
+  ordinary day loop.
 
   The other ten are refused at purchase rather than sold, because each waits on a
   system that does not exist — a dungeon sub-type roll, a walk that reads a

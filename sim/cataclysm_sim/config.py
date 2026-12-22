@@ -299,8 +299,8 @@ class TuningConfig:
     #
     # IT IS NOT AN INVARIANT OF THE GAME. In the game, city upgrades and the
     # empire tree lower the days a dungeon takes to walk WHILE ITS FLOOR COUNT
-    # STAYS WHERE IT IS, so an invested player runs a fifty floor dungeon in a
-    # couple of days and it is still fifty floors deep and still worth that.
+    # STAYS WHERE IT IS, so an invested player runs a fifty floor dungeon in
+    # 25 days and it is still fifty floors deep and still worth that.
     # Depth and reward are the same axis; depth and time are not, once a player
     # has invested. docs/DECISIONS.md carries the 2026-09-05 correction, and an
     # earlier version of this comment stated the stronger rule as law.

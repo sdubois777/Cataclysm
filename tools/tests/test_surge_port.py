@@ -1477,7 +1477,10 @@ class TestWhatAQuestDungeonIs:
         body = source.split("UCataclysmSurgeScheduler::MakeDungeon(", 1)[1]
         body = body.split("return Dungeon;", 1)[0]
 
-        assert "Dungeon.ResolveDays = Base * Jitter;" in body, (
+        # IN WHOLE DAYS SINCE THE OWNER'S RULE OF 2026-12-21: the jittered timer
+        # is rounded to the nearest day where it is rolled. The model keeps the
+        # fraction.
+        assert "Dungeon.ResolveDays = UCataclysmDayClock::WholeDays(Base * Jitter);" in body, (
             "MakeDungeon no longer gives a dungeon the timer its depth gives, "
             "jittered")
 

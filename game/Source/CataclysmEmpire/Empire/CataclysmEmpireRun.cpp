@@ -1359,7 +1359,7 @@ void UCataclysmEmpireRun::ShrinkHollows(int32 Today)
 
 		// THE WALK COMES DOWN BY WHAT THOSE FLOORS COST, AND NEVER BELOW A DAY.
 		// NOUGHT MEANS NOBODY SET IT, and then the walk already follows the
-		// floors -- see `FCataclysmDungeon::WalkDaysPerFloor` -- so it is left
+		// floors -- see `EffectiveWalkDaysFor` -- so it is left
 		// at nought rather than turned into a figure nobody chose.
 		if (Dungeon.WalkDays > 0.0f)
 		{
@@ -2960,10 +2960,12 @@ void UCataclysmEmpireRun::RunTreasuryGuard(int32 Today)
 float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const
 {
 	// THE STORED FIGURE: the depth less any city upgrade, never below one day; or, where nothing stored one -- a Fallen
-	// City, a dungeon built by hand -- one day a floor, which is what `WalkDaysPerFloor` charges then.
-	const float Stored = Dungeon.WalkDays > 0.0f
+	// City, a dungeon built by hand -- one day a floor.
+	// WHOLE DAYS, the owner's rule of 2026-12-21 (`UCataclysmDayClock::WholeDays`): the stored figure is whole when the
+	// run makes it, and this holds a hand-built or restored one to the same rule.
+	const float Stored = UCataclysmDayClock::WholeDays(Dungeon.WalkDays > 0.0f
 		? Dungeon.WalkDays
-		: static_cast<float>(FMath::Max(1, Dungeon.Floors)) * UCataclysmDayClock::DaysPerFloor;
+		: static_cast<float>(FMath::Max(1, Dungeon.Floors)) * UCataclysmDayClock::DaysPerFloor);
 
 	// A COW LEVEL, WHOSE "Time to complete is doubled and cannot be reduced": the stored figure, exactly.
 	if (Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
@@ -3020,15 +3022,24 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 
 	// THEN THE SHARE LEFT, THEN THE MINIMUM (W1). Tactical Entry halved the walk here until 2026-12-17; it halves the
 	// dungeon's floors where the dungeon is made since, so the walk and the minimum both start from the halved depth.
+	// ROUNDED TO THE NEAREST WHOLE DAY BEFORE THE MINIMUM, the owner, 2026-12-21: the share left is what makes a
+	// fraction, and "you can't have .x of a day". The minimum is whole already, at least one day.
 	const float Days = (Stored - Flat) * TreeBonuses.WalkTimeFactor;
-	return FMath::Max(Minimum, Days);
+	return FMath::Max(Minimum, UCataclysmDayClock::WholeDays(Days));
 }
 
-float UCataclysmEmpireRun::WalkDaysPerFloorFor(const FCataclysmDungeon& Dungeon) const
+int32 UCataclysmEmpireRun::WalkDaysForFloor(const FCataclysmDungeon& Dungeon, int32 Floor) const
 {
 	// OVER THE FLOORS WALKED, not the depth: a per-Cataclysm boss dungeon is 125 floors deep and walks one arena, so its
 	// one day is charged on that arena (per-Cataclysm bosses, 2026-12-09).
-	return EffectiveWalkDaysFor(Dungeon) / static_cast<float>(FMath::Max(1, Dungeon.FloorsWalked()));
+	const int64 Walked = FMath::Max(1, Dungeon.FloorsWalked());
+	const int64 Whole = FMath::RoundToInt64(static_cast<double>(EffectiveWalkDaysFor(Dungeon)));
+	const int64 Reached = FMath::Clamp<int64>(Floor, 1, Walked);
+
+	// THE WHOLE DAYS DUE BY THE END OF THIS FLOOR, LESS THOSE DUE BY THE END OF THE ONE BEFORE, in integers, so the
+	// floors of a whole walk add up to its figure exactly. A float rate did not: 0.7 added ten times is not 7.0 in
+	// float, and the clock spent 6 days and carried the rest into the next walk. The owner, 2026-12-21.
+	return static_cast<int32>(Reached * Whole / Walked - (Reached - 1) * Whole / Walked);
 }
 
 float UCataclysmEmpireRun::ScheduledDefenceLossOn(int32 CityId, int32 Days) const
@@ -3709,22 +3720,34 @@ void UCataclysmEmpireRun::CompleteCityUpgrade(int32 CityId, FCataclysmCityUpgrad
 	}
 }
 
+void UCataclysmEmpireRun::SortSoonestFirst(TArray<int32>& DungeonIds) const
+{
+	if (Clock == nullptr)
+	{
+		return;
+	}
+
+	// THE IDENTIFIER DECIDES A TIE, and it is the order of arrival because
+	// `NextDungeonId` only counts up. `TArray::Sort` alone puts three tied
+	// dungeons in the order second, third, first.
+	DungeonIds.Sort(
+		[this](const int32 Left, const int32 Right)
+		{
+			const float LeftDays = Clock->DaysUntilResolveFor(Left);
+			const float RightDays = Clock->DaysUntilResolveFor(Right);
+			return LeftDays != RightDays ? LeftDays < RightDays : Left < Right;
+		});
+}
+
 void UCataclysmEmpireRun::RemoveShareOfDungeonsOn(int32 CityId, float Share)
 {
-	const TArray<int32> Standing = DungeonsOn(CityId);
-
 	// SOONEST TO RESOLVE FIRST, so a one-time upgrade a player spent a slot
 	// on clears the threat that was about to land rather than an arbitrary
 	// one. The sheet says only "Remove 25% of dungeons on this city" and
 	// names no order, so this is a judgement; `docs/DECISIONS.md` records
 	// it.
-	TArray<int32> ByUrgency = Standing;
-	ByUrgency.Sort(
-		[this](const int32 Left, const int32 Right)
-		{
-			return Clock->DaysUntilResolveFor(Left)
-				   < Clock->DaysUntilResolveFor(Right);
-		});
+	TArray<int32> ByUrgency = DungeonsOn(CityId);
+	SortSoonestFirst(ByUrgency);
 
 	// ROUNDED RATHER THAN FLOORED. A quarter of two dungeons removes one; a
 	// quarter of one removes none, which is the honest answer for a
@@ -3781,11 +3804,7 @@ void UCataclysmEmpireRun::CleanseEveryCity()
 
 		// SOONEST TO RESOLVE FIRST AND ROUNDED, as `RemoveDungeons` takes them (ruling 3): half of three removes two,
 		// half of one removes one.
-		Counted.Sort(
-			[this](const int32 Left, const int32 Right)
-			{
-				return Clock->DaysUntilResolveFor(Left) < Clock->DaysUntilResolveFor(Right);
-			});
+		SortSoonestFirst(Counted);
 		const int32 ToRemove = FMath::Clamp(
 			FMath::RoundToInt(Counted.Num() * UCataclysmCityUpgradeRules::CleanseDungeonShare), 0, Counted.Num());
 		for (int32 Index = 0; Index < ToRemove; ++Index)
@@ -4028,7 +4047,8 @@ FString UCataclysmEmpireRun::Describe() const
 				: FString(TEXT("on no city"));
 			const FString Timer = Dungeon.CityId == INDEX_NONE
 				? FString(TEXT("it never resolves"))
-				: FString::Printf(TEXT("%.1f days until it resolves"),
+				// WHOLE DAYS, the owner's rule of 2026-12-21; it printed a tenth until then.
+				: FString::Printf(TEXT("%.0f days until it resolves"),
 								  Clock->DaysUntilResolveFor(Dungeon.DungeonId));
 
 			Lines.Add(FString::Printf(
