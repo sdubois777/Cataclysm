@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "CataclysmEating.generated.h"
 
@@ -17,6 +18,15 @@ struct FCataclysmEatAsked
 	bool IsAsked() const { return By.IsValid() && BelowPercent > 0.0f; }
 };
 
+/** An enemy eaten that the event `enemy_eaten` has not been raised for yet, and the skill whose hit ate it. */
+struct FCataclysmEatenWaiting
+{
+	TWeakObjectPtr<const AActor> Enemy;
+
+	/** That skill's tags, for Eager Hands' "your other skills"; none for a hit that names no skill. */
+	TOptional<FGameplayTagContainer> SkillTags;
+};
+
 /** What The Maw's rules remember. One on each ability system: the first half on whoever eats, the second on the enemy. */
 struct FCataclysmEatingState
 {
@@ -24,8 +34,8 @@ struct FCataclysmEatingState
 	float LastEatenAtSeconds = -1.0f;
 	float LastEliteEatenAtSeconds = -1.0f;
 
-	/** The enemies eaten that the event `enemy_eaten` has not been raised for yet, in the order eaten. */
-	TArray<TWeakObjectPtr<const AActor>> Waiting;
+	/** In the order eaten. */
+	TArray<FCataclysmEatenWaiting> Waiting;
 
 	/** While they are being worked off, so that only the outermost call does. */
 	bool bDraining = false;
@@ -70,9 +80,6 @@ public:
 	/** From how far away, in metres: the starting node's 3 and Stretched Neck's tenths. */
 	static const TCHAR* ReachMetresStat;
 
-	/** Fervour for each enemy eaten, asked with that enemy as the target, so its rarity picks the row. */
-	static const TCHAR* FervourPerEnemyEatenStat;
-
 	/** The event raised for each enemy eaten, naming it. */
 	static const TCHAR* EnemyEatenEvent;
 
@@ -112,9 +119,11 @@ public:
 
 	/**
 	 * This character has eaten `Enemy`: the two clocks, the Fervour and the event. The event comes at once unless the
-	 * character is acting on another, and then after that one, so no enemy eaten is passed over.
+	 * character is acting on another, and then after that one, so no enemy eaten is passed over. `SkillTags` are those of the
+	 * skill whose hit ate it, as the death notice names them, or null.
 	 */
-	static void NoteEaten(UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy);
+	static void NoteEaten(UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy,
+						  const FGameplayTagContainer* SkillTags = nullptr);
 
 	/** Seconds since this character last ate, and since it last ate an Elite or stronger enemy, or -1 for never. */
 	static float SecondsSinceEaten(const UCataclysmAbilitySystemComponent* Eater);

@@ -35,6 +35,7 @@ import apply_ravager_capstones_2026_12_22 as ravager_capstones  # noqa: E402
 import apply_ravager_tree_edit_2026_12_21 as ravager_tree_edit  # noqa: E402
 import apply_saboteur_tree_edit_2026_12_21 as saboteur_tree_edit  # noqa: E402
 import reapply_bulwark_tree_edit_workbook as edit  # noqa: E402
+import reapply_maw_tree_workbook as maw_tree  # noqa: E402
 import reapply_singularity_tree_workbook as singularity_tree  # noqa: E402
 
 #: Every (node, option) whose rows the edit rewrote; option 0 for a node with no options.
@@ -55,6 +56,7 @@ def workbook() -> pathlib.Path:
     shutil.copyfile(docs / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in docs.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
+    maw_tree.take_out(folder / "All_Things_Cataclysm.xlsx")
     ravager_capstones.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     saboteur_tree_edit.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     masochist_tree_edit.take_out(folder / "All_Things_Cataclysm.xlsx", folder)

@@ -11,7 +11,6 @@
 
 const TCHAR* UCataclysmEating::LimitPercentStat = TEXT("eating_limit_percent");
 const TCHAR* UCataclysmEating::ReachMetresStat = TEXT("eating_reach_metres");
-const TCHAR* UCataclysmEating::FervourPerEnemyEatenStat = TEXT("fervour_per_enemy_eaten");
 const TCHAR* UCataclysmEating::EnemyEatenEvent = TEXT("enemy_eaten");
 
 float UCataclysmEating::ReachMetres(const UCataclysmAbilitySystemComponent* Eater)
@@ -79,7 +78,8 @@ bool UCataclysmEating::IsBeingEatenBy(const UCataclysmAbilitySystemComponent* En
 	return Enemy && Killer && Enemy->Eating.EatenByIfItDies.Get() == Killer;
 }
 
-void UCataclysmEating::NoteEaten(UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy)
+void UCataclysmEating::NoteEaten(UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy,
+								 const FGameplayTagContainer* SkillTags)
 {
 	const UWorld* World = Eater ? Eater->GetWorld() : nullptr;
 	if (!World || !Enemy)
@@ -95,7 +95,12 @@ void UCataclysmEating::NoteEaten(UCataclysmAbilitySystemComponent* Eater, const 
 	}
 	UCataclysmFervour::GainOnEnemyEaten(Eater, Enemy);
 
-	State.Waiting.Add(Enemy);
+	FCataclysmEatenWaiting& Next = State.Waiting.AddDefaulted_GetRef();
+	Next.Enemy = Enemy;
+	if (SkillTags)
+	{
+		Next.SkillTags = *SkillTags;
+	}
 	Eater->DrainEnemiesEaten();
 }
 

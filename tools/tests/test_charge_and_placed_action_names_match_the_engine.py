@@ -984,14 +984,16 @@ def test_a_critical_strike_pays_fervour_and_a_followers_under_conduit_does_too()
 
 def test_reapers_edge_marks_an_executes_kill_for_its_payment_and_rows() -> None:
     """The Death trees' slice C4d1 (2026-11-25), as ruled (Q3). The struck
-    character is marked as being executed only around `ExecuteIfLeftBelow`'s
-    kill, not around a cull's; the death notice copies the mark; the kill
+    character is marked as being executed only around `ExecuteWithNoRow`'s
+    kill, which `ExecuteIfLeftBelow` makes, not around a cull's; the death notice copies the mark; the kill
     handler marks its payment and rows from the notice and clears the mark
     after; the conditions fill reads it; and the condition holds on it alone.
     Read from the code with comments taken out."""
     engine = code_without_comments(SOURCE)
     assert re.search(r"TGuardValue<bool> Executing\(bBeingExecuted, true\);\s*"
-                     r"bKilled = KillIfLeftBelow\(By, Asked\.BelowPercent\);", engine)
+                     r"return KillIfLeftBelow\(By, BelowPercent\);", engine)
+    # AND THE MAW'S EATING KILLS THROUGH THE SAME DOOR (2026-12-22), so it is marked as an execute's kill.
+    assert re.search(r"if \(!ExecuteWithNoRow\(By, Asked\.BelowPercent\)\)", engine)
     cull = engine[engine.index("bool UCataclysmAbilitySystemComponent::CullIfLeftBelow("):]
     assert "bBeingExecuted" not in cull[:cull.index("\n}\n")]
     assert "State.bKillWasAnExecute = bActingOnAKillByAnExecute;" in engine
@@ -1557,7 +1559,7 @@ def test_the_two_trap_actions_of_traps_layer_five_set_off_a_recorded_trap_whole_
     assert re.search(r'Event == FName\(TEXT\("afflicted_death"\)\)\)\s*\{\s*'
                      r"QueueAfflictedDeath\(Event, EventTags, EventAmount, EventTarget\);", engine)
     assert 'Event == FName(TEXT("trap_triggered")))' not in engine
-    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*DrainQueuedEnemiesMoved\(\);\s*"
+    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*DrainQueuedEnemiesMoved\(\);\s*DrainEnemiesEaten\(\);\s*"
                      r"DrainQueuedSkillTrapSetOffs\(\);\s*\};", engine)
     assert re.search(r"Trap->TriggerSkillTrap\(Trap->SkillTrapEnemyForAForcedTrigger\(\), "
                      r"Next\.bEvenForADeadPlayer\);", engine)
@@ -1589,7 +1591,7 @@ def test_a_gadgets_shot_at_a_traps_enemy_is_recorded_and_fired_at_depth_nought_a
     assert re.search(r"Action\.bGadgetFiresAtTrapEnemy = Effect->Action\.Equals\(\s*"
                      r"UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction,", item)
     engine = code_without_comments(SOURCE)
-    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*DrainQueuedEnemiesMoved\(\);\s*"
+    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*DrainQueuedEnemiesMoved\(\);\s*DrainEnemiesEaten\(\);\s*"
                      r"DrainQueuedSkillTrapSetOffs\(\);\s*\};", engine)
     assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedGadgetShotsAtTrapEnemies\(\);\s*DrainWaitingGadgetVolleys\(\);\s*\};\s*"
                      r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);", engine)

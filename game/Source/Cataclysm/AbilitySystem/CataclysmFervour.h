@@ -757,6 +757,12 @@ public:
 	static float GainOnAMoveFallingShort(UAbilitySystemComponent* AbilitySystem, float Stated);
 
 	/**
+	 * Fervour for each enemy eaten: `fervour_per_enemy_eaten`. The Maw's starting node, "It generates 4 Fervour, or 8 for an
+	 * Elite, 12 for a Legendary and 20 for a Herald" (2026-12-22), one row for each rung, and Worth the Trouble's 1 a point.
+	 */
+	static const TCHAR* PerEnemyEatenStat;
+
+	/**
 	 * Fervour a second that HUNGER takes: `fervour_hunger_decay_per_second`. The Maw's starting node, "While you have this,
 	 * hunger takes 2 Fervour per second in a dungeon. Hunger is a decay of Fervour" (2026-12-22), and Used to Hunger's 0.1
 	 * less a point. A FIFTH DECAY AND ITS OWN STAT, for the reason `KillDecayPerSecondStat` gives.

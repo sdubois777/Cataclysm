@@ -14750,6 +14750,10 @@ def stats_with_an_attribute() -> frozenset[str]:
 #: list and that probe table to be equal. A name added to one without the other
 #: fails.
 STATS_WITH_AN_ASKER = frozenset({
+    # THE MAW'S EATING LIMIT (2026-12-22), scaled by the Fervour held (Bigger Bites) and by its own stacks (Second
+    # Helping). Asked at every hit by `UCataclysmEating::LimitPercent` through `StatForSkill`;
+    # `ProbeScaledEatingLimitPercent` measures it.
+    "eating_limit_percent",
     # THE WAR TREES' SLICE E1 (2026-11-27): block chance scaled by the Fervour held (Resolve to Steel), the enemies in
     # reach (Living Fortress) and its own stacks (Unyielding Guard). Asked at the block step by
     # `UCataclysmDamageCalculation::Resolve` through `StatForSkill` with every reading; `ProbeScaledBlockChance`

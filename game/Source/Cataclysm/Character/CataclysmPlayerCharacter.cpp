@@ -1790,7 +1790,7 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			// kill's own, so an execute's mark reaches both.
 			if (Notice.bEatenByTheKiller)
 			{
-				UCataclysmEating::NoteEaten(Acting, Notice.Victim);
+				UCataclysmEating::NoteEaten(Acting, Notice.Victim, Notice.KillingSkillTags);
 			}
 			UCataclysmFervour::NoteOwnKill(Acting, Notice.Victim);
 			// AND GRIM WAKE'S MARK on the enemies near the body, the Death trees' slice C4c2 (2026-11-25).

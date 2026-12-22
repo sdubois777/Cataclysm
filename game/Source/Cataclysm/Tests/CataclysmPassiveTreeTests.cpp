@@ -3621,6 +3621,9 @@ namespace CataclysmPassiveConditionTest
 			// RULED 2026-10-23 (#2235), "WHILE THE ENEMY IS MOVING": the character struck is moving. It names a
 			// state, so it compares nothing.
 			|| Name == TEXT("target_is_moving")
+			// THE MAW'S "ENEMIES THAT CANNOT MOVE" (2026-12-22): the character struck is held, rooted, stunned or knocked down.
+			// It names a state, so it compares nothing.
+			|| Name == TEXT("target_cannot_move")
 			// THE DEMONIC TREE REWORK OF 2026-11-24, "ENEMIES CARRYING YOUR CURSE": the character struck carries a
 			// curse the asker laid. It names a state, so it compares nothing.
 			|| Name == TEXT("target_carries_your_curse")

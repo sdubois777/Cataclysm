@@ -2557,7 +2557,8 @@ INVENTORY = {
      'FName(DecayFloorPercentStat), FGameplayTagContainer(), 0.0f'):
         "Miser's Grip's floor for the kill decay, a share of the full bar "
         "(the Death trees' slice C6c, 2026-11-25), asked in KillDecayStep "
-        "and, since the Singularity's tree (2026-12-21), in MoveDecayStep, "
+        "since the Singularity's tree (2026-12-21) in MoveDecayStep and "
+        "since The Maw's (2026-12-22) in HungerStep, "
         "with the character's own state; no tags: it is the character's.",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmWarFervour.cpp',
      'FName(UCataclysmFervour::DecayFloorPercentStat), FGameplayTagContainer(), 0.0f'):
@@ -2580,6 +2581,25 @@ INVENTORY = {
         "asked in GainOnEnemyMoved with the enemy moved so Greater Mass's "
         "rarity row is judged; a move is not a blow being priced, and it "
         "pays whatever moved the enemy, so no blow and no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(PerEnemyEatenStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "the Fervour an enemy eaten pays (The Maw's tree, 2026-12-22), asked "
+        "in GainOnEnemyEaten with that enemy so its rarity rung picks the "
+        "row; it is dead and no blow is being priced, so no blow and no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(HungerDecayPerSecondStat), FGameplayTagContainer(), 0.0f'):
+        "the Fervour hunger takes a second in a dungeon (The Maw's tree, "
+        "2026-12-22), asked in HungerStep on the regeneration step; time "
+        "passing is not a blow and no skill is in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEating.cpp',
+     'FName(ReachMetresStat), FGameplayTagContainer(), 0.0f'):
+        "from how far away a Maw eats (2026-12-22), the character's own at "
+        "every hit whatever skill made it, so no tags, no blow and no target",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEating.cpp',
+     'FName(LimitPercentStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "the eating limit (The Maw's tree, 2026-12-22), the character's own "
+        "whatever skill struck, with the enemy it is asked about; the hit has "
+        "landed and is priced already, so no blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(MoveDecayPerSecondStat), FGameplayTagContainer(), 0.0f'):
         "the Fervour lost a second once the wait after the last move of an "
@@ -2841,6 +2861,16 @@ TARGET_WITHOUT_THE_DISTANCE_OR_THE_STAGGER: dict[tuple[str, str], str] = {
         "asked after an enemy was moved: it is handed over for its rarity rung "
         "(Greater Mass), and the generator refuses a row on this stat asking the "
         "distance or the stagger (the Singularity's tree, 2026-12-21)",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(PerEnemyEatenStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "asked after an enemy was eaten, for its rarity rung; it is dead, and "
+        "the generator refuses a row on this stat asking the distance or the "
+        "stagger (The Maw's tree, 2026-12-22)",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEating.cpp',
+     'FName(LimitPercentStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "the eating limit has no row under a condition, and the generator "
+        "refuses one on it: it is not in CONDITIONED_STATS_WITH_AN_ASKER "
+        "(The Maw's tree, 2026-12-22)",
 }
 
 

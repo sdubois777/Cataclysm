@@ -938,7 +938,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: 1271 WITH BOTH, in the joined branch.
 #: AND 1281 WITH HOW AN AREA SKILL STRIKES, THE SINGULARITY'S STAGE 3 (2026-12-22): ten rows on seven lines.
 #: AND 1290 WITH WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, the same stage: nine rows, and every line of the tree has one.
-AUTHORED_ROWS = 1290
+#: 1369 SINCE THE MAW'S TREE, STEP 1 (2026-12-22, `tools/reapply_maw_tree_workbook.py`): 74 rows on the 45 of its nodes that
+#: ask nothing of the belly, one on Reaper's Edge for the Fervour of an enemy eaten, and one for hunger, the fifth kind of
+#: Fervour decay, on each of the four nodes of other classes that speak of decay in general.
+AUTHORED_ROWS = 1369
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1484,7 +1487,8 @@ AUTHORED_ROWS = 1290
 #: AND 727 SINCE ITS STAGE 2 (2026-12-22): eighteen more of its nodes, two of its capstones among them.
 #: AND 731 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): two keystones and two capstones.
 #: AND 735 WITH THE STAGE'S LAST FOUR KEYSTONES: all 74 nodes of the tree.
-AUTHORED_NODES = 735
+#: AND 780 SINCE THE MAW'S TREE, STEP 1 (2026-12-22): 45 of its 74 nodes; `test_maw_tree_workbook_script.py` lists the rest.
+AUTHORED_NODES = 780
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -2011,7 +2015,8 @@ CONDITION_WORDS = {
     "fervour_threshold_reached": ("or more fervour", "{value:g}"),
     # EMPTY HANDS, the Death trees' slice C3e (2026-11-25): "while you hold
     # fewer than 20 Fervour".
-    "class_resource_points_below": ("fewer than", "{value:g} fervour"),
+    # AND THE MAW'S EMPTY STOMACH (2026-12-22): "while you hold less than 30 Fervour".
+    "class_resource_points_below": (("fewer than", "hold less than"), "{value:g} fervour"),
     # DEATH'S FOCUS, the Soul Collector tree's slice 3 (2026-12-20): "While
     # above 100 Fervour", STRICTLY above, as the owner ruled for this node on
     # 2026-12-19. `class_resource_points_at_least` also accepts "while above"
@@ -2064,7 +2069,8 @@ CONDITION_WORDS = {
     #     (Ritualist)                   the rework added to the game
     # AND COUNTER STANCE'S "for 3 seconds after taking a hit" (the War trees' engine slice E2, 2026-11-27).
     # AND "IF YOU HAVE BEEN HIT IN THE LAST 4 SECONDS": Blood and Sweat, the owner's Bulwark tree edit of 2026-12-21.
-    "seconds_after_hit_taken": (("after you are hit", "after taking a hit", "been hit in the last"),
+    # AND THE MAW'S DO NOT TOUCH (2026-12-22): "for 3 seconds after an enemy hits you".
+    "seconds_after_hit_taken": (("after you are hit", "after taking a hit", "been hit in the last", "after an enemy hits you"),
                                 "{value:g} second"),
     # COUNTER STANCE'S "If you take two hits within 1 second", the War trees' engine slice E2 (2026-11-27).
     "two_hits_taken_within_seconds": ("take two hits within", "{value:g} second"),
@@ -2271,6 +2277,12 @@ CONDITION_WORDS = {
     # Reduction ... against staggered enemies" (the enemy that strikes), "for hits that strike only one enemy", "enemies
     # inside them take 1% increased damage from you" (the areas your skills leave), and "against ranged attacks and spells".
     "seconds_after_enemy_moved": ("after you move an enemy", "{value:g} second"),
+    # THE MAW'S FOUR, 2026-12-22: "for 4 seconds after you eat an enemy", "for 6 seconds after you eat an Elite or stronger
+    # enemy", "Enemies below 50% health deal 1.5% less damage to you" and "against enemies that cannot move".
+    "seconds_after_enemy_eaten": ("after you eat an enemy", "{value:g} second"),
+    "ate_an_elite_within_seconds": ("after you eat an elite", "{value:g} second"),
+    "opponent_health_below": ("% health deal", {50.0: "50%"}),
+    "target_cannot_move": ("enemies that cannot move", None),
     # AND ITS STAGE 2'S THREE, 2026-12-22.
     "target_neighbours_at_least": ("within 2 metres of it", {1.0: "has another enemy", 2.0: "two or more other enemies"}),
     "target_stands_alone": ("no other enemy within 4 metres of it", None),
@@ -2330,8 +2342,9 @@ CONDITION_WORDS = {
     # AND THE SINGULARITY'S "Damage Reduction per point against Elite and stronger enemies".
     "opponent_rarity_at_least": (("attacks from elite", "damage reduction per point against elite"),
                                  {1.0: "elite and stronger enemies"}),
-    "enemy_of_rarity_in_reach": (("stronger creature is within", "a boss is within"),
-                                 {1.0: "elite or stronger creature is within",
+    # AND THE MAW'S "while an Elite or stronger enemy is within 15 metres of you" (2026-12-22).
+    "enemy_of_rarity_in_reach": (("stronger creature is within", "stronger enemy is within", "a boss is within"),
+                                 {1.0: ("elite or stronger creature is within", "elite or stronger enemy is within"),
                                   4.0: "a boss is within"}),
     # AND THE SINGULARITY'S "against enemies your Movement skill hit in the last 4 seconds".
     "target_struck_by_your_movement_skill_within_seconds": (("your movement skill hits", "your movement skill hit in the last"),
@@ -2417,9 +2430,10 @@ CONDITION_WORDS = {
     # schedule "1 for each enemy you kill, 3 for an Elite, 5 for a Legendary, 8
     # for a Herald and 15 for a Boss", one row a rung, and "Elite or stronger" or
     # "Elite and stronger" for rung 1 and up.
+    # AND THE MAW'S "It generates 4 Fervour, or 8 for an Elite, ..." (2026-12-22), whose first figure is for a Common enemy.
     "target_rarity_is": (("each enemy you kill", "for an elite", "for a legendary",
                           "for a herald"),
-                         {0.0: "each enemy you kill", 1.0: "for an elite",
+                         {0.0: ("each enemy you kill", "it generates 4 fervour"), 1.0: "for an elite",
                           2.0: "for a legendary", 3.0: "for a herald"}),
     # AND DEATH SENTENCE'S "Bosses take double damage from you", its second condition, which this check reads since
     # the War line's riders (the bundle 3 merge, 2026-11-25).
@@ -3129,6 +3143,8 @@ OWN_STACK_EVENT_WORDS = {
     "minion_detonated": ("for each detonation of yours",),
     # AND GATHERED SOULS' "Each enemy that dies within 6 metres of you" (the Soul Collector keystone rework, issue #2951).
     "nearby_death": ("dies within",),
+    # AND THE MAW'S SECOND HELPING (2026-12-22): "Each enemy you eat raises your eating limit".
+    "enemy_eaten": ("each enemy you eat",),
     # AND THE WAR TREES' DATA ROWS (2026-11-27, `tools/reapply_war_trees_data_rows_workbook.py`): Flurry of Blows'
     # "each melee attack you have landed", Blur's "Each melee hit", and Martyrdom's "a hit that reduces you below 50% HP".
     "melee_attack_use": ("melee attack",),
@@ -3180,6 +3196,8 @@ STACK_SECONDS_NOT_STATED = {
 #: within 2 seconds of each other form a chain" is the 2-second window each kill renews.
 STACK_SECONDS_IN_OTHER_WORDS = {
     "SoulCollector_basic_b_a0": "within {seconds:g} seconds of each other",
+    # The Maw's Second Helping (2026-12-22): "This ends when you eat nothing for 3 seconds".
+    "TheMaw_keystone_a_kA": "eat nothing for {seconds:g} seconds",
     # Bursting Ranks (the finishing of the Death Cataclysm, slice C): "in the last 2 seconds" is the 2-second window each
     # detonation renews.
     "Necromancer_basic_ch_a2": "in the last {seconds:g} seconds",
@@ -3651,6 +3669,14 @@ VALUE_FORMS = {
     # enemy you move generates 0.5 more Fervour per point", "Fervour decays at 5 per second after 4 seconds without either".
     "fervour_per_enemy_moved": ("generates {value:g} Fervour", "generates {value:g} more Fervour"),
     "fervour_move_decay_per_second": "decays at {value:g} per second",
+    # THE MAW'S, 2026-12-22: "your eating limit, which is 15% of its health", "rises by 0.5% per point" and "by 1% for every
+    # 10 Fervour"; "within 3 metres when your hit" and "from 0.1 metres further away"; "generates 4 Fervour, or 8 for" and
+    # "generates 1 more Fervour"; "hunger takes 2 Fervour per second" and "Hunger takes 0.1 less Fervour per second".
+    "eating_limit_percent": ("which is {value:g}% of its health", "rises by {value:g}%", "eating limit by {value:g}%"),
+    "eating_reach_metres": ("within {value:g} metres when your hit", "from {value:g} metres further away"),
+    "fervour_per_enemy_eaten": ("generates {value:g} Fervour", ", or {value:g} for", ", {value:g} for", "and {value:g} for",
+                                "generates {value:g} more Fervour"),
+    "fervour_hunger_decay_per_second": "takes {value:g} Fervour per second",
     "fervour_move_decay_grace_seconds": "after {value:g} seconds without either",
     # AND ITS "At 6 points: they are also rooted for 0.5 seconds".
     "stagger_root_seconds": "rooted for {value:g} second",
@@ -3884,6 +3910,10 @@ VALUE_FORMS = {
     "trap_first_trigger_stun_seconds": "stunned for {value:g} second",
 }
 
+#: The stats "all resistances" names, in alphabetical order.
+EVERY_RESISTANCE = [f"resistance_{kind}" for kind in
+                    ("celestial", "chaos", "death", "demonic", "famine", "pestilence", "void", "war")]
+
 #: Rows whose value the node states in WORDS instead of digits.
 #:
 #: THE ONLY WAY TO WRITE "NEVER" AS A NUMBER IS TO WRITE THE NUMBER. The
@@ -3983,6 +4013,8 @@ VALUE_IN_WORDS = {
     # REAPER'S EDGE, the Death trees' slice C4d1 (2026-11-25): "those kills give
     # double Fervour" is 100% more on the kill's payment.
     ("SoulCollector_capstone_100", "fervour_per_kill"): ("give double fervour", 100.0),
+    # AND WHAT AN ENEMY EATEN PAYS, since a Maw's eating can be that kill (2026-12-22).
+    ("SoulCollector_capstone_100", "fervour_per_enemy_eaten"): ("give double fervour", 100.0),
     # WEARER OF THE DEAD, the Death trees' slice C4d3 (2026-11-25): "gives you its
     # modifiers" states each worn modifier's own figure, read off the enemy
     # modifier it copies: Titanic Resolve's 50% more health, Overpowered's crit
@@ -4013,6 +4045,10 @@ VALUE_IN_WORDS = {
     ("SoulCollector_capstone_25", "fervour_decay_per_second"): ("fervour does not decay", 1.0),
     ("SoulCollector_capstone_25", "fervour_decay_out_of_combat_per_second"): ("fervour does not decay", 1.0),
     ("SoulCollector_capstone_25", "fervour_move_decay_per_second"): ("fervour does not decay", 1.0),
+    # AND OF THE MAW'S HUNGER, the fifth kind (2026-12-22).
+    ("SoulCollector_capstone_25", "fervour_hunger_decay_per_second"): ("fervour does not decay", 1.0),
+    **{("TheMaw_basic_b_c1", stat): ("+2 to all resistances", 2.0) for stat in EVERY_RESISTANCE},
+    ("TheMaw_basic_spine_009", "fervour_hunger_decay_per_second"): ("hunger takes 0.1 less fervour per second", -0.1),
     ("Shadow_keystone_spine_002", "fervour_kill_decay_per_second"): ("your fervour does not drain", 1.0),
     # DEATH SENTENCE'S BOSS HALF, the Death trees' slice C1 (2026-11-25):
     # "Bosses take double damage from you below 15%" is 100% more, in a word.
@@ -4055,6 +4091,7 @@ VALUE_IN_WORDS = {
     ("Berserker_trunk_007", "fervour_decay_per_second"): ("reduce your passive fervour loss by 0.2", -0.2),
     ("Berserker_trunk_007", "fervour_kill_decay_per_second"): ("reduce your passive fervour loss by 0.2", -0.2),
     ("Berserker_trunk_007", "fervour_move_decay_per_second"): ("reduce your passive fervour loss by 0.2", -0.2),
+    ("Berserker_trunk_007", "fervour_hunger_decay_per_second"): ("reduce your passive fervour loss by 0.2", -0.2),
     # Indomitable's "+2% of your total Block Chance is added as flat damage reduction" (the same): 0.02 for each 1%.
     ("Bulwark_basic_ic_final_001", "damage_reduction"): ("2% of your total block chance", 0.02),
     # Overkill's "lasts 2 seconds" (the same): the window of the overflow stacks, whose stat is named for the attack
@@ -4586,6 +4623,9 @@ VALUE_IN_WORDS = {
     # AND THE SINGULARITY'S, counted from the last enemy it moved, with its tree the same day.
     ("Ravager_keystone_d_kC", "fervour_move_decay_per_second"):
         ("your fervour does not decay", 1.0),
+    # AND THE MAW'S HUNGER, which its tree calls a decay of Fervour (2026-12-22).
+    ("Ravager_keystone_d_kC", "fervour_hunger_decay_per_second"):
+        ("your fervour does not decay", 1.0),
     ("Ritualist_capstone_25", "curse_death_extra_imps"):
         ("two imps rather than one", 1.0),
     # AND SET STANCE'S KNOCKBACK CLAUSE, a switch since issue #1755 that needed no
@@ -4759,7 +4799,8 @@ ACTION_VALUE_FORMS = {
     "mana": ("{value:g}% of your maximum mana",),
     "energy_shield": ("{value:g}% of your Maximum Energy Shield",),
     "smite_nearby": ("{value:g}% of your weapon damage",),
-    "cooldown_reduce_others": ("{value:g} second off",),
+    # AND THE MAW'S EAGER HANDS (2026-12-22), "takes 0.05 seconds per point off".
+    "cooldown_reduce_others": ("{value:g} second off", "takes {value:g} seconds per point off"),
     # RELENTLESS, the Death trees' slice C4d1 (2026-11-25): "takes 1 second off
     # all your skill cooldowns for every 100 Fervour held".
     "cooldown_reduce_all": ("{value:g} second off all",),
@@ -5077,7 +5118,7 @@ def text_the_check_looks_for(row: dict) -> tuple[str, ...]:
                  for one in allowed)
 
 
-def test_no_two_flat_rows_on_one_node_look_for_the_same_text(effects):
+def test_no_two_flat_rows_on_one_node_look_for_the_same_text(effects, nodes):
     """Two rows satisfied by the same words are one check, not two.
 
     WHAT THIS CATCHES, and it is the fault issue #990 was opened about. The
@@ -5139,6 +5180,10 @@ def test_no_two_flat_rows_on_one_node_look_for_the_same_text(effects):
             if count == 1:
                 continue
             stats = sorted(stat for text, stat in entries if text == printed)
+            # THE EIGHT RESISTANCES ARE ONE QUANTITY where a sentence says "all resistances", which has eight rows because
+            # each damage type's is a stat of its own (The Maw's Used to Poison, 2026-12-22). All eight and nothing else.
+            if stats == EVERY_RESISTANCE and "all resistances" in nodes[node]["Description"].lower():
+                continue
             raise AssertionError(
                 f"{node}: {count} flat rows are all checked against the same "
                 f"text {printed!r} -- {', '.join(stats)}. Each row needs an "

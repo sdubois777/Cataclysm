@@ -215,6 +215,18 @@ EXPRESSED_ANOTHER_WAY = {
     ("Singularity_basic_d_b1", "0", "target_beyond_metres"):
         "Turned Aside's 'evasion chance against enemies more than 6 metres from you' is the attacker's distance on a blow "
         "taken, attacker_beyond_metres",
+    # THE MAW'S TREE, step 1 (2026-12-22).
+    ("TheMaw_basic_c_stem2", "0", "target_rarity_at_least"):
+        "Wrestler's 'Damage Reduction against Elite and stronger enemies' is the attacker's rung on a blow taken, "
+        "opponent_rarity_at_least",
+    ("TheMaw_basic_c_b2", "0", "target_rarity_at_least"):
+        "Red to the Wrists' 'while an Elite or stronger enemy is within 15 metres of you' is who stands near, "
+        "enemy_of_rarity_in_reach",
+    ("TheMaw_basic_c_c0", "0", "target_rarity_at_least"):
+        "Loud Eater's 'after you eat an Elite or stronger enemy' is what was eaten, ate_an_elite_within_seconds",
+    ("TheMaw_basic_d_c1", "0", "target_within_metres"):
+        "Come Closer's 'Damage Reduction against enemies within 3 metres of you' is the attacker's distance on a blow taken, "
+        "opponent_within_metres",
     ("Singularity_capstone_50", "1", "target_neighbours_at_least"):
         "Binary's 'the most other enemies within 2 metres of it' chooses the enemy the second strike lands on "
         "(UCataclysmAreaStrikes::MostCrowdedNear) and is no condition on a bonus",

@@ -18,7 +18,8 @@ MEANING FOR EVERY CLASS, ruled by the coordinating session on 2026-12-21: a node
 its own class's kind, holds a row for each of the four rates. They are the Ravager's No Ground Given, the Soul Collector's
 Reaper's Due, the Berserker's Battle Cry and the Shadow's Siege of One. Each is rewritten only when it holds exactly the rows
 it held before (`before`), left alone when it already holds the new ones and refused otherwise. The two enchantments about
-decay are `tools/apply_fervour_decay_rows_2026_12_21.py`'s.
+decay are `tools/apply_fervour_decay_rows_2026_12_21.py`'s. THE MAW'S HUNGER IS THE FIFTH RATE (2026-12-22), so each of the
+four holds a fifth row, and one that holds this script's earlier four is given it.
 
 THE WORKBOOK CANNOT BE MERGED, so this script is how the rows reach it. It uses the machinery of
 `tools/reapply_death_trees_workbook.py` (`plan_effects` with `any_tree`), checks by reading the workbook back that no other
@@ -70,10 +71,12 @@ EACH_NEIGHBOUR = dict(scale="target_neighbours", step=1, cap=4)
 #: "Against an enemy with no other enemy within 4 metres of it"; the 4 metres are the game's.
 ALONE = dict(cond="target_stands_alone")
 
-#: The four rates at which a class loses Fervour by itself: the Ravager's; the Bulwark's and the Berserker's; the Soul
-#: Collector's and the Shadow's; and the Singularity's. A NODE'S ROWS ARE IN THE SECOND ORDER, the owner's Ravager tree edit's.
-DECAY, OUT_OF_COMBAT_DECAY, KILL_DECAY, MOVE_DECAY = DECAY_RATES
-EVERY_DECAY = (DECAY, KILL_DECAY, OUT_OF_COMBAT_DECAY, MOVE_DECAY)
+#: The five rates at which a class loses Fervour by itself: the Ravager's; the Bulwark's and the Berserker's; the Soul
+#: Collector's and the Shadow's; the Singularity's; and The Maw's hunger. A NODE'S ROWS ARE IN THE SECOND ORDER, the owner's
+#: Ravager tree edit's.
+DECAY, OUT_OF_COMBAT_DECAY, KILL_DECAY, MOVE_DECAY, HUNGER_DECAY = DECAY_RATES
+BEFORE_HUNGER = (DECAY, KILL_DECAY, OUT_OF_COMBAT_DECAY, MOVE_DECAY)
+EVERY_DECAY = BEFORE_HUNGER + (HUNGER_DECAY,)
 
 
 def every_decay(kind: str, value: float, rates: tuple[str, ...] = EVERY_DECAY, **more) -> tuple[R, ...]:
@@ -254,13 +257,16 @@ TREE: tuple[Node, ...] = (
 #: Boss and is no hit, so it does not start that decay's wait again.
 ELSEWHERE: tuple[Node, ...] = (
     Node("Ravager_keystone_d_kC", "No Ground Given", every_decay("removed", 1),
-         before=(every_decay("removed", 1, (DECAY, KILL_DECAY, OUT_OF_COMBAT_DECAY)),)),
+         before=(every_decay("removed", 1, (DECAY, KILL_DECAY, OUT_OF_COMBAT_DECAY)),
+                 every_decay("removed", 1, BEFORE_HUNGER))),
     Node("SoulCollector_capstone_25", "Reaper's Due", (REAPERS_DUE_FERVOUR,) + every_decay("removed", 1, **A_BOSS_NEAR),
-         option=2, before=((REAPERS_DUE_FERVOUR,) + every_decay("removed", 1, (KILL_DECAY,), **A_BOSS_NEAR),)),
+         option=2, before=((REAPERS_DUE_FERVOUR,) + every_decay("removed", 1, (KILL_DECAY,), **A_BOSS_NEAR),
+                           (REAPERS_DUE_FERVOUR,) + every_decay("removed", 1, BEFORE_HUNGER, **A_BOSS_NEAR))),
     Node("Berserker_trunk_007", "Battle Cry", every_decay("flat", -0.2),
-         before=(every_decay("flat", -0.2, (OUT_OF_COMBAT_DECAY,)),)),
+         before=(every_decay("flat", -0.2, (OUT_OF_COMBAT_DECAY,)), every_decay("flat", -0.2, BEFORE_HUNGER))),
     Node("Shadow_basic_b_c1", "Siege of One", every_decay("increased", -8, **A_BOSS_STRUCK),
-         before=(every_decay("increased", -8, (KILL_DECAY, DECAY), **A_BOSS_STRUCK),)),
+         before=(every_decay("increased", -8, (KILL_DECAY, DECAY), **A_BOSS_STRUCK),
+                 every_decay("increased", -8, BEFORE_HUNGER, **A_BOSS_STRUCK))),
 )
 
 NODES = TREE + ELSEWHERE

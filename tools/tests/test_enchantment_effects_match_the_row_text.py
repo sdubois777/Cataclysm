@@ -1418,7 +1418,9 @@ BASE_PLUS_SINGLE_VALUES = {
 #: with two.
 #: AND 1046 OVER THE SAME 828 SINCE WHIRLWIND OF STEEL LEFT AS A STORM DEALS 78% LESS
 #: (`tools/apply_many_hit_ultimates_2026_12_22.py`, 2026-12-22): its second effect row.
-AUTHORED_ROWS = 1046
+#: AND 1048 OVER THE SAME 828 SINCE THE MAW'S TREE, STEP 1 (2026-12-22): the two Fervour decay enchantments gain a row for
+#: its kind of decay, hunger.
+AUTHORED_ROWS = 1048
 AUTHORED_ENCHANTMENTS = 828
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
@@ -1440,7 +1442,8 @@ AUTHORED_ENCHANTMENTS = 828
 #: AND 36 SINCE "Your Fervour does not decay out of combat" removes all three
 #: kinds of Fervour decay (2026-12-21), from 34: it removed the Ravager's alone.
 #: AND 37 SINCE THE SINGULARITY'S TREE THE SAME DAY brought a fourth kind.
-REMOVED_ROWS = 37
+#: AND 38 SINCE THE MAW'S (2026-12-22) brought a fifth.
+REMOVED_ROWS = 38
 
 #: The named sets whose rows are written, by the identifier their Weight column
 #: carries: Archon's Aegis (5), Mana Weaver (8), Brute's Heart (9), Demon King's

@@ -2,6 +2,57 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Maw's passive tree, the first of four steps: it eats enemies within 3 metres for Fervour, hunger takes 2 Fervour a second in a dungeon, and 45 of its 74 nodes work
+
+**SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the page the owner approved. The other 29 nodes, the four
+choices among them, stand in the tree and do nothing until their step; so does the gear half of three nodes that work.
+
+**THE OWNER APPROVED THE TREE ON 2026-12-22** and took the recommended answer to each of its five questions:
+- A Maw eats a dropped piece of Legendary or better gear with a chance of 1.5%, and 4% with 28 points in its tree.
+- The points it gains that way have no limit of their own.
+- An enemy it eats stays in its belly for 10 seconds.
+- A hit that kills an enemy outright eats it too, not only one that leaves it alive below the limit.
+- Everything that raises the eating limit is added together and stops at 50% of an enemy's health.
+
+**THE STEPS:** (1) this one; (2) the belly, its meals and everything that counts, digests or spits them; (3) the other keystones and
+choices; (4) the gear.
+
+**WHAT WORKS NOW.** Eating, the limit and its reach of 3 metres, the Fervour by rarity, the 3 Fervour for a hit on a Boss, hunger, the
+class's four stats, Bigger Bites (1), Second Helping (4) and 43 of the 55 small nodes. The rows are 74 on the tree's own nodes.
+
+**HUNGER IS A FIFTH KIND OF FERVOUR DECAY.** So a sentence about decay that names no class holds for it, by the rule of 2026-12-21. Four
+nodes of other trees and two enchantments got a row for it: Battle Cry (Berserker), No Ground Given (Ravager), Reaper's Due (Soul
+Collector) and Siege of One (Shadow). Stoked (Ravager) and Afterglow (Singularity) needed none: what
+starts every decay later reaches hunger already, and there "later" is counted from the last enemy eaten. `EnchantmentEffects.csv` holds
+1,048 rows now, from 1,046.
+
+**JUDGEMENTS**, the building session's. None was put to the owner beyond the page's own words.
+- **The distance is from the character** to the enemy, not from the minion or the shot that struck. It is measured to the enemy's
+  middle, as every "within N metres" of a node is.
+- **A hit that an energy shield takes whole eats an enemy whose health was below the limit already.** The sentence asks what the hit
+  leaves of its health.
+- **A blow returned for a blow taken does not eat**, unless Reciprocity makes it strike as a hit of yours.
+- **The order on one hit is: an execute, then eating, then a cull.** So a row that executes starts its cooldown as before.
+- **Reaper's Edge doubles what eating pays too**, for an enemy it kills or that the eating limit kills while the character holds it. A
+  hit that kills outright pays the plain figure, as that node's own rule has it.
+- **"Your other skills" in Eager Hands leaves out the skill whose hit ate the enemy.**
+- **"Cannot move" in Nowhere Quick** means held, rooted, stunned or knocked down, as the page says, and nothing else.
+- **"Less" multiplies**, as in every tree: No Getting Up and Strong Constitution are in the bucket that multiplies.
+- **Dying forgets when the last enemy was eaten**, as it does for the last kill.
+
+**A VOID CHARACTER WITH NO POINT SPENT stays on the Singularity's line of stats**, because it is the first of the three. One point in The
+Maw's tree makes the character The Maw.
+
+**WHERE THE SHAPE COMES FROM**, the page's sources; the first four pages were read, the fifth is known from a search result only:
+- Warframe, Feast: up to 5 enemies in the belly, digested or spat out; bosses cannot be eaten. (wiki.warframe.com, "Feast".)
+- League of Legends, Cho'Gath: eating gives permanent health, and small prey at most 6 stacks of it. (wiki.leagueoflegends.com.)
+- The Binding of Isaac, Void: destroys an item for two random increases that stay. (bindingofisaacrebirth.wiki.gg, "Void".)
+- Path of Exile, Headhunter: a kill lends its powers for 60 seconds. (poedb.tw, "Headhunter".)
+- Dota 2, Devour: one creature at a time, digested over a long time. (liquipedia.net, "Devour".)
+They do not settle any number here.
+
+---
+
 ## 2026-12-22 — The Demonic Dagger's five skills draw effects of their own, as a sample: a bought pack played unchanged together with three effects of ours; the other 229 skills with a shape draw what they drew
 
 **SAID FIRST.**

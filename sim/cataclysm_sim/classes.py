@@ -347,7 +347,7 @@ WAR_CLASSES: dict[str, ClassDefinition] = {
 # 2026-12-21 under the owner's delegation of unstated numbers, and not played.
 # `tools/reapply_void_skills_workbook.py` writes the same numbers into the
 # workbook, which is authoritative; `docs/DECISIONS.md` has the reasons. The
-# Avatar of Madness and The Maw get theirs with their trees.
+# Avatar of Madness gets its line with its tree.
 #
 # "Manipulates gravity for area control." It stands beside the enemies it pulls
 # together and has no minions in front of it, so more health than the default and
@@ -368,8 +368,23 @@ SINGULARITY = ClassDefinition(
     },
 )
 
+# THE MAW, with its tree (2026-12-22): the four figures of the page the owner
+# approved that day. `tools/reapply_maw_tree_workbook.py` writes them into the
+# workbook. It has to stand within three metres of what it eats, so more health
+# than the default line, some leech and some damage reduction, and it is quick
+# on foot.
+THE_MAW = ClassDefinition(
+    name="The Maw",
+    overrides={
+        "max_health": Scaling(base=125.0, per_level=16.0),      # L100: 1,709
+        "life_leech": Scaling(base=1.0, per_level=0.02),        # L100: 2.98%
+        "damage_reduction": Scaling(base=2.0, per_level=0.03),  # L100: 4.97%
+        "movement_speed": Scaling(base=4.3),
+    },
+)
+
 VOID_CLASSES: dict[str, ClassDefinition] = {
-    c.name: c for c in (SINGULARITY,)
+    c.name: c for c in (SINGULARITY, THE_MAW)
 }
 
 #: Every class that has a stat line, which is every class `Class Stats` in the

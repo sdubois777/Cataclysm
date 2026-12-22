@@ -1023,7 +1023,7 @@ The eleven generators designed so far, one per class, each granted by that class
 
   
 
-**It also empties by each generator's own rule, and a sentence about decay that names no class means all of them.** "Your Fervour does not decay", "Fervour decays 8% slower per point" and "Your Fervour starts to decay 1 second later per point" hold for the Ravager's decay, the Soul Collector's and the Shadow's after a kill, the Bulwark's and the Berserker's out of combat, and the Singularity's alike, and so does what pays for Fervour lost to decay. A starting node's own sentence, and one that changes a class's own number, stay with that class. Decided on 2026-12-21, so that a player never has to find out by testing which decay a sentence means.
+**It also empties by each generator's own rule, and a sentence about decay that names no class means all of them.** "Your Fervour does not decay", "Fervour decays 8% slower per point" and "Your Fervour starts to decay 1 second later per point" hold for the Ravager's decay, the Soul Collector's and the Shadow's after a kill, the Bulwark's and the Berserker's out of combat, the Singularity's, and The Maw's hunger alike, and so does what pays for Fervour lost to decay. A starting node's own sentence, and one that changes a class's own number, stay with that class. Decided on 2026-12-21, so that a player never has to find out by testing which decay a sentence means.
 
   
 
@@ -1140,11 +1140,19 @@ than a fault: the shared pool is what makes spreading thinner mean something.
 | :-: | :-: |
 | Singularity | Manipulates gravity for area control. Creates gravitational anomalies that alter movement and positioning of enemies. |
 | Avatar of Madness | Induces madness and psychic confusion. Distorts perceptions and drives enemies to hallucination, paranoia, and fear. |
-| The Maw | Consumes items and enemies for Attribute points. Rarity of consumed entity determines the reward. |
+| The Maw | Eats enemies for Fervour, and dropped pieces of Legendary or better gear for Attribute points. The rarity of what it eats determines the reward. |
 
   
 
-**The Maw's own rule and the Void Fist's Appetite add up.** As planned, The Maw eats an enemy within 3 metres that its hit leaves below 15% of its health. Appetite kills one that a hit leaves below 10%, for 8 seconds. While a Maw's Appetite runs, it eats below 25%: the two shares are added. Otherwise Appetite would do nothing for the class that eats its enemies, except deal more damage to bosses. Neither kills a boss. The project owner accepted this with the skill's list on 2026-12-21. The Maw has no passive tree yet, so nothing of its own rule is built.
+**The Maw eats an enemy within 3 metres when its hit kills it or leaves it below the eating limit, 15% of its health.** An eaten enemy dies, is the player's kill and drops its loot. Everything that raises the limit is added together, and it never goes above 50%. A Boss cannot be eaten, and neither can an enemy that takes no damage at that moment. Damage over time is not a hit, and a minion's blow is not the player's hit unless Conduit makes it count as theirs. The distance is measured from the character. An enemy behind an energy shield is eaten too, when a hit finds its health below the limit.
+
+  
+
+**The Maw's own rule and the Void Fist's Appetite add up.** Appetite kills one that a hit leaves below 10%, for 8 seconds. While a Maw's Appetite runs, it eats below 25%: the two shares are added. Otherwise Appetite would do nothing for the class that eats its enemies, except deal more damage to bosses. Neither kills a boss. The project owner accepted this with the skill's list on 2026-12-21. An enemy that another effect of a hit kills below a share of its own, as Swallow, Death Sentence and Reaper's Edge do, is eaten as well when it is within reach, because the hit killed it.
+
+  
+
+**The tree is built in four steps**, and the first is built: eating, the limit, hunger, the class's stats, the two keystones that only raise the limit, and the 43 small nodes that ask nothing of the belly. The belly with its meals, the other keystones and choices, and the gear come after it. Until then those sentences stand in the tree and do nothing.
 
   
 
@@ -1666,27 +1674,27 @@ The Soul Collector, the Necromancer and the Shadow, added on 2026-11-24 with the
 
 
 
-### **The First Void Class Stat Line**
+### **The Two Void Class Stat Lines**
 
-The Singularity, added on 2026-12-21, before its passive tree. The other two Void classes, the Avatar of Madness and The Maw, get their lines together with their trees. Values are at level 100 with no gear and no attribute points spent, for the same stats as the Death table. **A Void character with no point spent in any class tree stands on this line**, because the Singularity is the first of the Void's three classes.
+The Singularity, added on 2026-12-21, before its passive tree, and The Maw, added on 2026-12-22 with its own. The third Void class, the Avatar of Madness, gets its line together with its tree. Values are at level 100 with no gear and no attribute points spent, for the same stats as the Death table. **A Void character with no point spent in any class tree stands on the Singularity's line**, because the Singularity is the first of the Void's three classes.
 
 
 
-| Stat | Singularity |
-| :-- | :-: |
-| Maximum Health | 1,694 |
-| Maximum Mana | 753 |
-| Maximum Energy Shield | 0 |
-| Health Regeneration | 15.85 |
-| Mana Regeneration | 10.9 |
-| Armor | 267.5 |
-| Evasion | 0 |
-| Damage Reduction | 0 |
-| Crowd Control Resistance | 14.9 |
-| Critical Strike Multiplier | 150% |
-| Area of Effect | 110% |
-| Movement Speed | 3.8 |
-| Class Resource | 100 |
+| Stat | Singularity | The Maw |
+| :-- | :-: | :-: |
+| Maximum Health | 1,694 | 1,709 |
+| Maximum Mana | 753 | 644 |
+| Maximum Energy Shield | 0 | 0 |
+| Health Regeneration | 15.85 | 15.85 |
+| Mana Regeneration | 10.9 | 10.9 |
+| Armor | 267.5 | 0 |
+| Evasion | 0 | 0 |
+| Damage Reduction | 0 | 4.97% |
+| Crowd Control Resistance | 14.9 | 0 |
+| Critical Strike Multiplier | 150% | 150% |
+| Area of Effect | 110% | 100% |
+| Movement Speed | 3.8 | 4.3 |
+| Class Resource | 100 | 100 |
 
 
 
@@ -1694,7 +1702,11 @@ The Singularity, added on 2026-12-21, before its passive tree. The other two Voi
 
 
 
-**Every number is a first guess**, decided by the coordinating session under the owner's delegation of unstated numbers, beside the nearest existing class. Nobody has played it. `docs/DECISIONS.md` (2026-12-21) has a reason for each and the pages read.
+**The Maw.** It has to stand within three metres of what it eats. So it has more health than the default line, nearly 5% damage reduction and it is quick on foot. It also has the Ravager's and the Berserker's Life Leech, 2.98%, which this table has no row for. It refuses armor, evasion and energy shield; its tree adds some of the first two.
+
+
+
+**Every number is a first guess.** The Singularity's were decided by the coordinating session under the owner's delegation of unstated numbers, beside the nearest existing class; The Maw's four stand on the page the owner approved on 2026-12-22. Nobody has played it. `docs/DECISIONS.md` has the reasons and the pages read (2026-12-21 and 2026-12-22).
 
 
 

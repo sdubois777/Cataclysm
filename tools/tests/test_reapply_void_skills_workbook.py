@@ -98,5 +98,6 @@ def test_the_simulation_holds_the_same_class_figures():
     from cataclysm_sim.classes import VOID_CLASSES
 
     held = {(name, stat): (scaling.base, scaling.per_level)
-            for name, line in VOID_CLASSES.items() for stat, scaling in line.overrides.items()}
+            for name, line in VOID_CLASSES.items() for stat, scaling in line.overrides.items()
+            if name != "The Maw"}  # Written by its tree's script; `test_maw_tree_workbook_script.py` holds it.
     assert held == {(name, stat): (base, gain) for name, stat, base, gain in script.CLASS_STATS}

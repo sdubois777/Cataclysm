@@ -70,3 +70,7 @@ Singularity_armor,Singularity,armor,20.0,2.5
 Singularity_crowd_control_resistance,Singularity,crowd_control_resistance,5.0,0.1
 Singularity_area_of_effect,Singularity,area_of_effect,110.0,0.0
 Singularity_movement_speed,Singularity,movement_speed,3.8,0.0
+The_Maw_max_health,The Maw,max_health,125.0,16.0
+The_Maw_life_leech,The Maw,life_leech,1.0,0.02
+The_Maw_damage_reduction,The Maw,damage_reduction,2.0,0.03
+The_Maw_movement_speed,The Maw,movement_speed,4.3,0.0

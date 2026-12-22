@@ -66,6 +66,7 @@ const TCHAR* UCataclysmFervour::KillDecayGraceSecondsStat = TEXT("fervour_kill_d
 const TCHAR* UCataclysmFervour::PerEnemyMovedStat = TEXT("fervour_per_enemy_moved");
 const TCHAR* UCataclysmFervour::MoveDecayPerSecondStat = TEXT("fervour_move_decay_per_second");
 const TCHAR* UCataclysmFervour::MoveDecayGraceSecondsStat = TEXT("fervour_move_decay_grace_seconds");
+const TCHAR* UCataclysmFervour::PerEnemyEatenStat = TEXT("fervour_per_enemy_eaten");
 const TCHAR* UCataclysmFervour::HungerDecayPerSecondStat = TEXT("fervour_hunger_decay_per_second");
 const TCHAR* UCataclysmFervour::DecayFloorPercentStat = TEXT("fervour_decay_floor_percent");
 const TCHAR* UCataclysmFervour::OverflowAttackSpeedSecondsStat = TEXT("fervour_overflow_attack_speed_seconds");
@@ -385,7 +386,7 @@ const TArray<const TCHAR*>& UCataclysmFervour::GainStats()
 											   PerCastStat,		  OnDroppingLowStat, FromMinionsStat,
 											   OnMinionDeathStat, PerEnemyInReachStat, PerEnemyHitStat,
 											   OnEnemyDeathNearbyStat, PerKillStat,		 PerEnemyMovedStat,
-											   OnFarEnemyDeathToAFollowerStat, UCataclysmEating::FervourPerEnemyEatenStat};
+											   OnFarEnemyDeathToAFollowerStat, PerEnemyEatenStat};
 	return Stats;
 }
 
@@ -1947,7 +1948,7 @@ float UCataclysmFervour::GainOnEnemyEaten(UAbilitySystemComponent* AbilitySystem
 	{
 		return 0.0f;
 	}
-	const float PerEnemy = Cataclysm->StatForSkill(FName(UCataclysmEating::FervourPerEnemyEatenStat),
+	const float PerEnemy = Cataclysm->StatForSkill(FName(PerEnemyEatenStat),
 												   FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f,
 												   false, Enemy);
 	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on an enemy eaten"));

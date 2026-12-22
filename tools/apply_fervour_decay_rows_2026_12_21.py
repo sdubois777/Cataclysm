@@ -3,17 +3,19 @@
     python tools/apply_fervour_decay_rows_2026_12_21.py              # apply, then regenerate the CSVs
     python tools/apply_fervour_decay_rows_2026_12_21.py --check      # write nothing; exit 1 if anything is pending
 
-THE GAME HAS FOUR KINDS OF FERVOUR DECAY, each a rate of its own, and each of the two enchantments named only the first:
+THE GAME HAS FIVE KINDS OF FERVOUR DECAY, each a rate of its own, and each of the two enchantments named only the first:
 
     fervour_decay_per_second                 the Ravager's 5 a second, once no enemy has been near for 3 seconds
     fervour_decay_out_of_combat_per_second   the Bulwark's 5 and the Berserker's 10, out of combat
     fervour_kill_decay_per_second            the Soul Collector's 5 and the Shadow's 10, from 4 seconds after a kill
     fervour_move_decay_per_second            the Singularity's 5, from 4 seconds after it moved an enemy or hit a Boss
+    fervour_hunger_decay_per_second          The Maw's 2, all the time in a dungeon, which its tree calls hunger
 
 So "Your Fervour decays twice as fast" cost the other classes nothing, and "Your Fervour does not decay out of combat"
 gave them nothing. Each enchantment now has one row for each rate. THE FOURTH CAME LATER THE SAME DAY, with the
 Singularity's tree, when the rows for the first three were in the workbook already, so an enchantment holding exactly
-those three is given the fourth.
+those three is given the fourth. THE FIFTH CAME ON 2026-12-22 with The Maw's tree, whose starting node says "Hunger is a
+decay of Fervour", and one holding exactly those four is given the fifth.
 
 THE REMOVAL HOLDS ONLY OUT OF COMBAT, by the condition `out_of_combat` on every row but the second. The Ravager's row
 had no condition, so it stopped that decay during a fight as well, which the sentence does not say. Ruled by the
@@ -53,9 +55,10 @@ SHEET = "Enchantment Effects"
 
 #: Every rate at which a class loses Fervour by itself, the Ravager's first, as the game names them:
 #: `UCataclysmFervour::DecayPerSecondStat`, `FCataclysmWarFervour::OutOfCombatDecayPerSecondStat`,
-#: `UCataclysmFervour::KillDecayPerSecondStat` and `UCataclysmFervour::MoveDecayPerSecondStat`.
+#: `UCataclysmFervour::KillDecayPerSecondStat`, `UCataclysmFervour::MoveDecayPerSecondStat` and
+#: `UCataclysmFervour::HungerDecayPerSecondStat`.
 DECAY_RATES = ("fervour_decay_per_second", "fervour_decay_out_of_combat_per_second", "fervour_kill_decay_per_second",
-               "fervour_move_decay_per_second")
+               "fervour_move_decay_per_second", "fervour_hunger_decay_per_second")
 
 
 class Enchantment(NamedTuple):
@@ -75,8 +78,8 @@ class Enchantment(NamedTuple):
 
     @property
     def old_states(self) -> tuple[list[dict[str, object]], ...]:
-        """What it held before: the first rate's row alone, and then the first three rates' rows."""
-        return [self._row(DECAY_RATES[0], self.before)], self.new_rows[:3]
+        """What it held before: the first rate's row alone, then the first three rates' rows, then the first four's."""
+        return [self._row(DECAY_RATES[0], self.before)], self.new_rows[:3], self.new_rows[:4]
 
     @property
     def new_rows(self) -> list[dict[str, object]]:
@@ -89,7 +92,7 @@ DOUBLED = {"Value Kind": "more", "Value Low": 100, "Value High": 100}
 
 ENCHANTMENTS = (
     Enchantment("Positive", "Your Fervour does not decay out of combat", before=REMOVED,
-                after=(REMOVED_OUT_OF_COMBAT, REMOVED, REMOVED_OUT_OF_COMBAT, REMOVED_OUT_OF_COMBAT)),
+                after=(REMOVED_OUT_OF_COMBAT, REMOVED) + (REMOVED_OUT_OF_COMBAT,) * 3),
     Enchantment("Negative", "Your Fervour decays twice as fast", before=DOUBLED, after=(DOUBLED,) * len(DECAY_RATES)),
 )
 
