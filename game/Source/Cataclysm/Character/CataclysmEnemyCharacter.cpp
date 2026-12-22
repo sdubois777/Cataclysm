@@ -1599,7 +1599,7 @@ void ACataclysmEnemyCharacter::RefreshWalkSpeed()
 	//
 	// BUT NOT THE VENGEFUL WRAITHS RULE'S 1.2, WHILE IT IS COMMANDED: a standing figure a dungeon rule gives the
 	// player's enemies, ruled the same night after window follow-w1. See `WalkSpeedMultiplier`.
-	const float Wanted = Base * WalkSpeedMultiplierWithSlows();
+	const float Wanted = UCataclysmCommand::HeldToTheCommandersPace(this, Base * WalkSpeedMultiplierWithSlows());
 
 	// ONLY ON A CHANGE. Assigning the same float every frame is harmless, and
 	// checking first says out loud that this is a state that changes rarely

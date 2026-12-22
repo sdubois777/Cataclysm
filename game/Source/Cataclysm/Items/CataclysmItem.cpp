@@ -477,6 +477,11 @@ float UCataclysmItemValues::AffixValue(const FCataclysmAffixRow& Affix, int32 Ti
 	return static_cast<float>(WholeAtRoll(Low, High, Roll));
 }
 
+int32 UCataclysmItemValues::LowestTierOf(const FCataclysmAffixRow* Row)
+{
+	return Row != nullptr && Row->AffixKind.Equals(TEXT("Hybrid"), ESearchCase::IgnoreCase) ? LowestHybridTier : 1;
+}
+
 float UCataclysmItemValues::HybridHalfValue(const FCataclysmAffixRow& Half,
 											int32 HybridTier, float Roll,
 											int32 GearLevel, bool bTwoHanded,

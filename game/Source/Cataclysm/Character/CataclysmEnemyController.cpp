@@ -2744,6 +2744,20 @@ bool ACataclysmEnemyController::IsCommanderMovingForTheLead(const AActor* Comman
 	return Movement->Velocity.Size2D() > LeadMovingShare() * Movement->MaxWalkSpeed || IsCommanderTravelling(Commander);
 }
 
+bool ACataclysmEnemyController::IsCarriedByTheWalk(const AActor* Commander, const FVector& Goal, const FVector& From)
+{
+	const ACharacter* Walker = Cast<const ACharacter>(Commander);
+	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
+	if (!Movement || Movement->MaxWalkSpeed <= 0.0f)
+	{
+		return false;
+	}
+	const FVector Walk(Movement->Velocity.X, Movement->Velocity.Y, 0.0f);
+	// HALF, the cosine of 60 degrees: a turn of up to 120 degrees by the player does not stop who walks behind it.
+	return Walk.Size() > LeadMovingShare() * Movement->MaxWalkSpeed
+		&& FVector::DotProduct(Walk.GetSafeNormal(), (Goal - From).GetSafeNormal2D()) > -0.5;
+}
+
 /**
  * Whether each commander's lead was on when it was last asked, so a line is logged only when it changes. A NAME NO OTHER
  * FILE USES, because a unity build joins this file to others and a file-local name can meet its double there.
@@ -3188,7 +3202,12 @@ ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
 	// for a height difference nobody chose.
 	const float Distance = FVector::Dist2D(Driven->GetActorLocation(), Goal);
 
-	if (Distance <= FollowDistanceCm)
+	// BESIDE A GOAL THAT IS WALKING, IT WALKS ON, AT ITS COMMANDER'S OWN SPEED. Issue #3023; see `IsKeepingPace`. Until
+	// 2026-12-21 it stopped here and set off again each time the goal was past the follow distance.
+	const bool bGoalWalks = IsCarriedByTheWalk(Commander, Goal, Driven->GetActorLocation());
+	bKeepingPace = bGoalWalks && Distance <= FollowDistanceCm;
+
+	if (Distance <= FollowDistanceCm && !bGoalWalks)
 	{
 		// CLOSE ENOUGH, SO IT STOPS. Every pass rather than once, for the reason
 		// the stun and pin branches record: StopMovement is not sticky.
@@ -3214,7 +3233,9 @@ ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
 	{
 		Request.SetGoalActor(Commander);
 	}
-	Request.SetAcceptanceRadius(FollowDistanceCm);
+	// TO A WALKING GOAL, WELL INSIDE THE FOLLOW DISTANCE, or a follower that comes within it between two passes stops
+	// there until the next. Issue #3023.
+	Request.SetAcceptanceRadius(bGoalWalks ? NearestToAWalkingGoalCm : FollowDistanceCm);
 	Request.SetUsePathfinding(true);
 
 	// BOTH OFF, so the acceptance radius means the distance stated above

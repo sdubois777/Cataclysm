@@ -7011,9 +7011,9 @@ bool FCataclysmPassiveDeficitOnARealCharacterTest::RunTest(const FString&)
 	// Ten whole steps of 2% either way. Owing exactly 20% read as 9 steps in window
 	// tb-w1 (2026-11-25), once the Demonic tree rework had changed this
 	// character's maximum health to 678.72: the owed share is worked out in
-	// floats, came out a hair under 20, and the step count floors it with no
-	// tolerance. That is the pipeline's, not this option's, and issue #2905
-	// carries it; this test checks the sentence, so it reads it off the boundary.
+	// floats, came out a hair under 20, and the step count floored it with no
+	// tolerance until issue #2905 gave it one on 2026-12-21. This test checks the
+	// sentence and not the rounding, so it still reads it off the boundary.
 	AbilitySystem->SetNumericAttributeBase(Resource::GetHealthOwedAttribute(),
 										   Maximum * 0.21f);
 	AddInfo(FString::Printf(TEXT("DEFICIT OWED: %.4f of a maximum %.4f, read as %.4f%% owed; the sum of increases "

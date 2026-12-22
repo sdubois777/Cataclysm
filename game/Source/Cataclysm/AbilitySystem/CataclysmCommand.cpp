@@ -395,6 +395,16 @@ float UCataclysmCommand::CommandedWalkSpeedCmPerSecond(const AActor* Follower)
 								Minion ? Minion->TypeTags : ThrallMinionTags());
 }
 
+float UCataclysmCommand::HeldToTheCommandersPace(const AActor* Follower, float WantedCmPerSecond)
+{
+	const APawn* Body = Cast<const APawn>(Follower);
+	const ACataclysmEnemyController* Brain =
+		Body ? Cast<const ACataclysmEnemyController>(Body->GetController()) : nullptr;
+	const float Walk = Brain && Brain->IsKeepingPace()
+		? ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCmOf(CommanderOf(Follower)) : 0.0f;
+	return Walk > 0.0f ? FMath::Min(WantedCmPerSecond, Walk) : WantedCmPerSecond;
+}
+
 FGameplayTag UCataclysmCommand::QuarryTag()
 {
 	// Requested by name rather than declared natively, for the reason

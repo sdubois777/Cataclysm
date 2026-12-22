@@ -155,6 +155,12 @@ public:
 	void SetBodyMesh(UStaticMesh* Mesh);
 
 	/**
+	 * Draw every slot of the body `SetBodyMesh` laid in this material, for a mesh whose own cannot be used: the Brute's
+	 * rock, whose pack material does not compile for a packaged game (issue #2975). Null, or no mesh, changes nothing.
+	 */
+	void SetBodyMaterial(class UMaterialInterface* Material);
+
+	/**
 	 * Draw a weapon the player threw: this mesh, placed on the projectile by `Relative`, which is
 	 * `UCataclysmWeaponMeshes::ThrownFor`.
 	 *

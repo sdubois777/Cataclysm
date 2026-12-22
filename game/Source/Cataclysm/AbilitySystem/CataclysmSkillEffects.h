@@ -3533,14 +3533,22 @@ public:
 	 * FALSE WHEN THE TWO ARE IN THE SAME PLACE, because there is no direction
 	 * between them to judge, and false for anything with no facing at all.
 	 *
-	 * TRUE WHEREVER THE ATTACKER STANDS while a buff of its own counts its hits after a movement skill as from behind
-	 * (`UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving`, 2026-12-21).
+	 * TRUE WHEREVER THE ATTACKER STANDS while a skill of its own says so: `CountsEveryHitAsFromBehind`.
 	 *
 	 * @return whether the attacker is inside `RearArcDegrees` about the target's
-	 *         back, or its buff says it counts as there
+	 *         back, or a skill of its own says it counts as there
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill Effects")
 	static bool IsBehind(const AActor* Attacker, const AActor* Target);
+
+	/**
+	 * Whether every hit `Attacker` lands now counts as from behind wherever it stands: in the second after a movement skill
+	 * for a holder of Slipstream's skill enchantment (`UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving`), and in the
+	 * first seconds of an aura whose row states `RearHitsSeconds`, Grave Shroud
+	 * (`UCataclysmAuraSkill::StrikesFromBehindAsItBegins`). Asked by `IsBehind`, and beside `IsBehindFrom` by a player's blow
+	 * judged from another place than the player's own, so the two kinds of blow cannot disagree.
+	 */
+	static bool CountsEveryHitAsFromBehind(const AActor* Attacker);
 
 	/**
 	 * `IsBehind`, `ApplyKnockback` and `ApplyPull` measured from a POINT rather than from the instigator's own

@@ -2,6 +2,8 @@
 
 #include "Items/CataclysmAffixRenames.h"
 
+#include "Data/CataclysmDataRows.h"
+#include "Engine/DataTable.h"
 #include "Items/CataclysmItem.h"
 #include "UObject/UnrealType.h"
 
@@ -106,73 +108,127 @@ namespace CataclysmAffixRenamesWalk
 		}
 		return Changed;
 	}
+
+	/** Point one rolled affix at its current row. */
+	int32 RenameInAffix(FCataclysmRolledAffix& Rolled)
+	{
+		const FName Now = FCataclysmAffixRenames::Current(Rolled.Affix);
+		if (Now == Rolled.Affix)
+		{
+			return 0;
+		}
+		Rolled.Affix = Now;
+		return 1;
+	}
+
+	/** What a walk does to each kind of place an affix is stored in; each says how many entries it changed. */
+	struct FVisit
+	{
+		TFunctionRef<int32(FCataclysmRolledAffix&)> Affix;
+		TFunctionRef<int32(TArray<FName>&)> NameList;
+		TFunctionRef<int32(TMap<FName, int32>&)> TierMap;
+	};
+
+	/** The walk itself: every place under `Struct` an affix is stored in, handed to `Visit`. */
+	int32 Walk(const UStruct* Struct, void* Memory, const FVisit& Visit)
+	{
+		if (!Struct || !Memory)
+		{
+			return 0;
+		}
+
+		// A ROLLED AFFIX ITSELF, and nothing below it.
+		if (Struct == FCataclysmRolledAffix::StaticStruct())
+		{
+			return Visit.Affix(*static_cast<FCataclysmRolledAffix*>(Memory));
+		}
+
+		// ANY OTHER STRUCT: every struct field, every array of structs, every list of names `NameListFields` names and
+		// every map `NameMapFields` names.
+		int32 Changed = 0;
+		for (TFieldIterator<FProperty> It(Struct); It; ++It)
+		{
+			if (const FStructProperty* Inner = CastField<FStructProperty>(*It))
+			{
+				for (int32 Index = 0; Index < Inner->ArrayDim; ++Index)
+				{
+					Changed += Walk(Inner->Struct, Inner->ContainerPtrToValuePtr<void>(Memory, Index), Visit);
+				}
+			}
+			else if (const FArrayProperty* Array = CastField<FArrayProperty>(*It))
+			{
+				if (CastField<FNameProperty>(Array->Inner)
+					&& FCataclysmAffixRenames::NameListFields().Contains(Array->GetFName()))
+				{
+					Changed += Visit.NameList(*Array->ContainerPtrToValuePtr<TArray<FName>>(Memory));
+					continue;
+				}
+				const FStructProperty* Element = CastField<FStructProperty>(Array->Inner);
+				if (!Element)
+				{
+					continue;
+				}
+				FScriptArrayHelper Helper(Array, Array->ContainerPtrToValuePtr<void>(Memory));
+				for (int32 Index = 0; Index < Helper.Num(); ++Index)
+				{
+					Changed += Walk(Element->Struct, Helper.GetRawPtr(Index), Visit);
+				}
+			}
+			else if (const FMapProperty* Map = CastField<FMapProperty>(*It))
+			{
+				if (CastField<FNameProperty>(Map->KeyProp) && CastField<FIntProperty>(Map->ValueProp)
+					&& FCataclysmAffixRenames::NameMapFields().Contains(Map->GetFName()))
+				{
+					Changed += Visit.TierMap(*Map->ContainerPtrToValuePtr<TMap<FName, int32>>(Memory));
+				}
+			}
+		}
+		return Changed;
+	}
 }
 
 int32 FCataclysmAffixRenames::RenameInStruct(const UStruct* Struct, void* Memory)
 {
-	if (!Struct || !Memory)
-	{
-		return 0;
-	}
-
-	// A ROLLED AFFIX ITSELF: its row name, and nothing below it.
-	if (Struct == FCataclysmRolledAffix::StaticStruct())
-	{
-		FName& Affix = static_cast<FCataclysmRolledAffix*>(Memory)->Affix;
-		const FName Now = Current(Affix);
-		if (Now == Affix)
-		{
-			return 0;
-		}
-		Affix = Now;
-		return 1;
-	}
-
-	// ANY OTHER STRUCT: every struct field, every array of structs, every list of names `NameListFields` names and
-	// every map `NameMapFields` names.
-	int32 Changed = 0;
-	for (TFieldIterator<FProperty> It(Struct); It; ++It)
-	{
-		if (const FStructProperty* Inner = CastField<FStructProperty>(*It))
-		{
-			for (int32 Index = 0; Index < Inner->ArrayDim; ++Index)
-			{
-				Changed += RenameInStruct(Inner->Struct, Inner->ContainerPtrToValuePtr<void>(Memory, Index));
-			}
-		}
-		else if (const FArrayProperty* Array = CastField<FArrayProperty>(*It))
-		{
-			if (CastField<FNameProperty>(Array->Inner) && NameListFields().Contains(Array->GetFName()))
-			{
-				Changed += CataclysmAffixRenamesWalk::RenameInNameList(
-					*Array->ContainerPtrToValuePtr<TArray<FName>>(Memory));
-				continue;
-			}
-			const FStructProperty* Element = CastField<FStructProperty>(Array->Inner);
-			if (!Element)
-			{
-				continue;
-			}
-			FScriptArrayHelper Helper(Array, Array->ContainerPtrToValuePtr<void>(Memory));
-			for (int32 Index = 0; Index < Helper.Num(); ++Index)
-			{
-				Changed += RenameInStruct(Element->Struct, Helper.GetRawPtr(Index));
-			}
-		}
-		else if (const FMapProperty* Map = CastField<FMapProperty>(*It))
-		{
-			if (CastField<FNameProperty>(Map->KeyProp) && CastField<FIntProperty>(Map->ValueProp)
-				&& NameMapFields().Contains(Map->GetFName()))
-			{
-				Changed += CataclysmAffixRenamesWalk::RenameInTierMap(
-					*Map->ContainerPtrToValuePtr<TMap<FName, int32>>(Memory));
-			}
-		}
-	}
-	return Changed;
+	using namespace CataclysmAffixRenamesWalk;
+	return Walk(Struct, Memory, FVisit{RenameInAffix, RenameInNameList, RenameInTierMap});
 }
 
 int32 FCataclysmAffixRenames::RenameIn(UObject* Object)
 {
 	return Object ? RenameInStruct(Object->GetClass(), Object) : 0;
+}
+
+int32 FCataclysmAffixRenames::LiftHybridsIn(UObject* Object, const UDataTable* AffixTable)
+{
+	if (!Object || !AffixTable)
+	{
+		return 0;
+	}
+	// ONE TIER, LIFTED TO THE LOWEST ITS ROW HAS. A row the table does not hold keeps what was stored.
+	const auto Lift = [AffixTable](FName Affix, int32& Tier) -> int32
+	{
+		const FCataclysmAffixRow* Row = Affix.IsNone()
+			? nullptr
+			: AffixTable->FindRow<FCataclysmAffixRow>(Affix, TEXT("FCataclysmAffixRenames::LiftHybridsIn"),
+													  /*bWarnIfMissing=*/false);
+		if (Row == nullptr || Tier < 1 || Tier >= UCataclysmItemValues::LowestTierOf(Row))
+		{
+			return 0;
+		}
+		Tier = UCataclysmItemValues::LowestTierOf(Row);
+		return 1;
+	};
+	const auto InAffix = [&Lift](FCataclysmRolledAffix& Rolled) { return Lift(Rolled.Affix, Rolled.Tier); };
+	const auto InNameList = [](TArray<FName>&) { return 0; }; // A loot filter rule names affixes and no tier.
+	const auto InTierMap = [&Lift](TMap<FName, int32>& Tiers)
+	{
+		int32 Lifted = 0;
+		for (TPair<FName, int32>& Entry : Tiers)
+		{
+			Lifted += Lift(Entry.Key, Entry.Value);
+		}
+		return Lifted;
+	};
+	return CataclysmAffixRenamesWalk::Walk(Object->GetClass(), Object,
+										   CataclysmAffixRenamesWalk::FVisit{InAffix, InNameList, InTierMap});
 }

@@ -57,7 +57,10 @@ def rows(name: str) -> list[dict]:
 
 
 def designed(weapon_type: str) -> list[str]:
-    """`UCataclysmDropRoll::DamageTypesAvailableTo`, in `DamageTypeNames` order."""
+    """The types the design allows the weapon, in `DamageTypeNames` order: every row of the matrix, its skill written or
+    not. FD1 TO FD5 ASK THE RULE OF A COPY OF THE TABLE IN WHICH EVERY ROW HAS A SKILL, so this is what
+    `UCataclysmDropRoll::DamageTypesAvailableTo` gives there. On the game's own table it gives fewer since 2026-12-21, the
+    types with a skill, and the figures would move whenever a skill was written."""
     present = {row["DamageType"] for row in rows("WeaponSkills.csv") if row["WeaponType"] == weapon_type}
     return [each for each in TYPES if each in present]
 
@@ -128,8 +131,12 @@ def test_the_rule_reads_each_row_and_refuses_for_the_material_before_the_gold() 
 def test_the_infusions_are_held_to_the_drops_maximum_and_a_change_is_not() -> None:
     text = code(FORGE_CPP)
     most = body(text, "int32 UCataclysmForge::MaxDamageTypesOf(")
-    assert "UCataclysmDropRoll::MaxDamageTypesFor(" in most and "UCataclysmDropRoll::DamageTypesAvailableTo(" in most, (
-        "the forge's maximum is no longer the drop's")
+    assert "UCataclysmDropRoll::MaxDamageTypesFor(" in most, "the forge's maximum is no longer the drop's"
+    assert "Item.DamageTypes.Num() + DamageTypesOpenTo(" in most, (
+        "the forge's maximum no longer counts what the weapon carries, so one that dropped with a type that has no skill "
+        "for it would be told it carries more than its most")
+    assert "UCataclysmDropRoll::DamageTypesAvailableTo(" in body(text, "TArray<FName> UCataclysmForge::DamageTypesOpenTo("), (
+        "the forge no longer adds from the drop's types")
     rule = body(text, "FCataclysmForgeDamageTypeWork UCataclysmForge::DamageTypeWorkOf(")
     change = rule.find("if (Craft == ECataclysmForgeDamageTypeCraft::Change)")
     at_most = rule.find("else if (Item.DamageTypes.Num() >= Out.MaxTypes)")
@@ -166,6 +173,8 @@ def test_the_weapon_made_at_creation_keeps_its_chosen_type_and_the_forges() -> N
 
 def test_the_python_copy_gives_the_figures_fd2_asserts() -> None:
     test = TEST_CPP.read_text(encoding="utf-8")
+    assert test.count("const UDataTable* Skills = EverySkillWritten();") == 5, (
+        "FD1 to FD5 no longer ask the rule of the copy with every skill written, which these figures are for")
     pool = [each for each in designed("Sword") if each not in SWORD["types"]]
     assert pool == ["Demonic", "Pestilence", "Famine", "Celestial", "Chaos"], pool
     assert f'FString(TEXT("{", ".join(pool)}"))' in test, "FD2 no longer asserts the sword's open types"

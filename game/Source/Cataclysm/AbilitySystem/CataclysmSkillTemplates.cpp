@@ -13051,8 +13051,9 @@ void UCataclysmMovementSkill::WaveFinished(ACataclysmProjectile* Wave)
 	{
 		return;
 	}
-	// "AND LEAVES THE SAME TRAIL": the charge's own ground, from where the wave was sent to where it stopped.
-	LeaveGroundAlong(Wave->StartedAt, Wave->GetActorLocation());
+	// "AND LEAVES THE SAME TRAIL": the charge's own ground, along the way the wave flew, which a Singularity Well may have
+	// bent. Issue #3250.
+	LeaveGroundAlongPath(Wave->PathFlown());
 }
 
 void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
@@ -15686,6 +15687,7 @@ void UCataclysmAuraSkill::ActivateAbility(
 	}
 
 	bHeld = true;
+	BeganAtSeconds = World->GetTimeSeconds();
 	bEndedForLackOfMana = false;
 	Pulses = 0;
 
@@ -15777,6 +15779,29 @@ void UCataclysmAuraSkill::ActivateAbility(
 			FinishTimer, this, &UCataclysmAuraSkill::Finish,
 			Params.Duration, /*bLoop=*/false);
 	}
+}
+
+bool UCataclysmAuraSkill::StrikesFromBehindAsItBegins(const AActor* Attacker)
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Attacker));
+	const UWorld* World = Attacker ? Attacker->GetWorld() : nullptr;
+	if (!Mine || !World)
+	{
+		return false;
+	}
+	// EVERY RUNNING AURA, ASKED AFRESH, as `UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving` asks every running self
+	// buff: there is nothing to clear when one ends.
+	for (const FGameplayAbilitySpec& Spec : Mine->GetActivatableAbilities())
+	{
+		const UCataclysmAuraSkill* Aura = Spec.IsActive() ? Cast<UCataclysmAuraSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Aura && Aura->bHeld && Aura->Params.RearHitsSeconds > 0.0f
+			&& World->GetTimeSeconds() - Aura->BeganAtSeconds <= Aura->Params.RearHitsSeconds)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 bool UCataclysmAuraSkill::Reserves(const UAbilitySystemComponent* AbilitySystem) const

@@ -27,6 +27,8 @@ WHAT IS ASSERTED HERE.
     the Shield is excluded from the weapon types the creator offers, and the
       design document states the reason the exclusion rests on
     every other weapon type in the item bases table IS offered
+    every weapon type offered has a damage type with skills written, and every
+      damage type a weapon, so the creator has no dead end
     the pair a character has when nobody has chosen is itself a legal choice
     the control tables carry the key that opens the creator
 
@@ -248,6 +250,42 @@ def test_every_other_weapon_type_is_offered(offered_weapon_types):
     )
 
 
+def pairs_with_a_skill_written() -> set[tuple[str, str]]:
+    """The weapon type and damage type of every row that names a skill."""
+    return {(row["WeaponType"].strip(), row["DamageType"].strip())
+            for row in rows_of(WEAPON_SKILLS) if row["SkillName"].strip()}
+
+
+def test_no_weapon_type_and_no_damage_type_is_a_dead_end(offered_weapon_types):
+    """The creator offers a pair only when a skill is written for it.
+
+    Ruled 2026-12-21, `UCataclysmCharacterCreation::RefusalFor`. So a weapon type
+    with nothing written for any damage type would be a button leading to a list
+    with nothing to press, and a damage type written for no weapon could never be
+    chosen at all. `Cataclysm.Creation.EveryPairAPlayerCanChooseHasASkillAndEvery
+    WeaponHasAPair` asks the same of the imported tables in the engine; this asks
+    it of the files, on every pull request.
+    """
+    written = pairs_with_a_skill_written()
+
+    dead_weapons = sorted(weapon for weapon in offered_weapon_types
+                          if not any(pair[0] == weapon for pair in written))
+    assert not dead_weapons, (
+        f"The creator offers {dead_weapons}, and {WEAPON_SKILLS.name} has no "
+        "skill written for any damage type on them."
+    )
+
+    damage_types = {row["DamageType"].strip() for row in rows_of(WEAPON_SKILLS)}
+    assert len(damage_types) == 8, sorted(damage_types)
+    dead_types = sorted(
+        damage for damage in damage_types
+        if not any((weapon, damage) in written for weapon in offered_weapon_types))
+    assert not dead_types, (
+        f"No weapon the creator offers has a skill written for {dead_types} in "
+        f"{WEAPON_SKILLS.name}, so nobody can choose them."
+    )
+
+
 def test_the_pair_a_character_has_by_default_is_itself_a_legal_choice(
         offered_weapon_types):
     """The two stand-ins the creator replaces must be choosable.
@@ -274,11 +312,11 @@ def test_the_pair_a_character_has_by_default_is_itself_a_legal_choice(
         "offer."
     )
 
-    carried = {row["DamageType"].strip() for row in rows_of(WEAPON_SKILLS)
-               if row["WeaponType"].strip() == weapon}
-    assert damage in carried, (
-        f"The default pair is {weapon} and {damage}, but "
-        f"{WEAPON_SKILLS.name} says a {weapon} carries {sorted(carried)}."
+    startable = sorted(pair[1] for pair in pairs_with_a_skill_written()
+                       if pair[0] == weapon)
+    assert damage in startable, (
+        f"The default pair is {weapon} and {damage}, but {WEAPON_SKILLS.name} "
+        f"has skills written for a {weapon} with {startable} only."
     )
 
 

@@ -5,9 +5,10 @@ day, Base Gold 250, since crafting slice 3 (issue #2919) adds every chosen affix
 "1 day per tier of affix. (Max of 8)" until then); Affix Shifting (Stat Type), a Crystal of Instability,
 15 CR, 1 base day, Base Gold 250. An addition takes the affix chosen, learned and at tier 1 since crafting slice 3
 (T1 to T7 under Q8 before), among those a drop could put on the slot, prefix or suffix (Q10), never one of a stat group the piece holds; its roll is drawn in the tier
-(Q11); it needs a free slot of the four and promotes the piece. A shift draws another affix from the same position's
-pool, never itself and never one of a group the piece holds (Q3), and keeps the tier and the roll (Q4); a resistance's
-damage types are drawn again (Q5).
+(Q11); it needs a free slot of the four and promotes the piece. A HYBRID IS ADDED AT TIER 3, the lowest it has, at the
+price of the addition and the two raises (issue #2915); the sheet does not say so yet. A shift draws another affix from
+the same position's pool, never itself, never one of a group the piece holds (Q3) and never a hybrid below tier 3
+(#2915), and keeps the tier and the roll (Q4); a resistance's damage types are drawn again (Q5).
 
 WHAT EACH CHECK HOLDS, and what would go wrong without it:
 
@@ -15,7 +16,8 @@ WHAT EACH CHECK HOLDS, and what would go wrong without it:
      constant charge two prices;
   2. each rule reads its row's Base Gold and refuses for the material before the gold, gold last;
   3. an addition needs a free slot of the four and promotes the piece by the definition of rarity;
-  4. a shift keeps the tier and the roll, never draws the affix it was, and never one of a group the piece holds;
+  4. a shift keeps the tier and the roll, never draws the affix it was, never one of a group the piece holds, and never
+     one whose lowest tier is above the tier kept;
   5. the Python copy of the pool and the addition's draw gives the exact figures FC2 asserts;
   6. the craft writes the item the plan drew, drawing nothing again, and passes the days after;
   7. the screen offers the chooser only for a piece with a free slot.
@@ -175,8 +177,8 @@ def test_the_sheets_two_rows_hold_the_forges_figures() -> None:
     per_day = constant("GoldPerCraftDay")
     for row_field, material_field, impact, days, gold in (
             ("DeterministicAffixOperationRow", "SchematicFragmentsRow",
-             f"{constant('DeterministicAffixResiduePerTier') * constant('AddedAffixTier'):g} CR",
-             f"{constant('AddedAffixTier'):g}", per_day * constant("AddedAffixTier")),
+             f"{constant('DeterministicAffixResidue'):g} CR",
+             f"{constant('DeterministicAffixBaseDays'):g}", per_day * constant("DeterministicAffixBaseDays")),
             ("AffixShiftingOperationRow", "CrystalOfInstabilityRow", f"{constant('AffixShiftingResidue'):g} CR",
              f"{constant('AffixShiftingBaseDays'):g}", per_day * constant("AffixShiftingBaseDays"))):
         row = operations.get(names.get(row_field, ""))
@@ -204,12 +206,24 @@ def test_each_rule_reads_its_row_and_refuses_for_its_material_before_its_gold() 
         assert -1 < rule.find(material) < rule.find(gold), f"{signature} asks for gold before its material"
         assert rule.rfind("Out.Refusal") == rule.find("Out.Refusal = " + gold), f"{signature}: gold is not the last refusal"
     add = body(text, "FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(")
-    # ITS TIER IS ALWAYS 1 since crafting slice 3 (issue #2919), so its residue is 5 and its base days 1 by the per-tier
-    # rule the sheet states.
-    assert "Out.Tier = AddedAffixTier;" in add, "an addition is no longer made at tier 1"
-    assert "DaysFor(Item.Residue, FMath::Min(Out.Tier, DeterministicAffixMaxBaseDays))" in add, (
-        "an addition's base days are no longer its tier, at most 8")
-    assert "DeterministicAffixResiduePerTier * static_cast<float>(Out.Tier)" in add, "an addition's residue is not 5 a tier"
+    # ITS TIER IS THE AFFIX'S LOWEST: 1 since crafting slice 3 (issue #2919), and 3 for a hybrid (issue #2915), which pays
+    # the raises from 1 to 2 and from 2 to 3 with the addition, each as `AffixWorkOf` charges it.
+    raised = body(text, "FCataclysmForgeAffixWork UCataclysmForge::AffixWorkOf(")
+    assert "Out.Tier = UCataclysmItemValues::LowestTierOf(Row);" in add, "an addition is no longer made at its lowest tier"
+    assert "float Added = DeterministicAffixResidue;" in add and "int32 BaseDays = DeterministicAffixBaseDays;" in add
+    assert "for (int32 FromTier = 1; FromTier < Out.Tier; ++FromTier)" in add, "an addition above tier 1 pays no raise"
+    for in_the_raise, in_the_addition in (
+            ("Added = UpgradeAffixTierResiduePerTier * static_cast<float>(Rolled.Tier);",
+             "Added += UpgradeAffixTierResiduePerTier * static_cast<float>(FromTier);"),
+            ("BaseDays = Rolled.Tier + 1;", "BaseDays += FromTier + 1;"),
+            ("BaseGold = BaseGoldOf(UpgradeAffixTierOperationRow, GoldPerCraftDay);",
+             "GoldFor(BaseGoldOf(UpgradeAffixTierOperationRow, GoldPerCraftDay), Item.Residue, DifficultyTier)")):
+        assert in_the_raise in raised, f"a raise no longer charges by {in_the_raise}"
+        assert in_the_addition in add, f"an addition above tier 1 no longer charges by {in_the_addition}"
+    assert "Out.ResidueAfter = Item.Residue + Added;" in add and "Out.Days = DaysFor(Item.Residue, BaseDays);" in add
+    crystals = add.find("Out.PotencyCrystalsHeld < Out.PotencyCrystals")
+    assert -1 < add.find("Adding an affix takes Schematic Fragments") < crystals < add.find('GoldRefusal('), (
+        "an addition does not refuse for its Potency Crystals between its fragments and its gold")
 
 
 # --------------------------------------------------------------------------
@@ -225,9 +239,10 @@ def test_an_addition_needs_a_free_affix_slot_and_promotes_the_piece() -> None:
         "an addition still counts enchantments against the affix slots")
     assert "RarityOf(Item.EnchantmentCount, Item.Affixes.Num() + 1, Out.ToRarity)" in add, (
         "an addition's rarity is not read from one more affix")
-    # AT TIER 1, AND ONLY A LEARNED AFFIX, since crafting slice 3 (issue #2919): the tier 1 to 7 check went with the tier.
+    # AT ITS LOWEST TIER, AND ONLY A LEARNED AFFIX, since crafting slice 3 (issue #2919): the tier 1 to 7 check went with
+    # the tier.
     assert "Tier < 1 || Tier > UCataclysmItemValues::MaxAffixTier" not in add, "an addition still takes a tier"
-    assert "if (KnownTier < 1)" in add, "an addition is not refused for an affix not learned"
+    assert "if (KnownTier < Out.Tier)" in add, "an addition is not refused for an affix not learned to the tier it is made at"
     assert "AddableAffixesFor(Item, AffixTable, BaseTable).Contains(AffixRow)" in add, (
         "an addition is not held to the affixes the piece can take")
 
@@ -237,6 +252,7 @@ def test_a_shift_keeps_tier_and_roll_and_draws_neither_itself_nor_a_held_group()
     assert "Out.Tier = Rolled.Tier;" in shift and "Out.Roll = Rolled.Roll;" in shift, "a shift no longer keeps tier and roll"
     assert len(re.findall(r"Out\.(Tier|Roll) = ", shift)) == 2, "a shift writes its tier or roll a second time"
     assert "Candidate.Affix == Rolled.Affix" in shift, "a shift can draw the affix it was"
+    assert "UCataclysmItemValues::LowestTierOf(Row) > Rolled.Tier" in shift, "a shift below tier 3 can draw a hybrid (#2915)"
     assert "UCataclysmDropRoll::CandidatesFor(AffixTable, Slot, FromRow->Position, Stream, Candidates)" in shift, (
         "a shift no longer draws from the same position's pool")
     assert "Groups.Intersect(Held).Num() == 0" in shift, "a shift can draw a stat group the piece holds"

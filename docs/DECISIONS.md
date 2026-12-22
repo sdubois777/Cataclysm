@@ -2,6 +2,103 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — For Grave Shroud's first 5 seconds every hit its holder lands counts as from behind, beside the aura it keeps (issue #2885)
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written**, and nobody has played it.
+- The sentence and the parameter of the row `Death_Dagger_Support` are on a branch of their own,
+  `docs/grave-shroud-sentence`, because the design workbook cannot be merged. Both branches land together.
+
+**THE RULING.** The project owner, 2026-12-21, "Yes, all five" to a list whose Grave Shroud line was: the aura of Necrosis
+stays, and the skill also gets the 5 second window in which every hit you land counts as from behind. The three enchantments
+that act on the aura stay as they are.
+
+**WHAT CHANGED.**
+- An aura's row may state `RearHitsSeconds=<seconds>`. Grave Shroud's states 5 of its 6.
+- **From its start, every hit its holder lands counts as from behind**, of any skill and wherever the holder stands: a
+  strike's, a shot's, and a blow cast from another place, such as a gadget's copy of a skill. So a skill's more damage from
+  behind, Slipstream's refund and every bonus that asks for a hit from behind all count it.
+- The holder's own hits, not its minions'. A second use opens the window again; an aura ended early closes it.
+- **One function answers for a holder's own skills**, `UCataclysmSkillEffects::CountsEveryHitAsFromBehind`: Slipstream's
+  skill enchantment after a move, and this. The four places that judge who struck from behind ask it.
+
+**Tests:** `Cataclysm.GraveShroudWindow.`, three.
+
+---
+
+## 2026-12-21 — A press on an enemy out of reach attacks from where the player stands while a movement key steers or Left Shift is held, a held attack goes on after its enemy's death, and three smaller faults found by reading
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written**, and nobody has played it. The bent flight of Cinder Rush's
+  wave was worked out in a copy of the turning rule, not flown.
+- All five were found by other sessions reading today's earlier fixes, and not in play.
+
+**THE TWO RULINGS ON THE BASIC ATTACK** (the coordinating session, 2026-12-21, under the owner's delegation), both so that a
+press or a held button on an enemy does no less than the same one on open ground (issue #2949):
+- **A press on an enemy out of reach**, while a movement key steers or Left Shift is held, did nothing: the walk into reach
+  is ordered only without them, and a named target out of reach is not swung at. It now attacks toward the cursor from
+  where the player stands. An enemy in reach is still the target.
+- **An attack held on an enemy ended with that enemy's death.** Under keyboard movement, or with Left Shift held, it now
+  goes on toward the cursor. Under mouse movement without Left Shift it ends as before, so that the character does not
+  begin to walk by itself.
+
+**WHAT FOLLOWS FROM THEM, chosen while building:**
+- A click on an enemy let go of with Left Shift held orders no walk to it once the key is up.
+- An enemy that is gone because the floor changed counts as one that died: a button still held goes on toward the cursor
+  where a press on open ground attacks.
+- With the basic attack converted into a skill gadget or trap, neither rule attacks: only a press on an enemy places one.
+
+**THE THREE SMALLER FAULTS:**
+- **Cinder Rush sent ahead as a wave left its fire on a straight line** although a Singularity Well had bent the wave. The
+  trail now lies along the way the wave flew, as the ground of every other shot does since #3250.
+- **A bonus "for every 10, 50 or 100 armour" paid one step too few** when the armour is held a hair under a step: 200 armour
+  with 5% increased is held as 209.99998, and the reading was rounded down to a whole number before #2905's allowance was
+  applied. The reading itself is counted now.
+- **The forge's row "Add a learned affix" showed a hybrid's price**, or refused for missing Potency Crystals, before the
+  player had chosen an affix, although a plain one could be added for 250 gold. Until one is chosen it reads the first
+  plain affix the piece can take, and the first of all only when hybrids alone are learned (issue #2915).
+
+**Tests:** two in `Cataclysm.BasicReach.`, one in `Cataclysm.ShotPath.`, one in `Cataclysm.HybridTier.`, and the armour
+reading in `Cataclysm.StatPipeline.AReadingAHairUnderAWholeStepCountsAsOnIt`.
+
+---
+
+## 2026-12-21 — A minion beside its walking player walks on at the player's own speed instead of stopping and setting off again (issue #3023)
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written**, and nobody has played it.
+- **Two figures are judgements**: a minion comes no nearer than 1 metre to a player who is walking, and a player whose walk
+  points within 60 degrees of straight at the minion is one the minion waits for.
+- **A minion can still stop, once, after the player turns sharply**: a turn brings the player nearer to it, and within 1
+  metre it stands until the player has gone on.
+
+**WHAT WAS WRONG.** The project owner, 2026-12-02: "Brutes have stopped walking fluidly, instead they're kinda stutter
+stepping. The skelly mages and risen minions appear to do the same". The Brute's half was settled earlier today: a chasing
+Brute has no slow frame on a floor with a navigation mesh. The minion's half was measured by
+`Cataclysm.SteadyWalk.AMinionFollowingAWalkingPlayerIsMeasuredFrameByFrame` in the joint run of 2026-12-21: a Skeletal
+Mage following a player at 400 cm/s for 20 seconds stopped **13 times, and 105 of 570 frames were under half its speed**.
+A minion walks at 1.25 times its player's speed (the owner's ruling of 2026-11-20), so it caught the player up, stopped 3
+metres from it, and set off again when the player had gone on.
+
+**THE RULING.** The coordinating session, 2026-12-21, under the owner's delegation: within 3 metres of the place it is
+walking to, while that place moves, a minion walks at its player's own speed, and at 1.25 times again once it falls behind.
+
+**WHAT CHANGED.**
+- `ACataclysmEnemyController::FollowCommander` stops a follower within 3 metres only when its commander does not walk, or
+  walks toward it. Otherwise it walks on, and `IsKeepingPace` says so.
+- `UCataclysmCommand::HeldToTheCommandersPace` holds such a follower to its commander's walking speed, before the slow a
+  skill use puts on it. It is asked last, after the follower's own hastes, because any speed above the player's would carry
+  it into the player. It is asked in the three places a follower's speed is written: a summoned minion's, a creature's and
+  a Brute's.
+- **It is one rule for every follower**, so it holds for a summon, a thrall, a minion led to the point ahead of the player,
+  and a monster's own followers.
+- A player that blinks or dashes has no walk while it does, so nothing changes there.
+
+**Tests:** `Cataclysm.FollowerPace.`, three; and the measured walk above now runs twice, with the player's walk hidden from
+the minion as its control, and holds the second run to a third of the control's stops at most.
+
+---
+
 ## 2026-12-21 — An Unreal window is run by one tool from registration files, for one branch or for several joined ones, and stops at the first difference from what was registered
 
 **SAID FIRST.**
@@ -174,6 +271,105 @@ Singularity's figures at levels 1 and 100. They had not run when this entry was 
 
 ---
 
+## 2026-12-21 — The Brute's rock throw is warned of for as long as its animation lasts, 1.67 seconds instead of 1, and the rock is drawn in the project's own stone (issues #416, #2975)
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written**, and nobody has played it. The Python checks of the same
+  figures were run.
+- **The rock becomes easier to avoid.** A player has two thirds of a second more to walk out of the circle. The rock's
+  damage, its 12 second cooldown and its flight are unchanged.
+- **The rock's colour, 6B6159, a dark warm grey, is a judgement.** Nobody has seen it.
+
+**WHAT WAS WRONG WITH THE THROW.** The rock leaves the Brute's hand 1.672 seconds into its animation: 1.133 to tear it out
+of the ground and 0.539 into the clip after that. The warning was 1 second, what the wind-up rule (0.4 + Radius ÷ 3.5)
+gives a 2.1 metre circle, so the whole movement was played 1.67 times as fast as it was made. The project owner on
+2026-08-09, from playing it: "oh, his arms do move too fast. It looks like he's throwing the rock super fast but then it
+comes out much slower than expected."
+
+**THE RULING.** The coordinating session, 2026-12-21: the warning lasts as long as the animation, 1.67 seconds, and the
+design's wind-up rule says a warning is at least as long as the animation that shows it.
+
+**WHAT CHANGED.**
+- `RockThrowWindUpSeconds` is 1.67. The animation plays at the speed it was made at, and still lets the rock go exactly
+  when the warning ends.
+- The design document states the rule in its Attack Telegraphs section, and the Brute's own section states the new
+  figures: a player has about 2.4 seconds at the shortest throw and 3.1 at the longest, from the circle appearing to the
+  rock landing.
+- The simulation has the rule as `warning_seconds` in `sim/cataclysm_sim/enemy_abilities.py`: the longer of the marker's
+  own time and the animation's.
+
+**OTHER ATTACKS THAT ARE PLAYED FASTER TO FIT THEIR WARNING, NOT CHANGED HERE.** Read from the constants in the code, not
+looked at in play. Whether they follow the same rule is asked of the coordinating session.
+
+| Attack | Its animation, to the blow | Its warning | Played at |
+| :-- | :-: | :-: | :-: |
+| the Gunner's The Eleven | 1.717 s | 0.6857 s | 2.50 |
+| the Hellhound's Hellrush, the clip of its wind-up | 1.133 s | 0.83 s | 1.37 |
+| the Centurion's throw | 1.25 s | 0.9714 s | 1.29 |
+| the Gunner's Spread Shot, a quick cast with no marker | 0.617 s | 0.5 s | 1.23 |
+
+The Gatekeeper's Soulfall and Soul Harvest play whole clips of 1.833 and 2.633 seconds inside warnings of 1.257 and 2.0.
+When the blow falls inside those clips is not recorded, so whether they are too fast is not known.
+
+**WHAT WAS WRONG WITH THE ROCK.** Its material came with the art pack, and four of its texture nodes name no texture, so it
+does not compile for a packaged game (the packaging log of 2026-11-28, and again of 2026-12-21). A packaged game drew the
+rock, and the hole it came out of, in the engine's default material.
+
+**WHAT CHANGED.** The rock in the hand, the rock in the air and the hole in the floor wear one material, the project's own
+stone `/Game/Effects/M_WarlordStone`, which the Warlord turns to stone in and which is lit, opaque and cooked. The art pack
+is not in git, so an edit of the pack's material would have existed on one machine only. The next packaging log still
+names the pack's material if anything cooks it; what matters is that nothing draws it.
+
+---
+
+## 2026-12-21 — A hybrid affix starts at tier 3 wherever one is made: the forge adds it there for the price of the addition and both raises, a shift below tier 3 never draws one, and a saved one below tier 3 is read as tier 3 (issue #2915)
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written.** The Python checks of the same rules were run.
+- **Adding a hybrid takes 1 day of the run, where adding a plain affix and raising it to tier 3 by hand takes 3.** It is 6
+  forge days, and the run spends a fifth of them, rounded, and at least one. Three crafts of 1, 2 and 3 forge days cost the
+  run a day each.
+- **The add row's words are longer** ("Add a learned affix (adds at tier 1, a hybrid at tier 3)…") and wrap onto a second
+  line. Nobody has seen it on the screen, and nobody has played it.
+
+**WHAT WAS WRONG.** A hybrid at tier N grants each half at that half's tier N - 2, and there is no tier below 1, so a
+hybrid at tier 1 or 2 is worth exactly what it is at tier 3 (the entry of 2026-11-25). The drop has raised a hybrid to
+tier 3 since then. The forge did not:
+- since 2026-12-16 it adds every chosen affix at tier 1, so a hybrid cost what any affix costs and was worth its tier 3 at
+  once, and the raises from 1 to 2 and from 2 to 3 then took a Potency Crystal, gold and days each and changed nothing;
+- a shift keeps the tier of the affix it replaces, so an affix at tier 1 or 2 could become a hybrid at that tier;
+- the empire tree's Rough Draft gives its affix at the best tier a drop can carry, which is tier 2 on a tier 1 run.
+
+**THE RULING.** The coordinating session, 2026-12-21: "A, the full price of tier 3 (35 residue, 6 days, 750 gold, 1
+Schematic Fragments, 2 Potency Crystals). One price for one result."
+
+**WHAT CHANGED.**
+- **One function says the lowest tier an affix is made at**, `UCataclysmItemValues::LowestTierOf`: 3 for a hybrid, 1 for
+  every other. The drop, the chosen-affix craft, the shift, Rough Draft and the read of a save all ask it.
+- **The chosen-affix craft** adds a hybrid at tier 3 for the addition and the raises from 1 to 2 and from 2 to 3 together:
+  5 + 10 + 20 residue, 1 + 2 + 3 forge days, three times 250 gold before residue and tier scale it, one Schematic
+  Fragments and two Potency Crystals. It is one craft, so its gold and days read the piece's residue once, before it. The
+  forge's row names both materials with what is held, and the first press's question names both.
+- **Affix Shifting** never turns an affix below tier 3 into a hybrid, and its question says so. **A JUDGEMENT:** the other
+  way, lifting the result to tier 3, would have sold two raises for a shift's price. From tier 3 up a shift draws hybrids
+  as before.
+- **Rough Draft** gives a hybrid at tier 3 at the least, as a drop does.
+- **What is saved.** A hybrid stored below tier 3, and a hybrid learned below tier 3, are lifted to 3 when a character's or
+  an account's record is read, in the walk that points old affix names at their current rows. No value on any character
+  changes. What changes is the tier the screens show and the merchant pays for, and that the next raise goes from 3 to 4.
+
+**THE EARLIER RULING ON SAVES IS KEPT IN EFFECT.** On 2026-11-25 the coordinating session ruled that a hybrid saved at tier
+1 or 2 "is read as tier 3 with no save step", and a step rewriting stored tiers was not chosen. There is still no save step
+and no new save version: the record is corrected in memory as it is read, as renamed affixes are, and the file changes only
+when the game next writes it. Lifting it in the one place it is read means the screens, the merchant, dismantling and the
+raise, which read the stored tier, need no rule of their own.
+
+**WHAT DID NOT CHANGE.** The Crafting sheet still says of the chosen-affix craft "always added at tier 1", and so does
+`game/Data/ForgeOperations.csv`, which is generated from it. No code reads those words. The sheet's sentence waits for the
+next change to the workbook.
+
+---
+
 ## 2026-12-21 — Seven more skill enchantments, each changing whom a skill reaches or where it starts: Flashpoint carries on through enemies to the next burning ones, Impaler's circle grows while its trap waits, Impale tears the spear out of a pinned enemy, Quietus deals the enemy struck a share of its cash-in, Searing Lash cracks behind too, Armor Piercing Bolt is fired from a gadget, Tether binds up to 4 (rows batch 13)
 
 **SAID FIRST.**
@@ -330,6 +526,87 @@ character's state already, so the row's condition is judged. `CONDITIONED_STATS_
 
 ---
 
+## 2026-12-21 — A weapon drops with, and the forge adds, only a damage type that has skills written for that weapon type; a weapon that already carries another keeps it
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written.** The Python checks of the same tables were run.
+- **A Shield and a two-handed Crossbow now drop with War and nothing else**, because War is the only damage type with
+  skills for either. The enchantment "This weapon has 2-4 damage types" therefore adds nothing on those two, and reaches
+  no more than 2 on an Axe, a Crossbow, a Staff or a Wand, until more skills are written.
+- **Nobody has played it.**
+
+**THE RULING.** The coordinating session, 2026-12-21, on the question the character creation entry below left open:
+"Leave a damage type out of the drop and out of the forge until that weapon has a skill for it, read from the same rule
+as character creation, so each type comes back by itself. Dropped weapons keep their types." And: "If a type list becomes
+empty for some weapon, that weapon draws from the types it has skills for; never a weapon with none."
+
+**WHY.** The design allows 80 pairs of weapon type and damage type. 38 have all their weapon's skills written and 42 have
+none. A drop counted all 80. So, with every weapon type equally likely, the count drawn evenly from 1 to the most the
+weapon can hold, and the types drawn evenly:
+
+| | Before | Now |
+|---|:-:|:-:|
+| Dropped weapons carrying at least one type with no skill for them | 83% | 0 |
+| Dropped weapons carrying only such types, whose holder had the basic attack and nothing else from it | 20% | 0 |
+| Damage types on a dropped weapon, on average | 2.79, of which 1.47 had no skill | 1.86 |
+
+**NO CLASS TREE GETS HARDER TO OPEN.** A weapon's damage types also decide which passive trees a character can spend in.
+The nine trees that have nodes belong to War, Demonic and Death, and every pair the design allows for those three has its
+skills. They come up more often: a dropped weapon carries War 62% of the time (45% before), Demonic 53% (38%) and Death
+48% (33%). Pestilence, Famine, Celestial, Chaos and Void each have skills for one weapon type, and a dropped weapon
+carries each about 5% of the time (26% to 51% before).
+
+| Weapon | Can carry | Not until its skills are written | Most it holds now | Once all are written |
+|---|---|---|:-:|:-:|
+| Sword | War, Demonic, Death, Famine | Pestilence, Celestial, Chaos | 4 | 4 |
+| Dagger | War, Demonic, Death | Pestilence, Famine, Chaos, Void | 3 | 4 |
+| Axe | War, Demonic | Famine, Chaos | 2 | 4 |
+| Fist | War, Demonic, Death, Pestilence | Famine, Chaos, Void | 4 | 4 |
+| Wand | Demonic, Death | Pestilence, Famine, Celestial, Chaos, Void | 2 | 4 |
+| Whip | War, Demonic, Death, Chaos | Pestilence, Famine, Void | 4 | 4 |
+| Shield | War | Celestial, Chaos | 1 | 3 |
+| Crossbow | War, Death | Pestilence, Celestial, Chaos | 2 | 4 |
+| Greatsword | War, Demonic, Death, Void | Celestial, Chaos | 4 | 6 |
+| Greataxe | War, Demonic, Death | Chaos | 3 | 4 |
+| Spear | War, Demonic, Death | Pestilence, Celestial, Chaos, Void | 3 | 7 |
+| Staff | Demonic, Death | Pestilence, Famine, Celestial, Chaos, Void | 2 | 7 |
+| 2H Crossbow | War | Pestilence, Chaos | 1 | 3 |
+| Warhammer | War, Demonic, Celestial | Famine, Chaos, Void | 3 | 6 |
+
+Counted from `game/Data/WeaponSkills.csv` and `ItemBases.csv` at `96da607ad`. The game reads the table each time, so a
+pair comes back when its skills are written and nothing here has to change. Two one-handed weapons still reach more
+damage types than one two-handed weapon: 5 against 4 now, 8 against 7 once every pair is written.
+
+**WHAT CHANGED.**
+- `UCataclysmDropRoll::DamageTypesAvailableTo` lists a damage type only when a row for the weapon type has a skill name and
+  a slot the game has, which are the two things `UCataclysmWeaponSkills::SkillsFor` asks of a row and character creation
+  counts by. A drop, the merchant's stock, the enchantment that adds damage types and the forge all draw from it.
+- The most a weapon can hold is still the lower of its base's limit and the types there are for it. Those are now the types
+  it carries and the types with skills that it lacks, so a weapon that dropped with a type that has no skill is never told
+  it carries more than its most, and can still be given the others.
+- An item's tooltip asks the forge for that number (`UCataclysmForge::MaxDamageTypesOf`) where it worked out its own.
+- The forge's refusal when nothing is left to add says "No other damage type has skills for that weapon."
+- **An older weapon is left as it is.** Nothing changes a saved weapon's types, and the forge's change-a-type craft can
+  still turn a type with no skills into one that has them.
+
+**A WEAPON ROLLED FROM A GIVEN SEED IS A DIFFERENT WEAPON THAN BEFORE**, because fewer or other types are drawn before its
+enchantments. Saves hold their weapons and the merchant's stock as rolled pieces, so nothing a player has is changed.
+
+No genre research: this is what the game hands out while its content is unfinished, not a formula, an affix or a mechanic.
+
+**NOT PROVED.** Nobody has played it. What the new tests measure is written here when they have run.
+
+**Affects:** `game/Source/Cataclysm/Items/CataclysmDropRoll.cpp` and `.h`,
+`game/Source/Cataclysm/Items/CataclysmForge.cpp` and `.h`,
+`game/Source/Cataclysm/Interface/CataclysmItemTooltip.cpp`, comments in `CataclysmForgeLayout.h`,
+`CataclysmForgeWidget.h` and `CataclysmCharacterCreation.h`,
+`game/Source/Cataclysm/Tests/CataclysmWrittenDamageTypesTests.cpp` and `CataclysmWrittenSkillsTestTable.h` (new),
+`CataclysmDropRollTests.cpp`, `CataclysmExtraDamageTypesTests.cpp`, `CataclysmForgeDamageTypesTests.cpp`,
+`CataclysmItemTooltipTests.cpp`, `tools/tests/test_damage_type_availability_matches_the_design.py`,
+`tools/tests/test_the_forge_changes_damage_types.py`, `docs/Cataclysm_GDD_v2.md`, `docs/Play_Loop_Checklist.md`.
+
+---
+
 ## 2026-12-21 — The code for the Void Staff and Warhammer skills: pulls to a landing point, a pull as a delay begins, blows that drag the neighbours of what they strike, a strike that lands twice, and ground that draws enemies in
 
 **SAID FIRST.**
@@ -455,6 +732,74 @@ the round trip. The older scripts that wrote the four enchantments leave a later
 (`effect_rows_of` in `tools/apply_skill_enchantments_2026_12_04.py`). The learned enchantments count in
 `CataclysmLearnedEnchantmentsTests.cpp` is predicted at 568 (554 and fourteen, none a set's), and the seeded draws in
 `CataclysmSkillEnchantmentRollTests.cpp` are recorded from the Unreal run, as batch 11 did.
+
+---
+
+## 2026-12-21 — Character creation offers a damage type only when a skill is written for it with the chosen weapon; one the weapon can never carry is still listed greyed, and a saved character keeps the pair it has
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written.** The Python checks of the same tables were run.
+- **It is about the creation screen and the console command only.** A dropped weapon, the forge and an item's tooltip
+  still count a damage type whether or not its skills are written, so a weapon found later can still carry a type that
+  gives its holder no skill. That is a question put to the coordinating session, not answered when this was written.
+  **It was answered the same day, and all three follow this rule since: the entry on dropped weapons, above.**
+- **Nobody has played it.**
+
+**THE RULING.** The coordinating session, 2026-12-21, on a finding of the open-issue review: "hide the choice, do not
+show it disabled; a saved character must still load".
+
+**WHY.** 13 weapon types can be chosen at creation, and with the damage types each can carry they make 77 pairs. Each
+pair has all five of its weapon's skills written, or none. **40 of the 77 have none**, and a character made from one of
+those had its basic attack and nothing on its six keys. The screen said so in one line under the choice and let the
+player confirm it.
+
+| Weapon | Offered | Left off the list | Greyed, never carried |
+|---|---|---|:-:|
+| Sword | Death, Demonic, Famine, War | Celestial, Chaos, Pestilence | 1 |
+| Dagger | Death, Demonic, War | Chaos, Famine, Pestilence, Void | 1 |
+| Axe | Demonic, War | Chaos, Famine | 4 |
+| Fist | Death, Demonic, Pestilence, War | Chaos, Famine, Void | 1 |
+| Wand | Death, Demonic | Celestial, Chaos, Famine, Pestilence, Void | 1 |
+| Whip | Chaos, Death, Demonic, War | Famine, Pestilence, Void | 1 |
+| Crossbow | Death, War | Celestial, Chaos, Pestilence | 3 |
+| Greatsword | Death, Demonic, Void, War | Celestial, Chaos | 2 |
+| Greataxe | Death, Demonic, War | Chaos | 4 |
+| Spear | Death, Demonic, War | Celestial, Chaos, Pestilence, Void | 1 |
+| Staff | Death, Demonic | Celestial, Chaos, Famine, Pestilence, Void | 1 |
+| 2H Crossbow | War | Chaos, Pestilence | 5 |
+| Warhammer | Celestial, Demonic, War | Chaos, Famine, Void | 2 |
+
+Counted from `game/Data/WeaponSkills.csv` at `1f13cadea`. The game reads the table each time, so a pair joins the list
+when its skills are written and nothing here has to change.
+
+**WHAT CHANGED.**
+- `UCataclysmCharacterCreation::RefusalFor` refuses a pair with no skill written, after the refusals it had: a weapon no
+  character starts with, and a damage type the weapon cannot carry. The screen and `Cataclysm.ChooseAtCreation` both ask
+  it, so neither can make such a character.
+- The creation screen's damage list is the eight types less those the chosen weapon carries with no skill written. With no
+  weapon chosen all eight are listed, as before.
+- Choosing another weapon drops a chosen damage type that the new weapon cannot start with, where before it dropped only
+  one the new weapon could never carry.
+- **A saved character is judged by nothing.** Loading sets the choice directly, so one made with a pair that is no longer
+  offered loads with it. A test holds that.
+
+**A JUDGEMENT: A TYPE THE WEAPON CAN NEVER CARRY STAYS LISTED AND GREYED.** The ruling was about pairs with no skill
+written. The greyed ones say something the player keeps needing, which weapons go with which types, and that does not
+change as skills are written. Hiding both would be one line.
+
+**ALSO CORRECTED.** The design document said the design allows 390 pairs and 58 have a skill designed, and that the creator
+says how many skills exist before the choice is taken. Both counts were old, and the sentence is replaced.
+
+No genre research: this is what a screen offers while its content is unfinished, not a formula, an affix or a mechanic.
+
+**NOT PROVED.** Nobody has played it, and the screen itself has not been looked at with a shorter list. The tests ask the
+screen's two rules, which list and which button, and cannot see the buttons drawn.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmCharacterCreation.cpp` and `.h`,
+`game/Source/Cataclysm/Interface/CataclysmCharacterCreationWidget.cpp` and `.h`,
+`game/Source/Cataclysm/Interface/CataclysmChoiceButton.h` (a comment),
+`game/Source/Cataclysm/Tests/CataclysmCharacterCreationTests.cpp`,
+`tools/tests/test_character_creation_matches_the_design.py`, `docs/Cataclysm_GDD_v2.md`.
 
 ---
 

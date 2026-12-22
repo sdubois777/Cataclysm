@@ -1507,6 +1507,16 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			Params.bRearHits = Number != 0.0f;
 		}
+		else if (Key.Equals(TEXT("RearHitsSeconds"), ESearchCase::IgnoreCase))
+		{
+			// Issue #2885, Grave Shroud's first five seconds. Refused at nought or less, a window that would never open.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("RearHitsSeconds=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.RearHitsSeconds = Number;
+		}
 		else if (Key.Equals(TEXT("Effect"), ESearchCase::IgnoreCase))
 		{
 			// Not checked against the effect list here. The generator does that

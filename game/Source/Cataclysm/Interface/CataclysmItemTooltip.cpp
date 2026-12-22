@@ -6,6 +6,8 @@
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
 #include "Items/CataclysmDropRoll.h"
+// The most damage types a weapon can carry, the forge's figure.
+#include "Items/CataclysmForge.h"
 // A gem stack's tooltip, issue #46 slice G2.
 #include "Items/CataclysmGems.h"
 #include "Items/CataclysmInventoryComponent.h"
@@ -459,17 +461,16 @@ TArray<FString> UCataclysmItemTooltip::WeaponLines(const FCataclysmItem& Item,
 		Lines.Add(FString::Join(Named, TEXT(", ")));
 	}
 
-	// AND HOW MANY IT COULD EVER CARRY, which is the lower of its base's own
-	// limit and how many damage types are designed for its weapon type.
+	// AND HOW MANY IT COULD CARRY, the forge's own figure, so the two screens say
+	// the same: the lower of its base's limit and how many damage types there are
+	// for it, those it carries and those with a skill for it that it lacks.
 	//
-	// THE BASE'S FIGURE ALONE WOULD BE WRONG FOR HALF THE WEAPON TYPES. Every
-	// two-handed base states 8 and not one has 8 designed for it: a Staff has
-	// 7, a Greatsword 6, a Greataxe 4, a 2H Crossbow 3. A Shield states 4 and
-	// has 3. Whether the design intends that is issue #875; either way a number
-	// shown to a player has to be one they can reach.
-	const int32 Designed = UCataclysmDropRoll::DamageTypesAvailableTo(
-		UCataclysmWeaponSkills::LoadGeneratedTable(), Base->WeaponType).Num();
-	const int32 Ceiling = FMath::Min(Base->MaxDamageTypes, Designed);
+	// THE BASE'S FIGURE ALONE WOULD BE WRONG FOR EVERY TWO-HANDED WEAPON. Each of
+	// those bases states 8 and the design gives none of them all eight. Whether it
+	// means to is issue #875; either way a number shown to a player has to be one
+	// they can reach.
+	const int32 Ceiling = UCataclysmForge::MaxDamageTypesOf(
+		Item, UCataclysmWeaponSkills::LoadGeneratedTable(), BaseTable);
 	if (Ceiling > 0)
 	{
 		Lines.Add(FString::Printf(TEXT("Holds up to %d damage type%s"), Ceiling,

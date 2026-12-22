@@ -2128,7 +2128,8 @@ void ACataclysmMinion::RefreshWalkSpeed()
 		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(this));
 	const float Raised =
 		1.0f + (Abilities ? Abilities->AuraSharePercentNow(ECataclysmAuraShareKind::MovementRaised) : 0.0f) / 100.0f;
-	const float Wanted = (Commanded > 0.0f ? Commanded : UncommandedWalkSpeedCmPerSecond) * Raised;
+	const float Wanted = UCataclysmCommand::HeldToTheCommandersPace(
+		this, (Commanded > 0.0f ? Commanded : UncommandedWalkSpeedCmPerSecond) * Raised);
 
 	// ONLY ON A CHANGE, as a creature's walking speed is written: a state that changes rarely, not a value recomputed.
 	if (!FMath::IsNearlyEqual(Movement->MaxWalkSpeed, Wanted))

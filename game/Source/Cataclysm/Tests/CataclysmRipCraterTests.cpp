@@ -68,10 +68,10 @@ namespace CataclysmRipCraterTest
 	 * A Brute mid-throw with art it is certain to have.
 	 *
 	 * THE MESH AND MATERIAL ARE PUT ON AFTER ResolveBody, deliberately. Without
-	 * the Paragon pack ResolveBody leaves both null and UpdateRipCrater does
-	 * nothing, which is correct behaviour and is checked in its own test below.
-	 * Every other test wants a creature that can actually dig, so it is given
-	 * engine art.
+	 * the Paragon pack ResolveBody leaves the crater mesh null (the material is
+	 * the project's own and is there) and UpdateRipCrater does nothing, which is
+	 * correct behaviour and is checked in its own test below. Every other test
+	 * wants a creature that can actually dig, so it is given engine art.
 	 */
 	struct FRippingBrute
 	{
@@ -237,9 +237,9 @@ bool FCataclysmTheCraterMomentFollowsTheMontageCompression::RunTest(const FStrin
 				   "clip says they do"),
 		AtAuthoredSpeed, ThisBrute::RipReachesGroundSeconds, 0.0001f);
 
-	// THE LOAD-BEARING ONE. The rock throw's montage plays at about 1.67, so
-	// waiting out the authored time would put the hole in the ground well after
-	// the creature had lifted the rock out of it.
+	// THE LOAD-BEARING ONE. The rock throw's montage played at 1.67 until issue
+	// #416 made its telegraph as long as its animation, and waiting out the
+	// authored time then put the hole in the ground after the rock had left it.
 	const float AtDoubleSpeed = ThisBrute::RipReachesGroundAtSeconds(0.0f, 2.0f);
 	TestEqual(TEXT("an animation played twice as fast reaches the ground in "
 				   "half the time"),

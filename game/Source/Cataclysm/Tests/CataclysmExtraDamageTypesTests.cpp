@@ -13,6 +13,7 @@
 #include "Items/CataclysmItem.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Tests/CataclysmWrittenSkillsTestTable.h"
 
 /**
  * "This weapon has 2-4 damage types": the damage types a weapon's enchantment adds when it drops. Ruled 2026-10-25
@@ -20,8 +21,8 @@
  *
  * WHAT IS READ. `UCataclysmDropRoll::DamageTypesCarriedBy` reads the item's drawn enchantments' effect rows on
  * `damage_types_carried` at the item's own roll and rounds; `TopUpDamageTypes` adds types until the weapon holds that
- * many, never taking any away, capped by its base's limit and the types designed for its weapon type; `RollItem` does
- * both last of all when it is handed an effect table.
+ * many, never taking any away, capped by its base's limit and the types it can carry, those with a skill for its weapon
+ * type since 2026-12-21; `RollItem` does both last of all when it is handed an effect table.
  *
  * THE ROW IS MADE UP HERE. The real row is the enchantment session's to write; these tests build the row the session
  * will author (flat 2 to 4 on the sentence) in a table of their own, so they stand without it.
@@ -247,14 +248,18 @@ bool FCataclysmExtraDamageTypesRoundedCountTest::RunTest(const FString&)
 	TestEqual(TEXT("at a roll of 0.5 it asks for 3"), FDrop::DamageTypesCarriedBy(TheSentenceAt(0.5f), Effects), 3);
 	TestEqual(TEXT("at a roll of 1 it asks for 4"), FDrop::DamageTypesCarriedBy(TheSentenceAt(1.0f), Effects), 4);
 
-	// A SWORD HOLDING ONE TYPE, TOPPED UP TO EACH COUNT; NO TIER IS ASKED. A Sword's base allows 4 and 7 are designed.
+	// A SWORD HOLDING ONE TYPE, TOPPED UP TO EACH COUNT; NO TIER IS ASKED. A Sword's base allows 4 and at least 4 have a
+	// skill for it.
 	const FCataclysmItemBaseRow* Sword = BaseFor(Tables.Bases, TEXT("Sword"));
 	if (!TestNotNull(TEXT("a Sword base"), Sword))
 	{
 		return false;
 	}
 	const TArray<FName> Designed = FDrop::DamageTypesAvailableTo(Tables.WeaponSkills, Sword->WeaponType);
-	TestTrue(TEXT("set-up: more types are designed for a Sword than its base allows"), Designed.Num() > 4);
+	if (!TestTrue(TEXT("set-up: a Sword can carry as many types as its base allows"), Designed.Num() >= 4))
+	{
+		return false;
+	}
 	for (int32 Count = 2; Count <= 4; ++Count)
 	{
 		TArray<FName> Types = {Designed[0]};
@@ -272,7 +277,7 @@ bool FCataclysmExtraDamageTypesRoundedCountTest::RunTest(const FString&)
 	// can be Legendary again, about one in 7,500 with no magic find, too rare to count on. The same seed rolled with the
 	// row and without
 	// it: the first is the second with types added, never fewer, to the count its own roll asks for, capped by the base
-	// and the designed types.
+	// and the types with a skill for it.
 	UDataTable* Positive = PositivesHoldingTheSentence(Tables.Positive);
 	if (!TestNotNull(TEXT("set-up: the sentence is in the real positive table"), Positive))
 	{
@@ -339,6 +344,10 @@ bool FCataclysmExtraDamageTypesNeverLowerTest::RunTest(const FString&)
 		return false;
 	}
 	const TArray<FName> Designed = FDrop::DamageTypesAvailableTo(Tables.WeaponSkills, Sword->WeaponType);
+	if (!TestTrue(TEXT("set-up: a Sword can carry four types"), Designed.Num() >= 4))
+	{
+		return false;
+	}
 	const TArray<FName> Four = {Designed[3], Designed[1], Designed[0], Designed[2]};
 
 	// THE CONTROL: a Sword holding two, asked for four, does change.
@@ -365,7 +374,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmExtraDamageTypesDesignedCapTest,
 	"Cataclysm.ExtraDamageTypes.AShieldWithThreeDesignedTypesHoldsThreeAtACountOfFour",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** Capped by the designed types. Fails if the top-up is missing (1) or passes the designed types (4). */
+/**
+ * Capped by the types a weapon can carry. Fails if the top-up is missing (1) or passes them (4). In a table where every
+ * skill the design allows is written, so a Shield can carry the three the design gives it.
+ */
 bool FCataclysmExtraDamageTypesDesignedCapTest::RunTest(const FString&)
 {
 	using namespace CataclysmExtraDamageTypesTest;
@@ -381,21 +393,22 @@ bool FCataclysmExtraDamageTypesDesignedCapTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const TArray<FName> ForAShield = FDrop::DamageTypesAvailableTo(Tables.WeaponSkills, Shield->WeaponType);
+	const UDataTable* Written = CataclysmWrittenSkillsTestTable::EveryPairWritten(Tables.WeaponSkills);
+	const TArray<FName> ForAShield = FDrop::DamageTypesAvailableTo(Written, Shield->WeaponType);
 	TestEqual(TEXT("set-up: three damage types are designed for a Shield"), ForAShield.Num(), 3);
 	TestEqual(TEXT("set-up: and its base allows four"), Shield->MaxDamageTypes, 4);
 
 	TArray<FName> Types = {ForAShield[0]};
 	FRandomStream Stream(3);
-	FDrop::TopUpDamageTypes(Tables.WeaponSkills, *Shield, 4, Stream, Types);
+	FDrop::TopUpDamageTypes(Written, *Shield, 4, Stream, Types);
 	TestEqual(TEXT("a Shield holding one and asked for four holds three"), Types.Num(), 3);
 	TestTrue(TEXT("and they are its three designed types"), AllDesignedAndDistinct(Types, ForAShield));
 
 	// THE CONTROL: a Sword asked for four does hold four, so three above is the Shield's cap and not a cap of three.
-	const TArray<FName> ForASword = FDrop::DamageTypesAvailableTo(Tables.WeaponSkills, Sword->WeaponType);
+	const TArray<FName> ForASword = FDrop::DamageTypesAvailableTo(Written, Sword->WeaponType);
 	TArray<FName> SwordTypes = {ForASword[0]};
 	FRandomStream SwordStream(3);
-	FDrop::TopUpDamageTypes(Tables.WeaponSkills, *Sword, 4, SwordStream, SwordTypes);
+	FDrop::TopUpDamageTypes(Written, *Sword, 4, SwordStream, SwordTypes);
 	TestEqual(TEXT("control: a Sword holding one and asked for four holds four"), SwordTypes.Num(), 4);
 	return true;
 }
