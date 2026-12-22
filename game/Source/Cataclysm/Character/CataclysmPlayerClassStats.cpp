@@ -1495,6 +1495,27 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmSkillTemplate::TrapCutsEachForSeconds as the trap is placed: "Your Gut Wire is not used up: it cuts each
 		// enemy that crosses it, once each, for 5 seconds" (WAR-DAG-H-2).
 		TEXT("trap_cuts_each_for_seconds"),
+		// The percent of a stab that the wound it leaves bursts for, and how far round it in metres, read by
+		// UCataclysmStrikeSkill::WoundBurstsPercent and WoundBurstMetres: "The wound Emberpierce leaves bursts 2 seconds
+		// later for 60%-80% of the stab's damage in a 2.5 meter radius" (DEM-DAG-H-1).
+		TEXT("strike_wound_bursts_percent"),
+		TEXT("strike_wound_burst_metres"),
+		// How near a strike's own ground must lie for the strike to be swung from it as well, in metres, and the percent of
+		// the swing that deals whoever the swing itself did not reach, read by
+		// UCataclysmStrikeSkill::StrikesFromOwnGroundWithinCm and StrikesFromOwnGroundPercent: "Molten Cleave also swings
+		// from every patch of its own slag within 8 meters, dealing 50% damage to enemies the cleave itself did not reach"
+		// (DEM-GAX-H-6).
+		TEXT("strike_from_own_ground_metres"),
+		TEXT("strike_from_own_ground_percent"),
+		// How far away the enemy that last hit the user may stand for a strike to go to it, in metres, read by
+		// UCataclysmStrikeSkill::CarriesYouToLastStrikerCm at the press: "Searing Hook strikes the enemy that last hit you,
+		// if you can see it within 10 meters, carrying you to it" (DEM-FST-H-1).
+		TEXT("strike_carries_you_to_last_striker_metres"),
+		// How far a strike looks for another enemy to lay a Necrosis on that it tears out of the first it strikes, in
+		// metres, read by UCataclysmStrikeSkill::MovesNecrosisWithinCm: "Your Soul Lash tears your Necrosis out of the first
+		// enemy it strikes and lays one twice as strong as the lash's own on the nearest other enemy within 4 meters"
+		// (DTH-WHP-H-7).
+		TEXT("strike_moves_necrosis_metres"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.

@@ -4258,6 +4258,8 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	DeathmarkedUntilSeconds = -1.0f;
 	LastHitTakenAtSeconds = -1.0f;
 	LastLandedHitTakenAtSeconds = -1.0f;
+	// AND WHO LAST LANDED A HIT, 2026-12-21, beside the times of the hits.
+	LastToLandAHitOnThis.Reset();
 	LastNonTickHitTakenAtSeconds = -1.0f;
 	SecondsBetweenLastTwoHitsTaken = -1.0f;
 	LastClassResourceFullAtSeconds = -1.0f;
@@ -4839,6 +4841,11 @@ void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded, const AActor* 
 	// owned by the player state and worn by the pawn, and a blow may name
 	// either as its instigator.
 	const bool bOwnBlow = Attacker && (Attacker == GetAvatarActor() || Attacker == GetOwnerActor());
+	if (bLanded && !bOwnBlow && Attacker)
+	{
+		// AND WHO LANDED IT IS KEPT, for "the enemy that last hit you" (2026-12-21). See `LastToLandAHit`.
+		LastToLandAHitOnThis = const_cast<AActor*>(Attacker);
+	}
 	if (bLanded && !bOwnBlow)
 	{
 		// ASKED FOR EACH RUNNING SKILL WITH ITS OWN TAGS, so a row requiring

@@ -5156,6 +5156,15 @@ public:
 	float SecondsSinceLandedHitTaken() const;
 
 	/**
+	 * The character that last landed a hit on this one, or null: "the enemy that last hit you" (Searing Hook's skill
+	 * enchantment, DEM-FST-H-1, 2026-12-21). A blocked hit landed and an evaded one did not. NEVER A DAMAGE-OVER-TIME TICK
+	 * OR AN AURA'S PULSE, which are no hits (the owner, 2026-12-21), nor this character's own blow. Whoever
+	 * `UCataclysmCombatEvents::AttackerOf` names, so a minion's hit names the minion. No time limit: the caller asks
+	 * whether it still lives and where it stands. Forgotten at this character's death. Set by `NoteHitTaken`.
+	 */
+	AActor* LastToLandAHit() const { return LastToLandAHitOnThis.Get(); }
+
+	/**
 	 * THIN AIR (`Saboteur_basic_trunk_013`), as the Saboteur rework of 2026-12-02 rewrote it on the owner's ruling 4:
 	 * "While moving, +15% evasion chance and enemies more than 10 metres away cannot target you." The metres beyond which
 	 * this character cannot be chosen as a target now: `CannotBeTargetedBeyondMetresWhileMovingStat` while it is moving
@@ -8785,6 +8794,9 @@ protected:
 
 	/** When a blow that landed last reached this character, or -1. See `SecondsSinceLandedHitTaken`. */
 	float LastLandedHitTakenAtSeconds = -1.0f;
+
+	/** See `LastToLandAHit`. Weak, so it keeps nobody. */
+	TWeakObjectPtr<AActor> LastToLandAHitOnThis;
 
 	/**
 	 * When this character's class resource last became full, in world

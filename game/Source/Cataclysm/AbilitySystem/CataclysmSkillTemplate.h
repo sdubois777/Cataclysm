@@ -11,6 +11,8 @@
 class UCataclysmAbilitySystemComponent;
 // The row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
 struct FCataclysmWeaponSkill;
+// The figures a blow travels with, `ActOnALandedBlow` (2026-12-21).
+struct FCataclysmHitDelivery;
 
 class ACataclysmGroundZone;
 struct FCataclysmOneCastsSweeps;
@@ -196,10 +198,11 @@ public:
 	/**
 	 * The enemy a click swung this use at: the basic attack's alone. Ruled 2026-10-16 by the coordinating session
 	 * (P7-b, brief 38): "A CLICK ATTACK ON AN ENEMY AIMS AT THAT ENEMY, NOT AT THE CURSOR". `AimPoint` answers its
-	 * place while it is set and the enemy is still an actor, after a free start's aim. SET ONLY BY
+	 * place while it is set and the enemy is still an actor, after a free start's aim. SET BY
 	 * `UCataclysmBasicAttack::Swing` WHEN ITS CALLER NAMES ONE, which `ACataclysmPlayerController::TrySwingAt` alone
-	 * does, just before the activation; cleared when the use ends, and by `Swing` when the activation is refused. Weak,
-	 * so it keeps no enemy alive.
+	 * does, just before the activation; cleared when the use ends, and by `Swing` when the activation is refused. AND FOR
+	 * THE LENGTH OF ONE SWING by a strike a row has carried to an enemy (Searing Hook's skill enchantment, DEM-FST-H-1,
+	 * 2026-12-21, `UCataclysmStrikeSkill::SwingOnce`). Weak, so it keeps no enemy alive.
 	 */
 	TWeakObjectPtr<const AActor> ClickedTarget;
 
@@ -2432,6 +2435,15 @@ protected:
 	 * (`UCataclysmStrikeSkill::MoreDamageMultiplierAgainst`, 2026-12-21). Read by `HitEveryTarget` for each enemy it strikes.
 	 */
 	virtual float MoreDamageMultiplierAgainst(const AActor* Target) const { return 1.0f; }
+
+	/**
+	 * Told of each of this skill's own blows that landed, once for each enemy, after its damage and BEFORE THE BURN AND THE
+	 * AILMENT IT CARRIES ARE LAID: the percent of weapon damage it was dealt at, what it dealt, whether it was a critical
+	 * strike, and the figures it travelled with. Two strikes' rows act on it (`UCataclysmStrikeSkill::ActOnALandedBlow`,
+	 * 2026-12-21) and nothing else does. Called by `HitEveryTarget`, never for an evaded blow.
+	 */
+	virtual void ActOnALandedBlow(AActor* Target, float PercentThisBlow, float Dealt, bool bCritical,
+								  const FCataclysmHitDelivery& Delivery) {}
 
 	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.

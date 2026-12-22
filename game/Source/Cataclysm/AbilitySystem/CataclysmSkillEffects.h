@@ -858,12 +858,13 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	TWeakObjectPtr<AActor> CastBy;
 
 	/**
-	 * The tags of the skill this blow is a blow of, FOR A BLOW THAT NAMES NO SKILL OBJECT. THREE WRITERS: a buried weapon's
+	 * The tags of the skill this blow is a blow of, FOR A BLOW THAT NAMES NO SKILL OBJECT. ITS WRITERS: a buried weapon's
 	 * leap, whose throwing use ended long before it (`UCataclysmBuriedWeapon::LeapFromDying`, with its own `SkillTags`);
 	 * and a projectile whose firing skill has gone since it was fired, a trap's rack axe landing after the trap's one-use
 	 * grant was removed (`ACataclysmProjectile::HitOne` and `StrikeTheWearerInItsBlast`, with the projectile's own
 	 * `SkillTags`, and only when `FiringSkill` is stale); AND, SINCE ISSUE #2683, a ground zone's sweep whose skill has
-	 * gone (`ACataclysmGroundZone::SkillTagsItWasLeftWith`). Ruled 2026-10-22 (#2465, N1 (a), N2 (a)): "a leap's kill carries
+	 * gone (`ACataclysmGroundZone::SkillTagsItWasLeftWith`); AND, SINCE 2026-12-21, the burst of a wound a strike left whose
+	 * skill has gone (`UCataclysmStrikeSkill::StrikeWoundBurstsPercentStat`). Ruled 2026-10-22 (#2465, N1 (a), N2 (a)): "a leap's kill carries
 	 * the throwing skill's tags", as a cast's blow's kill carries its skill's; and #2475 under the same N1.
 	 * `ApplyDirectDamage` hands them, for this blow's effect alone, to `UCataclysmCombatEvents::NoteBlow`, which keeps a
 	 * copy on the struck character's record of its last blow, which the death notice names as
@@ -896,7 +897,7 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	/**
 	 * The row of the skill this blow is a blow of, captured while the skill object was there, FOR A BLOW WHOSE SKILL
 	 * OBJECT MAY HAVE GONE: a projectile's (`ACataclysmProjectile::FiringSkillRow`), a ground zone's sweep
-	 * (`ACataclysmGroundZone::SkillRowItWasLeftWith`), a buried weapon's leap. Issue #2764, slice 2a. The row beside
+	 * (`ACataclysmGroundZone::SkillRowItWasLeftWith`), a buried weapon's leap, the burst of a wound a strike left. Issue #2764, slice 2a. The row beside
 	 * `SkillTagsWithNoSkill`, and for the same reason: a one-use grant -- a skill gadget's or a trap's cast -- is removed
 	 * after the use, while its shot, its ground and its axe go on. `ApplyHit` reads it, through `UCataclysmSkillLevels::
 	 * DamageFactorFor` and `RowOfBlow`, only when `Skill` names no levelling skill, so a blow whose skill is there is

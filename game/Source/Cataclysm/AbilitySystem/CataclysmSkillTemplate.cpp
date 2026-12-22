@@ -4199,8 +4199,8 @@ FVector UCataclysmSkillTemplate::AimPointAsAimed() const
 		return FreeRepeatAim;
 	}
 
-	// AND A CLICK ATTACK IS AIMED AT THE ENEMY CLICKED, not at the cursor. Ruled 2026-10-16 (P7-b). Only the basic
-	// attack's swing at a chosen enemy sets it; see `ClickedTarget`.
+	// AND A CLICK ATTACK IS AIMED AT THE ENEMY CLICKED, not at the cursor. Ruled 2026-10-16 (P7-b). The basic attack's
+	// swing at a chosen enemy sets it, and a strike a row has carried to an enemy for its swing; see `ClickedTarget`.
 	if (const AActor* Clicked = ClickedTarget.Get())
 	{
 		return Clicked->GetActorLocation();
@@ -4615,6 +4615,9 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		if (bLanded)
 		{
 			bAnyLanded = true;
+			// AND A STRIKE'S OWN ROWS ACT ON IT, BEFORE THE BURN AND THE AILMENT BELOW ARE LAID (2026-12-21): Emberpierce
+			// leaves its wound, and Soul Lash tears its user's Necrosis out before it lays its own. Nothing without them.
+			ActOnALandedBlow(Target, PercentThisBlow, Dealt, Resolved.bWasCritical, Delivery);
 		}
 		else
 		{

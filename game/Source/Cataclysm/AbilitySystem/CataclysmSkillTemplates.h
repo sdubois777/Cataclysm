@@ -838,6 +838,106 @@ public:
 	virtual float MoreDamageMultiplierAgainst(const AActor* Target) const override;
 
 	/**
+	 * `strike_wound_bursts_percent` and `strike_wound_burst_metres`: "The wound Emberpierce leaves bursts 2 seconds later for
+	 * 60%-80% of the stab's damage in a 2.5 meter radius" (Emberpierce's skill enchantment, DEM-DAG-H-1, accepted by the
+	 * coordinating session 2026-12-21). Both flat, asked with the skill's tags; rows from several items ADD. With both above
+	 * nought, each blow of the strike that lands and deals damage leaves a wound in its enemy, and `WoundBurstsAfterSeconds`
+	 * later every enemy within the second's metres, widened by area of effect, of where that enemy THEN STANDS, OR WHERE IT
+	 * DIED, is struck for the first's percent of what the stab was dealt at, its 40% more from behind included.
+	 *
+	 * - A HIT OF THE SKILL'S OWN, an area hit, priced as the stab was, with the figures the stab travelled with (what the use
+	 *   spent and what it bought). It sets alight as the stab does and may be a critical strike of its own. The wounded enemy
+	 *   is struck too, if it lives. It leaves no wound, moves nobody, and pays nothing a use is paid for the enemies it hits.
+	 * - TWO STABS LEAVE TWO WOUNDS, on one enemy or on two, and each bursts.
+	 * - IT OUTLASTS THE USE, held by the user's ability system, so a gadget's stab and a free one leave theirs. Nothing
+	 *   bursts once the user is dead or on another floor.
+	 *
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* StrikeWoundBurstsPercentStat;
+	static const TCHAR* StrikeWoundBurstMetresStat;
+
+	/** What `StrikeWoundBurstsPercentStat` comes to for this skill, in percent of the stab; never below nought. */
+	float WoundBurstsPercent() const;
+
+	/** What `StrikeWoundBurstMetresStat` comes to for this skill, in metres, before area of effect; never below nought. */
+	float WoundBurstMetres() const;
+
+	/** "2 seconds later". */
+	static constexpr float WoundBurstsAfterSeconds = 2.0f;
+
+	/**
+	 * `strike_moves_necrosis_metres`: "Your Soul Lash tears your Necrosis out of the first enemy it strikes and lays one twice
+	 * as strong as the lash's own on the nearest other enemy within 4 meters" (Soul Lash's skill enchantment, DTH-WHP-H-7,
+	 * accepted by the coordinating session 2026-12-21, who changed the sentence to say what the new one is twice of). Flat, in
+	 * metres, asked with the skill's tags; rows from several items ADD. Above nought, when the lash lands on the nearest enemy
+	 * it reaches and that enemy ALREADY CARRIED THE USER'S NECROSIS as it was struck, whichever skill of theirs laid it:
+	 *
+	 * - the nearest living enemy within the metres of where it stood that can be given one is given a Necrosis at
+	 *   `MovedNecrosisTimes` the lash's own magnitude, however strong the one torn out was. An enemy already carrying a
+	 *   stronger one keeps it, for longer (the rule every ailment follows);
+	 * - the first enemy's own ends, without dealing what it had left (`UCataclysmDebuffs::EndNecrosisLaidBy`), and the lash's
+	 *   is then laid on it as without the row. ONE THE LASH KILLED is torn from too.
+	 *
+	 * WITH NO SUCH OTHER ENEMY NOTHING IS TORN OUT. An evaded lash tears nothing out, and neither does one that may inflict no
+	 * ailment. The metres are not widened by area of effect, as the reach of a cash-in is not. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeMovesNecrosisMetresStat;
+
+	/** What `StrikeMovesNecrosisMetresStat` comes to for this skill, in centimetres; never below nought. */
+	float MovesNecrosisWithinCm() const;
+
+	/** "Twice as strong as the lash's own". */
+	static constexpr float MovedNecrosisTimes = 2.0f;
+
+	/** The two rows above act on a blow that landed. */
+	virtual void ActOnALandedBlow(AActor* Target, float PercentThisBlow, float Dealt, bool bCritical,
+								  const FCataclysmHitDelivery& Delivery) override;
+
+	/**
+	 * `strike_from_own_ground_metres` and `strike_from_own_ground_percent`: "Molten Cleave also swings from every patch of its
+	 * own slag within 8 meters, dealing 50% damage to enemies the cleave itself did not reach" (Molten Cleave's skill
+	 * enchantment, DEM-GAX-H-6, accepted by the coordinating session 2026-12-21). Both flat, asked with the skill's tags; rows
+	 * from several items ADD. With both above nought, each swing is swung as well from the middle of every patch of ground this
+	 * skill of the user's left earlier that lies within the first's metres of where the swing is made: the same reach and arc,
+	 * the way the user points. Every enemy those reach and the swing itself does not is struck for the second's percent of the
+	 * swing's figure, ONCE, however many patches reach it: one blow for each enemy for each swing. An enemy whose blow was
+	 * evaded was reached. They lay what the blow lays, and leave no ground. Two patches that merged are one patch. The
+	 * patch this use leaves is laid after its swing, so it swings from the next one on. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeFromOwnGroundMetresStat;
+	static const TCHAR* StrikeFromOwnGroundPercentStat;
+
+	/** What `StrikeFromOwnGroundMetresStat` comes to for this skill, in centimetres; never below nought. */
+	float StrikesFromOwnGroundWithinCm() const;
+
+	/** What `StrikeFromOwnGroundPercentStat` comes to for this skill, in percent of the swing; never below nought. */
+	float StrikesFromOwnGroundPercent() const;
+
+	/**
+	 * `strike_carries_you_to_last_striker_metres`: "Searing Hook strikes the enemy that last hit you, if you can see it within
+	 * 10 meters, carrying you to it" (Searing Hook's skill enchantment, DEM-FST-H-1, accepted by the coordinating session
+	 * 2026-12-21). Flat, in metres, asked with the skill's tags; rows from several items ADD. Above nought:
+	 *
+	 * - AT THE PRESS, the enemy that last landed a hit on the user (`UCataclysmAbilitySystemComponent::LastToLandAHit`: no
+	 *   damage-over-time tick and no aura's pulse, and however long ago), if it lives, is seen and is within the metres, is
+	 *   gone to: the user is put beside it, or stays where it is when the strike already reaches it, and faces it. The player
+	 *   pressed an attack and not a move, so a place in a chasm or out of a 1 On 1 arena is refused
+	 *   (`UCataclysmMovement::PlaceBesideInSight`), and then the strike is swung as without the row.
+	 * - AS THE STRIKE CONNECTS that enemy is struck first, whoever else stands as near, and a strike at one enemy strikes that
+	 *   one alone. If it has moved out of reach meanwhile it is gone to again. If it died, the strike is swung as aimed.
+	 *
+	 * A use cast from another place, a gadget's or a trap's, carries nobody and is not changed. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeCarriesYouToLastStrikerMetresStat;
+
+	/** What `StrikeCarriesYouToLastStrikerMetresStat` comes to for this skill, in centimetres; never below nought. */
+	float CarriesYouToLastStrikerCm() const;
+
+	/** The enemy this use went to by that row, chosen at the press; null for none. Read by tests. */
+	TWeakObjectPtr<AActor> WentTo;
+
+	/**
 	 * `cash_in_dealt_to_struck_percent`: "Quietus's strike also deals the enemy you strike 30%-50% of everything its cash-in
 	 * dealt; that added damage cannot be a critical strike" (Quietus's skill enchantment, DTH-FST-U-1, accepted by the
 	 * coordinating session 2026-12-21). Flat, asked with the skill's tags; rows from several items ADD. Above nought, for a
@@ -1219,6 +1319,25 @@ private:
 
 	/** The enemies the last swing found on the floor, for `StrikeMoreToTheDownedPercentStat`. Emptied by each swing. */
 	TArray<TWeakObjectPtr<const AActor>> FoundDownThisSwing;
+
+	/** For the rows of `StrikeWoundBurstsPercentStat`: leave in `Wounded` the wound a blow at `PercentThisBlow` leaves. */
+	void LeaveAWoundIn(AActor* Wounded, float PercentThisBlow, const FCataclysmHitDelivery& Delivery) const;
+
+	/** For a row of `StrikeMovesNecrosisMetresStat`: what a lash that landed on `Struck` does with the Necrosis it carried. */
+	void TearTheNecrosisOutOf(AActor* Struck, bool bCritical);
+
+	/** The nearest enemy of the swing being made, when it carries the user's Necrosis, and where it stood. For that row. */
+	TWeakObjectPtr<AActor> CarriesNecrosisToTear;
+	FVector CarriedNecrosisAt = FVector::ZeroVector;
+
+	/** The middle of each patch of ground this skill of the user's has left within the row's metres of `Apex`, nearest first. */
+	TArray<FVector> MiddlesOfOwnGroundNear(const FVector& Apex) const;
+
+	/** For a row of `StrikeCarriesYouToLastStrikerMetresStat`: go to the enemy that last hit the user, and note it (`WentTo`). */
+	void GoToTheLastStriker();
+
+	/** The user within this strike's reach of `Enemy` and facing it, moved beside it if need be; false when it cannot be. */
+	bool StandWithinReachOf(AActor* Enemy);
 
 	/** For a row of `CashInDealtToStruckPercentStat`: strike the nearest living enemy of `Landed` for its share of the cash-in. */
 	void DealTheCashInToTheStruck(const TArray<AActor*>& Landed);

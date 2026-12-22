@@ -17572,6 +17572,54 @@ namespace CataclysmStatExemptionTest
 							   [](const UCataclysmStrikeSkill& Skill) { return Skill.TrapCutsEachForSeconds(); });
 	}
 
+	/** `strike_wound_bursts_percent`: Emberpierce, DEM-DAG-H-1. */
+	void ProbeStrikeWoundBurstsPercent(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeWoundBurstsPercentStat,
+							   TEXT("Radius=2.5; Angle=60; MaxTargets=1"), 70.0f, 70.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.WoundBurstsPercent(); });
+	}
+
+	/** `strike_wound_burst_metres`: Emberpierce, DEM-DAG-H-1. */
+	void ProbeStrikeWoundBurstMetres(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeWoundBurstMetresStat,
+							   TEXT("Radius=2.5; Angle=60; MaxTargets=1"), 2.5f, 2.5f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.WoundBurstMetres(); });
+	}
+
+	/** `strike_from_own_ground_metres`: Molten Cleave, DEM-GAX-H-6; its reader answers in centimetres. */
+	void ProbeStrikeFromOwnGroundMetres(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeFromOwnGroundMetresStat, TEXT("Radius=4; Angle=120"), 8.0f,
+							   800.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.StrikesFromOwnGroundWithinCm(); });
+	}
+
+	/** `strike_from_own_ground_percent`: Molten Cleave, DEM-GAX-H-6. */
+	void ProbeStrikeFromOwnGroundPercent(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeFromOwnGroundPercentStat, TEXT("Radius=4; Angle=120"),
+							   50.0f, 50.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.StrikesFromOwnGroundPercent(); });
+	}
+
+	/** `strike_carries_you_to_last_striker_metres`: Searing Hook, DEM-FST-H-1; its reader answers in centimetres. */
+	void ProbeStrikeCarriesYouToLastStriker(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeCarriesYouToLastStrikerMetresStat,
+							   TEXT("Radius=2.5; Angle=60; MaxTargets=1"), 10.0f, 1000.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.CarriesYouToLastStrikerCm(); });
+	}
+
+	/** `strike_moves_necrosis_metres`: Soul Lash, DTH-WHP-H-7; its reader answers in centimetres. */
+	void ProbeStrikeMovesNecrosis(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeMovesNecrosisMetresStat,
+							   TEXT("Radius=5; Angle=45; Ailment=Necrosis"), 4.0f, 400.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.MovesNecrosisWithinCm(); });
+	}
+
 	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
@@ -23727,6 +23775,12 @@ namespace CataclysmStatExemptionTest
 			{TEXT("strike_more_to_the_downed_percent"), &ProbeStrikeMoreToTheDowned},
 			{TEXT("strike_keeps_down_longer_seconds"), &ProbeStrikeKeepsDownLonger},
 			{TEXT("trap_cuts_each_for_seconds"), &ProbeTrapCutsEachForSeconds},
+			{TEXT("strike_wound_bursts_percent"), &ProbeStrikeWoundBurstsPercent},
+			{TEXT("strike_wound_burst_metres"), &ProbeStrikeWoundBurstMetres},
+			{TEXT("strike_from_own_ground_metres"), &ProbeStrikeFromOwnGroundMetres},
+			{TEXT("strike_from_own_ground_percent"), &ProbeStrikeFromOwnGroundPercent},
+			{TEXT("strike_carries_you_to_last_striker_metres"), &ProbeStrikeCarriesYouToLastStriker},
+			{TEXT("strike_moves_necrosis_metres"), &ProbeStrikeMovesNecrosis},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},

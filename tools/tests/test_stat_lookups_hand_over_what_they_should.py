@@ -1963,6 +1963,39 @@ INVENTORY = {
         "WAR-DAG-H-2, 2026-12-21), asked with the skill's tags as the trap is "
         "placed, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeWoundBurstsPercentStat), SkillTags, 0.0f'):
+        "the percent of a stab that the wound it leaves bursts for (Emberpierce's "
+        "skill enchantment, DEM-DAG-H-1, 2026-12-21), asked with the skill's tags "
+        "as the wound is left; the burst is the stab's own figure times it, and "
+        "each enemy it strikes is priced by `ApplyHit`",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeWoundBurstMetresStat), SkillTags, 0.0f'):
+        "how far round the wounded enemy that burst reaches (the same "
+        "enchantment), asked with the skill's tags as the wound is left; a "
+        "distance and no blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeFromOwnGroundMetresStat), SkillTags, 0.0f'):
+        "how near a strike's own ground must lie for the strike to be swung from "
+        "it as well (Molten Cleave's skill enchantment, DEM-GAX-H-6, 2026-12-21), "
+        "asked with the skill's tags as the swing searches, before any blow "
+        "exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeFromOwnGroundPercentStat), SkillTags, 0.0f'):
+        "what share of the swing's figure strikes whoever only those swings "
+        "reach (the same enchantment), asked with the skill's tags as the swing "
+        "searches; the blow itself is priced by `ApplyHit`",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeCarriesYouToLastStrikerMetresStat), SkillTags, 0.0f'):
+        "how far away the enemy that last hit the user may stand for a strike to "
+        "go to it (Searing Hook's skill enchantment, DEM-FST-H-1, 2026-12-21), "
+        "asked with the skill's tags at the press, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeMovesNecrosisMetresStat), SkillTags, 0.0f'):
+        "how far a lash looks for another enemy to lay a Necrosis on that it "
+        "tears out of the first it strikes (Soul Lash's skill enchantment, "
+        "DTH-WHP-H-7, 2026-12-21), asked with the skill's tags; a distance and no "
+        "blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(CashInDealtToStruckPercentStat), SkillTags, 0.0f'):
         "the share of a cash-in the enemy struck loses as well (Quietus's "
         "skill enchantment, DTH-FST-U-1, 2026-12-21), asked with the skill's "
