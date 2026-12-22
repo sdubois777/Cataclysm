@@ -53,17 +53,18 @@ SCALARS = {
     "Ramp": 0.0,          # 1: coloured by temperature
     "MainAt": 0.35,       # the temperature, 0 to 1, at which the colour itself is reached; nearly white begins 0.18 above it
     "Slide": 0.0,         # 1: the alpha moves the shape along the sprite
+    "Falloff": 1.0,       # of a soft light: the higher, the more it gathers in the middle
     "FadeNear": 25.0,     # fades within this many cm of a floor or a wall behind it
 }
 
 #: Each instance: its shape, its noise, and what differs from the defaults.
 INSTANCES = {
-    "MI_FX_Flame": ("T_FX_Flame", "T_FX_Noise", {"NoiseScale": 0.8, "NoiseSpeed": 1.5, "Wobble": 0.5, "Softness": 0.22,
-                                                   "Heat": 3.2, "Cover": 0.97, "Ramp": 1.0, "MainAt": 0.5}),
+    "MI_FX_Flame": ("T_FX_Flame", "T_FX_Noise", {"NoiseScale": 1.15, "NoiseSpeed": 1.5, "Wobble": 0.45, "Softness": 0.34,
+                                                   "Heat": 3.4, "Cover": 0.95, "Ramp": 1.0, "MainAt": 0.42}),
     "MI_FX_Smoke": ("T_FX_Soft", "T_FX_Noise", {"NoiseSpeed": 0.3, "NoiseAmount": 0.7, "Wobble": 0.35, "Softness": 0.6, "Heat": 0.3,
                                                 "Cover": 1.0}),
     "MI_FX_Glow": ("T_FX_Soft", "T_FX_Noise", {"NoiseAmount": 0.3, "Wobble": 0.0, "Softness": 1.0, "Heat": 1.0,
-                                               "Cover": 0.15}),
+                                               "Cover": 0.15, "Falloff": 2.2}),
     "MI_FX_Ember": ("T_FX_Ember", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 1.0, "Heat": 4.0,
                                                  "Cover": 0.6, "FadeNear": 4.0}),
     "MI_FX_Ring": ("T_FX_Ring", "T_FX_Noise", {"NoiseScale": 1.5, "NoiseAmount": 0.7, "Wobble": 0.08, "Softness": 0.2,
@@ -72,7 +73,7 @@ INSTANCES = {
                                                    "Heat": 4.5, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.3, "Slide": 1.0}),
     "MI_FX_Chunk": ("T_FX_Chunk", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 0.1, "Heat": 3.0,
                                                  "Cover": 1.0, "Ramp": 1.0, "MainAt": 1.1, "FadeNear": 2.0}),
-    "MI_FX_Scorch": ("T_FX_Scorch", "T_FX_Noise", {"NoiseAmount": 0.25, "NoiseSpeed": 0.0, "Wobble": 0.0, "Softness": 0.3,
+    "MI_FX_Scorch": ("T_FX_Scorch", "T_FX_Noise", {"NoiseAmount": 0.4, "NoiseSpeed": 0.0, "Wobble": 0.0, "Softness": 0.3,
                                                    "Heat": 5.0, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.55, "FadeNear": 0.5}),
 }
 
@@ -241,19 +242,28 @@ def sprite_material(pictures):
     near = g.node(unreal.MaterialExpressionDepthFade)
     g.wire(g.scalar("FadeNear"), near, "FadeDistance")
     ramp = g.scalar("Ramp")
-    seen = g.times(g.times(left, g.between(shape, g.held(g.times(shape, 6.0)), ramp)), near)
+    # A soft light falls off by a power, or its edge can be seen as a circle once it is bright.
+    fades = g.two(unreal.MaterialExpressionPower, shape, g.scalar("Falloff"), ("Base", "Exp"))
+    seen = g.times(g.times(left, g.between(fades, g.held(g.times(shape, 6.0)), ramp)), near)
+    # WHAT SLIDES fades in at the sprite's lower end and out at its upper, or it is cut off square there.
+    height = g.node(unreal.MaterialExpressionComponentMask, r=False, g=True, b=False, a=False)
+    g.wire(across, height, "")
+    ends = g.times(g.held(g.times(g.minus(1.0, height), 5.0)), g.held(g.times(height, 16.0)))
+    seen = g.times(seen, g.between(1.0, ends, slides))
 
     own_colour = (colour, "")
     heat = g.scalar("Heat")
     plain = g.times(own_colour, g.add(0.5, g.times(g.times(body, body), heat)))
-    warm = g.times(g.times(body, left), g.between(1.0, 0.35, g.between(gone, 0.0, slides)))
+    warm = g.times(g.times(body, left), g.between(1.0, 0.2, g.between(gone, 0.0, slides)))
     main_at = g.scalar("MainAt")
     deep = g.times(g.times(own_colour, own_colour), 0.5)
     low = g.held(g.over(warm, g.times(main_at, 0.5)))
     middle = g.held(g.over(g.minus(warm, g.times(main_at, 0.5)), g.times(main_at, 0.5)))
     high = g.held(g.over(g.minus(warm, g.add(main_at, 0.18)), 0.4))
+    # The colour itself gets brighter toward the white, or a large flame has flat patches in it.
+    body_heat = g.held(g.over(warm, g.add(main_at, 0.3)))
     white = g.times(g.between(own_colour, g.number(1.0), 0.6), heat)
-    fire = g.between(g.between(g.times(deep, low), g.times(own_colour, 1.5), middle), white, high)
+    fire = g.between(g.between(g.times(deep, low), g.times(own_colour, g.between(0.5, 1.7, body_heat)), middle), white, high)
     g.out(g.times(g.between(plain, fire, ramp), seen), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     g.out(g.times(seen, g.scalar("Cover")), unreal.MaterialProperty.MP_OPACITY)
     LIBRARY.recompile_material(material)

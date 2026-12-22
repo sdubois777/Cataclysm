@@ -154,7 +154,7 @@ def scorch() -> list[float]:
         spot = int((y + 1.0) / 2.0 * (SIZE - 1)) * SIZE + int((x + 1.0) / 2.0 * (SIZE - 1))
         crack = max(0.0, 1.0 - abs(noise[spot] - 0.55) / 0.07)
         out = math.hypot(x, y) + 0.35 * (torn[spot] - 0.5)
-        return max(0.0, 1.0 - out / 0.85) ** 0.7 * (0.30 + 0.70 * crack)
+        return max(0.0, 1.0 - out / 0.85) ** 0.7 * (0.13 + 0.87 * crack)
     return drawn(at)
 
 

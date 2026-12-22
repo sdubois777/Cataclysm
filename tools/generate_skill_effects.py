@@ -55,6 +55,8 @@ PASSED = f"(Particles.Age < {ALONG} * {RUN} ? 0.0 : 1.0)"
 #: A length grows with the scale, and a way's thickness only a little: a thrust of 2.5 m and a dash of 14 m are both about as
 #: thick as a body is wide.
 THICK = f"pow({S}, 0.4)"
+#: The same for a distance to the side of a way, whose own space is stretched by the scale.
+BESIDE = f"pow({S}, -0.6)"
 FIRE = "User.ElementColour.rgb"
 ASH = "User.ElementColourDark.rgb"
 #: Fast at first and slowing down, 0 to 1 over a particle's life.
@@ -106,6 +108,12 @@ LAYER = {
                "at": f"{OUT} * 15.0", "speed": f"{OUT} * (120.0 + rand(420.0)) + float3(0, 0, 120.0 + rand(420.0))",
                "drag": 1.2, "falls": -900, "along": True, "colour": f"{FIRE} * (6.0 + rand(10.0))",
                "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
+    # Fine glowing dust that hangs in the air where the fire was.
+    "Dust": {"material": "MI_FX_Ember", "burst": 90, "life": (0.5, 1.3), "wide": (3, 6), "tall": (6, 13),
+             "at": f"{OUT} * rand(40.0)",
+             "speed": f"{OUT} * (60.0 + rand(520.0)) + float3(0, 0, 20.0 + rand(240.0))", "drag": 3.5, "falls": -60,
+             "along": True, "colour": f"{FIRE} * (4.0 + rand(9.0))", "alpha": "1.0 - {age} * {age}",
+             "grow": "1.0 - 0.6 * {age}"},
     "Splinters": {"material": "MI_FX_Chunk", "burst": 16, "life": (0.55, 1.0), "wide": (7, 15), "tall": (12, 28),
                   "at": f"{OUT} * 20.0 + float3(0, 0, -20)",
                   "speed": f"{OUT} * (90.0 + rand(260.0)) + float3(0, 0, 200.0 + rand(260.0))", "drag": 0.6, "falls": -980,
@@ -152,7 +160,7 @@ WAY = {
              "size": f"float2({THICK}, {S})", "colour": FIRE, "alpha": HEAD, "grow": "1.0 - 0.3 * {age}", "behind": True},
     # THIN STREAKS beside it, each a little shorter and later, so that its edge is torn and not a drawn line.
     "Streaks": {"material": "MI_FX_Slash", "burst": 7, "life": (0.3, 0.6), "wide": (8, 20), "tall": (200, 330),
-                "at": "float3(110.0 + rand(150.0), (rand(2.0) - 1.0) * 42.0, (rand(2.0) - 1.0) * 30.0)",
+                "at": "float3(110.0 + rand(150.0), (rand(2.0) - 1.0) * 38.0 * " + BESIDE + ", (rand(2.0) - 1.0) * 24.0)",
                 "speed": "float3(5, 0, 0)", "follows": True, "along": True, "size": f"float2({THICK}, {S})",
                 "colour": f"{FIRE} * (0.8 + rand(0.5))", "alpha": HEAD, "grow": "1.0 - 0.2 * {age}"},
     # The air along it glows.
@@ -162,9 +170,9 @@ WAY = {
              "grow": "0.9 + 0.1 * {age}", "behind": True},
     # WHERE IT ARRIVES, the moment it does.
     "Tip": {"material": "MI_FX_Glow", "burst": 1, "after": 0.1, "life": (0.12, 0.12), "wide": (170, 170), "tall": (170, 170),
-            "at": "float3(395, 0, 5)", "follows": True, "size": THICK, "colour": f"({FIRE} * 0.8 + 0.2) * 9.0",
+            "at": "float3(395, 0, 5)", "follows": True, "size": THICK, "colour": f"({FIRE} * 0.8 + 0.2) * 10.0",
             "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.7 * {age}"},
-    "Rays": {"material": "MI_FX_Ember", "burst": 14, "after": 0.1, "life": (0.12, 0.28), "wide": (8, 15), "tall": (50, 110),
+    "Rays": {"material": "MI_FX_Ember", "burst": 14, "after": 0.1, "life": (0.12, 0.28), "wide": (5, 10), "tall": (40, 90),
              "at": "float3(385, 0, 0)", "follows": True, "along": True, "size": THICK,
              "speed": f"({OUT} + float3(0.7, 0, rand(0.8))) * (160.0 + rand(260.0))", "drag": 4.0,
              "colour": f"({FIRE} * 0.7 + 0.3) * 9.0", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
@@ -172,7 +180,7 @@ WAY = {
               "at": "float3(330, 0, 30)", "follows": True, "colour": f"{FIRE} * 26.0",
               "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
     # WHAT IT LEAVES BEHIND, once the head has passed: more and larger toward the end it runs to.
-    "Flames": {"material": "MI_FX_Flame", "burst": 34, "life": (0.3, 0.7), "wide": (30, 60), "tall": (70, 140),
+    "Flames": {"material": "MI_FX_Flame", "burst": 42, "life": (0.35, 0.9), "wide": (38, 74), "tall": (80, 150),
                "at": f"float3(sqrt({ALONG}) * 390.0, (rand(2.0) - 1.0) * 10.0, rand(20.0) - 15.0)",
                "speed": "float3(120.0 + rand(160.0), (rand(2.0) - 1.0) * 60.0, 20.0 + rand(60.0))", "drag": 3.0,
                "follows": True, "along": True, "size": f"{THICK} * (0.35 + 0.75 * {ALONG})",
@@ -189,8 +197,24 @@ WAY = {
               "speed": "float3(40.0, (rand(2.0) - 1.0) * 20.0, 45.0 + rand(40.0))", "follows": True, "size": THICK, "tilt": 180,
               "colour": f"{ASH} * 1.2", "alpha": f"{PASSED} * 0.6 * (1.0 - {{age}})", "grow": f"0.5 + 0.8 * {EASE}",
               "behind": True},
+    # A red mist that stays a little longer than the fire.
+    "Mist": {"material": "MI_FX_Smoke", "burst": 12, "life": (0.5, 1.0), "wide": (110, 170), "tall": (110, 170),
+             "at": f"float3(sqrt({ALONG}) * 390.0, (rand(2.0) - 1.0) * 14.0 * {BESIDE}, rand(30.0) - 15.0)",
+             "speed": "float3(50.0, 0.0, 15.0 + rand(25.0))", "follows": True, "size": THICK, "tilt": 180,
+             "colour": f"{FIRE} * {FIRE} * 1.1", "alpha": f"{PASSED} * 0.7 * (1.0 - {{age}})", "grow": f"0.5 + 0.6 * {EASE}",
+             "behind": True},
+    "Splinters": {"material": "MI_FX_Chunk", "burst": 16, "life": (0.5, 0.95), "wide": (6, 12), "tall": (10, 22),
+                  "at": f"float3(sqrt({ALONG}) * 390.0, 0.0, -30.0)",
+                  "speed": f"float3(60.0 + rand(140.0), (rand(2.0) - 1.0) * 170.0 * {BESIDE}, 160.0 + rand(220.0))",
+                  "drag": 0.6, "falls": -700, "follows": True, "tilt": 180, "spin": 540, "size": THICK, "colour": FIRE,
+                  "alpha": f"{PASSED} * (1.0 - 0.9 * {{age}} * {{age}})", "grow": "1.0 - 0.4 * {age}"},
+    "Dust": {"material": "MI_FX_Ember", "burst": 80, "life": (0.4, 1.1), "wide": (3, 6), "tall": (6, 13),
+             "at": f"float3(sqrt({ALONG}) * 400.0, (rand(2.0) - 1.0) * 30.0 * {BESIDE}, (rand(2.0) - 1.0) * 25.0)",
+             "speed": f"float3(30.0 + rand(120.0), (rand(2.0) - 1.0) * 70.0 * {BESIDE}, 10.0 + rand(70.0))", "drag": 1.5,
+             "follows": True, "along": True, "size": THICK, "colour": f"{FIRE} * (4.0 + rand(9.0))",
+             "alpha": f"{PASSED} * (1.0 - {{age}} * {{age}})", "grow": "1.0 - 0.6 * {age}"},
     # A line on the ground that cools.
-    "Scorch": {"material": "MI_FX_Scorch", "burst": 2, "after": 0.06, "life": (1.0, 1.4), "wide": (70, 90), "tall": (430, 430),
+    "Scorch": {"material": "MI_FX_Scorch", "burst": 2, "after": 0.06, "life": (1.0, 1.4), "wide": (46, 64), "tall": (460, 460),
                "at": "float3(200, 0, 1)", "follows": True, "floor": True, "size": f"float2({THICK}, {S})", "colour": FIRE,
                "alpha": "1.0 - {age}", "grow": "1.0 - 0.1 * {age}", "behind": True},
 }
@@ -374,6 +398,11 @@ def build() -> None:
         system = System(name)
         for emitter, spec in emitters.items():
             system.emitter(emitter, spec)
+        # THE LAST EMITTER A SCRIPT ADDS IS LEFT WITH ITS LAST STEPS NOT COMPILED: a scorch mark stood in the air as a small
+        # white ball, and when it was moved to the first place, the splinters that were then the last no longer flew (seen
+        # 2026-12-22). So one more is added and taken away again.
+        system.emitter("Last", emitters[next(iter(emitters))])
+        tool("RemoveEmitter", emitterToRemove=system.at("Last"))
         system.save()
 
 
