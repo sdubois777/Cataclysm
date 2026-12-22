@@ -3025,7 +3025,7 @@ protected:
 	 *
 	 * WHAT EVERY CREATURE WHOSE ORDINARY ATTACK PLAYS A SWING CALLS FROM ITS
 	 * `AttackTarget`, after starting the clip, in place of `Super::AttackTarget`
-	 * (the War creatures through `ACataclysmWarCreatureCharacter::PlaySwingAt`).
+	 * (the War creatures and the Void's through `ACataclysmDressedCreatureCharacter::PlaySwingAt`).
 	 * This said "the four creatures" while six called it; it names no count now.
 	 * The blow it deals later is `ACataclysmEnemyCharacter::AttackTarget` called
 	 * by name, so it is exactly the blow they dealt at once before.

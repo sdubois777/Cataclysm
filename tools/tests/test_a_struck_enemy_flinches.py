@@ -98,9 +98,9 @@ EXPECTED: dict[str, tuple[str, tuple[str, str, str, str]]] = {
         ("Hitreact_Fwd", "Hitreact_Bwd", "Hitreact_Left", "Hitreact_Right")),
 }
 
-#: The War creatures, whose body, one-shot and flinch code is their shared base
-#: class's, `ACataclysmWarCreatureCharacter`; each names only its own clips.
-WAR_CREATURES = {"Shieldbearer", "Archer", "Legionary", "Gunner", "Diver", "Centurion"}
+#: The creatures whose body, one-shot and flinch code is their shared base class's,
+#: `ACataclysmDressedCreatureCharacter`; each names only its own clips. War's six.
+DRESSED_BY_THE_SHARED_CLASS = {"Shieldbearer", "Archer", "Legionary", "Gunner", "Diver", "Centurion"}
 
 #: How each creature is named in the asset record's table.
 RECORD_NAMES = {
@@ -179,8 +179,8 @@ def cpp_of(creature: str) -> pathlib.Path:
 
 def body_class_of(creature: str) -> str:
     """The class whose `.cpp` holds the creature's body, one-shot and flinch
-    code: its own, or for a War creature the shared base's."""
-    return "WarCreature" if creature in WAR_CREATURES else creature
+    code: its own, or the shared base's."""
+    return "DressedCreature" if creature in DRESSED_BY_THE_SHARED_CLASS else creature
 
 
 def named_clips(creature: str) -> tuple[str, list[str]]:
