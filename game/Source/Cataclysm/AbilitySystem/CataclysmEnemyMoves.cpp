@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmNova.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -18,6 +19,7 @@ const TCHAR* UCataclysmEnemyMoves::DamagePerMetreShortStat = TEXT("weapon_damage
 const TCHAR* UCataclysmEnemyMoves::DamagePerNeighbourStat = TEXT("weapon_damage_per_neighbour_of_a_moved_enemy");
 const TCHAR* UCataclysmEnemyMoves::LandingKnockdownSecondsStat = TEXT("long_moves_knock_down_seconds");
 const TCHAR* UCataclysmEnemyMoves::HitPullsNeighboursMetresStat = TEXT("hit_pulls_neighbours_metres");
+const TCHAR* UCataclysmEnemyMoves::HitPullsTheStruckMetresStat = TEXT("hit_pulls_the_struck_metres");
 const TCHAR* UCataclysmEnemyMoves::KillPullsWithinMetresStat = TEXT("kill_pulls_enemies_within_metres");
 const TCHAR* UCataclysmEnemyMoves::MovedEnemiesSlowedPercentStat = TEXT("moved_enemies_slowed_percent");
 const TCHAR* UCataclysmEnemyMoves::CannotBeMovedStat = TEXT("cannot_be_moved");
@@ -142,10 +144,24 @@ void UCataclysmEnemyMoves::SlowAMovedEnemy(const UCataclysmAbilitySystemComponen
 	}
 }
 
-void UCataclysmEnemyMoves::NoteHit(UCataclysmAbilitySystemComponent* Hitter, AActor* Struck)
+void UCataclysmEnemyMoves::NoteHit(UCataclysmAbilitySystemComponent* Hitter, AActor* Struck,
+								   const FGameplayTagContainer& HitTags)
 {
 	const UWorld* World = Hitter ? Hitter->GetWorld() : nullptr;
-	if (!World || !Struck || StatOf(Hitter, HitPullsNeighboursMetresStat) <= 0.0f)
+	if (!World || !Struck)
+	{
+		return;
+	}
+
+	// "YOUR BASIC ATTACK PULLS EACH ENEMY IT HITS": the row's tag says that only the basic attack does. MADE NEXT FRAME WITH THE
+	// OTHER PULLS, once the swing has struck everybody it strikes, or it would carry an enemy out of the swing or into it.
+	if (Hitter->StatForSkill(FName(HitPullsTheStruckMetresStat), HitTags, 0.0f) > 0.0f)
+	{
+		Hitter->EnemyMoves.StruckToPull.AddUnique(Struck);
+		SettleNextFrame(Hitter);
+	}
+
+	if (StatOf(Hitter, HitPullsNeighboursMetresStat) <= 0.0f)
 	{
 		return;
 	}
@@ -216,6 +232,64 @@ float UCataclysmEnemyMoves::ClaimShare(UCataclysmAbilitySystemComponent* Mover, 
 	return Share;
 }
 
+void UCataclysmEnemyMoves::PullTheStruck(UCataclysmAbilitySystemComponent* Mover, AActor* MoverActor)
+{
+	FCataclysmEnemyMoveState& State = Mover->EnemyMoves;
+	const TArray<TWeakObjectPtr<AActor>> Struck = MoveTemp(State.StruckToPull);
+	State.StruckToPull.Reset();
+	TArray<AActor*> Caught;
+	for (const TWeakObjectPtr<AActor>& Each : Struck)
+	{
+		if (Each.IsValid() && !UCataclysmSkillEffects::IsDead(Each.Get()))
+		{
+			Caught.Add(Each.Get());
+		}
+	}
+
+	// THOSE WHOSE 2 SECONDS ARE OVER ARE LET GO, and the others are not pulled again yet.
+	const float Now = Mover->GetWorld()->GetTimeSeconds();
+	for (auto Each = State.PulledAtSeconds.CreateIterator(); Each; ++Each)
+	{
+		if (Now >= Each.Value() + PullsTheStruckEverySeconds)
+		{
+			Each.RemoveCurrent();
+		}
+	}
+	Caught.RemoveAll([&State](const AActor* Each) { return State.PulledAtSeconds.Contains(Each); });
+	if (Caught.IsEmpty())
+	{
+		return;
+	}
+
+	// THE NEAREST FIRST, so that none is stopped by one that is about to move out of its way.
+	const FVector Where = MoverActor->GetActorLocation();
+	Caught.Sort([&Where](const AActor& One, const AActor& Other)
+	{
+		return FVector::DistSquared2D(One.GetActorLocation(), Where) < FVector::DistSquared2D(Other.GetActorLocation(), Where);
+	});
+	FGameplayTagContainer BasicAttack;
+	BasicAttack.AddTag(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack));
+	const float DistanceCm =
+		Mover->StatForSkill(FName(HitPullsTheStruckMetresStat), BasicAttack, 0.0f) * EnemyMovesCmPerMetre;
+	if (DistanceCm <= 0.0f)
+	{
+		return;
+	}
+
+	// AS THE TREE'S OTHER PULLS: "earlier pulls do not shorten it and it does not shorten later ones" (2026-12-22).
+	FCataclysmPullRules Rules;
+	Rules.bOutsideTheHalving = true;
+	Rules.bCatchesOthers = Caught.Num() > 1;
+	for (AActor* Each : Caught)
+	{
+		// ONE THAT REFUSED TO BE MOVED was not pulled, so the next hit may try again.
+		if (UCataclysmSkillEffects::ApplyPullFrom(MoverActor, Each, Where, DistanceCm, Rules))
+		{
+			State.PulledAtSeconds.Add(Each, Now);
+		}
+	}
+}
+
 void UCataclysmEnemyMoves::PullAllNear(AActor* Puller, const FVector& Where, float WithinMetres, float DistanceCm,
 									   const AActor* EndsAgainst)
 {
@@ -250,6 +324,8 @@ void UCataclysmEnemyMoves::Settle(UCataclysmAbilitySystemComponent* Mover)
 	// THE PULLS NODES MAKE FIRST, so that what they moved is settled with the rest: "once all the enemies of that pull or push
 	// have stopped". THE FLAG KEEPS WHAT THEY NOTE IN THIS PASS.
 	TGuardValue<bool> Settling(State.bSettling, true);
+	// THE BASIC ATTACK'S FIRST: Mutual Attraction pulls toward where the enemy hit then stands.
+	PullTheStruck(Mover, MoverActor);
 	const TArray<FVector> Fallen = MoveTemp(State.Fallen);
 	State.Fallen.Reset();
 	const float KillPullsWithin = StatOf(Mover, KillPullsWithinMetresStat);
@@ -278,7 +354,8 @@ void UCataclysmEnemyMoves::Settle(UCataclysmAbilitySystemComponent* Mover)
 
 	// AND WHAT THE SETTLING ITSELF BROUGHT, a kill by its damage above all, waits for the next frame.
 	State.bSettling = false;
-	if (!State.Waiting.IsEmpty() || !State.Fallen.IsEmpty() || State.AttractorFromCentreCm >= 0.0f)
+	if (!State.Waiting.IsEmpty() || !State.Fallen.IsEmpty() || !State.StruckToPull.IsEmpty()
+		|| State.AttractorFromCentreCm >= 0.0f)
 	{
 		SettleNextFrame(Mover);
 	}

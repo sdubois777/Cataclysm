@@ -2117,6 +2117,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("pulls_push_away"),
 		TEXT("weapon_damage_when_pushed_into_a_wall_or_an_enemy"),
 		TEXT("pulls_go_to_the_strongest"),
+		// AND ITS STARTING NODE'S PULL of each enemy the basic attack hits, in metres (2026-12-22), asked there too with the
+		// hit's tags. No attribute and no base.
+		TEXT("hit_pulls_the_struck_metres"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic

@@ -1000,7 +1000,7 @@ The ten generators designed so far, one per class, each granted by that class's 
 | Soul Collector (Death) | 1 for each enemy it kills, 3 for an Elite, 5 for a Legendary, 8 for a Herald and 15 for a Boss. Enemies its minions, gadgets and traps kill count as its kills, for its Fervour and for every node of its tree that asks about a kill | Fervour decays at 5 per second once 4 seconds have passed since its last kill, or 8 seconds after it kills an Elite or stronger creature, so a pause between kills empties it |
 | Necromancer (Death) | 1 each time an enemy dies within 10 metres of it or to one of its minions | Nothing. Fervour keeps its default of not decaying, which is what lets its minions reserve it |
 | Shadow (Death) | 10 for each enemy it kills, 25 for an Elite or stronger, and 2 for each critical strike | Fervour drains at 10 per second once 4 seconds have passed since its last kill, so a full bar means a run of quick kills |
-| Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each of its hits on a Boss | Fervour decays at 5 per second after 4 seconds without either |
+| Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each of its hits on a Boss. Its basic attack pulls each enemy it hits 1 metre toward it, at most once every 2 seconds for each enemy | Fervour decays at 5 per second after 4 seconds without either |
 
   
 
@@ -3088,7 +3088,7 @@ of its uses.
 
   
 
-**The pulls that four nodes of the Singularity's tree add are the second exception.** Mutual Attraction, Collapsing Star, Infall and Black Star each pull at their full distance however often the enemy was moved before, and they do not shorten the next pull or push. Walls, other enemies and crowd control resistance can still shorten them. The project owner approved it with the tree on 2026-12-21. The reason is how often they come: under the halving, a pull every 2 seconds moves an enemy less than twice its distance in all, however long the fight lasts, and after five of them a skill's own pull of 3 metres would go 9 centimetres. No other pull of a passive tree is outside the rule: the Ravager's Overreach is halved.
+**The pulls that five nodes of the Singularity's tree add are the second exception.** The starting node, Mutual Attraction, Collapsing Star, Infall and Black Star each pull at their full distance however often the enemy was moved before, and they do not shorten the next pull or push. Walls, other enemies and crowd control resistance can still shorten them. The project owner approved it with the tree on 2026-12-21, and the starting node's pull, 1 metre for each enemy the basic attack hits, at most once every 2 seconds for each enemy, on 2026-12-22: "Yes, pull". The reason is how often they come: under the halving, a pull every 2 seconds moves an enemy less than twice its distance in all, however long the fight lasts, and after five of them a skill's own pull of 3 metres would go 9 centimetres. No other pull of a passive tree is outside the rule: the Ravager's Overreach is halved.
 
   
 

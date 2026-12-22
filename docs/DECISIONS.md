@@ -2,6 +2,30 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Singularity's basic attack pulls each enemy it hits 1 metre closer
+
+**THE OWNER'S DECISION**, in answer to "Should the Singularity's basic attack pull each enemy it hits 1 meter closer?": "Yes, pull". The
+sentence they were shown was "Your basic attack pulls each enemy it hits 1 metre toward you, at most once every 2 seconds." The reason
+for the question: none of the ten Void skills for the Wand and the Dagger pulls, pushes or knocks down an enemy, so with those weapons
+little paid the class Fervour.
+
+**IT IS THE FIRST SENTENCE OF THE STARTING NODE** and ends "at most once every 2 seconds for each enemy", the form the node uses for its
+Fervour. It works with every weapon, projectiles included.
+
+**ITS RULES ARE THOSE OF THE TREE'S OTHER PULLS.** Earlier pulls do not shorten it and it does not shorten later ones. It counts as moving
+the enemy, so it pays 2 Fervour at most once a second for each enemy. It staggers for 1 second, a Boss too. Inversion makes it a push.
+Heaviest Body turns it toward the strongest enemy. An enemy that cannot be moved is not pulled and pays nothing.
+
+**BUILT AS** the stat `hit_pulls_the_struck_metres`, a row of 1 for the tag `Slot.Basic`, asked by `UCataclysmEnemyMoves::NoteHit` and
+made one frame after the hit, once the swing has struck everybody. An enemy that already touches the player is not carried further, and
+counts as moved all the same, by the rule for "move an enemy" in the design document.
+
+**WHAT IT DOES TO TWO OTHER NODES, by arithmetic and not by play.** An enemy hit by the basic attack without a pause is staggered 1 of
+every 2 seconds, and with Off Balance at its 6 points 1.9 of every 2, and rooted 0.5 of every 2. With Slingshot each such enemy takes 0.3
+seconds off the Movement skill's cooldown every 2 seconds. Neither figure was changed.
+
+---
+
 ## 2026-12-22 — The Void's eight enemy modifiers do what they say: Void Twin, Void Rift, Nullification Field, Crawling Insanity, Echoes of the Void, All Consuming, Corrupted and Event Horizon
 
 **SAID FIRST.** Nobody has played it, and every figure is a judgement unless a source is named. Of the Void's nine enemy

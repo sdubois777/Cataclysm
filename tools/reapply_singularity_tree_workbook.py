@@ -88,6 +88,13 @@ REAPERS_DUE_FERVOUR = A("class_resource", 5, event="hit_dealt", fraction_of="poi
 #: Siege of One's "While you have hit a Boss in the last 2 seconds".
 A_BOSS_STRUCK = dict(cond="seconds_after_striking_a_boss", cond_value=2)
 
+#: The starting node's rows before its basic attack pulled.
+FIRST_NODE = (
+    R("fervour_per_enemy_moved", "flat", 2),
+    A("class_resource", 1, event="hit_dealt", fraction_of="points", cond="target_is_boss", trigger_cooldown=0),
+    R(MOVE_DECAY, "flat", 5),
+    R("fervour_move_decay_grace_seconds", "flat", 4))
+
 #: The tree's own nodes, in the order of their numbers on the owner's page: the keystone, the way in, then the four arms.
 TREE: tuple[Node, ...] = (
     # SLINGSHOT: 0.3 seconds for each enemy moved, "for at most 5 enemies a second" (the row's Event Value). "At most once a
@@ -95,12 +102,10 @@ TREE: tuple[Node, ...] = (
     Node(SING + "keystone_d_kC", "Slingshot",
          (A("cooldown_reduce_movement", 0.3, event="enemy_moved", event_value=5),)),
     # FERVOUR: "2 for each enemy you move", "Your hits on a Boss generate 1 each" and the decay of 5 a second after 4 seconds
-    # without either. A HIT-FIRED ACTION WAITS A QUARTER OF A SECOND UNLESS IT SAYS 0, and this sentence says each.
+    # without either. A HIT-FIRED ACTION WAITS A QUARTER OF A SECOND UNLESS IT SAYS 0, and this sentence says each. The basic
+    # attack's pull is the owner's of 2026-12-22 ("Yes, pull"); a sheet that holds the four rows before it gets the fifth.
     Node(SING + "basic_spine_000", "Fervour",
-         (R("fervour_per_enemy_moved", "flat", 2),
-          A("class_resource", 1, event="hit_dealt", fraction_of="points", cond="target_is_boss", trigger_cooldown=0),
-          R(MOVE_DECAY, "flat", 5),
-          R("fervour_move_decay_grace_seconds", "flat", 4))),
+         FIRST_NODE + (R("hit_pulls_the_struck_metres", "flat", 1, tags="Slot.Basic"),), before=(FIRST_NODE,)),
     Node(SING + "basic_spine_001", "Gravity", damage("increased", 1) + damage("increased", 1, **STAGGERED)),
     Node(SING + "basic_spine_002", "Carried Along", (R("movement_speed", "increased", 2, **AFTER_A_MOVE),)),
     Node(SING + "basic_spine_003", "Weight Behind It", damage("increased", 2, **AFTER_A_MOVE)),

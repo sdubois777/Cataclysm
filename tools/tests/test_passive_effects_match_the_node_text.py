@@ -932,7 +932,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: 1253 SINCE THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): twelve rows on eight nodes that ask who stands near an enemy or
 #: where in an area it stands. AND 1265 WITH WHAT A MOVE DOES (2026-12-22): twelve rows on nine nodes and one option each
 #: of two capstones.
-AUTHORED_ROWS = 1265
+#: AND 1266 WITH THE PULL OF THE BASIC ATTACK on the Singularity's starting node (the owner's "Yes, pull", 2026-12-22).
+AUTHORED_ROWS = 1266
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -3421,6 +3422,7 @@ VALUE_FORMS = {
 
     # WHAT A MOVE OF AN ENEMY DOES, the Singularity's stage 2 (2026-12-22).
     "hit_pulls_neighbours_metres": "up to {value:g} metres",
+    "hit_pulls_the_struck_metres": "each enemy it hits {value:g} metre",
     "kill_pulls_enemies_within_metres": "within {value:g} metres",
     "long_moves_knock_down_seconds": "knocked down for {value:g} second",
     "fervour_on_a_move_falling_short": "{value:g} Fervour",

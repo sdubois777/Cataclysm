@@ -49,7 +49,7 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityPaymentsTest,
 		return Player.Fervour() - Before;
 	};
 
-	// FERVOUR (Singularity_basic_spine_000): "Each enemy you move (pull, push or knock down, steady pulls included) generates
+	// FERVOUR (Singularity_basic_spine_000), after its first sentence, which `CataclysmSingularityMoveTests.cpp` tests: "Each enemy you move (pull, push or knock down, steady pulls included) generates
 	// 2 Fervour, at most once a second for each enemy. Your hits on a Boss generate 1 each. While you have this, Fervour
 	// decays at 5 per second after 4 seconds without either."
 	Player.Take({});

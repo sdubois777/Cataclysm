@@ -7,6 +7,7 @@
 #include "CataclysmEnemyMoves.generated.h"
 
 class UCataclysmAbilitySystemComponent;
+struct FGameplayTagContainer;
 
 /** What a pull asks for besides its place and its distance. */
 struct FCataclysmPullRules
@@ -103,6 +104,10 @@ struct FCataclysmEnemyMoveState
 	FVector AttractorAt = FVector::ZeroVector;
 	float AttractorFromCentreCm = -1.0f;
 
+	/** The enemies this frame's basic attack has hit and is to pull, and since when each has not to be pulled again. */
+	TArray<TWeakObjectPtr<AActor>> StruckToPull;
+	TMap<TWeakObjectPtr<const AActor>, float> PulledAtSeconds;
+
 	float AttractsAgainAtSeconds = -1.0f;
 	float FallingShortPaysAgainAtSeconds = -1.0f;
 
@@ -147,6 +152,13 @@ public:
 	static constexpr float AttractionReachMetres = 4.0f;
 	static constexpr float AttractionEverySeconds = 2.0f;
 
+	/**
+	 * The starting node, Fervour (`Singularity_basic_spine_000`): how far, in metres, a hit pulls the enemy it struck toward
+	 * the hitter. Asked with the hit's own tags, and its row is for the basic attack alone. The owner, 2026-12-22: "Yes, pull".
+	 */
+	static const TCHAR* HitPullsTheStruckMetresStat;
+	static constexpr float PullsTheStruckEverySeconds = 2.0f;
+
 	/** Infall (`Singularity_keystone_b_kB`): how near, in metres, an enemy must be to a kill to be pulled to its place. */
 	static const TCHAR* KillPullsWithinMetresStat;
 
@@ -188,8 +200,8 @@ public:
 	/** Every move, knockdowns included, however often: Long Horizon. */
 	static void SlowAMovedEnemy(const UCataclysmAbilitySystemComponent* Mover, AActor* Enemy);
 
-	/** `Hitter`'s hit has landed on `Struck`: Mutual Attraction. */
-	static void NoteHit(UCataclysmAbilitySystemComponent* Hitter, AActor* Struck);
+	/** `Hitter`'s hit with these tags has landed on `Struck`: the basic attack's pull, and Mutual Attraction. */
+	static void NoteHit(UCataclysmAbilitySystemComponent* Hitter, AActor* Struck, const FGameplayTagContainer& HitTags);
 
 	/** A kill of `Killer`'s fell at `Where`: Infall. */
 	static void NoteKill(UCataclysmAbilitySystemComponent* Killer, const FVector& Where);
@@ -207,6 +219,7 @@ private:
 	static void SettleNextFrame(UCataclysmAbilitySystemComponent* Mover);
 	static void Settle(UCataclysmAbilitySystemComponent* Mover);
 	static void SettleOne(UCataclysmAbilitySystemComponent* Mover, AActor* MoverActor, const FCataclysmEnemyMove& Move);
+	static void PullTheStruck(UCataclysmAbilitySystemComponent* Mover, AActor* MoverActor);
 	static void PullAllNear(AActor* Puller, const FVector& Where, float WithinMetres, float DistanceCm,
 							const AActor* EndsAgainst);
 };
