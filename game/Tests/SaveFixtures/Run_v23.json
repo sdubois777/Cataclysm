@@ -539,7 +539,9 @@
 			"HeadstoneActivations": 1,
 			"HeadstoneStreamSeed": 987654321,
 			"HeadstoneRaiseSecondsLeft": [-1, 2.5, -1],
-			"GraveGatekeeperSouls": 3
+			"GraveGatekeeperSouls": 3,
+			"VoidNexusFightSeconds": 72.5,
+			"VoidNexusDarkSeals": [3, 1]
 		},
 		"Characters": [
 			{
