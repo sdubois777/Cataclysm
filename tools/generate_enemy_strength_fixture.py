@@ -19,8 +19,9 @@ a Sanctuary and 0.07 on the Pillar (since issue #2865; 0.11, 0.13 and 0.10 until
 floor was before; `RING_ROWS` adds tier 1 on the other three rings for every creature
 and rarity; tier 2, which rises by ring since 2026-12-19, on a Bulwark and a Sanctuary
 for each creature's Common and on the Pillar at every rarity; and tier 4, the grid's
-next tier, on a Sanctuary for each creature's Common, which pins tiers 3 to 8 as the
-same on every ring. That last row was tier 2's until tier 2 began to rise by ring.
+next tier, on a Sanctuary for each creature's Common, which pins tier 4's own
+Sanctuary figure since 2026-12-21 (tiers 3 to 8 as the same on every ring until then).
+That last row was tier 2's until tier 2 began to rise by ring.
 
 Run from the repository root: `python tools/generate_enemy_strength_fixture.py`.
 """

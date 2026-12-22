@@ -20,16 +20,17 @@
 #include "Tests/CataclysmTestWorld.h"
 
 /**
- * THE HERALD AND LEGENDARY CUT: at tiers 1 and 2 a Legendary or Herald enemy has half its health, half the energy
+ * THE HERALD AND LEGENDARY CUT: at every tier a Legendary or Herald enemy has half its health, half the energy
  * shield that is a share of it, and deals half its damage. The project owner, 2026-12-16, chose "Halve Herald/Legendary
- * (Recommended)" for tier 1; the coordinating session's tier 2 curve of 2026-12-19 holds the same half at tier 2. Applied where the creature applies its rung's ratio (`ACataclysmEnemyCharacter::RarityScaling`), so a
+ * (Recommended)" for tier 1; the coordinating session's tier 2 curve of 2026-12-19 holds the same half at tier 2, and
+ * its ruling of 2026-12-21, when tiers 3 to 8 were scaled from tier 2, holds it through tier 8. Applied where the creature applies its rung's ratio (`ACataclysmEnemyCharacter::RarityScaling`), so a
  * creature raised to Herald after it was built is halved too. Only a creature on the monsters' team is cut, so a thrall,
  * which takes its commander's team, is not (2026-12-17).
  * `docs/DECISIONS.md`, 2026-12-16, and `tools/tests/test_the_herald_and_legendary_cut.py` for the table.
  *
  * THE EXPECTED FIGURES ARE THE RUNG'S RATIO FROM THE TABLE TIMES 0.5, WRITTEN OUT, not read from the cut under test, so
- * a cut table that answered 1.0 at tier 1 or 2 fails the halved test and one that answered 0.5 at tier 3 fails the
- * tier-3 test.
+ * a cut table that answered 1.0 at tier 1 or 2 fails the halved test and one that answered 1.0 at tier 3 or 8 fails
+ * the later-tiers test. Until 2026-12-21 that test held tier 3 whole.
  *
  * THE TIER IS PINNED THROUGH `Cataclysm.DifficultyTier` AND PUT BACK, because a test world has no game mode and reads
  * tier 1 unless the variable says otherwise (`ACataclysmGameMode::DifficultyTierFor`).
@@ -165,8 +166,8 @@ CATACLYSM_HERALD_CUT_TEST(FCataclysmHeraldAndLegendaryHalvedAtTierOneTest,
 	return true;
 }
 
-CATACLYSM_HERALD_CUT_TEST(FCataclysmHeraldAndLegendaryWholeAtTierThreeTest,
-	"Cataclysm.EnemyStrength.AtTierThreeALegendaryOrHeraldTakesItsWholeRatio")
+CATACLYSM_HERALD_CUT_TEST(FCataclysmHeraldAndLegendaryHalvedLaterTest,
+	"Cataclysm.EnemyStrength.AtTiersThreeAndEightALegendaryOrHeraldIsHalvedToo")
 {
 	using namespace CataclysmHeraldAndLegendaryCutTest;
 
@@ -177,7 +178,6 @@ CATACLYSM_HERALD_CUT_TEST(FCataclysmHeraldAndLegendaryWholeAtTierThreeTest,
 	}
 	const int32 Was = Tier->GetInt();
 	ON_SCOPE_EXIT { Tier->Set(Was, ECVF_SetByConsole); };
-	Tier->Set(3, ECVF_SetByConsole);
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("set-up: a world"), World))
@@ -186,27 +186,32 @@ CATACLYSM_HERALD_CUT_TEST(FCataclysmHeraldAndLegendaryWholeAtTierThreeTest,
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	for (int32 Step = 2; Step <= 3; ++Step)
+	// TIERS 3 AND 8, the first and the last the ruling of 2026-12-21 reached.
+	for (const int32 AtTier : {3, 8})
 	{
-		float HealthScale = 0.0f;
-		float DamageScale = 0.0f;
-		float ArmourScale = 0.0f;
-		if (!TestTrue(TEXT("set-up: the rarity table answers"), Ratio(Step, HealthScale, DamageScale, ArmourScale)))
+		Tier->Set(AtTier, ECVF_SetByConsole);
+		for (int32 Step = 2; Step <= 3; ++Step)
 		{
-			return false;
+			float HealthScale = 0.0f;
+			float DamageScale = 0.0f;
+			float ArmourScale = 0.0f;
+			if (!TestTrue(TEXT("set-up: the rarity table answers"), Ratio(Step, HealthScale, DamageScale, ArmourScale)))
+			{
+				return false;
+			}
+			ACataclysmEnemyCharacter* Enemy = Spawn(World, FVector(300.0f * Step, 600.0f * AtTier, 100.0f), Step,
+													ECataclysmTeam::Monsters);
+			if (!TestNotNull(TEXT("set-up: an enemy"), Enemy))
+			{
+				return false;
+			}
+			TestEqual(FString::Printf(TEXT("tier %d step %d: half its health ratio"), AtTier, Step),
+					  Held(Enemy, UCataclysmVitalAttributeSet::GetMaxHealthAttribute()),
+					  DesignedHealth * HealthScale * TheHalf, 0.5f);
+			TestEqual(FString::Printf(TEXT("tier %d step %d: half its damage ratio"), AtTier, Step),
+					  Held(Enemy, UCataclysmCombatAttributeSet::GetAttackDamageAttribute()),
+					  DesignedDamage * DamageScale * TheHalf, 0.01f);
 		}
-		ACataclysmEnemyCharacter* Enemy = Spawn(World, FVector(300.0f * Step, 0.0f, 100.0f), Step,
-												ECataclysmTeam::Monsters);
-		if (!TestNotNull(TEXT("set-up: an enemy"), Enemy))
-		{
-			return false;
-		}
-		TestEqual(FString::Printf(TEXT("step %d at tier 3: the whole health ratio"), Step),
-				  Held(Enemy, UCataclysmVitalAttributeSet::GetMaxHealthAttribute()), DesignedHealth * HealthScale,
-				  0.5f);
-		TestEqual(FString::Printf(TEXT("step %d at tier 3: the whole damage ratio"), Step),
-				  Held(Enemy, UCataclysmCombatAttributeSet::GetAttackDamageAttribute()),
-				  DesignedDamage * DamageScale, 0.01f);
 	}
 	return true;
 }

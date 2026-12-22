@@ -2384,12 +2384,12 @@ def test_a_floor_of_the_sequence_fights_groups_until_its_kill_share_is_killed(mo
 
 
 def test_the_rules_as_played_leave_out_the_tier_one_herald_and_legendary_cut() -> None:
-    """Under "played", a tier-1 or tier-2 Herald or Legendary has the health, energy shield and damage it had before
-    #3388 and the tier 2 curve of 2026-12-19 halved them, since the owner's logs were written before both; a tier-3
-    one, and every other rarity, is the same under both."""
+    """Under "played", a Herald or Legendary has the health, energy shield and damage it had before #3388, the tier 2
+    curve of 2026-12-19 and the tiers scaled from tier 2 on 2026-12-21 halved them, at tiers 1, 2 and 3 alike, since
+    the owner's logs were written before all three; every other rarity is the same under both."""
     from cataclysm_sim import enemy_stats as es
 
-    for tier in (1, 2):
+    for tier in (1, 2, 3):
         context = (tier,) + TEST_CONTEXT[1:]
         for rarity in es.HERALD_AND_LEGENDARY_CUT_RARITIES:
             cut = es.herald_and_legendary_cut(rarity, tier)
@@ -2400,7 +2400,7 @@ def test_the_rules_as_played_leave_out_the_tier_one_herald_and_legendary_cut() -
                 assert now[key] == pytest.approx(then[key] * cut), (tier, rarity, key)
             assert then["health"] > now["health"]
     tier_three = (3,) + TEST_CONTEXT[1:]
-    for kind, rarity, context in (("Corrupted Sentinel", "Herald", tier_three), ("Corrupted Sentinel", "Elite", TEST_CONTEXT)):
+    for kind, rarity, context in (("Corrupted Sentinel", "Elite", tier_three), ("Corrupted Sentinel", "Elite", TEST_CONTEXT)):
         assert make_creature(kind, rarity, context, []) == make_creature(kind, rarity, context, [], played=True)
     key = next(f"played/{n}" for n in range(500)
                if any(c["rarity"] in ("Herald", "Legendary") for c in draw_pack(f"played/{n}", "Demonic", floors=8, floor=4)))
