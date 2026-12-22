@@ -30,6 +30,7 @@ import argparse
 import collections
 import csv
 import dataclasses
+import itertools
 import pathlib
 import re
 import statistics
@@ -79,6 +80,10 @@ MEASURED = "CataclysmBenchmark/Measured"
 #: `CataclysmHud/GameThread/` is the interface's parts, which `Exclusive/GameThread/CataclysmHud` holds all together.
 COST_PREFIXES = ("Exclusive/", "GPU/", "CataclysmBenchmark/Driver", "CataclysmHud/GameThread/")
 
+#: The game thread's costs, its waits among them. Together they are the frame's length: in seven recordings of
+#: 2026-12-21 the two differed by 0.16 to 0.22 ms on average.
+WHOLE_FRAME = "Exclusive/GameThread/"
+
 #: Longer than any honest run, the first start's shader compiling included. This is the game and not a build, so
 #: stopping it leaves nothing holding a lock.
 MOST_SECONDS_A_RUN = 2400
@@ -108,8 +113,31 @@ class Capture:
         return [row for row, flag in zip(self.rows, flags, strict=True) if (flag == 1.0) == measured]
 
 
+def rows_late(columns: Sequence[str], rows: Sequence[tuple[float, ...]]) -> int:
+    """How many rows below its frame's costs a frame's length stands, 0 or 1: where the two agree better.
+
+    UNREAL 5.8 WRITES THE LENGTH ONE ROW LATE. Read as it stands, a stop was explained with the costs of the frame after
+    it. FOUND FROM THE RECORDING and not written down here, so that a version that writes it in its own row is read
+    rightly too. The first row's length is left out: it can hold the time before the recording began.
+    """
+    length = columns.index("FrameTime")
+    costs = [at for at, name in enumerate(columns) if name.startswith(WHOLE_FRAME)]
+    if not costs or len(rows) < 2:
+        return 0
+    spent = [sum(row[at] for at in costs) for row in rows]
+
+    def apart(late: int) -> float:
+        return statistics.fmean(abs(rows[at][length] - spent[at - late]) for at in range(1, len(rows)))
+
+    return min((0, 1), key=apart)
+
+
 def read_capture(path: pathlib.Path) -> Capture:
     """Read the engine's CSV.
+
+    EACH ROW THEN HOLDS ONE FRAME'S COSTS AND THAT FRAME'S LENGTH. When the engine wrote the lengths a row late
+    (`rows_late`), the last frame is left out, because its length was never written. The render thread's and the GPU's
+    times are a row late in Unreal 5.8 too; they stay, because nothing here compares them with costs row by row.
 
     THE LAST HEADER ROW IS THE ONE THAT COUNTS. A stat first seen part way
     through adds a column, so the engine writes the header again at the end, and
@@ -133,7 +161,11 @@ def read_capture(path: pathlib.Path) -> Capture:
         if index in headers:
             continue
         rows.append(tuple(float(line[at]) if at < len(line) and line[at].strip() else 0.0 for at in keep))
-    return Capture(path, tuple(columns[at] for at in keep), tuple(rows), metadata)
+    names = tuple(columns[at] for at in keep)
+    if rows_late(names, rows):
+        length = names.index("FrameTime")
+        rows = [(*row[:length], below[length], *row[length + 1:]) for row, below in itertools.pairwise(rows)]
+    return Capture(path, names, tuple(rows), metadata)
 
 
 def percentile(values: Sequence[float], share: float) -> float:
