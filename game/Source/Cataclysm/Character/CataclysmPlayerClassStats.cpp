@@ -2099,6 +2099,24 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fervour_per_enemy_moved"),
 		TEXT("fervour_move_decay_per_second"),
 		TEXT("fervour_move_decay_grace_seconds"),
+		// ITS KEYSTONE A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four
+		// other enemies near it. Asked by UCataclysmNeighbours::CountsAsACrowd. No attribute and no base.
+		TEXT("lone_enemy_counts_as_a_crowd"),
+		// AND WHAT A MOVE OF AN ENEMY DOES, 2026-12-22, all of them asked by UCataclysmEnemyMoves: Pulled Short's Fervour,
+		// Spent Distance's and Crushed Together's percent of weapon damage, Heavy Landing's seconds, Mutual Attraction's and
+		// Infall's metres, Long Horizon's percent, Dense Matter's switch, Inversion's switch and percent, and Heaviest
+		// Body's switch. No attribute and no base.
+		TEXT("fervour_on_a_move_falling_short"),
+		TEXT("weapon_damage_per_metre_a_move_falls_short"),
+		TEXT("weapon_damage_per_neighbour_of_a_moved_enemy"),
+		TEXT("long_moves_knock_down_seconds"),
+		TEXT("hit_pulls_neighbours_metres"),
+		TEXT("kill_pulls_enemies_within_metres"),
+		TEXT("moved_enemies_slowed_percent"),
+		TEXT("cannot_be_moved"),
+		TEXT("pulls_push_away"),
+		TEXT("weapon_damage_when_pushed_into_a_wall_or_an_enemy"),
+		TEXT("pulls_go_to_the_strongest"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic

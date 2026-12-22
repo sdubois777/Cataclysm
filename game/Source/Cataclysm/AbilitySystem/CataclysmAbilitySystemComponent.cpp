@@ -7,6 +7,7 @@
 #include "Misc/ScopeExit.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
+#include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmMinion.h"
 // For Colossus's Earthquake, cast through the free start (the War weapon skills' slice WS1, issue #2972).
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -2579,6 +2580,9 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 	bool bWantsThreatAgainstYou = false;
 	bool bWantsRarity = false;
 	bool bWantsTrapHistory = false;
+	bool bWantsNeighbours = false;
+	bool bWantsAlone = false;
+	bool bWantsInnerHalf = false;
 	for (const FCataclysmStatModifier& Modifier : Modifiers)
 	{
 		// BOTH CONDITIONS ASK, the second as the first does. Issue #1833, ruled
@@ -2688,6 +2692,17 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 			case ECataclysmStatCondition::TargetNotYetTriggeredYourTrap:
 				bWantsTrapHistory = true;
 				break;
+			// AND WHO STANDS NEAR THE TARGET, WHETHER NOBODY DOES, AND WHERE IT STANDS IN THE AREA STRUCK: the Singularity's
+			// tree, stage 2 (2026-12-21).
+			case ECataclysmStatCondition::TargetNeighboursAtLeast:
+				bWantsNeighbours = true;
+				break;
+			case ECataclysmStatCondition::TargetStandsAlone:
+				bWantsAlone = true;
+				break;
+			case ECataclysmStatCondition::TargetInInnerHalfOfArea:
+				bWantsInnerHalf = true;
+				break;
 			default:
 				break;
 			}
@@ -2708,6 +2723,12 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 			bWantsHealth = true;
 		}
 
+		// AND THE OTHER ENEMIES NEAR THE TARGET, the count the condition above reads.
+		if (Modifier.Scale == ECataclysmStatScale::PerTargetNeighbour)
+		{
+			bWantsNeighbours = true;
+		}
+
 		// EVERY FLAG DECLARED ABOVE IS IN THIS LIST AND THE ONE BELOW. The Death trees' slice C4c2 (2026-11-25) found
 		// three that were in neither -- the Siphon's of slice C2, the poison-or-bleed of C4a and its own near kill -- so
 		// a stat line whose only question about the target was one of them returned below before the fill, and the
@@ -2718,7 +2739,7 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 		if (bWantsAilments && bWantsHealth && bWantsBoss && bWantsHistory && bWantsZone && bWantsSiphon
 			&& bWantsSilence && bWantsMoving && bWantsYourCurse && bWantsYourPoisonOrBleed && bWantsNearKill
 			&& bWantsBehind && bWantsMovementSkillHit && bWantsRarity && bWantsNecrosis && bWantsShadowMark
-			&& bWantsThreatAgainstYou && bWantsTrapHistory)
+			&& bWantsThreatAgainstYou && bWantsTrapHistory && bWantsNeighbours && bWantsAlone && bWantsInnerHalf)
 		{
 			// NOTHING LEFT TO LEARN, so stop rather than walking the rest.
 			break;
@@ -2734,9 +2755,30 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 		|| (!bWantsAilments && !bWantsHealth && !bWantsBoss && !bWantsHistory && !bWantsZone && !bWantsSiphon
 			&& !bWantsSilence && !bWantsMoving && !bWantsYourCurse && !bWantsYourPoisonOrBleed && !bWantsNearKill
 			&& !bWantsBehind && !bWantsMovementSkillHit && !bWantsRarity && !bWantsNecrosis && !bWantsShadowMark
-			&& !bWantsThreatAgainstYou && !bWantsTrapHistory))
+			&& !bWantsThreatAgainstYou && !bWantsTrapHistory && !bWantsNeighbours && !bWantsAlone && !bWantsInnerHalf))
 	{
 		return State;
+	}
+
+	// WHO STANDS NEAR THE TARGET, AND WHETHER NOBODY DOES: the Singularity's tree, stage 2 (2026-12-21). THE ASKER'S OWN
+	// ENEMIES, counted by the one function that counts them.
+	if (bWantsNeighbours && State.AskingAbilitySystem)
+	{
+		State.TargetNeighbours = UCataclysmNeighbours::Count(State.AskingAbilitySystem, Target);
+	}
+	if (bWantsAlone && State.AskingAbilitySystem)
+	{
+		State.bTargetStandsAlone = UCataclysmNeighbours::RealCount(
+			State.AskingAbilitySystem->GetAvatarActor(), Target, UCataclysmNeighbours::AloneMetres) == 0;
+	}
+
+	// AND WHERE IT STANDS IN THE AREA THE BLOW BEING PRICED STRIKES, which `ApplyHit` puts on the striker.
+	if (bWantsInnerHalf)
+	{
+		const UCataclysmAbilitySystemComponent* Asker =
+			Cast<const UCataclysmAbilitySystemComponent>(State.AskingAbilitySystem);
+		State.bTargetInInnerHalfOfArea = Asker && Asker->StrikingArea().IsSet()
+			&& Asker->StrikingArea()->InnerHalfHolds(Target->GetActorLocation());
 	}
 
 	// WHETHER THE TARGET CARRIES A CURSE THE ASKER LAID. The demonic tree rework of 2026-11-24. THE ASKER IS THE
@@ -4446,6 +4488,7 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	EnemyMovePaysAgainAtSeconds.Reset();
 	EnemyMovedRowActedAtSeconds.Reset();
 	QueuedEnemiesMoved.Reset();
+	EnemyMoves = FCataclysmEnemyMoveState();
 	DamageToBleedingUntilSeconds = -1.0f;
 	DisplacementCount = 0;
 	LastDisplacedAtSeconds = -1.0f;
@@ -7418,6 +7461,8 @@ void UCataclysmAbilitySystemComponent::NoteEnemyMoved(AActor* Enemy)
 	const float Now = World->GetTimeSeconds();
 	LastEnemyMovedAtSeconds = Now;
 	NoteMoveDecayRestarted();
+	// AND LONG HORIZON'S 3 SECONDS, which are counted from the last move too.
+	UCataclysmEnemyMoves::SlowAMovedEnemy(this, Enemy);
 
 	// THE REST AT MOST ONCE A SECOND FOR EACH ENEMY.
 	const TWeakObjectPtr<const AActor> Moved(Enemy);

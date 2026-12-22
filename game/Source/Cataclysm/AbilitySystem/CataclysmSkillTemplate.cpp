@@ -2313,6 +2313,14 @@ bool UCataclysmSkillTemplate::IsImmuneTo(const AActor* Who,
 		{
 			return true;
 		}
+		// AND "YOU CANNOT BE PULLED, PUSHED OR KNOCKED DOWN": Dense Matter of the Singularity's tree (2026-12-22). A pull
+		// and a push are one displacement, and a steady pull asks for it too (`RefusesToBeMoved`).
+		if ((Effect.Equals(TEXT("Displacement"), ESearchCase::IgnoreCase)
+			 || Effect.Equals(TEXT("Knockdown"), ESearchCase::IgnoreCase))
+			&& Cataclysm->StatForSkill(FName(UCataclysmEnemyMoves::CannotBeMovedStat), NoTags, 0.0f) > 0.0f)
+		{
+			return true;
+		}
 		// AND A ROW THAT MAKES THE CHARACTER IMMUNE TO SLOWS, `immune_to_slow`: Ringed in Bone, "nothing lowers your
 		// Movement Speed except using a skill" while five or more of your minions are within 6 metres. The Death trees'
 		// slice C6d1 (2026-11-25), as ruled (a): read HERE, the one function every slow check goes through, bundle 1's
@@ -4669,6 +4677,8 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// `FCataclysmHitDelivery::bStruckFromAPoint`.
 	Delivery.bStruckFromAPoint = StartsElsewhere();
 	Delivery.StruckFromPoint = CastOrigin();
+	// AND THE AREA IT STRIKES, when it strikes one.
+	Delivery.StruckArea = StrikingArea;
 
 	// AND HOW MANY ENEMIES THIS ATTACK STRUCK TOGETHER, with any damage it bought
 	// with Fervour. Issue #1515. Begun here only when no attack is already in
@@ -5302,11 +5312,12 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	const FVector StoodBeforeTheShove = Target->GetActorLocation();
 	if (GatherCm > 0.0f)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, AimedPointWithin(GatherCm), /*DistanceCm=*/0.0f);
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, AimedPointWithin(GatherCm), /*DistanceCm=*/0.0f,
+											  PullRules());
 	}
 	else if (bRowPulls)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(), RowPullCm);
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(), RowPullCm, PullRules());
 	}
 	else if (!bDisplacesNothing && !LeavesTheKnockbackOff(Target) && ApplyKnockbackTo(Self, Target))
 	{
@@ -5332,7 +5343,7 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 		- PullToWithinCm;
 	if (PullToWithinCm > 0.0f && TooFarCm > 1.0f)
 	{
-		UCataclysmSkillEffects::ApplyPull(Self, Target, TooFarCm);
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, Self->GetActorLocation(), TooFarCm, PullRules());
 	}
 	else if (PullToWithinCm > 0.0f)
 	{
@@ -5463,11 +5474,15 @@ int32 UCataclysmSkillTemplate::DrawTheNeighboursTo(AActor* Puller, const AActor*
 	}
 
 	int32 Pulled = 0;
-	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(
-			 Puller->GetWorld(), Puller, Where, Params.PullsNeighboursWithinCm * AreaOfEffectMultiplier()))
+	TArray<AActor*> Neighbours = UCataclysmTargeting::FindEnemiesInSphere(
+		Puller->GetWorld(), Puller, Where, Params.PullsNeighboursWithinCm * AreaOfEffectMultiplier());
+	Neighbours.RemoveAll([Struck](const AActor* Near) { return Near == Struck; });
+	FCataclysmPullRules Rules;
+	Rules.EndsAgainst = Struck;
+	Rules.bCatchesOthers = Neighbours.Num() > 1;
+	for (AActor* Near : Neighbours)
 	{
-		if (Near != Struck
-			&& UCataclysmSkillEffects::ApplyPullFrom(Puller, Near, Where, Params.ForcedMovementDistanceCm))
+		if (UCataclysmSkillEffects::ApplyPullFrom(Puller, Near, Where, Params.ForcedMovementDistanceCm, Rules))
 		{
 			++Pulled;
 		}
@@ -6045,6 +6060,51 @@ bool UCataclysmSkillTemplate::ForcedMovementNames(const TCHAR* Verb) const
 	return UCataclysmShapeParamRows::ListHolds(ParamsNow().ForcedMovement, Verb);
 }
 
+bool UCataclysmSkillTemplate::PullsBeforeItStrikes() const
+{
+	// THE SENTENCES THAT NAME THE DRAG BEFORE THE BLOW: "is dragged to that point, struck ..." (No Way Out, Fallen Moon and
+	// Snatch, `PullsToLandingPoint=1`), and "is dragged to your feet for 400% weapon damage" (Collapse, The Gathering, Last
+	// Toll, Pandemonium and Snare Line: a strike whose Pull goes the whole way to where the use is cast from).
+	const FCataclysmSkillShapeParams Now = ParamsNow();
+	if (!ForcedMovementNames(TEXT("Pull")))
+	{
+		return false;
+	}
+	return Now.bPullsToLandingPoint
+		|| (Shape() == ECataclysmSkillShape::Strike && Now.ForcedMovementDistanceCm <= 0.0f && !Now.bPullsToFarthest
+			&& Now.PullsNeighboursWithinCm <= 0.0f);
+}
+
+FCataclysmPullRules UCataclysmSkillTemplate::PullRules() const
+{
+	FCataclysmPullRules Rules;
+	Rules.bCatchesOthers = AttackEnemiesStruckTogether > 1;
+	return Rules;
+}
+
+TOptional<FVector> UCataclysmSkillTemplate::PullToTheStrongestFirst(const FVector& Centre, const TArray<AActor*>& Caught)
+{
+	AActor* Self = Avatar();
+	AActor* const Heaviest = Self ? UCataclysmEnemyMoves::HeaviestNear(Self, Centre) : nullptr;
+	// "WHEN A PULL CATCHES ONLY THAT ENEMY, IT MOVES AS USUAL", and the strike is made as usual too.
+	const bool bCatchesAnother =
+		Caught.ContainsByPredicate([Heaviest](const AActor* Each) { return IsValid(Each) && Each != Heaviest; });
+	if (!Heaviest || !bCatchesAnother)
+	{
+		return TOptional<FVector>();
+	}
+	FCataclysmPullRules Rules;
+	Rules.bStaysAPull = true;
+	Rules.bCatchesOthers = true;
+	const FVector There = Heaviest->GetActorLocation();
+	for (AActor* Each : Caught)
+	{
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Each, Centre, ParamsNow().ForcedMovementDistanceCm, Rules);
+	}
+	bPulledFirst = true;
+	return There;
+}
+
 bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target,
 													float DamageDealt, bool bDisplacementsReplaced) const
 {
@@ -6072,9 +6132,15 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 	// AND NOT ON AN ENEMY A ROW HAS ALREADY PUT WHERE THE USE MEANS IT TO BE (Soul Herd's skill enchantment,
 	// DTH-WHP-M-1, 2026-12-14): see `StaysWhereARowPutIt`.
 	// AND NOT THE ENEMY ITS NEIGHBOURS ARE DRAWN TO, for a row stating `PullsNeighboursWithin`: its Pull is theirs.
-	if (!bDisplacementsReplaced && !bLeavesItsPullOut && !StaysWhereARowPutIt(Target)
+	if (!bDisplacementsReplaced && !bLeavesItsPullOut && !bPulledFirst && !StaysWhereARowPutIt(Target)
 		&& Params.PullsNeighboursWithinCm <= 0.0f && (Names(TEXT("Pull")) || Names(TEXT("Drag"))))
 	{
+		// WHETHER INVERSION OF THE SINGULARITY'S TREE LEAVES IT A PULL (2026-12-22): "except when a skill pulls before it
+		// strikes", and a Drag, which takes the enemy along with its user and pulls nobody.
+		FCataclysmPullRules Rules = PullRules();
+		Rules.bStaysAPull = PullsBeforeItStrikes();
+		Rules.bCarriedAlong = Names(TEXT("Drag"));
+
 		// TO THE POINT THIS USE NAMED, before every other (`PullsThisUseToward`: the Void Spear's Vanishing Point,
 		// 2026-12-21). THE ENEMY PASSES THE USER'S OWN BODY on the way: it stands between when the enemy is on its far side.
 		if (PullsThisUseToward.IsSet())
@@ -6086,7 +6152,7 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 				Body->IgnoreActorWhenMoving(Self, true);
 			}
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullsThisUseToward.GetValue(),
-												  Params.ForcedMovementDistanceCm);
+												  Params.ForcedMovementDistanceCm, Rules);
 			if (Body && !bIgnoredAlready)
 			{
 				Body->IgnoreActorWhenMoving(Self, false);
@@ -6101,12 +6167,12 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 		else if (Params.bPullsToLandingPoint)
 		{
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(),
-												  Params.ForcedMovementDistanceCm);
+												  Params.ForcedMovementDistanceCm, Rules);
 		}
 		else
 		{
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, CastOrigin(),
-												  Params.ForcedMovementDistanceCm);
+												  Params.ForcedMovementDistanceCm, Rules);
 		}
 	}
 

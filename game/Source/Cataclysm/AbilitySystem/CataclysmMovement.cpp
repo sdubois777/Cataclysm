@@ -307,8 +307,12 @@ bool UCataclysmMovement::PlaceBehindInSight(AActor* Mover, const AActor* Creatur
 	return true;
 }
 
-bool UCataclysmMovement::MoveWithoutSticking(AActor* Actor, const FVector& Delta)
+bool UCataclysmMovement::MoveWithoutSticking(AActor* Actor, const FVector& Delta, FHitResult* OutHit)
 {
+	if (OutHit)
+	{
+		*OutHit = FHitResult();
+	}
 	if (!Actor || Delta.IsNearlyZero())
 	{
 		return false;
@@ -328,6 +332,10 @@ bool UCataclysmMovement::MoveWithoutSticking(AActor* Actor, const FVector& Delta
 	else
 	{
 		Actor->AddActorWorldOffset(Delta, /*bSweep=*/true, &Hit);
+	}
+	if (OutHit)
+	{
+		*OutHit = Hit;
 	}
 	if (!Hit.bBlockingHit)
 	{

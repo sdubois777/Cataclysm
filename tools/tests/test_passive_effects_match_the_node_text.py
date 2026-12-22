@@ -929,7 +929,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: Presence, Mechanical Familiar and Army of One each go to one row (from two, four and four); Symbiosis, Persistent
 #: Systems, Volatile Mixture, Death Ground, Reinforced Frame, Field Engineer, Combat Engineer and Trapsmith each gain one;
 #: every other node rewritten keeps its count, the Ritualist's eight among them.
-AUTHORED_ROWS = 1241
+#: 1253 SINCE THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): twelve rows on eight nodes that ask who stands near an enemy or
+#: where in an area it stands. AND 1265 WITH WHAT A MOVE DOES (2026-12-22): twelve rows on nine nodes and one option each
+#: of two capstones.
+AUTHORED_ROWS = 1265
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1472,7 +1475,8 @@ AUTHORED_ROWS = 1241
 #: AND 661, EVERY NODE, SINCE THE WAR WEAPON SKILLS' SLICE WS1 (issue #2972, 2026-11-28) gave Colossus its row.
 #: AND 709 SINCE THE SINGULARITY'S TREE, STAGE 1 (2026-12-21): 48 of its 74 nodes. The other 26, its four capstones among
 #: them, wait for its stages 2 and 3 and are listed in `test_singularity_tree_workbook_script.py`.
-AUTHORED_NODES = 709
+#: AND 727 SINCE ITS STAGE 2 (2026-12-22): eighteen more of its nodes, two of its capstones among them.
+AUTHORED_NODES = 727
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -1638,7 +1642,8 @@ AUTHORED_NODES = 709
 #: War line's 72 less the 36 both had.
 #: AND TO 108 ON 2026-11-26, THE DEATH LINE'S FINISHING BUNDLE, every slice: C's two, E's four, D's two, A's
 #: one and B's four, on 95.
-AUTHORED_OPTIONS = 108
+#: AND TO 110 ON 2026-12-22, the Singularity's stage 2: Heaviest Body and Inversion.
+AUTHORED_OPTIONS = 110
 
 #: How many capstone options are named at all, across every tree.
 #:
@@ -2256,6 +2261,10 @@ CONDITION_WORDS = {
     # Reduction ... against staggered enemies" (the enemy that strikes), "for hits that strike only one enemy", "enemies
     # inside them take 1% increased damage from you" (the areas your skills leave), and "against ranged attacks and spells".
     "seconds_after_enemy_moved": ("after you move an enemy", "{value:g} second"),
+    # AND ITS STAGE 2'S THREE, 2026-12-22.
+    "target_neighbours_at_least": ("within 2 metres of it", {1.0: "has another enemy", 2.0: "two or more other enemies"}),
+    "target_stands_alone": ("no other enemy within 4 metres of it", None),
+    "target_in_inner_half_of_area": ("in the inner half of an area you strike", None),
     "opponent_is_staggered": ("against staggered enemies", None),
     "enemies_hit_at_most": ("hits that strike only", {1.0: "hits that strike only one enemy"}),
     "target_in_your_zone": ("areas your skills leave on the ground", None),
@@ -2961,6 +2970,8 @@ SCALE_WORDS = {
     # increased movement speed, a scale the rework added ("for every 2% increased
     # Movement Speed you have").
     "target_debuffs": (("for each debuff", ("they carry", "it carries")), None, None),
+    # THE SINGULARITY'S PACKED TIGHT AND BONE ON BONE, 2026-12-22.
+    "target_neighbours": (("for each other enemy within 2 metres of the enemy you hit",), None, None),
     "metres_to_target": (("for every", "metres between you and"), "{value:g} metres",
                          None),
     "increased_movement_speed": (("for every", "increased movement speed"),
@@ -3407,6 +3418,12 @@ VALUE_FORMS = {
     # within 2 metres of you": two flat distances, written with their unit.
     # Overreach, issue #1515, and the owner's Ravager tree edit of 2026-12-21.
     "melee_reach_metres": "{value:g} metres",
+
+    # WHAT A MOVE OF AN ENEMY DOES, the Singularity's stage 2 (2026-12-22).
+    "hit_pulls_neighbours_metres": "up to {value:g} metres",
+    "kill_pulls_enemies_within_metres": "within {value:g} metres",
+    "long_moves_knock_down_seconds": "knocked down for {value:g} second",
+    "fervour_on_a_move_falling_short": "{value:g} Fervour",
     "melee_hits_pull_to_within_metres": "to within {value:g} metres",
 
     # "reserve 10 more fervour": Hive Mind's Fervour added to each minion's
@@ -3852,6 +3869,11 @@ VALUE_FORMS = {
 #:
 #: KEYED BY NODE AND STAT, so it exempts one row rather than a stat everywhere.
 VALUE_IN_WORDS = {
+    # THE SINGULARITY'S SWITCH, its tree's stage 2 (2026-12-22).
+    ("Singularity_keystone_c_kB", "lone_enemy_counts_as_a_crowd"): ("counts as having at least 4 other enemies", 1.0),
+    ("Singularity_keystone_d_kA", "cannot_be_moved"): ("you cannot be pulled, pushed or knocked down", 1.0),
+    ("Singularity_capstone_25", "pulls_go_to_the_strongest"): ("your pulls go toward the strongest enemy", 1.0),
+    ("Singularity_capstone_100", "pulls_push_away"): ("your pulls push enemies away instead", 1.0),
     # GRAVE COLD: "Every hit your minions land inflicts Necrosis", a minion chance of 100. Until 2026-12-06 it was an
     # `apply_status` row on `minion_hit` (the Death trees' slice C6d1); the owner moved it onto the minion's own chance:
     # "oh, yeah those should be moved to minion chance".

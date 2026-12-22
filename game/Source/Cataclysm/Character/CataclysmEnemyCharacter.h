@@ -1986,6 +1986,15 @@ public:
 	void NoteDisplaced();
 
 	/**
+	 * Long Horizon of the Singularity's tree (2026-12-22): an enemy its holder moved "cannot charge, leap, dash or blink"
+	 * for 3 seconds. Each later move starts them again. A BOSS KEEPS ITS OWN MOVES, so `IsKeptFromMovingItself` answers no
+	 * for one. It still walks. Asked where a charge begins and at each step of one, by `MayMoveItselfTo` for a blink, and
+	 * by the brain, which then chooses another ability.
+	 */
+	void KeepFromMovingItself(float Seconds);
+	bool IsKeptFromMovingItself() const;
+
+	/**
 	 * Whether this creature may move itself to `Landing`: always when it is not
 	 * held, and otherwise only when `Landing` is no farther from the holder than
 	 * where it stands. Asked by a Phasewalker's step before it is made.
@@ -2489,6 +2498,9 @@ public:
 	TWeakObjectPtr<const AActor> HeldBy;
 	float HeldUntil = -1.0f;
 	float HeldRadiusCm = 0.0f;
+
+	/** When `KeepFromMovingItself` ends, in world seconds; negative means never set. */
+	float KeptFromMovingItselfUntilSeconds = -1.0f;
 	FVector HeldLastLocation = FVector::ZeroVector;
 	float HeldChargeStartCm = -1.0f;
 

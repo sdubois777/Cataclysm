@@ -6972,6 +6972,18 @@ CONDITIONS = {
     # and knockdown of an enemy, a steady pull included; it derives the event
     # `enemy_moved`, which is raised at most once a second for each enemy.
     "seconds_after_enemy_moved": (0.0, 60.0, "a number of seconds"),
+    # ITS TREE'S STAGE 2 (2026-12-22): "an enemy that has another enemy within 2
+    # metres of it" and "two or more other enemies" are
+    # `target_neighbours_at_least` with 1 and 2; "an enemy with no other enemy
+    # within 4 metres of it" is `target_stands_alone`; and "in the inner half of an
+    # area you strike" is `target_in_inner_half_of_area`. THE TWO DISTANCES ARE THE
+    # GAME'S (`UCataclysmNeighbours`), one for every row that counts them, so a row
+    # states no reach. The keystone A Crowd of One raises the first count and not
+    # the second. Facts of the target in hand, so each is one of
+    # `CONDITIONS_OF_A_HIT_DEALT`.
+    "target_neighbours_at_least": (1.0, 10.0, "a number of enemies"),
+    "target_stands_alone": None,
+    "target_in_inner_half_of_area": None,
 
     # "a skill whose health cost is above 10% of your maximum health" is
     # `skill_health_cost_above` with 10. Issue #983.
@@ -8135,6 +8147,11 @@ SCALES = {
     # damage by 5%-10%" is `buffs_held`, each with a step of 1. Issue #1815. The
     # same 0 to 10 bound the character's own debuff and minion counts use.
     "target_debuffs": (0.0, 10.0, "a number of debuffs"),
+    # "for each other enemy within 2 metres of the enemy you hit" (the Singularity's
+    # Packed Tight and Bone on Bone, 2026-12-22): the count
+    # `target_neighbours_at_least` compares, A Crowd of One's included. The 2
+    # metres are the game's, so the row states no reach.
+    "target_neighbours": (0.0, 10.0, "a number of enemies"),
     "buffs_held": (0.0, 10.0, "a number of buffs"),
 
     # "Critical strikes grant a stack of power increasing all damage by 3%-5%
@@ -15015,6 +15032,10 @@ CONDITIONS_OF_A_BLOW_TAKEN = frozenset({
 #: many were struck together, and what the skill cost or how far its user moved
 #: before it. Only a stat asked for while a hit is priced is handed those.
 CONDITIONS_OF_A_HIT_DEALT = frozenset({
+    # THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): who stands near the character struck, and where in the area it stands.
+    "target_neighbours_at_least",
+    "target_stands_alone",
+    "target_in_inner_half_of_area",
     # THE WAR TREES' SLICE E1 (2026-11-27): a Bleed the character struck carries.
     "target_carries_bleed",
     "enemies_hit_at_least",
@@ -15387,6 +15408,8 @@ CONDITIONS_OF_A_HIT_DEALT_AN_ASKER_DOES_NOT_PASS: dict[str, frozenset[str]] = {
         "enemies_hit_at_most",
         "metres_moved_before_attack",
         "skill_health_cost_above",
+        # A TICK STRIKES NO AREA (2026-12-22).
+        "target_in_inner_half_of_area",
     }),
     # THE DEATH CLASSES' KILL GENERATOR, 2026-11-24: asked at a kill with the
     # slain creature and nothing else (`UCataclysmFervour::GainOnOwnKill` and
@@ -15401,6 +15424,7 @@ CONDITIONS_OF_A_HIT_DEALT_AN_ASKER_DOES_NOT_PASS: dict[str, frozenset[str]] = {
         "target_within_metres",
         "target_beyond_metres",
         "target_is_staggered",
+        "target_in_inner_half_of_area",
     }) for stat in ("fervour_per_kill", "fervour_kill_decay_grace_seconds",
                     # AND THE FERVOUR A CRITICAL STRIKE PAYS, asked with the
                     # character struck and nothing else (slice C4d1).

@@ -2,6 +2,58 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Singularity's passive tree, the second of three stages: who stands near an enemy, where in an area it stands, and what a move does to it
+
+**SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the owner's approved page. The third stage, how an area
+skill strikes and what the enemies near the struck one take, is not in this change, and its lines still do nothing.
+
+**THREE CONDITIONS AND A SCALE.**
+
+| Name | Holds when | Nodes |
+|---|---|---|
+| `target_neighbours_at_least` | the enemy struck has at least that many other enemies within 2 metres | Shoulder to Shoulder (39) with 1, No Room to Dodge (43) with 2 |
+| `target_stands_alone` | it has no other enemy within 4 metres | Cut Off (61), Nothing to Hold (67) |
+| `target_in_inner_half_of_area` | it stands at most half the reach from the middle of the area the blow strikes | Toward the Middle (53) |
+| the scale `target_neighbours` | counts the other enemies within 2 metres, up to 4 for these two nodes | Packed Tight (42), Bone on Bone (44) |
+
+The keystone A Crowd of One (11) is the switch `lone_enemy_counts_as_a_crowd`: a Boss, and an enemy with nobody within 4 metres, counts
+as having at least 4 others near it. It raises the count of `target_neighbours_at_least` and of `target_neighbours`. It does not change
+`target_stands_alone`, as its sentence says.
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** They are the building session's. None was put to the owner.
+- **The distance between two enemies is measured from middle to middle, along the floor.** A tall creature's middle is higher than a
+  small one's, and height would otherwise count as distance.
+- **An area has one middle, and a blink that strikes where it left and where it arrived has two**; an enemy is measured from the nearer.
+- **A beam, a charge's path, a single shot's contact and an aura strike no area**, so Toward the Middle gives nothing for them. Neither
+  does a placed skill that can hit one enemy only. A sweep from the player always strikes one, the basic attack in melee included, as
+  the approved page says.
+
+**WHAT A MOVE DOES**, ten nodes: Mutual Attraction (1), Long Horizon (2), Crushed Together (4), Infall (8), Spent Distance (10), Heavy
+Landing (12), Dense Matter (13), Heaviest Body (17), Inversion (22) and Pulled Short (64). Each has a stat of its own, asked by
+`UCataclysmEnemyMoves`. A pull and a push now tell it how far they should have gone, how far they went and what stopped them. It acts one
+frame later, once for all moves of the frame, because "once all the enemies of that pull or push have stopped" is only then.
+
+**JUDGEMENTS ABOUT THEM**, the building session's too:
+- **A pull that ends against the body standing at its end has gone its full distance.** That is your own body for a pull to your feet and
+  the strongest enemy's for Heaviest Body. Otherwise every pull to your feet would fall short, by the width of two bodies. Another
+  enemy's body on the way does make it fall short, as the sentence says.
+- **Inversion: only a wall or another enemy counts as pushed into.** You, your minions and your turrets do not.
+- **Inversion's damage is paid for every push you make**, a knockback of your own included, and not only for a pull it turned round.
+- **What stays a pull with Inversion is read from the skill's cells**: a pull to where the skill lands, and a strike whose pull goes the
+  whole way to you. Those are No Way Out, Fallen Moon, Snatch, Collapse, The Gathering, Last Toll, Pandemonium and Snare Line. A trap that
+  pulls before it strikes stays one too. A drag that takes an enemy along with you (Reel, Nail Down, Cavalry Charge) is no pull.
+- **Snatch's sentence now names the drag before the blow**, because the approved page counts it among the skills that pull first.
+  Nothing else about it changed.
+- **"The strongest enemy" is the game's own rule**: the highest rank, then the most health, then the nearest. A steady pull keeps the one
+  it has while no enemy of a higher rank is near, or two alike would take turns as the centre.
+- **Heavy Landing's more damage on a Boss is one amount**, renewed by each move and never added to itself.
+- **Long Horizon slows the walk only.** Its sentence says Movement Speed, and a Cripple would slow attacks too.
+- **Pulled Short's second is the character's**, and the second of 4, 10 and 22 is each enemy's, as the page's notes for the builder say.
+
+**WHERE THE SHAPES COME FROM.** The approved page lists its sources ("Where the ideas come from"). Nothing was added to them here.
+
+---
+
 ## 2026-12-22 — Creatures, minions and turrets attack as often as they are stated to: enemies attack 4% to 14% more often, and the player's minions stay as strong as they were
 
 **SAID FIRST.** Nobody has played it. Run in Unreal, joined with four other parts, at `c884fb7c2`: 8,620 tests performed, 8,620 succeeded. The percentages are calculated and not measured in the game.

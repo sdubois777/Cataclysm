@@ -1,7 +1,7 @@
-"""The Singularity's passive tree, stage 1: what `tools/reapply_singularity_tree_workbook.py` writes into the design workbook.
+"""The Singularity's passive tree, stages 1 and 2: what `tools/reapply_singularity_tree_workbook.py` writes into the design workbook.
 
 WHAT IS HELD. Each node the script names has that name in its tree. The workbook holds exactly the script's rows on them. The
-34 nodes and options of the tree that wait for its stages 2 and 3 have no row, and no other of its 82 is without one. On a
+nodes and options of the tree that still wait (`NO_ROW_YET`) have no row, and no other of its 82 is without one. On a
 copy the script writes once, its four nodes of other classes can be put back, and a node somebody rewrote since is refused
 with nothing saved.
 
@@ -30,12 +30,11 @@ SHEET = script.base.EFFECTS_SHEET
 
 #: THE NODES AND OPTIONS THAT DO NOTHING YET, because each needs a mechanism of stage 2 or 3. Take one out with its rows.
 NO_ROW_YET = (
-    {(f"Singularity_basic_{each}", 0)
-     for each in ("a_stem0", "a_a0", "a_a1", "a_a2", "b_a0", "c_stem0", "c_a0", "c_b0")}
-    | {(f"Singularity_keystone_{each}", 0)
-       for each in ("spine_001", "spine_002", "spine_003", "a_kA", "a_kB", "a_kC", "b_kA", "b_kB", "b_kC",
-                    "c_kA", "c_kB", "c_kC", "d_kA", "d_kB")}
-    | {(f"Singularity_capstone_{cost}", option) for cost in (25, 50, 100, 200) for option in (1, 2, 3)}
+    {(f"Singularity_keystone_{each}", 0)
+     for each in ("spine_003", "a_kB", "a_kC", "b_kA", "b_kC", "d_kB")}
+    | {("Singularity_capstone_25", 1), ("Singularity_capstone_25", 3), ("Singularity_capstone_100", 2),
+       ("Singularity_capstone_100", 3)}
+    | {(f"Singularity_capstone_{cost}", option) for cost in (50, 200) for option in (1, 2, 3)}
 )
 
 
@@ -63,11 +62,11 @@ def test_the_repository_workbook_holds_every_row():
     assert script.apply(check_only=True) == ["every row of the Singularity's tree is already written; nothing written"]
 
 
-def test_forty_eight_of_the_trees_82_lines_have_rows_and_the_other_34_are_listed():
+def test_the_trees_82_lines_have_rows_or_are_listed_as_waiting():
     lines = {line for line in _names() if line[0].startswith(script.SING)}
     held = {(row["Node"], int(row["Option"] or 0)) for row in _csv("PassiveEffects.csv")
             if row["Node"].startswith(script.SING)}
-    assert (len(lines), len(held), len(NO_ROW_YET)) == (82, 48, 34)
+    assert (len(lines), len(held) + len(NO_ROW_YET)) == (82, 82)
     assert held == {(node.key, node.option) for node in script.TREE}
     assert lines - held == NO_ROW_YET
 
@@ -101,7 +100,14 @@ def test_the_script_writes_once_and_take_out_puts_the_other_classes_nodes_back(b
     shutil.copyfile(before, copy)
     was = _rows_of_others(copy)
 
-    assert script.apply(copy)[-1].startswith(f"wrote {len(script.NODES)} change(s)")
+    skills = openpyxl.load_workbook(copy)
+    cell = next(c for row in skills[script.SKILLS_SHEET].iter_rows() for c in row
+                if isinstance(c.value, str) and script.SNATCH_NOW in c.value)
+    cell.value = cell.value.replace(script.SNATCH_NOW, script.SNATCH_BEFORE)
+    skills.save(copy)
+
+    # EVERY NODE, AND SNATCH'S SENTENCE.
+    assert script.apply(copy)[-1].startswith(f"wrote {len(script.NODES) + 1} change(s)")
     assert script.apply(copy)[-1].endswith("nothing written")
     added = sum(len(node.rows) - len(node.before[0]) for node in script.ELSEWHERE)
     assert len(_rows_of_others(copy)) == len(was) + added

@@ -6061,7 +6061,12 @@ int32 ACataclysmMinion::PullEnemiesToThisSkillTrap(AActor* Player)
 	// along the floor, the enemy that set the trap off among them (J8).
 	const FVector TrapPlace = GetActorLocation();
 	int32 Pulled = 0;
-	for (AActor* Each : HostilesWithin(PullRadiusCm))
+	const TArray<AActor*> Caught = HostilesWithin(PullRadiusCm);
+	// BEFORE THE TRAP'S SKILL STRIKES, so Inversion of the Singularity's tree leaves it a pull (2026-12-22).
+	FCataclysmPullRules Rules;
+	Rules.bStaysAPull = true;
+	Rules.bCatchesOthers = Caught.Num() > 1;
+	for (AActor* Each : Caught)
 	{
 		if (!IsValid(Each) || UCataclysmSkillEffects::IsDead(Each))
 		{
@@ -6076,7 +6081,7 @@ int32 ACataclysmMinion::PullEnemiesToThisSkillTrap(AActor* Player)
 			UCataclysmSkillEffects::NoteEnemyAlreadyThere(Player, Each);
 			continue;
 		}
-		if (UCataclysmSkillEffects::ApplyPullFrom(Player, Each, TrapPlace, Gap - SkillTrapPullsToCm))
+		if (UCataclysmSkillEffects::ApplyPullFrom(Player, Each, TrapPlace, Gap - SkillTrapPullsToCm, Rules))
 		{
 			++Pulled;
 		}

@@ -208,6 +208,10 @@ namespace
 		{ TEXT("class_resource_at_or_below"),   ECataclysmStatCondition::ClassResourceAtOrBelowPercent },
 		// THE SINGULARITY'S CLOCK, 2026-12-21.
 		{ TEXT("seconds_after_enemy_moved"),    ECataclysmStatCondition::WithinSecondsOfEnemyMoved },
+		// AND WHO STANDS NEAR THE ENEMY STRUCK, AND WHERE IN THE AREA IT STANDS, its tree's stage 2.
+		{ TEXT("target_neighbours_at_least"),   ECataclysmStatCondition::TargetNeighboursAtLeast },
+		{ TEXT("target_stands_alone"),          ECataclysmStatCondition::TargetStandsAlone },
+		{ TEXT("target_in_inner_half_of_area"), ECataclysmStatCondition::TargetInInnerHalfOfArea },
 	};
 
 	struct FNamedStatScale
@@ -227,6 +231,7 @@ namespace
 		{ TEXT("debuffs_carried"),     ECataclysmStatScale::PerDebuffCarried },
 		{ TEXT("minions_held"),        ECataclysmStatScale::PerMinionHeld },
 		{ TEXT("minions_held_besides_devices"), ECataclysmStatScale::PerMinionHeldBesidesDevices },
+		{ TEXT("target_neighbours"),   ECataclysmStatScale::PerTargetNeighbour },
 		{ TEXT("minion_kinds_beyond_the_first"), ECataclysmStatScale::PerMinionKindBeyondTheFirst },
 		{ TEXT("enemies_in_siphon"),   ECataclysmStatScale::PerEnemyInSiphon },
 		{ TEXT("enemies_in_reach"),    ECataclysmStatScale::PerEnemyInReach },
@@ -509,8 +514,10 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::HitTakenWasUnblocked:
 	case ECataclysmStatCondition::GadgetReprievedBelowFullHealth:
 	case ECataclysmStatCondition::LeechingLife:
+	case ECataclysmStatCondition::TargetStandsAlone:
+	case ECataclysmStatCondition::TargetInInnerHalfOfArea:
 		// NAMES A STATE OR A KIND OF BLOW RATHER THAN A THRESHOLD, so there is
-		// nothing for a number to be compared against. Each of the sixty-three says
+		// nothing for a number to be compared against. Each of the sixty-five says
 		// so in its own comment in the header, and
 		// `tools/tests/test_the_condition_count_sentences_agree_with_the_code.py`
 		// holds this count and the header's to the case labels (issue #1640).
@@ -796,6 +803,9 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::HitIsCritical:
 	case C::HitIsNotCritical:
 	case C::HitTakenWasUnblocked:
+	case C::TargetNeighboursAtLeast:
+	case C::TargetStandsAlone:
+	case C::TargetInInnerHalfOfArea:
 		return EOn::TheBlowOrSkill;
 
 	// WHETHER THE CHARACTER IS HELD BY CROWD CONTROL, which ends on a timer nothing tells a cached stat about. The War
@@ -1352,6 +1362,17 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// THE DEATH TREES' SLICE C4c2 (2026-11-25), GRIM WAKE: the target stood within reach of a kill of the asker's
 		// at most `Value` seconds ago. Never read, -1, refuses; the window is inclusive, as every clock's is.
 		return State.SecondsSinceNearYourKill >= 0.0f && State.SecondsSinceNearYourKill <= Value;
+
+	case ECataclysmStatCondition::TargetNeighboursAtLeast:
+		// THE SINGULARITY'S TREE, STAGE 2 (2026-12-21). NOUGHT NEVER HOLDS, so a target nobody read refuses whatever the
+		// row's figure is.
+		return State.TargetNeighbours > 0 && static_cast<float>(State.TargetNeighbours) >= Value;
+
+	case ECataclysmStatCondition::TargetStandsAlone:
+		return State.bTargetStandsAlone;
+
+	case ECataclysmStatCondition::TargetInInnerHalfOfArea:
+		return State.bTargetInInnerHalfOfArea;
 
 	case ECataclysmStatCondition::TargetCarriesCripple:
 		// THE EXPLICIT TAG AND NOT AN IMPLIED PARENT. Issue #1515.
@@ -2254,6 +2275,10 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	// stack arithmetic. An unread target's container is empty and counts none.
 	case ECataclysmStatScale::PerTargetDebuff:
 		return StackedValue(Modifier, State.TargetDebuffs.Num());
+
+	// AND THE OTHER ENEMIES STANDING CLOSE TO THE TARGET, whole things again (the Singularity's tree, 2026-12-21).
+	case ECataclysmStatScale::PerTargetNeighbour:
+		return StackedValue(Modifier, State.TargetNeighbours);
 
 	case ECataclysmStatScale::PerBuffHeld:
 		return StackedValue(Modifier, State.BuffsHeld);

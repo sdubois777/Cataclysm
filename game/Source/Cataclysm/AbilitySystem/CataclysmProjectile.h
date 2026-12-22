@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
+#include "AbilitySystem/CataclysmStruckArea.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "CataclysmProjectile.generated.h"
 
@@ -1204,6 +1205,9 @@ public:
 	 * from there, and a shot that returns comes back there (`WhereItReturnsTo`); everything else is the firer's.
 	 */
 	bool bStrikesFromAPoint = false;
+
+	/** The area of the burst now being dealt, round where the shot stopped; unset while it flies. See `HitOne`. */
+	TOptional<FCataclysmStruckArea> BurstArea;
 	FVector StrikesFromPoint = FVector::ZeroVector;
 
 	/**

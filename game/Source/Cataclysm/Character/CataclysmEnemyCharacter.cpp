@@ -923,8 +923,27 @@ void ACataclysmEnemyCharacter::NoteDisplaced()
 	HeldChargeStartCm = -1.0f;
 }
 
+void ACataclysmEnemyCharacter::KeepFromMovingItself(float Seconds)
+{
+	if (const UWorld* World = GetWorld())
+	{
+		KeptFromMovingItselfUntilSeconds =
+			FMath::Max(KeptFromMovingItselfUntilSeconds, static_cast<float>(World->GetTimeSeconds()) + Seconds);
+	}
+}
+
+bool ACataclysmEnemyCharacter::IsKeptFromMovingItself() const
+{
+	const UWorld* World = GetWorld();
+	return World && World->GetTimeSeconds() < KeptFromMovingItselfUntilSeconds && !IsBoss();
+}
+
 bool ACataclysmEnemyCharacter::MayMoveItselfTo(const FVector& Landing) const
 {
+	if (IsKeptFromMovingItself())
+	{
+		return false;
+	}
 	if (!IsHeld())
 	{
 		return true;
@@ -1817,6 +1836,12 @@ void ACataclysmEnemyCharacter::BeginCharge(const FVector& ToPoint,
 		return;
 	}
 
+	// NOR ONE THAT A HOLDER OF LONG HORIZON HAS JUST MOVED. See `KeepFromMovingItself`.
+	if (IsKeptFromMovingItself())
+	{
+		return;
+	}
+
 	// ON THE CREATURE'S OWN HEIGHT, NOT THE POINT'S. The lane is a floor-plane
 	// thing and ToPoint arrives flattened onto the ground -- the controller
 	// captures it through FloorUnder for the same reason issue #471 flattened
@@ -1889,7 +1914,8 @@ void ACataclysmEnemyCharacter::AdvanceCharge(float DeltaSeconds)
 	// and this runs every frame. A charge covers metres inside one thinking pass,
 	// so a creature pinned mid-lane would otherwise keep going for a quarter of a
 	// second after it was held.
-	if (UCataclysmSkillEffects::IsPinned(this))
+	// AND SO DOES A MOVE BY A HOLDER OF LONG HORIZON, whose enemy "cannot charge" while it lasts.
+	if (UCataclysmSkillEffects::IsPinned(this) || IsKeptFromMovingItself())
 	{
 		CancelCharge();
 		return;
