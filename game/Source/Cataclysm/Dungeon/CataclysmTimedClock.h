@@ -11,8 +11,9 @@ struct FCataclysmDungeon;
  * dying. Killing enemies adds time. Rewards scale with clear speed."
  *
  * Each floor reached gives its seconds, the first twice as many and the last some more, each kill gives one, what is left
- * carries over to the next floor, and there is no upper limit. At nought the character dies. `ACataclysmDungeonGameMode` holds one, steps
- * it every frame of play, and saves it.
+ * carries over to the next floor, and there is no upper limit. At nought the character dies. The share of it left as the
+ * last floor's boss dies decides how many items that boss is sure to drop. `ACataclysmDungeonGameMode` holds one, steps it
+ * every frame of play, and saves it.
  *
  * EVERY FIGURE IS A FIRST GUESS, ruled by the coordinating session on 2026-12-21 from floors timed in tiers 1 and 2 alone,
  * for the owner to tune after playing. `docs/DECISIONS.md` has what was measured. They are all in this struct.
@@ -36,6 +37,25 @@ struct CATACLYSM_API FCataclysmTimedClock
 
 	/** With this many seconds left or fewer the clock is drawn in red. */
 	static constexpr float SecondsThatWarn = 30.0f;
+
+	/** A share of all the time given, and how many times its guaranteed items the last floor's boss drops from it up. */
+	struct FLootStep
+	{
+		float ShareLeft;
+		float Times;
+	};
+
+	/** MORE LOOT FOR MORE TIME LEFT, the most first. Under the last step the boss drops what it drops in any dungeon. */
+	static constexpr FLootStep LootSteps[] = {{0.5f, 2.0f}, {0.25f, 1.5f}};
+
+	/** How many items the last floor's boss is sure to drop in any dungeon of this many floors (issue #3047). */
+	static int32 LastBossItems(int32 Floors);
+
+	/** How many it drops in place of `Items` with this share of the time left, a part of an item rounded up. */
+	static int32 ItemsWithLeft(int32 Items, float Share);
+
+	/** The line under the clock: "Last boss: at least 5 items". */
+	static FString LootLine(int32 Items);
 
 	/** The seconds a floor gives at a difficulty tier, held inside tiers 1 to 8. */
 	static float SecondsAFloor(int32 DifficultyTier);
@@ -65,6 +85,9 @@ struct CATACLYSM_API FCataclysmTimedClock
 	float SecondsLeft() const { return Left; }
 	float SecondsGiven() const { return Given; }
 
+	/** The share of all the time given so far that is left, 0 to 1. */
+	float ShareLeft() const { return Given > 0.0f ? Left / Given : 0.0f; }
+
 	/** What a save puts back. */
 	void Restore(bool bWasRunning, float LeftThen, float GivenThen);
 
@@ -72,7 +95,7 @@ struct CATACLYSM_API FCataclysmTimedClock
 	static FString Shown(float Seconds);
 
 	/** How the clock works, for the player to read before entering: on the empire map and on the city screen. */
-	static FString HowItWorks(int32 DifficultyTier);
+	static FString HowItWorks(int32 DifficultyTier, int32 Floors);
 
 private:
 	bool bRunning = false;

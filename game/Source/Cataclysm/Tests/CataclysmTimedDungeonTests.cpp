@@ -20,9 +20,11 @@
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmSurge.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
+#include "Items/CataclysmDroppedItem.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerState.h"
@@ -35,8 +37,9 @@
  * Killing enemies adds time." `Cataclysm.TimedDungeon.` IS A NEW GROUP and selects these and nothing else.
  *
  * WHAT THESE COVER: the figures of every tier; which dungeons have a clock; what a floor and a kill give; the death at
- * nought and that it is an ordinary one; that the clock stands still while the game is paused; the save; and the words a
- * player reads before entering. NOT COVERED: how the clock looks on the screen, which no headless run draws.
+ * nought and that it is an ordinary one; that the clock stands still while the game is paused; the save; the items the
+ * last floor's boss drops for the time left; and the words a player reads before entering. NOT COVERED: how the clock and
+ * the line under it look on the screen, which no headless run draws.
  */
 namespace CataclysmTimedDungeonTest
 {
@@ -453,6 +456,77 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedSaveTest, "Cataclysm.TimedDungeon.AL
 		TestEqual(FString::Printf(TEXT("%s: the seconds left"), Case), Scene.Left(), bFromBeforeTheClock ? 165.0f : Left);
 		TestEqual(FString::Printf(TEXT("%s: the seconds given"), Case), Scene.Mode->ClockOfTheWalk().SecondsGiven(),
 				  bFromBeforeTheClock ? 165.0f : Given);
+	}
+	return true;
+}
+
+/** The scale alone, at each side of both steps, worked by hand; and the words that state it for a dungeon of 12 floors. */
+CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedLootScaleTest, "Cataclysm.TimedDungeon.AQuarterAndAHalfOfTheTimeLeftAddItems")
+{
+	using namespace CataclysmTimedDungeonTest;
+
+	struct FRow { int32 Items; float Share; int32 Dropped; };
+	for (const FRow& Row : {FRow{2, 0.0f, 2}, FRow{2, 0.2499f, 2}, FRow{2, 0.25f, 3}, FRow{2, 0.4999f, 3}, FRow{2, 0.5f, 4},
+							FRow{2, 1.0f, 4}, FRow{3, 0.25f, 5}, FRow{3, 0.5f, 6}, FRow{4, 0.25f, 6}, FRow{8, 0.5f, 16}})
+	{
+		TestEqual(FString::Printf(TEXT("%d items with %.2f%% of the time left"), Row.Items, Row.Share * 100.0f),
+				  Clock::ItemsWithLeft(Row.Items, Row.Share), Row.Dropped);
+	}
+	TestTrue(TEXT("the entry text states the scale in this dungeon's own numbers"),
+			 Clock::HowItWorks(1, 12).Contains(TEXT("That boss is sure to drop 3 items besides its other loot: 5 with 25% or "
+													"more of all the time given still left, 6 with 50% or more.")));
+	return true;
+}
+
+/**
+ * The last floor's boss of a dungeon of three floors, killed with more than half, more than a quarter and less than a
+ * quarter of the time left: 4, 3 and 2 guaranteed items, as the line under the clock said before the kill. CONTROL: 2 in
+ * a dungeon with no clock. Prints "TIME LEFT".
+ */
+CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedLootTest, "Cataclysm.TimedDungeon.TheTimeLeftAsTheLastBossDiesDecidesItsItems")
+{
+	using namespace CataclysmTimedDungeonTest;
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWrittenWholeTest;
+
+	struct FCase { ECataclysmDungeonSubType SubType; int32 SecondsPlayed; int32 Items; };
+	for (const FCase& Case : {FCase{ECataclysmDungeonSubType::Timed, 300, 4}, FCase{ECataclysmDungeonSubType::Timed, 480, 3},
+							  FCase{ECataclysmDungeonSubType::Timed, 600, 2}, FCase{ECataclysmDungeonSubType::None, 0, 2}})
+	{
+		FTimedScene Scene;
+		const int32 Dungeon = Scene.IsUsable() ? BeginARunWith(Scene, Case.SubType, ECataclysmDungeonType::Basic) : INDEX_NONE;
+		if (!TestTrue(FString::Printf(TEXT("set-up: %d seconds: down to floor 3, the last"), Case.SecondsPlayed),
+					  Dungeon != INDEX_NONE && Scene.Mode->EnterEmpireDungeon(Dungeon)
+						  && Scene.Mode->GoDownOneFloor(Scene.Character) && Scene.Mode->GoDownOneFloor(Scene.Character)
+						  && Scene.Mode->IsOnTheLastFloor()))
+		{
+			return false;
+		}
+		for (int32 Second = 0; Second < Case.SecondsPlayed; ++Second)
+		{
+			Scene.Mode->Tick(1.0f); // The game mode alone: the creatures of the floor stand still.
+		}
+		const float Share = Scene.Mode->ClockOfTheWalk().ShareLeft();
+		const int32 Said = Clock::LastBossItems(3) + Scene.Mode->ItemsMoreForTheTimeLeft();
+
+		ACataclysmEnemyCharacter* Boss = Scene.Mode->FloorBossNow();
+		if (!TestNotNull(FString::Printf(TEXT("set-up: %d seconds: the last floor's boss"), Case.SecondsPlayed), Boss))
+		{
+			return false;
+		}
+		KillByABlow(Scene.Character, Boss);
+		TestTrue(TEXT("set-up: the boss died"), UCataclysmSkillEffects::IsDead(Boss));
+		int32 Dropped = 0;
+		for (TActorIterator<ACataclysmDroppedItem> It(Scene.World); It; ++It)
+		{
+			Dropped += It->bAPlacedBossesGuaranteedItem ? 1 : 0;
+		}
+		AddInfo(FString::Printf(TEXT("TIME LEFT: %d seconds played, %.1f%% left: %d items said, %d dropped"),
+								Case.SecondsPlayed, Share * 100.0f, Said, Dropped));
+		TestEqual(FString::Printf(TEXT("%d seconds played: the guaranteed items dropped"), Case.SecondsPlayed), Dropped,
+				  Case.Items);
+		TestEqual(FString::Printf(TEXT("%d seconds played: as the line under the clock said"), Case.SecondsPlayed), Said,
+				  Case.Items);
+		TestFalse(TEXT("and the clock stopped"), Scene.Runs());
 	}
 	return true;
 }

@@ -4837,6 +4837,7 @@ Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death 
 - **What is left carries over** to the next floor, and there is no upper limit.
 - **At 0:00 the player dies**, whatever they wear, and it costs what any death in that dungeon costs. It never counts as a kill by the corrupted double.
 - **The clock stops when the last floor's boss dies**, so the player can pick up its loot and leave without hurry.
+- **More time left, more items from the last boss.** The boss of a dungeon's last floor is sure to drop some items in any dungeon, and this counts those. With 25% or more of all the time given still left as it dies, it is sure to drop half as many again, rounded up. With 50% or more, it is sure to drop twice as many. The added items are one rarity below the tier's best. Nothing else a dungeon gives changes: not the boss's other drops, gold, experience or any other kill. A line under the clock says how many items the boss would be sure to drop now.
 - **The clock stands still while the game is paused**, and every menu pauses it. It runs under the floor map and while a floor object offers the player a choice.
 - **The time left is saved with the game.** A loaded walk goes on with the seconds it was saved with.
 - **Pestilence's Quest dungeons are Timed and follow the same rules.**

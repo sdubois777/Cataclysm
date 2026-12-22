@@ -4471,6 +4471,12 @@ void ACataclysmDungeonGameMode::WarnOfTheDouble(const FString& Words)
 	}
 }
 
+int32 ACataclysmDungeonGameMode::ItemsMoreForTheTimeLeft() const
+{
+	const int32 Always = FCataclysmTimedClock::LastBossItems(ChooseTotalFloors());
+	return TimedClock.IsRunning() ? FCataclysmTimedClock::ItemsWithLeft(Always, TimedClock.ShareLeft()) - Always : 0;
+}
+
 void ACataclysmDungeonGameMode::GiveTheTimedClockThisFloor()
 {
 	// THE RUN'S OWN TIER, which is the tier of the text the player read, and not this mode's: a load resumes the walk before
@@ -7401,9 +7407,12 @@ void ACataclysmDungeonGameMode::NoteDeathForTheFloorBoss(const FCataclysmDeathNo
 	FloorBoss = nullptr;
 	RefreshFloorModifierPanel();
 
-	// AND THE LAST FLOOR'S BOSS STOPS A TIMED DUNGEON'S CLOCK, so its loot is picked up in the player's own time.
+	// AND THE LAST FLOOR'S BOSS STOPS A TIMED DUNGEON'S CLOCK, so its loot is picked up in the player's own time. The time
+	// left at that moment is read first: it adds to the items below.
+	int32 ItemsMore = 0;
 	if (IsOnTheLastFloor())
 	{
+		ItemsMore = ItemsMoreForTheTimeLeft();
 		TimedClock.Stop();
 	}
 	if (!Boss->PaysForItsDeath())
@@ -7414,7 +7423,13 @@ void ACataclysmDungeonGameMode::NoteDeathForTheFloorBoss(const FCataclysmDeathNo
 	const int32 Floors = ChooseTotalFloors();
 	const bool bLastFloor = IsTheFinalFloorForItsBoss();
 	const int32 Spawned = UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor(
-		GetWorld(), Floors, bLastFloor, Boss->GetActorLocation(), Stream);
+		GetWorld(), Floors, bLastFloor, Boss->GetActorLocation(), Stream, /*bMarked=*/false,
+		/*MoreOneRungBelow=*/bLastFloor ? ItemsMore : 0);
+	if (ItemsMore > 0)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("Timed dungeon: %.0f%% of the time given was left as the last boss died: %d items more"),
+			   TimedClock.ShareLeft() * 100.0f, ItemsMore);
+	}
 	UE_LOG(LogCataclysm, Log, TEXT("Boss: the placed Boss died on floor %d of %d (%s); its guaranteed items: %d dropped"),
 		   FloorNumber, Floors, bLastFloor ? TEXT("the last") : TEXT("not the last"), Spawned);
 }
