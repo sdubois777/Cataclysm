@@ -23974,17 +23974,14 @@ bool FCataclysmDemonicRowsSharedBloodTest::RunTest(const FString&)
 // rows whose condition or scale counts enemies in reach, and the counting was
 // tested only with other nodes' rows or with the stat given by hand. A row with
 // the wrong condition value, the wrong reach or the wrong bucket passed
-// everything. Unbreaking and Wade In stood here too until 2026-12-21, when the
-// owner's Ravager tree edit gave both a new sentence:
+// everything. Unbreaking, In Among Them and Wade In stood here too until
+// 2026-12-21, when the owner's Ravager tree edit gave each a new sentence:
 // `Cataclysm.RavagerTreeEdit.` measures those.
 //
 // A BODY IS PLACED RATHER THAN A COUNT STATED, for the reason the Unstoppable
 // test gives: the game measures who is near, and a test that supplies the
-// count proves nothing about the measuring. Each reading goes through the
-// function a blow calls: `AttackDamageIncreasesForSkill` and
-// `AttackDamageMoreForSkill` for the attacker, `StatForSkill` for
-// `damage_taken` and `armor` as `DefenderStat` asks for them, and
-// `StatAppliedTo` for spell damage, which a Ravager holds none of by default.
+// count proves nothing about the measuring. The reading goes through the
+// function a blow calls, `AttackDamageIncreasesForSkill`.
 // ---------------------------------------------------------------------------
 
 namespace CataclysmReachRowTest
@@ -24177,88 +24174,6 @@ bool FCataclysmPassiveOnsetOnARealCharacterTest::RunTest(const FString&)
 			  0.001f);
 	TestEqual(TEXT("**a later hit on the same enemy ignores none**"), IgnoredWhen(true, true), 0.0f, 0.001f);
 	TestEqual(TEXT("and a lookup with no target in hand ignores none"), IgnoredWhen(false, false), 0.0f, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveInAmongThemOnARealCharacterTest,
-	"Cataclysm.ReachRows.InAmongThemMultipliesARealRavagersDamageForEachEnemyNear",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * `Ravager_keystone_d_kB` In Among Them: "You deal 2% more damage for each
- * enemy within 4 metres of you." Two rows, attack damage and spell damage,
- * each "more", scaled by the enemies in reach.
- *
- * MORE, NOT INCREASED: each reading is a MULTIPLIER, and one enemy against
- * three shows it counts bodies rather than asking for one.
- */
-bool FCataclysmPassiveInAmongThemOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmReachRowTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!Ready(*this, Player))
-	{
-		return false;
-	}
-
-	const FName Node(TEXT("Ravager_keystone_d_kB"));
-	FCataclysmPassiveAllocation Allocation;
-	Allocation.Add(Node, 1);
-	Take(Player, Allocation);
-
-	const auto AttackMore = [&Player]()
-	{
-		return Player.AbilitySystem->AttackDamageMoreForSkill(FGameplayTagContainer());
-	};
-	// SPELL DAMAGE AS A MULTIPLIER, THROUGH A READ THAT COUNTS ENEMIES IN REACH.
-	// `StatAppliedTo` never counts them, so every per-enemy-in-reach row reads
-	// zero there; a skill's spell damage goes through `StatForSkill`, which does.
-	// `MultiplierForStatAgainst` builds the same state and returns the increases
-	// and the "more" product, so the ratio holds whatever base is recorded.
-	const auto Spell = [&Player]()
-	{
-		return Player.AbilitySystem->MultiplierForStatAgainst(
-			FName(TEXT("spell_damage")), FGameplayTagContainer(), nullptr);
-	};
-
-	const float AttackAlone = AttackMore();
-	const float SpellAlone = Spell();
-	if (!TestTrue(TEXT("readings to compare"), AttackAlone > 0.0f && SpellAlone > 0.0f))
-	{
-		return false;
-	}
-
-	if (!TestNotNull(TEXT("one enemy two metres off"),
-					 SpawnHostile(World, NearSpot(Player, 0))))
-	{
-		return false;
-	}
-	TestEqual(TEXT("one enemy near: attack damage is 2% more"),
-			  AttackMore() / AttackAlone, 1.02f, 0.0001f);
-	TestEqual(TEXT("and spell damage is 2% more"), Spell() / SpellAlone, 1.02f,
-			  0.0001f);
-
-	SpawnHostile(World, NearSpot(Player, 1));
-	SpawnHostile(World, NearSpot(Player, 2));
-	SpawnHostile(World, FarSpot(Player));
-	TestEqual(TEXT("three near and one ten metres off: 6% more, the far one not "
-				   "counted"),
-			  AttackMore() / AttackAlone, 1.06f, 0.0001f);
-	TestEqual(TEXT("and spell damage 6% more too"), Spell() / SpellAlone, 1.06f,
-			  0.0001f);
-
-	Take(Player, FCataclysmPassiveAllocation());
-	TestEqual(TEXT("with the point given back, the enemies near add nothing"),
-			  AttackMore() / AttackAlone, 1.0f, 0.0001f);
 	return true;
 }
 

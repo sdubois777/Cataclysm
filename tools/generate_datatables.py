@@ -10865,7 +10865,7 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
     A SCALE IS NO LONGER REFUSED. It was while the game dropped it, because a
     pool action carried no scale. Since the new-code drawbacks' slice 3
     (2026-12-18) the game copies the row's scale, step and cap onto the pool
-    action and `ApplyPoolAction` multiplies the amount by it, as a stat's value
+    action and `ScaledByItsRow` multiplies the amount by it, as a stat's value
     is multiplied, so "for each X" can be written on a pool action. Ruled by the
     coordinating session as a general mechanism; its first row is "for each of
     your skills that is ready to use". `_condition_and_scale` checks the name
@@ -12044,7 +12044,7 @@ def refuse_skills_ready_off_a_timed_pool_action(sheet: str, index: int, who: str
                                                 action_event: str) -> None:
     """Refuse the scale `skills_ready` on any row but a timed pool action.
 
-    THE GAME COUNTS THE READY SKILLS IN ONE PLACE, `ApplyPoolAction`, for a
+    THE GAME COUNTS THE READY SKILLS IN ONE PLACE, `ScaledByItsRow`, for a
     pool action of this scale. Whether a skill is ready asks its activation
     test, which asks the character's stats, which are judged against the
     conditions; counting the ready skills among the conditions would call

@@ -18,6 +18,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWadeIn.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
@@ -27,11 +28,13 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
+#include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 
 /**
@@ -746,6 +749,132 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerWadeInTest,
 		Cast<UCataclysmAbilitySystemComponent>(Near->GetAbilitySystemComponent());
 	TestTrue(TEXT("**nor the player's first blow on the enemy, which its first hit still is**"),
 			 Its && !Its->WasStruckBy(Player.System));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// In Among Them
+// ---------------------------------------------------------------------------
+
+CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerInAmongThemTest,
+	"Cataclysm.RavagerTreeEdit.InAmongThemMayRepeatAMeleeBasicOrHeavySkillMoreOftenForEachEnemyNear")
+{
+	using namespace CataclysmRavagerTreeEditTest;
+	// IN AMONG THEM (Ravager_keystone_d_kB): "Each enemy within 4 metres of you gives your melee basic attack and melee
+	// Heavy skills a 4% chance to repeat at once at no cost, up to 40%. A repeat gives no further chance. Heavy skills that
+	// hold you in place never repeat." Each use is announced as a paid use is, with the roll held just under the chance and
+	// then at it. THE CONTROLS: the same uses with the only enemy 4.5 metres away and without the node, a ranged Heavy
+	// skill, a melee Special and a ranged basic attack.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FRavagerEditPlayer Player(World);
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	IConsoleVariable* Roll = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.RepeatSkillRoll"));
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()) || !TestNotNull(TEXT("set-up: the notices"), Events)
+		|| !TestNotNull(TEXT("set-up: the roll can be held"), Roll)
+		|| !Player.WearGreataxeOf(*this, {FName(TEXT("Demonic"))}))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { Roll->Set(TEXT("-1"), ECVF_SetByConsole); };
+
+	/** Whether a paid use of this skill asks for its repeat when the roll lands on `Rolled`. */
+	const auto Repeats = [&Player, Roll](const FCataclysmWeaponSkill& Skill, float Rolled)
+	{
+		Roll->Set(*FString::Printf(TEXT("%.2f"), Rolled), ECVF_SetByConsole);
+		const FVector Aim(200.0f, 0.0f, 0.0f);
+		UCataclysmCombatEvents::NoteSkillUsed(Player.Character, Skill.Name, Skill.Tags, Skill.Slot, &Aim);
+		return Player.System->PendingRepeatSkill() == FName(*Skill.Name);
+	};
+	const auto SkillOfRow = [this](const TCHAR* Row, const TCHAR* Name)
+	{
+		FCataclysmWeaponSkill Skill;
+		const bool bFound =
+			UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), FName(Row), Skill);
+		TestTrue(*FString::Printf(TEXT("set-up: the row %s is %s"), Row, Name), bFound && Skill.Name == Name);
+		return Skill;
+	};
+	const auto HeldBasic = [this, &Player](const TCHAR* Weapon)
+	{
+		const FCataclysmWeaponSkill* Held = UCataclysmTriggeredSkill::HeldBasicAttack(Player.Character);
+		TestNotNull(*FString::Printf(TEXT("set-up: the basic attack of a %s"), Weapon), Held);
+		return Held ? *Held : FCataclysmWeaponSkill();
+	};
+	const FCataclysmWeaponSkill Basic = HeldBasic(TEXT("Greataxe"));
+	const FCataclysmWeaponSkill Cleave = SkillOfRow(TEXT("Demonic_Greataxe_Heavy"), TEXT("Molten Cleave"));
+
+	const auto ChanceIs = [this, &Repeats, &Basic, &Cleave](const TCHAR* Case, float Percent)
+	{
+		for (const FCataclysmWeaponSkill* Each : {&Basic, &Cleave})
+		{
+			if (Percent > 0.0f)
+			{
+				TestTrue(*FString::Printf(TEXT("%s, %s: a roll just under %g repeats it"), Case, *Each->Name, Percent),
+						 Repeats(*Each, Percent - 0.1f));
+			}
+			TestFalse(*FString::Printf(TEXT("%s, %s: a roll of %g does not"), Case, *Each->Name, Percent),
+					  Repeats(*Each, Percent));
+		}
+	};
+	int32 Near = 0;
+	const auto HaveNear = [World, &Near](int32 Wanted)
+	{
+		for (; Near < Wanted; ++Near)
+		{
+			RavagerEditCreatureAt(World, 3.0f * FMath::Cos(0.45f * Near), 3.0f * FMath::Sin(0.45f * Near), 100000.0f);
+		}
+	};
+
+	const FRavagerEditPick InAmongThem = {TEXT("Ravager_keystone_d_kB"), 1, 0};
+	RavagerEditCreatureAt(World, 0.0f, -4.5f, 100000.0f);
+	Player.Take({InAmongThem});
+	ChanceIs(TEXT("control, the only enemy 4.5 metres away"), 0.0f);
+	HaveNear(1);
+	ChanceIs(TEXT("**one enemy near**"), 4.0f);
+	Player.Take({});
+	ChanceIs(TEXT("control, one near without the node"), 0.0f);
+	Player.Take({InAmongThem});
+	HaveNear(3);
+	ChanceIs(TEXT("**three near**"), 12.0f);
+	HaveNear(10);
+	ChanceIs(TEXT("**ten near**"), 40.0f);
+	HaveNear(13);
+	ChanceIs(TEXT("**thirteen near, 40% and no more**"), 40.0f);
+
+	TestFalse(TEXT("control: a ranged Heavy skill never repeats"),
+			  Repeats(SkillOfRow(TEXT("Demonic_Axe_Heavy"), TEXT("Carom")), 0.0f));
+	TestFalse(TEXT("control: nor does a melee Special"),
+			  Repeats(SkillOfRow(TEXT("Demonic_Greatsword_Special"), TEXT("Buried Fire")), 0.0f));
+
+	// THE REPEAT ITSELF, which the game starts a tick after the use.
+	for (const FCataclysmWeaponSkill* Each : {&Basic, &Cleave})
+	{
+		TestTrue(*FString::Printf(TEXT("set-up: %s asks for its repeat"), *Each->Name), Repeats(*Each, 0.0f));
+		const float Mana = Player.System->GetNumericAttribute(Vital::GetManaAttribute());
+		const uint32 Uses = Events->SkillUsesSent();
+		TestTrue(*FString::Printf(TEXT("**%s is repeated**"), *Each->Name),
+				 UCataclysmTriggeredSkill::MakePendingRepeat(Player.Character));
+		TestEqual(*FString::Printf(TEXT("**%s: at no cost**"), *Each->Name),
+				  Player.System->GetNumericAttribute(Vital::GetManaAttribute()), Mana, 0.001f);
+		TestEqual(*FString::Printf(TEXT("**%s: and the repeat is no use of its own, so it gives no further chance**"),
+								   *Each->Name), Events->SkillUsesSent(), Uses);
+	}
+	TestTrue(TEXT("set-up: Backswing is a melee Heavy skill, so its use asks too"),
+			 Repeats(SkillOfRow(TEXT("Demonic_Greatsword_Heavy"), TEXT("Backswing")), 0.0f));
+	TestFalse(TEXT("**but it holds you in place, so it is not repeated**"),
+			  UCataclysmTriggeredSkill::MakePendingRepeat(Player.Character));
+
+	UCataclysmWeaponSlotsComponent* Slots = Player.Character->FindComponentByClass<UCataclysmWeaponSlotsComponent>();
+	if (!TestNotNull(TEXT("set-up: the weapon slots"), Slots))
+	{
+		return false;
+	}
+	Slots->EquipWeaponType(TEXT("Crossbow"));
+	TestFalse(TEXT("control: a ranged basic attack never repeats"), Repeats(HeldBasic(TEXT("Crossbow")), 0.0f));
 	return true;
 }
 

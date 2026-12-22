@@ -6877,7 +6877,7 @@ public:
 	/**
 	 * How many slots `IsReadyToUse` answers yes for: the count of the scale `skills_ready`. NOT FILLED BY
 	 * `CurrentConditions`, because `IsReadyToUse` asks `CanActivateAbility`, which asks stats, which build the
-	 * conditions: it would call itself without end. `ApplyPoolAction` fills it for a pool action of that scale, the one
+	 * conditions: it would call itself without end. `ScaledByItsRow` fills it for a pool action of that scale, the one
 	 * kind of row the generator lets name it.
 	 */
 	int32 CountSkillsReady() const;
@@ -8264,6 +8264,18 @@ protected:
 	/** Move one pool, by the rules the project owner's delegate ruled on 2026-09-14. */
 	void ApplyPoolAction(const FCataclysmPoolAction& Action,
 						 const FGameplayTagContainer* EventTags, float EventAmount);
+
+	/**
+	 * `Amount` for each step of this row's scale, by the pipeline's own `ScaledValue`, so a scaled action means what a
+	 * scaled stat means, step and cap included. `Amount` itself for a row with no scale. Asked for what a pool action
+	 * moves, and since the owner's Ravager tree edit (2026-12-21) for the chance of a row that repeats the skill just used.
+	 *
+	 * THE READY SKILLS ARE COUNTED HERE AND NOWHERE ELSE: see `CountSkillsReady`. ENEMIES IN REACH ARE COUNTED WITHIN THE
+	 * ROW'S `EventValue` IN METRES, because an action carries no `ReachMetres`: In Among Them's "each enemy within 4
+	 * metres of you". The generator requires that radius on a repeat row with the scale `enemies_in_reach`, and refuses
+	 * the scale on every other action.
+	 */
+	float ScaledByItsRow(const FCataclysmPoolAction& Action, float Amount) const;
 
 	/** Whether this row's tags and condition allow it to fire on this event. */
 	bool PoolActionAllowed(const FCataclysmPoolAction& Action,

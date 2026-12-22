@@ -256,8 +256,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnemiesInReachScaleTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The Ravager's `keystone_d_kB` and the Wade In capstone option: a size for each
- * enemy rather than a threshold.
+ * A size for each enemy rather than a threshold: the Ravager's Nowhere to Run,
+ * "2% more damage for each enemy within 8 metres of you".
  *
  * A CHARACTER ALONE GETS NOTHING BY THE ARITHMETIC AND NOT BY A SPECIAL CASE,
  * which is the first reading here. That is the case a build which forgot the
