@@ -494,8 +494,8 @@ CATACLYSM_SABOTEUR_RESERVE_TEST(FCataclysmSaboteurReserveReinforcedHousingTest,
 {
 	using namespace CataclysmSaboteurReserveTest;
 	// EIGHT POINTS: 15 less 8, 7. A trap placed holds its 5; its first trigger keeps it standing and reserves 7 more; a
-	// second trigger reserves nothing more and spends nothing. THE CONTROL: before any trigger the trap holds nothing
-	// more.
+	// second trigger, its 3 seconds over, reserves nothing more and spends nothing. THE CONTROL: before any trigger the
+	// trap holds nothing more.
 	FSaboteurReserveWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
 	{
@@ -526,7 +526,7 @@ CATACLYSM_SABOTEUR_RESERVE_TEST(FCataclysmSaboteurReserveReinforcedHousingTest,
 	TestEqual(TEXT("so its player reserves 12"), Player.Reserved(), 12.0f, 0.001f);
 	TestEqual(TEXT("one line names Reinforced Housing"), Log.Count(TEXT("Reinforced Housing +7.0")), 1);
 	const float HeldBefore = Player.Held();
-	Scope.World->TimeSeconds += 1.25f;
+	Scope.World->TimeSeconds += ACataclysmMinion::SkillTrapKeptSeconds + 0.25f;
 	if (!TestTrue(TEXT("set-up: the trap's second trigger casts"), Trap->TriggerSkillTrap(nullptr)))
 	{
 		return false;

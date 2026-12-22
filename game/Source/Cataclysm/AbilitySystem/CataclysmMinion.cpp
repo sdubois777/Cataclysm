@@ -5185,8 +5185,9 @@ bool ACataclysmMinion::GoOffWhereItStands()
 	{
 		return false;
 	}
-	// AT ITS OWN PLACE, WITH NO ENEMY (T11): `TriggerSkillTrap` casts from here when it is handed none, armed or not.
-	if (!TriggerSkillTrap(/*TriggeringEnemy=*/nullptr))
+	// AT ITS OWN PLACE, WITH NO ENEMY (T11): `TriggerSkillTrap` casts from here when it is handed none, armed or not, and
+	// EVEN WHILE IT WAITS AFTER A TRIGGER: "any remaining mines detonate", and this spends the mine below (2026-12-21).
+	if (!TriggerSkillTrap(/*TriggeringEnemy=*/nullptr, /*bEvenForADeadPlayer=*/false, /*bEvenWhileItWaits=*/true))
 	{
 		return false;
 	}
@@ -5199,13 +5200,28 @@ bool ACataclysmMinion::GoOffWhereItStands()
 	return true;
 }
 
-bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForADeadPlayer)
+bool ACataclysmMinion::WaitsAfterATrigger() const
+{
+	// THE TIME ITS WAIT ENDS, less the thousandth of a second `StepSkillTrap` allows a world time added up in floating
+	// point, so the step that arms it is never refused here.
+	return IsSkillTrap() && SkillTrapTriggersMade > 0 && !bSkillTrapArmed && !SkillTrapStrikesEachEnemyOnce()
+		&& GetGameTimeSinceCreation() < SkillTrapArmsAtAgeSeconds - SkillGadgetClockAllowanceSeconds;
+}
+
+bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForADeadPlayer, bool bEvenWhileItWaits)
 {
 	AActor* const Player = Summoner.Get();
 	UCataclysmAbilitySystemComponent* Theirs =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
 	if (!IsSkillTrap() || IsActorBeingDestroyed() || UCataclysmSkillEffects::IsDead(this) || !Theirs
 		|| (!bEvenForADeadPlayer && UCataclysmSkillEffects::IsDead(Player)))
+	{
+		return false;
+	}
+
+	// "IT CAN TRIGGER AGAIN ONLY AFTER 3 SECONDS" (line 13 of the Saboteur's changes, approved 2026-12-21), whatever sets
+	// it off: an enemy's step never reaches here before then, and every row, wire and skill does.
+	if (!bEvenWhileItWaits && WaitsAfterATrigger())
 	{
 		return false;
 	}
@@ -5269,17 +5285,22 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	const bool bLastSurprise = SkillTrapsOf(Player).Num() == 1 && Theirs->ArmLastSurprise(this);
 	// AND THIS TRIGGER'S SHARE OF THAT ENEMY'S MAXIMUM HEALTH NOT YET ADDED: once per trigger (traps layer 4, F6).
 	bSkillTrapGaveItsEnemysHealthShare = false;
+	// COUNTED BEFORE THE CAST, WHICH STRIKES AS IT STARTS, so a Strike's blow is priced as this triggering's, as a late
+	// shot's is: Reinforced Housing's "each earlier trigger" and Ambush's "not yet triggered" both read this count. Until
+	// 2026-12-21 it was counted after the start, so a Strike's blow was read as the triggering before it. Taken back if
+	// nothing starts.
+	++SkillTrapTriggersMade;
 	// NO REACH IS ASKED: a target or a place is always given, so the search by reach is never made.
 	if (!StartPlayersSkillFromHere(Player, AsTheTraps, /*SkillReachCm=*/0.0f, AimedAtEnemy,
 								   bFromThePlace ? &Place : nullptr))
 	{
+		--SkillTrapTriggersMade;
 		if (bLastSurprise)
 		{
 			Theirs->DisarmLastSurprise();
 		}
 		return false;
 	}
-	++SkillTrapTriggersMade;
 
 	// AND THE ENEMY THAT SET IT OFF REMEMBERS IT, the first triggering of this player's traps it set off and no later
 	// one: this trap and this triggering's count. The Saboteur's device conditions, 2026-11-25, for Ambush's
@@ -5334,31 +5355,30 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 		return true;
 	}
 
+	// OR REINFORCED HOUSING KEEPS IT: "A triggered trap stays and reserves 15 more Fervour once, reduced by 1 per point;
+	// with no room, it is used up. It can trigger again only after 3 seconds" (the reserve since the Saboteur rework's slice
+	// (b), 2026-12-03; the 3 seconds since the owner's approval of 2026-12-21). HELD ONCE, on this trap, and released with
+	// it; every trigger after it keeps the trap and takes nothing. ASKED AGAIN AT A LATER TRIGGER ONLY WHEN IT WAS NEVER
+	// HELD, for a trap the rearm roll below kept after the reserve had no room.
 	// OR IT REARMS, "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed" (traps layer 4,
-	// F1 to F3): ROLLED AT EVERY TRIGGER, after the event above, which is raised at every trigger. A trap that passes
-	// STAYS where it is and is ARMED AGAIN after the ordinary arming time, so it cannot trigger twice on one step; it
-	// keeps the life span it was placed with and still counts among its player's traps; and, not used up, it is not
-	// kept among the used-up traps, so a later blow of its cast finds it standing.
-	// OR REINFORCED HOUSING, since the Saboteur rework's slice (b), 2026-12-03: "Traps are not consumed when triggered.
-	// After its first trigger a trap reserves 15 more Fervour while it stands, reduced by 1 per point; with no room for
-	// that reserve, the trap is used up." HELD ONCE, on this trap, and released with it; every trigger after it keeps
-	// the trap and takes nothing. Until slice (b) each later trigger paid that figure from the pool. ASKED AGAIN AT A
-	// LATER TRIGGER ONLY WHEN IT WAS NEVER HELD, for a trap the rearm roll below kept after the reserve had no room.
+	// F1 to F3): ROLLED AT EVERY TRIGGER, after the event above, which is raised at every trigger.
+	// EITHER WAY IT STAYS where it is and is ARMED AGAIN AFTER `SkillTrapKeptSeconds`, which nothing shortens
+	// (`WaitsAfterATrigger`): until 2026-12-21 the ordinary arming time, nought under Hair Trigger. It keeps the life span it
+	// was placed with and still counts among its player's traps; and, not used up, it is not kept among the used-up traps, so
+	// a later blow of its cast finds it standing.
 	const float ReuseReserve = ReinforcedHousingCostFor(Player);
 	if (!IsActorBeingDestroyed() && ReuseReserve >= 0.0f
 		&& (bReinforcedHousingHeld
 			|| UCataclysmCommand::HoldExtraReserve(Player, this, ReuseReserve, TEXT("Reinforced Housing"))))
 	{
 		bReinforcedHousingHeld = true;
-		BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, TypeTags, this));
+		BeginSkillTrapArming(SkillTrapKeptSeconds);
 		return true;
 	}
 
 	if (!IsActorBeingDestroyed() && SkillTrapRollsToRearm(Player))
 	{
-		// AND ARMED AGAIN AT ITS EXACT TIME, as at placing (the C1 plan, ruled 2026-11-25). An arming time of nought arms
-		// it now and looks for an enemy on the next tick, so it still cannot trigger twice in this step.
-		BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, TypeTags, this));
+		BeginSkillTrapArming(SkillTrapKeptSeconds);
 		return true;
 	}
 
@@ -5586,9 +5606,10 @@ namespace
 int32 ACataclysmMinion::ArmSkillTrapsNear(const AActor* Player, const FVector& Place, float RadiusCm, bool bNearestOnly,
 										  const AActor* Except)
 {
-	// ONLY THE UNARMED ARE COUNTED, so "the nearest unarmed trap" passes over an armed one nearer (H2).
+	// ONLY THE UNARMED ARE COUNTED, so "the nearest unarmed trap" passes over an armed one nearer (H2), AND NONE WAITING
+	// AFTER A TRIGGER, whose 3 seconds nothing shortens (line 13 of the Saboteur's changes, approved 2026-12-21).
 	TArray<ACataclysmMinion*> Unarmed = SkillTrapsStandingNear(Player, &Place, RadiusCm, Except);
-	Unarmed.RemoveAll([](const ACataclysmMinion* Each) { return Each->bSkillTrapArmed; });
+	Unarmed.RemoveAll([](const ACataclysmMinion* Each) { return Each->bSkillTrapArmed || Each->WaitsAfterATrigger(); });
 	if (bNearestOnly)
 	{
 		KeepTheSkillTrapNearest(Unarmed, Place);
@@ -5631,8 +5652,9 @@ int32 ACataclysmMinion::SetOffSkillTrapsNear(AActor* Player, const FVector* Plac
 		{
 			return Fired.Get() == Each;
 		});
+		// AND NONE WAITING AFTER A TRIGGER, so "the nearest trap" is the nearest that can go off (2026-12-21).
 		return bSetOffAlready || UCataclysmSkillEffects::CannotAct(Each) || !Each->SkillTrapStillCasts(Theirs)
-			|| (bSparesTheArming && !Each->bSkillTrapArmed);
+			|| Each->WaitsAfterATrigger() || (bSparesTheArming && !Each->bSkillTrapArmed);
 	});
 	if (bNearestOnly && Place)
 	{

@@ -652,8 +652,8 @@ CATACLYSM_TEST(FCataclysmTrapSelfBlastRearmedTest,
 	TestEqual(TEXT("set-up: it is not among the used-up traps, so the standing test is what finds it"),
 		Wearer.System->SpentSkillTraps.Num(), 0);
 
-	// ARMED AGAIN, EACH TRIGGERS A SECOND TIME.
-	TrapSelfBlastPass(World, 1.25f);
+	// ARMED AGAIN 3 SECONDS AFTER ITS TRIGGER, EACH TRIGGERS A SECOND TIME.
+	TrapSelfBlastPass(World, ACataclysmMinion::SkillTrapKeptSeconds + 0.25f);
 	TrapSelfBlastStep(PlainTrap);
 	TrapSelfBlastStep(WearerTrap);
 	TestEqual(TEXT("control: the control's rearmed trap triggered a second time"), PlainTrap->SkillTrapTriggersMade, 2);

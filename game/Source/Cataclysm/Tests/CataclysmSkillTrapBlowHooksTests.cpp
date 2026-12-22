@@ -477,22 +477,21 @@ CATACLYSM_TEST(FCataclysmTrapBlowHookRearmTest,
 	TestEqual(TEXT("it is not kept among the used-up traps (F3)"), Rearming.System->SpentSkillTraps.Num(), 0);
 	TestEqual(TEXT("and it still counts among its player's traps: one trap stands for its player"),
 		ACataclysmMinion::SkillTrapsOf(Rearming.Player).Num(), 1);
-	TestTrue(*FString::Printf(TEXT("it arms again after the ordinary arming time: at the age %.3f, now %.3f"),
-							  RearmingTrap->SkillTrapArmsAtAgeSeconds, RearmingTrap->GetGameTimeSinceCreation()),
-		RearmingTrap->SkillTrapArmsAtAgeSeconds > RearmingTrap->GetGameTimeSinceCreation()
-			+ ACataclysmMinion::SkillTrapArmSeconds - 0.01f);
+	TestEqual(TEXT("it arms again 3 seconds after its trigger, as every kept trap does"),
+		RearmingTrap->SkillTrapArmsAtAgeSeconds - RearmingTrap->GetGameTimeSinceCreation(),
+		ACataclysmMinion::SkillTrapKeptSeconds, 0.01f);
 
 	// NOT TWICE ON ONE STEP, AND NOT BEFORE IT HAS ARMED.
 	TrapBlowHookStep(RearmingTrap);
 	TestEqual(TEXT("a second step at the same moment does not trigger it again"), RearmingTriggers.Count, 1);
-	TrapBlowHookPass(World, 0.5f);
+	TrapBlowHookPass(World, 2.5f);
 	TrapBlowHookStep(RearmingTrap);
-	TestEqual(TEXT("nor half a second later, still arming"), RearmingTriggers.Count, 1);
+	TestEqual(TEXT("nor two and a half seconds later, still arming"), RearmingTriggers.Count, 1);
 
 	// ARMED AGAIN, IT TRIGGERS A SECOND TIME, AND AT 100 STANDS AGAIN.
 	TrapBlowHookPass(World, 0.75f);
 	TrapBlowHookStep(RearmingTrap);
-	TestEqual(TEXT("armed again a second after the rearm, it triggers a second time, raising trap_triggered again"),
+	TestEqual(TEXT("armed again 3 seconds after its trigger, it triggers a second time, raising trap_triggered again"),
 		RearmingTriggers.Count, 2);
 	TestEqual(TEXT("it has triggered twice"), RearmingTrap->SkillTrapTriggersMade, 2);
 	TestFalse(TEXT("and stands again"), TrapBlowHookGone(RearmingWatched));

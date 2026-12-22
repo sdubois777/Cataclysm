@@ -1286,6 +1286,18 @@ struct CATACLYSM_API FCataclysmSavedMinion
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float SkillTrapSecondsToArm = 0.0f;
 
+	/**
+	 * How many times it has gone off, and whether Reinforced Housing's reserve is held on it: `ACataclysmMinion::
+	 * SkillTrapTriggersMade` and `bReinforcedHousingHeld`, since 2026-12-21, so a loaded trap still waits out its 3
+	 * seconds, keeps the damage its earlier triggers gave it, and does not reserve a second time. NO VERSION RAISED: a trap
+	 * saved before reads as one that has not gone off, as every loaded trap did.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 SkillTrapTriggersMade = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bReinforcedHousingHeld = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bSkillTrapUnreserved = false;
 

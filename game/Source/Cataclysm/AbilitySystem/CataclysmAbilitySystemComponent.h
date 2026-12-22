@@ -5355,7 +5355,8 @@ public:
 	/**
 	 * Counterfire's answers to an evaded blow from `Attacker`. Of every living trap and gadget this character commands,
 	 * skill and War alike (ruled 2026-11-25, Q7), one for every `Action.EventValue` of them answers, rounded down, the
-	 * nearest `Attacker` first:
+	 * nearest `Attacker` first. A trap still waiting after a trigger (`ACataclysmMinion::WaitsAfterATrigger`, 2026-12-21)
+	 * is counted among them and does not answer:
 	 * - a skill trap goes off through the forced set-off (`QueueSkillTrapSetOff`), at its own forced enemy (Q9);
 	 * - a skill gadget fires its shot at `Attacker` (`ACataclysmMinion::FireSkillGadgetAtTrapEnemy`), at the row's share;
 	 * - a War gadget or a War trap deals its own ordinary blow at `Attacker` (`ACataclysmMinion::AttackTarget`, Q8).

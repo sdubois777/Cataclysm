@@ -9550,8 +9550,12 @@ int32 UCataclysmAbilitySystemComponent::QueueCounterfire(const FCataclysmPoolAct
 	// EVERY LIVING TRAP AND GADGET THE WEARER COMMANDS, skill traps included, once each (`DevicesOf`, out of this
 	// function since V5a).
 	TArray<ACataclysmMinion*> Devices = ACataclysmMinion::DevicesOf(Wearer);
-	// "ONE FOR EVERY 2", ROUNDED DOWN, THE NEAREST THE ATTACKER FIRST, the earlier placed of two at one distance.
-	const int32 Answers = FMath::FloorToInt(static_cast<float>(Devices.Num()) / Action.EventValue);
+	// "ONE FOR EVERY 2", ROUNDED DOWN, THE NEAREST THE ATTACKER FIRST, the earlier placed of two at one distance. A TRAP
+	// WAITING AFTER A TRIGGER IS COUNTED AND CANNOT ANSWER (line 13 of the Saboteur's changes, approved 2026-12-21), so the
+	// next nearest answers in its place.
+	const int32 Owed = FMath::FloorToInt(static_cast<float>(Devices.Num()) / Action.EventValue);
+	Devices.RemoveAll([](const ACataclysmMinion* Each) { return Each->WaitsAfterATrigger(); });
+	const int32 Answers = FMath::Min(Owed, Devices.Num());
 	if (Answers <= 0)
 	{
 		return 0;
@@ -14721,11 +14725,13 @@ void UCataclysmAbilitySystemComponent::TrapDamageNamingTrap(const FGameplayTagCo
 	// Ambush's `TargetNotYetTriggeredYourTrap` (the Saboteur's device conditions, 2026-11-25).
 	TGuardValue<TWeakObjectPtr<const AActor>> PricingItsBlow(TrapWhoseBlowIsPriced, BlowsTrap);
 	TGuardValue<int32> PricingItsTriggering(TrapTriggeringWhoseBlowIsPriced, BlowsTriggering);
-	// AND REINFORCED HOUSING'S "Each subsequent trigger deals 20% more damage than the last" (window 2, 2026-11-28): a
-	// "more" for each triggering of this trap after its first, compounded, on every blow of the trap whatever rows name it.
+	// AND REINFORCED HOUSING'S "Each earlier trigger gives it 20% more damage, up to 100% more" (the owner's approval of
+	// 2026-12-21): one "more", the row's figure for each triggering of this trap before this one, added up and never past
+	// `TrapReuseMostMorePercent`, on every blow of the trap whatever rows name it. Until then each multiplied the last.
 	const float MorePerTrigger = StatForSkill(FName(ACataclysmMinion::TrapReuseMorePercentStat), FGameplayTagContainer(), 0.0f);
 	const float Escalation = (MorePerTrigger > 0.0f && BlowsTriggering > 1)
-		? FMath::Pow(1.0f + MorePerTrigger / 100.0f, static_cast<float>(BlowsTriggering - 1))
+		? 1.0f + FMath::Min(ACataclysmMinion::TrapReuseMostMorePercent,
+							MorePerTrigger * static_cast<float>(BlowsTriggering - 1)) / 100.0f
 		: 1.0f;
 	OutMore = Escalation;
 	const FCataclysmStatInputs* Inputs = StatInputs.Find(FName(TEXT("minion_damage")));

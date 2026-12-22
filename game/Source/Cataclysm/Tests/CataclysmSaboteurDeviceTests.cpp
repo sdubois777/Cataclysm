@@ -462,12 +462,12 @@ CATACLYSM_SABOTEUR_DEVICE_TEST(FCataclysmSaboteurDeviceAmbushTest,
 	TestEqual(TEXT("B's blow on the second enemy, which set nothing off, still takes 5%"),
 			  SaboteurDeviceTrapIncreases(Player, Second, TrapB), 0.05f, 0.0001f);
 
-	// THE SECOND TRIGGERING OF THE SAME TRAP BY THE SAME ENEMY, once A has rearmed.
+	// THE SECOND TRIGGERING OF THE SAME TRAP BY THE SAME ENEMY, once A's 3 seconds after its trigger are over.
 	if (!TestTrue(TEXT("set-up: trap A rearmed and still stands"), IsValid(TrapA) && !TrapA->IsActorBeingDestroyed()))
 	{
 		return false;
 	}
-	Scope.World->TimeSeconds += 1.25f;
+	Scope.World->TimeSeconds += ACataclysmMinion::SkillTrapKeptSeconds + 0.25f;
 	if (!TestTrue(TEXT("set-up: the first enemy sets trap A off a second time"), TrapA->TriggerSkillTrap(First)))
 	{
 		return false;

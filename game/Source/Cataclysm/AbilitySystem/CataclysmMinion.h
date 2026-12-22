@@ -345,10 +345,11 @@ public:
 
 	/**
 	 * THE TRAPS OF WINDOW 2 (2026-11-28), read off the player by name. Scattershot's chance to place a second trap
-	 * (`trap_copy_on_place_chance`); Reinforced Housing's cost for each trigger after the first, less a point's worth,
-	 * and its "more" for each (`trap_reuse_fervour_cost`, `trap_reuse_fervour_cost_less`, `trap_reuse_more_percent`);
-	 * Precision Placement's limit (`trap_most_active`); Concealed's stun (`trap_first_trigger_stun_seconds`, R20); and
-	 * Calculated Chaos's drain for a trap placed with no room (`trap_unreserved_drain_per_second`).
+	 * (`trap_copy_on_place_chance`); Reinforced Housing's reserve for a trap it keeps, less a point's worth, and its
+	 * "more" for each earlier trigger (`trap_reuse_fervour_cost`, `trap_reuse_fervour_cost_less`,
+	 * `trap_reuse_more_percent`, at most `TrapReuseMostMorePercent`); Precision Placement's limit (`trap_most_active`);
+	 * Concealed's stun (`trap_first_trigger_stun_seconds`, R20); and Calculated Chaos's drain for a trap placed with no room
+	 * (`trap_unreserved_drain_per_second`).
 	 */
 	static const TCHAR* TrapCopyOnPlaceChanceStat;
 	static const TCHAR* TrapReuseFervourCostStat;
@@ -357,6 +358,13 @@ public:
 	static const TCHAR* TrapMostActiveStat;
 	static const TCHAR* TrapFirstTriggerStunSecondsStat;
 	static const TCHAR* TrapUnreservedDrainPerSecondStat;
+
+	/**
+	 * REINFORCED HOUSING, "Each earlier trigger gives it 20% more damage, up to 100% more" (the owner's approval of the
+	 * Saboteur's changes, 2026-12-21, line 13): the earlier triggers ADD, and no more of them count past this many per cent.
+	 * Read by `UCataclysmAbilitySystemComponent::TrapDamageNamingTrap`. Until then they multiplied without a limit.
+	 */
+	static constexpr float TrapReuseMostMorePercent = 100.0f;
 
 	/** Scattershot's second trap lands this far from the first, a judgement of window 2. */
 	static constexpr float ScattershotNearestCm = 150.0f;
@@ -1658,11 +1666,20 @@ public:
 	static const TCHAR* TrapArmingSecondsAddedStat;
 	static const TCHAR* TrapArmingSecondsLessPerOtherTrapStat;
 
+	/**
+	 * A TRAP THAT STAYS AFTER A TRIGGER WAITS THIS LONG BEFORE IT CAN TRIGGER AGAIN: Reinforced Housing's "It can trigger
+	 * again only after 3 seconds", approved by the owner on 2026-12-21 (line 13 of the Saboteur's changes), and the same for
+	 * a trap the rearm row keeps. NOTHING SHORTENS IT: no arming speed, and nothing that arms a trap or sets it off
+	 * (`WaitsAfterATrigger`). Until then a kept trap waited its ordinary arming time, which Hair Trigger made nought.
+	 */
+	static constexpr float SkillTrapKeptSeconds = 3.0f;
+
 	/** The least Volatile Casing's reduction leaves of a trap's arming time, in seconds. */
 	static constexpr float SkillTrapArmingFloorSeconds = 0.1f;
 
 	/**
-	 * Seconds from placing (or rearming) to armed for `Player`'s trap of `TrapTags`: none under `TrapsArmInstantlyStat`;
+	 * Seconds from placing to armed for `Player`'s trap of `TrapTags`, and not from a trigger to armed again, which is
+	 * `SkillTrapKeptSeconds` since 2026-12-21: none under `TrapsArmInstantlyStat`;
 	 * otherwise `SkillTrapArmSeconds` plus `TrapArmingSecondsAddedStat`, divided by one plus the arming-speed increases,
 	 * less `TrapArmingSecondsLessPerOtherTrapStat` for each of the player's skill traps standing other than `Self`.
 	 */
@@ -2025,13 +2042,27 @@ public:
 	 * BE CAST NEVER TRIGGERS (T8): the trap stays armed and is not used up. A cast that starts raises `trap_triggered`
 	 * on the player with the trap's type tags and the enemy, and THEN the trap is used up: destroyed, with no explosion
 	 * and no `gadget_destroyed`; or, since traps layer 4, it rearms instead when its player's rearm chance rolls
-	 * (`SkillTrapRollsToRearm`).
+	 * (`SkillTrapRollsToRearm`). A TRAP STILL WAITING AFTER A TRIGGER THAT KEPT IT IS REFUSED (`WaitsAfterATrigger`),
+	 * whatever asks: here, so every way of setting a trap off keeps the one rule.
 	 *
 	 * @param bEvenForADeadPlayer  true for the traps a player's death sets off (traps layer 5, H8), as the skill gadget's
 	 *        death cast is let through (`CastPlayersSkillFromHere`): a dead player is then not refused. False otherwise.
+	 * @param bEvenWhileItWaits  true for `GoOffWhereItStands` alone, which spends the trap. False otherwise.
 	 * @return whether the cast started, the trap then used up or rearmed
 	 */
-	bool TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForADeadPlayer = false);
+	bool TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForADeadPlayer = false, bool bEvenWhileItWaits = false);
+
+	/**
+	 * Whether this trap has gone off, was kept, and has not yet stood out its wait: "It can trigger again only after 3
+	 * seconds", the owner's approval of 2026-12-21. While it is, nothing arms it (`ArmSkillTrapsNear`) and nothing sets it
+	 * off (`TriggerSkillTrap`, `SetOffSkillTrapsNear`, Counterfire's choice of who answers), so Chain Reaction, Synchronized,
+	 * Lightning Rod, Cat's Cradle, Counterfire, Cavalry Charge and every enchantment wait as an enemy does. READ FROM THE
+	 * TIME ITS WAIT ENDS and not from whether it is armed yet, so it ends on time wherever the arming timer has not run. A
+	 * WORN TRAP'S OWN "once every 3 seconds" is this wait too, a judgement of that day: one rule for every kept trap. Never
+	 * true of a trap that has not gone off, nor of one that strikes each enemy once (Vanishing Trap's blades), whose own
+	 * text says when it strikes.
+	 */
+	bool WaitsAfterATrigger() const;
 
 	/**
 	 * THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972, the WS4 plan's P16): whether this is a W8 trap whose row says it
@@ -2054,7 +2085,8 @@ public:
 	 * afterwards: a trap a rearm chance or Reinforced Housing would keep standing is destroyed here, because "any remaining
 	 * mines detonate" spends them (a judgement). A trap whose cast cannot start (its player dead, its skill uncastable)
 	 * is left standing, as a trap that cannot cast is everywhere else. Called by `UCataclysmSelfBuffSkill::EndAbility` for
-	 * Death by a Thousand Cuts' mines; public so a test can drive it.
+	 * Death by a Thousand Cuts' mines; public so a test can drive it. A MINE STILL WAITING AFTER A TRIGGER GOES OFF TOO, the
+	 * one exception to `WaitsAfterATrigger`: "any remaining mines detonate", and it is spent (2026-12-21).
 	 *
 	 * @return whether the cast started
 	 */
@@ -2071,11 +2103,11 @@ public:
 	bool bSkillTrapOwnRowIsALeftTrap = false;
 
 	/**
-	 * Begin this skill trap's arming, at placing and at rearming: unarmed, to arm `Seconds` from now. ARMED AT THAT
-	 * EXACT TIME, by a one-shot timer that arms it and runs `StepSkillTrap` (so it looks for an enemy then), and not at
-	 * the next quarter-second step, which held every arming time between two steps to the later one: until 2026-11-25 an
-	 * arming-speed bonus below a third armed at the full second (the C1 plan's finding, ruled). `Seconds` of nought arms
-	 * it now and looks for an enemy on the next tick, so nothing is set off inside the press that placed it.
+	 * Begin this skill trap's arming, at placing and after a trigger that kept it: unarmed, to arm `Seconds` from now.
+	 * ARMED AT THAT EXACT TIME, by a one-shot timer that arms it and runs `StepSkillTrap` (so it looks for an enemy then),
+	 * and not at the next quarter-second step, which held every arming time between two steps to the later one: until
+	 * 2026-11-25 an arming-speed bonus below a third armed at the full second (the C1 plan's finding, ruled). `Seconds` of
+	 * nought arms it now and looks for an enemy on the next tick, so nothing is set off inside the press that placed it.
 	 */
 	void BeginSkillTrapArming(float Seconds);
 
@@ -2131,7 +2163,10 @@ public:
 	/** Whether it is armed. */
 	bool bSkillTrapArmed = false;
 
-	/** How many times it has triggered: once before it is used up, or more for a trap that rearms. Read by tests. */
+	/**
+	 * How many times it has triggered, the one under way included: once before it is used up, or more for a trap that is
+	 * kept. Read by `TrapDamageNamingTrap` for the blow's own triggering, and by `WaitsAfterATrigger`.
+	 */
 	int32 SkillTrapTriggersMade = 0;
 
 	/** Whether Reinforced Housing's reserve is held on this trap, from the trigger that first found room for it. */
@@ -2231,8 +2266,9 @@ public:
 	 *
 	 * "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed" is `TrapRearmChanceStat`, a
 	 * chance in per cent ROLLED AT EVERY TRIGGER (F2). A trap that passes STAYS where it is, unarmed, and ARMS AGAIN after
-	 * the ordinary arming time, so it cannot trigger twice on one step; its life span runs on from its placing and it
-	 * still counts among its player's traps (F1). Its `trap_triggered` is raised as at every trigger, and it is not
+	 * `SkillTrapKeptSeconds`, as every trap that is kept does since 2026-12-21 (the ordinary arming time until then), so it
+	 * cannot trigger twice on one step; its life span runs on from its placing and it still counts among its player's traps
+	 * (F1). Its `trap_triggered` is raised as at every trigger, and it is not
 	 * kept among its player's used-up traps, since it is not used up (F3).
 	 *
 	 * "Traps deal 100%-200% increased damage to the first enemy that triggers them" is `TrapDamageToTriggeringEnemyStat`,
@@ -2299,7 +2335,8 @@ public:
 	 *
 	 * "Arms instantly" ARMS A STANDING, UNARMED TRAP NOW, as if its arming time had passed, and drawn armed (H2): it does
 	 * not set it off, raises no `trap_placed`, and changes nothing of its life span or the cap. An armed trap is left
-	 * alone; a rearmed trap waiting to arm again (layer 4) is unarmed. Whether each was armed, as a count.
+	 * alone, and since 2026-12-21 so is one waiting after a trigger (`WaitsAfterATrigger`): neither is counted, so "the
+	 * nearest" is the nearest that can be armed. How many were armed.
 	 */
 	static int32 ArmSkillTrapsNear(const AActor* Player, const FVector& Place, float RadiusCm, bool bNearestOnly,
 								   const AActor* Except);
@@ -2312,8 +2349,9 @@ public:
 	 * event of it answered (G-1 (a)). THE CHAIN GUARD (H5 (b), the owner's): a trap in the player's
 	 * `SkillTrapsSetOffThisChain` is never chosen, and each trap is added to it WHEN RECORDED, so each trap goes off at most
 	 * once in a chain. The list is taken once. A trap that cannot act, or whose slot is no longer converted, is not
-	 * chosen, as its own step does nothing then. Nor, for a player holding `TrapsNotSetOffWhileArmingStat` (Delayed
-	 * Fuse, 2026-11-25), is one not yet armed. `bEvenForADeadPlayer` for the player's death alone. How many recorded.
+	 * chosen, as its own step does nothing then. Nor is one waiting after a trigger (`WaitsAfterATrigger`, 2026-12-21),
+	 * nor, for a player holding `TrapsNotSetOffWhileArmingStat` (Delayed Fuse, 2026-11-25), one not yet armed.
+	 * `bEvenForADeadPlayer` for the player's death alone. How many recorded.
 	 */
 	static int32 SetOffSkillTrapsNear(AActor* Player, const FVector* Place, float RadiusCm, bool bNearestOnly,
 									  const AActor* Except, bool bEvenForADeadPlayer);
