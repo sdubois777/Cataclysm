@@ -30,6 +30,7 @@ import reapply_war_data_rows_workbook as rows  # noqa: E402
 
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 import without_the_aura_reservation  # noqa: E402
+import without_the_berserker_tree_edit  # noqa: E402
 import without_the_bulwark_tree_edit  # noqa: E402
 import without_the_every_point_pays_batch  # noqa: E402
 
@@ -174,6 +175,9 @@ def test_the_generated_csv_holds_the_rows():
             held = int(without_the_every_point_pays_batch.batch_still_writes(node, row))
         # AND ONE THE OWNER'S BULWARK TREE EDIT (2026-12-21) REPLACED.
         if without_the_bulwark_tree_edit.replaced(node, int(row.option or 0), row):
+            held = 0
+        # AND ONE THE OWNER'S BERSERKER TREE EDIT (the same day) REPLACED.
+        if without_the_berserker_tree_edit.replaced(node, int(row.option or 0), row):
             held = 0
         wanted = (node, row.stat, row.kind, float(row.value), row.tags or "", row.cond or "",
                   float(row.cond_value or 0), row.scale or "", float(row.step or 0), float(row.option or 0),

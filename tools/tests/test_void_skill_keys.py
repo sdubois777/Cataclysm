@@ -1,8 +1,8 @@
 """The five shape parameters of the first Void weapon skills, on the generator's side. 2026-12-21.
 
 The Void plan's step 1a, accepted by the coordinating session on 2026-12-21 under the owner's words that day on the ten
-drafted skills: "those skills look like they're gonna be a lot of fun". The rows come with step 1b, so no row states a
-key yet and the cells below are the ones that step writes.
+drafted skills: "those skills look like they're gonna be a lot of fun". The rows came with step 1b the same day. The cells
+below are typed by hand here and in the Unreal test file, and one test holds both copies equal to the rows.
 
 - `PullsToLandingPoint=1` on a Projectile: the row's Pull draws toward where the area lands (No Way Out).
 - `PullsAtDelayStart=1` beside it: the Pull is made as the `CastDelay` begins and not again at the landing (Fallen Moon).
@@ -16,7 +16,9 @@ EACH KEY IS SHOWN BOTH WAYS, accepted and refused. What each does in play is the
 
 from __future__ import annotations
 
+import csv
 import pathlib
+import re
 import sys
 
 import pytest
@@ -32,6 +34,7 @@ from cataclysm_sim import enemy_abilities  # noqa: E402
 
 WHERE = "Weapon Skills row (Void)"
 PARSER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmSkillShape.cpp"
+UNREAL_TESTS = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Tests" / "CataclysmVoidSkillCodeTests.cpp"
 
 NO_WAY_OUT = ("Range=14; Radius=10; Speed=0; Pierce=0; ForcedMovement=Pull, Knockdown; ForcedMovementDuration=2; "
               "PullsToLandingPoint=1")
@@ -41,6 +44,10 @@ WEIGHT = "Duration=8; EveryBlow=1; ForcedMovement=Pull; ForcedMovementDistance=2
 FAULT = "Radius=4; Angle=360; StrikesAgainAfter=1"
 GRAVITY_WELL = ("Range=14; Radius=5; Speed=0; GroundRadius=5; GroundDuration=6; GroundPercent=16.7; Effect=Cripple; "
                 "EffectMagnitude=40; GroundPullSpeed=1.2")
+
+#: Each cell by its skill's name.
+CELLS = {"No Way Out": NO_WAY_OUT, "Fallen Moon": FALLEN_MOON, "Weight": WEIGHT, "Fault": FAULT,
+         "Gravity Well": GRAVITY_WELL}
 
 #: The keys this change added, and the shapes allowed to state each. None for a rider, which every shape may state.
 NEW_KEYS = {
@@ -72,8 +79,19 @@ def refused(text: str, shape: str) -> str:
     (FAULT, "Strike", "StrikesAgainAfter", "1"),
     (GRAVITY_WELL, "Projectile", "GroundPullSpeed", "1.2"),
 ])
-def test_the_cells_the_rows_will_state_are_accepted(text, shape, key, value):
+def test_the_cells_the_rows_state_are_accepted(text, shape, key, value):
     assert parse(text, shape)[key] == value
+
+
+def test_the_cells_here_and_in_the_unreal_tests_are_the_rows_own():
+    """Three copies: the generated table, this file, and the Unreal tests, which build each skill from their own."""
+    with (REPO_ROOT / "game" / "Data" / "WeaponSkills.csv").open(encoding="utf-8", newline="") as handle:
+        table = {row["SkillName"]: row["ShapeParams"] for row in csv.DictReader(handle) if row["SkillName"] in CELLS}
+    assert table == CELLS
+    source = UNREAL_TESTS.read_text(encoding="utf-8")
+    for name, cell in CELLS.items():
+        [typed] = re.findall(rf"const TCHAR\* const {name.replace(' ', '')}Cell =(.*?)\);", source, re.DOTALL)
+        assert "".join(re.findall(r'"([^"]*)"', typed)) == cell, name
 
 
 @pytest.mark.parametrize(("text", "shape", "says"), [

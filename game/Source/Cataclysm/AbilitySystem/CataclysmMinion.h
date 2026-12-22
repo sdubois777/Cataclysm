@@ -1619,6 +1619,31 @@ public:
 	static const TCHAR* TrapTriggerRadiusStat;
 
 	/**
+	 * `trap_blast_grows_metres_per_second`: "Your Impaler's spike circle grows by 0.5 meters for each second it waits armed,
+	 * up to 5 meters" (Impaler's skill enchantment, WAR-SPR-H-2, accepted by the coordinating session 2026-12-21). Flat, in
+	 * metres a second, asked of the trap's player with THE TAGS OF THE SKILL IT CASTS as it goes off, so the row names
+	 * Impaler; rows from several items ADD. Above nought, the radius the trap's cast is given is the skill's own plus this
+	 * for every second the trap has stood armed, counted continuously, never past `TrapBlastGrowsToCm` and never below the
+	 * skill's own (`GrownBlastRadiusCm`). THE CIRCLE IT STRIKES, NOT THE ONE THAT SETS IT OFF: how near an enemy must come
+	 * is unchanged. Area of effect widens the grown circle, as it widens the skill's own. A trap that is armed again waits
+	 * again from nought. A TRAP LOADED FROM A SAVE counts from the load: a save keeps whether it was armed and not since
+	 * when. No gameplay attribute and no base.
+	 */
+	static const TCHAR* TrapBlastGrowsMetresPerSecondStat;
+
+	/** "Up to 5 meters", in centimetres, before area of effect. */
+	static constexpr float TrapBlastGrowsToCm = 500.0f;
+
+	/** What `TrapBlastGrowsMetresPerSecondStat` comes to for `Player`'s skill of `SkillTags`, in centimetres a second. */
+	static float TrapBlastGrowsCmPerSecondFor(const AActor* Player, const FGameplayTagContainer& SkillTags);
+
+	/** Seconds this skill trap has stood armed since it was last armed; nought while it is arming, and for no skill trap. */
+	float SecondsWaitedArmed() const;
+
+	/** `RadiusCm`, the radius of the skill of `SkillTags` this trap casts, grown by the seconds it has waited armed. */
+	float GrownBlastRadiusCm(float RadiusCm, const FGameplayTagContainer& SkillTags) const;
+
+	/**
 	 * THE SABOTEUR'S TRAP TIMING, ruled by the coordinating session on 2026-11-25 (the C1 plan): three figures of the
 	 * player's, asked with the trap's type tags by `SkillTrapArmingSecondsFor`. No gameplay attribute and no base.
 	 * - `TrapsArmInstantlyStat`, a flag: the trap arms at once (Hair Trigger at 5 points). It beats every other figure,
@@ -2475,7 +2500,8 @@ public:
 	/**
 	 * Walk at 1.25 times its summoner's walking speed now, or at `UncommandedWalkSpeedCmPerSecond` when there is no
 	 * summoner to read. Nothing for a minion that stays where it is put. Issue #2793, the owner's ruling of 2026-11-20:
-	 * "Your minions movespeed should be equal to 1.25 of your own. That way they actually keep up."
+	 * "Your minions movespeed should be equal to 1.25 of your own. That way they actually keep up." Beside a summoner that
+	 * is walking, its summoner's own speed (`UCataclysmCommand::HeldToTheCommandersPace`, issue #3023).
 	 *
 	 * NO HASTE OR SLOW OF ITS OWN IS APPLIED, because none ever was: until this a summoned minion walked at its type's
 	 * speed, written once at the summoning. A thrall's own do apply; see `ACataclysmEnemyCharacter::RefreshWalkSpeed`.

@@ -911,7 +911,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: count. 1154 SINCE ITS SLICE 2: Unbroken gains the share of each hit taken from Fervour beside its stun immunity,
 #: and Bloodied but Unbroken's one row is replaced by one. 1155 SINCE ITS SLICE 3: Last Resort's cap on its heal is a
 #: stat row beside the heal.
-AUTHORED_ROWS = 1155
+#: 1156 SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21, `tools/reapply_berserker_tree_edit_workbook.py`): Iron Will,
+#: Vital Strikes and Crimson Pact each go from one row to two, Unstoppable from three to one, and Weaving, Thick Skin,
+#: Cut and Run and Eternal Hunger keep their counts.
+AUTHORED_ROWS = 1156
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1828,7 +1831,7 @@ def test_no_node_grants_the_same_stat_twice(effects):
         # since #3480. An "At N points:" row still sits at its own `MinPoints`.
         #
         # AND THE SECOND CONDITION, since the War riders of 2026-11-25:
-        # Hair-Trigger's two crit chance rows are both under `in_frenzy`, the
+        # Quickened Edge's two crit chance rows are both under `in_frenzy`, the
         # second also above 75% Fervour, and they are two rows.
         #
         # AND THE REQUIRED TAGS, since the Saboteur's rows of 2026-11-25: Bag of
@@ -1951,7 +1954,7 @@ CONDITION_WORDS = {
     # predicate confusable with a neighbour's words. The neighbour reading this
     # pool as a share, `class_resource_above`, is used by passive rows since
     # slice D (Precision, Prepared, Vital Strikes, and Razor Mind and
-    # Hair-Trigger since the War riders), and the two are told apart by the
+    # Quickened Edge since the War riders), and the two are told apart by the
     # number: a share is written "75%", a count "50 Fervour" -- which is why
     # the second wording below carries the pool's name after the number.
     #
@@ -2213,10 +2216,16 @@ CONDITION_WORDS = {
     # AND THE WAR TREES' ENGINE SLICES E2 AND E3 (2026-11-27): Apex Predator's "an attack made at maximum Fervour",
     # Coup de Grace's "attacks made at maximum Fervour", Whirlwind's and Seismic Slam's "you attack at maximum Fervour".
     "attack_at_full_fervour": (("melee attacks made at maximum fervour", "attack made at maximum fervour",
-                                "attacks made at maximum fervour", "you attack at maximum fervour"), None),
-    "blow_was_critical": ("on critical melee strikes", None),
+                                "attacks made at maximum fervour", "you attack at maximum fervour",
+                                # VITAL STRIKES, the owner's Berserker tree edit of 2026-12-21.
+                                "your attack at maximum fervour"), None),
+    # AND CRIMSON PACT'S "Only your critical strikes leech life" (the same edit), which states both sides: leech on a
+    # critical strike, and none on any other blow.
+    "blow_was_critical": (("on critical melee strikes", "only your critical strikes"), None),
     # AND KILLING RHYTHM'S "Missing a critical strike" (the War trees' engine slice E2, 2026-11-27).
-    "blow_was_not_critical": (("does not crit", "missing a critical strike"), None),
+    "blow_was_not_critical": (("does not crit", "missing a critical strike", "only your critical strikes"), None),
+    # IRON WILL'S "While you are leeching life" (the same edit): a payment of life leech in the last second.
+    "leeching_life": ("while you are leeching life", None),
     "holding_shield": ("while a shield is equipped", None),
     "not_holding_shield": ("do not hold a shield", None),
     "target_carries_bleed": ("to bleeding enemies", None),
@@ -2462,7 +2471,7 @@ def test_a_condition_matches_the_words_of_the_node_it_is_on(effects, nodes):
     """
     # BOTH CONDITIONS OF A ROW, since the War riders of 2026-11-25 wrote the
     # first rows with a second: Death Blow's "Two-handed weapons only" beside
-    # "against enemies below 25% HP", Hair-Trigger's "above 75% Fervour" beside
+    # "against enemies below 25% HP", Quickened Edge's "above 75% Fervour" beside
     # "While in Frenzy". Each is held to the node's words as the first is.
     for row, condition, condition_value in (
             (row, (row.get(column) or "").strip(), row.get(value_column) or 0)
@@ -2655,15 +2664,13 @@ SCALE_WORDS = {
     "health_owed": (("for every", "owe"), "{value:g}%", None),
     # War of Attrition's "for every 5 seconds in continuous combat" (the War trees' data rows, 2026-11-27).
     "seconds_in_combat": (("for every", "seconds in continuous combat"), "{value:g} seconds", None),
-    # ENGINE SLICE E1'S SIX (2026-11-27): Thick Skin's "for every 4% of your maximum Fervour you currently hold",
-    # Executioner's "for every 1% of HP the target is missing", Iron Will's "for every 2% maximum HP bonus you have",
+    # ENGINE SLICE E1'S SCALES (2026-11-27), six until the owner's Berserker tree edit of 2026-12-21 took the last row
+    # from Thick Skin's and Iron Will's: Executioner's "for every 1% of HP the target is missing",
     # Dancing Blades' "each unique enemy you have hit in the last 3 seconds", Outnumbered's "each unique enemy that
     # has hit you in the last 10 seconds" and Open Wounds' "each bleeding enemy within 4 metres" (R10).
-    "class_resource_held_percent": (("for every", "of your maximum fervour you currently hold"), "{value:g}%", None),
     # AND DEATH STRIKE'S "+2% per point of the target's missing HP percentage" (engine slice E2, 2026-11-27).
     "target_health_missing": ([("for every", "the target is missing"), ("of the target's missing hp",)], "{value:g}%",
                               None),
-    "increased_max_health": (("for every", "maximum hp bonus"), "{value:g}%", None),
     "enemies_struck_recently": (("each unique enemy you have hit",), None, "each unique enemy"),
     "enemies_that_struck_you_recently": (("each unique enemy that has hit you",), None, "each unique enemy"),
     "bleeding_enemies_in_reach": (("each bleeding enemy within",), None, "each bleeding enemy"),
@@ -2680,10 +2687,9 @@ SCALE_WORDS = {
     # A STEP FORM IN PERCENT, because the sentence writes one -- "1% of life
     # leech" -- unlike the stack counts below, which name no step at all.
     #
-    # AND VITAL STRIKES' "reduced by your current life leech percentage" (the
-    # Berserker's First Oath, slice D, 2026-11-24): 1 for every 1% of leech, the
-    # step stated in words. See `STEP_OF_ONE_ON_ONE_NODE`.
-    "life_leech": ([("for every", "life leech"), ("your current life leech",)], "{value:g}%", None),
+    # VITAL STRIKES' "reduced by your current life leech percentage" read it too until the owner's Berserker tree edit
+    # of 2026-12-21 gave that option another rule.
+    "life_leech": (("for every", "life leech"), "{value:g}%", None),
 
     # THREE STACK COUNTS, EACH NAMING ITS OWN STACK. Issues #1002, #1003 and
     # #1004. The words include the stack's name wherever the node gives it one,
@@ -3000,11 +3006,15 @@ STEP_STATED_ON_ONE_NODE = {
     # Persistent Systems' "Gadgets that survive for 20 seconds gain a permanent +10% damage stack" (the War trees'
     # window 2, 2026-11-28): a step of 20 seconds capped at one step.
     ("Saboteur_basic_gadget_sus_002", "minion_seconds_active"): "survive for {value:g} seconds",
+    # THE OWNER'S BERSERKER TREE EDIT (2026-12-21): Vital Strikes' "increased by 1% for every 2 maximum Fervour you
+    # have" and Unstoppable's "one for every 25 maximum Fervour you have", where other nodes say "points of maximum
+    # Fervour".
+    ("Berserker_capstone_25", "max_class_resource"): "for every {value:g} maximum fervour",
+    ("Berserker_capstone_50", "max_class_resource"): "for every {value:g} maximum fervour",
 }
 
 
 STEP_OF_ONE_ON_ONE_NODE = {
-    ("Berserker_capstone_25", "life_leech"): "your current life leech percentage",
     # Heavy Urn's "for each Fervour you hold above 50" (the Soul Collector keystone rework, issue #2951): a step of 1
     # counted past an offset of 50.
     ("SoulCollector_keystone_a_kB", "class_resource_held"): "for each fervour you hold above",
@@ -3736,7 +3746,7 @@ VALUE_FORMS = {
     "riposte_stun_seconds_at_maximum": "for {value:g} second",
     "retaliation_pulse_drain_per_second": "drains {value:g} Fervour per second",
     "retaliation_pulse_radius_metres": "within {value:g} metres",
-    "health_percent_per_ten_fervour_spent": "heal equal to {value:g}% of your maximum HP",
+    "health_percent_per_ten_fervour_spent": "heals you for {value:g}% of your maximum HP",
     # THE SABOTEUR'S FLAT FIGURES OF THE WAR TREES' WINDOW 2 (2026-11-28), as their sentences write them: Rapid
     # Deployment's "by 1 per point" and "Once every 15 seconds"; Reinforced Housing's "costs 15 Fervour, reduced by 1
     # Fervour per point"; Calculated Chaos's "drains 5 Fervour per second"; and Concealed's "stunned for 1 second".
@@ -3940,11 +3950,20 @@ VALUE_IN_WORDS = {
     # arming delay", one second, and its "cannot be accidentally triggered ...
     # during the arming period", a flag.
     ("Saboteur_basic_trunk_001", "traps_arm_instantly"): ("traps arm instantly", 1.0),
-    # UNSTOPPABLE, the Berserker's Second Oath, 2026-11-25: "you cannot be slowed, rooted, or knocked back", two flags.
-    ("Berserker_capstone_50", "movement_speed_reduction_suppressed"): ("cannot be slowed", 1.0),
-    ("Berserker_capstone_50", "knockback_suppressed"): ("knocked back", 1.0),
-    # AND ITS "rooted", a third flag, with the second slice, V2a: a pin counted as the root, as ruled on 2026-11-25.
-    ("Berserker_capstone_50", "pin_suppressed"): ("rooted", 1.0),
+    # THE OWNER'S BERSERKER TREE EDIT (2026-12-21). VITAL STRIKES' "is always a critical strike", a flag.
+    ("Berserker_capstone_25", "every_blow_is_critical"): ("is always a critical strike", 1.0),
+    # UNSTOPPABLE'S "one for every 25 maximum Fervour you have": one attack for each step of its scale.
+    ("Berserker_capstone_50", "attacks_counted_at_full_fervour"): ("one for every", 1.0),
+    # IRON WILL'S "you cannot be stunned", a flag.
+    ("Berserker_leech_002", "immune_to_stun"): ("you cannot be stunned", 1.0),
+    # CRIMSON PACT: leech removed from every blow that is not critical, and "twice as much" on one that is, a More of 100.
+    ("Berserker_capstone_100", "life_leech", "blow_was_not_critical"): ("only your critical strikes leech life", 1.0),
+    ("Berserker_capstone_100", "life_leech", "blow_was_critical"): ("they leech twice as much", 100.0),
+    # ETERNAL HUNGER: leech "doubled", a More of 100; "applied instantly", the rate Crimson Tide's 5-point part gives;
+    # and "You cannot recover life in any other way", a flag.
+    ("Berserker_capstone_200", "life_leech"): ("your life leech is doubled", 100.0),
+    ("Berserker_capstone_200", "leech_payout_rate"): ("applied instantly", 1100.0),
+    ("Berserker_capstone_200", "health_recovered_only_from_leech"): ("you cannot recover life in any other way", 1.0),
     # RAGNAROK'S "Your maximum Fervour is doubled", a More of 100 under "Two-handed weapons only" (V2a, 2026-11-25).
     ("Berserker_capstone_200", "class_resource"): ("maximum fervour is doubled", 100.0),
     # OPPORTUNIST, the Berserker's First Oath (V2a, 2026-11-25): "Entering Frenzy immediately resets the cooldown of
@@ -4509,6 +4528,10 @@ VALUE_IS_A_DIFFERENCE_FROM_A_ROW = {
 ACTION_VALUE_FORMS = {
     # THE WAR TREES' ENGINE SLICES E2, E3 AND THE RIDERS (2026-11-27), as their sentences write them.
     "enemy_damage_taken": ("+{value:g}% increased damage",),
+    # THICK SKIN'S "adds 1% of your Maximum HP to a barrier" AND CUT AND RUN'S "the nearest other enemy you can see
+    # within 6 metres of it", the owner's Berserker tree edit of 2026-12-21.
+    "critical_strike_barrier": ("adds {value:g}% of your Maximum HP to a barrier",),
+    "move_to_nearest_of_the_slain": ("nearest other enemy you can see within {value:g} metres",),
     "enemy_damage_reduction_removed": ("damage reduction by {value:g}%",),
     # AND SHATTER'S "reduce enemy armor by 5% per point" (`enemy_armor_removed`, placed on a critical strike).
     "enemy_armor_removed": ("armor by {value:g}%",),
@@ -4643,7 +4666,7 @@ ACTION_VALUE_IN_WORDS = {
     ("Berserker_crit_005", "own_stacks_removed"): ("resets the streak", 100.0),
     ("Bulwark_basic_ic_t2_002", "own_stacks_removed"): ("resets if you take an unblocked hit", 100.0),
     ("Berserker_dw_ks_001", "knock_back_target"): ("are knocked back", 3.0),
-    ("Berserker_twoh_008", "smite_nearby"): ("30% of your attack damage per point", 30.0),
+    ("Berserker_twoh_008", "smite_nearby"): ("30% of your attack damage", 30.0),
     ("Berserker_dw_015", "class_resource"): ("refunds 10% of your maximum fervour", 10.0),
     ("Berserker_twoh_014", "burst_slain_for_share_of_maximum_health"): ("20% of their max hp", 20.0),
     ("Berserker_dw_ks_002", "strike_nearest_near"): ("at full damage", 100.0),
@@ -5096,6 +5119,8 @@ MULTIPLIED_BY_THE_ENGINE = frozenset({("Necromancer_capstone_200", 1),
 MORE_STATED_IN_A_WORD = {
     # BLOODIED (the War trees' engine slice E3, 2026-11-27): "your Fervour generation is tripled" is 200% more.
     ("Berserker_trunk_012", 0): "is tripled",
+    # CRIMSON PACT, the owner's Berserker tree edit of 2026-12-21: "they leech twice as much" is 100% more.
+    ("Berserker_capstone_100", 3): "twice as much",
     # DEATH SENTENCE, the Death trees' slice C1 (2026-11-25): "Bosses take double
     # damage from you below 15%" is 100% more.
     ("Shadow_capstone_200", 2): "double damage",
@@ -5150,7 +5175,7 @@ def test_the_bucket_matches_the_nodes_own_wording(effects, nodes):
                          or row["Stat"] in FLAT_STATS_THAT_MULTIPLY}
 
     # A NODE THAT DOUBLES ITS OWN FLAT BONUS UNDER A FURTHER CONDITION, written
-    # as a second equal row under both conditions: Hair-Trigger's "This bonus is
+    # as a second equal row under both conditions: Quickened Edge's "This bonus is
     # doubled while above 75% Fervour" (the War riders, 2026-11-25). Doubling a
     # flat 2 a point adds 2 a point; a More would double every crit chance the
     # character has. Excused only while the node really holds two equal flat
@@ -5651,10 +5676,10 @@ STATED_ONCE_BESIDE_A_PER_POINT_ROW = {
 #: Fervour per second while active" are each one rate, whatever the points; the
 #: bonus beside each is the per-point figure.
 #: A node written as one row for each point count, because a value per point grows something no column multiplies by
-#: the points: Open Wound (the War trees' engine slice E2, 2026-11-27), "2 seconds per point" of a placed stack's
+#: the points: Gash (the War trees' engine slice E2, 2026-11-27), "2 seconds per point" of a placed stack's
 #: duration, so each point count is its own row from that count (Min Points) to the next (Max Points). Its sentence
 #: names no threshold, and none is meant.
-ONE_ROW_FOR_EACH_POINT_COUNT = {"Berserker_dw_006": "Open Wound's wound lasts 2 seconds per point"}
+ONE_ROW_FOR_EACH_POINT_COUNT = {"Berserker_dw_006": "Gash's wound lasts 2 seconds per point"}
 
 FIXED_FROM_THE_FIRST_POINT = frozenset({
     # LINGERING ROT'S "rotting ground for 4 seconds" (the "every point pays" batch, 2026-12-20): one figure from the
@@ -5707,6 +5732,9 @@ FIXED_FROM_THE_FIRST_POINT = frozenset({
     # half (its radius). Overkill's "+5% damage" a stack says no "per point", so it is 5 whatever the points. Action rows
     # have no stat, so they are named with an empty one.
     ("Berserker_dw_016", ""),
+    # AND WEAVING'S "While in Frenzy, each stack you gain costs 3 Fervour", 3 whatever the points since the owner's
+    # Berserker tree edit of 2026-12-21; until then it was paid per point, 24 at its 8 points.
+    ("Berserker_dw_003", ""),
     ("Saboteur_basic_trunk_002", "fervour_overflow_attack_speed_seconds"),
     ("Saboteur_basic_trunk_002", "attack_damage"),
     ("Saboteur_basic_trunk_002", "spell_damage"),

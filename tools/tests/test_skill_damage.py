@@ -34,6 +34,15 @@ def rows() -> list[sd.Row]:
 
 
 @pytest.fixture(scope="module")
+def ruled_rows(rows) -> list[sd.Row]:
+    """`rows` without the Heavy skills written since 2026-12-16: `PINNED_SCALE` and `COST_SCALE` record what the 38 of
+    that day gave, and a skill added later is priced by them and moves neither."""
+    from before_heavy_no_cooldown import written_then
+
+    return [row for row in rows if written_then(row.slot, row.name)]
+
+
+@pytest.fixture(scope="module")
 def heavy(rows) -> dict[str, sd.Figure]:
     return sd.figures(rows, "Heavy")
 
@@ -89,7 +98,7 @@ def test_the_written_check_reports_a_row_one_off_its_figure(heavy, csv_by_name):
 def test_the_batch_is_every_heavy_strike_and_projectile(heavy, rows):
     expected = {row.name for row in rows if row.slot == "Heavy" and row.shape in ("Strike", "Projectile")}
     assert set(heavy) == expected
-    assert len(heavy) == 38
+    assert len(heavy) == 40
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -142,14 +151,14 @@ def test_rows_that_do_the_same_thing_may_share_a_figure_and_the_check_reports_ro
         f"{figures['Quench'].damage}: Quench, Hollow Cut, Quench's Twin"]
 
 
-def test_the_slots_middle_skill_keeps_the_slots_figure(rows):
+def test_the_slots_middle_skill_keeps_the_slots_figure(ruled_rows):
     """Ruled Q1: one scale per slot, set so the method moves damage between skills and does not cut the slot.
 
     ASKED OF THE HEAVY'S ROWS WITHOUT THEIR USE TIMES since 2026-12-16. Its scale is pinned at what this solve gives
     (`PINNED_SCALE`, ruling B that day), and each figure is then multiplied by its use time over its former cooldown,
     which moves the median with the use times; this proves the pin is the scale Q1 solves for."""
     slot = float(sd.slot_rows()["Heavy"]["DamagePercent"])
-    untimed = [dataclasses.replace(row, use_time=None) for row in rows]
+    untimed = [dataclasses.replace(row, use_time=None) for row in ruled_rows]
     heavy = sd.figures(untimed, "Heavy")
     assert abs(statistics.median(f.damage for f in heavy.values()) - slot) <= 1.0
     assert abs(statistics.median(f.raw for f in heavy.values()) - slot) < 1e-6
@@ -267,7 +276,7 @@ def test_the_median_spread_is_the_slots(rows):
     assert statistics.median(spreads) == pytest.approx(sd.S_MID["Heavy"])
 
 
-def test_the_cost_scale_holds_the_slots_average_cost_where_3081_put_it(rows):
+def test_the_cost_scale_holds_the_slots_average_cost_where_3081_put_it(ruled_rows):
     """Ruled Q3. #3081 priced each Heavy damage row from V, the row's damage x hits x area with all of its ground; the
     scale is that V's mean over the mean budget, across the rows that are not traps. #3081 read each row's damage
     from the figures before this ruling: the slot's 250%, or the four the rows stated (`STATED_BEFORE`).
@@ -281,7 +290,7 @@ def test_the_cost_scale_holds_the_slots_average_cost_where_3081_put_it(rows):
     import reapply_skill_damage_workbook as script
 
     slot_damage = sc.slot_damage_percents()
-    priced = [r for r in rows if sd.in_batch(r.slot, r.shape) and r.name not in HEAVY_TRAPS]
+    priced = [r for r in ruled_rows if sd.in_batch(r.slot, r.shape) and r.name not in HEAVY_TRAPS]
     assert len(priced) == 36
     priced_by_3081 = {molten.SKILL: sc.shape_params(molten.PARAMS_BEFORE)}
     before = [sc.value_of(r.slot, r.shape, script.STATED_BEFORE.get(r.name), priced_by_3081.get(r.name, r.params),

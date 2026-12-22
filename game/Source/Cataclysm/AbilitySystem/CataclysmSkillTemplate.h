@@ -87,7 +87,7 @@ public:
 	/**
 	 * The level a skill NOT GRANTED is priced at, for a screen showing what it would cost: its holder's level of its row,
 	 * 1 for one never used. 0, the default, for every granted skill, whose level is its holder's. Read first by
-	 * `UCataclysmSkillLevels::CostFactorOf`. Issue #2804: the skill-assignment tooltip prices a skill through a transient
+	 * `UCataclysmSkillLevels::LevelPricedAt`. Issue #2804: the skill-assignment tooltip prices a skill through a transient
 	 * template stamped from its row, which no player holds.
 	 */
 	int32 PreviewSkillLevel = 0;
@@ -1031,6 +1031,14 @@ public:
 	int32 AilmentsCashedIn = 0;
 
 	/**
+	 * What the ailments this skill's last swing cashed in took from every enemy together, health and energy shield. Written
+	 * by `CashInOwnAilmentsAround`; read for a row of `UCataclysmStrikeSkill::CashInDealtToStruckPercentStat` (Quietus's
+	 * skill enchantment, DTH-FST-U-1, 2026-12-21) and by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float DamageCashedIn = 0.0f;
+
+	/**
 	 * Every Poison, Bleed and Necrosis this skill's caster laid on an enemy within the row's `CashInRadius` of `Centre`
 	 * deals all the damage it had left, at once, and ends; answers how many, and records it in `AilmentsCashedIn`.
 	 * Issue #2885, the Death draft's N15, slice DS4: the Fist's Quietus. THE PRECEDENT'S OWN CALL, the enchantment row
@@ -1203,6 +1211,18 @@ public:
 	 */
 	UPROPERTY()
 	TArray<TWeakObjectPtr<const AActor>> EvadedLastBlow;
+
+	/**
+	 * Whether this skill put the fire on `Target` out for the blow it is about to land on it, and forget that fire, so one
+	 * fire answers for one blow. `ConsumeBurnFrom` records each fire it takes and forgets those of the blows before. FOR
+	 * ASHEN EDGE'S SKILL ENCHANTMENT (DEM-SW-P-1, 2026-12-21), "every third hit you land on a burning enemy": Quench,
+	 * Flashpoint, Touch Off and Extinction take the fire off before their blow lands, and the enemy burned when the skill
+	 * struck it, so that blow is a hit on a burning enemy as any other skill's would be.
+	 */
+	bool SpendAFireTakenFrom(const AActor* Target) const;
+
+	/** See `SpendAFireTakenFrom`. Weak. Mutable, because a blow carries its skill as a pointer to const. */
+	mutable TArray<TWeakObjectPtr<const AActor>> FiresTakenForTheBlow;
 
 	/**
 	 * Whether a blow of this swing landed from behind: sent, not evaded, carrying damage (where `NoteBlowLanded` is
@@ -2355,6 +2375,13 @@ protected:
 	 * holds and a `Launch` are unaffected.
 	 */
 	virtual bool StaysWhereARowPutIt(const AActor* Target) const { return false; }
+
+	/**
+	 * Whether a row has this use lay no `Pin` on `Target`. Nobody but a strike that tears its weapon out of an enemy already
+	 * pinned (Impale's skill enchantment, DEM-SPR-H-4, 2026-12-21, `UCataclysmStrikeSkill::LeavesThePinOff`). Read by
+	 * `ApplyForcedMovementTo`; every other movement and hold is unaffected.
+	 */
+	virtual bool LeavesThePinOff(const AActor* Target) const { return false; }
 
 	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.

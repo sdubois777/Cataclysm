@@ -25,6 +25,9 @@ Roughness is a constant ROUGHNESS and Metallic is 0: dull, unpolished stone. A j
 
 **USED WITH SKELETAL MESHES.** His body is a skeletal mesh. Static meshes (his helm, his placeholder body) need no
 flag.
+
+THE BRUTE'S ROCK WEARS IT TOO, in the hand, in the air and in the hole it came out of, painted `RockColourHex` in
+`CataclysmBruteCharacter.cpp`, since the pack's own rock material does not compile for a packaged game (issue #2975).
 """
 
 from __future__ import annotations

@@ -129,13 +129,15 @@ bool FCataclysmSaveRecordsAreWrittenForTheRightReasons::RunTest(const FString&)
 		// SINCE 2026-11-19, issue #2763: a change the player makes to the build -- passive points, attribute points,
 		// skill choices.
 		// SINCE 2026-11-19, the forge: a craft holds the raised item and the stones spent.
+		// SINCE 2026-12-21, a respec of the build paid in days: the points it gave back.
 		const bool bCharacter = Trigger == ECataclysmSaveTrigger::InventoryChanged
 			|| Trigger == ECataclysmSaveTrigger::CharacterDied || Trigger == ECataclysmSaveTrigger::CharacterCreated
 			|| Trigger == ECataclysmSaveTrigger::RunWon || Trigger == ECataclysmSaveTrigger::LeavingTheLevel
 			|| Trigger == ECataclysmSaveTrigger::CityUpgradeBought
 			|| Trigger == ECataclysmSaveTrigger::OwnEmpireTreeChanged
 			|| Trigger == ECataclysmSaveTrigger::CharacterBuildChanged
-			|| Trigger == ECataclysmSaveTrigger::ForgeCrafted;
+			|| Trigger == ECataclysmSaveTrigger::ForgeCrafted
+			|| Trigger == ECataclysmSaveTrigger::BuildRespecced;
 		TestEqual(FString::Printf(TEXT("'%s' writes the character record"),
 					FTriggers::NameOf(Trigger)),
 			FTriggers::WritesTheCharacterRecord(Trigger), bCharacter);

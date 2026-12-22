@@ -25,6 +25,7 @@
 #include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmRiftDuelistCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
@@ -143,6 +144,9 @@ namespace CataclysmEnemyTagTest
 		// THE WRAITH'S SOUL GRAB, 2026-12-20: a ring at its own feet, melee, and Keyword.CC for its pull.
 		{ TEXT("the Wraith's Soul Grab"),
 		  ACataclysmWraithCharacter::SoulGrabTags },
+		// THE RIFT DUELIST'S TWIN CUT, 2026-12-21: two cuts of a circle round where its target stood, melee.
+		{ TEXT("the Rift Duelist's Twin Cut"),
+		  ACataclysmRiftDuelistCharacter::TwinCutTags },
 	};
 
 	/**
@@ -199,6 +203,9 @@ namespace CataclysmEnemyTagTest
 		// AND THE WRAITH'S SOUL GRAB, a ring at its own feet as the stomp is: melee (2026-12-20).
 		{ TEXT("the Wraith's Soul Grab"),
 		  ACataclysmWraithCharacter::SoulGrabTags, true },
+		// AND THE RIFT DUELIST'S TWIN CUT, which its two swords deal: melee (2026-12-21).
+		{ TEXT("the Rift Duelist's Twin Cut"),
+		  ACataclysmRiftDuelistCharacter::TwinCutTags, true },
 	};
 
 	/** How many names a cell lists, counted without asking the tag manager. */
@@ -666,6 +673,9 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		// THE WRAITH'S SOUL GRAB, 2026-12-20: a ring at its own feet, neither ranged nor a spell.
 		{ TEXT("the Wraith's Soul Grab"),
 		  ACataclysmWraithCharacter::SoulGrabTags, false, false },
+		// THE RIFT DUELIST'S TWIN CUT, 2026-12-21: two swords, neither ranged nor a spell.
+		{ TEXT("the Rift Duelist's Twin Cut"),
+		  ACataclysmRiftDuelistCharacter::TwinCutTags, false, false },
 	};
 
 	// EVERY LIST IN THE GAME HAS AN ANSWER HERE, or one added to the list at the

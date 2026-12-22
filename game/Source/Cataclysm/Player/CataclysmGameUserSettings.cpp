@@ -47,6 +47,23 @@ void UCataclysmGameUserSettings::ApplyInterfaceSize() const
 	UCataclysmHudScale::SetPlayerScale(static_cast<float>(InterfaceSizePercent) / 100.0f);
 }
 
+int32 UCataclysmGameUserSettings::GetVolumePercent(const ECataclysmVolume Volume) const
+{
+	const int32 Percent = Volume == ECataclysmVolume::Master ? MasterVolumePercent
+		: Volume == ECataclysmVolume::Combat				 ? CombatVolumePercent
+															 : VoicesVolumePercent;
+	return FMath::Clamp(Percent, 0, 100);
+}
+
+int32 UCataclysmGameUserSettings::StepVolume(const ECataclysmVolume Volume, const int32 Direction)
+{
+	int32& Percent = Volume == ECataclysmVolume::Master ? MasterVolumePercent
+		: Volume == ECataclysmVolume::Combat			? CombatVolumePercent
+														: VoicesVolumePercent;
+	Percent = FMath::Clamp(GetVolumePercent(Volume) + 10 * FMath::Sign(Direction), 0, 100);
+	return Percent;
+}
+
 void UCataclysmGameUserSettings::SaveInterfaceSize()
 {
 	if (SaveHookForTests)
@@ -61,4 +78,7 @@ void UCataclysmGameUserSettings::SetToDefaults()
 {
 	Super::SetToDefaults();
 	InterfaceSizePercent = DefaultInterfaceSizePercent;
+	MasterVolumePercent = 100;
+	CombatVolumePercent = 100;
+	VoicesVolumePercent = 100;
 }

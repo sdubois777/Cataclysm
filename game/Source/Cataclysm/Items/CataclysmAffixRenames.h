@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 
+class UDataTable;
 class UObject;
 class UStruct;
 
@@ -20,6 +21,8 @@ class UStruct;
  * ONE STEP, NEVER A CHAIN. Every old name maps straight to a current row of `game/Data/Affixes.csv`. A Python check
  * that parses `Aliases()` and refuses a target that is not a current row, a target that is also an old name, and an old
  * name that is still a row lands with the workbook rename, because the new row does not exist before it.
+ *
+ * AND THE SAME WALK LIFTS A STORED HYBRID TO TIER 3, the lowest tier it has (`LiftHybridsIn`, issue #2915).
  */
 class CATACLYSM_API FCataclysmAffixRenames
 {
@@ -43,6 +46,22 @@ public:
 
 	/** The same walk over one struct's memory. `UCataclysmLootFilterStore::FromJson` calls it on the loot filter file. */
 	static int32 RenameInStruct(const UStruct* Struct, void* Memory);
+
+	/**
+	 * Lift every hybrid affix this object stores below tier 3 to tier 3, and every hybrid learned below tier 3 to tier 3.
+	 * A hybrid has no tier 1 or 2 (`UCataclysmItemValues::LowestTierOf`), but the forge added them at tier 1 from
+	 * 2026-12-16, and kept a lower tier when a shift drew one, until issue #2915; dismantling such a piece taught that tier.
+	 *
+	 * NO FIGURE ON A CHARACTER CHANGES: its value was read at tier 3 all along (`HybridHalfValue`), by the ruling of
+	 * 2026-11-25 that a hybrid saved at tier 1 or 2 "is read as tier 3 with no save step". What changes is the tier the
+	 * screens and the merchant read, and that one raise takes it to tier 4 where the first two changed nothing. NO SAVE
+	 * STEP HERE EITHER: the version is the same, and the file is left as it is until the game next writes it.
+	 *
+	 * Called by `FCataclysmSaveStorage::FromJson` after `RenameIn`, since a row is found by its current name.
+	 *
+	 * @return how many tiers were lifted; 0 without an affix table.
+	 */
+	static int32 LiftHybridsIn(UObject* Object, const UDataTable* AffixTable);
 
 	/**
 	 * THE LISTS OF AFFIX ROW NAMES THE WALK RENAMES, by field name: today `Affixes`, a loot filter rule's affixes.

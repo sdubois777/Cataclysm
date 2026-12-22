@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmBruteCharacter.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDebrisBurst.h"
 #include "AbilitySystem/CataclysmMeshWidth.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -20,9 +21,11 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "UObject/ConstructorHelpers.h"
 #include "UObject/SoftObjectPath.h"
 
 const TCHAR* ACataclysmBruteCharacter::BodyMeshPath =
@@ -31,8 +34,8 @@ const TCHAR* ACataclysmBruteCharacter::BodyMeshPath =
 const TCHAR* ACataclysmBruteCharacter::AnimationBlueprintPath =
 	TEXT("/Game/Enemies/Demonic/Brute/ABP_Brute.ABP_Brute_C");
 
-// The rock, out of the pack's own folder. Its material M_Rock_To_Throw comes
-// with it without being named here: a static mesh carries its material slots.
+// The rock, out of the pack's own folder. It is drawn in RockMaterialPath below
+// and not in the material its mesh carries. Issue #2975.
 const TCHAR* ACataclysmBruteCharacter::RockMeshPath =
 	TEXT("/Game/ParagonRampage/Characters/Heroes/Rampage/Meshes/Rocks/"
 		 "SM_Rock_To_Hold.SM_Rock_To_Hold");
@@ -42,6 +45,10 @@ const TCHAR* ACataclysmBruteCharacter::RockMeshPath =
 const TCHAR* ACataclysmBruteCharacter::RockCraterMeshPath =
 	TEXT("/Game/ParagonRampage/FX/Meshes/Debris/"
 		 "SM_Rampage_Rock_Rip_Crater.SM_Rampage_Rock_Rip_Crater");
+
+// The project's own stone, built by tools/generate_stone_material.py.
+const TCHAR* ACataclysmBruteCharacter::RockMaterialPath = TEXT("/Game/Effects/M_WarlordStone.M_WarlordStone");
+const TCHAR* ACataclysmBruteCharacter::RockColourHex = TEXT("6B6159");
 
 const FName ACataclysmBruteCharacter::AttackSlotName = TEXT("DefaultSlot");
 
@@ -283,6 +290,13 @@ ACataclysmBruteCharacter::ACataclysmBruteCharacter()
 	CarriedRock->SetupAttachment(GetMesh(), RockHoldBoneName);
 	CarriedRock->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CarriedRock->SetHiddenInGame(true);
+
+	// THE STONE IT IS DRAWN IN, loaded with the class so no throw waits for it. Issue #2975.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Stone(RockMaterialPath);
+	if (Stone.Succeeded())
+	{
+		RockStone = Stone.Object;
+	}
 }
 
 void ACataclysmBruteCharacter::BeginPlay()
@@ -371,7 +385,8 @@ void ACataclysmBruteCharacter::ApplyChaseSpeed()
 	//
 	// AND WITHOUT THE VENGEFUL WRAITHS RULE'S 1.2 WHILE SOMETHING COMMANDS IT, as `RefreshWalkSpeed` does: a Brute is one
 	// of the kinds a wraith rises as. Issue #2793; see `WalkSpeedMultiplier`.
-	Movement->MaxWalkSpeed = Designed * WalkSpeedMultiplierWithSlows();
+	Movement->MaxWalkSpeed =
+		UCataclysmCommand::HeldToTheCommandersPace(this, Designed * WalkSpeedMultiplierWithSlows());
 }
 
 void ACataclysmBruteCharacter::RefreshWalkSpeed()
@@ -618,10 +633,8 @@ float ACataclysmBruteCharacter::MontageRateFor(float ImpactSeconds,
 	// down to fill the gap was tried first and reported from a play session as
 	// slow motion.
 	//
-	// COMPRESSION IS STILL NEEDED IN THE OTHER DIRECTION, and the rock throw
-	// needs a great deal of it: the rock does not leave its hand until 1.672
-	// seconds and its telegraph allows 1.000, so it plays at 1.67 and looks
-	// hurried. Issue #416 asks whether its telegraph should be longer.
+	// COMPRESSION IS FOR A MONTAGE LONGER THAN ITS TELEGRAPH. The rock throw had
+	// one until issue #416 made its telegraph as long as its animation.
 	//
 	// **THE ARITHMETIC MOVED TO THE BASE ON 2026-08-21** so the Gatekeeper and
 	// the Succubus could use the same rule rather than a second copy of it.
@@ -749,11 +762,11 @@ float ACataclysmBruteCharacter::RipReachesGroundAtSeconds() const
 float ACataclysmBruteCharacter::RipReachesGroundAtSeconds(float DelaySeconds,
 														 float Rate)
 {
-	// DIVIDED BY THE RATE, because the rip is compressed. The rock throw is
-	// compressed hard -- 1.67 at the time of writing, which is what issue #416
-	// is about -- so measuring 0.2644 s of authored clip and then waiting 0.2644
-	// s of wall clock would be most of a fifth of a second late, and the hole
-	// would appear after the creature had already lifted the rock out of it.
+	// DIVIDED BY THE RATE, for a montage played faster than it was made. The rock
+	// throw played at 1.67 until issue #416, and waiting 0.2644 s of wall clock
+	// for 0.2644 s of authored clip then put the hole in the ground a tenth of a
+	// second late. It plays at 1.00 now; the division costs nothing and holds
+	// whatever the rate becomes.
 	return DelaySeconds
 		+ RipReachesGroundSeconds / FMath::Max(Rate, UE_SMALL_NUMBER);
 }
@@ -1038,13 +1051,18 @@ void ACataclysmBruteCharacter::UseEnemyAbility(int32 Index, AActor* Target,
 		// fastest as it lands -- so the projectile is told how long it has and
 		// works the rest out. The zero here is not a beam: a projectile is a
 		// beam when it is given NEITHER a speed nor a flight time.
-		ACataclysmProjectile::Fire(
+		ACataclysmProjectile* Rock = ACataclysmProjectile::Fire(
 			this, RockLaunchLocation(), AimedAt,
 			RockThrowRadiusCm, /*InSpeed=*/0.0f,
 			/*InPierce=*/0, /*bInReturns=*/false, RockThrowDamagePercent,
 			UCataclysmSkillShapes::TagsFromCell(RockThrowTags),
 			/*bInBurns=*/false, RockMesh,
 			RockThrowFlightSecondsFor(AimedAt));
+		if (Rock)
+		{
+			// IN THE SAME STONE AS THE ONE IT HELD, not in the mesh's own material. Issue #2975.
+			Rock->SetBodyMaterial(RockMaterial);
+		}
 		return;
 	}
 }
@@ -1118,17 +1136,16 @@ float ACataclysmBruteCharacter::PlayOneShot(UAnimSequence* Animation,
 	// its arms up for the last half second of a telegraph is the intended
 	// reading, and it is also the clearest warning the player gets.
 	//
-	// COMPRESSION IS STILL NEEDED IN THE OTHER DIRECTION. The rock throw
-	// wind-up clip is longer than its 1.0 second telegraph, so at authored
-	// speed it is cut off before the rock comes free -- which is the other half
-	// of what that play session reported.
+	// COMPRESSION IS FOR THE OTHER DIRECTION: a clip longer than its window is
+	// cut off before its blow at authored speed, which is the other half of what
+	// that play session reported of the rock throw.
 	const float Rate = FMath::Clamp(FMath::Max(1.0f, Length / Hold),
 									MinimumPlayRate, MaximumPlayRate);
 
 	// HOW LONG IT REALLY TAKES, WHICH IS NOT ITS LENGTH ONCE IT IS COMPRESSED.
-	// The rock throw's wind-up clip is 1.13 seconds played at a rate of 1.13,
-	// so it occupies exactly 1.00 second of wall clock. A caller that scheduled
-	// anything from the clip's own length would be 0.13 seconds late.
+	// A 1.13 second clip held to one second plays at 1.13 and occupies 1.00
+	// second of wall clock. A caller that scheduled anything from the clip's own
+	// length would be 0.13 seconds late.
 	const float PlaysFor = Length / Rate;
 
 	PlayInAttackSlot(Animation, Rate, BlendOutTriggerTime);
@@ -1234,12 +1251,60 @@ bool ACataclysmBruteCharacter::IsChasing() const
 	return Brain && Brain->LastAction == ECataclysmBrainAction::Chasing;
 }
 
+void ACataclysmBruteCharacter::DressTheCarriedRock()
+{
+	if (!CarriedRock)
+	{
+		return;
+	}
+
+	// THE SAME MESH THE THROW FLIES, AND NOW THE SAME SIZE. One asset was never
+	// enough on its own: until issue #453 nothing scaled this component, so it
+	// drew at whatever the artist authored while the thrown rock was scaled to
+	// the width the projectile acts at. Measured 2026-08-09 with
+	// tools/measure_rock_sizes.py, SM_Rock_To_Hold is authored 206.6 cm across
+	// against a Brute whose whole capsule is 96, so the creature held a rock
+	// twice its own width and then threw one 80 cm across.
+	//
+	// SCALED TO WHAT THE THROWN ONE WILL BE. ACataclysmProjectile::Fire gives a
+	// projectile that does not pierce its DefaultBodyRadiusCm, and the rock does
+	// not pierce, so that is the width it will fly at. Sharing the arithmetic
+	// through CataclysmMeshWidth is what stops the two drifting again.
+	CarriedRock->SetStaticMesh(RockMesh);
+
+	const float Scale = CataclysmMeshWidth::ScaleFor(
+		RockMesh, ACataclysmProjectile::DefaultBodyRadiusCm);
+	if (Scale > 0.0f)
+	{
+		CarriedRock->SetRelativeScale3D(FVector(Scale, Scale, Scale));
+	}
+
+	// EVERY SLOT IN THE PROJECT'S STONE. The mesh's own material does not compile
+	// for a packaged game. Issue #2975.
+	for (int32 Slot = 0; RockMaterial && Slot < CarriedRock->GetNumMaterials(); ++Slot)
+	{
+		CarriedRock->SetMaterial(Slot, RockMaterial);
+	}
+}
+
 bool ACataclysmBruteCharacter::ResolveBody(bool bIncludeAnimation)
 {
 	USkeletalMeshComponent* MeshComponent = GetMesh();
 	if (!MeshComponent)
 	{
 		return false;
+	}
+
+	// THE ROCK'S STONE FIRST, since it is the project's own and there without the
+	// pack. Issue #2975. NOT OWNED BY THIS CREATURE: a rock in the air and the
+	// hole on the floor are still drawn in it after the creature is gone.
+	if (RockStone && !RockMaterial)
+	{
+		if (UMaterialInstanceDynamic* Painted = UMaterialInstanceDynamic::Create(RockStone, GetTransientPackage()))
+		{
+			Painted->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(RockColourHex)));
+			RockMaterial = Painted;
+		}
 	}
 
 	USkeletalMesh* Body = Cast<USkeletalMesh>(
@@ -1268,39 +1333,12 @@ bool ACataclysmBruteCharacter::ResolveBody(bool bIncludeAnimation)
 	// clone and continuous integration both have; the projectile then keeps its
 	// engine sphere and the throw still works. Issue #404.
 	RockMesh = Cast<UStaticMesh>(FSoftObjectPath(RockMeshPath).TryLoad());
-
-	// THE SAME MESH THE THROW FLIES, AND NOW THE SAME SIZE. One asset was never
-	// enough on its own: until issue #453 nothing scaled this component, so it
-	// drew at whatever the artist authored while the thrown rock was scaled to
-	// the width the projectile acts at. Measured 2026-08-09 with
-	// tools/measure_rock_sizes.py, SM_Rock_To_Hold is authored 206.6 cm across
-	// against a Brute whose whole capsule is 96, so the creature held a rock
-	// twice its own width and then threw one 80 cm across.
-	//
-	// SCALED TO WHAT THE THROWN ONE WILL BE. ACataclysmProjectile::Fire gives a
-	// projectile that does not pierce its DefaultBodyRadiusCm, and the rock does
-	// not pierce, so that is the width it will fly at. Sharing the arithmetic
-	// through CataclysmMeshWidth is what stops the two drifting again.
-	if (CarriedRock)
-	{
-		CarriedRock->SetStaticMesh(RockMesh);
-
-		const float Scale = CataclysmMeshWidth::ScaleFor(
-			RockMesh, ACataclysmProjectile::DefaultBodyRadiusCm);
-		if (Scale > 0.0f)
-		{
-			CarriedRock->SetRelativeScale3D(FVector(Scale, Scale, Scale));
-		}
-	}
-
-	// THE MATERIAL COMES FROM THE ROCK ITSELF. The rip crater is the only thing
-	// that wears it now, and the crater mesh ships with the engine's grey
-	// checkerboard placeholder rather than a rock material of its own.
-	RockMaterial = RockMesh ? RockMesh->GetMaterial(0) : nullptr;
+	DressTheCarriedRock();
 
 	// THE HOLE IT CAME OUT OF. Null without the pack, which leaves the rip
 	// exactly as it was rather than breaking it -- UpdateRipCrater checks.
-	// It wears RockMaterial for the reason just above. Issue #432.
+	// It wears RockMaterial, since the mesh ships with the engine's grey
+	// checkerboard placeholder. Issue #432.
 	RockCraterMesh =
 		Cast<UStaticMesh>(FSoftObjectPath(RockCraterMeshPath).TryLoad());
 

@@ -11,6 +11,7 @@
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
+#include "Dungeon/CataclysmTimedClock.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Templates/SubclassOf.h"
@@ -35,6 +36,9 @@ class UDataTable;
  * floor, the share of its health and its potion charges it carries to the next floor, and the creature. Leaving a
  * dungeon alive resets all of it but not the mark ("the doubles return on the next dungeon"); killing it resets it
  * too, so a later crossing brings a fresh double a minute into a floor (J4, accepted 2026-11-02).
+ *
+ * AND WHETHER IT KILLED THE PLAYER, from the killing blow until the character stands back up, when the run is lost. Saved
+ * with the walk, because a player who quits between the two loads the death again. Issue #2693.
  */
 struct FCataclysmDoubleHunt
 {
@@ -44,6 +48,10 @@ struct FCataclysmDoubleHunt
 	float HealthShare = 1.0f;
 	TArray<float> PotionCharges;
 	TWeakObjectPtr<ACataclysmConsumptionDoubleCharacter> Creature;
+	bool bKilledThePlayer = false;
+
+	/** Whether the player has been warned of it on this floor. Not saved, so a load warns again. Issue #2693. */
+	bool bWarnedThisFloor = false;
 };
 
 /**
@@ -633,6 +641,21 @@ public:
 	 * here, after the days are charged. `DeathCostLine` below reads it back as words.
 	 */
 	bool EndTheDungeonForADeath();
+
+	/**
+	 * Keeps that the player's corrupted double killed them, for `EndTheDungeonForADeath` to lose the run by when the
+	 * character stands back up. Issue #2693. `ACataclysmPlayerCharacter::HandleDeath` is the caller, before the death's
+	 * save is written, when `FCataclysmDoublesDamage::IsKilling` says the damage was the double's.
+	 *
+	 * NOTHING FOR A PLAYER WHO IS NOT MARKED: killing the double clears the mark, and nothing it left behind loses the run.
+	 */
+	void NoteThePlayerKilledByTheDouble();
+
+	/** The clock of the Timed dungeon being walked. Not running in any other. See `FCataclysmTimedClock`. */
+	const FCataclysmTimedClock& ClockOfTheWalk() const { return TimedClock; }
+
+	/** Whether the death not yet stood up from was the double's. For the walk's save and tests. */
+	bool ThePlayerWasKilledByTheDouble() const { return DoubleHunt.bKilledThePlayer; }
 
 	/**
 	 * The words saying what the last death in a dungeon of the empire cost, from the run this game mode walks for:
@@ -1770,13 +1793,17 @@ public:
 
 private:
 	/**
-	 * The lost-run half of `EndTheDungeonForADeath`, for a death in an arena of the Cataclysm boss dungeon. Issue #3034.
-	 * Reads the arena died in (the floor being walked) and how many there were, marks the run lost
+	 * The lost-run half of `EndTheDungeonForADeath`, for a death in an arena of the Cataclysm boss dungeon (issue #3034)
+	 * and, since issue #2693, for a death by the player's corrupted double in any dungeon.
+	 * Reads the arena or floor died in (the floor being walked) and how many there were, marks the run lost
 	 * (`UCataclysmEmpireRun::LoseTheRun`, which drops the walk's owed days), leaves the walk, says the play loop's line,
 	 * and hands over to `UCataclysmGameInstance::BeginTheRunAfterALoss`, which begins the next run at the same tier.
 	 * Answers true: the walk ended.
+	 *
+	 * A PLAYER THE DOUBLE KILLED IS CONSUMED, which takes the mark and the captured build off the character and leaves the
+	 * residue on its worn items: only killing the double clears that. The owner's decision of 2026-11-02 (O1).
 	 */
-	bool LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon);
+	bool LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon, bool bToTheDouble);
 
 	/** See `LastDeathLostTheRun`. */
 	bool bLastDeathLostTheRun = false;
@@ -3705,6 +3732,14 @@ public:
 		int32 Placed = 0;
 	};
 	const TArray<FIntPoint>& ThoseInTheDarkChasmCellsNow() const { return ThoseInTheDarkChasmCells; }
+
+	/**
+	 * Those in the Dark: whether a player standing at `Point` falls on the next beat. Within the ring of one of this
+	 * floor's chasms (`ThoseInTheDarkMarkRadiusCm`, flat, from the middle of its cell, so not its cell's corners), on a
+	 * floor that has recorded no fall. `OutChasm`, when given, is set to that chasm's cell. The beat asks it of where the
+	 * player stands, and `UCataclysmMovement::AutomaticMoveMayEndAt` of where a move the player did not choose would end.
+	 */
+	bool APlayerWouldFallAt(const FVector& Point, FIntPoint* OutChasm = nullptr) const;
 	int32 ThoseInTheDarkChasmZonesDrawn() const;
 	int32 ThoseInTheDarkFallsOnThisFloor() const { return ThoseInTheDarkFallsNoted; }
 	const FThoseInTheDarkCount& ThoseInTheDarkCountNow() const { return ThoseInTheDarkCount; }
@@ -4094,9 +4129,10 @@ public:
 	 * reachable point within that distance nearest one of those exact points; failing that, it stands where it is.
 	 * "Reachable" means on the navigation mesh with a path from where the player stands. The point is then fitted to
 	 * the character's collision, and refused if that pushed it past the metres by more than
-	 * `PhylacteryMoveExactToleranceCm`. `Cataclysm.PhylacteryDegrees` pins the first direction for tests. With no
-	 * navigation data, as in a test world, the exact points are tried in order unchecked by navigation, fitted all the
-	 * same.
+	 * `PhylacteryMoveExactToleranceCm`, or if the player would fall into a chasm there or leave a 1 On 1 arena it is
+	 * inside (`UCataclysmMovement::AutomaticMoveMayEndAt`, ruled 2026-12-21). `Cataclysm.PhylacteryDegrees` pins the first
+	 * direction for tests. With no navigation data, as in a test world, the exact points are tried in order unchecked by
+	 * navigation, and by every other check all the same.
 	 * Answers whether the player moved.
 	 */
 	bool MovePhylacteryRevived(class ACataclysmPlayerCharacter* Player) const;
@@ -4853,8 +4889,20 @@ private:
 	 */
 	void NoteDeathForTheConsumptionDouble(const struct FCataclysmDeathNotice& Notice);
 
+	/** A Timed dungeon's clock is given the seconds of the floor the walk is on, at the run's tier. */
+	void GiveTheTimedClockThisFloor();
+
+	/** A Timed dungeon's clock on every frame of play: the time off it, and the character's death at nought. */
+	void StepTheTimedClock(float DeltaSeconds);
+
+	/** A Timed dungeon's clock on every death: a second for a kill by the player or anything of theirs that pays. */
+	void NoteDeathForTheTimedClock(const struct FCataclysmDeathNotice& Notice);
+
 	/** The double's hunt, all of it, back to where a dungeon begins: leaving a dungeon, and killing the double. */
 	void ResetTheConsumptionDoubleHunt();
+
+	/** Puts a warning of the double on the player's screen. Nothing for empty words. See `FCataclysmDoubleWarning`. */
+	void WarnOfTheDouble(const FString& Words);
 
 	/**
 	 * Sets `bDoubleHuntsThisFloor` from the mark, as a floor is entered, and redraws the floor panel when it changed.
@@ -7080,6 +7128,9 @@ private:
 
 	/** The corrupted double's hunt. See `FCataclysmDoubleHunt`. Issue #2688. */
 	FCataclysmDoubleHunt DoubleHunt;
+
+	/** The walk's: the Timed dungeon's clock. */
+	FCataclysmTimedClock TimedClock;
 
 	/** See `ConsumptionDoubleHuntsThisFloor`. The floor's, set as it is entered. */
 	bool bDoubleHuntsThisFloor = false;

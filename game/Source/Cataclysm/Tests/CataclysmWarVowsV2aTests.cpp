@@ -7,7 +7,6 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBerserkerStates.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
-#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -26,14 +25,14 @@
 #include "Misc/ScopeExit.h"
 
 /**
- * THE WAR VOW OPTIONS' SECOND SLICE, V2a, 2026-11-25: Titan, Unbridled, Bastion, Ragnarok's doubling, Opportunist and
- * Unstoppable's pin, on the coordinating session's rulings that day, and a passive node or capstone option with no row
- * marked "(not built yet: it does nothing)" on the tree screen.
+ * THE WAR VOW OPTIONS' SECOND SLICE, V2a, 2026-11-25: Titan, Unbridled, Bastion, Ragnarok's doubling and Opportunist, on
+ * the coordinating session's rulings that day, and a passive node or capstone option with no row marked "(not built yet:
+ * it does nothing)" on the tree screen. Unstoppable's refusal of a pin was here until the owner's Berserker tree edit of
+ * 2026-12-21 took it off that option, its only row, and the stat with it.
  *
  * WHAT IS EXERCISED: the generated rows through the pipeline, each against a control; the class resource's maximum
  * read with its conditioned rows by the new scale on a real ability system; `frenzy_entered` raised once per entry
- * into Frenzy; Opportunist's reset handed to a real War player; a conditioned `pin_suppressed` refusing a pin; and the
- * tree screen's words for a node and an option with no row, against ones with rows. What a movement-skill reset then
+ * into Frenzy; Opportunist's reset handed to a real War player; and the tree screen's words for a node and an option with no row, against ones with rows. What a movement-skill reset then
  * does is the cooldown reset action's own tests'.
  *
  * Helper types and functions are named after the subject, so no unity build meets two of one name.
@@ -186,8 +185,10 @@ CATACLYSM_WAR_VOWS_V2A_TEST(FCataclysmWarVowsV2aStatRowsTest,
 	}
 	// 3, 4 AND 3 SINCE V2b, the same day: Pure Carnage, Ragnarok's shockwaves and Spiteful Guard.
 	// AND 6 SINCE V3a, the same day: Eternal Hunger's cap and decay. AND 7 SINCE V3b: Thousand Deaths' chain.
+	// AND 4 FOR THE THIRD OATH SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21): Crimson Pact is two rows. The Final
+	// Oath's is still 7: Eternal Hunger's cap and decay became its payout rate and its only-from-leech flag.
 	if (!WarVowsV2aTableHolds(*this, Effects, TEXT("Berserker_trunk_004"), 2)
-		|| !WarVowsV2aTableHolds(*this, Effects, TEXT("Berserker_capstone_100"), 3)
+		|| !WarVowsV2aTableHolds(*this, Effects, TEXT("Berserker_capstone_100"), 4)
 		|| !WarVowsV2aTableHolds(*this, Effects, TEXT("Berserker_capstone_200"), 7)
 		|| !WarVowsV2aTableHolds(*this, Effects, TEXT("Bulwark_capstone_100"), 3))
 	{
@@ -432,71 +433,6 @@ CATACLYSM_WAR_VOWS_V2A_TEST(FCataclysmWarVowsV2aOpportunistTest,
 				 Opportunist[0].CooldownReset == ECataclysmCooldownReset::Movement);
 		TestEqual(TEXT("always"), Opportunist[0].Percent, 100.0f, 0.001f);
 	}
-	return true;
-}
-
-// ---------------------------------------------------------------------------
-// A pin, counted as the root
-// ---------------------------------------------------------------------------
-
-CATACLYSM_WAR_VOWS_V2A_TEST(FCataclysmWarVowsV2aPinTest,
-	"Cataclysm.WarVowsV2a.UnstoppableRefusesAPinOnlyWhileItsConditionHolds")
-{
-	using namespace CataclysmWarVowsV2aTest;
-	// THE GENERATED ROW: Unstoppable grants `pin_suppressed` through `ModifiersFor`, a flag of 1 above 75% Fervour with
-	// two hands; Thrill of the Hunt grants none. A stat row with a second condition is a modifier, not an enchantment
-	// copy (`IsBuiltAsAnEnchantmentRow`): CORRECTED ON 2026-11-25 BEFORE ANY WINDOW RAN IT, as the first slice's test
-	// was. AND THE ENGINE: a creature holding the flag above 75% Fervour is not pinned at 100 Fervour, and is pinned once
-	// it drops to 50 (THE CONTROL, the same creature with the condition no longer holding).
-	const UDataTable* Nodes = UCataclysmPassiveTree::LoadNodeTable();
-	const UDataTable* Effects = UCataclysmPassiveTree::LoadEffectTable();
-	if (!TestNotNull(TEXT("set-up: the node table loads"), Nodes)
-		|| !TestNotNull(TEXT("set-up: the effect table loads"), Effects)
-		|| !WarVowsV2aTableHolds(*this, Effects, TEXT("Berserker_capstone_50"), 5))
-	{
-		return false;
-	}
-	const auto Granted = [&](int32 Option)
-	{
-		const TMap<FName, TArray<FCataclysmStatModifier>> All = UCataclysmPassiveTree::ModifiersFor(
-			WarVowsV2aTaking(TEXT("Berserker_capstone_50"), Option), Nodes, Effects, {FName(TEXT("War"))});
-		const TArray<FCataclysmStatModifier>* Rows = All.Find(FName(UCataclysmSkillEffects::PinSuppressedStat));
-		return Rows ? *Rows : TArray<FCataclysmStatModifier>();
-	};
-	const TArray<FCataclysmStatModifier> Taken = Granted(1);
-	if (TestEqual(TEXT("Unstoppable grants pin_suppressed once"), Taken.Num(), 1))
-	{
-		TestEqual(TEXT("as a flag of 1"), Taken[0].Value, 1.0f, 0.001f);
-		TestTrue(TEXT("above"), Taken[0].Condition == ECataclysmStatCondition::ClassResourceAbovePercent);
-		TestEqual(TEXT("75% Fervour"), Taken[0].ConditionValue, 75.0f, 0.001f);
-		TestTrue(TEXT("with two hands"), Taken[0].Condition2 == ECataclysmStatCondition::WieldingTwoHandedWeapon);
-	}
-	TestEqual(TEXT("control: Thrill of the Hunt grants none"), Granted(3).Num(), 0);
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a world"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	FWarVowsV2aHolder Pinner(World);
-	FWarVowsV2aHolder Unstoppable(World, FVector(200.0f, 0.0f, 0.0f));
-	if (!TestTrue(TEXT("set-up: two creatures"), Pinner.IsUsable() && Unstoppable.IsUsable()))
-	{
-		return false;
-	}
-	WarVowsV2aHold(Unstoppable.System, {{UCataclysmSkillEffects::PinSuppressedStat, 0.0f, ECataclysmStatBucket::Flat,
-										 1.0f, ECataclysmStatCondition::ClassResourceAbovePercent, 75.0f}});
-
-	Unstoppable.SetFervour(100.0f);
-	TestFalse(TEXT("above 75% Fervour the pin is refused"),
-			  UCataclysmSkillEffects::ApplyPin(Pinner.Holder, Unstoppable.Holder, 2.0f));
-	TestFalse(TEXT("and the creature is not pinned"), UCataclysmSkillEffects::IsPinned(Unstoppable.Holder));
-
-	Unstoppable.SetFervour(50.0f);
-	TestTrue(TEXT("control: at 50% Fervour the pin takes hold"),
-			 UCataclysmSkillEffects::ApplyPin(Pinner.Holder, Unstoppable.Holder, 2.0f));
-	TestTrue(TEXT("control: and the creature is pinned"), UCataclysmSkillEffects::IsPinned(Unstoppable.Holder));
 	return true;
 }
 

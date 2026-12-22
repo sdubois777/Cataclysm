@@ -179,6 +179,11 @@ ACataclysmEnemyCharacter::ACataclysmEnemyCharacter()
 	GetMesh()->bAllowClothActors = false;
 	GetMesh()->bDisableClothSimulation = true;
 
+	// A CREATURE THAT IS NOT DRAWN ADVANCES ITS ANIMATION ONE FRAME IN FOUR, and a drawn one every frame. Issue #3032.
+	// The engine's own switch for it; the figures are given when the body registers. See `HiddenAnimationEveryNthFrame`.
+	GetMesh()->bEnableUpdateRateOptimizations = true;
+	GetMesh()->OnAnimUpdateRateParamsCreated.BindStatic(&ACataclysmEnemyCharacter::SetAnimationRates);
+
 	// EVERY ENEMY TICKS, BECAUSE A CHARGE ADVANCES PER FRAME.
 	// `ACataclysmCharacterBase` turns ticking off, and AdvanceCharge cannot be
 	// driven by the brain instead: the brain thinks four times a second and a
@@ -187,6 +192,21 @@ ACataclysmEnemyCharacter::ACataclysmEnemyCharacter()
 	// WHAT IT COSTS A CREATURE THAT NEVER CHARGES: one boolean test a frame.
 	// Tick below returns immediately unless a charge is running.
 	PrimaryActorTick.bCanEverTick = true;
+}
+
+void ACataclysmEnemyCharacter::SetAnimationRates(FAnimUpdateRateParameters* Rates)
+{
+	if (!Rates)
+	{
+		return;
+	}
+
+	// DRAWN: EVERY FRAME, however small on the screen. The engine's own rule skips frames for a small body. With this
+	// flag it reads a list of skipped frames by level of detail instead, and an empty list skips none.
+	Rates->bShouldUseLodMap = true;
+	Rates->LODToFrameSkipMap.Reset();
+
+	Rates->BaseNonRenderedUpdateRate = HiddenAnimationEveryNthFrame;
 }
 
 void ACataclysmEnemyCharacter::HandleDeath()
@@ -1599,7 +1619,7 @@ void ACataclysmEnemyCharacter::RefreshWalkSpeed()
 	//
 	// BUT NOT THE VENGEFUL WRAITHS RULE'S 1.2, WHILE IT IS COMMANDED: a standing figure a dungeon rule gives the
 	// player's enemies, ruled the same night after window follow-w1. See `WalkSpeedMultiplier`.
-	const float Wanted = Base * WalkSpeedMultiplierWithSlows();
+	const float Wanted = UCataclysmCommand::HeldToTheCommandersPace(this, Base * WalkSpeedMultiplierWithSlows());
 
 	// ONLY ON A CHANGE. Assigning the same float every frame is harmless, and
 	// checking first says out loud that this is a state that changes rarely
@@ -1921,10 +1941,16 @@ bool ACataclysmEnemyCharacter::StepCharge(float StepCm)
 	const FGameplayTagContainer AbilityTags =
 		UCataclysmSkillShapes::TagsFromCell(ChargeTags);
 
+	// UNLESS IT ONLY CARRIES THE BODY: a charge with no damage and no shove is the
+	// Rift Duelist's roll (2026-12-21), and it touches nobody. `ApplyHit` and
+	// `ApplyKnockback` already do nothing at nought, so what this changes is that
+	// whoever it passed is not counted in `ChargeHitCount`.
+	const bool bTouchesNobody = ChargeDamagePercent <= 0.0f && ChargeKnockbackCm <= 0.0f;
+
 	for (AActor* Caught : UCataclysmTargeting::FindEnemiesInLine(
 			World, this, From, Landed, ChargeHalfWidthCm))
 	{
-		if (!Caught || ChargeAlreadyHit.Contains(Caught))
+		if (bTouchesNobody || !Caught || ChargeAlreadyHit.Contains(Caught))
 		{
 			continue;
 		}

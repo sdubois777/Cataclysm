@@ -24,6 +24,7 @@ import reapply_war_fervour_spends_workbook as rows  # noqa: E402
 # THE WORKBOOK WITH THE "EVERY POINT PAYS" BATCH (2026-12-20) TAKEN OUT, which rewrote Blood Tithe's Maximum HP row;
 # `without_the_every_point_pays_batch.py` says why.
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_berserker_tree_edit  # noqa: E402
 import without_the_every_point_pays_batch  # noqa: E402
 
 WORKBOOK = without_the_every_point_pays_batch.workbook()
@@ -75,6 +76,9 @@ def test_the_generated_csv_holds_the_rows():
         held = 1
         if node in without_the_every_point_pays_batch.REPLACED:
             held = int(without_the_every_point_pays_batch.batch_still_writes(node, row))
+        # AND ONE THE OWNER'S BERSERKER TREE EDIT (2026-12-21) REPLACED: Cut and Run's movement speed.
+        if without_the_berserker_tree_edit.replaced(node, int(row.option or 0), row):
+            held = 0
         assert written.count(wanted) == held, wanted
 
 

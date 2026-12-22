@@ -479,10 +479,11 @@ public:
 	 * to you" (Soul Lash's skill enchantment, DTH-WHP-H-2, accepted by the coordinating session 2026-12-14). Flat, 1 to
 	 * grant, asked with the skill's tags. With it, the swing's own `Pull` and `Drag` move nothing
 	 * (`bLeavesItsPullOut`), and once the swing has struck, its user is moved toward the farthest enemy the blow landed
-	 * on, to `PulledShortOfCm` short of it, along the ground: a blink through enemy bodies that a wall still stops
-	 * (`UCataclysmMovement::BlinkThroughEnemies`, the rule of a player's Leap and Blink since #3356, ruled 2026-12-14),
-	 * not a pull applied to the user, because a pull that lands staggers what it moves. Nothing landed, nothing moves.
-	 * No gameplay attribute.
+	 * on, to `PulledShortOfCm` short of it, along the ground: a blink through enemy bodies that a wall still stops, the
+	 * rule of a player's Leap and Blink since #3356 (ruled 2026-12-14), and that never ends in a chasm, since the player
+	 * pressed an attack and not a move (`UCataclysmMovement::BlinkThroughEnemiesAutomatically`, ruled 2026-12-21). Not a
+	 * pull applied to the user, because a pull that lands staggers what it moves. Nothing landed, nothing moves. No
+	 * gameplay attribute.
 	 */
 	static const TCHAR* StrikePullsYouToFarthestStat;
 
@@ -490,15 +491,18 @@ public:
 	bool PullsYouToTheFarthest() const;
 
 	/**
-	 * `rear_hit_moves_behind_next_metres`: "An Emberpierce from behind moves you behind the nearest other enemy within
-	 * 6 meters" (Emberpierce's skill enchantment, DEM-DAG-H-2, accepted by the coordinating session 2026-12-19). Flat,
-	 * in metres, asked with the skill's tags after each swing. Above nought, a swing one of whose blows LANDED FROM
-	 * BEHIND (`bRearBlowLandedThisSwing`: sent, not evaded, carrying damage, its side asked before the blow) puts its
+	 * `rear_hit_moves_behind_next_metres`: "An Emberpierce from behind moves you behind the nearest other enemy you can
+	 * see within 6 meters" (Emberpierce's skill enchantment, DEM-DAG-H-2, accepted by the coordinating session
+	 * 2026-12-19). Flat, in metres, asked with the skill's tags after each swing. Above nought, a swing one of whose blows
+	 * LANDED FROM BEHIND (`bRearBlowLandedThisSwing`: sent, not evaded, carrying damage, its side asked before the blow) puts its
 	 * user behind the living enemy nearest the user within that many metres along the floor, none the swing sent a blow
-	 * at being "other" (judgements of the proposal), as Veilstep's chain puts it: `UCataclysmMovement::PlaceBehind`,
-	 * noted once as an instant relocation (`MoveBehindTheNextAfterARearBlow`). A stab from the front, an evaded stab,
-	 * or no such enemy moves nobody, and the stab is what it is without the row. A step behind the next enemy is this
-	 * game's own: Path of Exile's Flicker Strike goes TO a nearby monster, not behind it. No gameplay attribute.
+	 * at being "other" (judgements of the proposal), as Veilstep's chain puts it, noted once as an instant relocation
+	 * (`MoveBehindTheNextAfterARearBlow`). THE PLAYER PRESSED AN ATTACK AND NOT A MOVE, so it never ends in a chasm, never
+	 * takes them out of a 1 On 1 arena they are inside and never goes through a wall
+	 * (`UCataclysmMovement::PlaceBehindInSight`, ruled by the coordinating session on 2026-12-21): an enemy out of sight,
+	 * or whose place fails, is passed over for the next nearest. A stab from the front, an evaded stab, or no such enemy
+	 * moves nobody, and the stab is what it is without the row. A step behind the next enemy is this game's own: Path of
+	 * Exile's Flicker Strike goes TO a nearby monster, not behind it. No gameplay attribute.
 	 */
 	static const TCHAR* RearHitMovesBehindNextMetresStat;
 
@@ -510,8 +514,8 @@ public:
 
 	/**
 	 * After a swing: for a row of `RearHitMovesBehindNextMetresStat` and a blow of the swing that landed from behind,
-	 * put the user behind the nearest other living enemy within the row's reach, and note it as an instant relocation.
-	 * Answers whether it moved the user.
+	 * put the user behind the nearest other living enemy within the row's reach that such a move may go to, and note it
+	 * as an instant relocation. Answers whether it moved the user.
 	 */
 	bool MoveBehindTheNextAfterARearBlow();
 
@@ -672,9 +676,9 @@ public:
 	 * 2026-12-14). Flat metres, asked with the skill's tags. With it, every swing of the skill -- the first, each turn of a
 	 * spin and a closing hit -- ends by moving its user toward the nearest living enemy within `CarriedTowardReachCm`, by
 	 * the stated metres or by the distance to that enemy's centre when that is shorter, along the ground: a blink through
-	 * enemy bodies that a wall still stops and that never ends inside one (`UCataclysmMovement::BlinkThroughEnemies`), as
-	 * Soul Lash's move is made. AFTER THE SWING, so each turn strikes from where the last one carried it. No enemy in
-	 * reach, nothing moves. No gameplay attribute.
+	 * enemy bodies that a wall still stops and that never ends inside a body or in a chasm
+	 * (`UCataclysmMovement::BlinkThroughEnemiesAutomatically`), as Soul Lash's move is made. AFTER THE SWING, so each turn
+	 * strikes from where the last one carried it. No enemy in reach, nothing moves. No gameplay attribute.
 	 */
 	static const TCHAR* StrikeTurnsCarryYouMetresStat;
 
@@ -736,6 +740,74 @@ public:
 
 	/** "At your back": the half circle behind the aim. The sentence states no angle; a judgement of the building session. */
 	static constexpr float RearArcDegrees = 180.0f;
+
+	/**
+	 * `strike_cracks_back_percent`: "Searing Lash cracks behind you as well, for 70% of its damage" (Searing Lash's skill
+	 * enchantment, DEM-WHP-H-5, accepted by the coordinating session 2026-12-21). Flat, asked with the skill's tags; rows
+	 * from several items ADD, by the owner's rule of 2026-12-05. Above nought, each swing of this strike also strikes every
+	 * enemy in ITS OWN REACH AND ITS OWN ARC TURNED ROUND BEHIND THE AIM, for that percent of the figure the swing's own
+	 * blow is struck for. ONE ATTACK, as the rear reach above is: an enemy the swing's own area holds is struck once, by the
+	 * swing at the full figure; the count of enemies struck together includes those behind; and each is struck through the
+	 * same `HitTargets`, so what the skill's row states, Searing Lash's `Burn=1`, is laid on them too. Drawn behind as well
+	 * as in front. Used in place of the rear reach above on a skill given both, which no row does. Not for a use a row makes
+	 * hit every enemy nearby, whose sphere already reaches behind. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeCracksBackPercentStat;
+
+	/** What `StrikeCracksBackPercentStat` comes to for this skill, in percent of the swing's figure; never below nought. */
+	float CracksBackPercent() const;
+
+	/**
+	 * `strike_tears_out_of_pinned_percent`: "Impaling an enemy that is already pinned tears the spear out: it deals
+	 * 150%-250% weapon damage to everything within 3 meters and ends the pin" (Impale's skill enchantment, DEM-SPR-H-4,
+	 * ruled by the coordinating session 2026-12-21). Flat, the percent of weapon damage, asked with the skill's tags; rows
+	 * from several items ADD. Above nought:
+	 *
+	 * - AN ENEMY PINNED AS THE SWING STRIKES, BY ANY PIN (ruled: "Any pin counts, Nail Down's included"), is noted before the
+	 *   blow. The blow lands as it does without the row, and lays no pin of its own on that enemy in this use (ruled: "it does
+	 *   not pin again on that press"; `LeavesThePinOff`).
+	 * - AFTER THE BLOW, if it landed, every enemy within `TearsOutWithinCm` of where that enemy stands, itself among them, is
+	 *   struck for the percent (`TearTheWeaponOutOf`), and then its pin ends (`UCataclysmSkillEffects::ReleasePin`), with
+	 *   whatever the pin made it take. The pin ends AFTER the damage, so the enemy torn from still takes what its pin adds:
+	 *   a judgement of the building session.
+	 * - AN EVADED BLOW TEARS NOTHING OUT and the pin stands: an evaded blow applies nothing it carries (the owner,
+	 *   2026-09-05). One the blow KILLED is still torn from: the sentence asks for the impaling, not for a survivor.
+	 *
+	 * The damage is an area hit of this skill, widened by area of effect, dealt through `ApplyHit` and not `HitTargets`, so it
+	 * lays no pin and no burn. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeTearsOutOfPinnedPercentStat;
+
+	/** What `StrikeTearsOutOfPinnedPercentStat` comes to for this skill, in percent of weapon damage; never below nought. */
+	float TearsOutOfPinnedPercent() const;
+
+	/** "Everything within 3 meters", in centimetres, before area of effect. */
+	static constexpr float TearsOutWithinCm = 300.0f;
+
+	/** How many times this use has torn its weapon out of a pinned enemy. Read by tests. */
+	int32 TimesTornOut = 0;
+
+	/** Whether `Target` was already pinned when a swing of this use struck it, with the row: this use pins it no more. */
+	virtual bool LeavesThePinOff(const AActor* Target) const override;
+
+	/**
+	 * `cash_in_dealt_to_struck_percent`: "Quietus's strike also deals the enemy you strike 30%-50% of everything its cash-in
+	 * dealt; that added damage cannot be a critical strike" (Quietus's skill enchantment, DTH-FST-U-1, accepted by the
+	 * coordinating session 2026-12-21). Flat, asked with the skill's tags; rows from several items ADD. Above nought, for a
+	 * strike that cashes ailments in (`CashInRadius`): once they have been, the enemy the blow landed on, if it lives, takes
+	 * that percent of `DamageCashedIn` as one more hit of this skill. WHAT THE CASH-IN DEALT is what those ailments took from
+	 * every enemy, health and energy shield, so nothing past an enemy's last point is counted. The added hit meets the
+	 * enemy's own armour and resistances; no modifier of the user's is applied to it, since the ailments were priced with
+	 * them, and no weapon sub-type; it is no critical strike, as the sentence says, and it leeches nothing. An evaded blow
+	 * adds nothing. No gameplay attribute.
+	 */
+	static const TCHAR* CashInDealtToStruckPercentStat;
+
+	/** What `CashInDealtToStruckPercentStat` comes to for this skill, in percent of the cash-in; never below nought. */
+	float CashInDealtToStruckPercent() const;
+
+	/** What the last swing's cash-in sent at the enemy struck, before that enemy's defences; nought for none. Read by tests. */
+	float CashInSentAtTheStruck = 0.0f;
 
 	/**
 	 * How wide a strike's line is: 2 metres, 1 either side of the aim. The sentence states no width. The coordinating
@@ -1088,6 +1160,18 @@ public:
 private:
 	void Repeat();
 	void Finish();
+
+	/**
+	 * For a row of `StrikeTearsOutOfPinnedPercentStat`: strike every enemy within `TearsOutWithinCm` of `Pinned`, which stood
+	 * at `StoodAt` as the swing struck it, for `Percent` of weapon damage, and end its pin. Nothing if the blow was evaded.
+	 */
+	void TearTheWeaponOutOf(AActor* Pinned, const FVector& StoodAt, float Percent);
+
+	/** The enemies already pinned when a swing of this use struck them, for `LeavesThePinOff`. Emptied by each use. */
+	TArray<TWeakObjectPtr<const AActor>> FoundPinnedThisUse;
+
+	/** For a row of `CashInDealtToStruckPercentStat`: strike the nearest living enemy of `Landed` for its share of the cash-in. */
+	void DealTheCashInToTheStruck(const TArray<AActor*>& Landed);
 
 	/** Start this use's ring (`StrikeRollsOutAsARingStat`) where it is cast, and its timer. */
 	void BeginTheRing();
@@ -1877,7 +1961,22 @@ public:
 	/** Whether a row gives this skill `ProjectileCastThroughCommandedStat`. */
 	bool CastsThroughCommandedWithRows() const;
 
-	/** The creature this use is cast through, or null to cast from the player. */
+	/**
+	 * `projectile_fired_from_a_gadget`: "Your Armor Piercing Bolt is fired from your gadget nearest your aim, if one stands,
+	 * and flies 14 meters from there" (Armor Piercing Bolt's skill enchantment, accepted by the coordinating session
+	 * 2026-12-21). Flat, 1 to grant, asked with the skill's tags. Set, the player's own press casts the use from their
+	 * living GADGET whose place is nearest the aimed point, at any distance from the player, exactly as
+	 * `ProjectileCastThroughCommandedStat` casts one through a creature: it is the player's own shot, at its own damage and
+	 * its own range, measured from the gadget. A gadget is `ACataclysmMinion::IsGadget`: a turret, a ballista or a skill
+	 * gadget, and not a trap. With none standing, the use is cast from the player as before. Never for a free start, which
+	 * has a place of its own. A skill holding both stats is cast through any creature commanded. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileFiredFromAGadgetStat;
+
+	/** Whether a row gives this skill `ProjectileFiredFromAGadgetStat`. */
+	bool FiredFromAGadgetWithRows() const;
+
+	/** The creature or gadget this use is cast through, or null to cast from the player. */
 	AActor* CommandedToCastThrough() const;
 
 	/**
@@ -2019,16 +2118,36 @@ public:
 	 * FEWER THAN IT ASKED FOR BINDS NOTHING AND IS NOT A FAILURE. A Tether thrown
 	 * at a lone enemy has nothing to tie it to. The bolt still flies.
 	 *
+	 * AND MORE, WHEN A ROW SAYS SO: up to `TetherMostEnemies`, with one line between
+	 * EACH PAIR of those found. See `TetherMostEnemiesStat`.
+	 *
 	 * Public so a test can bind a line without waiting for a throw to connect.
 	 *
-	 * @return the line, or null when none was made
+	 * @return the line, or null when none was made. The first of them when there are several
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Skill")
 	class ACataclysmTether* BindTether(AActor* Caster);
 
-	/** The line this use bound, or null. Read by tests. */
+	/** The line this use bound, or null. The first of `TethersBound`. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	TObjectPtr<class ACataclysmTether> Tethered;
+
+	/**
+	 * `tether_most_enemies`: "Tether binds up to 3-4 enemies into one burning web instead of 2" (Tether's skill enchantment,
+	 * DEM-WHP-S-2, accepted by the coordinating session 2026-12-21). Flat, asked with the skill's tags: THE MOST ENEMIES
+	 * BOUND, a total and not an addition, so of rows on several items THE LARGEST counts (`LargestOfItsRows`). Never fewer
+	 * than the row's own `TetherTargets`. The nearest are found as without the row, and with at least `TetherTargets` of
+	 * them ONE LINE IS BOUND BETWEEN EACH PAIR (ruled 2026-12-21): 3 for three enemies, 6 for four, one for two. Each is an
+	 * ordinary tether: it holds its two within the row's length for the row's seconds and sets alight what touches it, an
+	 * enemy bound by the other lines included; when an enemy dies, only its own lines go (ruled). No gameplay attribute.
+	 */
+	static const TCHAR* TetherMostEnemiesStat;
+
+	/** How many enemies this skill's tether binds at most: its row's `TetherTargets`, or `TetherMostEnemiesStat`'s if more. */
+	int32 TetherMostEnemies() const;
+
+	/** Every line the last use bound, in the order it bound them. Read by tests. */
+	TArray<TWeakObjectPtr<class ACataclysmTether>> TethersBound;
 
 	// `CommandedStrikes`, how many commanded creatures Compel's last use ordered onto its target, moved to
 	// `UCataclysmSkillTemplate` on 2026-11-24 with the order itself, so the Greatsword's Gravebell can give it from a
@@ -2444,7 +2563,8 @@ private:
 	 * within the row's radius of the marked point to it, by the row's `ForcedMovementDistance` or the whole way when it
 	 * states none, and answer how many moved. IT STRIKES NOBODY: no damage, no hit event and no rider, so it is not
 	 * counted by a row about hits. Every pull rule applies (`UCataclysmSkillEffects::ApplyPullFrom`): the halving inside
-	 * 5 seconds, crowd control resistance, displacement immunity. Bosses are pulled as any enemy is.
+	 * 5 seconds, crowd control resistance, displacement immunity. Bosses are pulled as any enemy is, all but the Void Nexus,
+	 * which nothing moves.
 	 */
 	int32 PullToTheMarkedPoint();
 
@@ -2946,11 +3066,11 @@ public:
 	 * - A press turns it on, costing no mana (`ManaCostInPlaceOfTheRows`) and starting no cooldown (`ApplyCooldown`),
 	 *   refused when the holder has no room for the reservation (`CheckCost`, `HasRoomToHoldAsAnAura`). It holds the
 	 *   AURA SLOT'S reservation while it is on (`ReservesAsAnAura`, so `ManaReservationFor` and a reprice ask the Aura
-	 *   slot's 50 and not the Support slot's nought; ruled 2026-12-19), on the holder's ability system, keyed by it.
+	 *   slot's 25% and not the Support slot's nought; ruled 2026-12-19), on the holder's ability system, keyed by it.
 	 * - While it is on it has no duration and no finish timer, and its count of burning enemies is taken again every
 	 *   `HeldRecountEverySeconds` (`RetakeTheBurningCount`), so the bonus follows the fire.
 	 * - The next press after a release turns it off and gives the reservation back, as an aura's does (issue #1114).
-	 * Every rule reservations already keep applies unchanged: the newest let go first when the maximum shrinks, held
+	 * Every rule reservations already keep applies unchanged: the newest let go first when they no longer fit, held
 	 * from health under Water to Blood. Without the row nothing changes: the timed buff. Path of Exile's Arctic Armour
 	 * moved a cost to a reservation in 2.0.0; a timed buff made held is this game's own. No gameplay attribute.
 	 */
@@ -3529,8 +3649,8 @@ public:
 	 * buff's tags. While a buff whose rows give it runs, and no more than these seconds after the character's last
 	 * Movement skill ended (`UCataclysmAbilitySystemComponent::SecondsSinceMovementSkillEnded`), every hit it lands
 	 * counts as from behind wherever it stands: for the buff's own refund, for a skill's more damage from behind and for
-	 * every condition that asks it. Asked by `UCataclysmSkillEffects::IsBehind`. A hit landed DURING the move is judged by
-	 * where the character stands, since the sentence says "after". No gameplay attribute.
+	 * every condition that asks it. Asked by `UCataclysmSkillEffects::CountsEveryHitAsFromBehind`. A hit landed DURING the
+	 * move is judged by where the character stands, since the sentence says "after". No gameplay attribute.
 	 */
 	static const TCHAR* BuffRearHitsAfterMovingSecondsStat;
 
@@ -3545,8 +3665,9 @@ public:
 	 * range at once" (Phalanx Stance's skill enchantment, WAR-SPR-P-1, 2026-12-21). Flat metres, asked with the buff's
 	 * tags. At the cast, after the buff's figures are laid on them, each of the caster's own gadgets within the metres
 	 * strikes every enemy within its reach once (`ACataclysmMinion::FireVolley`, which a Machinist's timed volley already
-	 * calls). A gadget that cannot act fires nothing. It starts no clock and moves none: a gadget goes on with its own
-	 * attacks and its own timed volley as before. No gameplay attribute.
+	 * calls). A gadget that cannot act fires nothing. A GADGET THAT CASTS ONE OF THE CASTER'S SKILLS DEALS NOTHING IN THE
+	 * VOLLEY, because its own blow is nought. It starts no clock and moves none: a gadget goes on with its own attacks
+	 * and its own timed volley as before. No gameplay attribute.
 	 */
 	static const TCHAR* BuffGadgetsVolleyMetresStat;
 
@@ -3569,8 +3690,13 @@ public:
 	 * and puts the fire out; the consumed fire then sets alight what stands near, as the buff's own `ConsumeRadius` says
 	 * of any fire consumed while it lasts. A HIT THAT COUNTS is the one Flurry of the Dead's filter takes
 	 * (`UCataclysmSkillEffects::ApplyHit`), with its extra strikes let through: not evaded, not a tick, not an aura's
-	 * pulse (the owner, 2026-12-21: neither is a hit), and not a gadget's, a trap's or a minion's. The count starts at
-	 * nought on every cast. No gameplay attribute.
+	 * pulse (the owner, 2026-12-21: neither is a hit), and not a gadget's, a trap's or a minion's. A HIT OF A SKILL THAT
+	 * PUTS THE FIRE OUT ITSELF counts, though the fire is gone before its blow lands (`SpendAFireTakenFrom`): Quench,
+	 * Flashpoint, Touch Off and Extinction. UNDER THE RITUALIST'S CONDUIT KEYSTONE the own blow of whatever fights for
+	 * the holder, a minion, a gadget or an enemy it has taken, is counted, deals the more as the third and puts the fire
+	 * out, since every on-hit effect of the holder's fires for it (the owner, 2026-12-20): asked in `ApplyHit` for a
+	 * taken enemy and in `ACataclysmMinion::DeliverBlowTo` for the others. The count starts at nought on every cast. No
+	 * gameplay attribute.
 	 */
 	static const TCHAR* BuffThirdBurningHitConsumesStat;
 
@@ -3581,8 +3707,10 @@ public:
 	float ThirdBurningHitMorePercent() const;
 
 	/**
-	 * The buff running on `Attacker` that counts a hit on `Target` now, made with `Skill`: null when none does, when the
-	 * enemy is not burning, and for an aura's pulse. Asked BEFORE the hit, which may light or kill what it strikes.
+	 * The buff that counts a hit `Attacker` lands on `Target` now, made with `Skill`: one running on it, or on the
+	 * commander its hits count as (`UCataclysmCommand::CommanderCountedFor`). Null when none does, when the enemy is not
+	 * burning and `Skill` did not put its fire out for this blow, and for an aura's pulse. Asked ONCE a hit and BEFORE
+	 * it, since the hit may light or kill what it strikes and a fire the skill took answers for one blow.
 	 */
 	static UCataclysmSelfBuffSkill* CountingBurningHits(const AActor* Attacker, const AActor* Target,
 														const UGameplayAbility* Skill);
@@ -4713,8 +4841,12 @@ public:
 	/**
 	 * `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps`: "After landing, your Savage Leap leaps again to
 	 * the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage" (Savage Leap's skill
-	 * enchantment, WAR-GAX-M-1, accepted by the coordinating session 2026-12-19). Flat, asked with the skill's tags, so
-	 * the rows name Savage Leap alone. ONLY A LEAP. The leaps are a whole number, rounded. No gameplay attribute.
+	 * enchantment, WAR-GAX-M-1, accepted by the coordinating session 2026-12-19); and "Flashpoint carries on through
+	 * enemies to the next burning enemy within 8 meters, 2-3 more times, bursting at each" (Flashpoint's, DEM-SW-M-1,
+	 * accepted 2026-12-21). Flat, asked with the skill's tags, so each pair of rows names its own skill. A LEAP, OR A
+	 * CHARGE THAT ARRIVES ONCE: a walked charge, which states a duration, does not chain. The leaps are a whole number,
+	 * rounded. No gameplay attribute.
+	 * What follows is the leap's; the charge's differences are at the end.
 	 *
 	 * WITH BOTH ABOVE NOUGHT, after the landing has done everything it does (`LeapOnFromEnemyToEnemy`), the leap goes on
 	 * `SecondsPerChainedLeap` apart, divided by the attack speed ratio as a chain's steps are:
@@ -4730,6 +4862,17 @@ public:
 	 * - with no such enemy in reach, or the leaps spent, the use ends where it stands. A first landing with no enemy in
 	 *   reach of it ends as it does without the rows (ruled 2026-12-19).
 	 * While it runs, the player's other skills wait (`ItsWholeRunBlocksOtherSkills`), as a chained flicker's run does.
+	 *
+	 * A CHARGE GOES ON AS IT ARRIVED (`DartOnTo`), by the same choice of enemy, the same time between and the same end:
+	 * - ONLY TO WHAT ITS ROW MAY REACH: a row stating `Requires=Burning`, as Flashpoint does, goes on only to a burning
+	 *   enemy ("the next burning enemy");
+	 * - it strikes everything within its radius of THE LINE IT RAN, as its first arrival does, and does what that arrival's
+	 *   blow does: puts out the fires it finds, strikes at THE FULL FIGURE, since the sentence takes nothing off, sets
+	 *   alight what it struck, shoves aside, and lays the row's named effects. What the first arrival leaves on the ground
+	 *   is not repeated, as for a leap;
+	 * - it passes through enemy bodies, which its first run does only when something says so: the enemy just struck usually
+	 *   stands between it and the next, and a move stopped there would carry on to nobody. A judgement of the building
+	 *   session.
 	 */
 	static const TCHAR* MovementLeapChainReachMetresStat;
 	static const TCHAR* MovementLeapChainLeapsStat;
@@ -4740,10 +4883,10 @@ public:
 	/** What `MovementLeapChainLeapsStat` comes to for this skill, rounded to a whole number, never below nought. */
 	int32 LeapChainLeaps() const;
 
-	/** Whether this move is a leap both leap chain rows reach. */
+	/** Whether this move is a leap, or a charge that arrives once, that both leap chain rows reach. */
 	bool LeapsOnFromEnemyToEnemy() const;
 
-	/** "each slam dealing 30% less damage": every chained slam's share of the first slam's figure. */
+	/** "each slam dealing 30% less damage": every chained slam's share of the first slam's figure. A leap's; not a charge's. */
 	static constexpr float ChainedSlamShare = 0.7f;
 
 	/**
@@ -4753,7 +4896,10 @@ public:
 	 */
 	static constexpr float SecondsPerChainedLeap = 0.3f;
 
-	/** The leaps this use has chained after its first landing, and every enemy its slams have struck. Read by tests. */
+	/**
+	 * The leaps, or a charge's darts, this use has chained after its first landing, and every enemy its slams have struck.
+	 * Read by tests.
+	 */
 	int32 LeapsChained = 0;
 	TArray<TWeakObjectPtr<AActor>> SlammedThisUse;
 
@@ -5049,10 +5195,12 @@ public:
 	 *
 	 * Public so a test can drive it without killing anything.
 	 *
+	 * @param Victim  who died: the payment is a kill's only when that death is this character's
+	 *                (`UCataclysmKillFervour::IsCreditedTo`, 2026-12-21)
 	 * @return whether it was taken into account
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Skill")
-	bool NoteADeathWhileItRuns();
+	bool NoteADeathWhileItRuns(const AActor* Victim);
 
 	/** How long this flicker now runs in all, after any lengthening. Read by tests. Issue #2885, N10. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
@@ -5626,6 +5774,9 @@ private:
 
 	/** One chained leap: to the next enemy, slam there, and end the use when there is no next or no leap left. */
 	void LeapOnOnce();
+
+	/** One chained dart of a charge: along the line to `Next`, striking what stands by it as the first arrival did. */
+	void DartOnTo(AActor* Next);
 
 	/** The enemy the next chained leap goes to, from where the caster stands, or null. */
 	AActor* NextToLeapTo() const;
@@ -6560,10 +6711,10 @@ private:
  * A TOGGLED AURA RESERVES MANA AND DRAINS NONE, since 2026-11-27, under the
  * owner's choice "Reserve, don't drain". Switching it on costs nothing and needs
  * room: what its holder's auras leave unreserved must cover this one's
- * reservation (`UCataclysmGameplayAbility::ManaReservationFor`, 50 at skill level
- * 1). While on it holds that much of maximum mana, which cannot be spent or
- * refilled, and switching it off gives it back. Under Water to Blood it holds the
- * same number of health. Until 2026-11-27 it drained 20 mana a second and went
+ * reservation (`UCataclysmGameplayAbility::ManaReservationFor`, 25% of maximum
+ * mana at skill level 1). While on it holds that much of maximum mana, which
+ * cannot be spent or refilled, and switching it off gives it back. Under Water to
+ * Blood it holds the same percentage of maximum health. Until 2026-11-27 it drained 20 mana a second and went
  * out when the mana ran out (issue #36).
  */
 UCLASS()
@@ -6680,7 +6831,8 @@ public:
 
 	/**
 	 * True when the last end was its holder letting it go because it no longer
-	 * fitted: the maximum fell below what the auras reserve
+	 * fitted: its auras came to reserve more than the whole maximum, by a
+	 * reduction lost or an increase gained
 	 * (`UCataclysmAbilitySystemComponent::ReleaseAurasThatNoLongerFit`). Until
 	 * 2026-11-27 it meant an upkeep the aura could not pay (issue #1901). Read by
 	 * tests.
@@ -6734,6 +6886,15 @@ public:
 	/** Blows landed on the holder since this aura went up. `HitTaken`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 BlowsTaken = 0;
+
+	/**
+	 * Whether an aura running on `Attacker` counts a hit it lands now as from behind: the aura's row states
+	 * `RearHitsSeconds` and no more than those have passed since this use of it began. Grave Shroud, "For the first 5
+	 * seconds every hit you land counts as from behind" (issue #2885, the owner's yes of 2026-12-21). THE HOLDER'S OWN HITS,
+	 * and not its minions', which strike for themselves. An aura ended early ends the window. Asked by
+	 * `UCataclysmSkillEffects::CountsEveryHitAsFromBehind`.
+	 */
+	static bool StrikesFromBehindAsItBegins(const AActor* Attacker);
 
 	/**
 	 * `aura_set_on_enemy_within_metres`: SET THE AURA ON AN ENEMY within this many metres instead of on its caster. Living
@@ -6973,6 +7134,9 @@ private:
 	void StopSharingImmunities();
 
 	bool bHeld = false;
+
+	/** The world's time when this use began, for `StrikesFromBehindAsItBegins`. */
+	double BeganAtSeconds = 0.0;
 
 	/**
 	 * Whether the key has come up since this activation started.

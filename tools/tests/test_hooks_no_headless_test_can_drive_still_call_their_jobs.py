@@ -315,6 +315,26 @@ HOOKS = {
         },
         "questions": set(),
     },
+    # THE RESPEC BUTTONS OF THE CLASS TREE SCREEN AND THE CHARACTER SHEET, 2026-12-21: `Cataclysm.Respec.` drives
+    # `PressRespec` on both, and these say the buttons reach it.
+    "UCataclysmPassiveTreeWidget::HandleRespecClicked": {
+        "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
+                 / "CataclysmPassiveTreeWidget.cpp"),
+        "jobs": {
+            "PressRespec()":
+                "the Respec button's two presses, 2026-12-21",
+        },
+        "questions": set(),
+    },
+    "UCataclysmCharacterSheetWidget::HandleRespecClicked": {
+        "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
+                 / "CataclysmCharacterSheetWidget.cpp"),
+        "jobs": {
+            "PressRespec()":
+                "the Respec button's two presses, 2026-12-21",
+        },
+        "questions": set(),
+    },
     "UCataclysmEmpireTreeWidget::HandleBranchClicked": {
         "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
                  / "CataclysmEmpireTreeWidget.cpp"),
@@ -406,6 +426,9 @@ HOOKS = {
             "UCataclysmCombatEvents::NoteCreatureAbility":
                 "announcing a creature's ability with no wind-up as a "
                 "skill used, issue #41",
+            "UCataclysmCombatEvents::NoteWarning":
+                "announcing a wound-up attack that marked nothing on the "
+                "ground, which plays the cast sound, issue #2817",
             "UCataclysmEnemyModifiers::RevealForShadowStep":
                 "a creature carrying Death's Shadow Step being seen as its "
                 "ability begins, wound up or not, 2026-11-24",
@@ -414,6 +437,7 @@ HOOKS = {
                 "player or one of its minions as its wind-up starts, 2026-12-09",
         },
         "questions": {
+            "UCataclysmCombatEvents::In",
             "UCataclysmCommand::AttackIntervalScaleFor",
         },
     },

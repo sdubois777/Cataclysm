@@ -875,33 +875,37 @@ def _clip_length_in_the_document(animation: str) -> float:
         pytest.fail(f"the {animation} row's Length is not a number: {row}")
 
 
-def test_the_rock_throw_wind_up_is_the_designed_telegraph() -> None:
-    """The same rule the stomp is held to, which nothing was holding this to.
+def test_the_rock_throw_wind_up_is_as_long_as_its_animation() -> None:
+    """The design's rule: a wind-up is at least as long as the animation that shows it.
 
-    docs/Cataclysm_GDD_v2.md gives the wind-up as 0.4 + Radius / 3.5, where 0.4
-    is the reaction allowance and 3.5 m/s is the slowest class's walk speed. The
-    stomp has been pinned against that since the stun was built and the rock
-    throw never was, which is how a telegraph could be lengthened to suit an
-    animation without anybody having to argue for it.
-
-    Issue #416 proposes exactly that change. This test is what makes it a
-    decision rather than an edit: lengthening the telegraph fails here, and the
-    fix is to change the design rule and this test together, deliberately.
+    docs/Cataclysm_GDD_v2.md gives the wind-up as 0.4 + Radius / 3.5 and, since
+    issue #416, never less than the animation. For the 2.1 m circle the first is
+    1.0 second and the second 1.67, so the second decides. This holds the C++ to
+    the model's `warning_seconds`, the model's figure to the two measured lengths
+    in the asset document, and the design document to the sentence that says so.
     """
-    from cataclysm_sim.enemy_abilities import REACTION_ALLOWANCE, WALK_OUT_SPEED
+    from cataclysm_sim.enemy_abilities import warning_seconds, wind_up_seconds
 
-    radius = brute_ability("Rip and Toss").params["Radius"]
-    designed = REACTION_ALLOWANCE + radius / WALK_OUT_SPEED
-
+    throw = brute_ability("Rip and Toss")
+    measured = (_clip_length_in_the_document("Ability_RipNToss_Rip")
+                + _rock_throw_release_in_the_document())
+    assert throw.animation_seconds == pytest.approx(measured, abs=0.01), (
+        f"the model says the rock leaves the hand {throw.animation_seconds} s "
+        f"into the animation and game/docs/enemy-source-assets.md says "
+        f"{measured:.3f}.")
+    assert warning_seconds(throw) > wind_up_seconds(throw.params["Radius"]), (
+        "the marker's own rule now asks for more than the animation, so the "
+        "rule this test is about no longer decides anything here.")
     assert constant(BRUTE_HEADER, "RockThrowWindUpSeconds") == pytest.approx(
-        designed
+        warning_seconds(throw)
     ), (
         f"The rock throw telegraphs for a different length of time in the C++ "
-        f"than the wind-up rule gives for its {radius} m radius, which is "
-        f"{designed:.2f} seconds. If this was changed on purpose to fit the "
-        f"animation -- issue #416 -- then the rule needs an exception written "
-        f"down and this test needs to check the exception instead."
+        f"than the model's {warning_seconds(throw):.2f} seconds."
     )
+    design = (REPO_ROOT / "docs" / "Cataclysm_GDD_v2.md").read_text(encoding="utf-8")
+    assert "**A wind-up is at least as long as the animation that shows it.**" in design, (
+        "docs/Cataclysm_GDD_v2.md no longer states the rule the throw's wind-up "
+        "follows. Issue #416.")
 
 
 def test_the_release_moment_is_recorded_in_both_places() -> None:
@@ -924,10 +928,9 @@ def test_the_recorded_compression_is_what_the_two_inputs_give() -> None:
     """The play rate the document states must follow from the wind-up and the
     release, so changing either forces the consequence to be written down.
 
-    THE FAILURE THIS EXISTS FOR is lengthening the telegraph, or re-measuring
-    the release, and leaving the document saying the throw still plays at 1.67.
-    The number a reader would then use to judge whether it looks hurried would be
-    the old one.
+    THE FAILURE THIS EXISTS FOR is changing the telegraph, or re-measuring the
+    release, and leaving the document stating the old play rate. A reader judging
+    whether the throw looks hurried would then use the wrong number.
     """
     import re as _re
 
@@ -940,8 +943,8 @@ def test_the_recorded_compression_is_what_the_two_inputs_give() -> None:
     if stated is None:
         pytest.fail(
             "game/docs/enemy-source-assets.md no longer states the play rate "
-            "the throw montage is compressed to. Issue #416 is about that "
-            "figure, so it has to be written down somewhere a person reads."
+            "of the throw montage. Issue #416 is about that figure, so it has "
+            "to be written down somewhere a person reads."
         )
     recorded = float(stated.group(1))
 
@@ -968,9 +971,8 @@ def test_the_compression_is_within_what_the_class_treats_as_usable() -> None:
     MontageRateFor clamps to MaximumPlayRate, so a montage needing more
     compression than that does not play faster -- it silently stops arriving
     when the damage does, and the animation and the damage come apart again.
-    That is the failure this catches, and 1.672 against a ceiling of 2.5 is
-    closer to it than it looks: any telegraph shorter than 0.67 seconds would
-    cross it.
+    That is the failure this catches: any telegraph shorter than 0.67 seconds
+    would cross it.
     """
     rip = _clip_length_in_the_document("Ability_RipNToss_Rip")
     release = constant(BRUTE_HEADER, "RockThrowStrikeIntoReleaseSeconds")

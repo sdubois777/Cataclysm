@@ -9,6 +9,7 @@
 #include "GenericTeamAgentInterface.h"
 #include "CataclysmCharacterBase.generated.h"
 
+class FCataclysmTimerSpread;
 class UAttributeSet;
 class UCataclysmAbilitySet;
 class UCataclysmAbilitySystemComponent;
@@ -821,6 +822,15 @@ public:
 	 */
 	bool IsRegenerating() const;
 
+	/** Seconds until this character's next `RegenerationStep`, from the world's timer manager, or -1 with none. For tests. */
+	float SecondsUntilNextStep() const;
+
+	/**
+	 * What gives each character the first delay of its `RegenerationStep`, so that creatures made in one frame do not take
+	 * every step in one frame. Public for the tests, whose worlds keep the steps together (`CataclysmTestWorld.h`).
+	 */
+	static FCataclysmTimerSpread& FirstSteps();
+
 	/**
 	 * The point this character was frightened away from. Written by
 	 * `UCataclysmFear::ApplyFear` and read while `State.Feared` lasts; meaningless
@@ -923,7 +933,7 @@ protected:
 	 */
 	virtual void OnHealthRegenerated(float Restored) {}
 
-	/** Fires every UCataclysmRegeneration::StepSeconds while alive. */
+	/** Fires every UCataclysmRegeneration::StepSeconds while alive, the first time after a delay from `FirstSteps`. */
 	FTimerHandle RegenerationTimer;
 
 	/**

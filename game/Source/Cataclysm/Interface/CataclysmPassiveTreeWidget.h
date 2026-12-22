@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Character/CataclysmPassiveTree.h"
+#include "Player/CataclysmBuildRespec.h"
 #include "CataclysmPassiveTreeWidget.generated.h"
 
 class UButton;
@@ -169,6 +170,24 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Passives")
 	bool PressListEntry(FName Value);
+
+	/**
+	 * A press of the Respec button (`FCataclysmRespecButton`): the first asks, naming the days and the dungeons whose
+	 * timers run out within them; the second gives every point of every class tree back and takes the days off the run.
+	 * Any other press on this screen cancels it. `RefusalText` says what either has to say. 2026-12-21.
+	 *
+	 * @return true only on the press that respecced
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Passives")
+	bool PressRespec();
+
+	/** Whether the Respec button is waiting for its second press. */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Passives")
+	bool IsAwaitingTheSecondRespecPress() const { return RespecPresses.IsAwaitingTheSecondPress(); }
+
+	/** What the Respec button says. */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Passives")
+	FText RespecText() const { return RespecPresses.Label(State()); }
 
 	/** The option of `GetCapstoneAwaitingAChoice` whose taking is being asked about, or 0. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Passives")
@@ -402,6 +421,14 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> DescriptionLabel;
 
+	/** Gives every class passive point back for days of the run, on its second press. 2026-12-21. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> RespecButton;
+
+	/** What the Respec button says: its days, and whether it waits for a second press. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> RespecLabel;
+
 	/**
 	 * The screen's heading. `BindWidgetOptional` because a heading is
 	 * decoration, and it is the only optional one for that reason.
@@ -451,6 +478,13 @@ private:
 	UFUNCTION()
 	void HandleNodeHovered(FName Node);
 
+	/** Bound to the Respec button. */
+	UFUNCTION()
+	void HandleRespecClicked();
+
+	/** The listed tree the screen opens on, or none (`UCataclysmPassiveTree::TreeToOpenOn`). */
+	FString TreeToOpenOn() const;
+
 	const UDataTable* NodeTable() const;
 	const UDataTable* EdgeTable() const;
 
@@ -492,6 +526,9 @@ private:
 
 	FString ShownTree;
 	FString LastRefusal;
+
+	/** The Respec button's two presses. */
+	FCataclysmRespecButton RespecPresses = FCataclysmRespecButton(ECataclysmBuildRespec::ClassPassives);
 
 	/** The last node a spend was tried on, so its description can be shown. */
 	FName LastTouched;

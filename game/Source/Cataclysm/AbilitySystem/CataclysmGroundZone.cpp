@@ -515,9 +515,13 @@ void ACataclysmGroundZone::FollowStep(float StepSeconds)
 {
 	// UNDER THE CREATURE IT WAS TOLD TO FOLLOW, wherever that has got to, while it lives (DEM-STF-M-6). ALONG THE GROUND,
 	// as below. Once the creature is dead or gone the patch stays where it last was: it is not then drawn to its owner.
-	if (const AActor* Followed = FollowsCreature.Get())
+	//
+	// ASKED WITH `IsExplicitlyNull` AND NOT WITH `Get`, which answers null for a creature already removed from the world as
+	// it does for a patch that was never given one. A dead minion's body is removed within the patch's 4 seconds.
+	if (!FollowsCreature.IsExplicitlyNull())
 	{
-		if (StepSeconds > 0.0f && !UCataclysmSkillEffects::IsDead(Followed))
+		const AActor* Followed = FollowsCreature.Get();
+		if (Followed && StepSeconds > 0.0f && !UCataclysmSkillEffects::IsDead(Followed))
 		{
 			FVector ToIt = Followed->GetActorLocation() - GetActorLocation();
 			ToIt.Z = 0.0;

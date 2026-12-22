@@ -237,6 +237,23 @@ enum class ECataclysmSaveTrigger : uint8
 	 * session's ruling of 2026-11-19. Nothing writes these numbers to disk.
 	 */
 	ForgeCrafted = 16,
+
+	/**
+	 * The class passives or the attribute points were respecced for days of the run (`FCataclysmBuildRespec::Respec`).
+	 * 2026-12-21.
+	 *
+	 * WHY IT EXISTS, AND IS NOT `CharacterBuildChanged`. A respec changes two records at once: the character record holds
+	 * the points it gave back, and the run record the days it cost. `CharacterBuildChanged` skips the run record when a
+	 * write earlier in the frame wrote it, and the days would then reach the disk only at the next write. This one is in
+	 * `UCataclysmSaveTriggers::WritesEvenIfTheRunWasWrittenThisFrame`.
+	 *
+	 * AN ORDINARY ASYNCHRONOUS WRITE, of the run record and then of the character record, `ForgeCrafted`'s shape. They
+	 * are two files, so a crash after the first is written and before the second is loses the days and gives no points;
+	 * it cannot give points for no days.
+	 *
+	 * NOT RAISED BY THE TWO CONSOLE RESETS, which cost no days and raise `CharacterBuildChanged`.
+	 */
+	BuildRespecced = 17,
 };
 
 /**
@@ -298,8 +315,8 @@ public:
 	 * a won run (`RunWon`, issue #1324 slice 6e, 2026-11-03), the hand-over before a level change (`LeavingTheLevel`,
 	 * issue #2733 slice 3), a city upgrade bought (`CityUpgradeBought`, issue #2742 slice 2), a Solo Self-Found
 	 * character's own empire points or tree (`OwnEmpireTreeChanged`, issue #2741 slice 1c), a change the player
-	 * made to the character's build (`CharacterBuildChanged`, issue #2763) and a craft at the forge (`ForgeCrafted`,
-	 * ruled 2026-11-19). What a character is carrying
+	 * made to the character's build (`CharacterBuildChanged`, issue #2763), a craft at the forge (`ForgeCrafted`,
+	 * ruled 2026-11-19) and a respec of the build paid in days (`BuildRespecced`, 2026-12-21). What a character is carrying
 	 * lives in its own record rather than in the run, so an item picked up has
 	 * to reach that record; and a death has to be written whole, which means the
 	 * character as well as the floor it fell on.
@@ -336,7 +353,8 @@ public:
 	 * so once per change of floor; `docs/DECISIONS.md`'s 2026-11-18 entry lists them.
 	 *
 	 * AND A RESPEC OF THE EMPIRE UPGRADE TREE, since issue #2741 slice 1b (ruled 2026-11-18): the days it cost passed in
-	 * the run after any earlier write in its frame gathered it, and the one after must hold them.
+	 * the run after any earlier write in its frame gathered it, and the one after must hold them. AND A RESPEC OF THE
+	 * CHARACTER'S BUILD, since 2026-12-21, for the same reason.
 	 */
 	static bool WritesEvenIfTheRunWasWrittenThisFrame(ECataclysmSaveTrigger Trigger);
 

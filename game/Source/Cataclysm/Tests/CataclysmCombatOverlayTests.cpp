@@ -16,6 +16,8 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
@@ -856,6 +858,97 @@ bool FCataclysmOverlayAnchorsAboveTheBody::RunTest(const FString&)
 // --------------------------------------------------------------------------
 // Reading health off either shape of ability system
 // --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOverlaySkipsWhatIsOffTheScreen,
+	"Cataclysm.Overlay.NothingIsWorkedOutForACreatureFarFromTheScreen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmOverlaySkipsWhatIsOffTheScreen::RunTest(const FString& Parameters)
+{
+	// THE PROJECT OWNER'S SCREEN, and a reach in round figures. Above and below the screen the reach decides, at its sides
+	// half the screen's width.
+	const FVector2D Screen(2560.0, 1080.0);
+	const float Reach = 50.0f;
+	const double InFront = 0.01;
+	struct FCase
+	{
+		const TCHAR* Where;
+		FVector Projected;
+		bool bCan;
+	};
+	const FCase Cases[] = {
+		{TEXT("the middle of the screen"), FVector(1280.0, 540.0, InFront), true},
+		{TEXT("a corner of the screen"), FVector(0.0, 1080.0, InFront), true},
+		{TEXT("half the width to the left"), FVector(-1280.0, 540.0, InFront), true},
+		{TEXT("half the width to the right"), FVector(3840.0, 540.0, InFront), true},
+		{TEXT("the reach above"), FVector(1280.0, -50.0, InFront), true},
+		{TEXT("the reach below"), FVector(1280.0, 1130.0, InFront), true},
+		{TEXT("further to the left"), FVector(-1281.0, 540.0, InFront), false},
+		{TEXT("further to the right"), FVector(3841.0, 540.0, InFront), false},
+		{TEXT("further above"), FVector(1280.0, -51.0, InFront), false},
+		{TEXT("further below"), FVector(1280.0, 1131.0, InFront), false},
+
+		// BEHIND THE CAMERA THE POINT STILL HAS AN X AND A Y, and they can fall in the middle of the screen.
+		{TEXT("behind the camera"), FVector(1280.0, 540.0, -InFront), false},
+		{TEXT("in the camera's own plane"), FVector(1280.0, 540.0, 0.0), false},
+	};
+	for (const FCase& Case : Cases)
+	{
+		TestEqual(FString::Printf(TEXT("Whether anything over a creature shows from %s"), Case.Where),
+				  UCataclysmCombatOverlay::CanReachTheScreen(Case.Projected, Screen, Reach), Case.bCan);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOverlayMissesNothingThatShows,
+	"Cataclysm.Overlay.EverythingOverACreatureIsDrawnFromItsFirstPixelOnTheScreen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmOverlayMissesNothingThatShows::RunTest(const FString& Parameters)
+{
+	const UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
+	if (!TestNotNull(TEXT("The engine's large font, which the display writes in"), Font))
+	{
+		return false;
+	}
+
+	// WITH THE REAL FONT, at the smallest, the ordinary and a large scale of the display, for an anchor at every pixel
+	// from far above the screen to far below it: when the name or the status line overlaps the screen, outline included,
+	// the creature is found. Both are measured with the functions the display places them by.
+	const FVector2D Screen(2560.0, 1080.0);
+	int32 Shown = 0;
+	int32 Found = 0;
+	for (const float Scale : {0.5f, 1.0f, 2.0f})
+	{
+		const float Sized = UCataclysmCombatOverlay::RarityNameScale * ACataclysmHUD::TextScale * Scale;
+		const float Line = FMath::TruncToFloat(Font->GetMaxCharHeight() * Sized);
+		const float Outline = ACataclysmHUD::OutlineSpreadFor(Sized);
+		const float Reach = ACataclysmHUD::OverheadReach(Line, Scale);
+		TestTrue(FString::Printf(TEXT("A line of text has a height at a scale of %.1f"), Scale), Line > 0.0f);
+		TestTrue(FString::Printf(TEXT("The name ends above the bar at a scale of %.1f"), Scale),
+				 ACataclysmHUD::OverheadNameTop(0.0f, Line, Scale) + Line + Outline <= 0.0f);
+		for (float AnchorY = -200.0f; AnchorY <= static_cast<float>(Screen.Y) + 200.0f; AnchorY += 1.0f)
+		{
+			const float NameTop = ACataclysmHUD::OverheadNameTop(AnchorY, Line, Scale) - Outline;
+			const float StatusTop = ACataclysmHUD::OverheadStatusTop(AnchorY, Scale) - Outline;
+			const float Tall = Line + 2.0f * Outline;
+			const bool bShows = (NameTop < Screen.Y && NameTop + Tall > 0.0f) || (StatusTop < Screen.Y && StatusTop + Tall > 0.0f);
+
+			// AN ANCHOR AS FAR ASIDE AS A LINE AS WIDE AS THE SCREEN STILL SHOWS FROM.
+			const bool bFound = UCataclysmCombatOverlay::CanReachTheScreen(FVector(-0.5 * Screen.X, AnchorY, 0.01), Screen, Reach);
+			Shown += bShows ? 1 : 0;
+			Found += bFound ? 1 : 0;
+			if (bShows && !bFound)
+			{
+				AddError(FString::Printf(TEXT("With its anchor at %.0f, words over a creature show and it is not found, at a scale of %.1f"),
+										 AnchorY, Scale));
+				return false;
+			}
+		}
+	}
+	TestTrue(TEXT("Some anchors show words and some do not"), Shown > 0 && Shown <= Found && Found < 3 * 1481);
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOverlayReadsBothOwnerShapes,
 	"Cataclysm.Overlay.HealthIsReadFromAPawnOwnedAndAStateOwnedAbilitySystem",

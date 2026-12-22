@@ -207,6 +207,11 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		return;
 	}
 
+	// NO ENEMY HAS BEEN FOUND PINNED BY THIS USE YET, AND THE WEAPON TORN OUT OF NONE (Impale's skill enchantment,
+	// DEM-SPR-H-4, 2026-12-21). See `StrikeTearsOutOfPinnedPercentStat`.
+	FoundPinnedThisUse.Reset();
+	TimesTornOut = 0;
+
 	// A ROW THAT SPENDS EVERY FERVOUR HELD SPENDS IT NOW, ONCE THE USE IS PAID FOR. Issue #2885, the Death draft's N13,
 	// slice DS4: the Wand's Requiem, "spend every Fervour you hold, the Ultimate's 50 among it". The cost was taken by
 	// `ApplyCost` in the commit above; what is spent is that cost and every point left beside it, which the blow then
@@ -665,6 +670,119 @@ float UCataclysmStrikeSkill::RearDamagePercent() const
 	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeRearDamagePercentStat), SkillTags, 0.0f)) : 0.0f;
 }
 
+const TCHAR* UCataclysmStrikeSkill::StrikeCracksBackPercentStat = TEXT("strike_cracks_back_percent");
+
+float UCataclysmStrikeSkill::CracksBackPercent() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, so the row reaches Searing Lash and no other skill. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeCracksBackPercentStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikeTearsOutOfPinnedPercentStat = TEXT("strike_tears_out_of_pinned_percent");
+
+float UCataclysmStrikeSkill::TearsOutOfPinnedPercent() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, so the row reaches Impale and no other skill. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeTearsOutOfPinnedPercentStat), SkillTags, 0.0f))
+				: 0.0f;
+}
+
+bool UCataclysmStrikeSkill::LeavesThePinOff(const AActor* Target) const
+{
+	return Target && FoundPinnedThisUse.Contains(Target);
+}
+
+void UCataclysmStrikeSkill::TearTheWeaponOutOf(AActor* Pinned, const FVector& StoodAt, float Percent)
+{
+	// ONLY FOR A BLOW THAT LANDED: an evaded blow applies nothing it carries (the owner, 2026-09-05), and leaves the pin.
+	AActor* Self = Avatar();
+	if (!Self || Percent <= 0.0f || !BlowLandedOn(Pinned))
+	{
+		return;
+	}
+
+	// ROUND WHERE IT STANDS NOW, which is where it stood unless the blow moved it, and where it stood for one the blow killed
+	// and removed. AN AREA HIT OF THIS SKILL, carrying what the use spent from next-use charges as the blow did, through
+	// `ApplyHit` and not `HitTargets`, so it lays nothing the row states: through `HitTargets` it would pin again.
+	const FVector At = IsValid(Pinned) ? Pinned->GetActorLocation() : StoodAt;
+	FCataclysmHitDelivery Tear = FCataclysmHitDelivery::Area();
+	Tear.CritChancePercent = CritChancePercent;
+	Tear.Skill = this;
+	Tear.UseNumber = UseNumber; // D1-1: this use's blow.
+	Tear.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
+	Tear.DamageMultiplierSpent = LastNextUseMoreMultiplier;
+	int32 Struck = 0;
+	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, At,
+																 TearsOutWithinCm * AreaOfEffectMultiplier()))
+	{
+		if (UCataclysmSkillEffects::ApplyHit(Self, Near, Percent, SkillTags, Tear) > 0.0f)
+		{
+			++Struck;
+		}
+	}
+	++TimesTornOut;
+
+	// AND THE PIN ENDS, AFTER THE DAMAGE, so the enemy torn from took it with whatever its pin adds. THE WHOLE PIN: the
+	// effect goes, whoever laid it, with any increase it carried (`ReleasePin`).
+	if (IsValid(Pinned))
+	{
+		UCataclysmSkillEffects::ReleasePin(Pinned);
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' was torn out of %s, striking %d for %.0f%% weapon damage."), *SkillName,
+		   *GetNameSafe(Pinned), Struck, Percent);
+}
+
+const TCHAR* UCataclysmStrikeSkill::CashInDealtToStruckPercentStat = TEXT("cash_in_dealt_to_struck_percent");
+
+float UCataclysmStrikeSkill::CashInDealtToStruckPercent() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, so the row reaches Quietus and no other skill. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(CashInDealtToStruckPercentStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+void UCataclysmStrikeSkill::DealTheCashInToTheStruck(const TArray<AActor*>& Landed)
+{
+	CashInSentAtTheStruck = 0.0f;
+	AActor* Self = Avatar();
+	const float Percent = CashInDealtToStruckPercent();
+	if (!Self || Percent <= 0.0f || DamageCashedIn <= 0.0f)
+	{
+		return;
+	}
+
+	// "THE ENEMY YOU STRIKE" IS ONE ENEMY: the nearest the blow landed on that still lives. Quietus strikes one, so this
+	// chooses only for a use some other row widened. A judgement of the building session.
+	for (AActor* Struck : Landed)
+	{
+		if (!IsValid(Struck) || UCataclysmSkillEffects::IsDead(Struck) || AtNoHealth(Struck))
+		{
+			continue;
+		}
+		// ONE MORE HIT OF THIS SKILL, through `ApplyDirectDamage`, so the figure is not priced by the user's modifiers a
+		// second time: the ailments it is a share of were. "THAT ADDED DAMAGE CANNOT BE A CRITICAL STRIKE." It leeches
+		// nothing, as the ailments' own damage does not, and carries no weapon sub-type, so what is sent is the share the
+		// sentence states. The skill earns what it takes.
+		FCataclysmHitDelivery Delivery;
+		Delivery.Skill = this;
+		Delivery.UseNumber = UseNumber; // D1-1: this use's blow.
+		Delivery.bCannotCriticallyStrike = true;
+		Delivery.bCannotLeech = true;
+		Delivery.bCarriesNoWeaponSubType = true;
+		Delivery.SkillRowToCredit = UCataclysmSkillLevels::RowThatLevels(this);
+		CashInSentAtTheStruck = DamageCashedIn * Percent / 100.0f;
+		UCataclysmSkillEffects::ApplyDirectDamage(Self, Struck, CashInSentAtTheStruck, Delivery);
+		UE_LOG(LogCataclysm, Verbose, TEXT("'%s' dealt %s %.0f%% of the %.0f its cash-in dealt."), *SkillName,
+			   *GetNameSafe(Struck), Percent, DamageCashedIn);
+		return;
+	}
+}
+
 float UCataclysmStrikeSkill::LineReachCm() const
 {
 	// ASKED WITH THE SKILL'S OWN TAGS, as `ThrownReachCm` is: the row names Rending Strike's tag set, so it reaches that
@@ -1104,35 +1222,35 @@ bool UCataclysmStrikeSkill::MoveBehindTheNextAfterARearBlow()
 	// "THE NEAREST OTHER ENEMY WITHIN 6 METERS": living, measured from the user's place along the floor, and none the
 	// swing sent a blow at (a judgement of the proposal).
 	const FVector Here = Self->GetActorLocation();
-	AActor* Next = nullptr;
-	double NearestCm = TNumericLimits<double>::Max();
+	TArray<AActor*> Others;
 	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Self, Here, ReachCm))
 	{
-		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || StruckThisSwing.Contains(Enemy))
+		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && !StruckThisSwing.Contains(Enemy)
+			&& FVector::Dist2D(Here, Enemy->GetActorLocation()) <= ReachCm)
 		{
-			continue;
-		}
-		const double Cm = FVector::Dist2D(Here, Enemy->GetActorLocation());
-		if (Cm <= ReachCm && Cm < NearestCm)
-		{
-			Next = Enemy;
-			NearestCm = Cm;
+			Others.Add(Enemy);
 		}
 	}
-	if (!Next)
+	Others.StableSort([&Here](const AActor& A, const AActor& B)
 	{
-		return false;
-	}
+		return FVector::Dist2D(Here, A.GetActorLocation()) < FVector::Dist2D(Here, B.GetActorLocation());
+	});
 
-	// BEHIND IT, AS VEILSTEP'S CHAIN PUTS ITS USER (`UCataclysmMovementSkill::ChainOnce`), AND NOTED ONCE AS AN INSTANT
-	// MOVE, so the movement sampler does not count it as ground walked.
-	const FVector SelfWas = Self->GetActorLocation();
-	UCataclysmMovement::PlaceBehind(Self, Next);
-	UCataclysmMovement::NoteRelocatedInstantly(Self, SelfWas);
-	MovedBehindLastSwing = Next;
-	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' landed from behind and moved its user behind '%s'."), *SkillName,
-		   *Next->GetName());
-	return true;
+	// BEHIND THE NEAREST ONE THE USER MAY GO TO. The player pressed an attack and not a move, so an enemy the user cannot
+	// see is passed over for the next nearest, and so is a place in a chasm or out of a 1 On 1 arena; with none the user
+	// stays (ruled by the coordinating session on 2026-12-21). The move is noted there, once, as an instant one, so the
+	// movement sampler does not count it as ground walked.
+	for (AActor* Next : Others)
+	{
+		if (UCataclysmMovement::PlaceBehindInSight(Self, Next))
+		{
+			MovedBehindLastSwing = Next;
+			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' landed from behind and moved its user behind '%s'."), *SkillName,
+				   *Next->GetName());
+			return true;
+		}
+	}
+	return false;
 }
 
 const TCHAR* UCataclysmStrikeSkill::StrikeFinalHitReachesStruckMetresStat =
@@ -1423,11 +1541,12 @@ void UCataclysmStrikeSkill::PullTheUserToTheFarthestOf(const TArray<AActor*>& La
 	}
 
 	// ALONG THE GROUND TO `PulledShortOfCm` SHORT OF IT, through enemy bodies and stopped by a wall, as a player's Leap
-	// or Blink is (ruled 2026-12-14).
+	// or Blink is (ruled 2026-12-14). AND NEVER ENDING IN A CHASM: the player pressed an attack and not a move, so it ends
+	// at the last point that is not over one (ruled by the coordinating session on 2026-12-21).
 	FVector Toward = Farthest->GetActorLocation() - Here;
 	Toward.Z = 0.0f;
 	const FVector Delta = Toward.GetSafeNormal() * static_cast<float>(FarthestCm - PulledShortOfCm);
-	UCataclysmMovement::BlinkThroughEnemies(Self, Delta);
+	UCataclysmMovement::BlinkThroughEnemiesAutomatically(Self, Delta);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' pulled its user %.0fcm toward %s."), *SkillName, Delta.Size(),
 		   *GetNameSafe(Farthest));
 }
@@ -1469,7 +1588,8 @@ void UCataclysmStrikeSkill::CarryTheUserTowardTheNearest(float Cm)
 
 	// ALONG THE GROUND, THE STATED DISTANCE OR TO ITS CENTRE IF THAT IS NEARER: through enemy bodies, stopped by a wall,
 	// and put beside a body it would end inside, as Soul Lash's move is. A spin standing on its nearest enemy therefore
-	// stays beside it until that one dies, and then goes on to the next: "the spin travels through the pack".
+	// stays beside it until that one dies, and then goes on to the next: "the spin travels through the pack". AND NEVER
+	// ENDING IN A CHASM, as Soul Lash's move does not (ruled by the coordinating session on 2026-12-21).
 	FVector Toward = Nearest->GetActorLocation() - Here;
 	Toward.Z = 0.0f;
 	const float Step = FMath::Min(Cm, static_cast<float>(Toward.Size()));
@@ -1478,7 +1598,7 @@ void UCataclysmStrikeSkill::CarryTheUserTowardTheNearest(float Cm)
 		return;
 	}
 	const FVector Delta = Toward.GetSafeNormal() * Step;
-	UCataclysmMovement::BlinkThroughEnemies(Self, Delta);
+	UCataclysmMovement::BlinkThroughEnemiesAutomatically(Self, Delta);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' carried its user %.0fcm toward %s."), *SkillName, Step,
 		   *GetNameSafe(Nearest));
 }
@@ -2054,13 +2174,17 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		}
 	}
 
-	const float RearCm = RearReachCm();
-	const float RearPercent = RearDamagePercent();
+	// OR THE SWING'S OWN REACH AND ARC TURNED ROUND, for a row that cracks it behind its user as well (Searing Lash's skill
+	// enchantment, DEM-WHP-H-5, 2026-12-21): see `StrikeCracksBackPercentStat`.
+	const float CracksBack = CracksBackPercent();
+	const float RearCm = CracksBack > 0.0f ? SwingReachCm() : RearReachCm();
+	const float RearArc = CracksBack > 0.0f ? ArcDegrees() : RearArcDegrees;
+	const float RearPercent = CracksBack > 0.0f ? CracksBack : RearDamagePercent();
 	TArray<AActor*> Rear;
 	if (RearCm > 0.0f && RearPercent > 0.0f && ThisUseHitsAllWithinCm <= 0.0f)
 	{
 		for (AActor* Behind : UCataclysmTargeting::FindEnemiesInCone(
-				GetWorld(), Self, Apex, -AimDirection(), RearCm, RearArcDegrees, /*MaxTargets=*/0, bToTheBodyEdge))
+				GetWorld(), Self, Apex, -AimDirection(), RearCm, RearArc, /*MaxTargets=*/0, bToTheBodyEdge))
 		{
 			if (!Targets.Contains(Behind))
 			{
@@ -2152,6 +2276,23 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	const TArray<AActor*>& Blows = bBursts ? BurstBlows : Targets;
 	const TArray<AActor*>& AlliesStruck = bBursts ? BurstAllies : Allies;
 	AActor* const WearerStruck = bBursts ? BurstWearer : StruckWearer;
+
+	// AND THE ENEMIES ALREADY PINNED AS THIS SWING STRIKES ARE NOTED, EACH WITH WHERE IT STANDS, WHEN A ROW TEARS THE WEAPON
+	// OUT OF THEM (Impale's skill enchantment, DEM-SPR-H-4, 2026-12-21; `StrikeTearsOutOfPinnedPercentStat`). BEFORE THE
+	// BLOW, which would lay its own pin and may kill one. Nobody is asked about by a user without the row.
+	const float TearPercent = TearsOutOfPinnedPercent();
+	TArray<TPair<AActor*, FVector>> AlreadyPinned;
+	if (TearPercent > 0.0f)
+	{
+		for (AActor* Target : Targets)
+		{
+			if (IsValid(Target) && UCataclysmSkillEffects::IsPinned(Target))
+			{
+				AlreadyPinned.Emplace(Target, Target->GetActorLocation());
+				FoundPinnedThisUse.AddUnique(Target);
+			}
+		}
+	}
 
 	// The knockback goes with it. It used to be applied here, for Strikes only;
 	// issue #626 moved it into HitTargets so that every shape can shove, which
@@ -2249,6 +2390,13 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		}
 	}
 
+	// AND THE WEAPON IS TORN OUT OF EACH ENEMY THAT WAS ALREADY PINNED, IF THE BLOW LANDED ON IT, WHEN A ROW SAYS SO, after
+	// the blow, which lands as it does without the row (DEM-SPR-H-4, 2026-12-21). See `TearTheWeaponOutOf`.
+	for (const TPair<AActor*, FVector>& Each : AlreadyPinned)
+	{
+		TearTheWeaponOutOf(Each.Key, Each.Value, TearPercent);
+	}
+
 	// AND EACH ENEMY A SWING BEFORE THE FINAL HIT LANDED ON IS RECORDED, for a row that reaches it (WAR-GAX-U-5).
 	if (!bSwingingTheFinalHit && FinalHitReachesStruckCm() > 0.0f)
 	{
@@ -2275,6 +2423,9 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	if (Params.CashInRadiusCm > 0.0f)
 	{
 		CashInOwnAilmentsAround(Apex);
+		// AND A SHARE OF ALL IT DEALT GOES TO THE ENEMY STRUCK, WHEN A ROW SAYS SO (Quietus's skill enchantment, DTH-FST-U-1,
+		// 2026-12-21). See `CashInDealtToStruckPercentStat`.
+		DealTheCashInToTheStruck(Landed);
 	}
 
 	// AND THE CASTER'S OWN MINIONS INSIDE THE SWING EXPLODE, IF THE ROW SAYS SO, AND THEN EVERYTHING ELSE IT COMMANDS
@@ -2373,6 +2524,13 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 								   UCataclysmStrikeEffect::DamageTypeFor(
 									   Self, ElementTag()),
 								   ScaledRadiusCm());
+
+	// AND BEHIND, FOR A SWING A ROW CRACKS THERE AS WELL (Searing Lash's skill enchantment, DEM-WHP-H-5, 2026-12-21).
+	if (CracksBack > 0.0f)
+	{
+		UCataclysmStrikeEffect::PlayAt(Self, Apex, -AimDirection(),
+									   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), ScaledRadiusCm());
+	}
 
 	// AND THE USER IS CARRIED TOWARD THE NEAREST ENEMY, WHEN A ROW SAYS SO, after the swing and its drawing, every swing
 	// whether or not it struck (Pyroclasm's skill enchantment, DEM-GAX-U-5, 2026-12-14). See
@@ -3206,9 +3364,26 @@ bool UCataclysmStrikeSkill::CanBeInterruptedByAHit() const
 // Projectile -- Emberhurl, Blood Pyre, Infernal Lance
 // ==========================================================================
 
+const TCHAR* UCataclysmProjectileSkill::TetherMostEnemiesStat = TEXT("tether_most_enemies");
+
+int32 UCataclysmProjectileSkill::TetherMostEnemies() const
+{
+	// `GetCurrentActorInfo`, which does not ensure on a skill no character holds, as `ScaledRangeCm` asks.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+
+	// ASKED WITH THE SKILL'S OWN TAGS, so the row reaches Tether and no other skill. THE LARGEST ROW AND NOT THEIR SUM: each
+	// states how many are bound in all.
+	const float Stated = Mine ? Mine->LargestOfItsRows(FName(TetherMostEnemiesStat), SkillTags) : 0.0f;
+	return FMath::Max(Params.TetherTargets, FMath::RoundToInt(Stated));
+}
+
 ACataclysmTether* UCataclysmProjectileSkill::BindTether(AActor* Caster)
 {
 	Tethered = nullptr;
+	TethersBound.Reset();
 
 	if (Params.TetherTargets < 2 || Params.TetherLengthCm <= 0.0f
 		|| Params.TetherDuration <= 0.0f || !IsValid(Caster))
@@ -3227,9 +3402,12 @@ ACataclysmTether* UCataclysmProjectileSkill::BindTether(AActor* Caster)
 	//
 	// WITHIN THAT RANGE OF WHERE THE USE IS CAST, which is the caster's own place unless a free start was given
 	// another. Ruled 2026-10-14; see `CastOrigin`.
+	//
+	// AND AS MANY AS A ROW SAYS, IF ONE DOES (Tether's skill enchantment, DEM-WHP-S-2, 2026-12-21). See
+	// `TetherMostEnemiesStat`. The row's own two are still what it takes to bind anything.
 	TArray<AActor*> Found = UCataclysmTargeting::FindEnemiesInSphere(
 		GetWorld(), Caster, CastOrigin(), ScaledRangeCm(),
-		Params.TetherTargets);
+		TetherMostEnemies());
 
 	if (Found.Num() < Params.TetherTargets)
 	{
@@ -3242,10 +3420,21 @@ ACataclysmTether* UCataclysmProjectileSkill::BindTether(AActor* Caster)
 		return nullptr;
 	}
 
+	// ONE LINE BETWEEN EACH PAIR FOUND, which is one line for the two every Tether binds without a row.
 	// AND THIS SKILL, which every burn the line lays names and is priced with. Issue #1585, ruled 2026-11-01.
-	Tethered = ACataclysmTether::Bind(Caster, Found, Params.TetherLengthCm,
-									  Params.TetherDuration, ScaledRadiusCm(),
-									  /*BoundBy=*/this);
+	for (int32 One = 0; One < Found.Num(); ++One)
+	{
+		for (int32 Other = One + 1; Other < Found.Num(); ++Other)
+		{
+			if (ACataclysmTether* Line = ACataclysmTether::Bind(Caster, {Found[One], Found[Other]}, Params.TetherLengthCm,
+																Params.TetherDuration, ScaledRadiusCm(),
+																/*BoundBy=*/this))
+			{
+				TethersBound.Add(Line);
+				Tethered = Tethered ? Tethered.Get() : Line;
+			}
+		}
+	}
 	return Tethered;
 }
 
@@ -3353,10 +3542,27 @@ bool UCataclysmProjectileSkill::CastsThroughCommandedWithRows() const
 	return Mine && Mine->StatForSkill(FName(ProjectileCastThroughCommandedStat), SkillTags, 0.0f) > 0.0f;
 }
 
+const TCHAR* UCataclysmProjectileSkill::ProjectileFiredFromAGadgetStat = TEXT("projectile_fired_from_a_gadget");
+
+bool UCataclysmProjectileSkill::FiredFromAGadgetWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Armor Piercing Bolt's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(ProjectileFiredFromAGadgetStat), SkillTags, 0.0f) > 0.0f;
+}
+
 AActor* UCataclysmProjectileSkill::CommandedToCastThrough() const
 {
 	const AActor* Self = Avatar();
-	if (!Self || bFreeRepeat || bFreeRepeatHasOrigin || !CastsThroughCommandedWithRows())
+	if (!Self || bFreeRepeat || bFreeRepeatHasOrigin)
+	{
+		return nullptr;
+	}
+	// ANY CREATURE COMMANDED FOR A ROW OF `ProjectileCastThroughCommandedStat`, AND A GADGET ALONE FOR ONE OF
+	// `ProjectileFiredFromAGadgetStat` (2026-12-21).
+	const bool bThroughAnyCreature = CastsThroughCommandedWithRows();
+	if (!bThroughAnyCreature && !FiredFromAGadgetWithRows())
 	{
 		return nullptr;
 	}
@@ -3368,6 +3574,11 @@ AActor* UCataclysmProjectileSkill::CommandedToCastThrough() const
 	double NearestCm = TNumericLimits<double>::Max();
 	for (AActor* Each : UCataclysmCommand::ThingsCommandedBy(Self))
 	{
+		const ACataclysmMinion* Machine = bThroughAnyCreature ? nullptr : Cast<ACataclysmMinion>(Each);
+		if (!bThroughAnyCreature && !(Machine && Machine->IsGadget()))
+		{
+			continue;
+		}
 		const double Cm = FVector::DistSquared2D(Each->GetActorLocation(), Aim);
 		if (Cm < NearestCm)
 		{
@@ -4133,7 +4344,8 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// was cast from, the point aimed at (the cursor's, or the clicked enemy's place now), and the direction between.
 	// The Destination set here is that shot's until the release replaces it; see below.
 	// THE CREATURE A ROW CASTS THIS USE THROUGH, chosen before anything reads where the use is cast from (DEM-STF-H-6,
-	// 2026-12-18). Null leaves the use cast from the player.
+	// 2026-12-18), or the gadget a row fires it from (Armor Piercing Bolt, 2026-12-21). Null leaves the use cast from the
+	// player.
 	CastThrough = CommandedToCastThrough();
 	OriginAtPress = CastOrigin();
 	AimedAtPress = AimPoint();
@@ -7453,7 +7665,7 @@ bool UCataclysmSelfBuffSkill::HasRoomToHoldAsAnAura(const UAbilitySystemComponen
 	const float Reservation = ManaReservationFor(Reserving);
 	return ManaPoolBecomesHealth(Reserving)
 		? Reserving->UnreservedMaximumHealth() > Reservation
-		: Reserving->UnreservedMaximumMana() >= Reservation;
+		: Reserving->UnreservedMaximumMana() + KINDA_SMALL_NUMBER >= Reservation;
 }
 
 bool UCataclysmSelfBuffSkill::ReservesAsAnAura(const UAbilitySystemComponent* AbilitySystem) const
@@ -9248,14 +9460,21 @@ float UCataclysmSelfBuffSkill::ThirdBurningHitMorePercent() const
 UCataclysmSelfBuffSkill* UCataclysmSelfBuffSkill::CountingBurningHits(const AActor* Attacker, const AActor* Target,
 																	  const UGameplayAbility* Skill)
 {
-	// THE CHEAPEST QUESTION FIRST: nearly every hit in the game is on something that is not burning. AN AURA'S PULSE IS NOT A
-	// HIT (the owner, 2026-12-21), and is told by the skill that made it, as `UCataclysmSkillEffects::IsAnAurasPulse` tells it.
-	if (!UCataclysmSkillEffects::HasTag(Target, UCataclysmSkillEffects::BurnTag()) || Cast<UCataclysmAuraSkill>(Skill)
-		|| !UCataclysmTargeting::IsHostileTo(Target, Attacker))
+	// THE CHEAPEST QUESTION FIRST: nearly every hit in the game is on something that is not burning. OR ON ONE WHOSE FIRE THIS
+	// VERY BLOW'S SKILL HAS JUST PUT OUT, which it does before the blow lands (`UCataclysmSkillTemplate::ConsumeBurnFrom`).
+	// AN AURA'S PULSE IS NOT A HIT (the owner, 2026-12-21), and is told by the skill that made it, as
+	// `UCataclysmSkillEffects::IsAnAurasPulse` tells it.
+	const UCataclysmSkillTemplate* By = Cast<UCataclysmSkillTemplate>(Skill);
+	const bool bBurned = UCataclysmSkillEffects::HasTag(Target, UCataclysmSkillEffects::BurnTag())
+		|| (By && By->SpendAFireTakenFrom(Target));
+	if (!bBurned || Cast<UCataclysmAuraSkill>(Skill) || !UCataclysmTargeting::IsHostileTo(Target, Attacker))
 	{
 		return nullptr;
 	}
-	const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(Attacker);
+	// AND THE HIT OF A FOLLOWER WHOSE HITS COUNT AS ITS COMMANDER'S IS COUNTED BY THE COMMANDER'S BUFF: the Ritualist's
+	// Conduit, by the project owner's ruling of 2026-12-20 that every on-hit effect of the commander's fires for it.
+	const AActor* CountedAs = UCataclysmCommand::CommanderCountedFor(Attacker);
+	const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(CountedAs ? CountedAs : Attacker);
 	if (!Mine)
 	{
 		return nullptr;
@@ -10104,7 +10323,7 @@ void UCataclysmMovementSkill::PassThroughEnemies(bool bThrough)
 
 void UCataclysmMovementSkill::StepOutOfEnemies(const FVector& LineStart)
 {
-	// THE ONE STEP OUT, shared with Thousand Cuts' move (`UCataclysmMovement::StepOutOfEnemies`).
+	// THE ONE STEP OUT, shared with the library's own moves (`UCataclysmMovement::StepOutOfEnemies`).
 	AActor* Mover = Avatar();
 	if (Mover && UCataclysmMovement::StepOutOfEnemies(Mover, LineStart))
 	{
@@ -11242,10 +11461,25 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// AND A SWAP LEAVES ONE TOO, for the reason the blink does and with the same
 	// wording behind it. Vesselstep: "leaving both burning for 4 seconds". The
 	// point left behind stops being the caster's position the moment it arrives.
+	//
+	// THE TWO PATCHES OF A TRADE WHOSE GROUND FOLLOWS THE CREATURE ARE ONE CAST'S, as the patches of Earthquake's star are
+	// (`LeaveGroundStarAt`): neither merges into the other, and "only one persistent AOE" ends neither. Without this the
+	// patch at the arrival took the place of the one told to follow whenever the creature had stood within the patch's 3
+	// metres, and commanded creatures walk about that near. An enemy in both is burned once a second between them, as by the
+	// one merged patch. A use without the row lays them as it always has.
+	TSharedPtr<FCataclysmOneCastsSweeps> BothEnds = LayingForOneCast;
+	if (SwapGroundFollowsPartner())
+	{
+		BothEnds = MakeShared<FCataclysmOneCastsSweeps>();
+	}
 	if (Params.MovementMode == ECataclysmMovementMode::Blink
 		|| Params.MovementMode == ECataclysmMovementMode::Swap)
 	{
-		ACataclysmGroundZone* Left = LeaveGroundAt(Start);
+		ACataclysmGroundZone* Left = nullptr;
+		{
+			TGuardValue<TSharedPtr<FCataclysmOneCastsSweeps>> Laying(LayingForOneCast, BothEnds);
+			Left = LeaveGroundAt(Start);
+		}
 
 		// AND IT GOES WITH THE CREATURE THAT NOW STANDS THERE, WHEN A ROW SAYS SO (DEM-STF-M-6, 2026-12-21).
 		if (Left && SwapGroundFollowsPartner())
@@ -11299,8 +11533,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 	else if (SteppedBehind)
 	{
-		// SHADOW STEP'S ARRIVAL: put behind the creature, unswept, as Thousand Cuts puts the wearer beside one, since a
-		// sweep would stop against the creature it is going round.
+		// SHADOW STEP'S ARRIVAL: put behind the creature, unswept, since a sweep would stop against the creature it is
+		// going round.
 		UCataclysmMovement::PlaceBehind(Self, SteppedBehind);
 	}
 	else
@@ -11517,6 +11751,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 	else
 	{
+		// ONE CAST'S WITH THE PATCH AT THE START, when that one follows the creature. See `BothEnds`.
+		TGuardValue<TSharedPtr<FCataclysmOneCastsSweeps>> Laying(LayingForOneCast, BothEnds);
 		LeaveGroundAt(ArrivedAt);
 	}
 
@@ -11574,8 +11810,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 
 	// AND A LEAP TWO ROWS CHAIN LEAPS ON TO THE NEXT ENEMY, everything above done (Savage Leap's skill enchantment,
-	// WAR-GAX-M-1, 2026-12-19). With no enemy in reach it ends here as it does without the rows. See
-	// `MovementLeapChainReachMetresStat`.
+	// WAR-GAX-M-1, 2026-12-19), or a charge that arrives once carries on to it (Flashpoint's, DEM-SW-M-1, 2026-12-21). With
+	// no enemy in reach it ends here as it does without the rows. See `MovementLeapChainReachMetresStat`.
 	if (BeginTheLeapChain(Targets))
 	{
 		return;
@@ -11752,21 +11988,14 @@ void UCataclysmMovementSkill::FlickerOnce()
 	{
 		// AND ONE THE CASTER CAN SEE FROM WHERE IT STANDS, or it is passed over for this arrival (ruled by the
 		// coordinating session, 2026-12-19). An arrival is put behind its creature, not swept, so without this a
-		// flicker would carry the caster through a wall. The check is Shadow Step's (`ShadowStepTarget`): nothing on
+		// flicker would carry the caster through a wall. The check is Shadow Step's (`CanSee`): nothing on
 		// the visibility channel between the two middles, the two bodies left out. Walls and pillars block that
 		// channel; a character does not (`UCataclysmCommand::ThingsCommandedInSightOf` gives the profiles), so an
 		// enemy standing between is no cover. A creature passed over is tried again on a later arrival, from wherever
 		// the caster then stands.
-		if (UWorld* World = GetWorld())
+		if (!UCataclysmMovement::CanSee(Self, Next))
 		{
-			FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmFlickerSight), /*bInTraceComplex=*/false, Self);
-			Query.AddIgnoredActor(Next);
-			FHitResult Blocked;
-			if (World->LineTraceSingleByChannel(Blocked, Self->GetActorLocation(), Next->GetActorLocation(),
-												ECC_Visibility, Query))
-			{
-				return false;
-			}
+			return false;
 		}
 
 		// BEHIND THE CREATURE, PUT THERE RATHER THAN SWEPT TOWARD IT (ruled a bug by the coordinating session,
@@ -11948,7 +12177,7 @@ bool UCataclysmMovementSkill::GatherAFreshCircle(const FVector& Around)
 	return true;
 }
 
-bool UCataclysmMovementSkill::NoteADeathWhileItRuns()
+bool UCataclysmMovementSkill::NoteADeathWhileItRuns(const AActor* Victim)
 {
 	if (!IsActive() || Params.MovementMode != ECataclysmMovementMode::Flicker
 		|| !UCataclysmKillFervour::CountsTheDeathsWhileItRuns(Params))
@@ -11964,7 +12193,9 @@ bool UCataclysmMovementSkill::NoteADeathWhileItRuns()
 	// for every death heard of while it runs, whether or not the dance's ceiling has been reached.
 	if (Params.KillFervour > 0.0f && Self)
 	{
-		UCataclysmFervour::GainStated(UCataclysmTargeting::AbilitySystemOf(Self), Params.KillFervour, /*bForAKill=*/true);
+		// WHOEVER KILLED IT, and a kill's payment only when it is the dancer's kill (Cold Blood, DTH-SW-P-4).
+		UCataclysmFervour::GainStated(UCataclysmTargeting::AbilitySystemOf(Self), Params.KillFervour,
+									  /*bForAKill=*/UCataclysmKillFervour::IsCreditedTo(Victim, Self));
 	}
 
 	// "AND ADDS HALF A SECOND TO IT, UP TO 8 SECONDS IN ALL." Issue #2885, N10. The stop timer is reset to what is left
@@ -12315,7 +12546,10 @@ int32 UCataclysmMovementSkill::LeapChainLeaps() const
 
 bool UCataclysmMovementSkill::LeapsOnFromEnemyToEnemy() const
 {
-	return Params.MovementMode == ECataclysmMovementMode::Leap && LeapChainReachCm() > 0.0f && LeapChainLeaps() > 0;
+	// A LEAP, OR A CHARGE THAT ARRIVES ONCE (Flashpoint, 2026-12-21). A walked charge has no arrival to go on from.
+	const bool bArrivesOnce = Params.MovementMode == ECataclysmMovementMode::Leap
+		|| (Params.MovementMode == ECataclysmMovementMode::Charge && Params.Duration <= 0.0f);
+	return bArrivesOnce && LeapChainReachCm() > 0.0f && LeapChainLeaps() > 0;
 }
 
 AActor* UCataclysmMovementSkill::NextToLeapTo() const
@@ -12329,6 +12563,9 @@ AActor* UCataclysmMovementSkill::NextToLeapTo() const
 	// can shotgun (ruled 2026-12-19). AND NEVER THE ONE JUST SLAMMED, which the caster stands at: "leaps again" is a
 	// leap (overruled 2026-12-19), so with `can_shotgun` an enemy an EARLIER slam struck may be leapt to again, A, B, A,
 	// and the one just slammed may not, A, A.
+	// AND ONLY A BURNING ONE FOR A SKILL THAT GOES ONLY TO BURNING ENEMIES: "the next burning enemy" (Flashpoint's skill
+	// enchantment, DEM-SW-M-1, 2026-12-21), by the condition its own first dart asks.
+	const bool bOnlyBurning = RequiresCondition(TEXT("Burning"));
 	const bool bAnyEnemy = CanShotgun();
 	const AActor* JustSlammed = LeptFrom.Get();
 	const FVector Here = Self->GetActorLocation();
@@ -12337,7 +12574,8 @@ AActor* UCataclysmMovementSkill::NextToLeapTo() const
 	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Here, LeapChainReachCm()))
 	{
 		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || Enemy == JustSlammed
-			|| (!bAnyEnemy && SlammedThisUse.Contains(Enemy)))
+			|| (!bAnyEnemy && SlammedThisUse.Contains(Enemy))
+			|| (bOnlyBurning && !UCataclysmSkillEffects::HasTag(Enemy, UCataclysmSkillEffects::BurnTag())))
 		{
 			continue;
 		}
@@ -12381,7 +12619,7 @@ bool UCataclysmMovementSkill::BeginTheLeapChain(const TArray<AActor*>& FirstSlam
 	// NO ENEMY IN REACH: the landing stands as it does without the rows (ruled 2026-12-19).
 	if (!NextToLeapTo())
 	{
-		UE_LOG(LogCataclysm, Log, TEXT("'%s' found no enemy within %.0fcm to leap on to."), *SkillName,
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' found no enemy within %.0fcm to go on to."), *SkillName,
 			   LeapChainReachCm());
 		return false;
 	}
@@ -12402,6 +12640,17 @@ void UCataclysmMovementSkill::LeapOnOnce()
 	{
 		// NOTHING LEFT TO LEAP TO: the use ends where it stands, and with it the wait it kept the other skills in.
 		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+		return;
+	}
+
+	// A CHARGE GOES ON AS IT ARRIVED, along a line and not over it (Flashpoint's skill enchantment, DEM-SW-M-1, 2026-12-21).
+	if (Params.MovementMode == ECataclysmMovementMode::Charge)
+	{
+		DartOnTo(Next);
+		if (IsActive() && LeapChainLeft <= 0)
+		{
+			EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+		}
 		return;
 	}
 
@@ -12453,6 +12702,61 @@ void UCataclysmMovementSkill::LeapOnOnce()
 	{
 		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
 	}
+}
+
+void UCataclysmMovementSkill::DartOnTo(AActor* Next)
+{
+	AActor* Self = Avatar();
+	if (!Self || !IsValid(Next))
+	{
+		return;
+	}
+
+	// WHO STANDS BY THE LINE TO IT, FOUND BEFORE THE MOVE, as the first arrival's are (`ActivateAbility`): every enemy within
+	// the skill's radius of the line, leaving out what an earlier burst of this use struck unless the skill can shotgun. THE
+	// ENEMY IT DARTS TO IS STRUCK whatever the search answers. And the allies on it, when a row strikes allies too.
+	const FVector SelfWas = Self->GetActorLocation();
+	FVector To = Next->GetActorLocation();
+	To.Z = SelfWas.Z;
+	TArray<AActor*> Struck =
+		UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Self, SelfWas, To, ScaledRadiusCm(), Params.MaxTargets);
+	Struck.AddUnique(Next);
+	if (!CanShotgun())
+	{
+		Struck.RemoveAll([this, Next](const AActor* One)
+		{
+			return One != Next && SlammedThisUse.Contains(One);
+		});
+	}
+	const TArray<AActor*> Allies = AreaShareOnAlliesPercent() > 0.0f
+		? UCataclysmAreaShareOnAllies::AlliesInLine(GetWorld(), Self, SelfWas, To, ScaledRadiusCm())
+		: TArray<AActor*>();
+
+	// THE MOVE, THROUGH ENEMY BODIES, AND OUT OF ANY IT ENDS INSIDE. The enemy just struck usually stands between.
+	PassThroughEnemies(true);
+	UCataclysmMovement::MoveWithoutSticking(Self, To - SelfWas);
+	PassThroughEnemies(false);
+	StepOutOfEnemies(SelfWas);
+	ArrivedAt = Self->GetActorLocation();
+	--LeapChainLeft;
+	++LeapsChained;
+	LeptFrom = Next;
+	for (AActor* One : Struck)
+	{
+		SlammedThisUse.AddUnique(One);
+	}
+	EnemiesHit += Struck.Num();
+
+	// THE ARRIVAL'S BLOW, IN THE FIRST ARRIVAL'S ORDER: the fires go out, the blow lands at its full figure and lights what
+	// it struck, and the row's named effects are laid. See `ActivateAbility`, which says why in that order.
+	const TArray<AActor*> Consumed = ConsumeBurnFrom(Struck);
+	KnockAsideAlong(SelfWas, To);
+	HitScaledAsACharge(Struck, Consumed, static_cast<float>(FVector::Dist2D(SelfWas, ArrivedAt)), Allies);
+	StopKnockingAside();
+	IgniteAroundConsumed(Consumed);
+	LayTheRowsEffectsOn(Struck);
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' carried on to %s and struck %d (%d more to go)."), *SkillName, *GetNameSafe(Next),
+		   Struck.Num(), LeapChainLeft);
 }
 
 const TCHAR* UCataclysmMovementSkill::MovementSendsAWaveStat = TEXT("movement_sends_a_wave");
@@ -12747,8 +13051,9 @@ void UCataclysmMovementSkill::WaveFinished(ACataclysmProjectile* Wave)
 	{
 		return;
 	}
-	// "AND LEAVES THE SAME TRAIL": the charge's own ground, from where the wave was sent to where it stopped.
-	LeaveGroundAlong(Wave->StartedAt, Wave->GetActorLocation());
+	// "AND LEAVES THE SAME TRAIL": the charge's own ground, along the way the wave flew, which a Singularity Well may have
+	// bent. Issue #3250.
+	LeaveGroundAlongPath(Wave->PathFlown());
 }
 
 void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
@@ -15382,6 +15687,7 @@ void UCataclysmAuraSkill::ActivateAbility(
 	}
 
 	bHeld = true;
+	BeganAtSeconds = World->GetTimeSeconds();
 	bEndedForLackOfMana = false;
 	Pulses = 0;
 
@@ -15425,9 +15731,9 @@ void UCataclysmAuraSkill::ActivateAbility(
 
 	// AND A TOGGLED AURA HOLDS ITS RESERVATION FROM NOW UNTIL IT ENDS, ruled 2026-11-27 under the owner's choice
 	// "Reserve, don't drain". `CheckCost` has already found the room. NOT FIXED: the holder's ability system asks it
-	// again whenever the skill levels or the stat line moves (`RepriceAuraReservations`), ruled 2026-11-27, "reprice
-	// auras LIVE, as Fervour reserves are". Out of health, the same number, for a character whose mana pool became
-	// health (Water to Blood), as every cost of theirs is.
+	// again whenever the skill levels or the stat line moves, and every second, so it follows the holder's maximum mana
+	// too (`RepriceAuraReservations`), ruled 2026-11-27, "reprice auras LIVE, as Fervour reserves are". Out of health,
+	// the same percentage of the maximum, for a character whose mana pool became health (Water to Blood).
 	bTookAReservation = false;
 	// A ROW THAT MAKES A TIMED AURA ONE CALL (Grave Muster, DTH-GS-P-6) CALLS ONCE AND ENDS: no reservation, no pulse
 	// and no finish timer. Only a timed aura, which reserves nothing, so nothing taken above needs giving back.
@@ -15475,6 +15781,29 @@ void UCataclysmAuraSkill::ActivateAbility(
 	}
 }
 
+bool UCataclysmAuraSkill::StrikesFromBehindAsItBegins(const AActor* Attacker)
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Attacker));
+	const UWorld* World = Attacker ? Attacker->GetWorld() : nullptr;
+	if (!Mine || !World)
+	{
+		return false;
+	}
+	// EVERY RUNNING AURA, ASKED AFRESH, as `UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving` asks every running self
+	// buff: there is nothing to clear when one ends.
+	for (const FGameplayAbilitySpec& Spec : Mine->GetActivatableAbilities())
+	{
+		const UCataclysmAuraSkill* Aura = Spec.IsActive() ? Cast<UCataclysmAuraSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Aura && Aura->bHeld && Aura->Params.RearHitsSeconds > 0.0f
+			&& World->GetTimeSeconds() - Aura->BeganAtSeconds <= Aura->Params.RearHitsSeconds)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool UCataclysmAuraSkill::Reserves(const UAbilitySystemComponent* AbilitySystem) const
 {
 	// A TOGGLE ONLY. A timed aura -- Living Pyre, an Ultimate of 6 seconds -- pays its slot's cost once and holds
@@ -15507,9 +15836,11 @@ bool UCataclysmAuraSkill::HasRoomToReserve(const UAbilitySystemComponent* Abilit
 	// AGAINST THE MAXIMUM LESS WHAT IS ALREADY RESERVED, NOT AGAINST THE POOL, as a Fervour reserve is measured
 	// (`UCataclysmCommand::HasRoomToReserve`): a reservation is a standing claim, so mana spent does not refuse one.
 	// HEALTH KEEPS A POINT, strictly more, as a cost paid from health does (`PoolCovers`).
+	// MANA MAY BE RESERVED WHOLE, which four auras at 25% each come to, so the comparison allows the rounding
+	// `ReleaseAurasThatNoLongerFit` allows.
 	return ManaPoolBecomesHealth(Reserving)
 		? Reserving->UnreservedMaximumHealth() > Reservation
-		: Reserving->UnreservedMaximumMana() >= Reservation;
+		: Reserving->UnreservedMaximumMana() + KINDA_SMALL_NUMBER >= Reservation;
 }
 
 bool UCataclysmAuraSkill::CheckCost(const FGameplayAbilitySpecHandle Handle,

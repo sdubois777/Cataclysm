@@ -56,8 +56,8 @@
  * WHAT IS NOT HERE: the Widget Blueprint (the editor's compile of `WBP_EmpireTree` checks its bindings, and
  * `tools/tests/test_the_empire_tree_screen_is_generated_with_its_bindings.py` checks the generator adds them); opening
  * the screen through the player controller, which loads that Blueprint; the first view, the whole tree, which
- * `NativeConstruct` chooses and only a constructed Blueprint runs; what a bought node does (slices 3 to 5); and how the
- * drawing looks, which no headless test can see (the automation command passes `-nullrhi`).
+ * `NativeConstruct` chooses and no test reads; what a bought node does (slices 3 to 5); and how the drawing looks, which
+ * no headless test can see (the automation command passes `-nullrhi`).
  */
 namespace CataclysmEmpireTreeScreenTest
 {
@@ -1680,7 +1680,8 @@ bool FCataclysmEmpireTreeScreenBackTest::RunTest(const FString&)
  * Respec takes two presses, for the class tree screen's reason that it costs days and cannot be undone: the first asks
  * for the second and says what it costs; any other press between cancels; the second returns every point to the bank
  * and takes the mode's days off the run. A respec the rules refuse -- nothing spent -- is refused on the first press,
- * asking for no second. Prints "RESPEC".
+ * asking for no second. Opening the screen again cancels too, and a day that passes between the presses makes the next
+ * one ask again (2026-12-21). Prints "RESPEC".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeScreenRespecTest,
 	"Cataclysm.EmpireTreeScreen.RespecTakesTwoPressesAndAnyOtherPressCancelsIt",
@@ -1718,7 +1719,21 @@ bool FCataclysmEmpireTreeScreenRespecTest::RunTest(const FString&)
 
 	Account->EmpireTree.Add(StructuralIntegrity, 2);
 	Account->EmpireUpgradePoints = 1.0;
+
+	// A FIRST PRESS, THEN THE SCREEN OPENED AGAIN: cancelled.
+	Screen->PressRespec();
+	Screen->NativeConstruct(); // What opening the screen again runs.
+	const bool bAwaitingAfterOpeningAgain = Screen->IsAwaitingTheSecondRespecPress();
+
+	// A FIRST PRESS, THEN A DAY PASSED BY ANOTHER SCREEN: the next press asks again and spends nothing.
+	Screen->PressRespec();
+	Run->AdvanceDays(1);
 	const int32 DayBefore = Run->Day();
+	const bool bDoneADayLater = Screen->PressRespec();
+	const bool bAwaitingADayLater = Screen->IsAwaitingTheSecondRespecPress();
+	const int32 PointsADayLater = Account->EmpireTree.Total();
+	const int32 DayADayLater = Run->Day();
+	Screen->ShowBranch(TEXT("Architect"));
 
 	// A FIRST PRESS, THEN ANOTHER PRESS: cancelled.
 	const bool bFirst = Screen->PressRespec();
@@ -1753,6 +1768,12 @@ bool FCataclysmEmpireTreeScreenRespecTest::RunTest(const FString&)
 	TestFalse(TEXT("with nothing spent a press respecs nothing"), bEmpty);
 	TestFalse(TEXT("and asks for no second"), bEmptyAwaiting);
 	TestTrue(TEXT("saying there is nothing to respec"), EmptyWhy.Contains(TEXT("nothing to respec")));
+
+	TestFalse(TEXT("opening the screen again cancels a first press"), bAwaitingAfterOpeningAgain);
+	TestFalse(TEXT("A DAY LATER THE NEXT PRESS RESPECS NOTHING"), bDoneADayLater);
+	TestTrue(TEXT("it asks again"), bAwaitingADayLater);
+	TestEqual(TEXT("the points stay spent"), PointsADayLater, 2);
+	TestEqual(TEXT("and no day is spent"), DayADayLater, DayBefore);
 
 	TestFalse(TEXT("a first press respecs nothing"), bFirst);
 	TestTrue(TEXT("and waits for a second"), bAwaiting);

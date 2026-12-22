@@ -34,6 +34,7 @@
 // The player's body, which every melee reach is designed against. Issue #2706.
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmTargetCandidates.h"
+#include "Character/CataclysmTimerSpread.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -70,50 +71,8 @@ CSV_DEFINE_CATEGORY(CataclysmAI, true);
 
 namespace
 {
-	/**
-	 * How many times any enemy controller has taken over a pawn IN EACH WORLD.
-	 * Each possession takes its world's next count, and the count is what spreads
-	 * first thinking passes across the interval. See `FirstThinkDelaySeconds` in
-	 * the header.
-	 *
-	 * ONE COUNT PER WORLD, SINCE ISSUE #2827, rather than one for the process.
-	 * The process-wide count gave a creature a first think that depended on how
-	 * many enemies every earlier test had possessed, so a test that moved the
-	 * clock with an enemy alive could give one result alone and another in the
-	 * whole suite. #2811's two tests did, in window D: one passed alone and
-	 * failed in the suite, and the other failed at its tier 5 only when its
-	 * group ran alone. In play nothing changes
-	 * within a world -- the counts still run consecutively, and the golden-ratio
-	 * spread holds from any starting count -- and creatures of two worlds never
-	 * share a timer manager, so the count only ever spread creatures of one world.
-	 * A new world starts at 0, whose first creature waits one whole interval, the
-	 * delay every creature had before issue #1543.
-	 *
-	 * KEYED BY `TObjectKey`, which carries the object's serial number, so a world
-	 * made where a destroyed one was is a new key. Entries for worlds that are gone
-	 * are removed at the next possession, so the map holds only the worlds alive.
-	 *
-	 * NAMED FOR THIS FILE, because Unreal compiles a module's `.cpp` files
-	 * together and two file-scope names that match would collide.
-	 *
-	 * WRAPPING IS HARMLESS. Each count is unsigned, so after 4294967295 it goes
-	 * back to 0, and the spread holds from any count.
-	 */
-	TMap<TObjectKey<UWorld>, uint32> GCataclysmEnemyControllerPossessionsByWorld;
-
-	/** The world's next possession count, taken: the number before it is raised. */
-	uint32 TakeThePossessionCountIn(const UWorld* World)
-	{
-		for (auto Entry = GCataclysmEnemyControllerPossessionsByWorld.CreateIterator(); Entry; ++Entry)
-		{
-			if (Entry.Key().ResolveObjectPtr() == nullptr)
-			{
-				Entry.RemoveCurrent();
-			}
-		}
-		uint32& Count = GCataclysmEnemyControllerPossessionsByWorld.FindOrAdd(TObjectKey<UWorld>(World));
-		return Count++;
-	}
+	/** Spreads the first thinking passes of each world's creatures. See `FirstThinkDelaySeconds` in the header. */
+	FCataclysmTimerSpread GCataclysmFirstThinks;
 }
 
 // A DETOUR CROWD AGENT RATHER THAN A PLAIN PATH FOLLOWER. Issue #761; see the
@@ -169,8 +128,7 @@ void ACataclysmEnemyController::OnPossess(APawn* InPawn)
 				Think();
 			}),
 			ThinkIntervalSeconds, /*bLoop=*/true,
-			/*InFirstDelay=*/FirstThinkDelaySeconds(
-				TakeThePossessionCountIn(World)));
+			/*InFirstDelay=*/GCataclysmFirstThinks.NextFirstDelaySeconds(World, ThinkIntervalSeconds));
 	}
 
 	// AFTER `Super::OnPossess`, WHICH IS WHERE THE CROWD IS JOINED:
@@ -290,16 +248,7 @@ FPathFollowingRequestResult ACataclysmEnemyController::MoveTo(const FAIMoveReque
 
 float ACataclysmEnemyController::FirstThinkDelaySeconds(uint32 PossessionsBefore)
 {
-	// FIBONACCI HASHING. 2654435769 is 2 to the 32nd divided by the golden
-	// ratio. The multiplication wraps at 2 to the 32nd, so the product divided
-	// by 2 to the 32nd is the fractional part of PossessionsBefore times
-	// 0.6180339887..., worked out exactly in whole numbers.
-	const uint32 Spread = PossessionsBefore * 2654435769u;
-	const double Fraction = static_cast<double>(Spread) / 4294967296.0;
-
-	// ONE MINUS IT, so the delay is never zero and a count of zero gets the
-	// whole interval, which is the delay every creature had before issue #1543.
-	return ThinkIntervalSeconds * static_cast<float>(1.0 - Fraction);
+	return FCataclysmTimerSpread::FirstDelaySeconds(ThinkIntervalSeconds, PossessionsBefore);
 }
 
 float ACataclysmEnemyController::SecondsUntilNextThink() const
@@ -1380,6 +1329,15 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 			return Used;
 		}
 
+		// A CREATURE THAT GETS ROUND TO ITS TARGET'S SIDE BEFORE ITS ATTACK RUNS THERE instead of swinging or chasing: the
+		// Rift Duelist, step 5a of the Void plan (2026-12-21). AFTER ITS ABILITIES, so the pass on which it is no longer
+		// held back is the pass its attack begins. Every other creature answers that it is not circling.
+		const ECataclysmBrainAction Circled = CircleRoundTo(Driven, Target);
+		if (Circled != ECataclysmBrainAction::Idle)
+		{
+			return Circled;
+		}
+
 		// A PLAIN SWING AT WHAT STANDS IN ITS REACH, its target being out of it: its basic attack only, so its other
 		// abilities stay on its target. The owner, 2026-12-12: "There's nothing wrong with a good sword swing against
 		// nearby enemies" (fix/warlord-play-1). Only a creature that says so; every other creature is unchanged.
@@ -2202,6 +2160,30 @@ ECataclysmBrainAction ACataclysmEnemyController::SwingAtWhatIsInReach(ACataclysm
 	return Swung;
 }
 
+ECataclysmBrainAction ACataclysmEnemyController::CircleRoundTo(ACataclysmCharacterBase* Driven, AActor* Target)
+{
+	ACataclysmEnemyCharacter* Circler = Cast<ACataclysmEnemyCharacter>(Driven);
+	FVector Place;
+	if (!Circler || !Target || !Circler->CirclePlaceFor(Target, Place))
+	{
+		return ECataclysmBrainAction::Idle;
+	}
+	LastCirclePlace = Place;
+	// THE WAR FORMATION'S WALK TO A PLACE: facing the way it runs, and a straight line where there is no navigation mesh
+	// or the place is off it, a pillar in the way included. The creature's own time limit ends a run that gets nowhere.
+	FaceTravelDirection(Driven);
+	FAIMoveRequest Request(Place);
+	Request.SetAcceptanceRadius(CircleAcceptanceRadiusCm);
+	Request.SetUsePathfinding(true);
+	if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
+	{
+		Request.SetUsePathfinding(false);
+		MoveTo(Request);
+	}
+	LastAction = ECataclysmBrainAction::Circling;
+	return LastAction;
+}
+
 AActor* ACataclysmEnemyController::NearestOtherWithinBasicReach(const ACataclysmCharacterBase* Driven,
 																 const AActor* Target)
 {
@@ -2458,7 +2440,15 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
 		// AND HEARD BY THE MINION THREAT TABLE, an attack begun at the player or at one of its minions (2026-12-09).
 		UCataclysmMinionThreat::NoteAttackBegun(Driven, Target);
+		// ONE WARNING FOR ONE ATTACK. A creature that marks its own attack does it here, and the marker announces itself;
+		// the cast is announced only for an attack that marked nothing. 2026-12-21.
+		const UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Driven->GetWorld());
+		const uint32 MarkedBefore = Events ? Events->GroundWarningsSent() : 0;
 		Driven->BeginEnemyAbilityWindUp(Chosen, Target);
+		if (Events && Abilities[Chosen].bDrawsNoMarker && Events->GroundWarningsSent() == MarkedBefore)
+		{
+			UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);
+		}
 		// SAID AS IT BEGINS, 2026-12-05: the owner's Psyker fight could not say which attacks it began, or at whom.
 		UE_LOG(LogCataclysm, Log, TEXT("%s"),
 			   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target,
@@ -2742,6 +2732,20 @@ bool ACataclysmEnemyController::IsCommanderMovingForTheLead(const AActor* Comman
 	// velocity of nought. The coordinating session's ruling of 2026-12-02: the owner's #3039 complaint was minions left
 	// behind a player chaining movement skills.
 	return Movement->Velocity.Size2D() > LeadMovingShare() * Movement->MaxWalkSpeed || IsCommanderTravelling(Commander);
+}
+
+bool ACataclysmEnemyController::IsCarriedByTheWalk(const AActor* Commander, const FVector& Goal, const FVector& From)
+{
+	const ACharacter* Walker = Cast<const ACharacter>(Commander);
+	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
+	if (!Movement || Movement->MaxWalkSpeed <= 0.0f)
+	{
+		return false;
+	}
+	const FVector Walk(Movement->Velocity.X, Movement->Velocity.Y, 0.0f);
+	// HALF, the cosine of 60 degrees: a turn of up to 120 degrees by the player does not stop who walks behind it.
+	return Walk.Size() > LeadMovingShare() * Movement->MaxWalkSpeed
+		&& FVector::DotProduct(Walk.GetSafeNormal(), (Goal - From).GetSafeNormal2D()) > -0.5;
 }
 
 /**
@@ -3188,7 +3192,12 @@ ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
 	// for a height difference nobody chose.
 	const float Distance = FVector::Dist2D(Driven->GetActorLocation(), Goal);
 
-	if (Distance <= FollowDistanceCm)
+	// BESIDE A GOAL THAT IS WALKING, IT WALKS ON, AT ITS COMMANDER'S OWN SPEED. Issue #3023; see `IsKeepingPace`. Until
+	// 2026-12-21 it stopped here and set off again each time the goal was past the follow distance.
+	const bool bGoalWalks = IsCarriedByTheWalk(Commander, Goal, Driven->GetActorLocation());
+	bKeepingPace = bGoalWalks && Distance <= FollowDistanceCm;
+
+	if (Distance <= FollowDistanceCm && !bGoalWalks)
 	{
 		// CLOSE ENOUGH, SO IT STOPS. Every pass rather than once, for the reason
 		// the stun and pin branches record: StopMovement is not sticky.
@@ -3214,7 +3223,9 @@ ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
 	{
 		Request.SetGoalActor(Commander);
 	}
-	Request.SetAcceptanceRadius(FollowDistanceCm);
+	// TO A WALKING GOAL, WELL INSIDE THE FOLLOW DISTANCE, or a follower that comes within it between two passes stops
+	// there until the next. Issue #3023.
+	Request.SetAcceptanceRadius(bGoalWalks ? NearestToAWalkingGoalCm : FollowDistanceCm);
 	Request.SetUsePathfinding(true);
 
 	// BOTH OFF, so the acceptance radius means the distance stated above

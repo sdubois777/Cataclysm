@@ -157,9 +157,23 @@ public:
 	 * `SkillTags` ARE THE TAGS OF THE SKILL THAT DEALT THE HIT, and each leech stat is asked with them, so a row
 	 * giving leech to one kind of skill reaches only that kind. Issue #947. Required and not defaulted, so a new
 	 * caller has to say which skill it is speaking for; a caller with no skill passes an empty container.
+	 *
+	 * `Overkill` IS WHAT A HIT THAT KILLED DEALT PAST THE LIFE ITS TARGET HAD LEFT, and nothing leeches it but
+	 * `OverkillLeechedStat`. Nought from every blow that is not such a hit.
 	 */
 	static void NoteHit(UAbilitySystemComponent* Attacker, float DamageTaken,
-						const FGameplayTagContainer& SkillTags);
+						const FGameplayTagContainer& SkillTags, float Overkill = 0.0f);
+
+	/**
+	 * Iron Will, the owner's Berserker tree edit of 2026-12-21: "20% of the damage your hits deal beyond an enemy's
+	 * remaining life is leeched as life." The per cent of `NoteHit`'s `Overkill` paid as life leech.
+	 *
+	 * IT IS LIFE LEECH, SO WHAT MULTIPLIES LIFE LEECH MULTIPLIES IT: the increases, the more multipliers and the removals
+	 * of the character's `life_leech` rows, as they stand for this hit. Eternal Hunger's "your life leech is doubled"
+	 * doubles it, and Crimson Pact pays it, twice, for a critical strike alone. THE FLAT ROWS DO NOT: "+0.5% life leech"
+	 * is a share of a hit's damage, not of this, and this row states its own. No gameplay attribute and no base.
+	 */
+	static constexpr const TCHAR* OverkillLeechedStat = TEXT("overkill_leeched_as_life_percent");
 
 	/**
 	 * Start a payout on a character whose retaliation took this much. Issue

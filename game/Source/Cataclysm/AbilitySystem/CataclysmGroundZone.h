@@ -782,8 +782,8 @@ public:
 	 * Make this patch follow `Creature`, whoever left it: Vesselstep's skill enchantment, "Vesselstep's burning ground
 	 * follows the creature you traded with for its 4 seconds" (DEM-STF-M-6, 2026-12-21). It stands under the creature at
 	 * every step, however fast the creature moves, and stays where the creature last stood once it dies or is gone. It
-	 * comes before `FollowItsOwnerAt`: a patch told to follow a creature is not also drawn toward its owner while that
-	 * creature lives. Turns ticking on, as `TravelAt` does. Null: it follows nobody.
+	 * comes before `FollowItsOwnerAt`: a patch told to follow a creature is not also drawn toward its owner, while that
+	 * creature lives or after it is gone. Turns ticking on, as `TravelAt` does. Null: it follows nobody.
 	 */
 	void FollowTheCreature(AActor* Creature);
 

@@ -68,8 +68,9 @@ SKILL_ENCHANTMENTS = (
         "of a 3 meter circle", 3,
         TOUCH_OFF, (_flat("consume_spread_cone_metres", 6),)),
     SkillEnchantment(
+        # "YOU CAN SEE" SINCE 2026-12-21, written by `apply_sight_sentences_2026_12_21.py`.
         "DEM-DAG-H-2",
-        "An Emberpierce from behind moves you behind the nearest other enemy within 6 meters", 1,
+        "An Emberpierce from behind moves you behind the nearest other enemy you can see within 6 meters", 1,
         EMBERPIERCE, (_flat("rear_hit_moves_behind_next_metres", 6),)),
     SkillEnchantment(
         "DEM-DAG-U-1",

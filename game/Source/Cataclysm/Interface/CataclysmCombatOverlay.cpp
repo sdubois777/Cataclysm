@@ -537,6 +537,21 @@ float UCataclysmCombatOverlay::AnchorHeightFor(const AActor* Actor)
 	return FMath::Max(TopOfBody, 0.0f) + AnchorMarginCm;
 }
 
+bool UCataclysmCombatOverlay::CanReachTheScreen(const FVector& Projected, const FVector2D& ScreenSize, float ReachPx)
+{
+	// THE Z TEST IS WHAT REJECTS ANYTHING BEHIND THE CAMERA, where X and Y mean nothing. Either value of
+	// bClampToZeroPlane works for it: with it true a point behind the camera comes back with Z forced to zero, and with
+	// it false the engine's reversed-Z projection makes Z negative there.
+	if (Projected.Z <= 0.0)
+	{
+		return false;
+	}
+
+	const double Aside = ScreenSize.X * 0.5;
+	return Projected.X >= -Aside && Projected.X <= ScreenSize.X + Aside
+		&& Projected.Y >= -ReachPx && Projected.Y <= ScreenSize.Y + ReachPx;
+}
+
 float UCataclysmCombatOverlay::RisePixelsFor(float Age)
 {
 	const float Fraction =
@@ -1371,7 +1386,8 @@ float UCataclysmCombatOverlay::AbsorbSegmentFractionFor(float Absorb, float MaxS
 	return Absorb / (FMath::Max(0.0f, MaxShield) + Absorb);
 }
 
-FString UCataclysmCombatOverlay::ShieldBarTextFor(float Shield, float MaxShield, float Absorb, float LeechPart)
+FString UCataclysmCombatOverlay::ShieldBarTextFor(float Shield, float MaxShield, float Absorb, float LeechPart,
+												  bool bCriticalStrikesFillIt)
 {
 	if (Absorb <= 0.0f)
 	{
@@ -1385,7 +1401,9 @@ FString UCataclysmCombatOverlay::ShieldBarTextFor(float Shield, float MaxShield,
 	TArray<FString> Parts;
 	if (Leech >= AbsorbPartFloor)
 	{
-		Parts.Add(FString::Printf(TEXT("%d overleech"), FigureFor(Leech)));
+		// "BARRIER" ONCE CRITICAL STRIKES FILL IT TOO (Thick Skin, 2026-12-21), the word its sentence uses.
+		Parts.Add(FString::Printf(TEXT("%d %s"), FigureFor(Leech),
+								  bCriticalStrikesFillIt ? TEXT("barrier") : TEXT("overleech")));
 	}
 	if (Rest >= AbsorbPartFloor || Parts.IsEmpty())
 	{
@@ -1423,7 +1441,8 @@ namespace CataclysmAbsorbPopup
 
 TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesFor(float Absorb, float LeechPart, float LeechCapPercent,
 															  float MaxHealth, float LeechDecayPercentPerSecond,
-															  const FString& LeechSource)
+															  const FString& LeechSource,
+															  float CriticalStrikeKeepsItSeconds)
 {
 	TArray<FString> Lines;
 	if (Absorb <= 0.0f)
@@ -1437,11 +1456,29 @@ TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesFor(float Absorb, float
 	{
 		// ITS CAP, WHEN ONE IS KNOWN: the largest row's per cent of the whole maximum health, as `NoteLeechHealed` caps it.
 		const float Cap = MaxHealth * LeechCapPercent / 100.0f;
-		const FString Source = LeechSource.IsEmpty() ? FString(TEXT("your passive tree")) : LeechSource;
+		FString Source = LeechSource.IsEmpty() ? FString(TEXT("your passive tree")) : LeechSource;
+		// ONE BARRIER WITH TWO SOURCES (Thick Skin and Open Wounds, 2026-12-21): both are named when both can fill it, and
+		// what a player of only Thick Skin holds never says "overleech". A decay row is held with every cap row, so its
+		// figure says whether leech can fill it.
+		const bool bCriticalStrikesFillIt = CriticalStrikeKeepsItSeconds > 0.0f;
+		const bool bLeechFillsIt = !bCriticalStrikesFillIt || LeechDecayPercentPerSecond > 0.0f;
+		if (bCriticalStrikesFillIt)
+		{
+			Source = bLeechFillsIt ? FString::Printf(TEXT("your critical strikes and %s"), *Source)
+								   : FString(TEXT("your critical strikes"));
+		}
+		const TCHAR* Named = bCriticalStrikesFillIt ? TEXT("Barrier") : TEXT("Overleech");
 		Lines.Add(LeechCapPercent > 0.0f && MaxHealth > 0.0f
-			? FString::Printf(TEXT("Overleech from %s: %d of at most %d (%s of maximum health)"), *Source,
+			? FString::Printf(TEXT("%s from %s: %d of at most %d (%s of maximum health)"), Named, *Source,
 							  FigureFor(Leech), FigureFor(Cap), *CataclysmAbsorbPopup::PercentText(LeechCapPercent))
-			: FString::Printf(TEXT("Overleech from %s: %d"), *Source, FigureFor(Leech)));
+			: FString::Printf(TEXT("%s from %s: %d"), Named, *Source, FigureFor(Leech)));
+		if (bCriticalStrikesFillIt)
+		{
+			const FString Kept = FString::SanitizeFloat(CriticalStrikeKeepsItSeconds, 0);
+			Lines.Add(bLeechFillsIt
+				? FString::Printf(TEXT("None of it is lost for %s seconds after a critical strike"), *Kept)
+				: FString::Printf(TEXT("All of it is lost %s seconds after your last critical strike"), *Kept));
+		}
 		if (LeechDecayPercentPerSecond > 0.0f)
 		{
 			// "NOT LEECHING" IS NO LEECH PAYMENT IN THE LAST SECOND, as `DecayLeechAbsorb` reads it.
@@ -1493,10 +1530,17 @@ TArray<FString> UCataclysmCombatOverlay::AbsorbPopupLinesOf(const AActor* Actor)
 	float MaxHealth = 0.0f;
 	VitalsOf(Actor, Health, MaxHealth);
 	return AbsorbPopupLinesFor(
-		TemporaryAbsorbOf(Actor), LeechAbsorbOf(Actor),
-		Absorbing->LargestOfItsRows(FName(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbCapStat)), MaxHealth,
+		TemporaryAbsorbOf(Actor), LeechAbsorbOf(Actor), Absorbing->BarrierCapPercent(), MaxHealth,
 		Absorbing->LargestOfItsRows(FName(UCataclysmAbilitySystemComponent::LeechOverhealAbsorbDecayStat)),
-		LeechAbsorbOf(Actor) >= AbsorbPartFloor ? LeechAbsorbSourceOf(Actor) : FString());
+		LeechAbsorbOf(Actor) >= AbsorbPartFloor ? LeechAbsorbSourceOf(Actor) : FString(),
+		Absorbing->CriticalStrikeBarrierSeconds());
+}
+
+bool UCataclysmCombatOverlay::CriticalStrikesFillTheBarrierOf(const AActor* Actor)
+{
+	const UCataclysmAbilitySystemComponent* Absorbing =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	return Absorbing && Absorbing->CriticalStrikeBarrierSeconds() > 0.0f;
 }
 
 bool UCataclysmCombatOverlay::IsOverBar(const FVector2D& Point, float Left, float Top, float Width, float Height)

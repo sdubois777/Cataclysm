@@ -503,9 +503,10 @@ bool FCataclysmForgeMockMatchChoicesTest::RunTest(const FString&)
 							  *UCataclysmForgeLayout::LearnedNote()));
 	TestTrue(TEXT("no slot, no list"), UCataclysmForgeLayout::AddAffixChoicesFor(Piece, Learned, FString(), {}).IsEmpty());
 	TestEqual(TEXT("the add row's words, before and after a choice"),
-			  UCataclysmForgeLayout::AddAffixRowLabel(FString()) + TEXT(" / ")
-				  + UCataclysmForgeLayout::AddAffixRowLabel(TEXT("Alpha")),
-			  FString(TEXT("Add a learned affix (adds at tier 1)\u2026 / Add a learned affix: Alpha (adds at tier 1)\u2026")));
+			  UCataclysmForgeLayout::AddAffixRowLabel(FString(), 1) + TEXT(" / ")
+				  + UCataclysmForgeLayout::AddAffixRowLabel(TEXT("Alpha"), 1),
+			  FString(TEXT("Add a learned affix (adds at tier 1, a hybrid at tier 3)\u2026 / Add a learned affix: Alpha (adds at tier "
+						   "1)\u2026")));
 	TestEqual(TEXT("the list's heading"), UCataclysmForgeLayout::AddAffixListHeading(TEXT("Warplate +4")),
 			  FString(TEXT("ADD AN AFFIX TO WARPLATE +4")));
 	FName Back;
@@ -598,7 +599,7 @@ bool FCataclysmForgeMockMatchAddListTest::RunTest(const FString&)
 	const FCataclysmForgeAffixChangeAction* AddRow = Screen->AffixChangeActionsShown().FindByPredicate(
 		[](const FCataclysmForgeAffixChangeAction& Each) { return Each.ButtonName == UCataclysmForgeLayout::AddAffixButtonName(); });
 	TestTrue(TEXT("the add row names it"),
-			 AddRow && AddRow->Label == UCataclysmForgeLayout::AddAffixRowLabel(TEXT("Flat energy shield regeneration")));
+			 AddRow && AddRow->Label == UCataclysmForgeLayout::AddAffixRowLabel(TEXT("Flat energy shield regeneration"), 1));
 	TestTrue(TEXT("the choice waits on the confirm"), Screen->IsConfirmWaiting());
 	TestTrue(TEXT("which says Add affix"), Screen->ConfirmText().StartsWith(TEXT("Add affix: ")));
 	const TArray<FCataclysmForgePreviewRow> Foot = Screen->Preview();

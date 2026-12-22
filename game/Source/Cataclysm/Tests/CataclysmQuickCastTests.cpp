@@ -258,7 +258,7 @@ bool FCataclysmQuickCastOnlyTheTwoBoltsAreQuick::RunTest(const FString&)
 		{TEXT("Corrupted Sentinel"), Spawn<ACataclysmCorruptedSentinelCharacter>(World, Apart * 2.0f),
 			{{TEXT("Siege Bolt"), 0.5f, true, 0.0f}, {TEXT("Brimstone Mortar"), 1.2571f, false, 8.0f}}},
 		{TEXT("Brute"), Spawn<ACataclysmBruteCharacter>(World, Apart * 3.0f),
-			{{TEXT("Stomp"), 1.4f, false, 8.0f}, {TEXT("Rip and Toss"), 1.0f, false, 12.0f}}},
+			{{TEXT("Stomp"), 1.4f, false, 8.0f}, {TEXT("Rip and Toss"), 1.67f, false, 12.0f}}},
 		{TEXT("Abyssal Warden"), Spawn<ACataclysmAbyssalWardenCharacter>(World, Apart * 4.0f),
 			{{TEXT("Molten Roar"), 2.0f, false, 12.0f}, {TEXT("Stampede"), 0.83f, false, 5.0f}}},
 		{TEXT("Gatekeeper"), Spawn<ACataclysmGatekeeperCharacter>(World, Apart * 5.0f),

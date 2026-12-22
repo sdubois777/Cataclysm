@@ -1383,6 +1383,13 @@ TArray<FName> UCataclysmDropRoll::DamageTypesAvailableTo(
 		return Available;
 	}
 
+	// ONLY A PAIR WITH A SKILL WRITTEN FOR IT, the rule character creation offers
+	// by. THE TWO TESTS ON THE ROW ARE `UCataclysmWeaponSkills::SkillsFor`'s OWN, a
+	// name and a slot the game has, so a type is listed exactly when that gives at
+	// least one skill; `Cataclysm.WrittenDamageTypes.` compares the two over every
+	// pair. NOT ONE CALL OF IT PER TYPE, which would build every skill only to count
+	// them, and a weapon's tool tip asks this whenever what is carried changes.
+	//
 	// ROWS NAMING UCataclysmWeaponSkills::WeaponIndependent ARE NOT COUNTED.
 	// Those are the auras, whose WeaponType is "All" because they apply
 	// whatever is held. Counting them would make every damage type available
@@ -1392,7 +1399,8 @@ TArray<FName> UCataclysmDropRoll::DamageTypesAvailableTo(
 	{
 		const FCataclysmWeaponSkillRow* Row =
 			reinterpret_cast<const FCataclysmWeaponSkillRow*>(Each.Value);
-		if (Row && Row->WeaponType == WeaponType)
+		if (Row && Row->WeaponType == WeaponType && !Row->SkillName.IsEmpty()
+			&& UCataclysmWeaponSkills::SlotFromName(Row->Slot) != ECataclysmAbilitySlot::None)
 		{
 			Present.Add(Row->DamageType);
 		}
@@ -1434,8 +1442,8 @@ TArray<FName> UCataclysmDropRoll::RollDamageTypes(
 	if (Most <= 0)
 	{
 		UE_LOG(LogCataclysm, Warning,
-			TEXT("A '%s' can hold at most %d damage types and %d are designed "
-				 "for it, so a drop at tier %d carries none."),
+			TEXT("A '%s' can hold at most %d damage types and has skills for %d, "
+				 "so a drop at tier %d carries none."),
 			*BaseRow.WeaponType, BaseRow.MaxDamageTypes, Pool.Num(),
 			DifficultyTier);
 		return Rolled;
@@ -1511,13 +1519,16 @@ void UCataclysmDropRoll::TopUpDamageTypes(const UDataTable* WeaponSkillTable,
 	}
 
 	TArray<FName> Pool = DamageTypesAvailableTo(WeaponSkillTable, BaseRow.WeaponType);
-	const int32 Ceiling = MaxDamageTypesFor(BaseRow, Pool.Num());
-	const int32 Wanted = FMath::Min(Count, Ceiling);
-
 	Pool.RemoveAll([&InOutDamageTypes](const FName& Type)
 	{
 		return InOutDamageTypes.Contains(Type);
 	});
+
+	// WHAT IT HOLDS AND WHAT IT CAN STILL TAKE, rather than the pool alone: a weapon
+	// that dropped before 2026-12-21 can hold a type with no skill, which is in no
+	// pool, and it keeps that one and takes the others beside it.
+	const int32 Ceiling = MaxDamageTypesFor(BaseRow, InOutDamageTypes.Num() + Pool.Num());
+	const int32 Wanted = FMath::Min(Count, Ceiling);
 	while (InOutDamageTypes.Num() < Wanted && Pool.Num() > 0)
 	{
 		const int32 Index = Stream.RandRange(0, Pool.Num() - 1);
@@ -2611,14 +2622,10 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 			// is no tier below 1. Raised after the draw rather than drawn from a smaller
 			// range, so no extra number is taken from the stream and every seeded drop keeps
 			// its base, its affixes and their rolls. `loot.roll_item` does the same.
-			if (const FCataclysmAffixRow* Row = AffixTable != nullptr
-					? AffixTable->FindRow<FCataclysmAffixRow>(Candidate.Affix, TEXT("RollItem"),
-															  /*bWarnIfMissing=*/false)
-					: nullptr;
-				Row != nullptr && Row->AffixKind.Equals(TEXT("Hybrid"), ESearchCase::IgnoreCase))
-			{
-				Rolled.Tier = FMath::Max(Rolled.Tier, UCataclysmItemValues::LowestHybridTier);
-			}
+			const FCataclysmAffixRow* Row = AffixTable != nullptr
+				? AffixTable->FindRow<FCataclysmAffixRow>(Candidate.Affix, TEXT("RollItem"), /*bWarnIfMissing=*/false)
+				: nullptr;
+			Rolled.Tier = FMath::Max(Rolled.Tier, UCataclysmItemValues::LowestTierOf(Row));
 			Rolled.Roll = Stream.FRand();
 			Rolled.DamageTypes = Candidate.DamageTypes;
 			OutItem.Affixes.Add(MoveTemp(Rolled));
