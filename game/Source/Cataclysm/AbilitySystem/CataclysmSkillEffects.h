@@ -3686,6 +3686,9 @@ public:
 	 */
 	static void NoteCrowdControlReceived(const AActor* Instigator, AActor* Target, bool bRefused);
 
+	/** The imported status effect table, held for the game's life. Public as every other table's loader is. Issue #2969. */
+	static const UDataTable* LoadStatusEffectTable();
+
 private:
 	/**
 	 * `ApplyNamedEffect` without the rules Madness takes. The public function asks
@@ -3698,8 +3701,6 @@ private:
 
 	/** Where the imported status effect table lives. */
 	static const TCHAR* StatusEffectTableAssetPath;
-
-	static const UDataTable* LoadStatusEffectTable();
 
 	/**
 	 * Apply a damage-carrying effect with the attacker's damage type on it.
