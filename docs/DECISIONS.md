@@ -2,6 +2,29 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A player who cannot walk attacks an enemy out of reach from where they stand
+
+**SAID FIRST. Not run in Unreal when this was written**, and nobody has played it. Found by reading, not in play.
+
+**The fault.** A press on an enemy out of reach walks the character into reach and then swings. A player who is pinned, or
+whom a skill of their own roots, is not walked, and nothing else was done for them: the press did nothing for as long as it
+lasted. **War's Fortify, on the two-handed crossbow, roots the player for 10 seconds so that they can shoot**, and with it
+running a press on an enemy past the crossbow's reach fired nothing. Fortress, on the shield, roots for 5.
+
+**The rule** (the coordinating session, 2026-12-21, under the owner's delegation): the press does what a press on open
+ground does, it attacks from where the player stands, and it attacks toward that enemy.
+
+**What follows from it:**
+- The attack goes toward the enemy pressed on wherever the cursor goes next, as a swing at an enemy in reach does. While a
+  movement key steers or Left Shift is held it goes toward the cursor, as ruled earlier the same day.
+- The enemy stays the target. Once the player may walk again, the walk into reach begins, with the button still down or
+  after a click: a click on an enemy follows it until the swing in reach (the owner, 2026-12-09).
+- A stunned or feared player still cannot attack, and a player whom a running skill holds or carries waits for its end.
+
+**Tests:** `Cataclysm.RootedPress.`, one: pinned, and rooted by the line Fortify lays.
+
+---
+
 ## 2026-12-21 — The Imps a taken Gatekeeper called come back on the player's side after a load
 
 **SAID FIRST.** Not run in Unreal when this was written, and nobody has played it. Found by reading, not in play.

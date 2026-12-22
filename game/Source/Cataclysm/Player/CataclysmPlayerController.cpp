@@ -3191,7 +3191,7 @@ bool ACataclysmPlayerController::TrySwingAt(AActor* Target)
 	return IsValid(Target) && TrySwing(Target);
 }
 
-bool ACataclysmPlayerController::TrySwing(AActor* Target)
+bool ACataclysmPlayerController::TrySwing(AActor* Target, const bool bOnTheSpot)
 {
 	APawn* ControlledPawn = GetPawn();
 	UCataclysmAbilitySystemComponent* AbilitySystem = GetCataclysmAbilitySystem();
@@ -3218,8 +3218,9 @@ bool ACataclysmPlayerController::TrySwing(AActor* Target)
 		return false;
 	}
 
-	// AN ATTACK TOWARD THE CURSOR ASKS FOR NOTHING IN REACH: it names no target. Issue #2949.
-	if (Target && !UCataclysmBasicAttack::TargetIsInReach(
+	// AN ATTACK TOWARD THE CURSOR ASKS FOR NOTHING IN REACH: it names no target. Issue #2949. Nor does one made on the spot
+	// by a player who cannot walk into reach.
+	if (Target && !bOnTheSpot && !UCataclysmBasicAttack::TargetIsInReach(
 			ControlledPawn, Target,
 			UCataclysmBasicAttack::ReachCmOf(AbilitySystem)))
 	{
@@ -3335,6 +3336,17 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 	if (bPressBeganOnAnEnemy && (bSteeredByAKeyThisFrame || bStandStill))
 	{
 		TrySwing(nullptr);
+		return;
+	}
+
+	// AND SO DOES A PLAYER WHO CANNOT WALK BUT CAN FIGHT, TOWARD THE ENEMY PRESSED ON: one who is pinned, or whom War's
+	// Fortify or Fortress roots. No walk into reach is ordered for them below, so until 2026-12-21 the press did nothing for
+	// as long as that lasted, 10 seconds for Fortify. Ruled by the coordinating session on that day. Aimed at the enemy
+	// wherever the cursor goes next, as a swing at one in reach is. A STUN AND A FEAR ARE REFUSED BY THE SWING ITSELF, and a
+	// skill that holds or carries the player keeps it waiting. The target is kept, so the walk begins once they may walk.
+	if (bPressBeganOnAnEnemy && PawnCannotWalk())
+	{
+		TrySwing(Target, /*bOnTheSpot=*/true);
 		return;
 	}
 

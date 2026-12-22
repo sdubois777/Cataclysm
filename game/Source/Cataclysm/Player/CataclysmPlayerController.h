@@ -1286,8 +1286,10 @@ private:
 	 * Swing if the weapon is ready: at `Target`, once it is in reach, or toward the cursor when `Target` is null, which
 	 * asks for nothing in reach. `TrySwingAt` and a press on open ground both come here, so the two swing at one rate and
 	 * are refused by the same things. Issue #2949.
+	 *
+	 * @param bOnTheSpot  swing at `Target` out of reach too, from where the player stands: for one who cannot walk to it
 	 */
-	bool TrySwing(AActor* Target);
+	bool TrySwing(AActor* Target, bool bOnTheSpot = false);
 
 	/**
 	 * Walk toward the enemy the player clicked, and swing on arrival.
@@ -1297,10 +1299,11 @@ private:
 	 * basic attack's reach to hit it, and arriving is not an event anything here
 	 * is told about. Runs every frame from `PostProcessInput`.
 	 *
-	 * AND WHAT A HELD BUTTON DOES WHEN THERE IS NO WALK, both ruled by the coordinating session on 2026-12-21 (issue
+	 * AND WHAT A HELD BUTTON DOES WHEN THERE IS NO WALK, all ruled by the coordinating session on 2026-12-21 (issue
 	 * #2949): on an enemy out of reach, a player who steers with the keys or holds the stand-still key attacks toward the
-	 * cursor from where they are; and when the enemy dies, the attack goes on toward the cursor where a press on open
-	 * ground attacks (`APressOnOpenGroundAttacks`), and ends where it does not.
+	 * cursor from where they are, and one who cannot walk (`PawnCannotWalk`) toward that enemy; and when the enemy dies, the
+	 * attack goes on toward the cursor where a press on open ground attacks (`APressOnOpenGroundAttacks`), and ends where it
+	 * does not.
 	 */
 	void UpdatePendingAttack();
 
