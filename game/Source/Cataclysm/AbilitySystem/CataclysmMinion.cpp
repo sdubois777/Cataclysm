@@ -70,6 +70,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -344,7 +345,7 @@ namespace
 
 const UDataTable* ACataclysmMinion::LoadTypeTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, MinionTypeTablePath);
+	const UDataTable* Table = CataclysmHeldTable::Load(MinionTypeTablePath);
 	if (!Table)
 	{
 		// Loudly, and naming both scripts, because the two failures look the

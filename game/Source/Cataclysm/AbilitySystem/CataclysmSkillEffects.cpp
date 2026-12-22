@@ -69,6 +69,7 @@
 // For a thrall's burn, laid only by a creature the player commands. Issue #2784.
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 #include "GameplayEffect.h"
 #include "TimerManager.h"
@@ -445,7 +446,7 @@ const TCHAR* UCataclysmSkillEffects::StatusEffectTableAssetPath =
 
 const UDataTable* UCataclysmSkillEffects::LoadStatusEffectTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, StatusEffectTableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(StatusEffectTableAssetPath);
 	if (!Table)
 	{
 		UE_LOG(LogCataclysm, Error,

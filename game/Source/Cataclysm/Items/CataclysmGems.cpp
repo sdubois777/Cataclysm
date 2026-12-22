@@ -6,6 +6,7 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmPlayerClassStats.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 
 const TCHAR* UCataclysmGems::TableAssetPath = TEXT("/Game/Data/DT_Gems.DT_Gems");
@@ -65,7 +66,7 @@ bool UCataclysmGems::AddModifier(FName Stat, const FString& ValueKind, float She
 
 const UDataTable* UCataclysmGems::LoadGeneratedTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, TableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(TableAssetPath);
 	if (!Table)
 	{
 		UE_LOG(LogCataclysm, Error,
