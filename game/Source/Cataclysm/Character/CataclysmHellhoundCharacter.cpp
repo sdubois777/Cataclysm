@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -507,10 +508,10 @@ bool ACataclysmHellhoundCharacter::ResolveBody(bool bIncludeAnimation)
 	}
 
 	USkeletalMesh* Body =
-		Cast<USkeletalMesh>(FSoftObjectPath(BodyMeshPath).TryLoad());
+		Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(BodyMeshPath));
 	if (!Body)
 	{
-		UE_LOG(LogCataclysm, Warning,
+		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(BodyMeshPath), LogCataclysm, Warning,
 			TEXT("Hellhound art not found at %s, so it is keeping the "
 				 "placeholder cylinder. This is expected without the Paragon "
 				 "Iggy and Scorch pack; see game/docs/enemy-source-assets.md."),
