@@ -4795,6 +4795,51 @@ bool FCataclysmEverySwingAsksForAnArc::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSpinIsDrawnAllRoundTest,
+	"Cataclysm.Effects.EachSwingOfASpinIsDrawnFurtherRoundAndEachOfAConeWhereItWasAimed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #813. A strike all round is swung three times with its aim held still. The second is drawn a third of a turn from
+ * the first and the third another, so the three are drawn on all sides. CONTROL: a 90 degree cone swung three times is
+ * drawn the same way each time. What the arc looks like cannot be seen here (`-nullrhi`): only what it was asked for.
+ */
+bool FCataclysmSpinIsDrawnAllRoundTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTest;
+
+	for (const bool bSpin : {true, false})
+	{
+		UWorld* World = MakeWorld();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FScopedFighter Caster(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Strike = GrantSkill<UCataclysmStrikeSkill>(
+			Caster, ECataclysmAbilitySlot::Heavy, bSpin ? TEXT("Radius=4; Angle=360") : TEXT("Radius=4; Angle=90"));
+		if (!TestNotNull(TEXT("set-up: a strike"), Strike))
+		{
+			return false;
+		}
+		TArray<float> Yaws;
+		for (int32 Swing = 0; Swing < 3; ++Swing)
+		{
+			Strike->SwingOnce();
+			Yaws.Add(UCataclysmStrikeEffect::FacingFor(UCataclysmStrikeEffect::LastDirectionAsked).Yaw);
+		}
+		const float First = FMath::Abs(FMath::FindDeltaAngleDegrees(Yaws[0], Yaws[1]));
+		const float Second = FMath::Abs(FMath::FindDeltaAngleDegrees(Yaws[1], Yaws[2]));
+		const float Third = FMath::Abs(FMath::FindDeltaAngleDegrees(Yaws[2], Yaws[0]));
+		AddInfo(FString::Printf(TEXT("%s: drawn at %.0f, %.0f and %.0f degrees"), bSpin ? TEXT("spin") : TEXT("cone"),
+								Yaws[0], Yaws[1], Yaws[2]));
+		const float Wanted = bSpin ? 120.0f : 0.0f;
+		const TCHAR* Which = bSpin ? TEXT("**A SPIN'S SWINGS ARE DRAWN A THIRD OF A TURN APART**")
+								   : TEXT("control: a cone's are drawn the same way");
+		TestEqual(FString::Printf(TEXT("%s: the first and second"), Which), First, Wanted, 0.1f);
+		TestEqual(FString::Printf(TEXT("%s: the second and third"), Which), Second, Wanted, 0.1f);
+		TestEqual(FString::Printf(TEXT("%s: the third and first"), Which), Third, Wanted, 0.1f);
+	}
+	return true;
+}
+
 // --------------------------------------------------------------------------
 // The burst at the caster, which every skill asks for
 // --------------------------------------------------------------------------

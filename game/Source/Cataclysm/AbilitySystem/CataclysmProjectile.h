@@ -580,6 +580,25 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
 	FVector FurthestReached = FVector::ZeroVector;
 
+	/**
+	 * How far, in centimetres, a stretch of `PathFlown` may stand from where the shot flew. A shot a Singularity Well bends
+	 * turns a little at every step, and a corner for each would leave a patch of ground for each. A judgement: a quarter
+	 * of a metre is a sixth of the narrowest ground a skill leaves along a path (Emberhurl's 1.5 m).
+	 */
+	static constexpr float PathToleranceCm = 25.0f;
+
+	/**
+	 * The way it flew: where it was fired from, each corner it turned at, `FurthestReached`, and for a shot that came back
+	 * the way back too. Two points for a shot that flew straight, and the same point twice for one that has not moved.
+	 * Issue #3250: what a shot leaves burning and the minions it sets off lie along this. Until 2026-12-21 they lay along
+	 * the straight line from `StartedAt` to `FurthestReached`, which a shot bent by a Singularity Well or a glance never
+	 * flew.
+	 *
+	 * THE WAY BACK ONLY WHERE IT IS ANOTHER WAY. A throw that comes straight back to a thrower who stood still flies one
+	 * line twice, and that is one line here. After a glance, or to a thrower who has moved, it is a line of its own.
+	 */
+	TArray<FVector> PathFlown() const;
+
 	/** How many legs it flew: one, or two when it came back. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Projectile")
 	int32 LegsFlown() const { return bReturning ? 2 : 1; }
@@ -1307,6 +1326,19 @@ private:
 
 	/** Unit vector along the direction of travel, on the ground plane. */
 	FVector Direction = FVector::ForwardVector;
+
+	/** Record that a step went from `From` to `To`: a corner where it turned, and how far out or back it now is. */
+	void NoteStep(const FVector& From, const FVector& To);
+
+	/** Where it stood at each step that went another way than the step before, going out and coming back. `PathFlown`. */
+	TArray<FVector> CornersOut;
+	TArray<FVector> CornersBack;
+
+	/** Where its last step on the way back took it. Read only once it is returning. */
+	FVector ReachedComingBack = FVector::ZeroVector;
+
+	/** The way its last step went, on the ground plane, or nought before the first. */
+	FVector LastStepsWay = FVector::ZeroVector;
 
 	/**
 	 * The whole horizontal distance from launch to landing, in centimetres.

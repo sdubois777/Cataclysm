@@ -2,6 +2,8 @@
 
 #include "Misc/AutomationTest.h"
 
+#if WITH_AUTOMATION_TESTS
+
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -421,3 +423,5 @@ CATACLYSM_HERALD_CUT_TEST(FCataclysmHeraldAndLegendaryLoadedTwiceTest,
 }
 
 #undef CATACLYSM_HERALD_CUT_TEST
+
+#endif // WITH_AUTOMATION_TESTS

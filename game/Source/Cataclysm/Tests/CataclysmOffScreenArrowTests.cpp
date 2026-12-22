@@ -2,6 +2,8 @@
 
 #include "Misc/AutomationTest.h"
 
+#if WITH_AUTOMATION_TESTS
+
 #include "Interface/CataclysmOffScreenArrow.h"
 
 /**
@@ -71,3 +73,5 @@ bool FCataclysmOffScreenArrowPlacementTest::RunTest(const FString& Parameters)
 	AddInfo(TEXT("OFF-SCREEN ARROW: ") + Seen);
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

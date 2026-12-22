@@ -7,12 +7,12 @@
 // For the archetype row a creature keeps, which `IsHeavilyArmoured` reads (issue #2972).
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 
 const UDataTable* UCataclysmEnemyStrength::LoadEnemyArchetypeTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(
-		nullptr, TEXT("/Game/Data/DT_EnemyArchetypes.DT_EnemyArchetypes"));
+	const UDataTable* Table = CataclysmHeldTable::Load(TEXT("/Game/Data/DT_EnemyArchetypes.DT_EnemyArchetypes"));
 	if (!Table)
 	{
 		// NAMES BOTH SCRIPTS, because the two failures look the same from here:

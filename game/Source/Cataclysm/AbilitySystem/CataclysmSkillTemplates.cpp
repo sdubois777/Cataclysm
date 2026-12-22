@@ -1732,9 +1732,9 @@ void UCataclysmStrikeSkill::FinishTheReturningThrow(ACataclysmProjectile* Shot)
 	}
 
 	// THE THROWER'S MINIONS ON THE PATH IT FLEW GO OFF, ALONG THE WHOLE FLIGHT, AS WIDE AS THE THROWN WEAPON: Marrow
-	// Lance's rule (`UCataclysmProjectileSkill::FinishOneShot`), whose line is known only when it finishes. A return
-	// flies the same line back, so from where it started to the furthest it got is the whole path.
-	DetonateOwnMinionsAlong(Shot->StartedAt, Shot->FurthestReached, ThrownRadiusCm);
+	// Lance's rule (`UCataclysmProjectileSkill::FinishOneShot`), whose line is known only when it finishes. Out and back,
+	// corners and all (issue #3250).
+	DetonateOwnMinionsAlongPath(Shot->PathFlown(), ThrownRadiusCm);
 
 	// AND EVERYTHING ELSE THE THROWER COMMANDS STRIKES THE FIRST ENEMY THE WEAPON LANDED ON GOING OUT, the row's command
 	// strike (Q1, ruled 2026-12-14), after the minions have gone off, as the swing orders it. Not onto a dead enemy.
@@ -2304,8 +2304,11 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		BeginTheWave(Apex, AimDirection(), UsersPercent, Targets);
 	}
 
-	// DRAWN WHERE THE SWING WAS MADE, the apex above. Ruled 2026-10-14.
-	UCataclysmStrikeEffect::PlayAt(Self, Apex, AimDirection(),
+	// DRAWN WHERE THE SWING WAS MADE, the apex above. Ruled 2026-10-14. AND EACH SWING OF A SPIN FURTHER ROUND THAN THE
+	// LAST, so a strike that hits on every side is seen on every side (issue #813).
+	UCataclysmStrikeEffect::PlayAt(Self, Apex,
+								   UCataclysmStrikeEffect::DirectionOfSwing(AimDirection(), SwingsMade,
+																			ArcDegrees() >= 360.0f),
 								   UCataclysmStrikeEffect::DamageTypeFor(
 									   Self, ElementTag()),
 								   ScaledRadiusCm());
@@ -4848,7 +4851,7 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 		// AND WHAT A FINISHED SHOT LEAVES WHERE IT LANDED (issue #3098): the ground the row states, or the zone a row of
 		// the user's gives a shot that states none (`LeaveGroundForFlight`), and the caster's own minions there detonated
 		// (`DetonateOwnMinionsAlong`, a circle of the shot's radius). Until 2026-12-05 a scattered throw left neither.
-		LeaveGroundForFlight(Point, Point);
+		LeaveGroundForFlight({Point, Point}, Point);
 		DetonateOwnMinionsAlong(Point, Point, ScaledRadiusCm());
 
 		// AND THE TRAP IT DEPLOYS WHERE IT LANDED, for a row stating `LeavesTrapWhereItLands=1`: "each bolt deploying a
@@ -5153,7 +5156,11 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 		// necessarily where it was aimed and not where it ended up. A throw
 		// stopped by a wall half way burns half the path; one that returns
 		// finishes back at the caster and still burns the whole flight.
-		LeaveGroundForFlight(Projectile->StartedAt, Projectile->FurthestReached);
+		//
+		// BY THE WAY IT FLEW, CORNERS AND ALL, since 2026-12-21 (issue #3250). A Singularity Well bends a shot and a
+		// glance turns it; the straight line between its two ends is ground it never crossed.
+		const TArray<FVector> Path = Projectile->PathFlown();
+		LeaveGroundForFlight(Path, Projectile->FurthestReached);
 
 		// AND THE CASTER'S OWN MINIONS ON THE LINE IT FLEW EXPLODE, IF THE ROW SAYS SO. Issue #2885, the Death draft's
 		// N3: the Staff's Marrow Lance, "every minion of yours on the line explodes". ONCE, AS IT FINISHES, ALONG THE
@@ -5171,7 +5178,7 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 			// AND NOT FOR A SHARD (DTH-STF-H-3, 2026-12-14): see `ACataclysmProjectile::bDetonatesNoMinions`.
 			if (!Projectile->bDetonatesNoMinions)
 			{
-				DetonateOwnMinionsAlong(Projectile->StartedAt, Projectile->FurthestReached, ScaledRadiusCm());
+				DetonateOwnMinionsAlongPath(Path, ScaledRadiusCm());
 			}
 		}
 
@@ -6029,8 +6036,7 @@ int32 UCataclysmProjectileSkill::BuryInStruck(const TArray<AActor*>& Struck)
 	return Buried;
 }
 
-void UCataclysmProjectileSkill::LeaveGroundForFlight(const FVector& From,
-													 const FVector& To)
+void UCataclysmProjectileSkill::LeaveGroundForFlight(const TArray<FVector>& Path, const FVector& To)
 {
 	// A THROWN WEAPON THAT EMBEDS LEAVES ITS GROUND ROUND ITSELF, where it landed, and not along its flight: the War
 	// Greatsword's Sundering Throw (issue #2972), whose embedded sword is what is walked over. See `EmbedTheWeaponAt`.
@@ -6067,7 +6073,7 @@ void UCataclysmProjectileSkill::LeaveGroundForFlight(const FVector& From,
 	// `projectile_pierce_all` travelled a line, so ground it states is left along that line.
 	if (PierceWithRows() > 0)
 	{
-		LeaveGroundAlong(From, To);
+		LeaveGroundAlongPath(Path);
 	}
 	else
 	{
@@ -6279,7 +6285,7 @@ int32 UCataclysmProjectileSkill::Land()
 void UCataclysmProjectileSkill::LandThenFinish()
 {
 	Land();
-	LeaveGroundForFlight(Origin, Destination);
+	LeaveGroundForFlight({Origin, Destination}, Destination);
 
 	// Emberhurl hits "once going out and once returning to your hand". A beam
 	// that returns has no flight time either way, so the second hit is
@@ -12814,13 +12820,10 @@ void UCataclysmMovementSkill::FinishAdvance()
 	// piece along the corners it turned at (`TurnPoints`), not on one line cut across the curve. Until 2026-12-09 the
 	// start was worked out here as the arrival less the direction times the distance walked, which is only true of a
 	// straight walk; it became wrong the day a walk could turn (WAR-SHD-M-6, issue #3119).
-	FVector PieceFrom = WalkStart;
-	for (const FVector& Corner : TurnPoints)
-	{
-		LeaveGroundAlong(PieceFrom, Corner);
-		PieceFrom = Corner;
-	}
-	LeaveGroundAlong(PieceFrom, ArrivedAt);
+	TArray<FVector> Walked = {WalkStart};
+	Walked.Append(TurnPoints);
+	Walked.Add(ArrivedAt);
+	LeaveGroundAlongPath(Walked);
 
 	// AND A ROW'S ZONES, WHERE THE WALK BEGAN AND WHERE IT ENDED, as the arrival of an instant move leaves them.
 	// Ruled 2026-10-06.

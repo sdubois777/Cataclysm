@@ -89,7 +89,7 @@ enum class ECataclysmCityUpgradeEffect : uint8
 	 *
 	 * THE FLOOR COUNT DOES NOT MOVE, AND THAT IS THE WHOLE POINT. One floor
 	 * costs one day to begin with, and this lowers the time without lowering the
-	 * depth: a fifty floor dungeon can be made to cost two days rather than
+	 * depth: a fifty floor dungeon can be made to cost 25 days rather than
 	 * fifty. It is still fifty floors deep, still worth what fifty floors are
 	 * worth, and still bites on the same schedule.
 	 *

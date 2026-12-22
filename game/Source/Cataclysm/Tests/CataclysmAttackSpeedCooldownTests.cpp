@@ -13,6 +13,9 @@
  */
 
 #include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
@@ -493,3 +496,4 @@ bool FCataclysmAttackSpeedCooldownUsedTest::RunTest(const FString&)
 	return true;
 }
 
+#endif // WITH_AUTOMATION_TESTS

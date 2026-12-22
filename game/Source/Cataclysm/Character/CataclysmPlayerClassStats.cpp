@@ -961,8 +961,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// How many projectiles are added to the one a projectile skill fires,
 		// read by UCataclysmProjectileSkill::ExtraProjectilesWithRows where the
 		// skill fires, with the skill's tags. Ruled 2026-10-12: "Skills get +1-4
-		// to projectile count". A whole number, rounded where it is read. No
-		// gameplay attribute and no base.
+		// to projectile count". AND THE BOLTS ADDED TO EACH SHOT OF A BALLISTA OR A
+		// BOLT TURRET, read by ACataclysmMinion::ExtraBoltsOfAShot (issue #3267). A
+		// whole number, rounded where it is read. No gameplay attribute and no base.
 		TEXT("projectile_count"),
 		// How many projectiles each projectile of a skill splits into at the
 		// first enemy it does not pass through, read by

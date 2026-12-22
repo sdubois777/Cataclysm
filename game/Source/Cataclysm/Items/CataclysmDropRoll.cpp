@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Engine/DataTable.h"
 // A socket's type, issue #46 slice G3, from a stream seeded through the seed mix.
@@ -42,7 +43,7 @@ namespace
 	const UDataTable* LoadTableAt(const TCHAR* Path, const TCHAR* CsvName,
 								  const TCHAR* SheetName)
 	{
-		const UDataTable* Table = LoadObject<UDataTable>(nullptr, Path);
+		const UDataTable* Table = CataclysmHeldTable::Load(Path);
 		if (!Table)
 		{
 			UE_LOG(LogCataclysm, Error,

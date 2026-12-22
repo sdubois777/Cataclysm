@@ -199,6 +199,10 @@ The following are default controls. Players with multiple damage types can map m
 
   
 
+**A click does not have to be exactly on an enemy.** A press within a metre of an enemy's body, along the floor, is a press on that enemy, and between two it is the nearer. The name of a dropped item or of a floor object under the cursor is taken first, so an item beside a creature can still be picked up. **And a press on open ground can attack:** under keyboard movement it attacks toward the cursor, and under mouse movement it does so while Left Shift is held and is a walk otherwise. Holding the button keeps attacking toward wherever the cursor then points. Opening a menu screen or pausing the game ends an attack being held, on an enemy or on open ground, and the next press starts a new one. Both are the same for every weapon. With the basic attack converted into a skill gadget or trap, only a press on an enemy places one. This answers the project owner's play test of 2026-11-26, "it's too strict with where the mouse cursor has to be, so you can't really run and gun because it just doesn't fire" (issue #2949).
+
+  
+
 **Every ability aims at the cursor, never the way the character is walking.** The project owner, 2026-11-23: "It should be towards the cursor." A basic attack clicked on an enemy is aimed at that enemy. An ability on a key is aimed at the point under the cursor, and when the cursor is on an enemy, at that enemy rather than at the floor seen behind its body. Only when the cursor points at nothing in the world, past the floor's edge, does an ability go the way the character faces.
 
   
@@ -211,7 +215,7 @@ The following are default controls. Players with multiple damage types can map m
 
 | Input | Action |
 | :-: | :-: |
-| LMB | Attack the enemy under the cursor, pick up the dropped item under the cursor, or move to the point clicked. Which one is decided by what is under the cursor. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
+| LMB | Attack the enemy under or beside the cursor, pick up the dropped item under the cursor, or move to the point clicked. Which one is decided by what is under the cursor. With Left Shift held, a press on open ground attacks toward the cursor instead of moving. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
 | Left Shift | Held: stand still. Abilities fire without the character moving. |
 | RMB | Heavy ability |
 | Q | Special ability |
@@ -245,7 +249,7 @@ WASD moves the character, so the Support ability moves off W to 1. The left mous
 | Input | Action |
 | :-: | :-: |
 | WASD | Directional movement |
-| LMB | Attack the enemy under the cursor, or pick up the dropped item under the cursor. It does not move the character; the keys do that. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
+| LMB | Attack the enemy under or beside the cursor, pick up the dropped item under the cursor, or attack toward the cursor on open ground. It does not move the character; the keys do that. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
 | Left Shift | Held: stand still. Abilities fire without the character moving. |
 | RMB | Heavy ability |
 | Q | Special ability |
@@ -3268,6 +3272,10 @@ So an Extremely Rare material is one material drop in 341, and since five materi
 
   
 
+**A piece of gear goes on by itself when a slot it fits is empty, and into the bag when none is.** Asked for by the project owner on 2026-11-28; on 2026-12-21, asked whether rings and other two-of-a-kind slots fill the second one too, the owner answered "Fill both slots". So a ring goes on while any of the eight ring slots is empty. It never replaces something worn. A one-handed weapon goes on when a hand is free and the loadout stays legal; a two-handed weapon only when both hands are empty. A piece that would take Worn Residue to or past the Consumption Threshold is not put on, because putting one on asks the player first: it goes to the bag. A full bag does not stop a piece whose slot is empty (issue #2981).
+
+  
+
 **The reach is measured flat, ignoring height.** A drop lands at the height of the creature that dropped it, so measuring in three dimensions would make loot from a tall creature, or from one that died on a step, quietly harder to pick up than the same loot on level ground, with nothing on screen to explain why.
 
   
@@ -4599,7 +4607,7 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
 
 A floor is **one level of the dungeon**: a single connected space with one entrance and one stairwell down, themed by the dungeon's Cataclysm and by its type and sub-type. A floor should take an efficient player between two and five minutes, including finding the stairs. One floor costs one day of empire time to begin with, which is why a floor is a substantial space rather than a single room.
 
-**That is a starting rate and not an invariant.** A dungeon's time-to-clear is its own property beside its floor count, and city upgrades and the empire upgrade tree lower it while the floor count stays where it is. An invested player can run a fifty floor dungeon in a couple of days; it is still fifty floors deep, still worth what fifty floors are worth, and its resolve timer is unchanged, because that scales with depth and never with the time to walk it. **Making a dungeon shallower makes it poorer. Making it quicker to walk does not** — which is what makes the two upgrades that do those things different choices rather than one written twice. Neither changes what the dungeon takes from its city: the hit is sized by the floors the dungeon was rolled with, so an upgrade that adds floors to a city's dungeons does not make them hit harder and one that removes floors does not make them hit less.
+**That is a starting rate and not an invariant.** A dungeon's time-to-clear is its own property beside its floor count, and city upgrades and the empire upgrade tree lower it while the floor count stays where it is. **A walk is a whole number of days**: what the reductions leave is rounded to the nearest day, a half rounded up, and each floor is charged whole days that add up to that figure, so some floors of a shortened walk cost none. A dungeon's resolve timer is rounded to a whole number of days where it is rolled. The owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't." The shortest walk is half the dungeon's starting depth, rounded up, the owner's ruling of 2026-12-17, so an invested player can run a fifty floor dungeon in twenty-five days; only the empire tree's The Last Stand option goes below that, to one day in a city within 7 days of falling. A fifty floor dungeon made quicker to walk is still fifty floors deep, still worth what fifty floors are worth, and its resolve timer is unchanged, because that scales with depth and never with the time to walk it. **Making a dungeon shallower makes it poorer. Making it quicker to walk does not** — which is what makes the two upgrades that do those things different choices rather than one written twice. Neither changes what the dungeon takes from its city: the hit is sized by the floors the dungeon was rolled with, so an upgrade that adds floors to a city's dungeons does not make them hit harder and one that removes floors does not make them hit less.
 
   
 
@@ -7432,7 +7440,7 @@ The Gatekeeper moves at 3.0 metres per second against classes at 3.5, 4.0 and 4.
 
   
 
-From phase 2, it drives its hammer down and 3 Imps claw out of the ground within 4 metres, to a cap of 6 alive. The Imp is the slice's swarm enemy and arrives here unchanged — a boss is built from the vocabulary the other six establish, not from new creatures. A Summon draws no marker and is answered by killing the adds; the cap makes killing them worth it, because dead Imps are only replaced on the next cast, 10 seconds later.
+From phase 2, it drives its hammer down and 3 Imps claw out of the ground within 4 metres, to a cap of 6 alive. The Imp is the slice's swarm enemy and arrives here unchanged — a boss is built from the vocabulary the other six establish, not from new creatures. A Summon draws no marker and is answered by killing the adds; the cap makes killing them worth it, because dead Imps are only replaced on the next cast, 10 seconds later. **A called Imp has the health and attack damage the floor builds an Imp with, counts as one of the floor's creatures, and pays no experience and no loot** (issues #3040 and #3051, 2026-12-21); it never keeps the floor uncleared or the stairs shut.
 
   
 

@@ -3,6 +3,7 @@
 #include "Items/CataclysmWeaponMeshes.h"
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/SoftObjectPath.h"
@@ -15,7 +16,7 @@ const FName UCataclysmWeaponMeshes::LeftHandSocket = TEXT("HandGrip_L");
 
 const UDataTable* UCataclysmWeaponMeshes::LoadTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, TableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(TableAssetPath);
 	if (!Table)
 	{
 		// NAMING BOTH SCRIPTS, because the two failures look the same from

@@ -2066,6 +2066,11 @@ INVENTORY = {
      'FName(MachineExtraBoltLessPercentStat), Asking, 0.0f'):
         "the summoner's per cent less for each extra bolt of a machine's shot, asked by ExtraBoltsOfAShot with "
         "the same tags when it fires; the figure is the machine's, not a blow's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(UCataclysmProjectileSkill::ProjectileCountStat), Asking, 0.0f'):
+        "the summoner's projectile_count, one more whole bolt each for Ballista's and Bolt Turret's shots (issue #3267), "
+        "asked by ExtraBoltsOfAShot with the same tags when it fires, and only when they hold Type.Projectile; the count "
+        "is the machine's, not a blow's",
     # THE BOLT TURRET'S FAN, WAR-XB-S-1, 2026-12-14: how much less every bolt of a machine's shot deals.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
      'FName(MachineEveryBoltLessPercentStat), TypeAndPlacingSkillTags(), 0.0f'):

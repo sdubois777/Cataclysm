@@ -401,9 +401,9 @@ on what evidence at the time.
   **It is not an invariant of the design.** In the game, city upgrades and the
   empire upgrade tree lower the days a dungeon takes to walk while its floor
   count stays where it is, so an invested player can run a fifty floor dungeon in
-  a couple of days. **Depth and reward are the same axis; depth and time are not,
-  once a player has invested.** This model has no upgrades, so here the two never
-  come apart.
+  25 days, half its floors, the least a walk can cost. **Depth and reward are
+  the same axis; depth and time are not, once a player has invested.** This model
+  has no upgrades, so here the two never come apart.
 - **Resolve timers scale with depth**: `resolve_days = base + floors * ratio`.
   A flat timer table cannot coexist with the rule above — a 40-floor dungeon
   on a 30-day timer is unsavable no matter how well the player plays.

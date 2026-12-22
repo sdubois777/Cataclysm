@@ -373,9 +373,10 @@ public:
 	//
 	// A STARTING RATE AND NOT AN INVARIANT. City upgrades and the empire tree
 	// lower the days a dungeon takes to walk while its floor count stays where
-	// it is, so a floor of an invested player's fifty floor dungeon can cost a
-	// fraction of a day. `FCataclysmDungeon::WalkDaysPerFloor` is the rate this
-	// actually charges, and `SpendFloorTimeInTheEmpire` below spends it.
+	// it is, so some floors of an invested player's dungeon cost a day and others
+	// none: a floor is charged whole days since 2026-12-21, never part of one.
+	// `UCataclysmEmpireRun::WalkDaysForFloor` is what a floor is charged, and
+	// `SpendFloorTimeInTheEmpire` below spends it.
 	//
 	// DEPTH AND REWARD ARE THE SAME AXIS. DEPTH AND TIME ARE NOT, once a player
 	// has invested in separating them. A dungeon made shallower is made poorer;
@@ -415,8 +416,8 @@ public:
 	 *   3. Spends a floor's worth of time, because the player is now standing
 	 *      on floor 1. A floor costs a day to begin with, so walking N floors
 	 *      costs N days at that starting rate -- one for arriving and one for
-	 *      each descent -- and less once a city upgrade has lowered the
-	 *      dungeon's `WalkDaysPerFloor`.
+	 *      each descent -- and less once a city upgrade or the empire tree has
+	 *      shortened the walk (`UCataclysmEmpireRun::WalkDaysForFloor`).
 	 *
 	 * @return whether a dungeon of that number is standing on the map
 	 */
@@ -1703,6 +1704,31 @@ public:
 	 */
 	void RaiseKeepingWhatTheFloorSet(ACataclysmEnemyCharacter* Creature, int32 Rung, int32 ModifierSeed,
 									 float* HealthShareKept = nullptr, float* ShieldShareKept = nullptr);
+
+	/**
+	 * The attack damage of an Imp a creature calls on this floor, as `ApplyDesignedStats` builds an Imp's: the floor's
+	 * enemy score for the Imp's archetype row at its own rung (`UCataclysmEnemyStrength::StartingFiguresFor`), and the
+	 * fixed `ImpAttackDamage` when a table is missing. Before the rung's scale, which the creature applies itself.
+	 * Issue #3040. The rung is not rolled and no modifiers are drawn: this gives the damage alone.
+	 */
+	virtual float CalledImpAttackDamage(const ACataclysmEnemyCharacter& Imp) const override;
+
+	/**
+	 * The health of an Imp a creature calls on this floor, from the same figures as `CalledImpAttackDamage`, and the
+	 * fixed `ImpHealth` when a table is missing. Issue #3040; the owner, 2026-12-02: "Scale their health too."
+	 */
+	virtual float CalledImpHealth(const ACataclysmEnemyCharacter& Imp) const override;
+
+	/**
+	 * A creature another creature called during its fight joins the floor: on `FloorEnemies`, so every rule that reads the
+	 * floor's list reaches it, and marked as raised, so it never holds a floor uncleared or its stairs shut, as a Plague
+	 * Convergence's arrivals do not. Issue #3051, ruled by the coordinating session 2026-12-21. Its death's pay is the
+	 * caller's to take away (`ACataclysmEnemyCharacter::bDiesUnpaid`). Asked by the Gatekeeper's Call the Damned.
+	 *
+	 * NOT WHAT PLACING A CREATURE DOES (`SpawnPlacedCreature`): no illusion, no modifier every creature of the floor
+	 * holds, no raised rung and no floor section is given to it.
+	 */
+	void NoteACalledCreature(ACataclysmEnemyCharacter& Called);
 
 	/**
 	 * Makes one creature belong to the Cataclysm that sent the dungeon being walked: its `DamageType` becomes
@@ -3926,6 +3952,8 @@ public:
 	static constexpr const TCHAR* RaisedAbyssalRiftHunter = TEXT("AbyssalRiftHunter");
 	/** A Risen of the Death arena: its group is the headstone it climbed from. Slice 2b of the Death boss. */
 	static constexpr const TCHAR* RaisedGraveRisen = TEXT("GraveRisen");
+	/** A creature another creature called onto the floor, the Gatekeeper's Imps (`bCalledOntoTheFloor`). Issue #3051. */
+	static constexpr const TCHAR* RaisedCalledOntoTheFloor = TEXT("CalledOntoTheFloor");
 
 	/** Trick or Treat, for tests: the pair a trick raised that still stands. Issue #753, Group 3d-4a. */
 	TArray<ACataclysmEnemyCharacter*> TrickOrTreatPairStanding() const;
@@ -6742,6 +6770,14 @@ private:
 	 */
 	UPROPERTY(Transient)
 	TObjectPtr<class UExponentialHeightFogComponent> NecroticGroundFog;
+	/**
+	 * The actor that holds Necrotic Ground's fog, spawned for the floor and destroyed with it. THE GAME MODE CANNOT
+	 * HOLD THE FOG ITSELF: it is an `AInfo`, which is hidden in game, and a scene component whose owner is hidden is
+	 * never drawn (`USceneComponent::ShouldRender`), so the fog the game mode held from issue #3026 until 2026-12-09
+	 * worked and was never seen.
+	 */
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> NecroticGroundFogHolder;
 	float NecroticGroundSecondsToNextBurn = 0.0f;
 	float NecroticGroundHealingLessApplied = 0.0f;
 
@@ -8055,12 +8091,12 @@ private:
 	 * `tools/tests/test_game_readme_is_true.py` is what holds that claim to
 	 * whatever `game/README.md` says.
 	 *
-	 * NOT ALWAYS A WHOLE DAY. A floor costs one day by default, and a city
-	 * upgrade can lower the rate for the dungeons that city receives WITHOUT
-	 * lowering their floor count -- a fifty floor dungeon may cost two days, so
-	 * one of its floors costs a twenty-fifth of a day.
-	 * `FCataclysmDungeon::WalkDaysPerFloor` is the rate and
-	 * `UCataclysmDayClock::SpendDays` is what turns fractions into whole days.
+	 * ALWAYS WHOLE DAYS, AND SOMETIMES NONE. A floor costs one day by default,
+	 * and city upgrades and the empire tree shorten a dungeon's walk WITHOUT
+	 * lowering its floor count -- a fifty floor dungeon may cost twenty-five
+	 * days, so every other floor is charged a day and the rest none.
+	 * `UCataclysmEmpireRun::WalkDaysForFloor` spreads the days, since the owner's
+	 * rule of 2026-12-21; until then each floor cost the same part of a day.
 	 *
 	 * A WHOLE DAY WHEN NO DUNGEON IS BOUND, which is what pressing Play gives
 	 * you: a sandbox descent has no empire dungeon to take a rate from.

@@ -122,6 +122,22 @@ public:
 	static FRotator FacingFor(const FVector& Direction);
 
 	/**
+	 * How much further round the caster each swing of a spin is drawn than the one before it. Issue #813, 2026-12-21.
+	 *
+	 * THE ARC IS ONE SLASH IN ONE DIRECTION, and a strike all round hits in every direction: six swings of Pyroclasm with
+	 * the cursor still drew six arcs on top of each other. A third of a turn, so any three swings in a row are drawn on
+	 * all sides. A FIXED TURN AND NOT A SHARE OF THE USE, so it does not change with how many swings attack speed gives.
+	 */
+	static constexpr float SpinTurnDegrees = 120.0f;
+
+	/**
+	 * Which way swing number `SwingIndex` of one use is drawn, the first being nought: where the caster aimed, turned by
+	 * `SpinTurnDegrees` for each swing before it when the strike hits all round. A cone is drawn where it was aimed,
+	 * every swing.
+	 */
+	static FVector DirectionOfSwing(const FVector& Aim, int32 SwingIndex, bool bAllRound);
+
+	/**
 	 * Which damage type the arc draws in.
 	 *
 	 * DRAWING IN A DAMAGE TYPE AND DEALING ONE ARE DIFFERENT QUESTIONS, and
@@ -185,6 +201,9 @@ public:
 	 * no guard at all on whether it is still wired up.
 	 */
 	static int32 TimesAsked;
+
+	/** The direction the last arc was asked for in. Kept for the reason `TimesAsked` is: no test can see the arc. */
+	static FVector LastDirectionAsked;
 
 	/**
 	 * Draws the swing.
