@@ -211,6 +211,11 @@ namespace
 		{ TEXT("target_neighbours_at_least"),   ECataclysmStatCondition::TargetNeighboursAtLeast },
 		{ TEXT("target_stands_alone"),          ECataclysmStatCondition::TargetStandsAlone },
 		{ TEXT("target_in_inner_half_of_area"), ECataclysmStatCondition::TargetInInnerHalfOfArea },
+		// THE MAW'S FOUR, 2026-12-22: its two clocks, the health of whoever strikes, and an enemy that cannot move.
+		{ TEXT("seconds_after_enemy_eaten"),    ECataclysmStatCondition::WithinSecondsOfEnemyEaten },
+		{ TEXT("ate_an_elite_within_seconds"),  ECataclysmStatCondition::WithinSecondsOfEliteEaten },
+		{ TEXT("opponent_health_below"),        ECataclysmStatCondition::OpponentHealthBelowPercent },
+		{ TEXT("target_cannot_move"),           ECataclysmStatCondition::TargetCannotMove },
 	};
 
 	struct FNamedStatScale
@@ -520,8 +525,9 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::LeechingLife:
 	case ECataclysmStatCondition::TargetStandsAlone:
 	case ECataclysmStatCondition::TargetInInnerHalfOfArea:
+	case ECataclysmStatCondition::TargetCannotMove:
 		// NAMES A STATE OR A KIND OF BLOW RATHER THAN A THRESHOLD, so there is
-		// nothing for a number to be compared against. Each of the sixty-five says
+		// nothing for a number to be compared against. Each of the sixty-six says
 		// so in its own comment in the header, and
 		// `tools/tests/test_the_condition_count_sentences_agree_with_the_code.py`
 		// holds this count and the header's to the case labels (issue #1640).
@@ -678,6 +684,8 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::WithinSecondsOfMeleeHitTaken:
 	case C::WithinSecondsOfCrowdControl:
 	case C::WithinSecondsOfEnemyMoved:
+	case C::WithinSecondsOfEnemyEaten:
+	case C::WithinSecondsOfEliteEaten:
 	case C::StationaryForSeconds:
 	case C::PlayerStationaryForSeconds:
 	// AND A GADGET'S OWN HEALTH AND ITS FALL BELOW A QUARTER, which change with no notice this pipeline hears (window 2).
@@ -809,6 +817,8 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::TargetNeighboursAtLeast:
 	case C::TargetStandsAlone:
 	case C::TargetInInnerHalfOfArea:
+	case C::OpponentHealthBelowPercent:
+	case C::TargetCannotMove:
 		return EOn::TheBlowOrSkill;
 
 	// WHETHER THE CHARACTER IS HELD BY CROWD CONTROL, which ends on a timer nothing tells a cached stat about. The War
@@ -1043,6 +1053,21 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// The same two rules as every clock.
 		return State.SecondsSinceEnemyMoved >= 0.0f
 			&& State.SecondsSinceEnemyMoved <= Value;
+
+	case ECataclysmStatCondition::WithinSecondsOfEnemyEaten:
+		// The same two rules as every clock.
+		return State.SecondsSinceEnemyEaten >= 0.0f
+			&& State.SecondsSinceEnemyEaten <= Value;
+
+	case ECataclysmStatCondition::WithinSecondsOfEliteEaten:
+		// The same two rules as every clock.
+		return State.SecondsSinceEliteEaten >= 0.0f
+			&& State.SecondsSinceEliteEaten <= Value;
+
+	case ECataclysmStatCondition::OpponentHealthBelowPercent:
+		// STRICTLY BELOW, as `TargetHealthBelowPercent` is; not known refuses.
+		return State.Blow.OpponentHealthPercent >= 0.0f
+			&& State.Blow.OpponentHealthPercent < Value;
 
 	case ECataclysmStatCondition::SkillHealthCostAbovePercent:
 		// STRICTLY ABOVE, WHICH IS THE OPPOSITE BOUNDARY FROM EVERY OTHER
@@ -1376,6 +1401,9 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 
 	case ECataclysmStatCondition::TargetInInnerHalfOfArea:
 		return State.bTargetInInnerHalfOfArea;
+
+	case ECataclysmStatCondition::TargetCannotMove:
+		return State.bTargetCannotMove;
 
 	case ECataclysmStatCondition::TargetCarriesCripple:
 		// THE EXPLICIT TAG AND NOT AN IMPLIED PARENT. Issue #1515.

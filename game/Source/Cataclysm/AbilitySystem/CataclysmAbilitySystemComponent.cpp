@@ -1552,6 +1552,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	State.SecondsSinceMeleeHitTaken = SecondsSinceMeleeHitTaken();
 	State.SecondsSinceCrowdControl = SecondsSinceCrowdControlApplied();
 	State.SecondsSinceEnemyMoved = SecondsSinceEnemyMoved();
+	State.SecondsSinceEnemyEaten = UCataclysmEating::SecondsSinceEaten(this);
+	State.SecondsSinceEliteEaten = UCataclysmEating::SecondsSinceEliteEaten(this);
 	// AND THE SABOTEUR'S "UNDER ATTACK", 2026-11-25: since one of this character's gadgets took a landed blow.
 	State.SecondsSinceGadgetStruck = SecondsSinceGadgetStruck();
 	State.SecondsInCombat = SecondsInCombat();
@@ -2587,6 +2589,7 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 	bool bWantsNeighbours = false;
 	bool bWantsAlone = false;
 	bool bWantsInnerHalf = false;
+	bool bWantsCannotMove = false;
 	for (const FCataclysmStatModifier& Modifier : Modifiers)
 	{
 		// BOTH CONDITIONS ASK, the second as the first does. Issue #1833, ruled
@@ -2707,6 +2710,10 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 			case ECataclysmStatCondition::TargetInInnerHalfOfArea:
 				bWantsInnerHalf = true;
 				break;
+			// AND WHETHER IT CANNOT MOVE: The Maw's Nowhere Quick (2026-12-22).
+			case ECataclysmStatCondition::TargetCannotMove:
+				bWantsCannotMove = true;
+				break;
 			default:
 				break;
 			}
@@ -2749,7 +2756,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 		if (bWantsAilments && bWantsHealth && bWantsBoss && bWantsHistory && bWantsZone && bWantsSiphon
 			&& bWantsSilence && bWantsMoving && bWantsYourCurse && bWantsYourPoisonOrBleed && bWantsNearKill
 			&& bWantsBehind && bWantsMovementSkillHit && bWantsRarity && bWantsNecrosis && bWantsShadowMark
-			&& bWantsThreatAgainstYou && bWantsTrapHistory && bWantsNeighbours && bWantsAlone && bWantsInnerHalf)
+			&& bWantsThreatAgainstYou && bWantsTrapHistory && bWantsNeighbours && bWantsAlone && bWantsInnerHalf
+			&& bWantsCannotMove)
 		{
 			// NOTHING LEFT TO LEARN, so stop rather than walking the rest.
 			break;
@@ -2765,9 +2773,16 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 		|| (!bWantsAilments && !bWantsHealth && !bWantsBoss && !bWantsHistory && !bWantsZone && !bWantsSiphon
 			&& !bWantsSilence && !bWantsMoving && !bWantsYourCurse && !bWantsYourPoisonOrBleed && !bWantsNearKill
 			&& !bWantsBehind && !bWantsMovementSkillHit && !bWantsRarity && !bWantsNecrosis && !bWantsShadowMark
-			&& !bWantsThreatAgainstYou && !bWantsTrapHistory && !bWantsNeighbours && !bWantsAlone && !bWantsInnerHalf))
+			&& !bWantsThreatAgainstYou && !bWantsTrapHistory && !bWantsNeighbours && !bWantsAlone && !bWantsInnerHalf
+			&& !bWantsCannotMove))
 	{
 		return State;
+	}
+
+	// WHETHER IT CANNOT MOVE: "held, rooted, stunned or knocked down" (The Maw, 2026-12-22). A root is a pin.
+	if (bWantsCannotMove)
+	{
+		State.bTargetCannotMove = UCataclysmSkillEffects::IsPinned(Target) || UCataclysmSkillEffects::CannotAct(Target);
 	}
 
 	// WHO STANDS NEAR THE TARGET, AND WHETHER NOBODY DOES: the Singularity's tree, stage 2 (2026-12-21). THE ASKER'S OWN
@@ -4491,6 +4506,11 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	EnemyMovedRowActedAtSeconds.Reset();
 	QueuedEnemiesMoved.Reset();
 	EnemyMoves = FCataclysmEnemyMoveState();
+	// AND WHAT THE MAW'S EATING LEFT (2026-12-22): its two clocks, and any enemy eaten still waiting for its event. NOT WHO IS
+	// EATING THIS CHARACTER, which is another's and stands only while a hit is written.
+	Eating.LastEatenAtSeconds = -1.0f;
+	Eating.LastEliteEatenAtSeconds = -1.0f;
+	Eating.Waiting.Reset();
 	DamageToBleedingUntilSeconds = -1.0f;
 	DisplacementCount = 0;
 	LastDisplacedAtSeconds = -1.0f;
@@ -11669,6 +11689,28 @@ void UCataclysmAbilitySystemComponent::DrainQueuedEnemiesMoved()
 	}
 }
 
+void UCataclysmAbilitySystemComponent::DrainEnemiesEaten()
+{
+	// ONLY THE OUTERMOST CALL, AT DEPTH NOUGHT, as `DrainQueuedEnemiesMoved` says of itself.
+	if (PoolActionDepth > 0 || Eating.bDraining)
+	{
+		return;
+	}
+	TGuardValue<bool> Draining(Eating.bDraining, true);
+	while (!Eating.Waiting.IsEmpty())
+	{
+		if (!GetAvatarActor())
+		{
+			Eating.Waiting.Reset();
+			return;
+		}
+		// ONE GONE SINCE WAS EATEN ALL THE SAME, so its event is raised naming nobody.
+		const TWeakObjectPtr<const AActor> Next = Eating.Waiting[0];
+		Eating.Waiting.RemoveAt(0);
+		ActOnEvent(FName(UCataclysmEating::EnemyEatenEvent), /*EventTags=*/nullptr, 0.0f, /*bLanded=*/true, Next.Get());
+	}
+}
+
 /**
  * Whether a status a row names is an ailment of the ailment table: the stun, a random debuff and all five damage over
  * time draw from it, and a name of the table is one. Stagger and silence are not. For the two drawbacks that change the
@@ -11755,6 +11797,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 	{
 		DrainQueuedAfflictedDeaths();
 		DrainQueuedEnemiesMoved();
+		DrainEnemiesEaten();
 		DrainQueuedSkillTrapSetOffs();
 	};
 	TGuardValue<int32> Depth(PoolActionDepth, 1);
@@ -13632,14 +13675,7 @@ bool UCataclysmAbilitySystemComponent::ExecuteIfLeftBelow(const FExecuteAsked& A
 	{
 		return false;
 	}
-	// MARKED AS AN EXECUTE WHILE IT KILLS, so the death notice built inside the kill says so: Reaper's Edge's double
-	// Fervour reads it (the Death trees' slice C4d1, 2026-11-25). A cull, which shares `KillIfLeftBelow`, is not marked.
-	bool bKilled = false;
-	{
-		TGuardValue<bool> Executing(bBeingExecuted, true);
-		bKilled = KillIfLeftBelow(By, Asked.BelowPercent);
-	}
-	if (!bKilled)
+	if (!ExecuteWithNoRow(By, Asked.BelowPercent))
 	{
 		return false;
 	}
@@ -13649,6 +13685,14 @@ bool UCataclysmAbilitySystemComponent::ExecuteIfLeftBelow(const FExecuteAsked& A
 		Asker->NoteExecuteMade(Asked.TriggerKey, Asked.TriggerCooldownSeconds);
 	}
 	return true;
+}
+
+bool UCataclysmAbilitySystemComponent::ExecuteWithNoRow(AActor* By, float BelowPercent)
+{
+	// MARKED AS AN EXECUTE WHILE IT KILLS, so the death notice built inside the kill says so: Reaper's Edge's double
+	// Fervour reads it (the Death trees' slice C4d1, 2026-11-25). A cull, which shares `KillIfLeftBelow`, is not marked.
+	TGuardValue<bool> Executing(bBeingExecuted, true);
+	return KillIfLeftBelow(By, BelowPercent);
 }
 
 bool UCataclysmAbilitySystemComponent::KillIfLeftBelow(AActor* By, float BelowPercent)
@@ -16177,6 +16221,7 @@ void UCataclysmAbilitySystemComponent::ActOnWhatWaitedForTheAbilityList()
 	DrainWaitingGadgetDeathCasts();
 	DrainQueuedAfflictedDeaths();
 	DrainQueuedEnemiesMoved();
+	DrainEnemiesEaten();
 	DrainQueuedSkillTrapSetOffs();
 	DrainQueuedGadgetShotsAtTrapEnemies();
 	// AND THE VOLLEYS THE ACTIVATION CALLED FOR, Phalanx Stance's. 2026-12-21.

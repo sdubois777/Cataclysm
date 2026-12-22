@@ -2299,6 +2299,35 @@ enum class ECataclysmStatCondition : uint8
 	 */
 	TargetInInnerHalfOfArea
 		UMETA(DisplayName = "Target In Inner Half Of Area"),
+
+	/**
+	 * The character ate an enemy within the last `ConditionValue` seconds: The Maw's Toward the Next, Quick Jaws and Shaken
+	 * Apart, "for 4 seconds after you eat an enemy" (the tree the owner approved on 2026-12-22). What eating is:
+	 * `UCataclysmEating`. At or within, and a negative reading refuses, as for every clock above. Appended with the three
+	 * below, so no other condition's value moves.
+	 */
+	WithinSecondsOfEnemyEaten
+		UMETA(DisplayName = "Within Seconds Of Enemy Eaten"),
+
+	/** The same clock for an Elite or stronger enemy alone: The Maw's Loud Eater. */
+	WithinSecondsOfEliteEaten
+		UMETA(DisplayName = "Within Seconds Of Elite Eaten"),
+
+	/**
+	 * Whoever dealt the blow being taken has less than `ConditionValue` per cent of its health as the blow arrives: The Maw's
+	 * No Getting Up, "Enemies below 50% health deal 1.5% less damage to you" (2026-12-22). THE OTHER END FROM
+	 * `TargetHealthBelowPercent`, and STRICTLY BELOW as that one is. Read from `Blow.OpponentHealthPercent`; -1 (not a
+	 * creature, a tick, no blow in hand) refuses.
+	 */
+	OpponentHealthBelowPercent
+		UMETA(DisplayName = "Opponent Health Below Percent"),
+
+	/**
+	 * The character struck cannot move: it is held, rooted, stunned or knocked down. The Maw's Nowhere Quick (2026-12-22).
+	 * NOT ONE THAT Nowhere to Run KEEPS NEAR, which may still move toward its holder. IT TAKES NO VALUE: it names a state.
+	 */
+	TargetCannotMove
+		UMETA(DisplayName = "Target Cannot Move"),
 };
 
 /**
@@ -3463,6 +3492,12 @@ struct CATACLYSM_API FCataclysmBlowContext
 	int32 OpponentRarityStep = -1;
 
 	/**
+	 * The share of its health, in per cent, that whoever is on the other side of the blow has left, or -1 when it is not
+	 * known. For `OpponentHealthBelowPercent` (2026-12-22). Filled by `BlowContextFor` from the hit's `AttackerHealthPercent`.
+	 */
+	float OpponentHealthPercent = -1.0f;
+
+	/**
 	 * Metres from the character that dealt this blow to the one taking it, or
 	 * -1 when it is not known.
 	 *
@@ -3804,6 +3839,15 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float SecondsSinceEnemyMoved = -1.0f;
+
+	/**
+	 * Seconds since the character last ate an enemy, and since it last ate an Elite or stronger one. Negative means neither
+	 * known nor ever, as above. See `ECataclysmStatCondition::WithinSecondsOfEnemyEaten`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float SecondsSinceEnemyEaten = -1.0f;
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float SecondsSinceEliteEaten = -1.0f;
 
 	/**
 	 * How much of the class resource the character is holding. Issue #980.
@@ -4583,6 +4627,10 @@ struct CATACLYSM_API FCataclysmStatConditions
 	/** Whether the character struck stands in the inner half of the area struck. See `TargetInInnerHalfOfArea`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bTargetInInnerHalfOfArea = false;
+
+	/** Whether the character struck cannot move now. Filled by `WithTargetState` when a row asks. See `TargetCannotMove`. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bTargetCannotMove = false;
 
 	/**
 	 * Whether the kill being acted on was an execute. The Death trees' slice C4d1 (2026-11-25). Filled by
@@ -6947,7 +6995,7 @@ public:
 	 *
 	 * FOR A TEST THAT HAS TO COVER ALL OF THEM RATHER THAN A LIST WRITTEN OUT
 	 * TWICE. A test naming the conditions by hand passes for ever after somebody
-	 * adds a hundred-and-thirtieth, which is the drift that put the passive tree eight
+	 * adds a hundred-and-thirty-fourth, which is the drift that put the passive tree eight
 	 * names behind this table in the first place.
 	 */
 	static void AllConditionNames(TArray<FString>& OutNames);
@@ -6965,7 +7013,7 @@ public:
 	 * Whether a condition compares `ConditionValue` against anything.
 	 * Issue #1581.
 	 *
-	 * SIXTY-FIVE OF THE HUNDRED-AND-TWENTY-NINE COMPARE NOTHING. They are the case labels
+	 * SIXTY-SIX OF THE HUNDRED-AND-THIRTY-THREE COMPARE NOTHING. They are the case labels
 	 * before the first `return false;` in `ConditionTakesAValue`, and this
 	 * sentence no longer lists them by hand: the hand list rotted with the
 	 * count. Both numbers are read out of the code by

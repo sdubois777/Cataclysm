@@ -382,6 +382,12 @@ struct CATACLYSM_API FCataclysmDeathNotice
 	bool bByAnExecute = false;
 
 	/**
+	 * Whether the killer ate it: The Maw's hit killed it or left it below the eating limit (`UCataclysmEating`, 2026-12-22).
+	 * Read while the health loss is being written, as `bByAnExecute` is.
+	 */
+	bool bEatenByTheKiller = false;
+
+	/**
 	 * Whether the killing blow was a minion's detonation: a hit of the killer's own skill, struck from where a minion of
 	 * its went off (`FCataclysmHitDelivery::bIsAMinionsDetonation`). `Killer` is the skill's character then, so nothing
 	 * else here says that a minion made the kill. Read by `UCataclysmCombatEvents::IsAKillByAFollowerOf`. 2026-12-21.

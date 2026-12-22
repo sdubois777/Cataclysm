@@ -478,6 +478,7 @@ void UCataclysmCombatEvents::NoteDeath(AActor* Victim)
 	if (System)
 	{
 		Notice.bByAnExecute = System->IsBeingExecuted();
+		Notice.bEatenByTheKiller = UCataclysmEating::IsBeingEatenBy(System, Notice.Killer);
 	}
 
 	++Events->Deaths;

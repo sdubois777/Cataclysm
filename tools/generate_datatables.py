@@ -6989,6 +6989,19 @@ CONDITIONS = {
     # and knockdown of an enemy, a steady pull included; it derives the event
     # `enemy_moved`, which is raised at most once a second for each enemy.
     "seconds_after_enemy_moved": (0.0, 60.0, "a number of seconds"),
+    # THE MAW'S FOUR (2026-12-22). "For 4 seconds after you eat an enemy" is
+    # `seconds_after_enemy_eaten`, stamped by `UCataclysmEating::NoteEaten`; it
+    # derives the event `enemy_eaten`, raised for each enemy eaten. "For 6 seconds
+    # after you eat an Elite or stronger enemy" is `ate_an_elite_within_seconds`,
+    # NOT NAMED AS A CLOCK, because a clock's name derives an event and no event of
+    # its own is raised. "Enemies below 50% health deal less damage to you" is
+    # `opponent_health_below`, about whoever strikes, beside `target_health_below`
+    # about whoever is struck. "Enemies that cannot move" is `target_cannot_move`:
+    # held, rooted, stunned or knocked down.
+    "seconds_after_enemy_eaten": (0.0, 60.0, "a number of seconds"),
+    "ate_an_elite_within_seconds": (0.0, 60.0, "a number of seconds"),
+    "opponent_health_below": (0.0, 100.0, "a percentage of maximum health"),
+    "target_cannot_move": None,
     # ITS TREE'S STAGE 2 (2026-12-22): "an enemy that has another enemy within 2
     # metres of it" and "two or more other enemies" are
     # `target_neighbours_at_least` with 1 and 2; "an enemy with no other enemy
@@ -10250,6 +10263,9 @@ EVENTS_WHOSE_CHARACTER_CANNOT_BE_STRUCK = (
     # moved, which the blow that moved it may have killed; NO STRIKE ON IT IS
     # RULED, as for `trap_triggered` above.
     "enemy_moved",
+    # The Maw's tree, 2026-12-22. `enemy_eaten` carries the enemy eaten, which is
+    # dead: nothing a row may strike.
+    "enemy_eaten",
 )
 
 #: The most a strike may be, in per cent of attack damage. A bound for typing
@@ -15044,6 +15060,7 @@ CONDITIONS_OF_A_BLOW_TAKEN = frozenset({
     "melee_hit_while_moving",
     "opponent_carries_weaken",
     "opponent_first_struck_by_you_seconds_ago",
+    "opponent_health_below",
     "opponent_is_boss",
     # AND READ THE BLOW'S ATTACKER RUNG, the Death trees' slice C6b3 (2026-11-25).
     "opponent_rarity_at_least",
@@ -15059,6 +15076,8 @@ CONDITIONS_OF_A_HIT_DEALT = frozenset({
     "target_neighbours_at_least",
     "target_stands_alone",
     "target_in_inner_half_of_area",
+    # THE MAW'S NOWHERE QUICK (2026-12-22): the character struck is held, rooted, stunned or knocked down.
+    "target_cannot_move",
     # THE WAR TREES' SLICE E1 (2026-11-27): a Bleed the character struck carries.
     "target_carries_bleed",
     "enemies_hit_at_least",
@@ -15184,6 +15203,11 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     # not decay out of combat".
     "fervour_per_enemy_moved": ASKER_PASSES_A_HIT_DEALT,
     "fervour_move_decay_per_second": ASKER_PASSES_NOTHING_MORE,
+    # AND THE MAW'S (2026-12-22): the Fervour an enemy eaten pays, asked with that enemy as the target
+    # (`UCataclysmFervour::GainOnEnemyEaten`), so the rarity rows of its starting node are judged; and hunger's rate, with
+    # the wearer's state alone (`UCataclysmFervour::HungerStep`).
+    "fervour_per_enemy_eaten": ASKER_PASSES_A_HIT_DEALT,
+    "fervour_hunger_decay_per_second": ASKER_PASSES_NOTHING_MORE,
     # AND THE RAVAGER'S DECAY (2026-12-21), asked by `UCataclysmFervour::DecayStep` with the wearer's state alone. The
     # row under a condition is the enchantment "Your Fervour does not decay out of combat"'s.
     "fervour_decay_per_second": ASKER_PASSES_NOTHING_MORE,
@@ -15455,7 +15479,9 @@ CONDITIONS_OF_A_HIT_DEALT_AN_ASKER_DOES_NOT_PASS: dict[str, frozenset[str]] = {
                     "boss_hits_counted_as_a_kill_every",
                     # AND THE FERVOUR A MOVE PAYS, asked with the enemy moved and
                     # nothing else (the Singularity's tree, 2026-12-21).
-                    "fervour_per_enemy_moved")},
+                    "fervour_per_enemy_moved",
+                    # AND THE FERVOUR AN ENEMY EATEN PAYS, the same way (The Maw's tree, 2026-12-22).
+                    "fervour_per_enemy_eaten")},
 }
 
 
@@ -18539,9 +18565,14 @@ ENEMY_MOVED_EVENT = "enemy_moved"
 ENEMY_MOVED_CLOCK = "seconds_after_enemy_moved"
 MAX_ENEMIES_MOVED_A_SECOND = 20
 
+#: The event an enemy eaten raises and the clock it stamps. The Maw's tree (2026-12-22).
+ENEMY_EATEN_EVENT = "enemy_eaten"
+ENEMY_EATEN_CLOCK = "seconds_after_enemy_eaten"
+
 #: Each event whose own clock is stamped before its rows act, with that clock.
 EVENTS_STAMPING_THEIR_CLOCK_FIRST = {KILL_EVENT: KILL_CLOCK, SPENT_EVENT: SPENT_CLOCK,
-                                     ENEMY_MOVED_EVENT: ENEMY_MOVED_CLOCK}
+                                     ENEMY_MOVED_EVENT: ENEMY_MOVED_CLOCK,
+                                     ENEMY_EATEN_EVENT: ENEMY_EATEN_CLOCK}
 
 
 def refuse_a_kill_clock_on_a_kill_action(sheet: str,

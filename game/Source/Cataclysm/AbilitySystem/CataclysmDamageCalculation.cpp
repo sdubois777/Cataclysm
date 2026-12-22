@@ -509,6 +509,7 @@ FCataclysmBlowContext UCataclysmDamageCalculation::BlowContextFor(
 	Blow.bIsSpell = Hit.bIsSpell;
 	Blow.bOpponentIsBoss = Hit.bFromBoss;
 	Blow.OpponentRarityStep = Hit.AttackerRarityStep;
+	Blow.OpponentHealthPercent = Hit.AttackerHealthPercent;
 	Blow.bOpponentIsStaggered = Hit.bFromStaggered;
 	Blow.bOpponentIsCrowdControlled = Hit.bFromCrowdControlled;
 

@@ -431,6 +431,12 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	int32 AttackerRarityStep = -1;
 
 	/**
+	 * The share of its health, in per cent, that the creature that threw the blow has left, or -1 for anything that is not a
+	 * creature. For `opponent_health_below` (The Maw's No Getting Up, 2026-12-22). Filled where `bFromBoss` is.
+	 */
+	float AttackerHealthPercent = -1.0f;
+
+	/**
 	 * Metres from the character that dealt this blow to the one taking it, or
 	 * -1 when it is not known.
 	 *

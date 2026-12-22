@@ -5716,6 +5716,11 @@ void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target
 	// "Bosses are exempt, as they are from stun"), and nothing that takes no damage.
 	if (Params.KillsBelowPercent > 0.0f && Theirs)
 	{
+		// AND ONE KILLED THIS WAY NEAR ENOUGH IS EATEN BY A MAW: "because your hit killed it" (2026-12-22).
+		const FCataclysmEatenIfItDies Eaten(
+			Theirs,
+			UCataclysmEating::WouldEat(Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)), Target)
+				? Self : nullptr);
 		Theirs->KillIfLeftBelow(Self, Params.KillsBelowPercent);
 	}
 }

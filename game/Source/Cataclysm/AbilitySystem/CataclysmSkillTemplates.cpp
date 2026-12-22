@@ -10625,6 +10625,25 @@ UCataclysmSelfBuffSkill* UCataclysmSelfBuffSkill::TakingKillsForTime(const UAbil
 	return nullptr;
 }
 
+float UCataclysmSelfBuffSkill::ShareEveryBlowKillsBelow(const UAbilitySystemComponent* AbilitySystem)
+{
+	float Share = 0.0f;
+	if (!AbilitySystem)
+	{
+		return Share;
+	}
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		const UCataclysmSelfBuffSkill* Buff =
+			Spec.IsActive() ? Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Buff && Buff->Params.bEveryBlow)
+		{
+			Share += Buff->Params.KillsBelowPercent;
+		}
+	}
+	return Share;
+}
+
 void UCataclysmSelfBuffSkill::LengthenForAKill()
 {
 	// "UP TO 12 SECONDS" IS THE WHOLE BUFF, a judgement: what it was cast with and every second a kill has added.

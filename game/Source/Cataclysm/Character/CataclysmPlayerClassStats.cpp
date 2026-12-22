@@ -2113,7 +2113,14 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fervour_per_enemy_moved"),
 		TEXT("fervour_move_decay_per_second"),
 		TEXT("fervour_move_decay_grace_seconds"),
-		// ITS KEYSTONE A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four
+		// THE MAW'S, 2026-12-22: its eating limit in per cent and its reach in metres, asked by UCataclysmEating with the
+		// enemy struck as the target; Fervour for each enemy eaten, asked by UCataclysmFervour::GainOnEnemyEaten the same
+		// way; and hunger's rate, asked by UCataclysmFervour::HungerStep. No attribute and no base.
+		TEXT("eating_limit_percent"),
+		TEXT("eating_reach_metres"),
+		TEXT("fervour_per_enemy_eaten"),
+		TEXT("fervour_hunger_decay_per_second"),
+		// THE SINGULARITY'S KEYSTONE A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four
 		// other enemies near it. Asked by UCataclysmNeighbours::CountsAsACrowd. No attribute and no base.
 		TEXT("lone_enemy_counts_as_a_crowd"),
 		// AND WHAT A MOVE OF AN ENEMY DOES, 2026-12-22, all of them asked by UCataclysmEnemyMoves: Pulled Short's Fervour,
