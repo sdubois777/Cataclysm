@@ -59,6 +59,11 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
 
+// A player's copy walked by its brain plays the run, 2026-12-21.
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystemComponent.h"
+#include "Character/CataclysmCorruptedStalkerCharacter.h"
+
 /**
  * Whether a character can actually walk a generated dungeon floor.
  *
@@ -2847,6 +2852,9 @@ namespace CataclysmSteadyWalkTest
 		/** The slowest frame's share of the walking speed. */
 		double Slowest = 1.0;
 
+		/** Of the frames read, those on which the movement component reports no acceleration. `ABP_Unarmed` stands on them. */
+		int32 FramesWithNoAcceleration = 0;
+
 		FString Text() const
 		{
 			return FString::Printf(TEXT("%d frames read, %d of them slow in %d dips, the slowest at %.2f of its walking speed"),
@@ -2904,6 +2912,7 @@ namespace CataclysmSteadyWalkTest
 			Reading.SlowFrames += bSlow ? 1 : 0;
 			Reading.Dips += bSlow && !bWasSlow ? 1 : 0;
 			Reading.Slowest = FMath::Min(Reading.Slowest, Share);
+			Reading.FramesWithNoAcceleration += Movement->GetCurrentAcceleration().IsNearlyZero() ? 1 : 0;
 			bWasSlow = bSlow;
 		}
 		return Reading;
@@ -3158,6 +3167,113 @@ bool FCataclysmSteadyWalkMinionTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("**and at most a third as many of its frames are slow: %d against %d**"),
 							 Walking.SlowFrames, Moved.SlowFrames),
 			 3 * Walking.SlowFrames <= Moved.SlowFrames);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Whether a player's copy that its brain walks plays the run. Issue #1174's cause, on the Corrupted Stalker. 2026-12-21.
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerWalksByAccelerationTest,
+	"Cataclysm.StalkerWalk.AStalkerItsBrainWalksMovesByAccelerationSoItPlaysTheRun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A Corrupted Stalker plays the player's `ABP_Unarmed` since issue #2806, and that plays its run only while the movement
+ * component's acceleration is not nought. Its brain walks it along a path, and by the engine's default such a walk sets a
+ * velocity and leaves the acceleration at nought, so it travelled in its standing pose. The player's own test of the same
+ * cause is `Cataclysm.ClickToMove.AClickedWalkMovesTheCharacterByAccelerationSoItRunsAndStillTurnsAndArrives` above.
+ *
+ * WHAT IS ASSERTED: Morwen, chasing a player from corner to corner of an open square under its own brain, has an acceleration
+ * on every settled frame of the chase, and no settled frame under half its walking speed, so walking by acceleration does not
+ * make it stop and start. CONTROL: the same chase with the setting at the engine's default has an acceleration on none.
+ * WHICH CLIP THE BLUEPRINT PLAYS IS NOT READ: that it asks for an acceleration was read from the asset for issue #1174.
+ *
+ * IT HAS NO MANA, so its brain chooses none of its skills and only chases. Prints "STALKER WALK".
+ */
+bool FCataclysmStalkerWalksByAccelerationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+	using namespace CataclysmSteadyWalkTest;
+
+	FNavigableFloor Setup = Build(3, ECataclysmFloorLayout::Halls);
+	ON_SCOPE_EXIT { TearDown(Setup); };
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady()))
+	{
+		return false;
+	}
+	const FIntPoint Corner = OpenSquareCorner(Setup.Floor->GetPlan(), 2);
+	if (!TestTrue(TEXT("set-up: an open square"), Corner.X >= 0))
+	{
+		return false;
+	}
+
+	// THE BRUTE'S CHASE ABOVE, WITH ITS TWO CORNERS: the player is moved to the other one when the Stalker comes within four
+	// metres, so it is always chasing and never strikes.
+	const FVector Origin = Setup.Floor->WorldOfCell(Corner);
+	const FVector Corners[] = {Origin + FVector(-300.0, -300.0, 0.0), Origin + FVector(700.0, 700.0, 0.0)};
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmPlayerCharacter* Player = Setup.World->SpawnActor<ACataclysmPlayerCharacter>(
+		ACataclysmPlayerCharacter::StaticClass(), Corners[1] + FVector(0.0, 0.0, 100.0), FRotator::ZeroRotator, Params);
+	ACataclysmCorruptedStalkerCharacter* Stalker = Setup.World->SpawnActor<ACataclysmCorruptedStalkerCharacter>(
+		ACataclysmCorruptedStalkerCharacter::StaticClass(), Corners[0] + FVector(0.0, 0.0, 100.0), FRotator(0.0, 45.0, 0.0),
+		Params);
+	ACataclysmEnemyController* Brain = Stalker ? Cast<ACataclysmEnemyController>(Stalker->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a Stalker with its brain"), Brain)
+		|| !TestTrue(TEXT("set-up: the player can be chased"), MakeItAPlayerToChase(*Setup.World, *Player)))
+	{
+		return false;
+	}
+	const TArray<FCataclysmStalkerEntry> Entries = ACataclysmCorruptedStalkerCharacter::AuthoredEntries();
+	const FCataclysmStalkerEntry* Morwen = Entries.FindByPredicate([](const FCataclysmStalkerEntry& Each)
+	{
+		return Each.DamageType == FName(TEXT("Death"));
+	});
+	FRandomStream Stream(2);
+	if (!TestTrue(TEXT("set-up: it wears Morwen's build"),
+				  Morwen && Stalker->WearTheBuild(*Morwen, /*DifficultyTier=*/4, Stream)))
+	{
+		return false;
+	}
+	UAbilitySystemComponent* Abilities = Stalker->GetAbilitySystemComponent();
+	Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 0.0f);
+	Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 0.0f);
+	// IT NOTICES THE WHOLE SQUARE, as the Brute above does.
+	Stalker->NoticeRadiusCm = 3000.0f;
+
+	int32 At = 1;
+	const auto KeepAhead = [&](int32)
+	{
+		if (FVector::Dist2D(Stalker->GetActorLocation(), Player->GetActorLocation()) > 400.0)
+		{
+			return false;
+		}
+		At = 1 - At;
+		Player->SetActorLocation(Corners[At] + FVector(0.0, 0.0, 100.0), false, nullptr, ETeleportType::TeleportPhysics);
+		return true;
+	};
+	const FReading Driven = RunAndRead(*Setup.World, *Stalker, *Brain, ECataclysmBrainAction::Chasing, 15.0f, KeepAhead);
+
+	Stalker->GetCharacterMovement()->GetNavMovementProperties()->bUseAccelerationForPaths = false;
+	const FReading ByVelocity =
+		RunAndRead(*Setup.World, *Stalker, *Brain, ECataclysmBrainAction::Chasing, 10.0f, KeepAhead);
+
+	AddInfo(FString::Printf(TEXT("STALKER WALK: Morwen chasing at %.0f cm/s, %s, %d of them with no acceleration; CONTROL, the "
+								 "engine's default, %s, %d of them with no acceleration"),
+							Stalker->GetCharacterMovement()->MaxWalkSpeed, *Driven.Text(), Driven.FramesWithNoAcceleration,
+							*ByVelocity.Text(), ByVelocity.FramesWithNoAcceleration));
+	TestTrue(FString::Printf(TEXT("set-up: at least two seconds of settled chase were read: %d frames"), Driven.Frames),
+			 Driven.Frames >= 60);
+	TestEqual(TEXT("**frames of the chase with no acceleration, on which it would stand while it travels**"),
+			  Driven.FramesWithNoAcceleration, 0);
+	TestEqual(TEXT("**and none under half its speed**"), Driven.SlowFrames, 0);
+	if (TestTrue(FString::Printf(TEXT("CONTROL: the engine's default walks it too: %d frames"), ByVelocity.Frames),
+				 ByVelocity.Frames >= 30))
+	{
+		TestEqual(TEXT("CONTROL: and every frame of that has no acceleration"), ByVelocity.FramesWithNoAcceleration,
+				  ByVelocity.Frames);
+	}
 	return true;
 }
 

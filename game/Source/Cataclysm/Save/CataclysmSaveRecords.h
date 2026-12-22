@@ -187,6 +187,20 @@ struct CATACLYSM_API FCataclysmSavedCreature
 	float TakenLevelFactorOnCreatures = 1.0f;
 
 	/**
+	 * A FOLLOWER OF A THRALL: on the player's side and not commanded by the player itself, as the Imps a taken Gatekeeper
+	 * calls are. They stay on that side after the Gatekeeper dies. `CommandersRecord` is the place in this list of
+	 * the creature it follows, and -1 when that one is dead. Until 2026-12-21 the record said neither, so a load
+	 * put such a creature back as the player's enemy, on the list that holds the stairs shut.
+	 *
+	 * NOT A VERSION BUMP: a file written before this reads false and -1, and its creature comes back as it did then.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bFollowsAThrall = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 CommandersRecord = INDEX_NONE;
+
+	/**
 	 * SOUL HARVEST: the souls this creature holds, and the maximum health they added, which `MaxHealth` above already
 	 * includes. Its attack damage and resistance additions are worked out again from the souls on a load.
 	 */
@@ -1380,6 +1394,14 @@ struct CATACLYSM_API FCataclysmSavedMinion
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float DamageShare = 1.0f;
+
+	/**
+	 * Between how many the Fervour one of its skill's reserves was shared as it rose (`UCataclysmArmyMark::
+	 * ReserveSharedBetween`), so a level its skill gains after a load prices it as one before does. No version of its own,
+	 * as the two shares above: a file written before it (2026-12-21) reads as 1, and a reserve already lower is kept.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float ReserveSharedBetween = 1.0f;
 };
 
 USTRUCT(BlueprintType)

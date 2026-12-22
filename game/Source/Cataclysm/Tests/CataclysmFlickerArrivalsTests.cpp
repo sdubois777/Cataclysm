@@ -12,6 +12,8 @@
  *
  * AND ONLY AN ENEMY THE CASTER CAN SEE, ruled the same day: an arrival is not swept, so without a check it would carry the
  * caster through a wall. The flicker passes over an enemy with a wall between, as Shadow Step does.
+ *
+ * AND AN ARRIVAL IS NOTED ONCE AS AN INSTANT MOVE, group `Cataclysm.InstantMoveNoted.`, the last test of this file.
  */
 
 #include "Misc/AutomationTest.h"
@@ -139,11 +141,11 @@ namespace CataclysmFlickerArrivalsTest
 		return System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle());
 	}
 
-	/** A solid face across the floor, 40 m wide, whose near side is at `NearFace`, facing `Facing`. */
-	AActor* WallFacing(UWorld* World, const FVector& NearFace, const FVector& Facing)
+	/** A solid face across the floor, 40 m wide, whose near side is at `NearFace`, facing `Facing`, and `DeepCm` thick. */
+	AActor* WallFacing(UWorld* World, const FVector& NearFace, const FVector& Facing, float DeepCm = 40.0f)
 	{
 		const FVector Out = Facing.GetSafeNormal2D();
-		const FVector Centre = NearFace - Out * 20.0f;
+		const FVector Centre = NearFace - Out * DeepCm * 0.5f;
 		const FRotator Turned = Out.Rotation();
 		AActor* Wall = World->SpawnActor<AActor>(Centre, Turned);
 		if (!Wall)
@@ -151,7 +153,7 @@ namespace CataclysmFlickerArrivalsTest
 			return nullptr;
 		}
 		UBoxComponent* Solid = NewObject<UBoxComponent>(Wall);
-		Solid->InitBoxExtent(FVector(20.0f, 20.0f * M, 5.0f * M));
+		Solid->InitBoxExtent(FVector(DeepCm * 0.5f, 20.0f * M, 5.0f * M));
 		Solid->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		Solid->SetCollisionObjectType(ECC_WorldStatic);
 		Solid->SetCollisionResponseToAllChannels(ECR_Block);
@@ -285,6 +287,71 @@ bool FCataclysmFlickerArrivesBehindEachRealEnemyTest::RunTest(const FString&)
 	TestEqual(TEXT("WALL LANE: the enemy behind the wall was never struck"), LostBy(BehindTheWall), 0.0f, 0.01f);
 	TestTrue(TEXT("WALL LANE: and the caster is still on its side of the wall"),
 			 LaneUser->GetActorLocation().Y < Lane.Y + 3.0f * M);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFlickerArrivalNotedOnceTest,
+	"Cataclysm.InstantMoveNoted.AnArrivalAtACreatureWithItsBackToAWallIsNoGroundWalked",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * AN ARRIVAL IS NO GROUND WALKED, ALSO WHERE THERE IS NO ROOM BEHIND THE CREATURE. An enemy 6 m away, facing the caster,
+ * stands with its back to a wall 20 m thick, so the first arrival is beside it, on the caster's side. CONTROL: one in the
+ * open, whose arrival is behind it. Each caster's place is sampled before the arrival and after it, as the game samples it
+ * every quarter of a second, and the metres walked may not have grown. Until 2026-12-21 the arrival beside it was noted
+ * twice, and the sample counted its whole length as walked. Prints "ARRIVAL NOTED".
+ */
+bool FCataclysmFlickerArrivalNotedOnceTest::RunTest(const FString&)
+{
+	using namespace CataclysmFlickerArrivalsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	for (const bool bBackToAWall : {false, true})
+	{
+		const TCHAR* Which = bBackToAWall ? TEXT("back to a wall") : TEXT("CONTROL, in the open");
+		const FVector Began(bBackToAWall ? LaneApart : 0.0f, 0.0f, 0.0f);
+		const FVector Ahead(1.0f, 0.0f, 0.0f);
+		ACataclysmEnemyCharacter* User = BodyAt(World, Began, 0.0f, ECataclysmTeam::Players);
+		ACataclysmEnemyCharacter* Enemy = BodyAt(World, Began + Ahead * 6.0f * M, 180.0f, ECataclysmTeam::Monsters);
+		UCataclysmMovementSkill* Flicker = User ? GrantFlicker(User) : nullptr;
+		const UCataclysmAbilitySystemComponent* System = SystemOf(User);
+		if (!TestTrue(*FString::Printf(TEXT("%s: set-up: the caster, the enemy and the flicker"), Which),
+					  User && Enemy && Flicker && System))
+		{
+			return false;
+		}
+		if (bBackToAWall)
+		{
+			const float ItsRadius = UCataclysmTargeting::BodyRadiusOf(Enemy);
+			TestNotNull(TEXT("set-up: the wall behind the enemy"),
+						WallFacing(World, Enemy->GetActorLocation() + Ahead * (ItsRadius + 1.0f), -Ahead, /*DeepCm=*/20.0f * M));
+		}
+
+		UCataclysmMovement::SampleStep(User);
+		const float WalkedBefore = System->MetresWalkedTotal();
+		TestTrue(*FString::Printf(TEXT("%s: set-up: the flicker was used"), Which),
+				 UseAimedAt(User, Flicker, Enemy->GetActorLocation()));
+		UCataclysmMovement::SampleStep(User);
+		const float Walked = System->MetresWalkedTotal() - WalkedBefore;
+
+		const float Jumped = static_cast<float>(FVector::Dist2D(Began, User->GetActorLocation())) / M;
+		const bool bPastIt = User->GetActorLocation().X > Enemy->GetActorLocation().X;
+		AddInfo(FString::Printf(TEXT("ARRIVAL NOTED: %s: %d arrival, %.2f m from where the caster stood, %s the enemy; %.2f m "
+									 "counted as walked"),
+								Which, Flicker->Arrivals, Jumped, bPastIt ? TEXT("behind") : TEXT("in front of"), Walked));
+
+		TestEqual(*FString::Printf(TEXT("%s: set-up: one arrival"), Which), Flicker->Arrivals, 1);
+		TestTrue(*FString::Printf(TEXT("%s: set-up: it ended metres away"), Which), Jumped > 4.0f);
+		TestEqual(*FString::Printf(TEXT("%s: set-up: it ended behind the enemy where there is room, and else beside it"), Which),
+				  bPastIt, !bBackToAWall);
+		TestEqual(*FString::Printf(TEXT("**%s: none of it is ground walked**"), Which), Walked, 0.0f, 0.01f);
+	}
 	return true;
 }
 

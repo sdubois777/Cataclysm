@@ -1541,6 +1541,27 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			}
 			Params.GroundPullCmPerSecond = Number * ToCm;
 		}
+		else if (Key.Equals(TEXT("PullsToStart"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: the Pull draws to where the move began. What it needs beside it is asked after the loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("PullsToStart=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bPullsToStart = true;
+		}
+		else if (Key.Equals(TEXT("LifeLeech"), ESearchCase::IgnoreCase))
+		{
+			// The percent of what its blow takes from an enemy that comes back to its user. Refused at nought or less, which
+			// gives nothing back, and above 100, which would give back more than was taken.
+			if (Number <= 0.0f || Number > 100.0f)
+			{
+				Fail(FString::Printf(TEXT("LifeLeech=%s must be above nought and at most 100"), *Value));
+				continue;
+			}
+			Params.LifeLeechPercent = Number;
+		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{
 			Params.bRearHits = Number != 0.0f;
@@ -1824,9 +1845,10 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		Fail(TEXT("PullsAtDelayStart needs PullsToLandingPoint=1 and a CastDelay above nought, or there is no delay whose "
 				  "start could pull"));
 	}
-	if (Params.PullsNeighboursWithinCm > 0.0f && (!Params.bEveryBlow || !bNamesPull))
+	if (Params.PullsNeighboursWithinCm > 0.0f && !(bNamesPull && (Params.bEveryBlow || Params.SpeedCmPerSecond > 0.0f)))
 	{
-		Fail(TEXT("PullsNeighboursWithin needs EveryBlow=1 and a ForcedMovement naming Pull, or no blow pulls anything"));
+		Fail(TEXT("PullsNeighboursWithin needs a ForcedMovement naming Pull, and EveryBlow=1 or a Speed above nought, or no "
+				  "blow pulls anything"));
 	}
 	if (Params.StrikesAgainAfterSeconds > 0.0f
 		&& (Params.Duration > 0.0f || Params.Interval > 0.0f || Params.ChargeTime > 0.0f || Params.bPlacesTrap
@@ -1840,6 +1862,19 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	{
 		Fail(TEXT("GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above nought, or no ground is "
 				  "left to pull"));
+	}
+
+	// THE LAST VOID WEAPON SKILLS (2026-12-21), refused by the same function of the generator.
+	if (Params.bPullsToStart && (Params.MovementMode != ECataclysmMovementMode::Blink || !bNamesPull))
+	{
+		Fail(TEXT("PullsToStart needs Mode=Blink and a ForcedMovement naming Pull, or nothing is pulled to where the move "
+				  "began"));
+	}
+	if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Pierced"))
+		&& (Params.MoreDamagePer <= 0.0f || Params.SpeedCmPerSecond <= 0.0f || Params.Pierce <= 0))
+	{
+		Fail(TEXT("ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought, or no shot flies through "
+				  "an enemy it could count"));
 	}
 
 	if (!Params.bValid && OutError)

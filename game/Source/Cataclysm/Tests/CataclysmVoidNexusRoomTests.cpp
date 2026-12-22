@@ -24,19 +24,21 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
-#include "MaterialTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialParameters.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Tests/CataclysmVoidNexusFixture.h"
 
 /**
  * The Void Nexus's room and its body, slice 1 of the Void's Cataclysm boss (`docs/DECISIONS.md`, 2026-12-21): a round
- * black room with five seals, and a boss that stands in the middle, turns to the player, never walks, is moved by
- * nothing, and has no attack yet. How a practice fight opens it is `CataclysmPracticeBossTests.cpp`'s, and its navigation
- * mesh is in the editor module's `CataclysmDungeonNavigationTests.cpp`.
+ * black room with five seals, and a boss that stands in the middle, turns to the player, never walks and is moved by
+ * nothing. Its attacks are `CataclysmVoidNexusFightTests.cpp`'s, its Devour and what the seals do in it
+ * `CataclysmVoidNexusDevourTests.cpp`'s, how a practice fight opens the room is `CataclysmPracticeBossTests.cpp`'s, and its
+ * navigation mesh is in the editor module's `CataclysmDungeonNavigationTests.cpp`.
  *
  * WHAT THESE CANNOT SAY. The harness draws nothing, so whether the room reads as black, whether the seals read as lit and
  * whether the golem reads as black and purple are for a picture. The golem's mesh is in the ParagonMinions pack, which a
@@ -44,57 +46,6 @@
  */
 namespace CataclysmVoidNexusTest
 {
-	FCataclysmFloorPlan NexusPlan(int32 Seed, int32 FloorNumber,
-								  ECataclysmFloorLayout Layout = ECataclysmFloorLayout::CataclysmNexusRoom)
-	{
-		FCataclysmFloorRequest Request;
-		Request.DungeonSeed = Seed;
-		Request.FloorNumber = FloorNumber;
-		Request.Layout = Layout;
-		return FCataclysmFloorGenerator::Generate(Request);
-	}
-
-	/** The room, built away from the origin in a world that has begun play. The world ends with it. */
-	struct FNexusRoom
-	{
-		explicit FNexusRoom(FAutomationTestBase& Test)
-		{
-			World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-			ACataclysmDungeonFloor* Made =
-				World ? World->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator) : nullptr;
-			if (!Test.TestNotNull(TEXT("set-up: a floor in a test world"), Made))
-			{
-				return;
-			}
-			Made->SetActorLocation(FVector(300.0, -700.0, 50.0));
-			if (Test.TestTrue(TEXT("set-up: the room builds"), Made->Build(NexusPlan(1, 1))))
-			{
-				Floor = Made;
-			}
-		}
-
-		~FNexusRoom()
-		{
-			if (World)
-			{
-				World->DestroyWorld(/*bInformEngineOfWorld=*/false);
-			}
-		}
-
-		FNexusRoom(const FNexusRoom&) = delete;
-		FNexusRoom& operator=(const FNexusRoom&) = delete;
-
-		/** `Along` cm from the middle on a bearing in degrees, 0 along plus X, `Height` above the floor. */
-		FVector At(double Bearing, double Along, double Height) const
-		{
-			const double Angle = FMath::DegreesToRadians(Bearing);
-			return Floor->GetActorLocation() + FVector(FMath::Cos(Angle) * Along, FMath::Sin(Angle) * Along, Height);
-		}
-
-		UWorld* World = nullptr;
-		ACataclysmDungeonFloor* Floor = nullptr;
-	};
-
 	/** The colour `Material` was given under `Parameter`, or white when it is not an instance made for its slot. */
 	FLinearColor NexusTestColourOf(const UMaterialInterface* Material, const TCHAR* Parameter)
 	{
@@ -102,58 +53,6 @@ namespace CataclysmVoidNexusTest
 		const UMaterialInstanceDynamic* Made = Cast<UMaterialInstanceDynamic>(Material);
 		return Made && Made->GetVectorParameterValue(FMaterialParameterInfo(Parameter), Seen) ? Seen : FLinearColor::White;
 	}
-
-	/** A possessed player standing where the room's player arrives, and whichever boss is asked for in its middle. */
-	struct FNexusFight
-	{
-		explicit FNexusFight(FAutomationTestBase& Test) : Room(Test)
-		{
-			if (!Room.Floor)
-			{
-				return;
-			}
-			CataclysmTestWorld::SilenceCriticalStrikes();
-			State = Room.World->SpawnActor<ACataclysmPlayerState>();
-			APlayerController* Controller = Room.World->SpawnActor<APlayerController>();
-			Player = Room.World->SpawnActor<ACataclysmPlayerCharacter>(FVector(30000.0, 0.0, 0.0), FRotator::ZeroRotator);
-			if (!State || !Controller || !Player)
-			{
-				Test.AddError(TEXT("set-up: no player could be made"));
-				Player = nullptr;
-				return;
-			}
-			Controller->SetPlayerState(State);
-			Controller->Possess(Player);
-			Player->SetActorLocation(Standing(*Player, Room.Floor->EntranceWorld()));
-		}
-
-		/** Where `Character` stands with its feet on `Ground`, clear of the floor by the 2 cm a walker keeps. */
-		static FVector Standing(const ACharacter& Character, const FVector& Ground)
-		{
-			return Ground + FVector(0.0, 0.0, Character.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0);
-		}
-
-		/** A boss of class `T` at the Cataclysm Boss rung in the middle of the room, facing AWAY from the player. */
-		template <typename T>
-		T* Stand()
-		{
-			FActorSpawnParameters Spawn;
-			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			T* Boss = Room.World->SpawnActor<T>(T::StaticClass(), FVector(30000.0, 30000.0, 0.0), FRotator::ZeroRotator,
-												Spawn);
-			if (Boss)
-			{
-				Boss->SetRarityStep(ACataclysmDungeonGameMode::CataclysmBossRung);
-				Boss->bIsACataclysmArenaBoss = true;
-				Boss->SetActorLocation(Standing(*Boss, Room.Floor->ExitWorld()));
-			}
-			return Boss;
-		}
-
-		FNexusRoom Room;
-		ACataclysmPlayerState* State = nullptr;
-		ACataclysmPlayerCharacter* Player = nullptr;
-	};
 }
 
 // ---------------------------------------------------------------------------
@@ -392,7 +291,7 @@ bool FCataclysmNexusRoomWallTest::RunTest(const FString&)
 
 /**
  * The five seals: 72 degrees apart from plus X round, each middle 14.5 m from the room's, 3 m in radius, so its rim is
- * 50 cm inside the wall and no two touch; drawn 1 cm above the floor in the Void's purple with no collision, so a walker's
+ * 50 cm inside the wall and no two touch; drawn 1 cm above the floor, nearly white, with no collision, so a walker's
  * capsule crosses one unblocked; and the player does not arrive on one. A floor built again in the same actor as another
  * room has none, and they are gone from the world. Prints "NEXUS SEALS".
  */
@@ -443,7 +342,7 @@ bool FCataclysmNexusSealsTest::RunTest(const FString&)
 				bFlat = bFlat && FMath::IsNearlyEqual(Vertex.Position.Z, 1.0, 0.01);
 			}
 			const FLinearColor Paint = NexusTestColourOf(Seal->Shape()->GetMaterial(Section), TEXT("Colour"));
-			bFlat = bFlat && Paint.Equals(FLinearColor(FColor::FromHex(ACataclysmNexusSeal::ColourHex)), 0.001f);
+			bFlat = bFlat && Paint.Equals(FLinearColor(FColor::FromHex(ACataclysmNexusSeal::LitColourHex)), 0.001f);
 		}
 		Misdrawn += bFlat && FMath::IsNearlyEqual(Rim, 300.0, 0.1) ? 0 : 1;
 		Furthest = FMath::Max(Furthest, FVector::Dist2D(Middle, Room.Floor->GetActorLocation()) + Rim);
@@ -460,7 +359,7 @@ bool FCataclysmNexusSealsTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("**each lies 14.5 m from the middle, the first along plus X and the rest 72 degrees apart**"), Misplaced,
 			  0);
-	TestEqual(TEXT("**each is drawn 3 m in radius, 1 cm above the floor, in the Void's purple**"), Misdrawn, 0);
+	TestEqual(TEXT("**each is drawn 3 m in radius, 1 cm above the floor, in a lit seal's colour**"), Misdrawn, 0);
 	TestEqual(TEXT("**none blocks a walker or takes part in navigation**"), Blocking, 0);
 	TestEqual(TEXT("**the furthest rim is 50 cm inside the wall**"), Furthest, 1750.0, 0.2);
 	TestTrue(TEXT("**neighbours do not touch**"),
@@ -489,12 +388,11 @@ bool FCataclysmNexusSealsTest::RunTest(const FString&)
 
 /**
  * The Nexus in the middle of its room with the player 16 m away behind it, for ten seconds of its brain's timer, its tick
- * and its movement's: it turns to face the player, stays where it is, and the player loses no health. It has no ability
- * and no phase, and a floor rule asked whether it can be led somewhere is told it cannot. CONTROL: a Gatekeeper in the
- * same place does not answer that it is not attacking, and can be led. Prints "NEXUS STANDS".
+ * and its movement's: it turns to face the player and stays where it is, and a floor rule asked whether it can be led
+ * somewhere is told it cannot. CONTROL: a Gatekeeper in the same place can be led. Prints "NEXUS STANDS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusStandsTest,
-	"Cataclysm.VoidNexus.ItTurnsToThePlayerAndNeitherWalksNorAttacks",
+	"Cataclysm.VoidNexus.ItTurnsToThePlayerAndNeverWalks",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmNexusStandsTest::RunTest(const FString&)
@@ -508,51 +406,30 @@ bool FCataclysmNexusStandsTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("**it has no ability yet**"), Boss->EnemyAbilities().Num(), 0);
-	TestEqual(TEXT("**and no phase**"), Boss->PhaseHealthFractions.Num(), 0);
-	TestTrue(TEXT("**it takes no hostile action, its modifiers' included**"), Boss->TakesNoHostileAction());
 	TestTrue(TEXT("**a floor rule is told it cannot be led anywhere**"),
 			 ACataclysmDungeonGameMode::CreatureCannotMove(Boss));
 
 	const FVector Stood = Boss->GetActorLocation();
-	const float Before = Fight.Player->GetAbilitySystemComponent()->GetNumericAttribute(
-		UCataclysmVitalAttributeSet::GetHealthAttribute());
-	TestTrue(TEXT("set-up: the player has health to lose"), Before > 0.0f);
-	int32 OtherAnswers = 0;
-	const float Step = 0.05f;
-	for (float Passed = 0.0f; Passed < 10.0f; Passed += Step)
-	{
-		CataclysmTestWorld::RunClock(Fight.Room.World, Step, Step);
-		Boss->Tick(Step);
-		Boss->GetCharacterMovement()->TickComponent(Step, LEVELTICK_All, nullptr);
-		OtherAnswers += Brain->Think() == ECataclysmBrainAction::NotAttacking ? 0 : 1;
-	}
-	const float After = Fight.Player->GetAbilitySystemComponent()->GetNumericAttribute(
-		UCataclysmVitalAttributeSet::GetHealthAttribute());
+	// ENOUGH TO LIVE THROUGH TEN SECONDS OF ITS ATTACKS: a dead player is nobody's target.
+	Fight.GiveThePlayerHealth();
+	Fight.Pass(Boss, 10.0f, [Boss]() { Boss->GetCharacterMovement()->TickComponent(0.05f, LEVELTICK_All, nullptr); });
 	const double Moved = FVector::Dist2D(Boss->GetActorLocation(), Stood);
 	const double Wanted = (Fight.Player->GetActorLocation() - Boss->GetActorLocation()).Rotation().Yaw;
 	const double Off = FMath::Abs(FRotator::NormalizeAxis(Boss->GetActorRotation().Yaw - Wanted));
-	TestEqual(TEXT("**its brain answers that it is not attacking, every time it is asked**"), OtherAnswers, 0);
 	TestTrue(TEXT("**its brain has the player as its target**"), Brain->CurrentTarget.Get() == Fight.Player);
 	TestTrue(FString::Printf(TEXT("**in ten seconds it has not moved (%.2f cm)**"), Moved), Moved <= 0.1);
 	TestTrue(FString::Printf(TEXT("**and it faces the player, who stood behind it (%.1f degrees off)**"), Off), Off <= 2.0);
-	TestEqual(TEXT("**the player lost no health**"), After, Before);
 
 	// THE CONTROL, IN THE SAME PLACE, once the Nexus has left it.
 	Boss->Destroy();
 	ACataclysmGatekeeperCharacter* Walker = Fight.Stand<ACataclysmGatekeeperCharacter>();
-	ACataclysmEnemyController* WalkersBrain = Walker ? Cast<ACataclysmEnemyController>(Walker->GetController()) : nullptr;
-	if (!TestNotNull(TEXT("set-up: a Gatekeeper in its place"), WalkersBrain))
+	if (!TestNotNull(TEXT("set-up: a Gatekeeper in its place"), Walker))
 	{
 		return false;
 	}
-	TestNotEqual(TEXT("CONTROL: a Gatekeeper asked once does attack"), static_cast<int32>(WalkersBrain->Think()),
-				 static_cast<int32>(ECataclysmBrainAction::NotAttacking));
-	TestFalse(TEXT("CONTROL: and a floor rule is told it can be led"),
+	TestFalse(TEXT("CONTROL: a floor rule is told a Gatekeeper can be led"),
 			  ACataclysmDungeonGameMode::CreatureCannotMove(Walker));
-	AddInfo(FString::Printf(TEXT("NEXUS STANDS: moved %.2f cm, %.1f degrees off the player, other answers %d, the player's "
-								 "health %.1f before and %.1f after"),
-							Moved, Off, OtherAnswers, Before, After));
+	AddInfo(FString::Printf(TEXT("NEXUS STANDS: moved %.2f cm, %.1f degrees off the player"), Moved, Off));
 	return true;
 }
 
@@ -623,8 +500,8 @@ bool FCataclysmNexusIsNotMovedTest::RunTest(const FString&)
 
 /**
  * What it is called, its capsule, and, where the pack is present, the golem it wears: the Prime Helix mesh at the size
- * written for it, the placeholder cylinder hidden, a material of its own on every slot, and each of its colours written to
- * at least one of them. Prints "NEXUS BODY".
+ * written for it, the placeholder cylinder hidden, a material of its own on every slot, each of its colours on every slot
+ * whose material in the pack has that parameter, and the dark layer over every slot but the eye's. Prints "NEXUS BODY".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusBodyTest,
 	"Cataclysm.VoidNexus.ItWearsTheGolemInBlackAndPurple",
@@ -660,31 +537,60 @@ bool FCataclysmNexusBodyTest::RunTest(const FString&)
 	TestEqual(TEXT("**it wears Prime Helix**"), Body->GetPathName(), FString(Nexus::NexusMeshPath));
 	TestTrue(TEXT("**and the placeholder cylinder is hidden**"),
 			 Boss->PlaceholderBody && !Boss->PlaceholderBody->IsVisible());
-	const TArray<Nexus::FTint> Tints = Nexus::Tints();
-	TArray<int32> SlotsWith;
-	SlotsWith.Init(0, Tints.Num());
+	// ASKED OF THE PACK'S MATERIAL FIRST: an instance answers for a value written to it whether its material has the
+	// parameter or not, so a name the pack does not know would pass on the instance alone.
+	auto PackHas = [](const UMaterialInstanceDynamic* Own, const TCHAR* Parameter)
+	{
+		FLinearColor AsShipped;
+		return Own && Own->Parent && Own->Parent->GetVectorParameterValue(FMaterialParameterInfo(Parameter), AsShipped);
+	};
+	// BY THE COLOUR'S NAME: X, the slots whose material has it; Y, those of them that wear it.
+	TMap<FString, FIntPoint> SlotsWith;
 	int32 NotItsOwn = 0;
+	int32 Torsos = 0;
+	int32 Eyes = 0;
+	int32 Layered = 0;
 	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
 	{
 		const UMaterialInstanceDynamic* Own = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Slot));
 		NotItsOwn += Own ? 0 : 1;
-		for (int32 Index = 0; Own && Index < Tints.Num(); ++Index)
+		const bool bTorso = PackHas(Own, Nexus::TorsoLinesParameter);
+		Torsos += bTorso ? 1 : 0;
+		for (const Nexus::FTint& Tint : Nexus::Tints(bTorso))
 		{
-			FLinearColor Seen;
-			SlotsWith[Index] += Own->GetVectorParameterValue(FMaterialParameterInfo(Tints[Index].Parameter), Seen)
-					&& Seen.Equals(Tints[Index].Colour, 0.001f)
-				? 1
-				: 0;
+			const bool bHas = PackHas(Own, Tint.Parameter);
+			const bool bWorn = bHas && NexusTestColourOf(Own, Tint.Parameter).Equals(Tint.Colour, 0.001f);
+			SlotsWith.FindOrAdd(Tint.Parameter, FIntPoint::ZeroValue) += FIntPoint(bHas ? 1 : 0, bWorn ? 1 : 0);
 		}
+
+		float Opacity = 0.0f;
+		Eyes += Own && Own->Parent
+				&& Own->Parent->GetScalarParameterValue(FMaterialParameterInfo(Nexus::VisorBrightnessParameter), Opacity)
+			? 1
+			: 0;
+		const UMaterialInstanceDynamic* Layer =
+			Cast<UMaterialInstanceDynamic>(Mesh->GetOverlayMaterial(/*bGetMaterialSlot=*/true, Slot));
+		Layered += Layer && Layer->Parent && Layer->Parent->GetPathName() == Nexus::GhostMaterialPath
+				&& NexusTestColourOf(Layer, *Nexus::GhostTintParameter.ToString())
+					   .Equals(FLinearColor(FColor::FromHex(Nexus::LayerColourHex)), 0.001f)
+				&& Layer->GetScalarParameterValue(FMaterialParameterInfo(Nexus::GhostOpacityParameter), Opacity)
+				&& FMath::IsNearlyEqual(Opacity, Nexus::LayerOpacity, 0.001f)
+			? 1
+			: 0;
 	}
 	FString Said;
-	for (int32 Index = 0; Index < Tints.Num(); ++Index)
+	for (const TPair<FString, FIntPoint>& Colour : SlotsWith)
 	{
-		Said += FString::Printf(TEXT("; '%s' on %d"), Tints[Index].Parameter, SlotsWith[Index]);
-		TestTrue(FString::Printf(TEXT("**its colour '%s' is on at least one slot**"), Tints[Index].Parameter),
-				 SlotsWith[Index] > 0);
+		Said += FString::Printf(TEXT("; '%s' on %d of %d"), *Colour.Key, Colour.Value.Y, Colour.Value.X);
+		TestTrue(FString::Printf(TEXT("**its colour '%s' is on every slot whose material has it**"), *Colour.Key),
+				 Colour.Value.X > 0 && Colour.Value.Y == Colour.Value.X);
 	}
 	TestEqual(TEXT("**every slot has a material of its own**"), NotItsOwn, 0);
+	TestTrue(TEXT("**its torso is told from its limbs by the lines only its own material has**"),
+			 Torsos > 0 && Torsos + Eyes < Mesh->GetNumMaterials());
+	TestTrue(TEXT("**and its eye by its brightness**"), Eyes > 0);
+	TestEqual(TEXT("**the dark layer lies over every slot but the eye's**"), Layered, Mesh->GetNumMaterials() - Eyes);
+	Said += FString::Printf(TEXT("; %d of its torso, %d of its eye, the layer on %d"), Torsos, Eyes, Layered);
 	const FBoxSphereBounds Drawn = Mesh->CalcBounds(Mesh->GetComponentTransform());
 	AddInfo(FString::Printf(TEXT("NEXUS BODY: %d slots%s; its box as drawn is %.0f by %.0f by %.0f cm"), Mesh->GetNumMaterials(),
 							*Said, 2.0 * Drawn.BoxExtent.X, 2.0 * Drawn.BoxExtent.Y, 2.0 * Drawn.BoxExtent.Z));

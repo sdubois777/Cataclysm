@@ -26,7 +26,8 @@
  * worktree keeps the placeholder cylinder and its art tests report a skipped half. **The five attack clips are named
  * only `Attack1` to `Attack5`.** Their lengths, root motion (off in every clip) and notifies (none) were read from the
  * .uasset files; which is a cast and which a strike, the frame each releases on, and whether the bones move the body
- * were NOT confirmed. Each release time is one named constant below, so a correction is one line.
+ * were NOT confirmed, but for Grave Burst's release, measured on 2026-12-21. Each release time is one named constant
+ * below, so a correction is one line.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmLichCharacter : public ACataclysmEnemyCharacter
@@ -106,7 +107,7 @@ public:
 	/** A raised creature's health, as a share of its maximum: the owner's ruling 3, Haunting's terms. */
 	static constexpr float RaisedHealthShare = 0.5f;
 
-	// ---- Its clips, and when each releases (UNCONFIRMED: read the class comment) ---------------------------------------
+	// ---- Its clips, and when each releases (UNCONFIRMED but for one: read the class comment) ------------------------
 
 	static const TCHAR* BodyMeshPath;
 	static const TCHAR* AnimationFolder;
@@ -120,8 +121,12 @@ public:
 
 	/** The seconds into `Attack4` (1.000 s) at which Grave Bolt is taken to leave. A judgement: half the clip. */
 	static constexpr float GraveBoltReleaseSeconds = 0.5f;
-	/** The seconds into `Attack2` (2.467 s) at which Grave Burst is taken to land. A judgement: half the clip. */
-	static constexpr float GraveBurstReleaseSeconds = 1.2f;
+	/**
+	 * The seconds into `Attack2` (2.467 s) at which Grave Burst lands. MEASURED 2026-12-21, from the clip's own file: it leaps
+	 * and comes down on its left hand, whose furthest reach and lowest point agree. It replaced 1.2, half the clip, a
+	 * judgement.
+	 */
+	static constexpr float GraveBurstReleaseSeconds = 1.007f;
 	/** The seconds into `Attack1` (3.933 s) at which Raise the Fallen is taken to raise: the design's J4, 2.0 s. */
 	static constexpr float RaiseReleaseSeconds = 2.0f;
 	static constexpr float RaiseWindUpSeconds = RaiseReleaseSeconds;

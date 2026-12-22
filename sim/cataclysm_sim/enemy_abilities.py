@@ -114,7 +114,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                "OnDeathAilment", "OnDeathAilmentMagnitude",
                # The Void Warhammer's Fault, whose blow lands again later,
                # joined on 2026-12-21. No enemy ability uses it.
-               "StrikesAgainAfter"),
+               "StrikesAgainAfter",
+               # The Void Fist's Rip Away, whose blow gives a share of its
+               # damage back as health, joined the same day. No enemy ability
+               # uses it.
+               "LifeLeech"),
     # A PROJECTILE MAY REPEAT since 2026-09-01. Butcher's Bill throws thirty
     # axes over ten seconds, which needs the Count, Duration and Interval a
     # Summon has always had. No enemy ability uses them on a projectile yet.
@@ -159,7 +163,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                    # delay begins, joined on 2026-12-21 with the first Void
                    # weapon skills (No Way Out, Fallen Moon). No enemy ability
                    # uses either.
-                   "PullsToLandingPoint", "PullsAtDelayStart"),
+                   "PullsToLandingPoint", "PullsAtDelayStart",
+                   # The Void Spear's Anchor, whose shot draws the enemies near
+                   # the one it strikes, joined the same day. No enemy ability
+                   # uses it.
+                   "PullsNeighboursWithin"),
     # `Interval` joined on 2026-09-02 with the Spear's Held Fast, which is
     # the first self buff that repeats. No enemy ability states it yet.
     # `HoldsFervour` joined on 2026-11-24 with slice DS3 (the Death draft's N8,
@@ -205,7 +213,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  # The Void Warhammer's Weight, whose every blow draws the
                  # enemies near the one struck, joined on 2026-12-21. No enemy
                  # ability uses it.
-                 "PullsNeighboursWithin"),
+                 "PullsNeighboursWithin",
+                 # The Void Fist's Appetite, whose holder's blows kill what they
+                 # leave below a share of its health, joined the same day. No
+                 # enemy ability uses it.
+                 "KillsBelowPercent"),
     # `MaxTargets` JOINED ON 2026-09-01, and the engine had always read it: all
     # three movement modes that hit anything hand it straight to the targeting
     # search. The Spear's Nail Down impales "the first enemy you reach" where the
@@ -233,7 +245,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  # a trap.
                  "TriggerRadius", "ArmingSeconds", "DepartureTrapNeedsEnemyWithin",
                  "TrapLifeSeconds", "TrapStrikesEach", "TrapAilment",
-                 "TrapAilmentMagnitude"),
+                 "TrapAilmentMagnitude",
+                 # The Void Spear's Vanishing Point, a blink that draws what it
+                 # struck to the place it left, joined on 2026-12-21. No enemy
+                 # ability uses it.
+                 "PullsToStart"),
     # `Taunts` joined on 2026-11-24 with the Death skills (issue #2885, the
     # Crossbow draft's C3) on Summon and Deployable: what a row raises or places
     # taunts the enemies within the row's Radius of it. No enemy ability uses it.
@@ -933,6 +949,11 @@ ATTACK_REACH: dict[str, float] = {
     # A sword's reach, as the Legionary's. The Void's first creature,
     # 2026-12-21. A judgement.
     "Rift Duelist": 1.2,
+
+    # The Imp's reach, as every figure of a voidling is. The Void's second
+    # creature, 2026-12-21. It clings to the player from 1.5 metres, further
+    # than it bites, so its bite is mostly for the player's minions.
+    "Voidling": 1.32,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -1104,6 +1125,12 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # use, and it is more than the 6.2 metres the Hellhound could cover
             # by simply walking during the 0.83 second wind-up -- which is the
             # test a charge has to pass to be worth having at all.
+            #
+            # ITS ANIMATION TAKES 1.1333 SECONDS AND IS PLAYED FASTER TO FIT. It
+            # is the one exception to "a wind-up is at least as long as the
+            # animation that shows it", so it names no `animation_seconds`: the
+            # owner answered "Keep them as they are" on 2026-11-21 when asked
+            # about the area attacks, both charges included (issue #2808).
             #
             # The trail is the same three riders Flamedart carries.
             #
@@ -1889,13 +1916,17 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             shape="Projectile",
             slot="Heavy",
             # A LONG SHOT DOWN A LANE MARKED FOR THE WHOLE WIND-UP (the proposal; Murdock's `TheEleven`). Radius 1.0,
-            # the smallest marker the telegraph rules allow, so the lane is 2 metres wide and marked for
-            # 0.4 + 1.0 / 3.5 = 0.69 seconds. 14 metres, the Corrupted Sentinel's, the longest any player attack
-            # reaches. 3000 cm/s, twice the Archer's arrow: a rifle shot, whose warning is the lane, not the flight.
-            # Eight seconds, the Heavy slot's answer, as the Shieldbearer's wide swing.
+            # the smallest marker the telegraph rules allow, so the lane is 2 metres wide. 14 metres, the Corrupted
+            # Sentinel's, the longest any player attack reaches. 3000 cm/s, twice the Archer's arrow: a rifle shot,
+            # whose warning is the lane, not the flight. Eight seconds, the Heavy slot's answer, as the Shieldbearer's
+            # wide swing.
+            #
+            # MARKED FOR AS LONG AS ITS ANIMATION TAKES TO THE SHOT, 0.80 seconds, measured on 2026-12-21. The lane's
+            # width asks for 0.4 + 1.0 / 3.5 = 0.69, which it was until then, with the clip at 2.5 times its speed.
             params={"Range": 14, "Radius": 1.0, "Speed": 3000},
+            animation_seconds=0.8,
             cooldown=8.0,
-            note="A long shot down a straight lane 14 metres long, marked for 0.69 seconds before it fires.",
+            note="A long shot down a straight lane 14 metres long, marked for 0.80 seconds before it fires.",
         ),
         Ability(
             name="Spread Shot",
@@ -2007,6 +2038,22 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # A sword's reach, one target. Its 1.2 second interval allows a 0.7 metre marker, so it is unmarked.
             params={"Radius": 1.2, "Angle": 90, "MaxTargets": 1},
             note="A cut of one sword, then a low kick, in turn, at whatever it stands against. Not telegraphed.",
+        ),
+    ),
+    # THE VOID'S SECOND CREATURE, step 5b of the Void plan, 2026-12-21: "a small voidling" that "runs at you and
+    # attaches, as the Void Parasite floor modifier already does". CLINGING IS NOT AN ABILITY OF THIS LIST: it has no
+    # blow, no cooldown and no marker, and the floor's own rule does it for every voidling, wherever it came from
+    # (`ACataclysmDungeonGameMode::StepVoidParasite`).
+    "Voidling": (
+        Ability(
+            name="Gnaw",
+            shape="Strike",
+            slot="Basic",
+            # The Imp's Rend: the same reach, one target. Its 0.9 second interval allows a 0.2 metre marker, so it is
+            # unmarked, as every bite of a swarm is.
+            params={"Radius": 1.32, "Angle": 90, "MaxTargets": 1},
+            note="A quick swipe at whatever it stands against. A voidling that comes within 1.5 metres of the player "
+                 "clings instead, so this is mostly for the player's minions. Not telegraphed.",
         ),
     ),
 }

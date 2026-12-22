@@ -219,8 +219,9 @@ Since 2026-12-21. `docs/DECISIONS.md` of that date has the reasons.
   `Cataclysm.PlaySound Combat_Hit` plays one. A number after the name picks one of its
   files.
 
-**Silent on purpose or for want of a sound:** the Imp and the Corrupted Sentinel (their
-pack has no sounds), the Wraith, the Lich and the Psyker (their packs have no voice),
+**Silent on purpose or for want of a sound:** the Imp, the Voidling and the Corrupted
+Sentinel (their pack has no sounds), the Rift Duelist (its pack has none either), the
+Wraith, the Lich and the Psyker (their packs have no voice),
 damage taken, class resource, ambience, loot, the empire and music.
 
 - **While a telegraph sounds, the other five buses are at half**, 6 dB down.

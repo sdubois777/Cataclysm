@@ -483,6 +483,11 @@ HOOKS = {
             # shows. A member call, written with its brackets.
             "RefreshFloorMapSeen()":
                 "the floor map's record of what the player has seen, issue #2805",
+            # On a paused frame, where the engine does not run `PlayerTick` below.
+            "ApplyThePause()":
+                "the engine's pause set to what the pause rule wants while the "
+                "game is paused, so a dungeon runs again once a screen's own "
+                "Close button has taken the screen away, 2026-12-21",
         },
         "questions": {
             "UCataclysmMovementSkill::AdvanceDirectionFor",
@@ -498,12 +503,11 @@ HOOKS = {
         },
     },
     # THE PLAYER CONTROLLER'S WHOLE FRAME, WHICH THE ENGINE RUNS ONLY FOR A
-    # CONTROLLER WITH A LOCAL PLAYER, and a test world has none. Issue #3204:
+    # CONTROLLER WITH A LOCAL PLAYER, and only while the game runs. Issue #3204:
     # a menu screen open in a dungeon pauses the game, and every frame sets the
-    # engine's pause to what the rule wants, so a screen closed by its own
-    # button lets the game run. The tests call `ApplyThePause` directly, and
-    # deleting this call would leave every one of them passing while closing
-    # the inventory with its Close button left the game paused.
+    # engine's pause to what the rule wants. This call is the one that pauses;
+    # a paused frame's, in `PostProcessInput` above, is the one that lets the
+    # game run again.
     "ACataclysmPlayerController::PlayerTick": {
         "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Player"
                  / "CataclysmPlayerController.cpp"),
@@ -532,6 +536,9 @@ HOOKS = {
         "jobs": {
             "DrawFloorMap()":
                 "the map of the current floor Tab shows, issue #2805",
+            "DrawLightArrow()":
+                "the arrow at the screen's edge toward the nearest light while voidlings cling to the player, step 5b "
+                "of the Void plan (2026-12-21)",
             "UCataclysmHudScale::For":
                 "the display's scale every size and word is drawn at, the heads-up display scaling's second slice "
                 "(2026-12-17): deleted, every frame would be drawn at the scale left by the one before it",
@@ -568,6 +575,23 @@ HOOKS = {
         # The colours the map is drawn in, from their hex.
         "questions": {
             "UCataclysmCombatOverlay::ColourFromHex",
+        },
+    },
+    # THE ARROW TO THE NEAREST LIGHT, WHICH NEVER RUNS UNDER -nullrhi EITHER. Step 5b of the Void plan, 2026-12-21.
+    # `Cataclysm.Voidling.AnArrowPointsAtTheNearestLightWhileOneClings` holds which light it is; deleting either call
+    # would leave it passing while a player whom voidlings cling to was shown no way.
+    "ACataclysmHUD::DrawLightArrow": {
+        "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
+                 / "CataclysmHUD.cpp"),
+        "jobs": {
+            "UCataclysmOffScreenArrow::LightToPointAt":
+                "which light it points at, and whether it points at any",
+            "DrawEdgeArrowTo(":
+                "the arrow itself, the one the headstones' are drawn with",
+        },
+        # The colour the light itself is drawn in.
+        "questions": {
+            "UCataclysmElementVisuals::ColoursFor",
         },
     },
 }

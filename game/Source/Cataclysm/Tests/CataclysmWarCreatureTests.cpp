@@ -646,7 +646,7 @@ CATACLYSM_WAR_CREATURE_TEST(FCataclysmGunnerAbilitiesTest,
 	TestTrue(TEXT("a flat Projectile"), Eleven.Shape == ECataclysmSkillShape::Projectile && !Eleven.bArcsOntoItsTarget);
 	TestFalse(TEXT("whose lane its brain draws"), Eleven.bDrawsNoMarker);
 	TestEqual(TEXT("1 metre either side"), Eleven.MarkerRadiusCm, Gunner_t::TheElevenRadiusCm, 0.01f);
-	TestEqual(TEXT("for 0.69 seconds"), Eleven.WindUpSeconds, Gunner_t::TheElevenWindUpSeconds, 0.001f);
+	TestEqual(TEXT("for 0.80 seconds"), Eleven.WindUpSeconds, Gunner_t::TheElevenWindUpSeconds, 0.001f);
 	TestEqual(TEXT("out to 14 metres"), Eleven.MaxRangeCm, Gunner_t::TheElevenRangeCm, 0.01f);
 	TestEqual(TEXT("every 8 seconds"), Eleven.CooldownSeconds, Gunner_t::TheElevenCooldownSeconds, 0.001f);
 	TestFalse(TEXT("and not its basic attack"), Eleven.bIsBasicAttack);

@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
@@ -233,17 +234,17 @@ FGameplayTag UCataclysmFervour::LeechTag()
 {
 	// The same refusal `RegenerationTag` makes, for the same reason: a test may
 	// run before the tag table is loaded, and an empty tag matches nothing.
-	return FGameplayTag::RequestGameplayTag(TEXT("Keyword.Leech"),
-											/*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Keyword.Leech"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmFervour::RegenerationTag()
 {
-	// ErrorIfNotFound IS FALSE FOR THE REASON UCataclysmDamageCalculation GIVES
-	// FOR ITS OWN TAGS: a test may run before the tag table is loaded, and an
+	// A TAG THAT IS NOT FOUND IS NO ERROR, FOR THE REASON UCataclysmDamageCalculation
+	// GIVES FOR ITS OWN TAGS: a test may run before the tag table is loaded, and an
 	// empty tag matches nothing, which is the right answer there.
-	return FGameplayTag::RequestGameplayTag(TEXT("Keyword.Regeneration"),
-											/*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Keyword.Regeneration"));
+	return Named.Get();
 }
 
 float UCataclysmFervour::FervourFor(float HealthChanged, float MaxHealth,

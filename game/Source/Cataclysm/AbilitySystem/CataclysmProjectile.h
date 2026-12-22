@@ -380,7 +380,8 @@ public:
 	 * The more damage, in percent, each contact of this projectile deals for every enemy it has already landed on, or
 	 * nought for none, which is what every projectile holds but those of a skill whose rows give it
 	 * `projectile_more_damage_per_enemy_pierced`. Skewer's skill enchantment, DEM-SPR-S-1, ruled by the coordinating
-	 * session 2026-12-14: "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through".
+	 * session 2026-12-14: "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through". And
+	 * those of a skill whose own row states `MoreDamagePer` with `ScalingSource=Pierced`: Lance of Nothing, 2026-12-21.
 	 * Set by `UCataclysmProjectileSkill` just after `Fire`. A contact multiplies its figure by one plus this times the
 	 * enemies landed on before it, counted to `MostEnemiesPiercedCounted` at most.
 	 */
@@ -1097,7 +1098,14 @@ public:
 	void JoinsAUse(const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>>& InLandedOnInItsUse,
 				   int32 InNumberInItsUse);
 
-	/** Whether another projectile of the use that fired this one has landed on this enemy. False for one fired alone. */
+	/**
+	 * Whether another projectile of the use that fired this one has landed on this enemy. False for one fired alone.
+	 *
+	 * AND WHETHER ANOTHER CAST OF ITS VOLLEY HAS STRUCK THIS ENEMY, when a gadget's volley fired it (`FCataclysmVolley`,
+	 * 2026-12-21): asked of the firer by this projectile's `UseNumber`, so it holds after the gadget and the cast's own
+	 * skill have gone. Every place that leaves an enemy to another shot of the use leaves one to another cast as well. NOT
+	 * LIFTED BY `bShotguns`, whose rows speak of what one use sends out.
+	 */
 	bool WasLandedOnByAnotherOfItsUse(AActor* Target) const;
 
 	/** This projectile's number among those its use fired. Nought for one fired alone. Read by tests. */

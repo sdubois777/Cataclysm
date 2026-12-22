@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmFear.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
@@ -9,18 +10,17 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmEnemyCharacter.h"
-#include "GameplayTagsManager.h"
 
 FGameplayTag UCataclysmFear::FearedTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.Feared")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.Feared"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmFear::FearImmuneTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("State.FearImmune")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("State.FearImmune"));
+	return Named.Get();
 }
 
 bool UCataclysmFear::ApplyFear(AActor* Instigator, AActor* Target, float Seconds,

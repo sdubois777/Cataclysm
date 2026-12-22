@@ -218,12 +218,16 @@ public:
 	virtual void PostProcessInput(const float DeltaTime, const bool bGamePaused) override;
 
 	/**
-	 * Each frame, paused or not, first sets the engine's pause to what `ApplyThePause` wants, then runs the engine's
-	 * own frame. A player controller ticks on a pause frame (`docs/DECISIONS.md`, 2026-11-24), so a menu screen closed
-	 * by any route -- its own Close button, Esc, `CloseEmpireScreens` when a walk starts, a console command -- lets the
-	 * game run again on the next frame. Issue #3204. The engine calls this only for a controller with a local player, so
-	 * no automation test reaches it; `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` pins
-	 * the call.
+	 * Each running frame first sets the engine's pause to what `ApplyThePause` wants, then runs the engine's own frame, so
+	 * a menu screen opened by any route pauses a dungeon. Issue #3204.
+	 *
+	 * THE ENGINE DOES NOT CALL THIS ON A PAUSED FRAME. It only gathers that frame's input, and `PostProcessInput` makes the
+	 * same call there, so a menu screen closed by any route -- its own Close button, Esc, `CloseEmpireScreens` when a walk
+	 * starts, a console command -- lets the game run again on the next frame. This comment said until 2026-12-21 that this
+	 * function ran then too, and a dungeon could stay paused with no screen open.
+	 *
+	 * THE ENGINE CALLS IT ONLY FOR A CONTROLLER WITH A LOCAL PLAYER, which few automation tests give one (`FLocalInput` in
+	 * CataclysmPauseTests.cpp); `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` pins the call.
 	 */
 	virtual void PlayerTick(float DeltaTime) override;
 
@@ -344,7 +348,8 @@ public:
 	 * Sets the engine's pause (`APlayerController::SetPause`) to what `PauseIsWanted` says, and does nothing when it
 	 * already matches. THE ONE PLACE THE GAME PAUSES OR RUNS, so a reason ending cannot let the game run while another
 	 * still holds it: the pause screen's Resume under an open inventory leaves the game paused, and closing the
-	 * inventory then lets it run. `PlayerTick` calls it every frame, and `PressEscape`, `PauseTheGame`,
+	 * inventory then lets it run. `PlayerTick` calls it on a running frame and `PostProcessInput` on a paused one, so it is
+	 * asked every frame, and `PressEscape`, `PauseTheGame`,
 	 * `ResumeTheGame`, `HoldUntilFirstInput` and `ReleaseTheHold` call it as they finish. True when the game is paused
 	 * afterwards. A client cannot pause, so there it stays false.
 	 */
@@ -1281,8 +1286,10 @@ private:
 	 * Swing if the weapon is ready: at `Target`, once it is in reach, or toward the cursor when `Target` is null, which
 	 * asks for nothing in reach. `TrySwingAt` and a press on open ground both come here, so the two swing at one rate and
 	 * are refused by the same things. Issue #2949.
+	 *
+	 * @param bOnTheSpot  swing at `Target` out of reach too, from where the player stands: for one who cannot walk to it
 	 */
-	bool TrySwing(AActor* Target);
+	bool TrySwing(AActor* Target, bool bOnTheSpot = false);
 
 	/**
 	 * Walk toward the enemy the player clicked, and swing on arrival.
@@ -1292,10 +1299,11 @@ private:
 	 * basic attack's reach to hit it, and arriving is not an event anything here
 	 * is told about. Runs every frame from `PostProcessInput`.
 	 *
-	 * AND WHAT A HELD BUTTON DOES WHEN THERE IS NO WALK, both ruled by the coordinating session on 2026-12-21 (issue
+	 * AND WHAT A HELD BUTTON DOES WHEN THERE IS NO WALK, all ruled by the coordinating session on 2026-12-21 (issue
 	 * #2949): on an enemy out of reach, a player who steers with the keys or holds the stand-still key attacks toward the
-	 * cursor from where they are; and when the enemy dies, the attack goes on toward the cursor where a press on open
-	 * ground attacks (`APressOnOpenGroundAttacks`), and ends where it does not.
+	 * cursor from where they are, and one who cannot walk (`PawnCannotWalk`) toward that enemy; and when the enemy dies, the
+	 * attack goes on toward the cursor where a press on open ground attacks (`APressOnOpenGroundAttacks`), and ends where it
+	 * does not.
 	 */
 	void UpdatePendingAttack();
 
@@ -1563,7 +1571,8 @@ private:
 	FVector LastAttackWalkDestination = FVector::ZeroVector;
 
 	/**
-	 * When the last basic attack swing was started, in world seconds.
+	 * When the last basic attack swing was started, in world seconds, or was due, for one that was due within the frame it
+	 * started in: see the end of `TrySwing`. The next swing's interval is counted from it.
 	 *
 	 * FAR ENOUGH IN THE PAST THAT THE FIRST SWING IS ALLOWED. A character that
 	 * has never swung must not have to wait one interval before its first hit,

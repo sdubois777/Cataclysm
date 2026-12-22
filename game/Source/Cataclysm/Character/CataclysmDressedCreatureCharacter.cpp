@@ -13,6 +13,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "UObject/SoftObjectPath.h"
 
 ACataclysmDressedCreatureCharacter::ACataclysmDressedCreatureCharacter()
@@ -194,23 +195,72 @@ FVector ACataclysmDressedCreatureCharacter::FeetOf(const AActor* Actor)
 	return Actor->GetActorLocation() - FVector(0.0f, 0.0f, HalfHeight);
 }
 
+bool ACataclysmDressedCreatureCharacter::WalksOutOfTheClip() const
+{
+	// ASKED OF THE CLIP THAT PLAYS, so a hit reaction that replaced it is left alone, as the Rift Duelist's `EndTheTwinCut`
+	// leaves it. AND ONLY ONCE THE BLOW HAS LANDED, or was given up: a creature still winding up may be pushed.
+	const bool bStandsForIt =
+		LastPlayedAnimation && AbilitiesItStandsFor.ContainsByPredicate([this](int32 Ability)
+		{
+			return AbilityAnimations.IsValidIndex(Ability) && AbilityAnimations[Ability] == LastPlayedAnimation;
+		});
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	return bStandsForIt && (!Brain || Brain->WindingUpAbility == INDEX_NONE);
+}
+
+float ACataclysmDressedCreatureCharacter::JogPlayRateNow() const
+{
+	// THE SPEED IT IS DESIGNED TO WALK AT is its class's own, before any rule changed this one's.
+	const ACataclysmDressedCreatureCharacter* AsDesigned = GetClass()->GetDefaultObject<ACataclysmDressedCreatureCharacter>();
+	const UCharacterMovementComponent* Movement = AsDesigned ? AsDesigned->GetCharacterMovement() : nullptr;
+	const float DesignedSpeed = Movement ? Movement->MaxWalkSpeed : 0.0f;
+	// A SMALLER BODY TAKES A SHORTER STRIDE, so its feet need a higher rate for the same ground.
+	const float Stride = AuthoredJogSpeedCmPerSecond * BodyScale;
+	if (Stride <= 0.0f || DesignedSpeed <= 0.0f)
+	{
+		return 1.0f;
+	}
+	return JogPlayRateAtItsWalkingSpeed(FMath::Clamp(DesignedSpeed / Stride, MinimumPlayRate, MaximumPlayRate),
+										DesignedSpeed, MinimumPlayRate, MaximumPlayRate);
+}
+
 void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 {
 	const UWorld* World = GetWorld();
 	USkeletalMeshComponent* MeshComponent = GetMesh();
-	if (!World || !MeshComponent || World->GetTimeSeconds() < OneShotEndsAtSeconds)
+	if (!World || !MeshComponent)
 	{
 		return;
 	}
 	const bool bMoving = GetVelocity().Size2D() > MovingThresholdCmPerSecond;
+	if (World->GetTimeSeconds() < OneShotEndsAtSeconds)
+	{
+		if (!bMoving || !WalksOutOfTheClip())
+		{
+			return;
+		}
+		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
+		// NOUGHT AND NOT NOW: the world's time is a double, and its `float` can be a little later than now, so the clip would
+		// count as playing for one more step.
+		OneShotEndsAtSeconds = 0.0f;
+	}
 	UAnimSequence* Wanted = bMoving ? JogAnimation.Get() : IdleAnimation.Get();
-	if (!Wanted || Wanted == CurrentLoopingAnimation)
+	if (!Wanted)
 	{
 		return;
 	}
-	// ONLY ON A CHANGE, because a loop restarts its clip. AT ITS AUTHORED SPEED: no jog's stride was measured.
+	if (Wanted == CurrentLoopingAnimation)
+	{
+		// A JOG WHOSE STRIDE IS KNOWN FOLLOWS A COMMANDER'S OR A CHARGE'S SPEED while it runs, as the Imp's (#2793, #2809).
+		if (bMoving && AuthoredJogSpeedCmPerSecond > 0.0f && (bWalkSpeedFollowsACommander || IsCharging()))
+		{
+			UCataclysmCreatureAnimInstance::SetLoopPlayRate(MeshComponent, JogPlayRateNow());
+		}
+		return;
+	}
+	// ONLY ON A CHANGE, because a loop restarts its clip. AT ITS AUTHORED SPEED unless its stride was measured.
 	CurrentLoopingAnimation = Wanted;
-	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true, /*PlayRate=*/1.0f);
+	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true, bMoving ? JogPlayRateNow() : 1.0f);
 }
 
 float ACataclysmDressedCreatureCharacter::PlayOneShot(UAnimSequence* Animation, float HoldSeconds)
@@ -287,9 +337,11 @@ bool ACataclysmDressedCreatureCharacter::ResolveBody(bool bIncludeAnimation)
 	MeshComponent->SetSkeletalMesh(Body);
 
 	// FEET ON THE CAPSULE BOTTOM AND THE ENGINE'S -90 DEGREE YAW, every dressed creature's convention. AT THE SIZE IT WAS
-	// AUTHORED: a Paragon hero is a person's height. Neither the mesh's bounds nor its forward axis was measured for the
-	// Paragon packs. BOTH WERE READ for the Rift Duelist's on 2026-12-21: its feet point along +Y, which the -90 turns to
-	// the front, and it stands 187.6 cm (`game/docs/enemy-source-assets.md`).
+	// AUTHORED unless the subclass wears it smaller (`BodyScale`): a Paragon hero is a person's height. Neither the mesh's
+	// bounds nor its forward axis was measured for the Paragon heroes. BOTH WERE READ for the Rift Duelist's on
+	// 2026-12-21: its feet point along +Y, which the -90 turns to the front, and it stands 187.6 cm
+	// (`game/docs/enemy-source-assets.md`).
+	MeshComponent->SetRelativeScale3D(FVector(BodyScale));
 	MeshComponent->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -CapsuleHalfHeightCm),
 												  FRotator(0.0f, -90.0f, 0.0f));
 

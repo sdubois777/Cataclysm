@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmDetonation.h"
 // For UCataclysmSelfBuffSkill, which is the one shape that reacts to a kill.
 // A base including its own subclass is confined to this .cpp; the header
@@ -214,9 +215,11 @@ void UCataclysmSkillTemplate::ApplySkillTagChanges(const TArray<FCataclysmSkillT
 
 FGameplayTag UCataclysmSkillTemplate::SpentFervourTag()
 {
-	// ASKED AFRESH RATHER THAN KEPT IN A STATIC, for the reason `CommitAndBegin` gives for its own tags: a static filled
-	// before the tag table loaded would hold an invalid tag for the life of the process.
-	return FGameplayTag::RequestGameplayTag(FName(TEXT("Use.SpentFervour")), /*ErrorIfNotFound=*/false);
+	// KEPT ONLY ONCE IT HAS BEEN FOUND (`FCataclysmNamedTag`), and not in a plain static, for the reason `CommitAndBegin`
+	// gives for its own tags: a static filled before the tag table loaded would hold an invalid tag for the life of the
+	// process.
+	static const FCataclysmNamedTag Named(TEXT("Use.SpentFervour"));
+	return Named.Get();
 }
 
 bool UCataclysmSkillTemplate::SoulFuelReaches() const
@@ -3697,6 +3700,7 @@ float UCataclysmSkillTemplate::UnitsFromOneSource(const FString& Source, int32 C
 	}
 
 	// One of the sources nothing counts here -- Kill, Bounce, Pierced, Pinned --
+	// (a flying shot counts Bounce and, since 2026-12-21, Pierced for itself)
 	// or Burning, Kill, Pinned and a buff's own Second, which
 	// `UCataclysmSelfBuffSkill::Units` counts for itself. Scaling by nothing is
 	// the safe answer: a skill naming one deals its plain damage rather than a
@@ -3974,6 +3978,7 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 			Place = ThrownLandingWithin(ThrownCm);
 		}
 		ACataclysmMinion* Placed = ACataclysmMinion::PlaceRowTrap(Self, RowForItsTrap(), Place);
+		PutInItsVolley(Placed);
 		if (Placed && WornRearmSeconds > 0.0f)
 		{
 			Placed->WearOn(Self, WornRearmSeconds);
@@ -4041,7 +4046,10 @@ ACataclysmMinion* UCataclysmSkillTemplate::LeaveTrapAt(const FVector& Where)
 	// RESERVING NOTHING, still, after the Saboteur rework's slice (a) gave a trap skill's trap a reserve (2026-12-02):
 	// a left trap is a by-product of a move or a volley (Q5 of that approval), and Artillery Barrage states "Mines from
 	// this ability reserve no Fervour".
-	return ACataclysmMinion::PlaceRowTrap(Self, RowForALeftTrap(), Where, /*bReservesFervour=*/false);
+	ACataclysmMinion* const Left =
+		ACataclysmMinion::PlaceRowTrap(Self, RowForALeftTrap(), Where, /*bReservesFervour=*/false);
+	PutInItsVolley(Left);
+	return Left;
 }
 
 FVector UCataclysmSkillTemplate::AimPoint() const
@@ -4121,7 +4129,46 @@ void UCataclysmSkillTemplate::BeginANewUse()
 	UCataclysmAbilitySystemComponent* Using =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 	UseNumber = Using ? Using->BeginAUse() : 0;
+	// AND WHICH CAST OF A GADGET'S VOLLEY IT IS, asked of who cast it: a gadget whose volley is being fired, or a trap such
+	// a cast placed. 2026-12-21. None for every other use.
+	if (const ACataclysmMinion* const CastBy = Using ? Cast<ACataclysmMinion>(FreeRepeatCastBy.Get()) : nullptr)
+	{
+		Using->NoteCastOfAVolley(UseNumber, CastBy->CastOfAVolleyFor(UseNumber));
+	}
 	DrawThisUsesAimOffset();
+}
+
+bool UCataclysmSkillTemplate::IsACastOfAVolley() const
+{
+	const UCataclysmAbilitySystemComponent* Using =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Using && Using->CastOfAVolley(UseNumber) != nullptr;
+}
+
+void UCataclysmSkillTemplate::LeaveOutWhomAnotherCastStruck(TArray<AActor*>& Found, int32 AtMost) const
+{
+	const UCataclysmAbilitySystemComponent* Using =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (!Using || !Using->CastOfAVolley(UseNumber))
+	{
+		return;
+	}
+	Found.RemoveAll([this, Using](const AActor* One) { return !Using->MayStrikeInItsVolley(UseNumber, One); });
+	if (AtMost > 0 && Found.Num() > AtMost)
+	{
+		Found.SetNum(AtMost);
+	}
+}
+
+void UCataclysmSkillTemplate::PutInItsVolley(ACataclysmMinion* Trap) const
+{
+	const UCataclysmAbilitySystemComponent* Using =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const FCataclysmCastOfAVolley* Which = Using ? Using->CastOfAVolley(UseNumber) : nullptr;
+	if (Trap && Which)
+	{
+		Trap->PlacedByACastOfAVolley = *Which;
+	}
 }
 
 bool UCataclysmSkillTemplate::RefusedAsTheSameSkillTwice(const UAbilitySystemComponent* AbilitySystem,
@@ -4268,21 +4315,45 @@ float UCataclysmSkillTemplate::HitTargets(const TArray<AActor*>& Targets,
 	// on is noted for the traps after it. "LANDS" IS `BlowLandedOn`: the blow was sent and not evaded, which is a
 	// projectile's rule (`ACataclysmProjectile::JoinsAUse`). Every other use, and a ring whose skill can shotgun, hits
 	// every target as before.
+	//
+	// AND A CAST OF A GADGET'S VOLLEY (`FCataclysmVolley`, 2026-12-21) by the same rule: an enemy another cast struck is
+	// left out, so it is not counted among those struck together. ONE THIS CAST'S BLOW LANDS ON IS NOTED BY
+	// `UCataclysmSkillEffects::ApplyDirectDamage`, which knows whom a use held to one enemy struck; a skill that deals
+	// nothing by design never reaches it, and is noted here.
 	const ACataclysmMinion* const CastingTrap = ACataclysmMinion::SkillTrapCasting(this);
 	FCataclysmStruckOnce* const Together = CastingTrap ? CastingTrap->WentOffTogetherWith.Get() : nullptr;
-	if (!Together)
+	UCataclysmAbilitySystemComponent* const Using =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const bool bOfAVolley = Using && Using->CastOfAVolley(UseNumber) != nullptr;
+	if (!Together && !bOfAVolley)
 	{
 		return HitEveryTarget(Targets, DamagePercent);
 	}
-	TArray<AActor*> NotYetStruck = Targets;
-	NotYetStruck.RemoveAll([Together](const AActor* One) { return !FCataclysmStruckOnce::MayStrike(Together, One); });
+	TArray<AActor*> NotYetStruck;
+	TArray<AActor*> LeftOut;
+	for (AActor* One : Targets)
+	{
+		const bool bMayStrike = FCataclysmStruckOnce::MayStrike(Together, One)
+			&& (!bOfAVolley || Using->MayStrikeInItsVolley(UseNumber, One));
+		(bMayStrike ? NotYetStruck : LeftOut).Add(One);
+	}
 	const float Dealt = HitEveryTarget(NotYetStruck, DamagePercent);
+	const bool bDealsNothing = (DamagePercent >= 0.0f ? DamagePercent : GetDamagePercent()) <= 0.0f;
 	for (const AActor* One : NotYetStruck)
 	{
 		if (BlowLandedOn(One))
 		{
 			FCataclysmStruckOnce::NoteStruck(Together, One);
+			if (bOfAVolley && bDealsNothing)
+			{
+				Using->NoteStruckInItsVolley(UseNumber, One);
+			}
 		}
+	}
+	// AND NO BLOW LANDED ON ONE LEFT OUT, for what the caller lays after the blow on each it landed on.
+	for (const AActor* One : LeftOut)
+	{
+		EvadedLastBlow.AddUnique(One);
 	}
 	return Dealt;
 }
@@ -5126,6 +5197,13 @@ bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* T
 	const bool bPinned = LayTheLandedBlowsHolds(Firer, Target, Dealt, bCritical);
 	ApplyNamedEffectsTo(Target, /*DurationScale=*/1.0f, TOptional<bool>(bCritical));
 
+	// AND ITS NEIGHBOURS ARE DRAWN TO IT, when the row says so: the Void Spear's Anchor (2026-12-21), "every other enemy
+	// within 4 meters of that enemy is dragged to it". Once it is held, so they come to where it stays.
+	if (Params.PullsNeighboursWithinCm > 0.0f && Target)
+	{
+		DrawTheNeighboursTo(Firer, Target, Target->GetActorLocation());
+	}
+
 	// AND A NAIL, WHEN THE ROW DRIVES ONE. Issue #2885, the Death Crossbow draft's C1, slice DS5: the Crossbow's Coffin
 	// Nail, "the nail stays in: for every nail an enemy carries, your critical strike chance against it is 5% higher, up
 	// to 4 nails, and they stay until 4 seconds pass without a new one". Last, after the blow it rode in on: the shot
@@ -5137,6 +5215,26 @@ bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* T
 										 Params.EffectDuration);
 	}
 	return bPinned;
+}
+
+int32 UCataclysmSkillTemplate::DrawTheNeighboursTo(AActor* Puller, const AActor* Struck, const FVector& Where) const
+{
+	if (!Puller || Params.PullsNeighboursWithinCm <= 0.0f)
+	{
+		return 0;
+	}
+
+	int32 Pulled = 0;
+	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(
+			 Puller->GetWorld(), Puller, Where, Params.PullsNeighboursWithinCm * AreaOfEffectMultiplier()))
+	{
+		if (Near != Struck
+			&& UCataclysmSkillEffects::ApplyPullFrom(Puller, Near, Where, Params.ForcedMovementDistanceCm))
+		{
+			++Pulled;
+		}
+	}
+	return Pulled;
 }
 
 float UCataclysmSkillTemplate::PayHitFervourFor(AActor* Firer, float& StatedPaidThisUse) const
@@ -5718,15 +5816,33 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 	// 2026-12-14): see `bLeavesItsPullOut`.
 	// AND NOT ON AN ENEMY A ROW HAS ALREADY PUT WHERE THE USE MEANS IT TO BE (Soul Herd's skill enchantment,
 	// DTH-WHP-M-1, 2026-12-14): see `StaysWhereARowPutIt`.
+	// AND NOT THE ENEMY ITS NEIGHBOURS ARE DRAWN TO, for a row stating `PullsNeighboursWithin`: its Pull is theirs.
 	if (!bDisplacementsReplaced && !bLeavesItsPullOut && !StaysWhereARowPutIt(Target)
-		&& (Names(TEXT("Pull")) || Names(TEXT("Drag"))))
+		&& Params.PullsNeighboursWithinCm <= 0.0f && (Names(TEXT("Pull")) || Names(TEXT("Drag"))))
 	{
+		// TO THE POINT THIS USE NAMED, before every other (`PullsThisUseToward`: the Void Spear's Vanishing Point,
+		// 2026-12-21). THE ENEMY PASSES THE USER'S OWN BODY on the way: it stands between when the enemy is on its far side.
+		if (PullsThisUseToward.IsSet())
+		{
+			UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Target->GetRootComponent());
+			const bool bIgnoredAlready = Body && Body->GetMoveIgnoreActors().Contains(Self);
+			if (Body)
+			{
+				Body->IgnoreActorWhenMoving(Self, true);
+			}
+			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullsThisUseToward.GetValue(),
+												  Params.ForcedMovementDistanceCm);
+			if (Body && !bIgnoredAlready)
+			{
+				Body->IgnoreActorWhenMoving(Self, false);
+			}
+		}
 		// TOWARD THE POINT IT LANDED AT, for a row stating `PullsToLandingPoint=1` (the Void Staff's No Way Out and the
 		// Void Warhammer's Fallen Moon, 2026-12-21). ASKED FIRST, so a gadget's copy of such a skill heaps its catch where
 		// the copy lands and not at the gadget.
 		//
 		// OTHERWISE TOWARD WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy hauls its catch to the gadget.
-		if (Params.bPullsToLandingPoint)
+		else if (Params.bPullsToLandingPoint)
 		{
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(),
 												  Params.ForcedMovementDistanceCm);
@@ -6537,6 +6653,18 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 		/*MergesAs=*/MergeKeyFor(Source),
 		// AND THE CAST IT IS ONE PATCH OF, while `LeaveGroundStarAt` lays a star. None otherwise. 2026-12-10.
 		/*OneCast=*/LayingForOneCast);
+
+	// AND THE RECORD THE PATCHES OF ALL THE CASTS OF ITS VOLLEY SHARE, WHEN A GADGET'S VOLLEY CAST THIS USE (2026-12-21): an
+	// enemy standing in several is damaged once a second between them. BESIDE THE CAST'S OWN RECORD, not in its place, so
+	// patches of two casts still merge as any two casts' do, and the patches of one star still do not.
+	if (const UCataclysmAbilitySystemComponent* const Laying =
+			Zone ? Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()) : nullptr)
+	{
+		if (const FCataclysmCastOfAVolley* const Which = Laying->CastOfAVolley(UseNumber))
+		{
+			Zone->ItsVolleysSweeps = Which->Volley->Sweeps;
+		}
+	}
 
 	// AND THE GROUND CARRIES THE SKILL'S CURSE, IF IT NAMES ONE. The Wand's
 	// Foul Wake: "the ground you fled burns for 6 seconds and strips the Demonic

@@ -2373,7 +2373,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						LeechTags,
 						// AND WHAT A HIT DEALT PAST THE LIFE THE ENEMY HAD LEFT, for Iron Will alone (the owner's Berserker
 						// tree edit, 2026-12-21). "Your hits": not a damage-over-time tick, nor an aura's pulse.
-						Hit.bIsDamageOverTime || Hit.bIsAnAurasPulse ? 0.0f : Outcome.Overkill);
+						Hit.bIsDamageOverTime || Hit.bIsAnAurasPulse ? 0.0f : Outcome.Overkill,
+						// AND THE LIFE LEECH THE ROW OF THE SKILL THAT DEALT IT STATES (the Void Fist's Rip Away, 2026-12-21),
+						// for the same blows: its hit, and no tick of what it laid.
+						Hit.bIsDamageOverTime || Hit.bIsAnAurasPulse
+							? 0.0f
+							: UCataclysmSkillEffects::LifeLeechOfTheSkill(Data.EffectSpec.GetContext()));
 				}
 				// AND A MINION'S OR A THRALL'S BLOW PAYS ITS COMMANDER'S SHARED LEECH, the same figure (the Death trees'
 				// slice C6d2, 2026-11-25). OUTSIDE THE NO-LEECH CHECK ABOVE: every minion's blow carries that tag, so
@@ -3627,7 +3632,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// splashes 20% of its damage to enemies within 3 meters" (Hex of Cinders' skill enchantment, DEM-WND-P-6,
 			// 2026-12-21). WHAT THE TICK TOOK, the energy shield's part and the temporary absorb's included: an energy
 			// shield absorbs a burn (issue #2014). THE SPLASH GRANTS NO BURN TAG, so it never reaches this line for the
-			// enemy it lands on. The hexer's skill is asked for its share now; nothing for an enemy carrying no such hex.
+			// enemy it lands on. The hexer's rows are asked for the share now; nothing for an enemy carrying no such hex.
 			if (Hit.bIsDamageOverTime && Hit.DamageOverTimeTags.HasTag(UCataclysmSkillEffects::BurnTag()))
 			{
 				UCataclysmDebuffSkill::SplashABurnTick(

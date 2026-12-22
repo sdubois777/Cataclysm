@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmDetonation.h"
 #include "AbilitySystem/CataclysmSecondSelf.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
@@ -41,7 +42,6 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "EngineUtils.h"
-#include "GameplayTagsManager.h"
 
 // WHAT DOMINION GRANTS. Issue #1718: "A blow that leaves a target below 65%
 // health can take it, rather than below half." The 50 it is added to is on the
@@ -413,8 +413,8 @@ FGameplayTag UCataclysmCommand::QuarryTag()
 	// `UCataclysmSkillEffects::BurnTag` gives: a native declaration would create
 	// the tag whether or not the workbook still lists it, hiding exactly the
 	// disagreement that matters.
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Status.Debuff.Quarry")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Quarry"));
+	return Named.Get();
 }
 
 AActor* UCataclysmCommand::QuarryOf(const AActor* Commander)
@@ -877,10 +877,11 @@ float UCataclysmCommand::ThrallDamageMultiplierAgainst(const AActor* Striker, co
 FGameplayTagContainer UCataclysmCommand::ThrallMinionTags()
 {
 	// BUILT AT EACH CALL RATHER THAN HELD IN A STATIC, so a first call made before the tag table is ready cannot
-	// fix an empty container for the rest of the session. One tag lookup a blow is nothing.
+	// fix an empty container for the rest of the session. The two tags in it are each searched for once
+	// (`FCataclysmNamedTag`), because a thrall's walking speed asks for them in every frame.
+	static const FCataclysmNamedTag NamedCreature(TEXT("Minion.Creature"));
 	FGameplayTagContainer Tags;
-	const FGameplayTag Creature = FGameplayTag::RequestGameplayTag(
-		FName(TEXT("Minion.Creature")), /*ErrorIfNotFound=*/false);
+	const FGameplayTag Creature = NamedCreature.Get();
 	if (Creature.IsValid())
 	{
 		Tags.AddTag(Creature);

@@ -296,7 +296,7 @@ def test_the_spread_shot_is_the_models_quick_cast():
 
 
 def test_the_eleven_is_the_models_marked_lane():
-    from cataclysm_sim.enemy_abilities import wind_up_seconds
+    from cataclysm_sim.enemy_abilities import warning_seconds, wind_up_seconds
 
     eleven = ability("Gunner", "The Eleven")
     h = header("Gunner")
@@ -305,7 +305,10 @@ def test_the_eleven_is_the_models_marked_lane():
     assert math.isclose(constant("TheElevenRadiusCm", h), eleven.params["Radius"] * CM_PER_METRE)
     assert math.isclose(constant("TheElevenSpeedCmPerSecond", h), eleven.params["Speed"])
     assert math.isclose(constant("TheElevenCooldownSeconds", h), eleven.cooldown)
-    assert math.isclose(constant("TheElevenWindUpSeconds", h), wind_up_seconds(eleven.params["Radius"]), abs_tol=1e-3)
+    # AS LONG AS ITS ANIMATION TAKES TO THE SHOT, which is longer than its lane asks for.
+    assert math.isclose(constant("TheElevenWindUpSeconds", h), warning_seconds(eleven), abs_tol=1e-3)
+    assert math.isclose(constant("TheElevenReleaseSeconds", h), eleven.animation_seconds, abs_tol=1e-3)
+    assert warning_seconds(eleven) > wind_up_seconds(eleven.params["Radius"])
     # IT PIERCES, so the lane its brain marks is what it hits: a piercing projectile's radius is its body's.
     assert constant("TheElevenPierce", h) > 0
 
@@ -390,6 +393,47 @@ def test_the_return_is_the_models():
     assert math.isclose(constant("ReturnWindUpSeconds", h), wind_up_seconds(back.params["Radius"]), abs_tol=1e-3)
 
 
+def seconds_in(text: str, name: str) -> float | None:
+    """The figure of a `static constexpr float <name> = ...;` line: a number, a sum of numbers, or another figure's name."""
+    found = re.search(rf"static\s+constexpr\s+float\s+{re.escape(name)}\s*=\s*([^;]+);", text)
+    if found is None:
+        return None
+    figure = found.group(1).strip()
+    if re.fullmatch(r"[A-Za-z]\w*", figure):
+        return seconds_in(text, figure)
+    arithmetic = re.sub(r"(?<=\d)f\b", "", figure)
+    if not re.fullmatch(r"[\d.+*/() -]+", arithmetic):
+        return None
+    return float(eval(arithmetic, {"__builtins__": {}}))  # noqa: S307 - digits and operators only, checked above
+
+
+def test_no_marked_attack_is_warned_of_for_less_time_than_its_animation_takes_to_the_blow():
+    """The design's rule of 2026-12-21, "A wind-up is at least as long as the animation that shows it", for every creature
+    whose header states both figures of one attack under one name: `<Attack>WindUpSeconds`, and `<Attack>ReleaseSeconds`
+    or `<Attack>StrikeSeconds`. A quick cast draws no marker and is left out.
+
+    WHAT IT CANNOT SEE is an attack whose figures have other names. `docs/DECISIONS.md` lists those known on 2026-12-21.
+    """
+    compared = {}
+    for path in sorted(CHARACTER_DIR.glob("Cataclysm*Character.h")):
+        text = source(path)
+        for name, blow in re.findall(r"static\s+constexpr\s+float\s+(\w+?)(Release|Strike)Seconds\s*=", text):
+            wind_up = seconds_in(text, f"{name}WindUpSeconds")
+            quick_cast = re.search(
+                rf"\b{name}WindUpSeconds\s*==\s*FCataclysmEnemyAbility::QuickCastSeconds", text)
+            if wind_up is None or quick_cast:
+                continue
+            compared[f"{path.stem} {name}"] = (wind_up, seconds_in(text, f"{name}{blow}Seconds"))
+    for expected in ("CataclysmGunnerCharacter TheEleven", "CataclysmCenturionCharacter Throw",
+                     "CataclysmDiverCharacter Dive", "CataclysmLichCharacter GraveBurst"):
+        assert expected in compared, f"the search no longer finds {expected}: it found {sorted(compared)}"
+    too_short = {attack: figures for attack, figures in compared.items() if figures[0] < figures[1] - 1e-4}
+    assert not too_short, (
+        f"warned of for less time than the animation takes to the blow, so it is played faster than it was made: "
+        f"{too_short}. Lengthen the wind-up, not the animation's speed: the Attack Telegraphs section of "
+        f"docs/Cataclysm_GDD_v2.md.")
+
+
 # ---------------------------------------------------------------------------
 # The measured strikes (slice 1b's carry-over from 1a)
 # ---------------------------------------------------------------------------
@@ -404,6 +448,11 @@ MEASURED_STRIKES = (
     ("Legionary", "SwordCutBStrikeSeconds", "Melee_B_Fast"),
     ("Legionary", "SwordCutCStrikeSeconds", "Melee_C_Fast"),
     ("Legionary", "LungeReleaseSeconds", "Dash_Attack"),
+    ("Gunner", "TheElevenReleaseSeconds", "TheEleven"),
+    ("Gunner", "SpreadShotReleaseSeconds", "SpreadShot"),
+    ("Diver", "WingFlapReleaseSeconds", "E_Ability_Wing_Flap"),
+    ("Centurion", "ThrowReleaseSeconds", "Ability_Q_Throw"),
+    ("Centurion", "ReturnReleaseSeconds", "Ability_Q_Catch"),
 )
 
 

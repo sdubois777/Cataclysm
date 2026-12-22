@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 
 // For asking a character what a stat is worth with its own state in hand,
 // rather than reading the attribute. Issue #1033.
@@ -21,7 +22,6 @@
 // For FGameplayEffectQuery, which is how the debuffs running on a character are
 // found. Issue #1070.
 #include "GameplayEffect.h"
-#include "GameplayTagsManager.h"
 
 const TCHAR* UCataclysmDebuffs::DurationStat = TEXT("debuff_duration_taken");
 
@@ -68,15 +68,26 @@ const int32 UCataclysmDebuffs::DebuffRootCount = UE_ARRAY_COUNT(DebuffRootNames)
 
 FGameplayTagContainer UCataclysmDebuffs::DebuffRoots()
 {
+	// EACH ROOT IS SEARCHED FOR ONCE (`FCataclysmNamedTag`), because the count of debuffs is read for every figure a
+	// character is asked for, many times in a frame. Issue #3032.
+	static const TArray<FCataclysmNamedTag> NamedRoots = []
+	{
+		TArray<FCataclysmNamedTag> Each;
+		for (int32 Index = 0; Index < DebuffRootCount; ++Index)
+		{
+			Each.Emplace(DebuffRootNames[Index]);
+		}
+		return Each;
+	}();
+
 	FGameplayTagContainer Roots;
-	for (int32 Index = 0; Index < DebuffRootCount; ++Index)
+	for (const FCataclysmNamedTag& Named : NamedRoots)
 	{
 		// ASKED FOR BY NAME AND NOT REQUIRED TO EXIST, the same way every other
 		// tag in this module is fetched. A vocabulary that has lost one leaves
 		// it out of the container instead of failing to start the game, and the
 		// count is then short by that branch rather than wrong about everything.
-		const FGameplayTag Tag = UGameplayTagsManager::Get().RequestGameplayTag(
-			FName(DebuffRootNames[Index]), /*ErrorIfNotFound=*/false);
+		const FGameplayTag Tag = Named.Get();
 		if (Tag.IsValid())
 		{
 			Roots.AddTag(Tag);
@@ -416,8 +427,8 @@ bool UCataclysmDebuffs::CarriesPoisonOrBleedLaidBy(const AActor* Carrier, const 
 		return false;
 	}
 	FGameplayTagContainer Kinds;
-	const FGameplayTag Poison =
-		FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Poison")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag NamedPoison(TEXT("Keyword.DoT.Poison"));
+	const FGameplayTag Poison = NamedPoison.Get();
 	if (Poison.IsValid())
 	{
 		Kinds.AddTag(Poison);
@@ -445,8 +456,8 @@ bool UCataclysmDebuffs::CarriesPoisonOrBleedLaidBy(const AActor* Carrier, const 
 bool UCataclysmDebuffs::CarriesPoisonLaidBy(const AActor* Carrier, const AActor* Applier)
 {
 	const UAbilitySystemComponent* Theirs = Carrier && Applier ? UCataclysmTargeting::AbilitySystemOf(Carrier) : nullptr;
-	const FGameplayTag Poison =
-		FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Poison")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag NamedPoison(TEXT("Keyword.DoT.Poison"));
+	const FGameplayTag Poison = NamedPoison.Get();
 	if (!Theirs || !Poison.IsValid())
 	{
 		return false;
@@ -465,38 +476,38 @@ bool UCataclysmDebuffs::CarriesPoisonLaidBy(const AActor* Carrier, const AActor*
 
 FGameplayTag UCataclysmDebuffs::BleedTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Keyword.DoT.Bleed")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Keyword.DoT.Bleed"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDebuffs::NecrosisTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Keyword.DoT.Necrosis")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Keyword.DoT.Necrosis"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDebuffs::CrippleTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Status.Debuff.Cripple")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Cripple"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDebuffs::WeakenTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Status.Debuff.Weaken")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Weaken"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDebuffs::DamageOverTimeTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Keyword.DoT")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Keyword.DoT"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDebuffs::VoidSplinterTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Keyword.DoT.VoidSplinter")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Keyword.DoT.VoidSplinter"));
+	return Named.Get();
 }
 
 bool UCataclysmDebuffs::IsBleeding(const UAbilitySystemComponent* AbilitySystem)

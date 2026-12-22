@@ -594,7 +594,7 @@ public:
 	 * How long the hole stays, in seconds.
 	 *
 	 * DELIBERATELY UNDER THE THROW'S OWN COOLDOWN, which is the third and fourth
-	 * of issue #432's decisions taken together. `RockThrowCooldownSeconds` is 5,
+	 * of issue #432's decisions taken together. `RockThrowCooldownSeconds` is 12,
 	 * so a lifetime below it means ONE BRUTE CAN NEVER HAVE TWO CRATERS. That
 	 * turns "how do craters accumulate" from a thing needing a manager and a cap
 	 * into an invariant, and there is a test holding it.

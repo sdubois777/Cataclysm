@@ -118,6 +118,11 @@ FString UCataclysmBossBar::StandingCountText(int32 SoulAnchors, int32 PsychicCon
 	return FString::Join(Parts, TEXT(", "));
 }
 
+FString UCataclysmBossBar::DevourCountText(float Seconds)
+{
+	return Seconds < 0.0f ? FString() : FString::Printf(TEXT("Devour in %d"), FMath::CeilToInt(Seconds));
+}
+
 FString UCataclysmBossBar::NameLineFor(const FString& Name, const FString& StandingCount)
 {
 	return StandingCount.IsEmpty() ? Name : Name + Separator + StandingCount;

@@ -54,6 +54,13 @@ public class CataclysmEditor : ModuleRules
 			// crowd test on a navigable floor reads. Issue #761.
 			"AIModule",
 
+			// UAbilitySystemComponent::SetNumericAttributeBase, for the test in
+			// which a Corrupted Stalker without mana chases a player across a
+			// real navigation mesh (2026-12-21). The Cataclysm module depends on
+			// it publicly, which gives this module its headers and does not link
+			// it.
+			"GameplayAbilities",
+
 			// The widget authoring helper, which builds a Widget Blueprint's
 			// tree because the editor's Python layer cannot reach it. All four
 			// are needed together and none is spare:

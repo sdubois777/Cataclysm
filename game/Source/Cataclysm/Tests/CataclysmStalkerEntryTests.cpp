@@ -7,9 +7,11 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -21,6 +23,7 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPlayerClassStats.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmItem.h"
 #include "Player/CataclysmPlayerState.h"
@@ -29,6 +32,7 @@
 #include "AbilitySystemComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayTagsManager.h"
 #include "HAL/IConsoleManager.h"
@@ -38,12 +42,12 @@
  * The six Corrupted Stalker entries issue #2580 authored, one for each of Death, Pestilence, Famine, Celestial, Chaos
  * and Void, and the 36 Weapon Skills rows they wear. Ruled by the owner on 2026-11-17.
  *
- * THREE THINGS ARE SHOWN. Each entry is what `docs/DECISIONS.md` says it is: its weapon, the shared `Default` class
- * line, no passives, the eighteen pieces. Each wears its six skills through `UCataclysmWeaponSkills::SkillsFor`, one in
- * each slot of the brain's order, and a Stalker of each type chooses and casts each of them. And the key behaviours the
- * rows rely on, each on the generated row itself: the Death heavy's Necrosis lands on the player, the Chaos support
- * lays one of its two curses a pulse, and the Void and Celestial auras move a target as their sentences say under the
- * five-second halving rule.
+ * THREE THINGS ARE SHOWN. Each entry is what `docs/DECISIONS.md` says it is: its weapon, its class's own line or the
+ * shared `Default` one, no passives, the eighteen pieces. Each wears its six skills through
+ * `UCataclysmWeaponSkills::SkillsFor`, one in each slot of the brain's order, and a Stalker of each type chooses and
+ * casts each of them. And the key behaviours the rows rely on, each on the generated row itself: the Death heavy's
+ * Necrosis lands on the player, the Chaos support lays one of its two curses a pulse, and the Void and Celestial auras
+ * move a target as their sentences say under the five-second halving rule.
  *
  * WRITTEN WITHOUT A BUILD, COMPILED IN PHASE 2. Every figure is reasoned from the code and the rows, and the run that
  * proves them is registered in `docs/DECISIONS.md` before it happens. Every test here reads the generated
@@ -54,35 +58,40 @@ namespace CataclysmStalkerEntryTest
 	constexpr float M = 100.0f;
 	using Slot = ECataclysmAbilitySlot;
 
-	/** One authored entry as `docs/DECISIONS.md` records it, and its six skill names in the brain's order. */
+	/**
+	 * One authored entry as `docs/DECISIONS.md` records it, and its six skill names in the brain's order. ITS CLASS LINE
+	 * is its class's own where the class has one, the Shadow's for Death and the Singularity's for Void since 2026-12-21,
+	 * and the shared `Default` where it has none.
+	 */
 	struct FExpectedEntry
 	{
 		const TCHAR* DamageType;
 		const TCHAR* Name;
 		const TCHAR* WeaponType;
 		const TCHAR* WeaponBase;
+		const TCHAR* ClassName;
 		const TCHAR* Skills[6]; // aura, support, movement, ultimate, heavy, special
 	};
 
 	const TArray<FExpectedEntry>& TheSixKitEntries()
 	{
 		static const TArray<FExpectedEntry> Six = {
-			{TEXT("Death"), TEXT("Morwen the Gravewalker"), TEXT("Dagger"), TEXT("Weapon_Dagger"),
+			{TEXT("Death"), TEXT("Morwen the Gravewalker"), TEXT("Dagger"), TEXT("Weapon_Dagger"), TEXT("Shadow"),
 			 {TEXT("Pall of Ending"), TEXT("Grave Shroud"), TEXT("Veilstep"), TEXT("Reaping Hour"), TEXT("Gravepoint"),
 			  TEXT("Wraith Knife")}},
-			{TEXT("Pestilence"), TEXT("Oswin the Carrier"), TEXT("Fist"), TEXT("Weapon_Fist"),
+			{TEXT("Pestilence"), TEXT("Oswin the Carrier"), TEXT("Fist"), TEXT("Weapon_Fist"), TEXT("Default"),
 			 {TEXT("Miasma"), TEXT("Fevered Blood"), TEXT("Retch Rush"), TEXT("Pandemic"), TEXT("Septic Hook"),
 			  TEXT("Bile Flask")}},
-			{TEXT("Famine"), TEXT("Hesk the Starveling"), TEXT("Sword"), TEXT("Weapon_Sword"),
+			{TEXT("Famine"), TEXT("Hesk the Starveling"), TEXT("Sword"), TEXT("Weapon_Sword"), TEXT("Default"),
 			 {TEXT("Gnawing Want"), TEXT("Blood Hunger"), TEXT("Lean Lunge"), TEXT("The Lean Years"), TEXT("Hollow Cut"),
 			  TEXT("Tithe of Want")}},
-			{TEXT("Celestial"), TEXT("Aurel the Unbowed"), TEXT("Warhammer"), TEXT("Weapon_Warhammer"),
+			{TEXT("Celestial"), TEXT("Aurel the Unbowed"), TEXT("Warhammer"), TEXT("Weapon_Warhammer"), TEXT("Default"),
 			 {TEXT("Exposing Light"), TEXT("Aegis of Dawn"), TEXT("Descent"), TEXT("Heaven's Verdict"), TEXT("Sentence"),
 			  TEXT("Hammer of Dawn")}},
-			{TEXT("Chaos"), TEXT("Tamsin the Unreasoning"), TEXT("Whip"), TEXT("Weapon_Whip"),
+			{TEXT("Chaos"), TEXT("Tamsin the Unreasoning"), TEXT("Whip"), TEXT("Weapon_Whip"), TEXT("Default"),
 			 {TEXT("Unreason"), TEXT("Coin of Misrule"), TEXT("Lurch"), TEXT("Pandemonium"), TEXT("Wild Lash"),
 			  TEXT("Hex of Discord")}},
-			{TEXT("Void"), TEXT("Ysolde the Starless"), TEXT("Greatsword"), TEXT("Weapon_Greatsword"),
+			{TEXT("Void"), TEXT("Ysolde the Starless"), TEXT("Greatsword"), TEXT("Weapon_Greatsword"), TEXT("Singularity"),
 			 {TEXT("Undertow"), TEXT("Swallowed Light"), TEXT("Fall Inward"), TEXT("Collapse"), TEXT("Erasure"),
 			  TEXT("Dark Star")}},
 		};
@@ -291,14 +300,16 @@ namespace CataclysmStalkerEntryTest
 // ==========================================================================
 
 /**
- * EACH OF THE SIX IS AUTHORED AS `docs/DECISIONS.md` RECORDS IT: its name, its weapon type, the shared `Default` class
- * line (no class line exists for its type, and the 2026-10-25 ruling gives an entry "a class or passives only where
- * designed"), no passive points, and eighteen pieces in eighteen slots, each base and affix a row, its weapon the
- * entry's own. THE CONTROLS: War's slot stays empty under the standing no-War order, and Kaedric the Hollowed is still
- * a Ravager with the Greataxe and his thirteen points.
+ * EACH OF THE SIX IS AUTHORED AS `docs/DECISIONS.md` RECORDS IT: its name, its weapon type, its class line, no passive
+ * points, and eighteen pieces in eighteen slots, each base and affix a row, its weapon the entry's own. ITS CLASS LINE,
+ * by the owner's answer of 2026-10-25, "a class or passives only where designed": Morwen the Shadow's and Ysolde the
+ * Singularity's since 2026-12-21, and the other four the shared `Default`, because their classes have none. THE LINE IS
+ * LOOKED UP IN THE TABLE TOO, because a class with no line of its own is given `Default`'s figures in silence.
+ * THE CONTROLS: War's slot stays empty under the standing no-War order, and Kaedric the Hollowed is still a Ravager with
+ * the Greataxe and his thirteen points.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerEntriesAuthoredTest,
-	"Cataclysm.StalkerEntries.EachOfTheSixKitEntriesIsAuthoredWithItsWeaponAndNoClassLineOrPassives",
+	"Cataclysm.StalkerEntries.EachOfTheSixKitEntriesIsAuthoredWithItsWeaponItsClassLineAndNoPassives",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmStalkerEntriesAuthoredTest::RunTest(const FString& Parameters)
@@ -307,7 +318,9 @@ bool FCataclysmStalkerEntriesAuthoredTest::RunTest(const FString& Parameters)
 
 	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
 	const UDataTable* Affixes = UCataclysmDropRoll::LoadAffixTable();
-	if (!TestNotNull(TEXT("set-up: the base table"), Bases) || !TestNotNull(TEXT("set-up: the affix table"), Affixes))
+	const UDataTable* Classes = UCataclysmPlayerClassStats::LoadTable();
+	if (!TestNotNull(TEXT("set-up: the base table"), Bases) || !TestNotNull(TEXT("set-up: the affix table"), Affixes)
+		|| !TestNotNull(TEXT("set-up: the class table"), Classes))
 	{
 		return false;
 	}
@@ -331,8 +344,10 @@ bool FCataclysmStalkerEntriesAuthoredTest::RunTest(const FString& Parameters)
 		}
 		TestEqual(FString::Printf(TEXT("%s's is called %s"), *Type, Expected.Name), Entry.Name,
 				  FString(Expected.Name));
-		TestEqual(FString::Printf(TEXT("%s's is on the shared Default class line"), *Type), Entry.ClassName,
-				  UCataclysmClassStats::DefaultClassName);
+		TestEqual(FString::Printf(TEXT("%s's is on the %s class line"), *Type, Expected.ClassName), Entry.ClassName,
+				  FString(Expected.ClassName));
+		TestTrue(FString::Printf(TEXT("%s: and the class table has that line's own health"), *Type),
+				 UCataclysmClassStats::Overrides(Classes, Entry.ClassName, TEXT("max_health")));
 		TestEqual(FString::Printf(TEXT("%s's carries a %s"), *Type, Expected.WeaponType), Entry.WeaponType,
 				  FString(Expected.WeaponType));
 		TestEqual(FString::Printf(TEXT("%s's spends no passive points"), *Type), Entry.Allocation.Nodes.Num(), 0);
@@ -493,6 +508,202 @@ bool FCataclysmStalkerEntriesChooseTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("%s: with room for its aura, at a fifth of its mana, the aura"), *Type),
 				  Brain->ChooseAbility(2.0f * M), ChoiceIndexOf(Slot::Aura));
 	}
+	return true;
+}
+
+/**
+ * ITS BRAIN STARTS AN AREA SKILL ONLY WHERE THE SWING REACHES, at the area of effect its class line and its gear give
+ * it. Morwen's Shadow line has an area of 90, so Reaping Hour's stated 8 m is 7.2: her brain chooses it at 6.8 m and takes
+ * Wraith Knife at 7.7 m; cast by hand it hurts a player 6.8 m away and not one 7.7 m away, so the brain's limit is the
+ * swing's. Ysolde's Singularity line has 110, so Collapse's 10 m is 11 and Erasure's 3.5 m is 3.85. Tamsin's line has 100
+ * and the Whip's implicit increases it, so Pandemonium is started from farther than the 12 m its row states.
+ *
+ * WHY IT MATTERS. A Stalker arrives with the Fervour of one Ultimate a floor. Until 2026-12-21 its brain read the radius
+ * the row states, which was never too far while no entry's area was below 100; with the Shadow's line Morwen would have
+ * spent hers from up to 8 m, on nobody.
+ *
+ * THE CONTROLS: Morwen's Gravepoint has no area tag, so it stays at its stated reach; and Hesk, on the shared line's 100,
+ * keeps The Lean Years at its stated radius. WITH AN AREA TAG FROM A WORN ENCHANTMENT Gravepoint follows her area too,
+ * because the cast reads the tags the enchantments leave. AND WITH A TAG THAT STAT ROWS ASK FOR, Hesk's cooldown, use time and
+ * aura follow those rows.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerEntriesReachTest,
+	"Cataclysm.StalkerEntries.AStalkersBrainStartsAnAreaSkillOnlyWhereItsSwingReaches",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmStalkerEntriesReachTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmStalkerEntryTest;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	// WITH ITS MANA AND ITS FERVOUR FULL, so a skill's range is what decides.
+	const auto Reaches = [](ACataclysmCorruptedStalkerCharacter* Stalker, Slot In)
+	{
+		const TArray<FCataclysmEnemyAbility> Choices = Stalker->EnemyAbilities();
+		const int32 At = ChoiceIndexOf(In);
+		return Choices.IsValidIndex(At) ? Choices[At].MaxRangeCm : -1.0f;
+	};
+	ACataclysmCorruptedStalkerCharacter* Morwen = AStalkerWearing(World, EntryOf(TEXT("Death")), FVector::ZeroVector);
+	ACataclysmCorruptedStalkerCharacter* Ysolde =
+		AStalkerWearing(World, EntryOf(TEXT("Void")), FVector(100.0f * M, 0.0f, 0.0f));
+	ACataclysmCorruptedStalkerCharacter* Hesk =
+		AStalkerWearing(World, EntryOf(TEXT("Famine")), FVector(200.0f * M, 0.0f, 0.0f));
+	ACataclysmCorruptedStalkerCharacter* Tamsin =
+		AStalkerWearing(World, EntryOf(TEXT("Chaos")), FVector(300.0f * M, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: Morwen"), Morwen) || !TestNotNull(TEXT("set-up: Ysolde"), Ysolde)
+		|| !TestNotNull(TEXT("set-up: Hesk"), Hesk) || !TestNotNull(TEXT("set-up: Tamsin"), Tamsin))
+	{
+		return false;
+	}
+	for (ACataclysmCorruptedStalkerCharacter* Each : {Morwen, Ysolde, Hesk, Tamsin})
+	{
+		StalkerAt(Each, 1.0f, 1.0f, 100.0f);
+	}
+	TestEqual(TEXT("Reaping Hour, 8 m by its row, is started within 7.2 m at Morwen's area of 90"),
+			  Reaches(Morwen, Slot::Ultimate), 7.2f * M, 0.5f);
+	TestEqual(TEXT("Collapse, 10 m by its row, within 11 m at Ysolde's area of 110"),
+			  Reaches(Ysolde, Slot::Ultimate), 11.0f * M, 0.5f);
+	TestEqual(TEXT("and Erasure, 3.5 m by its row, within 3.85 m"), Reaches(Ysolde, Slot::Heavy), 3.85f * M, 0.5f);
+	const float PandemoniumsRowCm = RowSkill(TEXT("Whip"), TEXT("Chaos"), Slot::Ultimate).Params.RadiusCm;
+	const float TamsinsArea = Read(Tamsin, UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute());
+	TestTrue(FString::Printf(TEXT("set-up: the Whip increases Tamsin's area above 100: it is %.1f"), TamsinsArea),
+			 TamsinsArea > 100.5f);
+	TestEqual(TEXT("and Pandemonium is started from its row's reach times that"), Reaches(Tamsin, Slot::Ultimate),
+			  PandemoniumsRowCm * TamsinsArea / 100.0f, 0.5f);
+	TestEqual(TEXT("CONTROL: Morwen's Gravepoint is no area, so its stated reach stays"), Reaches(Morwen, Slot::Heavy),
+			  RowSkill(TEXT("Dagger"), TEXT("Death"), Slot::Heavy).Params.RadiusCm, 0.5f);
+	TestEqual(TEXT("CONTROL: Hesk's area is 100, so The Lean Years keeps its stated radius"),
+			  Reaches(Hesk, Slot::Ultimate), RowSkill(TEXT("Sword"), TEXT("Famine"), Slot::Ultimate).Params.RadiusCm,
+			  0.5f);
+
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Morwen->GetController());
+	UCataclysmAbilitySystemComponent* Holder =
+		Cast<UCataclysmAbilitySystemComponent>(Morwen->GetAbilitySystemComponent());
+	if (!TestNotNull(TEXT("set-up: her brain"), Brain) || !TestNotNull(TEXT("set-up: her ability system"), Holder))
+	{
+		return false;
+	}
+
+	// THE SAME GRAVEPOINT WITH AN AREA TAG A WORN ENCHANTMENT ADDS, as Quench's row adds it, and then without it again.
+	FCataclysmSkillTagChange MakesItAnArea;
+	MakesItAnArea.RequiredTags.AddTag(
+		UGameplayTagsManager::Get().RequestGameplayTag(FName(TEXT("Slot.Heavy")), /*ErrorIfNotFound=*/false));
+	MakesItAnArea.Adds.AddTag(
+		UGameplayTagsManager::Get().RequestGameplayTag(FName(TEXT("Type.AOE.PointBlank")), /*ErrorIfNotFound=*/false));
+	Holder->SetSkillTagChanges(TArray<FCataclysmSkillTagChange>({MakesItAnArea}));
+	TestEqual(TEXT("with an area tag from an enchantment, Gravepoint's 2.5 m is started within 2.25 m"),
+			  Reaches(Morwen, Slot::Heavy), 2.25f * M, 0.5f);
+	Holder->SetSkillTagChanges(TArray<FCataclysmSkillTagChange>());
+
+	// AND WHAT ELSE IS ASKED WITH THE TAGS: how long it waits for a skill again and what its aura holds back. One worn
+	// enchantment gives each of Hesk's skills a tag none of their rows has, and two stat rows ask for that tag: 100% increased
+	// attack speed, which halves a Special's cooldown and a Heavy's use time, and 50% less mana held back. THE ROOM LEFT FOR
+	// ITS AURA IS SEVEN TENTHS OF WHAT IT HOLDS BACK WITHOUT THE TAG, asked of the rule every aura has and not written as a
+	// figure: the whole does not fit and the half does, whether that rule states points or a share of the maximum.
+	UCataclysmAbilitySystemComponent* Hesks = Cast<UCataclysmAbilitySystemComponent>(Hesk->GetAbilitySystemComponent());
+	const FCataclysmWeaponSkill* HesksAura = Hesk->SkillIn(Slot::Aura);
+	if (!TestNotNull(TEXT("set-up: Hesk's ability system"), Hesks) || !TestNotNull(TEXT("set-up: Hesk's aura"), HesksAura))
+	{
+		return false;
+	}
+	const FGameplayTag Given =
+		UGameplayTagsManager::Get().RequestGameplayTag(FName(TEXT("Keyword.Stagger")), /*ErrorIfNotFound=*/false);
+	const auto RowAskingForIt = [Given](ECataclysmStatBucket Bucket, float Value)
+	{
+		FCataclysmStatModifier Row;
+		Row.Bucket = Bucket;
+		Row.Source = ECataclysmModifierSource::Enchantment;
+		Row.Value = Value;
+		Row.RequiredTags.AddTag(Given);
+		return Row;
+	};
+	TMap<FName, FCataclysmStatInputs> Stats;
+	Stats.Add(FName(TEXT("cooldown_reduction")));
+	FCataclysmStatInputs& AttackSpeed = Stats.Add(FName(TEXT("attack_speed")));
+	AttackSpeed.Base = 1.0f;
+	AttackSpeed.Modifiers.Add(RowAskingForIt(ECataclysmStatBucket::Increased, 100.0f));
+	Stats.Add(FName(UCataclysmCommand::ManaReservePercentLessStat))
+		.Modifiers.Add(RowAskingForIt(ECataclysmStatBucket::Flat, 50.0f));
+	Hesks->SetStatInputs(MoveTemp(Stats));
+	const float HoldsBack = UCataclysmCommand::ManaReserveFor(
+		Hesks, UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(), Slot::Aura).ManaReserved,
+		HesksAura->Tags);
+	const float HesksMaximum = Read(Hesk, Vital::GetMaxManaAttribute());
+	const float Room = 0.7f * HoldsBack;
+	TestTrue(FString::Printf(TEXT("set-up: Gnawing Want holds back a part of Hesk's mana: %.1f of %.1f"), HoldsBack,
+							 HesksMaximum),
+			 HoldsBack > 10.0f && HoldsBack < HesksMaximum);
+	Hesks->HoldAuraReservation(Hesk, FGameplayAbilitySpecHandle(), HesksMaximum - Room, /*bFromHealth=*/false);
+	FCataclysmSkillTagChange GivesTheTag;
+	GivesTheTag.RequiredTags.AddTag(
+		UGameplayTagsManager::Get().RequestGameplayTag(FName(TEXT("Element.Famine")), /*ErrorIfNotFound=*/false));
+	GivesTheTag.Adds.AddTag(Given);
+	const TArray<FCataclysmEnemyAbility> Without = Hesk->EnemyAbilities();
+	Hesks->SetSkillTagChanges(TArray<FCataclysmSkillTagChange>({GivesTheTag}));
+	const TArray<FCataclysmEnemyAbility> With = Hesk->EnemyAbilities();
+	const int32 TitheOfWant = ChoiceIndexOf(Slot::Special);
+	const int32 HollowCut = ChoiceIndexOf(Slot::Heavy);
+	const int32 GnawingWant = ChoiceIndexOf(Slot::Aura);
+	if (!TestEqual(TEXT("set-up: six choices without the tag"), Without.Num(), 6)
+		|| !TestEqual(TEXT("set-up: and with it"), With.Num(), 6))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: without the tag Tithe of Want's cooldown is its row's 6 s"),
+			  Without[TitheOfWant].CooldownSeconds, 6.0f, 0.01f);
+	TestEqual(TEXT("with it 3 s"), With[TitheOfWant].CooldownSeconds, 3.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: without it Hollow Cut waits its use time, 1.4 swings of 1 s"),
+			  Without[HollowCut].CooldownSeconds, 1.4f, 0.01f);
+	TestEqual(TEXT("with it 0.7 s"), With[HollowCut].CooldownSeconds, 0.7f, 0.01f);
+	TestEqual(FString::Printf(TEXT("CONTROL: without it Gnawing Want holds back %.1f and does not fit in the %.1f mana left"),
+							  HoldsBack, Room),
+			  Without[GnawingWant].MaxRangeCm, 0.0f);
+	TestTrue(TEXT("with it it holds back half of that and fits"), With[GnawingWant].MaxRangeCm > 0.0f);
+
+	// WHAT MORWEN'S BRAIN CHOOSES EITHER SIDE OF 7.2 m, with her aura kept out as the test above keeps it.
+	Holder->HoldAuraReservation(Morwen, FGameplayAbilitySpecHandle(),
+								Read(Morwen, Vital::GetMaxManaAttribute()) - 10.0f, /*bFromHealth=*/false);
+	StalkerAt(Morwen, 0.2f, 1.0f, 100.0f);
+	TestEqual(TEXT("at 6.8 m her brain chooses the ultimate"), Brain->ChooseAbility(6.8f * M),
+			  ChoiceIndexOf(Slot::Ultimate));
+	TestEqual(TEXT("at 7.7 m it takes the special instead"), Brain->ChooseAbility(7.7f * M),
+			  ChoiceIndexOf(Slot::Special));
+
+	// AND WHAT THE SWING REACHES, cast by hand at a player either side of it. THE FIRST FOUR LOSE THEIR AI FIRST, so none
+	// of them thinks while the clock is moved for a swing.
+	for (ACataclysmCorruptedStalkerCharacter* Each : {Morwen, Ysolde, Hesk, Tamsin})
+	{
+		TestTrue(TEXT("set-up: its AI is taken away"), CataclysmTestSwings::TakeTheAIFrom(Each));
+	}
+	const auto HurtsAt = [this, World](float Metres, float Y) -> bool
+	{
+		ACataclysmCorruptedStalkerCharacter* Stalker =
+			AStalkerWearing(World, EntryOf(TEXT("Death")), FVector(0.0f, Y, 0.0f));
+		ACataclysmPlayerCharacter* Player = APlayerAt(World, FVector(Metres * M, Y, 0.0f));
+		if (!TestNotNull(TEXT("set-up: another Morwen"), Stalker) || !TestNotNull(TEXT("set-up: a player"), Player)
+			|| !TestTrue(TEXT("set-up: her AI is taken away, so only the test strikes"),
+						 CataclysmTestSwings::TakeTheAIFrom(Stalker)))
+		{
+			return false;
+		}
+		StalkerAt(Stalker, 1.0f, 1.0f, 100.0f);
+		const float Before = Read(Player, Vital::GetHealthAttribute());
+		const float Mana = Read(Stalker, Vital::GetManaAttribute());
+		Stalker->UseEnemyAbility(ChoiceIndexOf(Slot::Ultimate), Player, Player->GetActorLocation());
+		TestTrue(TEXT("set-up: she paid for the cast, so it started"), Read(Stalker, Vital::GetManaAttribute()) < Mana);
+		TestTrue(TEXT("set-up: and its swing is over"), CataclysmTestSwings::FinishTheSwingsOf(World, Stalker));
+		return Read(Player, Vital::GetHealthAttribute()) < Before;
+	};
+	TestTrue(TEXT("cast at a player 6.8 m away, Reaping Hour hurts them"), HurtsAt(6.8f, 100.0f * M));
+	TestFalse(TEXT("and at 7.7 m, inside the 8 m its row states, it does not"), HurtsAt(7.7f, 200.0f * M));
 	return true;
 }
 
@@ -824,6 +1035,153 @@ bool FCataclysmStalkerEntriesAegisTest::RunTest(const FString& Parameters)
 	Aura->Pulse();
 	TestEqual(TEXT("and one 6 s after that, beyond the window, the whole 3 m again, to 4 m"),
 			  static_cast<float>(Target.Actor->GetActorLocation().X), 4.0f * M, Tolerance);
+	return true;
+}
+
+// ==========================================================================
+// How fast a Stalker walks. The owner's ruling of 2026-12-21.
+// ==========================================================================
+
+/**
+ * EACH OF THE SEVEN WALKS AT ITS OWN BUILD'S MOVEMENT SPEED: its class's figure with what its gear adds, 4.6 metres a second
+ * for the Ravager's, 4.4 for the Shadow's, 3.8 for the Singularity's and 4.0 for the shared line, and not the engine's 6.
+ * THE CONTROL: a Stalker that wears no build yet still walks at 6.
+ *
+ * THEN MORWEN'S WALK UNDER WHAT CHANGES IT. A Cripple slows it as it slows any creature, and it has its own speed back when
+ * the Cripple goes. A change of its stat line during the fight is followed on the next frame. A row that lowers the stat
+ * counts, and while nothing may lower it that row is dropped and the earned one kept, as the player's is.
+ *
+ * NOTHING HERE CALLS `RefreshWalkSpeed`: the creature's own frame does, as in play. That its body moves at the figure is the
+ * movement component's work and is not measured here. The double's walk is asked in `Cataclysm.ConsumptionDouble.`, and the
+ * run it plays while it walks in `CataclysmDungeonNavigationTests.cpp`.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerWalksAtItsBuildsSpeedTest,
+	"Cataclysm.StalkerWalk.EachStalkerWalksAtItsOwnBuildsMovementSpeedAndIsSlowedAsAnyCreatureIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmStalkerWalksAtItsBuildsSpeedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmStalkerEntryTest;
+	using Bucket = ECataclysmStatBucket;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a test world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FName MovementSpeed(TEXT("movement_speed"));
+	constexpr float Close = 0.1f;
+	const auto WalksAtAfterAFrame = [](ACataclysmCorruptedStalkerCharacter* Stalker)
+	{
+		Stalker->Tick(1.0f / 30.0f);
+		return Stalker->GetCharacterMovement()->MaxWalkSpeed;
+	};
+	const auto HolderOf = [](const ACataclysmCorruptedStalkerCharacter* Stalker)
+	{
+		return Stalker ? Cast<UCataclysmAbilitySystemComponent>(Stalker->GetAbilitySystemComponent()) : nullptr;
+	};
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmCorruptedStalkerCharacter* Bare = World->SpawnActor<ACataclysmCorruptedStalkerCharacter>(
+		ACataclysmCorruptedStalkerCharacter::StaticClass(), FVector(0.0f, -20.0f * M, 0.0f), FRotator::ZeroRotator, Params);
+	if (!TestNotNull(TEXT("set-up: a Stalker with no build"), Bare))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: before it wears a build it walks at the engine's 6 metres a second"),
+			  WalksAtAfterAFrame(Bare), 600.0f, Close);
+
+	struct FClassWalk
+	{
+		const TCHAR* DamageType;
+		float MetresPerSecond;
+	};
+	const TArray<FClassWalk> Seven = {
+		{TEXT("Demonic"), 4.6f}, {TEXT("Death"), 4.4f}, {TEXT("Pestilence"), 4.0f}, {TEXT("Famine"), 4.0f},
+		{TEXT("Celestial"), 4.0f}, {TEXT("Chaos"), 4.0f}, {TEXT("Void"), 3.8f}};
+	TestEqual(TEXT("set-up: a class figure for every authored entry"), Seven.Num(),
+			  ACataclysmCorruptedStalkerCharacter::AuthoredEntries().Num());
+	for (int32 Index = 0; Index < Seven.Num(); ++Index)
+	{
+		const FString Type = Seven[Index].DamageType;
+		const float ClassFigure = Seven[Index].MetresPerSecond;
+		ACataclysmCorruptedStalkerCharacter* Stalker =
+			AStalkerWearing(World, EntryOf(Seven[Index].DamageType), FVector(20.0f * M * Index, 0.0f, 0.0f));
+		const UCataclysmAbilitySystemComponent* Holder = HolderOf(Stalker);
+		const FCataclysmStatInputs* Line = Holder ? Holder->GetStatInputs(MovementSpeed) : nullptr;
+		if (!TestNotNull(FString::Printf(TEXT("set-up: %s's Stalker has a movement speed line"), *Type), Line))
+		{
+			continue;
+		}
+		TestEqual(FString::Printf(TEXT("%s's class gives it %.1f metres a second"), *Type, ClassFigure), Line->Base,
+				  ClassFigure, 0.001f);
+		const float WholeStat = Holder->StatForSkill(MovementSpeed, FGameplayTagContainer(), 0.0f);
+		const float Walks = WalksAtAfterAFrame(Stalker);
+		AddInfo(FString::Printf(TEXT("STALKER WALK: %s, class %.1f m/s, with its gear at tier 4 %.3f m/s, walks at %.1f cm/s"),
+								*Type, ClassFigure, WholeStat, Walks));
+		TestEqual(FString::Printf(TEXT("**%s's walks at its whole movement speed**"), *Type), Walks, WholeStat * M, Close);
+		TestTrue(FString::Printf(TEXT("%s's: which is its class's figure and what its boots add, under the engine's 6"), *Type),
+				 Walks > ClassFigure * M && Walks < 600.0f);
+	}
+
+	ACataclysmCorruptedStalkerCharacter* Morwen =
+		AStalkerWearing(World, EntryOf(TEXT("Death")), FVector(0.0f, 20.0f * M, 0.0f));
+	UCataclysmAbilitySystemComponent* Holder = HolderOf(Morwen);
+	if (!TestNotNull(TEXT("set-up: Morwen, to be slowed"), Holder))
+	{
+		return false;
+	}
+	const float Unslowed = WalksAtAfterAFrame(Morwen);
+
+	// A SLOW EVERY CREATURE HAS.
+	const FGameplayTag Cripple = UCataclysmSkillShapes::StatusTagFor(TEXT("Cripple"));
+	const FCataclysmStatusEffectNumbers Numbers = UCataclysmSkillEffects::NumbersForEffectTag(Cripple);
+	const float Left = 1.0f - Numbers.Strength / 100.0f;
+	FEntryFighter Crippler(World, FVector(3.0f * M, 20.0f * M, 0.0f));
+	TestTrue(FString::Printf(TEXT("set-up: Cripple takes a share of the walk: %.0f%%"), Numbers.Strength),
+			 Left > 0.0f && Left < 1.0f);
+	TestTrue(TEXT("set-up: Morwen is crippled"),
+			 UCataclysmSkillEffects::ApplyNamedEffect(Crippler.Actor, Morwen, Cripple, Numbers.DurationSeconds));
+	TestEqual(TEXT("**a Cripple slows its walk as it slows any creature's**"), WalksAtAfterAFrame(Morwen), Unslowed * Left,
+			  Close);
+	UCataclysmSkillEffects::RemoveEffectsGranting(Morwen, Cripple);
+	TestEqual(TEXT("and it has its own speed back when the Cripple goes"), WalksAtAfterAFrame(Morwen), Unslowed, Close);
+
+	// ANOTHER LINE ON THE SAME CREATURE, and with it whether anything may lower the speed. FROM AN ENCHANTMENT, because the
+	// pipeline ignores a "more" row from a source that may grant none, and a gear affix, which a row is unless it says
+	// otherwise, may not.
+	const auto Row = [](Bucket In, float Value)
+	{
+		FCataclysmStatModifier Out;
+		Out.Bucket = In;
+		Out.Source = ECataclysmModifierSource::Enchantment;
+		Out.Value = Value;
+		return Out;
+	};
+	const auto GiveTheLine = [Holder, MovementSpeed](const TArray<FCataclysmStatModifier>& Rows, float NothingMayLowerIt)
+	{
+		FCataclysmStatInputs Speed;
+		Speed.Base = 4.4f;
+		Speed.Modifiers = Rows;
+		FCataclysmStatInputs Suppressed;
+		Suppressed.Base = NothingMayLowerIt;
+		TMap<FName, FCataclysmStatInputs> Lines;
+		Lines.Add(MovementSpeed, Speed);
+		Lines.Add(FName(TEXT("movement_speed_reduction_suppressed")), Suppressed);
+		Holder->SetStatInputs(MoveTemp(Lines));
+	};
+	GiveTheLine({Row(Bucket::Increased, 50.0f)}, 0.0f);
+	TestEqual(TEXT("**its stat changes during the fight and its next frame walks at the new one: 4.4 x 1.5**"),
+			  WalksAtAfterAFrame(Morwen), 660.0f, Close);
+	const TArray<FCataclysmStatModifier> EarnedAndSlowed = {Row(Bucket::Increased, 20.0f), Row(Bucket::More, -40.0f)};
+	GiveTheLine(EarnedAndSlowed, 0.0f);
+	TestEqual(TEXT("CONTROL: a row that lowers the stat counts: 4.4 x 1.2 x 0.6"), WalksAtAfterAFrame(Morwen), 316.8f, Close);
+	GiveTheLine(EarnedAndSlowed, 1.0f);
+	TestEqual(TEXT("**while nothing may lower it that row is dropped and the 20% it earned kept: 4.4 x 1.2**"),
+			  WalksAtAfterAFrame(Morwen), 528.0f, Close);
 	return true;
 }
 

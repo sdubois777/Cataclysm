@@ -671,6 +671,14 @@ public:
 	bool LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical = false) const;
 
 	/**
+	 * For a row stating `PullsNeighboursWithin`: draw every enemy but `Struck` within that distance of `Where`, widened by
+	 * area of effect, to `Where` by the row's `ForcedMovementDistance`, in `Puller`'s name, and answer how many moved. For
+	 * each enemy a self buff's blows strike (the Void Warhammer's Weight) and each enemy a flying shot lands on (the Void
+	 * Spear's Anchor), whether or not the blow killed it. Every pull rule applies, the halving inside 5 seconds included.
+	 */
+	int32 DrawTheNeighboursTo(AActor* Puller, const AActor* Struck, const FVector& Where) const;
+
+	/**
 	 * Pay this slot's mana on hit into `AbilitySystem`: what `ApplyManaOnHit` pays its own caster, for a contact that
 	 * never passes through `HitTargets`. Issue #2722, approved by the coordinating session on 2026-11-19: a ranged basic
 	 * attack's shot lands through `ACataclysmProjectile::HitOne`, so the design's "returns 6 mana each time it lands"
@@ -757,6 +765,22 @@ public:
 	 * and by `UCataclysmAuraSkill` for each pulse, because each pulse is one use (Q4).
 	 */
 	void BeginANewUse();
+
+	/** Whether this use is a cast of a gadget's volley (`FCataclysmVolley`, 2026-12-21). */
+	bool IsACastOfAVolley() const;
+
+	/**
+	 * Take out of `Found` everyone another cast of this use's volley has struck; then, with `AtMost` above nought, all but
+	 * the first `AtMost` of them. Nothing for a use that is no cast of a volley.
+	 *
+	 * ASKED OF WHAT A SEARCH FOUND, BEFORE THE USE DOES ANYTHING WITH IT, so an enemy left out is not counted among the
+	 * enemies struck together, its burn is not consumed and nothing is laid on it. A search that takes the nearest few is
+	 * made without its limit in a volley, and the limit is given here, so it takes the nearest it may still strike.
+	 */
+	void LeaveOutWhomAnotherCastStruck(TArray<AActor*>& Found, int32 AtMost = 0) const;
+
+	/** Give a trap this use placed the use's cast of a volley, for the blasts it will make. Nothing with no volley. */
+	void PutInItsVolley(ACataclysmMinion* Trap) const;
 
 	/**
 	 * Whether "You cannot use the same skill twice in a row" (D1-2) refuses this skill now: the user holds
@@ -2026,7 +2050,8 @@ protected:
 	/**
 	 * `HitTargets`'s blows, to every one of `Targets`. `HitTargets` calls it with the enemies a trap's ring has not yet
 	 * struck, when this use is the cast of a trap of a ring set off together (`ACataclysmMinion::WentOffTogetherWith`,
-	 * the shotgun stat ruled 2026-12-05), and with every target otherwise.
+	 * the shotgun stat ruled 2026-12-05); with those no other cast of its volley has struck, when it is a cast of a
+	 * gadget's volley (`FCataclysmVolley`, 2026-12-21); and with every target otherwise.
 	 */
 	float HitEveryTarget(const TArray<AActor*>& Targets, float DamagePercent);
 
@@ -2099,6 +2124,9 @@ protected:
 	 * sends no blow, so nothing was evaded, so its curse and its shove still
 	 * land. Only an actual evasion answers false -- and the Nth attack of a
 	 * worn "every Nth attack" row, which lands no hit (issue #1833, phase 2).
+	 *
+	 * AND FALSE FOR ONE `HitTargets` LEFT OUT because another trap of its ring or another cast of its volley had struck it
+	 * (2026-12-21): the blow was kept from it, so what the blow carries is too.
 	 */
 	bool BlowLandedOn(const AActor* Target) const;
 
@@ -2366,6 +2394,14 @@ protected:
 	 * `ApplyForcedMovementTo`; the holds and a `Launch` are unaffected.
 	 */
 	bool bLeavesItsPullOut = false;
+
+	/**
+	 * WHERE A BLOW'S `Pull` AND `Drag` DRAW WHAT THEY MOVE when that is neither the user nor where the use landed: the
+	 * point a blink began at, for a row stating `PullsToStart=1` (the Void Spear's Vanishing Point, 2026-12-21). Set only
+	 * while the blows that pull there land, and unset otherwise. Asked before every other point by
+	 * `ApplyForcedMovementTo`, and the enemy so pulled passes the user's own body, which can stand on its way.
+	 */
+	TOptional<FVector> PullsThisUseToward;
 
 	/**
 	 * Whether this use has already put `Target` where it means it to be, so the blow's own `Pull` and `Drag` leave it

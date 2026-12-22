@@ -931,8 +931,9 @@ public:
 	static FString SecondSelfTextFor(const AActor* Actor);
 
 	/**
-	 * "Voidling" under the health bar of a living voidling of the Void Parasite rule, or empty. Issues #1820
-	 * and #41. Beside the floor sources' words, for their reason: it says what the creature is.
+	 * "Voidling" under the health bar of a living voidling, wherever it came from, or empty. Issues #1820 and #41.
+	 * Beside the floor sources' words, for their reason: it says what the creature is, and so what it does on reaching
+	 * the player.
 	 */
 	static FString VoidlingTextFor(const AActor* Actor);
 

@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
@@ -12,9 +13,11 @@
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmVoidNexusCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonStairs.h"
 #include "Dungeon/CataclysmFloorBrief.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Empire/CataclysmDungeonKind.h"
@@ -425,7 +428,7 @@ namespace CataclysmPracticeBossTest
 /**
  * A fight begun on floor 3 of a campaign's dungeon: both records are on disk with the walk and its floor, the level then
  * writes nothing more, and the player is in a new run on day 0 that faces only the Void, in the Nexus's room with its five
- * seals, with the Void Nexus in the middle at the Cataclysm Boss rung. Prints "PRACTICE BEGUN".
+ * seals, with the Void Nexus in the middle at the Cataclysm Boss rung, its hits worth something. Prints "PRACTICE BEGUN".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPracticeFromAWalkTest,
 	"Cataclysm.VoidNexus.APracticeFightFromAWalkWritesTheCampaignAndStandsTheNexusInItsRoom",
@@ -473,16 +476,19 @@ bool FCataclysmPracticeFromAWalkTest::RunTest(const FString&)
 	const double OffTheMiddle =
 		Boss && Room ? FVector::Dist2D(Boss->GetActorLocation(), Room->GetActorLocation()) : -1.0;
 	TestEqual(TEXT("**in the middle of the room**"), OffTheMiddle, 0.0, 1.0);
+	// A CREATURE'S ATTACK DAMAGE IS 0 UNTIL IT IS GIVEN ONE, and a boss without it hits for nothing with no error to say so.
+	const float ItsHit = UCataclysmSkillEffects::WeaponDamageOf(Boss ? Boss->GetAbilitySystemComponent() : nullptr);
+	TestTrue(FString::Printf(TEXT("**and an ordinary hit of its is worth something (%.1f)**"), ItsHit), ItsHit > 1.0f);
 	AddInfo(FString::Printf(TEXT("PRACTICE BEGUN: the campaign written in dungeon %d on floor %d at level %d; the boss is %s "
-								 "at rung %d, %.2f cm off the middle; while it lasts: %s"),
+								 "at rung %d, %.2f cm off the middle, its ordinary hit worth %.1f; while it lasts: %s"),
 							Run->CurrentDungeonId, Run->Floor.Floor, Character->Level, *GetNameSafe(Boss),
-							Boss ? Boss->RarityStep : -1, OffTheMiddle, *PracticeHeld(Level, *Instance)));
+							Boss ? Boss->RarityStep : -1, OffTheMiddle, ItsHit, *PracticeHeld(Level, *Instance)));
 	return true;
 }
 
 /**
  * CONTROL for the body: the same boss's dungeon entered with no campaign kept, as a campaign that faces the Void enters
- * it, has the Nexus's room and still the plain Gatekeeper, because the Nexus has no attack yet.
+ * it, has the Nexus's room and still the plain Gatekeeper, because the Nexus's fight is not whole yet.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCampaignKeepsTheGatekeeperTest,
 	"Cataclysm.VoidNexus.ACampaignsVoidArenaIsTheNexusRoomWithTheGatekeeper",
@@ -669,6 +675,84 @@ bool FCataclysmPracticeFromTheCapitalTest::RunTest(const FString&)
 	CheckTheSlotsAreUntouched(*this, Campaign);
 	EndTheFightsLevel(*this, Level, *Instance);
 	CheckTheCampaignIsBack(*this, *Instance, Campaign, /*bWithFloors=*/false);
+	return true;
+}
+
+/**
+ * The way out has the cell the Nexus stands on, so its steps are away while it stands: not drawn, and the floor under its
+ * middle, where its wedges, rings and shots begin, is the room's own. Once it is dead they are drawn, and where a player
+ * stands against its body nothing is solid, so nobody is lifted or held. CONTROL: under War's boss, fought next in the same
+ * level, the same steps are drawn, stand 60 cm high in the middle and are solid at that place. Prints "NEXUS STEPS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusStepsTest,
+	"Cataclysm.VoidNexusFight.TheStepsOutStandInTheMiddleOnlyOnceItIsDead",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNexusStepsTest::RunTest(const FString&)
+{
+	using namespace CataclysmPracticeBossTest;
+
+	const TStrongObjectPtr<UCataclysmGameInstance> Instance(NewObject<UCataclysmGameInstance>());
+	FPracticeLevel Level;
+	FPracticeCampaign Campaign;
+	if (!BeginAFightFromAWalk(*this, Level, *Instance, Campaign)
+		|| !TestNotNull(TEXT("set-up: the way out is placed"), Level.Floors->Stairs.Get()))
+	{
+		return false;
+	}
+	const ACataclysmDungeonStairs* Steps = Level.Floors->Stairs;
+	const UCapsuleComponent* Player = Level.Character->GetCapsuleComponent();
+	ACataclysmEnemyCharacter* Boss = Level.Floors->CataclysmBossNow();
+	const float Touching = Boss->GetCapsuleComponent()->GetScaledCapsuleRadius() + Player->GetScaledCapsuleRadius();
+
+	// HOW FAR ABOVE THE ROOM'S FLOOR A BLOW FROM THE MIDDLE BEGINS, in cm.
+	const auto Rise = [&Level, Steps]()
+	{
+		const FVector Middle = Steps->GetActorLocation();
+		float Surface = 0.0f;
+		return CataclysmEffectPlacement::FloorSurfaceUnder(Level.World, Middle, Surface)
+			? Surface - static_cast<float>(Middle.Z)
+			: -1000.0f;
+	};
+	// WHETHER ANYTHING SOLID IS IN THE BODY OF A PLAYER WHO STANDS AGAINST THE NEXUS'S, 2 cm above the floor as they stand.
+	const auto IsSolidThere = [&Level, Steps, Player, Touching]()
+	{
+		const FVector There = Steps->GetActorLocation()
+			+ FVector(-Touching, 0.0, Player->GetScaledCapsuleHalfHeight() + 2.0);
+		return Level.World->OverlapAnyTestByObjectType(
+			There, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), Player->GetCollisionShape());
+	};
+
+	TestTrue(TEXT("set-up: it stands on the way out"),
+			 FVector::Dist2D(Boss->GetActorLocation(), Steps->GetActorLocation()) < 1.0);
+	const float RiseWhileItStands = Rise();
+	TestTrue(TEXT("**while it stands the steps are not drawn**"), Steps->IsHidden());
+	TestEqual(TEXT("**and the floor under its middle is the room's own**"), RiseWhileItStands, 0.0f, 1.0f);
+
+	ReadyThePracticeBossToDie(*Boss);
+	UCataclysmSkillEffects::ApplyHit(Level.Character, Boss, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the boss was killed"), UCataclysmSkillEffects::IsDead(Boss)))
+	{
+		return false;
+	}
+	TestFalse(TEXT("**once it is dead they are drawn**"), Steps->IsHidden());
+	TestFalse(TEXT("**and nothing solid is in the body of a player who stood against it**"), IsSolidThere());
+	TestTrue(TEXT("**and they wait for the player**"), Steps->IsWatching());
+
+	if (!TestEqual(TEXT("set-up: War's boss is fought next"), Level.Mode->BeginPracticeFight(ECataclysmType::War, 1),
+				   FString())
+		|| !TestTrue(TEXT("set-up: with the same steps"), Level.Floors->Stairs.Get() == Steps))
+	{
+		return false;
+	}
+	const float RiseUnderAnother = Rise();
+	TestFalse(TEXT("CONTROL: under War's boss they are drawn"), Steps->IsHidden());
+	TestEqual(TEXT("CONTROL: and their top is the floor under its middle"), RiseUnderAnother,
+			  ACataclysmDungeonStairs::TierCount * ACataclysmDungeonStairs::TierRiseCm, 1.0f);
+	TestTrue(TEXT("CONTROL: and they are solid at that place"), IsSolidThere());
+	AddInfo(FString::Printf(TEXT("NEXUS STEPS: the floor under its middle is %.1f cm above the room's while it stands; under "
+								 "War's boss %.1f cm; a player against the Nexus stands %.0f cm from the middle"),
+							RiseWhileItStands, RiseUnderAnother, Touching));
 	return true;
 }
 

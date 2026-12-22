@@ -80,8 +80,9 @@ namespace CataclysmSaveLoad
 
 	/**
 	 * Each creature put back that its record says was something to the walk: a thrall re-linked to the player (not
-	 * taken again), and in a dungeon Soul Harvest's souls and Nothing Is Forgotten's boss. Issue #753, Group 2. BEFORE
-	 * THE PLACEMENT, so the player's Fervour is written back against the reserve its thralls hold.
+	 * taken again), the Imps a taken Gatekeeper called, and in a dungeon Soul Harvest's souls and Nothing Is Forgotten's
+	 * boss. Issue #753, Group 2. BEFORE THE PLACEMENT, so the player's Fervour is written back against the reserve its
+	 * thralls hold.
 	 *
 	 * AND THE MINIONS, GADGETS AND TRAPS THE PLAYER COMMANDED, put back after the creatures for the same reason. The
 	 * owner's ruling of 2026-12-04, "Keep them (Recommended)", which reads "On a load in a dungeon" and ends "as thralls
@@ -110,6 +111,8 @@ namespace CataclysmSaveLoad
 				Dungeon->RestoreCreatureRoles(*One.Key, Record);
 			}
 		}
+		// AND WHAT A THRALL CALLED, once every thrall is the player's again, so the order of the records does not matter.
+		FCataclysmSaveApply::ThrallsFollowersInto(Floor, Saved, Player);
 
 		int32 MinionsBack = 0;
 		if (UWorld* World = Player.GetWorld())

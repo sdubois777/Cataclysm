@@ -18,8 +18,10 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmFloorContents.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
@@ -450,8 +452,9 @@ FCataclysmFloorRestored FCataclysmSaveApply::DungeonFloorInto(
 			// carried into another dungeon entered from inside a walk, which comes back as the dungeon's.
 			Dungeon.GiveTheDungeonsCataclysm(Back);
 
-			// A THRALL IS THE PLAYER'S, not one of the floor's own: kept out of the list the stairs count.
-			if (!Creature.bCommandedByThePlayer)
+			// A THRALL IS THE PLAYER'S, not one of the floor's own: kept out of the list the stairs count. SO IS WHAT
+			// FOLLOWS A THRALL, the Imps a taken Gatekeeper called.
+			if (!Creature.bCommandedByThePlayer && !Creature.bFollowsAThrall)
 			{
 				Dungeon.FloorEnemies.Add(Back);
 			}
@@ -508,6 +511,46 @@ bool FCataclysmSaveApply::ThrallInto(ACataclysmEnemyCharacter& Creature, const F
 	float Mana = 0.0f;
 	VitalsInto(Creature, Saved.Health, Mana, Saved.EnergyShield);
 	return true;
+}
+
+int32 FCataclysmSaveApply::ThrallsFollowersInto(const FCataclysmFloorRestored& Floor, const FCataclysmSavedFloor& Saved,
+											   const ACataclysmPlayerCharacter& Player)
+{
+	int32 PutBack = 0;
+	for (const TPair<ACataclysmEnemyCharacter*, int32>& One : Floor.Spawned)
+	{
+		ACataclysmEnemyCharacter* Follower = One.Key;
+		if (!IsValid(Follower) || !Saved.Creatures.IsValidIndex(One.Value)
+			|| !Saved.Creatures[One.Value].bFollowsAThrall)
+		{
+			continue;
+		}
+
+		// AS CALL THE DAMNED LEFT IT (`ACataclysmGatekeeperCharacter::UseEnemyAbility`).
+		Follower->SetGenericTeamId(UCataclysmTeams::TeamOf(&Player));
+		Follower->bDiesUnpaid = true;
+		++PutBack;
+
+		// AND ITS GATEKEEPER'S AGAIN, when that one came back. -1 names no record.
+		const int32 CommandersRecord = Saved.Creatures[One.Value].CommandersRecord;
+		const TPair<ACataclysmEnemyCharacter*, int32>* Followed = Floor.Spawned.FindByPredicate(
+			[CommandersRecord](const TPair<ACataclysmEnemyCharacter*, int32>& Other)
+			{
+				return Other.Value == CommandersRecord;
+			});
+		if (!Followed || !IsValid(Followed->Key))
+		{
+			continue;
+		}
+		Follower->SetOwner(Followed->Key);
+		ACataclysmGatekeeperCharacter* Caller = Cast<ACataclysmGatekeeperCharacter>(Followed->Key);
+		ACataclysmImpCharacter* Imp = Cast<ACataclysmImpCharacter>(Follower);
+		if (Caller && Imp)
+		{
+			Caller->CalledImps.AddUnique(Imp);
+		}
+	}
+	return PutBack;
 }
 
 namespace CataclysmSaveApplyMinion
@@ -691,6 +734,7 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 			Mark->HealthFromRows = Saved.HealthFromRows;
 			Mark->HealthShare = Saved.HealthShare;
 			Mark->DamageShare = Saved.DamageShare;
+			Mark->ReserveSharedBetween = Saved.ReserveSharedBetween;
 		}
 	}
 

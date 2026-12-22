@@ -329,7 +329,7 @@ public:
 	 * seal to the next through their middles, and a straight line from the middle to each seal. MARKS, AND NOTHING ELSE:
 	 * their section is made with no collision.
 	 *
-	 * WHY THEY ARE THERE. The Nexus will draw the player slowly towards the middle for the whole fight, and on a black
+	 * WHY THEY ARE THERE. The Nexus draws the player slowly towards the middle for the whole fight, and on a black
 	 * floor with nothing on it a player would see no sign of being moved, nor where the floor ends at a black wall. The
 	 * straight lines point the way to a seal that is off the screen.
 	 *
@@ -342,9 +342,13 @@ public:
 	static constexpr float NexusLineHeightCm = 1.0f;
 	static constexpr float NexusLineOpacity = 0.2f;
 
-	/** The floor's colour, nearly black, and the wall's, the Void's dark one (`docs/Cataclysm_GDD_v2.md`), as hex. */
+	/**
+	 * The floor's colour, nearly black, the wall's, the Void's dark one, and the lines', the Void's purple, as hex
+	 * (`docs/Cataclysm_GDD_v2.md`, the visual themes). The Void Nexus's body is tinted with the last too.
+	 */
 	static const TCHAR* const NexusFloorColourHex;
 	static const TCHAR* const NexusWallColourHex;
+	static const TCHAR* const NexusLineColourHex;
 
 	/** The Nexus room's sections in `RoundRoom`: its floor and its wall, with collision, and its lines, without. */
 	static constexpr int32 NexusFloorSection = 0;

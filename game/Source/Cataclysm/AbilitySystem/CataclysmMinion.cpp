@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmSecondSelf.h"
@@ -44,8 +45,6 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTaunt.h"
-#include "AbilitySystem/CataclysmCombatEvents.h"
-#include "AbilitySystem/CataclysmShadowImages.h"
 // For the allowance a beat may come early by, which a minion's own taunt shares. Issue #2885, C3.
 #include "AbilitySystem/CataclysmTauntAura.h"
 #include "HAL/IConsoleManager.h"
@@ -517,15 +516,15 @@ namespace
 {
 	FGameplayTag DeployableTag()
 	{
-		return FGameplayTag::RequestGameplayTag(
-			FName(TEXT("Type.Deployable")), /*ErrorIfNotFound=*/false);
+		static const FCataclysmNamedTag Named(TEXT("Type.Deployable"));
+		return Named.Get();
 	}
 
 	/** The tag that makes a machine a trap. Ruled 2026-10-07. See `IsTrap`. */
 	FGameplayTag TagOfATrap()
 	{
-		return FGameplayTag::RequestGameplayTag(
-			FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false);
+		static const FCataclysmNamedTag Named(TEXT("Type.Trap"));
+		return Named.Get();
 	}
 
 	/**
@@ -535,8 +534,8 @@ namespace
 	 */
 	FGameplayTag TagOfAGadget()
 	{
-		return FGameplayTag::RequestGameplayTag(
-			FName(TEXT("Type.Gadget")), /*ErrorIfNotFound=*/false);
+		static const FCataclysmNamedTag Named(TEXT("Type.Gadget"));
+		return Named.Get();
 	}
 
 	/** The tags a machine's own blow reads its summoner's rows by: `Type.Deployable`, and `Type.Gadget` since 2026-11-25. */
@@ -1062,7 +1061,7 @@ void ACataclysmMinion::GadgetStep(AActor* Character)
 	// holder and for no other. It is the physics sphere issue #1547 took out of the brain's choice of target.
 	if (!Gadget->bHasFiredAVolley)
 	{
-		if (UCataclysmSkillEffects::CannotAct(Gadget) || Gadget->HostilesWithinReach().IsEmpty())
+		if (UCataclysmSkillEffects::CannotAct(Gadget) || Gadget->VolleyTargets().IsEmpty())
 		{
 			return;
 		}
@@ -1096,14 +1095,65 @@ void ACataclysmMinion::GadgetStep(AActor* Character)
 	Gadget->FireVolley();
 }
 
+bool ACataclysmMinion::VolleyCastsASkill() const
+{
+	return IsSkillGadget() || BoltedAttacks.ContainsByPredicate(
+		[](const FBoltedAttack& Each) { return Each.Slot != ECataclysmAbilitySlot::None; });
+}
+
+TArray<AActor*> ACataclysmMinion::VolleyTargets() const
+{
+	if (!IsSkillGadget())
+	{
+		return HostilesWithinReach();
+	}
+	// WITHIN ITS SKILL'S REACH, as its own clock's cast aims (S4), and not its type row's.
+	FCataclysmWeaponSkill Skill;
+	const float Reach = SkillGadgetsSkill(Skill) && SkillGadgetMayCast(Skill) ? SkillGadgetReachCm(Skill) : 0.0f;
+	return Reach > 0.0f ? HostilesWithin(Reach) : TArray<AActor*>();
+}
+
+FCataclysmCastOfAVolley ACataclysmMinion::CastOfAVolleyFor(int32 UseNumber) const
+{
+	if (!CastsVolley.IsValid())
+	{
+		return PlacedByACastOfAVolley;
+	}
+	FCataclysmCastOfAVolley Which;
+	Which.Volley = CastsVolley;
+	Which.CastNumber = UseNumber;
+	return Which;
+}
+
 int32 ACataclysmMinion::FireVolley()
 {
+	// ONE THAT CASTS A SKILL WAITS WHILE ITS PLAYER'S ABILITY LIST IS LOCKED, as the casts of a player's death do (#2472):
+	// `UCataclysmTriggeredSkill::Trigger` is refused inside another activation, and Phalanx Stance calls for this inside
+	// its own. The end of that activation fires it (`UCataclysmAbilitySystemComponent::DrainWaitingGadgetVolleys`).
+	if (VolleyCastsASkill())
+	{
+		UCataclysmAbilitySystemComponent* Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner.Get()));
+		if (Theirs && Theirs->KeepGadgetVolleyWhileLocked(this))
+		{
+			return 0;
+		}
+	}
 	++VolleysFired;
+
+	// WHOM EACH ATTACK IT FIRES HAS STRUCK, for the casts among them: its own first, then each bolted onto it.
+	FCataclysmVolleyRecords Records;
+	for (int32 Index = 0; Index <= BoltedAttacks.Num(); ++Index)
+	{
+		const TSharedPtr<FCataclysmVolley> Record = MakeShared<FCataclysmVolley>();
+		Record->Sweeps = MakeShared<FCataclysmOneCastsSweeps>();
+		Records.Add(Record);
+	}
 
 	// THE LIST IS TAKEN ONCE, BEFORE THE FIRST BLOW, which is what "simultaneously" means here: everybody within
 	// reach as the volley begins.
-	int32 Struck = 0;
-	for (AActor* Each : HostilesWithinReach())
+	int32 Fired = 0;
+	for (AActor* Each : VolleyTargets())
 	{
 		// ONE STRUCK EARLIER IN THIS VOLLEY MAY HAVE ENDED THIS ONE, or ended the gadget: a blow can set off
 		// something that kills a neighbour, and a gadget takes the retaliation its own blow provokes.
@@ -1115,10 +1165,22 @@ int32 ACataclysmMinion::FireVolley()
 		{
 			continue;
 		}
-		AttackTarget(Each);
-		++Struck;
+		if (!IsSkillGadget())
+		{
+			AttackTargetInAVolley(Each, &Records);
+			++Fired;
+		}
+		else if (Records[0]->HasStruck(Each))
+		{
+			// AN EARLIER CAST OF THIS VOLLEY STRUCK THIS ONE, so none is made for it; what is bolted on still fires at it.
+			FireBoltedAttacksAt(Each, &Records);
+		}
+		else if (CastPlayersSkillFromHere(/*bEvenForADeadPlayer=*/false, Each, /*ShotDamageMultiplier=*/1.0f, &Records))
+		{
+			++Fired;
+		}
 	}
-	return Struck;
+	return Fired;
 }
 
 const TCHAR* ACataclysmMinion::GadgetsCopyYourLastSkillStat = TEXT("gadgets_copy_your_last_skill");
@@ -1586,7 +1648,8 @@ bool ACataclysmMinion::StepSkillGadget()
 	return true;
 }
 
-bool ACataclysmMinion::CastPlayersSkillFromHere(bool bEvenForADeadPlayer, AActor* AimedAt, float ShotDamageMultiplier)
+bool ACataclysmMinion::CastPlayersSkillFromHere(bool bEvenForADeadPlayer, AActor* AimedAt, float ShotDamageMultiplier,
+												const FCataclysmVolleyRecords* OfAVolley)
 {
 	// A SKILL GADGET, STANDING AND ABLE TO ACT, OF A PLAYER STILL HERE AND ALIVE. S11: the gadgets stay through the
 	// player's death and cast nothing while it lasts; THE ONE CAST THE DEATH ITSELF MAKES is the exception (ruled
@@ -1603,19 +1666,25 @@ bool ACataclysmMinion::CastPlayersSkillFromHere(bool bEvenForADeadPlayer, AActor
 
 	// THE CAST ITSELF, FOR THIS GADGET'S SLOT, AT ITS OWN "MORE" AND A BOLTED GADGET'S (V5c).
 	if (!CastSlotSkillFromHere(SkillGadgetSlot, bEvenForADeadPlayer, AimedAt,
-							   ShotDamageMultiplier * BoltedMoreMultiplier()))
+							   ShotDamageMultiplier * BoltedMoreMultiplier(),
+							   OfAVolley && OfAVolley->IsValidIndex(0) ? (*OfAVolley)[0] : nullptr))
 	{
 		return false;
 	}
 	++SkillGadgetCastsMade;
 	// AND EVERY ATTACK IT HOLDS FROM BOLTING, AT THE ENEMY THE CAST AIMED AT (ruled BT3).
-	FireBoltedAttacksAt(LastSkillStartedAt.Get());
+	FireBoltedAttacksAt(LastSkillStartedAt.Get(), OfAVolley);
 	return true;
 }
 
 bool ACataclysmMinion::CastSlotSkillFromHere(ECataclysmAbilitySlot Slot, bool bEvenForADeadPlayer, AActor* AimedAt,
-											 float ShotDamageMultiplier)
+											 float ShotDamageMultiplier, const TSharedPtr<FCataclysmVolley>& OfAVolley)
 {
+	// NOT AT AN ENEMY AN EARLIER CAST OF ITS VOLLEY STRUCK, which it could not strike. 2026-12-21.
+	if (OfAVolley.IsValid() && OfAVolley->HasStruck(AimedAt))
+	{
+		return false;
+	}
 	AActor* const Player = Summoner.Get();
 	if (Slot == ECataclysmAbilitySlot::None || !IsValid(Player)
 		|| (!bEvenForADeadPlayer && UCataclysmSkillEffects::IsDead(Player)))
@@ -1657,6 +1726,10 @@ bool ACataclysmMinion::CastSlotSkillFromHere(ECataclysmAbilitySlot Slot, bool bE
 	{
 		AsTheGadgets.Tags.AddTag(TagOfAGadget());
 	}
+	// AND WHICH VOLLEY IT IS A CAST OF, FOR AS LONG AS IT STARTS: the use it begins asks (`CastOfAVolleyFor`). SET FOR EVERY
+	// CAST, null for one of no volley, so a cast that a blow of a volley sets off is not counted among the volley's.
+	TGuardValue<TSharedPtr<FCataclysmVolley>> Casting(CastsVolley, OfAVolley);
+
 	// AND, FOR A SHOT A TRAP'S ROW ASKS (traps layer 6, J2, J3, J6), AT THE ENEMY IT NAMES AND AT ITS "MORE"; null and one
 	// for the clock's own cast and the death's.
 	return StartPlayersSkillFromHere(Player, AsTheGadgets, SkillGadgetReachCm(Skill), AimedAt, /*CastFromPlace=*/nullptr,
@@ -2160,6 +2233,11 @@ void ACataclysmMinion::AttackOnce()
 
 void ACataclysmMinion::AttackTarget(AActor* Target)
 {
+	AttackTargetInAVolley(Target, /*OfAVolley=*/nullptr);
+}
+
+void ACataclysmMinion::AttackTargetInAVolley(AActor* Target, const FCataclysmVolleyRecords* OfAVolley)
+{
 	// FOUL WAKE'S DECOY ATTACKS NOTHING (DEM-WND-M-1, 2026-12-19): it stands and is attacked; its burst is its skill's.
 	if (bIsFoulWakeDecoy)
 	{
@@ -2187,7 +2265,7 @@ void ACataclysmMinion::AttackTarget(AActor* Target)
 	{
 		if (!IsSkillGadget())
 		{
-			FireBoltedAttacksAt(Target);
+			FireBoltedAttacksAt(Target, OfAVolley);
 		}
 	};
 
@@ -2542,48 +2620,18 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			/*bAddChancesSetOnTheDefender=*/true, /*bOnlyUnderConduit=*/false);
 	}
 
-	// AND UNDER CONDUIT, WHAT A HIT OF THE COMMANDER'S DOES ONCE IT HAS LANDED, which `UCataclysmSkillEffects::ApplyHit`
-	// does for the commander's own: the project owner's rulings of 2026-12-20, every on-hit effect of the commander's
-	// fires for a follower's blow. Each reads the commander's stats and running buffs; a minion holds none of its own.
-	// - Carrion Crows, on a critical strike, an extra strike's included (`NoteCriticalStrikeLanded`).
-	// - Unchained Fury's chain, on a melee blow, never an extra strike's (`ChainAMeleeHit`).
-	// - Flurry of the Dead and Final Cut's third option (`hits_strike_again`): this blow again, whole, that many times,
-	//   each marked an extra strike, so none strikes again.
+	// AND UNDER CONDUIT, WHAT A HIT OF THE COMMANDER'S DOES ONCE IT HAS LANDED: the crows, the chain and the extra strikes
+	// (`UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects`). An extra strike is this blow again, whole, marked one.
 	// A blow that landed: not evaded, not refused as immune to its attacker. Nothing without Conduit.
 	if (OwnBlow > 0.0f && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
 	{
-		if (AActor* Commander = UCataclysmCommand::CommanderCountedFor(this))
+		FCataclysmHitDelivery Blow;
+		Blow.bIsAnExtraStrike = bStrikingAgain;
+		UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects(this, Target, Blow, Dealt, Resolved.bWasCritical, [&]()
 		{
-			UCataclysmAbilitySystemComponent* Commanders =
-				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
-			const FGameplayTagContainer AsTags =
-				UCataclysmCombatEvents::FollowerBlowTags(this, /*bArea=*/false, /*bIsMelee=*/false, /*bIsRanged=*/false);
-			if (Resolved.bWasCritical)
-			{
-				UCataclysmSkillTemplate::NoteCriticalStrikeLanded(Commander, Target, /*BySkill=*/nullptr);
-			}
-			if (Commanders && !bStrikingAgain && Dealt > 0.0f
-				&& AsTags.HasTagExact(UCataclysmDamageCalculation::MeleeTag()))
-			{
-				UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, Dealt, /*Delivering=*/nullptr);
-			}
-			const int32 Times = Commanders && !bStrikingAgain
-				? FMath::Max(0, FMath::FloorToInt(Commanders->StatForSkill(
-					  FName(UCataclysmShadowImages::ExtraStrikesStat), AsTags, 0.0f)))
-				: 0;
-			if (Times > 0)
-			{
-				TGuardValue<bool> Again(bStrikingAgain, true);
-				for (int32 Strike = 0; Strike < Times; ++Strike)
-				{
-					if (UCataclysmSkillEffects::IsDead(Target) || UCataclysmSkillEffects::IsDead(this))
-					{
-						break;
-					}
-					DeliverBlowTo(Target, DamageFactor, &Figures);
-				}
-			}
-		}
+			TGuardValue<bool> Again(bStrikingAgain, true);
+			DeliverBlowTo(Target, DamageFactor, &Figures);
+		});
 	}
 
 	if (!bStrikingAgain)
@@ -4583,7 +4631,7 @@ int32 ACataclysmMinion::BoltAfterMove(AActor* Player, const TArray<ACataclysmMin
 	return Absorbed;
 }
 
-int32 ACataclysmMinion::FireBoltedAttacksAt(AActor* Target)
+int32 ACataclysmMinion::FireBoltedAttacksAt(AActor* Target, const FCataclysmVolleyRecords* OfAVolley)
 {
 	if (bFiringBoltedAttacks || BoltedAttacks.IsEmpty() || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target)
 		|| UCataclysmSkillEffects::IsDead(this) || UCataclysmSkillEffects::CannotAct(this))
@@ -4594,15 +4642,19 @@ int32 ACataclysmMinion::FireBoltedAttacksAt(AActor* Target)
 	const float More = BoltedMoreMultiplier();
 	const TArray<FBoltedAttack> Held = BoltedAttacks;
 	int32 Fired = 0;
-	for (const FBoltedAttack& Each : Held)
+	for (int32 Index = 0; Index < Held.Num(); ++Index)
 	{
+		const FBoltedAttack& Each = Held[Index];
 		if (!IsValid(Target) || UCataclysmSkillEffects::IsDead(Target) || UCataclysmSkillEffects::IsDead(this))
 		{
 			break;
 		}
 		if (Each.Slot != ECataclysmAbilitySlot::None)
 		{
-			Fired += CastSlotSkillFromHere(Each.Slot, /*bEvenForADeadPlayer=*/false, Target, More) ? 1 : 0;
+			// IN A VOLLEY, BY ITS OWN RECORD: the first of them is this gadget's own cast's.
+			Fired += CastSlotSkillFromHere(
+				Each.Slot, /*bEvenForADeadPlayer=*/false, Target, More,
+				OfAVolley && OfAVolley->IsValidIndex(Index + 1) ? (*OfAVolley)[Index + 1] : nullptr) ? 1 : 0;
 		}
 		else if (Each.BlowFigure > 0.0f)
 		{
@@ -5143,8 +5195,19 @@ bool ACataclysmMinion::StepSkillTrap()
 	}
 
 	// THE FIRST ENEMY WITHIN ITS RADIUS, NEAREST FIRST (T2, M4), by the brain's measure along the floor.
-	const TArray<AActor*> Near =
+	TArray<AActor*> Near =
 		HostilesWithin(SkillTrapTriggerRadiusCmFor(Player, TypeTags, SkillTrapBaseTriggerRadiusCm()));
+
+	// NOR ONE ANOTHER CAST OF ITS VOLLEY HAS STRUCK, when a cast of a gadget's volley placed it (`FCataclysmVolley`,
+	// 2026-12-21): it could not strike that one, and would be used up on nobody. So an enemy that one wire of a volley cut
+	// walks through the others and leaves them standing for the next enemy.
+	if (PlacedByACastOfAVolley.Volley.IsValid())
+	{
+		Near.RemoveAll([this](const AActor* One)
+		{
+			return !PlacedByACastOfAVolley.Volley->MayStrike(One, PlacedByACastOfAVolley.CastNumber);
+		});
+	}
 
 	// OR, FOR A TRAP THAT STRIKES EACH ENEMY ONCE, EVERY ENEMY WITHIN IT NOT YET STRUCK, each once, nearest first: the War
 	// weapon skills' slice WS4c (issue #2972, P16), Vanishing Trap's "triggers on any enemy that walks over it". In one

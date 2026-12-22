@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Interface/CataclysmCombatOverlay.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
@@ -29,6 +30,7 @@
 #include "Character/CataclysmChorusSourceCharacter.h"
 #include "Character/CataclysmSpireCharacter.h"
 #include "Character/CataclysmVeinCharacter.h"
+#include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmPortalCharacter.h"
 #include "Character/CataclysmCarcassCharacter.h"
@@ -652,10 +654,13 @@ FString UCataclysmCombatOverlay::SilencedTextFor(const AActor* Actor)
 
 namespace
 {
-	/** `Word` while a living actor holds the tag named `TagName`, else empty. Issue #2379. */
-	FString WordWhileHeld(const AActor* Actor, const TCHAR* TagName, const TCHAR* Word)
+	/**
+	 * `Word` while a living actor holds the tag `Named`, else empty. Issue #2379. Each caller keeps its named tag in a
+	 * static, because the line over a creature asks for every word in every frame. Issue #3032.
+	 */
+	FString WordWhileHeld(const AActor* Actor, const FCataclysmNamedTag& Named, const TCHAR* Word)
 	{
-		const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(FName(TagName), /*ErrorIfNotFound=*/false);
+		const FGameplayTag Tag = Named.Get();
 		return Tag.IsValid() && UCataclysmSkillEffects::HasTag(Actor, Tag) && !UCataclysmSkillEffects::IsDead(Actor)
 			? FString(Word)
 			: FString();
@@ -664,29 +669,34 @@ namespace
 
 FString UCataclysmCombatOverlay::CrippledTextFor(const AActor* Actor)
 {
-	return WordWhileHeld(Actor, TEXT("Status.Debuff.Cripple"), TEXT("Crippled"));
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Cripple"));
+	return WordWhileHeld(Actor, Named, TEXT("Crippled"));
 }
 
 FString UCataclysmCombatOverlay::WeakenedTextFor(const AActor* Actor)
 {
-	return WordWhileHeld(Actor, TEXT("Status.Debuff.Weaken"), TEXT("Weakened"));
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Weaken"));
+	return WordWhileHeld(Actor, Named, TEXT("Weakened"));
 }
 
 FString UCataclysmCombatOverlay::ShreddedTextFor(const AActor* Actor)
 {
-	return WordWhileHeld(Actor, TEXT("Status.Debuff.Shred"), TEXT("Shredded"));
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Shred"));
+	return WordWhileHeld(Actor, Named, TEXT("Shredded"));
 }
 
 FString UCataclysmCombatOverlay::StunnedTextFor(const AActor* Actor)
 {
-	return WordWhileHeld(Actor, TEXT("State.Stunned"), TEXT("Stunned"));
+	static const FCataclysmNamedTag Named(TEXT("State.Stunned"));
+	return WordWhileHeld(Actor, Named, TEXT("Stunned"));
 }
 
 FString UCataclysmCombatOverlay::WitheringTextFor(const AActor* Actor)
 {
 	// THE STATUS AND THE COUNT, BOTH. The status lasts exactly as long as the count does, but a count with no
 	// status (cleared some other way) or a status with no count shows nothing rather than a misleading figure.
-	if (WordWhileHeld(Actor, TEXT("Status.Debuff.Withering"), TEXT("Withering")).IsEmpty())
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Withering"));
+	if (WordWhileHeld(Actor, Named, TEXT("Withering")).IsEmpty())
 	{
 		return FString();
 	}
@@ -706,7 +716,8 @@ FString UCataclysmCombatOverlay::InfernalBrandTextFor(const AActor* Actor)
 	// TEXT, THE BARE NAME STAYS WHILE THE STATUS IS HELD WITH NO STACK: an explosion spends the stacks and leaves the
 	// status for the rest of its eight seconds, and before this text the effects list named that status, so a spent
 	// brand keeps the name it was shown with (`Cataclysm.PlayerEffects.PastEightTheRestAreCountedAsMore`).
-	const FString Word = WordWhileHeld(Actor, TEXT("Status.Debuff.InfernalBrand"), TEXT("Infernal Brand"));
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.InfernalBrand"));
+	const FString Word = WordWhileHeld(Actor, Named, TEXT("Infernal Brand"));
 	if (Word.IsEmpty())
 	{
 		return FString();
@@ -724,13 +735,15 @@ FString UCataclysmCombatOverlay::InfernalBrandTextFor(const AActor* Actor)
 
 FString UCataclysmCombatOverlay::WitheredTextFor(const AActor* Actor)
 {
-	return WordWhileHeld(Actor, TEXT("Status.Debuff.Wither"), TEXT("Withered"));
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Wither"));
+	return WordWhileHeld(Actor, Named, TEXT("Withered"));
 }
 
 FString UCataclysmCombatOverlay::TouchOfNothingTextFor(const AActor* Actor)
 {
 	// THE STATUS AND THE COUNT, BOTH, as Withering's text asks.
-	if (WordWhileHeld(Actor, TEXT("Status.Debuff.TouchofNothing"), TEXT("Touch of Nothing")).IsEmpty())
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.TouchofNothing"));
+	if (WordWhileHeld(Actor, Named, TEXT("Touch of Nothing")).IsEmpty())
 	{
 		return FString();
 	}
@@ -963,8 +976,7 @@ FString UCataclysmCombatOverlay::VeinTextFor(const AActor* Actor)
 
 FString UCataclysmCombatOverlay::VoidlingTextFor(const AActor* Actor)
 {
-	const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Actor);
-	return Enemy && Enemy->bIsAVoidling && !UCataclysmSkillEffects::IsDead(Actor)
+	return Actor && Actor->IsA<ACataclysmVoidlingCharacter>() && !UCataclysmSkillEffects::IsDead(Actor)
 		? FString(TEXT("Voidling"))
 		: FString();
 }

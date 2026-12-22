@@ -1,10 +1,10 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "GameFramework/Actor.h"
-#include "GameplayTagsManager.h"
 
 FGenericTeamId UCataclysmTeams::TeamOf(const AActor* Actor)
 {
@@ -98,8 +98,8 @@ FGameplayTag UCataclysmTeams::MadnessTag()
 	// declaration would create the tag whether or not the design workbook still
 	// lists it, hiding exactly the disagreement that matters. The tag itself is
 	// generated into game/Config/Tags/CataclysmTags.ini from the Debuffs sheet.
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Status.Debuff.Madness")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Madness"));
+	return Named.Get();
 }
 
 bool UCataclysmTeams::IsMaddened(const AActor* Actor)

@@ -1,7 +1,8 @@
 """A Timed dungeon's clock gives the seconds the design document says it gives.
 
 `docs/Cataclysm_GDD_v2.md`, "Timed Dungeons", holds the seconds a floor gives at each difficulty tier, how many
-times that the first floor gives, the last floor's extra seconds, a kill's second and the seconds at which the clock turns red.
+times that the first floor gives, the last floor's extra seconds, a kill's second, the seconds at which the clock turns red,
+and the shares of the time left at which the last boss drops more items.
 `game/Source/Cataclysm/Dungeon/CataclysmTimedClock.h` holds the same figures for the game. They are first guesses that the
 owner will tune, so one of the two will be changed by somebody who does not know of the other.
 
@@ -52,3 +53,13 @@ def test_the_other_seconds_are_the_designs() -> None:
     assert the_games("SecondsMoreOnTheLastFloor") == more
     assert the_games("SecondsAKill") == float(the_only(r"gives (\d+) second at every tier", section, "a kill's"))
     assert the_games("SecondsThatWarn") == float(the_only(r"red with (\d+) seconds or fewer", section, "the red clock's"))
+
+
+def test_the_last_bosss_items_for_the_time_left_are_the_designs() -> None:
+    section = the_section()
+    half_again = float(the_only(r"With (\d+)% or more of all the time given still left as it dies, it is sure to drop half "
+                                r"as many again, rounded up\.", section, "the lower step"))
+    twice = float(the_only(r"With (\d+)% or more, it is sure to drop twice as many\.", section, "the upper step"))
+    listed = the_only(r"LootSteps\[\] = \{(\{.+\})\};", CLOCK.read_text(encoding="utf-8"), "LootSteps")
+    built = [(float(share) * 100.0, float(times)) for share, times in re.findall(r"\{([0-9.]+)f, ([0-9.]+)f\}", listed)]
+    assert built == [(twice, 2.0), (half_again, 1.5)], "the most time left first, as `ItemsWithLeft` reads them"

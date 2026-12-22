@@ -506,8 +506,7 @@ public:
 	 * an echo of Echoes of the Past and a Cataclysm's boss still waiting for the
 	 * player's first action say otherwise
 	 * (`ACataclysmEnemyCharacter::TakesNoHostileAction`). So do the Psyker, the
-	 * Death boss and its Risen at moments of their own fights, and the Void
-	 * Nexus always, because it has no attack yet.
+	 * Death boss and its Risen at moments of their own fights.
 	 *
 	 * NOT AN ATTACK A RULE ORDERS. The game mode makes an echo's one attack
 	 * (`StrikeAsARuleOrders`, `UseEnemyAbility`), and neither asks this.
