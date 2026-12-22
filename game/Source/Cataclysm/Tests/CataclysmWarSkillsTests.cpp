@@ -2826,6 +2826,96 @@ bool FCataclysmWarSkillsGrappleTest::RunTest(const FString&)
 
 // ---------------------------------------------------------------------------
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsLeftTrapIsNoMeleeBlowTest,
+	"Cataclysm.WarSkills.TheMineGrappleLeavesIsNoMeleeBlowAndLeavesTheStoreForTheNextMeleeAttack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3260. Grapple is a charge tagged `Type.Melee`, as its row has been since 2026-12-10, and the mine it leaves
+ * carries none of the delivery tags, keeping `Type.Trap` and the Crossbow's. A player holding Nothing Wasted ("Damage your
+ * Armor and Damage Reduction remove is added to your next melee attack") has 50 in its store: an enemy sets the mine off
+ * and is hurt, and the store still holds 50. CONTROL: Impaler's trap, which the skill places and which is the skill's own
+ * melee blow, keeps `Type.Melee` and spends the store.
+ */
+bool FCataclysmWarSkillsLeftTrapIsNoMeleeBlowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmMovementSkill* Grapple = WarSkillsGrantRowOn<UCataclysmMovementSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Movement, GrappleCell, TEXT("Grapple"),
+		TEXT("Item.Weapon.Crossbow, Element.War, Keyword.CC, Type.Trap, Type.Melee, Keyword.Charge, Slot.Movement"));
+	if (!TestNotNull(TEXT("set-up: Grapple granted"), Grapple))
+	{
+		return false;
+	}
+	FCataclysmStatModifier Cap;
+	Cap.Bucket = ECataclysmStatBucket::Flat;
+	Cap.Source = ECataclysmModifierSource::PassiveKeystone;
+	Cap.Value = 100.0f;
+	TMap<FName, FCataclysmStatInputs> Stats;
+	Stats.FindOrAdd(FName(UCataclysmAbilitySystemComponent::MitigatedAddedCapStat)).Modifiers.Add(Cap);
+	Player.System->SetStatInputs(MoveTemp(Stats));
+
+	const FVector Start = Player.Character->GetActorLocation();
+	TestTrue(TEXT("Grapple is used aimed 14 m east"), WarSkillsUseAimedAt(Player.System, Grapple, Player.East(14.0f)));
+	ACataclysmMinion* Mine = Grapple->DepartureTrapLeft.Get();
+	if (!TestNotNull(TEXT("set-up: a mine was left"), Mine))
+	{
+		return false;
+	}
+	const auto Tag = [](const TCHAR* Name)
+	{
+		return FGameplayTag::RequestGameplayTag(FName(Name), /*ErrorIfNotFound=*/false);
+	};
+	TestFalse(TEXT("**THE MINE CARRIES NO Type.Melee**"), Mine->SkillTrapOwnRow.Tags.HasTag(Tag(TEXT("Type.Melee"))));
+	TestTrue(TEXT("and keeps Type.Trap"), Mine->SkillTrapOwnRow.Tags.HasTagExact(Tag(TEXT("Type.Trap"))));
+	TestTrue(TEXT("and the Crossbow's"), Mine->SkillTrapOwnRow.Tags.HasTagExact(Tag(TEXT("Item.Weapon.Crossbow"))));
+	TestTrue(TEXT("control: Grapple itself keeps Type.Melee"), Grapple->SkillTags.HasTagExact(Tag(TEXT("Type.Melee"))));
+
+	Player.System->NoteMitigatedDamage(50.0f);
+	if (!TestEqual(TEXT("set-up: the store holds 50"), Player.System->StoredMitigatedDamageNow(), 50.0f, 0.01f))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* ByTheMine = WarSkillsMonsterAt(World, Start + FVector(0.0f, 100.0f, 0.0f), NAME_None);
+	Mine->BeginSkillTrapArming(0.0f);
+	if (!TestNotNull(TEXT("set-up: an enemy a metre from the mine"), ByTheMine)
+		|| !TestTrue(TEXT("set-up: it sets the mine off"), Mine->StepSkillTrap())
+		|| !TestTrue(FString::Printf(TEXT("set-up: and is hurt (%.1f)"), WarSkillsHealthLost(ByTheMine)),
+					 WarSkillsHealthLost(ByTheMine) > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**THE MINE'S BLAST LEAVES THE STORE WHOLE**"), Player.System->StoredMitigatedDamageNow(), 50.0f, 0.01f);
+
+	ACataclysmMinion* Impaler = Player.PlaceImpaler(10.0f);
+	ACataclysmEnemyCharacter* OnTheSpikes =
+		Impaler ? WarSkillsMonsterAt(World, Impaler->GetActorLocation() + FVector(0.0f, 100.0f, 0.0f), NAME_None) : nullptr;
+	if (!TestTrue(TEXT("set-up: an Impaler trap and an enemy a metre from it"), Impaler && OnTheSpikes))
+	{
+		return false;
+	}
+	TestTrue(TEXT("control: a trap the skill places keeps the skill's Type.Melee"),
+			 Impaler->SkillTrapOwnRow.Tags.HasTagExact(Tag(TEXT("Type.Melee"))));
+	Impaler->BeginSkillTrapArming(0.0f);
+	TestTrue(TEXT("control: the enemy sets it off"), Impaler->StepSkillTrap());
+	TestEqual(TEXT("control: and Impaler's own melee blow spends the store"), Player.System->StoredMitigatedDamageNow(),
+			  0.0f, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+
 namespace CataclysmWarSkillsTest
 {
 	/**

@@ -16,6 +16,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
@@ -2398,10 +2399,10 @@ bool ACataclysmPsykerCharacter::ResolveBody(bool bIncludeAnimation)
 		return false;
 	}
 
-	USkeletalMesh* Body = Cast<USkeletalMesh>(FSoftObjectPath(PsykerMeshPath).TryLoad());
+	USkeletalMesh* Body = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(PsykerMeshPath));
 	if (!Body)
 	{
-		UE_LOG(LogCataclysm, Warning,
+		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(PsykerMeshPath), LogCataclysm, Warning,
 			   TEXT("Psyker art not found at %s, so it is keeping the placeholder cylinder. This is expected anywhere "
 					"but the main checkout, which alone has the PsykerEpic pack."),
 			   PsykerMeshPath);

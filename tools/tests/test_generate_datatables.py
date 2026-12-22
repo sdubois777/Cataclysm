@@ -7131,7 +7131,10 @@ class TestAllDotsOnTheFirstHitAndTheStunNearTheDying:
         branches test, and holds no action that counts without a window."""
         assert gen.ACTIONS_THAT_READ_STACK_SECONDS == {
             *gen.PLACED_ACTIONS, *gen.NEARBY_ACTIONS,
-            gen.STUN_NEAR_THE_DYING_ACTION, gen.SLOW_FOR_SECONDS_ACTION}
+            gen.STUN_NEAR_THE_DYING_ACTION, gen.SLOW_FOR_SECONDS_ACTION,
+            # THICK SKIN'S BARRIER, kept Stack Seconds after the last critical strike (the owner's Berserker tree edit,
+            # 2026-12-21).
+            gen.CRITICAL_STRIKE_BARRIER_ACTION}
         for windowless in (*gen.NTH_ACTIONS, gen.KEPT_STACKS_REPEAT_SKILL_ACTION,
                            gen.KEPT_STACKS_FREE_NEXT_ABILITY_ACTION,
                            gen.GADGET_FIRES_AT_TRAP_ENEMY_ACTION, "apply_status"):
@@ -12474,7 +12477,7 @@ class TestTheRollOfASkillsAilmentsWithNoBlow(GadgetRowsOnAMadeUpSheet):
         for change, said in (
                 ({"Ailment": None}, r"adds its chance to '\(none\)'"),
                 ({"Ailment": "Stagger"}, "adds its chance to 'Stagger'"),
-                ({"Event Value": 11}, "rolls its ailments within 11 metres"),
+                ({"Event Value": 16}, "rolls its ailments within 16 metres"),
                 ({"Value Kind": "flat"}, "states Value Kind 'flat'")):
             with pytest.raises(gen.DataError, match=said):
                 self.out(tmp_path, self.WORDS, [dict(self.ROW, **change)])

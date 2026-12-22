@@ -115,7 +115,11 @@ namespace CataclysmEnchantmentRollTest
 	// (`tools/apply_code_built_rows_batch10_2026_12_19.py`): Pall of Ending's "30%-50%
 	// wider" and Effigy's "40%-60%"; the other thirty-one of the thirty-three state single
 	// figures or none.
-	constexpr int32 StatedRanges = 442;
+	// 446 SINCE A SECOND ENCHANTMENT FOR SEVEN SKILLS THAT HAD ONE, 2026-12-21
+	// (`tools/apply_code_built_rows_batch13_2026_12_21.py`): Flashpoint's "2-3 more times",
+	// Impale's "150%-250%", Tether's "3-4 enemies" and Quietus's "30%-50%"; the other three
+	// state single figures.
+	constexpr int32 StatedRanges = 446;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

@@ -470,6 +470,11 @@ SHAPE_RIDERS = {
     "GroundAilment": "the ailment the skill's own ground lays on whoever "
                      "stands in it, each sweep, one of SKILL_ROW_AILMENTS. "
                      "Needs GroundRadius and GroundDuration",
+    # THE VOID STAFF'S GRAVITY WELL, 2026-12-21. A rider because every shape
+    # that leaves ground leaves it through the same function in the game.
+    "GroundPullSpeed": "metres a second at which the skill's own ground draws "
+                       "the enemies standing in it toward its centre. Needs "
+                       "GroundRadius, GroundDuration and GroundPercent",
 }
 
 #: Closed value sets for the text riders above.
@@ -942,7 +947,11 @@ SHAPE_PARAMS = {
                # Skull Splitter's gore, the ailment a killing blow's explosion
                # lays beside `OnDeath=Gore` and `OnDeathRange` (the WS4 plan's
                # P9) (`check_war_skill_keys_ws4c`).
-               "OnDeathAilment", "OnDeathAilmentMagnitude"},
+               "OnDeathAilment", "OnDeathAilmentMagnitude",
+               # THE VOID WARHAMMER'S FAULT, 2026-12-21: the same blow lands
+               # again this many seconds later, where the first one was struck
+               # (`check_void_skill_keys`).
+               "StrikesAgainAfter"},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -993,7 +1002,12 @@ SHAPE_PARAMS = {
                    # placed area still lands at the cursor. The five rows whose
                    # sentences send them to a point state this
                    # (`check_a_shot_that_lands_at_its_aim`).
-                   "LandsAtAim"},
+                   "LandsAtAim",
+                   # THE FIRST VOID WEAPON SKILLS, 2026-12-21: a Pull that
+                   # draws toward where the area lands and not toward the
+                   # caster (No Way Out), and one made as the `CastDelay`
+                   # begins (Fallen Moon) (`check_void_skill_keys`).
+                   "PullsToLandingPoint", "PullsAtDelayStart"},
     # `Interval` JOINED ON 2026-09-02 WITH THE SPEAR'S HELD FAST, whose
     # sentence has a per-second half: "any pinned enemy within 12 meters is
     # set alight again each second it is held". Until then a self buff was
@@ -1066,7 +1080,12 @@ SHAPE_PARAMS = {
                  # the `Terrain=Wall` rider (P13). Smoke Bomb's cloud (P14)
                  # needs no key: a self buff now lays the Ground riders at the
                  # cast (`check_war_skill_keys_ws4d`).
-                 "WallSheltersPercent"},
+                 "WallSheltersPercent",
+                 # THE VOID WARHAMMER'S WEIGHT, 2026-12-21: each blow draws the
+                 # enemies within this many metres of the one struck toward it,
+                 # in place of moving the one struck
+                 # (`check_void_skill_keys`).
+                 "PullsNeighboursWithin"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -1172,7 +1191,10 @@ SHAPE_PARAMS = {
     "Deployable": {"Range", "Radius", "Count", "MaxActive", "Duration",
                    "Interval", "Minions", "HealthPercent", "FervourReserve",
                    "TrapFervourReserve", "Taunts", "SiphonsAround"},
-    "Aura": {"Radius", "Duration", "Interval"},
+    # `RearHitsSeconds` JOINED ON 2026-12-21 (issue #2885): for that many seconds
+    # from its start, every hit the caster lands counts as from behind. Grave
+    # Shroud. A movement's `RearHits` is about that skill's own blows.
+    "Aura": {"Radius", "Duration", "Interval", "RearHitsSeconds"},
     # `KillFervour` JOINED ON 2026-11-24, slice DS3, N6: the Sword's Death
     # Warrant, "if it dies while the warrant holds, you gain 10 Fervour". A
     # curse pays for a death it marks, so `check_death_skill_keys` asks for
@@ -1279,6 +1301,7 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_war_skill_keys_ws4b(params, shape, where)
     check_war_skill_keys_ws4c(params, where)
     check_war_skill_keys_ws4d(params, where)
+    check_void_skill_keys(params, where)
     # LAST, so a key's own check names its own partner first: Shield Wall's `WallSheltersPercent` asks for a
     # `TerrainSize` and a `TerrainDuration` in its own words (`check_war_skill_keys_ws4d`).
     check_a_reach_at_death_and_a_terrains_size(params, where)
@@ -1460,6 +1483,55 @@ def check_war_skill_keys_ws4d(params: dict[str, str], where: str) -> None:
         if number("Duration") <= 0.0:
             raise DataError(f"{where}: WallSheltersPercent needs a Duration above nought: the wall is raised by a "
                             f"buff's cast")
+
+
+def check_void_skill_keys(params: dict[str, str], where: str) -> None:
+    """Refuse the first Void weapon skills' keys where they could not do what they say. 2026-12-21.
+
+    `PullsToLandingPoint` (No Way Out, Fallen Moon) is a switch written 1
+    beside a `ForcedMovement` naming Pull, on an area placed at the aim: a
+    `Speed` or a `Pierce` strikes along a line. `PullsAtDelayStart` (Fallen
+    Moon) is a switch written 1 beside it and a `CastDelay` above nought.
+    `PullsNeighboursWithin` (Weight) is above nought, beside `EveryBlow=1` and a
+    `ForcedMovement` naming Pull. `StrikesAgainAfter` (Fault) is above nought,
+    on a strike that lands one blow. `GroundPullSpeed` (Gravity Well) is above
+    nought, beside the three Ground keys above nought. The engine's
+    `UCataclysmSkillShapes::ParseParams` refuses the same rows; which shapes may
+    state each key is `SHAPE_PARAMS` and `SHAPE_RIDERS`.
+    """
+    def number(key: str) -> float:
+        return float(params.get(key, "0"))
+
+    pulls = "Pull" in [each.strip() for each in params.get("ForcedMovement", "").split(",")]
+
+    for key in ("PullsToLandingPoint", "PullsAtDelayStart"):
+        if key in params and number(key) != 1.0:
+            raise DataError(f"{where}: {key}={params[key]} must be 1")
+    for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed"):
+        if key in params and number(key) <= 0.0:
+            raise DataError(f"{where}: {key}={params[key]} must be above nought")
+
+    if "PullsToLandingPoint" in params:
+        if not pulls:
+            raise DataError(f"{where}: PullsToLandingPoint needs a ForcedMovement naming Pull, or there is no pull for "
+                            f"it to aim")
+        if number("Speed") > 0.0 or number("Pierce") > 0.0:
+            raise DataError(f"{where}: PullsToLandingPoint needs an area placed at the aim: a Speed or a Pierce "
+                            f"strikes along a line and lands at no one point")
+    if "PullsAtDelayStart" in params and ("PullsToLandingPoint" not in params or number("CastDelay") <= 0.0):
+        raise DataError(f"{where}: PullsAtDelayStart needs PullsToLandingPoint=1 and a CastDelay above nought, or there "
+                        f"is no delay whose start could pull")
+    if "PullsNeighboursWithin" in params and not (is_on(params, "EveryBlow") and pulls):
+        raise DataError(f"{where}: PullsNeighboursWithin needs EveryBlow=1 and a ForcedMovement naming Pull, or no blow "
+                        f"pulls anything")
+    if "StrikesAgainAfter" in params and any(
+            number(key) > 0.0 for key in ("Duration", "Interval", "ChargeTime", "PlacesTrap", "DisarmsUntilRecalled")):
+        raise DataError(f"{where}: StrikesAgainAfter repeats one blow: a spin, a held swing, a placed trap and a planted "
+                        f"weapon land none for it to repeat")
+    if "GroundPullSpeed" in params and any(
+            number(key) <= 0.0 for key in ("GroundRadius", "GroundDuration", "GroundPercent")):
+        raise DataError(f"{where}: GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above "
+                        f"nought, or no ground is left to pull")
 
 
 def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:
@@ -3222,6 +3294,15 @@ def parse_tier_one(effect: str, row: int) -> tuple[str, float, float]:
                     f"no magnitude at all, so there is no number to publish")
 
 
+#: A sentence corrected after its row's name was in use, and the name the row keeps. `row_name` builds a city upgrade's
+#: name from its sentence, so correcting one of its first 40 characters would rename the row, which the C++ finds the
+#: upgrade by (`UCataclysmCityUpgradeMapping`) and a saved run holds. Issue #1285, ruled 2026-09-14.
+CITY_UPGRADE_KEPT_ROW_NAMES = {
+    "Increases the chance of dungeons on this city being Volatile dungeons by 25%.":
+        "Explorer_Increases_the_chance_of_dungeons_on_thie",
+}
+
+
 def city_upgrades(book) -> list[dict]:
     """City upgrades and what each is worth at tiers 1, 2 and 3.
 
@@ -3285,7 +3366,8 @@ def city_upgrades(book) -> list[dict]:
         prices = _city_upgrade_prices(raw, headers, index, effect,
                                       bool(tier2_cell or tier3_cell))
 
-        out.append({"Name": row_name(branch or "Unbranched", effect[:40]),
+        out.append({"Name": CITY_UPGRADE_KEPT_ROW_NAMES.get(effect)
+                    or row_name(branch or "Unbranched", effect[:40]),
                     "Branch": branch,
                     "BranchUndecided": "True" if not branch else "False",
                     "IsOneTimeUse": "True" if one_time else "False",
@@ -3510,7 +3592,7 @@ AFFIX_POSITIONS = ("prefix", "suffix")
 #: is Power's "At 5 points: This bonus also applies to retaliation damage".
 #: CONDITION 2 AND CONDITION VALUE 2 LEFT ON 2026-11-25 with the War riders
 #: (`tools/reapply_war_riders_workbook.py`), which added the two columns for
-#: Hair-Trigger's, Death Blow's and Brute Force's second conditions.
+#: Quickened Edge's (named Hair-Trigger until 2026-12-21), Death Blow's and Brute Force's second conditions.
 #:
 #: ACTION EVENT AND STACK SECONDS LEFT THE SAME DAY with the Saboteur's device
 #: conditions (`tools/reapply_war_saboteur_devices_workbook.py`), which added the
@@ -7342,6 +7424,10 @@ CONDITIONS = {
     # AND "while crowd controlled" is `while_crowd_controlled` (Dead Weight, R27): held by a stun, knockdown, fear,
     # silence, taunt or the like now, by `UCataclysmSkillEffects::IsCrowdControlled`. It names a state.
     "while_crowd_controlled": None,
+    # AND "While you are leeching life" is `leeching_life` (Iron Will, the owner's Berserker tree edit of 2026-12-21): a
+    # leech payment of life arrived in the last second, by `UCataclysmAbilitySystemComponent::IsLeechingLife`, which
+    # Open Wounds' "when you are not leeching" reads too. It names a state.
+    "leeching_life": None,
 
     # "Enemies that survive more than 5 seconds after first being hit gain
     # 20%-40% increased damage" is `opponent_first_struck_by_you_seconds_ago`
@@ -7783,19 +7869,15 @@ SCALES = {
     "crippled_enemies_in_reach": (0.0, 10.0, "a number of crippled enemies"),
 
     # THE WAR TREES' SLICE E1 (2026-11-27). "for each bleeding enemy within 4 metres, up to 5 enemies" is
-    # `bleeding_enemies_in_reach` with a step of 1, a reach and a cap (Open Wounds, R10); "for every 4% of your maximum
-    # Fervour you currently hold" is `class_resource_held_percent` with a step of 4 (Thick Skin), which takes an offset in
-    # per cent for "above 50% of your maximum" (Steady Power).
+    # `bleeding_enemies_in_reach` with a step of 1, a reach and a cap (Open Wounds, R10).
     "bleeding_enemies_in_reach": (0.0, 10.0, "a number of bleeding enemies"),
-    "class_resource_held_percent": (0.0, 100.0, "a percentage of the pool's maximum"),
     # AND "for every 1% of HP the target is missing" is `target_health_missing` with a step of 1 (Executioner, Death
     # Strike), the same slice.
     "target_health_missing": (0.0, 100.0, "a percentage of the target's maximum health"),
-    # AND THREE MORE, the same slice: "for every 2% maximum HP bonus you have" is `increased_max_health` with a step of
-    # 2 (Iron Will); "each unique enemy you have hit in the last 3 seconds" is `enemies_struck_recently` (Dancing
-    # Blades); "each unique enemy that has hit you in the last 10 seconds" is `enemies_that_struck_you_recently`
-    # (Outnumbered). The two windows are the scales' own, each named by its one sentence.
-    "increased_max_health": (0.0, 1000.0, "a percentage of increased maximum health"),
+    # AND TWO MORE, the same slice: "each unique enemy you have hit in the last 3 seconds" is `enemies_struck_recently`
+    # (Dancing Blades); "each unique enemy that has hit you in the last 10 seconds" is
+    # `enemies_that_struck_you_recently` (Outnumbered). The two windows are the scales' own, each named by its one
+    # sentence.
     "enemies_struck_recently": (0.0, 10.0, "a number of enemies"),
     "enemies_that_struck_you_recently": (0.0, 10.0, "a number of enemies"),
     # AND "for every 1,000 Maximum HP you have from other sources" is `max_health_from_other_sources` with a step of
@@ -8211,9 +8293,7 @@ BASE_PLUS_RANGE_ENCHANTMENTS: dict[str, float] = {
 #: AND `class_resource_held`, SINCE 2026-11-27: the Soul Collector's Heavy Urn,
 #: "0.5% more damage for each Fervour you hold above 50" (issue #2951), is an
 #: offset of 50. `UCataclysmStatPipeline::ValidateModifier` allows the same three.
-SCALES_THAT_TAKE_AN_OFFSET = frozenset({"class_points_spent", "traps_active", "class_resource_held",
-                                        # AND THE SHARE OF THE POOL, the War trees' slice E1 (2026-11-27).
-                                        "class_resource_held_percent"})
+SCALES_THAT_TAKE_AN_OFFSET = frozenset({"class_points_spent", "traps_active", "class_resource_held"})
 
 #: The largest offset a row may state: the 230 point budget. Issue #1686.
 MAX_SCALE_OFFSET = 230
@@ -9110,7 +9190,7 @@ NEXT_USE_ACTIONS = (
 #: `AttackerDamageRemovedAction` hold the same two names.
 PLACED_ACTIONS = {
     # THE WAR TREES' ENGINE SLICE E2 (2026-11-27): issue #964's mark, a stack on the enemy of the event that raises
-    # the damage it takes from every source (Open Wound on a critical strike; Marked Territory on a trap's blow), and
+    # the damage it takes from every source (Gash on a critical strike; Marked Territory on a trap's blow), and
     # Rend's, which lowers its damage reduction. `enemy_armor_removed` below gains `critical_strike` for Shatter.
     # AND ON `trap_triggered` SINCE THE WAR TREES' WINDOW 2 (2026-11-28): Marked Territory's "Enemies that trigger a
     # trap are marked", the enemy that set the trap off, which that event names.
@@ -10251,6 +10331,18 @@ MAX_EVERY_SECONDS = 60.0
 #: one plain number with no maximum of its own.
 TEMPORARY_ABSORB_ACTION = "temporary_absorb"
 
+#: The action that ADDS TO THE WEARER'S BARRIER on a critical strike: its value is the per cent of maximum health each
+#: one adds, its Event Value the per cent the barrier may hold, and its Stack Seconds how long the last one keeps it.
+#: Thick Skin, the owner's Berserker tree edit of 2026-12-21: "Each critical strike you deal adds 1% of your Maximum HP to
+#: a barrier, up to 20% ... The barrier is lost 4 seconds after your last critical strike." The barrier is the part of the
+#: temporary absorb Open Wounds' overleech fills, one store for both.
+#: `UCataclysmAbilitySystemComponent::CriticalStrikeBarrierAction` holds the same name.
+#:
+#: IT NEVER WAITS BETWEEN FIRINGS, so it is not in `takes_a_trigger_cooldown`: "each critical strike", and the quarter
+#: second a hit-fired action takes by default would drop some of them.
+CRITICAL_STRIKE_BARRIER_ACTION = "critical_strike_barrier"
+CRITICAL_STRIKE_BARRIER_EVENTS = ("critical_strike",)
+
 #: The action that PAYS A RETALIATION PULSE for a big hit: its value is the
 #: share of the retaliation the big hit earns, paid to every enemy within its
 #: Event Value in metres of the wearer, as retaliation is delivered. The War vow
@@ -10811,6 +10903,10 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
         _check_temporary_absorb_action(index, who, action, event, fraction_of,
                                        kind, raw, headers)
         return
+    if action in BERSERKER_EDIT_ACTIONS:
+        _check_berserker_edit_action(index, who, action, event, fraction_of,
+                                     kind, raw, headers)
+        return
     if action == RETALIATION_PULSE_ACTION:
         _check_retaliation_pulse_action(index, who, action, event, fraction_of,
                                         kind, raw, headers)
@@ -10919,6 +11015,7 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"or {STRIKE_TARGET_ACTION}; "
             f"or {EXECUTE_TARGET_ACTION}; "
             f"or {TEMPORARY_ABSORB_ACTION}; "
+            f"or {', '.join(BERSERKER_EDIT_ACTIONS)}; "
             f"or {KEPT_STACKS_REPEAT_SKILL_ACTION}; "
             f"or {KEPT_STACKS_FREE_NEXT_ABILITY_ACTION}; "
             f"or a skill-in-hand action, {', '.join(SKILL_IN_HAND_ACTIONS)}; "
@@ -11294,6 +11391,29 @@ def _check_temporary_absorb_action(index: int, who: str, action: str,
                 f"absorb and states {column} {written!r}. Its value is a "
                 f"percentage of maximum health and nothing else, so the "
                 f"column must be empty.")
+
+
+def _check_berserker_edit_action(index: int, who: str, action: str,
+                                 event: str, fraction_of: str, kind: str,
+                                 raw, headers: dict[str, int]) -> None:
+    """Everything a Thick Skin or a Cut and Run row must say, and everything it
+    must not. The owner's Berserker tree edit, 2026-12-21. Each on its one
+    event; the numbers are checked where they are read. A fraction, a value kind
+    and a scale each mean nothing here, so each is refused rather than dropped.
+    """
+    if event not in BERSERKER_EDIT_ACTIONS[action]:
+        raise DataError(
+            f"Enchantment Effects row {index}: {who} acts as {action} on the "
+            f"event {event or '(none)'!r}. It acts on "
+            f"{', '.join(BERSERKER_EDIT_ACTIONS[action])} only.")
+    for column, written in (("Fraction Of", fraction_of),
+                            ("Value Kind", kind),
+                            ("Scale", clean(_cell(raw, headers, "Scale")))):
+        if written:
+            raise DataError(
+                f"Enchantment Effects row {index}: {who} acts as {action} and "
+                f"states {column} {written!r}. Its value is a number of its own "
+                f"and nothing else, so the column must be empty.")
 
 
 def _check_retaliation_pulse_action(index: int, who: str, action: str,
@@ -12041,6 +12161,7 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 and action not in NEXT_ATTACK_BONUS_ACTIONS \
                 and action != EXECUTE_TARGET_ACTION \
                 and action != TEMPORARY_ABSORB_ACTION \
+                and action not in BERSERKER_EDIT_ACTIONS \
                 and action != RETALIATION_PULSE_ACTION \
                 and action != FRENZY_CHAIN_ACTION \
                 and action != TAUNT_NEAR_TRAP_ACTION \
@@ -12471,6 +12592,18 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"absorb of {low:g} to {high:g} per cent of maximum health. "
                 f"It is above 0 and up to {MAX_TEMPORARY_ABSORB_PERCENT:g}.")
 
+    # A CRITICAL STRIKE'S BARRIER ADDS A PERCENTAGE OF MAXIMUM HEALTH, under the
+    # absorb's bound; CUT AND RUN'S VALUE IS THE METRES FROM THE ENEMY SLAIN. The
+    # owner's Berserker tree edit, 2026-12-21.
+    if action in BERSERKER_EDIT_ACTIONS:
+        bound = (MAX_TEMPORARY_ABSORB_PERCENT if action == CRITICAL_STRIKE_BARRIER_ACTION
+                 else MAX_MOVE_TO_NEAREST_OF_THE_SLAIN_METRES)
+        if not (0 < low <= bound and 0 < high <= bound):
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} acts as {action} with "
+                f"the value {low:g} to {high:g}. It is above 0 and up to "
+                f"{bound:g}.")
+
     # A RETALIATION PULSE'S VALUE IS A SHARE OF THE RETALIATION THE BIG HIT
     # EARNS, above 0 and up to the bound. V3a, 2026-11-25.
     if action == RETALIATION_PULSE_ACTION:
@@ -12776,6 +12909,20 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
             raise DataError(
                 f"Enchantment Effects row {index}: {name} stuns for "
                 f"{stack_seconds:g} seconds. A stun lasts above 0 and up to "
+                f"{MAX_STATUS_SECONDS:g}.")
+    elif action == CRITICAL_STRIKE_BARRIER_ACTION:
+        # HOW LONG THE LAST CRITICAL STRIKE KEEPS THE BARRIER. The owner's
+        # Berserker tree edit, 2026-12-21. Required.
+        if not stack_text:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} adds to a barrier and "
+                f"states no Stack Seconds. On {action} that column is how long "
+                f"the last critical strike keeps it.")
+        stack_seconds = number(stack_text, "Stack Seconds", index)
+        if not 0.0 < stack_seconds <= MAX_STATUS_SECONDS:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} keeps a barrier for "
+                f"{stack_seconds:g} seconds. It is kept above 0 and up to "
                 f"{MAX_STATUS_SECONDS:g}.")
     elif action == SLOW_FOR_SECONDS_ACTION:
         # HOW LONG THE SLOW LASTS. Traps layer 3, ruled 2026-10-21 (M3): the
@@ -13305,6 +13452,21 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 raise DataError(
                     f"Enchantment Effects row {index}: {name} strikes the nearest enemy {event_value:g} times. It is a "
                     f"whole number from 1 to {MOST_NEAREST_STRIKES}, or empty for one.")
+    elif action == CRITICAL_STRIKE_BARRIER_ACTION:
+        # OR THE MOST THE BARRIER MAY HOLD, in per cent of maximum health,
+        # required. The owner's Berserker tree edit, 2026-12-21.
+        if not event_value_text:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} adds to a barrier and "
+                f"states no Event Value. It is the most the barrier may hold, in "
+                f"per cent of maximum health.")
+        event_value = number(event_value_text, "Event Value", index)
+        if not high <= event_value <= MAX_TEMPORARY_ABSORB_PERCENT:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} holds a barrier of at "
+                f"most {event_value:g} per cent of maximum health. It is at "
+                f"least what one critical strike adds, {high:g}, and up to "
+                f"{MAX_TEMPORARY_ABSORB_PERCENT:g}.")
     elif action == TITANFALL_ACTION:
         # OR TITANFALL'S SHARE OF MAXIMUM HEALTH A BIG HIT MUST TAKE, in per
         # cent, required. 2026-11-25. See `TITANFALL_ACTION`.
@@ -14448,6 +14610,10 @@ STATS_WITH_AN_ASKER = frozenset({
     # `ProbeScaledTrapArmingSpeed` and `ProbeScaledMinionRange`.
     "trap_arming_speed",
     "minion_range",
+    # AND UNSTOPPABLE'S COUNT, "one for every 25 maximum Fervour you have" (the owner's Berserker tree edit, 2026-12-21),
+    # asked by `UCataclysmAbilitySystemComponent::GrantAttacksCountedAtFullFervour` with the state as an attack at maximum
+    # Fervour begins; `ProbeScaledAttacksCountedAtFullFervour`.
+    "attacks_counted_at_full_fervour",
     # AND EFFICIENT DESIGN'S RESERVE, "Each other active gadget reduces the Fervour your gadgets reserve by 1% per point"
     # (ruled 2026-11-28), asked by `UCataclysmCommand::ReserveFor` with the state; `ProbeScaledMinionReservePercentLess`.
     "minion_reserve_percent_less",
@@ -14751,6 +14917,9 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "boss_ticks_pay_a_kill_every_seconds": ASKER_PASSES_A_HIT_DEALT,
     "boss_hits_counted_as_a_kill_every": ASKER_PASSES_A_HIT_DEALT,
     "fervour_kill_decay_per_second": ASKER_PASSES_NOTHING_MORE,
+    # AND THE RAVAGER'S DECAY (2026-12-21), asked by `UCataclysmFervour::DecayStep` with the wearer's state alone. The
+    # row under a condition is the enchantment "Your Fervour does not decay out of combat"'s.
+    "fervour_decay_per_second": ASKER_PASSES_NOTHING_MORE,
     # THE DEATH LINE'S FINISHING SLICE B (2026-11-26). A minion's health and the
     # damage it takes, each asked for that minion by the summoner's lookup with
     # the minion named, so First Among the Dead's and Called to Heel's conditions
@@ -14916,16 +15085,20 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     # of stats with no attribute.
     "relentless_regeneration_held": ASKER_PASSES_NOTHING_MORE,
     "knockback_suppressed": ASKER_PASSES_NOTHING_MORE,
-    # THE WAR VOW OPTIONS' SECOND SLICE, 2026-11-25. Unstoppable's "cannot be
-    # rooted", a pin counted as the root, under "above 75% Fervour" and
-    # "Two-handed weapons only": `UCataclysmSkillEffects::ApplyPin` asks it of
-    # the target with no tags; probed in the table of stats with no attribute.
-    # And Ragnarok's "Your maximum Fervour is doubled", under "Two-handed weapons
+    # THE OWNER'S BERSERKER TREE EDIT, 2026-12-21. Unstoppable's count under
+    # "Two-handed weapons only", asked by
+    # `UCataclysmAbilitySystemComponent::GrantAttacksCountedAtFullFervour` as an
+    # attack begins; and Vital Strikes' flag under "Your attack at maximum
+    # Fervour", asked where a blow takes its critical strike chance. Both are
+    # asked with the skill's tags and the wearer's state.
+    "attacks_counted_at_full_fervour": ASKER_PASSES_NOTHING_MORE,
+    "every_blow_is_critical": ASKER_PASSES_NOTHING_MORE,
+    # THE WAR VOW OPTIONS' SECOND SLICE, 2026-11-25.
+    # Ragnarok's "Your maximum Fervour is doubled", under "Two-handed weapons
     # only": `UCataclysmAbilitySystemComponent::MaximumClassResource` evaluates
     # the line with the wearer's state, which every gain, spend and full-pool
     # judgement reads; probed by `ProbeScaledMaximumClassResource` in the table
     # of scaled stats, which measures that the line is asked with the state.
-    "pin_suppressed": ASKER_PASSES_NOTHING_MORE,
     "class_resource": ASKER_PASSES_NOTHING_MORE,
     # THE SHADOW TREE'S SLICE S3 (2026-12-20): What Doesn't Kill You's "For 4 seconds after you evade a hit, +1%
     # increased Maximum Energy Shield per point", under `seconds_after_dodge`.
@@ -17538,6 +17711,34 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "buff_planted_as_banner_metres": CodeBuiltStat(above=0.0),
     "aura_strikes_most_armoured_percent": CodeBuiltStat(above=0.0),
     "wall_bends_into_half_ring_metres": CodeBuiltStat(above=0.0),
+    # Shield Charge's turning walk (WAR-SHD-M-6, 2026-12-09) and Smoke Bomb's throw (WAR-DAG-P-4, 2026-12-10), built
+    # before this table and entered with their rows. Shield Charge's second row, on `skill_range`, is not code built.
+    "charge_turn_degrees": CodeBuiltStat(above=0.0),
+    "buff_ground_thrown_metres": CodeBuiltStat(above=0.0),
+    # The first batch for skills that had no enchantment an item could roll, 2026-12-21 (DEM-DAG-P-2, DEM-STF-M-6,
+    # DEM-WHP-U-2, DEM-WND-S-1, WAR-SPR-P-1, DTH-SPR-U-2).
+    "buff_rear_hits_after_moving_seconds": CodeBuiltStat(above=0.0),
+    "swap_ground_follows_partner": CodeBuiltStat(exactly=1.0),
+    "gathers_at_aim_within_metres": CodeBuiltStat(above=0.0),
+    "debuff_passes_to_more_enemies": CodeBuiltStat(above=0.0),
+    "buff_gadgets_volley_metres": CodeBuiltStat(above=0.0),
+    "charge_extends_per_kill_metres": CodeBuiltStat(above=0.0),
+    # The second such batch, 2026-12-21 (DEM-SW-P-1, DTH-SW-P-4, DTH-SPR-P-4, DEM-WND-P-6, DTH-GAX-U-3). Exhume's other
+    # stat, `summon_health_and_damage`, is a `more` row and has its own refusal below.
+    "buff_third_burning_hit_consumes_more_percent": CodeBuiltStat(above=0.0),
+    "buff_kills_add_seconds_not_fervour": CodeBuiltStat(above=0.0),
+    "buff_end_quick_short_grip_seconds": CodeBuiltStat(above=0.0),
+    "debuff_burn_ticks_splash_percent": CodeBuiltStat(above=0.0),
+    "summon_reserve_shared_with": CodeBuiltStat(above=0.0),
+    # The third batch, 2026-12-21: a second enchantment for skills that had one (DEM-WHP-H-5, DEM-SPR-H-4, DTH-FST-U-1,
+    # WAR-SPR-H-2, DEM-WHP-S-2, and Armor Piercing Bolt's WAR-XB-H-8). DEM-SW-M-1 reuses the two
+    # `movement_leap_chain_` stats listed above.
+    "strike_cracks_back_percent": CodeBuiltStat(above=0.0),
+    "strike_tears_out_of_pinned_percent": CodeBuiltStat(above=0.0),
+    "cash_in_dealt_to_struck_percent": CodeBuiltStat(above=0.0),
+    "trap_blast_grows_metres_per_second": CodeBuiltStat(above=0.0),
+    "projectile_fired_from_a_gadget": CodeBuiltStat(exactly=1.0),
+    "tether_most_enemies": CodeBuiltStat(above=0.0),
     # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
     "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
     "impact_erupts_again_percent": CodeBuiltStat(above=0.0),
@@ -17552,9 +17753,17 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "thrall_ignored_by_old_pack_seconds": CodeBuiltStat(above=0.0),
 }
 
-#: The code-built stats written before the table, each refused by its own function above it.
+#: THE HEALTH AND DAMAGE OF WHAT A SUMMON SKILL RAISES, as rows on a base of
+#: 100: Exhume's skill enchantment (DTH-GAX-U-3, 2026-12-21), "each with 40%
+#: less health and damage", a `more` row of -40.
+#: `UCataclysmSummonSkill::SummonHealthAndDamageStat` holds the same name.
+SUMMON_HEALTH_AND_DAMAGE_STAT = "summon_health_and_damage"
+
+#: The code-built stats refused by a function of their own and not by the table: the ones written before it, above, and
+#: `summon_health_and_damage`, whose row is `more` where the table asks for `flat`.
 CODE_BUILT_STATS_WITH_THEIR_OWN_REFUSAL = frozenset(BURIED_WEAPON_SPLIT_BOUNDS) | {
     PROJECTILE_SEEKS_CURSED_METRES_STAT,
+    SUMMON_HEALTH_AND_DAMAGE_STAT,
     # The Bolt Turret's fan (WAR-XB-S-1, 2026-12-14): refused with the two older machine-bolt stats by
     # `refuse_a_machine_bolt_row_the_game_cannot_read`, which also asks for a percent at most 100 and for Required Tags
     # that reach a machine with a bolt speed, which this table cannot say.
@@ -17591,6 +17800,40 @@ def refuse_a_code_built_stat_row_the_game_cannot_read(sheet: str, rows: list[dic
             if allowed.above is not None and value <= allowed.above:
                 problems.append(
                     f"{who}: states {value:g} on {stat!r}, and the figure must be above {allowed.above:g}.")
+    return problems
+
+
+def refuse_a_summon_health_and_damage_row_the_game_cannot_read(sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `SUMMON_HEALTH_AND_DAMAGE_STAT` is `more` or `increased`, has no action, is scoped, and states a figure
+    above -100 that is not nought. 2026-12-21.
+
+    `UCataclysmSummonSkill::HealthAndDamageShareOfWhatRises` applies the rows to a base of 100, so a `flat` 40 would
+    read as 40 percent MORE and never as the 40 percent less a sentence means. At -100 and below nothing is left.
+    """
+    problems = []
+    for row in rows:
+        if str(row.get("Stat") or "").strip() != SUMMON_HEALTH_AND_DAMAGE_STAT:
+            continue
+        who = f"{sheet}/{row['Name']}"
+        stat = SUMMON_HEALTH_AND_DAMAGE_STAT
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind not in ("more", "increased"):
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The skill applies the rows to a base of 100, so "
+                f"the row must be 'more' or 'increased'.")
+        action = str(row.get("Action") or "").strip()
+        if action:
+            problems.append(
+                f"{who}: states {stat!r} with the action {action!r}. The stat is a stat line the skill asks for, and "
+                f"an action row is not one.")
+        if not [tag for tag in str(row.get("RequiredTags") or "").split(",") if tag.strip()]:
+            problems.append(
+                f"{who}: states {stat!r} with no Required Tags. The skill asks for it with its own tags, so an "
+                f"unscoped row reaches every summon skill. Name the skill's tags.")
+        for value in sorted({float(row.get("ValueLow") or 0.0), float(row.get("ValueHigh") or 0.0)}):
+            if value == 0.0 or value <= -100.0:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}. The figure is above -100 and not 0.")
     return problems
 
 #: WHETHER A MOVE IS LAUNCHED FORWARD THROUGH ENEMIES WITH ITS BLAST AT THE
@@ -19306,7 +19549,7 @@ def refuse_a_reserve_percent_row_the_game_cannot_read(
     """A row on `MINION_RESERVE_PERCENT_LESS_STAT` is one its reader adds.
 
     IT IS READ AS A FLAT FIGURE, so any other kind works on a base of nought
-    and changes NOTHING; a tag but none, `Type.Deployable` or `Type.Trap`
+    and changes NOTHING; a tag outside `MINION_RESERVE_PERCENT_REQUIRED_TAGS`
     matches no kind that reserves; an action is not a stat line. EACH END IS A
     PERCENTAGE OTHER THAN NOUGHT AND NO FURTHER FROM IT THAN
     `MAX_MINION_RESERVE_PERCENT`, AND BOTH ENDS HAVE ONE SIGN: a row is less or
@@ -19332,8 +19575,8 @@ def refuse_a_reserve_percent_row_the_game_cannot_read(
             problems.append(
                 f"{who}: states {stat!r} under the required tags {tags!r}. "
                 f"The game asks with the tags of the kind that reserves, so "
-                f"the row requires nothing, 'Type.Deployable' or 'Type.Trap'; "
-                f"any other tag matches no kind that reserves.")
+                f"the row requires nothing, 'Type.Deployable', 'Type.Trap' or "
+                f"'Type.Gadget'; any other tag matches no kind that reserves.")
         action = str(row.get("Action") or "").strip()
         if action:
             problems.append(
@@ -19399,9 +19642,11 @@ ROLL_SKILL_AILMENTS_STATUSES = tuple(
     status for status in APPLY_STATUSES
     if status not in ("Stagger", "Random Debuff"))
 
-#: The furthest its Event Value may reach, in metres: the nova radius the
-#: nearby smites keep to.
-MAX_ROLL_SKILL_AILMENTS_METRES = 10.0
+#: The furthest its Event Value may reach, in metres. It was 10, the nova radius
+#: the nearby smites keep to, until 2026-12-21, when Blood Frenzy's skill
+#: enchantment (WAR-GAX-P-1) was written at the skill's own 15 metres: "Casting
+#: Blood Frenzy rolls 100% bleed chance on every enemy within 15 metres".
+MAX_ROLL_SKILL_AILMENTS_METRES = 15.0
 
 #: THE ACTIONS THAT READ A `Stack Seconds` CELL, built from the same names the
 #: reading branches of `enchantment_effects` test rather than typed again. Issue
@@ -19416,7 +19661,9 @@ MAX_ROLL_SKILL_AILMENTS_METRES = 10.0
 #: are refused, so that branch's own tests fail.
 ACTIONS_THAT_READ_STACK_SECONDS = frozenset({
     *PLACED_ACTIONS, *NEARBY_ACTIONS, STUN_NEAR_THE_DYING_ACTION,
-    SLOW_FOR_SECONDS_ACTION})
+    SLOW_FOR_SECONDS_ACTION,
+    # AND THICK SKIN'S, how long the last critical strike keeps the barrier. The owner's Berserker tree edit, 2026-12-21.
+    CRITICAL_STRIKE_BARRIER_ACTION})
 
 #: The strongest slow the action may state, in per cent: Cripple's own cap in
 #: `game/Data/StatusEffects.csv`, which the game holds it to.
@@ -19681,6 +19928,21 @@ STRONGEST_NEAR_EVENTS = ("kill", "fervour_decayed",
                          # AND THE WAR TREES' ENGINE SLICE E2 (2026-11-27): Frenetic's strike per 10 Fervour Frenzy
                          # drains, and Unstoppable Force's three on entering Frenzy.
                          "frenzy_drained", "frenzy_entered")
+
+#: AND THE MOVE TO THE ENEMY NEAREST THE ONE SLAIN, the owner's Berserker tree edit of 2026-12-21: Cut and Run, "each
+#: enemy you kill moves you to the nearest other enemy you can see within 6 metres of it". Its value is the METRES,
+#: measured from the enemy slain; it strikes nothing, so it is none of the actions above, whose value is a per cent of weapon damage. NO
+#: TRIGGER COOLDOWN: "each enemy you kill". `UCataclysmAbilitySystemComponent::MoveToNearestOfTheSlainAction`.
+MOVE_TO_NEAREST_OF_THE_SLAIN_ACTION = "move_to_nearest_of_the_slain"
+MOVE_TO_NEAREST_OF_THE_SLAIN_EVENTS = ("kill",)
+#: A bound for typing mistakes; the one sentence says 6.
+MAX_MOVE_TO_NEAREST_OF_THE_SLAIN_METRES = 20.0
+
+#: That edit's two actions and the events each may act on, checked by one function (`_check_berserker_edit_action`).
+BERSERKER_EDIT_ACTIONS = {
+    CRITICAL_STRIKE_BARRIER_ACTION: CRITICAL_STRIKE_BARRIER_EVENTS,
+    MOVE_TO_NEAREST_OF_THE_SLAIN_ACTION: MOVE_TO_NEAREST_OF_THE_SLAIN_EVENTS,
+}
 
 NEXT_HIT_CRITICAL_TWICE_ACTION = "next_hit_critical_twice"
 NEXT_HIT_CRITICAL_TWICE_EVENTS = ("dodge",)
@@ -21009,6 +21271,10 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # AND EACH CODE-BUILT SKILL ENCHANTMENT STAT IS FLAT, SCOPED, WITH NO ACTION,
     # AT ITS ALLOWED FIGURE: one table, `CODE_BUILT_STATS`. Ruled 2026-12-14.
     problems.extend(refuse_a_code_built_stat_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    # AND EXHUME'S SHARE OF HEALTH AND DAMAGE IS A PERCENTAGE LESS OR MORE,
+    # NOT A FLAT FIGURE. 2026-12-21.
+    problems.extend(refuse_a_summon_health_and_damage_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     return problems

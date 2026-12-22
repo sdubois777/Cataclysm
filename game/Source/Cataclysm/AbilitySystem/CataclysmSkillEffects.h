@@ -2910,17 +2910,6 @@ public:
 	 */
 	static const TCHAR* KnockbackSuppressedStat;
 
-	/**
-	 * A flag above zero meaning a pin does not take hold of the character. The War vow options' second slice,
-	 * 2026-11-25, for Unstoppable's "While above 75% Fervour you cannot be slowed, rooted, or knocked back".
-	 *
-	 * A PIN IS THE ROOT, ruled that day: the game has no root, and a pin is what holds a character in place. Read in
-	 * `ApplyPin` before anything is applied, so a refused pin leaves neither its tag nor its damage taken increase.
-	 *
-	 * ASKED THROUGH `StatForSkill` FOR `KnockbackSuppressedStat`'S REASON: the row that grants it carries two conditions.
-	 */
-	static const TCHAR* PinSuppressedStat;
-
 	/** Whether this actor is stunned right now and may not act. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill Effects")
 	static bool IsStunned(const AActor* Actor);
@@ -3544,8 +3533,11 @@ public:
 	 * FALSE WHEN THE TWO ARE IN THE SAME PLACE, because there is no direction
 	 * between them to judge, and false for anything with no facing at all.
 	 *
+	 * TRUE WHEREVER THE ATTACKER STANDS while a buff of its own counts its hits after a movement skill as from behind
+	 * (`UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving`, 2026-12-21).
+	 *
 	 * @return whether the attacker is inside `RearArcDegrees` about the target's
-	 *         back
+	 *         back, or its buff says it counts as there
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill Effects")
 	static bool IsBehind(const AActor* Attacker, const AActor* Target);

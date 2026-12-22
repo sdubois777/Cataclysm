@@ -37,6 +37,13 @@ WHAT IS COMPARED, AND HOW EACH CHECK FAILS:
 - **Who adds them.** An ordinary dungeon the Void sent, on both sides, and the
   game's resolve chooses stacks or damage for its one hit. Fails when either
   side widens or narrows it.
+- **What a clear takes off**, since 2026-12-21, the owner's decision: 1 for an
+  ordinary Void dungeon and 3 for a Hollow, from a city that still stands, never
+  below none, and only by a clear. The two constants, which dungeons answer them,
+  the guard and the cut in `UCataclysmEmpireMap::RemoveVoidStacks`, and the one
+  call in `UCataclysmEmpireRun::ClearDungeon`, against `TuningConfig` and the
+  three functions in `Simulation`. Fails when either side's number moves, and
+  `test_the_clear_comparison_sees_a_changed_number` shows it does.
 
 A LINE THAT IS A COMMENT DOES NOT COUNT, in either language.
 """
@@ -66,6 +73,9 @@ ADD_STACKS = "bool UCataclysmEmpireMap::AddVoidStacks("
 RETAKE = "bool UCataclysmEmpireMap::Retake("
 FALL = "bool UCataclysmEmpireMap::Fall("
 RESOLVE = "void UCataclysmEmpireRun::ResolveDungeon("
+CLEAR_REMOVES = "int32 FCataclysmDungeon::VoidStacksItsClearRemoves() const"
+REMOVE_STACKS = "int32 UCataclysmEmpireMap::RemoveVoidStacks("
+CLEAR = "bool UCataclysmEmpireRun::ClearDungeon("
 
 
 def read(path: pathlib.Path) -> str:
@@ -373,3 +383,108 @@ def test_only_an_ordinary_void_dungeon_adds_them_in_both() -> None:
         f"{where} no longer works out the stacks and the points, counts the "
         "hit, and then hits, in that order; the model counts a Void "
         "dungeon's timer as a resolve")
+
+
+# ---------------------------------------------------------------------------
+# What a clear takes off
+# ---------------------------------------------------------------------------
+
+def the_games_removals(header: str) -> tuple[int, int]:
+    """What an ordinary Void dungeon's clear takes off, and a Hollow's."""
+    found = [re.search(rf"static constexpr int32 {name} = (\d+);", header)
+             for name in ("VoidStacksAClearRemoves", "VoidStacksAHollowsClearRemoves")]
+    assert all(found), ("CataclysmSurge.h no longer declares VoidStacksAClearRemoves "
+                        "and VoidStacksAHollowsClearRemoves")
+    return int(found[0].group(1)), int(found[1].group(1))
+
+
+def the_models_removals() -> tuple[int, int]:
+    from cataclysm_sim.config import TuningConfig
+
+    cfg = TuningConfig()
+    return cfg.void_stacks_a_clear_removes, cfg.void_stacks_a_hollows_clear_removes
+
+
+def test_a_clear_takes_the_same_stacks_off_in_both() -> None:
+    assert the_games_removals(read(SURGE_H)) == the_models_removals() == (1, 3), (
+        "The game and the model take a different number of void stacks off for a "
+        "clear, or neither takes the owner's 1 and 3")
+
+
+def test_the_clear_comparison_sees_a_changed_number() -> None:
+    """**THE CONTROL ON THE TEST ABOVE**: a Hollow that takes two off disagrees
+    with the model."""
+    header = read(SURGE_H)
+    anchor = "static constexpr int32 VoidStacksAHollowsClearRemoves = 3;"
+    assert header.count(anchor) == 1, "the control's anchor is gone"
+    two = header.replace(anchor, anchor.replace("= 3;", "= 2;"))
+    assert the_games_removals(two) != the_models_removals()
+
+
+def test_the_same_dungeons_take_them_off_in_both() -> None:
+    """A Hollow its three, any other dungeon that adds stacks its one, and none
+    for the rest."""
+    from cataclysm_sim.engine import Simulation
+
+    game = cpp_code_of(read(SURGE_CPP), CLEAR_REMOVES)
+    assert ("if (IsHollow()) { return UCataclysmSurgeScheduler::VoidStacksAHollowsClearRemoves; } "
+            "return AddsVoidStacks() ? UCataclysmSurgeScheduler::VoidStacksAClearRemoves : 0;") in game, (
+        "FCataclysmDungeon::VoidStacksItsClearRemoves no longer answers a Hollow's, "
+        "then an ordinary Void dungeon's, then none")
+
+    model = re.sub(r"\s+", " ", python_code_of(Simulation._void_stacks_a_clear_removes))
+    assert ("if self._hollow_adds_stacks(d): return self.cfg.void_stacks_a_hollows_clear_removes "
+            "if self._adds_void_stacks(d): return self.cfg.void_stacks_a_clear_removes "
+            "return 0") in model, (
+        "Simulation._void_stacks_a_clear_removes no longer answers in that order")
+
+
+def test_only_a_standing_city_gives_them_up_and_never_below_none_in_both() -> None:
+    from cataclysm_sim.engine import Simulation
+
+    game = cpp_code_of(read(MAP_CPP), REMOVE_STACKS)
+    where = "UCataclysmEmpireMap::RemoveVoidStacks"
+    for mark in ("if (City == nullptr || City->bFallen) { return 0; }",
+                 "const int32 Removed = FMath::Clamp(Stacks, 0, City->VoidStacks);",
+                 "City->VoidStacks -= Removed; return Removed;"):
+        assert mark in game, (
+            f"{where} no longer holds {mark!r}: a fallen city keeps its stacks "
+            "until it is retaken, and no city goes below none")
+
+    model = python_code_of(Simulation._remove_void_stacks)
+    for mark in ("if city.fallen:",
+                 "removed = min(city.void_stacks, max(0, stacks))",
+                 "city.void_stacks -= removed"):
+        assert mark in model, f"Simulation._remove_void_stacks no longer holds {mark!r}"
+
+
+def test_only_a_clear_takes_them_off_in_both() -> None:
+    """One call in each half, in the clear. A dungeon that leaves the map any
+    other way was not cleared: absorbed by a fall, taken by The Warlord or a city
+    upgrade, or left by a stopped Cataclysm."""
+    from cataclysm_sim.engine import Simulation
+
+    clear = cpp_code_of(read(EMPIRE_RUN), CLEAR)
+    where = "UCataclysmEmpireRun::ClearDungeon"
+    marks = ("const int32 VoidStacksCleared = Dungeon != nullptr "
+             "? Dungeon->VoidStacksItsClearRemoves() : 0;",
+             "if (!RemoveDungeon(DungeonId)) { return false; }",
+             "Map->Retake(CityId);",
+             "if (Map != nullptr && VoidStacksCleared > 0) "
+             "{ Map->RemoveVoidStacks(CityId, VoidStacksCleared); }")
+    for mark in marks:
+        assert clear.count(mark) == 1, f"{where} holds {mark!r} {clear.count(mark)} times"
+    places = [clear.index(mark) for mark in marks]
+    assert places == sorted(places), (
+        f"{where} no longer reads the stacks before the dungeon is removed and "
+        "takes them off after a retake")
+    calls = code_lines(read(EMPIRE_RUN)).count("RemoveVoidStacks(")
+    assert calls == 1, f"CataclysmEmpireRun.cpp calls RemoveVoidStacks {calls} times"
+
+    finish = python_code_of(Simulation._finish_current)
+    call = "self._remove_void_stacks(city, self._void_stacks_a_clear_removes(d))"
+    assert finish.count(call) == 1
+    assert finish.index("self._retake(city)") < finish.index(call)
+    engine = python_code_of(Simulation)
+    assert engine.count("self._remove_void_stacks(") == 1, (
+        "Simulation takes void stacks off somewhere besides a clear")

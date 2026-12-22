@@ -46,7 +46,8 @@
  * THE PLAYER IS A POSSESSED DEMONIC STAFF PLAYER, as `Cataclysm.TooltipCost.` makes one, and the rows in tests 1 to 8
  * are made up. Compel (`Demonic_Staff_Heavy`) carries Type.Spell, Type.Projectile and Type.Ranged; Quarry
  * (`Demonic_Staff_Support`) a 12 second cooldown. Test 9 wears the first real row, Shield Bash's throw, from the shipped
- * tables, on a War shield a possessed player puts on through its equipment.
+ * tables, on a War shield a possessed player puts on through its equipment. Test 10 does the same with the four rows of
+ * issue #3265, on a whip, a dagger and a sword.
  */
 namespace CataclysmSkillTagChangeTest
 {
@@ -157,6 +158,7 @@ namespace CataclysmSkillTagChangeTest
 		bool bIsMelee = false;
 		bool bIsRanged = false;
 		bool bIsSpell = false;
+		bool bIsArea = false;
 	};
 
 	/**
@@ -180,6 +182,7 @@ namespace CataclysmSkillTagChangeTest
 					Out.bIsMelee = Notice.bIsMelee;
 					Out.bIsRanged = Notice.bIsRanged;
 					Out.bIsSpell = Notice.bIsSpell;
+					Out.bIsArea = Notice.bArea;
 				}
 			});
 		UCataclysmSkillEffects::ApplyHit(Player, Target, 100.0f, Skill.SkillTagsForStats());
@@ -710,6 +713,155 @@ bool FCataclysmSkillTagChangeShippedThrowTest::RunTest(const FString&)
 	TestEqual(TEXT("taken off: the refresh hands over no tag change"), System->GetSkillTagChanges().Num(), 0);
 	TestTrue(TEXT("taken off: the same Shield Bash is still granted"), GrantedFrom(System, ShieldBash) == Bash);
 	TestTrue(TEXT("taken off: Shield Bash's tags are its row's again"), Bash->SkillTags == BashRow);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 10. The four rows that turn a skill for one enemy into one for an area: the skill is tagged so while they are worn
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillTagChangeAreaRowsTest,
+	"Cataclysm.SkillTagChange.TheFourRowsThatMakeASkillStrikeAnAreaTagItPointBlankWhileWornAndNotAfter",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * ISSUE #3265. The owner's rule of 2026-12-09 is that tags tie systems together: a row scoped to a tag must reach every
+ * skill that does what the tag says. Snare Line, Gut Wire, Quench and Flaying Lash each strike one enemy or a narrow arc by
+ * their rows, and each has a shipped enchantment that makes it strike an area. Each of those enchantments has a tag row
+ * adding `Type.AOE.PointBlank` since 2026-12-21; Flaying Lash's 60 degree fan takes it too, ruled that day, "as it starts
+ * at the player".
+ *
+ * EACH IS WORN AS A PLAYER WEARS IT, from the shipped tables on a weapon of the skill's own element, as test 9 does. WORN:
+ * the skill holds the tag and every tag its row gives it, a row scoped to the tag reaches it, and a hit of it is area
+ * damage. CONTROLS: with a plain weapon of the same kind first, and with one put back after, none of the three is so and
+ * the tags are the row's.
+ */
+bool FCataclysmSkillTagChangeAreaRowsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTagChangeTest;
+	struct FCase
+	{
+		const TCHAR* Skill;
+		const TCHAR* Row;
+		const TCHAR* Base;
+		const TCHAR* Element;
+		const TCHAR* Enchantment;
+	};
+	const FCase Cases[] = {
+		{TEXT("Snare Line"), TEXT("War_Whip_Special"), TEXT("Weapon_Whip"), TEXT("War"),
+		 TEXT("Positive_Your_Snare_Line_seizes_every_enemy_within_4_mete")},
+		{TEXT("Gut Wire"), TEXT("War_Dagger_Heavy"), TEXT("Weapon_Dagger"), TEXT("War"),
+		 TEXT("Positive_Your_Gut_Wire_cuts_every_enemy_within_1_meter_of")},
+		{TEXT("Quench"), TEXT("Demonic_Sword_Heavy"), TEXT("Weapon_Sword"), TEXT("Demonic"),
+		 TEXT("Positive_Quench_cuts_a_full_circle_around_you_but_deals")},
+		{TEXT("Flaying Lash"), TEXT("War_Whip_Heavy"), TEXT("Weapon_Whip"), TEXT("War"),
+		 TEXT("Positive_Your_Flaying_Lash_cracks_through_every_enemy_in")},
+	};
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	ACataclysmPlayerCharacter* Character =
+		World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmEnemyCharacter* Target =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector(200.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	if (!TestTrue(TEXT("set-up: a player state, a controller, a character and an enemy"),
+				  State && Controller && Character && Target))
+	{
+		return false;
+	}
+	Target->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+	Target->SetHealth(1000000.0f);
+	Controller->SetPlayerState(State);
+	Controller->Possess(Character);
+	State->SetLevelAndExperience(32, 0);
+	UCataclysmAbilitySystemComponent* System = State->GetCataclysmAbilitySystemComponent();
+	UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
+	if (!TestTrue(TEXT("set-up: its ability system and equipment"), System && Equipment))
+	{
+		return false;
+	}
+
+	const FGameplayTag Area = Tag(UCataclysmSkillEffects::PointBlankAreaTagName);
+	const FCataclysmStatModifier OnAreas = ModifierScopedTo(UCataclysmSkillEffects::PointBlankAreaTagName);
+	for (const FCase& Each : Cases)
+	{
+		const auto Wear = [this, Equipment, &Each](bool bEnchanted)
+		{
+			FCataclysmItem Weapon;
+			Weapon.Base = FName(Each.Base);
+			Weapon.GearLevel = 0;
+			Weapon.DamageTypes = {FName(Each.Element)};
+			if (bEnchanted)
+			{
+				FCataclysmRolledEnchantment Rolled;
+				Rolled.Positive = FName(Each.Enchantment);
+				Rolled.Negative = FName(TEXT("Negative_Can_t_use_a_basic_attack"));
+				Weapon.Enchantments.Add(Rolled);
+				Weapon.EnchantmentCount = 1;
+			}
+			FCataclysmItem Removed;
+			FCataclysmItem AlsoRemoved;
+			const ECataclysmEquipResult Result =
+				Equipment->EquipInto(Weapon, ECataclysmGearSlot::Weapon1, Removed, AlsoRemoved);
+			return TestTrue(*FString::Printf(TEXT("set-up: %s's weapon goes on"), Each.Skill),
+							Result == ECataclysmEquipResult::Equipped || Result == ECataclysmEquipResult::Swapped);
+		};
+		Equipment->UnequipEverything();
+		if (!Wear(false))
+		{
+			return false;
+		}
+		const UCataclysmSkillTemplate* Plain = GrantedFrom(System, FName(Each.Row));
+		if (!TestNotNull(*FString::Printf(TEXT("set-up: a plain weapon grants %s"), Each.Skill), Plain))
+		{
+			return false;
+		}
+		const FGameplayTagContainer RowTags = Plain->SkillTags;
+		TestFalse(*FString::Printf(TEXT("CONTROL: %s's own row holds no point-blank tag"), Each.Skill),
+				  RowTags.HasTagExact(Area));
+		TestFalse(*FString::Printf(TEXT("CONTROL: a row scoped to it does not reach %s"), Each.Skill),
+				  UCataclysmStatPipeline::ModifierApplies(OnAreas, Plain->SkillTagsForStats()));
+		const FMarks PlainHit = MarksOfAHit(World, Character, Target, *Plain);
+		TestTrue(*FString::Printf(TEXT("CONTROL: a hit of %s is heard and is not area damage"), Each.Skill),
+				 PlainHit.bHeard && !PlainHit.bIsArea);
+
+		// WORN.
+		if (!Wear(true))
+		{
+			return false;
+		}
+		const UCataclysmSkillTemplate* Worn = GrantedFrom(System, FName(Each.Row));
+		if (!TestNotNull(*FString::Printf(TEXT("worn: %s is still granted"), Each.Skill), Worn))
+		{
+			return false;
+		}
+		TestTrue(*FString::Printf(TEXT("WORN: %s HOLDS THE POINT-BLANK TAG. If not, DT_EnchantmentEffects is older than "
+									   "the CSV"), Each.Skill), Worn->SkillTags.HasTagExact(Area));
+		TestTrue(*FString::Printf(TEXT("worn: and keeps every tag of its row, with that one more"), Each.Skill),
+				 Worn->SkillTags.HasAllExact(RowTags) && Worn->SkillTags.Num() == RowTags.Num() + 1);
+		TestTrue(*FString::Printf(TEXT("worn: a row scoped to the tag reaches %s"), Each.Skill),
+				 UCataclysmStatPipeline::ModifierApplies(OnAreas, Worn->SkillTagsForStats()));
+		const FMarks WornHit = MarksOfAHit(World, Character, Target, *Worn);
+		TestTrue(*FString::Printf(TEXT("worn: and a hit of %s is heard and is area damage"), Each.Skill),
+				 WornHit.bHeard && WornHit.bIsArea);
+		AddInfo(FString::Printf(TEXT("SKILL TAG CHANGE: %s %s becomes %s"), Each.Skill, *TagsOf(RowTags),
+								*TagsOf(Worn->SkillTags)));
+
+		// TAKEN OFF: a plain weapon of the same kind goes back in that hand.
+		if (!Wear(false))
+		{
+			return false;
+		}
+		const UCataclysmSkillTemplate* After = GrantedFrom(System, FName(Each.Row));
+		TestTrue(*FString::Printf(TEXT("TAKEN OFF: %s's tags are its row's again"), Each.Skill),
+				 After && After->SkillTags == RowTags);
+	}
 	return true;
 }
 

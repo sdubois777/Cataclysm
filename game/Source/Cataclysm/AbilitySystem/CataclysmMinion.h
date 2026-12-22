@@ -1004,18 +1004,15 @@ public:
 	 * Percent of its type's own health the skill that deployed it asked for, or
 	 * zero for that type's health unchanged.
 	 *
-	 * RECORDED AND NOT YET APPLIED, WHICH IS SAID HERE RATHER THAN HIDDEN.
-	 * THE BLOCKER THIS COMMENT USED TO NAME IS GONE: it said health could not be
-	 * set from the type until the summoner's level could be read, and issue #340
-	 * built that -- `Spawn` now sets a minion's health from `BaseHealth` and
-	 * `HealthPerLevel` in its type row, raised by that level.
-	 *
-	 * What is still not applied is THIS number, the percentage of that health a
-	 * deploying skill asked for. Iron Fortress is the only skill that states
-	 * one, at 150.
+	 * READ THROUGH `DeployedHealthShare`, by `Spawn` and by the live re-read (`UCataclysmNecromancerArmy::HealthStep`),
+	 * since issue #2927 (2026-12-21); until then it was recorded and applied by nothing. Iron Fortress is the only skill
+	 * that states one, at 150. Not saved: a load reads it again from the row of the skill that placed the machine.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	float DeployedHealthPercent = 0.0f;
+
+	/** What `DeployedHealthPercent` multiplies its type's own health by: 1.5 for 150, and 1 when no skill stated one. */
+	float DeployedHealthShare() const { return DeployedHealthPercent > 0.0f ? DeployedHealthPercent / 100.0f : 1.0f; }
 
 	/**
 	 * Whose it is. Its side is this actor's and its blows are dealt in this
@@ -1620,6 +1617,31 @@ public:
 	 */
 	static const TCHAR* TrapArmingSpeedStat;
 	static const TCHAR* TrapTriggerRadiusStat;
+
+	/**
+	 * `trap_blast_grows_metres_per_second`: "Your Impaler's spike circle grows by 0.5 meters for each second it waits armed,
+	 * up to 5 meters" (Impaler's skill enchantment, WAR-SPR-H-2, accepted by the coordinating session 2026-12-21). Flat, in
+	 * metres a second, asked of the trap's player with THE TAGS OF THE SKILL IT CASTS as it goes off, so the row names
+	 * Impaler; rows from several items ADD. Above nought, the radius the trap's cast is given is the skill's own plus this
+	 * for every second the trap has stood armed, counted continuously, never past `TrapBlastGrowsToCm` and never below the
+	 * skill's own (`GrownBlastRadiusCm`). THE CIRCLE IT STRIKES, NOT THE ONE THAT SETS IT OFF: how near an enemy must come
+	 * is unchanged. Area of effect widens the grown circle, as it widens the skill's own. A trap that is armed again waits
+	 * again from nought. A TRAP LOADED FROM A SAVE counts from the load: a save keeps whether it was armed and not since
+	 * when. No gameplay attribute and no base.
+	 */
+	static const TCHAR* TrapBlastGrowsMetresPerSecondStat;
+
+	/** "Up to 5 meters", in centimetres, before area of effect. */
+	static constexpr float TrapBlastGrowsToCm = 500.0f;
+
+	/** What `TrapBlastGrowsMetresPerSecondStat` comes to for `Player`'s skill of `SkillTags`, in centimetres a second. */
+	static float TrapBlastGrowsCmPerSecondFor(const AActor* Player, const FGameplayTagContainer& SkillTags);
+
+	/** Seconds this skill trap has stood armed since it was last armed; nought while it is arming, and for no skill trap. */
+	float SecondsWaitedArmed() const;
+
+	/** `RadiusCm`, the radius of the skill of `SkillTags` this trap casts, grown by the seconds it has waited armed. */
+	float GrownBlastRadiusCm(float RadiusCm, const FGameplayTagContainer& SkillTags) const;
 
 	/**
 	 * THE SABOTEUR'S TRAP TIMING, ruled by the coordinating session on 2026-11-25 (the C1 plan): three figures of the
@@ -2541,8 +2563,11 @@ public:
 	 * THE ONE PLACE A SHOT'S EXTRA BOLTS ARE COUNTED. Ballista's fan (WAR-SPR-S-1), 2026-12-10: `MachineExtraBoltsStat`
 	 * bolts, each at `1 - MachineExtraBoltLessPercentStat / 100`, both asked of the summoner with this machine's type
 	 * tags and its placing skill's row tags (`TypeAndPlacingSkillTags`). Empty for a machine with no bolt speed, which
-	 * has no bolt to fan. Issue #3267 (the owner, 2026-12-10: `projectile_count` adds a ballista's and a Bolt Turret's
-	 * bolts) adds its source HERE, and nothing in the firing changes.
+	 * has no bolt to fan.
+	 *
+	 * AND ONE MORE, AT THE WHOLE BLOW, FOR EACH OF THE SUMMONER'S `projectile_count`, for a machine placed by a skill tagged
+	 * `Type.Projectile`: Ballista's and Bolt Turret's (issue #3267; the owner, 2026-12-10, "Add machine bolts"). Not Iron
+	 * Fortress's ballistas, whose skill carries no such tag, nor a creature that shoots.
 	 */
 	TArray<FCataclysmMachineExtraBolt> ExtraBoltsOfAShot() const;
 
@@ -2554,7 +2579,7 @@ public:
 	 * struck by two bolts of one shot. Bolted Together's
 	 * attacks fire once, now, at `Target`. Returns the bolts fired, nought when none could be.
 	 *
-	 * PUBLIC so a test can hand it a list of its own, as #3267's second source will.
+	 * PUBLIC so a test can hand it a list of its own.
 	 */
 	int32 FireShotOfBolts(AActor* Target, const TArray<FCataclysmMachineExtraBolt>& Extra);
 

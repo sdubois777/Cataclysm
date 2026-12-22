@@ -399,7 +399,13 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # The code-built rows of War's and Death's fifth delivery batches written on 2026-12-20
               # (`tools/apply_code_built_rows_batch11_2026_12_20.py`): Whirlwind of Steel is left where it is cast,
               # and Gravetouch's burst opens its wound. The game reads each as above nought; each row states 1.
-              "strike_spin_left_where_cast", "burst_opens_the_wound"}
+              "strike_spin_left_where_cast", "burst_opens_the_wound",
+              # Vesselstep's ground goes with the creature traded with (`tools/apply_code_built_rows_batch12_2026_12_21.py`).
+              # The game reads it as above nought; the row states 1.
+              "swap_ground_follows_partner",
+              # Armor Piercing Bolt leaves the player's gadget (`tools/apply_code_built_rows_batch13_2026_12_21.py`). The
+              # game reads it as above nought; the row states 1.
+              "projectile_fired_from_a_gadget"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -733,6 +739,9 @@ BASE_PLUS_SINGLE_VALUES = {
     # sentence's total is that 1 and the row's 2 or 3. Batch 10 of the code-built rows, 2026-12-19.
     "Positive_Your_Cavalry_Charge_impales_up_to_3_enemies_and": (1.0, "shape_max_targets"),
     "Positive_Your_Death_Warrant_is_signed_on_every_enemy_with": (1.0, "shape_max_targets"),
+    # "Exhume raises 2 Bone Reapers": Exhume raises one, and `shape_count` 1 is the one ADDED to its `Count`, so the
+    # sentence's 2 is that 1 and the row's 1. 2026-12-21.
+    "Positive_Exhume_raises_2_Bone_Reapers_for_the_Fervour_of": (1.0, "shape_count"),
 }
 
 #: How many rows are written, and over how many enchantments. Pinned so that
@@ -1389,8 +1398,17 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 995 OVER 797 SINCE THE CODE-BUILT ROWS OF WAR'S AND DEATH'S FIFTH
 #: DELIVERY BATCHES (`tools/apply_code_built_rows_batch11_2026_12_20.py`,
 #: 2026-12-20): seven enchantments, one effect row each.
-AUTHORED_ROWS = 995
-AUTHORED_ENCHANTMENTS = 797
+#: AND 1016 OVER 811 SINCE THE ROWS FOR SKILLS NO ITEM COULD ENCHANT
+#: (`tools/apply_code_built_rows_batch12_2026_12_21.py`, 2026-12-21): fourteen
+#: enchantments, one effect row each but Shield Charge's two and Exhume's three, and a tag row for each of four
+#: enchantments that make a skill strike an area (issue #3265).
+#: AND 1020 OVER THE SAME 811 SINCE THE TWO FERVOUR DECAY ENCHANTMENTS REACH EVERY CLASS'S DECAY
+#: (`tools/apply_fervour_decay_rows_2026_12_21.py`, 2026-12-21): two more rows each.
+#: AND 1028 OVER 818 SINCE A SECOND ENCHANTMENT FOR SEVEN SKILLS THAT HAD ONE
+#: (`tools/apply_code_built_rows_batch13_2026_12_21.py`, 2026-12-21): seven enchantments, one effect row each but
+#: Flashpoint's two.
+AUTHORED_ROWS = 1028
+AUTHORED_ENCHANTMENTS = 818
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1408,7 +1426,9 @@ AUTHORED_ENCHANTMENTS = 797
 #: from 32, issue #1833: a removal under a rolled health_above.
 #: AND 34 SINCE "Kills no longer generate any experience",
 #: from 33, issue #1833: experience_gain removed.
-REMOVED_ROWS = 34
+#: AND 36 SINCE "Your Fervour does not decay out of combat" removes all three
+#: kinds of Fervour decay (2026-12-21), from 34: it removed the Ravager's alone.
+REMOVED_ROWS = 36
 
 #: The named sets whose rows are written, by the identifier their Weight column
 #: carries: Archon's Aegis (5), Mana Weaver (8), Brute's Heart (9), Demon King's
@@ -1525,7 +1545,11 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: (`tools/apply_code_built_rows_batch10_2026_12_19.py`): Pall of Ending's
 #: "30%-50% wider" and Effigy's "40%-60% weapon damage"; the other 31 of the
 #: 33 state single figures or none.
-STATED_RANGES = 442
+#: 446 SINCE A SECOND ENCHANTMENT FOR SEVEN SKILLS THAT HAD ONE, 2026-12-21
+#: (`tools/apply_code_built_rows_batch13_2026_12_21.py`): Flashpoint's "2-3
+#: more times", Impale's "150%-250%", Tether's "3-4 enemies" and Quietus's
+#: "30%-50%"; the other three state single figures.
+STATED_RANGES = 446
 
 
 def read(path: pathlib.Path) -> list[dict]:
@@ -1917,6 +1941,11 @@ RULED_NUMBERS: set[tuple[str, str, float]] = {
     # THE DATA-ONLY DRAWBACKS, 2026-12-18: "You never deal critical strikes" is -100 on the critical strike ceiling of
     # 100 (`CritChanceCap`), which leaves a ceiling of 0. The sentence states the result, not the figure.
     ("Negative_You_never_deal_critical_strikes", "max_crit_chance", -100.0),
+    # TWO OF THE ROWS FOR SKILLS NO ITEM COULD ENCHANT, 2026-12-21. Shield Charge "runs 14 meters": its own charge is 10
+    # metres, and 40% increased carries the one to the other, as Infernal Plunge's 20 does. Exhume's two Reapers "for the
+    # Fervour of one": one more Reaper shares what one would reserve, so the two together reserve exactly that.
+    ("Positive_Your_Shield_Charge_turns_to_follow_your_aim_as_i", "skill_range", 40.0),
+    ("Positive_Exhume_raises_2_Bone_Reapers_for_the_Fervour_of", "summon_reserve_shared_with", 1.0),
 }
 
 

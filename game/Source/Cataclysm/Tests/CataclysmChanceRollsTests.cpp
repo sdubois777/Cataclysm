@@ -2,6 +2,8 @@
 
 #include "Misc/AutomationTest.h"
 
+#if WITH_AUTOMATION_TESTS
+
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
@@ -640,3 +642,5 @@ bool FCataclysmChanceRollsANamedCrippleFollowsOnlyACriticalBlowOfTheSameUseTest:
 	TestFalse(TEXT("and its next use, not critical, on the same target does not"), Held.bAfterTheNonCritical);
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

@@ -599,15 +599,17 @@ def test_using_every_skill_on_cooldown_outruns_income():
 
 #: How many auras fit with no gear and no attribute points, keeping one Ultimate
 #: and one Special's worth of mana unreserved, at AURA SKILL levels 1, 10 and 20.
-#: The same at every character level, since 2026-12-21 (issue #3021), because an
-#: aura reserves a percentage. The Default line is every class without its own
+#: Since 2026-12-21 (issue #3021) an aura reserves a percentage, so the
+#: character's level does not move them, but for one line at level 1. The Default line is every class without its own
 #: mana line (the Masochist among them). Worked by hand from the class lines: the
 #: room is 190 mana at level 100, which is 29.5% of the default line's 644, 43.6%
-#: of the Ravager's 436, 19.8% of the Necromancer's 961 and 14.9% of the
+#: of the Ravager's 436, 25.2% of the Singularity's and the Saboteur's 753, 19.8% of the Necromancer's 961 and 14.9% of the
 #: Ritualist's 1,278; what is left is shared out at 25%, 18.0% and 12.5% an aura.
 AURAS_THAT_FIT = {
     "Default line": (2, 3, 5),
     "Ravager": (2, 3, 4),
+    "Saboteur": (2, 4, 5),
+    "Singularity": (2, 4, 5),
     "Necromancer": (3, 4, 6),
     "Ritualist": (3, 4, 6),
 }
@@ -635,9 +637,12 @@ def test_how_many_auras_fit_as_the_aura_skill_grows(name):
 
 @pytest.mark.parametrize("name", sorted(AURAS_THAT_FIT))
 def test_the_character_level_does_not_change_how_many_auras_fit(name):
-    got = {ch.Character(class_line(name), level=level).auras_that_fit()
-           for level in AURA_LEVELS}
-    assert got == {AURAS_THAT_FIT[name][0]}
+    got = tuple(ch.Character(class_line(name), level=level).auras_that_fit()
+                for level in AURA_LEVELS)
+    # THE ONE EXCEPTION, 3 at level 1: the room kept there, the Ultimate's and the
+    # Special's costs at level 1, is a little under a quarter of their 60 mana.
+    first = 3 if name in ("Saboteur", "Singularity") else AURAS_THAT_FIT[name][0]
+    assert got == (first,) + (AURAS_THAT_FIT[name][0],) * 3
 
 
 def test_the_masochist_is_on_the_default_line():
