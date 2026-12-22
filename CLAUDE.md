@@ -111,10 +111,12 @@ python tools/unreal_build.py tests --prefix Cataclysm.Brute   # one group only
 python tools/unreal_build.py tests --processes 1   # the whole suite in one editor
 ```
 
-**The whole suite runs in 4 editors at once; a narrower `--prefix`, and every guard proof, runs in one.** On 2026-12-21
-it took 357 s and 385 s in four, with the processor 52% and 60% busy, and about 23 minutes in one. Fewer editors start
-when less than 30,800 MB of memory is free, and the run says so. `--processes N` sets the count for any prefix; more
-than 4 has not been measured. A whole run that passed, on commit `4851beb2e`, ended:
+**The whole suite runs in 4 editors at once; a narrower `--prefix` runs in one.** `prove_cpp_guard` is unchanged: its
+tests run in one editor too. On 2026-12-21 the 8,108 tests took 357 s and 385 s in four editors, with the processor 52%
+and 60% busy, and about 23 minutes in one; other sessions were working during all three. Fewer editors start when less
+than 30,800 MB of memory is free, and the run says so. `--processes 1` runs the whole suite in one editor, and
+`--processes N` sets the count for any prefix; more than 4 has not been measured. A whole run that passed, on commit
+`4851beb2e`, ended:
 
 ```
 Process 1 of 4: 1881 tests performed, 1881 succeeded, 0 failed. 356 s, at most 4,973 MB.
