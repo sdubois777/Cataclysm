@@ -354,20 +354,17 @@ CATACLYSM_TEST(FCataclysmEveryClassStatDrivesAnAttribute,
 		 TEXT("the Masochist's The Reckoning node, as a flat modifier")},
 
 		// Issue #1006. Whether healing stops removing Fervour. Zero for every
-		// class, and two Masochist keystones set it: Sanguine Ledger for
-		// regeneration healing and Wounds That Feed for leech. The row's
-		// required tags are what tell the two apart, so the attribute itself
-		// stays at zero even for a character holding one of them --
+		// class, and the Masochist's The Edge sets it. Its row carries a health
+		// condition, so the attribute itself stays at zero even for its holder:
 		// `UCataclysmFervour::LossIsSuppressed` asks for the stat with the
 		// healing's tags rather than reading it.
 		{TEXT("fervour_loss_suppressed"),
-		 TEXT("the Masochist's Sanguine Ledger and Wounds That Feed nodes, as "
-			  "flat modifiers")},
+		 TEXT("the Masochist's The Edge node, as a flat modifier")},
 
 		// Issue #1008. How much Fervour arrives every second from nothing
-		// having happened. Zero for every class, and the Masochist's Low Life
-		// keystone is its only source. The attribute stays at zero even for a
-		// character holding it, because its bonus carries a health condition;
+		// having happened. Zero for every class, and the Masochist's Bloodletting
+		// is one source. The attribute stays at zero even for a character
+		// holding it, because its bonus carries a health condition;
 		// `GainPerSecondStep` asks for the stat rather than reading it.
 		// Issue #1515. The Ravager's own generator and its decay. Zero for
 		// every class, and the Ravager tree's starting node is the only source
@@ -422,7 +419,7 @@ CATACLYSM_TEST(FCataclysmEveryClassStatDrivesAnAttribute,
 			  "as flat distances that sum to the eight that keystone names")},
 
 		{TEXT("fervour_per_second"),
-		 TEXT("the Masochist's Low Life node, as a flat modifier")},
+		 TEXT("the Masochist's Bloodletting node, as a flat modifier")},
 
 		// Issue #1518. Both halves of the Ritualist's generator. Zero for every
 		// class, and that tree's starting node is the only source of either:

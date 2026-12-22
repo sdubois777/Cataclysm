@@ -31,6 +31,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_berserker_tree_edit_2026_12_21 as berserker_tree_edit  # noqa: E402
 import apply_bulwark_tree_edit_2026_12_21 as bulwark_tree_edit  # noqa: E402
+import apply_masochist_tree_edit_2026_12_21 as masochist_tree_edit  # noqa: E402
 import apply_necromancer_tree_edit_2026_12_21 as necromancer_tree_edit  # noqa: E402
 import apply_ravager_tree_edit_2026_12_21 as ravager_tree_edit  # noqa: E402
 import reapply_every_point_pays_workbook as batch  # noqa: E402
@@ -49,8 +50,11 @@ def docs() -> pathlib.Path:
     shutil.copyfile(DOCS / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in DOCS.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
-    # THE OWNER'S NECROMANCER TREE EDIT OF 2026-12-21 FIRST, the latest of all: it rewrote rows and sentences the Death
-    # trees' scripts wrote, and declared a tag.
+    # THE OWNER'S MASOCHIST TREE EDIT OF 2026-12-21 FIRST, the latest of all: it rewrote rows and sentences the Demonic
+    # tree rework and the "every point pays" batch wrote, and one sentence of the Ritualist's.
+    masochist_tree_edit.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
+    # THE OWNER'S NECROMANCER TREE EDIT OF THE SAME DAY NEXT: it rewrote rows and sentences the Death trees' scripts
+    # wrote, and declared a tag.
     necromancer_tree_edit.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     # THE SINGULARITY'S TREE OF THE SAME DAY NEXT: it rewrote the rows of four nodes of other classes, so that each reaches
     # every class's Fervour decay.

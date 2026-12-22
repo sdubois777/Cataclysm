@@ -91,6 +91,9 @@ IMMUNITY = (
     # "cannot be". This is the extension the docstring above says to expect.
     r"cannot be [\w,\s]{0,40}?stunned",
     r"can no longer be [\w,\s]{0,40}?stunned",
+    # AND A SENTENCE THAT NAMES THE STUN AS WHAT IT LEAVES OUT, since the owner's Masochist tree edit of 2026-12-21: the
+    # nodes that copy debuffs say "except a stun or Madness", and Ceaseless Penance ends a stun as before.
+    r"\bexcept a stun\b",
 )
 
 #: A stated duration: "for 1.5 seconds", "for 0.5-1 second", "for 1 second".

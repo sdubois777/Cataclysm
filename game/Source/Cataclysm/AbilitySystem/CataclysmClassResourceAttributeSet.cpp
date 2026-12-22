@@ -44,8 +44,8 @@ UCataclysmClassResourceAttributeSet::UCataclysmClassResourceAttributeSet()
 	InitHealthDebtClearedOnlyByAKill(0.0f);
 
 	// AND ZERO FOR BOTH FERVOUR RULES. Issues #1006 and #1008. A character
-	// with no point in Sanguine Ledger or Wounds That Feed has healing that
-	// removes Fervour as usual, and one without Low Life gains none on a timer.
+	// without The Edge has healing that removes Fervour as usual, and one with no
+	// node like Bloodletting gains none on a timer.
 	InitFervourLossSuppressed(0.0f);
 	InitFervourPerSecond(0.0f);
 	InitFervourPerEnemyInReach(0.0f);

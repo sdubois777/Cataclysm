@@ -10609,48 +10609,6 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * `fervour_floor_against_healing`, read by `UCataclysmFervour::FloorAgainstHealing`
-	 * when healing removes Fervour. Sanguine Ledger: "Healing never takes your
-	 * Fervour below 50." A pool holding 80, a removal rate of 1 per 1% healed,
-	 * and a heal of 40% of the fighter's 10,000: 40 removed with no floor, 30
-	 * with one, which stops the pool at 50.
-	 */
-	void ProbeFervourFloorAgainstHealing(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
-		GiveAFervourPool(Healed);
-		const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-		Healed.AbilitySystem->SetNumericAttributeBase(
-			UCataclysmClassResourceAttributeSet::GetFervourLostToHealingAttribute(), 1.0f);
-		Healed.AbilitySystem->SetNumericAttributeBase(Pool, 80.0f);
-
-		Test.TestEqual(TEXT("fervour_floor_against_healing with nothing recorded: healing 40% removes 40 of 80"),
-					   UCataclysmFervour::RemoveForHealing(Healed.AbilitySystem, 4000.0f, FGameplayTagContainer()),
-					   -40.0f, 0.01f);
-
-		Healed.AbilitySystem->SetNumericAttributeBase(Pool, 80.0f);
-		FCataclysmStatModifier Floor;
-		Floor.Bucket = ECataclysmStatBucket::Flat;
-		Floor.Source = ECataclysmModifierSource::PassiveKeystone;
-		Floor.Value = 50.0f;
-		TMap<FName, FCataclysmStatInputs> Inputs;
-		Inputs.FindOrAdd(FName(UCataclysmFervour::FloorAgainstHealingStat)).Modifiers = {Floor};
-		Healed.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
-		Test.TestEqual(TEXT("fervour_floor_against_healing is read, so the same heal stops the pool at 50: 30 removed"),
-					   UCataclysmFervour::RemoveForHealing(Healed.AbilitySystem, 4000.0f, FGameplayTagContainer()),
-					   -30.0f, 0.01f);
-		Test.TestEqual(TEXT("and a second heal, at the floor, removes nothing"),
-					   UCataclysmFervour::RemoveForHealing(Healed.AbilitySystem, 4000.0f, FGameplayTagContainer()),
-					   0.0f, 0.01f);
-	}
-
-	/**
 	 * `debuffs_carried_count_twice`, read by `UCataclysmDebuffs::CountsTwiceOn`
 	 * for the pipeline's count of debuffs carried. Vessel of Plagues: "each
 	 * debuff on you counts twice for everything that counts the debuffs on
@@ -24398,7 +24356,6 @@ namespace CataclysmStatExemptionTest
 			{TEXT("aura_shares_immunities_with_allies"), &ProbeAuraSharesImmunities},
 			{TEXT("potions_forbidden"), &ProbePotionsForbidden},
 			// THE MASOCHIST TREE REWORK OF 2026-11-24.
-			{TEXT("fervour_floor_against_healing"), &ProbeFervourFloorAgainstHealing},
 			{TEXT("debuffs_carried_count_twice"), &ProbeDebuffsCountTwice},
 			{TEXT("burn_self_on_burning_an_enemy"), &ProbeBurnSelfOnBurningAnEnemy},
 			{TEXT("nova_damage_of_weapon_damage"), &ProbeNovaDamageOfWeaponDamage},

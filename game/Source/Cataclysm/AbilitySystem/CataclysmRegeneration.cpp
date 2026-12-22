@@ -668,9 +668,8 @@ void UCataclysmRegeneration::ApplyStep(AActor* Character, float SecondsInStep,
 	// A bonus carrying a condition or a scale is never folded into a gameplay
 	// attribute -- it would be stale the moment the character's state moved --
 	// so reading the attribute answered the base rate for ever and nothing
-	// reported it. The Masochist's Stigmatic capstone option, "each debuff on
-	// you grants 4% increased health regeneration", is the first node to need
-	// this and would have done nothing without it.
+	// reported it. The rows that raise health regeneration for each debuff the
+	// character carries would do nothing without it.
 	//
 	// THE ATTRIBUTE IS THE FALLBACK, NOT ZERO, and that difference matters.
 	// `UCataclysmFervour::GainPerSecondStep` passes zero because nothing else

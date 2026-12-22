@@ -32,20 +32,17 @@
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
-#include "Data/CataclysmDataRows.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "AbilitySystemComponent.h"
-#include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayTagContainer.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
-#include "UObject/StrongObjectPtr.h"
 
 /**
  * The owner's Masochist tree edit of 2026-12-21: what each changed node does, on a possessed level 100 Masochist who took
@@ -98,91 +95,6 @@ namespace CataclysmMasochistTreeEditTest
 	};
 
 	/**
-	 * THE EDIT'S OWN ROWS, until the design workbook holds them: a copy of the generated table without the rows the edit
-	 * replaces and with the rows it adds, set for as long as this is in scope. It goes with the workbook's save.
-	 */
-	struct FMasochistEditRows
-	{
-		FMasochistEditRows()
-		{
-			const UDataTable* Loaded = UCataclysmPassiveTree::LoadEffectTable();
-			Table.Reset(Loaded ? DuplicateObject<UDataTable>(Loaded, GetTransientPackage()) : nullptr);
-			UDataTable* Added = NewObject<UDataTable>();
-			Added->RowStruct = FCataclysmPassiveEffectRow::StaticStruct();
-			const TArray<FString> Problems = Added->CreateTableFromCSVString(TEXT(
-				"Name,Node,Stat,ValueKind,ValuePerPoint,RequiredTags,Condition,ConditionValue,Scale,ScaleStep,Option,ReachMetres,MinPoints,ScaleMaxSteps\r\n"
-				// 8, Deficit.
-				"MasochistEdit#1,Masochist_capstone_100,deferred_health_cost_share,flat,50,,,0,,0,1,-1,0,0\r\n"
-				"MasochistEdit#2,Masochist_capstone_100,health_owed_counts_as_missing,flat,1,,,0,,0,1,-1,0,0\r\n"
-				// 10, Doctrine Made Flesh.
-				"MasochistEdit#3,Masochist_capstone_100,debuffs_copied_seconds,flat,2,,,0,,0,3,-1,0,0\r\n"
-				// 1, 4 and 16, Communion of Pain, Doctrine of Pain and Wounds That Feed.
-				"MasochistEdit#4,Masochist_keystone_spine_001,overflow_nova_damage_per_fervour,flat,5,,,0,,0,0,-1,0,0\r\n"
-				"MasochistEdit#5,Masochist_keystone_fl_kB,aura_damage_per_shared_debuff,flat,15,,,0,,0,0,-1,0,0\r\n"
-				"MasochistEdit#6,Masochist_keystone_fc_kB,leech_restored_harms_enemies_near,flat,1,,,0,,0,0,-1,0,0\r\n"
-				// 5 and 6, Exsanguinate and Blood Tithe.
-				"MasochistEdit#7,Masochist_keystone_bt_kB,health_cost_strike_damage_per_percent,flat,15,,,0,,0,0,-1,0,0\r\n"
-				"MasochistEdit#8,Masochist_keystone_bt_kC,health_cost_takes_off_cooldowns_seconds,flat,1,,,0,,0,0,-1,0,0\r\n"
-				// 3, Flesh Craver, and 7, Stigmatic.
-				"MasochistEdit#9,Masochist_keystone_fc_kC,melee_hits_return_damage_taken_percent,flat,25,,,0,,0,0,-1,0,0\r\n"
-				"MasochistEdit#10,Masochist_capstone_25,debuff_spent_on_a_big_hit,flat,1,,,0,,0,3,-1,0,0\r\n"
-				// 9, Glutton; 12, what Deferred Payment says of a debt still owed; and 18, Low Life.
-				"MasochistEdit#11,Masochist_capstone_100,healing_overflow_barrier_cap_percent,flat,1,,,0,class_resource_held,5,2,-1,0,0\r\n"
-				"MasochistEdit#12,Masochist_basic_bt_a0,damage_reduction,flat,0.1,,,0,health_owed,5,0,-1,0,0\r\n"
-				"MasochistEdit#13,Masochist_keystone_ll_kC,fervour_held_counts_twice_up_to,flat,100,,health_at_or_below,35,,0,0,-1,0,0\r\n"
-				// 17, Flagellant.
-				"MasochistEdit#14,Masochist_keystone_fl_kC,damage_over_time_dealt_at_once_when_it_would_kill,flat,1,,,0,,0,0,-1,0,0\r\n"
-				// 15, Sanguine Ledger.
-				"MasochistEdit#15,Masochist_keystone_spine_002,ultimate_fervour_shortfall_paid_from_health,flat,1,,,0,,0,0,-1,0,0\r\n"
-				// 2, Reciprocity.
-				"MasochistEdit#16,Masochist_keystone_spine_003,retaliation_strikes_as_your_own_hits,flat,1,,,0,,0,0,-1,0,0\r\n"));
-			if (!Table.IsValid() || Problems.Num() > 0)
-			{
-				Table.Reset();
-				return;
-			}
-			// The rows the edit takes out, by node and option.
-			const TArray<TPair<FString, int32>> Replaced = {
-				{TEXT("Masochist_capstone_100"), 1},
-				{TEXT("Masochist_capstone_100"), 3},
-				{TEXT("Masochist_keystone_spine_001"), 0},
-				{TEXT("Masochist_keystone_fl_kB"), 0},
-				{TEXT("Masochist_keystone_fl_kC"), 0},
-				{TEXT("Masochist_keystone_fc_kB"), 0},
-				{TEXT("Masochist_keystone_bt_kB"), 0},
-				{TEXT("Masochist_keystone_bt_kC"), 0},
-				{TEXT("Masochist_keystone_fc_kC"), 0},
-				{TEXT("Masochist_capstone_25"), 3},
-				{TEXT("Masochist_capstone_100"), 2},
-				{TEXT("Masochist_keystone_ll_kC"), 0},
-				{TEXT("Masochist_keystone_spine_002"), 0},
-				{TEXT("Masochist_keystone_spine_003"), 0},
-			};
-			TArray<FName> Gone;
-			Table->ForeachRow<FCataclysmPassiveEffectRow>(TEXT("MasochistEditRows"),
-				[&Replaced, &Gone](const FName& Key, const FCataclysmPassiveEffectRow& Row)
-				{
-					if (Replaced.Contains(TPair<FString, int32>(Row.Node, Row.Option)))
-					{
-						Gone.Add(Key);
-					}
-				});
-			for (const FName& Key : Gone)
-			{
-				Table->RemoveRow(Key);
-			}
-			Added->ForeachRow<FCataclysmPassiveEffectRow>(TEXT("MasochistEditRows"),
-				[this](const FName& Key, const FCataclysmPassiveEffectRow& Row) { Table->AddRow(Key, Row); });
-			UCataclysmPassiveTree::SetEffectTableForTests(Table.Get());
-		}
-		~FMasochistEditRows() { UCataclysmPassiveTree::SetEffectTableForTests(nullptr); }
-		FMasochistEditRows(const FMasochistEditRows&) = delete;
-		FMasochistEditRows& operator=(const FMasochistEditRows&) = delete;
-
-		TStrongObjectPtr<UDataTable> Table;
-	};
-
-	/**
 	 * A possessed level 100 Masochist at the origin, holding the greataxe its creation choice gives it, whose 5% critical
 	 * strike chance the pinned roll of nought always beats.
 	 */
@@ -204,7 +116,7 @@ namespace CataclysmMasochistTreeEditTest
 			System = State->GetCataclysmAbilitySystemComponent();
 			Equipment = Character->GetEquipment();
 		}
-		bool IsUsable() const { return State && Character && System && Equipment && Rows.Table.IsValid(); }
+		bool IsUsable() const { return State && Character && System && Equipment; }
 
 		/**
 		 * Hold exactly these nodes, then stand at full health with no Fervour, no defence of its own against a blow, no
@@ -343,7 +255,6 @@ namespace CataclysmMasochistTreeEditTest
 			return Resolved.DealtToHealth;
 		}
 
-		FMasochistEditRows Rows;
 		ACataclysmPlayerState* State = nullptr;
 		ACataclysmPlayerCharacter* Character = nullptr;
 		UCataclysmAbilitySystemComponent* System = nullptr;

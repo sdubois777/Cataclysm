@@ -296,11 +296,9 @@ public:
 	 * Whether healing stops removing Fervour. Issue #1006. Zero for no, above
 	 * zero for yes.
 	 *
-	 * TWO MASOCHIST KEYSTONES SET IT AND THEY SET IT FOR DIFFERENT HEALING.
-	 * Sanguine Ledger reads "Health regeneration no longer removes Fervour" and
-	 * Wounds That Feed reads "Healing from Life Leech does not remove Fervour".
-	 * They are one stat because they are one rule; what tells them apart is the
-	 * `Required Tags` on the row, matched against the tags the healing carries.
+	 * THE MASOCHIST'S THE EDGE SETS IT, while its holder is low on health and for
+	 * every kind of healing. A row could name one kind: `Required Tags` are
+	 * matched against the tags the healing carries.
 	 *
 	 * WHICH IS WHY IT IS ASKED FOR THROUGH THE STAT PIPELINE and never read off
 	 * this attribute. `UCataclysmFervour::Move` asks for it with the healing's

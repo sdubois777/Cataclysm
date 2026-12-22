@@ -30,8 +30,6 @@ const TCHAR* UCataclysmFervour::LostToHealingStat =
 	TEXT("fervour_lost_to_healing");
 const TCHAR* UCataclysmFervour::LossSuppressedStat =
 	TEXT("fervour_loss_suppressed");
-const TCHAR* UCataclysmFervour::FloorAgainstHealingStat =
-	TEXT("fervour_floor_against_healing");
 const TCHAR* UCataclysmFervour::PerSecondStat = TEXT("fervour_per_second");
 const TCHAR* UCataclysmFervour::PerCastStat = TEXT("fervour_per_cast");
 const TCHAR* UCataclysmFervour::OnDroppingLowStat =
@@ -420,41 +418,15 @@ bool UCataclysmFervour::LossIsSuppressed(
 		return false;
 	}
 
-	// ASKED WITH THE HEALING'S TAGS, WHICH IS THE WHOLE MECHANISM. Issue #1006.
-	// Sanguine Ledger's row requires `Keyword.Regeneration` and Wounds That
-	// Feed's requires `Keyword.Leech`, so the same stat answers differently for
-	// the two kinds of healing on the same character.
+	// ASKED WITH THE HEALING'S TAGS, so a row may name one kind of healing. Issue
+	// #1006. The one row that sets it, The Edge's, names none and carries a
+	// condition on health instead.
 	//
-	// A FALLBACK OF ZERO RATHER THAN THE ATTRIBUTE'S OWN VALUE. The attribute
-	// holds what the flag is worth with NO healing in hand, and every row that
-	// sets it requires a tag, so the attribute is zero for everybody. Passing it
-	// would be passing zero the long way round, and passing anything else would
-	// suppress the loss for healing that matched no row.
+	// A FALLBACK OF ZERO RATHER THAN THE ATTRIBUTE'S OWN VALUE. A conditioned row
+	// never reaches the attribute, so the attribute is zero for everybody, and
+	// passing it would be passing zero the long way round.
 	return Cataclysm->StatForSkill(FName(LossSuppressedStat), Healing, 0.0f)
 		> 0.0f;
-}
-
-float UCataclysmFervour::FloorAgainstHealing(
-	const UAbilitySystemComponent* AbilitySystem,
-	const FGameplayTagContainer& Healing)
-{
-	const UCataclysmAbilitySystemComponent* Cataclysm =
-		Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
-	if (!Cataclysm
-		|| !Cataclysm->GetSet<UCataclysmClassResourceAttributeSet>())
-	{
-		// NO CLASS RESOURCE SET MEANS NO FERVOUR TO KEEP, for the reason
-		// `LossIsSuppressed` above gives.
-		return 0.0f;
-	}
-
-	// A FALLBACK OF ZERO, for the reason `LossIsSuppressed` gives: the stat has
-	// no gameplay attribute, so nothing recorded for it means no floor.
-	//
-	// FLOORED AT ZERO ITSELF, because a negative floor would be a floor below
-	// an empty pool, which is no floor; nothing states one.
-	return FMath::Max(
-		0.0f, Cataclysm->StatForSkill(FName(FloorAgainstHealingStat), Healing, 0.0f));
 }
 
 float UCataclysmFervour::Move(UAbilitySystemComponent* AbilitySystem,
@@ -475,11 +447,9 @@ float UCataclysmFervour::Move(UAbilitySystemComponent* AbilitySystem,
 		return 0.0f;
 	}
 
-	// SOME HEALING DOES NOT REMOVE FERVOUR AT ALL. Issue #1006. Two Masochist
-	// keystones say so: Sanguine Ledger for health regeneration and Wounds That
-	// Feed for life leech. They set one flag, and the `Required Tags` on the row
-	// decide which healing it covers -- which is why the question is asked with
-	// this healing's own tags in hand rather than read off the attribute.
+	// SOME HEALING DOES NOT REMOVE FERVOUR AT ALL. Issue #1006. The Masochist's
+	// The Edge says so while its holder is low on health. Asked with this
+	// healing's own tags in hand rather than read off the attribute.
 	//
 	// ONLY THE REMOVING DIRECTION. A negative sign is Fervour leaving the pool,
 	// which is healing; a positive one is damage taken or a cost paid, and no
@@ -534,18 +504,7 @@ float UCataclysmFervour::Move(UAbilitySystemComponent* AbilitySystem,
 	const float Moved = UCataclysmAbilitySystemComponent::ClassResourceGainScaled(
 		AbilitySystem, Sign * Amount);
 
-	// AND HEALING STOPS AT A FLOOR A ROW STATES. Sanguine Ledger, reworked by
-	// the project owner's approval of 2026-11-24: "Healing never takes your
-	// Fervour below 50." Only the removing direction, for the reason the
-	// suppression above gives. A pool already at or below the floor keeps what
-	// it has -- the lowest healing may leave is the smaller of the floor and
-	// what was there -- and one above it loses no further than the floor. A
-	// character with no floor answers 0, which is the clamp this always had.
-	const float Lowest = Sign < 0.0f
-		? FMath::Min(Before, FloorAgainstHealing(AbilitySystem, Context))
-		: 0.0f;
-	const float Wanted = FMath::Clamp(Before + Moved, FMath::Max(0.0f, Lowest),
-									  Resource->MaximumClassResourceAsked());
+	const float Wanted = FMath::Clamp(Before + Moved, 0.0f, Resource->MaximumClassResourceAsked());
 	// A GAIN: the whole GAIN TO `RaisePool`, NOT ONLY WHAT FITS, since window death3-w1's second pass (2026-11-25, as ruled):
 	// `RaisePool` holds the pool to the full bar after reserves, and what did not fit is Overflow's. Before the
 	// full-bar return below, so a hit taken at a full bar still reaches it.

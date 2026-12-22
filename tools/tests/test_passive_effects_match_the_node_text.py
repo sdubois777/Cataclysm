@@ -923,7 +923,9 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: 1249 SINCE THE OWNER'S NECROMANCER TREE EDIT (2026-12-21, `tools/reapply_necromancer_tree_edit_workbook.py`): Many Made
 #: One and Festering gain two each, the starting node Fervour and Gathering Dark one each, and Strength in Numbers goes
 #: from three to one; every other node rewritten keeps its count.
-AUTHORED_ROWS = 1249
+#: 1240 SINCE THE OWNER'S MASOCHIST TREE EDIT (2026-12-21, `tools/reapply_masochist_tree_edit_workbook.py`): sixteen new
+#: rows for twenty-five on fifteen nodes and options. The old ones said "damage" on seven of them, which is two rows each.
+AUTHORED_ROWS = 1240
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -2954,7 +2956,7 @@ SCALE_WORDS = {
     # metres between you and the enemy"), and Relentless the character's own
     # increased movement speed, a scale the rework added ("for every 2% increased
     # Movement Speed you have").
-    "target_debuffs": (("for each debuff", "they carry"), None, None),
+    "target_debuffs": (("for each debuff", ("they carry", "it carries")), None, None),
     "metres_to_target": (("for every", "metres between you and"), "{value:g} metres",
                          None),
     "increased_movement_speed": (("for every", "increased movement speed"),
@@ -3530,9 +3532,12 @@ VALUE_FORMS = {
     # checked one at a time against their node's text on 2026-09-12. Every other
     # unclassified stat is a real percentage and was already correct; these three
     # were the only rows matching a number that belongs to something else.
-    "fervour_from_damage": "{value:g} per 1% of maximum health lost",
-    "fervour_from_cost": "{value:g} per 1% of maximum health spent",
-    "fervour_lost_to_healing": "{value:g} per 1% of maximum health restored",
+    #
+    # THE OWNER'S EDIT OF 2026-12-21 STATES THE TWO GAINS WITH ONE NUMBER: "1 for each 1% of maximum health lost to damage
+    # or spent on a skill's cost". So the cost's form is the whole clause, and the damage's ends where the cost begins.
+    "fervour_from_damage": "{value:g} for each 1% of maximum health lost to damage",
+    "fervour_from_cost": "{value:g} for each 1% of maximum health lost to damage or spent on a skill's cost",
+    "fervour_lost_to_healing": "removes {value:g} Fervour for each 1% of maximum health restored",
 
     # AND ALL THREE OF THE RAVAGER'S, WHOSE NODE HAS THE SAME SHAPE AS THE
     # RITUALIST'S ABOVE. Issue #1515. It names the resource once at the front
@@ -3711,8 +3716,17 @@ VALUE_FORMS = {
     # number, a duration cut of that many hundredths, so both mean the same.
     "crowd_control_resistance": ("{value:g} Crowd Control Resistance",
                                  "{value:g}% Crowd Control Resistance"),
-    "fervour_floor_against_healing": "below {value:g}",
-    "damage_to_bleeding_window": "{value:g} second",
+    # THE OWNER'S MASOCHIST TREE EDIT OF 2026-12-21, whose switches and whose two values in words stand in
+    # `VALUE_IN_WORDS`. The Breaking Point's "plus 0.5 per point" replaces "0.5 seconds longer per point".
+    "overflow_nova_damage_per_fervour": "{value:g}% of your weapon damage for each Fervour",
+    "aura_damage_per_shared_debuff": "{value:g}% of your weapon damage for each debuff",
+    "health_cost_strike_damage_per_percent": "{value:g}% of your weapon damage for every 1%",
+    "health_cost_takes_off_cooldowns_seconds": "{value:g} second is taken off the cooldown",
+    "ultimate_fervour_shortfall_paid_from_health": "costs {value:g}% of your current health",
+    "healing_overflow_barrier_cap_percent": "up to {value:g}% of your maximum health",
+    "fervour_held_counts_twice_up_to": "the first {value:g} Fervour you hold count twice",
+    "debuffs_copied_seconds": "for {value:g} seconds",
+    "damage_to_bleeding_window": "plus {value:g} per point",
     "carnage_stack_seconds": "{value:g} second",
     "fervour_decay_grace_seconds": "{value:g} second",
     "cripple_and_weaken_spread_on_death_metres": "{value:g} metre",
@@ -4113,15 +4127,22 @@ VALUE_IN_WORDS = {
     ("Masochist_keystone_bt_kA", "health_debt_cleared_only_by_a_kill"):
         ("cleared by killing an enemy and never by time", 1.0),
 
-    # AND THE TWO NODES THAT STOP HEALING REMOVING FERVOUR. Issues #1006 and
-    # #1007. Both are flags of 1 and neither sentence has a digit: one says
-    # "does not remove Fervour" and the other "no longer removes Fervour". A
-    # More multiplier cannot take a stat to zero -- the pipeline clamps a Less
-    # one at -99 on purpose -- so a rule that says "does not" has to say so as a
-    # flag rather than as a 99% reduction. A removal can, since issue #1791, and
-    # these two flags predate it.
-    ("Masochist_keystone_fc_kB", "fervour_loss_suppressed"):
-        ("does not remove fervour", 1.0),
+    # THE OWNER'S MASOCHIST TREE EDIT OF 2026-12-21: five switches, each a flag of 1 under a sentence that states a rule,
+    # and Deficit's own switch beside its "Half of every health cost", which is 50. Flesh Craver's "a quarter" is 25.
+    ("Masochist_keystone_spine_003", "retaliation_strikes_as_your_own_hits"):
+        ("your retaliation can critically strike and applies your ailments", 1.0),
+    ("Masochist_keystone_fc_kB", "leech_restored_harms_enemies_near"):
+        ("takes damage equal to the health your life leech restored in that second", 1.0),
+    ("Masochist_keystone_fl_kC", "damage_over_time_dealt_at_once_when_it_would_kill"):
+        ("all that damage is dealt at once", 1.0),
+    ("Masochist_capstone_25", "debuff_spent_on_a_big_hit"):
+        ("removes the oldest one and deals a third less damage", 1.0),
+    ("Masochist_capstone_100", "health_owed_counts_as_missing"):
+        ("health you owe counts as missing", 1.0),
+    ("Masochist_capstone_100", "deferred_health_cost_share"):
+        ("half of every health cost is owed", 50.0),
+    ("Masochist_keystone_fc_kC", "melee_hits_return_damage_taken_percent"):
+        ("a quarter of the health enemy hits took from you", 25.0),
 
     # AND THE RAVAGER'S `No Ground Given`, WHOSE SENTENCE STATES TWO DISTANCES
     # AND ITS ROW'S VALUE IS NEITHER OF THEM. Issue #1515. It reads "Your
@@ -4151,21 +4172,18 @@ VALUE_IN_WORDS = {
     # match is done by a per-node phrase rather than by the per-stat form.
     ("Ravager_keystone_c_kC", "fervour_per_enemy_in_reach"):
         ("grants you 1 fervour per second", 1.0),
-    ("Masochist_keystone_spine_002", "fervour_loss_suppressed"):
-        ("no longer removes fervour", 1.0),
-
     # AND THE NODE THAT TURNS DAMAGE TAKEN INTO BLEEDING. Issue #985. Another
-    # flag of 1 whose sentence states a rule rather than a magnitude: "Dropping
-    # below 50% health converts all damage you take into Bleeding over 5
-    # seconds."
+    # flag of 1 whose sentence states a rule rather than a magnitude: "When you
+    # drop below 50% health, damage that would reach your health, except damage
+    # over time, becomes Bleeding over 5 seconds."
     #
     # THE DIGITS IN THAT SENTENCE BELONG TO OTHER THINGS, which is why none of
     # them can stand in for this row. 50 is the health threshold, 5 is how long
-    # the Bleeding lasts, and the node's own magnitude -- "increased by 5% per
-    # point" -- is a SECOND row on `damage_to_bleeding_window`, which the
-    # ordinary check below matches against that 5 with no exemption at all.
+    # the Bleeding lasts, and the node's own magnitude -- "plus 0.5 per point" --
+    # is a SECOND row on `damage_to_bleeding_window`, which the ordinary check
+    # below matches against that 0.5 with no exemption at all.
     ("Masochist_basic_ll_b1", "damage_to_bleeding_on_low_health"):
-        ("converts all damage you take into bleeding", 1.0),
+        ("becomes bleeding over 5 seconds", 1.0),
 
     # AND WATER TO BLOOD, which trades the mana pool away. Issue #1067.
     # "You no longer have a mana pool" is a rule, not a magnitude, and the
@@ -4175,12 +4193,14 @@ VALUE_IN_WORDS = {
         ("no longer have a mana pool", 1.0),
 
     # THE EDGE'S SECOND CLAUSE, which is a rule and not a magnitude. Issue #1026.
-    # "While at or below 20% health you take 25% less damage and your Fervour
-    # does not decrease." The flag row is a 1 meaning "on", and both digits in
+    # "While at or below 20% health you take 25% less damage and healing does not
+    # remove your Fervour." The flag row is a 1 meaning "on", and both digits in
     # that sentence belong to the other clause: 20 is the health threshold and 25
-    # is the damage the first row removes.
+    # is the damage the first row removes. A FLAG RATHER THAN A 99% REDUCTION,
+    # because the pipeline clamps a Less multiplier at -99 on purpose, so none
+    # can take a stat to zero.
     ("Masochist_keystone_ll_kA", "fervour_loss_suppressed"):
-        ("your fervour does not decrease", 1.0),
+        ("healing does not remove your fervour", 1.0),
 
     # THE FINAL VOW'S THIRD OPTION, VESSEL UNBROKEN. Issue #1039. "Debuffs on
     # you deal no damage at all, and each one grants 5% more damage and 5
