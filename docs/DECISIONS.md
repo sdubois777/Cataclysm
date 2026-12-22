@@ -50,8 +50,8 @@ second takes:
 - **20% in Divine Wrath's beam.** Without any protection, whoever stays in it dies after 5 seconds and not after about 7.5.
 
 **TESTS.** Three in `Cataclysm.BurningGround.`, each asking a floor rule's record and one cast's. One zone, and two laid
-half a second apart, have to burn 20 times in 20 seconds at 0.033 seconds a frame, which does not divide a second. Ten zones
-laid a tenth of a second apart have to burn 20 times as well, and not 22.
+half a second apart, have to burn 20 times in 20.5 seconds at 0.033 seconds a frame, which does not divide a second. Ten
+zones laid a tenth of a second apart have to burn 20 times as well, and not 22.
 
 **NOT PROVED.** Whether any of the six rules is now too strong.
 

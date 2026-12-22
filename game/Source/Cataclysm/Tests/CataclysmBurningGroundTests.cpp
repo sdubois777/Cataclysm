@@ -16,7 +16,7 @@
  * WHY TWO OF THEM RUN AT 0.033 SECONDS A FRAME. The harness's clock moves by the same step each time, and its usual twentieth
  * of a second divides a second, so every sweep comes a whole second after the last. In play none does: a sweep runs in the
  * first frame past its second. A step that does not divide a second does the same here: by calculation the rule that stood
- * until 2026-12-22 burns one zone's target 13 times in these 20 seconds, and that of two zones 14 times.
+ * until 2026-12-22 burns one zone's target 13 times where these tests want 20, and that of two zones 14 times.
  *
  * THE VOID NEXUS'S FIXTURE is used for its player alone, who has a million health and is healed by nothing. No boss stands.
  */
@@ -33,12 +33,15 @@ namespace CataclysmBurningGroundTest
 										   /*DamagePerTick=*/100.0f);
 	}
 
+	/** How long burns are counted: half a second over twenty, so that the end falls between two of them and not beside one. */
+	constexpr float CountedSeconds = 20.5f;
+
 	/**
-	 * How often `Zones` patches over one player burn them in the 20 seconds after the first is laid, each of the others laid
-	 * about `Apart` seconds after the one before it, at `Frame` seconds a frame. They share one cast's record or, without
+	 * How often `Zones` patches over one player burn them in the `CountedSeconds` after the first is laid, each of the others
+	 * laid about `Apart` seconds after the one before it, at `Frame` seconds a frame. They share one cast's record or, without
 	 * `bOfOneCast`, a floor rule's.
 	 */
-	int32 BurnsInTwentySeconds(FAutomationTestBase& Test, bool bOfOneCast, int32 Zones, float Apart, float Frame)
+	int32 BurnsCounted(FAutomationTestBase& Test, bool bOfOneCast, int32 Zones, float Apart, float Frame)
 	{
 		const FNexusFight Fight(Test);
 		if (!Fight.Player)
@@ -60,8 +63,13 @@ namespace CataclysmBurningGroundTest
 			return -1;
 		}
 
+		// ONE FRAME BEFORE THE FIRST ZONE IS LAID. The engine starts a timer one frame late when it is set before the world's
+		// clock has moved. The last of ten zones would then burn 0.15 seconds before the first and not 0.1, and the test of the
+		// ten could not fail.
+		CataclysmTestWorld::RunClock(Fight.Room.World, Frame, Frame);
+
 		const TSharedPtr<FCataclysmOneCastsSweeps> OneCast = MakeShared<FCataclysmOneCastsSweeps>();
-		const int32 Frames = FMath::CeilToInt(20.0f / Frame);
+		const int32 Frames = FMath::CeilToInt(CountedSeconds / Frame);
 		const int32 FramesApart = FMath::RoundToInt(Apart / Frame);
 		int32 Laid = 0;
 		int32 Burns = 0;
@@ -74,7 +82,7 @@ namespace CataclysmBurningGroundTest
 				Zone->BurnsOnceASecondAs = bOfOneCast ? FName() : FName(TEXT("ARuleOfThisTest"));
 				++Laid;
 			}
-			// COUNTED FRAME BY FRAME and not from the loss of all 20 seconds, so that no heal among them moves the count.
+			// COUNTED FRAME BY FRAME and not from the loss of the whole time, so that no heal in it moves the count.
 			const float Lost =
 				LostTo(Fight, [&]() { CataclysmTestWorld::RunClock(Fight.Room.World, Frame, Frame); });
 			Burns += FMath::RoundToInt(Lost / OneBurn);
@@ -83,14 +91,14 @@ namespace CataclysmBurningGroundTest
 		return Burns;
 	}
 
-	/** Asks both records for twenty burns in twenty seconds. */
-	void TwentyInTwentySeconds(FAutomationTestBase& Test, int32 Zones, float Apart, float Frame)
+	/** Asks both records for twenty burns, one a second. */
+	void WantTwentyBurns(FAutomationTestBase& Test, int32 Zones, float Apart, float Frame)
 	{
 		for (const bool bOfOneCast : {false, true})
 		{
-			const int32 Burns = BurnsInTwentySeconds(Test, bOfOneCast, Zones, Apart, Frame);
-			const FString What = FString::Printf(TEXT("burns in 20 s, %d of %s at %.3f s a frame"), Zones,
-												 bOfOneCast ? TEXT("one cast") : TEXT("one floor rule"), Frame);
+			const int32 Burns = BurnsCounted(Test, bOfOneCast, Zones, Apart, Frame);
+			const FString What = FString::Printf(TEXT("burns in %.1f s, zones of %s: %d, at %.3f s a frame"), CountedSeconds,
+												 bOfOneCast ? TEXT("one cast") : TEXT("one floor rule"), Zones, Frame);
 			Test.TestEqual(FString::Printf(TEXT("**%s**"), *What), Burns, 20);
 			Test.AddInfo(FString::Printf(TEXT("BURNING GROUND: %d %s"), Burns, *What));
 		}
@@ -104,7 +112,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBurningGroundOneZoneTest,
 
 bool FCataclysmBurningGroundOneZoneTest::RunTest(const FString&)
 {
-	CataclysmBurningGroundTest::TwentyInTwentySeconds(*this, /*Zones=*/1, /*Apart=*/0.0f, /*Frame=*/0.033f);
+	CataclysmBurningGroundTest::WantTwentyBurns(*this, /*Zones=*/1, /*Apart=*/0.0f, /*Frame=*/0.033f);
 	return true;
 }
 
@@ -115,7 +123,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBurningGroundTwoZonesTest,
 
 bool FCataclysmBurningGroundTwoZonesTest::RunTest(const FString&)
 {
-	CataclysmBurningGroundTest::TwentyInTwentySeconds(*this, /*Zones=*/2, /*Apart=*/0.5f, /*Frame=*/0.033f);
+	CataclysmBurningGroundTest::WantTwentyBurns(*this, /*Zones=*/2, /*Apart=*/0.5f, /*Frame=*/0.033f);
 	return true;
 }
 
@@ -129,7 +137,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBurningGroundTenZonesTest,
 
 bool FCataclysmBurningGroundTenZonesTest::RunTest(const FString&)
 {
-	CataclysmBurningGroundTest::TwentyInTwentySeconds(*this, /*Zones=*/10, /*Apart=*/0.1f, /*Frame=*/0.05f);
+	CataclysmBurningGroundTest::WantTwentyBurns(*this, /*Zones=*/10, /*Apart=*/0.1f, /*Frame=*/0.05f);
 	return true;
 }
 
