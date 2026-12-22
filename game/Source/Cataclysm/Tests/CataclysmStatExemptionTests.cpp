@@ -22640,7 +22640,7 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * The Necromancer's army's fourteen stats with no attribute, the Death line's finishing slice B (2026-11-26), each
+	 * The Necromancer's army's stats with no attribute, the Death line's finishing slice B (2026-11-26) and since, each
 	 * read by `UCataclysmNecromancerArmy`: `Which` picks one. A commander with a pool of 150 and an Imp of its own, the
 	 * army's rolls pinned at 0. THE CONTROL in each: the same reading with no row answers otherwise. What each does in
 	 * play is `CataclysmNecromancerArmyTests.cpp`'s.
@@ -22797,6 +22797,17 @@ namespace CataclysmStatExemptionTest
 			Value = 1.0f;
 			Read = [&]() { return Army::LoneRevenantHeld(Commander.Actor) ? 1.0f : 0.0f; };
 			break;
+		case 15:
+		{
+			// GRAVE PACT (2026-12-21): the Imp dies in place of a permanent one 2 metres from it.
+			Stat = Army::AnotherDiesForAPermanentOneStat;
+			Value = 30.0f;
+			ACataclysmMinion* Lasting = ACataclysmMinion::Spawn(Commander.Actor, FVector(5.0f * M, 0, 0), 60.0f, false,
+																TEXT("BarrowGuard"));
+			Army::MakePermanent(Lasting);
+			Read = [Lasting]() { return Army::AnotherDiesFor(Lasting) ? 1.0f : 0.0f; };
+			break;
+		}
 		default:
 			Stat = Army::ReserveStat;
 			Value = 300.0f;
@@ -24165,6 +24176,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("lone_revenant_held"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 11); }},
 			{TEXT("minion_reserve"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 12); }},
 			{TEXT("permanent_minion_raises_a_second_chance"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 13); }},
+			{TEXT("another_minion_dies_for_a_permanent_one_restoring_percent"),
+				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 15); }},
 			// A BORROWED RELENTLESS'S FLAG (2026-12-16).
 			{TEXT("relentless_regeneration_held"), &ProbeRelentlessRegenerationHeld},
 			// THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5.

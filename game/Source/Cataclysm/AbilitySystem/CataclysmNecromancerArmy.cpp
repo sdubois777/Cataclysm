@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBoneGiants.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
@@ -59,6 +60,8 @@ const TCHAR* UCataclysmNecromancerArmy::SkillsRaiseHusksSecondsStat =
 const TCHAR* UCataclysmNecromancerArmy::DamageSplitWithMinionsStat = TEXT("damage_taken_split_with_minions");
 const TCHAR* UCataclysmNecromancerArmy::LoneRevenantHeldStat = TEXT("lone_revenant_held");
 const TCHAR* UCataclysmNecromancerArmy::ReserveStat = TEXT("minion_reserve");
+const TCHAR* UCataclysmNecromancerArmy::AnotherDiesForAPermanentOneStat =
+	TEXT("another_minion_dies_for_a_permanent_one_restoring_percent");
 
 namespace
 {
@@ -1008,6 +1011,60 @@ ACataclysmMinion* UCataclysmNecromancerArmy::RaiseHusk(AActor* Commander, const 
 	UE_LOG(LogCataclysm, Display, TEXT("%s: a husk rose for %s, lasting %.1f s and reserving %.0f Fervour."), Why,
 		   *GetNameSafe(Commander), Row.Params.Duration, Reserve);
 	return Risen;
+}
+
+bool UCataclysmNecromancerArmy::AnotherDiesFor(AActor* Dying)
+{
+	const AActor* Commander = UCataclysmCommand::CommanderOf(Dying);
+	UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Dying);
+	const float Percent = Commander && Its && IsPermanentMinion(Dying)
+		? CommanderStat(Commander, AnotherDiesForAPermanentOneStat, FGameplayTagContainer())
+		: 0.0f;
+	if (Percent <= 0.0f)
+	{
+		return false;
+	}
+
+	// THE NEAREST TO THE ONE DYING, not to the commander, whose own list is in the order of ITS distances.
+	ACataclysmMinion* Instead = nullptr;
+	float Nearest = AnotherDiesReachCm;
+	for (AActor* Each : UCataclysmCommand::ThingsCommandedBy(Commander))
+	{
+		ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Each);
+		// A LIFESPAN OF NOUGHT NEVER EXPIRES: that is a permanent minion's and a giant's. AND NOT ONE GOING OFF OR AT NOUGHT
+		// ALREADY, whose own end is under way.
+		if (!Minion || Minion == Dying || IsAMachine(Minion) || Minion->GetLifeSpan() <= 0.0f
+			|| UCataclysmBoneGiants::IsAGiant(Minion) || Minion->bGoingOff)
+		{
+			continue;
+		}
+		const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Minion);
+		const float Away = FVector::Dist(Minion->GetActorLocation(), Dying->GetActorLocation());
+		if (Theirs && Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) > 0.0f
+			&& Away <= Nearest && (!Instead || Away < Nearest))
+		{
+			Instead = Minion;
+			Nearest = Away;
+		}
+	}
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Instead));
+	if (!Theirs)
+	{
+		return false;
+	}
+
+	// THE ONE THAT STAYS IS RESTORED FIRST, so nothing the other's death sets off finds it at nought.
+	const float Restored = MaximumHealthOf(Dying) * FMath::Min(Percent, 100.0f) / 100.0f;
+	Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Restored);
+	UE_LOG(LogCataclysm, Log, TEXT("GRAVE PACT: a %s %.1f m away dies in place of %s, which is restored to %.0f health."),
+		   *Instead->TypeName, Nearest / 100.0f, *GetNameSafe(Dying), Restored);
+
+	// AND THE OTHER DIES AS ANY DEATH DOES, KILLED BY NOBODY: a death written to health names whoever last struck the
+	// dying creature, however long ago, so its record is emptied first, as Sacrificial Ward's is.
+	Theirs->RecordLastBlow(FCataclysmLastBlow());
+	Theirs->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+	return true;
 }
 
 int32 UCataclysmNecromancerArmy::FollowerDied(AActor* Follower, AActor* Commander)

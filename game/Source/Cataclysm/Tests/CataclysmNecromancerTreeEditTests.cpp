@@ -362,6 +362,113 @@ namespace CataclysmNecromancerTreeEditTest
 }
 
 // ==========================================================================
+// 1. Grave Pact
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditGravePactTest,
+	"Cataclysm.NecromancerTreeEdit.TheNearestMinionWithALifespanDiesInPlaceOfAPermanentOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * GRAVE PACT (Necromancer_keystone_lg_kC): "When damage would kill one of your permanent minions, the minion nearest to it
+ * that has a lifespan, within 8 metres, dies instead, and the permanent one is restored to 30% of its maximum health." A
+ * guard 20 metres from its commander, with around it an imp at 3 metres, one at 6 and one at 10, which stands nearest to
+ * the commander, and at 1 and 2 metres a second guard and a turret. Three blows that would kill it: the imp at 3 metres
+ * dies, then the one at 6, then the guard, for the imp at 10 is too far and neither the other guard nor the turret dies
+ * for it. A thrall is saved as a guard is. CONTROLS: an imp is not saved, and without the node the guard dies at once.
+ */
+bool FCataclysmTreeEditGravePactTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	const FFoe Striker(World, FVector(60 * M, 0, 0));
+	const auto Raised = [&Holder](const TCHAR* Kind, float XMetres, float YMetres, bool bPermanent = false)
+	{
+		ACataclysmMinion* Made = Raise(Holder, Kind, FVector(XMetres * M, YMetres * M, 0), 0.0f);
+		if (bPermanent)
+		{
+			UCataclysmNecromancerArmy::MakePermanent(Made);
+		}
+		return Made;
+	};
+	const auto WouldKill = [&Striker](AActor* Struck)
+	{
+		FCataclysmHitDelivery Sure;
+		Sure.bCannotBeEvaded = true;
+		UCataclysmSkillEffects::ApplyDirectDamage(Striker.Actor, Struck, 10000000.0f, Sure);
+	};
+	const FRows GravePact{{UCataclysmNecromancerArmy::AnotherDiesForAPermanentOneStat, Flat(30.0f)}};
+
+	ACataclysmMinion* Guard = Raised(TEXT("BarrowGuard"), 20.0f, 0.0f, /*bPermanent=*/true);
+	ACataclysmMinion* OtherGuard = Raised(TEXT("BarrowGuard"), 20.0f, 1.0f, /*bPermanent=*/true);
+	ACataclysmMinion* Turret = Raised(TEXT("BoltTurret"), 20.0f, -2.0f);
+	ACataclysmMinion* AtThree = Raised(TEXT("Imp"), 23.0f, 0.0f);
+	ACataclysmMinion* AtSix = Raised(TEXT("Imp"), 26.0f, 0.0f);
+	ACataclysmMinion* AtTen = Raised(TEXT("Imp"), 10.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: two guards, a turret and three imps"),
+				  Guard && OtherGuard && Turret && AtThree && AtSix && AtTen
+					  && UCataclysmNecromancerArmy::IsPermanentMinion(Guard) && Turret->IsDeployable()))
+	{
+		return false;
+	}
+	int32 DeathsTold = 0;
+	const FDelegateHandle Heard = Holder.System->OnActionEvent.AddLambda(
+		[&DeathsTold](FName Told) { DeathsTold += Told == FName(TEXT("minion_death")) ? 1 : 0; });
+	const auto ShareLeft = [](const AActor* Who) { return HealthOf(Who) / HealthOf(Who, /*bMaximum=*/true); };
+
+	Holder.Hold(GravePact);
+	WouldKill(Guard);
+	TestTrue(TEXT("**THE GUARD STANDS**"), Stands(Guard));
+	TestFalse(TEXT("**and the imp 3 metres from it is dead**"), Stands(AtThree));
+	if (!Stands(Guard))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the guard has 30% of its maximum health**"), ShareLeft(Guard), 0.3f, 0.001f);
+	TestEqual(TEXT("its commander is told of one minion's death"), DeathsTold, 1);
+	TestTrue(TEXT("CONTROL: the imp at 6 metres, the other guard and the turret stand"),
+			 Stands(AtSix) && Stands(OtherGuard) && Stands(Turret));
+
+	WouldKill(Guard);
+	TestTrue(TEXT("**struck again, the next nearest dies**"), Stands(Guard) && !Stands(AtSix));
+	WouldKill(Guard);
+	TestFalse(TEXT("**and with none within 8 metres the guard dies**"), Stands(Guard));
+	TestTrue(TEXT("CONTROL: the imp 10 metres from it, the other guard and the turret stand"),
+			 Stands(AtTen) && Stands(OtherGuard) && Stands(Turret));
+	TestEqual(TEXT("three deaths told"), DeathsTold, 3);
+	Holder.System->OnActionEvent.Remove(Heard);
+
+	// A THRALL IS A PERMANENT MINION, and an imp is not one.
+	const FFoe Taken(World, FVector(0, 30 * M, 0), /*Health=*/1000.0f);
+	ACataclysmMinion* First = Raised(TEXT("Imp"), 2.0f, 30.0f);
+	ACataclysmMinion* Second = Raised(TEXT("Imp"), 4.0f, 30.0f);
+	if (TestTrue(TEXT("set-up: a thrall and two imps"),
+				 UCataclysmCommand::Subjugate(Holder.Actor, Taken.Actor) && First && Second))
+	{
+		WouldKill(Taken.Actor);
+		TestTrue(TEXT("**the imp nearest to a thrall dies in its place**"),
+				 !UCataclysmSkillEffects::IsDead(Taken.Actor) && !Stands(First) && Stands(Second));
+		TestEqual(TEXT("and the thrall has 30% of its maximum health"), ShareLeft(Taken.Actor), 0.3f, 0.001f);
+		ACataclysmMinion* Third = Raised(TEXT("Imp"), 6.0f, 30.0f);
+		WouldKill(Second);
+		TestTrue(TEXT("CONTROL: nothing dies in an imp's place"), !Stands(Second) && Stands(Third));
+	}
+
+	Holder.Hold({});
+	ACataclysmMinion* Beside = Raised(TEXT("Imp"), 20.0f, 3.0f);
+	WouldKill(OtherGuard);
+	TestTrue(TEXT("CONTROL: without the node a guard dies and the imp beside it stands"),
+			 !Stands(OtherGuard) && Stands(Beside));
+	return true;
+}
+
+// ==========================================================================
 // 7. Made Room
 // ==========================================================================
 

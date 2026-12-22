@@ -3843,6 +3843,13 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 		}
 	}
 
+	// AND GRAVE PACT: A MINION WITH A LIFESPAN DIES IN PLACE OF A PERMANENT ONE. The owner's Necromancer tree edit of
+	// 2026-12-21. HERE for Eternal Army's reason, and after it, so a minion that rule keeps costs nobody's death.
+	if (UCataclysmNecromancerArmy::AnotherDiesFor(Character))
+	{
+		return;
+	}
+
 	// PHYLACTERY: A PLAYER AT A FULL BAR IS REVIVED INSTEAD, ONCE PER DUNGEON. The Soul Collector tree's slice 8a
 	// (2026-12-20): "While at maximum fervour, if you would be killed you are immediately revived 6 meters in a random
 	// direction and your maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon."

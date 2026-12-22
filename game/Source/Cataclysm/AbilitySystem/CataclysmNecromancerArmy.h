@@ -156,6 +156,8 @@ public:
 	static const TCHAR* LoneRevenantHeldStat;
 	/** The reserve's "more" bucket: Lone Revenant's "reserve 300% more Fervour". Read by `ReserveMultiplier`. */
 	static const TCHAR* ReserveStat;
+	/** Grave Pact: the per cent of its maximum health a permanent minion is restored to when another dies in its place. */
+	static const TCHAR* AnotherDiesForAPermanentOneStat;
 
 	// ------------------------------------------------------------------ figures
 
@@ -167,6 +169,8 @@ public:
 	static constexpr float SecondRisesBesideCm = 100.0f;
 	/** Grave Swap: how near the aimed point a minion must stand to be the one swapped with. A judgement, 2 m. */
 	static constexpr float GraveSwapAimToleranceCm = 200.0f;
+	/** Grave Pact's "within 8 metres", from the minion that would die. The sentence's own figure. */
+	static constexpr float AnotherDiesReachCm = 800.0f;
 
 	// ------------------------------------------------------------------ what a permanent minion is
 
@@ -352,6 +356,23 @@ public:
 	static AActor* MostWoundedPermanentMinion(const AActor* Commander);
 
 	// ------------------------------------------------------------------ deaths
+
+	/**
+	 * Grave Pact: "When damage would kill one of your permanent minions, the minion nearest to it that has a lifespan,
+	 * within 8 metres, dies instead, and the permanent one is restored to 30% of its maximum health." The owner's
+	 * Necromancer tree edit of 2026-12-21, for a keystone that gave your minions 30% less damage taken.
+	 *
+	 * ASKED BY `UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero`, WHERE EVERY WRITE OF HEALTH AT NOUGHT BEGINS A
+	 * DEATH, after Eternal Army, which keeps a minion at 1 health with nobody dying for it. So a minion Sacrificial Ward
+	 * would spend is answered as one a hit would kill.
+	 *
+	 * WHAT DIES INSTEAD is a raised minion with a lifespan: not a thrall, a permanent minion or a giant, which have none, and
+	 * not a machine. Its death is an ordinary one, so every node on a minion's death pays, and nobody's kill, as the
+	 * minion Sacrificial Ward spends is.
+	 *
+	 * @return whether another died in place of `Dying`, which then stands
+	 */
+	static bool AnotherDiesFor(AActor* Dying);
 
 	/** What `FollowerDied` did. */
 	static constexpr int32 NothingRose = 0;

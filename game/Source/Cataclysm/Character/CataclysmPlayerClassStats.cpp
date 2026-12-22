@@ -2414,6 +2414,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// THE NECROMANCER TREE EDIT (the owner's, 2026-12-21). The Fervour a minion's kill beyond 10 metres pays, its starting
 		// node's "or to one of your minions", read by UCataclysmFervour::GainOnEnemyDeathNearby. No attribute and no base.
 		TEXT("fervour_on_far_enemy_death_to_a_minion"),
+		// And Grave Pact's: what a permanent minion is restored to when another dies in its place, read by
+		// UCataclysmNecromancerArmy::AnotherDiesFor.
+		TEXT("another_minion_dies_for_a_permanent_one_restoring_percent"),
 	};
 	return Stats;
 }
