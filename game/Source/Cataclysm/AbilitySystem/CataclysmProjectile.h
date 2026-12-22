@@ -1330,7 +1330,10 @@ private:
 	/** Record that a step went from `From` to `To`: a corner where it turned, and how far out or back it now is. */
 	void NoteStep(const FVector& From, const FVector& To);
 
-	/** Where it stood at each step that went another way than the step before, going out and coming back. `PathFlown`. */
+	/**
+	 * Where it stood at each step that went another way than the step before, going out and coming back, and where its way
+	 * back began. `PathFlown`.
+	 */
 	TArray<FVector> CornersOut;
 	TArray<FVector> CornersBack;
 

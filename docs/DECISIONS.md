@@ -465,8 +465,8 @@ it just doesn't fire." A press attacked only with the cursor exactly on a creatu
 any other press did nothing.
 
 **The rules, the same for every weapon.**
-1. A press within 1 m of an enemy's body, along the floor, is a press on that enemy. Between two it is the nearer. The
-   name of a drop or of a floor object under the cursor is taken first.
+1. A press within 1 m of an enemy's body, along the floor, is a press on that enemy. Between two it is the nearer. With
+   the cursor beside an enemy and not on it, the name of a drop or of a floor object under the cursor is taken first.
 2. Under keyboard movement a press on open ground attacks toward the cursor, and holding the button keeps attacking toward
    wherever the cursor then points.
 3. Under mouse movement a press on open ground is still a walk. With the stand-still key held it attacks toward the
@@ -495,7 +495,18 @@ within a metre of one of them. War's shield line stands 1.5 m from centre to cen
 walk begun on open ground and dragged there still steers through.
 
 **A held attack ends by itself** when a menu screen opens, the game pauses, the player dies or the controller lets go of
-the character (`EndTheHeldAttack`). Until this only letting the button go, or a new press, ended one.
+the character (`EndTheHeldAttack`). Until this only letting the button go, or a new press, ended one. If the button is
+still down when the game runs again after a pause, the engine reports a new press and the attack starts again, as it
+already did for a held skill key.
+
+**Two faults in this were found by reading it a second time, before it was compiled.**
+- A mouse button let go of while a screen held the pause was never reported to the engine (`InputKey` had taken it since
+  2026-12-13), which counted it as still down. When the screen closed, the engine reported a new press. With this change
+  that would have been an endless attack toward the cursor. The release now goes on to the engine. It was already a fault
+  for the right button, whose skill was used by itself until the button was pressed and let go of again.
+- On the first paused frame the engine reports a held button's action as completed, and the controller read that as the
+  player letting go: an attack held on an enemy became a click on it, and the character went on to it after the pause. It
+  now ends the attack.
 
 ### A charge lane, a cone sweep and a reach area show their whole edge from the start (#553)
 
@@ -535,13 +546,19 @@ allows a ten-thousandth of a step.
 
 ### Tests
 
-Six new, and two extended. `Cataclysm.HeldTables.`, one: every table is held after it is loaded. `Cataclysm.StatPipeline.`,
-one: a reading a hair under a step counts as on it. `Cataclysm.BasicReach.`, three: a press beside an enemy; a press on open
-ground under keyboard movement; the same under mouse movement, with and without the stand-still key. The basic gadget's
-click test also presses open ground. `Cataclysm.Telegraph.`, one: the outline of a lane, a cone and a reach area is drawn
-round its edge, opaque at a clock of 100 seconds, above the floor, and nowhere inside; the test of the designed colours now
-reads a lane's strips. **The tests are told where the cursor is; the trace that finds it in play, and the walk
-a press orders, are not driven.**
+Eleven new, and two extended.
+- `Cataclysm.HeldTables.`, one: every table is held after it is loaded.
+- `Cataclysm.StatPipeline.`, one: a reading a hair under a step counts as on it.
+- `Cataclysm.BasicReach.`, six: a press beside an enemy; a press on open ground under keyboard movement; the same under
+  mouse movement, with and without the stand-still key; a press between two enemies 2.5 m apart; a held attack ended by a
+  screen, a pause and the player's death; and a click on an enemy beside a screen already open.
+- `Cataclysm.Pause.`, two, with real keys: a mouse button let go of while a screen pauses the dungeon; and an attack held
+  on an enemy as the game pauses.
+- `Cataclysm.Telegraph.`, one: the outline of a lane, a cone and a reach area is drawn round its edge, opaque at a clock of
+  100 seconds, above the floor, and nowhere inside.
+- The basic gadget's click test also presses open ground, and the test of the designed colours now reads a lane's strips.
+
+**The tests are told where the cursor is; the trace that finds it in play, and the walk a press orders, are not driven.**
 
 ---
 
@@ -567,7 +584,9 @@ Singularity Well, left its fire on a line it never flew.
 **What was built.** The shot records each corner of its flight (`ACataclysmProjectile::PathFlown`). One patch is laid along
 each straight piece, and a minion within the shot's width of any piece is set off once. The patches of one shot damage an
 enemy once a second between them, through the rule the patches of one cast already follow, so an enemy standing where two
-pieces meet is not burned twice. A shot that flew straight out and back leaves one patch, as before.
+pieces meet is not burned twice. A shot that flew straight out and back leaves one patch, as before. **Only the damage is
+shared.** An enchantment that gives the ground an ailment or a stagger lays it from each piece; a second one of either only
+refreshes the first.
 
 **The way back counts where it is a different line from the way out:** after a glance, after a bend, or to a thrower who
 has moved. A judgement: Emberhurl's text says "leaving its flight path burning", and the return is part of its flight.
@@ -615,8 +634,9 @@ in a row are drawn on all sides. The first is still drawn where the player aimed
 
 ### Tests
 
-Seven new: `Cataclysm.ShotPath.`, three (a pierced shot bent by a well burns where it flew and not on the straight line; a
-glancing shot sets off the minions on its way and no other; an enemy where two pieces meet is burned once a second); two in
+Eight new: `Cataclysm.ShotPath.`, four (a pierced shot bent by a well burns where it flew and not on the straight line; a
+glancing shot sets off the minions on its way and no other; an enemy where two pieces meet is burned once a second; a shot
+that flies on past where it turned, to a thrower ahead of it, burns that part too); two in
 `Cataclysm.BallistaFan.`; one in `Cataclysm.WarSkills.` with Impaler as its control; one in `Cataclysm.Effects.` with a cone
 as its control. **The last reads the direction the slash was asked for. No test can see it drawn.**
 
@@ -652,12 +672,13 @@ as built.**
 
 **Its basic attack only.** A thrall whose basic attack is an ability with a wind-up (a Succubus's Soulfire) begins that
 and is no longer walked out of it. A charge, a leap or any other ability is not used, because it would carry on after a
-way had opened.
+way had opened. Beside its commander's Quarry, which it attacks 1.3 times as often, it casts at that rate.
 
-**Tests**, `Cataclysm.MinionHeldBack.`, five: a held Imp attacks after a second and stops once it has moved; a walking one
+**Tests**, `Cataclysm.MinionHeldBack.`, six: a held Imp attacks after a second and stops once it has moved; a walking one
 attacks nobody (control); one held with nobody in reach only walks back (control); a held Skeletal Mage casts at an enemy
-six metres off; a held Succubus thrall fires the bolt it began. **No test here blocks a minion with bodies.** A minion
-that is not moved between two thinking passes is what a blocked one looks like to its brain.
+six metres off; a held Succubus thrall fires the bolt it began; and beside its commander's Quarry she begins the next one
+sooner and strikes no plain blow. **No test here blocks a minion with bodies.** A minion that is not moved between two
+thinking passes is what a blocked one looks like to its brain.
 
 ### The Gatekeeper's called Imps hit, and have an Imp's health (#3040)
 
