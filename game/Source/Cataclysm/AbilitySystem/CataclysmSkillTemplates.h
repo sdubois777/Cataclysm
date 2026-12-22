@@ -3491,6 +3491,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 CooldownsReturned = 0;
 
+	/** The effects of its own playing on its user's body while it lasts. See `FCataclysmSkillVisuals`. */
+	TArray<TWeakObjectPtr<class UFXSystemComponent>> LastingEffects;
+
 	/**
 	 * How many landed blows this buff has laid its ailment, its forced movement and its effect on, this activation, for
 	 * a row stating `EveryBlow=1`. Issue #2885, the Death draft's N17, slice DS4. Read by tests.

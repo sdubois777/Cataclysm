@@ -3878,6 +3878,14 @@ void UCataclysmVitalAttributeSet::PlayImpactEffect(
 		return;
 	}
 
+	// A SKILL WITH EFFECTS OF ITS OWN SHOWS ITS BLOWS WITH THOSE (2026-12-22). This one's wide pale rings lay over them.
+	const UCataclysmSkillTemplate* Skill =
+		Cast<UCataclysmSkillTemplate>(Data.EffectSpec.GetContext().GetAbilityInstance_NotReplicated());
+	if (Skill && Skill->DrawsItsOwnEffects())
+	{
+		return;
+	}
+
 	// WHERE THE BLOW LANDED. The choice lives in UCataclysmImpactEffect so a
 	// test can reach it without a world or a rendering device, which is the only
 	// way any of this is covered -- see issue #559.

@@ -41,6 +41,7 @@
 // For the part of a cost that is taken later instead of now. Issue #991.
 #include "AbilitySystem/CataclysmHealthDebt.h"
 // For the stack a cost paid soon after the last one builds. Issue #1002.
+#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
@@ -426,6 +427,27 @@ float UCataclysmSkillTemplate::GetDamagePercent() const
 	const FCataclysmSkillSlotNumbers Numbers =
 		UCataclysmSkillSlots::NumbersFor(Table, GetDesignedSlot());
 	return Numbers.bFound ? Numbers.DamagePercent : 0.0f;
+}
+
+bool UCataclysmSkillTemplate::DrawsItsOwnEffects() const
+{
+	return FCataclysmSkillVisuals::HasOwn(SkillRow);
+}
+
+void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
+												const AActor* Body) const
+{
+	FCataclysmVisualPlace Place;
+	Place.At = At;
+	Place.Toward = Toward;
+	Place.RadiusCm = ScaledRadiusCm();
+	Place.Body = Body;
+	FCataclysmSkillVisuals::Play(Avatar(), SkillRow, Moment, TypeItsEffectsAreDrawnAs(), Place);
+}
+
+FName UCataclysmSkillTemplate::TypeItsEffectsAreDrawnAs() const
+{
+	return UCataclysmCastEffect::DamageTypeFor(Avatar(), ElementTag());
 }
 
 FGameplayTag UCataclysmSkillTemplate::ElementTag() const
@@ -915,10 +937,11 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 			Self->SetActorRotation(Facing);
 		}
 
-		UCataclysmCastEffect::PlayFor(
-			Self, AimDirection(),
-			UCataclysmCastEffect::DamageTypeFor(Self, ElementTag()),
-			ScaledRadiusCm());
+		// A SKILL WITH EFFECTS OF ITS OWN DRAWS THOSE IN ITS PLACE, each at its moment (2026-12-22).
+		if (!DrawsItsOwnEffects())
+		{
+			UCataclysmCastEffect::PlayFor(Self, AimDirection(), TypeItsEffectsAreDrawnAs(), ScaledRadiusCm());
+		}
 
 		// AND THE CHARACTER MOVES. Issue #1126. Until this line the player used
 		// every skill it had without moving at all: the effect flashed, damage

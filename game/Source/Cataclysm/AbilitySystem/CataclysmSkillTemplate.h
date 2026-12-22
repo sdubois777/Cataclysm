@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "CataclysmSkillTemplate.generated.h"
 
+enum class ECataclysmVisualMoment : uint8;
 class UCataclysmAbilitySystemComponent;
 // The row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
 struct FCataclysmWeaponSkill;
@@ -1396,6 +1397,19 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	FGameplayTag ElementTag() const;
+
+	/** Whether this skill draws effects of its own in place of the burst and the swing every skill draws. */
+	bool DrawsItsOwnEffects() const;
+
+	/**
+	 * Draws this skill's own effects of one moment, from `At` toward `Toward`, on `Body` when one is given. Nothing for
+	 * a skill with none. See `FCataclysmSkillVisuals`.
+	 */
+	void DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
+						   const AActor* Body = nullptr) const;
+
+	/** The damage type this skill's effects take their colour from. */
+	FName TypeItsEffectsAreDrawnAs() const;
 
 	/**
 	 * Whether a blow is waiting for its swing to connect: `WhenTheSwingConnects`
