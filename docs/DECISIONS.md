@@ -2,6 +2,36 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Avatar of Madness' tree, the third of four steps: madness that spreads and madness that needs no roll, and 75 of its 82 lines work
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. Seven lines
+still do nothing: four keystones and three choices.
+
+**WHAT WORKS NOW**, by the page's numbers: Delirium (3), Contagious (7), Shared Nightmare (8), The Voices (11), Look Too Long
+(14), First Glance (16), Steady Voice (17), Folie à Deux (19), Nobody Spared (25) and Laughing Last (26). Each is one row, asked
+by `UCataclysmMadnessSpread`.
+
+**DECIDED ON THE WAY:**
+- **"The strongest"** is the highest rarity, then the most health now, then the nearest, as everywhere in the game. A Boss that
+  can gain a stack stands on the highest rarities, so "a Boss is chosen first" needs no rule of its own.
+- **Hits that belong together** are those of one use of a skill in one frame; a hit of no skill goes with the others the same
+  actor dealt in that frame. They are looked at on the next frame, when it is known whom they killed. So a shot that pierces
+  decides anew for each frame in which it hits somebody.
+- **First Glance counts every hit credited to the character**, a trap's and a gadget's too. One that goes mad by the hit's own
+  chance has done what the sentence says, and nobody else is chosen.
+- **Steady Voice ends the chance of the character's own hits.** A minion's own chance to madden stays: "your hits".
+- **Shared Nightmare deals half of what the hit sent**, a critical strike included, and each enemy that takes it meets it with its
+  own armour and resistance, as the Singularity's Shared Burden does.
+- **Folie à Deux: the two attack only each other**, a taunt included. When one dies the other is itself again, and after 10
+  seconds both are. The first one's madness is lengthened to 10 seconds, which is no second madness and pays nothing.
+- **Nobody Spared passes a madness only while it lasts:** an enemy that died or came back to itself within the second passes
+  none.
+- **Laughing Last:** a madness that takes hold gives no stack; only one that is refused does, at most one a second.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, ten rows more.
+
+---
+
 ## 2026-12-22 — The Avatar of Madness' tree, the second of four steps: what follows a mad enemy's blow and whom a mad enemy attacks, and 65 of its 82 lines work
 
 **SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. Seventeen

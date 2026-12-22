@@ -90,6 +90,31 @@ namespace CataclysmAvatarTest
 		Act();
 		return Player.Fervour() - 50.0f;
 	}
+
+	/** A world, a level 100 player at its middle, and no evasion and no critical strikes. */
+	struct FAvatarScene
+	{
+		explicit FAvatarScene(FAutomationTestBase& Test)
+			: NeverEvaded(100.0f), NeverCritical(100.0f), World(CataclysmTestWorld::MakeWorldThatHasBegunPlay()), Player(World)
+		{
+			bReady = Test.TestNotNull(TEXT("a world"), World) && Player.IsReady(Test);
+		}
+		~FAvatarScene()
+		{
+			if (World)
+			{
+				World->DestroyWorld(false);
+			}
+		}
+
+		void Wait(float Seconds) const { World->TimeSeconds += Seconds; }
+
+		const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded;
+		const CataclysmTestWorld::FScopedCritRoll NeverCritical;
+		UWorld* World;
+		const FSingularityPlayer Player;
+		bool bReady = false;
+	};
 }
 
 /** One test of these files: its class, its name, and its body after it. */

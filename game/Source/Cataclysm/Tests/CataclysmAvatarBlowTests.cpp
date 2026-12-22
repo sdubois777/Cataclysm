@@ -23,38 +23,13 @@ namespace CataclysmAvatarBlowTest
 	const TCHAR* const At25 = TEXT("AvatarofMadness_capstone_25");
 	const TCHAR* const At50 = TEXT("AvatarofMadness_capstone_50");
 	const TCHAR* const At100 = TEXT("AvatarofMadness_capstone_100");
-
-	/** A world, a level 100 player at its middle, and no evasion and no critical strikes. */
-	struct FAvatarBlowScene
-	{
-		explicit FAvatarBlowScene(FAutomationTestBase& Test)
-			: NeverEvaded(100.0f), NeverCritical(100.0f), World(CataclysmTestWorld::MakeWorldThatHasBegunPlay()), Player(World)
-		{
-			bReady = Test.TestNotNull(TEXT("a world"), World) && Player.IsReady(Test);
-		}
-		~FAvatarBlowScene()
-		{
-			if (World)
-			{
-				World->DestroyWorld(false);
-			}
-		}
-
-		void Wait(float Seconds) const { World->TimeSeconds += Seconds; }
-
-		const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded;
-		const CataclysmTestWorld::FScopedCritRoll NeverCritical;
-		UWorld* World;
-		const FSingularityPlayer Player;
-		bool bReady = false;
-	};
 }
 
 CATACLYSM_AVATAR_TEST(FCataclysmAvatarMobRuleTest,
 	"Cataclysm.AvatarTree.MobRuleTurnsTheEnemiesNearTheOneStruckOnTheMadOneUntilItsMadnessEnds")
 {
 	using namespace CataclysmAvatarBlowTest;
-	const FAvatarBlowScene Scene(*this);
+	const FAvatarScene Scene(*this);
 	if (!Scene.bReady)
 	{
 		return false;
@@ -105,7 +80,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarWhomTheyAttackTest,
 	"Cataclysm.AvatarTree.NotYouPointTheFingerAndTurnedInwardDecideWhomAMadEnemyAttacks")
 {
 	using namespace CataclysmAvatarBlowTest;
-	const FAvatarBlowScene Scene(*this);
+	const FAvatarScene Scene(*this);
 	if (!Scene.bReady)
 	{
 		return false;
@@ -174,7 +149,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarFlailingTest,
 	"Cataclysm.AvatarTree.CatchingMaddensTheOneStruckAndFlailingStrikesAllNearTheMadOneThePlayerToo")
 {
 	using namespace CataclysmAvatarBlowTest;
-	const FAvatarBlowScene Scene(*this);
+	const FAvatarScene Scene(*this);
 	if (!Scene.bReady)
 	{
 		return false;
@@ -246,7 +221,7 @@ CATACLYSM_AVATAR_TEST(FCataclysmAvatarSweetReliefTest,
 	"Cataclysm.AvatarTree.SweetReliefTakesHalfOfWhatItsOwnBlowsDealtAndEveryHandAddsYourWeaponDamage")
 {
 	using namespace CataclysmAvatarBlowTest;
-	const FAvatarBlowScene Scene(*this);
+	const FAvatarScene Scene(*this);
 	if (!Scene.bReady)
 	{
 		return false;

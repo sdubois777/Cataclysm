@@ -3064,7 +3064,14 @@ of its uses.
 a Boss, the Boss gains one stack, at most one a second. At 5 stacks they are used up, and the Boss's next attack also
 strikes the Boss itself for three times that attack's damage, whether or not it hits anybody, but for at most 5% of its
 maximum health. It still attacks the player: nothing holds it out of its own fight. The number of stacks stands above its
-health bar.
+health bar. With Laughing Last an enemy that is no Boss gains stacks too while it refuses a madness, 3 stacks are enough for
+all of them, and only a Boss has the limit of 5%.
+
+  
+
+**"The strongest enemy" is the one of the highest rarity, then the one with the most health now, then the nearest.** The Avatar
+of Madness' Voices, First Glance and Steady Voice each madden it without a roll. With Broken Mind or Laughing Last that is a
+Boss, when one is among them and can gain a stack.
 
   
 
@@ -3076,8 +3083,9 @@ one is your kill only with Whose Kill, and it is then a kill without a skill: no
 
   
 
-**Four things decide whom an enemy attacks when madness is about, in this order.** With the Avatar of Madness' Turned Inward a
-mad enemy strikes itself and nobody else. Else it attacks whoever taunts it. Else a mad enemy attacks whom Point the Finger names,
+**Five things decide whom an enemy attacks when madness is about, in this order.** With the Avatar of Madness' Turned Inward a
+mad enemy strikes itself and nobody else. Else each of the two enemies of Folie à Deux attacks the other. Else it attacks whoever
+taunts it. Else a mad enemy attacks whom Point the Finger names,
 and an enemy that is not mad attacks the mad one Mob Rule draws it to. Else it attacks the nearest. With Not You a mad enemy never
 chooses the character, not even one that taunts it, and it stands still when nobody else is near. An attack already begun still
 lands where it was aimed.
