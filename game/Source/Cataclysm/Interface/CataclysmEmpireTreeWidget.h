@@ -53,7 +53,8 @@ struct FCataclysmHeldEmpireTree;
  * RESPEC TAKES TWO PRESSES, S1 of the same day: the first says what it costs ("Press again to respec: 5 days of the
  * run"), the second does it, and any other press cancels. A respec the rules would refuse says so on the first press
  * and asks for no second. THE BUTTON IS HERE UNTIL THE TRAINER EXISTS: the design puts respec at the capital's Trainer
- * ("Respec class passive skill points, and respec the empire upgrade tree. Both cost days."), which is not built.
+ * ("Respec class passive skill points, respec attribute points, and respec the empire upgrade tree. Each costs days."),
+ * which is not built.
  *
  * EVERY FUNCTION WORKS WITH NO WIDGETS AT ALL, for the class tree screen's reason: the automation command passes
  * `-nullrhi`, so a test can make this class but not its Blueprint, and every bound pointer is null in a test.
@@ -116,6 +117,9 @@ public:
 	 * SINCE ISSUE #2857 the first press also says, in `RefusalText`'s line, which dungeons' timers run out within the
 	 * respec's days (`UCataclysmEmpireMapLayout::TimersRunningOutText`), and the second what those days did when they did
 	 * anything (`UCataclysmGameInstance::CapitalDaysAccount`), as the forge's crafts do.
+	 *
+	 * A SECOND PRESS ON ANOTHER DAY OF THE RUN ASKS AGAIN, and opening the screen again cancels the first press, as on the
+	 * two screens of `FCataclysmRespecButton`. 2026-12-21.
 	 *
 	 * @return true only on the press that respecced
 	 */
@@ -397,6 +401,9 @@ private:
 	FString LastRefusal;
 	FName LastTouched;
 	bool bAwaitingTheSecondRespecPress = false;
+
+	/** The run's day when the first press of Respec asked. */
+	int32 RespecAskedOnDay = INDEX_NONE;
 
 	UPROPERTY(Transient)
 	TObjectPtr<const UDataTable> Nodes;

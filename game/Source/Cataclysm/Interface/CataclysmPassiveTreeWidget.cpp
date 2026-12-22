@@ -5,6 +5,7 @@
 #include "Character/CataclysmPassivePoints.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
@@ -96,6 +97,7 @@ TArray<FString> UCataclysmPassiveTreeWidget::ReachableTrees() const
 
 bool UCataclysmPassiveTreeWidget::ShowTree(const FString& Tree)
 {
+	RespecPresses.Cancel();
 	if (!AllTrees().Contains(Tree))
 	{
 		return false;
@@ -139,6 +141,7 @@ TArray<FName> UCataclysmPassiveTreeWidget::ShownNodes() const
 
 bool UCataclysmPassiveTreeWidget::SpendInto(FName Node)
 {
+	RespecPresses.Cancel();
 	LastTouched = Node;
 
 	ACataclysmPlayerState* Player = State();
@@ -157,6 +160,7 @@ bool UCataclysmPassiveTreeWidget::SpendInto(FName Node)
 
 bool UCataclysmPassiveTreeWidget::ChooseOption(FName Node, int32 Option)
 {
+	RespecPresses.Cancel();
 	LastTouched = Node;
 
 	ACataclysmPlayerState* Player = State();
@@ -174,9 +178,10 @@ bool UCataclysmPassiveTreeWidget::ChooseOption(FName Node, int32 Option)
 
 bool UCataclysmPassiveTreeWidget::TouchNode(FName Node)
 {
-	// ANY CLICK ON THE GRAPH CANCELS AN OPTION'S TAKING BEING ASKED ABOUT. A click on the same capstone offers its
-	// options again below.
+	// ANY CLICK ON THE GRAPH CANCELS AN OPTION'S TAKING BEING ASKED ABOUT, and a respec being asked about. A click on the
+	// same capstone offers its options again below.
 	ConfirmingOption = 0;
+	RespecPresses.Cancel();
 
 	const ACataclysmPlayerState* Player = State();
 	static const FCataclysmPassiveAllocation Nothing;
@@ -210,6 +215,36 @@ bool UCataclysmPassiveTreeWidget::TouchNode(FName Node)
 	// out of the option list without deciding; the list's Back entry is now.
 	ChoosingOptionFor = NAME_None;
 	return SpendInto(Node);
+}
+
+bool UCataclysmPassiveTreeWidget::PressRespec()
+{
+	// AN OPTION'S TAKING BEING ASKED ABOUT IS CANCELLED by this press, as by any other.
+	ConfirmingOption = 0;
+	const bool bRespecced = RespecPresses.Press(State(), LastRefusal);
+	if (bRespecced)
+	{
+		// NO CAPSTONE IS OPEN ANY MORE, and a tree listed only for the points it held is no longer listed (issue #2984),
+		// so the screen goes to the one it would open on.
+		ChoosingOptionFor = NAME_None;
+		if (!ListedTrees().Contains(ShownTree))
+		{
+			ShownTree = TreeToOpenOn();
+			LastTouched = NAME_None;
+		}
+	}
+	RefreshDisplay();
+	return bRespecced;
+}
+
+FString UCataclysmPassiveTreeWidget::TreeToOpenOn() const
+{
+	static const FCataclysmPassiveAllocation Nothing;
+	const ACataclysmPlayerState* Player = State();
+	// THE WORN WEAPONS' TYPES, NOT `CarriedDamageTypes`, which answers the creation type with nothing worn: the tree
+	// opened on must be a listed one, or none (issue #2984).
+	return UCataclysmPassiveTree::TreeToOpenOn(NodeTable(), Player ? Player->GetPassiveAllocation() : Nothing,
+											   Player ? Player->WornWeaponDamageTypes() : TArray<FName>());
 }
 
 FText UCataclysmPassiveTreeWidget::PointsText() const
@@ -270,6 +305,17 @@ void UCataclysmPassiveTreeWidget::NativeConstruct()
 		TitleLabel->SetText(Title);
 	}
 
+	if (RespecButton)
+	{
+		RespecButton->OnClicked.AddUniqueDynamic(this, &UCataclysmPassiveTreeWidget::HandleRespecClicked);
+	}
+	// A RESPEC BEING ASKED ABOUT WHEN THE SCREEN WAS CLOSED IS NOT STILL ASKED when it opens: this runs at every opening.
+	if (RespecPresses.IsAwaitingTheSecondPress())
+	{
+		RespecPresses.Cancel();
+		LastRefusal.Reset();
+	}
+
 	// THE CLASS THE CHARACTER CHOSE, OR ELSE THE FIRST TREE IT CAN ACTUALLY REACH, rather than the first
 	// alphabetically. A Demonic character opening this screen wants the Masochist tree, not the Berserker one they
 	// cannot spend in; and since 2026-11-26 a Soul Collector wants the Soul Collector tree, not the Necromancer one
@@ -277,12 +323,7 @@ void UCataclysmPassiveTreeWidget::NativeConstruct()
 	// `UCataclysmPassiveTree::TreeToOpenOn`.
 	if (ShownTree.IsEmpty())
 	{
-		static const FCataclysmPassiveAllocation Nothing;
-		const ACataclysmPlayerState* Player = State();
-		// THE WORN WEAPONS' TYPES, NOT `CarriedDamageTypes`, which answers the creation type with nothing worn: the tree
-		// opened on must be a listed one, or none (issue #2984).
-		ShownTree = UCataclysmPassiveTree::TreeToOpenOn(NodeTable(), Player ? Player->GetPassiveAllocation() : Nothing,
-														Player ? Player->WornWeaponDamageTypes() : TArray<FName>());
+		ShownTree = TreeToOpenOn();
 	}
 
 	RefreshDisplay();
@@ -326,6 +367,11 @@ void UCataclysmPassiveTreeWidget::RefreshDisplay()
 	if (RefusalLabel)
 	{
 		RefusalLabel->SetText(RefusalText());
+	}
+
+	if (RespecLabel)
+	{
+		RespecLabel->SetText(RespecText());
 	}
 
 	if (DescriptionLabel)
@@ -622,6 +668,7 @@ TArray<FName> UCataclysmPassiveTreeWidget::ListValues() const
 
 bool UCataclysmPassiveTreeWidget::PressListEntry(FName Value)
 {
+	RespecPresses.Cancel();
 	// CONFIRM TAKES THE OPTION ASKED ABOUT, and with it the capstone's point (issue #1075); taken, the tree names come
 	// back. Refused, the three options come back with the reason under the tree.
 	if (Value == UCataclysmPassiveTreeLayout::ConfirmEntry())
@@ -727,6 +774,11 @@ void UCataclysmPassiveTreeWidget::HandleNodeClicked(FName Node)
 	// reach it. Until that issue this line read `SpendInto(Node)`, and that is
 	// the whole of why no capstone could be taken from this screen.
 	TouchNode(Node);
+}
+
+void UCataclysmPassiveTreeWidget::HandleRespecClicked()
+{
+	PressRespec();
 }
 
 void UCataclysmPassiveTreeWidget::HandleNodeHovered(FName Node)

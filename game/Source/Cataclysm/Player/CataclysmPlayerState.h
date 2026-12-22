@@ -91,8 +91,20 @@ public:
 	 */
 	bool SpendAttributePoints(const FString& Attribute, int32 Count, FString& OutReason);
 
-	/** Return every spent point, so they can be spent again. */
+	/**
+	 * Return every spent point, so they can be spent again, FOR NOTHING: what `Cataclysm.ResetAttributePoints` calls.
+	 * A player's own respec costs days of the run and is `FCataclysmBuildRespec::Respec`'s.
+	 */
 	void ResetAttributePoints();
+
+	/**
+	 * Take every spent attribute point back and work the stat line out again, SAYING NOTHING AND SAVING NOTHING. The
+	 * half `ResetAttributePoints` and the respec that costs days share: that one must pass its days before a save is
+	 * raised, or a crash could keep the points and not the days.
+	 *
+	 * @return how many points came back
+	 */
+	int32 GiveBackAttributePoints();
 
 	// ----------------------------------------------------------------------
 	// Level and experience
@@ -659,7 +671,7 @@ public:
 	 * add nothing, exactly as on a character this is nought for.
 	 *
 	 * NOUGHT UNTIL `SetPassiveAllocation` IS CALLED. A later call replaces it,
-	 * and `ResetPassivePoints` sets it back to nought.
+	 * and `GiveBackPassivePoints` sets it back to nought.
 	 *
 	 * IN THE SAVE RECORD since issue #753's character step, as
 	 * `UCataclysmCharacterSave::PassivePointsAnAllocationWasHandedWith`. A
@@ -789,18 +801,34 @@ public:
 	FString RefusalForChoosingPassiveOption(FName Node, int32 Option) const;
 
 	/**
-	 * Return every passive point, so they can be spent again.
+	 * Return every passive point, so they can be spent again, FOR NOTHING: what
+	 * `Cataclysm.ResetPassivePoints` calls. A player's own respec costs days of the
+	 * run and is `FCataclysmBuildRespec::Respec`'s. The design gives the whole tree
+	 * back rather than one node, which is why neither takes a node.
 	 *
-	 * WHAT THE TRAINER SELLS, at a cost in days that nothing charges yet. The
-	 * design gives the whole tree back rather than one node, which is why this
-	 * takes no argument.
+	 * @return false, changing nothing, when `RefusalForGivingBackPassivePoints`
+	 *         refuses it; `OutReason` then says why
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Passives")
+	bool ResetPassivePoints(FString& OutReason);
+
+	/**
+	 * Why the passive points cannot be given back now, or empty when they can: the second of two two-handed weapons
+	 * must go to the bag and the bag is full (`UCataclysmWearing::RefusalForGivingUpBothHandsFull`). 2026-12-21.
+	 */
+	FString RefusalForGivingBackPassivePoints() const;
+
+	/**
+	 * Take every passive point back, and every capstone choice with them, and work the stat line out again, SAYING
+	 * NOTHING AND SAVING NOTHING, for `GiveBackAttributePoints`' reason. Ask `RefusalForGivingBackPassivePoints` first.
 	 *
 	 * THE POINTS AN ALLOCATION WAS HANDED WITH GO TOO. That figure pays for
 	 * points of one handed allocation, and this empties it. Afterwards the
 	 * character can spend what its level, its bosses and its worn gear give.
+	 *
+	 * @return how many points came back
 	 */
-	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Passives")
-	void ResetPassivePoints();
+	int32 GiveBackPassivePoints();
 
 	/**
 	 * Put an allocation and a list of defeated bosses on the character, without
@@ -1331,7 +1359,7 @@ protected:
 
 	/**
 	 * See `PassivePointsAnAllocationWasHandedWith`. Written by
-	 * `SetPassiveAllocation` and `ResetPassivePoints` and by nothing else.
+	 * `SetPassiveAllocation` and `GiveBackPassivePoints` and by nothing else.
 	 *
 	 * REPLICATED, because it is a term of the points earned, and the client's
 	 * tree screen prints the points earned beside the allocation above.

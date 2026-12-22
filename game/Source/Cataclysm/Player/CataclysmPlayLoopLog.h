@@ -235,6 +235,16 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	static FString AttributeResetLine(int32 PointsBack, int32 Unspent);
 
 	/**
+	 * The class passives or the attribute points respecced for days of the run: "respecced the class passives: 26 points
+	 * back, 26 to spend; it cost 5 days, day 12 to day 17". Said by `FCataclysmBuildRespec::Respec`, after the days have
+	 * passed and the points are back. The console's two free resets say the lines above. 2026-12-21.
+	 *
+	 * @param What "class passives" or "attribute points"
+	 */
+	static FString BuildRespecLine(const FString& What, int32 PointsBack, int32 ToSpend, int32 Days, int32 DayFrom,
+								   int32 DayTo);
+
+	/**
 	 * A skill put on a key: "put Molten Cleave in the Heavy slot". Said by `ACataclysmPlayerState::ChooseSkill`, which
 	 * the skill screen and `Cataclysm.AssignSkill` call; never by a load.
 	 */

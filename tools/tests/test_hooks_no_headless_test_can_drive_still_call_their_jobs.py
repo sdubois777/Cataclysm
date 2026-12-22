@@ -315,6 +315,26 @@ HOOKS = {
         },
         "questions": set(),
     },
+    # THE RESPEC BUTTONS OF THE CLASS TREE SCREEN AND THE CHARACTER SHEET, 2026-12-21: `Cataclysm.Respec.` drives
+    # `PressRespec` on both, and these say the buttons reach it.
+    "UCataclysmPassiveTreeWidget::HandleRespecClicked": {
+        "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
+                 / "CataclysmPassiveTreeWidget.cpp"),
+        "jobs": {
+            "PressRespec()":
+                "the Respec button's two presses, 2026-12-21",
+        },
+        "questions": set(),
+    },
+    "UCataclysmCharacterSheetWidget::HandleRespecClicked": {
+        "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
+                 / "CataclysmCharacterSheetWidget.cpp"),
+        "jobs": {
+            "PressRespec()":
+                "the Respec button's two presses, 2026-12-21",
+        },
+        "questions": set(),
+    },
     "UCataclysmEmpireTreeWidget::HandleBranchClicked": {
         "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
                  / "CataclysmEmpireTreeWidget.cpp"),
