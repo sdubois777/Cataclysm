@@ -109,8 +109,8 @@ public:
 	 * ZONES OF ONE KIND DO NOT STACK, ruled by the coordinating session under the owner's
 	 * delegation on 2026-09-24: a target standing in two craters, two Infernal Rain patches
 	 * or two Singularity Wells is burned once a second, not once per zone. A target burned by
-	 * a zone of `Kind` less than a sweep's interval ago (`ACataclysmGroundZone::TickSeconds`,
-	 * less `BurnSlackSeconds`) is refused. A window and not "one per sweep" because two
+	 * a zone of `Kind` less than a second ago is refused (`ACataclysmGroundZone::BurnIsDue`,
+	 * which says how much a frame may move that). A window and not "one per sweep" because two
 	 * zones' timers run at independent phases: with one sweeping at 0.3, 1.3, 2.3 and the
 	 * other at 0.8, 1.8, the first burns at 0.3, the second is refused at 0.8, the first
 	 * burns at 1.3 and the second is refused at 1.8 -- one burn a second.
@@ -129,9 +129,6 @@ public:
 
 	/** How many burns the record holds. For tests: a floor change must leave it empty. */
 	int32 BurnsRemembered() const { return LastBurnedAt.Num(); }
-
-	/** The slack under a full interval, so a sweep exactly one interval later is not refused. */
-	static constexpr double BurnSlackSeconds = 0.001;
 
 protected:
 	/**
@@ -188,6 +185,6 @@ private:
 	 */
 	FGenericTeamId TeamId;
 
-	/** When each target was last burned by a zone of each kind, in world seconds. */
+	/** The moment each target's next second counts from, for each kind of zone that burned it, in world seconds. */
 	TMap<TPair<FName, TWeakObjectPtr<const AActor>>, double> LastBurnedAt;
 };

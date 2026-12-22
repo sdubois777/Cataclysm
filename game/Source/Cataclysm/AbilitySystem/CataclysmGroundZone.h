@@ -50,18 +50,19 @@ class ACataclysmTelegraphMarker;
  * (`ACataclysmFloorHazardSource::MayBurn`, issue #2074) and Path of Exile's Flame Wall, by which an enemy is damaged by
  * one Flame Wall at a time (see `SpawnAlong`).
  *
- * SHARED BY POINTER among the patches one cast laid (`ACataclysmGroundZone::OneCastsSweeps`) and by nothing else, so
- * patches of an earlier cast, another skill or a floor rule each still damage on their own.
+ * SHARED BY POINTER among the patches one cast laid (`ACataclysmGroundZone::OneCastsSweeps`), those of every cast of one
+ * gadget's volley (`ItsVolleysSweeps`) and all burning wedges of one Void Nexus, and by nothing else: patches of an earlier
+ * cast, another skill or a floor rule each still damage on their own.
  */
 struct FCataclysmOneCastsSweeps
 {
 	/**
-	 * Whether a patch of this cast may damage `Target` now: true when none of them has in the last second, which is
-	 * then recorded. With the floor rule's slack, so two sweeps a whole second apart are never refused by rounding.
+	 * Whether a patch of this cast may damage `Target` now: true when none of them has in the last second, and then it is
+	 * recorded that one does. `ACataclysmGroundZone::BurnIsDue` decides, as it does for the zones of one floor rule.
 	 */
 	bool MayDamage(const AActor* Target, double NowSeconds);
 
-	/** When a patch of this cast last damaged each target. */
+	/** The moment each target's next second counts from, in world seconds. */
 	TMap<TWeakObjectPtr<const AActor>, double> LastDamagedAt;
 };
 
@@ -358,6 +359,25 @@ public:
 	static constexpr float TickSeconds = 1.0f;
 
 	/**
+	 * How much sooner or later than a whole second after the last burn the next one may come and still be that second's.
+	 * MORE THAN A FRAME: a sweep runs in the first frame past each of its seconds, so two sweeps of one zone are a second
+	 * apart give or take a frame. It was 0.001 until 2026-12-22, and one zone alone then burned only every 1.5 to 2 seconds.
+	 */
+	static constexpr double BurnSlackSeconds = 0.1;
+
+	/**
+	 * Whether zones that burn a target once a second between them may burn it at `NowSeconds`. THE ONE RULE OF BOTH
+	 * RECORDS, a floor rule's (`ACataclysmFloorHazardSource::MayBurn`) and one cast's
+	 * (`FCataclysmOneCastsSweeps::MayDamage`), so that the two cannot differ.
+	 *
+	 * THE NEXT SECOND COUNTS FROM WHEN THIS BURN WAS DUE, not from when it came. Counted from when it came, many zones with
+	 * sweeps at different moments could each time find one a tenth of a second early, and burn every 0.9 seconds.
+	 *
+	 * @param LastSeconds the moment its next second counts from. Moved on when it may burn now, left alone when it may not.
+	 */
+	static bool BurnIsDue(double& LastSeconds, double NowSeconds);
+
+	/**
 	 * How long ONE DRAWING of a floor-lasting patch is told to last.
 	 *
 	 * THREE SECONDS BECAUSE THAT IS THE SHORTEST GROUND DURATION ALREADY IN THE
@@ -518,7 +538,8 @@ public:
 	 * overlap burn a target once a second between them, not once each; see
 	 * `ACataclysmFloorHazardSource::MayBurn`. Set by the dungeon game mode on the zones that
 	 * damage by themselves: Infernal Rain's patches, Singularity Wells, Hallowed
-	 * Groundfall's craters, Divine Wrath's beam and Plague Harbingers' trail patches.
+	 * Groundfall's craters, Divine Wrath's beam, Plague Harbingers' trail patches and
+	 * Quarantine Breach's.
 	 * None, the default, changes nothing.
 	 */
 	FName BurnsOnceASecondAs;
