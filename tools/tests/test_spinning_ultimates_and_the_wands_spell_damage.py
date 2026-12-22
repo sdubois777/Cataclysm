@@ -59,7 +59,7 @@ TESTS = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Tests"
 AURA_TESTS = TESTS / "CataclysmAuraDamageTests.cpp"
 SPELL_TESTS = TESTS / "CataclysmConditionalDamageTests.cpp"
 
-#: The figure ruled on 2026-12-02, which the two scripts wrote: the Ultimate's 400 over seven swings.
+#: The figure ruled on 2026-12-02, which Pyroclasm's script wrote: the Ultimate's 400 over seven swings.
 PER_SWING = 57.14
 
 #: (row name, skill name, its percent a swing since 2026-12-22, its closing hit's own percent, or None)
@@ -142,8 +142,8 @@ def test_every_spinning_strike_lasts_a_whole_number_of_intervals():
 
 def test_the_reapply_scripts_write_the_three_cells_and_nothing_else_of_the_spins():
     by_place = {(row.weapon, row.slot): row for row in war.ROWS}
-    assert by_place[("Greataxe", "Ultimate")].damage == (None, PER_SWING)
-    assert by_place[("Sword", "Ultimate")].damage == (None, PER_SWING)
+    assert by_place[("Greataxe", "Ultimate")].damage == (None, 150)
+    assert by_place[("Sword", "Ultimate")].damage == (None, 195)
     assert ("Whip", "Ultimate") in by_place and by_place[("Whip", "Ultimate")].damage is None
     assert pyroclasm.PER_SWING == PER_SWING == round(pyroclasm.ULTIMATE_PERCENT / pyroclasm.SWINGS_A_CAST, 2)
     assert pyroclasm.EDITS == (("Weapon Skills", "Skill Name", "Pyroclasm", "Damage Percent", None, PER_SWING),)

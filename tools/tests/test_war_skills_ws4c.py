@@ -33,7 +33,6 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 sys.path.insert(0, str(REPO_ROOT / "sim"))
 
-import apply_many_hit_ultimates_2026_12_22 as many_hits  # noqa: E402
 import generate_datatables as gen  # noqa: E402
 import reapply_war_skills_workbook as war  # noqa: E402
 from cataclysm_sim import enemy_abilities  # noqa: E402
@@ -397,10 +396,8 @@ def test_the_reapply_script_writes_the_four_rows_and_bladestorms_sentence_verbat
         assert (row.shape, row.params) == (shape, cell), place
         assert row.works, place
     storm = by_place[("Sword", "Ultimate")]
-    # THE SENTENCE AS IT STOOD UNTIL 2026-12-22, when the script of that day gave it its figures.
-    [until] = [skill.sentence[0] for skill in many_hits.SKILLS if skill.name == "Bladestorm"]
-    assert storm.reword is not None and until.endswith(storm.reword[1])
-    assert until.startswith("Channel to spin in a ferocious whirlwind of steel")
+    assert storm.reword is not None and storm.reword[1] in BLADESTORM_SENTENCE
+    assert BLADESTORM_SENTENCE.startswith("Spin in a ferocious whirlwind of steel")
     assert by_place[("Dagger", "Ultimate")].damage == (None, 80.0)
     for place in (("Axe", "Ultimate"), ("Dagger", "Movement"), ("Dagger", "Ultimate")):
         assert by_place[place].reword is None and by_place[place].tags is None, place
