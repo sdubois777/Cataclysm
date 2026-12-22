@@ -9,6 +9,7 @@
 #include "CataclysmTriggeredSkill.generated.h"
 
 class AActor;
+struct FCataclysmUseFigures;
 struct FCataclysmWeaponSkill;
 
 /**
@@ -63,10 +64,14 @@ public:
 	 *                  `UCataclysmSkillTemplate::bFreeRepeatHasOrigin`.
 	 * @param CastBy    the actor the skill is cast FROM, or null: the gadget a copy is. Ruled 2026-10-15, so a
 	 *                  point-blank copy's share leaves it out; see `UCataclysmSkillTemplate::FreeRepeatCastBy`.
+	 * @param LaterBlowOf  the figures of the use this start is a later blow of, or null for a start of its own: Fault's
+	 *                  second blow (2026-12-21). Given, they decide the blow, `DamageShare` and `CastBy` are not read, and
+	 *                  nothing the player suffers in between refuses it; see `UCataclysmSkillTemplate::bLaterBlowOfAUse`.
 	 */
 	static bool Trigger(AActor* Character, const FCataclysmWeaponSkill& Skill, const FVector& Aim,
 						float DamageShare = 1.0f, bool bPaysCost = false, const FVector* CastFrom = nullptr,
-						AActor* CastBy = nullptr, float RadiusShare = 1.0f);
+						AActor* CastBy = nullptr, float RadiusShare = 1.0f,
+						const FCataclysmUseFigures* LaterBlowOf = nullptr);
 
 	/**
 	 * The generated skill row named `Named`, of `DamageType`, whatever weapon the character holds: the War weapon

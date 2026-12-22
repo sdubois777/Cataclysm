@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 // For whether a running buff holds Fervour from decay. Issue #2885, N8.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
@@ -1312,6 +1313,14 @@ float UCataclysmFervour::GainStated(UAbilitySystemComponent* AbilitySystem, floa
 		return 0.0f;
 	}
 
+	// A KILL PAYS NOTHING WHILE A BUFF TAKES ITS HOLDER'S KILLS FOR TIME (Cold Blood's skill enchantment, DTH-SW-P-4,
+	// 2026-12-21). REFUSED HERE AND NOT LENGTHENED: the kill itself added its seconds where it was credited, in
+	// `GainOnOwnKill`, so a skill's own `KillFervour` on the same kill does not add them twice.
+	if (bForAKill && UCataclysmSelfBuffSkill::TakingKillsForTime(AbilitySystem))
+	{
+		return 0.0f;
+	}
+
 	// A KILL'S PAYMENT, MARKED FOR ITS WHOLE LENGTH, as `GainOnOwnKill` marks its own: opened before the rate is asked
 	// and held through `RaisePool`. The Death skills merge, obligation 4 (the coordinating session's ruling on slice
 	// C4b1). Its readers, Any Fuel's condition and Kindred Fires and Borrowed Time, were retired by issue #2951.
@@ -1440,6 +1449,16 @@ float UCataclysmFervour::GainOnOwnKill(UAbilitySystemComponent* AbilitySystem, c
 	if (!Resource || !Cataclysm)
 	{
 		// No class resource set means no pool to fill, which is every enemy.
+		return 0.0f;
+	}
+
+	// COLD BLOOD'S SKILL ENCHANTMENT TAKES THE KILL FOR TIME INSTEAD (DTH-SW-P-4, 2026-12-21): "your kills give no
+	// Fervour; instead each adds 1 second to Cold Blood". HERE, because every kill credited to the character passes here
+	// once: its own, a follower's made its own, and a boss's tick or hits counted as one. BEFORE THE RATE IS ASKED, so a
+	// character whose class pays nothing for a kill still lengthens the buff.
+	if (UCataclysmSelfBuffSkill* Taking = UCataclysmSelfBuffSkill::TakingKillsForTime(AbilitySystem))
+	{
+		Taking->LengthenForAKill();
 		return 0.0f;
 	}
 

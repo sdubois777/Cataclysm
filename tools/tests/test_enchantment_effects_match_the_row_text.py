@@ -399,7 +399,10 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # The code-built rows of War's and Death's fifth delivery batches written on 2026-12-20
               # (`tools/apply_code_built_rows_batch11_2026_12_20.py`): Whirlwind of Steel is left where it is cast,
               # and Gravetouch's burst opens its wound. The game reads each as above nought; each row states 1.
-              "strike_spin_left_where_cast", "burst_opens_the_wound"}
+              "strike_spin_left_where_cast", "burst_opens_the_wound",
+              # Vesselstep's ground goes with the creature traded with (`tools/apply_code_built_rows_batch12_2026_12_21.py`).
+              # The game reads it as above nought; the row states 1.
+              "swap_ground_follows_partner"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -733,6 +736,9 @@ BASE_PLUS_SINGLE_VALUES = {
     # sentence's total is that 1 and the row's 2 or 3. Batch 10 of the code-built rows, 2026-12-19.
     "Positive_Your_Cavalry_Charge_impales_up_to_3_enemies_and": (1.0, "shape_max_targets"),
     "Positive_Your_Death_Warrant_is_signed_on_every_enemy_with": (1.0, "shape_max_targets"),
+    # "Exhume raises 2 Bone Reapers": Exhume raises one, and `shape_count` 1 is the one ADDED to its `Count`, so the
+    # sentence's 2 is that 1 and the row's 1. 2026-12-21.
+    "Positive_Exhume_raises_2_Bone_Reapers_for_the_Fervour_of": (1.0, "shape_count"),
 }
 
 #: How many rows are written, and over how many enchantments. Pinned so that
@@ -1389,8 +1395,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 995 OVER 797 SINCE THE CODE-BUILT ROWS OF WAR'S AND DEATH'S FIFTH
 #: DELIVERY BATCHES (`tools/apply_code_built_rows_batch11_2026_12_20.py`,
 #: 2026-12-20): seven enchantments, one effect row each.
-AUTHORED_ROWS = 995
-AUTHORED_ENCHANTMENTS = 797
+#: AND 1016 OVER 811 SINCE THE ROWS FOR SKILLS NO ITEM COULD ENCHANT
+#: (`tools/apply_code_built_rows_batch12_2026_12_21.py`, 2026-12-21): fourteen
+#: enchantments, one effect row each but Shield Charge's two and Exhume's three, and a tag row for each of four
+#: enchantments that make a skill strike an area (issue #3265).
+AUTHORED_ROWS = 1016
+AUTHORED_ENCHANTMENTS = 811
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1917,6 +1927,11 @@ RULED_NUMBERS: set[tuple[str, str, float]] = {
     # THE DATA-ONLY DRAWBACKS, 2026-12-18: "You never deal critical strikes" is -100 on the critical strike ceiling of
     # 100 (`CritChanceCap`), which leaves a ceiling of 0. The sentence states the result, not the figure.
     ("Negative_You_never_deal_critical_strikes", "max_crit_chance", -100.0),
+    # TWO OF THE ROWS FOR SKILLS NO ITEM COULD ENCHANT, 2026-12-21. Shield Charge "runs 14 meters": its own charge is 10
+    # metres, and 40% increased carries the one to the other, as Infernal Plunge's 20 does. Exhume's two Reapers "for the
+    # Fervour of one": one more Reaper shares what one would reserve, so the two together reserve exactly that.
+    ("Positive_Your_Shield_Charge_turns_to_follow_your_aim_as_i", "skill_range", 40.0),
+    ("Positive_Exhume_raises_2_Bone_Reapers_for_the_Fervour_of", "summon_reserve_shared_with", 1.0),
 }
 
 

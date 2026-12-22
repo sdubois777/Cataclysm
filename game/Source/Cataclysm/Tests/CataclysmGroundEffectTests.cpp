@@ -16,6 +16,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
@@ -305,6 +306,8 @@ bool FCataclysmGroundZoneRingStopsWhereDamageStops::RunTest(const FString& Param
 		UCataclysmGroundEffect::ScaleFor(4.0f * M), 4.0f);
 	TestEqual(TEXT("a 7 metre zone draws a 7 metre ring"),
 		UCataclysmGroundEffect::ScaleFor(7.0f * M), 7.0f);
+	TestEqual(TEXT("the Carrion Feast altar's 15 metre circle draws a 15 metre ring"),
+		UCataclysmGroundEffect::ScaleFor(15.0f * M), 15.0f);
 
 	// EVERY DESIGNED ZONE SITS INSIDE THE CLAMPS, which is what makes them
 	// guards. A clamped designed radius would draw a ring that lies about where
@@ -313,7 +316,7 @@ bool FCataclysmGroundZoneRingStopsWhereDamageStops::RunTest(const FString& Param
 		UCataclysmGroundEffect::ScaleFor(3.0f * M)
 			> UCataclysmGroundEffect::MinimumScale);
 	TestTrue(TEXT("the largest designed zone is below the upper clamp"),
-		UCataclysmGroundEffect::ScaleFor(7.0f * M)
+		UCataclysmGroundEffect::ScaleFor(15.0f * M)
 			< UCataclysmGroundEffect::MaximumScale);
 
 	TestEqual(TEXT("a zone of no radius still draws something"),
@@ -1640,6 +1643,43 @@ bool FCataclysmHurtingGroundAsksForNoImpactRing::RunTest(const FString& Paramete
 	}
 	TestEqual(TEXT("**the player's own ground still asks for it once**"),
 			  UCataclysmGroundEffect::TimesAsked - BeforeOwn, 1);
+	return true;
+}
+
+/**
+ * NO GROUND MARKER TAKES THE COLOUR OF THE FLOOR'S FOG. Issue #3251: Necrotic Ground covers a floor in fog, and until
+ * its fog was drawn nobody could see that it would colour the warnings under it. The engine fogs a translucent material
+ * unless its "Apply Fogging" setting is off, and both materials a warning on the ground is drawn with are translucent.
+ *
+ * WHAT IS NOT CHECKED: how a marker looks through the fog. Nothing is drawn under -nullrhi.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundMarkersAreNotFogged,
+	"Cataclysm.MarkerFog.NeitherGroundMarkerMaterialTakesTheColourOfTheFog",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGroundMarkersAreNotFogged::RunTest(const FString& Parameters)
+{
+	// THE CONTROL: a new material is fogged, so "not fogged" below is a setting and not what the reading always says.
+	const UMaterial* Fresh = NewObject<UMaterial>();
+	if (!TestNotNull(TEXT("set-up: a new material"), Fresh))
+	{
+		return false;
+	}
+	TestTrue(TEXT("CONTROL: the engine fogs a new material"), Fresh->bUseTranslucencyVertexFog != 0);
+
+	for (const TCHAR* Path : {TEXT("/Game/Effects/M_TelegraphMarker.M_TelegraphMarker"),
+							  ACataclysmTelegraphMarker::HazardMaterialPath})
+	{
+		const UMaterial* Material = LoadObject<UMaterial>(nullptr, Path);
+		if (!TestNotNull(*FString::Printf(TEXT("set-up: %s is in this checkout"), Path), Material))
+		{
+			continue;
+		}
+		TestEqual(*FString::Printf(TEXT("set-up: %s is translucent, the kind the setting is for"), Path),
+				  static_cast<int32>(Material->GetBlendMode()), static_cast<int32>(BLEND_Translucent));
+		TestFalse(*FString::Printf(TEXT("**%s does not take the fog's colour**"), Path),
+				  Material->bUseTranslucencyVertexFog != 0);
+	}
 	return true;
 }
 

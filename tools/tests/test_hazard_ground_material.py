@@ -119,12 +119,15 @@ def test_the_pattern_holds_to_the_edge_because_there_is_no_ring() -> None:
 
 
 def test_the_marker_hides_every_telegraph_band_when_it_draws_the_hazard_look() -> None:
-    """The dark outline band, the middle ring and the inner line all go when the material is drawn."""
+    """The dark outline band, the middle ring and the inner line all go when the material is drawn: a round zone's three
+    rings, and a long zone's three strips (issue #553)."""
     source = text(MARKER_CPP)
     start = source.index("bHazardDrawnWithItsOwnMaterial = PaintTheHazard();")
     end = source.index("return;", start)
-    assert "{Edge.Get(), Ring.Get(), Inner.Get()}" in source[start:end], (
-        "the hazard look no longer hides the outline band, the middle ring and the inner line together")
+    hidden = source[start:end]
+    assert set(re.findall(r"\b(\w+)\.Get\(\)", hidden)) == {"Edge", "Ring", "Inner", "ConeEdge", "ConeRing", "ConeInner"}, (
+        "the hazard look no longer hides the outline band, the middle ring and the inner line together, for both shapes")
+    assert "Gone->SetVisibility(false," in hidden
 
 
 def test_the_material_is_unlit_and_translucent_and_reads_its_pattern() -> None:

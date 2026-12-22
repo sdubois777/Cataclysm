@@ -110,7 +110,7 @@ def test_a_whole_run_stops_blocking_when_its_ability_ends():
 
 
 def test_the_basic_attack_waits_for_another_skill_and_for_a_saved_press():
-    swing = body(code(CONTROLLER_CPP), "bool ACataclysmPlayerController::TrySwingAt(", "the controller")
+    swing = body(code(CONTROLLER_CPP), "bool ACataclysmPlayerController::TrySwing(", "the controller")
     waits = swing.find("UCataclysmBasicAttack::WaitsForAnotherSkill(AbilitySystem)")
     swung = swing.find("UCataclysmBasicAttack::Swing(AbilitySystem, Target)")
     assert -1 < waits < swung, "the basic attack must ask before it swings"

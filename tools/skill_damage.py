@@ -144,6 +144,9 @@ NO_DAMAGE_VALUE: dict[str, str] = {
     "Radius": "part of the spread", "Angle": "part of the spread", "MaxTargets": "part of the spread",
     "Pierce": "part of the spread", "Bounces": "part of the spread", "Count": "part of the spread",
     "Duration": "part of the spread", "Interval": "part of the spread",
+    "StrikesAgainAfter": "part of the spread, as a second hit",
+    "PullsToLandingPoint": "read with ForcedMovement", "PullsAtDelayStart": "read with ForcedMovement",
+    "GroundPullSpeed": "moves enemies; the ground's damage is read with GroundPercent (judgement)",
     "Range": "reach, not damage", "Speed": "travel, not damage",
     "Returns": "the return is how the weapon comes back; it is not counted as a hit (judgement)",
     "PlacesTrap": "how it is delivered", "ArmingSeconds": "how it is delivered", "TriggerRadius": "how it is delivered",
@@ -271,6 +274,8 @@ def spread(shape: str, params: dict[str, str]) -> tuple[float, float]:
         hits = 1.0 + math.floor(duration / interval + 1.0e-3)
     elif duration > 0.0 and interval > 0.0:
         hits = duration / interval
+    elif sc.number(params, "StrikesAgainAfter") > 0.0:
+        hits = 2.0  # the same blow again, as `skill_costs.value_of` counts it
     else:
         hits = 1.0
     area = sc.area_factor(sc.number(params, "Radius"), sc.number(params, "Angle", 360.0) or 360.0)

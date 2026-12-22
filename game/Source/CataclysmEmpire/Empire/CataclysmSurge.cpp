@@ -159,6 +159,16 @@ int32 FCataclysmDungeon::HollowStacksOnto(int32 CityStacks) const
 	return FMath::Max(0, Stacks);
 }
 
+int32 FCataclysmDungeon::VoidStacksItsClearRemoves() const
+{
+	if (IsHollow())
+	{
+		return UCataclysmSurgeScheduler::VoidStacksAHollowsClearRemoves;
+	}
+
+	return AddsVoidStacks() ? UCataclysmSurgeScheduler::VoidStacksAClearRemoves : 0;
+}
+
 int32 FCataclysmDungeon::FloorsWalked() const
 {
 	// ONE FLOOR PER ARENA, slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04.
@@ -184,21 +194,6 @@ int32 UCataclysmSurgeScheduler::HalvedByTacticalEntry(int32 Floors, int32 HalveF
 {
 	// "50 AND ABOVE": AT THE THRESHOLD AND OVER IT. Rounded up, so a 51-floor dungeon is 26.
 	return (HalveFloorsFrom > 0 && Floors >= HalveFloorsFrom) ? FMath::DivideAndRoundUp(Floors, 2) : Floors;
-}
-
-float FCataclysmDungeon::WalkDaysPerFloor() const
-{
-	const int32 Walked = FMath::Max(1, FloorsWalked());
-
-	// NOBODY SET IT, SO A FLOOR COSTS THE ORDINARY DAY. A dungeon built by hand
-	// in a test, or one from a save written before this field existed, behaves
-	// exactly as it did before.
-	if (WalkDays <= 0.0f)
-	{
-		return UCataclysmDayClock::DaysPerFloor;
-	}
-
-	return WalkDays / Walked;
 }
 
 // ---------------------------------------------------------------------------
@@ -1656,10 +1651,10 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	// AND HOW LONG WALKING IT COSTS, WHICH IS NOT THE SAME QUESTION AS HOW DEEP
 	// IT IS. One floor costs one day to begin with, so this starts at the floor
 	// count; "Dungeons here take 4 less days to beat" lowers it WITHOUT lowering
-	// the floor count, which is what lets an invested player make a fifty floor
-	// dungeon cost two days rather than fifty. The dungeon is still fifty floors
-	// deep, still worth what that is worth, and still bites on the schedule
-	// below.
+	// the floor count, which is what lets an invested player walk a fifty floor
+	// dungeon in as few as 25 days, half its starting depth. The dungeon is still
+	// fifty floors deep, still worth what that is worth, and still bites on the
+	// schedule below.
 	//
 	// A MINIMUM OF ONE DAY, which the sheet states. A dungeon that cost no time
 	// at all would be free, and the empire layer's whole tension is that nothing
@@ -1719,7 +1714,12 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	// came out earlier, and nothing about a Quest dungeon should change what
 	// the dungeon after it looks like. Making the Quest timer read the depth
 	// added no draw and removed none, so a run's random stream is unchanged.
-	Dungeon.ResolveDays = Base * Jitter;
+	//
+	// A WHOLE NUMBER OF DAYS, the owner's rule of 2026-12-21 for every day figure: the jittered timer is rounded to
+	// the nearest whole day. Until then it kept its fraction and bit on the first whole day at or after it, while the
+	// screens printed it rounded to the nearest, so "3 days until it bites" could be shown for a timer that bit in 4.
+	// The jitter is still drawn, so the run's random stream is unchanged.
+	Dungeon.ResolveDays = UCataclysmDayClock::WholeDays(Base * Jitter);
 
 	return Dungeon;
 }

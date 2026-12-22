@@ -69,6 +69,7 @@
 // For a thrall's burn, laid only by a creature the player commands. Issue #2784.
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 #include "GameplayEffect.h"
 #include "TimerManager.h"
@@ -434,6 +435,7 @@ const TCHAR* UCataclysmSkillEffects::FirstHitDealsNoDamageStat = TEXT("first_hit
 const TCHAR* UCataclysmSkillEffects::RetaliationDataName = TEXT("Cataclysm.Retaliation");
 const TCHAR* UCataclysmSkillEffects::CannotBeEvadedDataName = TEXT("Cataclysm.CannotBeEvaded");
 const TCHAR* UCataclysmSkillEffects::CannotBeMitigatedDataName = TEXT("Cataclysm.CannotBeMitigated");
+const TCHAR* UCataclysmSkillEffects::CannotKillThePlayerDataName = TEXT("Cataclysm.CannotKillThePlayer");
 const TCHAR* UCataclysmSkillEffects::NamedArmorPenetrationDataName =
 	TEXT("Cataclysm.NamedArmorPenetration");
 const TCHAR* UCataclysmSkillEffects::RowsAnswerToAnEventDataName = TEXT("Cataclysm.RowsAnswerToAnEvent");
@@ -445,7 +447,7 @@ const TCHAR* UCataclysmSkillEffects::StatusEffectTableAssetPath =
 
 const UDataTable* UCataclysmSkillEffects::LoadStatusEffectTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, StatusEffectTableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(StatusEffectTableAssetPath);
 	if (!Table)
 	{
 		UE_LOG(LogCataclysm, Error,
@@ -1554,6 +1556,25 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// `FCataclysmHitDelivery::AreaSkillShareOnAnAllyPercent`.
 	const bool bAShareOnAnAlly = Arrived.AreaSkillShareOnAnAllyPercent > 0.0f;
 	float Sent = bAShareOnAnAlly ? Damage * Arrived.AreaSkillShareOnAnAllyPercent / 100.0f : Damage;
+
+	// AND EVERY THIRD HIT ON A BURNING ENEMY DEALS MORE, while a self buff of the striker's states it: "While Ashen Edge
+	// lasts, every third hit you land on a burning enemy consumes its fire for 50% more damage" (DEM-SW-P-1, 2026-12-21).
+	// ASKED BEFORE THE BLOW, which may light, kill or put out what it strikes, and counted after it, below, when it
+	// landed. A "more" on the finished figure, so it multiplies with the striker's own; before the three stores are added,
+	// whose caps are measured against `Damage`. THE HITS THAT COUNT are the ones Flurry's filter below takes, with its
+	// extra strikes let through, as the crows' is. Null for every striker with no such buff.
+	const bool bMayCountABurningHit = !bAShareOnAnAlly && !Arrived.bIsDamageOverTime && !GadgetsPlayer && !TrapsPlayer
+		&& NamedCastBy.IsExplicitlyNull() && !Arrived.bIsConsequenceOfADeath && !Arrived.bIsRetaliation
+		&& !Arrived.bIsAnExplosionAtAnAilmentsEnd && !Arrived.bIsAShareOfDamageDoneToAnAlly
+		&& (!Arrived.bIsARowsAnswerToAnEvent || Arrived.bIsAnExtraStrike);
+	const TWeakObjectPtr<UCataclysmSelfBuffSkill> CountingTheHit = bMayCountABurningHit
+		? UCataclysmSelfBuffSkill::CountingBurningHits(Instigator, Target, Arrived.Skill.Get())
+		: nullptr;
+	const bool bConsumesTheFire = CountingTheHit.IsValid() && CountingTheHit->NextBurningHitConsumes();
+	if (bConsumesTheFire)
+	{
+		Sent *= CountingTheHit->ConsumingHitMultiplier();
+	}
 	if (Arrived.bIsMelee && !Arrived.bIsDamageOverTime && !bAShareOnAnAlly)
 	{
 		if (UCataclysmAbilitySystemComponent* Holder =
@@ -1606,6 +1627,13 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		FCataclysmDamageResult ThrallsOwnResult;
 		FCataclysmDamageResult* const Landed = OutResolved ? OutResolved : &ThrallsOwnResult;
 		const bool bDealt = ApplyDirectDamage(Instigator, Target, Sent, Arrived, Landed);
+		// AND THE HIT ON A BURNING ENEMY IS COUNTED NOW THAT IT HAS LANDED, or puts the fire out when it was the third
+		// (DEM-SW-P-1). BEFORE THE CALLER'S OWN BURN, which a skill stating `Burn=1` lays after this returns: that is a new
+		// fire. Before Flurry's extra strikes below too, each of which is a hit of its own.
+		if (bDealt && CountingTheHit.IsValid() && !Landed->bEvaded && !Landed->bRefusedByImmunityToAttacker)
+		{
+			CountingTheHit->NoteBurningHitLanded(Target, Sent, bConsumesTheFire);
+		}
 		// AND A LANDED BLOW OF A SKILL MADE FOR THE MOVEMENT SLOT MARKS WHAT IT STRUCK, for Glancing Cuts (the Death
 		// trees' slice C6b2, 2026-11-25): "Enemies your movement skill hits". The skill's own blow, its path damage and
 		// its end explosions all come through here naming it. Not an evaded blow, not one refused as immune to its
@@ -2656,6 +2684,13 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	if (Delivery.bCannotBeMitigated)
 	{
 		Spec.SetSetByCallerMagnitude(FName(CannotBeMitigatedDataName), 1.0f);
+	}
+
+	// AND WHETHER IT CANNOT KILL THE PLAYER, which the target reads among its saves from a lethal blow. The owner's
+	// ruling of 2026-12-21 for Thorns of Glass. Not stamped when false, so every other blow is as it was.
+	if (Delivery.bCannotKillThePlayer)
+	{
+		Spec.SetSetByCallerMagnitude(FName(CannotKillThePlayerDataName), 1.0f);
 	}
 
 	// AND THE SHARE OF ARMOUR A MODIFIER NAMING THE BLOW'S KIND SAYS IT IGNORES, which the target adds to
@@ -4489,6 +4524,14 @@ bool UCataclysmSkillEffects::IsBehind(const AActor* Attacker,
 	if (!IsValid(Attacker) || !IsValid(Target))
 	{
 		return false;
+	}
+
+	// OR WHEREVER THE ATTACKER STANDS, WHEN A BUFF OF ITS OWN SAYS SO: Slipstream's skill enchantment, "every hit you
+	// land in the 1 second after a movement skill counts as from behind" (DEM-DAG-P-2, 2026-12-21). HERE, because
+	// every question of who struck from behind is asked through this one function.
+	if (UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Attacker))
+	{
+		return true;
 	}
 
 	// FROM THE ATTACKER'S OWN PLACE, through the one body below. Ruled

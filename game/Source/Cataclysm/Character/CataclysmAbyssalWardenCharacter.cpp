@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 // For turning an ability's tag list into a container, the same way a
@@ -683,10 +684,10 @@ bool ACataclysmAbyssalWardenCharacter::ResolveBody(bool bIncludeAnimation)
 	}
 
 	USkeletalMesh* Body =
-		Cast<USkeletalMesh>(FSoftObjectPath(BodyMeshPath).TryLoad());
+		Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(BodyMeshPath));
 	if (!Body)
 	{
-		UE_LOG(LogCataclysm, Warning,
+		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(BodyMeshPath), LogCataclysm, Warning,
 			TEXT("Abyssal Warden art not found at %s, so it is keeping the "
 				 "placeholder cylinder. This is expected without the Paragon "
 				 "Grux pack; see game/docs/enemy-source-assets.md."),

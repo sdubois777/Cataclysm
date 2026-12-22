@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AnimationRuntime.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -206,10 +207,10 @@ bool ACataclysmWarlordCharacter::ResolveBody(bool bIncludeAnimation)
 	{
 		return false;
 	}
-	USkeletalMesh* Body = Cast<USkeletalMesh>(FSoftObjectPath(WarlordMeshPath).TryLoad());
+	USkeletalMesh* Body = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(WarlordMeshPath));
 	if (!Body)
 	{
-		UE_LOG(LogCataclysm, Warning,
+		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(WarlordMeshPath), LogCataclysm, Warning,
 			   TEXT("Warlord art not found at %s, so it is keeping the placeholder cylinder. This is expected anywhere "
 					"but the main checkout, which alone has the ParagonGreystone pack."),
 			   WarlordMeshPath);

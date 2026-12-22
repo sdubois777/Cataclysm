@@ -294,13 +294,9 @@ FString UCataclysmEmpireMapLayout::CityDetailDungeonLine(const UCataclysmEmpireR
 
 FString UCataclysmEmpireMapLayout::WalkDaysShown(float Days)
 {
-	// TENTHS FIRST, so 6.96 is 7.0 and reads as a whole number, and 6.84 reads "6.8".
-	const int64 Tenths = FMath::RoundToInt64(static_cast<double>(Days) * 10.0);
-	if (Tenths % 10 != 0)
-	{
-		return FString::Printf(TEXT("walk %.1f days"), static_cast<double>(Tenths) / 10.0);
-	}
-	const int64 Whole = Tenths / 10;
+	// WHOLE DAYS ONLY, the owner, 2026-12-21: "you can't have .x of a day". The run's figure is whole already
+	// (`UCataclysmEmpireRun::EffectiveWalkDaysFor`); this rounds the same way, so no caller can put a fraction on screen.
+	const int64 Whole = FMath::RoundToInt64(static_cast<double>(UCataclysmDayClock::WholeDays(Days)));
 	return FString::Printf(TEXT("walk %lld day%s"), Whole, Whole == 1 ? TEXT("") : TEXT("s"));
 }
 

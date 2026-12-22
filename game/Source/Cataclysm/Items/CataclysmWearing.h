@@ -261,6 +261,35 @@ public:
 		ECataclysmGearSlot Into = ECataclysmGearSlot::Count);
 
 	/**
+	 * Put a piece of gear on as it is picked up, when it takes nothing off. Issue #2981, asked for by the project owner on
+	 * 2026-11-28 and answered on 2026-12-21: "Fill both slots".
+	 *
+	 * WORN when a slot it fits is empty: any of the eight ring slots, and the second hand beside a one-handed weapon when
+	 * the two may stand together. A TWO-HANDED WEAPON ONLY WITH BOTH HANDS EMPTY, a character holding Both Hands Full
+	 * included. NOT WORN, and nothing changed, when it would take any worn piece off, when it goes in no slot, or when it
+	 * would cross the Consumption Threshold: a pickup is no place for that question, so the piece goes to the bag, where
+	 * wearing it asks. The bag is not touched here; the caller puts a piece that was not worn there.
+	 *
+	 * THE INVENTORY'S OWN EQUIP, `UCataclysmEquipmentComponent::Equip`, which `WearFromCarried` calls, so the stat line,
+	 * the skill pool and the hands follow in the same way. Asked first through `PreviewEquip`, the probe the tooltip uses.
+	 *
+	 * @param OutSlot  where it went. Untouched when it was not worn.
+	 * @param OutLine  the play loop's line for it, `FCataclysmPlayLoopLog::WoreLine`, for the caller to say after the line
+	 *                 of the pickup itself. Untouched when it was not worn.
+	 * @param DifficultyTier  as WearFromCarried's.
+	 * @return whether it was put on
+	 */
+	static bool WearPickedUp(UCataclysmEquipmentComponent* Equipment, const FCataclysmItem& Item,
+							 ECataclysmGearSlot& OutSlot, FString& OutLine, int32 DifficultyTier = 0);
+
+	/** `CrossingFor` for an item that is in no carried slot, null answering as an empty slot does. Issue #2981. */
+	static FCataclysmThresholdCrossing CrossingOf(
+		UCataclysmEquipmentComponent* Equipment,
+		const FCataclysmItem* Item,
+		int32 DifficultyTier = 0,
+		ECataclysmGearSlot Into = ECataclysmGearSlot::Count);
+
+	/**
 	 * What putting on the item in a carried slot would do to the Worn Residue.
 	 * An empty slot answers the Worn Residue now for both totals, so it never
 	 * crosses. Issue #2687.

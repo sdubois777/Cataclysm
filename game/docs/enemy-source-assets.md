@@ -25,6 +25,10 @@ Terra, Sparrow, Feng Mao, Murdock, Serath and Kwang. Measured on 2026-12-10 from
 as .uasset counts and bytes on disk in GiB, the unit the rows above are in (`ParagonSevarog/` is 1,448,860,252 bytes,
 1.35 GiB, and 1,067 .uasset files). Slice 1a dresses the first three, and slice 1b the other three.
 
+**Start the editor again after adding a creature's pack.** Since 2026-12-21 a body that is not on the disk is searched for
+once and not again until the editor or the game is closed (`CataclysmArtLookup`), so an editor that created the creature
+before its pack was there goes on showing the placeholder cylinder.
+
 One more free Paragon pack, `ParagonGreystone/`, plays War's Cataclysm boss, the Warlord (`docs/Proposal_War_Cataclysm_Boss.md`,
 the owner's pick of 2026-12-09): the White Tiger body `Skins/WhiteTiger/Meshes/Greystone_WhiteTiger`, its helm
 `SM_Greystone_TigerHelm`, the clips in `Greystone/Animations`, and the Deflect effect `P_Greystone_Deflect_Looping`.

@@ -961,8 +961,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// How many projectiles are added to the one a projectile skill fires,
 		// read by UCataclysmProjectileSkill::ExtraProjectilesWithRows where the
 		// skill fires, with the skill's tags. Ruled 2026-10-12: "Skills get +1-4
-		// to projectile count". A whole number, rounded where it is read. No
-		// gameplay attribute and no base.
+		// to projectile count". AND THE BOLTS ADDED TO EACH SHOT OF A BALLISTA OR A
+		// BOLT TURRET, read by ACataclysmMinion::ExtraBoltsOfAShot (issue #3267). A
+		// whole number, rounded where it is read. No gameplay attribute and no base.
 		TEXT("projectile_count"),
 		// How many projectiles each projectile of a skill splits into at the
 		// first enemy it does not pass through, read by
@@ -1385,6 +1386,53 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmSkillTemplate::WallHalfRingLengthCm: "Your Shield Wall is 8 meters long and bends around you in a
 		// half circle" (WAR-SHD-S-3).
 		TEXT("wall_bends_into_half_ring_metres"),
+		// For how many seconds after a movement skill ends every hit counts as from behind, while a buff runs, read by
+		// UCataclysmSelfBuffSkill::RearHitsAfterMovingSeconds: "While Slipstream lasts, every hit you land in the 1 second
+		// after a movement skill counts as from behind" (DEM-DAG-P-2).
+		TEXT("buff_rear_hits_after_moving_seconds"),
+		// Whether the ground a trade leaves goes with the creature traded with, read by
+		// UCataclysmMovementSkill::SwapGroundFollowsPartner: "Vesselstep's burning ground follows the creature you traded
+		// with for its 4 seconds" (DEM-STF-M-6).
+		TEXT("swap_ground_follows_partner"),
+		// How far away, in metres, a strike may gather what it catches at the aimed point, read by
+		// UCataclysmSkillTemplate::GathersAtAimWithinCm: "The Gathering gathers the heap at the aimed point up to 12
+		// meters away instead of at your feet" (DEM-WHP-U-2).
+		TEXT("gathers_at_aim_within_metres"),
+		// How many more enemies a curse passes to while it lasts, read by UCataclysmDebuffSkill::PassesToMoreEnemies at
+		// the use: "Madness spreads: every 2 seconds it passes from a mad enemy to one more enemy within 4 meters, up to
+		// 3" (DEM-WND-S-1).
+		TEXT("debuff_passes_to_more_enemies"),
+		// Within how many metres of the caster a buff's cast has the caster's gadgets fire a volley, read by
+		// UCataclysmSelfBuffSkill::GadgetsVolleyCm: "Your Phalanx Stance makes every gadget within 10 meters fire at every
+		// enemy in its range at once" (WAR-SPR-P-1).
+		TEXT("buff_gadgets_volley_metres"),
+		// How many metres each enemy a walked charge kills adds to it, read by UCataclysmMovementSkill::ExtendsPerKillCm:
+		// "Each enemy your Pale Rider kills adds 2 meters to the charge, up to 28 meters" (DTH-SPR-U-2).
+		TEXT("charge_extends_per_kill_metres"),
+		// How much more every third hit landed on a burning enemy deals while a buff runs, putting its fire out, read by
+		// UCataclysmSelfBuffSkill::ThirdBurningHitMorePercent: "While Ashen Edge lasts, every third hit you land on a
+		// burning enemy consumes its fire for 50% more damage" (DEM-SW-P-1).
+		TEXT("buff_third_burning_hit_consumes_more_percent"),
+		// How many seconds a kill adds to a running buff in place of its Fervour, read by
+		// UCataclysmSelfBuffSkill::SecondsAKillAddsNotFervour: "While Cold Blood lasts your kills give no Fervour; instead
+		// each adds 1 second to Cold Blood, up to 12 seconds" (DTH-SW-P-4).
+		TEXT("buff_kills_add_seconds_not_fervour"),
+		// For how many seconds after a buff ends its holder's attacks are quicker and reach less, read by
+		// UCataclysmSelfBuffSkill::QuickShortGripSeconds: "When Grim Reach ends, your grip slides back: for 5 seconds your
+		// attacks reach 2 meters less and are 40% faster" (DTH-SPR-P-4).
+		TEXT("buff_end_quick_short_grip_seconds"),
+		// The percent of a burn tick on an enemy carrying a skill's hex that reaches the enemies near it, read by
+		// UCataclysmDebuffSkill::BurnTickSplashPercent: "Each burn tick on a hexed enemy splashes 20% of its damage to
+		// enemies within 3 meters" (DEM-WND-P-6).
+		TEXT("debuff_burn_ticks_splash_percent"),
+		// The health and damage of what a summon skill raises, as rows on a base of 100, read by
+		// UCataclysmSummonSkill::HealthAndDamageShareOfWhatRises: "Exhume raises 2 Bone Reapers for the Fervour of one, each
+		// with 40% less health and damage" (DTH-GAX-U-3).
+		TEXT("summon_health_and_damage"),
+		// How many more minions share the Fervour one of a summon skill's would reserve, read by `FervourReserveFor` in
+		// CataclysmSkillTemplates.cpp with the skill's tags: "Exhume raises 2 Bone Reapers for the Fervour of one"
+		// (DTH-GAX-U-3).
+		TEXT("summon_reserve_shared_with"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.

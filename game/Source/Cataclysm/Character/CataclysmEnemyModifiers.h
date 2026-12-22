@@ -359,9 +359,12 @@ public:
 	/**
 	 * Infernal Sacrifice: what killing one ally is worth, and how often.
 	 *
-	 * EVERY FIGURE IS A JUDGEMENT. The row says "Sacrifice nearby allies to
-	 * heal yourself and gain temporary damage buffs" and states no healing, no
-	 * damage and no interval.
+	 * EVERY FIGURE WAS A JUDGEMENT, AND THE ROW STATES THEM SINCE 2026-12-21
+	 * (issue #2876). Until then it said "Sacrifice nearby allies to heal
+	 * yourself and gain temporary damage buffs", with no healing, no interval
+	 * and a damage buff the design had not chosen.
+	 * `tools/tests/test_apply_infernal_sacrifice_text.py` holds the row's
+	 * sentence to these three figures and to Commander's.
 	 *
 	 * ONE ALLY AT A TIME RATHER THAN ALL OF THEM. A creature that ate its
 	 * whole pack at once would remove the fight the player was having and
@@ -839,7 +842,9 @@ public:
 	 * damage." on 2026-11-18; "at most once per its own attack interval" replaced "once per hit" on 2026-11-19, and on
 	 * 2026-12-16 it became "Strikes back at whatever hits it with an attack or a skill, at most once per its own attack
 	 * interval, for its own attack damage. Auras and damage over time do not set it off." (the owner's ruling of that
-	 * day, chosen as "Hits only"; see `UCataclysmSkillEffects::IsAnAurasPulse`).
+	 * day, chosen as "Hits only"; see `UCataclysmSkillEffects::IsAnAurasPulse`). On 2026-12-21
+	 * "It cannot kill you, and its damage to you is never delayed or turned into Bleeding." was added at its end: the
+	 * owner's ruling of that day, and for its second half the coordinating session's; see `UCataclysmRetaliation::StrikeBack`.
 	 *
 	 * THE OWNER'S RULING OF 2026-11-18, the option chosen: "When struck, a reflecting creature hits back for its own
 	 * attack damage, sized by its strength like any other hit and reduced by your defences. Your own damage no longer

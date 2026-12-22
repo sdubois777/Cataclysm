@@ -12474,7 +12474,7 @@ class TestTheRollOfASkillsAilmentsWithNoBlow(GadgetRowsOnAMadeUpSheet):
         for change, said in (
                 ({"Ailment": None}, r"adds its chance to '\(none\)'"),
                 ({"Ailment": "Stagger"}, "adds its chance to 'Stagger'"),
-                ({"Event Value": 11}, "rolls its ailments within 11 metres"),
+                ({"Event Value": 16}, "rolls its ailments within 16 metres"),
                 ({"Value Kind": "flat"}, "states Value Kind 'flat'")):
             with pytest.raises(gen.DataError, match=said):
                 self.out(tmp_path, self.WORDS, [dict(self.ROW, **change)])

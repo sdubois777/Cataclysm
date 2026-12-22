@@ -150,7 +150,7 @@ def test_the_game_divides_the_rolled_floors_by_the_same_midpoint() -> None:
     code = cpp_code(SURGE_CPP)
 
     start = code.index("float FCataclysmDungeon::BiteScale() const")
-    body = code[start:code.index("float FCataclysmDungeon::WalkDaysPerFloor()")]
+    body = code[start:code.index("bool FCataclysmDungeon::AddsVoidStacks()")]
 
     assert "UCataclysmSurgeScheduler::SpecFor(Type, CityTier)" in body
     assert ("const float Typical = (Spec.LeastFloors + Spec.MostFloors) "
