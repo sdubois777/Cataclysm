@@ -23,12 +23,19 @@ done: the rule is the owner's design, and what is new here is what it covers and
   resolves and no day is charged, as for a death in an arena;
 - takes the mark and the captured build off the character, and leaves the residue on its worn items. The owner's
   decision O1 of 2026-11-02: "ONLY KILLING THE DOUBLE CLEARS THE MARK (or being consumed, once that exists)"; confirmed
-  for this change by the coordinating session on 2026-12-21. So the next item that crosses the threshold marks
-  the character again;
+  for this change by the coordinating session on 2026-12-21. What that left open is under PAST THE THRESHOLD, UNMARKED;
 - is named on the next run's empire map and in the notice the player stands up to: "Run lost on day 40 at tier 2: killed
   by your corrupted double on floor 3 of 12 of the Horde dungeon on Bulwark (1,2). This run replays tier 2 against ...".
 
 A dungeon level played with no run bound has nothing to lose, so there the player stands back up marked, as before.
+
+**PAST THE THRESHOLD, UNMARKED.** The question was asked, and the mark set, only by an item or craft that took the Worn
+Residue from below the threshold to at or past it. A consumed character keeps its residue, so it is past the threshold
+already: it could have worn any amount more and never been asked, marked or hunted again. Now a character past the
+threshold with no mark is asked at the next item or craft that raises its residue, and a yes marks it and captures its
+build as it is then. One that lowers the residue, or leaves it as it was, asks nothing, and a marked character is asked
+nothing more. A judgement of this session, sent to the coordinating session with the other way (the mark stays), which
+goes against O1. **What stays true:** a consumed character that changes no gear is not hunted in its new run.
 
 **WHAT COUNTS AS THE DOUBLE'S KILL.** Accepted by the coordinating session on 2026-12-21, so that no case is left for a
 player to find by testing. The double killed the player when its damage took the last of their health:
@@ -74,12 +81,13 @@ reads as an ordinary death and as a loss in an arena.
 **KNOWN AND LEFT.** A player who kills the double, and within the seconds its damage over time still has to run crosses
 the threshold again and dies of that damage, loses the run: the mark is what is asked, not which double laid it.
 
-**TESTS.** `Cataclysm.DoubleEndsTheRun.`, five tests:
+**TESTS.** `Cataclysm.DoubleEndsTheRun.`, six tests:
 - `AKillByTheDoubleLosesTheRunAndTheSameTierBeginsAgain`
 - `InAnArenaOfTheCataclysmDungeonTheLineSaysTheDoubleKilledThePlayer`
 - `EveryWayItsDamageTakesTheLastHealthIsItsKillAndNoOtherDeathIs`
 - `ThePlayerIsWarnedAsTheFloorIsEnteredTenSecondsBeforeAndAsItComes`
 - `AQuitBetweenTheKillAndStandingUpStillLosesTheRunWhenLoaded`
+- `ACharacterPastTheThresholdWithNoMarkIsAskedAtTheNextResidueItAdds`
 
 Three tests of `Cataclysm.ConsumptionDouble.` and one of `Cataclysm.ThresholdQuestion.` were changed for the new words, and
 `APlayerKilledByTheDoubleStaysMarked` now says it is the case with no run bound.

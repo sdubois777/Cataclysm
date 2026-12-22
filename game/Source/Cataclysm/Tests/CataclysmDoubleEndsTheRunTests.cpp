@@ -33,7 +33,9 @@
 #include "HAL/PlatformTime.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmInventoryComponent.h"
 #include "Items/CataclysmItem.h"
+#include "Items/CataclysmWearing.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmGameInstance.h"
@@ -809,6 +811,98 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmDoubleKillQuitTest,
 					  After->Walk.bKilledByTheConsumptionDouble);
 		}
 	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Past the threshold with no mark
+// ---------------------------------------------------------------------------
+
+/**
+ * A character whose double killed it stands past the threshold with no mark. A ring with residue asks the question, and a
+ * yes marks it and captures its build; a second such ring then asks nothing, being CONTROL: a marked character. With the
+ * mark off again, a ring of no residue and a helm of less than the one worn ask nothing and mark nothing. And the
+ * arithmetic the equip and the forge share, for each side of it. Prints "PAST UNMARKED".
+ */
+CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmPastTheThresholdUnmarkedTest,
+	"Cataclysm.DoubleEndsTheRun.ACharacterPastTheThresholdWithNoMarkIsAskedAtTheNextResidueItAdds")
+{
+	using namespace CataclysmDoubleEndsTheRunTest;
+
+	const auto Asks = [](float Now, float After, bool bUnmarked)
+	{
+		FCataclysmThresholdCrossing Crossing;
+		Crossing.Now = Now;
+		Crossing.After = After;
+		Crossing.Threshold = 1950.0f;
+		Crossing.bUnmarked = bUnmarked;
+		return Crossing.Crosses();
+	};
+	TestTrue(TEXT("CONTROL: from below to past it asks, marked or not"), Asks(1000.0f, 2000.0f, true)
+		&& Asks(1000.0f, 2000.0f, false));
+	TestFalse(TEXT("CONTROL: staying below it asks nothing"), Asks(1000.0f, 1900.0f, true));
+	TestTrue(TEXT("past it with no mark, more residue asks"), Asks(2000.0f, 2100.0f, true));
+	TestFalse(TEXT("past it with the mark, more residue asks nothing"), Asks(2000.0f, 2100.0f, false));
+	TestFalse(TEXT("the same residue asks nothing"), Asks(2000.0f, 2000.0f, true));
+	TestFalse(TEXT("less of it asks nothing"), Asks(2100.0f, 2000.0f, true));
+
+	FDoubleRunScene Scene;
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable() && Scene.Character->GetInventory()))
+	{
+		return false;
+	}
+	UCataclysmInventoryComponent* Bag = Scene.Character->GetInventory();
+	UCataclysmEquipmentComponent* Worn = Scene.Character->GetEquipment();
+	const auto Carry = [&](const TCHAR* Base, float Residue)
+	{
+		FCataclysmItem Item;
+		Item.Base = FName(Base);
+		Item.Residue = Residue;
+		return Bag->AddItem(Item);
+	};
+	const auto Wear = [&](int32 Slot)
+	{
+		ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
+		return UCataclysmWearing::WearFromCarried(Bag, Worn, Slot, Went);
+	};
+	const auto WentOn = [](ECataclysmWearResult Result)
+	{
+		return Result == ECataclysmWearResult::Worn || Result == ECataclysmWearResult::Swapped;
+	};
+	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
+	if (!TestTrue(TEXT("set-up: a helm of 3000 is worn with a yes"),
+				  WentOn(Scene.Character->WearPastTheThreshold(Carry(TEXT("Head_Helm"), 3000.0f), nullptr, Went)))
+		|| !TestTrue(TEXT("set-up: which marked the character"), Scene.State->IsMarkedByConsumption()))
+	{
+		return false;
+	}
+
+	// CONSUMED: the mark and the build off, the residue kept, as the loss leaves it.
+	Scene.State->ClearConsumptionMark();
+	const int32 FirstRing = Carry(TEXT("Ring_Band"), 100.0f);
+	const ECataclysmWearResult Asked = Wear(FirstRing);
+	TestEqual(TEXT("a ring with residue asks the question"), static_cast<int32>(Asked),
+			  static_cast<int32>(ECataclysmWearResult::WouldCrossConsumptionThreshold));
+	const bool bYes = WentOn(Scene.Character->WearPastTheThreshold(FirstRing, nullptr, Went));
+	TestTrue(TEXT("a yes puts it on"), bYes);
+	TestTrue(TEXT("and marks the character again"), Scene.State->IsMarkedByConsumption());
+	TestTrue(TEXT("with its build captured"), Scene.State->HoldsConsumptionBuild());
+	const ECataclysmWearResult WhileMarked = Wear(Carry(TEXT("Ring_Band"), 100.0f));
+	TestTrue(TEXT("CONTROL: marked, the next ring asks nothing"), WentOn(WhileMarked));
+
+	Scene.State->ClearConsumptionMark();
+	const float Before = Worn->WornResidue();
+	const ECataclysmWearResult NoResidue = Wear(Carry(TEXT("Boots_Sabatons"), 0.0f));
+	const ECataclysmWearResult Less = Wear(Carry(TEXT("Head_Helm"), 2900.0f));
+	AddInfo(FString::Printf(TEXT("PAST UNMARKED: asked %d, a yes put it on %s, while marked %d; boots of no residue %d, a "
+								 "lighter helm %d; residue %.0f then %.0f; marked %s"),
+							static_cast<int32>(Asked), bYes ? TEXT("yes") : TEXT("NO"), static_cast<int32>(WhileMarked),
+							static_cast<int32>(NoResidue), static_cast<int32>(Less), Before, Worn->WornResidue(),
+							Scene.State->IsMarkedByConsumption() ? TEXT("YES") : TEXT("no")));
+	TestTrue(TEXT("boots of no residue go on unasked"), WentOn(NoResidue));
+	TestTrue(TEXT("and so does a helm of less"), WentOn(Less));
+	TestEqual(TEXT("set-up: a hundred less is worn"), Worn->WornResidue(), Before - 100.0f, 0.01f);
+	TestFalse(TEXT("and neither marked the character"), Scene.State->IsMarkedByConsumption());
 	return true;
 }
 

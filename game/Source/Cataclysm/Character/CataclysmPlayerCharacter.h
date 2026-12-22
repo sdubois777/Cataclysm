@@ -576,8 +576,9 @@ public:
 	 * exists to close (ruled 2026-11-02). An equip that then does not happen takes the mark back, unless the character
 	 * was marked already, and raises the trigger once more so the record says so too.
 	 *
-	 * ONLY A CROSSING MARKS: a yes on an equip that stays below the threshold, or was already past it, puts the item on
-	 * and marks nothing.
+	 * ONLY A CROSSING MARKS: a yes on an equip that stays below the threshold, or one a marked character already past it
+	 * makes, puts the item on and marks nothing. A character past it with NO mark, as one its double killed is, is marked
+	 * by the next equip that raises its residue (`FCataclysmThresholdCrossing::Crosses`, issue #2693).
 	 *
 	 * AND THE CROSSING CAPTURES THE BUILD THE DOUBLE WEARS, AFTER THE EQUIP (the owner's decision of 2026-11-02, O4: the
 	 * double is the character as it was at the crossing), keeps it on the player state beside the mark, and raises the

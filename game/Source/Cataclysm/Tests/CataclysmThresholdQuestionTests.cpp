@@ -144,7 +144,9 @@ bool FCataclysmThresholdQuestionOnlyACrossingAsks::RunTest(const FString& Parame
 {
 	using namespace CataclysmThresholdQuestionTest;
 
-	// Ruled 2026-11-01: only the crossing asks, from below the threshold to at or past it.
+	// Ruled 2026-11-01: only the crossing asks, from below the threshold to at or past it. These are two components with
+	// no character, so no mark is asked for; a character past the threshold with no mark is
+	// `Cataclysm.DoubleEndsTheRun.`'s (issue #2693).
 	TestFalse(TEXT("below it and still below it: not asked"),
 			  IsAsked(*this, TEXT("500 worn, 500 more"), Of(HelmBase, 500.0f), Of(BootsBase, 500.0f), 1));
 	TestFalse(TEXT("a swap from past it to below it: not asked"),

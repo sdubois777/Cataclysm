@@ -1458,8 +1458,9 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoItemCraft(
 												 UCataclysmDropRoll::LoadAffixTable());
 	const float Added = Step.ResidueAfter - Before.Residue;
 
-	// THE THRESHOLD, FOR A WORN PIECE ONLY: a carried piece's residue is not worn. Only the crossing asks, the equip's
-	// reading of 2026-11-01 (`FCataclysmThresholdCrossing::Crosses`).
+	// THE THRESHOLD, FOR A WORN PIECE ONLY: a carried piece's residue is not worn. Only the crossing asks, and the equip's
+	// own question decides what one is (`FCataclysmThresholdCrossing::Crosses`).
+	ACataclysmPlayerState* State = Character->GetPlayerState<ACataclysmPlayerState>();
 	bool bCrosses = false;
 	if (Step.Target.bWorn)
 	{
@@ -1468,7 +1469,12 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoItemCraft(
 		// AS THE THRESHOLD COUNTS IT (Residue Protocols, slice C6): the residue the craft adds is counted the same way.
 		const float Now = UCataclysmWearing::CountedWornResidue(WorldContext, Equipment->WornResidue());
 		const float After = UCataclysmWearing::CountedWornResidue(WorldContext, Equipment->WornResidue() + Added);
-		bCrosses = Now < Threshold && After >= Threshold;
+		FCataclysmThresholdCrossing Crossing;
+		Crossing.Now = Now;
+		Crossing.After = After;
+		Crossing.Threshold = Threshold;
+		Crossing.bUnmarked = State != nullptr && !State->IsMarkedByConsumption();
+		bCrosses = Crossing.Crosses();
 		if (bCrosses && !bConfirmedPastThreshold)
 		{
 			OutMessage = FString::Printf(
@@ -1482,7 +1488,6 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoItemCraft(
 	// THE MARK BEFORE THE CHANGE, as `WearPastTheThreshold` sets it, so the record the craft writes holds it. A craft that
 	// did not happen takes back the mark it set, and only that one: a cleanse, which lowers residue, never crosses, so
 	// it never clears a mark already made (Q26).
-	ACataclysmPlayerState* State = Character->GetPlayerState<ACataclysmPlayerState>();
 	const bool bWasMarked = State != nullptr && State->IsMarkedByConsumption();
 	if (bCrosses && State != nullptr)
 	{

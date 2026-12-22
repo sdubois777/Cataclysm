@@ -6,6 +6,7 @@
 
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
+#include "GameFramework/Pawn.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmForge.h"
@@ -15,6 +16,7 @@
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayLoopLog.h"
+#include "Player/CataclysmPlayerState.h"
 
 ECataclysmWearResult UCataclysmWearing::WearFromCarried(
 	UCataclysmInventoryComponent* Inventory,
@@ -504,6 +506,9 @@ FCataclysmThresholdCrossing UCataclysmWearing::CrossingFor(
 	{
 		Crossing.After = CountedWornResidue(Equipment, Equipment->WornResidueIfEquipped(*Carried, Into));
 	}
+	const APawn* Wearer = Cast<APawn>(Equipment->GetOwner());
+	const ACataclysmPlayerState* State = Wearer ? Wearer->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	Crossing.bUnmarked = State && !State->IsMarkedByConsumption();
 	return Crossing;
 }
 

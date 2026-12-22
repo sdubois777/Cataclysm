@@ -128,13 +128,25 @@ struct FCataclysmThresholdCrossing
 	int32 Tier = 1;
 
 	/**
+	 * Whether the wearer is a character that does not carry the Consumption mark. False for a wearer that is no
+	 * character, which has no mark to carry. Issue #2693.
+	 */
+	bool bUnmarked = false;
+
+	/**
 	 * Whether the player is asked: below the threshold now, and at or past it
 	 * once it is on. ONLY THE CROSSING ASKS, a reading of the design's "would
 	 * take Worn Residue to or past the threshold" ruled on 2026-11-01: a character
 	 * already past it is not asked again at every equip, and an equip that
 	 * brings it back below is never asked about.
+	 *
+	 * AND A CHARACTER PAST THE THRESHOLD WITH NO MARK IS ASKED AT THE NEXT THING THAT RAISES ITS RESIDUE. Issue #2693. A
+	 * character its double killed keeps its residue and loses its mark, so it stands past the threshold already, and
+	 * without this it could put on any amount more and never be asked, marked or hunted again. A marked character is
+	 * asked nothing more, and neither is anybody about a change that lowers the residue or leaves it as it was.
+	 * The hundredth is for two sums of the same residues added in another order.
 	 */
-	bool Crosses() const { return Now < Threshold && After >= Threshold; }
+	bool Crosses() const { return After >= Threshold && (Now < Threshold || (bUnmarked && After > Now + 0.01f)); }
 };
 
 /**
