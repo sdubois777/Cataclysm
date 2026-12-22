@@ -1314,7 +1314,9 @@ def saves_failure(tests: TestOutcome | None, saves_line: str) -> str | None:
     if left == 0:
         return None
     names = parts.group(3) or "(the line names none)"
-    return (f"FAILED: the tests left {left} save slot{'' if left == 1 else 's'} behind in game/Saved/SaveGames: "
+    # A RUN IN SEVERAL EDITORS SAYS IN WHICH EDITOR'S FOLDER EACH SLOT IS (`unreal_parallel.saves_together`).
+    where = "" if "(in game/Saved_Tests" in names else " in game/Saved/SaveGames"
+    return (f"FAILED: the tests left {left} save slot{'' if left == 1 else 's'} behind{where}: "
             f"{names}. A run whose tests leave slots fails, a narrow one included; nothing was deleted. Issue #2673.")
 
 
@@ -2211,7 +2213,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     divided = division_for(arguments, declared)
     if len(divided) > 1:
         together = unreal_parallel.run(arguments.prefix, divided, declared)
-        tests, log_text, problems = together.tests, together.text, together.problems
+        tests, log_text, problems = together.tests, together.text, list(together.problems)
         saves_line, mcp_line = together.saves_line, together.mcp_line
     else:
         tests = run_automation_tests(arguments.prefix)
@@ -2219,7 +2221,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         log_text = TEST_LOG.read_text(encoding="utf-8", errors="replace") if TEST_LOG.is_file() else ""
         saves_line, mcp_line = test_saves_line(log_text), mcp_server_line(log_text)
         # NOT OF A CRASHED RUN, which fails for that: every test it did not reach would be named as well.
-        problems = () if tests.crashed else unreal_parallel.coverage_problems(
+        problems = [] if tests.crashed else unreal_parallel.coverage_problems(
             arguments.prefix, declared, COMPLETED_PATH.findall(log_text))
     print(f"Tests: {tests.summary}")
     # AND EACH GROUP'S COUNT WHEN THE PREFIX NAMES SEVERAL, one line each, so one editor start can stand for a window's
@@ -2228,6 +2230,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if len(prefixes) > 1:
         for group in group_results(log_text, prefixes):
             print(group.summary)
+            # ASKED FOR ALONE IT WOULD FAIL, because a run that performs no test does. A misspelt or renamed group.
+            if not group.performed and not tests.crashed:
+                problems.append(f"FAILED: the group {group.prefix} ran no test.")
     # WHAT THE TESTS' SAVE SLOTS CAME TO, beside the result. Printed since #2658; part of the exit code since #2673
     # (`saves_failure`).
     print(saves_line)
@@ -2247,7 +2252,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     # refused. Printing "No test results were read" there would be false, and
     # false in the direction of sending the reader to look for a crashed editor.
     # So this asks the question it means. Issues #436 and #1736.
-    if tests.crashed:
+    #
+    # NOT WHEN ONE OF SEVERAL EDITORS CRASHED: the others' results were read, and `problems` names the one that did.
+    if tests.crashed and not problems:
         print(f"No test results were read from {TEST_LOG}. Either the run did "
               f"not happen or its log could not be read. That is reported as a "
               f"failure rather than a pass on purpose; see issue #436.")

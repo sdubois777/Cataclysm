@@ -297,12 +297,70 @@ def test_a_test_that_ran_in_two_editors_fails_the_run(editors: Editors, capsys) 
     assert code == 1 and f"FAILED: 1 test ran more than once: {ran_again[0]}." in printed, printed
 
 
+@pytest.mark.parametrize("processes", ["3", "1"])
+def test_one_name_declared_twice_fails_the_run(editors: Editors, capsys, monkeypatch, processes) -> None:
+    """The engine holds one of the two, so the other never runs, and the name is among those that did."""
+    monkeypatch.setattr(unreal_build, "declared_tests", lambda: (*SUITE, SUITE[3]))
+    code, printed = command_line(capsys, "--processes", processes)
+    assert code == 1 and "Tests: 24 tests performed, 24 succeeded, 0 failed\n" in printed, printed
+    assert ("FAILED: 1 test declared more than once in the source, where the engine keeps one test for a name: "
+            f"{SUITE[3]}." in printed), printed
+
+
+@pytest.mark.parametrize("processes", ["3", "1"])
+def test_a_declared_name_no_whole_run_picks_fails_the_run(editors: Editors, capsys, monkeypatch, processes) -> None:
+    """CONTROL: a run of one group is not asked for it."""
+    monkeypatch.setattr(unreal_build, "declared_tests", lambda: (*SUITE, "Another.Name.Entirely"))
+    code, printed = command_line(capsys, "--processes", processes)
+    assert code == 1 and ('FAILED: 1 test the source declares without "Cataclysm" in the name, which no run picks: '
+                          "Another.Name.Entirely." in printed), printed
+    code, printed = command_line(capsys, "--prefix", "Cataclysm.Alpha.")
+    assert code == 0 and "FAILED" not in printed, printed
+
+
+@pytest.mark.parametrize("processes", ["2", "1"])
+def test_a_group_of_several_that_ran_no_test_fails_the_run(editors: Editors, capsys, processes) -> None:
+    """A misspelt group. Asked for alone it fails too, because the run performs nothing."""
+    code, printed = command_line(capsys, "--processes", processes, "--prefix", "Cataclysm.Alpha.+Cataclysm.Nowhere.")
+    assert "Group Cataclysm.Alpha.: 9 tests performed, 9 succeeded, 0 failed\n" in printed, printed
+    assert code == 1 and "FAILED: the group Cataclysm.Nowhere. ran no test.\n" in printed, printed
+    editors.commands.clear()
+    code, printed = command_line(capsys, "--processes", processes, "--prefix", "Cataclysm.Alpha.+Cataclysm.Beta.")
+    assert code == 0 and "FAILED" not in printed, printed
+
+
+def test_the_runs_log_is_held_open_while_its_editors_run(editors: Editors, capsys, monkeypatch) -> None:
+    """So another run in the same worktree is refused, as it is while the one editor of an ordinary run writes that log.
+    Windows refuses to delete an open file. Elsewhere it can be deleted, so there only the open file is shown."""
+    opened, open_, start, held = [], pathlib.Path.open, editors.start, []
+
+    def noted(path: pathlib.Path, *arguments, **named):
+        file = open_(path, *arguments, **named)
+        if path == unreal_build.TEST_LOG:
+            opened.append(file)
+        return file
+
+    def another_run_begins(command):
+        held.append(bool(opened) and not opened[-1].closed)
+        if sys.platform == "win32":
+            with pytest.raises(unreal_build.FileStillHeld):
+                unreal_build.delete_when_released(unreal_build.TEST_LOG, limit_seconds=0.0)
+        return start(command)
+
+    monkeypatch.setattr(pathlib.Path, "open", noted)
+    monkeypatch.setattr(unreal_parallel, "start_editor", another_run_begins)
+    code, printed = command_line(capsys)
+    assert held == [True, True, True] and code == 0, printed
+    assert all(file.closed for file in opened)
+
+
 def test_an_editor_that_crashes_fails_the_run_though_every_other_passed(editors: Editors, capsys) -> None:
     """Its log stops during a test. The count must be unknown, not the other editors' total."""
     editors.change[2] = lambda lines: lines[:-3]
     code, printed = command_line(capsys)
     assert code == 1 and "Tests: unknown tests performed" in printed, printed
     assert "FAILED: process 2 never said how many tests it performed" in printed, printed
+    assert "No test results were read" not in printed, "the other editors' results were, and are printed"
     assert unreal_parallel.saved_folder(2).is_dir(), "its crash report would be in there"
 
 
@@ -330,7 +388,7 @@ def test_an_editor_that_shared_the_saved_folder_fails_the_run(editors: Editors, 
 @pytest.mark.parametrize("old, new, said", [
     ("Result={Success}", "Result={Fail}", "failed: "),
     ("2 written and deleted, 0 left behind", "2 written and deleted, 1 left behind: Run_A",
-     "FAILED: the tests left 1 save slot behind"),
+     "FAILED: the tests left 1 save slot behind: Run_A (in game/Saved_Tests3/SaveGames)."),
     ("Test saves:", "Nothing about saves:", "FAILED: the clean-up's summary was not logged"),
     ("Log file open", "LogModelContextProtocol: Starting MCP server on port 8000", "MCP server: started on port 8000"),
     ("Log file open", "LogInit: Failed to register test with the name 'FTwin'", "refused to register 1 test"),

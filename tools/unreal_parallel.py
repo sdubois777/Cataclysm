@@ -416,17 +416,22 @@ def coverage_problems(asked_for: str, declared: Sequence[str], ran: Iterable[str
     """
     prefixes = unreal_build.split_prefixes(asked_for)
     times_run = collections.Counter(ran)
-
+    named = picked_by(declared, prefixes)
     problems = []
-    for whose, names in (("the source declares", declared), ("the engine holds", engine_list)):
-        never = sorted(set(picked_by(names, prefixes)) - set(times_run))
-        if never:
-            problems.append(f"FAILED: {len(never)} {'test' if len(never) == 1 else 'tests'} {whose} ran in no process: "
-                            f"{some_of(never)}.")
-    twice = sorted(name for name, count in times_run.items() if count > 1)
-    if twice:
-        problems.append(f"FAILED: {len(twice)} {'test' if len(twice) == 1 else 'tests'} ran more than once: "
-                        f"{some_of(twice)}.")
+
+    def fail(names: Iterable[str], why: str) -> None:
+        if some := sorted(names):
+            problems.append(f"FAILED: {len(some)} {'test' if len(some) == 1 else 'tests'} {why}: {some_of(some)}.")
+
+    fail(set(named) - set(times_run), "the source declares ran in no process")
+    fail(set(picked_by(engine_list, prefixes)) - set(times_run), "the engine holds ran in no process")
+    fail((name for name, count in times_run.items() if count > 1), "ran more than once")
+    # THE ENGINE KEEPS ONE TEST FOR A NAME, as far as its headers and the lists it logs show. The other never runs, and
+    # the name is among those that did.
+    fail((name for name, count in collections.Counter(named).items() if count > 1),
+         "declared more than once in the source, where the engine keeps one test for a name")
+    if asked_for == unreal_build.WHOLE_SUITE:
+        fail(set(declared) - set(named), f"the source declares without \"{asked_for}\" in the name, which no run picks")
     return problems
 
 
@@ -456,7 +461,7 @@ def saves_together(results: Sequence[ProcessResult]) -> str:
         written += int(parts.group(1))
         left += int(parts.group(2))
         if parts.group(3):
-            names.append(f"{parts.group(3)} (in {saved_folder(result.number).name})")
+            names.append(f"{parts.group(3)} (in game/{saved_folder(result.number).name}/SaveGames)")
     return f"Test saves: {written} written and deleted, {left} left behind" + (": " + ", ".join(names) if names else "")
 
 
@@ -480,26 +485,30 @@ def run(prefix: str, divided: Sequence[Share], declared: Sequence[str], *,
     began = time.monotonic()
     running: dict[int, subprocess.Popen] = {}
     took: dict[int, float] = {}
-    try:
-        for number, share in zip(numbers, divided, strict=True):
-            print(f"Process {number} of {len(divided)}: {len(share.names)} tests, recorded as {share.seconds:.0f} s.",
-                  flush=True)
-            running[number] = start(editor_command(number, share))
-        while True:
-            for number, editor in running.items():
-                if number not in took and editor.poll() is not None:
-                    took[number] = time.monotonic() - began
-            if len(took) == len(running):
-                break
-            wait(0.5)
-    finally:
-        # STOPPED IF THIS IS, as `subprocess.run` does for the one editor of an ordinary run.
-        for number, editor in running.items():
-            if number not in took:
-                editor.kill()
-
     results = []
+    # OPEN FROM BEFORE THE FIRST EDITOR STARTS, though nothing is written to it until the last has ended. The one editor
+    # of an ordinary run holds this file while it runs, so another run in the same worktree waits for it and is refused
+    # (`unreal_build.delete_when_released`). These editors write to logs of their own, so without this such a run
+    # started, held the file itself, and the join below failed.
     with unreal_build.TEST_LOG.open("wb") as joined:
+        try:
+            for number, share in zip(numbers, divided, strict=True):
+                print(f"Process {number} of {len(divided)}: {len(share.names)} tests, recorded as "
+                      f"{share.seconds:.0f} s.", flush=True)
+                running[number] = start(editor_command(number, share))
+            while True:
+                for number, editor in running.items():
+                    if number not in took and editor.poll() is not None:
+                        took[number] = time.monotonic() - began
+                if len(took) == len(running):
+                    break
+                wait(0.5)
+        finally:
+            # STOPPED IF THIS IS, as `subprocess.run` does for the one editor of an ordinary run.
+            for number, editor in running.items():
+                if number not in took:
+                    editor.kill()
+
         for number in numbers:
             wrote = process_log(number).is_file()
             results.append(ProcessResult(number, took[number], read_log(number, joined) if wrote else "", wrote,
