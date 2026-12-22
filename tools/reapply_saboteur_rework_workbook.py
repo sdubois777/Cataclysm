@@ -117,10 +117,10 @@ class SkillCell:
 
 
 _TURRET_START = ("Fire a specially designed bolt into the ground that deploys into a stationary bolt turret. The turret "
-                 "automatically fires at the nearest enemy within 10 meters every 1.5 seconds, dealing damage and "
+                 "automatically fires at the nearest enemy within 10 meters every 1.6 seconds, dealing damage and "
                  "applying bleed on each hit. ")
 _BALLISTA_START = ("Hammer a ballista into the ground at your location. The ballista automatically fires massive bolts "
-                   "at the furthest enemy within 15 meters every 2 seconds, dealing enormous damage and pinning struck "
+                   "at the furthest enemy within 15 meters every 2.1 seconds, dealing enormous damage and pinning struck "
                    "enemies in place for 1 second. ")
 _FORTRESS_START = ("Slam your spear into the ground to instantly deploy 2 ballista turrets and 3 ground spike traps "
                    "arranged around your position. All deployed gadgets and traps from this ability are fully armed "

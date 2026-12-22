@@ -414,9 +414,14 @@ def test_three_imps_out_damage_the_summoners_own_basic_attack_at_every_tier():
     minion damage is re-fitted in its own later slice, issue #2903, and the
     coordinating session ruled on 2026-11-25 that these pins hold what the game
     does now until then. #2903 restores the owner's rule and removes this note.
+
+    AND AGAIN ON 2026-12-22: tiers 1 and 5 fall below as well, at 0.96 and 0.93, and
+    tiers 6 to 8 read 0.71 to 0.73. THE GAME DID NOT CHANGE: an imp stated at 1.0
+    seconds between attacks attacked every 1.1, and the table now states 1.1 (the
+    owner: "As strong as today").
     """
     imp = minion_rows()["Imp"]
-    holds_until_2903 = {1: True, 2: True, 3: True, 4: True, 5: True, 6: False, 7: False, 8: False}
+    holds_until_2903 = {1: False, 2: True, 3: True, 4: True, 5: False, 6: False, 7: False, 8: False}
     for tier in range(1, 9):
         level = pp.reference_character(tier).level
         squad = squad_per_second(imp, level, IMP_MAX_ACTIVE)
@@ -440,7 +445,8 @@ def test_a_mote_is_the_weaker_body():
 
 def test_a_full_swarm_of_motes_deals_less_than_a_full_squad_of_imps():
     """The project owner left the size of the difference open and it is set at
-    about three quarters. The swarm is paid back by the burst each mote leaves
+    about two thirds since 2026-12-22: three quarters by the seconds the two stated
+    until then, and two thirds by what they did, which the table states now. The swarm is paid back by the burst each mote leaves
     when it expires, which an imp only gives when a fourth is summoned over the
     cap."""
     imp, mote = minion_rows()["Imp"], minion_rows()["Mote"]
@@ -448,7 +454,7 @@ def test_a_full_swarm_of_motes_deals_less_than_a_full_squad_of_imps():
         level = pp.reference_character(tier).level
         motes = squad_per_second(mote, level, MOTE_MAX_ACTIVE)
         imps = squad_per_second(imp, level, IMP_MAX_ACTIVE)
-        assert 0.70 <= motes / imps <= 0.80, (
+        assert 0.60 <= motes / imps <= 0.75, (
             f"at difficulty tier {tier} four motes deal {motes / imps:.2f}x "
             f"what three imps deal")
 
@@ -481,6 +487,10 @@ def test_a_minion_keeps_pace_with_its_summoner_rather_than_running_away():
     1.02, 0.78, 0.80 and 0.80, so tiers 6 to 8 fall below the band. Until #2903
     re-fits minion damage, those three tiers are held to the band 0.75 to 2.0
     and the others to the band below; #2903 restores 1.0 everywhere.
+
+    AND ON 2026-12-22, when the imp's stated 1.0 seconds between attacks became the
+    1.1 it did: the ratios are 0.96, 1.26, 1.22, 1.10, 0.93, 0.71, 0.73 and 0.73.
+    Tiers 1 and 5 are held to 0.90 and tiers 6 to 8 to 0.65 until #2903.
     """
     imp = minion_rows()["Imp"]
     ratios = {}
@@ -490,7 +500,7 @@ def test_a_minion_keeps_pace_with_its_summoner_rather_than_running_away():
                         / pd.damage_per_second(tier, SUMMONER_WEAPON))
 
     for tier, ratio in ratios.items():
-        floor = 0.75 if tier >= 6 else 1.0  # 0.75 until #2903
+        floor = 0.65 if tier >= 6 else 0.90 if tier in (1, 5) else 1.0  # 1.0 everywhere from #2903
         assert floor < ratio < 2.0, (
             f"at difficulty tier {tier} three imps are worth {ratio:.2f}x the "
             f"summoner's own basic attack, outside the band this test holds. "

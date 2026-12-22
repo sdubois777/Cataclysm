@@ -18,8 +18,8 @@ see two numbers in one paragraph. It could not see that the paragraph was alread
 false. The design justified its rule "for two skills", and
 `game/Data/WeaponSkills.csv` holds SIX skills tagged `Type.Minion`. Two of those
 six state their own health and attack rate in their descriptions -- a bolt turret
-has 200 health and fires every 1.5 seconds, a ballista has 500 health and fires
-every 2 seconds -- which the rule of "once per second, no stats of its own"
+has 200 health and fires every 1.6 seconds, a ballista has 500 health and fires
+every 2.1 seconds -- which the rule of "once per second, no stats of its own"
 contradicted outright. Nothing noticed for a year.
 
 So this file now checks the design against the data rather than against one
@@ -216,7 +216,7 @@ def test_the_document_no_longer_says_there_are_two_minion_skills(
 
 @pytest.mark.parametrize(
     "skill_name,health,interval",
-    [("Bolt Turret", 200, 1.5), ("Ballista", 500, 2)],
+    [("Bolt Turret", 200, 1.6), ("Ballista", 500, 2.1)],
 )
 def test_the_two_stat_blocks_the_document_quotes_are_in_the_data(
         section, minion_skills, skill_name, health, interval):

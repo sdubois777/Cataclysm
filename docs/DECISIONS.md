@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-22 — Creatures, minions and turrets attack as often as they are stated to, so every enemy attacks 4% to 14% more often than before
+## 2026-12-22 — Creatures, minions and turrets attack as often as they are stated to: enemies attack 4% to 14% more often, and the player's minions stay as strong as they were
 
 **SAID FIRST.** Not run in Unreal yet, and nobody has played it. The percentages are calculated and not measured in the game.
 
@@ -11,7 +11,7 @@ next interval was counted from that thought. So every interval was rounded up to
 seconds between attacks attacked once a second, and an interval that is itself a whole number of quarter seconds lost a thought
 about every second time.
 
-**RULED (the coordinating session), for everybody: enemies, minions and turrets.** The next interval counts from when the attack was
+**RULED (the coordinating session): one clock for everybody, enemies, minions and turrets.** The next interval counts from when the attack was
 due, if this is the first thought since. The same holds for an ability's cooldown and for the pause between two abilities. It is
 the rule the player's own held attack has had since 2026-12-21. The simulation divides damage by the stated intervals, enemies
 included, and one rule needs no exception.
@@ -19,7 +19,28 @@ included, and one rule needs no exception.
 **WHAT STAYS.** An attack that waited for something else, for its target to come into reach or for the creature to turn, counts from
 when it was made: no attack is ever owed. One gap can still be a quarter second shorter or longer than stated; the average is not.
 
-**NOT PROVED.** Whether the enemies are now too strong. No other figure was changed for it.
+**THE PLAYER'S MINIONS AND TURRETS: THE OWNER, 2026-12-22, "As strong as today".** With the exact clock alone they would have attacked
+4% to 25% more often, a Mote, a Shade and a Wisp the most, against the owner's words of 2026-12-17: "Keep summons as they are for now...
+they almost feel too strong starting off". The coordinating session asked the owner whether they should gain that or stay as strong as
+today. So their STATED seconds between attacks become the pace they had. Those are calculated, not measured, and hold within about 2%
+(`tools/apply_minion_attack_intervals_2026_12_22.py` writes them):
+
+| Kind | Stated before | Stated now |
+| :-- | :-- | :-- |
+| Mote, Shade, Wisp | 0.8 | 1.0 |
+| Imp, Tyrant's minion, Warhound, Barrow Guard | 1.0 | 1.1 |
+| Bolt Turret, Husk, Skeletal Mage | 1.5 | 1.6 |
+| Ballista, Bone Reaper | 2.0 | 2.1 |
+| Iron Fortress's spike trap | 3.0 | 3.1 |
+
+**FOUR KINDS KEEP THEIR 1.0.** A gadget and a trap that an enchantment makes out of a skill cast that skill on a clock of their own. The
+decoy of Foul Wake attacks nothing. The Effigy deals nothing by itself; its enchantment says it looses a bolt "every second", which it
+now does, where it was about every 1.1 seconds.
+
+**A CREATURE TAKEN BY SUBJUGATE KEEPS ITS OWN KIND'S PACE**, so it attacks 4% to 14% more often than before, as the enemies of its kind do.
+
+**NOT PROVED.** Whether the enemies are now too strong. A minion whose attack speed is raised was rounded differently before, so with
+such an item its strength can differ from before by more than 2%.
 
 ---
 
