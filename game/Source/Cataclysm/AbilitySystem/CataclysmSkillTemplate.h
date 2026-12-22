@@ -49,7 +49,7 @@ public:
 	/**
 	 * The level a skill NOT GRANTED is priced at, for a screen showing what it would cost: its holder's level of its row,
 	 * 1 for one never used. 0, the default, for every granted skill, whose level is its holder's. Read first by
-	 * `UCataclysmSkillLevels::CostFactorOf`. Issue #2804: the skill-assignment tooltip prices a skill through a transient
+	 * `UCataclysmSkillLevels::LevelPricedAt`. Issue #2804: the skill-assignment tooltip prices a skill through a transient
 	 * template stamped from its row, which no player holds.
 	 */
 	int32 PreviewSkillLevel = 0;

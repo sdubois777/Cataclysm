@@ -798,7 +798,9 @@ class SkillSlot:
 # The basic attack is automatic, so there is no button to press and no rotation
 # to perform; it is income for being in a fight. And the Heavy Attack, the
 # primary damage button, is affordable from mana regeneration alone with no hits
-# landing at all -- see the guard below. Mana on hit pays for everything else, so
+# landing at all, at skill levels 1 to 5 -- see the guard below, which checks
+# skill level 1. A skill's level raises its mana cost (issue #3021), and from
+# level 6 the automatic hits are needed too. Mana on hit pays for everything else, so
 # it is a supplement rather than the source. Path of Exile treats mana on hit as
 # ordinary sustain for exactly this reason.
 # --------------------------------------------------------------------------
@@ -961,6 +963,10 @@ def _check_the_primary_damage_button_needs_no_basic_attacks() -> None:
     Mana on hit then pays for the other slots and is a supplement rather than
     the source.
 
+    AT SKILL LEVEL 1, whose costs the slot table states. A skill's level raises its
+    mana cost to about 1.5 times (issue #3021), which regeneration alone does not
+    pay from skill level 6 up; the automatic basic attack makes up the rest.
+
     Checked against the WORST case, the class with the smallest regeneration
     relative to its costs. Costs are the same for every class, so whichever
     class has the least mana regeneration is the binding one.
@@ -1020,7 +1026,7 @@ def reserved_mana(base: float, skill_level: int = 1,
     """The maximum mana one aura holds while it is on.
 
     `base` is the slot's figure at skill level 1 (50 for the Aura). The skill's
-    own level lowers it by the cost factor every skill cost has, 0.9642 a level,
+    own level lowers it by the factor every reserve and Fervour cost has, 0.9642 a level,
     so about 25 at skill level 20. The key an aura sits on does not change it:
     no "Ultimate key doubles it" rule exists (ruled 2026-11-27, correcting the
     design draft). Then:

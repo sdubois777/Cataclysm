@@ -2,6 +2,89 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A skill's mana cost rises with its level, by 1.0216 a level to about 1.5 times at level 20; its Fervour cost and its reserves keep falling (#3021)
+
+**SAID FIRST.**
+- **Nobody has played it.** 1.5 is a first guess, to tune in play.
+- **A LEVELLED HEAVY ATTACK IS NO LONGER PAID FOR BY REGENERATION ALONE.** At character level 100 it spends 10 mana a second
+  at skill level 1 and 15.0 at skill level 20, against 10.9 regenerated. From skill level 6 it needs basic attacks to land
+  too: the two together give 18.7 a second. The basic attack is automatic, so this adds no button press. The design document
+  said that regeneration alone keeps mana on hit from being a generator, and now says where that holds.
+- **THREE ULTIMATES COST MORE THAN A CHARACTER ON THE RAVAGER'S MANA LINE HAS WITH NO MANA FROM GEAR OR MIND.** Pandemic,
+  Worldbreaker and Whirlwind of Steel cost 300 at skill level 1 and 450 at 20; that line has 436 at level 100. It happens
+  from character level 67. No other priced skill, and no other class's mana line, reaches its whole pool.
+- **A build that pays with health pays the risen number in health** (Water to Blood changes the pool and not the price).
+
+**THE RULING.** The owner, 2026-12-02, issue #3021: "as skills level their man costs should go up probably, but not in a
+flat manner because we still want them to be playable for players as they're leveling." On 2026-12-21 the owner took the
+coordinating session's pick: the mana cost rises slowly to about 1.5 times at level 20, a first guess; Fervour costs, and
+what minions, traps and gadgets reserve, keep falling as they did. The coordinating session gave the shape: today's formula
+with a constant of its own for mana. **This replaces the mana half of the entry of 2026-11-21, "A skill's level lowers its
+costs" (#2802).** An aura's reservation still falls with its skill's level.
+
+**RESEARCH.** Read on poedb.tw on 2026-12-21, each gem's level table (poedb.tw/us/Fireball, poedb.tw/us/Cleave):
+
+| Path of Exile 1 gem | Mana at gem level 1 | 5 | 10 | 15 | 20 |
+| :-- | --: | --: | --: | --: | --: |
+| Fireball | 5 | 7 | 11 | 16 | 20 |
+| Cleave | 7 | 8 | 9 | 11 | 13 |
+
+- The shape fits: a small rise at each level, no jumps. A fixed factor a level is close to Cleave's, whose level 20 is 1.86
+  times its level 1.
+- **The size is this game's judgement.** A Path of Exile gem's level also stands for the character's level, which this
+  game's costs follow separately (a cost rides the default mana pool), so 1.86 and 4 are not comparable with 1.5.
+- Last Epoch: the one page that could be read says nothing on mana by skill level; the others refused automated reading.
+
+**WHAT CHANGED.**
+- `UCataclysmSkillLevels::ManaCostFactorPerLevel` (1.0216), `ManaCostFactor`, `ManaCostFactorOf` and `LevelPricedAt`, new.
+  `UCataclysmGameplayAbility::ManaCostAtTheHoldersLevel` multiplies by the mana factor; `FervourCostFor`,
+  `ManaReservationFor` and the summon, gadget and trap reserves keep `CostFactorOf`, 0.9642 a level.
+- The skill bar and the skill page read the same cost function as the payment, so they needed no change. A skill nobody
+  levels (the basic attack, an enemy's) still has a factor of 1, and a row that states a price in place of the skill's, or
+  makes a use free, still does.
+- `sim/cataclysm_sim/skill_levels.py` holds the same constant, and `sim/analyse_opening.py` charges it. Its section seven
+  printed the same figures with the old factor and the new one: those fights last 3 to 5 seconds, at skill levels 1 to 3.
+
+**WHAT IT DOES TO TEN SKILLS.** No count of which skills are used most exists; these are the Demonic Greataxe's five and the
+Demonic Staff's five. Mana for one use at character level 100, by skill level:
+
+| Skill | Before: 1 | 10 | 20 | After: 1 | 10 | 20 |
+| :-- | --: | --: | --: | --: | --: | --: |
+| Molten Cleave (Greataxe Heavy) | 14.0 | 10.1 | 7.0 | 14.0 | 17.0 | 21.0 |
+| Emberhurl (Greataxe Special) | 28.0 | 20.2 | 14.0 | 28.0 | 33.9 | 42.0 |
+| Burning Wrath (Greataxe Support) | 30.0 | 21.6 | 15.0 | 30.0 | 36.4 | 45.0 |
+| Infernal Plunge (Greataxe Movement) | 23.0 | 16.6 | 11.5 | 23.0 | 27.9 | 34.5 |
+| Pyroclasm (Greataxe Ultimate) | 273.0 | 196.6 | 136.6 | 273.0 | 330.9 | 409.7 |
+| Compel (Staff Heavy) | 12.0 | 8.6 | 6.0 | 12.0 | 14.5 | 18.0 |
+| Summon Imp (Staff Special) | 24.0 | 17.3 | 12.0 | 24.0 | 29.1 | 36.0 |
+| Quarry (Staff Support) | 36.0 | 25.9 | 18.0 | 36.0 | 43.6 | 54.0 |
+| Vesselstep (Staff Movement) | 19.0 | 13.7 | 9.5 | 19.0 | 23.0 | 28.5 |
+| Subjugate (Staff Ultimate) | 56.0 | 40.3 | 28.0 | 56.0 | 67.9 | 84.0 |
+
+Uses from a full pool with no regeneration, on the default mana line with no gear, each skill at the highest level the
+character's level allows (before to after):
+
+| Skill | Level 1, skill 1 | Level 20, skill 7 | Level 50, skill 14 | Level 100, skill 20 |
+| :-- | --: | --: | --: | --: |
+| Molten Cleave | 46 to 46 | 57 to 40 | 73 to 34 | 91 to 30 |
+| Emberhurl | 23 to 23 | 28 to 20 | 36 to 17 | 45 to 15 |
+| Burning Wrath | 21 to 21 | 26 to 18 | 34 to 16 | 42 to 14 |
+| Infernal Plunge | 28 to 28 | 34 to 24 | 44 to 21 | 55 to 18 |
+| Pyroclasm | 2 to 2 | 2 to 2 | 3 to 1 | 4 to 1 |
+| Compel | 53 to 53 | 66 to 47 | 86 to 40 | 107 to 35 |
+| Summon Imp | 26 to 26 | 33 to 23 | 43 to 20 | 53 to 17 |
+| Quarry | 17 to 17 | 22 to 15 | 28 to 13 | 35 to 11 |
+| Vesselstep | 33 to 33 | 42 to 29 | 54 to 25 | 67 to 22 |
+| Subjugate | 11 to 11 | 14 to 10 | 18 to 8 | 22 to 7 |
+
+**TESTS.** `Cataclysm.ManaCostByLevel.`, new, four tests (`CataclysmManaCostByLevelTests.cpp`): the factor; a levelled
+skill's use takes the risen mana and less Fervour; the skill bar and the skill page state it; a row that halves mana costs
+halves the risen cost. `Cataclysm.LevelCosts.ASkillsManaAndFervourCostsFallWithItsLevel` is now
+`ASkillsFervourCostFallsWithItsLevel`. `tools/tests/test_skill_levels_port.py` holds the simulation's constant equal to the
+game's, and `tools/tests/test_a_skills_level_lowers_its_costs.py` checks which factor each cost asks for.
+
+---
+
 ## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
 
 **SAID FIRST.**
@@ -62950,6 +63033,9 @@ bar's `ReserveEach` and `ReserveNoun` and its cost line's reserve sentence (`Cat
 `Cataclysm.LevelCosts.`; `tools/tests/test_a_skills_level_lowers_its_costs.py`, new; one in
 `sim/tests/test_skill_levels.py`; `tools/tests/test_skill_levels_port.py` pins the new constant. Issue
 [#2802](https://github.com/sdubois777/Cataclysm/issues/2802).
+
+**SUPERSEDED IN PART: since the entry of 2026-12-21, "A skill's mana cost rises with its level", a level RAISES the mana
+cost. The Fervour cost and the reserves fall as this entry says.**
 
 ### SAID FIRST
 

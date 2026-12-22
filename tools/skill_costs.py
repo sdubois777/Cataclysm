@@ -12,7 +12,8 @@ entry, the research and every judgement; the short form:
   from V, so skills of equal expected value cost the same and the slot's average cost stays where it was (ruled Q3).
 - DAMAGE (every Heavy and Special strike, projectile and trap): mana 0.05 x V, cooldown V / 200 s. Pressed on cooldown
   every damage skill then spends 10 mana a second at level 100, the Heavy slot's rate, which the design document's
-  "affordable from mana regeneration alone" sentence states.
+  "affordable from mana regeneration alone" sentence states. Every figure here is skill level 1's: the game raises a
+  skill's mana cost by its level (`UCataclysmSkillLevels::ManaCostFactorPerLevel`).
 - HEAVY, since 2026-12-16 (the owner: "No cooldown, slower swing (Recommended)"): a Heavy strike or projectile has NO
   cooldown, its two traps included since the owner's "Players shouldn't have to test and figure out every little thing"
   the same day. One use takes its Use Time multiplier times the weapon's swing, and costs
