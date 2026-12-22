@@ -1,7 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmGameplayAbility.h"
-// A skill's level lowers its costs. Issue #2802.
+// A skill's level raises its mana cost (issue #3021) and lowers its Fervour cost and its reserves (issue #2802).
 #include "Character/CataclysmSkillLevels.h"
 // For asking what a stat is worth with the character's own state in hand,
 // rather than reading a gameplay attribute that is zero by design. Issue #973.
@@ -339,9 +339,10 @@ float UCataclysmGameplayAbility::ManaCostAtTheHoldersLevel(const UAbilitySystemC
 	// was true: `UCataclysmWeaponSlotsComponent` grants every skill at ability
 	// level 1 and nothing raised it, so every character paid the level 1 cost
 	// at every level. `LevelForCosts` reads the level the holder has now.
-	// AND THE SKILL'S OWN LEVEL LOWERS IT, as it lowers the Fervour below. Issue #2802.
+	// AND THE SKILL'S OWN LEVEL RAISES IT, slowly, where it lowers the Fervour below: the owner, 2026-12-21, issue #3021.
+	// Until then it lowered both.
 	return UCataclysmSkillSlots::ManaCostAtLevel(AtLevel100, LevelForCosts(AbilitySystem, GetAbilityLevel()))
-		* static_cast<float>(UCataclysmSkillLevels::CostFactorOf(this));
+		* static_cast<float>(UCataclysmSkillLevels::ManaCostFactorOf(this));
 }
 
 const FGameplayTagContainer& UCataclysmGameplayAbility::SkillTagsForStats() const
