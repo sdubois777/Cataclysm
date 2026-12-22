@@ -6510,9 +6510,9 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 	// with `GroundTags`: the skill's tags WITHOUT ITS DELIVERY TAGS (`WithoutDeliveryTags`) and WITH `Keyword.DoT`.
 	// - A row scoped to melee, ranged, projectile or spell no longer reaches ground, and a spell's spell damage is no
 	//   longer added to it (until then #2498 added it).
-	// - Every other attack damage row still does -- unscoped, slot-scoped and element-scoped -- as does a buff
-	//   (`ModifiedDamage`, below).
+	// - Every other attack damage row still does -- unscoped, slot-scoped and element-scoped -- as does a buff.
 	// - `dot_damage` now does: its increases join the one bracket, and its "more" multiplies the whole.
+	// The expression is `UCataclysmSkillEffects::DamageOverTimeWithNoTarget` since 2026-12-21, shared with Wade In.
 	// The rest of the 2026-10-23 ruling stands: conditions about you are judged when the patch is laid, none about the
 	// enemy struck, and the spent charge and the trap's increases stay in the bracket.
 	const FGameplayTagContainer GroundTags = [this]()
@@ -6528,17 +6528,6 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 	UCataclysmAbilitySystemComponent::FPricingASkillGadgetsBlow PricedForTheGadget(
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)),
 		ACataclysmMinion::SkillGadgetCasting(this));
-	const UCataclysmAbilitySystemComponent* const Caster = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
-	const FName DotDamage(TEXT("dot_damage"));
-	const float DotIncreases = Caster ? Caster->IncreasesForStat(DotDamage, GroundTags) : 0.0f;
-	// `AsMultiplierForSkill` answers the stat's whole figure over 100: one plus its increases, times its "more". Its
-	// "more" alone is that over the first.
-	const float DotMore = UCataclysmSkillEffects::AsMultiplierForSkill(
-							  AbilitySystem, UCataclysmCombatAttributeSet::GetDotDamageAttribute(), DotDamage, GroundTags)
-		/ FMath::Max(1.0f + DotIncreases, UE_KINDA_SMALL_NUMBER);
-	const float SkillHit = UCataclysmSkillEffects::SkillHitWithNoTarget(
-		AbilitySystem, GroundTags, GetDamagePercent(), /*SkillHealthCostPercent=*/-1.0f, /*MetresMovedBeforeBlow=*/-1.0f,
-		/*ExtraIncreases=*/FMath::Max(0.0f, LastNextUseIncreasePercent) / 100.0f + TrapIncreases + DotIncreases);
 	// AND WITHERED TOUCH ON THE CASTER, ruled 2026-10-26 (#2541): the curse cuts a figure priced through the player's
 	// own damage pricing, and a patch is priced so, here and once. A "less" on the whole tick, as `ApplyHit` takes it
 	// off the whole blow. NOT FOR A USE A MINION CAST IN THE CASTER'S NAME, a skill gadget's, a skill trap's or a
@@ -6547,15 +6536,12 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 	// name, and the curse is on the player, not on the minion.
 	const float KeptUnderTheCurse =
 		FreeRepeatCastBy.IsExplicitlyNull() ? UCataclysmSkillEffects::KeptUnderWitheredTouch(Self) : 1.0f;
-	const float PerTick = UCataclysmSkillEffects::ModifiedDamage(
-							AbilitySystem,
-							SkillHit,
-							GroundTags)
+	const float PerTick = UCataclysmSkillEffects::DamageOverTimeWithNoTarget(
+							AbilitySystem, GroundTags, GetDamagePercent(),
+							/*ExtraIncreases=*/FMath::Max(0.0f, LastNextUseIncreasePercent) / 100.0f + TrapIncreases)
 						* PercentPerSweep / 100.0f
 						// AND ANY EFFECTIVENESS SPENT, a "more" on the whole figure. Issue #1833.
 						* FMath::Max(0.0f, LastNextUseMoreMultiplier)
-						// AND DAMAGE OVER TIME'S "MORE", since 2026-12-09.
-						* FMath::Max(0.0f, DotMore)
 						* KeptUnderTheCurse;
 	PricedForTheGadget.End();
 

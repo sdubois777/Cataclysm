@@ -2423,6 +2423,18 @@ INVENTORY = {
         "2026-11-25), asked of its holder on the regeneration step and the "
         "once-a-second pulse; a step is not a blow, so no blow, no target and "
         "no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmWadeIn.cpp',
+     'FName(MetresStat), FGameplayTagContainer(), 0.0f'):
+        "how near an enemy must stand for Wade In to damage it (the Ravager "
+        "tree edit, 2026-12-21), asked of its holder on the regeneration step "
+        "and for its line on screen; time passing is not a blow, so no blow, "
+        "no target and no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmWadeIn.cpp',
+     'FName(WeaponPercentStat), FGameplayTagContainer(), 0.0f'):
+        "the share of weapon damage Wade In deals each of them a second (the "
+        "Ravager tree edit, 2026-12-21); its row is scaled by the enemies "
+        "within 4 metres, which the character's own state counts, so no "
+        "blow, no target and no skill",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(UltimateFervourCostReductionStat), SkillTagsForStats(), 0.0f'):
         "Thronged's Fervour off the Ultimate's cost (the Ravager tree "

@@ -756,6 +756,22 @@ float UCataclysmSkillEffects::SkillHitWithNoTarget(
 		   + SpellParts.WholeHitIncreases + ExtraIncreases);
 }
 
+float UCataclysmSkillEffects::DamageOverTimeWithNoTarget(
+	const UAbilitySystemComponent* Source, const FGameplayTagContainer& Tags, float DamagePercent, float ExtraIncreases)
+{
+	const UCataclysmAbilitySystemComponent* const Own = Cast<const UCataclysmAbilitySystemComponent>(Source);
+	const FName DotDamage(TEXT("dot_damage"));
+	const float DotIncreases = Own ? Own->IncreasesForStat(DotDamage, Tags) : 0.0f;
+	// `AsMultiplierForSkill` answers the stat's whole figure over 100: one plus its increases, times its "more". Its
+	// "more" alone is that over the first.
+	const float DotMore =
+		AsMultiplierForSkill(Source, UCataclysmCombatAttributeSet::GetDotDamageAttribute(), DotDamage, Tags)
+		/ FMath::Max(1.0f + DotIncreases, UE_KINDA_SMALL_NUMBER);
+	const float Priced = SkillHitWithNoTarget(Source, Tags, DamagePercent, /*SkillHealthCostPercent=*/-1.0f,
+											  /*MetresMovedBeforeBlow=*/-1.0f, ExtraIncreases + DotIncreases);
+	return ModifiedDamage(Source, Priced, Tags) * FMath::Max(0.0f, DotMore);
+}
+
 float UCataclysmSkillEffects::DamageAgainstTypeOf(
 	const UAbilitySystemComponent* Source, const AActor* Target)
 {

@@ -38,6 +38,7 @@
 #include "AbilitySystem/CataclysmSecondSelf.h"
 #include "AbilitySystem/CataclysmSharedBuffs.h"
 #include "AbilitySystem/CataclysmSiphon.h"
+#include "AbilitySystem/CataclysmWadeIn.h"
 #include "AbilitySystem/CataclysmShoulderThrough.h"
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
@@ -6427,6 +6428,69 @@ namespace CataclysmStatExemptionTest
 					   0.01f);
 	}
 
+	/** What one second of Wade In takes from a creature a metre away, for a holder of 100 weapon damage with `Rows`. */
+	float WadeInTakes(FAutomationTestBase& Test, const TArray<TPair<FName, FCataclysmStatModifier>>& Rows)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return -1.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		ACataclysmEnemyCharacter* Near = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+		if (!Near)
+		{
+			return -1.0f;
+		}
+		Holder->SetAttackDamage(100.0f);
+		Near->SetHealth(10000.0f);
+		SiphonLines(Holder, Rows);
+		FCataclysmWadeIn::Step(Holder, 1.0f);
+		return 10000.0f - Near->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetHealthAttribute());
+	}
+
+	/** `enemies_near_damaged_within_metres`, read by `FCataclysmWadeIn::Step`. */
+	void ProbeEnemiesNearDamagedMetres(FAutomationTestBase& Test)
+	{
+		const TPair<FName, FCataclysmStatModifier> Percent = SiphonStat(FCataclysmWadeIn::WeaponPercentStat, 5.0f);
+		Test.TestEqual(TEXT("enemies_near_damaged_within_metres: control, no damage without it"),
+					   WadeInTakes(Test, {Percent}), 0.0f, 0.001f);
+		Test.TestTrue(TEXT("and damage to a creature a metre away with it, so Step really reads it"),
+					  WadeInTakes(Test, {SiphonStat(FCataclysmWadeIn::MetresStat, 4.0f), Percent}) > 0.0f);
+	}
+
+	/** `enemies_near_damaged_weapon_percent`, read by `FCataclysmWadeIn::DamageASecond`. */
+	void ProbeEnemiesNearDamagedPercent(FAutomationTestBase& Test)
+	{
+		const TPair<FName, FCataclysmStatModifier> Metres = SiphonStat(FCataclysmWadeIn::MetresStat, 4.0f);
+		Test.TestEqual(TEXT("enemies_near_damaged_weapon_percent: control, no damage without it"),
+					   WadeInTakes(Test, {Metres}), 0.0f, 0.001f);
+		Test.TestTrue(TEXT("and damage to a creature a metre away with it, so DamageASecond really reads it"),
+					  WadeInTakes(Test, {Metres, SiphonStat(FCataclysmWadeIn::WeaponPercentStat, 5.0f)}) > 0.0f);
+	}
+
+	/**
+	 * `enemies_near_damaged_weapon_percent` scaled by the enemies in reach: Wade In's shape, 5% for each. THE CONTROL IS
+	 * THE SAME ROW COUNTING WITHIN HALF A METRE, where the creature is not.
+	 */
+	void ProbeScaledEnemiesNearDamaged(FAutomationTestBase& Test)
+	{
+		const auto TakesCountingWithin = [&Test](float Reach)
+		{
+			FCataclysmStatModifier PerEnemy = SiphonRow(5.0f, ECataclysmStatScale::PerEnemyInReach, 1.0f);
+			PerEnemy.ReachMetres = Reach;
+			return WadeInTakes(Test, {SiphonStat(FCataclysmWadeIn::MetresStat, 4.0f),
+									  TPair<FName, FCataclysmStatModifier>(
+										  FName(FCataclysmWadeIn::WeaponPercentStat), PerEnemy)});
+		};
+		Test.TestEqual(TEXT("enemies_near_damaged_weapon_percent by the enemies in reach: control, nothing with none "
+							"counted"),
+					   TakesCountingWithin(0.5f), 0.0f, 0.001f);
+		Test.TestTrue(TEXT("and damage with one counted, so it is asked with the holder's state"),
+					  TakesCountingWithin(4.0f) > 0.0f);
+	}
+
 	// DECLARED HERE, AHEAD OF THE TABLE, because they are defined further down. Found by the Death trees' slice C6b4
 	// (2026-11-25): slice C6a's `ProbeScaledProjectileCount` was named in the table before its definition, which no
 	// window had yet compiled.
@@ -6914,6 +6978,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("siphon_life_percent"),        &ProbeScaledSiphonLife},
 			// THE SOUL COLLECTOR KEYSTONE REWORK (issue #2951, 2026-11-27): Hungering Siphon's drain by the Fervour held.
 			{TEXT("siphon_drain_weapon_percent"), &ProbeScaledSiphonDrain},
+			// THE OWNER'S RAVAGER TREE EDIT (2026-12-21): Wade In's damage by the enemies near.
+			{TEXT("enemies_near_damaged_weapon_percent"), &ProbeScaledEnemiesNearDamaged},
 			// THE DEATH LINE'S FINISHING SLICE E (2026-11-26): Flurry of the Dead's extra strikes by the Fervour held.
 			{TEXT("hits_strike_again"), [](FAutomationTestBase& Test) { ProbeHitsStrikeAgain(Test, true); }},
 		};
@@ -23615,6 +23681,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("enemies_near_slowed_within_metres"), &ProbeGroundDownMetres},
 			{TEXT("enemies_near_slowed_percent_per_second"), &ProbeGroundDownPercentPerSecond},
 			{TEXT("enemies_near_slowed_most_percent"), &ProbeGroundDownMostPercent},
+			{TEXT("enemies_near_damaged_within_metres"), &ProbeEnemiesNearDamagedMetres},
+			{TEXT("enemies_near_damaged_weapon_percent"), &ProbeEnemiesNearDamagedPercent},
 			{TEXT("third_melee_hit_armour_removed_percent"), &ProbeRendPercent},
 			{TEXT("third_melee_hit_armour_removed_seconds"), &ProbeRendSeconds},
 			{TEXT("mana_on_hit"),         &ProbeManaOnHit},

@@ -1990,6 +1990,25 @@ public:
 									  float MetresMovedBeforeBlow = -1.0f,
 									  float ExtraIncreases = 0.0f);
 
+	/**
+	 * What damage over time of a character's own comes to before it meets anybody, for the two things that deal it by
+	 * themselves and not as an effect laid on an enemy: the ground a skill leaves (`UCataclysmSkillTemplate::LeaveZoneAlong`,
+	 * whose own expression this was until 2026-12-21) and Wade In (`FCataclysmWadeIn`).
+	 *
+	 * `SkillHitWithNoTarget` at `DamagePercent` with the `dot_damage` increases in its bracket, then the buffs on the
+	 * character (`ModifiedDamage`), then `dot_damage`'s "more" on the whole. The owner's ruling of 2026-12-09: "burning
+	 * ground would be dot", and "If it's something you can apply/inflict/etc then increasing your damage should also
+	 * increase the damage of that thing".
+	 *
+	 * @param Tags  what the rows are asked with: `Keyword.DoT`, and no delivery tag, so a row for melee, ranged, projectile
+	 *              or spell damage does not raise it
+	 * @param ExtraIncreases  a fraction added in the same bracket, for a caller with an increase of its own
+	 */
+	static float DamageOverTimeWithNoTarget(const UAbilitySystemComponent* Source,
+											const FGameplayTagContainer& Tags,
+											float DamagePercent,
+											float ExtraIncreases = 0.0f);
+
 	/** The two tags that make a skill's hit area damage. */
 	static const TCHAR* PointBlankAreaTagName;
 	static const TCHAR* AuraAreaTagName;

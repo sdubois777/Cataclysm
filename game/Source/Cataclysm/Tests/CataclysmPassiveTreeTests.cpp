@@ -23967,14 +23967,16 @@ bool FCataclysmDemonicRowsSharedBloodTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------
-// Five Ravager rows that ask how many enemies stand within 4 metres, each
-// shown through its real row. Issue #1755.
+// Ravager rows that ask how many enemies stand within 4 metres, each shown
+// through its real row. Issue #1755.
 //
-// EACH OF THESE HAD A ROW AND NO TEST OF WHAT IT DOES. Weight of the Axe,
-// Onset, Unbreaking, In Among Them and Wade In were authored by rows whose
-// condition or scale counts enemies in reach, and the counting was tested only
-// with other nodes' rows or with the stat given by hand. A row with the wrong
-// condition value, the wrong reach or the wrong bucket passed everything.
+// EACH OF THESE HAD A ROW AND NO TEST OF WHAT IT DOES. They were authored by
+// rows whose condition or scale counts enemies in reach, and the counting was
+// tested only with other nodes' rows or with the stat given by hand. A row with
+// the wrong condition value, the wrong reach or the wrong bucket passed
+// everything. Unbreaking and Wade In stood here too until 2026-12-21, when the
+// owner's Ravager tree edit gave both a new sentence:
+// `Cataclysm.RavagerTreeEdit.` measures those.
 //
 // A BODY IS PLACED RATHER THAN A COUNT STATED, for the reason the Unstoppable
 // test gives: the game measures who is near, and a test that supplies the
@@ -24257,116 +24259,6 @@ bool FCataclysmPassiveInAmongThemOnARealCharacterTest::RunTest(const FString&)
 	Take(Player, FCataclysmPassiveAllocation());
 	TestEqual(TEXT("with the point given back, the enemies near add nothing"),
 			  AttackMore() / AttackAlone, 1.0f, 0.0001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveWadeInOnARealCharacterTest,
-	"Cataclysm.ReachRows.WadeInGrantsARealRavagerArmourAndAttackDamageForEachEnemyNear",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * `Ravager_capstone_25` option 1, Wade In: "Each enemy within 4 metres of you
- * grants 3% increased Armor and 2% more Attack Damage." "3% increased Attack
- * Damage" until the Ravager tree rework of 2026-11-24, which moved the vows'
- * damage clauses to "more".
- *
- * THE TREE IS FILLED TO THE CAPSTONE'S THRESHOLD, and whatever those 25 points
- * grant is on both sides of every comparison: each reading here is the option
- * CHOSEN against the same points with NO option chosen, at the same enemies.
- * That leaves only the option's rows, even where a filled node also counts
- * enemies near.
- */
-bool FCataclysmPassiveWadeInOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmReachRowTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!Ready(*this, Player))
-	{
-		return false;
-	}
-	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
-	if (!TestNotNull(TEXT("the node table loads"), NodeTable))
-	{
-		return false;
-	}
-
-	const FName Capstone(TEXT("Ravager_capstone_25"));
-	FCataclysmPassiveAllocation Unchosen;
-	int32 Filled = 0;
-	const int32 Threshold = CataclysmDemonicRowsTest::FillClassTreeToOpen(
-		NodeTable, TEXT("Ravager"), Capstone, Unchosen, Filled);
-	if (!TestTrue(TEXT("the capstone states a threshold"), Threshold > 0)
-		|| !TestEqual(TEXT("and the tree holds it"), Filled, Threshold))
-	{
-		return false;
-	}
-	Unchosen.Add(Capstone, 1);
-	FCataclysmPassiveAllocation Chosen = Unchosen;
-	Chosen.SetChosenOption(Capstone, 1);
-
-	// ARMOUR AS A HIT READS IT: `UCataclysmDamageCalculation` asks
-	// `StatForSkill` for "armor" with the attribute as its fallback, and that read
-	// counts enemies in reach. `StatAppliedTo`, which this test used first, never
-	// counts them, so the row read zero there.
-	const auto Armour = [&Player]()
-	{
-		return Player.AbilitySystem->StatForSkill(
-			FName(TEXT("armor")), FGameplayTagContainer(),
-			Player.AbilitySystem->GetNumericAttribute(
-				UCataclysmCombatAttributeSet::GetArmorAttribute()));
-	};
-
-	// WHAT OPTION 1 ADDS, AS THINGS STAND: to attack damage as a multiplier, the
-	// "more" its row has carried since the Ravager tree rework of 2026-11-24, and
-	// to armour as a hit reads it.
-	const auto AttackMore = [&Player]()
-	{
-		return Player.AbilitySystem->AttackDamageMoreForSkill(FGameplayTagContainer());
-	};
-	const auto OptionAdds = [&]()
-	{
-		Take(Player, Unchosen);
-		const float AttackWithout = AttackMore();
-		const float ArmourWithout = Armour();
-		Take(Player, Chosen);
-		return TPair<float, float>(AttackWithout > 0.0f ? AttackMore() / AttackWithout : -1.0f,
-								   Armour() - ArmourWithout);
-	};
-
-	const TPair<float, float> None = OptionAdds();
-	TestEqual(TEXT("with nothing near, Wade In multiplies attack damage by nothing"),
-			  None.Key, 1.0f, 0.0001f);
-	TestEqual(TEXT("and adds no armour"), None.Value, 0.0f, 0.001f);
-
-	SpawnHostile(World, FarSpot(Player));
-	if (!TestNotNull(TEXT("one enemy two metres off"),
-					 SpawnHostile(World, NearSpot(Player, 0))))
-	{
-		return false;
-	}
-	const TPair<float, float> One = OptionAdds();
-	TestEqual(TEXT("one near, and one ten metres off: 2% more attack damage"),
-			  One.Key, 1.02f, 0.0001f);
-	if (!TestTrue(TEXT("and some armour"), One.Value > 0.0f))
-	{
-		return false;
-	}
-
-	SpawnHostile(World, NearSpot(Player, 1));
-	const TPair<float, float> Two = OptionAdds();
-	TestEqual(TEXT("two near: 4% more attack damage, 2% for each"),
-			  Two.Key, 1.04f, 0.0001f);
-	TestEqual(TEXT("and twice the armour one enemy gave, since each grants 3%"),
-			  Two.Value, 2.0f * One.Value, 0.001f);
 	return true;
 }
 

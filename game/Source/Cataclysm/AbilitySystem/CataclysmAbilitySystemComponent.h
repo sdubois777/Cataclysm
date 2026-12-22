@@ -5981,6 +5981,9 @@ public:
 	 */
 	float SiphonPulseSeconds = 0.0f;
 
+	/** The seconds counted toward Wade In's next payment, kept by `FCataclysmWadeIn::Step`. */
+	float WadeInPulseSeconds = 0.0f;
+
 	/**
 	 * On a character in somebody's Siphon: record that it deals `Percent` less until `UntilSeconds` (the Death trees'
 	 * slice C2: Sapping Cold and Enfeeble). The largest of several Siphons holds, as one Siphon's effects do not stack

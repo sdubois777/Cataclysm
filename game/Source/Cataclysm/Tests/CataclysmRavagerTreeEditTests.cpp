@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmFervour.h"
@@ -18,6 +19,7 @@
 #include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWadeIn.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -643,6 +645,107 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerGroundDownTest,
 	StepFor(0.25f);
 	StepFor(1.0f);
 	TestEqual(TEXT("and when it comes back it starts again at 3%"), Near->SpeedMultiplier(), 0.97f, 0.0001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Wade In
+// ---------------------------------------------------------------------------
+
+CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerWadeInTest,
+	"Cataclysm.RavagerTreeEdit.WadeInDamagesEveryEnemyNearOnceASecondForEachEnemyNear")
+{
+	using namespace CataclysmRavagerTreeEditTest;
+	// WADE IN (Ravager_capstone_25, option 1): "Every second, each enemy within 4 metres of you takes 5% of your weapon
+	// damage for each enemy within 4 metres, up to 50%. This is damage over time, not a hit." A player of 1000 weapon
+	// damage, whose step runs every quarter of a second as the game runs it, beside creatures with no defences. THE
+	// CONTROLS: two seconds without the option, and an enemy 4.3 metres away throughout, whose edge is within 4.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FRavagerEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Near = RavagerEditCreatureAt(World, 3.0f, 0.0f, 100000.0f);
+	ACataclysmEnemyCharacter* Far = RavagerEditCreatureAt(World, 0.0f, 4.3f, 100000.0f);
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable())
+		|| !TestTrue(TEXT("set-up: two creatures"), Near && Far) || !TestNotNull(TEXT("set-up: the hit notices"), Events))
+	{
+		return false;
+	}
+	int32 Ticks = 0;
+	int32 Hits = 0;
+	const FDelegateHandle Listening = Events->OnHit.AddLambda([&Ticks, &Hits](const FCataclysmHitNotice& Notice)
+	{
+		++(Notice.bDamageOverTime ? Ticks : Hits);
+	});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Listening); };
+
+	const auto TakeAt1000 = [&Player](const TArray<FRavagerEditPick>& Picks)
+	{
+		Player.Take(Picks);
+		Player.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 1000.0f);
+	};
+	const auto HealthOf = [](const ACataclysmEnemyCharacter* Enemy)
+	{
+		return Enemy->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetHealthAttribute());
+	};
+	const auto LosesIn = [World, &Player, &HealthOf](const ACataclysmEnemyCharacter* Enemy, float Seconds)
+	{
+		constexpr float Step = 0.25f;
+		const float Before = HealthOf(Enemy);
+		for (int32 Left = FMath::RoundToInt(Seconds / Step); Left > 0; --Left)
+		{
+			World->TimeSeconds += Step;
+			FCataclysmWadeIn::Step(Player.Character, Step);
+		}
+		return Before - HealthOf(Enemy);
+	};
+
+	TakeAt1000({});
+	TestEqual(TEXT("control: without the option an enemy near takes nothing"), LosesIn(Near, 2.0f), 0.0f, 0.01f);
+
+	const FRavagerEditPick WadeIn = {TEXT("Ravager_capstone_25"), 1, 1};
+	TakeAt1000({WadeIn});
+	TestEqual(TEXT("within the first second it takes nothing"), LosesIn(Near, 0.75f), 0.0f, 0.01f);
+	TestEqual(TEXT("**at the end of the second, 5% of the weapon damage: one enemy is near**"), LosesIn(Near, 0.25f), 50.0f,
+			  0.05f);
+	TestEqual(TEXT("**and as much again each second**"), LosesIn(Near, 3.0f), 150.0f, 0.05f);
+	TestEqual(TEXT("each time as damage over time"), Ticks, 4);
+
+	// STIGMATA'S "+3% increased damage over time per point", from the Masochist's tree, at six points.
+	TakeAt1000({WadeIn, {TEXT("Masochist_basic_fl_stem0"), 6, 0}});
+	TestEqual(TEXT("**18% increased damage over time raises it by 18%**"), LosesIn(Near, 1.0f), 59.0f, 0.05f);
+
+	TakeAt1000({WadeIn});
+	ACataclysmEnemyCharacter* Third = nullptr;
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		Third = RavagerEditCreatureAt(World, Index == 0 ? -3.0f : 0.0f, Index == 0 ? 0.0f : -3.0f, 100000.0f);
+	}
+	if (!TestNotNull(TEXT("set-up: a third creature near"), Third))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**with three near, 15%**"), LosesIn(Near, 1.0f), 150.0f, 0.05f);
+	TestEqual(TEXT("**for each of the three**"), 100000.0f - HealthOf(Third), 150.0f, 0.05f);
+
+	for (int32 Index = 0; Index < 9; ++Index)
+	{
+		RavagerEditCreatureAt(World, 2.0f * FMath::Cos(0.6f * Index), 2.0f * FMath::Sin(0.6f * Index), 100000.0f);
+	}
+	TestEqual(TEXT("**with twelve near, 50% and no more**"), LosesIn(Near, 1.0f), 500.0f, 0.05f);
+	TestEqual(TEXT("and the screen says so"), FCataclysmWadeIn::DisplayLine(Player.System),
+			  FString(TEXT("Wade In: 12 within 4 m, 50% a second")));
+
+	TestEqual(TEXT("control: the enemy 4.3 metres away took nothing"), HealthOf(Far), 100000.0f, 0.01f);
+	TestEqual(TEXT("**and none of it was a hit**"), Hits, 0);
+	const UCataclysmAbilitySystemComponent* Its =
+		Cast<UCataclysmAbilitySystemComponent>(Near->GetAbilitySystemComponent());
+	TestTrue(TEXT("**nor the player's first blow on the enemy, which its first hit still is**"),
+			 Its && !Its->WasStruckBy(Player.System));
 	return true;
 }
 
