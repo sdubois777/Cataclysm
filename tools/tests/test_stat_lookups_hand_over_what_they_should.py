@@ -2620,6 +2620,11 @@ INVENTORY = {
         "the share of maximum health Ouroboros makes hunger take a second "
         "(the same step), asked in HungerStep on the regeneration step; no "
         "blow and no skill",
+    ('game/Source/Cataclysm/Items/CataclysmMawGear.cpp',
+     'FName(EatsGearPercentStat), FGameplayTagContainer(), 0.0f'):
+        "the chance that a dropped piece of gear is eaten (The Maw's tree, "
+        "step 4, 2026-12-22): a figure of the character's own, asked as a "
+        "piece drops, with no blow, target or skill",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmMawPrey.cpp',
      'FName(Stat), FGameplayTagContainer(), 0.0f'):
         "every figure of The Maw's other keystones and choices but Mouth in "

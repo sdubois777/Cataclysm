@@ -5,10 +5,9 @@
     python tools/reapply_maw_tree_workbook.py --workbook <copy.xlsx> --no-generate
 
 THE OWNER APPROVED THE TREE ON 2026-12-22. Its sentences are in `docs/The_Maw_Class_Tree_Final.json` and
-`docs/DECISIONS.md` has the record. THREE OF ITS FOUR STEPS ARE HERE: eating and Fervour, the limit, hunger and the class's
-stats; then the belly with everything that fills, counts, digests or spits it; then the other keystones and choices. So every
-line of the tree has a row. The fourth step, eating pieces of gear, is not part of the tree's lines but of two nodes' sentences
-and is not built yet.
+`docs/DECISIONS.md` has the record. ALL FOUR STEPS ARE HERE: eating and Fervour, the limit, hunger and the class's
+stats; then the belly with everything that fills, counts, digests or spits it; then the other keystones and choices; then the chance
+to eat a dropped piece of gear, which is a part of three nodes' sentences.
 
 AND ONE CHOICE OF ANOTHER CLASS. The Soul Collector's Reaper's Edge says "those kills give double Fervour", and since a
 character can hold both classes the Fervour of an enemy eaten is Fervour of that kill too. Its row was on `fervour_per_kill`
@@ -59,6 +58,8 @@ EATEN = "enemy_eaten"
 DIGESTED = "meal_digested"
 MEAL_SECONDS = "meal_seconds"
 MEALS = "meals_per_enemy_eaten"
+#: "Chance to eat a dropped piece of Legendary or better gear".
+EATS_GEAR = "eats_dropped_gear_percent"
 
 #: "For each meal in your belly".
 EACH_MEAL = dict(scale="meals_held", step=1)
@@ -102,6 +103,8 @@ FERVOUR_WITHOUT_A_BELLY = (
     A("class_resource", 3, event="hit_dealt", fraction_of="points", cond="target_is_boss", trigger_cooldown=0.5),
     R(HUNGER, "flat", 2),
 )
+#: AND AS STEP 2 LEFT IT: "stays in your belly as a meal for 10 seconds".
+FERVOUR_WITH_A_BELLY = FERVOUR_WITHOUT_A_BELLY + (R(MEAL_SECONDS, "flat", 10), R(MEALS, "flat", 1))
 
 #: The tree's own nodes, in the order of their numbers on the owner's page: the keystones, the way in, then the four arms.
 TREE: tuple[Node, ...] = (
@@ -151,16 +154,16 @@ TREE: tuple[Node, ...] = (
     Node(MAW + "capstone_200", "All of It", (R("weapon_damage_of_each_meal_of_a_full_belly", "flat", 300),), option=2),
     Node(MAW + "capstone_200", "Ouroboros", (R("hunger_takes_health_percent_per_second", "flat", 2),), option=3),
 
-    # FERVOUR, AND THE BELLY: "stays in your belly as a meal for 10 seconds".
+    # FERVOUR, THE BELLY, AND THE GEAR: "a 1.5% chance to be eaten too".
     Node(MAW + "basic_spine_000", "Fervour",
-         FERVOUR_WITHOUT_A_BELLY + (R(MEAL_SECONDS, "flat", 10), R(MEALS, "flat", 1)),
-         before=(FERVOUR_WITHOUT_A_BELLY,)),
+         FERVOUR_WITH_A_BELLY + (R(EATS_GEAR, "flat", 1.5),),
+         before=(FERVOUR_WITHOUT_A_BELLY, FERVOUR_WITH_A_BELLY)),
     Node(MAW + "basic_spine_001", "Sharp Teeth", damage("increased", 1) + damage("increased", 1, **WOUNDED)),
     Node(MAW + "basic_spine_002", "Toward the Next", (R("movement_speed", "increased", 2, **AFTER_EATING),)),
     Node(MAW + "basic_spine_003", "Broad Frame", (R("max_health", "increased", 1.5),)),
     Node(MAW + "basic_spine_004", "Full Weight", damage("increased", 0.3, **EACH_MEAL)),
-    # PARTICULAR TASTE AND TASTE FOR GOLD, THEIR FIGHTING HALVES: the chance to eat a dropped piece of gear is step 4's.
-    Node(MAW + "basic_spine_005", "Particular Taste", damage("increased", 1, **LARGE)),
+    Node(MAW + "basic_spine_005", "Particular Taste", damage("increased", 1, **LARGE) + (R(EATS_GEAR, "flat", 0.1),),
+         before=(damage("increased", 1, **LARGE),)),
     Node(MAW + "basic_spine_006", "To the Last Crumb", (R("class_resource_generation", "increased", 5),)),
     Node(MAW + "basic_spine_007", "Bigger Mouthful", (R(LIMIT, "flat", 0.5),)),
     Node(MAW + "basic_spine_008", "Warm Meal", (A("health", 0.25, event=DIGESTED, fraction_of="maximum"),)),
@@ -205,7 +208,8 @@ TREE: tuple[Node, ...] = (
     Node(MAW + "basic_c_stem1", "Worth the Trouble", (R(PER_ENEMY_EATEN, "flat", 1, **LARGE),)),
     Node(MAW + "basic_c_stem2", "Wrestler",
          (R("damage_reduction", "flat", 1, cond="opponent_rarity_at_least", cond_value=ELITE),)),
-    Node(MAW + "basic_c_a0", "Taste for Gold", (R("crit_chance", "flat", 1, **LARGE),)),
+    Node(MAW + "basic_c_a0", "Taste for Gold", (R("crit_chance", "flat", 1, **LARGE), R(EATS_GEAR, "flat", 0.15)),
+         before=((R("crit_chance", "flat", 1, **LARGE),),)),
     Node(MAW + "basic_c_a1", "Crack the Shell", (R("armor_penetration", "flat", 3, **LARGE),)),
     Node(MAW + "basic_c_a2", "Never Too Big", damage("increased", 3, cond="target_is_boss")),
     Node(MAW + "basic_c_b0", "Locked Jaw",

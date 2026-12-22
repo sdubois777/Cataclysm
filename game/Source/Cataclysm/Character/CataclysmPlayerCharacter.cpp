@@ -3124,7 +3124,7 @@ void ACataclysmPlayerCharacter::ApplyChosenClassStats()
 	if (const ACataclysmPlayerState* State = GetPlayerState<ACataclysmPlayerState>())
 	{
 		UCataclysmPlayerClassStats::MergeAttributeBases(
-			State->GetSpentAttributePoints(), Bases);
+			State->AttributePointsThatCount(), Bases);
 		Level = State->GetCharacterLevel();
 	}
 

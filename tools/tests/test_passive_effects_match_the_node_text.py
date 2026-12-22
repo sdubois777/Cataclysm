@@ -943,7 +943,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: Fervour decay, on each of the four nodes of other classes that speak of decay in general.
 #: AND 1403 WITH ITS STEP 2, THE BELLY (the same day): 34 rows on 23 lines, two of them on the starting node.
 #: AND 1418 WITH ITS STEP 3, THE OTHER KEYSTONES AND CHOICES: 15 rows on 14 lines, two of them on Lean.
-AUTHORED_ROWS = 1418
+#: AND 1421 WITH ITS STEP 4, THE GEAR: a row more on the starting node, Particular Taste and Taste for Gold.
+AUTHORED_ROWS = 1421
 
 #: How many of the 441 nodes have an authored effect.
 #:

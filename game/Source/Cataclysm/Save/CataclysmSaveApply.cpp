@@ -1135,6 +1135,8 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 
 	// THE ATTRIBUTE POINTS, AS SPENT.
 	State->RestoreSpentAttributePoints(Record.SpentAttributePoints);
+	// AND THOSE THE MAW ATE.
+	State->RestoreEatenAttributePoints(Record.EatenAttributePoints);
 
 	// AND EACH SKILL'S EXPERIENCE, kept for a skill whose weapon is off as its choice is. Issue #2764. Its level is read
 	// from this and the character's level whenever it is asked, so nothing else is put back.

@@ -69,14 +69,26 @@ public:
 	 * death and the player state is not, and an allocation a player lost every
 	 * time they died would be worse than no allocation at all.
 	 *
-	 * ONE PER LEVEL IS THE WHOLE SUPPLY TODAY. `docs/Cataclysm_GDD_v2.md` says
+	 * ONE PER LEVEL IS THE WHOLE SUPPLY TO SPEND. `docs/Cataclysm_GDD_v2.md` says
 	 * "Players gain 1 attribute point per level" and names the Maw as a second
-	 * source; the Maw does not exist, so AttributePointsAvailable below is the
-	 * character's level and nothing else. Issue #50.
+	 * source; what it eats goes into an attribute by itself and is kept apart, in
+	 * `EatenAttributePoints`. Issue #50.
 	 */
 	const FCataclysmAttributePoints& GetSpentAttributePoints() const { return SpentAttributePoints; }
 
-	/** How many a character may spend altogether. Its level, until the Maw exists. */
+	/** The points that gear eaten by The Maw gave, for ever. They count only while it is the class for Void. */
+	const FCataclysmAttributePoints& GetEatenAttributePoints() const { return EatenAttributePoints; }
+
+	/** What the character's attributes are worked out from: the points spent, and those eaten while they count. */
+	FCataclysmAttributePoints AttributePointsThatCount() const;
+
+	/** A piece of gear was eaten: its points, the line on screen, the stats worked out again, and the save. */
+	void EatAttributePoints(const FString& Attribute, int32 Count, const FString& PieceName);
+
+	/** What the screen says of the pieces eaten in the last `UCataclysmMawGear::LineSeconds`. */
+	FString GearEatenLineAt(float WorldSeconds) const;
+
+	/** How many a character may spend altogether. Its level. */
 	int32 AttributePointsAvailable() const;
 
 	/** How many of those are not spent yet. */
@@ -875,6 +887,9 @@ public:
 	 */
 	void RestoreSpentAttributePoints(const FCataclysmAttributePoints& Points);
 
+	/** The same for the points that The Maw ate. */
+	void RestoreEatenAttributePoints(const FCataclysmAttributePoints& Points) { EatenAttributePoints = Points; }
+
 	/** Puts the saved kills of this run back exactly, for a save restore. Issue #753, the start-up step. */
 	void RestoreRunKills(int32 Kills);
 
@@ -1253,6 +1268,13 @@ protected:
 	 */
 	UPROPERTY(Replicated, VisibleAnywhere, Category = "Cataclysm|Attributes")
 	FCataclysmAttributePoints SpentAttributePoints;
+
+	/** The points that gear eaten by The Maw gave (2026-12-22). A reset of the attributes leaves them. */
+	UPROPERTY(Replicated, VisibleAnywhere, Category = "Cataclysm|Attributes")
+	FCataclysmAttributePoints EatenAttributePoints;
+
+	/** What the screen says of each piece eaten lately, and when it was. */
+	TArray<TPair<FString, float>> GearEatenLines;
 
 	/**
 	 * REPLICATED, because the client's own screens read it: which six skills

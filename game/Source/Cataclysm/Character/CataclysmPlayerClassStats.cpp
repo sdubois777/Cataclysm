@@ -2154,6 +2154,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("area_skills_open_mouths_seconds"),
 		TEXT("full_fervour_bite_weapon_damage"),
 		TEXT("hit_damage_swallowed_percent"),
+		// AND THE CHANCE TO EAT A DROPPED PIECE OF GEAR, asked by UCataclysmMawGear::ChancePercent (step 4). No base.
+		TEXT("eats_dropped_gear_percent"),
 		// THE SINGULARITY'S KEYSTONE A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four
 		// other enemies near it. Asked by UCataclysmNeighbours::CountsAsACrowd. No attribute and no base.
 		TEXT("lone_enemy_counts_as_a_crowd"),

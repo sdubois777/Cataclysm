@@ -2,10 +2,36 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Maw eats dropped gear for permanent attribute points, the last of four steps, so every sentence of its tree works
+
+**SAID FIRST.** Nobody has played it. The chances were seen by the owner on the page and approved on 2026-12-22 (1.5%, and 4% with 28 points);
+that eating gear is rare and permanent is the owner's rule of 2026-12-21.
+
+**WHAT WORKS NOW:** "Each dropped piece of Legendary or better gear has a 1.5% chance to be eaten too, and gives permanent attribute points"
+on the starting node, +0.1% for each point in Particular Taste (33) and +0.15% in Taste for Gold (64). Legendary 1 point, Mythical 2,
+Ascendant 3, Cataclysmic 4, all in one random attribute of the eight. The points count only while The Maw is the character's class for Void,
+stay through a reset of the attributes, and are saved with the character. Three rows; `PassiveEffects.csv` holds 1,421 from 1,418. The rule is
+`UCataclysmMawGear`.
+
+**JUDGEMENTS**, the building session's.
+- **A drop is what the game makes: from a creature, a reward or a chest, the last boss's hoard, and what a Corrupted Stalker wore.** What a
+  player puts on the floor, and what a saved floor lays out again, is none. Otherwise a player could drop one piece until it was eaten.
+- **Pieces that a boss always drops can be eaten too**, because "each dropped piece" names no exception.
+- **The rarity is that of the piece as it drops.** A crafting material and a gem are no gear.
+- **The line stays on screen for 8 seconds**, as long as the line about the cost of a death. Several pieces are named one after the other.
+- **The points are not the player's to spend.** They go into their attribute at once and lower or raise nothing of the level's points. The
+  character sheet says "ferocity 2 + 7 eaten".
+- **The saved character's version stays 19**: a character saved before has eaten nothing, which is the default of the new field.
+- **The double that Consumption raises has them** when they counted at that moment, because it is made from the player's build.
+
+**NOTHING NEW WAS READ FOR THIS STEP.** The page's own sources are named in the first entry of the four.
+
+---
+
 ## 2026-12-22 — The Maw's other keystones and choices, the third of four steps: five more ways to eat, pieces bitten off a Boss, and three defences, so all 74 of the tree's nodes work but for the gear
 
-**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. What is left is the gear
-(step 4), which is half of the sentence of three small nodes.
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. What this step leaves is the
+gear (step 4), which is part of the sentence of three small nodes.
 
 **WHAT WORKS NOW:** Long Tongue (3), Carrion (5), Five Courses (6), Iron Stomach (9), Bite Through (10), Gnaw (11), They Watched (12), Jaws
 First (13), Lean (14), Eat the Hand (15), Something in the Way (19), Mouth in the Ground (20), Bite Off More (23) and Swallowed Pain (24). 15

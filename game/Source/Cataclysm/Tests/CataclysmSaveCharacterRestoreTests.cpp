@@ -118,6 +118,8 @@ namespace CataclysmSaveCharacterRestoreTest
 			Inventory.SwapSlots(BootsAt, 7);
 		}
 
+		// AND WHAT THE MAW ATE, kept apart from the points spent (2026-12-22).
+		State.EatAttributePoints(TEXT("spirit"), 3, TEXT("a piece"));
 		if (!State.AssignSkill(ECataclysmAbilitySlot::Heavy, FName(TEXT("War_Sword_Heavy")), OutWhy))
 		{
 			return false;
@@ -138,6 +140,10 @@ namespace CataclysmSaveCharacterRestoreTest
 									  Points.Spirit, Points.Efficacy, Points.Luck, State.GetPassiveAllocation().Total(),
 									  State.GetPassiveAllocation().PointsIn(FName(TestNode)),
 									  State.PassivePointsAnAllocationWasHandedWith());
+		for (const FString& Name : FCataclysmAttributePoints::Names())
+		{
+			Out += FString::Printf(TEXT(" %s eaten %d"), *Name, State.GetEatenAttributePoints().PointsIn(Name));
+		}
 		for (const FName& Boss : State.GetDefeatedCataclysmBosses())
 		{
 			Out += TEXT(" ") + Boss.ToString();

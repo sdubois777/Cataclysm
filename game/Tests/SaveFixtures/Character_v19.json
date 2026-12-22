@@ -251,6 +251,16 @@
 		"Efficacy": 0,
 		"Luck": 0
 	},
+	"EatenAttributePoints": {
+		"Agility": 0,
+		"Ferocity": 3,
+		"Constitution": 0,
+		"Vitality": 0,
+		"Mind": 0,
+		"Spirit": 0,
+		"Efficacy": 0,
+		"Luck": 1
+	},
 	"StartingWeaponType": "Greatsword",
 	"StartingDamageType": "War",
 	"PassiveAllocation": {

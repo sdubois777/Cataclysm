@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Items/CataclysmDroppedItem.h"
+#include "Items/CataclysmMawGear.h"
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
 #include "Player/CataclysmGameMode.h"
@@ -823,6 +824,12 @@ int32 UCataclysmDropSpawner::SpawnDropsFor(UWorld* World, int32 EnemyRarityStep,
 			continue;
 		}
 
+		// THE MAW MAY EAT IT BEFORE IT REACHES THE FLOOR (2026-12-22), and so before any loot filter.
+		if (UCataclysmMawGear::EatsTheDrop(World, Item, Bases, Affixes))
+		{
+			continue;
+		}
+
 		FActorSpawnParameters Parameters;
 		Parameters.SpawnCollisionHandlingOverride =
 			ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -1104,6 +1111,12 @@ FCataclysmHoardDropped UCataclysmDropSpawner::SpawnTheHoardFor(UWorld* World, in
 	int32 Place = 0;
 	for (const FRolled& Each : Rolled)
 	{
+		// THE MAW MAY EAT ONE OF THESE TOO, as any piece that drops.
+		if (UCataclysmMawGear::EatsTheDrop(World, Each.Item, Bases, Affixes))
+		{
+			++Place;
+			continue;
+		}
 		if (ACataclysmDroppedItem* Drop = PutOnTheFloor(World, At + ScatterOffset(Place++, Total), Each.Item, NAME_None, 0))
 		{
 			Drop->bAHoardItem = true;

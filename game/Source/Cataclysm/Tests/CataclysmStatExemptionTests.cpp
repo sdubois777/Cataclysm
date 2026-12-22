@@ -112,6 +112,7 @@
 #include "Tests/CataclysmReadyUltimate.h"
 #include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmMawPrey.h"
+#include "Items/CataclysmMawGear.h"
 #include "Tests/CataclysmMawTestPlayer.h"
 #include "Tests/CataclysmMawTestWorld.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -25088,6 +25089,29 @@ namespace CataclysmStatExemptionTest
 		Swallowed
 	};
 
+	/** The Maw's tree, step 4 (2026-12-22): whether a piece that drops is eaten, with the starting node and without it. */
+	void ProbeMawGear(FAutomationTestBase& Test)
+	{
+		using namespace CataclysmMawTestPlayer;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FSingularityPlayer Player(World);
+		if (!Player.IsReady(Test))
+		{
+			return;
+		}
+		Player.Take({});
+		Test.TestEqual(TEXT("eats_dropped_gear_percent: control, nothing without its node"),
+					   UCataclysmMawGear::ChancePercent(Player.State), 0.0f, 0.001f);
+		Player.Take({{MawFervour, 1, 0}});
+		Test.TestEqual(TEXT("eats_dropped_gear_percent is asked for: 1.5% with it"),
+					   UCataclysmMawGear::ChancePercent(Player.State), 1.5f, 0.001f);
+	}
+
 	/** The Maw's tree, step 3 (2026-12-22): `UCataclysmMawPrey`, with the node or choice that states the stat and without it. */
 	void ProbeMawPrey(FAutomationTestBase& Test, EMawPrey Which)
 	{
@@ -25488,6 +25512,7 @@ namespace CataclysmStatExemptionTest
 			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::FullBar); }},
 			{TEXT("hit_damage_swallowed_percent"),
 			 [](FAutomationTestBase& Test) { ProbeMawPrey(Test, EMawPrey::Swallowed); }},
+			{TEXT("eats_dropped_gear_percent"), [](FAutomationTestBase& Test) { ProbeMawGear(Test); }},
 			// AND WHAT A MOVE OF AN ENEMY DOES, THAT TREE'S SECOND STAGE (2026-12-22): one probe, told which stat.
 			{TEXT("lone_enemy_counts_as_a_crowd"),
 			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::Crowd); }},
