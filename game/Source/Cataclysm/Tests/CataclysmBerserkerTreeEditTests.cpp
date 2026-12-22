@@ -23,12 +23,14 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Dungeon/CataclysmFloorObstacle.h"
 #include "Interface/CataclysmPlayerEffects.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "AbilitySystemComponent.h"
+#include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayTagContainer.h"
@@ -218,6 +220,26 @@ namespace CataclysmBerserkerTreeEditTest
 		return static_cast<float>(FVector::Dist2D(One->GetActorLocation(), Other->GetActorLocation())) / 100.0f;
 	}
 
+	/**
+	 * A box 2 metres square and 6 tall centred at (X, Y) metres, with a collision profile of the dungeon's own: "BlockAll",
+	 * a wall's, or `ACataclysmFloorObstacle::PitProfile`, a pit's, which sight passes over and a body does not.
+	 */
+	AActor* BerserkerEditObstacleAt(UWorld* World, float X, float Y, FName Profile)
+	{
+		const FVector Where(X * 100.0f, Y * 100.0f, 0.0f);
+		AActor* Solid = World->SpawnActor<AActor>(Where, FRotator::ZeroRotator);
+		if (Solid)
+		{
+			UBoxComponent* Body = NewObject<UBoxComponent>(Solid);
+			Body->InitBoxExtent(FVector(100.0f, 100.0f, 300.0f));
+			Body->SetCollisionProfileName(Profile);
+			Solid->SetRootComponent(Body);
+			Body->RegisterComponent();
+			Solid->SetActorLocation(Where);
+		}
+		return Solid;
+	}
+
 	/** A blow of `Damage` that cannot be evaded, from `Attacker` on `Target`. */
 	void BerserkerEditBlow(AActor* Attacker, AActor* Target, float Damage)
 	{
@@ -362,8 +384,10 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerOneBarrierTest,
 	// "With Open Wounds, critical strikes and overleech fill one barrier: it holds up to 30%, and after those 4 seconds it
 	// decays as overleech does instead of being lost." Leech of 10% at full health and then 40 critical strikes: one
 	// barrier of 30%, not 10% and 20%, and not 50%. It is whole 3.9 seconds after the last critical strike, though no leech
-	// has arrived since; past 4 it loses 1% of maximum health a second. THE CONTROL: Open Wounds alone, where a critical
-	// strike adds nothing and the decay begins a second after the leech.
+	// has arrived since; past 4 it loses 1% of maximum health a second. OPEN WOUNDS TAKEN OFF AT 30% leaves Thick Skin's
+	// 20%, which another critical strike does not pass and which goes whole after its 4 seconds; Thick Skin taken off as
+	// well leaves nothing. THE CONTROL: Open Wounds alone, where a critical strike adds nothing and the decay begins a
+	// second after the leech.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -423,6 +447,35 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerOneBarrierTest,
 	UCataclysmRegeneration::ApplyStep(Player.Character, 1.0f, 0.0f);
 	TestEqual(TEXT("**past 4 seconds a second takes 1% of maximum health and not all of it**"),
 			  Player.System->LeechAbsorbHeld(), 0.29f * Max, 0.1f);
+
+	// OPEN WOUNDS TAKEN OFF ABOVE 20%, the coordinating session's case of 2026-12-21.
+	const auto FillBoth = [&Player, Struck]()
+	{
+		Player.Take({{TEXT("Berserker_trunk_006"), 1, 0}, {TEXT("Berserker_trunk_011"), 1, 0}});
+		for (int32 Index = 0; Index < 40; ++Index)
+		{
+			Player.Strike(Struck);
+		}
+	};
+	FillBoth();
+	TestEqual(TEXT("set-up: filled to 30% again"), Player.System->LeechAbsorbHeld(), 0.3f * Max, 0.1f);
+	Player.Take({{TEXT("Berserker_trunk_011"), 1, 0}});
+	Max = Player.MaxHealth();
+	UCataclysmRegeneration::ApplyStep(Player.Character, 0.1f, 0.0f);
+	TestEqual(TEXT("**Open Wounds taken off: the barrier is cut to Thick Skin's 20%**"), Player.System->LeechAbsorbHeld(),
+			  0.2f * Max, 0.1f);
+	TestEqual(TEXT("and the whole absorb with it"), Player.System->TemporaryAbsorbHeld(), 0.2f * Max, 0.1f);
+	Player.Strike(Struck);
+	TestEqual(TEXT("a critical strike does not take it past 20%"), Player.System->LeechAbsorbHeld(), 0.2f * Max, 0.1f);
+	World->TimeSeconds += 4.1;
+	UCataclysmRegeneration::ApplyStep(Player.Character, 0.1f, 0.0f);
+	TestEqual(TEXT("**and it is all lost 4 seconds after that one, as with Thick Skin alone**"),
+			  Player.System->LeechAbsorbHeld(), 0.0f, 0.01f);
+	FillBoth();
+	Player.Take({});
+	UCataclysmRegeneration::ApplyStep(Player.Character, 0.1f, 0.0f);
+	TestEqual(TEXT("**with both taken off none is left**"), Player.System->LeechAbsorbHeld(), 0.0f, 0.01f);
+	TestEqual(TEXT("nor any absorb"), Player.System->TemporaryAbsorbHeld(), 0.0f, 0.01f);
 	return true;
 }
 
@@ -690,7 +743,7 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCutAndRunTest,
 {
 	using namespace CataclysmBerserkerTreeEditTest;
 	// CUT AND RUN (Berserker_capstone_50, option 2): "Dual wield only. While in Frenzy, each enemy you kill moves you to
-	// the nearest other enemy within 6 metres of it." Creatures along a line at 3, 7, 12 and 20 metres. Killing the first
+	// the nearest other enemy you can see within 6 metres of it." Creatures along a line at 3, 7, 12 and 20 metres. Killing the first
 	// moves the player beside the second, 4 metres on, and takes nothing from it; killing the second moves the player on
 	// to the third, 5 metres past it; killing the third moves nobody, because the fourth stands 8 metres from it. THE
 	// CONTROL: the same first kill outside Frenzy moves nobody.
@@ -758,6 +811,87 @@ CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCutAndRunTest,
 	const bool bControlRan = Run(/*bInFrenzy=*/false);
 	const bool bRan = Run(/*bInFrenzy=*/true);
 	return bControlRan && bRan;
+}
+
+CATACLYSM_BERSERKER_EDIT_TEST(FCataclysmBerserkerCutAndRunBlockedTest,
+	"Cataclysm.BerserkerEdit.CutAndRunPassesOverAnEnemyBehindAWallAndNeverEndsInsideAPit")
+{
+	using namespace CataclysmBerserkerTreeEditTest;
+	// "THE NEAREST OTHER ENEMY YOU CAN SEE", the Shadow's two checks, ruled by the coordinating session on 2026-12-21. The
+	// player at the origin kills a creature 3 metres ahead of it. The one nearest to the slain, 3 metres to its right, is
+	// behind a wall from the player: it is passed over for the one 4 metres to its left, and with no other the player
+	// stays where it was. THE CONTROL: with no wall the player goes to the nearest. AND A PIT, whose blocker sight passes
+	// over: the player goes to the creature beyond it and does not end inside the blocker.
+	enum class EBetween : uint8 { Nothing, Wall, Pit };
+	struct FEnded
+	{
+		bool bUsable = false;
+		FVector At = FVector::ZeroVector;
+		float FromNearest = -1.0f;
+		float FromOther = -1.0f;
+		float BodyRadius = 0.0f;
+	};
+	const auto Kill = [this](EBetween Between, bool bAnother) -> FEnded
+	{
+		FEnded Ended;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return Ended;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+		const FBerserkerEditPlayer Player(World);
+		if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()) || !Player.WearSwordAndAxe(*this))
+		{
+			return Ended;
+		}
+		Player.Take({{TEXT("Berserker_dw_001"), 1, 0}, {TEXT("Berserker_capstone_50"), 1, 2}});
+		Player.FillFervour();
+		ACataclysmEnemyCharacter* Slain = BerserkerEditCreatureAt(World, 3.0f, 0.0f, 100.0f);
+		ACataclysmEnemyCharacter* Nearest = BerserkerEditCreatureAt(World, 3.0f, 3.0f, 100000.0f);
+		ACataclysmEnemyCharacter* Other = bAnother ? BerserkerEditCreatureAt(World, 3.0f, -4.0f, 100000.0f) : nullptr;
+		// A WALL HALF WAY TO THE NEAREST; A PIT WHOSE CORNER IS WHERE THE PLAYER WOULD ARRIVE BESIDE IT.
+		const AActor* Obstacle = Between == EBetween::Wall
+			? BerserkerEditObstacleAt(World, 1.5f, 1.5f, FName(TEXT("BlockAll")))
+			: Between == EBetween::Pit
+			? BerserkerEditObstacleAt(World, 1.6f, 1.6f, ACataclysmFloorObstacle::PitProfile)
+			: nullptr;
+		if (!TestTrue(TEXT("set-up: the creatures, and the obstacle when there is one"),
+					  Slain && Nearest && (Other || !bAnother) && (Obstacle || Between == EBetween::Nothing)))
+		{
+			return Ended;
+		}
+		BerserkerEditBlow(Player.Character, Slain, 10000000.0f);
+		Ended.bUsable = TestTrue(TEXT("set-up: it dies"), UCataclysmSkillEffects::IsDead(Slain));
+		Ended.At = Player.Character->GetActorLocation();
+		Ended.FromNearest = BerserkerEditMetresBetween(Player.Character, Nearest);
+		Ended.FromOther = Other ? BerserkerEditMetresBetween(Player.Character, Other) : -1.0f;
+		Ended.BodyRadius = UCataclysmTargeting::BodyRadiusOf(Player.Character);
+		return Ended;
+	};
+
+	const FEnded Open = Kill(EBetween::Nothing, /*bAnother=*/true);
+	const FEnded Walled = Kill(EBetween::Wall, /*bAnother=*/true);
+	const FEnded Alone = Kill(EBetween::Wall, /*bAnother=*/false);
+	const FEnded Pitted = Kill(EBetween::Pit, /*bAnother=*/false);
+	if (!Open.bUsable || !Walled.bUsable || !Alone.bUsable || !Pitted.bUsable)
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("CUT AND RUN: open %.2f m from the nearest; walled %.2f from it and %.2f from the other; "
+								 "alone at %s; past the pit at %s, %.2f from the nearest"),
+							Open.FromNearest, Walled.FromNearest, Walled.FromOther, *Alone.At.ToCompactString(),
+							*Pitted.At.ToCompactString(), Pitted.FromNearest));
+	TestTrue(TEXT("control: with no wall the player stands beside the nearest"), Open.FromNearest < 2.0f);
+	TestTrue(TEXT("**one behind a wall is passed over for the next nearest**"), Walled.FromOther < 2.0f);
+	TestEqual(TEXT("**and with no other the player stays where it was**"), static_cast<float>(Alone.At.Size2D()), 0.0f, 1.0f);
+	const float PastX = FMath::Max(0.0f, static_cast<float>(FMath::Abs(Pitted.At.X - 160.0f)) - 100.0f);
+	const float PastY = FMath::Max(0.0f, static_cast<float>(FMath::Abs(Pitted.At.Y - 160.0f)) - 100.0f);
+	TestTrue(*FString::Printf(TEXT("**and it does not end inside a pit (%.1f cm from it, its body %.1f)**"),
+							  FMath::Sqrt(PastX * PastX + PastY * PastY), Pitted.BodyRadius),
+			 FMath::Sqrt(PastX * PastX + PastY * PastY) > Pitted.BodyRadius - 2.0f);
+	return true;
 }
 
 // ---------------------------------------------------------------------------

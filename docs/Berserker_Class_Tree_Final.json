@@ -1553,7 +1553,7 @@
           {
             "name": "Cut and Run",
             "identity": "Dual Wield",
-            "description": "Dual wield only. While in Frenzy, each enemy you kill moves you to the nearest other enemy within 6 metres of it."
+            "description": "Dual wield only. While in Frenzy, each enemy you kill moves you to the nearest other enemy you can see within 6 metres of it."
           },
           {
             "name": "Thrill of the Hunt",

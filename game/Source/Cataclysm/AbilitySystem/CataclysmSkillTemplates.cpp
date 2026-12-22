@@ -11281,21 +11281,14 @@ void UCataclysmMovementSkill::FlickerOnce()
 	{
 		// AND ONE THE CASTER CAN SEE FROM WHERE IT STANDS, or it is passed over for this arrival (ruled by the
 		// coordinating session, 2026-12-19). An arrival is put behind its creature, not swept, so without this a
-		// flicker would carry the caster through a wall. The check is Shadow Step's (`ShadowStepTarget`): nothing on
+		// flicker would carry the caster through a wall. The check is Shadow Step's (`CanSee`): nothing on
 		// the visibility channel between the two middles, the two bodies left out. Walls and pillars block that
 		// channel; a character does not (`UCataclysmCommand::ThingsCommandedInSightOf` gives the profiles), so an
 		// enemy standing between is no cover. A creature passed over is tried again on a later arrival, from wherever
 		// the caster then stands.
-		if (UWorld* World = GetWorld())
+		if (!UCataclysmMovement::CanSee(Self, Next))
 		{
-			FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmFlickerSight), /*bInTraceComplex=*/false, Self);
-			Query.AddIgnoredActor(Next);
-			FHitResult Blocked;
-			if (World->LineTraceSingleByChannel(Blocked, Self->GetActorLocation(), Next->GetActorLocation(),
-												ECC_Visibility, Query))
-			{
-				return false;
-			}
+			return false;
 		}
 
 		// BEHIND THE CREATURE, PUT THERE RATHER THAN SWEPT TOWARD IT (ruled a bug by the coordinating session,

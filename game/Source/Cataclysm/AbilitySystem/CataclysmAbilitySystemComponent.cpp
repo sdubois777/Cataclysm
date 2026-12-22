@@ -9438,9 +9438,19 @@ int32 UCataclysmAbilitySystemComponent::AttacksCountedAtFullFervourLeft(const FG
 void UCataclysmAbilitySystemComponent::DecayLeechAbsorb(float Seconds)
 {
 	const UWorld* World = GetWorld();
-	if (LeechAbsorb <= 0.0f || Seconds <= 0.0f || !World)
+	const FGameplayAttribute MaxHealthAttribute = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
+	if (LeechAbsorb <= 0.0f || Seconds <= 0.0f || !World || !HasAttributeSetForAttribute(MaxHealthAttribute))
 	{
 		return;
+	}
+	// NEVER MORE THAN IT MAY HOLD NOW, first of all: Open Wounds taken off leaves Thick Skin's 20%, and both taken off
+	// leave nothing. The coordinating session's ruling of 2026-12-21.
+	const float MaximumHealth = GetNumericAttribute(MaxHealthAttribute);
+	const float OverTheCap = LeechAbsorb - MaximumHealth * BarrierCapPercent() / 100.0f;
+	if (OverTheCap > 0.0f)
+	{
+		LeechAbsorb -= OverTheCap;
+		TemporaryAbsorb = FMath::Max(0.0f, TemporaryAbsorb - OverTheCap);
 	}
 	// THICK SKIN KEEPS ALL OF IT FOR ITS SECONDS AFTER A CRITICAL STRIKE, whichever source put it there: one barrier (the
 	// owner's answer of 2026-12-21).
@@ -9450,8 +9460,7 @@ void UCataclysmAbilitySystemComponent::DecayLeechAbsorb(float Seconds)
 	{
 		return;
 	}
-	// AND WITH NO ROW LETTING LEECH FILL IT, NOTHING ELSE KEEPS IT: all of it is lost at once. Thick Skin's own sentence,
-	// and a barrier whose rows were taken off.
+	// AND WITH NO ROW LETTING LEECH FILL IT, NOTHING ELSE KEEPS IT: all of it is lost at once. Thick Skin's own sentence.
 	if (LargestOfItsRows(FName(LeechOverhealAbsorbCapStat)) <= 0.0f)
 	{
 		TemporaryAbsorb = FMath::Max(0.0f, TemporaryAbsorb - LeechAbsorb);
@@ -9465,14 +9474,12 @@ void UCataclysmAbilitySystemComponent::DecayLeechAbsorb(float Seconds)
 	}
 	// THE LARGEST ROW, as the ceiling above is: two 1%-a-second decays are 1% a second (the War trees' engine slice E3).
 	const float PercentPerSecond = LargestOfItsRows(FName(LeechOverhealAbsorbDecayStat));
-	const FGameplayAttribute MaxHealthAttribute = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
-	if (PercentPerSecond <= 0.0f || !HasAttributeSetForAttribute(MaxHealthAttribute))
+	if (PercentPerSecond <= 0.0f)
 	{
 		return;
 	}
 	// ONLY THE BARRIER, AND THE WHOLE ABSORB BY THE SAME AMOUNT, so another source's shield keeps what it held.
-	const float Lost = FMath::Min(LeechAbsorb,
-								  GetNumericAttribute(MaxHealthAttribute) * PercentPerSecond / 100.0f * Seconds);
+	const float Lost = FMath::Min(LeechAbsorb, MaximumHealth * PercentPerSecond / 100.0f * Seconds);
 	LeechAbsorb -= Lost;
 	TemporaryAbsorb = FMath::Max(0.0f, TemporaryAbsorb - Lost);
 }
@@ -11229,9 +11236,12 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			continue;
 		}
 		// CUT AND RUN, the owner's Berserker tree edit of 2026-12-21: "each enemy you kill moves you to the nearest other
-		// enemy within 6 metres of it". Measured from the SLAIN enemy, not the wearer, as the sentence says; the sphere
-		// search answers nearest first and the slain is passed over. It strikes nothing. No wait of its own: "each enemy
-		// you kill", so two kills of one attack move the wearer twice.
+		// enemy you can see within 6 metres of it". Measured from the SLAIN enemy, not the wearer, as the sentence says; the
+		// sphere search answers nearest first and the slain is passed over. SEEN FROM WHERE THE WEARER STANDS, and with
+		// room beside it, the Shadow's checks (`PlaceBesideInSight`), so no kill, one by damage over time from another
+		// room included, carries the wearer through a wall or into a pit; one that fails is passed over for the next
+		// nearest. It strikes nothing. No wait of its own: "each enemy you kill", so two kills of one attack move the
+		// wearer twice.
 		if (Action.bMoveToNearestOfTheSlain)
 		{
 			AActor* Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
@@ -11242,9 +11252,9 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(
 						 GetWorld(), Self, EventTarget->GetActorLocation(), Action.Percent * 100.0f))
 				{
-					if (Near && Near != EventTarget && !UCataclysmSkillEffects::IsDead(Near))
+					if (Near && Near != EventTarget && !UCataclysmSkillEffects::IsDead(Near)
+						&& UCataclysmMovement::PlaceBesideInSight(Self, Near))
 					{
-						UCataclysmMovement::PlaceBeside(Self, Near);
 						break;
 					}
 				}

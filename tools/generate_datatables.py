@@ -19766,8 +19766,8 @@ STRONGEST_NEAR_EVENTS = ("kill", "fervour_decayed",
                          "frenzy_drained", "frenzy_entered")
 
 #: AND THE MOVE TO THE ENEMY NEAREST THE ONE SLAIN, the owner's Berserker tree edit of 2026-12-21: Cut and Run, "each
-#: enemy you kill moves you to the nearest other enemy within 6 metres of it". Its value is the METRES, measured from the
-#: enemy slain; it strikes nothing, so it is none of the actions above, whose value is a per cent of weapon damage. NO
+#: enemy you kill moves you to the nearest other enemy you can see within 6 metres of it". Its value is the METRES,
+#: measured from the enemy slain; it strikes nothing, so it is none of the actions above, whose value is a per cent of weapon damage. NO
 #: TRIGGER COOLDOWN: "each enemy you kill". `UCataclysmAbilitySystemComponent::MoveToNearestOfTheSlainAction`.
 MOVE_TO_NEAREST_OF_THE_SLAIN_ACTION = "move_to_nearest_of_the_slain"
 MOVE_TO_NEAREST_OF_THE_SLAIN_EVENTS = ("kill",)

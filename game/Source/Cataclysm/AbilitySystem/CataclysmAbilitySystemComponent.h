@@ -2633,7 +2633,7 @@ public:
 	static const TCHAR* DashToStrongestStrikeIfMarkedAction;
 
 	/**
-	 * Cut and Run's, the owner's Berserker tree edit of 2026-12-21: a move beside the living enemy nearest to the one
+	 * Cut and Run's, the owner's Berserker tree edit of 2026-12-21: a move beside the living enemy it can see nearest to the one
 	 * slain, within the row's value in metres of it, and no hit. `MOVE_TO_NEAREST_OF_THE_SLAIN_ACTION` in
 	 * `tools/generate_datatables.py`. See `FCataclysmPoolAction::bMoveToNearestOfTheSlain`.
 	 */
@@ -3221,6 +3221,7 @@ public:
 	 *
 	 * ONE BARRIER WITH TWO SOURCES, the owner's answer of 2026-12-21 (Berserker tree edit): Thick Skin's critical strikes
 	 * and Open Wounds' overleech fill one store, and it is kept while either source keeps it.
+	 * - What stands above `BarrierCapPercent` is lost first, at once: a source was taken off.
 	 * - Within the Thick Skin row's seconds of its last critical strike, nothing is lost.
 	 * - After that, with no row letting leech fill it, all of it is lost at once: "The barrier is lost 4 seconds after
 	 *   your last critical strike."

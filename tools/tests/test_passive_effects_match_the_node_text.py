@@ -4528,10 +4528,10 @@ VALUE_IS_A_DIFFERENCE_FROM_A_ROW = {
 ACTION_VALUE_FORMS = {
     # THE WAR TREES' ENGINE SLICES E2, E3 AND THE RIDERS (2026-11-27), as their sentences write them.
     "enemy_damage_taken": ("+{value:g}% increased damage",),
-    # THICK SKIN'S "adds 1% of your Maximum HP to a barrier" AND CUT AND RUN'S "the nearest other enemy within 6 metres
-    # of it", the owner's Berserker tree edit of 2026-12-21.
+    # THICK SKIN'S "adds 1% of your Maximum HP to a barrier" AND CUT AND RUN'S "the nearest other enemy you can see
+    # within 6 metres of it", the owner's Berserker tree edit of 2026-12-21.
     "critical_strike_barrier": ("adds {value:g}% of your Maximum HP to a barrier",),
-    "move_to_nearest_of_the_slain": ("nearest other enemy within {value:g} metres",),
+    "move_to_nearest_of_the_slain": ("nearest other enemy you can see within {value:g} metres",),
     "enemy_damage_reduction_removed": ("damage reduction by {value:g}%",),
     # AND SHATTER'S "reduce enemy armor by 5% per point" (`enemy_armor_removed`, placed on a critical strike).
     "enemy_armor_removed": ("armor by {value:g}%",),

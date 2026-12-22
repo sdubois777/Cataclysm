@@ -58,7 +58,7 @@ VITAL_STRIKES_FERVOUR_PER_STEP = 2
 #: Unstoppable's "one for every 25 maximum Fervour you have".
 UNSTOPPABLE_FERVOUR_PER_ATTACK = 25
 
-#: Cut and Run's "the nearest other enemy within 6 metres of it".
+#: Cut and Run's "the nearest other enemy you can see within 6 metres of it".
 CUT_AND_RUN_METRES = 6
 
 #: Eternal Hunger's "applied instantly": the rate Crimson Tide's five-point part already gives, a payment in a quarter

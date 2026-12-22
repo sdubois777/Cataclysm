@@ -89,6 +89,38 @@ void UCataclysmMovement::PlaceBeside(AActor* Mover, const AActor* Creature)
 	NoteRelocatedInstantly(Mover, From);
 }
 
+bool UCataclysmMovement::CanSee(const AActor* Mover, const AActor* Creature)
+{
+	const UWorld* World = Mover ? Mover->GetWorld() : nullptr;
+	if (!World || !Creature)
+	{
+		return false;
+	}
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmMoveSight), /*bInTraceComplex=*/false, Mover);
+	Query.AddIgnoredActor(Creature);
+	FHitResult Blocked;
+	return !World->LineTraceSingleByChannel(Blocked, Mover->GetActorLocation(), Creature->GetActorLocation(),
+											ECC_Visibility, Query);
+}
+
+bool UCataclysmMovement::PlaceBesideInSight(AActor* Mover, const AActor* Creature)
+{
+	if (!CanSee(Mover, Creature))
+	{
+		return false;
+	}
+	const FVector From = Mover->GetActorLocation();
+	PlaceBeside(Mover, Creature);
+	// AND ROOM THERE: `FindTeleportSpot` leaves a free place as it is, moves a blocked one to the nearest free place, and
+	// answers false with none near, when the mover goes back to where it stood.
+	const FVector Beside = Mover->GetActorLocation();
+	FVector Spot = Beside;
+	const bool bRoom = Mover->GetWorld()->FindTeleportSpot(Mover, Spot, Mover->GetActorRotation());
+	Mover->SetActorLocation(bRoom ? Spot : From, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	NoteRelocatedInstantly(Mover, Beside);
+	return bRoom;
+}
+
 FVector UCataclysmMovement::SpotBehind(const AActor* Mover, const AActor* Creature)
 {
 	if (!Mover || !Creature)

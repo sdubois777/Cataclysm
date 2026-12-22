@@ -152,6 +152,21 @@ public:
 	static void PlaceBeside(AActor* Mover, const AActor* Creature);
 
 	/**
+	 * Whether nothing on the visibility channel stands between the middles of the two, their own bodies left out: "that
+	 * you can see", as Shadow Step asks it and as a flicker's arrivals do. A wall or a pillar blocks the channel; a
+	 * character and a pit's blocker do not. One check for every move that puts the mover beside a creature, unswept.
+	 */
+	static bool CanSee(const AActor* Mover, const AActor* Creature);
+
+	/**
+	 * Cut and Run's move (the owner's Berserker tree edit, 2026-12-21; the coordinating session's ruling of that day that
+	 * it takes the Shadow's checks): `PlaceBeside`, only for a creature the mover can see (`CanSee`), and then the nearest
+	 * place the world finds it room (`UWorld::FindTeleportSpot`), as `PlaceBehind` asks, so it never ends inside a wall or
+	 * a pit's blocker. False, with the mover where it stood, for a creature out of sight or with no room beside it.
+	 */
+	static bool PlaceBesideInSight(AActor* Mover, const AActor* Creature);
+
+	/**
 	 * Where Shadow Step puts the mover (the Death line's finishing slice E, 2026-11-26): behind `Creature`, opposite its
 	 * facing along the ground, its capsule touching the creature's and not inside it (the two radii and
 	 * `BehindGapCm` apart), at the mover's own height.

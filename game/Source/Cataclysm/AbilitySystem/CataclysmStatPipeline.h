@@ -6322,8 +6322,8 @@ struct CATACLYSM_API FCataclysmPoolAction
 
 	/**
 	 * Cut and Run, the owner's Berserker tree edit of 2026-12-21, "each enemy you kill moves you to the nearest other
-	 * enemy within 6 metres of it": on a kill, the wearer is moved beside the living enemy nearest to the one slain and
-	 * within `Percent` METRES of it, and strikes nothing. With none that near the wearer stays where it is.
+	 * enemy you can see within 6 metres of it": on a kill, the wearer is moved beside the living enemy it can see nearest
+	 * to the one slain and within `Percent` METRES of it, and strikes nothing. With none the wearer stays where it is.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bMoveToNearestOfTheSlain = false;

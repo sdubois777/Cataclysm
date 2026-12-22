@@ -83,7 +83,7 @@ SENTENCES: tuple[tuple[str, str], ...] = (
     ('"description": "Dual wield only. While in Frenzy, your movement speed is increased by 5% for each enemy within '
      'melee range."',
      '"description": "Dual wield only. While in Frenzy, each enemy you kill moves you to the nearest other enemy '
-     'within 6 metres of it."'),
+     'you can see within 6 metres of it."'),
     # CRIMSON PACT (THE THIRD OATH, OPTION 3).
     ('"description": "Your critical strike multiplier is increased by 10% for every 1% of life leech you have."',
      '"description": "Only your critical strikes leech life, and they leech twice as much."'),

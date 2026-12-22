@@ -36,7 +36,7 @@ The coordinating session ruled that Vital Strikes makes EVERY blow of the attack
 | Iron Will (`leech_002`) | 1 maximum Fervour for every 2% increased Maximum HP | 20% of the damage a hit deals past an enemy's remaining life is leeched as life; no stun while leeching life | `overkill_leeched_as_life_percent` 20; `immune_to_stun` 1 under `leeching_life` |
 | Vital Strikes (`capstone_25`, 3) | above 50% Fervour, damage taken reduced by the life leech held | an attack at maximum Fervour is always critical, with 1% increased life leech for every 2 maximum Fervour | `every_blow_is_critical` 1, `life_leech` increased 1 scaled by `max_class_resource` step 2, both under `attack_at_full_fervour` |
 | Unstoppable (`capstone_50`, 1) | above 75% Fervour, no slow, root or knock back | after an attack at maximum Fervour, the next attacks count as at maximum Fervour, one for every 25 maximum Fervour | `attacks_counted_at_full_fervour` 1 scaled by `max_class_resource` step 25, under `wielding_two_handed_weapon` |
-| Cut and Run (`capstone_50`, 2) | 5% movement speed for each enemy near, in Frenzy | each kill in Frenzy moves the character to the nearest other enemy within 6 metres of the one killed | the action `move_to_nearest_of_the_slain` 6 on `kill` |
+| Cut and Run (`capstone_50`, 2) | 5% movement speed for each enemy near, in Frenzy | each kill in Frenzy moves the character to the nearest other enemy it can see within 6 metres of the one killed | the action `move_to_nearest_of_the_slain` 6 on `kill` |
 | Crimson Pact (`capstone_100`, 3) | 10% critical multiplier for every 1% of life leech | only critical strikes leech life, and they leech twice as much | `life_leech` removed under `blow_was_not_critical`, more 100 under `blow_was_critical` |
 | Eternal Hunger (`capstone_200`, 3) | overleech to 100% above Maximum HP, 50% increased leech | life leech doubled and applied instantly; nothing else restores life | `life_leech` more 100, `leech_payout_rate` 1100, `health_recovered_only_from_leech` 1 |
 
@@ -48,14 +48,16 @@ The coordinating session ruled that Vital Strikes makes EVERY blow of the attack
 it already: the flag `health_recovered_only_from_leech`, a drawback of 2026-12-18, asked in
 `UCataclysmRegeneration::TopUp`. Eternal Hunger uses that flag, so it stops what the drawback stops.
 
-**THREE POINTS SETTLED BEFORE THE CODE.** Each is the building session's recommendation.
+**THREE POINTS SETTLED BEFORE THE CODE.** Each was the building session's recommendation, and the coordinating session
+accepted all three on 2026-12-21.
 - **Potions restore nothing under Eternal Hunger**, by the owner's ruling of 2026-12-18 on that same flag. Undying still
   leaves 1 health and restores nothing after it. A revival still works. The sentence names potions, regeneration,
   healing, life on kill, Undying, Crimson Tide and Feast.
 - **One barrier, kept while either node keeps it.** For 4 seconds after a critical strike nothing is lost. After that a
   character with Thick Skin alone loses all of it, and one with Open Wounds as well loses 1% of Maximum HP a second
   while not leeching. The cap is 20% with Thick Skin alone, 30% with Open Wounds alone and 30% with both. Thick Skin's
-  sentence says so.
+  sentence says so. What stands above the cap is lost at the next step of time, so Open Wounds taken off at 30% leaves
+  20%, and both taken off leave none (the coordinating session asked for that case).
 - **Counted attacks cannot run without end.** Only an attack begun with the pool really full grants them, and it SETS
   their number: 4 at 100 maximum Fervour, 8 at 200. An attack that strikes nobody neither grants nor uses one, and an
   attack made after putting the two-handed weapon away ends them. The sentence says a counted attack adds no more.
@@ -69,7 +71,11 @@ it already: the flag `health_recovered_only_from_leech`, a drawback of 2026-12-1
   critical chance still limits it. It adds no chance past 100%, so Hair Trigger gains no multiplier from it, and it
   leaves a held charge for a blow that needs one. The shockwaves of the attack are blows of it.
 - **Cut and Run moves on every kill in Frenzy**, damage over time's included, with no wait between moves. It moves and
-  does not strike.
+  does not strike. **It takes the Shadow's two checks**, ruled by the coordinating session: the enemy must be in sight
+  from where the character stands, and there must be room beside it. One that fails is passed over for the next nearest,
+  and with none the character stays. The sentence says "you can see", as Shadow Step's does. The sight check is now one
+  function, `UCataclysmMovement::CanSee`, used by Shadow Step, the flicker and Cut and Run. A chasm of the modifier Those
+  in the Dark blocks nothing, so neither the Shadow's moves nor this one avoids it.
 - **Leech paid by retaliation counts as leech from a blow that was not critical**, so Crimson Pact removes it.
 - **The energy shield bar says "barrier"** in place of "overleech" for a character with Thick Skin.
 
