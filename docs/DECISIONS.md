@@ -2,6 +2,101 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Ravager tree as the owner approved it: a limit on one hit among enemies, a stun for whoever's crowd control an immunity stops, a pull on every melee hit, repeats and damage over time for each enemy near, and one unused mechanism goes
+
+**SAID FIRST.**
+- **Not built and not run in Unreal when this was written.** The Unreal tests are written and none has run.
+- **Nobody has played it.** Every new number is a first guess. **In Among Them and Wade In could be too strong.**
+- **Unbreaking also takes something away.** With three enemies near, every hit and all damage over time was 15% smaller. Now
+  only what one hit takes above a quarter of maximum health is cut, so a hit of less than about 29% of it takes more than before.
+- **It needs the Necromancer tree's commit `e562cdde8` of the same day**, by which an immunity stops a silence and Madness.
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, about 20:54, on `.claude/windows/tree_ravager_for_the_owner_2026-12-21.md`, a page of
+seventeen numbered changes and six questions: "The changes to the berzerker tree look good. I don't see any changes recommended
+for the capstone options however." The page sent to them was the Ravager's. The coordinating session took this as yes to all
+seventeen, with the page's recommended answer to each question, and told the owner so.
+1. A Boss's hits stay without a limit, as the owner chose on 2026-12-12 ("No cap, readable attacks").
+2. Immunity to crowd control also stops Madness, in every tree.
+3. Overreach pulls every enemy it hits.
+4. In Among Them repeats the melee basic attack and melee Heavy skills, and nothing else.
+5. Ground Down changes, though its old sentence worked.
+6. No Ground Given, Nowhere to Run, Stoked and Siege of One reach every class's Fervour decay.
+
+Five capstone options are as they were: Never Lets Go, Headlong, Long Hold, Thronged and Both Hands Full.
+
+**WHAT CHANGED, NODE BY NODE.** "Near" is within 4 metres.
+
+| Node | Was | Is | Rows |
+|---|---|---|---|
+| Unbreaking (`keystone_a_kA`) | 15% less damage taken with three or more enemies near | with them near, no single hit takes more than a quarter of maximum health, unless a Boss deals it | `single_hit_cap_percent_of_maximum_health` 25 under `enemies_in_reach_at_least` 3 |
+| Nothing Moves You (`keystone_a_kB`) | crowd control lasts half as long and ends when you kill its applier; at 50 Fervour none lands and nothing slows you | the same at 50 Fervour; at any Fervour, an enemy whose crowd control an immunity of yours stopped is stunned for 1 second, unless it is a Boss | `immune_to_crowd_control` 1 and `movement_speed_reduction_suppressed` 1 under `class_resource_points_at_least` 50; the action `apply_status_seconds` 1, Stun, on `crowd_control_refused` |
+| Unstoppable (`keystone_spine_003`) | 100 Crowd Control Resistance while an enemy is near | an immunity while an enemy is near | `immune_to_crowd_control` 1 in place of `crowd_control_resistance` 100 |
+| Overreach (`keystone_b_kC`) | melee attacks reach 2 metres further | and pull each enemy they hit to within 2 metres | `melee_hits_pull_to_within_metres` 2 beside `melee_reach_metres` 2 |
+| In Among Them (`keystone_d_kB`) | 2% more damage for each enemy near | for each enemy near, a 4% chance that a melee basic attack or melee Heavy skill repeats at no cost, up to 40% | the action `repeat_skill` 4 on `attack_use`, one row for each of the two slots, scaled by `enemies_in_reach` up to 10, Event Value 4 |
+| Wade In (`capstone_25`, 1) | 2% more attack damage and 3% increased armour for each enemy near | every second each enemy near takes 5% of weapon damage for each enemy near, up to 50% | `enemies_near_damaged_within_metres` 4; `enemies_near_damaged_weapon_percent` 5 scaled by `enemies_in_reach` up to 10 |
+| Ground Down (`capstone_100`, 1) | an enemy near moves and attacks 15% slower | 3% slower for each second it stays, up to 30% | `enemies_near_slowed_percent_per_second` 3 and `enemies_near_slowed_most_percent` 30 in place of `enemies_near_slowed_percent` 15 |
+| No Ground Given (`keystone_d_kC`), Nowhere to Run (`capstone_200`, 1), Stoked (`basic_spine_009`) | acted on the Ravager's own decay | act on all three decays | No Ground Given gains a `removed` row for each of the other two; the other nodes are code |
+| Siege of One (Shadow, `basic_b_c1`) | slowed the Shadow's own decay | slows the Ravager's as well | `fervour_decay_per_second` -8 increased |
+| Follow Through (`keystone_b_kB`) | also repeated the three Ultimates that move you, and attacks that hold you in place | repeats neither | code; the sentence says it |
+
+The three decays are the Ravager's (`fervour_decay_per_second`), the Soul Collector's and the Shadow's after a kill
+(`fervour_kill_decay_per_second`), and the Bulwark's and the Berserker's out of combat (`fervour_decay_out_of_combat_per_second`).
+Siege of One has no row for the last: a Boss struck in the last 2 seconds is combat, so that decay is not running.
+
+**Sentences only**, each to say what the game does: Rendering Blows, Nothing Wasted, Shoulder Through and Nothing Stops It; the
+Bulwark's Immovable Object ("that any immunity of yours stops"); and the Shadow's Fervour, Momentum and Siege of One, where
+"drains" is now "decays".
+
+**REMOVED, BY THE OWNER'S RULE OF 2026-12-20 THAT A MECHANISM WITH NO ROW GOES IN THE SAME CHANGE.** Crowd control that ends when
+you kill whoever applied it: the stat `crowd_control_ends_when_its_applier_dies`, its attribute, its reader and its tests. And
+`enemies_near_slowed_percent`, which only Ground Down's old row held.
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** They are the building session's. None was put to the owner.
+- **100 or more Crowd Control Resistance is an immunity everywhere**, answered by the function that answers every other immunity
+  (`UCataclysmSkillTemplate::IsImmuneTo`). So it also stops Madness, and a skill that carries its target or trades places with it.
+  A lower resistance does not shorten Madness. Two effects are left out: a stagger, which resistance does not shorten (ruled
+  2026-09-23), and a slow, which is no crowd control.
+- **An immunity is asked before the 5 second window** by a stun, a knockdown and a fear, so what it stops inside that window is
+  answered as well. The stun that answers obeys the window and the Boss rule itself.
+- **Nobody is stunned or struck when no enemy did it:** for the character's own act, and for a dungeon rule's (Insanity Bursts,
+  Funereal Procession). Ground that draws the character steadily is not answered either, because the design document says a steady
+  pull is no displacement in this sense.
+- **Unbreaking counts what reaches health**, not what the energy shield took, and before Unbroken moves a share to Fervour. Damage
+  over time and an aura's pulse are not hits. A hit can still kill a character who holds less than a quarter.
+- **Overreach pulls toward the character** wherever the blow was cast, so a trap's blow and a gadget's copy pull to the character
+  too. The distance is between the two middles, along the ground. An enemy already within 2 metres is neither moved nor staggered. A
+  Boss is pulled as by any pull. An attack that also pins or knocks down pulls first.
+- **In Among Them counts the enemies at the moment of the use**, and its chance is a roll of its own beside an enchantment's. One
+  attack still gets one repeat. Follow Through can repeat it once more after a kill.
+- **Wade In deals Demonic damage, as area damage**, priced as the ground a skill leaves is: damage over time increases raise it and
+  increases for melee do not. It is worked out again each second, once for all the enemies of that second, who are counted from middle
+  to middle. It cannot strike critically, applies no ailment by chance, provokes no retaliation, leeches as other damage over time
+  does, and leaves "your first hit against each enemy" unused. A holder who died starts again from nought.
+- **Ground Down counts whole seconds.** The slow ends 0.75 seconds after the enemy has left, and starts from nothing when it comes
+  back. Several holders near count once. Beside the Soul Collector's Siphon the larger slow holds, each on its own time.
+- **Stoked's seconds are added where each decay starts**: 1 more second for each point after a kill for the Soul Collector and the
+  Shadow, and after combat has ended for the Bulwark and the Berserker. Drains go on as they did: Wrath's, Frenzy's and Steeled
+  Resolve's are no decay.
+- **A channel does not hold the character in place**, so Follow Through still repeats Pyroclasm, Pandemic and Annihilator.
+
+**RESEARCH.** Every page was read again on 2026-12-21 before this entry was written.
+
+| Node | Source | Settled by it | Judgement |
+|---|---|---|---|
+| Nothing Moves You | Diablo III Barbarian, Juggernaut: a stun, freeze, fear or immobilize cast on you has a chance to give back 20% of your maximum life (us.diablo3.blizzard.com/en-us/class/barbarian/passive/juggernaut) | that a crowd control used on you can be answered | a stun as the answer, its 1 second, and only for what an immunity stopped |
+| Overreach | Path of Exile's gloves Empire's Grasp: "Knockback direction is reversed" (poedb.tw/us/Empires_Grasp) | that a hit may move an enemy the other way | a pull to within 2 metres on every melee hit, and none for an attack that moves enemies already |
+| In Among Them | Path of Exile's Multistrike Support: supported melee attacks repeat twice, and it cannot support a travel or a channelling skill (poedb.tw/us/Multistrike_Support) | that a melee attack may repeat, and that a move is left out | a chance for each enemy near, 4% and 40%, and the two kinds of skill |
+| Wade In | Path of Exile's Righteous Fire: it burns nearby enemies each second, by your own maximum life and energy shield (poedb.tw/us/Righteous_Fire) | damage over time to what stands near you | weapon damage as its measure, 5% for each enemy near, and 50% |
+| Unbreaking, Ground Down | none | nothing | all of it |
+
+**THE DESIGN DOCUMENT** now says, beside the rule against stunning without end, what an immunity to crowd control stops and that it can
+be answered, and names Nothing Moves You under "Cannot be reduced".
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. How hard enemies hit at tiers 3 to 8, how often three of them
+stand near a Ravager, and how often creatures use crowd control are not measured.
+
+---
+
 ## 2026-12-21 — The ten Void skills of the Fist and the Spear: a blow that gives health back, a shot that drags the neighbours of the enemy it holds, a blink that drags what it strikes to where it began, a line that hits each enemy harder than the last, and a buff whose hits kill the weakest
 
 **SAID FIRST.**
