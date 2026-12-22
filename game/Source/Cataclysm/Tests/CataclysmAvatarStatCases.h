@@ -13,8 +13,10 @@
  * for two readers: `CataclysmAvatarNodeTests.cpp`, which holds the nodes to their sentences, and
  * `CataclysmStatExemptionTests.cpp`, which asks of every such stat whether the game reads it.
  */
-namespace CataclysmAvatarTest
+namespace CataclysmAvatarStatTest
 {
+	using namespace CataclysmAvatarTest;
+
 	/** One stat, the points that grant it, what is measured, and the figure without the node and with it. */
 	struct FStatCase
 	{

@@ -31,7 +31,9 @@ The other 25 lines are in the tree and do nothing yet: thirteen keystones and th
 
 **DECIDED ON THE WAY, each so that no sentence has an exception:**
 - **No madness of any source is longer than its row or its skill says.** Until now a chance above 100% lengthened it and so did
-  "increased duration" of debuffs. Skills keep the seconds they state: Whisper of Madness 6, Anathema 10.
+  "increased duration" of debuffs. Skills keep the seconds they state: Whisper of Madness 6, Anathema 10. So a chance to madden
+  above 100% gives nothing, and issue #300's reason for no duration affix, that the chance is one already, now holds for
+  Cripple, Weaken and Shred only. Madness still gets no duration affix, because its length is meant to be fixed.
 - **The Reaper cannot be maddened.** It attacks the player and nobody else, so a madness would be paid for and change nothing.
 - **A hit that kills rolls its chance once**, for the enemy struck; when it succeeds, the nearest enemy within 6 metres that can
   be maddened goes mad instead.

@@ -2366,7 +2366,7 @@ to fifteen times a tier 1 creature's hit, and a new character died to it on its 
 
   
 
-**Stun is the one effect whose scaling stops dead at its cap**, and that is deliberate. Every other effect here rolls over into duration once its magnitude caps, so scaling never dies. A stun's magnitude IS its duration, so there is nothing to roll over into — and duration is the one thing that must not run away, because a stun as long as the 5 second immunity window would hold a target for ever. Past 3 seconds the extra chance really is wasted.
+**Stun and Madness are the two effects whose scaling stops dead at their cap**, and that is deliberate. A madness lasts its 3 seconds however high the chance, the project owner's answer of 2026-12-22. Every other effect here rolls over into duration once its magnitude caps, so scaling never dies. A stun's magnitude IS its duration, so there is nothing to roll over into — and duration is the one thing that must not run away, because a stun as long as the 5 second immunity window would hold a target for ever. Past 3 seconds the extra chance really is wasted.
 
   
 
@@ -2386,7 +2386,7 @@ to fifteen times a tier 1 creature's hit, and a new character died to it on its 
 
   
 
-**Chance to apply is already all three levers.** Chance above 100% becomes magnitude, and magnitude above the cap becomes duration, which is the rule the two tables above state. So one affix raises whichever of the three the build has not yet filled, in that order, and a second affix for magnitude would raise a number that is already capped.
+**For Cripple, Weaken and Shred, chance to apply is already all three levers. For Madness it is only the chance.** Chance above 100% becomes magnitude, and magnitude above the cap becomes duration, which is the rule the two tables above state. A madness has no magnitude and lasts its 3 seconds, so a chance to madden above 100% gives nothing. So one affix raises whichever of the three the build has not yet filled, in that order, and a second affix for magnitude would raise a number that is already capped.
 
   
 

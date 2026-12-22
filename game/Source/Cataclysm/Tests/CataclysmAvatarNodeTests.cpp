@@ -15,7 +15,7 @@
 CATACLYSM_AVATAR_TEST(FCataclysmAvatarStatsTest,
 	"Cataclysm.AvatarTree.EachStatOfItsOwnDoesWhatItsNodeSays")
 {
-	using namespace CataclysmAvatarTest;
+	using namespace CataclysmAvatarStatTest;
 	TestEqual(TEXT("every stat has a case"), StatCases().Num(), UCataclysmMadness::Stats().Num());
 	for (const TCHAR* Stat : UCataclysmMadness::Stats())
 	{
