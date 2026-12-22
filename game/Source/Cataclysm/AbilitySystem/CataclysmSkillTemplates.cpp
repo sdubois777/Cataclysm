@@ -7665,7 +7665,7 @@ bool UCataclysmSelfBuffSkill::HasRoomToHoldAsAnAura(const UAbilitySystemComponen
 	const float Reservation = ManaReservationFor(Reserving);
 	return ManaPoolBecomesHealth(Reserving)
 		? Reserving->UnreservedMaximumHealth() > Reservation
-		: Reserving->UnreservedMaximumMana() >= Reservation;
+		: Reserving->UnreservedMaximumMana() + KINDA_SMALL_NUMBER >= Reservation;
 }
 
 bool UCataclysmSelfBuffSkill::ReservesAsAnAura(const UAbilitySystemComponent* AbilitySystem) const
@@ -15729,9 +15729,9 @@ void UCataclysmAuraSkill::ActivateAbility(
 
 	// AND A TOGGLED AURA HOLDS ITS RESERVATION FROM NOW UNTIL IT ENDS, ruled 2026-11-27 under the owner's choice
 	// "Reserve, don't drain". `CheckCost` has already found the room. NOT FIXED: the holder's ability system asks it
-	// again whenever the skill levels or the stat line moves (`RepriceAuraReservations`), ruled 2026-11-27, "reprice
-	// auras LIVE, as Fervour reserves are". Out of health, the same number, for a character whose mana pool became
-	// health (Water to Blood), as every cost of theirs is.
+	// again whenever the skill levels or the stat line moves, and every second, so it follows the holder's maximum mana
+	// too (`RepriceAuraReservations`), ruled 2026-11-27, "reprice auras LIVE, as Fervour reserves are". Out of health,
+	// the same percentage of the maximum, for a character whose mana pool became health (Water to Blood).
 	bTookAReservation = false;
 	// A ROW THAT MAKES A TIMED AURA ONE CALL (Grave Muster, DTH-GS-P-6) CALLS ONCE AND ENDS: no reservation, no pulse
 	// and no finish timer. Only a timed aura, which reserves nothing, so nothing taken above needs giving back.
@@ -15811,9 +15811,11 @@ bool UCataclysmAuraSkill::HasRoomToReserve(const UAbilitySystemComponent* Abilit
 	// AGAINST THE MAXIMUM LESS WHAT IS ALREADY RESERVED, NOT AGAINST THE POOL, as a Fervour reserve is measured
 	// (`UCataclysmCommand::HasRoomToReserve`): a reservation is a standing claim, so mana spent does not refuse one.
 	// HEALTH KEEPS A POINT, strictly more, as a cost paid from health does (`PoolCovers`).
+	// MANA MAY BE RESERVED WHOLE, which four auras at 25% each come to, so the comparison allows the rounding
+	// `ReleaseAurasThatNoLongerFit` allows.
 	return ManaPoolBecomesHealth(Reserving)
 		? Reserving->UnreservedMaximumHealth() > Reservation
-		: Reserving->UnreservedMaximumMana() >= Reservation;
+		: Reserving->UnreservedMaximumMana() + KINDA_SMALL_NUMBER >= Reservation;
 }
 
 bool UCataclysmAuraSkill::CheckCost(const FGameplayAbilitySpecHandle Handle,

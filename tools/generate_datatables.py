@@ -1191,7 +1191,10 @@ SHAPE_PARAMS = {
     "Deployable": {"Range", "Radius", "Count", "MaxActive", "Duration",
                    "Interval", "Minions", "HealthPercent", "FervourReserve",
                    "TrapFervourReserve", "Taunts", "SiphonsAround"},
-    "Aura": {"Radius", "Duration", "Interval"},
+    # `RearHitsSeconds` JOINED ON 2026-12-21 (issue #2885): for that many seconds
+    # from its start, every hit the caster lands counts as from behind. Grave
+    # Shroud. A movement's `RearHits` is about that skill's own blows.
+    "Aura": {"Radius", "Duration", "Interval", "RearHitsSeconds"},
     # `KillFervour` JOINED ON 2026-11-24, slice DS3, N6: the Sword's Death
     # Warrant, "if it dies while the warrant holds, you gain 10 Fervour". A
     # curse pays for a death it marks, so `check_death_skill_keys` asks for
@@ -4698,18 +4701,24 @@ def skill_slots(book) -> list[dict]:
         if mana_reserved < 0:
             raise DataError(
                 f"Skill Slots row {index}: {slot} reserves {mana_reserved} "
-                "mana. A reservation below nothing would raise a character's "
-                "maximum mana for switching a skill on.")
+                "percent of maximum mana. A reservation below nothing would "
+                "raise a character's maximum mana for switching a skill on.")
+        if mana_reserved > 100:
+            raise DataError(
+                f"Skill Slots row {index}: {slot} reserves {mana_reserved} "
+                "percent of maximum mana. The figure is a percentage since "
+                "2026-12-21 (issue #3021), and above 100 the skill could never "
+                "be switched on.")
         if mana_reserved and slot not in SLOTS_THAT_RESERVE_MANA:
             raise DataError(
                 f"Skill Slots row {index}: {slot} reserves {mana_reserved} "
-                f"mana. Only {sorted(SLOTS_THAT_RESERVE_MANA)} may reserve "
+                f"percent of mana. Only {sorted(SLOTS_THAT_RESERVE_MANA)} may reserve "
                 "any: a reservation is held while a skill stays on, and only "
                 "the Aura is a toggle that stays on.")
         if mana_reserved and mana_cost:
             raise DataError(
                 f"Skill Slots row {index}: {slot} reserves {mana_reserved} "
-                f"mana and costs {mana_cost}. Since 2026-11-27 an aura "
+                f"percent of mana and costs {mana_cost}. Since 2026-11-27 an aura "
                 "reserves rather than pays, so switching it on is free; a "
                 "slot stating both would be charged twice.")
 
@@ -4739,9 +4748,10 @@ def skill_slots(book) -> list[dict]:
             "CooldownLowest": lowest,
             "CooldownHighest": highest,
             "ManaCost": mana_cost,
-            # MAXIMUM MANA HELD WHILE THE SKILL IS ON, at skill level 1. Ruled
-            # 2026-11-27 under the owner's choice "Reserve, don't drain": the
-            # Aura reserves 50 and costs nothing a second or to switch on.
+            # THE PERCENTAGE OF MAXIMUM MANA HELD WHILE THE SKILL IS ON, at
+            # skill level 1: 25 on the Aura, since 2026-12-21 (issue #3021), a
+            # flat 50 until then. Nothing a second or to switch on, ruled
+            # 2026-11-27 under the owner's choice "Reserve, don't drain".
             # Read into `FCataclysmSkillSlotRow::ManaReserved`.
             "ManaReserved": mana_reserved,
             "ManaOnHit": number(_cell(raw, headers, "Mana On Hit") or 0,

@@ -25,6 +25,7 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import apply_aura_percentage_2026_12_21 as aura_percentage  # noqa: E402
 import apply_aura_reservation_2026_11_27 as ruling  # noqa: E402
 import apply_bulwark_tree_edit_2026_12_21 as bulwark_edit  # noqa: E402
 
@@ -44,12 +45,18 @@ def test_the_repository_holds_the_ruling(tmp_path):
 
     THE OWNER'S BULWARK TREE EDIT (2026-12-21) REWROTE AURA OF PAIN'S SENTENCE after this ruling wrote its clause, so
     the tree files are read from a copy with that edit's sentences taken back out, as the other older scripts' checks
-    read them (`without_the_bulwark_tree_edit.py`). Every other tree file is copied as it is."""
+    read them (`without_the_bulwark_tree_edit.py`). Every other tree file is copied as it is.
+
+    AND THE PERCENTAGE OF 2026-12-21 (`tools/apply_aura_percentage_2026_12_21.py`) REWROTE SEVEN OF ITS CELLS, so the
+    workbook is read from a copy with that taken out; `test_apply_aura_percentage.py` holds that one."""
     for tree in ruling.DOCS.glob("*_Class_Tree_Final.json"):
         shutil.copy(tree, tmp_path / tree.name)
     edited = tmp_path / bulwark_edit.TREE
     text = edited.read_bytes().decode("utf-8")
     edited.write_bytes(bulwark_edit._swap(text, bulwark_edit.SENTENCES, backwards=True, where=str(edited))
                        .encode("utf-8"))
-    report = ruling.apply(ruling.WORKBOOK, tmp_path, check_only=True)
+    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
+    shutil.copyfile(ruling.WORKBOOK, workbook)
+    aura_percentage.take_out(workbook)
+    report = ruling.apply(workbook, tmp_path, check_only=True)
     assert report[-1] == "everything is already written; nothing written", report

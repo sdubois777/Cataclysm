@@ -1,10 +1,11 @@
 """The generator refuses a Skill Slots sheet whose "Mana Reserved" column is wrong. Ruled 2026-11-27.
 
 Auras reserve maximum mana rather than drain it (the owner's choice "Reserve, don't drain"), and the Skill Slots
-sheet's "Mana Reserved" column holds the figure: 50 on the Aura, nought elsewhere. `generate_datatables.skill_slots`
-refuses three mistakes: a reservation below nought, a reservation on a slot other than the Aura, and a slot that both
+sheet's "Mana Reserved" column holds the figure, a percentage of maximum mana since 2026-12-21 (issue #3021): 25 on
+the Aura, nought elsewhere. `generate_datatables.skill_slots` refuses four mistakes: a reservation below nought, one
+above 100 percent, a reservation on a slot other than the Aura, and a slot that both
 reserves and costs mana. Each test changes one cell of the real sheet's rows; THE CONTROL is the same rows unchanged,
-which the generator accepts with the Aura reserving 50.
+which the generator accepts with the Aura reserving 25.
 """
 
 from __future__ import annotations
@@ -59,9 +60,9 @@ def _slots(rows):
     return generator.skill_slots({"Skill Slots": _Sheet(rows)})
 
 
-def test_control_the_real_sheet_is_accepted_and_the_aura_reserves_fifty(sheet_rows):
+def test_control_the_real_sheet_is_accepted_and_the_aura_reserves_twenty_five_percent(sheet_rows):
     by_slot = {row["Slot"]: row for row in _slots(sheet_rows)}
-    assert by_slot["Aura"]["ManaReserved"] == 50.0
+    assert by_slot["Aura"]["ManaReserved"] == 25.0
     assert by_slot["Aura"]["ManaCost"] == 0.0
     assert all(row["ManaReserved"] == 0.0 for slot, row in by_slot.items() if slot != "Aura")
 
@@ -71,11 +72,17 @@ def test_a_reservation_below_nothing_is_refused(sheet_rows):
         _slots(_with(sheet_rows, "Aura", "Mana Reserved", -5))
 
 
+def test_a_reservation_above_the_whole_maximum_is_refused(sheet_rows):
+    assert _slots(_with(sheet_rows, "Aura", "Mana Reserved", 100))
+    with pytest.raises(generator.DataError, match="reserves 101"):
+        _slots(_with(sheet_rows, "Aura", "Mana Reserved", 101))
+
+
 def test_a_reservation_on_a_slot_other_than_the_aura_is_refused(sheet_rows):
     with pytest.raises(generator.DataError, match=r"Heavy reserves 10.*Only \['Aura'\]"):
         _slots(_with(sheet_rows, "Heavy", "Mana Reserved", 10))
 
 
 def test_a_slot_that_reserves_and_costs_mana_is_refused(sheet_rows):
-    with pytest.raises(generator.DataError, match="reserves 50.*and costs 20"):
+    with pytest.raises(generator.DataError, match="reserves 25.*and costs 20"):
         _slots(_with(sheet_rows, "Aura", "Mana Cost", 20))

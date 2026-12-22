@@ -540,18 +540,22 @@ public:
 							const FGameplayTagContainer& Tags);
 
 	/**
-	 * What one held aura reserves of this character's MANA: `Stated` less
-	 * `ManaReserveReductionStat`, times one less the summed percent
-	 * `ManaReservePercentLessStat` reads (held to `MostReservePercentLess`), times
-	 * the "more" rows on `ManaReserveStat`, never below `SmallestManaReserve`.
-	 * Ruled 2026-11-27 by the coordinating session under the owner's choice
-	 * "Reserve, don't drain": the Fervour shape, so one rule serves both pools.
+	 * What one held aura reserves of this character's MANA, in points.
+	 *
+	 * `StatedPercent` IS A PERCENTAGE OF MAXIMUM MANA since 2026-12-21 (issue #3021, the owner: "Aura abilities should
+	 * change to be a % of your maximum mana I think"); until then it was points. The holder's rows change the
+	 * percentage: less `ManaReserveReductionStat`, times one less the summed percent `ManaReservePercentLessStat` reads
+	 * (held to `MostReservePercentLess`), times the "more" rows on `ManaReserveStat`. That share of `Holding`'s maximum
+	 * mana is the answer, never below `SmallestManaReserve`. The order is the Fervour reserve's, ruled 2026-11-27.
+	 *
+	 * OF MAXIMUM HEALTH FOR A CHARACTER WHOSE MANA POOL BECAME HEALTH (Water to Blood), whose maximum mana is nought:
+	 * the pool the reservation is held from. Ruled 2026-12-21.
 	 *
 	 * ZERO OR LESS STAYS AS STATED, for `ReserveFor`'s reason.
 	 *
 	 * @param Tags  the aura skill's tags, so a row scoped to `Slot.Aura` reaches it
 	 */
-	static float ManaReserveFor(const UAbilitySystemComponent* Holding, float Stated,
+	static float ManaReserveFor(const UAbilitySystemComponent* Holding, float StatedPercent,
 								const FGameplayTagContainer& Tags);
 
 	/**
@@ -575,7 +579,8 @@ public:
 	/** The least an aura reserves however much is taken off it: the Fervour floor's twin, 1. Ruled 2026-11-27. */
 	static constexpr float SmallestManaReserve = 1.0f;
 
-	/** Mana points taken off what each aura reserves: "Each aura you hold reserves 5-15 less mana". No attribute. */
+	/** Percentage points of maximum mana taken off what each aura reserves: "Each aura you hold reserves 2.5%-7.5% less
+	 *  of your maximum mana". Points of mana until 2026-12-21. No attribute. */
 	static const TCHAR* ManaReserveReductionStat;
 
 	/** Percent LESS each aura reserves, summed across rows, a negative one MORE: "Your auras reserve 15%-30% reduced

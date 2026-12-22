@@ -714,8 +714,9 @@ class SkillSlot:
     #: 2026-12-16 with the Heavy's cooldown taken away: the Heavy 1.5, every
     #: other slot one swing. Attack speed shortens it.
     use_time: float = 1.0
-    #: Maximum mana held while the skill is on, at skill level 1. Flat: it does
-    #: not move with the character's level. Only the Aura reserves any.
+    #: The PERCENTAGE of maximum mana held while the skill is on, at skill
+    #: level 1 (issue #3021; points of mana until 2026-12-21). Only the Aura
+    #: reserves any.
     mana_reserved: float = 0.0
 
     def __post_init__(self) -> None:
@@ -734,6 +735,10 @@ class SkillSlot:
         if self.mana_reserved < 0.0:
             raise ValueError(
                 f"{self.name}: mana reserved {self.mana_reserved} is negative")
+        if self.mana_reserved > 100.0:
+            raise ValueError(
+                f"{self.name}: mana reserved {self.mana_reserved} is a "
+                "percentage of maximum mana and is above 100")
         if self.use_time <= 0.0:
             raise ValueError(
                 f"{self.name}: use time {self.use_time} is not above nought")
@@ -795,10 +800,12 @@ class SkillSlot:
 # THE BASIC ATTACK RESTORES MANA ON HIT, AND THIS IS NOT A GENERATOR. What makes
 # the Diablo 4 pattern tiresome, in its players' own words, is casting a weak
 # skill roughly five times to afford one real one. Two things here prevent that.
-# The basic attack is automatic, so there is no button to press and no rotation
+# The basic attack is one button held on a target (issue #1187), with no rotation
 # to perform; it is income for being in a fight. And the Heavy Attack, the
 # primary damage button, is affordable from mana regeneration alone with no hits
-# landing at all -- see the guard below. Mana on hit pays for everything else, so
+# landing at all, at skill levels 1 to 3 -- see the guard below, which checks
+# skill level 1. A skill's level raises its mana cost (issue #3021), and at skill
+# level 20 about a fifth of the time goes to basic attacks to sustain it. Mana on hit pays for everything else, so
 # it is a supplement rather than the source. Path of Exile treats mana on hit as
 # ordinary sustain for exactly this reason.
 # --------------------------------------------------------------------------
@@ -848,17 +855,18 @@ SKILL_SLOTS: dict[str, SkillSlot] = {
         # same day, so the 25% is what an aura that states damage is typically
         # worth and never a figure an aura is given for saying nothing.
         # RESERVES RATHER THAN DRAINS since 2026-11-27, the owner's choice
-        # "Reserve, don't drain": 50 maximum mana while on, nothing a second and
-        # nothing to switch on. Until then it drained 20 mana a second.
+        # "Reserve, don't drain": nothing a second and nothing to switch on.
+        # Until then it drained 20 mana a second. A PERCENTAGE OF MAXIMUM MANA
+        # SINCE 2026-12-21, 25 (issue #3021); a flat 50 until then.
         SkillSlot("Aura", 25.0, 10.0, 40.0,
-                  "Persistent and toggled; while on it reserves this much "
-                  "maximum mana at skill level 1, lowered by the skill's "
+                  "Persistent and toggled; while on it reserves this "
+                  "percentage of maximum mana at skill level 1, lowered by the skill's "
                   "level. Switching it on costs nothing. Its damage is per "
                   "second rather than per use, and it is what an aura stating "
                   "damage is typically worth: an aura whose row states none "
                   "deals none.",
                   typical_cooldown=0.0, cooldown_lowest=0.0,
-                  cooldown_highest=0.0, mana_cost=0.0, mana_reserved=50.0),
+                  cooldown_highest=0.0, mana_cost=0.0, mana_reserved=25.0),
         SkillSlot("Ultimate", 400.0, 300.0, 500.0,
                   "The band is the two designed Ultimates: Annihilator states "
                   "300% and Skull Splitter states 500%.",
@@ -961,6 +969,11 @@ def _check_the_primary_damage_button_needs_no_basic_attacks() -> None:
     Mana on hit then pays for the other slots and is a supplement rather than
     the source.
 
+    AT SKILL LEVEL 1, whose costs the slot table states. A skill's level raises its
+    mana cost to about 1.5 times (issue #3021), which regeneration alone does not
+    pay from skill level 4 up. `test_a_levelled_heavy_attack_needs_a_small_share_of_basic_attacks`
+    holds how much of the time the basic attack then takes.
+
     Checked against the WORST case, the class with the smallest regeneration
     relative to its costs. Costs are the same for every class, so whichever
     class has the least mana regeneration is the binding one.
@@ -999,9 +1012,11 @@ _check_the_primary_damage_button_needs_no_basic_attacks()
 # easier. Players will likely be running more than one at a time, and right now
 # that's impossible."
 #
-# The shape is Path of Exile 2's Spirit: a flat reservation that lowers with the
-# skill's own level (Skeletal Warrior, 60 down to 20) and never with the
-# character's. The reductions copy the Fervour reservation the game already has
+# A PERCENTAGE OF MAXIMUM MANA SINCE 2026-12-21, issue #3021, the owner: "Aura
+# abilities should change to be a % of your maximum mana I think". Path of Exile
+# reserves 50% for Hatred, Wrath, Grace and Determination and 25% for a Herald.
+# It lowers with the skill's own level, which is this game's own and not Path of
+# Exile's. The reductions copy the Fervour reservation the game already has
 # (UCataclysmCommand::ReserveFor): flat off first, then the summed percents,
 # then the "more" rows, then a floor of 1. The 75% cap on the summed percents is
 # a judgement; no source read gives one.
@@ -1014,36 +1029,38 @@ RESERVE_REDUCTION_CAP_PERCENT = 75.0
 RESERVE_FLOOR = 1.0
 
 
-def reserved_mana(base: float, skill_level: int = 1,
+def reserved_mana(percent: float, maximum: float, skill_level: int = 1,
                   percent_less: float = 0.0, more: tuple[float, ...] = (),
                   flat_reduction: float = 0.0) -> float:
-    """The maximum mana one aura holds while it is on.
+    """The mana one aura holds while it is on, of a maximum of `maximum`.
 
-    `base` is the slot's figure at skill level 1 (50 for the Aura). The skill's
-    own level lowers it by the cost factor every skill cost has, 0.9642 a level,
-    so about 25 at skill level 20. The key an aura sits on does not change it:
+    `percent` is the slot's figure at skill level 1, a percentage of maximum mana
+    (25 for the Aura). The skill's own level lowers it by the factor every
+    reserve and Fervour cost has, 0.9642 a level, so about 12.5 at skill level 20.
+    Under Water to Blood `maximum` is maximum health. The key an aura sits on does not change it:
     no "Ultimate key doubles it" rule exists (ruled 2026-11-27, correcting the
     design draft). Then:
 
-    * `flat_reduction` (mana_reserve_reduction) comes off;
+    * `flat_reduction` (mana_reserve_reduction), points of percentage, comes off;
     * `percent_less` (mana_reserve_percent_less, the summed percents; a negative
       sum raises the reservation) multiplies by 1 - percent / 100, the
       reduction stopping at RESERVE_REDUCTION_CAP_PERCENT;
     * each of `more` (mana_reserve, each a percent, -30 for 30% less)
       multiplies by 1 + percent / 100;
-    * and nothing falls below RESERVE_FLOOR.
+    * the result is that percentage of `maximum`, and no less than
+      RESERVE_FLOOR points of mana.
 
-    A base of 0 reserves nothing at all: a slot that reserves nothing is not
+    A percentage of 0 reserves nothing at all: a slot that reserves nothing is not
     held to the floor.
     """
-    if base <= 0.0:
+    if percent <= 0.0:
         return 0.0
-    amount = base * cost_factor(skill_level)
+    amount = percent * cost_factor(skill_level)
     amount -= flat_reduction
     amount *= 1.0 - min(percent_less, RESERVE_REDUCTION_CAP_PERCENT) / 100.0
-    for percent in more:
-        amount *= max(0.0, 1.0 + percent / 100.0)
-    return max(RESERVE_FLOOR, amount)
+    for each in more:
+        amount *= max(0.0, 1.0 + each / 100.0)
+    return max(RESERVE_FLOOR, amount / 100.0 * maximum)
 
 
 @dataclass(frozen=True)
@@ -1314,8 +1331,7 @@ class Character:
     def mana_cost_of(self, slot: str | None = None) -> float:
         """What one use of a skill in this slot costs, in mana.
 
-        For the Aura this is the drain per second while the toggle is on, not a
-        cost per use. Defaults to the slot of the skill in hand.
+        Nothing for the Aura, which reserves instead: `aura_reservation`. Defaults to the slot of the skill in hand.
         """
         name = self.skill.slot if slot is None else slot
         if name not in SKILL_SLOTS:
@@ -1338,12 +1354,12 @@ class Character:
     def aura_reservation(self, skill_level: int = 1) -> float:
         """Maximum mana one aura holds while on, with no reductions.
 
-        Flat: the same at character level 1 and 100, which is what makes auras
-        hard to hold early and easy late. Only the aura skill's own level lowers
-        it. reserved_mana takes the reductions.
+        A percentage of this character's maximum mana, so more mana does not
+        lower the share an aura takes; the aura skill's own level does.
+        reserved_mana takes the reductions.
         """
         return reserved_mana(SKILL_SLOTS["Aura"].mana_reserved,
-                             skill_level=skill_level)
+                             self.stat("max_mana"), skill_level=skill_level)
 
     def default_aura_room(self) -> float:
         """Unreserved mana a character wants to keep while its auras are on:

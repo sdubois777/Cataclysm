@@ -3065,11 +3065,11 @@ public:
 	 * - A press turns it on, costing no mana (`ManaCostInPlaceOfTheRows`) and starting no cooldown (`ApplyCooldown`),
 	 *   refused when the holder has no room for the reservation (`CheckCost`, `HasRoomToHoldAsAnAura`). It holds the
 	 *   AURA SLOT'S reservation while it is on (`ReservesAsAnAura`, so `ManaReservationFor` and a reprice ask the Aura
-	 *   slot's 50 and not the Support slot's nought; ruled 2026-12-19), on the holder's ability system, keyed by it.
+	 *   slot's 25% and not the Support slot's nought; ruled 2026-12-19), on the holder's ability system, keyed by it.
 	 * - While it is on it has no duration and no finish timer, and its count of burning enemies is taken again every
 	 *   `HeldRecountEverySeconds` (`RetakeTheBurningCount`), so the bonus follows the fire.
 	 * - The next press after a release turns it off and gives the reservation back, as an aura's does (issue #1114).
-	 * Every rule reservations already keep applies unchanged: the newest let go first when the maximum shrinks, held
+	 * Every rule reservations already keep applies unchanged: the newest let go first when they no longer fit, held
 	 * from health under Water to Blood. Without the row nothing changes: the timed buff. Path of Exile's Arctic Armour
 	 * moved a cost to a reservation in 2.0.0; a timed buff made held is this game's own. No gameplay attribute.
 	 */
@@ -6710,10 +6710,10 @@ private:
  * A TOGGLED AURA RESERVES MANA AND DRAINS NONE, since 2026-11-27, under the
  * owner's choice "Reserve, don't drain". Switching it on costs nothing and needs
  * room: what its holder's auras leave unreserved must cover this one's
- * reservation (`UCataclysmGameplayAbility::ManaReservationFor`, 50 at skill level
- * 1). While on it holds that much of maximum mana, which cannot be spent or
- * refilled, and switching it off gives it back. Under Water to Blood it holds the
- * same number of health. Until 2026-11-27 it drained 20 mana a second and went
+ * reservation (`UCataclysmGameplayAbility::ManaReservationFor`, 25% of maximum
+ * mana at skill level 1). While on it holds that much of maximum mana, which
+ * cannot be spent or refilled, and switching it off gives it back. Under Water to
+ * Blood it holds the same percentage of maximum health. Until 2026-11-27 it drained 20 mana a second and went
  * out when the mana ran out (issue #36).
  */
 UCLASS()
@@ -6830,7 +6830,8 @@ public:
 
 	/**
 	 * True when the last end was its holder letting it go because it no longer
-	 * fitted: the maximum fell below what the auras reserve
+	 * fitted: its auras came to reserve more than the whole maximum, by a
+	 * reduction lost or an increase gained
 	 * (`UCataclysmAbilitySystemComponent::ReleaseAurasThatNoLongerFit`). Until
 	 * 2026-11-27 it meant an upkeep the aura could not pay (issue #1901). Read by
 	 * tests.
