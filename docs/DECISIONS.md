@@ -38,11 +38,10 @@ learned from open sources (`docs/Niagara_Conventions.md`, section 5A).
 - **A switch, `Cataclysm.SkillEffects 0`, draws the five as before**, to compare the two.
 
 **WHAT IT COSTS**, on the game thread, measured on this desktop in an editor build with each effect started three times a second,
-as an average over its life: our flames 45 to 62 microseconds, our glow 33 to 40, our line 75 with its longer trail; the pack's
-sweep 51 to 54 and burst 15 to 20. The higher figures are of one run, in which all three of ours cost a fifth to a third more
-than in the runs before it; the line with its longer trail was measured in that run only. The most at once, in Everywhere at
-Once, is two sweeps and two flames: about 0.2 milliseconds, and 0.26 if everything costs a quarter more, calculated from the
-figures above. This work was given 0.3.
+as an average over its life: our flames 45 to 62 microseconds, our glow 31 to 40, our line with its longer trail 52 to 75; the
+pack's sweep 51 to 54 and burst 15 to 20. The highest figures of ours are all from one run; in the run after it, with nothing
+changed in them, they were 45, 31 and 52. The most at once, in Everywhere at Once, is two sweeps and two flames: about 0.2
+milliseconds, and 0.23 at the highest figures, calculated from the ones above. This work was given 0.3.
 
 ---
 

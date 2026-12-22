@@ -24,6 +24,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/HUD.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Items/CataclysmItem.h"
@@ -250,6 +251,12 @@ namespace CataclysmSkillFilm
 			{
 				Widget->RemoveFromParent();
 			}
+		}
+		// AND WHAT IS PAINTED RATHER THAN BUILT OF WIDGETS: the skill bar, the pools and the damage figures.
+		APlayerController* Controller = World->GetFirstPlayerController();
+		if (AHUD* Painted = Controller ? Controller->GetHUD() : nullptr)
+		{
+			Painted->bShowHUD = false;
 		}
 	}
 

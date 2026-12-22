@@ -53,7 +53,7 @@ namespace CataclysmSkillVisualsFile
 		{TEXT("Demonic_Dagger_Heavy"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 3},
 
 		// Everywhere at Once: a small cut and fire at each enemy it arrives at, three times a second, so few at once: two
-		// cuts and two fires cost the game thread 0.20 to 0.26 ms (measured one by one, 2026-12-22). And fire where the user
+		// cuts and two fires cost the game thread 0.20 to 0.23 ms (measured one by one, 2026-12-22). And fire where the user
 		// goes and comes back.
 		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Leave, DemonicLayer, ESize::Body, LayerBodyCm, 2},
 		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, Sweep, ESize::Body, SweepBodyCm, 2},
