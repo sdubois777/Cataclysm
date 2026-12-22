@@ -121,7 +121,7 @@ by `git add` with no error and no warning. Guarded by
 
 ## What is not here yet
 
-- **Fifteen characters have art. Everything else is an engine primitive.** The
+- **Sixteen characters have art. Everything else is an engine primitive.** The
   Brute wears the Paragon Rampage model, the Abyssal Warden wears GruxMolten
   from the Paragon Grux pack, the Hellhound wears IggyScorch, the Succubus
   wears SM_Countess from the Paragon Countess pack, the Gatekeeper wears
@@ -134,7 +134,9 @@ by `git add` with no error and no warning. Guarded by
   Death boss's headstones wear HauntedVillage's tombs under Sevarog's green
   flame (the owner's picks, 2026-12-11). The Warlord, War's Cataclysm boss,
   wears Paragon's Greystone in the White Tiger skin with its tiger helm
-  (slice L1a, 2026-12-11; the helm is provisional). The count is of character classes
+  (slice L1a, 2026-12-11; the helm is provisional). The Void's Voidling wears the
+  Paragon Minions pack's melee lane minion in its Dusk colours, smaller than the
+  Imp's (step 5b of the Void plan, 2026-12-21). The count is of character classes
   naming a Paragon content path, so the Wraith, the Lich, the Psyker and the
   Void's Rift Duelist, which
   wear packs of their own, are not in it, and nor are the graveyard's arch,

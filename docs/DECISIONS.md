@@ -2,6 +2,87 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Voidling, the Void's second creature: small and fast, it clings to the player and weakens them until they stand in light; a Void dungeon's floors place three together and have three lights of their own
+
+**SAID FIRST.**
+- **Not built in Unreal when this was written**, and no automation test had run. The compiler had read every changed C++
+  file without a complaint, and Python tests that read the source had passed.
+- **Nobody has seen it.** Its body and its clips were read from the art pack's files, with no editor and nothing drawn in the
+  game. A voidling that clings is not drawn on the player: it is gone from the floor, and the panel and an arrow say so.
+- **One judgement of 2026-09-25 is replaced**, the one that a voidling is an Imp carrying a flag ("Void Parasite: a creature
+  the player kills leaves a voidling one time in ten", below). It is a creature of its own now, and that flag is gone.
+
+**THE PLAN.** Step 5b of the Void plan the project owner approved on 2026-12-21. On how many creatures the Void has: "Three,
+and Demonic creatures fill the rest", one of them "a small voidling". On this one: "Runs at you and attaches, as the Void
+Parasite floor modifier already does", in the body of a Dusk lane minion of the owned Paragon Minions pack.
+
+**RULINGS OF THE COORDINATING SESSION, 2026-12-21.**
+1. **One rule for every voidling, wherever it came from**: a floor's own group, Void Parasite's kill or a boss's room. Within
+   150 cm of the player it clings: it leaves the floor, and each one takes 6% of the player's damage, of their resistances
+   and of their movement speed, five at most, until the player stands in light. Those figures are the rulings of 2026-09-25
+   and have not moved. New is what stops one: **a stunned or frozen voidling does not cling, nor does one that fights for the
+   player.**
+2. **A Void dungeon's floor has one more kind of group, three voidlings**, about one group in six. Every other kind stays, and
+   none gives up its place.
+3. **A Void dungeon's floor has three lights**, the number Shadowy Enemies uses, **and one more at the stairs where a boss
+   stands.** A floor with Void Parasite keeps its single one, and that row's sentence says so since the same day: "these are
+   rare: this modifier puts only one on each floor". **Any light does both jobs**: it takes voidlings off the player, and it
+   lets one of Shadowy Enemies' creatures be harmed.
+
+**WHY IT IS A CLASS OF ITS OWN NOW.** The judgement of 2026-09-25 gave one reason against that: a class deriving from the Imp
+would name the Imp's row, and a saved Imp could then come back as a voidling. This one has a row of its own, `Voidling`, and
+does not derive from the Imp, so the reason no longer holds. It has every figure of the Imp's, as before. A voidling in a save
+from before this change is recorded under the Imp's row, and comes back as this creature by the mark that says which rule
+raised it (`ACataclysmDungeonGameMode::ClassToRestore`).
+
+**WHAT SHIPPED GAMES SETTLED, read again 2026-12-21.** The shape, and none of the figures.
+- **A weakness that light takes off is an accepted shape.** Path of Exile, Delve: "Stepping into a lit area clears the debuff",
+  and it takes every stack at once. https://poedb.tw/us/Darkness
+- **So is a marked place to stand in while the fight goes on.** World of Warcraft, Yogg-Saron: a Sanity Well gives back 20%
+  sanity every 2 seconds to whoever stands in it, and halves the damage they deal meanwhile. Here the light takes everything
+  off in one step and costs only the way to it. https://warcraft.wiki.gg/wiki/Yogg-Saron_(tactics)
+- **So are small enemies that hang on to the player until something is done about them.** Warframe: "Rolling shakes off certain
+  enemies or projectiles that cling to the player". https://wiki.warframe.com/w/Maneuvers
+- **Not found:** one small enemy that does all of this, that clings, weakens and is taken off by standing in a place. The 6%,
+  the five, the three lights and the groups of three are therefore this game's own, to be moved by play.
+
+**JUDGEMENTS OF THE WRITING SESSION, each labelled as one.**
+- **A voidling that flees in fear does not cling either.** A creature in fear makes no attack in this game, and one that ran
+  from the player and clung to them on the way would be an exception to that.
+- **It is worn at 0.7 of the minion's size**, so that it reads as smaller than an Imp, which wears the same minion in other
+  colours. That is almost as small as its walk allows (`game/docs/enemy-source-assets.md`).
+- **No floor rule picks a voidling for a part**: not as the floor's medic or its Commander, a leader of morale, a bearer of a
+  Soul Chain or of a seal, a Plague Harbinger, the Plaguebearer or half of a Blood Bond. A voidling leaves the floor without
+  dying when it clings, so a part that ends with its holder's death would not end, and what such a death pays could not be
+  earned.
+- **No lights in a Cataclysm's arena**, which holds its boss and nothing else, **and none beside Shadowy Enemies' own**, which
+  are as many and stand by the same rule.
+- **While any voidling clings and the nearest light is off the screen, an arrow at the screen's edge points to it**, in a
+  straight line and not along the way there. The panel's line on them is shown on any floor, not only on one with Void
+  Parasite.
+
+**ONE CONSEQUENCE TO LOOK AT IN PLAY.** A voidling of the floor's own groups that reaches the player pays no experience and
+drops nothing, because it did not die, and that holds for a rare one too. One of the floor's own that is killed pays as any
+creature of its rarity does. Three of every twenty creatures the groups of a Void floor bring are voidlings. If players find
+that they lose too much that way, a voidling could pay when light takes it off. Nobody has asked for that.
+
+**NOT COUNTED IN THE SKILL PRICES YET**, like the Rift Duelist and for the reason its entry of the same day gives. With both counted,
+the heavily armoured creatures are 5 of 16 and Sundering Arc's price goes from 307 to 309; no other price moves. The step that
+adds the Void to the finished Cataclysms counts both.
+
+**FOR THE VOID'S BOSS ROOM**, which another branch builds: `ACataclysmDungeonGameMode::RaiseAVoidling(Where)` puts one voidling
+on the floor, which comes for the player from anywhere and pays nothing, and `TakeTheVoidlingsOff(Why)` takes every one off
+the player.
+
+**Tests.** `Cataclysm.Voidling.` (13), and `tools/tests/test_the_voidling_matches_the_model.py`, which holds the creature's
+figures in the simulation, the C++ class, the table row and the design document to one another, and the design document's
+sentences on clinging and on lights to the figures of the rule.
+
+**Design document.** The Voidling has a subsection beside the other designed creatures, and its row in the table that says which
+attacks are marked.
+
+---
+
 ## 2026-12-21 — The Rift Duelist, the Void's first creature: it runs round to its target's side, rolls into a marked circle and cuts it twice; and `Cataclysm.OpenDungeon`, a console line that walks a dungeon of one Cataclysm at any difficulty tier
 
 **SAID FIRST.**

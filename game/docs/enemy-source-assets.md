@@ -89,6 +89,10 @@ none of them settles a colour:
 skin its mesh is saved with, the third of the pack's three; nobody has chosen between them. 93 bones, a sword in each
 hand, 187.6 cm tall; its triangles were not counted. Its section below says how it was read.
 
+**The Void's Voidling wears `Dusk_Minions/Meshes/Minion_Lane_Melee_Dusk`** (step 5b of the Void plan, 2026-12-21), the
+Imp's own minion in the pack's Dusk colours, at 0.7 of the size it was authored. No other creature wears a Dusk minion.
+Its triangles and bones were not counted.
+
 ### Three of these models carry cloth, and no enemy simulates it
 
 `Rampage`, `SM_Countess` and `GruxMolten` each carry a cloth asset: their
@@ -137,6 +141,7 @@ of the 28 files exists there.
 | The Diver | `ParagonSerath/Characters/Heroes/Serath/Animations` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
 | The Centurion | `ParagonKwang/Characters/Heroes/Kwang/Animations` | `Hitreact_Fwd` | `Hitreact_Bwd` | `Hitreact_Left` | `Hitreact_Right` |
 | The Rift Duelist | `Alien5Remake/Animations` | `Anim_Gethit1_Alien5Remake` | `Anim_Gethit1_Alien5Remake` | `Anim_Gethit2_Alien5Remake` | `Anim_Gethit2_Alien5Remake` |
+| The Voidling | `ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
 
 **Their lengths, in seconds**, read on 2026-11-02 from the `SequenceLength`
 asset registry tag stored in each `.uasset` file's bytes -- the tag this file's
@@ -161,6 +166,7 @@ its own length, which is the only limit on how often a creature flinches.
 | The Diver | 1.0667 | 1.4667 | 1.3333 | 1.3333 |
 | The Centurion | 0.8000 | 0.8000 | 0.8000 | 0.8000 |
 | The Rift Duelist | 0.9333 | 0.9333 | 1.0333 | 1.0333 |
+| The Voidling | 0.6667 | 0.6667 | 0.6667 | 0.6667 |
 
 **The Gatekeeper's are the longest by far, up to 1.97 seconds**, against its
 3.0 second attack interval. A boss struck steadily would spend most of the
@@ -263,6 +269,7 @@ being sped up, and the creature starts an attack it has not finished.
 | Enemy | Interval | Shortest usable attack | Length | Play rate | Verdict |
 |---|:-:|---|:-:|:-:|---|
 | Imp | 0.9 s | `Attack_A_SetA` | 0.80 s | 1.00 | Passes as authored |
+| Voidling | 0.9 s | `Attack_A_SetA` | 0.80 s | 1.00 | Passes as authored |
 | Corrupted Sentinel | 1.0 s | `Fire_Planted` | 2.40 s | **2.40** | Passes, sped up, under the 2.50 ceiling |
 | Succubus | 1.0 s | `Primary_Attack_Normal` | 0.90 s | 1.00 | Passes as authored, by 0.10 s |
 | Lich | 1.0 s | `Anim_Attack4_Lich` | 1.00 s | 1.00 | Passes as authored, with nothing to spare |
@@ -1233,6 +1240,23 @@ low, and the creature runs at 500, so its feet may slide. It plays as authored, 
 **Read and not used:** `Attack4` (0.967 s, four cuts in one clip), `Roll_Back` (1.967), `Turn180` (1.633), `Walking`
 (1.167), `WalkingB` (1.733), `WalkingL` and `WalkingR` (1.133 each), `Run1` (0.767), `Iddle2` (1.467) and `Iddle3`
 (4.000).
+
+### The Voidling — the melee lane minion in its Dusk colours (the Void)
+
+**Read 2026-12-21 without the editor**, for the Void's second creature of its own. `Minion_Lane_Melee_Dusk` names the
+skeleton the Imp's clips are made for, `Minion_Lane_Core_Skeleton`, and the pack ships no animations under
+`Dusk_Minions`. So the creature plays the Imp's, from `Down_Minions/Animations/Melee`: the five swipes `Attack_A_SetA` to
+`Attack_E_SetA`, `NonCombat_Idle`, `NonCombat_JogFwd_B`, the five deaths and the four hit reactions. Their lengths, and
+the moments the swipes connect, are the Imp's above; nothing was measured again.
+
+**It is worn at 0.7 of the size it was authored, a judgement**, so that a voidling reads as smaller than an Imp, which
+wears the same minion in the Dawn colours at full size. The Imp's mesh is 175.9 cm tall, and the Dusk one is taken to be
+the same, which nobody has measured: that makes a voidling 123 cm. A smaller body takes a shorter stride, so its walk at
+650 cm/s plays at 650 ÷ (382.6 × 0.7) = 2.427, under the ceiling of 2.50. Below 0.68 it would need more than the ceiling
+and its feet would slide; `CataclysmVoidlingCharacter.h` does not compile then. Its shoulders are 44.5 cm across at that
+size, narrower than the 60 cm its designed body radius gives it, which is the Imp's.
+
+**Nobody has seen it in the game.**
 
 ### The Abyssal Warden — Grux, molten
 

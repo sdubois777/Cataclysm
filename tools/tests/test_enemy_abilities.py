@@ -3004,6 +3004,9 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
         "The Twin Cut is ready again every {n} seconds",),
     ("Rift Duelist", "Rift Duelist", "Quick Cut", "Radius"): (
         "kicks low, in turn, at {n} metres every",),
+    # Its second, step 5b (2026-12-21).
+    ("Voidling", "Voidling", "Gnaw", "Radius"): (
+        "a quick swipe at {n} metres every",),
     # The Abyssal Warden.
     ("Abyssal Warden", "Abyssal Warden", "Stampede", "Range"): (
         "it reaches {n} metres",

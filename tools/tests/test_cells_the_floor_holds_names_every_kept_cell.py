@@ -146,7 +146,7 @@ def test_every_kept_cell_is_held_from_obstacles_or_named_harmless():
     members = kept_members()
     # A POSITIVE CONTROL FIRST: lists known to keep cells and positions are found, so "nothing missing" below means
     # something rather than a search that found nothing at all.
-    for known in ("WaveStillToArrive", "RealityRiftCells", "VoidParasiteLightCell", "InfestedVeins", "LuxuryHoards",
+    for known in ("WaveStillToArrive", "RealityRiftCells", "VoidlingLightCells", "InfestedVeins", "LuxuryHoards",
                   "GatedShortcuts"):
         assert known in members, f"the search no longer finds {known}; it is blind and the check below proves nothing"
     body = holds_body()

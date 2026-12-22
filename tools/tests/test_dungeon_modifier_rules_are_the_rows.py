@@ -4548,10 +4548,12 @@ def test_void_parasite_row_still_leaves_voidlings_that_attach_and_light_that_cle
 
     "Every enemy you kill has a chance to spawn a parasitic voidling. If the voidling reaches you, it will attach
     to you and siphon your power, reducing your damage, resistances, and movement speed. The voidling can be
-    removed by standing in a "light" zone, but these are rare." EVERY ENEMY YOU KILL is why only the player's kill
-    counts; A CHANCE is the roll; REACHES YOU and ATTACH are the distance at which it becomes a stack; DAMAGE,
-    RESISTANCES and MOVEMENT SPEED are the stats each stack takes from; STANDING IN and LIGHT are the zone that
-    clears them; RARE is why there is one a floor. If any of them changes, the reading must be revisited.
+    removed by standing in a "light" zone, but these are rare: this modifier puts only one on each floor." EVERY
+    ENEMY YOU KILL is why only the player's kill counts; A CHANCE is the roll; REACHES YOU and ATTACH are the
+    distance at which it becomes a stack; DAMAGE, RESISTANCES and MOVEMENT SPEED are the stats each stack takes
+    from; STANDING IN and LIGHT are the zone that clears them; RARE is why there is one a floor. The words after
+    RARE are the coordinating session's of 2026-12-21, when a Void floor without this row was given three lights.
+    If any of them changes, the reading must be revisited.
     """
     words = flat(rows()["Void_Void_Parasite"]["Description"])
     lower = words.lower()
