@@ -129,6 +129,19 @@ namespace CataclysmVoidNexusTest
 		}
 
 		/**
+		 * Cuts every heal of the player to nothing. Not `HealthRegen` set to nought: regeneration asks the stat pipeline for
+		 * its rate, which holds the class's own, and does not read that attribute.
+		 *
+		 * `LostTo` ASKS FOR IT AGAIN BEFORE EACH LOSS IT MEASURES, because every refresh of the player's stats writes the
+		 * class's own figure over this one.
+		 */
+		void HealThePlayerNoMore() const
+		{
+			Player->GetAbilitySystemComponent()->SetNumericAttributeBase(
+				UCataclysmVitalAttributeSet::GetHealingReceivedReductionAttribute(), 100.0f);
+		}
+
+		/**
 		 * Gives the player `Most` health, all of it, no healing, and nothing that makes a blow miss or takes it first, so
 		 * what a blow takes is what is missing.
 		 */
@@ -140,7 +153,7 @@ namespace CataclysmVoidNexusTest
 			System->SetNumericAttributeBase(Combat::GetEvasionAttribute(), 0.0f);
 			System->SetNumericAttributeBase(Combat::GetBlockChanceAttribute(), 0.0f);
 			System->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(), 0.0f);
-			System->SetNumericAttributeBase(Vital::GetHealthRegenAttribute(), 0.0f);
+			HealThePlayerNoMore();
 			System->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), Most);
 			System->SetNumericAttributeBase(Vital::GetHealthAttribute(), Most);
 		}
@@ -217,9 +230,10 @@ namespace CataclysmVoidNexusTest
 		return Boss;
 	}
 
-	/** What `Do` takes from the player's health. */
+	/** What `Do` takes from the player's health, with nothing healing them meanwhile. */
 	inline float LostTo(const FNexusFight& Fight, TFunctionRef<void()> Do)
 	{
+		Fight.HealThePlayerNoMore();
 		const float Before = Fight.PlayersHealth();
 		Do();
 		return Before - Fight.PlayersHealth();
