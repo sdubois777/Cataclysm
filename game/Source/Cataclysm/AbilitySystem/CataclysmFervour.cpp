@@ -60,6 +60,7 @@ const TCHAR* UCataclysmFervour::HealthRestoredOnFullStat =
 	TEXT("health_restored_on_fervour_full");
 const TCHAR* UCataclysmFervour::OnEnemyDeathNearbyStat =
 	TEXT("fervour_on_enemy_death_nearby");
+const TCHAR* UCataclysmFervour::OnFarEnemyDeathToAFollowerStat = TEXT("fervour_on_far_enemy_death_to_a_minion");
 const TCHAR* UCataclysmFervour::PerKillStat = TEXT("fervour_per_kill");
 const TCHAR* UCataclysmFervour::KillDecayPerSecondStat = TEXT("fervour_kill_decay_per_second");
 const TCHAR* UCataclysmFervour::KillDecayGraceSecondsStat = TEXT("fervour_kill_decay_grace_seconds");
@@ -378,7 +379,8 @@ const TArray<const TCHAR*>& UCataclysmFervour::GainStats()
 	static const TArray<const TCHAR*> Stats = {FromDamageStat,	  FromCostStat,		 PerSecondStat,
 											   PerCastStat,		  OnDroppingLowStat, FromMinionsStat,
 											   OnMinionDeathStat, PerEnemyInReachStat, PerEnemyHitStat,
-											   OnEnemyDeathNearbyStat, PerKillStat};
+											   OnEnemyDeathNearbyStat, PerKillStat,
+											   OnFarEnemyDeathToAFollowerStat};
 	return Stats;
 }
 
@@ -1375,11 +1377,12 @@ float UCataclysmFervour::SpendAll(UAbilitySystemComponent* AbilitySystem)
 }
 
 float UCataclysmFervour::GainOnEnemyDeathNearby(UAbilitySystemComponent* AbilitySystem,
-												float MetresAway)
+												float MetresAway, bool bToAFollower)
 {
-	// TOO FAR, OR NOT KNOWN, GRANTS NOTHING. At the radius or inside it counts.
-	if (!AbilitySystem || MetresAway < 0.0f
-		|| MetresAway > EnemyDeathNearbyRadiusMetres)
+	// TOO FAR, OR NOT KNOWN, GRANTS NOTHING, unless something that fights for this character made the kill. At the radius
+	// or inside it counts.
+	const bool bNearby = MetresAway >= 0.0f && MetresAway <= EnemyDeathNearbyRadiusMetres;
+	if (!AbilitySystem || (!bNearby && !bToAFollower))
 	{
 		return 0.0f;
 	}
@@ -1396,12 +1399,19 @@ float UCataclysmFervour::GainOnEnemyDeathNearby(UAbilitySystemComponent* Ability
 
 	// WITH THE ATTRIBUTE AS THE FALLBACK, for the reason `GainOnMinionDeath`
 	// gives. NO TAGS: a death nearby is not a skill of any kind.
-	const float OnDeath = Cataclysm->StatForSkill(
-		FName(OnEnemyDeathNearbyStat), FGameplayTagContainer(),
-		Resource->GetFervourOnEnemyDeathNearby());
+	//
+	// BEYOND THE RADIUS, THE FOLLOWER'S OWN STAT AT THE NEARBY ONE'S INCREASES. The amounts are apart so that another
+	// class's nearby Fervour keeps its 10 metres, and the increases are shared because "+3% increased Fervour from
+	// deaths" is both halves' (Death Knell and Toll of the Dead). The owner's Necromancer tree edit of 2026-12-21.
+	const float OnDeath = bNearby
+		? Cataclysm->StatForSkill(
+			  FName(OnEnemyDeathNearbyStat), FGameplayTagContainer(), Resource->GetFervourOnEnemyDeathNearby())
+		: Cataclysm->StatForSkill(FName(OnFarEnemyDeathToAFollowerStat), FGameplayTagContainer(), 0.0f)
+			* Cataclysm->MultiplierForStatAgainst(
+				  FName(OnEnemyDeathNearbyStat), FGameplayTagContainer(), /*Target=*/nullptr);
 	if (OnDeath <= 0.0f)
 	{
-		// EVERY CHARACTER IN THE GAME WITHOUT FED BY THE FALLEN.
+		// EVERY CHARACTER WITH NO NODE THAT GIVES IT.
 		return 0.0f;
 	}
 
@@ -1420,7 +1430,8 @@ float UCataclysmFervour::GainOnEnemyDeathNearby(UAbilitySystemComponent* Ability
 	{
 		return 0.0f;
 	}
-	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on an enemy's death nearby"));
+	const FCataclysmFervourSource FervourLogSource(
+		AbilitySystem, bNearby ? TEXT("gain on an enemy's death nearby") : TEXT("gain on a minion's kill further away"));
 	RaisePool(AbilitySystem, Gain);
 	return AbilitySystem->GetNumericAttribute(Pool) - Before;
 }

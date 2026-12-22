@@ -118,6 +118,17 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	bool bIsRetaliation = false;
 
 	/**
+	 * Whether this blow is a minion's detonation: a hit of its caster's own skill, struck from where a minion of the
+	 * caster's went off. The caster is the attacker and is credited with the kill, so without this nothing on a death says
+	 * that a minion made it. The effect is stamped with `UCataclysmSkillEffects::MinionsDetonationDataName`, the record of
+	 * the blow keeps it as `FCataclysmLastBlow::bAMinionsDetonation`, and the death notice carries it.
+	 *
+	 * SET IN ONE PLACE: `ACataclysmMinion::ExplodeSetOffBy`. A minion no summon skill raised bursts in its own name and
+	 * needs none. It changes nothing about how the blow resolves. The Necromancer tree edit's change 9, 2026-12-21.
+	 */
+	bool bIsAMinionsDetonation = false;
+
+	/**
 	 * This blow cannot kill the player: when it would take the player's health to nought it leaves 1 instead. A minion,
 	 * a gadget or a creature it lands on is not saved. The owner's ruling of 2026-12-21 for Thorns of Glass: "thorns of
 	 * glass is still ridiculous. I think we just need to make it so it can't kill you."
@@ -2524,6 +2535,13 @@ public:
 	 * `UCataclysmCombatEvents::NoteBlow`. See `FCataclysmHitDelivery::bIsRetaliation`.
 	 */
 	static const TCHAR* RetaliationDataName;
+
+	/**
+	 * The name an effect is stamped under when its blow is a minion's detonation, with any value above nought. A plain name
+	 * and no gameplay tag, as `RetaliationDataName` is. Read by `UCataclysmCombatEvents::NoteBlow`. See
+	 * `FCataclysmHitDelivery::bIsAMinionsDetonation`.
+	 */
+	static const TCHAR* MinionsDetonationDataName;
 
 	/**
 	 * The name an effect is stamped under when its blow cannot be evaded, with any value above nought. Ruled

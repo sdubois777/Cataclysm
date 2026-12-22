@@ -1979,13 +1979,17 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		// `UCataclysmFervour::GainOnEnemyDeathNearby` holds the ten the sentence
 		// states. 100 centimetres to the metre.
 		//
+		// AND, FOR A KILL OF ONE OF ITS MINIONS FURTHER AWAY, the Necromancer's own half: "or to one of your minions"
+		// (the owner's tree edit of 2026-12-21).
+		//
 		// NOT FOR A KILL CREDITED TO THIS CHARACTER WHILE COLD BLOOD'S SKILL ENCHANTMENT TAKES ITS KILLS FOR TIME, "your
 		// kills give no Fervour" (DTH-SW-P-4, 2026-12-21). A death somebody else made near it still pays.
 		if (IsAnEnemysDeath(this, Notice)
 			&& !(bCreditedAsAKill && UCataclysmSelfBuffSkill::TakingKillsForTime(Acting)))
 		{
 			UCataclysmFervour::GainOnEnemyDeathNearby(
-				Acting, FVector::Dist(GetActorLocation(), Notice.Location) / 100.0f);
+				Acting, FVector::Dist(GetActorLocation(), Notice.Location) / 100.0f,
+				UCataclysmCombatEvents::IsAKillByAFollowerOf(this, Notice));
 		}
 	}
 

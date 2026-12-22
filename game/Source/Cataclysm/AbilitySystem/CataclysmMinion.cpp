@@ -3296,6 +3296,9 @@ float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float
 	FCataclysmHitDelivery Delivery;
 	Delivery.bIsArea = true;
 	Delivery.Skill = SetOffBy;
+	// AND THAT A MINION MADE IT, though the hit and the kill are the caster's: "an enemy dies ... to one of your minions"
+	// (the Necromancer's starting node, 2026-12-21).
+	Delivery.bIsAMinionsDetonation = true;
 	float Sent = 0.0f;
 	// ONE BLAST OF ITS SKILL'S GROUP (`UCataclysmSkillTemplate::DetonationsStruck`, the shotgun stat ruled 2026-12-05): an
 	// enemy another blast of the same landing struck is not struck by this one. Mass Grave's chain sets its minions off

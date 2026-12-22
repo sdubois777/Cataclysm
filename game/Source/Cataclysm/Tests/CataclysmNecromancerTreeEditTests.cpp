@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDetonation.h"
+#include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
@@ -27,11 +28,14 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -71,12 +75,45 @@ namespace CataclysmNecromancerTreeEditTest
 
 	using FRows = TArray<TPair<const TCHAR*, FCataclysmStatModifier>>;
 
+	/** Whoever holds the rows and commands the minions: its body and its ability system. */
+	struct FHolder
+	{
+		void Set(const FGameplayAttribute& Attribute, float Value) const
+		{
+			System->SetNumericAttributeBase(Attribute, Value);
+		}
+
+		float Get(const FGameplayAttribute& Attribute) const
+		{
+			return System->GetNumericAttribute(Attribute);
+		}
+
+		float Fervour() const
+		{
+			return Get(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute());
+		}
+
+		/** One line per stat, each holding the rows given, replacing every line held before. */
+		void Hold(const FRows& Rows) const
+		{
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			for (const TPair<const TCHAR*, FCataclysmStatModifier>& Each : Rows)
+			{
+				Inputs.FindOrAdd(FName(Each.Key)).Modifiers.Add(Each.Value);
+			}
+			System->SetStatInputs(MoveTemp(Inputs));
+		}
+
+		AActor* Actor = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+	};
+
 	/**
 	 * A Necromancer on the players' side: an actor a sphere search finds, holding what a skill reads and pays from, with
 	 * 100,000 health, a pool of Fervour, no armour, and a weapon worth 100. The shape of the Death detonation tests'
 	 * fighter, under its own name so the files can share a unity build. Its side is a creature 500 m away that owns it.
 	 */
-	struct FNecromancer
+	struct FNecromancer : FHolder
 	{
 		FNecromancer(UWorld* World, const FVector& Where, float Pool = 150.0f)
 		{
@@ -134,35 +171,41 @@ namespace CataclysmNecromancerTreeEditTest
 			}
 		}
 
-		void Set(const FGameplayAttribute& Attribute, float Value) const
-		{
-			System->SetNumericAttributeBase(Attribute, Value);
-		}
-
-		float Get(const FGameplayAttribute& Attribute) const
-		{
-			return System->GetNumericAttribute(Attribute);
-		}
-
-		float Fervour() const
-		{
-			return Get(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute());
-		}
-
-		/** One line per stat, each holding the rows given, replacing every line held before. */
-		void Hold(const FRows& Rows) const
-		{
-			TMap<FName, FCataclysmStatInputs> Inputs;
-			for (const TPair<const TCHAR*, FCataclysmStatModifier>& Each : Rows)
-			{
-				Inputs.FindOrAdd(FName(Each.Key)).Modifiers.Add(Each.Value);
-			}
-			System->SetStatInputs(MoveTemp(Inputs));
-		}
-
 		ACataclysmEnemyCharacter* Side = nullptr;
-		AActor* Actor = nullptr;
-		UCataclysmAbilitySystemComponent* System = nullptr;
+	};
+
+	/**
+	 * A possessed level 100 player at the origin, for what only a player's character hears, such as a death. A pool of
+	 * 150 Fervour, empty, and a weapon worth 1,000, which kills any creature here in one hit.
+	 */
+	struct FPlayer : FHolder
+	{
+		explicit FPlayer(UWorld* World)
+		{
+			ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+			APlayerController* Controller = World->SpawnActor<APlayerController>();
+			ACataclysmPlayerCharacter* Character =
+				World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+			if (!State || !Controller || !Character)
+			{
+				return;
+			}
+			Controller->SetPlayerState(State);
+			Controller->Possess(Character);
+			State->SetCreationChoice(FName(TEXT("Greataxe")), FName(TEXT("Death")));
+			State->SetLevelAndExperience(100, 0);
+			Actor = Character;
+			System = State->GetCataclysmAbilitySystemComponent();
+			if (System)
+			{
+				Set(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
+				Set(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 0.0f);
+				Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 1000.0f);
+				Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+			}
+		}
+
+		bool IsUsable() const { return Actor && System; }
 	};
 
 	/** A real creature on the monsters' side with no defences, for a blow to be measured on. */
@@ -209,7 +252,7 @@ namespace CataclysmNecromancerTreeEditTest
 
 	/** Grant a template into a slot at level 100, its shape cell parsed as the game parses a row's. */
 	template <typename T>
-	T* Grant(const FNecromancer& Holder, ECataclysmAbilitySlot Slot, const TCHAR* Shape, const TCHAR* Name)
+	T* Grant(const FHolder& Holder, ECataclysmAbilitySlot Slot, const TCHAR* Shape, const TCHAR* Name)
 	{
 		const FGameplayAbilitySpecHandle Handle =
 			Holder.System->GiveAbilityInSlot(T::StaticClass(), Slot, /*Level=*/100, Holder.Actor);
@@ -227,7 +270,7 @@ namespace CataclysmNecromancerTreeEditTest
 	 * A minion of `Holder`'s, told `BlastMetres` as a summon skill tells it, holding `Reserve` of its Fervour and under
 	 * command since `Since` seconds, so the oldest is named rather than left to a tie.
 	 */
-	ACataclysmMinion* Raise(const FNecromancer& Holder, const TCHAR* Kind, const FVector& Where, float BlastMetres,
+	ACataclysmMinion* Raise(const FHolder& Holder, const TCHAR* Kind, const FVector& Where, float BlastMetres,
 							float Reserve = 0.0f, float Since = 0.0f, UCataclysmSummonSkill* RaisedBy = nullptr)
 	{
 		ACataclysmMinion* Minion =
@@ -252,7 +295,7 @@ namespace CataclysmNecromancerTreeEditTest
 	}
 
 	/** What `Holder` takes from `Twin` with one area hit of `Skill` at `Percent` of its weapon: a detonation's figure. */
-	float TakenByTheSkill(const FNecromancer& Holder, const FFoe& Twin, UCataclysmSkillTemplate* Skill, float Percent)
+	float TakenByTheSkill(const FHolder& Holder, const FFoe& Twin, UCataclysmSkillTemplate* Skill, float Percent)
 	{
 		const float Before = Twin.Health();
 		FCataclysmHitDelivery AsTheSkill;
@@ -269,7 +312,7 @@ namespace CataclysmNecromancerTreeEditTest
 	}
 
 	/** Tell the giants' tally `Holder` killed `Victim`, as a death notice does. */
-	void TellTheTally(const FNecromancer& Holder, const FFoe& Victim)
+	void TellTheTally(const FHolder& Holder, const FFoe& Victim)
 	{
 		FCataclysmDeathNotice Notice;
 		Notice.Victim = Victim.Actor;
@@ -712,7 +755,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditUnraisedDetonationTest,
 /**
  * A husk no summon skill raised is detonated with 50% increased detonation damage, 100% increased detonation area,
  * Lingering Rot's 10% for 4 seconds and Mass Grave's 40% within 3 m. Its 4 m burst is three times its own hit, raised by
- * half, and strikes an enemy 6 m away; the second husk, 2.5 m off, goes for 40% of that and strikes an enemy only it
+ * half, and strikes an enemy 6 m away; the second husk, 2.8 m off, goes for 40% of that and strikes an enemy only it
  * reaches; and the first leaves ground dealing a tenth of what it dealt. CONTROLS: with none of the rows the enemy 6 m
  * away is not struck, the near one loses three of the husk's hits, the second husk stands and no ground is left; and
  * Ripened's explosion, which is no detonation, takes none of them.
@@ -758,11 +801,11 @@ bool FCataclysmTreeEditUnraisedDetonationTest::RunTest(const FString&)
 			Rows.Add({UCataclysmDetonation::ExplodesAtLifespanEndChanceStat, Flat(100.0f)});
 		}
 		Holder.Hold(Rows);
-		// THE FIRST AT 20 M, THE SECOND 2.5 M PAST IT. Doubled, each burst reaches 8 m: the near enemy is 2 m from the
-		// first, on the side away from the second, and in both, which are no group when nothing makes room; the enemy at
-		// 11 m past the first is 8.5 m from the second, whose 8 m and both bodies reach it, and out of the first's.
+		// THE SECOND 2.8 M FROM THE FIRST, inside Mass Grave's 3 m. Doubled, each burst reaches 8 m. The enemy 6 m on the
+		// other side of the first is 8.8 m from the second, so only the first's reaches it; the enemy 10 m from the first
+		// is 7.2 m from the second, so only the second's does.
 		ACataclysmMinion* First = Raise(Holder, TEXT("Husk"), At + FVector(20 * M, 0, 0), 4.0f);
-		ACataclysmMinion* Second = Raise(Holder, TEXT("Husk"), At + FVector(20 * M, 2.5f * M, 0), 4.0f);
+		ACataclysmMinion* Second = Raise(Holder, TEXT("Husk"), At + FVector(20 * M, 2.8f * M, 0), 4.0f);
 		FFoe SixMetres(World, At + FVector(20 * M, -6 * M, 0));
 		FFoe SecondsOwn(World, At + FVector(20 * M, 10.0f * M, 0));
 		if (!First || !Second)
@@ -835,6 +878,102 @@ bool FCataclysmTreeEditUnraisedDetonationTest::RunTest(const FString&)
 			  0.0f, 0.001f);
 	TestTrue(TEXT("CONTROL: nor sets off the second"), Ripened.bSecondStands);
 	TestEqual(TEXT("CONTROL: nor leaves ground"), Ripened.Rot.Num(), 0);
+	return true;
+}
+
+// ==========================================================================
+// 9. Fervour, the starting node
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditFarKillFervourTest,
+	"Cataclysm.NecromancerTreeEdit.AMinionsKillPaysFervourHoweverFarAwayAndOneBesideYouPaysOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "1 each time an enemy dies within 10 metres of you or to one of your minions", at 50% increased Fervour from deaths, so
+ * 1.5 each. 30 metres away: an imp's blow, a husk detonated by the skill that raised it, a husk no skill raised, and an
+ * imp's blow under Conduit, which makes the kill the player's. 5 metres away an imp's kill is both halves of the sentence
+ * and pays once. CONTROLS: the player's own kill 30 metres away pays nothing; and with the nearby half alone, which is
+ * what the Masochist and the Ravager have, an imp's kill 30 metres away pays nothing and one 5 metres away pays.
+ */
+bool FCataclysmTreeEditFarKillFervourTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmSummonSkill* Raiser = Grant<UCataclysmSummonSkill>(
+		Player, ECataclysmAbilitySlot::Ultimate, TEXT("Minions=Husk:1; Radius=4"), TEXT("The raising skill"));
+	const FVector FarAway(30 * M, 0, 0);
+	const FVector Beside(5 * M, 0, 0);
+	ACataclysmMinion* FarImp = Raise(Player, TEXT("Imp"), FarAway + FVector(0, 1 * M, 0), 0.0f);
+	ACataclysmMinion* NearImp = Raise(Player, TEXT("Imp"), Beside + FVector(0, 1 * M, 0), 0.0f);
+	if (!TestTrue(TEXT("set-up: a summon skill and two imps"), Raiser && FarImp && NearImp))
+	{
+		return false;
+	}
+
+	/** What the player gains from a creature with 100 health killed at `Where` by `Kill`; -1 when it did not die. */
+	const auto Gained = [&](const FVector& Where, TFunctionRef<void(const FFoe&)> Kill) -> float
+	{
+		const FFoe Foe(World, Where, 100.0f);
+		Player.Set(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 0.0f);
+		Kill(Foe);
+		return UCataclysmSkillEffects::IsDead(Foe.Actor) ? Player.Fervour() : -1.0f;
+	};
+	const auto ByTheFarImp = [&](const FFoe& Foe) { FarImp->AttackTarget(Foe.Actor); };
+	const auto ByTheNearImp = [&](const FFoe& Foe) { NearImp->AttackTarget(Foe.Actor); };
+	const auto ByThePlayer = [&](const FFoe& Foe)
+	{
+		UCataclysmSkillEffects::ApplyHit(Player.Actor, Foe.Actor, /*DamagePercent=*/100.0f, FGameplayTagContainer());
+	};
+	const auto ByADetonation = [&](UCataclysmSummonSkill* RaisedBy)
+	{
+		return [&Player, FarAway, RaisedBy](const FFoe& Foe)
+		{
+			ACataclysmMinion* Husk = Raise(Player, TEXT("Husk"), FarAway + FVector(0, -2 * M, 0), 4.0f, /*Reserve=*/0.0f,
+										   /*Since=*/0.0f, RaisedBy);
+			UCataclysmDetonation::Detonate(Husk, RaisedBy);
+		};
+	};
+
+	const FRows Nearby{{UCataclysmFervour::OnEnemyDeathNearbyStat, Flat(1.0f)},
+					   {UCataclysmFervour::OnEnemyDeathNearbyStat, Increased(50.0f)}};
+	FRows Both = Nearby;
+	Both.Add({UCataclysmFervour::OnFarEnemyDeathToAFollowerStat, Flat(1.0f)});
+	FRows WithConduit = Both;
+	WithConduit.Add({TEXT("minion_hits_count_as_yours"), Flat(1.0f)});
+
+	Player.Hold(Both);
+	TestEqual(TEXT("AN IMP'S KILL 30 METRES AWAY PAYS 1, at 50% increased"), Gained(FarAway, ByTheFarImp), 1.5f, 0.001f);
+	TestEqual(TEXT("and so does a detonation's, though the hit is the player's skill's"),
+			  Gained(FarAway, ByADetonation(Raiser)), 1.5f, 0.001f);
+	TestEqual(TEXT("and the detonation of a husk no summon skill raised"), Gained(FarAway, ByADetonation(nullptr)), 1.5f,
+			  0.001f);
+	TestEqual(TEXT("AN IMP'S KILL 5 METRES AWAY PAYS ONCE"), Gained(Beside, ByTheNearImp), 1.5f, 0.001f);
+	TestEqual(TEXT("CONTROL: the player's own kill 30 metres away pays nothing"), Gained(FarAway, ByThePlayer), 0.0f,
+			  0.001f);
+	TestEqual(TEXT("CONTROL: and one 5 metres away pays"), Gained(Beside, ByThePlayer), 1.5f, 0.001f);
+
+	Player.Hold(WithConduit);
+	TestTrue(TEXT("set-up: Conduit makes the imp's blows the player's"), ACataclysmMinion::HitsCountAsTheSummoners(FarImp));
+	TestEqual(TEXT("and under Conduit the imp's kill 30 metres away pays the same"), Gained(FarAway, ByTheFarImp), 1.5f,
+			  0.001f);
+
+	Player.Hold(Nearby);
+	TestEqual(TEXT("CONTROL: with the nearby half alone an imp's kill 30 metres away pays nothing"),
+			  Gained(FarAway, ByTheFarImp), 0.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: and one 5 metres away pays"), Gained(Beside, ByTheNearImp), 1.5f, 0.001f);
 	return true;
 }
 

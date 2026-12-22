@@ -665,11 +665,23 @@ public:
 	static float SpendAll(UAbilitySystemComponent* AbilitySystem);
 
 	/**
-	 * Fervour gained when an enemy dies near this character.
-	 * `Ritualist_capstone_50`'s second option, Fed by the Fallen, is its only
-	 * source. Issue #1515.
+	 * Fervour gained when an enemy dies near this character. The Masochist's Gorge,
+	 * the Ravager's Swing Through and the Necromancer's starting node give it. The
+	 * Ritualist's Fed by the Fallen, which it was built for (issue #1515), left with
+	 * the tree rework of 2026-11-24.
 	 */
 	static const TCHAR* OnEnemyDeathNearbyStat;
+
+	/**
+	 * Fervour gained when one of this character's minions kills an enemy too far away for `OnEnemyDeathNearbyStat`. The
+	 * Necromancer's starting node, the owner's tree edit of 2026-12-21: "1 each time an enemy dies within 10 metres of you
+	 * or to one of your minions". Until then its second half did nothing.
+	 *
+	 * A STAT OF ITS OWN, because the Masochist's Gorge and the Ravager's Swing Through give the same nearby Fervour and
+	 * keep their 10 metres. ITS INCREASES ARE THE NEARBY STAT'S, so Death Knell and Toll of the Dead raise both halves
+	 * alike. It has no gameplay attribute: `GainOnEnemyDeathNearby` reads it through the stat line.
+	 */
+	static const TCHAR* OnFarEnemyDeathToAFollowerStat;
 
 	/**
 	 * How near an enemy's death must be to grant that Fervour, in metres.
@@ -701,15 +713,20 @@ public:
 	 * CLAMPED AT THE MAXIMUM, the rule every write to the pool in this file
 	 * follows. No reservation is read or changed.
 	 *
+	 * AND BEYOND THE RADIUS, WHAT A FOLLOWER'S KILL PAYS, `OnFarEnemyDeathToAFollowerStat` raised by the same increases.
+	 * One death pays one of the two, never both. 2026-12-21.
+	 *
 	 * @param AbilitySystem  this character's
 	 * @param MetresAway     how far from this character the death happened, or
-	 *                      negative when that is not known, which grants nothing
+	 *                      negative when that is not known, which is never near
+	 * @param bToAFollower   whether something that fights for this character
+	 *                      made the kill (`UCataclysmCombatEvents::IsAKillByAFollowerOf`)
 	 * @return how much Fervour was really added, which is zero for a character
 	 *         without the option, for a death too far away, for a full bar,
 	 *         and for no class resource attribute set
 	 */
 	static float GainOnEnemyDeathNearby(UAbilitySystemComponent* AbilitySystem,
-										float MetresAway);
+										float MetresAway, bool bToAFollower = false);
 
 	//~ The Death classes' kill generator, 2026-11-24: Fervour for each enemy this character kills, by the slain
 	//~ creature's rarity rung, and the decay that starts a grace after the last kill.

@@ -829,6 +829,12 @@ INVENTORY = {
      'FName(OnEnemyDeathNearbyStat), FGameplayTagContainer(), Resource->GetFervourOnEnemyDeathNearby()'):
         'class resource generation, asked on a timer with no blow, '
         'target or skill in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(OnFarEnemyDeathToAFollowerStat), FGameplayTagContainer(), 0.0f'):
+        "class resource generation at a death a follower made, which is no "
+        'skill of any kind: no blow, target or skill in hand; nought is the '
+        'fallback because the stat has no attribute (the Necromancer tree '
+        'edit, 2026-12-21)',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(TEXT("cooldown_reduction")), SkillTags, AbilitySystem->GetNumericAttribute(Reduction)'):
         'the cooldown reduction, asked with the tags of the skill so a row '

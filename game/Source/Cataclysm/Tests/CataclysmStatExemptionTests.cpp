@@ -19988,6 +19988,34 @@ namespace CataclysmStatExemptionTest
 			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 0.0f);
 	}
 
+	/**
+	 * `fervour_on_far_enemy_death_to_a_minion`, read by `UCataclysmFervour::GainOnEnemyDeathNearby` for a follower's kill
+	 * beyond its 10 metres: the Necromancer's starting node, the owner's tree edit of 2026-12-21. A death 20 metres away
+	 * each time. THE CONTROLS: with no row a follower's kill pays nothing, and with it one no follower made pays nothing.
+	 */
+	void ProbeFervourOnFarEnemyDeathToAMinion(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveFervourPool(Fighter);
+		const auto Gained = [&Fighter](bool bToAFollower)
+		{
+			return UCataclysmFervour::GainOnEnemyDeathNearby(Fighter.AbilitySystem, /*MetresAway=*/20.0f, bToAFollower);
+		};
+		Test.TestEqual(TEXT("control: with no fervour_on_far_enemy_death_to_a_minion a follower's kill 20 m away pays "
+							"nothing"), Gained(true), 0.0f, 0.001f);
+		GrantFlat(Fighter.Actor, UCataclysmFervour::OnFarEnemyDeathToAFollowerStat, 2.0f);
+		Test.TestEqual(TEXT("with it at 2 it pays 2, so GainOnEnemyDeathNearby really reads it"), Gained(true), 2.0f,
+					   0.001f);
+		Test.TestEqual(TEXT("control: a death as far away that no follower caused pays nothing"), Gained(false), 0.0f,
+					   0.001f);
+	}
+
 	/** One flat row on each named stat, and nothing else: for a probe needing two stats at once. */
 	void GrantFlatLines(FScopedFighter& Fighter, const TArray<TPair<const TCHAR*, float>>& Flats)
 	{
@@ -23956,6 +23984,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("cooldowns_recover_faster_percent"), &ProbeCooldownsRecoverFaster},
 			{TEXT("reserved_fervour_counts_as_held_percent"), &ProbeReservedFervourCountsAsHeld},
 			{TEXT("health_restored_on_critical_kill"), &ProbeHealthRestoredOnCriticalKill},
+			{TEXT("fervour_on_far_enemy_death_to_a_minion"), &ProbeFervourOnFarEnemyDeathToAMinion},
 			// THE DEATH FINISH SLICE A (2026-11-26): Soul Fuel, Deeper Draw, Pyre and Spirit Volley.
 			{TEXT("skill_fervour_spend"), &ProbeSkillFervourSpend},
 			{TEXT("damage_per_skill_fervour_spent"), &ProbeDamagePerSkillFervourSpent},

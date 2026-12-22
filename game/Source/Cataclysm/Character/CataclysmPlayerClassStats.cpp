@@ -2411,6 +2411,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// "Chance rolls on your hits are made twice and the worse result kept"
 		// (D2-5), a flag read by CataclysmChanceRolls::WorseOfTwo. The same slice.
 		TEXT("hit_chance_rolls_twice_worse_kept"),
+		// THE NECROMANCER TREE EDIT (the owner's, 2026-12-21). The Fervour a minion's kill beyond 10 metres pays, its starting
+		// node's "or to one of your minions", read by UCataclysmFervour::GainOnEnemyDeathNearby. No attribute and no base.
+		TEXT("fervour_on_far_enemy_death_to_a_minion"),
 	};
 	return Stats;
 }
