@@ -149,6 +149,8 @@ def test_the_three_probe_tables_can_be_read_and_are_three_tables():
     # 58 SINCE THE SINGULARITY'S TREE (the same day): `fervour_per_enemy_moved` (Greater Mass),
     # `fervour_move_decay_per_second`, for that same enchantment, and `fervour_decay_out_of_combat_per_second`, for
     # Reaper's Due.
+    # STILL 58 WITH THE OWNER'S MASOCHIST TREE EDIT (the same day): `nova_damage_of_missing_health` left the code, which no
+    # row stated, and `fervour_held_counts_twice_up_to` (Low Life) came.
     assert sizes["ConditionedProbes"] == 58, sizes
     assert sizes["ScaledProbes"] >= 20, sizes
     assert sizes["Probes"] >= 40, sizes

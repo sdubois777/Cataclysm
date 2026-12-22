@@ -14884,6 +14884,12 @@ STATS_WITH_AN_ASKER = frozenset({
     # `FCataclysmWadeIn::Step` asks it through `StatForSkill` with the holder's state once a second;
     # `ProbeScaledEnemiesNearDamaged` measures the scaled row.
     "enemies_near_damaged_weapon_percent",
+    # THE OWNER'S MASOCHIST TREE EDIT, 2026-12-21: Glutton's barrier, 1% of
+    # maximum health for every 5 Fervour held.
+    # `UCataclysmAbilitySystemComponent::BarrierCapPercent` asks it through
+    # `LargestOfItsRows` with the holder's state;
+    # `ProbeScaledHealingOverflowBarrierCap` measures the scaled row.
+    "healing_overflow_barrier_cap_percent",
 })
 
 
@@ -15285,7 +15291,6 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "mana_pool_becomes_health": ASKER_PASSES_NOTHING_MORE,
     "movement_speed": ASKER_PASSES_NOTHING_MORE,
     "movement_speed_reduction_suppressed": ASKER_PASSES_NOTHING_MORE,
-    "nova_damage_of_missing_health": ASKER_PASSES_NOTHING_MORE,
     # ADDED 2026-11-24 FOR THE MASOCHIST TREE REWORK. Unstable Aura's share of
     # weapon damage, under `health_at_or_below` 50, asked by `UCataclysmNova::Step`
     # with the wearer's state and no tags (its probe is in `Probes`). And
@@ -15313,6 +15318,12 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "resistance_celestial": ASKER_PASSES_NOTHING_MORE,
     "resistance_chaos": ASKER_PASSES_NOTHING_MORE,
     "resistance_void": ASKER_PASSES_NOTHING_MORE,
+    # THE OWNER'S MASOCHIST TREE EDIT, 2026-12-21: Low Life's second count of the
+    # Fervour held, under `health_at_or_below` 35. Judged while
+    # `UCataclysmAbilitySystemComponent::CurrentConditions` fills the readings, on
+    # those filled before it: health is, the Fervour counted as held is not, so no
+    # row of it may ask that. `ProbeConditionedFervourHeldCountsTwice` measures it.
+    "fervour_held_counts_twice_up_to": ASKER_PASSES_NOTHING_MORE,
 }
 
 #: Conditions of a hit dealt that a stat's asker does NOT hand over although it

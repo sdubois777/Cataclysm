@@ -1068,6 +1068,25 @@ public:
 	 */
 	static bool MortalReminderOnHit(AActor* Attacker, AActor* Target);
 
+	/**
+	 * Lay a copy of one of the four debuffs whose work is done in this file and not by its status row's numbers:
+	 * Haunting's cut to every resistance, Starving Aura's and Lingering Decay's cut to healing, and Mortal Reminder's
+	 * ceiling, which stands at the health the target has as the copy lands. For `UCataclysmContagion::SpreadOne`, the
+	 * owner's Masochist tree edit of 2026-12-21: a copy is as strong as the debuff's own text says.
+	 *
+	 * @return unset when `Debuff` is none of the four, and otherwise whether the copy landed
+	 */
+	static TOptional<bool> LayACopy(AActor* By, AActor* On, const FGameplayTag& Debuff, float Seconds);
+
+	/**
+	 * How long a copy lasts of a debuff whose status row states no time: as long as the game lays that debuff on a
+	 * player. Lingering Decay lasts while the player stands in its zone, so its copy takes the two seconds Abyssal Aura
+	 * and Starving Aura hold after their carrier has left; that figure is a judgement, and so is taking it for any
+	 * debuff not named here.
+	 */
+	static float SecondsOfACopy(const FGameplayTag& Debuff);
+	static constexpr float CopySecondsWhenNoneIsStated = 2.0f;
+
 	/** The health a Mortal Reminder holds this ability system's healing to now, or negative when none is running. */
 	static float RecoveryCeilingOn(const UAbilitySystemComponent& AbilitySystem);
 

@@ -816,6 +816,71 @@ bool FCataclysmHeldButchersBillOutOfManaTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeldButchersBillFromHealthTest,
+	"Cataclysm.HeldButchersBill.PaidFromHealthEveryAxeIsAHealthCost",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * HELD BY A CHARACTER WHOSE SKILLS COST HEALTH INSTEAD OF MANA (Water to Blood's row), every axe takes its 3 from health, the
+ * press's and each later one's, and each is a health cost of its own. The Masochist tree edit, 2026-12-21.
+ */
+bool FCataclysmHeldButchersBillFromHealthTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkipHeldBankTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	FPlayer Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: the player is usable"), Player.IsUsable()))
+	{
+		return false;
+	}
+	FCreature Target(World, FVector(4.0f * Metre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	Carry(Player.System, {{UCataclysmProjectileSkill::RackHeldManaPerThrowStat, ManaPerThrow, ButchersBillRowTags},
+						  {UCataclysmSkillTemplate::ManaPoolBecomesHealthStat, 1.0f, TEXT("")}});
+	Player.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 10000.0f);
+	Player.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10000.0f);
+	Player.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthRegenAttribute(), 0.0f);
+	UCataclysmProjectileSkill* Bill = Grant<UCataclysmProjectileSkill>(
+		Player.System, Player.Character, ECataclysmAbilitySlot::Ultimate, ButchersBillCell, ButchersBillTags,
+		TEXT("Butcher's Bill"));
+	if (!TestNotNull(TEXT("set-up: Butcher's Bill is granted"), Bill))
+	{
+		return false;
+	}
+	Bill->ManaCostOverride = ButchersBillStatedMana;
+	Bill->CooldownOverride = 12.0f;
+
+	int32 HealthCosts = 0;
+	const FDelegateHandle Listening = Player.System->OnActionEvent.AddLambda([&HealthCosts](FName Raised)
+	{
+		HealthCosts += Raised == FName(TEXT("health_cost")) ? 1 : 0;
+	});
+	const float ManaBefore = Player.Mana();
+	const bool bPressed = TestTrue(TEXT("set-up: Butcher's Bill was pressed"), Press(Player.System, Bill));
+	if (bPressed)
+	{
+		Wait(World, 5.0f * Bill->SecondsBetweenThrows() + 0.5f);
+		LetGo(Bill);
+		const float HealthTaken =
+			10000.0f - Player.System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		TestTrue(FString::Printf(TEXT("set-up: held, it threw more than the press's one axe (%d)"), Bill->ThrowsMade),
+				 Bill->ThrowsMade > 3);
+		TestEqual(FString::Printf(TEXT("IT TOOK 3 HEALTH FOR EVERY AXE (%d thrown)"), Bill->ThrowsMade), HealthTaken,
+				  ManaPerThrow * static_cast<float>(Bill->ThrowsMade), 0.05f);
+		TestEqual(TEXT("AND NO MANA"), Player.Mana(), ManaBefore, 0.01f);
+		TestEqual(TEXT("AND EVERY AXE WAS HEARD AS A HEALTH COST"), HealthCosts, Bill->ThrowsMade);
+	}
+	Player.System->OnActionEvent.Remove(Listening);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeldButchersBillControlTest,
 	"Cataclysm.HeldButchersBill.WithoutTheLineTheRackTakesSeventyNineAtOnceAndStopsAtThirty",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

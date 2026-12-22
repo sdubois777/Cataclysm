@@ -1482,9 +1482,10 @@ def test_how_fervour_is_lost_and_what_fills_past_the_bar_are_wired() -> None:
                      r"Overflowing->NoteFervourOverflow\(Overflow, Window\);.*?if \(Added <= 0\.0f\)", fervour, re.S)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     # SINCE THE MERGE OF development (2026-11-25), the Masochist's gain reads the health AND the energy shield a blow
-    # took (#2873).
-    assert re.search(r"UCataclysmFervour::GainFromDamage\(\s*GetOwningAbilitySystemComponent\(\), "
-                     r"HealthLostToTheBlow \+ ShieldLostToTheBlow, AssetTags\);\s*\}", vitals)
+    # took (#2873), and since the owner's Masochist tree edit of 2026-12-21 what a barrier took too.
+    assert re.search(r"const float LostToTheBlow = HealthLostToTheBlow \+ ShieldLostToTheBlow \+ BarrierLostToTheBlow;"
+                     r".*?UCataclysmFervour::GainFromDamage\(GetOwningAbilitySystemComponent\(\), LostToTheBlow, "
+                     r"AssetTags\);\s*\}", vitals, re.S)
     assert "LoseFromDamage" not in vitals
     engine = code_without_comments(SOURCE)
     assert re.search(r'const float ChainSeconds =\s*Event == FName\(TEXT\("kill"\)\) '
@@ -1734,7 +1735,9 @@ def test_a_followers_death_is_told_to_its_commander_and_eternal_army_comes_first
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     start = vitals.index("void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero(")
     body = vitals[start:vitals.index("\n}\n", start)]
-    assert re.search(r"if \(AbovePercent > 0\.0f && TheirMaximum > 0\.0f && TheirHealth / TheirMaximum \* 100\.0f > "
+    # THE COMMANDER'S HEALTH AS IT COUNTS since the owner's Masochist tree edit of 2026-12-21, so what a commander owes
+    # under Deficit is missing here too.
+    assert re.search(r"if \(AbovePercent > 0\.0f && UCataclysmHealthDebt::HealthCountedPercent\(Theirs\) > "
                      r"AbovePercent\)\s*\{\s*const_cast<UAbilitySystemComponent\*>\(AbilitySystem\)->"
                      r"SetNumericAttributeBase\(GetHealthAttribute\(\), 1\.0f\);\s*return;", body)
     assert body.index("MinionCannotDieAboveHealthPercentStat") < body.index("UCataclysmFervour::GainOnMinionDeath(")

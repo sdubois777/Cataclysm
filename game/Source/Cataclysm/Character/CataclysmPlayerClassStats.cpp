@@ -43,8 +43,6 @@
 #include "AbilitySystem/CataclysmAilments.h"
 // For the two stat names behind a debuff spreading. Issues #1057 and #1058.
 #include "AbilitySystem/CataclysmContagion.h"
-// For the nova stat name. Issue #1050.
-#include "AbilitySystem/CataclysmNova.h"
 // For the flag saying a character's skills cost no health. Issue #1051.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 // For the two flags Rock Bottom grants, and the two Carnivore grants.
@@ -2504,6 +2502,31 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And Gathering Dark's: how far from the character a minion may stand for a Heavy skill to start from it, read by
 		// UCataclysmNecromancerArmy::MinionASkillStartsFrom.
 		TEXT("skill_starts_from_a_minion_within_metres"),
+		// THE OWNER'S MASOCHIST TREE EDIT OF 2026-12-21. Deficit's "Health you owe counts as missing for everything that
+		// asks how low your health is", a flag read by UCataclysmHealthDebt::HealthCounted.
+		TEXT("health_owed_counts_as_missing"),
+		// Doctrine Made Flesh's "for 2 seconds", read by UCataclysmContagion::CopyEveryDebuff. Above nought means held.
+		TEXT("debuffs_copied_seconds"),
+		// Communion of Pain, Doctrine of Pain and Wounds That Feed, all three read by UCataclysmNova::EachSecond.
+		TEXT("overflow_nova_damage_per_fervour"),
+		TEXT("aura_damage_per_shared_debuff"),
+		TEXT("leech_restored_harms_enemies_near"),
+		// Exsanguinate and Blood Tithe, both read by UCataclysmAbilitySystemComponent::NoteHealthCostPaid.
+		TEXT("health_cost_strike_damage_per_percent"),
+		TEXT("health_cost_takes_off_cooldowns_seconds"),
+		// Flesh Craver, read by UCataclysmLeech::ReturnDamageTaken, and Stigmatic, by UCataclysmDebuffs::SpendOneOnABigHit.
+		TEXT("melee_hits_return_damage_taken_percent"),
+		TEXT("debuff_spent_on_a_big_hit"),
+		// Glutton, the barrier's limit, read by UCataclysmAbilitySystemComponent::BarrierCapPercent; and Low Life, read
+		// while the conditions are filled (UCataclysmAbilitySystemComponent::CurrentConditions).
+		TEXT("healing_overflow_barrier_cap_percent"),
+		TEXT("fervour_held_counts_twice_up_to"),
+		// Flagellant, read by UCataclysmSkillEffects::DealAtOnceWhatWouldKill. Above nought means held.
+		TEXT("damage_over_time_dealt_at_once_when_it_would_kill"),
+		// Sanguine Ledger, read by UCataclysmGameplayAbility::FervourShortfallPaidFromHealth. Above nought means held.
+		TEXT("ultimate_fervour_shortfall_paid_from_health"),
+		// Reciprocity, read by UCataclysmRetaliation::StrikesAsYourOwnHitsFor. Above nought means held.
+		TEXT("retaliation_strikes_as_your_own_hits"),
 	};
 	return Stats;
 }
@@ -2656,8 +2679,8 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			 Resource::GetFervourLossSuppressedAttribute()},
 
 			// AND HOW MUCH FERVOUR ARRIVES EVERY SECOND FROM NOTHING HAPPENING.
-			// Issue #1008. Zero for every class, and the Masochist's Low Life
-			// keystone is its only source.
+			// Issue #1008. Zero for every class; the Masochist's Bloodletting
+			// is one source.
 			{TEXT("fervour_per_second"),
 			 Resource::GetFervourPerSecondAttribute()},
 
@@ -2669,7 +2692,7 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			// THE RATE IS A SEPARATE STAT FROM `fervour_per_second` ABOVE, so
 			// that tree's `Binding Sigils` node -- "+2% increased Fervour
 			// gained from your minions" -- cannot also increase the Masochist's
-			// Low Life keystone, which grants Fervour for being hurt. One
+			// Bloodletting, which grants Fervour for being hurt. One
 			// character can reach all 24 class trees, so holding both is
 			// ordinary.
 			//
@@ -2690,7 +2713,7 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			// THE RATE IS A SEPARATE STAT FROM BOTH ABOVE, for the reason the
 			// minion rate gives for being separate from the flat one. `Held
 			// Ground` reads "+2% increased Fervour gained from enemies near
-			// you", and a shared stat would hand that increase to Low Life and
+			// you", and a shared stat would hand that increase to Bloodletting and
 			// to the Ritualist's minions as well.
 			//
 			// THE RATE'S ATTRIBUTE STAYS AT ZERO even for a Ravager holding the
@@ -2837,14 +2860,6 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			 Combat::GetRetaliationRadiusMetresAttribute()},
 			{FString(UCataclysmRetaliation::LeechesStat),
 			 Combat::GetRetaliationLeechesAttribute()},
-
-			// AND WHAT SHARE OF ITS MISSING HEALTH ONE NOVA DEALS. Issue #1050.
-			// Zero for every class, and the Masochist's Unstable Aura is its only
-			// source. Its row carries a health condition, so the attribute stays at
-			// zero even for a character holding the node and `UCataclysmNova` asks
-			// for the stat rather than reading it.
-			{FString(UCataclysmNova::DamageStat),
-			 Combat::GetNovaDamageOfMissingHealthAttribute()},
 
 			// AND THE TWO STATS BEHIND A DEBUFF SPREADING FROM THE CHARACTER TO
 			// AN ENEMY. Issues #1057 and #1058. Zero for every class; Beacon of

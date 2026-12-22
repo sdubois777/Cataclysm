@@ -437,6 +437,30 @@ public:
 	static bool FervourCovers(const UAbilitySystemComponent* AbilitySystem, float Cost);
 
 	/**
+	 * `ultimate_fervour_shortfall_paid_from_health`: above nought, an Ultimate used with too little Fervour is paid for with
+	 * health instead. The Masochist's Sanguine Ledger, the owner's tree edit of 2026-12-21: "When you have too little
+	 * Fervour for your Ultimate, you can still use it, once every 20 seconds. Each Fervour you are short costs 1% of your
+	 * current health, a health cost like any other." No attribute, so it is in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* FervourShortfallPaidFromHealthStat;
+	static constexpr float FervourShortfallEverySeconds = 20.0f;
+	static constexpr float HealthPercentForEachFervourShort = 1.0f;
+
+	/**
+	 * How much of `Cost` Fervour this character is short of and may pay for with health now, in Fervour, or nothing: for a
+	 * skill made for the Ultimate slot, with the stat above held, and with its wait over. `CheckCost` lets a use through on
+	 * it, `ApplyCost` starts the wait, and the skill bar shows it.
+	 */
+	float FervourShortfallPaidFromHealth(const UAbilitySystemComponent* AbilitySystem, float Cost) const;
+
+	/** The Fervour the last cast of this skill was short of and pays for with health, or nothing. Recorded by `ApplyCost`. */
+	float FervourShortfallThisCast() const
+	{
+		return LastFervourShortfall;
+	}
+
+	/**
 	 * The share of current health a cast of this skill pays INSTEAD of its mana
 	 * cost right now, as a percentage, or nothing. Issues #1820 and #41.
 	 *
@@ -488,6 +512,18 @@ public:
 	float ManaAlsoTakenAsHealthThisCast() const
 	{
 		return LastManaAlsoTakenAsHealth;
+	}
+
+	/**
+	 * How much health the last cast of this skill owes for its mana cost, as an AMOUNT, or nothing: the whole of the cost
+	 * when the pool `PoolPaying` chose is health. `ApplyCost` records it and takes nothing;
+	 * `UCataclysmSkillTemplate::PayHealthCost` takes it, so it is a health cost like every other. The owner's Masochist tree
+	 * edit of 2026-12-21, change 11 and question 4. A start that is no use of the skill pays it through
+	 * `UCataclysmSkillTemplate::PayTheCostMovedOntoHealth`.
+	 */
+	float ManaCostMovedOntoHealthThisCast() const
+	{
+		return LastManaCostMovedOntoHealth;
 	}
 
 	/**
@@ -562,14 +598,20 @@ public:
 	 */
 	static FGameplayAttribute CostPool(const UAbilitySystemComponent* AbilitySystem);
 
-	/** Whether `Pool` covers `Cost`: strictly more for health, at least for mana. */
+	/**
+	 * Whether `Pool` covers `Cost`. Mana must hold at least it. HEALTH HAS TWO LIMITS, the owner's Masochist tree edit of
+	 * 2026-12-21, change 11 and question 4: "a skill cannot be used when this cost would take your last health at once, or
+	 * when it is higher than your maximum health". What is owed instead of taken at once does not count toward the first,
+	 * Rock Bottom lifts the first, and The Last Drop, under which health costs are nothing, lifts both.
+	 */
 	static bool PoolCovers(const UAbilitySystemComponent* AbilitySystem,
 						   const FGameplayAttribute& Pool, float Cost);
 
 	/**
 	 * Above zero, a skill's mana cost is paid from HEALTH, the same number out
 	 * of a different pool, and NOTHING ELSE CHANGES: the mana pool keeps its
-	 * maximum and what it holds. Issue #2228, ruled 2026-10-06. "While below
+	 * maximum and what it holds. (Since 2026-12-21 what is paid is a health cost
+	 * like every other: see `ManaCostMovedOntoHealthThisCast`.) Issue #2228, ruled 2026-10-06. "While below
 	 * 50% HP, all skills cost HP instead of mana and cost 50% less" is this stat
 	 * under `health_below` 50.
 	 *
@@ -599,8 +641,9 @@ public:
 	 * cooldown but does use it's mana cost". Read only while `bFreeRepeat` is set: `CheckCost` answers for real, so
 	 * a character with too little is refused, and `UCataclysmSkillTemplate::CommitAndBegin` pays the cost and
 	 * nothing else. Everything else a free start skips is still skipped: no cooldown is waited for or started, no
-	 * skill-used notice is sent and no next-use charge is spent. THE COST IS THE WHOLE OF WHAT A PRESS PAYS through
-	 * `ApplyCost`: mana or what the character pays in its place, and the Fervour an ultimate costs.
+	 * skill-used notice is sent and no next-use charge is spent. THE COST IS THE MANA AND THE FERVOUR A PRESS ASKS, or
+	 * what the character pays in place of either: `ApplyCost` takes from the pools, and what health pays is taken by
+	 * `UCataclysmSkillTemplate::PayTheCostMovedOntoHealth`.
 	 */
 	bool bFreeRepeatPaysCost = false;
 
@@ -632,7 +675,7 @@ public:
 	 * and the skill bar all ask this.
 	 *
 	 * AND THEN HEALTH, AT A PRICE, when `CostPaidFromHealthWhenShortStat` is held
-	 * and health can cover that price. Health must stay above what is taken, as for every cost paid
+	 * and health can cover that price, as `PoolCovers` judges every cost paid
 	 * from health.
 	 *
 	 * @param OutAmount  what the pool answered is to be charged: `Cost`, or for
@@ -769,4 +812,8 @@ private:
 
 	/** See `ManaAlsoTakenAsHealthThisCast`. Mutable for the reason the field above gives. 2026-10-23, G7c. */
 	mutable float LastManaAlsoTakenAsHealth = 0.0f;
+
+	/** See `ManaCostMovedOntoHealthThisCast` and `FervourShortfallThisCast`. Mutable for the same reason. 2026-12-21. */
+	mutable float LastManaCostMovedOntoHealth = 0.0f;
+	mutable float LastFervourShortfall = 0.0f;
 };

@@ -340,4 +340,70 @@ bool FCataclysmSkillCostPopupLineTest::RunTest(const FString&)
 	return true;
 }
 
+// --------------------------------------------------------------------------------------------------------------------
+// S4. An Ultimate short of Fervour whose holder may pay for the rest with health, Sanguine Ledger, is shown as usable and
+// says what it takes. The Masochist tree edit, 2026-12-21.
+// --------------------------------------------------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillCostFervourPaidFromHealthTest,
+	"Cataclysm.SkillCost.AnUltimateShortOfFervourIsShownAsUsableWhenHealthMayPayTheRest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillCostFervourPaidFromHealthTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillCostTest;
+
+	FCataclysmSkillBarSlot Written;
+	Written.bFilled = true;
+	Written.FervourCost = 50.0f;
+	Written.FervourPaidFromHealth = 30.0f;
+	Written.ManaCost = 14.0f;
+	TestEqual(TEXT("the words"), UCataclysmSkillBar::CostLineFor(Written),
+			  FString(TEXT("Costs 50 Fervour (30 of it as 30% of current health) and 14 mana. No cooldown.")));
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FScopedCostCaster Caster(World, FVector::ZeroVector);
+	UCataclysmSelfBuffSkill* Own = Caster.Grant(ECataclysmAbilitySlot::Ultimate, UltimateFervour);
+	if (!TestNotNull(TEXT("set-up: an Ultimate asking 50 Fervour"), Own))
+	{
+		return false;
+	}
+
+	/** What the bar shows for the Ultimate now, at 20 Fervour. */
+	const auto Shows = [this, &Caster](const TCHAR* When, float FromHealth)
+	{
+		Caster.SetFervour(20.0f);
+		TArray<FCataclysmSkillBarSlot> Bar = UCataclysmSkillBar::Read(Caster.Actor);
+		const FCataclysmSkillBarSlot* Box = Caster.BoxFor(Bar, ECataclysmAbilitySlot::Ultimate);
+		if (TestNotNull(TEXT("the bar has an Ultimate box"), Box))
+		{
+			TestEqual(FString::Printf(TEXT("%s: the Fervour health would pay for"), When), Box->FervourPaidFromHealth,
+					  FromHealth, 0.01f);
+			TestEqual(FString::Printf(TEXT("%s: shown as short of Fervour"), When), Box->bShortOfFervour, FromHealth <= 0.0f);
+			TestEqual(FString::Printf(TEXT("%s: shown as payable"), When), Box->bAffordable, FromHealth > 0.0f);
+		}
+	};
+	Shows(TEXT("control, without the row"), 0.0f);
+
+	FCataclysmStatModifier Held;
+	Held.Bucket = ECataclysmStatBucket::Flat;
+	Held.Value = 1.0f;
+	TMap<FName, FCataclysmStatInputs> Inputs;
+	Inputs.FindOrAdd(FName(UCataclysmGameplayAbility::FervourShortfallPaidFromHealthStat)).Modifiers.Add(Held);
+	Caster.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+	Shows(TEXT("with the row"), 30.0f);
+
+	TestTrue(TEXT("the press the bar shows as payable is a use"), Caster.Use(Own));
+	TestEqual(TEXT("which took 30% of current health"),
+			  Caster.AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()), 70000.0f, 1.0f);
+	Shows(TEXT("within 20 seconds of it"), 0.0f);
+	World->TimeSeconds += 21.0f;
+	Shows(TEXT("21 seconds after it"), 30.0f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

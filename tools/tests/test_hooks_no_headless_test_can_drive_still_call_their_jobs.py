@@ -121,6 +121,18 @@ HOOKS = {
                 "the nova a character at very low health releases, issue #1050",
             "UCataclysmContagion::AuraStep":
                 "the aura that puts a debuff on whatever stands near, #1057",
+            "UCataclysmContagion::CopyEveryDebuff":
+                "once a second, every debuff on a character put on each enemy "
+                "near it, Doctrine Made Flesh, the owner's Masochist tree edit "
+                "of 2026-12-21",
+            "UCataclysmNova::EachSecond":
+                "once a second, the novas of Communion of Pain, Doctrine of "
+                "Pain and Wounds That Feed, the owner's Masochist tree edit "
+                "of 2026-12-21",
+            "UCataclysmSkillTemplate::RecountFervourHeld":
+                "a running buff that counts the Fervour held counting it again, "
+                "because Low Life's second count moves with health, the owner's "
+                "Masochist tree edit of 2026-12-21",
             "UCataclysmDebuffs::HoldStep":
                 "the debuffs on a character being held still rather than "
                 "counting down, issue #1070",
@@ -188,6 +200,10 @@ HOOKS = {
                 "and an enemy is within its radius, and every enemy coming "
                 "into it caught, ruled 2026-10-19 (K4, K5). Deleting it leaves "
                 "the rows worn and no rift ever placed",
+            "UCataclysmSkillEffects::DealAtOnceWhatWouldKill":
+                "the rest of a damage over time dealt at once to an enemy it is "
+                "enough to kill, Flagellant, the owner's Masochist tree edit of "
+                "2026-12-21. Deleting it leaves the keystone doing nothing",
         },
         "questions": {
             "UCataclysmSkillEffects::IsDead",
@@ -364,10 +380,21 @@ HOOKS = {
     # because both calls were inside `PostGameplayEffectExecute` and getting
     # there meant building and applying a real gameplay effect spec. The hook
     # below now also runs it on any direct write, so the crossing tests do reach
-    # it. What those tests cannot see is one of these two jobs being deleted
-    # while the other still runs, which is what this checks.
+    # it. What those tests cannot see is one of the jobs being deleted while the
+    # others still run, which is what this entry and the next one check.
     "UCataclysmVitalAttributeSet::NotifyHealthChanged": {
         "file": ABILITY_SYSTEM / "CataclysmVitalAttributeSet.cpp",
+        "jobs": {
+            "UCataclysmHealthDebt::NoteHealthLevelMoved":
+                "every rule on a line of health being told that health moved",
+        },
+        "questions": set(),
+    },
+    # WHAT THE HOOK ABOVE CALLS, since 2026-12-21: what a character owes can
+    # carry it over a line of health as well (the Masochist's Deficit), so the
+    # rules on such a line are told by one function that both writes call.
+    "UCataclysmHealthDebt::NoteHealthLevelMoved": {
+        "file": ABILITY_SYSTEM / "CataclysmHealthDebt.cpp",
         "jobs": {
             "UCataclysmDamageConversion::NoteHealthChanged":
                 "the drop below half health that turns damage into Bleeding, "
@@ -375,6 +402,9 @@ HOOKS = {
             "UCataclysmLowHealthRelief::NoteHealthChanged":
                 "the drop to low health that clears a debt and grants "
                 "Fervour, issue #1069",
+            "NoteHealthForCrossing()":
+                "the worn rows on a fall below a share of maximum health, "
+                "issue #1833",
         },
         "questions": set(),
     },
@@ -720,7 +750,7 @@ DEATHS_THAT_MUST_BE_LOGGED = [
      "owed",
      "a character killed by owing more health than it had"),
     (ABILITY_SYSTEM / "CataclysmSkillTemplate.cpp", "void",
-     "UCataclysmSkillTemplate::PayHealthCost",
+     "UCataclysmSkillTemplate::TakeHealthCost",
      "cost %.1f health",
      "deferred",
      "what a skill charged in health, and how much of it was put off"),

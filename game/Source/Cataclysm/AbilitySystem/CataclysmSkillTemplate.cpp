@@ -111,14 +111,7 @@ namespace CataclysmSkillTemplateHealth
 		{
 			return -1.0f;
 		}
-		const float Maximum = System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
-		if (Maximum <= 0.0f)
-		{
-			return -1.0f;
-		}
-		return FMath::Clamp(
-			System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) / Maximum * 100.0f,
-			0.0f, 100.0f);
+		return UCataclysmHealthDebt::HealthCountedPercent(System);
 	}
 }
 
@@ -519,11 +512,16 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 
 	// A FREE START THAT PAYS, PAYS HERE: THE COST AND NOT THE COOLDOWN. Ruled 2026-10-06. The engine commits the two
 	// separately, and this is the cost half alone. See `bFreeRepeatPaysCost`.
-	if (bFreeRepeat && bFreeRepeatPaysCost && !CommitAbilityCost(Handle, ActorInfo, ActivationInfo))
+	if (bFreeRepeat && bFreeRepeatPaysCost)
 	{
-		EndAbility(Handle, ActorInfo, ActivationInfo,
-				   /*bReplicateEndAbility=*/true, /*bWasCancelled=*/true);
-		return false;
+		if (!CommitAbilityCost(Handle, ActorInfo, ActivationInfo))
+		{
+			EndAbility(Handle, ActorInfo, ActivationInfo,
+					   /*bReplicateEndAbility=*/true, /*bWasCancelled=*/true);
+			return false;
+		}
+		// AND WHAT OF THAT COST HEALTH PAYS, which a use pays below and a free start never reaches.
+		PayTheCostMovedOntoHealth(GetAbilitySystemComponentFromActorInfo());
 	}
 
 	// A USE, RECORDED FOR THE EXPERIENCE A SKILL IN EFFECT EARNS AT A KILL. Issue #3030. Past both commits, so a press
@@ -2151,14 +2149,30 @@ int32 UCataclysmSkillTemplate::NoteKill(AActor* Killer, const AActor* Victim)
 
 float UCataclysmSkillTemplate::FervourHeldBy(const AActor* Who)
 {
+	// NO POOL, NOTHING HELD: every creature and every minion. Issue #2885, N7.
+	const UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Who));
+	return AbilitySystem ? AbilitySystem->FervourCountedAsHeld() : 0.0f;
+}
+
+void UCataclysmSkillTemplate::RecountFervourHeld(const AActor* Who)
+{
 	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Who);
-	if (!AbilitySystem || !AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>())
+	if (!AbilitySystem)
 	{
-		// NO POOL, NOTHING HELD: every creature and every minion. Issue #2885, N7.
-		return 0.0f;
+		return;
 	}
-	return FMath::Max(0.0f, AbilitySystem->GetNumericAttribute(
-								UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()));
+
+	// THE SAME WALK `NoteKill` MAKES.
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		UCataclysmSelfBuffSkill* Buff =
+			Spec.IsActive() ? Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Buff && UCataclysmShapeParamRows::ListHolds(Buff->Params.ScalingSource, TEXT("Fervour")))
+		{
+			Buff->RecountItsUnits();
+		}
+	}
 }
 
 bool UCataclysmSkillTemplate::ARunningBuffHoldsFervour(const AActor* Who)
@@ -3622,21 +3636,13 @@ float UCataclysmSkillTemplate::UnitsFromOneSource(const FString& Source, int32 C
 			return 0.0f;
 		}
 
-		using Vitals = UCataclysmVitalAttributeSet;
-		const float Maximum =
-			AbilitySystem->GetNumericAttribute(Vitals::GetMaxHealthAttribute());
-		if (Maximum <= 0.0f)
-		{
-			return 0.0f;
-		}
-
-		const float Current =
-			AbilitySystem->GetNumericAttribute(Vitals::GetHealthAttribute());
+		const float Counted = UCataclysmHealthDebt::HealthCountedPercent(AbilitySystem);
 
 		// PERCENTAGE POINTS MISSING, because the row is written per point:
 		// "1% increased damage for every 1% of your maximum health you are
 		// currently missing". A character at half health is 50 units, not 0.5.
-		return FMath::Clamp((Maximum - Current) / Maximum * 100.0f, 0.0f, 100.0f);
+		// Below nought is a character with no maximum health, which misses none.
+		return Counted < 0.0f ? 0.0f : 100.0f - Counted;
 	}
 
 	if (Source.Equals(TEXT("Meter"), ESearchCase::IgnoreCase))
@@ -7211,20 +7217,21 @@ void UCataclysmSkillTemplate::PayHealthCost()
 	// and a suppression that makes skills cost no health. Ruled under the project
 	// owner's delegation: the row makes the cast cost health, and it does not say
 	// that cost is unlike any other.
+	//
+	// AND WHAT AN ULTIMATE USED WITH TOO LITTLE FERVOUR PAYS FOR EACH ONE MISSING, Sanguine Ledger's 1%, summed the same way.
 	const float FromCurrentPercent = OwnPercent
 		+ AddedHealthCostOfCurrentPercent(AbilitySystem, SkillTags)
-		+ ManaCostPaidAsHealthPercentThisCast();
+		+ ManaCostPaidAsHealthPercentThisCast()
+		+ FervourShortfallThisCast() * HealthPercentForEachFervourShort;
 
 	// FLOORED SO IT LEAVES AT LEAST ONE HEALTH BEHIND. The design states it,
 	// and it applies only to this half of the cost. See
 	// `LeastHealthAfterCurrentHealthCost` for why it is here at all when the
 	// arithmetic nearly guarantees it.
 	//
-	// NAMED FOR WHAT IT NOW HOLDS. It was `Own`, the skill's own cost, while
-	// the skill was the only thing charging a share of current health.
-	const float FromCurrent = FMath::Min(
-		Current * FromCurrentPercent / 100.0f,
-		FMath::Max(0.0f, Current - LeastHealthAfterCurrentHealthCost));
+	// AND A MANA COST THIS CHARACTER PAYS FROM HEALTH IS IN IT, since the owner's Masochist tree edit of 2026-12-21: see
+	// `CostFromCurrentHealth`.
+	const float FromCurrent = CostFromCurrentHealth(AbilitySystem, FromCurrentPercent);
 
 	// AND THE CHARACTER'S OWN ADDED COST, WHICH IS A PERCENT OF MAXIMUM HEALTH
 	// AND SO CAN KILL. Issue #970. The two are measured against different things
@@ -7246,6 +7253,7 @@ void UCataclysmSkillTemplate::PayHealthCost()
 	// Blood Magic ("It is not possible to commit suicide through Blood Magic"). IT IS TAKEN FROM WHAT THE TWO COSTS
 	// ABOVE LEAVE, and stops at the last point of health: so it never takes a player below 1, and never turns the
 	// added maximum-health cost, which may kill by design, into a death that cost alone would not have been.
+	// (A cast that owes this took its cost from the mana pool, so none of that cost was moved onto health.)
 	const float AbstinenceOwed = ManaAlsoTakenAsHealthThisCast();
 	const float FromAbstinence = FMath::Min(
 		AbstinenceOwed,
@@ -7263,7 +7271,7 @@ void UCataclysmSkillTemplate::PayHealthCost()
 	// multiplier is floored at -99, so "no health" cannot be written as one.
 	//
 	// THREE THINGS FOLLOW AND ALL THREE ARE CONSEQUENCES OF THE COST BEING
-	// ZERO RATHER THAN SEPARATE RULES. The branch below is guarded on the cost,
+	// ZERO RATHER THAN SEPARATE RULES. `TakeHealthCost` is guarded on the cost,
 	// so a suppressed cost generates no Fervour from spending, defers no health
 	// debt, and opens no "after you pay a health cost" window for Blood Rush.
 	// Nothing was paid, so none of those happened.
@@ -7281,7 +7289,7 @@ void UCataclysmSkillTemplate::PayHealthCost()
 	// total is divided by the maximum here rather than at the far end where the
 	// two halves can no longer be told apart.
 	//
-	// OUTSIDE THE BRANCH BELOW, DELIBERATELY, so a skill that cost nothing
+	// WHATEVER THE COST CAME TO, DELIBERATELY, so a skill that cost nothing
 	// records a real zero rather than keeping whatever the last cast recorded.
 	// The ability is instanced per actor, so this value outlives the cast that
 	// wrote it, and a stale one would hand a free skill the bonus a paid one
@@ -7293,7 +7301,86 @@ void UCataclysmSkillTemplate::PayHealthCost()
 	LastHealthCostPercentOfMaximum =
 		Maximum > 0.0f ? Cost / Maximum * 100.0f : -1.0f;
 
-	// AND PART OF IT MAY NOT BE TAKEN YET. Issue #991. The Masochist's
+	TakeHealthCost(AbilitySystem, Cost);
+
+	// AND A CAST UNDER THE EDICT OF ABSTINENCE BREAKS A DIVINE LAW, WHICH WAKES AN ANGELIC WARDEN. 2026-10-23, G7c,
+	// ruled: "Abstinence's payment" is a violation, and a violation wakes the nearest standing statue. A CAST THAT OWED
+	// THE PRICE, whether or not The Last Drop or the last point of health let any of it be taken: the punished action is
+	// spending mana under the Edict, and it was done. HERE AND NOT IN THE GAME MODE: the skill-used notice the game mode
+	// hears is sent before this payment and carries no amount, and this is the one place a use pays health. The game
+	// mode is found as `UCataclysmAbilitySystemComponent::DungeonBeingWalked` finds it; outside a dungeon there is none.
+	if (AbstinenceOwed > 0.0f)
+	{
+		if (ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld()))
+		{
+			const AActor* Payer = Avatar();
+			Mode->NoteDivineLawViolated(Payer ? Payer->GetActorLocation() : FVector::ZeroVector);
+		}
+	}
+
+	// AND CASTING AT ALL MAY GRANT FERVOUR, WHATEVER IT COST. Issue #1051.
+	// The Masochist's The Last Drop reads "While below 20% health your skills
+	// cost no health, and every skill you cast grants 10 Fervour."
+	//
+	// OUTSIDE `TakeHealthCost`'S BRANCH, AND IT HAS TO BE. That one is guarded on
+	// the cost being above zero, and this option's OTHER clause makes the cost
+	// zero, so a grant inside it would never fire for the one character that
+	// has the option. The node also says "every skill", which includes the
+	// ones that state no cost at all -- every skill in the game but Blood Pyre.
+	//
+	// A DIFFERENT RULE FROM THE FERVOUR A COST GENERATES, which is charged
+	// inside that branch by `GainFromHealthCost` and is a share of the health
+	// spent. This is a flat count for the act of casting. A character holding
+	// The Last Drop gets this one and not that one, because it spends nothing.
+	//
+	// ITS RETURN VALUE IS DROPPED. Zero is the answer for every character in
+	// the game without that capstone option, and it is returned for tests.
+	UCataclysmFervour::GainForCast(AbilitySystem);
+}
+
+float UCataclysmSkillTemplate::CostFromCurrentHealth(const UAbilitySystemComponent* AbilitySystem, float Percent) const
+{
+	const float Health = AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+
+	// FIRST AND WHOLE, A MANA COST THIS CHARACTER PAYS FROM HEALTH: Water to Blood and the enchantments that move a cost onto
+	// health, "a health cost like any other". The owner's Masochist tree edit of 2026-12-21, change 11 and question 4.
+	//
+	// CUT ONLY WHEN SOMETHING TOOK HEALTH AFTER `CheckCost` ALLOWED THE USE, so that it never takes the last of it. Final
+	// Curse does: it takes 5% of maximum health when the use is announced, which is before this.
+	const float Moved = FMath::Min(ManaCostMovedOntoHealthThisCast(),
+		UCataclysmHealthDebt::LargestCostTakenFrom(AbilitySystem, Health - LeastHealthAfterCurrentHealthCost));
+
+	// THEN THE SHARES OF CURRENT HEALTH, OF WHAT THAT LEAVES. The part of it that is owed is not gone yet, so it counts.
+	const float Owed = UCataclysmHealthDebt::AmountDeferred(Moved, UCataclysmHealthDebt::DeferredSharePercent(AbilitySystem));
+	const float Left = FMath::Max(0.0f, Health - (Moved - Owed));
+	return Moved + FMath::Min(Left * Percent / 100.0f, FMath::Max(0.0f, Left - LeastHealthAfterCurrentHealthCost));
+}
+
+void UCataclysmSkillTemplate::PayTheCostMovedOntoHealth(UAbilitySystemComponent* AbilitySystem)
+{
+	if (!AbilitySystem)
+	{
+		return;
+	}
+	const float Cost = HealthCostIsSuppressed(AbilitySystem)
+		? 0.0f
+		: CostFromCurrentHealth(AbilitySystem, FervourShortfallThisCast() * HealthPercentForEachFervourShort);
+
+	// AND THIS IS WHAT THE SKILL COST, for its blows that ask, as `PayHealthCost` records it for a use.
+	const float Maximum = AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+	LastHealthCostPercentOfMaximum = Maximum > 0.0f ? Cost / Maximum * 100.0f : -1.0f;
+	if (Cost > 0.0f)
+	{
+		TakeHealthCost(AbilitySystem, Cost);
+	}
+}
+
+void UCataclysmSkillTemplate::TakeHealthCost(UAbilitySystemComponent* AbilitySystem, float Cost)
+{
+	const float Current = AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	const float Maximum = AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+
+	// PART OF IT MAY NOT BE TAKEN YET. Issue #991. The Masochist's
 	// Deferred Payment node reads "10% per point of the health a skill costs
 	// is not taken when the skill is used. It is taken 3 seconds later."
 	//
@@ -7318,8 +7405,9 @@ void UCataclysmSkillTemplate::PayHealthCost()
 	//
 	// AGAINST THE SAME FLOOR THE SKILL'S OWN SHARE ALREADY OBEYS, which is what
 	// makes the option's first clause true of the WHOLE cost rather than of
-	// half of it. `FromCurrent` above is already floored; `Added` is not, and
-	// the design allows it to kill a character who does not hold this option.
+	// half of it. The share of current health is already floored; the added share
+	// of maximum health is not, and the design allows it to kill a character who
+	// does not hold this option.
 	//
 	// ZERO FOR EVERY CHARACTER WITHOUT THE OPTION, and zero for one holding it
 	// that can afford the charge, which is the ordinary case.
@@ -7445,41 +7533,8 @@ void UCataclysmSkillTemplate::PayHealthCost()
 			// same figure `GainFromHealthCost` above reads, so the Fervour a
 			// cost grants and the mana a cost restores cannot disagree about
 			// what the cost was.
-			Cataclysm->NoteHealthCostPaid(Cost);
+			// AND FOR WHICH SKILL, whose own cooldown Blood Tithe leaves alone.
+			Cataclysm->NoteHealthCostPaid(Cost, GetDesignedSlot());
 		}
 	}
-
-	// AND A CAST UNDER THE EDICT OF ABSTINENCE BREAKS A DIVINE LAW, WHICH WAKES AN ANGELIC WARDEN. 2026-10-23, G7c,
-	// ruled: "Abstinence's payment" is a violation, and a violation wakes the nearest standing statue. A CAST THAT OWED
-	// THE PRICE, whether or not The Last Drop or the last point of health let any of it be taken: the punished action is
-	// spending mana under the Edict, and it was done. HERE AND NOT IN THE GAME MODE: the skill-used notice the game mode
-	// hears is sent before this payment and carries no amount, and this is the one place a use pays health. The game
-	// mode is found as `UCataclysmAbilitySystemComponent::DungeonBeingWalked` finds it; outside a dungeon there is none.
-	if (AbstinenceOwed > 0.0f)
-	{
-		if (ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld()))
-		{
-			const AActor* Payer = Avatar();
-			Mode->NoteDivineLawViolated(Payer ? Payer->GetActorLocation() : FVector::ZeroVector);
-		}
-	}
-
-	// AND CASTING AT ALL MAY GRANT FERVOUR, WHATEVER IT COST. Issue #1051.
-	// The Masochist's The Last Drop reads "While below 20% health your skills
-	// cost no health, and every skill you cast grants 10 Fervour."
-	//
-	// OUTSIDE THE BRANCH ABOVE, AND IT HAS TO BE. That branch is guarded on
-	// the cost being above zero, and this option's OTHER clause makes the cost
-	// zero, so a grant inside it would never fire for the one character that
-	// has the option. The node also says "every skill", which includes the
-	// ones that state no cost at all -- every skill in the game but Blood Pyre.
-	//
-	// A DIFFERENT RULE FROM THE FERVOUR A COST GENERATES, which is charged
-	// inside that branch by `GainFromHealthCost` and is a share of the health
-	// spent. This is a flat count for the act of casting. A character holding
-	// The Last Drop gets this one and not that one, because it spends nothing.
-	//
-	// ITS RETURN VALUE IS DROPPED. Zero is the answer for every character in
-	// the game without that capstone option, and it is returned for tests.
-	UCataclysmFervour::GainForCast(AbilitySystem);
 }

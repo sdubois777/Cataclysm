@@ -681,13 +681,14 @@ public:
 	 * What this skill cost the last time it was used, as a percentage of the
 	 * character's maximum health. Issue #983.
 	 *
-	 * WRITTEN BY `PayHealthCost` AND READ WHEN A BLOW IS DEALT. The Masochist's
+	 * WRITTEN BY `PayHealthCost` (and by `PayTheCostMovedOntoHealth`, for the two
+	 * starts that pay and are no use) AND READ WHEN A BLOW IS DEALT. The Masochist's
 	 * Grand Tithe node asks about "a skill whose health cost is above 10% of
 	 * your maximum health", and nothing anywhere recorded what a skill had cost.
 	 *
-	 * WHAT WAS REALLY CHARGED, NOT WHAT THE SKILL ROW STATES. The total is the
-	 * skill's own share of CURRENT health plus the character's added share of
-	 * MAXIMUM health, so it depends on where the character's health stood at the
+	 * WHAT WAS REALLY CHARGED, NOT WHAT THE SKILL ROW STATES. The total is a mana
+	 * cost this character pays from health, plus the skill's own share of CURRENT
+	 * health, plus the character's added share of MAXIMUM health, so it depends on where the character's health stood at the
 	 * moment of the cast and on how many points are in Deeper Cuts. Neither is
 	 * knowable from the skill row alone.
 	 *
@@ -1709,13 +1710,21 @@ public:
 	static int32 NoteKill(AActor* Killer, const AActor* Victim = nullptr);
 
 	/**
-	 * The Fervour this character holds now: its class resource pool's current value, or nought for a character with no
+	 * The Fervour this character counts as holding now (`UCataclysmAbilitySystemComponent::FervourCountedAsHeld`): the
+	 * pool, and since 2026-12-21 what counts beside it, or nought for a character with no
 	 * pool. Issue #2885, the Death draft's N7, slice DS3: what `ScalingSource=Fervour` counts, for a Strike's blow
 	 * (`ScalingUnits`, the Greataxe's Grim Swath) and a self buff's bonus (`UCataclysmSelfBuffSkill::ScalingCount`, the
 	 * Sword's Cold Blood). What is held, not the pool's maximum: a reservation lowers what may be held, and a Fervour
 	 * cost paid before the blow has already left.
 	 */
 	static float FervourHeldBy(const AActor* Who);
+
+	/**
+	 * Have every running self buff that counts the Fervour held count it again. Run on the regeneration step, because
+	 * what counts as held can move with no change to the pool a buff would hear of: Low Life's second count comes and goes
+	 * with health, Chained Souls' share with what followers hold back. The owner's Masochist tree edit, 2026-12-21.
+	 */
+	static void RecountFervourHeld(const AActor* Who);
 
 	/**
 	 * Whether a self buff running on this character holds its Fervour from decaying: one stating `HoldsFervour=1`.
@@ -3248,6 +3257,14 @@ public:
 											   FName DrawnAsType = NAME_None, FName MergesAs = NAME_None,
 											   TSharedPtr<FCataclysmOneCastsSweeps> OneCast = nullptr);
 
+	/**
+	 * Take from health what the last commit moved onto it, the mana cost health pays for and an Ultimate's missing Fervour,
+	 * AND NOTHING ELSE A USE'S HEALTH COST HOLDS. For the two starts that pay a skill's cost and are no use of it, so that
+	 * never reach `PayHealthCost`: a free start that pays (`bFreeRepeatPaysCost`) and a skill trap's press. Public for the
+	 * press, which `UCataclysmAbilitySystemComponent` makes. The owner's Masochist tree edit of 2026-12-21, changes 11, 15.
+	 */
+	void PayTheCostMovedOntoHealth(UAbilitySystemComponent* AbilitySystem);
+
 protected:
 
 	/**
@@ -3284,7 +3301,8 @@ protected:
 	 * Take the health this cast costs, and generate Fervour from it.
 	 *
 	 * TWO COSTS, MEASURED AGAINST DIFFERENT THINGS, AND THAT IS DELIBERATE.
-	 * Issue #970.
+	 * Issue #970. AND BEFORE BOTH, a mana cost this character pays from health,
+	 * an amount (`ManaCostMovedOntoHealthThisCast`), since 2026-12-21.
 	 *
 	 *   the SKILL's own `HealthCostPercent` is a share of CURRENT health, which
 	 *   is what makes it self-limiting: each cast costs less than the last, so
@@ -3309,6 +3327,19 @@ protected:
 	 * nothing.
 	 */
 	void PayHealthCost();
+
+	/**
+	 * Take `Cost` from health, or owe the part this character owes, and tell every rule that asks about a health cost.
+	 * WHAT EVERY PAYER OF A HEALTH COST ENDS IN: `PayHealthCost` for a use, `PayTheCostMovedOntoHealth`, and each later
+	 * throw of a held rack (`UCataclysmProjectileSkill::PayForAHeldThrow`). One call is one payment.
+	 */
+	void TakeHealthCost(UAbilitySystemComponent* AbilitySystem, float Cost);
+
+	/**
+	 * What the last commit moved onto health of the mana cost (`ManaCostMovedOntoHealthThisCast`), and `Percent` of the
+	 * current health that leaves. NEITHER TAKES THE LAST HEALTH: see `LeastHealthAfterCurrentHealthCost`.
+	 */
+	float CostFromCurrentHealth(const UAbilitySystemComponent* AbilitySystem, float Percent) const;
 
 	/**
 	 * What this character adds to every skill's health cost, as a percentage of

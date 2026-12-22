@@ -217,6 +217,8 @@ float UCataclysmFervour::RaisePool(UAbilitySystemComponent* AbilitySystem, float
 	if (UCataclysmAbilitySystemComponent* Overflowing = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
 		const float Overflow = Change - FMath::Max(0.0f, Added);
+		// AND COMMUNION OF PAIN'S, which gives back a second's overflow as a nova (`UCataclysmNova::EachSecond`).
+		Overflowing->FervourOverflowedThisSecond += Overflow;
 		const float Window = Overflow > 0.0f
 			? Overflowing->StatForSkill(FName(OverflowAttackSpeedSecondsStat), FGameplayTagContainer(), 0.0f)
 			: 0.0f;
@@ -590,10 +592,10 @@ float UCataclysmFervour::GainPerSecondStep(
 		return 0.0f;
 	}
 
-	// ASKED FOR RATHER THAN READ OFF THE ATTRIBUTE. Issue #1008. Low Life's row
-	// carries a health condition, and a conditional bonus is never folded into
+	// ASKED FOR RATHER THAN READ OFF THE ATTRIBUTE. Issue #1008. Bloodletting's
+	// row carries a health condition, and a conditional bonus is never folded into
 	// a gameplay attribute -- it would be stale the moment health moved -- so
-	// the attribute is zero for a character holding the keystone and a plain
+	// the attribute is zero for a character holding the node and a plain
 	// read would answer zero for ever with nothing reporting it.
 	//
 	// NO TAGS, because nothing is happening: this is Fervour arriving from the
@@ -607,7 +609,7 @@ float UCataclysmFervour::GainPerSecondStep(
 	//
 	// A SECOND STAT RATHER THAN A SECOND VALUE OF THE ONE ABOVE, so the
 	// Ritualist's `Binding Sigils` node -- "+2% increased Fervour gained from
-	// your minions" -- cannot reach the Masochist's Low Life keystone, which
+	// your minions" -- cannot reach the Masochist's Bloodletting, which
 	// grants Fervour for being hurt. One character can reach all 24 class
 	// trees, so a character holding both nodes is ordinary.
 	//
@@ -632,7 +634,7 @@ float UCataclysmFervour::GainPerSecondStep(
 	// A THIRD STAT RATHER THAN A THIRD VALUE OF EITHER ABOVE, for the reason
 	// the minion rate gives for being separate from the flat one. The
 	// Ravager's `Held Ground` node reads "+2% increased Fervour gained from
-	// enemies near you", and a shared stat would hand that increase to Low Life
+	// enemies near you", and a shared stat would hand that increase to Bloodletting
 	// and to the Ritualist's minions as well. One character can reach all 24
 	// class trees, so holding all three nodes is ordinary rather than exotic.
 	//
@@ -658,9 +660,9 @@ float UCataclysmFervour::GainPerSecondStep(
 		+ FMath::Max(0.0f, PerEnemyNearPerSecond);
 	if (PerSecondAltogether <= 0.0f)
 	{
-		// EVERY CHARACTER IN THE GAME UNTIL A POINT IS SPENT IN LOW LIFE OR IN
+		// EVERY CHARACTER IN THE GAME UNTIL A POINT IS SPENT IN BLOODLETTING OR IN
 		// THE RITUALIST'S OR THE RAVAGER'S STARTING NODE; every character
-		// holding Low Life that is not hurt enough for the condition; every
+		// holding Bloodletting that is not hurt enough for the condition; every
 		// Ritualist commanding nothing at all; and every Ravager standing
 		// alone.
 		return 0.0f;
@@ -876,7 +878,7 @@ float UCataclysmFervour::GainForCast(UAbilitySystemComponent* AbilitySystem)
 	// Drop's row carries a health condition, so the attribute is zero even for
 	// a character holding the option and a plain read would answer zero for
 	// ever with nothing reporting it. The same move `GainPerSecondStep` above
-	// makes for Low Life.
+	// makes for Bloodletting.
 	//
 	// NO TAGS. The grant is for casting a skill at all rather than for casting
 	// a skill of a particular kind, so there is nothing for tags to scope.

@@ -353,7 +353,7 @@
       "data": {
         "kind": "basic",
         "name": "Broken Will",
-        "description": "+2% increased Spell Damage per point against enemies below half health. At 4 points: when an enemy dies, each debuff it carries has a 50% chance to pass to a random enemy within 6 metres.",
+        "description": "+2% increased Spell Damage per point against enemies below half health. At 4 points: when an enemy dies, each debuff it carries, except a stun, has a 50% chance to pass to a random enemy within 6 metres.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6

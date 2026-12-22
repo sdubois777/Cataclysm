@@ -259,7 +259,9 @@ void UCataclysmStrikeSkill::ActivateAbility(
 	{
 		UAbilitySystemComponent* Spender = GetAbilitySystemComponentFromActorInfo();
 		const float Rest = UCataclysmFervour::SpendAll(Spender);
-		FervourSpentThisUse = FervourCostFor(Spender) + Rest;
+		// WHAT THE COMMIT TOOK AND NOT WHAT THE COST ASKS: a holder of Sanguine Ledger may have been short of it, and pays
+		// what is missing with health, which is no Fervour spent.
+		FervourSpentThisUse = FervourPaidThisCommit + Rest;
 
 		// AND THE REST IS PART OF WHAT THIS USE SPENT IN ALL, beside the cost `CommitAndBegin` counted: Pyre sizes the wave
 		// by every Fervour it spent (the Death finish slice A, 2026-11-26).
@@ -6847,6 +6849,17 @@ bool UCataclysmProjectileSkill::PayForAHeldThrow()
 	{
 		return false;
 	}
+	// FROM HEALTH IT IS A HEALTH COST, as the press's own is, and nothing while The Last Drop makes those nothing. The owner's
+	// Masochist tree edit of 2026-12-21, change 11. ITS AXE CARRIES THE PRESS'S FIGURE of what the skill cost
+	// (`LastHealthCostPercentOfMaximum`), as every axe of the rack does, so that is not written here.
+	if (Pool == UCataclysmVitalAttributeSet::GetHealthAttribute())
+	{
+		if (!HealthCostIsSuppressed(Paying))
+		{
+			TakeHealthCost(Paying, Charged);
+		}
+		return true;
+	}
 	Paying->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Charged);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' paid %.1f for a held throw."), *SkillName, Charged);
 	return true;
@@ -7998,6 +8011,7 @@ void UCataclysmSelfBuffSkill::GrantIncrease()
 	// counting the wrong thing; see the note on ScalingSource in
 	// CataclysmSkillShape.h.
 	const int32 Units = ScalingCount();
+	UnitsGranted = Units;
 	if (Params.MoreDamagePer <= 0.0f || Units <= 0)
 	{
 		// No increase to grant. Burning Wrath with nothing alight nearby is the
@@ -8101,7 +8115,7 @@ int32 UCataclysmSelfBuffSkill::ScalingCountOf(const FString& Source) const
 
 	// AND `Fervour` IS WHAT IS HELD NOW, IN WHOLE POINTS. Issue #2885, the Death draft's N7, slice DS3: the Sword's Cold
 	// Blood, `MoreDamagePer=0.25; ScalingSource=Fervour`, so 100 held is 25% more. Read afresh each time the bonus is
-	// put back, which `FervourChanged` does whenever the pool crosses a whole point.
+	// put back, which `RecountItsUnits` does whenever the count has moved.
 	if (Source.Equals(TEXT("Fervour"), ESearchCase::IgnoreCase))
 	{
 		return FMath::FloorToInt(FervourHeldBy(Avatar()));
@@ -8147,10 +8161,15 @@ void UCataclysmSelfBuffSkill::StopWatchingTheFervourHeld()
 
 void UCataclysmSelfBuffSkill::FervourChanged(const FOnAttributeChangeData& Change)
 {
-	// ONLY WHILE THE BUFF RUNS, AND ONLY ACROSS A WHOLE POINT: the count is whole points, so a fraction gained or spent
-	// inside one leaves the bonus where it is. The pool has already moved when this is heard, so `ScalingCount` reads
-	// the new figure.
-	if (!IsActive() || FMath::FloorToInt(Change.OldValue) == FMath::FloorToInt(Change.NewValue))
+	// The pool has already moved when this is heard, so `ScalingCount` reads the new figure.
+	RecountItsUnits();
+}
+
+void UCataclysmSelfBuffSkill::RecountItsUnits()
+{
+	// ONLY WHILE THE BUFF RUNS, AND ONLY WHEN THE COUNT HAS MOVED: Fervour counts in whole points, so a fraction gained or
+	// spent inside one leaves the bonus where it is.
+	if (!IsActive() || ScalingCount() == UnitsGranted)
 	{
 		return;
 	}

@@ -14,6 +14,7 @@
 // For the split of a buried weapon, its three stats. Ruled 2026-12-10.
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmChorus.h"
+#include "AbilitySystem/CataclysmContagion.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmDelayedDamage.h"
 #include "AbilitySystem/CataclysmDeployableSelfBlast.h"
@@ -27,6 +28,7 @@
 #include "AbilitySystem/CataclysmBerserkerStates.h"
 #include "AbilitySystem/CataclysmFollowThrough.h"
 #include "AbilitySystem/CataclysmGroundPound.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "Character/CataclysmEnemyModifiers.h"
@@ -6036,6 +6038,35 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `healing_overflow_barrier_cap_percent`, scaled by the Fervour held as Glutton states it, 1% for every 5: a heal of
+	 * half at full health leaves a barrier of 10% at 50 Fervour and of 20% at 100.
+	 */
+	void ProbeScaledHealingOverflowBarrierCap(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const auto KeptAt = [World](float Held) -> float
+		{
+			FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
+			GiveAFervourPool(Healed);
+			Healed.AbilitySystem->SetNumericAttributeBase(
+				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), Held);
+			FlatPerFervourHeld(Healed, UCataclysmAbilitySystemComponent::HealingOverflowBarrierCapStat, 1.0f, 5.0f, 0.0f);
+			UCataclysmRegeneration::TopUp(*Healed.AbilitySystem, Vital::GetHealthAttribute(), Vital::GetMaxHealthAttribute(),
+										  TargetHealthPool * 0.5f);
+			return Healed.AbilitySystem->LeechAbsorbHeld();
+		};
+		Test.TestEqual(TEXT("healing_overflow_barrier_cap_percent by the Fervour held: 10% at 50"), KeptAt(50.0f),
+					   TargetHealthPool * 0.1f, 0.1f);
+		Test.TestEqual(TEXT("and 20% at 100, so it is asked with the Fervour held"), KeptAt(100.0f),
+					   TargetHealthPool * 0.2f, 0.1f);
+	}
+
+	/**
 	 * `retaliation_radius_metres`, scaled by the Fervour held, asked by
 	 * `UCataclysmRetaliation::RadiusMetresFor`. Reprisal Wave: "Your retaliation
 	 * damage strikes every enemy within 4 metres, not only the one that hit you,
@@ -6982,6 +7013,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("enemies_near_damaged_weapon_percent"), &ProbeScaledEnemiesNearDamaged},
 			// THE DEATH LINE'S FINISHING SLICE E (2026-11-26): Flurry of the Dead's extra strikes by the Fervour held.
 			{TEXT("hits_strike_again"), [](FAutomationTestBase& Test) { ProbeHitsStrikeAgain(Test, true); }},
+			// AND GLUTTON'S BARRIER, the owner's Masochist tree edit (2026-12-21).
+			{TEXT("healing_overflow_barrier_cap_percent"), &ProbeScaledHealingOverflowBarrierCap},
 		};
 		return Made;
 	}
@@ -9709,6 +9742,32 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `fervour_held_counts_twice_up_to`, read while `UCataclysmAbilitySystemComponent::CurrentConditions` fills the
+	 * Fervour counted as held. Low Life states it under `health_at_or_below` 35, so the line is judged on the health
+	 * filled before it: 40 held count as 40 at full health and as 80 below half.
+	 */
+	void ProbeConditionedFervourHeldCountsTwice(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 40.0f);
+		ConditionedBelowHalf(Fighter, UCataclysmAbilitySystemComponent::FervourCountsTwiceStat, ECataclysmStatBucket::Flat,
+							 100.0f, 0.0f);
+		Test.TestEqual(TEXT("fervour_held_counts_twice_up_to at full health: 40 held count as 40"),
+					   Fighter.AbilitySystem->FervourCountedAsHeld(), 40.0f, 0.01f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(TEXT("fervour_held_counts_twice_up_to is asked for, so below half health: 80"),
+					   Fighter.AbilitySystem->FervourCountedAsHeld(), 80.0f, 0.01f);
+	}
+
+	/**
 	 * `fervour_per_cast`, read by `UCataclysmFervour::GainForCast`. Shipped under
 	 * `health_below` 20 (`Masochist_capstone_200`). A Fervour pool of 100 from
 	 * empty, so a cast's 10 fits under it.
@@ -10514,39 +10573,6 @@ namespace CataclysmStatExemptionTest
 		Test.TestEqual(TEXT("movement_speed_reduction_suppressed is asked for, so below half health the 50% less is "
 							"dropped and the speed is doubled"),
 					   Hurt, Full * 2.0f, 0.01f);
-	}
-
-	/**
-	 * `nova_damage_of_missing_health`, read by `UCataclysmNova::Step`. Shipped
-	 * under `health_at_or_below` 10 (`Masochist_basic_ll_b2`) until the tree rework of
-	 * 2026-11-24 moved Unstable Aura to `nova_damage_of_weapon_damage`; no shipped row
-	 * states it now, and the nova still reads it.
-	 *
-	 * READ AT THREE FIFTHS AND NOT AT FULL HEALTH, because at full health
-	 * nothing is missing and the nova is worth nothing whatever the stat says.
-	 * At three fifths 4,000 is missing and the row does not hold, so a row whose
-	 * condition was ignored would give 800 there and the 0 is the condition's
-	 * doing; at two fifths
-	 * 6,000 is missing and 20% of it is 1,200. Nothing else stands in the world,
-	 * so the nova strikes nobody and `Step` returns what it was worth.
-	 */
-	void ProbeConditionedNovaDamageOfMissingHealth(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
-		ConditionedBelowHalf(Fighter, UCataclysmNova::DamageStat, ECataclysmStatBucket::Flat, 20.0f, 0.0f);
-		AtHealthShare(Fighter, 0.6f);
-		Test.TestEqual(TEXT("nova_damage_of_missing_health above half health: no nova"),
-					   UCataclysmNova::Step(Fighter.Actor), 0.0f, 0.001f);
-		AtHealthShare(Fighter, 0.4f);
-		Test.TestEqual(TEXT("nova_damage_of_missing_health is asked for, so below half health a nova of 20% of the "
-							"6,000 missing"),
-					   UCataclysmNova::Step(Fighter.Actor), 1200.0f, 0.01f);
 	}
 
 	// ------------------------------------------------------------------------
@@ -21017,7 +21043,6 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_decay_out_of_combat_per_second"), &ProbeConditionedFervourDecayOutOfCombatPerSecond},
 			{TEXT("health_cost_suppressed"),   &ProbeConditionedHealthCostSuppressed},
 			{TEXT("movement_speed_reduction_suppressed"), &ProbeConditionedMovementSpeedReductionSuppressed},
-			{TEXT("nova_damage_of_missing_health"), &ProbeConditionedNovaDamageOfMissingHealth},
 			{TEXT("fervour_lost_to_healing"),  &ProbeConditionedFervourLostToHealing},
 			{TEXT("armor_penetration"),        &ProbeConditionedArmorPenetration},
 			{TEXT("block_chance"),             &ProbeConditionedBlockChance},
@@ -21037,6 +21062,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("resistance_void"),       [](FAutomationTestBase& Test) { ProbeConditionedResistance(Test, 7); }},
 			// THE DEATH LINE'S FINISHING SLICE E (2026-11-26): Ever Moving's share of evasion, under `while_moving`.
 			{TEXT("evasion_against_area_percent"), &ProbeEvasionAgainstArea},
+			// AND LOW LIFE'S SECOND COUNT, the owner's Masochist tree edit (2026-12-21).
+			{TEXT("fervour_held_counts_twice_up_to"), &ProbeConditionedFervourHeldCountsTwice},
 		};
 		return Made;
 	}
@@ -23914,6 +23941,404 @@ namespace CataclysmStatExemptionTest
 					   0.0f, 0.001f);
 	}
 
+	/**
+	 * `health_owed_counts_as_missing`, read by `UCataclysmHealthDebt::HealthCounted`. Deficit: "Health you owe counts as
+	 * missing for everything that asks how low your health is." A fighter at full health owing a quarter of it.
+	 */
+	void ProbeHealthOwedCountsAsMissing(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Owing(World, /*AttackDamage=*/0.0f);
+		UCataclysmClassResourceAttributeSet* Pools = NewObject<UCataclysmClassResourceAttributeSet>(Owing.Actor);
+		Owing.AbilitySystem->AddAttributeSetSubobject(Pools);
+		Owing.AbilitySystem->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetHealthOwedAttribute(),
+													 TargetHealthPool * 0.25f);
+		Test.TestEqual(TEXT("without health_owed_counts_as_missing a debt leaves the level of health alone"),
+					   UCataclysmHealthDebt::HealthCountedPercent(Owing.AbilitySystem), 100.0f, 0.01f);
+		HoldOnlyFlat(Owing.AbilitySystem, UCataclysmHealthDebt::OwedCountsAsMissingStat, 1.0f);
+		Test.TestEqual(TEXT("and with it the quarter owed is missing"),
+					   UCataclysmHealthDebt::HealthCountedPercent(Owing.AbilitySystem), 75.0f, 0.01f);
+	}
+
+	/**
+	 * `debuffs_copied_seconds`, read by `UCataclysmContagion::CopyEveryDebuff`. Doctrine Made Flesh: "every debuff on you
+	 * ... is also put on each enemy within 6 metres, for 2 seconds". A weakened holder and a creature a metre from it.
+	 */
+	void ProbeDebuffsCopiedSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		ACataclysmEnemyCharacter* Creature = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+		UCataclysmAbilitySystemComponent* System =
+			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+		const FGameplayTag Weaken = UCataclysmSkillShapes::StatusTagFor(TEXT("Weaken"));
+		if (!Creature || !System
+			|| !Test.TestTrue(TEXT("set-up: the holder is weakened"),
+							  UCataclysmSkillEffects::ApplyTagForDuration(Creature, Holder, Weaken, 30.0f)))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("without debuffs_copied_seconds nothing is given to the creature near it"),
+					   UCataclysmContagion::CopyEveryDebuff(Holder), 0);
+		HoldOnlyFlat(System, UCataclysmContagion::CopiedSecondsStat, 2.0f);
+		Test.TestEqual(TEXT("and with it the one debuff is given to the one creature"),
+					   UCataclysmContagion::CopyEveryDebuff(Holder), 1);
+		Test.TestTrue(TEXT("which then carries it"), UCataclysmSkillEffects::HasTag(Creature, Weaken));
+	}
+
+	/** What one enemy a metre from a holder of 1,000 weapon damage loses to `UCataclysmNova::EachSecond`. */
+	float MasochistNovaTakes(FAutomationTestBase& Test, const TCHAR* Stat, float Value, bool bHeld,
+							 TFunctionRef<void(ACataclysmEnemyCharacter&, ACataclysmEnemyCharacter&,
+											   UCataclysmAbilitySystemComponent&)> SetUp)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return -1.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		ACataclysmEnemyCharacter* Creature = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+		UCataclysmAbilitySystemComponent* System =
+			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+		if (!Creature || !System)
+		{
+			return -1.0f;
+		}
+		Holder->SetAttackDamage(1000.0f);
+		Creature->SetHealth(100000.0f);
+		Creature->SetArmour(0.0f);
+		UAbilitySystemComponent* Its = Creature->GetAbilitySystemComponent();
+		Its->SetNumericAttributeBase(UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 0.0f);
+		if (bHeld)
+		{
+			HoldOnlyFlat(System, Stat, Value);
+		}
+		SetUp(*Holder, *Creature, *System);
+		const float Before = Its->GetNumericAttribute(Vital::GetHealthAttribute());
+		UCataclysmNova::EachSecond(Holder);
+		return Before - Its->GetNumericAttribute(Vital::GetHealthAttribute());
+	}
+
+	/** `overflow_nova_damage_per_fervour`. Communion of Pain: four Fervour above the maximum at 5% each. */
+	void ProbeOverflowNovaDamagePerFervour(FAutomationTestBase& Test)
+	{
+		const auto FourAbove = [](ACataclysmEnemyCharacter&, ACataclysmEnemyCharacter&,
+								  UCataclysmAbilitySystemComponent& System) { UCataclysmFervour::RaisePool(&System, 54.0f); };
+		const TCHAR* Stat = UCataclysmNova::OverflowDamagePerFervourStat;
+		Test.TestEqual(TEXT("without overflow_nova_damage_per_fervour the overflow is lost"),
+					   MasochistNovaTakes(Test, Stat, 5.0f, /*bHeld=*/false, FourAbove), 0.0f, 0.01f);
+		Test.TestEqual(TEXT("and with it four Fervour deal 20% of the 1,000 weapon damage"),
+					   MasochistNovaTakes(Test, Stat, 5.0f, /*bHeld=*/true, FourAbove), 200.0f, 0.1f);
+	}
+
+	/** `aura_damage_per_shared_debuff`. Doctrine of Pain: one Cripple on both at 15%. */
+	void ProbeAuraDamagePerSharedDebuff(FAutomationTestBase& Test)
+	{
+		const auto BothCrippled = [](ACataclysmEnemyCharacter& Holder, ACataclysmEnemyCharacter& Creature,
+									 UCataclysmAbilitySystemComponent&)
+		{
+			const FGameplayTag Cripple = UCataclysmDebuffs::CrippleTag();
+			UCataclysmSkillEffects::ApplyTagForDuration(&Creature, &Holder, Cripple, 30.0f);
+			UCataclysmSkillEffects::ApplyTagForDuration(&Holder, &Creature, Cripple, 30.0f);
+		};
+		const TCHAR* Stat = UCataclysmNova::DamagePerSharedDebuffStat;
+		Test.TestEqual(TEXT("without aura_damage_per_shared_debuff sharing a debuff deals nothing"),
+					   MasochistNovaTakes(Test, Stat, 15.0f, /*bHeld=*/false, BothCrippled), 0.0f, 0.01f);
+		Test.TestEqual(TEXT("and with it 15% of the 1,000 weapon damage"),
+					   MasochistNovaTakes(Test, Stat, 15.0f, /*bHeld=*/true, BothCrippled), 150.0f, 0.1f);
+	}
+
+	/** `leech_restored_harms_enemies_near`. Wounds That Feed: 120 health leeched in the second. */
+	void ProbeLeechRestoredHarmsEnemiesNear(FAutomationTestBase& Test)
+	{
+		const auto Leeched = [](ACataclysmEnemyCharacter&, ACataclysmEnemyCharacter&,
+								UCataclysmAbilitySystemComponent& System) { System.HealthLeechedThisSecond = 120.0f; };
+		const TCHAR* Stat = UCataclysmNova::LeechRestoredHarmsStat;
+		Test.TestEqual(TEXT("without leech_restored_harms_enemies_near leech harms nobody"),
+					   MasochistNovaTakes(Test, Stat, 1.0f, /*bHeld=*/false, Leeched), 0.0f, 0.01f);
+		Test.TestEqual(TEXT("and with it the enemy near takes as much as was restored"),
+					   MasochistNovaTakes(Test, Stat, 1.0f, /*bHeld=*/true, Leeched), 120.0f, 0.1f);
+	}
+
+	/** `health_cost_strike_damage_per_percent`. Exsanguinate: a cost of 2% of maximum health at 15% each. */
+	void ProbeHealthCostStrikeDamagePerPercent(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			ACataclysmEnemyCharacter* Creature = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!Creature || !System)
+			{
+				return;
+			}
+			Holder->SetAttackDamage(1000.0f);
+			Creature->SetHealth(100000.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmAbilitySystemComponent::HealthCostStrikeStat, 15.0f);
+			}
+			UAbilitySystemComponent* Its = Creature->GetAbilitySystemComponent();
+			const float Before = Its->GetNumericAttribute(Vital::GetHealthAttribute());
+			System->NoteHealthCostPaid(System->GetNumericAttribute(Vital::GetMaxHealthAttribute()) * 0.02f,
+									   ECataclysmAbilitySlot::Special);
+			const bool bStruck = Its->GetNumericAttribute(Vital::GetHealthAttribute()) < Before;
+			Test.TestEqual(bHeld ? TEXT("with health_cost_strike_damage_per_percent a health cost strikes the enemy near")
+								 : TEXT("without health_cost_strike_damage_per_percent a health cost strikes nobody"),
+						   bStruck, bHeld);
+		}
+	}
+
+	/** `health_cost_takes_off_cooldowns_seconds`. Blood Tithe: a cost of a tenth of maximum health takes a second off. */
+	void ProbeHealthCostTakesOffCooldownsSeconds(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!System)
+			{
+				return;
+			}
+			const FGameplayTag Heavy = UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy);
+			UCataclysmGameplayAbility::ApplyCooldownEffect(System, Heavy, 10.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmAbilitySystemComponent::HealthCostCooldownSecondsStat, 1.0f);
+			}
+			System->NoteHealthCostPaid(System->GetNumericAttribute(Vital::GetMaxHealthAttribute()) * 0.1f,
+									   ECataclysmAbilitySlot::Special);
+			float Left = 0.0f;
+			for (const float Seconds : System->GetActiveEffectsTimeRemaining(
+					 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Heavy))))
+			{
+				Left = FMath::Max(Left, Seconds);
+			}
+			Test.TestEqual(bHeld ? TEXT("with health_cost_takes_off_cooldowns_seconds another skill waits a second less")
+								 : TEXT("without health_cost_takes_off_cooldowns_seconds another skill waits as long"),
+						   Left, bHeld ? 9.0f : 10.0f, 0.01f);
+		}
+	}
+
+	/** `melee_hits_return_damage_taken_percent`. Flesh Craver: a quarter of the 400 health an enemy's hit took. */
+	void ProbeMeleeHitsReturnDamageTakenPercent(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!System)
+			{
+				return;
+			}
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmLeech::MeleeHitsReturnDamageTakenStat, 25.0f);
+			}
+			UCataclysmLeech::NoteHealthTakenByAnEnemysHit(*System, 400.0f);
+			Test.TestEqual(bHeld ? TEXT("with melee_hits_return_damage_taken_percent a melee hit is owed a quarter")
+								 : TEXT("without melee_hits_return_damage_taken_percent a melee hit is owed nothing"),
+						   UCataclysmLeech::ReturnDamageTaken(System, FGameplayTagContainer()), bHeld ? 100.0f : 0.0f, 0.01f);
+		}
+	}
+
+	/** `healing_overflow_barrier_cap_percent`. Glutton: a heal of half at full health leaves a barrier of the stat's share. */
+	void ProbeHealingOverflowBarrierCap(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		for (const bool bHeld : {false, true})
+		{
+			FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(Healed.AbilitySystem, UCataclysmAbilitySystemComponent::HealingOverflowBarrierCapStat, 10.0f);
+			}
+			UCataclysmRegeneration::TopUp(*Healed.AbilitySystem, Vital::GetHealthAttribute(), Vital::GetMaxHealthAttribute(),
+										  TargetHealthPool * 0.5f);
+			Test.TestEqual(bHeld ? TEXT("with healing_overflow_barrier_cap_percent of 10 a tenth is kept")
+								 : TEXT("without healing_overflow_barrier_cap_percent nothing is kept"),
+						   Healed.AbilitySystem->LeechAbsorbHeld(), bHeld ? TargetHealthPool * 0.1f : 0.0f, 0.1f);
+		}
+	}
+
+	/** `fervour_held_counts_twice_up_to`. Low Life: 40 held count as 80, and with 25 only the first 25 count twice. */
+	void ProbeFervourHeldCountsTwice(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Holder(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Holder);
+		Holder.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 40.0f);
+		for (const TPair<float, float>& Each : {TPair<float, float>(0.0f, 40.0f), TPair<float, float>(100.0f, 80.0f),
+												TPair<float, float>(25.0f, 65.0f)})
+		{
+			HoldOnlyFlat(Holder.AbilitySystem, UCataclysmAbilitySystemComponent::FervourCountsTwiceStat, Each.Key);
+			Test.TestEqual(FString::Printf(TEXT("with fervour_held_counts_twice_up_to at %.0f, 40 held count as"), Each.Key),
+						   Holder.AbilitySystem->FervourCountedAsHeld(), Each.Value, 0.01f);
+		}
+	}
+
+	/** `damage_over_time_dealt_at_once_when_it_would_kill`. Flagellant: 400 of a burn left on a creature at 200 health. */
+	void ProbeDamageOverTimeDealtAtOnce(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			ACataclysmEnemyCharacter* Creature = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!Creature || !System)
+			{
+				return;
+			}
+			Creature->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 200.0f);
+			const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+			UCataclysmSkillEffects::ApplyDamageOverTime(Creature, Holder, 1.0f, 30.0f, Burn, /*bScalesWithInstigator=*/false);
+			UCataclysmSkillEffects::ApplyDamageOverTime(Holder, Creature, 100.0f, 4.0f, Burn, /*bScalesWithInstigator=*/false);
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmSkillEffects::DamageOverTimeDealtAtOnceStat, 1.0f);
+			}
+			Test.TestEqual(bHeld ? TEXT("with damage_over_time_dealt_at_once_when_it_would_kill the burn is dealt at once")
+								 : TEXT("without damage_over_time_dealt_at_once_when_it_would_kill the burn goes on ticking"),
+						   UCataclysmSkillEffects::DealAtOnceWhatWouldKill(Creature), bHeld ? 1 : 0);
+		}
+	}
+
+	/** `ultimate_fervour_shortfall_paid_from_health`. Sanguine Ledger: an Ultimate asks 50 Fervour of a holder of 20. */
+	void ProbeFervourShortfallPaidFromHealth(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		Holder.Set(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+		Holder.Set(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 20.0f);
+		const UCataclysmProjectileSkill* Ultimate = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=3; Speed=0"), TEXT("Slot.Ultimate"));
+		const UCataclysmProjectileSkill* Heavy = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Heavy, TEXT("Radius=3; Speed=0"), TEXT("Slot.Heavy"));
+		if (!Test.TestTrue(TEXT("set-up: an Ultimate and a Heavy skill"), Ultimate && Heavy))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("without ultimate_fervour_shortfall_paid_from_health no missing Fervour may be paid with health"),
+					   Ultimate->FervourShortfallPaidFromHealth(Holder.AbilitySystem, 50.0f), 0.0f, 0.01f);
+		HoldOnlyFlat(Holder.AbilitySystem, UCataclysmGameplayAbility::FervourShortfallPaidFromHealthStat, 1.0f);
+		Test.TestEqual(TEXT("with ultimate_fervour_shortfall_paid_from_health the 30 missing may be"),
+					   Ultimate->FervourShortfallPaidFromHealth(Holder.AbilitySystem, 50.0f), 30.0f, 0.01f);
+		Test.TestEqual(TEXT("and what a Heavy skill is short of may not"),
+					   Heavy->FervourShortfallPaidFromHealth(Holder.AbilitySystem, 50.0f), 0.0f, 0.01f);
+	}
+
+	/** `retaliation_strikes_as_your_own_hits`. Reciprocity: a retaliator whose hits always bleed pays once for a blow. */
+	void ProbeRetaliationStrikesAsYourOwnHits(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		for (const bool bHeld : {false, true})
+		{
+			FScopedFighter Attacker(World, /*AttackDamage=*/0.0f);
+			FScopedFighter Paying(World, /*AttackDamage=*/0.0f);
+			Paying.AbilitySystem->SetNumericAttributeBase(Combat::GetRetaliationAttribute(), 20.0f);
+			Paying.AbilitySystem->SetNumericAttributeBase(Combat::GetBleedChanceAttribute(), 100.0f);
+			if (bHeld)
+			{
+				GrantFlats(Paying.Actor, {{FName(UCataclysmRetaliation::StrikesAsYourOwnHitsStat), 1.0f}});
+			}
+			UCataclysmRetaliation::Pay(Paying.AbilitySystem, Paying.Actor, Attacker.Actor, /*DamageTaken=*/500.0f);
+			Test.TestEqual(bHeld ? TEXT("with retaliation_strikes_as_your_own_hits the payment bleeds")
+								 : TEXT("without retaliation_strikes_as_your_own_hits the payment bleeds nobody"),
+						   Attacker.AbilitySystem->HasMatchingGameplayTag(UCataclysmDebuffs::BleedTag()), bHeld);
+		}
+	}
+
+	/** `debuff_spent_on_a_big_hit`. Stigmatic: a hit of a fifth of maximum health costs the one debuff carried. */
+	void ProbeDebuffSpentOnABigHit(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!System)
+			{
+				return;
+			}
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmDebuffs::SpentOnABigHitStat, 1.0f);
+			}
+			UCataclysmSkillEffects::ApplyTagForDuration(Holder, Holder, UCataclysmDebuffs::CrippleTag(), 30.0f);
+			Test.TestEqual(bHeld ? TEXT("with debuff_spent_on_a_big_hit the debuff is given for the hit")
+								 : TEXT("without debuff_spent_on_a_big_hit it is kept"),
+						   UCataclysmDebuffs::SpendOneOnABigHit(System, 200.0f, 1000.0f), bHeld);
+			Test.TestEqual(TEXT("and carried after it accordingly"),
+						   System->HasMatchingGameplayTag(UCataclysmDebuffs::CrippleTag()), !bHeld);
+		}
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
 		static const TMap<FString, FProbe> Made = []
@@ -24655,6 +25080,21 @@ namespace CataclysmStatExemptionTest
 			// THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5.
 			{TEXT("non_critical_hits_inflict_no_ailments"), &ProbeNonCriticalHitsInflictNoAilments},
 			{TEXT("hit_chance_rolls_twice_worse_kept"), &ProbeHitChanceRollsTwiceWorseKept},
+			// THE OWNER'S MASOCHIST TREE EDIT (2026-12-21).
+			{TEXT("health_owed_counts_as_missing"), &ProbeHealthOwedCountsAsMissing},
+			{TEXT("debuffs_copied_seconds"), &ProbeDebuffsCopiedSeconds},
+			{TEXT("overflow_nova_damage_per_fervour"), &ProbeOverflowNovaDamagePerFervour},
+			{TEXT("aura_damage_per_shared_debuff"), &ProbeAuraDamagePerSharedDebuff},
+			{TEXT("leech_restored_harms_enemies_near"), &ProbeLeechRestoredHarmsEnemiesNear},
+			{TEXT("health_cost_strike_damage_per_percent"), &ProbeHealthCostStrikeDamagePerPercent},
+			{TEXT("health_cost_takes_off_cooldowns_seconds"), &ProbeHealthCostTakesOffCooldownsSeconds},
+			{TEXT("melee_hits_return_damage_taken_percent"), &ProbeMeleeHitsReturnDamageTakenPercent},
+			{TEXT("debuff_spent_on_a_big_hit"), &ProbeDebuffSpentOnABigHit},
+			{TEXT("healing_overflow_barrier_cap_percent"), &ProbeHealingOverflowBarrierCap},
+			{TEXT("fervour_held_counts_twice_up_to"), &ProbeFervourHeldCountsTwice},
+			{TEXT("damage_over_time_dealt_at_once_when_it_would_kill"), &ProbeDamageOverTimeDealtAtOnce},
+			{TEXT("ultimate_fervour_shortfall_paid_from_health"), &ProbeFervourShortfallPaidFromHealth},
+			{TEXT("retaliation_strikes_as_your_own_hits"), &ProbeRetaliationStrikesAsYourOwnHits},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())
@@ -24888,6 +25328,8 @@ bool FCataclysmEveryConditionedProbeTest::RunTest(const FString&)
 	// FIFTY-FIVE SINCE THE OWNER'S RAVAGER TREE EDIT, THE SAME DAY: Unbreaking's limit on one hit. FIFTY-EIGHT SINCE THE
 	// SINGULARITY'S TREE, THE SAME DAY: Fervour for an enemy moved, the decay after a move, and the decay out of combat,
 	// which Reaper's Due stops near a Boss.
+	// STILL FIFTY-EIGHT WITH THE OWNER'S MASOCHIST TREE EDIT, THE SAME DAY: `nova_damage_of_missing_health` left the code,
+	// no row stated it, and Low Life's second count of the Fervour held came.
 	if (!TestEqual(TEXT("the fifty-eight probes are all here"), ConditionedProbes().Num(), 58))
 	{
 		return false;

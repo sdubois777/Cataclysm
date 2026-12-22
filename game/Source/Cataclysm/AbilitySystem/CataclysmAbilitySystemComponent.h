@@ -1832,6 +1832,9 @@ public:
 	 */
 	bool TriggerCoolingDown(FName TriggerKey) const;
 
+	/** Let nothing kept under this key act for this many seconds, as `TriggerCoolingDown` answers. */
+	void StartWait(FName TriggerKey, float Seconds);
+
 	/**
 	 * The action that lowers health to a share of its maximum and never raises
 	 * it. Issue #1833 group D part 2, ruled 2026-09-30.
@@ -3192,9 +3195,13 @@ public:
 	 */
 	static const TCHAR* OverhealAbsorbCapStat;
 
+	/** `OverhealAbsorbCapStat` as this character holds it now, or nought without a row. */
+	float OverhealAbsorbCapPercent() const;
+
 	/**
 	 * A heal of this character's HEALTH offered `Overheal` points more than fitted. Adds them to the temporary
 	 * absorb through `AddTemporaryAbsorbUpTo`, to no more than `OverhealAbsorbCapStat` per cent of maximum health.
+	 * What that leaves over fills the barrier while `HealingOverflowBarrierCapStat` is held (Glutton, 2026-12-21).
 	 *
 	 * CALLED FROM ONE PLACE: `UCataclysmRegeneration::TopUp`, for the health pool only, with what was offered after
 	 * everything that changes a heal's size, less what fitted under the heal's ceiling. So every heal that goes
@@ -3204,9 +3211,12 @@ public:
 	 * ONE AMOUNT WITH THE CLOCK'S GRANT, ruled the same day. Each source raises the absorb to its own cap and never
 	 * lowers it, so a character already holding this cap or more, from either source, gains nothing here.
 	 *
-	 * NO DURATION, ruled the same day. What is added lasts until damage removes it or a respawn clears it.
+	 * NO DURATION, ruled the same day. What is added lasts until damage removes it or a respawn clears it. What goes
+	 * into the barrier is kept as `DecayLeechAbsorb` says.
+	 *
+	 * @return how much of `Overheal` was added, so that a leech payment is not counted a second time
 	 */
-	void NoteOverheal(float Overheal);
+	float NoteOverheal(float Overheal);
 
 	/** Take `Taken` from the temporary absorb, to no less than nothing. Called where a resolved blow is written. */
 	void SpendTemporaryAbsorb(float Taken);
@@ -3232,6 +3242,18 @@ public:
 	static const TCHAR* LeechOverhealAbsorbDecayStat;
 
 	/**
+	 * Glutton, the Masochist's Third Vow (the owner's Masochist tree edit of 2026-12-21): "Healing you have no room for,
+	 * except health regeneration, fills a barrier of up to 1% of your maximum health for every 5 Fervour you hold; the
+	 * limit falls with your Fervour. It takes damage before your health and is lost 4 seconds after such healing stops."
+	 * THE LIMIT, in per cent of maximum health: a flat 1 scaled by the Fervour held. Above nought means it is held and
+	 * some Fervour with it. No gameplay attribute and no base, asked with no tags.
+	 */
+	static const TCHAR* HealingOverflowBarrierCapStat;
+
+	/** How long healing without room keeps the barrier: Glutton's "4 seconds after such healing stops". */
+	static constexpr float HealingBarrierKeptSeconds = 4.0f;
+
+	/**
 	 * The LARGEST of one stat's rows, each judged alone with this character's state, rather than their sum; nought with
 	 * none. The War trees' engine slice E3 (2026-11-27), for the two overleech stats: R14 says two rows allow the larger
 	 * and never the sum. (It was ruled for Open Wounds beside Eternal Hunger, whose rows went on 2026-12-21.)
@@ -3246,7 +3268,8 @@ public:
 
 	/**
 	 * A leech payment healed this character's health and offered `Overheal` points more than fitted under the heal's
-	 * ceiling (nought when it all fitted). Notes the payment's time, which `IsLeechingLife` reads, and, for a character
+	 * ceiling and `NoteOverheal` added (nought when none is left). Notes the payment's time, which `IsLeechingLife`
+	 * reads, and, for a character
 	 * holding `LeechOverhealAbsorbCapStat` (Open Wounds), adds the overheal to the barrier, to no more than
 	 * `BarrierCapPercent` of maximum health. Called from `UCataclysmRegeneration::TopUp` for a heal of health carrying the
 	 * leech tag, and from nowhere else outside a test.
@@ -3257,10 +3280,12 @@ public:
 	 * What time does to the barrier, for `Seconds`. Called at each regeneration step. ONLY THE BARRIER: a shield another
 	 * source granted is not drained (ruled 2026-11-25).
 	 *
-	 * ONE BARRIER WITH TWO SOURCES, the owner's answer of 2026-12-21 (Berserker tree edit): Thick Skin's critical strikes
-	 * and Open Wounds' overleech fill one store, and it is kept while either source keeps it.
-	 * - What stands above `BarrierCapPercent` is lost first, at once: a source was taken off.
-	 * - Within the Thick Skin row's seconds of its last critical strike, nothing is lost.
+	 * ONE BARRIER WITH THREE SOURCES: Thick Skin's critical strikes and Open Wounds' overleech (the owner's answer of
+	 * 2026-12-21, Berserker tree edit), and Glutton's healing without room (the Masochist tree edit of the same day). They
+	 * fill one store, and it is kept while any source keeps it.
+	 * - What stands above its limit is lost first, at once: a source was taken off, or Glutton's Fervour fell.
+	 * - Within the Thick Skin row's seconds of its last critical strike, nothing is lost. Nor within
+	 *   `HealingBarrierKeptSeconds` of the last healing without room, for Glutton.
 	 * - After that, with no row letting leech fill it, all of it is lost at once: "The barrier is lost 4 seconds after
 	 *   your last critical strike."
 	 * - After that, with Open Wounds, it loses `LeechOverhealAbsorbDecayStat` per cent of maximum health a second while
@@ -3280,14 +3305,19 @@ public:
 	void AddCriticalStrikeBarrier(const FCataclysmPoolAction& Row);
 
 	/**
-	 * The most the barrier may hold, in per cent of maximum health: THE LARGER of the two sources' caps, never their sum
+	 * The most the barrier may hold, in per cent of maximum health: THE LARGEST of its sources' caps, never their sum
 	 * (the owner's answer of 2026-12-21). Open Wounds' is the largest `LeechOverhealAbsorbCapStat` row; Thick Skin's is
-	 * its row's Event Value. Whichever source is adding, it may fill the barrier to this.
+	 * its row's Event Value; Glutton's is `HealingOverflowBarrierCapStat`. AND THE OVERHEAL ENCHANTMENT'S
+	 * (`OverhealAbsorbCapStat`), whose shield takes up room in it (`BarrierRoom`), so holding both gives the larger limit.
+	 * Whichever source is adding, it may fill the barrier to this.
 	 */
 	float BarrierCapPercent() const;
 
 	/** How long a critical strike keeps the barrier, in seconds: the held Thick Skin row's, or nought without one. */
 	float CriticalStrikeBarrierSeconds() const;
+
+	/** How long healing without room keeps the barrier, in seconds: Glutton's, or nought while its limit is nought. */
+	float HealingBarrierSeconds() const;
 
 	/**
 	 * Whether this character is LEECHING LIFE: a leech payment of life arrived in the last second, whether or not it
@@ -3899,7 +3929,7 @@ public:
 	 * had happened. `CurrentConditions` turns this timestamp into the seconds
 	 * since, and the pipeline compares that against the node's window.
 	 *
-	 * CALLED FROM `UCataclysmSkillTemplate::PayHealthCost` AND NOWHERE ELSE,
+	 * CALLED FROM `UCataclysmSkillTemplate::TakeHealthCost` AND NOWHERE ELSE,
 	 * because that is the one place a health cost is taken. If a second place
 	 * ever charges health it has to call this too, and a bonus that silently
 	 * never opened its window is what would otherwise happen.
@@ -3912,8 +3942,29 @@ public:
 	 * @param HealthSpent how much the cost took, which a row restoring "that
 	 *                    amount" as something else reads. Zero is allowed and
 	 *                    means such a row moves nothing.
+	 * @param PaidFor     the slot the paying skill was designed for, whose
+	 *                    cooldown Blood Tithe leaves alone.
 	 */
-	void NoteHealthCostPaid(float HealthSpent = 0.0f);
+	void NoteHealthCostPaid(float HealthSpent = 0.0f, ECataclysmAbilitySlot PaidFor = ECataclysmAbilitySlot::None);
+
+	/**
+	 * The stat naming what share of weapon damage each 1% of maximum health a skill cost deals, as a percentage:
+	 * Exsanguinate's 15. "When a skill costs health, paid or owed, it also strikes the three enemies nearest to you within
+	 * 8 metres, each for 15% of your weapon damage for every 1% of your maximum health it cost, up to 100%. These are hits,
+	 * but not melee hits." The owner's Masochist tree edit of 2026-12-21, as is the one below.
+	 */
+	static const TCHAR* HealthCostStrikeStat;
+	static constexpr float HealthCostStrikeMostPercent = 100.0f;
+	static constexpr float HealthCostStrikeReachCm = 800.0f;
+	static constexpr int32 HealthCostStrikeEnemies = 3;
+
+	/**
+	 * The stat naming how many seconds come off the cooldown of every other skill each time skills have cost
+	 * `HealthCostPerCooldownCutPercent` of maximum health: Blood Tithe's 1. "Each time your skills have cost 10% of your
+	 * maximum health in total, paid or owed, 1 second is taken off the cooldown of every skill except the one you just used."
+	 */
+	static const TCHAR* HealthCostCooldownSecondsStat;
+	static constexpr float HealthCostPerCooldownCutPercent = 10.0f;
 
 	/**
 	 * How long ago that was, in seconds, or -1 if it has never happened.
@@ -4144,6 +4195,26 @@ public:
 
 	/** Forget when the debt falls due, for a debt that has been settled. */
 	void ClearHealthDebtDue();
+
+	/**
+	 * What is owed exceeds this character's health now, or does not. Answers for how many seconds it has without a break,
+	 * and nought while it does not. Rolling Debt delays The Reckoning's bleeding by it; called at each regeneration step
+	 * by `UCataclysmHealthDebt::DrainWhileDebtExceedsHealth`. The owner's Masochist tree edit, 2026-12-21.
+	 */
+	float NoteHealthDebtExceedsHealth(bool bExceeds);
+
+	/**
+	 * Whether health owed counts as missing for this character. `UCataclysmHealthDebt::HealthCounted` is what asks, and
+	 * every rule about how low health is asks that. Deficit, 2026-12-21.
+	 */
+	bool HealthOwedCountsAsMissing() const { return bHealthOwedCountsAsMissing; }
+
+	/**
+	 * How much of the debt the health write now running pays, 0 outside `UCataclysmHealthDebt::DrainIfDue`. The health
+	 * and the debt fall in two writes, and what counts as missing is the same before and after both.
+	 */
+	void NoteHealthDebtBeingPaid(float Amount) { HealthDebtPaidByThisWrite = FMath::Max(0.0f, Amount); }
+	float HealthDebtBeingPaid() const { return HealthDebtPaidByThisWrite; }
 
 	/**
 	 * Push the debt's due time later by `Seconds`, but never further than
@@ -5449,7 +5520,8 @@ public:
 	 * Whether the hit being announced is a blow THE WEARER dealt, for the two drawbacks that change the chance rolls
 	 * made for a hit (`CataclysmChanceRolls`): 1 a critical strike of the wearer's, 0 a non-critical blow of the
 	 * wearer's, -1 no such hit in hand. The wearer's means not a minion's and not a blow returned for a blow taken, as
-	 * the coordinating session ruled on 2026-12-18 (R3). Set by `ACataclysmPlayerCharacter::OnSomethingWasHit` around
+	 * the coordinating session ruled on 2026-12-18 (R3), but for the retaliation of a holder of Reciprocity
+	 * (`FCataclysmHitNotice::bReturnedAsAHit`). Set by `ACataclysmPlayerCharacter::OnSomethingWasHit` around
 	 * every event it raises for the hit, `striking_a_boss` included; returns what it held before, for the caller to put
 	 * back. The new-code drawbacks' slice 5.
 	 *
@@ -5836,6 +5908,21 @@ public:
 	float ReservedFervourCountedAsHeld(float Reserved) const;
 
 	/**
+	 * Low Life (the owner's Masochist tree edit of 2026-12-21): "While you are at or below 35% health, the first 100
+	 * Fervour you hold count twice for everything that counts the Fervour you hold. What you can spend, and when your
+	 * Fervour is full, do not change." The stat is the 100. Read while the conditions are filled, on the readings filled
+	 * before it, so its own condition may ask health and not the Fervour counted as held. No attribute and no base.
+	 */
+	static const TCHAR* FervourCountsTwiceStat;
+
+	/**
+	 * The Fervour this character counts as holding: the pool, and what counts beside it (Low Life, Chained Souls, Full
+	 * Lantern). Nought with no pool. EVERY RULE THAT COUNTS THE FERVOUR HELD asks this or the conditions' own reading of
+	 * it; what is spent, and whether the bar is full, reads the pool.
+	 */
+	float FervourCountedAsHeld() const;
+
+	/**
 	 * The stat holding what Full Lantern adds to each of the eight attributes while the Fervour bar is full: "+10 to all
 	 * attributes when at maximum Fervour" (the First Vow's first option, the Soul Collector tree's slice 5, 2026-12-20).
 	 * Flat, 10 from its one row. Read where the stat line is built (`UCataclysmPlayerClassStats::ApplyTo`), which adds
@@ -6036,6 +6123,27 @@ public:
 
 	/** The seconds counted toward Wade In's next payment, kept by `FCataclysmWadeIn::Step`. */
 	float WadeInPulseSeconds = 0.0f;
+
+	/**
+	 * Count one step toward the next whole second, and answer whether that second has now passed. One clock for all a
+	 * character does "every second" because time passed, so that several such effects act in the same moment and in one
+	 * order (the owner's Masochist tree edit of 2026-12-21). What is left of a step is kept, as `SiphonPulseSeconds` is.
+	 */
+	bool CountTowardTheNextSecond(float StepSeconds);
+
+	/**
+	 * The Fervour gained above the maximum since the last whole second, and the health Life Leech restored in it.
+	 * `UCataclysmFervour::RaisePool` and `UCataclysmLeech::PayOutStep` add to them; `UCataclysmNova::EachSecond` takes
+	 * both to nought, whatever it does with them.
+	 */
+	float FervourOverflowedThisSecond = 0.0f;
+	float HealthLeechedThisSecond = 0.0f;
+
+	/**
+	 * When and how much health each hit of an enemy's took since this character's last melee hit, oldest first. Written and
+	 * emptied by `UCataclysmLeech`, for Flesh Craver.
+	 */
+	TArray<TPair<float, float>> HealthTakenByEnemyHits;
 
 	/**
 	 * On a character in somebody's Siphon: record that it deals `Percent` less until `UntilSeconds` (the Death trees'
@@ -7972,10 +8080,22 @@ protected:
 	 */
 	TMap<FName, float> TriggerReadyAtSeconds;
 
+	/** Exsanguinate's strikes for a cost of this much health. Answers how many enemies they struck. */
+	int32 StrikeForAHealthCost(float HealthSpent);
+
+	/** Blood Tithe's part of a cost of this much health, paid for a skill of this slot. Answers the seconds taken off. */
+	float ShortenCooldownsForAHealthCost(float HealthSpent, ECataclysmAbilitySlot PaidFor);
+
+	/** What skills have cost toward Blood Tithe's next second, in percent of maximum health. */
+	float HealthCostTowardACooldownCut = 0.0f;
+
+	/** What `CountTowardTheNextSecond` has counted since the last whole second. */
+	float SecondsTowardTheNext = 0.0f;
+
 	/** Whether this action may fire now, as far as its trigger cooldown goes. */
 	bool TriggerReady(const FCataclysmPoolAction& Action) const;
 
-	/** The share of maximum health held now, in percent, or -1 for none. */
+	/** The share of maximum health this character counts as holding, in percent, or -1 for none. */
 	float HealthPercentNow() const;
 
 	/**
@@ -8249,11 +8369,24 @@ protected:
 	/** The temporary absorb, separate from the energy shield. See `GrantTemporaryAbsorb`. */
 	float TemporaryAbsorb = 0.0f;
 
-	/** The barrier: the part of `TemporaryAbsorb` leech overheal and Thick Skin fill. See `DecayLeechAbsorb`. */
+	/** The barrier: the part of `TemporaryAbsorb` leech overheal, Thick Skin and Glutton fill. See `DecayLeechAbsorb`. */
 	float LeechAbsorb = 0.0f;
+
+	/**
+	 * How much more the barrier may take, or below nought by how much it is over its limit. What the overheal enchantment
+	 * could hold of the rest of the absorb takes up room, so healing never fills two limits; a shield granted for a time
+	 * takes none beyond that.
+	 */
+	float BarrierRoom() const;
+
+	/** Add this much to the barrier, as far as `BarrierRoom` allows. Every source adds through here. */
+	void AddToTheBarrier(float Amount);
 
 	/** When a critical strike last kept the barrier, or below nought for never. See `AddCriticalStrikeBarrier`. */
 	float LastCriticalStrikeBarrierAtSeconds = -1.0f;
+
+	/** When healing without room last kept the barrier, or below nought for never. See `NoteOverheal`. */
+	float LastHealingOverflowAtSeconds = -1.0f;
 
 	/** See `AttacksCountedAtFullFervourLeft`. The owner's Berserker tree edit, 2026-12-21. */
 	int32 AttacksCountedAtFullFervour = 0;
@@ -8352,6 +8485,16 @@ protected:
 
 	/** The same for `energy_shield_before_removal` (For the Horde, the owner's Ritualist tree edit of 2026-12-20). */
 	bool bSomeRowAsksEnergyShieldBeforeRemoval = false;
+
+	/**
+	 * What `health_owed_counts_as_missing` comes to, set by `NoteWhatTheRowsAsk`. NOT ASKED FOR EACH TIME, because
+	 * `CurrentConditions` needs the answer and asking a stat calls `CurrentConditions`. So a row of it may carry no
+	 * condition: one that did would be read with nothing known, and refused. Deficit, 2026-12-21.
+	 */
+	bool bHealthOwedCountsAsMissing = false;
+
+	/** See `NoteHealthDebtBeingPaid`. */
+	float HealthDebtPaidByThisWrite = 0.0f;
 
 	/** When and how much of the class resource was spent, pruned past 5 seconds. Hot Deploy (window 2). */
 	TArray<TPair<float, float>> RecentFervourSpent;
@@ -9048,6 +9191,9 @@ protected:
 	 */
 	float HealthDebtDueAtSeconds = -1.0f;
 
+	/** Since when what is owed exceeds health, or below nought while it does not. See `NoteHealthDebtExceedsHealth`. */
+	float HealthDebtExceedsSinceSeconds = -1.0f;
+
 	/**
 	 * World time at which the current turn of damage-into-Bleeding ends, and the
 	 * earliest world time another may begin. Issue #985.
@@ -9069,7 +9215,7 @@ protected:
 	 *
 	 * NEGATIVE MEANS NEVER, the same convention as every timestamp above.
 	 * A character that has never released one has nothing to wait for, so
-	 * its first nova comes as soon as it is hurt enough rather than five
+	 * its first nova comes as soon as it is hurt enough rather than three
 	 * seconds later.
 	 *
 	 * ONE NUMBER AND NOT TWO, unlike the conversion above. A nova is an
@@ -9335,10 +9481,9 @@ protected:
 	 * The earliest world time this character's aura may apply again. Issue
 	 * #1057, Beacon of Despair.
 	 *
-	 * A SECOND NUMBER AND NOT THE NOVA'S. The two intervals differ -- three
-	 * seconds against five -- and a character can hold both nodes, so sharing
-	 * one timestamp would make each reset the other and neither run at its own
-	 * rate.
+	 * A SECOND NUMBER AND NOT THE NOVA'S. A character can hold both nodes, so
+	 * sharing one timestamp would make each reset the other and neither run at
+	 * its own rate.
 	 *
 	 * NEGATIVE MEANS NEVER, the same convention as the nova above, so the aura
 	 * pulses the instant the first point is spent rather than three seconds

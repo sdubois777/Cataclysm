@@ -1656,7 +1656,8 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		// Convert what the shield stopped back into raw damage, so neither the
 		// magic bonus nor the defender's stat destroys more raw damage than the
 		// hit contained.
-		Damage = FMath::Max(0.0f, Damage - Result.AbsorbedByShield / ShieldTakes);
+		Result.StoppedByShield = Result.AbsorbedByShield / ShieldTakes;
+		Damage = FMath::Max(0.0f, Damage - Result.StoppedByShield);
 	}
 
 	// 9. Health takes the remainder.

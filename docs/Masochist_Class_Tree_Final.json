@@ -23,7 +23,7 @@
       "data": {
         "kind": "basic",
         "name": "Fervour",
-        "description": "Health you lose generates Fervour: 1 per 1% of maximum health lost to damage, and 1 per 1% of maximum health spent as an ability cost. While you have this, healing removes Fervour at the same rate, 1 per 1% of maximum health restored, so your health regeneration is what empties it rather than a timer.",
+        "description": "Health you lose generates Fervour: 1 for each 1% of maximum health lost to damage or spent on a skill's cost, paid or owed. Damage to your energy shield or barrier counts as health lost. While you have this, healing, health regeneration included, removes 1 Fervour for each 1% of maximum health restored.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -177,7 +177,7 @@
       "data": {
         "kind": "basic",
         "name": "Deeper Cuts",
-        "description": "Your skills also cost 0.5% of your current health per point, in addition to any other cost. This cost generates Fervour like any other.",
+        "description": "Your skills also cost 0.5% of your current health per point, in addition to any other cost. This cost generates Fervour like any other. Your basic attack never costs health.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 10
@@ -265,7 +265,7 @@
       "data": {
         "kind": "keystone",
         "name": "Communion of Pain",
-        "description": "While you have 100 or more Fervour, you deal 20% more damage.",
+        "description": "Every second, Fervour gained above your maximum becomes a nova that deals 5% of your weapon damage for each Fervour, up to 100%, to enemies within 6 metres. The rest is lost. It is not a hit: it cannot critically strike, leech, apply ailments or provoke retaliation.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -287,7 +287,7 @@
       "data": {
         "kind": "keystone",
         "name": "Sanguine Ledger",
-        "description": "Healing never takes your Fervour below 50.",
+        "description": "When you have too little Fervour for your Ultimate, you can still use it, once every 20 seconds. Each Fervour you are short costs 1% of your current health, a health cost like any other.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -309,7 +309,7 @@
       "data": {
         "kind": "keystone",
         "name": "Reciprocity",
-        "description": "Your Retaliation damage is increased by 1% for each point of Fervour you currently hold.",
+        "description": "Your retaliation can critically strike and applies your ailments, as your own hits do.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -595,7 +595,7 @@
       "data": {
         "kind": "keystone",
         "name": "Wounds That Feed",
-        "description": "Healing from Life Leech does not remove Fervour.",
+        "description": "Every second, each enemy within 4 metres takes damage equal to the health your Life Leech restored in that second, up to 100% of your weapon damage. It is not a hit: it cannot critically strike, leech, apply ailments or provoke retaliation.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -617,7 +617,7 @@
       "data": {
         "kind": "keystone",
         "name": "Flesh Craver",
-        "description": "30% more Fervour gained from health lost to damage.",
+        "description": "Your melee hits give back, as Life Leech, a quarter of the health enemy hits took from you since your last melee hit, counting only the last 5 seconds.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -771,7 +771,7 @@
       "data": {
         "kind": "basic",
         "name": "Contagious Torment",
-        "description": "When a debuff on you deals damage, enemies within 6 metres have a 5% chance per point to receive a random debuff you carry.",
+        "description": "When a debuff on you deals damage, enemies within 6 metres have a 5% chance per point to receive a random debuff you carry, except a stun or Madness.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -793,7 +793,7 @@
       "data": {
         "kind": "basic",
         "name": "Empathic Link",
-        "description": "When an enemy dies, its debuffs have a 10% chance per point to pass to a random enemy within 6 metres.",
+        "description": "When an enemy dies, each of its debuffs, except a stun, has a 10% chance per point to pass to a random enemy within 6 metres.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -815,7 +815,7 @@
       "data": {
         "kind": "basic",
         "name": "Beacon of Despair",
-        "description": "You radiate an aura that applies a random debuff to enemies within 6 metres every 3 seconds, lasting 4% longer per point. You deal 1% increased damage per point to enemies for each debuff they carry. Your auras reserve 2% reduced mana per point.",
+        "description": "Every 3 seconds, enemies within 6 metres receive one random debuff you carry, except a stun or Madness, lasting 4% longer per point. You deal 1% increased damage per point to an enemy for each debuff it carries. Your auras reserve 2% reduced mana per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -903,7 +903,7 @@
       "data": {
         "kind": "keystone",
         "name": "Doctrine of Pain",
-        "description": "You deal 4% more damage for each unique debuff on you.",
+        "description": "Every second, each enemy within 6 metres takes 15% of your weapon damage for each debuff on you that it also carries, up to 100%. It is not a hit: it cannot critically strike, leech, apply ailments or provoke retaliation.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -925,7 +925,7 @@
       "data": {
         "kind": "keystone",
         "name": "Flagellant",
-        "description": "Every debuff on you grants 5 Fervour per second for as long as it lasts.",
+        "description": "When an enemy carries a debuff you also carry and your damage over time on it is enough to kill it, all that damage is dealt at once. It deals no more than your damage over time had left to deal.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1101,7 +1101,7 @@
       "data": {
         "kind": "basic",
         "name": "The Breaking Point",
-        "description": "Dropping below 50% health converts all damage you take into Bleeding over 5 seconds. The conversion lasts 3 seconds, and 0.5 seconds longer per point, and cannot happen more than once every 10 seconds.",
+        "description": "When you drop below 50% health, damage that would reach your health, except damage over time, becomes Bleeding over 5 seconds. The conversion lasts 3 seconds, plus 0.5 per point, at most once every 10 seconds. Your defences and debuff nodes do not change the Bleeding's total.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1123,7 +1123,7 @@
       "data": {
         "kind": "basic",
         "name": "Unstable Aura",
-        "description": "While you are at or below 50% health, you release a nova every 3 seconds dealing 10% of your weapon damage per point to enemies within 6 metres.",
+        "description": "While you are at or below 50% health, you release a nova every 3 seconds dealing 10% of your weapon damage per point to enemies within 6 metres. It is not a hit: it cannot critically strike, leech, apply ailments or provoke retaliation.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1189,7 +1189,7 @@
       "data": {
         "kind": "keystone",
         "name": "The Edge",
-        "description": "While at or below 20% health you take 25% less damage and your Fervour does not decrease.",
+        "description": "While at or below 20% health you take 25% less damage and healing does not remove your Fervour.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1233,7 +1233,7 @@
       "data": {
         "kind": "keystone",
         "name": "Low Life",
-        "description": "While at or below 35% health you gain 10 Fervour per second.",
+        "description": "While you are at or below 35% health, the first 100 Fervour you hold count twice for everything that counts the Fervour you hold. What you can spend, and when your Fervour is full, do not change.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1263,7 +1263,7 @@
         "options": [
           {
             "name": "Water to Blood",
-            "description": "You no longer have a mana pool. All maximum mana is converted into added maximum health, and every ability costs health instead of mana."
+            "description": "You no longer have a mana pool. All maximum mana is converted into added maximum health, and every ability costs health instead of mana. This is a health cost like any other, with two limits: a skill cannot be used when this cost would take your last health at once, or when it is higher than your maximum health."
           },
           {
             "name": "Reprisal Wave",
@@ -1271,7 +1271,7 @@
           },
           {
             "name": "Stigmatic",
-            "description": "Each debuff on you grants 4% increased damage and 4% increased health regeneration."
+            "description": "While you carry a debuff that a cleanse can remove, a hit that would take more than 10% of your maximum health removes the oldest one and deals a third less damage, at most once every 5 seconds. The Breaking Point's Bleeding is never removed."
           }
         ],
         "selectedOption": null,
@@ -1310,7 +1310,7 @@
           },
           {
             "name": "Ceaseless Penance",
-            "description": "Debuffs on you no longer expire while you are above 50% health."
+            "description": "Debuffs on you, except a stun, no longer expire while you are above 50% health."
           }
         ],
         "selectedOption": null,
@@ -1341,15 +1341,15 @@
         "options": [
           {
             "name": "Deficit",
-            "description": "Your damage is increased by 1% for every 2% of your maximum health you are missing or owe."
+            "description": "Half of every health cost is owed instead of taken at once, added to Deferred Payment's share, up to the whole cost. 3 seconds after you begin to owe, all you owe drains over 5 seconds. Health you owe counts as missing for everything that asks how low your health is."
           },
           {
             "name": "Glutton",
-            "description": "You deal 1% more damage for every 10 Fervour you hold."
+            "description": "Healing you have no room for, except health regeneration, fills a barrier of up to 1% of your maximum health for every 5 Fervour you hold; the limit falls with your Fervour. It takes damage before your health and is lost 4 seconds after such healing stops."
           },
           {
             "name": "Doctrine Made Flesh",
-            "description": "Each debuff on you grants 3% more damage and reduces the damage that debuff deals to you by 10%."
+            "description": "Every second, every debuff on you except a stun or Madness is also put on each enemy within 6 metres, for 2 seconds."
           }
         ],
         "selectedOption": null,
@@ -1477,7 +1477,7 @@
       "data": {
         "kind": "basic",
         "name": "Deferred Payment",
-        "description": "10% per point of the health a skill costs is not taken when the skill is used. It is taken 3 seconds later.",
+        "description": "10% per point of a skill's health cost is owed instead of taken at once. 3 seconds after you begin to owe, all you owe drains over 5 seconds, later costs included. +0.1% Damage Reduction per point for every 5% of your maximum health you owe.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 10
@@ -1521,7 +1521,7 @@
       "data": {
         "kind": "basic",
         "name": "Rolling Debt",
-        "description": "Paying a health cost while one is still owed extends the delay on what is owed by 0.5 seconds per point, to a maximum of 3 seconds.",
+        "description": "Paying a health cost while one is still owed extends the delay on what is owed by 0.5 seconds per point, to a maximum of 3 seconds. With The Reckoning, you begin to bleed out 0.5 seconds later per point.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 6
@@ -1631,7 +1631,7 @@
       "data": {
         "kind": "keystone",
         "name": "Exsanguinate",
-        "description": "A skill that costs health deals 30% more damage.",
+        "description": "When a skill costs health, paid or owed, it also strikes the three enemies nearest to you within 8 metres, each for 15% of your weapon damage for every 1% of your maximum health it cost, up to 100%. These are hits, but not melee hits.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1697,7 +1697,7 @@
       "data": {
         "kind": "keystone",
         "name": "Blood Tithe",
-        "description": "30% more Fervour gained from health spent as an ability cost.",
+        "description": "Each time your skills have cost 10% of your maximum health in total, paid or owed, 1 second is taken off the cooldown of every skill except the one you just used.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1

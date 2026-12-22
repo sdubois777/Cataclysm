@@ -86,7 +86,7 @@ struct FCataclysmDeathNotice;
  *   damage    `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`, in the
  *             branch where the Damage meta attribute has been resolved and the
  *             amounts that reached health and the energy shield are known
- *   cost      `UCataclysmSkillTemplate::PayHealthCost`
+ *   cost      `UCataclysmSkillTemplate::TakeHealthCost`
  *   healing   `UCataclysmRegeneration::TopUp`, which is the one place both
  *             health regeneration and life leech restore health through
  */
@@ -144,8 +144,8 @@ public:
 	 *
 	 * SEPARATE FROM `PerSecondStat` ABOVE ON PURPOSE. The Ritualist's
 	 * `Binding Sigils` node increases "Fervour gained from your minions", and
-	 * one shared stat would carry that increase onto the Masochist's Low Life
-	 * keystone as well, which grants Fervour for being hurt.
+	 * one shared stat would carry that increase onto the Masochist's Bloodletting
+	 * as well, which grants Fervour for being hurt.
 	 */
 	static const TCHAR* FromMinionsStat;
 
@@ -519,8 +519,8 @@ public:
 	 * Issue #1008.
 	 *
 	 * THE FIRST THING THAT FILLS THE POOL WITHOUT HEALTH HAVING MOVED. The
-	 * Masochist's Low Life keystone is its only source: "While at or below 35%
-	 * health you gain 10 Fervour per second."
+	 * Masochist's Bloodletting is one source: "While you are at or below 50%
+	 * health, you gain 0.5 Fervour per second per point."
 	 *
 	 * ASKED FOR RATHER THAN READ OFF THE ATTRIBUTE, because that node carries a
 	 * health condition and a conditional bonus is never folded into an
@@ -578,7 +578,7 @@ public:
 	 * component does not know its own position.
 	 *
 	 * IT DRAINS WHATEVER FILLED THE POOL. A character holding both this node
-	 * and the Masochist's Low Life loses Fervour out of contact that Low Life
+	 * and the Masochist's Bloodletting loses Fervour out of contact that it
 	 * put there, and that is the sentence rather than an oversight: "While you
 	 * have this" scopes the rule to holding the node, not to the Fervour's
 	 * source.
@@ -1172,10 +1172,13 @@ public:
 						 FName Stat, const FGameplayTagContainer& Context);
 
 	/**
-	 * Fill the bar from health and energy shield this character lost to damage.
+	 * Fill the bar from health, energy shield and barrier this character lost
+	 * to damage.
 	 *
-	 * @param HealthLost  what reached HEALTH plus what the ENERGY SHIELD lost to
-	 *                    the same blow, not what the hit was worth. The shield's
+	 * @param HealthLost  what reached HEALTH plus what the ENERGY SHIELD and
+	 *                    every BARRIER lost to the same blow, not what the hit
+	 *                    was worth. A barrier's counts since the owner's
+	 *                    Masochist tree edit of 2026-12-21. The shield's
 	 *                    share counts exactly as health lost, at the one rate per
 	 *                    1% of maximum HEALTH: the project owner, 2026-11-24, "the
 	 *                    massochist doesn't gain fervour with damage to energy
@@ -1183,7 +1186,7 @@ public:
 	 *                    ruling of the same day on the rate. Issue #2873. Until
 	 *                    then a blow the shield absorbed generated nothing. The
 	 *                    one caller, `UCataclysmVitalAttributeSet::
-	 *                    PostGameplayEffectExecute`, adds the two; a shield
+	 *                    PostGameplayEffectExecute`, adds the three; a shield
 	 *                    recharging removes nothing, because `RemoveForHealing`
 	 *                    is asked for health alone
 	 * @return how much Fervour was really added, after the clamp at the maximum

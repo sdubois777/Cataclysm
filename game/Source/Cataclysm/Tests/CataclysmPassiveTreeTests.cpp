@@ -4692,15 +4692,17 @@ bool FCataclysmPassiveFervourTradeKeystoneTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveReciprocityScalesWithFervourTest,
-	"Cataclysm.Passives.ReciprocityGrowsWithTheFervourARealCharacterHolds",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveEndlessSpiteScalesWithFervourTest,
+	"Cataclysm.Passives.EndlessSpiteGrowsWithTheFervourARealCharacterHolds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Reciprocity, the keystone whose bonus grows with the resource. Issue #980.
+ * Endless Spite, a Bulwark node whose bonus grows with the resource. Issue #980.
  *
- * "Your Retaliation damage is increased by 1% for each point of Fervour you
- * currently hold."
+ * "+1% retaliation damage per point for every 10 Fervour currently held."
+ *
+ * THIS WAS ASKED OF THE MASOCHIST'S RECIPROCITY until the owner's edit of
+ * 2026-12-21, which took that keystone's growing bonus away.
  *
  * THE REAL TABLE AND A REAL CHARACTER, for the reason
  * `ASpentPointChangesWhatARealCharactersArmourIsWorth` gives. A fixture proves
@@ -4712,7 +4714,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveReciprocityScalesWithFervourTe
  * that way however much Fervour is held. Reading it would show nothing moving
  * and prove the opposite of what is wanted.
  */
-bool FCataclysmPassiveReciprocityScalesWithFervourTest::RunTest(const FString&)
+bool FCataclysmPassiveEndlessSpiteScalesWithFervourTest::RunTest(const FString&)
 {
 	using namespace CataclysmPassiveTest;
 
@@ -4766,7 +4768,7 @@ bool FCataclysmPassiveReciprocityScalesWithFervourTest::RunTest(const FString&)
 		return false;
 	}
 
-	const FName Node(TEXT("Masochist_keystone_spine_003"));
+	const FName Node(TEXT("Bulwark_basic_tw_stem_005"));
 	const FName Stat(TEXT("retaliation"));
 
 	// WHAT THE ROW IS AUTHORED AS, checked before anything is spent. A scale
@@ -4774,7 +4776,7 @@ bool FCataclysmPassiveReciprocityScalesWithFervourTest::RunTest(const FString&)
 	// figure below would still be a number.
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(EffectTable, Node);
-	if (!TestEqual(TEXT("Reciprocity grants one stat"), Effects.Num(), 1))
+	if (!TestEqual(TEXT("Endless Spite grants one stat"), Effects.Num(), 1))
 	{
 		return false;
 	}
@@ -4782,10 +4784,10 @@ bool FCataclysmPassiveReciprocityScalesWithFervourTest::RunTest(const FString&)
 			  FString(TEXT("retaliation")));
 	TestEqual(TEXT("scaled by how much of the pool is held"), Effects[0]->Scale,
 			  FString(TEXT("class_resource_held")));
-	TestEqual(TEXT("one point at a time"), Effects[0]->ScaleStep, 1.0f);
+	TestEqual(TEXT("ten points at a time"), Effects[0]->ScaleStep, 10.0f);
 
 	FCataclysmPassiveAllocation Allocation;
-	Allocation.Add(Node, 1);
+	Allocation.Add(Node, 6);
 	State->SetPassiveAllocation(Allocation, TArray<FName>());
 	Equipment->RefreshAttributes(AbilitySystem);
 
@@ -4812,10 +4814,10 @@ bool FCataclysmPassiveReciprocityScalesWithFervourTest::RunTest(const FString&)
 		return false;
 	}
 
-	TestEqual(TEXT("fifty Fervour held is half as much again"),
-			  RetaliationHolding(50.0f), Empty * 1.50f, Empty * 0.001f);
-	TestEqual(TEXT("and a full hundred doubles it"),
-			  RetaliationHolding(100.0f), Empty * 2.0f, Empty * 0.001f);
+	TestEqual(TEXT("at six points fifty Fervour held is 30% more"),
+			  RetaliationHolding(50.0f), Empty * 1.30f, Empty * 0.001f);
+	TestEqual(TEXT("and a full hundred is 60%"),
+			  RetaliationHolding(100.0f), Empty * 1.60f, Empty * 0.001f);
 
 	// AND THE GAMEPLAY ATTRIBUTE DOES NOT MOVE WITH IT, which is the whole
 	// reason the blow sent back has to ask rather than read. This is not a
@@ -8388,13 +8390,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveUnstableAuraOnARealCharacterTe
  * Unstable Aura on a real character. Issue #1050.
  *
  * "While you are at or below 50% health, you release a nova every 3 seconds
- * dealing 10% of your weapon damage per point to enemies within 6 metres."
- *
- * REWORKED BY THE PROJECT OWNER'S APPROVAL OF 2026-11-24. It read "While at or
- * below 10% health, you release a nova every 5 seconds dealing damage equal to
- * 1% of your missing health per point", and its row was
- * `nova_damage_of_missing_health`. The row is now `nova_damage_of_weapon_damage`,
- * a flat 10 a point under `health_at_or_below` 50.
+ * dealing 10% of your weapon damage per point to enemies within 6 metres. It is
+ * not a hit: it cannot critically strike, leech, apply ailments or provoke
+ * retaliation." Its row is `nova_damage_of_weapon_damage`, a flat 10 a point under
+ * `health_at_or_below` 50.
  *
  * IT IS A BASIC NODE AND NOT A CAPSTONE, so there is no threshold to fill to and
  * no option to choose. Eight points are spent on it directly.

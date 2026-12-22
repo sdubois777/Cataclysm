@@ -578,6 +578,10 @@ INVENTORY = {
         "an aura's duration and chance, asked of the character rather "
         'than of a blow',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmContagion.cpp',
+     'FName(CopiedSecondsStat), FGameplayTagContainer(), 0.0f'):
+        "how long Doctrine Made Flesh's copies last, asked of the character "
+        'once a second; no skill and no blow is in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmContagion.cpp',
      'FName(TormentChanceStat), FGameplayTagContainer(), 0.0f'):
         "an aura's duration and chance, asked of the character rather "
         'than of a blow',
@@ -897,11 +901,44 @@ INVENTORY = {
         "a minion's own health and damage, asked with an empty tag "
         'container',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
-     'FName(DamageStat), FGameplayTagContainer(), 0.0f'):
-        "a nova's own figures, asked before it strikes anything",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
      'FName(WeaponDamageStat), FGameplayTagContainer(), 0.0f'):
         "a nova's own figures, asked before it strikes anything",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(HealthCostStrikeStat), FGameplayTagContainer(), 0.0f'):
+        "what a skill's health cost deals to the enemies near, Exsanguinate; "
+        "the strikes carry no skill's tags, so none is asked with",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(HealthCostCooldownSecondsStat), FGameplayTagContainer(), 0.0f'):
+        "what a skill's health cost takes off the other cooldowns, Blood "
+        'Tithe; it is for the cost and not for one kind of skill',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmLeech.cpp',
+     'FName(MeleeHitsReturnDamageTakenStat), FGameplayTagContainer(), 0.0f'):
+        'the share of the health enemy hits took that a melee hit gives back, '
+        'Flesh Craver; the caller has already asked whether the hit is melee',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmDebuffs.cpp',
+     'FName(SpentOnABigHitStat), FGameplayTagContainer(), 0.0f'):
+        "Stigmatic's switch, asked of the character a big hit would strike; "
+        'the hit is the attacker\'s and its skill is not asked about',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillEffects.cpp',
+     'FName(DamageOverTimeDealtAtOnceStat), FGameplayTagContainer(), 0.0f'):
+        "Flagellant's switch, asked of whoever laid the damage over time; it is "
+        'for all of it together, so no one ailment is asked with',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
+     'FName(FervourShortfallPaidFromHealthStat), FGameplayTagContainer(), 0.0f'):
+        "Sanguine Ledger's switch, asked before a use is paid for; the skill's "
+        'slot has already said that it is the Ultimate, so no tag is asked with',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
+     'FName(OverflowDamagePerFervourStat), FGameplayTagContainer(), 0.0f'):
+        "what a second's overflow of Fervour deals, Communion of Pain; no "
+        'skill and no blow is in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
+     'FName(DamagePerSharedDebuffStat), FGameplayTagContainer(), 0.0f'):
+        'what each shared debuff deals in a second, Doctrine of Pain; no '
+        'skill and no blow is in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
+     'FName(LeechRestoredHarmsStat), FGameplayTagContainer(), 0.0f'):
+        "Wounds That Feed's switch, asked once a second with no skill and no "
+        'blow in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp',
      'FName(UCataclysmDamageCalculation::ProjectileLaterHitDamageStat), SkillTags, UCataclysmDamageCalculation::NormalProjectileLaterHitDamage'):
         "the share a projectile's later contact keeps (issue #1686), with "
@@ -1416,9 +1453,10 @@ INVENTORY = {
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
      'FName(OverhealAbsorbCapStat), FGameplayTagContainer(), 0.0f'):
         "the most the temporary absorb can hold from overheal (ruled "
-        "2026-10-07), asked of the healed character by NoteOverheal where a "
-        "heal of health did not all fit; a heal is not a skill and has no "
-        "target, so no tags and no state",
+        "2026-10-07), asked of the healed character by OverhealAbsorbCapPercent "
+        "where a heal of health did not all fit and where the barrier's limit is "
+        "worked out; a heal is not a skill and has no target, so no tags and no "
+        "state",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmLeech.cpp',
      'FName(PayoutRateStat), FGameplayTagContainer(), NormalPayoutRate'):
         "how fast a payment of leech arrives (ruled 2026-10-07), asked of the "
@@ -2149,6 +2187,10 @@ INVENTORY = {
         "the seconds that immunity lasts (ruled 2026-10-12), asked in the "
         "same function beside the chance and for the same reason: no tags "
         "and no blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRetaliation.cpp',
+     'FName(StrikesAsYourOwnHitsStat), FGameplayTagContainer(), 0.0f'):
+        "Reciprocity's switch, asked once for a whole retaliation payment "
+        'before any blow of it: no skill, so no tags',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmRetaliation.cpp',
      'FName(CannotBeMitigatedStat), FGameplayTagContainer(), 0.0f'):
         "whether what this character's retaliation strikes cannot reduce or "

@@ -911,34 +911,6 @@ public:
 	ATTRIBUTE_ACCESSORS(UCataclysmCombatAttributeSet, RetaliationLeeches)
 
 	/**
-	 * What share of this character's MISSING health one nova deals, as a
-	 * percentage. Issue #1050. Zero for a character that releases none.
-	 *
-	 * THE MASOCHIST'S Unstable Aura IS ITS ONLY SOURCE: "While at or below 10%
-	 * health, you release a nova every 5 seconds dealing damage equal to 1% of
-	 * your missing health per point to enemies within 6 metres." Eight points
-	 * make it 8, so a character with 1,000 maximum health standing at 80 deals
-	 * 8% of the 920 it is missing, which is 73.6.
-	 *
-	 * MISSING HEALTH AND NOT MAXIMUM OR CURRENT, which is what makes the node
-	 * strongest exactly where its own condition puts the character. At or below
-	 * a tenth of its health, a Masochist is missing at least nine tenths of it.
-	 *
-	 * ONLY THE PER-POINT SHARE IS HERE. How often a nova comes and how far it
-	 * reaches are constants of the mechanic on `UCataclysmNova`, which is the
-	 * same division The Breaking Point already uses: its 5% per point is a sheet
-	 * row and its 50%, its 5 seconds of Bleeding and its 10 second cooldown are
-	 * all C++ constants.
-	 *
-	 * ASKED FOR RATHER THAN READ, because its one row carries a health
-	 * condition, so this attribute is zero even for a character holding the
-	 * node. A plain read would answer zero for ever and release no nova.
-	 *
-	 * IT IS NOT ON THE CHARACTER SHEET, for the reason its neighbours above are
-	 * not: no affix grants it, nothing scales it, no class line names it, and
-	 * one passive node supplies it.
-	 */
-	/**
 	 * How long a lasting harmful effect on this character runs, as a
 	 * percentage where 100 is normal. Issue #1033.
 	 *
@@ -1019,10 +991,6 @@ public:
 	FGameplayAttributeData SkillLocked;
 	ATTRIBUTE_ACCESSORS(UCataclysmCombatAttributeSet, SkillLocked)
 
-	UPROPERTY(BlueprintReadOnly, Category = "Offence", ReplicatedUsing = OnRep_NovaDamageOfMissingHealth)
-	FGameplayAttributeData NovaDamageOfMissingHealth;
-	ATTRIBUTE_ACCESSORS(UCataclysmCombatAttributeSet, NovaDamageOfMissingHealth)
-
 	/**
 	 * How much longer a debuff this character's aura applies lasts, as a
 	 * percentage added on top of the effect's own stated duration.
@@ -1033,7 +1001,7 @@ public:
 	 * ZERO ALSO MEANS THE CHARACTER HAS NO AURA, and `UCataclysmContagion::
 	 * AuraStep` reads it that way rather than asking a second question. The node
 	 * cannot be held at zero points, so the two readings cannot be confused.
-	 * That is the shape `NovaDamageOfMissingHealth` above already uses.
+	 * That is the shape `UCataclysmNova::WeaponDamageStat` already uses.
 	 *
 	 * NOT ON THE CHARACTER SHEET, for the reason its neighbours are not: no
 	 * affix grants it, nothing scales it, no class line names it, and one
@@ -1211,7 +1179,6 @@ protected:
 	UFUNCTION() void OnRep_DebuffDurationTaken(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_DebuffsDoNotExpire(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_SkillLocked(const FGameplayAttributeData& OldValue);
-	UFUNCTION() void OnRep_NovaDamageOfMissingHealth(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_AuraDebuffDuration(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_DebuffSpreadChance(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_DeathSpreadChance(const FGameplayAttributeData& OldValue);

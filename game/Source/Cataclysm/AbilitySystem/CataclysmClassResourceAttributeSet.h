@@ -328,14 +328,14 @@ public:
 	 *
 	 * THE FIRST THING THAT FILLS THE POOL ON A TIMER. Everything else that moves
 	 * Fervour moves it because health moved: lost to damage, spent as a cost,
-	 * restored by healing. The Masochist's Low Life keystone is its only source:
-	 * "While at or below 35% health you gain 10 Fervour per second."
+	 * restored by healing. The Masochist's Bloodletting is one source: "While you
+	 * are at or below 50% health, you gain 0.5 Fervour per second per point."
 	 *
 	 * A RATE PER SECOND, NOT PER STEP. `ACataclysmCharacterBase::RegenerationStep`
 	 * multiplies it by the length of the step it is on, the same way it already
 	 * does for health, mana and energy shield regeneration.
 	 *
-	 * ASKED FOR THROUGH THE STAT PIPELINE, because its one source carries a
+	 * ASKED FOR THROUGH THE STAT PIPELINE, because that source carries a
 	 * health condition and a conditional bonus is never folded into an
 	 * attribute. A plain read would answer zero for every character for ever and
 	 * nothing at run time would report it.
@@ -729,8 +729,8 @@ public:
 	 * TIME, and keeping them apart is what makes `Binding Sigils` mean what it
 	 * says. That node reads "+2% increased Fervour gained from your minions",
 	 * and a character in both the Masochist and Ritualist trees would have a
-	 * single shared stat carry that increase onto the Masochist's Low Life
-	 * keystone as well, which grants 10 a second for being hurt and has nothing
+	 * single shared stat carry that increase onto the Masochist's Bloodletting
+	 * as well, which grants Fervour for being hurt and has nothing
 	 * to do with minions. One character can reach all 24 class trees, so that
 	 * overlap is ordinary rather than a corner.
 	 *

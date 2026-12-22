@@ -2442,9 +2442,10 @@ enum class ECataclysmStatScale : uint8
 	 * Multiplied by how many whole `ScaleStep` points of the class resource the
 	 * character is currently holding. Issue #980.
 	 *
-	 * Reciprocity is the node: "Your Retaliation damage is increased by 1% for
-	 * each point of Fervour you currently hold." A step of 1, so the count is
-	 * the Fervour itself.
+	 * The Bulwark's Endless Spite is such a node: "+1% retaliation damage per
+	 * point for every 10 Fervour currently held." A step of 10, so the count is
+	 * the whole tens of Fervour. The first was the Masochist's Reciprocity, with
+	 * a step of 1, until the owner's edit of 2026-12-21.
 	 *
 	 * THE CLASS RESOURCE RATHER THAN FERVOUR BY NAME. There is one pool and
 	 * every class shares it -- `UCataclysmFervour` records the project owner's
@@ -3285,7 +3286,7 @@ enum class ECataclysmStatScale : uint8
 	PerPointOfClassResourceSpentRecently
 		UMETA(DisplayName = "Per Point Of Class Resource Spent Recently"),
 
-	/** `Value` per `ScaleStep` points of the class resource HELD ABOVE HALF ITS MAXIMUM (Steady Power), from the pool. */
+	/** `Value` per `ScaleStep` points of the class resource COUNTED AS HELD ABOVE HALF ITS MAXIMUM (Steady Power). */
 	PerPointOfClassResourceAboveHalf
 		UMETA(DisplayName = "Per Point Of Class Resource Above Half"),
 
@@ -3836,6 +3837,9 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 * Fervour held". The Death trees' slice C3e (2026-11-25). Every reading of the amount held adds it, through
 	 * `UCataclysmStatPipeline::FervourHeldCounted`; whether the bar is FULL does not, nor what Phylactery spends, both
 	 * ruled by the coordinating session on 2026-11-25. NOUGHT BY DEFAULT.
+	 *
+	 * AND LOW LIFE'S SECOND COUNT of the first 100 held at or below 35% health (the owner's Masochist tree edit,
+	 * 2026-12-21), which leaves the same two alone.
 	 */
 	float ClassResourceCountedAsHeld = 0.0f;
 
@@ -6892,7 +6896,8 @@ public:
 
 	/**
 	 * The Fervour a reading of the amount held counts: the pool, and Chained Souls' share of what followers hold back
-	 * (`FCataclysmStatConditions::ClassResourceCountedAsHeld`). The Death trees' slice C3e (2026-11-25). An unknown
+	 * and Low Life's second count (`FCataclysmStatConditions::ClassResourceCountedAsHeld`). The Death trees' slice C3e
+	 * (2026-11-25). An unknown
 	 * pool (-1) stays unknown. Read by every condition and scale on the amount held and by the Fervour thresholds; NOT
 	 * by `ClassResourceAtMaximum`, which asks whether the bar itself is full.
 	 */

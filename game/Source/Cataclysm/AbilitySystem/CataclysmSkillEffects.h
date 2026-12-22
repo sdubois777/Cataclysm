@@ -113,8 +113,9 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * SET IN THREE PLACES: `UCataclysmRetaliation::Pay`, which pays both the retaliation stat and a reflected melee
 	 * hit; `UCataclysmRetaliation::StrikeBack`, the creature modifier Thorns of Glass's blow for a hit taken since issue
 	 * #2749 (B2), which until then gave the creature the retaliation stat that `Pay` paid; and the worn row that
-	 * reflects a share of a blocked blow (`UCataclysmAbilitySystemComponent::ActOnEvent`). IT CHANGES NOTHING ABOUT HOW THE BLOW RESOLVES: it is read only
-	 * by the announcement. Whether a returned blow can itself be returned is `bCannotBeRetaliatedAgainst`'s business.
+	 * reflects a share of a blocked blow (`UCataclysmAbilitySystemComponent::ActOnEvent`). IT CHANGES NOTHING ABOUT WHAT THE BLOW DEALS: it is read by
+	 * the announcement, and by the struck character's attribute set for whose hit a blow is and for Blood for Blood.
+	 * Whether a returned blow can itself be returned is `bCannotBeRetaliatedAgainst`'s business.
 	 */
 	bool bIsRetaliation = false;
 
@@ -956,22 +957,41 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	bool bPricedFromItsAppliersStats = false;
 
 	/**
+	 * Whether this damage is not a hit: a character releases it around itself because time passed, and strikes nobody.
+	 * The owner's Masochist tree edit of 2026-12-21, whose four novas each say "It is not a hit: it cannot critically
+	 * strike, leech, apply ailments or provoke retaliation."
+	 *
+	 * THE EFFECT IS STAMPED WITH `UCataclysmSkillEffects::NotAHitDataName`. The struck character's attribute set then
+	 * treats the damage as it treats an aura's pulse (`FCataclysmIncomingHit::bIsAnAurasPulse`): it is never blocked,
+	 * nothing that answers being struck answers it, and it is not its dealer's first hit. The hit announcement carries it
+	 * as `FCataclysmHitNotice::bNotAHit`, and `ACataclysmPlayerCharacter::OnSomethingWasHit` raises none of the dealer's
+	 * on-hit events for it. The target's armour, resistance, damage reduction and pools apply as to any damage, and a kill
+	 * it makes is its dealer's kill.
+	 *
+	 * SET THROUGH `NotAHit` BELOW, which sets the flags the sentence names with it. Not damage over time either: no stat
+	 * about damage over time changes it, which the sentences do not claim and this mark does not say.
+	 */
+	bool bIsNotAHit = false;
+
+	/**
 	 * Whether this blow, once it gets through, writes its attacker down as having struck the character it lands on
-	 * (`UCataclysmAbilitySystemComponent::NoteStruckBy`). FALSE FOR THE SIX BLOWS `UCataclysmVitalAttributeSet` DOES NOT
+	 * (`UCataclysmAbilitySystemComponent::NoteStruckBy`). FALSE FOR THE SEVEN BLOWS `UCataclysmVitalAttributeSet` DOES NOT
 	 * RECORD where a blow has got through, each ruled there: the consequence of a death, a worn row's answer to an
 	 * event, the explosion an ailment made when it ended, a wearer's share of a blow on an ally beside it, a point-blank
-	 * skill's share struck at an ally, and a tick of converted damage. That set reads them from the effect's stamps,
+	 * skill's share struck at an ally, a tick of converted damage, and damage that is not a hit. That set reads them from
+	 * the effect's stamps,
 	 * which `UCataclysmSkillEffects` writes from these fields.
 	 *
 	 * WRITTEN FOR "YOUR FIRST HIT AGAINST EACH ENEMY DEALS NO DAMAGE" (D2-2, the new-code drawbacks' slice 6,
 	 * 2026-12-18): `UCataclysmSkillEffects::ApplyHit` marks the enemy itself for the blow it refuses, and must mark it
 	 * for exactly the blows that set would have. `tools/tests/test_first_hit_exclusions_match_the_vital_set.py` checks
-	 * the two lists name the same six.
+	 * the two lists name the same seven.
 	 */
 	bool MayMarkItsTarget() const
 	{
 		return !bIsConsequenceOfADeath && !bIsARowsAnswerToAnEvent && !bIsAnExplosionAtAnAilmentsEnd
-			&& !bIsAShareOfDamageDoneToAnAlly && AreaSkillShareOnAnAllyPercent <= 0.0f && !bIsConvertedDamage;
+			&& !bIsAShareOfDamageDoneToAnAlly && AreaSkillShareOnAnAllyPercent <= 0.0f && !bIsConvertedDamage
+			&& !bIsNotAHit;
 	}
 
 	/** A hit that covers ground rather than touching one target. */
@@ -979,6 +999,29 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	{
 		FCataclysmHitDelivery Delivery;
 		Delivery.bIsArea = true;
+		return Delivery;
+	}
+
+	/**
+	 * Damage released around a character that is not a hit: see `bIsNotAHit`. Every flag its sentence names, set
+	 * together, so no caller can set some of them.
+	 *
+	 * IT COVERS GROUND, SO IT CANNOT BE EVADED: a judgement of 2026-12-21, since evading answers a blow aimed at a body
+	 * and this is aimed at nobody. AND IT CARRIES NO WEAPON SUB-TYPE, so no Slashing, Piercing or Blunt bonus of the
+	 * weapon in hand reaches it: the weapon does not strike.
+	 *
+	 * @param Name  what the hit log calls it, such as "Unstable Aura"
+	 */
+	static FCataclysmHitDelivery NotAHit(FName Name)
+	{
+		FCataclysmHitDelivery Delivery = Area();
+		Delivery.bIsNotAHit = true;
+		Delivery.bCannotCriticallyStrike = true;
+		Delivery.bCannotLeech = true;
+		Delivery.bCarriesNoAilmentChance = true;
+		Delivery.bCannotBeRetaliatedAgainst = true;
+		Delivery.bCarriesNoWeaponSubType = true;
+		Delivery.BlowName = Name;
 		return Delivery;
 	}
 };
@@ -1449,6 +1492,24 @@ public:
 	 * records who struck the target. See `FCataclysmHitDelivery::bIsAnExplosionAtAnAilmentsEnd`.
 	 */
 	static const TCHAR* ExplosionAtAnAilmentsEndDataName;
+
+	/**
+	 * The name an effect is stamped under when its damage is not a hit, with any value above nought. The owner's
+	 * Masochist tree edit, 2026-12-21. A plain name and no gameplay tag, as `ExplosionAtAnAilmentsEndDataName` is. Read
+	 * by `IsStampedNotAHit`. See `FCataclysmHitDelivery::bIsNotAHit`.
+	 */
+	static const TCHAR* NotAHitDataName;
+
+	/** Whether an effect carries `NotAHitDataName`. Asked by the struck character's attribute set and the announcement. */
+	static bool IsStampedNotAHit(const FGameplayEffectSpec& Spec);
+
+	/**
+	 * Whether an effect is a blow returned for a blow taken that strikes as its dealer's own hits do: the retaliation of a
+	 * holder of the Masochist's Reciprocity, the owner's edit of 2026-12-21. KNOWN BY NOT BEING BARRED FROM A CRITICAL
+	 * STRIKE, which every other returned blow is. Asked by the struck character's attribute set and the announcement, for
+	 * whose hit a blow is.
+	 */
+	static bool IsReturnedAsAHit(const FGameplayEffectSpec& Spec);
 
 	/** The stamp `FCataclysmHitDelivery::bIsAnExtraStrike` leaves on the effect (Flurry of the Dead). */
 	static const TCHAR* ExtraStrikeDataName;
@@ -2436,10 +2497,38 @@ public:
 	 *                      invalid tag takes every one
 	 * @param bEndEach      remove each effect once its share is dealt, and a bleed whose four seconds of
 	 *                      movement are spent too, which pays nothing (issue #918, ruled 2026-10-31)
+	 * @param OnlyAsked     when given, NOTHING IS DEALT AND NOTHING ENDS: what each instance would come to against the
+	 *                      target's defences now is added here instead, worked out by the same damage code. Each is
+	 *                      asked alone, so each meets the whole of the energy shield
 	 * @return how many effects were dealt; a spent bleed ended without pay is not counted
 	 */
 	static int32 DealRemainingDamageOverTime(const AActor* Owner, AActor* Target, float Percent,
-											 const FGameplayTag& OnlyGranting, bool bEndEach);
+											 const FGameplayTag& OnlyGranting, bool bEndEach,
+											 TArray<FCataclysmDamageResult>* OnlyAsked = nullptr);
+
+	/** Flagellant's switch: above nought, `DealAtOnceWhatWouldKill` does what it says for this character's enemies. */
+	static const TCHAR* DamageOverTimeDealtAtOnceStat;
+
+	/**
+	 * "When an enemy carries a debuff you also carry and your damage over time on it is enough to kill it, all that damage
+	 * is dealt at once. It deals no more than your damage over time had left to deal." Flagellant, the owner's Masochist
+	 * tree edit of 2026-12-21. Asked of the ENEMY, four times a second, for whoever's damage over time it carries.
+	 *
+	 * ENOUGH IS WHAT WOULD REACH ITS HEALTH, after its Armor, its resistance and its energy shield. While it has an energy
+	 * shield a Bleed counts nothing, because a Bleed deals nothing to it then.
+	 *
+	 * AN ENEMY THAT CANNOT DIE NOW KEEPS YOUR DAMAGE OVER TIME and is asked again: one no damage reaches, one an Unholy
+	 * Sigil protects or a take holds alive, one its own fight keeps above nought.
+	 *
+	 * @return how many damage over time effects were dealt at once
+	 */
+	static int32 DealAtOnceWhatWouldKill(AActor* Carrier);
+
+	/**
+	 * Where the damage code writes what a blow would come to, while `DealRemainingDamageOverTime` only asks; null at every
+	 * other moment. `UCataclysmVitalAttributeSet` answers and returns before the blow changes anything.
+	 */
+	static FCataclysmDamageResult* AnswerTo;
 
 	/**
 	 * Grant a tag for a duration and nothing else.
@@ -3123,14 +3212,26 @@ public:
 	 * Issue #1833, ruled 2026-09-30 under the owner's delegation: "Debuff
 	 * effects you apply last 30%-60% longer" and Chronomancer's Time-Lock's
 	 * "All debuffs you apply to enemies now last 50% longer". Asked in
-	 * `ApplyTagForDuration` when the target is hostile to the instigator, and
-	 * summed with `dot_duration`'s increases in `DamageOverTimeNumbers`. No
-	 * gameplay attribute; it is in `StatsWithNoAttribute()`.
+	 * `SecondsLaidOn` when the target is hostile to the instigator, and summed
+	 * with `dot_duration`'s increases in `DamageOverTimeNumbers` and
+	 * `ApplyShareOfHealthOverTime`. No gameplay attribute; it is in
+	 * `StatsWithNoAttribute()`.
 	 */
 	static const TCHAR* DebuffDurationStat;
 
 	/** One plus the source's increases to `debuff_duration`, floored at nought. */
 	static float DebuffDurationMultiplierOf(const UAbilitySystemComponent* Source);
+
+	/**
+	 * How long an effect of `Seconds` lasts on `Target` when `Instigator` lays it: lengthened by the instigator's
+	 * `debuff_duration` if the target is its enemy, then by what the target's own rows do to `EffectTag`
+	 * (`UCataclysmDebuffs::DurationOn`).
+	 *
+	 * THE ONE ANSWER FOR EVERY EFFECT THAT IS NOT DAMAGE OVER TIME, first laid or refreshed. Until 2026-12-21 only
+	 * `ApplyTagForDuration` asked `debuff_duration`, so a debuff that lowers a figure -- Weaken, Shred, Withered Touch,
+	 * Abyssal Aura, Battle Cry -- and a pin that raises the damage taken were never lengthened by it.
+	 */
+	static float SecondsLaidOn(AActor* Instigator, AActor* Target, const FGameplayTag& EffectTag, float Seconds);
 
 	/**
 	 * Percentage points off the health above which this character cannot

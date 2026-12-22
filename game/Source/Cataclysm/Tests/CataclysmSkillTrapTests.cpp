@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -1305,6 +1306,60 @@ CATACLYSM_TEST(FCataclysmHeavyNoCooldownTrapTest,
 	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
 	TestEqual(TEXT("control: a press at eleven tenths of the use time places the second"),
 		ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 2);
+	return true;
+}
+
+// ==========================================================================
+// A press whose skill's cost health pays (the Masochist tree edit, 2026-12-21)
+// ==========================================================================
+CATACLYSM_TEST(FCataclysmSkillTrapPressPaidFromHealthTest,
+	"Cataclysm.Traps.APressWhoseCostHealthPaysTakesItAsAHealthCost")
+{
+	using namespace CataclysmSkillTrapTest;
+
+	// THE CONTROL HOLDS THE SPECIAL TRAP FLAG ALONE AND PAYS MANA; THE OTHER ALSO HOLDS WATER TO BLOOD'S ROW.
+	FSkillTrapWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	FSkillTrapRig FromMana(Scope.World, FVector::ZeroVector);
+	FSkillTrapRig FromHealth(Scope.World, FVector(100.0f * M, 0.0f, 0.0f));
+	if (!FromMana.IsUsable(*this) || !FromHealth.IsUsable(*this))
+	{
+		return false;
+	}
+	FromMana.Holds({SkillTrapFlag(TEXT("Slot.Special"))});
+	FromHealth.Holds({SkillTrapFlag(TEXT("Slot.Special")),
+					  {FName(UCataclysmSkillTemplate::ManaPoolBecomesHealthStat), 1.0f}});
+
+	float ControlPaid = 0.0f;
+	for (const FSkillTrapRig* Who : {&FromMana, &FromHealth})
+	{
+		const bool bControl = Who == &FromMana;
+		FSkillTrapEventCount Costs(Who->System, TEXT("health_cost"));
+		Who->KeyDown(ECataclysmAbilitySlot::Special);
+		Who->KeyUp(ECataclysmAbilitySlot::Special);
+		if (!TestEqual(TEXT("set-up: the press placed a skill trap"), ACataclysmMinion::SkillTrapsOf(Who->Player).Num(), 1))
+		{
+			return false;
+		}
+		const float ManaPaid = 1000.0f - Who->Get(UCataclysmVitalAttributeSet::GetManaAttribute());
+		const float HealthPaid = 10000.0f - Who->Get(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		if (bControl)
+		{
+			ControlPaid = ManaPaid;
+			TestTrue(FString::Printf(TEXT("control: the press pays %.2f mana"), ManaPaid), ManaPaid > 0.0f);
+			TestEqual(TEXT("control: and no health"), HealthPaid, 0.0f, 0.01f);
+			TestEqual(TEXT("control: no health cost is heard"), Costs.Count, 0);
+		}
+		else
+		{
+			TestEqual(TEXT("with Water to Blood's row the press pays no mana"), ManaPaid, 0.0f, 0.01f);
+			TestEqual(TEXT("and as much health"), HealthPaid, ControlPaid, 0.01f);
+			TestEqual(TEXT("heard once as a health cost"), Costs.Count, 1);
+		}
+	}
 	return true;
 }
 

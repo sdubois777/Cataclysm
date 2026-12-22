@@ -76,7 +76,7 @@ float UCataclysmLowHealthRelief::NoteHealthChanged(AActor* Character)
 		return 0.0f;
 	}
 
-	const bool bAboveNow = Vitals->GetHealth() > Maximum * HealthShare;
+	const bool bAboveNow = UCataclysmHealthDebt::HealthCounted(AbilitySystem) > Maximum * HealthShare;
 	const bool bWasAbove = AbilitySystem->WasAboveLowHealth();
 
 	// REMEMBERED FIRST AND UNCONDITIONALLY, so a character that takes this

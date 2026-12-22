@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -20,6 +21,7 @@ const TCHAR* UCataclysmRetaliation::CannotBeMitigatedStat =
 	TEXT("retaliation_cannot_be_mitigated");
 const TCHAR* UCataclysmRetaliation::BlockedDamageAddedStat = TEXT("blocked_damage_added_to_next_retaliation");
 const TCHAR* UCataclysmRetaliation::BigHitShareStat = TEXT("retaliation_for_big_hits");
+const TCHAR* UCataclysmRetaliation::StrikesAsYourOwnHitsStat = TEXT("retaliation_strikes_as_your_own_hits");
 
 float UCataclysmRetaliation::TakenMultiplierOf(const AActor* Target)
 {
@@ -153,6 +155,67 @@ bool UCataclysmRetaliation::CannotBeMitigatedFor(
 		&& Asking->StatForSkill(FName(CannotBeMitigatedStat), FGameplayTagContainer(), 0.0f) > 0.0f;
 }
 
+bool UCataclysmRetaliation::StrikesAsYourOwnHitsFor(const UAbilitySystemComponent* Defender)
+{
+	const UCataclysmAbilitySystemComponent* Asking = Cast<const UCataclysmAbilitySystemComponent>(Defender);
+	return Asking
+		&& Asking->StatForSkill(FName(StrikesAsYourOwnHitsStat), FGameplayTagContainer(), 0.0f) > 0.0f;
+}
+
+namespace
+{
+	/**
+	 * How every payment of the retaliation stat is delivered: for a blow taken (`Pay`) and as a pulse (`PayPulseFor`).
+	 * Asked once for the whole payment, so every target of a wave takes the same kind of blow.
+	 */
+	FCataclysmHitDelivery RetaliationPaymentDelivery(const UAbilitySystemComponent* Defender)
+	{
+		// THREE THINGS THIS BLOW MAY NEVER DO, AND ONE IT MAY DO ONLY FOR A HOLDER OF RECIPROCITY. See `Pay` in the header
+		// for why each one, and note that the first is what stops two retaliating characters reflecting at one another
+		// without end. It became necessary the moment retaliation started going through the damage formula rather than
+		// around it.
+		FCataclysmHitDelivery Delivery;
+		Delivery.bCannotBeRetaliatedAgainst = true;
+		Delivery.bCarriesNoWeaponSubType = true;
+		Delivery.bCannotLeech = true;
+
+		// "YOUR RETALIATION CAN CRITICALLY STRIKE AND APPLIES YOUR AILMENTS, AS YOUR OWN HITS DO." The struck side works the
+		// critical strike out and rolls the ailments, as it does for every blow. The chances are asked with no skill's
+		// tags, because retaliation carries none.
+		const bool bAsAHit = UCataclysmRetaliation::StrikesAsYourOwnHitsFor(Defender);
+		Delivery.bCannotCriticallyStrike = !bAsAHit;
+		if (bAsAHit)
+		{
+			Delivery.AilmentChances = UCataclysmAilments::ChancesFor(Defender, FGameplayTagContainer());
+		}
+
+		// AND IT SAYS WHAT IT IS: a blow returned for a blow taken, which the player's hit log names as such rather than as
+		// an attack the defender made. Issue #2749 (B1).
+		Delivery.bIsRetaliation = true;
+
+		// AND ONE THING THE STRUCK CHARACTER MAY NOT DO TO IT, FOR A DEFENDER WHOSE ROWS SAY SO. Ruled 2026-10-12:
+		// "Retaliation damage cannot be reduced or mitigated by the attacker". A REFLECTED HIT IS PAID THROUGH `Pay` AND
+		// TAKES THE FLAG TOO: the sentence that reflects a melee hit pays it "back as retaliation damage". See
+		// `FCataclysmHitDelivery::bCannotBeMitigated` for what is skipped.
+		Delivery.bCannotBeMitigated = UCataclysmRetaliation::CannotBeMitigatedFor(Defender);
+		return Delivery;
+	}
+
+	/**
+	 * What a payment took, noted for the leech of a defender whose life leech applies to it. Issue #1048, the Masochist's
+	 * Feeding Wound; the flag is nought for every other character. WHAT ITS CRITICAL STRIKES TOOK IS NOTED APART, for
+	 * Crimson Pact's "Only your critical strikes leech life, and they leech twice as much".
+	 */
+	void NoteRetaliationForLeech(UAbilitySystemComponent* Defender, float TakenAltogether, float TakenByCriticalStrikes)
+	{
+		if (TakenAltogether > 0.0f && UCataclysmRetaliation::LeechesFor(Defender))
+		{
+			UCataclysmLeech::NoteRetaliation(Defender, TakenAltogether - TakenByCriticalStrikes, /*bCritical=*/false);
+			UCataclysmLeech::NoteRetaliation(Defender, TakenByCriticalStrikes, /*bCritical=*/true);
+		}
+	}
+}
+
 TArray<AActor*> UCataclysmRetaliation::TargetsOf(
 	const UAbilitySystemComponent* Defender, AActor* Attacker)
 {
@@ -255,27 +318,23 @@ float UCataclysmRetaliation::PayPulseFor(UAbilitySystemComponent* Defender, AAct
 		return 0.0f;
 	}
 
-	// DELIVERED AS `Pay` DELIVERS: no retaliation back, no critical strike, no weapon subtype, no ordinary leech, marked as
-	// a retaliation payment, and unmitigated where the defender's row says so.
-	FCataclysmHitDelivery Delivery;
-	Delivery.bCannotBeRetaliatedAgainst = true;
-	Delivery.bCannotCriticallyStrike = true;
-	Delivery.bCarriesNoWeaponSubType = true;
-	Delivery.bCannotLeech = true;
-	Delivery.bIsRetaliation = true;
-	Delivery.bCannotBeMitigated = CannotBeMitigatedFor(Defender);
+	const FCataclysmHitDelivery Delivery = RetaliationPaymentDelivery(Defender);
 
 	const FCataclysmAilmentKind* Bleed = bApplyBleed ? UCataclysmAilments::KindNamed(TEXT("Bleed")) : nullptr;
 	float TakenAltogether = 0.0f;
+	float TakenByCriticalStrikes = 0.0f;
 	for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(Instigator->GetWorld(), Instigator,
 																	Instigator->GetActorLocation(),
 																	RadiusMetres * CentimetresPerMetre))
 	{
 		const float Before = HealthOfRetaliationTarget(Target);
 		// AND THORNWALL'S STACKS ON THIS TARGET, a multiplier of its own (V3a, 2026-11-25).
-		UCataclysmSkillEffects::ApplyDirectDamage(Instigator, Target, Amount * TakenMultiplierOf(Target), Delivery);
+		FCataclysmDamageResult Resolved;
+		UCataclysmSkillEffects::ApplyDirectDamage(Instigator, Target, Amount * TakenMultiplierOf(Target), Delivery,
+												  &Resolved);
 		const float Taken = FMath::Max(0.0f, Before - HealthOfRetaliationTarget(Target));
 		TakenAltogether += Taken;
+		TakenByCriticalStrikes += Resolved.bWasCritical ? Taken : 0.0f;
 		Paying->ActOnEvent(FName(TEXT("retaliation_dealt")), /*EventTags=*/nullptr, /*EventAmount=*/Taken,
 						   /*bLanded=*/Taken > 0.0f, Target);
 		// "THIS ALSO APPLIES BLEED TO EVERY ENEMY IT STRIKES": an enemy it took health from. Laid directly, as the
@@ -288,10 +347,7 @@ float UCataclysmRetaliation::PayPulseFor(UAbilitySystemComponent* Defender, AAct
 		}
 	}
 
-	if (TakenAltogether > 0.0f && LeechesFor(Defender))
-	{
-		UCataclysmLeech::NoteRetaliation(Defender, TakenAltogether);
-	}
+	NoteRetaliationForLeech(Defender, TakenAltogether, TakenByCriticalStrikes);
 	return TakenAltogether;
 }
 
@@ -337,28 +393,7 @@ float UCataclysmRetaliation::Pay(UAbilitySystemComponent* Defender,
 		return 0.0f;
 	}
 
-	// FOUR THINGS THIS BLOW MAY NOT DO. See the header for why each one, and
-	// note that the first is what stops two retaliating characters reflecting
-	// at one another without end. It became necessary the moment retaliation
-	// started going through the damage formula rather than around it.
-	FCataclysmHitDelivery Delivery;
-	Delivery.bCannotBeRetaliatedAgainst = true;
-	Delivery.bCannotCriticallyStrike = true;
-	Delivery.bCarriesNoWeaponSubType = true;
-	Delivery.bCannotLeech = true;
-
-	// AND IT SAYS WHAT IT IS: a blow returned for a blow taken, which the player's hit log names as such rather than as
-	// an attack the defender made. Issue #2749 (B1). It changes nothing about how the blow resolves.
-	Delivery.bIsRetaliation = true;
-
-	// AND ONE THING THE STRUCK CHARACTER MAY NOT DO TO IT, FOR A DEFENDER WHOSE
-	// ROWS SAY SO. Ruled 2026-10-12: "Retaliation damage cannot be reduced or
-	// mitigated by the attacker". Asked once for the whole payment, so every
-	// target of a wave takes the same kind of blow. A REFLECTED HIT IS PAID
-	// THROUGH THIS FUNCTION AND TAKES THE FLAG TOO: the sentence that reflects a
-	// melee hit pays it "back as retaliation damage". See
-	// `FCataclysmHitDelivery::bCannotBeMitigated` for what is skipped.
-	Delivery.bCannotBeMitigated = CannotBeMitigatedFor(Defender);
+	const FCataclysmHitDelivery Delivery = RetaliationPaymentDelivery(Defender);
 
 	// AND WHAT BLOCKS STORED, ON THE FIRST BLOW OF THIS PAYMENT ONLY. The War vow options' second slice, V2b,
 	// 2026-11-25: Spiteful Guard, "Blocked damage is stored and added to your next retaliation hit". The whole store,
@@ -376,6 +411,7 @@ float UCataclysmRetaliation::Pay(UAbilitySystemComponent* Defender,
 	}
 
 	float TakenAltogether = 0.0f;
+	float TakenByCriticalStrikes = 0.0f;
 	for (AActor* Target : Targets)
 	{
 		// MEASURED RATHER THAN ASSUMED, and that is the design's overkill rule.
@@ -385,12 +421,14 @@ float UCataclysmRetaliation::Pay(UAbilitySystemComponent* Defender,
 		const float Before = HealthOfRetaliationTarget(Target);
 		// AND THORNWALL'S STACKS ON THIS TARGET, a multiplier of its own on the receiving side, of the whole blow sent,
 		// what blocks stored included (V3a, ruled 2026-11-25).
+		FCataclysmDamageResult Resolved;
 		UCataclysmSkillEffects::ApplyDirectDamage(Instigator, Target, (Amount + Stored) * TakenMultiplierOf(Target),
-												  Delivery);
+												  Delivery, &Resolved);
 		Stored = 0.0f;
 		const float Taken =
 			FMath::Max(0.0f, Before - HealthOfRetaliationTarget(Target));
 		TakenAltogether += Taken;
+		TakenByCriticalStrikes += Resolved.bWasCritical ? Taken : 0.0f;
 
 		// AND THE DEFENDER'S ROWS HEAR OF IT, once for each target, with that
 		// target and what reached its health. Issue #1833 group D: "Your
@@ -405,13 +443,8 @@ float UCataclysmRetaliation::Pay(UAbilitySystemComponent* Defender,
 		}
 	}
 
-	// AND THE DEFENDER LEECHES FROM IT, IF IT HAS BOUGHT THAT. Issue #1048, the
-	// Masochist's Feeding Wound. Nothing happens for anybody else, because the
-	// flag is zero for every character without that capstone option.
-	if (TakenAltogether > 0.0f && LeechesFor(Defender))
-	{
-		UCataclysmLeech::NoteRetaliation(Defender, TakenAltogether);
-	}
+	// AND THE DEFENDER LEECHES FROM IT, IF IT HAS BOUGHT THAT.
+	NoteRetaliationForLeech(Defender, TakenAltogether, TakenByCriticalStrikes);
 
 	return TakenAltogether;
 }

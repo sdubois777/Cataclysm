@@ -174,6 +174,30 @@ public:
 	static int32 CountCarriedOn(const UAbilitySystemComponent* AbilitySystem);
 
 	/**
+	 * Above nought, a big hit costs the character its oldest debuff instead of a third of the hit: Stigmatic. "While you
+	 * carry a debuff that a cleanse can remove, a hit that would take more than 10% of your maximum health removes the
+	 * oldest one and deals a third less damage, at most once every 5 seconds." The owner's Masochist tree edit of
+	 * 2026-12-21.
+	 */
+	static const TCHAR* SpentOnABigHitStat;
+	static constexpr float SpentOnABigHitLessShare = 1.0f / 3.0f;
+	static constexpr float SpentOnABigHitEverySeconds = 5.0f;
+
+	/**
+	 * A hit would take this much from a character of this much maximum health: whether a debuff is given for a third of it,
+	 * which removes the debuff and starts the wait. What a big hit is, `UCataclysmAbilitySystemComponent::IsBigHit` says,
+	 * so what an energy shield or a barrier would take counts, and so does what would be past the health held.
+	 */
+	static bool SpendOneOnABigHit(UCataclysmAbilitySystemComponent* Struck, float WouldTake, float MaximumHealth);
+
+	/**
+	 * Remove the oldest debuff that `Cleanse` would remove, and nothing else; whether there was one. The oldest is the one
+	 * laid or renewed longest ago. IT IS NOT ANNOUNCED AS A CLEANSE, so the stacks a floor rule clears at a cleanse stay.
+	 * Both are judgements.
+	 */
+	static bool RemoveTheOldest(UAbilitySystemComponent* AbilitySystem);
+
+	/**
 	 * Cleanse a character: every timed effect on it that grants a tag under `DebuffRoots` and that somebody else put
 	 * there is removed, and the cleanse is announced on `UCataclysmCombatEvents::OnCleansed` so the dungeon game mode
 	 * can clear the stacks whose rows say they are cleansed. Ruled by the coordinating session under the owner's
@@ -242,6 +266,13 @@ public:
 	 */
 	static bool ShareADebuff(const UAbilitySystemComponent* AbilitySystem,
 							 const AActor* Other);
+
+	/**
+	 * How many debuffs on this character `Other` carries too, compared as `ShareADebuff` compares them. Twice as many
+	 * under Vessel of Plagues, by which "each debuff on you counts twice for everything that counts the debuffs on you".
+	 * Doctrine of Pain pays for each, the owner's Masochist tree edit of 2026-12-21.
+	 */
+	static int32 CountSharedWith(const UAbilitySystemComponent* AbilitySystem, const AActor* Other);
 
 	/**
 	 * The stat naming the attacker's increased damage against a target carrying
@@ -518,6 +549,10 @@ public:
 	 * BUT NOT CONVERTED DAMAGE NOT YET TAKEN, whose total is fixed when it is
 	 * converted (ruled 2026-11-01). Held, it would keep ticking for as long as
 	 * its carrier stayed above half health, with no bound.
+	 *
+	 * AND NEVER A STUN, the owner's Masochist tree edit of 2026-12-21: "Debuffs on
+	 * you, except a stun, no longer expire while you are above 50% health." Held, a
+	 * stun lasted until its carrier fell to half health.
 	 *
 	 * A CORPSE IS SKIPPED, the same guard every job on the per-character step
 	 * opens with: a creature is destroyed on the step after it dies, so there is

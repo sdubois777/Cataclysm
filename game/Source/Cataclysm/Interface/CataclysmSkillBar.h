@@ -190,7 +190,16 @@ struct CATACLYSM_API FCataclysmSkillBarSlot
 	float FervourCost = 0.0f;
 
 	/**
-	 * Whether the character holds less Fervour than one use costs. Issue #1478.
+	 * How much of that Fervour is missing and would be paid for with health by a use now, in Fervour: Sanguine Ledger, the
+	 * Masochist tree edit of 2026-12-21 (`UCataclysmGameplayAbility::FervourShortfallPaidFromHealth`). Above nought the
+	 * box is not short of Fervour, and the pop-up's cost line says what it takes instead.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
+	float FervourPaidFromHealth = 0.0f;
+
+	/**
+	 * Whether the character holds less Fervour than one use costs, and may not
+	 * pay for the rest with health (`FervourPaidFromHealth`). Issue #1478.
 	 *
 	 * A SECOND REASON FOR `bAffordable` TO BE FALSE, KEPT APART SO IT CAN BE
 	 * NAMED. A War character has no Fervour bar on screen at all, because
@@ -496,7 +505,7 @@ public:
 	 * casts from health.
 	 *
 	 * `UCataclysmGameplayAbility::PoolCovers` DECIDES IT, so equal is enough for
-	 * mana and strictly more is needed for health, exactly as `CheckCost` asks.
+	 * mana, and health has its two limits, exactly as `CheckCost` asks.
 	 * A bar that greyed out a skill the character could actually cast would be
 	 * worse than no bar.
 	 *

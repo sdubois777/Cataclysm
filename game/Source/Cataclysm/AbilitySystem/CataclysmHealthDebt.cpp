@@ -3,6 +3,8 @@
 #include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmDamageConversion.h"
+#include "AbilitySystem/CataclysmLowHealthRelief.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -24,6 +26,62 @@ const TCHAR* UCataclysmHealthDebt::UnpayableBecomesDebtStat =
 
 const TCHAR* UCataclysmHealthDebt::ClearedOnDroppingLowStat =
 	TEXT("debt_cleared_on_dropping_low");
+
+const TCHAR* UCataclysmHealthDebt::OwedCountsAsMissingStat =
+	TEXT("health_owed_counts_as_missing");
+
+float UCataclysmHealthDebt::HealthCounted(const UAbilitySystemComponent* AbilitySystem)
+{
+	const UCataclysmVitalAttributeSet* Vitals =
+		AbilitySystem ? AbilitySystem->GetSet<UCataclysmVitalAttributeSet>() : nullptr;
+	if (!Vitals)
+	{
+		return 0.0f;
+	}
+	float Counted = Vitals->GetHealth();
+	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	if (Cataclysm && Cataclysm->HealthOwedCountsAsMissing())
+	{
+		if (const UCataclysmClassResourceAttributeSet* Resource =
+				AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>())
+		{
+			// LESS WHAT IS BEING PAID AT THIS MOMENT: see `NoteHealthDebtBeingPaid`.
+			Counted -= FMath::Max(0.0f, Resource->GetHealthOwed() - Cataclysm->HealthDebtBeingPaid());
+		}
+	}
+	return FMath::Max(0.0f, Counted);
+}
+
+float UCataclysmHealthDebt::HealthCountedPercent(const UAbilitySystemComponent* AbilitySystem)
+{
+	const UCataclysmVitalAttributeSet* Vitals =
+		AbilitySystem ? AbilitySystem->GetSet<UCataclysmVitalAttributeSet>() : nullptr;
+	const float Maximum = Vitals ? Vitals->GetMaxHealth() : 0.0f;
+	return Maximum > 0.0f ? FMath::Clamp(HealthCounted(AbilitySystem) / Maximum * 100.0f, 0.0f, 100.0f) : -1.0f;
+}
+
+void UCataclysmHealthDebt::NoteHealthLevelMoved(UAbilitySystemComponent* AbilitySystem)
+{
+	if (!AbilitySystem)
+	{
+		return;
+	}
+	AActor* Avatar = AbilitySystem->GetAvatarActor();
+
+	// The Breaking Point: "When you drop below 50% health". Issue #985.
+	UCataclysmDamageConversion::NoteHealthChanged(Avatar);
+
+	// Rock Bottom: "Dropping below 20% health clears all outstanding debt and grants 50 Fervour". Issue #1069. A line,
+	// a memory of where health was and a cooldown of its own, so a character holding both nodes gets each at its moment.
+	// Its answer is for tests.
+	UCataclysmLowHealthRelief::NoteHealthChanged(Avatar);
+
+	// The worn rows on a fall below a share of maximum health. Issue #1833 group D part 2.
+	if (UCataclysmAbilitySystemComponent* Crossing = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
+	{
+		Crossing->NoteHealthForCrossing();
+	}
+}
 
 float UCataclysmHealthDebt::DeferredSharePercent(
 	const UAbilitySystemComponent* AbilitySystem)
@@ -72,17 +130,20 @@ void UCataclysmHealthDebt::Defer(UAbilitySystemComponent* AbilitySystem,
 		return;
 	}
 
-	// ADDED TO WHAT IS ALREADY OWED RATHER THAN REPLACING IT. A character can
-	// cast twice before the first debt falls due, and the design treats what is
-	// owed as one amount: the Rolling Debt node speaks of "the delay on what is
-	// owed", singular.
-	AbilitySystem->ApplyModToAttribute(Owed, EGameplayModOp::Additive, Amount);
-
+	// THE DUE TIME BEFORE THE AMOUNT. Owing more can carry the counted health below Rock Bottom's line (Deficit), and
+	// that clears the debt and its due time inside the write below. Set afterwards, the due time would stand for a debt
+	// that is gone, and the next one would fall due by it.
 	if (UCataclysmAbilitySystemComponent* Cataclysm =
 			Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
 		Cataclysm->NoteHealthDebtDueIn(DelaySeconds);
 	}
+
+	// ADDED TO WHAT IS ALREADY OWED RATHER THAN REPLACING IT. A character can
+	// cast twice before the first debt falls due, and the design treats what is
+	// owed as one amount: the Rolling Debt node speaks of "the delay on what is
+	// owed", singular.
+	AbilitySystem->ApplyModToAttribute(Owed, EGameplayModOp::Additive, Amount);
 }
 
 float UCataclysmHealthDebt::DrainedInStep(float Remaining, float SecondsLeft,
@@ -186,9 +247,15 @@ float UCataclysmHealthDebt::DrainIfDue(AActor* Character, float SecondsInStep)
 	// something a player can watch happen and what carries health across Rock
 	// Bottom's threshold on the way down. The amount is the same; only its
 	// arrival is spread out.
+	//
+	// THE LEVEL HEALTH COUNTS AT DOES NOT MOVE WHILE A DEBT IS PAID (Deficit): health and debt fall by the same amount,
+	// in two writes. Marked as being paid for the first of them, or every rule on a health line would see a fall by this
+	// step's amount and a rise again.
+	AbilitySystem->NoteHealthDebtBeingPaid(Taken);
 	AbilitySystem->ApplyModToAttribute(
 		UCataclysmVitalAttributeSet::GetHealthAttribute(),
 		EGameplayModOp::Additive, -Taken);
+	AbilitySystem->NoteHealthDebtBeingPaid(0.0f);
 
 	// AND WHAT WAS TAKEN IS NO LONGER OWED. The debt shrinks as it drains, which
 	// is the whole difference between this and
@@ -199,7 +266,10 @@ float UCataclysmHealthDebt::DrainIfDue(AActor* Character, float SecondsInStep)
 	// could not afford it has still been charged; whether being unable to afford
 	// it kills them is issue #971's question and The Reckoning's sentence, and
 	// neither is answered here.
-	const float Left = FMath::Max(0.0f, Amount - Taken);
+	//
+	// FROM WHAT IS OWED NOW, NOT FROM WHAT WAS OWED ABOVE. The write of health can carry it below a fifth, and Rock
+	// Bottom then clears the debt inside that write; until 2026-12-21 this line wrote the rest of it back.
+	const float Left = FMath::Max(0.0f, AbilitySystem->GetNumericAttribute(Owed) - Taken);
 	AbilitySystem->SetNumericAttributeBase(Owed, Left);
 	if (Left <= 0.0f)
 	{
@@ -408,6 +478,15 @@ float UCataclysmHealthDebt::DrainWhileDebtExceedsHealth(AActor* Character,
 	// otherwise be a coin toss on floating point.
 	if (Amount <= 0.0f || Amount <= Current)
 	{
+		AbilitySystem->NoteHealthDebtExceedsHealth(false);
+		return 0.0f;
+	}
+
+	// ROLLING DEBT: "With The Reckoning, you begin to bleed out 0.5 seconds later per point." The owner's Masochist tree
+	// edit, 2026-12-21. The wait begins anew each time the debt comes to exceed health. Without the node it is nothing.
+	if (AbilitySystem->NoteHealthDebtExceedsHealth(true)
+		< FMath::Min(DelayExtensionSeconds(AbilitySystem), MaxDelayExtensionSeconds))
+	{
 		return 0.0f;
 	}
 
@@ -560,6 +639,14 @@ float UCataclysmHealthDebt::AmountUnpayable(float Charge, float CurrentHealth,
 	// amount that would then be subtracted from what it owes.
 	const float Available = FMath::Max(0.0f, CurrentHealth - LeastHealthLeft);
 	return FMath::Max(0.0f, Charge - Available);
+}
+
+float UCataclysmHealthDebt::LargestCostTakenFrom(const UAbilitySystemComponent* AbilitySystem, float Health)
+{
+	const float ShareTakenAtOnce = 1.0f - DeferredSharePercent(AbilitySystem) / 100.0f;
+	return ShareTakenAtOnce <= 0.0f || UnpayableBecomesDebt(AbilitySystem)
+		? TNumericLimits<float>::Max()
+		: FMath::Max(0.0f, Health) / ShareTakenAtOnce;
 }
 
 float UCataclysmHealthDebt::ClearOnDroppingLow(AActor* Character)

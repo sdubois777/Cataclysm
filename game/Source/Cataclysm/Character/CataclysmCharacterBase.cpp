@@ -30,6 +30,7 @@
 #include "AbilitySystem/CataclysmSharedBuffs.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 // For the side a body's pass-through bit is read from. Issue #2861.
 #include "AbilitySystem/CataclysmTeams.h"
@@ -268,8 +269,8 @@ void ACataclysmCharacterBase::RegenerationStep()
 	}
 
 	// AND FERVOUR MAY ARRIVE FROM THE PASSAGE OF TIME ALONE. Issue #1008. The
-	// Masochist's Low Life keystone reads "While at or below 35% health you gain
-	// 10 Fervour per second", and it is the first thing that fills the pool
+	// Masochist's Bloodletting reads "While you are at or below 50% health, you
+	// gain 0.5 Fervour per second per point", and it fills the pool
 	// without health having moved at all.
 	//
 	// A FIFTH JOB ON THIS STEP RATHER THAN A TIMER OF ITS OWN, for the reason
@@ -371,15 +372,15 @@ void ACataclysmCharacterBase::RegenerationStep()
 	}
 
 	// AND A CHARACTER LOW ENOUGH ON HEALTH MAY RELEASE A NOVA. Issue #1050.
-	// The Masochist's Unstable Aura reads "While at or below 10% health, you
-	// release a nova every 5 seconds dealing damage equal to 1% of your
-	// missing health per point to enemies within 6 metres", and it is the
-	// only thing in the game that DEALS damage without the character acting.
+	// The Masochist's Unstable Aura reads "While you are at or below 50% health,
+	// you release a nova every 3 seconds dealing 10% of your weapon damage per
+	// point to enemies within 6 metres. It is not a hit". It deals damage without
+	// the character acting.
 	//
 	// A SIXTH JOB ON THIS STEP RATHER THAN A TIMER OF ITS OWN, for the reason
 	// the debt and the Fervour above both give: this already runs several
 	// times a second, and a timer per character is one more thing to cancel
-	// when one dies. The five second interval is kept by a timestamp on the
+	// when one dies. The three second interval is kept by a timestamp on the
 	// ability system component rather than by how often this is called.
 	//
 	// IT REFUSES A CORPSE ITSELF rather than sitting inside the branch above.
@@ -399,8 +400,8 @@ void ACataclysmCharacterBase::RegenerationStep()
 	//
 	// A SEVENTH JOB ON THIS STEP RATHER THAN A TIMER OF ITS OWN, for the reason
 	// every one above gives. Its three second interval is kept by a timestamp on
-	// the ability system component, separate from the nova's five, so a
-	// character holding both nodes runs each at its own rate.
+	// the ability system component, separate from the nova's own, so neither
+	// node's release sets the other's back.
 	//
 	// AFTER THE NOVA AND NOT BEFORE IT, though nothing today depends on the
 	// order: they touch different things, one dealing damage and one applying a
@@ -408,6 +409,22 @@ void ACataclysmCharacterBase::RegenerationStep()
 	//
 	// IT REFUSES A CORPSE ITSELF, the same as the nova and for the same reason.
 	UCataclysmContagion::AuraStep(this);
+
+	// AND WHAT A CHARACTER DOES EVERY SECOND BECAUSE A SECOND HAS PASSED, on one clock, so that all of it happens in the
+	// same moment and in this order. The owner's Masochist tree edit of 2026-12-21. Doctrine Made Flesh: "Every second,
+	// every debuff on you except a stun or Madness is also put on each enemy within 6 metres, for 2 seconds."
+	if (UCataclysmAbilitySystemComponent* EachSecond =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(this));
+		EachSecond && EachSecond->CountTowardTheNextSecond(UCataclysmRegeneration::StepSeconds))
+	{
+		UCataclysmContagion::CopyEveryDebuff(this);
+		// AFTER THE COPIES, so that Doctrine of Pain counts what they have just laid.
+		UCataclysmNova::EachSecond(this);
+	}
+
+	// AND A RUNNING BUFF THAT COUNTS THE FERVOUR HELD COUNTS IT AGAIN, because what counts as held moves with health too:
+	// Low Life, the same tree edit.
+	UCataclysmSkillTemplate::RecountFervourHeld(this);
 
 	// AND THE DEBUFFS ON A CHARACTER MAY BE HELD STILL RATHER THAN COUNTING
 	// DOWN. Issue #1070. The Masochist's Ceaseless Penance reads "Debuffs on you
@@ -556,6 +573,12 @@ void ACataclysmCharacterBase::RegenerationStep()
 	// the Ground Pound is, so an enemy walking in is caught a quarter of a second late at worst; the call answers
 	// nought for every character holding no such row and refuses a corpse itself. Its return value is for tests.
 	UCataclysmTimeLockRift::Step(this);
+
+	// AND A CHARACTER THAT ANOTHER'S DAMAGE OVER TIME IS ENOUGH TO KILL TAKES ALL OF IT NOW. Flagellant, the owner's
+	// Masochist tree edit of 2026-12-21. ASKED OF THE ONE THAT CARRIES IT, because four things can make it true at any
+	// moment: its health falls, the damage over time on it grows, and either of the two gains a debuff the other carries.
+	// So it dies a quarter of a second late at worst. It refuses a corpse itself; its return value is for tests.
+	UCataclysmSkillEffects::DealAtOnceWhatWouldKill(this);
 
 	// AND WHATEVER A SUBCLASS KEEPS THAT MUST BE ASKED FOR AGAIN AS TIME PASSES.
 	// Issue #1821. LAST, so it sees this step's movement sample and every write

@@ -183,11 +183,13 @@ private:
 	 * figures, in `ReservedHex` (health's shade when null). Health (issue #1833)
 	 * and Fervour (issue #1160) have one; only Fervour's is labelled.
 	 * `Maximum` is always the whole maximum, reserved part included.
+	 * `Counted`, for health and Fervour, is what the character counts as having, which the figures name when it is not
+	 * `Current`. When it is less, the fill above it is drawn as owed (Deficit, 2026-12-21).
 	 */
 	void DrawPlayerPool(float Top, float Current, float Maximum,
 						const TCHAR* FillHex, float Reserved = 0.0f,
 						const TCHAR* ReservedHex = nullptr,
-						bool bLabelReserved = false);
+						bool bLabelReserved = false, float Counted = -1.0f);
 
 	/**
 	 * The player's six ability slots, along the bottom middle of the screen.

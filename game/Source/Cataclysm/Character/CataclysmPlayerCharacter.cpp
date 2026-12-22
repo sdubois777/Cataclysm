@@ -1338,6 +1338,13 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 		return;
 	}
 
+	// NOR DAMAGE THAT IS NOT A HIT, which one of the Masochist tree's novas deals: "It is not a hit". The owner's edit of
+	// 2026-12-21. The kill such damage makes is still this character's kill.
+	if (Notice.bNotAHit)
+	{
+		return;
+	}
+
 	// BUT ONE OF FLURRY OF THE DEAD'S EXTRA STRIKES GOES ON, AS ANY HIT: the project owner's ruling of 2026-11-26 ("yes",
 	// its extra strikes do trigger on-hit effects), so each raises `hit_dealt` and `critical_strike` and pays a critical
 	// strike's Fervour. The bundle had returned here for it, by an earlier ruling the owner's replaced.
@@ -1414,10 +1421,12 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	const int32 WasCriticalForHitDealt = Acting->SetHitBeingAnnouncedCritical(Notice.bCritical ? 1 : 0);
 	// WHETHER THIS IS A HIT OF THE WEARER'S, held around every event this function raises for it, for the two drawbacks
 	// that change the chance rolls made for a hit (`CataclysmChanceRolls`). Not a follower's blow and not a blow returned
-	// for a blow taken, as the coordinating session ruled on 2026-12-18 (R3). The new-code drawbacks' slice 5. ONE OF
+	// for a blow taken, as the coordinating session ruled on 2026-12-18 (R3), unless Reciprocity makes it strike as this
+	// character's own hits do. The new-code drawbacks' slice 5. ONE OF
 	// THE TWO THINGS HERE THAT STILL TELL A FOLLOWER'S BLOW APART: the drawbacks' own question, not an effect.
-	const int32 WasTheWearers = Acting->SetHitBeingAnnouncedAsTheWearers(
-		!bAFollowersBlow && !Notice.bRetaliation ? (Notice.bCritical ? 1 : 0) : -1);
+	const bool bThisCharactersHit = !bAFollowersBlow && (!Notice.bRetaliation || Notice.bReturnedAsAHit);
+	const int32 WasTheWearers =
+		Acting->SetHitBeingAnnouncedAsTheWearers(bThisCharactersHit ? (Notice.bCritical ? 1 : 0) : -1);
 	ON_SCOPE_EXIT { Acting->SetHitBeingAnnouncedAsTheWearers(WasTheWearers); };
 	// AND THE MULTIPLIER IT WAS DEALT AT, for an `echo_hit_later` echo struck at it (issue #3258, 2026-12-11).
 	const float WasCritMultiplier = Acting->SetHitBeingAnnouncedCritMultiplier(Notice.CritMultiplier);
@@ -4596,6 +4605,11 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowDebt(
 				Ar.Logf(TEXT("  which is %.1f%% of maximum health, and that is "
 							 "what the damage bonuses read"),
 						Owed / Maximum * 100.0f);
+				if (ASC->HealthOwedCountsAsMissing())
+				{
+					Ar.Logf(TEXT("  Deficit: it counts as missing, so every rule on how low health is reads %.1f%%."),
+							Debt::HealthCountedPercent(ASC));
+				}
 			}
 
 			const bool bOnlyAKill = Debt::IsClearedOnlyByAKill(ASC);

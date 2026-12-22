@@ -169,6 +169,28 @@ public:
 						const FGameplayTagContainer& SkillTags, float Overkill = 0.0f, float SkillsOwnPercent = 0.0f);
 
 	/**
+	 * The stat naming what share of the health enemy hits took the character's next melee hit gives back, as a percentage:
+	 * Flesh Craver's 25. "Your melee hits give back, as Life Leech, a quarter of the health enemy hits took from you since
+	 * your last melee hit, counting only the last 5 seconds." The owner's Masochist tree edit of 2026-12-21.
+	 */
+	static const TCHAR* MeleeHitsReturnDamageTakenStat;
+
+	/** How far back Flesh Craver counts, in seconds. */
+	static constexpr float DamageReturnedWithinSeconds = 5.0f;
+
+	/** Record the health one hit of an enemy's took from this character, for `ReturnDamageTaken`. */
+	static void NoteHealthTakenByAnEnemysHit(UCataclysmAbilitySystemComponent& Struck, float HealthTaken);
+
+	/**
+	 * A melee hit of this character's landed: owe it its share of what was recorded, as a payment of life leech over the
+	 * leech's own time, and forget the record. Answers what is owed.
+	 *
+	 * THE SHARE IS THE SENTENCE'S, so what raises life leech does not raise it. A character whose life leech is taken away
+	 * ("You have no health leech") is owed nothing, for this is life leech too. Both are judgements.
+	 */
+	static float ReturnDamageTaken(UAbilitySystemComponent* Attacker, const FGameplayTagContainer& SkillTags);
+
+	/**
 	 * Iron Will, the owner's Berserker tree edit of 2026-12-21: "20% of the damage your hits deal beyond an enemy's
 	 * remaining life is leeched as life." The per cent of `NoteHit`'s `Overkill` paid as life leech.
 	 *
@@ -183,12 +205,9 @@ public:
 	 * Start a payout on a character whose retaliation took this much. Issue
 	 * #1048.
 	 *
-	 * A SECOND WAY IN, BECAUSE RETALIATION IS NOT A HIT AND MUST NOT BECOME ONE.
-	 * `NoteHit` above is reached where the `Damage` meta attribute is
-	 * intercepted; retaliation writes the `Health` attribute directly, on
-	 * purpose, so that it cannot critically strike, cannot apply an ailment and
-	 * cannot be retaliated against in turn. It therefore never reaches `NoteHit`
-	 * and leeches nothing for every character in the game.
+	 * A SECOND WAY IN, BECAUSE A RETALIATION BLOW LEECHES NOTHING BY ITSELF: it is
+	 * marked `FCataclysmHitDelivery::bCannotLeech`, so `NoteHit` above is never
+	 * asked for it.
 	 *
 	 * THE MASOCHIST'S FEEDING WOUND BUYS THE EXCEPTION: "Your life leech applies
 	 * to your retaliation damage as well as to your attacks." This is only
@@ -204,9 +223,12 @@ public:
 	 * The caller passes what was ACTUALLY taken off the targets rather than what
 	 * was sent, which is what keeps the design's rule that "overkill does not
 	 * count" true here as well.
+	 *
+	 * @param bCritical  whether critical strikes took it, which only the retaliation of a holder of the Masochist's
+	 *                   Reciprocity makes (2026-12-21). For a row that asks, as Crimson Pact's do.
 	 */
 	static void NoteRetaliation(UAbilitySystemComponent* Retaliator,
-								float DamageDealt);
+								float DamageDealt, bool bCritical = false);
 
 	/**
 	 * A minion's or a thrall's blow took this much from its target: its commander leeches the share its

@@ -456,9 +456,9 @@ CATACLYSM_RETALIATION_TEST(FCataclysmRetaliationGrowsWithTheResourceTest,
 {
 	using namespace CataclysmRetaliationTest;
 
-	// THE MASOCHIST'S RECIPROCITY KEYSTONE, END TO END: "Your Retaliation damage
-	// is increased by 1% for each point of Fervour you currently hold."
-	// Issue #980.
+	// A BONUS THAT GROWS WITH THE FERVOUR HELD, END TO END, as the Bulwark's
+	// Endless Spite is and as the Masochist's Reciprocity was until the owner's
+	// edit of 2026-12-21. Issue #980.
 	//
 	// WHAT THIS CATCHES THAT NOTHING ELSE COULD. The blow sent back used to be
 	// read straight off the `Retaliation` gameplay attribute, and a bonus whose
@@ -493,12 +493,12 @@ CATACLYSM_RETALIATION_TEST(FCataclysmRetaliationGrowsWithTheResourceTest,
 	// worth one percentage point per point of the pool held, over a base equal
 	// to the attribute, so a character holding nothing gets exactly what it got
 	// before this existed.
-	FCataclysmStatModifier Reciprocity;
-	Reciprocity.Bucket = ECataclysmStatBucket::Increased;
-	Reciprocity.Source = ECataclysmModifierSource::PassiveKeystone;
-	Reciprocity.Value = 1.0f;
-	Reciprocity.Scale = ECataclysmStatScale::PerPointOfClassResourceHeld;
-	Reciprocity.ScaleStep = 1.0f;
+	FCataclysmStatModifier PerPointHeld;
+	PerPointHeld.Bucket = ECataclysmStatBucket::Increased;
+	PerPointHeld.Source = ECataclysmModifierSource::PassiveKeystone;
+	PerPointHeld.Value = 1.0f;
+	PerPointHeld.Scale = ECataclysmStatScale::PerPointOfClassResourceHeld;
+	PerPointHeld.ScaleStep = 1.0f;
 
 	FCataclysmStatInputs Inputs;
 	// TWENTY, NOT A HUNDRED, SINCE ISSUE #1227. Retaliation is percentage
@@ -506,7 +506,7 @@ CATACLYSM_RETALIATION_TEST(FCataclysmRetaliationGrowsWithTheResourceTest,
 	// 500 blow rather than three flat amounts. The expected 100, 150 and 200 are
 	// unchanged, because the bonus is a ratio and ratios do not care.
 	Inputs.Base = 20.0f;
-	Inputs.Modifiers = {Reciprocity};
+	Inputs.Modifiers = {PerPointHeld};
 
 	TMap<FName, FCataclysmStatInputs> Recorded;
 	Recorded.Add(FName(TEXT("retaliation")), Inputs);

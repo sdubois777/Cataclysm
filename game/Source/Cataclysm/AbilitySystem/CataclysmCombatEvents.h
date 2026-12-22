@@ -156,9 +156,17 @@ struct CATACLYSM_API FCataclysmHitNotice
 	/**
 	 * Whether the blow is one returned for a blow taken: a retaliation payment, a reflected melee hit, or a share of a
 	 * blocked blow paid back. Issue #2749 (B1). See `FCataclysmHitDelivery::bIsRetaliation`. Read by the player's hit
-	 * log (`FCataclysmHitLog`) only, so a reflected blow is not reported as an attack the creature made.
+	 * log (`FCataclysmHitLog`), so a reflected blow is not reported as an attack the creature made; by the sound of a hit
+	 * landing; and by the player's own rows about an attack (`ACataclysmPlayerCharacter::OnSomethingWasHit`).
 	 */
 	bool bRetaliation = false;
+
+	/**
+	 * Whether that returned blow strikes as its dealer's own hits do: the retaliation of a holder of the Masochist's
+	 * Reciprocity, the owner's edit of 2026-12-21. Never true without `bRetaliation`. See
+	 * `UCataclysmSkillEffects::IsReturnedAsAHit`.
+	 */
+	bool bReturnedAsAHit = false;
 
 	/**
 	 * Whether the target emptied the blow because it has become immune to this attacker's damage. Ruled
@@ -173,6 +181,14 @@ struct CATACLYSM_API FCataclysmHitNotice
 	 * and the kill credit are as for any blow; only the player's on-hit rows read this.
 	 */
 	bool bExplosionAtAnAilmentsEnd = false;
+
+	/**
+	 * Whether the damage is not a hit: one of the Masochist tree's novas, since the owner's edit of 2026-12-21. See
+	 * `FCataclysmHitDelivery::bIsNotAHit`. The attacker and the kill credit are as for any blow; the player's on-hit rows
+	 * and the sound of a hit landing read this and act on none of it. THE DUNGEON GAME MODE'S FLOOR RULES DO NOT READ IT,
+	 * as they do not read `bShareOfDamageDoneToAnAlly` below.
+	 */
+	bool bNotAHit = false;
 
 	/**
 	 * Whether the blow is one of Flurry of the Dead's extra strikes. It fires its attacker's on-hit effects as any hit
