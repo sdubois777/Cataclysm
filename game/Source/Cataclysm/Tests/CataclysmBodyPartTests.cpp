@@ -33,6 +33,13 @@ namespace CataclysmBodyPartTest
 	/** A frame at 60 a second. */
 	constexpr float Frame = 1.0f / 60.0f;
 
+	/** One frame of the whole world. `GFrameCounter` FIRST: the engine runs a tick function only once for a frame number. */
+	void TickOnce(UWorld* World)
+	{
+		++GFrameCounter;
+		World->Tick(LEVELTICK_All, Frame);
+	}
+
 	/** The game's world steps its physics every frame. A test world does so only when it is told to. */
 	UWorld* MakeWorldWhosePhysicsSteps()
 	{
@@ -81,7 +88,7 @@ namespace CataclysmBodyPartTest
 			// NOTHING IS DRAWN IN A TEST, so the bones are asked for in every frame by hand.
 			Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 			Body->bEnableUpdateRateOptimizations = false;
-			World->Tick(LEVELTICK_All, Frame);
+			TickOnce(World);
 
 			float Farthest = 0.0f;
 			for (const FBodyInstance* Part : Body->Bodies)
@@ -185,7 +192,7 @@ bool FCataclysmBodyPartStepTest::RunTest(const FString&)
 			 Dressed.Body->DeferredKinematicUpdateIndex != INDEX_NONE);
 	TestEqual(TEXT("with its parts 45 cm behind"), Dressed.FarthestBehindCm(), 45.0f, 0.5f);
 
-	World->Tick(LEVELTICK_All, Frame);
+	TickOnce(World);
 	TestTrue(TEXT("the physics step has taken it over"), Dressed.Body->DeferredKinematicUpdateIndex == INDEX_NONE);
 	TestTrue(TEXT("and no part is behind"), Dressed.FarthestBehindCm() < 0.1f);
 	TestTrue(TEXT("and the search finds the part where it is"), Dressed.FoundAt(Dressed.WhereItBelongs()));
@@ -253,7 +260,7 @@ bool FCataclysmBodyPartEveryFrameTest::RunTest(const FString&)
 	int32 Found = 0;
 	for (int32 Index = 0; Index < Frames; ++Index)
 	{
-		World->Tick(LEVELTICK_All, Frame);
+		TickOnce(World);
 		const FVector Part = Dressed.WhereItBelongs();
 		SwungCm = FMath::Max(SwungCm, FVector::Dist(Part - Dressed.Creature->GetActorLocation(), HeldAt));
 		BehindCm = FMath::Max(BehindCm, Dressed.FarthestBehindCm());
