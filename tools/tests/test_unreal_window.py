@@ -611,6 +611,18 @@ def test_a_start_after_a_stop_builds_and_leaves_out_what_is_done(tree: Tree, ask
         assert tree.desktop.did[1] == "proof Cataclysm.AlphaReach.", "round A was made before"
 
 
+def test_two_starts_in_one_second_keep_their_output_apart(tree: Tree, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(unreal_window.time, "strftime", lambda *_: "2026-12-21_220000")
+    assert tree.window() == 0
+    first = (tree.kept / "window.log").read_text(encoding="utf-8")
+    assert tree.window("--from", "whole") == 0
+    assert tree.window("--from", "whole") == 0
+    folders = sorted((tree.folder / "a-session_out").iterdir())
+    assert [one.name for one in folders] == ["2026-12-21_220000", "2026-12-21_220000_2", "2026-12-21_220000_3"]
+    assert (folders[0] / "window.log").read_text(encoding="utf-8") == first
+    assert all((one / "results.json").is_file() for one in folders)
+
+
 def test_a_corrected_test_runs_before_the_proofs_are_begun_again(tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:
     """It fails once more, so the next start is told to run it again."""
     commit(tree.root, "DT_Things is rebuilt", tree.desktop.writes["rebuild"])
