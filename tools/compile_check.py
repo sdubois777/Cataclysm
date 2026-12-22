@@ -347,6 +347,8 @@ def read(built: Built, modules: Sequence[str], wanted: Callable[[pathlib.Path], 
         if chosen:
             said = options(built, module, out)
             work += [(group, said) for group in chosen]
+    if not work:
+        raise CannotCheck(f"none of the {every} groups holds a file that was asked for")
     print(f"{len(work)} of {every} groups to read, {asked.workers} at a time", flush=True)
 
     errors = warnings = 0

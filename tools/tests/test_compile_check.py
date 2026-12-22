@@ -220,11 +220,13 @@ def test_a_compiler_that_ends_badly_and_names_no_error_is_not_a_statement_about_
     assert "NOTHING WAS CHECKED: the compiler ended with 3" in capsys.readouterr().out
 
 
-def test_nothing_changed_and_no_build_to_read_from_are_not_the_same_answer(desktop, capsys):
+def test_nothing_changed_nothing_found_and_no_build_to_read_from_are_not_the_same_answer(desktop, capsys):
     desktop.changed = []
     assert compile_check.main([]) == 0
     assert "Nothing to check." in capsys.readouterr().out
     desktop.changed = ["game/Source/Game/Sword.cpp"]
+    assert compile_check.main(["--only", "NoSuchFile"]) == 2
+    assert "NOTHING WAS CHECKED: none of the 4 groups holds a file that was asked for" in capsys.readouterr().out
     (desktop.built / compile_check.MANIFEST).unlink()
     assert compile_check.main([]) == 2
     assert "no checkout on this machine has been built" in capsys.readouterr().out
