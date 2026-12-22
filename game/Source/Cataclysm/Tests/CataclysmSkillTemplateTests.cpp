@@ -356,13 +356,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillWalkedDistanceTest,
  * Issue #41, slice 2.
  *
  * WHAT THIS GUARDS, AND IT IS THE WHOLE REASON THE PER-BLOW VALUE EXISTS.
- * `CommitAndBegin` reads the character's walk since its own last attack into
- * `LastMetresMovedBeforeUse`, and THEN clears the tally by noting the attack.
- * `HitTargets` copies that field onto every blow. Reverse those two lines and
- * the field is always zero -- so the Ravager capstone option Headlong, "your
- * first melee attack after moving 5 metres deals 50% increased damage", would
- * never fire, and nothing would say so. The build succeeds, every other test in
- * this slice passes, and the feature does nothing in play.
+ * `CommitAndBegin` reads the character's walk since its own last melee attack
+ * into `LastMetresMovedBeforeUse`, and THEN clears the tally. Reverse those two
+ * and the field is always zero -- so the Ravager capstone option Headlong, "each
+ * melee attack reaches 1 metre further for every 2 metres you have moved on foot
+ * since your last one", would never lengthen anything, and nothing would say so.
  *
  * IT READS WHAT THE SKILL RECORDED, the way the health-cost test above reads
  * `LastHealthCostPercentOfMaximum` after a real activation, rather than
@@ -385,6 +383,7 @@ bool FCataclysmSkillWalkedDistanceTest::RunTest(const FString&)
 		AddError(TEXT("Could not grant the strike."));
 		return false;
 	}
+	Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
 
 	// NOTHING RECORDED UNTIL IT IS USED, which is what -1 means. Zero cannot be
 	// the sentinel: a skill used by a character that had not walked a step
@@ -392,10 +391,10 @@ bool FCataclysmSkillWalkedDistanceTest::RunTest(const FString&)
 	TestTrue(TEXT("an unused skill has recorded no distance"),
 			 Strike->LastMetresMovedBeforeUse < 0.0f);
 
-	// TEN METRES WALKED SINCE ITS OWN LAST ATTACK.
+	// TEN METRES WALKED SINCE ITS OWN LAST MELEE ATTACK.
 	Caster.AbilitySystem->NoteMovedMetres(10.0f);
 	TestEqual(TEXT("the tally holds the walk before the attack"),
-			  Caster.AbilitySystem->MetresMovedSinceOwnAttack(), 10.0f, 0.01f);
+			  Caster.AbilitySystem->MetresMovedSinceMeleeAttack(), 10.0f, 0.01f);
 
 	TestTrue(TEXT("It activates"), Activate(Caster, Strike));
 
@@ -408,47 +407,22 @@ bool FCataclysmSkillWalkedDistanceTest::RunTest(const FString&)
 	// makes the NEXT attack the first one after moving. Without this assertion a
 	// version that read the distance and never cleared it would pass.
 	TestEqual(TEXT("and the attack cleared the tally"),
-			  Caster.AbilitySystem->MetresMovedSinceOwnAttack(), 0.0f, 0.01f);
+			  Caster.AbilitySystem->MetresMovedSinceMeleeAttack(), 0.0f, 0.01f);
 
-	// AND THE RECORDED DISTANCE IS WHAT A CONDITION READS. Headlong asks for
-	// five metres; ten satisfies it and nothing does not. Asked through the same
-	// call the damage path uses, so this is the number a blow would be scaled
-	// by rather than a restatement of the field above.
-	FCataclysmStatModifier Headlong;
-	Headlong.Bucket = ECataclysmStatBucket::Increased;
-	Headlong.Source = ECataclysmModifierSource::PassiveKeystone;
-	Headlong.Value = 50.0f;
-	Headlong.Condition = ECataclysmStatCondition::MetresMovedBeforeAttack;
-	Headlong.ConditionValue = 5.0f;
-
-	FCataclysmStatInputs Inputs;
-	Inputs.Base = 0.0f;
-	Inputs.Modifiers.Add(Headlong);
-
-	TMap<FName, FCataclysmStatInputs> Stats;
-	Stats.Add(FName(TEXT("attack_damage")), Inputs);
-	Caster.AbilitySystem->SetStatInputs(MoveTemp(Stats));
-
-	const FGameplayTagContainer NoTags;
-
-	TestEqual(TEXT("ten metres recorded is +50% damage"),
-			  Caster.AbilitySystem->AttackDamageIncreasesForSkill(
-				  NoTags, -1.0f, Strike->LastMetresMovedBeforeUse),
-			  0.5f, 0.0001f);
-
-	// A DISTANCE OF NOTHING IS A REAL ANSWER AND FAILS THE CONDITION, which is
-	// what a blow would carry if the read moved after the reset.
-	TestEqual(TEXT("a distance of nothing is worth nothing"),
-			  Caster.AbilitySystem->AttackDamageIncreasesForSkill(
-				  NoTags, -1.0f, 0.0f),
-			  0.0f, 0.0001f);
-
-	// AND AN UNKNOWN DISTANCE IS REFUSED TOO, so a caller that measured nothing
-	// does not get the bonus by default.
-	TestEqual(TEXT("and an unknown distance is refused"),
-			  Caster.AbilitySystem->AttackDamageIncreasesForSkill(
-				  NoTags, -1.0f, -1.0f),
-			  0.0f, 0.0001f);
+	// A SPELL BETWEEN TWO MELEE ATTACKS LEAVES THE TALLY: "since your last one" is
+	// said of melee attacks.
+	UCataclysmStrikeSkill* NotMelee = GrantSkill<UCataclysmStrikeSkill>(
+		Caster, ECataclysmAbilitySlot::Support, TEXT("Radius=4; Angle=360"));
+	if (!TestNotNull(TEXT("a strike that is not a melee attack"), NotMelee))
+	{
+		return false;
+	}
+	Caster.AbilitySystem->EndSkillsInUse();
+	Caster.AbilitySystem->NoteMovedMetres(6.0f);
+	TestTrue(TEXT("the other skill activates"), Activate(Caster, NotMelee));
+	TestEqual(TEXT("it is told the six metres"), NotMelee->LastMetresMovedBeforeUse, 6.0f, 0.01f);
+	TestEqual(TEXT("and leaves them for the next melee attack"),
+			  Caster.AbilitySystem->MetresMovedSinceMeleeAttack(), 6.0f, 0.01f);
 
 	return true;
 }
@@ -15178,12 +15152,12 @@ namespace CataclysmRenderingBlowsTest
 	 *  health readings to well inside the tolerance. Issue #1728. */
 	constexpr float Pool = 10'000.0f;
 
-	/** Rendering Blows at its designed 20% and 6 seconds, as its row will give it. */
+	/** Rendering Blows at its designed 50% and 6 seconds, as its row will give it. */
 	void HoldRendingBlows(FScopedFighter& Holder)
 	{
 		TMap<FName, FCataclysmStatInputs> Stats;
 		for (const TPair<const TCHAR*, float>& Stat :
-			 {TPair<const TCHAR*, float>(UCataclysmAbilitySystemComponent::RendPercentStat, 20.0f),
+			 {TPair<const TCHAR*, float>(UCataclysmAbilitySystemComponent::RendPercentStat, 50.0f),
 			  TPair<const TCHAR*, float>(UCataclysmAbilitySystemComponent::RendSecondsStat, 6.0f)})
 		{
 			FCataclysmStatModifier Flat;
@@ -15239,20 +15213,20 @@ namespace CataclysmRenderingBlowsTest
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRenderingBlowsThirdHitTest,
-	"Cataclysm.RenderingBlows.TheThirdMeleeHitRemovesAFifthOfTheArmour",
+	"Cataclysm.RenderingBlows.TheThirdMeleeHitRemovesHalfTheArmour",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * Rendering Blows, `Ravager_capstone_50` option 1. Issue #1515: "Every third
- * melee attack against the same enemy removes 20% of its Armor for 6 seconds."
+ * melee hit on the same enemy removes half its Armor for 6 seconds, and for those
+ * 6 seconds you have that Armor yourself."
  *
- * THE STATS ARE GIVEN BY HAND, as the row will give them: the option has no row
- * yet, so this cannot see a missing or wrong one. The rows change has to add a
- * test that wears the real row.
+ * THE STATS ARE GIVEN BY HAND, as the rows give them. The rows themselves and the
+ * armour the striker has are `Cataclysm.RavagerCapstones.`.
  *
- * AGAINST AN ENEMY WITH 800 ARMOUR, not a figure worked out here: the fourth
+ * AGAINST AN ENEMY WITH 500 ARMOUR, not a figure worked out here: the fourth
  * blow on a 1,000 armour enemy has to take exactly what a plain blow takes from
- * one with 800. And the third blow is not itself reduced (ruled 2026-09-24).
+ * one with 500. And the third blow is not itself reduced (ruled 2026-09-24).
  */
 bool FCataclysmRenderingBlowsThirdHitTest::RunTest(const FString&)
 {
@@ -15263,10 +15237,10 @@ bool FCataclysmRenderingBlowsThirdHitTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	const float Against1000 = AgainstArmour(World, 1000.0f);
-	const float Against800 = AgainstArmour(World, 800.0f);
-	if (!TestTrue(TEXT("800 armour lets more through than 1,000, which every figure "
+	const float Against500 = AgainstArmour(World, 500.0f);
+	if (!TestTrue(TEXT("500 armour lets more through than 1,000, which every figure "
 					   "below depends on"),
-				  Against800 > Against1000 + 1.0f))
+				  Against500 > Against1000 + 1.0f))
 	{
 		return false;
 	}
@@ -15288,13 +15262,13 @@ bool FCataclysmRenderingBlowsThirdHitTest::RunTest(const FString&)
 	TestEqual(TEXT("and so does the second"), Second, Against1000, 0.01f);
 	TestEqual(TEXT("and so does the third, which is not itself reduced"),
 			  Third, Against1000, 0.01f);
-	TestEqual(TEXT("the fourth takes what 800 armour lets through"),
-			  Fourth, Against800, 0.01f);
+	TestEqual(TEXT("the fourth takes what 500 armour lets through"),
+			  Fourth, Against500, 0.01f);
 	TestEqual(TEXT("and the enemy's Armor attribute still reads 1,000"),
 			  Enemy.Get(UCataclysmCombatAttributeSet::GetArmorAttribute()), 1000.0f);
 	TestEqual(TEXT("and the display under its bar says so"),
 			  UCataclysmCombatOverlay::ArmourRemovedTextFor(Enemy.Actor),
-			  FString(TEXT("Armor -20%")));
+			  FString(TEXT("Armor -50%")));
 	return true;
 }
 
@@ -15316,7 +15290,7 @@ bool FCataclysmRenderingBlowsLastsTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	const float Against1000 = AgainstArmour(World, 1000.0f);
-	const float Against800 = AgainstArmour(World, 800.0f);
+	const float Against500 = AgainstArmour(World, 500.0f);
 
 	FScopedFighter Holder(World, FVector::ZeroVector);
 	FScopedFighter Other(World, FVector(0, 2 * M, 0));
@@ -15349,19 +15323,19 @@ bool FCataclysmRenderingBlowsLastsTest::RunTest(const FString&)
 	}
 	World->TimeSeconds += 4.0f;
 	TestEqual(TEXT("eight seconds after it was removed, the refreshed removal "
-				   "still holds: a blow meets 800"),
-			  Hit(Holder, Enemy, Melee()), Against800, 0.01f);
+				   "still holds: a blow meets 500"),
+			  Hit(Holder, Enemy, Melee()), Against500, 0.01f);
 
-	// A SECOND HOLDER'S THIRD HIT, WHILE IT RUNS. The share stays a fifth.
+	// A SECOND HOLDER'S THIRD HIT, WHILE IT RUNS. The share stays a half.
 	for (int32 Each = 0; Each < 3; ++Each)
 	{
 		Hit(Other, Enemy, Melee());
 	}
-	TestEqual(TEXT("a second holder's removal leaves it at 800, not 640"),
-			  Hit(Other, Enemy, Melee()), Against800, 0.01f);
-	TestEqual(TEXT("and the display still says a fifth"),
+	TestEqual(TEXT("a second holder's removal leaves it at 500, not 250"),
+			  Hit(Other, Enemy, Melee()), Against500, 0.01f);
+	TestEqual(TEXT("and the display still says a half"),
 			  UCataclysmCombatOverlay::ArmourRemovedTextFor(Enemy.Actor),
-			  FString(TEXT("Armor -20%")));
+			  FString(TEXT("Armor -50%")));
 	return true;
 }
 
@@ -15383,7 +15357,7 @@ bool FCataclysmRenderingBlowsCountsApartTest::RunTest(const FString&)
 	UWorld* World = MakeWorld();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	const FString Removed(TEXT("Armor -20%"));
+	const FString Removed(TEXT("Armor -50%"));
 
 	// A SWEEP: a 360 degree strike on two enemies, three times.
 	{
@@ -19585,7 +19559,7 @@ bool FCataclysmPlacedStacksTest::RunTest(const FString&)
 	{
 		TMap<FName, FCataclysmStatInputs> Inputs;
 		for (const TPair<const TCHAR*, float>& Stat :
-			 {TPair<const TCHAR*, float>(UCataclysmAbilitySystemComponent::RendPercentStat, 20.0f),
+			 {TPair<const TCHAR*, float>(UCataclysmAbilitySystemComponent::RendPercentStat, 50.0f),
 			  TPair<const TCHAR*, float>(UCataclysmAbilitySystemComponent::RendSecondsStat, 6.0f)})
 		{
 			FCataclysmStatModifier Flat;
@@ -19602,24 +19576,24 @@ bool FCataclysmPlacedStacksTest::RunTest(const FString&)
 	{
 		Struck->NoteLandedMeleeHitFrom(Render.AbilitySystem);
 	}
-	TestEqual(TEXT("Rending Blows' 20 and the placed 15 sum: 35"),
-		Struck->ArmourRemovedPercentNow(), 35.0f, 0.001f);
+	TestEqual(TEXT("Rending Blows' 50 and the placed 15 sum: 65"),
+		Struck->ArmourRemovedPercentNow(), 65.0f, 0.001f);
 	TestEqual(TEXT("the enemy's line says both"),
 		UCataclysmCombatOverlay::StatusLineFor(Enemy.Actor),
-		FString(TEXT("Armor -35%  Damage -20%")));
+		FString(TEXT("Armor -65%  Damage -20%")));
 
 	// EACH ROW'S COUNT LAPSES TOGETHER WHEN ITS OWN WINDOW PASSES.
 	World->TimeSeconds += 3.1f;
 	TestEqual(TEXT("3.1 seconds on, the damage cut's 3-second window has passed"),
 		Struck->DamageCutPercentNow(), 0.0f, 0.001f);
-	TestEqual(TEXT("and the armour stacks' 5-second window has not: 35"),
-		Struck->ArmourRemovedPercentNow(), 35.0f, 0.001f);
+	TestEqual(TEXT("and the armour stacks' 5-second window has not: 65"),
+		Struck->ArmourRemovedPercentNow(), 65.0f, 0.001f);
 	World->TimeSeconds += 2.0f;
-	TestEqual(TEXT("5.1 seconds on, the armour stacks have lapsed together: Rending's 20"),
-		Struck->ArmourRemovedPercentNow(), 20.0f, 0.001f);
+	TestEqual(TEXT("5.1 seconds on, the armour stacks have lapsed together: Rending's 50"),
+		Struck->ArmourRemovedPercentNow(), 50.0f, 0.001f);
 	ASC->ActOnEvent(Armour.Event, &Strike, 0.0f, true, Enemy.Actor);
-	TestEqual(TEXT("and the next strike hit starts the count at one: 25"),
-		Struck->ArmourRemovedPercentNow(), 25.0f, 0.001f);
+	TestEqual(TEXT("and the next strike hit starts the count at one: 55"),
+		Struck->ArmourRemovedPercentNow(), 55.0f, 0.001f);
 
 	// A ROW WITH NO CAP, CLAMPED WITH RENDING BLOWS AT 100.
 	FCataclysmPoolAction Uncapped = Armour;
@@ -19632,12 +19606,12 @@ bool FCataclysmPlacedStacksTest::RunTest(const FString&)
 	{
 		ASC->ActOnEvent(Uncapped.Event, nullptr, 0.0f, true, Enemy.Actor);
 	}
-	TestEqual(TEXT("20 + 5 + 90 is clamped at 100"),
+	TestEqual(TEXT("50 + 5 + 90 is clamped at 100"),
 		Struck->ArmourRemovedPercentNow(), 100.0f, 0.001f);
 
 	Struck->ClearWhatDeathEnds();
-	TestEqual(TEXT("the enemy's death ends what was placed on it, leaving Rending's 20"),
-		Struck->ArmourRemovedPercentNow(), 20.0f, 0.001f);
+	TestEqual(TEXT("the enemy's death ends what was placed on it, leaving Rending's 50"),
+		Struck->ArmourRemovedPercentNow(), 50.0f, 0.001f);
 	return true;
 }
 
@@ -29790,9 +29764,9 @@ bool FCataclysmTeleportWhenHitIsNotMovementTest::RunTest(const FString&)
 	UCataclysmMovement::SampleStep(Wearer);
 	UCataclysmMovement::SampleStep(Control);
 	World->TimeSeconds = 105.0f;
-	const float WearerMetresBefore = WearerSystem->MetresMovedSinceOwnAttack();
+	const float WearerMetresBefore = WearerSystem->MetresMovedSinceMeleeAttack();
 	const float WearerTotalBefore = WearerSystem->MetresWalkedTotal();
-	const float ControlMetresBefore = ControlSystem->MetresMovedSinceOwnAttack();
+	const float ControlMetresBefore = ControlSystem->MetresMovedSinceMeleeAttack();
 	const float ControlTotalBefore = ControlSystem->MetresWalkedTotal();
 	if (!TestTrue(TEXT("set-up: the sampler has seen both, and neither is moving"),
 				  WearerSystem->HasSampledLocation() && ControlSystem->HasSampledLocation()
@@ -29812,7 +29786,7 @@ bool FCataclysmTeleportWhenHitIsNotMovementTest::RunTest(const FString&)
 	TestTrue(TEXT("control: a character put 4 metres away by hand is seen as moving by the sampler's next step"),
 			 ControlSystem->IsMoving());
 	TestEqual(TEXT("control: and has 4 metres more since its own attack"),
-			  ControlSystem->MetresMovedSinceOwnAttack() - ControlMetresBefore, 4.0f, 0.01f);
+			  ControlSystem->MetresMovedSinceMeleeAttack() - ControlMetresBefore, 4.0f, 0.01f);
 	TestEqual(TEXT("control: and 4 metres more in total"), ControlSystem->MetresWalkedTotal() - ControlTotalBefore,
 			  4.0f, 0.01f);
 	TestEqual(TEXT("control: and its clock is back at nought"), ControlSystem->SecondsSinceMoved(), 0.0f, 0.01f);
@@ -29837,7 +29811,7 @@ bool FCataclysmTeleportWhenHitIsNotMovementTest::RunTest(const FString&)
 	UCataclysmMovement::SampleStep(Wearer);
 	TestFalse(TEXT("the sampler's next step does not see the wearer as moving"), WearerSystem->IsMoving());
 	TestEqual(TEXT("and adds no metres since its own attack"),
-			  WearerSystem->MetresMovedSinceOwnAttack() - WearerMetresBefore, 0.0f, 0.001f);
+			  WearerSystem->MetresMovedSinceMeleeAttack() - WearerMetresBefore, 0.0f, 0.001f);
 	TestEqual(TEXT("and no metres in total"), WearerSystem->MetresWalkedTotal() - WearerTotalBefore, 0.0f, 0.001f);
 	TestEqual(TEXT("and its clock is still at nought"), WearerSystem->SecondsSinceMoved(), 0.0f, 0.01f);
 	return true;

@@ -404,11 +404,7 @@ CATACLYSM_TEST(FCataclysmEveryClassStatDrivesAnAttribute,
 		{TEXT("fervour_per_enemy_hit"),
 		 TEXT("the Ravager's starting node, as a flat count of Fervour for each "
 			  "enemy an attack lands on")},
-		// Issue #1515. The two death rules that cost nothing. Zero for every
-		// class; one capstone option supplies each.
-		{TEXT("health_restored_on_kill_at_no_cost"),
-		 TEXT("the Ravager's Long Hold capstone option, as a flat percentage of "
-			  "maximum health a kill restores without spending Fervour")},
+		// Issue #1515. A death rule that costs nothing. Zero for every class.
 		{TEXT("fervour_on_enemy_death_nearby"),
 		 TEXT("the Masochist's Gorge and the Ravager's Swing Through since the "
 			  "demonic tree rework of 2026-11-24 (the Ritualist's Fed by the Fallen "

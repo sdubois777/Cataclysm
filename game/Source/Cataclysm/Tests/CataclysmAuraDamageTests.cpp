@@ -32,8 +32,9 @@
  *   a second, with its burn, its 15 Shred and its allies' 8% unchanged.
  *
  *   #2875, "No damage unless stated (Recommended)": an aura deals damage only if its description says so. Exposing
- *   Light, Miasma, Pall of Ending, Unreason and Gnawing Want are pure effects, and so is Undertow, whose sentence names
- *   no damage either. `UCataclysmSkillTemplate::GetDamagePercent` answers nought for an aura stating no figure.
+ *   Light, Miasma, Pall of Ending, Unreason and Gnawing Want are pure effects, and so are Feeding Dark, the Void's
+ *   since 2026-12-22, and Undertow, a Corrupted Stalker's own since that day, whose sentences name no damage either.
+ *   `UCataclysmSkillTemplate::GetDamagePercent` answers nought for an aura stating no figure.
  *
  *   Living Pyre, #2875, "400% spread over 6 pulses (Recommended)": its row states 66.67% a pulse.
  *

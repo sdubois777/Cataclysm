@@ -332,7 +332,9 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # 118 SINCE THE OWNER'S SABOTEUR TREE EDIT (the same day): Saturation's, Mechanical Familiar's, Army of One's and
 # Synchronized's "no more than once a second", the word as ordinary English, and Coordinated Strike's "8% more damage per
 # point", a magnitude, so this count rises by five and the two below by one.
-STRINGS_CONTAINING_THE_WORD = 118
+# 115 SINCE THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): Never Lets Go's and Headlong's "more damage", Thronged's
+# "5 less Fervour" and Nothing Stops It's "no more than once" are gone, and Thronged's "six enemies or more" is new.
+STRINGS_CONTAINING_THE_WORD = 115
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 # 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
@@ -346,7 +348,9 @@ STRINGS_CONTAINING_THE_WORD = 118
 # 46 SINCE THE OWNER'S MASOCHIST TREE EDIT (the same day): the seven that STRINGS_CONTAINING_THE_WORD names.
 # 47 SINCE THE OWNER'S SABOTEUR TREE EDIT (the same day): Coordinated Strike's "8% more damage", as
 # STRINGS_CONTAINING_THE_WORD says.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 47
+# 45 SINCE THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): Never Lets Go's "20% more damage" and Headlong's "50% more
+# damage", as STRINGS_CONTAINING_THE_WORD says.
+STRINGS_USING_IT_AS_A_MAGNITUDE = 45
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.
@@ -442,7 +446,8 @@ BOTH_MAGNITUDE_WORDS = re.compile(
 # 26 SINCE THE OWNER'S SABOTEUR TREE EDIT (the same day): Coordinated Strike, whose gadget "also attacks that enemy for 8%
 # more damage per point". A separate multiplier: the approved sentence says "more", and the engine multiplies that one
 # attack by it.
-NODES_RELYING_ON_THE_WIDENED_RULE = 26
+# 25 SINCE THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): its choice at 25 points, whose two "more damage" are gone.
+NODES_RELYING_ON_THE_WIDENED_RULE = 25
 
 
 def tree_path(tree_name: str) -> pathlib.Path:
@@ -1232,13 +1237,16 @@ def test_the_singularitys_generator_says_what_fills_it_and_what_empties_it():
     they_empty` asks of the Ravager. The same figures stand in the design document's generator table, so both are
     read here: a change to one alone fails."""
     text = [n["data"]["description"] for n in load("Singularity")["nodes"] if n["data"]["name"] == "Fervour"][0]
+    assert ("Your basic attack pulls each enemy it hits 1 metre toward you, at most once every 2 seconds for each enemy."
+            in text), text
     assert "generates 2 Fervour, at most once a second for each enemy" in text, text
     assert "Your hits on a Boss generate 1 each" in text, text
     assert "decays at 5 per second after 4 seconds without either" in text, text
 
     document = " ".join(GDD.read_text(encoding="utf-8").split())
     assert ("| Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each "
-            "of its hits on a Boss | Fervour decays at 5 per second after 4 seconds without either |") in document
+            "of its hits on a Boss. Its basic attack pulls each enemy it hits 1 metre toward it, at most once every 2 seconds "
+            "for each enemy | Fervour decays at 5 per second after 4 seconds without either |") in document
 
 
 def test_the_ritualist_tree_grows_the_army_by_growing_the_pool():

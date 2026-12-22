@@ -1310,6 +1310,9 @@ public:
 	TWeakObjectPtr<class ACataclysmOneOnOneArena> OneOnOneArena;
 	float OneOnOneAddedMaxHealth = 0.0f;
 
+	/** What the Void's enemy modifiers keep on the creature that carries them. 2026-12-22. NOT SAVED. */
+	FCataclysmVoidModifierState VoidModifierState;
+
 	/**
 	 * Writes the attribute changes this creature's modifiers ask for.
 	 *
@@ -1958,6 +1961,21 @@ public:
 	 */
 	void NoteBothSpeedsSlowed(float Percent, float UntilSeconds);
 
+	/**
+	 * The Void aura Feeding Dark, 2026-12-22: "The same happens each time a Boss within it has lost 2% of its maximum
+	 * health." How many whole steps of `StepPercent` this Boss has now lost and nothing has been paid for.
+	 *
+	 * `HealthPercentNow` is its share of health now, and `bLostInside` whether what it lost since the last call was
+	 * lost inside the aura; when it was not, the loss is noted and pays nothing. NEVER TWICE FOR THE SAME SHARE: only
+	 * health below the lowest share noted yet counts, so a Boss that heals pays again only once it is below that.
+	 * What is less than a step is kept for the next one. KEPT ON THE CREATURE, so switching the aura off and on
+	 * changes nothing.
+	 */
+	int32 NoteHealthForFeedingDark(float HealthPercentNow, bool bLostInside, float StepPercent);
+
+	/** The lowest share of its health a Feeding Dark has noted, in percent; 100 before any has. Saved. */
+	float LowestHealthNotedForFeedingDark = 100.0f;
+
 	/** The share Ground Down or the Siphon takes off both speeds right now, the
 	 *  larger of the two, 0 to 100. */
 	float GroundDownPercentNow() const;
@@ -1984,6 +2002,15 @@ public:
 	 * document separates displacement from what the target does.
 	 */
 	void NoteDisplaced();
+
+	/**
+	 * Long Horizon of the Singularity's tree (2026-12-22): an enemy its holder moved "cannot charge, leap, dash or blink"
+	 * for 3 seconds. Each later move starts them again. A BOSS KEEPS ITS OWN MOVES, so `IsKeptFromMovingItself` answers no
+	 * for one. It still walks. Asked where a charge begins and at each step of one, by `MayMoveItselfTo` for a blink, and
+	 * by the brain, which then chooses another ability.
+	 */
+	void KeepFromMovingItself(float Seconds);
+	bool IsKeptFromMovingItself() const;
 
 	/**
 	 * Whether this creature may move itself to `Landing`: always when it is not
@@ -2477,6 +2504,9 @@ public:
 	float GroundDownUntil = -1.0f;
 	float GroundDownPercent = 0.0f;
 
+	/** Percent of its maximum health lost inside a Feeding Dark and not paid for yet, less than one step. Not saved. */
+	float UnpaidForFeedingDarkPercent = 0.0f;
+
 	/** The Siphon's slow of both speeds and when it ends, in world seconds. */
 	float BothSpeedsSlowedPercent = 0.0f;
 	float BothSpeedsSlowedUntil = -1.0f;
@@ -2489,6 +2519,9 @@ public:
 	TWeakObjectPtr<const AActor> HeldBy;
 	float HeldUntil = -1.0f;
 	float HeldRadiusCm = 0.0f;
+
+	/** When `KeepFromMovingItself` ends, in world seconds; negative means never set. */
+	float KeptFromMovingItselfUntilSeconds = -1.0f;
 	FVector HeldLastLocation = FVector::ZeroVector;
 	float HeldChargeStartCm = -1.0f;
 

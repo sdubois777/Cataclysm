@@ -198,14 +198,13 @@ def test_the_copy_reads_some_built_cataclysms_and_only_real_ones():
 
 def test_the_seeds_the_unreal_tests_chose_draw_what_their_comments_say():
     """Since the ruling of 2026-11-26. The lists before it are what `whole_roster_shuffle` gives, checked below."""
-    # THREE BUILT SINCE 2026-12-03, when the owner chose "Count War as built now". With the two built from 2026-11-26
-    # the lists were Demonic, Death, Pestilence; Death, Demonic, Chaos; Demonic, Death, War; Death, Demonic, Celestial,
-    # Void; and Demonic, Death, Void, Chaos.
-    assert order_for(24681357)[:3] == ["Demonic", "War", "Death"]
-    assert order_for(11)[:3] == ["Death", "Demonic", "War"]
-    assert order_for(12)[:3] == ["War", "Demonic", "Death"]
-    assert order_for(7)[:4] == ["Death", "Demonic", "War", "Celestial"]
-    assert order_for(8)[:4] == ["Demonic", "Death", "War", "Void"]
+    # FOUR BUILT SINCE 2026-12-22, when the Void joined. With the three built from 2026-12-03 the lists were Demonic, War,
+    # Death; Death, Demonic, War; War, Demonic, Death; Death, Demonic, War, Celestial; and Demonic, Death, War, Void.
+    assert order_for(24681357)[:3] == ["Demonic", "War", "Void"]
+    assert order_for(11)[:3] == ["Death", "Void", "Demonic"]
+    assert order_for(12)[:3] == ["War", "Demonic", "Void"]
+    assert order_for(7)[:5] == ["Death", "Void", "Demonic", "War", "Celestial"]
+    assert order_for(8)[:5] == ["Void", "Demonic", "Death", "War", "Chaos"]
 
 
 def test_the_lists_before_the_ruling_are_what_the_comments_say_they_were():
@@ -222,9 +221,9 @@ def test_every_order_the_copy_draws_is_the_whole_roster():
 
 
 def test_the_figures_the_roster_tests_quote_are_what_the_copy_gives():
-    """`Cataclysm.Roster.AdjacentSeedsDrawUnrelatedOrders` quotes 130 and 105 shared firsts in 400 neighbouring pairs:
-    the first Cataclysm, and the first unbuilt one. With three built (Demonic, Death and War, since 2026-12-03); 205 and
-    84 with the two built from 2026-11-26."""
+    """`Cataclysm.Roster.AdjacentSeedsDrawUnrelatedOrders` quotes 90 and 133 shared firsts in 400 neighbouring pairs:
+    the first Cataclysm, and the first unbuilt one. With four built (Demonic, Death, War and the Void, since 2026-12-22);
+    130 and 105 with the three built from 2026-12-03, and 205 and 84 with the two built from 2026-11-26."""
     built = len(BUILT)
-    assert sum(order_for(s)[0] == order_for(s + 1)[0] for s in range(400)) == 130
-    assert sum(order_for(s)[built] == order_for(s + 1)[built] for s in range(400)) == 105
+    assert sum(order_for(s)[0] == order_for(s + 1)[0] for s in range(400)) == 90
+    assert sum(order_for(s)[built] == order_for(s + 1)[built] for s in range(400)) == 133

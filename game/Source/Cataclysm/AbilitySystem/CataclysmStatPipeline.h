@@ -616,24 +616,6 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Gadget Fell Below Quarter Within Seconds"),
 
 	/**
-	 * The blow in hand was dealt after the character moved AT LEAST THAT FAR since
-	 * its own last attack. Issue #41, slice 2.
-	 *
-	 * "Your first melee attack after moving 5 metres deals 50% increased damage"
-	 * is a row. `ConditionValue` IS METRES and the comparison is at least.
-	 *
-	 * "FIRST" IS THE RESET RATHER THAN A FLAG, which is why this is a condition
-	 * and not an event. The distance is counted since the character's own last
-	 * attack and copied onto the blow when the skill is paid for, so the first
-	 * attack after moving five metres reads five or more and the next reads about
-	 * nothing.
-	 *
-	 * NEGATIVE MEANS NO BLOW IS IN HAND, the way `SkillHealthCostPercent` does.
-	 */
-	MetresMovedBeforeAttack
-		UMETA(DisplayName = "Metres Moved Before Attack"),
-
-	/**
 	 * The character has not attacked for AT LEAST THAT LONG. Issue #41, slice 2.
 	 *
 	 * "While you have not attacked in the last 3 seconds" is a row.
@@ -2292,6 +2274,31 @@ enum class ECataclysmStatCondition : uint8
 	 */
 	WithinSecondsOfEnemyMoved
 		UMETA(DisplayName = "Within Seconds Of Enemy Moved"),
+
+	/**
+	 * The character struck has at least `ConditionValue` other enemies within 2 metres of it, as `UCataclysmNeighbours::Count`
+	 * counts them: A Crowd of One raises the count. The Singularity's Shoulder to Shoulder, "an enemy that has another enemy
+	 * within 2 metres of it", and No Room to Dodge, "two or more" (2026-12-21). A reading of nobody refuses. Appended, so no
+	 * other condition's value moves.
+	 */
+	TargetNeighboursAtLeast
+		UMETA(DisplayName = "Target Neighbours At Least"),
+
+	/**
+	 * The character struck has no other enemy within 4 metres of it: the Singularity's Cut Off and Nothing to Hold
+	 * (2026-12-21). REAL ENEMIES ONLY: A Crowd of One does not change it, as its sentence says. IT TAKES NO VALUE: it names a
+	 * state. False for a target nobody read, which refuses.
+	 */
+	TargetStandsAlone
+		UMETA(DisplayName = "Target Stands Alone"),
+
+	/**
+	 * The character struck stands in the inner half of the area the blow strikes, at most half its reach from the middle:
+	 * the Singularity's Toward the Middle (2026-12-21). The area is the one `UCataclysmSkillEffects::ApplyHit` puts on the
+	 * striker while the blow is priced (`FCataclysmStruckArea`). A blow that strikes no area refuses. IT TAKES NO VALUE.
+	 */
+	TargetInInnerHalfOfArea
+		UMETA(DisplayName = "Target In Inner Half Of Area"),
 };
 
 /**
@@ -3369,6 +3376,31 @@ enum class ECataclysmStatScale : uint8
 	 */
 	PerMinionHeldBesidesDevices
 		UMETA(DisplayName = "Per Minion Held Besides Traps And Gadgets"),
+
+	/**
+	 * `Value` per other enemy within 2 metres of the character struck, as `UCataclysmNeighbours::Count` counts them: the
+	 * Singularity's Packed Tight and Bone on Bone, "for each other enemy within 2 metres of the enemy you hit, up to 4"
+	 * (2026-12-21). Read from `FCataclysmStatConditions::TargetNeighbours`; a target nobody read counts none. Appended.
+	 */
+	PerTargetNeighbour
+		UMETA(DisplayName = "Per Target Neighbour"),
+
+	/**
+	 * `Value` per `ScaleStep` METRES MOVED ON FOOT BEFORE THE ATTACK IN HAND, since the character's own melee attack before
+	 * it: Headlong, "Each melee attack reaches 1 metre further for every 2 metres you have moved on foot since your last
+	 * one, up to 5 metres" (the owner, 2026-12-21). Whole steps; the row's `ScaleMaxSteps` holds the five. Read from
+	 * `FCataclysmStatConditions::MetresMovedBeforeBlow`; -1, no attack in hand, scales to nothing. Appended.
+	 */
+	PerMetreMovedSinceMeleeAttack
+		UMETA(DisplayName = "Per Metre Moved Since Melee Attack"),
+
+	/**
+	 * `Value` per point of ARMOUR THE CHARACTER HAS TAKEN FROM ENEMIES and still has: Rendering Blows, "removes half its
+	 * Armor for 6 seconds, and for those 6 seconds you have that Armor yourself" (the owner, 2026-12-21). Read from
+	 * `FCataclysmStatConditions::ArmourTaken`. Appended.
+	 */
+	PerPointOfArmourTaken
+		UMETA(DisplayName = "Per Point Of Armour Taken"),
 };
 
 /**
@@ -4014,6 +4046,10 @@ struct CATACLYSM_API FCataclysmStatConditions
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float MaximumHealth = -1.0f;
 
+	/** The armour this character has taken from enemies and still has, for `PerPointOfArmourTaken`; nought with none. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float ArmourTaken = 0.0f;
+
 	/**
 	 * How many stacks of each kind the character is holding. Issues #1002,
 	 * #1003 and #1004.
@@ -4342,7 +4378,8 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 * instant apart from one character can hold different values.
 	 *
 	 * NEGATIVE MEANS NO BLOW IS IN HAND. Zero is a real reading and means the
-	 * character had not moved since its own last attack.
+	 * character had not moved on foot since its own last melee attack. Read by
+	 * the scale `PerMetreMovedSinceMeleeAttack` (Headlong, 2026-12-22).
 	 *
 	 * NOT EITHER DISTANCE BETWEEN THE TWO CHARACTERS. There are now three
 	 * distance-shaped readings in this struct and they are easy to confuse, so:
@@ -4516,6 +4553,21 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float SecondsSinceNearYourKill = -1.0f;
+
+	/**
+	 * How many other enemies stand within 2 metres of the character struck, as `UCataclysmNeighbours::Count` counts them;
+	 * 0 for none and for a target nobody read. The Singularity's tree, stage 2 (2026-12-21).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	int32 TargetNeighbours = 0;
+
+	/** Whether the character struck was read and has no other enemy within 4 metres. See `TargetStandsAlone`. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bTargetStandsAlone = false;
+
+	/** Whether the character struck stands in the inner half of the area struck. See `TargetInInnerHalfOfArea`. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bTargetInInnerHalfOfArea = false;
 
 	/**
 	 * Whether the kill being acted on was an execute. The Death trees' slice C4d1 (2026-11-25). Filled by
@@ -6880,7 +6932,7 @@ public:
 	 *
 	 * FOR A TEST THAT HAS TO COVER ALL OF THEM RATHER THAN A LIST WRITTEN OUT
 	 * TWICE. A test naming the conditions by hand passes for ever after somebody
-	 * adds a hundred-and-twenty-eighth, which is the drift that put the passive tree eight
+	 * adds a hundred-and-thirtieth, which is the drift that put the passive tree eight
 	 * names behind this table in the first place.
 	 */
 	static void AllConditionNames(TArray<FString>& OutNames);
@@ -6898,7 +6950,7 @@ public:
 	 * Whether a condition compares `ConditionValue` against anything.
 	 * Issue #1581.
 	 *
-	 * SIXTY-THREE OF THE HUNDRED-AND-TWENTY-SEVEN COMPARE NOTHING. They are the case labels
+	 * SIXTY-FIVE OF THE HUNDRED-AND-TWENTY-NINE COMPARE NOTHING. They are the case labels
 	 * before the first `return false;` in `ConditionTakesAValue`, and this
 	 * sentence no longer lists them by hand: the hand list rotted with the
 	 * count. Both numbers are read out of the code by

@@ -47,8 +47,8 @@ have it implement anything, just propose 5-10 new enchantments per skill for dem
   WS4d (#3044, "every War row has a shape"); the Death weapon skills merged in #2940.
 - **Caveats on "built"**, none of which removes a skill:
   - **War is built and drawn, and War weapons are met in play.** War is one of the Cataclysms a run can face:
-    `UCataclysmRoster::Built()` lists Demonic, Death and War since #3138 (2026-12-03); a War dungeon is still filled with
-    Demonic creatures. War weapons drop and can be chosen when a character is made. The owner, 2026-12-04: "I see war
+    `UCataclysmRoster::Built()` has listed War since #3138 (2026-12-03), and War dungeons have War's own creatures since
+    2026-12-12. War weapons drop and can be chosen when a character is made. The owner, 2026-12-04: "I see war
     weapons all the time btw. I can also select a war weapons when I create a character". **Until 2026-12-04 this caveat
     said that War was out of the draw and that a player does not meet War weapons in play; both were wrong.**
   - **Issue #3043** lists War behaviours that only a keypress in the packaged game can check (Fortify, Iron Skin,
@@ -1227,7 +1227,8 @@ Built: yes (EnemyArmourRemoved / EnemyMovementSpeedReduced acted at `STs.cpp:786
 | WAR-ALL-A-5 | A bleeding enemy that dies inside Blood and Iron passes its bleed to the 2 nearest enemies inside it | Bleeds chain through a pack without another skill | Bleed builds | PARTIAL | S | 3 | Original | - |
 | WAR-ALL-A-6 | Enemies that leave Blood and Iron are crippled by 40% for 3 seconds | Fleeing or kiting enemies are punished on exit | Melee builds facing ranged enemies | NEW | M | 4 | Original | - |
 
-Notes: A-1 reuses the aura pull Undertow states (`ForcedMovement=Pull` on an Aura row, keys_by_row "ForcedMovement");
+Notes: A-1 reuses the aura pull Undertow states (`ForcedMovement=Pull` on an Aura row, keys_by_row "ForcedMovement";
+Undertow is a Corrupted Stalker's own row since 2026-12-22, and the pull is still built);
 a stat or Grant would have to reach Blood and Iron's aura step. A-2: Conflagration and Miasma are damaging auras, so an
 aura pulse that hits exists; choosing the most armoured target is new. A-4: Pin is `ApplyForcedMovementTo`
 (`ST.cpp:4217`); the time-inside counter is new. A-5 copies Conflagration's `BurnPassesOnDeath` (`STs.cpp:7308,

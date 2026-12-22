@@ -1,4 +1,4 @@
-"""Write the rows of the Singularity's passive tree, stage 1, into the design workbook's Passive Effects sheet.
+"""Write the rows of the Singularity's passive tree, stages 1 and 2, into the design workbook's Passive Effects sheet.
 
     python tools/reapply_singularity_tree_workbook.py
     python tools/reapply_singularity_tree_workbook.py --check
@@ -8,7 +8,9 @@ THE OWNER APPROVED THE TREE ON 2026-12-21. Its sentences are in `docs/Singularit
 `docs/DECISIONS.md` has the record. This writes the 48 of its 82 nodes and options that work after the first of three
 stages: the 41 that the game's stats, conditions and actions state already, and the seven that ask about an enemy the
 character moved (Fervour, Carried Along, Weight Behind It, Greater Mass, Afterglow, Everything Feeds It and Slingshot).
-The other 34 have no row and do nothing yet.
+STAGE 2 (2026-12-22) adds what asks about the other enemies near the one struck, where in an area it stands, and what a
+move does. The nodes that still wait have no row and do nothing yet; `tools/tests/test_singularity_tree_workbook_script.py`
+lists them.
 
 AND FOUR NODES OF OTHER CLASSES, because a character can hold several classes and each class that loses Fervour by itself
 has a rate of its own, of which the Singularity's, `fervour_move_decay_per_second`, is the fourth. ONE SENTENCE HAS ONE
@@ -63,6 +65,10 @@ IN_THE_THICK = dict(cond="enemies_in_reach_at_least", cond_value=3, reach=8)
 EVERY_20_FERVOUR = dict(scale=base.HELD, step=20)
 #: "While you hold 50 or more Fervour".
 AT_50_FERVOUR = dict(cond="class_resource_points_at_least", cond_value=50)
+#: "For each other enemy within 2 metres of the enemy you hit, up to 4"; the 2 metres are the game's.
+EACH_NEIGHBOUR = dict(scale="target_neighbours", step=1, cap=4)
+#: "Against an enemy with no other enemy within 4 metres of it"; the 4 metres are the game's.
+ALONE = dict(cond="target_stands_alone")
 
 #: The four rates at which a class loses Fervour by itself: the Ravager's; the Bulwark's and the Berserker's; the Soul
 #: Collector's and the Shadow's; and the Singularity's. A NODE'S ROWS ARE IN THE SECOND ORDER, the owner's Ravager tree edit's.
@@ -82,6 +88,13 @@ REAPERS_DUE_FERVOUR = A("class_resource", 5, event="hit_dealt", fraction_of="poi
 #: Siege of One's "While you have hit a Boss in the last 2 seconds".
 A_BOSS_STRUCK = dict(cond="seconds_after_striking_a_boss", cond_value=2)
 
+#: The starting node's rows before its basic attack pulled.
+FIRST_NODE = (
+    R("fervour_per_enemy_moved", "flat", 2),
+    A("class_resource", 1, event="hit_dealt", fraction_of="points", cond="target_is_boss", trigger_cooldown=0),
+    R(MOVE_DECAY, "flat", 5),
+    R("fervour_move_decay_grace_seconds", "flat", 4))
+
 #: The tree's own nodes, in the order of their numbers on the owner's page: the keystone, the way in, then the four arms.
 TREE: tuple[Node, ...] = (
     # SLINGSHOT: 0.3 seconds for each enemy moved, "for at most 5 enemies a second" (the row's Event Value). "At most once a
@@ -89,12 +102,10 @@ TREE: tuple[Node, ...] = (
     Node(SING + "keystone_d_kC", "Slingshot",
          (A("cooldown_reduce_movement", 0.3, event="enemy_moved", event_value=5),)),
     # FERVOUR: "2 for each enemy you move", "Your hits on a Boss generate 1 each" and the decay of 5 a second after 4 seconds
-    # without either. A HIT-FIRED ACTION WAITS A QUARTER OF A SECOND UNLESS IT SAYS 0, and this sentence says each.
+    # without either. A HIT-FIRED ACTION WAITS A QUARTER OF A SECOND UNLESS IT SAYS 0, and this sentence says each. The basic
+    # attack's pull is the owner's of 2026-12-22 ("Yes, pull"); a sheet that holds the four rows before it gets the fifth.
     Node(SING + "basic_spine_000", "Fervour",
-         (R("fervour_per_enemy_moved", "flat", 2),
-          A("class_resource", 1, event="hit_dealt", fraction_of="points", cond="target_is_boss", trigger_cooldown=0),
-          R(MOVE_DECAY, "flat", 5),
-          R("fervour_move_decay_grace_seconds", "flat", 4))),
+         FIRST_NODE + (R("hit_pulls_the_struck_metres", "flat", 1, tags="Slot.Basic"),), before=(FIRST_NODE,)),
     Node(SING + "basic_spine_001", "Gravity", damage("increased", 1) + damage("increased", 1, **STAGGERED)),
     Node(SING + "basic_spine_002", "Carried Along", (R("movement_speed", "increased", 2, **AFTER_A_MOVE),)),
     Node(SING + "basic_spine_003", "Weight Behind It", damage("increased", 2, **AFTER_A_MOVE)),
@@ -111,11 +122,37 @@ TREE: tuple[Node, ...] = (
     Node(SING + "basic_spine_009", "Afterglow", (R("fervour_decay_grace_seconds", "flat", 1),)),
     Node(SING + "basic_spine_010", "Stored Force", damage("increased", 1, **EVERY_20_FERVOUR)),
 
+    # A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four others near it.
+    Node(SING + "keystone_c_kB", "A Crowd of One", (R("lone_enemy_counts_as_a_crowd", "flat", 1),)),
+
+    # ---- what a pull or push does once it has ended (2026-12-22). The seconds, the metres and the "up to 10" that a sentence
+    # states beside its row's figure are the game's (`UCataclysmEnemyMoves`), as the 2 metres of a neighbour are.
+    Node(SING + "keystone_spine_001", "Mutual Attraction", (R("hit_pulls_neighbours_metres", "flat", 2),)),
+    Node(SING + "keystone_spine_002", "Long Horizon", (R("moved_enemies_slowed_percent", "flat", 40),)),
+    Node(SING + "keystone_a_kA", "Crushed Together", (R("weapon_damage_per_neighbour_of_a_moved_enemy", "flat", 10),)),
+    Node(SING + "keystone_b_kB", "Infall", (R("kill_pulls_enemies_within_metres", "flat", 4),)),
+    Node(SING + "keystone_c_kA", "Spent Distance", (R("weapon_damage_per_metre_a_move_falls_short", "flat", 25),)),
+    Node(SING + "keystone_c_kC", "Heavy Landing", (R("long_moves_knock_down_seconds", "flat", 1),)),
+    Node(SING + "keystone_d_kA", "Dense Matter",
+         (R("cannot_be_moved", "flat", 1),
+          R("damage_taken", "more", -1, scale=base.HELD, step=5, cap=25))),
+    Node(SING + "basic_c_a0", "Pulled Short", (R("fervour_on_a_move_falling_short", "flat", 0.5),)),
+    Node(SING + "capstone_25", "Heaviest Body", (R("pulls_go_to_the_strongest", "flat", 1),), option=2),
+    Node(SING + "capstone_100", "Inversion",
+         (R("pulls_push_away", "flat", 1),
+          R("weapon_damage_when_pushed_into_a_wall_or_an_enemy", "flat", 150)), option=1),
+
     # ---- the first arm: many enemies close together
+    Node(SING + "basic_a_stem0", "Shoulder to Shoulder",
+         damage("increased", 2, cond="target_neighbours_at_least", cond_value=1)),
     Node(SING + "basic_a_stem1", "Off Balance",
          (R("stagger_duration", "increased", 15), R("stagger_root_seconds", "flat", 0.5, min_points=6))),
     Node(SING + "basic_a_stem2", "No Room to Swing",
          (R("damage_reduction", "flat", 1.5, cond="opponent_is_staggered"),)),
+    Node(SING + "basic_a_a0", "Packed Tight", damage("increased", 1, **EACH_NEIGHBOUR)),
+    Node(SING + "basic_a_a1", "No Room to Dodge",
+         (R("crit_chance", "flat", 1.5, cond="target_neighbours_at_least", cond_value=2),)),
+    Node(SING + "basic_a_a2", "Bone on Bone", (R("crit_multiplier", "flat", 1, **EACH_NEIGHBOUR),)),
     Node(SING + "basic_a_b0", "All on One", damage("increased", 2, cond="enemies_hit_at_most", cond_value=1)),
     Node(SING + "basic_a_b1", "In the Thick", (R("attack_speed", "increased", 1, **IN_THE_THICK),)),
     Node(SING + "basic_a_b2", "Fed by Many", (R("life_leech", "flat", 0.5, **IN_THE_THICK),)),
@@ -127,6 +164,7 @@ TREE: tuple[Node, ...] = (
     Node(SING + "basic_b_stem0", "Wider Ring", (R("area_of_effect", "increased", 2),)),
     Node(SING + "basic_b_stem1", "Ground Gives Way", damage("increased", 3, tags="Type.AOE")),
     Node(SING + "basic_b_stem2", "Quick Return", (R("cooldown_reduction", "flat", 3, tags="Type.AOE"),)),
+    Node(SING + "basic_b_a0", "Toward the Middle", damage("increased", 3, cond="target_in_inner_half_of_area")),
     Node(SING + "basic_b_a1", "Lasting Ground",
          (R("persistent_area_duration", "increased", 5),) + damage("increased", 1, cond="target_in_your_zone")
          + (R("zone_staggers_on_entry", "flat", 1, min_points=8),)),
@@ -141,6 +179,7 @@ TREE: tuple[Node, ...] = (
     Node(SING + "basic_b_c1", "Drawn Fire", damage("increased", 4, tags="Type.Projectile", **STAGGERED)),
 
     # ---- the third arm: one strong enemy
+    Node(SING + "basic_c_stem0", "Cut Off", damage("increased", 2, **ALONE)),
     Node(SING + "basic_c_stem1", "Strain",
          damage("increased", 3, **STAGGERED, cond2="target_rarity_at_least", cond_value2=ELITE)),
     Node(SING + "basic_c_stem2", "Broken Guard", (R("armor_penetration", "flat", 3, **STAGGERED),)),
@@ -148,6 +187,7 @@ TREE: tuple[Node, ...] = (
          (R("crit_chance", "flat", 1.5, cond="target_rarity_at_least", cond_value=ELITE),)),
     Node(SING + "basic_c_a2", "One to Face",
          (R("damage_reduction", "flat", 1, cond="opponent_rarity_at_least", cond_value=ELITE),)),
+    Node(SING + "basic_c_b0", "Nothing to Hold", (R("crit_multiplier", "flat", 4, **ALONE),)),
     Node(SING + "basic_c_b1", "No Help Coming", damage("increased", 3, cond="target_is_boss")),
     Node(SING + "basic_c_b2", "Without Rest",
          (R("attack_speed", "increased", 1, cond="seconds_after_striking_a_boss", cond_value=2),)),
@@ -198,17 +238,39 @@ ELSEWHERE: tuple[Node, ...] = (
 
 NODES = TREE + ELSEWHERE
 
+#: SNATCH'S SENTENCE NAMES THE DRAG BEFORE THE BLOW since 2026-12-22. Two choices of the tree speak of "a skill that pulls
+#: before it strikes" (Heaviest Body and Inversion), the owner's page counts Snatch among those skills, and its sentence
+#: said "is struck, dragged to it": a player could have found out only by trying. Its cells are otherwise untouched.
+SKILLS_SHEET = "Weapon Skills"
+SNATCH_BEFORE = "Every enemy within 3 meters of it is struck, dragged to it, held in place"
+SNATCH_NOW = "Every enemy within 3 meters of it is dragged to it, struck, held in place"
+
+
+def snatchs_sentence(book) -> tuple[object, str] | None:
+    """The cell of Snatch's sentence and what it should hold, or None when it holds that already."""
+    sheet = book[SKILLS_SHEET]
+    cells = [cell for row in sheet.iter_rows() for cell in row
+             if isinstance(cell.value, str) and (SNATCH_BEFORE in cell.value or SNATCH_NOW in cell.value)]
+    if len(cells) != 1:
+        raise ReapplyError(f"{len(cells)} cells of {SKILLS_SHEET!r} hold Snatch's sentence, not one; look at it by hand")
+    now = cells[0].value.replace(SNATCH_BEFORE, SNATCH_NOW)
+    return None if now == cells[0].value else (cells[0], now)
+
 
 def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
     """Write the tree's rows and the four nodes elsewhere into the workbook at `path`; return the report."""
     book = openpyxl.load_workbook(path)
     base.refuse_what_a_save_would_lose(book)
     effects = base.plan_effects(book[base.EFFECTS_SHEET], NODES, any_tree=True)
-    if not effects.changed:
+    sentence = snatchs_sentence(book)
+    if not effects.changed and not sentence:
         return ["every row of the Singularity's tree is already written; nothing written"]
+    report = effects.report + (["Snatch's sentence names the drag before the blow"] if sentence else [])
     if check_only:
-        return effects.report + [f"{effects.changed} change(s) to make; nothing written (--check)"]
+        return report + [f"{effects.changed + bool(sentence)} change(s) to make; nothing written (--check)"]
 
+    if sentence:
+        sentence[0].value = sentence[1]
     others = {s.title: base._snapshot(s) for s in book.worksheets if s.title != base.EFFECTS_SHEET}
     base._write(book[base.EFFECTS_SHEET], effects)
     book.save(path)
@@ -221,8 +283,8 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
         if base._snapshot(after[title]) != cells:
             raise ReapplyError(f"the sheet {title!r} changed on saving, and it was not written")
     base._read_back(after, effects, base.EFFECTS_SHEET)
-    return effects.report + [f"wrote {effects.changed} change(s); {base.EFFECTS_SHEET!r} now holds "
-                             f"{len(effects.new)} rows (was {len(effects.old)}), and no other sheet changed"]
+    return report + [f"wrote {effects.changed + bool(sentence)} change(s); {base.EFFECTS_SHEET!r} now holds "
+                     f"{len(effects.new)} rows (was {len(effects.old)}), and nothing else changed"]
 
 
 def take_out(workbook: pathlib.Path) -> None:

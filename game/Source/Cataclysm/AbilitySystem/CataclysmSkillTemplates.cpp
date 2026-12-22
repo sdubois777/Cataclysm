@@ -1986,10 +1986,21 @@ int32 UCataclysmStrikeSkill::DragToTheFarthestOf(const TArray<AActor*>& Landed, 
 	});
 	const auto Away = [&There](const AActor& Each) { return FVector::DistSquared2D(Each.GetActorLocation(), There); };
 	Others.Sort([&Away](const AActor& A, const AActor& B) { return Away(A) < Away(B); });
+	// TO THE STRONGEST INSTEAD, WITH HEAVIEST BODY, and the farthest goes there too when it is not that one.
+	const bool bTurnedRound = UCataclysmEnemyMoves::TurnsPullsRound(Self);
+	const AActor* const Heaviest = bTurnedRound ? nullptr : UCataclysmEnemyMoves::HeaviestNear(Self, There);
+	AActor* const AlsoPulled = Heaviest && Heaviest != Farthest ? Landed[Landed.IndexOfByKey(Farthest)] : nullptr;
+	if (AlsoPulled && !UCataclysmSkillEffects::IsDead(AlsoPulled))
+	{
+		Others.Insert(AlsoPulled, 0);
+	}
+	FCataclysmPullRules Rules;
+	Rules.EndsAgainst = Farthest;
+	Rules.bCatchesOthers = Others.Num() > 1;
 	int32 Dragged = 0;
 	for (AActor* Each : Others)
 	{
-		Dragged += UCataclysmSkillEffects::ApplyPullFrom(Self, Each, There, Params.ForcedMovementDistanceCm) ? 1 : 0;
+		Dragged += UCataclysmSkillEffects::ApplyPullFrom(Self, Each, There, Params.ForcedMovementDistanceCm, Rules) ? 1 : 0;
 	}
 	return Dragged;
 }
@@ -2551,7 +2562,7 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	{
 		StartFrom(DealingMinion);
 	}
-	const FVector Apex = bDealtByMinion ? DealingMinion->GetActorLocation() : SwingApex();
+	FVector Apex = bDealtByMinion ? DealingMinion->GetActorLocation() : SwingApex();
 	// AND A STORM'S LASH IS NOT SWUNG FROM THE PLAYER'S BODY EITHER (WAR-WHP-U-6): it reaches each enemy's centre.
 	// BUT A LATER BLOW OF A USE REACHES AS ITS FIRST BLOW DID (Fault, 2026-12-21), or an enemy standing at the edge of the
 	// first would be missed by "the same blow" where it had not moved.
@@ -2559,6 +2570,18 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		? FirstBlowsFigures.bReachesToTheBodyEdge
 		: !bCentredOnAnEnemy && !bLeftAsAStormThisUse
 			&& CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody(Self, *this);
+	// HEAVIEST BODY OF THE SINGULARITY'S TREE (2026-12-22): a strike all round that pulls before it strikes pulls to the
+	// strongest first and is then made round that enemy. NOT ONE THAT TAKES ONE ENEMY, which is no area.
+	bPulledFirst = false;
+	if (!bDealtByMinion && Params.MaxTargets != 1 && ArcDegrees() >= 360.0f && PullsBeforeItStrikes())
+	{
+		if (const TOptional<FVector> There = PullToTheStrongestFirst(
+				Apex, UCataclysmTargeting::FindEnemiesInCone(GetWorld(), Self, Apex, AimDirection(), SwingReachCm(),
+															 ArcDegrees(), /*MaxTargets=*/0, bToTheBodyEdge)))
+		{
+			Apex = There.GetValue();
+		}
+	}
 	LastSwingApex = Apex;
 	bLastSwingReachedTheBodyEdge = bToTheBodyEdge;
 	TArray<AActor*> Targets = ThisUseHitsAllWithinCm > 0.0f
@@ -2900,6 +2923,14 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// on an enemy is not counted as a second enemy struck together.
 	const bool bBeganForTheUser =
 		(WearerStruck || !Rear.IsEmpty() || !FromGround.IsEmpty() || bBursts) && BeginAttackOn(StruckTogether);
+	// THE AREA IT SWEEPS IS ITS REACH ROUND ITS APEX, for a row that asks where in it an enemy stands (2026-12-21), however
+	// many enemies it can take: "for a strike around you or in front of you, your basic attack in melee included, the
+	// centre is you" (the owner's page). NONE for one a minion deals at its own target, one turned onto one armoured enemy,
+	// and one that strikes a ring of wall.
+	const bool bSweepsAnArea = !bDealtByMinion && !StruckAlone.IsValid() && RingCm <= 0.0f;
+	const float SweptCm = FMath::Max(ThisUseHitsAllWithinCm, SwingReachCm());
+	TGuardValue<TOptional<FCataclysmStruckArea>> Sweeping(
+		StrikingArea, bSweepsAnArea ? AreaFor(Apex, SweptCm) : TOptional<FCataclysmStruckArea>());
 	if (DamagePercent >= 0.0f)
 	{
 		HitTargetsSharingWithAllies(Blows, DamagePercent, AlliesStruck);
@@ -2920,10 +2951,15 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	}
 	if (!Rear.IsEmpty())
 	{
+		TGuardValue<TOptional<FCataclysmStruckArea>> Behind(StrikingArea, AreaFor(Apex, RearCm));
 		HitTargets(Rear, UsersPercent * RearPercent / 100.0f);
 	}
 	if (!FromGround.IsEmpty())
 	{
+		FCataclysmStruckArea RoundEachPatch;
+		RoundEachPatch.Centres.Append(OwnGround);
+		RoundEachPatch.RadiusCm = SwingReachCm();
+		TGuardValue<TOptional<FCataclysmStruckArea>> FromPatches(StrikingArea, RoundEachPatch);
 		HitTargets(FromGround, UsersPercent * FromGroundPercent / 100.0f);
 	}
 	if (WearerStruck)
@@ -3700,6 +3736,8 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 	// is the unarmed base, and the eruption is the weapon's own blow. Without this line it would be priced as a punch.
 	Sword->HandBack();
 	// AND THE ALLIES IN THE SAME ATTACK, after the enemies, for their share. Ruled 2026-10-15.
+	TGuardValue<TOptional<FCataclysmStruckArea>> RoundTheSword(
+		StrikingArea, AreaFor(Where, ScaledRadiusCm(), Params.MaxTargets));
 	Erupted = HitScaledSharingWithAllies(Caught, TArray<AActor*>(), CaughtAllies);
 	// AND THE ROW'S NAMED EFFECTS ON WHAT IT LANDED ON, as `SwingOnce` lays them after its blow. Issue #3098, ruled by the
 	// coordinating session 2026-12-05: until then the eruption laid none. Buried Fire states none, so nothing it does
@@ -4704,6 +4742,7 @@ int32 UCataclysmProjectileSkill::SwingAround(AActor* Caster)
 	// `ForcedMovementDistance=12` is longer than any reach the swing has, so every one arrives. AND ITS CRIPPLE ON EACH
 	// THE BLOW LANDED ON, as a beam's landing lays its named effects: a named effect is laid without a roll, so "100%
 	// Cripple chance" is what the cell already does.
+	TGuardValue<TOptional<FCataclysmStruckArea>> SwungRound(StrikingArea, AreaFor(Origin, ReachCm));
 	HitTargets(Targets);
 	for (AActor* Target : Targets)
 	{
@@ -5065,6 +5104,7 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	Landings = 0;
 	bPulledAtDelayStart = false;
 	PulledAtDelayStart = 0;
+	bPulledFirst = false;
 
 	// The aim fixed here and not re-read later. A projectile that followed the
 	// cursor after it was thrown would be a homing missile, which none of these
@@ -5517,10 +5557,21 @@ int32 UCataclysmProjectileSkill::PullToTheMarkedPoint()
 	// SET WHETHER OR NOT ANYBODY WAS IN REACH: this use's one pull has been made.
 	bPulledAtDelayStart = true;
 	PulledAtDelayStart = 0;
-	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(
-			 GetWorld(), Self, Destination, ScaledRadiusCm(), Params.MaxTargets))
+	// IT PULLS BEFORE IT STRIKES, so Inversion leaves it a pull (the Singularity's tree, 2026-12-22).
+	FCataclysmPullRules Rules;
+	Rules.bStaysAPull = true;
+	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(
+		GetWorld(), Self, Destination, ScaledRadiusCm(), Params.MaxTargets);
+	// AND WITH HEAVIEST BODY THE MOON COMES DOWN WHERE THE STRONGEST STANDS, who is where the others are pulled to.
+	if (const TOptional<FVector> There = PullToTheStrongestFirst(Destination, Caught))
 	{
-		if (UCataclysmSkillEffects::ApplyPullFrom(Self, Enemy, Destination, Params.ForcedMovementDistanceCm))
+		Destination = There.GetValue();
+		PulledAtDelayStart = Caught.Num();
+		return PulledAtDelayStart;
+	}
+	for (AActor* Enemy : Caught)
+	{
+		if (UCataclysmSkillEffects::ApplyPullFrom(Self, Enemy, Destination, Params.ForcedMovementDistanceCm, Rules))
 		{
 			++PulledAtDelayStart;
 		}
@@ -5830,6 +5881,8 @@ void UCataclysmProjectileSkill::EruptOnce(FVector Point, int32 Shot, float Perce
 		{
 			EruptionStruckBy.FindOrAdd(Target, Shot);
 		}
+		TGuardValue<TOptional<FCataclysmStruckArea>> Erupting(
+			StrikingArea, AreaFor(Point, ScaledRadiusCm(), Params.MaxTargets));
 		HitTargets(Again, Percent);
 		for (AActor* Target : Again)
 		{
@@ -5929,7 +5982,11 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 		{
 			Targets.RemoveAll([&StruckThisThrow](AActor* One) { return StruckThisThrow.Contains(One); });
 		}
-		HitTargets(Targets);
+		{
+			TGuardValue<TOptional<FCataclysmStruckArea>> LandingHere(
+				StrikingArea, AreaFor(Point, ScaledRadiusCm(), Params.MaxTargets));
+			HitTargets(Targets);
+		}
 		for (AActor* Target : Targets)
 		{
 			StruckThisThrow.Add(Target);
@@ -5982,6 +6039,8 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 					}
 					TArray<AActor*> Again = UCataclysmTargeting::FindEnemiesInSphere(
 						GetWorld(), Bursting, Point, ScaledRadiusCm(), Params.MaxTargets);
+					TGuardValue<TOptional<FCataclysmStruckArea>> BurstingAgain(
+						StrikingArea, AreaFor(Point, ScaledRadiusCm(), Params.MaxTargets));
 					HitTargets(Again, Percent);
 					for (AActor* Target : Again)
 					{
@@ -7422,8 +7481,22 @@ int32 UCataclysmProjectileSkill::Land()
 	}
 	else
 	{
-		Targets = UCataclysmTargeting::FindEnemiesInSphere(
-			GetWorld(), Self, Destination, ScaledRadiusCm(), Params.MaxTargets);
+		const auto InReach = [this, Self]
+		{
+			return UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Destination, ScaledRadiusCm(),
+															Params.MaxTargets);
+		};
+		Targets = InReach();
+		// HEAVIEST BODY: one that pulls before it strikes pulls to the strongest first and then strikes there.
+		if (!bPulledAtDelayStart && PullsBeforeItStrikes())
+		{
+			bPulledFirst = false;
+			if (const TOptional<FVector> There = PullToTheStrongestFirst(Destination, Targets))
+			{
+				Destination = There.GetValue();
+				Targets = InReach();
+			}
+		}
 		// AND THE AREA IS SEEN, whether or not anybody stood in it.
 		DrawTheLanding();
 	}
@@ -7441,7 +7514,13 @@ int32 UCataclysmProjectileSkill::Land()
 		: UCataclysmDeployableSelfBlast::WearerInSphere(
 			GetWorld(), Self, FreeRepeatCastBy.Get(), Destination, ScaledRadiusCm(), FreeRepeatCastBy);
 	const bool bBeganForTheUser = StruckWearer && BeginAttackOn(Targets);
-	HitTargets(Targets);
+	{
+		// NOT FOR A BEAM, whose line is a path and not an area.
+		TGuardValue<TOptional<FCataclysmStruckArea>> LandingHere(
+			StrikingArea, Pierces > 0 ? TOptional<FCataclysmStruckArea>()
+									  : AreaFor(Destination, ScaledRadiusCm(), Params.MaxTargets));
+		HitTargets(Targets);
+	}
 
 	// AND THE EFFECTS THE ROW NAMES, ON EVERY TARGET THE BLOW LANDED ON, as a Strike lays them once its blows are
 	// dealt. Ruled by the coordinating session 2026-11-17 (issue #2580): a projectile delivers what any hit does, and
@@ -11427,7 +11506,10 @@ void UCataclysmMovementSkill::PullNearbyToWhereItArrived()
 	}
 
 	const FVector Here = Self->GetActorLocation();
-	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Here, PullReachCm))
+	const TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Here, PullReachCm);
+	FCataclysmPullRules Rules;
+	Rules.bCatchesOthers = Nearby.Num() > 1;
+	for (AActor* Near : Nearby)
 	{
 		// TO 1.5 METRES FROM THE USER AND NOT ONTO IT. `ApplyPull` hauls a target a stated distance toward its
 		// instigator, so the distance asked for is the gap less 1.5 metres.
@@ -11445,7 +11527,7 @@ void UCataclysmMovementSkill::PullNearbyToWhereItArrived()
 		// EVERYTHING A PULL IN THIS GAME DOES, AND NO DAMAGE. A target immune to displacement is not moved; its
 		// crowd control resistance shortens the haul; a second displacement inside five seconds moves it half
 		// as far; and a pull that landed leaves it staggered for a second.
-		UCataclysmSkillEffects::ApplyPull(Self, Near, GapCm - PullStandsAtCm);
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Near, Here, GapCm - PullStandsAtCm, Rules);
 	}
 }
 
@@ -11781,6 +11863,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	const FGameplayEventData* TriggerEventData)
 {
+	// A MOVE A LETHAL HIT MAKES IS NOT ONE THE PLAYER CHOSE, so its end is asked where it may be. See `EndAbility`.
+	const UCataclysmAbilitySystemComponent* Hit = Cast<const UCataclysmAbilitySystemComponent>(
+		ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr);
+	if (Avatar() && Hit && Hit->IsUltimateUsedForALethalHit())
+	{
+		UsedForALethalHitFrom = Avatar()->GetActorLocation();
+	}
+
 	// A HELD LEAP SINKS FIRST AND COMMITS NOTHING, like the first press of a recall below: Barrow Leap's skill
 	// enchantment (DTH-GS-M-4, 2026-12-13). The cost is paid and the cooldown starts at the burst (Q15), which runs this
 	// function again with `bBurstingFromTheSink` set. The engine checked the cost and the cooldown before this press
@@ -12699,6 +12789,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 	else if (Vaulted && !UCataclysmSkillEffects::IsDead(Vaulted))
 	{
+		// AN AREA ROUND WHERE IT LANDED, for the vaulted enemy too, which can stand past its edge.
+		TGuardValue<TOptional<FCataclysmStruckArea>> LandedHere(StrikingArea, AreaFor(End, ScaledRadiusCm()));
 		// THE VAULTED ENEMY'S BLOW TAKES THE ROW'S MORE, and every other enemy the landing's own blow (DTH-SPR-M-4,
 		// 2026-12-14). It is struck whether or not the landing circle reaches it.
 		Targets.AddUnique(Vaulted);
@@ -12727,6 +12819,21 @@ void UCataclysmMovementSkill::ActivateAbility(
 					< FVector::DistSquared2D(B.GetActorLocation(), Start);
 			});
 		}
+		// THE AREA IT STRIKES: round both ends for a blink that searched both, and round one for the rest. NONE for a trade
+		// with one enemy, which strikes that enemy.
+		TOptional<FCataclysmStruckArea> Arriving = AreaFor(LeapsBackward() ? Start : End, ScaledRadiusCm(), Params.MaxTargets);
+		const bool bBothEnds = (Params.MovementMode == ECataclysmMovementMode::Blink
+								|| Params.MovementMode == ECataclysmMovementMode::Swap)
+			&& !bForwardThroughEnemies;
+		if (bBothEnds)
+		{
+			Arriving = FCataclysmStruckArea(Start, End, ScaledRadiusCm());
+		}
+		if (SwappedTarget || (Params.bSwapsWithEnemy && TradePartner))
+		{
+			Arriving.Reset();
+		}
+		TGuardValue<TOptional<FCataclysmStruckArea>> StrikingRound(StrikingArea, Arriving);
 		HitScaledSharingWithAllies(Targets, Consumed, Allies);
 	}
 	IgniteAroundConsumed(Consumed);
@@ -13361,6 +13468,29 @@ bool UCataclysmMovementSkill::IsBeingWalkedByASkill(const AActor* Who)
 	return RunningAdvanceOn(Who) != nullptr;
 }
 
+bool UCataclysmMovementSkill::IsCarriedByASkill(const AActor* Who)
+{
+	if (IsBeingWalkedByASkill(Who))
+	{
+		return true;
+	}
+	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Who);
+	if (!AbilitySystem)
+	{
+		return false;
+	}
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		const UCataclysmMovementSkill* Running =
+			Spec.IsActive() ? Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Running && Running->bFlying)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 const TCHAR* UCataclysmMovementSkill::LeapHeldSinkSecondsStat = TEXT("leap_held_sink_seconds");
 
 float UCataclysmMovementSkill::HeldSinkSeconds() const
@@ -13599,6 +13729,7 @@ void UCataclysmMovementSkill::ComeOut()
 	}
 	EnemiesHit = Everyone.Num();
 	const bool bBegan = BeginAttackOn(Everyone);
+	TGuardValue<TOptional<FCataclysmStruckArea>> RoundTheHost(StrikingArea, AreaFor(HostStoodAt, ScaledRadiusCm()));
 	if (bHostLives)
 	{
 		// ALWAYS FROM BEHIND, whichever way it turned and wherever there was room to come out. THIS BLOW ALONE.
@@ -13984,6 +14115,8 @@ void UCataclysmMovementSkill::LeapOnOnce()
 	}
 	EnemiesHit += Slammed.Num();
 	const bool bBegan = BeginAttackOn(Slammed);
+	TGuardValue<TOptional<FCataclysmStruckArea>> SlammingHere(
+		StrikingArea, AreaFor(ArrivedAt, ScaledRadiusCm(), Params.MaxTargets));
 	HitTargets(Slammed, PercentHitScaledGivesAnAlly(TArray<AActor*>()) * ChainedSlamShare);
 	if (bBegan)
 	{
@@ -14565,6 +14698,7 @@ void UCataclysmMovementSkill::BurstTheDecoy(ACataclysmMinion* Decoy)
 	// with the skill's burn chance, which `HitTargets` carries.
 	const FVector Where = Decoy->GetActorLocation();
 	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(World, Self, Where, ScaledRadiusCm());
+	TGuardValue<TOptional<FCataclysmStruckArea>> RoundTheDecoy(StrikingArea, AreaFor(Where, ScaledRadiusCm()));
 	HitTargets(Caught, DecoyBurstPercent);
 	++DecoysBurst;
 	DecoyBurstBlows += Caught.Num();
@@ -14678,6 +14812,13 @@ void UCataclysmMovementSkill::EndAbility(
 	// AND A STAY INSIDE AN ENEMY CUT SHORT COMES OUT WITHOUT A BLOW. Its cooldown starts below, as a flicker's does.
 	LeaveTheHost();
 	HostOfTheStay.Reset();
+
+	// AND ONE A LETHAL HIT USED DOES NOT LEAVE THE CHARACTER IN A CHASM OR OUTSIDE A 1 ON 1 ARENA.
+	if (UsedForALethalHitFrom.IsSet())
+	{
+		UCataclysmMovement::BringBackFromWhereItMayNotEnd(Avatar(), UsedForALethalHitFrom.GetValue());
+		UsedForALethalHitFrom.Reset();
+	}
 
 	// A USE THAT WAS PAID FOR HAS ENDED, which Arrival's clock counts from (the Death trees' slice C6b2, 2026-11-25).
 	// A move cut short counts as well: it has ended. ONLY FOR A SKILL MADE FOR THE MOVEMENT SLOT, the slot the use's
@@ -16047,6 +16188,8 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 	// THE BLOW, THEN THE CURSE ON WHAT IT LANDED ON, as `UCataclysmStrikeSkill::SwingOnce` orders them. AT THE ROW'S OWN
 	// FIGURE when it states one, as it always was (-1 asks `GetDamagePercent`, which answers it); AND AT A ROW'S
 	// `summon_arrival_damage_percent` OTHERWISE, which `GetDamagePercent` would not answer: it would answer the slot's.
+	TGuardValue<TOptional<FCataclysmStruckArea>> RisingHere(
+		StrikingArea, AreaFor(RiftLocation, ScaledRadiusCm(), Params.MaxTargets));
 	HitTargets(Struck, DamagePercentOverride > 0.0f ? -1.0f : ArrivalDamagePercent());
 	PutTheSpentFiguresBack();
 	for (AActor* Target : Struck)
@@ -16985,6 +17128,7 @@ void UCataclysmSummonSkill::Collapse()
 
 		// THE COLLAPSE COMES AFTER THE CAST, so Chorus does not repeat it.
 		TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
+		TGuardValue<TOptional<FCataclysmStruckArea>> Collapsing(StrikingArea, AreaFor(RiftLocation, ScaledRadiusCm()));
 		HitTargets(Caught, Params.FinalHitPercent);
 	}
 
@@ -17138,10 +17282,12 @@ void UCataclysmAuraSkill::ActivateAbility(
 	BlowsTaken = 0;
 	HealthReturned = 0.0f;
 	BurnsPassedOn = 0;
+	TimesFed = 0;
 
 	// A BURNING ENEMY THAT DIES IN THE RING PASSES ITS BURN ON, for a row stating it: Demonic's Conflagration, the
-	// owner's ruling of 2026-11-25 ("Go with A"). Bound while the aura runs and removed in `EndAbility`.
-	if (Params.BurnPassesOnDeath > 0.0f)
+	// owner's ruling of 2026-11-25 ("Go with A"). Bound while the aura runs and removed in `EndAbility`. AND A DEATH IN
+	// THE RING FEEDS THE CASTER, for the Void's Feeding Dark (the owner's choice of 2026-12-21).
+	if (Params.BurnPassesOnDeath > 0.0f || Params.DeathHealthPercent > 0.0f)
 	{
 		if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World))
 		{
@@ -17171,6 +17317,11 @@ void UCataclysmAuraSkill::ActivateAbility(
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
+
+	// AND A BOSS ALREADY INSIDE IS LOOKED AT NOW, so what it loses before the first pulse counts and what it had lost
+	// before the aura was switched on does not.
+	BossesInside.Reset();
+	NoteWhatBossesLost(EnemiesInsideAnyRing());
 
 	if (Reserves(ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr))
 	{
@@ -17386,28 +17537,21 @@ int32 UCataclysmAuraSkill::Pulse()
 	// every enemy inside any ring, for the effects and shares below, which are laid once.
 	TArray<AActor*> Struck = Inside;
 	ReplicatedRingsLastPulse = 0;
-	if (!bSetOnAnEnemy && ReplicatedOnMinions())
+	for (AActor* Follower : FollowersWithARing())
 	{
-		for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Self))
+		const TArray<AActor*> InsideItsRing = UCataclysmTargeting::FindEnemiesInSphere(
+			GetWorld(), Self, Follower->GetActorLocation(), ScaledRadiusCm());
 		{
-			if (!IsValid(Follower) || Follower == MinionHost.Get())
-			{
-				continue;
-			}
-			const TArray<AActor*> InsideItsRing = UCataclysmTargeting::FindEnemiesInSphere(
-				GetWorld(), Self, Follower->GetActorLocation(), ScaledRadiusCm());
-			{
-				TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
-				TGuardValue<bool> OwnPulse(bInItsOwnPulse, true);
-				TGuardValue<bool> Still(bDisplacesNothing, true);
-				HitTargets(InsideItsRing, Percent * Period);
-			}
-			for (AActor* Enemy : InsideItsRing)
-			{
-				Struck.AddUnique(Enemy);
-			}
-			++ReplicatedRingsLastPulse;
+			TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
+			TGuardValue<bool> OwnPulse(bInItsOwnPulse, true);
+			TGuardValue<bool> Still(bDisplacesNothing, true);
+			HitTargets(InsideItsRing, Percent * Period);
 		}
+		for (AActor* Enemy : InsideItsRing)
+		{
+			Struck.AddUnique(Enemy);
+		}
+		++ReplicatedRingsLastPulse;
 	}
 
 	// AND THE EFFECT THE ROW NAMES GOES ON WHAT IS STANDING IN THE RING.
@@ -17452,6 +17596,9 @@ int32 UCataclysmAuraSkill::Pulse()
 	// AND WHAT A ROW HOLDS ON WHAT STANDS INSIDE: War's Blood and Iron, 2026-11-25. Inside any ring, Hive Mind's
 	// included: a share is the larger, not the sum, so it is held once.
 	HoldSharesInside(Struck);
+
+	// AND WHAT A BOSS INSIDE HAS LOST SINCE THE LAST PULSE FEEDS THE CASTER: the Void's Feeding Dark.
+	Feed(NoteWhatBossesLost(Struck));
 
 	// AND THE ALLIES INSIDE ARE HELPED. Conflagration: "allies within it deal 8%
 	// increased fire damage." The aura never looked for an ally at all before
@@ -17760,19 +17907,35 @@ float UCataclysmAuraSkill::NoteBlowTaken(float DealtToHealth)
 	// that row multiplies: 25% with 50% more is 37.5% of the blow. It is settled
 	// before the healing row above multiplies the amount, so a holder of both
 	// rows has both: 37.5% with 60% more is 60% of the blow.
-	using Vitals = UCataclysmVitalAttributeSet;
-	const float Before = AbilitySystem->GetNumericAttribute(Vitals::GetHealthAttribute());
-	const float Returned = DealtToHealth * MoreEffective(Params.HealthFromHitTaken) / 100.0f;
-	const float Offered = UCataclysmRegeneration::HealingSkillAmount(*AbilitySystem, Returned);
-	UCataclysmRegeneration::TopUp(*AbilitySystem, Vitals::GetHealthAttribute(),
-								  Vitals::GetMaxHealthAttribute(), Offered);
-	const float Given = AbilitySystem->GetNumericAttribute(Vitals::GetHealthAttribute()) - Before;
-
+	const float Given =
+		RestoreAsAHealingSkill(*AbilitySystem, DealtToHealth * MoreEffective(Params.HealthFromHitTaken) / 100.0f);
 	if (Given <= 0.0f)
 	{
 		return 0.0f;
 	}
 
+	UE_LOG(LogCataclysm, Verbose,
+		TEXT("'%s' returned %.1f health from a blow that dealt %.1f, and is now "
+			 "%d hits hotter."),
+		*SkillName, Given, DealtToHealth, BlowsTaken);
+
+	return Given;
+}
+
+float UCataclysmAuraSkill::RestoreAsAHealingSkill(UAbilitySystemComponent& AbilitySystem, float Amount)
+{
+	// THE ONE PLACE AN AURA RESTORES HEALTH, for Living Pyre and Feeding Dark. `NoteBlowTaken` above says why each step
+	// is here.
+	using Vitals = UCataclysmVitalAttributeSet;
+	const float Before = AbilitySystem.GetNumericAttribute(Vitals::GetHealthAttribute());
+	const float Offered = UCataclysmRegeneration::HealingSkillAmount(AbilitySystem, Amount);
+	UCataclysmRegeneration::TopUp(AbilitySystem, Vitals::GetHealthAttribute(),
+								  Vitals::GetMaxHealthAttribute(), Offered);
+	const float Given = AbilitySystem.GetNumericAttribute(Vitals::GetHealthAttribute()) - Before;
+	if (Given <= 0.0f)
+	{
+		return 0.0f;
+	}
 	HealthReturned += Given;
 
 	// AND A SHARE OF THE HEALTH RETURNED ARRIVES AS ENERGY SHIELD. Ruled
@@ -17782,14 +17945,90 @@ float UCataclysmAuraSkill::NoteBlowTaken(float DealtToHealth)
 	// shield, and the return above this line has already left when nothing
 	// arrived. The shield is not part of what this function answers, which
 	// stays the health returned.
-	UCataclysmRegeneration::GiveHealingSkillShield(*AbilitySystem, Given);
-
-	UE_LOG(LogCataclysm, Verbose,
-		TEXT("'%s' returned %.1f health from a blow that dealt %.1f, and is now "
-			 "%d hits hotter."),
-		*SkillName, Given, DealtToHealth, BlowsTaken);
-
+	UCataclysmRegeneration::GiveHealingSkillShield(AbilitySystem, Given);
 	return Given;
+}
+
+void UCataclysmAuraSkill::Feed(int32 Times)
+{
+	UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	if (Times <= 0 || !Mine || UCataclysmSkillEffects::IsDead(Avatar()))
+	{
+		return;
+	}
+	TimesFed += Times;
+
+	// "YOU RECOVER 2% OF YOUR MAXIMUM HEALTH", as a healing skill's health is recovered (the coordinating session's
+	// ruling of 2026-12-21).
+	const float Maximum = Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+	const float Given =
+		RestoreAsAHealingSkill(*Mine, Maximum * MoreEffective(Params.DeathHealthPercent) / 100.0f * Times);
+
+	// "AND THE REMAINING COOLDOWNS OF YOUR SKILLS BECOME 0.5 SECONDS SHORTER": every skill's, on a key or off it,
+	// through the same reduction a row's `cooldown_reduce_all` makes. `Percent` holds the seconds.
+	FCataclysmPoolAction Shorter;
+	Shorter.CooldownReduce = ECataclysmCooldownReset::All;
+	Shorter.Percent = MoreEffective(Params.DeathCooldownSeconds) * Times;
+	Mine->ReduceCooldowns(Shorter);
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' fed %d times: %.1f health and %.2f seconds off every cooldown."),
+		   *SkillName, Times, Given, Shorter.Percent);
+}
+
+TArray<AActor*> UCataclysmAuraSkill::EnemiesInsideAnyRing()
+{
+	const AActor* Self = Avatar();
+	TArray<AActor*> Inside =
+		UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, PulseCentre(), ScaledRadiusCm());
+	for (const AActor* Follower : FollowersWithARing())
+	{
+		for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Follower->GetActorLocation(),
+																	   ScaledRadiusCm()))
+		{
+			Inside.AddUnique(Enemy);
+		}
+	}
+	return Inside;
+}
+
+TArray<AActor*> UCataclysmAuraSkill::FollowersWithARing() const
+{
+	TArray<AActor*> Followers;
+	if (!bSetOnAnEnemy && ReplicatedOnMinions())
+	{
+		Followers = UCataclysmCommand::ThingsCommandedBy(Avatar());
+		Followers.RemoveAll([this](const AActor* Follower)
+		{
+			return !IsValid(Follower) || Follower == MinionHost.Get();
+		});
+	}
+	return Followers;
+}
+
+int32 UCataclysmAuraSkill::NoteWhatBossesLost(const TArray<AActor*>& InsideNow)
+{
+	if (Params.BossHealthStepPercent <= 0.0f)
+	{
+		return 0;
+	}
+	int32 Times = 0;
+	TSet<TWeakObjectPtr<AActor>> Now;
+	for (AActor* Enemy : InsideNow)
+	{
+		ACataclysmEnemyCharacter* Boss = Cast<ACataclysmEnemyCharacter>(Enemy);
+		const float HealthPercent = HealthShareOf(Enemy);
+		if (!Boss || !Boss->IsBoss() || HealthPercent < 0.0f)
+		{
+			continue;
+		}
+		// ONLY WHAT IT LOST WHILE INSIDE: a Boss that has just come in is measured now and pays from here on.
+		Times += Boss->NoteHealthForFeedingDark(HealthPercent, BossesInside.Contains(Enemy),
+												Params.BossHealthStepPercent);
+		Now.Add(Enemy);
+	}
+	BossesInside = MoveTemp(Now);
+	return Times;
 }
 
 bool UCataclysmAuraSkill::IsHelping(const AActor* Ally) const
@@ -18100,7 +18339,7 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 {
 	AActor* Self = Avatar();
 	AActor* Victim = Notice.Victim;
-	if (!Self || !IsValid(Victim) || Victim == Self || Params.BurnPassesOnDeath <= 0.0f)
+	if (!Self || !IsValid(Victim) || Victim == Self)
 	{
 		return;
 	}
@@ -18114,7 +18353,27 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 	}
 
 	// THAT DIED INSIDE THE RING: where the death notice says it fell, against the ring as it stands now.
-	if (FVector::DistSquared(Notice.Location, RingCentre()) > FMath::Square(ScaledRadiusCm()))
+	const auto FellWithin = [&Notice, this](const FVector& Centre)
+	{
+		return FVector::DistSquared(Notice.Location, Centre) <= FMath::Square(ScaledRadiusCm());
+	};
+	const bool bInMyRing = FellWithin(RingCentre());
+
+	// AND FEEDS THE CASTER, ONCE HOWEVER MANY RINGS IT FELL IN, a follower's among them (Hive Mind; the coordinating
+	// session's ruling of 2026-12-21). A BOSS ALSO PAYS FOR WHAT IT LOST SINCE THE LAST PULSE, which the killing blow
+	// is part of.
+	if (Params.DeathHealthPercent > 0.0f
+		&& (bInMyRing || FollowersWithARing().ContainsByPredicate([&FellWithin](const AActor* Follower)
+			{ return FellWithin(Follower->GetActorLocation()); })))
+	{
+		ACataclysmEnemyCharacter* Boss = Cast<ACataclysmEnemyCharacter>(Victim);
+		const int32 LastSteps = Boss && BossesInside.Remove(Victim) > 0
+			? Boss->NoteHealthForFeedingDark(0.0f, /*bLostInside=*/true, Params.BossHealthStepPercent)
+			: 0;
+		Feed(1 + LastSteps);
+	}
+
+	if (!bInMyRing || Params.BurnPassesOnDeath <= 0.0f)
 	{
 		return;
 	}
@@ -18361,6 +18620,7 @@ void UCataclysmAuraSkill::EndAbility(
 	StopHelpingEveryone();
 	StopSharingImmunities();
 	ReleaseEveryShare();
+	BossesInside.Reset();
 	SetOnEnemies.RemoveAll([this](const TWeakObjectPtr<UCataclysmAuraSkill>& Aura)
 	{
 		return !Aura.IsValid() || Aura.Get() == this;

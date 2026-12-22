@@ -1452,6 +1452,10 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	Acting->SetHitBeingAnnouncedSent(WasHitSent);
 	Acting->SetAttackBeingAnnouncedSent(WasSent);
 
+	// AND MUTUAL ATTRACTION OF THE SINGULARITY'S TREE, on the same hits: "when you hit an enemy" (2026-12-22). With the hit's
+	// tags, which say whether it is the basic attack's, for the pull of that tree's starting node.
+	UCataclysmEnemyMoves::NoteHit(Acting, Notice.Target, EventTags ? *EventTags : FGameplayTagContainer());
+
 	// AND A HIT ON A BOSS STARTS THE SINGULARITY'S WAIT BEFORE DECAY AGAIN, as a move of an enemy does: "Fervour decays at
 	// 5 per second after 4 seconds without either" (2026-12-21). HERE, ON EXACTLY THE HITS THAT RAISE `hit_dealt`, because
 	// the 1 Fervour such a hit pays is a row on that event under `target_is_boss`, which asks `IsBoss` as this does.
@@ -1778,6 +1782,9 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			UCataclysmFervour::MarkNearAKill(Acting, Notice.Victim, Notice.Location);
 			// AND WEARER OF THE DEAD'S MODIFIERS, from an Elite or stronger body, the Death trees' slice C4d3 (2026-11-25).
 			UCataclysmFervour::WearTheModifiersOf(Acting, Notice.Victim);
+			// AND INFALL OF THE SINGULARITY'S TREE: "when you kill an enemy, every enemy within 4 metres of it is pulled to
+			// where it fell" (2026-12-22). Every kill credited here.
+			UCataclysmEnemyMoves::NoteKill(Acting, Notice.Location);
 			// AND SHADOW CLONE'S COUNT, every third Elite or stronger kill leaving a clone (the Death line's finishing slice
 			// E, 2026-11-26). Every kill credited here counts, a row's and a clone's own included.
 			UCataclysmShadowImages::NoteKillForShadowClone(this, Notice.Victim);
@@ -1936,12 +1943,9 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			bCreditedAsAKill = UCataclysmFervour::CreditAFollowersKill(Acting, this, Notice);
 		}
 
-		// AND LONG HOLD, BEFORE WRUNG OUT BELOW CAN BUY ANYTHING. Issue #1515.
-		// AND THE SOUL COLLECTOR'S LAST BREATH, a share of current health, in the same call since the Soul Collector
-		// tree's slice 4 (2026-12-20).
-		// `Ravager_capstone_50`'s third option: "Killing an enemy restores 5% of
-		// your maximum health." A kill is this character's kill as above, its
-		// damage over time's included.
+		// AND THE SOUL COLLECTOR'S LAST BREATH, BEFORE WRUNG OUT BELOW CAN BUY ANYTHING: health a kill restores at no
+		// cost. AND THE RAVAGER'S LONG HOLD, whose held-back damage a kill takes from. A kill is this character's kill as
+		// above, its damage over time's included.
 		//
 		// A MINION'S KILL IS NOT ONE OF THEM UNLESS CONDUIT IS TAKEN, since
 		// 2026-09-17. It was until then, because a minion's blow was credited to
@@ -1958,6 +1962,10 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		if (Notice.Killer == this && Notice.Victim)
 		{
 			UCataclysmFervour::RestoreHealthOnKillAtNoCost(Acting);
+			if (Acting)
+			{
+				Acting->RemoveHeldBackDamageForAKill(Notice.Victim);
+			}
 
 			// AND THE SHADOW'S CLEAN KILL, FOR A KILL BY A CRITICAL STRIKE (a tick of damage over time is never one): the
 			// Death trees' slice C4a (2026-11-25). Beside the restoration above, which costs nothing as this does.

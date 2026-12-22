@@ -3,8 +3,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmStruckArea.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "CataclysmSkillTemplate.generated.h"
 
@@ -784,19 +786,14 @@ public:
 	float PayHitFervourFor(AActor* Firer, float& StatedPaidThisUse) const;
 
 	/**
-	 * How far the character had moved since its own last attack when this skill
-	 * was last used, in metres. Issue #41, slice 2.
+	 * How far the character had moved on foot since its own last melee attack when
+	 * this skill was last used, in metres. Issue #41, slice 2.
 	 *
-	 * WHAT IT IS FOR. Headlong, option 3 of the Ravager capstone at 25 points,
-	 * reads "your first melee attack after moving 5 metres deals 50% increased
-	 * damage". That asks about the attack rather than about this instant, so the
-	 * distance is measured when the skill is paid for and travels with the blow,
-	 * the way the health cost above does.
-	 *
-	 * "FIRST" IS THE RESET RATHER THAN A FLAG. Paying for a skill reads the tally
-	 * the character has been keeping and then clears it, so the next use reads
-	 * whatever has been walked since this one and the second attack in a row
-	 * reads about nothing.
+	 * WHAT IT IS FOR. Headlong, option 3 of the Ravager capstone at 25 points:
+	 * "Each melee attack reaches 1 metre further for every 2 metres you have moved
+	 * on foot since your last one, up to 5 metres" (2026-12-22). That asks about
+	 * the attack rather than about this instant, so the distance is measured when
+	 * the skill is paid for. `MeleeReachBonusCm` reads it while the attack runs.
 	 *
 	 * IT OUTLIVES THE CAST THAT WROTE IT, for the reason the health cost does: an
 	 * ability is instanced per actor, and a projectile that lands seconds later
@@ -806,7 +803,7 @@ public:
 	 *
 	 * -1 MEANS THE SKILL HAS NOT BEEN USED YET, or that there was no ability
 	 * system component of this project's own to ask. Zero means it was used and
-	 * the character had not moved since its own last attack.
+	 * the character had not moved since its own last melee attack.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	float LastMetresMovedBeforeUse = -1.0f;
@@ -1186,6 +1183,9 @@ public:
 
 	/** Whether this is a movement skill, by its shape or by its slot. A press of one ends the skill-use slow. */
 	bool IsAMovementSkill() const;
+
+	/** Whether this is a melee attack that no Movement skill makes: a strike carrying `Type.Melee`. Headlong, 2026-12-22. */
+	bool IsAMeleeAttackOnFoot() const;
 
 	/**
 	 * Whether a press of this skill is never kept waiting by another skill in use: a movement skill, or an aura. The
@@ -2548,6 +2548,22 @@ protected:
 	TOptional<FVector> PullsThisUseToward;
 
 	/**
+	 * THE AREA THE BLOWS BEING DEALT STRIKE, set around the call that deals them by each place that strikes a circle or a
+	 * sweep, and unset otherwise. `HitEveryTarget` puts it on every blow (`FCataclysmHitDelivery::StruckArea`), so a row can ask
+	 * where in the area an enemy stands. The Singularity's tree, stage 2 (2026-12-21). A CIRCLE THAT CAN TAKE ONE
+	 * ENEMY ONLY IS NO AREA (`AreaFor`), a judgement of the building session: such a blow is aimed at that enemy. A sweep
+	 * from the player always is one, as the owner's page says of the basic attack.
+	 */
+	TOptional<FCataclysmStruckArea> StrikingArea;
+
+	/** An area round one place, or none for a strike limited to one enemy. */
+	static TOptional<FCataclysmStruckArea> AreaFor(const FVector& Centre, float RadiusCm, int32 MostTargets = 0)
+	{
+		return MostTargets == 1 ? TOptional<FCataclysmStruckArea>()
+								: TOptional<FCataclysmStruckArea>(FCataclysmStruckArea(Centre, RadiusCm));
+	}
+
+	/**
 	 * Whether this use has already put `Target` where it means it to be, so the blow's own `Pull` and `Drag` leave it
 	 * there. Nobody, but for two: an enemy a leap carried (Soul Herd's skill enchantment, DTH-WHP-M-1, 2026-12-14,
 	 * `UCataclysmMovementSkill::StaysWhereARowPutIt`), and everybody once a use has made its pull as its cast delay began
@@ -2586,6 +2602,26 @@ protected:
 	 */
 	virtual void ActOnALandedBlow(AActor* Target, float PercentThisBlow, float Dealt, bool bCritical,
 								  const FCataclysmHitDelivery& Delivery) {}
+
+	/**
+	 * Whether this skill pulls before it strikes, by its own sentence: the pulls that Inversion leaves pulls and after which
+	 * Heaviest Body strikes where the strongest stands (the Singularity's tree, 2026-12-22).
+	 */
+	bool PullsBeforeItStrikes() const;
+
+	/** What a pull this skill's blow makes is told about the attack it is part of. */
+	FCataclysmPullRules PullRules() const;
+
+	/**
+	 * HEAVIEST BODY: "an area skill that pulls before it strikes then strikes there" (2026-12-22). Pulls everyone in `Caught`
+	 * toward the strongest enemy near `Centre` before anything is struck, and answers where that enemy stands, which is
+	 * where the caller then strikes. The blows of this use make no Pull of their own after it (`bPulledFirst`). Unset, with
+	 * nothing moved, for a player without the choice, with no such enemy, and when it alone was caught.
+	 */
+	TOptional<FVector> PullToTheStrongestFirst(const FVector& Centre, const TArray<AActor*>& Caught);
+
+	/** Whether this strike has made its pull already. Each strike that asks `PullToTheStrongestFirst` clears it first. */
+	bool bPulledFirst = false;
 
 	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.

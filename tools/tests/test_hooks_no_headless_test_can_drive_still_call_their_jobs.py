@@ -519,6 +519,13 @@ HOOKS = {
             "UCataclysmShoulderThrough::Step":
                 "Shoulder Through: walking into an enemy pushes it aside and "
                 "strikes it, issue #1515",
+            "UCataclysmNeverLetsGo::Step":
+                "Never Lets Go: walking away from an enemy that carries the "
+                "player's Cripple drags it along, 2026-12-22",
+            # A member call, written with its brackets.
+            "StepUltimateCooldown()":
+                "Thronged: the Ultimate's cooldown held still on every frame, so "
+                "the skill bar's tenths do not move to and fro, 2026-12-22",
             # Issue #2805: what the player can see of the floor, for the map Tab
             # shows. A member call, written with its brackets.
             "RefreshFloorMapSeen()":
@@ -531,6 +538,8 @@ HOOKS = {
         },
         "questions": {
             "UCataclysmMovementSkill::AdvanceDirectionFor",
+            # Whose Ultimate's cooldown the job above holds still.
+            "UCataclysmTargeting::AbilitySystemOf",
             # Whether the player is feared, and which way it walks them: the
             # JOB is the engine's AddMovementInput beside them. Fear, 2026-09-25.
             "UCataclysmFear::FleeDirectionFor",

@@ -32,7 +32,7 @@
  *   clock (`UCataclysmAbilitySystemComponent::SendFervourThresholdSpirits`), and a spirit strikes the nearest living
  *   enemy within 10 metres.
  * - LAST BREATH: "Each kill restores 0.5% of your current health per point." A share of the health held at the kill,
- *   in `UCataclysmFervour::RestoreHealthOnKillAtNoCost`, beside the Ravager's Long Hold.
+ *   in `UCataclysmFervour::RestoreHealthOnKillAtNoCost`.
  *
  * THE SPIRIT TESTS WEAR THE REAL ROW and pass once the slice's rows are in the workbook and the DataTable assets are
  * rebuilt. They do not wear the starting node, whose decay after a kill could take a threshold away mid-test.
@@ -324,8 +324,6 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThresholdsAndKillsLastBreathTest,
  * Last Breath at six points, 3%, on 1000 health:
  *
  * - at 500 a kill restores 15, 3% of the 500 held, NOT 30, 3% of the maximum;
- * - with the Ravager's Long Hold at 1% beside it, a kill at 500 restores 25: Long Hold's 10 of maximum and Last Breath's
- *   15 of the 500 held at the kill, not of the 510 after Long Hold;
  * - THE CONTROL: at full health a kill restores nothing.
  */
 bool FCataclysmThresholdsAndKillsLastBreathTest::RunTest(const FString&)
@@ -341,12 +339,6 @@ bool FCataclysmThresholdsAndKillsLastBreathTest::RunTest(const FString&)
 	TestEqual(TEXT("at 500 of 1000 a kill restores 15"),
 			  UCataclysmFervour::RestoreHealthOnKillAtNoCost(Killer.AbilitySystem), 15.0f, Allowance);
 	TestEqual(TEXT("and health is 515"), Killer.Health(), 515.0f, Allowance);
-
-	Killer.GrantEach({{UCataclysmFervour::HealthRestoredOnKillOfCurrentPercentStat, 3.0f},
-					  {UCataclysmFervour::HealthRestoredOnKillAtNoCostStat, 1.0f}});
-	Killer.SetHealth(500.0f);
-	TestEqual(TEXT("with Long Hold at 1% beside it, a kill at 500 restores 25"),
-			  UCataclysmFervour::RestoreHealthOnKillAtNoCost(Killer.AbilitySystem), 25.0f, Allowance);
 
 	Killer.SetHealth(1000.0f);
 	TestEqual(TEXT("control: at full health a kill restores nothing"),
@@ -364,8 +356,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThresholdsAndKillsRealRowsTest,
  * - Generous Count, 6 points: `fervour_threshold_reduction_percent` 60, 10 at one point; no flat reduction row.
  * - Tolling Count, 1 point: `fervour_threshold_spirit_weapon_percent` 30.
  * - Last Breath, 6 points: `health_restored_on_kill_of_current_percent` 3, one row, so one point already gives 0.5 (the
- *   owner's rule of 2026-12-20, that a node pays from its first point); and no `health_restored_on_kill_at_no_cost`,
- *   which is the Ravager's Long Hold's alone.
+ *   owner's rule of 2026-12-20, that a node pays from its first point).
  */
 bool FCataclysmThresholdsAndKillsRealRowsTest::RunTest(const FString&)
 {
@@ -395,10 +386,6 @@ bool FCataclysmThresholdsAndKillsRealRowsTest::RunTest(const FString&)
 			  RealTotal(RealRows(TEXT("SoulCollector_basic_spine_002"), 1),
 						TEXT("health_restored_on_kill_of_current_percent")),
 			  0.5f, Allowance);
-	int32 MaximumRows = 0;
-	RealTotal(RealRows(TEXT("SoulCollector_basic_spine_002"), 6), TEXT("health_restored_on_kill_at_no_cost"),
-			  &MaximumRows);
-	TestEqual(TEXT("control: no share-of-maximum row is left"), MaximumRows, 0);
 	return true;
 }
 

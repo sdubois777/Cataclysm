@@ -426,6 +426,18 @@ AActor* UCataclysmDebuffs::StrongestEnemyNear(const AActor* Of, const AActor* As
 TArray<AActor*> UCataclysmDebuffs::EnemiesNearStrongestFirst(const AActor* Of, const AActor* Asker, float RadiusCm,
 															 const TArray<const AActor*>& Excluding)
 {
+	if (!Of)
+	{
+		return TArray<AActor*>();
+	}
+	TArray<const AActor*> LeftOut = Excluding;
+	LeftOut.Add(Of);
+	return EnemiesStrongestFirstAt(Of->GetActorLocation(), Asker, RadiusCm, LeftOut);
+}
+
+TArray<AActor*> UCataclysmDebuffs::EnemiesStrongestFirstAt(const FVector& Where, const AActor* Asker, float RadiusCm,
+														   const TArray<const AActor*>& Excluding)
+{
 	struct FStrength
 	{
 		AActor* Enemy = nullptr;
@@ -433,15 +445,14 @@ TArray<AActor*> UCataclysmDebuffs::EnemiesNearStrongestFirst(const AActor* Of, c
 		float Health = 0.0f;
 	};
 	TArray<FStrength> Found;
-	const UWorld* World = Of ? Of->GetWorld() : nullptr;
-	if (World && Asker)
+	const UWorld* World = Asker ? Asker->GetWorld() : nullptr;
+	if (World)
 	{
-		for (AActor* Candidate :
-			 UCataclysmTargeting::FindEnemiesInSphere(World, Asker, Of->GetActorLocation(), RadiusCm))
+		for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(World, Asker, Where, RadiusCm))
 		{
 			// AND ANY THE CALLER LEAVES OUT: a second Shadow mark is never put on the creature the first is on (the
 			// Death trees' slice C6e).
-			if (Candidate == Of || UCataclysmSkillEffects::IsDead(Candidate) || Excluding.Contains(Candidate))
+			if (UCataclysmSkillEffects::IsDead(Candidate) || Excluding.Contains(Candidate))
 			{
 				continue;
 			}

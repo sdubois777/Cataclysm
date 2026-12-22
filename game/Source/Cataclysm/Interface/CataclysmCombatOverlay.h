@@ -753,6 +753,12 @@ public:
 	static FString OwedTextFor(const AActor* Actor);
 
 	/**
+	 * What Long Hold holds back from a living character, such as "Held back 132", or empty while it holds nothing. Rounded
+	 * up as `OwedTextFor` is. Among the debuffs of `UCataclysmPlayerEffects`. 2026-12-22.
+	 */
+	static FString HeldBackTextFor(const AActor* Actor);
+
+	/**
 	 * Titanfall's window and store on a living actor, such as "Titanfall: cannot die 2s, next attack +3200", either part
 	 * alone while only it is held, or empty. Ruled 2026-11-25 (T6) under the owner's rule that every system has a basic
 	 * display. THE SECONDS ARE ROUNDED UP, as the held buff's are; THE AMOUNT TOO, as "Owed" is. Shown among the
@@ -938,6 +944,13 @@ public:
 	 * called is in the air) and "Drums of War" (it holds that buff). A character of the players' side: "Battle Cry".
 	 */
 	static FString WarModifierTextFor(const AActor* Actor);
+
+	/**
+	 * What the Void's enemy modifiers have done to a creature, in words, or empty: "Split" (the second half of one that
+	 * split) and "Nullification Field" (its field stands now). 2026-12-22. What they do to the player is in the player's
+	 * list of effects (`UCataclysmPlayerEffects`).
+	 */
+	static FString VoidModifierTextFor(const AActor* Actor);
 
 	/**
 	 * "Second Self" under the health bar of the minion or thrall A Second Self

@@ -402,10 +402,10 @@ float UCataclysmSkillTemplate::GetDamagePercent() const
 	// issue #2875, "No damage unless stated (Recommended)": an aura deals damage only if its description says so. Until
 	// then this fell through to the slot below, and five Aura-slot rows whose sentences mention no damage -- Exposing
 	// Light, Miasma, Pall of Ending, Unreason, Gnawing Want -- dealt the slot's 25% of weapon damage a second to
-	// everything in 10 metres, and Undertow its 150% every six seconds. Each is now its effect alone: the poison, the
-	// curse, the pull, the ally bonus. An aura that deals damage states it in its row's Damage Percent, as Conflagration
-	// states its 10% a second (#2869) and Living Pyre its 66.67% a pulse, the Ultimate's 400% spread over its six
-	// pulses (ruled 2026-11-24 on #2875).
+	// everything in 10 metres, and Undertow (a Corrupted Stalker's own since 2026-12-22) its 150% every six seconds.
+	// Each is now its effect alone: the poison, the curse, the pull, the ally bonus. An aura that deals damage states
+	// it in its row's Damage Percent, as Conflagration states its 10% a second (#2869) and Living Pyre its 66.67% a
+	// pulse, the Ultimate's 400% spread over its six pulses (ruled 2026-11-24 on #2875).
 	//
 	// THE SHAPE AND NOT THE SLOT, so the rule holds for an aura on any key and for Living Pyre, an aura made for the
 	// Ultimate slot. A Support aura's slot figure was already nought, so nothing changes for those four.
@@ -598,25 +598,28 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		PayHealthCost();
 	}
 
-	// AND HOW FAR THE CHARACTER HAD MOVED BEFORE THIS USE, READ AND THEN CLEARED.
-	// Issue #41, slice 2. Headlong asks about "your first melee attack after
-	// moving 5 metres", which is a question about this use rather than about the
-	// instant a blow resolves: a swing lands after its wind-up and a projectile
-	// lands later still, by which time the character has walked further.
+	// AND HOW FAR THE CHARACTER HAD MOVED ON FOOT BEFORE THIS USE, READ AND THEN
+	// CLEARED. Issue #41, slice 2. Headlong lengthens a melee attack by the metres
+	// moved since the one before, which is a question about this use rather than
+	// about the instant a blow resolves: a swing lands after its wind-up, by which
+	// time the character has walked further.
 	//
 	// A DIRECT CALL RATHER THAN THROUGH THE SKILL-USED NOTICE ABOVE, because that
 	// notice returns at once when nothing is listening, and this has to happen
 	// whether anything listens or not.
 	//
-	// CLEARING IT HERE IS WHAT MAKES THE NEXT ATTACK THE FIRST ONE. The
-	// character's tally starts again from this moment, so a second attack reads
-	// about nothing unless the character walked again in between.
+	// ONLY A MELEE ATTACK THAT IS NO MOVEMENT SKILL CLEARS IT, since 2026-12-22: "since your last one" is said of melee
+	// attacks, so a spell between two of them costs none of the run.
 	if (UCataclysmAbilitySystemComponent* Cataclysm = bFreeRepeat ? nullptr
 			: Cast<UCataclysmAbilitySystemComponent>(
 				GetAbilitySystemComponentFromActorInfo()))
 	{
-		LastMetresMovedBeforeUse = Cataclysm->MetresMovedSinceOwnAttack();
+		LastMetresMovedBeforeUse = Cataclysm->MetresMovedSinceMeleeAttack();
 		Cataclysm->NoteOwnAttack();
+		if (IsAMeleeAttackOnFoot())
+		{
+			Cataclysm->NoteMeleeAttackBegan();
+		}
 
 		// AND THE NEXT-USE CHARGES THIS USE SPENDS, here for the reason the
 		// tally above is: spent when the use is paid for, ruled 2026-09-24.
@@ -1144,6 +1147,13 @@ bool UCataclysmSkillTemplate::CastDelayHoldsItsCaster() const
 bool UCataclysmSkillTemplate::IsAMovementSkill() const
 {
 	return Shape() == ECataclysmSkillShape::Movement || GetDesignedSlot() == ECataclysmAbilitySlot::Movement;
+}
+
+bool UCataclysmSkillTemplate::IsAMeleeAttackOnFoot() const
+{
+	const FGameplayTag MeleeTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Melee")), /*ErrorIfNotFound=*/false);
+	return Shape() == ECataclysmSkillShape::Strike && !IsAMovementSkill() && MeleeTag.IsValid()
+		&& SkillTags.HasTag(MeleeTag);
 }
 
 bool UCataclysmSkillTemplate::NeverWaitsForAnotherSkill() const
@@ -1709,7 +1719,8 @@ FString UCataclysmSkillTemplate::PressRefusalLine(const UAbilitySystemComponent*
 					: FString(TEXT("charges unread"));
 
 	const bool bLocked = Cataclysm && GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack
-		&& Cataclysm->StatForSkill(FName(UCataclysmSkillSlots::LockedStat), SkillTags, 0.0f) > 0.0f;
+		&& (Cataclysm->StatForSkill(FName(UCataclysmSkillSlots::LockedStat), SkillTags, 0.0f) > 0.0f
+			|| FCataclysmVoidModifiers::OnlyTheBasicAttackFor(Who));
 
 	// AND, FOR A TRAP SKILL, WHETHER ITS TRAP CAN BE PLACED, which `CanActivateAbility` asks since the Saboteur
 	// rework's slice (a) (2026-12-02): its reserve against the pool's room.
@@ -1847,6 +1858,12 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 			{
 				return false;
 			}
+			// AND THE VOID'S ENEMY MODIFIERS, which leave only the basic attack: a Nullification Field, corrupted ground,
+			// or madness with no minion to turn on the player. 2026-12-22. The skill bar asks the same function.
+			if (FCataclysmVoidModifiers::OnlyTheBasicAttackFor(Cataclysm->GetAvatarActor()))
+			{
+				return false;
+			}
 		}
 	}
 
@@ -1867,8 +1884,15 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// rule's copy did not. Beside the lock, for the lock's reason. THE BASIC ATTACK IS INCLUDED: every caller of
 	// `UCataclysmBasicAttack::Swing` asks `MaySwing`, the same question, first. NOT A CAST NAMING ITS CASTER (Q1): a
 	// gadget, trap or Tyrant's Minion casting in the player's name asks its own `CannotAct`; read as Withered Touch reads it.
+	// NOR AN ULTIMATE A LETHAL HIT USES (Nothing Stops It, 2026-12-22): its sentence has no exception for a stunned
+	// character, and a hit that kills often stuns. The two questions further down about a swing drawn back and a sunk
+	// character are not asked of it either, because the skill they are about is ended before it is used.
+	const UCataclysmAbilitySystemComponent* Hit = Cast<const UCataclysmAbilitySystemComponent>(
+		ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr);
+	const bool bForALethalHit =
+		Hit && Hit->IsUltimateForALethalHit() && GetDesignedSlot() == ECataclysmAbilitySlot::Ultimate;
 	const AActor* HardStopped = ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar();
-	if (FreeRepeatCastBy.IsExplicitlyNull()
+	if (!bForALethalHit && FreeRepeatCastBy.IsExplicitlyNull()
 		&& (UCataclysmSkillEffects::CannotAct(HardStopped) || UCataclysmFear::IsFeared(HardStopped)))
 	{
 		return false;
@@ -1958,7 +1982,7 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// ONLY WHEN THE ROW SAYS SO. Backswing is held the same way and states
 	// nothing here, because its own text says only "you cannot move while
 	// holding".
-	if (UCataclysmStrikeSkill::AHeldSwingForbids(
+	if (!bForALethalHit && UCataclysmStrikeSkill::AHeldSwingForbids(
 			ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar(),
 			TEXT("Acting")))
 	{
@@ -1968,7 +1992,7 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// A SUNK CHARACTER USES NO OTHER SKILL, ITS BASIC ATTACK INCLUDED (Q16 of Barrow Leap's held sink, DTH-GS-M-4,
 	// 2026-12-13). Its own leap is running, so the engine never asks it to activate again here; its burst is a release.
 	// AND ONE INSIDE AN ENEMY THE SAME WAY (Under Its Skin, 2026-12-22), which `IsSinking` answers for as well.
-	if (UCataclysmMovementSkill::IsSinking(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar()))
+	if (!bForALethalHit && UCataclysmMovementSkill::IsSinking(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar()))
 	{
 		return false;
 	}
@@ -2310,6 +2334,14 @@ bool UCataclysmSkillTemplate::IsImmuneTo(const AActor* Who,
 				&& Cataclysm->StatForSkill(FName(TEXT("immune_to_stun")), NoTags, 0.0f) > 0.0f)
 			|| (Effect.Equals(TEXT("Stagger"), ESearchCase::IgnoreCase)
 				&& Cataclysm->StatForSkill(FName(TEXT("immune_to_stagger")), NoTags, 0.0f) > 0.0f))
+		{
+			return true;
+		}
+		// AND "YOU CANNOT BE PULLED, PUSHED OR KNOCKED DOWN": Dense Matter of the Singularity's tree (2026-12-22). A pull
+		// and a push are one displacement, and a steady pull asks for it too (`RefusesToBeMoved`).
+		if ((Effect.Equals(TEXT("Displacement"), ESearchCase::IgnoreCase)
+			 || Effect.Equals(TEXT("Knockdown"), ESearchCase::IgnoreCase))
+			&& Cataclysm->StatForSkill(FName(UCataclysmEnemyMoves::CannotBeMovedStat), NoTags, 0.0f) > 0.0f)
 		{
 			return true;
 		}
@@ -4669,6 +4701,8 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// `FCataclysmHitDelivery::bStruckFromAPoint`.
 	Delivery.bStruckFromAPoint = StartsElsewhere();
 	Delivery.StruckFromPoint = CastOrigin();
+	// AND THE AREA IT STRIKES, when it strikes one.
+	Delivery.StruckArea = StrikingArea;
 
 	// AND HOW MANY ENEMIES THIS ATTACK STRUCK TOGETHER, with any damage it bought
 	// with Fervour. Issue #1515. Begun here only when no attack is already in
@@ -5063,6 +5097,7 @@ float UCataclysmSkillTemplate::ShareTheBlowWithAllies(const TArray<AActor*>& All
 	Delivery.UseNumber = UseNumber; // D1-1: as the swing's own blow, field for field (R4).
 	Delivery.bStruckFromAPoint = StartsElsewhere();
 	Delivery.StruckFromPoint = CastOrigin();
+	Delivery.StruckArea = StrikingArea;
 	Delivery.EnemiesStruckTogether = AttackEnemiesStruckTogether;
 	Delivery.IncreasedDamageBoughtPercent = AttackIncreasedDamageBoughtPercent;
 	Delivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
@@ -5127,6 +5162,7 @@ float UCataclysmSkillTemplate::StrikeTheWearerInItsDeployablesBlast(AActor* Wear
 	Delivery.UseNumber = UseNumber; // D1-1: as the swing's own blow, field for field (R4).
 	Delivery.bStruckFromAPoint = bFreeRepeatHasOrigin;
 	Delivery.StruckFromPoint = FreeRepeatOrigin;
+	Delivery.StruckArea = StrikingArea;
 	Delivery.EnemiesStruckTogether = AttackEnemiesStruckTogether;
 	Delivery.IncreasedDamageBoughtPercent = AttackIncreasedDamageBoughtPercent;
 	Delivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
@@ -5302,11 +5338,12 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	const FVector StoodBeforeTheShove = Target->GetActorLocation();
 	if (GatherCm > 0.0f)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, AimedPointWithin(GatherCm), /*DistanceCm=*/0.0f);
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, AimedPointWithin(GatherCm), /*DistanceCm=*/0.0f,
+											  PullRules());
 	}
 	else if (bRowPulls)
 	{
-		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(), RowPullCm);
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(), RowPullCm, PullRules());
 	}
 	else if (!bDisplacesNothing && !LeavesTheKnockbackOff(Target) && ApplyKnockbackTo(Self, Target))
 	{
@@ -5332,7 +5369,7 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 		- PullToWithinCm;
 	if (PullToWithinCm > 0.0f && TooFarCm > 1.0f)
 	{
-		UCataclysmSkillEffects::ApplyPull(Self, Target, TooFarCm);
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, Self->GetActorLocation(), TooFarCm, PullRules());
 	}
 	else if (PullToWithinCm > 0.0f)
 	{
@@ -5463,11 +5500,15 @@ int32 UCataclysmSkillTemplate::DrawTheNeighboursTo(AActor* Puller, const AActor*
 	}
 
 	int32 Pulled = 0;
-	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(
-			 Puller->GetWorld(), Puller, Where, Params.PullsNeighboursWithinCm * AreaOfEffectMultiplier()))
+	TArray<AActor*> Neighbours = UCataclysmTargeting::FindEnemiesInSphere(
+		Puller->GetWorld(), Puller, Where, Params.PullsNeighboursWithinCm * AreaOfEffectMultiplier());
+	Neighbours.RemoveAll([Struck](const AActor* Near) { return Near == Struck; });
+	FCataclysmPullRules Rules;
+	Rules.EndsAgainst = Struck;
+	Rules.bCatchesOthers = Neighbours.Num() > 1;
+	for (AActor* Near : Neighbours)
 	{
-		if (Near != Struck
-			&& UCataclysmSkillEffects::ApplyPullFrom(Puller, Near, Where, Params.ForcedMovementDistanceCm))
+		if (UCataclysmSkillEffects::ApplyPullFrom(Puller, Near, Where, Params.ForcedMovementDistanceCm, Rules))
 		{
 			++Pulled;
 		}
@@ -6045,6 +6086,51 @@ bool UCataclysmSkillTemplate::ForcedMovementNames(const TCHAR* Verb) const
 	return UCataclysmShapeParamRows::ListHolds(ParamsNow().ForcedMovement, Verb);
 }
 
+bool UCataclysmSkillTemplate::PullsBeforeItStrikes() const
+{
+	// THE SENTENCES THAT NAME THE DRAG BEFORE THE BLOW: "is dragged to that point, struck ..." (No Way Out, Fallen Moon and
+	// Snatch, `PullsToLandingPoint=1`), and "is dragged to your feet for 400% weapon damage" (Collapse, The Gathering, Last
+	// Toll, Pandemonium and Snare Line: a strike whose Pull goes the whole way to where the use is cast from).
+	const FCataclysmSkillShapeParams Now = ParamsNow();
+	if (!ForcedMovementNames(TEXT("Pull")))
+	{
+		return false;
+	}
+	return Now.bPullsToLandingPoint
+		|| (Shape() == ECataclysmSkillShape::Strike && Now.ForcedMovementDistanceCm <= 0.0f && !Now.bPullsToFarthest
+			&& Now.PullsNeighboursWithinCm <= 0.0f);
+}
+
+FCataclysmPullRules UCataclysmSkillTemplate::PullRules() const
+{
+	FCataclysmPullRules Rules;
+	Rules.bCatchesOthers = AttackEnemiesStruckTogether > 1;
+	return Rules;
+}
+
+TOptional<FVector> UCataclysmSkillTemplate::PullToTheStrongestFirst(const FVector& Centre, const TArray<AActor*>& Caught)
+{
+	AActor* Self = Avatar();
+	AActor* const Heaviest = Self ? UCataclysmEnemyMoves::HeaviestNear(Self, Centre) : nullptr;
+	// "WHEN A PULL CATCHES ONLY THAT ENEMY, IT MOVES AS USUAL", and the strike is made as usual too.
+	const bool bCatchesAnother =
+		Caught.ContainsByPredicate([Heaviest](const AActor* Each) { return IsValid(Each) && Each != Heaviest; });
+	if (!Heaviest || !bCatchesAnother)
+	{
+		return TOptional<FVector>();
+	}
+	FCataclysmPullRules Rules;
+	Rules.bStaysAPull = true;
+	Rules.bCatchesOthers = true;
+	const FVector There = Heaviest->GetActorLocation();
+	for (AActor* Each : Caught)
+	{
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Each, Centre, ParamsNow().ForcedMovementDistanceCm, Rules);
+	}
+	bPulledFirst = true;
+	return There;
+}
+
 bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target,
 													float DamageDealt, bool bDisplacementsReplaced) const
 {
@@ -6072,9 +6158,15 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 	// AND NOT ON AN ENEMY A ROW HAS ALREADY PUT WHERE THE USE MEANS IT TO BE (Soul Herd's skill enchantment,
 	// DTH-WHP-M-1, 2026-12-14): see `StaysWhereARowPutIt`.
 	// AND NOT THE ENEMY ITS NEIGHBOURS ARE DRAWN TO, for a row stating `PullsNeighboursWithin`: its Pull is theirs.
-	if (!bDisplacementsReplaced && !bLeavesItsPullOut && !StaysWhereARowPutIt(Target)
+	if (!bDisplacementsReplaced && !bLeavesItsPullOut && !bPulledFirst && !StaysWhereARowPutIt(Target)
 		&& Params.PullsNeighboursWithinCm <= 0.0f && (Names(TEXT("Pull")) || Names(TEXT("Drag"))))
 	{
+		// WHETHER INVERSION OF THE SINGULARITY'S TREE LEAVES IT A PULL (2026-12-22): "except when a skill pulls before it
+		// strikes", and a Drag, which takes the enemy along with its user and pulls nobody.
+		FCataclysmPullRules Rules = PullRules();
+		Rules.bStaysAPull = PullsBeforeItStrikes();
+		Rules.bCarriedAlong = Names(TEXT("Drag"));
+
 		// TO THE POINT THIS USE NAMED, before every other (`PullsThisUseToward`: the Void Spear's Vanishing Point,
 		// 2026-12-21). THE ENEMY PASSES THE USER'S OWN BODY on the way: it stands between when the enemy is on its far side.
 		if (PullsThisUseToward.IsSet())
@@ -6086,7 +6178,7 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 				Body->IgnoreActorWhenMoving(Self, true);
 			}
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullsThisUseToward.GetValue(),
-												  Params.ForcedMovementDistanceCm);
+												  Params.ForcedMovementDistanceCm, Rules);
 			if (Body && !bIgnoredAlready)
 			{
 				Body->IgnoreActorWhenMoving(Self, false);
@@ -6101,12 +6193,12 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 		else if (Params.bPullsToLandingPoint)
 		{
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(),
-												  Params.ForcedMovementDistanceCm);
+												  Params.ForcedMovementDistanceCm, Rules);
 		}
 		else
 		{
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, CastOrigin(),
-												  Params.ForcedMovementDistanceCm);
+												  Params.ForcedMovementDistanceCm, Rules);
 		}
 	}
 
@@ -6420,7 +6512,12 @@ float UCataclysmSkillTemplate::MeleeReachBonusCm() const
 	// the new-code drawbacks' slice 6, 2026-12-18) is the centimetres stat below
 	// nothing. Its floor is applied to the whole reach, in
 	// `WithMeleeReachBonusCm`, not here, because the floor is a share of the reach.
-	const float Metres = Mine->StatForSkill(FName(MeleeReachMetresStat), SkillTags, 0.0f);
+	// AND HEADLONG'S METRES ARE A ROW OF THE SAME STAT, scaled by what was moved on foot before THIS attack (2026-12-22).
+	// SAID ONLY WHILE THE ATTACK RUNS: the figure stays on the skill after its use, and between two uses this is asked for
+	// how near to a clicked enemy the character walks, which is the ordinary reach. Never for a Movement skill.
+	const float MovedOnFoot = IsActive() && IsAMeleeAttackOnFoot() ? LastMetresMovedBeforeUse : -1.0f;
+	const float Metres = Mine->StatForSkill(FName(MeleeReachMetresStat), SkillTags, 0.0f, /*SkillHealthCostPercent=*/-1.0f,
+											FCataclysmBlowContext(), /*MetresMovedBeforeBlow=*/MovedOnFoot);
 	const float Centimetres =
 		Mine->StatForSkill(FName(MeleeReachCentimetresStat), SkillTags, 0.0f);
 	const float FromTheStat = Metres * 100.0f + Centimetres;
@@ -7530,7 +7627,14 @@ void UCataclysmSkillTemplate::TakeHealthCost(UAbilitySystemComponent* AbilitySys
 			: 0.0f;
 
 	const float Deferred = DeferredByShare + Unpayable;
-	const float Immediate = Cost - Deferred;
+
+	// A CHARACTER THAT TAKES NO DAMAGE IS NOT KILLED BY WHAT ITS OWN SKILL COSTS, 2026-12-22: the cost leaves it 1 health.
+	// Nothing Stops It leaves its holder 1 health and uses the Ultimate at once, so without this an Ultimate that costs a
+	// share of maximum health would kill the character it saves.
+	const UCataclysmAbilitySystemComponent* Payer = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	const float Immediate = Payer && Payer->IsDamageImmune()
+		? FMath::Min(Cost - Deferred, FMath::Max(0.0f, Current - LeastHealthAfterCurrentHealthCost))
+		: Cost - Deferred;
 
 	// AND THE LOG SAYS WHAT A SKILL CHARGED, WHICH IT DID NOT UNTIL ISSUE #1112.
 	//

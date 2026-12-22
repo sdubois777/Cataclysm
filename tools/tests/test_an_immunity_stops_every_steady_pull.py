@@ -13,7 +13,11 @@ import pytest
 from test_every_move_of_an_enemy_is_noted import functions
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-STEP = "UCataclysmSkillEffects::DrawSteadily"
+STEP = "UCataclysmSkillEffects::MoveSteadily"
+
+#: The step towards a centre, which every enemy's pull makes. The player's own ground calls `STEP` itself, because
+#: Inversion may turn it into a push (2026-12-22).
+TOWARDS = "UCataclysmSkillEffects::DrawSteadily"
 
 #: Every function that makes a steady pull, which is every caller of the one step.
 PULLS = {
@@ -22,6 +26,8 @@ PULLS = {
     "ACataclysmGraveGatekeeperCharacter::StepTheHarvest",
     "ACataclysmGraveGatekeeperCharacter::StepTheReaping",
     "ACataclysmVoidNexusCharacter::DrawThemIn",
+    # THE RAVAGER'S NEVER LETS GO, which drags a crippled enemy along (2026-12-22).
+    "UCataclysmNeverLetsGo::Step",
 }
 
 
@@ -37,9 +43,11 @@ def test_the_step_asks_the_immunity_and_then_the_resistance(bodies):
 
 
 def test_every_steady_pull_makes_its_step_there(bodies):
-    callers = {name for name, body in bodies.items() if "DrawSteadily(" in body} - {STEP}
+    callers = {name for name, body in bodies.items()
+               if "DrawSteadily(" in body or "MoveSteadily(" in body} - {STEP, TOWARDS}
     assert callers == PULLS, sorted(callers ^ PULLS)
-    for name in PULLS:
+    assert "MoveSteadily(" in bodies[TOWARDS]
+    for name in PULLS | {TOWARDS}:
         assert "MoveWithoutSticking(" not in bodies[name] and "SafeMoveUpdatedComponent(" not in bodies[name], (
             f"{name} moves somebody without asking an immunity")
 

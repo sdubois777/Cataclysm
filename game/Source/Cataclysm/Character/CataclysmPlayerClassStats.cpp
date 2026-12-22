@@ -306,11 +306,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// creature's maximum health dealt, and the radius in metres. Issue #1515.
 		TEXT("minion_death_blast_percent_of_maximum_health"),
 		TEXT("minion_death_blast_radius_metres"),
-		// Nothing Stops It's two figures, read in
+		// Nothing Stops It's two, read in
 		// UCataclysmVitalAttributeSet::PostGameplayEffectExecute when a hit
-		// would kill: the seconds between saves, above zero meaning the option
-		// is held, and the seconds of no damage after one. Issue #1515.
-		TEXT("lethal_hit_survived_every_seconds"),
+		// would kill: the flag that a ready Ultimate is used instead, and the
+		// seconds of no damage after it. 2026-12-22.
+		TEXT("lethal_hit_uses_ultimate"),
 		TEXT("damage_immunity_after_lethal_hit_seconds"),
 		// Sacrificial Ward's seconds between wards, read in
 		// UCataclysmVitalAttributeSet::PostGameplayEffectExecute when a blow
@@ -2064,10 +2064,24 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// of UCataclysmDamageCalculation::Resolve: Overwhelm takes half as much
 		// from its armour.
 		TEXT("armor_overwhelm_halved"),
-		// Thronged, Fervour off the Ultimate's cost, read in
-		// UCataclysmGameplayAbility::FervourCostFor with the skill's tags; its
-		// row is scaled by the enemies within 4 metres.
-		TEXT("ultimate_fervour_cost_reduction"),
+		// Thronged, 2026-12-22: the flag that the Ultimate's cooldown stands still,
+		// and the seconds taken off it each second, whose row is scaled by the
+		// enemies within 4 metres. Both read in
+		// UCataclysmAbilitySystemComponent::StepUltimateCooldown.
+		TEXT("ultimate_cooldown_stands_still"),
+		TEXT("ultimate_cooldown_taken_off_per_second"),
+		// Never Lets Go, how near an enemy with the character's Cripple is
+		// dragged from, read in UCataclysmNeverLetsGo::Step.
+		TEXT("enemies_with_your_cripple_dragged_within_metres"),
+		// Long Hold, 2026-12-22: the share of a hit held back, how near an enemy
+		// must be, the most that is held, the seconds the rest is taken over and
+		// what a kill removes. All read in UCataclysmAbilitySystemComponent, from
+		// DamageThatWouldBeHeldBack on.
+		TEXT("damage_held_while_enemies_near_percent"),
+		TEXT("damage_held_within_metres"),
+		TEXT("damage_held_most_health_percent"),
+		TEXT("damage_held_released_seconds"),
+		TEXT("damage_held_removed_on_kill_health_percent"),
 		// Stoked, seconds added to the grace before Fervour decays, read in
 		// UCataclysmFervour::DecayStep.
 		TEXT("fervour_decay_grace_seconds"),
@@ -2099,6 +2113,27 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fervour_per_enemy_moved"),
 		TEXT("fervour_move_decay_per_second"),
 		TEXT("fervour_move_decay_grace_seconds"),
+		// ITS KEYSTONE A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four
+		// other enemies near it. Asked by UCataclysmNeighbours::CountsAsACrowd. No attribute and no base.
+		TEXT("lone_enemy_counts_as_a_crowd"),
+		// AND WHAT A MOVE OF AN ENEMY DOES, 2026-12-22, all of them asked by UCataclysmEnemyMoves: Pulled Short's Fervour,
+		// Spent Distance's and Crushed Together's percent of weapon damage, Heavy Landing's seconds, Mutual Attraction's and
+		// Infall's metres, Long Horizon's percent, Dense Matter's switch, Inversion's switch and percent, and Heaviest
+		// Body's switch. No attribute and no base.
+		TEXT("fervour_on_a_move_falling_short"),
+		TEXT("weapon_damage_per_metre_a_move_falls_short"),
+		TEXT("weapon_damage_per_neighbour_of_a_moved_enemy"),
+		TEXT("long_moves_knock_down_seconds"),
+		TEXT("hit_pulls_neighbours_metres"),
+		TEXT("kill_pulls_enemies_within_metres"),
+		TEXT("moved_enemies_slowed_percent"),
+		TEXT("cannot_be_moved"),
+		TEXT("pulls_push_away"),
+		TEXT("weapon_damage_when_pushed_into_a_wall_or_an_enemy"),
+		TEXT("pulls_go_to_the_strongest"),
+		// AND ITS STARTING NODE'S PULL of each enemy the basic attack hits, in metres (2026-12-22), asked there too with the
+		// hit's tags. No attribute and no base.
+		TEXT("hit_pulls_the_struck_metres"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic
@@ -2766,13 +2801,11 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			{FString(UCataclysmFervour::PerEnemyHitStat),
 			 Resource::GetFervourPerEnemyHitAttribute()},
 
-			// AND THE TWO DEATH RULES THAT COST NOTHING. Issue #1515. Zero for every
-			// class; the Ravager's Long Hold and the Ritualist's Fed by the Fallen
-			// are their only sources. Without these entries the rows would be
-			// dropped by `ApplyTo` before `StatForSkill` could be asked, and a kill
-			// or a death nearby would pay nothing while the options looked built.
-			{FString(UCataclysmFervour::HealthRestoredOnKillAtNoCostStat),
-			 Resource::GetHealthRestoredOnKillAtNoCostAttribute()},
+			// AND THE DEATH RULE THAT COSTS NOTHING. Issue #1515. Zero for every
+			// class; the Ritualist's Fed by the Fallen is its only source. Without
+			// this entry the row would be dropped by `ApplyTo` before
+			// `StatForSkill` could be asked, and a death nearby would pay nothing
+			// while the option looked built.
 			{FString(UCataclysmFervour::OnEnemyDeathNearbyStat),
 			 Resource::GetFervourOnEnemyDeathNearbyAttribute()},
 			{FString(UCataclysmFervour::OnMinionDeathStat),

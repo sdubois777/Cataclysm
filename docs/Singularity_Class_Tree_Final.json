@@ -23,7 +23,7 @@
       "data": {
         "kind": "basic",
         "name": "Fervour",
-        "description": "Each enemy you move (pull, push or knock down, steady pulls included) generates 2 Fervour, at most once a second for each enemy. Your hits on a Boss generate 1 each. While you have this, Fervour decays at 5 per second after 4 seconds without either.",
+        "description": "Your basic attack pulls each enemy it hits 1 metre toward you, at most once every 2 seconds for each enemy. Each enemy you move (pull, push or knock down, steady pulls included) generates 2 Fervour, at most once a second for each enemy. Your hits on a Boss generate 1 each. While you have this, Fervour decays at 5 per second after 4 seconds without either.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1

@@ -1544,6 +1544,9 @@ bool UCataclysmCommand::Subjugate(AActor* Commander, AActor* Enemy)
 		// that stood on every later floor. A thrall never calls 1 On 1 again: the row is once a carrier's life, and a
 		// thrall calls it only on a player who is its enemy.
 		UCataclysmEnemyModifiers::EndOneOnOne(Creature);
+		// AND ITS VOID MODIFIERS LET GO, as at its death: a rift or a patch it left stays the floor's. A thrall puts none
+		// down again. 2026-12-22.
+		FCataclysmVoidModifiers::LetGoOfWhatItPutDown(Creature);
 	}
 
 	// WHEN IT CAME UNDER COMMAND, for A Second Self's "held longest", and not

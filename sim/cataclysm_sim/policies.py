@@ -195,8 +195,8 @@ def siege_daily_damage(sim, d, city) -> float:
     94.63 / 0.00 / 5.37 / 0.00. These were measured on that list, which the
     tests still hold (the root `conftest.py`). WAR COUNTS AS BUILT AGAIN FROM
     2026-12-03, so the model's real default faces War below tier 4 once more
-    and its Quest Sieges with it; the real default's shares have not been
-    measured since.
+    and its Quest Sieges with it, and THE VOID FROM 2026-12-22; the real
+    default's shares have not been measured since.
     BEFORE THAT, UNTIL 2026-11-26, THIS SAID 107,735 Sieges at 67 / 29 / 5 / 0 and 10.77 a
     campaign, measured on 2026-11-25 over 1,343,372 dungeons. THE QUEST SHARE
     AND THE RATE ROSE with the project owner's ruling of 2026-11-26 that a
