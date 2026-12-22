@@ -165,6 +165,15 @@ namespace CataclysmTimedDungeonTest
 		}
 		return Made;
 	}
+
+	/** Kills `Victim` by a blow of `Killer`'s. A blow and not a loss of health: a death names its killer by the last blow. */
+	void KillByABlow(AActor* Killer, AActor* Victim)
+	{
+		FCataclysmHitDelivery Delivery;
+		Delivery.bCannotBeEvaded = true;
+		Delivery.bCannotBeRetaliatedAgainst = true;
+		UCataclysmSkillEffects::ApplyDirectDamage(Killer, Victim, 100000000.0f, Delivery);
+	}
 }
 
 #define CATACLYSM_TIMED_DUNGEON_TEST(TestClass, TestName) \
@@ -296,15 +305,15 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedKillTest, "Cataclysm.TimedDungeon.AK
 	}
 	Unpaid->bDiesUnpaid = true;
 
-	UCataclysmSkillEffects::ReduceHealthDirectly(Scene.Character, Unpaid, 100000000.0f);
+	KillByABlow(Scene.Character, Unpaid);
 	TestTrue(TEXT("set-up: the unpaid creature died"), UCataclysmSkillEffects::IsDead(Unpaid));
 	TestEqual(TEXT("CONTROL: a death that pays nothing gives nothing"), Scene.Left(), Before);
 
-	UCataclysmSkillEffects::ReduceHealthDirectly(Killer, Others, 100000000.0f);
+	KillByABlow(Killer, Others);
 	TestTrue(TEXT("set-up: the other creature's victim died"), UCataclysmSkillEffects::IsDead(Others));
 	TestEqual(TEXT("CONTROL: a kill that is not the player's gives nothing"), Scene.Left(), Before);
 
-	UCataclysmSkillEffects::ReduceHealthDirectly(Scene.Character, Paying, 100000000.0f);
+	KillByABlow(Scene.Character, Paying);
 	TestTrue(TEXT("set-up: the player's victim died"), UCataclysmSkillEffects::IsDead(Paying));
 	TestEqual(TEXT("the player's kill gives a second"), Scene.Left(), Before + 1.0f);
 	return true;
