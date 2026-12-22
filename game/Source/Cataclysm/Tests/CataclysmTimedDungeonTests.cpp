@@ -46,7 +46,8 @@ namespace CataclysmTimedDungeonTest
 	/** The tier every walk here is at, so that its figures are not tier 1's. */
 	static constexpr int32 Tier = 2;
 
-	/** A world with a game instance, a possessed character and a dungeon game mode, and no save writer: nothing is saved. */
+	/** A world with a game instance, a possessed character and a dungeon game mode that listens to deaths. What its save
+	 *  writer saves is deleted when the test ends (`FCataclysmTestSaves`). */
 	struct FTimedScene
 	{
 		UWorld* World = nullptr;
@@ -76,6 +77,7 @@ namespace CataclysmTimedDungeonTest
 			Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
 			if (Mode)
 			{
+				Mode->StartPlay(); // Where it begins to listen to deaths, without which no kill gives a second.
 				Mode->ImpRarityStep = 0;
 				Mode->DungeonModifiers = {};
 			}
@@ -192,15 +194,15 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedFiguresTest, "Cataclysm.TimedDungeon
 
 	One.Begin();
 	One.ReachFloor(1, true, false);
-	TestEqual(TEXT("the first floor gives its seconds and a minute"), One.SecondsLeft(), 240.0f);
+	TestEqual(TEXT("the first floor gives twice its seconds"), One.SecondsLeft(), 360.0f);
 	TestFalse(TEXT("play takes seconds off"), One.Step(100.0f));
 	One.ReachFloor(1, false, false);
-	TestEqual(TEXT("what is left carries over to the next floor"), One.SecondsLeft(), 320.0f);
+	TestEqual(TEXT("what is left carries over to the next floor"), One.SecondsLeft(), 440.0f);
 	One.NoteKill();
-	TestEqual(TEXT("a kill gives one"), One.SecondsLeft(), 321.0f);
+	TestEqual(TEXT("a kill gives one"), One.SecondsLeft(), 441.0f);
 	One.ReachFloor(1, false, true);
-	TestEqual(TEXT("the last floor gives its seconds and a minute"), One.SecondsLeft(), 561.0f);
-	TestEqual(TEXT("and all of it is counted as given"), One.SecondsGiven(), 661.0f);
+	TestEqual(TEXT("the last floor gives its seconds and a minute"), One.SecondsLeft(), 681.0f);
+	TestEqual(TEXT("and all of it is counted as given"), One.SecondsGiven(), 781.0f);
 	TestTrue(TEXT("it runs out"), One.Step(1000.0f));
 	TestEqual(TEXT("at nought and not below"), One.SecondsLeft(), 0.0f);
 	TestTrue(TEXT("and says so again on the next step, for a character something kept alive"), One.Step(0.25f));
@@ -237,7 +239,7 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedWalkTest, "Cataclysm.TimedDungeon.On
 								Scene.Runs() ? TEXT("yes") : TEXT("no"), Scene.Left()));
 		TestEqual(FString::Printf(TEXT("%s: whether a clock runs"), Case.Name), Scene.Runs(), Case.bHasOne);
 		TestEqual(FString::Printf(TEXT("%s: its first floor's seconds"), Case.Name), Scene.Left(),
-				  Case.bHasOne ? 225.0f : 0.0f);
+				  Case.bHasOne ? 330.0f : 0.0f);
 
 		// WHAT THE PLAYER READS BEFORE ENTERING, on the empire map and the city screen.
 		const FString Told = UCataclysmEmpireMapLayout::ClockPartFor(Scene.Instance->EmpireRun, Dungeon);
@@ -252,13 +254,14 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedWalkTest, "Cataclysm.TimedDungeon.On
 		{
 			continue;
 		}
-		TestTrue(TEXT("with this tier's own figure"), Told.Contains(TEXT("Each floor gives 2:45")));
+		TestTrue(TEXT("with this tier's own figure"),
+				 Told.Contains(TEXT("Each floor gives 2:45, the first one twice that, the last one 1:00 more.")));
 
 		TestTrue(TEXT("set-up: down to floor 2"), Scene.Mode->GoDownOneFloor(Scene.Character));
-		TestEqual(TEXT("floor 2 adds its seconds to what is left"), Scene.Left(), 390.0f);
+		TestEqual(TEXT("floor 2 adds its seconds to what is left"), Scene.Left(), 495.0f);
 		TestTrue(TEXT("set-up: down to floor 3, the last"),
 				 Scene.Mode->GoDownOneFloor(Scene.Character) && Scene.Mode->IsOnTheLastFloor());
-		TestEqual(TEXT("the last floor adds a minute more"), Scene.Left(), 615.0f);
+		TestEqual(TEXT("the last floor adds a minute more"), Scene.Left(), 720.0f);
 		Scene.Mode->LeaveEmpireDungeon();
 		TestFalse(TEXT("and no clock runs once the dungeon is left"), Scene.Runs());
 	}
@@ -380,6 +383,7 @@ CATACLYSM_TIMED_DUNGEON_TEST(FCataclysmTimedPauseTest, "Cataclysm.TimedDungeon.T
 	{
 		for (int32 Frame = 0; Frame < 60; ++Frame)
 		{
+			++GFrameCounter; // The engine ticks an actor at most once a frame number.
 			Scene.World->Tick(LEVELTICK_All, 1.0f / 60.0f);
 		}
 	};

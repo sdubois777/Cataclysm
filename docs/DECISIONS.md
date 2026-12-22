@@ -13,8 +13,8 @@ Decisions made outside the Google Drive documents, newest first.
 **WHERE IT COMES FROM.** The design's row: "Failing the time limit is treated as dying. Killing enemies adds time. Rewards
 scale with clear speed." The owner, 2026-12-21, as the coordinating session passed it on: running out counts as a death, as
 the design says; kills add time; tier 1 gets generous times. Until this, Timed changed nothing about walking a dungeon
-except how fast a Cataclysm's boss attacks in its boss dungeon. The figures and rules below were proposed by this session and ruled by the
-coordinating session the same day.
+except how fast a Cataclysm's boss attacks in its boss dungeon. The figures and rules below were proposed by this session
+and ruled by the coordinating session the same day.
 
 **THE FIGURES**, all in `FCataclysmTimedClock`:
 
@@ -22,8 +22,9 @@ coordinating session the same day.
 |---|---|---|---|---|---|---|---|---|
 | Seconds each floor gives | 180 | 165 | 150 | 135 | 120 | 105 | 90 | 75 |
 
-The first and the last floor give 60 more each: a new character lost the most time on its first floor, and the last has the
-boss. A kill gives 1 second at every tier. The clock is drawn in red from 30 seconds down.
+**The first floor gives twice its tier's seconds**, 360 at tier 1 and 150 at tier 8, because a new character lost the most
+time there. The last floor gives 60 more, for its boss. A kill gives 1 second at every tier. The clock is drawn in red from
+30 seconds down.
 
 **WHAT THEY WERE WORKED OUT FROM.** 50 floors in the owner's play logs, Horde floors and a level 100 test character left out:
 
@@ -39,18 +40,22 @@ boss. A kill gives 1 second at every tier. The clock is drawn in red from 30 sec
 
 The table was then put against those floors by arithmetic. **The players were not hurrying**, since there was no clock.
 
-- The owner's own Timed walk of 6 floors, at level 3 to 5, ends with 26% of all the time given still left at tier 1's
-  figures, 22% at tier 2's, 19% at tier 3's and 15% at tier 4's, and runs out at tier 5's.
+- The owner's own Timed walk of 6 floors, at level 3 to 5, ends with 30% of all the time given still left at tier 1's
+  figures, 26% at tier 2's, 22% at tier 3's, 18% at tier 4's and 13% at tier 5's, and runs out at tier 6's.
 - 4,000 walks of 6 floors were drawn at random from the measured floors, at tier 1's figures:
 
 | Character | Floors measured | Ran out | Under 25% left | 25 to 50% | 50% or more |
 |---|---|---|---|---|---|
-| Level 1 to 5 | 16 | 38% | 21% | 38% | 3% |
-| Level 6 to 24 | 22 | 13% | 2% | 27% | 57% |
+| Level 1 to 5 | 16 | 17% | 29% | 48% | 7% |
+| Level 6 to 24 | 22 | 6% | 3% | 27% | 65% |
 
-**A new character often runs out, and a character from level 6 mostly has time to spare**, because by then a kill gives more
-time than it takes. The first is weak evidence: four of the 16 floors took between 408 and 542 seconds. With 180 seconds
-more on the first floor instead of 60, 17% ran out.
+**This is weak evidence**: few floors, and four of the 16 at level 1 to 5 took between 408 and 542 seconds. From level 6 a
+character mostly has time to spare, because by then a kill gives more time than it takes.
+
+**THE FIRST FLOOR GIVES TWICE ITS SECONDS AND NOT 60 MORE.** With 60 more, as first ruled, 38% of the same draws at level 1
+to 5 ran out at tier 1's figures, where the owner had asked for generous times. This session proposed 180 more at tier 1
+alone. The coordinating session ruled twice the seconds at every tier, which is the same 180 at tier 1 and leaves no tier an
+exception.
 
 **THE CHOICE BETWEEN TWO TABLES.** This session proposed 20 seconds less a tier. The coordinating session took 15, because
 running out kills and nothing above tier 2 was measured.
@@ -79,6 +84,7 @@ entering:
 - The clock stops when the last floor's boss dies.
 - It runs on the game's time, so it stands still in every menu that pauses the game. The floor map and the panels in which
   a floor object offers a choice do not pause the game, so it runs under them, and the text says so.
+- The seconds are those of the run's own tier, which is the tier of the text the player read.
 - A walk saved after this holds its seconds: `bTimedClockRuns`, `TimedSecondsLeft`, `TimedSecondsGiven`. A Timed walk saved
   before it gets the seconds of the floor it is loaded on; no version was raised. The player-facing text does not say this:
   it can happen only to a walk that was under way when the clock was added.

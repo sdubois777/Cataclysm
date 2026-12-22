@@ -4471,6 +4471,15 @@ void ACataclysmDungeonGameMode::WarnOfTheDouble(const FString& Words)
 	}
 }
 
+void ACataclysmDungeonGameMode::GiveTheTimedClockThisFloor()
+{
+	// THE RUN'S OWN TIER, which is the tier of the text the player read, and not this mode's: a load resumes the walk before
+	// the mode has taken its run's tier.
+	const UCataclysmEmpireRun* Run = EmpireRun();
+	TimedClock.ReachFloor(Run ? Run->DifficultyTier : DifficultyTierIn(this), FloorNumber == 1 && !bOnTheDarkFloor,
+						  IsOnTheLastFloor());
+}
+
 void ACataclysmDungeonGameMode::StepTheTimedClock(float DeltaSeconds)
 {
 	if (!TimedClock.IsRunning())
@@ -19527,7 +19536,7 @@ bool ACataclysmDungeonGameMode::ResumeEmpireDungeon(int32 DungeonId, int32 Floor
 	if (FCataclysmTimedClock::HasOne(*Dungeon) && TimedClock.SecondsGiven() <= 0.0f)
 	{
 		TimedClock.Begin();
-		TimedClock.ReachFloor(DifficultyTierIn(this), FloorNumber == 1 && !bOnTheDarkFloor, IsOnTheLastFloor());
+		GiveTheTimedClockThisFloor();
 	}
 	return true;
 }
@@ -30158,7 +30167,7 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 	bHordeArenaCleared = false;
 
 	// AND A TIMED DUNGEON'S CLOCK IS GIVEN THE FLOOR'S SECONDS, EVERY FLOOR'S: the dark floor under a chasm is one too.
-	TimedClock.ReachFloor(DifficultyTierIn(this), FloorNumber == 1 && !bOnTheDarkFloor, IsOnTheLastFloor());
+	GiveTheTimedClockThisFloor();
 
 	// PESTILENT EMPOWERMENT COUNTS THE BEACONS LEFT STANDING ON THE FLOOR OR WAVE BEING LEFT, here: after
 	// the next floor is built, so a floor that fails to build counts nothing, and before the block below

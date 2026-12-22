@@ -4835,6 +4835,9 @@ private:
 	 */
 	void NoteDeathForTheConsumptionDouble(const struct FCataclysmDeathNotice& Notice);
 
+	/** A Timed dungeon's clock is given the seconds of the floor the walk is on, at the run's tier. */
+	void GiveTheTimedClockThisFloor();
+
 	/** A Timed dungeon's clock on every frame of play: the time off it, and the character's death at nought. */
 	void StepTheTimedClock(float DeltaSeconds);
 

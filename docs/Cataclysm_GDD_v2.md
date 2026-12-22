@@ -4832,7 +4832,7 @@ Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death 
 | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | Seconds each floor gives | 180 | 165 | 150 | 135 | 120 | 105 | 90 | 75 |
 
-- **Floors give time.** A floor gives its seconds when the player reaches it. The first floor gives 60 seconds more, and so does the last floor, for its boss. The dark floor under a chasm is a floor and gives its seconds.
+- **Floors give time.** A floor gives its seconds when the player reaches it. The first floor gives twice its tier's seconds, and the last floor gives 60 seconds more, for its boss. The dark floor under a chasm is a floor and gives its seconds.
 - **Kills give time.** Each enemy killed by the player, or by anything of the player's, gives 1 second at every tier. An enemy that gives no loot and no experience, because it was raised or summoned, gives no time.
 - **What is left carries over** to the next floor, and there is no upper limit.
 - **At 0:00 the player dies**, whatever they wear, and it costs what any death in that dungeon costs. It never counts as a kill by the corrupted double.

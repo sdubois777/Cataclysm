@@ -28,7 +28,7 @@ void FCataclysmTimedClock::ReachFloor(int32 DifficultyTier, bool bFirstFloor, bo
 {
 	if (bRunning)
 	{
-		const float Gives = SecondsAFloor(DifficultyTier) + (bFirstFloor ? SecondsMoreOnTheFirstFloor : 0.0f)
+		const float Gives = SecondsAFloor(DifficultyTier) * (bFirstFloor ? TimesOnTheFirstFloor : 1.0f)
 			+ (bLastFloor ? SecondsMoreOnTheLastFloor : 0.0f);
 		Left += Gives;
 		Given += Gives;
@@ -69,13 +69,13 @@ FString FCataclysmTimedClock::Shown(float Seconds)
 
 FString FCataclysmTimedClock::HowItWorks(int32 DifficultyTier)
 {
+	static_assert(TimesOnTheFirstFloor == 2.0f, "The entry text says that the first floor gives twice a floor's seconds");
 	return FString::Printf(
-		TEXT("Timed: a clock runs from the first floor on. Each floor gives %s, the first one %s more and the last one %s "
+		TEXT("Timed: a clock runs from the first floor on. Each floor gives %s, the first one twice that, the last one %s "
 			 "more. Each enemy killed by you or by anything of yours gives %.0f second; one that gives no loot and no "
 			 "experience, raised or summoned, gives none. What is left carries over to the next floor, without limit. At "
 			 "0:00 you die, at the cost of any death here. The clock stops when the last floor's boss dies. It stands still "
 			 "while the game is paused, as every menu pauses it, but runs under the floor map and while a floor object "
 			 "offers you a choice. The time left is saved with the game."),
-		*Shown(SecondsAFloor(DifficultyTier)), *Shown(SecondsMoreOnTheFirstFloor), *Shown(SecondsMoreOnTheLastFloor),
-		SecondsAKill);
+		*Shown(SecondsAFloor(DifficultyTier)), *Shown(SecondsMoreOnTheLastFloor), SecondsAKill);
 }

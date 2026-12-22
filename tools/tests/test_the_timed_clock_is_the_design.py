@@ -1,7 +1,7 @@
 """A Timed dungeon's clock gives the seconds the design document says it gives.
 
-`docs/Cataclysm_GDD_v2.md`, "Timed Dungeons", holds the seconds a floor gives at each difficulty tier, the extra seconds
-of the first and the last floor, a kill's second and the seconds at which the clock turns red.
+`docs/Cataclysm_GDD_v2.md`, "Timed Dungeons", holds the seconds a floor gives at each difficulty tier, how many
+times that the first floor gives, the last floor's extra seconds, a kill's second and the seconds at which the clock turns red.
 `game/Source/Cataclysm/Dungeon/CataclysmTimedClock.h` holds the same figures for the game. They are first guesses that the
 owner will tune, so one of the two will be changed by somebody who does not know of the other.
 
@@ -46,8 +46,9 @@ def test_each_tiers_seconds_a_floor_are_the_designs() -> None:
 
 def test_the_other_seconds_are_the_designs() -> None:
     section = the_section()
-    more = float(the_only(r"The first floor gives (\d+) seconds more, and so does the last floor", section, "the extra"))
-    assert the_games("SecondsMoreOnTheFirstFloor") == more
+    the_only(r"The first floor gives twice its tier's seconds", section, "the first floor's rule")
+    assert the_games("TimesOnTheFirstFloor") == 2.0
+    more = float(the_only(r"the last floor gives (\d+) seconds more", section, "the last floor's extra"))
     assert the_games("SecondsMoreOnTheLastFloor") == more
     assert the_games("SecondsAKill") == float(the_only(r"gives (\d+) second at every tier", section, "a kill's"))
     assert the_games("SecondsThatWarn") == float(the_only(r"red with (\d+) seconds or fewer", section, "the red clock's"))

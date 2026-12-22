@@ -10,8 +10,8 @@ struct FCataclysmDungeon;
  * The clock of a Timed dungeon. `docs/Cataclysm_GDD_v2.md`, Dungeon Sub-Types: "Failing the time limit is treated as
  * dying. Killing enemies adds time. Rewards scale with clear speed."
  *
- * Each floor reached gives its seconds, the first and the last some more, each kill gives one, what is left carries over to
- * the next floor, and there is no upper limit. At nought the character dies. `ACataclysmDungeonGameMode` holds one, steps
+ * Each floor reached gives its seconds, the first twice as many and the last some more, each kill gives one, what is left
+ * carries over to the next floor, and there is no upper limit. At nought the character dies. `ACataclysmDungeonGameMode` holds one, steps
  * it every frame of play, and saves it.
  *
  * EVERY FIGURE IS A FIRST GUESS, ruled by the coordinating session on 2026-12-21 from floors timed in tiers 1 and 2 alone,
@@ -25,8 +25,10 @@ struct CATACLYSM_API FCataclysmTimedClock
 	/** Seconds each floor gives, at difficulty tiers 1 to 8. */
 	static constexpr float FloorSecondsByTier[] = {180.0f, 165.0f, 150.0f, 135.0f, 120.0f, 105.0f, 90.0f, 75.0f};
 
-	/** Seconds the first floor gives besides its own, and the last: a new character is slowest there, and a boss is here. */
-	static constexpr float SecondsMoreOnTheFirstFloor = 60.0f;
+	/** How many times its tier's seconds the first floor gives, at every tier: a new character is slowest there. */
+	static constexpr float TimesOnTheFirstFloor = 2.0f;
+
+	/** Seconds the last floor gives besides its own, for its boss. */
 	static constexpr float SecondsMoreOnTheLastFloor = 60.0f;
 
 	/** Seconds a kill gives, at every tier. */
