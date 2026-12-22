@@ -1756,6 +1756,12 @@ bool ACataclysmProjectile::StepRoundItsThrower(float DeltaSeconds)
 		// NOT TRACED AGAINST THE WORLD (Q3): walls do not stop it. Its first piece runs from the hand that threw it to
 		// its place on the circle, and strikes what stands on that line, as a throw does.
 		SetActorLocation(At);
+		// EVERY TURN IS NOTED, AND NO GROUND IS EVER LAID ALONG THEM. Issue #3250. The one skill a row makes circle,
+		// Skirmish, states no ground, so `UCataclysmProjectileSkill::LeaveGroundForFlight` returns at its
+		// `if (!Params.LeavesGround())` before it reads the path; and a minion on the path is set off once, however many
+		// turns pass it (`DetonateOwnMinionsWhere` asks of each minion, not of each turn).
+		// `tools/tests/test_a_circling_throw_leaves_no_ground.py` fails when a row makes a skill that states ground circle:
+		// eight turns of it would leave about 64 patches.
 		NoteStep(Previous, At);
 		HitAlongStep(Previous, At);
 	}
