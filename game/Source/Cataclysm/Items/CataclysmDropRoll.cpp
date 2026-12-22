@@ -2185,14 +2185,25 @@ bool UCataclysmDropRoll::RollEnchantments(
 	{
 		return false;
 	}
+	return RollEnchantmentsFrom(EnchantmentPoolFor(PositiveTable, NegativeTable, Slot, Favoured), Count, Stream,
+								OutRolled, AlreadyOn);
+}
 
-	TArray<TArray<FName>> PositivesByWeight;
-	TArray<TArray<FName>> NegativesByWeight;
-	EnchantmentCandidatesByWeight(PositiveTable, Slot, PositivesByWeight, Favoured);
-	EnchantmentCandidatesByWeight(NegativeTable, Slot, NegativesByWeight, Favoured);
+FCataclysmEnchantmentPool UCataclysmDropRoll::EnchantmentPoolFor(const UDataTable* PositiveTable,
+																 const UDataTable* NegativeTable, const FString& Slot,
+																 const TArray<FCataclysmWeaponCarrying>* Favoured)
+{
+	FCataclysmEnchantmentPool Pool;
+	Pool.Slot = Slot;
+	if (!PositiveTable || !NegativeTable)
+	{
+		return Pool;
+	}
 
-	TArray<FCataclysmEnchantmentSet> Sets;
-	EnchantmentSetsFor(PositiveTable, NegativeTable, Slot, Sets);
+	EnchantmentCandidatesByWeight(PositiveTable, Slot, Pool.PositivesByWeight, Favoured);
+	EnchantmentCandidatesByWeight(NegativeTable, Slot, Pool.NegativesByWeight, Favoured);
+
+	EnchantmentSetsFor(PositiveTable, NegativeTable, Slot, Pool.Sets);
 
 	// EACH ROW BY ITS OWN WEIGHT (slot-specific enchantments, 2026-12-17): its band's frequency shared over the rows the
 	// whole table writes at that band, times what this item gives it (`EnchantmentRowDrawWeight`).
@@ -2208,13 +2219,25 @@ bool UCataclysmDropRoll::RollEnchantments(
 	TArray<int32> NegativeRowsPerBand;
 	EnchantmentRowsPerBand(PositiveTable, EverySet.Num(), PositiveRowsPerBand);
 	EnchantmentRowsPerBand(NegativeTable, 0, NegativeRowsPerBand);
-	const TMap<FName, float> PositiveWeights = CataclysmDropRollRowWeights::WeighCandidates(
-		PositiveTable, PositivesByWeight, Slot, PositiveRowsPerBand, Favoured);
-	const TMap<FName, float> NegativeWeights = CataclysmDropRollRowWeights::WeighCandidates(
-		NegativeTable, NegativesByWeight, Slot, NegativeRowsPerBand, Favoured);
-	const float SetWeight = PositiveRowsPerBand[0] > 0
+	Pool.PositiveWeights = CataclysmDropRollRowWeights::WeighCandidates(
+		PositiveTable, Pool.PositivesByWeight, Slot, PositiveRowsPerBand, Favoured);
+	Pool.NegativeWeights = CataclysmDropRollRowWeights::WeighCandidates(
+		NegativeTable, Pool.NegativesByWeight, Slot, NegativeRowsPerBand, Favoured);
+	Pool.SetWeight = PositiveRowsPerBand[0] > 0
 		? EnchantmentDrawWeight(LowestEnchantmentWeight) / static_cast<float>(PositiveRowsPerBand[0])
 		: 0.0f;
+	return Pool;
+}
+
+bool UCataclysmDropRoll::RollEnchantmentsFrom(const FCataclysmEnchantmentPool& Pool, int32 Count, FRandomStream& Stream,
+											  TArray<FCataclysmRolledEnchantment>& OutRolled,
+											  const TArray<FCataclysmRolledEnchantment>* AlreadyOn)
+{
+	OutRolled.Reset();
+	if (Count <= 0)
+	{
+		return Count == 0;
+	}
 
 	// NEITHER HALF REPEATS ON ONE PIECE, tracked separately because a positive
 	// and a negative are drawn from different tables and cannot collide.
@@ -2243,11 +2266,11 @@ bool UCataclysmDropRoll::RollEnchantments(
 		// (the coordinating session, 2026-12-17): only a weapon holding three weight 1 pairs reaches that
 		// (`tools/tests/test_enchantment_weight_row_counts.py` holds the counts).
 		int32 LowestDrawbackBand = INDEX_NONE;
-		for (int32 Band = 0; Band < NegativesByWeight.Num() && LowestDrawbackBand == INDEX_NONE; ++Band)
+		for (int32 Band = 0; Band < Pool.NegativesByWeight.Num() && LowestDrawbackBand == INDEX_NONE; ++Band)
 		{
-			for (const FName& Row : NegativesByWeight[Band])
+			for (const FName& Row : Pool.NegativesByWeight[Band])
 			{
-				if (!TakenNegatives.Contains(Row) && NegativeWeights.FindRef(Row) > 0.0f)
+				if (!TakenNegatives.Contains(Row) && Pool.NegativeWeights.FindRef(Row) > 0.0f)
 				{
 					LowestDrawbackBand = Band;
 					break;
@@ -2264,11 +2287,11 @@ bool UCataclysmDropRoll::RollEnchantments(
 		TArray<const FCataclysmEnchantmentSet*> OptionSets;
 		if (LowestDrawbackBand != INDEX_NONE)
 		{
-			for (int32 Band = LowestDrawbackBand; Band < PositivesByWeight.Num(); ++Band)
+			for (int32 Band = LowestDrawbackBand; Band < Pool.PositivesByWeight.Num(); ++Band)
 			{
-				for (const FName& Row : PositivesByWeight[Band])
+				for (const FName& Row : Pool.PositivesByWeight[Band])
 				{
-					const float Weight = PositiveWeights.FindRef(Row);
+					const float Weight = Pool.PositiveWeights.FindRef(Row);
 					if (!TakenPositives.Contains(Row) && Weight > 0.0f)
 					{
 						Options.Add(Row);
@@ -2279,12 +2302,12 @@ bool UCataclysmDropRoll::RollEnchantments(
 				}
 			}
 		}
-		for (const FCataclysmEnchantmentSet& Each : Sets)
+		for (const FCataclysmEnchantmentSet& Each : Pool.Sets)
 		{
-			if (!TakenPositives.Contains(Each.Representative) && SetWeight > 0.0f)
+			if (!TakenPositives.Contains(Each.Representative) && Pool.SetWeight > 0.0f)
 			{
 				Options.Add(Each.Representative);
-				OptionWeights.Add(SetWeight);
+				OptionWeights.Add(Pool.SetWeight);
 				OptionBands.Add(0);
 				OptionSets.Add(&Each);
 			}
@@ -2297,7 +2320,7 @@ bool UCataclysmDropRoll::RollEnchantments(
 			UE_LOG(LogCataclysm, Warning,
 				TEXT("Asked for %d enchantments on a '%s' and no benefit is left that a drawback can pay for, so only "
 					 "%d could be drawn. That is a fault in the enchantment pool rather than an unlucky roll."),
-				Count, *Slot, Filled);
+				Count, *Pool.Slot, Filled);
 			OutRolled.Reset();
 			return false;
 		}
@@ -2321,8 +2344,8 @@ bool UCataclysmDropRoll::RollEnchantments(
 		}
 		else
 		{
-			Rolled.Negative = DrawDrawbackFor(BenefitWeight, NegativesByWeight, NegativeWeights, TakenNegatives, Slot,
-											  Stream);
+			Rolled.Negative = DrawDrawbackFor(BenefitWeight, Pool.NegativesByWeight, Pool.NegativeWeights,
+											  TakenNegatives, Pool.Slot, Stream);
 		}
 
 		// BOTH ARE SET, because a benefit weight was only offered once a
@@ -2336,7 +2359,7 @@ bool UCataclysmDropRoll::RollEnchantments(
 					 "not be paired. The check that offered that weight and the "
 					 "draw that followed it disagree about what the bands "
 					 "hold."),
-				BenefitWeight, *Slot);
+				BenefitWeight, *Pool.Slot);
 			OutRolled.Reset();
 			return false;
 		}
