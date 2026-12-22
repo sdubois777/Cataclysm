@@ -340,7 +340,7 @@ namespace CataclysmFrameBenchmarkRun
 					UCataclysmDropRoll::RollSlot(UCataclysmItemModifiers::LoadBaseTable(), Stream),
 					/*DifficultyTier=*/4, /*MagicFind=*/0.0f, Stream, Item))
 			{
-				ACataclysmDroppedItem::PutOnTheFloor(Run.World.Get(), RingSpot(Run, Index, 0.0f), Item, NAME_None, 0);
+				UCataclysmDropSpawner::PutOnTheFloor(Run.World.Get(), RingSpot(Run, Index, 0.0f), Item, NAME_None, 0);
 			}
 		}
 	}
