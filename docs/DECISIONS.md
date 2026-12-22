@@ -2,6 +2,85 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — Creatures, minions and turrets attack as often as they are stated to, so every enemy attacks 4% to 14% more often than before
+
+**SAID FIRST.** Not run in Unreal yet, and nobody has played it. The percentages are calculated and not measured in the game.
+
+**THE FAULT.** A creature's brain thinks every quarter second and attacks at the first thought after its attack is due. The
+next interval was counted from that thought. So every interval was rounded up to a whole number of thoughts: a Mote with 0.80
+seconds between attacks attacked once a second, and an interval that is itself a whole number of quarter seconds lost a thought
+about every second time.
+
+**RULED (the coordinating session), for everybody: enemies, minions and turrets.** The next interval counts from when the attack was
+due, if this is the first thought since. The same holds for an ability's cooldown and for the pause between two abilities. It is
+the rule the player's own held attack has had since 2026-12-21. The simulation divides damage by the stated intervals, enemies
+included, and one rule needs no exception.
+
+**WHAT STAYS.** An attack that waited for something else, for its target to come into reach or for the creature to turn, counts from
+when it was made: no attack is ever owed. One gap can still be a quarter second shorter or longer than stated; the average is not.
+
+**NOT PROVED.** Whether the enemies are now too strong. No other figure was changed for it.
+
+---
+
+## 2026-12-22 — A move for which the game picks the enemy passes over one behind a wall
+
+**SAID FIRST.** Not run in Unreal yet, and nobody has played it.
+
+**RULED (the coordinating session, 2026-12-21).** When the GAME picks the enemy, one behind a wall is passed over, as a flicker and
+Shadow Step have done since 2026-12-19. When the PLAYER points at the enemy, the move goes toward it and stops at the wall, as before.
+
+**WHAT IT REACHES.**
+- Flashpoint, Pale Stride, Emberhaul and Nail Down go to the nearest enemy that can be seen. With none in reach the skill is refused
+  and costs nothing. Emberhaul with the enchantment that throws it at a wall or the ground then goes where the player aims.
+- The enchantments that let Savage Leap and Flashpoint go on to a next enemy, and the one that lets Veilstep step from enemy to
+  enemy.
+
+**WHAT IT DOES NOT.** Pale Vault's enchantment goes over the enemy the player aims at, so it stays as it was. A skill that strikes round
+the character, as Touch Off does, asks no sight.
+
+---
+
+## 2026-12-22 — Every Caverns floor is a cave, and a saved run whose floor changed puts nobody into rock
+
+**SAID FIRST.** Not run in Unreal yet, and nobody has walked such a floor. The figures are from a copy of the generator in Python.
+
+**THE FAULT.** A cave is carved from random rock in two ways. One of them left 95% or more of the floor open every time, and 218 of 508
+such floors were one whole empty rectangle. That was half of all Caverns floors.
+
+**RULED (the coordinating session): every Caverns floor is a cave.** Never more than 90% of the space inside the outer walls is open, and
+the way to the stairs always exists. Both kinds of caves stay: the second now starts with 24% to 28% rock. A cave that comes
+out more open than 90% is carved again.
+
+**MEASURED on 1,000 dungeons, first floor:** none failed, none took more than 5 attempts, and 131 needed more than one.
+
+| Kind | Floors | Least open | Middle | Most open |
+| :-- | :-: | :-: | :-: | :-: |
+| the first | 492 | 28.6% | 79.0% | 90.0% |
+| the second | 508 | 28.2% | 71.2% | 89.9% |
+
+**A RUN SAVED ON SUCH A FLOOR** loads with the new floor of the same seed, which can have rock where somebody stood. The player, creatures,
+minions, dropped items, remains and the like are then put on the nearest open ground at the same height.
+
+---
+
+## 2026-12-22 — Four faults corrected: the Demonic boss's bolt, two enchantments that did nothing, Lingering Rot's ground, and two echoes
+
+**SAID FIRST.** Not run in Unreal yet, and nobody has played it.
+
+- **The Demonic Cataclysm boss's Psychic Bolt starts 1 metre above the floor.** It started at the middle of the boss, which at
+  the boss's size is above the player's head, and flew level. The coordinating session set the height, that of Black Shot. The bodies of its
+  last phase use the same.
+- **Blade on Arrival and Soul Shatter raise the critical strike chance of a real hit.** The critical roll never learned which skill
+  struck, so an enchantment that names a skill's critical strikes gave nothing. It now does. **One more thing follows, and it
+  changes a sentence of the Singularity's entry of the same day:** Dead Centre, "for area skills", now also pays for a skill
+  whose only area is the ground it leaves. So "area skills" means one thing for Dead Centre and Ground Gives Way.
+- **Lingering Rot's ground counts the skill's level once and not twice** (issue #3497). It gets weaker at every level above 1.
+- **An echo of a dead Diver or Centurion strikes at its target's feet.** It makes its last attack with no wind-up, and only the wind-up
+  or a thrown sword said where. Without one it struck at the middle of the map. An echo of a Rift Duelist already did this.
+
+---
+
 ## 2026-12-22 — Ground that burns a target once a second between its zones does so every second: the Void Nexus's wedges, six dungeon rules and the player's ground of several patches lost up to half of their burns
 
 **SAID FIRST.**

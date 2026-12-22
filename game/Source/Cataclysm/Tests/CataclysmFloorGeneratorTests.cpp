@@ -42,7 +42,11 @@
  * 1,000 seeds needing a second attempt. The measurement test below has not been
  * re-run on it; until it is, those two figures are the Python copy's.
  *
- * No layout needed a second attempt and no walkable cell was ever unreachable.
+ * THE CAVERNS ROW IS FROM BEFORE 2026-12-22, when half of all Caverns floors stopped being nearly empty rectangles and
+ * one more than 90% open began to be carved again. A Python copy of the generator found every one of 1,000 at least 28%
+ * open inside its outer walls, and 131 that needed more than one attempt, none more than five.
+ *
+ * On 2026-08-21 no layout needed a second attempt. No walkable cell was ever unreachable.
  * Re-run the measurement after changing a generation constant rather than moving
  * a limit to suit.
  */

@@ -4733,7 +4733,7 @@ A floor is **one level of the dungeon**: a single connected space with one entra
 **More than one layout family carves that grid**, so floors differ by theme rather than all looking alike:
 
   - **Halls** — large rectangular rooms joined by corridors two cells wide.
-  - **Caverns** — rounded chambers with no straight walls.
+  - **Caverns** — rounded chambers with no straight walls. Never more than 90% of the space inside its outer walls is open.
   - **Arena** — one open space. This is what a Horde dungeon is carved as, and nothing else is (a boss floor has a boss room instead; see below). A Horde dungeon carves one of these and fights all of its waves in it; see **Horde Dungeons** below.
 
   
