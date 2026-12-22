@@ -1006,6 +1006,21 @@ public:
 	 */
 	static float AnchorHeightFor(const AActor* Actor);
 
+	/**
+	 * Whether anything drawn over a creature can reach the screen, from where its anchor falls: `Projected` is what
+	 * `AHUD::Project(Anchor, false)` gives, X and Y in pixels and a depth that is 0 or less behind the camera.
+	 * `ReachPx` is how far above or below the anchor anything is drawn, `ACataclysmHUD::OverheadReach`.
+	 *
+	 * SO THAT NOTHING IS WORKED OUT FOR A CREATURE NOBODY CAN SEE. The bar, the name and the status line were worked out
+	 * and drawn for every creature on the floor, wherever it stood. In the frame benchmark's scene of 2026-12-21, with
+	 * about 220 creatures standing, the heads-up display took 5.7 of the game thread's 20.3 ms a frame, more than
+	 * anything else.
+	 *
+	 * NOTHING ON THE SCREEN CHANGES. Each is centred on the anchor, so one no wider than the screen still shows while its
+	 * anchor is up to half the screen's width outside; a status line naming several effects can be nearly that wide.
+	 */
+	static bool CanReachTheScreen(const FVector& Projected, const FVector2D& ScreenSize, float ReachPx);
+
 	/** How far up the screen a number has travelled, in pixels. */
 	static float RisePixelsFor(float Age);
 
@@ -1065,8 +1080,13 @@ public:
 	 * "+1084 overleech"; the rest still reads "absorb", so a mixed absorb reads "+1084 overleech  +200 absorb". The
 	 * word is a judgement, the issue's own example. A part below `AbsorbPartFloor` is not shown, so the two parts'
 	 * floating-point difference never prints a stray "+1 absorb".
+	 *
+	 * AND "barrier" IN PLACE OF "overleech" WHILE THICK SKIN'S CRITICAL STRIKES FILL IT, with or without Open Wounds
+	 * (`bCriticalStrikesFillIt`): one store, and the word Thick Skin's sentence uses. The owner's Berserker tree edit,
+	 * 2026-12-21.
 	 */
-	static FString ShieldBarTextFor(float Shield, float MaxShield, float Absorb, float LeechPart = 0.0f);
+	static FString ShieldBarTextFor(float Shield, float MaxShield, float Absorb, float LeechPart = 0.0f,
+									bool bCriticalStrikesFillIt = false);
 
 	/** The least a part of the absorb holds to be named on the bar or in its pop-up. See `ShieldBarTextFor`. */
 	static constexpr float AbsorbPartFloor = 0.01f;
@@ -1084,13 +1104,20 @@ public:
 	 * enchantment rows grant those two, they share one figure and nothing records which row added what, so it is
 	 * neither split nor named by row. THE ORDER is `UCataclysmDamageCalculation::Resolve`'s, step 6b: the absorb is
 	 * taken before every pool, so before energy shield and health.
+	 *
+	 * WITH THICK SKIN'S ROW HELD, `CriticalStrikeKeepsItSeconds` above nought, the part is "Barrier from your critical
+	 * strikes", with " and <LeechSource>" when leech fills it too, and a line says how long a critical strike keeps it.
 	 */
 	static TArray<FString> AbsorbPopupLinesFor(float Absorb, float LeechPart, float LeechCapPercent, float MaxHealth,
 											   float LeechDecayPercentPerSecond,
-											   const FString& LeechSource = FString());
+											   const FString& LeechSource = FString(),
+											   float CriticalStrikeKeepsItSeconds = 0.0f);
+
+	/** Whether this actor's critical strikes add to its barrier: it holds Thick Skin's row. */
+	static bool CriticalStrikesFillTheBarrierOf(const AActor* Actor);
 
 	/**
-	 * The node or capstone option granting this actor's overleech cap: "Open Wounds", "Eternal Hunger". Issue #3035.
+	 * The node or capstone option granting this actor's overleech cap: "Open Wounds". Issue #3035.
 	 *
 	 * READ FROM THE RUNTIME TABLES (`UCataclysmPassiveTree::LoadNodeTable`, `LoadEffectTable`) with the player state's
 	 * allocation and carried damage types, through `UCataclysmPassiveTree::LargestRowSourceFor`. EMPTY, so the pop-up

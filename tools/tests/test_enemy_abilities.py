@@ -3039,7 +3039,7 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
         "its own {n} metre throwing range"),
     ("Brute", "Brute", "Rip and Toss", "Radius"): (
         "the marked circle's {n} metre radius",
-        "Radius {n} metres is set by the animation"),
+        "Radius {n} metres is well under the Stomp's"),
     ("Brute", "Brute", "Rip and Toss", "cooldown"): (
         "its own {n} second cooldown would allow",
         "A {n} second cooldown means one throw",

@@ -2,8 +2,10 @@ name: CI
 
 # Runs on every pull request into development or main, and on main itself.
 # `development` is the working branch; `main` is production and only
-# receives release merges from development. The full balance sweep is a separate,
-# manually triggered job further down, because it is slow and gates nothing.
+# receives release merges from development. The full balance sweep is a separate
+# job further down, because it is slow and gates nothing. It runs only when this
+# workflow is started by hand and told to:
+#   gh workflow run ci.yml --ref <branch> -f balance_sweep=true
 #
 # THE PYTHON SUITE RUNS IN PARTS, since 2026-12-21, on several machines at once
 # and on every core of each. In one process it had grown to 25 to 38 minutes.
@@ -23,6 +25,13 @@ on:
     # head of their pull request. The run after the merge repeated a finished
     # check. To run it on development anyway, start this workflow by hand.
   workflow_dispatch:
+    inputs:
+      # OFF UNLESS ASKED FOR, since 2026-12-21. Until then every start by hand ran the sweep as well. Whoever wanted
+      # only the tests cancelled it, and a run in which a job was cancelled never ends as "success".
+      balance_sweep:
+        description: Run the full balance sweep as well (slow)
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -214,10 +223,11 @@ jobs:
 
   balance-sweep:
     name: Full balance sweep
-    # Manual only. About 25,000 simulated campaigns, roughly 18 minutes. Too
-    # slow to gate a merge, but useful to run deliberately after a change to
-    # the power model, the day loop, or the tuning constants.
-    if: github.event_name == 'workflow_dispatch'
+    # Only when asked for: see `balance_sweep` at the top. Tens of thousands of
+    # simulated campaigns; the report's last line says how many. Too slow to
+    # gate a merge, but useful to run deliberately after a change to the power
+    # model, the day loop, or the tuning constants.
+    if: inputs.balance_sweep
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

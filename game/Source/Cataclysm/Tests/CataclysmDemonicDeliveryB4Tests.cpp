@@ -19,6 +19,9 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmOneOnOneArena.h"
+#include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
@@ -31,7 +34,7 @@
  * - DEM-SW-S-6, "Touch Off's bursts are thrown away from you: each one fires a 6 meter cone pointing away from you
  *   instead of a 3 meter circle". `consume_spread_cone_metres`. THE AREA IS ASKED DIRECTLY HERE (`BurstIsACone`,
  *   `EnemiesTheConeReaches`); the bursts' damage through it is tested in `Cataclysm.TouchOffBursts.`.
- * - DEM-DAG-H-2, "An Emberpierce from behind moves you behind the nearest other enemy within 6 meters".
+ * - DEM-DAG-H-2, "An Emberpierce from behind moves you behind the nearest other enemy you can see within 6 meters".
  *   `rear_hit_moves_behind_next_metres`.
  * - DEM-DAG-U-1, "Everywhere at Once goes where you point: each arrival is at the enemy nearest your cursor, not the next
  *   one in turn". `flicker_arrives_nearest_aim`.
@@ -344,9 +347,14 @@ namespace CataclysmDemonicDeliveryB4Test
 	 * A user at `Origin` facing +X and the target 2 m ahead, facing +X (so the stab is from behind) or, with `bFront`,
 	 * turned to face the user; and other enemies at each of `OthersMetres`, offsets from the user. One Emberpierce. The
 	 * other the stab moved its user behind is compared with the first of `OthersMetres`.
+	 *
+	 * WITH `ArenaAtMetres`, an offset from the user, a 1 On 1 arena of 8 metres round that point holds the user. Its carrier
+	 * stands 20 metres off, out of the row's reach. ITS RING STOPS NO BODY HERE, so what refuses a place is the check and
+	 * not the ring. WITH `WallAtMetres`, another offset, a wall a metre square and 6 tall stands there.
 	 */
 	FStab Stab(FAutomationTestBase& Test, UWorld* World, const FVector& Origin, bool bRow, bool bFront,
-			   std::initializer_list<FVector> OthersMetres)
+			   std::initializer_list<FVector> OthersMetres, const FVector* ArenaAtMetres = nullptr,
+			   const FVector* WallAtMetres = nullptr)
 	{
 		FStab Made;
 		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
@@ -360,6 +368,34 @@ namespace CataclysmDemonicDeliveryB4Test
 			|| !Test.TestFalse(TEXT("set-up: every other enemy"), Others.Contains(nullptr)))
 		{
 			return Made;
+		}
+		if (ArenaAtMetres)
+		{
+			ACataclysmEnemyCharacter* Carrier = EnemyAt(World, Origin + FVector(0.0f, 20.0f * M, 0.0f));
+			ACataclysmOneOnOneArena* Arena = Carrier
+				? ACataclysmOneOnOneArena::Raise(Carrier, User, Origin + *ArenaAtMetres * M, 8.0f * M)
+				: nullptr;
+			if (!Test.TestTrue(TEXT("set-up: an arena that the user is inside"),
+							   Arena && Arena->IsInside(User->GetActorLocation())))
+			{
+				return Made;
+			}
+			Arena->Segments->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+		if (WallAtMetres)
+		{
+			const FVector WallAt = Origin + *WallAtMetres * M;
+			AActor* Wall = World->SpawnActor<AActor>(WallAt, FRotator::ZeroRotator);
+			if (!Test.TestNotNull(TEXT("set-up: the wall"), Wall))
+			{
+				return Made;
+			}
+			UBoxComponent* Body = NewObject<UBoxComponent>(Wall);
+			Body->InitBoxExtent(FVector(0.5f * M, 0.5f * M, 3.0f * M));
+			Body->SetCollisionProfileName(FName(TEXT("BlockAll")));
+			Wall->SetRootComponent(Body);
+			Body->RegisterComponent();
+			Wall->SetActorLocation(WallAt);
 		}
 		if (bFront)
 		{
@@ -455,7 +491,7 @@ namespace CataclysmDemonicDeliveryB4Test
 	// Burning Wrath
 	// ----------------------------------------------------------------------
 
-	/** A user at `Origin` with `MaxMana`, and Burning Wrath granted, with the row or without. */
+	/** A user at `Origin` with 1,000 mana, and Burning Wrath granted, with the row or without. */
 	struct FWrath
 	{
 		ACataclysmEnemyCharacter* User = nullptr;
@@ -464,7 +500,7 @@ namespace CataclysmDemonicDeliveryB4Test
 		bool IsReady() const { return User && Skill && System; }
 	};
 
-	FWrath WrathAt(UWorld* World, const FVector& Origin, bool bRow, float MaxMana = 1000.0f)
+	FWrath WrathAt(UWorld* World, const FVector& Origin, bool bRow)
 	{
 		FWrath Made;
 		Made.User = UserAt(World, Origin);
@@ -473,8 +509,8 @@ namespace CataclysmDemonicDeliveryB4Test
 		{
 			return Made;
 		}
-		Made.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), MaxMana);
-		Made.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), MaxMana);
+		Made.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+		Made.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
 		if (bRow)
 		{
 			Carry(Made.User, {{UCataclysmSelfBuffSkill::BuffHeldAsAuraStat, 1.0f, WrathRowTags}});
@@ -864,6 +900,105 @@ bool FCataclysmB4NearerOfTwoTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB4StabStaysInTheArenaTest,
+	"Cataclysm.DemonicDeliveryB4.EmberpiercePassesOverAPlaceOutsideTheArenaThatHoldsYou",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE PLAYER PRESSED AN ATTACK AND NOT A MOVE, so the step never takes them out of a 1 On 1 arena they are inside: ruled
+ * by the coordinating session on 2026-12-21. Two other enemies, at 4.5 m and 5.5 m. THE CONTROL, first: with no arena the
+ * user goes behind the nearer. With an arena that leaves the nearer outside, it goes behind the farther; with no farther
+ * one the user stays, and the stab still lands. AND THE PLACE ITSELF, not only the enemy: one 4.4 m off stands inside its
+ * arena by 0.6 m, and the place behind it is outside. With no arena the user goes there, and with it the user stays.
+ */
+bool FCataclysmB4StabStaysInTheArenaTest::RunTest(const FString&)
+{
+	using namespace CataclysmDemonicDeliveryB4Test;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	// EACH STAB 60 METRES FROM THE LAST. The nearer is 10.2 m from the first arena's centre and the farther half a metre.
+	const auto Place = [](int32 Index) { return FVector(60.0f * M * Index, 0.0f, 0.0f); };
+	const FVector Nearer(2.0f, 4.0f, 0.0f);
+	const FVector Farther(0.0f, -5.5f, 0.0f);
+	const FVector ArenaAt(0.0f, -6.0f, 0.0f);
+	const FStab Open = Stab(*this, World, Place(0), /*bRow=*/true, /*bFront=*/false, {Nearer, Farther});
+	const FStab Passed = Stab(*this, World, Place(1), /*bRow=*/true, /*bFront=*/false, {Farther, Nearer}, &ArenaAt);
+	const FStab Alone = Stab(*this, World, Place(2), /*bRow=*/true, /*bFront=*/false, {Nearer}, &ArenaAt);
+
+	// FACING +X, 7.4 M WEST OF THE SECOND ARENA'S CENTRE: a user behind it stands 8.4 m from that centre.
+	const FVector ByTheEdge(-4.4f, 0.0f, 0.0f);
+	const FVector EdgeArenaAt(3.0f, 0.0f, 0.0f);
+	const FStab EdgeOpen = Stab(*this, World, Place(3), /*bRow=*/true, /*bFront=*/false, {ByTheEdge});
+	const FStab Edge = Stab(*this, World, Place(4), /*bRow=*/true, /*bFront=*/false, {ByTheEdge}, &EdgeArenaAt);
+	if (!Open.bRan || !Passed.bRan || !Alone.bRan || !EdgeOpen.bRan || !Edge.bRan)
+	{
+		return false;
+	}
+	TestNotNull(TEXT("control: with no arena the user goes behind the nearer"), Open.MovedBehind);
+	TestNotNull(TEXT("**ONE OUTSIDE THE ARENA IS PASSED OVER FOR THE NEXT NEAREST, INSIDE**"), Passed.MovedBehind);
+	TestTrue(TEXT("and the user stands touching it"), Passed.UserFromOtherCm < 1.5f * M);
+	TestNull(TEXT("**WITH NO OTHER NOBODY IS MOVED BEHIND**"), Alone.MovedBehind);
+	TestTrue(TEXT("and the user is still where it stood"), Alone.UserMovedCm < 1.0f * M);
+	TestTrue(TEXT("and the stab still dealt damage"), Alone.LostByTarget > 0.0f);
+	TestNotNull(TEXT("control: with no arena the user goes behind the one by the edge"), EdgeOpen.MovedBehind);
+	TestTrue(TEXT("control: to its far side"), EdgeOpen.bUserBehindOther);
+	TestNull(TEXT("**A PLACE OUTSIDE IS REFUSED THOUGH THE ENEMY IS INSIDE**"), Edge.MovedBehind);
+	TestTrue(TEXT("and the user is still where it stood"), Edge.UserMovedCm < 1.0f * M);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB4StabNeedsSightTest,
+	"Cataclysm.DemonicDeliveryB4.EmberpiercePassesOverAnEnemyBehindAWall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "THE NEAREST OTHER ENEMY YOU CAN SEE", ruled by the coordinating session on 2026-12-21: no step goes through a wall. Two
+ * other enemies, at 4.5 m and 5.5 m. THE CONTROL, first: with no wall the user goes behind the nearer. With a wall half way
+ * to the nearer, off the line to the one it stabs, it goes behind the farther; with no farther one the user stays, and the
+ * stab still lands.
+ */
+bool FCataclysmB4StabNeedsSightTest::RunTest(const FString&)
+{
+	using namespace CataclysmDemonicDeliveryB4Test;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	// EACH STAB 60 METRES FROM THE LAST.
+	const auto Place = [](int32 Index) { return FVector(60.0f * M * Index, 0.0f, 0.0f); };
+	const FVector Nearer(2.0f, 4.0f, 0.0f);
+	const FVector Farther(0.0f, -5.5f, 0.0f);
+	const FVector WallAt(1.0f, 2.0f, 0.0f);
+	const FStab Open = Stab(*this, World, Place(0), /*bRow=*/true, /*bFront=*/false, {Nearer, Farther});
+	const FStab Passed =
+		Stab(*this, World, Place(1), /*bRow=*/true, /*bFront=*/false, {Farther, Nearer}, /*ArenaAtMetres=*/nullptr, &WallAt);
+	const FStab Alone =
+		Stab(*this, World, Place(2), /*bRow=*/true, /*bFront=*/false, {Nearer}, /*ArenaAtMetres=*/nullptr, &WallAt);
+	if (!Open.bRan || !Passed.bRan || !Alone.bRan)
+	{
+		return false;
+	}
+	TestNotNull(TEXT("control: with no wall the user goes behind the nearer"), Open.MovedBehind);
+	TestNotNull(TEXT("**ONE BEHIND A WALL IS PASSED OVER FOR THE NEXT NEAREST IN SIGHT**"), Passed.MovedBehind);
+	TestTrue(TEXT("and the user stands touching it"), Passed.UserFromOtherCm < 1.5f * M);
+	TestNull(TEXT("**WITH NO OTHER NOBODY IS MOVED BEHIND**"), Alone.MovedBehind);
+	TestTrue(TEXT("and the user is still where it stood"), Alone.UserMovedCm < 1.0f * M);
+	TestTrue(TEXT("and the stab still dealt damage"), Alone.LostByTarget > 0.0f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB4StabNoRowTest,
 	"Cataclysm.DemonicDeliveryB4.WithoutTheRowARearEmberpierceMovesNobody",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -1071,8 +1206,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB4WrathHeldTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * With the row, a press turns Burning Wrath on: it reserves the Aura slot's 50 mana, starts no cooldown, and is still on
- * 11 seconds later, past its row's 10.
+ * With the row, a press turns Burning Wrath on: it reserves the Aura slot's 25% of 1,000 mana, starts no cooldown, and is
+ * still on 11 seconds later, past its row's 10.
  */
 bool FCataclysmB4WrathHeldTest::RunTest(const FString&)
 {
@@ -1093,11 +1228,11 @@ bool FCataclysmB4WrathHeldTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("IT IS ON AS AN AURA"), Scene.Skill->IsHeldAsAura());
-	TestEqual(TEXT("RESERVING THE AURA SLOT'S 50 MANA"), Scene.System->AuraReservationOf(Scene.Skill), 50.0f, 0.01f);
+	TestEqual(TEXT("RESERVING THE AURA SLOT'S 25% OF 1,000 MANA"), Scene.System->AuraReservationOf(Scene.Skill), 250.0f, 0.01f);
 	TestFalse(TEXT("AND STARTING NO COOLDOWN"), CoolingDown(Scene));
 	CataclysmTestWorld::RunClock(World, 11.0f);
 	TestTrue(TEXT("AND IT IS STILL ON 11 SECONDS LATER"), Scene.Skill->IsActive() && Scene.Skill->IsHeldAsAura());
-	TestEqual(TEXT("still reserving 50"), Scene.System->AuraReservationOf(Scene.Skill), 50.0f, 0.01f);
+	TestEqual(TEXT("still reserving 250"), Scene.System->AuraReservationOf(Scene.Skill), 250.0f, 0.01f);
 	return true;
 }
 
@@ -1161,7 +1296,7 @@ bool FCataclysmB4WrathAgainTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("IT TURNS ON AGAIN AT ONCE"), Use(Scene.User, Scene.Skill));
-	TestEqual(TEXT("reserving 50 again"), Scene.System->AuraReservationOf(Scene.Skill), 50.0f, 0.01f);
+	TestEqual(TEXT("reserving 250 again"), Scene.System->AuraReservationOf(Scene.Skill), 250.0f, 0.01f);
 	return true;
 }
 
@@ -1206,7 +1341,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB4WrathNoRoomTest,
 	"Cataclysm.DemonicDeliveryB4.WithNoRoomForTheReservationBurningWrathIsRefused",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** With the row and 40 mana at most, less than the 50 it would reserve, it is refused and reserves nothing. */
+/**
+ * With the row and 800 of 1,000 mana already held, too little is left for the 250 it would reserve: it is refused and
+ * reserves nothing.
+ */
 bool FCataclysmB4WrathNoRoomTest::RunTest(const FString&)
 {
 	using namespace CataclysmDemonicDeliveryB4Test;
@@ -1219,14 +1357,15 @@ bool FCataclysmB4WrathNoRoomTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
 
-	const FWrath Scene = WrathAt(World, FVector::ZeroVector, /*bRow=*/true, /*MaxMana=*/40.0f);
+	const FWrath Scene = WrathAt(World, FVector::ZeroVector, /*bRow=*/true);
 	if (!TestTrue(TEXT("set-up: a user and Burning Wrath"), Scene.IsReady()))
 	{
 		return false;
 	}
+	Scene.System->HoldAuraReservation(Scene.User, FGameplayAbilitySpecHandle(), 800.0f, /*bFromHealth=*/false);
 	TestFalse(TEXT("WITH NO ROOM IT IS REFUSED"), Use(Scene.User, Scene.Skill));
 	TestFalse(TEXT("it is not on"), Scene.Skill->IsActive());
-	TestEqual(TEXT("and nothing is reserved"), Scene.System->ManaReserved(), 0.0f, 0.01f);
+	TestEqual(TEXT("and it reserves nothing of its own"), Scene.System->ManaReserved(), 800.0f, 0.01f);
 	return true;
 }
 
@@ -1234,7 +1373,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB4WrathRepriceTest,
 	"Cataclysm.DemonicDeliveryB4.ARepriceKeepsBurningWrathsAuraFigure",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** With the row, on: the stat inputs set again, which reprices every reservation, leave it reserving 50. */
+/** With the row, on: the stat inputs set again, which reprices every reservation, leave it reserving 250 of 1,000. */
 bool FCataclysmB4WrathRepriceTest::RunTest(const FString&)
 {
 	using namespace CataclysmDemonicDeliveryB4Test;
@@ -1255,7 +1394,7 @@ bool FCataclysmB4WrathRepriceTest::RunTest(const FString&)
 	}
 	Carry(Scene.User, {{UCataclysmSelfBuffSkill::BuffHeldAsAuraStat, 1.0f, WrathRowTags}});
 	TestTrue(TEXT("set-up: it is still on"), Scene.Skill->IsActive());
-	TestEqual(TEXT("A REPRICE KEEPS THE AURA SLOT'S 50"), Scene.System->AuraReservationOf(Scene.Skill), 50.0f, 0.01f);
+	TestEqual(TEXT("A REPRICE KEEPS THE AURA SLOT'S 25%, 250"), Scene.System->AuraReservationOf(Scene.Skill), 250.0f, 0.01f);
 	return true;
 }
 

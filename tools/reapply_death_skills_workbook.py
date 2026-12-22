@@ -883,8 +883,11 @@ def snapshot(book) -> dict[tuple[str, int, int], object]:
             if cell.value not in (None, "")}
 
 
-def apply(path: pathlib.Path = WORKBOOK) -> list[Write]:
-    """Write the cells into the workbook at `path`, read it back, and answer what was written."""
+def apply(path: pathlib.Path = WORKBOOK, plan=plan) -> list[Write]:
+    """Write the cells `plan` names into the workbook at `path`, read it back, and answer what was written.
+
+    `plan` is this script's own unless a caller hands its own: `tools/reapply_void_skills_workbook.py` does.
+    """
     book = openpyxl.load_workbook(path)
     writes = plan(book)
     if not writes:

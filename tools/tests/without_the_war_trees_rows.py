@@ -19,6 +19,7 @@ import tempfile
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import apply_berserker_tree_edit_2026_12_21 as berserker_tree_edit  # noqa: E402
 import apply_bulwark_tree_edit_2026_12_21 as bulwark_tree_edit  # noqa: E402
 import apply_heavy_cooldown_rows_to_attack_speed_2026_12_16 as heavy_rows  # noqa: E402
 import apply_heavy_no_cooldown_2026_12_16 as no_cooldown  # noqa: E402
@@ -40,8 +41,10 @@ def docs() -> pathlib.Path:
     shutil.copyfile(DOCS / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in DOCS.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
-    # THE OWNER'S BULWARK TREE EDIT OF 2026-12-21 FIRST, the latest of all: it rewrote Bulwark rows and sentences the War
-    # trees' rows and vows scripts wrote (`tools/apply_bulwark_tree_edit_2026_12_21.py` says how its rows are handled).
+    # THE OWNER'S BERSERKER TREE EDIT OF 2026-12-21 FIRST, the latest of all, and the Bulwark's of the same day next: they
+    # rewrote rows and sentences the War trees' rows and vows scripts wrote (`tools/apply_berserker_tree_edit_2026_12_21.py`
+    # and `tools/apply_bulwark_tree_edit_2026_12_21.py` say how their rows are handled).
+    berserker_tree_edit.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     bulwark_tree_edit.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     # THE "EVERY POINT PAYS" BATCH OF 2026-12-20 NEXT, merged after the Ritualist edit: it rewrote
     # the Masochist's and Berserker's ladders, which the Demonic tree rework and the War data rows wrote, and their

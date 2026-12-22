@@ -1077,14 +1077,18 @@ def test_chain_execution_raises_the_next_landed_hits_chance_to_the_ceiling_and_i
     assert "Hit.bNextHitCriticalChargeHeld = Charged->HoldsNextHitCritical();" in vital
     assert vital.index("Hit.bNextHitCriticalChargeHeld = Charged->HoldsNextHitCritical();") < vital.index(
         "if (bCanCriticallyStrike)")
-    assert re.search(r"if \(Hit\.bNextHitCriticalChargeHeld\)\s*\{\s*Hit\.CritChance = Ceiling;\s*\}", vital)
+    # AND SINCE 2026-12-21 VITAL STRIKES RAISES EVERY BLOW OF AN ATTACK AT MAXIMUM FERVOUR THE SAME WAY, and such a blow
+    # leaves a held charge for one that needs it (the owner's Berserker tree edit).
+    assert re.search(r"const bool bRaisedToTheCeiling =\s*"
+                     r"Hit\.bNextHitCriticalChargeHeld \|\| Hit\.bCriticalByARowOfTheAttack;", vital)
+    assert re.search(r"if \(bRaisedToTheCeiling\)\s*\{\s*Hit\.CritChance = Ceiling;\s*\}", vital)
     # CERTAIN ONLY WHILE NOTHING LOWERS THE CEILING, which is what a chance of 100 already is in play.
-    assert re.search(r"const bool bChargeIsCertain =\s*Hit\.bNextHitCriticalChargeHeld && Ceiling >= "
+    assert re.search(r"const bool bChargeIsCertain =\s*bRaisedToTheCeiling && Ceiling >= "
                      r"UCataclysmCombatAttributeSet::CritChanceCap;", vital)
     assert "Hit.bCertainCritical = Hit.bCertainByItsDelivery || bChargeIsCertain;" in vital
     assert "HoldsNextHitCritical()" not in vital.replace("Charged->HoldsNextHitCritical()", "")
     assert re.search(r"if \(Hit\.bNextHitCriticalChargeHeld && Hit\.bAbleToCriticallyStrike && !Hit\.bCertainByItsDelivery"
-                     r"\s*&& !Resolved\.bEvaded && Hit\.Damage > 0\.0f\)\s*\{[^}]*Spending->SpendNextHitCritical\(\);", vital)
+                     r"\s*&& !Hit\.bCriticalByARowOfTheAttack\s*&& !Resolved\.bEvaded && Hit\.Damage > 0\.0f\)\s*\{[^}]*Spending->SpendNextHitCritical\(\);", vital)
     calc = code_without_comments(SOURCE.parent / "CataclysmDamageCalculation.cpp")
     certain = calc.index("if (Hit.bCertainCritical || Roll < Hit.CritChance)")
     assert calc.index("bEvaded = true") < certain
@@ -1509,7 +1513,11 @@ def test_blood_debt_passes_the_bleed_left_to_the_strongest_enemy_near_the_body()
                      r"false\)", debuffs)
     assert "static constexpr float BloodDebtDeathmarkedMultiplier = 2.0f;" in code_without_comments(
         SOURCE.parent / "CataclysmDebuffs.h")
-    assert re.search(r"if \(Rung > BestRung \|\| \(Rung == BestRung && Health > BestHealth\)\)", debuffs)
+    # THE HIGHER RUNG, THEN THE MORE HEALTH, THEN THE NEARER: a stable sort of a search that answers nearest first, and the
+    # strongest is the first of it. A sort since 2026-12-21, so that a move can pass over the first for the next.
+    assert re.search(r"Found\.StableSort\(\[\]\(const FStrength& A, const FStrength& B\)\s*\{\s*"
+                     r"return A\.Rung != B\.Rung \? A\.Rung > B\.Rung : A\.Health > B\.Health;\s*\}\);", debuffs)
+    assert "return Ordered.IsEmpty() ? nullptr : Ordered[0];" in debuffs
     header = code_without_comments(SOURCE.parent / "CataclysmDebuffs.h")
     assert "static constexpr float BloodDebtReachCm = 1000.0f;" in header
 
@@ -1883,10 +1891,24 @@ def test_blade_echo_and_thousand_cuts_are_wired_as_the_owner_edited_them() -> No
     assert "Chance = bFloors ? FMath::Max(Chance, One.AtLeast) : Chance + ChanceSetOnAnEnemyPercent;" in ailments
 
 
+def test_the_moves_that_need_sight_say_so() -> None:
+    """Thousand Cuts and the Lunge enchantment pass over an enemy the player cannot see (`PlaceBesideInSight`, held by the
+    test below), and so does Emberpierce's step from behind, so each sentence says "you can see". Ruled 2026-12-21."""
+    data = ROOT / "game" / "Data"
+    nodes = {r["Name"]: r for r in csv.DictReader((data / "PassiveNodes.csv").open(encoding="utf-8"))}
+    benefits = {r["Name"]: r for r in csv.DictReader((data / "EnchantmentsPositive.csv").open(encoding="utf-8"))}
+    assert nodes["Shadow_capstone_200"]["Option1Name"] == "Thousand Cuts"
+    for sentence in (nodes["Shadow_capstone_200"]["Option1Description"],
+                     benefits["Positive_When_your_Lunge_kills_you_move_beside_the_stron"]["Effect"]):
+        assert "the strongest enemy you can see within 10 met" in sentence, sentence
+    behind = benefits["Positive_An_Emberpierce_from_behind_moves_you_behind_the"]["Effect"]
+    assert behind.endswith("the nearest other enemy you can see within 6 meters"), behind
+
+
 def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
     """The Death trees' slice C6e (2026-11-25), as ruled (Q6, Q8, Q9). The two
-    kill actions are converted from their rows and strike the mark or the
-    strongest near, Thousand Cuts moving beside it first; a critical strike's
+    kill actions are converted from their rows and strike the strongest near,
+    Thousand Cuts moving beside the strongest it may go to first; a critical strike's
     flag reaches the ailment roll, which lends Lethal Dose's share for that
     application alone; Interpose re-deals the hit to the minion and takes it off
     the defender; and Guard the Master's choice comes after a Quarry order.
@@ -1896,11 +1918,12 @@ def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
     assert "Action.bDashToStrongestAndStrike = Effect->Action.Equals(" in item
     engine = code_without_comments(SOURCE)
     # SINCE THE SHADOW TREE'S SLICE S5 (2026-12-20): Thousand Cuts' own action moves the wearer too, and only the Lunge
-    # enchantment's dash asks for the mark first.
+    # enchantment's dash asks for the mark first. SINCE 2026-12-21 both go to the strongest enemy a move the player did
+    # not choose may go to, and with none the wearer stays and strikes nobody.
     assert re.search(r"if \(Action\.bDashToStrongestAndStrike \|\| Action\.bDashToStrongestStrikeIfMarked\)\s*\{\s*"
-                     r"UCataclysmMovement::PlaceBeside\(Self, Struck\);\s*\}", engine)
-    assert re.search(r": Action\.bDashToStrongestAndStrike \? MarkedOrStrongestNear\(StrongestNearReachCm\)\s*"
-                     r": UCataclysmDebuffs::StrongestEnemyNear\(Self, Self, StrongestNearReachCm\);", engine)
+                     r"Struck = MoveBesideTheStrongestNear\(Self, EventTarget, Action\.bDashToStrongestAndStrike\);\s*"
+                     r"if \(!Struck\)\s*\{\s*continue;\s*\}\s*\}", engine)
+    assert re.search(r"if \(UCataclysmMovement::PlaceBesideInSight\(Self, Choice\)\)\s*\{\s*return Choice;\s*\}", engine)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     assert re.search(r"Hit\.bIsBlunt && !bAreaSkillShareOnAnAlly,\s*Outcome\.bWasCritical,\s*"
                      r"HitOfItsInstigator\(Data\.EffectSpec, Hit\.bIsDamageOverTime\)\);", vitals)

@@ -45,6 +45,7 @@
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Data/CataclysmDataRows.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Dungeon/CataclysmDoubleWarning.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
@@ -95,6 +96,7 @@
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmVoidNexusCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
@@ -128,6 +130,7 @@
 // For `CapitalMap`, the level a walk's end returns to. Issue #2733 slice 3.
 #include "Interface/CataclysmCharacterSelectWidget.h"
 #include "HAL/IConsoleManager.h"
+#include "Save/CataclysmKeptCampaign.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveWriter.h"
@@ -1387,6 +1390,9 @@ void ACataclysmDungeonGameMode::Tick(float DeltaSeconds)
 	// A WAITING CATACLYSM BOSS STOPS WAITING ON THE FRAME THE PLAYER HAS MOVED FAR ENOUGH, so this is every frame.
 	StepTheWaitingCataclysmBoss();
 
+	// A TIMED DUNGEON'S CLOCK, every frame so that the time on the screen is the time left.
+	StepTheTimedClock(DeltaSeconds);
+
 	// THE DEATH BOSS'S MARKED GRAVES OPEN AS ITS CHANNEL ENDS, on the frame and not on the next beat, so a grave is open
 	// before its headstone's first glow at 3 s. One test of a bool on every other frame.
 	OpenTheMarkedGravesIfTheChannelEnded();
@@ -1577,7 +1583,7 @@ bool ACataclysmDungeonGameMode::EnterThePendingWalkIfReady()
 {
 	UWorld* World = GetWorld();
 	UCataclysmGameInstance* Instance = World ? Cast<UCataclysmGameInstance>(World->GetGameInstance()) : nullptr;
-	if (!Instance || Instance->PendingWalkDungeonId == INDEX_NONE)
+	if (!Instance || (Instance->PendingWalkDungeonId == INDEX_NONE && Instance->PendingPracticeTier == 0))
 	{
 		return false;
 	}
@@ -1592,6 +1598,7 @@ bool ACataclysmDungeonGameMode::EnterThePendingWalkIfReady()
 	if (!FrontEndRequested().IsEmpty())
 	{
 		Instance->PendingWalkDungeonId = INDEX_NONE; // A refused arrival's: no walk.
+		Instance->PendingPracticeTier = 0;			 // And no practice fight.
 		return false;
 	}
 
@@ -1601,6 +1608,23 @@ bool ACataclysmDungeonGameMode::EnterThePendingWalkIfReady()
 	if (!Writer || !Writer->IsWriting() || !Controller || !Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()))
 	{
 		return false;
+	}
+
+	// A PRACTICE FIGHT IN PLACE OF A WALK, cleared before it begins as a walk is.
+	if (Instance->PendingPracticeTier > 0)
+	{
+		const int32 Tier = Instance->PendingPracticeTier;
+		Instance->PendingPracticeTier = 0;
+		const FString Refusal = BeginPracticeFight(Instance->PendingPracticeCataclysm, Tier);
+		if (!Refusal.IsEmpty())
+		{
+			UE_LOG(LogCataclysm, Error, TEXT("The practice fight did not begin: %s"), *Refusal);
+			if (!UCataclysmKeptCampaign::IsKeptIn(this)) // A campaign kept is on its way back already.
+			{
+				TravelTo(UCataclysmCharacterSelectWidget::CapitalMap); // A practice fight refused: no walk was made.
+			}
+		}
+		return Refusal.IsEmpty();
 	}
 
 	// CLEARED BEFORE IT IS ENTERED, so nothing can enter it a second time.
@@ -1670,6 +1694,11 @@ bool ACataclysmDungeonGameMode::ReturnToTheCapital()
 {
 	// AND A WALK ENDED HERE, if `LeaveEmpireDungeon` did not write the last floor's summary. Ruled 2026-12-20.
 	NoteTheFloorLeft();
+	// A WALK MADE WHILE THE CAMPAIGN WAS KEPT GIVES IT BACK, not a capital restocked for a walk the campaign never made.
+	if (UCataclysmKeptCampaign::IsKeptIn(this))
+	{
+		return UCataclysmKeptCampaign::In(this)->GiveBack();
+	}
 	UE_LOG(LogCataclysm, Log, TEXT("The walk is over: back to the capital."));
 	// THE MERCHANT RESTOCKS AFTER EVERY WALK, won or lost, one tier above this walk's (crafting slice 5, the owner's
 	// rulings of 2026-12-17). BEFORE THE TRIP, which writes the character record (`TravelTo` hands over), so the new
@@ -1677,6 +1706,40 @@ bool ACataclysmDungeonGameMode::ReturnToTheCapital()
 	// every hit and drop of the walk read, the developer's console variable included.
 	UCataclysmMerchant::RestockAfterAWalk(this, DifficultyTierIn(this));
 	return TravelTo(UCataclysmCharacterSelectWidget::CapitalMap); // A walk's end: back to the capital.
+}
+
+FString ACataclysmDungeonGameMode::BeginPracticeFight(ECataclysmType Cataclysm, int32 Tier)
+{
+	const UWorld* World = GetWorld();
+	UCataclysmGameInstance* Instance = UCataclysmGameInstance::In(this);
+	UCataclysmKeptCampaign* Campaign = UCataclysmKeptCampaign::In(this);
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	const APawn* Player = Controller ? Controller->GetPawn() : nullptr;
+	if (!Instance || !Campaign || !Player)
+	{
+		return TEXT("Nobody is playing in this level.");
+	}
+	if (UCataclysmSkillEffects::IsDead(Player))
+	{
+		return TEXT("The character is dead. Stand up again first.");
+	}
+	if (!Campaign->Keep())
+	{
+		return TEXT("The character and its run could not be saved, so the fight did not begin. The log says why.");
+	}
+
+	// THE FLOOR LEFT WRITES ITS COMBAT SUMMARY BEFORE THE RUN IS REPLACED: it says the tier it was fought at.
+	NoteTheFloorLeft();
+
+	UCataclysmEmpireRun* Run = Instance->BeginAPracticeRun(Cataclysm, Tier);
+	if (!EnterEmpireDungeon(Run->OpenTheBossForPractice(Cataclysm)))
+	{
+		Campaign->GiveBack();
+		return TEXT("The boss's dungeon could not be entered, so the character is loaded again as it was.");
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("A practice fight began: the %s Cataclysm's boss at tier %d. Nothing of it is saved."),
+		   *UCataclysmRoster::NameFor(Cataclysm).ToString(), Tier);
+	return FString();
 }
 
 int32 ACataclysmDungeonGameMode::ChooseSeed(int64 Entropy) const
@@ -3385,7 +3448,7 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	const bool bTheCataclysmBoss = FixedRung == CataclysmBossRungHere()
 		&& Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsTheCataclysmBossFloor();
 	const TSubclassOf<ACataclysmEnemyCharacter> Class = bTheCataclysmBoss
-		? CataclysmBossClassFor(CataclysmTheBossBelongsTo())
+		? CataclysmBossClassHere()
 		: ClassFor(Placement.Creature);
 	if (!Class)
 	{
@@ -4531,13 +4594,97 @@ void ACataclysmDungeonGameMode::ResetTheConsumptionDoubleHunt()
 	DoubleHunt = FCataclysmDoubleHunt();
 }
 
+void ACataclysmDungeonGameMode::WarnOfTheDouble(const FString& Words)
+{
+	const UWorld* World = GetWorld();
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	ACataclysmPlayerCharacter* Player = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
+	if (Player && !Words.IsEmpty())
+	{
+		Player->PostDoubleWarning(Words);
+		DoubleHunt.bWarnedThisFloor = true; // Only once somebody was there to be told.
+	}
+}
+
+void ACataclysmDungeonGameMode::GiveTheTimedClockThisFloor()
+{
+	// THE RUN'S OWN TIER, which is the tier of the text the player read, and not this mode's: a load resumes the walk before
+	// the mode has taken its run's tier.
+	const UCataclysmEmpireRun* Run = EmpireRun();
+	TimedClock.ReachFloor(Run ? Run->DifficultyTier : DifficultyTierIn(this), FloorNumber == 1 && !bOnTheDarkFloor,
+						  IsOnTheLastFloor());
+}
+
+void ACataclysmDungeonGameMode::StepTheTimedClock(float DeltaSeconds)
+{
+	if (!TimedClock.IsRunning())
+	{
+		return;
+	}
+	const UWorld* World = GetWorld();
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	ACataclysmPlayerCharacter* Player = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
+
+	// NOT WHILE THE CHARACTER LIES DEAD, whose walk ends as it stands back up. AND AT MOST `LongestBeatSeconds` A FRAME, so
+	// the frame after a floor is built does not take the seconds the building took.
+	if (!Player || UCataclysmSkillEffects::IsDead(Player)
+		|| !TimedClock.Step(FMath::Min(DeltaSeconds, LongestBeatSeconds)))
+	{
+		return;
+	}
+
+	// "FAILING THE TIME LIMIT IS TREATED AS DYING": the whole of the character's health, taken as Forced March takes its
+	// share, so it is no hit and nothing worn makes it smaller, and it is never the corrupted double's kill; and then every
+	// step of an ordinary death.
+	UE_LOG(LogCataclysm, Log, TEXT("Timed dungeon: the clock ran out on floor %d."), FloorNumber);
+	const UAbilitySystemComponent* Abilities = Player->GetAbilitySystemComponent();
+	const float Maximum = Abilities
+		? Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+		: 0.0f;
+	UCataclysmSkillEffects::ReduceHealthDirectly(Player, Player, FMath::Max(1.0f, Maximum));
+}
+
+void ACataclysmDungeonGameMode::NoteDeathForTheTimedClock(const FCataclysmDeathNotice& Notice)
+{
+	if (!TimedClock.IsRunning())
+	{
+		return;
+	}
+
+	// A KILL AS NOTHING IS FORGOTTEN READS ONE: by the player or by anything the player owns, of an enemy whose death pays.
+	const ACataclysmEnemyCharacter* Fallen = Cast<ACataclysmEnemyCharacter>(Notice.Victim);
+	const UWorld* World = GetWorld();
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	const APawn* Player = Controller ? Controller->GetPawn() : nullptr;
+	if (Fallen && Fallen->PaysForItsDeath() && Player && UCataclysmTeams::IsOwnedBy(Notice.Killer, Player)
+		&& !Notice.bByAnAreaSkillShareOnAnAlly)
+	{
+		TimedClock.NoteKill();
+	}
+}
+
+void ACataclysmDungeonGameMode::NoteThePlayerKilledByTheDouble()
+{
+	if (ThePlayerIsMarkedByConsumption())
+	{
+		DoubleHunt.bKilledThePlayer = true;
+		UE_LOG(LogCataclysm, Log, TEXT("The corrupted double killed the player on floor %d."), FloorNumber);
+	}
+}
+
 void ACataclysmDungeonGameMode::StepTheConsumptionDouble()
 {
 	using Effects = UCataclysmDungeonModifierEffects;
+	using Warning = FCataclysmDoubleWarning;
 
 	// WHILE IT STANDS, ITS HEALTH AND POTIONS ARE KEPT ON THE BEAT, so the next floor raises it with what it had.
 	if (ACataclysmConsumptionDoubleCharacter* Double = DoubleHunt.Creature.Get())
 	{
+		// AND THE PLAYER IS TOLD IT IS HERE, when nothing has said so: a load that put it back where it stood. #2693.
+		if (!DoubleHunt.bWarnedThisFloor)
+		{
+			WarnOfTheDouble(Warning::IsOnThisFloor());
+		}
 		float Share = 1.0f;
 		TArray<float> Charges;
 		if (CorruptedStalkerCarriesNow(Double, Share, Charges))
@@ -4556,15 +4703,26 @@ void ACataclysmDungeonGameMode::StepTheConsumptionDouble()
 	{
 		return;
 	}
+	const float ArrivesAt =
+		DoubleHunt.bHasHunted ? Effects::CorruptedStalkerFollowSeconds : Effects::CorruptedStalkerFirstFloorSeconds;
+	const float LeftBefore = ArrivesAt - DoubleHunt.SecondsOnFloor;
 	DoubleHunt.SecondsOnFloor += BeatSeconds;
 
 	// THE STALKER'S TIMINGS (J1, accepted 2026-11-02): sixty seconds into the first floor it hunts, thirty after.
 	if (!Effects::CorruptedStalkerIsDue(DoubleHunt.SecondsOnFloor, DoubleHunt.bHasHunted))
 	{
+		// AND THE PLAYER IS WARNED, as the floor is entered and ten seconds before it comes: a kill by it loses the run.
+		// Issue #2693.
+		WarnOfTheDouble(Warning::ForAStep(LeftBefore, ArrivesAt - DoubleHunt.SecondsOnFloor,
+										  /*bFirstStep=*/!DoubleHunt.bWarnedThisFloor));
 		return;
 	}
 	DoubleHunt.bRaisedThisFloor = true;
 	RaiseTheConsumptionDouble();
+	if (DoubleHunt.Creature.IsValid())
+	{
+		WarnOfTheDouble(Warning::IsOnThisFloor()); // And as it comes.
+	}
 	RefreshFloorModifierPanel();
 }
 
@@ -4658,8 +4816,12 @@ void ACataclysmDungeonGameMode::NoteDeathForTheConsumptionDouble(const FCataclys
 			State->ClearConsumptionMark(); // The double's death's: the mark and the build taken off.
 		}
 
-		// AND THE HUNT ENDS: a later crossing brings a fresh double a minute into a floor (J4).
+		// AND THE HUNT ENDS: a later crossing brings a fresh double a minute into a floor (J4). BUT A PLAYER IT HAS ALREADY
+		// KILLED STAYS KILLED BY IT: a minion or a bleed of theirs can finish it while they lie dead, and the run was lost
+		// when they fell. Issue #2693.
+		const bool bItHadKilledThePlayer = DoubleHunt.bKilledThePlayer;
 		ResetTheConsumptionDoubleHunt();
+		DoubleHunt.bKilledThePlayer = bItHadKilledThePlayer;
 		bDoubleHuntsThisFloor = false;
 
 		// AND THE CHARACTER RECORD IS WRITTEN, which a creature's death does not do: the inventory's trigger, the one
@@ -7125,8 +7287,8 @@ bool ACataclysmDungeonGameMode::CreatureCannotMove(const AActor* Creature)
 	// A FLOOR SOURCE, OR A CREATURE DESIGNED NOT TO WALK, asked of the design and not of the kind. Until 2026-11-27 this
 	// named the Corrupted Sentinel; since the owner's "Walk everywhere" it walks to the player and can be led out of
 	// Shadowy Enemies' dark or Necrotic Ground's fog, so the coordinating session took it off the list (2026-11-27).
-	// No creature but a floor source is designed not to walk today. A creature that has not begun play has no designed
-	// speed yet (`ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond`) and is not counted.
+	// The Void Nexus is the one creature designed not to walk. A creature that has not begun play has no designed speed
+	// yet (`ACataclysmEnemyCharacter::DesignedWalkSpeedCmPerSecond`) and is not counted.
 	if (Creature == nullptr)
 	{
 		return false;
@@ -7373,6 +7535,12 @@ void ACataclysmDungeonGameMode::NoteDeathForTheFloorBoss(const FCataclysmDeathNo
 	// #3047 B-2.
 	FloorBoss = nullptr;
 	RefreshFloorModifierPanel();
+
+	// AND THE LAST FLOOR'S BOSS STOPS A TIMED DUNGEON'S CLOCK, so its loot is picked up in the player's own time.
+	if (IsOnTheLastFloor())
+	{
+		TimedClock.Stop();
+	}
 	if (!Boss->PaysForItsDeath())
 	{
 		return;
@@ -7513,6 +7681,14 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossCl
 	default:
 		return ACataclysmGatekeeperCharacter::StaticClass();
 	}
+}
+
+TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossClassHere() const
+{
+	const ECataclysmType Cataclysm = CataclysmTheBossBelongsTo();
+	return Cataclysm == ECataclysmType::Void && UCataclysmKeptCampaign::IsKeptIn(this)
+		? TSubclassOf<ACataclysmEnemyCharacter>(ACataclysmVoidNexusCharacter::StaticClass())
+		: CataclysmBossClassFor(Cataclysm);
 }
 
 TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassToRestore(const FCataclysmSavedCreature& Saved) const
@@ -11124,28 +11300,45 @@ void ACataclysmDungeonGameMode::StepThoseInTheDark(ACataclysmPlayerCharacter* Pl
 		}
 	}
 
-	// THE FALL: THE PLAYER STANDS WITHIN A CHASM'S RING. Ruled 2026-10-09: the place that falls is the place that is
-	// marked. The flat distance from the player to the middle of the nearest chasm's cell is at or within the mark's
-	// radius. So the corners of a chasm's cell, which lie outside the ring, are safe ground. No two chasms are side
-	// by side, so their middles are 5.6 metres or more apart and no place is within two rings. Asked here, on the
-	// beat, and nowhere else. Only the player is asked, so no creature, minion or follower falls. Once a floor.
-	const FVector PlayerAt = Player->GetActorLocation();
+	// THE FALL: THE PLAYER STANDS WITHIN A CHASM'S RING (`APlayerWouldFallAt`). A player falls here, on the beat, and
+	// nowhere else. Only the player is asked, so no creature, minion or follower falls. Once a floor.
+	FIntPoint Chasm(-1, -1);
+	if (APlayerWouldFallAt(Player->GetActorLocation(), &Chasm))
+	{
+		ThePlayerFellIntoAChasm(Player, Chasm);
+	}
+}
+
+bool ACataclysmDungeonGameMode::APlayerWouldFallAt(const FVector& Point, FIntPoint* OutChasm) const
+{
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || ThoseInTheDarkFallsNoted != 0)
+	{
+		return false;
+	}
+	// Ruled 2026-10-09: the place that falls is the place that is marked. The flat distance from the point to the middle
+	// of the nearest chasm's cell is at or within the mark's radius. So the corners of a chasm's cell, which lie outside
+	// the ring, are safe ground. No two chasms are side by side, so their middles are 5.6 metres or more apart and no
+	// place is within two rings.
 	FIntPoint NearestChasm(-1, -1);
 	float NearestCm = TNumericLimits<float>::Max();
 	for (const FIntPoint& Chasm : ThoseInTheDarkChasmCells)
 	{
-		const float Cm = static_cast<float>(FVector::Dist2D(CurrentFloor->WorldOfCell(Chasm), PlayerAt));
+		const float Cm = static_cast<float>(FVector::Dist2D(CurrentFloor->WorldOfCell(Chasm), Point));
 		if (Cm < NearestCm)
 		{
 			NearestCm = Cm;
 			NearestChasm = Chasm;
 		}
 	}
-	const bool bWithinAChasmsRing = NearestCm <= Effects::ThoseInTheDarkMarkRadiusCm;
-	if (bWithinAChasmsRing && ThoseInTheDarkFallsNoted == 0)
+	if (NearestCm > UCataclysmDungeonModifierEffects::ThoseInTheDarkMarkRadiusCm)
 	{
-		ThePlayerFellIntoAChasm(Player, NearestChasm);
+		return false;
 	}
+	if (OutChasm)
+	{
+		*OutChasm = NearestChasm;
+	}
+	return true;
 }
 
 void ACataclysmDungeonGameMode::ThePlayerFellIntoAChasm(ACataclysmPlayerCharacter* Player, FIntPoint Chasm)
@@ -18440,12 +18633,16 @@ bool ACataclysmDungeonGameMode::MovePhylacteryRevived(ACataclysmPlayerCharacter*
 	}
 
 	// FITTED TO THE CHARACTER'S COLLISION, and refused if fitting pushed it past the metres by more than the tolerance.
-	// Unswept and unchecked, as a teleport is, and the standing-still clock starts again, as for every instant move.
+	// AND REFUSED IN A CHASM OR OUTSIDE A 1 ON 1 ARENA THE PLAYER IS INSIDE, as every move the player did not choose is
+	// (ruled by the coordinating session on 2026-12-21). A refused point is passed over for the next one below; the
+	// revival itself is never refused for it. Unswept and unchecked, as a teleport is, and the standing-still clock starts
+	// again, as for every instant move.
 	const auto MoveTo = [World, Player, &From, &Facing, ReachCm](const FVector& Standing)
 	{
 		FVector Fitted = Standing;
 		if (!World->FindTeleportSpot(Player, Fitted, Facing)
 			|| FVector::Dist2D(From, Fitted) > ReachCm + PhylacteryMoveExactToleranceCm
+			|| !UCataclysmMovement::AutomaticMoveMayEndAt(Player, Fitted)
 			|| !Player->TeleportTo(Fitted, Facing, /*bIsATest=*/false, /*bNoCheck=*/true))
 		{
 			return false;
@@ -19421,6 +19618,13 @@ bool ACataclysmDungeonGameMode::EnterEmpireDungeon(int32 DungeonId)
 	// floor 1. Issues #1820 and #41.
 	bOnTheDarkFloor = false;
 	DarkFloorFellFrom = 0;
+
+	// AND A TIMED DUNGEON'S CLOCK BEGINS EMPTY: `GoToFloor` gives it each floor's seconds, the first one's now.
+	TimedClock = FCataclysmTimedClock();
+	if (FCataclysmTimedClock::HasOne(*Dungeon))
+	{
+		TimedClock.Begin();
+	}
 	GoToFloor(1);
 
 	// AND ITS TIMER STOPS. The one dungeon the player is standing in does not
@@ -19592,12 +19796,22 @@ bool ACataclysmDungeonGameMode::ResumeEmpireDungeon(int32 DungeonId, int32 Floor
 	{
 		RestoreWalkState(*Walk);
 	}
+
+	// A TIMED WALK SAVED BEFORE THERE WAS A CLOCK HOLDS NO SECONDS GIVEN. It gets one from here, with this floor's seconds.
+	if (FCataclysmTimedClock::HasOne(*Dungeon) && TimedClock.SecondsGiven() <= 0.0f)
+	{
+		TimedClock.Begin();
+		GiveTheTimedClockThisFloor();
+	}
 	return true;
 }
 
 FCataclysmSavedWalk ACataclysmDungeonGameMode::WalkStateNow() const
 {
 	FCataclysmSavedWalk Walk;
+	Walk.bTimedClockRuns = TimedClock.IsRunning();
+	Walk.TimedSecondsLeft = TimedClock.SecondsLeft();
+	Walk.TimedSecondsGiven = TimedClock.SecondsGiven();
 	Walk.GoldDroppedThisWalk = GoldDroppedThisWalk;
 	Walk.GoldPickedUpThisWalk = GoldPickedUpThisWalk;
 	Walk.MarchOfProgressCommandersKilled = MarchOfProgressCommandersKilled;
@@ -19653,6 +19867,7 @@ FCataclysmSavedWalk ACataclysmDungeonGameMode::WalkStateNow() const
 	// AND THE CORRUPTED DOUBLE'S HUNT, THE SAME WAY: its health and potions as they are now while it stands, or as the
 	// last beat kept them. Issue #2688, run record version 2.
 	Walk.bConsumptionDoubleHasHunted = DoubleHunt.bHasHunted;
+	Walk.bKilledByTheConsumptionDouble = DoubleHunt.bKilledThePlayer; // A death not yet stood up from. Issue #2693.
 	Walk.ConsumptionDoubleHealthShare = DoubleHunt.HealthShare;
 	Walk.ConsumptionDoublePotionCharges = DoubleHunt.PotionCharges;
 	{
@@ -19704,6 +19919,7 @@ FCataclysmSavedWalk ACataclysmDungeonGameMode::WalkStateNow() const
 
 void ACataclysmDungeonGameMode::RestoreWalkState(const FCataclysmSavedWalk& Walk)
 {
+	TimedClock.Restore(Walk.bTimedClockRuns, Walk.TimedSecondsLeft, Walk.TimedSecondsGiven);
 	GoldDroppedThisWalk = Walk.GoldDroppedThisWalk;
 	GoldPickedUpThisWalk = Walk.GoldPickedUpThisWalk;
 	MarchOfProgressCommandersKilled = Walk.MarchOfProgressCommandersKilled;
@@ -19748,6 +19964,7 @@ void ACataclysmDungeonGameMode::RestoreWalkState(const FCataclysmSavedWalk& Walk
 	CorruptedStalkerPotionCharges = Walk.CorruptedStalkerPotionCharges;
 	// AND THE CORRUPTED DOUBLE'S HUNT. Issue #2688.
 	DoubleHunt.bHasHunted = Walk.bConsumptionDoubleHasHunted; // A load's: the double's hunt.
+	DoubleHunt.bKilledThePlayer = Walk.bKilledByTheConsumptionDouble; // A load's: who killed a character saved dead.
 	DoubleHunt.HealthShare = Walk.ConsumptionDoubleHealthShare;
 	DoubleHunt.PotionCharges = Walk.ConsumptionDoublePotionCharges;
 	auto Back = [](const TArray<FCataclysmSavedEcho>& Saved)
@@ -21209,6 +21426,9 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 
 	EmpireDungeonId = INDEX_NONE;
 
+	// AND A TIMED DUNGEON'S CLOCK IS THE DUNGEON'S.
+	TimedClock = FCataclysmTimedClock();
+
 	// AND THE CORRUPTED STALKER IS THE DUNGEON'S: the next dungeon that carries it is hunted from its first floor
 	// again. Issue #1308.
 	bCorruptedStalkerHasHunted = false;
@@ -21221,8 +21441,8 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 
 	// AND THE CORRUPTED DOUBLE'S HUNT, BUT NOT THE MARK: "Leaving alive is a reprieve rather than a solution -- residue
 	// is unchanged and the doubles return on the next dungeon" (R2, ruled 2026-11-02). The next dungeon entered while
-	// marked is hunted from its first floor, a minute in. A death comes through here too, so a player killed by the
-	// double keeps the mark and meets it again (O3). Issue #2688.
+	// marked is hunted from its first floor, a minute in. A death comes through here too, and keeps the mark, unless the
+	// double was what killed: `LoseTheRunForADeath` takes it off then. Issues #2688 and #2693.
 	ResetTheConsumptionDoubleHunt();
 	bDoubleHuntsThisFloor = false;
 
@@ -24142,6 +24362,8 @@ void ACataclysmDungeonGameMode::OnSomethingDied(
 	NoteDeathForChaosTouched(Notice);
 	NoteDeathForTheCorruptedStalker(Notice);
 	NoteDeathForTheConsumptionDouble(Notice);
+	// AND A TIMED DUNGEON'S CLOCK, before the last boss's own line below stops it.
+	NoteDeathForTheTimedClock(Notice);
 	// AND THE CATACLYSM BOSS, WHOEVER KILLED IT: the stairs it sealed are open. Issue #1324 slice 6d.
 	NoteDeathForTheCataclysmBoss(Notice);
 	// AND A PLACED BOSS, WHOEVER KILLED IT: its guaranteed items. Issue #3047.
@@ -26762,8 +26984,9 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 	if (bDoubleHuntsThisFloor || DoubleHunt.Creature.IsValid())
 	{
 		Counting.Add(FName(UCataclysmFloorModifierPanelLayout::ConsumptionDoubleKey), DoubleHunt.Creature.IsValid()
-			? FString(TEXT("it is on this floor; killing it clears the mark and your worn residue"))
-			: FString::Printf(TEXT("it comes %.0f seconds into the floor"),
+			? FString(TEXT("it is on this floor; if it kills you, the run is lost; killing it clears the mark and your worn "
+						   "residue"))
+			: FString::Printf(TEXT("it comes %.0f seconds into the floor; if it kills you, the run is lost"),
 							  DoubleHunt.bHasHunted ? Effects::CorruptedStalkerFollowSeconds
 													: Effects::CorruptedStalkerFirstFloorSeconds));
 	}
@@ -29452,6 +29675,7 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		{
 			DoubleHunt.SecondsOnFloor = 0.0f;
 			DoubleHunt.bRaisedThisFloor = false;
+			DoubleHunt.bWarnedThisFloor = false;
 		}
 
 		// AND BLOOD BOND LETS GO: a bond is this floor's. A Horde wave keeps its creatures, so
@@ -29989,9 +30213,19 @@ static TAutoConsoleVariable<int32> CVarDeathKeepsThePlayerInTheDungeon(
 
 bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 {
+	// WHETHER THE PLAYER'S CORRUPTED DOUBLE KILLED THEM, TAKEN BEFORE ANYTHING CAN RETURN, so it answers for this death and
+	// for no later one. Issue #2693.
+	const bool bToTheDouble = DoubleHunt.bKilledThePlayer;
+	DoubleHunt.bKilledThePlayer = false;
+
 	// THE PLAYTEST SWITCH, READ HERE AND NOWHERE ELSE. See the variable above.
 	if (CVarDeathKeepsThePlayerInTheDungeon.GetValueOnAnyThread() != 0)
 	{
+		// AND A CLOCK THAT RAN OUT STOPS, or it would kill the character again as it stands up.
+		if (TimedClock.SecondsLeft() <= 0.0f)
+		{
+			TimedClock.Stop();
+		}
 		return false;
 	}
 
@@ -30019,10 +30253,14 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	// days are not run (the coordinating session's ruling R6 of 2026-12-04). The empire is discarded, and the next run
 	// begins at once at the same tier (`UCataclysmGameInstance::BeginTheRunAfterALoss`). AFTER THE PLAYTEST SWITCH
 	// above, which still keeps the player inside an arena with nothing lost (ruling R5).
-	if (DungeonDiedIn != nullptr
-		&& DungeonDiedIn->Type == ECataclysmDungeonType::Cataclysm)
+	//
+	// AND SO DOES A DEATH BY THE PLAYER'S CORRUPTED DOUBLE, IN ANY DUNGEON OF THE EMPIRE. Issue #2693; the design: "If the
+	// double kills the player, the character is consumed. The run ends". Any other death while the double hunts is an
+	// ordinary one and goes on below.
+	if (bToTheDouble
+		|| (DungeonDiedIn != nullptr && DungeonDiedIn->Type == ECataclysmDungeonType::Cataclysm))
 	{
-		return LoseTheRunForADeath(*Run, DiedInDungeon);
+		return LoseTheRunForADeath(*Run, DiedInDungeon, bToTheDouble);
 	}
 
 	// READ BEFORE THE RESOLVE, FOR THE LOG LINE BELOW. `DungeonDiedIn` is not
@@ -30147,12 +30385,24 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	return true;
 }
 
-bool ACataclysmDungeonGameMode::LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon)
+bool ACataclysmDungeonGameMode::LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon, bool bToTheDouble)
 {
 	// THE ARENA DIED IN AND HOW MANY THERE WERE, READ BEFORE THE WALK IS LEFT: leaving unbinds the dungeon. Each arena
-	// is one floor of the walk.
+	// is one floor of the walk, and in any other dungeon, where only the double's kill loses the run, they are the floor
+	// and the floors, and the dungeon's name says which dungeon. Issue #2693.
 	const int32 Arena = FloorNumber;
 	const int32 Arenas = EmpireDungeonFloors();
+	const FCataclysmDungeon* DungeonDiedIn = Run.FindDungeon(DiedInDungeon);
+	const bool bInAnArena = DungeonDiedIn != nullptr && DungeonDiedIn->Type == ECataclysmDungeonType::Cataclysm;
+	FString DungeonsName;
+	if (!bInAnArena)
+	{
+		DungeonsName = Run.NameOfDungeon(DiedInDungeon);
+		if (DungeonsName.IsEmpty())
+		{
+			DungeonsName = TEXT("a dungeon"); // A number bound by hand with no dungeon behind it, as two test files do.
+		}
+	}
 
 	// 1. THE EMPIRE'S HALF: the run is marked lost and the walk's owed days are dropped, as a win drops them.
 	Run.LoseTheRun();
@@ -30163,7 +30413,8 @@ bool ACataclysmDungeonGameMode::LoseTheRunForADeath(UCataclysmEmpireRun& Run, in
 	bLastDeathLostTheRun = true;
 
 	// THE PLAY LOOP'S LINE, before the next run replaces this one.
-	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::LostRunLine(DiedInDungeon, Arena, Arenas, Run.DifficultyTier));
+	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::LostRunLine(DiedInDungeon, Arena, Arenas, Run.DifficultyTier,
+																  bToTheDouble, bInAnArena));
 
 	// 3. THE CHARACTER'S HALF AND THE NEXT RUN, the game instance's, the one door into a run. NOT WITHOUT A GAME
 	// INSTANCE OF THIS PROJECT'S CLASS HOLDING THIS RUN, as a win's is not: a run handed over through
@@ -30172,19 +30423,33 @@ bool ACataclysmDungeonGameMode::LoseTheRunForADeath(UCataclysmEmpireRun& Run, in
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 	ACataclysmPlayerState* Loser = Controller ? Controller->GetPlayerState<ACataclysmPlayerState>() : nullptr;
 	UCataclysmGameInstance* Instance = World ? Cast<UCataclysmGameInstance>(World->GetGameInstance()) : nullptr;
+
+	// AND A PLAYER THE DOUBLE KILLED HAS BEEN CONSUMED: the mark and the captured build come off, so the next run is not
+	// hunted for a crossing it did not make. THE WORN RESIDUE STAYS: "Only killing the double clears residue". The owner's
+	// decision O1 of 2026-11-02 on issue #2688, confirmed for this change by the coordinating session on 2026-12-21.
+	if (bToTheDouble && Loser != nullptr)
+	{
+		Loser->ClearConsumptionMark(); // The consumed player's: the mark and the build taken off.
+	}
 	if (Loser != nullptr && Instance != nullptr && Instance->EmpireRun == &Run)
 	{
-		Instance->BeginTheRunAfterALoss(*Loser, UCataclysmSaveWriter::In(World), Arena, Arenas);
+		Instance->BeginTheRunAfterALoss(*Loser, UCataclysmSaveWriter::In(World), Arena, Arenas, bToTheDouble,
+										DungeonsName);
 	}
 
-	UE_LOG(LogCataclysm, Log,
-		   TEXT("The death in arena %d of %d of the Cataclysm dungeon %d lost the run on day %d."), Arena, Arenas,
-		   DiedInDungeon, Run.LostDay);
+	UE_LOG(LogCataclysm, Log, TEXT("The death %s %d of %d of dungeon %d%s lost the run on day %d."),
+		   bInAnArena ? TEXT("in arena") : TEXT("on floor"), Arena, Arenas, DiedInDungeon,
+		   bToTheDouble ? TEXT(", by the corrupted double,") : TEXT(""), Run.LostDay);
 	return true;
 }
 
 FString ACataclysmDungeonGameMode::DeathCostLine() const
 {
+	// A DEATH IN A PRACTICE FIGHT LOST NO RUN OF THE CHARACTER'S, whatever the fight's own run says. Ruled 2026-12-21.
+	if (UCataclysmKeptCampaign::IsKeptIn(this))
+	{
+		return TEXT("The practice fight is over. Nothing of it is kept.");
+	}
 	// AFTER A DEATH THAT LOST THE RUN, THE LOST-RUN LINE, read from the run begun after it: the coordinating session's
 	// ruling R2 of 2026-12-04 on issue #3034. A death that lost the run cost no days, so the death line has nothing to
 	// say. Every other death's line is what it cost, as before.
@@ -30218,6 +30483,9 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 
 	// A NEW FLOOR IS NOT A CLEARED ARENA, until its last wave falls. Issue #3205.
 	bHordeArenaCleared = false;
+
+	// AND A TIMED DUNGEON'S CLOCK IS GIVEN THE FLOOR'S SECONDS, EVERY FLOOR'S: the dark floor under a chasm is one too.
+	GiveTheTimedClockThisFloor();
 
 	// PESTILENT EMPOWERMENT COUNTS THE BEACONS LEFT STANDING ON THE FLOOR OR WAVE BEING LEFT, here: after
 	// the next floor is built, so a floor that fails to build counts nothing, and before the block below

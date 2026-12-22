@@ -441,10 +441,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBothHandsFullReturnTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Ruled 2026-09-24: when the option is lost, the two-handed weapon in the
- * second hand goes to the bag, or to the floor when the bag is full, and the
- * respec is never refused. On a real player the respec itself is what asks;
- * on a wearer the function is called directly, for the floor.
+ * When the option is lost, the two-handed weapon in the second hand goes to the
+ * bag, or to the floor when the bag is full. On a real player a respec takes it
+ * away; on a wearer the function is called directly, for the floor, which a
+ * respec no longer reaches: with a full bag it is refused, since 2026-12-21
+ * (`Cataclysm.Respec.WithTwoTwoHandedWeaponsAndAFullBagBothRespecsAreRefused`).
  */
 bool FCataclysmBothHandsFullReturnTest::RunTest(const FString&)
 {
@@ -510,7 +511,8 @@ bool FCataclysmBothHandsFullReturnTest::RunTest(const FString&)
 	}
 
 	const int32 CarriedBefore = Bag->NumItems();
-	State->ResetPassivePoints();
+	FString Refused;
+	TestTrue(TEXT("with room in the bag the respec is not refused"), State->ResetPassivePoints(Refused));
 	TestEqual(TEXT("after a respec the greatsword is still in the first hand"),
 			  Equipment->EquippedAt(ECataclysmGearSlot::Weapon1)
 				  ? Equipment->EquippedAt(ECataclysmGearSlot::Weapon1)->Base

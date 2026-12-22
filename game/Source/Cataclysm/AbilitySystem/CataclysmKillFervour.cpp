@@ -73,6 +73,20 @@ float UCataclysmKillFervour::PayForTheKillingBlow(AActor* Dying)
 	return Paid;
 }
 
+bool UCataclysmKillFervour::IsCreditedTo(const AActor* Dying, const AActor* Who)
+{
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Dying));
+	const AActor* Killer = Theirs && Theirs->GetLastBlow().IsOnRecord() ? Theirs->GetLastBlow().Attacker.Get() : nullptr;
+	if (!Killer || !Who)
+	{
+		return false;
+	}
+	return Killer == Who
+		|| UCataclysmFervour::AFollowersKillCountsAs(
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Who)), Who, Killer);
+}
+
 bool UCataclysmKillFervour::CarriesACurseLaidBy(const AActor* Who, const TArray<FGameplayTag>& Curses, const AActor* By)
 {
 	const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Who);

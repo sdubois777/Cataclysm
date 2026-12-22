@@ -545,6 +545,18 @@ public:
 	static FString SkillPoolNoticeFor(const FString& Weapon, int32 Built, int32 NotBuilt);
 
 	/**
+	 * Puts up a warning of the player's corrupted double, for `FCataclysmDoubleWarning::Seconds` from now, in place of any
+	 * that is up. Issue #2693. The dungeon game mode is the caller; the words are `FCataclysmDoubleWarning`'s.
+	 */
+	void PostDoubleWarning(const FString& Words);
+
+	/** The corrupted double's warning at a moment of the world's time, or empty when none is up. */
+	FString DoubleWarningAt(float WorldSeconds) const;
+
+	/** Whether `DoubleWarningAt` would answer one at that moment, without copying it. */
+	bool DoubleWarningIsUpAt(float WorldSeconds) const;
+
+	/**
 	 * What the character carries, and what it is wearing.
 	 *
 	 * ACCESSORS RATHER THAN MAKING THE COMPONENTS PUBLIC, because the
@@ -564,8 +576,9 @@ public:
 	 * exists to close (ruled 2026-11-02). An equip that then does not happen takes the mark back, unless the character
 	 * was marked already, and raises the trigger once more so the record says so too.
 	 *
-	 * ONLY A CROSSING MARKS: a yes on an equip that stays below the threshold, or was already past it, puts the item on
-	 * and marks nothing.
+	 * ONLY A CROSSING MARKS: a yes on an equip that stays below the threshold, or one a marked character already past it
+	 * makes, puts the item on and marks nothing. A character past it with NO mark, as one its double killed is, is marked
+	 * by the next equip that raises its residue (`FCataclysmThresholdCrossing::Crosses`, issue #2693).
 	 *
 	 * AND THE CROSSING CAPTURES THE BUILD THE DOUBLE WEARS, AFTER THE EQUIP (the owner's decision of 2026-11-02, O4: the
 	 * double is the character as it was at the crossing), keeps it on the player state beside the mark, and raises the
@@ -1299,6 +1312,10 @@ private:
 	/** The notice `SkillPoolNoticeAt` answers, and the world's time it was posted at, or -1. Issue #837 slice 2. */
 	FString SkillPoolNotice;
 	float SkillPoolNoticePostedAt = -1.0f;
+
+	/** The warning `DoubleWarningAt` answers, and the world's time it was posted at, or -1. Issue #2693. */
+	FString DoubleWarning;
+	float DoubleWarningPostedAt = -1.0f;
 
 	/**
 	 * After a change of gear's fill: counts the pool skills that were not in `PoolBefore` and sit on no key, and when

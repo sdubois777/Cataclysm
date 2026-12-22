@@ -430,8 +430,8 @@ bool FCataclysmStalkerEntriesSkillsTest::RunTest(const FString& Parameters)
  * with room for its aura, the aura. THE CONTROL: at 14 m, where nothing it holds reaches, it chooses nothing and chases.
  *
  * ITS AURA IS KEPT OUT BY ROOM SINCE 2026-11-27, ruled with the auras' mana reservation ("Its aura reserves like the
- * player's"): all but 10 of its maximum mana is held for it first, and let go before the aura's turn. Until then a
- * fifth of its mana kept the aura out, by a 30% rule removed with the drain.
+ * player's"): all but 10 of its maximum mana is held for it first, less than the quarter its aura reserves, and let go
+ * before the aura's turn. Until then a fifth of its mana kept the aura out, by a 30% rule removed with the drain.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerEntriesChooseTest,
 	"Cataclysm.StalkerEntries.AStalkerOfEachTypeChoosesEachOfItsSixSlots",
@@ -567,6 +567,12 @@ bool FCataclysmStalkerEntriesCastTest::RunTest(const FString& Parameters)
 					 After < Before);
 		}
 		TestTrue(FString::Printf(TEXT("%s: its aura is running"), *Type), Stalker->IsRunningASkillIn(Slot::Aura));
+		// OF ITS OWN MAXIMUM, ruled 2026-12-21 (issue #3021): the player's quarter, at skill level 1, which is the level of
+		// a skill nobody levels.
+		const UCataclysmAbilitySystemComponent* Holder =
+			Cast<UCataclysmAbilitySystemComponent>(Stalker->GetAbilitySystemComponent());
+		TestEqual(FString::Printf(TEXT("%s: and reserves a quarter of its own maximum mana"), *Type),
+				  Holder ? Holder->ManaReserved() : 0.0f, 0.25f * Read(Stalker, Vital::GetMaxManaAttribute()), 0.01f);
 		TestTrue(FString::Printf(TEXT("%s: and its support"), *Type), Stalker->IsRunningASkillIn(Slot::Support));
 	}
 	return true;

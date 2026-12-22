@@ -2038,8 +2038,8 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	// does not reach, and nothing where no surface is found.
 	StandGadgetOnTheFloor(Minion, Location.Z);
 
-	// AND A GADGET TAKES ITS FIRST STEP AS IT IS PLACED. Ruled 2026-10-13. The step every character has comes a
-	// quarter of a second after the spawn, and a gadget whose summoner's row says it takes no damage would take
+	// AND A GADGET TAKES ITS FIRST STEP AS IT IS PLACED. Ruled 2026-10-13. The step every character has comes up to
+	// a quarter of a second after the spawn, and a gadget whose summoner's row says it takes no damage would take
 	// damage until then. It does nothing for anything that is not a gadget, and at an age of nought the drain is
 	// owed nothing and no volley's clock has come round; it is here for the window, and it records the maximum
 	// health the gadget was placed with.
@@ -2128,7 +2128,8 @@ void ACataclysmMinion::RefreshWalkSpeed()
 		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(this));
 	const float Raised =
 		1.0f + (Abilities ? Abilities->AuraSharePercentNow(ECataclysmAuraShareKind::MovementRaised) : 0.0f) / 100.0f;
-	const float Wanted = (Commanded > 0.0f ? Commanded : UncommandedWalkSpeedCmPerSecond) * Raised;
+	const float Wanted = UCataclysmCommand::HeldToTheCommandersPace(
+		this, (Commanded > 0.0f ? Commanded : UncommandedWalkSpeedCmPerSecond) * Raised);
 
 	// ONLY ON A CHANGE, as a creature's walking speed is written: a state that changes rarely, not a value recomputed.
 	if (!FMath::IsNearlyEqual(Movement->MaxWalkSpeed, Wanted))
@@ -2289,8 +2290,17 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 		// PRICED NOW, AGAINST THE ENEMY STRUCK (`PriceBlowAgainst`), from the figures fixed at the firing (ruled by the
 		// coordinating session 2026-12-10). AND THE FACTOR ITS CALLER GAVE IT: 1 for a direct blow and a main bolt, less
 		// for an extra bolt of a fan.
+		//
+		// AND UNDER CONDUIT IT IS COUNTED BY THE COMMANDER'S ASHEN EDGE: "every third hit you land on a burning enemy
+		// consumes its fire for 50% more damage" (DEM-SW-P-1, 2026-12-21). ASKED BEFORE THE BLOW and counted once it has
+		// landed, before the fire this minion may light below, as `UCataclysmSkillEffects::ApplyHit` does for a
+		// character's own. Null without Conduit.
+		const TWeakObjectPtr<UCataclysmSelfBuffSkill> CountingTheBlow =
+			UCataclysmSelfBuffSkill::CountingBurningHits(this, Target, /*Skill=*/nullptr);
+		const bool bConsumesTheFire = CountingTheBlow.IsValid() && CountingTheBlow->NextBurningHitConsumes();
 		bool bPricedCritical = false;
-		const float Damage = FMath::Max(0.0f, DamageFactor) * PriceBlowAgainst(Target, Figures, &bPricedCritical);
+		const float Damage = FMath::Max(0.0f, DamageFactor) * PriceBlowAgainst(Target, Figures, &bPricedCritical)
+			* (bConsumesTheFire ? CountingTheBlow->ConsumingHitMultiplier() : 1.0f);
 
 		// THE MINION IS THE INSTIGATOR OF ITS OWN BLOW, SINCE ISSUE #1515. It
 		// was the summoner until 2026-09-17, which is why everything read off
@@ -2345,10 +2355,14 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 						TypeTags, Target, GetGameTimeSinceCreation());
 			}
 		}
-		UCataclysmSkillEffects::ApplyDirectDamage(
+		const bool bDealt = UCataclysmSkillEffects::ApplyDirectDamage(
 			this, Target, Damage,
 			BlowDelivery, &Resolved);
 		Dealt = Damage;
+		if (bDealt && CountingTheBlow.IsValid() && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
+		{
+			CountingTheBlow->NoteBurningHitLanded(Target, Damage, bConsumesTheFire);
+		}
 
 		// EVERY MINION BLOW IS SAID, 2026-11-27: the owner's play log could not tell whether a minion swung at all,
 		// since a creature's "HIT OUT" line does not name its attacker.
@@ -4130,6 +4144,37 @@ namespace
 	}
 }
 
+const TCHAR* ACataclysmMinion::TrapBlastGrowsMetresPerSecondStat = TEXT("trap_blast_grows_metres_per_second");
+
+float ACataclysmMinion::TrapBlastGrowsCmPerSecondFor(const AActor* Player, const FGameplayTagContainer& SkillTags)
+{
+	// WITH THE SKILL'S OWN TAGS, not the trap's: the row names Impaler. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+	return Theirs
+		? FMath::Max(0.0f, Theirs->StatForSkill(FName(TrapBlastGrowsMetresPerSecondStat), SkillTags, 0.0f)) * 100.0f
+		: 0.0f;
+}
+
+float ACataclysmMinion::SecondsWaitedArmed() const
+{
+	// `SkillTrapArmsAtAgeSeconds` IS THE AGE IT WAS ARMED AT once it is armed, on every path that arms a trap.
+	return IsSkillTrap() && bSkillTrapArmed
+		? FMath::Max(0.0f, GetGameTimeSinceCreation() - SkillTrapArmsAtAgeSeconds)
+		: 0.0f;
+}
+
+float ACataclysmMinion::GrownBlastRadiusCm(float RadiusCm, const FGameplayTagContainer& SkillTags) const
+{
+	const float CmPerSecond = TrapBlastGrowsCmPerSecondFor(Summoner.Get(), SkillTags);
+	if (CmPerSecond <= 0.0f || RadiusCm <= 0.0f)
+	{
+		return RadiusCm;
+	}
+	// NEVER SMALLER THAN THE SKILL'S OWN, for a skill whose circle is already past the most a row grows one to.
+	return FMath::Max(RadiusCm, FMath::Min(TrapBlastGrowsToCm, RadiusCm + CmPerSecond * SecondsWaitedArmed()));
+}
+
 float ACataclysmMinion::SkillTrapArmingSecondsFor(const AActor* Player, const FGameplayTagContainer& TrapTags,
 												  const ACataclysmMinion* Self)
 {
@@ -5186,6 +5231,9 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	// shot, and does not place another trap. A W8 trap holds its row with the flag already off; a converted slot that
 	// holds a W8 row casts that row's effect the same way.
 	AsTheTraps.Params.bPlacesTrap = false;
+	// AND ITS CIRCLE AS WIDE AS THE WAIT HAS MADE IT, WHEN A ROW SAYS SO (Impaler's skill enchantment, WAR-SPR-H-2,
+	// 2026-12-21): see `TrapBlastGrowsMetresPerSecondStat`. Before the cast, which widens it by area of effect.
+	AsTheTraps.Params.RadiusCm = GrownBlastRadiusCm(AsTheTraps.Params.RadiusCm, Skill.Tags);
 	AActor* const Enemy = IsValid(TriggeringEnemy) ? TriggeringEnemy : nullptr;
 	const FVector Place = Enemy ? Enemy->GetActorLocation() : GetActorLocation();
 	// BY THE SENTENCE OF THE SLOT THE SKILL WAS MADE FOR, NOT THE KEY THE TRAP WAS PLACED FROM: ruled 2026-10-25 (Q-L3b,

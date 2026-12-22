@@ -481,12 +481,13 @@ counted, so one pack wrote the whole run record once for each of its members.
 | The character leaving the level | `UCataclysmSaveWriter::HandOver`, called when the player travels: the capital's Walk, the last floor's stairs, and a death that ended a walk. The character record and the run record, **synchronously**, with no floor held, and then the departing level writes nothing more. The next level loads the character from them. Since 2026-11-17 (#2733 slice 3) |
 | The empire upgrade tree being respecced | `UCataclysmGameInstance::RespecEmpireTree`, after the days the respec cost have passed in the run and after the record that holds the tree is written: so the run record holds those days. The run record only, asynchronously, and **written even when an earlier write in the frame wrote the run record**, because that write gathered the run before the days passed. Since issue #2741 slice 1b |
 | A Solo Self-Found character's own empire points or tree changing | `UCataclysmGameInstance::NoteTheEmpireTreeChanged`, for such a character: a defeated dungeon's award banked (`ACataclysmDungeonGameMode::BankTheDefeatsEmpirePoints`), a point bought, an option chosen, and a respec (which raises the row above after it). The character record, which holds the character's own bank and tree, and the run record, asynchronously. The run record's write obeys the once-a-frame rule; the character record's does not depend on it, since `UCataclysmSaveWriter::NoteTrigger` asks for each record on its own. Since issue #2741 slice 1c |
+| The class passives or the attribute points being respecced for days | `FCataclysmBuildRespec::Respec`, after the days have passed in the run and the points are back. The run record, which holds the days, and then the character record, which holds the points, asynchronously, and **the run record is written even when an earlier write in the frame wrote it**. They are two files: a crash after the first is written and before the second is loses the days and gives no points, and never the reverse. Since 2026-12-21 |
 | The character's passive tree, attribute points or skill choices changing | `ACataclysmPlayerState`, when the player changes the build: `SpendPassivePoint`, `ChoosePassiveOption`, `ResetPassivePoints`, `SpendAttributePoints`, `ResetAttributePoints`, `ChooseSkill` and `ForgetSkillChoice`, which the skill screen and `Cataclysm.AssignSkill` call, and `ChooseBasicAttackWeapon`, which the skill screen's Basic column calls (since 2026-12-03). **Never by a load**: a load puts saved choices back through `AssignSkill` and the `Restore` functions, which raise nothing. The character record, which holds all of it, and the run record, asynchronously, one write for each act; the run record's write obeys the once-a-frame rule. Since issue #2763; until then nothing wrote a point spent until the next item, death or trip, and the project owner lost passive points by stopping Play In Editor in a dungeon on 2026-11-19 |
 
 **The run record is written at most once a frame**, unless it is a death, the
 paying for one, a run won, a character created, the character leaving the level,
-a change of floor, a city upgrade bought or a respec of the empire upgrade tree,
-each of which replaces what an earlier write that frame put on disk. A change of
+a change of floor, a city upgrade bought, a craft at the forge, or a respec of the
+empire upgrade tree, the class passives or the attribute points, each of which replaces what an earlier write that frame put on disk. A change of
 floor joined them on 2026-11-18 (#2733 slice 3), after a walk begun on arrival was
 found skipped behind an earlier write in its frame. A city upgrade bought joined
 them the same day (#2742's second slice): its gold is written apart, with the
@@ -494,7 +495,9 @@ account record, so a skipped run record would keep the gold spent and lose the
 upgrade. A respec of the empire upgrade tree joined them the same day too (#2741
 slice 1b), for the same reason: its points are written apart, and a skipped run
 record would keep the points returned and lose the days the respec cost. This
-sentence left the respec out until slice 1c. **The rule skips the run record's
+sentence left the respec out until slice 1c, and the forge's craft, which joined
+on 2026-11-19, until 2026-12-21, when the character's own two respecs joined: a
+skipped run record would keep their points and lose their days. **The rule skips the run record's
 write and nothing else**: a trigger that also writes the character record or the
 account record writes it whatever the run record's write did.
 Several creatures dying together raise several triggers in one frame, and each

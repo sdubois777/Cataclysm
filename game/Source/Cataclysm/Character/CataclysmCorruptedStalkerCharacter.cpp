@@ -104,9 +104,11 @@ namespace
 	 * `WearTheBuild`'s `SkillsFor` finds the weapon's five rows and the type's Aura.
 	 *
 	 * ON THE SHARED `Default` CLASS LINE AND WITH NO PASSIVES, by the coordinating session's reading of the owner's
-	 * answer of 2026-10-25 ("a class or passives only where designed"): `ClassStats.csv` has lines only for the three
-	 * Demonic classes, and only they have trees, so no class line or node is invented for the six. The class each was
-	 * drafted as (Shadow, Virion, Vampire, Nephilim, Agent of Chaos, Singularity) is in its name's epithet only.
+	 * answer of 2026-10-25 ("a class or passives only where designed"): on 2026-11-17 `ClassStats.csv` had lines only for
+	 * the three Demonic classes, and only they had trees, so no class line or node was invented for the six. The class
+	 * each was drafted as (Shadow, Virion, Vampire, Nephilim, Agent of Chaos, Singularity) is in its name's epithet only.
+	 * TWO OF THOSE CLASSES HAVE LINES SINCE: the Shadow (2026-11-26, with its tree) and the Singularity (2026-12-21,
+	 * without one). Their entries still stand on `Default`, as the decisions entry of 2026-11-17 has them.
 	 *
 	 * KAEDRIC'S EIGHTEEN PIECES, WITH THE ENTRY'S OWN WEAPON, under the owner's delegation of unstated numbers: the same
 	 * armour, rings and jewellery, so every entry is built from one shape of gear and only the weapon differs. Copied
@@ -478,7 +480,8 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 		{
 		case ECataclysmAbilitySlot::Aura:
 			// WHEN ITS AURA FITS, AS THE PLAYER'S DOES, since 2026-11-27: the reserve, after this creature's own rows,
-			// against what its auras leave unreserved. Until then it waited for 30% of its mana, a rule removed with the
+			// against what its auras leave unreserved. A percentage of its own maximum mana since 2026-12-21, as the
+			// player's is (issue #3021). Until 2026-11-27 it waited for 30% of its mana, a rule removed with the
 			// drain ("Its aura reserves like the player's").
 			bMay = bMay && MaxMana > 0.0f
 				&& UnreservedMana() >= UCataclysmCommand::ManaReserveFor(Abilities, Numbers.ManaReserved, Skill->Tags);

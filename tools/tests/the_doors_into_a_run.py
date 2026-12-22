@@ -49,10 +49,11 @@ FACING_CALLS = {
     },
     "BeginACharactersEmpireRunFacing(": {
         "game/Source/Cataclysm/Player/CataclysmGameInstance.h": 1,  # the declaration
-        # the forward, the definition, the run after a win, the run after a loss, and `BeginEmpireRunFacing`, which only
-        # the console line `Cataclysm.OpenDungeon` calls: it does nothing but read the replaced run's escalation and
-        # lethality and pass its list on, so every check on the Facing body covers it.
-        "game/Source/Cataclysm/Player/CataclysmGameInstance.cpp": 5,
+        # the forward, the definition, a practice fight's run (`BeginAPracticeRun`), the run after a win, the run after
+        # a loss, and `BeginEmpireRunFacing`, which only the console line `Cataclysm.OpenDungeon` calls: it does nothing
+        # but read the replaced run's escalation and lethality and pass its list on, so every check on the Facing body
+        # covers it.
+        "game/Source/Cataclysm/Player/CataclysmGameInstance.cpp": 6,
     },
 }
 

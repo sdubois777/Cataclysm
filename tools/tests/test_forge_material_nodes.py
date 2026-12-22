@@ -134,6 +134,12 @@ def test_every_priced_question_names_what_the_tree_will_keep() -> None:
                       "Effect.Materials)")
         elif name == "CleanseQuestion":
             wanted = "UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, {})"
+        elif name == "AffixChangeQuestion":
+            # A HYBRID'S POTENCY CRYSTALS, then the options' materials, as the craft takes them (issue #2915).
+            wanted = "UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, AfterItsOwn)"
+            assert ("TArray<FCataclysmForgeMaterialTake> AfterItsOwn = UCataclysmForge::CrystalsOf(Plan); "
+                    "AfterItsOwn.Append(Effect.Materials);") in flat(widget), (
+                "the affix question's materials are not the plan's crystals and the options' materials")
         else:
             wanted = "UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, Effect.Materials)"
         assert wanted in text, f"{name} does not name what the empire tree will keep of its own materials (N4)"

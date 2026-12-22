@@ -258,7 +258,9 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
     "Deployable": ("Range", "Radius", "Count", "MaxActive", "Duration",
                    "Interval", "Minions", "HealthPercent", "FervourReserve",
                    "TrapFervourReserve", "Taunts", "SiphonsAround"),
-    "Aura": ("Radius", "Duration", "Interval"),
+    # `RearHitsSeconds` joined on 2026-12-21 (issue #2885, Grave Shroud): the
+    # caster's hits count as from behind for that long. No enemy ability uses it.
+    "Aura": ("Radius", "Duration", "Interval", "RearHitsSeconds"),
     # `SpreadWhen` and `SpreadRadius` joined on 2026-09-02 with the
     # Wand's Hex of Cinders. No enemy ability states either yet.
     # `KillFervour` joined on 2026-11-24 with slice DS3 (N6), for the Sword's
@@ -463,6 +465,13 @@ class Ability:
     #: around_in_flight`. Issue #2808.
     quick_cast: bool = False
 
+    #: How long its animation takes, at the speed it was made at, from its first
+    #: frame to the blow or the release, in seconds. The wind-up is never shorter
+    #: than this: see `warning_seconds` and issue #416. Zero where the animation
+    #: fits inside the wind-up its Radius gives, and for the few attacks still
+    #: played faster to fit, which `docs/DECISIONS.md` lists under 2026-12-21.
+    animation_seconds: float = 0.0
+
     #: The first phase this ability is available from. 1 for every ability of
     #: every single-phase enemy, which is six of the seven.
     #:
@@ -583,6 +592,21 @@ def wind_up_seconds(radius: float) -> float:
                MAXIMUM_WIND_UP_SECONDS)
 
 
+def warning_seconds(ability: Ability) -> float:
+    """How long this ability's marker is on the ground before it lands.
+
+    THE LONGER OF THE MARKER'S OWN RULE AND ITS ANIMATION. `wind_up_seconds` is
+    the least time a player needs to walk clear; the animation that shows the
+    attack can need more, and a clip played faster to fit looks hurried. The
+    Brute's rock throw was played at 1.67 times its speed inside one second, and
+    the project owner judged it by playing on 2026-08-09: "his arms do move too
+    fast". Ruled on 2026-12-21, issue #416. The Attack Telegraphs subsection of
+    `docs/Cataclysm_GDD_v2.md` states the rule.
+    """
+    radius = float(ability.params.get("Radius", 0.0))
+    return max(wind_up_seconds(radius), ability.animation_seconds)
+
+
 def quick_cast_dodge_distance(ability: Ability) -> float:
     """How far from its caster a quick cast can still be stepped around, in metres.
 
@@ -690,7 +714,7 @@ def fits_its_cycle(ability: Ability, kind: Archetype | str) -> bool:
     if not is_telegraphed(ability, kind):
         return True
 
-    return (wind_up_seconds(radius)
+    return (warning_seconds(ability)
             <= ability.cycle_seconds(kind) / 2.0)
 
 
@@ -1220,18 +1244,16 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # game/Source/Cataclysm/Character/CataclysmBruteCharacter.h and was
             # set by playing; if it moves, this should move with it.
             #
-            # RADIUS 2.1 IS SET BY THE ANIMATION, which is the only hard
-            # constraint available. A telegraph has to be long enough to play
-            # the attack's wind-up animation, the way the Stomp's 1.4 second
-            # wind-up covers the 0.83 second Ability_GroundSmash_Start.
-            # Ability_RipNToss_Toss is 0.87 seconds, so the wind-up must be at
-            # least that, and 0.4 + Radius / 3.5 >= 0.87 needs a radius of at
-            # least 1.65 m. At 2.1 the wind-up is exactly 1.0 second, clearing
-            # the animation by 0.13 -- a similar margin to the Stomp's.
-            #
-            # It is also well under the Stomp's 3.5 m, so the two markers read
+            # RADIUS 2.1 IS WELL UNDER THE STOMP'S 3.5 m, so the two markers read
             # as different sizes, and well under the 7.35 m its own cooldown
-            # would allow.
+            # would allow. It was chosen so that the wind-up its radius gives,
+            # 1.0 second, covered the 0.87 second toss clip. The rip before the
+            # toss was not counted, so the whole movement was played at 1.67
+            # times its speed until issue #416.
+            #
+            # THE WIND-UP IS THE ANIMATION'S OWN LENGTH SINCE THEN, 1.67 seconds:
+            # `animation_seconds` below, the rip's 1.1333 and the 0.539 into the
+            # toss at which the rock leaves the hand.
             #
             # ARC 0.25, AND NOT A SPEED AT ALL. A lob follows real projectile
             # motion, so it has no one speed to state: it is slowest at the top
@@ -1256,11 +1278,8 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # near-vertical mortar.
             #
             # WHAT WAS GIVEN UP WITH THE FIXED TIME. The player's window to move
-            # is the wind-up plus the flight, and it is no longer constant:
-            # about 1.6 seconds at short range against 2.4 at maximum range. The
-            # marker still promises the place and the wind-up is unchanged, and
-            # at short range the player is inside the Brute's melee reach with
-            # other things to react to.
+            # is the wind-up plus the flight, and it is not constant: about 2.4
+            # seconds at the shortest throw against 3.1 at maximum range.
             #
             # THE FLIGHT TIME IS DERIVED FROM IT. A parabola sags g*t*t/8 below
             # its own chord, so an arc of 0.25 * range is in the air for
@@ -1294,6 +1313,7 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # in what it says the attack covers. Only its shape moved: a circle
             # where it lands rather than a lane along the way.
             params={"Range": 10, "Radius": 2.1, "Pierce": 0, "Arc": 0.25},
+            animation_seconds=1.67,
             # 12 SECONDS, SET BY PLAYING IT on 2026-08-09, up from 5.
             #
             # THE FLOOR IS THE APPROACH TIME, and it is a floor rather than the
@@ -1310,8 +1330,9 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # one that answers the common case comes round more often.
             cooldown=12.0,
             note="It tears a rock out of the ground and lobs it, marked as a "
-                 "circle 2.1 metres in radius where it will land, for 1 second "
-                 "first. At the Special slot's 150% it is worth half a Stomp. "
+                 "circle 2.1 metres in radius where it will land, for 1.67 "
+                 "seconds first, as long as the animation. At the Special "
+                 "slot's 150% it is worth half a Stomp. "
                  "Added 2026-08-07 when the project owner settled the Brute at "
                  "three abilities -- this, the Slam and the Stomp -- on the "
                  "grounds that it is a basic mob and that rarities and "
@@ -2137,7 +2158,7 @@ def _check_every_ability_radius_is_legal() -> None:
                 f"is {telegraph_cap_metres(kind):.2f} m, above which the "
                 "slowest class cannot both react and walk clear, which the "
                 "design document calls a damage event rather than a telegraph. "
-                f"Its wind-up would be {wind_up_seconds(radius):.2f} s, on a "
+                f"Its wind-up would be {warning_seconds(ability):.2f} s, on a "
                 f"{ability.cycle_seconds(kind)} s cycle which allows a wind-up "
                 f"of {ability.cycle_seconds(kind) / 2.0:.2f} s.")
 

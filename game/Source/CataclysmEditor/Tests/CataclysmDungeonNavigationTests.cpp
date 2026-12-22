@@ -31,6 +31,8 @@
 #include "AIController.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "GameFramework/PlayerController.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Navigation/PathFollowingComponent.h"
@@ -427,6 +429,69 @@ bool FCataclysmBossRoomNavigationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**23 m out, inside the wall, is on it on none**"), InTheWallOn, 0);
 	TestEqual(TEXT("**26 m out, beyond the wall, is on it on none**"), BeyondOn, 0);
 	TestEqual(TEXT("**no pillar cell's middle is on it**"), PillarsOn, 0);
+	TestTrue(TEXT("where the player arrives is on it"), OnTheMesh(Setup.Floor->EntranceWorld()));
+
+	TearDown(Setup);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusRoomNavigationTest,
+	"Cataclysm.VoidNexus.ItsRoomGetsANavigationMeshUpToItsWallAndNotBeyond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNexusRoomNavigationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+
+	// THE VOID NEXUS'S ROOM'S NAVIGATION MESH, step 6 of the Void plan, asked as the round boss room's above. On 72
+	// bearings, one every 5 degrees: a point 16 m out, 2 m inside the wall, is on the mesh; one at 19 m, inside the wall
+	// itself, and one at 22.5 m, beyond it, are not. And the five seals leave the floor under them on it, so what walks in
+	// this room can walk over one: each middle, and a point 2.5 m to either side of it.
+	FNavigableFloor Setup = Build(1, ECataclysmFloorLayout::CataclysmNexusRoom);
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady())
+		|| !TestTrue(TEXT("set-up: it is the Nexus room"), Setup.Floor->IsNexusRoom()))
+	{
+		TearDown(Setup);
+		return false;
+	}
+
+	const FVector Tight(60.0, 60.0, 100.0);
+	const FVector Middle = Setup.Floor->GetActorLocation();
+	auto OnTheMesh = [&Setup, &Tight](const FVector& Point)
+	{
+		FNavLocation Landed;
+		return Setup.Navigation->ProjectPointToNavigation(Point, Landed, Tight);
+	};
+	int32 Bearings = 0;
+	int32 InsideOff = 0;
+	int32 InTheWallOn = 0;
+	int32 BeyondOn = 0;
+	for (int32 Bearing = 0; Bearing < 360; Bearing += 5)
+	{
+		const double Angle = FMath::DegreesToRadians(static_cast<double>(Bearing));
+		const FVector Along(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
+		++Bearings;
+		InsideOff += OnTheMesh(Middle + Along * 1600.0) ? 0 : 1;
+		InTheWallOn += OnTheMesh(Middle + Along * 1900.0) ? 1 : 0;
+		BeyondOn += OnTheMesh(Middle + Along * 2250.0) ? 1 : 0;
+	}
+	int32 SealsOff = 0;
+	for (int32 Which = 0; Which < ACataclysmDungeonFloor::NexusSealCount; ++Which)
+	{
+		const FVector Seal = Setup.Floor->NexusSealMiddle(Which);
+		for (const double Aside : {-250.0, 0.0, 250.0})
+		{
+			SealsOff += OnTheMesh(Seal + FVector(0.0, Aside, 0.0)) ? 0 : 1;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("NEXUS ROOM MESH: of %d bearings, 16 m off the mesh on %d, 19 m on it on %d, 22.5 m on it "
+								 "on %d; %d of 15 points on the seals off it"),
+							Bearings, InsideOff, InTheWallOn, BeyondOn, SealsOff));
+	TestEqual(TEXT("set-up: 72 bearings"), Bearings, 72);
+	TestEqual(TEXT("**16 m out, 2 m inside the wall, is on the mesh on every bearing**"), InsideOff, 0);
+	TestEqual(TEXT("**19 m out, inside the wall, is on it on none**"), InTheWallOn, 0);
+	TestEqual(TEXT("**22.5 m out, beyond the wall, is on it on none**"), BeyondOn, 0);
+	TestEqual(TEXT("**the floor under the seals is on it**"), SealsOff, 0);
 	TestTrue(TEXT("where the player arrives is on it"), OnTheMesh(Setup.Floor->EntranceWorld()));
 
 	TearDown(Setup);
@@ -2790,6 +2855,24 @@ namespace CataclysmSteadyWalkTest
 	};
 
 	/**
+	 * Gives the player a controller and a player state. NOTHING CHASES A PLAYER WITHOUT A PLAYER STATE: its ability system
+	 * is the state's, and a creature's search passes over whatever has none (`UCataclysmTargeting::MatchesAttitude`).
+	 * Without this the Brute stood still and no frame was read (2026-12-21).
+	 */
+	bool MakeItAPlayerToChase(UWorld& World, ACataclysmPlayerCharacter& Player)
+	{
+		APlayerController* Controller = World.SpawnActor<APlayerController>();
+		ACataclysmPlayerState* State = World.SpawnActor<ACataclysmPlayerState>();
+		if (!Controller || !State)
+		{
+			return false;
+		}
+		Controller->SetPlayerState(State);
+		Controller->Possess(&Player);
+		return Player.GetAbilitySystemComponent() != nullptr;
+	}
+
+	/**
 	 * Runs the whole world for `Seconds` and reads the walker's speed on each settled frame. `BeforeEachFrame` moves
 	 * whoever is walked to, and answers whether that disturbed the walk, which starts the settling again.
 	 *
@@ -2871,12 +2954,15 @@ bool FCataclysmSteadyWalkBruteTest::RunTest(const FString& Parameters)
 	ACataclysmBruteCharacter* Brute = Setup.World->SpawnActor<ACataclysmBruteCharacter>(
 		ACataclysmBruteCharacter::StaticClass(), Corners[0] + FVector(0.0, 0.0, 120.0), FRotator(0.0, 45.0, 0.0), Params);
 	ACataclysmEnemyController* Brain = Brute ? Cast<ACataclysmEnemyController>(Brute->GetController()) : nullptr;
-	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a Brute with its brain"), Brain))
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a Brute with its brain"), Brain)
+		|| !TestTrue(TEXT("set-up: the player can be chased"), MakeItAPlayerToChase(*Setup.World, *Player)))
 	{
 		return false;
 	}
 	// IT NOTICES THE WHOLE SQUARE: its own ten metres would lose the player each time it is moved.
 	Brute->NoticeRadiusCm = 3000.0f;
+	// AND ITS ROCK HURTS NOBODY, so the player it chases is alive at the end.
+	Brute->SetAttackDamage(0.0f);
 
 	int32 At = 1;
 	const auto KeepAhead = [&](int32)
@@ -2918,9 +3004,10 @@ bool FCataclysmSteadyWalkBruteTest::RunTest(const FString& Parameters)
 				Params);
 			ACataclysmEnemyController* Driver =
 				Walker ? Cast<ACataclysmEnemyController>(Walker->GetController()) : nullptr;
-			if (Goal && Driver)
+			if (Goal && Driver && MakeItAPlayerToChase(*Bare, *Goal))
 			{
 				Walker->NoticeRadiusCm = 3000.0f;
+				Walker->SetAttackDamage(0.0f);
 				int32 GoalAt = 1;
 				NoMesh = RunAndRead(*Bare, *Walker, *Driver, ECataclysmBrainAction::Chasing, 20.0f, [&](int32)
 				{
@@ -2953,11 +3040,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSteadyWalkMinionTest,
 
 /**
  * The other half of issue #3023: "The skelly mages and risen minions appear to do the same". A Skeletal Mage follows its
- * player along a floor's path from the arrival point to the stairs, the player walking at its own speed.
+ * player along a floor's path from the arrival point to the stairs, the player moved at its own walking speed, twice.
  *
- * ITS SPEED IS PRINTED AND NOT ASSERTED, because what it should be is not ruled. A minion walks at 1.25 times its
- * player's speed and stops 3 m from it, so it is expected to catch up, stop, and set off again, over and over. What IS
- * asserted is that it followed: the reading is of a walk. Prints "STEADY WALK, MINION".
+ * CONTROL FIRST: the player's velocity is left at nought, so nothing tells the mage that it is walking. The mage is
+ * faster, stops 3 m from it and sets off again, over and over, as every follower did until 2026-12-21 (this run read
+ * 105 slow frames of 570, in 13 dips, on that day). THEN THE WALK: the same, with the velocity a walk has. Within 3 m of
+ * the player the mage now walks on at the player's own speed, so at most a third of the control's dips and of its slow
+ * frames are left. Prints "STEADY WALK, MINION".
  */
 bool FCataclysmSteadyWalkMinionTest::RunTest(const FString& Parameters)
 {
@@ -2998,38 +3087,77 @@ bool FCataclysmSteadyWalkMinionTest::RunTest(const FString& Parameters)
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	const FVector Up(0.0, 0.0, 100.0);
-	ACataclysmPlayerCharacter* Player = Setup.World->SpawnActor<ACataclysmPlayerCharacter>(
-		ACataclysmPlayerCharacter::StaticClass(), PointAt(500.0) + Up, FRotator::ZeroRotator, Params);
-	ACataclysmMinion* Mage = Player ? ACataclysmMinion::Spawn(Player, PointAt(0.0) + Up, /*Lifetime=*/600.0f,
-															  /*bBurns=*/false, TEXT("SkeletalMage"))
-									: nullptr;
-	ACataclysmEnemyController* Brain = Mage ? Cast<ACataclysmEnemyController>(Mage->GetController()) : nullptr;
-	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: its mage with a brain"), Brain))
+	const double Length = Path.Path->GetLength();
+
+	/** One run down the path: a fresh player and a fresh mage, so nothing of the first run reaches the second. */
+	const auto Follow = [&](const TCHAR* Which, bool bWithTheVelocityOfAWalk, FReading& Reading)
+	{
+		ACataclysmPlayerCharacter* Player = Setup.World->SpawnActor<ACataclysmPlayerCharacter>(
+			ACataclysmPlayerCharacter::StaticClass(), PointAt(500.0) + Up, FRotator::ZeroRotator, Params);
+		ACataclysmMinion* Mage = Player ? ACataclysmMinion::Spawn(Player, PointAt(0.0) + Up, /*Lifetime=*/600.0f,
+																  /*bBurns=*/false, TEXT("SkeletalMage"))
+										: nullptr;
+		ACataclysmEnemyController* Brain = Mage ? Cast<ACataclysmEnemyController>(Mage->GetController()) : nullptr;
+		if (!TestNotNull(FString::Printf(TEXT("set-up, %s: a player"), Which), Player)
+			|| !TestNotNull(FString::Printf(TEXT("set-up, %s: its mage with a brain"), Which), Brain))
+		{
+			return false;
+		}
+		UCharacterMovementComponent* PlayersMovement = Player->GetCharacterMovement();
+		const double PlayerSpeed = PlayersMovement->MaxWalkSpeed;
+		// THE PLAYER IS PUT WHERE IT IS EACH FRAME, so its movement component has nothing to do, and one that ticked would
+		// write over the velocity this gives it.
+		PlayersMovement->SetComponentTickEnabled(!bWithTheVelocityOfAWalk);
+		const float Seconds = static_cast<float>(FMath::Min(20.0, (Length - 500.0) / FMath::Max(PlayerSpeed, 1.0)));
+		const FVector Began = Mage->GetActorLocation();
+		double Along = 500.0;
+		double FurthestApart = 0.0;
+		Reading = RunAndRead(*Setup.World, *Mage, *Brain, ECataclysmBrainAction::Following, Seconds, [&](int32)
+		{
+			const FVector Was = PointAt(Along);
+			Along += PlayerSpeed * StepSeconds;
+			const FVector Is = PointAt(Along);
+			Player->SetActorLocation(Is + Up, false, nullptr, ETeleportType::TeleportPhysics);
+			if (bWithTheVelocityOfAWalk)
+			{
+				PlayersMovement->Velocity = (Is - Was).GetSafeNormal2D() * PlayerSpeed;
+			}
+			FurthestApart =
+				FMath::Max(FurthestApart, FVector::Dist2D(Mage->GetActorLocation(), Player->GetActorLocation()));
+			return false;
+		});
+		const double Walked = FVector::Dist2D(Began, Mage->GetActorLocation());
+
+		AddInfo(FString::Printf(
+			TEXT("STEADY WALK, MINION, %s: a Skeletal Mage following a player at %.0f cm/s for %.1f s, %s; it ended %.0f cm "
+				 "from where it began and was never more than %.0f cm from the player"),
+			Which, PlayerSpeed, Seconds, *Reading.Text(), Walked, FurthestApart));
+		TestTrue(FString::Printf(TEXT("set-up, %s: at least three seconds of settled following were read: %d frames"), Which,
+								 Reading.Frames),
+				 Reading.Frames >= 90);
+		TestTrue(FString::Printf(TEXT("set-up, %s: it walked, five metres at least: %.0f cm"), Which, Walked),
+				 Walked >= 500.0);
+		Mage->Destroy();
+		Player->Destroy();
+		return true;
+	};
+
+	FReading Moved;
+	FReading Walking;
+	if (!Follow(TEXT("CONTROL, the player moved with no velocity"), false, Moved)
+		|| !Follow(TEXT("the player walking"), true, Walking))
 	{
 		return false;
 	}
-
-	const double PlayerSpeed = Player->GetCharacterMovement()->MaxWalkSpeed;
-	const double Length = Path.Path->GetLength();
-	const float Seconds = static_cast<float>(FMath::Min(20.0, (Length - 500.0) / FMath::Max(PlayerSpeed, 1.0)));
-	const FVector Began = Mage->GetActorLocation();
-	double Along = 500.0;
-	double FurthestApart = 0.0;
-	const FReading Following = RunAndRead(*Setup.World, *Mage, *Brain, ECataclysmBrainAction::Following, Seconds, [&](int32)
-	{
-		Along += PlayerSpeed * StepSeconds;
-		Player->SetActorLocation(PointAt(Along) + Up, false, nullptr, ETeleportType::TeleportPhysics);
-		FurthestApart = FMath::Max(FurthestApart, FVector::Dist2D(Mage->GetActorLocation(), Player->GetActorLocation()));
-		return false;
-	});
-	const double Walked = FVector::Dist2D(Began, Mage->GetActorLocation());
-
-	AddInfo(FString::Printf(TEXT("STEADY WALK, MINION: a Skeletal Mage following a player at %.0f cm/s for %.1f s, %s; it "
-								 "ended %.0f cm from where it began and was never more than %.0f cm from the player"),
-							PlayerSpeed, Seconds, *Following.Text(), Walked, FurthestApart));
-	TestTrue(FString::Printf(TEXT("at least three seconds of settled following were read: %d frames"), Following.Frames),
-			 Following.Frames >= 90);
-	TestTrue(FString::Printf(TEXT("and it walked, five metres at least: %.0f cm"), Walked), Walked >= 500.0);
+	TestTrue(FString::Printf(TEXT("CONTROL: a follower that is not told of the walk stops at least three times: %d"),
+							 Moved.Dips),
+			 Moved.Dips >= 3);
+	TestTrue(FString::Printf(TEXT("**beside a walking player it stops at most a third as often: %d against %d**"),
+							 Walking.Dips, Moved.Dips),
+			 3 * Walking.Dips <= Moved.Dips);
+	TestTrue(FString::Printf(TEXT("**and at most a third as many of its frames are slow: %d against %d**"),
+							 Walking.SlowFrames, Moved.SlowFrames),
+			 3 * Walking.SlowFrames <= Moved.SlowFrames);
 	return true;
 }
 

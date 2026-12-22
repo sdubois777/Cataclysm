@@ -424,6 +424,9 @@ class TestOutcome:
     #: silent: `summary` names it.
     counted_from_completed_lines: bool = False
 
+    #: What the editor ended with, when `run_automation_tests` started it. `exit_failure` says when it fails a run.
+    exit_code: int = 0
+
     @property
     def crashed(self) -> bool:
         """The run never reported how many tests it performed.
@@ -1099,6 +1102,17 @@ def test_editor_command(prefix: str, *, before: str = "") -> list[str]:
 test_editor_command.__test__ = False  # type: ignore[attr-defined]
 
 
+def run_editor(command: Sequence[str], timeout: float | None = None) -> int:
+    """Run one editor until it ends, and return the code it ended with. Its output is thrown away: the results are in
+    its log.
+
+    A FUNCTION OF ITS OWN SO THAT NO PYTHON TEST CAN START AN EDITOR: `tools/tests/conftest.py` makes it, and
+    `unreal_parallel.start_editor`, refuse one.
+    """
+    return subprocess.run(command, capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout,
+                          check=False).returncode
+
+
 def run_automation_tests(prefix: str = "Cataclysm",
                          timeout: float | None = None,
                          *,
@@ -1121,15 +1135,14 @@ def run_automation_tests(prefix: str = "Cataclysm",
     TEST_LOG.parent.mkdir(parents=True, exist_ok=True)
     delete_when_released(TEST_LOG, wait=wait)
 
-    subprocess.run(
-        test_editor_command(prefix),
-        capture_output=True, text=True, cwd=GAME_DIR, timeout=timeout, check=False)
+    ended_with = run_editor(test_editor_command(prefix), timeout)
 
     if not TEST_LOG.is_file():
         raise RuntimeError(
             f"{TEST_LOG} was not written. The test run produced no log at all, "
             "which usually means the editor failed to start.")
-    return parse_test_log(TEST_LOG.read_text(encoding="utf-8", errors="replace"))
+    return dataclasses.replace(parse_test_log(TEST_LOG.read_text(encoding="utf-8", errors="replace")),
+                               exit_code=ended_with)
 
 
 def parse_test_log(text: str) -> TestOutcome:
@@ -1177,11 +1190,11 @@ def performed_from_completed_lines(text: str) -> int | None:
 
     THE REQUESTED TESTS ARE THE ENGINE'S OWN LIST FOR THIS RUN: the "Found N automation tests based on '<prefix>'"
     line and the N full test paths printed after it (`TESTS_FOUND`, `FOUND_PATH`). Not the prefix, whose matching is
-    the engine's (case-insensitive, a string and not a group), and not the declared count, which is read from the
-    source and has never been exact. THE LAST SUCH BLOCK, in case a log ever holds more than one; only the "Test
-    Completed" lines after it are counted. Measured on 2026-11-01: window w131's suite log printed "Found 4504", 4504
-    paths, and 4504 "Test Completed" lines; its P3 broken half printed "Found 1", one path and one "Test Completed"
-    line, and stopped there.
+    the engine's (case-insensitive, a string and not a group), and not the declared names, which are read from the
+    source and can miss a test the engine holds: they missed 51 until 2026-12-21. THE LAST SUCH BLOCK, in case a log
+    ever holds more than one; only the "Test Completed" lines after it are counted. Measured on 2026-11-01: window
+    w131's suite log printed "Found 4504", 4504 paths, and 4504 "Test Completed" lines; its P3 broken half printed
+    "Found 1", one path and one "Test Completed" line, and stopped there.
 
     N ONLY WHEN EVERY LISTED TEST HAS A "Test Completed" LINE. A listed test with none -- the log cut off during it,
     or before it started -- leaves the run unfinished, and None keeps it reading as crashed. So does a block whose
@@ -1307,7 +1320,9 @@ def saves_failure(tests: TestOutcome | None, saves_line: str) -> str | None:
     if left == 0:
         return None
     names = parts.group(3) or "(the line names none)"
-    return (f"FAILED: the tests left {left} save slot{'' if left == 1 else 's'} behind in game/Saved/SaveGames: "
+    # A RUN IN SEVERAL EDITORS SAYS IN WHICH EDITOR'S FOLDER EACH SLOT IS (`unreal_parallel.saves_together`).
+    where = "" if "(in game/Saved_Tests" in names else " in game/Saved/SaveGames"
+    return (f"FAILED: the tests left {left} save slot{'' if left == 1 else 's'} behind{where}: "
             f"{names}. A run whose tests leave slots fails, a narrow one included; nothing was deleted. Issue #2673.")
 
 
@@ -1381,6 +1396,10 @@ def keep_the_break_log(testing_from: float, test_prefix: str) -> pathlib.Path | 
 
     A COPY THAT CANNOT BE MADE IS NOT A REASON TO LOSE THE PROOF. It returns
     None, and the summary says no log was kept.
+
+    THE NAME HOLDS AT MOST 100 CHARACTERS OF THE FILTER, because a file name may
+    have 255. Until 2026-12-21 it held all of them, and the log of a proof of ten
+    joined groups could not be kept.
     """
     try:
         if not TEST_LOG.is_file() or TEST_LOG.stat().st_mtime < testing_from - 1.0:
@@ -1388,7 +1407,7 @@ def keep_the_break_log(testing_from: float, test_prefix: str) -> pathlib.Path | 
         folder = break_log_dir()
         folder.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(testing_from))
-        named = re.sub(r"[^A-Za-z0-9_.-]+", "_", test_prefix).strip("._") or "tests"
+        named = re.sub(r"[^A-Za-z0-9_.-]+", "_", test_prefix)[:100].strip("._") or "tests"
         kept = folder / f"{stamp}-{named}-break.log"
         kept.write_bytes(TEST_LOG.read_bytes())
         return kept
@@ -2003,8 +2022,8 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
              "prove_cpp_guard run saved, then you rebuild (issue #1917).")
     parser.add_argument(
         "--prefix", default=WHOLE_SUITE,
-        help="only run tests whose name starts with this (default: Cataclysm). Several groups may be joined "
-             "with '+' in one editor start, each ending in a dot; a 'Group' line then gives each one's count")
+        help="only run tests whose full name holds this text anywhere, whatever the case (default: Cataclysm). Several "
+             "groups may be joined with '+' in one run, each ending in a dot; a 'Group' line then gives each one's count")
     parser.add_argument(
         "--processes", type=int, default=None, metavar="N",
         help="with `tests`, how many editors to run the tests in at once (default: several for the whole suite, one "
@@ -2046,6 +2065,21 @@ def mcp_failure(mcp_line: str) -> str | None:
     return (f"FAILED: the test editor started the engine's MCP server ({mcp_line.removeprefix('MCP server: ')}), so a "
             "Claude session that connected during the run would have failed whichever test was running. The editor "
             f"is started with {MCP_SERVER_OFF} to prevent that. Issue #2745.")
+
+
+def exit_failure(code: int, whose: str) -> str | None:
+    """Why the code an editor ended with fails the `tests` command, or None when it does not.
+
+    AN EDITOR CAN CRASH AFTER ITS LAST TEST, with every result and the total in its log, and then nothing else shows it.
+    An editor that comes to the end of its tests is ended by the engine with 0, also when tests failed. Measured on
+    2026-12-21: one with 12 failed tests of 815 ended with 0, and so did two whose 285 tests all passed.
+
+    THIS READS NOTHING A GUARD PROOF READS, like `saves_failure`: only `main` and `unreal_parallel.run` ask it.
+    """
+    if code == 0:
+        return None
+    return (f"FAILED: {whose} ended with exit code {code if abs(code) < 256 else hex(code)}. An editor that comes to the "
+            "end of its tests ends with 0, whether they passed or not, so this one crashed or was stopped.")
 
 
 def exit_code_for(tests: TestOutcome | None, saves_line: str, mcp_line: str) -> int:
@@ -2197,19 +2231,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     if arguments.command == "build":
         return 0
 
+    # IMPORTED HERE, because `unreal_parallel` imports this module.
+    import unreal_parallel
+
     declared = declared_tests()
     divided = division_for(arguments, declared)
     if len(divided) > 1:
-        # IMPORTED HERE, because `unreal_parallel` imports this module.
-        import unreal_parallel
         together = unreal_parallel.run(arguments.prefix, divided, declared)
         tests, log_text, problems = together.tests, together.text, together.problems
         saves_line, mcp_line = together.saves_line, together.mcp_line
     else:
-        tests, problems = run_automation_tests(arguments.prefix), ()
+        tests = run_automation_tests(arguments.prefix)
         # Read again from the log the run left, as `run_automation_tests` read it.
         log_text = TEST_LOG.read_text(encoding="utf-8", errors="replace") if TEST_LOG.is_file() else ""
         saves_line, mcp_line = test_saves_line(log_text), mcp_server_line(log_text)
+        # NOT OF A CRASHED RUN, which fails for that: every test it did not reach would be named as well.
+        problems = [] if tests.crashed else unreal_parallel.coverage_problems(
+            arguments.prefix, declared, COMPLETED_PATH.findall(log_text))
+        if ended_badly := exit_failure(tests.exit_code, "the editor"):
+            problems.append(ended_badly)
     print(f"Tests: {tests.summary}")
     # AND EACH GROUP'S COUNT WHEN THE PREFIX NAMES SEVERAL, one line each, so one editor start can stand for a window's
     # groups run alone. Issue #2928 slice 6.
@@ -2236,7 +2276,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     # refused. Printing "No test results were read" there would be false, and
     # false in the direction of sending the reader to look for a crashed editor.
     # So this asks the question it means. Issues #436 and #1736.
-    if tests.crashed:
+    #
+    # NOT WHEN ONE OF SEVERAL EDITORS CRASHED: the others' results were read, and `problems` names the one that did.
+    if tests.crashed and len(divided) < 2:
         print(f"No test results were read from {TEST_LOG}. Either the run did "
               f"not happen or its log could not be read. That is reported as a "
               f"failure rather than a pass on purpose; see issue #436.")
@@ -2251,7 +2293,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     started = mcp_failure(mcp_line)
     if started:
         print(started)
-    # WHAT ONLY A RUN IN SEVERAL EDITORS CAN GET WRONG: an editor that crashed, a test in no editor or in two.
+    # A TEST THAT DID NOT RUN, OR RAN TWICE, an editor that ended badly, and what only a run in several can get wrong.
     for problem in problems:
         print(problem)
     return code

@@ -20,6 +20,7 @@ import tempfile
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import apply_aura_percentage_2026_12_21 as aura_percentage  # noqa: E402
 import apply_aura_reservation_2026_11_27 as aura  # noqa: E402
 
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
@@ -37,6 +38,8 @@ def docs() -> pathlib.Path:
     shutil.copyfile(DOCS / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in DOCS.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
+    # THE PERCENTAGE OF 2026-12-21 FIRST: it rewrote cells the reservation wrote, and `take_out` refuses a third value.
+    aura_percentage.take_out(folder / "All_Things_Cataclysm.xlsx")
     aura.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     return folder
 

@@ -193,6 +193,7 @@ namespace
 		{ TEXT("blow_was_critical"),              ECataclysmStatCondition::HitIsCritical },
 		{ TEXT("blow_was_not_critical"),          ECataclysmStatCondition::HitIsNotCritical },
 		{ TEXT("while_crowd_controlled"),       ECataclysmStatCondition::WhileCrowdControlled },
+		{ TEXT("leeching_life"),                ECataclysmStatCondition::LeechingLife },
 		{ TEXT("dual_wielding_outside_frenzy"),                ECataclysmStatCondition::DualWieldingOutsideFrenzy },
 		{ TEXT("hit_taken_was_unblocked"),      ECataclysmStatCondition::HitTakenWasUnblocked },
 		{ TEXT("gadget_reprieved_below_full_health"), ECataclysmStatCondition::GadgetReprievedBelowFullHealth },
@@ -230,9 +231,7 @@ namespace
 		{ TEXT("crippled_enemies_in_reach"), ECataclysmStatScale::PerCrippledEnemyInReach },
 		// THE WAR TREES' SLICE E1 (2026-11-27).
 		{ TEXT("bleeding_enemies_in_reach"), ECataclysmStatScale::PerBleedingEnemyInReach },
-		{ TEXT("class_resource_held_percent"), ECataclysmStatScale::PerPercentOfClassResourceHeld },
 		{ TEXT("target_health_missing"), ECataclysmStatScale::PerPercentOfTargetHealthMissing },
-		{ TEXT("increased_max_health"), ECataclysmStatScale::PerPercentOfIncreasedMaximumHealth },
 		{ TEXT("max_health_from_other_sources"), ECataclysmStatScale::PerPointOfMaximumHealthFromOtherSources },
 		{ TEXT("combat_seconds_held"), ECataclysmStatScale::PerSecondOfCombatHeld },
 		{ TEXT("class_resource_spent_recently"), ECataclysmStatScale::PerPointOfClassResourceSpentRecently },
@@ -346,10 +345,16 @@ namespace
 	 * A READING THAT IS A HAIR UNDER A WHOLE STEP COUNTS AS ON IT. Issue #2905: the readings are worked out in floats, so a
 	 * fifth of a maximum health can read 19.999998%, and steps of 2 then gave 9 and not 10. The hair is a ten-thousandth of
 	 * a step, far more than a float is out by and far less than any player could see.
+	 *
+	 * AND NEVER MORE THAN HALF A UNIT of what is counted: a row that counts kills has steps of 100,000, a ten-thousandth of
+	 * that is 10 kills, and 99,999 kills then paid the step. The division is made in doubles, so that half a unit is not
+	 * lost on a large count.
 	 */
 	float CataclysmWholeSteps(float Reading, float Step)
 	{
-		return FMath::FloorToFloat(Reading / Step + UE_KINDA_SMALL_NUMBER);
+		const double Hair = FMath::Min(0.0001 * static_cast<double>(Step), 0.5);
+		return static_cast<float>(
+			FMath::FloorToDouble((static_cast<double>(Reading) + Hair) / static_cast<double>(Step)));
 	}
 }
 
@@ -502,8 +507,9 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::DualWieldingOutsideFrenzy:
 	case ECataclysmStatCondition::HitTakenWasUnblocked:
 	case ECataclysmStatCondition::GadgetReprievedBelowFullHealth:
+	case ECataclysmStatCondition::LeechingLife:
 		// NAMES A STATE OR A KIND OF BLOW RATHER THAN A THRESHOLD, so there is
-		// nothing for a number to be compared against. Each of the sixty-three says
+		// nothing for a number to be compared against. Each of the sixty-four says
 		// so in its own comment in the header, and
 		// `tools/tests/test_the_condition_count_sentences_agree_with_the_code.py`
 		// holds this count and the header's to the case labels (issue #1640).
@@ -796,6 +802,11 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	// WHETHER THE CHARACTER IS HELD BY CROWD CONTROL, which ends on a timer nothing tells a cached stat about. The War
 	// trees' slice E1 (2026-11-27).
 	case C::WhileCrowdControlled:
+		return EOn::Time;
+
+	// WHETHER THE CHARACTER IS LEECHING LIFE, which ends a second after the last payment with nothing told. The
+	// Berserker tree edit, 2026-12-21.
+	case C::LeechingLife:
 		return EOn::Time;
 
 	// WHETHER THE KILL BEING ACTED ON WAS MADE BY A HIT, the Death trees' slice C4c1 (2026-11-25): a fact of the kill in
@@ -1281,6 +1292,10 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 	case ECataclysmStatCondition::WhileCrowdControlled:
 		// THE READING `CurrentConditions` TOOK. The War trees' slice E1 (2026-11-27).
 		return State.bSelfCrowdControlled;
+
+	case ECataclysmStatCondition::LeechingLife:
+		// THE READING `CurrentConditions` TOOK. The Berserker tree edit, 2026-12-21.
+		return State.bLeechingLife;
 
 	case ECataclysmStatCondition::HitTakenWasUnblocked:
 		// 0 IS A HIT TAKEN IN HAND THAT WAS NOT BLOCKED; -1, NONE, REFUSES. The War trees' engine slice E2.
@@ -2354,8 +2369,11 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		return State.FloorsCleared < 0 ? 0.0f : StackedValue(Modifier, State.FloorsCleared);
 
 	case ECataclysmStatScale::PerPointOfArmor:
-		return State.Armor < 0.0f
-			? 0.0f : StackedValue(Modifier, FMath::FloorToInt32(State.Armor));
+		// THE READING ITSELF, NOT A WHOLE NUMBER OF IT: 200 armour with 5% increased is held as 209.99998, and rounded down
+		// first it lost the step it stands on. Issue #2905.
+		return State.Armor < 0.0f || Modifier.ScaleStep <= 0.0f
+			? 0.0f
+			: Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(State.Armor, Modifier.ScaleStep));
 
 	case ECataclysmStatScale::PerUniqueCataclysmBossDefeated:
 		return State.CataclysmBossesDefeated < 0
@@ -2476,16 +2494,6 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		return Modifier.Value * Steps;
 	}
 
-	// INCREASED MAXIMUM HEALTH IN WHOLE STEPS OF PER CENT, the shape of the movement speed one. The War trees' slice E1.
-	case ECataclysmStatScale::PerPercentOfIncreasedMaximumHealth:
-	{
-		if (State.IncreasedMaximumHealthPercent < 0.0f || Modifier.ScaleStep <= 0.0f)
-		{
-			return 0.0f;
-		}
-		return Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(State.IncreasedMaximumHealthPercent, Modifier.ScaleStep));
-	}
-
 	// SECONDS OF COMBAT HELD IN WHOLE STEPS, the shape of the seconds in combat one. The War trees' slice E3.
 	case ECataclysmStatScale::PerSecondOfCombatHeld:
 	{
@@ -2574,21 +2582,6 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 
 	case ECataclysmStatScale::PerBleedingEnemyInReach:
 		return StackedValue(Modifier, CountWithin(State.BleedingHostileDistancesMetres, Modifier.ReachMetres));
-
-	// THE FERVOUR HELD AS A SHARE OF ITS MAXIMUM, IN WHOLE STEPS OF PER CENT. The War trees' slice E1 (2026-11-27),
-	// Thick Skin's "for every 4% of your maximum Fervour you currently hold". The refusals of the points scale, and a
-	// maximum of nothing. The offset is in per cent and is not counted, as the points scale's is in points.
-	case ECataclysmStatScale::PerPercentOfClassResourceHeld:
-	{
-		if (State.ClassResourceHeld < 0.0f || State.ClassResourceMaximum <= 0.0f || Modifier.ScaleStep <= 0.0f)
-		{
-			return 0.0f;
-		}
-		const float Percent =
-			UCataclysmStatPipeline::FervourHeldCounted(State) * 100.0f / State.ClassResourceMaximum;
-		const float Steps = CataclysmWholeSteps(FMath::Max(0.0f, Percent - FMath::Max(0.0f, Modifier.ScaleOffset)), Modifier.ScaleStep);
-		return Modifier.Value * FMath::Max(0.0f, Steps);
-	}
 
 	// AND PER REMAINS OF THE CHARACTER'S OWN, THE SAME ARITHMETIC ON ITS OWN LIST: Mantle of Bone, the Death finish's
 	// slice D (2026-11-26). `StackedValue` holds the row's "up to 10" through `ScaleMaxSteps`.
@@ -2983,13 +2976,11 @@ FString UCataclysmStatPipeline::ValidateModifier(const FCataclysmStatModifier& M
 	if (Modifier.ScaleOffset > 0.0f
 		&& Modifier.Scale != ECataclysmStatScale::PerClassPointSpent
 		&& Modifier.Scale != ECataclysmStatScale::PerTrapActive
-		&& Modifier.Scale != ECataclysmStatScale::PerPointOfClassResourceHeld
-		// AND THE SHARE OF IT, the War trees' slice E1 (2026-11-27): Steady Power's "above 50% of your maximum".
-		&& Modifier.Scale != ECataclysmStatScale::PerPercentOfClassResourceHeld)
+		&& Modifier.Scale != ECataclysmStatScale::PerPointOfClassResourceHeld)
 	{
 		return FString::Printf(
-			TEXT("an offset of %.1f on a scale that does not read one. Only class_points_spent, traps_active, "
-				 "class_resource_held and class_resource_held_percent count from a threshold."),
+			TEXT("an offset of %.1f on a scale that does not read one. Only class_points_spent, traps_active and "
+				 "class_resource_held count from a threshold."),
 			Modifier.ScaleOffset);
 	}
 

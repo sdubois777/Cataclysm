@@ -177,6 +177,26 @@ def test_the_crater_is_given_a_material_rather_than_wearing_its_own() -> None:
     )
 
 
+def test_the_rock_and_the_hole_wear_a_material_a_packaged_game_can_draw() -> None:
+    """The pack's own rock material does not compile for one. Issue #2975.
+
+    A packaged game drew the rock and the hole in the engine's default material.
+    Both wear the project's own stone now, which is in git and in a folder that
+    is cooked. `Cataclysm.BruteThrow.` holds the game to it; this holds the path
+    to a file that exists, because a mistyped path is a null material and the
+    rock then silently goes back to the pack's.
+    """
+    text = code(BRUTE_CPP)
+    path = re.search(r'RockMaterialPath\s*=\s*TEXT\("/Game/([\w/]+)\.(\w+)"\)', text)
+    assert path, "ACataclysmBruteCharacter no longer names the material the rock is drawn in"
+    asset = REPO_ROOT / "game" / "Content" / f"{path.group(1)}.uasset"
+    assert asset.is_file(), f"the rock is drawn in {asset.relative_to(REPO_ROOT)}, which does not exist"
+    assert path.group(1).rsplit("/", 1)[-1] == path.group(2)
+    assert "RockMesh->GetMaterial" not in text, (
+        "the rock's material is taken off the pack's mesh again, and that one "
+        "does not compile for a packaged game")
+
+
 def test_the_hole_appears_after_the_hands_have_dug_it() -> None:
     """Not at the start of the wind-up, which is the second of #432's decisions.
 
@@ -191,9 +211,9 @@ def test_the_hole_appears_after_the_hands_have_dug_it() -> None:
     assert re.search(r"RipReachesGroundSeconds\s*/\s*FMath::Max\(\s*Rate",
                      text), (
         "the moment the crater appears is no longer divided by the montage's "
-        "play rate. The rock throw is compressed by about 1.67, so waiting out "
-        "the authored 0.2644 s would put the hole in the ground after the "
-        "creature had already lifted the rock out of it."
+        "play rate. A montage longer than its telegraph is played faster, as the "
+        "rock throw's was until issue #416, so waiting out the authored 0.2644 s "
+        "would put the hole in the ground after the rock had left it."
     )
 
     measured = constant("RipReachesGroundSeconds")

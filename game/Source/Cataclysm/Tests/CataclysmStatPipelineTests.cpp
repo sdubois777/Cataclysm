@@ -1104,8 +1104,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPipelineWholeStepTest,
 
 /**
  * Issue #2905. "1% for every 2% of your maximum health you owe" at a fifth owed is 10 steps, and paid 9 when the fifth was
- * worked out as the float just under 20. Each of three readings is given that float: 10 steps. CONTROL: a hundredth of a
- * per cent under is still 9, so the count is rounded down as before.
+ * worked out as the float just under 20. Each of three readings is given that float: 10 steps. AND ARMOUR, which was
+ * rounded down to a whole number before it was counted: 200 with 5% increased is held just under 210, and "1% for every 10"
+ * paid 20 steps and not 21. CONTROLS: a hundredth of a per cent under is still 9, so the count is rounded down as before;
+ * and one short of a step of 100,000 is no step.
  */
 bool FCataclysmPipelineWholeStepTest::RunTest(const FString& Parameters)
 {
@@ -1133,10 +1135,30 @@ bool FCataclysmPipelineWholeStepTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**HEALTH MISSING: TEN STEPS**"),
 		FPipeline::Evaluate(100.0f, Missing, NoTags, HealthLeft).Final, 110.0f, 0.01f);
 
+	TArray<FCataclysmStatModifier> PerTenArmour = {Increased(1.0f)};
+	PerTenArmour[0].Scale = ECataclysmStatScale::PerPointOfArmor;
+	PerTenArmour[0].ScaleStep = 10.0f;
+	FCataclysmStatConditions Armoured;
+	Armoured.Armor = 210.0f - 1.5258789e-5f;
+	if (!TestTrue(TEXT("set-up: the armour is under 210"), Armoured.Armor < 210.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**ARMOUR: TWENTY-ONE STEPS**"),
+		FPipeline::Evaluate(100.0f, PerTenArmour, NoTags, Armoured).Final, 121.0f, 0.01f);
+	Armoured.Armor = 209.9f;
+	TestEqual(TEXT("control: 209.9 armour is twenty"),
+		FPipeline::Evaluate(100.0f, PerTenArmour, NoTags, Armoured).Final, 120.0f, 0.01f);
+
 	TestEqual(TEXT("control: 19.99% owed is nine"),
 		FPipeline::Evaluate(100.0f, Owed, NoTags, Owing(19.99f)).Final, 109.0f, 0.01f);
 	TestEqual(TEXT("control: 19.99 held is nine"),
 		FPipeline::Evaluate(100.0f, Held, NoTags, HoldingResource(19.99f)).Final, 109.0f, 0.01f);
+	const TArray<FCataclysmStatModifier> AHundredThousand = {IncreasedPerResourceHeld(1.0f, 100000.0f)};
+	TestEqual(TEXT("control: 99,999 at a step of 100,000 is none"),
+		FPipeline::Evaluate(100.0f, AHundredThousand, NoTags, HoldingResource(99999.0f)).Final, 100.0f, 0.01f);
+	TestEqual(TEXT("and 100,000 is one"),
+		FPipeline::Evaluate(100.0f, AHundredThousand, NoTags, HoldingResource(100000.0f)).Final, 101.0f, 0.01f);
 	return true;
 }
 

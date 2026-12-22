@@ -147,7 +147,7 @@ def test_the_boss_and_the_centre_stone_are_on_the_centre_cell() -> None:
 def test_the_colosseums_tests_are_registered() -> None:
     for folder, path, name in (
             (TESTS, "CataclysmFloorGeneratorTests.cpp", "Cataclysm.Dungeon.TheColosseumIsAnOvalOf67CellsTheSameOnEverySeed"),
-            (TESTS, "CataclysmFloorGeneratorTests.cpp", "Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheThreeCataclysmRooms"),
+            (TESTS, "CataclysmFloorGeneratorTests.cpp", "Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmRooms"),
             (TESTS, "CataclysmDungeonFloorTests.cpp",
              "Cataclysm.DungeonFloor.AnOvalRingsInnerFaceIsTheEllipseAndEveryOuterPointIsTwoMetresOut"),
             (TESTS, "CataclysmDungeonFloorTests.cpp",
@@ -158,7 +158,7 @@ def test_the_colosseums_tests_are_registered() -> None:
             (EDITOR_TESTS, "CataclysmDungeonNavigationTests.cpp",
              "Cataclysm.DungeonFloor.TheColosseumGetsANavigationMeshUpToItsOvalWallAndNotBeyond"),
             (TESTS, "CataclysmFloorBriefTests.cpp",
-             "Cataclysm.FloorBrief.EachArenaIsItsOwnCataclysmsRoomTheGraveyardTheColosseumOrTheRoundRoom")):
+             "Cataclysm.FloorBrief.EachArenaIsItsOwnCataclysmsRoomOrTheRoundRoomWhereItHasNone")):
         tests = (folder / path).read_text(encoding="utf-8")
         assert re.search(r'IMPLEMENT_SIMPLE_AUTOMATION_TEST\(\w+,\s*"' + re.escape(name) + '"', tests), (
             f"{name} is not registered in {path}")

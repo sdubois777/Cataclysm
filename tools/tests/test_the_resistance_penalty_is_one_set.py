@@ -63,6 +63,18 @@ def read(path: pathlib.Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def penalty_table() -> str:
+    """The rows of the design document's own penalty table, from its heading row to the empty line after it.
+
+    NOT THE WHOLE DOCUMENT: `| 4 | 15 | 85 |` is a row of this table, and `4 | 4 | 5` stands in the middle of a row of
+    another one. Since 2026-12-21 the table of how many auras fit a pool stands further up and holds such cells.
+    """
+    found = re.search(r"^\| Difficulty tier \| Taken off \|[^\n]*\n(?:\|[^\n]*\n)+", read(GDD), re.M)
+    assert found, (f"{GDD.name} no longer has a table headed 'Difficulty tier | Taken off'. The table was reworded or removed; "
+                   "update this file.")
+    return found.group(0)
+
+
 def cpp_constant(name: str) -> float:
     """One `static constexpr` figure out of the damage calculation header."""
     text = read(CPP_HEADER)
@@ -129,8 +141,7 @@ class TestTheDesignDocumentAgrees:
                                                   penalty, needed):
         from cataclysm_sim import damage
 
-        text = read(GDD)
-        found = re.search(pattern, text)
+        found = re.search(pattern, penalty_table())
         assert found, (
             f"{GDD.name} no longer has a difficulty tier penalty row matching "
             f"{pattern!r}. The table was reworded or removed; update this file "

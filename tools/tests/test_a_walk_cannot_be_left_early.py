@@ -22,9 +22,11 @@ WHAT IS CHECKED, by reading the C++ with comments removed:
      under way, before it would enter anything;
   3. `FCataclysmWalkFromTheScreen::RefusalFor` refuses every press mid-walk,
      not only the dungeon being walked;
-  4. every `OpenLevel` in the game's source is one of the four known ones: the
+  4. every `OpenLevel` in the game's source is one of the five known ones: the
      select screen's Continue, the new-character screen's Start, a refused
-     load's way back to the front end, and `ACataclysmGameMode::TravelTo`;
+     load's way back to the front end, `ACataclysmGameMode::TravelTo`, and a kept
+     campaign given back at the end of a practice fight
+     (`UCataclysmKeptCampaign::GiveBack`);
   5. the two ways a walk ends travel back to the capital: the last floor's
      stairs after the clear, and `Revive` after a death that ended a walk, last.
 
@@ -55,6 +57,10 @@ KNOWN_LEVEL_CHANGES = {
     # runs as a level begins, before any walk; and `TravelTo`, the capital's Walk
     # and a walk's end.
     "Cataclysm/Player/CataclysmGameMode.cpp": 2,
+    # The end of a practice fight (`Cataclysm.PracticeBoss`), which loads the character
+    # as it was saved before the fight. The walk it was in goes on from that save, at the
+    # floor it had reached, so no campaign walk is left by it.
+    "Cataclysm/Save/CataclysmKeptCampaign.cpp": 1,
 }
 
 
@@ -159,7 +165,7 @@ def test_every_level_change_is_a_known_one() -> None:
         if count:
             found[path.relative_to(SOURCE).as_posix()] = count
     assert found == KNOWN_LEVEL_CHANGES, (
-        "The game's OpenLevel calls are not the four known ones. A new one may be a way out of a walk, which the "
+        "The game's OpenLevel calls are not the five known ones. A new one may be a way out of a walk, which the "
         f"design forbids. Found {found}; known {KNOWN_LEVEL_CHANGES}. If the new one is not a way out, add it to "
         "KNOWN_LEVEL_CHANGES with the reason.")
 

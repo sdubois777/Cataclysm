@@ -36,7 +36,11 @@ def test_there_are_twenty_rows_on_ten_nodes():
 def test_each_label_is_the_nodes_own_name():
     with open(REPO_ROOT / "game" / "Data" / "PassiveNodes.csv", encoding="utf-8", newline="") as handle:
         names = {row["Name"]: row["NodeName"] for row in csv.DictReader(handle)}
-    assert [(node, label) for node, label, _ in rows.NODES if names.get(node) != label] == []
+    # HAIR-TRIGGER IS QUICKENED EDGE since the owner's Berserker tree edit of 2026-12-21, which renamed it because Hair
+    # Trigger is another node; its id and its rows are this script's still.
+    renamed = {"Berserker_dw_014": ("Hair-Trigger", "Quickened Edge")}
+    assert [(node, label) for node, label, _ in rows.NODES
+            if (label, names.get(node)) != renamed.get(node, (label, label))] == []
 
 
 def test_the_workbook_holds_the_rows_and_both_second_condition_columns():

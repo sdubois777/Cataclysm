@@ -463,6 +463,43 @@ def test_every_path_the_game_loads_by_text_is_cooked():
         f"  {path}  ({', '.join(where)})" for path, where in sorted(uncovered.items()))
 
 
+def test_every_row_of_the_sound_table_is_read():
+    """The cook check reads the C++ table with a pattern, so a row written another way would be missed. Every row
+    opens with a cue name on a line of its own bus, and the count here is of those lines."""
+    text = (GAME_DIR / package_game.SOUND_TABLE).read_text(encoding="utf-8")
+    rows = [line for line in text.splitlines() if line.startswith('\t{TEXT("')]
+    sounds = package_game.sound_files(GAME_DIR)
+    assert len(sounds) == len(rows) > 0
+    assert all(path.startswith("/Game/") for paths in sounds.values() for path in paths)
+
+
+def test_the_sound_tables_files_count_as_cooked_only_while_the_hook_is_there(tmp_path):
+    table = tmp_path / package_game.SOUND_TABLE
+    hook = tmp_path / package_game.SOUND_COOK_HOOK
+    for path in (table, hook):
+        path.parent.mkdir(parents=True)
+    (tmp_path / "Data").mkdir()
+    (tmp_path / "Config").mkdir()
+    table.write_text('\t{TEXT("Combat_Hit"), ECataclysmSoundBus::Combat,\n'
+                     '\t TEXT("/Game/Pack/Hit_"), TEXT("01 02"), 0.5f},\n', encoding="utf-8")
+    hook.write_text((GAME_DIR / package_game.SOUND_COOK_HOOK).read_text(encoding="utf-8"), encoding="utf-8")
+    settings = package_game.PackagingSettings((), ("/Game/Maps/L_Test",))
+    assert package_game.uncovered_paths(tmp_path, settings) == {}
+
+    hook.write_text("IMPLEMENT_MODULE(FDefaultModuleImpl, CataclysmEditor);", encoding="utf-8")
+    assert list(package_game.uncovered_paths(tmp_path, settings)) == ["/Game/Pack/Hit_"]
+
+
+def test_a_sound_file_that_is_not_on_the_disk_is_named(tmp_path):
+    table = tmp_path / package_game.SOUND_TABLE
+    table.parent.mkdir(parents=True)
+    table.write_text('{TEXT("Combat_Hit"), ECataclysmSoundBus::Combat, TEXT("/Game/Pack/Hit_"), TEXT("01 02")',
+                     encoding="utf-8")
+    (tmp_path / "Content" / "Pack").mkdir(parents=True)
+    (tmp_path / "Content" / "Pack" / "Hit_01.uasset").write_bytes(b"x")
+    assert package_game.missing_sounds(tmp_path) == ["/Game/Pack/Hit_02 (Combat_Hit)"]
+
+
 # THE ONE MAP ON DISK DELIBERATELY LEFT OUT OF THE COOK. The project owner, 2026-12-03: the sandbox level can be
 # removed from the packaged game. It stays in the repository because the editor still opens it by hand; nothing a
 # packaged game reaches opens it (character select stopped offering it in #2733 slice 2), and

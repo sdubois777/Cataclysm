@@ -193,6 +193,14 @@ void ACataclysmProjectile::SetBodyMesh(UStaticMesh* Mesh)
 	PlaceholderBody->SetRelativeScale3D(FVector(Scale, Scale, Scale));
 }
 
+void ACataclysmProjectile::SetBodyMaterial(UMaterialInterface* Material)
+{
+	for (int32 Slot = 0; Material && PlaceholderBody && Slot < PlaceholderBody->GetNumMaterials(); ++Slot)
+	{
+		PlaceholderBody->SetMaterial(Slot, Material);
+	}
+}
+
 bool ACataclysmProjectile::bNextShotDrawsNoGlow = false;
 
 ACataclysmProjectile* ACataclysmProjectile::FallOnto(AActor* Source, const FVector& Where, const FVector& FromSide,
@@ -1303,7 +1311,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	// FROM WHERE ITS USE WAS CAST when that was another place than the firer's, ruled 2026-10-14: a gadget's copy.
 	const bool bFromBehind = bStrikesFromAPoint
 		? UCataclysmSkillEffects::IsBehindFrom(StrikesFromPoint, Target)
-			|| UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Firer)
+			|| UCataclysmSkillEffects::CountsEveryHitAsFromBehind(Firer)
 		: UCataclysmSkillEffects::IsBehind(Firer, Target);
 
 	// AND EVERY LANDED CONTACT AFTER THE FIRST KEEPS THE FIRER'S LATER-HIT

@@ -74,6 +74,10 @@ bool UCataclysmSaveTriggers::WritesTheCharacterRecord(ECataclysmSaveTrigger Trig
 		case ECataclysmSaveTrigger::ForgeCrafted: // A trigger's: a craft writes the character record.
 			return true;
 
+		// A RESPEC OF THE BUILD PAID IN DAYS, 2026-12-21: the points it gave back are in this record.
+		case ECataclysmSaveTrigger::BuildRespecced: // A trigger's: a respec writes the character record.
+			return true;
+
 		default:
 			return false;
 	}
@@ -105,12 +109,15 @@ bool UCataclysmSaveTriggers::WritesEvenIfTheRunWasWrittenThisFrame(ECataclysmSav
 	//
 	// AND A CRAFT AT THE FORGE, ruled 2026-11-19, for the respec's reason: an upgrade's days passed after any earlier
 	// write in its frame gathered the run. `UCataclysmForgeCraft` raises it once per craft.
+	//
+	// AND A RESPEC OF THE CHARACTER'S BUILD, 2026-12-21, for the same reason. `FCataclysmBuildRespec` raises it once.
 	return Trigger == ECataclysmSaveTrigger::CharacterDied || Trigger == ECataclysmSaveTrigger::DeathProcessed
 		|| Trigger == ECataclysmSaveTrigger::RunWon || Trigger == ECataclysmSaveTrigger::CharacterCreated
 		|| Trigger == ECataclysmSaveTrigger::LeavingTheLevel || Trigger == ECataclysmSaveTrigger::ChangedFloor
 		|| Trigger == ECataclysmSaveTrigger::EmpireTreeRespecced
 		|| Trigger == ECataclysmSaveTrigger::CityUpgradeBought
-		|| Trigger == ECataclysmSaveTrigger::ForgeCrafted;
+		|| Trigger == ECataclysmSaveTrigger::ForgeCrafted
+		|| Trigger == ECataclysmSaveTrigger::BuildRespecced;
 }
 
 bool UCataclysmSaveTriggers::ClockHasElapsed(float SecondsSinceLastWrite,
@@ -183,6 +190,8 @@ const TCHAR* UCataclysmSaveTriggers::NameOf(ECataclysmSaveTrigger Trigger)
 		case ECataclysmSaveTrigger::CharacterBuildChanged:
 			return TEXT("the character's passive tree, attribute points or skill choices changing");
 		case ECataclysmSaveTrigger::ForgeCrafted:           return TEXT("a craft at the forge");
+		case ECataclysmSaveTrigger::BuildRespecced:
+			return TEXT("the class passives or attribute points being respecced for days");
 	}
 
 	// A TRIGGER ADDED WITHOUT A WORDING. Named rather than fallen through to one
@@ -217,5 +226,6 @@ TArray<ECataclysmSaveTrigger> UCataclysmSaveTriggers::Every()
 		ECataclysmSaveTrigger::OwnEmpireTreeChanged,
 		ECataclysmSaveTrigger::CharacterBuildChanged,
 		ECataclysmSaveTrigger::ForgeCrafted,
+		ECataclysmSaveTrigger::BuildRespecced,
 	};
 }

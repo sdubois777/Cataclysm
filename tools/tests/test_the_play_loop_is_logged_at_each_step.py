@@ -13,11 +13,12 @@ twenty-third and twenty-fourth, a piece of gear picked up and one worn, are the 
 2026-11-19; the twenty-fifth, a skill level gained, is issue #2764's. The thirty-fourth and thirty-fifth, what days spent
 at the forge and on a respec did, are issue #2857's. The fortieth, what the empire tree's material nodes kept at the
 forge, is #47 slice F6b's; the forty-first, what its affix nodes did to a forge craft's item, #2741's crafting slices C3
-and C4's.
+and C4's. The forty-second and forty-third, a respec of the class passives or the attribute points for days of the run
+and what those days did, are from 2026-12-21.
 
 WHAT IS CHECKED, by reading the C++ with comments removed:
 
-  1. each of the forty-one places says its builder's line;
+  1. each of the forty-three places says its builder's line;
   2. each says it after the step it reports -- the floor's line after the floor's day is spent, the clear's account
      after the walk's days have run, the death's after the death's own days;
   3. the dungeons are named before the days run, because a dungeon those days resolve is gone from the run after;
@@ -41,7 +42,7 @@ LOG_CPP = SOURCE / "Player" / "CataclysmPlayLoopLog.cpp"
 CHECKLIST = REPO_ROOT / "docs" / "Play_Loop_Checklist.md"
 GAME_README = REPO_ROOT / "game" / "README.md"
 
-#: The forty-one places, by file and signature, and the builder each one says.
+#: The forty-three places, by file and signature, and the builder each one says.
 STEPS = [
     ("Player/CataclysmFrontEndGameMode.cpp", "void ACataclysmFrontEndPlayerController::BeginPlay()", "FrontEndLine"),
     ("Interface/CataclysmNewCharacterWidget.cpp", "bool UCataclysmNewCharacterWidget::ConfirmInto(", "NewCharacterLine"),
@@ -63,7 +64,7 @@ STEPS = [
     # `ForgetSkillChoice`, the player's acts, and never by `AssignSkill`, which a load calls.
     ("Player/CataclysmPlayerState.cpp", "bool ACataclysmPlayerState::SpendPassivePoint(", "PassivePointLine"),
     ("Player/CataclysmPlayerState.cpp", "bool ACataclysmPlayerState::ChoosePassiveOption(", "PassiveOptionLine"),
-    ("Player/CataclysmPlayerState.cpp", "void ACataclysmPlayerState::ResetPassivePoints()", "PassiveResetLine"),
+    ("Player/CataclysmPlayerState.cpp", "bool ACataclysmPlayerState::ResetPassivePoints(", "PassiveResetLine"),
     ("Player/CataclysmPlayerState.cpp", "bool ACataclysmPlayerState::SpendAttributePoints(", "AttributePointLine"),
     ("Player/CataclysmPlayerState.cpp", "void ACataclysmPlayerState::ResetAttributePoints()", "AttributeResetLine"),
     ("Player/CataclysmPlayerState.cpp", "bool ACataclysmPlayerState::ChooseSkill(", "SkillChosenLine"),
@@ -119,6 +120,9 @@ STEPS = [
     # its days' reports away, and the owner saw dungeons gone with nothing saying why.
     ("Player/CataclysmForgeCraft.cpp", "ECataclysmForgeResult UCataclysmForgeCraft::DoItemCraft(", "AwayAccount"),
     ("Player/CataclysmGameInstance.cpp", "bool UCataclysmGameInstance::RespecEmpireTree(", "AwayAccount"),
+    # A RESPEC OF THE CLASS PASSIVES OR THE ATTRIBUTE POINTS FOR DAYS, 2026-12-21, and what its days did.
+    ("Player/CataclysmBuildRespec.cpp", "bool FCataclysmBuildRespec::Respec(", "BuildRespecLine"),
+    ("Player/CataclysmBuildRespec.cpp", "bool FCataclysmBuildRespec::Respec(", "AwayAccount"),
 ]
 
 #: What must come before each place's line, whitespace aside: the step it reports.
@@ -134,9 +138,10 @@ AFTER = {
     "RespecEmpireTree": "Run->AdvanceDays(Days)",
     "SpendPassivePoint": "UCataclysmPassiveTree::Spend(",
     "ChoosePassiveOption": "PassiveAllocation = Attempt;",
-    "ResetPassivePoints": "PassiveAllocation.Clear();",
+    "ResetPassivePoints": "GiveBackPassivePoints();",
     "SpendAttributePoints": "SpentAttributePoints = Wanted;",
-    "ResetAttributePoints": "SpentAttributePoints = FCataclysmAttributePoints();",
+    "ResetAttributePoints": "GiveBackAttributePoints();",
+    "Respec": "State->GiveBackPassivePoints() : State->GiveBackAttributePoints()",
     "ChooseSkill": "AssignSkill(Slot, SkillRow, OutReason)",
     "ForgetSkillChoice": "ClearSkillChoice(Slot)",
     # ISSUE #47 SLICE F5: AN ITEM CRAFT'S LINE IS SAID BY THE LAMBDA IT HANDS `DoItemCraft`, which passes the days before

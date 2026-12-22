@@ -106,7 +106,7 @@ bool FCataclysmSkillSlotNumbersTest::RunTest(const FString& Parameters)
 		else if (Slot == ECataclysmAbilitySlot::Aura)
 		{
 			TestEqual(TEXT("switching the Aura on costs no mana"), Numbers.ManaCostAtLevel100, 0.0f);
-			TestEqual(TEXT("and while on it reserves 50 maximum mana"), Numbers.ManaReserved, 50.0f);
+			TestEqual(TEXT("and while on it reserves 25 percent of maximum mana"), Numbers.ManaReserved, 25.0f);
 			TestEqual(TEXT("and it does not restore mana; only the automatic slot does"),
 				Numbers.ManaOnHitAtLevel100, 0.0f);
 		}
@@ -273,7 +273,8 @@ bool FCataclysmManaCostScalingTest::RunTest(const FString& Parameters)
 }
 
 /**
- * The primary damage button is affordable from regeneration alone.
+ * The primary damage button is affordable from regeneration alone at skill level 1. A skill's level raises its mana cost
+ * (issue #3021), so from skill level 4 a level 100 character that never stops using it spends more than it regenerates.
  *
  * THE RULE THAT KEEPS MANA ON HIT FROM BECOMING A GENERATOR. What players object
  * to in that pattern is casting a weak skill about five times to afford one real

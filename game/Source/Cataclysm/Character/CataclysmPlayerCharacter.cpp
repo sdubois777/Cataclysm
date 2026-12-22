@@ -63,6 +63,7 @@
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerClassStats.h"
 #include "Character/CataclysmExperience.h"
+#include "Dungeon/CataclysmDoubleWarning.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmCombatSummary.h"
 #include "Empire/CataclysmEmpireRun.h"
@@ -105,6 +106,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "TimerManager.h"
 #include "UObject/SoftObjectPath.h"
+#include "Save/CataclysmKeptCampaign.h"
 #include "Save/CataclysmSaveWriter.h"
 // For Reaper's Embrace's ten-piece: a minion's own blow does not cull, and a kill spawns a minion. Ruled 2026-10-19.
 #include "AbilitySystem/CataclysmMinion.h"
@@ -2376,6 +2378,20 @@ void ACataclysmPlayerCharacter::HealthChanged()
 
 void ACataclysmPlayerCharacter::HandleDeath()
 {
+	// WHETHER THE PLAYER'S CORRUPTED DOUBLE KILLED THEM, SAID BEFORE THE WRITE BELOW, which keeps it with the walk: a death
+	// by the double loses the run, and the run is lost when the character stands back up, `RespawnDelaySeconds` later. A
+	// player who quits inside those seconds loads this record, and it is the only thing that says who killed them. Issue
+	// #2693. Not for a character already dead, whose cause is settled.
+	if (const UCataclysmAbilitySystemComponent* Dying =
+			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
+		Dying && !UCataclysmSkillEffects::IsDead(this) && FCataclysmDoublesDamage::IsKilling(*Dying))
+	{
+		if (ACataclysmDungeonGameMode* DyingIn = ACataclysmDungeonGameMode::InWorld(GetWorld()))
+		{
+			DyingIn->NoteThePlayerKilledByTheDouble();
+		}
+	}
+
 	// THE SAVE IS WRITTEN FIRST, SYNCHRONOUSLY, AND BEFORE THE CHARACTER IS
 	// EVEN MARKED DEAD. `docs/Save_System_Design.md` section 6 names this as
 	// the one rule that cannot be relaxed: for a Hardcore character, death is
@@ -2819,8 +2835,9 @@ void ACataclysmPlayerCharacter::Revive()
 	// everything above, so the hand-over holds the character standing, whole and paid for. The notice above goes with
 	// this level; the empire map in the capital shows the same words. Issue #2733 slice 3, ruled 2026-11-17. A death
 	// that ended no walk -- with no dungeon bound, or under the playtest switch -- stands the player back up here, as
-	// before. A death in an arena of the Cataclysm's own dungeon ends the walk and loses the run since issue #3034, so
-	// it comes here too, and the capital is the next run's, begun at the same tier.
+	// before. A death in an arena of the Cataclysm's own dungeon ends the walk and loses the run since issue #3034, and
+	// so does a death by the player's corrupted double in any dungeon of the empire since issue #2693, so both come here
+	// too, and the capital is the next run's, begun at the same tier.
 	if (WalkEndedIn != nullptr)
 	{
 		WalkEndedIn->ReturnToTheCapital();
@@ -2924,6 +2941,28 @@ void ACataclysmPlayerCharacter::NoteSkillsAddedToThePool(const TArray<FCataclysm
 	SkillPoolNotice = SkillPoolNoticeFor(Weapon, Built, NotBuilt);
 	SkillPoolNoticePostedAt = GetWorld() ? static_cast<float>(GetWorld()->GetTimeSeconds()) : 0.0f;
 	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::SkillsAddedLine(Weapon, Built, NotBuilt));
+}
+
+void ACataclysmPlayerCharacter::PostDoubleWarning(const FString& Words)
+{
+	DoubleWarning = Words;
+	DoubleWarningPostedAt = GetWorld() ? static_cast<float>(GetWorld()->GetTimeSeconds()) : 0.0f;
+}
+
+bool ACataclysmPlayerCharacter::DoubleWarningIsUpAt(float WorldSeconds) const
+{
+	// UP FROM THE MOMENT IT WAS POSTED UNTIL ITS SECONDS AFTER IT, both ends included, as the two notices beside it.
+	if (DoubleWarningPostedAt < 0.0f || DoubleWarning.IsEmpty())
+	{
+		return false;
+	}
+	const float Since = WorldSeconds - DoubleWarningPostedAt;
+	return Since >= 0.0f && Since <= FCataclysmDoubleWarning::Seconds;
+}
+
+FString ACataclysmPlayerCharacter::DoubleWarningAt(float WorldSeconds) const
+{
+	return DoubleWarningIsUpAt(WorldSeconds) ? DoubleWarning : FString();
 }
 
 bool ACataclysmPlayerCharacter::DeathCostNoticeIsUpAt(float WorldSeconds) const
@@ -4391,25 +4430,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmSpendAttributeP
 				return;
 			}
 
-			// THE STAT LINE IS REBUILT, NOT NUDGED. An attribute scales sixteen
-			// stats through game/Data/Attributes.csv and several of those have
-			// gear increases of their own, so the only correct answer is to run
-			// the whole pipeline again.
-			using namespace CataclysmEquipConsole;
-			if (ACataclysmPlayerCharacter* Character = Player(World, Ar))
-			{
-				if (Character->GetEquipment())
-				{
-					// RefreshAttributes AND NOT OnEquipmentChanged, although the
-					// latter would work. Nothing about what is worn changed, and
-					// a call named for equipment would say it did. It also
-					// leaves the pools where they are, so spending a point into
-					// Vitality raises maximum health without healing anybody.
-					Character->GetEquipment()->RefreshAttributes(
-						Character->GetAbilitySystemComponent());
-				}
-			}
-
+			// THE STAT LINE IS WORKED OUT AGAIN BY THE SPEND ITSELF, since 2026-12-21. This command did it here until
+			// then, and the character sheet, which spends through the same function, did not.
 			Ar.Logf(TEXT("Spent %d into %s. %d of %d points now unspent."),
 					Count, *Args[0], PlayerState->AttributePointsUnspent(),
 					PlayerState->AttributePointsAvailable());
@@ -4417,7 +4439,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmSpendAttributeP
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetAttributePoints(
 	TEXT("Cataclysm.ResetAttributePoints"),
-	TEXT("Take back every spent attribute point."),
+	TEXT("Take back every spent attribute point, for nothing. The character sheet's "
+		 "Respec button does it for days of the run."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
@@ -4430,21 +4453,6 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetAttributeP
 			}
 
 			PlayerState->ResetAttributePoints();
-
-			using namespace CataclysmEquipConsole;
-			if (ACataclysmPlayerCharacter* Character = Player(World, Ar))
-			{
-				if (Character->GetEquipment())
-				{
-					// RefreshAttributes AND NOT OnEquipmentChanged, although the
-					// latter would work. Nothing about what is worn changed, and
-					// a call named for equipment would say it did. It also
-					// leaves the pools where they are, so spending a point into
-					// Vitality raises maximum health without healing anybody.
-					Character->GetEquipment()->RefreshAttributes(
-						Character->GetAbilitySystemComponent());
-				}
-			}
 
 			Ar.Logf(TEXT("Returned every point. %d unspent."),
 					PlayerState->AttributePointsUnspent());
@@ -5379,8 +5387,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmChoosePassiveOp
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetPassivePoints(
 	TEXT("Cataclysm.ResetPassivePoints"),
-	TEXT("Return every passive point, and every capstone choice with them. "
-		 "What the Trainer sells, at a cost in days nothing charges yet."),
+	TEXT("Return every passive point, and every capstone choice with them, for "
+		 "nothing. The passive tree's Respec button does it for days of the run."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
@@ -5393,7 +5401,12 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetPassivePoi
 			}
 
 			const int32 Returned = PlayerState->GetPassiveAllocation().Total();
-			PlayerState->ResetPassivePoints();
+			FString Reason;
+			if (!PlayerState->ResetPassivePoints(Reason))
+			{
+				Ar.Logf(TEXT("Refused: %s"), *Reason);
+				return;
+			}
 			Ar.Logf(TEXT("%d passive point%s returned. %d to spend."), Returned,
 					Returned == 1 ? TEXT("") : TEXT("s"),
 					PlayerState->PassivePointsUnspent());
@@ -6092,6 +6105,72 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmLeaveDungeon(
 			// sentence as a Walk press mid-walk, and no override. Until then this left the walk, its days run and the
 			// dungeon still standing.
 			Ar.Log(FCataclysmWalkFromTheScreen::NoLeavingEarlyText(Mode->EmpireDungeonId));
+		}));
+
+static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmPracticeBoss(
+	TEXT("Cataclysm.PracticeBoss"),
+	TEXT("Fight one Cataclysm's boss in its own arena: Cataclysm.PracticeBoss <Cataclysm> <difficulty tier 1-8>, for "
+		 "example Cataclysm.PracticeBoss Void 1. The character and its run are saved first and loaded again when the fight "
+		 "ends, won or lost, and nothing of the fight is saved. Cataclysm.PracticeBoss end stops it."),
+	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
+		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
+		{
+			ACataclysmGameMode* Mode = World ? World->GetAuthGameMode<ACataclysmGameMode>() : nullptr;
+			if (!Mode)
+			{
+				Ar.Log(TEXT("Nobody is playing in this level. Continue a character first."));
+				return;
+			}
+
+			if (Args.Num() == 1 && Args[0].Equals(TEXT("end"), ESearchCase::IgnoreCase))
+			{
+				UCataclysmKeptCampaign* Campaign = UCataclysmKeptCampaign::In(World);
+				Ar.Log(Campaign && Campaign->GiveBack()
+						   ? TEXT("The practice fight is over. The character is loaded again as it was before it.")
+						   : TEXT("No practice fight is under way."));
+				return;
+			}
+
+			ECataclysmType Cataclysm = ECataclysmType::None;
+			TArray<FString> Names;
+			for (const ECataclysmType Each : UCataclysmRoster::All())
+			{
+				Names.Add(UCataclysmRoster::NameFor(Each).ToString());
+				if (Args.Num() == 2 && Names.Last().Equals(Args[0], ESearchCase::IgnoreCase))
+				{
+					Cataclysm = Each;
+				}
+			}
+			const int32 Tier = Args.Num() == 2 ? FCString::Atoi(*Args[1]) : 0;
+			if (Cataclysm == ECataclysmType::None || Tier < ACataclysmGameMode::LowestDifficultyTier
+				|| Tier > ACataclysmGameMode::HighestDifficultyTier)
+			{
+				Ar.Logf(TEXT("Name a Cataclysm and a difficulty tier from %d to %d, for example Cataclysm.PracticeBoss Void 1. "
+							 "The Cataclysms are %s."),
+						ACataclysmGameMode::LowestDifficultyTier, ACataclysmGameMode::HighestDifficultyTier,
+						*FString::Join(Names, TEXT(", ")));
+				return;
+			}
+
+			// THE DEVELOPER'S VARIABLE WINS OVER ANY RUN'S TIER (`ACataclysmGameMode::DifficultyTierFor`), so while it is
+			// set the fight would not be at the tier asked for.
+			const IConsoleVariable* Override = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.DifficultyTier"));
+			if (Override && Override->GetInt() > 0 && Override->GetInt() != Tier)
+			{
+				Ar.Logf(TEXT("Cataclysm.DifficultyTier is set to %d, which would decide the fight's tier. Set it to 0 first."),
+						Override->GetInt());
+				return;
+			}
+
+			const FString Refusal = Mode->BeginPracticeFight(Cataclysm, Tier);
+			if (!Refusal.IsEmpty())
+			{
+				Ar.Log(Refusal);
+				return;
+			}
+			Ar.Logf(TEXT("The %s Cataclysm's boss at tier %d. Nothing of this fight is saved. Cataclysm.PracticeBoss end stops "
+						 "it."),
+					*UCataclysmRoster::NameFor(Cataclysm).ToString(), Tier);
 		}));
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowResistances(

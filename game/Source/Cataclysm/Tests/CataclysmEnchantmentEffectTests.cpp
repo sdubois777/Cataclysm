@@ -56,6 +56,7 @@
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWarFervour.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmImpCharacter.h"
@@ -4666,9 +4667,8 @@ bool FCataclysmAuraRowTest::RunTest(const FString&)
 		ASC->StatAppliedTo(Taken, FGameplayTagContainer(), 100.0f), 100.0f, 0.01f);
 
 	// A REAL AURA, GRANTED AND SWITCHED ON, and free so the wearer's mana is not
-	// what this test measures. AND ROOM FOR ITS RESERVATION, since auras began to
-	// reserve 50 maximum mana on 2026-11-27: this wearer's pool is the vital set's
-	// default 50, exactly the reservation, so a pool of 1,000 is written first.
+	// what this test measures. A pool of 1,000 is written first; the aura reserves
+	// a quarter of it, so there is room.
 	const FGameplayAbilitySpecHandle Handle = ASC->GiveAbilityInSlot(
 		UCataclysmAuraSkill::StaticClass(), ECataclysmAbilitySlot::Aura,
 		/*Level=*/100, Wearer.Actor);
@@ -7396,6 +7396,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourDecayRowTest,
  * second, and a bare wearer has none, so the row is applied to a figure of 5,
  * which is the node's flat. `UCataclysmFervour` asks the stat with a fallback of
  * nought, so a character with no decay keeps none: twice nothing.
+ *
+ * AND THE OTHER TWO KINDS OF DECAY SINCE 2026-12-21, the Bulwark's and the
+ * Berserker's out of combat and the Soul Collector's and the Shadow's after a
+ * kill. Until then the enchantment had a row for the Ravager's alone, and cost
+ * the other four classes nothing.
  */
 bool FCataclysmFervourDecayRowTest::RunTest(const FString&)
 {
@@ -7405,11 +7410,57 @@ bool FCataclysmFervourDecayRowTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const FName Decay(UCataclysmFervour::DecayPerSecondStat);
-	TestEqual(TEXT("a node's 5 a second decays at 10"),
-		Worn.ASC()->StatAppliedTo(Decay, FGameplayTagContainer(), 5.0f), 10.0f, 0.0001f);
-	TestEqual(TEXT("and no decay stays none"),
-		Worn.ASC()->StatForSkill(Decay, FGameplayTagContainer(), 0.0f), 0.0f, 0.0001f);
+	for (const TCHAR* Stat : {UCataclysmFervour::DecayPerSecondStat,
+							  FCataclysmWarFervour::OutOfCombatDecayPerSecondStat,
+							  UCataclysmFervour::KillDecayPerSecondStat})
+	{
+		const FName Decay(Stat);
+		TestEqual(*FString::Printf(TEXT("%s: a node's 5 a second decays at 10"), Stat),
+			Worn.ASC()->StatAppliedTo(Decay, FGameplayTagContainer(), 5.0f), 10.0f, 0.0001f);
+		TestEqual(*FString::Printf(TEXT("%s: and no decay stays none"), Stat),
+			Worn.ASC()->StatForSkill(Decay, FGameplayTagContainer(), 0.0f), 0.0f, 0.0001f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoFervourDecayRowsTest,
+	"Cataclysm.Enchantments.TheNoFervourDecayRowsRemoveEveryDecayOutOfCombatAndNoneInAFight",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Fervour does not decay out of combat", 2026-12-21: a row for each of the
+ * three kinds of decay. Until then it had the Ravager's alone, with no
+ * condition, so that class's Fervour did not decay in a fight either.
+ *
+ * THE DECAY OUT OF COMBAT IS READ OUT OF COMBAT ALONE, so its row has no
+ * condition and is not read in the fight here. Each row is applied to a figure
+ * of 5, as the doubling above is.
+ */
+bool FCataclysmNoFervourDecayRowsTest::RunTest(const FString&)
+{
+	using CataclysmRowsOnlyTest::FWorn;
+	FWorn Worn(TEXT("Positive_Your_Fervour_does_not_decay_out_of_combat"), true);
+	if (!TestNotNull(TEXT("a wearer in a world"), Worn.ASC()))
+	{
+		return false;
+	}
+	const auto OfFiveASecond = [&Worn](const TCHAR* Stat)
+	{
+		return Worn.ASC()->StatAppliedTo(FName(Stat), FGameplayTagContainer(), 5.0f);
+	};
+	Worn.BeginFight();
+	TestEqual(TEXT("in a fight the Ravager's decay stays 5"), OfFiveASecond(UCataclysmFervour::DecayPerSecondStat),
+		5.0f, 0.0001f);
+	TestEqual(TEXT("and so does the decay after a kill"), OfFiveASecond(UCataclysmFervour::KillDecayPerSecondStat),
+		5.0f, 0.0001f);
+
+	Worn.World->TimeSeconds += UCataclysmAbilitySystemComponent::CombatLapseSeconds + 1.0f;
+	TestEqual(TEXT("out of combat the Ravager's decay is gone"), OfFiveASecond(UCataclysmFervour::DecayPerSecondStat),
+		0.0f, 0.0001f);
+	TestEqual(TEXT("the decay after a kill is gone"), OfFiveASecond(UCataclysmFervour::KillDecayPerSecondStat), 0.0f,
+		0.0001f);
+	TestEqual(TEXT("and so is the Bulwark's and the Berserker's"),
+		OfFiveASecond(FCataclysmWarFervour::OutOfCombatDecayPerSecondStat), 0.0f, 0.0001f);
 	return true;
 }
 

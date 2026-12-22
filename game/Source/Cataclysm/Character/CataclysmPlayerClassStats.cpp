@@ -481,10 +481,6 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Set Stance's "cannot be knocked back", above zero meaning held, read
 		// by UCataclysmSkillEffects::ApplyKnockback. Issue #1755.
 		TEXT("knockback_suppressed"),
-		// Unstoppable's "cannot be rooted", a pin counted as the root, above zero
-		// meaning held, read by UCataclysmSkillEffects::ApplyPin. The War vow
-		// options' second slice, 2026-11-25.
-		TEXT("pin_suppressed"),
 		// The block's two figures, read in UCataclysmDamageCalculation::Resolve
 		// at the block step: the share a block removes, on a base of 50 that
 		// `EngineSuppliedBases` states, and the chance it removes all of the hit.
@@ -902,7 +898,7 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// until the owner's Bulwark tree edit of 2026-12-21 removed it.)
 		TEXT("blocked_damage_added_to_next_retaliation"),
 		// Absorb and Return's share for a big hit, read by UCataclysmRetaliation::AmountFor while a big hit is paid
-		// for; and Eternal Hunger's cap and decay, read by UCataclysmAbilitySystemComponent::NoteLeechHealed and
+		// for; and Open Wounds' cap and decay, read by UCataclysmAbilitySystemComponent::NoteLeechHealed and
 		// DecayLeechAbsorb. The War vow options' third slice, V3a, 2026-11-25. No gameplay attribute and no base.
 		TEXT("retaliation_for_big_hits"),
 		TEXT("leech_overheal_absorb_percent_of_maximum_health"),
@@ -917,6 +913,13 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("lethal_hit_paid_from_fervour"),
 		// And Last Resort's cap, read by UCataclysmAbilitySystemComponent::ApplyPoolAction. The same edit.
 		TEXT("fervour_spent_heal_cap_percent"),
+		// Three of the owner's Berserker tree edit, 2026-12-21, none with a gameplay attribute or a base: Unstoppable's
+		// count, read by UCataclysmAbilitySystemComponent::GrantAttacksCountedAtFullFervour when an attack begins at a
+		// full pool; Vital Strikes' flag, read by UCataclysmVitalAttributeSet where a blow takes its critical strike
+		// chance; and Iron Will's share of the damage past an enemy's life, read by UCataclysmLeech::NoteHit.
+		TEXT("attacks_counted_at_full_fervour"),
+		TEXT("every_blow_is_critical"),
+		TEXT("overkill_leeched_as_life_percent"),
 		TEXT("max_health_increases_count_twice"),
 		// Magnum Opus's flag, read by ACataclysmMinion::EldestGadgetCastsEverySkillFor at each skill use. V4b,
 		// 2026-11-25. No gameplay attribute.
@@ -1202,7 +1205,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// How far a landed leap may leap on to the next enemy, in metres, and how many more times, read by
 		// UCataclysmMovementSkill::LeapChainReachCm and LeapChainLeaps through WornRowStat with the skill's tags after
 		// the landing: "After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more
-		// times, each slam dealing 30% less damage" (WAR-GAX-M-1, accepted 2026-12-19). No gameplay attribute and no base.
+		// times, each slam dealing 30% less damage" (WAR-GAX-M-1, accepted 2026-12-19). And how a charge that arrives once
+		// carries on: "Flashpoint carries on through enemies to the next burning enemy within 8 meters, 2-3 more times,
+		// bursting at each" (DEM-SW-M-1, accepted 2026-12-21). No gameplay attribute and no base.
 		TEXT("movement_leap_chain_reach_metres"),
 		TEXT("movement_leap_chain_leaps"),
 		// Whether an aura stands around its caster's nearest permanent minion instead of the caster, read by
@@ -1275,8 +1280,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("consume_spread_cone_metres"),
 		// How far a stab from behind moves its user to the next enemy, in metres, read by
 		// UCataclysmStrikeSkill::MovesBehindNextCmWithRows after each swing, with the skill's tags: "An Emberpierce from
-		// behind moves you behind the nearest other enemy within 6 meters" (DEM-DAG-H-2, accepted 2026-12-19). No
-		// gameplay attribute and no base.
+		// behind moves you behind the nearest other enemy you can see within 6 meters" (DEM-DAG-H-2, accepted
+		// 2026-12-19). No gameplay attribute and no base.
 		TEXT("rear_hit_moves_behind_next_metres"),
 		// Whether a flicker's arrivals go to the enemy nearest the aim, read by
 		// UCataclysmMovementSkill::ArrivesNearestAimWithRows at each arrival, with the skill's tags: "Everywhere at Once
@@ -1433,6 +1438,30 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// CataclysmSkillTemplates.cpp with the skill's tags: "Exhume raises 2 Bone Reapers for the Fervour of one"
 		// (DTH-GAX-U-3).
 		TEXT("summon_reserve_shared_with"),
+		// The percent of a strike's figure the enemies straight behind the user are struck for as well, read by
+		// UCataclysmStrikeSkill::CracksBackPercent: "Searing Lash cracks behind you as well, for 70% of its damage"
+		// (DEM-WHP-H-5).
+		TEXT("strike_cracks_back_percent"),
+		// The percent of weapon damage a strike's weapon deals around an enemy that was already pinned as it is torn out,
+		// read by UCataclysmStrikeSkill::TearsOutOfPinnedPercent: "Impaling an enemy that is already pinned tears the spear
+		// out: it deals 150%-250% weapon damage to everything within 3 meters and ends the pin" (DEM-SPR-H-4).
+		TEXT("strike_tears_out_of_pinned_percent"),
+		// The percent of all a cash-in dealt that the enemy struck loses as well, read by
+		// UCataclysmStrikeSkill::CashInDealtToStruckPercent: "Quietus's strike also deals the enemy you strike 30%-50% of
+		// everything its cash-in dealt; that added damage cannot be a critical strike" (DTH-FST-U-1).
+		TEXT("cash_in_dealt_to_struck_percent"),
+		// How many metres a skill's circle grows for each second its trap stood armed, read by
+		// ACataclysmMinion::TrapBlastGrowsCmPerSecondFor with the tags of the skill the trap casts: "Your Impaler's spike
+		// circle grows by 0.5 meters for each second it waits armed, up to 5 meters" (WAR-SPR-H-2).
+		TEXT("trap_blast_grows_metres_per_second"),
+		// Whether a projectile skill is fired from the player's gadget nearest the aim, read by
+		// UCataclysmProjectileSkill::FiredFromAGadgetWithRows: "Your Armor Piercing Bolt is fired from your gadget nearest
+		// your aim, if one stands, and flies 14 meters from there".
+		TEXT("projectile_fired_from_a_gadget"),
+		// The most enemies a tether binds, a total of which the largest row counts, read by
+		// UCataclysmProjectileSkill::TetherMostEnemies: "Tether binds up to 3-4 enemies into one burning web instead of 2"
+		// (DEM-WHP-S-2).
+		TEXT("tether_most_enemies"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.
@@ -1915,8 +1944,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("minion_death_takes_nearest_enemy"),
 		// AND AN AURA'S MANA RESERVE, ruled 2026-11-27 under the owner's choice "Reserve, don't drain": the flat mana
 		// off each aura, the summed percent LESS (a negative row being that many percent more), and the "more" bucket,
-		// each read with the aura's tags by UCataclysmCommand::ManaReserveFor. No gameplay attribute and no base, so a
-		// negative figure survives, as minion_reserve_percent_less's does.
+		// each read with the aura's tags by UCataclysmCommand::ManaReserveFor, all three on a PERCENTAGE of maximum mana
+		// since 2026-12-21 (issue #3021). No gameplay attribute and no base, so a negative figure survives, as
+		// minion_reserve_percent_less's does.
 		TEXT("mana_reserve_reduction"),
 		TEXT("mana_reserve_percent_less"),
 		TEXT("mana_reserve"),
@@ -3539,6 +3569,34 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 		++Written;
 	}
 
+	// WHAT THE CHARACTER'S HEALTH IS NOW, BEFORE ANY MAXIMUM IS WRITTEN, so it can be given back below. 2026-12-21.
+	//
+	// PASS TWO WRITES A MAXIMUM HEALTH THAT IS NOT THE FINISHED ONE: the mana Water to Blood converts and the rows that
+	// read the character's state are added after it. `UCataclysmVitalAttributeSet::PostAttributeChange` lowers health to
+	// any lowered maximum (issue #2190), so health standing above the unfinished one was lost at every item changed and
+	// every point spent.
+	//
+	// ONLY UP TO THE FINISHED MAXIMUM, so a refresh that really lowers it still lowers health, and only for a character
+	// already in play, because one arriving is filled below.
+	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	const float HealthBefore =
+		PoolFill == ECataclysmPoolFill::LeaveAsTheyAre && AbilitySystem->HasAttributeSetForAttribute(Health)
+			? AbilitySystem->GetNumericAttribute(Health)
+			: 0.0f;
+	const auto GiveBackHealth = [AbilitySystem, &Health, HealthBefore]()
+	{
+		if (HealthBefore <= 0.0f)
+		{
+			return;
+		}
+		const float Kept = FMath::Min(
+			HealthBefore, AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+		if (AbilitySystem->GetNumericAttribute(Health) < Kept)
+		{
+			AbilitySystem->SetNumericAttributeBase(Health, Kept);
+		}
+	};
+
 	// PASS TWO: EVERY OTHER STAT, WITH WHAT THE ATTRIBUTES CONTRIBUTE.
 	const UDataTable* AttributeTable = LoadAttributeTable();
 
@@ -3674,7 +3732,9 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 	if (UCataclysmAbilitySystemComponent* Cataclysm =
 			Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
-		Cataclysm->SetStatInputs(MoveTemp(Inputs));
+		// THE AURAS ARE NOT ASKED YET: their reservation is a percentage of a maximum (issue #3021), and Water to Blood
+		// and the live maximum health below still move both. `RepriceAuraReservations` is called after them.
+		Cataclysm->SetStatInputs(MoveTemp(Inputs), /*bRepriceAuras=*/false);
 	}
 
 	// AND A PLAYER'S WALKING SPEED IS WORKED OUT AGAIN, FROM THE LINE JUST STORED. Issue #2359.
@@ -3799,7 +3859,13 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 			Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
 		Live->SetConvertedManaToHealth(ConvertedToHealth);
+
+		// HEALTH IS GIVEN BACK ON BOTH SIDES OF IT: before, so a row that reads the share of health held reads the share
+		// the character had, and after, because the live maximum can be the higher of the two. BEFORE THE AURAS ARE ASKED,
+		// which hold health to what they leave.
+		GiveBackHealth();
 		Live->RefreshLiveMaximumHealth();
+		GiveBackHealth();
 
 		// AND WHAT HELD AURAS RESERVE IS ASKED AGAIN, ruled 2026-11-27 by the coordinating session: "reprice auras
 		// LIVE, as Fervour reserves are". Gear put on or taken off and a point spent move the reduction stats, up or

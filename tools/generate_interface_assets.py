@@ -333,6 +333,13 @@ def make_passive_tree():
     set_text(refusal, "", size=16)
     refusal.set_editor_property("auto_wrap_text", True)
 
+    # RESPEC, in a row of its own so that it is as wide as its words. A button
+    # holds one child, its label.
+    add(blueprint, unreal.HorizontalBox, "ActionRow", "Body")
+    add(blueprint, unreal.Button, "RespecButton", "ActionRow")
+    respec = add(blueprint, unreal.TextBlock, "RespecLabel", "RespecButton")
+    set_text(respec, "Respec", size=18)
+
     check_every_bound_widget(blueprint, parent)
     if not authoring.compile_and_save(blueprint):
         raise SystemExit("{} did not compile or could not be saved.".format(
@@ -448,6 +455,13 @@ def make_character_sheet():
     refusal = add(blueprint, unreal.TextBlock, "RefusalLabel", "Body")
     set_text(refusal, "", size=16)
     refusal.set_editor_property("auto_wrap_text", True)
+
+    # RESPEC, in a row of its own so that it is as wide as its words. A button
+    # holds one child, its label.
+    add(blueprint, unreal.HorizontalBox, "ActionRow", "Body")
+    add(blueprint, unreal.Button, "RespecButton", "ActionRow")
+    respec = add(blueprint, unreal.TextBlock, "RespecLabel", "RespecButton")
+    set_text(respec, "Respec", size=18)
 
     check_every_bound_widget(blueprint, parent)
     if not authoring.compile_and_save(blueprint):
