@@ -41,7 +41,7 @@ filters. Ten groups of usual length made a name of 282 characters, and a file na
 100 characters of them.
 
 **EVIDENCE.**
-- `tools/tests/test_unreal_window.py` has 70 tests, which run the tool on a small repository. Three guard proofs with
+- `tools/tests/test_unreal_window.py` runs the tool on a small repository. Three guard proofs with
   `tools/prove_guard.py`, their failures written down before: a failure nobody predicted does not stop the window (2 tests
   fail), a round of proofs counts whatever else failed or ran (3), an editor step may change more than it named (1). Each
   time exactly those failed, and all passed with the break out.

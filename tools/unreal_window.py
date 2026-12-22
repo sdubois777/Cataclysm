@@ -5,7 +5,7 @@
 
 A WINDOW is the time in which one session has this desktop's only Unreal Engine to itself: the branch is built, its
 editor steps are run, its own test groups run, its guard proofs are made, and the whole suite runs. Until 2026-12-21 every
-session wrote a script of its own for that, and one session combined five of them by hand.
+session wrote a script of its own for that, and one session combined what six of them had registered by hand.
 
 `--check` needs no Unreal. It takes no lock, starts nothing and writes nothing. It says what is wrong with the
 registrations or the tree, what the window will do, and which older test groups the branches may have changed. Without it
