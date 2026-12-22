@@ -1188,11 +1188,14 @@ CATACLYSM_WAR_CREATURE_TEST(FCataclysmEchoWithNoWindUpTest,
 	Diver->UseEnemyAbility(ACataclysmDiverCharacter::DiveAbility, Middle, Middle->GetActorLocation());
 	TestTrue(TEXT("control: a marked dive lands where it marked"), Diver->DiveLandsAt.Equals(Marked, 0.1));
 
+	// THE DIVER LEAVES FIRST. It stands against the target, and the engine's teleport, which looks for room, may find none
+	// between two bodies; a creature with no room stays where it was and strikes its circle all the same.
+	Diver->SetActorLocation(Stands + FVector(0.0f, -2000.0f, 0.0f));
 	Before = WarCreatureTestHealthOf(Target);
 	Centurion->UseEnemyAbility(ACataclysmCenturionCharacter::ReturnAbility, Target, Target->GetActorLocation());
-	TestTrue(TEXT("THE CENTURION ARRIVES BESIDE ITS TARGET"),
-			 FVector::Dist2D(Centurion->GetActorLocation(), Target->GetActorLocation())
-				 <= ACataclysmCenturionCharacter::ReturnRadiusCm);
+	const double CenturionOff = FVector::Dist2D(Centurion->GetActorLocation(), Target->GetActorLocation());
+	TestTrue(*FString::Printf(TEXT("THE CENTURION ARRIVES BESIDE ITS TARGET: %.1f cm off"), CenturionOff),
+			 CenturionOff <= ACataclysmCenturionCharacter::ReturnRadiusCm);
 	TestEqual(TEXT("and strikes one"), Centurion->LastReturnCaught, 1);
 	TestTrue(TEXT("its target"), WarCreatureTestHealthOf(Target) < Before);
 
