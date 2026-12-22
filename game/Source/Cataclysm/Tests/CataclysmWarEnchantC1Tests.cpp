@@ -911,15 +911,15 @@ bool FCataclysmWorldbreakerFreedTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWorldbreakerThirtyLessTest,
-	"Cataclysm.WarEnchantC1.WorldbreakerWithTheRowDealsThirtyPercentLess",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWorldbreakerSixtyLessTest,
+	"Cataclysm.WarEnchantC1.WorldbreakerWithTheRowDealsSixtyPercentLess",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The enchantment's two rows together: the freed Worldbreaker's blast strikes an enemy for 0.7 times what the plain
+ * The enchantment's two rows together: the freed Worldbreaker's blast strikes an enemy for 0.4 times what the plain
  * one's does. The 60% less is the generic `attack_damage` more at -60, scoped to Worldbreaker.
  */
-bool FCataclysmWorldbreakerThirtyLessTest::RunTest(const FString&)
+bool FCataclysmWorldbreakerSixtyLessTest::RunTest(const FString&)
 {
 	using namespace CataclysmWarEnchantC1Test;
 
