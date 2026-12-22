@@ -5061,6 +5061,11 @@ int32 UCataclysmAbilitySystemComponent::BeginAUse()
 bool UCataclysmAbilitySystemComponent::MayStrikeInThisUse(
 	int32 UseNumber, const AActor* Target, const FGameplayTagContainer& SkillTags)
 {
+	// NOT ONE ANOTHER CAST OF ITS VOLLEY HAS STRUCK, FIRST, so such an enemy never becomes this use's one enemy.
+	if (!MayStrikeInItsVolley(UseNumber, Target))
+	{
+		return false;
+	}
 	if (UseNumber <= 0 || !Target || StatForSkill(FName(OneEnemyPerUseStat), SkillTags, 0.0f) <= 0.0f)
 	{
 		return true;
@@ -5109,6 +5114,51 @@ const AActor* UCataclysmAbilitySystemComponent::EnemyStruckInUse(int32 UseNumber
 {
 	const TWeakObjectPtr<const AActor>* Struck = EnemyStruckByUse.Find(UseNumber);
 	return Struck ? Struck->Get() : nullptr;
+}
+
+void UCataclysmAbilitySystemComponent::NoteCastOfAVolley(int32 UseNumber, const FCataclysmCastOfAVolley& Which)
+{
+	const UWorld* World = GetWorld();
+	if (UseNumber <= 0 || !Which.Volley.IsValid() || !World)
+	{
+		return;
+	}
+	// THE OLD ONES GO, ONCE A SECOND AT MOST: a volley at thirty enemies notes thirty casts in one frame.
+	const double Now = World->GetTimeSeconds();
+	if (Now - CastsOfVolleysLookedThroughAtSeconds >= 1.0)
+	{
+		CastsOfVolleysLookedThroughAtSeconds = Now;
+		for (auto Each = CastsOfVolleys.CreateIterator(); Each; ++Each)
+		{
+			if (Now - Each.Value().BeganAtSeconds > CastsOfVolleysAreKeptSeconds)
+			{
+				Each.RemoveCurrent();
+			}
+		}
+	}
+	FKeptCastOfAVolley& Kept = CastsOfVolleys.FindOrAdd(UseNumber);
+	Kept.Which = Which;
+	Kept.BeganAtSeconds = Now;
+}
+
+const FCataclysmCastOfAVolley* UCataclysmAbilitySystemComponent::CastOfAVolley(int32 UseNumber) const
+{
+	const FKeptCastOfAVolley* Kept = CastsOfVolleys.Find(UseNumber);
+	return Kept ? &Kept->Which : nullptr;
+}
+
+bool UCataclysmAbilitySystemComponent::MayStrikeInItsVolley(int32 UseNumber, const AActor* Target) const
+{
+	const FCataclysmCastOfAVolley* Which = CastOfAVolley(UseNumber);
+	return !Which || Which->Volley->MayStrike(Target, Which->CastNumber);
+}
+
+void UCataclysmAbilitySystemComponent::NoteStruckInItsVolley(int32 UseNumber, const AActor* Target)
+{
+	if (const FCataclysmCastOfAVolley* Which = CastOfAVolley(UseNumber))
+	{
+		Which->Volley->NoteStruck(Target, Which->CastNumber);
+	}
 }
 
 void UCataclysmAbilitySystemComponent::NoteBlowOfAUse(int32 UseNumber, const AActor* Target, bool bCritical)
@@ -10786,9 +10836,12 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 	// AND THE SHOTS A ROW ASKED OF THE WEARER'S SKILL GADGETS (traps layer 6), DECLARED FIRST SO IT RUNS LAST: after the
 	// guard below has put the depth back to nought, and after the queued deaths and the set-off traps, whose own events may
 	// record shots of their own.
+	// AND THEN THE VOLLEYS THAT WAITED FOR AN ACTIVATION THIS EVENT MADE (2026-12-21): `ActOnWhatWaitedForTheAbilityList`
+	// leaves what waits to the event's end.
 	ON_SCOPE_EXIT
 	{
 		DrainQueuedGadgetShotsAtTrapEnemies();
+		DrainWaitingGadgetVolleys();
 	};
 	// DECLARED BEFORE THE GUARD SO IT RUNS AFTER IT: the queued deaths are
 	// acted on once this call is at depth nought again, and then the traps a row chose to set off (traps layer 5).
@@ -13550,11 +13603,10 @@ void UCataclysmAbilitySystemComponent::RefreshWornStatLine()
 	}
 }
 
-void UCataclysmAbilitySystemComponent::NoteHexThatSplashesBurnTicks(UCataclysmDebuffSkill* Hex,
-																   const FGameplayTag& HexTag)
+void UCataclysmAbilitySystemComponent::NoteHexThatSplashesBurnTicks(const FSplashingHex& Hex)
 {
 	const UWorld* World = GetWorld();
-	if (!Hex || !World || !HexTag.IsValid())
+	if (!Hex.Hexer.IsValid() || !World || !Hex.HexTag.IsValid())
 	{
 		return;
 	}
@@ -13562,7 +13614,7 @@ void UCataclysmAbilitySystemComponent::NoteHexThatSplashesBurnTicks(UCataclysmDe
 	// character's own have both been met by then. The longest of the effects granting the tag, as a cooldown is read.
 	float Left = 0.0f;
 	for (const float Each : GetActiveEffectsTimeRemaining(
-			 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(HexTag))))
+			 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Hex.HexTag))))
 	{
 		Left = FMath::Max(Left, Each);
 	}
@@ -13571,18 +13623,18 @@ void UCataclysmAbilitySystemComponent::NoteHexThatSplashesBurnTicks(UCataclysmDe
 		return;
 	}
 	BurnTickHex = Hex;
-	BurnTickHexTag = HexTag;
-	BurnTickHexUntil = World->GetTimeSeconds() + Left;
+	BurnTickHex.UntilSeconds = World->GetTimeSeconds() + Left;
 }
 
-UCataclysmDebuffSkill* UCataclysmAbilitySystemComponent::HexThatSplashesBurnTicks() const
+const UCataclysmAbilitySystemComponent::FSplashingHex*
+UCataclysmAbilitySystemComponent::HexThatSplashesBurnTicks() const
 {
 	const UWorld* World = GetWorld();
 	// BOTH THE CLOCK AND THE TAG: a hex cleansed early has lost its tag, and one that ran out while something else's Shred
 	// still stands has run out of time.
-	return World && BurnTickHex.IsValid() && World->GetTimeSeconds() <= BurnTickHexUntil
-			&& HasMatchingGameplayTag(BurnTickHexTag)
-		? BurnTickHex.Get()
+	return World && BurnTickHex.HexTag.IsValid() && World->GetTimeSeconds() <= BurnTickHex.UntilSeconds
+			&& HasMatchingGameplayTag(BurnTickHex.HexTag)
+		? &BurnTickHex
 		: nullptr;
 }
 
@@ -15146,6 +15198,36 @@ void UCataclysmAbilitySystemComponent::DrainWaitingGadgetDeathCasts()
 	ACataclysmMinion::FireEveryGadgetAtTheDeathOf(Self);
 }
 
+bool UCataclysmAbilitySystemComponent::KeepGadgetVolleyWhileLocked(ACataclysmMinion* Gadget)
+{
+	if (!AbilityListIsLocked())
+	{
+		return false;
+	}
+	GadgetVolleysWaiting.Add(Gadget);
+	return true;
+}
+
+void UCataclysmAbilitySystemComponent::DrainWaitingGadgetVolleys()
+{
+	if (GadgetVolleysWaiting.IsEmpty() || PoolActionDepth > 0 || AbilityListIsLocked())
+	{
+		return;
+	}
+	// TAKEN OUT WHOLE BEFORE ANY FIRES: each cast below is an activation of its own, whose end comes back here.
+	const TArray<TWeakObjectPtr<ACataclysmMinion>> Waiting = MoveTemp(GadgetVolleysWaiting);
+	GadgetVolleysWaiting.Reset();
+	for (const TWeakObjectPtr<ACataclysmMinion>& Each : Waiting)
+	{
+		ACataclysmMinion* Gadget = Each.Get();
+		if (IsValid(Gadget) && !Gadget->IsActorBeingDestroyed() && !UCataclysmSkillEffects::IsDead(Gadget)
+			&& !UCataclysmSkillEffects::CannotAct(Gadget))
+		{
+			Gadget->FireVolley();
+		}
+	}
+}
+
 void UCataclysmAbilitySystemComponent::ActOnWhatWaitedForTheAbilityList()
 {
 	// ONLY ONCE THE ACTIVATION THAT LOCKED THE LIST HAS ENDED, and not inside an event: one inside an event leaves its
@@ -15160,4 +15242,6 @@ void UCataclysmAbilitySystemComponent::ActOnWhatWaitedForTheAbilityList()
 	DrainQueuedAfflictedDeaths();
 	DrainQueuedSkillTrapSetOffs();
 	DrainQueuedGadgetShotsAtTrapEnemies();
+	// AND THE VOLLEYS THE ACTIVATION CALLED FOR, Phalanx Stance's. 2026-12-21.
+	DrainWaitingGadgetVolleys();
 }

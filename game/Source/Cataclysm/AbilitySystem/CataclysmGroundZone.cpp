@@ -687,8 +687,10 @@ void ACataclysmGroundZone::Sweep()
 		// as an attack that did nothing.
 		// AND A PATCH OF ONE CAST, OF WHICH SEVERAL MAY COVER ONE ENEMY, ASKS ITS CAST. Earthquake's star (WAR-HAM-H-1),
 		// K2, accepted 2026-12-10: once a second between them. Every other zone has no record and asks nothing.
+		// OR THE WHOLE VOLLEY ITS CAST WAS ONE OF, a gadget's (2026-12-21). See `ItsVolleysSweeps`.
+		FCataclysmOneCastsSweeps* const Shared = ItsVolleysSweeps.IsValid() ? ItsVolleysSweeps.Get() : OneCastsSweeps.Get();
 		if (bDamage && bDamages && (!Hazard || Hazard->MayBurn(BurnsOnceASecondAs, Target, Now))
-			&& (!OneCastsSweeps.IsValid() || OneCastsSweeps->MayDamage(Target, Now)))
+			&& (!Shared || Shared->MayDamage(Target, Now)))
 		{
 			// THE FIRST SWEEP MAY DEAL ITS OWN FIGURE. Issue #1686. `TicksElapsed`
 			// is still nought during it, because it moves after the sweep.

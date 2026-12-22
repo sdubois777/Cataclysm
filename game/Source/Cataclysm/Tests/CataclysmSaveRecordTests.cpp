@@ -1581,13 +1581,14 @@ bool FCataclysmSaveRunFileWithoutMinions::RunTest(const FString&)
 }
 
 /**
- * A RUN FILE WRITTEN BEFORE A MINION KEPT ITS SHARES LOADS EACH MINION AT ITS WHOLE HEALTH AND DAMAGE. `HealthShare` and
- * `DamageShare` were added on 2026-12-21 for Exhume's skill enchantment (DTH-GAX-U-3), whose two Bone Reapers stand at 60%
- * of each, WITHOUT raising the run record's version, under the ruling the test above gives. So the owner's save may lack
- * both. What a later level or item adds to a loaded minion is multiplied by its share
- * (`UCataclysmNecromancerArmy`), so a share read as nought would let it gain nothing.
+ * A RUN FILE WRITTEN BEFORE A MINION KEPT ITS SHARES LOADS EACH MINION AT ITS WHOLE HEALTH AND DAMAGE, RESERVING FOR ITSELF
+ * ALONE. `HealthShare`, `DamageShare` and `ReserveSharedBetween` were added on 2026-12-21 for Exhume's skill enchantment
+ * (DTH-GAX-U-3), whose two Bone Reapers stand at 60% of each and share one reserve, WITHOUT raising the run record's
+ * version, under the ruling the test above gives. So the owner's save may lack all three. What a later level or item adds
+ * to a loaded minion is multiplied by its share (`UCataclysmNecromancerArmy`), so a share read as nought would let it gain
+ * nothing; and its reserve at its skill's next level is divided by the third (`UCataclysmSkillLevels::RepriceReservesOf`).
  *
- * Built as the test above builds its older file: from the committed one, with the two keys taken out.
+ * Built as the test above builds its older file: from the committed one, with the three keys taken out.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutMinionShares,
 	"Cataclysm.SaveRecords.ARunFileWithoutAMinionsSharesLoadsItWhole",
@@ -1619,19 +1620,22 @@ bool FCataclysmSaveRunFileWithoutMinionShares::RunTest(const FString&)
 		return false;
 	}
 
-	// THE CONTROL. The committed file must hold both shares, neither of them 1, or the wholes below would pass for the
-	// wrong reason.
+	// THE CONTROL. The committed file must hold all three, none of them 1, or the ones below would pass for the wrong
+	// reason.
 	double Health = 1.0;
 	double Damage = 1.0;
-	if (!TestTrue(TEXT("CONTROL: the committed file holds both shares"),
+	double Between = 1.0;
+	if (!TestTrue(TEXT("CONTROL: the committed file holds all three"),
 				  (*Minion)->TryGetNumberField(TEXT("HealthShare"), Health)
-					  && (*Minion)->TryGetNumberField(TEXT("DamageShare"), Damage))
-		|| !TestTrue(TEXT("CONTROL: and neither is a whole"), Health < 1.0 && Damage < 1.0))
+					  && (*Minion)->TryGetNumberField(TEXT("DamageShare"), Damage)
+					  && (*Minion)->TryGetNumberField(TEXT("ReserveSharedBetween"), Between))
+		|| !TestTrue(TEXT("CONTROL: and none is a whole"), Health < 1.0 && Damage < 1.0 && Between > 1.0))
 	{
 		return false;
 	}
 	(*Minion)->RemoveField(TEXT("HealthShare"));
 	(*Minion)->RemoveField(TEXT("DamageShare"));
+	(*Minion)->RemoveField(TEXT("ReserveSharedBetween"));
 
 	FString Older;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Older);
@@ -1641,7 +1645,8 @@ bool FCataclysmSaveRunFileWithoutMinionShares::RunTest(const FString&)
 		return false;
 	}
 	if (!TestFalse(TEXT("the older shape really is missing the health share"), Older.Contains(TEXT("\"HealthShare\"")))
-		|| !TestFalse(TEXT("and the damage share"), Older.Contains(TEXT("\"DamageShare\""))))
+		|| !TestFalse(TEXT("and the damage share"), Older.Contains(TEXT("\"DamageShare\"")))
+		|| !TestFalse(TEXT("and how many share its reserve"), Older.Contains(TEXT("\"ReserveSharedBetween\""))))
 	{
 		return false;
 	}
@@ -1662,6 +1667,7 @@ bool FCataclysmSaveRunFileWithoutMinionShares::RunTest(const FString&)
 			  static_cast<int32>(ECataclysmSaveLoadResult::Loaded));
 	TestEqual(TEXT("**THE MINION'S HEALTH SHARE IS WHOLE**"), Read->Floor.Minions[0].HealthShare, 1.0f);
 	TestEqual(TEXT("**AND ITS DAMAGE SHARE**"), Read->Floor.Minions[0].DamageShare, 1.0f);
+	TestEqual(TEXT("**AND ITS RESERVE IS ITS OWN**"), Read->Floor.Minions[0].ReserveSharedBetween, 1.0f);
 
 	// AND NOTHING ELSE OF THE MINION WAS LOST WITH THEM.
 	TestEqual(TEXT("its health still reads"), Read->Floor.Minions[0].Health, 140.5f);

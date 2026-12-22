@@ -998,6 +998,39 @@ namespace CataclysmSkillEffectsLevels
 	}
 }
 
+void UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects(AActor* Follower, AActor* Target,
+															  const FCataclysmHitDelivery& Blow, float HitAsDealt,
+															  bool bWasCritical, TFunctionRef<void()> StrikeOnceMore)
+{
+	AActor* const Commander = UCataclysmCommand::CommanderCountedFor(Follower);
+	const UAbilitySystemComponent* const Commanders = UCataclysmTargeting::AbilitySystemOf(Commander);
+	if (!Commanders || !IsValid(Target))
+	{
+		return;
+	}
+	if (bWasCritical)
+	{
+		UCataclysmSkillTemplate::NoteCriticalStrikeLanded(Commander, Target, /*BySkill=*/nullptr);
+	}
+	// AN EXTRA STRIKE CHAINS NOTHING AND STRIKES NOTHING AGAIN, as one of the commander's own.
+	if (Blow.bIsAnExtraStrike)
+	{
+		return;
+	}
+	const FGameplayTagContainer AsTags =
+		UCataclysmCombatEvents::FollowerBlowTags(Follower, Blow.bIsArea, Blow.bIsMelee, Blow.bIsRanged);
+	if (HitAsDealt > 0.0f && AsTags.HasTagExact(UCataclysmDamageCalculation::MeleeTag()))
+	{
+		UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, HitAsDealt, /*Delivering=*/nullptr);
+	}
+	// READ ONCE, BEFORE THE FIRST, as `UCataclysmShadowImages::StrikeAgain` reads it.
+	const int32 Times = UCataclysmShadowImages::ExtraStrikesOf(Commander, AsTags);
+	for (int32 Strike = 0; Strike < Times && !IsDead(Target) && !IsDead(Follower); ++Strike)
+	{
+		StrikeOnceMore();
+	}
+}
+
 float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 									   float DamagePercent,
 									   const FGameplayTagContainer& SkillTags,
@@ -1063,11 +1096,18 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// the caller as a blow that landed on nothing, which every caller reads from `bEvaded` (see
 	// `UCataclysmSkillTemplate::HitEveryTarget`), so it lays no ailment, burn or mark either; no announcement is made,
 	// because nothing reached the target.
-	if (Delivery.UseNumber > 0 && !Delivery.bIsDamageOverTime && UCataclysmTargeting::IsHostileTo(Target, Instigator))
+	//
+	// AND "AN ENEMY TAKES DAMAGE FROM ONLY ONE CAST OF A VOLLEY" (`FCataclysmVolley`, 2026-12-21), refused the same way.
+	// THAT ONE IS ASKED OF AN ALLY AND OF THE CASTER TOO, a judgement of the writing session: a row that has a gadget's
+	// blasts strike its own wearer would else strike them once for every enemy in the gadget's reach.
+	if (Delivery.UseNumber > 0 && !Delivery.bIsDamageOverTime)
 	{
 		if (UCataclysmAbilitySystemComponent* Striker = Cast<UCataclysmAbilitySystemComponent>(Source))
 		{
-			if (!Striker->MayStrikeInThisUse(Delivery.UseNumber, Target, SkillTags))
+			const bool bMayStrike = UCataclysmTargeting::IsHostileTo(Target, Instigator)
+				? Striker->MayStrikeInThisUse(Delivery.UseNumber, Target, SkillTags)
+				: Striker->MayStrikeInItsVolley(Delivery.UseNumber, Target);
+			if (!bMayStrike)
 			{
 				if (OutResolved)
 				{
@@ -1745,6 +1785,23 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		{
 			UCataclysmShadowImages::StrikeAgain(Instigator, Target, PercentAsAsked, SkillTags, Delivery);
 		}
+		// AND A TAKEN ENEMY'S HIT SETS OFF THE SAME THREE OF ITS COMMANDER'S, UNDER CONDUIT, as a summoned minion's blow does
+		// (ruled by the coordinating session 2026-12-21). The three above asked the instigator, and a taken enemy holds none
+		// of them. The crows' filter: a blow it struck and landed, one of its own extra strikes let through.
+		if (bDealt && !Landed->bEvaded && !Landed->bRefusedByImmunityToAttacker && !bAShareOnAnAlly
+			&& !Arrived.bIsDamageOverTime && !Arrived.bIsConsequenceOfADeath && !Arrived.bIsRetaliation
+			&& !Arrived.bIsAnExplosionAtAnAilmentsEnd && !Arrived.bIsAShareOfDamageDoneToAnAlly
+			&& (!Arrived.bIsARowsAnswerToAnEvent || Arrived.bIsAnExtraStrike))
+		{
+			SetOffTheCommandersOnHitEffects(Instigator, Target, Arrived, Sent, Landed->bWasCritical, [&]()
+			{
+				// THIS HIT AGAIN, WHOLE, MARKED AS `UCataclysmShadowImages::StrikeAgain` MARKS ONE.
+				FCataclysmHitDelivery Again = Delivery;
+				Again.bIsARowsAnswerToAnEvent = true;
+				Again.bIsAnExtraStrike = true;
+				ApplyHit(Instigator, Target, PercentAsAsked, SkillTags, Again);
+			});
+		}
 		return bDealt ? Sent : 0.0f;
 	}
 	// AND A LATE BLOW OF A TRAP ALREADY USED UP IS ANNOUNCED AS THE TRAP'S, with the tags it was kept with (ruled
@@ -2027,6 +2084,12 @@ bool UCataclysmSkillEffects::ApplyDirectDamage(AActor* Instigator, AActor* Targe
 		if (UCataclysmAbilitySystemComponent* Striker = Cast<UCataclysmAbilitySystemComponent>(Source))
 		{
 			Striker->NoteBlowOfAUse(Delivery.UseNumber, Target, Resolver->GetLastResolvedHit().bWasCritical);
+			// AND, FOR A CAST OF A GADGET'S VOLLEY, THAT IT STRUCK THIS ONE, so no other cast of that volley does. Not an
+			// evaded blow, which leaves the enemy to the next cast. 2026-12-21.
+			if (!Resolver->GetLastResolvedHit().bEvaded)
+			{
+				Striker->NoteStruckInItsVolley(Delivery.UseNumber, Target);
+			}
 		}
 	}
 
@@ -6596,6 +6659,8 @@ int32 UCataclysmSkillEffects::CopyDebuffsTo(
 								 /*Magnitude=*/0.0f, DamageType))
 			{
 				++Applied;
+				// AND A COPY OF A HEX WHOSE BURN TICKS SPLASH SPLASHES THEM TOO (DEM-WND-P-6, ruled 2026-12-21).
+				UCataclysmDebuffSkill::CarryTheSplashTo(From, Recipient, Curse);
 			}
 		}
 	}

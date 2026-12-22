@@ -3664,16 +3664,18 @@ public:
 	 * range at once" (Phalanx Stance's skill enchantment, WAR-SPR-P-1, 2026-12-21). Flat metres, asked with the buff's
 	 * tags. At the cast, after the buff's figures are laid on them, each of the caster's own gadgets within the metres
 	 * strikes every enemy within its reach once (`ACataclysmMinion::FireVolley`, which a Machinist's timed volley already
-	 * calls). A gadget that cannot act fires nothing. A GADGET THAT CASTS ONE OF THE CASTER'S SKILLS DEALS NOTHING IN THE
-	 * VOLLEY, because its own blow is nought. It starts no clock and moves none: a gadget goes on with its own attacks
-	 * and its own timed volley as before. No gameplay attribute.
+	 * calls). A gadget that cannot act fires nothing. A GADGET THAT CASTS ONE OF THE CASTER'S SKILLS CASTS IT AT EVERY ENEMY
+	 * WITHIN THAT SKILL'S REACH, at full damage, and an enemy takes damage from only one of those casts; it does so as this
+	 * buff's activation ends, because nothing can be cast inside it. It starts no clock and moves none: a gadget goes on
+	 * with its own attacks, its own casts and its own timed volley as before. No gameplay attribute.
 	 */
 	static const TCHAR* BuffGadgetsVolleyMetresStat;
 
 	/** What `BuffGadgetsVolleyMetresStat` comes to for this buff, in centimetres: nought with no row. */
 	float GadgetsVolleyCm() const;
 
-	/** How many gadgets this activation had fire a volley, and how many blows those volleys struck. Read by tests. */
+	/** How many gadgets this activation had fire a volley, and how many attacks those volleys made inside it: a gadget that
+	 * casts a skill makes its own as the activation ends, and they are not counted here. Read by tests. */
 	int32 GadgetsFiredAtCast = 0;
 	int32 GadgetVolleyBlows = 0;
 
@@ -6209,8 +6211,10 @@ public:
 	 * figure divided by one more than this, AFTER every reduction, the floor and any addition, so two at half make exactly
 	 * one whatever else the character has. Two such rows are two more Reapers sharing one figure between three. A minion the
 	 * skill makes beside those, Bone Lord's two more among them, reserves the same divided figure and is one more of them.
-	 * Read by `FervourReserveFor` with the skill's tags, so the press, a replacement, the skill bar's line and a new skill
-	 * level all give the same figure. No gameplay attribute.
+	 * Read by `FervourReserveFor` with the skill's tags, so the press, a replacement and the skill bar's line all give the
+	 * same figure. A MINION KEEPS THE SHARE IT ROSE WITH (`UCataclysmArmyMark::ReserveSharedBetween`, ruled 2026-12-21): a new
+	 * level of the skill divides by that and not by what is worn then, so a Reaper raised whole before the row was worn
+	 * still reserves a whole one's figure, and one of two still half after the row is taken off. No gameplay attribute.
 	 */
 	static const TCHAR* SummonReserveSharedWithStat;
 
@@ -6334,8 +6338,12 @@ public:
 	 * `Taken`, when given, is the creature a thrall is or would be: Subjugate's figure rises with its rarity, the owner's
 	 * ruling of 2026-11-24, "Reserve grows with rarity" (`UCataclysmCommand::ThrallReserveScaleFor`). Without it, and
 	 * for every skill that does not possess, the figure is a Common's, which is what a screen shows.
+	 *
+	 * `Standing`, when given, is a minion the skill raised earlier: the figure is then shared between as many as it was when
+	 * that one rose, and not as many as a row worn now says (`SummonReserveSharedWithStat`). 2026-12-21.
 	 */
-	float FervourReserveOfOne(const AActor* Commander = nullptr, const AActor* Taken = nullptr) const;
+	float FervourReserveOfOne(const AActor* Commander = nullptr, const AActor* Taken = nullptr,
+							  const ACataclysmMinion* Standing = nullptr) const;
 
 	/** Whether the last use took an enemy. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
@@ -7343,7 +7351,9 @@ public:
 	 * damage over time in the hexer's name, as the tick is: it is not a hit, cannot be evaded or blocked, is never a
 	 * critical strike and leeches nothing, and each enemy's own defences against damage over time then meet it. It is no
 	 * burn tick, so it never splashes on from an enemy that is hexed as well. An enemy hexed twice carries the later hex.
-	 * No gameplay attribute.
+	 * THE HEX SPLASHES HOWEVER IT CAME TO BE THERE (ruled 2026-12-21): cast by a gadget or a free start, whose skill object
+	 * is removed when its use ends, and copied from a hexed enemy to another (`CarryTheSplashTo`), for as long as the copy
+	 * lasts. No gameplay attribute.
 	 */
 	static const TCHAR* DebuffBurnTicksSplashPercentStat;
 
@@ -7353,11 +7363,22 @@ public:
 	/** The percent of a burn tick a row's `DebuffBurnTicksSplashPercentStat` splashes: 0 without one. */
 	float BurnTickSplashPercent() const;
 
+	/** The same for a hex of `Hexer`'s laid by a skill with these tags, as a tick asks it, that skill there or gone. */
+	static float BurnTickSplashPercentOf(const AActor* Hexer, const FGameplayTagContainer& HexTags);
+
 	/**
 	 * A burn tick took `Took` from `Carrier`, health and shield together: splash it, when a hex on it says so. Called by
 	 * `UCataclysmVitalAttributeSet` for each burn tick. Answers how many enemies it splashed on.
 	 */
 	static int32 SplashABurnTick(AActor* Carrier, float Took);
+
+	/**
+	 * `Curse`, which `From` carries, has just been copied to `To`: when it is a hex whose burn ticks splash, the copy's do
+	 * too, in the hexer's name, for as long as the copy lasts. Called by everything that copies a debuff from one enemy to
+	 * another: `UCataclysmSkillEffects::CopyDebuffsTo` (Malefice, Anathema, a warrant passed on at a death) and
+	 * `UCataclysmContagion::SpreadOnDeath` (a passive's). Ruled 2026-12-21.
+	 */
+	static void CarryTheSplashTo(const AActor* From, AActor* To, const FGameplayTag& Curse);
 
 	/** The tethers the last use bound, one per tie. Read by tests. */
 	TArray<TWeakObjectPtr<class ACataclysmTether>> TiesBoundLastUse;

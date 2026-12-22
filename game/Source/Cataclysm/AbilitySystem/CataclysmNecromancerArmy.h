@@ -68,6 +68,14 @@ public:
 	float HealthShare = 1.0f;
 	float DamageShare = 1.0f;
 
+	/**
+	 * Between how many minions the Fervour one of its skill's reserves was shared when it rose: two for each of the pair a
+	 * row lets Exhume raise "for the Fervour of one" (`UCataclysmSummonSkill::SummonReserveSharedWithStat`), one for every
+	 * other minion. A new level of the skill prices its reserve again by this (`UCataclysmSkillLevels::RepriceReservesOf`)
+	 * and not by what is worn then. Saved, as the two shares above are. 2026-12-21.
+	 */
+	float ReserveSharedBetween = 1.0f;
+
 	/** Whether the type row's figures below were recorded at the summoning. A save does not keep them: `Spawn` does. */
 	bool bRowFiguresKnown = false;
 	float TypeBaseHealth = 0.0f;

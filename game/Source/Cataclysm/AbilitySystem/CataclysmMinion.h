@@ -531,9 +531,46 @@ public:
 	 * AN ENEMY THAT DIES BEFORE ITS TURN IS PASSED OVER, and a gadget that dies part way through, to the
 	 * retaliation its own blow provoked, strikes nobody after that.
 	 *
-	 * @return how many enemies it struck
+	 * A GADGET THAT CASTS ONE OF ITS PLAYER'S SKILLS CASTS IT, AT FULL DAMAGE, AT EVERY ENEMY WITHIN THAT SKILL'S REACH, one
+	 * cast for each enemy that no earlier cast of the same volley has struck; its own casting clock is not moved. AND AN
+	 * ENEMY TAKES DAMAGE FROM ONLY ONE CAST OF A VOLLEY, the first whose blow lands on it (`FCataclysmVolley`): the shots
+	 * of the others fly on through it, and their blasts and curses leave it out. Both ruled by the coordinating session on
+	 * 2026-12-21; until then such a gadget dealt nothing in a volley, because its own blow is nought. No limit on how many
+	 * enemies, because the sentence states none. A skill with no reach to aim by, a self buff among them, is not cast.
+	 *
+	 * THE ATTACKS BOLTED ONTO A GADGET FIRE AT EACH ENEMY TOO, as they do with its ordinary attack, and each keeps a record
+	 * of its own, so two gadgets bolted together strike an enemy with both.
+	 *
+	 * A VOLLEY THAT CASTS A SKILL WAITS WHILE ITS PLAYER'S ABILITY LIST IS LOCKED and is fired as the activation that
+	 * locked it ends: Phalanx Stance calls for its volley inside its own activation, where every cast is refused (#2472).
+	 *
+	 * @return how many attacks it made, one for each enemy fired at and none for an enemy an earlier cast had struck;
+	 *         nought for a volley that waits
 	 */
 	int32 FireVolley();
+
+	/**
+	 * Whom a volley of this gadget is fired at, nearest first: everybody within its reach, or within its skill's reach for a
+	 * gadget that casts one of its player's skills (`SkillGadgetReachCm`). Nobody for one whose skill has no reach to aim by
+	 * or may not be cast by a gadget, so its volley's clock never starts.
+	 */
+	TArray<AActor*> VolleyTargets() const;
+
+	/** Whether a volley of this gadget casts a skill of its player's: its own, or one bolted onto it. */
+	bool VolleyCastsASkill() const;
+
+	/**
+	 * Which cast of a volley the use numbered `UseNumber`, now beginning and cast by this minion, is: of the volley it is
+	 * casting for now, by that number; or, for a trap a cast of a volley placed, that same cast. No volley for every other
+	 * use. Asked by `UCataclysmSkillTemplate::BeginANewUse`.
+	 */
+	FCataclysmCastOfAVolley CastOfAVolleyFor(int32 UseNumber) const;
+
+	/** The volley whose cast is starting now, or null: set by `CastSlotSkillFromHere` for as long as the cast starts. */
+	TSharedPtr<FCataclysmVolley> CastsVolley;
+
+	/** For a trap a cast of a gadget's volley placed: that cast. Set by `UCataclysmSkillTemplate::PutInItsVolley`. */
+	FCataclysmCastOfAVolley PlacedByACastOfAVolley;
 
 	/** How many volleys it has fired. Read by tests. */
 	int32 VolleysFired = 0;
@@ -796,17 +833,22 @@ public:
 	 *        clock's own choice above.
 	 * @param ShotDamageMultiplier  since traps layer 6, a "more" on the whole of this one cast, the free start's damage
 	 *        share (`UCataclysmTriggeredSkill::Trigger`). One, the default, is the whole of its damage.
+	 * @param OfAVolley  since 2026-12-21, the records of the volley this cast is one of (`FireVolley`): this gadget's own
+	 *        cast is noted in the first, and each attack bolted onto it in its own. Null, the default, for every other cast.
 	 */
 	bool CastPlayersSkillFromHere(bool bEvenForADeadPlayer = false, AActor* AimedAt = nullptr,
-								  float ShotDamageMultiplier = 1.0f);
+								  float ShotDamageMultiplier = 1.0f,
+								  const FCataclysmVolleyRecords* OfAVolley = nullptr);
 
 	/**
 	 * The part of `CastPlayersSkillFromHere` after its own refusals, for any `Slot`: the slot must still be converted
 	 * into a gadget, and it casts the skill the player holds in it, from here. Out of that function for Bolted Together
 	 * (V5c), whose bolted gadget casts every slot it holds. Counts nothing and fires no bolted attack.
+	 *
+	 * AS A CAST OF `OfAVolley`, WHEN GIVEN (2026-12-21): refused at an enemy an earlier cast of that volley struck.
 	 */
 	bool CastSlotSkillFromHere(ECataclysmAbilitySlot Slot, bool bEvenForADeadPlayer, AActor* AimedAt,
-							   float ShotDamageMultiplier);
+							   float ShotDamageMultiplier, const TSharedPtr<FCataclysmVolley>& OfAVolley = nullptr);
 
 	/**
 	 * A PLAYER'S DEATH FIRES ITS GADGETS. Ruled 2026-10-19 by the coordinating session (C1-C5), for "When you die, all
@@ -1870,8 +1912,11 @@ public:
 	 * Every attack this gadget holds from bolting, fired at `Target` (ruled BT3), each at `BoltedMoreMultiplier`: a slot
 	 * cast through `CastSlotSkillFromHere`, a brain attack through `AttackTarget` with its own blow figure. Nothing while
 	 * already firing them, so none of them fires the list again. Returns how many fired.
+	 *
+	 * IN A VOLLEY EACH SLOT CAST IS NOTED IN ITS OWN RECORD of `OfAVolley` (2026-12-21): the second for the first attack
+	 * bolted on, and so on; the first is this gadget's own cast's. Null, the default, outside one.
 	 */
-	int32 FireBoltedAttacksAt(AActor* Target);
+	int32 FireBoltedAttacksAt(AActor* Target, const FCataclysmVolleyRecords* OfAVolley = nullptr);
 
 	/** Whether this gadget is firing its bolted attacks now. */
 	bool bFiringBoltedAttacks = false;
@@ -2520,6 +2565,12 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	float UncommandedWalkSpeedCmPerSecond = 0.0f;
 	virtual void AttackTarget(AActor* Target) override;
+
+	/**
+	 * `AttackTarget`, whose whole body this is, as one shot of a volley when `OfAVolley` is given (`FireVolley`,
+	 * 2026-12-21): the attacks bolted onto this gadget are then cast with the volley's records.
+	 */
+	void AttackTargetInAVolley(AActor* Target, const FCataclysmVolleyRecords* OfAVolley);
 
 	/**
 	 * One blow of this minion's on `Target`, priced and landed, with everything a landed blow does: the events it raises,

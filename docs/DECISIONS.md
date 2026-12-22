@@ -2,6 +2,106 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A gadget that casts one of your skills casts it in a volley too, and each enemy takes the damage of one of those casts; under Conduit a taken enemy's hits set off what a minion's do; a copy of Hex of Cinders splashes burn ticks; a Bone Reaper keeps the share of the reserve it rose with
+
+**SAID FIRST.**
+- **Compiled file by file, with nothing built, and not run in Unreal when this entry was written.** What the runs print
+  is added here after they run.
+- **Nobody has played it.**
+- **The coordinating session ruled or accepted every point here on 2026-12-21. The owner was not asked about any of
+  them.** Where a point is the building session's own, it says so.
+- **The first point is the one a player will notice:** a gadget that did nothing in a volley now casts its skill, once
+  for each enemy it can reach.
+
+**What this is.** A session that read this day's first skill enchantments against their own sentences found three places
+where the code did less than the sentence says, or priced something wrongly, and the building session found a fourth.
+The coordinating session ruled that all four are to change. No sentence on an item changes.
+
+**1. The volley of a gadget that casts a skill.** Two rows have a gadget fire at every enemy it can reach at once:
+"Gadgets fire at all enemies within range simultaneously once every 5-8 seconds" (`gadget_volley_every_seconds`,
+2026-10-13), and Phalanx Stance's "Your Phalanx Stance makes every gadget within 10 meters fire at every enemy in its
+range at once" (`buff_gadgets_volley_metres`, 2026-12-21). A slot converted into a gadget casts the player's own skill
+on a clock (2026-10-16). Its own blow deals nothing, so its volley dealt nothing. The rule, as it was accepted:
+
+> When a volley comes round, or Phalanx Stance calls one, a gadget that casts one of your skills casts it at full damage
+> at every enemy within that skill's reach, one cast for each enemy that no earlier cast of the same volley has already
+> damaged; its own casting clock is not moved.
+>
+> An enemy takes damage from only one cast of a volley, the first whose blow lands on it: the shots of the other casts
+> fly on through it, their blasts and curses leave it out, and where patches of ground from several casts overlap it
+> takes the damage of one patch.
+
+The second sentence is there because an area skill cast at ten enemies near each other would otherwise strike each of
+them ten times. A volley has no limit on how many casts it makes, because no text tells the player of one. What follows
+from the two sentences:
+
+- **A volley is one gadget's.** An enemy that two gadgets reach takes one cast from each. A gadget that the Saboteur's
+  Bolted Together joined to another keeps a record for each of the two, so an enemy takes one cast from each there too.
+- **The blow that lands decides, not the aim.** An evaded blow leaves the enemy to the next cast. A skill that deals no
+  damage by design, such as a hex, counts for whom it takes. A skill that strikes a limited number of enemies passes
+  over those another cast struck and takes the next ones.
+- **Ground.** An enemy standing in patches from several casts of one volley is damaged by one of them at a time, once a
+  second, as in the patches of one Earthquake (2026-12-10); when it steps out of one patch into another, that one
+  damages it. So the owner's words of 2026-12-05 on ground still hold: "They damage things on their frequency for
+  however long something stands on them". The ground is counted apart from the blows, so an enemy that a cast's blow
+  struck is damaged by the ground as well.
+- **Traps.** Each cast of a skill that places a trap places one. The traps of one volley share one record: an enemy that
+  one of them struck walks through the others, and they stay for the next enemy. Each reserves its Fervour, as every
+  trap does, until the pool has no room for another.
+- **The "can shotgun" rows do not lift it.** Their sentences speak of "everything one use sends out at once", and a
+  volley is several uses.
+- **A self buff is not cast in a volley,** since there is no enemy to cast it at.
+- **Phalanx Stance's volley is fired as the press ends and not inside it,** in the same frame, because the game refuses
+  to start one skill while another is starting.
+- *Decided while building:* the rule holds for an ally and for the character as well, for a row that has a gadget's
+  blasts strike them. A shot that splits off from another belongs to the same cast. And an enemy that is left out of a
+  blow gets nothing the blow carries, such as a stun or a curse; that is new for every group whose parts strike an enemy
+  once (2026-12-05), the ring of traps of Death by a Thousand Cuts among them.
+- **What the rule does not reach:** a weapon left in the ground that leaps on later, minions of the player that a cast
+  detonates, and a curse that passes on by itself later. Each may still strike an enemy that another cast struck.
+
+**2. A taken enemy's hits under Conduit.** The Ritualist's Conduit keystone counts the damage of the player's minions as
+the player's, and the owner ruled on 2026-12-20 that every on-hit effect fires for it. An enemy taken with Subjugate is
+one of those minions, but its hits did not call Carrion Crows, did not chain by Unchained Fury and did not strike again
+by Flurry of the Dead: a creature's blow is dealt by another function than a summoned minion's. Both now call the same
+one (`UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects`). *Known limit:* a Wraith's swing at three enemies, and a
+creature's charge, deal their blows one after another, so the chain of the first may reach an enemy the same swing
+strikes next.
+
+**3. A copy of Hex of Cinders (DEM-WND-P-6).** "Each burn tick on a hexed enemy splashes 20% of its damage to enemies
+within 3 meters". An enemy the hex was copied to is a hexed enemy, and its burn ticks now splash as well, for as long as
+the copy lasts: by Malefice, by a curse that passes to others when its holder dies (Anathema, Death Warrant, Quarry), or
+by a passive that passes debuffs on. The splash is dealt in the name of the character whose hex it was, and that
+character's rows say how large it is at each tick. A hex that a gadget or a free repeat cast splashes too. It did not
+before: the game takes such a skill away as its use ends, and the hexed enemy kept only a reference to the skill.
+
+**4. A Bone Reaper's reserve (DTH-GAX-U-3).** "Exhume raises 2 Bone Reapers for the Fervour of one, each with 40% less
+health and damage". When a skill gains a level, what each minion it raised reserves is worked out again (issue
+[#2802](https://github.com/sdubois777/Cataclysm/issues/2802)), and that was done with the rows worn at that moment. So a
+Reaper raised whole before the row was worn fell to half its reserve at Exhume's next level, and one of two stopped
+falling once the row came off. Each Reaper now keeps between how many its reserve was shared when it rose, and a new
+level divides by that. A save keeps it (`FCataclysmSavedMinion::ReserveSharedBetween`), with no new version of the
+record, as for the two shares of 2026-12-21: a file without it reads as one.
+
+**The research.** None was done for this change. The volley's second sentence is the owner's rule of 2026-12-05,
+"anything that sends multiple projectiles/explosions/fissures/etc can only hit the same target once", carried from one
+use to one volley, and the sources are in that entry, headed "What one use sends out at once strikes each enemy once".
+The other three points make a rule already written reach a case it left out.
+
+**What moved to make room.** The part of a minion's blow that sets off its commander's effects under Conduit is now one
+function that both kinds of minion call. A hexed enemy keeps what the splash needs of the hex, its caster, tags and
+levelling row among it, and no longer the skill alone.
+
+**The tests.** `Cataclysm.SkillGadgetVolley.`, six in `CataclysmSkillGadgetVolleyTests.cpp`: a strike, a shot that flies
+on, a curse, patches of ground, Phalanx Stance with traps, and the timed volley's clock.
+`Cataclysm.ConduitEveryHit.UnderConduitATakenEnemysHitCallsTheCrowsChainsAndStrikesAgain`. In
+`Cataclysm.SecondSkillEnchantment.`, `ACopyOfHexOfCindersSplashesBurnTicksTooAndSoDoesAHexWhoseSkillIsGone` and
+`ABoneReaperKeepsTheShareOfTheReserveItRoseWithWhenExhumeGainsALevel`. Two save tests are extended:
+`Cataclysm.SaveLoad.APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark` and
+`Cataclysm.SaveRecords.ARunFileWithoutAMinionsSharesLoadsItWhole`.
+
+---
+
 ## 2026-12-21 — An aura reserves a percentage of maximum mana, 25% at skill level 1 and about 12.5% at 20, and no longer a flat 50 (#3021)
 
 **SAID FIRST.**
@@ -581,9 +681,10 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
 - **Hex of Cinders (DEM-WND-P-6).** The splash is 20% of what the tick took, its energy shield's part included, to each
   other enemy within 3 metres of the hexed one, whoever lit the fire. It is damage over time and not a hit, so nothing
   that answers a hit answers it; it lights nothing and does not splash on. It is not raised again by the character's own
-  modifiers, which the tick already had. It holds for the enemy the use hexed, for as long as the hex is on it; a copy
-  of the hex on another enemy (by Malefice, Anathema or a passive) does not splash. As every other blow of damage over
-  time does, a splash that reaches health spreads debuffs for a character whose passive says debuff damage does.
+  modifiers, which the tick already had. It holds for the enemy the use hexed, for as long as the hex is on it, and for
+  an enemy the hex is copied to (by Malefice, Anathema or a passive), for as long as the copy is. As every other blow of
+  damage over time does, a splash that reaches health spreads debuffs for a character whose passive says debuff damage
+  does.
 - **Blood Frenzy (WAR-GAX-P-1).** Rolled at the cast, before the buff counts the bleeding enemies around it, so the new
   bleeds count toward its 5% each. With no blow, a bleed lands only on an enemy with no energy shield left, the rule for
   this action since 2026-12-05. The action rolls the character's other ailment chances on the same enemies too, as it
@@ -602,8 +703,8 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
   rows add together and are held to 75%: beside 60% less from elsewhere the two would have reserved 7.5 where one
   reserves 6. The skill bar rounds what each reserves up, as it rounds every cost, so it reads 8 for 7.5. A second such
   row is one more Reaper and shares the same figure between three. Bone Lord's two more are priced at the divided figure
-  too, and are added to it. A Reaper raised before the row was worn is re-priced as one of two when Exhume gains a level
-  while the row is worn.
+  too, and are added to it. When Exhume gains a level, each Reaper's reserve is worked out again with the share it rose
+  with: the whole for one raised before the row was worn, half for one of two, whatever is worn then.
 - **Grim Reach (DTH-SPR-P-4).** However the buff ends, unless the character is dead. The 2 metres are taken from melee
   attacks alone, as the buff's own 3 are given to them alone, and a skill never falls under half its own reach, the floor
   every row that shortens it already keeps. The 40% is `increased` attack speed, so it speeds what attack speed speeds.
@@ -613,10 +714,10 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
 **Corrected on 2026-12-21, after the coordinating session's readers compared the code with these sentences.** Ashen
 Edge's count left out two kinds of hit it now takes: those of a skill that puts the fire out itself, and a follower's
 under Conduit. Cold Blood took what Death Warrant, Hungering Soul and Danse Macabre pay for a death somebody else dealt,
-which they now pay. The coordinating session accepted both that day; the owner was not asked. That a copy of the hex does
-not splash, and how a Reaper raised before the row is priced, are how the code already worked and were not written here.
-The same session ruled that both are to change: a copy is to splash too, and a Reaper raised before the row was worn is to
-keep the right share of the reserve. This change does neither.
+which they now pay. The coordinating session accepted both that day; the owner was not asked. As first built, a copy of the
+hex did not splash, and a Reaper raised before the row was worn was priced as one of two at Exhume's next level. The same
+session ruled that both were to change, and a later change of this day did it: the entry headed "A gadget that casts one of
+your skills casts it in a volley too". The two points above say what the code does since then.
 
 **The research,** read 2026-12-21.
 
@@ -830,9 +931,9 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
 - **Phalanx Stance (WAR-SPR-P-1).** One volley, at the cast, after the stance's damage and health are on the gadgets.
   Each gadget within 10 metres attacks every enemy within its own reach once, through the volley a Machinist's gadgets
   already fire on a clock. It starts no clock and moves none. A gadget that cannot act does not fire; a trap or a
-  creature is not a gadget and does not either. A gadget that casts one of the character's skills deals nothing in the
-  volley, because its own blow is nought. The 10 metres are not widened by area of effect, as the stance's own
-  ally radius is not.
+  creature is not a gadget and does not either. A gadget that casts one of the character's skills casts it at every enemy
+  within that skill's reach, and each enemy takes the damage of one of those casts. The 10 metres are not widened by area
+  of effect, as the stance's own ally radius is not.
 - **Pale Rider (DTH-SPR-U-2).** Each enemy a step of the charge strikes and kills makes the walk 2 metres longer, on
   along the way it is going and at the same speed, so it lasts longer too, and its immunity to crowd control with it. The
   28 metres are the whole charge, its own 14 included. A charge that has rebounded off a wall or is drifting back is not
@@ -859,9 +960,10 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
 **Corrected on 2026-12-21, after the coordinating session's readers compared the code with these sentences.**
 Vesselstep's following ground went to the caster when the creature was removed, and did not follow at all when the
 creature had stood within 3 metres of the caster, because the ground at the arrival took its place. Both now do what the
-sentence says; the coordinating session accepted it that day, and the owner was not asked. That a gadget casting one of
-the character's skills deals nothing in the volley is how the code already worked and was not written here. The same
-session ruled that such a gadget is to cast its skill in the volley. This change does not do that.
+sentence says; the coordinating session accepted it that day, and the owner was not asked. As first built, a gadget
+casting one of the character's skills dealt nothing in the volley. The same session ruled that such a gadget is to cast its
+skill, and a later change of this day did it: the entry headed "A gadget that casts one of your skills casts it in a volley
+too". The point above says what the code does since then.
 
 **The tests,** in `CataclysmFirstSkillEnchantmentTests.cpp` under `Cataclysm.FirstSkillEnchantment.`, one per row, each
 with a lane that has no row as its control. The six stats are in the four lists every stat is registered in:

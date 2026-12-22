@@ -5,12 +5,16 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmShadowImages.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -411,6 +415,137 @@ bool FCataclysmConduitStrikeAgainTest::RunTest(const FString&)
 	TestEqual(TEXT("under Conduit, with the row at 1, the swing is struck again: twice the health"), Twice / Once, 2.0f,
 			  0.01f);
 	TestEqual(TEXT("CONTROL: without Conduit the wearer's row does nothing for the imp"), NotYours / Once, 1.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConduitTakenEnemyTest,
+	"Cataclysm.ConduitEveryHit.UnderConduitATakenEnemysHitCallsTheCrowsChainsAndStrikesAgain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The three on-hit effects a summoned minion's blow sets off under Conduit, for AN ENEMY THE WEARER HAS TAKEN: ruled by
+ * the coordinating session 2026-12-21; until then a taken enemy's hits did none of them. The taken creature swings its
+ * own swing at one enemy; another stands 3 m from that one.
+ *
+ * - STRIKES AGAIN (`hits_strike_again` at 1, Flurry of the Dead's stat): the enemy struck loses twice one swing.
+ * - CHAINS (Unchained Fury's row, 4 m, read by a running buff of the wearer's): the other enemy loses half a swing, and
+ *   with the extra strike as well still half of one, because an extra strike chains nothing.
+ * - CALLS THE CROWS (a running buff stating `StrikesOnCritical`, Carrion Crows', at 40%): a swing that critically strikes
+ *   sends one strike of the wearer's at the enemy struck, worth what a 40% blow of the wearer's takes from an enemy far
+ *   away, and a plain swing none.
+ * CONTROL: without Conduit the same swings take one swing from the enemy struck, nothing from the other, and send nothing.
+ */
+bool FCataclysmConduitTakenEnemyTest::RunTest(const FString&)
+{
+	using namespace CataclysmConduitEveryHitTest;
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+	struct FSeen
+	{
+		float Struck = -1.0f;
+		float Other = -1.0f;
+		int32 Crows = -1;
+		int32 Chained = -1;
+		/** What a 40% blow of the wearer's takes from an enemy 50 m away, dealt after the swing. */
+		float Forty = -1.0f;
+	};
+	const auto Swing = [&](const TCHAR* What, bool bConduit, float Again, bool bBuff, bool bCritical) -> FSeen
+	{
+		FSeen Seen;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return Seen;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		// PINNED ONCE THE WORLD IS MADE, because making one pins the roll at never. At 50 a chance of 100 always critically
+		// strikes and the buff's own ordinary chance never does.
+		const CataclysmTestWorld::FScopedCritRoll Roll(50.0f);
+		FWearer Wearer(World);
+		ACataclysmEnemyCharacter* Taken = CreatureAt(World, FVector(0, 2 * M, 0));
+		ACataclysmEnemyCharacter* Struck = CreatureAt(World, FVector(2 * M, 2 * M, 0));
+		ACataclysmEnemyCharacter* Other = CreatureAt(World, FVector(2 * M, 5 * M, 0));
+		ACataclysmEnemyCharacter* Far = CreatureAt(World, FVector(0, -50 * M, 0));
+		UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Taken);
+		if (!TestTrue(TEXT("set-up: the wearer and four creatures"), Wearer.IsComplete() && Its && Struck && Other && Far)
+			|| !TestTrue(TEXT("set-up: the wearer takes one"), UCataclysmCommand::Subjugate(Wearer.Character, Taken)))
+		{
+			return Seen;
+		}
+		Taken->SetAttackDamage(100.0f);
+		Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), bCritical ? 100.0f : 0.0f);
+		HoldFlats(Wearer.AbilitySystem, {{FName(TEXT("minion_hits_count_as_yours")), bConduit ? 1.0f : 0.0f},
+										 {FName(UCataclysmShadowImages::ExtraStrikesStat), Again},
+										 {FName(UCataclysmSelfBuffSkill::BuffMeleeHitsChainMetresStat), 4.0f}});
+		TestEqual(TEXT("set-up: whether its blows count as the wearer's"),
+				  UCataclysmCommand::BlowsCountAsTheCommanders(Taken), bConduit);
+
+		UCataclysmSelfBuffSkill* Buff = nullptr;
+		if (bBuff)
+		{
+			const FGameplayAbilitySpecHandle Handle = Wearer.AbilitySystem->GiveAbilityInSlot(
+				UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, /*Level=*/1, Wearer.Character);
+			FGameplayAbilitySpec* Spec =
+				Handle.IsValid() ? Wearer.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+			Buff = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!TestNotNull(TEXT("set-up: a buff is granted"), Buff))
+			{
+				return Seen;
+			}
+			Buff->SkillName = TEXT("Crows and a chain");
+			Buff->Params = UCataclysmSkillShapes::ParseParams(TEXT("Duration=8; Radius=10; StrikesOnCritical=1"));
+			Buff->DamagePercentOverride = 40.0f;
+			if (!TestTrue(TEXT("set-up: and goes up"),
+						  Wearer.AbilitySystem->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false)
+							  && Buff->IsActive()))
+			{
+				return Seen;
+			}
+		}
+
+		const float StruckBefore = HealthOf(Struck);
+		const float OtherBefore = HealthOf(Other);
+		Taken->AttackTarget(Struck);
+		Seen.Struck = StruckBefore - HealthOf(Struck);
+		Seen.Other = OtherBefore - HealthOf(Other);
+		Seen.Crows = Buff ? Buff->CrowsSent : 0;
+		Seen.Chained = Buff ? Buff->HitsChained : 0;
+		const float FarBefore = HealthOf(Far);
+		UCataclysmSkillEffects::ApplyHit(Wearer.Character, Far, 40.0f, FGameplayTagContainer(), FCataclysmHitDelivery());
+		Seen.Forty = FarBefore - HealthOf(Far);
+		AddInfo(FString::Printf(TEXT("A TAKEN ENEMY'S SWING, %s, Conduit %d: struck lost %.2f, other %.2f, crows %d, "
+									 "chained %d; a 40%% blow of the wearer's %.2f"),
+								What, bConduit ? 1 : 0, Seen.Struck, Seen.Other, Seen.Crows, Seen.Chained, Seen.Forty));
+		return Seen;
+	};
+
+	const float One = Swing(TEXT("plain"), true, 0.0f, false, false).Struck;
+	if (!TestTrue(TEXT("set-up: the plain swing takes health"), One > 1.0f))
+	{
+		return false;
+	}
+	const FSeen Again = Swing(TEXT("the row at 1"), true, 1.0f, false, false);
+	TestEqual(TEXT("STRUCK AGAIN: twice one swing"), Again.Struck / One, 2.0f, 0.01f);
+	TestEqual(TEXT("and with no buff running nothing chains"), Again.Other, 0.0f);
+
+	const FSeen Chain = Swing(TEXT("the chain"), true, 0.0f, true, false);
+	TestEqual(TEXT("CHAINED ONCE"), Chain.Chained, 1);
+	TestEqual(TEXT("for half a swing, on the enemy 3 m from the one struck"), Chain.Other / One, 0.5f, 0.01f);
+	TestEqual(TEXT("a plain swing calls no crow"), Chain.Crows, 0);
+
+	const FSeen Both = Swing(TEXT("the row at 1 and the chain"), true, 1.0f, true, false);
+	TestEqual(TEXT("with both the enemy struck loses two swings"), Both.Struck / One, 2.0f, 0.01f);
+	TestEqual(TEXT("and the other half of one: AN EXTRA STRIKE CHAINS NOTHING"), Both.Other / One, 0.5f, 0.01f);
+
+	const FSeen NoConduit = Swing(TEXT("everything, a critical strike"), false, 1.0f, true, true);
+	TestTrue(TEXT("CONTROL: without Conduit the critical swing takes more than a plain one"), NoConduit.Struck > One * 1.1f);
+	TestEqual(TEXT("CONTROL: nothing chains"), NoConduit.Other, 0.0f);
+	TestEqual(TEXT("CONTROL: and no crow is called"), NoConduit.Crows, 0);
+
+	const FSeen Crows = Swing(TEXT("a critical strike"), true, 0.0f, true, true);
+	TestEqual(TEXT("A CRITICAL STRIKE CALLS ONE CROW"), Crows.Crows, 1);
+	TestTrue(TEXT("set-up: a 40% blow of the wearer's takes health"), Crows.Forty > 1.0f);
+	TestEqual(TEXT("which strikes the enemy struck for what a 40% blow of the wearer's takes"),
+			  Crows.Struck - NoConduit.Struck, Crows.Forty, 1.0f);
 	return true;
 }
 
