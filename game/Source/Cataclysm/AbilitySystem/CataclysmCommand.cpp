@@ -11,6 +11,8 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "Character/CataclysmEnemyController.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+// Whether a character's auras are held from its health: Water to Blood. Issue #3021.
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 // For healing a subjugated enemy to full when it is taken. Issue #340.
@@ -1170,12 +1172,12 @@ float UCataclysmCommand::ReservedAfterReductions(float Stated, float Reduction, 
 	return FMath::Max(Floor, (Stated - Reduction) * Multiplier * FMath::Max(0.0f, More));
 }
 
-float UCataclysmCommand::ManaReserveFor(const UAbilitySystemComponent* Holding, float Stated,
+float UCataclysmCommand::ManaReserveFor(const UAbilitySystemComponent* Holding, float StatedPercent,
 										 const FGameplayTagContainer& Tags)
 {
-	if (Stated <= 0.0f)
+	if (StatedPercent <= 0.0f)
 	{
-		return Stated;
+		return StatedPercent;
 	}
 	// THREE STATS WITH NO ATTRIBUTE, each asked with the aura's tags and nought (or, for the "more" rows, one) as the
 	// answer for a character holding none, so a character with no such row reserves exactly what is stated. ASKED OF
@@ -1184,7 +1186,22 @@ float UCataclysmCommand::ManaReserveFor(const UAbilitySystemComponent* Holding, 
 	const float Reduction = Theirs ? Theirs->StatForSkill(FName(ManaReserveReductionStat), Tags, 0.0f) : 0.0f;
 	const float PercentLess = Theirs ? Theirs->StatForSkill(FName(ManaReservePercentLessStat), Tags, 0.0f) : 0.0f;
 	const float More = Theirs ? Theirs->MultiplierForStatAgainst(FName(ManaReserveStat), Tags, nullptr) : 1.0f;
-	return ReservedAfterReductions(Stated, Reduction, PercentLess, More, SmallestManaReserve);
+
+	// ALL THREE CHANGE THE PERCENTAGE, AND THE FLOOR IS A POINT OF MANA, so the floor here is nought and the real one is
+	// taken after the share is worked out.
+	const float Percent = ReservedAfterReductions(StatedPercent, Reduction, PercentLess, More, /*Floor=*/0.0f);
+
+	// OF THE POOL IT IS HELD FROM, the one `HoldAuraReservation` is told: maximum health under Water to Blood, whose
+	// maximum mana is nought, and maximum mana for everybody else.
+	const FGameplayAttribute Maximum = UCataclysmSkillTemplate::ManaPoolBecomesHealth(Holding)
+		? UCataclysmVitalAttributeSet::GetMaxHealthAttribute()
+		: UCataclysmVitalAttributeSet::GetMaxManaAttribute();
+	const float Pool = Holding && Holding->HasAttributeSetForAttribute(Maximum)
+		? Holding->GetNumericAttribute(Maximum) : 0.0f;
+
+	// DIVIDED BY 100 BEFORE THE POOL IS MULTIPLIED: 25 / 100 is held exactly, so four auras at skill level 1 come to
+	// the whole pool rather than to a hair more.
+	return FMath::Max(SmallestManaReserve, Percent / 100.0f * Pool);
 }
 
 void UCataclysmCommand::HoldReserve(const AActor* Commander, ACataclysmCharacterBase* Follower,

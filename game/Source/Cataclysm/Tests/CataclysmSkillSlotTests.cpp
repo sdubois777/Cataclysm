@@ -106,7 +106,7 @@ bool FCataclysmSkillSlotNumbersTest::RunTest(const FString& Parameters)
 		else if (Slot == ECataclysmAbilitySlot::Aura)
 		{
 			TestEqual(TEXT("switching the Aura on costs no mana"), Numbers.ManaCostAtLevel100, 0.0f);
-			TestEqual(TEXT("and while on it reserves 50 maximum mana"), Numbers.ManaReserved, 50.0f);
+			TestEqual(TEXT("and while on it reserves 25 percent of maximum mana"), Numbers.ManaReserved, 25.0f);
 			TestEqual(TEXT("and it does not restore mana; only the automatic slot does"),
 				Numbers.ManaOnHitAtLevel100, 0.0f);
 		}

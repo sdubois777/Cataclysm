@@ -597,20 +597,23 @@ def test_using_every_skill_on_cooldown_outruns_income():
 # and no class but the Ritualist could keep one on at level 100.
 # --------------------------------------------------------------------------
 
-#: How many auras fit with no gear and no attribute points, at skill level 1,
-#: keeping one Ultimate and one Special's worth of mana unreserved, at character
-#: levels 1, 20, 50 and 100. The Default line is every class without its own
-#: mana line (the Masochist among them). Worked by hand from the class lines
-#: before the model existed, so this is a second source and not a copy of it;
-#: the Singularity and the Saboteur, which share one mana line, since 2026-12-21.
+#: How many auras fit with no gear and no attribute points, keeping one Ultimate
+#: and one Special's worth of mana unreserved, at AURA SKILL levels 1, 10 and 20.
+#: Since 2026-12-21 (issue #3021) an aura reserves a percentage, so the
+#: character's level does not move them, but for one line at level 1. The Default line is every class without its own
+#: mana line (the Masochist among them). Worked by hand from the class lines: the
+#: room is 190 mana at level 100, which is 29.5% of the default line's 644, 43.6%
+#: of the Ravager's 436, 25.2% of the Singularity's and the Saboteur's 753, 19.8% of the Necromancer's 961 and 14.9% of the
+#: Ritualist's 1,278; what is left is shared out at 25%, 18.0% and 12.5% an aura.
 AURAS_THAT_FIT = {
-    "Default line": (0, 2, 4, 9),
-    "Ravager": (0, 1, 2, 4),
-    "Saboteur": (0, 2, 6, 11),
-    "Singularity": (0, 2, 6, 11),
-    "Necromancer": (1, 3, 8, 15),
-    "Ritualist": (1, 5, 11, 21),
+    "Default line": (2, 3, 5),
+    "Ravager": (2, 3, 4),
+    "Saboteur": (2, 4, 5),
+    "Singularity": (2, 4, 5),
+    "Necromancer": (3, 4, 6),
+    "Ritualist": (3, 4, 6),
 }
+AURA_SKILL_LEVELS = (1, 10, 20)
 AURA_LEVELS = (1, 20, 50, 100)
 
 
@@ -621,13 +624,25 @@ def class_line(name: str):
 
 
 @pytest.mark.parametrize("name", sorted(AURAS_THAT_FIT))
-def test_how_many_auras_fit_as_a_character_grows(name):
+def test_how_many_auras_fit_as_the_aura_skill_grows(name):
     """The owner: "It should be difficult to maintain them at low levels, but
-    get easier. Players will likely be running more than one at a time"."""
+    get easier. Players will likely be running more than one at a time". Since
+    2026-12-21 it is the aura skill's own level that makes it easier."""
+    character = ch.Character(class_line(name), level=100)
+    got = tuple(character.auras_that_fit(skill_level=level)
+                for level in AURA_SKILL_LEVELS)
+    assert got == AURAS_THAT_FIT[name], (
+        f"the {name} holds {got} auras at skill levels {AURA_SKILL_LEVELS}")
+
+
+@pytest.mark.parametrize("name", sorted(AURAS_THAT_FIT))
+def test_the_character_level_does_not_change_how_many_auras_fit(name):
     got = tuple(ch.Character(class_line(name), level=level).auras_that_fit()
                 for level in AURA_LEVELS)
-    assert got == AURAS_THAT_FIT[name], (
-        f"the {name} holds {got} auras at levels {AURA_LEVELS}")
+    # THE ONE EXCEPTION, 3 at level 1: the room kept there, the Ultimate's and the
+    # Special's costs at level 1, is a little under a quarter of their 60 mana.
+    first = 3 if name in ("Saboteur", "Singularity") else AURAS_THAT_FIT[name][0]
+    assert got == (first,) + (AURAS_THAT_FIT[name][0],) * 3
 
 
 def test_the_masochist_is_on_the_default_line():
@@ -638,31 +653,31 @@ def test_the_masochist_is_on_the_default_line():
                 == ch.Character(ch.GENERIC, level=level).auras_that_fit())
 
 
-def test_more_than_one_aura_fits_for_every_class_by_level_one_hundred():
+def test_more_than_one_aura_fits_for_every_class_at_every_level():
     from cataclysm_sim.classes import CLASSES
 
     for name, definition in CLASSES.items():
-        assert ch.Character(definition, level=100).auras_that_fit() >= 2, name
+        for level in AURA_LEVELS:
+            assert (ch.Character(definition, level=level).auras_that_fit()
+                    >= 2), (name, level)
 
 
-def test_the_reservation_is_flat_across_character_levels():
-    """The control the whole design rests on: if the reservation scaled with
-    character level as every per-use cost does, a level 1 character and a
-    level 100 one would hold the same share of their pools in auras."""
-    low = ch.Character(ch.GENERIC, level=1).aura_reservation()
-    high = ch.Character(ch.GENERIC, level=100).aura_reservation()
-    assert low == high == ch.SKILL_SLOTS["Aura"].mana_reserved == 50.0
-    # And the per-use costs still do scale, so the flatness is the
-    # reservation's own rule rather than every cost having stopped moving.
-    assert (ch.Character(ch.GENERIC, level=1).mana_cost_of("Ultimate")
-            < ch.Character(ch.GENERIC, level=100).mana_cost_of("Ultimate"))
+def test_the_reservation_is_a_quarter_of_maximum_mana_at_every_level():
+    assert ch.SKILL_SLOTS["Aura"].mana_reserved == 25.0
+    for level in AURA_LEVELS:
+        character = ch.Character(ch.GENERIC, level=level)
+        assert character.aura_reservation() == pytest.approx(
+            character.stat("max_mana") / 4.0), level
+    # The control: the maxima differ, so the amounts above are not one number.
+    assert (ch.Character(ch.GENERIC, level=1).aura_reservation()
+            < ch.Character(ch.GENERIC, level=100).aura_reservation())
 
 
 def test_the_aura_skills_own_level_halves_the_reservation_by_level_twenty():
     character = ch.Character(ch.GENERIC, level=100)
-    at_twenty = character.aura_reservation(skill_level=20)
-    assert at_twenty == pytest.approx(50.0 * 0.9642 ** 19)
-    assert at_twenty == pytest.approx(25.0, abs=0.1)
+    share = character.aura_reservation(skill_level=20) / character.stat("max_mana")
+    assert share == pytest.approx(0.25 * 0.9642 ** 19)
+    assert share == pytest.approx(0.125, abs=0.001)
     # More auras fit at skill level 20 than at 1.
     assert (character.auras_that_fit(skill_level=20)
             > character.auras_that_fit(skill_level=1))
@@ -673,28 +688,44 @@ def test_switching_an_aura_on_costs_nothing():
 
 
 def test_the_summed_percent_reduction_stops_at_seventy_five():
-    assert ch.reserved_mana(50.0, percent_less=75.0) == pytest.approx(12.5)
-    assert ch.reserved_mana(50.0, percent_less=200.0) == pytest.approx(12.5)
+    assert ch.reserved_mana(25.0, 200.0, percent_less=75.0) == pytest.approx(12.5)
+    assert ch.reserved_mana(25.0, 200.0, percent_less=200.0) == pytest.approx(12.5)
     # A negative sum raises it, uncapped.
-    assert ch.reserved_mana(50.0, percent_less=-50.0) == pytest.approx(75.0)
+    assert ch.reserved_mana(25.0, 200.0, percent_less=-50.0) == pytest.approx(75.0)
 
 
 def test_the_reductions_apply_flat_then_percent_then_more():
-    got = ch.reserved_mana(50.0, flat_reduction=10.0, percent_less=25.0,
+    got = ch.reserved_mana(25.0, 200.0, flat_reduction=5.0, percent_less=25.0,
                            more=(-20.0,))
-    assert got == pytest.approx((50.0 - 10.0) * 0.75 * 0.8)
+    assert got == pytest.approx((25.0 - 5.0) * 0.75 * 0.8 / 100.0 * 200.0)
 
 
 def test_no_reservation_falls_below_one():
-    assert ch.reserved_mana(50.0, flat_reduction=100.0) == 1.0
-    assert ch.reserved_mana(50.0, more=(-100.0,)) == 1.0
+    assert ch.reserved_mana(25.0, 200.0, flat_reduction=100.0) == 1.0
+    assert ch.reserved_mana(25.0, 200.0, more=(-100.0,)) == 1.0
+    # One POINT of mana, not one percent: a quarter of 2 is a half.
+    assert ch.reserved_mana(25.0, 2.0) == 1.0
     # A slot that reserves nothing is not raised to the floor.
-    assert ch.reserved_mana(0.0) == 0.0
+    assert ch.reserved_mana(0.0, 200.0) == 0.0
+
+
+def test_two_auras_under_water_to_blood_hold_half_the_health():
+    """Water to Blood reserves the same percentage of maximum health, and a
+    condition reads health against the whole maximum (issue #1833), so an effect
+    for "at or below half health" is always on with two auras at skill level 1.
+    The design document states the skill levels at which that stops."""
+    def held(auras: int, skill_level: int) -> float:
+        return auras * ch.reserved_mana(25.0, 1000.0, skill_level=skill_level)
+
+    assert held(2, 1) == 500.0
+    assert held(2, 2) < 500.0
+    assert [level for level in range(1, 21) if held(3, level) >= 500.0][-1] == 12
+    assert held(4, 20) >= 500.0
 
 
 def test_room_kept_unreserved_lowers_the_count():
     character = ch.Character(ch.GENERIC, level=100)
-    assert character.auras_that_fit(room=0.0) == 12   # 644 / 50
+    assert character.auras_that_fit(room=0.0) == 4   # four quarters
     assert character.auras_that_fit(room=644.0) == 0
     assert character.default_aura_room() == pytest.approx(190.0)
 
@@ -731,7 +762,7 @@ def test_the_design_document_cost_table_matches_the_code():
                 f"the Basic Attack cost cell reads {cost!r}")
         elif slot.mana_reserved > 0.0:
             assert cost.startswith(
-                f"reserves {slot.mana_reserved:g} while on"), (
+                f"reserves {slot.mana_reserved:g}% of maximum mana while on"), (
                 f"{label} cost cell reads {cost!r}")
             assert "per second" not in cost, (
                 f"{label} still reads as a drain: {cost!r}")
