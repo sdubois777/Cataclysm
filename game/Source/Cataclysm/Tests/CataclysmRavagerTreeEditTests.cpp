@@ -129,7 +129,12 @@ namespace CataclysmRavagerTreeEditTest
 			Character->SetActorLocation(FVector::ZeroVector);
 		}
 
-		/** Hold exactly these nodes, at full health and no Fervour, with no defence of its own against a blow. */
+		/**
+		 * Hold exactly these nodes, at full health and no Fervour, with no energy shield.
+		 *
+		 * ITS ARMOUR AND ITS DAMAGE REDUCTION STAND. The game reads a player's from the stat line its equipment records and
+		 * not from the attributes, so a test that measures what a hit takes sends one that cannot be mitigated.
+		 */
 		void Take(const TArray<FRavagerEditPick>& Picks) const
 		{
 			FCataclysmPassiveAllocation Allocation;
@@ -143,9 +148,6 @@ namespace CataclysmRavagerTreeEditTest
 			}
 			State->SetPassiveAllocation(Allocation, TArray<FName>());
 			Equipment->RefreshAttributes(System);
-			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetArmorAttribute(), 0.0f);
-			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
-			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
 			System->SetNumericAttributeBase(Vital::GetMaxEnergyShieldAttribute(), 0.0f);
 			System->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(), 0.0f);
 			SetFervour(0.0f);
@@ -461,6 +463,9 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerUnbreakingTest,
 		Player.SetHealthShare(1.0f);
 		FCataclysmHitDelivery Delivery;
 		Delivery.bIsDamageOverTime = bDamageOverTime;
+		// A BLOW THAT THE PLAYER'S ARMOUR, DAMAGE REDUCTION AND EVASION DO NOT LOWER, so the whole of it reaches the limit
+		// measured here. The limit comes after those steps and does not read this mark.
+		Delivery.bCannotBeMitigated = true;
 		UCataclysmSkillEffects::ApplyDirectDamage(Striker, Player.Character, Player.MaxHealth() * ShareOfMaximum, Delivery);
 		return 1.0f - Player.Health() / Player.MaxHealth();
 	};
@@ -870,7 +875,10 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerInAmongThemTest,
 	TestFalse(TEXT("control: nor does a melee Special"),
 			  Repeats(SkillOfRow(TEXT("Demonic_Greatsword_Special"), TEXT("Buried Fire")), 0.0f));
 
-	// THE REPEAT ITSELF, which the game starts a tick after the use.
+	// THE REPEAT ITSELF, which the game starts a tick after the use. AT FULL MANA: a swing lands at once where no
+	// animation is loaded, and a basic attack that hits gives mana, so only a full pool shows a cost and no gain.
+	Player.System->SetNumericAttributeBase(Vital::GetManaAttribute(),
+										   Player.System->GetNumericAttribute(Vital::GetMaxManaAttribute()));
 	for (const FCataclysmWeaponSkill* Each : {&Basic, &Cleave})
 	{
 		TestTrue(*FString::Printf(TEXT("set-up: %s asks for its repeat"), *Each->Name), Repeats(*Each, 0.0f));

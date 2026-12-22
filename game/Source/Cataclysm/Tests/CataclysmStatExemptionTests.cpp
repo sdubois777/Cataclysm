@@ -24420,7 +24420,9 @@ bool FCataclysmEveryScaledStatIsAskedForTest::RunTest(const FString&)
 		TEXT("EveryStatTheDataScales"),
 		[&Scaled](const FName&, const FCataclysmPassiveEffectRow& Row)
 		{
-			if (!Row.Scale.IsEmpty())
+			// NOT A ROW WITH AN ACTION, which names no stat: its scale is read when its event happens, as the chance of In
+			// Among Them to repeat a skill is (the owner's Ravager tree edit, 2026-12-21).
+			if (!Row.Scale.IsEmpty() && Row.Action.IsEmpty())
 			{
 				Scaled.Add(Row.Stat);
 			}

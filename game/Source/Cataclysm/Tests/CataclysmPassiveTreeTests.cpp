@@ -36,6 +36,7 @@
 // For the three Fervour rate stat names and the function that reads one back
 // through the stat pipeline. Issue #978.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmWarFervour.h"
 // For putting a real bleed on a real character. Issue #962.
 #include "AbilitySystem/CataclysmSkillEffects.h"
 // For `StatusTagFor`, which names a Cripple or a Weaken as a skill does.
@@ -11911,10 +11912,15 @@ namespace CataclysmPlainRowTest
 	 * points rather than per point, so "figure times the points" is not what it
 	 * does. It skips one Ravager row today, and the two rows with Min Points are
 	 * covered by `Cataclysm.AtPointsRows.*`.
+	 *
+	 * AND NO ACTION, since the owner's Ravager tree edit of 2026-12-21: a row with
+	 * an action states what happens at an event and names no stat, so no stat line
+	 * can carry it. It skips one Ravager row, the stun of Nothing Moves You
+	 * (`Ravager_keystone_a_kB#3`).
 	 */
 	bool IsPlain(const FCataclysmPassiveEffectRow& Row)
 	{
-		return Row.Condition.IsEmpty() && Row.Scale.IsEmpty()
+		return Row.Condition.IsEmpty() && Row.Scale.IsEmpty() && Row.Action.IsEmpty()
 			&& Row.RequiredTags.IsEmpty() && Row.Option == 0 && Row.MinPoints == 0;
 	}
 
@@ -14312,10 +14318,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoGroundGivenWidensTheRadiusTest,
  * 2026-11-24.
  *
  * "Your Fervour does not decay." Until then it widened the no-decay radius from
- * 4 metres to 8, which this test measured. Its row is now
+ * 4 metres to 8, which this test measured. Its row then became
  * `fervour_decay_per_second` in the `removed` bucket, which takes the starting
  * node's 5 a second to nothing whatever else reaches it; the enchantment of the
  * same sentence is the precedent.
+ *
+ * THREE ROWS SINCE THE OWNER'S RAVAGER TREE EDIT OF 2026-12-21, one for each rate
+ * at which Fervour decays, because a character of another class may take this
+ * node: the Ravager's, named above, `fervour_kill_decay_per_second` (the Shadow's
+ * and the Death classes') and `fervour_decay_out_of_combat_per_second` (the
+ * Bulwark's and the Berserker's). This test measures the Ravager's.
+ * `Cataclysm.RavagerTreeEdit.NoGroundGivenAndNowhereToRunStopTheDecayOfEveryClass`
+ * measures all three.
  *
  * NO ENEMY AND A LONG TIME, the starting node's worst case: without the
  * keystone the bar drains once the grace lapses, with it nothing drains.
@@ -14342,13 +14356,22 @@ bool FCataclysmNoGroundGivenWidensTheRadiusTest::RunTest(const FString&)
 
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, FName(NoGroundGiven));
-	if (!TestEqual(TEXT("No Ground Given carries one row"), Effects.Num(), 1))
+	if (!TestEqual(TEXT("No Ground Given carries three rows"), Effects.Num(), 3))
 	{
 		return false;
 	}
-	TestEqual(TEXT("on the decay rate"), Effects[0]->Stat,
-			  FString(UCataclysmFervour::DecayPerSecondStat));
-	TestEqual(TEXT("which it removes"), Effects[0]->ValueKind, FString(TEXT("removed")));
+	TSet<FString> Removed;
+	for (const FCataclysmPassiveEffectRow* Each : Effects)
+	{
+		TestEqual(*FString::Printf(TEXT("its row on %s removes it"), *Each->Stat), Each->ValueKind,
+				  FString(TEXT("removed")));
+		Removed.Add(Each->Stat);
+	}
+	TestTrue(TEXT("one is on the Ravager's decay rate"), Removed.Contains(FString(UCataclysmFervour::DecayPerSecondStat)));
+	TestTrue(TEXT("one is on the decay rate after a kill"),
+			 Removed.Contains(FString(UCataclysmFervour::KillDecayPerSecondStat)));
+	TestTrue(TEXT("and one is on the decay rate out of combat"),
+			 Removed.Contains(FString(FCataclysmWarFervour::OutOfCombatDecayPerSecondStat)));
 
 	// WITHOUT THE KEYSTONE: nobody near, so the bar drains once the grace lapses.
 	Hold(Player, {{FName(StartingNode), 1}});
