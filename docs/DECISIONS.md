@@ -2,6 +2,29 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Imps a taken Gatekeeper called come back on the player's side after a load
+
+**SAID FIRST.** Not run in Unreal when this was written, and nobody has played it. Found by reading, not in play.
+
+**WHAT WAS WRONG.** A taken Gatekeeper's Imps fight for the player and stay on the player's side after it dies. A save named
+only the creatures the player commands itself, so a load put the Imps back as enemies, on the list that holds the stairs
+shut, and beside a Gatekeeper that did not count them.
+
+**WHAT CHANGED.**
+- A saved creature says whether it follows a thrall, and which saved creature that is: `bFollowsAThrall` and
+  `CommandersRecord`, new, -1 when that one is dead. No version step: a file without them reads "follows none", and its
+  creature comes back as it did before.
+- **A load puts such a creature on the player's side, off the floor's list, paying nothing for its death.** Its Gatekeeper
+  has it again, and counts it toward the six it may have alive. The dead Gatekeeper's belong to nobody, as before the save.
+
+**A JUDGEMENT OF THE COORDINATING SESSION**, 2026-12-21, on the recommendation in the list of faults. The owner's "Keep them
+(Recommended)" of 2026-12-04 was about the player's own minions, gadgets and traps; this follows it. Leaving the Imps out of
+the save was the other way, and was not taken: a player would lose them by loading.
+
+**Tests:** `Cataclysm.ThrallFollowerSave.`, one, through a save and a load; the example run file holds both fields.
+
+---
+
 ## 2026-12-21 — A held basic attack swings at the weapon's stated speed: a ranged one's use ends as the shot leaves the hand, and no interval is rounded up to a whole frame
 
 **SAID FIRST.**

@@ -924,6 +924,11 @@ bool FCataclysmSaveRunFixtureKeepsTheFloor::RunTest(const FString&)
 	TestEqual(TEXT("and which modifier it is"), Boss.ModifierRows[0],
 		FName(TEXT("Demonic_Hellfire_Aura")));
 	TestEqual(TEXT("where the boss was standing"), Boss.Location, FVector(1250.5, -640.25, 96.0));
+	// AND WHOM IT FOLLOWS, since 2026-12-21: the thrall beside it, the second of the two. Neither value is the default.
+	TestTrue(TEXT("that it follows a thrall"), Boss.bFollowsAThrall);
+	TestEqual(TEXT("and which record that thrall is"), Boss.CommandersRecord, 1);
+	TestTrue(TEXT("CONTROL: the second creature is a thrall"), Read->Floor.Creatures[1].bCommandedByThePlayer);
+	TestFalse(TEXT("CONTROL: and follows none"), Read->Floor.Creatures[1].bFollowsAThrall);
 
 	if (Read->Floor.Characters.Num() != 1)
 	{
