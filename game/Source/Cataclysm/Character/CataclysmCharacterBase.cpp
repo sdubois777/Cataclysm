@@ -38,6 +38,7 @@
 // For Chronomancer's Time-Lock's temporal rift, which appears by itself. Ruled 2026-10-19.
 #include "AbilitySystem/CataclysmTimeLockRift.h"
 #include "Character/CataclysmEnemyModifiers.h"
+#include "Character/CataclysmTimerSpread.h"
 // For the capsule whose mask filter says which bodies pass through it. Issue #2861.
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -107,13 +108,16 @@ void ACataclysmCharacterBase::BeginPlay()
 	// attribute-based modifiers is both harder to read and impossible to test
 	// without an ability system -- whereas UCataclysmRegeneration::GainPerStep
 	// and ShieldMayRefill can be checked with plain numbers.
+	//
+	// THE FIRST DELAY IS EACH CHARACTER'S OWN, since 2026-12-21, so that the creatures of a floor, all made in one frame,
+	// do not take every step in one frame. After it the steps are `StepSeconds` apart and worth the same as before.
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().SetTimer(
 			RegenerationTimer, this,
 			&ACataclysmCharacterBase::RegenerationStep,
 			UCataclysmRegeneration::StepSeconds, /*bLoop=*/true,
-			/*InFirstDelay=*/UCataclysmRegeneration::StepSeconds);
+			/*InFirstDelay=*/FirstSteps().NextFirstDelaySeconds(World, UCataclysmRegeneration::StepSeconds));
 	}
 }
 
@@ -573,6 +577,18 @@ bool ACataclysmCharacterBase::IsRegenerating() const
 	const UWorld* World = GetWorld();
 	return World
 		&& World->GetTimerManager().IsTimerActive(RegenerationTimer);
+}
+
+float ACataclysmCharacterBase::SecondsUntilNextStep() const
+{
+	const UWorld* World = GetWorld();
+	return World ? World->GetTimerManager().GetTimerRemaining(RegenerationTimer) : -1.0f;
+}
+
+FCataclysmTimerSpread& ACataclysmCharacterBase::FirstSteps()
+{
+	static FCataclysmTimerSpread Spread;
+	return Spread;
 }
 
 float ACataclysmCharacterBase::SecondsSinceLastDamage() const

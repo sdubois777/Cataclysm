@@ -2,6 +2,55 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Characters made in one frame take their quarter-second steps in different frames
+
+**SAID FIRST.**
+- **Nobody has played it.**
+- **How much time it saves is not measured yet.** The figures under WHY are from before the change.
+- **The automation tests do not run with it**, except two. A test world keeps every first step together, as it was.
+
+**WHY.** Every character does a list of small jobs four times a second (`ACataclysmCharacterBase::RegenerationStep`: its
+regeneration, its auras, its modifiers' clocks). The creatures of a floor are all made in one frame and each waited the
+same quarter of a second for its first step, so all of them did those jobs in one frame, and went on doing so. In the
+frame benchmark's scene, played once on 2026-12-21 without a window, with about 220 creatures standing:
+
+| | Every fifteenth frame | The frames between |
+|---|---|---|
+| Timers, on the game thread | 6.0 ms | less than 2 ms |
+| The game thread, median | 24.3 ms | 18.6 to 19.9 ms |
+
+Those frames were 7.3% of all the frames measured, and 29% of the slowest twentieth. Issue #3032 asks for a steady 60
+frames a second, which is 16.67 ms a frame.
+
+**WHAT CHANGED.** Each character's first step now comes after a delay of its own, above zero and at most a quarter of a
+second. The delays are spread evenly by the golden ratio, as the creatures' thinking has been since issue #1543. That
+arithmetic and the count of characters in each world are now in one class, `FCataclysmTimerSpread`, which both use.
+
+**WHAT DOES NOT CHANGE.**
+- The time between two steps, a quarter of a second, and what each step gives or takes. The coordinating session's
+  condition, 2026-12-21.
+- When a creature thinks first. The arithmetic is the one it had.
+
+**WHAT IT DOES IN PLAY.** A character's first step can come sooner after it appears than before, by less than a quarter of
+a second. Creatures that appeared at different moments already took their steps at different moments, so no rule could
+count on two creatures stepping together.
+
+**THE TESTS' WORLDS KEEP THE STEPS TOGETHER**, through `CataclysmTestWorld::KeepFirstStepsTogether`, a setter only tests
+call. The coordinating session's condition: a test that counts steps from a creature's creation gets a fixed first delay
+and not a changed expectation. It is said for every test world that begins play rather than in single tests, a judgement:
+what a test reads should not depend on how many characters it made first. The two tests of the spread turn it off.
+
+**TESTS.** `Cataclysm.Regeneration.CreaturesMadeInOneFrameTakeTheirStepsInDifferentFrames` makes 45 creatures in one
+frame and allows at most 5 first steps in any frame at 60 frames a second.
+`Cataclysm.Regeneration.WhateverItsFirstDelayACharacterStepsEveryQuarterSecondForTheSameAmount` moves the clock and
+measures the steps of three characters with three different first delays.
+`tools/tests/test_ai_first_think_is_counted_per_world.py` holds that both timers are spread by their own world's count.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmTimerSpread.*`, new; `CataclysmCharacterBase.*` and
+`CataclysmEnemyController.*` in the same folder; `game/Source/Cataclysm/Tests/CataclysmTestWorld.h`.
+
+---
+
 ## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
 
 **SAID FIRST.**
