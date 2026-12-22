@@ -80,9 +80,6 @@ public:
 	/** From how far away, in metres: the starting node's 3 and Stretched Neck's tenths. */
 	static const TCHAR* ReachMetresStat;
 
-	/** The event raised for each enemy eaten, naming it. */
-	static const TCHAR* EnemyEatenEvent;
-
 	/** The rung from which an enemy is "Elite or stronger" (`game/Data/EnemyRarities.csv`). */
 	static constexpr int32 EliteRung = 1;
 

@@ -470,6 +470,9 @@ HOOKS = {
                 "announcing a creature's telegraphed ability as a skill "
                 "used, which the movement state reads to know when a "
                 "creature last attacked, issue #41",
+            "UCataclysmMadness::NoteAttackConnects":
+                "a creature's attack striking the creature itself when its stacks of madness ask for it, whether or not "
+                "the attack hit anybody (Broken Mind of the Avatar of Madness), 2026-12-22",
         },
         "questions": set(),
     },
@@ -492,6 +495,9 @@ HOOKS = {
             "UCataclysmMinionThreat::NoteAttackBegun":
                 "the minion threat table hearing an attack begun at the "
                 "player or one of its minions as its wind-up starts, 2026-12-09",
+            "UCataclysmMadness::NoteAttackConnects":
+                "a creature's attack striking the creature itself when its stacks of madness ask for it, whether or not "
+                "the attack hit anybody (Broken Mind of the Avatar of Madness), 2026-12-22",
         },
         "questions": {
             "UCataclysmCombatEvents::In",

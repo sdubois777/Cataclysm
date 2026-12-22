@@ -11761,7 +11761,7 @@ void UCataclysmAbilitySystemComponent::DrainEnemiesEaten()
 		// ONE GONE SINCE WAS EATEN ALL THE SAME, so its event is raised naming nobody.
 		const FCataclysmEatenWaiting Next = Eating.Waiting[0];
 		Eating.Waiting.RemoveAt(0);
-		ActOnEvent(FName(UCataclysmEating::EnemyEatenEvent), Next.SkillTags.GetPtrOrNull(), 0.0f, /*bLanded=*/true,
+		ActOnEvent(FName(TEXT("enemy_eaten")), Next.SkillTags.GetPtrOrNull(), 0.0f, /*bLanded=*/true,
 				   Next.Enemy.Get());
 	}
 }
