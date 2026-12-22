@@ -3161,9 +3161,16 @@ UCataclysmStrikeSkill* UCataclysmStrikeSkill::HeldSwingOn(const AActor* Who)
 	return nullptr;
 }
 
-bool UCataclysmStrikeSkill::IsHoldingASwing(const AActor* Who)
+bool UCataclysmStrikeSkill::HoldStopsWalking(const AActor* Who)
 {
-	return HeldSwingOn(Who) != nullptr;
+	const UCataclysmStrikeSkill* Held = HeldSwingOn(Who);
+	return Held && Held->WalksWhileHoldingPercent() <= 0.0f;
+}
+
+float UCataclysmStrikeSkill::HeldWalkPercentOn(const AActor* Who)
+{
+	const UCataclysmStrikeSkill* Held = HeldSwingOn(Who);
+	return Held ? Held->WalksWhileHoldingPercent() : 0.0f;
 }
 
 bool UCataclysmStrikeSkill::HoldBreaksOn(const TCHAR* What) const
@@ -3241,11 +3248,32 @@ void UCataclysmStrikeSkill::BeginTheHold()
 			Params.ChargeTime, /*bLoop=*/false);
 	}
 
+	// THE PRESS HAS WORKED THE WALKING SPEED OUT ALREADY, for a use that slows, and nothing was held then.
+	RefreshTheWalkForTheHold();
+
 	UE_LOG(LogCataclysm, Verbose,
 		TEXT("'%s' is drawn back. It goes in %.1f seconds, or sooner if let "
 			 "go, for between %.0f%% and %.0f%%."),
 		*SkillName, Params.ChargeTime, ChargedDamagePercent(0.0f),
 		ChargedDamagePercent(Params.ChargeTime));
+}
+
+void UCataclysmStrikeSkill::StopHolding()
+{
+	bHolding = false;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(HoldTimer);
+	}
+	RefreshTheWalkForTheHold();
+}
+
+void UCataclysmStrikeSkill::RefreshTheWalkForTheHold() const
+{
+	if (ACataclysmPlayerCharacter* Walker = Cast<ACataclysmPlayerCharacter>(Avatar()))
+	{
+		Walker->RefreshMovementSpeed();
+	}
 }
 
 float UCataclysmStrikeSkill::SecondsOfHoldSoFar() const
@@ -3307,11 +3335,7 @@ int32 UCataclysmStrikeSkill::ReleaseTheSwing()
 	// `ApplyHit`, which can kill what it touches, and a death reaches
 	// `UCataclysmSkillEffects::MarkDead` -- so a swing that is still marked as
 	// held could be broken by the consequences of its own blow.
-	bHolding = false;
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().ClearTimer(HoldTimer);
-	}
+	StopHolding();
 
 	const int32 Caught = SwingOnce(ReleasedAtPercent);
 
@@ -3348,11 +3372,7 @@ void UCataclysmStrikeSkill::LetTheHoldFinish()
 	// only introduce a disagreement with the thing that just woke this up.
 	ReleasedAtPercent = ChargedDamagePercent(Params.ChargeTime);
 
-	bHolding = false;
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().ClearTimer(HoldTimer);
-	}
+	StopHolding();
 
 	const int32 Caught = SwingOnce(ReleasedAtPercent);
 
@@ -3380,12 +3400,8 @@ void UCataclysmStrikeSkill::BreakTheHold(const FString& What)
 		return;
 	}
 
-	bHolding = false;
 	ReleasedAtPercent = 0.0f;
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().ClearTimer(HoldTimer);
-	}
+	StopHolding();
 
 	UE_LOG(LogCataclysm, Verbose,
 		TEXT("'%s' was broken by %s after %.1f seconds. Nothing lands."),
@@ -3438,6 +3454,16 @@ float UCataclysmStrikeSkill::CutsMeleeAttackersPercentWithRows() const
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(HoldCutsMeleeAttackersPercentStat), SkillTags, 0.0f))
+				: 0.0f;
+}
+
+const TCHAR* UCataclysmStrikeSkill::HoldWalkSpeedPercentStat = TEXT("hold_walk_speed_percent");
+
+float UCataclysmStrikeSkill::WalksWhileHoldingPercent() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Clamp(Mine->StatForSkill(FName(HoldWalkSpeedPercentStat), SkillTags, 0.0f), 0.0f, 100.0f)
 				: 0.0f;
 }
 
@@ -3805,7 +3831,10 @@ void UCataclysmStrikeSkill::EndAbility(
 		World->GetTimerManager().ClearTimer(RepeatTimer);
 		World->GetTimerManager().ClearTimer(FinishTimer);
 	}
-	bHolding = false;
+	if (bHolding)
+	{
+		StopHolding();
+	}
 
 	// AND A RING STILL TRAVELLING STOPS WITH THE USE, the caster's death among the ways it ends (judgement (c),
 	// accepted 2026-12-14).

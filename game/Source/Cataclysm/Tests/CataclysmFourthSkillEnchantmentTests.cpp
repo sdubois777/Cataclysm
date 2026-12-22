@@ -24,13 +24,16 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "GameplayEffect.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -101,6 +104,15 @@ namespace CataclysmFourthSkillEnchantmentTest
 	constexpr const TCHAR* SoulLashTags =
 		TEXT("Item.Weapon.Whip, Element.Death, Type.Strike, Type.Melee, Keyword.DoT.Necrosis, Keyword.CC, Slot.Heavy");
 	constexpr const TCHAR* SoulLashRowTags = TEXT("Item.Weapon.Whip, Element.Death, Slot.Heavy");
+
+	/** Backswing, the Demonic Greatsword's heavy, verbatim, and its 191%, the least it lands for. */
+	constexpr const TCHAR* BackswingCell =
+		TEXT("Radius=4.5; Angle=140; Burn=1; ChargeTime=2; MinDamagePercent=191; MaxDamagePercent=382; "
+			 "ChargeBreaksOn=Stagger");
+	constexpr const TCHAR* BackswingTags =
+		TEXT("Item.Weapon.Greatsword, Element.Demonic, Type.Strike, Type.Melee, Type.AOE.PointBlank, Keyword.DoT.Burn, "
+			 "Slot.Heavy");
+	constexpr const TCHAR* BackswingRowTags = TEXT("Item.Weapon.Greatsword, Element.Demonic, Slot.Heavy");
 
 	/** One line of a worn enchantment, scoped by a tag cell. Flat, as every row of this batch is. */
 	struct FRow
@@ -294,6 +306,62 @@ namespace CataclysmFourthSkillEnchantmentTest
 		Wall->SetActorLocation(Centre);
 		return Wall;
 	}
+
+	/** The whole walking speed of `FWalkingPlayer`, in metres per second. */
+	constexpr float WalksAt = 6.0f;
+
+	/**
+	 * A player character with a player state of its own at the origin, facing +X, walking at `WalksAt`, that wears `Rows`.
+	 * Made as `Cataclysm.SkillUseSlow.`'s is: the rows before the pawn exists, the figures again once it has taken its
+	 * state, which equips the weapon a player starts with. AT TWO ATTACKS A SECOND, so a Heavy's use of one and a half swings
+	 * is 0.75 s.
+	 */
+	struct FWalkingPlayer
+	{
+		FWalkingPlayer(UWorld* World, const TArray<FRow>& Rows)
+		{
+			ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+			System = State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
+			if (!System)
+			{
+				return;
+			}
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetMovementSpeedAttribute(), WalksAt);
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			Inputs.FindOrAdd(FName(TEXT("movement_speed"))).Base = WalksAt;
+			for (const FRow& Row : Rows)
+			{
+				Inputs.FindOrAdd(FName(Row.Stat)).Modifiers.Add(LineOf(Row));
+			}
+			System->SetStatInputs(MoveTemp(Inputs));
+
+			Character = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+			if (!Character)
+			{
+				return;
+			}
+			Character->SetPlayerState(State);
+			Character->OnRep_PlayerState();
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+		}
+
+		bool IsReady() const
+		{
+			return System && Character && Character->GetCharacterMovement();
+		}
+
+		/** The walking speed now, as a share of the whole. */
+		float WalkShare() const
+		{
+			return Character->GetCharacterMovement()->MaxWalkSpeed
+				/ (WalksAt * ACataclysmPlayerCharacter::CentimetresPerMetre);
+		}
+
+		UCataclysmAbilitySystemComponent* System = nullptr;
+		ACataclysmPlayerCharacter* Character = nullptr;
+	};
 
 	/** How many patches of ground `Owner` has standing. */
 	int32 PatchesOf(UWorld* World, const AActor* Owner)
@@ -1283,6 +1351,123 @@ bool FCataclysmSoulLashTearsNecrosisOutTest::RunTest(const FString&)
 			TestEqual(*FString::Printf(TEXT("%s: HOW STRONG THE NECROSIS ON %s IS, IN THE LASH'S OWN"), This.What, Names[Who]),
 					  Took[Who] / LashsOwn, This.Takes[Who], 0.02f);
 		}
+	}
+	return true;
+}
+
+// ==========================================================================
+// Backswing: DEM-GS-H-2
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBackswingWalkTest,
+	"Cataclysm.FourthSkillEnchantment.BackswingLetsItsUserWalkAt30PercentWhileItIsHeldAndAFullHoldTakesThreeSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "You can walk at 30% speed while holding Backswing, but a full hold takes 3 seconds": `hold_walk_speed_percent`, 30, and
+ * `shape_charge_time`, one second more.
+ *
+ * A PLAYER HOLDS IT, since only a player's walking speed has the slow of a use in it. Each lane is a world of its own, with
+ * one enemy 2.5 m in front. WHAT THE MOVEMENT GATE ASKS is tested (`HoldStopsWalking`); that the step is then taken is not,
+ * because no automation test has a player controller. The figure read is the percent the swing landed for, since the weapon
+ * a player starts with adds its own bonus to what the enemy loses. A TIMER FIRES UP TO 0.1 S LATE in a test world, so what
+ * a full hold takes is read 0.2 s before and 0.2 s after.
+ */
+bool FCataclysmBackswingWalkTest::RunTest(const FString&)
+{
+	using namespace CataclysmFourthSkillEnchantmentTest;
+
+	struct FLane
+	{
+		const TCHAR* What;
+		bool bRow;
+		/** Whether the user also holds "your movement speed cannot be reduced". */
+		bool bSpeedKept;
+		/** Whether the slow of the use is ended while the swing is held, as a movement skill's press ends it. */
+		bool bMovementPress;
+		/** When the key comes up, in seconds after the press; below nought for never. */
+		float LetGoAfter;
+		/** The walking speed as a share of the whole: held, held after the movement skill's press, and after the swing. */
+		float Held;
+		float HeldAfterThePress;
+		float After;
+		/** What the swing lands for: 191% at once, rising to 382%. */
+		float Percent;
+	};
+	const FLane Lanes[] = {
+		{TEXT("CONTROL without the row"), false, false, true, -1.0f, 0.7f, 1.0f, 1.0f, 382.0f},
+		{TEXT("held whole"), true, false, true, -1.0f, 0.3f, 0.3f, 1.0f, 382.0f},
+		{TEXT("let go after 2 s"), true, false, false, 2.0f, 0.3f, 0.3f, 1.0f, 318.3f},
+		{TEXT("let go at once, its use still running"), true, false, false, 0.0f, 0.3f, 0.3f, 0.7f, 191.0f},
+		{TEXT("nothing may lower its speed"), true, true, false, -1.0f, 1.0f, 1.0f, 1.0f, 382.0f},
+	};
+	for (const FLane& This : Lanes)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		TArray<FRow> Rows;
+		if (This.bRow)
+		{
+			Rows.Add({UCataclysmStrikeSkill::HoldWalkSpeedPercentStat, 30.0f, BackswingRowTags});
+			Rows.Add({TEXT("shape_charge_time"), 1.0f, BackswingRowTags});
+		}
+		if (This.bSpeedKept)
+		{
+			Rows.Add({ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat, 1.0f, TEXT("")});
+		}
+		const FWalkingPlayer User(World, Rows);
+		ACataclysmEnemyCharacter* Enemy = EnemyAt(World, FVector(2.5f * M, 0.0f, 0.0f));
+		UCataclysmStrikeSkill* Swing = User.IsReady()
+			? Grant<UCataclysmStrikeSkill>(User.Character, ECataclysmAbilitySlot::Heavy, BackswingCell, BackswingTags,
+										   TEXT("Backswing"), 191.0f)
+			: nullptr;
+		const auto Say = [&This](const TCHAR* What) { return FString::Printf(TEXT("%s: %s"), This.What, What); };
+		if (!TestTrue(Say(TEXT("set-up: a player, an enemy and the swing")), Enemy && Swing)
+			|| !TestEqual(Say(TEXT("set-up: it walks at its whole speed")), User.WalkShare(), 1.0f, 0.001f)
+			|| !TestTrue(Say(TEXT("set-up: the key goes down")), UseAfresh(User.Character, Swing, ECataclysmAbilitySlot::Heavy))
+			|| !TestTrue(Say(TEXT("set-up: the swing is held")), Swing->IsHoldingASwing()))
+		{
+			return false;
+		}
+
+		TestEqual(Say(TEXT("whether the hold stops its user walking")),
+				  UCataclysmStrikeSkill::HoldStopsWalking(User.Character), !This.bRow);
+		TestEqual(Say(TEXT("the share of its speed it has while holding")), User.WalkShare(), This.Held, 0.001f);
+		TestEqual(Say(TEXT("what keeps pace with it goes at its whole speed")), User.Character->WalkSpeedToKeepPaceWithCm(),
+				  WalksAt * M, 0.1f);
+		if (This.bMovementPress)
+		{
+			User.System->EndTheSkillUseSlow();
+			TestEqual(Say(TEXT("and once a movement skill's press has ended the slow of the use")), User.WalkShare(),
+					  This.HeldAfterThePress, 0.001f);
+		}
+
+		if (This.LetGoAfter >= 0.0f)
+		{
+			if (This.LetGoAfter > 0.0f)
+			{
+				CataclysmTestWorld::RunClock(World, This.LetGoAfter);
+			}
+			TestTrue(Say(TEXT("it is still held when the key comes up")), Swing->IsHoldingASwing());
+			Swing->ReleaseTheSwing();
+		}
+		else
+		{
+			CataclysmTestWorld::RunClock(World, (This.bRow ? 3.0f : 2.0f) - 0.2f);
+			TestTrue(Say(TEXT("0.2 s before a full hold it is still held")), Swing->IsHoldingASwing());
+			CataclysmTestWorld::RunClock(World, 0.4f);
+		}
+		TestFalse(Say(TEXT("it is held no longer")), Swing->IsHoldingASwing());
+		TestFalse(Say(TEXT("and stops nobody walking")), UCataclysmStrikeSkill::HoldStopsWalking(User.Character));
+		// A HOLD OF 2 S IS MEASURED ON THE CLOCK, whose step is 0.05 s: 3.2 of these percent.
+		TestEqual(Say(TEXT("what the swing landed for")), Swing->ReleasedAtPercent, This.Percent, 7.0f);
+		TestTrue(Say(TEXT("and it struck the enemy")), LostBy(Enemy) > 0.0f);
+		TestEqual(Say(TEXT("the share of its speed it has after the swing")), User.WalkShare(), This.After, 0.001f);
 	}
 	return true;
 }

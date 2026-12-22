@@ -162,8 +162,11 @@ public:
 
 	/**
 	 * Writes a walking speed, in metres per second, with the skill-use slow applied last when a use is slowing this
-	 * character and `bSlowRemoved` is false, and records whether it was applied, for `WalkSpeedToKeepPaceWithCm`. The
+	 * character and `bSlowRemoved` is false, and records what share it left, for `WalkSpeedToKeepPaceWithCm`. The
 	 * one writer `RefreshMovementSpeed` uses. A non-positive speed is refused, as `ApplyMovementSpeed` refuses it.
+	 *
+	 * A HELD SWING THAT A ROW LETS ITS USER WALK WITH STATES THE SHARE ITSELF, in place of the use's, for as long as it is
+	 * held: Backswing's skill enchantment, 30% (`UCataclysmStrikeSkill::HoldWalkSpeedPercentStat`, DEM-GS-H-2, 2026-12-21).
 	 */
 	void ApplyWalkSpeedWithTheSkillUseSlow(float MetresPerSecond, bool bSlowRemoved);
 
@@ -1194,11 +1197,11 @@ private:
 	FDelegateHandle SkillUseSlowChangedHandle;
 
 	/**
-	 * Set, the walking speed on the movement component has the skill-use slow in it. Written by
-	 * `ApplyWalkSpeedWithTheSkillUseSlow` and cleared by every `ApplyMovementSpeed`, so the speed before the slow is
+	 * The share the skill-use slow left of the walking speed on the movement component: 1 with none in it. Written by
+	 * `ApplyWalkSpeedWithTheSkillUseSlow` and set back to 1 by every `ApplyMovementSpeed`, so the speed before the slow is
 	 * worked out from the speed now and not kept beside it, where a direct write of the speed would leave it stale.
 	 */
-	bool bSkillUseSlowInTheWalkSpeed = false;
+	float UseShareInTheWalkSpeed = 1.0f;
 
 	/** Re-asks for the movement speed when the class resource pool or its
 	 *  maximum moves, so a bonus conditioned on the pool being full reaches the

@@ -462,7 +462,9 @@ bool ACataclysmPlayerController::PawnCannotWalk() const
 	// skill may be holding them still. The Greatsword's Backswing is "you cannot
 	// move while holding" and its The Whole Weight "you cannot move, act or be
 	// healed", so while either is drawn back the character stands where it is.
-	// Issue #1141.
+	// Issue #1141. UNLESS A ROW LETS IT WALK, which `HoldStopsWalking` asks:
+	// Backswing's skill enchantment, "You can walk at 30% speed while holding
+	// Backswing" (DEM-GS-H-2, 2026-12-21).
 	//
 	// THE THIRD AND THE FOURTH BELONG TOGETHER, though one is a skill moving the
 	// player and the other a skill rooting them. Both are things the player
@@ -519,7 +521,7 @@ bool ACataclysmPlayerController::PawnCannotWalk() const
 	return IsPawnStunned() || IsPawnPinned()
 		|| UCataclysmMovementSkill::IsBeingWalkedByASkill(GetPawn())
 		|| UCataclysmMovementSkill::IsSinking(GetPawn())
-		|| UCataclysmStrikeSkill::IsHoldingASwing(GetPawn())
+		|| UCataclysmStrikeSkill::HoldStopsWalking(GetPawn())
 		|| UCataclysmProjectileSkill::IsHoldingACast(GetPawn())
 		|| UCataclysmSkillEffects::CannotWalkByARow(GetPawn());
 }

@@ -1939,7 +1939,7 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * THE WAR WEAPON SKILLS' SLICE WS4d (issue #2972, the WS4 plan's P21): `HoldsDuringDelay=1` beside `CastDelay` on a
 	 * Projectile. While the use waits out its delay the caster cannot walk, as a held swing roots its caster:
 	 * `UCataclysmProjectileSkill::IsHoldingACast`, which `ACataclysmPlayerController::PawnCannotWalk` asks beside
-	 * `UCataclysmStrikeSkill::IsHoldingASwing`. Other skills are not refused (Warlord's Decree's channel refuses none),
+	 * `UCataclysmStrikeSkill::HoldStopsWalking`. Other skills are not refused (Warlord's Decree's channel refuses none),
 	 * and a death breaks the hold and resolves nothing (`UCataclysmSkillEffects::MarkDead`), as a cancel does. The War
 	 * Warhammer's Worldbreaker, "Channel for 1.5 seconds then bring your hammer down ... at a target location up to 8
 	 * meters away", as the coordinating session ruled on 2026-11-29. The parser refuses any figure but 1, and the key with

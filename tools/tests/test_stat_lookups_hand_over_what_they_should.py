@@ -1996,6 +1996,11 @@ INVENTORY = {
         "DTH-WHP-H-7, 2026-12-21), asked with the skill's tags; a distance and no "
         "blow's figure",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(HoldWalkSpeedPercentStat), SkillTags, 0.0f'):
+        "the share of its walking speed a player walks at while it holds a swing "
+        "(Backswing's skill enchantment, DEM-GS-H-2, 2026-12-21), asked with the "
+        "skill's tags; a speed and no blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(CashInDealtToStruckPercentStat), SkillTags, 0.0f'):
         "the share of a cash-in the enemy struck loses as well (Quietus's "
         "skill enchantment, DTH-FST-U-1, 2026-12-21), asked with the skill's "

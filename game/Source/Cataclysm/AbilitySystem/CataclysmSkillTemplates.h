@@ -1090,7 +1090,8 @@ public:
 	static UCataclysmStrikeSkill* HeldSwingOn(const AActor* Who);
 
 	/**
-	 * Whether a swing is being held on this character.
+	 * Whether a swing held on this character stops it from walking: a held swing whose user no row lets walk
+	 * (`HoldWalkSpeedPercentStat`).
 	 *
 	 * READ BY THE MOVEMENT GATE. Both rows say the caster is rooted --
 	 * Backswing "you cannot move while holding", The Whole Weight "you cannot
@@ -1098,7 +1099,7 @@ public:
 	 * `ACataclysmPlayerController::PawnCannotWalk` is where every movement site
 	 * in the project asks one question about whether a step is allowed.
 	 */
-	static bool IsHoldingASwing(const AActor* Who);
+	static bool HoldStopsWalking(const AActor* Who);
 
 	/**
 	 * What the swing lands for, as percent of weapon damage, for a hold of this
@@ -1181,7 +1182,8 @@ public:
 	 * being shoved, which is exactly what this project's vocabulary calls a
 	 * stagger: `Keyword.Stagger` is described as "stagger and knockback
 	 * effects". A row naming either breaks on a displacement. No row names
-	 * `Movement` today.
+	 * `Movement` today. A row may let a holder walk since 2026-12-21
+	 * (`HoldWalkSpeedPercentStat`), and its steps break nothing: a displacement does.
 	 */
 	bool HoldBreaksOn(const TCHAR* What) const;
 
@@ -1191,7 +1193,7 @@ public:
 	 * `Acting` AND `Healing` ARE THE TWO VALUES, and one row states either: The
 	 * Whole Weight's "you cannot move, act or be healed". Moving is not one of
 	 * them, because every held swing roots its caster and needs no key to say
-	 * so. Issue #1162.
+	 * so, unless a worn row lets it walk (`HoldWalkSpeedPercentStat`). Issue #1162.
 	 */
 	bool HoldForbids(const TCHAR* What) const;
 
@@ -1248,6 +1250,27 @@ public:
 	/** How many melee attackers this hold has cut, and the percent of the last cut. Read by tests. */
 	int32 MeleeAttackersCut = 0;
 	float LastCutPercent = 0.0f;
+
+	/**
+	 * `hold_walk_speed_percent`: "You can walk at 30% speed while holding Backswing, but a full hold takes 3 seconds"
+	 * (Backswing's skill enchantment, DEM-GS-H-2, accepted by the coordinating session 2026-12-21). The second half of the
+	 * sentence is a row of `shape_charge_time`, one second more, so the same time held is worth less. Flat, a percentage of
+	 * the walking speed, asked with the skill's tags; rows ADD, up to 100. Above nought, the movement gate lets the holder
+	 * walk (`HoldStopsWalking`), and `ACataclysmPlayerCharacter` walks at this share of its speed IN PLACE OF the 70% a
+	 * skill in use leaves (`SkillUseMovementSpeedShare`), not multiplied with it. FOR AS LONG AS THE SWING IS HELD, so a
+	 * movement skill's press, which ends the slow of a use, does not end it. What removes the slow of a use removes this
+	 * one too ("your movement speed cannot be reduced"); an immunity to Slow removes neither. The swing goes from where its
+	 * user stands when it is let go, and walking does not break the hold (judgements of the proposal and of the building
+	 * session). Path of Exile 2's Perfect Strike is charged while moving, with 70% less movement speed. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* HoldWalkSpeedPercentStat;
+
+	/** What `HoldWalkSpeedPercentStat` comes to for this skill: nought with no row, never above 100. */
+	float WalksWhileHoldingPercent() const;
+
+	/** The same for the swing this character is holding: nought with none held, or none that lets its user walk. */
+	static float HeldWalkPercentOn(const AActor* Who);
 
 	/** How many swings have landed this activation. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
@@ -1493,6 +1516,15 @@ private:
 	 * when it lands, because that is the player's decision.
 	 */
 	void BeginTheHold();
+
+	/**
+	 * The swing is no longer drawn back, whichever way that came about: its timer is cleared and its user's walking speed
+	 * is worked out again, which a row may have changed for the hold (`HoldWalkSpeedPercentStat`).
+	 */
+	void StopHolding();
+
+	/** Work the user's walking speed out again, for a hold that began or ended. Only a player has one that asks. */
+	void RefreshTheWalkForTheHold() const;
 
 	/** How long the swing has been drawn back, in seconds. */
 	float SecondsOfHoldSoFar() const;
@@ -2577,7 +2609,7 @@ public:
 
 	/**
 	 * Whether `Who` is held still by a cast it is channelling (`HeldCastOn` answers one). READ BY THE MOVEMENT GATE,
-	 * `ACataclysmPlayerController::PawnCannotWalk`, beside `UCataclysmStrikeSkill::IsHoldingASwing`: Worldbreaker's
+	 * `ACataclysmPlayerController::PawnCannotWalk`, beside `UCataclysmStrikeSkill::HoldStopsWalking`: Worldbreaker's
 	 * "Channel for 1.5 seconds" roots its caster as a held swing does, and refuses no other skill. Public and static so a
 	 * test can ask it, since no automation test reaches the controller's gate.
 	 */

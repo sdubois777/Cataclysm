@@ -17620,6 +17620,14 @@ namespace CataclysmStatExemptionTest
 							   [](const UCataclysmStrikeSkill& Skill) { return Skill.MovesNecrosisWithinCm(); });
 	}
 
+	/** `hold_walk_speed_percent`: Backswing, DEM-GS-H-2. */
+	void ProbeHoldWalkSpeed(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::HoldWalkSpeedPercentStat,
+							   TEXT("Radius=4.5; Angle=140; ChargeTime=2"), 30.0f, 30.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.WalksWhileHoldingPercent(); });
+	}
+
 	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
@@ -23781,6 +23789,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("strike_from_own_ground_percent"), &ProbeStrikeFromOwnGroundPercent},
 			{TEXT("strike_carries_you_to_last_striker_metres"), &ProbeStrikeCarriesYouToLastStriker},
 			{TEXT("strike_moves_necrosis_metres"), &ProbeStrikeMovesNecrosis},
+			{TEXT("hold_walk_speed_percent"), &ProbeHoldWalkSpeed},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},

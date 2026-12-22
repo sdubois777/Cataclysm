@@ -1516,6 +1516,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// enemy it strikes and lays one twice as strong as the lash's own on the nearest other enemy within 4 meters"
 		// (DTH-WHP-H-7).
 		TEXT("strike_moves_necrosis_metres"),
+		// The share of its walking speed at which a player walks while it holds a swing, in place of standing still, read by
+		// UCataclysmStrikeSkill::WalksWhileHoldingPercent: "You can walk at 30% speed while holding Backswing, but a full hold
+		// takes 3 seconds" (DEM-GS-H-2). The longer hold is shape_charge_time's.
+		TEXT("hold_walk_speed_percent"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.
