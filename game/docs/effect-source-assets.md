@@ -4,7 +4,7 @@ Which imported texture each authored Niagara system draws with. This is the
 effects equivalent of `enemy-source-assets.md`, which does the same job for the
 seven enemies and their Paragon meshes.
 
-**Four packs are installed and none of them is in git.** They sit directly under
+**Five packs are installed and none of them is in git.** They sit directly under
 `game/Content/`, and `.gitignore` excludes each one inside the fenced block
 between `# THIRD-PARTY-PACKS-BEGIN` and `# THIRD-PARTY-PACKS-END`, which
 `tools/third_party_content.py` parses. Issue #557 put the first one there. So a
@@ -15,7 +15,7 @@ the record of what to install to get it back.
 project already has**, not a new compromise: the enemy Blueprints reference
 Paragon skeletal meshes on exactly the same terms.
 
-## The four packs
+## The five packs
 
 | Folder under `game/Content/` | Installed | Size | What this project takes from it |
 |---|---|---|---|
@@ -23,6 +23,7 @@ Paragon skeletal meshes on exactly the same terms.
 | `SplineEffect2/` | 2026-08-22 | 63 MB | `SM_FractalElement`, the octahedron the projectile head is drawn as. Also spline-driven beam meshes and textures, for the `NS_Beam` shape that is not built |
 | `Vefects/` | 2026-08-22 | 356 MB | Two shockwave meshes and four materials: the ground shockwave on the hit burst, the ground ring, and the flare and heat haze on the cast burst. Three packs in one folder: Easy Shockwaves VFX, Free Fire and Zap VFX |
 | `Knife_light/` | 2026-08-22 | 41 MB | `SM_slash` and `MI_mid01`, the melee swing arc |
+| `V1_Pack/` | 2026-11-30, by the folder's date | 608 MB | "V1 - Combat VFX [Top-Down]". Its finished systems, played unchanged and never opened: the Demonic Dagger's skills (`CataclysmSkillVisuals.cpp`). `docs/Niagara_Conventions.md` section 3 says why this pack is the exception |
 
 **The 2026-08-22 three were installed by the project owner** through the editor's
 Fab tab, in answer to issue #811. They could not be installed from here: the Fab

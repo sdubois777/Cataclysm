@@ -316,6 +316,14 @@ rather than technique.
    its own parameter names and its own unbudgeted emitter counts. Take textures
    and materials from packs; author the systems.
 
+   **One pack is the exception, and its systems are played unchanged** (the project
+   owner, 2026-12-22): "V1 - Combat VFX [Top-Down]", in `game/Content/V1_Pack/`.
+   Its licence mark does not allow this project's tools to open, read or copy what
+   is in it, so its systems are used from outside only: their paths, their public
+   `Color` setting and the scale they are spawned with. They carry no effect type of
+   ours, so `FCataclysmSkillVisuals` (`CataclysmSkillVisuals.h`) limits how many of
+   each play at once.
+
 ---
 
 ## 4. Budgets and culling
@@ -949,6 +957,40 @@ change at least two of size, colour, alpha and rotation across its life. An
 emitter whose particles are born and die at the same size and the same colour is
 not finished.
 
+### Movement inside a particle, so that few particles look like many
+
+**Written 2026-12-22, for the project's own two skill effects.** Everything under "Practice" is from Julian Love's
+account of how the effects of Diablo III were made, except where another source is named. **What was not read:** two
+talks on the same subject (*The VFX of Diablo* and *Attention Overload: Creating Readable VFX*, both in the Game
+Developers Conference vault) were found and only their descriptions read, not the talks.
+
+**Practice.** One noise picture, read more than once in the same material, each copy sliding at a speed of its own, and
+the copies MULTIPLIED. What is seen never seems to repeat, though the picture does. The details that decide whether it
+works:
+
+- **The copies' sizes are exact halves or doubles of each other**, so that they still meet at the picture's edges.
+- **Their speeds are alike and none is near nought.** A copy that nearly stands still is seen as a still picture.
+- **Each particle begins at a place of its own in the noise.** Then seven particles look like dozens, and seven are what
+  the game pays for.
+- **The noise is mostly middle greys.** Black multiplied by anything stays black, so black in a noise is a hole whose
+  sliding gives the trick away.
+- **The shape that says where the effect shows is soft and plain.** Detail in the shape stands still while the noise moves.
+
+**Practice: blend with alpha composite, not by adding light.** Adding light is what most tutorials do, and it fails twice:
+many effects over each other turn white, and on a light floor nothing is seen (Epic's own page on blend modes says the
+second; the measurement further down this section is this project meeting it). Alpha composite does both in one material: it
+adds light and hides what is behind by a stated share, `Cover` in `M_FX_Sprite`. Plain smoke needs only ordinary
+transparency.
+
+**Judgement: an effect ends by being eaten away and not by fading.** `M_FX_Sprite` reads the particle's alpha as an edge
+that rises through the shape, so the thin parts go first and the brightest last. A flame that fades looks like a picture of
+a flame being turned down.
+
+**How the project's own effects are built.** Three scripts, each of which only builds from nothing:
+`tools/generate_effect_textures.py` makes the five pictures, `tools/generate_effect_materials.py` the materials, and
+`tools/generate_skill_effects.py` the two systems, whose numbers can be read and changed there. The last one runs the
+engine's own Niagara tools from a script; section 5A's list of layers is the first word of each emitter's comment in it.
+
 ### Value and colour have working ranges, and the ends are not in them
 
 **Practice.** Riot's guide: avoid the extremes of 0% and 100% brightness, and
@@ -1218,6 +1260,16 @@ Added 2026-08-22 for section 5A:
   and glow, distortion -- and the "nothing constant over life" rule:
   <https://www.gamineai.com/blog/how-to-create-game-vfx-particle-systems-visual-effects>
   and <https://www.animaticsassetstore.com/2025/11/05/vfx-for-games-with-gpu-particles-a-practical-guide/>
+
+Added 2026-12-22 for "Movement inside a particle" in section 5A:
+
+- Julian Love's effects for Diablo III, taken apart and rebuilt by JangaFX:
+  <https://jangafx.com/insights/diablo-3-vfx-experiments>
+- Epic, material blend modes:
+  <https://dev.epicgames.com/documentation/en-us/unreal-engine/material-blend-modes-in-unreal-engine>
+- Found and NOT watched, only their descriptions: *The VFX of Diablo*,
+  <https://gdcvault.com/play/1017660>, and *Attention Overload: Creating Readable VFX*,
+  <https://gdcvault.com/play/1034360/Attention-Overload-Creating-Readable-VFX>
 
 The engine defaults in section 4 were read from the local Unreal 5.8.1 install
 under `Engine/Plugins/FX/Niagara/`, not from documentation. The naming audit
