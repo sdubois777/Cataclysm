@@ -5677,6 +5677,14 @@ public:
 	static bool IsBeingWalkedByASkill(const AActor* Who);
 
 	/**
+	 * Whether a skill of this character's own is carrying it right now: a lasting charge, or a blink turned into a flight
+	 * (`BeginTheFlight`). Asked by what counts or answers walking: Headlong's metres and Never Lets Go (2026-12-22). Every
+	 * other movement skill moves its user within one frame, which `UCataclysmMovement::MoveWithoutSticking` and
+	 * `NoteRelocatedInstantly` record.
+	 */
+	static bool IsCarriedByASkill(const AActor* Who);
+
+	/**
 	 * Which way a skill is carrying this character, or a zero vector.
 	 *
 	 * WHAT ASKS, AND WHY A ROOT MOTION SOURCE IS NOT ENOUGH BY ITSELF.

@@ -99,6 +99,12 @@ public:
 	static void NoteRelocatedInstantly(AActor* Character, const FVector& From);
 
 	/**
+	 * Count this character's steps up to where it stands: on foot, unless a skill carries it now or did when the sampler
+	 * last looked. Headlong's "moved on foot" (2026-12-22). `bStart` begins the counting for one not counted yet.
+	 */
+	static void CountStepsHere(AActor* Character, bool bStart = false);
+
+	/**
 	 * Move `Actor` by `Delta`, swept, so a wall stops it, AND NOT REFUSED FOR STARTING ON THE FLOOR. Issues #2203 and
 	 * #2505, ruled by the coordinating session on 2026-10-26.
 	 *

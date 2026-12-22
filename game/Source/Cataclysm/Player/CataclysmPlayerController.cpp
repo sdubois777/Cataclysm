@@ -840,11 +840,15 @@ int32 ACataclysmPlayerController::UseWhatUsesItselfWhenReady(const bool bAllowed
 	// and not left to the frame's input step, where a held basic attack would begin first and keep it waiting.
 	if (Abilities && Abilities->UltimateOwedForALethalHit() != ECataclysmAbilitySlot::None)
 	{
-		const FGameplayTag Key = CataclysmAbilitySlots::Tag(Abilities->UltimateOwedForALethalHit());
+		const ECataclysmAbilitySlot Owed = Abilities->UltimateOwedForALethalHit();
 		FVector Aim;
 		if (Abilities->UseTheUltimateOwed(AimPointUnderCursor(Aim) ? &Aim : nullptr))
 		{
-			SlotsPressedByThemselves.Add(Key);
+			// NOTHING TO LET GO OF ON A TRAP'S OR A GADGET'S KEY; letting go would place another while the player holds it.
+			if (!Abilities->SlotIsASkillTrap(Owed) && !Abilities->SlotIsASkillGadget(Owed))
+			{
+				SlotsPressedByThemselves.Add(CataclysmAbilitySlots::Tag(Owed));
+			}
 			++Pressed;
 		}
 	}

@@ -698,6 +698,7 @@ bool FCataclysmDemonKingTenNothingStopsItTest::RunTest(const FString&)
 	Strike(Scene);
 	TestEqual(TEXT("the first blow leaves one health"), HealthOf(Scene), 1.0f, 0.01f);
 	TestTrue(TEXT("and Nothing Stops It saved it: the Ultimate is used"), Scene.System->UseTheUltimateOwed());
+	TestTrue(TEXT("and is on cooldown"), CataclysmReadyUltimate::CooldownLeft(Scene.System) > 3.1f);
 	TestFalse(TEXT("and no sentence runs"), Scene.System->IsUnderDeathSentence());
 	TestEqual(TEXT("and the chance is the wearer's own"), Figure(Scene, TEXT("crit_chance")), Chance, 0.001f);
 

@@ -13369,6 +13369,29 @@ bool UCataclysmMovementSkill::IsBeingWalkedByASkill(const AActor* Who)
 	return RunningAdvanceOn(Who) != nullptr;
 }
 
+bool UCataclysmMovementSkill::IsCarriedByASkill(const AActor* Who)
+{
+	if (IsBeingWalkedByASkill(Who))
+	{
+		return true;
+	}
+	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Who);
+	if (!AbilitySystem)
+	{
+		return false;
+	}
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		const UCataclysmMovementSkill* Running =
+			Spec.IsActive() ? Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Running && Running->bFlying)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 const TCHAR* UCataclysmMovementSkill::LeapHeldSinkSecondsStat = TEXT("leap_held_sink_seconds");
 
 float UCataclysmMovementSkill::HeldSinkSeconds() const

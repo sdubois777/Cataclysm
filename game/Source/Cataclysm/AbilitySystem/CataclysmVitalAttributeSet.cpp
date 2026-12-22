@@ -1831,13 +1831,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				}
 			}
 
-			// AND NOTHING STOPS IT, ON WHAT CAME OUT AS WELL. Issue #1515: "You
-			// cannot be brought below 1 health by a single hit. When a hit would
-			// have done so you take no damage for 2 seconds, no more than once
-			// every 20 seconds." Ruled on 2026-09-23 under the owner's
-			// delegation: a damage over time tick is not "a single hit", so only
-			// a hit is saved; the window after it stops ALL damage, ticks
-			// included, because the sentence says "no damage".
+			// AND NOTHING STOPS IT, ON WHAT CAME OUT AS WELL (2026-12-22): "a
+			// single hit that would kill you uses it at once instead: you are left
+			// at 1 health and take no damage for 3 seconds." Ruled on 2026-09-23
+			// under the owner's delegation: a damage over time tick is not "a
+			// single hit", so only a hit is saved; the window after it stops ALL
+			// damage, ticks included, because the sentence says "no damage".
 			//
 			// THE WHOLE RESULT IS EMPTIED IN THE WINDOW, NOT ONLY THE HEALTH, so
 			// nothing downstream hears of a blow that did nothing: no shield

@@ -34,7 +34,10 @@ namespace CataclysmReadyUltimate
 		System->SetNumericAttributeBase(Vital::GetManaAttribute(), 100000.0f);
 	}
 
-	/** Give `System` the skill and what it costs. Null when it could not be granted. */
+	/**
+	 * Give `System` the skill and what it costs. Null when it could not be granted. THE CHARACTER'S OTHER SKILLS GO FIRST:
+	 * possession equips a weapon, whose own Ultimate would answer the same key.
+	 */
 	inline UCataclysmSelfBuffSkill* Give(UCataclysmAbilitySystemComponent* System, AActor* Owner)
 	{
 		using Resource = UCataclysmClassResourceAttributeSet;
@@ -47,6 +50,7 @@ namespace CataclysmReadyUltimate
 			System->AddAttributeSetSubobject(NewObject<Resource>(Owner));
 		}
 		FillPools(System);
+		System->ClearAllAbilities();
 
 		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
 			UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Ultimate, /*Level=*/100, Owner);

@@ -26,9 +26,11 @@ nothing else used it. A character that chose one of the six keeps the choice and
 
 **HOW THE SENTENCES ARE READ. These are judgements of the session that built them, not the owner's words.**
 - **Never Lets Go** is a steady pull. So an immunity to crowd control stops it and a resistance slows it, as the entry on steady
-  pulls of this date says. An enemy in the middle of a charge is not dragged. A dragged enemy goes on attacking.
-- **Headlong** counts metres walked, not metres a skill or an enemy moved the character. Only a melee attack uses them up. A
-  Movement skill neither uses them nor gets them. How near the character walks to a clicked enemy does not change.
+  pulls of this date says. An enemy in the middle of a charge is not dragged. A dragged enemy goes on attacking. An enemy is
+  preparing a marked attack for as long as a warning of its own attack is on the ground, a lobbed shot in the air included.
+- **Headlong** counts metres walked, not metres a skill or an enemy moved the character. Only a melee attack that strikes round
+  or before the character uses them up and gets them: a skill that summons, as Exhume does, is not one. A Movement skill neither
+  uses them nor gets them. How near the character walks to a clicked enemy does not change.
 - **Rendering Blows** gives half of the Armor the enemy has with nothing removed. It counts as flat Armor, so the character's
   increases to Armor raise it. Several enemies add up; the same enemy again starts the 6 seconds anew. It stays when the enemy dies.
 - **Long Hold** counts the enemy just killed as one of those within 4 metres. An enemy that comes near stops the taking, and the
@@ -36,6 +38,8 @@ nothing else used it. A character that chose one of the six keeps the choice and
 - **Thronged** counts from the end of the Ultimate. A trap or gadget made from the Ultimate has a clock of its own, which stays.
 - **Nothing Stops It** judges the cost at the hit. The Ultimate starts on the next frame, stunned or not, and ends the skill in use.
   An Ultimate that is still running is not ready. Damage over time can still kill, as before.
+- **While a character takes no damage, from whatever source,** delayed damage waits, that of the enchantment that delays damage
+  too, and a health cost leaves at least 1 health.
 
 **WHERE THE SHAPES COME FROM.** Dragging: Dota 2's [Flaming Lasso](https://www.dotafire.com/dota-2/skill/flaming-lasso-264) and
 League of Legends' [Skarner](https://wiki.leagueoflegends.com/en-us/Skarner). Walking into range: League's

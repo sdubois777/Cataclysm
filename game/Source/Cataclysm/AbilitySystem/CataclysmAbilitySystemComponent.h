@@ -4007,10 +4007,21 @@ public:
 	 * the distance to the tally since this character's own last melee attack, and
 	 * marks the character as moving until a sample says otherwise.
 	 *
-	 * @param bOnFoot  false while a Movement skill carries the character, whose metres that tally leaves out: Headlong
-	 *        counts what was "moved on foot" (2026-12-22). The total walked counts them all the same.
+	 * @param bOnFoot  whether the tally takes the metres too. The sampler passes false, because it counts the metres moved on
+	 *        foot apart (`CountStepsTo`, 2026-12-22): a leap, a charge and a shove are movement and are not on foot. The
+	 *        total walked counts them all the same.
 	 */
 	void NoteMovedMetres(float Metres, bool bOnFoot = true);
+
+	/**
+	 * Add the way from where this character's steps were last counted to `Location` to the metres moved on foot, and count
+	 * from `Location` on. With `bOnFoot` false nothing is added: a skill or somebody else brought it there. The first call
+	 * only remembers the place. Headlong, "moved on foot" (2026-12-22); `UCataclysmMovement` calls it.
+	 */
+	void CountStepsTo(const FVector& Location, bool bOnFoot);
+
+	/** Whether steps are being counted: `CountStepsTo` has been told a place. */
+	bool AreStepsCounted() const { return StepsCountedTo.IsSet(); }
 
 	/**
 	 * Record that the last sample saw this character in the same place.
@@ -4068,9 +4079,15 @@ public:
 
 	/**
 	 * Whether a Movement skill was carrying this character when the sampler last looked, for `UCataclysmMovement::
-	 * SampleStep`: the step in which a carried move ends is left out of the metres moved on foot too.
+	 * CountStepsHere`: the step in which a carried move ends is left out of the metres moved on foot too.
 	 */
 	bool bCarriedAtTheLastSample = false;
+
+	/**
+	 * Whether something other than walking moved this character since the sampler last looked. An instant relocation reads
+	 * it: the way it reports may hold such a move, which must not be counted as steps.
+	 */
+	bool bMovedNotOnFootSinceTheLastSample = false;
 
 	/**
 	 * How long ago this character moved, in seconds, or -1 if it has never been
@@ -9359,6 +9376,9 @@ protected:
 	 * for a character that has not moved. An instant relocation adds nothing.
 	 */
 	float MetresMovedSinceMeleeAttackSoFar = 0.0f;
+
+	/** Up to where this character's steps have been counted, `CountStepsTo`. Unset until the sampler first looks. */
+	TOptional<FVector> StepsCountedTo;
 
 	/**
 	 * How far this character has walked in total, in metres. Issue #41, slice 2.

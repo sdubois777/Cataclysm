@@ -8,7 +8,6 @@
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmEnemyCharacter.h"
-#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Engine/World.h"
@@ -46,7 +45,7 @@ int32 UCataclysmNeverLetsGo::Step(AActor* Character, const FVector& Velocity, fl
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Character));
 	if (!Mine || StepSeconds <= 0.0f || Walked.IsNearlyZero() || UCataclysmSkillEffects::IsDead(Character)
-		|| UCataclysmMovementSkill::IsBeingWalkedByASkill(Character))
+		|| UCataclysmMovementSkill::IsCarriedByASkill(Character))
 	{
 		return 0;
 	}
@@ -65,15 +64,14 @@ int32 UCataclysmNeverLetsGo::Step(AActor* Character, const FVector& Velocity, fl
 		const float Added = static_cast<float>(
 			FVector::Dist2D(Enemy->GetActorLocation(), Now) - FVector::Dist2D(Enemy->GetActorLocation(), Before));
 		ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy);
-		if (Added <= 0.0f || Cast<ACataclysmFloorSourceCharacter>(Enemy) || (Creature && Creature->IsCharging())
+		// THE SEARCH FINDS A BODY'S EDGE; the metres are measured between the two middles, as Long Hold's and Thronged's are.
+		if (FVector::DistSquared(Enemy->GetActorLocation(), Before) > FMath::Square(static_cast<double>(WithinCm))
+			|| Added <= 0.0f || Cast<ACataclysmFloorSourceCharacter>(Enemy) || (Creature && Creature->IsCharging())
 			|| !CarriesCrippleOf(Enemy, Character))
 		{
 			continue;
 		}
-		const APawn* Body = Cast<APawn>(Enemy);
-		const ACataclysmEnemyController* Mind =
-			Body ? Cast<ACataclysmEnemyController>(Body->GetController()) : nullptr;
-		if ((Mind && Mind->WindUpMarker.IsValid())
+		if (ACataclysmTelegraphMarker::AnAttackOfIsMarked(Enemy)
 			|| !UCataclysmSkillEffects::DrawSteadily(Character, Enemy, Now, Added))
 		{
 			continue;

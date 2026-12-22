@@ -3191,8 +3191,27 @@ float UCataclysmAbilitySystemComponent::TravelSpeedCmPerSecond(float WindowSecon
 	return Seconds > 0.0 ? static_cast<float>(Cm / Seconds) : 0.0f;
 }
 
+void UCataclysmAbilitySystemComponent::CountStepsTo(const FVector& Location, const bool bOnFoot)
+{
+	if (bOnFoot && StepsCountedTo.IsSet())
+	{
+		// FLAT, as the sampler measures: a fall is not walked.
+		MetresMovedSinceMeleeAttackSoFar +=
+			static_cast<float>(FVector::Dist2D(StepsCountedTo.GetValue(), Location)) / 100.0f;
+	}
+	StepsCountedTo = Location;
+}
+
 void UCataclysmAbilitySystemComponent::NoteRelocatedInstantly(const FVector& Displacement)
 {
+	// THE STEPS UP TO WHERE IT WAS TAKEN FROM ARE COUNTED, AND NONE OF THE RELOCATION.
+	if (const AActor* Body = GetAvatarActor(); Body && AreStepsCounted())
+	{
+		const FVector Now = Body->GetActorLocation();
+		CountStepsTo(Now - Displacement, !bCarriedAtTheLastSample && !bMovedNotOnFootSinceTheLastSample);
+		CountStepsTo(Now, /*bOnFoot=*/false);
+	}
+
 	// NOT GROUND WALKED. Until issue #2388 nothing in the game called this, and it stamped the clock only, so the
 	// sampler's next step counted the whole relocation as walked. The place it last saw the character moves with the
 	// character, so that step measures only what was walked since the last one. Nothing is moved when there has been
@@ -5527,7 +5546,8 @@ void UCataclysmAbilitySystemComponent::NoteLethalHitStoppedByUltimate(const ECat
 
 bool UCataclysmAbilitySystemComponent::UseTheUltimateOwed(const FVector* AimAt)
 {
-	const FGameplayTag KeyTag = CataclysmAbilitySlots::Tag(UltimateOwedOnKey);
+	const ECataclysmAbilitySlot Key = UltimateOwedOnKey;
+	const FGameplayTag KeyTag = CataclysmAbilitySlots::Tag(Key);
 	UltimateOwedOnKey = ECataclysmAbilitySlot::None;
 	if (!KeyTag.IsValid() || UCataclysmSkillEffects::IsDead(GetAvatarActor()))
 	{
@@ -5536,9 +5556,21 @@ bool UCataclysmAbilitySystemComponent::UseTheUltimateOwed(const FVector* AimAt)
 	// WHAT IS IN USE ENDS FIRST: no Ultimate starts beside a running skill (the owner, 2026-12-12), and this one is used
 	// "at once".
 	EndSkillsInUse();
+	// A KEY MADE INTO A TRAP OR A GADGET PLACES ONE EACH TIME IT GOES DOWN, and does nothing more while it is held. So a key
+	// the player is holding counts as up for this press, and as held again after it.
+	const bool bTrapKeyIsHeld = SkillTrapSlotsHeldDown.Remove(Key) > 0;
+	const bool bGadgetKeyIsHeld = SkillGadgetSlotsHeldDown.Remove(Key) > 0;
 	const TGuardValue<bool> Using(bUsedForALethalHit, true);
 	AbilityInputTagPressed(KeyTag, AimAt);
 	ProcessAbilityInput();
+	if (!bTrapKeyIsHeld)
+	{
+		SkillTrapSlotsHeldDown.Remove(Key);
+	}
+	if (!bGadgetKeyIsHeld)
+	{
+		SkillGadgetSlotsHeldDown.Remove(Key);
+	}
 	return true;
 }
 
@@ -5551,6 +5583,20 @@ void UCataclysmAbilitySystemComponent::EndSkillsInUse()
 		CancelAbilityHandle(Running);
 	}
 	WholeRunsInUse.Reset();
+	// AND A MOVEMENT SKILL THAT IS STILL RUNNING, which no other skill waits for and so is in neither list: a leap held sunk
+	// uses no other skill until it bursts, and a flight would carry the character on.
+	TArray<FGameplayAbilitySpecHandle> Moving;
+	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+	{
+		if (Spec.IsActive() && Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()))
+		{
+			Moving.Add(Spec.Handle);
+		}
+	}
+	for (const FGameplayAbilitySpecHandle& Running : Moving)
+	{
+		CancelAbilityHandle(Running);
+	}
 	// AND THE PRESS THAT WAITED FOR ONE OF THEM, which would start before what this makes room for.
 	ForgetTheSavedPress();
 }

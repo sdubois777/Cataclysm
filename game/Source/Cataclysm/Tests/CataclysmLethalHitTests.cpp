@@ -269,7 +269,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLethalHitUseTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The owed Ultimate starts, although a skill is in use and the character is stunned, and it costs its Fervour and starts
+ * The owed Ultimate starts, although the character is stunned, and it costs its Fervour and starts
  * its cooldown as any use does. A lethal hit after the three seconds then kills, because the Ultimate is not ready. And a
  * blow that would not kill owes nothing.
  */

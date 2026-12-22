@@ -21120,7 +21120,8 @@ bool FCataclysmDemonicRowsRenderingBlowsTest::RunTest(const FString&)
 	return CataclysmDemonicRowsTest::WearsTheRows(
 		*this, TEXT("Ravager"), FName(TEXT("Ravager_capstone_50")), 1,
 		{{UCataclysmAbilitySystemComponent::RendPercentStat, 50.0f},
-		 {UCataclysmAbilitySystemComponent::RendSecondsStat, 6.0f}});
+		 {UCataclysmAbilitySystemComponent::RendSecondsStat, 6.0f}},
+		/*OtherRows=*/1); // The Armor row, which is nought until some is taken.
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonicRowsGroundDownTest,

@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmDelayedDamage.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmNeverLetsGo.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -20,7 +21,6 @@
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
-#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Interface/CataclysmCombatOverlay.h"
@@ -100,6 +100,26 @@ namespace CataclysmRavagerCapstonesTest
 				Strike->DamagePercentOverride = 100.0f;
 			}
 			return Strike;
+		}
+
+		/** A charge of a second and a half in the Movement slot, begun now. Null when it did not begin. */
+		UCataclysmMovementSkill* BeginACharge() const
+		{
+			constexpr ECataclysmAbilitySlot Slot = ECataclysmAbilitySlot::Movement;
+			const FGameplayAbilitySpecHandle Handle =
+				System->GiveAbilityInSlot(UCataclysmMovementSkill::StaticClass(), Slot, /*Level=*/100, Character);
+			FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+			UCataclysmMovementSkill* Charge = Spec ? Cast<UCataclysmMovementSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!Charge)
+			{
+				return nullptr;
+			}
+			Charge->SkillName = TEXT("Test Charge");
+			Charge->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=14; Radius=2.5; Duration=1.5"));
+			System->SetNumericAttributeBase(Vital::GetManaAttribute(),
+											System->GetNumericAttribute(Vital::GetMaxManaAttribute()));
+			System->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(UCataclysmSkillSlots::CooldownTag(Slot)));
+			return System->TryActivateAbility(Handle) && Charge->IsActive() ? Charge : nullptr;
 		}
 
 		/** Use `Skill` once from start to end, its cost and its cooldown out of the way. */
@@ -252,25 +272,27 @@ CATACLYSM_RAVAGER_CAPSTONE_TEST(FCataclysmCapstoneNeverLetsGoTest,
 	Enemy->SetActorLocation(FVector(6.0f * Cm, 0.0f, 0.0f));
 	TestEqual(TEXT("one six metres away is not dragged"), UCataclysmNeverLetsGo::Step(Player.Character, Away, 1.0f), 0);
 
-	// AN ATTACK MARKED ON THE GROUND, as the brain leaves its marker while it winds up.
-	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Enemy->GetController());
-	if (!Brain)
+	// AN ATTACK MARKED ON THE GROUND, whoever drew the mark: the enemy's own circle, without its brain.
+	ACataclysmTelegraphMarker* Shown = ACataclysmTelegraphMarker::ShowCircle(
+		Enemy, Enemy->GetActorLocation(), 200.0f, 10.0f, /*bWarnsOfAnAttack=*/false);
+	ACataclysmTelegraphMarker* Warning =
+		ACataclysmTelegraphMarker::ShowCircle(Enemy, Enemy->GetActorLocation(), 200.0f, 10.0f);
+	if (!TestTrue(TEXT("set-up: a circle that warns of nothing and one that does"), Shown && Warning))
 	{
-		Brain = World->SpawnActor<ACataclysmEnemyController>();
-		Brain->Possess(Enemy);
+		return false;
 	}
-	Brain->WindUpMarker = ACataclysmTelegraphMarker::ShowCircle(Enemy, Enemy->GetActorLocation(), 200.0f, 10.0f);
-	TestTrue(TEXT("set-up: a marker"), Brain->WindUpMarker.IsValid());
 	TestEqual(TEXT("**one preparing a marked attack is not dragged**"), WalkAway(), 0);
-	Brain->WindUpMarker->Destroy();
-	Brain->WindUpMarker = nullptr;
-	TestEqual(TEXT("control: with the marker gone it is"), WalkAway(), 1);
+	Warning->Destroy();
+	TestEqual(TEXT("control: with only the circle that warns of nothing it is"), WalkAway(), 1);
 
-	// A MOVEMENT SKILL: the character is elsewhere, and it did not walk there.
-	Enemy->SetActorLocation(FVector(3.0f * Cm, 0.0f, 0.0f));
-	Player.Character->SetActorLocation(FVector(-8.0f * Cm, 0.0f, 0.0f));
-	TestEqual(TEXT("**moved without walking, it is left behind**"),
-			  UCataclysmNeverLetsGo::Step(Player.Character, FVector::ZeroVector, 0.1f), 0);
+	// A MOVEMENT SKILL that runs for a while, at the same speed.
+	UCataclysmMovementSkill* Charge = Player.BeginACharge();
+	if (TestNotNull(TEXT("set-up: a charge that runs"), Charge))
+	{
+		TestEqual(TEXT("**a Movement skill leaves it behind**"), WalkAway(), 0);
+		Player.System->CancelAbilityHandle(Charge->GetCurrentAbilitySpecHandle());
+		TestEqual(TEXT("control: with the charge over it is dragged"), WalkAway(), 1);
+	}
 
 	// THE CRIPPLE LASTS FOUR SECONDS, and an enemy without it is free.
 	CataclysmTestWorld::RunClock(World, 4.2f);
@@ -315,9 +337,38 @@ CATACLYSM_RAVAGER_CAPSTONE_TEST(FCataclysmCapstoneHeadlongTest,
 	TestTrue(TEXT("**after ten it reaches eight and a half: five further**"), Strikes(Strike, Heavy, 10.0f, 8.5f));
 	TestFalse(TEXT("**after a hundred it does not reach eleven: five is the most**"), Strikes(Strike, Heavy, 100.0f, 11.0f));
 
-	// METRES A SKILL MOVED THE CHARACTER ARE NOT ON FOOT.
-	Player.System->NoteMovedMetres(10.0f, /*bOnFoot=*/false);
-	TestFalse(TEXT("metres not moved on foot add nothing"), Strikes(Strike, Heavy, 0.0f, 6.5f));
+	// WHAT COUNTS AS ON FOOT, by the sampler that watches where the character is.
+	const auto MetresOnFootAfter = [&](TFunctionRef<void()> Move)
+	{
+		UCataclysmMovement::SampleStep(Player.Character);
+		const float Before = Player.System->MetresMovedSinceMeleeAttack();
+		Move();
+		UCataclysmMovement::SampleStep(Player.Character);
+		return Player.System->MetresMovedSinceMeleeAttack() - Before;
+	};
+	const auto Walk = [&](float Metres)
+	{
+		Player.Character->SetActorLocation(Player.Character->GetActorLocation() + FVector(0.0f, Metres * Cm, 0.0f));
+	};
+	TestEqual(TEXT("six metres walked are six"), MetresOnFootAfter([&]() { Walk(6.0f); }), 6.0f, 0.02f);
+	TestEqual(TEXT("**a leap or a shove of six metres is none**, and the metre walked before it and after it are two"),
+			  MetresOnFootAfter([&]()
+			  {
+				  Walk(1.0f);
+				  UCataclysmMovement::MoveWithoutSticking(Player.Character, FVector(0.0f, 6.0f * Cm, 0.0f));
+				  Walk(1.0f);
+			  }),
+			  2.0f, 0.02f);
+	TestEqual(TEXT("**nor is a blink**, and the metre walked before it is one"),
+			  MetresOnFootAfter([&]()
+			  {
+				  Walk(1.0f);
+				  const FVector From = Player.Character->GetActorLocation();
+				  Walk(6.0f);
+				  UCataclysmMovement::NoteRelocatedInstantly(Player.Character, From);
+			  }),
+			  1.0f, 0.02f);
+	TestTrue(TEXT("set-up: a strike that uses those metres up"), Player.Use(World, Strike, Heavy));
 
 	// A MOVEMENT SKILL.
 	UCataclysmStrikeSkill* Leaping = Player.GrantStrike(ECataclysmAbilitySlot::Movement, 4.0f);
@@ -552,11 +603,16 @@ CATACLYSM_RAVAGER_CAPSTONE_TEST(FCataclysmCapstoneNothingStopsItTest,
 	CapstoneHit(Enemy, Player.Character, Player.MaxHealth() * 0.5f);
 	TestEqual(TEXT("control: nor after a hit that does not kill"), Player.Controller->UseWhatUsesItselfWhenReady(false), 0);
 
+	// A SKILL IN USE, which must not keep the Ultimate waiting.
+	UCataclysmMovementSkill* Charge = Player.BeginACharge();
+	TestNotNull(TEXT("set-up: a charge is running"), Charge);
+	CataclysmReadyUltimate::FillPools(Player.System);
 	CapstoneHit(Enemy, Player.Character, Player.MaxHealth() * 10.0f);
 	TestEqual(TEXT("**a hit that would kill leaves one health**"), Player.Health(), 1.0f, 0.001f);
 	// `false` IS WHAT A STUNNED PLAYER'S FRAME PASSES.
 	TestEqual(TEXT("**and the next frame uses the Ultimate**"), Player.Controller->UseWhatUsesItselfWhenReady(false), 1);
 	TestTrue(TEXT("**which runs**"), Ultimate->IsActive());
+	TestFalse(TEXT("**and the skill in use has ended**"), Charge && Charge->IsActive());
 	TestTrue(TEXT("and is on cooldown"), CataclysmReadyUltimate::CooldownLeft(Player.System) > 3.1f);
 
 	World->TimeSeconds += 2.9f;
