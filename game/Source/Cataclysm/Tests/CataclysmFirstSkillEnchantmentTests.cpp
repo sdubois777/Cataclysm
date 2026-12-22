@@ -374,8 +374,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVesselstepGroundFollowsTest,
  * The user trades places with its Imp 8 m along +X. Two patches burn: one where the user stood, where the Imp now is, and
  * one where the user arrived. The Imp is then moved 6 m along +Y, to where an enemy stands, and both patches take one
  * step. LANE 0, with the row: the first patch is under the Imp again and its sweep finds that enemy and hurts it; the
- * second has not moved. When the Imp is gone the patch stays where it last was. LANE 1, CONTROL, no row: neither patch
- * moves and the enemy is not hurt.
+ * second has not moved. When the Imp is gone the patch stays where it last was, even for a user whose persistent areas
+ * follow them. LANE 1, CONTROL, no row: neither patch moves and the enemy is not hurt.
+ *
+ * THEN A TRADE WITH AN IMP 2 M AWAY, inside each other's 3 m patches, where two casts' patches of one skill merge. With the
+ * row both patches are there after the trade and the one that follows the Imp goes with it; CONTROL, without the row the
+ * two are one patch, as they were before, and it follows nobody.
  */
 bool FCataclysmVesselstepGroundFollowsTest::RunTest(const FString&)
 {
@@ -443,8 +447,13 @@ bool FCataclysmVesselstepGroundFollowsTest::RunTest(const FString&)
 			TestTrue(TEXT("who is hurt"), LostBy(There) > LostBefore);
 			TestTrue(TEXT("it ticks by itself in play"), Left->IsActorTickEnabled());
 
+			// GONE FROM THE WORLD, and the user's persistent areas follow them ("Your persistent AOE zones follow you as you
+			// move at 50% of your movement speed"): a whole second's step would take the patch metres toward the user.
 			Imp->Destroy();
-			Left->FollowStep(0.05f);
+			Left->FollowItsOwnerAt(50.0f);
+			TestTrue(TEXT("set-up: the user walks, so a patch drawn to them would move"),
+					 ACataclysmGroundZone::WalkSpeedOf(User) > 100.0f);
+			Left->FollowStep(1.0f);
 			TestTrue(TEXT("AND STAYS WHERE IT WAS ONCE THE CREATURE IS GONE"), Apart(Left, Goes) < 1.0f);
 		}
 		else
@@ -452,6 +461,60 @@ bool FCataclysmVesselstepGroundFollowsTest::RunTest(const FString&)
 			TestTrue(TEXT("control: without the row the patch stays where the user stood"), Apart(Left, Origin) < 1.0f);
 			TestEqual(TEXT("control: and finds nobody"), Left->LastSweepCount, 0);
 			TestEqual(TEXT("control: the enemy is not hurt"), LostBy(There), LostBefore, 0.01f);
+		}
+	}
+
+	// A TRADE WITH AN IMP 2 M AWAY.
+	for (int32 Lane = 2; Lane < 4; ++Lane)
+	{
+		const bool bRow = Lane == 2;
+		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmMinion* Imp = User ? ACataclysmMinion::Spawn(User, Origin + FVector(2.0f * M, 0.0f, 0.0f),
+															   /*Lifetime=*/60.0f, /*bBurns=*/false)
+									 : nullptr;
+		if (!TestTrue(TEXT("set-up: a user and an Imp 2 m away"), User && Imp))
+		{
+			return false;
+		}
+		if (bRow)
+		{
+			Wear(User, UCataclysmMovementSkill::SwapGroundFollowsPartnerStat, 1.0f, VesselstepRowTags);
+		}
+		UCataclysmMovementSkill* Trade = Grant<UCataclysmMovementSkill>(
+			User, ECataclysmAbilitySlot::Movement, VesselstepCell, VesselstepTags, TEXT("Vesselstep"), -1.0f);
+		if (!TestTrue(TEXT("set-up: the near trade is made, with the Imp"),
+					  Use(User, Trade) && Trade->SwappedWith == Imp))
+		{
+			return false;
+		}
+		int32 Patches = 0;
+		ACataclysmGroundZone* Following = nullptr;
+		for (TActorIterator<ACataclysmGroundZone> Zone(World); Zone; ++Zone)
+		{
+			if (IsValid(*Zone) && Zone->GetOwner() == User)
+			{
+				++Patches;
+				Following = Zone->FollowsCreature.Get() == Imp ? *Zone : Following;
+			}
+		}
+		AddInfo(FString::Printf(TEXT("VESSELSTEP lane %d, the Imp 2 m away: %d patches burn, %s follows it"), Lane, Patches,
+								Following ? TEXT("one") : TEXT("none")));
+		if (bRow)
+		{
+			TestEqual(TEXT("A NEAR TRADE LEAVES BOTH ENDS BURNING"), Patches, 2);
+			if (TestNotNull(TEXT("AND ONE OF THE TWO FOLLOWS THE CREATURE"), Following))
+			{
+				const FVector Goes = Origin + FVector(0.0f, 6.0f * M, 0.0f);
+				Imp->SetActorLocation(FVector(Goes.X, Goes.Y, Imp->GetActorLocation().Z));
+				Following->FollowStep(0.05f);
+				TestTrue(TEXT("AND GOES WITH IT"), Apart(Following, Goes) < 1.0f);
+			}
+		}
+		else
+		{
+			TestEqual(TEXT("control: without the row the two are one patch"), Patches, 1);
+			TestNull(TEXT("control: which follows nobody"), Following);
 		}
 	}
 	return true;

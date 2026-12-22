@@ -156,7 +156,8 @@ def test_blood_frenzy_s_fifteen_metres_are_the_furthest_a_row_may_roll():
 def test_every_payment_for_a_kill_is_marked_as_one():
     """Cold Blood's kills give no Fervour by any way that pays for a kill. `GainOnOwnKill`, the `kill` rows and the row
     for a death nearby ask the buff themselves; a skill's own `KillFervour` and its like go through `GainStated`, which
-    asks only when it is told the payment is for a kill. So every caller paying a kill must say so."""
+    asks only when it is told the payment is for a kill. So every caller paying a kill must say so: with `true` where only
+    the character's own kill reaches the call, and by asking whose kill it was where anybody's does (2026-12-21)."""
     paid = []
     for path in sorted(SOURCE.rglob("*.cpp")):
         if path.parent.name == "Tests":
@@ -170,5 +171,8 @@ def test_every_payment_for_a_kill_is_marked_as_one():
     assert len(paid) >= 4, paid
     kills = [call for call in paid if re.search(r"Kill", call[1])]
     assert kills, paid
-    unmarked = [call for call in kills if not re.search(r"true\s*$", call[1])]
+    unmarked = [call for call in kills
+                if not re.search(r"(?:\*/|,\s*)(?:true|UCataclysmKillFervour::IsCreditedTo\(.*\))\s*$", call[1])]
     assert not unmarked, unmarked
+    asks = [call[0] for call in kills if "IsCreditedTo(" in call[1]]
+    assert sorted(asks) == ["CataclysmBuriedWeapon.cpp", "CataclysmCurseSpread.cpp", "CataclysmSkillTemplates.cpp"], asks

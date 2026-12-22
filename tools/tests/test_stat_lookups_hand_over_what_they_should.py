@@ -1932,6 +1932,35 @@ INVENTORY = {
         "skill enchantment, DEM-WND-P-6, 2026-12-21), asked with the hex's "
         "tags; the tick is a burn's and no blow of the hex's",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeCracksBackPercentStat), SkillTags, 0.0f'):
+        "the share of a swing's blow the enemies straight behind are struck "
+        "for (Searing Lash's skill enchantment, DEM-WHP-H-5, 2026-12-21), "
+        "asked with the skill's tags where the swing searches, before any "
+        "blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeTearsOutOfPinnedPercentStat), SkillTags, 0.0f'):
+        "the weapon damage a spear torn out of a pinned enemy deals (Impale's "
+        "skill enchantment, DEM-SPR-H-4, 2026-12-21), asked with the skill's "
+        "tags before the swing's blow; it is the tear's own figure, and each "
+        "enemy the tear strikes is priced by `ApplyHit`",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(CashInDealtToStruckPercentStat), SkillTags, 0.0f'):
+        "the share of a cash-in the enemy struck loses as well (Quietus's "
+        "skill enchantment, DTH-FST-U-1, 2026-12-21), asked with the skill's "
+        "tags after the cash-in; a share of damage already dealt, so nothing "
+        "of a blow raises it",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileFiredFromAGadgetStat), SkillTags, 0.0f'):
+        "whether a projectile skill leaves the player's gadget nearest the "
+        "aim (Armor Piercing Bolt's skill enchantment, WAR-XB-H-8, "
+        "2026-12-21), asked with the skill's tags at the press; no blow "
+        "exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(TrapBlastGrowsMetresPerSecondStat), SkillTags, 0.0f'):
+        "how fast a waiting trap's circle grows (Impaler's skill enchantment, "
+        "WAR-SPR-H-2, 2026-12-21), asked of the trap's player with the tags "
+        "of the skill it casts, as it casts; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(GroundForwardLineMetresStat), SkillTags, 0.0f'):
         "how long a strike's burning ground runs forward as a line (Molten "
         "Cleave's skill enchantment, DEM-GAX-H-1, 2026-12-18), asked with the "

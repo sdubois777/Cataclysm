@@ -13557,9 +13557,10 @@ namespace CataclysmStatExemptionTest
 	/**
 	 * `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps`, read by `UCataclysmMovementSkill::
 	 * LeapChainReachCm` and `LeapChainLeaps` through `WornRowStat` with the skill's tags after a leap lands. Savage Leap's
-	 * skill enchantment, WAR-GAX-M-1, accepted 2026-12-19. Nought with nothing granted; granted 8 and 2 on lines requiring
-	 * `Slot.Movement`, 800 cm and 2 leaps, and the leap leaps on; nought for the same skill as a charge, and nought once
-	 * retagged off that slot. What the chain does is `Cataclysm.WarDeathDeliveryTwo.SavageLeap`'s.
+	 * skill enchantment, WAR-GAX-M-1, accepted 2026-12-19, and Flashpoint's, DEM-SW-M-1, accepted 2026-12-21. Nought with
+	 * nothing granted; granted 8 and 2 on lines requiring `Slot.Movement`, 800 cm and 2 leaps; and nought once retagged off
+	 * that slot. What the chain does is `Cataclysm.WarDeathDeliveryTwo.SavageLeap`'s for a leap and
+	 * `Cataclysm.ThirdSkillEnchantment.`'s for a charge.
 	 */
 	void ProbeMovementLeapChain(FAutomationTestBase& Test, bool bReach)
 	{
@@ -17324,6 +17325,190 @@ namespace CataclysmStatExemptionTest
 		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Summon"));
 		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot reserves 15 again"),
 					   Skill->FervourReserveOfOne(), 15.0f, 0.001f);
+	}
+
+	/**
+	 * `strike_cracks_back_percent`, read by `UCataclysmStrikeSkill::CracksBackPercent` with the skill's tags as the swing
+	 * finds what it strikes. Searing Lash's skill enchantment, DEM-WHP-H-5, 2026-12-21. Asked with nothing granted it
+	 * answers nought; granted 70 on a line requiring `Slot.Heavy` it answers 70, and nought once the strike is retagged off
+	 * that slot. What is struck behind is `Cataclysm.ThirdSkillEnchantment.`'s.
+	 */
+	void ProbeStrikeCracksBackPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Heavy, TEXT("Radius=5; Angle=45; Burn=1"), TEXT("Type.Strike, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: nothing is struck behind"), Skill->CracksBackPercent(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeCracksBackPercentStat, 70.0f,
+						   TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("strike_cracks_back_percent is read: 70 granted gives 70"),
+					   Skill->CracksBackPercent(), 70.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(TEXT("and the same skill retagged off the heavy slot gives nought"),
+					   Skill->CracksBackPercent(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `strike_tears_out_of_pinned_percent`, read by `UCataclysmStrikeSkill::TearsOutOfPinnedPercent` with the skill's tags
+	 * as the swing strikes. Impale's skill enchantment, DEM-SPR-H-4, 2026-12-21. Asked as the stat above is, at 200. What
+	 * the tear strikes, and the pin it ends, are `Cataclysm.ThirdSkillEnchantment.`'s.
+	 */
+	void ProbeStrikeTearsOutOfPinnedPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Heavy,
+			TEXT("Radius=4; Angle=30; MaxTargets=1; ForcedMovement=Pin; ForcedMovementDuration=4"),
+			TEXT("Type.Strike, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: nothing is torn out"), Skill->TearsOutOfPinnedPercent(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeTearsOutOfPinnedPercentStat, 200.0f,
+						   TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("strike_tears_out_of_pinned_percent is read: 200 granted gives 200"),
+					   Skill->TearsOutOfPinnedPercent(), 200.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(TEXT("and the same skill retagged off the heavy slot gives nought"),
+					   Skill->TearsOutOfPinnedPercent(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `cash_in_dealt_to_struck_percent`, read by `UCataclysmStrikeSkill::CashInDealtToStruckPercent` with the skill's tags
+	 * once a cash-in has dealt what it did. Quietus's skill enchantment, DTH-FST-U-1, 2026-12-21. Asked as the stats above
+	 * are, at 40 on a line requiring `Slot.Ultimate`. What the enemy struck then loses is
+	 * `Cataclysm.ThirdSkillEnchantment.`'s.
+	 */
+	void ProbeCashInDealtToStruckPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=2.5; Angle=60; MaxTargets=1; CashInRadius=10"),
+			TEXT("Type.Strike, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no share is dealt"), Skill->CashInDealtToStruckPercent(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::CashInDealtToStruckPercentStat, 40.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("cash_in_dealt_to_struck_percent is read: 40 granted gives 40"),
+					   Skill->CashInDealtToStruckPercent(), 40.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->CashInDealtToStruckPercent(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `trap_blast_grows_metres_per_second`, read by `ACataclysmMinion::TrapBlastGrowsCmPerSecondFor` with the tags of the
+	 * skill whose trap it is, as the trap casts it. Impaler's skill enchantment, WAR-SPR-H-2, 2026-12-21. Asked of the
+	 * holder with nothing granted it answers nought; granted 0.5 on a line requiring `Slot.Heavy` it answers 50 cm a second
+	 * for a heavy skill's tags and nought for another slot's. How the circle grows is
+	 * `Cataclysm.ThirdSkillEnchantment.`'s.
+	 */
+	void ProbeTrapBlastGrowsMetresPerSecond(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const FGameplayTagContainer OfAHeavy = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Trap, Slot.Heavy"));
+		const FGameplayTagContainer OfASpecial = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Trap, Slot.Special"));
+		Test.TestEqual(TEXT("nothing granted: a trap's circle does not grow"),
+					   ACataclysmMinion::TrapBlastGrowsCmPerSecondFor(Holder.Actor, OfAHeavy), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, ACataclysmMinion::TrapBlastGrowsMetresPerSecondStat, 0.5f, TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("trap_blast_grows_metres_per_second is read: 0.5 granted gives 50 cm a second"),
+					   ACataclysmMinion::TrapBlastGrowsCmPerSecondFor(Holder.Actor, OfAHeavy), 50.0f, 0.01f);
+		Test.TestEqual(TEXT("and a skill of another slot gives nought"),
+					   ACataclysmMinion::TrapBlastGrowsCmPerSecondFor(Holder.Actor, OfASpecial), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `projectile_fired_from_a_gadget`, read by `UCataclysmProjectileSkill::FiredFromAGadgetWithRows` as the skill is
+	 * pressed. Armor Piercing Bolt's skill enchantment, 2026-12-21. No with nothing granted; yes with 1 granted on a line
+	 * requiring `Slot.Heavy`; no once the skill is retagged off that slot. Which gadget fires it is
+	 * `Cataclysm.ThirdSkillEnchantment.`'s.
+	 */
+	void ProbeProjectileFiredFromAGadget(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Crossbow, Slot.Heavy"));
+		Test.TestFalse(TEXT("nothing granted: its user fires it"), Skill->FiredFromAGadgetWithRows());
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileFiredFromAGadgetStat, 1.0f, TEXT("Slot.Heavy"));
+		Test.TestTrue(TEXT("projectile_fired_from_a_gadget is read: 1 granted on the heavy slot fires it from a gadget"),
+					  Skill->FiredFromAGadgetWithRows());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Crossbow"));
+		Test.TestFalse(TEXT("and the same skill retagged off the heavy slot is fired by its user"),
+					   Skill->FiredFromAGadgetWithRows());
+	}
+
+	/**
+	 * `tether_most_enemies`, read by `UCataclysmProjectileSkill::TetherMostEnemies` with the skill's tags as the skill binds
+	 * its line. Tether's skill enchantment, DEM-WHP-S-2, 2026-12-21. The row's own 2 with nothing granted; 4 with 4 granted
+	 * on a line requiring `Slot.Special`; 2 again with 1 granted, since a row never binds fewer; and 2 once the skill is
+	 * retagged off that slot. The lines bound, and the larger of two rows, are `Cataclysm.ThirdSkillEnchantment.`'s.
+	 */
+	void ProbeTetherMostEnemies(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Special, TEXT("Range=12; TetherTargets=2; TetherLength=5; TetherDuration=8"),
+			TEXT("Type.Projectile, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a projectile skill that binds a line"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it binds its row's two"), Skill->TetherMostEnemies(), 2);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::TetherMostEnemiesStat, 1.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("1 granted: still its row's two"), Skill->TetherMostEnemies(), 2);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::TetherMostEnemiesStat, 4.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("tether_most_enemies is read: 4 granted gives 4"), Skill->TetherMostEnemies(), 4);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot binds its row's two"),
+					   Skill->TetherMostEnemies(), 2);
 	}
 
 	/**
@@ -23469,6 +23654,12 @@ namespace CataclysmStatExemptionTest
 			{TEXT("debuff_burn_ticks_splash_percent"), &ProbeDebuffBurnTicksSplashPercent},
 			{TEXT("summon_health_and_damage"), &ProbeSummonHealthAndDamage},
 			{TEXT("summon_reserve_shared_with"), &ProbeSummonReserveSharedWith},
+			{TEXT("strike_cracks_back_percent"), &ProbeStrikeCracksBackPercent},
+			{TEXT("strike_tears_out_of_pinned_percent"), &ProbeStrikeTearsOutOfPinnedPercent},
+			{TEXT("cash_in_dealt_to_struck_percent"), &ProbeCashInDealtToStruckPercent},
+			{TEXT("trap_blast_grows_metres_per_second"), &ProbeTrapBlastGrowsMetresPerSecond},
+			{TEXT("projectile_fired_from_a_gadget"), &ProbeProjectileFiredFromAGadget},
+			{TEXT("tether_most_enemies"), &ProbeTetherMostEnemies},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},
