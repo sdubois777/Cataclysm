@@ -1198,11 +1198,10 @@ bool ACataclysmTelegraphMarker::PaintTheHazard()
 
 	// MEASURED IN THE MESH'S OWN SPACE, as the telegraph's sweep is: 50 units from the middle to the edge, before the
 	// mesh is scaled. A circle fades toward its rim; a lane across its width only, so its two long sides are the edge.
-	// A WEDGE'S FAN IS MADE IN CENTIMETRES FROM ITS APEX and fades toward its far edge only, so its two straight sides,
-	// which are what a player walks out over, stay sharp.
-	const float Half = IsCone() ? RadiusCm : ACataclysmCharacterBase::BasicShapeSize * 0.5f;
-	Fill->SetVectorParameterValue(TEXT("EdgeScale"),
-								  FLinearColor(FVector(IsLane() ? 0.0f : 1.0f / Half, 1.0f / Half, 0.0f)));
+	// A WEDGE DOES NOT FADE, which nought on both axes says. The last tenth of the Void Nexus's, 1.8 m before the wall,
+	// burns as the rest does, and faded it looked like the dark floor beside it (pictures of 2026-12-21).
+	const float Across = IsCone() ? 0.0f : 1.0f / (ACataclysmCharacterBase::BasicShapeSize * 0.5f);
+	Fill->SetVectorParameterValue(TEXT("EdgeScale"), FLinearColor(FVector(IsLane() ? 0.0f : Across, Across, 0.0f)));
 	Ground->SetVisibility(true, /*bPropagateToChildren=*/false);
 	return true;
 }

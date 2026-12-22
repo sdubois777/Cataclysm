@@ -37,11 +37,12 @@ const TCHAR* ACataclysmVoidNexusCharacter::TorsoLinesParameter = TEXT("HeatUpCol
 const TCHAR* ACataclysmVoidNexusCharacter::VisorBrightnessParameter = TEXT("VisorIntensity");
 const TCHAR* ACataclysmVoidNexusCharacter::LayerColourHex = TEXT("1E1030");
 
-// CHOSEN FROM THE NAMES OF THE PACK'S EFFECTS, NOT YET LOOKED AT: a mortar's charge for Erase, both fists on the ground
-// for Smash, and a muzzle flash for the Black Shot.
+// ERASE: both hands are raised together before its head, then thrown apart and down. SMASH: both fists go up and come down
+// on the ground. BLACK SHOT: its right arm kicks back as the clip begins, as from a shot that has just left it.
 const TCHAR* const ACataclysmVoidNexusCharacter::AttackClipNames[] = {
 	TEXT("Attack_Special_1"), TEXT("Attack_Special_3"), TEXT("Primary_Fire")};
-const float ACataclysmVoidNexusCharacter::AttackClipStrikeSeconds[] = {1.2f, 1.0f, 0.6f};
+// THE LAST IS NOT NOUGHT, which `StrikeAlignedDelaySeconds` takes for a clip with no blow and begins with the warning.
+const float ACataclysmVoidNexusCharacter::AttackClipStrikeSeconds[] = {0.8f, 0.9f, 0.025f};
 const TCHAR* ACataclysmVoidNexusCharacter::DevourTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
 const TCHAR* ACataclysmVoidNexusCharacter::DevourClipName = TEXT("Attack_Special_2");
 const TCHAR* ACataclysmVoidNexusCharacter::RoarClipName = TEXT("Spawn");

@@ -5,8 +5,8 @@ ParagonMinions pack is (gitignored, so the main checkout, or a worktree the pack
 
     python tools/run_editor_python.py <absolute path to this file>
 
-Until it has run, the clip strike times in `game/Source/Cataclysm/Character/CataclysmVoidNexusCharacter.cpp`
-are guesses, and say so. It reports:
+It ran on 2026-12-21, and the clip strike times in `game/Source/Cataclysm/Character/CataclysmVoidNexusCharacter.cpp`
+and `.h` were read off what it printed under 4 below. It reports:
 
 1. **The body, `Prime_Helix`**: its imported bounds (for the capsule and the size), its bone count, its
    material slots, and every socket with its place in the reference pose, which says where a shot leaves it.
@@ -115,7 +115,7 @@ def follow_the_hands(shared, name, options):
         say("{0} NOT FOUND in the pack. Its hands were not followed.".format(name))
         return
     length = clip.get_play_length()
-    say("{0}: {1:.4f} s; forward, sideways and height of each hand, cm".format(name, length))
+    say("{0}: {1:.4f} s; sideways, forward and height of each hand, cm".format(name, length))
     at = 0.0
     while at <= length:
         pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(clip, at, options)

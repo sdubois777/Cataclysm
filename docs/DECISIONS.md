@@ -6,12 +6,12 @@ Decisions made outside the Google Drive documents, newest first.
 
 **SAID FIRST.**
 - **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
-- **Nobody has seen or played any of it.** Not whether a flashing seal is seen in time from across the room, not whether
-  arrows at five seals are too many, not whether its clip fits its hit. The moment that clip strikes is a guess, as its
-  other clips' are.
+- **Nobody has played any of it.** Not whether a flashing seal is seen in time from across the room, not whether arrows at
+  five seals are too many. The moment its clip strikes was read off where its hands are in it, as its other clips' were;
+  nobody has watched it against its hit.
 - **The first pictures of its room, taken the same day before this fight was built, showed two faults:** the golem was
-  mostly silver, and it stood on the grey steps of the way out. Both are corrected here, and no picture has been taken
-  since.
+  mostly silver, and it stood on the grey steps of the way out. Both are corrected here, and the pictures of a fight, taken
+  the same evening, show neither.
 - **Its voidlings are not here.** A campaign that faces the Void still fights the plain Gatekeeper in this room.
 
 **THE OWNER, 2026-12-21**, accepted a page of the whole fight. This is that page's Devour, and what goes with it.
@@ -54,7 +54,8 @@ The damage is what lands on the character at the end of tier 1, who has 708 heal
    lands up to 0.15 seconds after the first flash. A Black Shot already in the air flies on.
 5. **A dark seal is its lines, very faint.** A player can see where a seal will be lit again.
 6. **A roar that falls due while it drags is played after the hit**, so that the clip that shows when it hits is not cut.
-7. **The layer is `#1E1030` at nine tenths.** Both were worked out on the pictures of the silver body, not looked at.
+7. **The layer is `#1E1030` at nine tenths.** Both were worked out on the pictures of the silver body and kept after the
+   next ones.
 
 **WALKING, WORKED OUT AND NOT PLAYED.** Whichever two seals are lit, a player who does nothing for 0.3 seconds after the
 first flash and then walks to the nearer, round the boss's body, is on it before it hits: from anywhere within 6 metres of
@@ -75,8 +76,8 @@ there has the steps away under it, back at its death, and as ever under War's bo
 `tools/tests/test_the_void_nexus_devours.py` holds the design document, this table and the code to the same figures on every
 pull request.
 
-**NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests' damage is the boss's before a practice
-fight's multipliers, so the damage of the table is worked out and not measured.
+**NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests give the boss a damage of their own, so
+the damage of the table is worked out and not measured.
 
 ---
 
@@ -84,9 +85,12 @@ fight's multipliers, so the damage of the table is worked out and not measured.
 
 **SAID FIRST.**
 - **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
-- **Nobody has seen or played any of it.** Not whether a burning wedge can be told from a seal, not whether the golem's
-  clips fit its attacks. The moment each clip strikes is a guess; `tools/measure_prime_helix_clips.py` measures it in the
-  editor and has not been run.
+- **Nobody has played any of it.** Pictures from the play camera, taken the same evening, show a burning wedge as bright
+  purple fire, a lit seal under it as pale rings, and the next wedge's warning in red over it. They also showed the wedge
+  fading to black over the last 1.8 metres before the wall, where it burns as the rest does. It is drawn at full strength to
+  the wall now, and no picture has been taken since.
+- **Nobody has watched its clips against its hits.** The moment each clip strikes was read off where the golem's hands are,
+  which `tools/measure_prime_helix_clips.py` printed in the editor the same evening.
 - **Half of the fight is not here:** Devour, the seals going dark, the page's "one lit seal is always left clear" by Erase,
   which matters once Devour is there, the arrows at the screen's edge that point to the lit seals, the roar at 60% health,
   and the voidlings that begin with it. A campaign that faces the Void still fights the plain Gatekeeper in this room.
@@ -142,8 +146,8 @@ attacks on its own; two wedges over one body; the roar; its death; a minute of t
 wedge of ground with another boss as its owner. `tools/tests/test_the_void_nexus_fights.py` holds this table, the design
 document and the code to the same figures on every pull request.
 
-**NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests' damage is the boss's before a practice
-fight's multipliers, so the first column of the table is worked out and not measured.
+**NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests give the boss a damage of their own, so
+the first column of the table is worked out and not measured.
 
 ---
 
