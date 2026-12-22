@@ -22820,6 +22820,24 @@ namespace CataclysmStatExemptionTest
 			Read = [Lasting]() { return Army::AnotherDiesFor(Lasting) ? 1.0f : 0.0f; };
 			break;
 		}
+		case 16:
+			// BONE ARMOUR (2026-12-21): the Imp 3 metres off takes a hit of all the commander's maximum health for it.
+			Stat = Army::TakesHitsAbovePercentStat;
+			Value = 10.0f;
+			Read = [&]()
+			{
+				return Army::LeftAfterAMinionTakes(
+					Commander.AbilitySystem, Other.Actor,
+					Commander.AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
+			};
+			break;
+		case 17:
+			// BOUND BONES (2026-12-21): of a hit of 10 on one of two Imps, the struck one keeps 5.
+			Stat = Army::HitsDividedStat;
+			Value = 1.0f;
+			ACataclysmMinion::Spawn(Commander.Actor, FVector(5.0f * M, 0, 0), 60.0f, false, TEXT("Imp"));
+			Read = [&]() { return Army::OwnPartOfADividedHit(Imp, Other.Actor, 10.0f); };
+			break;
 		default:
 			Stat = Army::ReserveStat;
 			Value = 300.0f;
@@ -24191,6 +24209,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("permanent_minion_raises_a_second_chance"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 13); }},
 			{TEXT("another_minion_dies_for_a_permanent_one_restoring_percent"),
 				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 15); }},
+			{TEXT("minion_takes_hits_above_health_percent"),
+				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 16); }},
+			{TEXT("minion_hits_divided_among_minions"),
+				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 17); }},
 			// A BORROWED RELENTLESS'S FLAG (2026-12-16).
 			{TEXT("relentless_regeneration_held"), &ProbeRelentlessRegenerationHeld},
 			// THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5.

@@ -2420,6 +2420,12 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And Grave Robber's: whether a minion raised on remains takes the dead creature's rarity, read by
 		// UCataclysmRemains::RarityTakenFrom.
 		TEXT("minion_on_remains_takes_rarity"),
+		// And Bone Armour's: the per cent of the character's maximum health a hit must be above for a minion to take it,
+		// read by UCataclysmNecromancerArmy::LeftAfterAMinionTakes.
+		TEXT("minion_takes_hits_above_health_percent"),
+		// And Bound Bones': whether a hit on one minion is divided among all, read by
+		// UCataclysmNecromancerArmy::OwnPartOfADividedHit.
+		TEXT("minion_hits_divided_among_minions"),
 	};
 	return Stats;
 }

@@ -733,12 +733,28 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Hit.Damage = 0.0f;
 				}
 
+				// BONE ARMOUR, the Necromancer's keystone: "A hit of more than 10% of your maximum health, counted before your
+				// defences, is taken for you by your nearest minion within 6 metres that can" (its tree's edit of 2026-12-21).
+				// AFTER INTERPOSE'S ROLL, so a hit Interpose takes, which leaves nothing here, uses no minion's turn.
+				Hit.Damage = UCataclysmNecromancerArmy::LeftAfterAMinionTakes(
+					GetOwningAbilitySystemComponent(), Interposer, Hit.Damage);
+
 				// SHARED FLESH, the Necromancer's Third Rite's second option: "Damage you take is split evenly between you
 				// and your minions." After Interpose, which takes a whole hit or none; each minion's part is sent to it
 				// and meets its own defences, and the defender keeps its own part (the Death line's finishing slice B,
 				// 2026-11-26). The hit as sent, before the defender's evasion and mitigation, as Interpose's is.
 				Hit.Damage = UCataclysmNecromancerArmy::SplitWithMinions(
 					GetOwningAbilitySystemComponent(), Interposer, Hit.Damage, Hit.bIsDamageOverTime);
+
+				// BOUND BONES, the same rite's third option, WHEN THIS CHARACTER IS SOMEBODY'S MINION: "Each hit one of your
+				// minions takes, up to that minion's maximum health, is divided among all your minions in proportion to their
+				// maximum health." The hit as sent, as the two above are; a part of such a hit is not divided again.
+				if (Data.EffectSpec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::PartOfADividedHitDataName),
+															/*WarnIfNotFound=*/false, 0.0f) <= 0.0f)
+				{
+					Hit.Damage = UCataclysmNecromancerArmy::OwnPartOfADividedHit(
+						CataclysmDefendingBody(*this), Interposer, Hit.Damage);
+				}
 			}
 
 			// AND WHETHER THE ATTACKER'S MODIFIERS SAY IT CANNOT BE DODGED. The

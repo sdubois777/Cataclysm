@@ -62,6 +62,8 @@ const TCHAR* UCataclysmNecromancerArmy::LoneRevenantHeldStat = TEXT("lone_revena
 const TCHAR* UCataclysmNecromancerArmy::ReserveStat = TEXT("minion_reserve");
 const TCHAR* UCataclysmNecromancerArmy::AnotherDiesForAPermanentOneStat =
 	TEXT("another_minion_dies_for_a_permanent_one_restoring_percent");
+const TCHAR* UCataclysmNecromancerArmy::TakesHitsAbovePercentStat = TEXT("minion_takes_hits_above_health_percent");
+const TCHAR* UCataclysmNecromancerArmy::HitsDividedStat = TEXT("minion_hits_divided_among_minions");
 
 namespace
 {
@@ -105,6 +107,31 @@ namespace
 		return System && System->HasAttributeSetForAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
 			? System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
 			: 0.0f;
+	}
+
+	/** `Commander`'s living minions within reach, or everywhere for nought, nearest first; its placed machines are not. */
+	TArray<AActor*> MinionsOf(const AActor* Commander, float WithinCm = 0.0f)
+	{
+		TArray<AActor*> Minions = UCataclysmCommand::ThingsCommandedBy(Commander, WithinCm);
+		Minions.RemoveAll(&IsAMachine);
+		return Minions;
+	}
+
+	/** Whether this many seconds have passed since `Since`, which is below nought for never. */
+	bool HasRested(const UWorld* World, double Since, double Seconds)
+	{
+		// A TIME AHEAD OF THE CLOCK IS ANOTHER WORLD'S, whose clock began anew.
+		const double Now = World->GetTimeSeconds();
+		return Since < 0.0 || Since > Now || Now - Since >= Seconds;
+	}
+
+	/** How a hit is sent on to somebody it was not aimed at: it has reached its target already, and nobody answers it. */
+	FCataclysmHitDelivery SentOn()
+	{
+		FCataclysmHitDelivery Taken;
+		Taken.bCannotBeEvaded = true;
+		Taken.bCannotBeRetaliatedAgainst = true;
+		return Taken;
 	}
 
 	/** Keep `Added` of a thrall's own figure on `Attribute`, re-reading its own when something else rewrote it. */
@@ -1315,14 +1342,8 @@ float UCataclysmNecromancerArmy::SplitWithMinions(const UAbilitySystemComponent*
 
 	// EVERY LIVING MINION, WHEREVER IT STANDS, AND NO PLACED MACHINE: "your minions", with no distance, as Bound Bones
 	// counts them. A thrall is one (ruled 2026-09-16).
-	TArray<AActor*> Sharing;
-	for (AActor* Each : UCataclysmCommand::ThingsCommandedBy(Self))
-	{
-		if (!IsAMachine(Each) && Each != Attacker)
-		{
-			Sharing.Add(Each);
-		}
-	}
+	TArray<AActor*> Sharing = MinionsOf(Self);
+	Sharing.Remove(Attacker);
 	if (Sharing.IsEmpty())
 	{
 		return Damage;
@@ -1332,14 +1353,126 @@ float UCataclysmNecromancerArmy::SplitWithMinions(const UAbilitySystemComponent*
 	// defences, as Interpose's whole hit does; it cannot be evaded, since the hit already reached its defender, and is
 	// not retaliated against. A minion can die of its part; what it could not take is not passed back.
 	const float Part = Damage / static_cast<float>(Sharing.Num() + 1);
-	FCataclysmHitDelivery Taken;
-	Taken.bCannotBeEvaded = true;
-	Taken.bCannotBeRetaliatedAgainst = true;
 	for (AActor* Each : Sharing)
 	{
-		UCataclysmSkillEffects::ApplyDirectDamage(Attacker, Each, Part, Taken);
+		UCataclysmSkillEffects::ApplyDirectDamage(Attacker, Each, Part, SentOn());
 	}
 	return Part;
+}
+
+// ==========================================================================
+// Bone Armour
+// ==========================================================================
+
+float UCataclysmNecromancerArmy::LeftAfterAMinionTakes(const UAbilitySystemComponent* Defender, AActor* Attacker,
+													   float Damage)
+{
+	AActor* Self = Defender ? Defender->GetAvatarActor() : nullptr;
+	const UWorld* World = Self ? Self->GetWorld() : nullptr;
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self));
+	if (!World || !Theirs || !Attacker || Damage <= 0.0f)
+	{
+		return Damage;
+	}
+	const float Percent = CommanderStat(Self, TakesHitsAbovePercentStat, FGameplayTagContainer());
+	if (Percent <= 0.0f || Damage <= MaximumHealthOf(Self) * Percent / 100.0f)
+	{
+		return Damage;
+	}
+
+	if (!HasRested(World, Theirs->MinionTookAHitAtSeconds, AllTakeAHitEverySeconds))
+	{
+		return Damage;
+	}
+	for (AActor* Each : MinionsOf(Self, TakesAHitReachCm))
+	{
+		UCataclysmArmyMark* Mark = Each != Attacker ? UCataclysmArmyMark::On(Each) : nullptr;
+		if (Mark && HasRested(World, Mark->TookAHitAtSeconds, OneTakesAHitEverySeconds))
+		{
+			Mark->TookAHitAtSeconds = World->GetTimeSeconds();
+			Theirs->MinionTookAHitAtSeconds = Mark->TookAHitAtSeconds;
+			UE_LOG(LogCataclysm, Log, TEXT("TAKEN FOR YOU: %s takes a hit of %.0f for %s."), *Each->GetName(), Damage,
+				   *Self->GetName());
+			UCataclysmSkillEffects::ApplyDirectDamage(Attacker, Each, Damage, SentOn());
+			return 0.0f;
+		}
+	}
+	return Damage;
+}
+
+// ==========================================================================
+// Bound Bones
+// ==========================================================================
+
+float UCataclysmNecromancerArmy::OwnPartOfADividedHit(AActor* Struck, AActor* Attacker, float Damage)
+{
+	AActor* Commander = UCataclysmCommand::CommanderOf(Struck);
+	UCataclysmAbilitySystemComponent* Theirs =
+		Commander ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander)) : nullptr;
+	const UWorld* World = Theirs ? Struck->GetWorld() : nullptr;
+	const float Own = MaximumHealthOf(Struck);
+	if (!World || Damage <= 0.0f || Own <= 0.0f || IsAMachine(Struck)
+		|| CommanderStat(Commander, HitsDividedStat, FGameplayTagContainer()) <= 0.0f)
+	{
+		return Damage;
+	}
+
+	// THE SAME SHARE OF EVERY MINION'S MAXIMUM HEALTH: the hit, no larger than the struck one's, over the army's.
+	float Whole = 0.0f;
+	for (const AActor* Each : MinionsOf(Commander))
+	{
+		Whole += MaximumHealthOf(Each);
+	}
+	const float Share = FMath::Min(Damage, Own) / FMath::Max(Whole, Own);
+
+	// THE OTHERS' PARTS WITH THE FRAME'S OTHER HITS. A timer for each hit: the first to run sends all, and no timer that
+	// was lost with its world leaves a hit waiting for good.
+	Theirs->DividedHits.Add({Attacker, Struck, Share});
+	World->GetTimerManager().SetTimerForNextTick(
+		FTimerDelegate::CreateWeakLambda(Commander, [Commander]() { SendDividedHits(Commander); }));
+	return Share * Own;
+}
+
+void UCataclysmNecromancerArmy::SendDividedHits(AActor* Commander)
+{
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
+	if (!Theirs || Theirs->DividedHits.IsEmpty())
+	{
+		return;
+	}
+	// TAKEN OFF FIRST: a part can kill, and what that death sets off can strike another minion.
+	const TArray<UCataclysmAbilitySystemComponent::FDividedHit> Hits = MoveTemp(Theirs->DividedHits);
+	Theirs->DividedHits.Reset();
+	TArray<TWeakObjectPtr<AActor>> Attackers;
+	for (const UCataclysmAbilitySystemComponent::FDividedHit& Hit : Hits)
+	{
+		Attackers.AddUnique(Hit.Attacker);
+	}
+
+	// THE HIT'S DAMAGE IS DIVIDED AND NOTHING ELSE OF IT, so what a creature's hits also lay stays with the one it struck.
+	FCataclysmHitDelivery Part = SentOn();
+	Part.bIsAPartOfADividedHit = true;
+	Part.bAppliesNoOnHitModifiers = true;
+	for (AActor* Each : MinionsOf(Commander))
+	{
+		for (const TWeakObjectPtr<AActor>& Attacker : Attackers)
+		{
+			float Share = 0.0f;
+			for (const UCataclysmAbilitySystemComponent::FDividedHit& Hit : Hits)
+			{
+				Share += Hit.Attacker == Attacker && Hit.Struck != Each ? Hit.Share : 0.0f;
+			}
+			if (Share > 0.0f && IsValid(Each) && !UCataclysmSkillEffects::IsDead(Each))
+			{
+				// FROM THE MINION ITSELF WHEN ITS ATTACKER HAS LEFT THE WORLD, a creature that went off with its blow: a hit
+				// needs somebody to deal it.
+				UCataclysmSkillEffects::ApplyDirectDamage(Attacker.IsValid() ? Attacker.Get() : Each, Each,
+														  Share * MaximumHealthOf(Each), Part);
+			}
+		}
+	}
 }
 
 // ==========================================================================

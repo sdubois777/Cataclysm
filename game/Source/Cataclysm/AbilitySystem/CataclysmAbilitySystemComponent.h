@@ -6491,6 +6491,24 @@ public:
 	float FervourKeptForAComingFollower = 0.0f;
 
 	/**
+	 * The world's time when one of this character's minions last took a hit for it (Bone Armour, the Necromancer tree edit of
+	 * 2026-12-21, `UCataclysmNecromancerArmy::LeftAfterAMinionTakes`); below nought for never.
+	 */
+	double MinionTookAHitAtSeconds = -1.0;
+
+	/** A hit on one of this character's minions whose parts wait to be sent: who dealt it, whom it struck, how much. */
+	struct FDividedHit
+	{
+		TWeakObjectPtr<AActor> Attacker;
+		TWeakObjectPtr<AActor> Struck;
+		/** The share of its maximum health each of the other minions loses to it. */
+		float Share = 0.0f;
+	};
+
+	/** Bound Bones (the same edit): this frame's hits on this character's minions, for `SendDividedHits` to send on. */
+	TArray<FDividedHit> DividedHits;
+
+	/**
 	 * What Bound Bones last added to this follower's maximum health, so `UCataclysmRegeneration::BoundBonesStep` writes
 	 * only the difference when the count of followers changes. The Death trees' slice C6d2 (2026-11-25). 0 on
 	 * everything that follows nobody.

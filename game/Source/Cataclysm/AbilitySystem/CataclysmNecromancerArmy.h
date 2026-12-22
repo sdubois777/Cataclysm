@@ -76,6 +76,9 @@ public:
 	 */
 	int32 RaisedAtRarityStep = 0;
 
+	/** The world's time when it last took a hit for its summoner (Bone Armour, 2026-12-21); below nought for never. */
+	double TookAHitAtSeconds = -1.0;
+
 	/** Whether the type row's figures below were recorded at the summoning. A save does not keep them: `Spawn` does. */
 	bool bRowFiguresKnown = false;
 	float TypeBaseHealth = 0.0f;
@@ -165,6 +168,10 @@ public:
 	static const TCHAR* ReserveStat;
 	/** Grave Pact: the per cent of its maximum health a permanent minion is restored to when another dies in its place. */
 	static const TCHAR* AnotherDiesForAPermanentOneStat;
+	/** Bone Armour: the per cent of your maximum health a hit must be above for a minion to take it for you. */
+	static const TCHAR* TakesHitsAbovePercentStat;
+	/** Bound Bones: a flag; a hit one of your minions takes is divided among all of them. */
+	static const TCHAR* HitsDividedStat;
 
 	// ------------------------------------------------------------------ figures
 
@@ -178,6 +185,10 @@ public:
 	static constexpr float GraveSwapAimToleranceCm = 200.0f;
 	/** Grave Pact's "within 8 metres", from the minion that would die. The sentence's own figure. */
 	static constexpr float AnotherDiesReachCm = 800.0f;
+	/** Bone Armour's three figures, the sentence's own: how near the minion stands, and how long one and all of them rest. */
+	static constexpr float TakesAHitReachCm = 600.0f;
+	static constexpr double OneTakesAHitEverySeconds = 20.0;
+	static constexpr double AllTakeAHitEverySeconds = 4.0;
 
 	// ------------------------------------------------------------------ what a permanent minion is
 
@@ -448,6 +459,38 @@ public:
 	 */
 	static float SplitWithMinions(const UAbilitySystemComponent* Defender, AActor* Attacker, float Damage,
 								  bool bIsDamageOverTime);
+
+	// ------------------------------------------------------------------ Bone Armour
+
+	/**
+	 * BONE ARMOUR, the owner's Necromancer tree edit of 2026-12-21: "A hit of more than 10% of your maximum health, counted
+	 * before your defences, is taken for you by your nearest minion within 6 metres that can. Each minion can do this once
+	 * every 20 seconds, all of them together once every 4 seconds." The whole hit, as sent, goes from `Attacker` to that
+	 * minion, which meets it with its own defences. A thrall, the Abomination and the Bone Colossus can; a placed machine
+	 * cannot. Called by `UCataclysmVitalAttributeSet` for a hit and never a tick, after Interpose's roll, so a hit Interpose
+	 * takes uses nobody's turn.
+	 *
+	 * @return what is left for `Defender`: nought when a minion took it, else `Damage`
+	 */
+	static float LeftAfterAMinionTakes(const UAbilitySystemComponent* Defender, AActor* Attacker, float Damage);
+
+	// ------------------------------------------------------------------ Bound Bones
+
+	/**
+	 * BOUND BONES, the same edit: "Each hit one of your minions takes, up to that minion's maximum health, is divided among
+	 * all your minions in proportion to their maximum health. Damage over time is not divided." So each of them loses the
+	 * same share of its maximum health, before its own defences. Thralls and the two giants are among them, wherever they
+	 * stand; placed machines are not.
+	 *
+	 * THE STRUCK MINION'S OWN PART IS ANSWERED, and the others' are sent when the frame's timers next run, all of the
+	 * frame's hits together (`SendDividedHits`). An area attack on 45 husks is then 90 blows and not 45 times 45.
+	 * `Damage` unchanged for what is nobody's minion, and for a commander who does not hold the row. Called by
+	 * `UCataclysmVitalAttributeSet` for a hit that is not itself such a part, or a hit would be divided without end.
+	 */
+	static float OwnPartOfADividedHit(AActor* Struck, AActor* Attacker, float Damage);
+
+	/** Send `Commander`'s minions their parts of the hits divided since it last ran. See `OwnPartOfADividedHit`. */
+	static void SendDividedHits(AActor* Commander);
 
 	// ------------------------------------------------------------------ chance
 

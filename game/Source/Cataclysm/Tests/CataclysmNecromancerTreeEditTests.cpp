@@ -41,6 +41,8 @@
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -245,6 +247,7 @@ namespace CataclysmNecromancerTreeEditTest
 			check(System);
 			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
 			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
 			System->SetNumericAttributeBase(UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 0.0f);
 			Started = Health;
 		}
@@ -330,6 +333,63 @@ namespace CataclysmNecromancerTreeEditTest
 										  HealthOf(Actor, /*bMaximum=*/true) * Share);
 		}
 	}
+
+	/** Give an actor this maximum health, and all of it. */
+	void SetMaximumHealthOf(const AActor* Actor, float Maximum)
+	{
+		if (UAbilitySystemComponent* Held = UCataclysmTargeting::AbilitySystemOf(Actor))
+		{
+			Held->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), Maximum);
+			Held->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Maximum);
+		}
+	}
+
+	/** One hit of `Foe`'s on `Struck`, of this much before its defences. A tick of damage over time when asked for one. */
+	void HitBy(const FFoe& Foe, AActor* Struck, float Damage, bool bTick = false)
+	{
+		FCataclysmHitDelivery Sent;
+		Sent.bIsDamageOverTime = bTick;
+		UCataclysmSkillEffects::ApplyDirectDamage(Foe.Actor, Struck, Damage, Sent);
+	}
+
+	/** Several bodies with a name each, for a test to ask which of them a hit hurt. */
+	struct FBodies
+	{
+		void Add(const TCHAR* Name, AActor* Body, const FVector& Where)
+		{
+			Names.Add(Name);
+			Bodies.Add(Body);
+			Places.Add(Where);
+		}
+
+		/** Put each back where it was made and full of health, so what a step moved or healed does not count. */
+		void Restore() const
+		{
+			for (int32 Index = 0; Index < Bodies.Num(); ++Index)
+			{
+				Bodies[Index]->SetActorLocation(Places[Index]);
+				SetHealthShareOf(Bodies[Index], 1.0f);
+			}
+		}
+
+		/** The names of those that are not full of health, "nobody" for none. */
+		FString Hurt() const
+		{
+			TArray<FString> Lost;
+			for (int32 Index = 0; Index < Bodies.Num(); ++Index)
+			{
+				if (HealthOf(Bodies[Index]) < HealthOf(Bodies[Index], /*bMaximum=*/true) - 0.5f)
+				{
+					Lost.Add(Names[Index]);
+				}
+			}
+			return Lost.IsEmpty() ? FString(TEXT("nobody")) : FString::Join(Lost, TEXT(" and "));
+		}
+
+		TArray<FString> Names;
+		TArray<AActor*> Bodies;
+		TArray<FVector> Places;
+	};
 
 	bool Stands(const ACataclysmMinion* Minion)
 	{
@@ -714,6 +774,291 @@ bool FCataclysmTreeEditGraveRobberRepriceTest::RunTest(const FString&)
 	TestEqual(TEXT("set-up: the skill is at level 10"), State->SkillLevelOf(Skill), 10);
 	TestEqual(TEXT("CONTROL: the usual guard reserves 10 x 0.72028"), Usual->ReservedFervour, 7.2028f, 0.01f);
 	TestEqual(TEXT("**and the one on a Herald's remains three times that**"), Heralds->ReservedFervour, 21.6084f, 0.01f);
+	return true;
+}
+
+// ==========================================================================
+// 3. Bone Armour
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditBoneArmourTest,
+	"Cataclysm.NecromancerTreeEdit.YourNearestMinionThatCanTakesAHeavyHitForYou",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * BONE ARMOUR (Necromancer_keystone_gr_kA): "A hit of more than 10% of your maximum health, counted before your defences,
+ * is taken for you by your nearest minion within 6 metres that can. Each minion can do this once every 20 seconds, all of
+ * them together once every 4 seconds." A character of 100,000 health with a bolt turret, a machine, at 1 metre, guards at 2
+ * and 4 metres and one at 7. It asks after each hit who lost health: a hit of 10,000 and a tick are the character's; a
+ * larger hit is the near guard's; another at once and after 3 seconds is the character's, because all of them rest; after 4
+ * seconds it is the second guard's; after 4 more the character's, because both have had their turn and the third is too far;
+ * and 20 seconds after its first the near guard's again. Interpose is asked first: a hit it takes leaves the turn unused.
+ * CONTROL: with no row every hit is the character's.
+ */
+bool FCataclysmTreeEditBoneArmourTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	IConsoleVariable* InterposeRoll = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.InterposeRoll"));
+	if (!TestNotNull(TEXT("set-up: Interpose's roll can be pinned"), InterposeRoll))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { InterposeRoll->Set(-1.0f, ECVF_SetByConsole); };
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	const FFoe Foe(World, FVector(60 * M, 0, 0));
+
+	FBodies Everyone;
+	Everyone.Add(TEXT("the character"), Holder.Actor, FVector::ZeroVector);
+	const auto AddMinion = [this, &Holder, &Everyone](const TCHAR* Name, const TCHAR* Kind, const FVector& Where)
+	{
+		ACataclysmMinion* Minion = Raise(Holder, Kind, Where, 5.0f);
+		if (TestNotNull(*FString::Printf(TEXT("set-up: %s"), Name), Minion))
+		{
+			SetMaximumHealthOf(Minion, 1000000.0f);
+			Everyone.Add(Name, Minion, Where);
+		}
+	};
+	AddMinion(TEXT("the turret"), TEXT("BoltTurret"), FVector(0, 1 * M, 0));
+	AddMinion(TEXT("the near guard"), TEXT("BarrowGuard"), FVector(2 * M, 0, 0));
+	AddMinion(TEXT("the second guard"), TEXT("BarrowGuard"), FVector(-4 * M, 0, 0));
+	AddMinion(TEXT("the far guard"), TEXT("BarrowGuard"), FVector(0, -7 * M, 0));
+	if (Everyone.Bodies.Num() != 5)
+	{
+		return false;
+	}
+	const auto HurtBy = [&Holder, &Foe, &Everyone](float Damage, bool bTick = false)
+	{
+		Everyone.Restore();
+		HitBy(Foe, Holder.Actor, Damage, bTick);
+		return Everyone.Hurt();
+	};
+	const FString You(TEXT("the character"));
+	const FString NearGuard(TEXT("the near guard"));
+	const FString SecondGuard(TEXT("the second guard"));
+
+	TestEqual(TEXT("CONTROL: with no row a hit of 12,000 is the character's"), HurtBy(12000.0f), You);
+	const TPair<const TCHAR*, FCataclysmStatModifier> Armour{UCataclysmNecromancerArmy::TakesHitsAbovePercentStat,
+															 Flat(10.0f)};
+	Holder.Hold({Armour});
+	TestEqual(TEXT("a hit of 10,000, which is not more than 10%, is the character's"), HurtBy(10000.0f), You);
+	TestEqual(TEXT("and so is a tick of 12,000"), HurtBy(12000.0f, /*bTick=*/true), You);
+	TestEqual(TEXT("**a hit of 10,010 is the near guard's, and not the turret's, which is nearer**"), HurtBy(10010.0f),
+			  NearGuard);
+	TestEqual(TEXT("the next at once is the character's"), HurtBy(12000.0f), You);
+	CataclysmTestWorld::RunClock(World, 3.0f);
+	TestEqual(TEXT("and so it is after 3 seconds"), HurtBy(12000.0f), You);
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	TestEqual(TEXT("**after 4 seconds it is the second guard's, because the near one has had its turn**"),
+			  HurtBy(12000.0f), SecondGuard);
+	CataclysmTestWorld::RunClock(World, 4.5f);
+	TestEqual(TEXT("**after 4 more it is the character's: the third guard stands 7 metres off**"), HurtBy(12000.0f), You);
+	CataclysmTestWorld::RunClock(World, 11.5f);
+	TestEqual(TEXT("20 seconds after its first turn the near guard takes one again"), HurtBy(12000.0f), NearGuard);
+
+	CataclysmTestWorld::RunClock(World, 21.0f);
+	Holder.Hold({Armour, {UCataclysmAbilitySystemComponent::InterposeChanceStat, Flat(3.0f)}});
+	InterposeRoll->Set(0.0f, ECVF_SetByConsole);
+	TestEqual(TEXT("with Interpose's roll won the near guard takes the hit"), HurtBy(12000.0f), NearGuard);
+	InterposeRoll->Set(100.0f, ECVF_SetByConsole);
+	TestEqual(TEXT("**and with it lost it takes the next one at once: Interpose used no turn**"), HurtBy(12000.0f),
+			  NearGuard);
+	TestEqual(TEXT("which this one did"), HurtBy(12000.0f), You);
+	return true;
+}
+
+// ==========================================================================
+// 6. Bound Bones
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditBoundBonesTest,
+	"Cataclysm.NecromancerTreeEdit.AHitOnOneOfYourMinionsIsDividedAmongAllOfThemByTheirMaximumHealth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * BOUND BONES (Necromancer_capstone_100, option 3): "Each hit one of your minions takes, up to that minion's maximum health,
+ * is divided among all your minions in proportion to their maximum health. Damage over time is not divided." An army of
+ * 20,000 maximum health: a husk of 1,000, a guard of 3,000, a guard of 6,000 40 metres off and a thrall of 10,000; and a
+ * bolt turret of 1,000, a machine. A hit of 500 on the husk is 2.5% of the army's, so each loses 2.5% of its own, in one
+ * blow each; one of 50,000 counts as the husk's 1,000, 5%; one on each of the four in one moment is 10% and two blows
+ * each. What a kind's own defences take off is measured first. CONTROL: with no row the husk alone loses it.
+ */
+bool FCataclysmTreeEditBoundBonesTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	const FFoe Foe(World, FVector(0, 80 * M, 0));
+	const FFoe Taken(World, FVector(-3 * M, 0, 0));
+	UCataclysmCommand::Subjugate(Holder.Actor, Taken.Actor);
+	ACataclysmMinion* Husk = Raise(Holder, TEXT("Husk"), FVector(2 * M, 0, 0), 5.0f);
+	ACataclysmMinion* Guard = Raise(Holder, TEXT("BarrowGuard"), FVector(0, 3 * M, 0), 5.0f);
+	ACataclysmMinion* FarGuard = Raise(Holder, TEXT("BarrowGuard"), FVector(40 * M, 0, 0), 5.0f);
+	ACataclysmMinion* Turret = Raise(Holder, TEXT("BoltTurret"), FVector(0, -2 * M, 0), 5.0f);
+	if (!TestTrue(TEXT("set-up: a husk, two guards, a turret and a thrall"), Husk && Guard && FarGuard && Turret)
+		|| !TestTrue(TEXT("set-up: the creature follows"), UCataclysmCommand::CommanderOf(Taken.Actor) == Holder.Actor))
+	{
+		return false;
+	}
+	struct FOne
+	{
+		const TCHAR* Name;
+		AActor* Body;
+		float Maximum;
+		/** What is left of a hit once its own defences have met it, as a share. */
+		float Met = 1.0f;
+	};
+	FOne Army[] = {{TEXT("the husk"), Husk, 1000.0f},
+				   {TEXT("the guard"), Guard, 3000.0f},
+				   {TEXT("the far guard"), FarGuard, 6000.0f},
+				   {TEXT("the thrall"), Taken.Actor, 10000.0f}};
+	SetMaximumHealthOf(Turret, 1000.0f);
+	for (FOne& Each : Army)
+	{
+		SetMaximumHealthOf(Each.Body, Each.Maximum);
+		HitBy(Foe, Each.Body, 100.0f);
+		Each.Met = (Each.Maximum - HealthOf(Each.Body)) / 100.0f;
+		TestTrue(*FString::Printf(TEXT("CONTROL: with no row a hit on %s is its own"), Each.Name), Each.Met > 0.0f);
+	}
+	const auto BlowsOn = [](const AActor* Body)
+	{
+		const UCataclysmAbilitySystemComponent* System =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Body));
+		return System ? static_cast<int32>(System->GetResolvedHitStamp()) : 0;
+	};
+	// EVERY ONE FULL, THE HITS, THEN ONE FRAME, and what each of the four lost, as a share of its maximum, in how many blows.
+	const auto EachLoses = [this, World, &Army, &BlowsOn](const TCHAR* What, const TFunction<void()>& Hits, float Share,
+														  int32 Blows)
+	{
+		TArray<int32> Before;
+		for (const FOne& Each : Army)
+		{
+			SetHealthShareOf(Each.Body, 1.0f);
+			Before.Add(BlowsOn(Each.Body));
+		}
+		Hits();
+		CataclysmTestWorld::RunClock(World, 0.05f);
+		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Army); ++Index)
+		{
+			const FOne& Each = Army[Index];
+			TestEqual(*FString::Printf(TEXT("%s: %s loses %.1f%% of its health"), What, Each.Name, Share * 100.0f),
+					  (Each.Maximum - HealthOf(Each.Body)) / Each.Maximum, Share * Each.Met, 0.0005f);
+			if (Blows > 0)
+			{
+				TestEqual(*FString::Printf(TEXT("%s: %s is struck that often"), What, Each.Name),
+						  BlowsOn(Each.Body) - Before[Index], Blows);
+			}
+		}
+	};
+
+	Holder.Hold({{UCataclysmNecromancerArmy::HitsDividedStat, Flat(1.0f)}});
+	EachLoses(TEXT("**500 on the husk**"), [&]() { HitBy(Foe, Husk, 500.0f); }, 0.025f, 1);
+	EachLoses(TEXT("50,000 on the husk, which counts as its 1,000"), [&]() { HitBy(Foe, Husk, 50000.0f); }, 0.05f, 1);
+	EachLoses(TEXT("500 on the thrall"), [&]() { HitBy(Foe, Taken.Actor, 500.0f); }, 0.025f, 1);
+	EachLoses(TEXT("**500 on each in one moment**"), [&]()
+	{
+		for (const FOne& Each : Army)
+		{
+			HitBy(Foe, Each.Body, 500.0f);
+		}
+	}, 0.1f, 2);
+	EachLoses(TEXT("500 from a creature that is gone before the parts are sent"), [&]()
+	{
+		const FFoe Brief(World, FVector(0, 70 * M, 0));
+		HitBy(Brief, Husk, 500.0f);
+	}, 0.025f, 1);
+	EachLoses(TEXT("500 on the turret, a machine, is its own"), [&]() { HitBy(Foe, Turret, 500.0f); }, 0.0f, 0);
+	TestTrue(TEXT("which the turret lost"), HealthOf(Turret) < 1000.0f - 0.5f);
+
+	// A HIT A MINION TAKES FOR YOU IS ONE OF ITS HITS: the husk, the nearest at 2 metres, takes this one.
+	Holder.Hold({{UCataclysmNecromancerArmy::HitsDividedStat, Flat(1.0f)},
+				 {UCataclysmNecromancerArmy::TakesHitsAbovePercentStat, Flat(10.0f)}});
+	const float YoursBefore = HealthOf(Holder.Actor);
+	EachLoses(TEXT("a hit of 20,000 the husk takes for you, which counts as its 1,000"),
+			  [&]() { HitBy(Foe, Holder.Actor, 20000.0f); }, 0.05f, 1);
+	TestEqual(TEXT("and you lose nothing"), HealthOf(Holder.Actor), YoursBefore, 0.01f);
+
+	// A TICK IS NOT DIVIDED.
+	for (const FOne& Each : Army)
+	{
+		SetHealthShareOf(Each.Body, 1.0f);
+	}
+	HitBy(Foe, Husk, 500.0f, /*bTick=*/true);
+	CataclysmTestWorld::RunClock(World, 0.05f);
+	TestTrue(TEXT("a tick of 500 on the husk is the husk's"), HealthOf(Husk) < 1000.0f - 0.5f);
+	TestEqual(TEXT("and none of it the guard's"), HealthOf(Guard), 3000.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditBoundBonesTimingTest,
+	"Cataclysm.NecromancerTreeEdit.AnAreaAttackOnFortyFiveHusksStrikesEachTwiceAndNotFortyFiveTimes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The largest army 136 Fervour holds without a reduction, 45 husks, all struck by one area attack under Bound Bones. Each is
+ * struck by its own part and once more by its parts of the other 44 hits together. The time it took is printed.
+ */
+bool FCataclysmTreeEditBoundBonesTimingTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	const FFoe Foe(World, FVector(0, 80 * M, 0));
+	TArray<UCataclysmAbilitySystemComponent*> Struck;
+	TArray<ACataclysmMinion*> Husks;
+	for (int32 Index = 0; Index < 45; ++Index)
+	{
+		ACataclysmMinion* Husk =
+			Raise(Holder, TEXT("Husk"), FVector((Index % 9 - 4) * 1.5f * M, (Index / 9 - 2) * 1.5f * M, 0), 5.0f);
+		if (Husk)
+		{
+			SetMaximumHealthOf(Husk, 1000000.0f);
+			Husks.Add(Husk);
+			Struck.Add(Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Husk)));
+		}
+	}
+	if (!TestEqual(TEXT("set-up: 45 husks"), Husks.Num(), 45))
+	{
+		return false;
+	}
+	Holder.Hold({{UCataclysmNecromancerArmy::HitsDividedStat, Flat(1.0f)}});
+	TArray<uint32> Before;
+	for (const UCataclysmAbilitySystemComponent* Each : Struck)
+	{
+		Before.Add(Each->GetResolvedHitStamp());
+	}
+	const double Started = FPlatformTime::Seconds();
+	for (ACataclysmMinion* Husk : Husks)
+	{
+		HitBy(Foe, Husk, 1000.0f);
+	}
+	UCataclysmNecromancerArmy::SendDividedHits(Holder.Actor);
+	const double Milliseconds = (FPlatformTime::Seconds() - Started) * 1000.0;
+	int32 Twice = 0;
+	for (int32 Index = 0; Index < Struck.Num(); ++Index)
+	{
+		Twice += Struck[Index]->GetResolvedHitStamp() - Before[Index] == 2 ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("BOUND BONES: an area attack on 45 husks took %.2f ms"), Milliseconds));
+	TestEqual(TEXT("each of the 45 is struck twice"), Twice, 45);
+	CataclysmTestWorld::RunClock(World, 0.05f);
+	TestEqual(TEXT("and the frame's timers send nothing more"),
+			  static_cast<int32>(Struck[0]->GetResolvedHitStamp() - Before[0]), 2);
 	return true;
 }
 

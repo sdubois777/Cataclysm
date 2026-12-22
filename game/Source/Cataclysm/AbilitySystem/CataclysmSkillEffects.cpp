@@ -433,6 +433,7 @@ const TCHAR* UCataclysmSkillEffects::ConsequenceOfADeathDataName = TEXT("Catacly
 const TCHAR* UCataclysmSkillEffects::FirstHitDealsNoDamageStat = TEXT("first_hit_deals_no_damage");
 const TCHAR* UCataclysmSkillEffects::RetaliationDataName = TEXT("Cataclysm.Retaliation");
 const TCHAR* UCataclysmSkillEffects::MinionsDetonationDataName = TEXT("Cataclysm.MinionsDetonation");
+const TCHAR* UCataclysmSkillEffects::PartOfADividedHitDataName = TEXT("Cataclysm.PartOfADividedHit");
 const TCHAR* UCataclysmSkillEffects::CannotBeEvadedDataName = TEXT("Cataclysm.CannotBeEvaded");
 const TCHAR* UCataclysmSkillEffects::CannotBeMitigatedDataName = TEXT("Cataclysm.CannotBeMitigated");
 const TCHAR* UCataclysmSkillEffects::CannotKillThePlayerDataName = TEXT("Cataclysm.CannotKillThePlayer");
@@ -2689,6 +2690,12 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	if (Delivery.bIsAMinionsDetonation)
 	{
 		Spec.SetSetByCallerMagnitude(FName(MinionsDetonationDataName), 1.0f);
+	}
+
+	// AND WHETHER IT IS A PART OF A HIT BOUND BONES DIVIDED, which the minion that takes it does not divide again. 2026-12-21.
+	if (Delivery.bIsAPartOfADividedHit)
+	{
+		Spec.SetSetByCallerMagnitude(FName(PartOfADividedHitDataName), 1.0f);
 	}
 
 	// AND WHETHER IT CANNOT BE EVADED, which the target reads before it rolls its evasion. Ruled 2026-10-07.

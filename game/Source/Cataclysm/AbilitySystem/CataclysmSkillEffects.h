@@ -129,6 +129,15 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	bool bIsAMinionsDetonation = false;
 
 	/**
+	 * Whether this blow is a minion's part of a hit on another minion, which Bound Bones divided. Such a part is not divided
+	 * again. The effect is stamped with `UCataclysmSkillEffects::PartOfADividedHitDataName`, which
+	 * `UCataclysmVitalAttributeSet` reads before it asks `UCataclysmNecromancerArmy::OwnPartOfADividedHit`.
+	 *
+	 * SET IN ONE PLACE: `UCataclysmNecromancerArmy::SendDividedHits`. The Necromancer tree edit's change 6, 2026-12-21.
+	 */
+	bool bIsAPartOfADividedHit = false;
+
+	/**
 	 * This blow cannot kill the player: when it would take the player's health to nought it leaves 1 instead. A minion,
 	 * a gadget or a creature it lands on is not saved. The owner's ruling of 2026-12-21 for Thorns of Glass: "thorns of
 	 * glass is still ridiculous. I think we just need to make it so it can't kill you."
@@ -251,7 +260,8 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	/**
 	 * Whether this blow applies none of its STRIKER's on-hit enemy modifiers: Infernal Brand, Withering Blows, Touch
 	 * of Nothing, Mortal Reminder and Haunt. Set by `ACataclysmPsykerCharacter::PulseSteadyDamage` for Psychic
-	 * Pressure and the pillar beams. Ruled by the coordinating session on 2026-12-05, by issue #2874's reasoning that a
+	 * Pressure and the pillar beams, and by `UCataclysmNecromancerArmy::SendDividedHits` for a part of a hit on another
+	 * minion (2026-12-21). Ruled by the coordinating session on 2026-12-05, by issue #2874's reasoning that a
 	 * tick is not a hit: steady damage is not a blow a player can answer. The owner's fight of 2026-12-05 died to five
 	 * Infernal Brand explosions of 560 whose stacks were 2.2-health beams, two or three a second.
 	 *
@@ -2542,6 +2552,12 @@ public:
 	 * `FCataclysmHitDelivery::bIsAMinionsDetonation`.
 	 */
 	static const TCHAR* MinionsDetonationDataName;
+
+	/**
+	 * The name an effect is stamped under when its blow is a part of a hit Bound Bones divided, with any value above nought.
+	 * A plain name and no gameplay tag, as `RetaliationDataName` is. See `FCataclysmHitDelivery::bIsAPartOfADividedHit`.
+	 */
+	static const TCHAR* PartOfADividedHitDataName;
 
 	/**
 	 * The name an effect is stamped under when its blow cannot be evaded, with any value above nought. Ruled
