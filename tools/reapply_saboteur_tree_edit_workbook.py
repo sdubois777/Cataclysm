@@ -1,4 +1,4 @@
-"""Write the Saboteur tree edit of 2026-12-21 into the design workbook: its rows, the Ritualist's, and one enchantment.
+"""Write the Saboteur tree edit of 2026-12-21 into the design workbook: its rows, the Ritualist's, and two enchantments.
 
     python tools/reapply_saboteur_tree_edit_workbook.py
     python tools/reapply_saboteur_tree_edit_workbook.py --check
@@ -15,11 +15,13 @@ an entry.
 THE RITUALIST'S EIGHT NODES AND OPTIONS that grow with "each minion you have" no longer count traps and gadgets (question 7):
 their rows keep their figures and take another scale, `minions_held_besides_devices`.
 
-AND ONE ENCHANTMENT, "When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the
+AND TWO ENCHANTMENTS. "When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the
 triggering enemy": the action it shares with Synchronized now reaches every gadget, so it takes Synchronized's limit, once a
-second, and says so. Its sentence stands in two cells, the Enchantments sheet's and its row's in the Enchantment Effects
-sheet, and the limit in a third, the row's Trigger Cooldown. The row keeps its name, which is built from the first 48
-characters. ALL THREE SHEETS ARE WRITTEN IN ONE SAVE.
+second, and says so. "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed": every trap that is
+kept waits 3 seconds since this edit, and the sentence says so too (accepted by the coordinating session on 2026-12-22). A
+sentence stands in two cells, the Enchantments sheet's and its row's in the Enchantment Effects sheet, and the first one's
+limit in a third, the row's Trigger Cooldown. Both rows keep their names, which are built from the first 48 characters. ALL
+THREE SHEETS ARE WRITTEN IN ONE SAVE.
 
 A NEW ROW COMES AFTER THE NODE'S OLD ONES, because Unreal tests read the older rows by their number.
 
@@ -248,6 +250,10 @@ SHOT_ENCHANTMENT = "Positive_When_a_trap_is_triggered_near_an_active_gadget"
 SHOT_SENTENCE_BEFORE = ("When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the "
                         "triggering enemy")
 SHOT_SENTENCE = SHOT_SENTENCE_BEFORE + ", no more than once a second"
+#: The other one's. Its row's figures stay.
+REARM_ENCHANTMENT = "Positive_Triggered_traps_have_a_25_50_chance_to_reset_a"
+REARM_SENTENCE_BEFORE = "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed"
+REARM_SENTENCE = "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds instead of being consumed"
 
 #: (sheet, header of the column that finds the row, what stands there, header of the cell to write, before, after). The
 #: sentence of the Enchantments sheet finds itself, so it is looked for as it was and as it will be.
@@ -255,6 +261,8 @@ ENCHANTMENT_CELLS = (
     (ENCHANTMENTS_SHEET, "Positives", None, "Positives", SHOT_SENTENCE_BEFORE, SHOT_SENTENCE),
     (ENCHANTMENT_EFFECTS_SHEET, "Enchantment", SHOT_ENCHANTMENT, "Effect", SHOT_SENTENCE_BEFORE, SHOT_SENTENCE),
     (ENCHANTMENT_EFFECTS_SHEET, "Enchantment", SHOT_ENCHANTMENT, "Trigger Cooldown", None, ONCE_A_SECOND),
+    (ENCHANTMENTS_SHEET, "Positives", None, "Positives", REARM_SENTENCE_BEFORE, REARM_SENTENCE),
+    (ENCHANTMENT_EFFECTS_SHEET, "Enchantment", REARM_ENCHANTMENT, "Effect", REARM_SENTENCE_BEFORE, REARM_SENTENCE),
 )
 
 
@@ -264,8 +272,8 @@ def _said(value):
 
 
 def enchantment_cells(book, backwards: bool = False) -> list[tuple[str, int, int, object]]:
-    """The (sheet, row, column, value) of every cell of the enchantment still to write; `backwards` to put them back. Refused
-    when its row is not found once, or a cell holds neither what it held nor what this writes."""
+    """The (sheet, row, column, value) of every cell of the enchantments still to write; `backwards` to put them back. Refused
+    when a row is not found once, or a cell holds neither what it held nor what this writes."""
     pending = []
     for title, find_by, wanted, header, before, after in ENCHANTMENT_CELLS:
         find, put = (after, before) if backwards else (before, after)
@@ -286,7 +294,7 @@ def enchantment_cells(book, backwards: bool = False) -> list[tuple[str, int, int
 
 
 def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
-    """Rewrite the edited nodes' and options' rows and the enchantment in the workbook at `path`; return the report."""
+    """Rewrite the edited nodes' and options' rows and the enchantments in the workbook at `path`; return the report."""
     book = openpyxl.load_workbook(path)
     base.refuse_what_a_save_would_lose(book)
     effects = base.plan_effects(book[base.EFFECTS_SHEET], NODES, any_tree=True)
@@ -306,7 +314,7 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
         base._write(book[base.EFFECTS_SHEET], effects)
     book.save(path)
 
-    # READ BACK FROM DISK: the enchantment as written, every other sheet as it was, and the rows as planned.
+    # READ BACK FROM DISK: the enchantments as written, every other sheet as it was, and the rows as planned.
     after = openpyxl.load_workbook(path)
     if [s.title for s in after.worksheets] != [s.title for s in book.worksheets]:
         raise ReapplyError("the sheets changed order or name on saving")

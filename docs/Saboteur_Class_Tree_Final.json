@@ -23,7 +23,7 @@
       "data": {
         "kind": "basic",
         "name": "Fervour",
-        "description": "Placing a trap or a gadget generates Fervour, and so does one of them dealing damage or triggering: 1 for each trap placed, 1 for each gadget placed, 1 each time a trap triggers and 1 for each blow one of them lands. It adds no rule about emptying, so your Fervour does not decay on its own.",
+        "description": "Placing a trap or a gadget generates Fervour, and so does one of them dealing damage or triggering: 1 for each trap placed, 1 for each gadget placed, 1 each time a trap triggers and 1 for each blow one of them lands. Your Fervour decays only if another class of yours makes it decay.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 1
@@ -45,7 +45,7 @@
       "data": {
         "kind": "basic",
         "name": "Hair Trigger",
-        "description": "+10% trap trigger radius per point. At 5 points: Traps arm instantly upon placement instead of after a 1 second delay.",
+        "description": "+10% trap trigger radius per point. At 5 points: +100% trap arming speed.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -177,7 +177,7 @@
       "data": {
         "kind": "basic",
         "name": "Volatile Mixture",
-        "description": "+3% trap and explosive area of effect per point. At 5 points: Trap explosions leave a burning patch for 2 seconds dealing 10% of their damage per second.",
+        "description": "+3% trap area of effect per point. At 5 points: Trap explosions leave a burning patch for 2 seconds dealing 10% of their damage per second.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -199,7 +199,7 @@
       "data": {
         "kind": "basic",
         "name": "Tinkerer",
-        "description": "+3% gadget damage per point. At 6 points: Gadgets have 8% increased HP per point invested beyond 6.",
+        "description": "+3% gadget damage per point. From 6 points: Your gadgets have 8% increased HP for the sixth point and each one after it.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -265,7 +265,7 @@
       "data": {
         "kind": "basic",
         "name": "Trapsmith",
-        "description": "+6% trap arming speed per point. At 4 points: Traps can be placed while moving without interrupting your movement.",
+        "description": "+6% trap arming speed per point. At 4 points: +10% movement speed for 2 seconds after you place a trap.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -309,7 +309,7 @@
       "data": {
         "kind": "basic",
         "name": "Volatile Casing",
-        "description": "Each active trap on the battlefield reduces the arming delay of all your other traps by 0.1 seconds per point, to a minimum of 0.1 seconds.",
+        "description": "Your traps deal 1% increased damage per point for each trap you have active, up to 10.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -419,7 +419,7 @@
       "data": {
         "kind": "keystone",
         "name": "Saturation",
-        "description": "+5% evasion chance for each of your active traps, up to 5 traps.",
+        "description": "Each hit you evade leaves at your feet an armed copy of the last trap you placed, no more than once a second. The copy reserves 1 Fervour and lasts 4 seconds; with no room, none appears. Traps from Ultimates and Movement skills do not count.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -441,7 +441,7 @@
       "data": {
         "kind": "basic",
         "name": "Scattershot",
-        "description": "When you deploy a trap, there is a 10% chance per point to deploy an additional trap at a random nearby location, which reserves Fervour as normal.",
+        "description": "When you place a trap, you have a 10% chance per point to place a second one nearby, which reserves Fervour as any trap does. Traps from Ultimates and Movement skills do not count.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -463,7 +463,7 @@
       "data": {
         "kind": "keystone",
         "name": "Overwhelming Presence",
-        "description": "While your Fervour has no room to reserve another trap, you deal 50% more trap damage and trap trigger radius is doubled.",
+        "description": "When your Fervour has no room for a trap you place, your oldest traps that reserve Fervour disappear until it fits, and the new trap deals 50% more damage. If that would not make enough room, none of them disappears.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -507,7 +507,7 @@
       "data": {
         "kind": "basic",
         "name": "Reinforced Housing",
-        "description": "Traps are not consumed when triggered. After its first trigger a trap reserves 15 more Fervour while it stands, reduced by 1 per point; with no room for that reserve, the trap is used up. At 5 points: Each subsequent trigger deals 20% more damage than the last.",
+        "description": "A triggered trap stays and reserves 15 more Fervour once, reduced by 1 per point; with no room, it is used up. It can trigger again only after 3 seconds. At 5 points: Each earlier trigger gives it 20% more damage, up to 100% more.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -573,7 +573,7 @@
       "data": {
         "kind": "keystone",
         "name": "Precision Placement",
-        "description": "You may only have one active trap at a time. That trap gains +10% damage and +25% area of effect for every 4 traps your maximum Fervour could hold. Anything that lowers what your traps reserve, or raises your maximum Fervour, still counts toward it.",
+        "description": "Only one trap you placed can stand at a time; placing another removes it. That trap and any copies gain +10% damage and +25% area of effect for every 4 traps your maximum Fervour could hold, counting everything that lowers what a trap reserves.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -617,7 +617,7 @@
       "data": {
         "kind": "basic",
         "name": "Death Ground",
-        "description": "+3% DoT damage per point applied by traps. At 6 points: Enemies standing in an area where a trap was triggered continue to take DoT damage for 3 seconds.",
+        "description": "+3% DoT damage per point applied by traps. At 6 points: Damage over time from your traps lasts 50% longer.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -683,7 +683,7 @@
       "data": {
         "kind": "basic",
         "name": "Field Engineer",
-        "description": "+12% gadget attack speed per point. At 4 points: Deploying a gadget does not interrupt any action you are currently performing.",
+        "description": "+12% gadget attack speed per point. At 4 points: You can use a skill that places a gadget while you are using another skill.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -727,7 +727,7 @@
       "data": {
         "kind": "basic",
         "name": "Efficient Design",
-        "description": "A gadget you place reserves 1% reduced Fervour per point for each other gadget you have active.",
+        "description": "A gadget you place reserves 1% reduced Fervour per point for each other gadget you have active, up to 5.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -925,7 +925,7 @@
       "data": {
         "kind": "basic",
         "name": "Steady Power",
-        "description": "Each active gadget reserves 2 more Fervour while it stands. Your gadgets gain +4% damage per point for each point of Fervour above 50% of your maximum that you currently have.",
+        "description": "Each active gadget reserves 2 more Fervour while it stands. Your gadgets gain +0.5% damage per point for each point of Fervour above 50% of your maximum that you currently have.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1057,7 +1057,7 @@
       "data": {
         "kind": "basic",
         "name": "Combat Engineer",
-        "description": "+8% gadget attack range per point for each active gadget on the battlefield. At 5 points: Gadgets can attack enemies through terrain within their range.",
+        "description": "+8% gadget attack range per point for each gadget you have active, up to 5. At 5 points: Your gadgets' shots pass through walls.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1079,7 +1079,7 @@
       "data": {
         "kind": "basic",
         "name": "Coordinated Strike",
-        "description": "Once per second when you hit an enemy your nearest active gadget also attacks that enemy dealing +8% bonus damage per point. At 4 points: This effect triggers for all active gadgets simultaneously.",
+        "description": "Once every 3 seconds, when you hit an enemy, your nearest gadget also attacks that enemy for 8% more damage per point. At 4 points: All your gadgets do.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -1123,7 +1123,7 @@
       "data": {
         "kind": "keystone",
         "name": "Mechanical Familiar",
-        "description": "Your gadgets reserve 15% reduced Fervour. Your gadgets gain +1% bonus damage and +5% bonus HP per 10 Fervour.",
+        "description": "Your gadgets evade hits with your own evasion chance. A hit that one of them evades counts as one you evaded, no more than once a second.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1145,7 +1145,7 @@
       "data": {
         "kind": "keystone",
         "name": "Army of One",
-        "description": "Each active gadget on the battlefield grants you +15% damage, +8% evasion chance, and +15 maximum Fervour. These bonuses update in real time as gadgets are deployed or destroyed.",
+        "description": "When one of your gadgets hits an enemy, you also strike the enemy nearest to you, within 10 metres, for 25% of that hit's damage, no more than once a second for each gadget. This strike sets off no other effect.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1214,7 +1214,7 @@
         "options": [
           {
             "name": "Trail of Wire",
-            "description": "Each time you use your movement skill, the last trap you placed is placed again where the movement began, armed at once."
+            "description": "Each time you use your movement skill, an armed copy of the last trap you placed appears where the movement began. The copy reserves 1 Fervour and lasts 4 seconds; with no room, none appears. Traps from Ultimates and Movement skills do not count."
           },
           {
             "name": "Scrap Mines",
@@ -1258,7 +1258,7 @@
           },
           {
             "name": "Bolted Together",
-            "description": "A gadget you place within 4 metres of another of yours is bolted onto it: one gadget, with their health added together, that fires all their attacks with 10% more damage for each gadget in it."
+            "description": "A gadget you place within 4 metres of another of yours is bolted onto it: one gadget, with their health added together, that fires all their attacks with 10% more damage for each gadget in it. The damage from Overcharge and the attack speed from Overclock count only once."
           },
           {
             "name": "Counterfire",
@@ -1294,7 +1294,7 @@
         "options": [
           {
             "name": "Where They Fall",
-            "description": "An enemy killed within 10 metres of one of your traps or gadgets leaves an armed copy of the last trap you placed where it fell. The copy reserves 1 Fervour and lasts 4 seconds."
+            "description": "An enemy killed within 10 metres of your traps or gadgets leaves an armed copy of the last trap you placed. The copy reserves 1 Fervour and lasts 4 seconds; with no room, none appears. Traps from Ultimates and Movement skills do not count."
           },
           {
             "name": "Magnum Opus",
@@ -1415,7 +1415,7 @@
       "data": {
         "kind": "basic",
         "name": "Pressure Sensitive",
-        "description": "Traps apply a 20% slow per point to triggered enemies for 2 seconds. At 4 points: Enemies slowed by your traps also take +15% increased damage from all trap sources.",
+        "description": "Traps apply a 12% slow per point to triggered enemies for 2 seconds. At 4 points: Enemies slowed by your traps also take +15% increased damage from all trap sources.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -1591,7 +1591,7 @@
       "data": {
         "kind": "basic",
         "name": "Overcautious",
-        "description": "+4% evasion chance per point while any of your gadgets are under attack.",
+        "description": "+4% evasion chance per point for 2 seconds after one of your gadgets is hit.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -1613,7 +1613,7 @@
       "data": {
         "kind": "keystone",
         "name": "Synchronized",
-        "description": "When one of your traps is triggered, the nearest active gadget immediately fires at the triggering enemy. When one of your gadgets is destroyed, the nearest active trap triggers instantly.",
+        "description": "When one of your traps is triggered, the nearest active gadget immediately fires at the triggering enemy, no more than once a second. When one of your gadgets is destroyed, the nearest active trap triggers instantly.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1701,7 +1701,7 @@
       "data": {
         "kind": "keystone",
         "name": "Jury Rigged",
-        "description": "Your gadgets cannot be destroyed. Instead, when they would be destroyed they are reduced to 1 HP and gain +100% damage and +100% attack speed until repaired to full HP. Can only trigger once per gadget per deployment.",
+        "description": "The first time a gadget would be destroyed, it stays at 1 HP instead. From then on it has 100% increased damage and attack speed while it is below full HP.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1

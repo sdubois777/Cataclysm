@@ -23,7 +23,7 @@
       "data": {
         "kind": "basic",
         "name": "Fervour",
-        "description": "Your minions generate Fervour: 1 per second for each minion you have, and 5 when one of them dies. An enemy that dies carrying a curse you laid on it rises as a lesser imp that fights for you for 20 seconds and reserves 10 Fervour while it is out, if your maximum Fervour has room for it. While you have this, Fervour does not decay, so what you hold is held until you spend it or reserve it.",
+        "description": "Your minions generate Fervour: 1 per second for each minion you have, not counting traps and gadgets, and 5 when a minion, trap or gadget of yours dies. An enemy that dies carrying a curse you laid on it rises as a lesser imp that fights for you for 20 seconds and reserves 10 Fervour while it is out, if your maximum Fervour has room for it. While you have this, Fervour does not decay, so what you hold is held until you spend it or reserve it.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -243,7 +243,7 @@
       "data": {
         "kind": "basic",
         "name": "Attendant",
-        "description": "+1% increased Spell Damage per point for each minion you have.",
+        "description": "+1% increased Spell Damage per point for each minion you have, not counting traps and gadgets.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -507,7 +507,7 @@
       "data": {
         "kind": "basic",
         "name": "Press the Advantage",
-        "description": "+2% increased Spell Damage per point for each minion you have.",
+        "description": "+2% increased Spell Damage per point for each minion you have, not counting traps and gadgets.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -749,7 +749,7 @@
       "data": {
         "kind": "basic",
         "name": "Legion",
-        "description": "+1% increased Minion Damage per point for each minion you have.",
+        "description": "+1% increased Minion Damage per point for each minion you have, not counting traps and gadgets.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1263,7 +1263,7 @@
         "options": [
           {
             "name": "Bound Servants",
-            "description": "Your minions deal 5% increased damage and have 5% increased health for each minion you have."
+            "description": "Your minions deal 5% increased damage and have 5% increased health for each minion you have, not counting traps and gadgets."
           },
           {
             "name": "Warded Flesh",
@@ -1306,7 +1306,7 @@
           },
           {
             "name": "Wall of Servants",
-            "description": "You take 1% less damage for each minion you have, up to 20% less."
+            "description": "You take 1% less damage for each minion you have, not counting traps and gadgets, up to 20% less."
           },
           {
             "name": "For the Horde",
@@ -1341,7 +1341,7 @@
         "options": [
           {
             "name": "Set the Pack On",
-            "description": "Enemies you have damaged in the last 2 seconds take 3% more damage from your minions for each minion you have."
+            "description": "Enemies you have damaged in the last 2 seconds take 3% more damage from your minions for each minion you have, not counting traps and gadgets."
           },
           {
             "name": "Shared Ruin",
@@ -1384,7 +1384,7 @@
           },
           {
             "name": "Hollow Crown",
-            "description": "Each minion you have grants you 4% more damage and 4% increased Maximum Energy Shield."
+            "description": "Each minion you have, not counting traps and gadgets, grants you 4% more damage and 4% increased Maximum Energy Shield."
           },
           {
             "name": "Chorus",

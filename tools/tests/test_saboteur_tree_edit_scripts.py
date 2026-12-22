@@ -1,8 +1,8 @@
 """The owner's Saboteur tree edit of 2026-12-21: its two scripts, and what they wrote.
 
 `tools/apply_saboteur_tree_edit_2026_12_21.py` writes the sentences of two tree files and
-`tools/reapply_saboteur_tree_edit_workbook.py` the rows and one enchantment. These tests hold that the tree files and the
-generated tables hold them, that each script writes once and can be taken out again, that a node, a sentence or a cell of the
+`tools/reapply_saboteur_tree_edit_workbook.py` the rows and two enchantments. These tests hold that the tree files and the
+generated tables hold them, that each script writes once and can be taken out again, that a node, a sentence or a cell of an
 enchantment somebody rewrote since is refused with nothing written, that no row of the Ritualist's tree counts traps and
 gadgets as minions, and that the two stats, the condition and the two actions the edit left without a row are gone. The nodes
 whose sentence changed and whose rows did not are named here as well. The game's half is
@@ -14,6 +14,7 @@ from __future__ import annotations
 import csv
 import functools
 import pathlib
+import re
 import shutil
 import sys
 import tempfile
@@ -123,6 +124,17 @@ def test_the_enchantments_shot_says_and_has_the_limit_the_node_has():
     assert float(row["TriggerCooldown"]) == node[17]
 
 
+def test_the_rearm_enchantment_says_how_long_a_kept_trap_waits():
+    """The seconds of the sentence are the game's: `TriggerSkillTrap` arms every trap it keeps again after them."""
+    (said,) = [row for row in _csv("EnchantmentsPositive.csv") if row["Name"] == rows.REARM_ENCHANTMENT]
+    assert said["Effect"] == rows.REARM_SENTENCE
+    (row,) = [row for row in _csv("EnchantmentEffects.csv") if row["Enchantment"] == rows.REARM_ENCHANTMENT]
+    assert (row["Stat"], float(row["ValueLow"]), float(row["ValueHigh"])) == ("trap_rearm_chance", 25.0, 50.0)
+    source = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmMinion.h"
+    (seconds,) = re.findall(r"float SkillTrapKeptSeconds = ([0-9.]+)f;", source.read_text(encoding="utf-8"))
+    assert f"rearm after {float(seconds):g} seconds instead" in rows.REARM_SENTENCE
+
+
 #: The nodes and options whose sentence changed and whose rows did not, with the stats of their rows.
 ONLY_THE_SENTENCE = {
     ("basic_trap_qty_004", 0): {"trap_copy_on_place_chance"},
@@ -216,7 +228,9 @@ def _changed(folder: pathlib.Path, title: str, find_by: str, value: str, column:
     (rows.ENCHANTMENT_EFFECTS_SHEET, "Enchantment", rows.SHOT_ENCHANTMENT, "Trigger Cooldown", 2, "Trigger Cooldown"),
     (rows.ENCHANTMENT_EFFECTS_SHEET, "Enchantment", rows.SHOT_ENCHANTMENT, "Effect", "Other words.", "Other words"),
     (rows.ENCHANTMENTS_SHEET, "Positives", rows.SHOT_SENTENCE_BEFORE, "Positives", "Other words.", "0 rows"),
-], ids=["a node", "a ritualist node", "the enchantment's wait", "the enchantment's row", "the enchantment"])
+    (rows.ENCHANTMENTS_SHEET, "Positives", rows.REARM_SENTENCE_BEFORE, "Positives", "Other words.", "0 rows"),
+], ids=["a node", "a ritualist node", "the enchantment's wait", "the enchantment's row", "the enchantment",
+        "the other enchantment"])
 def test_a_row_somebody_rewrote_is_refused_and_nothing_is_written(tmp_path, title, find_by, value, column, to, says):
     copy = _changed(tmp_path, title, find_by, value, column, to)
     held = copy.read_bytes()

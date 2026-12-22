@@ -19963,8 +19963,9 @@ def _check_slow_for_seconds_action(index: int, who: str, action: str,
 #: `TrapDamageToTriggeringEnemyStat`, `TrapTriggeringEnemyMaxHealthDamageStat`
 #: and `TrapDamageOverTimeShareStat` hold:
 #:
-#: - "Triggered traps have a 25%-50% chance to reset and rearm instead of being
-#:   consumed": a FLAT chance in per cent, rolled at every trigger (F1, F2);
+#: - "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds
+#:   instead of being consumed": a FLAT chance in per cent, rolled at every
+#:   trigger (F1, F2);
 #: - "Traps deal 100%-200% increased damage to the first enemy that triggers
 #:   them": an INCREASE on the blows of a trigger's cast on the enemy that set it
 #:   off, joined to the trap rows' increases (F4);

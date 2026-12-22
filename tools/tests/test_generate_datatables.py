@@ -11923,8 +11923,8 @@ class TestTheFiveHooksOnATrapsOwnBlow(GadgetRowsOnAMadeUpSheet):
     TAG = "Type.Trap"
     #: The four stat rows: the sentence the brief quotes, and the cells.
     STATS = [
-        ("Triggered traps have a 25%-50% chance to reset and rearm instead of "
-         "being consumed",
+        ("Triggered traps have a 25%-50% chance to reset and rearm after 3 "
+         "seconds instead of being consumed",
          {"Stat": "trap_rearm_chance", "Value Kind": "flat", "Value Low": 25,
           "Value High": 50, "Required Tags": "Type.Trap"}),
         ("Traps deal 100%-200% increased damage to the first enemy that "

@@ -6,10 +6,10 @@ Decisions made outside the Google Drive documents, newest first.
 
 **SAID FIRST.**
 - **Not built and not run in Unreal when this was written.** The compiler has read every changed C++ file without a
-  complaint. The Unreal tests are written and none has run: 27 in the group `Cataclysm.SaboteurTreeEdit.` and 4 in
-  `Cataclysm.SaboteurTreeEditRows.`.
+  complaint. The Unreal tests are written and none has run: 28 in the group `Cataclysm.SaboteurTreeEdit.`, 4 in
+  `Cataclysm.SaboteurTreeEditRows.` and one in `Cataclysm.SkillGadgetVolley.`.
 - **Nobody has played it.** Every new number is a first guess, to tune in play. The page the owner read says so too.
-- The rows are written by `tools/reapply_saboteur_tree_edit_workbook.py` (30 nodes and options and one enchantment; the
+- The rows are written by `tools/reapply_saboteur_tree_edit_workbook.py` (30 nodes and options and two enchantments; the
   Passive Effects sheet gains one row in all). The sentences are written by
   `tools/apply_saboteur_tree_edit_2026_12_21.py` (26 in the Saboteur's tree file, 8 in the Ritualist's).
 
@@ -71,6 +71,9 @@ Scrap Mines leaves. Both are among the player's active traps.
   every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing 200%-400% of its normal damage", and
   "When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the triggering enemy". The
   third takes Synchronized's limit, and its sentence now ends "no more than once a second".
+- A fourth enchantment changes its sentence only: "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds
+  instead of being consumed". Every trap it keeps waits those 3 seconds, as one that Reinforced Housing keeps does. The
+  coordinating session accepted the words on 2026-12-22.
 - **Two kinds of trap are never "triggered"**, as before: a spike trap of Iron Fortress, which strikes every 3 seconds, and
   the trap that Scrap Mines leaves, which fires once. What answers a triggered trap gives nothing for them.
 
@@ -121,6 +124,10 @@ generator name and its tests.
   - The exception for Ultimates and Movement skills goes by the slot the skill was made for, wherever the player put it, and
     is asked again when the copy is laid. Such a trap is not remembered: the copy is made of the last trap before it.
   - A copy of a worn Snare Line, and Scattershot's second one, stand on the ground.
+  - While "Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5 seconds" is worn, Scattershot's
+    second wire and every copy keep their own record of whom they cut, as the first wire does.
+  - When a gadget's volley places a trap, Scattershot's second one belongs to the same cast of that volley, so an enemy takes
+    damage from only one cast of the volley there too.
   - A copy does not take over the 50% of a trap that old traps made room for.
   - Which trap was placed last is not saved. After a load there is nothing to copy until a trap is placed.
 - **Old traps that make room (Overwhelming Presence, Precision Placement).**
@@ -185,9 +192,9 @@ source for the lines that are not here.
   turrets as a whole too, above all beside the Ritualist.
 - No test lays a copy where an enemy fell for a trap that a skill's own row places. Saturation's copy of one is tested.
 - Read in the code and not tested: the trap that Scrap Mines leaves of a Bolt Turret or a Ballista takes Precision Placement's
-  damage as it takes every row for trap damage. The sentence names only the placed trap and its copies. It was so before.
-- "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed" waits 3 seconds too, and its sentence
-  does not say so.
+  damage as it takes every row for trap damage. The one it leaves of a gadget that an enchantment makes takes neither that
+  damage nor that area, because its cast does not carry `Type.Trap`. The sentence names only the placed trap and its copies.
+  Both were so before.
 - Left out on purpose, as the page says: minions decide to attack only four times a second; Calculated Risk counts too little
   evasion; "Each gadget on the battlefield doubles the damage of all your traps" has no limit; Iron Fortress's sentence does
   not say how its spike traps act; Steady Power leaves out the Fervour that Chained Souls counts as held; Support Network and
