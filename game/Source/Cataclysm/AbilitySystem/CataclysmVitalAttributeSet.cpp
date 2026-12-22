@@ -29,6 +29,7 @@
 // For the share of a blow on an ally that each wearer beside it takes. Ruled 2026-10-15.
 #include "AbilitySystem/CataclysmAllyDamageShare.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
+#include "AbilitySystem/CataclysmNeighbourHits.h"
 // For the share of a point-blank skill's blow struck at an ally inside its area. Ruled 2026-10-15.
 #include "AbilitySystem/CataclysmAreaShareOnAllies.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
@@ -691,6 +692,24 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						UCataclysmEnemyModifiers::BeguilingRow)
 					&& Swinging->HasMatchingGameplayTag(Charm))
 				{
+					Hit.Damage = 0.0f;
+				}
+			}
+
+			// PRESSED TOO CLOSE, the Singularity's tree (2026-12-22): "For 3 seconds after you hit an enemy, each of its hits on
+			// you has a 3% chance for each other enemy within 2 metres of it, up to 10 enemies, to strike one of them instead."
+			// IN INTERPOSE'S WAY AND BEFORE ITS ROLL: a hit and not a tick, the figure as sent, and nothing is left for this
+			// character. The nearest of those enemies takes it, through its own defences.
+			if (!Hit.bIsDamageOverTime && Hit.Damage > 0.0f && !UCataclysmSkillEffects::IsStampedNotAHit(Data.EffectSpec))
+			{
+				AActor* Striker = UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext());
+				if (AActor* Instead = UCataclysmNeighbourHits::WhoIsStruckInstead(
+						Cast<UCataclysmAbilitySystemComponent>(GetOwningAbilitySystemComponent()), Striker))
+				{
+					FCataclysmHitDelivery Strayed;
+					Strayed.bCannotBeEvaded = true;
+					Strayed.bCannotBeRetaliatedAgainst = true;
+					UCataclysmSkillEffects::ApplyDirectDamage(Striker, Instead, Hit.Damage, Strayed);
 					Hit.Damage = 0.0f;
 				}
 			}

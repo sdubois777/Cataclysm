@@ -28,14 +28,8 @@ import reapply_singularity_tree_workbook as script  # noqa: E402
 DATA = REPO_ROOT / "game" / "Data"
 SHEET = script.base.EFFECTS_SHEET
 
-#: THE NODES AND OPTIONS THAT DO NOTHING YET, because each needs a mechanism of stage 2 or 3. Take one out with its rows.
-NO_ROW_YET = (
-    {(f"Singularity_keystone_{each}", 0)
-     for each in ("spine_003", "a_kB", "a_kC", "b_kA", "b_kC", "d_kB")}
-    | {("Singularity_capstone_25", 1), ("Singularity_capstone_25", 3), ("Singularity_capstone_100", 2),
-       ("Singularity_capstone_100", 3)}
-    | {(f"Singularity_capstone_{cost}", option) for cost in (50, 200) for option in (1, 2, 3)}
-)
+#: THE NODES AND OPTIONS THAT DO NOTHING YET: none since the third stage (2026-12-22). Every line of the tree has its rows.
+NO_ROW_YET: frozenset[tuple[str, int]] = frozenset()
 
 
 def _csv(name: str) -> list[dict[str, str]]:
@@ -104,10 +98,12 @@ def test_the_script_writes_once_and_take_out_puts_the_other_classes_nodes_back(b
     cell = next(c for row in skills[script.SKILLS_SHEET].iter_rows() for c in row
                 if isinstance(c.value, str) and script.SNATCH_NOW in c.value)
     cell.value = cell.value.replace(script.SNATCH_NOW, script.SNATCH_BEFORE)
+    tags = next(c for row in skills[script.SKILLS_SHEET].iter_rows() for c in row if c.value == script.DARK_STARS_TAGS_NOW)
+    tags.value = script.DARK_STARS_TAGS_BEFORE
     skills.save(copy)
 
-    # EVERY NODE, AND SNATCH'S SENTENCE.
-    assert script.apply(copy)[-1].startswith(f"wrote {len(script.NODES) + 1} change(s)")
+    # EVERY NODE, SNATCH'S SENTENCE AND DARK STAR'S TAGS.
+    assert script.apply(copy)[-1].startswith(f"wrote {len(script.NODES) + 2} change(s)")
     assert script.apply(copy)[-1].endswith("nothing written")
     added = sum(len(node.rows) - len(node.before[0]) for node in script.ELSEWHERE)
     assert len(_rows_of_others(copy)) == len(was) + added

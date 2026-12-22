@@ -356,6 +356,32 @@ INVENTORY = {
         "whether a shape word row reaches the skill, asked of its owner with the skill's tags as a use begins or "
         "outside one; it changes the skill's parameters, so there is no blow or target in hand",
     # THE FINISHING OF THE DEATH CATACLYSM, SLICE C (2026-11-26).
+    # THE SINGULARITY'S STAGE 3 (2026-12-22): how an area skill strikes.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAreaStrikes.cpp',
+     'FName(Stat), Tags, 0.0f'):
+        "whether and how the Singularity's nodes change an area strike, asked of the striker with the skill's tags before "
+        "anybody is looked for, or with none for Fixed Star; no blow or target in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmAreaStrikes::CollapseMorePerFervourStat), SkillTags, 0.0f'):
+        "whether Collapsing Star takes this use's bar, asked of the user with the skill's tags before the use is paid for; no "
+        "blow or target in hand",
+    # AND WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, and where shots and the player go.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNeighbourHits.cpp',
+     'FName(Stat), FGameplayTagContainer(), 0.0f'):
+        "whether and how much a hit, a control or an enemy's hit does to the enemies near, asked of the holder; each node speaks "
+        "of every hit and names no skill, and its figure is of the hit in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFreefall.cpp',
+     'FName(MetresStat), SkillTags, 0.0f'):
+        "how far Freefall looks for an enemy, asked with the attack's tags before anybody is struck",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFreefall.cpp',
+     'FName(MetresStat), Tags, 0.0f'):
+        "the same distance asked with the basic attack's tags of a click, before the attack is used",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmOrbit.cpp',
+     'FName(UCataclysmOrbit::CaughtShotsWeaponPercentStat), FGameplayTagContainer(), 0.0f'):
+        "what a shot Orbit caught deals, of the holder's weapon damage; no skill dealt it",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp',
+     'FName(SeeksTheCrowdMetresStat), InSkillTags, 0.0f'):
+        "how far Lens lets a shot look for an enemy, asked with its tags as it is fired; nobody is struck yet",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDetonation.cpp',
      'FName(Stat), Tags, 0.0f'):
         'a summoner\'s detonation stat read with the detonated minion\'s type tags at the detonation, the release, '

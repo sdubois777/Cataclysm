@@ -11,6 +11,9 @@
 #include "CataclysmSkillTemplate.generated.h"
 
 enum class ECataclysmVisualMoment : uint8;
+class FCataclysmAreaStrike;
+struct FCataclysmStrikeReach;
+
 class UCataclysmAbilitySystemComponent;
 // The row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
 struct FCataclysmWeaponSkill;
@@ -99,6 +102,9 @@ UCLASS(Abstract)
 class CATACLYSM_API UCataclysmSkillTemplate : public UCataclysmGameplayAbility
 {
 	GENERATED_BODY()
+
+	/** One strike of an area, put round the blows by the places that deal them. See `CataclysmAreaStrikes.h`. */
+	friend class FCataclysmAreaStrike;
 
 public:
 	UCataclysmSkillTemplate();
@@ -2636,6 +2642,74 @@ protected:
 
 	/** Whether this strike has made its pull already. Each strike that asks `PullToTheStrongestFirst` clears it first. */
 	bool bPulledFirst = false;
+
+public:
+	/**
+	 * Whether this skill's strikes are those of an area skill: it has the area tag, its blow deals damage, and what it strikes
+	 * is a circle or a sweep. The Singularity's tree, stage 3 (2026-12-22): "Area skill: a skill with the area tag. 'Strikes'
+	 * means that the skill hits. Gravity Well and auras do not hit." An aura's pulse and a buff's blows have no place they land,
+	 * and neither has a beam (`UCataclysmProjectileSkill`) or a charge's path (`UCataclysmMovementSkill`).
+	 */
+	virtual bool StrikesAnArea() const;
+
+	/**
+	 * Whether the player aims where the strike lands, away from themselves: "an area skill you aim" (Satellite). A sweep in
+	 * front of the player is aimed too, but its centre is the player.
+	 */
+	virtual bool AimsItsArea() const { return false; }
+
+	/**
+	 * Pull enemies to where this strike is about to land, for a holder of Collapsing Star or Black Star, and answer where it
+	 * then lands (`UCataclysmAreaStrikes::Gather`). Called by every place that strikes an area, before it looks for whom it
+	 * strikes. Nothing is moved and `Reach.Centre` answered for everybody else.
+	 */
+	FVector GatherBeforeTheStrike(const FCataclysmStrikeReach& Reach);
+
+	/** Whether it would move anybody now. */
+	bool GathersFirst() const { return StrikesAnArea() && (bCollapseIsDue || StrikesHalfAsWide()); }
+
+	/** The same for a circle round `Centre` as wide as this skill's own. */
+	FVector GatherBeforeTheStrike(const FVector& Centre);
+
+	/** COLLAPSING STAR'S ONE PULL OF A USE that spent a full bar, until its first strike makes it. A shot in flight takes it along. */
+	bool bCollapseIsDue = false;
+
+	/** Whether this skill's strikes are half as wide: Black Star, for a skill that `StrikesAnArea`. */
+	bool StrikesHalfAsWide() const;
+
+protected:
+
+	/** Whether this use will spend a full bar for Collapsing Star. Asked before the use pays anything. */
+	bool WillCollapse() const;
+
+	/** Spend the rest of the bar for it, once the use has been paid for and its multiplier is set. */
+	void SpendTheFullBar();
+
+	/** What Collapsing Star took from the bar beside this use's own cost, and what of it Berserking has still to count. */
+	float CollapseSpentThisUse = 0.0f;
+	float CollapseSpentForBerserking = 0.0f;
+
+	/**
+	 * Strike everybody within an area once more, with the skill's blow and the effects its row names: Binary's second strike
+	 * and each of Satellite's. What the skill leaves or makes besides its blow it leaves at its first strike only.
+	 */
+	void StrikeRoundAPoint(const FCataclysmStruckArea& Area, float DamagePercent, int32 MostEnemies,
+						   const TFunction<bool(AActor*)>& MayNotStrike);
+
+	/** Set while Binary's second strike is made, which has no second of its own. */
+	bool bStrikesTheSecondCentre = false;
+
+	/** What the attack of the last area strike had bought with Fervour, which its second strike keeps. */
+	float BoughtByTheLastStrike = 0.0f;
+
+	/** Satellite: begin this use's later strikes, if it has none yet and its area is aimed. */
+	void BeginToCircle(const FCataclysmStruckArea& Struck, float DamagePercent, int32 MostEnemies);
+	void CircleOnce(FCataclysmUseFigures Figures, FVector FirstWay, float RadiusCm, float DamagePercent, int32 MostEnemies,
+					int32 Which);
+
+	/** The uses whose later strikes have begun, the last few, and whether one of those strikes is being made. */
+	TArray<int32> UsesThatCircle;
+	bool bCirclesYou = false;
 
 	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.

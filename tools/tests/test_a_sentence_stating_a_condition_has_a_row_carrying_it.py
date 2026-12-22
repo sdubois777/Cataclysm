@@ -58,6 +58,19 @@ TOO_GENERAL_TO_READ_BACKWARDS = {
 
 #: (node, option, condition): how a sentence that says the condition's words carries it without that condition.
 EXPRESSED_ANOTHER_WAY = {
+    # WHAT THE ENEMIES NEAR A STRUCK ONE TAKE, the Singularity's stage 3: the 2 metres say who else it reaches.
+    ("Singularity_keystone_a_kB", "0", "target_neighbours_at_least"):
+        "Shared Burden's 'every other enemy within 2 metres of it' is who takes the share (UCataclysmNeighbourHits, 2026-12-22)",
+    ("Singularity_keystone_a_kC", "0", "target_neighbours_at_least"):
+        "Common Fate's 'every other enemy within 2 metres of it' is who suffers the same (UCataclysmNeighbourHits, 2026-12-22)",
+    ("Singularity_keystone_b_kC", "0", "target_neighbours_at_least"):
+        "Lens' 'the most other enemies within 2 metres of it' is what its shots compare (ACataclysmProjectile, 2026-12-22)",
+    ("Singularity_capstone_25", "3", "target_neighbours_at_least"):
+        "Pressed Too Close's 'for each other enemy within 2 metres of it' sizes the chance (UCataclysmNeighbourHits, 2026-12-22)",
+    ("Singularity_capstone_100", "3", "target_neighbours_at_least"):
+        "Slow Crush's 'for each other enemy within 2 metres of it' sizes the damage (UCataclysmNeighbourHits, 2026-12-22)",
+    ("Singularity_capstone_200", "3", "target_neighbours_at_least"):
+        "One Body's 'every other enemy within 2 metres of it' is who the hit also strikes (UCataclysmNeighbourHits, 2026-12-22)",
     ("Singularity_keystone_c_kB", "0", "target_neighbours_at_least"):
         "A Crowd of One says what counts as a neighbour; its stat, lone_enemy_counts_as_a_crowd, raises the count the "
         "condition reads (UCataclysmNeighbours::Count, 2026-12-22)",
@@ -202,6 +215,9 @@ EXPRESSED_ANOTHER_WAY = {
     ("Singularity_basic_d_b1", "0", "target_beyond_metres"):
         "Turned Aside's 'evasion chance against enemies more than 6 metres from you' is the attacker's distance on a blow "
         "taken, attacker_beyond_metres",
+    ("Singularity_capstone_50", "1", "target_neighbours_at_least"):
+        "Binary's 'the most other enemies within 2 metres of it' chooses the enemy the second strike lands on "
+        "(UCataclysmAreaStrikes::MostCrowdedNear) and is no condition on a bonus",
     ("SoulCollector_basic_b_a0", "0", "seconds_after_kill"):
         "Kill Chain's 'within 2 seconds of each other' is its stacks' 2-second life (own_stacks, StackSeconds 2)",
     ("SoulCollector_basic_c_b0", "0", "target_in_your_siphon"):

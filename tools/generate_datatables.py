@@ -8154,6 +8154,12 @@ SCALES = {
     # `target_neighbours_at_least` compares, A Crowd of One's included. The 2
     # metres are the game's, so the row states no reach.
     "target_neighbours": (0.0, 10.0, "a number of enemies"),
+    # "The nearer an enemy is to their centre: 50% more in the middle, falling
+    # evenly to no extra damage at the edge" (the Singularity's Heavy Centre,
+    # 2026-12-22): how far in from the edge of the area a blow strikes its target
+    # stands, 0 at the edge and 100 in the middle, with a step of 1. Nothing for a
+    # blow that strikes no area.
+    "percent_nearer_the_centre_of_area": (0.0, 100.0, "a percent of the way in"),
     "buffs_held": (0.0, 10.0, "a number of buffs"),
 
     # "Critical strikes grant a stack of power increasing all damage by 3%-5%

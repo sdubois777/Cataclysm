@@ -45,6 +45,64 @@ milliseconds, and 0.23 at the highest figures, calculated from the ones above. T
 
 ---
 
+## 2026-12-22 — The Singularity's passive tree, the last of three stages: how an area skill strikes, and what the enemies near a struck one take
+
+**SAID FIRST.** Nobody has played it. When this was written it had been compiled by the compile check and not run in Unreal. Every number of
+the tree is a first guess of the owner's approved page. With it each of the tree's 82 numbered lines has code, and a test.
+
+**HOW AN AREA SKILL STRIKES**, seven lines: Collapsing Star (3), Heavy Centre (7), Lasting Pull (16), Binary (19), Fixed Star (23), Black
+Star (25) and Satellite (26). One class, `UCataclysmAreaStrikes`, stands round every strike of a circle or a sweep that a skill with an
+area tag makes. The enemy's place in the area is the one Toward the Middle (53) already asked for.
+
+**WHAT THE ENEMIES NEAR A STRUCK ONE TAKE**, six lines: Shared Burden (5), Common Fate (6), Pressed Too Close (18), Quick in the Press (21),
+Slow Crush (24) and One Body (27), in `UCataclysmNeighbourHits`. **WHERE SHOTS AND THE PLAYER GO**, three: Lens (9) in the projectile, Orbit
+(14) in `UCataclysmOrbit`, Freefall (20) in `UCataclysmFreefall`.
+
+**JUDGEMENTS ABOUT AREA SKILLS.** They are the building session's. None was put to the owner.
+- **A skill with an area tag that strikes a line has no centre**, so the seven lines give nothing for it: Flashpoint, Emberhaul, Cinder
+  Rush, Retch Rush, and the piercing shots Emberhurl and Sundering Throw. Skull Splitter has the tag and strikes one enemy.
+- **Satellite's four strikes stand at a quarter turn from each other**, the first on the side the skill was aimed at.
+
+**JUDGEMENTS ABOUT THE NEIGHBOURS**, the building session's too:
+- **"A hit" is what every "when you hit" of the game means**: a retaliation counts, a hit that only repeats an earlier one does not pass on.
+- **Neighbours are taken where they stand at the moment of the hit**; what they take follows one frame later, once the use has struck
+  everybody it strikes itself. Only so can "none it struck itself" and "strikes only one enemy" be known.
+- **One Body copies the hit's damage and whether it was a critical strike.** It is a hit in every other way: it can lay your ailments, leech
+  and answer "when you hit" rows, and the skill gains its experience.
+- **A trap's, a burning ground's or a minion's hits belong to no use of a skill.** The hits one of them deals in one frame count as one
+  use. Quick in the Press gives nothing for them.
+- **Shared Burden and Slow Crush take a share of the damage before the enemy's defences**, a critical strike included. The neighbour's own
+  defences then reduce its share.
+- **Slow Crush: an equal hit does not replace the running one**, so it does not last longer either. A larger one takes its place and lasts
+  3 seconds from then.
+- **Quick in the Press and Slow Crush count four neighbours for a Boss with A Crowd of One.** Pressed Too Close and Lens count real enemies.
+- **An enemy killed by another enemy's hit under Pressed Too Close is not your kill.** The nearest neighbour is the one struck.
+- **Common Fate passes on the seconds that were asked for**, and each neighbour's own resistance shortens them. A stagger is not in its
+  sentence and is not passed on. The slow of an aura or of a Siphon is not passed on, because it reaches everybody near already.
+
+**JUDGEMENTS ABOUT SHOTS AND MOVES:**
+- **Freefall: "in its reach" is a distance, on any side of you**, and the attack is then aimed at the enemy you moved to. Its 3 seconds start
+  only with a real move. It obeys the rule of every automatic move: never into a chasm, never out of an arena, only to an enemy in sight.
+  It does not move you for a Movement skill, whose own move is where you want to go, nor for a strike at a fixed place.
+- **A click on an enemy out of reach attacks at once when Freefall would move you**, and does not walk first.
+- **Orbit catches a shot anywhere on its path within 2 metres.** A shot that deals no damage is not caught. A caught shot circles until it is
+  used, you die, or you give the keystone up.
+- **Lens turns a shot toward the nearest enemy when none has a neighbour.** It does not turn shots thrown in an arc, blades split from a
+  weapon, shots on their way back, or shots sent at one enemy. A shot strikes a staggered enemy as it passes through, and that spends none
+  of its pierces.
+
+**WHERE THE SHAPES COME FROM.** The approved page lists its sources. Looked up again for this stage, 2026-12-22:
+- **Path of Exile's Ancestral Call and Melee Splash supports** are the two ways One Body and Shared Burden stand beside each other: extra
+  enemies near the target are struck in full, or take a share. (poewiki.net, "Ancestral Call Support"; poedb.tw, "Melee Splash Support".)
+- **Diablo III's Area Damage** deals a share of a hit to the enemies within 10 yards, the struck one not included, and every enemy struck can
+  set it off for the others. With a crowd it grows with the square of the number. (di.diablowiki.net, "Area Damage".) That growth is why
+  Shared Burden asks for a hit on one enemy only, and One Body strikes nobody twice.
+- **Path of Exile's chaining shots** never go to an enemy that the same use has already hit: the rule One Body keeps.
+  (pathofexile.fandom.com, "Chain".)
+The figures, the 2 metres and the limits of ten enemies are this game's own and come from the page.
+
+---
+
 ## 2026-12-22 — The Singularity's basic attack pulls each enemy it hits 1 metre closer
 
 **THE OWNER'S DECISION**, in answer to "Should the Singularity's basic attack pull each enemy it hits 1 meter closer?": "Yes, pull". The

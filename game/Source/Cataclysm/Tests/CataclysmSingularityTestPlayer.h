@@ -13,6 +13,8 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -31,6 +33,7 @@
 #include "Tests/CataclysmTestWorld.h"
 #include "AbilitySystemComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayEffect.h"
@@ -200,11 +203,11 @@ namespace CataclysmSingularityNodeTest
 
 	/**
 	 * A creature on the monsters' side at (X, Y) metres, `RarityStep` above Common, that stands still and has neither a
-	 * defence nor an attack of its own. ITS HEALTH is far more than a test takes, and small enough to be read to a thirtieth: ten
-	 * million could only be lost in whole numbers, too coarse beside a weapon that deals 29.
+	 * defence nor an attack of its own. ITS HEALTH is far more than a test takes, and small enough to be read to a hundredth: ten
+	 * million could only be lost in whole numbers, too coarse for a line that deals 4% of a weapon's 29.
 	 */
 	inline ACataclysmEnemyCharacter* SingularityCreatureAt(UWorld* World, float X, float Y, int32 RarityStep = 0,
-													float Health = 500000.0f)
+													float Health = 100000.0f)
 	{
 		FActorSpawnParameters Spawn;
 		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -300,6 +303,81 @@ namespace CataclysmSingularityNodeTest
 			Most = FMath::Max(Most, Left);
 		}
 		return Most;
+	}
+
+	/** A blow that falls where it is aimed, and a shot that flies there and bursts: the two ways an aimed area skill strikes. */
+	inline const TCHAR* const SingularityFalls = TEXT("Range=20; Radius=4; Pierce=0; Speed=0");
+	inline const TCHAR* const SingularityFlies = TEXT("Range=20; Radius=4; Pierce=0; Speed=1200; LandsAtAim=1");
+
+	inline FVector SingularityAreaPlace(float X, float Y = 0.0f) { return FVector(X * 100.0f, Y * 100.0f, 0.0f); }
+
+	inline float SingularityAreaMetres(const AActor* Who, float X, float Y = 0.0f)
+	{
+		return static_cast<float>(FVector::Dist2D(Who->GetActorLocation(), SingularityAreaPlace(X, Y))) / 100.0f;
+	}
+
+	template <typename T>
+	T* SingularityAreaSkill(const FSingularityPlayer& Player, ECataclysmAbilitySlot Slot, const TCHAR* Cell, const TCHAR* Tags)
+	{
+		const FGameplayAbilitySpecHandle Handle =
+			Player.System->GiveAbilityInSlot(T::StaticClass(), Slot, /*Level=*/100, Player.Character);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? Player.System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		T* Skill = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Skill)
+		{
+			Skill->SkillName = TEXT("Test Area");
+			Skill->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
+			Skill->DamagePercentOverride = 100.0f;
+		}
+		return Skill;
+	}
+
+	inline UCataclysmProjectileSkill* SingularityAimed(const FSingularityPlayer& Player, const TCHAR* Cell,
+													   const TCHAR* Tags = TEXT("Type.Spell, Type.AOE.PointBlank"))
+	{
+		return SingularityAreaSkill<UCataclysmProjectileSkill>(Player, ECataclysmAbilitySlot::Special, Cell, Tags);
+	}
+
+	/** Use `Skill` at (X, Y) metres, paying its cost or not, and fly its shots to their ends. */
+	inline bool SingularityUseAt(const FSingularityPlayer& Player, UCataclysmSkillTemplate* Skill, float X, float Y = 0.0f,
+								 bool bPays = true)
+	{
+		Skill->bFreeRepeat = true;
+		Skill->bFreeRepeatPaysCost = bPays;
+		Skill->FreeRepeatAim = SingularityAreaPlace(X, Y);
+		Skill->FreeRepeatDamageShare = 1.0f;
+		if (!Player.System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false))
+		{
+			return false;
+		}
+		TArray<ACataclysmProjectile*> InTheAir;
+		for (TActorIterator<ACataclysmProjectile> It(Player.Character->GetWorld()); It; ++It)
+		{
+			InTheAir.Add(*It);
+		}
+		for (ACataclysmProjectile* Shot : InTheAir)
+		{
+			for (int32 Frame = 0; Frame < 240 && IsValid(Shot) && !Shot->bFinished; ++Frame)
+			{
+				Shot->Step(1.0f / 60.0f);
+			}
+		}
+		return true;
+	}
+
+	/** The grounds that draw enemies in. */
+	inline TArray<ACataclysmGroundZone*> SingularityDrawingGrounds(UWorld* World)
+	{
+		TArray<ACataclysmGroundZone*> Found;
+		for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+		{
+			if (IsValid(*It) && !It->IsActorBeingDestroyed() && It->PullsEnemiesCmPerSecond() > 0.0f)
+			{
+				Found.Add(*It);
+			}
+		}
+		return Found;
 	}
 }
 

@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmLeech.h"
 // For the nova a character at very low health releases. Issue #1050.
 #include "AbilitySystem/CataclysmNova.h"
+#include "AbilitySystem/CataclysmOrbit.h"
 // For health owed falling due. Issue #991.
 // For the Fervour that arrives from the passage of time. Issue #1008.
 #include "AbilitySystem/CataclysmFervour.h"
@@ -38,6 +39,7 @@
 #include "AbilitySystem/CataclysmTauntAura.h"
 // For Chronomancer's Time-Lock's temporal rift, which appears by itself. Ruled 2026-10-19.
 #include "AbilitySystem/CataclysmTimeLockRift.h"
+#include "AbilitySystem/CataclysmAreaStrikes.h"
 // WADE IN, which this file's step runs. The owner's Ravager tree edit, 2026-12-21.
 #include "AbilitySystem/CataclysmWadeIn.h"
 #include "Character/CataclysmArtLookup.h"
@@ -624,6 +626,13 @@ void ACataclysmCharacterBase::RegenerationStep()
 	// the Ground Pound is, so an enemy walking in is caught a quarter of a second late at worst; the call answers
 	// nought for every character holding no such row and refuses a corpse itself. Its return value is for tests.
 	UCataclysmTimeLockRift::Step(this);
+
+	// AND ONE THAT STANDS STILL DRAWS ENEMIES TO IT, OR STOPS WHEN IT WALKS: Fixed Star of the Singularity's tree (2026-12-22).
+	// AFTER THE SAMPLE ABOVE, which says whether it moved.
+	UCataclysmAreaStrikes::StandingStillDraws(this);
+
+	// AND THE SHOTS IT HAS CAUGHT ARE SPENT ON THE ENEMIES NEAR: Orbit of the same tree (2026-12-22).
+	UCataclysmOrbit::Step(this);
 
 	// AND A CHARACTER THAT ANOTHER'S DAMAGE OVER TIME IS ENOUGH TO KILL TAKES ALL OF IT NOW. Flagellant, the owner's
 	// Masochist tree edit of 2026-12-21. ASKED OF THE ONE THAT CARRIES IT, because four things can make it true at any

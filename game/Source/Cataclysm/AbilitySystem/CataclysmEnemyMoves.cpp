@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
+#include "AbilitySystem/CataclysmNeighbourHits.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmNova.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -135,6 +136,11 @@ void UCataclysmEnemyMoves::SlowAMovedEnemy(const UCataclysmAbilitySystemComponen
 	{
 		return;
 	}
+	// COMMON FATE: every other enemy near it is slowed as much, though nothing moved it.
+	UCataclysmNeighbourHits::PassTheControlOn(Mover->GetAvatarActor(), Enemy, [Mover](AActor* Near)
+	{
+		SlowAMovedEnemy(Mover, Near);
+	});
 	// ITS WALK ALONE, by the reduction an aura lays: "40% reduced Movement Speed" says nothing of its attacks, which a Cripple
 	// would slow too. The largest of several counts, and each later move starts the 3 seconds again.
 	Theirs->HoldAuraShare(ECataclysmAuraShareKind::MovementReduced, Mover, Slower, LongHorizonSeconds);

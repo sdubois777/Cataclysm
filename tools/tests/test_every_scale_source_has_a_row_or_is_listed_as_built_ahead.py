@@ -258,7 +258,8 @@ KNOWN_USED = "debuffs_carried"
 #: AND 70 WITH THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): `metres_moved_since_melee_attack`, Headlong's, and
 #: `armour_taken_from_enemies`, Rendering Blows'. 73 sources; none lost its last row.
 #: AND 71 WITH BOTH, in the joined branch.
-EXPECTED_NAMED_BY_A_ROW = 71
+#: AND 72 WITH THE SINGULARITY'S STAGE 3 (2026-12-22): `percent_nearer_the_centre_of_area`, Heavy Centre's.
+EXPECTED_NAMED_BY_A_ROW = 72
 
 
 def scales_named_by_a_row() -> set[str]:
