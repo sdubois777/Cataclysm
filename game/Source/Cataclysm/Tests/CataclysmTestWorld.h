@@ -3,6 +3,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
+// For the first quarter-second steps, which a test world keeps together. See `KeepFirstStepsTogether`.
+#include "Character/CataclysmCharacterBase.h"
+#include "Character/CataclysmTimerSpread.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
@@ -340,6 +343,20 @@ namespace CataclysmTestWorld
 	};
 
 	/**
+	 * Every character made in this world takes its first quarter-second step one whole step later, as every character did
+	 * before 2026-12-21, so a test can count steps from the moment it made one. In the game each has a first delay of its
+	 * own (`FCataclysmTimerSpread`), and only the first delay differs.
+	 *
+	 * EVERY WORLD BELOW THAT BEGINS PLAY SAYS THIS, for the reason the critical strike roll is off in it: what a test
+	 * reads should not depend on how many characters it made before the one it reads. A test of the first delays
+	 * themselves passes false.
+	 */
+	inline void KeepFirstStepsTogether(const UWorld* World, bool bTogether = true)
+	{
+		ACataclysmCharacterBase::FirstSteps().KeepTogetherForTests(World, bTogether);
+	}
+
+	/**
 	 * Give a test world a world context, and take it away when the world is
 	 * cleaned up.
 	 *
@@ -433,6 +450,7 @@ namespace CataclysmTestWorld
 		// asks it, instead of trusting the reasoning.
 		World->SetBegunPlay(true);
 		SilenceCriticalStrikes();
+		KeepFirstStepsTogether(World);
 
 		return World;
 	}
@@ -456,6 +474,7 @@ namespace CataclysmTestWorld
 		World->InitializeActorsForPlay(URL);
 		World->SetBegunPlay(true);
 		SilenceCriticalStrikes();
+		KeepFirstStepsTogether(World);
 	}
 
 	/**

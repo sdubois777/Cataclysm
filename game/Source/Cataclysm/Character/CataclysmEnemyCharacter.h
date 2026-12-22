@@ -14,6 +14,7 @@ class UCataclysmVitalAttributeSet;
 class UCataclysmCombatAttributeSet;
 class UCataclysmAllResistanceAttributeSet;
 class UStaticMeshComponent;
+struct FAnimUpdateRateParameters;
 struct FCollisionQueryParams;
 
 /**
@@ -68,6 +69,20 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	virtual void Tick(float DeltaSeconds) override;
+
+	/**
+	 * A creature that is not drawn advances its animation in one frame out of this many, by the time of all of them, so
+	 * its clips keep their times. One that is drawn advances it every frame. Issue #3032.
+	 *
+	 * "DRAWN" IS THE ENGINE'S WORD FOR IT: the body or its shadow was in the picture within the last second. The engine
+	 * already worked out the bones of drawn creatures only; what is saved here is the advancing itself, for the rest of
+	 * the floor.
+	 *
+	 * NO RULE WAITS FOR A CLIP. A blow lands on a timer set from where the marker sits in the clip
+	 * (`UCataclysmSwingTiming`), so the figure changes no fight. A sound a clip carries can start up to three frames late
+	 * for a creature nobody sees. FOUR IS THE ENGINE'S OWN DEFAULT.
+	 */
+	static constexpr int32 HiddenAnimationEveryNthFrame = 4;
 
 	// ----------------------------------------------------------------------
 	// A charge: the Movement shape, executed
@@ -3218,6 +3233,9 @@ protected:
 	static constexpr float LongestChargeStepCm = 75.0f;
 
 private:
+	/** Sets how often a creature's body advances its animation, drawn and not. See `HiddenAnimationEveryNthFrame`. */
+	static void SetAnimationRates(FAnimUpdateRateParameters* Rates);
+
 	/** See `GetHealthRemovedBySkill`. Issue #2764. */
 	TMap<FName, float> HealthRemovedBySkill;
 

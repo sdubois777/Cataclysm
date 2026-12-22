@@ -285,11 +285,40 @@ FString UCataclysmSkillShapes::NameOfShape(ECataclysmSkillShape Shape)
 	return FString();
 }
 
+/** What `StatusTagFor` remembers. NAMED RATHER THAN ANONYMOUS, because a unity build puts several files into one. */
+namespace CataclysmStatusTags
+{
+	/** Every status tag found so far, by the effect's name as it was asked for. */
+	TMap<FString, FGameplayTag> ByEffectName;
+
+	/** How many times the tag list has been searched for an effect's name. Read by the tests only. */
+	int32 Searches = 0;
+}
+
 FGameplayTag UCataclysmSkillShapes::StatusTagFor(const FString& EffectName)
 {
 	if (EffectName.IsEmpty())
 	{
 		return FGameplayTag();
+	}
+
+	// A TAG ONCE FOUND IS REMEMBERED, because this is asked in every frame: a creature's walking speed asks for three
+	// status tags, and each search below builds up to four texts. Issue #3032.
+	//
+	// THE ANSWER IS THE SAME ONE. A name is compared here without regard to case, as the tag list compares it. A name
+	// that has no tag is not remembered and is searched for at every call, so a tag added while the editor is open is
+	// found; one taken out of the list while the editor is open is answered until the editor closes.
+	//
+	// ON THE GAME THREAD ONLY, which is where every caller is today. A call from another thread searches, rather than
+	// reading a map the game thread may be adding to.
+	const bool bRemembers = IsInGameThread();
+	if (bRemembers)
+	{
+		if (const FGameplayTag* const Remembered = CataclysmStatusTags::ByEffectName.Find(EffectName))
+		{
+			return *Remembered;
+		}
+		++CataclysmStatusTags::Searches;
 	}
 
 	// A tag segment allows only letters, digits and underscores, and the effect
@@ -334,11 +363,20 @@ FGameplayTag UCataclysmSkillShapes::StatusTagFor(const FString& EffectName)
 			/*ErrorIfNotFound=*/false);
 		if (Found.IsValid())
 		{
+			if (bRemembers)
+			{
+				CataclysmStatusTags::ByEffectName.Add(EffectName, Found);
+			}
 			return Found;
 		}
 	}
 
 	return FGameplayTag();
+}
+
+int32 UCataclysmSkillShapes::StatusTagSearchesForTests()
+{
+	return CataclysmStatusTags::Searches;
 }
 
 FGameplayTagContainer UCataclysmSkillShapes::TagsFromCell(const FString& Cell)

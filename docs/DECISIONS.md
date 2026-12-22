@@ -597,6 +597,39 @@ next change to the workbook.
 
 ---
 
+## 2026-12-21 — A creature that is not drawn advances its animation one frame in four
+
+**SAID FIRST.**
+- **Nobody has played it.**
+- **How much time it saves is not measured yet.** The figure under WHY is from before the change.
+
+**WHY.** In the frame benchmark's scene, played once on 2026-12-21 without a window, with about 220 creatures standing,
+animation took 3.7 ms of each frame on the game thread. The engine already worked out the bones of drawn creatures only.
+The clips of all the others were still advanced every frame. Issue #3032 asks for a steady 60 frames a second, which is
+16.67 ms a frame.
+
+**WHAT CHANGED.** A creature that is not drawn advances its clips in one frame out of four, by the time of all four, so
+each clip keeps its times: a death that began out of sight is as far along as before when the player gets there. It is
+the engine's own switch (`bEnableUpdateRateOptimizations`), and four is the engine's own default. At 60 frames a second
+one frame in four is 15 times a second. Epic's page "Animation Optimization in Unreal Engine", read 2026-12-21, recommends
+rates of 15 times a second and under for most characters at appropriate distances.
+
+**A DRAWN CREATURE ADVANCES EVERY FRAME, HOWEVER SMALL IT IS.** The coordinating session's condition, 2026-12-21. The
+engine's switch would also skip frames for creatures that are small on the screen; that part is turned off.
+
+**"DRAWN"** is the engine's word: the creature or its shadow was in the picture within the last second.
+
+**WHAT IT DOES IN PLAY.** Nothing in a fight. A blow lands on a timer set from the marker's place in the clip and does
+not wait for the clip (issue #1133). A sound that a clip carries can start up to three frames late for a creature that is
+not in the picture.
+
+**TEST.** `Cataclysm.CreatureAnim.ACreatureThatIsNotDrawnAdvancesOneFrameInFourAndLosesNoTime` asks the engine's own rule
+for forty frames not drawn and thirteen drawn. What it looks like is not checked by a test: nothing is drawn in one.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.*`.
+
+---
+
 ## 2026-12-21 — The Rift Duelist, the Void's first creature: it runs round to its target's side, rolls into a marked circle and cuts it twice; and `Cataclysm.OpenDungeon`, a console line that walks a dungeon of one Cataclysm at any difficulty tier
 
 **SAID FIRST.**
@@ -951,6 +984,93 @@ found by reading; nobody reported it.
   holds the points. It writes the run record even when an earlier write in the same frame did, because that write gathered
   the run before the days passed.
 - **Refused during a walk, with nothing spent, and with no run**, as the empire upgrade tree's respec is.
+
+---
+
+## 2026-12-21 — Characters made in one frame take their quarter-second steps in different frames
+
+**SAID FIRST.**
+- **Nobody has played it.**
+- **How much time it saves is not measured yet.** The figures under WHY are from before the change.
+- **The automation tests do not run with it**, except two. A test world keeps every first step together, as it was.
+
+**WHY.** Every character does a list of small jobs four times a second (`ACataclysmCharacterBase::RegenerationStep`: its
+regeneration, its auras, its modifiers' clocks). The creatures of a floor are all made in one frame and each waited the
+same quarter of a second for its first step, so all of them did those jobs in one frame, and went on doing so. In the
+frame benchmark's scene, played once on 2026-12-21 without a window, with about 220 creatures standing:
+
+| | Every fifteenth frame | The frames between |
+|---|---|---|
+| Timers, on the game thread | 6.0 ms | less than 2 ms |
+| The game thread, median | 24.3 ms | 18.6 to 19.9 ms |
+
+Those frames were 7.3% of all the frames measured, and 29% of the slowest twentieth. Issue #3032 asks for a steady 60
+frames a second, which is 16.67 ms a frame.
+
+**WHAT CHANGED.** Each character's first step now comes after a delay of its own, above zero and at most a quarter of a
+second. The delays are spread evenly by the golden ratio, as the creatures' thinking has been since issue #1543. That
+arithmetic and the count of characters in each world are now in one class, `FCataclysmTimerSpread`, which both use.
+
+**WHAT DOES NOT CHANGE.**
+- The time between two steps, a quarter of a second, and what each step gives or takes. The coordinating session's
+  condition, 2026-12-21.
+- When a creature thinks first. The arithmetic is the one it had.
+
+**WHAT IT DOES IN PLAY.** A character's first step can come sooner after it appears than before, by less than a quarter of
+a second. Creatures that appeared at different moments already took their steps at different moments, so no rule could
+count on two creatures stepping together.
+
+**THE TESTS' WORLDS KEEP THE STEPS TOGETHER**, through `CataclysmTestWorld::KeepFirstStepsTogether`, a setter only tests
+call. The coordinating session's condition: a test that counts steps from a creature's creation gets a fixed first delay
+and not a changed expectation. It is said for every test world that begins play rather than in single tests, a judgement:
+what a test reads should not depend on how many characters it made first. The two tests of the spread turn it off.
+
+**TESTS.** `Cataclysm.Regeneration.CreaturesMadeInOneFrameTakeTheirStepsInDifferentFrames` makes 45 creatures in one
+frame and allows at most 5 first steps in any frame at 60 frames a second.
+`Cataclysm.Regeneration.WhateverItsFirstDelayACharacterStepsEveryQuarterSecondForTheSameAmount` moves the clock and
+measures the steps of three characters with three different first delays.
+`tools/tests/test_ai_first_think_is_counted_per_world.py` holds that both timers are spread by their own world's count.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmTimerSpread.*`, new; `CataclysmCharacterBase.*` and
+`CataclysmEnemyController.*` in the same folder; `game/Source/Cataclysm/Tests/CataclysmTestWorld.h`.
+
+---
+
+## 2026-12-21 — A creature's bar, name and status line are worked out only when they can be on the screen
+
+**SAID FIRST.**
+- **Nobody has played it.** No automation test draws the heads-up display either, so that the picture is the same is read
+  from the code and from two tests of the rule.
+- **How much time it saves is not measured yet.** The figures under WHY are from before the change.
+
+**WHY.** The project owner, 2026-12-18: "my fps is pretty rough at times and it's almost painful to look at." Issue #3032
+asks for a steady 60 frames a second, which is 16.67 ms a frame. The frame benchmark was played once on 2026-12-21 with
+the owner's graphics settings, without a window and at 1280x720. With about 220 creatures standing, the game thread took
+20.3 ms a frame on average. The heads-up display was the largest part of it, 5.7 ms.
+
+**WHAT CHANGED.**
+- `ACataclysmHUD::FindOverheads` goes over the characters once a frame and keeps the ones near enough to the screen. The
+  bars, the names and the status lines go over that list.
+- Until now each of the three went over every character on the floor. A status line was put together from every effect it
+  can name before anything asked where the creature stood. A name was given to the engine to draw, nine times over for
+  its outline, for every creature in front of the camera, however far outside the picture.
+- `UCataclysmCombatOverlay::CanReachTheScreen` is the rule: in front of the camera, at most half the screen's width
+  outside it at either side, and above and below at most as far as anything is drawn (`ACataclysmHUD::OverheadReach`).
+- A profile capture now has a column for each part of the display and one for how many characters were near the screen.
+
+**WHAT DOES NOT CHANGE.** Which creatures have a bar, a name or a status line, what they say, and where they are drawn.
+
+**HOW FAR IS NEAR ENOUGH.** The coordinating session asked for a margin of about 10% of the picture's width, so that a name
+is there before its creature is. Half the width is used instead, a judgement: each of the three is centred on its
+creature, and a status line names every effect at once. One as wide as the screen still shows its last letter when its
+creature is half a screen outside. It costs little, because few creatures stand in the added space.
+
+**TESTS.** `Cataclysm.Overlay.NothingIsWorkedOutForACreatureFarFromTheScreen` holds the rule in twelve places.
+`Cataclysm.Overlay.EverythingOverACreatureIsDrawnFromItsFirstPixelOnTheScreen` measures with the real font at three sizes
+of the display. `tools/tests/test_the_display_finds_the_creatures_on_the_screen_once.py` holds that the three parts use
+the list, and that no part of the display goes over the whole floor again.
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmHUD.*` and `CataclysmCombatOverlay.*`.
 
 ---
 
