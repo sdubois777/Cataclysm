@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -418,6 +419,46 @@ bool FCataclysmSaveApply::PlacementInto(
 	}
 
 	return VitalsInto(Character, Saved.Health, Saved.Mana, Saved.EnergyShield);
+}
+
+int32 FCataclysmSaveApply::PlacesOutOfTheRock(const ACataclysmDungeonFloor& Floor, FCataclysmSavedFloor& Saved)
+{
+	int32 Moved = 0;
+	const auto Out = [&Floor, &Moved](FVector& Where)
+	{
+		const FVector To = Floor.OutOfTheRock(Where);
+		Moved += To.Equals(Where) ? 0 : 1;
+		Where = To;
+	};
+	for (FCataclysmSavedCreature& Creature : Saved.Creatures)
+	{
+		Out(Creature.Location);
+	}
+	for (FCataclysmSavedMinion& Minion : Saved.Minions)
+	{
+		Out(Minion.Location);
+	}
+	for (FCataclysmSavedGroundItem& Drop : Saved.GroundItems)
+	{
+		Out(Drop.Location);
+	}
+	for (FVector& Carcass : Saved.RuleState.CarrionCarcasses)
+	{
+		Out(Carcass);
+	}
+	for (FCataclysmSavedPandoraWaves& Waves : Saved.RuleState.PandoraWaves)
+	{
+		Out(Waves.At);
+	}
+	if (Saved.RuleState.bCorruptedStalkerStanding)
+	{
+		Out(Saved.RuleState.CorruptedStalkerLocation);
+	}
+	if (Saved.RuleState.bConsumptionDoubleStanding)
+	{
+		Out(Saved.RuleState.ConsumptionDoubleLocation);
+	}
+	return Moved;
 }
 
 FCataclysmFloorRestored FCataclysmSaveApply::DungeonFloorInto(

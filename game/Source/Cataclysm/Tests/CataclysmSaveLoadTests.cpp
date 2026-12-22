@@ -1197,6 +1197,107 @@ bool FCataclysmSaveLoadDungeonTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * A run saved while its player and a creature stood where the floor is rock comes back with both on walkable ground. That is
+ * what an older save holds when the generator has carved its floor otherwise since, as Caverns floors on 2026-12-22. Whoever
+ * stood on walkable ground stays where they stood.
+ *
+ * THE CONTROL is the place in the saved record, which is in the loaded floor's rock.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadOutOfTheRockTest,
+	"Cataclysm.LoadedIntoRock.WhoeverWasSavedWhereTheFloorIsRockComesBackOnWalkableGround",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadOutOfTheRockTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	FSavedInADungeon Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	FVector InRock = FVector::ZeroVector;
+	const bool bWritten = SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/2, Saved,
+		ECataclysmType::None, [this, &InRock](FDungeonScene& Scene)
+		{
+			// THE MIDDLE OF THE FIRST ROCK CELL WITH ROCK ALL ROUND IT, so nothing of a body there is over the floor.
+			const ACataclysmDungeonFloor& Floor = *Scene.Mode->CurrentFloor;
+			const FCataclysmFloorPlan& Plan = Floor.GetPlan();
+			FIntPoint Rock(-1, -1);
+			for (int32 Index = 0; Index < Plan.Cells.Num() && Rock.X < 0; ++Index)
+			{
+				const FIntPoint Cell = Plan.CellAt(Index);
+				if (Cell.X > 0 && Cell.Y > 0 && Cell.X < Plan.Width - 1 && Cell.Y < Plan.Height - 1 && !Plan.IsFloor(Cell)
+					&& Plan.OrthogonalNeighbours(Cell) == 0)
+				{
+					Rock = Cell;
+				}
+			}
+			const TArray<ACataclysmEnemyCharacter*> Standing = UnruledStanding(*Scene.Mode);
+			if (!TestTrue(TEXT("set-up: the floor has rock, and two creatures"), Rock.X > 0 && Standing.Num() >= 2))
+			{
+				return false;
+			}
+			InRock = Floor.WorldOfCell(Rock);
+			Standing[0]->SetActorLocation(FVector(InRock.X, InRock.Y, Standing[0]->GetActorLocation().Z)); // The hurt one.
+			Scene.Base.Character->SetActorLocation(
+				FVector(InRock.X, InRock.Y, Scene.Base.Character->GetActorLocation().Z));
+			return true;
+		});
+	const UCataclysmRunSave* Record = bWritten ? Read<UCataclysmRunSave>(Saved.RunSlot()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the run was saved"), Record))
+	{
+		return false;
+	}
+	TArray<FVector> StoodOnTheFloor;
+	for (const FCataclysmSavedCreature& Creature : Record->Floor.Creatures)
+	{
+		if (FVector::Dist2D(Creature.Location, InRock) > 1.0)
+		{
+			StoodOnTheFloor.Add(Creature.Location);
+		}
+	}
+
+	FDungeonScene Scene = MakeDungeonScene();
+	if (!TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+	{
+		if (Scene.Base.World)
+		{
+			Scene.Base.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character, Saved.CharacterId);
+	const ACataclysmDungeonFloor* Floor = Scene.Mode->CurrentFloor;
+	if (!TestTrue(TEXT("set-up: the saved floor was built again"), Floor && Scene.Mode->FloorNumber == 2))
+	{
+		return false;
+	}
+	const FCataclysmFloorPlan& Plan = Floor->GetPlan();
+	TestFalse(TEXT("CONTROL: where the two were saved is rock"), Plan.IsFloor(Floor->CellOfWorld(InRock)));
+
+	const FVector Player = Scene.Base.Character->GetActorLocation();
+	TestTrue(FString::Printf(TEXT("**the player stands on walkable ground (%.0f cm from where they were saved)**"),
+							 FVector::Dist2D(Player, InRock)),
+			 Plan.IsFloor(Floor->CellOfWorld(Player)));
+
+	int32 InTheRock = 0;
+	int32 Hurt = 0;
+	int32 WhereTheyStood = 0;
+	const TArray<ACataclysmEnemyCharacter*> Standing = UnruledStanding(*Scene.Mode);
+	for (const ACataclysmEnemyCharacter* Creature : Standing)
+	{
+		const FVector At = Creature->GetActorLocation();
+		InTheRock += Plan.IsFloor(Floor->CellOfWorld(At)) ? 0 : 1;
+		Hurt += FMath::IsNearlyEqual(HealthOfActor(*Creature), Saved.HurtHealth, 0.5f) ? 1 : 0;
+		WhereTheyStood += StoodOnTheFloor.ContainsByPredicate(
+			[&At](const FVector& Place) { return FVector::Dist2D(Place, At) < 1.0; }) ? 1 : 0;
+	}
+	TestTrue(TEXT("the creature saved in rock came back"), Hurt >= 1);
+	TestEqual(TEXT("**no creature stands in rock**"), InTheRock, 0);
+	TestEqual(TEXT("and every other creature stands where it was saved"), WhereTheyStood, StoodOnTheFloor.Num());
+	return true;
+}
+
 namespace CataclysmSaveLoadTest
 {
 	/**

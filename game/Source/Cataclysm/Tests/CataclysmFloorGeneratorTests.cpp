@@ -2517,6 +2517,58 @@ bool FCataclysmFloorBossRoomKeptTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
+// Every Caverns floor is a cave
+// ---------------------------------------------------------------------------
+
+/**
+ * Of 1,000 Caverns floors none is walkable over more than 90% of its inside, all have a way to the stairs, and both kinds
+ * of cave are among them. Until 2026-12-22 half of them were at least 95% walkable. Prints "CAVES".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorEveryCavernIsACaveTest,
+	"Cataclysm.Caves.NoCavernsFloorIsANearlyEmptyRectangle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorEveryCavernIsACaveTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorTest;
+
+	int32 TooOpen = 0;
+	int32 TooSmall = 0;
+	int32 NoWay = 0;
+	int32 Rerolled = 0;
+	int32 Wide = 0;
+	int32 Tight = 0;
+	float MostOpen = 0.0f;
+	for (int32 Seed = 1; Seed <= MeasureSeeds; ++Seed)
+	{
+		FCataclysmFloorRequest Request;
+		Request.DungeonSeed = Seed;
+		Request.FloorNumber = 1;
+		Request.Layout = ECataclysmFloorLayout::Caverns;
+		Request.bExitAlongTheWalk = true; // As in play.
+		const FCataclysmFloorPlan Plan = FCataclysmFloorGenerator::Generate(Request);
+		const FCataclysmFloorQuality Quality = CataclysmMeasureFloor(Plan);
+		const float Inside = static_cast<float>(Quality.FloorCells) / ((Plan.Width - 2) * (Plan.Height - 2));
+		MostOpen = FMath::Max(MostOpen, Inside);
+		TooOpen += Inside > 0.90f ? 1 : 0;
+		TooSmall += Quality.OpenFraction < FCataclysmFloorGenerator::MinOpenFraction ? 1 : 0;
+		NoWay += Quality.PathLength < 1 || Quality.UnreachableCells > 0 ? 1 : 0;
+		Rerolled += Plan.Attempts > 1 ? 1 : 0;
+		Wide += Plan.Shape.CavernSolidNeighboursToFill == 6 ? 1 : 0;
+		Tight += Plan.Shape.CavernSolidNeighboursToFill == 5 ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("CAVES: %d floors, the most open %.3f of its inside, %d over 0.90; %d rolled again; %d of "
+								 "the kind with six neighbours, %d of the kind with five"),
+							MeasureSeeds, MostOpen, TooOpen, Rerolled, Wide, Tight));
+	TestEqual(TEXT("**floors walkable over more than 90% of their inside**"), TooOpen, 0);
+	TestEqual(TEXT("floors under the least the generator promises"), TooSmall, 0);
+	TestEqual(TEXT("**floors with no way to the stairs, or ground nobody can reach**"), NoWay, 0);
+	TestTrue(TEXT("both kinds of cave are among them, each at least a third"),
+			 Wide * 3 >= MeasureSeeds && Tight * 3 >= MeasureSeeds);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
 // A Horde arena is smaller, and nothing else is
 // ---------------------------------------------------------------------------
 
