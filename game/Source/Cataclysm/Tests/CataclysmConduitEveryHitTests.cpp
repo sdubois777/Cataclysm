@@ -431,7 +431,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConduitTakenEnemyTest,
  * - CHAINS (Unchained Fury's row, 4 m, read by a running buff of the wearer's): the other enemy loses half a swing, and
  *   with the extra strike as well still half of one, because an extra strike chains nothing.
  * - CALLS THE CROWS (a running buff stating `StrikesOnCritical`, Carrion Crows', at 40%): a swing that critically strikes
- *   sends one strike of the wearer's at the enemy struck, worth 40, and a plain swing none.
+ *   sends one strike of the wearer's at the enemy struck, worth what a 40% blow of the wearer's takes from an enemy far
+ *   away, and a plain swing none.
  * CONTROL: without Conduit the same swings take one swing from the enemy struck, nothing from the other, and send nothing.
  */
 bool FCataclysmConduitTakenEnemyTest::RunTest(const FString&)
@@ -444,6 +445,8 @@ bool FCataclysmConduitTakenEnemyTest::RunTest(const FString&)
 		float Other = -1.0f;
 		int32 Crows = -1;
 		int32 Chained = -1;
+		/** What a 40% blow of the wearer's takes from an enemy 50 m away, dealt after the swing. */
+		float Forty = -1.0f;
 	};
 	const auto Swing = [&](const TCHAR* What, bool bConduit, float Again, bool bBuff, bool bCritical) -> FSeen
 	{
@@ -461,8 +464,9 @@ bool FCataclysmConduitTakenEnemyTest::RunTest(const FString&)
 		ACataclysmEnemyCharacter* Taken = CreatureAt(World, FVector(0, 2 * M, 0));
 		ACataclysmEnemyCharacter* Struck = CreatureAt(World, FVector(2 * M, 2 * M, 0));
 		ACataclysmEnemyCharacter* Other = CreatureAt(World, FVector(2 * M, 5 * M, 0));
+		ACataclysmEnemyCharacter* Far = CreatureAt(World, FVector(0, -50 * M, 0));
 		UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Taken);
-		if (!TestTrue(TEXT("set-up: the wearer and three creatures"), Wearer.IsComplete() && Its && Struck && Other)
+		if (!TestTrue(TEXT("set-up: the wearer and four creatures"), Wearer.IsComplete() && Its && Struck && Other && Far)
 			|| !TestTrue(TEXT("set-up: the wearer takes one"), UCataclysmCommand::Subjugate(Wearer.Character, Taken)))
 		{
 			return Seen;
@@ -505,9 +509,12 @@ bool FCataclysmConduitTakenEnemyTest::RunTest(const FString&)
 		Seen.Other = OtherBefore - HealthOf(Other);
 		Seen.Crows = Buff ? Buff->CrowsSent : 0;
 		Seen.Chained = Buff ? Buff->HitsChained : 0;
+		const float FarBefore = HealthOf(Far);
+		UCataclysmSkillEffects::ApplyHit(Wearer.Character, Far, 40.0f, FGameplayTagContainer(), FCataclysmHitDelivery());
+		Seen.Forty = FarBefore - HealthOf(Far);
 		AddInfo(FString::Printf(TEXT("A TAKEN ENEMY'S SWING, %s, Conduit %d: struck lost %.2f, other %.2f, crows %d, "
-									 "chained %d"),
-								What, bConduit ? 1 : 0, Seen.Struck, Seen.Other, Seen.Crows, Seen.Chained));
+									 "chained %d; a 40%% blow of the wearer's %.2f"),
+								What, bConduit ? 1 : 0, Seen.Struck, Seen.Other, Seen.Crows, Seen.Chained, Seen.Forty));
 		return Seen;
 	};
 
@@ -536,8 +543,9 @@ bool FCataclysmConduitTakenEnemyTest::RunTest(const FString&)
 
 	const FSeen Crows = Swing(TEXT("a critical strike"), true, 0.0f, true, true);
 	TestEqual(TEXT("A CRITICAL STRIKE CALLS ONE CROW"), Crows.Crows, 1);
-	TestEqual(TEXT("which strikes the enemy struck for 40% of the wearer's weapon"), Crows.Struck - NoConduit.Struck, 40.0f,
-			  1.0f);
+	TestTrue(TEXT("set-up: a 40% blow of the wearer's takes health"), Crows.Forty > 1.0f);
+	TestEqual(TEXT("which strikes the enemy struck for what a 40% blow of the wearer's takes"),
+			  Crows.Struck - NoConduit.Struck, Crows.Forty, 1.0f);
 	return true;
 }
 
