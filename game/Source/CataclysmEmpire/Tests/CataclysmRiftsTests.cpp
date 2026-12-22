@@ -138,7 +138,9 @@ bool FCataclysmRiftsFourFloorsTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("a Rift is four floors"), Rift.Floors, 4);
 			TestEqual(TEXT("and nothing the tree added is counted on it"), Rift.UpgradeFloors, 0);
 			TestTrue(TEXT("its sub-type is Demonic's, Elite"), Rift.SubType == ECataclysmDungeonSubType::Elite);
-			TestTrue(TEXT("its timer is a 4-floor dungeon's"), Rift.ResolveDays >= Least && Rift.ResolveDays <= Most);
+			// WITHIN HALF A DAY OF THE BAND: the timer is rounded to whole days since 2026-12-21.
+			TestTrue(TEXT("its timer is a 4-floor dungeon's"),
+					 Rift.ResolveDays >= Least - 0.5f && Rift.ResolveDays <= Most + 0.5f);
 
 			// CONTROL: the same roll for Death's Quest dungeon keeps the Quest row's depth and the tree's five.
 			FRandomStream Same(Seed);

@@ -18,6 +18,12 @@ float UCataclysmDayClock::ResolveDaysFor(int32 Floors)
 	return ResolveBaseDays + FMath::Max(0, Floors) * ResolveFloorRatio;
 }
 
+float UCataclysmDayClock::WholeDays(float Days)
+{
+	// `RoundToFloat` IS THE FLOOR OF THE FIGURE PLUS A HALF, so 6.5 is 7 and 6.4 is 6.
+	return FMath::RoundToFloat(FMath::Max(0.0f, Days));
+}
+
 int32 UCataclysmDayClock::DeathDayCostFor(int32 LethalityRung)
 {
 	switch (LethalityRung)

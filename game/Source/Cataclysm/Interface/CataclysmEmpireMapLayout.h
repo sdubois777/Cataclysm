@@ -325,9 +325,9 @@ public:
 	static FString CityDetailDungeonLine(const UCataclysmEmpireRun* Run, int32 DungeonId);
 
 	/**
-	 * A walk's days as the screens show them: "walk 6.8 days", "walk 7 days", "walk 1 day". Rounded to tenths first,
-	 * then a whole number loses its ".0", so 6.96 reads "walk 7 days"; "day" only at exactly one. Ruled by the
-	 * coordinating session on 2026-12-03 for the owner's request to see each dungeon's walk time.
+	 * A walk's days as the screens show them: "walk 7 days", "walk 1 day", always a whole number, rounded to the
+	 * nearest (`UCataclysmDayClock::WholeDays`); "day" only at exactly one. The owner, 2026-12-21: "you can't have .x
+	 * of a day". Until then it showed tenths ("walk 6.8 days"), ruled by the coordinating session on 2026-12-03.
 	 */
 	static FString WalkDaysShown(float Days);
 
