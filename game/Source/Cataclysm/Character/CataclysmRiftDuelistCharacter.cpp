@@ -383,9 +383,8 @@ void ACataclysmRiftDuelistCharacter::EndTheTwinCut()
 	if (SecondCutAnimation && LastPlayedAnimation == SecondCutAnimation && IsPlayingAOneShot())
 	{
 		UCataclysmCreatureAnimInstance::StopOneShots(GetMesh());
-		if (const UWorld* World = GetWorld())
-		{
-			OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds());
-		}
+		// NOUGHT AND NOT NOW: the world's time is a double, and its `float` can be a little later than now, so the clip would
+		// count as playing for one more step.
+		OneShotEndsAtSeconds = 0.0f;
 	}
 }
