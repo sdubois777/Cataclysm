@@ -1398,8 +1398,8 @@ def keep_the_break_log(testing_from: float, test_prefix: str) -> pathlib.Path | 
     None, and the summary says no log was kept.
 
     THE NAME HOLDS AT MOST 100 CHARACTERS OF THE FILTER, because a file name may
-    have 255. Until 2026-12-21 it held all of them, so a proof of ten joined
-    groups kept no log.
+    have 255. Until 2026-12-21 it held all of them, and the log of a proof of ten
+    joined groups could not be kept.
     """
     try:
         if not TEST_LOG.is_file() or TEST_LOG.stat().st_mtime < testing_from - 1.0:

@@ -306,6 +306,7 @@ def refused(made: Made, tmp_path_factory: pytest.TempPathFactory) -> tuple[str, 
         commit(tree.root, "one more", {
             "game/Source/Cataclysm/Tests/CataclysmTwinTests.cpp": test_code(GAMMA, "Cataclysm.Twin.ItStrikesThreeTimes"),
             "game/Source/Cataclysm/CataclysmMixed.cpp": "one\r\ntwo\n",
+            RECORD: record_of("Name,Worth\nThing,1\n").replace("]}", ', {"asset": "DT_Gone", "csv": "Gone.csv", "csv_sha256": ""}]}'),
             ".gitattributes": "*.bin filter=lfs -text\n",
             "game/Content/Big.bin": "version https://git-lfs.github.com/spec/v1\noid sha256:" + "0" * 64 + "\nsize 9\n"})
         write(tree.root, {ALPHA_CPP: "float Reach() { return 250.0f + 250.0f; }\n", "game/Source/Cataclysm/New.cpp": "",
@@ -317,7 +318,8 @@ def refused(made: Made, tmp_path_factory: pytest.TempPathFactory) -> tuple[str, 
         tree.alpha["PROOFS"][1] |= {"tests": "Cataclysm.AlphaReach.+Cataclysm.Twin.", "fails": ["ItStrikesThreeTimes"]}
         tree.beta |= {"COMMIT": "f" * 40, "FIRST_RUN_FAILS": ["ItWalksFourMetresASecond"], "EDITOR_STEPS": [
             {"run": ["tools/nothing.py"], "changes": ["game/Content/Data/DT_Other.uasset"], "commit": "m",
-             "delete_first": ["game/Content/Data/DT_Other.uasset"], "only_if_failed": "ItIsNotPredicted"}],
+             "delete_first": ["game/Content/Data/DT_Other.uasset"], "only_if_failed": "ItIsNotPredicted"},
+            {"run": [["tools/rebuild.py", "-x"], ["b"]], "changes": ["game/Content/Data/DT_Other.uasset"], "commit": "m"}],
             "COPY_FIRST": [{"from": str(tree.folder / "no-art"), "to": "game/Content/Art"}]}
         with pytest.MonkeyPatch.context() as output:
             lines: list[str] = []
@@ -337,7 +339,9 @@ def refused(made: Made, tmp_path_factory: pytest.TempPathFactory) -> tuple[str, 
     "CataclysmAlphaRules.cpp holds this 2 times and not once",
     f"ItStrikesThreeTimes may mean {HITS} or Cataclysm.Twin.ItStrikesThreeTimes", "there is no tools/nothing.py",
     "a step that waits for a failure must have \"after_first_run\"", "a step waits for ItIsNotPredicted",
-    "a test may fail in the first run and no step after it corrects that", f"older than their table, and no step rebuilds them: {ASSET}",
+    "two editor steps change game/Content/Data/DT_Other.uasset: `tools/nothing.py` and `tools/rebuild.py -x` and `b`. State",
+    "a test may fail in the first run and no step after it corrects that",
+    f"older than their table, and no step rebuilds them: game/Content/Data/DT_Gone.uasset, {ASSET}",
     "as new as their table: game/Content/Data/DT_Other.uasset", "there is no game/Content/Data/DT_Other.uasset to delete",
     "no-art to copy", "git does not ignore game/Content/Art, so no copy goes there"])
 def test_every_reason_not_to_start_is_said_at_once(refused: tuple[str, Tree], said: str) -> None:
@@ -537,6 +541,31 @@ def test_a_start_after_a_stop_builds_and_leaves_out_what_is_done(tree: Tree, ask
     assert all(line.endswith(f"--prefix {groups}") for line in tree.desktop.did if line.startswith(("first", "second")))
     if asked == "round-B":
         assert tree.desktop.did[1] == "proof Cataclysm.AlphaReach.", "round A was made before"
+
+
+def test_a_corrected_test_runs_before_the_proofs_are_begun_again(tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:
+    """It fails once more, so the next start is told to run it again."""
+    commit(tree.root, "DT_Things is rebuilt", tree.desktop.writes["rebuild"])
+    fails("second", GAMMA)(tree)
+    assert tree.window("--from", "round-B", "--groups", "Cataclysm.Gamma.") == 1
+    assert tree.ran == ["unreal_build", "second"]
+    assert "To go on after a correction: --from round-B --groups Cataclysm.Gamma.\n" in capsys.readouterr().out
+    assert "- **`Cataclysm.Gamma.`:** 1 test, 0 passed, 1 failed" in (tree.kept / "evidence.md").read_text(encoding="utf-8")
+
+
+def test_a_build_that_fails_after_a_step_does_not_send_the_writer_back_to_that_step(
+        tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:
+    """The step is committed by then, and would change nothing a second time."""
+    tree.alpha["EDITOR_STEPS"] = [{"run": ["tools/record.py"], "changes": [ALPHA_CPP], "commit": "recorded"}]
+
+    def run(command, out: pathlib.Path, plain=tree.desktop.run) -> int:
+        if tree.ran[-1:] == ["rebuild"]:
+            tree.desktop.build = "Build: FAILED"
+        return plain(command, out)
+    tree.desktop.run = run
+    assert tree.window() == 1
+    assert tree.ran == ["unreal_build", "record", "rebuild", "unreal_build"]
+    assert "To go on after a correction: --from first-run\n" in capsys.readouterr().out
 
 
 def test_a_stop_says_how_to_go_on_and_that_start_does_no_step_again(tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:

@@ -15,10 +15,10 @@ Run a window in the background, without a timeout (CLAUDE.md), and only when the
 your turn. It tests the tree this file lies in. It takes the Unreal lock and releases it however it ends. It commits what
 the editor steps change. It pushes nothing.
 
-After a stop, correct the fault, commit it, and start again with the `--from` that the window printed as its last line: it
-builds and leaves out the parts before that one. `--groups A+B` runs only those groups, before a start at the proofs or at
-the whole run as well. `--older` adds the tests that `--check` found the branches change and no registration names, so that
-a fault in them shows before the guard proofs and not in the whole run.
+After a stop, correct the fault, commit it, and start again with the options that the window printed at its end: it builds
+and leaves out the parts that are done. `--groups A+B` runs those groups in place of the registered ones, and runs them
+first when the window begins at the proofs or at the whole run. `--older` adds the tests that `--check` found the branches
+change and no registration names, so that a fault in them shows before the guard proofs and not in the whole run.
 
 ## The registration: a Python file of plain values, `<tag>_window.py`
 
@@ -145,6 +145,10 @@ class Step:
     delete_first: frozenset[str] = frozenset()
     after_first_run: bool = False
     only_if_failed: str = ""
+
+    @property
+    def said(self) -> str:
+        return " and ".join(f"`{' '.join(command)}`" for command in self.run)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -440,7 +444,8 @@ def stale_assets() -> set[str]:
         return set()
     stale = set()
     for one in json.loads(record.read_text(encoding="utf-8"))["tables"]:
-        table = (data / one["csv"]).read_bytes().replace(b"\r\n", b"\n")  # As the generator's `csv_digest`.
+        path = data / one["csv"]
+        table = path.read_bytes().replace(b"\r\n", b"\n") if path.is_file() else b""  # As the generator's `csv_digest`.
         if hashlib.sha256(table).hexdigest() != one["csv_sha256"]:
             stale.add(f"game/Content/Data/{one['asset']}.uasset")
     return stale
@@ -564,6 +569,11 @@ class Plan:
         return list(dict.fromkeys([*(self.only or registered), *self.older]))
 
     @property
+    def given(self) -> list[str]:
+        """The filters, when they are not the registered groups."""
+        return self.filters if self.only or STAGES.index(self.begin) > STAGES.index("second-run") else []
+
+    @property
     def first_steps(self) -> list[tuple[str, Step]]:
         """The editor steps this start runs directly after the build, each with its name in `STAGES`."""
         steps = [step for step in steps_of(self.registrations) if not step.after_first_run]
@@ -669,6 +679,11 @@ def problems_of(plan: Plan, declared: Sequence[str]) -> list[str]:
         found.append(f"declared twice, and the engine keeps one of each: {', '.join(twice)}")
     if len(plan.first_steps) > STAGES.index("first-run"):
         found.append(f"{len(plan.first_steps)} editor steps after the build, and `--from` can name {STAGES.index('first-run')}")
+    for (_, one), (_, other) in itertools.combinations(plan.first_steps, 2):
+        if both := sorted(one.changes & other.changes):
+            # THE SECOND ONE WOULD FIND ITS WORK DONE, change nothing, and stop the window.
+            found.append(f"two editor steps change {', '.join(both)}: {one.said} and {other.said}. State the same commands in "
+                         "both, and they are one step")
     for group in dict.fromkeys([*plan.registered, *plan.filters]):
         if not unreal_parallel.picked_by(declared, [group]):
             found.append(f"no test of this tree has {group} in its name")
@@ -819,7 +834,7 @@ class Window:
         self.results: dict = {
             # `tested` moves on with each editor step's commit; every step below keeps the one it ran on.
             "session": name, "commit": commit, "tested": commit, "outcome": "not finished", "began": self.now(),
-            "only": list(plan.only),
+            "given": plan.given,
             "registrations": [{"tag": one.tag, "title": one.title, "commit": one.commit} for one in plan.registrations],
             "steps": []}
 
@@ -990,7 +1005,7 @@ class Window:
         declared = unreal_build.declared_tests()
         must = self.plan.failures(declared) if predicted else {}
         may = self.plan.failures(declared, allowed=True) if predicted else {}
-        whose = "GIVEN" if self.plan.only else f"OF {several(len(self.plan.registrations), 'registration').upper()}"
+        whose = "GIVEN" if self.plan.given else f"OF {several(len(self.plan.registrations), 'registration').upper()}"
         return self.tests(run, f"THE GROUPS {whose}, {run} run", self.plan.filters, self.plan.in_the_groups(declared), must, may)
 
     def proofs(self) -> None:
@@ -1041,7 +1056,9 @@ class Window:
         for part, step in plan.first_steps:
             self.at = part
             self.step(step)
-        build_after(step for _, step in plan.first_steps)
+        if plan.first_steps:
+            self.at = "first-run"
+            build_after(step for _, step in plan.first_steps)
         if plan.filters:
             again = STAGES.index(plan.begin) >= STAGES.index("second-run")
             if not again:
@@ -1051,10 +1068,10 @@ class Window:
                 due = [step for step in plan.later_steps if not step.only_if_failed or step.only_if_failed in names]
                 for step in due:
                     self.step(step)
+                self.at = "second-run"
                 build_after(due)
                 again = bool(due or failed)
             if again:
-                self.at = "second-run" if STAGES.index(plan.begin) <= STAGES.index("second-run") else plan.begin
                 self.groups("second", predicted=False)
         self.proofs()
         self.at = "whole"
@@ -1078,10 +1095,10 @@ class Window:
             self.say(f"IT CHANGED FILES OF THE TREE, and nothing is committed: {', '.join(changed)}")
         self.end(began, "afterwards", command=pathlib.PurePath(command[0]).name, ended=ended, changed=changed)
 
-
     def how_to_go_on(self) -> str:
-        """The options of a start after this stop. A test that failed runs with its group before the whole run is made again."""
-        groups = sorted({test.rsplit(".", 1)[0] + "." for test in self.failed}) if self.at == "whole" else []
+        """The options of a start after this stop. From the proofs on, a test that failed is given, so that it runs first."""
+        late = STAGES.index(self.at) >= STAGES.index("proofs")
+        groups = sorted({test.rsplit(".", 1)[0] + "." for test in self.failed}) if late else []
         return f"--from {self.at}" + (f" --groups {'+'.join(groups)}" if 0 < len(groups) <= 10 else "")
 
 
@@ -1091,8 +1108,9 @@ def evidence(results: Mapping) -> str:
                                                        f" (THE WINDOW DID NOT PASS: {results['outcome']})")]
     names = {"first": "The changed parts' own test groups, first run", "second": "The same groups, second run",
              "whole": "The whole run"}
-    if only := ", ".join(f"`{one}`" for one in results.get("only", ())):
-        names |= {"first": only, "second": only}
+    if given := results["given"]:
+        names |= dict.fromkeys(("first", "second"), ", ".join(f"`{one}`" for one in given[:5])
+                               + (f" and {several(len(given) - 5, 'more filter')}" if len(given) > 5 else ""))
     for one in results["steps"]:
         if one["kind"] == "build":
             lines.append(f"- **Build:** {one['line']}.")
