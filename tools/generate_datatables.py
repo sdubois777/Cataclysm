@@ -8806,8 +8806,13 @@ def passive_effects(book) -> list[dict]:
 
             # NO RADIUS, because the enchantment rows' builder carries none: it
             # would count nobody. No authored passive row needs both yet.
+            #
+            # BUT FOR A REPEAT'S CHANCE FOR EACH ENEMY NEAR, whose radius is its
+            # Event Value. The owner's Ravager tree edit, 2026-12-21. See
+            # `REPEAT_SKILL_SCALE`.
             reach_named = PASSIVE_REACH_NAMES & {
-                shared["Condition"], shared["Condition2"], shared["Scale"]}
+                shared["Condition"], shared["Condition2"],
+                "" if shared["Action"] == REPEAT_SKILL_ACTION else shared["Scale"]}
             if reach_named or clean(_cell(raw, headers, "Reach Metres")):
                 raise DataError(
                     f"Passive Effects row {index}: {node} states an action column "
@@ -9101,13 +9106,18 @@ def passive_effects(book) -> list[dict]:
     # point if the attacker is Elite or stronger" is 1 always and 1 more under
     # `target_rarity_at_least` 1. Two rows under the SAME conditions are still
     # refused: nothing would tell them apart but their order.
+    #
+    # AND A SECOND ROW THAT REACHES OTHER SKILLS, since the owner's Ravager tree
+    # edit (2026-12-21): a row requires every tag it names, so In Among Them's
+    # "melee basic attack and melee Heavy skills" is one row for each slot.
     keyed: dict[tuple, set] = {}
     for row in out:
         if row["Action"]:
             key = (row["Node"], row["Option"], row["Action"], row["ActionEvent"],
                    row["MinPoints"])
             conditions = (row["Condition"], row["ConditionValue"],
-                          row["Condition2"], row["ConditionValue2"])
+                          row["Condition2"], row["ConditionValue2"],
+                          row["RequiredTags"])
             seen = keyed.setdefault(key, set())
             if conditions in seen:
                 keyed[key] = None
@@ -9120,7 +9130,7 @@ def passive_effects(book) -> list[dict]:
                            for node, option, action, event, points in shared_keys)
         raise DataError(
             f"the Passive Effects sheet gives one node two rows of the same "
-            f"action on the same event under the same conditions: {listed}. The "
+            f"action on the same event under the same conditions and tags: {listed}. The "
             f"game keeps one cooldown and one count for each such row, and nothing "
             f"would tell the two apart. Write the two as one row.")
 
@@ -9522,6 +9532,10 @@ APPLY_STATUS_EVENTS = (
     # AN ENEMY YOUR DETONATED REMAINS STRUCK: Grave Spores, the Death finish's
     # slice D (2026-11-26).
     "remains_detonation_hit",
+    # WHOEVER APPLIED A CROWD CONTROL EFFECT THE WEARER'S IMMUNITY STOPPED:
+    # Nothing Moves You, "that enemy is stunned for 1 second", the owner's
+    # Ravager tree edit (2026-12-21). `NoteCrowdControlReceived` names them.
+    "crowd_control_refused",
 )
 
 #: The statuses `apply_status` may name: every ailment
@@ -9830,6 +9844,16 @@ REPEAT_SKILL_ACTION = "repeat_skill"
 #: `skill_use` is every paid use but the basic attack; `attack_use` is every
 #: paid use, the basic attack included. `basic_attack` carries no skill.
 REPEAT_SKILL_EVENTS = ("skill_use", "attack_use")
+
+#: The scale a repeat's chance may carry, and the furthest its radius may reach.
+#: The owner's Ravager tree edit, 2026-12-21, In Among Them: "Each enemy within 4
+#: metres of you gives your melee basic attack and melee Heavy skills a 4% chance
+#: to repeat". THE RADIUS IS THE ROW'S EVENT VALUE IN METRES, required with the
+#: scale and refused without it, because an action row carries no Reach Metres:
+#: a nova's radius is read there too. `UCataclysmAbilitySystemComponent` counts
+#: the enemies within it when the use is made.
+REPEAT_SKILL_SCALE = "enemies_in_reach"
+MAX_REPEAT_SKILL_METRES = 20.0
 
 #: The action that GAINS A KEPT STACK ON A CLOCK AND, ON A USE OF A SKILL, SPENDS
 #: THEM ALL TO CAST THAT SKILL AGAIN a number of times drawn from 1 to the
@@ -11765,6 +11789,11 @@ def _check_repeat_skill_action(index: int, who: str, action: str, event: str,
     kind and a scale each mean nothing here, so each is refused rather than
     dropped.
 
+    BUT FOR ONE SCALE ON ONE ACTION, since the owner's Ravager tree edit of
+    2026-12-21: a `repeat_skill` row's chance may grow with the enemies near its
+    wearer (`REPEAT_SKILL_SCALE`), and its Event Value is then the radius, which
+    is checked where that column is read.
+
     THE SAME FOR A ROW THAT TRIGGERS A DIFFERENT HELD SKILL, which needs the
     skill of the use to leave it out. The messages say "repeats a skill" for
     all three, and name the action.
@@ -11774,9 +11803,12 @@ def _check_repeat_skill_action(index: int, who: str, action: str, event: str,
             f"Enchantment Effects row {index}: {who} repeats a skill on the "
             f"event {event or '(none)'!r}, which names no skill to repeat. "
             f"Known: {', '.join(REPEAT_SKILL_EVENTS)}.")
+    scale = clean(_cell(raw, headers, "Scale")).lower()
+    if action == REPEAT_SKILL_ACTION and scale == REPEAT_SKILL_SCALE:
+        scale = ""
     for column, written in (("Fraction Of", fraction_of),
                             ("Value Kind", kind),
-                            ("Scale", clean(_cell(raw, headers, "Scale")))):
+                            ("Scale", scale)):
         if written:
             raise DataError(
                 f"Enchantment Effects row {index}: {who} repeats a skill and "
@@ -13434,6 +13466,18 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"Enchantment Effects row {index}: {name} reaches "
                 f"{event_value:g} metres. The radius is above 0 and up to "
                 f"{MAX_SMITE_NEARBY_BY_HIT_METRES:g}.")
+    elif action == REPEAT_SKILL_ACTION and scale == REPEAT_SKILL_SCALE:
+        # OR THE RADIUS WITHIN WHICH A REPEAT'S CHANCE COUNTS ENEMIES, in metres, required. The owner's Ravager tree edit
+        # (2026-12-21). See `REPEAT_SKILL_SCALE`.
+        if not event_value_text:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} repeats a skill with a chance for each enemy near and states "
+                f"no Event Value. It is the radius in metres.")
+        event_value = number(event_value_text, "Event Value", index)
+        if not 0 < event_value <= MAX_REPEAT_SKILL_METRES:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} counts the enemies within {event_value:g} metres. The radius "
+                f"is above 0 and up to {MAX_REPEAT_SKILL_METRES:g}.")
     elif action == STRIKE_NEAREST_NEAR_ACTION:
         # OR HOW MANY STRIKES THE NEAREST ENEMY TAKES, a whole number, empty for one. The War trees' engine slice E2.
         if event_value_text:
@@ -14722,6 +14766,10 @@ STATS_WITH_AN_ASKER = frozenset({
     # asks it through `StatForSkill` after each landed hit; `ProbeHitsStrikeAgain`
     # measures the scaled row.
     "hits_strike_again",
+    # THE OWNER'S RAVAGER TREE EDIT, 2026-12-21: Wade In's "5% of your weapon damage for each enemy within 4 metres".
+    # `FCataclysmWadeIn::Step` asks it through `StatForSkill` with the holder's state once a second;
+    # `ProbeScaledEnemiesNearDamaged` measures the scaled row.
+    "enemies_near_damaged_weapon_percent",
 })
 
 
@@ -14731,11 +14779,16 @@ def refuse_a_scale_nothing_asks_for(sheet: str, rows: list[dict]) -> list[str]:
     THE ROW IS ACCEPTED AND DEAD OTHERWISE, which is the whole reason this
     exists: the generator writes it, the table builds, the asset imports, and the
     player gets nothing. Refusing it here is the only moment anybody is looking.
+
+    AN ACTION ROW IS NOT ASKED, because it has no stat to ask for: the action
+    reads its own scale when it acts, and `_check_pool_action` refuses a scale on
+    every action that reads none. In Among Them's two rows (the owner's Ravager
+    tree edit, 2026-12-21) are the first shipped rows with both.
     """
     problems = []
     for row in rows:
         scale = str(row.get("Scale") or "").strip()
-        if not scale:
+        if not scale or row.get("Action"):
             continue
         stat = row["Stat"]
         if stat not in STATS_WITH_AN_ASKER:
@@ -14940,6 +14993,10 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     # (2026-12-21). Asked by `FCataclysmWarFervour::SoakHitWithFervour` through `StatForSkill` at each hit taken;
     # `ProbeConditionedHitShareTakenFromFervour` measures it.
     "hit_share_taken_from_fervour": ASKER_PASSES_NOTHING_MORE,
+    # AND UNBREAKING'S LIMIT ON ONE HIT, under "While three or more enemies are within 4 metres", the owner's Ravager
+    # tree edit (2026-12-21). Asked by `UCataclysmVitalAttributeSet` through `StatForSkill` at each hit taken, before the
+    # share above; `ProbeConditionedSingleHitCap` measures it.
+    "single_hit_cap_percent_of_maximum_health": ASKER_PASSES_NOTHING_MORE,
     # AND RETALIATION THAT CANNOT BE MITIGATED, the same slice: Undying Rage's "While below 25% HP, retaliation ...
     # cannot be reduced by enemy resistances". Asked by `UCataclysmRetaliation` through `StatForSkill`;
     # `ProbeConditionedRetaliationCannotBeMitigated` measures it.
