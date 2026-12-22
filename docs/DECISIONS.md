@@ -2,6 +2,81 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — An Unreal window is run by one tool from registration files, for one branch or for several joined ones, and stops at the first difference from what was registered
+
+**SAID FIRST.**
+- **The tool has not run a window with Unreal yet.** Its first use is to be the second joined window. Its tests put a
+  stand-in in the place of the build, of the test run and of the list of running programs. What was tried on real material
+  is under EVIDENCE.
+- **It cannot name every group a change can break.** In the first joined window two tests of `Cataclysm.Enchantments.`
+  failed only in the whole run. No registration had named that group, and `--check` does not propose it.
+- **It does not make one branch's window shorter.** It makes several branches cost about the window of one.
+
+**WHY.** One Unreal run happens at a time on this desktop. On 2026-12-21 the coordinating session decided that finished
+branches are joined, tested in one window and landed together. Each session had a window script of its own until then, and
+the first joined window was put together from them by hand.
+
+**WHAT IT DOES.** `tools/unreal_window.py` reads one registration file for each branch. It checks them against the tree,
+takes the Unreal lock, builds, runs the editor steps and commits what they change, runs the branches' own test groups,
+makes the guard proofs, runs the whole suite and releases the lock. It keeps the output of every part, a `results.json` with
+every count, and the lines a pull request quotes. `--check` only checks: it needs no Unreal and changes nothing. The tool
+pushes nothing. The top of the file describes the registration.
+
+**WHAT WAS DECIDED.**
+
+| Question | Decision | Why |
+|---|---|---|
+| The form of a registration | A Python file of plain values, which is read and never run. A field nobody reads is refused | The coordinating session's form. A break holds tabs, quotes and line ends, which Python states plainly; a misspelt field would leave a check out without a word |
+| How the guard proofs of several branches run | In rounds. Round A holds the first proof of every branch, round B the second, round C the third | The rounds then cost the builds of one branch. Every break keeps both halves: a named test fails with it and passes without it |
+| Two breaks of one line, or two breaks that predict the same test | The second one goes to a later round | Both cannot be made, or the failure would not say which of the two the test noticed |
+| Which tests run before the whole run | The registered groups of all branches, in one editor start | In the first joined window that was 815 tests in 61 s, the start included. Running the new tests by themselves first would cost another start, and hide the other faults until after it |
+| When many branches are joined | `--whole-first` runs the whole suite where the groups would run, and not again at the end when nothing was committed since | The groups run in one editor and the whole suite in four. Thirteen registrations for the second joined window name 2,186 tests, 223 s by the recorded times, and the whole suite takes about six minutes. It shows every fault at once |
+| Older tests of what the branches change | `--check` names them; `--older` runs them | The whole run covers them at its end. The writer weighs the time: in the first joined window 20 edited tests were recorded as 135 s, and 1,033 tests in groups as 77 s |
+| How many tests the branches bring | The sum of what the registrations state must be what the joined tree declares. A branch whose own count looks different is named as well | A branch may hold an early commit of another one, so whose a test is cannot always be said. The sum also shows that no merge lost a test |
+| A difference from what was registered | The window ends there, and prints with which options to go on after a correction | A later part would be read against a state nobody predicted |
+| A break that fails one test more than predicted | It stops the window, though the proof itself holds | The writer has understood the break wrongly, or two breaks meet |
+| Editor steps | Each must change exactly the files it names, or nothing is committed | A generator that writes one file more has met something nobody meant to change |
+
+**The log of a proof's broken half was not kept when many groups were joined.** `prove_cpp_guard` names its copy after the
+filters. Ten groups of usual length made a name of 282 characters, and a file name may have 255. The name now holds at most
+100 characters of them.
+
+**EVIDENCE.**
+- `tools/tests/test_unreal_window.py` runs the tool on a small repository. Three guard proofs with
+  `tools/prove_guard.py`, their failures written down before: a failure nobody predicted does not stop the window (2 tests
+  fail), a round of proofs counts whatever else failed or ran (3), an editor step may change more than it named (1). Each
+  time exactly those failed, and all passed with the break out.
+- **On the first joined window.** What its six branches had registered was written in this form and checked at its commit
+  `79b232f86`. The check passed, and put the 16 proofs into the same three rounds as the window's own scripts, with 22, 8 and
+  6 tests that must fail. Exactly those had failed in the window.
+- **On its logs.** Given the log of the group run, the tool found 815 tests and the 12 that failed, printed each one's branch
+  and reason, and stopped, because nobody had predicted them. It read the 118 MB of a whole run in about a second and named
+  the 2 tests that had failed in it.
+
+**Affects:** the new `tools/unreal_window.py` and `tools/tests/test_unreal_window.py`; `tools/unreal_build.py`
+(`keep_the_break_log`) and `tools/tests/test_a_cpp_guard_proof_keeps_the_log_of_its_broken_half.py`.
+
+---
+
+## 2026-12-21 — A run of the Python checks that is started by hand makes the balance sweep only when it is told to
+
+**SAID FIRST.** Nobody has started the sweep on GitHub in the new way yet.
+
+**WHY.** Every start of `ci.yml` by hand also started the job "Full balance sweep". Sessions that wanted only the tests of
+their branch cancelled that job, so their runs ended as "cancelled" and never as "success", and nobody could read from a run
+that a branch had passed.
+
+**WHAT WAS DECIDED.** By the coordinating session: the workflow has an input `balance_sweep`, which is off when nothing is
+said, and the job runs only when it is on: `gh workflow run ci.yml --ref <branch> -f balance_sweep=true`. A run for a pull
+request or for `main` has never made the sweep, and does not now.
+
+**EVIDENCE.** `tools/tests/test_run_test_suite.py` checks that the input is a yes or no, that it is no by default, and that
+the job asks for it. The pull request of this change quotes its own run.
+
+**Affects:** `.github/workflows/ci.yml` and `tools/tests/test_run_test_suite.py`.
+
+---
+
 ## 2026-12-21 — The code for the Void Staff and Warhammer skills: pulls to a landing point, a pull as a delay begins, blows that drag the neighbours of what they strike, a strike that lands twice, and ground that draws enemies in
 
 **SAID FIRST.**
