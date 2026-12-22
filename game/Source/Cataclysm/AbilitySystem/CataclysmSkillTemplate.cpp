@@ -3700,6 +3700,7 @@ float UCataclysmSkillTemplate::UnitsFromOneSource(const FString& Source, int32 C
 	}
 
 	// One of the sources nothing counts here -- Kill, Bounce, Pierced, Pinned --
+	// (a flying shot counts Bounce and, since 2026-12-21, Pierced for itself)
 	// or Burning, Kill, Pinned and a buff's own Second, which
 	// `UCataclysmSelfBuffSkill::Units` counts for itself. Scaling by nothing is
 	// the safe answer: a skill naming one deals its plain damage rather than a
@@ -5196,6 +5197,13 @@ bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* T
 	const bool bPinned = LayTheLandedBlowsHolds(Firer, Target, Dealt, bCritical);
 	ApplyNamedEffectsTo(Target, /*DurationScale=*/1.0f, TOptional<bool>(bCritical));
 
+	// AND ITS NEIGHBOURS ARE DRAWN TO IT, when the row says so: the Void Spear's Anchor (2026-12-21), "every other enemy
+	// within 4 meters of that enemy is dragged to it". Once it is held, so they come to where it stays.
+	if (Params.PullsNeighboursWithinCm > 0.0f && Target)
+	{
+		DrawTheNeighboursTo(Firer, Target, Target->GetActorLocation());
+	}
+
 	// AND A NAIL, WHEN THE ROW DRIVES ONE. Issue #2885, the Death Crossbow draft's C1, slice DS5: the Crossbow's Coffin
 	// Nail, "the nail stays in: for every nail an enemy carries, your critical strike chance against it is 5% higher, up
 	// to 4 nails, and they stay until 4 seconds pass without a new one". Last, after the blow it rode in on: the shot
@@ -5207,6 +5215,26 @@ bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* T
 										 Params.EffectDuration);
 	}
 	return bPinned;
+}
+
+int32 UCataclysmSkillTemplate::DrawTheNeighboursTo(AActor* Puller, const AActor* Struck, const FVector& Where) const
+{
+	if (!Puller || Params.PullsNeighboursWithinCm <= 0.0f)
+	{
+		return 0;
+	}
+
+	int32 Pulled = 0;
+	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(
+			 Puller->GetWorld(), Puller, Where, Params.PullsNeighboursWithinCm * AreaOfEffectMultiplier()))
+	{
+		if (Near != Struck
+			&& UCataclysmSkillEffects::ApplyPullFrom(Puller, Near, Where, Params.ForcedMovementDistanceCm))
+		{
+			++Pulled;
+		}
+	}
+	return Pulled;
 }
 
 float UCataclysmSkillTemplate::PayHitFervourFor(AActor* Firer, float& StatedPaidThisUse) const
@@ -5788,15 +5816,33 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 	// 2026-12-14): see `bLeavesItsPullOut`.
 	// AND NOT ON AN ENEMY A ROW HAS ALREADY PUT WHERE THE USE MEANS IT TO BE (Soul Herd's skill enchantment,
 	// DTH-WHP-M-1, 2026-12-14): see `StaysWhereARowPutIt`.
+	// AND NOT THE ENEMY ITS NEIGHBOURS ARE DRAWN TO, for a row stating `PullsNeighboursWithin`: its Pull is theirs.
 	if (!bDisplacementsReplaced && !bLeavesItsPullOut && !StaysWhereARowPutIt(Target)
-		&& (Names(TEXT("Pull")) || Names(TEXT("Drag"))))
+		&& Params.PullsNeighboursWithinCm <= 0.0f && (Names(TEXT("Pull")) || Names(TEXT("Drag"))))
 	{
+		// TO THE POINT THIS USE NAMED, before every other (`PullsThisUseToward`: the Void Spear's Vanishing Point,
+		// 2026-12-21). THE ENEMY PASSES THE USER'S OWN BODY on the way: it stands between when the enemy is on its far side.
+		if (PullsThisUseToward.IsSet())
+		{
+			UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Target->GetRootComponent());
+			const bool bIgnoredAlready = Body && Body->GetMoveIgnoreActors().Contains(Self);
+			if (Body)
+			{
+				Body->IgnoreActorWhenMoving(Self, true);
+			}
+			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullsThisUseToward.GetValue(),
+												  Params.ForcedMovementDistanceCm);
+			if (Body && !bIgnoredAlready)
+			{
+				Body->IgnoreActorWhenMoving(Self, false);
+			}
+		}
 		// TOWARD THE POINT IT LANDED AT, for a row stating `PullsToLandingPoint=1` (the Void Staff's No Way Out and the
 		// Void Warhammer's Fallen Moon, 2026-12-21). ASKED FIRST, so a gadget's copy of such a skill heaps its catch where
 		// the copy lands and not at the gadget.
 		//
 		// OTHERWISE TOWARD WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy hauls its catch to the gadget.
-		if (Params.bPullsToLandingPoint)
+		else if (Params.bPullsToLandingPoint)
 		{
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(),
 												  Params.ForcedMovementDistanceCm);

@@ -380,7 +380,8 @@ public:
 	 * The more damage, in percent, each contact of this projectile deals for every enemy it has already landed on, or
 	 * nought for none, which is what every projectile holds but those of a skill whose rows give it
 	 * `projectile_more_damage_per_enemy_pierced`. Skewer's skill enchantment, DEM-SPR-S-1, ruled by the coordinating
-	 * session 2026-12-14: "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through".
+	 * session 2026-12-14: "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through". And
+	 * those of a skill whose own row states `MoreDamagePer` with `ScalingSource=Pierced`: Lance of Nothing, 2026-12-21.
 	 * Set by `UCataclysmProjectileSkill` just after `Fire`. A contact multiplies its figure by one plus this times the
 	 * enemies landed on before it, counted to `MostEnemiesPiercedCounted` at most.
 	 */

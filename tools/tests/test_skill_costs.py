@@ -26,6 +26,9 @@ CSV = REPO_ROOT / "game" / "Data" / "WeaponSkills.csv"
 KEPT_COOLDOWNS = {"Cold Blood": 10.0, "Grave Muster": 10.0, "Hemlock": 10.0, "Death Grip": 10.0,
                   "Carrion Crows": 10.0}
 KEPT_BEFORE_HEAVY = {**KEPT_COOLDOWNS, "Mercy Stroke": 4.0}
+#: The skill whose mana and cooldown the owner's accepted list states above the method's figures (2026-12-21): the method
+#: does not count the health Rip Away gives back. Its mana and its seconds.
+STATED_ABOVE_THE_METHOD = {"Rip Away": (15.0, 1.5)}
 #: Each weapon type's base attacks per second, which turn a Heavy's Use Time into seconds.
 RATES = skill_costs.weapon_attacks_per_second()
 
@@ -50,7 +53,7 @@ def method_price(row: dict[str, str]) -> skill_costs.Price:
 
 def test_every_named_skill_outside_the_aura_slot_states_its_own_cost_and_cooldown():
     rows = named_rows()
-    assert len(rows) == 200, "the ruling's 190 and the Void's ten; a new skill must state its own figures too"
+    assert len(rows) == 210, "the ruling's 190 and the Void's twenty; a new skill must state its own figures too"
     unstated = [row["SkillName"] for row in rows if float(row["ManaCost"]) < 0.0 or float(row["Cooldown"]) < 0.0]
     assert unstated == [], "these still take their slot's figure, which the ruling of 2026-12-03 ended"
 
@@ -71,18 +74,18 @@ def test_every_heavy_and_only_a_heavy_has_no_cooldown():
     none = {row["SkillName"] for row in named_rows() if float(row["Cooldown"]) == 0.0}
     heavies = {row["SkillName"] for row in named_rows() if row["Slot"] == "Heavy"}
     assert none == heavies
-    assert len(heavies) == 40
+    assert len(heavies) == 42
     assert {"Gut Wire", "Impaler"} <= heavies
 
 
-def test_every_figure_is_the_methods_but_the_five_ruled_cooldowns():
+def test_every_figure_is_the_methods_but_the_five_ruled_cooldowns_and_the_one_accepted_above_it():
     wrong = []
     for row in named_rows():
         price = method_price(row)
         name = row["SkillName"]
-        cooldown = KEPT_COOLDOWNS.get(name, price.cooldown)
-        if float(row["ManaCost"]) != price.mana or float(row["Cooldown"]) != cooldown:
-            wrong.append((name, row["ManaCost"], row["Cooldown"], price.mana, cooldown))
+        mana, cooldown = STATED_ABOVE_THE_METHOD.get(name, (price.mana, KEPT_COOLDOWNS.get(name, price.cooldown)))
+        if float(row["ManaCost"]) != mana or float(row["Cooldown"]) != cooldown:
+            wrong.append((name, row["ManaCost"], row["Cooldown"], mana, cooldown))
     assert wrong == [], "the CSV and the method disagree; rerun tools/reapply_skill_costs_workbook.py"
 
 
@@ -92,6 +95,15 @@ def test_the_five_ruled_cooldowns_are_kept_and_differ_from_the_method():
             if row["SkillName"] in KEPT_COOLDOWNS}
     assert {name: cooldown for name, (cooldown, _) in held.items()} == KEPT_COOLDOWNS
     assert all(cooldown != method for cooldown, method in held.values())
+
+
+def test_the_skill_accepted_above_the_method_is_above_it_in_both_figures():
+    # THE CONTROL of the exception: were the method to reach its figures, the exception would prove nothing.
+    above = {row["SkillName"]: method_price(row) for row in named_rows() if row["SkillName"] in STATED_ABOVE_THE_METHOD}
+    assert above.keys() == STATED_ABOVE_THE_METHOD.keys()
+    for name, price in above.items():
+        mana, cooldown = STATED_ABOVE_THE_METHOD[name]
+        assert price.mana < mana and price.cooldown < cooldown, name
 
 
 @pytest.mark.parametrize(("name", "rule", "mana", "cooldown"), [
@@ -189,7 +201,8 @@ def test_the_committed_workbook_holds_the_edit(workbook_script, tmp_path):
 
     writes, kept = workbook_script.plan(openpyxl.load_workbook(workbook(tmp_path)))
     assert writes == []
-    assert {(item.name, item.value) for item in kept} == set(KEPT_BEFORE_HEAVY.items())
+    above = {(name, figure) for name, figures in STATED_ABOVE_THE_METHOD.items() for figure in figures}
+    assert {(item.name, item.value) for item in kept} == set(KEPT_BEFORE_HEAVY.items()) | above
 
 
 def test_the_script_fills_an_empty_cell_keeps_a_stated_one_and_refuses_text(workbook_script, tmp_path):

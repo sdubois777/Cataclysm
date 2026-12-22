@@ -150,6 +150,88 @@ stands out farthest:
 
 ---
 
+## 2026-12-21 — The ten Void skills of the Fist and the Spear: a blow that gives health back, a shot that drags the neighbours of the enemy it holds, a blink that drags what it strikes to where it began, a line that hits each enemy harder than the last, and a buff whose hits kill the weakest
+
+**SAID FIRST.**
+- **Not run in Unreal when this entry was written**, and the editor step that rebuilds `DT_WeaponSkills` from the table had not
+  run either. Until it has, the game does not hold these skills.
+- **Nobody has played it.** Every number is a first guess.
+- **Rip Away costs more than the price method answers**, 15 mana and 1.5 seconds where it answers 8 and 0.8. The list the owner
+  accepted states the higher figures, because the method does not count the health the blow gives back.
+- **The list the owner read did not state how long one use of the two Heavy skills takes.** Those two figures are judgement 1.
+
+**THE OWNER'S WORDS, 2026-12-21**, on the lists of the last twenty-five Void skills: "The rest seems good", after naming two
+Ultimates of the Dagger and the Whip, which are not in this entry. So these ten are written as listed.
+
+**WHAT.** `tools/reapply_void_last_skills_workbook.py` fills ten rows of the Weapon Skills sheet, which until now named only a
+weapon, the damage type and a slot.
+
+| Skill | Slot | What it does | Damage | Cooldown | Mana |
+|---|---|---|---|---|---|
+| Appetite | Fist, Support | For 8 seconds an enemy that the player's hit leaves below 10% of its health dies. A boss does not; the player's hits deal 10% more damage to a boss instead | none | 8 s | 24 |
+| Beckon | Fist, Heavy | Strikes one enemy up to 5 meters away, drags it 3 meters closer, and it loses 1% of its current health a second for 4 seconds | 268% | none | 10 |
+| Swallow | Fist, Ultimate | One blow on one enemy. Left below 25% of its health it dies, a boss excepted. If it dies, the cooldown is over at once | 400% | 12 s | 75 |
+| Pounce | Fist, Movement | A leap of up to 8 meters. Every enemy within 2.5 meters of the landing is struck and held in place for 2 seconds | 100% | 3.6 s | 17 |
+| Rip Away | Fist, Special | One blow on one enemy. 20% of the damage it takes comes back as health over 3 seconds | 150% | 1.5 s | 15 |
+| Long Dark | Spear, Support | For 8 seconds enemies more than 5 meters away take 25% more damage from the player's hits, and the player takes 25% less from them | none | 8 s | 24 |
+| Lance of Nothing | Spear, Heavy | A line through every enemy up to 14 meters ahead. Each takes 20% more for every enemy struck before it, up to 100% more | 137% to 274% | none | 11 |
+| Axis | Spear, Ultimate | Strikes every enemy within 8 meters of a point up to 12 meters away. For 6 seconds the ground there draws them to that point at a steady 3 meters a second, hurts them and makes them 40% slower | 300%, then 50% a second | 28.1 s | 211 |
+| Vanishing Point | Spear, Movement | A blink of up to 10 meters. Every enemy within 5 meters of either end is struck and dragged to the place the player left | 100% | 4 s | 21 |
+| Anchor | Spear, Special | Strikes the first enemy within 14 meters and holds it for 2 seconds. Every other enemy within 4 meters of it is dragged to it | 150% | 0.9 s | 9 |
+
+An Ultimate also costs 50 Fervour, the slot's figure. Swallow gives its cooldown back and neither its mana nor its Fervour.
+
+**THE CODE.** Five of the ten needed some. Two parameters of a row are new, and three work on another kind of skill than before.
+The generator and the game refuse each where it could do nothing.
+
+| Parameter | What is new | For |
+|---|---|---|
+| `LifeLeech=<percent>` | New, on a Strike: that percent of what its blow took comes back as life leech | Rip Away |
+| `PullsToStart=1` | New, on a blink that pulls: it drags to the point the blink began at | Vanishing Point |
+| `PullsNeighboursWithin=<metres>` | Also on a shot that flies: the enemy it lands on is where the others are dragged to | Anchor |
+| `ScalingSource=Pierced` with `MoreDamagePer` | Was accepted, and nothing in the game counted it | Lance of Nothing |
+| `KillsBelowPercent=<percent>` | Also on a self buff that works on every hit. The game already did it; the generator refused it | Appetite |
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **One use of Beckon takes 1.4 times a basic attack, and one of Lance of Nothing 1.5 times.** The first is Septic Hook's, the
+   Death Fist's Heavy, the second Impale's, the Demonic Spear's. The accepted mana and damage follow from them.
+2. **Rip Away's 20% is added to the character's own life leech**, and what raises, lowers or removes that leech does the same to
+   it. It is paid over 3 seconds from the hit and counts only the damage the enemy took, as all leech does.
+3. **Rip Away is not a healing skill.** It carries no tag under `Stat.Recovery`, because the owner's healing skills are Living
+   Pyre and Blood Pyre alone (2026-10-09).
+4. **Anchor's drag is not a hit.** The enemies dragged take no damage from it. The one enemy it lands on is not dragged. If the
+   shot kills that enemy, the others are dragged to where it fell, as Weight does.
+5. **Vanishing Point drags all the way**, up to 15 meters, and the rule that a second pull inside 5 seconds goes half as far
+   applies to it. Its cooldown is 4 seconds, so a second blink at once drags the same enemies half the way. An enemy passes
+   the player's own body on the way, which can stand between it and that place, and the enemy nearest the place goes first.
+6. **Lance of Nothing counts five enemies at most.** That is what "up to 100% more" is at 20% each, and the same limit that a
+   skill enchantment of the Demonic Spear's Skewer already has. With that enchantment on another skill the two do not meet.
+7. **Appetite works on hits.** Damage over time that leaves an enemy below 10% does not kill it, and neither does a minion's
+   blow. The next hit does.
+8. **Long Dark measures from the middle of the player to the middle of the enemy, at the moment of the hit.** A hit that a
+   gadget repeats is measured from the gadget, as for every row that asks a distance.
+9. **Bosses:** Beckon, Vanishing Point, Anchor and Axis drag them, Pounce and Anchor hold them, and Appetite and Swallow do not
+   kill them. These are the rules already written for a pull, for a hold and for a kill.
+10. **The two values the Heavy skills are priced by stay where they were**, judgement 7 of the entry on the Staff's and the
+    Warhammer's skills.
+
+**THE MAW.** Its own planned rule eats an enemy below 15% of its health, and Appetite's 10% is added to it: 25%. The design
+document says so where it describes the class. Nothing of it is built, because the class has no tree.
+
+**No genre research for this entry.** It adds no formula: the leech, the kill below a share of health, the pulls and the hold
+are rules this game already has, and every figure is a row's.
+
+**CORRECTED ON THE WAY.** A comment in `CataclysmSkillShape.h` listed `Pierced` among the things a row may count and nothing
+reads.
+
+**Tests.** `tools/tests/test_void_skill_keys.py` holds each parameter accepted and refused, the simulation's copy, the game's
+parser and the five cells that needed code. `tools/tests/test_reapply_void_last_skills_workbook.py` holds that the workbook holds
+every cell the script writes and that the script refuses a cell somebody else changed. **In Unreal**, the twelve tests of
+`Cataclysm.VoidFistAndSpear.` (`CataclysmVoidLastSkillsTests.cpp`) read the ten rows from the game's own table: what a Void Fist and
+a Void Spear give, what the two new parameters refuse, and what each of the ten skills does.
+
+---
+
 ## 2026-12-21 — The more time is left on a Timed dungeon's clock, the more items its last boss is sure to drop: half as many again from 25%, twice as many from 50%
 
 **SAID FIRST.**

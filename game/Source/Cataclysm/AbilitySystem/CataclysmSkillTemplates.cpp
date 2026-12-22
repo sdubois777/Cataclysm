@@ -2490,8 +2490,8 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 
 	// AND THE COOLDOWN COMES BACK IF THE SWING KILLED WHAT IT STRUCK, WHEN THE ROW SAYS SO. Issue #2885, the Death
 	// draft's N9, slice DS4, built for the Sword's Mercy Stroke, "if the stroke kills, the sword is ready to strike again
-	// at once". Mercy Stroke refunds its mana instead since 2026-12-16 (below), and no strike row states
-	// `RefundsCooldown` since then.
+	// at once". Mercy Stroke refunds its mana instead since 2026-12-16 (below); the Void Fist's Swallow states
+	// `RefundsCooldown=Self` since 2026-12-21, whose `KillsBelowPercent` kills before this is asked.
 	// Emberhaul's test at its arrival (`UCataclysmMovementSkill`), asked of the targets this swing struck and not of a
 	// death anywhere: dead, or at no health, whichever of the two its death path reached first. LAST, after everything
 	// the swing does, so a kill by its curse or its cash-in in the same instant counts as the stroke's. Nothing for a
@@ -4019,8 +4019,13 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// that returns.
 	Shot->ReturnDamagePercent = ReturnDamagePercentWithRows();
 
-	// AND THE MORE IT DEALS FOR EACH ENEMY IT HAS RUN THROUGH, when a row gives it (DEM-SPR-S-1, 2026-12-14).
-	Shot->MoreDamagePerEnemyPiercedPercent = MoreDamagePerEnemyPiercedWithRows();
+	// AND THE MORE IT DEALS FOR EACH ENEMY IT HAS RUN THROUGH, when a row gives it (DEM-SPR-S-1, 2026-12-14), and what the
+	// skill's own row states, `MoreDamagePer` beside `ScalingSource=Pierced` (the Void Spear's Lance of Nothing,
+	// 2026-12-21), the two added.
+	Shot->MoreDamagePerEnemyPiercedPercent = MoreDamagePerEnemyPiercedWithRows()
+		+ (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Pierced"))
+			   ? FMath::Max(0.0f, Params.MoreDamagePer)
+			   : 0.0f);
 
 	// AND THE ONE ENEMY IT HOOKS, when a row makes it hook the farthest (DTH-WHP-S-7, 2026-12-12). None in the cone
 	// leaves the shot as it was.
@@ -8334,22 +8339,7 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 
 int32 UCataclysmSelfBuffSkill::PullTheNeighboursOf(const AActor* Struck, const FVector& Where)
 {
-	AActor* Holder = Avatar();
-	if (!Holder || Params.PullsNeighboursWithinCm <= 0.0f)
-	{
-		return 0;
-	}
-
-	int32 Pulled = 0;
-	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(
-			 GetWorld(), Holder, Where, Params.PullsNeighboursWithinCm * AreaOfEffectMultiplier()))
-	{
-		if (Near != Struck
-			&& UCataclysmSkillEffects::ApplyPullFrom(Holder, Near, Where, Params.ForcedMovementDistanceCm))
-		{
-			++Pulled;
-		}
-	}
+	const int32 Pulled = DrawTheNeighboursTo(Avatar(), Struck, Where);
 	NeighboursPulled += Pulled;
 	return Pulled;
 }
@@ -11713,6 +11703,19 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 	else
 	{
+		// TO THE POINT IT LEFT, for a blink stating `PullsToStart=1` (the Void Spear's Vanishing Point, 2026-12-21): the
+		// blow's own Pull, aimed there for as long as the blow lands. THE ENEMY NEAREST THAT POINT FIRST, so none is stopped
+		// by the body of one that has yet to go the same way.
+		TGuardValue<TOptional<FVector>> Toward(PullsThisUseToward,
+											   Params.bPullsToStart ? TOptional<FVector>(Start) : TOptional<FVector>());
+		if (Params.bPullsToStart)
+		{
+			Targets.Sort([&Start](const AActor& A, const AActor& B)
+			{
+				return FVector::DistSquared2D(A.GetActorLocation(), Start)
+					< FVector::DistSquared2D(B.GetActorLocation(), Start);
+			});
+		}
 		HitScaledSharingWithAllies(Targets, Consumed, Allies);
 	}
 	IgniteAroundConsumed(Consumed);

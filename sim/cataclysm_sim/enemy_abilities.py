@@ -114,7 +114,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                "OnDeathAilment", "OnDeathAilmentMagnitude",
                # The Void Warhammer's Fault, whose blow lands again later,
                # joined on 2026-12-21. No enemy ability uses it.
-               "StrikesAgainAfter"),
+               "StrikesAgainAfter",
+               # The Void Fist's Rip Away, whose blow gives a share of its
+               # damage back as health, joined the same day. No enemy ability
+               # uses it.
+               "LifeLeech"),
     # A PROJECTILE MAY REPEAT since 2026-09-01. Butcher's Bill throws thirty
     # axes over ten seconds, which needs the Count, Duration and Interval a
     # Summon has always had. No enemy ability uses them on a projectile yet.
@@ -159,7 +163,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                    # delay begins, joined on 2026-12-21 with the first Void
                    # weapon skills (No Way Out, Fallen Moon). No enemy ability
                    # uses either.
-                   "PullsToLandingPoint", "PullsAtDelayStart"),
+                   "PullsToLandingPoint", "PullsAtDelayStart",
+                   # The Void Spear's Anchor, whose shot draws the enemies near
+                   # the one it strikes, joined the same day. No enemy ability
+                   # uses it.
+                   "PullsNeighboursWithin"),
     # `Interval` joined on 2026-09-02 with the Spear's Held Fast, which is
     # the first self buff that repeats. No enemy ability states it yet.
     # `HoldsFervour` joined on 2026-11-24 with slice DS3 (the Death draft's N8,
@@ -205,7 +213,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  # The Void Warhammer's Weight, whose every blow draws the
                  # enemies near the one struck, joined on 2026-12-21. No enemy
                  # ability uses it.
-                 "PullsNeighboursWithin"),
+                 "PullsNeighboursWithin",
+                 # The Void Fist's Appetite, whose holder's blows kill what they
+                 # leave below a share of its health, joined the same day. No
+                 # enemy ability uses it.
+                 "KillsBelowPercent"),
     # `MaxTargets` JOINED ON 2026-09-01, and the engine had always read it: all
     # three movement modes that hit anything hand it straight to the targeting
     # search. The Spear's Nail Down impales "the first enemy you reach" where the
@@ -233,7 +245,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  # a trap.
                  "TriggerRadius", "ArmingSeconds", "DepartureTrapNeedsEnemyWithin",
                  "TrapLifeSeconds", "TrapStrikesEach", "TrapAilment",
-                 "TrapAilmentMagnitude"),
+                 "TrapAilmentMagnitude",
+                 # The Void Spear's Vanishing Point, a blink that draws what it
+                 # struck to the place it left, joined on 2026-12-21. No enemy
+                 # ability uses it.
+                 "PullsToStart"),
     # `Taunts` joined on 2026-11-24 with the Death skills (issue #2885, the
     # Crossbow draft's C3) on Summon and Deployable: what a row raises or places
     # taunts the enemies within the row's Radius of it. No enemy ability uses it.
