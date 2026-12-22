@@ -951,7 +951,11 @@ SHAPE_PARAMS = {
                # THE VOID WARHAMMER'S FAULT, 2026-12-21: the same blow lands
                # again this many seconds later, where the first one was struck
                # (`check_void_skill_keys`).
-               "StrikesAgainAfter"},
+               "StrikesAgainAfter",
+               # THE VOID FIST'S RIP AWAY, 2026-12-21: this percent of what the
+               # row's own blows deal comes back to their striker as health, as
+               # life leech does (`check_void_skill_keys`).
+               "LifeLeech"},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -1007,7 +1011,13 @@ SHAPE_PARAMS = {
                    # draws toward where the area lands and not toward the
                    # caster (No Way Out), and one made as the `CastDelay`
                    # begins (Fallen Moon) (`check_void_skill_keys`).
-                   "PullsToLandingPoint", "PullsAtDelayStart"},
+                   "PullsToLandingPoint", "PullsAtDelayStart",
+                   # THE VOID SPEAR'S ANCHOR, 2026-12-21: a flown shot whose
+                   # Pull draws the enemies within this many metres of the one
+                   # it strikes toward that one, and leaves the one struck
+                   # where it is, as a self buff's blows do
+                   # (`check_void_skill_keys`).
+                   "PullsNeighboursWithin"},
     # `Interval` JOINED ON 2026-09-02 WITH THE SPEAR'S HELD FAST, whose
     # sentence has a per-second half: "any pinned enemy within 12 meters is
     # set alight again each second it is held". Until then a self buff was
@@ -1085,7 +1095,12 @@ SHAPE_PARAMS = {
                  # enemies within this many metres of the one struck toward it,
                  # in place of moving the one struck
                  # (`check_void_skill_keys`).
-                 "PullsNeighboursWithin"},
+                 "PullsNeighboursWithin",
+                 # THE VOID FIST'S APPETITE, 2026-12-21: while the buff runs,
+                 # each blow its holder lands kills an enemy it leaves below
+                 # this percent of its health, never a boss, as a Strike's own
+                 # blows do (`check_void_skill_keys`).
+                 "KillsBelowPercent"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -1132,7 +1147,11 @@ SHAPE_PARAMS = {
                  # now states (`check_war_skill_keys_ws4c`).
                  "TriggerRadius", "ArmingSeconds", "DepartureTrapNeedsEnemyWithin",
                  "TrapLifeSeconds", "TrapStrikesEach", "TrapAilment",
-                 "TrapAilmentMagnitude"},
+                 "TrapAilmentMagnitude",
+                 # THE VOID SPEAR'S VANISHING POINT, 2026-12-21: a blink whose
+                 # Pull draws what it struck to the place it LEFT, and not to
+                 # where its user now stands (`check_void_skill_keys`).
+                 "PullsToStart"},
     # Subjugate takes ONE enemy, which is what MaxTargets says everywhere else.
     #
     # `Taunts` JOINED ON 2026-11-24 WITH THE DEATH SKILLS, issue #2885: the
@@ -1191,7 +1210,10 @@ SHAPE_PARAMS = {
     "Deployable": {"Range", "Radius", "Count", "MaxActive", "Duration",
                    "Interval", "Minions", "HealthPercent", "FervourReserve",
                    "TrapFervourReserve", "Taunts", "SiphonsAround"},
-    "Aura": {"Radius", "Duration", "Interval"},
+    # `RearHitsSeconds` JOINED ON 2026-12-21 (issue #2885): for that many seconds
+    # from its start, every hit the caster lands counts as from behind. Grave
+    # Shroud. A movement's `RearHits` is about that skill's own blows.
+    "Aura": {"Radius", "Duration", "Interval", "RearHitsSeconds"},
     # `KillFervour` JOINED ON 2026-11-24, slice DS3, N6: the Sword's Death
     # Warrant, "if it dies while the warrant holds, you gain 10 Fervour". A
     # curse pays for a death it marks, so `check_death_skill_keys` asks for
@@ -1298,7 +1320,7 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_war_skill_keys_ws4b(params, shape, where)
     check_war_skill_keys_ws4c(params, where)
     check_war_skill_keys_ws4d(params, where)
-    check_void_skill_keys(params, where)
+    check_void_skill_keys(params, shape, where)
     # LAST, so a key's own check names its own partner first: Shield Wall's `WallSheltersPercent` asks for a
     # `TerrainSize` and a `TerrainDuration` in its own words (`check_war_skill_keys_ws4d`).
     check_a_reach_at_death_and_a_terrains_size(params, where)
@@ -1482,26 +1504,39 @@ def check_war_skill_keys_ws4d(params: dict[str, str], where: str) -> None:
                             f"buff's cast")
 
 
-def check_void_skill_keys(params: dict[str, str], where: str) -> None:
-    """Refuse the first Void weapon skills' keys where they could not do what they say. 2026-12-21.
+def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> None:
+    """Refuse the Void weapon skills' keys where they could not do what they say. 2026-12-21.
 
     `PullsToLandingPoint` (No Way Out, Fallen Moon) is a switch written 1
     beside a `ForcedMovement` naming Pull, on an area placed at the aim: a
     `Speed` or a `Pierce` strikes along a line. `PullsAtDelayStart` (Fallen
     Moon) is a switch written 1 beside it and a `CastDelay` above nought.
-    `PullsNeighboursWithin` (Weight) is above nought, beside `EveryBlow=1` and a
-    `ForcedMovement` naming Pull. `StrikesAgainAfter` (Fault) is above nought,
-    on a strike that lands one blow. `GroundPullSpeed` (Gravity Well) is above
-    nought, beside the three Ground keys above nought. The engine's
-    `UCataclysmSkillShapes::ParseParams` refuses the same rows; which shapes may
-    state each key is `SHAPE_PARAMS` and `SHAPE_RIDERS`.
+    `PullsNeighboursWithin` (Weight, Anchor) is above nought, beside a
+    `ForcedMovement` naming Pull and either `EveryBlow=1` (a buff's blows) or a
+    `Speed` above nought (a shot that flies). `StrikesAgainAfter` (Fault) is
+    above nought, on a strike that lands one blow. `GroundPullSpeed` (Gravity
+    Well) is above nought, beside the three Ground keys above nought.
+
+    FOUR MORE WITH THE FIST AND THE SPEAR, the same day. `PullsToStart`
+    (Vanishing Point) is a switch written 1 on a blink whose `ForcedMovement`
+    names Pull. `LifeLeech` (Rip Away) is above nought and at most 100.
+    `KillsBelowPercent` on a SelfBuff (Appetite) needs `EveryBlow=1`, because
+    it is the holder's blows that kill. And `ScalingSource=Pierced` (Lance of
+    Nothing) needs a `MoreDamagePer` above nought on a shot that flies through
+    enemies, a `Speed` and a `Pierce` above nought: nothing else counts what it
+    has passed.
+
+    The engine's `UCataclysmSkillShapes::ParseParams` refuses the same rows, a
+    self buff's `KillsBelowPercent` excepted, which it cannot tell from a
+    strike's; which shapes may state each key is `SHAPE_PARAMS` and
+    `SHAPE_RIDERS`.
     """
     def number(key: str) -> float:
         return float(params.get(key, "0"))
 
     pulls = "Pull" in [each.strip() for each in params.get("ForcedMovement", "").split(",")]
 
-    for key in ("PullsToLandingPoint", "PullsAtDelayStart"):
+    for key in ("PullsToLandingPoint", "PullsAtDelayStart", "PullsToStart"):
         if key in params and number(key) != 1.0:
             raise DataError(f"{where}: {key}={params[key]} must be 1")
     for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed"):
@@ -1518,9 +1553,9 @@ def check_void_skill_keys(params: dict[str, str], where: str) -> None:
     if "PullsAtDelayStart" in params and ("PullsToLandingPoint" not in params or number("CastDelay") <= 0.0):
         raise DataError(f"{where}: PullsAtDelayStart needs PullsToLandingPoint=1 and a CastDelay above nought, or there "
                         f"is no delay whose start could pull")
-    if "PullsNeighboursWithin" in params and not (is_on(params, "EveryBlow") and pulls):
-        raise DataError(f"{where}: PullsNeighboursWithin needs EveryBlow=1 and a ForcedMovement naming Pull, or no blow "
-                        f"pulls anything")
+    if "PullsNeighboursWithin" in params and not (pulls and (is_on(params, "EveryBlow") or number("Speed") > 0.0)):
+        raise DataError(f"{where}: PullsNeighboursWithin needs a ForcedMovement naming Pull, and EveryBlow=1 or a Speed "
+                        f"above nought, or no blow pulls anything")
     if "StrikesAgainAfter" in params and any(
             number(key) > 0.0 for key in ("Duration", "Interval", "ChargeTime", "PlacesTrap", "DisarmsUntilRecalled")):
         raise DataError(f"{where}: StrikesAgainAfter repeats one blow: a spin, a held swing, a placed trap and a planted "
@@ -1529,6 +1564,18 @@ def check_void_skill_keys(params: dict[str, str], where: str) -> None:
             number(key) <= 0.0 for key in ("GroundRadius", "GroundDuration", "GroundPercent")):
         raise DataError(f"{where}: GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above "
                         f"nought, or no ground is left to pull")
+    if "PullsToStart" in params and not (params.get("Mode") == "Blink" and pulls):
+        raise DataError(f"{where}: PullsToStart needs Mode=Blink and a ForcedMovement naming Pull, or nothing is pulled "
+                        f"to where the move began")
+    if "LifeLeech" in params and not 0.0 < number("LifeLeech") <= 100.0:
+        raise DataError(f"{where}: LifeLeech={params['LifeLeech']} must be above nought and at most 100")
+    if shape == "SelfBuff" and "KillsBelowPercent" in params and not is_on(params, "EveryBlow"):
+        raise DataError(f"{where}: a SelfBuff's KillsBelowPercent needs EveryBlow=1, or none of its holder's blows kills "
+                        f"by it")
+    if params.get("ScalingSource") == "Pierced" and not (
+            number("MoreDamagePer") > 0.0 and number("Speed") > 0.0 and number("Pierce") > 0.0):
+        raise DataError(f"{where}: ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought, or no "
+                        f"shot flies through an enemy it could count")
 
 
 def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:
@@ -2054,7 +2101,8 @@ def check_a_bursting_rift_and_a_buff_on_every_blow(params: dict[str, str],
     other two to a SelfBuff. Only a rift closes -- a summon spawning one every
     `Interval` over its `Duration`, Open the Rift's pattern -- so a summon that
     is not one would never burst what it raised. A buff laying its riders with
-    every blow lays its `Ailment`, `Effect` and `ForcedMovement`, so one naming
+    every blow lays its `Ailment`, `Effect` and `ForcedMovement`, and kills by
+    its `KillsBelowPercent` (the Void Fist's Appetite, 2026-12-21), so one naming
     none of them lays nothing. And a buff adding nought or less to its holder's
     melee reach lengthens nothing, which no row means.
     """
@@ -2066,12 +2114,13 @@ def check_a_bursting_rift_and_a_buff_on_every_blow(params: dict[str, str],
                 f"and is not a rift (an Interval and a Duration above "
                 f"nought), so it never closes and nothing would burst")
     if is_on(params, "EveryBlow"):
-        lays = [key for key in ("Ailment", "Effect", "ForcedMovement") if (params.get(key) or "").strip()]
+        lays = [key for key in ("Ailment", "Effect", "ForcedMovement", "KillsBelowPercent")
+                if (params.get(key) or "").strip()]
         if not lays:
             raise DataError(
                 f"{where}: states EveryBlow={params['EveryBlow']} and no "
-                f"Ailment, Effect or ForcedMovement, so its holder's blows "
-                f"would lay nothing")
+                f"Ailment, Effect, ForcedMovement or KillsBelowPercent, so its "
+                f"holder's blows would lay nothing")
     if "MeleeReachMetres" in params and float(params["MeleeReachMetres"]) <= 0.0:
         raise DataError(
             f"{where}: states MeleeReachMetres={params['MeleeReachMetres']}, "
@@ -4698,18 +4747,24 @@ def skill_slots(book) -> list[dict]:
         if mana_reserved < 0:
             raise DataError(
                 f"Skill Slots row {index}: {slot} reserves {mana_reserved} "
-                "mana. A reservation below nothing would raise a character's "
-                "maximum mana for switching a skill on.")
+                "percent of maximum mana. A reservation below nothing would "
+                "raise a character's maximum mana for switching a skill on.")
+        if mana_reserved > 100:
+            raise DataError(
+                f"Skill Slots row {index}: {slot} reserves {mana_reserved} "
+                "percent of maximum mana. The figure is a percentage since "
+                "2026-12-21 (issue #3021), and above 100 the skill could never "
+                "be switched on.")
         if mana_reserved and slot not in SLOTS_THAT_RESERVE_MANA:
             raise DataError(
                 f"Skill Slots row {index}: {slot} reserves {mana_reserved} "
-                f"mana. Only {sorted(SLOTS_THAT_RESERVE_MANA)} may reserve "
+                f"percent of mana. Only {sorted(SLOTS_THAT_RESERVE_MANA)} may reserve "
                 "any: a reservation is held while a skill stays on, and only "
                 "the Aura is a toggle that stays on.")
         if mana_reserved and mana_cost:
             raise DataError(
                 f"Skill Slots row {index}: {slot} reserves {mana_reserved} "
-                f"mana and costs {mana_cost}. Since 2026-11-27 an aura "
+                f"percent of mana and costs {mana_cost}. Since 2026-11-27 an aura "
                 "reserves rather than pays, so switching it on is free; a "
                 "slot stating both would be charged twice.")
 
@@ -4739,9 +4794,10 @@ def skill_slots(book) -> list[dict]:
             "CooldownLowest": lowest,
             "CooldownHighest": highest,
             "ManaCost": mana_cost,
-            # MAXIMUM MANA HELD WHILE THE SKILL IS ON, at skill level 1. Ruled
-            # 2026-11-27 under the owner's choice "Reserve, don't drain": the
-            # Aura reserves 50 and costs nothing a second or to switch on.
+            # THE PERCENTAGE OF MAXIMUM MANA HELD WHILE THE SKILL IS ON, at
+            # skill level 1: 25 on the Aura, since 2026-12-21 (issue #3021), a
+            # flat 50 until then. Nothing a second or to switch on, ruled
+            # 2026-11-27 under the owner's choice "Reserve, don't drain".
             # Read into `FCataclysmSkillSlotRow::ManaReserved`.
             "ManaReserved": mana_reserved,
             "ManaOnHit": number(_cell(raw, headers, "Mana On Hit") or 0,
@@ -17777,6 +17833,15 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "buff_end_quick_short_grip_seconds": CodeBuiltStat(above=0.0),
     "debuff_burn_ticks_splash_percent": CodeBuiltStat(above=0.0),
     "summon_reserve_shared_with": CodeBuiltStat(above=0.0),
+    # The third batch, 2026-12-21: a second enchantment for skills that had one (DEM-WHP-H-5, DEM-SPR-H-4, DTH-FST-U-1,
+    # WAR-SPR-H-2, DEM-WHP-S-2, and Armor Piercing Bolt's WAR-XB-H-8). DEM-SW-M-1 reuses the two
+    # `movement_leap_chain_` stats listed above.
+    "strike_cracks_back_percent": CodeBuiltStat(above=0.0),
+    "strike_tears_out_of_pinned_percent": CodeBuiltStat(above=0.0),
+    "cash_in_dealt_to_struck_percent": CodeBuiltStat(above=0.0),
+    "trap_blast_grows_metres_per_second": CodeBuiltStat(above=0.0),
+    "projectile_fired_from_a_gadget": CodeBuiltStat(exactly=1.0),
+    "tether_most_enemies": CodeBuiltStat(above=0.0),
     # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
     "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
     "impact_erupts_again_percent": CodeBuiltStat(above=0.0),

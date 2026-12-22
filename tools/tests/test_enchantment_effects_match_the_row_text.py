@@ -402,7 +402,10 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               "strike_spin_left_where_cast", "burst_opens_the_wound",
               # Vesselstep's ground goes with the creature traded with (`tools/apply_code_built_rows_batch12_2026_12_21.py`).
               # The game reads it as above nought; the row states 1.
-              "swap_ground_follows_partner"}
+              "swap_ground_follows_partner",
+              # Armor Piercing Bolt leaves the player's gadget (`tools/apply_code_built_rows_batch13_2026_12_21.py`). The
+              # game reads it as above nought; the row states 1.
+              "projectile_fired_from_a_gadget"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -1228,8 +1231,8 @@ BASE_PLUS_SINGLE_VALUES = {
 #: ruled by the coordinating session under the owner's choice "Reserve, don't
 #: drain" (`tools/apply_aura_reservation_2026_11_27.py`): one row on each of three
 #: new enchantments -- "Your auras reserve 15%-30% reduced mana", "Each aura you
-#: hold reserves 5-15 less mana" and "Your gadgets reserve 15%-30% reduced
-#: Fervour". The two aura mana sentences it reworded keep one row each.
+#: hold reserves 5-15 less mana" ("2.5%-7.5% less of your maximum mana" since
+#: 2026-12-21) and "Your gadgets reserve 15%-30% reduced Fervour". The two aura mana sentences it reworded keep one row each.
 #: AND 717 OVER 580 SINCE THE FIRST FIVE SKILL-SPECIFIC ENCHANTMENTS OF
 #: 2026-12-04, issue #2882 (`tools/apply_skill_enchantments_2026_12_04.py`):
 #: one row on each of five new enchantments, for Skull Splitter, Flashpoint,
@@ -1401,8 +1404,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: enchantments that make a skill strike an area (issue #3265).
 #: AND 1020 OVER THE SAME 811 SINCE THE TWO FERVOUR DECAY ENCHANTMENTS REACH EVERY CLASS'S DECAY
 #: (`tools/apply_fervour_decay_rows_2026_12_21.py`, 2026-12-21): two more rows each.
-AUTHORED_ROWS = 1020
-AUTHORED_ENCHANTMENTS = 811
+#: AND 1028 OVER 818 SINCE A SECOND ENCHANTMENT FOR SEVEN SKILLS THAT HAD ONE
+#: (`tools/apply_code_built_rows_batch13_2026_12_21.py`, 2026-12-21): seven enchantments, one effect row each but
+#: Flashpoint's two.
+AUTHORED_ROWS = 1028
+AUTHORED_ENCHANTMENTS = 818
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1539,7 +1545,11 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: (`tools/apply_code_built_rows_batch10_2026_12_19.py`): Pall of Ending's
 #: "30%-50% wider" and Effigy's "40%-60% weapon damage"; the other 31 of the
 #: 33 state single figures or none.
-STATED_RANGES = 442
+#: 446 SINCE A SECOND ENCHANTMENT FOR SEVEN SKILLS THAT HAD ONE, 2026-12-21
+#: (`tools/apply_code_built_rows_batch13_2026_12_21.py`): Flashpoint's "2-3
+#: more times", Impale's "150%-250%", Tether's "3-4 enemies" and Quietus's
+#: "30%-50%"; the other three state single figures.
+STATED_RANGES = 446
 
 
 def read(path: pathlib.Path) -> list[dict]:

@@ -93,7 +93,8 @@ def test_every_mana_cost_matches(sheet, model):
 
 
 #: The column the Aura's reservation lives in, since the ruling of 2026-11-27
-#: under the owner's choice "Reserve, don't drain". 50 on the Aura, 0 elsewhere.
+#: under the owner's choice "Reserve, don't drain". A percentage of maximum mana
+#: since 2026-12-21 (issue #3021): 25 on the Aura, 0 elsewhere.
 MANA_RESERVED = "Mana Reserved"
 
 

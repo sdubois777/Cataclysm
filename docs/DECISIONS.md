@@ -2,6 +2,372 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — An aura reserves a percentage of maximum mana, 25% at skill level 1 and about 12.5% at 20, and no longer a flat 50 (#3021)
+
+**SAID FIRST.**
+- **Nobody has played it.** 25% is a first guess, as every number here is.
+- **More mana no longer makes an aura cheaper to hold.** With a flat 50, a level 100 Ritualist's pool had room for 21 auras; at
+  25% it has room for 3 at skill level 1 and 6 at 20. What makes auras easier with time is the aura's own skill level and the
+  stats that lower a reservation.
+- **WATER TO BLOOD: TWO AURAS AT SKILL LEVEL 1 KEEP EVERY "AT OR BELOW HALF HEALTH" EFFECT ON.** The auras then reserve health,
+  reserved health counts as missing (issue #1833), and two hold exactly half. The coordinating session let it stand: it is the
+  existing rule and it costs half the health. It could be too strong, and the owner is told.
+
+**THE RULING.** The owner, 2026-12-02, issue #3021: "Aura abilities should change to be a % of your maximum mana I think". The
+coordinating session, 2026-12-21, under the owner's delegation:
+- 25% of maximum mana at skill level 1, times 0.9642 a level.
+- **The enchantment** "Each aura you hold reserves 5-15 less mana" becomes "Each aura you hold reserves 2.5%-7.5% less of your
+  maximum mana": 5 to 15 of 50 and 2.5 to 7.5 of 25 are the same share. It keeps its place, off each aura first, then the
+  summed percents with their 75% limit, then the "more" rows. An aura never reserves less than 1 mana.
+- **Under Water to Blood** the same percentage of maximum HEALTH.
+- **A Corrupted Stalker's aura** the same percentage of its own maximum mana.
+
+**This replaces, in the entry of 2026-11-27 "An aura reserves maximum mana while it is on and drains none", the figure of 50,
+"It does not grow with the character's level", the one-for-one health points, the table of how many auras fit, and "A maximum
+that falls below what is reserved lets the most recently switched-on aura go".** The rest of that entry stands.
+
+**RESEARCH**, read on 2026-12-21:
+- Path of Exile reserves percentages of mana (poedb.tw): 50% for Wrath, Hatred, Grace and Determination, 25% for Herald of Ash
+  and Herald of Ice. Clarity, Precision and Vitality reserve flat amounts. An aura here is one of up to eight, one for each damage
+  type, so the lower figure is the nearer one.
+- Its Blood Magic says "Skills Reserve Life instead of Mana" (poedb.tw/us/Blood_Magic).
+- **Not found:** what Path of Exile does when the maximum changes, and any page on Last Epoch that mentions reserving mana.
+- **This game's judgement:** 25%, that a skill's level lowers it, and the enchantment's size.
+
+**HOW MANY FIT**, no gear and no attribute points, room kept for one Ultimate and one Special at skill level 1's costs, by the
+auras' skill level (`Character.auras_that_fit` in `sim/cataclysm_sim/character.py`). At skill level 1 they are the same at
+character levels 1, 20, 50 and 100, but for the Singularity and the Saboteur, who fit 3 at character level 1:
+
+| Class line | 1 | 10 | 20 |
+| :-- | --: | --: | --: |
+| Default | 2 | 3 | 5 |
+| Ravager | 2 | 3 | 4 |
+| Singularity and Saboteur | 2 | 4 | 5 |
+| Necromancer | 3 | 4 | 6 |
+| Ritualist | 3 | 4 | 6 |
+
+**WHAT CHANGED.**
+- `UCataclysmCommand::ManaReserveFor` takes the slot's figure as a percentage, lowers it by the three stats as before, and
+  answers that share of maximum mana, or of maximum health under Water to Blood. The column "Mana Reserved" keeps its name.
+- **A held aura follows its maximum.** The regeneration step already asked every held aura again each second, so a new maximum
+  reaches it there. A falling maximum lets no aura go; an increase to a reservation that no longer fits still does, newest first.
+- **Four auras at skill level 1 come to the whole maximum and fit**, with the same rounding allowance the letting-go uses. Under
+  Water to Blood the fourth does not: one point of health stays unreserved.
+- **Two orders changed, which only a percentage needs.** `UCataclysmPlayerClassStats::ApplyTo` no longer asks the auras in the
+  middle of a refresh, before Water to Blood's mana has been added to maximum health: asked there, every refresh cut the
+  health of a character holding an aura. And the regeneration step asks the auras before it holds health to what they leave.
+- **A saved item keeps the enchantment** through a new pair in `FCataclysmEnchantmentRenames::Aliases()`, at the same place in the
+  range: a saved roll is stored as a position in the range and not as a value.
+- Seven workbook cells, written by `tools/apply_aura_percentage_2026_12_21.py`.
+- **In the same save, one cell that is not about auras**, asked for by the session of the Void dungeons and worded by the
+  coordinating session: the dungeon modifier `Void_Void_Parasite` now ends "but these are rare: this modifier puts only one on
+  each floor." Only the words after "rare" are new.
+
+**TESTS.** `Cataclysm.AuraPercent.`, new, five tests (`CataclysmAuraPercentTests.cpp`). In `Cataclysm.AuraReservation.`, two tests have
+new names: `FourAurasFitTheMaximumAndAFifthDoesNot` and `AFallingMaximumLetsNoAuraGoAndAnIncreaseThatNoLongerFitsLetsTheNewestGo`.
+`tools/tests/test_apply_aura_percentage.py`, new, and the simulation's tests in `sim/tests/test_skill_slots.py`.
+
+---
+
+## 2026-12-21 — A skill's mana cost rises with its level, by 1.0216 a level to about 1.5 times at level 20; its Fervour cost and its reserves keep falling (#3021)
+
+**SAID FIRST.**
+- **Nobody has played it.** 1.5 is a first guess, to tune in play.
+- **A LEVELLED HEAVY ATTACK IS NO LONGER PAID FOR BY REGENERATION ALONE.** At character level 100, used without a pause, it
+  spends 10.4 mana a second at skill level 1 and 15.6 at skill level 20, against 10.9 regenerated. From skill level 4 it
+  spends more than is regenerated. At skill level 20 a full pool of 644 lasts about 137 seconds; to go on without end the
+  player spends about a fifth of the time on the basic attack, which is a button of its own (issue #1187) and cannot swing
+  while a Heavy Attack is in use. The design document said that regeneration alone keeps mana on hit from being a
+  generator, and now says where that holds.
+- **THREE ULTIMATES COST MORE THAN A CHARACTER ON THE RAVAGER'S MANA LINE HAS WITH NO MANA FROM GEAR OR MIND.** Pandemic,
+  Worldbreaker and Whirlwind of Steel cost 300 at skill level 1 and 450 at 20; that line has 436 at level 100. It happens
+  from character level 67. No other priced skill, and no other class's mana line, reaches its whole pool.
+- **A build that pays with health pays the risen number in health** (Water to Blood changes the pool and not the price).
+
+**THE RULING.** The owner, 2026-12-02, issue #3021: "as skills level their man costs should go up probably, but not in a
+flat manner because we still want them to be playable for players as they're leveling." On 2026-12-21 the owner took the
+coordinating session's pick: the mana cost rises slowly to about 1.5 times at level 20, a first guess; Fervour costs, and
+what minions, traps and gadgets reserve, keep falling as they did. The coordinating session gave the shape: today's formula
+with a constant of its own for mana. **This replaces the mana half of the entry of 2026-11-21, "A skill's level lowers its
+costs" (#2802).** An aura's reservation still falls with its skill's level.
+
+**RESEARCH.** Read on poedb.tw on 2026-12-21, each gem's level table (poedb.tw/us/Fireball, poedb.tw/us/Cleave):
+
+| Path of Exile 1 gem | Mana at gem level 1 | 5 | 10 | 15 | 20 |
+| :-- | --: | --: | --: | --: | --: |
+| Fireball | 5 | 7 | 11 | 16 | 20 |
+| Cleave | 7 | 8 | 9 | 11 | 13 |
+
+- The shape fits: a small rise at each level, no jumps. A fixed factor a level is close to Cleave's, whose level 20 is 1.86
+  times its level 1.
+- **The size is this game's judgement.** A Path of Exile gem's level also stands for the character's level, which this
+  game's costs follow separately (a cost rides the default mana pool), so 1.86 and 4 are not comparable with 1.5.
+- Last Epoch: the one page that could be read says nothing on mana by skill level; the others refused automated reading.
+
+**WHAT CHANGED.**
+- `UCataclysmSkillLevels::ManaCostFactorPerLevel` (1.0216), `ManaCostFactor`, `ManaCostFactorOf` and `LevelPricedAt`, new.
+  `UCataclysmGameplayAbility::ManaCostAtTheHoldersLevel` multiplies by the mana factor; `FervourCostFor`,
+  `ManaReservationFor` and the summon, gadget and trap reserves keep `CostFactorOf`, 0.9642 a level.
+- The skill bar and the skill page read the same cost function as the payment, so they needed no change. A skill nobody
+  levels (the basic attack, an enemy's) still has a factor of 1, and a row that states a price in place of the skill's, or
+  makes a use free, still does.
+- `sim/cataclysm_sim/skill_levels.py` holds the same constant, and `sim/analyse_opening.py` charges it. Its section seven
+  printed the same figures with the old factor and the new one: those fights last 3 to 5 seconds, at skill levels 1 to 3.
+
+**WHAT IT DOES TO TEN SKILLS.** No count of which skills are used most exists; these are the Demonic Greataxe's five and the
+Demonic Staff's five. Mana for one use at character level 100, by skill level:
+
+| Skill | Before: 1 | 10 | 20 | After: 1 | 10 | 20 |
+| :-- | --: | --: | --: | --: | --: | --: |
+| Molten Cleave (Greataxe Heavy) | 14.0 | 10.1 | 7.0 | 14.0 | 17.0 | 21.0 |
+| Emberhurl (Greataxe Special) | 28.0 | 20.2 | 14.0 | 28.0 | 33.9 | 42.0 |
+| Burning Wrath (Greataxe Support) | 30.0 | 21.6 | 15.0 | 30.0 | 36.4 | 45.0 |
+| Infernal Plunge (Greataxe Movement) | 23.0 | 16.6 | 11.5 | 23.0 | 27.9 | 34.5 |
+| Pyroclasm (Greataxe Ultimate) | 273.0 | 196.6 | 136.6 | 273.0 | 330.9 | 409.7 |
+| Compel (Staff Heavy) | 12.0 | 8.6 | 6.0 | 12.0 | 14.5 | 18.0 |
+| Summon Imp (Staff Special) | 24.0 | 17.3 | 12.0 | 24.0 | 29.1 | 36.0 |
+| Quarry (Staff Support) | 36.0 | 25.9 | 18.0 | 36.0 | 43.6 | 54.0 |
+| Vesselstep (Staff Movement) | 19.0 | 13.7 | 9.5 | 19.0 | 23.0 | 28.5 |
+| Subjugate (Staff Ultimate) | 56.0 | 40.3 | 28.0 | 56.0 | 67.9 | 84.0 |
+
+Uses from a full pool with no regeneration, on the default mana line with no gear, each skill at the highest level the
+character's level allows (before to after):
+
+| Skill | Level 1, skill 1 | Level 20, skill 7 | Level 50, skill 14 | Level 100, skill 20 |
+| :-- | --: | --: | --: | --: |
+| Molten Cleave | 46 to 46 | 57 to 40 | 73 to 34 | 91 to 30 |
+| Emberhurl | 23 to 23 | 28 to 20 | 36 to 17 | 45 to 15 |
+| Burning Wrath | 21 to 21 | 26 to 18 | 34 to 16 | 42 to 14 |
+| Infernal Plunge | 28 to 28 | 34 to 24 | 44 to 21 | 55 to 18 |
+| Pyroclasm | 2 to 2 | 2 to 2 | 3 to 1 | 4 to 1 |
+| Compel | 53 to 53 | 66 to 47 | 86 to 40 | 107 to 35 |
+| Summon Imp | 26 to 26 | 33 to 23 | 43 to 20 | 53 to 17 |
+| Quarry | 17 to 17 | 22 to 15 | 28 to 13 | 35 to 11 |
+| Vesselstep | 33 to 33 | 42 to 29 | 54 to 25 | 67 to 22 |
+| Subjugate | 11 to 11 | 14 to 10 | 18 to 8 | 22 to 7 |
+
+**TESTS.** `Cataclysm.ManaCostByLevel.`, new, four tests (`CataclysmManaCostByLevelTests.cpp`): the factor; a levelled
+skill's use takes the risen mana and less Fervour; the skill bar and the skill page state it; a row that halves mana costs
+halves the risen cost. `Cataclysm.LevelCosts.ASkillsManaAndFervourCostsFallWithItsLevel` is now
+`ASkillsFervourCostFallsWithItsLevel`. `tools/tests/test_skill_levels_port.py` holds the simulation's constant equal to the
+game's, and `tools/tests/test_a_skills_level_lowers_its_costs.py` checks which factor each cost asks for.
+
+---
+
+## 2026-12-21 — The ten Void skills for the Staff and the Warhammer get their rows, and the Singularity is the first Void class with stats of its own
+
+**SAID FIRST.**
+- **Not run in Unreal when this entry was written.** The editor step that rebuilds `DT_WeaponSkills` and `DT_ClassStats` from
+  the tables had not run either. Until it has, the game holds neither the skills nor the class line.
+- **Nobody has played it.** Every number of a skill and of the class is a first guess.
+- **The Singularity has no passive tree yet.** A character stands on its line and has nothing of the class to spend points on.
+- **The list the owner read did not state how long one use of the two Heavy skills takes.** Those two figures are judgement 1.
+
+**THE OWNER'S WORDS, 2026-12-21**, on the ten drafted skills: "those skills look like they're gonna be a lot of fun. Are the
+rest for the other weapons available to void being designed?" They are written as drafted, and the owner adjusts them after
+playing. The code they need is the entry of the same day, "The code for the Void Staff and Warhammer skills".
+
+**WHAT.** `tools/reapply_void_skills_workbook.py` fills ten rows of the Weapon Skills sheet, which until now named only a weapon,
+the damage type and a slot, and adds six rows to the Class Stats sheet.
+
+| Skill | Slot | What it does | Damage | Cooldown | Mana |
+|---|---|---|---|---|---|
+| Gravity Well | Staff, Support | For 6 seconds a well up to 14 meters away draws every enemy within 5 meters at a steady 1.2 meters a second and makes it 40% slower | none | 6 s | 27 |
+| Crush | Staff, Heavy | Strikes every enemy within 2.5 meters of a point up to 14 meters away and knocks it down for 1 second | 211% | none | 12 |
+| No Way Out | Staff, Ultimate | Drags every enemy within 10 meters of a point up to 14 meters away to it, strikes it and knocks it down for 2 seconds | 350% | 27.3 s | 205 |
+| Fold Space | Staff, Movement | A blink of up to 12 meters. Every enemy within 5 meters of either end is struck and dragged 3 meters toward the player | 100% | 4.4 s | 21 |
+| Shard Rain | Staff, Special | Eight shards in 2 seconds, each at the nearest enemy within 12 meters, which then loses 1% of its current health a second for 4 seconds | 25% each | 1 s | 10 |
+| Weight | Warhammer, Support | For 8 seconds each blow drags the enemies within 4 meters of the one struck 2 meters closer to it | none | 8 s | 24 |
+| Fault | Warhammer, Heavy | Strikes every enemy within 4 meters, and again in the same place one second later | 135% twice | none | 17 |
+| Fallen Moon | Warhammer, Ultimate | Drags every enemy within 6 meters of a point up to 8 meters away to it. 1.5 seconds later a moon strikes there and knocks down for 2 seconds | 450% | 28.1 s | 211 |
+| Gravity Drop | Warhammer, Movement | A leap of up to 9 meters. Every enemy within 5 meters of the landing is struck, dragged 2 meters toward the player and knocked down for 1 second | 100% | 3.8 s | 21 |
+| Dent | Warhammer, Special | Strikes every enemy within 4 meters, which takes 10% increased damage for 5 seconds. For 5 seconds the ground there damages enemies and makes them 40% slower | 100%, then 20% a second | 1.5 s | 15 |
+
+An Ultimate also costs 50 Fervour, the slot's figure.
+
+**WHERE THE NUMBERS COME FROM.** `tools/skill_costs.py` answers every cooldown and mana cost, and `tools/skill_damage.py` the
+damage of Crush and Fault. Every other number is the draft's, chosen beside the nearest skill already written.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **One use of Crush takes 1.6 times a basic attack, and one of Fault 2 times.** The first is Compel's, the Demonic Staff's
+   Heavy, which also strikes a place at the aim. The second is Earthquake's, the War Warhammer's slam. The damage and the mana
+   follow from them.
+2. **Dent states its 100%**, because the Special slot's own figure is 150%.
+3. **Fault carries no `Type.Strike`**, as Earthquake does not: a slam is not a swing.
+4. **Gravity Well counts as an area skill** beside being ground, so what raises or asks for area skills reaches it.
+5. **Gravity Well and Dent carry `Type.Debuff`**, as Grasping Dead and Entangle do. No enchantment's effect, no passive node
+   and no code asks a skill for that tag today.
+6. **Gravity Well's sentence says "steady"**, because the rule that moves a target half as far each time within 5 seconds does
+   not reach it. Weight's sentence states that rule, because it does.
+7. **The two values the Heavy skills are priced by stay where they were** (`PINNED_SCALE` of 2026-12-16 and `COST_SCALE` of
+   2026-12-03). Each records what the Heavy skills of its day gave. Solved again with Crush and Fault among them, the first
+   would be 1.368 and not 1.324, and every Heavy skill in the game would deal more damage because two were added. So a Heavy
+   skill written later is priced by both values and moves neither, and the tests that recompute Heavy figures leave out the
+   Heavy skills written since 2026-12-16.
+8. **Weight pulls on every blow, and what limits it stays the halving.** The decision of 2026-08-05 (issue #302) asks to be read
+   again when a skill outside the Heavy and Movement slots moves a target. Blows that land less than 5 seconds apart move one
+   enemy less than twice the stated distance in all, so less than 4 meters. Death Grip has pulled on every blow under the same
+   rule since the Death skills. The two Ultimates that drag wait 27 and 28 seconds.
+
+**THE SINGULARITY'S LINE.** A character who has spent no point in a class tree stands on the first class of the damage type
+chosen at creation, and for the Void that is the Singularity. It had no row, so a new Void character stood on the default
+line. The coordinating session decided the six figures under the owner's delegation of unstated numbers.
+
+| Stat | Level 1, and per level | At level 100 | Default line | Why |
+|---|---|---|---|---|
+| Maximum health | 110 + 16 | 1,694 | 1,585 | It stands beside the enemies it drags together, and no minions stand in front of it |
+| Maximum mana | 60 + 7 | 753 | 644 | Between a fighter and a summoner; the Saboteur's figures |
+| Armor | 20 + 2.5 | 267.5 | 0 | The draft of its tree increases armor by a percentage, which is worth nothing without a base |
+| Crowd control resistance | 5 + 0.1 | 14.9 | 0 | The Necromancer's, for the same reason |
+| Area of effect | 110% | 110% | 100% | Area is what the class is about; the Ritualist's and the Saboteur's figure |
+| Movement speed | 3.8 | 3.8 | 4 | The Necromancer's: enemies come to it, so it walks less |
+
+It takes no damage reduction, because the draft of its tree adds that as a flat amount. The Avatar of Madness and The Maw get
+their lines together with their trees.
+
+**RESEARCH, pages read on 2026-12-21.** Path of Exile's classes start with these amounts of life and mana: the Marauder 66 and
+47 (poedb.tw/us/Marauder), the Duelist 62 and 47 (poedb.tw/us/Duelist), the Templar 62 and 52 (poedb.tw/us/Templar), the Witch 57
+and 56 (poedb.tw/us/Witch). Diablo II's Sorceress gains 1 life and 2 mana a level
+(theamazonbasin.com/wiki/index.php/Sorceress). So a fighter who also casts sits between a fighter and a caster in both, and the
+Singularity does here. **The pages support that order and not one of the figures.**
+
+**CORRECTED ON THE WAY.** The design document listed the Saboteur among the classes on the default mana line. It has had its own
+since 2026-11-27, so it now shares a row with the Singularity in the table of how many auras fit. It named two Ultimates whose
+knockdown is longer than every stun, one of them by a name the skill no longer has. With these rows there are six, and it names
+each. It named no pull among the skills that can move a target often except Undertow, and now names the other five.
+
+**FOUND AND NOT DONE.** The design document has no section for the three War class lines, which are in the workbook and the
+simulation since 2026-11-27.
+
+**Tests.** `tools/tests/test_reapply_void_skills_workbook.py` holds that the workbook holds every cell the script writes, that the
+script refuses a cell somebody else changed, and that the simulation holds the same class figures.
+`sim/tests/test_death_classes.py` compares the design document's new class table with the simulation.
+`tools/tests/test_void_skill_keys.py` now holds the cells typed in it and in the Unreal tests equal to the rows.
+`sim/tests/test_anti_stun_lock.py` now reads "knocking each down" as a knockdown and not as a push, and holds that the design
+document names every Ultimate whose knockdown is longer than every stun. **In Unreal**, the six tests of
+`Cataclysm.VoidSkillRows.` (`CataclysmVoidSkillCodeTests.cpp`) use the rows of the game's own table: what a Void Staff and a Void
+Warhammer give, and what Fold Space, Gravity Drop, Shard Rain, Dent and Crush do. One test of `Cataclysm.ClassLine.` holds the
+Singularity's figures at levels 1 and 100. They had not run when this entry was written.
+
+---
+
+## 2026-12-21 — Seven more skill enchantments, each changing whom a skill reaches or where it starts: Flashpoint carries on through enemies to the next burning ones, Impaler's circle grows while its trap waits, Impale tears the spear out of a pinned enemy, Quietus deals the enemy struck a share of its cash-in, Searing Lash cracks behind too, Armor Piercing Bolt is fired from a gadget, Tether binds up to 4 (rows batch 13)
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Nobody has played it.** No item rolled with these rows has been seen in a game.
+- **One point departs from a sentence of the design, and the enchantment says so.** Flashpoint's added darts pass through
+  enemy bodies, and the design says a charge does not. The reason is under Flashpoint below.
+- **Three sentences are changed and one is new.** Flashpoint's had no "through enemies", Tether's had no "up to", and
+  Searing Lash's read "Searing Lash cracks back the other way at once for 30% less damage". Armor Piercing Bolt's was not
+  in the pool; it is there now as WAR-XB-H-8.
+
+**What this is.** On `af05a214e` each of these seven skills had exactly one enchantment, and none of the seven changes whom
+the skill reaches or where it starts: five are an ailment's chance, one resets a cooldown and one removes armour. The
+owner prefers enchantments that change how a skill is delivered, so the coordinating session gave each of the seven a
+second one, "one delivery change each", from a proposal of the same day
+(`.claude/windows/skill_enchantments_batch3_2026-12-21.md`).
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| DEM-SW-M-1 | Flashpoint carries on through enemies to the next burning enemy within 8 meters, 2-3 more times, bursting at each | `movement_leap_chain_reach_metres`; with `movement_leap_chain_leaps` 2-3 | 8 | `Item.Weapon.Sword, Element.Demonic, Slot.Movement` | 1 |
+| WAR-SPR-H-2 | Your Impaler's spike circle grows by 0.5 meters for each second it waits armed, up to 5 meters | `trap_blast_grows_metres_per_second` | 0.5 | `Item.Weapon.Spear, Element.War, Slot.Heavy` | 2 |
+| DEM-SPR-H-4 | Impaling an enemy that is already pinned tears the spear out: it deals 150%-250% weapon damage to everything within 3 meters and ends the pin | `strike_tears_out_of_pinned_percent` | 150-250 | `Item.Weapon.Spear, Element.Demonic, Slot.Heavy` | 2 |
+| DEM-WHP-S-2 | Tether binds up to 3-4 enemies into one burning web instead of 2 | `tether_most_enemies` | 3-4 | `Item.Weapon.Whip, Element.Demonic, Slot.Special` | 2 |
+| DTH-FST-U-1 | Quietus's strike also deals the enemy you strike 30%-50% of everything its cash-in dealt; that added damage cannot be a critical strike | `cash_in_dealt_to_struck_percent` | 30-50 | `Item.Weapon.Fist, Element.Death, Slot.Ultimate` | 1 |
+| DEM-WHP-H-5 | Searing Lash cracks behind you as well, for 70% of its damage | `strike_cracks_back_percent` | 70 | `Item.Weapon.Whip, Element.Demonic, Slot.Heavy` | 3 |
+| WAR-XB-H-8 | Your Armor Piercing Bolt is fired from your gadget nearest your aim, if one stands, and flies 14 meters from there | `projectile_fired_from_a_gadget` | 1 | `Item.Weapon.Crossbow, Element.War, Slot.Heavy` | 3 |
+
+Every row is `flat`. Six stats are new: four add over several items, `projectile_fired_from_a_gadget` is a yes when above
+nought, and of rows of `tether_most_enemies` the largest counts, because each states a total. Flashpoint reuses Savage
+Leap's two stats, which until now acted on a leap only.
+
+**The workbook rows** were written the same day by `tools/apply_code_built_rows_batch13_2026_12_21.py`, on top of the
+Berserker tree edit's: 7 positive enchantments and 8 effect rows, Flashpoint having two. No enchantment built in code waits
+for its workbook row now.
+
+**What each does, and what its sentence does not state.** Each point was in the proposal the coordinating session accepted
+on 2026-12-21, or is its ruling. What follows "Decided while building" was the building session's judgement, and the
+coordinating session accepted every one of them the same day. The owner has not ruled on any.
+
+- **Flashpoint (DEM-SW-M-1).** After its first burst it darts to the nearest burning enemy within 8 metres of the character
+  that no burst of this use has struck, and bursts as the first dart does: it puts out the fires within 3 metres of the
+  line it ran, strikes everything there at the full figure and sets it alight. It stops when there is no such enemy or its
+  2-3 are spent. One press, one cooldown, one mana cost. No enemy is struck twice unless the skill can shotgun, as for
+  Savage Leap. *Decided while building:* the added darts pass through enemy bodies. The design says "A Leap and a Blink
+  clear a ring of bodies. A Charge does not." (`docs/Cataclysm_GDD_v2.md`). The enemy just struck usually stands between
+  the character and the next one, and a move stopped by it would reach nobody, so the sentence would be false in most
+  packs. The coordinating session accepted it on the condition that the sentence says "through enemies". The first dart is
+  unchanged. A wall and the ring of a 1 On 1 arena stop an added dart, because it sweeps. The darts are part of a skill the
+  player pressed a movement button for, as Savage Leap's leaps and Veilstep's arrivals are, so the rule of the same day for
+  moves without a button does not reach them, and one can end in a chasm as any charge can. The darts are 0.3 seconds apart,
+  less with attack speed, and the character's other skills wait until the last, both as for Savage Leap; what the first
+  arrival leaves on the ground is not repeated.
+- **Impaler (WAR-SPR-H-2).** Counted without steps from the moment the trap is armed, so the skill's 2 metres are 5 after 6
+  seconds. A trap armed again counts again from 2. Area of effect then widens what it has grown to. The 1.5 metres that set
+  it off do not grow. The game draws no circle for a waiting trap, so the player sees the size only when the spikes erupt.
+  *Decided while building:* a trap set off before it is armed has the skill's own circle, and a trap loaded from a save
+  counts from the load, because a save keeps whether a trap was armed and not since when.
+- **Impale (DEM-SPR-H-4).** Ruled: "Any pin counts, Nail Down's included, so the two skills work together. The press still
+  lands its own blow; it does not pin again on that press." *Decided while building:* the blow lands first, then the tear,
+  and then the pin ends, so the enemy torn from takes the tear with whatever its pin adds. The tear strikes every enemy
+  within 3 metres of the pinned one, itself among them, once, as an area hit of the skill, so area of effect widens it; it
+  lays no burn and no pin. An evaded blow tears nothing out and leaves the pin, by the owner's rule that an evaded blow
+  applies nothing it carries. An enemy the blow killed is still torn from.
+- **Quietus (DTH-FST-U-1).** What its cash-in dealt is what the ailments took from every enemy within 10 metres, the struck
+  one among them, energy shield included and nothing past an enemy's last point. The share is one more hit on the enemy
+  struck, if that enemy still lives and the strike was not evaded. It meets that enemy's armour and resistances, is no
+  critical strike and leeches nothing. *Decided while building:* the character's own modifiers are not applied to it a second
+  time, since the ailments already had them, and it carries no weapon sub-type; the skill is credited with it; and if
+  another row has widened the strike to several enemies, the nearest living one takes it.
+- **Searing Lash (DEM-WHP-H-5).** The lash's own 5 metres and 45 degrees turned round behind the character, in the same
+  attack. An enemy there is struck for 70% and set alight, and an enemy the lash itself reaches is struck once, at the full
+  figure. Reaping Arc's two stats for a strike behind exist, and they strike the whole half circle there. With them the
+  crack behind would be four times as wide as the one in front, so this row has a stat of its own on the same code.
+- **Armor Piercing Bolt (WAR-XB-H-8).** It is the character's own shot, at its own damage and its own 14 metres; only its
+  start moves. The gadget is the one nearest the aimed point, at any distance from the character, and with none standing the
+  bolt is fired from the character. A turret or a ballista is a gadget and a trap is not. *Decided while building:* a skill
+  another row turned into a gadget is one too.
+- **Tether (DEM-WHP-S-2).** Ruled: "It still binds two when only two are there. One line between each pair; when one dies
+  only its own lines go." So three enemies have 3 lines and four have 6. Each is an ordinary tether: it holds its two within
+  5 metres for 8 seconds and sets alight what touches it.
+
+**What was left out.** Impale was proposed with DEM-SPR-H-3, which spreads its pin to the enemies around; the coordinating
+session ruled it a repeat of Nail Down's built row, which pins up to 3 more. Two pool lines are marked as covered, by the
+same ruling: Flashpoint's DEM-SW-M-4, because its blow already takes every enemy within 3 metres of the whole line it ran,
+and Impaler's WAR-SPR-H-5, because Proximity Mine's built row already throws a War trap to a place.
+
+**The research,** read 2026-12-21.
+
+- **Flashpoint.** Path of Exile's Vaal Flicker Strike "repeatedly teleports to enemies and hits them"
+  (`poedb.tw/us/Vaal_Flicker_Strike`). It settles that one press striking enemy after enemy is a shipped shape. Burning
+  enemies only, the 8 metres and the 2-3 are the pool's.
+- **Impaler.** Path of Exile's Cleave of Rage gains "+0.1 metres to Radius per 5 Rage" (`poedb.tw/us/Cleave_of_Rage`), so an
+  area that grows with something counted is a shipped shape. Its Explosive Trap does not grow with waiting
+  (`poedb.tw/us/Explosive_Trap`), and no source was found for a trap that does.
+- **Impale.** Path of Exile 2's Fragmentation Rounds "consumes Freeze on enemies Hit to trigger a secondary explosion at
+  their location", 2 metres wide in radius (`poe2db.tw/us/Fragmentation_Rounds`). It settles the shape: a hit that ends a
+  hold and strikes around the enemy held.
+- **Tether.** Diablo 3's Entangling Shot "entangles up to 2 enemies", and its rune Chain Gang makes it "up to 4 enemies"
+  (`us.diablo3.blizzard.com/en-us/class/demon-hunter/active/entangling-shot`). It settles "up to", and a step from 2 to 4.
+- **Armor Piercing Bolt.** With Diablo 3's Marauder set "Sentries fire a Hatred Spender when you do"
+  (`maxroll.gg/d3/guides/marauder-sentry-demon-hunter-guide/2`). There the machine's shot is added to the player's; here
+  the player's one shot starts at the machine.
+- **Quietus and Searing Lash.** No precedent was read. The page tried for a skill that takes all of a bleed at once (Diablo
+  4's Rupture, `www.purediablo.com/diablo4/Rupture`) describes it without that now, and two searches found no swing that
+  also strikes behind its user.
+
+**What moved to make room.** The cash-in (`UCataclysmSkillTemplate::CashInOwnAilmentsAround`) now records what it dealt.
+Tether binds its enemies pair by pair, which for two is the one line it always bound. The code that casts Compel through a
+creature also takes a gadget alone, and the code of Reaping Arc's strike behind also takes the swing's own reach and arc.
+
+**The tests,** in `CataclysmThirdSkillEnchantmentTests.cpp` under `Cataclysm.ThirdSkillEnchantment.`, one per enchantment,
+each with a lane that has no row as its control. The six new stats are in the lists every stat is registered in.
+`tools/tests/test_third_skill_enchantments_batch_3.py` holds the parts Python can see, and
+`tools/tests/test_apply_code_built_rows_batch13.py` the workbook rows.
+
+---
+
 ## 2026-12-21 — "Your Fervour decays twice as fast" and "Your Fervour does not decay out of combat" reach every class that loses Fervour by itself, not the Ravager alone
 
 **SAID FIRST.**
@@ -46,8 +412,9 @@ character's state already, so the row's condition is judged. `CONDITIONED_STATS_
 **SAID FIRST.**
 - **No skill in the game uses any of this yet.** The ten skills are rows of the design workbook, and those are the next
   step. This is the code they need, with tests that hold the ten rows' parameters by hand.
-- **Not built in Unreal when this was written.** The Python tests of the new parameters had passed; no automation test had
-  run.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: a landing's pull that goes to the caster,
+  Fault's second blow struck from where the player stands, and every well an enemy stands in drawing it.
 - **Nobody has seen the falling moon, the new drawing, or a strike drawn wider than 8 metres.** A test can only count that
   a drawing was asked for, and at what size.
 
@@ -118,7 +485,8 @@ parser, and that both pricing tools count Fault as two blows. The Unreal group `
 ## 2026-12-21 — Fourteen skill enchantments get their workbook rows, twelve of them for skills no item could enchant, so every War, Death and Demonic skill and aura has at least one an item can roll (rows batch 12); and four that make a skill strike an area tag it so; Infernal Sacrifice's sentence says what it does
 
 **SAID FIRST.**
-- **Not run in Unreal when this entry was written.** What the run prints is added here after it.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  The seeded draws moved, as they do when rows are added, and were recorded again from the run.
 - **Nobody has played it.** No item rolled with these rows has been seen in a game.
 
 **WHAT.** `tools/apply_code_built_rows_batch12_2026_12_21.py` writes the rows of the twelve enchantments of the two
@@ -170,7 +538,9 @@ the round trip. The older scripts that wrote the four enchantments leave a later
 ## 2026-12-21 — Six more skill enchantments for skills that had none an item could roll: Ashen Edge's third hit consumes the fire, Hex of Cinders' burn ticks splash, Blood Frenzy bleeds the enemies around, Cold Blood takes kills for time, Exhume raises two weaker Reapers, Grim Reach's grip slides back; built in code with their workbook rows waiting
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: Ashen Edge's third hit dealing no more, and Exhume's
+  Reapers keeping their whole health and damage. The others have a test and no guard proof.
 - **Code only in this entry.** The workbook rows that let an item roll them are the entry of 2026-12-21 above (rows batch 12).
 - **Nobody has played it.**
 - **Exhume's sentence is changed.** The pool read "Exhume raises 2 Bone Reapers, each with 40% less health and damage".
@@ -200,18 +570,20 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
 
 - **Ashen Edge (DEM-SW-P-1).** One count for the whole buff, across every enemy, so hits on three different burning
   enemies reach the third as three on one do. A hit counts when it lands on an enemy already burning: the character's own
-  skills, basic attacks, projectiles and extra strikes. Damage over time and aura pulses are not hits (the owner,
-  2026-12-21) and do not count; nor do retaliation, a minion's, gadget's or trap's blow, or an explosion at a death or
-  an ailment's end. The third deals 50% more, a `more`, then removes every burn on that enemy, one the same hit has just
-  laid by its own chance included, and starts the count again. What it consumed then sets alight the enemies within Ashen
-  Edge's own 4 metres, as the skill already says of any fire consumed while it lasts. A burn the skill's own sentence
-  lays after its hit is a new fire and stays.
+  skills, basic attacks, projectiles and extra strikes. A hit of a skill that puts the fire out itself (Quench,
+  Flashpoint, Touch Off, Extinction) counts too: the enemy burned when the skill struck it. Damage over time and aura
+  pulses are not hits (the owner, 2026-12-21) and do not count; nor do retaliation, a minion's, gadget's or trap's blow,
+  or an explosion at a death or an ailment's end. Under the Ritualist's Conduit keystone the hits of what fights for the
+  character are its own, so a minion's, a gadget's or a taken enemy's blow counts. The third deals 50% more, a `more`,
+  then removes every burn on that enemy, one the same hit has just laid by its own chance included, and starts the count
+  again. What it consumed then sets alight the enemies within Ashen Edge's own 4 metres, as the skill already says of
+  any fire consumed while it lasts. A burn the skill's own sentence lays after its hit is a new fire and stays.
 - **Hex of Cinders (DEM-WND-P-6).** The splash is 20% of what the tick took, its energy shield's part included, to each
   other enemy within 3 metres of the hexed one, whoever lit the fire. It is damage over time and not a hit, so nothing
   that answers a hit answers it; it lights nothing and does not splash on. It is not raised again by the character's own
-  modifiers, which the tick already had. It holds for every enemy the use hexed, spread ones included, for as long as
-  the hex is on them. As every other blow of damage over time does, a splash that reaches health spreads debuffs for a
-  character whose passive says debuff damage does.
+  modifiers, which the tick already had. It holds for the enemy the use hexed, for as long as the hex is on it; a copy
+  of the hex on another enemy (by Malefice, Anathema or a passive) does not splash. As every other blow of damage over
+  time does, a splash that reaches health spreads debuffs for a character whose passive says debuff damage does.
 - **Blood Frenzy (WAR-GAX-P-1).** Rolled at the cast, before the buff counts the bleeding enemies around it, so the new
   bleeds count toward its 5% each. With no blow, a bleed lands only on an enemy with no energy shield left, the rule for
   this action since 2026-12-05. The action rolls the character's other ailment chances on the same enemies too, as it
@@ -219,8 +591,9 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
 - **Cold Blood (DTH-SW-P-4).** The 12 seconds are the whole buff, its own 6 included. "Your kills give no Fervour" is
   read as every payment for a kill credited to the character: the class's own, a skill's or a passive's for a kill, a
   row on the `kill` event, and what pays for an enemy dying near it when the character is the killer. An enemy killed
-  near the character by somebody else still pays that last one. A row that spends Fervour on a kill still spends it.
-  Every kill credited to the character adds the second, a minion's made its own included.
+  near the character by somebody else still pays that last one, and one that dies marked by the character but killed by
+  somebody else still pays what the mark pays (Death Warrant, Hungering Soul). A row that spends Fervour on a kill still
+  spends it. Every kill credited to the character adds the second, a minion's made its own included.
 - **Exhume (DTH-GAX-U-3).** Health and damage are each 60% of what the Reaper would have with everything else the
   character has, and stay at that share when a later level or item changes its figures, and after a save and a load,
   which now keeps both shares. The 400% blow is struck once. What one Reaper would reserve is worked out whole, with
@@ -229,12 +602,21 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
   rows add together and are held to 75%: beside 60% less from elsewhere the two would have reserved 7.5 where one
   reserves 6. The skill bar rounds what each reserves up, as it rounds every cost, so it reads 8 for 7.5. A second such
   row is one more Reaper and shares the same figure between three. Bone Lord's two more are priced at the divided figure
-  too, and are added to it.
+  too, and are added to it. A Reaper raised before the row was worn is re-priced as one of two when Exhume gains a level
+  while the row is worn.
 - **Grim Reach (DTH-SPR-P-4).** However the buff ends, unless the character is dead. The 2 metres are taken from melee
   attacks alone, as the buff's own 3 are given to them alone, and a skill never falls under half its own reach, the floor
   every row that shortens it already keeps. The 40% is `increased` attack speed, so it speeds what attack speed speeds.
   A second end inside the 5 seconds starts them again and lays nothing twice. Casting Grim Reach again inside them does
   not end them, so for what is left of them its reach is 1 metre more and not 3. A death clears them.
+
+**Corrected on 2026-12-21, after the coordinating session's readers compared the code with these sentences.** Ashen
+Edge's count left out two kinds of hit it now takes: those of a skill that puts the fire out itself, and a follower's
+under Conduit. Cold Blood took what Death Warrant, Hungering Soul and Danse Macabre pay for a death somebody else dealt,
+which they now pay. The coordinating session accepted both that day; the owner was not asked. That a copy of the hex does
+not splash, and how a Reaper raised before the row is priced, are how the code already worked and were not written here.
+The same session ruled that both are to change: a copy is to splash too, and a Reaper raised before the row was worn is to
+keep the right share of the reserve. This change does neither.
 
 **The research,** read 2026-12-21.
 
@@ -258,8 +640,9 @@ is `UCataclysmSkillTemplate::SetAlightAround`, split out of `IgniteAroundConsume
 
 **The tests,** in `CataclysmSecondSkillEnchantmentTests.cpp` under `Cataclysm.SecondSkillEnchantment.`, one per row,
 each with a lane that has no row as its control, and one existing save test extended
-(`APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark`). The five stats are in the lists every stat is registered
-in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Python can see.
+(`APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark`). A save written before a minion kept its shares reads both
+as whole (`Cataclysm.SaveRecords.ARunFileWithoutAMinionsSharesLoadsItWhole`). The five stats are in the lists every stat
+is registered in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Python can see.
 
 ---
 
@@ -389,7 +772,9 @@ barrier, because the engine drops an event raised inside another's handling.
 ## 2026-12-21 — Six skill enchantments for skills that had none an item could roll: Slipstream's rear hits after a move, Vesselstep's ground follows the creature, The Gathering gathers at the aim, Whisper of Madness spreads, Phalanx Stance has its gadgets fire, Pale Rider's kills lengthen the charge; built in code with their workbook rows waiting
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: a hit after a move under Slipstream not counted as
+  from behind. The others have a test and no guard proof.
 - **Code only in this entry.** The workbook rows that let an item roll them are the entry of 2026-12-21 above (rows batch 12).
 - **Nobody has played it.**
 - **The Gathering's sentence is built, which replaces the set-aside of 2026-12-18.** That day it was set aside as a repeat
@@ -429,7 +814,9 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
   is not a hit from where the character stands, is unchanged.
 - **Vesselstep (DEM-STF-M-6).** A trade leaves ground at both ends. The ground where the caster stood, which is where the
   creature now stands, stays under the creature however fast it moves; the ground at the caster's arrival stays, as
-  before. When the creature dies or is gone, the ground stays where it last was for the rest of its 4 seconds.
+  before. When the creature dies or is gone, the ground stays where it last was for the rest of its 4 seconds. The two
+  stay two when the creature stood so near that they would otherwise have merged into one, and an enemy in both is burned
+  once a second between them.
 - **The Gathering (DEM-WHP-U-2).** Each enemy the blow strikes goes the whole way to the aim, held to 12 metres from
   where the use is cast, in place of the skill's own pull; its knockdown applies there. Crowd control resistance and
   displacement immunity apply as to every pull. It has its own stat because `pull_toward_aim_metres` has no limit on how
@@ -443,7 +830,8 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
 - **Phalanx Stance (WAR-SPR-P-1).** One volley, at the cast, after the stance's damage and health are on the gadgets.
   Each gadget within 10 metres attacks every enemy within its own reach once, through the volley a Machinist's gadgets
   already fire on a clock. It starts no clock and moves none. A gadget that cannot act does not fire; a trap or a
-  creature is not a gadget and does not either. The 10 metres are not widened by area of effect, as the stance's own
+  creature is not a gadget and does not either. A gadget that casts one of the character's skills deals nothing in the
+  volley, because its own blow is nought. The 10 metres are not widened by area of effect, as the stance's own
   ally radius is not.
 - **Pale Rider (DTH-SPR-U-2).** Each enemy a step of the charge strikes and kills makes the walk 2 metres longer, on
   along the way it is going and at the same speed, so it lasts longer too, and its immunity to crowd control with it. The
@@ -468,6 +856,13 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
   (Last Epoch's Shift) did not answer, and Path of Exile's Close Combat Support works the other way round: a melee hit
   helps the next travel skill.
 
+**Corrected on 2026-12-21, after the coordinating session's readers compared the code with these sentences.**
+Vesselstep's following ground went to the caster when the creature was removed, and did not follow at all when the
+creature had stood within 3 metres of the caster, because the ground at the arrival took its place. Both now do what the
+sentence says; the coordinating session accepted it that day, and the owner was not asked. That a gadget casting one of
+the character's skills deals nothing in the volley is how the code already worked and was not written here. The same
+session ruled that such a gadget is to cast its skill in the volley. This change does not do that.
+
 **The tests,** in `CataclysmFirstSkillEnchantmentTests.cpp` under `Cataclysm.FirstSkillEnchantment.`, one per row, each
 with a lane that has no row as its control. The six stats are in the four lists every stat is registered in:
 `StatsWithNoAttribute`, the stat exemption probes, `CODE_BUILT_STATS` and the stat lookup inventory.
@@ -478,8 +873,10 @@ with a lane that has no row as its control. The six stats are in the four lists 
 ## 2026-12-21 — Clearing a Void dungeon takes 1 Void stack off its city and clearing a Hollow takes 3, while the city stands; a city that fell with fewer than ten can be retaken, now by the owner's own ruling
 
 **SAID FIRST.**
-- **Not built in Unreal and not run when this was written.** The Python suite reads the game's source; no automation
-  test had run against it. Nobody has played it, and nobody has seen the new words on the city screen.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: a clear that takes nothing off, a fallen city
+  treated as a standing one, and a count not held at none.
+- **Nobody has played it, and nobody has seen the new words on the city screen.**
 - **The measurement understates what the rule is worth to a player who uses it.** No way of playing in the simulation
   values a dungeon for the stacks its clear takes off, so every stack removed there came off by chance.
 
@@ -552,8 +949,8 @@ the game. It said "Built in the simulation only" until this entry, which had bee
 ## 2026-12-21 — The Imps a Gatekeeper calls are the floor's creatures and pay nothing, and a picked-up piece goes on by itself when a slot is empty (#3051, #2981)
 
 **SAID FIRST.**
-- **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
-  line.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  No guard proof was made for this entry's changes.
 - **Nobody has played it.**
 
 **Affects:** `CataclysmDungeonGameMode.h` and `.cpp`; `CataclysmGatekeeperCharacter.cpp`; `CataclysmEnemyCharacter.h`;
@@ -609,8 +1006,11 @@ threshold; and the player's own click.
 ## 2026-12-21 — Four more faults a player would notice: a click that had to be exactly on an enemy, charge lanes and sweeps warned of with no outline, tables read from disk again during play, and a bonus that paid one step too few (#2949, #553, #2969, #2905)
 
 **SAID FIRST.**
-- **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
-  line.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: a press that needs an enemy exactly under the
+  cursor (#2949), and an outline that is not drawn (#553). The others have tests and no guard proof.
+- **The first whole run found a fault in the correction for #2905:** 99,999 kills paid a step of 100,000. Two tests of the
+  enchantments failed on it. The allowance was limited to half a unit, and the run above came after that.
 - **Nobody has played it.**
 - **The one metre is a judgement**, to be tuned in play.
 - **The missing outlines were worked out from the material's own terms and the drawn heights.** Nobody has looked at a
@@ -693,8 +1093,8 @@ and no generated asset changes. A long zone of ground that hurts still shows no 
 **The fault.** Fifteen loaders kept nothing. In a packaged game the engine frees such a table at its next garbage
 collection, about once a minute, and the next read loads it from disk again on the frame that asked.
 
-**What was built.** Every loader goes through `CataclysmHeldTable::Load`, which keeps the table for the game's life. A
-Python test fails when a loader is written without it.
+**What was built.** Each of the fifteen now goes through `CataclysmHeldTable::Load`, which keeps the table for the game's
+life. The loaders in four other files already kept theirs. A Python test fails when a loader keeps nothing.
 
 **How much it is worth is not known.** The owner's log of 2026-12-21 holds 304 loads during play, in 151 groups. Half took
 1 ms or less, nine in ten 3 ms or less, and the longest 26 ms. That these tables caused them has not been shown. The next
@@ -704,7 +1104,8 @@ packaged game's log will show whether the count falls.
 
 **The fault.** A reading that is exactly on a step can be held as a hair under it, 9.999999 for 10, and rounding down
 then paid one step too few. **All 22 places** in the stat pipeline that count whole steps now go through one function that
-allows a ten-thousandth of a step.
+allows a ten-thousandth of a step, and never more than half a unit of what is counted: a ten-thousandth of a step of
+100,000 kills is 10 kills.
 
 ### Tests
 
@@ -727,8 +1128,8 @@ Eleven new, and two extended.
 ## 2026-12-21 — Five more faults a player would notice: fire laid where the axe did not fly, a mine that spent a melee bonus, bolts projectile count never added, Iron Fortress's missing health, and a spin drawn as one slash (#3250, #3260, #3267, #2927, #813)
 
 **SAID FIRST.**
-- **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
-  line.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  No guard proof was made for this entry's changes.
 - **Nobody has played it.**
 - **Two of these rest on a reading, ruled by the coordinating session on 2026-12-21 under the owner's delegation:** the
   way back is part of a shot's path (#3250), and only a trap a skill leaves behind loses its tags (#3260).
@@ -807,8 +1208,9 @@ as its control. **The last reads the direction the slash was asked for. No test 
 ## 2026-12-21 — Five faults a player would notice: minions that stand and are struck, the Gatekeeper's Imps that hit for nothing, Necrotic Ground's fog that was never drawn, warnings the fog would colour, and a walk read frame by frame (#3024, #3040, #3251, #3023, #3256)
 
 **SAID FIRST.**
-- **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
-  line.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: a held minion that waits a thousand times longer
+  (#3024). For the fog (#3251) the test failed on the old materials and passes on the rebuilt ones.
 - **Nobody has played it.**
 - **#3023, the stuttering walk, is measured here and not repaired.** See its section.
 
@@ -893,6 +1295,11 @@ this is what was seen is an inference and not shown.**
 `Cataclysm.SteadyWalk.` runs the whole world, brain and crowd included, on a real mesh and reads the walking speed on
 every frame. A chasing Brute may have no settled frame under half its speed; the same Brute stopped four times a second
 is the control. The walk with no mesh is printed only.
+
+**What they printed at `90f013243`:** on the mesh none of the Brute's 226 frames was slow; stopped four times a second, 170 of
+193 were. With no mesh all 570 frames were slow, one after another, so that walk did not stop and start either. **The
+stutter of the report was not reproduced with a Brute, and its cause is still not shown.** The following Skeletal Mage did
+stop and start: 105 of 570 frames were slow, in 13 dips.
 
 **A following minion is printed and not asserted.** It walks at 1.25 times its player's speed, the owner's ruling of
 2026-11-20, and stops 3 metres from it, so it is expected to catch up, stop and set off again, over and over. **Ruled by
@@ -1156,21 +1563,33 @@ desktop, so every branch waits for the whole run of the one before it.
 | What a filter picks | Every test whose full name holds it anywhere, whatever the case | Measured: that rule gives exactly the tests each of four editors ran. `CLAUDE.md` said "prefix". `Cataclysm.A`, `Cataclysm.I` and `Cataclysm.T` also picked eight tests of `Cataclysm.CreatureCataclysm.` |
 | What proves the division complete | After the run, every declared name and every name in the engine's own list must have run exactly once | A check of the plan alone passed the division that ran 8 tests twice |
 | A crashed editor | The whole run has no count and fails | Otherwise a shorter run reads as a pass |
+| A run in one editor, and a narrower prefix | The declared names are compared with the tests that ran there too | Less than 18,400 MB of free memory makes the plain command run in one editor by itself, and a declared test that did not run then left the exit code at 0. A review the same day found it |
+| The code an editor ends with | Any other than 0 fails the run | An editor that crashes after its last test has every result in its log, so nothing else shows it; the same review. Measured the same day: an editor with 12 failed tests of 815 ended with 0, and so did two whose 285 tests all passed |
+| Names that cannot all run | A name declared more than once, a declared name without `Cataclysm` in it, and a group of several that ran no test each fail the run | The same review: a test never ran, and the exit code was 0 |
 | How many editors | 4, fewer when less than 6,200 MB for each and 6,000 MB besides are free | 4 is what was measured. From 4 to 6 could save about 2 minutes, and other sessions use the desktop |
-| Guard proofs and narrower prefixes | One editor, as before | Their results are read from one log, and each editor takes about 28 seconds to reach its first test |
+| Guard proofs and narrower prefixes | One editor, as before | Their results are read from one log, and an editor takes about 15 seconds to reach its first test when it starts alone, 16 to 30 when four start together |
 | Making single tests faster | None changed | None could be made faster by a change that is plainly equivalent and stays out of game code |
+
+**A SENTENCE IN THE TEXT OF #3489 MISLEADS.** It says that up to about 500 s of the run in one editor passed before log
+lines about Paragon art that is not on the disk, and that each creature looks for the missing files again. Counted again
+from the same log, it is 396 s before 671,976 such lines. That is the time from each line back to the line before it. It
+also holds the rest of creating the creature and the test's own work, so it is no estimate of what looking for the files
+costs. That had not been measured when this was written.
 
 **Affects:** the new `tools/unreal_parallel.py`, `tools/unreal_test_times.json` and
 `tools/tests/test_unreal_parallel.py`; `tools/unreal_build.py` (the `tests` command, `--processes`, the declared count,
-the `Group` lines); `tools/tests/conftest.py`, where no Python test can start an editor; `CLAUDE.md`; `.gitignore`.
+the `Group` lines); `tools/tests/conftest.py`, so that no Python test can start an editor that runs the automation tests;
+`CLAUDE.md`; `.gitignore`.
 
 ---
 
 ## 2026-12-21 — A fight is saved once as it starts, not once for each creature in it, and a save's text is built away from the game thread
 
 **SAID FIRST.**
-- **Not built, not run and not measured when this was written.** The frame benchmark (issue #3032) has not run yet, so
-  no figure here says what either change saves.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: every creature's notice saved, a boss treated like
+  any other creature, and a save's task that reads the record and not the copy.
+- **Not measured.** No figure here says what either change saves (issue #3032).
 - **Nobody has played it.**
 - **The build to compare with is `ddc6a5da0`**, which has the benchmark and not this change. It is older than the change
   to difficulty tiers 3 to 8 of the same day, which the build with this change contains. The benchmark's creatures are
@@ -30804,6 +31223,9 @@ named failures are exactly the three predicted.
 ---
 
 ## 2026-11-27 — An aura reserves maximum mana while it is on and drains none: 50 at skill level 1, lowered by the skill's level and by three new reserve stats, the summed percent held at 75% for mana and Fervour alike
+
+**SUPERSEDED IN PART: since the entry of 2026-12-21, "An aura reserves a percentage of maximum mana", an aura reserves 25% of
+maximum mana and not a flat 50; that entry lists what else of this one it replaces.**
 
 **Affects:**
 - `game/Data/SkillSlots.csv` (from the workbook's Skill Slots sheet): a "Mana Reserved" column, 50 on the Aura row and 0
@@ -63909,6 +64331,9 @@ bar's `ReserveEach` and `ReserveNoun` and its cost line's reserve sentence (`Cat
 `Cataclysm.LevelCosts.`; `tools/tests/test_a_skills_level_lowers_its_costs.py`, new; one in
 `sim/tests/test_skill_levels.py`; `tools/tests/test_skill_levels_port.py` pins the new constant. Issue
 [#2802](https://github.com/sdubois777/Cataclysm/issues/2802).
+
+**SUPERSEDED IN PART: since the entry of 2026-12-21, "A skill's mana cost rises with its level", a level RAISES the mana
+cost. The Fervour cost and the reserves fall as this entry says.**
 
 ### SAID FIRST
 

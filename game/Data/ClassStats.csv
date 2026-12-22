@@ -64,3 +64,9 @@ Saboteur_max_mana,Saboteur,max_mana,60.0,7.0
 Saboteur_damage_reduction,Saboteur,damage_reduction,1.0,0.02
 Saboteur_area_of_effect,Saboteur,area_of_effect,110.0,0.0
 Saboteur_movement_speed,Saboteur,movement_speed,4.5,0.0
+Singularity_max_health,Singularity,max_health,110.0,16.0
+Singularity_max_mana,Singularity,max_mana,60.0,7.0
+Singularity_armor,Singularity,armor,20.0,2.5
+Singularity_crowd_control_resistance,Singularity,crowd_control_resistance,5.0,0.1
+Singularity_area_of_effect,Singularity,area_of_effect,110.0,0.0
+Singularity_movement_speed,Singularity,movement_speed,3.8,0.0

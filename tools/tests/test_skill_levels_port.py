@@ -36,6 +36,7 @@ def constant(name: str) -> str:
     ("MaxLevel", "MAX_LEVEL"),
     ("DamageFactorPerLevel", "DAMAGE_FACTOR_PER_LEVEL"),
     ("CostFactorPerLevel", "COST_FACTOR_PER_LEVEL"),
+    ("ManaCostFactorPerLevel", "MANA_COST_FACTOR_PER_LEVEL"),
     ("PriceShareOfTheCharacters", "PRICE_SHARE_OF_THE_CHARACTERS"),
     ("NonDamagingShare", "NON_DAMAGING_SHARE"),
     ("SkillInEffectSeconds", "SKILL_IN_EFFECT_SECONDS"),

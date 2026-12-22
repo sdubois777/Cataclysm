@@ -719,7 +719,7 @@ A player carrying several damage types will have far more skills available than 
 | Heavy Attack (RMB) | No cooldown: each use takes 1.2 to 2.2 swings at the weapon's own attack speed, so attack speed shortens it. More impactful hits with slower or longer animations. Often the primary damage button. |
 | Special (Q) | Highly varied — traps, deployables, grenades, pets, terrain effects. Defines playstyle more than any other slot. |
 | Support (W) | Buffs, shields, stances, curses, banners. Shorter to medium duration utility. |
-| Aura (E) | Persistent AOE effect centered on the player. Reserves maximum mana (health under Water to Blood) while active, and costs nothing per second. Toggled on and off. |
+| Aura (E) | Persistent AOE effect centered on the player. Reserves a percentage of maximum mana (of maximum health under Water to Blood) while active, and costs nothing per second. Toggled on and off. |
 | Ultimate (R) | High-impact, long cooldown. Reserved for critical moments or boss phases. |
 | Movement (Space) | Gap closers, escapes, repositioning tools. Some also deal damage or deploy effects on use. |
 
@@ -797,7 +797,7 @@ Two things limit how often a skill is used: a cooldown in seconds, and a mana co
 | Special | 5s | 3–10s | 40 |
 | Movement | 5s | 3–10s | 20 |
 | Ultimate | 20s | 12–40s | 150 |
-| Aura | none | — | reserves 50 while on; nothing per use |
+| Aura | none | — | reserves 25% of maximum mana while on; nothing per use |
 
   
 
@@ -809,7 +809,7 @@ Two things limit how often a skill is used: a cooldown in seconds, and a mana co
 
   
 
-**The numbers above are quoted at level 100, and scale down with character level**, all but the Aura's reservation, which is flat and is described below. A cost that never moved would be crippling at level 1 and beneath notice at level 100, because a Ravager's mana pool runs from 40 to 436. Costs ride the default mana progression, so a skill takes the same share of a pool at both ends. What the player reads is still a flat quantity of mana.
+**The numbers above are quoted at level 100, and scale down with character level**, all but the Aura's reservation, which is a percentage of maximum mana and is described below. A cost that never moved would be crippling at level 1 and beneath notice at level 100, because a Ravager's mana pool runs from 40 to 436. Costs ride the default mana progression, so a skill takes the same share of a pool at both ends. What the player reads is still a flat quantity of mana. **They are also quoted at skill level 1.** The skill's own level raises its mana cost by 1.0216 a level, to about 1.5 times at skill level 20 (the owner's ruling of 2026-12-21; "What a Skill Levels" in section V).
 
   
 
@@ -826,7 +826,7 @@ The basic attack returns 6 mana each time it lands. At a typical 1.3 attacks per
   
 
   - **The basic attack is one button and no rotation.** It is held on a target rather than pressed repeatedly, and it is income for being in a fight rather than a filler action.
-  - **The Heavy Attack is affordable from mana regeneration alone.** Used again the moment each use ends, at a weapon's base attack speed, it costs about 10 mana per second against the 10.9 per second a character regenerates at level 100. It works with no basic attacks landing at all. Mana on hit pays for the other slots, so it is a supplement and never the thing that makes the primary damage button function.
+  - **At skill levels 1 to 3 the Heavy Attack is affordable from mana regeneration alone.** Used again the moment each use ends, at a weapon's base attack speed, it costs about 10 mana per second against the 10.9 per second a character regenerates at level 100. It works with no basic attacks landing at all. From skill level 4 a level 100 character spends more than it regenerates: 12.6 mana per second at skill level 10 and 15.6 at skill level 20. Used without a pause at skill level 20 it empties a full pool of 644 mana in about 137 seconds. To go on without end, the player spends about a fifth of the time on the basic attack instead, about two swings for every five Heavy Attacks; the two cannot be used at once. That is still far from five weak uses for one real one. Until 2026-12-21 a skill's level lowered its mana cost, and regeneration alone paid for the Heavy Attack at every level.
 
   
 
@@ -842,37 +842,39 @@ The basic attack returns 6 mana each time it lands. At a typical 1.3 attacks per
 
   
 
-Using every skill the moment it returns costs 36.15 mana per second at the slots' reference figures, the Heavy Attack's 12 every 1.5 swings of a weapon striking 1.3 times a second among them (35.75 until 2026-12-16, when it was 15 every 1.5 seconds), the same for all three classes because the costs are flat. With each skill's own figures it depends on the weapon: across the 38 weapon kits, one weapon's five priced skills cost 17.2 to 37.5 mana per second, 34.1 at the median (measured 2026-12-03, before Heavy skills lost their cooldowns; not measured since). So a character can spend everything for roughly half a minute and must then choose which skills to keep using. The Ritualist is the exception and is meant to be: sustaining its whole kit is what its mana pool and regeneration are for.
+Using every skill the moment it returns costs 36.15 mana per second at the slots' reference figures, the Heavy Attack's 12 every 1.5 swings of a weapon striking 1.3 times a second among them (35.75 until 2026-12-16, when it was 15 every 1.5 seconds), the same for all three classes because the costs are flat. With each skill's own figures it depends on the weapon: across the 38 weapon kits, one weapon's five priced skills cost 17.2 to 37.5 mana per second, 34.1 at the median (measured 2026-12-03, before Heavy skills lost their cooldowns; not measured since). **Those are skill level 1's costs.** With every skill at level 20 the reference kit costs 54.3 mana per second, and everything on cooldown lasts a Ravager 12 seconds, a Masochist 19 and a Ritualist 65. So at skill level 1 a character can spend everything for roughly half a minute and must then choose which skills to keep using. The Ritualist is the exception and is meant to be: sustaining its whole kit is what its mana pool and regeneration are for.
 
   
 
-**An aura reserves mana while it is on, and costs nothing else.** Switching one on costs nothing, and it costs nothing a second. While it is on it reserves **50 maximum mana at skill level 1**. The aura skill's own level lowers that by the cost factor every skill cost has, 0.9642 a level, to **about 25 at skill level 20**. It never grows with the character's level, which is what makes an aura hard to hold early and easy to hold late.
+**An aura reserves mana while it is on, and costs nothing else.** Switching one on costs nothing, and it costs nothing a second. While it is on it reserves **25% of maximum mana at skill level 1**. The aura skill's own level lowers that by the factor every reserve and Fervour cost has, 0.9642 a level, to **about 12.5% at skill level 20**. A percentage, because the owner asked for one on 2026-12-02 (issue #3021): "Aura abilities should change to be a % of your maximum mana I think". What makes auras easier to hold as a character grows is therefore the aura's own skill level and the stats that lower a reservation; more maximum mana does not lower the share an aura takes.
 
   
 
   - **Reserved mana cannot be spent.** Maximum mana is unchanged. Current mana is held at or below the maximum less what is reserved, and regeneration refills only to that ceiling. A condition that reads a percentage of mana reads it against the unreserved maximum.
   - **Switching an aura on needs room against the maximum**, not against current mana: the unreserved maximum must be at least the aura's reservation.
-  - **A held aura's reservation follows the skill and the stats while it is on.** A skill level gained, or a reduction put on or taken off, moves it at once (ruled 2026-11-27). If it grows past what is unreserved, current mana is held to the new ceiling and the aura stays on; only a reservation larger than the whole maximum switches it off.
+  - **A held aura's reservation follows the skill and the stats while it is on.** A skill level gained, or a reduction put on or taken off, moves it at once (ruled 2026-11-27), and a change to maximum mana moves it within a second. If it grows past what is unreserved, current mana is held to the new ceiling and the aura stays on; only when the auras together would reserve more than the whole maximum is the newest switched off. A maximum that falls switches none off, because every reservation falls with it.
   - **The key an aura sits on does not change its reservation.** A skill keeps the numbers of the slot it was made for on any key (ruled 2026-10-25), and the Ultimate key has no doubling of its own: the draft that said it did was corrected on 2026-11-27. Timed auras such as Living Pyre reserve nothing and pay their slot's cost once.
-  - **Under Water to Blood**, where maximum mana is 0, an aura reserves the same number of health points instead, as every cost converts one for one under that option. The row that lets a skill spend 3 health for each mana when mana is short does not apply to a reservation, which is not a payment that runs short (ruled 2026-11-27).
-  - **Three stats lower it**, in this order: `mana_reserve_reduction`, a flat amount off each aura; `mana_reserve_percent_less`, percents that are summed, a negative one raising the reservation; and `mana_reserve`, "more" rows that each multiply. The summed percent reduction stops at 75%, and no aura reserves less than 1. **The same 75% cap holds for Fervour's summed reduction.**
+  - **Under Water to Blood**, where maximum mana is 0, an aura reserves the same percentage of maximum health instead (ruled 2026-12-21; the same number of points until then). **Reserved health counts as missing health**, because every condition reads health against the whole maximum. So two auras at skill level 1 hold half of the health, and every effect that works "at or below half health" is then always on. That is the rule as it stands and it costs half the health; it could be too strong, and play will say. At skill level 2 two auras hold a little less than half, and three auras hold half or more up to skill level 12. One point of health always stays unreserved, so four auras at skill level 1, which is the whole of it, do not fit. The row that lets a skill spend 3 health for each mana when mana is short does not apply to a reservation, which is not a payment that runs short (ruled 2026-11-27).
+  - **Three stats lower it**, in this order: `mana_reserve_reduction`, points of percentage off each aura ("Each aura you hold reserves 2.5%-7.5% less of your maximum mana"); `mana_reserve_percent_less`, percents that are summed, a negative one raising the reservation; and `mana_reserve`, "more" rows that each multiply. The summed percent reduction stops at 75%, and no aura reserves less than 1 mana. **The same 75% cap holds for Fervour's summed reduction.**
 
   
 
-The project owner asked for it on 2026-11-27, choosing "Reserve, don't drain": "I think we may need to adjust the mana cost of auras across the board. I have a lvl 100 character with 500+ mana and I can't even keep my auras going. That feels a bit extreme. It should be difficult to maintain them at low levels, but get easier. Players will likely be running more than one at a time, and right now that's impossible." **The numbers -- 50, the halving by skill level 20, the 75% cap and the floor of 1 -- are the coordinating session's rulings within the owner's delegation**, not the owner's own. The shape is Path of Exile 2's Spirit, a flat reservation lowered by the skill's level. Until 2026-11-27 an aura drained 20 mana a second instead, scaled with character level like every other cost, so at level 100 only the Ritualist's regeneration could keep one on.
+The project owner asked for it on 2026-11-27, choosing "Reserve, don't drain": "I think we may need to adjust the mana cost of auras across the board. I have a lvl 100 character with 500+ mana and I can't even keep my auras going. That feels a bit extreme. It should be difficult to maintain them at low levels, but get easier. Players will likely be running more than one at a time, and right now that's impossible." **The numbers -- 25%, the halving by skill level 20, the 75% cap and the floor of 1 -- are the coordinating session's rulings within the owner's delegation**, not the owner's own, and are first guesses. Path of Exile reserves percentages of mana the same way: 50% for Wrath, Hatred, Grace and Determination, 25% for Herald of Ash and Herald of Ice. From 2026-11-27 to 2026-12-21 an aura reserved a flat 50. Until 2026-11-27 an aura drained 20 mana a second instead, scaled with character level like every other cost, so at level 100 only the Ritualist's regeneration could keep one on.
 
   
 
-**How many auras fit, with no gear and no attribute points**, each at skill level 1 and reserving 50, keeping enough unreserved mana for one Ultimate and one Special at that level's costs (190 at level 100). The Default line is every class without its own mana line: the Masochist, Shadow, Soul Collector, Bulwark, Berserker and Saboteur. Mind, gear and the aura's own level all raise these counts, so they are the floor. At high level the six keys and the damage types a character carries bind before mana does.
+**How many auras fit, with no gear and no attribute points**, by the auras' own skill level, keeping enough unreserved mana for one Ultimate and one Special at skill level 1's costs (190 at level 100). The Default line is every class without its own mana line: the Masochist, Shadow, Soul Collector, Bulwark and Berserker. The counts at skill level 1 are the same at character levels 1, 20, 50 and 100, but for the Singularity and the Saboteur, who fit 3 at character level 1. The stats that lower a reservation raise these counts. More maximum mana raises them only by making the Ultimate and the Special a smaller share of it, and never past the last row.
 
   
 
-| Class line | Level 1 | Level 20 | Level 50 | Level 100 | First level one fits |
+| Class line, at character level 100 | Aura skill level 1 (25%) | 5 (21.6%) | 10 (18.0%) | 15 (15.0%) | 20 (12.5%) |
 | :-- | :-: | :-: | :-: | :-: | :-: |
-| Default line | 0 (50 mana) | 2 (164) | 4 (344) | 9 (644) | 5 |
-| Ravager | 0 (40) | 1 (116) | 2 (236) | 4 (436) | 13 |
-| Necromancer | 1 (70) | 3 (241) | 8 (511) | 15 (961) | 1 |
-| Ritualist | 1 (90) | 5 (318) | 11 (678) | 21 (1,278) | 1 |
+| Default line (644 mana) | 2 | 3 | 3 | 4 | 5 |
+| Ravager (436) | 2 | 2 | 3 | 3 | 4 |
+| Singularity and Saboteur (753) | 2 | 3 | 4 | 4 | 5 |
+| Necromancer (961) | 3 | 3 | 4 | 5 | 6 |
+| Ritualist (1,278) | 3 | 3 | 4 | 5 | 6 |
+| Any class, the whole pool given to auras | 4 | 4 | 5 | 6 | 7 |
 
   
 
@@ -1603,6 +1605,38 @@ The Soul Collector, the Necromancer and the Shadow, added on 2026-11-24 with the
 
 
 **Where the shapes come from.** In Diablo II the Necromancer gains 1.5 life and 2 mana a level against the Barbarian's 2 and 1. In Path of Exile the Shadow starts with 57 life against the Marauder's 66. So a summoner trades health for mana, and an assassin starts with less health than a fighter. Every number is a judgement under the owner's delegation of unstated numbers, and `docs/DECISIONS.md` has the sources.
+
+
+
+### **The First Void Class Stat Line**
+
+The Singularity, added on 2026-12-21, before its passive tree. The other two Void classes, the Avatar of Madness and The Maw, get their lines together with their trees. Values are at level 100 with no gear and no attribute points spent, for the same stats as the Death table. **A Void character with no point spent in any class tree stands on this line**, because the Singularity is the first of the Void's three classes.
+
+
+
+| Stat | Singularity |
+| :-- | :-: |
+| Maximum Health | 1,694 |
+| Maximum Mana | 753 |
+| Maximum Energy Shield | 0 |
+| Health Regeneration | 15.85 |
+| Mana Regeneration | 10.9 |
+| Armor | 267.5 |
+| Evasion | 0 |
+| Damage Reduction | 0 |
+| Crowd Control Resistance | 14.9 |
+| Critical Strike Multiplier | 150% |
+| Area of Effect | 110% |
+| Movement Speed | 3.8 |
+| Class Resource | 100 |
+
+
+
+**Singularity.** It drags enemies together and stands beside them, with no minions in front of it. So it has more health than the default line, some armor and a little crowd control resistance. Its area of effect is a tenth above the default, as the Ritualist's and the Saboteur's are, because area is what the class is about. Its mana is the Saboteur's, between a fighter's and a summoner's. It is slower on foot, because enemies come to it. It refuses evasion, energy shield, damage reduction and leech.
+
+
+
+**Every number is a first guess**, decided by the coordinating session under the owner's delegation of unstated numbers, beside the nearest existing class. Nobody has played it. `docs/DECISIONS.md` (2026-12-21) has a reason for each and the pages read.
 
 
 
@@ -2374,7 +2408,8 @@ Skills in Cataclysm are not learned independently. They are determined entirely 
 | The cap | 20, and no higher than the level paired with the character's level; experience above it is kept | Path of Exile's gems, Diablo II's hard points and Last Epoch's default are all 20 |
 | What a level does | Multiplies the skill's damage percentage by 1.0567: level 20 deals 2.85 times level 1 | Path of Exile's Cleave, 179.4% of base damage at gem level 1 to 511.2% at 20 |
 | Where it applies | The skill's percentage multiplies the weapon part of the blow before the increases and the "more" multipliers, so the factor is in the base bucket | The three-bucket pipeline's base, as Path of Exile's skill percentage is |
-| Its costs | Each level multiplies its mana cost, its Fervour cost and what each thing it makes reserves by 0.9642, so level 20 costs half of level 1; a reserve already held is re-priced when the skill levels. Cooldowns do not move | The owner's ruling of 2026-11-21 (issue #2802), "leveling the skill lowers the cost and increases the damage"; the curve is a judgement between Path of Exile's Enlighten Support and Diablo II's Teleport |
+| Its mana cost | Each level multiplies it by 1.0216, so level 20 costs about 1.5 times level 1. A first guess, to tune in play | The owner, 2026-12-02 (issue #3021): "as skills level their man costs should go up probably, but not in a flat manner because we still want them to be playable for players as they're leveling"; on 2026-12-21 the owner took the coordinating session's pick of about 1.5. Path of Exile's Cleave costs 7 mana at gem level 1 and 13 at 20 (poedb.tw). From 2026-11-21 until then the mana cost fell with the costs below |
+| Its Fervour cost and its reserves | Each level multiplies its Fervour cost and what it reserves, for each thing it makes or as an aura, by 0.9642, so level 20 costs half of level 1; a reserve already held is re-priced when the skill levels. Cooldowns do not move | The owner's ruling of 2026-11-21 (issue #2802), "leveling the skill lowers the cost and increases the damage"; the curve is a judgement between Path of Exile's Enlighten Support and Diablo II's Teleport |
 | Its ailments and minions | Multiplied by the skill's level too, read once when the ailment is laid, the minion summoned or the thrall taken: a burn, poison or bleed the skill applies, its minions' attacks and their explosions, and its thralls' blows. Void Splinter, a share of health, is credited and not multiplied. A burn a minion or a thrall sets is flat, not a share of the blow, so it takes the same factor itself, read when the minion was summoned or the thrall taken (issue #2784, ruled 2026-11-22); until then a minion's burn took none | The owner's ruling of 2026-11-19, "Yes, they scale too": Path of Exile's ground, minion and trap damage grow with gem level (poedb.tw: Caustic Arrow's ground 8.8 to 1,927 a second from gem 1 to 20) |
 
   
@@ -2383,7 +2418,7 @@ Skills in Cataclysm are not learned independently. They are determined entirely 
 
   
 
-**WHAT EARNS A SKILL EXPERIENCE.** Everything the skill's own effects deal to a creature's health: its strikes, the projectiles it fires, an axe it throws, a zone's blast and its ground, the burns, poisons and bleeds it applies and its Void Splinter, its ailment's damage paid early, its tether's burn, and the casts of a gadget or trap that carries it, in and after their use. A skill's buried axe credits it at every leap. Summon Imp is credited with what its imps deal -- every imp it makes, a replacement or one made at a kill included; Subjugate with what its thralls' blows deal and the burns they lay. A Deployable skill is credited with what the machines it places deal -- Bolt Turret's turret, Ballista's ballista, Iron Fortress's ballistas and spike traps -- each blow on a creature sized by the skill's level when the machine was placed, as an imp's is by Summon Imp's at its summoning; a trap skill's trap is a trap that carries its skill. Damage a passive, a worn row or a set bonus adds on top -- a spread copy, an explosion when an ailment ends, a minion's or a thrall's explosion at its death, a Chorus repeat, retaliation -- credits nothing, nor does a minion no skill made (a risen imp, a Warhound, Tyrant's Minion), nor an ailment a thrall rolls from its own chances. **A SKILL IN EFFECT THAT DEALT A CREATURE NO DAMAGE EARNS A QUARTER OF ITS KILL** (the owner, 2026-12-03, issue #3030): at a creature's death, each skill that removed none of its health but was in effect -- an aura switched on, however long ago, or any other skill used in the 10 seconds before -- earns 0.25 of the kill's skill experience, raised by `skill_experience_gain` as every share is. A skill that removed health keeps its damage share and gets no quarter on top; the basic attack still earns nothing; a skill on the bar that was not used earns nothing. A level of such a skill lowers its costs and its reservation as any level does; it does not yet make the effect stronger.
+**WHAT EARNS A SKILL EXPERIENCE.** Everything the skill's own effects deal to a creature's health: its strikes, the projectiles it fires, an axe it throws, a zone's blast and its ground, the burns, poisons and bleeds it applies and its Void Splinter, its ailment's damage paid early, its tether's burn, and the casts of a gadget or trap that carries it, in and after their use. A skill's buried axe credits it at every leap. Summon Imp is credited with what its imps deal -- every imp it makes, a replacement or one made at a kill included; Subjugate with what its thralls' blows deal and the burns they lay. A Deployable skill is credited with what the machines it places deal -- Bolt Turret's turret, Ballista's ballista, Iron Fortress's ballistas and spike traps -- each blow on a creature sized by the skill's level when the machine was placed, as an imp's is by Summon Imp's at its summoning; a trap skill's trap is a trap that carries its skill. Damage a passive, a worn row or a set bonus adds on top -- a spread copy, an explosion when an ailment ends, a minion's or a thrall's explosion at its death, a Chorus repeat, retaliation -- credits nothing, nor does a minion no skill made (a risen imp, a Warhound, Tyrant's Minion), nor an ailment a thrall rolls from its own chances. **A SKILL IN EFFECT THAT DEALT A CREATURE NO DAMAGE EARNS A QUARTER OF ITS KILL** (the owner, 2026-12-03, issue #3030): at a creature's death, each skill that removed none of its health but was in effect -- an aura switched on, however long ago, or any other skill used in the 10 seconds before -- earns 0.25 of the kill's skill experience, raised by `skill_experience_gain` as every share is. A skill that removed health keeps its damage share and gets no quarter on top; the basic attack still earns nothing; a skill on the bar that was not used earns nothing. A level of such a skill raises its mana cost and lowers its Fervour cost and its reservation as any level does; it does not yet make the effect stronger.
 
   
 
@@ -2944,7 +2979,7 @@ of its uses.
 
   
 
-**Knocking a target back and knocking a target down are two different effects, and only one of them is covered.** Twelve weapon skills push or floor an enemy, and they do not all do the same thing.
+**Knocking a target back and knocking a target down are two different effects, and only one of them is covered.** Many weapon skills push or floor an enemy, and they do not all do the same thing.
 
   
 
@@ -2955,7 +2990,7 @@ of its uses.
 
   
 
-**A knockdown is a hard stop, so it carries all three parts of the rule.** It stops the target acting for a stated number of seconds, which is the whole of what a stun does; the target simply happens to be on the floor. Two Ultimates knock down for longer than every stun any skill grants, which run 0.75 to 1.5 seconds: Warlord's Decree for 2 seconds and Cataclysm for 3. Leaving knockdown outside the rule would mean the longest hold in the game is the one nothing limits, and that it works on a boss while Shield Bash's 1.5 seconds does not. Shorter knockdowns exist as well, the Death Whip's Last Toll for 1.5 seconds and the Death Greataxe's Open Grave for 1 (issue #2885, 2026-11-24), and the rule covers them as it covers a stun of the same length: a knockdown is a hard stop whatever its length. The same exemption applies as for stun: a skill whose stated effect is to knock down ignores the damage threshold, and does **not** ignore boss immunity or the immunity window. The two share one window rather than one each, because two 3-second holds taken in turn is exactly the failure the window exists to stop.
+**A knockdown is a hard stop, so it carries all three parts of the rule.** It stops the target acting for a stated number of seconds, which is the whole of what a stun does; the target simply happens to be on the floor. Six Ultimates knock down for longer than every stun any skill grants, which run 0.75 to 1.5 seconds: Warlord's Decree, The Gathering, Collapse, No Way Out and Fallen Moon for 2 seconds and Worldbreaker for 3. Leaving knockdown outside the rule would mean the longest hold in the game is the one nothing limits, and that it works on a boss while Shield Bash's 1.5 seconds does not. Shorter knockdowns exist as well, among them the Death Whip's Last Toll for 1.5 seconds and the Death Greataxe's Open Grave for 1 (issue #2885, 2026-11-24), and the rule covers them as it covers a stun of the same length: a knockdown is a hard stop whatever its length. The same exemption applies as for stun: a skill whose stated effect is to knock down ignores the damage threshold, and does **not** ignore boss immunity or the immunity window. The two share one window rather than one each, because two 3-second holds taken in turn is exactly the failure the window exists to stop.
 
   
 
@@ -2983,7 +3018,7 @@ of its uses.
 
   
 
-**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — every Heavy strike and projectile that is not a trap takes 1.2 to 2.2 swings to use, about 0.8 to 1.7 seconds at a weapon's base attack speed (no cooldown since 2026-12-16) — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. The halving above is what holds them, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
+**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — every Heavy strike and projectile that is not a trap takes 1.2 to 2.2 swings to use, about 0.8 to 1.7 seconds at a weapon's base attack speed (no cooldown since 2026-12-16) — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. Some pulls can land often as well: Death Grip and the Void Warhammer's Weight pull on every blow their user lands, and the Specials Gallows Chain, Dark Star and Snare Line pull whatever they catch. The halving above is what holds all of these, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
 
   
 

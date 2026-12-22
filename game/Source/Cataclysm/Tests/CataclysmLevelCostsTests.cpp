@@ -24,11 +24,12 @@
 #include "Tests/CataclysmTestWorld.h"
 
 /**
- * A SKILL'S LEVEL LOWERS ITS COSTS, AND WHAT IT MADE IS RE-PRICED WHEN IT LEVELS. Issue #2802.
+ * A SKILL'S LEVEL LOWERS ITS FERVOUR COST AND ITS RESERVES, AND WHAT IT MADE IS RE-PRICED WHEN IT LEVELS. Issue #2802.
+ * Its MANA cost fell too until 2026-12-21; it rises now, and `Cataclysm.ManaCostByLevel.` tests that (issue #3021).
  *
  * The owner, 2026-11-21: "make it so leveling the skill lowers the cost and increases the damage ... That way, the
  * higher you level Subjugate the more mobs you can control." Ruled by the coordinating session the same day: each
- * level multiplies a skill's mana cost, its Fervour cost and what each thing it makes reserves by 0.9642, so level 20
+ * level multiplies a skill's Fervour cost and what each thing it makes reserves by 0.9642, so level 20
  * costs half of level 1; and a held reserve is RE-PRICED when its skill levels, not priced once at the take, because a
  * thrall is taken for good.
  *
@@ -157,10 +158,10 @@ bool FCataclysmLevelCostsFactorTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// LC2. A skill's Fervour and mana costs fall with its level; another skill's do not.
+// LC2. A skill's Fervour cost falls with its level.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLevelCostsCostsFallTest,
-	"Cataclysm.LevelCosts.ASkillsManaAndFervourCostsFallWithItsLevel",
+	"Cataclysm.LevelCosts.ASkillsFervourCostFallsWithItsLevel",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmLevelCostsCostsFallTest::RunTest(const FString&)
@@ -174,15 +175,12 @@ bool FCataclysmLevelCostsCostsFallTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 	FCostsPlayer Player = StaffPlayerIn(World);
 	const UCataclysmSkillTemplate* Take = Player.IsUsable() ? SkillOfRow(Player.Abilities, Subjugate) : nullptr;
-	const UCataclysmSkillTemplate* Lance = Player.IsUsable() ? SkillOfRow(Player.Abilities, Compel) : nullptr;
-	if (!TestTrue(TEXT("set-up: a possessed player holding the Staff's Subjugate and Compel"), Take && Lance))
+	if (!TestTrue(TEXT("set-up: a possessed player holding the Staff's Subjugate"), Take != nullptr))
 	{
 		return false;
 	}
 	const float FervourAtOne = Take->FervourCostFor(Player.Abilities);
-	const float ManaAtOne = Take->ManaCostFor(Player.Abilities);
-	const float CompelManaBefore = Lance->ManaCostFor(Player.Abilities);
-	if (!TestTrue(TEXT("set-up: Subjugate costs Fervour and mana at level 1"), FervourAtOne > 0.0f && ManaAtOne > 0.0f))
+	if (!TestTrue(TEXT("set-up: Subjugate costs Fervour at level 1"), FervourAtOne > 0.0f))
 	{
 		return false;
 	}
@@ -194,9 +192,6 @@ bool FCataclysmLevelCostsCostsFallTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("its Fervour cost is level 10's factor times level 1's"), Take->FervourCostFor(Player.Abilities),
 			  FervourAtOne * AtTen, 0.01f);
-	TestEqual(TEXT("and its mana cost too"), Take->ManaCostFor(Player.Abilities), ManaAtOne * AtTen, 0.01f);
-	TestEqual(TEXT("CONTROL: Compel, not levelled, costs what it did"), Lance->ManaCostFor(Player.Abilities),
-			  CompelManaBefore, 0.001f);
 	return true;
 }
 

@@ -569,9 +569,9 @@ bool FCataclysmCreationClassesPerDamageTypeTest::RunTest(const FString&)
 	// a repeat here is a copying mistake rather than a design.
 	TestEqual(TEXT("twenty-four distinct classes"), EveryClass.Num(), 24);
 
-	// THE VERTICAL SLICE'S OWN THREE, BY NAME, because they are the three that
-	// have stat lines in `game/Data/ClassStats.csv` and the ones a change to
-	// this list is most likely to be about.
+	// THE VERTICAL SLICE'S OWN THREE, BY NAME, and in their order: the first is
+	// the class a new Demonic character stands on before it spends a point
+	// (`UCataclysmPlayerClassStats::ClassFor`).
 	const TArray<FName>& Demonic =
 		UCataclysmCharacterCreation::ClassesFor(FName(TEXT("Demonic")));
 	TestEqual(TEXT("Demonic unlocks the Ravager first"), Demonic[0],

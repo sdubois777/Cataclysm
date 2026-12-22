@@ -38,6 +38,7 @@ def test_the_two_shares_give_different_figures_so_the_script_has_something_to_ch
     import openpyxl
 
     import reapply_skill_damage_workbook as base
+    from before_heavy_no_cooldown import written_then
 
     book = openpyxl.load_workbook(script.WORKBOOK, read_only=False)
     _, slots = base.plan_slots(book)
@@ -46,7 +47,8 @@ def test_the_two_shares_give_different_figures_so_the_script_has_something_to_ch
     rows = []
     for cells in sheet.iter_rows(min_row=2):
         value = {column: cells[at[column] - 1].value for column in base.SKILL_COLUMNS}
-        if base.empty(value[base.NAME]):
+        # A HEAVY WRITTEN SINCE IS LEFT OUT: it would move the middle both shares' figures are solved from.
+        if base.empty(value[base.NAME]) or not written_then(value[base.SLOT], value[base.NAME]):
             continue
         stated = None if base.empty(value[base.DAMAGE_PERCENT]) else float(value[base.DAMAGE_PERCENT])
         rows.append(skill_damage.Row(str(value[base.NAME]), str(value[base.SLOT] or ""), str(value[base.SHAPE] or ""),

@@ -634,7 +634,9 @@
 				"bRaisedFromTheDead": true,
 				"bHealthKeptLive": true,
 				"TypeHealth": 160,
-				"HealthFromRows": 40
+				"HealthFromRows": 40,
+				"HealthShare": 0.5,
+				"DamageShare": 0.75
 			}
 		]
 	},

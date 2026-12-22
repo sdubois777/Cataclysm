@@ -63,17 +63,32 @@ double UCataclysmSkillLevels::CostFactor(int32 SkillLevel)
 	return FMath::Pow(CostFactorPerLevel, static_cast<double>(FMath::Clamp(SkillLevel, FirstLevel, MaxLevel) - 1));
 }
 
-double UCataclysmSkillLevels::CostFactorOf(const UGameplayAbility* Ability)
+double UCataclysmSkillLevels::ManaCostFactor(int32 SkillLevel)
+{
+	return FMath::Pow(ManaCostFactorPerLevel, static_cast<double>(FMath::Clamp(SkillLevel, FirstLevel, MaxLevel) - 1));
+}
+
+int32 UCataclysmSkillLevels::LevelPricedAt(const UGameplayAbility* Ability)
 {
 	// A SKILL PRICED FOR A SCREEN, NOT GRANTED, at the level it is shown at. Issue #2804.
 	if (const UCataclysmSkillTemplate* Shown = Cast<const UCataclysmSkillTemplate>(Ability);
 		Shown && Shown->PreviewSkillLevel > 0)
 	{
-		return CostFactor(Shown->PreviewSkillLevel);
+		return Shown->PreviewSkillLevel;
 	}
 	const FName Row = RowThatLevels(Ability);
 	const ACataclysmPlayerState* Holder = Row.IsNone() ? nullptr : PlayerHolding(Ability);
-	return Holder ? CostFactor(Holder->SkillLevelOf(Row)) : 1.0;
+	return Holder ? Holder->SkillLevelOf(Row) : FirstLevel;
+}
+
+double UCataclysmSkillLevels::CostFactorOf(const UGameplayAbility* Ability)
+{
+	return CostFactor(LevelPricedAt(Ability));
+}
+
+double UCataclysmSkillLevels::ManaCostFactorOf(const UGameplayAbility* Ability)
+{
+	return ManaCostFactor(LevelPricedAt(Ability));
 }
 
 void UCataclysmSkillLevels::RepriceReservesOf(const ACataclysmPlayerState* Holder, FName SkillRow)
