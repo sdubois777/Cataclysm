@@ -235,7 +235,47 @@ TArray<FCataclysmEnemyAbility> ACataclysmVoidNexusCharacter::EnemyAbilities() co
 float ACataclysmVoidNexusCharacter::FightSeconds() const
 {
 	const UWorld* World = GetWorld();
-	return World && FightBeganAt >= 0.0f ? static_cast<float>(World->GetTimeSeconds()) - FightBeganAt : -1.0f;
+	return World && FightBeganAt >= 0.0f
+		? SecondsBeforeTheLoad + static_cast<float>(World->GetTimeSeconds()) - FightBeganAt
+		: -1.0f;
+}
+
+void ACataclysmVoidNexusCharacter::FightToSave(float& OutSeconds, TArray<int32>& OutDarkSeals) const
+{
+	// SAVED AGAIN BEFORE THE PLAYER'S FIRST ACTION AFTER A LOAD, it is what the load put back.
+	OutSeconds = FightBeganAt < 0.0f && SecondsBeforeTheLoad > 0.0f ? SecondsBeforeTheLoad : FightSeconds();
+	OutDarkSeals.Reset();
+	for (const TWeakObjectPtr<ACataclysmNexusSeal>& Seal : DarkSeals)
+	{
+		if (Seal.IsValid())
+		{
+			OutDarkSeals.Add(Seal->Which());
+		}
+	}
+}
+
+void ACataclysmVoidNexusCharacter::GoOnFromASave(float Seconds, const TArray<int32>& Dark)
+{
+	using Fight = FCataclysmVoidNexusFight;
+	if (Seconds < 0.0f)
+	{
+		return;
+	}
+	SecondsBeforeTheLoad = Fight::ResumeAt(Seconds);
+	DevoursLanded = Fight::DevoursBy(SecondsBeforeTheLoad);
+	ErasesBegun = Fight::ErasesDueBy(SecondsBeforeTheLoad);
+	DarkSeals.Reset();
+	const TArray<ACataclysmNexusSeal*> Room = ACataclysmNexusSeal::AllIn(GetWorld());
+	for (const int32 Which : Dark)
+	{
+		if (Room.IsValidIndex(Which) && Room[Which]->IsLit() && DarkSeals.Num() < Fight::DevoursASealStaysDark)
+		{
+			Room[Which]->SetLit(false);
+			DarkSeals.Add(Room[Which]);
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Void Nexus: its fight goes on from %.1f s, saved at %.1f, with %d dark seal(s)"),
+		   SecondsBeforeTheLoad, Seconds, DarkSeals.Num());
 }
 
 bool ACataclysmVoidNexusCharacter::IsEraseDue() const
@@ -676,7 +716,10 @@ void ACataclysmVoidNexusCharacter::ClearTheFloorOfItsAttacks()
 	{
 		DevourMarker->Dismiss();
 	}
-	for (const TWeakObjectPtr<ACataclysmNexusSeal>& Seal : Seals)
+	// THE DARK ONES BESIDE THE REST, because a load puts those out before the fight goes on and finds its seals.
+	TArray<TWeakObjectPtr<ACataclysmNexusSeal>> ToLight = Seals;
+	ToLight.Append(DarkSeals);
+	for (const TWeakObjectPtr<ACataclysmNexusSeal>& Seal : ToLight)
 	{
 		if (Seal.IsValid())
 		{
@@ -690,7 +733,8 @@ void ACataclysmVoidNexusCharacter::ClearTheFloorOfItsAttacks()
 void ACataclysmVoidNexusCharacter::HandleDeath()
 {
 	ClearTheFloorOfItsAttacks();
-	if (ACataclysmDungeonGameMode* Mode = Dungeon())
+	ACataclysmDungeonGameMode* Mode = Dungeon();
+	if (Mode)
 	{
 		Mode->EndTheVoidlings(TEXT("the Void Nexus's death"));
 	}
@@ -700,6 +744,13 @@ void ACataclysmVoidNexusCharacter::HandleDeath()
 		Brain->CancelWindUp();
 	}
 	Super::HandleDeath();
+
+	// AND WHAT IT DROPPED, WHICH FELL WHERE IT STOOD: on the way out, which takes the player on contact. After the call
+	// above, which drops both its own loot and the hoard.
+	if (Mode)
+	{
+		Mode->MoveDropsOutOfTheStairsReach();
+	}
 }
 
 void ACataclysmVoidNexusCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)

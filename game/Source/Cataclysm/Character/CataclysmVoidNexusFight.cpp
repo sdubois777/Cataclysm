@@ -88,6 +88,14 @@ FCataclysmVoidNexusFight::EDevour FCataclysmVoidNexusFight::DevourAt(float Secon
 	return DevoursBy(Seconds) > 0 && Left > RoundSeconds - DevourRestSeconds ? EDevour::Rest : EDevour::None;
 }
 
+float FCataclysmVoidNexusFight::ResumeAt(float Seconds)
+{
+	const EDevour Now = DevourAt(Seconds);
+	return Now == EDevour::None || Now == EDevour::Rest
+		? Seconds
+		: (DevoursBy(Seconds) + 1) * RoundSeconds - DevourDragSeconds - DevourWarningSeconds - RoundSmashWarningSeconds;
+}
+
 FVector FCataclysmVoidNexusFight::WayTo(const FVector& From, const FVector& To, const FVector& Fallback)
 {
 	const FVector Way = (To - From).GetSafeNormal2D();

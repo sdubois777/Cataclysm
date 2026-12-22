@@ -218,6 +218,8 @@ bool FCataclysmNexusVoidlingsEndTest::RunTest(const FString&)
 		}
 		Beat(Mode);
 		TestEqual(TEXT("set-up: one clings"), Mode->VoidParasiteStacksHeld(), 1);
+		// AGAIN, because the stacks' loss writes the player's stats anew, and the Devour below hits the player.
+		Fight.GiveThePlayerHealth();
 		if (bByItsOwnDevour)
 		{
 			Events->OnHit.AddLambda([&Fight, Boss](const FCataclysmHitNotice&)

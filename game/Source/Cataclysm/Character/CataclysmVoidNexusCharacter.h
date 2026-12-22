@@ -29,9 +29,8 @@ struct FCataclysmOneCastsSweeps;
  * as on any Void floor (`ACataclysmDungeonGameMode::StepVoidParasite`), until the player steps on a lit seal. When the
  * Nexus dies its voidlings die with it, those that cling come off, and none of them pays anything.
  *
- * ONLY A PRACTICE FIGHT RAISES IT TODAY (`Cataclysm.PracticeBoss Void <tier>`,
- * `ACataclysmDungeonGameMode::CataclysmBossClassHere`). A campaign can draw the Void from tier 4, and there the
- * Gatekeeper stands in its room until this fight is whole.
+ * IT IS THE BOSS OF THE VOID'S ARENA (`ACataclysmDungeonGameMode::CataclysmBossClassFor`), in a campaign and in a practice
+ * fight (`Cataclysm.PracticeBoss Void <tier>`).
  */
 UCLASS()
 class CATACLYSM_API ACataclysmVoidNexusCharacter : public ACataclysmGatekeeperCharacter
@@ -69,8 +68,18 @@ public:
 	virtual float DesignedSecondsBetweenAttacks() const override { return FCataclysmVoidNexusFight::SecondsBetweenAttacks; }
 	virtual float PhaseChangeLengthSeconds() const override { return FCataclysmVoidNexusFight::RoarSeconds; }
 
-	/** How long its fight has run, in seconds; below nought until the player's first action. */
+	/** How long its fight has run, in seconds, before a load and since; below nought until the player's first action. */
 	float FightSeconds() const;
+
+	/** What a save keeps of its fight: its seconds, below nought before it begins, and the dark seals, the longest dark first. */
+	void FightToSave(float& OutSeconds, TArray<int32>& OutDarkSeals) const;
+
+	/**
+	 * Puts a saved fight back: the dark seals at once, and the clock from the player's first action on, from
+	 * `FCataclysmVoidNexusFight::ResumeAt`. Its wedges, its marks and its shots are not saved, and an Erase that was due or
+	 * marked is let go by. Nothing when `Seconds` is below nought: no fight had begun.
+	 */
+	void GoOnFromASave(float Seconds, const TArray<int32>& Dark);
 
 	/** Whether an Erase has fallen due that it has not begun. */
 	bool IsEraseDue() const;
@@ -291,6 +300,9 @@ private:
 
 	/** How many of the Erases fallen due (`FCataclysmVoidNexusFight::ErasesDueBy`) it has begun or let go by. */
 	int32 ErasesBegun = 0;
+
+	/** How long the fight had run when it was saved, or nought for one that no load put back. */
+	float SecondsBeforeTheLoad = 0.0f;
 
 	/** Which way each wedge of the Erase being marked points, held to the blow: it burns the ground that was marked. */
 	TArray<FVector> MarkedFacings;

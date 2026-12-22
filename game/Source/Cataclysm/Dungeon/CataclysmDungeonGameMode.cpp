@@ -3448,7 +3448,7 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	const bool bTheCataclysmBoss = FixedRung == CataclysmBossRungHere()
 		&& Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && IsTheCataclysmBossFloor();
 	const TSubclassOf<ACataclysmEnemyCharacter> Class = bTheCataclysmBoss
-		? CataclysmBossClassHere()
+		? CataclysmBossClassFor(CataclysmTheBossBelongsTo())
 		: ClassFor(Placement.Creature);
 	if (!Class)
 	{
@@ -4067,7 +4067,8 @@ void ACataclysmDungeonGameMode::StandTheStairsClearOfTheVoidNexus()
 	// AND NOT SOLID AFTERWARDS EITHER: the player can be standing against its body as it dies, which is within the lowest
 	// step, and steps that turned solid round them would lift them or hold them fast. Nothing is lost by it: they take the
 	// player at `ACataclysmDungeonStairs::ReachCm`, which is as far from the middle as the lowest step's sides.
-	const bool bItsRoom = Cast<ACataclysmVoidNexusCharacter>(CataclysmBoss.Get()) != nullptr;
+	// THE ROOM IS ASKED AND NOT THE BOSS: a load after its death puts no boss back.
+	const bool bItsRoom = CurrentFloor && CurrentFloor->IsNexusRoom();
 	Stairs->SetActorHiddenInGame(bItsRoom && CataclysmBossNow() != nullptr);
 	Stairs->SetActorEnableCollision(!bItsRoom);
 }
@@ -4108,37 +4109,16 @@ FIntPoint ACataclysmDungeonGameMode::ClearedArenasStairwellCell() const
 	return Best;
 }
 
-ACataclysmDungeonStairs* ACataclysmDungeonGameMode::OpenTheClearedArenasStairwell(const APawn* Standing)
+int32 ACataclysmDungeonGameMode::MoveDropsOutOfTheStairsReach()
 {
-	const FIntPoint Cell = ClearedArenasStairwellCell();
 	UWorld* World = GetWorld();
-	if (!World || Cell.X == INDEX_NONE)
+	if (!World || !IsValid(Stairs) || !CurrentFloor || !CurrentFloor->IsBuilt())
 	{
-		UE_LOG(LogCataclysm, Warning, TEXT("A cleared Horde arena found no free floor cell for its stairwell."));
-		return nullptr;
+		return 0;
 	}
-
-	// THE ORDINARY STAIRS, MADE OR MOVED AS `PlaceStairs` MAKES THEM, and bound to `HandleStairsTaken`, so every rule
-	// that reads or seals the stairs reads these too. Issue #3205: "Reuse the exit stairs that ordinary floors use".
-	if (!PlaceStairs())
-	{
-		return nullptr;
-	}
-	const FVector Where = CurrentFloor->WorldOfCell(Cell);
-	Stairs->PlaceAt(Where);
-
-	// A PLAYER ALREADY STANDING THERE IS NOT TAKEN OUT, because the stairs take the player on contact: they step off,
-	// and the next time they step on, they leave.
-	const APlayerController* Controller = World->GetFirstPlayerController();
-	const APawn* Pawn = Standing ? Standing : (Controller ? Controller->GetPawn() : nullptr);
-	if (Pawn && Stairs->IsWithinReach(Pawn->GetActorLocation()))
-	{
-		Stairs->RequireThePlayerToLeaveFirst();
-	}
-
-	// AND NO DROP IS LEFT WITHIN THE STAIRS' REACH, for the same reason: walking to pick it up would take the player
-	// out of the dungeon with the loot still on the floor. Each is moved straight out from the stairwell to just past
-	// the reach, onto a floor cell; the first of eight directions, starting from its own, that lands on one.
+	// STRAIGHT OUT FROM THE STAIRS to just past the reach, onto a floor cell: the first of eight directions, starting from
+	// its own, that lands on one.
+	const FVector Where = Stairs->GetActorLocation();
 	static_assert(StairwellDropClearanceCm > ACataclysmDungeonStairs::ReachCm,
 				  "Every drop the stairs could take the player onto is moved.");
 	static_assert(StairwellDropMovedToCm > StairwellDropClearanceCm,
@@ -4171,6 +4151,39 @@ ACataclysmDungeonStairs* ACataclysmDungeonGameMode::OpenTheClearedArenasStairwel
 			}
 		}
 	}
+	return Moved;
+}
+
+ACataclysmDungeonStairs* ACataclysmDungeonGameMode::OpenTheClearedArenasStairwell(const APawn* Standing)
+{
+	const FIntPoint Cell = ClearedArenasStairwellCell();
+	UWorld* World = GetWorld();
+	if (!World || Cell.X == INDEX_NONE)
+	{
+		UE_LOG(LogCataclysm, Warning, TEXT("A cleared Horde arena found no free floor cell for its stairwell."));
+		return nullptr;
+	}
+
+	// THE ORDINARY STAIRS, MADE OR MOVED AS `PlaceStairs` MAKES THEM, and bound to `HandleStairsTaken`, so every rule
+	// that reads or seals the stairs reads these too. Issue #3205: "Reuse the exit stairs that ordinary floors use".
+	if (!PlaceStairs())
+	{
+		return nullptr;
+	}
+	const FVector Where = CurrentFloor->WorldOfCell(Cell);
+	Stairs->PlaceAt(Where);
+
+	// A PLAYER ALREADY STANDING THERE IS NOT TAKEN OUT, because the stairs take the player on contact: they step off,
+	// and the next time they step on, they leave.
+	const APlayerController* Controller = World->GetFirstPlayerController();
+	const APawn* Pawn = Standing ? Standing : (Controller ? Controller->GetPawn() : nullptr);
+	if (Pawn && Stairs->IsWithinReach(Pawn->GetActorLocation()))
+	{
+		Stairs->RequireThePlayerToLeaveFirst();
+	}
+
+	// AND NO DROP IS LEFT WITHIN THE STAIRS' REACH, for the same reason.
+	const int32 Moved = MoveDropsOutOfTheStairsReach();
 
 	UE_LOG(LogCataclysm, Log, TEXT("The cleared arena's stairwell stands on cell (%d, %d); %d drop(s) moved out of its reach."),
 		   Cell.X, Cell.Y, Moved);
@@ -7713,17 +7726,12 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossCl
 	// THE WARLORD, Greystone in the White Tiger skin. Slice L1a of `docs/Proposal_War_Cataclysm_Boss.md`, 2026-12-11.
 	case ECataclysmType::War:
 		return ACataclysmWarlordCharacter::StaticClass();
+	// THE VOID NEXUS, Prime Helix in black and purple. Step 6 of the Void plan, 2026-12-22.
+	case ECataclysmType::Void:
+		return ACataclysmVoidNexusCharacter::StaticClass();
 	default:
 		return ACataclysmGatekeeperCharacter::StaticClass();
 	}
-}
-
-TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossClassHere() const
-{
-	const ECataclysmType Cataclysm = CataclysmTheBossBelongsTo();
-	return Cataclysm == ECataclysmType::Void && UCataclysmKeptCampaign::IsKeptIn(this)
-		? TSubclassOf<ACataclysmEnemyCharacter>(ACataclysmVoidNexusCharacter::StaticClass())
-		: CataclysmBossClassFor(Cataclysm);
 }
 
 TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassToRestore(const FCataclysmSavedCreature& Saved) const
@@ -20676,6 +20684,11 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 	{
 		Out.GraveGatekeeperSouls = Grave->SoulsHeld();
 	}
+	// AND THE VOID NEXUS'S FIGHT, its clock and its dark seals.
+	if (const ACataclysmVoidNexusCharacter* Nexus = Cast<ACataclysmVoidNexusCharacter>(CataclysmBossNow()))
+	{
+		Nexus->FightToSave(Out.VoidNexusFightSeconds, Out.VoidNexusDarkSeals);
+	}
 	// A HORDE DUNGEON'S LAST WAVE CLEARED, its stairwell out standing. Issue #3205.
 	Out.bHordeArenaCleared = bHordeArenaCleared;
 	// AND HOW FAR ITS WAVE HAD GOT, on a floor whose wave walks in. Issue #3213.
@@ -20962,6 +20975,13 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	{
 		Grave->SetSouls(State.GraveGatekeeperSouls);
 	}
+	// AND THE VOID NEXUS'S FIGHT, which goes on from there at the player's first action; and the steps out of its room, which
+	// the rebuilt room put away for the boss it stood, whether the save holds that boss or not.
+	if (ACataclysmVoidNexusCharacter* Nexus = Cast<ACataclysmVoidNexusCharacter>(CataclysmBossNow()))
+	{
+		Nexus->GoOnFromASave(State.VoidNexusFightSeconds, State.VoidNexusDarkSeals);
+	}
+	StandTheStairsClearOfTheVoidNexus();
 
 	// **A HORDE ARENA SAVED CLEARED LOADS CLEARED, WITH ITS STAIRWELL.** Issue #3205. Building the last floor again
 	// queued its wave again, and `FCataclysmSaveApply::DungeonFloorInto` cleared only what of it had arrived, so the

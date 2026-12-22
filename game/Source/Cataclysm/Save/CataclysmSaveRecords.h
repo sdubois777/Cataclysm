@@ -1185,6 +1185,17 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 GraveGatekeeperSouls = -1;
+
+	/**
+	 * THE VOID NEXUS'S FIGHT (`ACataclysmVoidNexusCharacter::FightToSave`): the seconds it had run, and its dark seals by
+	 * their number, the longest dark first. BELOW NOUGHT MEANS NOT SAVED: no Void Nexus on the floor, one whose fight had
+	 * not begun, or a file from before 2026-12-22, and its fight begins anew with every seal lit. No version change.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float VoidNexusFightSeconds = -1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<int32> VoidNexusDarkSeals;
 };
 
 /**

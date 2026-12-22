@@ -131,6 +131,12 @@ struct CATACLYSM_API FCataclysmVoidNexusFight
 	/** What `Seconds` into the fight is to Devour. */
 	static EDevour DevourAt(float Seconds);
 
+	/**
+	 * Where a fight saved `Seconds` into it goes on after a load: there, or, when a Devour was near or under way, where the
+	 * boss begins to hold back for it, so that its whole warning is given again.
+	 */
+	static float ResumeAt(float Seconds);
+
 	/** How many Devours have hit by `Seconds` into the fight. */
 	static int32 DevoursBy(float Seconds) { return FMath::Max(0, FMath::FloorToInt(Seconds / RoundSeconds)); }
 

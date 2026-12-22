@@ -2,6 +2,44 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — A campaign's Void arena has the Void Nexus: a save keeps its clock and its dark seals, and its loot is moved off the way out
+
+**SAID FIRST.**
+- **The compiler has read it. Nothing has been run in Unreal yet.**
+- **Nobody has played it**, neither the fight in a campaign nor a load in the middle of it.
+- **Whether a campaign can draw the Void does not change here.**
+
+**THE COORDINATING SESSION RULED, 2026-12-22:** the Void's campaign ends with its own boss, once the whole fight is in; and for a
+save in the middle of the fight, "do what the Death boss's headstones do". A save keeps those, so it keeps this fight.
+
+**WHAT CHANGED.**
+- **`ACataclysmDungeonGameMode::CataclysmBossClassFor` names the Void Nexus for the Void**, so a campaign, a practice fight, a
+  load and the line on the empire map all have the same boss. The function that stood it in a practice fight only is gone.
+- **A save keeps the seconds its fight has run and which seals are dark, in their order** (`VoidNexusFightSeconds` and
+  `VoidNexusDarkSeals`, with no change of the record's version). After a load those seals are dark at once, and the clock goes on
+  at the player's first action, for which every Cataclysm boss waits after a load.
+- **Its loot is moved off the steps out.** It dies on them and they take the player on contact, so loot on them could not be
+  picked up. What lies within 2.5 metres is moved to 3 metres from the middle, by the rule a cleared Horde arena has.
+- **A load after its death has the steps out drawn.** They would have stayed hidden, for a boss that is not there any more.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **A fight saved in a Devour, or within 1.6 seconds of its warning, goes back to 1.6 seconds before the warning**, so a player
+   who loads has the whole warning again.
+2. **Its burning wedges, its marks and a shot in the air are not saved**, and an Erase that was due or marked is left out. A
+   Harvest of the Death boss is not resumed either. So a load clears the floor of fire; the next Erase comes at its usual second.
+3. **Which of its Smashes goes all round is not saved.** It counts anew: two in front of it, then one round it.
+
+**ONE CONSEQUENCE.** A campaign saved in the Void's arena before this change, with the Gatekeeper there, has the Void Nexus after a
+load, with the health the Gatekeeper had, and its fight begins anew.
+
+**RESEARCH.** None: the fight was researched for its own entries, and what a save keeps follows the boss before it.
+
+**TESTS.** Two in `Cataclysm.VoidNexusCampaign.`: a fight saved 70 seconds in, loaded, fought on through two more Devours, and
+loaded again after the boss's death; and its loot. The test in `Cataclysm.VoidNexus.` that a campaign has the Gatekeeper now asks
+for the Nexus. `tools/tests/test_the_void_nexus_and_its_room.py` reads the class and the saved fields on every pull request.
+
+---
+
 ## 2026-12-22 — The Void Nexus's voidlings: from 60% of its health each Devour raises one out of every dark seal, and a lit seal takes them off
 
 **SAID FIRST.**
@@ -684,8 +722,8 @@ constructor's line.
 - **The first pictures of its room, taken the same day before this fight was built, showed two faults:** the golem was
   mostly silver, and it stood on the grey steps of the way out. Both are corrected here, and the pictures of a fight, taken
   the same evening, show neither.
-- **Its voidlings are not here**; the entry of 2026-12-22 on them has them. A campaign that faces the Void still fights the plain
-  Gatekeeper in this room.
+- **Its voidlings are not here**, and a campaign that faces the Void still fights the plain Gatekeeper in this room. Two entries of
+  2026-12-22 change both.
 
 **THE OWNER, 2026-12-21**, accepted a page of the whole fight. This is that page's Devour, and what goes with it.
 
