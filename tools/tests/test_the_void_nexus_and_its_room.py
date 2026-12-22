@@ -158,8 +158,8 @@ def test_the_ground_is_ground_and_a_seal_does_not_look_like_burning_ground() -> 
 
 def test_nothing_moves_the_nexus() -> None:
     assert "virtual bool NothingMovesIt() const override { return true; }" in code(NEXUS_H)
-    move = body(code(MOVEMENT_CPP), "void UCataclysmMovement::MoveWithoutSticking(")
-    refused = re.search(r"Fixed->NothingMovesIt\(\)\s*\)\s*\{\s*return;", move)
+    move = body(code(MOVEMENT_CPP), "bool UCataclysmMovement::MoveWithoutSticking(")
+    refused = re.search(r"Fixed->NothingMovesIt\(\)\s*\)\s*\{\s*return\s+false;", move)
     assert refused, "a push no longer asks whether anything can move the creature"
     assert refused.start() < move.index("SafeMoveUpdatedComponent("), "it is asked after the creature has moved"
 
