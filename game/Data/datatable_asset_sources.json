@@ -155,7 +155,7 @@
       "asset": "DT_MinionTypes",
       "csv": "MinionTypes.csv",
       "rows": 17,
-      "csv_sha256": "f86065bc2a131c6b8e083eb7cfc6f445236829ccb429752e7e1c843ace622b33"
+      "csv_sha256": "7c7ed0b7297d43f7d6c196ecf15ee4c58dff667158987f46a6f67eb02b967799"
     },
     {
       "asset": "DT_MaterialTiers",
@@ -209,7 +209,7 @@
       "asset": "DT_WeaponSkills",
       "csv": "WeaponSkills.csv",
       "rows": 408,
-      "csv_sha256": "0b856144220aac8835c77bf087c300bf4615b7308f64ca74491d8efcede82c1c"
+      "csv_sha256": "e6df5b1b81c3fa1e0395c03d3c49efb0b78d95b071bc4766126284715c50ae73"
     }
   ]
 }
