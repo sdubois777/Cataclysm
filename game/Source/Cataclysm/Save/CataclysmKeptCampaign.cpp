@@ -33,7 +33,8 @@ bool UCataclysmKeptCampaign::Keep()
 
 	UWorld* World = GetWorld();
 	UCataclysmSaveWriter* Writer = UCataclysmSaveWriter::In(World);
-	if (!Writer || !UCataclysmGameInstance::In(World))
+	Instance = UCataclysmGameInstance::In(World);
+	if (!Writer || !Instance.IsValid())
 	{
 		return false;
 	}
@@ -46,9 +47,7 @@ bool UCataclysmKeptCampaign::Keep()
 
 bool UCataclysmKeptCampaign::GiveBack()
 {
-	UWorld* World = GetWorld();
-	UCataclysmGameInstance* Instance = UCataclysmGameInstance::In(World);
-	if (!Instance || !CharacterId.IsValid())
+	if (!Instance.IsValid() || !CharacterId.IsValid())
 	{
 		return false;
 	}
@@ -59,7 +58,7 @@ bool UCataclysmKeptCampaign::GiveBack()
 		   *CharacterId.ToString(EGuidFormats::Digits), *LevelAsked);
 	if (!GIsAutomationTesting)
 	{
-		UGameplayStatics::OpenLevel(World, FName(*LevelAsked));
+		UGameplayStatics::OpenLevel(GetWorld(), FName(*LevelAsked));
 	}
 	return true;
 }
@@ -69,8 +68,7 @@ void UCataclysmKeptCampaign::Deinitialize()
 	// WHAT WAS PLAYED WHILE THE CAMPAIGN WAS KEPT GOES WITH ITS LEVEL: the run, the account record with the gold and the
 	// empire upgrade points it gained -- never written, so the next reader reads the slot -- and the account of a walk's
 	// days away, which the capital would say on arrival.
-	UCataclysmGameInstance* Instance = CharacterId.IsValid() ? UCataclysmGameInstance::In(GetWorld()) : nullptr;
-	if (Instance)
+	if (CharacterId.IsValid() && Instance.IsValid())
 	{
 		Instance->EmpireRun = nullptr;
 		Instance->HeldAccount = nullptr;

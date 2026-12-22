@@ -6,6 +6,8 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "CataclysmKeptCampaign.generated.h"
 
+class UCataclysmGameInstance;
+
 /**
  * THE CHARACTER'S CAMPAIGN, KEPT AS IT IS WHILE SOMETHING ELSE IS PLAYED IN THIS LEVEL: a boss fought for practice, say,
  * whose rewards and losses must not reach the save.
@@ -65,6 +67,9 @@ private:
 
 	/** Whether those records hold a walk under way, which only the dungeon level can load. */
 	bool bInAWalk = false;
+
+	/** The game instance `Keep` was asked in, for the level's end, when the world may have let go of its own. */
+	TWeakObjectPtr<UCataclysmGameInstance> Instance;
 
 	FString LevelAsked;
 };

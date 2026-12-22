@@ -432,6 +432,69 @@ bool FCataclysmBossRoomNavigationTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusRoomNavigationTest,
+	"Cataclysm.VoidNexus.ItsRoomGetsANavigationMeshUpToItsWallAndNotBeyond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNexusRoomNavigationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+
+	// THE VOID NEXUS'S ROOM'S NAVIGATION MESH, step 6 of the Void plan, asked as the round boss room's above. On 72
+	// bearings, one every 5 degrees: a point 16 m out, 2 m inside the wall, is on the mesh; one at 19 m, inside the wall
+	// itself, and one at 22.5 m, beyond it, are not. And the five seals leave the floor under them on it, so what walks in
+	// this room can walk over one: each middle, and a point 2.5 m to either side of it.
+	FNavigableFloor Setup = Build(1, ECataclysmFloorLayout::CataclysmNexusRoom);
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady())
+		|| !TestTrue(TEXT("set-up: it is the Nexus room"), Setup.Floor->IsNexusRoom()))
+	{
+		TearDown(Setup);
+		return false;
+	}
+
+	const FVector Tight(60.0, 60.0, 100.0);
+	const FVector Middle = Setup.Floor->GetActorLocation();
+	auto OnTheMesh = [&Setup, &Tight](const FVector& Point)
+	{
+		FNavLocation Landed;
+		return Setup.Navigation->ProjectPointToNavigation(Point, Landed, Tight);
+	};
+	int32 Bearings = 0;
+	int32 InsideOff = 0;
+	int32 InTheWallOn = 0;
+	int32 BeyondOn = 0;
+	for (int32 Bearing = 0; Bearing < 360; Bearing += 5)
+	{
+		const double Angle = FMath::DegreesToRadians(static_cast<double>(Bearing));
+		const FVector Along(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
+		++Bearings;
+		InsideOff += OnTheMesh(Middle + Along * 1600.0) ? 0 : 1;
+		InTheWallOn += OnTheMesh(Middle + Along * 1900.0) ? 1 : 0;
+		BeyondOn += OnTheMesh(Middle + Along * 2250.0) ? 1 : 0;
+	}
+	int32 SealsOff = 0;
+	for (int32 Which = 0; Which < ACataclysmDungeonFloor::NexusSealCount; ++Which)
+	{
+		const FVector Seal = Setup.Floor->NexusSealMiddle(Which);
+		for (const double Aside : {-250.0, 0.0, 250.0})
+		{
+			SealsOff += OnTheMesh(Seal + FVector(0.0, Aside, 0.0)) ? 0 : 1;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("NEXUS ROOM MESH: of %d bearings, 16 m off the mesh on %d, 19 m on it on %d, 22.5 m on it "
+								 "on %d; %d of 15 points on the seals off it"),
+							Bearings, InsideOff, InTheWallOn, BeyondOn, SealsOff));
+	TestEqual(TEXT("set-up: 72 bearings"), Bearings, 72);
+	TestEqual(TEXT("**16 m out, 2 m inside the wall, is on the mesh on every bearing**"), InsideOff, 0);
+	TestEqual(TEXT("**19 m out, inside the wall, is on it on none**"), InTheWallOn, 0);
+	TestEqual(TEXT("**22.5 m out, beyond the wall, is on it on none**"), BeyondOn, 0);
+	TestEqual(TEXT("**the floor under the seals is on it**"), SealsOff, 0);
+	TestTrue(TEXT("where the player arrives is on it"), OnTheMesh(Setup.Floor->EntranceWorld()));
+
+	TearDown(Setup);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmColosseumNavigationTest,
 	"Cataclysm.DungeonFloor.TheColosseumGetsANavigationMeshUpToItsOvalWallAndNotBeyond",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

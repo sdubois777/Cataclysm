@@ -52,11 +52,12 @@ namespace CataclysmFloorTest
 	/**
 	 * Every layout a floor can be carved by, for a sweep that cannot miss one.
 	 *
-	 * NOT THE CATACLYSM BOSS ROOM, THE DEATH CATACLYSM'S GRAVEYARD OR THE WAR CATACLYSM'S COLOSSEUM, which are not
-	 * carved: each is one room, the same on every seed, so the sweeps that ask whether seeds give different floors would
-	 * fail on them by design. Issue #3037, `docs/Proposal_Death_Cataclysm_Boss.md` and
-	 * `docs/Proposal_War_Cataclysm_Boss.md`. Their own tests are at the end of this file, and
-	 * `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheThreeCataclysmRooms` holds this list to those three exceptions.
+	 * NOT THE CATACLYSM BOSS ROOM, THE DEATH CATACLYSM'S GRAVEYARD, THE WAR CATACLYSM'S COLOSSEUM OR THE VOID
+	 * CATACLYSM'S NEXUS ROOM, which are not carved: each is one room, the same on every seed, so the sweeps that ask
+	 * whether seeds give different floors would fail on them by design. Issue #3037,
+	 * `docs/Proposal_Death_Cataclysm_Boss.md` and `docs/Proposal_War_Cataclysm_Boss.md`. The first three's own tests are
+	 * at the end of this file and the fourth's in `CataclysmVoidNexusRoomTests.cpp`, and
+	 * `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmRooms` holds this list to those four exceptions.
 	 */
 	TArray<ECataclysmFloorLayout> EveryLayout()
 	{
@@ -65,7 +66,8 @@ namespace CataclysmFloorTest
 		{
 			if (static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmBossRoom
 				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmGraveyard
-				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmColosseum)
+				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmColosseum
+				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmNexusRoom)
 			{
 				Out.Add(static_cast<ECataclysmFloorLayout>(Index));
 			}
@@ -2617,24 +2619,25 @@ bool FCataclysmFloorArenaIsSmallerTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossRoomSweepExceptionTest,
-	"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheThreeCataclysmRooms",
+	"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmRooms",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossRoomSweepExceptionTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmFloorTest;
 
-	// THE SWEEPS ABOVE COVER EVERY LAYOUT BUT THREE, and a layout added later must not drop out of them unseen. Until
-	// the Death Cataclysm's graveyard (`docs/Proposal_Death_Cataclysm_Boss.md`) this was every layout but one, and until
-	// the War Cataclysm's colosseum (`docs/Proposal_War_Cataclysm_Boss.md`) every layout but two.
+	// THE SWEEPS ABOVE COVER EVERY LAYOUT BUT THE FOUR ROOMS MADE FOR A CATACLYSM'S BOSS, and a layout added later must
+	// not drop out of them unseen.
 	const TArray<ECataclysmFloorLayout> Swept = EveryLayout();
-	TestEqual(TEXT("the sweeps cover every layout but three"), Swept.Num(),
-			  static_cast<int32>(ECataclysmFloorLayout::Count) - 3);
+	TestEqual(TEXT("the sweeps cover every layout but four"), Swept.Num(),
+			  static_cast<int32>(ECataclysmFloorLayout::Count) - 4);
 	TestFalse(TEXT("one is the Cataclysm boss room"), Swept.Contains(ECataclysmFloorLayout::CataclysmBossRoom));
 	TestFalse(TEXT("another the Death Cataclysm's graveyard"),
 			  Swept.Contains(ECataclysmFloorLayout::CataclysmGraveyard));
-	TestFalse(TEXT("and the third the War Cataclysm's colosseum"),
+	TestFalse(TEXT("the third the War Cataclysm's colosseum"),
 			  Swept.Contains(ECataclysmFloorLayout::CataclysmColosseum));
+	TestFalse(TEXT("and the fourth the Void Cataclysm's Nexus room"),
+			  Swept.Contains(ECataclysmFloorLayout::CataclysmNexusRoom));
 	return true;
 }
 

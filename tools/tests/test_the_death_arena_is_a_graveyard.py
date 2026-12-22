@@ -4,7 +4,8 @@ WHY THIS EXISTS. The owner, 2026-12-09: "the death room to be a graveyard or som
 slice of the Death Cataclysm's boss fight gives Death's arena a room of its own:
 - the rule that picks a floor's layout is told the ARENA'S Cataclysm (`FCataclysmDungeonIdentity::ArenaCataclysm`),
   which the game mode fills from `CataclysmTheBossBelongsTo`;
-- `LayoutFor` gives Death's arena `ECataclysmFloorLayout::CataclysmGraveyard` and every other arena the round room;
+- `LayoutFor` gives Death's arena `ECataclysmFloorLayout::CataclysmGraveyard`, and every arena whose Cataclysm has no
+  room of its own the round room;
 - the yard is 40 m along X and 30 m along Y inside the wall, its walkable cells 9 by 7, and the mausoleum 8 m wide
   stands 2 m into it. The floor, walls and mausoleum are built as cubes scaled to their exact sizes (a judgement the
   coordinating session accepted on 2026-12-10).
@@ -77,14 +78,18 @@ def test_the_game_mode_fills_it_from_the_arenas_own_cataclysm_and_not_the_sender
 
 def test_deaths_arena_is_the_graveyard_and_every_other_the_round_room() -> None:
     """Death's arena is the graveyard. Since War's Cataclysm arena (`docs/Proposal_War_Cataclysm_Boss.md`) War's is
-    the colosseum, which `test_the_war_arena_is_an_oval.py` checks; every other arena is still the round room."""
+    the colosseum, which `test_the_war_arena_is_an_oval.py` checks, and since 2026-12-21 the Void's is the Void Nexus's
+    round black room, which `test_the_void_nexus_and_its_room.py` checks; every other arena is still the round room."""
     layout = body(code(BRIEF_CPP), "ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(")
     assert re.search(r"if\s*\(\s*Dungeon\.bCataclysmArenas\s*\)\s*\{\s*if\s*\(\s*Dungeon\.ArenaCataclysm\s*==\s*"
                      r"ECataclysmType::Death\s*\)\s*\{\s*return\s+ECataclysmFloorLayout::CataclysmGraveyard;\s*\}"
                      r"\s*if\s*\(\s*Dungeon\.ArenaCataclysm\s*==\s*ECataclysmType::War\s*\)\s*\{\s*return\s+"
-                     r"ECataclysmFloorLayout::CataclysmColosseum;\s*\}\s*return\s+ECataclysmFloorLayout::CataclysmBossRoom;",
+                     r"ECataclysmFloorLayout::CataclysmColosseum;\s*\}\s*if\s*\(\s*Dungeon\.ArenaCataclysm\s*==\s*"
+                     r"ECataclysmType::Void\s*\)\s*\{\s*return\s+ECataclysmFloorLayout::CataclysmNexusRoom;\s*\}"
+                     r"\s*return\s+ECataclysmFloorLayout::CataclysmBossRoom;",
                      layout), (
-        "LayoutFor no longer gives Death's arena the graveyard, War's the colosseum and every other the round room")
+        "LayoutFor no longer gives Death's arena the graveyard, War's the colosseum, the Void's the Nexus's room and "
+        "every other the round room")
     assert "CataclysmGraveyard UMETA" in code(PLAN_H), "ECataclysmFloorLayout has no CataclysmGraveyard"
 
 
@@ -118,12 +123,12 @@ def test_the_generator_and_the_floor_build_the_graveyard_on_their_own_paths() ->
     assert "if (IsGraveyard())" in build, "ACataclysmDungeonFloor::Build has no graveyard branch"
 
 
-def test_the_sweeps_leave_out_both_rooms_and_the_tests_are_registered() -> None:
-    """Since War's colosseum the sweeps leave out three rooms, and the test that says so was renamed from
-    `TheSweepsLeaveOutOnlyTheTwoCataclysmRooms`."""
+def test_the_sweeps_leave_out_the_cataclysm_rooms_and_the_tests_are_registered() -> None:
+    """The sweeps leave out the four rooms of the Cataclysm's arenas: the round room, the graveyard, the colosseum and,
+    since 2026-12-21, the Void Nexus's room. The test that says so no longer has their number in its name."""
     generator_tests = (TESTS / "CataclysmFloorGeneratorTests.cpp").read_text(encoding="utf-8")
-    assert '"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheThreeCataclysmRooms"' in generator_tests
-    assert "static_cast<int32>(ECataclysmFloorLayout::Count) - 3" in generator_tests
+    assert '"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmRooms"' in generator_tests
+    assert "static_cast<int32>(ECataclysmFloorLayout::Count) - 4" in generator_tests
     for path, name in (
             ("CataclysmFloorGeneratorTests.cpp",
              "Cataclysm.Dungeon.TheDeathGraveyardIsNineCellsBySevenWithTheBierInTheMiddleAndTheGate16MetresSouth"),
@@ -132,7 +137,7 @@ def test_the_sweeps_leave_out_both_rooms_and_the_tests_are_registered() -> None:
             ("CataclysmDungeonFloorTests.cpp",
              "Cataclysm.DungeonFloor.TheGraveyardsWallsAndMausoleumStopAShotAndAWalkerAtTheirFaces"),
             ("CataclysmFloorBriefTests.cpp",
-             "Cataclysm.FloorBrief.EachArenaIsItsOwnCataclysmsRoomTheGraveyardTheColosseumOrTheRoundRoom"),
+             "Cataclysm.FloorBrief.EachArenaIsItsOwnCataclysmsRoomOrTheRoundRoomWhereItHasNone"),
             ("CataclysmBossFloorTests.cpp",
              "Cataclysm.BossFloor.EveryArenaHoldsItsCataclysmsBossAtItsRungAndSealsItsStairs")):
         tests = (TESTS / path).read_text(encoding="utf-8")
