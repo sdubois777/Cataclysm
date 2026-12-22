@@ -2472,6 +2472,8 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		{
 			UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);
 		}
+		// AND THE ATTACK ITSELF, whatever it marked: its voice begins now and not when it lands. 2026-12-22.
+		UCataclysmCombatEvents::NoteCreatureBeginsAttack(Driven);
 		// SAID AS IT BEGINS, 2026-12-05: the owner's Psyker fight could not say which attacks it began, or at whom.
 		UE_LOG(LogCataclysm, Log, TEXT("%s"),
 			   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target,
@@ -2494,6 +2496,8 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	// SAID AS IT BEGINS, as a wound-up one is above.
 	UE_LOG(LogCataclysm, Log, TEXT("%s"),
 		   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target, /*WindUpSeconds=*/0.0f));
+	// IT BEGINS AND LANDS AT ONCE. See the wind-up above.
+	UCataclysmCombatEvents::NoteCreatureBeginsAttack(Driven);
 	Driven->UseEnemyAbility(Chosen, Target,
 							AimPointFor(Driven, Target, Abilities[Chosen]));
 	++AbilitiesUsed;

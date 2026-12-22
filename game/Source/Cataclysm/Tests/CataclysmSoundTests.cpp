@@ -2,6 +2,7 @@
 
 #include "Audio/CataclysmSounds.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmLowHealthRelief.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -11,8 +12,10 @@
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmDiverCharacter.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmSuccubusCharacter.h"
 #include "Components/AudioComponent.h"
 #include "Components/PanelWidget.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -20,6 +23,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "EngineUtils.h"
 #include "Interface/CataclysmPauseScreenWidget.h"
+#include "Items/CataclysmEquipmentComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/PackageName.h"
@@ -226,7 +230,7 @@ bool FCataclysmSoundRealHitTest::RunTest(const FString&)
 
 /**
  * A crowd costs no more than a few: thirty blows in one frame ask for one hit sound, blows spread over a second are held
- * to the cue's gap, and one bus never has more than four sounds at once.
+ * to the cue's gap, and the voices never have more than four sounds at once.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoundCrowdTest, "Cataclysm.Sound.ACrowdOfBlowsIsHeldToAFewSounds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -268,6 +272,205 @@ bool FCataclysmSoundCrowdTest::RunTest(const FString&)
 	const FCataclysmSoundCue* Late = FCataclysmSoundCues::Find(FName(TEXT("Voice_Warlord_Attack")));
 	TestTrue(TEXT("and a voice starts again when those have ended"),
 			 Late && !Limiter.TryStart(*Late, 20.01) && Limiter.TryStart(*Late, 20.1 + Longest));
+	return true;
+}
+
+/**
+ * THE RHYTHM OF A REAL FIGHT, from the owner's log of 2026-12-22: bursts of six blows in 0.3 s, with a skill used every
+ * 0.35 s beside them. EVERY MOMENT HAS ITS SOUND, a blow within 0.05 s of the last is part of the same moment, and what
+ * makes room is the oldest sound of the same kind, so that no more than the bus's number ever sound at once.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoundRhythmTest, "Cataclysm.SoundOnTime.EveryMomentOfAFightHasItsSound",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSoundRhythmTest::RunTest(const FString&)
+{
+	const FCataclysmSoundCue* Hit = FCataclysmSoundCues::Find(FCataclysmSoundCues::Hit);
+	const FCataclysmSoundCue* Swing = FCataclysmSoundCues::Find(FCataclysmSoundCues::SwingLight);
+	if (!TestNotNull(TEXT("set-up: the hit sound"), Hit) || !TestNotNull(TEXT("set-up: the light swing"), Swing))
+	{
+		return false;
+	}
+	FCataclysmSoundLimiter Limiter;
+	int32 Moments = 0;
+	int32 Heard = 0;
+	int32 SameMoment = 0;
+	int32 Swings = 0;
+	int32 SwingsHeard = 0;
+	double NextSwing = 0.0;
+	for (int32 Burst = 0; Burst < 20; ++Burst)
+	{
+		for (int32 Blow = 0; Blow < 6; ++Blow)
+		{
+			const double Now = Burst * 0.5 + Blow * 0.06;
+			if (Now >= NextSwing)
+			{
+				++Swings;
+				SwingsHeard += Limiter.TryStart(*Swing, Now) ? 1 : 0;
+				NextSwing = Now + 0.35;
+			}
+			++Moments;
+			Heard += Limiter.TryStart(*Hit, Now) ? 1 : 0;
+			SameMoment += Limiter.TryStart(*Hit, Now + 0.02) ? 1 : 0;
+		}
+	}
+	TestEqual(TEXT("every moment in which a blow lands has its sound"), Heard, Moments);
+	TestEqual(TEXT("and every skill used"), SwingsHeard, Swings);
+	TestEqual(TEXT("a blow 0.02 s after another adds none"), SameMoment, 0);
+
+	// A FULL BUS: the oldest blow makes room, and not the older swing. The blows here are as close as they may be, so that
+	// none has ended.
+	Limiter.Reset();
+	const int32 Most = FCataclysmSoundLimiter::MostAtOnce(ECataclysmSoundBus::Combat);
+	FCataclysmSoundCue Long = *Hit;
+	Long.Seconds = 5.0f;
+	FCataclysmSoundCue LongSwing = *Swing;
+	LongSwing.Seconds = 5.0f;
+	FCataclysmSoundLimiter::FStarted Started;
+	TestTrue(TEXT("a swing begins first"), Limiter.TryStart(LongSwing, 100.0, &Started));
+	const uint32 TheSwing = Started.Id;
+	TArray<uint32> Blows;
+	for (int32 Blow = 1; Blow < Most; ++Blow)
+	{
+		TestTrue(TEXT("a blow finds a place"), Limiter.TryStart(Long, 100.0 + Blow * 0.06, &Started));
+		TestEqual(TEXT("and stops nothing while there is one"), static_cast<int32>(Started.Stop), 0);
+		Blows.Add(Started.Id);
+	}
+	TestTrue(TEXT("the bus is full, and a blow still begins"), Limiter.TryStart(Long, 101.0, &Started));
+	TestEqual(TEXT("the oldest blow makes room"), static_cast<int32>(Started.Stop), static_cast<int32>(Blows[0]));
+	TestTrue(TEXT("and again"), Limiter.TryStart(Long, 102.0, &Started));
+	TestEqual(TEXT("the next oldest"), static_cast<int32>(Started.Stop), static_cast<int32>(Blows[1]));
+	const FCataclysmSoundCue* Spell = FCataclysmSoundCues::Find(FCataclysmSoundCues::SpellCast);
+	TestTrue(TEXT("a sound with none of its own kind playing begins too"), Spell && Limiter.TryStart(*Spell, 103.0, &Started));
+	TestEqual(TEXT("and takes the place of the oldest of all"), static_cast<int32>(Started.Stop), static_cast<int32>(TheSwing));
+	return true;
+}
+
+/**
+ * The player's skill is heard as it is used, though nothing is hit, and each time however soon after the last. WHICH
+ * SOUND: by the skill's tags and its weapon. A creature's ability makes none of these.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoundUseTest, "Cataclysm.SoundOnTime.ThePlayersSkillIsHeardAsItIsUsedHitOrMiss",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSoundUseTest::RunTest(const FString&)
+{
+	using namespace CataclysmSoundTest;
+	FListening Room;
+	ACataclysmBruteCharacter* Brute = Room.IsUsable() ? Room.AddBrute(FVector(300.0f, 0.0f, 0.0f)) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player, a listener and a Brute"), Brute))
+	{
+		return false;
+	}
+	struct FCase
+	{
+		const TCHAR* What;
+		TArray<const TCHAR*> Tags;
+		const TCHAR* Held;
+		const TCHAR* Expected;
+	};
+	const FCase Cases[] = {
+		{TEXT("a dagger's strike"), {TEXT("Item.Weapon.Dagger"), TEXT("Type.Melee")}, TEXT("Greatsword"), FCataclysmSoundCues::SwingLight},
+		{TEXT("a warhammer's strike"), {TEXT("Item.Weapon.Warhammer"), TEXT("Type.Melee")}, TEXT("Dagger"), FCataclysmSoundCues::SwingHeavy},
+		{TEXT("a basic attack with a greataxe"), {TEXT("Type.Melee")}, TEXT("Greataxe"), FCataclysmSoundCues::SwingHeavy},
+		{TEXT("a basic attack with a sword"), {TEXT("Type.Melee")}, TEXT("Sword"), FCataclysmSoundCues::SwingLight},
+		{TEXT("a crossbow's bolt"), {TEXT("Item.Weapon.Crossbow"), TEXT("Type.Projectile"), TEXT("Type.Ranged")}, TEXT("Crossbow"), FCataclysmSoundCues::Shot},
+		{TEXT("a wand's spell that flies"), {TEXT("Item.Weapon.Wand"), TEXT("Type.Spell"), TEXT("Type.Projectile")}, TEXT("Wand"), FCataclysmSoundCues::SpellCast},
+		{TEXT("a buff"), {TEXT("Item.Weapon.Greatsword"), TEXT("Type.Buff")}, TEXT("Greatsword"), FCataclysmSoundCues::SpellCast},
+	};
+	for (const FCase& Case : Cases)
+	{
+		FGameplayTagContainer Tags;
+		for (const TCHAR* Tag : Case.Tags)
+		{
+			const FGameplayTag Found = FGameplayTag::RequestGameplayTag(FName(Tag), /*ErrorIfNotFound=*/false);
+			TestTrue(FString::Printf(TEXT("set-up: %s is a tag"), Tag), Found.IsValid());
+			Tags.AddTag(Found);
+		}
+		const FCataclysmSoundCue* Cue = FCataclysmSoundCues::UseOf(Tags, Case.Held);
+		TestEqual(Case.What, Cue ? FString(Cue->Name) : FString(TEXT("none")), FString(Case.Expected));
+	}
+
+	// A NEW CHARACTER HOLDS A GREATAXE, and these uses name no weapon, as a basic attack names none: the heavy swing.
+	TestEqual(TEXT("set-up: the player holds a Greataxe"), Room.Player->GetEquipment()->EquippedWeaponType(),
+			  FString(TEXT("Greataxe")));
+	FGameplayTagContainer Melee;
+	Melee.AddTag(UCataclysmDamageCalculation::MeleeTag());
+	UCataclysmCombatEvents::NoteSkillUsed(Room.Player, TEXT("A miss"), Melee, ECataclysmAbilitySlot::BasicAttack);
+	TestEqual(TEXT("one use, nothing hit: one swing"), Room.Times(FCataclysmSoundCues::SwingHeavy), 1);
+	TestTrue(TEXT("at a place in the world"), Room.bLastHadAPlace);
+	for (int32 Use = 0; Use < 9; ++Use)
+	{
+		UCataclysmCombatEvents::NoteSkillUsed(Room.Player, TEXT("A miss"), Melee, ECataclysmAbilitySlot::BasicAttack);
+	}
+	TestEqual(TEXT("ten uses at once: ten swings"), Room.Times(FCataclysmSoundCues::SwingHeavy), 10);
+	TestEqual(TEXT("and no hit sound"), Room.Times(FCataclysmSoundCues::Hit), 0);
+
+	UCataclysmCombatEvents::NoteSkillUsed(Brute, TEXT("Not the player's"), Melee, ECataclysmAbilitySlot::None);
+	TestEqual(TEXT("control: no swing for anybody else"), Room.Times(FCataclysmSoundCues::SwingHeavy), 10);
+	TestEqual(TEXT("control: and nothing else was asked for"), Room.Asked.Num(), 10);
+	return true;
+}
+
+/**
+ * A creature's attack is announced as it BEGINS. The Gunner's long shot: at the first moment of its wind-up, once, and
+ * before the announcement of the shot itself. The Succubus' curse, which has no wind-up: as it is cast.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoundAttackBeginsTest, "Cataclysm.SoundOnTime.ACreaturesAttackIsAnnouncedAsItBegins",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSoundAttackBeginsTest::RunTest(const FString&)
+{
+	const auto Try = [this](TSubclassOf<ACataclysmEnemyCharacter> Kind, const float Ahead, const bool bWindsUp)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Creature =
+			World->SpawnActor<ACataclysmEnemyCharacter>(Kind, FVector::ZeroVector, FRotator::ZeroRotator, Params);
+		ACataclysmEnemyCharacter* Target =
+			World->SpawnActor<ACataclysmEnemyCharacter>(FVector(Ahead, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
+		ACataclysmEnemyController* Brain = Creature ? Cast<ACataclysmEnemyController>(Creature->GetController()) : nullptr;
+		UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+		if (!TestTrue(TEXT("set-up: a creature with a brain, a target and the events"), Brain && Target && Events))
+		{
+			return;
+		}
+		Target->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+		Target->SetHealth(100000.0f);
+		Target->SetAttackDamage(0.0f);
+
+		TArray<FString> Heard;
+		Events->OnCreatureBeginsAttack.AddLambda([&Heard, Creature](const AActor* Who)
+		{
+			Heard.Add(Who == Creature ? TEXT("begins") : TEXT("somebody else"));
+		});
+		Events->OnSkillUsed.AddLambda([&Heard, Creature](const FCataclysmSkillUsedNotice& Notice)
+		{
+			Heard.Add(Notice.User == Creature ? TEXT("lands") : TEXT("somebody else"));
+		});
+
+		const FString Name = Kind->GetName();
+		Brain->Think();
+		TestEqual(FString::Printf(TEXT("set-up: %s winds up or not"), *Name), Brain->WindingUpAbility != INDEX_NONE, bWindsUp);
+		TestEqual(FString::Printf(TEXT("%s: what was announced in its first thought"), *Name), FString::Join(Heard, TEXT(", ")),
+				  FString(bWindsUp ? TEXT("begins") : TEXT("begins, lands")));
+		for (int32 Step = 0; bWindsUp && Step < 400 && !Brain->LandWindUpIfDue(); ++Step)
+		{
+			World->TimeSeconds += 0.01;
+		}
+		TestEqual(FString::Printf(TEXT("%s: and by the time it landed"), *Name), FString::Join(Heard, TEXT(", ")),
+				  FString(TEXT("begins, lands")));
+		Events->OnCreatureBeginsAttack.Clear();
+		Events->OnSkillUsed.Clear();
+	};
+	Try(ACataclysmGunnerCharacter::StaticClass(), 1200.0f, /*bWindsUp=*/true);
+	Try(ACataclysmSuccubusCharacter::StaticClass(), 600.0f, /*bWindsUp=*/false);
 	return true;
 }
 
@@ -328,15 +531,16 @@ bool FCataclysmSoundBruteTest::RunTest(const FString&)
 	}
 	if (!Near->GetMesh()->GetSkeletalMeshAsset())
 	{
-		UCataclysmCombatEvents::NoteCreatureAbility(Near, 0);
+		UCataclysmCombatEvents::NoteCreatureBeginsAttack(Near);
 		TestEqual(TEXT("a Brute with no body is silent"), Room.Asked.Num(), 0);
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Paragon Rampage pack is absent, so the Brute has no body and no voice"));
 		return true;
 	}
-	UCataclysmCombatEvents::NoteCreatureAbility(Far, 0);
+	UCataclysmCombatEvents::NoteCreatureBeginsAttack(Far);
 	TestEqual(TEXT("a Brute out of earshot asks for nothing"), Room.Asked.Num(), 0);
+	UCataclysmCombatEvents::NoteCreatureBeginsAttack(Near);
+	TestEqual(TEXT("the start of its attack asks for the attack voice"), Room.Times(TEXT("Voice_Brute_Attack")), 1);
 	UCataclysmCombatEvents::NoteCreatureAbility(Near, 0);
-	TestEqual(TEXT("its ability asks for the attack voice"), Room.Times(TEXT("Voice_Brute_Attack")), 1);
 	UCataclysmCombatEvents::NoteDeath(Near);
 	TestEqual(TEXT("its death asks for the death voice"), Room.Times(TEXT("Voice_Brute_Death")), 1);
 	TestEqual(TEXT("and nothing else was asked for"), Room.Asked.Num(), 2);
