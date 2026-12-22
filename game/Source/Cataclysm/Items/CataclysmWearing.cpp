@@ -177,6 +177,55 @@ ECataclysmWearResult UCataclysmWearing::WearFromCarried(
 							: ECataclysmWearResult::Worn;
 }
 
+bool UCataclysmWearing::WearPickedUp(UCataclysmEquipmentComponent* Equipment, const FCataclysmItem& Item,
+									 ECataclysmGearSlot& OutSlot, FString& OutLine, int32 DifficultyTier)
+{
+	if (!Equipment)
+	{
+		return false;
+	}
+
+	// IT TAKES NOTHING OFF, or it does not go on. The probe answers for every slot of every kind: a ring with one of the
+	// eight free, a one-handed weapon with a hand free and none or a one-handed one in the other.
+	const FCataclysmEquipPreview Preview = Equipment->PreviewEquip(Item);
+	if (!Preview.bWearable || !Preview.Replaced.IsEmpty())
+	{
+		return false;
+	}
+
+	// A TWO-HANDED WEAPON ONLY WITH BOTH HANDS EMPTY, which the probe already says of every character but one holding
+	// Both Hands Full, whose second two-handed weapon would go beside the first.
+	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+	if (UCataclysmItemModifiers::IsTwoHanded(Item, BaseTable)
+		&& (!Equipment->SlotIsEmpty(ECataclysmGearSlot::Weapon1) || !Equipment->SlotIsEmpty(ECataclysmGearSlot::Weapon2)))
+	{
+		return false;
+	}
+
+	// NOR PAST THE CONSUMPTION THRESHOLD. Every wear the player chooses asks first (issue #2687); this one goes to the bag.
+	if (CrossingOf(Equipment, &Item, DifficultyTier).Crosses())
+	{
+		return false;
+	}
+
+	const FCataclysmPlayLoopLog::FHits HitsBefore = FCataclysmPlayLoopLog::HitsOf(*Equipment);
+	FCataclysmItem First;
+	FCataclysmItem Second;
+	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
+	if (Equipment->Equip(Item, First, Second, Went) != ECataclysmEquipResult::Equipped)
+	{
+		// THE PROBE SAID OTHERWISE a few lines up, over the same slots. Nothing is said to be worn, and nothing came off:
+		// `Equip` answers Swapped, never this, once it has moved something.
+		UE_LOG(LogCataclysm, Error, TEXT("%s was to go on as it was picked up and did not."), *Item.Base.ToString());
+		return false;
+	}
+	OutSlot = Went;
+	OutLine = FCataclysmPlayLoopLog::WoreLine(
+		UCataclysmForge::NameOf(Item, BaseTable, UCataclysmDropRoll::LoadAffixTable()),
+		UCataclysmGearSlots::DisplayName(Went), HitsBefore, FCataclysmPlayLoopLog::HitsOf(*Equipment));
+	return true;
+}
+
 ECataclysmWearResult UCataclysmWearing::WearHeldInto(
 	UCataclysmInventoryComponent* Inventory,
 	UCataclysmEquipmentComponent* Equipment,
@@ -490,6 +539,15 @@ FCataclysmThresholdCrossing UCataclysmWearing::CrossingFor(
 	int32 DifficultyTier,
 	ECataclysmGearSlot Into)
 {
+	return CrossingOf(Equipment, Inventory ? Inventory->ItemAt(CarriedSlot) : nullptr, DifficultyTier, Into);
+}
+
+FCataclysmThresholdCrossing UCataclysmWearing::CrossingOf(
+	UCataclysmEquipmentComponent* Equipment,
+	const FCataclysmItem* Item,
+	int32 DifficultyTier,
+	ECataclysmGearSlot Into)
+{
 	FCataclysmThresholdCrossing Crossing;
 	Crossing.Tier = DifficultyTier > 0 ? DifficultyTier : ACataclysmGameMode::DifficultyTierIn(Equipment);
 	Crossing.Threshold = UCataclysmEquipmentComponent::ConsumptionThresholdFor(Crossing.Tier);
@@ -500,9 +558,9 @@ FCataclysmThresholdCrossing UCataclysmWearing::CrossingFor(
 	// AS THE THRESHOLD COUNTS IT (Residue Protocols, #2741's crafting slice C6).
 	Crossing.Now = CountedWornResidue(Equipment, Equipment->WornResidue());
 	Crossing.After = Crossing.Now;
-	if (const FCataclysmItem* Carried = Inventory ? Inventory->ItemAt(CarriedSlot) : nullptr)
+	if (Item)
 	{
-		Crossing.After = CountedWornResidue(Equipment, Equipment->WornResidueIfEquipped(*Carried, Into));
+		Crossing.After = CountedWornResidue(Equipment, Equipment->WornResidueIfEquipped(*Item, Into));
 	}
 	return Crossing;
 }

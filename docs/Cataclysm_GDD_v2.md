@@ -3270,6 +3270,10 @@ So an Extremely Rare material is one material drop in 341, and since five materi
 
   
 
+**A piece of gear goes on by itself when a slot it fits is empty, and into the bag when none is.** Asked for by the project owner on 2026-11-28; on 2026-12-21, asked whether rings and other two-of-a-kind slots fill the second one too, the owner answered "Fill both slots". So a ring goes on while any of the eight ring slots is empty. It never replaces something worn. A one-handed weapon goes on when a hand is free and the loadout stays legal; a two-handed weapon only when both hands are empty. A piece that would take Worn Residue to or past the Consumption Threshold is not put on, because putting one on asks the player first: it goes to the bag. A full bag does not stop a piece whose slot is empty (issue #2981).
+
+  
+
 **The reach is measured flat, ignoring height.** A drop lands at the height of the creature that dropped it, so measuring in three dimensions would make loot from a tall creature, or from one that died on a step, quietly harder to pick up than the same loot on level ground, with nothing on screen to explain why.
 
   
