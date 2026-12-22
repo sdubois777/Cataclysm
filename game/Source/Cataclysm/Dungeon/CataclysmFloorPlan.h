@@ -87,6 +87,22 @@ enum class ECataclysmFloorLayout : uint8
 	 */
 	CataclysmColosseum UMETA(DisplayName = "Cataclysm Colosseum"),
 
+	/**
+	 * The round black room the Void Cataclysm's boss, the Void Nexus, is fought in: the Void's arena of a Cataclysm
+	 * dungeon (`FCataclysmDungeonFloorRules::LayoutFor`). Step 6 of the Void plan the owner approved on 2026-12-21: the
+	 * room is round and black, made in code, with five seals at its edge.
+	 *
+	 * NOT CARVED FROM THE SEED, as the three rooms above are not. A floor inside a round wall whose inner face is 18 m
+	 * from the middle: the 49 cells whose centres are within 16 m of the centre cell, in a grid of 11 by 11, with the
+	 * stairs and the boss on the centre cell and the player arriving 16 m towards minus X, the bottom of the screen. No
+	 * cell inside the wall is Solid, and nothing stands on the floor: the seals are drawn on it.
+	 *
+	 * THE GRID IS FOR WHAT READS IT, NOT FOR THE WALL. `ACataclysmDungeonFloor` builds the round floor, the round wall
+	 * and the lines drawn on the floor as meshes (`ACataclysmDungeonFloor::NexusRoomWallRadiusCm` and its neighbours),
+	 * and raises the five seals (`ACataclysmNexusSeal`).
+	 */
+	CataclysmNexusRoom UMETA(DisplayName = "Cataclysm Nexus Room"),
+
 	/** Not a layout. The number of them, for a test that must cover every one. */
 	Count UMETA(Hidden)
 };
