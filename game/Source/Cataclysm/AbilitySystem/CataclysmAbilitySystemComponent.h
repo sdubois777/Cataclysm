@@ -2188,7 +2188,7 @@ public:
 	 * measures its own walk from where the character was; the world has no navigation system, or that system finds no
 	 * reachable point; or no draw passes, a point within one centimetre of where the character already stands failing too.
 	 *
-	 * IT IS NOT MOVEMENT. No distance is added to `MetresMovedSinceOwnAttack` or `MetresWalkedTotal`, and the character
+	 * IT IS NOT MOVEMENT. No distance is added to `MetresMovedSinceMeleeAttack` or `MetresWalkedTotal`, and the character
 	 * is not marked as moving. The place the movement sampler last saw the character is moved by exactly what the
 	 * character was moved by, so the sampler's next step measures only what the character walked. The standing-still
 	 * clock starts again, as for every instant relocation (`NoteRelocatedInstantly`, issue #2388).
@@ -3841,8 +3841,8 @@ public:
 	 *        than read. Issue #983.
 	 * @param Blow  what the blow being taken is, for the four conditions that
 	 *        ask about it. Only the damage taken lookup has one. Issue #666.
-	 * @param MetresMovedBeforeBlow  how far the character moved since its own
-	 *        last attack, measured when the skill in hand was paid for, or -1
+	 * @param MetresMovedBeforeBlow  how far the character moved on foot since its
+	 *        own last melee attack, measured when the skill in hand was paid for, or -1
 	 *        for no blow in hand. Not a property of the character either, for
 	 *        the reason the two above are not. Issue #41, slice 2.
 	 * @param TargetDistanceMetres  how far away the character being HIT stood,
@@ -4013,10 +4013,24 @@ public:
 	 * caller says how far rather than this working it out.
 	 *
 	 * IT DOES THREE THINGS: stamps the clock the stationary conditions read, adds
-	 * the distance to the tally since this character's own last attack, and marks
-	 * the character as moving until a sample says otherwise.
+	 * the distance to the tally since this character's own last melee attack, and
+	 * marks the character as moving until a sample says otherwise.
+	 *
+	 * @param bOnFoot  whether the tally takes the metres too. The sampler passes false, because it counts the metres moved on
+	 *        foot apart (`CountStepsTo`, 2026-12-22): a leap, a charge and a shove are movement and are not on foot. The
+	 *        total walked counts them all the same.
 	 */
-	void NoteMovedMetres(float Metres);
+	void NoteMovedMetres(float Metres, bool bOnFoot = true);
+
+	/**
+	 * Add the way from where this character's steps were last counted to `Location` to the metres moved on foot, and count
+	 * from `Location` on. With `bOnFoot` false nothing is added: a skill or somebody else brought it there. The first call
+	 * only remembers the place. Headlong, "moved on foot" (2026-12-22); `UCataclysmMovement` calls it.
+	 */
+	void CountStepsTo(const FVector& Location, bool bOnFoot);
+
+	/** Whether steps are being counted: `CountStepsTo` has been told a place. */
+	bool AreStepsCounted() const { return StepsCountedTo.IsSet(); }
 
 	/**
 	 * Record that the last sample saw this character in the same place.
@@ -4061,11 +4075,28 @@ public:
 	 * creatures and minions included, so a condition means the same thing on both
 	 * sides of a fight. That is a judgement recorded in `docs/DECISIONS.md`.
 	 *
-	 * IT RESETS THE DISTANCE TALLY TO NOTHING, which is what makes "your first
-	 * melee attack after moving 5 metres" the first one: the next attack reads
-	 * whatever has been walked since this one.
+	 * THE METRES MOVED ON FOOT ARE NOT CLEARED HERE: only a melee attack clears them, `NoteMeleeAttackBegan`.
 	 */
 	void NoteOwnAttack();
+
+	/**
+	 * Record that this character began a melee attack, so the metres moved on foot are counted from here. Headlong, "for
+	 * every 2 metres you have moved on foot since your last one" (2026-12-22). A spell, a thrown attack and a Movement
+	 * skill do not call it and leave the count as it is.
+	 */
+	void NoteMeleeAttackBegan() { MetresMovedSinceMeleeAttackSoFar = 0.0f; }
+
+	/**
+	 * Whether a Movement skill was carrying this character when the sampler last looked, for `UCataclysmMovement::
+	 * CountStepsHere`: the step in which a carried move ends is left out of the metres moved on foot too.
+	 */
+	bool bCarriedAtTheLastSample = false;
+
+	/**
+	 * Whether something other than walking moved this character since the sampler last looked. An instant relocation reads
+	 * it: the way it reports may hold such a move, which must not be counted as steps.
+	 */
+	bool bMovedNotOnFootSinceTheLastSample = false;
 
 	/**
 	 * How long ago this character moved, in seconds, or -1 if it has never been
@@ -4166,23 +4197,23 @@ public:
 	static constexpr float LongestTravelWindowSeconds = 10.0f;
 
 	/**
-	 * How far this character has moved since its own last attack, in metres.
-	 * Issue #41, slice 2.
+	 * How far this character has moved ON FOOT since its own last melee attack, in
+	 * metres. Issue #41, slice 2, and Headlong (2026-12-22).
 	 *
 	 * ZERO IS A REAL READING and means it has not moved since then, which is why
 	 * this is not -1 for a character that has never moved.
 	 */
-	float MetresMovedSinceOwnAttack() const
+	float MetresMovedSinceMeleeAttack() const
 	{
-		return MetresMovedSinceOwnAttackSoFar;
+		return MetresMovedSinceMeleeAttackSoFar;
 	}
 
 	/**
 	 * How far this character has walked in total, in metres. Issue #41, slice 2.
 	 *
 	 * NEVER RESET, which is what the tally above cannot be: that one goes back to
-	 * nothing at every attack, because "the first attack after moving 5 metres"
-	 * asks about the walk since the last one. A floor rule that takes something
+	 * nothing at every melee attack, because Headlong asks about the walk since
+	 * the last one. A floor rule that takes something
 	 * away until a kill gives it back needs a number no attack disturbs, and
 	 * remembers for itself where the count stood when it last gave it back.
 	 *
@@ -4519,20 +4550,23 @@ public:
 	int32 ClearPendingResummons();
 
 	/**
-	 * The two figures of Nothing Stops It, the Final Onslaught's third option.
-	 * Issue #1515: "You cannot be brought below 1 health by a single hit. When
-	 * a hit would have done so you take no damage for 2 seconds, no more than
-	 * once every 20 seconds." The first is the 20, and above zero means the
-	 * option is held; the second is the 2.
+	 * Nothing Stops It, the Ravager's third choice at 200 points, 2026-12-22: "If your Ultimate is ready and you can pay
+	 * for it, a single hit that would kill you uses it at once instead: you are left at 1 health and take no damage for 3
+	 * seconds." The first is the flag; the second, below, the 3. Flat, no gameplay attribute and no base.
+	 *
+	 * THE SAVE IS MADE AT THE HIT, in `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`, AND THE ULTIMATE IS USED
+	 * AT THE START OF THE NEXT FRAME, by `ACataclysmPlayerController::UseWhatUsesItselfWhenReady`: a skill started inside
+	 * the blow would run while the blow is still being written. It has no clock of its own. The Ultimate's cooldown and
+	 * cost are what it waits for.
 	 */
-	static const TCHAR* LethalHitSurvivedEverySecondsStat;
+	static const TCHAR* LethalHitUsesUltimateStat;
 
 	/**
 	 * Colossus Eternal's save, V3b, 2026-11-25: "While above 50% health, a hit that would kill you leaves you at 1 HP
 	 * instead." The stat's value is the share of maximum health, in per cent, that health must be above before the blow;
 	 * a lethal hit that is not a tick then leaves 1 HP. NO COOLDOWN AND NO WINDOW OF IMMUNITY (ruled 2026-11-25: at 1 HP
-	 * the condition no longer holds), and judged BEFORE the Final Onslaught's save (`LethalHitSurvivedEverySecondsStat`),
-	 * so it never spends that save's cooldown. It raises no event, as that save raises none. A flat stat with no gameplay
+	 * the condition no longer holds), and judged BEFORE Nothing Stops It (`LethalHitUsesUltimateStat`), so it never
+	 * spends the Ultimate. It raises no event, as that save raises none. A flat stat with no gameplay
 	 * attribute, asked with no tags.
 	 */
 	static const TCHAR* LethalHitSurvivedAboveHealthStat;
@@ -4547,33 +4581,50 @@ public:
 	static const TCHAR* ImmuneAfterLethalHitSecondsStat;
 
 	/**
-	 * Whether a hit that would kill this character may be survived now. The
-	 * shape is `MayReleaseNova`'s: never survived one is allowed, and no world
-	 * means no clock and so no survival.
+	 * The key whose skill is this character's Ultimate and is ready to answer a lethal hit, or `None`. "Your Ultimate" is a
+	 * skill made for the Ultimate slot, on whichever key it sits. READY AS `IsReadyToUse` SAYS, WITH THREE DIFFERENCES,
+	 * since the use follows a hit and not a press: another skill in use does not matter, because it is ended first; nor do a
+	 * stun, a knockdown and a fear, because the sentence has no exception for them; and it is asked as if the character had
+	 * 1 health, which is what it has when the Ultimate is used. AN ULTIMATE THAT IS STILL RUNNING IS NOT READY.
 	 */
-	bool MaySurviveLethalHit() const;
+	ECataclysmAbilitySlot UltimateReadyForALethalHit() const;
+
+	/** A lethal hit was stopped by the Ultimate on `Key`: no damage for `ImmuneSeconds`, and the use is owed. */
+	void NoteLethalHitStoppedByUltimate(ECataclysmAbilitySlot Key, float ImmuneSeconds);
+
+	/** The key whose Ultimate is still to be used for a hit it stopped, or `None`. */
+	ECataclysmAbilitySlot UltimateOwedForALethalHit() const { return UltimateOwedOnKey; }
+
+	/**
+	 * Use the owed Ultimate: whatever skill is in use is ended, and the key is pressed by code, so a slot made into a trap
+	 * or a gadget does what its press does. The use is paid as every use is. @return whether a press was made
+	 */
+	bool UseTheUltimateOwed(const FVector* AimAt = nullptr);
+
+	/** Whether the Ultimate is being asked about, or used, for a lethal hit now. An Ultimate reads it as it starts. */
+	bool IsUltimateForALethalHit() const { return bAskedForALethalHit || bUsedForALethalHit; }
+
+	/** Whether it is being used for one now. Its cost was asked at the hit and is not asked again. */
+	bool IsUltimateUsedForALethalHit() const { return bUsedForALethalHit; }
+
+	/** End every skill in use: a swing as `CancelTheSwingInUse` does, and each skill whose whole run keeps others waiting. */
+	void EndSkillsInUse();
 
 	/**
 	 * The Last Bastion's three figures, the War trees' engine slice E3 (2026-11-27): "When you block an attack that would
 	 * have killed you, instead survive at 1 HP, gain 100 Fervour, and become immune to damage for 2 seconds. Can only
 	 * trigger once every 120 seconds." The first is the 120, and above zero means the save is held; the second is the 2;
-	 * the third the 100. A blocked blow, not a tick, judged before the Final Onslaught's save, with a clock of its own.
+	 * the third the 100. A blocked blow, not a tick, judged before Nothing Stops It, with a clock of its own.
 	 */
 	static const TCHAR* BlockedLethalHitSurvivedEverySecondsStat;
 	static const TCHAR* ImmuneAfterBlockedLethalHitSecondsStat;
 	static const TCHAR* FervourOnBlockedLethalHitSurvivedStat;
 
-	/** Whether a blocked lethal hit may be survived now: the shape of `MaySurviveLethalHit`, with its own clock. */
+	/** Whether a blocked lethal hit may be survived now. Never survived one is allowed; no world means no. */
 	bool MaySurviveBlockedLethalHit() const;
 
 	/** Record that a blocked lethal hit was survived: the next waits `IntervalSeconds`, immune for `ImmuneSeconds`. */
 	void NoteBlockedLethalHitSurvived(float IntervalSeconds, float ImmuneSeconds);
-
-	/**
-	 * Record that a lethal hit was survived: the next waits `IntervalSeconds`,
-	 * and no damage is taken for `ImmuneSeconds` from now.
-	 */
-	void NoteLethalHitSurvived(float IntervalSeconds, float ImmuneSeconds);
 
 	/**
 	 * Whether this character's no-damage window is open: all damage, ticks
@@ -4608,9 +4659,8 @@ public:
 	 *   wearer has killed an enemy whose rarity rung (`game/Data/EnemyRarities.csv`, Elite is 1) is at least this.
 	 *   Rounded to a whole rung. At nought there is no sentence, so a wearer without the row is never sentenced.
 	 *
-	 * A SEPARATE PAIR FROM NOTHING STOPS IT'S, ruled 2026-10-18 (Q6): rows on Nothing Stops It's two stats would add to
-	 * its figures and share its clock. Asked by `PostGameplayEffectExecute` after Nothing Stops It, so that save, which
-	 * costs nothing, is spent first. All three flat, with no gameplay attribute and no base, on
+	 * A SEPARATE PAIR FROM NOTHING STOPS IT'S, ruled 2026-10-18 (Q6): a row on its stat would add to its figure. Asked by
+	 * `PostGameplayEffectExecute` after Nothing Stops It, so that save, which risks no death, is spent first. All three flat, with no gameplay attribute and no base, on
 	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`. `tools/generate_datatables.py` holds the same names in
 	 * `LETHAL_HIT_REPRIEVE_STATS`.
 	 */
@@ -4623,7 +4673,7 @@ public:
 
 	/**
 	 * Whether a blow that would kill this character may be reprieved now: the interval above is held, and its clock
-	 * allows. The shape of `MaySurviveLethalHit`, with a clock of its own. No world means no reprieve.
+	 * allows. Never reprieved is allowed. No world means no reprieve.
 	 */
 	bool MayReprieveLethalHit() const;
 
@@ -4727,19 +4777,13 @@ public:
 	 */
 	TArray<FName> DamageTypesImmuneTo() const;
 
-	/** When a lethal hit may next be survived, in world seconds. For tests. */
-	float LethalHitSurvivalAllowedAt() const
-	{
-		return LethalHitSurvivalNextAllowedSeconds;
-	}
-
 	/**
 	 * Follow Through's clock, and the one repeat it is waiting to make. Issue
 	 * #1515, `Ravager_keystone_b_kB`: "Killing an enemy with a melee attack
 	 * immediately repeats that attack at no cost, no more than once every 3
 	 * seconds." `UCataclysmFollowThrough` is what reads and writes these.
 	 *
-	 * The clock's shape is `MaySurviveLethalHit`'s: never repeated is allowed,
+	 * The clock's shape is `MayReleaseNova`'s: never repeated is allowed,
 	 * and no world means no clock and so no repeat.
 	 */
 	bool MayFollowThrough() const;
@@ -6023,6 +6067,31 @@ public:
 	float FervourThresholdStep(float StepSeconds);
 
 	/**
+	 * Thronged, the Ravager's `Ravager_capstone_100` option 2: "Your Ultimate's cooldown no longer runs down by itself. Once
+	 * the Ultimate has ended, every enemy within 4 metres of you takes half a second off it each second, up to 3 seconds for
+	 * six enemies or more" (the owner, 2026-12-21). The first is a flag; the second is flat, seconds taken off each second,
+	 * and its row is scaled by the enemies near. No attribute, no base.
+	 */
+	static const TCHAR* UltimateCooldownStandsStillStat;
+	static const TCHAR* UltimateCooldownTakenOffPerSecondStat;
+
+	/**
+	 * Thronged's step: every cooldown of a skill made for the Ultimate slot is moved on by the time since the last call, so
+	 * it stands still, and is then shortened by what the enemies near take off in that time, unless an Ultimate is running.
+	 * One kept off the keys is held and shortened alike. Every other thing that shortens or resets a cooldown works on it
+	 * as on any other.
+	 *
+	 * IT MEASURES THE TIME ITSELF, so it may be called from the regeneration step and from the player's frame both: the
+	 * frame's call is what keeps the skill bar's tenths from moving to and fro.
+	 *
+	 * @return the seconds taken off
+	 */
+	float StepUltimateCooldown();
+
+	/** Whether a skill made for the Ultimate slot is running now. */
+	bool IsAnUltimateRunning() const;
+
+	/**
 	 * The stat holding the percent of weapon damage each of Tolling Count's spirits deals: "Every second while you have
 	 * reached a Fervour threshold, you send a spirit to attack the nearest enemy for 30% of your weapon damage. This
 	 * happens for each unique threshold." The Soul Collector tree's slice 4 (2026-12-20). Read with no skill's tags. No
@@ -6267,9 +6336,10 @@ public:
 
 	/**
 	 * Rendering Blows, the Ravager's `Ravager_capstone_50` option 1. Issue
-	 * #1515: "Every third melee attack against the same enemy removes 20% of its
-	 * Armor for 6 seconds." The row will carry the 20 and the 6 on these two
-	 * stats; the third is `RendEveryHits`.
+	 * #1515: "Every third melee hit on the same enemy removes half its Armor for 6
+	 * seconds, and for those 6 seconds you have that Armor yourself" (the owner,
+	 * 2026-12-21). The rows carry the 50 and the 6 on these two stats; the third
+	 * is `RendEveryHits`; the armour taken is `ArmourTakenNow`.
 	 */
 	static const TCHAR* RendPercentStat;
 	static const TCHAR* RendSecondsStat;
@@ -6295,7 +6365,19 @@ public:
 	 * CALLED FROM `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` for a
 	 * melee blow that is not damage over time and was not evaded.
 	 */
-	void NoteLandedMeleeHitFrom(const UCataclysmAbilitySystemComponent* Striker);
+	void NoteLandedMeleeHitFrom(UCataclysmAbilitySystemComponent* Striker);
+
+	/**
+	 * Record that this character has `Amount` of `Enemy`'s armour for `Seconds`. ONE ENTRY AN ENEMY: a new one from the same
+	 * enemy replaces the last, as the removal on that enemy is refreshed and never added to. The entry outlives the enemy,
+	 * because the sentence states the seconds and nothing else.
+	 */
+	void TakeArmourFrom(const UAbilitySystemComponent* Enemy, float Amount, float Seconds);
+
+	/** The armour taken from enemies that this character has now, summed over the enemies, and the seconds the last of it
+	 *  has left. Nought for both when it has none. */
+	float ArmourTakenNow() const;
+	float ArmourTakenSecondsLeft() const;
 
 	/**
 	 * The share of this character's armour removed right now, 0 to 100, or 0
@@ -6637,8 +6719,60 @@ public:
 	 */
 	float TakeDelayedDamageDue(bool* bOutTheDoubles = nullptr);
 
-	/** Empty the store. A death does this. @return what was still owed, every dungeon's parcels counted */
+	/**
+	 * Empty the store, and the damage held back with it. A death does this.
+	 *
+	 * @return what was still owed, every dungeon's parcels and the held-back damage counted
+	 */
 	float ClearDelayedDamage();
+
+	/**
+	 * Long Hold, the Ravager's third choice at 50 points, 2026-12-22: "While an enemy is within 4 metres of you, half of
+	 * what each hit would take from your health is held back, up to half your maximum health. Each kill removes held-back
+	 * damage worth 2% of your maximum health for every enemy within 4 metres. Once no enemy is that close, the rest is
+	 * taken from you over 4 seconds, and that can kill you."
+	 *
+	 * The share of a hit, in percent; how near an enemy must be, in metres; the most that is held, in percent of maximum
+	 * health; the seconds the rest is taken over; and what a kill removes for each enemy near, in percent of maximum
+	 * health. Flat, asked with no tags, no gameplay attribute and no base.
+	 */
+	static const TCHAR* DamageHeldWhileEnemiesNearPercentStat;
+	static const TCHAR* DamageHeldWithinMetresStat;
+	static const TCHAR* DamageHeldMostHealthPercentStat;
+	static const TCHAR* DamageHeldReleasedSecondsStat;
+	static const TCHAR* DamageHeldRemovedOnKillHealthPercentStat;
+
+	/**
+	 * How many living enemies stand within `Metres` of this character, measured as every row that counts enemies in reach
+	 * measures: from its place to theirs. `Slain`, when given, is counted too if it fell within that distance, and once
+	 * only, whether or not it already reads as dead.
+	 */
+	int32 LivingEnemiesWithinMetres(float Metres, const AActor* Slain = nullptr) const;
+
+	/** How much of a hit that would take `ToHealth` Long Hold would hold back now. Nothing is held by asking. */
+	float DamageThatWouldBeHeldBack(float ToHealth) const;
+
+	/**
+	 * Hold `Amount` back. The seconds and the metres are remembered as the rows state them now, so what is held is taken
+	 * the same way when the choice is taken back. @return false, holding nothing, without a world or an amount
+	 */
+	bool HoldBackDamage(float Amount);
+
+	/** What is held back now. Damage held in a dungeon that is not the one walked now counts for nothing. */
+	float DamageHeldBack() const;
+
+	/**
+	 * What of the held-back damage falls due since the last call, marked as taken. `UCataclysmDelayedDamage::DrainStep`
+	 * writes the answer to health.
+	 *
+	 * NOTHING WHILE A LIVING ENEMY IS WITHIN THE METRES. When none is, what is held then is spread evenly over the
+	 * seconds. An enemy that comes that close stops it, and the next time none is there the rest is spread over the whole
+	 * seconds again. NOTHING EITHER WHILE THE CHARACTER TAKES NO DAMAGE: it waits and goes on at the same rate.
+	 */
+	float TakeHeldBackDamageDue(bool* bOutTheDoubles = nullptr);
+
+	/** Remove what a kill of `Slain` removes from the held-back damage. @return how much was removed */
+	float RemoveHeldBackDamageForAKill(const AActor* Slain);
 
 	/**
 	 * How much of a parcel of `Amount` over `Seconds` has fallen due `SecondsSinceTaken` after it was taken.
@@ -8402,8 +8536,14 @@ protected:
 
 		/** Whether the cooldown running now was begun by a gadget move. Off when it ends. See `CutNextGadgetMoveCooldown`. */
 		bool bBegunByAGadgetMove = false;
+
+		/** Whether the skill was made for the Ultimate slot, for a cooldown kept off the keys. See `StepUltimateCooldown`. */
+		bool bOfAnUltimate = false;
 	};
 	TMap<ECataclysmAbilitySlot, FSkillCharges> SkillCharges;
+
+	/** When `StepUltimateCooldown` was last called, in world seconds, or -1. */
+	float UltimateCooldownSteppedAtSeconds = -1.0f;
 
 	/**
 	 * Take `Taken` off every cooldown running under any tag of `Keys`: seconds, or per cent of what each has left for
@@ -9131,6 +9271,14 @@ protected:
 	float ArmourRemovedPercent = 0.0f;
 	float ArmourRemovedUntil = -1.0f;
 
+	/** One enemy's armour this character has, and when it goes back, in world seconds. See `TakeArmourFrom`. */
+	struct FArmourTaken
+	{
+		float Amount = 0.0f;
+		float UntilSeconds = -1.0f;
+	};
+	TMap<FObjectKey, FArmourTaken> ArmourTakenFrom;
+
 	/** When this character last used the skill in its Support slot, in world seconds; negative means never. */
 	float LastSupportSkillAtSeconds = -1.0f;
 
@@ -9232,14 +9380,17 @@ protected:
 	float LastOwnAttackAtSeconds = -1.0f;
 
 	/**
-	 * How far this character has moved since its own last attack, in metres.
-	 * Issue #41, slice 2.
+	 * How far this character has moved on foot since its own last melee attack, in
+	 * metres. Issue #41, slice 2, and Headlong (2026-12-22).
 	 *
 	 * ZERO RATHER THAN NEGATIVE, because it is a distance a sampler adds to
 	 * rather than a measurement that can be unknown, and zero is the true reading
 	 * for a character that has not moved. An instant relocation adds nothing.
 	 */
-	float MetresMovedSinceOwnAttackSoFar = 0.0f;
+	float MetresMovedSinceMeleeAttackSoFar = 0.0f;
+
+	/** Up to where this character's steps have been counted, `CountStepsTo`. Unset until the sampler first looks. */
+	TOptional<FVector> StepsCountedTo;
 
 	/**
 	 * How far this character has walked in total, in metres. Issue #41, slice 2.
@@ -9336,8 +9487,13 @@ protected:
 	/** When Rekindled may next keep a minion whose time ran out (the rework of 2026-11-24). -1 is never yet. */
 	float MinionLifetimeRenewalNextAllowedSeconds = -1.0f;
 
-	/** When Nothing Stops It may next save this character. -1 is never yet. */
-	float LethalHitSurvivalNextAllowedSeconds = -1.0f;
+	/** Nothing Stops It: the key whose Ultimate a stopped hit still has to use, and whether it is asked or used for one now. */
+	ECataclysmAbilitySlot UltimateOwedOnKey = ECataclysmAbilitySlot::None;
+	mutable bool bAskedForALethalHit = false;
+	bool bUsedForALethalHit = false;
+
+	/** `IsReadyToUse`, or that with the three differences `UltimateReadyForALethalHit` names. */
+	bool IsReadyFor(ECataclysmAbilitySlot Slot, bool bForALethalHit) const;
 
 	/** When Follow Through may next repeat an attack. -1 is never yet. */
 	float FollowThroughNextAllowedSeconds = -1.0f;
@@ -9440,6 +9596,25 @@ protected:
 	 * `KeptStacks` is not.
 	 */
 	TArray<FDelayedDamageParcel> DelayedDamageParcels;
+
+	/** What Long Hold holds back. See `DamageThatWouldBeHeldBack`. NOT REPLICATED, as the parcels are not. */
+	struct FHeldBackDamage
+	{
+		/** What is held and not yet taken or removed. */
+		float Amount = 0.0f;
+		/** Health taken each second while no enemy is near. Nought until such a stretch has begun. */
+		float PerSecond = 0.0f;
+		/** The world's seconds at the last step. */
+		double SteppedAtSeconds = 0.0;
+		/** The seconds and the metres the rows stated at the last hit held back. */
+		float Seconds = 0.0f;
+		float WithinMetres = 0.0f;
+		/** `DungeonBeingWalked` at the last hit held back. */
+		int32 DungeonId = INDEX_NONE;
+		/** Whether any of it was taken off a hit of the player's corrupted double. Issue #2693. */
+		bool bTheDoubles = false;
+	};
+	FHeldBackDamage HeldBack;
 
 	/** One row's count of combat seconds towards its next kept stack. See `GainKeptStack`. */
 	struct FKeptStackClock

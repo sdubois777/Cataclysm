@@ -753,6 +753,12 @@ public:
 	static FString OwedTextFor(const AActor* Actor);
 
 	/**
+	 * What Long Hold holds back from a living character, such as "Held back 132", or empty while it holds nothing. Rounded
+	 * up as `OwedTextFor` is. Among the debuffs of `UCataclysmPlayerEffects`. 2026-12-22.
+	 */
+	static FString HeldBackTextFor(const AActor* Actor);
+
+	/**
 	 * Titanfall's window and store on a living actor, such as "Titanfall: cannot die 2s, next attack +3200", either part
 	 * alone while only it is held, or empty. Ruled 2026-11-25 (T6) under the owner's rule that every system has a basic
 	 * display. THE SECONDS ARE ROUNDED UP, as the held buff's are; THE AMOUNT TOO, as "Owed" is. Shown among the

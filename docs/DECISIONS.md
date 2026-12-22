@@ -79,6 +79,59 @@ Voidling. A save from before holds the old row key, `Void_Voidlings`, and it is 
 
 ---
 
+## 2026-12-22 — Six of the Ravager's twelve capstone options do something new: drag, reach by running, take armour, hold damage back, a cooldown that the crowd runs down, and an Ultimate that answers a lethal hit
+
+**SAID FIRST.** Nobody has played it, and every number below is a first guess. What a run of the tests showed belongs to the
+pull request that brings this in.
+
+**THE OWNER, 2026-12-21, to the page that proposed them: "Yes, all three"**, which is all six sentences; Headlong as the longer
+reach and not as a ride to the enemy; and Never Lets Go drags a Boss too. The page measured the options against the owner's rule of
+2026-12-20 that a capstone changes how a class's themes play. These six worked by themselves while the player fought as before.
+
+| Option | Sentence |
+| :-- | :-- |
+| Never Lets Go (25) | Enemies you hit are Crippled for 4 seconds. When you walk away from an enemy within 4 metres that carries your Cripple, it is dragged along at the same distance, unless it is preparing an attack marked on the ground. A Movement skill leaves it behind. |
+| Headlong (25) | Each melee attack reaches 1 metre further for every 2 metres you have moved on foot since your last one, up to 5 metres. Movement skills get no extra reach. |
+| Rendering Blows (50) | Every third melee hit on the same enemy removes half its Armor for 6 seconds, and for those 6 seconds you have that Armor yourself. |
+| Long Hold (50) | While an enemy is within 4 metres of you, half of what each hit would take from your health is held back, up to half your maximum health. Each kill removes held-back damage worth 2% of your maximum health for every enemy within 4 metres. Once no enemy is that close, the rest is taken from you over 4 seconds, and that can kill you. |
+| Thronged (100) | Your Ultimate's cooldown no longer runs down by itself. Once the Ultimate has ended, every enemy within 4 metres of you takes half a second off it each second, up to 3 seconds for six enemies or more. |
+| Nothing Stops It (200) | If your Ultimate is ready and you can pay for it, a single hit that would kill you uses it at once instead: you are left at 1 health and take no damage for 3 seconds. |
+
+**WHAT WENT.** 20% more damage to Crippled enemies; 25% Movement Speed and 50% more damage after 5 metres; the 20% of Rendering
+Blows, now 50%; 1% of maximum health a kill; 5 Fervour off the Ultimate; and the save once every 20 seconds. Their code went where
+nothing else used it. A character that chose one of the six keeps the choice and has the new effect.
+
+**HOW THE SENTENCES ARE READ. These are judgements of the session that built them, not the owner's words.**
+- **Never Lets Go** is a steady pull. So an immunity to crowd control stops it and a resistance slows it, as the entry on steady
+  pulls of this date says. An enemy in the middle of a charge is not dragged. A dragged enemy goes on attacking. An enemy is
+  preparing a marked attack for as long as a warning of its own attack is on the ground, a lobbed shot in the air included.
+- **Headlong** counts metres walked, not metres a skill or an enemy moved the character. Only a melee attack that strikes round
+  or before the character uses them up and gets them: a skill that summons, as Exhume does, is not one. A Movement skill neither
+  uses them nor gets them. How near the character walks to a clicked enemy does not change.
+- **Rendering Blows** gives half of the Armor the enemy has with nothing removed. It counts as flat Armor, so the character's
+  increases to Armor raise it. Several enemies add up; the same enemy again starts the 6 seconds anew. It stays when the enemy dies.
+- **Long Hold** counts the enemy just killed as one of those within 4 metres. An enemy that comes near stops the taking, and the
+  next time none is near the rest is spread over 4 seconds again. While the character takes no damage, it waits.
+- **Thronged** counts from the end of the Ultimate. A trap or gadget made from the Ultimate has a clock of its own, which stays.
+- **Nothing Stops It** judges the cost at the hit. The Ultimate starts on the next frame, stunned or not, and ends the skill in use.
+  An Ultimate that is still running is not ready. Damage over time can still kill, as before.
+- **While a character takes no damage, from whatever source,** delayed damage waits, that of the enchantment that delays damage
+  too, and a health cost leaves at least 1 health.
+
+**WHERE THE SHAPES COME FROM.** Dragging: Dota 2's [Flaming Lasso](https://www.dotafire.com/dota-2/skill/flaming-lasso-264) and
+League of Legends' [Skarner](https://wiki.leagueoflegends.com/en-us/Skarner). Walking into range: League's
+[Rapid Firecannon](https://wiki.leagueoflegends.com/en-us/Rapid_Firecannon). Taking an enemy's armour: League's
+[Trundle](https://wiki.leagueoflegends.com/en-us/Trundle). Delayed damage: League's
+[Death's Dance](https://wiki.leagueoflegends.com/en-us/Death%27s_Dance) and World of Warcraft's
+[Stagger](https://warcraft.wiki.gg/wiki/Stagger). A cooldown shortened for each enemy hit: World of Warcraft's
+[Thunderlord](https://warcraft.wiki.gg/wiki/Thunderlord_%28warrior_talent%29). An ability that goes off at low health: Dota 2's
+[Borrowed Time](https://www.dotafire.com/dota-2/skill/borrowed-time-276). None of them settles a figure of this game.
+
+**IF ONE IS TOO STRONG, LOWER THIS NUMBER.** Headlong: the 5 metres, above all with Every Swing Lands and Overreach. Long Hold: the
+half. Thronged: the 3 seconds.
+
+---
+
 ## 2026-12-22 — The Void is one of the Cataclysms a character meets first: Demonic, Death, War and the Void
 
 **SAID FIRST.** Nobody has played a campaign against it. Its caster who pulls is not built, because the owner has yet to add the model

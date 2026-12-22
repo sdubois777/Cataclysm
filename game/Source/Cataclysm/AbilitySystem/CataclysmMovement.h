@@ -99,6 +99,12 @@ public:
 	static void NoteRelocatedInstantly(AActor* Character, const FVector& From);
 
 	/**
+	 * Count this character's steps up to where it stands: on foot, unless a skill carries it now or did when the sampler
+	 * last looked. Headlong's "moved on foot" (2026-12-22). `bStart` begins the counting for one not counted yet.
+	 */
+	static void CountStepsHere(AActor* Character, bool bStart = false);
+
+	/**
 	 * Move `Actor` by `Delta`, swept, so a wall stops it, AND NOT REFUSED FOR STARTING ON THE FLOOR. Issues #2203 and
 	 * #2505, ruled by the coordinating session on 2026-10-26.
 	 *
@@ -163,6 +169,13 @@ public:
 	 * rule's sentence has it, "never ends in a chasm". A 1 On 1 arena's ring stops the sweep itself.
 	 */
 	static void BlinkThroughEnemiesAutomatically(AActor* Mover, const FVector& Delta);
+
+	/**
+	 * For a movement skill the player did not press, once it has ended: back to `From`, where it began, when it ended where
+	 * such a move may not end (`AutomaticMoveMayEndAt`). To where it began and not along its line, because a skill that
+	 * goes from enemy to enemy has no line. An Ultimate that Nothing Stops It used, 2026-12-22.
+	 */
+	static void BringBackFromWhereItMayNotEnd(AActor* Mover, const FVector& From);
 
 	/**
 	 * The mover is put at `Creature`'s feet at its own height, unswept, and then out of any enemy's body back toward where

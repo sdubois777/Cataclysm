@@ -933,7 +933,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: where in an area it stands. AND 1265 WITH WHAT A MOVE DOES (2026-12-22): twelve rows on nine nodes and one option each
 #: of two capstones.
 #: AND 1266 WITH THE PULL OF THE BASIC ATTACK on the Singularity's starting node (the owner's "Yes, pull", 2026-12-22).
-AUTHORED_ROWS = 1266
+#: 1246 SINCE THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): Long Hold goes from one row to five, Rendering Blows from
+#: two to three and Thronged from one to two, Headlong from two to one, and Never Lets Go and Nothing Stops It keep two.
+#: 1271 WITH BOTH, in the joined branch.
+AUTHORED_ROWS = 1271
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -2125,12 +2128,6 @@ CONDITION_WORDS = {
     # the trees, and "not attacked" is unique to it.
     "not_attacked_for_seconds": ("not attacked", "{value:g} second"),
 
-    # "your first melee attack after moving 5 metres deals 50% increased
-    # damage". The fragment is the distance half and not the word "first",
-    # because what the condition promises is the distance; "first" is the
-    # reset, which happens because the tally restarts at every attack the
-    # character makes.
-    "metres_moved_before_attack": ("after moving", "{value:g} metre"),
     # THE FIRST PREDICATE THAT COMPARES A DISTANCE. Standing Apart, the
     # Ritualist's 100-point capstone third option, reads "You take 25% less
     # damage from enemies more than 6 metres away from you" and is the only node
@@ -3004,6 +3001,12 @@ SCALE_WORDS = {
     # cap is the row's Scale Max Steps ("up to 5").
     "minions_near_the_minion": (("for each other minion of yours within",), None, None),
 
+    # THE RAVAGER'S CAPSTONE OPTIONS OF 2026-12-22. Headlong's "for every 2 metres you have moved on foot since your last
+    # one"; and Rendering Blows' "you have that Armor yourself", all of it, so the step is one.
+    "metres_moved_since_melee_attack": (("you have moved on foot since your last one",), "for every {value:g} metres",
+                                        None),
+    "armour_taken_from_enemies": (("you have that armor yourself",), None, None),
+
     # THE SABOTEUR'S SCALES OF THE WAR TREES' WINDOW 2 (2026-11-28), each the clause of its node that counts it. Steady
     # Power's "for each point of Fervour above 50% of your maximum"; Hot Deploy's "for every 10 Fervour spent in the last
     # 5 seconds"; Callous Setup's "for every 10% of your evasion chance" and Calculated Risk's "for every 1% of evasion
@@ -3418,7 +3421,8 @@ VALUE_FORMS = {
     # "Your melee attacks reach 2 metres further and pull each enemy they hit to
     # within 2 metres of you": two flat distances, written with their unit.
     # Overreach, issue #1515, and the owner's Ravager tree edit of 2026-12-21.
-    "melee_reach_metres": "{value:g} metres",
+    # AND HEADLONG'S "reaches 1 metre further", 2026-12-22.
+    "melee_reach_metres": ("{value:g} metres", "{value:g} metre further"),
 
     # WHAT A MOVE OF AN ENEMY DOES, the Singularity's stage 2 (2026-12-22).
     "hit_pulls_neighbours_metres": "up to {value:g} metres",
@@ -3596,13 +3600,10 @@ VALUE_FORMS = {
                               "{value:g} Fervour for every",
                               "{value:g} Fervour per point"),
 
-    # THE TWO DEATH RULES THAT COST NOTHING. Issue #1515. Long Hold reads
-    # "Killing an enemy restores 5% of your maximum health", so the form carries
-    # the words that say what the percentage is of. Fed by the Fallen reads "You
+    # A DEATH RULE THAT COSTS NOTHING. Issue #1515. Fed by the Fallen reads "You
     # gain 10 Fervour whenever an enemy dies within 10 metres of you": the
     # sentence holds a second "10" for the radius, and a bare "{value:g}"
     # would be satisfied by either.
-    "health_restored_on_kill_at_no_cost": "{value:g}% of your maximum health",
     # THREE FORMS SINCE 2026-11-24: the Masochist's Gorge, "1 Fervour whenever an enemy
     # dies ..., per point", the Ravager's Swing Through, "1 Fervour per point whenever",
     # and the Necromancer's starting node, "1 each time an enemy dies within 10 metres
@@ -3709,8 +3710,7 @@ VALUE_FORMS = {
     # THE DEMONIC OPTIONS BUILT ENGINE FIRST, 2026-09-24. Issue #1515. Each is a
     # distance or a time written with its unit. "Everything within 4 metres"
     # (Shared Ruin), "within 4 metres of you" (Ground Down, No Second Wind),
-    # "no damage for 2 seconds, no more than once every 20 seconds" (Nothing
-    # Stops It), "for 6 seconds" (Rendering Blows) and "once every 3 seconds"
+    # "take no damage for 3 seconds" (Nothing Stops It), "for 6 seconds" (Rendering Blows) and "once every 3 seconds"
     # (Sacrificial Ward). The singular matches the plural, as above.
     "minion_death_blast_radius_metres": "{value:g} metres",
     "enemies_near_slowed_within_metres": "{value:g} metres",
@@ -3718,7 +3718,12 @@ VALUE_FORMS = {
     # Ravager tree edit of 2026-12-21.
     "enemies_near_damaged_within_metres": "{value:g} metres",
     "applied_cripple_and_weaken_held_within_metres": "{value:g} metres",
-    "lethal_hit_survived_every_seconds": "{value:g} second",
+    # AND THE RAVAGER'S CAPSTONE OPTIONS OF 2026-12-22: Never Lets Go's "an enemy within 4 metres that carries your
+    # Cripple"; and Long Hold's "within 4 metres of you", "over 4 seconds" and "2% of your maximum health for every enemy".
+    "enemies_with_your_cripple_dragged_within_metres": "within {value:g} metres that carries your Cripple",
+    "damage_held_within_metres": "within {value:g} metres of you",
+    "damage_held_released_seconds": "over {value:g} seconds",
+    "damage_held_removed_on_kill_health_percent": "{value:g}% of your maximum health for every enemy",
     "damage_immunity_after_lethal_hit_seconds": "{value:g} second",
     "third_melee_hit_armour_removed_seconds": "{value:g} second",
     "shield_break_destroys_minion_every_seconds": "{value:g} second",
@@ -3755,7 +3760,6 @@ VALUE_FORMS = {
     "carnage_stack_seconds": "{value:g} second",
     "fervour_decay_grace_seconds": "{value:g} second",
     "cripple_and_weaken_spread_on_death_metres": "{value:g} metre",
-    "ultimate_fervour_cost_reduction": "{value:g} less Fervour",
     "minion_lifetime_renewed_every_seconds": "{value:g} second",
     # IRONBLOOD'S RULED "+2 flat HP Regen per second per point" (R26, slice D,
     # 2026-11-24), the first flat health_regen row; the percent form stays for
@@ -4398,14 +4402,23 @@ VALUE_IN_WORDS = {
         ("nothing lowers your movement speed except using a skill", 1.0),
 
     # AND THE FIRST ONSLAUGHT'S SECOND OPTION, NEVER LETS GO. Issue #1515.
-    # "Enemies you hit are Crippled for 4 seconds, and your attacks deal 20%
-    # increased damage to Crippled enemies." A hundred per cent chance is what
-    # "are Crippled" means for a stat that is rolled, and the sentence states
+    # "Enemies you hit are Crippled for 4 seconds." A hundred per cent chance is
+    # what "are Crippled" means for a stat that is rolled, and the sentence states
     # no chance in digits. The 4 is Cripple's own duration in
-    # game/Data/StatusEffects.csv and belongs to no row; the 20 belongs to the
-    # attack damage row, which the digit check matches with no exemption.
+    # game/Data/StatusEffects.csv and belongs to no row.
     ("Ravager_capstone_25", "cripple_chance"):
         ("enemies you hit are crippled", 100.0),
+
+    # AND THE RAVAGER'S OTHER CAPSTONE OPTIONS OF 2026-12-22, whose sentences say
+    # "half" and state their flags as rules.
+    ("Ravager_capstone_50", "armor"): ("you have that armor yourself", 1.0),
+    ("Ravager_capstone_50", "third_melee_hit_armour_removed_percent"): ("removes half its armor", 50.0),
+    ("Ravager_capstone_50", "damage_held_while_enemies_near_percent"):
+        ("half of what each hit would take from your health is held back", 50.0),
+    ("Ravager_capstone_50", "damage_held_most_health_percent"): ("up to half your maximum health", 50.0),
+    ("Ravager_capstone_100", "ultimate_cooldown_stands_still"): ("no longer runs down by itself", 1.0),
+    ("Ravager_capstone_100", "ultimate_cooldown_taken_off_per_second"): ("takes half a second off it each second", 0.5),
+    ("Ravager_capstone_200", "lethal_hit_uses_ultimate"): ("a single hit that would kill you uses it at once", 1.0),
 
     # AND THE TWO RITUALIST FLAGS OF 2026-09-17, neither of whose sentences
     # holds a digit at all. Issue #1515.

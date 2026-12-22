@@ -174,12 +174,11 @@ def test_the_three_new_stats_are_ones_with_no_attribute():
 
 def test_the_generator_holds_exactly_the_names_the_engine_asks_for():
     """Read from the file that defines them. THE CONTROL is Nothing Stops It's
-    interval in the same file, read by the same pattern."""
+    flag in the same file, read by the same pattern."""
     pattern = r'(\w+)::(\w+Stat)\s*=\s*\n?\s*TEXT\("([^"]+)"\)'
     found = re.findall(pattern, ABILITY_SYSTEM.read_text(encoding="utf-8"))
     owner = "UCataclysmAbilitySystemComponent"
-    assert (owner, "LethalHitSurvivedEverySecondsStat",
-            "lethal_hit_survived_every_seconds") in found
+    assert (owner, "LethalHitUsesUltimateStat", "lethal_hit_uses_ultimate") in found
     assert (owner, "LethalHitReprieveEverySecondsStat", EVERY) in found
     assert (owner, "LethalHitReprieveSecondsStat", SECONDS) in found
     assert (owner, "LethalHitReprieveKillRarityStat", RARITY) in found
@@ -206,7 +205,7 @@ def test_the_engine_raises_the_event_once_and_from_the_reprieve_alone():
     reprieve = source.index(
         "void UCataclysmAbilitySystemComponent::NoteLethalHitReprieved()")
     survived = source.index(
-        "void UCataclysmAbilitySystemComponent::NoteLethalHitSurvived(")
+        "void UCataclysmAbilitySystemComponent::NoteLethalHitStoppedByUltimate(")
     at = source.index(call)
     assert reprieve < at < source.index("\n}\n", reprieve)
     assert not survived < at < source.index("\n}\n", survived)

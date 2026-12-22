@@ -306,6 +306,7 @@ TArray<FCataclysmPlayerEffect> UCataclysmPlayerEffects::EntriesFor(const AActor*
 		Echoing.bDebuff = true;
 		Debuffs.Add(Echoing);
 	}
+	AddText(Debuffs, Overlay::HeldBackTextFor(Actor), true, AbilitySystem, nullptr);
 
 	// THE REST: the named debuffs the line above the bars named before, in the order it named them, then every other
 	// named debuff, then The Nihil's Embrace's loss.
@@ -337,6 +338,17 @@ TArray<FCataclysmPlayerEffect> UCataclysmPlayerEffects::EntriesFor(const AActor*
 	// ------------------------------------------------------------------------------------------------------------
 	TArray<FCataclysmPlayerEffect> Buffs;
 	AddText(Buffs, Overlay::HeldBuffTextFor(Actor), false, AbilitySystem, nullptr);
+	// THE ARMOUR TAKEN FROM ENEMIES, with the seconds of the last of it. Rendering Blows, 2026-12-22.
+	if (const UCataclysmAbilitySystemComponent* Holder = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
+	{
+		if (const float Taken = Holder->ArmourTakenNow(); Taken > 0.0f)
+		{
+			FCataclysmPlayerEffect Armour;
+			Armour.Name = FString::Printf(TEXT("Armor taken +%d"), FMath::RoundToInt(Taken));
+			Armour.SecondsLeft = Holder->ArmourTakenSecondsLeft();
+			Buffs.Add(Armour);
+		}
+	}
 	AddText(Buffs, Overlay::DamageTypeImmunityTextFor(Actor), false, AbilitySystem, nullptr);
 	AddText(Buffs, Overlay::KeptStacksTextFor(Actor), false, AbilitySystem, nullptr);
 	// THE BERSERKER'S STATE, OR BERSERKING READY: Wrath and Frenzy are states the player is in until the pool empties,

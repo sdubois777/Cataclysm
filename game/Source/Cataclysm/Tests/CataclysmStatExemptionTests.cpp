@@ -71,6 +71,7 @@
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
+#include "AbilitySystem/CataclysmNeverLetsGo.h"
 #include "AbilitySystem/CataclysmNova.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -107,6 +108,7 @@
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
+#include "Tests/CataclysmReadyUltimate.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmSingularityTestPlayer.h"
 #include "AbilitySystem/CataclysmEnemyMoves.h"
@@ -1728,8 +1730,8 @@ namespace CataclysmStatExemptionTest
 	/**
 	 * Nothing Stops It's two stats, read in
 	 * `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`. Issue #1515.
-	 * `Blows` are dealt in turn to a fighter holding `Stats`, and what it has
-	 * left after each is answered.
+	 * `Blows` are dealt in turn to a fighter holding `Stats` and an Ultimate that
+	 * is ready, and what it has left after each is answered.
 	 */
 	TArray<float> HealthAfterBlows(UWorld* World, const TMap<FName, float>& Stats,
 								   const TArray<float>& Blows)
@@ -1737,6 +1739,7 @@ namespace CataclysmStatExemptionTest
 		FScopedFighter Attacker(World, /*AttackDamage=*/0.0f);
 		FScopedFighter Defender(World, /*AttackDamage=*/0.0f);
 		GrantFlats(Defender.Actor, Stats);
+		CataclysmReadyUltimate::Give(Defender.AbilitySystem, Defender.Actor);
 
 		TArray<float> Left;
 		for (const float Blow : Blows)
@@ -1748,8 +1751,8 @@ namespace CataclysmStatExemptionTest
 		return Left;
 	}
 
-	/** The interval: above zero, a blow worth twice the pool leaves one health. */
-	void ProbeLethalHitSurvived(FAutomationTestBase& Test)
+	/** The flag: with it, a blow worth twice the pool leaves one health. */
+	void ProbeLethalHitUsesUltimate(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -1761,13 +1764,12 @@ namespace CataclysmStatExemptionTest
 		const float Lethal = TargetHealthPool * 2.0f;
 		const TArray<float> Plain = HealthAfterBlows(World, {}, {Lethal});
 		const TArray<float> Held = HealthAfterBlows(World,
-			{{FName(UCataclysmAbilitySystemComponent::LethalHitSurvivedEverySecondsStat),
-			  20.0f}},
+			{{FName(UCataclysmAbilitySystemComponent::LethalHitUsesUltimateStat), 1.0f}},
 			{Lethal});
-		Test.TestEqual(TEXT("a plain fighter is killed by the blow"), Plain[0], 0.0f,
+		Test.TestEqual(TEXT("a fighter with only a ready Ultimate is killed by the blow"), Plain[0], 0.0f,
 					   0.001f);
 		Test.TestEqual(
-			TEXT("and one holding lethal_hit_survived_every_seconds is left at one, "
+			TEXT("and one holding lethal_hit_uses_ultimate is left at one, "
 				 "so PostGameplayEffectExecute really reads it"),
 			Held[0], 1.0f, 0.001f);
 	}
@@ -1785,12 +1787,12 @@ namespace CataclysmStatExemptionTest
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-		const FName Every(UCataclysmAbilitySystemComponent::LethalHitSurvivedEverySecondsStat);
+		const FName Uses(UCataclysmAbilitySystemComponent::LethalHitUsesUltimateStat);
 		const FName Immune(UCataclysmAbilitySystemComponent::ImmuneAfterLethalHitSecondsStat);
 		const TArray<float> Blows = {TargetHealthPool * 2.0f, 0.5f};
-		const TArray<float> Plain = HealthAfterBlows(World, {{Every, 20.0f}}, Blows);
+		const TArray<float> Plain = HealthAfterBlows(World, {{Uses, 1.0f}}, Blows);
 		const TArray<float> Held =
-			HealthAfterBlows(World, {{Every, 20.0f}, {Immune, 2.0f}}, Blows);
+			HealthAfterBlows(World, {{Uses, 1.0f}, {Immune, 3.0f}}, Blows);
 		Test.TestEqual(TEXT("without the window, the second blow hurts"), Plain[1],
 					   0.5f, 0.001f);
 		Test.TestEqual(
@@ -5574,7 +5576,7 @@ namespace CataclysmStatExemptionTest
 	// changes; the control is the same reading without it.
 	// ------------------------------------------------------------------------------------------------------------------
 
-	/** A flat row scaled by the enemies within `ReachMetres`, the shape Thronged and Long Hold carry. */
+	/** A flat row scaled by the enemies within `ReachMetres`, the shape Thronged carries. */
 	FCataclysmStatModifier RavagerReworkFlatPerEnemy(float Value, float ReachMetres)
 	{
 		FCataclysmStatModifier Row;
@@ -5628,15 +5630,6 @@ namespace CataclysmStatExemptionTest
 		return Creature;
 	}
 
-	/** A self buff granted in the Ultimate slot, which states the slot's Fervour cost. */
-	UCataclysmSelfBuffSkill* RavagerReworkUltimateOn(UCataclysmAbilitySystemComponent* System, AActor* Owner)
-	{
-		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
-			UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Ultimate, /*Level=*/100, Owner);
-		FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
-		return Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
-	}
-
 	/**
 	 * `armor_overwhelm_halved`, read by `UCataclysmDamageCalculation::Resolve` at the armour step. Ironhide's second
 	 * row. 800 armour at tier 1 removes half a 1,000 blow; 10 points of Overwhelm leave 40% (600) without the flag and
@@ -5670,40 +5663,10 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * `ultimate_fervour_cost_reduction`, read by `UCataclysmGameplayAbility::FervourCostFor`. Thronged's row, UNSCALED
-	 * here: the exemption is about the reader, and `ProbeScaledUltimateFervourCostReduction` measures the scale.
+	 * `enemies_with_your_cripple_dragged_within_metres`, read by `UCataclysmNeverLetsGo::Step`: Never Lets Go. The holder's
+	 * last step took it one metre away from an enemy it crippled, which stood two metres off and now stands three.
 	 */
-	void ProbeUltimateFervourCostReduction(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		FScopedSwinger Caster(World, FVector::ZeroVector);
-		Caster.Set(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
-		UCataclysmSelfBuffSkill* Ultimate = RavagerReworkUltimateOn(Caster.AbilitySystem, Caster.Actor);
-		if (!Test.TestNotNull(TEXT("ultimate_fervour_cost_reduction: an Ultimate"), Ultimate))
-		{
-			return;
-		}
-		const float Plain = Ultimate->FervourCostFor(Caster.AbilitySystem);
-		GrantFlat(Caster.Actor, UCataclysmGameplayAbility::UltimateFervourCostReductionStat, 5.0f);
-		const float Held = Ultimate->FervourCostFor(Caster.AbilitySystem);
-		if (!Test.TestTrue(TEXT("ultimate_fervour_cost_reduction: the Ultimate costs Fervour"), Plain > 5.0f))
-		{
-			return;
-		}
-		Test.TestEqual(TEXT("and five less with the stat, so FervourCostFor really reads it"), Held, Plain - 5.0f,
-					   0.001f);
-	}
-
-	/**
-	 * The same, SCALED BY THE ENEMIES WITHIN FOUR METRES, as Thronged's row is. A creature on the players' side holds
-	 * the line; a hostile one a metre off takes five off the cost.
-	 */
-	void ProbeScaledUltimateFervourCostReduction(FAutomationTestBase& Test)
+	void ProbeCrippledEnemiesDragged(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -5712,26 +5675,172 @@ namespace CataclysmStatExemptionTest
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
-		UCataclysmAbilitySystemComponent* System =
-			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
-		UCataclysmSelfBuffSkill* Ultimate = System ? RavagerReworkUltimateOn(System, Holder) : nullptr;
-		if (!Test.TestNotNull(TEXT("ultimate_fervour_cost_reduction by the enemies near: an Ultimate"), Ultimate))
+		ACataclysmEnemyCharacter* Enemy = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+		if (!Enemy)
 		{
 			return;
 		}
+		Enemy->SetActorLocation(FVector(3 * M, 0, 0));
+		UCataclysmSkillEffects::ApplyTagForDuration(Holder, Enemy, UCataclysmDebuffs::CrippleTag(), 4.0f, 30.0f);
+		const FVector Away(-1 * M, 0, 0);
+		Test.TestEqual(TEXT("without enemies_with_your_cripple_dragged_within_metres nobody is dragged"),
+					   UCataclysmNeverLetsGo::Step(Holder, Away, 1.0f), 0);
+		GrantFlat(Holder, UCataclysmNeverLetsGo::WithinMetresStat, 4.0f);
+		Test.TestEqual(TEXT("and with it the enemy is, so Step really reads it"),
+					   UCataclysmNeverLetsGo::Step(Holder, Away, 1.0f), 1);
+	}
+
+	/**
+	 * Long Hold's five stats, read by `DamageThatWouldBeHeldBack` (the first four) and `RemoveHeldBackDamageForAKill`. A
+	 * holder of ten thousand health with an enemy a metre away holds all five, and then all but the one asked about.
+	 */
+	void ProbeDamageHeld(FAutomationTestBase& Test, int32 Which)
+	{
+		using FHolder = UCataclysmAbilitySystemComponent;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		FHolder* System = Holder ? Cast<FHolder>(Holder->GetAbilitySystemComponent()) : nullptr;
+		if (!System || !RavagerReworkCreatureNear(Test, World))
+		{
+			return;
+		}
+		const TPair<const TCHAR*, float> Figures[] = {{FHolder::DamageHeldWhileEnemiesNearPercentStat, 50.0f},
+													  {FHolder::DamageHeldWithinMetresStat, 4.0f},
+													  {FHolder::DamageHeldMostHealthPercentStat, 50.0f},
+													  {FHolder::DamageHeldReleasedSecondsStat, 4.0f},
+													  {FHolder::DamageHeldRemovedOnKillHealthPercentStat, 2.0f}};
+		const auto Reading = [&](bool bWithIt)
+		{
+			TMap<FName, float> Stats;
+			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Figures); ++Index)
+			{
+				if (bWithIt || Index != Which)
+				{
+					Stats.Add(FName(Figures[Index].Key), Figures[Index].Value);
+				}
+			}
+			GrantFlats(Holder, Stats);
+			if (Which < 4)
+			{
+				return System->DamageThatWouldBeHeldBack(1000.0f);
+			}
+			System->HoldBackDamage(500.0f);
+			return System->RemoveHeldBackDamageForAKill(nullptr);
+		};
+		const TCHAR* const Stat = Figures[Which].Key;
+		Test.TestEqual(*FString::Printf(TEXT("%s: control, without it nothing is held or removed"), Stat),
+					   Reading(false), 0.0f, 0.001f);
+		Test.TestEqual(*FString::Printf(TEXT("%s: and with it half of a hit of 1,000 is held, or a kill removes 2%% of ten "
+											 "thousand for the one enemy near, so it is really read"), Stat),
+					   Reading(true), Which < 4 ? 500.0f : 200.0f, 0.01f);
+	}
+
+	/**
+	 * Thronged's two stats, `ultimate_cooldown_stands_still` and `ultimate_cooldown_taken_off_per_second`, read by
+	 * `UCataclysmAbilitySystemComponent::StepUltimateCooldown`, the second SCALED BY THE ENEMIES WITHIN FOUR METRES as its
+	 * row is. A cooldown of twenty seconds, two seconds a step: it runs down, then stands still, then loses half a second a
+	 * second for the one enemy near.
+	 */
+	void ProbeUltimateCooldownTakenOff(FAutomationTestBase& Test)
+	{
+		using FHolder = UCataclysmAbilitySystemComponent;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		FHolder* System = Holder ? Cast<FHolder>(Holder->GetAbilitySystemComponent()) : nullptr;
+		if (!System || !RavagerReworkCreatureNear(Test, World)
+			|| !Test.TestNotNull(TEXT("an Ultimate"), CataclysmReadyUltimate::Give(System, Holder)))
+		{
+			return;
+		}
+		UCataclysmGameplayAbility::ApplyCooldownEffect(
+			System, UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Ultimate), 20.0f);
+		System->StepUltimateCooldown();
+		const auto LeftAfterTwoSeconds = [World, System]()
+		{
+			World->TimeSeconds += 2.0f;
+			System->StepUltimateCooldown();
+			return CataclysmReadyUltimate::CooldownLeft(System);
+		};
+		Test.TestEqual(TEXT("control: with neither stat the cooldown runs down to 18"), LeftAfterTwoSeconds(), 18.0f, 0.01f);
+		GrantFlat(Holder, FHolder::UltimateCooldownStandsStillStat, 1.0f);
+		Test.TestEqual(TEXT("with ultimate_cooldown_stands_still it stays at 18, so the step really reads it"),
+					   LeftAfterTwoSeconds(), 18.0f, 0.01f);
+
+		FCataclysmStatModifier Still;
+		Still.Bucket = ECataclysmStatBucket::Flat;
+		Still.Source = ECataclysmModifierSource::PassiveKeystone;
+		Still.Value = 1.0f;
 		TMap<FName, FCataclysmStatInputs> Inputs;
-		Inputs.FindOrAdd(FName(UCataclysmGameplayAbility::UltimateFervourCostReductionStat)).Modifiers =
-			{RavagerReworkFlatPerEnemy(5.0f, 4.0f)};
+		Inputs.FindOrAdd(FName(FHolder::UltimateCooldownStandsStillStat)).Modifiers = {Still};
+		Inputs.FindOrAdd(FName(FHolder::UltimateCooldownTakenOffPerSecondStat)).Modifiers =
+			{RavagerReworkFlatPerEnemy(0.5f, 4.0f)};
 		System->SetStatInputs(MoveTemp(Inputs));
-		const float Alone = Ultimate->FervourCostFor(System);
-		if (!RavagerReworkCreatureNear(Test, World))
+		Test.TestEqual(TEXT("and with ultimate_cooldown_taken_off_per_second at half a second an enemy, the one near takes "
+							"one second off in two, so it is asked with the count"),
+					   LeftAfterTwoSeconds(), 17.0f, 0.01f);
+	}
+
+	/**
+	 * `melee_reach_metres` SCALED BY THE METRES MOVED ON FOOT, asked by `UCataclysmSkillTemplate::MeleeReachBonusCm` while a
+	 * melee attack runs: Headlong. A strike of two metres does not reach an enemy four metres off; after ten metres moved it
+	 * reaches five further and does.
+	 */
+	void ProbeScaledMeleeReach(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
 		{
 			return;
 		}
-		const float Crowded = Ultimate->FervourCostFor(System);
-		Test.TestEqual(FString::Printf(TEXT("ultimate_fervour_cost_reduction is asked with the enemies near, so one "
-											"enemy takes five off: %.2f against %.2f"), Crowded, Alone),
-					   Crowded, Alone - 5.0f, 0.001f);
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Swinger(World, FVector::ZeroVector);
+		FScopedSwinger Enemy(World, FVector(4 * M, 0, 0));
+		const FGameplayAbilitySpecHandle Handle = Swinger.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/100, Swinger.Actor);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? Swinger.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmStrikeSkill* Strike = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("melee_reach_metres by the metres moved: a strike"), Strike))
+		{
+			return;
+		}
+		Strike->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=2; Angle=360"));
+		Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		FCataclysmStatModifier Row;
+		Row.Bucket = ECataclysmStatBucket::Flat;
+		Row.Source = ECataclysmModifierSource::PassiveKeystone;
+		Row.Value = 1.0f;
+		Row.Scale = ECataclysmStatScale::PerMetreMovedSinceMeleeAttack;
+		Row.ScaleStep = 2.0f;
+		Row.ScaleMaxSteps = 5;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.FindOrAdd(FName(UCataclysmSkillTemplate::MeleeReachMetresStat)).Modifiers = {Row};
+		Swinger.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+
+		const float Whole = Enemy.Get(Vital::GetHealthAttribute());
+		const auto TakenByASwing = [&]()
+		{
+			Swinger.Set(Vital::GetManaAttribute(), Swinger.AbilitySystem->GetNumericAttribute(Vital::GetMaxManaAttribute()));
+			FGameplayTagContainer Cooldown(UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Special));
+			Swinger.AbilitySystem->RemoveActiveEffectsWithGrantedTags(Cooldown);
+			Test.TestTrue(TEXT("melee_reach_metres by the metres moved: the strike is used"),
+						  Swinger.AbilitySystem->TryActivateAbility(Handle));
+			CataclysmTestWorld::RunClock(World, 2.0f);
+			return Whole - Enemy.Get(Vital::GetHealthAttribute());
+		};
+		Test.TestEqual(TEXT("control: with nothing moved the strike does not reach four metres"), TakenByASwing(), 0.0f,
+					   0.001f);
+		Swinger.AbilitySystem->NoteMovedMetres(10.0f);
+		Test.TestTrue(TEXT("and after ten metres it does, so melee_reach_metres is asked with them"), TakenByASwing() > 0.0f);
 	}
 
 	/**
@@ -5910,43 +6019,6 @@ namespace CataclysmStatExemptionTest
 					   1.0f, 0.001f);
 		Test.TestEqual(TEXT("and one enemy within four metres widens it by half, so it is asked with the count"),
 					   Crowded, 1.5f, 0.001f);
-	}
-
-	/**
-	 * `health_restored_on_kill_at_no_cost`, SCALED BY THE ENEMIES WITHIN FOUR METRES, asked by
-	 * `UCataclysmFervour::RestoreHealthOnKillAtNoCost` through `StatForSkill`. Long Hold: "Killing an enemy restores 1%
-	 * of your maximum health for each enemy within 4 metres of you." Alone a kill restores nothing; with one enemy near,
-	 * 1% of ten thousand.
-	 */
-	void ProbeScaledHealthRestoredOnKill(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
-		UCataclysmAbilitySystemComponent* System =
-			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
-		if (!System)
-		{
-			return;
-		}
-		TMap<FName, FCataclysmStatInputs> Inputs;
-		Inputs.FindOrAdd(FName(UCataclysmFervour::HealthRestoredOnKillAtNoCostStat)).Modifiers =
-			{RavagerReworkFlatPerEnemy(1.0f, 4.0f)};
-		System->SetStatInputs(MoveTemp(Inputs));
-		const float Alone = UCataclysmFervour::RestoreHealthOnKillAtNoCost(System);
-		if (!RavagerReworkCreatureNear(Test, World))
-		{
-			return;
-		}
-		const float Crowded = UCataclysmFervour::RestoreHealthOnKillAtNoCost(System);
-		Test.TestEqual(TEXT("health_restored_on_kill_at_no_cost by the enemies near: control, alone nothing"), Alone,
-					   0.0f, 0.001f);
-		Test.TestEqual(TEXT("and with one enemy near, 1% of ten thousand, so it is asked with the count"), Crowded,
-					   100.0f, 0.01f);
 	}
 
 	/**
@@ -7004,10 +7076,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("retaliation_radius_metres"),  &ProbeScaledRetaliationRadius},
 			{TEXT("carnage_stack_seconds"),      &ProbeCarnageStackSeconds},
 			{TEXT("area_of_effect"),             &ProbeScaledAreaOfEffect},
-			{TEXT("health_restored_on_kill_at_no_cost"), &ProbeScaledHealthRestoredOnKill},
 			// THE DEATH TREES' SLICE C4a (2026-11-25): Thinning the Herd.
 			{TEXT("fervour_per_kill"), &ProbeScaledFervourPerKill},
-			{TEXT("ultimate_fervour_cost_reduction"), &ProbeScaledUltimateFervourCostReduction},
+			// THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): Headlong and Thronged.
+			{TEXT("melee_reach_metres"), &ProbeScaledMeleeReach},
+			{TEXT("ultimate_cooldown_taken_off_per_second"), &ProbeUltimateCooldownTakenOff},
 			{TEXT("siphon_radius_metres"),       &ProbeScaledSiphonRadius},
 			{TEXT("siphon_life_percent"),        &ProbeScaledSiphonLife},
 			// THE SOUL COLLECTOR KEYSTONE REWORK (issue #2951, 2026-11-27): Hungering Siphon's drain by the Fervour held.
@@ -20051,7 +20124,7 @@ namespace CataclysmStatExemptionTest
 	 * of 1000. THE CONTROL IS THE SAME ACTOR BEFORE THE STAT IS GRANTED: a kill restores nothing. Granted at 3, a kill
 	 * restores 15, 3% of the 500 held.
 	 *
-	 * WHAT THIS DOES NOT REACH. Long Hold beside it and a kill at full health: `Cataclysm.ThresholdsAndKills.`.
+	 * WHAT THIS DOES NOT REACH. A kill at full health: `Cataclysm.ThresholdsAndKills.`.
 	 */
 	void ProbeHealthRestoredOnKillOfCurrent(FAutomationTestBase& Test)
 	{
@@ -24593,7 +24666,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("melee_reach_centimetres"), &ProbeMeleeReachCentimetres},
 			{TEXT("minion_death_blast_percent_of_maximum_health"), &ProbeDeathBlastPercent},
 			{TEXT("minion_death_blast_radius_metres"), &ProbeDeathBlastRadius},
-			{TEXT("lethal_hit_survived_every_seconds"), &ProbeLethalHitSurvived},
+			{TEXT("lethal_hit_uses_ultimate"), &ProbeLethalHitUsesUltimate},
 			{TEXT("damage_immunity_after_lethal_hit_seconds"), &ProbeImmuneAfterLethalHit},
 			{TEXT("shield_break_destroys_minion_every_seconds"), &ProbeShieldWard},
 			{TEXT("skill_cost_paid_from_health"), &ProbeCostPaidFromHealth},
@@ -25131,7 +25204,16 @@ namespace CataclysmStatExemptionTest
 			{TEXT("energy_shield_on_minion_death_percent"), &ProbeShieldOnMinionDeath},
 			{TEXT("minion_lifetime_renewed_every_seconds"), &ProbeLifetimeRenewed},
 			{TEXT("armor_overwhelm_halved"), &ProbeArmorOverwhelmHalved},
-			{TEXT("ultimate_fervour_cost_reduction"), &ProbeUltimateFervourCostReduction},
+			// THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): Never Lets Go, Long Hold and Thronged.
+			{TEXT("enemies_with_your_cripple_dragged_within_metres"), &ProbeCrippledEnemiesDragged},
+			{TEXT("damage_held_while_enemies_near_percent"), [](FAutomationTestBase& Test) { ProbeDamageHeld(Test, 0); }},
+			{TEXT("damage_held_within_metres"), [](FAutomationTestBase& Test) { ProbeDamageHeld(Test, 1); }},
+			{TEXT("damage_held_most_health_percent"), [](FAutomationTestBase& Test) { ProbeDamageHeld(Test, 2); }},
+			{TEXT("damage_held_released_seconds"), [](FAutomationTestBase& Test) { ProbeDamageHeld(Test, 3); }},
+			{TEXT("damage_held_removed_on_kill_health_percent"),
+			 [](FAutomationTestBase& Test) { ProbeDamageHeld(Test, 4); }},
+			{TEXT("ultimate_cooldown_stands_still"), &ProbeUltimateCooldownTakenOff},
+			{TEXT("ultimate_cooldown_taken_off_per_second"), &ProbeUltimateCooldownTakenOff},
 			{TEXT("fervour_decay_grace_seconds"), &ProbeFervourDecayGraceSeconds},
 			{TEXT("health_restored_on_fervour_full"), &ProbeHealthRestoredOnFervourFull},
 			{TEXT("attack_speed_reduction_suppressed"), &ProbeAttackSpeedReductionSuppressed},

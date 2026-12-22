@@ -121,7 +121,7 @@ bool FCataclysmMovementWalkingTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and its standing-still clock reads zero, not unknown"),
 			  Walker.AbilitySystem->SecondsSinceMoved(), 0.0f, 0.001f);
 	TestTrue(TEXT("and the walk was counted against the tally"),
-			 Walker.AbilitySystem->MetresMovedSinceOwnAttack() > 0.0f);
+			 Walker.AbilitySystem->MetresMovedSinceMeleeAttack() > 0.0f);
 	TestTrue(TEXT("and against the total"),
 			 Walker.AbilitySystem->MetresWalkedTotal() > 0.0f);
 
@@ -202,7 +202,7 @@ bool FCataclysmMovementClocksTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMovementAttackResetTest,
-	"Cataclysm.Movement.ItsOwnAttackResetsTheTallyButNotTheTotal",
+	"Cataclysm.Movement.AMeleeAttackResetsTheMetresMovedOnFootButNotTheTotal",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmMovementAttackResetTest::RunTest(const FString& Parameters)
@@ -225,17 +225,21 @@ bool FCataclysmMovementAttackResetTest::RunTest(const FString& Parameters)
 
 	Walker.MoveTo(0.0f);
 	Walker.MoveTo(500.0f);
-	const float Tally = Walker.AbilitySystem->MetresMovedSinceOwnAttack();
+	const float Tally = Walker.AbilitySystem->MetresMovedSinceMeleeAttack();
 	const float Total = Walker.AbilitySystem->MetresWalkedTotal();
 	TestTrue(TEXT("walking counted against both"), Tally > 0.0f && Total > 0.0f);
 	TestEqual(TEXT("and both agree before any attack"), Tally, Total, 0.001f);
 
-	// AN ATTACK CLEARS THE TALLY. This is what makes the next attack "the first
-	// one after moving": the Ravager capstone option Headlong asks about the walk
-	// since the character's last attack.
+	// AN ATTACK THAT IS NOT MELEE LEAVES THE TALLY, and starts its own clock.
 	Walker.AbilitySystem->NoteOwnAttack();
-	TestEqual(TEXT("its own attack clears the tally"),
-			  Walker.AbilitySystem->MetresMovedSinceOwnAttack(), 0.0f, 0.001f);
+	TestEqual(TEXT("an attack that is not melee leaves the tally as it was"),
+			  Walker.AbilitySystem->MetresMovedSinceMeleeAttack(), Tally, 0.001f);
+
+	// A MELEE ATTACK CLEARS IT: the Ravager capstone option Headlong asks about
+	// the walk since the character's last melee attack.
+	Walker.AbilitySystem->NoteMeleeAttackBegan();
+	TestEqual(TEXT("a melee attack clears the tally"),
+			  Walker.AbilitySystem->MetresMovedSinceMeleeAttack(), 0.0f, 0.001f);
 	TestEqual(TEXT("and its attack clock reads zero"),
 			  Walker.AbilitySystem->SecondsSinceOwnAttack(), 0.0f, 0.001f);
 
@@ -247,16 +251,25 @@ bool FCataclysmMovementAttackResetTest::RunTest(const FString& Parameters)
 
 	// A SECOND ATTACK WITH NO WALKING BETWEEN READS NOTHING WALKED, which is what
 	// stops Headlong applying to every swing of a stationary fight.
-	Walker.AbilitySystem->NoteOwnAttack();
+	Walker.AbilitySystem->NoteMeleeAttackBegan();
 	TestEqual(TEXT("a second attack with no walking between reads nothing"),
-			  Walker.AbilitySystem->MetresMovedSinceOwnAttack(), 0.0f, 0.001f);
+			  Walker.AbilitySystem->MetresMovedSinceMeleeAttack(), 0.0f, 0.001f);
 
 	// WALKING AGAIN COUNTS AGAIN, against the tally and the total both.
 	Walker.MoveTo(1000.0f);
 	TestTrue(TEXT("walking after an attack counts again"),
-			 Walker.AbilitySystem->MetresMovedSinceOwnAttack() > 0.0f);
+			 Walker.AbilitySystem->MetresMovedSinceMeleeAttack() > 0.0f);
 	TestTrue(TEXT("and the total kept everything"),
 			 Walker.AbilitySystem->MetresWalkedTotal() > Total);
+
+	// METRES A MOVEMENT SKILL CARRIED THE CHARACTER ARE IN THE TOTAL ALONE.
+	const float OnFoot = Walker.AbilitySystem->MetresMovedSinceMeleeAttack();
+	const float Before = Walker.AbilitySystem->MetresWalkedTotal();
+	Walker.AbilitySystem->NoteMovedMetres(7.0f, /*bOnFoot=*/false);
+	TestEqual(TEXT("metres not moved on foot are left out of the tally"),
+			  Walker.AbilitySystem->MetresMovedSinceMeleeAttack(), OnFoot, 0.001f);
+	TestEqual(TEXT("and counted in the total"),
+			  Walker.AbilitySystem->MetresWalkedTotal() - Before, 7.0f, 0.001f);
 
 	return true;
 }

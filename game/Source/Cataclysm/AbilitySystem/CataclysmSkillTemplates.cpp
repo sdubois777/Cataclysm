@@ -11863,6 +11863,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	const FGameplayEventData* TriggerEventData)
 {
+	// A MOVE A LETHAL HIT MAKES IS NOT ONE THE PLAYER CHOSE, so its end is asked where it may be. See `EndAbility`.
+	const UCataclysmAbilitySystemComponent* Hit = Cast<const UCataclysmAbilitySystemComponent>(
+		ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr);
+	if (Avatar() && Hit && Hit->IsUltimateUsedForALethalHit())
+	{
+		UsedForALethalHitFrom = Avatar()->GetActorLocation();
+	}
+
 	// A HELD LEAP SINKS FIRST AND COMMITS NOTHING, like the first press of a recall below: Barrow Leap's skill
 	// enchantment (DTH-GS-M-4, 2026-12-13). The cost is paid and the cooldown starts at the burst (Q15), which runs this
 	// function again with `bBurstingFromTheSink` set. The engine checked the cost and the cooldown before this press
@@ -13460,6 +13468,29 @@ bool UCataclysmMovementSkill::IsBeingWalkedByASkill(const AActor* Who)
 	return RunningAdvanceOn(Who) != nullptr;
 }
 
+bool UCataclysmMovementSkill::IsCarriedByASkill(const AActor* Who)
+{
+	if (IsBeingWalkedByASkill(Who))
+	{
+		return true;
+	}
+	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Who);
+	if (!AbilitySystem)
+	{
+		return false;
+	}
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		const UCataclysmMovementSkill* Running =
+			Spec.IsActive() ? Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Running && Running->bFlying)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 const TCHAR* UCataclysmMovementSkill::LeapHeldSinkSecondsStat = TEXT("leap_held_sink_seconds");
 
 float UCataclysmMovementSkill::HeldSinkSeconds() const
@@ -14781,6 +14812,13 @@ void UCataclysmMovementSkill::EndAbility(
 	// AND A STAY INSIDE AN ENEMY CUT SHORT COMES OUT WITHOUT A BLOW. Its cooldown starts below, as a flicker's does.
 	LeaveTheHost();
 	HostOfTheStay.Reset();
+
+	// AND ONE A LETHAL HIT USED DOES NOT LEAVE THE CHARACTER IN A CHASM OR OUTSIDE A 1 ON 1 ARENA.
+	if (UsedForALethalHitFrom.IsSet())
+	{
+		UCataclysmMovement::BringBackFromWhereItMayNotEnd(Avatar(), UsedForALethalHitFrom.GetValue());
+		UsedForALethalHitFrom.Reset();
+	}
 
 	// A USE THAT WAS PAID FOR HAS ENDED, which Arrival's clock counts from (the Death trees' slice C6b2, 2026-11-25).
 	// A move cut short counts as well: it has ended. ONLY FOR A SKILL MADE FOR THE MOVEMENT SLOT, the slot the use's

@@ -116,7 +116,6 @@ namespace
 		{ TEXT("while_stationary"),             ECataclysmStatCondition::WhileStationary },
 		{ TEXT("stationary_for_seconds"),       ECataclysmStatCondition::StationaryForSeconds },
 		{ TEXT("player_stationary_for_seconds"), ECataclysmStatCondition::PlayerStationaryForSeconds },
-		{ TEXT("metres_moved_before_attack"),   ECataclysmStatCondition::MetresMovedBeforeAttack },
 		{ TEXT("not_attacked_for_seconds"),     ECataclysmStatCondition::NotAttackedForSeconds },
 		{ TEXT("attacker_beyond_metres"),       ECataclysmStatCondition::OpponentBeyondMetres },
 		{ TEXT("target_within_metres"),         ECataclysmStatCondition::TargetWithinMetres },
@@ -295,6 +294,10 @@ namespace
 		{ TEXT("block_chance"),        ECataclysmStatScale::PerPercentOfBlockChance },
 		{ TEXT("current_health"),      ECataclysmStatScale::PerPointOfCurrentHealth },
 		{ TEXT("minions_near_the_minion"), ECataclysmStatScale::PerOtherMinionNearTheMinion },
+		// THE RAVAGER'S CAPSTONES, 2026-12-22: Headlong.
+		{ TEXT("metres_moved_since_melee_attack"), ECataclysmStatScale::PerMetreMovedSinceMeleeAttack },
+		// AND RENDERING BLOWS'.
+		{ TEXT("armour_taken_from_enemies"), ECataclysmStatScale::PerPointOfArmourTaken },
 	};
 
 	/**
@@ -734,7 +737,6 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::HitIsSpell:
 	case C::OpponentIsBoss:
 	case C::OpponentRarityAtLeast:
-	case C::MetresMovedBeforeAttack:
 	case C::OpponentBeyondMetres:
 	case C::TargetWithinMetres:
 	case C::TargetBeyondMetres:
@@ -1493,12 +1495,6 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// THE SAME, ON THE CHARACTER'S OWN CLOCK. The War trees' window 2 (Siege Mode).
 		return State.PlayerSecondsSinceMoved >= 0.0f && State.PlayerSecondsSinceMoved >= Value;
 
-	case ECataclysmStatCondition::MetresMovedBeforeAttack:
-		// AT LEAST THAT FAR, measured before the blow in hand. Negative means no
-		// blow in hand, the way the skill's cost does, and refuses.
-		return State.MetresMovedBeforeBlow >= 0.0f
-			&& State.MetresMovedBeforeBlow >= Value;
-
 	case ECataclysmStatCondition::NotAttackedForSeconds:
 		// AT LEAST THAT LONG SINCE THE CHARACTER'S OWN ATTACK. Negative is no
 		// character to read and refuses.
@@ -2188,6 +2184,28 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// of distance to the target" with a step of one makes 4.9 metres four.
 		const float Steps =
 			CataclysmWholeSteps(State.TargetDistanceMetres, Modifier.ScaleStep);
+		return Modifier.Value * FMath::Max(0.0f, Steps);
+	}
+
+	// THE ARMOUR TAKEN FROM ENEMIES, Rendering Blows (2026-12-22). None taken is worth nothing by the arithmetic.
+	case ECataclysmStatScale::PerPointOfArmourTaken:
+	{
+		if (Modifier.ScaleStep <= 0.0f)
+		{
+			return 0.0f;
+		}
+		return Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(State.ArmourTaken, Modifier.ScaleStep));
+	}
+
+	case ECataclysmStatScale::PerMetreMovedSinceMeleeAttack:
+	{
+		// WHOLE STEPS UP TO THE ROW'S CAP. Headlong, 2026-12-22. -1 is a lookup with no attack in hand, which is what
+		// keeps the walk to a clicked enemy at the ordinary reach.
+		if (State.MetresMovedBeforeBlow < 0.0f || Modifier.ScaleStep <= 0.0f)
+		{
+			return 0.0f;
+		}
+		const float Steps = CataclysmWholeSteps(State.MetresMovedBeforeBlow, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2911,16 +2929,14 @@ FString UCataclysmStatPipeline::ValidateModifier(const FCataclysmStatModifier& M
 			Modifier.ConditionValue);
 	}
 
-	// AND THE THREE MOVEMENT THRESHOLDS ARE THE SAME SHAPE. Issue #41, slice 2.
+	// AND THE MOVEMENT THRESHOLDS ARE THE SAME SHAPE. Issue #41, slice 2.
 	// Each compares at least, so a threshold of nothing or less is met by every
 	// character at every moment: standing still for at least no time is standing
 	// still. The node would read as conditional and be unconditional, which is
 	// the silent failure the checks above exist for.
 	if ((Modifier.Condition == ECataclysmStatCondition::StationaryForSeconds
 			|| Modifier.Condition == ECataclysmStatCondition::PlayerStationaryForSeconds
-			|| Modifier.Condition == ECataclysmStatCondition::NotAttackedForSeconds
-			|| Modifier.Condition
-				== ECataclysmStatCondition::MetresMovedBeforeAttack)
+			|| Modifier.Condition == ECataclysmStatCondition::NotAttackedForSeconds)
 		&& Modifier.ConditionValue <= 0.0f)
 	{
 		return FString::Printf(

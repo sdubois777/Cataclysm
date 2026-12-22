@@ -866,6 +866,19 @@ FString UCataclysmCombatOverlay::OwedTextFor(const AActor* Actor)
 	return Owed > 0.0f ? FString::Printf(TEXT("Owed %d"), FMath::CeilToInt(Owed)) : FString();
 }
 
+FString UCataclysmCombatOverlay::HeldBackTextFor(const AActor* Actor)
+{
+	const UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(
+			UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Actor));
+	if (!AbilitySystem || UCataclysmSkillEffects::IsDead(Actor))
+	{
+		return FString();
+	}
+	const float Held = AbilitySystem->DamageHeldBack();
+	return Held > 0.0f ? FString::Printf(TEXT("Held back %d"), FMath::CeilToInt(Held)) : FString();
+}
+
 FString UCataclysmCombatOverlay::BoltedTextFor(const AActor* Actor)
 {
 	const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(Actor);
