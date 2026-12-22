@@ -6380,6 +6380,10 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	ClearCuts();
 	CutsTaken = 0;
 	ShotsCaught = 0;
+	// AND THE HITS ON BURNING ENEMIES IT HAS COUNTED, AND THE FIRES THEY CONSUMED (DEM-SW-P-1, 2026-12-21).
+	BurningHitsCounted = 0;
+	FiresConsumedByHits = 0;
+	LastConsumedFireLit = 0;
 	// AND THE HITS IT HAS CHAINED (WAR-FST-U-1).
 	HitsChained = 0;
 	LastChainedAmount = 0.0f;
@@ -6672,6 +6676,9 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	// AND AN ENEMY IT WAS SET ON HOLDS IT NO LONGER (Hemlock, DTH-FST-P-3), however the buff ends.
 	UCataclysmAilments::ClearChanceSetBy(this);
 	SetOnEnemyThisCast.Reset();
+	// ONLY A BUFF THAT WENT UP LEAVES ANYTHING BEHIND AS IT ENDS, asked before the figure is cleared: a cast Touch of Nothing
+	// refused ends without ever lasting (DTH-SPR-P-4).
+	const bool bWentUp = LastsThisCast > 0.0f;
 	LastsThisCast = 0.0f;
 
 	// AND THE REPEAT STOPS FOR THE SAME REASON. A looping timer left running
@@ -6725,6 +6732,13 @@ void UCataclysmSelfBuffSkill::EndAbility(
 		bStartingTheCooldownAtTheEnd = false;
 	}
 	bLastsUntilMovedThisUse = false;
+
+	// AND THE GRIP SLIDES BACK, for a row stating it (Grim Reach's skill enchantment, DTH-SPR-P-4, 2026-12-21), however the
+	// buff ended. Before the base ends the use, while its actor info is still its own.
+	if (bWentUp)
+	{
+		SlideTheGripBack();
+	}
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
 					  bWasCancelled);
@@ -9038,6 +9052,190 @@ bool UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(const AActor* Attacke
 		}
 	}
 	return false;
+}
+
+const TCHAR* UCataclysmSelfBuffSkill::BuffThirdBurningHitConsumesStat =
+	TEXT("buff_third_burning_hit_consumes_more_percent");
+const TCHAR* UCataclysmSelfBuffSkill::BuffKillsAddSecondsNotFervourStat = TEXT("buff_kills_add_seconds_not_fervour");
+const TCHAR* UCataclysmSelfBuffSkill::BuffEndQuickShortGripSecondsStat = TEXT("buff_end_quick_short_grip_seconds");
+
+float UCataclysmSelfBuffSkill::ThirdBurningHitMorePercent() const
+{
+	// ASKED WITH THE BUFF'S OWN TAGS: the row names Ashen Edge's tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffThirdBurningHitConsumesStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+UCataclysmSelfBuffSkill* UCataclysmSelfBuffSkill::CountingBurningHits(const AActor* Attacker, const AActor* Target,
+																	  const UGameplayAbility* Skill)
+{
+	// THE CHEAPEST QUESTION FIRST: nearly every hit in the game is on something that is not burning. AN AURA'S PULSE IS NOT A
+	// HIT (the owner, 2026-12-21), and is told by the skill that made it, as `UCataclysmSkillEffects::IsAnAurasPulse` tells it.
+	if (!UCataclysmSkillEffects::HasTag(Target, UCataclysmSkillEffects::BurnTag()) || Cast<UCataclysmAuraSkill>(Skill)
+		|| !UCataclysmTargeting::IsHostileTo(Target, Attacker))
+	{
+		return nullptr;
+	}
+	const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(Attacker);
+	if (!Mine)
+	{
+		return nullptr;
+	}
+	for (const FGameplayAbilitySpec& Spec : Mine->GetActivatableAbilities())
+	{
+		UCataclysmSelfBuffSkill* Buff =
+			Spec.IsActive() ? Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Buff && Buff->ThirdBurningHitMorePercent() > 0.0f)
+		{
+			return Buff;
+		}
+	}
+	return nullptr;
+}
+
+bool UCataclysmSelfBuffSkill::NoteBurningHitLanded(AActor* Target, float HitDamage, bool bConsumes)
+{
+	// THE HIT MAY HAVE ENDED THE BUFF, by what it provoked: nothing is counted for one that is down.
+	if (!IsActive())
+	{
+		return false;
+	}
+	if (!bConsumes)
+	{
+		++BurningHitsCounted;
+		return false;
+	}
+
+	// THE COUNT STARTS AGAIN WHETHER OR NOT A FIRE WAS STILL THERE: the hit was priced as the third.
+	BurningHitsCounted = 0;
+	if (UCataclysmSkillEffects::RemoveEffectsGranting(Target, UCataclysmSkillEffects::BurnTag()) <= 0)
+	{
+		return false;
+	}
+	++FiresConsumedByHits;
+	// AND THE CONSUMED FIRE SPREADS AS ASHEN EDGE SAYS ANY FIRE CONSUMED WHILE IT LASTS DOES, by the buff's own area of
+	// effect, never back to the enemy it was taken from.
+	LastConsumedFireLit =
+		SetAlightAround({Target}, HeldConsumeSpreadRadiusCm(Avatar()) * AreaOfEffectMultiplier(), HitDamage);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s': a hit consumed the fire on %s, which set %d others alight."), *SkillName,
+		   *GetNameSafe(Target), LastConsumedFireLit);
+	return true;
+}
+
+float UCataclysmSelfBuffSkill::SecondsAKillAddsNotFervour() const
+{
+	// ASKED WITH THE BUFF'S OWN TAGS: the row names Cold Blood's tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffKillsAddSecondsNotFervourStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+UCataclysmSelfBuffSkill* UCataclysmSelfBuffSkill::TakingKillsForTime(const UAbilitySystemComponent* AbilitySystem)
+{
+	if (!AbilitySystem)
+	{
+		return nullptr;
+	}
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		UCataclysmSelfBuffSkill* Buff =
+			Spec.IsActive() ? Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()) : nullptr;
+		if (Buff && Buff->SecondsAKillAddsNotFervour() > 0.0f)
+		{
+			return Buff;
+		}
+	}
+	return nullptr;
+}
+
+void UCataclysmSelfBuffSkill::LengthenForAKill()
+{
+	// "UP TO 12 SECONDS" IS THE WHOLE BUFF, a judgement: what it was cast with and every second a kill has added.
+	// `LengthenBy` refuses nought and below, so a buff already that long is left as it is.
+	LengthenBy(FMath::Min(SecondsAKillAddsNotFervour(), MostSecondsWithKills - TotalDuration));
+}
+
+float UCataclysmSelfBuffSkill::QuickShortGripSeconds() const
+{
+	// ASKED WITH THE BUFF'S OWN TAGS: the row names Grim Reach's tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffEndQuickShortGripSecondsStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+void UCataclysmSelfBuffSkill::SlideTheGripBack()
+{
+	const float Seconds = QuickShortGripSeconds();
+	const AActor* Self = Avatar();
+	UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self));
+	UWorld* World = GetWorld();
+	if (Seconds <= 0.0f || !Mine || !World || UCataclysmSkillEffects::IsDead(Self))
+	{
+		return;
+	}
+
+	// A SECOND END WITHIN THE SECONDS STARTS THEM AGAIN rather than laying a second pair.
+	LetTheShortGripGo();
+
+	FCataclysmStatModifier Quicker;
+	Quicker.Bucket = ECataclysmStatBucket::Increased;
+	Quicker.Source = ECataclysmModifierSource::SkillBuff;
+	Quicker.Value = ShortGripIncreasedAttackSpeed;
+	FCataclysmStatModifier Shorter;
+	Shorter.Bucket = ECataclysmStatBucket::Flat;
+	Shorter.Source = ECataclysmModifierSource::SkillBuff;
+	Shorter.Value = -ShortGripLessReachCm;
+	// TO MELEE ATTACKS ALONE, as Grim Reach's own 3 metres reach only those (`MeleeReachBonusCm`).
+	const FGameplayTag Melee = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Melee")), /*ErrorIfNotFound=*/false);
+	if (Melee.IsValid())
+	{
+		Shorter.RequiredTags.AddTag(Melee);
+	}
+	for (const int32 Laid : {Mine->AddSkillBuffStatLine(FName(TEXT("attack_speed")), Quicker),
+							 Mine->AddSkillBuffStatLine(FName(MeleeReachCentimetresStat), Shorter)})
+	{
+		if (Laid != 0)
+		{
+			ShortGripLines.Add(Laid);
+		}
+	}
+
+	// THE TIMER IS HELD ON THE ABILITY SYSTEM AND NOT ON THIS SKILL: the engine clears an ability's own timers as its use
+	// ends, which is now, and the skill may be taken off its key before the seconds are up. The lines go by their handles.
+	const TWeakObjectPtr<UCataclysmSelfBuffSkill> This(this);
+	const TArray<int32> Lines = ShortGripLines;
+	World->GetTimerManager().SetTimer(ShortGripTimer, FTimerDelegate::CreateWeakLambda(Mine, [Mine, This, Lines]()
+	{
+		for (const int32 Line : Lines)
+		{
+			Mine->RemoveSkillBuffStatLine(Line);
+		}
+		if (This.IsValid())
+		{
+			This->ShortGripLines.Reset();
+		}
+	}), Seconds, /*bLoop=*/false);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' ended: %.0f%% faster and %.0fcm less melee reach for %.1fs."), *SkillName,
+		   ShortGripIncreasedAttackSpeed, ShortGripLessReachCm, Seconds);
+}
+
+void UCataclysmSelfBuffSkill::LetTheShortGripGo()
+{
+	if (UCataclysmAbilitySystemComponent* Mine =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar())))
+	{
+		for (const int32 Line : ShortGripLines)
+		{
+			Mine->RemoveSkillBuffStatLine(Line);
+		}
+	}
+	ShortGripLines.Reset();
+	if (const UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ShortGripTimer);
+	}
 }
 
 float UCataclysmSelfBuffSkill::GadgetsVolleyCm() const
@@ -13723,6 +13921,18 @@ float UCataclysmSummonSkill::FervourReserveOfOne(const AActor* Commander, const 
 	return FervourReserveFor(Commander ? Commander : Avatar(), Params, SkillTags, this, Taken);
 }
 
+const TCHAR* UCataclysmSummonSkill::SummonHealthAndDamageStat = TEXT("summon_health_and_damage");
+
+float UCataclysmSummonSkill::HealthAndDamageShareOfWhatRises() const
+{
+	// ON A BASE OF 100, so a `more` row works and two of them multiply (`StatAppliedTo`); `StatForSkill` would work them on
+	// the nought this stat holds. ASKED WITH THE SKILL'S OWN TAGS: the row names Exhume's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine ? FMath::Max(0.01f, Mine->StatAppliedTo(FName(SummonHealthAndDamageStat), SkillTags, 100.0f) / 100.0f)
+				: 1.0f;
+}
+
 void UCataclysmSummonSkill::RecordTheSkillOn(ACataclysmMinion* Minion) const
 {
 	if (!Minion)
@@ -13744,6 +13954,15 @@ void UCataclysmSummonSkill::RecordTheSkillOn(ACataclysmMinion* Minion) const
 	if (Params.bPermanent)
 	{
 		UCataclysmNecromancerArmy::MakePermanent(Minion);
+	}
+
+	// AND AT A SHARE OF ITS ROW'S HEALTH AND BLOW, WHEN A ROW SAYS SO: Exhume's two Bone Reapers, "each with 40% less health
+	// and damage" (DTH-GAX-U-3, 2026-12-21). AFTER `MakePermanent`, which takes its health again with the permanent tag, so
+	// the share is of the figure it stands with. Every minion this skill makes, a replacement and a second one included.
+	const float Share = HealthAndDamageShareOfWhatRises();
+	if (!FMath::IsNearlyEqual(Share, 1.0f))
+	{
+		UCataclysmNecromancerArmy::RaiseAtAShareOfItsRow(Minion, Share, Share);
 	}
 
 	// AND WHETHER IT ROSE FROM THE DEAD, which a Death summon skill's minion did and Second Death asks (slice B).
@@ -16416,6 +16635,11 @@ void UCataclysmDebuffSkill::ActivateAbility(
 									: AppliedEffectSeconds(Named[0]) * Scale;
 				++EnemiesAffected;
 				MarkedThisUse.Add(Target);
+				// AND ITS BURN TICKS SPLASH WHILE THE HEX LASTS, when a row says so (DEM-WND-P-6, 2026-12-21).
+				if (!Named.IsEmpty())
+				{
+					MarkForBurnTickSplashes(Target, Named[0]);
+				}
 			}
 
 			// AND THE FIRE SPREADS FROM A TARGET THAT ALREADY MET THE CONDITION.
@@ -16493,6 +16717,75 @@ int32 UCataclysmDebuffSkill::PassesToMoreEnemies() const
 	return Mine
 		? FMath::Max(0, FMath::RoundToInt(Mine->StatForSkill(FName(DebuffPassesToMoreEnemiesStat), SkillTags, 0.0f)))
 		: 0;
+}
+
+const TCHAR* UCataclysmDebuffSkill::DebuffBurnTicksSplashPercentStat = TEXT("debuff_burn_ticks_splash_percent");
+
+float UCataclysmDebuffSkill::BurnTickSplashPercent() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Hex of Cinders' tag set. NEVER BELOW NOUGHT. ASKED OF THE AVATAR'S
+	// ABILITY SYSTEM, because a tick asks it long after the use has ended.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(DebuffBurnTicksSplashPercentStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+void UCataclysmDebuffSkill::MarkForBurnTickSplashes(AActor* Target, const FGameplayTag& HexTag)
+{
+	if (BurnTickSplashPercent() <= 0.0f)
+	{
+		return;
+	}
+	if (UCataclysmAbilitySystemComponent* Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target)))
+	{
+		Theirs->NoteHexThatSplashesBurnTicks(this, HexTag);
+	}
+}
+
+int32 UCataclysmDebuffSkill::SplashABurnTick(AActor* Carrier, float Took)
+{
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Carrier));
+	UCataclysmDebuffSkill* Hex = Theirs && Took > 0.0f ? Theirs->HexThatSplashesBurnTicks() : nullptr;
+	AActor* Hexer = Hex ? Hex->Avatar() : nullptr;
+	const float Splash = Hexer ? Took * Hex->BurnTickSplashPercent() / 100.0f : 0.0f;
+	if (Splash <= 0.0f || UCataclysmSkillEffects::IsDead(Hexer))
+	{
+		return 0;
+	}
+
+	// DAMAGE OVER TIME, AS THE TICK IT IS PART OF IS, so nothing that answers a hit answers it: not a block, not
+	// retaliation, not a first-hit row. It carries no tag of its own, so it is no burn tick. NO MODIFIER OF THE HEXER'S IS
+	// APPLIED: the tick was priced with whatever its own caster had, and a share of what it took is what the sentence gives.
+	FCataclysmHitDelivery Delivery;
+	Delivery.bIsArea = true;
+	Delivery.bIsDamageOverTime = true;
+	Delivery.bCannotBeRetaliatedAgainst = true;
+	Delivery.bCannotCriticallyStrike = true;
+	Delivery.bCarriesNoWeaponSubType = true;
+	Delivery.bCannotLeech = true;
+	Delivery.bCarriesNoAilmentChance = true;
+	Delivery.Skill = Hex;
+	// AND THE HEX EARNS WHAT ITS SPLASH TAKES, as a zone's sweep earns for the skill that laid it.
+	Delivery.SkillRowToCredit = UCataclysmSkillLevels::RowThatLevels(Hex);
+
+	int32 Splashed = 0;
+	for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(Carrier->GetWorld(), Hexer, Carrier->GetActorLocation(),
+																 BurnTickSplashWithinCm))
+	{
+		// NOT THE ENEMY THE TICK WAS ON, which took the whole of it. ASKED AGAIN WHETHER IT LIVES: an earlier splash of this
+		// tick may have killed it through a chain.
+		if (Near == Carrier || !IsValid(Near) || UCataclysmSkillEffects::IsDead(Near))
+		{
+			continue;
+		}
+		if (UCataclysmSkillEffects::ApplyDirectDamage(Hexer, Near, Splash, Delivery))
+		{
+			++Splashed;
+		}
+	}
+	return Splashed;
 }
 
 float UCataclysmDebuffSkill::CurseScaleOn(const AActor* Target)

@@ -3203,6 +3203,16 @@ int32 UCataclysmSkillTemplate::IgniteAroundConsumed(
 	{
 		return 0;
 	}
+	return SetAlightAround(Consumed, RadiusCm, HitDamage);
+}
+
+int32 UCataclysmSkillTemplate::SetAlightAround(const TArray<AActor*>& Consumed, float RadiusCm, float HitDamage)
+{
+	AActor* Self = Avatar();
+	if (!Self || RadiusCm <= 0.0f)
+	{
+		return 0;
+	}
 
 	int32 Lit = 0;
 	for (AActor* One : Consumed)

@@ -1408,6 +1408,26 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// How many metres each enemy a walked charge kills adds to it, read by UCataclysmMovementSkill::ExtendsPerKillCm:
 		// "Each enemy your Pale Rider kills adds 2 meters to the charge, up to 28 meters" (DTH-SPR-U-2).
 		TEXT("charge_extends_per_kill_metres"),
+		// How much more every third hit landed on a burning enemy deals while a buff runs, putting its fire out, read by
+		// UCataclysmSelfBuffSkill::ThirdBurningHitMorePercent: "While Ashen Edge lasts, every third hit you land on a
+		// burning enemy consumes its fire for 50% more damage" (DEM-SW-P-1).
+		TEXT("buff_third_burning_hit_consumes_more_percent"),
+		// How many seconds a kill adds to a running buff in place of its Fervour, read by
+		// UCataclysmSelfBuffSkill::SecondsAKillAddsNotFervour: "While Cold Blood lasts your kills give no Fervour; instead
+		// each adds 1 second to Cold Blood, up to 12 seconds" (DTH-SW-P-4).
+		TEXT("buff_kills_add_seconds_not_fervour"),
+		// For how many seconds after a buff ends its holder's attacks are quicker and reach less, read by
+		// UCataclysmSelfBuffSkill::QuickShortGripSeconds: "When Grim Reach ends, your grip slides back: for 5 seconds your
+		// attacks reach 2 meters less and are 40% faster" (DTH-SPR-P-4).
+		TEXT("buff_end_quick_short_grip_seconds"),
+		// The percent of a burn tick on an enemy carrying a skill's hex that reaches the enemies near it, read by
+		// UCataclysmDebuffSkill::BurnTickSplashPercent: "Each burn tick on a hexed enemy splashes 20% of its damage to
+		// enemies within 3 meters" (DEM-WND-P-6).
+		TEXT("debuff_burn_ticks_splash_percent"),
+		// The health and damage of what a summon skill raises, as rows on a base of 100, read by
+		// UCataclysmSummonSkill::HealthAndDamageShareOfWhatRises: "Exhume raises 2 Bone Reapers, each with 40% less health
+		// and damage" (DTH-GAX-U-3).
+		TEXT("summon_health_and_damage"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.

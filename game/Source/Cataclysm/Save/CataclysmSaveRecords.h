@@ -1347,6 +1347,17 @@ struct CATACLYSM_API FCataclysmSavedMinion
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float HealthFromRows = 0.0f;
+
+	/**
+	 * The share of its type row's health and of its blow it was raised with (`UCataclysmArmyMark::HealthShare` and
+	 * `DamageShare`), 2026-12-21: a permanent Bone Reaper raised at 60% keeps it after a load. NO VERSION OF ITS OWN: a
+	 * file written before it reads as 1, which every permanent minion was raised at until then.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float HealthShare = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float DamageShare = 1.0f;
 };
 
 USTRUCT(BlueprintType)

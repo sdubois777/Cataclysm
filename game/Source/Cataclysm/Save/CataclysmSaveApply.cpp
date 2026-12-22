@@ -686,6 +686,8 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 			Mark->bHealthKeptLive = Saved.bHealthKeptLive;
 			Mark->TypeHealth = Saved.TypeHealth;
 			Mark->HealthFromRows = Saved.HealthFromRows;
+			Mark->HealthShare = Saved.HealthShare;
+			Mark->DamageShare = Saved.DamageShare;
 		}
 	}
 

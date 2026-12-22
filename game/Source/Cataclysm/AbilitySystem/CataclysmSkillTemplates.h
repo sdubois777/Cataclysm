@@ -3484,6 +3484,101 @@ public:
 	void FireTheGadgetsVolley();
 
 	/**
+	 * `buff_third_burning_hit_consumes_more_percent`: "While Ashen Edge lasts, every third hit you land on a burning enemy
+	 * consumes its fire for 50% more damage" (Ashen Edge's skill enchantment, DEM-SW-P-1, 2026-12-21). Flat, the percent
+	 * more, asked with the buff's tags. While a buff whose rows give it runs, each hit its holder lands on an enemy that
+	 * was burning when it was struck is counted, whichever enemy it is and whatever struck it: a swing, a projectile's
+	 * contact, a movement skill's path or blast, one of Flurry of the Dead's extra strikes. The third deals that much more
+	 * and puts the fire out; the consumed fire then sets alight what stands near, as the buff's own `ConsumeRadius` says
+	 * of any fire consumed while it lasts. A HIT THAT COUNTS is the one Flurry of the Dead's filter takes
+	 * (`UCataclysmSkillEffects::ApplyHit`), with its extra strikes let through: not evaded, not a tick, not an aura's
+	 * pulse (the owner, 2026-12-21: neither is a hit), and not a gadget's, a trap's or a minion's. The count starts at
+	 * nought on every cast. No gameplay attribute.
+	 */
+	static const TCHAR* BuffThirdBurningHitConsumesStat;
+
+	/** The sentence's "every third hit". */
+	static constexpr int32 BurningHitsToConsume = 3;
+
+	/** What `BuffThirdBurningHitConsumesStat` comes to for this buff, as a percent: nought with no row. */
+	float ThirdBurningHitMorePercent() const;
+
+	/**
+	 * The buff running on `Attacker` that counts a hit on `Target` now, made with `Skill`: null when none does, when the
+	 * enemy is not burning, and for an aura's pulse. Asked BEFORE the hit, which may light or kill what it strikes.
+	 */
+	static UCataclysmSelfBuffSkill* CountingBurningHits(const AActor* Attacker, const AActor* Target,
+														const UGameplayAbility* Skill);
+
+	/** Whether the next burning hit landed is the one that consumes. */
+	bool NextBurningHitConsumes() const { return BurningHitsCounted + 1 >= BurningHitsToConsume; }
+
+	/** What the consuming hit's damage is multiplied by: 1.5 at 50% more. */
+	float ConsumingHitMultiplier() const { return 1.0f + ThirdBurningHitMorePercent() / 100.0f; }
+
+	/**
+	 * A hit on a burning enemy landed. `bConsumes` is what `NextBurningHitConsumes` said before it: the hit then puts the
+	 * fire out and the count starts again; any other is counted. `HitDamage` is what the hit was sent with, for the burn
+	 * the spreading fire lays. Answers whether a fire was consumed.
+	 */
+	bool NoteBurningHitLanded(AActor* Target, float HitDamage, bool bConsumes);
+
+	/** The burning hits counted since the last fire consumed, and how many fires this activation's hits consumed. */
+	int32 BurningHitsCounted = 0;
+	int32 FiresConsumedByHits = 0;
+
+	/** How many enemies the last fire consumed by a hit set alight. Read by tests. */
+	int32 LastConsumedFireLit = 0;
+
+	/**
+	 * `buff_kills_add_seconds_not_fervour`: "While Cold Blood lasts your kills give no Fervour; instead each adds 1 second
+	 * to Cold Blood, up to 12 seconds" (Cold Blood's skill enchantment, DTH-SW-P-4, 2026-12-21). Flat seconds, asked with
+	 * the buff's tags. While a buff whose rows give it runs, every kill credited to its holder adds the seconds and pays
+	 * no Fervour: not the kill generator's, not a skill's own `KillFervour`, not a node's row on a kill, and not Fed by
+	 * the Fallen's for an enemy the holder killed itself. A kill another character made near the holder still pays Fed by
+	 * the Fallen. The buff is never made longer than `MostSecondsWithKills` in all by this; one that already lasts longer
+	 * is left as it is and gains nothing. No gameplay attribute.
+	 */
+	static const TCHAR* BuffKillsAddSecondsNotFervourStat;
+
+	/** The sentence's "up to 12 seconds": the longest a kill makes the whole buff. */
+	static constexpr float MostSecondsWithKills = 12.0f;
+
+	/** What `BuffKillsAddSecondsNotFervourStat` comes to for this buff, in seconds: nought with no row. */
+	float SecondsAKillAddsNotFervour() const;
+
+	/** The buff running on this ability system that takes its kills for time instead of Fervour, or null. */
+	static UCataclysmSelfBuffSkill* TakingKillsForTime(const UAbilitySystemComponent* AbilitySystem);
+
+	/** A kill credited to the holder: add its seconds to this buff. See `BuffKillsAddSecondsNotFervourStat`. */
+	void LengthenForAKill();
+
+	/**
+	 * `buff_end_quick_short_grip_seconds`: "When Grim Reach ends, your grip slides back: for 5 seconds your attacks reach
+	 * 2 meters less and are 40% faster" (Grim Reach's skill enchantment, DTH-SPR-P-4, 2026-12-21). Flat seconds, asked
+	 * with the buff's tags as the buff ends, however it ends, unless its holder is dead; a death takes it off. For those
+	 * seconds the holder has 40% increased attack speed (`attack_speed`) and its melee attacks reach 2 metres less
+	 * (`melee_reach_centimetres`), never less than half a skill's own reach, the floor every shortened reach has. The two
+	 * run their whole time whatever is cast meanwhile, Grim Reach again included, whose own 3 metres then add to them. A
+	 * second end inside the seconds starts them again and does not add a second pair. No gameplay attribute.
+	 */
+	static const TCHAR* BuffEndQuickShortGripSecondsStat;
+
+	/** The sentence's "2 meters less" and "40% faster". */
+	static constexpr float ShortGripLessReachCm = 200.0f;
+	static constexpr float ShortGripIncreasedAttackSpeed = 40.0f;
+
+	/** What `BuffEndQuickShortGripSecondsStat` comes to for this buff, in seconds: nought with no row. */
+	float QuickShortGripSeconds() const;
+
+	/** The handles of the lines the short grip laid on its holder, the reach and the speed. Read by tests. */
+	TArray<int32> ShortGripLines;
+
+	/** Take the short grip off its holder now, its seconds run or not. A death calls it, as it clears every other
+	 *  temporary figure (`UCataclysmAbilitySystemComponent::ClearWhatDeathEnds`). Nothing when none is on. */
+	void LetTheShortGripGo();
+
+	/**
 	 * `buff_planted_as_banner_metres`: "Your War Shout plants your greatsword's banner where you shout for its 10 seconds:
 	 * you and your allies (minions) within 6 meters of the banner get the full bonus, and nobody gets it anywhere else"
 	 * (War Shout's skill enchantment, WAR-GS-P-2, approved by the coordinating session 2026-12-19). Flat, in metres, asked
@@ -3952,6 +4047,12 @@ private:
 	 * lasts with it. Nothing once it is finishing.
 	 */
 	void LengthenBy(float Seconds);
+
+	/** Lay the short grip on the holder, for `BuffEndQuickShortGripSecondsStat`. Nothing with no row. */
+	void SlideTheGripBack();
+
+	/** Takes the short grip off. Held on the holder's ability system and not on this skill, whose timers end with it. */
+	FTimerHandle ShortGripTimer;
 
 	/** Looks for shots to catch every `CatchEverySeconds` while the buff runs with a row of the stat. */
 	FTimerHandle CatchTimer;
@@ -5862,6 +5963,20 @@ public:
 	 */
 	static const TCHAR* SummonJoinedByALineCripplePercentStat;
 
+	/**
+	 * `summon_health_and_damage`: "Exhume raises 2 Bone Reapers, each with 40% less health and damage" (Exhume's skill
+	 * enchantment, DTH-GAX-U-3, 2026-12-21), with `shape_count` 1 on the same row for the second. A percent of the figures
+	 * the skill gives what it raises, asked with the skill's tags on a base of 100, so `more -40` is 60, and two such rows
+	 * 36. Every minion the skill makes is raised at that share of its type row's health and of its own blow, and keeps it
+	 * while it stands: a later change to its row's figures, its summoner's level or `minion_health` reaches it at the same
+	 * share, as it does a husk raised at a share of a husk's (`UCataclysmNecromancerArmy::RaiseAtAShareOfItsRow`). Asked
+	 * once, as it rises. The Fervour each reserves is not changed by this stat. No gameplay attribute.
+	 */
+	static const TCHAR* SummonHealthAndDamageStat;
+
+	/** The share of its type row's health and blow what this skill raises is given: 1 with no row, never below 0.01. */
+	float HealthAndDamageShareOfWhatRises() const;
+
 	/** The per cent a row's `SummonJoinedByALineCripplePercentStat` Cripples by: 0 without one. */
 	float JoinedByALineCripplePercent() const;
 
@@ -6979,6 +7094,30 @@ public:
 	/** Who the last use's curse was passed to, in order. Read by tests. */
 	TArray<TWeakObjectPtr<AActor>> PassedOnTo;
 
+	/**
+	 * `debuff_burn_ticks_splash_percent`: "Each burn tick on a hexed enemy splashes 20% of its damage to enemies within 3
+	 * meters" (Hex of Cinders' skill enchantment, DEM-WND-P-6, 2026-12-21). Flat percent, asked with the skill's tags at
+	 * each tick. While an enemy carries the hex this skill laid, each burn tick on it, whoever laid the burn, deals that
+	 * share of what the tick took to every other enemy of the hexer within `BurnTickSplashWithinCm` of it. The splash is
+	 * damage over time in the hexer's name, as the tick is: it is not a hit, cannot be evaded or blocked, is never a
+	 * critical strike and leeches nothing, and each enemy's own defences against damage over time then meet it. It is no
+	 * burn tick, so it never splashes on from an enemy that is hexed as well. An enemy hexed twice carries the later hex.
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* DebuffBurnTicksSplashPercentStat;
+
+	/** The sentence's "within 3 meters". */
+	static constexpr float BurnTickSplashWithinCm = 300.0f;
+
+	/** The percent of a burn tick a row's `DebuffBurnTicksSplashPercentStat` splashes: 0 without one. */
+	float BurnTickSplashPercent() const;
+
+	/**
+	 * A burn tick took `Took` from `Carrier`, health and shield together: splash it, when a hex on it says so. Called by
+	 * `UCataclysmVitalAttributeSet` for each burn tick. Answers how many enemies it splashed on.
+	 */
+	static int32 SplashABurnTick(AActor* Carrier, float Took);
+
 	/** The tethers the last use bound, one per tie. Read by tests. */
 	TArray<TWeakObjectPtr<class ACataclysmTether>> TiesBoundLastUse;
 
@@ -7029,6 +7168,9 @@ protected:
 
 	/** One beat of it. False when it is over. */
 	bool PassItOnOnce(FPassingOn& Passing);
+
+	/** Record on `Target` that this skill's hex, `HexTag`, is on it, for `DebuffBurnTicksSplashPercentStat`. */
+	void MarkForBurnTickSplashes(AActor* Target, const FGameplayTag& HexTag);
 
 	/** How long the curse lasts on `Target`, as a share of its stated time: 2 on an enemy already burning. */
 	static float CurseScaleOn(const AActor* Target);

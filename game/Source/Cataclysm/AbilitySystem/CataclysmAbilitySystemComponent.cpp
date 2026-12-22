@@ -4035,6 +4035,16 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	//
 	Ended.BuffsEnded = EndRunningAbilitiesOf(UCataclysmSelfBuffSkill::StaticClass());
 
+	// AND WHAT A BUFF LEFT ON ITS HOLDER AS IT ENDED, the ending just above included: Grim Reach's short grip
+	// (DTH-SPR-P-4, 2026-12-21) is a temporary figure like any other, so a death takes it off.
+	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
+	{
+		if (UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()))
+		{
+			Buff->LetTheShortGripGo();
+		}
+	}
+
 	// A DEATH LEAVES RUNNING AURAS ALONE. An aura is its own skill class and not a self buff. Until issue #3201
 	// (2026-12-09) the drawback "When you die all your buffs are removed" ended them here too, through the stat
 	// `auras_end_at_death`; that row now ends self buffs and auras when health falls below 50%, through the action
@@ -12225,6 +12235,16 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		{
 			continue;
 		}
+		// A KILL PAYS NO FERVOUR WHILE A BUFF TAKES ITS HOLDER'S KILLS FOR TIME (Cold Blood's skill enchantment,
+		// DTH-SW-P-4, 2026-12-21): "your kills give no Fervour". A row that spends Fervour on a kill is not a payment and
+		// still acts. The buff was lengthened where the kill was credited (`UCataclysmFervour::GainOnOwnKill`).
+		static const FName KillEvent(TEXT("kill"));
+		static const FName ClassResourcePool(TEXT("class_resource"));
+		if (Event == KillEvent && Action.Pool == ClassResourcePool && Action.Percent > 0.0f
+			&& UCataclysmSelfBuffSkill::TakingKillsForTime(this))
+		{
+			continue;
+		}
 		ApplyPoolAction(Action, EventTags, EventAmount);
 		NoteTriggerFired(Action);
 	}
@@ -13370,6 +13390,42 @@ void UCataclysmAbilitySystemComponent::RefreshWornStatLine()
 	{
 		Equipment->RefreshAttributes(this);
 	}
+}
+
+void UCataclysmAbilitySystemComponent::NoteHexThatSplashesBurnTicks(UCataclysmDebuffSkill* Hex,
+																   const FGameplayTag& HexTag)
+{
+	const UWorld* World = GetWorld();
+	if (!Hex || !World || !HexTag.IsValid())
+	{
+		return;
+	}
+	// THE TIME THE EFFECT REALLY HAS, read back from what was just laid: the hexer's debuff duration and this
+	// character's own have both been met by then. The longest of the effects granting the tag, as a cooldown is read.
+	float Left = 0.0f;
+	for (const float Each : GetActiveEffectsTimeRemaining(
+			 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(HexTag))))
+	{
+		Left = FMath::Max(Left, Each);
+	}
+	if (Left <= 0.0f)
+	{
+		return;
+	}
+	BurnTickHex = Hex;
+	BurnTickHexTag = HexTag;
+	BurnTickHexUntil = World->GetTimeSeconds() + Left;
+}
+
+UCataclysmDebuffSkill* UCataclysmAbilitySystemComponent::HexThatSplashesBurnTicks() const
+{
+	const UWorld* World = GetWorld();
+	// BOTH THE CLOCK AND THE TAG: a hex cleansed early has lost its tag, and one that ran out while something else's Shred
+	// still stands has run out of time.
+	return World && BurnTickHex.IsValid() && World->GetTimeSeconds() <= BurnTickHexUntil
+			&& HasMatchingGameplayTag(BurnTickHexTag)
+		? BurnTickHex.Get()
+		: nullptr;
 }
 
 int32 UCataclysmAbilitySystemComponent::AddSkillBuffStatLine(FName Stat, const FCataclysmStatModifier& Modifier)

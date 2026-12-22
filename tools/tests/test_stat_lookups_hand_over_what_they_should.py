@@ -1899,6 +1899,26 @@ INVENTORY = {
         "skill enchantment, DEM-WHP-U-2, 2026-12-21), asked with the skill's "
         "tags after the blow has landed, for where the target is put",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffThirdBurningHitConsumesStat), SkillTags, 0.0f'):
+        "how much more every third hit on a burning enemy deals while a buff "
+        "runs (Ashen Edge's skill enchantment, DEM-SW-P-1, 2026-12-21), "
+        "asked with the buff's tags; the hit is another skill's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffKillsAddSecondsNotFervourStat), SkillTags, 0.0f'):
+        "how long a kill adds to a running buff in place of its Fervour (Cold "
+        "Blood's skill enchantment, DTH-SW-P-4, 2026-12-21), asked with the "
+        "buff's tags after the kill; the blow that killed is another skill's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffEndQuickShortGripSecondsStat), SkillTags, 0.0f'):
+        "how long the grip is short after a buff ends (Grim Reach's skill "
+        "enchantment, DTH-SPR-P-4, 2026-12-21), asked with the buff's tags as "
+        "it ends; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(DebuffBurnTicksSplashPercentStat), SkillTags, 0.0f'):
+        "how much of a burn tick on a hexed enemy splashes (Hex of Cinders' "
+        "skill enchantment, DEM-WND-P-6, 2026-12-21), asked with the hex's "
+        "tags; the tick is a burn's and no blow of the hex's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(GroundForwardLineMetresStat), SkillTags, 0.0f'):
         "how long a strike's burning ground runs forward as a line (Molten "
         "Cleave's skill enchantment, DEM-GAX-H-1, 2026-12-18), asked with the "

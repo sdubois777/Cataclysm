@@ -2571,6 +2571,15 @@ protected:
 	 */
 	int32 IgniteAroundConsumed(const TArray<AActor*>& Consumed);
 
+	/**
+	 * The spread itself: set alight every enemy within `RadiusCm` of each of `Consumed` but not one of them, as burns of
+	 * this skill sized by `HitDamage`. `IgniteAroundConsumed` calls it for a skill that consumed, and
+	 * `UCataclysmSelfBuffSkill::NoteBurningHitLanded` for a hit that did (DEM-SW-P-1, 2026-12-21).
+	 *
+	 * @return how many enemies were set alight
+	 */
+	int32 SetAlightAround(const TArray<AActor*>& Consumed, float RadiusCm, float HitDamage);
+
 	// PUBLIC FROM HERE TO `LastBurstBlows`, because the tests under
 	// `Cataclysm.TouchOffBursts.` read them; protected again after.
 public:

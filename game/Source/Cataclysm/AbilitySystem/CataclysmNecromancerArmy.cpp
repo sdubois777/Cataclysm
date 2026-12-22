@@ -910,6 +910,34 @@ int32 UCataclysmNecromancerArmy::MorePermanentToRaise(const AActor* Commander, c
 // Deaths
 // ==========================================================================
 
+void UCataclysmNecromancerArmy::RaiseAtAShareOfItsRow(ACataclysmMinion* Risen, float HealthShare, float DamageShare)
+{
+	if (!Risen)
+	{
+		return;
+	}
+	// THE MAXIMUM FIRST AND THEN THE CURRENT, as `Spawn` writes them.
+	if (UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Risen))
+	{
+		if (HealthShare > 0.0f && !FMath::IsNearlyEqual(HealthShare, 1.0f))
+		{
+			const float Health = FMath::Max(1.0f, MaximumHealthOf(Risen) * HealthShare);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), Health);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Health);
+		}
+	}
+	if (DamageShare >= 0.0f)
+	{
+		Risen->OwnDamagePerHit *= DamageShare;
+	}
+	// AND THE SHARES KEPT, so a later change to its row's figures reaches it at the share it was raised with.
+	if (UCataclysmArmyMark* Shares = UCataclysmArmyMark::On(Risen))
+	{
+		Shares->HealthShare = HealthShare > 0.0f ? HealthShare : 1.0f;
+		Shares->DamageShare = DamageShare >= 0.0f ? DamageShare : 1.0f;
+	}
+}
+
 ACataclysmMinion* UCataclysmNecromancerArmy::RaiseHusk(AActor* Commander, const FVector& Where, float HealthShare,
 													   float DamageShare, bool bTaunts, const TCHAR* Why)
 {
@@ -954,26 +982,8 @@ ACataclysmMinion* UCataclysmNecromancerArmy::RaiseHusk(AActor* Commander, const 
 		Mark->bRaisedFromTheDead = true;
 	}
 
-	// ITS SHARE OF A HUSK'S HEALTH AND BLOW, the maximum first and then the current, as `Spawn` writes them.
-	if (UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Risen))
-	{
-		if (HealthShare > 0.0f && !FMath::IsNearlyEqual(HealthShare, 1.0f))
-		{
-			const float Health = FMath::Max(1.0f, MaximumHealthOf(Risen) * HealthShare);
-			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), Health);
-			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Health);
-		}
-	}
-	if (DamageShare >= 0.0f)
-	{
-		Risen->OwnDamagePerHit *= DamageShare;
-	}
-	// AND THE SHARES KEPT, so a later change to its row's figures reaches it at the share it was raised with.
-	if (UCataclysmArmyMark* Shares = UCataclysmArmyMark::On(Risen))
-	{
-		Shares->HealthShare = HealthShare > 0.0f ? HealthShare : 1.0f;
-		Shares->DamageShare = DamageShare >= 0.0f ? DamageShare : 1.0f;
-	}
+	// ITS SHARE OF A HUSK'S HEALTH AND BLOW.
+	RaiseAtAShareOfItsRow(Risen, HealthShare, DamageShare);
 
 	UCataclysmCommand::HoldReserve(Commander, Risen, Reserve);
 	if (bTaunts && Row.Params.bTaunts)

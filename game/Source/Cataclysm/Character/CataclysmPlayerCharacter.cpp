@@ -1888,9 +1888,10 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		// follower's kill made this character's for everything the Soul Collector tree asks, which the starting node
 		// grants since the keystone rework (issue #2951). Never for a kill this character made, which the block above
 		// has paid.
+		bool bCreditedAsAKill = Notice.Killer == this;
 		if (Notice.Killer != this && Notice.Victim)
 		{
-			UCataclysmFervour::CreditAFollowersKill(Acting, this, Notice);
+			bCreditedAsAKill = UCataclysmFervour::CreditAFollowersKill(Acting, this, Notice);
 		}
 
 		// AND LONG HOLD, BEFORE WRUNG OUT BELOW CAN BUY ANYTHING. Issue #1515.
@@ -1975,7 +1976,11 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		// OWN RADIUS, which is not the worn row's three metres:
 		// `UCataclysmFervour::GainOnEnemyDeathNearby` holds the ten the sentence
 		// states. 100 centimetres to the metre.
-		if (IsAnEnemysDeath(this, Notice))
+		//
+		// NOT FOR A KILL CREDITED TO THIS CHARACTER WHILE COLD BLOOD'S SKILL ENCHANTMENT TAKES ITS KILLS FOR TIME, "your
+		// kills give no Fervour" (DTH-SW-P-4, 2026-12-21). A death somebody else made near it still pays.
+		if (IsAnEnemysDeath(this, Notice)
+			&& !(bCreditedAsAKill && UCataclysmSelfBuffSkill::TakingKillsForTime(Acting)))
 		{
 			UCataclysmFervour::GainOnEnemyDeathNearby(
 				Acting, FVector::Dist(GetActorLocation(), Notice.Location) / 100.0f);
