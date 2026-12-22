@@ -943,7 +943,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: Fervour decay, on each of the four nodes of other classes that speak of decay in general.
 #: 1452 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22, `tools/reapply_avatar_tree_workbook.py`): 83 rows on 57 nodes.
 #: 1460 SINCE THAT TREE'S STEP 2 (2026-12-22): one row for each of four keystones and four choices.
-AUTHORED_ROWS = 1460
+#: 1470 SINCE ITS STEP 3 (2026-12-22): one row for each of five keystones and five choices.
+AUTHORED_ROWS = 1470
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1492,7 +1493,8 @@ AUTHORED_ROWS = 1460
 #: AND 780 SINCE THE MAW'S TREE, STEP 1 (2026-12-22): 45 of its 74 nodes; `test_maw_tree_workbook_script.py` lists the rest.
 #: AND 837 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22): 57 of its 74 nodes.
 #: AND 844 SINCE THE AVATAR OF MADNESS' STEP 2 (2026-12-22): four keystones and three capstones.
-AUTHORED_NODES = 844
+#: AND 850 SINCE ITS STEP 3 (2026-12-22): five keystones and the last capstone.
+AUTHORED_NODES = 850
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -1663,7 +1665,8 @@ AUTHORED_NODES = 844
 #: Satellite.
 #: AND TO 120 WITH THE LAST FIVE: Pressed Too Close, Freefall, Quick in the Press, Slow Crush and One Body.
 #: 124 SINCE THE AVATAR OF MADNESS' STEP 2 (2026-12-22): Catching, Point the Finger, Flailing and Turned Inward.
-AUTHORED_OPTIONS = 124
+#: 129 SINCE ITS STEP 3 (2026-12-22): First Glance, Steady Voice, Folie à Deux, Nobody Spared and Laughing Last.
+AUTHORED_OPTIONS = 129
 
 #: How many capstone options are named at all, across every tree.
 #:
@@ -3707,6 +3710,15 @@ VALUE_FORMS = {
     "mad_blow_madness_chance": "a {value:g}% chance to madden the enemy it strikes",
     "mad_enemies_attack_your_last_hit_within_metres": "within {value:g} metres of you attack the last enemy you hit",
     "mad_blow_also_strikes_near_percent": "for {value:g}% of its own damage",
+    # ITS STEP 3: Contagious, Shared Nightmare, The Voices, Look Too Long, Steady Voice, Folie à Deux, Nobody Spared, Laughing Last.
+    "mad_enemy_death_maddens_nearest_within_metres": "the nearest enemy within {value:g} metres that can be maddened goes mad",
+    "hit_on_a_mad_enemy_hurts_the_others_percent": "takes {value:g}% of that hit's damage",
+    "strongest_enemy_goes_mad_every_seconds": "every {value:g} seconds the strongest enemy",
+    "enemy_that_hits_you_goes_mad_every_seconds": "at most one every {value:g} seconds",
+    "hit_maddens_the_strongest_every_seconds": "once every {value:g} seconds, your next hit maddens the strongest enemy",
+    "madness_takes_a_second_enemy_within_metres": "within {value:g} metres that can be maddened goes mad with it",
+    "madness_passes_on_within_metres": "passes to every enemy within {value:g} metres of it",
+    "madness_stacks_for_every_enemy_needed": "{value:g} stacks are enough",
     "mad_enemy_attack_speed": "attack {value:g}% faster",
     "mad_enemy_damage_taken": "take {value:g}% increased damage from all sources",
     "fervour_move_decay_per_second": "decays at {value:g} per second",
@@ -3979,6 +3991,9 @@ VALUE_IN_WORDS = {
     ("AvatarofMadness_keystone_a_kB", "madness_end_returns_damage_percent"): ("half of the damage its own blows dealt", 50.0),
     ("AvatarofMadness_keystone_d_kA", "mad_enemies_do_not_attack_you"): ("mad enemies do not attack you", 1.0),
     ("AvatarofMadness_capstone_100", "mad_enemies_strike_themselves"): ("mad enemies strike themselves", 1.0),
+    ("AvatarofMadness_keystone_spine_003", "madness_at_full_fervour_also_maddens_nearest"): (
+        "also reaches the two nearest enemies", 2.0),
+    ("AvatarofMadness_capstone_25", "first_hit_maddens_the_strongest"): ("always goes mad", 1.0),
     ("Singularity_keystone_c_kB", "lone_enemy_counts_as_a_crowd"): ("counts as having at least 4 other enemies", 1.0),
     ("Singularity_keystone_d_kA", "cannot_be_moved"): ("you cannot be pulled, pushed or knocked down", 1.0),
     ("Singularity_capstone_25", "pulls_go_to_the_strongest"): ("your pulls go toward the strongest enemy", 1.0),

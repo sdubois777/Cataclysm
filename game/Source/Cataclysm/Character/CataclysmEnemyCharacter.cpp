@@ -4,6 +4,7 @@
 #include "Character/CataclysmCreatureAnimInstance.h"
 // For the walking speed a commanded creature takes from its commander. Issue #2793.
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmMovement.h"
@@ -253,6 +254,9 @@ void ACataclysmEnemyCharacter::HandleDeath()
 	// dying creature is already dead when its allies are found -- which is
 	// what stops it rallying itself.
 	UCataclysmEnemyModifiers::RallyAlliesOnDeath(this);
+
+	// AND A MAD ENEMY'S DEATH: the other of the two of Folie à Deux comes back to itself, and Contagious maddens the nearest.
+	UCataclysmMadnessSpread::NoteDeath(this);
 
 	// AND WHAT DEATH'S MODIFIERS DO AT A DEATH, 2026-11-24, ahead of their window: Final Curse curses the player, a
 	// creature Shadow Step hid is seen to fall, and one Spectral Shift had out of existence is back in it. After the

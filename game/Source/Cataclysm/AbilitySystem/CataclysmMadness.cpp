@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
@@ -280,6 +281,10 @@ AActor* UCataclysmMadness::TargetForcedOn(const ACataclysmCharacterBase* Enemy)
 	{
 		return nullptr;
 	}
+	if (AActor* const Opponent = UCataclysmMadnessSpread::OpponentOf(Enemy))
+	{
+		return Opponent;
+	}
 	if (!UCataclysmTeams::IsMaddened(Enemy))
 	{
 		AActor* const Mad = Theirs->Madness.DrawnTo.Get();
@@ -348,7 +353,12 @@ void UCataclysmMadness::NoteMaddened(AActor* Instigator, AActor* Target)
 	Theirs->Madness.SkillRow = MadnessCausedBySkillRow;
 	if (Author)
 	{
+		// READ BEFORE THIS MADNESS PAYS: Delirium asks for a bar that was full when the enemy went mad.
+		const float Most = Author->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute());
+		const bool bAtFullFervour = Most > 0.0f
+			&& Author->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()) >= Most;
 		PayForMaddening(Author, Target);
+		UCataclysmMadnessSpread::NoteMaddened(Author, Target, bAtFullFervour);
 	}
 }
 
@@ -368,12 +378,14 @@ void UCataclysmMadness::NoteFrightened(AActor* Instigator, AActor* Target)
 	}
 }
 
-void UCataclysmMadness::NoteRefusedByABoss(AActor* Instigator, AActor* Boss)
+void UCataclysmMadness::NoteRefused(AActor* Instigator, AActor* Enemy)
 {
-	const ACataclysmEnemyCharacter* const Creature = MadnessEnemy(Boss);
-	UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Boss);
-	UCataclysmAbilitySystemComponent* const Author = Creature && Creature->IsBoss() ? AuthorOf(Instigator) : nullptr;
-	if (!Theirs || !Author || UCataclysmSkillEffects::IsDead(Boss) || StatOf(Author, BossStacksStat, Boss) <= 0.0f)
+	const ACataclysmEnemyCharacter* const Creature = MadnessEnemy(Enemy);
+	UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Enemy);
+	UCataclysmAbilitySystemComponent* const Author = Creature ? AuthorOf(Instigator) : nullptr;
+	// FIVE FOR A BOSS WITH BROKEN MIND; THREE FOR EVERY ENEMY WITH LAUGHING LAST, for whoever is inside the 5 seconds.
+	const int32 Needed = UCataclysmMadnessSpread::StacksNeeded(Author, Creature);
+	if (!Theirs || !Author || UCataclysmSkillEffects::IsDead(Enemy) || Needed <= 0)
 	{
 		return;
 	}
@@ -386,13 +398,13 @@ void UCataclysmMadness::NoteRefusedByABoss(AActor* Instigator, AActor* Boss)
 	State.LastStackAtSeconds = MadnessNow(Theirs);
 	State.StacksBy = Author;
 	State.StacksSkillRow = MadnessCausedBySkillRow;
-	if (++State.Stacks >= StacksToStrikeItself)
+	if (++State.Stacks >= Needed)
 	{
 		State.Stacks = 0;
 		++State.AttacksThatStrikeItself;
 	}
 	// "IT PAYS WHAT A MADNESS PAYS."
-	PayForMaddening(Author, Boss);
+	PayForMaddening(Author, Enemy);
 }
 
 float UCataclysmMadness::AttackSpeedMultiplierOf(const AActor* Enemy)

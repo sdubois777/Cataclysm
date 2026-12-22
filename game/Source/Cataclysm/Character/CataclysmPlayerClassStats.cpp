@@ -2185,6 +2185,17 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("mad_enemies_attack_your_last_hit_within_metres"),
 		TEXT("mad_blow_also_strikes_near_percent"),
 		TEXT("mad_enemies_strike_themselves"),
+		// AND STEP 3: madness that spreads, and madness that needs no roll.
+		TEXT("madness_at_full_fervour_also_maddens_nearest"),
+		TEXT("mad_enemy_death_maddens_nearest_within_metres"),
+		TEXT("hit_on_a_mad_enemy_hurts_the_others_percent"),
+		TEXT("strongest_enemy_goes_mad_every_seconds"),
+		TEXT("enemy_that_hits_you_goes_mad_every_seconds"),
+		TEXT("first_hit_maddens_the_strongest"),
+		TEXT("hit_maddens_the_strongest_every_seconds"),
+		TEXT("madness_takes_a_second_enemy_within_metres"),
+		TEXT("madness_passes_on_within_metres"),
+		TEXT("madness_stacks_for_every_enemy_needed"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic

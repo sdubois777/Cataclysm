@@ -289,6 +289,138 @@ namespace CataclysmAvatarStatTest
 				 return TakenFrom(Mad, [&] { BrainOf(Mad)->Think(); }) > 0.0f ? 1.0f : 0.0f;
 			 },
 			 0.0f, 1.0f, 0.0f},
+			{TEXT("madness_at_full_fervour_also_maddens_nearest"),
+			 TEXT("Delirium: at full Fervour a madness reaches two of the three enemies near"),
+			 {{TEXT("AvatarofMadness_keystone_spine_003"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* First = SingularityCreatureAt(World, 5.0f, 0.0f);
+				 int32 Mad = 0;
+				 TArray<ACataclysmEnemyCharacter*> Near;
+				 for (const float Metres : {1.0f, 2.0f, 3.0f})
+				 {
+					 Near.Add(SingularityCreatureAt(World, 5.0f, Metres));
+				 }
+				 Player.SetFervour(Player.Get(NodeResource::GetMaxClassResourceAttribute()));
+				 Madden(Player, First);
+				 for (const ACataclysmEnemyCharacter* Each : Near)
+				 {
+					 Mad += UCataclysmTeams::IsMaddened(Each) ? 1 : 0;
+				 }
+				 return static_cast<float>(Mad);
+			 },
+			 0.0f, 2.0f, 0.0f},
+			{TEXT("mad_enemy_death_maddens_nearest_within_metres"),
+			 TEXT("Contagious: when a mad enemy dies one 3 metres off goes mad"),
+			 {{TEXT("AvatarofMadness_keystone_b_kA"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Dies = SingularityCreatureAt(World, 5.0f, 0.0f, 0, /*Health=*/1.0f);
+				 ACataclysmEnemyCharacter* Near = SingularityCreatureAt(World, 5.0f, 3.0f);
+				 Madden(Player, Dies);
+				 Player.Hit(Dies, SingularityMelee);
+				 return UCataclysmTeams::IsMaddened(Near) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("hit_on_a_mad_enemy_hurts_the_others_percent"),
+			 TEXT("Shared Nightmare: a second mad enemy takes 50% of the hit on the first"),
+			 {{TEXT("AvatarofMadness_keystone_b_kB"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+				 ACataclysmEnemyCharacter* Struck = SingularityCreatureAt(World, 5.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Other = SingularityCreatureAt(World, 5.0f, 3.0f);
+				 Madden(Player, Struck);
+				 Madden(Player, Other);
+				 float Hit = 0.0f;
+				 const float Also = TakenFrom(Other, [&]
+											  {
+												  Hit = Player.Hit(Struck, SingularityMelee).DealtToHealth;
+												  CataclysmTestWorld::RunClock(World, 0.1f);
+											  });
+				 return Hit > 0.0f ? Also / Hit * 100.0f : -1.0f;
+			 },
+			 0.0f, 50.0f, 0.2f},
+			{TEXT("strongest_enemy_goes_mad_every_seconds"),
+			 TEXT("The Voices: the stronger of two enemies goes mad though nobody hit it"),
+			 {{TEXT("AvatarofMadness_keystone_c_kB"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Common = SingularityCreatureAt(World, 3.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Elite = SingularityCreatureAt(World, 6.0f, 0.0f, 1);
+				 UCataclysmRegeneration::ApplyStep(Player.Character, 0.1f, 100.0f);
+				 return UCataclysmTeams::IsMaddened(Elite) && !UCataclysmTeams::IsMaddened(Common) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("enemy_that_hits_you_goes_mad_every_seconds"),
+			 TEXT("Look Too Long: an enemy that hits you goes mad"),
+			 {{TEXT("AvatarofMadness_keystone_d_kB"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+				 ACataclysmEnemyCharacter* Striker = StrikerAt(World, 1.5f, 0.0f);
+				 Strikes(Striker, Player.Character);
+				 return UCataclysmTeams::IsMaddened(Striker) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("first_hit_maddens_the_strongest"),
+			 TEXT("First Glance: the stronger of two enemies hit for the first time goes mad"),
+			 {{TEXT("AvatarofMadness_capstone_25"), 1, 1}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Common = SingularityCreatureAt(World, 3.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Elite = SingularityCreatureAt(World, 4.0f, 0.0f, 1);
+				 Player.Hit(Common, SingularityMelee);
+				 Player.Hit(Elite, SingularityMelee);
+				 CataclysmTestWorld::RunClock(World, 0.1f);
+				 return UCataclysmTeams::IsMaddened(Elite) && !UCataclysmTeams::IsMaddened(Common) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("hit_maddens_the_strongest_every_seconds"),
+			 TEXT("Steady Voice: a hit maddens with no chance to"),
+			 {{TEXT("AvatarofMadness_capstone_25"), 1, 2}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Struck = SingularityCreatureAt(World, 3.0f, 0.0f);
+				 Player.Hit(Struck, SingularityMelee);
+				 CataclysmTestWorld::RunClock(World, 0.1f);
+				 return UCataclysmTeams::IsMaddened(Struck) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("madness_takes_a_second_enemy_within_metres"),
+			 TEXT("Folie à Deux: an enemy 5 metres off goes mad with the first, and the first attacks it, though you stand nearer"),
+			 {{TEXT("AvatarofMadness_capstone_50"), 1, 1}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* First = SingularityCreatureAt(World, 3.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Other = SingularityCreatureAt(World, 3.0f, 5.0f);
+				 Madden(Player, First);
+				 return UCataclysmTeams::IsMaddened(Other) && ChoiceOf(First) == Other ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("madness_passes_on_within_metres"),
+			 TEXT("Nobody Spared: a second after a madness one 3 metres off goes mad"),
+			 {{TEXT("AvatarofMadness_capstone_200"), 1, 1}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* First = SingularityCreatureAt(World, 5.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Near = SingularityCreatureAt(World, 5.0f, 3.0f);
+				 Madden(Player, First);
+				 CataclysmTestWorld::RunClock(World, 1.2f);
+				 return UCataclysmTeams::IsMaddened(Near) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("madness_stacks_for_every_enemy_needed"),
+			 TEXT("Laughing Last: a Common enemy that is mad already gains a stack"),
+			 {{TEXT("AvatarofMadness_capstone_200"), 1, 2}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Mad = SingularityCreatureAt(World, 5.0f, 0.0f);
+				 Madden(Player, Mad);
+				 Madden(Player, Mad);
+				 return static_cast<float>(UCataclysmMadness::ReadingOf(Mad).Stacks);
+			 },
+			 0.0f, 1.0f, 0.0f},
 		};
 		return Cases;
 	}

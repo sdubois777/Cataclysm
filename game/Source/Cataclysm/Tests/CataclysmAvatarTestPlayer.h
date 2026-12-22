@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "Character/CataclysmEnemyController.h"
 
 /**

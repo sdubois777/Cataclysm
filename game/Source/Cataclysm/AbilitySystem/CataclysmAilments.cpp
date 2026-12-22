@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNeighbours.h"
 #include "AbilitySystem/CataclysmRuntimeEffect.h"
@@ -376,7 +377,7 @@ namespace
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(By));
 		const FCataclysmAilmentKind* const Madness = UCataclysmAilments::KindNamed(TEXT("Madness"));
 		const float Within = UCataclysmMadness::StatOf(Theirs, UCataclysmMadness::KillMaddensWithinMetresStat);
-		if (Chance <= 0.0f || Within <= 0.0f || !Madness || !UCataclysmSkillEffects::IsDead(Killed)
+		if (Chance <= 0.0f || Within <= 0.0f || !Madness || !UCataclysmMadnessSpread::HitsMaddenByChance(Theirs) || !UCataclysmSkillEffects::IsDead(Killed)
 			|| !UCataclysmTargeting::IsHostileTo(Killed, By))
 		{
 			return false;
@@ -829,7 +830,11 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 			continue;
 		}
 
-		if (Total <= 0.0f)
+		// STEADY VOICE: "your hits no longer madden by chance", whatever gave the chance.
+		if (Total <= 0.0f
+			|| (Kind.Shape == EShape::AtItsRowsDuration
+				&& !UCataclysmMadnessSpread::HitsMaddenByChance(
+					Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(AppliedBy)))))
 		{
 			continue;
 		}

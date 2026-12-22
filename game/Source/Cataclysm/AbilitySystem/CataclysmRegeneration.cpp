@@ -15,6 +15,7 @@
 // stand in it. Blood Pyre. Issue #1162.
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 // For a swing drawn back whose row says its caster cannot be healed. The
@@ -909,6 +910,9 @@ void UCataclysmRegeneration::ApplyStep(AActor* Character, float SecondsInStep,
 	// AND THE NECROMANCER'S ARMY: a permanent minion's live health, Mending Dead and Master's Edge on a thrall (the Death
 	// line's finishing slice B, 2026-11-26).
 	UCataclysmNecromancerArmy::Step(Character, SecondsInStep);
+
+	// AND THE VOICES OF THE AVATAR OF MADNESS (2026-12-22): every 5 seconds the strongest enemy near goes mad.
+	UCataclysmMadnessSpread::Step(Character);
 }
 
 const TCHAR* UCataclysmRegeneration::SharedBloodStat =

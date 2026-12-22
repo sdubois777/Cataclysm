@@ -23,6 +23,7 @@
 #include "AbilitySystem/CataclysmEnemyMoves.h"
 #include "AbilitySystem/CataclysmEating.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "AbilitySystem/CataclysmNeighbourHits.h"
 #include "AbilitySystem/CataclysmOrbit.h"
 #include "AbilitySystem/CataclysmStruckArea.h"
@@ -7048,6 +7049,7 @@ public:
 
 	/** What the Avatar of Madness' tree remembers of an enemy, and of the character. Kept by `UCataclysmMadness`. */
 	FCataclysmMadnessState Madness;
+	FCataclysmMadnessSpreadState MadnessSpread;
 
 	/** What its nodes about the enemies near a struck one remember between hits. Kept by `UCataclysmNeighbourHits`. */
 	FCataclysmNeighbourHitState NeighbourHits;

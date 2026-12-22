@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 #include "AbilitySystem/CataclysmSilence.h"
 // For the target a gadget takes when its summoner's row says the most health. Ruled 2026-10-13.
 #include "AbilitySystem/CataclysmMinion.h"
@@ -355,8 +356,12 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 		return nullptr;
 	}
 
-	// NOT YOU OF THE AVATAR OF MADNESS IS THE ONE EXCEPTION, 2026-12-22: "mad enemies do not attack you" holds for the
-	// character that taunts one too.
+	// THE TWO OF FOLIE À DEUX "ATTACK ONLY EACH OTHER", a taunt or not. The Avatar of Madness, 2026-12-22.
+	if (AActor* Opponent = UCataclysmMadnessSpread::OpponentOf(Driven))
+	{
+		return Opponent;
+	}
+	// AND NOT YOU HOLDS AGAINST A TAUNT TOO: "mad enemies do not attack you" holds for the character that taunts one.
 	if (AActor* Taunter = UCataclysmTaunt::TaunterOf(Driven); Taunter && !UCataclysmMadness::PassesOver(Driven, Taunter))
 	{
 		return Taunter;

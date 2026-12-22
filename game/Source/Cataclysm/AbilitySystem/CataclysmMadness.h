@@ -69,6 +69,9 @@ struct FCataclysmMadnessState
 	/** When an enemy's hit takes Fervour again. */
 	float FervourTakenAgainAtSeconds = -1.0f;
 
+	/** When Shared Nightmare may hurt this enemy again. */
+	float NightmareAgainAtSeconds = -1.0f;
+
 	/** The last enemy this character hit: Point the Finger sends the mad ones at it. */
 	TWeakObjectPtr<AActor> LastEnemyHit;
 };
@@ -238,8 +241,8 @@ public:
 	static void NoteMaddened(AActor* Instigator, AActor* Target);
 	static void NoteFrightened(AActor* Instigator, AActor* Target);
 
-	/** Told by `ApplyNamedEffect` when a Boss refused a madness. */
-	static void NoteRefusedByABoss(AActor* Instigator, AActor* Boss);
+	/** Told by `ApplyNamedEffect` when a Boss, or an enemy inside the 5 seconds, refused a madness. */
+	static void NoteRefused(AActor* Instigator, AActor* Enemy);
 
 	/** How fast this enemy attacks because of who maddened it: 1 for every other. */
 	static float AttackSpeedMultiplierOf(const AActor* Enemy);
@@ -288,8 +291,8 @@ public:
 	static bool LeavesItsAuthorAlone(const AActor* Enemy);
 
 	/**
-	 * Whom this enemy attacks whatever stands nearer, or null for its own choice: for a mad one whom Point the Finger names,
-	 * for one that is not mad the mad enemy Mob Rule draws it to. A taunt outranks both.
+	 * Whom this enemy attacks whatever stands nearer, or null for its own choice: the other of the two of Folie à Deux, which
+	 * outranks a taunt; for a mad one whom Point the Finger names; for one that is not mad the mad enemy Mob Rule draws it to.
 	 */
 	static AActor* TargetForcedOn(const ACataclysmCharacterBase* Enemy);
 

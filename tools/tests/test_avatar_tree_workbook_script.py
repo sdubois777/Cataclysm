@@ -24,14 +24,11 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import reapply_avatar_tree_workbook as script  # noqa: E402
 
 DATA = REPO_ROOT / "game" / "Data"
-CAPSTONES = tuple(f"capstone_{points}" for points in (25, 50, 100, 200))
 
-#: THE NODES AND OPTIONS THAT DO NOTHING YET: nine keystones and eight choices, steps 3 and 4.
+#: THE NODES AND OPTIONS THAT DO NOTHING YET: four keystones and three choices, step 4.
 NO_ROW_YET = frozenset(
-    [(script.AVATAR + "keystone_spine_003", 0)]
-    + [(script.AVATAR + f"keystone_{arm}_k{letter}", 0) for arm in "bcd" for letter in "ABC" if arm + letter != "dA"]
-    + [(script.AVATAR + capstone, option) for capstone in CAPSTONES for option in (1, 2, 3)
-       if (capstone, option) not in {("capstone_25", 3), ("capstone_50", 2), ("capstone_50", 3), ("capstone_100", 3)}])
+    [(script.AVATAR + f"keystone_{which}", 0) for which in ("b_kC", "c_kA", "c_kC", "d_kC")]
+    + [(script.AVATAR + "capstone_100", 1), (script.AVATAR + "capstone_100", 2), (script.AVATAR + "capstone_200", 3)])
 
 
 def _csv(name: str) -> list[dict[str, str]]:
@@ -64,7 +61,7 @@ def test_the_trees_82_lines_have_rows_or_are_listed_as_waiting():
     lines = set(_names())
     held = {(row["Node"], int(row["Option"] or 0)) for row in _csv("PassiveEffects.csv")
             if row["Node"].startswith(script.AVATAR)}
-    assert (len(lines), len(held), len(NO_ROW_YET)) == (82, 65, 17)
+    assert (len(lines), len(held), len(NO_ROW_YET)) == (82, 75, 7)
     assert held == {(node.key, node.option) for node in script.NODES}
     assert lines - held == NO_ROW_YET
 

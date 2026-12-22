@@ -62,6 +62,7 @@
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "AbilitySystem/CataclysmMadnessSpread.h"
 // For how much a defender strikes back for, at whom, and what it leeches from
 // it. Issues #1047 and #1048.
 #include "AbilitySystem/CataclysmRetaliation.h"
@@ -3417,8 +3418,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// AND THE AVATAR OF MADNESS LOSES FERVOUR TO A HIT, a blocked one included. An aura's pulse is no hit.
 				if (!Outcome.bEvaded && !Outcome.bRefusedByImmunityToAttacker && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse)
 				{
-					UCataclysmMadness::NoteHitTaken(
-						Cataclysm, UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()));
+					AActor* const HitBy = UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext());
+					UCataclysmMadness::NoteHitTaken(Cataclysm, HitBy);
+					// AND WITH LOOK TOO LONG WHOEVER HIT IT GOES MAD.
+					UCataclysmMadnessSpread::NoteHitTaken(Cataclysm, HitBy);
 				}
 
 				// AND A HIT THAT WAS TAKEN MAY MAKE ITS WEARER IMMUNE TO ITS DAMAGE TYPE FOR A TIME. Ruled

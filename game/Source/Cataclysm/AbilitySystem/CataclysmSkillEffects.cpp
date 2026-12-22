@@ -6818,8 +6818,8 @@ bool UCataclysmSkillEffects::ApplyNamedEffect(
 	const bool bMadness = EffectTag.IsValid() && EffectTag == UCataclysmTeams::MadnessTag();
 	if (bMadness && UCataclysmFear::RefusedByTheRedirectionRules(Target))
 	{
-		// BROKEN MIND: where another enemy would go mad, a Boss gains a stack.
-		UCataclysmMadness::NoteRefusedByABoss(Instigator, Target);
+		// BROKEN MIND: where another enemy would go mad, a Boss gains a stack. With Laughing Last every enemy does.
+		UCataclysmMadness::NoteRefused(Instigator, Target);
 		return false;
 	}
 	// AND AN IMMUNITY TO CROWD CONTROL STOPS MADNESS, the owner's answer of 2026-12-21 to "Does immunity to crowd control
