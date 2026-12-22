@@ -45,8 +45,8 @@ Many Arms' copies are in it: until now they struck nine times for 200%.
 **FIVE RULES OF HOW THEY RUN**, all on the owner's page:
 1. **Every Ultimate waits until a running skill has ended**, whatever its shape. Until now one that is a movement skill or
    an aura by its shape started at once, during another skill.
-2. **A flicker with no enemy left within reach lets its user use any skill, and the first one used ends it**, with its safety.
-   Until then nothing can touch its user.
+2. **A flicker with no enemy left within reach lets its user use any other skill too, and that ends it**, with its safety. A
+   movement skill or an aura does not end it. Until it ends nothing can touch its user.
 3. **Everywhere at Once goes on to enemies that come within 10 meters later.** Only Danse Macabre did.
 4. **A flicker's cooldown starts when it ends** and not at the press.
 5. **Burning ground does not hurt a character while nothing can touch it.**

@@ -786,7 +786,7 @@ Every skill deals a percentage of **weapon damage**, which means the weapon's ow
 
 **It costs what one hit of 400% over its reach costs**, plus half its ground; a flicker (the first two) is priced as reaching one enemy. **An Ultimate that leaves its user free to attack keeps its figure**, because its damage comes on top of theirs. So does a copy: when a trap, a gadget or an enchantment uses one of the eleven for its owner, that use deals 400% in all.
 
-**What these Ultimates do besides, since the same day.** Every Ultimate waits until a running skill has ended, as every skill but a movement skill and an aura does, whatever its own shape is. While the two flickers have no enemy left within reach their user can use any skill, and the first one used ends the flicker and its safety; if new enemies come within 10 meters it goes on to them. A flicker's cooldown starts when it ends. Burning ground does not hurt a character while nothing can touch it. `docs/DECISIONS.md`, 2026-12-22.
+**What these Ultimates do besides, since the same day.** Every Ultimate waits until a running skill has ended, as every skill but a movement skill and an aura does, whatever its own shape is. While the two flickers have no enemy left within reach their user can use any other skill too, and that ends the flicker and its safety; if new enemies come within 10 meters it goes on to them. A flicker's cooldown starts when it ends. Burning ground does not hurt a character while nothing can touch it. `docs/DECISIONS.md`, 2026-12-22.
 
   
 

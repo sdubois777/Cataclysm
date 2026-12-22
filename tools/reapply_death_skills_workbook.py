@@ -242,7 +242,7 @@ ROWS: tuple[DeathRow, ...] = (
          '140% weapon damage as you arrive. Nothing can touch you until it ends. Every enemy that dies '
          'during the dance gives you 5 Fervour and adds half a second to it, up to 8 seconds in all. You '
          'can use only movement skills and auras until it ends, but when no enemy is left within reach you'
-         ' can use any skill, and the first one you use ends it.'),
+         ' can use any other skill too, and that ends it.'),
         ('Item.Weapon.Sword, Element.Death, Type.Strike, Type.Melee, Stat.Defense.Evasion, '
          'Stat.Resource.ClassResource, Trigger.OnKill'),
         'Movement',

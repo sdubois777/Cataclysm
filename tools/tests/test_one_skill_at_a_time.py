@@ -82,9 +82,11 @@ def test_a_keys_press_tries_the_saved_press_first_and_saves_one_that_must_wait()
     )
 
 
-def test_the_two_exceptions_are_a_movement_skill_and_an_aura():
+def test_the_two_exceptions_are_a_movement_skill_and_an_aura_and_no_ultimate_is_one():
+    """No Ultimate since the owner's ruling of 2026-12-21: every one waits, whatever its shape."""
     never = body(code(TEMPLATE_CPP), "bool UCataclysmSkillTemplate::NeverWaitsForAnotherSkill(", "the template")
-    assert never == "{ return IsAMovementSkill() || Shape() == ECataclysmSkillShape::Aura; }", never
+    assert never == ("{ return GetDesignedSlot() != ECataclysmAbilitySlot::Ultimate && (IsAMovementSkill() || "
+                     "Shape() == ECataclysmSkillShape::Aura); }"), never
 
 
 def test_a_skill_that_places_a_gadget_begins_beside_another_only_for_a_holder_of_the_row():
