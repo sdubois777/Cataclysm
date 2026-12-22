@@ -32,6 +32,18 @@ namespace
 
 	/** Set while Common Fate lays a control on the enemies near one: "This does not pass on again." */
 	bool bNeighbourHitsPassingAControlOn = false;
+
+	/**
+	 * How a share of a hit is dealt to an enemy: as damage that is no hit, BUT WITH THE WEAPON'S SUB-TYPE. `Sent` is the hit's
+	 * figure from before that sub-type met a defender, so without it "50% of that hit's damage" was 45% from a Greataxe
+	 * (2026-12-22). A share of a hit holds the bonus once.
+	 */
+	FCataclysmHitDelivery NeighbourHitsShareOfAHit(const TCHAR* Name)
+	{
+		FCataclysmHitDelivery Delivery = FCataclysmHitDelivery::NotAHit(FName(Name));
+		Delivery.bCarriesNoWeaponSubType = false;
+		return Delivery;
+	}
 }
 
 float UCataclysmNeighbourHits::StatOf(const UCataclysmAbilitySystemComponent* System, const TCHAR* Stat)
@@ -290,8 +302,7 @@ void UCataclysmNeighbourHits::Share(UCataclysmAbilitySystemComponent* Hitter, AA
 		{
 			if (AActor* Target = Each.Get(); Target && !UCataclysmSkillEffects::IsDead(Target))
 			{
-				UCataclysmSkillEffects::ApplyDirectDamage(Self, Target, Amount,
-														  FCataclysmHitDelivery::NotAHit(FName(TEXT("Shared Burden"))));
+				UCataclysmSkillEffects::ApplyDirectDamage(Self, Target, Amount, NeighbourHitsShareOfAHit(TEXT("Shared Burden")));
 			}
 		}
 	}
@@ -374,8 +385,7 @@ void UCataclysmNeighbourHits::StepCrush(UCataclysmAbilitySystemComponent* Hitter
 	{
 		if (AActor* Enemy = Each.Key.Get(); Enemy && !UCataclysmSkillEffects::IsDead(Enemy))
 		{
-			UCataclysmSkillEffects::ApplyDirectDamage(Self, Enemy, Each.Value,
-													  FCataclysmHitDelivery::NotAHit(FName(TEXT("Slow Crush"))));
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Enemy, Each.Value, NeighbourHitsShareOfAHit(TEXT("Slow Crush")));
 		}
 	}
 	WaitForTheNextCrush(Hitter);

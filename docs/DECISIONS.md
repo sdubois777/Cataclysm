@@ -72,7 +72,8 @@ Slow Crush (24) and One Body (27), in `UCataclysmNeighbourHits`. **WHERE SHOTS A
 - **A trap's, a burning ground's or a minion's hits belong to no use of a skill.** The hits one of them deals in one frame count as one
   use. Quick in the Press gives nothing for them.
 - **Shared Burden and Slow Crush take a share of the damage before the enemy's defences**, a critical strike included. The neighbour's own
-  defences then reduce its share.
+  defences then reduce its share. The weapon's sub-type counts for the share as it did for the hit, once: 10% more to health from a
+  Slashing weapon. The share is no hit, so a Blunt weapon's share stuns nobody.
 - **Slow Crush: an equal hit does not replace the running one**, so it does not last longer either. A larger one takes its place and lasts
   3 seconds from then.
 - **Quick in the Press and Slow Crush count four neighbours for a Boss with A Crowd of One.** Pressed Too Close and Lens count real enemies.

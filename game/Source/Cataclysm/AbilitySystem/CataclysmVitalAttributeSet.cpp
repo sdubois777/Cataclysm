@@ -3624,10 +3624,14 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// AND NO BLUNT STUN FROM A POINT-BLANK SKILL'S SHARE STRUCK AT THIS ALLY, ruled 2026-10-16 by the
 			// coordinating session: the share keeps the weapon sub-type, which prices it (R4), and is damage only
 			// (R5). It carries no ailment chance, so the blunt weapon's own chance is the one roll left to refuse.
+			//
+			// NOR FROM DAMAGE THAT IS NOT A HIT, for the same reason: a share of a hit keeps the sub-type, which prices it
+			// (the Singularity's Shared Burden and Slow Crush, 2026-12-22).
 			if (!Hit.bIsDamageOverTime)
 			{
 				UCataclysmAilments::RollOnLandedBlow(Data.EffectSpec,
-					GetOwningActor(), Outcome.DealtToHealth, Outcome.Landed(), Hit.bIsBlunt && !bAreaSkillShareOnAnAlly,
+					GetOwningActor(), Outcome.DealtToHealth, Outcome.Landed(),
+					Hit.bIsBlunt && !bAreaSkillShareOnAnAlly && !UCataclysmSkillEffects::IsStampedNotAHit(Data.EffectSpec),
 					/*bCritical=*/Outcome.bWasCritical,
 					/*HitOf=*/HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime));
 			}
