@@ -325,6 +325,140 @@ the damage of the table is worked out and not measured.
 
 ---
 
+## 2026-12-22 — Ten more skill enchantments, a second one for each of ten Heavy skills: Sundering Arc strikes one armoured enemy for everyone in it, Gut Wire is not used up, Molten Crush keeps an enemy down, Emberpierce's wound bursts, Molten Cleave swings from its slag, Searing Hook goes to whoever hit you, Soul Lash moves Necrosis, Backswing walks, Compel's lance arcs on, Marrow Lance's minions drive lances (rows batch 14); and the chained half of a follower's hit is the follower's own blow
+
+**SAID FIRST.**
+- **Compiled file by file, with nothing built, and not run in Unreal when this entry was written.** What the runs print
+  is added here after they run.
+- **Nobody has played it.** No item rolled with these rows has been seen in a game.
+- **The coordinating session accepted the ten and ruled the two corrections on 2026-12-21. The owner was not asked about
+  any of them.** What follows "Decided while building" is the building session's judgement. The coordinating session
+  accepted those it was told of on 2026-12-22, which the text names.
+- **Six of the ten sentences are not the pool's old ones.** The table gives them as they are now, and
+  `docs/Skill_Enchantments.md` keeps each old one.
+
+**What this is.** Each of these ten Heavy skills had one enchantment an item could roll. The owner prefers enchantments
+that change how a skill is delivered, so the coordinating session took a second one for each from a proposal of the same
+day (`skill_enchantments_batch4_2026-12-21.md` in the sessions' shared notes).
+
+| Pool ID | Sentence, verbatim | Stat and value | Scope tags | Weight |
+|---|---|---|---|---|
+| WAR-GAX-H-6 | When a heavily armoured enemy stands in your Sundering Arc, the arc strikes only that enemy, for 25% more damage for each other enemy in it | `strike_onto_one_armoured_percent_per_other` 25 | `Item.Weapon.Greataxe, Element.War, Slot.Heavy` | 3 |
+| WAR-DAG-H-2 | Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5 seconds | `trap_cuts_each_for_seconds` 5 | `Item.Weapon.Dagger, Element.War, Slot.Heavy` | 3 |
+| DEM-HAM-H-5 | Molten Crush on an enemy that is knocked down does not knock it back: it deals 60% more damage and keeps it down 2 seconds longer, once each time it is knocked down | `strike_more_to_the_downed_percent` 60; `strike_keeps_down_longer_seconds` 2 | `Item.Weapon.Warhammer, Element.Demonic, Slot.Heavy` | 3 |
+| DEM-DAG-H-1 | The wound Emberpierce leaves bursts 2 seconds later for 60%-80% of the stab's damage in a 2.5 meter radius | `strike_wound_bursts_percent` 60-80; `strike_wound_burst_metres` 2.5 | `Item.Weapon.Dagger, Element.Demonic, Slot.Heavy` | 2 |
+| DEM-GAX-H-6 | Molten Cleave also swings from every patch of its own slag within 8 meters, dealing 50% damage to enemies the cleave itself did not reach | `strike_from_own_ground_metres` 8; `strike_from_own_ground_percent` 50 | `Item.Weapon.Greataxe, Element.Demonic, Slot.Heavy` | 2 |
+| DEM-FST-H-1 | Searing Hook strikes the enemy that last hit you, if you can see it within 10 meters, carrying you to it | `strike_carries_you_to_last_striker_metres` 10 | `Item.Weapon.Fist, Element.Demonic, Slot.Heavy` | 3 |
+| DTH-WHP-H-7 | Your Soul Lash tears your Necrosis out of the first enemy it strikes and lays one twice as strong as the lash's own on the nearest other enemy within 4 meters | `strike_moves_necrosis_metres` 4 | `Item.Weapon.Whip, Element.Death, Slot.Heavy` | 3 |
+| DEM-GS-H-2 | You can walk at 30% speed while holding Backswing, but a full hold takes 3 seconds | `hold_walk_speed_percent` 30; `shape_charge_time` 1 | `Item.Weapon.Greatsword, Element.Demonic, Slot.Heavy` | 3 |
+| DEM-STF-H-2 | Compel's lance arcs on to 2-3 more enemies within 6 meters, and your minions split their strike between all of them | `projectile_arcs_on_to` 2-3; `projectile_arcs_on_metres` 6 | `Item.Weapon.Staff, Element.Demonic, Slot.Heavy` | 2 |
+| DTH-STF-H-1 | Every minion your Marrow Lance detonates drives an 8 meter bone lance of its own at the nearest enemy no lance has struck; those lances detonate no more minions | `detonated_minions_lance_metres` 8 | `Item.Weapon.Staff, Element.Death, Slot.Heavy` | 1 |
+
+Every row is `flat`, and rows on several items add. Fourteen stats are new. `shape_charge_time` exists and adds to the
+skill's own 2 seconds. **The workbook rows** were written on 2026-12-22 by
+`tools/apply_code_built_rows_batch14_2026_12_22.py`, on top of the Singularity's: 10 positive enchantments and 15 effect
+rows.
+
+**What each does, and what its sentence does not state.**
+
+- **Sundering Arc.** Of several heavily armoured enemies the nearest is struck, and the others count as "other enemies".
+  The count has no upper limit: 25% for each is always less than the whole blow each would have taken. "Heavily
+  armoured" is the test the skill's own 20% more asks, and the two multiply. *Decided while building:* allies that
+  another row strikes with this skill, and enemies a row strikes behind you, are struck as usual.
+- **Gut Wire.** The 5 seconds run from placing. Without the row a wire waits 20 seconds and is used up by its first
+  enemy. "Traps do not expire" does not lengthen it, as it does not lengthen Vanishing Trap's blade trap, whose code
+  this is. Worn with the row that has it cut every enemy within 1 meter, each cut takes those this wire has not cut yet.
+  *Decided while building:* each cut counts as a trap going off. A save keeps that a wire stands for each enemy once.
+  *Not reached:* a trap placed by a slot another row turned into a trap.
+- **Molten Crush.** A knockdown from any source counts. "Once each time" was added because the hammer swings often
+  enough to keep one enemy on the floor without end. The next blow on the same knockdown is an ordinary one and knocks
+  it back. Crowd control resistance shortens the 2 seconds, and a boss cannot be knocked down. *Decided while building,
+  and to be looked at when it is played:* the 5 seconds of immunity after a knockdown last as much longer as the
+  knockdown. They run from its start, and leave the enemy the rest of them to act, which the design names as the reason
+  for them. A 3 second knockdown kept 2 seconds longer would otherwise be followed by the next one at once.
+- **Emberpierce.** It bursts where the stabbed enemy then stands, or where it died, and strikes that enemy too. It is a
+  hit of the skill's own for that share of the stab, the 40% from behind included, so it sets alight and can be a
+  critical strike. Two stabs leave two wounds and an evaded one none. *Decided while building:* area of effect widens
+  the 2.5 meters. The burst leaves no wound and pays nothing that a use is paid for the enemies it hits. Nothing bursts
+  once its user is dead or on another floor.
+- **Molten Cleave.** Every patch an earlier cleave left swings the cleave's own 4 meters and 120 degrees from its
+  middle, the way the player points. An enemy takes one blow a swing: the cleave's own where it stands in it, otherwise
+  one at 50%, however many patches reach it. Those swings leave no slag. Without that rule an enemy between three
+  patches would take 250%. *Decided while building:* an enemy that evaded the cleave was reached by it. Patches that
+  merged are one. The 8 meters are not widened by area of effect.
+- **Searing Hook.** "Hit" means what it means for taking a hit: a blow that landed, and no damage over time and no pulse
+  of an aura. There is no time limit. The user is put beside that enemy by the function every move without a movement
+  button uses, so in sight, never over a chasm and never out of a 1 On 1 arena. With no such enemy the hook is thrown
+  ahead. *Decided while building:* if the enemy has moved out of reach when the blow connects, the user is carried to it
+  again. A hook cast from a gadget or a trap carries nobody.
+- **Soul Lash.** The coordinating session's sentence says what the new Necrosis is twice of: the lash's own, never what
+  was torn out, so two enemies struck by turns do not double it without end. Any skill of the user's may have laid the
+  one torn out. The lash's own is laid on the first enemy afterwards. *Decided while building:* an enemy the lash kills
+  is torn from too. With no other enemy within 4 meters that can be given one, nothing is torn out. An evaded lash tears
+  nothing out.
+- **Backswing.** The swing grows from 191% to 382% over 3 seconds instead of 2, so 2 seconds give 318%. A stagger still
+  loses it. It goes where the cursor points when it is let go. *Decided while building:* the 30% stands in place of the
+  70% of walking speed that using a skill leaves, and is not multiplied with it. It lasts for the whole hold. What
+  removes the slow of a use ("your movement speed cannot be reduced") removes this one too.
+- **Compel.** The lance goes from the first enemy it struck to the nearest not yet struck within 6 meters, and on from
+  that one, at full damage and with the burn. The creatures the player commands are dealt out one after the other among
+  everyone the lance struck, and an enemy that has died is passed over. With nobody at the aimed point nothing arcs and
+  nobody is ordered. *Decided while building:* all of them are struck in one attack, so what counts enemies struck
+  together counts them. No sight is asked for an arc, as for the skills that bounce. A use held to one enemy arcs to
+  nobody. The arcs detonate nothing. The 6 meters are not widened by area of effect.
+- **Marrow Lance.** The pool's old sentence sent the lances on in the same direction. The minions stand on the lance's
+  own line, where it has struck everyone already, and one use strikes an enemy with one projectile at most (2026-10-12).
+  Aimed at the nearest enemy no lance has struck, each opens a new direction. Each passes through everyone on its 8
+  meters at the skill's full damage and with its Necrosis. With no enemy within 8 meters that minion drives none. They
+  detonate nothing, as the rings of Mass Grave do not, or one cast would use up the whole army. *Decided while
+  building:* they splinter where they end when the skill's other enchantment is worn, by the owner's words of
+  2026-12-05, "When possible, they should combine" (accepted 2026-12-22). An enemy on the way of a lance already driven
+  counts as taken. A minion that Mass Grave's ring detonates away from the lance's line drives none.
+
+**Correction 1: the chained half of a follower's hit.** Under Conduit a follower's melee hit counts as a hit of the
+wearer's, and Unchained Fury carries half of a hit on to a second enemy. The wearer dealt that half, with the wearer's
+critical chance, penetration and leech. Ruled by the coordinating session: the half does what the follower's own blow
+does, at half the figure. Its leech heals the follower, by the owner's words of 2026-12-20: "Leech is also an on hit
+effect, but it shouldn't heal you, it should heal your minions." Two things follow, both accepted on 2026-12-22. The
+follower deals the half, so what strikes back answers the follower and not the wearer; the hit and a kill are still the
+wearer's under Conduit. A taken enemy's half has that enemy's own critical chance and penetration, as its swing has, and
+a summoned minion's has neither. The half lays no burn of an imp's and no taunt of a Warhound's, and is not carried on
+again.
+
+**Correction 2: Whisper of Madness.** "Your Whisper of Madness passes to one more enemy every 2 seconds" asked the skill
+object when the 2 seconds were over. A gadget's cast and a free repeat are made by a skill given for that one use and
+taken away as it ends, so theirs passed nothing on. The use now keeps what it lays. Every other timer in the two files
+of skill templates that outlives a use was looked at once; none needs this.
+
+**The research,** read 2026-12-21. It settles that each shape is a shipped one. The metres, percentages and seconds are
+the pool's.
+
+- **Gut Wire.** Path of Exile's Seismic Trap stays 4 seconds once triggered and strikes every 0.9
+  (`poedb.tw/us/Seismic_Trap`). Diablo 3's Caltrops stay 6 seconds
+  (`us.diablo3.blizzard.com/en-us/class/demon-hunter/active/caltrops`).
+- **Backswing.** Path of Exile 2's Perfect Strike is charged while moving, with 70% less movement speed
+  (`poe2db.tw/us/Perfect_Strike`). The 30% is that figure.
+- **Emberpierce.** Path of Exile's Infernal Blow marks the enemy struck, which explodes when the mark ends or it dies,
+  within 2.4 metres (`poedb.tw/us/Infernal_Blow`).
+- **Molten Cleave.** In Path of Exile 2 another slam on a Volcanic Fissure sets off a second strike along it for 70%
+  less damage (`poe2db.tw/us/Volcanic_Fissure`).
+- **Searing Hook.** Diablo 3's Fists of Thunder has "Teleport to your target"
+  (`us.diablo3.blizzard.com/en-us/class/monk/active/fists-of-thunder`).
+- **Compel.** Path of Exile's Arc chains to 4 to 7 more enemies (`poedb.tw/us/Arc`). Diablo 3's Sacrifice sends every
+  dog at the target at once (`us.diablo3.blizzard.com/en-us/class/witch-doctor/active/sacrifice`).
+- **Marrow Lance.** Diablo 3's Corpse Lance sends lances from the corpses near you at the enemy you aim at
+  (`us.diablo3.blizzard.com/en-us/class/necromancer/active/corpse-lance`).
+- **Sundering Arc, Molten Crush and Soul Lash.** No precedent was read. The three are judged from this game alone.
+
+**The tests.** `CataclysmFourthSkillEnchantmentTests.cpp` holds one for each of the ten under
+`Cataclysm.FourthSkillEnchantment.`, each with a lane that has no row as its control. The step of a player who walks
+while holding is not tested, because no player controller runs in an automation test; the permission and the speed are.
+The two corrections have one test each, in `Cataclysm.ConduitEveryHit.` and `Cataclysm.FirstSkillEnchantment.`. Two more
+hold the save. `tools/tests/test_fourth_skill_enchantments_batch_4.py` holds the parts Python can see, and
+`tools/tests/test_apply_code_built_rows_batch14.py` the workbook rows.
+
+---
+
 ## 2026-12-21 — The Ravager tree as the owner approved it: a limit on one hit among enemies, a stun for whoever's crowd control an immunity stops, a pull on every melee hit, repeats and damage over time for each enemy near, and one unused mechanism goes
 
 **SAID FIRST.**
