@@ -839,7 +839,9 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		// AND THE SHARE A FREE START WAS GIVEN, which is 1 for Follow Through, Wild Magic and Echo Chamber and less
 		// for a row that says so. Written into the per-use multiplier because every damage path of a use already
 		// reads that one.
-		LastNextUseMoreMultiplier = bFreeRepeat ? FreeRepeatDamageShare : 1.0f;
+		// AND AN ULTIMATE THAT WOULD KEEP ITS USER FROM ATTACKING DEALS ONE HIT'S 400% IN ALL when something else makes it:
+		// its user is free to attack meanwhile. The owner, 2026-12-21. See `ShareWhenMadeForItsUser`.
+		LastNextUseMoreMultiplier = bFreeRepeat ? FreeRepeatDamageShare * ShareWhenMadeForItsUser() : 1.0f;
 	}
 
 	// AND WHAT THIS USE SPENT IN ALL, AND ITS MARK. The Death finish slice A (2026-11-26): the cost the commit took and
@@ -1030,6 +1032,10 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 			}
 			else if (Shape() != ECataclysmSkillShape::Aura)
 			{
+				// A FLICKER WITH NOBODY LEFT TO STRIKE ENDS AT THIS USE. The owner, 2026-12-21: "you can use your other
+				// skills again, and the first one you use ends it." The basic attack comes here too. A movement skill and
+				// an aura could be used all along, and end nothing.
+				UCataclysmMovementSkill::EndFlickersWithNobodyLeft(User);
 				User->NoteSkillUseBegan(Handle, SecondsOfTheWholeSwing(), ItsWholeRunBlocksOtherSkills());
 			}
 		}
@@ -1142,7 +1148,43 @@ bool UCataclysmSkillTemplate::IsAMovementSkill() const
 
 bool UCataclysmSkillTemplate::NeverWaitsForAnotherSkill() const
 {
-	return IsAMovementSkill() || Shape() == ECataclysmSkillShape::Aura;
+	// EVERY ULTIMATE WAITS, WHATEVER ITS SHAPE. The owner, 2026-12-21 ("Yes, all four", the page on Ultimates that strike
+	// many times, its change 1): until then Everywhere at Once, Danse Macabre and Pale Rider, which are movement skills by
+	// their shape, and Living Pyre, an aura, could be started during a Bladestorm and both ran.
+	return GetDesignedSlot() != ECataclysmAbilitySlot::Ultimate
+		&& (IsAMovementSkill() || Shape() == ECataclysmSkillShape::Aura);
+}
+
+float UCataclysmSkillTemplate::PercentOneEnemyTakesInAll() const
+{
+	// THE ROW'S OWN PARAMETERS AND NOT WHAT WORN ROWS MADE OF THEM, so a row that lengthens the skill still makes a copy
+	// of it deal more.
+	const FCataclysmSkillShapeParams Row = StampedParamsOf();
+	const bool bRepeats = Row.Duration > 0.0f && Row.Interval > 0.0f
+		&& (Shape() == ECataclysmSkillShape::Strike || Row.MovementMode == ECataclysmMovementMode::Flicker);
+	// ONE AT ONCE AND ONE EACH INTERVAL AFTER, with the hair `UCataclysmStrikeSkill::RepeatsInTheSpin` adds.
+	const int32 Strikes = bRepeats ? 1 + FMath::FloorToInt(Row.Duration / Row.Interval + 1.0e-3f) : 1;
+	return Strikes * FMath::Max(0.0f, GetDamagePercent()) + FMath::Max(0.0f, Row.FinalHitPercent);
+}
+
+float UCataclysmSkillTemplate::ShareWhenMadeForItsUser() const
+{
+	if (GetDesignedSlot() != ECataclysmAbilitySlot::Ultimate || !ItsWholeRunBlocksOtherSkills())
+	{
+		return 1.0f;
+	}
+	// WHIRLWIND OF STEEL LEFT AS A STORM already deals one hit's figure in all by that row's own "less damage", which this
+	// use carries too, so it is not lowered twice. Worldbreaker freed by its row (WAR-HAM-U-3) was answered above: a cast
+	// that does not hold its caster keeps nobody waiting.
+	const UCataclysmStrikeSkill* Spin = Cast<UCataclysmStrikeSkill>(this);
+	if (Spin && Spin->SpinIsLeftWhereCast())
+	{
+		return 1.0f;
+	}
+	const float OneHit = UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(),
+														  ECataclysmAbilitySlot::Ultimate).DamagePercent;
+	const float InAll = PercentOneEnemyTakesInAll();
+	return OneHit > 0.0f && InAll > OneHit ? OneHit / InAll : 1.0f;
 }
 
 bool UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills() const

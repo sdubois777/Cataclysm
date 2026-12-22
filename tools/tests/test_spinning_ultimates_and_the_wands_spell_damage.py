@@ -5,11 +5,14 @@ THE RULING, the coordinating session's of 2026-12-02 on issue #3019:
 1. The three spinning Ultimates -- Pyroclasm, Annihilator and Bladestorm -- spread the Ultimate's 400% over the WHOLE
    CAST, as Living Pyre spreads it over its six pulses (66.67% a pulse). It reopens the same session's ruling of
    2026-11-28 that each swing takes the slot's figure, which made a cast about 3,100%. A 3 s spin at 0.5 s swings at
-   the press and six times after, seven swings, so each row states 57.14% a swing. Pyroclasm's and Annihilator's
+   the press and six times after, seven swings, so each row stated 57.14% a swing. Pyroclasm's and Annihilator's
    closing 300%, which their sentences state, is their own and is kept.
    A JUDGEMENT, KEPT BY THE COORDINATING SESSION ON 2026-12-02: the swings share the 400% and the closing hit keeps
    its own 300%, so a cast is about 700% for Pyroclasm and Annihilator and 400% for Bladestorm, against Requiem's
    375% to 500% (250%, 1% more for each Fervour spent, 50 to 100 Fervour on a 100-point bar; at most 700%).
+   REPLACED ON 2026-12-22 by the owner's ruling of the day before: an Ultimate that keeps its user from attacking deals
+   450% for every second it lasts, about 1,350% over these three seconds, the closing 300% included.
+   `tools/tests/test_many_hit_ultimates.py` holds that. The spins' swing count and the two scripts stay held here.
 2. "'increased spell damage' raises the WHOLE spell hit wherever it stands ALONE. Your double-count reason applies
    only to sentences written as an attack row plus a spell row." (the coordinating session, 2026-12-02). In the
    engine an increase marked `FCataclysmStatModifier::bStandsAlone` joins the blow's increases bucket
@@ -56,14 +59,14 @@ TESTS = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Tests"
 AURA_TESTS = TESTS / "CataclysmAuraDamageTests.cpp"
 SPELL_TESTS = TESTS / "CataclysmConditionalDamageTests.cpp"
 
-#: The ruled figure: the Ultimate's 400 over seven swings, to two decimals as Living Pyre's 66.67 is.
+#: The figure ruled on 2026-12-02, which the two scripts wrote: the Ultimate's 400 over seven swings.
 PER_SWING = 57.14
 
-#: (row name, skill name, its closing hit's own percent, or None)
+#: (row name, skill name, its percent a swing since 2026-12-22, its closing hit's own percent, or None)
 SPINS = (
-    ("Demonic_Greataxe_Ultimate", "Pyroclasm", 300.0),
-    ("War_Greataxe_Ultimate", "Annihilator", 300.0),
-    ("War_Sword_Ultimate", "Bladestorm", None),
+    ("Demonic_Greataxe_Ultimate", "Pyroclasm", 150.0, 300.0),
+    ("War_Greataxe_Ultimate", "Annihilator", 150.0, 300.0),
+    ("War_Sword_Ultimate", "Bladestorm", 195.0, None),
 )
 
 
@@ -103,16 +106,14 @@ def test_the_ultimate_slot_is_the_four_hundred_the_ruling_spreads():
     assert ultimate_slot_percent() == 400.0
 
 
-def test_each_spinning_ultimate_spreads_the_ultimates_figure_over_its_seven_swings():
+def test_each_spinning_ultimate_states_its_figure_a_swing_and_makes_seven():
     table = rows()
-    ultimate = ultimate_slot_percent()
-    for name, skill, closing in SPINS:
+    for name, skill, a_swing, closing in SPINS:
         row = table[name]
         assert row["SkillName"] == skill, name
         assert row["Shape"] == "Strike", name
-        assert float(row["DamagePercent"]) == PER_SWING, (name, row["DamagePercent"])
+        assert float(row["DamagePercent"]) == a_swing, (name, row["DamagePercent"])
         assert swings_a_cast(row) == 7, (name, row["ShapeParams"])
-        assert abs(PER_SWING * swings_a_cast(row) - ultimate) <= 0.05, name
         stated = params(row).get("FinalHitPercent")
         assert (float(stated) if stated else None) == closing, (name, stated)
 
@@ -125,19 +126,6 @@ def test_living_pyre_the_control_still_spreads_the_same_figure_over_six_pulses()
     pulses = math.floor(float(shape["Duration"]) / float(shape["Interval"]) + 1.0e-3)
     assert pulses == 6
     assert abs(66.67 * pulses - ultimate_slot_percent()) <= 0.05
-
-
-def test_the_two_spins_the_ruling_did_not_name_still_take_the_slots_figure_a_swing():
-    """THE RULING'S BOUNDARY, RECORDED SO MOVING IT IS A DECISION. Two more rows spin with no figure of their own and
-    so take the Ultimate's 400% a swing: Pestilence's Pandemic and War's Whirlwind of Steel. Issue #3019 names three
-    and not these; a change to either belongs to a ruling and should change this test with it."""
-    table = rows()
-    for name, skill in (("Pestilence_Fist_Ultimate", "Pandemic"), ("War_Whip_Ultimate", "Whirlwind of Steel")):
-        row = table[name]
-        assert row["SkillName"] == skill, name
-        shape = params(row)
-        assert row["Shape"] == "Strike" and "Duration" in shape and "Interval" in shape, name
-        assert float(row["DamagePercent"]) == -1.0, name
 
 
 def test_every_spinning_strike_lasts_a_whole_number_of_intervals():
@@ -177,7 +165,7 @@ def test_a_spin_makes_its_whole_count_whichever_of_its_two_timers_runs_first():
 
 def test_the_unreal_tests_expect_the_rows_figure_and_count():
     source = AURA_TESTS.read_text(encoding="utf-8")
-    assert source.count("Row.DamagePercent, 57.14f") == 3
+    assert source.count("Row.DamagePercent, 150.0f") == 2 and source.count("Row.DamagePercent, 195.0f") == 1
     assert source.count("Spun.RepeatsInTheSpin, 6") == 3
     assert "Row.DamagePercent, 66.67f" in source
 

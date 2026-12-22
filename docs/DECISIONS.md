@@ -2,6 +2,82 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — An Ultimate that keeps its user from attacking deals 450% for every second it lasts: ten Ultimates get new damage, prices and sentences, their copies deal 400% in all, and five rules of how they run change
+
+**SAID FIRST.**
+- **Nobody has played it, and 450 is a judgement.** The kill counts it was chosen from were calculated for two swords on
+  floor 13 of 25, against health that real bosses exceed.
+- **Watch these in play:** Danse Macabre among three to five enemies; Danse Macabre on a lone boss with much cooldown
+  reduction; Apex Predator, which halves every cooldown.
+- **It replaces a part of 2026-12-02** (issue #3019), which gave Pyroclasm, Annihilator and Bladestorm 57.14% a swing. **It
+  amends 2026-12-12**, one active skill at a time.
+
+**THE OWNER'S WORDS.** 2026-12-21, of such Ultimates: each "does basically nothing, which feels pretty bad considering the
+cost". The same evening, to the page that proposed what follows: "Yes, all four".
+
+**THE RULE.** An Ultimate that keeps its user from attacking until it ends deals 450% weapon damage for every second it
+lasts, to an enemy that takes every strike. It costs what one hit of 400% over its reach costs, plus half its ground. A
+flicker is priced as reaching one enemy. An Ultimate that leaves its user free to attack keeps its figure.
+
+| Ultimate | Percent a strike, before | Now | One enemy in all, before | Now | Mana | Cooldown |
+| :-- | :-: | :-: | :-: | :-: | :-: | :-: |
+| Everywhere at Once, Danse Macabre | 30 | 140 | 390 | 1,820 | 68 to 75 | 12 s |
+| Bladestorm | 57.14 | 195 | 400 | 1,365 | 112 to 113 | 15 s |
+| Annihilator | 57.14, closing 300 | 150, closing 300 | 700 | 1,350 | 262 to 150 | 35 to 20 s |
+| Pyroclasm | 57.14, closing 300 | 150, closing 300 | 700 | 1,350 | 273 to 178 | 36.4 to 23.8 s |
+| Pandemic | 400, closing 300 | 150, closing 300 | 3,100 | 1,350 | 300 to 178 | 40 to 23.8 s |
+| Whirlwind of Steel | 400 | 200 | 3,600 | 1,800 | 300 to 188 | 40 to 25 s |
+| The Whole Weight | 350, at most 500 | 1,350, at most 1,930 | 350 | 1,350 | 115 to 131 | 15.3 to 17.5 s |
+| Worldbreaker | 400 | 675 | 400 | 675 | 300 | 40 s |
+| Pale Rider | 300 | 675 | 300 | 675 | 84 to 113 | 12 to 15 s |
+
+Many Arms (2026-12-21) was written under the rule and does not change. Each sentence now states how often the skill strikes,
+in how many seconds, how hard, and what its user may do meanwhile.
+
+**COPIES.** When a trap, a gadget or an enchantment uses one of these for its owner, the owner stays free to attack. That use
+deals 400% in all: every strike is multiplied by 400 over the row's own total (`UCataclysmSkillTemplate::ShareWhenMadeForItsUser`).
+Many Arms' copies are in it: until now they struck nine times for 200%.
+
+**TWO ENCHANTMENTS LET THE USER ATTACK DURING THE SKILL ITSELF**, so their rows say what they take:
+- Whirlwind of Steel left as a storm (WAR-WHP-U-6): "but its lashes deal 78% less damage", 396% in all.
+- Worldbreaker that no longer holds you (WAR-HAM-U-3): 60% less, where it was 30%. That is 270%; it was 280%.
+
+**FIVE RULES OF HOW THEY RUN**, all on the owner's page:
+1. **Every Ultimate waits until a running skill has ended**, whatever its shape. Until now one that is a movement skill or
+   an aura by its shape started at once, during another skill.
+2. **A flicker with no enemy left within reach lets its user use any skill, and the first one used ends it**, with its safety.
+   Until then nothing can touch its user.
+3. **Everywhere at Once goes on to enemies that come within 10 meters later.** Only Danse Macabre did.
+4. **A flicker's cooldown starts when it ends** and not at the press.
+5. **Burning ground does not hurt a character while nothing can touch it.**
+
+And an enemy that Danse Macabre's first strike kills adds its half second. It added none, because the end was set after
+that strike.
+
+**WHERE THE SHAPE COMES FROM.** Path of Exile's [Vaal Cyclone](https://poedb.tw/us/Vaal_Cyclone) deals about 1.5 times its
+ordinary version in the same time and [Vaal Flicker Strike](https://poedb.tw/us/Vaal_Flicker_Strike) about 2.2 times. Diablo 3's
+[Seven-Sided Strike](https://us.diablo3.blizzard.com/en-us/class/monk/active/sevensided-strike) shares 5,677% over seven
+strikes. Diablo 4 raised [Lacerate](https://diablo4.wiki.fextralife.com/Lacerate), ten strikes in about 2 seconds, from 600%
+to 900%. One example is against it: Diablo 4's [The Hunter](https://diablo4.wiki.fextralife.com/The+Hunter) deals 250%. **What they
+settle** is that such a skill has to deal clearly more than ordinary attacks in the same time. **The figure 450 is this
+game's own.**
+
+**JUDGEMENTS**, for the owner to change after playing:
+- Worldbreaker's 60% less, which keeps the enchantment's old trade. By the rule for copies it could deal up to 400%.
+- A movement skill or an aura used while a flicker has nobody left does not end it. Both could be used during it before.
+- The Whole Weight's ceiling keeps its ratio to the blow, 500 to 350.
+- The storm's own copies are not lowered twice: the enchantment already brings the skill to 396%.
+- A flicker used again by Reap Again starts no cooldown at its end, because that use was not paid with one.
+
+**HOW IT IS BUILT.** `tools/skill_costs.py` names the eleven (`PRICED_AS_ONE_HIT`), and
+`tools/apply_many_hit_ultimates_2026_12_22.py` wrote the workbook. Tests: seven in `Cataclysm.ManyHitUltimates.`,
+`tools/tests/test_many_hit_ultimates.py`, and the older tests that held the old figures.
+
+**NOT CHANGED, AN OLDER FAULT.** Both flickers, Pale Rider, Pyroclasm, Annihilator and Pandemic never go off as a trap or a
+gadget.
+
+---
+
 ## 2026-12-22 — An immunity to crowd control stops every steady pull on the player, and crowd control resistance slows it: the Void Nexus, the Death boss's Harvest and Reaping, and the wells of a Void dungeon
 
 **SAID FIRST.**

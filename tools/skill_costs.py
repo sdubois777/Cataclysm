@@ -26,8 +26,9 @@ entry, the research and every judgement; the short form:
 - DEBUFF: mana 3 a second of EffectDuration, x 1.5 over an area; cooldown EffectDuration.
 - SUMMON or DEPLOYABLE: mana 20 + 4 a minion, cooldown Duration.
 - ULTIMATE: mana 150 x V / 800, cooldown 20 x V / 800 held to 12 to 40 s, against the slot's reference of a 400% hit
-  over a 6 m area; an Ultimate with no damage of its own takes the slot's 150 mana and 20 s. Many Arms, which strikes
-  nine times, is priced as ONE hit of the slot's 400% over its reach (`PRICED_AS_ONE_HIT`, the owner, 2026-12-21).
+  over a 6 m area; an Ultimate with no damage of its own takes the slot's 150 mana and 20 s. The eleven that keep their
+  user from attacking are priced as ONE hit of the slot's 400% over their reach, plus half their ground
+  (`PRICED_AS_ONE_HIT`, the owner, 2026-12-21).
 - EVERY ROW: mana a whole number, at least 1; cooldown to 0.1 s, at least 0.5 s. A Heavy priced by the HEAVY rule
   has a cooldown of 0, which is no cooldown and not one under the floor.
 - TRAPS: the five trap rows take the War session's figures, a ruled exception (`TRAP_FIGURES`), but for the two Heavy
@@ -104,13 +105,16 @@ TRAP_FIGURES: dict[str, tuple[int, float]] = {
     "Snare Line": (10, 2.0),
 }
 
-#: THE ULTIMATES PRICED AS ONE HIT HOWEVER OFTEN THEY STRIKE: the slot's 400% over the row's own reach. The owner's
-#: ruling of 2026-12-21 ("Yes, all four", to the page on Ultimates with many hits): an Ultimate that strikes many times
-#: and keeps its user from attacking deals 450% for every second it lasts, and costs as much as one hit of 400% that
-#: reaches as many enemies at once. MANY ARMS ALONE (`Void_Whip_Ultimate`), the first row written under that ruling. The
-#: older Ultimates it changes join this set together with their new damage; until then each of their strikes counts, as
-#: for every other row.
-PRICED_AS_ONE_HIT = frozenset({"Many Arms"})
+#: THE ULTIMATES PRICED AS ONE HIT HOWEVER OFTEN THEY STRIKE: the slot's 400% over the row's own reach, plus half its
+#: ground. The owner's ruling of 2026-12-21 ("Yes, all four", to the page on Ultimates with many hits): an Ultimate that
+#: keeps its user from attacking deals 450% for every second it lasts, and costs as much as one hit of 400% that reaches
+#: as many enemies at once. A flicker states no Radius, so it is priced as reaching one enemy. Many Arms was written under
+#: the ruling and the other ten since 2026-12-22 (`tools/apply_many_hit_ultimates_2026_12_22.py`); the last three strike
+#: once, and their seconds are a wind-up or a ride.
+PRICED_AS_ONE_HIT = frozenset({
+    "Many Arms", "Everywhere at Once", "Danse Macabre", "Bladestorm", "Annihilator", "Pyroclasm", "Pandemic",
+    "Whirlwind of Steel", "The Whole Weight", "Worldbreaker", "Pale Rider",
+})
 
 #: The shapes that place or grant something rather than hit, which count one hit only when the row states a damage
 #: percent of its own.

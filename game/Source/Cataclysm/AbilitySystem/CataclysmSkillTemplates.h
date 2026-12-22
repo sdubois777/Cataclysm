@@ -1281,7 +1281,7 @@ public:
 	 * the one due at `Duration`, so `Duration / SpinInterval` rounded down. Six for the three spinning Ultimates' 3 s at
 	 * 0.5 s for a character swinging at its weapon's own rate, so their cast is seven swings and a final hit where the
 	 * row states one. Nought for a strike that does not spin. Issue #3019: Pyroclasm's, Annihilator's and Bladestorm's
-	 * 57.14% a swing is the Ultimate's 400% over those seven, and the count must not depend on which of two timers due
+	 * the row's damage a swing is written for those seven, and the count must not depend on which of two timers due
 	 * together runs first.
 	 *
 	 * MORE ATTACK SPEED, MORE SWINGS, since 2026-12-14 (attack speed's intervals, ruled 2026-12-13 and 2026-12-14): the
@@ -4642,6 +4642,10 @@ public:
 								 const FGameplayAbilityActivationInfo ActivationInfo,
 								 const FGameplayEventData* TriggerEventData) override;
 
+	/** A circling flicker starts no cooldown at its commit and starts it at its end. The owner, 2026-12-21. */
+	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) const override;
+
 	/**
 	 * Stops a walk or a flicker that is still under way, however the skill
 	 * ended. Ruled 2026-10-08: an interrupted move stops where it is, and does
@@ -5443,16 +5447,13 @@ public:
 	 * and a fight with three enemies is meant to see each of them four times
 	 * rather than to stop after three.
 	 *
-	 * THE LIST IS FIXED WHEN THE SKILL GOES UP AND IS NOT RE-SEARCHED. "Every
-	 * enemy within 10 meters" is read at the moment of casting; a creature that
-	 * wanders into range afterwards was not one of them. It also stops the skill
-	 * chasing a fleeing enemy across the level, because each arrival moves the
-	 * caster and a fresh search would be centred somewhere new every time.
+	 * THE LIST IS FIXED WHEN THE SKILL GOES UP and searched again only once nobody in it is left to strike. That stops the
+	 * skill chasing a fleeing enemy across the level, because each arrival moves the caster and a fresh search at every
+	 * one would be centred somewhere new every time.
 	 *
-	 * ANYTHING THAT DIED OR LEFT IS SKIPPED, and a circuit with nothing left in
-	 * it stops moving the caster while the skill runs out its duration. The
-	 * untargetability is the other half of what the row pays for, so ending
-	 * early would take that away as well.
+	 * ANYTHING THAT DIED OR LEFT IS SKIPPED. With a circuit spent, a fresh one is gathered round where the caster stands:
+	 * Danse Macabre since N10, and every flicker since the owner's answer of 2026-12-21. With nobody there either the
+	 * caster stands where it is, still untouchable, and its other skills may be used again: `bNobodyLeftToStrike`.
 	 *
 	 * Public so a test can drive it without a world that ticks.
 	 */
@@ -5540,7 +5541,22 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 DeathsDuringTheFlicker = 0;
 
-	/** How many fresh circles a flicker lengthened by deaths has gathered since its first. Read by tests. N10. */
+	/**
+	 * Whether this flicker's last arrival found nobody to strike. The owner, 2026-12-21: "When Everywhere at Once or Danse
+	 * Macabre has no enemy left in reach, you can use your other skills again, and the first one you use ends it." While it
+	 * is set the run keeps no other skill waiting; an enemy that comes within reach before one is used is struck, and the
+	 * others wait again.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	bool bNobodyLeftToStrike = false;
+
+	/**
+	 * End every flicker of `User` that has nobody left to strike, and its untouchability with it. Called where a press of
+	 * another skill or of the basic attack begins a use (`UCataclysmSkillTemplate::CommitAndBegin`).
+	 */
+	static void EndFlickersWithNobodyLeft(UCataclysmAbilitySystemComponent* User);
+
+	/** How many fresh circles a flicker has gathered since its first. Read by tests. N10. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 FreshCirclesGathered = 0;
 
@@ -5841,10 +5857,16 @@ private:
 	void FinishFlicker();
 
 	/**
-	 * Whether this is a flicker its deaths lengthen: `Mode=Flicker; ScalingSource=Kill` and a `DurationPer` above
-	 * nought. Issue #2885, N10, Danse Macabre. Such a flicker gathers a fresh circle when its last has fallen.
+	 * Set `bNobodyLeftToStrike`, and when that changes let the player's other skills go, or keep them waiting again. Only a
+	 * player's press keeps anybody waiting (`UCataclysmSkillTemplate::CommitAndBegin`), so for any other use only the flag.
 	 */
-	bool LengthensWithDeaths() const;
+	void NoteNobodyLeftToStrike(bool bNobody);
+
+	/** Set by `ApplyCooldown` when it put this use's cooldown off to its end; `EndAbility` starts it. */
+	mutable bool bCooldownWaitsForTheEnd = false;
+
+	/** Set while `EndAbility` starts the put-off cooldown, so `ApplyCooldown` starts it rather than waiting. */
+	mutable bool bStartingTheCooldownAtTheEnd = false;
 
 	/**
 	 * Gather a fresh circuit of every living enemy within the move's range of `Around`, nearest first, and start it from

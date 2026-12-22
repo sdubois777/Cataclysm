@@ -49,13 +49,13 @@ namespace CataclysmDemonicDeliveryTest
 	constexpr float Health = 1000.0f;
 	constexpr float LaneApart = 60.0f * M;
 
-	/** Pyroclasm, the Demonic Greataxe's ultimate, verbatim, and its 57.14%. */
+	/** Pyroclasm, the Demonic Greataxe's ultimate, verbatim, and its 150%. */
 	constexpr const TCHAR* PyroclasmCell = TEXT("Radius=3.5; Angle=360; Duration=3; Interval=0.5; Burn=1; GroundRadius=5; "
 												"GroundDuration=8; GroundPercent=12.5; FinalHitPercent=300");
 	constexpr const TCHAR* PyroclasmTags = TEXT("Item.Weapon.Greataxe, Element.Demonic, Type.AOE.PointBlank, Type.Channel, "
 												"Keyword.DoT.Burn, Type.AOE.Persistent, Type.Melee, Slot.Ultimate");
 	constexpr const TCHAR* PyroclasmRowTags = TEXT("Item.Weapon.Greataxe, Element.Demonic, Slot.Ultimate");
-	constexpr float PyroclasmPercent = 57.14f;
+	constexpr float PyroclasmPercent = 150.0f;
 
 	/** Unbroken, the Demonic Greatsword's support, verbatim. */
 	constexpr const TCHAR* UnbrokenCell =

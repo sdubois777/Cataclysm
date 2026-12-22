@@ -1192,11 +1192,29 @@ public:
 	 * owner, 2026-12-12: "Movement and aura (Recommended)". Every other skill waits (`UCataclysmAbilitySystemComponent::
 	 * ASkillInUseBlocks`), but for one that places a gadget in the hands of a player who holds Field Engineer's fourth
 	 * point, which that function answers.
+	 * NOT ONE MADE FOR THE ULTIMATE SLOT, whatever its shape: since 2026-12-21 every Ultimate waits, but
+	 * for such a gadget.
 	 */
 	bool NeverWaitsForAnotherSkill() const;
 
 	/** Whether a use of this skill places a gadget. No skill does but one that places machines, which answers for its row. */
 	virtual bool PlacesAGadget() const { return false; }
+
+	/**
+	 * What one enemy that takes every strike of one use takes in all, in percent of weapon damage, by the skill's own row:
+	 * a spin's or a flicker's strikes at no extra attack speed, and its closing blow. One strike for every other skill.
+	 */
+	float PercentOneEnemyTakesInAll() const;
+
+	/**
+	 * What share of its damage an Ultimate deals when a trap, a gadget or an enchantment makes it for the player. The
+	 * owner, 2026-12-21: an Ultimate that keeps its user from attacking deals 450% for every second it lasts, and "when a
+	 * trap, a gadget or an enchantment uses such an Ultimate for you, you stay free to attack. That copy deals about 400%
+	 * in all." So the Ultimate slot's own figure over `PercentOneEnemyTakesInAll`, and never above 1. 1 for every skill
+	 * that is not made for the Ultimate slot, and for an Ultimate whose use leaves its user free
+	 * (`ItsWholeRunBlocksOtherSkills`).
+	 */
+	float ShareWhenMadeForItsUser() const;
 
 	/**
 	 * Whether this skill keeps the player's other skills waiting for as long as its ability runs, and not only for its
@@ -1419,7 +1437,7 @@ public:
 	 * `cast_delay_does_not_hold`, a flag: above nought, a row stating `HoldsDuringDelay=1` no longer holds its caster
 	 * through its `CastDelay`, so the caster walks and uses other skills while the cast waits. Worldbreaker's skill
 	 * enchantment (WAR-HAM-U-3, ruled by the coordinating session 2026-12-14), "Your Worldbreaker no longer holds you, but
-	 * its blast deals 30% less damage" (the 30% less is a second row, `attack_damage`). Asked with the skill's tags by
+	 * its blast deals 60% less damage" (the 60% less is a second row, `attack_damage`). Asked with the skill's tags by
 	 * `CastDelayHoldsItsCaster`. A death still loses the cast (`UCataclysmProjectileSkill::ChannelledCastOn`), and the
 	 * skill stays out of `repeat_skill` and Wild Magic, which read the row's own `HoldsDuringDelay` (ruled the same day).
 	 * No gameplay attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.

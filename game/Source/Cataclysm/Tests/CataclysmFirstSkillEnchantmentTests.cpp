@@ -90,7 +90,7 @@ namespace CataclysmFirstSkillEnchantmentTest
 											  "Type.Buff, Slot.Support");
 	constexpr const TCHAR* PhalanxRowTags = TEXT("Item.Weapon.Spear, Element.War, Slot.Support");
 
-	/** Pale Rider, the Death Spear's ultimate, verbatim, and its 300%. */
+	/** Pale Rider, the Death Spear's ultimate, verbatim. This file uses it at 300%, its figure until 2026-12-22. */
 	constexpr const TCHAR* PaleRiderCell = TEXT("Mode=Charge; Range=14; Duration=1.5; Radius=2.5; Immune=CrowdControl; "
 												"Effect=Cripple; EffectMagnitude=50; EffectDuration=4; KillFervour=5");
 	constexpr const TCHAR* PaleRiderTags =

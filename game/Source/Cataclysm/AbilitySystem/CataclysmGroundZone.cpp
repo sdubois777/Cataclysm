@@ -678,6 +678,15 @@ void ACataclysmGroundZone::Sweep()
 	// below, and by only one half of it: `bDamage` is the damage and `bEffects` is everything else.
 	const auto Reach = [&](AActor* Target, bool bDamage, bool bEffects)
 	{
+		// NOTHING FROM THE GROUND REACHES A CHARACTER NOTHING CAN TOUCH, neither its damage nor what it lays. The owner,
+		// 2026-12-21: "Burning ground no longer hurts you during any skill that says 'nothing can touch you'. Today it
+		// does, which is a fault." Asked here because a sweep deals its damage by `ApplyDirectDamage`, and it is
+		// `UCataclysmSkillEffects::ApplyHit` that asks it for every blow. A burn already on the character goes on.
+		if (UCataclysmSkillEffects::IsUntargetable(Target))
+		{
+			return;
+		}
+
 		// AREA AND OVER TIME BOTH. A zone catches whatever is standing in it
 		// rather than striking one target, so it cannot be evaded; and it is
 		// damage over time, which restarts an energy shield's refill wait. Issue

@@ -760,7 +760,7 @@ Every skill deals a percentage of **weapon damage**, which means the weapon's ow
 
   
 
-**EVERY SKILL STATES ITS OWN FIGURE, AND THE TABLE ABOVE IS WHAT A SKILL FOR THAT SLOT IS TYPICALLY WORTH.** It is guidance for whoever writes a skill rather than a rule the game applies. Four skills already stated their own before this was general: Skull Splitter says 500% weapon damage, Annihilator says 300%, Bulwark caps stored damage at 200%, and Haymaker's wall impact adds 100%. **The Ultimate range above is exactly those two Ultimates**, so it is read off the design rather than chosen.
+**EVERY SKILL STATES ITS OWN FIGURE, AND THE TABLE ABOVE IS WHAT A SKILL FOR THAT SLOT IS TYPICALLY WORTH.** It is guidance for whoever writes a skill rather than a rule the game applies. Four skills already stated their own before this was general: Skull Splitter says 500% weapon damage, Annihilator says 300% for its closing blow, Bulwark caps stored damage at 200%, and Haymaker's wall impact adds 100%. **The Ultimate range above is exactly those two Ultimates**, so it is read off the design rather than chosen.
 
   
 
@@ -768,7 +768,25 @@ Every skill deals a percentage of **weapon damage**, which means the weapon's ow
 
   
 
-**AN ULTIMATE THAT STRIKES MANY TIMES AND KEEPS ITS USER FROM ATTACKING DEALS 450% FOR EVERY SECOND IT LASTS**, to an enemy that takes every strike. The owner's ruling of 2026-12-21, after they had found that such an Ultimate "does basically nothing, which feels pretty bad considering the cost": all its strikes together dealt about what one hit of the slot's 400% deals, although its user can use nothing but movement skills and auras until it ends. **Many Arms, the Void whip's Ultimate, is the only one built so yet**: nine lashes of 200% in 4 seconds, 1,800% to one enemy. The older ones keep their figures until their own change is built. An Ultimate that leaves its user free to attack keeps its figure, because its damage comes on top of theirs. `docs/DECISIONS.md`, 2026-12-21.
+**AN ULTIMATE THAT KEEPS ITS USER FROM ATTACKING DEALS 450% FOR EVERY SECOND IT LASTS**, to an enemy that takes every strike. The owner's ruling of 2026-12-21, after they had found that such an Ultimate "does basically nothing, which feels pretty bad considering the cost": all its strikes together dealt about what one hit of the slot's 400% deals, although its user can use nothing but movement skills and auras until it ends. Built for all eleven on 2026-12-22:
+
+| Ultimate | Weapon | To one enemy | In all | Lasts |
+|---|---|---|---|---|
+| Everywhere at Once | Demonic Dagger | 13 × 140% | 1,820% | 4 s |
+| Danse Macabre | Death Sword | 13 × 140% | 1,820% | 4 s, up to 8 |
+| Bladestorm | War Sword | 7 × 195% | 1,365% | 3 s |
+| Annihilator | War Greataxe | 7 × 150% + 300% | 1,350% | 3 s |
+| Pyroclasm | Demonic Greataxe | 7 × 150% + 300% | 1,350% | 3 s |
+| Pandemic | Pestilence Fist | 7 × 150% + 300% | 1,350% | 3 s |
+| Whirlwind of Steel | War Whip | 9 × 200% | 1,800% | 4 s |
+| Many Arms | Void Whip | 9 × 200% | 1,800% | 4 s |
+| The Whole Weight | Demonic Greatsword | one blow | 1,350% | 3 s of wind-up |
+| Worldbreaker | War Warhammer | one blow | 675% | 1.5 s of wind-up |
+| Pale Rider | Death Spear | one blow | 675% | 1.5 s of riding |
+
+**It costs what one hit of 400% over its reach costs**, plus half its ground; a flicker (the first two) is priced as reaching one enemy. **An Ultimate that leaves its user free to attack keeps its figure**, because its damage comes on top of theirs. So does a copy: when a trap, a gadget or an enchantment uses one of the eleven for its owner, that use deals 400% in all.
+
+**What these Ultimates do besides, since the same day.** Every Ultimate waits until a running skill has ended, as every skill but a movement skill and an aura does, whatever its own shape is. While the two flickers have no enemy left within reach their user can use any skill, and the first one used ends the flicker and its safety; if new enemies come within 10 meters it goes on to them. A flicker's cooldown starts when it ends. Burning ground does not hurt a character while nothing can touch it. `docs/DECISIONS.md`, 2026-12-22.
 
   
 
@@ -2597,8 +2615,8 @@ The following is a sample of War damage type skills across weapon types to illus
 | Spear / Special | Ballista | Deploy a ballista that fires at the furthest enemy in 15m every 2 seconds, dealing enormous damage and pinning targets. |
 | Crossbow / Special | Bolt Turret | Fire a bolt into the ground that deploys a turret firing at nearby enemies every 1.5s with bleed on each hit. |
 | Shield / Ultimate | Fortress | Become immovable for 5 seconds. 60% damage reduction. Reflect 500% of blocked damage. Allies within 6m take 30% less damage. |
-| Whip / Ultimate | Whirlwind of Steel | Spin the whip for 4 seconds in a 7m zone. Every enemy in range struck repeatedly. Each hit applies bleed. |
-| Greataxe / Ultimate | Annihilator | Channel spin for 3 seconds dealing rapid hits to all in melee range, applying bleed and reducing armor each revolution. |
+| Whip / Ultimate | Whirlwind of Steel | Spin the whip for 4 seconds, lashing every enemy within 7m 9 times for 200% weapon damage. Each lash applies bleed and Cripples by 30%. |
+| Greataxe / Ultimate | Annihilator | Spin for 3 seconds, striking all within 3.5m 7 times for 150% weapon damage, applying bleed and removing 5% armor each time. Final hit 300% weapon damage. |
 | All / Aura | Blood and Iron | Martial dominance aura in 10m. Enemies: -10% armor, -15% move speed. You and allies: cannot be slowed, +15% move speed. Reserves mana while on. |
 
   
@@ -2616,7 +2634,7 @@ Every skill below applies burn, which is Demonic's damage over time effect in th
 | Weapon | Skill | Description |
 | :-: | :-: | :-: |
 | Greataxe / Heavy | Molten Cleave | Horizontal arc across a wide cone, setting each enemy alight and dragging a line of molten slag that burns for 6s. |
-| Greataxe / Ultimate | Pyroclasm | Spin 3s hitting all in melee range, setting every enemy alight and leaving 5m of burning ground for 8s. Final hit 300% weapon damage. |
+| Greataxe / Ultimate | Pyroclasm | Spin 3s, striking all within 3.5m 7 times for 150% weapon damage, setting every enemy alight and leaving 5m of burning ground for 8s. Final hit 300% weapon damage. |
 | Fist / Heavy | Searing Hook | Burning hook, 4m knockback, sets alight. Deals 1% increased damage per 1% of maximum health missing. |
 | Fist / Support | Martyr's Ember | For 10s, store 40% of all damage taken and spend it as bonus fire damage on your hits. Store capped at 200% weapon damage. |
 | Fist / Ultimate | Living Pyre | Burn for 6s, immune to stun, slow and knockback. Enemies within 4m set alight. Each hit taken raises pyre damage 8% and returns 25% of it as health. |
