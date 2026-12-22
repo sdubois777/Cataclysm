@@ -1781,13 +1781,13 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			Acting->SetActingOnAKillByAnExecute(Notice.bByAnExecute);
 			UCataclysmFervour::GainOnOwnKill(Acting, Notice.Victim);
 			UCataclysmFervour::NoteOwnKill(Acting, Notice.Victim);
-			// AND INFALL OF THE SINGULARITY'S TREE: "when you kill an enemy, every enemy within 4 metres of it is pulled to
-			// where it fell" (2026-12-22). Every kill credited here.
-			UCataclysmEnemyMoves::NoteKill(Acting, Notice.Location);
 			// AND GRIM WAKE'S MARK on the enemies near the body, the Death trees' slice C4c2 (2026-11-25).
 			UCataclysmFervour::MarkNearAKill(Acting, Notice.Victim, Notice.Location);
 			// AND WEARER OF THE DEAD'S MODIFIERS, from an Elite or stronger body, the Death trees' slice C4d3 (2026-11-25).
 			UCataclysmFervour::WearTheModifiersOf(Acting, Notice.Victim);
+			// AND INFALL OF THE SINGULARITY'S TREE: "when you kill an enemy, every enemy within 4 metres of it is pulled to
+			// where it fell" (2026-12-22). Every kill credited here.
+			UCataclysmEnemyMoves::NoteKill(Acting, Notice.Location);
 			// AND SHADOW CLONE'S COUNT, every third Elite or stronger kill leaving a clone (the Death line's finishing slice
 			// E, 2026-11-26). Every kill credited here counts, a row's and a clone's own included.
 			UCataclysmShadowImages::NoteKillForShadowClone(this, Notice.Victim);

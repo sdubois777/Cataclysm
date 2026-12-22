@@ -5100,8 +5100,10 @@ float UCataclysmSkillTemplate::ShareTheBlowWithAllies(const TArray<AActor*>& All
 	Delivery.ChargeRangeMetres = BlowChargeRangeMetres;
 	Delivery.Skill = this;
 	Delivery.UseNumber = UseNumber; // D1-1: as the swing's own blow, field for field (R4).
+	Delivery.bOnlyRepeatsAHit = bLaterBlowOfAUse;
 	Delivery.bStruckFromAPoint = StartsElsewhere();
 	Delivery.StruckFromPoint = CastOrigin();
+	Delivery.StruckArea = StrikingArea;
 	Delivery.EnemiesStruckTogether = AttackEnemiesStruckTogether;
 	Delivery.IncreasedDamageBoughtPercent = AttackIncreasedDamageBoughtPercent;
 	Delivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
@@ -5164,8 +5166,10 @@ float UCataclysmSkillTemplate::StrikeTheWearerInItsDeployablesBlast(AActor* Wear
 	Delivery.ChargeRangeMetres = BlowChargeRangeMetres;
 	Delivery.Skill = this;
 	Delivery.UseNumber = UseNumber; // D1-1: as the swing's own blow, field for field (R4).
+	Delivery.bOnlyRepeatsAHit = bLaterBlowOfAUse;
 	Delivery.bStruckFromAPoint = bFreeRepeatHasOrigin;
 	Delivery.StruckFromPoint = FreeRepeatOrigin;
+	Delivery.StruckArea = StrikingArea;
 	Delivery.EnemiesStruckTogether = AttackEnemiesStruckTogether;
 	Delivery.IncreasedDamageBoughtPercent = AttackIncreasedDamageBoughtPercent;
 	Delivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;

@@ -181,10 +181,11 @@ namespace CataclysmSingularityNodeTest
 
 	/**
 	 * A creature on the monsters' side at (X, Y) metres, `RarityStep` above Common, that stands still and has neither a
-	 * defence nor an attack of its own.
+	 * defence nor an attack of its own. ITS HEALTH is far more than a test takes, and small enough to be read to a thirtieth: at
+	 * the ten million it had until stage 3 it could only be lost in whole numbers, too coarse for a line that deals 4% of a hit.
 	 */
 	inline ACataclysmEnemyCharacter* SingularityCreatureAt(UWorld* World, float X, float Y, int32 RarityStep = 0,
-													float Health = 10000000.0f)
+													float Health = 500000.0f)
 	{
 		FActorSpawnParameters Spawn;
 		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

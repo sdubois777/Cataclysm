@@ -24,7 +24,7 @@ namespace CataclysmSingularityCrowdTest
 	using namespace CataclysmSingularityNodeTest;
 
 	/** What `Who` has lost of the health its creature is made with. */
-	inline float SingularityLost(const ACataclysmEnemyCharacter* Who) { return 10000000.0f - SingularityHealthOf(Who); }
+	inline float SingularityLost(const ACataclysmEnemyCharacter* Who) { return 500000.0f - SingularityHealthOf(Who); }
 
 	/** One hit at the whole weapon damage, of the use with this number. */
 	inline void SingularityHitOfUse(const FSingularityPlayer& Player, AActor* Enemy, int32 Use, bool bRepeats = false,
@@ -330,10 +330,12 @@ CATACLYSM_SINGULARITY_NODE_TEST(FCataclysmSingularityFreefallTest,
 	const auto Went = [&]
 	{
 		Player.Character->SetActorLocation(FVector::ZeroVector);
+		Player.Set(NodeVital::GetManaAttribute(), Player.Get(NodeVital::GetMaxManaAttribute()));
 		TestTrue(TEXT("set-up: it is used"),
 				 Player.System->TryActivateAbility(Swing->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false));
 		const float Metres = SingularityAreaMetres(Player.Character, 0.0f);
-		CataclysmTestWorld::RunClock(World, 0.2f);
+		// LONGER THAN ONE ATTACK, and shorter than the 3 seconds.
+		CataclysmTestWorld::RunClock(World, 1.5f);
 		Player.System->CancelAllAbilities();
 		return Metres;
 	};
