@@ -220,8 +220,8 @@ in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Pyth
 
 **SAID FIRST.**
 - **Not yet built or run in Unreal when this was written.** The Unreal tests are written and none has been compiled.
-- **The design workbook does not hold the edit's rows when this was written.** The committed tables were made from a
-  copy of it by `tools/reapply_berserker_tree_edit_workbook.py`; the Passive Effects sheet goes from 1155 rows to 1156.
+- **The design workbook holds the edit's rows**, written by `tools/reapply_berserker_tree_edit_workbook.py`: the Passive
+  Effects sheet goes from 1155 rows to 1156.
 - **Nobody has played it.**
 
 **WHAT THE OWNER DECIDED.** 2026-12-21, on `.claude/windows/berserker_proposal_2026-12-21.md` and
