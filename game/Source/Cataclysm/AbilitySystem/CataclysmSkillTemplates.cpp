@@ -10539,9 +10539,11 @@ void UCataclysmMovementSkill::PullNearbyToWhereItArrived()
 		//
 		// ONE ALREADY NEARER THAN THAT IS NOT MOVED. It must not reach `ApplyPull` at all: a distance of nought
 		// or less means the whole way there.
+		// IT COUNTS AS MOVED FOR THE SINGULARITY'S TREE, as one standing at the end of any pull does (2026-12-21).
 		const float GapCm = static_cast<float>(FVector::Dist2D(Near->GetActorLocation(), Here));
 		if (GapCm <= PullStandsAtCm)
 		{
+			UCataclysmSkillEffects::NoteEnemyAlreadyThere(Self, Near);
 			continue;
 		}
 

@@ -325,6 +325,10 @@ void ACataclysmCharacterBase::RegenerationStep()
 		// those starting nodes, and its return value is dropped as every call above it is.
 		UCataclysmFervour::KillDecayStep(UCataclysmTargeting::AbilitySystemOf(this), UCataclysmRegeneration::StepSeconds);
 
+		// AND THE SINGULARITY'S, 2026-12-21: 5 a second once 4 seconds have passed without a move of an enemy or a hit on a
+		// Boss. A rule of its own beside the two above, and nought for every character without that class's starting node.
+		UCataclysmFervour::MoveDecayStep(UCataclysmTargeting::AbilitySystemOf(this), UCataclysmRegeneration::StepSeconds);
+
 		// AND THE SHARES OF EARLIER SPENDS THAT CINDERS KEPT RETURNS, once due (the Death trees' slice C3c, 2026-11-25).
 		// Nothing for a character with none waiting. Its return value is dropped as every call above it is.
 		if (UCataclysmAbilitySystemComponent* Returning =

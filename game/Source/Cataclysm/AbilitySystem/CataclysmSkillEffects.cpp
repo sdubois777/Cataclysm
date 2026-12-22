@@ -4987,6 +4987,39 @@ namespace
 	}
 }
 
+void UCataclysmSkillEffects::NoteEnemyMoved(AActor* Instigator, AActor* Target)
+{
+	const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Target);
+	if (!IsValid(Target) || (Fixed && Fixed->NothingMovesIt()))
+	{
+		return;
+	}
+	AActor* Owner = UCataclysmCombatEvents::AttackerOf(Instigator);
+	UCataclysmAbilitySystemComponent* Mover =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Owner));
+	if (Mover && UCataclysmTeams::AttitudeBetween(Owner, Target) == ETeamAttitude::Hostile)
+	{
+		Mover->NoteEnemyMoved(Target);
+	}
+}
+
+void UCataclysmSkillEffects::NoteEnemyAlreadyThere(AActor* Instigator, AActor* Target)
+{
+	if (!RefusesToBeMoved(Instigator, Target))
+	{
+		NoteEnemyMoved(Instigator, Target);
+	}
+}
+
+bool UCataclysmSkillEffects::RefusesToBeMoved(const AActor* Instigator, const AActor* Target)
+{
+	const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Target);
+	return (Fixed && Fixed->NothingMovesIt())
+		|| CrowdControlRefusedByHealthCeiling(Instigator, Target)
+		|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Displacement"))
+		|| ShoveAfterCrowdControlResistance(Target, 1.0f) <= 0.0f;
+}
+
 bool UCataclysmSkillEffects::ApplyKnockback(AActor* Instigator, AActor* Target,
 											float DistanceCm, bool* bOutStoppedShort)
 {
@@ -5055,6 +5088,7 @@ bool UCataclysmSkillEffects::ApplyKnockbackFrom(AActor* Instigator, AActor* Targ
 	// resistance took to nothing, returned above and staggers nothing.
 	ApplyStagger(Instigator, Target);
 	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
+	NoteEnemyMoved(Instigator, Target);
 	return true;
 }
 
@@ -5097,6 +5131,7 @@ bool UCataclysmSkillEffects::ApplyPushAside(AActor* Instigator, AActor* Target,
 	}
 	ApplyStagger(Instigator, Target);
 	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
+	NoteEnemyMoved(Instigator, Target);
 	return true;
 }
 
@@ -5129,7 +5164,10 @@ bool UCataclysmSkillEffects::ApplyPullFrom(AActor* Instigator, AActor* Target,
 	if (Toward.IsNearlyZero())
 	{
 		// Already standing on the instigator, which is where a pull would put
-		// it. Nothing to do, and no direction to do it in.
+		// it. Nothing to do, and no direction to do it in. IT COUNTS AS MOVED FOR
+		// THE SINGULARITY'S TREE all the same, so a pull pays for an enemy at its
+		// end point as for one a step beside it (2026-12-21).
+		NoteEnemyAlreadyThere(Instigator, Target);
 		return false;
 	}
 
@@ -5154,6 +5192,7 @@ bool UCataclysmSkillEffects::ApplyPullFrom(AActor* Instigator, AActor* Target,
 	// caster has moved, so it staggers too.
 	ApplyStagger(Instigator, Target);
 	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
+	NoteEnemyMoved(Instigator, Target);
 	return true;
 }
 
@@ -5820,6 +5859,7 @@ bool UCataclysmSkillEffects::ApplyKnockdown(AActor* Instigator, AActor* Target,
 	ApplyStagger(Instigator, Target);
 
 	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
+	NoteEnemyMoved(Instigator, Target);
 	return true;
 }
 

@@ -2032,6 +2032,12 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fervour_per_kill"),
 		TEXT("fervour_kill_decay_per_second"),
 		TEXT("fervour_kill_decay_grace_seconds"),
+		// THE SINGULARITY'S GENERATOR, 2026-12-21, the same way: Fervour a move of an enemy pays, asked by
+		// UCataclysmFervour::GainOnEnemyMoved with that enemy as the target; the decay without one, and its grace, both
+		// asked by UCataclysmFervour::MoveDecayStep.
+		TEXT("fervour_per_enemy_moved"),
+		TEXT("fervour_move_decay_per_second"),
+		TEXT("fervour_move_decay_grace_seconds"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic

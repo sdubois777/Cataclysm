@@ -6853,6 +6853,12 @@ CONDITIONS = {
     # Applying a CC effect grants 10%-20% increased movement speed for 3 seconds: `seconds_after_crowd_control`.
     # Issue #1815. The character stunned, knocked down or displaced a character.
     "seconds_after_crowd_control": (0.0, 60.0, "a number of seconds"),
+    # "for 4 seconds after you move an enemy" is `seconds_after_enemy_moved`:
+    # the Singularity's Carried Along and Weight Behind It (2026-12-21). Stamped
+    # by `UCataclysmAbilitySystemComponent::NoteEnemyMoved` at every pull, push
+    # and knockdown of an enemy, a steady pull included; it derives the event
+    # `enemy_moved`, which is raised at most once a second for each enemy.
+    "seconds_after_enemy_moved": (0.0, 60.0, "a number of seconds"),
 
     # "a skill whose health cost is above 10% of your maximum health" is
     # `skill_health_cost_above` with 10. Issue #983.
@@ -10063,6 +10069,10 @@ EVENTS_WHOSE_CHARACTER_CANNOT_BE_STRUCK = (
     # The War trees' window 2, 2026-11-28. `gadget_ignored_hit` carries the
     # wearer's own gadget.
     "gadget_ignored_hit",
+    # The Singularity's tree, 2026-12-21. `enemy_moved` carries the enemy that was
+    # moved, which the blow that moved it may have killed; NO STRIKE ON IT IS
+    # RULED, as for `trap_triggered` above.
+    "enemy_moved",
 )
 
 #: The most a strike may be, in per cent of attack damage. A bound for typing
@@ -13411,6 +13421,20 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                     f"Enchantment Effects row {index}: {name} reaches a death "
                     f"{event_value:g} metres away. It is 0, the 3 metres every "
                     f"such row reached before, up to {MAX_NEARBY_DEATH_METRES:g}.")
+    elif action_event == ENEMY_MOVED_EVENT and action in COOLDOWN_REDUCE_ACTIONS:
+        # OR HOW MANY ENEMIES A SECOND IT ACTS FOR, a whole number: empty or
+        # nought is every enemy. The Singularity's Slingshot, "for at most 5
+        # enemies a second" (2026-12-21). ON A COOLDOWN REDUCTION ONLY, because
+        # `UCataclysmAbilitySystemComponent::ActOnEvent` counts the enemies there
+        # and nowhere else; on any other action it is refused below.
+        if event_value_text:
+            event_value = number(event_value_text, "Event Value", index)
+            if (event_value != int(event_value)
+                    or not 0 <= event_value <= MAX_ENEMIES_MOVED_A_SECOND):
+                raise DataError(
+                    f"Enchantment Effects row {index}: {name} acts for "
+                    f"{event_value:g} enemies a second. It is a whole number, 0 "
+                    f"for every enemy, up to {MAX_ENEMIES_MOVED_A_SECOND}.")
     elif action == ROLL_SKILL_AILMENTS_ACTION:
         # OR THE RADIUS OF A ROLL WITH NO BLOW, in metres: empty or nought is
         # the event's other character alone. Issue #3098, Part 4(b).
@@ -14919,9 +14943,20 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "boss_ticks_pay_a_kill_every_seconds": ASKER_PASSES_A_HIT_DEALT,
     "boss_hits_counted_as_a_kill_every": ASKER_PASSES_A_HIT_DEALT,
     "fervour_kill_decay_per_second": ASKER_PASSES_NOTHING_MORE,
+    # AND THE SINGULARITY'S GENERATOR (2026-12-21): the Fervour a move pays,
+    # asked with the enemy moved as the target
+    # (`UCataclysmFervour::GainOnEnemyMoved`), so Greater Mass' rarity row is
+    # judged; and its decay's rate, with the wearer's state alone
+    # (`UCataclysmFervour::MoveDecayStep`), for the enchantment "Your Fervour does
+    # not decay out of combat".
+    "fervour_per_enemy_moved": ASKER_PASSES_A_HIT_DEALT,
+    "fervour_move_decay_per_second": ASKER_PASSES_NOTHING_MORE,
     # AND THE RAVAGER'S DECAY (2026-12-21), asked by `UCataclysmFervour::DecayStep` with the wearer's state alone. The
     # row under a condition is the enchantment "Your Fervour does not decay out of combat"'s.
     "fervour_decay_per_second": ASKER_PASSES_NOTHING_MORE,
+    # AND THE BULWARK'S AND THE BERSERKER'S, the same way (`FCataclysmWarFervour::OutOfCombatDecayStep`), for Reaper's Due,
+    # "Fervour does not decay while a Boss is within 15 metres" (the Singularity's tree, 2026-12-21).
+    "fervour_decay_out_of_combat_per_second": ASKER_PASSES_NOTHING_MORE,
     # THE DEATH LINE'S FINISHING SLICE B (2026-11-26). A minion's health and the
     # damage it takes, each asked for that minion by the summoner's lookup with
     # the minion named, so First Among the Dead's and Called to Heel's conditions
@@ -15170,6 +15205,7 @@ CONDITIONS_OF_A_HIT_DEALT_AN_ASKER_DOES_NOT_PASS: dict[str, frozenset[str]] = {
         "metres_moved_before_attack",
         "skill_health_cost_above",
         "target_within_metres",
+        "target_beyond_metres",
         "target_is_staggered",
     }) for stat in ("fervour_per_kill", "fervour_kill_decay_grace_seconds",
                     # AND THE FERVOUR A CRITICAL STRIKE PAYS, asked with the
@@ -15178,7 +15214,10 @@ CONDITIONS_OF_A_HIT_DEALT_AN_ASKER_DOES_NOT_PASS: dict[str, frozenset[str]] = {
                     # AND PATIENT BLADE'S AND DEATH BY INCHES', asked with the
                     # Boss and nothing else (slice C4d2).
                     "boss_ticks_pay_a_kill_every_seconds",
-                    "boss_hits_counted_as_a_kill_every")},
+                    "boss_hits_counted_as_a_kill_every",
+                    # AND THE FERVOUR A MOVE PAYS, asked with the enemy moved and
+                    # nothing else (the Singularity's tree, 2026-12-21).
+                    "fervour_per_enemy_moved")},
 }
 
 
@@ -18237,8 +18276,16 @@ MAX_NEARBY_DEATH_METRES = 6.0
 SPENT_CLOCK = "seconds_after_fervour_spent"
 MAX_FERVOUR_SPENT_AT_ONCE = 1000.0
 
+#: The event a move of an enemy raises, the clock it stamps, and the most enemies
+#: a second an Event Value on it may allow: a bound for typing mistakes, the one
+#: sentence says 5. The Singularity's tree (2026-12-21).
+ENEMY_MOVED_EVENT = "enemy_moved"
+ENEMY_MOVED_CLOCK = "seconds_after_enemy_moved"
+MAX_ENEMIES_MOVED_A_SECOND = 20
+
 #: Each event whose own clock is stamped before its rows act, with that clock.
-EVENTS_STAMPING_THEIR_CLOCK_FIRST = {KILL_EVENT: KILL_CLOCK, SPENT_EVENT: SPENT_CLOCK}
+EVENTS_STAMPING_THEIR_CLOCK_FIRST = {KILL_EVENT: KILL_CLOCK, SPENT_EVENT: SPENT_CLOCK,
+                                     ENEMY_MOVED_EVENT: ENEMY_MOVED_CLOCK}
 
 
 def refuse_a_kill_clock_on_a_kill_action(sheet: str,

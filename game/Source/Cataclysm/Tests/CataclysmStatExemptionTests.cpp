@@ -10135,6 +10135,47 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `fervour_decay_out_of_combat_per_second`, read by `FCataclysmWarFervour::OutOfCombatDecayStep`, the Bulwark's and
+	 * the Berserker's decay. Conditioned by Reaper's Due, "Fervour does not decay while a Boss is within 15 metres", since
+	 * the Singularity's tree (2026-12-21). A holder that has fought nobody is out of combat.
+	 */
+	void ProbeConditionedFervourDecayOutOfCombatPerSecond(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		UCataclysmAbilitySystemComponent* System =
+			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+		if (!System)
+		{
+			return;
+		}
+		FCataclysmStatModifier Rate;
+		Rate.Bucket = ECataclysmStatBucket::Flat;
+		Rate.Source = ECataclysmModifierSource::Enchantment;
+		Rate.Value = 5.0f;
+		Rate.Condition = ECataclysmStatCondition::HealthBelowPercent;
+		Rate.ConditionValue = 50.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.FindOrAdd(FName(FCataclysmWarFervour::OutOfCombatDecayPerSecondStat)).Modifiers = {Rate};
+		System->SetStatInputs(MoveTemp(Inputs));
+		World->TimeSeconds += 4.0f;
+		const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
+		System->SetNumericAttributeBase(Vital::GetHealthAttribute(), 10000.0f);
+		FCataclysmWarFervour::OutOfCombatDecayStep(Holder, 1.0f);
+		Test.TestEqual(TEXT("fervour_decay_out_of_combat_per_second at full health: a second of the decay takes nothing"),
+					   System->GetNumericAttribute(Pool), 50.0f, 0.001f);
+		System->SetNumericAttributeBase(Vital::GetHealthAttribute(), 4000.0f);
+		FCataclysmWarFervour::OutOfCombatDecayStep(Holder, 1.0f);
+		Test.TestEqual(TEXT("and it is asked for, so below half health a second takes 5"),
+					   System->GetNumericAttribute(Pool), 45.0f, 0.001f);
+	}
+
+	/**
 	 * `fervour_kill_decay_per_second`, read by `UCataclysmFervour::KillDecayStep`. The Death trees of 2026-11-24,
 	 * shipped under `seconds_after_striking_a_boss` (Siege of One). A character that has never killed is not held, so
 	 * the decay runs at once.
@@ -10158,6 +10199,55 @@ namespace CataclysmStatExemptionTest
 		AtHealthShare(Fighter, 0.4f);
 		Test.TestEqual(TEXT("fervour_kill_decay_per_second is asked for, so below half health a second takes 10"),
 					   UCataclysmFervour::KillDecayStep(Fighter.AbilitySystem, 1.0f), -10.0f, 0.001f);
+	}
+
+	/**
+	 * `fervour_per_enemy_moved`, read by `UCataclysmFervour::GainOnEnemyMoved`. The Singularity's tree (2026-12-21),
+	 * shipped under `target_rarity_at_least` (Greater Mass). With no enemy in hand, which the health condition does not
+	 * need.
+	 */
+	void ProbeConditionedFervourPerEnemyMoved(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		ConditionedBelowHalf(Fighter, UCataclysmFervour::PerEnemyMovedStat, ECataclysmStatBucket::Flat, 10.0f, 0.0f);
+		Test.TestEqual(TEXT("fervour_per_enemy_moved at full health: a move pays nothing"),
+					   UCataclysmFervour::GainOnEnemyMoved(Fighter.AbilitySystem, nullptr), 0.0f, 0.001f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(TEXT("fervour_per_enemy_moved is asked for, so below half health a move pays its 10"),
+					   UCataclysmFervour::GainOnEnemyMoved(Fighter.AbilitySystem, nullptr), 10.0f, 0.001f);
+	}
+
+	/**
+	 * `fervour_move_decay_per_second`, read by `UCataclysmFervour::MoveDecayStep`. The Singularity's tree (2026-12-21),
+	 * conditioned by the enchantment "Your Fervour does not decay out of combat". A character that has moved nobody is not
+	 * held, so the decay runs at once.
+	 */
+	void ProbeConditionedFervourMoveDecayPerSecond(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 50.0f);
+		ConditionedBelowHalf(Fighter, UCataclysmFervour::MoveDecayPerSecondStat, ECataclysmStatBucket::Flat, 10.0f,
+							 0.0f);
+		Test.TestEqual(TEXT("fervour_move_decay_per_second at full health: a second of the decay takes nothing"),
+					   UCataclysmFervour::MoveDecayStep(Fighter.AbilitySystem, 1.0f), 0.0f, 0.001f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(TEXT("fervour_move_decay_per_second is asked for, so below half health a second takes 10"),
+					   UCataclysmFervour::MoveDecayStep(Fighter.AbilitySystem, 1.0f), -10.0f, 0.001f);
 	}
 
 	/**
@@ -20006,6 +20096,32 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `fervour_move_decay_grace_seconds`, read by `UCataclysmFervour::MoveDecayStep`. The Singularity's tree (2026-12-21).
+	 * A decay of 10 a second whose wait has just begun: with no seconds of wait it runs, with 4 it takes nothing.
+	 */
+	void ProbeFervourMoveDecayGraceSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 50.0f);
+		Fighter.AbilitySystem->NoteMoveDecayRestarted();
+		GrantFlatLines(Fighter, {{UCataclysmFervour::MoveDecayPerSecondStat, 10.0f}});
+		Test.TestEqual(TEXT("fervour_move_decay_grace_seconds absent: a second of the decay takes 10 at once"),
+					   UCataclysmFervour::MoveDecayStep(Fighter.AbilitySystem, 1.0f), -10.0f, 0.001f);
+		GrantFlatLines(Fighter, {{UCataclysmFervour::MoveDecayPerSecondStat, 10.0f},
+								 {UCataclysmFervour::MoveDecayGraceSecondsStat, 4.0f}});
+		Test.TestEqual(TEXT("fervour_move_decay_grace_seconds is asked for, so for 4 seconds it takes nothing"),
+					   UCataclysmFervour::MoveDecayStep(Fighter.AbilitySystem, 1.0f), 0.0f, 0.001f);
+	}
+
+	/**
 	 * `fervour_decay_floor_percent`, read by `UCataclysmFervour::KillDecayStep`: the Soul Collector's Miser's Grip, the
 	 * Death trees' slice C6c (2026-11-25). A fighter that has never killed, holding 50 of 100, decaying 10 a second, given
 	 * a 10 second step. THE CONTROL: with no floor it decays to 0. With a floor of 20, to 20.
@@ -20612,6 +20728,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_kill_decay_grace_seconds"), &ProbeConditionedFervourKillDecayGraceSeconds},
 			// AND THE RAVAGER'S DECAY, for the enchantment "Your Fervour does not decay out of combat" (2026-12-21).
 			{TEXT("fervour_decay_per_second"), &ProbeConditionedFervourDecayPerSecond},
+			// AND THE SINGULARITY'S GENERATOR, for Greater Mass, and its decay, for that enchantment (2026-12-21).
+			{TEXT("fervour_per_enemy_moved"), &ProbeConditionedFervourPerEnemyMoved},
+			{TEXT("fervour_move_decay_per_second"), &ProbeConditionedFervourMoveDecayPerSecond},
+			// AND THE DECAY OUT OF COMBAT, for Reaper's Due, which stops every class's decay near a Boss (the same day).
+			{TEXT("fervour_decay_out_of_combat_per_second"), &ProbeConditionedFervourDecayOutOfCombatPerSecond},
 			{TEXT("health_cost_suppressed"),   &ProbeConditionedHealthCostSuppressed},
 			{TEXT("movement_speed_reduction_suppressed"), &ProbeConditionedMovementSpeedReductionSuppressed},
 			{TEXT("nova_damage_of_missing_health"), &ProbeConditionedNovaDamageOfMissingHealth},
@@ -23509,6 +23630,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("boss_hits_counted_as_a_kill_every"), &ProbeConditionedBossHitsCountedAsAKill},
 			{TEXT("fervour_kill_decay_per_second"), &ProbeConditionedFervourKillDecayPerSecond},
 			{TEXT("fervour_kill_decay_grace_seconds"), &ProbeConditionedFervourKillDecayGraceSeconds},
+			// AND THE SINGULARITY'S GENERATOR AND DECAY (2026-12-21), the same way, and the wait before that decay.
+			{TEXT("fervour_per_enemy_moved"), &ProbeConditionedFervourPerEnemyMoved},
+			{TEXT("fervour_move_decay_per_second"), &ProbeConditionedFervourMoveDecayPerSecond},
+			{TEXT("fervour_move_decay_grace_seconds"), &ProbeFervourMoveDecayGraceSeconds},
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
 			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
 			{TEXT("can_shotgun"), &ProbeCanShotgun},
@@ -24369,7 +24494,9 @@ bool FCataclysmEveryConditionedProbeTest::RunTest(const FString&)
 	// Protocol's and Jury Rigged's gadget attack speed. FIFTY-ONE SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21):
 	// Unbroken's share of a hit taken from Fervour. FIFTY-THREE SINCE THE OWNER'S BERSERKER TREE EDIT THE SAME DAY: Vital
 	// Strikes' critical blows and Unstoppable's counted attacks. FIFTY-FOUR THE SAME DAY: the Ravager's Fervour decay.
-	if (!TestEqual(TEXT("the fifty-four probes are all here"), ConditionedProbes().Num(), 54))
+	// FIFTY-SEVEN SINCE THE SINGULARITY'S TREE (2026-12-21): Fervour for an enemy moved, the decay after a move, and the
+	// decay out of combat, which Reaper's Due stops near a Boss.
+	if (!TestEqual(TEXT("the fifty-seven probes are all here"), ConditionedProbes().Num(), 57))
 	{
 		return false;
 	}

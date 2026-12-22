@@ -1534,6 +1534,7 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	State.SecondsSinceSpell = SecondsSinceSpellCast();
 	State.SecondsSinceMeleeHitTaken = SecondsSinceMeleeHitTaken();
 	State.SecondsSinceCrowdControl = SecondsSinceCrowdControlApplied();
+	State.SecondsSinceEnemyMoved = SecondsSinceEnemyMoved();
 	// AND THE SABOTEUR'S "UNDER ATTACK", 2026-11-25: since one of this character's gadgets took a landed blow.
 	State.SecondsSinceGadgetStruck = SecondsSinceGadgetStruck();
 	State.SecondsInCombat = SecondsInCombat();
@@ -4324,6 +4325,13 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LastSpellAtSeconds = -1.0f;
 	LastMeleeHitTakenAtSeconds = -1.0f;
 	LastCrowdControlAtSeconds = -1.0f;
+	// AND WHAT THE SINGULARITY'S MOVES LEFT (2026-12-21): the two clocks, the second each enemy moved was waiting out, the
+	// second of each limited row, and any move still waiting for its event.
+	LastEnemyMovedAtSeconds = -1.0f;
+	LastMoveDecayRestartAtSeconds = -1.0f;
+	EnemyMovePaysAgainAtSeconds.Reset();
+	EnemyMovedRowActedAtSeconds.Reset();
+	QueuedEnemiesMoved.Reset();
 	DamageToBleedingUntilSeconds = -1.0f;
 	DisplacementCount = 0;
 	LastDisplacedAtSeconds = -1.0f;
@@ -7178,6 +7186,73 @@ float UCataclysmAbilitySystemComponent::SecondsSinceCrowdControlApplied() const
 	return FMath::Max(0.0f, World->GetTimeSeconds() - LastCrowdControlAtSeconds);
 }
 
+void UCataclysmAbilitySystemComponent::NoteEnemyMoved(AActor* Enemy)
+{
+	const UWorld* World = GetWorld();
+	if (!World || !Enemy)
+	{
+		return;
+	}
+
+	// BOTH CLOCKS FIRST, AND FOR EVERY MOVE: four seconds "after you move an enemy" are counted from the last move, not
+	// from the last one that paid.
+	const float Now = World->GetTimeSeconds();
+	LastEnemyMovedAtSeconds = Now;
+	NoteMoveDecayRestarted();
+
+	// THE REST AT MOST ONCE A SECOND FOR EACH ENEMY.
+	const TWeakObjectPtr<const AActor> Moved(Enemy);
+	if (const float* PaysAgainAt = EnemyMovePaysAgainAtSeconds.Find(Moved); PaysAgainAt && Now < *PaysAgainAt)
+	{
+		return;
+	}
+	// THE ENEMIES WHOSE SECOND IS OVER ARE LET GO, so the record holds one second of moves and not a floor of them.
+	for (auto Each = EnemyMovePaysAgainAtSeconds.CreateIterator(); Each; ++Each)
+	{
+		if (Now >= Each.Value())
+		{
+			Each.RemoveCurrent();
+		}
+	}
+	EnemyMovePaysAgainAtSeconds.Add(Moved, Now + EnemyMovePaysEverySeconds);
+
+	UCataclysmFervour::GainOnEnemyMoved(this, Enemy);
+
+	// AND THE EVENT, at once unless this character is acting on another: then after that one. See `PoolActionDepth`.
+	QueuedEnemiesMoved.Add(Enemy);
+	DrainQueuedEnemiesMoved();
+}
+
+float UCataclysmAbilitySystemComponent::SecondsSinceEnemyMoved() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || LastEnemyMovedAtSeconds < 0.0f)
+	{
+		return -1.0f;
+	}
+
+	return FMath::Max(0.0f, World->GetTimeSeconds() - LastEnemyMovedAtSeconds);
+}
+
+void UCataclysmAbilitySystemComponent::NoteMoveDecayRestarted()
+{
+	if (const UWorld* World = GetWorld())
+	{
+		LastMoveDecayRestartAtSeconds = World->GetTimeSeconds();
+	}
+}
+
+float UCataclysmAbilitySystemComponent::SecondsSinceMoveDecayRestarted() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || LastMoveDecayRestartAtSeconds < 0.0f)
+	{
+		return -1.0f;
+	}
+
+	return FMath::Max(0.0f, World->GetTimeSeconds() - LastMoveDecayRestartAtSeconds);
+}
+
 namespace
 {
 	// THE FOUR POOL NAMES, spelled as `POOL_ACTIONS` in
@@ -8166,6 +8241,12 @@ namespace
 {
 	/** The event a health crossing raises. Issue #1833 group D part 2. */
 	const FName HealthFallsBelowEvent(TEXT("health_falls_below"));
+
+	/** The event a move of an enemy raises: `UCataclysmAbilitySystemComponent::NoteEnemyMoved`. */
+	const FName EnemyMovedEvent(TEXT("enemy_moved"));
+
+	/** The length of time an `enemy_moved` row's Event Value counts enemies in: "at most 5 enemies A SECOND". */
+	constexpr float EnemyMovedRowCountsSeconds = 1.0f;
 }
 
 float UCataclysmAbilitySystemComponent::HealthPercentNow() const
@@ -8191,12 +8272,42 @@ bool UCataclysmAbilitySystemComponent::EventThresholdCrossed(
 	{
 		return EventAmount <= (Action.EventValue > 0.0f ? Action.EventValue : NearbyDeathDefaultMetres);
 	}
+	// "FOR AT MOST 5 ENEMIES A SECOND": a row on `enemy_moved` with an Event Value acts for that many enemies in any one
+	// second, and with none for every enemy. The Singularity's Slingshot (2026-12-21).
+	if (Action.Event == EnemyMovedEvent && Action.EventValue > 0.0f)
+	{
+		const UWorld* World = GetWorld();
+		const TArray<float>* ActedAt = EnemyMovedRowActedAtSeconds.Find(Action.ResetKey);
+		if (!World || !ActedAt)
+		{
+			return true;
+		}
+		int32 InTheLastSecond = 0;
+		for (const float At : *ActedAt)
+		{
+			InTheLastSecond += World->GetTimeSeconds() - At < EnemyMovedRowCountsSeconds ? 1 : 0;
+		}
+		return InTheLastSecond < FMath::RoundToInt32(Action.EventValue);
+	}
 	if (Action.Event != HealthFallsBelowEvent)
 	{
 		return true;
 	}
 	return Action.EventValue > 0.0f && EventAmount >= Action.EventValue
 		&& HealthPercentNow() >= 0.0f && HealthPercentNow() < Action.EventValue;
+}
+
+void UCataclysmAbilitySystemComponent::NoteEnemyMovedRowActed(const FCataclysmPoolAction& Action)
+{
+	const UWorld* World = GetWorld();
+	if (!World || Action.Event != EnemyMovedEvent || Action.EventValue <= 0.0f)
+	{
+		return;
+	}
+	const float Now = World->GetTimeSeconds();
+	TArray<float>& ActedAt = EnemyMovedRowActedAtSeconds.FindOrAdd(Action.ResetKey);
+	ActedAt.RemoveAll([Now](float At) { return Now - At >= EnemyMovedRowCountsSeconds; });
+	ActedAt.Add(Now);
 }
 
 void UCataclysmAbilitySystemComponent::NoteHealthForCrossing()
@@ -10745,6 +10856,30 @@ void UCataclysmAbilitySystemComponent::DrainQueuedAfflictedDeaths()
 	}
 }
 
+void UCataclysmAbilitySystemComponent::DrainQueuedEnemiesMoved()
+{
+	// ONLY THE OUTERMOST CALL, AT DEPTH NOUGHT: the event raised below ends by calling this again, which returns at once,
+	// and the loop takes up what that event's rows moved.
+	if (PoolActionDepth > 0 || bDrainingQueuedEnemiesMoved)
+	{
+		return;
+	}
+	TGuardValue<bool> Draining(bDrainingQueuedEnemiesMoved, true);
+	while (!QueuedEnemiesMoved.IsEmpty())
+	{
+		if (!GetAvatarActor())
+		{
+			// THE WEARER IS GONE: what waited is dropped, as a queued death is.
+			QueuedEnemiesMoved.Reset();
+			return;
+		}
+		// AN ENEMY GONE SINCE WAS MOVED ALL THE SAME, so its event is raised naming nobody.
+		const TWeakObjectPtr<const AActor> Next = QueuedEnemiesMoved[0];
+		QueuedEnemiesMoved.RemoveAt(0);
+		ActOnEvent(FName(TEXT("enemy_moved")), /*EventTags=*/nullptr, 0.0f, /*bLanded=*/true, Next.Get());
+	}
+}
+
 /**
  * Whether a status a row names is an ailment of the ailment table: the stun, a random debuff and all five damage over
  * time draw from it, and a name of the table is one. Stagger and silence are not. For the two drawbacks that change the
@@ -10822,10 +10957,12 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		DrainQueuedGadgetShotsAtTrapEnemies();
 	};
 	// DECLARED BEFORE THE GUARD SO IT RUNS AFTER IT: the queued deaths are
-	// acted on once this call is at depth nought again, and then the traps a row chose to set off (traps layer 5).
+	// acted on once this call is at depth nought again, then the enemies a row's action moved, and then the traps a row
+	// chose to set off (traps layer 5).
 	ON_SCOPE_EXIT
 	{
 		DrainQueuedAfflictedDeaths();
+		DrainQueuedEnemiesMoved();
 		DrainQueuedSkillTrapSetOffs();
 	};
 	TGuardValue<int32> Depth(PoolActionDepth, 1);
@@ -10911,7 +11048,12 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				&& TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.ResetKey);
-				ReduceCooldowns(Action, EventTags);
+				// ONE THAT SHORTENED A COOLDOWN COUNTS TOWARDS "AT MOST 5 ENEMIES A SECOND", and one that found none running
+				// does not: it took nothing off.
+				if (ReduceCooldowns(Action, EventTags) > 0)
+				{
+					NoteEnemyMovedRowActed(Action);
+				}
 				NoteTriggerFired(Action);
 			}
 			continue;
@@ -15188,9 +15330,10 @@ void UCataclysmAbilitySystemComponent::ActOnWhatWaitedForTheAbilityList()
 		return;
 	}
 	// IN THE ORDER THE DEATH'S OWN EVENT ACTS WHEN THE LIST IS FREE: the death casts inside its row loop, then its two
-	// `ON_SCOPE_EXIT`s, the queued deaths and the set-off traps, and last the gadgets' shots.
+	// `ON_SCOPE_EXIT`s, the queued deaths, the moved enemies and the set-off traps, and last the gadgets' shots.
 	DrainWaitingGadgetDeathCasts();
 	DrainQueuedAfflictedDeaths();
+	DrainQueuedEnemiesMoved();
 	DrainQueuedSkillTrapSetOffs();
 	DrainQueuedGadgetShotsAtTrapEnemies();
 }

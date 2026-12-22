@@ -40,7 +40,9 @@ EXEMPT_FILES = {
 # (`UCataclysmAbilitySystemComponent::TakeFervourForLethalSave`) is deleted; the new Phylactery spends no Fervour.
 # 26 SINCE THE OWNER'S BULWARK TREE EDIT, 2026-12-21: Fervour lost to Unbroken's soak and Bloodied but Unbroken's
 # payment (`FCataclysmWarFervour::LoseFromPool`), which names its source as every other write does.
-WRITES_FOUND = 26
+# 27 SINCE THE SINGULARITY'S TREE, 2026-12-21: its decay (`UCataclysmFervour::MoveDecayStep`), logged as "decay after a
+# move".
+WRITES_FOUND = 27
 
 _WRITE = re.compile(r"\b(ApplyModToAttribute|SetNumericAttributeBase)\(\s*([^,]+?)\s*,", re.S)
 _BODY_OPEN = re.compile(r"^(\t?)\{\r?$", re.M)

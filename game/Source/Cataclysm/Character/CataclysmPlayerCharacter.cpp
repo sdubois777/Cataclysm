@@ -1428,6 +1428,14 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	Acting->SetHitBeingAnnouncedSent(WasHitSent);
 	Acting->SetAttackBeingAnnouncedSent(WasSent);
 
+	// AND A HIT ON A BOSS STARTS THE SINGULARITY'S WAIT BEFORE DECAY AGAIN, as a move of an enemy does: "Fervour decays at
+	// 5 per second after 4 seconds without either" (2026-12-21). HERE, ON EXACTLY THE HITS THAT RAISE `hit_dealt`, because
+	// the 1 Fervour such a hit pays is a row on that event under `target_is_boss`, which asks `IsBoss` as this does.
+	if (const ACataclysmEnemyCharacter* Struck = Cast<ACataclysmEnemyCharacter>(Notice.Target); Struck && Struck->IsBoss())
+	{
+		Acting->NoteMoveDecayRestarted();
+	}
+
 	// AND FERVOUR FOR A BLOW CREDITED TO THIS CHARACTER: the Berserker's Frenzy, "all melee hits generate 2 additional
 	// Fervour", a row scoped to melee under `in_frenzy`, read with the blow's tags. The Berserker's states, 2026-11-25. A
 	// FOLLOWER'S BLOW UNDER CONDUIT PAYS IT TOO since 2026-12-20, read with the tags of what the blow physically is.

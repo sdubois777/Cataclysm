@@ -3687,6 +3687,37 @@ public:
 	 */
 	static void NoteCrowdControlReceived(const AActor* Instigator, AActor* Target, bool bRefused);
 
+	/**
+	 * Tell the character whose act it was that it moved `Target`, when `Target` is its enemy. "Move an enemy" of the
+	 * Singularity's tree (2026-12-21; the design document, section IV): a pull, a push or a knockdown, a steady pull
+	 * included. What that pays, and how often, is `UCataclysmAbilitySystemComponent::NoteEnemyMoved`'s.
+	 *
+	 * CALLED WHERE ONE HAS LANDED: the knockback, the push aside, the pull, the knockdown, a patch's steady pull
+	 * (`ACataclysmGroundZone::PullStep`) and a chain's drag (`ACataclysmTether`). NOT A LAUNCH, which staggers nobody
+	 * either, and not a change of places.
+	 *
+	 * AN ENEMY KILLED BY THE BLOW THAT MOVES IT COUNTS, because its body is moved all the same. So the two sides are
+	 * compared by `UCataclysmTeams::AttitudeBetween`: `UCataclysmTargeting::IsHostileTo` answers no for a corpse. A
+	 * CREATURE NOTHING CAN MOVE never counts, though a shove on it lands (`CataclysmDisplace`).
+	 *
+	 * ON `UCataclysmCombatEvents::AttackerOf`, as `crowd_control` is: a minion's pull is the minion's own, and its
+	 * summoner's only under the Ritualist keystone Conduit.
+	 */
+	static void NoteEnemyMoved(AActor* Instigator, AActor* Target);
+
+	/**
+	 * The same for an enemy that already stands where a pull would put it. It counts, unless it would have refused the
+	 * pull. For a caller that leaves such an enemy out of its pull, and for `ApplyPullFrom` itself.
+	 */
+	static void NoteEnemyAlreadyThere(AActor* Instigator, AActor* Target);
+
+	/**
+	 * Whether `Target` would refuse any pull or push by `Instigator`: a creature nothing can move, one above the health
+	 * ceiling a drawback of the instigator's sets, one immune to displacement, and one whose crowd control resistance
+	 * leaves no distance. IT ONLY ASKS. A pull that is really made tells an immune target that it refused one.
+	 */
+	static bool RefusesToBeMoved(const AActor* Instigator, const AActor* Target);
+
 	/** The imported status effect table, held for the game's life. Public as every other table's loader is. Issue #2969. */
 	static const UDataTable* LoadStatusEffectTable();
 

@@ -2297,6 +2297,16 @@ enum class ECataclysmStatCondition : uint8
 	 */
 	LeechingLife
 		UMETA(DisplayName = "Leeching Life"),
+
+	/**
+	 * The character moved an enemy within the last `ConditionValue` seconds: a pull, a push or a knockdown, a steady pull
+	 * included. The Singularity's Carried Along and Weight Behind It, "for 4 seconds after you move an enemy" (the tree
+	 * the owner approved on 2026-12-21). What counts as moving one is `UCataclysmSkillEffects::NoteEnemyMoved`'s to say.
+	 * At or within, and a negative reading refuses, as for every clock above. Appended, so no other condition's value
+	 * moves.
+	 */
+	WithinSecondsOfEnemyMoved
+		UMETA(DisplayName = "Within Seconds Of Enemy Moved"),
 };
 
 /**
@@ -3751,6 +3761,13 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float SecondsSinceCrowdControl = -1.0f;
+
+	/**
+	 * Seconds since the character last moved an enemy. Negative means neither known nor ever, as above. See
+	 * `ECataclysmStatCondition::WithinSecondsOfEnemyMoved`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float SecondsSinceEnemyMoved = -1.0f;
 
 	/**
 	 * How much of the class resource the character is holding. Issue #980.
@@ -5985,7 +6002,8 @@ struct CATACLYSM_API FCataclysmPoolAction
 	/**
 	 * The threshold `health_falls_below` crosses for this row, in percent of
 	 * maximum health, or 0. Issue #1833 group D part 2. Copied from the row's
-	 * `EventValue`.
+	 * `EventValue`. SOME EVENTS AND ACTIONS GIVE IT A MEANING OF THEIR OWN: see
+	 * `UCataclysmAbilitySystemComponent::EventThresholdCrossed` and each action.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float EventValue = 0.0f;

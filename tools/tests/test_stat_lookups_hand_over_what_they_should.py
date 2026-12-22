@@ -2351,9 +2351,11 @@ INVENTORY = {
         "death is over and no blow or skill is in hand",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(DecayGraceSecondsStat), FGameplayTagContainer(), 0.0f'):
-        "Stoked's seconds added to the decay grace (the Ravager tree rework, "
-        "2026-11-24), asked in DecayStep on the regeneration step; time "
-        "passing is not a blow and no skill is in hand",
+        "Stoked's and Afterglow's seconds added to the decay grace (the "
+        "Ravager tree rework, 2026-11-24; the Singularity's tree, "
+        "2026-12-21), asked in DecayStep and MoveDecayStep on the "
+        "regeneration step; time passing is not a blow and no skill is in "
+        "hand",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(HealthRestoredOnFullStat), FGameplayTagContainer(), 0.0f'):
         "Second Wind's share of maximum health (the Ravager tree rework, "
@@ -2392,6 +2394,7 @@ INVENTORY = {
      'FName(DecayFloorPercentStat), FGameplayTagContainer(), 0.0f'):
         "Miser's Grip's floor for the kill decay, a share of the full bar "
         "(the Death trees' slice C6c, 2026-11-25), asked in KillDecayStep "
+        "and, since the Singularity's tree (2026-12-21), in MoveDecayStep, "
         "with the character's own state; no tags: it is the character's.",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmWarFervour.cpp',
      'FName(UCataclysmFervour::DecayFloorPercentStat), FGameplayTagContainer(), 0.0f'):
@@ -2408,6 +2411,23 @@ INVENTORY = {
         "Death trees' kill generator, 2026-11-24), asked in KillDecayStep "
         "on the regeneration step; time passing is not a blow and no skill "
         "is in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(PerEnemyMovedStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "the Fervour a moved enemy pays (the Singularity's tree, 2026-12-21), "
+        "asked in GainOnEnemyMoved with the enemy moved so Greater Mass's "
+        "rarity row is judged; a move is not a blow being priced, and it "
+        "pays whatever moved the enemy, so no blow and no skill",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(MoveDecayPerSecondStat), FGameplayTagContainer(), 0.0f'):
+        "the Fervour lost a second once the wait after the last move of an "
+        "enemy or hit on a Boss is over (the Singularity's tree, "
+        "2026-12-21), asked in MoveDecayStep on the regeneration step; time "
+        "passing is not a blow and no skill is in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(MoveDecayGraceSecondsStat), FGameplayTagContainer(), 0.0f'):
+        "the seconds of that wait (the Singularity's tree, 2026-12-21), "
+        "asked in MoveDecayStep on the regeneration step; time passing is "
+        "not a blow and no skill is in hand",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSiphon.cpp',
      'FName(Stat), FGameplayTagContainer(), 0.0f'):
         "every stat of the Soul Collector's Siphon (the Death trees' slice C2, "
@@ -2618,6 +2638,11 @@ TARGET_WITHOUT_THE_DISTANCE_OR_THE_STAGGER: dict[tuple[str, str], str] = {
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(KillDecayGraceSecondsStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Slain'):
         "asked at a kill, for the same reason as the Fervour the kill pays",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(PerEnemyMovedStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f, false, Enemy'):
+        "asked after an enemy was moved: it is handed over for its rarity rung "
+        "(Greater Mass), and the generator refuses a row on this stat asking the "
+        "distance or the stagger (the Singularity's tree, 2026-12-21)",
 }
 
 

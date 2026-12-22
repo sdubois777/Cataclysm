@@ -144,8 +144,10 @@ def test_the_three_probe_tables_can_be_read_and_are_three_tables():
     # `minion_attack_speed` (Last Stand Protocol, Jury Rigged). 51 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21):
     # `hit_share_taken_from_fervour` (Unbroken). 53 SINCE THE OWNER'S BERSERKER TREE EDIT (the same day):
     # `every_blow_is_critical` (Vital Strikes) and `attacks_counted_at_full_fervour` (Unstoppable). 54 THE SAME DAY:
-    # `fervour_decay_per_second`, for the enchantment "Your Fervour does not decay out of combat".
-    assert sizes["ConditionedProbes"] == 54, sizes
+    # `fervour_decay_per_second`, for the enchantment "Your Fervour does not decay out of combat". 57 SINCE THE
+    # SINGULARITY'S TREE (the same day): `fervour_per_enemy_moved` (Greater Mass), `fervour_move_decay_per_second`, for
+    # that same enchantment, and `fervour_decay_out_of_combat_per_second`, for Reaper's Due.
+    assert sizes["ConditionedProbes"] == 57, sizes
     assert sizes["ScaledProbes"] >= 20, sizes
     assert sizes["Probes"] >= 40, sizes
     assert len({frozenset(names) for names in names_in.values()}) == 3, sizes

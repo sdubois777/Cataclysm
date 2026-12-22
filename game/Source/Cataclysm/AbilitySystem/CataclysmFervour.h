@@ -739,6 +739,39 @@ public:
 	 */
 	static const TCHAR* KillDecayGraceSecondsStat;
 
+	//~ The Singularity's generator, 2026-12-21: Fervour for each enemy this character moves, and the decay that starts a
+	//~ grace after the last move of an enemy or hit on a Boss.
+
+	/**
+	 * Fervour one move of an enemy pays: `fervour_per_enemy_moved`. The Singularity's starting node, "each enemy you move
+	 * (pull, push or knock down, steady pulls included) generates 2 Fervour, at most once a second for each enemy", and
+	 * Greater Mass, 0.5 more a point for an Elite or stronger one: ASKED WITH THE ENEMY AS THE TARGET.
+	 *
+	 * THE STARTING NODE'S OTHER HALF, "your hits on a Boss generate 1 each", is an action row on `hit_dealt` under
+	 * `target_is_boss`, as the Soul Collector's Reaper's Due is.
+	 */
+	static const TCHAR* PerEnemyMovedStat;
+
+	/**
+	 * Fervour a second the Singularity's decay takes: `fervour_move_decay_per_second`, 5. A FOURTH DECAY AND ITS OWN STAT,
+	 * for the reason `KillDecayPerSecondStat` gives: a rule of its own about what holds it off.
+	 */
+	static const TCHAR* MoveDecayPerSecondStat;
+
+	/**
+	 * Seconds without a move of an enemy or a hit on a Boss before that decay starts: `fervour_move_decay_grace_seconds`,
+	 * 4. `DecayGraceSecondsStat` is added to it: Afterglow states it with the Ravager's Stoked's own sentence, "Your
+	 * Fervour starts to decay 1 second later per point", so the two are one stat.
+	 */
+	static const TCHAR* MoveDecayGraceSecondsStat;
+
+	/**
+	 * Pay the Fervour one move of `Enemy` is worth, and answer what arrived. Called by
+	 * `UCataclysmAbilitySystemComponent::NoteEnemyMoved`, which holds it to once a second for each enemy. SCALED BY HOW
+	 * FAST THE CLASS RESOURCE GENERATES (`GainStated`), so Inflow reaches it. Nothing for a character without the row.
+	 */
+	static float GainOnEnemyMoved(UAbilitySystemComponent* AbilitySystem, const AActor* Enemy);
+
 	/**
 	 * Stamp a kill this character made: the clock `seconds_after_kill` reads, and the time the decay after a kill is
 	 * held off until (`UCataclysmAbilitySystemComponent::NoteOwnKill`), with the grace asked against `Slain`.
@@ -1046,6 +1079,19 @@ public:
 	 *         run out, and a creature holding a player build
 	 */
 	static float KillDecayStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep);
+
+	/**
+	 * Take away the Fervour a step this long costs once the grace after the last move of an enemy or hit on a Boss has run
+	 * out, and answer what left. The Singularity's "Fervour decays at 5 per second after 4 seconds without either"
+	 * (2026-12-21). ITS OWN FUNCTION BESIDE `KillDecayStep`, for the reason `KillDecayPerSecondStat` gives, and what that
+	 * one asks before it takes anything this asks too: a creature holding a player build, a running buff that holds
+	 * Fervour, and the floor.
+	 *
+	 * A CHARACTER THAT HAS DONE NEITHER YET IS NOT HELD, as one that has never killed is not.
+	 *
+	 * @return how much Fervour really left
+	 */
+	static float MoveDecayStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep);
 
 	/**
 	 * How much Fervour a health change of this size is worth.
