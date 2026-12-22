@@ -624,13 +624,14 @@ bool FCataclysmArenaContributionsRestoredTest::RunTest(const FString& Parameters
 
 // ---------------------------------------------------------------------------
 // The arena's multiples by tier: five times from 2026-12-05, 1.75 and 0.053 at tier 1 from 2026-12-18, and 1.89 and
-// 0.0946 at tier 2 from 2026-12-19, and 0.00807 from 2026-12-20
+// 0.0946 at tier 2 from 2026-12-19, and 0.00807 from 2026-12-20; tiers 3 to 8 scaled from tier 2 from 2026-12-21
 // ---------------------------------------------------------------------------
 
 /**
  * EVERY ARENA BOSS HOLDS ITS TIER'S MULTIPLE OF THE HEALTH AND ATTACK DAMAGE ITS RUNG GIVES, with nothing contributed:
  * 1.75 and 0.053 at tier 1 (the owner's rulings of 2026-12-18), 1.89 and 0.00807 at tier 2 (the coordinating session's
- * tier 2 curve and end-of-tier boss rule of 2026-12-19), five and one from tier 3 (2026-12-05). Two dungeons cover
+ * tier 2 curve and end-of-tier boss rule of 2026-12-19), and from 2.32 and 0.00956 at tier 3 to 3.24 and 0.0114 at
+ * tier 8, scaled from tier 2 (2026-12-21; five and one from tier 3 from 2026-12-05 until then). Two dungeons cover
  * all three bosses at both rungs: the first's arenas are War's at the Boss rung and the Psyker's at the Cataclysm Boss
  * rung, the second's the Psyker's at the Boss rung and Death's Gatekeeper of the graveyard at the Cataclysm Boss rung.
  * Each figure is compared with the one the design's enemy score gives the boss's archetype row on that floor, at that
@@ -660,10 +661,14 @@ bool FCataclysmArenaContributionsMultiplesByTierTest::RunTest(const FString& Par
 			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(2), 1.89f);
 	TestEqual(TEXT("the arena's tier 2 damage multiple is the ruled 0.00807"),
 			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(2), 0.00807f);
-	TestEqual(TEXT("the arena's tier 3 health multiple is the ruled five"),
-			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(3), 5.0f);
-	TestEqual(TEXT("the arena's tier 3 damage multiple is one"),
-			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(3), 1.0f);
+	TestEqual(TEXT("the arena's tier 3 health multiple is 2.32"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(3), 2.32f);
+	TestEqual(TEXT("the arena's tier 3 damage multiple is 0.00956"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(3), 0.00956f);
+	TestEqual(TEXT("the arena's tier 8 health multiple is 3.24"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(8), 3.24f);
+	TestEqual(TEXT("the arena's tier 8 damage multiple is 0.0114"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(8), 0.0114f);
 
 	struct FArenaFloor
 	{
