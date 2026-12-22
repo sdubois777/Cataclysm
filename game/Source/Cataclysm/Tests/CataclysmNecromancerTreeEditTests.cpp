@@ -289,6 +289,25 @@ namespace CataclysmNecromancerTreeEditTest
 		return Minion;
 	}
 
+	/** What an actor's health is, or its maximum. */
+	float HealthOf(const AActor* Actor, bool bMaximum = false)
+	{
+		const UAbilitySystemComponent* Held = UCataclysmTargeting::AbilitySystemOf(Actor);
+		return Held ? Held->GetNumericAttribute(bMaximum ? UCataclysmVitalAttributeSet::GetMaxHealthAttribute()
+														 : UCataclysmVitalAttributeSet::GetHealthAttribute())
+					: -1.0f;
+	}
+
+	/** Write an actor's health as this share of its maximum. */
+	void SetHealthShareOf(const AActor* Actor, float Share)
+	{
+		if (UAbilitySystemComponent* Held = UCataclysmTargeting::AbilitySystemOf(Actor))
+		{
+			Held->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+										  HealthOf(Actor, /*bMaximum=*/true) * Share);
+		}
+	}
+
 	bool Stands(const ACataclysmMinion* Minion)
 	{
 		return IsValid(Minion) && !Minion->IsActorBeingDestroyed() && !UCataclysmSkillEffects::IsDead(Minion);
@@ -974,6 +993,112 @@ bool FCataclysmTreeEditFarKillFervourTest::RunTest(const FString&)
 	TestEqual(TEXT("CONTROL: with the nearby half alone an imp's kill 30 metres away pays nothing"),
 			  Gained(FarAway, ByTheFarImp), 0.0f, 0.001f);
 	TestEqual(TEXT("CONTROL: and one 5 metres away pays"), Gained(Beside, ByTheNearImp), 1.5f, 0.001f);
+	return true;
+}
+
+// ==========================================================================
+// 13. Reforged
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditReforgedTest,
+	"Cataclysm.NecromancerTreeEdit.ASkillThatRaisesPermanentMinionsIsFreeWhenTooMuchFervourIsReservedToPayForIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * REFORGED (Necromancer_basic_lg_stem1): "A skill that raises permanent minions costs no Fervour when too much of your
+ * Fervour is reserved to pay for it. With no room for another, it restores 10% per point of the maximum health of your most
+ * wounded permanent minion." The owner's page has the case: 136 Fervour and twelve Barrow Guards of 10 each leave 16, and
+ * a use costs 20. At 6 points the next use is free and raises a thirteenth, and the one after it heals 60%; both pay
+ * their mana. CONTROLS: the use refused without the node; with it, a skill that raises husks and one that takes a creature
+ * still at their price; and the guards' skill at its price again once ten guards leave 36.
+ */
+bool FCataclysmTreeEditReforgedTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Raiser(World, FVector::ZeroVector, /*Pool=*/136.0f);
+
+	/** A skill that costs 20 Fervour and some mana, and has no cooldown. */
+	const auto Priced = [&Raiser](ECataclysmAbilitySlot Slot, const TCHAR* Shape, const TCHAR* Name)
+	{
+		UCataclysmSummonSkill* Skill = Grant<UCataclysmSummonSkill>(Raiser, Slot, Shape, Name);
+		if (Skill)
+		{
+			Skill->FervourCostOverride = 20.0f;
+			Skill->ManaCostOverride = 50.0f;
+			Skill->CooldownOverride = 0.0f;
+		}
+		return Skill;
+	};
+	UCataclysmSummonSkill* Guards =
+		Priced(ECataclysmAbilitySlot::Ultimate, TEXT("Count=2; Minions=BarrowGuard:2; FervourReserve=10; Permanent=1"),
+			   TEXT("Barrow Guard"));
+	const UCataclysmSummonSkill* Husks =
+		Priced(ECataclysmAbilitySlot::Special, TEXT("Count=4; Duration=8; Minions=Husk:4; FervourReserve=3"),
+			   TEXT("Shallow Graves"));
+	const UCataclysmSummonSkill* Taking =
+		Priced(ECataclysmAbilitySlot::Heavy, TEXT("Range=15; Possess=1; Permanent=1; FervourReserve=20"),
+			   TEXT("A take"));
+	if (!TestTrue(TEXT("set-up: three skills"), Guards && Husks && Taking))
+	{
+		return false;
+	}
+	TArray<ACataclysmMinion*> Raised;
+	for (int32 Index = 0; Index < 12; ++Index)
+	{
+		Raised.Add(Guards->SummonOne());
+	}
+	const auto Standing = [&Raiser] { return UCataclysmCommand::ThingsCommandedBy(Raiser.Actor).Num(); };
+	const auto Press = [&Raiser, Guards]
+	{
+		return Raiser.System->TryActivateAbility(Guards->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
+	};
+	const auto Mana = [&Raiser] { return Raiser.Get(UCataclysmVitalAttributeSet::GetManaAttribute()); };
+	if (!TestTrue(TEXT("set-up: twelve permanent guards"),
+				  Standing() == 12 && Raised[0] && UCataclysmNecromancerArmy::IsPermanentMinion(Raised[0]))
+		|| !TestEqual(TEXT("set-up: which leave 16 Fervour"), Raiser.Fervour(), 16.0f, 0.001f))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("CONTROL: without the node a use costs 20"), Guards->FervourCostFor(Raiser.System), 20.0f, 0.001f);
+	TestFalse(TEXT("CONTROL: and is refused"), Press());
+
+	Raiser.Hold({{UCataclysmNecromancerArmy::ReforgedHealPercentStat, Flat(60.0f)}});
+	TestEqual(TEXT("**WITH THE NODE IT COSTS NO FERVOUR**"), Guards->FervourCostFor(Raiser.System), 0.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: a skill that raises husks still costs 20"), Husks->FervourCostFor(Raiser.System), 20.0f,
+			  0.001f);
+	TestEqual(TEXT("CONTROL: and so does one that takes a creature"), Taking->FervourCostFor(Raiser.System), 20.0f, 0.001f);
+
+	const float ManaCost = Guards->ManaCostFor(Raiser.System);
+	const float ManaBefore = Mana();
+	TestTrue(TEXT("**AND THE USE IS MADE**"), Press());
+	TestEqual(TEXT("**which raises a thirteenth guard**"), Standing(), 13);
+	TestEqual(TEXT("and pays its mana"), ManaBefore - Mana(), ManaCost, 0.01f);
+	TestTrue(TEXT("set-up: which is more than nothing"), ManaCost > 0.0f);
+	TestEqual(TEXT("6 Fervour is left beside thirteen guards"), Raiser.Fervour(), 6.0f, 0.001f);
+
+	SetHealthShareOf(Raised[3], 0.25f);
+	SetHealthShareOf(Raised[7], 0.9f);
+	TestTrue(TEXT("**with no room for another the use is made**"), Press());
+	TestEqual(TEXT("and raises none"), Standing(), 13);
+	TestEqual(TEXT("**and restores 60% of the most wounded guard's maximum health**"),
+			  HealthOf(Raised[3]) / HealthOf(Raised[3], /*bMaximum=*/true), 0.85f, 0.001f);
+	TestEqual(TEXT("CONTROL: and nothing of another's"), HealthOf(Raised[7]) / HealthOf(Raised[7], /*bMaximum=*/true), 0.9f,
+			  0.001f);
+	TestEqual(TEXT("still for no Fervour"), Raiser.Fervour(), 6.0f, 0.001f);
+
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		Raised[Index]->Destroy();
+	}
+	TestEqual(TEXT("CONTROL: with ten guards the pool can hold the cost, so a use costs 20 again"),
+			  Guards->FervourCostFor(Raiser.System), 20.0f, 0.001f);
 	return true;
 }
 

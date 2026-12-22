@@ -10,6 +10,7 @@
 
 class ACataclysmMinion;
 class UAbilitySystemComponent;
+class UCataclysmGameplayAbility;
 class UCataclysmSummonSkill;
 struct FCataclysmMinionTypeRow;
 struct FCataclysmStatConditions;
@@ -307,6 +308,18 @@ public:
 	static void CriticalFiguresFor(const ACataclysmMinion* Minion, float& OutChance, float& OutMultiplier);
 
 	// ------------------------------------------------------------------ summoning
+
+	/**
+	 * Reforged: "A skill that raises permanent minions costs no Fervour when too much of your Fervour is reserved to pay
+	 * for it." Whether that is so of `Skill` at `Cost`: it raises permanent minions and takes no creature, `Commander` has
+	 * the node, and the pool could not hold the cost beside what it reserves. A pool that could hold it and is not full
+	 * enough yet pays as ever.
+	 *
+	 * ASKED IN ONE PLACE, `UCataclysmGameplayAbility::FervourCostFor`, so the check, the payment and the skill bar agree.
+	 * The owner's tree edit of 2026-12-21: such a skill costs as much Fervour as its raise reserves, so until then a pool
+	 * with no room for a raise could not pay for the use either, and the heal in `AfterASummon` was never reached.
+	 */
+	static bool CostsNoFervourForWantOfRoom(const AActor* Commander, const UCataclysmGameplayAbility* Skill, float Cost);
 
 	/**
 	 * After a summon skill's press: Bone Lord's extra permanent minions when it raised any, and Reforged's heal when it

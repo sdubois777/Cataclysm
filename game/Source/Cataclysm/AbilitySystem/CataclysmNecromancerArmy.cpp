@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
@@ -818,6 +819,19 @@ AActor* UCataclysmNecromancerArmy::MostWoundedPermanentMinion(const AActor* Comm
 	return Worst;
 }
 
+bool UCataclysmNecromancerArmy::CostsNoFervourForWantOfRoom(const AActor* Commander,
+															const UCataclysmGameplayAbility* Skill, float Cost)
+{
+	const UCataclysmSummonSkill* Summon = Cast<UCataclysmSummonSkill>(Skill);
+	const UCataclysmAbilitySystemComponent* Theirs = ArmySystemOf(Commander);
+	const UCataclysmClassResourceAttributeSet* Pool =
+		Theirs ? Theirs->GetSet<UCataclysmClassResourceAttributeSet>() : nullptr;
+	return Summon && Summon->Params.bPermanent && !Summon->Params.bPossess && Pool
+		&& Cost > Pool->MaximumClassResourceAsked()
+		&& CommanderStat(Commander, ReforgedHealPercentStat,
+						 TagsOfARaise(Summon->SkillTags, /*bRaisesPermanent=*/true)) > 0.0f;
+}
+
 int32 UCataclysmNecromancerArmy::AfterASummon(AActor* Commander, UCataclysmSummonSkill* Skill, int32 Raised,
 											  bool bRefusedForRoom)
 {
@@ -848,8 +862,8 @@ int32 UCataclysmNecromancerArmy::AfterASummon(AActor* Commander, UCataclysmSummo
 		return More;
 	}
 
-	// REFORGED: "Using a summon skill when your Fervour has no room for another permanent minion restores 10% per point
-	// of the health of your most wounded permanent minion, rather than raising nothing." 10% of its maximum health.
+	// REFORGED: "With no room for another, it restores 10% per point of the maximum health of your most wounded permanent
+	// minion." The use itself is free then (`CostsNoFervourForWantOfRoom`).
 	const float Percent = CommanderStat(Commander, ReforgedHealPercentStat, Tags);
 	if (bRefusedForRoom && Percent > 0.0f)
 	{
