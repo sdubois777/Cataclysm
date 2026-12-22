@@ -3615,9 +3615,13 @@ public:
 	 * For `BuffMeleeHitsChainMetresStat`: the running self buff of `Source`'s with the largest reach chains a melee hit
 	 * on `Struck`, sent at `HitAsDealt`, by the skill `Delivering` (null for none). Called by
 	 * `UCataclysmSkillEffects::ApplyHit` for every hit that counts; nothing with no such buff. Answers the enemy struck.
+	 *
+	 * @param bAFollowersHit  whether the hit is a follower's, which counts as `Source`'s under Conduit
+	 *                        (`UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects`). Its half carries no weapon
+	 *                        sub-type, because the hit carried none: `Source`'s weapon did not deal it. 2026-12-21.
 	 */
 	static AActor* ChainAMeleeHit(const UAbilitySystemComponent* Source, AActor* Struck, float HitAsDealt,
-								  const UCataclysmSkillTemplate* Delivering);
+								  const UCataclysmSkillTemplate* Delivering, bool bAFollowersHit = false);
 
 	/** How many hits this buff has chained this activation, the last chained hit's amount, and whom it struck. */
 	int32 HitsChained = 0;
@@ -3628,7 +3632,8 @@ public:
 	bool bChainingAHit = false;
 
 	/** Chain one hit, as `ChainAMeleeHit` describes, `ReachCm` from `Struck`. Answers the enemy struck, or null. */
-	AActor* ChainTheHit(AActor* Struck, float HitAsDealt, float ReachCm, const UCataclysmSkillTemplate* Delivering);
+	AActor* ChainTheHit(AActor* Struck, float HitAsDealt, float ReachCm, const UCataclysmSkillTemplate* Delivering,
+						bool bAFollowersHit);
 
 	/** How much damage this buff has reflected at attackers for blocks, this activation. Fortress. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
