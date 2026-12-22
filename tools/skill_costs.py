@@ -12,7 +12,8 @@ entry, the research and every judgement; the short form:
   from V, so skills of equal expected value cost the same and the slot's average cost stays where it was (ruled Q3).
 - DAMAGE (every Heavy and Special strike, projectile and trap): mana 0.05 x V, cooldown V / 200 s. Pressed on cooldown
   every damage skill then spends 10 mana a second at level 100, the Heavy slot's rate, which the design document's
-  "affordable from mana regeneration alone" sentence states.
+  "affordable from mana regeneration alone" sentence states. Every figure here is skill level 1's: the game raises a
+  skill's mana cost by its level (`UCataclysmSkillLevels::ManaCostFactorPerLevel`).
 - HEAVY, since 2026-12-16 (the owner: "No cooldown, slower swing (Recommended)"): a Heavy strike or projectile has NO
   cooldown, its two traps included since the owner's "Players shouldn't have to test and figure out every little thing"
   the same day. One use takes its Use Time multiplier times the weapon's swing, and costs
@@ -25,7 +26,9 @@ entry, the research and every judgement; the short form:
 - DEBUFF: mana 3 a second of EffectDuration, x 1.5 over an area; cooldown EffectDuration.
 - SUMMON or DEPLOYABLE: mana 20 + 4 a minion, cooldown Duration.
 - ULTIMATE: mana 150 x V / 800, cooldown 20 x V / 800 held to 12 to 40 s, against the slot's reference of a 400% hit
-  over a 6 m area; an Ultimate with no damage of its own takes the slot's 150 mana and 20 s.
+  over a 6 m area; an Ultimate with no damage of its own takes the slot's 150 mana and 20 s. The twelve that keep their
+  user from attacking are priced as ONE hit of the slot's 400% over their reach, plus half their ground
+  (`PRICED_AS_ONE_HIT`, the owner, 2026-12-21).
 - EVERY ROW: mana a whole number, at least 1; cooldown to 0.1 s, at least 0.5 s. A Heavy priced by the HEAVY rule
   has a cooldown of 0, which is no cooldown and not one under the floor.
 - TRAPS: the five trap rows take the War session's figures, a ruled exception (`TRAP_FIGURES`), but for the two Heavy
@@ -101,6 +104,19 @@ TRAP_FIGURES: dict[str, tuple[int, float]] = {
     "Bolt Trap": (10, 1.0),
     "Snare Line": (10, 2.0),
 }
+
+#: THE ULTIMATES PRICED AS ONE HIT HOWEVER OFTEN THEY STRIKE: the slot's 400% over the row's own reach, plus half its
+#: ground. The owner's ruling of 2026-12-21 ("Yes, all four", to the page on Ultimates with many hits): an Ultimate that
+#: keeps its user from attacking deals 450% for every second it lasts, and costs as much as one hit of 400% that reaches
+#: as many enemies at once. A flicker states no Radius, so it is priced as reaching one enemy. Many Arms was written under
+#: the ruling and the other ten since 2026-12-22 (`tools/apply_many_hit_ultimates_2026_12_22.py`); the last three strike
+#: once, and their seconds are a wind-up or a ride.
+#: UNDER ITS SKIN (`Void_Dagger_Ultimate`, 2026-12-22) strikes once too, with two figures. The owner's sentence says 150
+#: mana and 20 seconds, which is this rule's answer for its 6 m.
+PRICED_AS_ONE_HIT = frozenset({
+    "Many Arms", "Everywhere at Once", "Danse Macabre", "Bladestorm", "Annihilator", "Pyroclasm", "Pandemic",
+    "Whirlwind of Steel", "The Whole Weight", "Worldbreaker", "Pale Rider", "Under Its Skin",
+})
 
 #: The shapes that place or grant something rather than hit, which count one hit only when the row states a damage
 #: percent of its own.
@@ -198,8 +214,12 @@ def minion_count(params: dict[str, str]) -> float:
 
 
 def value_of(slot: str, shape: str, damage_percent: float | None, params: dict[str, str],
-             slot_damage: dict[str, float], ground_occupancy: float = GROUND_OCCUPANCY) -> float:
-    """V: what one use delivers, in percent of weapon damage. `ground_occupancy=1.0` is the method as #3081 ruled it."""
+             slot_damage: dict[str, float], ground_occupancy: float = GROUND_OCCUPANCY,
+             as_one_hit: bool = False) -> float:
+    """V: what one use delivers, in percent of weapon damage. `ground_occupancy=1.0` is the method as #3081 ruled it.
+
+    `as_one_hit=True` counts all of a row's strikes, a closing one included, as one hit of its slot's damage over its
+    reach: the rule of the rows in `PRICED_AS_ONE_HIT`."""
     states_damage = damage_percent is not None and damage_percent >= 0.0
     damage = damage_percent if states_damage else slot_damage.get(slot, 0.0)
 
@@ -217,6 +237,10 @@ def value_of(slot: str, shape: str, damage_percent: float | None, params: dict[s
         hits = 1.0 + math.floor(duration / interval + 1.0e-3)
     elif duration > 0.0 and interval > 0.0:
         hits = duration / interval
+    elif number(params, "StrikesAgainAfter") > 0.0:
+        # THE SAME BLOW AGAIN, once: the Void Warhammer's Fault, 2026-12-21. The key is refused beside a Duration or an
+        # Interval, so no row reaches both this and the counts above.
+        hits = 2.0
     else:
         hits = 1.0
 
@@ -225,7 +249,10 @@ def value_of(slot: str, shape: str, damage_percent: float | None, params: dict[s
     if number(params, "MaxTargets") == 1.0:
         area = 1.0
 
-    value = damage * hits * area + number(params, "FinalHitPercent") * area
+    if as_one_hit:
+        value = slot_damage[slot] * area
+    else:
+        value = damage * hits * area + number(params, "FinalHitPercent") * area
     value += (damage * number(params, "GroundPercent") / 100.0 * number(params, "GroundDuration")
               * area_factor(ground_radius(params)) * ground_occupancy)
     if params.get("ForcedMovement") or number(params, "StunSeconds") > 0.0 or number(params, "Knockback") > 0.0:
@@ -262,7 +289,8 @@ def price(name: str, slot: str, shape: str, damage_percent: float | None, params
         return None
     params = shape_params(params_text)
     value = value_of(slot, shape, damage_percent, params, slot_damage,
-                     ground_occupancy=1.0 if as_ruled_by_3081 else GROUND_OCCUPANCY)
+                     ground_occupancy=1.0 if as_ruled_by_3081 else GROUND_OCCUPANCY,
+                     as_one_hit=name in PRICED_AS_ONE_HIT and not as_ruled_by_3081)
 
     heavy_by_use = slot == "Heavy" and use_time is not None and not as_ruled_by_3081
     if name in TRAP_FIGURES and trap_figures and not heavy_by_use:
@@ -292,7 +320,8 @@ def price(name: str, slot: str, shape: str, damage_percent: float | None, params
     # Judgement: a strike or projectile with no damage is a debuff in all but its shape.
     if shape == "Debuff" or (shape in ("Strike", "Projectile") and value <= 0.0):
         lasts = (number(params, "EffectDuration") or number(params, "Duration")
-                 or number(params, "ForcedMovementDuration") or number(params, "GroundDuration"))
+                 or number(params, "ForcedMovementDuration") or number(params, "GroundDuration")
+                 or number(params, "FearSeconds"))
         over_an_area = number(params, "Radius") > 0.0 and number(params, "MaxTargets") != 1.0
         share = DEBUFF_AREA_SHARE if over_an_area else 1.0
         return Price("debuff", value, round_mana(MANA_PER_SECOND_OF_EFFECT * lasts * share), round_cooldown(lasts))

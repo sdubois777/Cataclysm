@@ -269,6 +269,9 @@ DAY_ADVANCERS_ALLOWED = (
     # AN UPGRADE AT THE FORGE costs a day per level and the residue's time penalty, taken in
     # `UCataclysmForgeCraft::Upgrade`. The owner's ruling of 2026-11-19.
     "game/Source/Cataclysm/Player/CataclysmForgeCraft.cpp",
+    # A RESPEC OF THE CLASS PASSIVES OR OF THE ATTRIBUTE POINTS costs the lethality mode's death cost in days, taken in
+    # `FCataclysmBuildRespec::Respec`. 2026-12-21.
+    "game/Source/Cataclysm/Player/CataclysmBuildRespec.cpp",
 )
 
 
@@ -288,14 +291,16 @@ def test_only_walking_a_dungeon_and_the_console_move_the_empires_day() -> None:
     upgrade tree costs the same days, from the game instance, and the readme
     names it. IT WIDENED AGAIN ON 2026-11-19: an upgrade at the forge costs a day
     per level and the residue's time penalty, from `UCataclysmForgeCraft`, and the
-    readme names it. The forge's other crafts are not built.
+    readme names it. The forge's other crafts are not built. AND ON 2026-12-21: a
+    respec of the class passives or of the attribute points costs the empire tree's
+    days, from `FCataclysmBuildRespec`, and the readme names both.
 
     IT IS THE POINT AT WHICH THE EMPIRE STOPS BEING A DEMONSTRATION. A player who
     has to type a command to make time pass is looking at a diagram; a player
     whose dungeon run costs them forty days is playing the game. Whoever spends a
     day from somewhere new has to come here, which is the whole purpose of it.
     """
-    if "Only walking a dungeon, dying in one, a respec of the empire upgrade" not in readme_text():
+    if "Only walking a dungeon, dying in one, a respec, an upgrade at the forge" not in readme_text():
         pytest.skip("The readme no longer says what may move the empire's day.")
 
     movers = [
@@ -306,7 +311,7 @@ def test_only_walking_a_dungeon_and_the_console_move_the_empires_day() -> None:
     ]
 
     assert not movers, (
-        "game/README.md says only walking a dungeon, dying in one, a respec of the empire upgrade tree and the "
+        "game/README.md says only walking a dungeon, dying in one, a respec, an upgrade at the forge and the "
         f"console commands move the empire's day, but these files advance it: {', '.join(movers)}."
         " Update that bullet in the 'What is not here yet' section."
     )
@@ -330,6 +335,8 @@ ART_CLAIM_WORDS = {
     "Eleven characters have art": 11,
     "Fourteen characters have art": 14,
     "Fifteen characters have art": 15,
+    "Sixteen characters have art": 16,
+    "Seventeen characters have art": 17,
 }
 
 

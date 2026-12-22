@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmWraithCharacter.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -268,6 +269,12 @@ void ACataclysmWraithCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 			{
 				UCataclysmSkillEffects::ApplyPull(this, Caught, Gap - SoulGrabLeavesAtCm);
 			}
+			else
+			{
+				// ONE ALREADY AT ITS SIDE STANDS WHERE IT IS AND COUNTS AS PULLED, as for every pull (the Singularity's
+				// tree, 2026-12-21). It matters for a Wraith that follows a player who holds the Ritualist's Conduit.
+				UCataclysmSkillEffects::NoteEnemyAlreadyThere(this, Caught);
+			}
 		}
 	}
 }
@@ -425,10 +432,10 @@ bool ACataclysmWraithCharacter::ResolveBody(bool bIncludeAnimation)
 		return false;
 	}
 
-	USkeletalMesh* Body = Cast<USkeletalMesh>(FSoftObjectPath(BodyMeshPath).TryLoad());
+	USkeletalMesh* Body = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(BodyMeshPath));
 	if (!Body)
 	{
-		UE_LOG(LogCataclysm, Warning,
+		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(BodyMeshPath), LogCataclysm, Warning,
 			TEXT("Wraith art not found at %s, so it is keeping the placeholder cylinder. This is expected without the "
 				 "owner's Wraith pack, which only the main checkout has; see game/docs/enemy-source-assets.md."),
 			BodyMeshPath);

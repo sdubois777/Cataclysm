@@ -42,7 +42,7 @@ python tools/reformat_google_docs_artefacts.py
 | `Ritualist_Class_Tree_Final.json` | Not from Drive | Same schema. Written in this repository for issue #950, alongside the Ravager's. With these two every Demonic class has a tree, which is all three the vertical slice ships. Drive does not hold it either. |
 | `DECISIONS.md` | Not from Drive | The log of design decisions and the reasoning behind them, newest first. Written in this repository. |
 | `Save_System_Design.md` | Not from Drive | What the game writes to disk: the three persistence records, how saves are partitioned by lethality mode and by offline or online, the storage format, and schema versioning (only the current version is read, since 2026-11-27). Written in this repository for issue #21. |
-| `Audio_Design_Plan.md` | Not from Drive | How the audio design in section XIII gets built: MetaSounds rather than middleware, the six mixing buses, naming, and how a telegraph cue is authored by animation notify so it survives a play rate change. Written in this repository for issue #33. |
+| `Audio_Design_Plan.md` | Not from Drive | How the audio design in section XIII gets built, and which sounds exist: MetaSounds rather than middleware, the six mixing buses, naming, and how a telegraph cue is authored by animation notify so it survives a play rate change. Written in this repository for issue #33. |
 | `Proposal_Playtest_2026-12-02.md` | Not from Drive | **Findings and proposals awaiting the owner's ruling, not design.** From the play test of 2026-12-02: too many dungeons standing (issue #3018), weak Wand and Death skills (#3019), Demonic Quest dungeons at tier 1 (#3017, a fault in the Brand of the Aggressor nova), and predictable floor exits (#3036). |
 | `Animation_Plan.md` | Not from Drive | How much animation the game needs and what decides whether two skills share a motion: one set per weapon and slot shared across all eight damage types, identity from effects and behaviour, plus a signature reserve. Written in this repository for issue #18. |
 | `Niagara_Conventions.md` | Not from Drive | How particle effects are named, parameterised, reused and budgeted: one system per effect shape rather than per damage type, and the culling settings that decide whether twenty enemies attacking at once is playable. Written in this repository for issue #19. |
@@ -70,8 +70,8 @@ heading row describe their layout instead. Issue #1884.
 | Dungeon Modifiers | 123 | Cataclysm Type, Modifier Name, Weight, Description |
 | Gems | 28 | Column 1, Everyday Gemstone, Quality Gemstone, Superb Gemstone, Masterful Gemstone, Legendary Gemstone, Mythical Gemstone, Ascendant Gemstone, Cataclysmic Gemstone, Type, Stat, Value Kind |
 | City Upgrades | 24 | Type, Tier 1, Tier 2, Tier 3, Tier 1 Gold, Tier 2 Gold, Tier 3 Gold, Gold Note |
-| Enchantments | 597 | Positives, Type, Weight, Column 4, Rolls Down, Negatives, Type, Weight, Tags, Rolls Down, Positive Set, Negative Set |
-| **Tags** | **149** | **Tag Name, Description** |
+| Enchantments | 628 | Positives, Type, Weight, Column 4, Rolls Down, Negatives, Type, Weight, Tags, Rolls Down, Positive Set, Negative Set |
+| **Tags** | **150** | **Tag Name, Description** |
 | Enemy Modifiers | 11 | Demonic Modifiers, Death Modifiers, War Modifiers, Pestilence Modifiers, Famine Modifiers, Celestial Modifiers, Chaos Modifiers, Void Modifiers, Generic Modifiers |
 | Weapon Skills | 408 | Weapon Type, Damage Type, Slot, Skill Name, Skill Description, Tags, Shape, Shape Params, Crit Chance, Damage Percent, Cooldown, Mana Cost, Fervour Cost, Use Time |
 | Buffs | 18 | one description per row, no heading row |
@@ -80,7 +80,7 @@ heading row describe their layout instead. Issue #1884.
 | Crafting | 48 | Material Name, Tier & Source, Primary Use, Functions, (blank), (blank), CR Metric, Formula, Outcome |
 | Item Bases | 55 | Base Name, Slot, Hands, Sub-Type, Weapon Type, Max Damage Types, Implicit 1 Stat, Implicit 1 Kind, Implicit 1 Value, Implicit 2 Stat, Implicit 2 Kind, Implicit 2 Value, Attack Speed, Basic Shape, Basic Shape Params, Cells Wide, Cells High, Implicit 1 At +0, Implicit 2 At +0 |
 | Affixes | 102 | Affix Name, Affix Kind, Position, Stat, Value Kind, Top Value, Breadth, Ailment, Gem, Hybrid Part 1, Hybrid Part 2, Allowed Slots, Name Word, Percent, Floor, T1 Min, T1 Max, T2 Min, T2 Max, T3 Min, T3 Max, T4 Min, T4 Max, T5 Min, T5 Max, T6 Min, T6 Max, T7 Min, T7 Max |
-| Class Stats | 65 | Class, Stat, Base, Per Level |
+| Class Stats | 71 | Class, Stat, Base, Per Level |
 | Minion Types | 17 | Minion Type, Family, Base Health, Health Per Level, Base Damage, Damage Per Level, Attack Interval Seconds, Move Speed, Threat Percent, Reach Cm, Notice Radius Cm, Target Mode, Tags, Explosion Percent Of Own Damage, Bolt Speed Cm Per Second |
 | Minion Scaling | 2 | Attribute, Requires Tag, Stat, Percent Per Point |
 | Attributes | 17 | Attribute, Stat, Percent Per Point |
@@ -92,9 +92,9 @@ heading row describe their layout instead. Issue #1884.
 | Enemy Drops | 6 | Enemy Rarity, Step, Gear Drops, Magic Find, Material Drops, Gold Drops, Gem Drops, Note |
 | Material Tiers | 5 | Tier, Tier Name, Drop Weight, Materials, Colour, Note |
 | Gold | 8 | Difficulty Tier, Gold Per Pile, More Per Floor, Note |
-| Passive Effects | 1155 | Node, Stat, Value Kind, Value Per Point, Required Tags, Condition, Condition Value, Scale, Scale Step, Option, Node Name, Reach Metres, Min Points, Scale Max Steps, Per Point From, Condition 2, Condition Value 2, Action Event, Stack Seconds, Action, Max Points, Fraction Of, Scale Offset, Every Seconds, Every Nth, Trigger Cooldown, Event Value, Ailment, Damage Share, Chance Percent, Stack Seconds From |
+| Passive Effects | 1241 | Node, Stat, Value Kind, Value Per Point, Required Tags, Condition, Condition Value, Scale, Scale Step, Option, Node Name, Reach Metres, Min Points, Scale Max Steps, Per Point From, Condition 2, Condition Value 2, Action Event, Stack Seconds, Action, Max Points, Fraction Of, Scale Offset, Every Seconds, Every Nth, Trigger Cooldown, Event Value, Ailment, Damage Share, Chance Percent, Stack Seconds From |
 | Weapon Meshes | 14 | Base Name, Mesh, Scale, Grip X, Grip Y, Grip Z, Grip Pitch, Grip Yaw, Grip Roll |
-| Enchantment Effects | 995 | Enchantment, Effect, Stat, Value Kind, Value Low, Value High, Required Tags, Condition, Condition Value, Scale, Scale Step, Action, Action Event, Fraction Of, Scale Max Steps, Scale Offset, Stack Seconds, Every Seconds, Every Nth, Scale Step High, Stack Seconds High, Condition 2, Condition Value 2, Condition Value High, Trigger Cooldown, Event Value, Ailment, Damage Share, Adds Tags, Removes Tags, Event Tags |
+| Enchantment Effects | 1046 | Enchantment, Effect, Stat, Value Kind, Value Low, Value High, Required Tags, Condition, Condition Value, Scale, Scale Step, Action, Action Event, Fraction Of, Scale Max Steps, Scale Offset, Stack Seconds, Every Seconds, Every Nth, Scale Step High, Stack Seconds High, Condition 2, Condition Value 2, Condition Value High, Trigger Cooldown, Event Value, Ailment, Damage Share, Adds Tags, Removes Tags, Event Tags |
 
 **A row is one entity on eleven of these sheets and not on the other six.** Do not
 read a row count as a count of the things the sheet describes without checking

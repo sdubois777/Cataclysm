@@ -11,6 +11,7 @@
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
+#include "Dungeon/CataclysmTimedClock.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Templates/SubclassOf.h"
@@ -35,6 +36,9 @@ class UDataTable;
  * floor, the share of its health and its potion charges it carries to the next floor, and the creature. Leaving a
  * dungeon alive resets all of it but not the mark ("the doubles return on the next dungeon"); killing it resets it
  * too, so a later crossing brings a fresh double a minute into a floor (J4, accepted 2026-11-02).
+ *
+ * AND WHETHER IT KILLED THE PLAYER, from the killing blow until the character stands back up, when the run is lost. Saved
+ * with the walk, because a player who quits between the two loads the death again. Issue #2693.
  */
 struct FCataclysmDoubleHunt
 {
@@ -44,6 +48,10 @@ struct FCataclysmDoubleHunt
 	float HealthShare = 1.0f;
 	TArray<float> PotionCharges;
 	TWeakObjectPtr<ACataclysmConsumptionDoubleCharacter> Creature;
+	bool bKilledThePlayer = false;
+
+	/** Whether the player has been warned of it on this floor. Not saved, so a load warns again. Issue #2693. */
+	bool bWarnedThisFloor = false;
 };
 
 /**
@@ -142,9 +150,19 @@ public:
 	 * A DEATH IN THE CATACLYSM'S OWN DUNGEON comes here too since issue #3034: it loses the run, and the capital the
 	 * character goes back to is the next run's, begun at once at the same tier.
 	 *
+	 * A WALK MADE WHILE THE CAMPAIGN IS KEPT, a practice fight's, ends here as well, won or lost: the campaign is given
+	 * back in its place, and nothing is restocked or written (`UCataclysmKeptCampaign::GiveBack`).
+	 *
 	 * @return whether the trip began
 	 */
 	bool ReturnToTheCapital();
+
+	/**
+	 * Begin a practice fight on this level's floors, at once: see `ACataclysmGameMode::BeginPracticeFight`. In the middle
+	 * of a walk too, which goes on from where it was when the fight ends; and during a practice fight, which begins again as
+	 * asked.
+	 */
+	virtual FString BeginPracticeFight(ECataclysmType Cataclysm, int32 Tier) override;
 
 	/**
 	 * Looks at the wave every `SecondsBetweenWaveChecks` and brings the next one
@@ -373,9 +391,10 @@ public:
 	//
 	// A STARTING RATE AND NOT AN INVARIANT. City upgrades and the empire tree
 	// lower the days a dungeon takes to walk while its floor count stays where
-	// it is, so a floor of an invested player's fifty floor dungeon can cost a
-	// fraction of a day. `FCataclysmDungeon::WalkDaysPerFloor` is the rate this
-	// actually charges, and `SpendFloorTimeInTheEmpire` below spends it.
+	// it is, so some floors of an invested player's dungeon cost a day and others
+	// none: a floor is charged whole days since 2026-12-21, never part of one.
+	// `UCataclysmEmpireRun::WalkDaysForFloor` is what a floor is charged, and
+	// `SpendFloorTimeInTheEmpire` below spends it.
 	//
 	// DEPTH AND REWARD ARE THE SAME AXIS. DEPTH AND TIME ARE NOT, once a player
 	// has invested in separating them. A dungeon made shallower is made poorer;
@@ -415,8 +434,8 @@ public:
 	 *   3. Spends a floor's worth of time, because the player is now standing
 	 *      on floor 1. A floor costs a day to begin with, so walking N floors
 	 *      costs N days at that starting rate -- one for arriving and one for
-	 *      each descent -- and less once a city upgrade has lowered the
-	 *      dungeon's `WalkDaysPerFloor`.
+	 *      each descent -- and less once a city upgrade or the empire tree has
+	 *      shortened the walk (`UCataclysmEmpireRun::WalkDaysForFloor`).
 	 *
 	 * @return whether a dungeon of that number is standing on the map
 	 */
@@ -624,11 +643,30 @@ public:
 	bool EndTheDungeonForADeath();
 
 	/**
+	 * Keeps that the player's corrupted double killed them, for `EndTheDungeonForADeath` to lose the run by when the
+	 * character stands back up. Issue #2693. `ACataclysmPlayerCharacter::HandleDeath` is the caller, before the death's
+	 * save is written, when `FCataclysmDoublesDamage::IsKilling` says the damage was the double's.
+	 *
+	 * NOTHING FOR A PLAYER WHO IS NOT MARKED: killing the double clears the mark, and nothing it left behind loses the run.
+	 */
+	void NoteThePlayerKilledByTheDouble();
+
+	/** The clock of the Timed dungeon being walked. Not running in any other. See `FCataclysmTimedClock`. */
+	const FCataclysmTimedClock& ClockOfTheWalk() const { return TimedClock; }
+
+	/** How many items more the last floor's boss would drop now for the time left on the clock. 0 while no clock runs. */
+	int32 ItemsMoreForTheTimeLeft() const;
+
+	/** Whether the death not yet stood up from was the double's. For the walk's save and tests. */
+	bool ThePlayerWasKilledByTheDouble() const { return DoubleHunt.bKilledThePlayer; }
+
+	/**
 	 * The words saying what the last death in a dungeon of the empire cost, from the run this game mode walks for:
 	 * `UCataclysmEmpireMapLayout::LastDeathLine`. Empty with no run, or no death in it. Issue #41, 2026-11-02.
 	 *
 	 * AFTER A DEATH THAT LOST THE RUN, the lost-run line of the run begun after it instead
 	 * (`UCataclysmEmpireMapLayout::LastRunLostLine`): the coordinating session's ruling R2 of 2026-12-04 on issue #3034.
+	 * AND AFTER A DEATH IN A PRACTICE FIGHT, that the fight is over and nothing of it is kept (`BeginPracticeFight`).
 	 *
 	 * HERE BECAUSE `ACataclysmPlayerCharacter::Revive` NEEDS THE RUN THIS GAME MODE USES, and a test world's run is
 	 * handed to the game mode through `SetEmpireRunForTests` rather than found on a game instance.
@@ -1459,6 +1497,23 @@ public:
 	ACataclysmDungeonStairs* PlaceStairs();
 
 	/**
+	 * The way out and the Void Nexus have one cell, the middle of its room, and it stands there for its whole fight. So the
+	 * steps are neither drawn nor solid until it is dead, and drawn but still not solid afterwards. On every other floor
+	 * they are both. Asked when they are placed, when a Cataclysm's boss dies, and once a load has put the floor back.
+	 */
+	void StandTheStairsClearOfTheVoidNexus();
+
+	/**
+	 * Moves every drop within `StairwellDropClearanceCm` of the stairs straight out to `StairwellDropMovedToCm`, onto a
+	 * floor cell, because the stairs take the player on contact: walking to pick it up would take them out of the dungeon
+	 * with the loot still on the floor. For a cleared Horde arena's stairwell and for the Void Nexus, which dies on the way
+	 * out. Issue #3205.
+	 *
+	 * @return how many were moved
+	 */
+	int32 MoveDropsOutOfTheStairsReach();
+
+	/**
 	 * The cell a cleared Horde arena's stairwell stands on: the floor cell nearest the plan's middle that
 	 * `CellsTheFloorHolds` does not hold, ties to the lower row and then column. (INDEX_NONE, INDEX_NONE) when there
 	 * is no floor or no such cell. Issue #3205.
@@ -1471,7 +1526,7 @@ public:
 	 * the middle and not automatically kick you out when the waves are killed so you can loot".
 	 *
 	 * BECAUSE THE STAIRS TAKE THE PLAYER ON CONTACT: a player already within their reach must step off first, and
-	 * every drop within `StairwellDropClearanceCm` is moved out to `StairwellDropMovedToCm`, onto a floor cell.
+	 * every drop near them is moved out (`MoveDropsOutOfTheStairsReach`).
 	 * Taking them is `HandleStairsTaken`, so the clear, its rewards and its days come then, by the same call as before.
 	 *
 	 * @param Standing the player's pawn; the first player controller's when null, which is how play calls it. A
@@ -1488,10 +1543,10 @@ public:
 	 */
 	bool bHordeArenaCleared = false;
 
-	/** A drop this close to a cleared arena's stairwell, along the floor, is moved: the stairs' reach and a margin. */
+	/** A drop this close to the stairs, along the floor, is moved: the stairs' reach and a margin. */
 	static constexpr float StairwellDropClearanceCm = 250.0f;
 
-	/** How far from the stairwell a moved drop is put: a metre past the stairs' reach. */
+	/** How far from the stairs a moved drop is put: a metre past the stairs' reach. */
 	static constexpr float StairwellDropMovedToCm = 300.0f;
 
 	/** The way down, once `PlaceStairs` has run. */
@@ -1705,6 +1760,31 @@ public:
 									 float* HealthShareKept = nullptr, float* ShieldShareKept = nullptr);
 
 	/**
+	 * The attack damage of an Imp a creature calls on this floor, as `ApplyDesignedStats` builds an Imp's: the floor's
+	 * enemy score for the Imp's archetype row at its own rung (`UCataclysmEnemyStrength::StartingFiguresFor`), and the
+	 * fixed `ImpAttackDamage` when a table is missing. Before the rung's scale, which the creature applies itself.
+	 * Issue #3040. The rung is not rolled and no modifiers are drawn: this gives the damage alone.
+	 */
+	virtual float CalledImpAttackDamage(const ACataclysmEnemyCharacter& Imp) const override;
+
+	/**
+	 * The health of an Imp a creature calls on this floor, from the same figures as `CalledImpAttackDamage`, and the
+	 * fixed `ImpHealth` when a table is missing. Issue #3040; the owner, 2026-12-02: "Scale their health too."
+	 */
+	virtual float CalledImpHealth(const ACataclysmEnemyCharacter& Imp) const override;
+
+	/**
+	 * A creature another creature called during its fight joins the floor: on `FloorEnemies`, so every rule that reads the
+	 * floor's list reaches it, and marked as raised, so it never holds a floor uncleared or its stairs shut, as a Plague
+	 * Convergence's arrivals do not. Issue #3051, ruled by the coordinating session 2026-12-21. Its death's pay is the
+	 * caller's to take away (`ACataclysmEnemyCharacter::bDiesUnpaid`). Asked by the Gatekeeper's Call the Damned.
+	 *
+	 * NOT WHAT PLACING A CREATURE DOES (`SpawnPlacedCreature`): no illusion, no modifier every creature of the floor
+	 * holds, no raised rung and no floor section is given to it.
+	 */
+	void NoteACalledCreature(ACataclysmEnemyCharacter& Called);
+
+	/**
 	 * Makes one creature belong to the Cataclysm that sent the dungeon being walked: its `DamageType` becomes
 	 * `FCataclysmDungeonFloorRules::CreatureDamageTypeFor(DungeonCataclysm)`, so its blows meet that Cataclysm's
 	 * resistance, a player's "damage against" that Cataclysm reads it, and a draw of its modifiers made after this pools
@@ -1733,13 +1813,17 @@ public:
 
 private:
 	/**
-	 * The lost-run half of `EndTheDungeonForADeath`, for a death in an arena of the Cataclysm boss dungeon. Issue #3034.
-	 * Reads the arena died in (the floor being walked) and how many there were, marks the run lost
+	 * The lost-run half of `EndTheDungeonForADeath`, for a death in an arena of the Cataclysm boss dungeon (issue #3034)
+	 * and, since issue #2693, for a death by the player's corrupted double in any dungeon.
+	 * Reads the arena or floor died in (the floor being walked) and how many there were, marks the run lost
 	 * (`UCataclysmEmpireRun::LoseTheRun`, which drops the walk's owed days), leaves the walk, says the play loop's line,
 	 * and hands over to `UCataclysmGameInstance::BeginTheRunAfterALoss`, which begins the next run at the same tier.
 	 * Answers true: the walk ended.
+	 *
+	 * A PLAYER THE DOUBLE KILLED IS CONSUMED, which takes the mark and the captured build off the character and leaves the
+	 * residue on its worn items: only killing the double clears that. The owner's decision of 2026-11-02 (O1).
 	 */
-	bool LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon);
+	bool LoseTheRunForADeath(UCataclysmEmpireRun& Run, int32 DiedInDungeon, bool bToTheDouble);
 
 	/** See `LastDeathLostTheRun`. */
 	bool bLastDeathLostTheRun = false;
@@ -3021,8 +3105,8 @@ public:
 
 	/**
 	 * Whether `Creature` is one that never moves: a floor source -- the Heavenly Core, a beacon, a bloom, a sarcophagus
-	 * and the rest of `ACataclysmFloorSourceCharacter`'s kinds -- or a creature designed not to walk, which none is
-	 * today. Issue #2334. The Corrupted Sentinel was on this list until it began to walk (2026-11-27).
+	 * and the rest of `ACataclysmFloorSourceCharacter`'s kinds -- or a creature designed not to walk, which the Void Nexus
+	 * is. Issue #2334. The Corrupted Sentinel was on this list until it began to walk (2026-11-27).
 	 *
 	 * A PLAYER CANNOT LEAD ONE ANYWHERE, so a floor rule that makes a creature unkillable where it stands makes one of
 	 * these unkillable for good, and a floor whose stairs need it dead cannot be finished. The two rules that could,
@@ -3129,8 +3213,8 @@ public:
 
 	/**
 	 * EVERY ARENA BOSS OF THE CATACLYSM BOSS DUNGEON HOLDS A MULTIPLE OF THE HEALTH ITS RUNG GIVES, before its
-	 * contributions: 1.75 at tier 1, 1.89 at tier 2 and five from tier 3. Every arena of all three Cataclysms, at both
-	 * rungs.
+	 * contributions: 1.75 at tier 1, 1.89 at tier 2, then 2.32, 2.65, 2.83, 2.99, 3.16 and 3.24 at tiers 3 to 8 since
+	 * 2026-12-21 (five from tier 3 until then). Every arena of all three Cataclysms, at both rungs.
 	 *
 	 * FIVE was ruled by the coordinating session on 2026-12-05 under the owner's delegation, after the owner's play of
 	 * the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and their answer
@@ -3150,12 +3234,20 @@ public:
 	 * model's weakest part, the player's damage growth across a tier. In the model the tier 2 fight then runs about 1.9
 	 * times as long as tier 1's. `docs/DECISIONS.md`, 2026-12-19, "Tier 2's Cataclysm boss hits harder".
 	 *
+	 * TIERS 3 TO 8 SCALED FROM TIER 2 SINCE 2026-12-21, with the tiers' ordinary enemies
+	 * (`UCataclysmEnemyScore::DamageScaleFromThirdTier`): each tier's arena boss has 1.485 times the health of the tier
+	 * before's, the same rise as its Common, so the fight against the carried character lasts x1.10 as long a tier.
+	 * Gatekeeper rung, Pillar, three significant figures. The project owner: "the t2 difficulty felt good. Probably good
+	 * to scale it through the rest of the tiers". Five until then, which gave tier 3's boss 4.4 times tier 2's health.
+	 * `docs/DECISIONS.md`, 2026-12-21.
+	 *
 	 * Written by `GiveTheArenaBossItsContributions`, never on a restored boss, whose saved health already holds it.
 	 */
-	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 1.89f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
+	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 1.89f, 2.32f, 2.65f, 2.83f, 2.99f, 3.16f, 3.24f };
 
 	/**
-	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.00807 at tier 2, nothing from tier 3. Every arena of
+	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.00807 at tier 2, then 0.00956,
+	 * 0.0105, 0.0109, 0.0112, 0.0114 and 0.0114 at tiers 3 to 8 since 2026-12-21 (nothing from tier 3 until then). Every arena of
 	 * all three Cataclysms, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
 	 * end-game character survives one hit from full, but not two", then, for the bosses' critical strikes, "Keep crits,
 	 * and lower damage so even a critical big hit lands about 85%".
@@ -3181,10 +3273,17 @@ public:
 	 * boss's plain hit stays where it shipped. 0.0946 x 0.0220 = 0.0020812 and 0.00807 x 0.258 = 0.0020821, 1.0004 of it.
 	 * The fit's 0.0076 was offered first and left it 0.942 of the shipped hit, which the ruling did not accept.
 	 *
+	 * TIERS 3 TO 8 SCALED FROM TIER 2 SINCE 2026-12-21, as the health table above: each tier's arena boss's plain hit is
+	 * 1.5435 times the tier before's, the same rise as its Common, so every boss hits harder than the last, as the owner
+	 * ruled on 2026-12-19. Gatekeeper rung on the Pillar at `DamageScaleFromThirdTier`'s Pillar row, the Cataclysm Boss
+	 * rung's cut folded in, three significant figures: tiers 7 and 8 both round to 0.0114 and tier 8's hit is still the
+	 * larger, by its higher score. Nothing until then, which made tier 3's boss hit 441 times tier 2's.
+	 * `docs/DECISIONS.md`, 2026-12-21.
+	 *
 	 * Written by `GiveTheArenaBossItsContributions` with the contributions' damage, never on a restored boss, whose saved
 	 * attack damage already holds it.
 	 */
-	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.00807f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.00807f, 0.00956f, 0.0105f, 0.0109f, 0.0112f, 0.0114f, 0.0114f };
 
 	/** The tables' figures at this tier, held to tiers 1 to 8. */
 	static float CataclysmArenaBossHealthMultiplier(int32 Tier);
@@ -3205,9 +3304,10 @@ public:
 	static class ACataclysmEnemyCharacter* CataclysmBossIn(const UObject* WorldContext);
 
 	/**
-	 * The class the Cataclysm Boss of `Cataclysm` is: the Psyker for the Demonic Cataclysm, and the Gatekeeper for every
-	 * other, whose own boss is not built yet. Judgement of 2026-12-04: `None` takes the Gatekeeper, so a boss floor
-	 * built with no empire behind it is the floor it always was.
+	 * The class the Cataclysm Boss of `Cataclysm` is: the Psyker for the Demonic Cataclysm, the Gatekeeper of the graveyard
+	 * for Death, the Warlord for War, the Void Nexus for the Void, and the plain Gatekeeper for every other, whose own boss
+	 * is not built yet. Judgement of 2026-12-04: `None` takes the Gatekeeper, so a boss floor built with no empire behind it
+	 * is the floor it always was.
 	 */
 	static TSubclassOf<class ACataclysmEnemyCharacter> CataclysmBossClassFor(ECataclysmType Cataclysm);
 
@@ -3646,6 +3746,14 @@ public:
 		int32 Placed = 0;
 	};
 	const TArray<FIntPoint>& ThoseInTheDarkChasmCellsNow() const { return ThoseInTheDarkChasmCells; }
+
+	/**
+	 * Those in the Dark: whether a player standing at `Point` falls on the next beat. Within the ring of one of this
+	 * floor's chasms (`ThoseInTheDarkMarkRadiusCm`, flat, from the middle of its cell, so not its cell's corners), on a
+	 * floor that has recorded no fall. `OutChasm`, when given, is set to that chasm's cell. The beat asks it of where the
+	 * player stands, and `UCataclysmMovement::AutomaticMoveMayEndAt` of where a move the player did not choose would end.
+	 */
+	bool APlayerWouldFallAt(const FVector& Point, FIntPoint* OutChasm = nullptr) const;
 	int32 ThoseInTheDarkChasmZonesDrawn() const;
 	int32 ThoseInTheDarkFallsOnThisFloor() const { return ThoseInTheDarkFallsNoted; }
 	const FThoseInTheDarkCount& ThoseInTheDarkCountNow() const { return ThoseInTheDarkCount; }
@@ -3832,11 +3940,44 @@ public:
 	/** The health a vein is given: the Imp's at Common, 87, as the other floor sources have. A play-test value. */
 	float InfestedVeinHealth() const { return ImpHealth; }
 
-	/** Void Parasite, for the panel and tests: the voidlings standing now, not yet attached or killed. */
+	/**
+	 * The voidlings a rule raised that stand now, neither killed nor clinging: Void Parasite's and a boss's room's. NOT
+	 * those of a Void floor's own groups, which are the floor's creatures.
+	 */
 	TArray<ACataclysmEnemyCharacter*> VoidlingsNow() const;
 
-	/** Void Parasite, for the panel and tests: how many voidlings the player carries. */
+	/** How many voidlings cling to the player now, wherever they came from. For the panel, the arrow and the tests. */
 	int32 VoidParasiteStacksHeld() const { return VoidParasiteStacks; }
+
+	/**
+	 * One voidling raised by a rule where the point falls: a Common that sees as far as a Vengeful Wraith, so it comes for
+	 * the player from anywhere on the floor, and that pays nothing. Void Parasite's kills ask for one, and the Void Nexus
+	 * for one out of each dark seal. Null when none could be placed. Step 5b of the Void plan, 2026-12-21.
+	 */
+	ACataclysmEnemyCharacter* RaiseAVoidling(const FVector& Where);
+
+	/**
+	 * Every voidling that clings to the player taken off, as standing in light takes them. For a room whose light is not
+	 * one of this class's zones, such as a boss's. Answers how many came off, none when none clung. What they took from
+	 * the player's stats comes back on the next beat. `Why` is for the log: "a light".
+	 */
+	int32 TakeTheVoidlingsOff(const TCHAR* Why);
+
+	/**
+	 * Every voidling a rule raised dies where it stands, by nobody's blow and paying nothing, and every one that clings
+	 * comes off the player. For the end of the fight they belong to. The coordinating session, 2026-12-22.
+	 */
+	void EndTheVoidlings(const TCHAR* Why);
+
+	/**
+	 * Whether a light zone of this floor covers the point, measured flat: a zone voidlings are taken off in or one of
+	 * Shadowy Enemies'. EITHER KIND DOES BOTH JOBS, taking voidlings off the player and lighting a shrouded creature, so
+	 * a player learns one thing about light. The coordinating session, 2026-12-21.
+	 */
+	bool StandsInALight(const FVector& At) const;
+
+	/** The centres of every light zone of this floor, of either kind: what the arrow at the screen's edge chooses from. */
+	TArray<FVector> LightsOfThisFloor() const;
 
 	/** Wasting Sickness, for tests: how many stacks the player carries. */
 	int32 WastingSicknessStacksHeld() const { return WastingSicknessStacks; }
@@ -3911,6 +4052,8 @@ public:
 	static constexpr const TCHAR* RaisedAbyssalRiftHunter = TEXT("AbyssalRiftHunter");
 	/** A Risen of the Death arena: its group is the headstone it climbed from. Slice 2b of the Death boss. */
 	static constexpr const TCHAR* RaisedGraveRisen = TEXT("GraveRisen");
+	/** A creature another creature called onto the floor, the Gatekeeper's Imps (`bCalledOntoTheFloor`). Issue #3051. */
+	static constexpr const TCHAR* RaisedCalledOntoTheFloor = TEXT("CalledOntoTheFloor");
 
 	/** Trick or Treat, for tests: the pair a trick raised that still stands. Issue #753, Group 3d-4a. */
 	TArray<ACataclysmEnemyCharacter*> TrickOrTreatPairStanding() const;
@@ -4033,9 +4176,10 @@ public:
 	 * reachable point within that distance nearest one of those exact points; failing that, it stands where it is.
 	 * "Reachable" means on the navigation mesh with a path from where the player stands. The point is then fitted to
 	 * the character's collision, and refused if that pushed it past the metres by more than
-	 * `PhylacteryMoveExactToleranceCm`. `Cataclysm.PhylacteryDegrees` pins the first direction for tests. With no
-	 * navigation data, as in a test world, the exact points are tried in order unchecked by navigation, fitted all the
-	 * same.
+	 * `PhylacteryMoveExactToleranceCm`, or if the player would fall into a chasm there or leave a 1 On 1 arena it is
+	 * inside (`UCataclysmMovement::AutomaticMoveMayEndAt`, ruled 2026-12-21). `Cataclysm.PhylacteryDegrees` pins the first
+	 * direction for tests. With no navigation data, as in a test world, the exact points are tried in order unchecked by
+	 * navigation, and by every other check all the same.
 	 * Answers whether the player moved.
 	 */
 	bool MovePhylacteryRevived(class ACataclysmPlayerCharacter* Player) const;
@@ -4049,7 +4193,13 @@ public:
 	FVector ExitAltarWorld(FName RuleKey) const;
 	TArray<ACataclysmEnemyCharacter*> GrimTotemElitesStanding() const;
 
-	/** Void Parasite, for tests: this floor's light zone, or null before its first beat or on a floor without one. */
+	/**
+	 * For tests: the light zones placed for voidlings and drawn now, on a floor with Void Parasite or of a Void dungeon.
+	 * Empty before its first beat and on every other floor.
+	 */
+	TArray<class ACataclysmGroundZone*> VoidlingLightsNow() const;
+
+	/** The first of them, which is Void Parasite's only one, or null. For tests. */
 	class ACataclysmGroundZone* VoidParasiteLightNow() const;
 
 	/**
@@ -4792,8 +4942,20 @@ private:
 	 */
 	void NoteDeathForTheConsumptionDouble(const struct FCataclysmDeathNotice& Notice);
 
+	/** A Timed dungeon's clock is given the seconds of the floor the walk is on, at the run's tier. */
+	void GiveTheTimedClockThisFloor();
+
+	/** A Timed dungeon's clock on every frame of play: the time off it, and the character's death at nought. */
+	void StepTheTimedClock(float DeltaSeconds);
+
+	/** A Timed dungeon's clock on every death: a second for a kill by the player or anything of theirs that pays. */
+	void NoteDeathForTheTimedClock(const struct FCataclysmDeathNotice& Notice);
+
 	/** The double's hunt, all of it, back to where a dungeon begins: leaving a dungeon, and killing the double. */
 	void ResetTheConsumptionDoubleHunt();
+
+	/** Puts a warning of the double on the player's screen. Nothing for empty words. See `FCataclysmDoubleWarning`. */
+	void WarnOfTheDouble(const FString& Words);
 
 	/**
 	 * Sets `bDoubleHuntsThisFloor` from the mark, as a floor is entered, and redraws the floor panel when it changed.
@@ -4835,7 +4997,8 @@ private:
 
 	/**
 	 * Shadowy Enemies, on the beat: the light zones kept drawn, and every floor creature shrouded or exposed as the
-	 * lights, The Blackest Shadow's light and its fire seconds say; on a floor without the row, every shroud taken off.
+	 * lights (`StandsInALight`), The Blackest Shadow's light and its fire seconds say; on a floor without the row, every
+	 * shroud taken off.
 	 */
 	void StepShadowyEnemies(class ACataclysmPlayerCharacter* Player);
 
@@ -5247,8 +5410,11 @@ private:
 	/** Every vein and its zone destroyed and forgotten. */
 	void ForgetTheVeins();
 
-	/** Void Parasite: this arena's light zone chosen, where a new arena is populated. Drawn on the next beat. */
-	void PlaceTheLight();
+	/**
+	 * This arena's lights for voidlings chosen, where a new arena is populated: Void Parasite's one, or a Void floor's
+	 * own. Drawn on the next beat.
+	 */
+	void PlaceTheVoidlingLights();
 
 	/**
 	 * Floor objects of one rule on this floor: up to `Count`, on Eternal Chorus's cells -- away from the entrance, so
@@ -5434,7 +5600,7 @@ private:
 	/** Grim Totems, on the beat: the totems' zones drawn, and an embrace's strength written and counted down. */
 	void StepGrimTotems(class ACataclysmPlayerCharacter* Player, class UCataclysmAbilitySystemComponent* AbilitySystem);
 
-	/** Every voidling, the light zone and the player's stacks forgotten: the floor has ended. */
+	/** Every voidling a rule raised, the lights placed for them and those that cling forgotten: the floor has ended. */
 	void ForgetTheVoidParasite();
 
 	/**
@@ -5444,8 +5610,10 @@ private:
 	ACataclysmEnemyCharacter* LayACarcassAt(const FVector& At);
 
 	/**
-	 * Void Parasite, on the beat: the light zone kept drawn, each voidling within reach attached, every stack
-	 * cleared in the light, and the player's stats written again when the stacks changed.
+	 * The voidlings, on the beat, on any floor: their light zones kept drawn, every one in the world that may cling to
+	 * the player clinging (`ACataclysmVoidlingCharacter::MayClingTo`), all of them taken off in any light, and the
+	 * player's stats written again when how many cling changed. Void Parasite's rule since 2026-09-25, and every
+	 * voidling's since step 5b of the Void plan.
 	 */
 	void StepVoidParasite(class ACataclysmPlayerCharacter* Player,
 						  class UCataclysmAbilitySystemComponent* AbilitySystem);
@@ -6727,6 +6895,14 @@ private:
 	 */
 	UPROPERTY(Transient)
 	TObjectPtr<class UExponentialHeightFogComponent> NecroticGroundFog;
+	/**
+	 * The actor that holds Necrotic Ground's fog, spawned for the floor and destroyed with it. THE GAME MODE CANNOT
+	 * HOLD THE FOG ITSELF: it is an `AInfo`, which is hidden in game, and a scene component whose owner is hidden is
+	 * never drawn (`USceneComponent::ShouldRender`), so the fog the game mode held from issue #3026 until 2026-12-09
+	 * worked and was never seen.
+	 */
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> NecroticGroundFogHolder;
 	float NecroticGroundSecondsToNextBurn = 0.0f;
 	float NecroticGroundHealingLessApplied = 0.0f;
 
@@ -7011,6 +7187,9 @@ private:
 
 	/** The corrupted double's hunt. See `FCataclysmDoubleHunt`. Issue #2688. */
 	FCataclysmDoubleHunt DoubleHunt;
+
+	/** The walk's: the Timed dungeon's clock. */
+	FCataclysmTimedClock TimedClock;
 
 	/** See `ConsumptionDoubleHuntsThisFloor`. The floor's, set as it is entered. */
 	bool bDoubleHuntsThisFloor = false;
@@ -7608,14 +7787,15 @@ private:
 	TArray<FSarcophagus> Sarcophagi;
 
 	/**
-	 * Void Parasite: the voidlings standing, the stacks the player carries and what was last put on the
-	 * character, the light zone's cell and zone, and what the panel last showed. Issues #1820 and #41.
+	 * The voidlings: those a rule raised that stand, how many cling to the player and how many were last put on the
+	 * character, the cells and zones of the lights placed for them, and what the panel last showed. Named for Void
+	 * Parasite, the only thing that made any until step 5b of the Void plan. Issues #1820 and #41.
 	 */
 	TSet<TWeakObjectPtr<ACataclysmEnemyCharacter>> Voidlings;
 	int32 VoidParasiteStacks = 0;
 	int32 VoidParasiteStacksApplied = 0;
-	FIntPoint VoidParasiteLightCell = FIntPoint(-1, -1);
-	TWeakObjectPtr<class ACataclysmGroundZone> VoidParasiteLight;
+	TArray<FIntPoint> VoidlingLightCells;
+	TArray<TWeakObjectPtr<class ACataclysmGroundZone>> VoidlingLights;
 	int32 VoidParasitePanelStacks = -1;
 
 	/**
@@ -8040,12 +8220,12 @@ private:
 	 * `tools/tests/test_game_readme_is_true.py` is what holds that claim to
 	 * whatever `game/README.md` says.
 	 *
-	 * NOT ALWAYS A WHOLE DAY. A floor costs one day by default, and a city
-	 * upgrade can lower the rate for the dungeons that city receives WITHOUT
-	 * lowering their floor count -- a fifty floor dungeon may cost two days, so
-	 * one of its floors costs a twenty-fifth of a day.
-	 * `FCataclysmDungeon::WalkDaysPerFloor` is the rate and
-	 * `UCataclysmDayClock::SpendDays` is what turns fractions into whole days.
+	 * ALWAYS WHOLE DAYS, AND SOMETIMES NONE. A floor costs one day by default,
+	 * and city upgrades and the empire tree shorten a dungeon's walk WITHOUT
+	 * lowering its floor count -- a fifty floor dungeon may cost twenty-five
+	 * days, so every other floor is charged a day and the rest none.
+	 * `UCataclysmEmpireRun::WalkDaysForFloor` spreads the days, since the owner's
+	 * rule of 2026-12-21; until then each floor cost the same part of a day.
 	 *
 	 * A WHOLE DAY WHEN NO DUNGEON IS BOUND, which is what pressing Play gives
 	 * you: a sandbox descent has no empire dungeon to take a rate from.

@@ -1605,8 +1605,8 @@ namespace CataclysmCommandTest
 	 *
 	 * THE RATE CARRIES THE SCALE AND THE DEATH BONUS DOES NOT, which is the
 	 * whole difference between the two halves. `game/Data/PassiveEffects.csv`
-	 * writes the first with `minions_held` in its Scale column and the second
-	 * with nothing, and this builds the same two modifiers by hand.
+	 * writes the first with `minions_held_besides_devices` in its Scale column and
+	 * the second with nothing, and this builds the same two modifiers by hand.
 	 */
 	void GiveRitualistGenerator(FScopedCaster& Commander, float PerMinion,
 								float OnDeath, float IncreasePercent = 0.0f)
@@ -1615,7 +1615,7 @@ namespace CataclysmCommandTest
 		Rate.Bucket = ECataclysmStatBucket::Flat;
 		Rate.Source = ECataclysmModifierSource::PassiveKeystone;
 		Rate.Value = PerMinion;
-		Rate.Scale = ECataclysmStatScale::PerMinionHeld;
+		Rate.Scale = ECataclysmStatScale::PerMinionHeldBesidesDevices;
 		Rate.ScaleStep = 1.0f;
 
 		FCataclysmStatModifier Death;
@@ -1651,8 +1651,9 @@ namespace CataclysmCommandTest
 	}
 
 	/**
-	 * Give a commander BOTH generators at once: the Masochist's Low Life
-	 * keystone and the Ritualist's minion rate, with `Binding Sigils` on top.
+	 * Give a commander BOTH generators at once: a rate a second below a health
+	 * threshold, the shape the Masochist's Low Life had until 2026-12-21, and
+	 * the Ritualist's minion rate, with `Binding Sigils` on top.
 	 *
 	 * A CHARACTER IN TWO CLASS TREES, which the 2026-08-25 ruling that every
 	 * class shares one Fervour bar makes ordinary rather than a corner: one
@@ -1681,7 +1682,7 @@ namespace CataclysmCommandTest
 		Rate.Bucket = ECataclysmStatBucket::Flat;
 		Rate.Source = ECataclysmModifierSource::PassiveKeystone;
 		Rate.Value = PerMinion;
-		Rate.Scale = ECataclysmStatScale::PerMinionHeld;
+		Rate.Scale = ECataclysmStatScale::PerMinionHeldBesidesDevices;
 		Rate.ScaleStep = 1.0f;
 
 		FCataclysmStatInputs RateInputs;
@@ -1726,7 +1727,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRitualistRateTest,
 bool FCataclysmRitualistRateTest::RunTest(const FString&)
 {
 	// THE RITUALIST'S GENERATOR, FIRST HALF. Issue #1518: "1 per second for
-	// each minion you have".
+	// each minion you have, not counting traps and gadgets".
 	using namespace CataclysmCommandTest;
 
 	UWorld* World = MakeWorldThatHasBegunPlay();
@@ -2123,9 +2124,8 @@ bool FCataclysmBindingSigilsLeakTest::RunTest(const FString&)
 	// carries a per-second rate multiplied by a count. It is fewer moving parts
 	// and it is wrong, because an increase is applied to a STAT: `Binding
 	// Sigils` says "+2% increased Fervour gained from your minions per point",
-	// and on a shared stat its 24% would also raise the Masochist's Low Life
-	// keystone -- 10 Fervour a second for being below 35% health, which has
-	// nothing to do with minions.
+	// and on a shared stat its 24% would also raise a Masochist's rate for being
+	// low on health, which has nothing to do with minions.
 	//
 	// A CHARACTER IN BOTH TREES IS ORDINARY RATHER THAN A CORNER. The 2026-08-25
 	// ruling that every class shares one Fervour bar rests on one character

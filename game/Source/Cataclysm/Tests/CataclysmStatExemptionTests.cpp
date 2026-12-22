@@ -14,6 +14,7 @@
 // For the split of a buried weapon, its three stats. Ruled 2026-12-10.
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmChorus.h"
+#include "AbilitySystem/CataclysmContagion.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmDelayedDamage.h"
 #include "AbilitySystem/CataclysmDeployableSelfBlast.h"
@@ -27,6 +28,7 @@
 #include "AbilitySystem/CataclysmBerserkerStates.h"
 #include "AbilitySystem/CataclysmFollowThrough.h"
 #include "AbilitySystem/CataclysmGroundPound.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "Character/CataclysmEnemyModifiers.h"
@@ -38,6 +40,7 @@
 #include "AbilitySystem/CataclysmSecondSelf.h"
 #include "AbilitySystem/CataclysmSharedBuffs.h"
 #include "AbilitySystem/CataclysmSiphon.h"
+#include "AbilitySystem/CataclysmWadeIn.h"
 #include "AbilitySystem/CataclysmShoulderThrough.h"
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
@@ -1152,8 +1155,8 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * The speed multiplier of an Imp two metres from `Holder` after one Ground
-	 * Down step. Issue #1515: 1 when the step slows nothing.
+	 * The speed multiplier of an Imp two metres from `Holder` after two seconds
+	 * of Ground Down's steps. Issue #1515: 1 when they slow nothing.
 	 */
 	float GroundDownImpSpeed(UWorld* World, const FScopedSwinger& Holder)
 	{
@@ -1168,14 +1171,18 @@ namespace CataclysmStatExemptionTest
 		{
 			return -1.0f;
 		}
-		UCataclysmDebuffs::GroundDownStep(Holder.Actor, 0.25f);
+		for (int32 Step = 0; Step < 9; ++Step)
+		{
+			World->TimeSeconds += 0.25f;
+			UCataclysmDebuffs::GroundDownStep(Holder.Actor, 0.25f);
+		}
 		const float Speed = Imp->SpeedMultiplier();
 		Imp->Destroy();
 		return Speed;
 	}
 
-	/** Ground Down with both of its stats, or with only `Stat`. */
-	void ProbeGroundDown(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Other)
+	/** Ground Down with its three stats, and with the two others alone. */
+	void ProbeGroundDown(FAutomationTestBase& Test, const TCHAR* Stat)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -1184,10 +1191,14 @@ namespace CataclysmStatExemptionTest
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
+		TMap<FName, float> Stats = {{FName(UCataclysmDebuffs::GroundDownMetresStat), 15.0f},
+									{FName(UCataclysmDebuffs::GroundDownPercentPerSecondStat), 15.0f},
+									{FName(UCataclysmDebuffs::GroundDownMostPercentStat), 15.0f}};
 		FScopedSwinger Held(World, FVector::ZeroVector);
-		GrantFlats(Held.Actor, {{FName(Stat), 15.0f}, {FName(Other), 15.0f}});
+		GrantFlats(Held.Actor, Stats);
+		Stats.Remove(FName(Stat));
 		FScopedSwinger Without(World, FVector(0, 100 * M, 0));
-		GrantFlats(Without.Actor, {{FName(Other), 15.0f}});
+		GrantFlats(Without.Actor, Stats);
 
 		Test.TestEqual(FString::Printf(TEXT("without %s a creature near the holder "
 											"is not slowed"), Stat),
@@ -1200,15 +1211,19 @@ namespace CataclysmStatExemptionTest
 	/** `enemies_near_slowed_within_metres`, read by `UCataclysmDebuffs::GroundDownStep`. */
 	void ProbeGroundDownMetres(FAutomationTestBase& Test)
 	{
-		ProbeGroundDown(Test, UCataclysmDebuffs::GroundDownMetresStat,
-						UCataclysmDebuffs::GroundDownPercentStat);
+		ProbeGroundDown(Test, UCataclysmDebuffs::GroundDownMetresStat);
 	}
 
-	/** `enemies_near_slowed_percent`, read by the same function. */
-	void ProbeGroundDownPercent(FAutomationTestBase& Test)
+	/** `enemies_near_slowed_percent_per_second`, read by the same function. */
+	void ProbeGroundDownPercentPerSecond(FAutomationTestBase& Test)
 	{
-		ProbeGroundDown(Test, UCataclysmDebuffs::GroundDownPercentStat,
-						UCataclysmDebuffs::GroundDownMetresStat);
+		ProbeGroundDown(Test, UCataclysmDebuffs::GroundDownPercentPerSecondStat);
+	}
+
+	/** `enemies_near_slowed_most_percent`, read by the same function. */
+	void ProbeGroundDownMostPercent(FAutomationTestBase& Test)
+	{
+		ProbeGroundDown(Test, UCataclysmDebuffs::GroundDownMostPercentStat);
 	}
 
 	/**
@@ -1403,11 +1418,11 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * `pin_suppressed`, read by `UCataclysmSkillEffects::ApplyPin`. The War vow options' second slice, 2026-11-25,
-	 * Unstoppable's "cannot be ... rooted", a pin counted as the root. A target holding it is not pinned; one without
-	 * it is.
+	 * `every_blow_is_critical`, read beside the critical strike chance in CataclysmVitalAttributeSet.cpp. The owner's
+	 * Berserker tree edit, 2026-12-21: Vital Strikes. Two attackers whose own chance is nought strike with the roll
+	 * pinned at 50. Only the one holding the stat strikes critically.
 	 */
-	void ProbePinSuppressed(FAutomationTestBase& Test)
+	void ProbeEveryBlowIsCritical(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -1415,16 +1430,87 @@ namespace CataclysmStatExemptionTest
 			return;
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const CataclysmTestWorld::FScopedCritRoll AMiddlingRoll(50.0f);
+		FScopedFighter Plain(World, /*AttackDamage=*/1000.0f);
+		FScopedFighter Held(World, /*AttackDamage=*/1000.0f);
+		FScopedFighter Defender(World, /*AttackDamage=*/0.0f);
+		Plain.AbilitySystem->SetNumericAttributeBase(Combat::GetCritChanceAttribute(), 0.0f);
+		Held.AbilitySystem->SetNumericAttributeBase(Combat::GetCritChanceAttribute(), 0.0f);
+		GrantFlat(Held.Actor, UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat, 1.0f);
+		const auto IsCritical = [&Defender](const FScopedFighter& Attacker)
+		{
+			FCataclysmDamageResult Resolved;
+			UCataclysmSkillEffects::ApplyHit(Attacker.Actor, Defender.Actor, 100.0f, FGameplayTagContainer(),
+											 FCataclysmHitDelivery(), &Resolved);
+			return Resolved.bWasCritical;
+		};
+		Test.TestFalse(TEXT("an attacker without every_blow_is_critical and with no chance does not strike critically"),
+					   IsCritical(Plain));
+		Test.TestTrue(TEXT("and one holding it does, so the hit really reads it"), IsCritical(Held));
+	}
 
-		FScopedSwinger Pinner(World, FVector::ZeroVector);
-		FScopedSwinger Plain(World, FVector(2.0f * M, 0, 0));
-		FScopedSwinger Held(World, FVector(0, 2.0f * M, 0));
-		GrantFlats(Held.Actor, {{FName(UCataclysmSkillEffects::PinSuppressedStat), 1.0f}});
+	/**
+	 * `attacks_counted_at_full_fervour`, read by `GrantAttacksCountedAtFullFervour` and by
+	 * `AttacksCountedAtFullFervourLeft`. The owner's Berserker tree edit, 2026-12-21: Unstoppable. Two characters are
+	 * each granted what an attack at maximum Fervour grants. The one holding 3 of the stat has three such attacks, takes
+	 * them one at a time and has no fourth; the other has none to take.
+	 */
+	void ProbeAttacksCountedAtFullFervour(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Held(World, /*AttackDamage=*/0.0f);
+		GrantFlat(Held.Actor, UCataclysmAbilitySystemComponent::AttacksCountedAtFullFervourStat, 3.0f);
+		const auto Taken = [](const FScopedFighter& Fighter)
+		{
+			Fighter.AbilitySystem->GrantAttacksCountedAtFullFervour(FGameplayTagContainer());
+			int32 Count = 0;
+			while (Count < 10 && Fighter.AbilitySystem->TakeAttackCountedAtFullFervour(FGameplayTagContainer()))
+			{
+				++Count;
+			}
+			return Count;
+		};
+		Test.TestEqual(TEXT("a character without attacks_counted_at_full_fervour has none to take"), Taken(Plain), 0);
+		Test.TestEqual(TEXT("and one holding 3 has three, so both functions really read it"), Taken(Held), 3);
+	}
 
-		Test.TestTrue(TEXT("a target without pin_suppressed is pinned"),
-					  UCataclysmSkillEffects::ApplyPin(Pinner.Actor, Plain.Actor, 2.0f));
-		Test.TestFalse(TEXT("and one holding it is not, so ApplyPin really reads it"),
-					   UCataclysmSkillEffects::ApplyPin(Pinner.Actor, Held.Actor, 2.0f));
+	/**
+	 * `overkill_leeched_as_life_percent`, read by `UCataclysmLeech::NoteHit`. The owner's Berserker tree edit,
+	 * 2026-12-21: Iron Will. Two attackers with no life leech each note a hit that dealt 500 past its target's life. The
+	 * one holding 20 is owed 100 health, and the other nothing.
+	 */
+	void ProbeOverkillLeechedAsLife(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Held(World, /*AttackDamage=*/0.0f);
+		GrantFlat(Held.Actor, UCataclysmLeech::OverkillLeechedStat, 20.0f);
+		const auto Owed = [](const FScopedFighter& Attacker)
+		{
+			UCataclysmLeech::NoteHit(Attacker.AbilitySystem, /*DamageTaken=*/1000.0f, FGameplayTagContainer(),
+									 /*Overkill=*/500.0f);
+			float Total = 0.0f;
+			for (const FCataclysmLeechPayment& Payment : Attacker.AbilitySystem->GetLeechPayments())
+			{
+				Total += Payment.Pool == ECataclysmLeechPool::Health ? Payment.Remaining : 0.0f;
+			}
+			return Total;
+		};
+		Test.TestEqual(TEXT("an attacker without overkill_leeched_as_life_percent is owed nothing"), Owed(Plain), 0.0f,
+					   0.001f);
+		Test.TestEqual(TEXT("and one holding 20 is owed a fifth of the 500, so NoteHit really reads it"), Owed(Held),
+					   100.0f, 0.01f);
 	}
 
 	/**
@@ -5900,6 +5986,41 @@ namespace CataclysmStatExemptionTest
 	// shape the shipped rows carry, and moves the pool.
 	// ------------------------------------------------------------------------
 
+	/**
+	 * `attacks_counted_at_full_fervour`, scaled by maximum Fervour, asked by `GrantAttacksCountedAtFullFervour` through
+	 * `StatForSkill`. The owner's Berserker tree edit, 2026-12-21: Unstoppable, "one for every 25 maximum Fervour you
+	 * have". A flat 1 per 25 grants four at a maximum of 100 and eight at 200.
+	 */
+	void ProbeScaledAttacksCountedAtFullFervour(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		FCataclysmStatModifier PerMaximum;
+		PerMaximum.Bucket = ECataclysmStatBucket::Flat;
+		PerMaximum.Source = ECataclysmModifierSource::PassiveKeystone;
+		PerMaximum.Value = 1.0f;
+		PerMaximum.Scale = ECataclysmStatScale::PerPointOfMaximumClassResource;
+		PerMaximum.ScaleStep = 25.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.FindOrAdd(FName(UCataclysmAbilitySystemComponent::AttacksCountedAtFullFervourStat)).Modifiers = {PerMaximum};
+		Fighter.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		const auto GrantedAt = [&Fighter](float Maximum)
+		{
+			Fighter.AbilitySystem->SetNumericAttributeBase(
+				UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), Maximum);
+			Fighter.AbilitySystem->GrantAttacksCountedAtFullFervour(FGameplayTagContainer());
+			return Fighter.AbilitySystem->AttacksCountedAtFullFervourLeft();
+		};
+		Test.TestEqual(TEXT("attacks_counted_at_full_fervour by maximum Fervour: four at 100"), GrantedAt(100.0f), 4);
+		Test.TestEqual(TEXT("and eight at 200, so it is asked with the maximum"), GrantedAt(200.0f), 8);
+	}
+
 	/** A flat row on one stat, scaled by the Fervour held in steps of `Step`. */
 	void FlatPerFervourHeld(FScopedFighter& Who, const TCHAR* Stat, float Value, float Step, float Base)
 	{
@@ -5914,6 +6035,35 @@ namespace CataclysmStatExemptionTest
 		Line.Base = Base;
 		Line.Modifiers = {PerFervour};
 		Who.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+	}
+
+	/**
+	 * `healing_overflow_barrier_cap_percent`, scaled by the Fervour held as Glutton states it, 1% for every 5: a heal of
+	 * half at full health leaves a barrier of 10% at 50 Fervour and of 20% at 100.
+	 */
+	void ProbeScaledHealingOverflowBarrierCap(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const auto KeptAt = [World](float Held) -> float
+		{
+			FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
+			GiveAFervourPool(Healed);
+			Healed.AbilitySystem->SetNumericAttributeBase(
+				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), Held);
+			FlatPerFervourHeld(Healed, UCataclysmAbilitySystemComponent::HealingOverflowBarrierCapStat, 1.0f, 5.0f, 0.0f);
+			UCataclysmRegeneration::TopUp(*Healed.AbilitySystem, Vital::GetHealthAttribute(), Vital::GetMaxHealthAttribute(),
+										  TargetHealthPool * 0.5f);
+			return Healed.AbilitySystem->LeechAbsorbHeld();
+		};
+		Test.TestEqual(TEXT("healing_overflow_barrier_cap_percent by the Fervour held: 10% at 50"), KeptAt(50.0f),
+					   TargetHealthPool * 0.1f, 0.1f);
+		Test.TestEqual(TEXT("and 20% at 100, so it is asked with the Fervour held"), KeptAt(100.0f),
+					   TargetHealthPool * 0.2f, 0.1f);
 	}
 
 	/**
@@ -6307,6 +6457,69 @@ namespace CataclysmStatExemptionTest
 					   Alone, 0.0f, 0.001f);
 		Test.TestEqual(TEXT("and 1% of ten thousand with one in it, so it is asked with the count"), WithOne, 100.0f,
 					   0.01f);
+	}
+
+	/** What one second of Wade In takes from a creature a metre away, for a holder of 100 weapon damage with `Rows`. */
+	float WadeInTakes(FAutomationTestBase& Test, const TArray<TPair<FName, FCataclysmStatModifier>>& Rows)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return -1.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		ACataclysmEnemyCharacter* Near = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+		if (!Near)
+		{
+			return -1.0f;
+		}
+		Holder->SetAttackDamage(100.0f);
+		Near->SetHealth(10000.0f);
+		SiphonLines(Holder, Rows);
+		FCataclysmWadeIn::Step(Holder, 1.0f);
+		return 10000.0f - Near->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetHealthAttribute());
+	}
+
+	/** `enemies_near_damaged_within_metres`, read by `FCataclysmWadeIn::Step`. */
+	void ProbeEnemiesNearDamagedMetres(FAutomationTestBase& Test)
+	{
+		const TPair<FName, FCataclysmStatModifier> Percent = SiphonStat(FCataclysmWadeIn::WeaponPercentStat, 5.0f);
+		Test.TestEqual(TEXT("enemies_near_damaged_within_metres: control, no damage without it"),
+					   WadeInTakes(Test, {Percent}), 0.0f, 0.001f);
+		Test.TestTrue(TEXT("and damage to a creature a metre away with it, so Step really reads it"),
+					  WadeInTakes(Test, {SiphonStat(FCataclysmWadeIn::MetresStat, 4.0f), Percent}) > 0.0f);
+	}
+
+	/** `enemies_near_damaged_weapon_percent`, read by `FCataclysmWadeIn::DamageASecond`. */
+	void ProbeEnemiesNearDamagedPercent(FAutomationTestBase& Test)
+	{
+		const TPair<FName, FCataclysmStatModifier> Metres = SiphonStat(FCataclysmWadeIn::MetresStat, 4.0f);
+		Test.TestEqual(TEXT("enemies_near_damaged_weapon_percent: control, no damage without it"),
+					   WadeInTakes(Test, {Metres}), 0.0f, 0.001f);
+		Test.TestTrue(TEXT("and damage to a creature a metre away with it, so DamageASecond really reads it"),
+					  WadeInTakes(Test, {Metres, SiphonStat(FCataclysmWadeIn::WeaponPercentStat, 5.0f)}) > 0.0f);
+	}
+
+	/**
+	 * `enemies_near_damaged_weapon_percent` scaled by the enemies in reach: Wade In's shape, 5% for each. THE CONTROL IS
+	 * THE SAME ROW COUNTING WITHIN HALF A METRE, where the creature is not.
+	 */
+	void ProbeScaledEnemiesNearDamaged(FAutomationTestBase& Test)
+	{
+		const auto TakesCountingWithin = [&Test](float Reach)
+		{
+			FCataclysmStatModifier PerEnemy = SiphonRow(5.0f, ECataclysmStatScale::PerEnemyInReach, 1.0f);
+			PerEnemy.ReachMetres = Reach;
+			return WadeInTakes(Test, {SiphonStat(FCataclysmWadeIn::MetresStat, 4.0f),
+									  TPair<FName, FCataclysmStatModifier>(
+										  FName(FCataclysmWadeIn::WeaponPercentStat), PerEnemy)});
+		};
+		Test.TestEqual(TEXT("enemies_near_damaged_weapon_percent by the enemies in reach: control, nothing with none "
+							"counted"),
+					   TakesCountingWithin(0.5f), 0.0f, 0.001f);
+		Test.TestTrue(TEXT("and damage with one counted, so it is asked with the holder's state"),
+					  TakesCountingWithin(4.0f) > 0.0f);
 	}
 
 	// DECLARED HERE, AHEAD OF THE TABLE, because they are defined further down. Found by the Death trees' slice C6b4
@@ -6774,6 +6987,8 @@ namespace CataclysmStatExemptionTest
 			// THE WAR TREES' SLICE E1 (2026-11-27): Unyielding Guard, Resolve to Steel and Living Fortress.
 			{TEXT("block_chance"),               &ProbeScaledBlockChance},
 			{TEXT("fervour_per_hit_dealt"),      &ProbeScaledFervourPerHitDealt},
+			// THE OWNER'S BERSERKER TREE EDIT (2026-12-21): Unstoppable's attacks by maximum Fervour.
+			{TEXT("attacks_counted_at_full_fervour"), &ProbeScaledAttacksCountedAtFullFervour},
 			{TEXT("resistance_cap"),             &ProbeScaledResistanceCap},
 			{TEXT("life_leech"),                 &ProbeScaledLifeLeech},
 			{TEXT("mana_leech"),                 &ProbeScaledManaLeech},
@@ -6794,8 +7009,12 @@ namespace CataclysmStatExemptionTest
 			{TEXT("siphon_life_percent"),        &ProbeScaledSiphonLife},
 			// THE SOUL COLLECTOR KEYSTONE REWORK (issue #2951, 2026-11-27): Hungering Siphon's drain by the Fervour held.
 			{TEXT("siphon_drain_weapon_percent"), &ProbeScaledSiphonDrain},
+			// THE OWNER'S RAVAGER TREE EDIT (2026-12-21): Wade In's damage by the enemies near.
+			{TEXT("enemies_near_damaged_weapon_percent"), &ProbeScaledEnemiesNearDamaged},
 			// THE DEATH LINE'S FINISHING SLICE E (2026-11-26): Flurry of the Dead's extra strikes by the Fervour held.
 			{TEXT("hits_strike_again"), [](FAutomationTestBase& Test) { ProbeHitsStrikeAgain(Test, true); }},
+			// AND GLUTTON'S BARRIER, the owner's Masochist tree edit (2026-12-21).
+			{TEXT("healing_overflow_barrier_cap_percent"), &ProbeScaledHealingOverflowBarrierCap},
 		};
 		return Made;
 	}
@@ -7544,6 +7763,32 @@ namespace CataclysmStatExemptionTest
 		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::PullTowardAimMetresStat, 2.0f);
 		Test.TestEqual(TEXT("pull_toward_aim_metres is read: 2 granted gives 200 cm"), Skill->PullTowardAimCm(),
 					   200.0f, 0.01f);
+	}
+
+	/**
+	 * `melee_hits_pull_to_within_metres`, read by `UCataclysmSkillTemplate::MeleePullToWithinCm` with the skill's tags,
+	 * which `LayTheLandedBlowsHolds` asks on every landed blow. Overreach, the owner's Ravager tree edit of 2026-12-21. The
+	 * projectile skill above: nought with nothing granted, and 2 metres granted reads as 200 centimetres. Whom the pull
+	 * moves, and how far, is `Cataclysm.RavagerTreeEdit.`.
+	 */
+	void ProbeMeleeHitsPullToWithinMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no pull"), Skill->MeleePullToWithinCm(), 0.0f, 0.01f);
+		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::MeleeHitsPullToWithinMetresStat, 2.0f);
+		Test.TestEqual(TEXT("melee_hits_pull_to_within_metres is read: 2 granted gives 200 cm"),
+					   Skill->MeleePullToWithinCm(), 200.0f, 0.01f);
 	}
 
 	/**
@@ -9497,6 +9742,32 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `fervour_held_counts_twice_up_to`, read while `UCataclysmAbilitySystemComponent::CurrentConditions` fills the
+	 * Fervour counted as held. Low Life states it under `health_at_or_below` 35, so the line is judged on the health
+	 * filled before it: 40 held count as 40 at full health and as 80 below half.
+	 */
+	void ProbeConditionedFervourHeldCountsTwice(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 40.0f);
+		ConditionedBelowHalf(Fighter, UCataclysmAbilitySystemComponent::FervourCountsTwiceStat, ECataclysmStatBucket::Flat,
+							 100.0f, 0.0f);
+		Test.TestEqual(TEXT("fervour_held_counts_twice_up_to at full health: 40 held count as 40"),
+					   Fighter.AbilitySystem->FervourCountedAsHeld(), 40.0f, 0.01f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(TEXT("fervour_held_counts_twice_up_to is asked for, so below half health: 80"),
+					   Fighter.AbilitySystem->FervourCountedAsHeld(), 80.0f, 0.01f);
+	}
+
+	/**
 	 * `fervour_per_cast`, read by `UCataclysmFervour::GainForCast`. Shipped under
 	 * `health_below` 20 (`Masochist_capstone_200`). A Fervour pool of 100 from
 	 * empty, so a cast's 10 fits under it.
@@ -9658,6 +9929,36 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `single_hit_cap_percent_of_maximum_health`, read by `UCataclysmVitalAttributeSet` at each hit taken. The owner's
+	 * Ravager tree edit (2026-12-21), shipped under `enemies_in_reach_at_least` (Unbreaking); a health condition stands for
+	 * it here, as for every conditioned probe. Held at 10 on 10,000 maximum health, it limits a hit of 3,000 to 1,000: at
+	 * full health the whole 3,000 is taken, and below half health 1,000.
+	 */
+	void ProbeConditionedSingleHitCap(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Attacker(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Defender(World, /*AttackDamage=*/0.0f);
+		ConditionedBelowHalf(Defender, TEXT("single_hit_cap_percent_of_maximum_health"), ECataclysmStatBucket::Flat, 10.0f,
+							 0.0f);
+		const auto TakenAt = [&Attacker, &Defender](float Share)
+		{
+			AtHealthShare(Defender, Share);
+			const float Before = Defender.Health();
+			UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Defender.Actor, 3000.0f);
+			return Before - Defender.Health();
+		};
+		Test.TestEqual(TEXT("single_hit_cap_percent_of_maximum_health at full health: a hit of 3,000 takes 3,000"),
+					   TakenAt(1.0f), 3000.0f, 0.5f);
+		Test.TestEqual(TEXT("it is asked for, so below half health the same hit takes 1,000"), TakenAt(0.4f), 1000.0f, 0.5f);
+	}
+
+	/**
 	 * `immune_to_stagger`, read by `UCataclysmSkillTemplate::IsImmuneTo`. The War trees' slice E1 (2026-11-27); a health
 	 * condition stands for the shipped one, as for every conditioned probe: this measures the ask.
 	 */
@@ -9784,6 +10085,66 @@ namespace CataclysmStatExemptionTest
 		const float Held = UCataclysmFervour::GainForEnemiesHit(System, FGameplayTagContainer(), /*EnemiesHit=*/1);
 		Test.TestEqual(TEXT("fervour_per_enemy_hit under a condition that refuses: nothing is gained"), Refused, 0.0f);
 		Test.TestEqual(TEXT("and under one that holds, 3: so it is asked for with its condition"), Held, 3.0f, 0.001f);
+	}
+
+	/**
+	 * `every_blow_is_critical` under a condition, the owner's Berserker tree edit of 2026-12-21, shipped under
+	 * `attack_at_full_fervour` (Vital Strikes). An attacker whose own chance is nought, with the roll pinned at 50: no
+	 * critical strike at full health, and one below half.
+	 */
+	void ProbeConditionedEveryBlowIsCritical(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const CataclysmTestWorld::FScopedCritRoll AMiddlingRoll(50.0f);
+		FScopedFighter Fighter(World, /*AttackDamage=*/1000.0f);
+		FScopedFighter Defender(World, /*AttackDamage=*/0.0f);
+		Fighter.AbilitySystem->SetNumericAttributeBase(Combat::GetCritChanceAttribute(), 0.0f);
+		ConditionedBelowHalf(Fighter, UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat, ECataclysmStatBucket::Flat,
+							 1.0f, 0.0f);
+		const auto IsCriticalAt = [&Fighter, &Defender](float Share)
+		{
+			AtHealthShare(Fighter, Share);
+			FCataclysmDamageResult Resolved;
+			UCataclysmSkillEffects::ApplyHit(Fighter.Actor, Defender.Actor, 100.0f, FGameplayTagContainer(),
+											 FCataclysmHitDelivery(), &Resolved);
+			return Resolved.bWasCritical;
+		};
+		Test.TestFalse(TEXT("every_blow_is_critical at full health: the blow is not critical"), IsCriticalAt(1.0f));
+		Test.TestTrue(TEXT("and it is asked for, so below half health it is"), IsCriticalAt(0.4f));
+	}
+
+	/**
+	 * `attacks_counted_at_full_fervour` under a condition, the owner's Berserker tree edit of 2026-12-21, shipped under
+	 * `wielding_two_handed_weapon` (Unstoppable). A holder of 2 is granted none at full health and two below half, and
+	 * back at full health can take neither.
+	 */
+	void ProbeConditionedAttacksCountedAtFullFervour(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		ConditionedBelowHalf(Fighter, UCataclysmAbilitySystemComponent::AttacksCountedAtFullFervourStat,
+							 ECataclysmStatBucket::Flat, 2.0f, 0.0f);
+		AtHealthShare(Fighter, 1.0f);
+		Fighter.AbilitySystem->GrantAttacksCountedAtFullFervour(FGameplayTagContainer());
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(TEXT("attacks_counted_at_full_fervour at full health grants none"),
+					   Fighter.AbilitySystem->AttacksCountedAtFullFervourLeft(), 0);
+		Fighter.AbilitySystem->GrantAttacksCountedAtFullFervour(FGameplayTagContainer());
+		Test.TestEqual(TEXT("and it is asked for, so below half health it grants two"),
+					   Fighter.AbilitySystem->AttacksCountedAtFullFervourLeft(), 2);
+		AtHealthShare(Fighter, 1.0f);
+		Test.TestFalse(TEXT("and back at full health there is none to take"),
+					   Fighter.AbilitySystem->TakeAttackCountedAtFullFervour(FGameplayTagContainer()));
 	}
 
 	void ProbeConditionedRetaliationCannotBeMitigated(FAutomationTestBase& Test)
@@ -9928,6 +10289,86 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `fervour_decay_per_second`, read by `UCataclysmFervour::DecayStep`, the Ravager's decay. Shipped under
+	 * `out_of_combat` by the enchantment "Your Fervour does not decay out of combat" (2026-12-21). Four seconds after the
+	 * last enemy was near, a holder with 5 a second that holds only below half health.
+	 */
+	void ProbeConditionedFervourDecayPerSecond(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		UCataclysmAbilitySystemComponent* System =
+			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+		if (!System)
+		{
+			return;
+		}
+		FCataclysmStatModifier Rate;
+		Rate.Bucket = ECataclysmStatBucket::Flat;
+		Rate.Source = ECataclysmModifierSource::Enchantment;
+		Rate.Value = 5.0f;
+		Rate.Condition = ECataclysmStatCondition::HealthBelowPercent;
+		Rate.ConditionValue = 50.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.FindOrAdd(FName(UCataclysmFervour::DecayPerSecondStat)).Modifiers = {Rate};
+		System->SetStatInputs(MoveTemp(Inputs));
+		System->NoteEnemyInReach();
+		World->TimeSeconds += 4.0f;
+		System->SetNumericAttributeBase(Vital::GetHealthAttribute(), 10000.0f);
+		Test.TestEqual(TEXT("fervour_decay_per_second at full health: a second of the decay takes nothing"),
+					   UCataclysmFervour::DecayStep(Holder, 1.0f), 0.0f, 0.001f);
+		System->SetNumericAttributeBase(Vital::GetHealthAttribute(), 4000.0f);
+		Test.TestEqual(TEXT("fervour_decay_per_second is asked for, so below half health a second takes 5"),
+					   UCataclysmFervour::DecayStep(Holder, 1.0f), -5.0f, 0.001f);
+	}
+
+	/**
+	 * `fervour_decay_out_of_combat_per_second`, read by `FCataclysmWarFervour::OutOfCombatDecayStep`, the Bulwark's and
+	 * the Berserker's decay. Conditioned by Reaper's Due, "Fervour does not decay while a Boss is within 15 metres", since
+	 * the Singularity's tree (2026-12-21). A holder that has fought nobody is out of combat.
+	 */
+	void ProbeConditionedFervourDecayOutOfCombatPerSecond(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		UCataclysmAbilitySystemComponent* System =
+			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+		if (!System)
+		{
+			return;
+		}
+		FCataclysmStatModifier Rate;
+		Rate.Bucket = ECataclysmStatBucket::Flat;
+		Rate.Source = ECataclysmModifierSource::Enchantment;
+		Rate.Value = 5.0f;
+		Rate.Condition = ECataclysmStatCondition::HealthBelowPercent;
+		Rate.ConditionValue = 50.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.FindOrAdd(FName(FCataclysmWarFervour::OutOfCombatDecayPerSecondStat)).Modifiers = {Rate};
+		System->SetStatInputs(MoveTemp(Inputs));
+		World->TimeSeconds += 4.0f;
+		const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
+		System->SetNumericAttributeBase(Vital::GetHealthAttribute(), 10000.0f);
+		FCataclysmWarFervour::OutOfCombatDecayStep(Holder, 1.0f);
+		Test.TestEqual(TEXT("fervour_decay_out_of_combat_per_second at full health: a second of the decay takes nothing"),
+					   System->GetNumericAttribute(Pool), 50.0f, 0.001f);
+		System->SetNumericAttributeBase(Vital::GetHealthAttribute(), 4000.0f);
+		FCataclysmWarFervour::OutOfCombatDecayStep(Holder, 1.0f);
+		Test.TestEqual(TEXT("and it is asked for, so below half health a second takes 5"),
+					   System->GetNumericAttribute(Pool), 45.0f, 0.001f);
+	}
+
+	/**
 	 * `fervour_kill_decay_per_second`, read by `UCataclysmFervour::KillDecayStep`. The Death trees of 2026-11-24,
 	 * shipped under `seconds_after_striking_a_boss` (Siege of One). A character that has never killed is not held, so
 	 * the decay runs at once.
@@ -9951,6 +10392,55 @@ namespace CataclysmStatExemptionTest
 		AtHealthShare(Fighter, 0.4f);
 		Test.TestEqual(TEXT("fervour_kill_decay_per_second is asked for, so below half health a second takes 10"),
 					   UCataclysmFervour::KillDecayStep(Fighter.AbilitySystem, 1.0f), -10.0f, 0.001f);
+	}
+
+	/**
+	 * `fervour_per_enemy_moved`, read by `UCataclysmFervour::GainOnEnemyMoved`. The Singularity's tree (2026-12-21),
+	 * shipped under `target_rarity_at_least` (Greater Mass). With no enemy in hand, which the health condition does not
+	 * need.
+	 */
+	void ProbeConditionedFervourPerEnemyMoved(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		ConditionedBelowHalf(Fighter, UCataclysmFervour::PerEnemyMovedStat, ECataclysmStatBucket::Flat, 10.0f, 0.0f);
+		Test.TestEqual(TEXT("fervour_per_enemy_moved at full health: a move pays nothing"),
+					   UCataclysmFervour::GainOnEnemyMoved(Fighter.AbilitySystem, nullptr), 0.0f, 0.001f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(TEXT("fervour_per_enemy_moved is asked for, so below half health a move pays its 10"),
+					   UCataclysmFervour::GainOnEnemyMoved(Fighter.AbilitySystem, nullptr), 10.0f, 0.001f);
+	}
+
+	/**
+	 * `fervour_move_decay_per_second`, read by `UCataclysmFervour::MoveDecayStep`. The Singularity's tree (2026-12-21),
+	 * conditioned by the enchantment "Your Fervour does not decay out of combat". A character that has moved nobody is not
+	 * held, so the decay runs at once.
+	 */
+	void ProbeConditionedFervourMoveDecayPerSecond(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 50.0f);
+		ConditionedBelowHalf(Fighter, UCataclysmFervour::MoveDecayPerSecondStat, ECataclysmStatBucket::Flat, 10.0f,
+							 0.0f);
+		Test.TestEqual(TEXT("fervour_move_decay_per_second at full health: a second of the decay takes nothing"),
+					   UCataclysmFervour::MoveDecayStep(Fighter.AbilitySystem, 1.0f), 0.0f, 0.001f);
+		AtHealthShare(Fighter, 0.4f);
+		Test.TestEqual(TEXT("fervour_move_decay_per_second is asked for, so below half health a second takes 10"),
+					   UCataclysmFervour::MoveDecayStep(Fighter.AbilitySystem, 1.0f), -10.0f, 0.001f);
 	}
 
 	/**
@@ -10085,39 +10575,6 @@ namespace CataclysmStatExemptionTest
 					   Hurt, Full * 2.0f, 0.01f);
 	}
 
-	/**
-	 * `nova_damage_of_missing_health`, read by `UCataclysmNova::Step`. Shipped
-	 * under `health_at_or_below` 10 (`Masochist_basic_ll_b2`) until the tree rework of
-	 * 2026-11-24 moved Unstable Aura to `nova_damage_of_weapon_damage`; no shipped row
-	 * states it now, and the nova still reads it.
-	 *
-	 * READ AT THREE FIFTHS AND NOT AT FULL HEALTH, because at full health
-	 * nothing is missing and the nova is worth nothing whatever the stat says.
-	 * At three fifths 4,000 is missing and the row does not hold, so a row whose
-	 * condition was ignored would give 800 there and the 0 is the condition's
-	 * doing; at two fifths
-	 * 6,000 is missing and 20% of it is 1,200. Nothing else stands in the world,
-	 * so the nova strikes nobody and `Step` returns what it was worth.
-	 */
-	void ProbeConditionedNovaDamageOfMissingHealth(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
-		ConditionedBelowHalf(Fighter, UCataclysmNova::DamageStat, ECataclysmStatBucket::Flat, 20.0f, 0.0f);
-		AtHealthShare(Fighter, 0.6f);
-		Test.TestEqual(TEXT("nova_damage_of_missing_health above half health: no nova"),
-					   UCataclysmNova::Step(Fighter.Actor), 0.0f, 0.001f);
-		AtHealthShare(Fighter, 0.4f);
-		Test.TestEqual(TEXT("nova_damage_of_missing_health is asked for, so below half health a nova of 20% of the "
-							"6,000 missing"),
-					   UCataclysmNova::Step(Fighter.Actor), 1200.0f, 0.01f);
-	}
-
 	// ------------------------------------------------------------------------
 	// THE MASOCHIST TREE REWORK'S STATS, approved by the project owner on
 	// 2026-11-24. Five with no gameplay attribute, each granted and observed
@@ -10149,48 +10606,6 @@ namespace CataclysmStatExemptionTest
 		Test.TestEqual(TEXT("nova_damage_of_weapon_damage is asked for, so below half health a nova of 80% of the "
 							"1,000 weapon damage"),
 					   UCataclysmNova::Step(Fighter.Actor), 800.0f, 0.01f);
-	}
-
-	/**
-	 * `fervour_floor_against_healing`, read by `UCataclysmFervour::FloorAgainstHealing`
-	 * when healing removes Fervour. Sanguine Ledger: "Healing never takes your
-	 * Fervour below 50." A pool holding 80, a removal rate of 1 per 1% healed,
-	 * and a heal of 40% of the fighter's 10,000: 40 removed with no floor, 30
-	 * with one, which stops the pool at 50.
-	 */
-	void ProbeFervourFloorAgainstHealing(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
-		GiveAFervourPool(Healed);
-		const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-		Healed.AbilitySystem->SetNumericAttributeBase(
-			UCataclysmClassResourceAttributeSet::GetFervourLostToHealingAttribute(), 1.0f);
-		Healed.AbilitySystem->SetNumericAttributeBase(Pool, 80.0f);
-
-		Test.TestEqual(TEXT("fervour_floor_against_healing with nothing recorded: healing 40% removes 40 of 80"),
-					   UCataclysmFervour::RemoveForHealing(Healed.AbilitySystem, 4000.0f, FGameplayTagContainer()),
-					   -40.0f, 0.01f);
-
-		Healed.AbilitySystem->SetNumericAttributeBase(Pool, 80.0f);
-		FCataclysmStatModifier Floor;
-		Floor.Bucket = ECataclysmStatBucket::Flat;
-		Floor.Source = ECataclysmModifierSource::PassiveKeystone;
-		Floor.Value = 50.0f;
-		TMap<FName, FCataclysmStatInputs> Inputs;
-		Inputs.FindOrAdd(FName(UCataclysmFervour::FloorAgainstHealingStat)).Modifiers = {Floor};
-		Healed.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
-		Test.TestEqual(TEXT("fervour_floor_against_healing is read, so the same heal stops the pool at 50: 30 removed"),
-					   UCataclysmFervour::RemoveForHealing(Healed.AbilitySystem, 4000.0f, FGameplayTagContainer()),
-					   -30.0f, 0.01f);
-		Test.TestEqual(TEXT("and a second heal, at the floor, removes nothing"),
-					   UCataclysmFervour::RemoveForHealing(Healed.AbilitySystem, 4000.0f, FGameplayTagContainer()),
-					   0.0f, 0.01f);
 	}
 
 	/**
@@ -13350,9 +13765,10 @@ namespace CataclysmStatExemptionTest
 	/**
 	 * `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps`, read by `UCataclysmMovementSkill::
 	 * LeapChainReachCm` and `LeapChainLeaps` through `WornRowStat` with the skill's tags after a leap lands. Savage Leap's
-	 * skill enchantment, WAR-GAX-M-1, accepted 2026-12-19. Nought with nothing granted; granted 8 and 2 on lines requiring
-	 * `Slot.Movement`, 800 cm and 2 leaps, and the leap leaps on; nought for the same skill as a charge, and nought once
-	 * retagged off that slot. What the chain does is `Cataclysm.WarDeathDeliveryTwo.SavageLeap`'s.
+	 * skill enchantment, WAR-GAX-M-1, accepted 2026-12-19, and Flashpoint's, DEM-SW-M-1, accepted 2026-12-21. Nought with
+	 * nothing granted; granted 8 and 2 on lines requiring `Slot.Movement`, 800 cm and 2 leaps; and nought once retagged off
+	 * that slot. What the chain does is `Cataclysm.WarDeathDeliveryTwo.SavageLeap`'s for a leap and
+	 * `Cataclysm.ThirdSkillEnchantment.`'s for a charge.
 	 */
 	void ProbeMovementLeapChain(FAutomationTestBase& Test, bool bReach)
 	{
@@ -14635,7 +15051,7 @@ namespace CataclysmStatExemptionTest
 
 	/**
 	 * `leech_overheal_absorb_percent_of_maximum_health`, read by `UCataclysmAbilitySystemComponent::NoteLeechHealed`
-	 * at each leech payment of health. The War vow options' third slice, V3a, 2026-11-25: Eternal Hunger. Two
+	 * at each leech payment of health. The War vow options' third slice, V3a, 2026-11-25, and Open Wounds' since. Two
 	 * characters at full health, 1,000, each take a leech payment of 300 through the top-up. Only the second holds a
 	 * cap of 100: its absorb holds the 300, and the first's nothing. A further payment of 900 fills it to its cap of
 	 * 1,000 and no more.
@@ -14675,7 +15091,7 @@ namespace CataclysmStatExemptionTest
 
 	/**
 	 * `leech_overheal_absorb_decay_percent_per_second`, read by `UCataclysmAbilitySystemComponent::DecayLeechAbsorb`.
-	 * The War vow options' third slice, V3a, 2026-11-25: Eternal Hunger. Two characters at full health, 1,000, each
+	 * The War vow options' third slice, V3a, 2026-11-25, and Open Wounds' since. Two characters at full health, 1,000, each
 	 * holding a cap of 100, each take a leech payment of 500 and then decay for 1 second two seconds later. Only the
 	 * second holds the decay at 1: it loses 10, and the first nothing.
 	 */
@@ -16728,6 +17144,740 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `buff_rear_hits_after_moving_seconds` (Slipstream, DEM-DAG-P-2), read by
+	 * `UCataclysmSelfBuffSkill::RearHitsAfterMovingSeconds`.
+	 */
+	void ProbeBuffRearHitsAfterMovingSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=8; Requires=RearHit; RefundsCooldown=Movement"),
+			TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no such second"), Skill->RearHitsAfterMovingSeconds(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffRearHitsAfterMovingSecondsStat, 1.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_rear_hits_after_moving_seconds is read: 1 granted gives 1 second"),
+					   Skill->RearHitsAfterMovingSeconds(), 1.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->RearHitsAfterMovingSeconds(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `swap_ground_follows_partner` (Vesselstep, DEM-STF-M-6), read by
+	 * `UCataclysmMovementSkill::SwapGroundFollowsPartner`.
+	 */
+	void ProbeSwapGroundFollowsPartner(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = ImpSnareReapingSkillOn<UCataclysmMovementSkill>(
+			Holder, ECataclysmAbilitySlot::Movement, TEXT("Mode=Swap; Range=14; Radius=3; GroundRadius=3; GroundDuration=4; GroundPercent=25"),
+			TEXT("Type.Spell, Slot.Movement"));
+		if (!Test.TestNotNull(TEXT("a trade"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the ground stays"), Skill->SwapGroundFollowsPartner());
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::SwapGroundFollowsPartnerStat, 1.0f, TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("swap_ground_follows_partner is read: 1 granted gives true"), Skill->SwapGroundFollowsPartner());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Spell"));
+		Test.TestFalse(TEXT("and the same skill retagged off the movement slot gives false"), Skill->SwapGroundFollowsPartner());
+	}
+
+	/**
+	 * `gathers_at_aim_within_metres` (The Gathering, DEM-WHP-U-2), read by
+	 * `UCataclysmSkillTemplate::GathersAtAimWithinCm`.
+	 */
+	void ProbeGathersAtAimWithinMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=14; Angle=360; ForcedMovement=Pull, Knockdown; ForcedMovementDuration=2"),
+			TEXT("Type.Melee, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the heap is at the feet"), Skill->GathersAtAimWithinCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSkillTemplate::GathersAtAimWithinMetresStat, 12.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("gathers_at_aim_within_metres is read: 12 granted gives 1200 cm"),
+					   Skill->GathersAtAimWithinCm(), 1200.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->GathersAtAimWithinCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `debuff_passes_to_more_enemies` (Whisper of Madness, DEM-WND-S-1), read by
+	 * `UCataclysmDebuffSkill::PassesToMoreEnemies`.
+	 */
+	void ProbeDebuffPassesToMoreEnemies(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmDebuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmDebuffSkill>(
+			Holder, ECataclysmAbilitySlot::Special, TEXT("Range=15; MaxTargets=1; EffectDuration=6; Effect=Madness"),
+			TEXT("Type.Spell, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a curse"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it passes to nobody"), Skill->PassesToMoreEnemies(), 0);
+		GrantFlatRequiring(Holder.Actor, UCataclysmDebuffSkill::DebuffPassesToMoreEnemiesStat, 3.0f,
+						   TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("debuff_passes_to_more_enemies is read: 3 granted gives 3"),
+					   Skill->PassesToMoreEnemies(), 3);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Spell"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"),
+					   Skill->PassesToMoreEnemies(), 0);
+	}
+
+	/**
+	 * `buff_gadgets_volley_metres` (Phalanx Stance, WAR-SPR-P-1), read by
+	 * `UCataclysmSelfBuffSkill::GadgetsVolleyCm`.
+	 */
+	void ProbeBuffGadgetsVolleyMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=8; AllyRadius=10; AllyGadgetsOnly=1; AllyIncreasedDamage=15"),
+			TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no volley"), Skill->GadgetsVolleyCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffGadgetsVolleyMetresStat, 10.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_gadgets_volley_metres is read: 10 granted gives 1000 cm"),
+					   Skill->GadgetsVolleyCm(), 1000.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->GadgetsVolleyCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `charge_extends_per_kill_metres` (Pale Rider, DTH-SPR-U-2), read by
+	 * `UCataclysmMovementSkill::ExtendsPerKillCm`.
+	 */
+	void ProbeChargeExtendsPerKillMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = ImpSnareReapingSkillOn<UCataclysmMovementSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Mode=Charge; Range=14; Duration=1.5; Radius=2.5"),
+			TEXT("Type.Melee, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a walked charge"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a kill adds nothing"), Skill->ExtendsPerKillCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::ChargeExtendsPerKillMetresStat, 2.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("charge_extends_per_kill_metres is read: 2 granted gives 200 cm"),
+					   Skill->ExtendsPerKillCm(), 200.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->ExtendsPerKillCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `buff_third_burning_hit_consumes_more_percent`, read by `UCataclysmSelfBuffSkill::ThirdBurningHitMorePercent` with
+	 * the buff's tags for each hit on a burning enemy. Ashen Edge's skill enchantment, DEM-SW-P-1, 2026-12-21. Asked with
+	 * nothing granted it answers nought; granted 50 on a line requiring `Slot.Support` it answers 50, and nought once the
+	 * buff is retagged off that slot. The hits themselves are `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeBuffThirdBurningHitConsumes(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=10; ConsumeRadius=4"), TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no hit consumes a fire"), Skill->ThirdBurningHitMorePercent(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffThirdBurningHitConsumesStat, 50.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_third_burning_hit_consumes_more_percent is read: 50 granted gives 50"),
+					   Skill->ThirdBurningHitMorePercent(), 50.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->ThirdBurningHitMorePercent(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `buff_kills_add_seconds_not_fervour`, read by `UCataclysmSelfBuffSkill::SecondsAKillAddsNotFervour` with the buff's
+	 * tags at each kill. Cold Blood's skill enchantment, DTH-SW-P-4, 2026-12-21. Asked as the stat above is, at 1. What a
+	 * kill then pays and adds is `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeBuffKillsAddSecondsNotFervour(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=6; HoldsFervour=1"), TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a kill adds no time"), Skill->SecondsAKillAddsNotFervour(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffKillsAddSecondsNotFervourStat, 1.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_kills_add_seconds_not_fervour is read: 1 granted gives 1 second"),
+					   Skill->SecondsAKillAddsNotFervour(), 1.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->SecondsAKillAddsNotFervour(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `buff_end_quick_short_grip_seconds`, read by `UCataclysmSelfBuffSkill::QuickShortGripSeconds` with the buff's tags
+	 * as the buff ends. Grim Reach's skill enchantment, DTH-SPR-P-4, 2026-12-21. Asked as the two stats above are, at 5.
+	 * What the grip does is `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeBuffEndQuickShortGripSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=10; MeleeReachMetres=3"),
+			TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no short grip"), Skill->QuickShortGripSeconds(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffEndQuickShortGripSecondsStat, 5.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_end_quick_short_grip_seconds is read: 5 granted gives 5 seconds"),
+					   Skill->QuickShortGripSeconds(), 5.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->QuickShortGripSeconds(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `debuff_burn_ticks_splash_percent`, read by `UCataclysmDebuffSkill::BurnTickSplashPercent` with the hex's tags at
+	 * each burn tick. Hex of Cinders' skill enchantment, DEM-WND-P-6, 2026-12-21. Asked as the stats above are, at 20.
+	 * What a tick then splashes is `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeDebuffBurnTicksSplashPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmDebuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmDebuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Range=12; MaxTargets=1; EffectDuration=6; Effect=Shred"),
+			TEXT("Type.Debuff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a debuff skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no tick splashes"), Skill->BurnTickSplashPercent(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmDebuffSkill::DebuffBurnTicksSplashPercentStat, 20.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("debuff_burn_ticks_splash_percent is read: 20 granted gives 20"),
+					   Skill->BurnTickSplashPercent(), 20.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Debuff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->BurnTickSplashPercent(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `summon_health_and_damage`, read by `UCataclysmSummonSkill::HealthAndDamageShareOfWhatRises` on a base of 100 as
+	 * each minion rises. Exhume's skill enchantment, DTH-GAX-U-3, 2026-12-21. A `more -40` ROW, and not a flat one as the
+	 * stats above are: with nothing granted the share is 1; with the row, requiring `Slot.Ultimate`, 0.6; with two such
+	 * rows 0.36; and 1 again once the skill is retagged off that slot. What rises is
+	 * `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeSummonHealthAndDamage(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSummonSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSummonSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Count=1; Minions=BoneReaper:1; Permanent=1"),
+			TEXT("Type.Summon, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a summon skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it rises with its whole health and damage"),
+					   Skill->HealthAndDamageShareOfWhatRises(), 1.0f, 0.001f);
+		const auto Grant = [&Holder](int32 Rows)
+		{
+			FCataclysmStatModifier Less;
+			Less.Bucket = ECataclysmStatBucket::More;
+			Less.Source = ECataclysmModifierSource::Enchantment;
+			Less.Value = -40.0f;
+			Less.RequiredTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Slot.Ultimate"));
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmSummonSkill::SummonHealthAndDamageStat));
+			Line.Base = 0.0f;
+			Line.Modifiers.Init(Less, Rows);
+			Holder.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		};
+		Grant(1);
+		Test.TestEqual(TEXT("summon_health_and_damage is read: 40 percent less gives 0.6"),
+					   Skill->HealthAndDamageShareOfWhatRises(), 0.6f, 0.001f);
+		Grant(2);
+		Test.TestEqual(TEXT("two such rows multiply to 0.36"), Skill->HealthAndDamageShareOfWhatRises(), 0.36f, 0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Summon"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives the whole again"),
+					   Skill->HealthAndDamageShareOfWhatRises(), 1.0f, 0.001f);
+	}
+
+	/**
+	 * `summon_reserve_shared_with`, read by `FervourReserveFor` in CataclysmSkillTemplates.cpp, asked here through
+	 * `UCataclysmSummonSkill::FervourReserveOfOne`. A summon skill reserving 15 is priced at 15 with nothing granted, at
+	 * half with one more to share it, at a third with two, and at 15 again once it no longer holds the row's tag. The two
+	 * Reapers together, and beside other reductions, are `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeSummonReserveSharedWith(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSummonSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSummonSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Count=1; Minions=BoneReaper:1; FervourReserve=15; Permanent=1"),
+			TEXT("Type.Summon, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a summon skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: one reserves 15"), Skill->FervourReserveOfOne(), 15.0f, 0.001f);
+		const auto Grant = [&Holder](int32 Rows)
+		{
+			FCataclysmStatModifier Shared;
+			Shared.Bucket = ECataclysmStatBucket::Flat;
+			Shared.Source = ECataclysmModifierSource::Enchantment;
+			Shared.Value = 1.0f;
+			Shared.RequiredTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Slot.Ultimate"));
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			Inputs.FindOrAdd(FName(UCataclysmSummonSkill::SummonReserveSharedWithStat)).Modifiers.Init(Shared, Rows);
+			Holder.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		};
+		Grant(1);
+		Test.TestEqual(TEXT("summon_reserve_shared_with is read: shared with one more, each reserves 7.5"),
+					   Skill->FervourReserveOfOne(), 7.5f, 0.001f);
+		Grant(2);
+		Test.TestEqual(TEXT("and two such rows share it between three, 5 each"), Skill->FervourReserveOfOne(), 5.0f, 0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Summon"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot reserves 15 again"),
+					   Skill->FervourReserveOfOne(), 15.0f, 0.001f);
+	}
+
+	/**
+	 * `strike_cracks_back_percent`, read by `UCataclysmStrikeSkill::CracksBackPercent` with the skill's tags as the swing
+	 * finds what it strikes. Searing Lash's skill enchantment, DEM-WHP-H-5, 2026-12-21. Asked with nothing granted it
+	 * answers nought; granted 70 on a line requiring `Slot.Heavy` it answers 70, and nought once the strike is retagged off
+	 * that slot. What is struck behind is `Cataclysm.ThirdSkillEnchantment.`'s.
+	 */
+	void ProbeStrikeCracksBackPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Heavy, TEXT("Radius=5; Angle=45; Burn=1"), TEXT("Type.Strike, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: nothing is struck behind"), Skill->CracksBackPercent(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeCracksBackPercentStat, 70.0f,
+						   TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("strike_cracks_back_percent is read: 70 granted gives 70"),
+					   Skill->CracksBackPercent(), 70.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(TEXT("and the same skill retagged off the heavy slot gives nought"),
+					   Skill->CracksBackPercent(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `strike_tears_out_of_pinned_percent`, read by `UCataclysmStrikeSkill::TearsOutOfPinnedPercent` with the skill's tags
+	 * as the swing strikes. Impale's skill enchantment, DEM-SPR-H-4, 2026-12-21. Asked as the stat above is, at 200. What
+	 * the tear strikes, and the pin it ends, are `Cataclysm.ThirdSkillEnchantment.`'s.
+	 */
+	void ProbeStrikeTearsOutOfPinnedPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Heavy,
+			TEXT("Radius=4; Angle=30; MaxTargets=1; ForcedMovement=Pin; ForcedMovementDuration=4"),
+			TEXT("Type.Strike, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: nothing is torn out"), Skill->TearsOutOfPinnedPercent(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeTearsOutOfPinnedPercentStat, 200.0f,
+						   TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("strike_tears_out_of_pinned_percent is read: 200 granted gives 200"),
+					   Skill->TearsOutOfPinnedPercent(), 200.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(TEXT("and the same skill retagged off the heavy slot gives nought"),
+					   Skill->TearsOutOfPinnedPercent(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `cash_in_dealt_to_struck_percent`, read by `UCataclysmStrikeSkill::CashInDealtToStruckPercent` with the skill's tags
+	 * once a cash-in has dealt what it did. Quietus's skill enchantment, DTH-FST-U-1, 2026-12-21. Asked as the stats above
+	 * are, at 40 on a line requiring `Slot.Ultimate`. What the enemy struck then loses is
+	 * `Cataclysm.ThirdSkillEnchantment.`'s.
+	 */
+	void ProbeCashInDealtToStruckPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=2.5; Angle=60; MaxTargets=1; CashInRadius=10"),
+			TEXT("Type.Strike, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no share is dealt"), Skill->CashInDealtToStruckPercent(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::CashInDealtToStruckPercentStat, 40.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("cash_in_dealt_to_struck_percent is read: 40 granted gives 40"),
+					   Skill->CashInDealtToStruckPercent(), 40.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->CashInDealtToStruckPercent(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `trap_blast_grows_metres_per_second`, read by `ACataclysmMinion::TrapBlastGrowsCmPerSecondFor` with the tags of the
+	 * skill whose trap it is, as the trap casts it. Impaler's skill enchantment, WAR-SPR-H-2, 2026-12-21. Asked of the
+	 * holder with nothing granted it answers nought; granted 0.5 on a line requiring `Slot.Heavy` it answers 50 cm a second
+	 * for a heavy skill's tags and nought for another slot's. How the circle grows is
+	 * `Cataclysm.ThirdSkillEnchantment.`'s.
+	 */
+	void ProbeTrapBlastGrowsMetresPerSecond(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const FGameplayTagContainer OfAHeavy = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Trap, Slot.Heavy"));
+		const FGameplayTagContainer OfASpecial = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Trap, Slot.Special"));
+		Test.TestEqual(TEXT("nothing granted: a trap's circle does not grow"),
+					   ACataclysmMinion::TrapBlastGrowsCmPerSecondFor(Holder.Actor, OfAHeavy), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, ACataclysmMinion::TrapBlastGrowsMetresPerSecondStat, 0.5f, TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("trap_blast_grows_metres_per_second is read: 0.5 granted gives 50 cm a second"),
+					   ACataclysmMinion::TrapBlastGrowsCmPerSecondFor(Holder.Actor, OfAHeavy), 50.0f, 0.01f);
+		Test.TestEqual(TEXT("and a skill of another slot gives nought"),
+					   ACataclysmMinion::TrapBlastGrowsCmPerSecondFor(Holder.Actor, OfASpecial), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `projectile_fired_from_a_gadget`, read by `UCataclysmProjectileSkill::FiredFromAGadgetWithRows` as the skill is
+	 * pressed. Armor Piercing Bolt's skill enchantment, 2026-12-21. No with nothing granted; yes with 1 granted on a line
+	 * requiring `Slot.Heavy`; no once the skill is retagged off that slot. Which gadget fires it is
+	 * `Cataclysm.ThirdSkillEnchantment.`'s.
+	 */
+	void ProbeProjectileFiredFromAGadget(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Crossbow, Slot.Heavy"));
+		Test.TestFalse(TEXT("nothing granted: its user fires it"), Skill->FiredFromAGadgetWithRows());
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileFiredFromAGadgetStat, 1.0f, TEXT("Slot.Heavy"));
+		Test.TestTrue(TEXT("projectile_fired_from_a_gadget is read: 1 granted on the heavy slot fires it from a gadget"),
+					  Skill->FiredFromAGadgetWithRows());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Crossbow"));
+		Test.TestFalse(TEXT("and the same skill retagged off the heavy slot is fired by its user"),
+					   Skill->FiredFromAGadgetWithRows());
+	}
+
+	/**
+	 * `tether_most_enemies`, read by `UCataclysmProjectileSkill::TetherMostEnemies` with the skill's tags as the skill binds
+	 * its line. Tether's skill enchantment, DEM-WHP-S-2, 2026-12-21. The row's own 2 with nothing granted; 4 with 4 granted
+	 * on a line requiring `Slot.Special`; 2 again with 1 granted, since a row never binds fewer; and 2 once the skill is
+	 * retagged off that slot. The lines bound, and the larger of two rows, are `Cataclysm.ThirdSkillEnchantment.`'s.
+	 */
+	void ProbeTetherMostEnemies(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Special, TEXT("Range=12; TetherTargets=2; TetherLength=5; TetherDuration=8"),
+			TEXT("Type.Projectile, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a projectile skill that binds a line"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it binds its row's two"), Skill->TetherMostEnemies(), 2);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::TetherMostEnemiesStat, 1.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("1 granted: still its row's two"), Skill->TetherMostEnemies(), 2);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::TetherMostEnemiesStat, 4.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("tether_most_enemies is read: 4 granted gives 4"), Skill->TetherMostEnemies(), 4);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot binds its row's two"),
+					   Skill->TetherMostEnemies(), 2);
+	}
+
+	/**
+	 * THE FOURTH BATCH'S STATS OF A HEAVY SKILL OF CLASS `T`, whose tag of what it is is `Kind`, 2026-12-21, each asked in
+	 * one way: `Read`, its one reader, answers nought with nothing granted; `Answer` once `Granted` is granted on a line
+	 * requiring `Slot.Heavy`; and nought once the same skill is retagged off that slot. What each does to a use is
+	 * `Cataclysm.FourthSkillEnchantment.`'s.
+	 */
+	template <typename T>
+	void ProbeAHeavySkillsStat(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Cell, const TCHAR* Kind,
+							   float Granted, float Answer, TFunctionRef<float(const T&)> Read)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		T* Skill = ImpSnareReapingSkillOn<T>(Holder, ECataclysmAbilitySlot::Heavy, Cell,
+											 *FString::Printf(TEXT("%s, Slot.Heavy"), Kind));
+		if (!Test.TestNotNull(TEXT("a heavy skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(*FString::Printf(TEXT("%s: nothing granted gives nought"), Stat), Read(*Skill), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, Stat, Granted, TEXT("Slot.Heavy"));
+		Test.TestEqual(*FString::Printf(TEXT("%s is read: %.1f granted"), Stat, Granted), Read(*Skill), Answer, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(Kind);
+		Test.TestEqual(*FString::Printf(TEXT("%s: the same skill retagged off the heavy slot gives nought"), Stat),
+					   Read(*Skill), 0.0f, 0.01f);
+	}
+
+	void ProbeAHeavyStrikesStat(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Cell, float Granted, float Answer,
+								TFunctionRef<float(const UCataclysmStrikeSkill&)> Read)
+	{
+		ProbeAHeavySkillsStat<UCataclysmStrikeSkill>(Test, Stat, Cell, TEXT("Type.Strike"), Granted, Answer, Read);
+	}
+
+	void ProbeAHeavyProjectilesStat(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Cell, float Granted,
+									float Answer, TFunctionRef<float(const UCataclysmProjectileSkill&)> Read)
+	{
+		ProbeAHeavySkillsStat<UCataclysmProjectileSkill>(Test, Stat, Cell, TEXT("Type.Projectile"), Granted, Answer, Read);
+	}
+
+	/** `strike_onto_one_armoured_percent_per_other`: Sundering Arc, WAR-GAX-H-6. */
+	void ProbeStrikeOntoOneArmoured(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeOntoOneArmouredPercentPerOtherStat,
+							   TEXT("Radius=4; Angle=120"), 25.0f, 25.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.OntoOneArmouredPercentPerOther(); });
+	}
+
+	/** `strike_more_to_the_downed_percent`: Molten Crush, DEM-HAM-H-5. */
+	void ProbeStrikeMoreToTheDowned(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeMoreToTheDownedPercentStat,
+							   TEXT("Radius=3.5; Angle=80; Knockback=3"), 60.0f, 60.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.MoreToTheDownedPercent(); });
+	}
+
+	/** `strike_keeps_down_longer_seconds`: Molten Crush, DEM-HAM-H-5. */
+	void ProbeStrikeKeepsDownLonger(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeKeepsDownLongerSecondsStat,
+							   TEXT("Radius=3.5; Angle=80; Knockback=3"), 2.0f, 2.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.KeepsDownLongerSeconds(); });
+	}
+
+	/** `trap_cuts_each_for_seconds`: Gut Wire, WAR-DAG-H-2, a strike that places a trap. */
+	void ProbeTrapCutsEachForSeconds(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmSkillTemplate::TrapCutsEachForSecondsStat,
+							   TEXT("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1"), 5.0f, 5.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.TrapCutsEachForSeconds(); });
+	}
+
+	/** `strike_wound_bursts_percent`: Emberpierce, DEM-DAG-H-1. */
+	void ProbeStrikeWoundBurstsPercent(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeWoundBurstsPercentStat,
+							   TEXT("Radius=2.5; Angle=60; MaxTargets=1"), 70.0f, 70.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.WoundBurstsPercent(); });
+	}
+
+	/** `strike_wound_burst_metres`: Emberpierce, DEM-DAG-H-1. */
+	void ProbeStrikeWoundBurstMetres(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeWoundBurstMetresStat,
+							   TEXT("Radius=2.5; Angle=60; MaxTargets=1"), 2.5f, 2.5f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.WoundBurstMetres(); });
+	}
+
+	/** `strike_from_own_ground_metres`: Molten Cleave, DEM-GAX-H-6; its reader answers in centimetres. */
+	void ProbeStrikeFromOwnGroundMetres(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeFromOwnGroundMetresStat, TEXT("Radius=4; Angle=120"), 8.0f,
+							   800.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.StrikesFromOwnGroundWithinCm(); });
+	}
+
+	/** `strike_from_own_ground_percent`: Molten Cleave, DEM-GAX-H-6. */
+	void ProbeStrikeFromOwnGroundPercent(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeFromOwnGroundPercentStat, TEXT("Radius=4; Angle=120"),
+							   50.0f, 50.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.StrikesFromOwnGroundPercent(); });
+	}
+
+	/** `strike_carries_you_to_last_striker_metres`: Searing Hook, DEM-FST-H-1; its reader answers in centimetres. */
+	void ProbeStrikeCarriesYouToLastStriker(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeCarriesYouToLastStrikerMetresStat,
+							   TEXT("Radius=2.5; Angle=60; MaxTargets=1"), 10.0f, 1000.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.CarriesYouToLastStrikerCm(); });
+	}
+
+	/** `strike_moves_necrosis_metres`: Soul Lash, DTH-WHP-H-7; its reader answers in centimetres. */
+	void ProbeStrikeMovesNecrosis(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeMovesNecrosisMetresStat,
+							   TEXT("Radius=5; Angle=45; Ailment=Necrosis"), 4.0f, 400.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.MovesNecrosisWithinCm(); });
+	}
+
+	/** `hold_walk_speed_percent`: Backswing, DEM-GS-H-2. */
+	void ProbeHoldWalkSpeed(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::HoldWalkSpeedPercentStat,
+							   TEXT("Radius=4.5; Angle=140; ChargeTime=2"), 30.0f, 30.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.WalksWhileHoldingPercent(); });
+	}
+
+	/** `projectile_arcs_on_to`: Compel, DEM-STF-H-2. */
+	void ProbeProjectileArcsOnTo(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyProjectilesStat(
+			Test, UCataclysmProjectileSkill::ProjectileArcsOnToStat,
+			TEXT("Range=14; Radius=1.5; Pierce=0; Speed=0; Burn=1; CommandStrike=1"), 3.0f, 3.0f,
+			[](const UCataclysmProjectileSkill& Skill) { return static_cast<float>(Skill.ArcsOnToWithRows()); });
+	}
+
+	/** `projectile_arcs_on_metres`: Compel, DEM-STF-H-2. */
+	void ProbeProjectileArcsOnMetres(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyProjectilesStat(
+			Test, UCataclysmProjectileSkill::ProjectileArcsOnMetresStat,
+			TEXT("Range=14; Radius=1.5; Pierce=0; Speed=0; Burn=1; CommandStrike=1"), 6.0f, 600.0f,
+			[](const UCataclysmProjectileSkill& Skill) { return Skill.ArcsOnCmWithRows(); });
+	}
+
+	/** `detonated_minions_lance_metres`: Marrow Lance, DTH-STF-H-1. */
+	void ProbeDetonatedMinionsLance(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyProjectilesStat(
+			Test, UCataclysmProjectileSkill::DetonatedMinionsLanceMetresStat,
+			TEXT("Range=14; Radius=1.2; Pierce=99; Speed=2400; Ailment=Necrosis; Detonates=1"), 8.0f, 800.0f,
+			[](const UCataclysmProjectileSkill& Skill) { return Skill.DetonatedMinionsLanceCm(); });
+	}
+
+	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
 	 * passively". The flag is granted after the turrets are placed, so each turret's step is called once by hand,
@@ -18462,8 +19612,9 @@ namespace CataclysmStatExemptionTest
 	/**
 	 * The three stats an aura's mana reserve is lowered by, each read by `UCataclysmCommand::ManaReserveFor`: ruled
 	 * 2026-11-27 under the owner's choice "Reserve, don't drain". ONE FIGHTER. THE CONTROL IS THE SAME FIGHTER BEFORE
-	 * THE STAT IS GRANTED: a stated 50 is reserved whole. Granted, `mana_reserve_reduction` flat 10 makes it 40,
-	 * `mana_reserve_percent_less` flat 50 makes it 25, and `mana_reserve` More -50 makes it 25.
+	 * THE STAT IS GRANTED: a stated 50 PERCENT of a maximum of 1,000 mana (a percentage since 2026-12-21, issue #3021)
+	 * is 500 mana. Granted, `mana_reserve_reduction` flat 10 makes it 40 percent and 400,
+	 * `mana_reserve_percent_less` flat 50 makes it 250, and `mana_reserve` More -50 makes it 250.
 	 *
 	 * WHAT THIS DOES NOT REACH. An aura switched on under them, the 75% cap and the floor: `Cataclysm.AuraReservation.`.
 	 */
@@ -18484,12 +19635,13 @@ namespace CataclysmStatExemptionTest
 		{
 			return;
 		}
-		Test.TestEqual(*FString::Printf(TEXT("control: with no %s a stated 50 is reserved whole"), Stat),
-					   UCataclysmCommand::ManaReserveFor(System, 50.0f, FGameplayTagContainer()), 50.0f, 0.0001f);
+		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+		Test.TestEqual(*FString::Printf(TEXT("control: with no %s a stated 50 percent of 1,000 is 500"), Stat),
+					   UCataclysmCommand::ManaReserveFor(System, 50.0f, FGameplayTagContainer()), 500.0f, 0.001f);
 		GrantOne(System, Stat, Bucket, Value);
 		Test.TestEqual(*FString::Printf(TEXT("with %s at %.0f it is %.0f, so ManaReserveFor really reads it"), Stat,
 										Value, Expected),
-					   UCataclysmCommand::ManaReserveFor(System, 50.0f, FGameplayTagContainer()), Expected, 0.0001f);
+					   UCataclysmCommand::ManaReserveFor(System, 50.0f, FGameplayTagContainer()), Expected, 0.001f);
 	}
 
 	/**
@@ -19202,6 +20354,34 @@ namespace CataclysmStatExemptionTest
 			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 0.0f);
 	}
 
+	/**
+	 * `fervour_on_far_enemy_death_to_a_minion`, read by `UCataclysmFervour::GainOnEnemyDeathNearby` for a follower's kill
+	 * beyond its 10 metres: the Necromancer's starting node, the owner's tree edit of 2026-12-21. A death 20 metres away
+	 * each time. THE CONTROLS: with no row a follower's kill pays nothing, and with it one no follower made pays nothing.
+	 */
+	void ProbeFervourOnFarEnemyDeathToAMinion(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveFervourPool(Fighter);
+		const auto Gained = [&Fighter](bool bToAFollower)
+		{
+			return UCataclysmFervour::GainOnEnemyDeathNearby(Fighter.AbilitySystem, /*MetresAway=*/20.0f, bToAFollower);
+		};
+		Test.TestEqual(TEXT("control: with no fervour_on_far_enemy_death_to_a_minion a follower's kill 20 m away pays "
+							"nothing"), Gained(true), 0.0f, 0.001f);
+		GrantFlat(Fighter.Actor, UCataclysmFervour::OnFarEnemyDeathToAFollowerStat, 2.0f);
+		Test.TestEqual(TEXT("with it at 2 it pays 2, so GainOnEnemyDeathNearby really reads it"), Gained(true), 2.0f,
+					   0.001f);
+		Test.TestEqual(TEXT("control: a death as far away that no follower caused pays nothing"), Gained(false), 0.0f,
+					   0.001f);
+	}
+
 	/** One flat row on each named stat, and nothing else: for a probe needing two stats at once. */
 	void GrantFlatLines(FScopedFighter& Fighter, const TArray<TPair<const TCHAR*, float>>& Flats)
 	{
@@ -19217,6 +20397,32 @@ namespace CataclysmStatExemptionTest
 			Line.Modifiers = {Row};
 		}
 		Fighter.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+	}
+
+	/**
+	 * `fervour_move_decay_grace_seconds`, read by `UCataclysmFervour::MoveDecayStep`. The Singularity's tree (2026-12-21).
+	 * A decay of 10 a second whose wait has just begun: with no seconds of wait it runs, with 4 it takes nothing.
+	 */
+	void ProbeFervourMoveDecayGraceSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 50.0f);
+		Fighter.AbilitySystem->NoteMoveDecayRestarted();
+		GrantFlatLines(Fighter, {{UCataclysmFervour::MoveDecayPerSecondStat, 10.0f}});
+		Test.TestEqual(TEXT("fervour_move_decay_grace_seconds absent: a second of the decay takes 10 at once"),
+					   UCataclysmFervour::MoveDecayStep(Fighter.AbilitySystem, 1.0f), -10.0f, 0.001f);
+		GrantFlatLines(Fighter, {{UCataclysmFervour::MoveDecayPerSecondStat, 10.0f},
+								 {UCataclysmFervour::MoveDecayGraceSecondsStat, 4.0f}});
+		Test.TestEqual(TEXT("fervour_move_decay_grace_seconds is asked for, so for 4 seconds it takes nothing"),
+					   UCataclysmFervour::MoveDecayStep(Fighter.AbilitySystem, 1.0f), 0.0f, 0.001f);
 	}
 
 	/**
@@ -19333,46 +20539,6 @@ namespace CataclysmStatExemptionTest
 		Test.TestFalse(TEXT("with 50 and its summoner at full health it does not, so the notice really reads it"),
 					   bDeadWithTheRow);
 		Test.TestEqual(TEXT("and is left at 1 health"), LeftWithTheRow, 1.0f, 0.001f);
-	}
-
-	void ProbeMinionHealthPercentOfYoursPerOtherMinion(FAutomationTestBase& Test)
-	{
-		// `minion_health_percent_of_yours_per_other_minion`, read by `UCataclysmRegeneration::BoundBonesStep`: the
-		// Necromancer's Bound Bones, the Death trees' slice C6d2 (2026-11-25). A summoner of 10,000 maximum health with
-		// three Imps. THE CONTROL: with no row a step adds nothing. With 5, the first Imp gains 5% of 10,000 for each of
-		// the other two, 1,000, to its maximum and to its health.
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		FScopedFighter Summoner(World, /*AttackDamage=*/0.0f);
-		Summoner.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), TargetHealthPool);
-		AtHealthShare(Summoner, 1.0f);
-		TArray<ACataclysmMinion*> Imps;
-		for (int32 Index = 0; Index < 3; ++Index)
-		{
-			Imps.Add(ACataclysmMinion::Spawn(Summoner.Actor, FVector(3.0f * M, (Index - 1) * 3.0f * M, 0),
-											 /*Lifetime=*/20.0f, /*bBurns=*/false, TEXT("Imp")));
-		}
-		UAbilitySystemComponent* First = UCataclysmTargeting::AbilitySystemOf(Imps[0]);
-		if (!Test.TestNotNull(TEXT("minion_health_percent_of_yours_per_other_minion: three Imps"),
-							  Imps[1] && Imps[2] ? First : nullptr))
-		{
-			return;
-		}
-		const float MaximumBefore = First->GetNumericAttribute(Vital::GetMaxHealthAttribute());
-		const float HealthBefore = First->GetNumericAttribute(Vital::GetHealthAttribute());
-		UCataclysmRegeneration::BoundBonesStep(Imps[0]);
-		const float MaximumWithNoRow = First->GetNumericAttribute(Vital::GetMaxHealthAttribute());
-		GrantFlatLines(Summoner, {{UCataclysmRegeneration::BoundBonesStat, 5.0f}});
-		UCataclysmRegeneration::BoundBonesStep(Imps[0]);
-		Test.TestEqual(TEXT("control: with no row a step adds nothing"), MaximumWithNoRow, MaximumBefore, 0.01f);
-		Test.TestEqual(TEXT("with 5, 1,000 for the two others, so BoundBonesStep really reads it"),
-					   First->GetNumericAttribute(Vital::GetMaxHealthAttribute()), MaximumBefore + 1000.0f, 0.01f);
-		Test.TestEqual(TEXT("and gained as health"), First->GetNumericAttribute(Vital::GetHealthAttribute()),
-					   HealthBefore + 1000.0f, 0.01f);
 	}
 
 	void ProbeDeathMarksHeld(FAutomationTestBase& Test)
@@ -19806,6 +20972,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("immune_to_stagger"), &ProbeConditionedImmuneToStagger},
 			// AND UNBROKEN'S SHARE OF A HIT TAKEN FROM FERVOUR, the owner's Bulwark tree edit (2026-12-21).
 			{TEXT("hit_share_taken_from_fervour"), &ProbeConditionedHitShareTakenFromFervour},
+			// AND UNBREAKING'S LIMIT ON ONE HIT, the owner's Ravager tree edit (2026-12-21).
+			{TEXT("single_hit_cap_percent_of_maximum_health"), &ProbeConditionedSingleHitCap},
+			// AND VITAL STRIKES AND UNSTOPPABLE, the owner's Berserker tree edit (2026-12-21).
+			{TEXT("every_blow_is_critical"), &ProbeConditionedEveryBlowIsCritical},
+			{TEXT("attacks_counted_at_full_fervour"), &ProbeConditionedAttacksCountedAtFullFervour},
 			{TEXT("retaliation_cannot_be_mitigated"), &ProbeConditionedRetaliationCannotBeMitigated},
 			{TEXT("retaliation_radius_metres"), &ProbeConditionedRetaliationRadius},
 			{TEXT("melee_arc_full_circle"), &ProbeConditionedMeleeArcFullCircle},
@@ -19821,9 +20992,15 @@ namespace CataclysmStatExemptionTest
 			{TEXT("boss_hits_counted_as_a_kill_every"), &ProbeConditionedBossHitsCountedAsAKill},
 			{TEXT("fervour_kill_decay_per_second"), &ProbeConditionedFervourKillDecayPerSecond},
 			{TEXT("fervour_kill_decay_grace_seconds"), &ProbeConditionedFervourKillDecayGraceSeconds},
+			// AND THE RAVAGER'S DECAY, for the enchantment "Your Fervour does not decay out of combat" (2026-12-21).
+			{TEXT("fervour_decay_per_second"), &ProbeConditionedFervourDecayPerSecond},
+			// AND THE SINGULARITY'S GENERATOR, for Greater Mass, and its decay, for that enchantment (2026-12-21).
+			{TEXT("fervour_per_enemy_moved"), &ProbeConditionedFervourPerEnemyMoved},
+			{TEXT("fervour_move_decay_per_second"), &ProbeConditionedFervourMoveDecayPerSecond},
+			// AND THE DECAY OUT OF COMBAT, for Reaper's Due, which stops every class's decay near a Boss (the same day).
+			{TEXT("fervour_decay_out_of_combat_per_second"), &ProbeConditionedFervourDecayOutOfCombatPerSecond},
 			{TEXT("health_cost_suppressed"),   &ProbeConditionedHealthCostSuppressed},
 			{TEXT("movement_speed_reduction_suppressed"), &ProbeConditionedMovementSpeedReductionSuppressed},
-			{TEXT("nova_damage_of_missing_health"), &ProbeConditionedNovaDamageOfMissingHealth},
 			{TEXT("fervour_lost_to_healing"),  &ProbeConditionedFervourLostToHealing},
 			{TEXT("armor_penetration"),        &ProbeConditionedArmorPenetration},
 			{TEXT("block_chance"),             &ProbeConditionedBlockChance},
@@ -19843,6 +21020,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("resistance_void"),       [](FAutomationTestBase& Test) { ProbeConditionedResistance(Test, 7); }},
 			// THE DEATH LINE'S FINISHING SLICE E (2026-11-26): Ever Moving's share of evasion, under `while_moving`.
 			{TEXT("evasion_against_area_percent"), &ProbeEvasionAgainstArea},
+			// AND LOW LIFE'S SECOND COUNT, the owner's Masochist tree edit (2026-12-21).
+			{TEXT("fervour_held_counts_twice_up_to"), &ProbeConditionedFervourHeldCountsTwice},
 		};
 		return Made;
 	}
@@ -20547,19 +21726,15 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * THE SABOTEUR'S TRAP TIMING, ruled 2026-11-25 (the C1 plan): four figures of the player's, each against a control
-	 * without it.
-	 * - `traps_arm_instantly` (`ACataclysmMinion::SkillTrapArmingSecondsFor`): one second without it, none with it.
-	 * - `trap_arming_seconds_added` (the same reader): one second without it, two with 1 of it.
-	 * - `trap_arming_seconds_less_per_other_trap` (the same reader): with a second trap of the player's standing, one
-	 *   second without it, three quarters with 0.25 of it.
+	 * DELAYED FUSE'S TWO FIGURES, ruled 2026-11-25 (the C1 plan), each against a control without it.
+	 * - `trap_arming_seconds_added` (`ACataclysmMinion::SkillTrapArmingSecondsFor`): one second without it, two with 1 of it.
 	 * - `traps_not_set_off_while_arming` (`ACataclysmMinion::SetOffSkillTrapsNear`): an unarmed trap is passed over with
 	 *   it, and recorded without it. The flagged call comes first, since a recorded trap joins the chain and is never
 	 *   chosen again in it.
 	 *
 	 * WHAT THIS DOES NOT REACH. A trap arming or set off by them: `Cataclysm.SaboteurTrapTiming.`.
 	 */
-	void ProbeTrapTiming(FAutomationTestBase& Test, int32 Which)
+	void ProbeTrapTiming(FAutomationTestBase& Test, bool bSpares)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -20571,18 +21746,11 @@ namespace CataclysmStatExemptionTest
 			FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false));
 		const float Plain = ACataclysmMinion::SkillTrapArmSeconds;
 
-		if (Which <= 1)
+		if (!bSpares)
 		{
 			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
 			Test.TestEqual(TEXT("control: with no row a trap arms in its ruled second"),
 						   ACataclysmMinion::SkillTrapArmingSecondsFor(Fighter.Actor, TrapTags), Plain, 0.0001f);
-			if (Which == 0)
-			{
-				GrantFlat(Fighter.Actor, ACataclysmMinion::TrapsArmInstantlyStat, 1.0f);
-				Test.TestEqual(TEXT("with traps_arm_instantly it arms at once, so SkillTrapArmingSecondsFor reads it"),
-							   ACataclysmMinion::SkillTrapArmingSecondsFor(Fighter.Actor, TrapTags), 0.0f, 0.0001f);
-				return;
-			}
 			GrantFlat(Fighter.Actor, ACataclysmMinion::TrapArmingSecondsAddedStat, 1.0f);
 			Test.TestEqual(TEXT("with 1 of trap_arming_seconds_added it arms in two, so SkillTrapArmingSecondsFor reads it"),
 						   ACataclysmMinion::SkillTrapArmingSecondsFor(Fighter.Actor, TrapTags), Plain + 1.0f, 0.0001f);
@@ -20609,24 +21777,6 @@ namespace CataclysmStatExemptionTest
 			ACataclysmMinion::PlaceSkillTrap(Player, ECataclysmAbilitySlot::Heavy, FVector(300.0f, 0.0f, 0.0f));
 		if (!Test.TestNotNull(TEXT("a trap is placed"), First))
 		{
-			return;
-		}
-
-		if (Which == 2)
-		{
-			ACataclysmMinion* Second =
-				ACataclysmMinion::PlaceSkillTrap(Player, ECataclysmAbilitySlot::Heavy, FVector(600.0f, 0.0f, 0.0f));
-			if (!Test.TestNotNull(TEXT("a second trap is placed"), Second))
-			{
-				return;
-			}
-			Test.TestEqual(TEXT("control: with a second trap standing and no row, the first arms in its second"),
-						   ACataclysmMinion::SkillTrapArmingSecondsFor(Player, TrapTags, First), Plain, 0.0001f);
-			GrantFlats(Player, {{Converted, 1.0f},
-								{FName(ACataclysmMinion::TrapArmingSecondsLessPerOtherTrapStat), 0.25f}});
-			Test.TestEqual(TEXT("with 0.25 of trap_arming_seconds_less_per_other_trap it arms in three quarters, so "
-								"SkillTrapArmingSecondsFor reads it"),
-						   ACataclysmMinion::SkillTrapArmingSecondsFor(Player, TrapTags, First), Plain - 0.25f, 0.0001f);
 			return;
 		}
 
@@ -20890,7 +22040,7 @@ namespace CataclysmStatExemptionTest
 					   Threat->ThreatOf(Player, Held).AgainstPlayer, 20.0f, 0.001f);
 	}
 
-	/** `minion_damage_taken`, read by `UCataclysmDamageCalculation`'s step 6a (Grave Pact). */
+	/** `minion_damage_taken`, read by `UCataclysmDamageCalculation`'s step 6a (Called to Heel). */
 	void ProbeMinionDamageTaken(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -21623,6 +22773,18 @@ namespace CataclysmStatExemptionTest
 						  bWith);
 			return;
 		}
+		case 13:
+		{
+			ACataclysmRemainsMarker* Elites = Remains();
+			Elites->RarityStep = 1;
+			const int32 Plain = UCataclysmRemains::RarityTakenFrom(Holder.Actor, Elites);
+			GrantFlat(Holder.Actor, UCataclysmRemains::TakesRarityStat, 1.0f);
+			const int32 With = UCataclysmRemains::RarityTakenFrom(Holder.Actor, Elites);
+			Test.TestEqual(TEXT("minion_on_remains_takes_rarity: control, without it an Elite's remains are any others"),
+						   Plain, 0);
+			Test.TestEqual(TEXT("and with it a raise takes the Elite's rung, so RarityTakenFrom really reads it"), With, 1);
+			return;
+		}
 		case 2:
 		{
 			const float Plain = UCataclysmRemains::ReserveOnRemains(Holder.Actor, 10.0f);
@@ -21821,7 +22983,7 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * The Necromancer's army's fourteen stats with no attribute, the Death line's finishing slice B (2026-11-26), each
+	 * The Necromancer's army's stats with no attribute, the Death line's finishing slice B (2026-11-26) and since, each
 	 * read by `UCataclysmNecromancerArmy`: `Which` picks one. A commander with a pool of 150 and an Imp of its own, the
 	 * army's rolls pinned at 0. THE CONTROL in each: the same reading with no row answers otherwise. What each does in
 	 * play is `CataclysmNecromancerArmyTests.cpp`'s.
@@ -21977,6 +23139,71 @@ namespace CataclysmStatExemptionTest
 			Stat = Army::LoneRevenantHeldStat;
 			Value = 1.0f;
 			Read = [&]() { return Army::LoneRevenantHeld(Commander.Actor) ? 1.0f : 0.0f; };
+			break;
+		case 15:
+		{
+			// GRAVE PACT (2026-12-21): the Imp dies in place of a permanent one 2 metres from it.
+			Stat = Army::AnotherDiesForAPermanentOneStat;
+			Value = 30.0f;
+			ACataclysmMinion* Lasting = ACataclysmMinion::Spawn(Commander.Actor, FVector(5.0f * M, 0, 0), 60.0f, false,
+																TEXT("BarrowGuard"));
+			Army::MakePermanent(Lasting);
+			Read = [Lasting]() { return Army::AnotherDiesFor(Lasting) ? 1.0f : 0.0f; };
+			break;
+		}
+		case 16:
+			// BONE ARMOUR (2026-12-21): the Imp 3 metres off takes a hit of all the commander's maximum health for it.
+			Stat = Army::TakesHitsAbovePercentStat;
+			Value = 10.0f;
+			Read = [&]()
+			{
+				return Army::LeftAfterAMinionTakes(
+					Commander.AbilitySystem, Other.Actor,
+					Commander.AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute()));
+			};
+			break;
+		case 17:
+			// BOUND BONES (2026-12-21): of a hit of 10 on one of two Imps, the struck one keeps 5.
+			Stat = Army::HitsDividedStat;
+			Value = 1.0f;
+			ACataclysmMinion::Spawn(Commander.Actor, FVector(5.0f * M, 0, 0), 60.0f, false, TEXT("Imp"));
+			Read = [&]() { return Army::OwnPartOfADividedHit(Imp, Other.Actor, 10.0f); };
+			break;
+		case 18:
+		{
+			// STRENGTH IN NUMBERS (2026-12-21): told the commander hit an enemy, the Imp 2 metres from it strikes it. The
+			// commander's side is a creature that owns it.
+			ACataclysmEnemyCharacter* Side =
+				World->SpawnActor<ACataclysmEnemyCharacter>(FVector(0, 500.0f * M, 0), FRotator::ZeroRotator);
+			ACataclysmEnemyCharacter* Enemy =
+				World->SpawnActor<ACataclysmEnemyCharacter>(FVector(5.0f * M, 0, 0), FRotator::ZeroRotator);
+			if (!Test.TestTrue(TEXT("a side for the commander and an enemy"), Side && Enemy))
+			{
+				return;
+			}
+			Side->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+			Commander.Actor->SetOwner(Side);
+			Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Enemy->SetHealth(100000.0f);
+			Stat = Army::StrikesWhatYouHitPercentStat;
+			Value = 25.0f;
+			Read = [&, Enemy]()
+			{
+				Army::NoteYourHit(Commander.Actor, Enemy);
+				Army::StrikeWithYou(Commander.Actor);
+				return static_cast<float>(Imp->AttacksMade);
+			};
+			break;
+		}
+		case 19:
+			// GATHERING DARK (2026-12-21): a skill aimed 5 metres ahead starts from the Imp at 3.
+			Stat = Army::SkillStartsFromMinionMetresStat;
+			Value = 15.0f;
+			Read = [&]()
+			{
+				const FGameplayTagContainer None;
+				return Army::MinionASkillStartsFrom(Commander.Actor, None, FVector(5.0f * M, 0, 0)) == Imp ? 1.0f : 0.0f;
+			};
 			break;
 		default:
 			Stat = Army::ReserveStat;
@@ -22269,6 +23496,13 @@ namespace CataclysmStatExemptionTest
 			[](const AActor* Who) { return ACataclysmMinion::TrapsMostActiveFor(Who); }, TEXT("TrapsMostActiveFor"));
 	}
 
+	void ProbeTrapReplacesOldestMorePercent(FAutomationTestBase& Test)
+	{
+		ProbeWindowTwoReader(Test, ACataclysmMinion::TrapReplacesOldestMorePercentStat, 50.0f, 50.0f,
+			[](const AActor* Who) { return ACataclysmMinion::TrapReplacesOldestMorePercentFor(Who); },
+			TEXT("TrapReplacesOldestMorePercentFor"));
+	}
+
 	void ProbeTrapCopyOnPlaceChance(FAutomationTestBase& Test)
 	{
 		ProbeWindowTwoReader(Test, ACataclysmMinion::TrapCopyOnPlaceChanceStat, 10.0f, 10.0f,
@@ -22294,6 +23528,166 @@ namespace CataclysmStatExemptionTest
 		ProbeWindowTwoReader(Test, ACataclysmMinion::CoordinatedStrikeAllGadgetsStat, 1.0f, 1.0f,
 			[](const AActor* Who) { return ACataclysmMinion::CoordinatedStrikeReachesEveryGadgetFor(Who) ? 1.0f : 0.0f; },
 			TEXT("CoordinatedStrikeReachesEveryGadgetFor"));
+	}
+
+	/** Mechanical Familiar's `gadgets_evade_with_your_evasion`, read by `ACataclysmMinion::PlayerItEvadesAs`: nobody's for a
+	 * gadget of a summoner without it, and the summoner's own with it. The Saboteur tree edit, 2026-12-21. */
+	void ProbeGadgetsEvadeWithYourEvasion(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		GrantFlats(Holding.Actor, {{FName(ACataclysmMinion::GadgetsEvadeWithYourEvasionStat), 1.0f}});
+		const ACataclysmMinion* Unheld = SpawnWindowTwoGadget(Plain.Actor);
+		const ACataclysmMinion* Held = SpawnWindowTwoGadget(Holding.Actor);
+		if (!Test.TestTrue(TEXT("gadgets_evade_with_your_evasion: two gadgets"), Unheld && Held))
+		{
+			return;
+		}
+		Test.TestTrue(TEXT("a gadget of a summoner without gadgets_evade_with_your_evasion evades as nobody"),
+					  Unheld->PlayerItEvadesAs() == nullptr);
+		Test.TestTrue(TEXT("one of a summoner holding it evades as the summoner, so PlayerItEvadesAs really reads it"),
+					  Held->PlayerItEvadesAs() == Holding.AbilitySystem);
+	}
+
+	/** Combat Engineer's `gadget_shots_pass_through_walls`, read by `ACataclysmMinion::ShotsPassThroughWalls`: no for a gadget
+	 * of a summoner without it, and yes with it. The Saboteur tree edit, 2026-12-21. */
+	void ProbeGadgetShotsPassThroughWalls(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		GrantFlats(Holding.Actor, {{FName(ACataclysmMinion::GadgetShotsPassThroughWallsStat), 1.0f}});
+		const ACataclysmMinion* Unheld = SpawnWindowTwoGadget(Plain.Actor);
+		const ACataclysmMinion* Held = SpawnWindowTwoGadget(Holding.Actor);
+		if (!Test.TestTrue(TEXT("gadget_shots_pass_through_walls: two gadgets"), Unheld && Held))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("walls stop the shots of a gadget without gadget_shots_pass_through_walls"),
+					   Unheld->ShotsPassThroughWalls());
+		Test.TestTrue(TEXT("and not with 1 granted, so ShotsPassThroughWalls really reads it"), Held->ShotsPassThroughWalls());
+	}
+
+	/** Volatile Mixture's `trap_burning_patch_seconds`, read by `UCataclysmSkillTemplate::LeaveTheTrapsBurningPatch` as a trap's
+	 * cast begins: a trap of a player without it leaves no ground, and with 2 granted one zone staying 2 seconds. The Saboteur
+	 * tree edit, 2026-12-21. */
+	void ProbeTrapBurningPatchSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		FCataclysmWeaponSkill Blast;
+		Blast.Name = TEXT("A Trap Of The Probe");
+		Blast.Slot = ECataclysmAbilitySlot::Special;
+		Blast.Shape = ECataclysmSkillShape::Strike;
+		Blast.Params = UCataclysmSkillShapes::ParseParams(TEXT("PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360"));
+		Blast.Tags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Trap, Slot.Special"));
+		Blast.DamagePercent = 100.0f;
+		// THE SECONDS THE GROUND OF ONE TRAP THAT GOES OFF WITH NO ENEMY NEAR STAYS, or -1 where it leaves none.
+		const auto PatchSeconds = [&]()
+		{
+			ACataclysmMinion* Trap = ACataclysmMinion::PlaceRowTrap(Holder.Actor, Blast, FVector(1000.0f, 0.0f, 0.0f),
+																	/*bReservesFervour=*/false);
+			if (!Trap || !Trap->TriggerSkillTrap(nullptr))
+			{
+				return -2.0f;
+			}
+			float Seconds = -1.0f;
+			for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+			{
+				if (IsValid(*It))
+				{
+					Seconds = It->GetLifeSpan();
+					It->Destroy();
+				}
+			}
+			return Seconds;
+		};
+		Test.TestEqual(TEXT("nothing granted: a trap that goes off leaves no ground"), PatchSeconds(), -1.0f, 0.001f);
+		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::TrapBurningPatchSecondsStat, 2.0f);
+		Test.TestEqual(TEXT("trap_burning_patch_seconds is read: 2 granted leaves ground for 2 seconds"), PatchSeconds(), 2.0f,
+					   0.01f);
+	}
+
+	/** Field Engineer's `gadget_skills_never_wait`, read by `UCataclysmAbilitySystemComponent::MayBeginBesideAnother` with the
+	 * pressed skill's tags: with another skill in use, a skill placing a Bolt Turret waits without it and not with 1 granted,
+	 * and a skill placing nothing waits either way. The Saboteur tree edit, 2026-12-21. */
+	void ProbeGadgetSkillsNeverWait(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Shot = ProjectileSkillOn(Holder);
+		const auto Give = [&](TSubclassOf<UCataclysmGameplayAbility> Class, ECataclysmAbilitySlot Slot) -> UCataclysmSkillTemplate*
+		{
+			const FGameplayAbilitySpecHandle Handle =
+				Holder.AbilitySystem->GiveAbilityInSlot(Class, Slot, /*Level=*/1, Holder.Actor);
+			FGameplayAbilitySpec* Spec = Handle.IsValid() ? Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+			return Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+		};
+		UCataclysmSkillTemplate* Turret = Give(UCataclysmDeployableSkill::StaticClass(), ECataclysmAbilitySlot::Ultimate);
+		const UCataclysmSkillTemplate* InUse = Give(UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy);
+		if (!Test.TestTrue(TEXT("gadget_skills_never_wait: three skills"), Shot && Turret && InUse))
+		{
+			return;
+		}
+		Turret->Params = UCataclysmSkillShapes::ParseParams(TEXT("Duration=600; Minions=BoltTurret:1"));
+		Turret->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Deployable, Type.Minion"));
+		Holder.AbilitySystem->NoteSkillUseBegan(InUse->GetCurrentAbilitySpecHandle(), /*SwingSeconds=*/5.0f,
+												/*bWholeRunBlocks=*/false);
+		const auto Waits = [&](const UCataclysmSkillTemplate* Pressed)
+		{ return Holder.AbilitySystem->ASkillInUseBlocks(Pressed->GetCurrentAbilitySpecHandle()); };
+		Test.TestTrue(TEXT("nothing granted: the turret's skill waits for the skill in use"), Waits(Turret));
+		GrantFlat(Holder.Actor, UCataclysmAbilitySystemComponent::GadgetSkillsNeverWaitStat, 1.0f);
+		Test.TestFalse(TEXT("gadget_skills_never_wait is read: 1 granted and it does not wait"), Waits(Turret));
+		Test.TestTrue(TEXT("and a skill that places no gadget still does"), Waits(Shot));
+	}
+
+	/** The Army of One's `strike_with_gadgets_percent`, read by `ACataclysmMinion::StrikeWithItsPlayer`: a gadget's hit brings
+	 * no strike of its summoner's without it, and one with 25. The Saboteur tree edit, 2026-12-21. */
+	void ProbeStrikeWithGadgetsPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Summoner = nullptr;
+		ACataclysmEnemyCharacter* Near = nullptr;
+		if (!AVeilPair(Test, World, /*Metres=*/8.0f, Summoner, Near))
+		{
+			return;
+		}
+		Near->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		const ACataclysmMinion* Gadget = SpawnWindowTwoGadget(Summoner);
+		if (!Test.TestNotNull(TEXT("strike_with_gadgets_percent: a gadget"), Gadget))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("without strike_with_gadgets_percent a gadget's hit brings no strike"),
+					   Gadget->StrikeWithItsPlayer(100.0f));
+		GrantFlats(Summoner, {{FName(ACataclysmMinion::StrikeWithGadgetsPercentStat), 25.0f}});
+		Test.TestTrue(TEXT("with 25 it does, so StrikeWithItsPlayer really reads it"), Gadget->StrikeWithItsPlayer(100.0f));
 	}
 
 	void ProbeGadgetPowerSurge(FAutomationTestBase& Test)
@@ -22643,6 +24037,404 @@ namespace CataclysmStatExemptionTest
 					   0.0f, 0.001f);
 	}
 
+	/**
+	 * `health_owed_counts_as_missing`, read by `UCataclysmHealthDebt::HealthCounted`. Deficit: "Health you owe counts as
+	 * missing for everything that asks how low your health is." A fighter at full health owing a quarter of it.
+	 */
+	void ProbeHealthOwedCountsAsMissing(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Owing(World, /*AttackDamage=*/0.0f);
+		UCataclysmClassResourceAttributeSet* Pools = NewObject<UCataclysmClassResourceAttributeSet>(Owing.Actor);
+		Owing.AbilitySystem->AddAttributeSetSubobject(Pools);
+		Owing.AbilitySystem->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetHealthOwedAttribute(),
+													 TargetHealthPool * 0.25f);
+		Test.TestEqual(TEXT("without health_owed_counts_as_missing a debt leaves the level of health alone"),
+					   UCataclysmHealthDebt::HealthCountedPercent(Owing.AbilitySystem), 100.0f, 0.01f);
+		HoldOnlyFlat(Owing.AbilitySystem, UCataclysmHealthDebt::OwedCountsAsMissingStat, 1.0f);
+		Test.TestEqual(TEXT("and with it the quarter owed is missing"),
+					   UCataclysmHealthDebt::HealthCountedPercent(Owing.AbilitySystem), 75.0f, 0.01f);
+	}
+
+	/**
+	 * `debuffs_copied_seconds`, read by `UCataclysmContagion::CopyEveryDebuff`. Doctrine Made Flesh: "every debuff on you
+	 * ... is also put on each enemy within 6 metres, for 2 seconds". A weakened holder and a creature a metre from it.
+	 */
+	void ProbeDebuffsCopiedSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		ACataclysmEnemyCharacter* Creature = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+		UCataclysmAbilitySystemComponent* System =
+			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+		const FGameplayTag Weaken = UCataclysmSkillShapes::StatusTagFor(TEXT("Weaken"));
+		if (!Creature || !System
+			|| !Test.TestTrue(TEXT("set-up: the holder is weakened"),
+							  UCataclysmSkillEffects::ApplyTagForDuration(Creature, Holder, Weaken, 30.0f)))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("without debuffs_copied_seconds nothing is given to the creature near it"),
+					   UCataclysmContagion::CopyEveryDebuff(Holder), 0);
+		HoldOnlyFlat(System, UCataclysmContagion::CopiedSecondsStat, 2.0f);
+		Test.TestEqual(TEXT("and with it the one debuff is given to the one creature"),
+					   UCataclysmContagion::CopyEveryDebuff(Holder), 1);
+		Test.TestTrue(TEXT("which then carries it"), UCataclysmSkillEffects::HasTag(Creature, Weaken));
+	}
+
+	/** What one enemy a metre from a holder of 1,000 weapon damage loses to `UCataclysmNova::EachSecond`. */
+	float MasochistNovaTakes(FAutomationTestBase& Test, const TCHAR* Stat, float Value, bool bHeld,
+							 TFunctionRef<void(ACataclysmEnemyCharacter&, ACataclysmEnemyCharacter&,
+											   UCataclysmAbilitySystemComponent&)> SetUp)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return -1.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		ACataclysmEnemyCharacter* Creature = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+		UCataclysmAbilitySystemComponent* System =
+			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+		if (!Creature || !System)
+		{
+			return -1.0f;
+		}
+		Holder->SetAttackDamage(1000.0f);
+		Creature->SetHealth(100000.0f);
+		Creature->SetArmour(0.0f);
+		UAbilitySystemComponent* Its = Creature->GetAbilitySystemComponent();
+		Its->SetNumericAttributeBase(UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 0.0f);
+		if (bHeld)
+		{
+			HoldOnlyFlat(System, Stat, Value);
+		}
+		SetUp(*Holder, *Creature, *System);
+		const float Before = Its->GetNumericAttribute(Vital::GetHealthAttribute());
+		UCataclysmNova::EachSecond(Holder);
+		return Before - Its->GetNumericAttribute(Vital::GetHealthAttribute());
+	}
+
+	/** `overflow_nova_damage_per_fervour`. Communion of Pain: four Fervour above the maximum at 5% each. */
+	void ProbeOverflowNovaDamagePerFervour(FAutomationTestBase& Test)
+	{
+		const auto FourAbove = [](ACataclysmEnemyCharacter&, ACataclysmEnemyCharacter&,
+								  UCataclysmAbilitySystemComponent& System) { UCataclysmFervour::RaisePool(&System, 54.0f); };
+		const TCHAR* Stat = UCataclysmNova::OverflowDamagePerFervourStat;
+		Test.TestEqual(TEXT("without overflow_nova_damage_per_fervour the overflow is lost"),
+					   MasochistNovaTakes(Test, Stat, 5.0f, /*bHeld=*/false, FourAbove), 0.0f, 0.01f);
+		Test.TestEqual(TEXT("and with it four Fervour deal 20% of the 1,000 weapon damage"),
+					   MasochistNovaTakes(Test, Stat, 5.0f, /*bHeld=*/true, FourAbove), 200.0f, 0.1f);
+	}
+
+	/** `aura_damage_per_shared_debuff`. Doctrine of Pain: one Cripple on both at 15%. */
+	void ProbeAuraDamagePerSharedDebuff(FAutomationTestBase& Test)
+	{
+		const auto BothCrippled = [](ACataclysmEnemyCharacter& Holder, ACataclysmEnemyCharacter& Creature,
+									 UCataclysmAbilitySystemComponent&)
+		{
+			const FGameplayTag Cripple = UCataclysmDebuffs::CrippleTag();
+			UCataclysmSkillEffects::ApplyTagForDuration(&Creature, &Holder, Cripple, 30.0f);
+			UCataclysmSkillEffects::ApplyTagForDuration(&Holder, &Creature, Cripple, 30.0f);
+		};
+		const TCHAR* Stat = UCataclysmNova::DamagePerSharedDebuffStat;
+		Test.TestEqual(TEXT("without aura_damage_per_shared_debuff sharing a debuff deals nothing"),
+					   MasochistNovaTakes(Test, Stat, 15.0f, /*bHeld=*/false, BothCrippled), 0.0f, 0.01f);
+		Test.TestEqual(TEXT("and with it 15% of the 1,000 weapon damage"),
+					   MasochistNovaTakes(Test, Stat, 15.0f, /*bHeld=*/true, BothCrippled), 150.0f, 0.1f);
+	}
+
+	/** `leech_restored_harms_enemies_near`. Wounds That Feed: 120 health leeched in the second. */
+	void ProbeLeechRestoredHarmsEnemiesNear(FAutomationTestBase& Test)
+	{
+		const auto Leeched = [](ACataclysmEnemyCharacter&, ACataclysmEnemyCharacter&,
+								UCataclysmAbilitySystemComponent& System) { System.HealthLeechedThisSecond = 120.0f; };
+		const TCHAR* Stat = UCataclysmNova::LeechRestoredHarmsStat;
+		Test.TestEqual(TEXT("without leech_restored_harms_enemies_near leech harms nobody"),
+					   MasochistNovaTakes(Test, Stat, 1.0f, /*bHeld=*/false, Leeched), 0.0f, 0.01f);
+		Test.TestEqual(TEXT("and with it the enemy near takes as much as was restored"),
+					   MasochistNovaTakes(Test, Stat, 1.0f, /*bHeld=*/true, Leeched), 120.0f, 0.1f);
+	}
+
+	/** `health_cost_strike_damage_per_percent`. Exsanguinate: a cost of 2% of maximum health at 15% each. */
+	void ProbeHealthCostStrikeDamagePerPercent(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			ACataclysmEnemyCharacter* Creature = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!Creature || !System)
+			{
+				return;
+			}
+			Holder->SetAttackDamage(1000.0f);
+			Creature->SetHealth(100000.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmAbilitySystemComponent::HealthCostStrikeStat, 15.0f);
+			}
+			UAbilitySystemComponent* Its = Creature->GetAbilitySystemComponent();
+			const float Before = Its->GetNumericAttribute(Vital::GetHealthAttribute());
+			System->NoteHealthCostPaid(System->GetNumericAttribute(Vital::GetMaxHealthAttribute()) * 0.02f,
+									   ECataclysmAbilitySlot::Special);
+			const bool bStruck = Its->GetNumericAttribute(Vital::GetHealthAttribute()) < Before;
+			Test.TestEqual(bHeld ? TEXT("with health_cost_strike_damage_per_percent a health cost strikes the enemy near")
+								 : TEXT("without health_cost_strike_damage_per_percent a health cost strikes nobody"),
+						   bStruck, bHeld);
+		}
+	}
+
+	/** `health_cost_takes_off_cooldowns_seconds`. Blood Tithe: a cost of a tenth of maximum health takes a second off. */
+	void ProbeHealthCostTakesOffCooldownsSeconds(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!System)
+			{
+				return;
+			}
+			const FGameplayTag Heavy = UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy);
+			UCataclysmGameplayAbility::ApplyCooldownEffect(System, Heavy, 10.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmAbilitySystemComponent::HealthCostCooldownSecondsStat, 1.0f);
+			}
+			System->NoteHealthCostPaid(System->GetNumericAttribute(Vital::GetMaxHealthAttribute()) * 0.1f,
+									   ECataclysmAbilitySlot::Special);
+			float Left = 0.0f;
+			for (const float Seconds : System->GetActiveEffectsTimeRemaining(
+					 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Heavy))))
+			{
+				Left = FMath::Max(Left, Seconds);
+			}
+			Test.TestEqual(bHeld ? TEXT("with health_cost_takes_off_cooldowns_seconds another skill waits a second less")
+								 : TEXT("without health_cost_takes_off_cooldowns_seconds another skill waits as long"),
+						   Left, bHeld ? 9.0f : 10.0f, 0.01f);
+		}
+	}
+
+	/** `melee_hits_return_damage_taken_percent`. Flesh Craver: a quarter of the 400 health an enemy's hit took. */
+	void ProbeMeleeHitsReturnDamageTakenPercent(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!System)
+			{
+				return;
+			}
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmLeech::MeleeHitsReturnDamageTakenStat, 25.0f);
+			}
+			UCataclysmLeech::NoteHealthTakenByAnEnemysHit(*System, 400.0f);
+			Test.TestEqual(bHeld ? TEXT("with melee_hits_return_damage_taken_percent a melee hit is owed a quarter")
+								 : TEXT("without melee_hits_return_damage_taken_percent a melee hit is owed nothing"),
+						   UCataclysmLeech::ReturnDamageTaken(System, FGameplayTagContainer()), bHeld ? 100.0f : 0.0f, 0.01f);
+		}
+	}
+
+	/** `healing_overflow_barrier_cap_percent`. Glutton: a heal of half at full health leaves a barrier of the stat's share. */
+	void ProbeHealingOverflowBarrierCap(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		for (const bool bHeld : {false, true})
+		{
+			FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(Healed.AbilitySystem, UCataclysmAbilitySystemComponent::HealingOverflowBarrierCapStat, 10.0f);
+			}
+			UCataclysmRegeneration::TopUp(*Healed.AbilitySystem, Vital::GetHealthAttribute(), Vital::GetMaxHealthAttribute(),
+										  TargetHealthPool * 0.5f);
+			Test.TestEqual(bHeld ? TEXT("with healing_overflow_barrier_cap_percent of 10 a tenth is kept")
+								 : TEXT("without healing_overflow_barrier_cap_percent nothing is kept"),
+						   Healed.AbilitySystem->LeechAbsorbHeld(), bHeld ? TargetHealthPool * 0.1f : 0.0f, 0.1f);
+		}
+	}
+
+	/** `fervour_held_counts_twice_up_to`. Low Life: 40 held count as 80, and with 25 only the first 25 count twice. */
+	void ProbeFervourHeldCountsTwice(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Holder(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Holder);
+		Holder.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 40.0f);
+		for (const TPair<float, float>& Each : {TPair<float, float>(0.0f, 40.0f), TPair<float, float>(100.0f, 80.0f),
+												TPair<float, float>(25.0f, 65.0f)})
+		{
+			HoldOnlyFlat(Holder.AbilitySystem, UCataclysmAbilitySystemComponent::FervourCountsTwiceStat, Each.Key);
+			Test.TestEqual(FString::Printf(TEXT("with fervour_held_counts_twice_up_to at %.0f, 40 held count as"), Each.Key),
+						   Holder.AbilitySystem->FervourCountedAsHeld(), Each.Value, 0.01f);
+		}
+	}
+
+	/** `damage_over_time_dealt_at_once_when_it_would_kill`. Flagellant: 400 of a burn left on a creature at 200 health. */
+	void ProbeDamageOverTimeDealtAtOnce(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			ACataclysmEnemyCharacter* Creature = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!Creature || !System)
+			{
+				return;
+			}
+			Creature->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 200.0f);
+			const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
+			UCataclysmSkillEffects::ApplyDamageOverTime(Creature, Holder, 1.0f, 30.0f, Burn, /*bScalesWithInstigator=*/false);
+			UCataclysmSkillEffects::ApplyDamageOverTime(Holder, Creature, 100.0f, 4.0f, Burn, /*bScalesWithInstigator=*/false);
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmSkillEffects::DamageOverTimeDealtAtOnceStat, 1.0f);
+			}
+			Test.TestEqual(bHeld ? TEXT("with damage_over_time_dealt_at_once_when_it_would_kill the burn is dealt at once")
+								 : TEXT("without damage_over_time_dealt_at_once_when_it_would_kill the burn goes on ticking"),
+						   UCataclysmSkillEffects::DealAtOnceWhatWouldKill(Creature), bHeld ? 1 : 0);
+		}
+	}
+
+	/** `ultimate_fervour_shortfall_paid_from_health`. Sanguine Ledger: an Ultimate asks 50 Fervour of a holder of 20. */
+	void ProbeFervourShortfallPaidFromHealth(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		Holder.Set(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+		Holder.Set(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 20.0f);
+		const UCataclysmProjectileSkill* Ultimate = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=3; Speed=0"), TEXT("Slot.Ultimate"));
+		const UCataclysmProjectileSkill* Heavy = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Heavy, TEXT("Radius=3; Speed=0"), TEXT("Slot.Heavy"));
+		if (!Test.TestTrue(TEXT("set-up: an Ultimate and a Heavy skill"), Ultimate && Heavy))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("without ultimate_fervour_shortfall_paid_from_health no missing Fervour may be paid with health"),
+					   Ultimate->FervourShortfallPaidFromHealth(Holder.AbilitySystem, 50.0f), 0.0f, 0.01f);
+		HoldOnlyFlat(Holder.AbilitySystem, UCataclysmGameplayAbility::FervourShortfallPaidFromHealthStat, 1.0f);
+		Test.TestEqual(TEXT("with ultimate_fervour_shortfall_paid_from_health the 30 missing may be"),
+					   Ultimate->FervourShortfallPaidFromHealth(Holder.AbilitySystem, 50.0f), 30.0f, 0.01f);
+		Test.TestEqual(TEXT("and what a Heavy skill is short of may not"),
+					   Heavy->FervourShortfallPaidFromHealth(Holder.AbilitySystem, 50.0f), 0.0f, 0.01f);
+	}
+
+	/** `retaliation_strikes_as_your_own_hits`. Reciprocity: a retaliator whose hits always bleed pays once for a blow. */
+	void ProbeRetaliationStrikesAsYourOwnHits(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		for (const bool bHeld : {false, true})
+		{
+			FScopedFighter Attacker(World, /*AttackDamage=*/0.0f);
+			FScopedFighter Paying(World, /*AttackDamage=*/0.0f);
+			Paying.AbilitySystem->SetNumericAttributeBase(Combat::GetRetaliationAttribute(), 20.0f);
+			Paying.AbilitySystem->SetNumericAttributeBase(Combat::GetBleedChanceAttribute(), 100.0f);
+			if (bHeld)
+			{
+				GrantFlats(Paying.Actor, {{FName(UCataclysmRetaliation::StrikesAsYourOwnHitsStat), 1.0f}});
+			}
+			UCataclysmRetaliation::Pay(Paying.AbilitySystem, Paying.Actor, Attacker.Actor, /*DamageTaken=*/500.0f);
+			Test.TestEqual(bHeld ? TEXT("with retaliation_strikes_as_your_own_hits the payment bleeds")
+								 : TEXT("without retaliation_strikes_as_your_own_hits the payment bleeds nobody"),
+						   Attacker.AbilitySystem->HasMatchingGameplayTag(UCataclysmDebuffs::BleedTag()), bHeld);
+		}
+	}
+
+	/** `debuff_spent_on_a_big_hit`. Stigmatic: a hit of a fifth of maximum health costs the one debuff carried. */
+	void ProbeDebuffSpentOnABigHit(FAutomationTestBase& Test)
+	{
+		for (const bool bHeld : {false, true})
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+			UCataclysmAbilitySystemComponent* System =
+				Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+			if (!System)
+			{
+				return;
+			}
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmDebuffs::SpentOnABigHitStat, 1.0f);
+			}
+			UCataclysmSkillEffects::ApplyTagForDuration(Holder, Holder, UCataclysmDebuffs::CrippleTag(), 30.0f);
+			Test.TestEqual(bHeld ? TEXT("with debuff_spent_on_a_big_hit the debuff is given for the hit")
+								 : TEXT("without debuff_spent_on_a_big_hit it is kept"),
+						   UCataclysmDebuffs::SpendOneOnABigHit(System, 200.0f, 1000.0f), bHeld);
+			Test.TestEqual(TEXT("and carried after it accordingly"),
+						   System->HasMatchingGameplayTag(UCataclysmDebuffs::CrippleTag()), !bHeld);
+		}
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
 		static const TMap<FString, FProbe> Made = []
@@ -22686,7 +24478,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("enemies_cannot_move_away_within_metres"), &ProbeNowhereToRun},
 			{TEXT("moving_into_enemy_pushes_aside"), &ProbeShoulderThrough},
 			{TEXT("knockback_suppressed"), &ProbeSetStance},
-			{TEXT("pin_suppressed"), &ProbePinSuppressed},
+			{TEXT("every_blow_is_critical"), &ProbeEveryBlowIsCritical},
+			{TEXT("attacks_counted_at_full_fervour"), &ProbeAttacksCountedAtFullFervour},
+			{TEXT("overkill_leeched_as_life_percent"), &ProbeOverkillLeechedAsLife},
 			{TEXT("block_damage_reduction"), &ProbeBlockDamageReduction},
 			{TEXT("block_negation_chance"), &ProbeBlockNegationChance},
 			{TEXT("every_block_negates"), &ProbeEveryBlockNegates},
@@ -22700,7 +24494,6 @@ namespace CataclysmStatExemptionTest
 			{TEXT("aura_shares_immunities_with_allies"), &ProbeAuraSharesImmunities},
 			{TEXT("potions_forbidden"), &ProbePotionsForbidden},
 			// THE MASOCHIST TREE REWORK OF 2026-11-24.
-			{TEXT("fervour_floor_against_healing"), &ProbeFervourFloorAgainstHealing},
 			{TEXT("debuffs_carried_count_twice"), &ProbeDebuffsCountTwice},
 			{TEXT("burn_self_on_burning_an_enemy"), &ProbeBurnSelfOnBurningAnEnemy},
 			{TEXT("nova_damage_of_weapon_damage"), &ProbeNovaDamageOfWeaponDamage},
@@ -22716,6 +24509,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("boss_hits_counted_as_a_kill_every"), &ProbeConditionedBossHitsCountedAsAKill},
 			{TEXT("fervour_kill_decay_per_second"), &ProbeConditionedFervourKillDecayPerSecond},
 			{TEXT("fervour_kill_decay_grace_seconds"), &ProbeConditionedFervourKillDecayGraceSeconds},
+			// AND THE SINGULARITY'S GENERATOR AND DECAY (2026-12-21), the same way, and the wait before that decay.
+			{TEXT("fervour_per_enemy_moved"), &ProbeConditionedFervourPerEnemyMoved},
+			{TEXT("fervour_move_decay_per_second"), &ProbeConditionedFervourMoveDecayPerSecond},
+			{TEXT("fervour_move_decay_grace_seconds"), &ProbeFervourMoveDecayGraceSeconds},
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
 			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
 			{TEXT("can_shotgun"), &ProbeCanShotgun},
@@ -22750,7 +24547,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("potion_heal_less_percent_per_drink"), &ProbePotionHealLessPerDrink},
 			{TEXT("minion_held_longest_becomes_your_equal"), &ProbeSecondSelf},
 			{TEXT("enemies_near_slowed_within_metres"), &ProbeGroundDownMetres},
-			{TEXT("enemies_near_slowed_percent"), &ProbeGroundDownPercent},
+			{TEXT("enemies_near_slowed_percent_per_second"), &ProbeGroundDownPercentPerSecond},
+			{TEXT("enemies_near_slowed_most_percent"), &ProbeGroundDownMostPercent},
+			{TEXT("enemies_near_damaged_within_metres"), &ProbeEnemiesNearDamagedMetres},
+			{TEXT("enemies_near_damaged_weapon_percent"), &ProbeEnemiesNearDamagedPercent},
 			{TEXT("third_melee_hit_armour_removed_percent"), &ProbeRendPercent},
 			{TEXT("third_melee_hit_armour_removed_seconds"), &ProbeRendSeconds},
 			{TEXT("mana_on_hit"),         &ProbeManaOnHit},
@@ -22851,6 +24651,38 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buff_planted_as_banner_metres"), &ProbeBuffPlantedAsBannerMetres},
 			{TEXT("aura_strikes_most_armoured_percent"), &ProbeAuraStrikesMostArmouredPercent},
 			{TEXT("wall_bends_into_half_ring_metres"), &ProbeWallBendsIntoHalfRingMetres},
+			{TEXT("buff_rear_hits_after_moving_seconds"), &ProbeBuffRearHitsAfterMovingSeconds},
+			{TEXT("swap_ground_follows_partner"), &ProbeSwapGroundFollowsPartner},
+			{TEXT("gathers_at_aim_within_metres"), &ProbeGathersAtAimWithinMetres},
+			{TEXT("debuff_passes_to_more_enemies"), &ProbeDebuffPassesToMoreEnemies},
+			{TEXT("buff_gadgets_volley_metres"), &ProbeBuffGadgetsVolleyMetres},
+			{TEXT("charge_extends_per_kill_metres"), &ProbeChargeExtendsPerKillMetres},
+			{TEXT("buff_third_burning_hit_consumes_more_percent"), &ProbeBuffThirdBurningHitConsumes},
+			{TEXT("buff_kills_add_seconds_not_fervour"), &ProbeBuffKillsAddSecondsNotFervour},
+			{TEXT("buff_end_quick_short_grip_seconds"), &ProbeBuffEndQuickShortGripSeconds},
+			{TEXT("debuff_burn_ticks_splash_percent"), &ProbeDebuffBurnTicksSplashPercent},
+			{TEXT("summon_health_and_damage"), &ProbeSummonHealthAndDamage},
+			{TEXT("summon_reserve_shared_with"), &ProbeSummonReserveSharedWith},
+			{TEXT("strike_cracks_back_percent"), &ProbeStrikeCracksBackPercent},
+			{TEXT("strike_tears_out_of_pinned_percent"), &ProbeStrikeTearsOutOfPinnedPercent},
+			{TEXT("cash_in_dealt_to_struck_percent"), &ProbeCashInDealtToStruckPercent},
+			{TEXT("trap_blast_grows_metres_per_second"), &ProbeTrapBlastGrowsMetresPerSecond},
+			{TEXT("projectile_fired_from_a_gadget"), &ProbeProjectileFiredFromAGadget},
+			{TEXT("tether_most_enemies"), &ProbeTetherMostEnemies},
+			{TEXT("strike_onto_one_armoured_percent_per_other"), &ProbeStrikeOntoOneArmoured},
+			{TEXT("strike_more_to_the_downed_percent"), &ProbeStrikeMoreToTheDowned},
+			{TEXT("strike_keeps_down_longer_seconds"), &ProbeStrikeKeepsDownLonger},
+			{TEXT("trap_cuts_each_for_seconds"), &ProbeTrapCutsEachForSeconds},
+			{TEXT("strike_wound_bursts_percent"), &ProbeStrikeWoundBurstsPercent},
+			{TEXT("strike_wound_burst_metres"), &ProbeStrikeWoundBurstMetres},
+			{TEXT("strike_from_own_ground_metres"), &ProbeStrikeFromOwnGroundMetres},
+			{TEXT("strike_from_own_ground_percent"), &ProbeStrikeFromOwnGroundPercent},
+			{TEXT("strike_carries_you_to_last_striker_metres"), &ProbeStrikeCarriesYouToLastStriker},
+			{TEXT("strike_moves_necrosis_metres"), &ProbeStrikeMovesNecrosis},
+			{TEXT("hold_walk_speed_percent"), &ProbeHoldWalkSpeed},
+			{TEXT("projectile_arcs_on_to"), &ProbeProjectileArcsOnTo},
+			{TEXT("projectile_arcs_on_metres"), &ProbeProjectileArcsOnMetres},
+			{TEXT("detonated_minions_lance_metres"), &ProbeDetonatedMinionsLance},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},
@@ -22915,6 +24747,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
 			{TEXT("projectile_end_burst_damage"), &ProbeProjectileEndBurstDamage},
 			{TEXT("pull_toward_aim_metres"), &ProbePullTowardAimMetres},
+			{TEXT("melee_hits_pull_to_within_metres"), &ProbeMeleeHitsPullToWithinMetres},
 			{TEXT("minion_range"), &ProbeMinionRange},
 			{TEXT("critical_armor_penetration"), &ProbeCriticalArmorPenetration},
 			{TEXT("max_crit_chance"), &ProbeMaxCritChance},
@@ -22960,8 +24793,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("leech_overheal_absorb_decay_percent_per_second"), &ProbeLeechOverhealAbsorbDecay},
 			{TEXT("lethal_hit_survived_above_health"), &ProbeLethalHitSurvivedAboveHealth},
 			// UNBROKEN'S SOAK IS STATED UNDER A CONDITION, so its probe is the conditioned one, as Fervour per
-			// kill's is.
+			// kill's is. And so is Unbreaking's limit on one hit.
 			{TEXT("hit_share_taken_from_fervour"), &ProbeConditionedHitShareTakenFromFervour},
+			{TEXT("single_hit_cap_percent_of_maximum_health"), &ProbeConditionedSingleHitCap},
 			{TEXT("lethal_hit_paid_from_fervour"), &ProbeLethalHitPaidFromFervour},
 			{TEXT("fervour_spent_heal_cap_percent"), &ProbeFervourSpentHealCap},
 			{TEXT("regeneration_of_mitigated_from_hits"), &ProbeRegenerationOfMitigatedFromHits},
@@ -22990,11 +24824,20 @@ namespace CataclysmStatExemptionTest
 			{TEXT("gadget_ignore_hit_chance"), &ProbeGadgetIgnoreHitChance},
 			{TEXT("coordinated_strike_all_gadgets"), &ProbeCoordinatedStrikeAllGadgets},
 			{TEXT("gadget_power_surge"), &ProbeGadgetPowerSurge},
+			// AND MECHANICAL FAMILIAR'S AND THE ARMY OF ONE'S, the Saboteur tree edit, 2026-12-21.
+			{TEXT("gadgets_evade_with_your_evasion"), &ProbeGadgetsEvadeWithYourEvasion},
+			{TEXT("strike_with_gadgets_percent"), &ProbeStrikeWithGadgetsPercent},
+			// AND COMBAT ENGINEER'S AND FIELD ENGINEER'S FLAGS, of the same edit.
+			{TEXT("gadget_shots_pass_through_walls"), &ProbeGadgetShotsPassThroughWalls},
+			{TEXT("trap_burning_patch_seconds"), &ProbeTrapBurningPatchSeconds},
+			{TEXT("gadget_skills_never_wait"), &ProbeGadgetSkillsNeverWait},
 			{TEXT("trap_copy_on_place_chance"), &ProbeTrapCopyOnPlaceChance},
 			{TEXT("trap_reuse_fervour_cost"), &ProbeTrapReuseFervourCost},
 			{TEXT("trap_reuse_fervour_cost_less"), &ProbeTrapReuseFervourCostLess},
 			{TEXT("trap_reuse_more_percent"), &ProbeTrapReuseMorePercent},
 			{TEXT("trap_most_active"), &ProbeTrapMostActive},
+			// AND OVERWHELMING PRESENCE'S, the Saboteur tree edit, 2026-12-21.
+			{TEXT("trap_replaces_oldest_more_percent"), &ProbeTrapReplacesOldestMorePercent},
 			{TEXT("trap_first_trigger_stun_seconds"), &ProbeTrapFirstTriggerStunSeconds},
 			{TEXT("trap_last_surprise"), &ProbeTrapLastSurprise},
 			{TEXT("trap_unreserved_drain_per_second"), &ProbeTrapUnreservedDrainPerSecond},
@@ -23094,11 +24937,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("minion_reserve_added"), &ProbeReserveAdded},
 			{TEXT("minion_death_takes_nearest_enemy"), &ProbeMinionDeathTakesNearestEnemy},
 			{TEXT("mana_reserve_reduction"), [](FAutomationTestBase& Test)
-			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReserveReductionStat, ECataclysmStatBucket::Flat, 10.0f, 40.0f); }},
+			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReserveReductionStat, ECataclysmStatBucket::Flat, 10.0f, 400.0f); }},
 			{TEXT("mana_reserve_percent_less"), [](FAutomationTestBase& Test)
-			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, 50.0f, 25.0f); }},
+			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, 50.0f, 250.0f); }},
 			{TEXT("mana_reserve"), [](FAutomationTestBase& Test)
-			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReserveStat, ECataclysmStatBucket::More, -50.0f, 25.0f); }},
+			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReserveStat, ECataclysmStatBucket::More, -50.0f, 250.0f); }},
 			{TEXT("traps_do_not_expire"), &ProbeTrapExpiry},
 			{TEXT("trap_rearm_chance"),
 			 [](FAutomationTestBase& Test) { ProbeTrapBlowHook(Test, ACataclysmMinion::TrapRearmChanceStat); }},
@@ -23145,6 +24988,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("cooldowns_recover_faster_percent"), &ProbeCooldownsRecoverFaster},
 			{TEXT("reserved_fervour_counts_as_held_percent"), &ProbeReservedFervourCountsAsHeld},
 			{TEXT("health_restored_on_critical_kill"), &ProbeHealthRestoredOnCriticalKill},
+			{TEXT("fervour_on_far_enemy_death_to_a_minion"), &ProbeFervourOnFarEnemyDeathToAMinion},
 			// THE DEATH FINISH SLICE A (2026-11-26): Soul Fuel, Deeper Draw, Pyre and Spirit Volley.
 			{TEXT("skill_fervour_spend"), &ProbeSkillFervourSpend},
 			{TEXT("damage_per_skill_fervour_spent"), &ProbeDamagePerSkillFervourSpent},
@@ -23155,7 +24999,6 @@ namespace CataclysmStatExemptionTest
 			// AND THE DEATH TREES' SLICE C6d2's SHARED LEECH (2026-11-25).
 			{TEXT("minion_damage_leeched_to_you_percent"), &ProbeMinionDamageLeechedToYou},
 			{TEXT("minion_cannot_die_above_health_percent"), &ProbeMinionCannotDieAboveHealthPercent},
-			{TEXT("minion_health_percent_of_yours_per_other_minion"), &ProbeMinionHealthPercentOfYoursPerOtherMinion},
 			// AND THE DEATH TREES' SLICE C6e's DEATHMARK (2026-11-25).
 			{TEXT("death_marks_held"), &ProbeDeathMarksHeld},
 			{TEXT("fervour_overflow_attack_speed_seconds"), &ProbeOverflowAttackSpeedSeconds},
@@ -23276,11 +25119,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("blood_price_percent_of_maximum_fervour"),
 			 [](FAutomationTestBase& Test) { ProbeSkullDeathmarkBlood(Test, 7); }},
 			{TEXT("blood_price_seconds"), [](FAutomationTestBase& Test) { ProbeSkullDeathmarkBlood(Test, 8); }},
-			// THE SABOTEUR'S TRAP TIMING, 2026-11-25 (the C1 plan).
-			{TEXT("traps_arm_instantly"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 0); }},
-			{TEXT("trap_arming_seconds_added"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 1); }},
-			{TEXT("trap_arming_seconds_less_per_other_trap"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 2); }},
-			{TEXT("traps_not_set_off_while_arming"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 3); }},
+			// DELAYED FUSE'S TWO, 2026-11-25 (the C1 plan).
+			{TEXT("trap_arming_seconds_added"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, false); }},
+			{TEXT("traps_not_set_off_while_arming"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, true); }},
 			// PROXIMITY MINE THROWN, WAR-DAG-S-3, 2026-12-09.
 			{TEXT("trap_thrown_metres"), &ProbeTrapThrownMetres},
 			{TEXT("buff_ground_thrown_metres"), &ProbeBuffGroundThrownMetres},
@@ -23308,6 +25149,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("abomination_rises"), [](FAutomationTestBase& Test) { ProbeRemains(Test, 10); }},
 			{TEXT("abomination_kill_percent_less"), [](FAutomationTestBase& Test) { ProbeRemains(Test, 11); }},
 			{TEXT("bone_colossus"), [](FAutomationTestBase& Test) { ProbeRemains(Test, 12); }},
+			{TEXT("minion_on_remains_takes_rarity"), [](FAutomationTestBase& Test) { ProbeRemains(Test, 13); }},
 			// THE NECROMANCER'S ARMY, the Death line's finishing slice B (2026-11-26).
 			{TEXT("summon_without_room_heals_permanent_percent"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 0); }},
 			{TEXT("minion_crit_share_of_yours_percent"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 1); }},
@@ -23325,11 +25167,36 @@ namespace CataclysmStatExemptionTest
 			{TEXT("lone_revenant_held"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 11); }},
 			{TEXT("minion_reserve"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 12); }},
 			{TEXT("permanent_minion_raises_a_second_chance"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 13); }},
+			{TEXT("another_minion_dies_for_a_permanent_one_restoring_percent"),
+				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 15); }},
+			{TEXT("minion_takes_hits_above_health_percent"),
+				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 16); }},
+			{TEXT("minion_hits_divided_among_minions"),
+				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 17); }},
+			{TEXT("minions_strike_what_you_hit_percent"),
+				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 18); }},
+			{TEXT("skill_starts_from_a_minion_within_metres"),
+				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 19); }},
 			// A BORROWED RELENTLESS'S FLAG (2026-12-16).
 			{TEXT("relentless_regeneration_held"), &ProbeRelentlessRegenerationHeld},
 			// THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5.
 			{TEXT("non_critical_hits_inflict_no_ailments"), &ProbeNonCriticalHitsInflictNoAilments},
 			{TEXT("hit_chance_rolls_twice_worse_kept"), &ProbeHitChanceRollsTwiceWorseKept},
+			// THE OWNER'S MASOCHIST TREE EDIT (2026-12-21).
+			{TEXT("health_owed_counts_as_missing"), &ProbeHealthOwedCountsAsMissing},
+			{TEXT("debuffs_copied_seconds"), &ProbeDebuffsCopiedSeconds},
+			{TEXT("overflow_nova_damage_per_fervour"), &ProbeOverflowNovaDamagePerFervour},
+			{TEXT("aura_damage_per_shared_debuff"), &ProbeAuraDamagePerSharedDebuff},
+			{TEXT("leech_restored_harms_enemies_near"), &ProbeLeechRestoredHarmsEnemiesNear},
+			{TEXT("health_cost_strike_damage_per_percent"), &ProbeHealthCostStrikeDamagePerPercent},
+			{TEXT("health_cost_takes_off_cooldowns_seconds"), &ProbeHealthCostTakesOffCooldownsSeconds},
+			{TEXT("melee_hits_return_damage_taken_percent"), &ProbeMeleeHitsReturnDamageTakenPercent},
+			{TEXT("debuff_spent_on_a_big_hit"), &ProbeDebuffSpentOnABigHit},
+			{TEXT("healing_overflow_barrier_cap_percent"), &ProbeHealingOverflowBarrierCap},
+			{TEXT("fervour_held_counts_twice_up_to"), &ProbeFervourHeldCountsTwice},
+			{TEXT("damage_over_time_dealt_at_once_when_it_would_kill"), &ProbeDamageOverTimeDealtAtOnce},
+			{TEXT("ultimate_fervour_shortfall_paid_from_health"), &ProbeFervourShortfallPaidFromHealth},
+			{TEXT("retaliation_strikes_as_your_own_hits"), &ProbeRetaliationStrikesAsYourOwnHits},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())
@@ -23468,7 +25335,9 @@ bool FCataclysmEveryScaledStatIsAskedForTest::RunTest(const FString&)
 		TEXT("EveryStatTheDataScales"),
 		[&Scaled](const FName&, const FCataclysmPassiveEffectRow& Row)
 		{
-			if (!Row.Scale.IsEmpty())
+			// NOT A ROW WITH AN ACTION, which names no stat: its scale is read when its event happens, as the chance of In
+			// Among Them to repeat a skill is (the owner's Ravager tree edit, 2026-12-21).
+			if (!Row.Scale.IsEmpty() && Row.Action.IsEmpty())
 			{
 				Scaled.Add(Row.Stat);
 			}
@@ -23556,8 +25425,14 @@ bool FCataclysmEveryConditionedProbeTest::RunTest(const FString&)
 	// retaliation and the retaliation radius, E2's full-circle swing and Fervour per enemy hit, and E3's Bloodied,
 	// Berserker's Rage and Eye of the Storm. FORTY-NINE SINCE WINDOW 2 (2026-11-28): Siege Mode's gadget range. FIFTY THE SAME DAY: Last Stand
 	// Protocol's and Jury Rigged's gadget attack speed. FIFTY-ONE SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21):
-	// Unbroken's share of a hit taken from Fervour.
-	if (!TestEqual(TEXT("the fifty-one probes are all here"), ConditionedProbes().Num(), 51))
+	// Unbroken's share of a hit taken from Fervour. FIFTY-THREE SINCE THE OWNER'S BERSERKER TREE EDIT THE SAME DAY: Vital
+	// Strikes' critical blows and Unstoppable's counted attacks. FIFTY-FOUR THE SAME DAY: the Ravager's Fervour decay.
+	// FIFTY-FIVE SINCE THE OWNER'S RAVAGER TREE EDIT, THE SAME DAY: Unbreaking's limit on one hit. FIFTY-EIGHT SINCE THE
+	// SINGULARITY'S TREE, THE SAME DAY: Fervour for an enemy moved, the decay after a move, and the decay out of combat,
+	// which Reaper's Due stops near a Boss.
+	// STILL FIFTY-EIGHT WITH THE OWNER'S MASOCHIST TREE EDIT, THE SAME DAY: `nova_damage_of_missing_health` left the code,
+	// no row stated it, and Low Life's second count of the Fervour held came.
+	if (!TestEqual(TEXT("the fifty-eight probes are all here"), ConditionedProbes().Num(), 58))
 	{
 		return false;
 	}

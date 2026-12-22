@@ -46,6 +46,20 @@ A clean build of both targets takes about 90 seconds on the reference machine
 (Ryzen 7 9800X3D, 32 GB, RTX 3070). That will grow substantially as real code
 lands.
 
+**To find compile faults without a build**, run one of these from the repository
+root. Neither takes the Unreal lock, so another session may be using the engine:
+
+```
+python tools/compile_check.py          # what this branch changes since it left origin/development
+python tools/compile_check.py --all    # every file; some minutes
+```
+
+It makes the generated headers, puts the source files into the groups
+UnrealBuildTool would make, and has the compiler read each group without writing
+anything. It needs one checkout on the machine that has been built, for its
+compiler options. **It does not check linking**: a function that is declared, called
+and never written passes.
+
 ## Module layout
 
 Three modules, split so that the strategy layer stays testable on its own and
@@ -121,7 +135,7 @@ by `git add` with no error and no warning. Guarded by
 
 ## What is not here yet
 
-- **Fifteen characters have art. Everything else is an engine primitive.** The
+- **Seventeen characters have art. Everything else is an engine primitive.** The
   Brute wears the Paragon Rampage model, the Abyssal Warden wears GruxMolten
   from the Paragon Grux pack, the Hellhound wears IggyScorch, the Succubus
   wears SM_Countess from the Paragon Countess pack, the Gatekeeper wears
@@ -134,8 +148,13 @@ by `git add` with no error and no warning. Guarded by
   Death boss's headstones wear HauntedVillage's tombs under Sevarog's green
   flame (the owner's picks, 2026-12-11). The Warlord, War's Cataclysm boss,
   wears Paragon's Greystone in the White Tiger skin with its tiger helm
-  (slice L1a, 2026-12-11; the helm is provisional). The count is of character classes
-  naming a Paragon content path, so the Wraith, the Lich and the Psyker, which
+  (slice L1a, 2026-12-11; the helm is provisional). The Void Nexus, the Void
+  Cataclysm's boss, wears the Paragon Minions pack's golem, Prime Helix, in
+  black and purple, and the Void's Voidling wears that pack's melee lane minion
+  in its Dusk colours, smaller than the Imp's (steps 6 and 5b of the Void plan,
+  2026-12-21). The count is of character classes
+  naming a Paragon content path, so the Wraith, the Lich, the Psyker and the
+  Void's Rift Duelist, which
   wear packs of their own, are not in it, and nor are the graveyard's arch,
   steps and bier or the soul ember, which are not characters. The player,
   the summoned imp and the training dummies are still primitive meshes from
@@ -442,11 +461,12 @@ by `git add` with no error and no warning. Guarded by
   dungeon was rolled with, and `UpgradeFloors` holds what the upgrades moved.
   The upgrade that lowers the days a dungeon takes
   to walk moves **only** that: `FCataclysmDungeon::WalkDays` is separate from
-  `Floors`, so a fifty floor dungeon can be made to cost two days while staying
-  fifty floors deep, worth what that is worth, and biting on the same schedule.
-  `UCataclysmDayClock::PartialDay` holds time spent that has not yet added up to
-  a whole day, and `UCataclysmEmpireRun::SpendFloorTime` spends whole days
-  through the ordinary day loop as they accumulate.
+  `Floors`, so a fifty floor dungeon can be made to cost twenty-five days while
+  staying fifty floors deep, worth what that is worth, and biting on the same
+  schedule. A walk is a whole number of days, rounded to the nearest, and
+  `UCataclysmEmpireRun::WalkDaysForFloor` charges each floor whole days that add
+  up to it; `UCataclysmEmpireRun::SpendFloorTime` spends them through the
+  ordinary day loop.
 
   The other ten are refused at purchase rather than sold, because each waits on a
   system that does not exist — a dungeon sub-type roll, a walk that reads a
@@ -488,6 +508,18 @@ by `git add` with no error and no warning. Guarded by
   the map (below); anywhere else the press is refused and the screen says why.
   `Cataclysm.EnterDungeon <id>` still walks any of them from the console.
 
+  **`Cataclysm.OpenDungeon` walks a dungeon of one Cataclysm at any difficulty
+  tier**, for playing one that is still being built, as the Void, which no run
+  below difficulty tier 4 meets yet: `Cataclysm.OpenDungeon void 1 yes`. It begins
+  a fresh run that faces only that
+  Cataclysm and then does what a Walk button does, in the capital or in a dungeon
+  level: it walks the shallowest ordinary dungeon, never a boss's. **It throws away
+  the run in progress**, so while there is one it does nothing without the word
+  `yes` and names the run that would go. The character is the real one and keeps
+  what it earns. A number after the tier is the run's seed, which the line always
+  prints, so the same floors can be opened again (step 5a of the Void plan,
+  2026-12-21).
+
   **Clicking a city opens its screen.** `UCataclysmCityScreenWidget` shows what
   the city is worth, the dungeons standing on it soonest to bite first, what it
   has already built, and one button per upgrade it can still buy; pressing one
@@ -525,11 +557,11 @@ by `git add` with no error and no warning. Guarded by
   [docs/Play_Loop_Checklist.md](../docs/Play_Loop_Checklist.md): what to click,
   and what each step shows on screen and as a `PLAY LOOP:` line in the log
   (issue [#2733](https://github.com/sdubois777/Cataclysm/issues/2733) slice 4).
-  **No walk can be left early**: a Walk press, `Cataclysm.LeaveDungeon`
-  and `Cataclysm.EnterDungeon` are refused while one is under way. `L_Dungeon`
-  opened directly in the editor still enters a dungeon by a Walk button or the
-  console. **Only walking a dungeon, dying in one, a respec of the empire upgrade
-  tree, an upgrade at the forge and the console commands move the day**: a death
+  **No walk can be left early**: a Walk press, `Cataclysm.LeaveDungeon`,
+  `Cataclysm.EnterDungeon` and `Cataclysm.OpenDungeon` are refused while one is
+  under way. `L_Dungeon` opened directly in the editor still enters a dungeon by a
+  Walk button or the console. **Only walking a dungeon, dying in one, a respec, an upgrade at the forge
+  and the console commands move the day**: a death
   inside a dungeon of the
   empire costs 5, 10 or 15 days by
   lethality mode, resolves an ordinary dungeon at once so that it hits its city
@@ -538,7 +570,9 @@ by `git add` with no error and no warning. Guarded by
   Cataclysm boss dungeon stands the player back up inside it. A respec of the
   empire upgrade tree costs the same 5, 10 or 15 days (issue
   [#2741](https://github.com/sdubois777/Cataclysm/issues/2741)), offered by the
-  tree's screen, two presses, since slice 2. An upgrade at the Cataclysmic Forge
+  tree's screen, two presses, since slice 2, and so, since 2026-12-21, does a
+  respec of the class passives, from the passive tree screen, and one of the
+  attribute points, from the character sheet. An upgrade at the Cataclysmic Forge
   raises an item one gear level for a day and the residue's time penalty,
   offered by the forge's screen from the empire map's "Forge" button, two presses,
   ruled 2026-11-19; a combine of two upgrade stones costs no day, and the forge's
@@ -657,6 +691,31 @@ tests and `CataclysmEditor`), `Data/` and `Config/` for every `/Game/` and
 or screen loaded by path needs its folder added there**, or it is missing from the
 package while every editor test passes. The script refuses to start when that
 check fails, or when a listed folder or map does not exist in the main checkout.
+
+## Measuring the frame rate
+
+`tools/frame_benchmark.py` runs a packaged game that plays one fixed fight by
+itself, then says what a frame took and what it was spent on. Nobody plays. Issue
+#3032 asks for a steady 60 frames a second.
+
+```bash
+python tools/frame_benchmark.py run --exe <package>/Windows/Cataclysm/Binaries/Win64/Cataclysm.exe --out <empty folder> --runs 2
+python tools/frame_benchmark.py report <folder>/run1
+python tools/frame_benchmark.py compare <before> <after>
+```
+
+It takes the Unreal lock, and **the game draws on the main monitor while it runs**,
+so nothing else may use the machine. Each run has a user folder of its own, and no
+character's save is read or written. The fight starts only from the switch
+`-CataclysmBenchmark=fight`: there is no key and no console command for it, and a
+Shipping build does not contain it. `CataclysmFrameBenchmark.h` says what is in the
+fight. The run fails when the picture was not drawn with the settings in
+`OWNERS_SETTINGS`, because figures from other settings cannot be compared.
+
+The game's clock is fixed at a sixtieth of a second a frame, so every build plays
+the same fight, and what is recorded is the real time each frame took. `--trace`
+also records an Unreal Insights trace, which slows the game: do not compare a run
+that has one with a run that has not.
 
 ## Regenerating the content the workbook produces
 

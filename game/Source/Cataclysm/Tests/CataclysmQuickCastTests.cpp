@@ -233,7 +233,8 @@ bool FCataclysmQuickCastOnlyTheTwoBoltsAreQuick::RunTest(const FString&)
 
 	// EVERY ENEMY ABILITY'S RELEASE TIME, AS A LITERAL. An attack lands at its wind-up's own length since issue
 	// #2808, so this is when each is released. The areas, lobs and charges are the figures they had before the
-	// issue, which the owner chose to keep on 2026-11-21: "Keep them as they are".
+	// issue, which the owner chose to keep on 2026-11-21: "Keep them as they are". ALL BUT ONE: Rip and Toss was 1.0
+	// until 2026-12-21, when its warning was made as long as its animation.
 	//
 	// AND ITS COOLDOWN, AS A LITERAL. The same issue made both bolts repeat every second by shortening the two
 	// creatures' attack intervals, which gate every ability; each other ability keeps its own cooldown, so it comes
@@ -258,7 +259,7 @@ bool FCataclysmQuickCastOnlyTheTwoBoltsAreQuick::RunTest(const FString&)
 		{TEXT("Corrupted Sentinel"), Spawn<ACataclysmCorruptedSentinelCharacter>(World, Apart * 2.0f),
 			{{TEXT("Siege Bolt"), 0.5f, true, 0.0f}, {TEXT("Brimstone Mortar"), 1.2571f, false, 8.0f}}},
 		{TEXT("Brute"), Spawn<ACataclysmBruteCharacter>(World, Apart * 3.0f),
-			{{TEXT("Stomp"), 1.4f, false, 8.0f}, {TEXT("Rip and Toss"), 1.0f, false, 12.0f}}},
+			{{TEXT("Stomp"), 1.4f, false, 8.0f}, {TEXT("Rip and Toss"), 1.67f, false, 12.0f}}},
 		{TEXT("Abyssal Warden"), Spawn<ACataclysmAbyssalWardenCharacter>(World, Apart * 4.0f),
 			{{TEXT("Molten Roar"), 2.0f, false, 12.0f}, {TEXT("Stampede"), 0.83f, false, 5.0f}}},
 		{TEXT("Gatekeeper"), Spawn<ACataclysmGatekeeperCharacter>(World, Apart * 5.0f),
@@ -453,7 +454,9 @@ bool FCataclysmQuickCastRepeatsEverySecond::RunTest(const FString&)
 	TestEqual(TEXT("the Sentinel attacks every second"), Sentinel_t::DesignedAttackIntervalSeconds, 1.0f);
 	TestEqual(TEXT("and so does the Succubus"), Succubus_t::DesignedAttackIntervalSeconds, 1.0f);
 
-	// THROUGH THE BRAIN: a bolt lands, and the next one begins one second later and not a hundredth before.
+	// THROUGH THE BRAIN: a bolt lands, and the next one is due one second later and not a hundredth before. A BOLT BEGUN
+	// LATE DOES NOT PUSH THE NEXT ONE BACK (`ACataclysmEnemyController::LateByAThought`): the second is counted from when
+	// that bolt would have landed had it begun when it was due.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("world"), World))
 	{
@@ -470,6 +473,7 @@ bool FCataclysmQuickCastRepeatsEverySecond::RunTest(const FString&)
 		return false;
 	}
 
+	float BegunLate = 0.0f;
 	for (int32 Shot = 1; Shot <= 3; ++Shot)
 	{
 		if (!TestEqual(FString::Printf(TEXT("bolt %d begins"), Shot), static_cast<int32>(Brain->Think()),
@@ -480,14 +484,15 @@ bool FCataclysmQuickCastRepeatsEverySecond::RunTest(const FString&)
 		AdvanceWorldClock(World, QuickCast);
 		TestTrue(FString::Printf(TEXT("bolt %d lands"), Shot), Brain->LandWindUpIfDue());
 
-		// A HUNDREDTH SHORT OF A SECOND AFTER IT LANDED: the interval still holds the next.
-		AdvanceWorldClock(World, Sentinel_t::DesignedAttackIntervalSeconds - 0.01);
+		// A HUNDREDTH SHORT OF WHEN THE NEXT IS DUE: the interval still holds it.
+		AdvanceWorldClock(World, Sentinel_t::DesignedAttackIntervalSeconds - BegunLate - 0.01f);
 		Brain->Think();
-		TestEqual(FString::Printf(TEXT("nothing begins a hundredth short of a second after bolt %d"), Shot),
+		TestEqual(FString::Printf(TEXT("nothing begins a hundredth before the next is due, after bolt %d"), Shot),
 			Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
 		// PAST THE SECOND BY A HUNDREDTH, not onto it: the interval test is a float comparison of clocks the test
 		// moved in pieces, and landing exactly on it would decide this by rounding.
 		AdvanceWorldClock(World, 0.02);
+		BegunLate = 0.01f;
 	}
 	TestEqual(TEXT("**three bolts, one a second**"), Brain->AbilitiesUsed, 3);
 	return true;

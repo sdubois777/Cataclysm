@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmLichCharacter.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -325,10 +326,10 @@ bool ACataclysmLichCharacter::ResolveBody(bool bIncludeAnimation)
 	{
 		return false;
 	}
-	USkeletalMesh* Body = Cast<USkeletalMesh>(FSoftObjectPath(BodyMeshPath).TryLoad());
+	USkeletalMesh* Body = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(BodyMeshPath));
 	if (!Body)
 	{
-		UE_LOG(LogCataclysm, Warning,
+		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(BodyMeshPath), LogCataclysm, Warning,
 			   TEXT("Lich art not found at %s, so it is keeping the placeholder cylinder. This is expected without the "
 					"Lich pack; see game/docs/enemy-source-assets.md."),
 			   BodyMeshPath);

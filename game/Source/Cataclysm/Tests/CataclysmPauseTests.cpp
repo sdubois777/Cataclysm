@@ -10,7 +10,9 @@
 #include "Input/CataclysmInputConfig.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Interface/CataclysmPauseScreenWidget.h"
@@ -892,9 +894,10 @@ bool FCataclysmPauseQuitTest::RunTest(const FString&)
 // ---------------------------------------------------------------------------
 // Issue #3204. The project owner, 2026-12-06: "any menu screen such as inventory/character screens should also pause
 // the game when in a dungeon." `ACataclysmPlayerController::ApplyThePause` is the one place the game pauses or runs;
-// the game calls it every frame from `PlayerTick`, which no test world reaches, so these tests call it where the frame
-// would. A test world cannot put a real screen in a viewport, so `SetAScreenOpenForTest` stands in for a menu screen,
-// as it does for Esc above; which eleven screens count is `IsAFullScreenOpen`'s list, held by
+// the game calls it every frame, from `PlayerTick` or, on a paused frame, from `PostProcessInput`. A controller with no
+// local player reaches neither, so these tests call it where the frame would; `Cataclysm.PauseEnds.`, at the end of this
+// file, runs the frames. A test world cannot put a real screen in a viewport, so `SetAScreenOpenForTest` stands in for a
+// menu screen, as it does for Esc above; which eleven screens count is `IsAFullScreenOpen`'s list, held by
 // `tools/tests/test_menu_screens_pause_the_dungeon.py`.
 // ---------------------------------------------------------------------------
 
@@ -1771,6 +1774,346 @@ bool FCataclysmPauseWorldClickTest::RunTest(const FString&)
 			  Controller->InventoryLeftPressesSeen() + Controller->InventoryRightPressesSeen(), 0);
 	TestEqual(TEXT("**and no skill screen**"), Controller->SkillBoxOpensSeen(), 0);
 	TestTrue(TEXT("and the game stays paused"), bStillPaused);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A MOUSE BUTTON HELD AS THE GAME PAUSES. Two faults found by reading issue #2949's change again on 2026-12-21, before it
+// was compiled. A button let go while a screen held the pause was never reported to the engine, which went on counting it
+// as down and reported a new press when the screen closed, so the character attacked by itself. And the engine reports a
+// held button's action completed on the first paused frame, which the controller read as the player letting go, so an
+// attack held on an enemy became a click on it, whose order stands after the pause.
+//
+// THE SAME HARNESS AS THE INVENTORY'S ABOVE: real keys, through Enhanced Input. In each, a button still down when the game
+// runs again is the control: the engine reports it as a new press, so the harness can see one that should not be there.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmPauseTest
+{
+	/** `Key` goes down or comes up, as the game viewport delivers it, and a frame. */
+	void ButtonAndAFrame(ACataclysmPlayerController* Controller, const FKey& Key, const EInputEvent Event)
+	{
+		Controller->InputKey(FInputKeyEventArgs::CreateSimulated(Key, Event, Event == IE_Pressed ? 1.0f : 0.0f));
+		Frame(Controller);
+	}
+
+	/**
+	 * `Key` is held as a screen opens and pauses the dungeon, and let go of before the screen closes or after. How many
+	 * presses of it the first frame after the screen closed reported, or -1 if the screen did not pause the game.
+	 */
+	int32 PressesOnceTheScreenCloses(ACataclysmPlayerController* Controller, const FKey& Key, const bool bLetGoFirst)
+	{
+		const auto Seen = [Controller, &Key]
+		{
+			return Key == EKeys::LeftMouseButton ? Controller->MoveToCursorStartsSeen() : Controller->AbilityPressesSeen();
+		};
+
+		ButtonAndAFrame(Controller, Key, IE_Pressed);
+		Controller->SetAScreenOpenForTest(true);
+		const bool bPaused = Controller->ApplyThePause();
+		Frame(Controller);
+		if (bLetGoFirst)
+		{
+			ButtonAndAFrame(Controller, Key, IE_Released);
+		}
+		Controller->SetAScreenOpenForTest(false);
+		const bool bRuns = !Controller->ApplyThePause();
+		const int32 Before = Seen();
+		Frame(Controller);
+		const int32 Reported = Seen() - Before;
+		if (!bLetGoFirst)
+		{
+			ButtonAndAFrame(Controller, Key, IE_Released);
+		}
+		return bPaused && bRuns ? Reported : -1;
+	}
+}
+
+/**
+ * A MOUSE BUTTON HELD AS A SCREEN OPENS IN A DUNGEON AND LET GO OF BEFORE IT CLOSES DOES NOTHING WHEN IT CLOSES: the left
+ * button attacks nothing and the right one uses no skill. CONTROL, for each: still down when the screen closes, it is
+ * reported once in the next frame. Prints "BUTTON LET GO WHILE PAUSED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseButtonLetGoTest,
+	"Cataclysm.Pause.AMouseButtonLetGoWhileAScreenPausesTheDungeonDoesNothingWhenItCloses",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseButtonLetGoTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	const FLocalInput Input(Pausable);
+	AddInfo(FString::Printf(TEXT("INPUT HARNESS: %s"), *Input.Describe()));
+	if (!TestTrue(TEXT("set-up: the controller has a local player with the Enhanced Input subsystem"), Input.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+	Controller->SetSkillBoxUnderCursorForTest(ECataclysmAbilitySlot::None);
+
+	for (const FKey& Key : {EKeys::LeftMouseButton, EKeys::RightMouseButton})
+	{
+		const int32 StillDown = PressesOnceTheScreenCloses(Controller, Key, /*bLetGoFirst=*/false);
+		const int32 LetGo = PressesOnceTheScreenCloses(Controller, Key, /*bLetGoFirst=*/true);
+		AddInfo(FString::Printf(TEXT("BUTTON LET GO WHILE PAUSED: %s: presses in the frame after the screen closed: still "
+									 "down %d, let go while paused %d"),
+								*Key.ToString(), StillDown, LetGo));
+		TestEqual(*FString::Printf(TEXT("CONTROL: %s still down as the screen closes is reported as one press"),
+								   *Key.ToString()), StillDown, 1);
+		TestEqual(*FString::Printf(TEXT("**%s let go while the screen was open is not a press when it closes**"),
+								   *Key.ToString()), LetGo, 0);
+	}
+	return true;
+}
+
+/**
+ * THE GAME PAUSES WHILE THE LEFT BUTTON IS HELD ON AN ENEMY, AND THE ATTACK ENDS: once the game runs again the character
+ * neither walks to it nor swings. CONTROLS: the order of a click let go of before the pause stands after it; and a button
+ * still down when the game runs again is a new press on the enemy. The enemy is 40 m away, so every order is a walk and no
+ * swing hides it. PAUSED BY A MENU SCREEN IN A DUNGEON, and not by Esc, which also makes the pause screen: this world has a
+ * local player and no viewport to put one in. Until 2026-12-21 it called the engine's `SetPause`, which a paused frame now
+ * undoes when nothing wants the pause. Prints "HELD INTO A PAUSE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseHeldAttackTest,
+	"Cataclysm.Pause.APauseEndsAnAttackHeldOnAnEnemyAndNotTheOrderOfAClick",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseHeldAttackTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	UWorld* World = Pausable.World;
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+	Controller->SetPlayerState(World->SpawnActor<ACataclysmPlayerState>());
+	ACataclysmPlayerCharacter* Character = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector,
+																						 FRotator::ZeroRotator);
+	ACataclysmEnemyCharacter* Enemy = World->SpawnActor<ACataclysmEnemyCharacter>(FVector(4000.0f, 0.0f, 0.0f),
+																				  FRotator::ZeroRotator);
+	if (!TestTrue(TEXT("set-up: a player character, and an enemy 40 m away"), Character && Enemy))
+	{
+		return false;
+	}
+	Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+	Enemy->SetHealth(1000.0f);
+	Controller->Possess(Character);
+	const FLocalInput Input(Pausable);
+	AddInfo(FString::Printf(TEXT("INPUT HARNESS: %s"), *Input.Describe()));
+	if (!TestTrue(TEXT("set-up: the controller has a local player with the Enhanced Input subsystem"), Input.IsUsable()))
+	{
+		return false;
+	}
+	Controller->SetSkillBoxUnderCursorForTest(ECataclysmAbilitySlot::None);
+	Controller->PointCursorForTest(Enemy, Enemy->GetActorLocation());
+
+	enum class ELetGo : uint8
+	{
+		BeforeThePause,
+		WhilePaused,
+		AfterThePause
+	};
+	struct FSeen
+	{
+		bool bOrderedByThePress = false;
+		bool bPaused = false;
+		bool bOrderWhilePaused = false;
+		bool bOrderAfterwards = false;
+		int32 WalksAfterwards = 0;
+		int32 PressesAfterwards = 0;
+	};
+	const auto PressAndPause = [World, Controller, Enemy](const ELetGo When)
+	{
+		const auto IsOrdered = [Controller, Enemy] { return Controller->PendingAttackForTest() == Enemy; };
+		FSeen Seen;
+		ButtonAndAFrame(Controller, EKeys::LeftMouseButton, IE_Pressed);
+		Seen.bOrderedByThePress = IsOrdered();
+		if (When == ELetGo::BeforeThePause)
+		{
+			ButtonAndAFrame(Controller, EKeys::LeftMouseButton, IE_Released);
+		}
+		Controller->SetAScreenOpenForTest(true);
+		Controller->ApplyThePause();
+		Seen.bPaused = World->IsPaused();
+		Frame(Controller);
+		Seen.bOrderWhilePaused = IsOrdered();
+		if (When == ELetGo::WhilePaused)
+		{
+			ButtonAndAFrame(Controller, EKeys::LeftMouseButton, IE_Released);
+		}
+		Controller->SetAScreenOpenForTest(false);
+		Controller->ApplyThePause();
+		const int32 Walks = Controller->AttackWalksOrderedForTest();
+		const int32 Presses = Controller->MoveToCursorStartsSeen();
+		Frame(Controller);
+		Seen.bOrderAfterwards = IsOrdered();
+		Seen.WalksAfterwards = Controller->AttackWalksOrderedForTest() - Walks;
+		Seen.PressesAfterwards = Controller->MoveToCursorStartsSeen() - Presses;
+		if (When == ELetGo::AfterThePause)
+		{
+			ButtonAndAFrame(Controller, EKeys::LeftMouseButton, IE_Released);
+		}
+		Controller->PressOnAnEnemyForTest(nullptr); // Nothing of this case is left for the next.
+		return Seen;
+	};
+
+	const FSeen Clicked = PressAndPause(ELetGo::BeforeThePause);
+	const FSeen Held = PressAndPause(ELetGo::WhilePaused);
+	const FSeen StillDown = PressAndPause(ELetGo::AfterThePause);
+	for (const TPair<const TCHAR*, FSeen>& Case : {TPair<const TCHAR*, FSeen>(TEXT("clicked"), Clicked),
+			 TPair<const TCHAR*, FSeen>(TEXT("held, let go while paused"), Held),
+			 TPair<const TCHAR*, FSeen>(TEXT("held, still down afterwards"), StillDown)})
+	{
+		AddInfo(FString::Printf(TEXT("HELD INTO A PAUSE: %s: ordered by the press %s; paused %s, the order there %s; the frame "
+									 "after it: the order %s, walks %d, new presses %d"),
+								Case.Key, PauseYesNo(Case.Value.bOrderedByThePress), PauseYesNo(Case.Value.bPaused),
+								PauseYesNo(Case.Value.bOrderWhilePaused), PauseYesNo(Case.Value.bOrderAfterwards),
+								Case.Value.WalksAfterwards, Case.Value.PressesAfterwards));
+		TestTrue(*FString::Printf(TEXT("set-up: %s: the press orders an attack on the enemy, and the game pauses"), Case.Key),
+				 Case.Value.bOrderedByThePress && Case.Value.bPaused);
+	}
+
+	TestTrue(TEXT("CONTROL: the order of a click let go of before the pause stands after it, and the character walks on"),
+			 Clicked.bOrderAfterwards && Clicked.WalksAfterwards == 1);
+	TestFalse(TEXT("**an attack held on an enemy ends as the game pauses**"), Held.bOrderWhilePaused);
+	TestFalse(TEXT("**and is not there when the game runs again**"), Held.bOrderAfterwards);
+	TestEqual(TEXT("**so the character does not walk to the enemy**"), Held.WalksAfterwards, 0);
+	TestEqual(TEXT("and no new press was reported"), Held.PressesAfterwards, 0);
+	TestFalse(TEXT("a button still down through the pause ends its attack too"), StillDown.bOrderWhilePaused);
+	TestTrue(TEXT("CONTROL: and is a new press on the enemy when the game runs again"),
+			 StillDown.PressesAfterwards == 1 && StillDown.bOrderAfterwards);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// THE PAUSE ENDS WITH WHAT WANTED IT, HOWEVER THAT ENDS. The Close button of the forge, of the merchant's screen and of the
+// empire's tree only takes that screen away and tells the controller nothing. A player in a dungeon reaches those three from
+// the empire map: M, its button, M again to put the map away, then Close. The dungeon then stayed paused with no screen open
+// until Esc had been pressed twice, because the call made every frame was in `PlayerTick` alone, which the engine does not
+// run on a paused frame. Found by reading, 2026-12-21.
+//
+// THE FRAMES ARE THE ENGINE'S (`Frame`, with a local player), and nothing here calls `ApplyThePause`, so only a frame can
+// change the pause.
+// ---------------------------------------------------------------------------
+
+/**
+ * A menu screen that opens in a dungeon pauses it on the next frame, and one that goes away without telling anybody lets it
+ * run on the next frame. CONTROLS: the game runs with nothing open, and stays paused for as long as the screen is open.
+ * Prints "CLOSED BY ITS OWN BUTTON".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseEndsWithTheScreenTest,
+	"Cataclysm.PauseEnds.AScreenClosedByItsOwnButtonLetsTheDungeonRunOnTheNextFrame",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseEndsWithTheScreenTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	const FLocalInput Input(Pausable);
+	AddInfo(FString::Printf(TEXT("INPUT HARNESS: %s"), *Input.Describe()));
+	if (!TestTrue(TEXT("set-up: the controller has a local player with the Enhanced Input subsystem"), Input.IsUsable()))
+	{
+		return false;
+	}
+	const UWorld* World = Pausable.World;
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+
+	Frame(Controller);
+	const bool bRanWithNothingOpen = !World->IsPaused();
+	Controller->SetAScreenOpenForTest(true);
+	Frame(Controller);
+	const bool bPausedByTheNextFrame = World->IsPaused();
+	const int32 PausedFramesBefore = Controller->PausedInputFramesSeen();
+	for (int32 Each = 0; Each < 5; ++Each)
+	{
+		Frame(Controller);
+	}
+	const bool bPausedWhileOpen = World->IsPaused();
+	const int32 PausedFramesWhileOpen = Controller->PausedInputFramesSeen() - PausedFramesBefore;
+
+	Controller->SetAScreenOpenForTest(false); // All that a Close button does.
+	const bool bPausedAtTheClose = World->IsPaused();
+	Frame(Controller);
+	const bool bPausedAFrameLater = World->IsPaused();
+	const int32 PausedFramesAtTheEnd = Controller->PausedInputFramesSeen();
+	Frame(Controller);
+	const int32 PausedFramesAfterwards = Controller->PausedInputFramesSeen() - PausedFramesAtTheEnd;
+
+	AddInfo(FString::Printf(TEXT("CLOSED BY ITS OWN BUTTON: ran with nothing open %s; the frame after it opened: paused %s; "
+								 "five frames more: paused %s, %d of them paused input frames; closed: paused %s, and a "
+								 "frame later %s; paused input frames after that %d"),
+							PauseYesNo(bRanWithNothingOpen), PauseYesNo(bPausedByTheNextFrame), PauseYesNo(bPausedWhileOpen),
+							PausedFramesWhileOpen, PauseYesNo(bPausedAtTheClose), PauseYesNo(bPausedAFrameLater),
+							PausedFramesAfterwards));
+
+	TestTrue(TEXT("CONTROL: with nothing open the game runs"), bRanWithNothingOpen);
+	TestTrue(TEXT("CONTROL: the frame after a screen opens pauses it"), bPausedByTheNextFrame);
+	TestTrue(TEXT("CONTROL: and it stays paused while the screen is open"), bPausedWhileOpen);
+	TestEqual(TEXT("set-up: those five were paused input frames"), PausedFramesWhileOpen, 5);
+	TestTrue(TEXT("set-up: the screen going away tells the controller nothing"), bPausedAtTheClose);
+	TestFalse(TEXT("**the next frame lets the game run**"), bPausedAFrameLater);
+	TestEqual(TEXT("and the one after it is a running frame"), PausedFramesAfterwards, 0);
+	return true;
+}
+
+/**
+ * A FRAME ENDS NO PAUSE THAT IS STILL WANTED: the pause screen's, though a menu screen under it goes away, and a resumed
+ * walk's, held for its first press. Five paused frames each. Prints "STILL WANTED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseEndsNoWantedPauseTest,
+	"Cataclysm.PauseEnds.APausedFrameKeepsThePauseScreensPauseAndAResumedWalks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseEndsNoWantedPauseTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	for (const bool bByThePauseScreen : {true, false})
+	{
+		const TCHAR* Which = bByThePauseScreen ? TEXT("the pause screen") : TEXT("a resumed walk");
+		const FPausableWorld Pausable(TheDungeonsGameMode);
+		if (!MakeADungeon(*this, Pausable))
+		{
+			return false;
+		}
+		const UWorld* World = Pausable.World;
+		ACataclysmPlayerController* Controller = Pausable.Controller;
+
+		// PAUSED BEFORE THERE IS A LOCAL PLAYER, so no pause screen is made: there is no viewport to put it in.
+		Controller->SetAScreenOpenForTest(bByThePauseScreen);
+		const bool bPaused = bByThePauseScreen ? Controller->PauseTheGame() : Controller->HoldUntilFirstInput();
+		const FLocalInput Input(Pausable);
+		if (!TestTrue(TEXT("set-up: the controller has a local player with the Enhanced Input subsystem"), Input.IsUsable()))
+		{
+			return false;
+		}
+		Controller->SetAScreenOpenForTest(false);
+		const int32 PausedFramesBefore = Controller->PausedInputFramesSeen();
+		for (int32 Each = 0; Each < 5; ++Each)
+		{
+			Frame(Controller);
+		}
+		const int32 PausedFrames = Controller->PausedInputFramesSeen() - PausedFramesBefore;
+		AddInfo(FString::Printf(TEXT("STILL WANTED: %s: paused %s; after five frames, %d of them paused input frames, paused %s"),
+								Which, PauseYesNo(bPaused), PausedFrames, PauseYesNo(World->IsPaused())));
+
+		TestTrue(*FString::Printf(TEXT("set-up: %s pauses the dungeon"), Which), bPaused);
+		TestEqual(*FString::Printf(TEXT("%s: the five frames were paused input frames"), Which), PausedFrames, 5);
+		TestTrue(*FString::Printf(TEXT("%s: the game is still paused after them"), Which), World->IsPaused());
+	}
 	return true;
 }
 

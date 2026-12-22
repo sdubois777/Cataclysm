@@ -12,14 +12,17 @@
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmFloorContents.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
@@ -418,6 +421,46 @@ bool FCataclysmSaveApply::PlacementInto(
 	return VitalsInto(Character, Saved.Health, Saved.Mana, Saved.EnergyShield);
 }
 
+int32 FCataclysmSaveApply::PlacesOutOfTheRock(const ACataclysmDungeonFloor& Floor, FCataclysmSavedFloor& Saved)
+{
+	int32 Moved = 0;
+	const auto Out = [&Floor, &Moved](FVector& Where)
+	{
+		const FVector To = Floor.OutOfTheRock(Where);
+		Moved += To.Equals(Where) ? 0 : 1;
+		Where = To;
+	};
+	for (FCataclysmSavedCreature& Creature : Saved.Creatures)
+	{
+		Out(Creature.Location);
+	}
+	for (FCataclysmSavedMinion& Minion : Saved.Minions)
+	{
+		Out(Minion.Location);
+	}
+	for (FCataclysmSavedGroundItem& Drop : Saved.GroundItems)
+	{
+		Out(Drop.Location);
+	}
+	for (FVector& Carcass : Saved.RuleState.CarrionCarcasses)
+	{
+		Out(Carcass);
+	}
+	for (FCataclysmSavedPandoraWaves& Waves : Saved.RuleState.PandoraWaves)
+	{
+		Out(Waves.At);
+	}
+	if (Saved.RuleState.bCorruptedStalkerStanding)
+	{
+		Out(Saved.RuleState.CorruptedStalkerLocation);
+	}
+	if (Saved.RuleState.bConsumptionDoubleStanding)
+	{
+		Out(Saved.RuleState.ConsumptionDoubleLocation);
+	}
+	return Moved;
+}
+
 FCataclysmFloorRestored FCataclysmSaveApply::DungeonFloorInto(
 	ACataclysmDungeonGameMode& Dungeon, const FCataclysmSavedFloor& Saved)
 {
@@ -450,8 +493,9 @@ FCataclysmFloorRestored FCataclysmSaveApply::DungeonFloorInto(
 			// carried into another dungeon entered from inside a walk, which comes back as the dungeon's.
 			Dungeon.GiveTheDungeonsCataclysm(Back);
 
-			// A THRALL IS THE PLAYER'S, not one of the floor's own: kept out of the list the stairs count.
-			if (!Creature.bCommandedByThePlayer)
+			// A THRALL IS THE PLAYER'S, not one of the floor's own: kept out of the list the stairs count. SO IS WHAT
+			// FOLLOWS A THRALL, the Imps a taken Gatekeeper called.
+			if (!Creature.bCommandedByThePlayer && !Creature.bFollowsAThrall)
 			{
 				Dungeon.FloorEnemies.Add(Back);
 			}
@@ -508,6 +552,46 @@ bool FCataclysmSaveApply::ThrallInto(ACataclysmEnemyCharacter& Creature, const F
 	float Mana = 0.0f;
 	VitalsInto(Creature, Saved.Health, Mana, Saved.EnergyShield);
 	return true;
+}
+
+int32 FCataclysmSaveApply::ThrallsFollowersInto(const FCataclysmFloorRestored& Floor, const FCataclysmSavedFloor& Saved,
+											   const ACataclysmPlayerCharacter& Player)
+{
+	int32 PutBack = 0;
+	for (const TPair<ACataclysmEnemyCharacter*, int32>& One : Floor.Spawned)
+	{
+		ACataclysmEnemyCharacter* Follower = One.Key;
+		if (!IsValid(Follower) || !Saved.Creatures.IsValidIndex(One.Value)
+			|| !Saved.Creatures[One.Value].bFollowsAThrall)
+		{
+			continue;
+		}
+
+		// AS CALL THE DAMNED LEFT IT (`ACataclysmGatekeeperCharacter::UseEnemyAbility`).
+		Follower->SetGenericTeamId(UCataclysmTeams::TeamOf(&Player));
+		Follower->bDiesUnpaid = true;
+		++PutBack;
+
+		// AND ITS GATEKEEPER'S AGAIN, when that one came back. -1 names no record.
+		const int32 CommandersRecord = Saved.Creatures[One.Value].CommandersRecord;
+		const TPair<ACataclysmEnemyCharacter*, int32>* Followed = Floor.Spawned.FindByPredicate(
+			[CommandersRecord](const TPair<ACataclysmEnemyCharacter*, int32>& Other)
+			{
+				return Other.Value == CommandersRecord;
+			});
+		if (!Followed || !IsValid(Followed->Key))
+		{
+			continue;
+		}
+		Follower->SetOwner(Followed->Key);
+		ACataclysmGatekeeperCharacter* Caller = Cast<ACataclysmGatekeeperCharacter>(Followed->Key);
+		ACataclysmImpCharacter* Imp = Cast<ACataclysmImpCharacter>(Follower);
+		if (Caller && Imp)
+		{
+			Caller->CalledImps.AddUnique(Imp);
+		}
+	}
+	return PutBack;
 }
 
 namespace CataclysmSaveApplyMinion
@@ -610,6 +694,9 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 		&& PlacedBy.Shape == ECataclysmSkillShape::Deployable)
 	{
 		Minion->SummoningSkillTags = PlacedBy.Tags;
+		// AND THE SHARE OF ITS TYPE'S HEALTH THAT ROW STATES, for the live re-read (issue #2927); the maximum it was saved
+		// with is written below.
+		Minion->DeployedHealthPercent = PlacedBy.Params.MinionHealthPercent;
 	}
 	Minion->LevelFactorOnCreatures = Saved.LevelFactorOnCreatures;
 	Minion->OwnDamagePerHit = Saved.OwnDamagePerHit;
@@ -621,6 +708,8 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	}
 
 	Minion->bSkillTrapUnreserved = Saved.bSkillTrapUnreserved;
+	Minion->MadeRoomMorePercent = Saved.MadeRoomMorePercent;
+	Minion->bIsATrapCopy = Saved.bIsATrapCopy;
 	Minion->bSkillTrapCastsItsOwnRow = Saved.bSkillTrapCastsItsOwnRow;
 	if (bOwnRowFound)
 	{
@@ -631,10 +720,19 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 		Minion->SkillTrapOwnRow.Slot = Saved.SkillTrapSlot;
 		Minion->SkillTrapOwnRow.Params.bPlacesTrap = false;
 		Minion->bSkillTrapOwnRowIsALeftTrap = Saved.bSkillTrapOwnRowIsALeftTrap;
+		// AND STILL STANDING FOR EACH ENEMY ONCE, when a worn row had it stand so (WAR-DAG-H-2, 2026-12-21).
+		if (Saved.bSkillTrapStaysForEach)
+		{
+			Minion->StayForEachEnemyOnce();
+		}
 	}
 	Minion->SkillTrapSlot = Saved.SkillTrapSlot;
 	if (Saved.SkillTrapSlot != ECataclysmAbilitySlot::None)
 	{
+		// HOW OFTEN IT HAS GONE OFF BEFORE ITS ARMING BELOW, so one saved in its 3 seconds after a trigger still waits them
+		// out, and what Reinforced Housing holds on it, whose Fervour is in the extra reserve put back with every minion's.
+		Minion->SkillTrapTriggersMade = Saved.SkillTrapTriggersMade;
+		Minion->bReinforcedHousingHeld = Saved.bReinforcedHousingHeld;
 		if (Saved.bSkillTrapArmed)
 		{
 			// ARMED ALREADY, WITH NOTHING ANNOUNCED: `trap_armed` was raised when it armed, before the save.
@@ -686,6 +784,10 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 			Mark->bHealthKeptLive = Saved.bHealthKeptLive;
 			Mark->TypeHealth = Saved.TypeHealth;
 			Mark->HealthFromRows = Saved.HealthFromRows;
+			Mark->HealthShare = Saved.HealthShare;
+			Mark->DamageShare = Saved.DamageShare;
+			Mark->RaisedAtRarityStep = Saved.RaisedAtRarityStep;
+			Mark->ReserveSharedBetween = Saved.ReserveSharedBetween;
 		}
 	}
 
@@ -902,9 +1004,9 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	Run.NoteLastRunWon(Record.LastRunWonDay, Record.LastRunWonTier, Record.LastRunWonCataclysm,
 					   Record.LastRunWonPassivePoints);
 	// AND THE LOSS OF THE RUN BEFORE THIS ONE, issue #3034, so a restored run still shows the lost-run line it began
-	// with. `NoteLastRunLost` is the one writer of the four.
+	// with. `NoteLastRunLost` is the one writer of them, whether it was the corrupted double and where (#2693) included.
 	Run.NoteLastRunLost(Record.LastRunLostDay, Record.LastRunLostTier, Record.LastRunLostArena,
-						Record.LastRunLostArenas);
+						Record.LastRunLostArenas, Record.bLastRunLostToTheDouble, Record.LastRunLostDungeon);
 	// THE LAST DEFEAT'S AWARD AND THE LAST CLEAR, since run record version 6 (issue #2733 slice 3, 2026-11-17), so the
 	// map a walk's end returns to shows the "+x" and the clear line: the return is a load. `NoteClear` is the one
 	// writer of the clear's three.

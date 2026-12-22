@@ -39,6 +39,8 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
     (FERVOUR, "UCataclysmFervour::Move"): (1, "the loss branch only; its gain branch calls RaisePool"),
     (FERVOUR, "UCataclysmFervour::DecayStep"): (1, "the Ravager's decay out of contact, a negative change"),
     (FERVOUR, "UCataclysmFervour::KillDecayStep"): (1, "the Death classes' decay after a kill, a negative change"),
+    (FERVOUR, "UCataclysmFervour::MoveDecayStep"): (
+        1, "the Singularity's decay after a move of an enemy or a hit on a Boss, a negative change"),
     (FERVOUR, "UCataclysmFervour::RestoreHealthOnKill"): (1, "Wrung Out's spend of Fervour, a negative change"),
     (FERVOUR, "UCataclysmFervour::BuyDamageForEnemiesStruckTogether"): (1, "a spend of Fervour, a negative change"),
     (FERVOUR, "UCataclysmFervour::SpendAll"): (1, "Requiem's spend of every Fervour held, a negative change"),
@@ -47,7 +49,8 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
     ("game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp", "UCataclysmRegeneration::TopUp"): (
         1, "a top-up of a pool other than the class resource; the class resource goes through RaisePool"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp", "UCataclysmGameplayAbility::ApplyCost"): (
-        2, "a skill's Fervour cost and its charged Fervour, both negative changes"),
+        1, "a skill's Fervour cost, a negative change; a cost paid from health is taken by `TakeHealthCost` since the "
+           "owner's Masochist tree edit of 2026-12-21"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp", "UCataclysmGameplayAbility::ApplyCooldown"): (
         1, "Fervour borrowed for a cooldown, a negative change"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp",
@@ -83,7 +86,7 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
         1, "Persistent Systems' regeneration, a gadget's health"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp", "ACataclysmMinion::StepUnreservedSkillTrap"): (
         1, "Calculated Chaos's drain, taken from the pool"),
-    ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::PayHealthCost"): (
+    ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::TakeHealthCost"): (
         1, "health, not the pool"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::PayManaOnHitTo"): (
         1, "mana, not the pool"),
@@ -191,13 +194,22 @@ def test_the_kill_payment_is_marked_for_its_whole_length():
         "the marker must be closed on every way out of GainOnOwnKill, by ON_SCOPE_EXIT")
 
 
-#: Every call that pays a skill row's `KillFervour`, by file: each must pass `bForAKill` true. The Death skills merge,
-#: obligation 4: "A skill's kill Fervour sets the kill-payment marker and goes through RaisePool."
+#: What a payment says when only a kill credited to the character it pays can reach it.
+HIS_OWN_KILL = "true"
+#: What a payment says when anybody's kill reaches it: it asks whose kill it was. Since 2026-12-21, because Cold Blood's
+#: "your kills give no Fervour" takes a payment said to be a kill's, and these three pay for a death somebody else dealt.
+WHOSE_KILL = "UCataclysmKillFervour::IsCreditedTo("
+#: Every call that pays a skill row's `KillFervour`, by file and in the file's order, and how each must fill `bForAKill`.
+#: The Death skills merge, obligation 4: "A skill's kill Fervour sets the kill-payment marker and goes through RaisePool."
 KILL_FERVOUR_PAYERS = {
-    "game/Source/Cataclysm/AbilitySystem/CataclysmKillFervour.cpp": 1,
-    "game/Source/Cataclysm/AbilitySystem/CataclysmBuriedWeapon.cpp": 2,
-    "game/Source/Cataclysm/AbilitySystem/CataclysmCurseSpread.cpp": 1,
-    "game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp": 1,
+    # `PayForTheKillingBlow`: the skill whose blow killed pays its own user.
+    "game/Source/Cataclysm/AbilitySystem/CataclysmKillFervour.cpp": [HIS_OWN_KILL],
+    # Hungering Soul: the host it tears free of, whoever killed it, then a host its own leap kills.
+    "game/Source/Cataclysm/AbilitySystem/CataclysmBuriedWeapon.cpp": [WHOSE_KILL, HIS_OWN_KILL],
+    # Death Warrant: an enemy that dies while the warrant holds, whoever killed it.
+    "game/Source/Cataclysm/AbilitySystem/CataclysmCurseSpread.cpp": [WHOSE_KILL],
+    # Danse Macabre: every death heard of while it runs, whoever dealt it.
+    "game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp": [WHOSE_KILL],
 }
 
 
@@ -221,10 +233,13 @@ def test_every_kill_fervour_payment_is_marked_and_a_hit_fervour_payment_is_not()
         text = code_only((ROOT / path).read_text(encoding="utf-8"))
         calls = re.findall(r"GainStated\((.*?)\);", text, flags=re.S)
         found[path] = [c for c in calls if "KillFervour" in c or "PaysOnDeath" in c]
-        assert len(found[path]) == KILL_FERVOUR_PAYERS[path], (
-            f"{path}: {len(found[path])} KillFervour payments found, {KILL_FERVOUR_PAYERS[path]} listed")
-        unmarked = [c for c in found[path] if "true" not in c]
-        assert not unmarked, f"{path}: a KillFervour payment without bForAKill true: {unmarked}"
+        listed = KILL_FERVOUR_PAYERS[path]
+        assert len(found[path]) == len(listed), (
+            f"{path}: {len(found[path])} KillFervour payments found, {len(listed)} listed")
+        for call, says in zip(found[path], listed, strict=True):
+            # The last argument, which is `bForAKill`: everything after the comma that ends the amount.
+            last = call[call.index("KillFervour," if "KillFervour," in call else "PaysOnDeath,"):].split(",", 1)[1].strip()
+            assert last.startswith(says), f"{path}: a KillFervour payment must fill bForAKill with {says!r}: {call}"
     hit = code_only((ROOT / "game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp").read_text(encoding="utf-8"))
     hit_calls = re.findall(r"GainStated\((.*?)\);", hit, flags=re.S)
     assert hit_calls and all("true" not in c for c in hit_calls), (

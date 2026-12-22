@@ -101,7 +101,7 @@ public:
 	 * design "states one attack per second for every minion in the game". Issue
 	 * #209 reversed that: `docs/Cataclysm_GDD_v2.md` now states "Every minion
 	 * type has its own stats. A minion is not a percentage of its summoner." The
-	 * table gives five different intervals, from 0.8 s for a mote to 3.0 s for a
+	 * table gives five different intervals, from 1.0 s for a mote to 3.1 s for a
 	 * spike trap, and `Spawn` applies them.
 	 */
 	static constexpr float DefaultAttackIntervalSeconds = 1.0f;
@@ -330,13 +330,64 @@ public:
 	static const TCHAR* GadgetPowerSurgeStat;
 
 	/**
+	 * MECHANICAL FAMILIAR, "Your gadgets evade hits with your own evasion chance. A hit that one of them evades counts as one
+	 * you evaded, no more than once a second" (the owner's approval of 2026-12-21, line 3). `gadgets_evade_with_your_evasion`
+	 * above nought is held. See `EvaderOf` in CataclysmDamageCalculation.cpp, and
+	 * `UCataclysmAbilitySystemComponent::NoteEvadedByAGadget`.
+	 */
+	static const TCHAR* GadgetsEvadeWithYourEvasionStat;
+
+	/**
+	 * The ability system of the player whose evasion meets a blow on this gadget, or null: for anything that is no gadget,
+	 * for a player who does not hold the row, and for one who is gone or dead, as a dead summoner's armour and resistance
+	 * reach no minion either (`InheritedDefencesOf`).
+	 */
+	class UCataclysmAbilitySystemComponent* PlayerItEvadesAs() const;
+
+	/**
+	 * THE ARMY OF ONE, "When one of your gadgets hits an enemy, you also strike the enemy nearest to you, within 10 metres,
+	 * for 25% of that hit's damage, no more than once a second for each gadget. This strike sets off no other effect" (the
+	 * owner's approval of 2026-12-21, line 4). `strike_with_gadgets_percent` is the per cent, flat; nought is no strike.
+	 */
+	static const TCHAR* StrikeWithGadgetsPercentStat;
+	static constexpr float StrikeWithGadgetsReachCm = 1000.0f;
+	static constexpr float StrikeWithGadgetsEverySeconds = 1.0f;
+
+	/**
+	 * A hit of this gadget's has landed on an enemy, struck for `Struck` (`FCataclysmDamageResult::Struck`): its player
+	 * strikes the living enemy nearest to them for their share of it, through
+	 * `UCataclysmAbilitySystemComponent::StrikeSettingOffNothing`. Called where a gadget's landed hit earns its player
+	 * Fervour, for a machine's own blow and for the cast of an enchantment's gadget alike.
+	 *
+	 * THE SECOND IS THIS GADGET'S, and a gadget others are bolted onto is one gadget. IT STARTS ONLY WHEN THE PLAYER STRUCK:
+	 * with no enemy within 10 metres of them the next hit may be answered at once. Returns whether the player struck. Const,
+	 * with the time of the last strike `mutable`, because a cast's blow knows its gadget as const, as a trap's does.
+	 */
+	bool StrikeWithItsPlayer(float Struck) const;
+
+	/** When this gadget's player last struck with it, in world seconds; below nought for never. */
+	mutable double LastStruckWithItsPlayerAtSeconds = -1.0;
+
+	/**
+	 * COMBAT ENGINEER AT 5 POINTS, "Your gadgets' shots pass through walls" (the owner's approval of 2026-12-21, line 23).
+	 * `gadget_shots_pass_through_walls` above nought is held. A gadget chose its enemy without looking for a wall before
+	 * this too (`UCataclysmTargetCandidates::NearestHostile`), and since 2026-12-14 the wall stopped the bolt. Nobody's for a
+	 * trap, an imp or a bone: `SummonersGadgetStat` answers for gadgets alone.
+	 */
+	static const TCHAR* GadgetShotsPassThroughWallsStat;
+	bool ShotsPassThroughWalls() const;
+
+	/**
 	 * Redundant Systems: whether this gadget ignores the hit in hand, rolled against its summoner's
 	 * `gadget_ignore_hit_chance` (the roll pinned by `Cataclysm.GadgetIgnoreRoll`). An ignored hit raises
 	 * `gadget_ignored_hit` on the summoner, naming this gadget. Window 2 (2026-11-28).
 	 */
 	bool RollToIgnoreAHit();
 
-	/** Power Surge (window 2): a charge every `PowerSurgeStackSeconds`, and at `PowerSurgeMostStacks` a discharge. */
+	/**
+	 * Power Surge (window 2): a charge every `PowerSurgeStackSeconds`, and at `PowerSurgeMostStacks` a discharge, on every
+	 * gadget that has an attack (a Bolt Turret and a Ballista since 2026-12-21).
+	 */
 	static constexpr float PowerSurgeStackSeconds = 5.0f;
 	static constexpr int32 PowerSurgeMostStacks = 5;
 	static constexpr float PowerSurgeDischargeShare = 0.4f;
@@ -345,10 +396,12 @@ public:
 
 	/**
 	 * THE TRAPS OF WINDOW 2 (2026-11-28), read off the player by name. Scattershot's chance to place a second trap
-	 * (`trap_copy_on_place_chance`); Reinforced Housing's cost for each trigger after the first, less a point's worth,
-	 * and its "more" for each (`trap_reuse_fervour_cost`, `trap_reuse_fervour_cost_less`, `trap_reuse_more_percent`);
-	 * Precision Placement's limit (`trap_most_active`); Concealed's stun (`trap_first_trigger_stun_seconds`, R20); and
-	 * Calculated Chaos's drain for a trap placed with no room (`trap_unreserved_drain_per_second`).
+	 * (`trap_copy_on_place_chance`); Reinforced Housing's reserve for a trap it keeps, less a point's worth, and its
+	 * "more" for each earlier trigger (`trap_reuse_fervour_cost`, `trap_reuse_fervour_cost_less`,
+	 * `trap_reuse_more_percent`, at most `TrapReuseMostMorePercent`); Precision Placement's limit (`trap_most_active`);
+	 * Concealed's stun (`trap_first_trigger_stun_seconds`, R20); and Calculated Chaos's drain for a trap placed with no room
+	 * (`trap_unreserved_drain_per_second`). AND SINCE 2026-12-21 Overwhelming Presence's "more" for a trap the oldest ones
+	 * made room for, which also says that they do (`trap_replaces_oldest_more_percent`). See `RoomForTraps`.
 	 */
 	static const TCHAR* TrapCopyOnPlaceChanceStat;
 	static const TCHAR* TrapReuseFervourCostStat;
@@ -357,6 +410,14 @@ public:
 	static const TCHAR* TrapMostActiveStat;
 	static const TCHAR* TrapFirstTriggerStunSecondsStat;
 	static const TCHAR* TrapUnreservedDrainPerSecondStat;
+	static const TCHAR* TrapReplacesOldestMorePercentStat;
+
+	/**
+	 * REINFORCED HOUSING, "Each earlier trigger gives it 20% more damage, up to 100% more" (the owner's approval of the
+	 * Saboteur's changes, 2026-12-21, line 13): the earlier triggers ADD, and no more of them count past this many per cent.
+	 * Read by `UCataclysmAbilitySystemComponent::TrapDamageNamingTrap`. Until then they multiplied without a limit.
+	 */
+	static constexpr float TrapReuseMostMorePercent = 100.0f;
 
 	/** Scattershot's second trap lands this far from the first, a judgement of window 2. */
 	static constexpr float ScattershotNearestCm = 150.0f;
@@ -365,6 +426,17 @@ public:
 	/** Placed by Calculated Chaos with no room: it reserves nothing, drains its player, and goes off at 0 Fervour. */
 	bool bSkillTrapUnreserved = false;
 
+	/**
+	 * The per cent more this trap deals because the oldest traps made room for it as it was placed: Overwhelming Presence,
+	 * "the new trap deals 50% more damage". Fixed at the placing (`FTrapRoom::MorePercent`), on every blow of its cast and
+	 * the ground it leaves (`UCataclysmAbilitySystemComponent::TrapDamageNamingTrap`), a late one included, and on a spike
+	 * trap's own blow (`BlowFiguresNow`). Nought for every other trap, a copy included.
+	 */
+	float MadeRoomMorePercent = 0.0f;
+
+	/** Whether this trap is a copy (`PlaceSkillTrapCopy`), which its player did not place. */
+	bool bIsATrapCopy = false;
+
 	/** Calculated Chaos's drain for this trap's step, and, at 0 Fervour, every such trap of its player set off. */
 	void StepUnreservedSkillTrap(float StepSeconds);
 
@@ -372,8 +444,10 @@ public:
 	 * THE READERS OF WINDOW 2'S PLAYER STATS, each asked where the behaviour runs and each measured by its probe in
 	 * `CataclysmStatExemptionTests.cpp`: Precision Placement's limit, Scattershot's chance, Concealed's stun, Calculated
 	 * Chaos's drain, Reinforced Housing's cost for a later triggering (-1 when not held, else the cost less the cut,
-	 * never below nought), Coordinated Strike's every-gadget switch and Power Surge's switch.
+	 * never below nought), Coordinated Strike's every-gadget switch and Power Surge's switch. And Overwhelming Presence's
+	 * "more" for a trap the oldest made room for, nought when it is not held (2026-12-21).
 	 */
+	static float TrapReplacesOldestMorePercentFor(const AActor* Player);
 	static float TrapsMostActiveFor(const AActor* Player);
 	static float ScattershotChanceFor(const AActor* Player);
 	static float ConcealedStunSecondsFor(const AActor* Player);
@@ -385,8 +459,12 @@ public:
 	/** The fall below a quarter, Power Surge and Persistent Systems' regeneration, run by `GadgetStep`. */
 	void StepGadgetReadings(float StepSeconds);
 
+	/** Overcharge's Fervour. Of two gadgets bolted together the larger figure stays: see `AbsorbGadget`. */
 	float EmpoweredFervour = 0.0f;
-	/** Overclock's Fervour, reserved whole at the placing since slice (b); the name kept from when it was drained. */
+	/**
+	 * Overclock's Fervour, reserved whole at the placing since slice (b); the name kept from when it was drained. The
+	 * larger of two when bolted, as above.
+	 */
 	float OverclockFervourDrained = 0.0f;
 	float FellBelowQuarterAtSeconds = -1.0f;
 	bool bWasBelowQuarter = false;
@@ -531,9 +609,53 @@ public:
 	 * AN ENEMY THAT DIES BEFORE ITS TURN IS PASSED OVER, and a gadget that dies part way through, to the
 	 * retaliation its own blow provoked, strikes nobody after that.
 	 *
-	 * @return how many enemies it struck
+	 * A GADGET THAT CASTS ONE OF ITS PLAYER'S SKILLS CASTS IT, AT FULL DAMAGE, AT EVERY ENEMY WITHIN THAT SKILL'S REACH, one
+	 * cast for each enemy that no earlier cast of the same volley has struck; its own casting clock is not moved. AND AN
+	 * ENEMY TAKES DAMAGE FROM ONLY ONE CAST OF A VOLLEY, the first whose blow lands on it (`FCataclysmVolley`): the shots
+	 * of the others fly on through it, and their blasts and curses leave it out. Both ruled by the coordinating session on
+	 * 2026-12-21; until then such a gadget dealt nothing in a volley, because its own blow is nought. No limit on how many
+	 * enemies, because the sentence states none. A skill with no reach to aim by, a self buff among them, is not cast.
+	 *
+	 * THE ATTACKS BOLTED ONTO A GADGET FIRE AT EACH ENEMY TOO, as they do with its ordinary attack, and each keeps a record
+	 * of its own, so two gadgets bolted together strike an enemy with both.
+	 *
+	 * A VOLLEY THAT CASTS A SKILL WAITS WHILE ITS PLAYER'S ABILITY LIST IS LOCKED and is fired as the activation that
+	 * locked it ends: Phalanx Stance calls for its volley inside its own activation, where every cast is refused (#2472).
+	 *
+	 * @return how many attacks it made, one for each enemy fired at and none for an enemy an earlier cast had struck;
+	 *         nought for a volley that waits
 	 */
 	int32 FireVolley();
+
+	/**
+	 * Whom a volley of this gadget is fired at, nearest first: everybody within its reach, or within its skill's reach for a
+	 * gadget that casts one of its player's skills (`SkillGadgetReachCm`). Nobody for one whose skill has no reach to aim by
+	 * or may not be cast by a gadget, so its volley's clock never starts.
+	 */
+	TArray<AActor*> VolleyTargets() const;
+
+	/** Whether a volley of this gadget casts a skill of its player's: its own, or one bolted onto it. */
+	bool VolleyCastsASkill() const;
+
+	/**
+	 * Which cast of a volley the use numbered `UseNumber`, now beginning and cast by this minion, is: of the volley it is
+	 * casting for now, by that number; or, for a trap a cast of a volley placed, that same cast. No volley for every other
+	 * use. Asked by `UCataclysmSkillTemplate::BeginANewUse`.
+	 */
+	FCataclysmCastOfAVolley CastOfAVolleyFor(int32 UseNumber) const;
+
+	/** The volley whose cast is starting now, or null: set by `CastSlotSkillFromHere` for as long as the cast starts. */
+	TSharedPtr<FCataclysmVolley> CastsVolley;
+
+	/** For a trap a cast of a gadget's volley placed: that cast. Set by `UCataclysmSkillTemplate::PutInItsVolley`. */
+	FCataclysmCastOfAVolley PlacedByACastOfAVolley;
+
+	/**
+	 * The second trap Scattershot placed beside this one, a trap that holds its own row (`PlaceRowTrap`), or null. The cast
+	 * that placed this one placed it too, so `UCataclysmSkillTemplate::PutInItsVolley` puts both in the volley: "the traps
+	 * of one volley share one record" (2026-12-21) holds for the second as well.
+	 */
+	TWeakObjectPtr<ACataclysmMinion> ScattershotsSecond;
 
 	/** How many volleys it has fired. Read by tests. */
 	int32 VolleysFired = 0;
@@ -796,17 +918,22 @@ public:
 	 *        clock's own choice above.
 	 * @param ShotDamageMultiplier  since traps layer 6, a "more" on the whole of this one cast, the free start's damage
 	 *        share (`UCataclysmTriggeredSkill::Trigger`). One, the default, is the whole of its damage.
+	 * @param OfAVolley  since 2026-12-21, the records of the volley this cast is one of (`FireVolley`): this gadget's own
+	 *        cast is noted in the first, and each attack bolted onto it in its own. Null, the default, for every other cast.
 	 */
 	bool CastPlayersSkillFromHere(bool bEvenForADeadPlayer = false, AActor* AimedAt = nullptr,
-								  float ShotDamageMultiplier = 1.0f);
+								  float ShotDamageMultiplier = 1.0f,
+								  const FCataclysmVolleyRecords* OfAVolley = nullptr);
 
 	/**
 	 * The part of `CastPlayersSkillFromHere` after its own refusals, for any `Slot`: the slot must still be converted
 	 * into a gadget, and it casts the skill the player holds in it, from here. Out of that function for Bolted Together
 	 * (V5c), whose bolted gadget casts every slot it holds. Counts nothing and fires no bolted attack.
+	 *
+	 * AS A CAST OF `OfAVolley`, WHEN GIVEN (2026-12-21): refused at an enemy an earlier cast of that volley struck.
 	 */
 	bool CastSlotSkillFromHere(ECataclysmAbilitySlot Slot, bool bEvenForADeadPlayer, AActor* AimedAt,
-							   float ShotDamageMultiplier);
+							   float ShotDamageMultiplier, const TSharedPtr<FCataclysmVolley>& OfAVolley = nullptr);
 
 	/**
 	 * A PLAYER'S DEATH FIRES ITS GADGETS. Ruled 2026-10-19 by the coordinating session (C1-C5), for "When you die, all
@@ -1004,18 +1131,15 @@ public:
 	 * Percent of its type's own health the skill that deployed it asked for, or
 	 * zero for that type's health unchanged.
 	 *
-	 * RECORDED AND NOT YET APPLIED, WHICH IS SAID HERE RATHER THAN HIDDEN.
-	 * THE BLOCKER THIS COMMENT USED TO NAME IS GONE: it said health could not be
-	 * set from the type until the summoner's level could be read, and issue #340
-	 * built that -- `Spawn` now sets a minion's health from `BaseHealth` and
-	 * `HealthPerLevel` in its type row, raised by that level.
-	 *
-	 * What is still not applied is THIS number, the percentage of that health a
-	 * deploying skill asked for. Iron Fortress is the only skill that states
-	 * one, at 150.
+	 * READ THROUGH `DeployedHealthShare`, by `Spawn` and by the live re-read (`UCataclysmNecromancerArmy::HealthStep`),
+	 * since issue #2927 (2026-12-21); until then it was recorded and applied by nothing. Iron Fortress is the only skill
+	 * that states one, at 150. Not saved: a load reads it again from the row of the skill that placed the machine.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	float DeployedHealthPercent = 0.0f;
+
+	/** What `DeployedHealthPercent` multiplies its type's own health by: 1.5 for 150, and 1 when no skill stated one. */
+	float DeployedHealthShare() const { return DeployedHealthPercent > 0.0f ? DeployedHealthPercent / 100.0f : 1.0f; }
 
 	/**
 	 * Whose it is. Its side is this actor's and its blows are dealt in this
@@ -1100,6 +1224,12 @@ public:
 	bool bStrikingAgain = false;
 
 	/**
+	 * True while `UCataclysmNecromancerArmy::StrikeWithYou` has this minion strike an enemy its summoner hit (Strength in
+	 * Numbers, 2026-12-21). `DeliverBlowTo` marks the blow `bIsAStrikeWithTheSummoner`; it is this minion's own in all else.
+	 */
+	bool bStrikingWithItsSummoner = false;
+
+	/**
 	 * What one of this minion's own blows is worth, settled when it was
 	 * summoned. Issue #340.
 	 *
@@ -1163,6 +1293,17 @@ public:
 	void ExplodeAsOneOf(struct FCataclysmStruckOnce* OncePerTarget);
 
 	/**
+	 * This minion's own explosion, its blow times the share its type row states, with `DamageMultiplier` on what it
+	 * deals and `AreaMultiplier` on its radius, then destroyed. What `Explode` and `ExplodeAsOneOf` do with neither, and
+	 * a detonation with no skill does with the detonation's own two and Mass Grave's share (`ExplodeSetOffBy`). The
+	 * Necromancer tree edit's change 7, 2026-12-21.
+	 *
+	 * Answers what the burst was worth before any defender, as `ExplodeSetOffBy` does: the largest it sent, or with
+	 * nothing caught what it would have sent. Nought when it had no radius or no blow.
+	 */
+	float BurstOfItsOwn(float DamageMultiplier, float AreaMultiplier, struct FCataclysmStruckOnce* OncePerTarget);
+
+	/**
 	 * Blow up as `SetOffBy`'s area hit, then be destroyed: what a skill stating `Detonates=1` does to its caster's
 	 * minions (`UCataclysmSkillTemplate::DetonateOwnMinionsWhere`). Ruled by the coordinating session on 2026-11-26,
 	 * after the owner's play-test ("the minion pop from open grave seems to be doing barely any damage").
@@ -1171,18 +1312,25 @@ public:
 	 * skill named, so the skill's tags, its level factor and the caster's damage modifiers apply; times the summoner's
 	 * `minion_explosion_damage` multiplier, as every explosion takes; to every enemy within this minion's explosion
 	 * radius, centred on it. Not this minion's own blow, and no rider of this minion's (an imp's burn): the blast is the
-	 * skill's. With no skill, or no caster, it is `Explode`.
+	 * skill's. With no skill, or no caster, it is the minion's own explosion instead (`BurstOfItsOwn`).
 	 *
 	 * AND A DETONATION'S OWN TWO, since the finishing of the Death Cataclysm, slice C (2026-11-26): the summoner's
 	 * `minion_detonation_damage` and `minion_detonation_area` (`UCataclysmDetonation`), and `ShareOfFigure` of the whole,
 	 * which Mass Grave's chain passes as 0.4. Answers the figure the blast was worth before any defender, for Lingering
-	 * Rot's share: the largest it sent, or with nothing caught what it would have sent. Nought when it fell back to
-	 * `Explode`. Every detonation goes through `UCataclysmDetonation::Detonate`, which calls this.
+	 * Rot's share: the largest it sent, or with nothing caught what it would have sent, both before the skill's level,
+	 * which the rot's ground counts itself (issue #3497). Every detonation goes through `UCataclysmDetonation::Detonate`,
+	 * which calls this.
+	 *
+	 * ALL OF THAT WITH NO SKILL AS WELL, since the Necromancer tree edit's change 7 (2026-12-21). Until then a minion no
+	 * summon skill raised -- a husk risen from a kill, Death Rattle's, a wisp of Soul Snare's -- fell back to `Explode`:
+	 * no detonation node reached it, Mass Grave's 40% was 100%, and it gave Lingering Rot no figure. No sentence said so.
 	 *
 	 * ONE BLAST OF ITS SKILL'S GROUP, since the shotgun stat (ruled 2026-12-05): an enemy another blast of
 	 * `SetOffBy->DetonationsStruck` struck is not struck by this one. With no group open, every enemy in reach is.
+	 * `Together`, when given, is the group instead: the releases that make one follower's room, whatever raised each.
 	 */
-	float ExplodeSetOffBy(class UCataclysmSkillTemplate* SetOffBy, float ShareOfFigure = 1.0f);
+	float ExplodeSetOffBy(class UCataclysmSkillTemplate* SetOffBy, float ShareOfFigure = 1.0f,
+						  struct FCataclysmStruckOnce* Together = nullptr);
 
 	/**
 	 * What a skill's detonation of a minion deals, as a percentage of the caster's weapon damage, before the skill's
@@ -1622,63 +1770,165 @@ public:
 	static const TCHAR* TrapTriggerRadiusStat;
 
 	/**
-	 * THE SABOTEUR'S TRAP TIMING, ruled by the coordinating session on 2026-11-25 (the C1 plan): three figures of the
-	 * player's, asked with the trap's type tags by `SkillTrapArmingSecondsFor`. No gameplay attribute and no base.
-	 * - `TrapsArmInstantlyStat`, a flag: the trap arms at once (Hair Trigger at 5 points). It beats every other figure,
-	 *   Delayed Fuse's extra second included (ruled).
-	 * - `TrapArmingSecondsAddedStat`: seconds added to `SkillTrapArmSeconds` before arming speed divides it (Delayed Fuse,
-	 *   "a 1 second additional arming delay").
-	 * - `TrapArmingSecondsLessPerOtherTrapStat`: seconds taken off after the division for each other skill trap of the
-	 *   player's standing, never below `SkillTrapArmingFloorSeconds` by it (Volatile Casing, "reduces the arming delay of
-	 *   all your other traps by 0.1 seconds per point, to a minimum of 0.1 seconds").
+	 * `trap_blast_grows_metres_per_second`: "Your Impaler's spike circle grows by 0.5 meters for each second it waits armed,
+	 * up to 5 meters" (Impaler's skill enchantment, WAR-SPR-H-2, accepted by the coordinating session 2026-12-21). Flat, in
+	 * metres a second, asked of the trap's player with THE TAGS OF THE SKILL IT CASTS as it goes off, so the row names
+	 * Impaler; rows from several items ADD. Above nought, the radius the trap's cast is given is the skill's own plus this
+	 * for every second the trap has stood armed, counted continuously, never past `TrapBlastGrowsToCm` and never below the
+	 * skill's own (`GrownBlastRadiusCm`). THE CIRCLE IT STRIKES, NOT THE ONE THAT SETS IT OFF: how near an enemy must come
+	 * is unchanged. Area of effect widens the grown circle, as it widens the skill's own. A trap that is armed again waits
+	 * again from nought. A TRAP LOADED FROM A SAVE counts from the load: a save keeps whether it was armed and not since
+	 * when. No gameplay attribute and no base.
 	 */
-	static const TCHAR* TrapsArmInstantlyStat;
-	static const TCHAR* TrapArmingSecondsAddedStat;
-	static const TCHAR* TrapArmingSecondsLessPerOtherTrapStat;
+	static const TCHAR* TrapBlastGrowsMetresPerSecondStat;
 
-	/** The least Volatile Casing's reduction leaves of a trap's arming time, in seconds. */
-	static constexpr float SkillTrapArmingFloorSeconds = 0.1f;
+	/** "Up to 5 meters", in centimetres, before area of effect. */
+	static constexpr float TrapBlastGrowsToCm = 500.0f;
+
+	/** What `TrapBlastGrowsMetresPerSecondStat` comes to for `Player`'s skill of `SkillTags`, in centimetres a second. */
+	static float TrapBlastGrowsCmPerSecondFor(const AActor* Player, const FGameplayTagContainer& SkillTags);
+
+	/** Seconds this skill trap has stood armed since it was last armed; nought while it is arming, and for no skill trap. */
+	float SecondsWaitedArmed() const;
+
+	/** `RadiusCm`, the radius of the skill of `SkillTags` this trap casts, grown by the seconds it has waited armed. */
+	float GrownBlastRadiusCm(float RadiusCm, const FGameplayTagContainer& SkillTags) const;
 
 	/**
-	 * Seconds from placing (or rearming) to armed for `Player`'s trap of `TrapTags`: none under `TrapsArmInstantlyStat`;
-	 * otherwise `SkillTrapArmSeconds` plus `TrapArmingSecondsAddedStat`, divided by one plus the arming-speed increases,
-	 * less `TrapArmingSecondsLessPerOtherTrapStat` for each of the player's skill traps standing other than `Self`.
+	 * THE SABOTEUR'S EXTRA ARMING SECOND, ruled by the coordinating session on 2026-11-25 (the C1 plan): seconds added to
+	 * `SkillTrapArmSeconds` before arming speed divides it (Delayed Fuse, "a 1 second additional arming delay"). A figure of
+	 * the player's, asked with the trap's type tags by `SkillTrapArmingSecondsFor`. No gameplay attribute and no base.
+	 *
+	 * TWO FIGURES STOOD BESIDE IT UNTIL THE OWNER'S APPROVAL OF 2026-12-21: a flag that armed a trap at once and beat this
+	 * second (Hair Trigger, which gives arming speed now, so the second counts beside it), and seconds less for each other
+	 * trap standing (Volatile Casing, which gives trap damage now).
+	 */
+	static const TCHAR* TrapArmingSecondsAddedStat;
+
+	/**
+	 * A TRAP THAT STAYS AFTER A TRIGGER WAITS THIS LONG BEFORE IT CAN TRIGGER AGAIN: Reinforced Housing's "It can trigger
+	 * again only after 3 seconds", approved by the owner on 2026-12-21 (line 13 of the Saboteur's changes), and the same for
+	 * a trap the rearm row keeps. NOTHING SHORTENS IT: no arming speed, and nothing that arms a trap or sets it off
+	 * (`WaitsAfterATrigger`). Until then a kept trap waited its ordinary arming time, which Hair Trigger made nought.
+	 */
+	static constexpr float SkillTrapKeptSeconds = 3.0f;
+
+	/**
+	 * Seconds from placing to armed for `Player`'s trap of `TrapTags`, and not from a trigger to armed again, which is
+	 * `SkillTrapKeptSeconds` since 2026-12-21: `SkillTrapArmSeconds`, or what the row of the trap `Self` states for its own
+	 * trap, plus `TrapArmingSecondsAddedStat`, divided by one plus the arming-speed increases.
 	 */
 	static float SkillTrapArmingSecondsFor(const AActor* Player, const FGameplayTagContainer& TrapTags,
 										   const ACataclysmMinion* Self = nullptr);
 
 	/**
-	 * `SkillTrapTriggerRadiusCm` for `Player`'s trap of `TrapTags`: times one plus the trigger-radius increases, and times
-	 * its "more" since 2026-11-25 (Overwhelming Presence's "doubled"). `BaseCm` in place of that constant for a W8 trap
-	 * whose row states its own radius (`SkillTrapBaseTriggerRadiusCm`, issue #2972), changed by the same rows.
+	 * `SkillTrapTriggerRadiusCm` for `Player`'s trap of `TrapTags`, times one plus the trigger-radius increases. `BaseCm` in
+	 * place of that constant for a W8 trap whose row states its own radius (`SkillTrapBaseTriggerRadiusCm`, issue #2972),
+	 * changed by the same rows.
 	 */
 	static float SkillTrapTriggerRadiusCmFor(const AActor* Player, const FGameplayTagContainer& TrapTags,
 											 float BaseCm = SkillTrapTriggerRadiusCm);
 
 	/**
-	 * Place a skill trap for `Player`'s `Slot` at `Location`, or null with the reason logged. NULL, AND NOTHING LEFT
-	 * STANDING AND NOTHING DESTROYED, WHEN THE TYPE ROW IS MISSING OR THE POOL CANNOT HOLD ITS RESERVE, as
-	 * `PlaceSkillGadget` refuses. No count cap: T6's five went in issue #2787. Raises `trap_placed` on the player with
-	 * the trap's type tags. Free: the press that calls this is what pays.
+	 * THE ROOM THE RESERVE OF A NEW TRAP NEEDS, and which standing traps go so that it fits. Worked out by `RoomForTraps`
+	 * and carried out by `ClearTheWay`, so whether a trap can be placed and the placing itself ask one question.
 	 */
-	static ACataclysmMinion* PlaceSkillTrap(AActor* Player, ECataclysmAbilitySlot Slot, const FVector& Location);
+	struct FTrapRoom
+	{
+		/** Whether the reserve fits the pool once every trap in `Going` is gone. */
+		bool bFits = false;
+
+		/** The per cent more the new trap deals because the oldest made room for it; nought when none had to. */
+		float MorePercent = 0.0f;
+
+		/** The standing traps that go as the new one is placed, the oldest first. */
+		TArray<ACataclysmMinion*> Going;
+
+		/** Take them away. NOT A DEATH, NOT A TRIGGER AND NOT AN EXPIRY, so nothing answers it. */
+		void ClearTheWay() const;
+	};
 
 	/**
-	 * A skill trap placed as a copy, not by the player: Where They Fall's (the War vow options' fifth slice, first half,
-	 * V5a, 2026-11-25, ruled W3). The ordinary placement with three differences: it reserves `Reserve` Fervour (refused
-	 * when the pool cannot hold that), it lasts exactly `LifetimeSeconds` (neither stretched by `minion_duration` nor
-	 * made permanent by "Traps do not expire"), and it raises no `trap_placed` or `device_placed`, earns no placement
-	 * Fervour and is not recorded as the last trap placed. Armed at its ordinary time; the caller arms it at once.
+	 * The room for `TrapsPlaced` traps that reserve `Reserve` in all, with the gadgets of their set where a set holds some.
+	 * Two rules of the Saboteur's, as the owner approved them on 2026-12-21:
+	 * - PRECISION PLACEMENT (`trap_most_active`), "Only one trap you placed can stand at a time; placing another removes
+	 *   it": the oldest PLACED traps past the limit go, whether or not there is room. A spike trap was placed; a copy and
+	 *   the trap Scrap Mines leaves were not, and stay. Until then a copy and a scrap trap went and a spike trap stayed.
+	 * - OVERWHELMING PRESENCE (`trap_replaces_oldest_more_percent`), "When your Fervour has no room for a trap you place,
+	 *   your oldest traps that reserve Fervour disappear until it fits, and the new trap deals 50% more damage. If that
+	 *   would not make enough room, none of them disappears": strictly by age, copies and worn traps included (a
+	 *   judgement). Asked only where the room is still missing after the first rule.
+	 *
+	 * @param TrapsPlaced  how many traps the set holds. Nought for gadgets alone, for which no trap goes
+	 * @param Beside       the trap Scattershot's second one is placed beside, or none. It never goes for its second
 	 */
-	static ACataclysmMinion* PlaceSkillTrapCopy(AActor* Player, ECataclysmAbilitySlot Slot, const FVector& Location,
+	static FTrapRoom RoomForTraps(const AActor* Player, float Reserve, int32 TrapsPlaced = 1,
+								  const ACataclysmMinion* Beside = nullptr);
+
+	/** Every living trap `Player` commands, a spike trap and a scrap trap included, the oldest first by `SpawnOrder`. */
+	static TArray<ACataclysmMinion*> TrapsStandingOf(const AActor* Player);
+
+	/**
+	 * Place a skill trap for `Player`'s `Slot` at `Location`, or null with the reason logged. NULL, AND NOTHING LEFT
+	 * STANDING AND NOTHING DESTROYED, WHEN THE POOL CANNOT HOLD ITS RESERVE (`RoomForTraps`), as `PlaceSkillGadget`
+	 * refuses, or when the type row is missing. No count cap: T6's five went in issue #2787. Raises `trap_placed` on the
+	 * player with the trap's type tags. Free: the press that calls this is what pays.
+	 *
+	 * @param Beside  the trap this one is Scattershot's second to, or none for the first. A second brings no third
+	 */
+	static ACataclysmMinion* PlaceSkillTrap(AActor* Player, ECataclysmAbilitySlot Slot, const FVector& Location,
+											const ACataclysmMinion* Beside = nullptr);
+
+	/**
+	 * A COPY OF A TRAP, not placed by the player: what Saturation, Trail of Wire and Where They Fall leave of "the last
+	 * trap you placed" (`UCataclysmAbilitySystemComponent::QueueLastTrapCopy`; V5a, 2026-11-25, ruled W3, and the owner's
+	 * approval of 2026-12-21, by which a trap that holds its own row is copied too). Armed at once. It reserves `Reserve`
+	 * Fervour and is refused when the pool cannot hold that, also while Calculated Chaos is held; it lasts exactly
+	 * `LifetimeSeconds` (neither stretched by `minion_duration` nor made permanent by "Traps do not expire"); it takes no
+	 * older trap away; and it raises no `trap_placed` or `device_placed`, earns no placement Fervour and is not
+	 * recorded as the last trap placed. Null too for a trap whose skill does not count (`CountsForScattershotAndCopies`). A
+	 * COPY OF A WORN TRAP STANDS ON THE GROUND (a judgement).
+	 */
+	static ACataclysmMinion* PlaceSkillTrapCopy(AActor* Player, const FCataclysmPlacedTrap& Of, const FVector& Location,
 												float Reserve, float LifetimeSeconds);
+
+	/** What this skill trap casts, as `PlaceSkillTrapCopy` needs it to lay another of it. */
+	FCataclysmPlacedTrap WhatItCasts() const;
+
+	/** Make this trap cast that: its slot, and the row it holds, with `PlacesTrap` taken off. */
+	void CastAs(const FCataclysmPlacedTrap& Trap);
+
+	/**
+	 * Whether Scattershot brings `Trap` a second one, and whether it is one the copies are made of: "Traps from Ultimates
+	 * and Movement skills do not count" (the owner's approval of 2026-12-21, lines 1, 6, 7 and 8). BY THE SLOT ITS SKILL
+	 * WAS MADE FOR, wherever the player has put it; for a trap of a converted slot, whose skill is what the slot holds
+	 * now, asked again each time a copy is laid, so a slot given an Ultimate since leaves none (a judgement). By the slot
+	 * itself where no skill is found.
+	 */
+	static bool CountsForScattershotAndCopies(const AActor* Player, const FCataclysmPlacedTrap& Trap);
+
+	/**
+	 * Scattershot, "When you place a trap, you have a 10% chance per point to place a second one nearby, which reserves
+	 * Fervour as any trap does. Traps from Ultimates and Movement skills do not count": whether the trap `Placed` brings one
+	 * now, and where. Rolled once for each trap placed. None while Precision Placement's limit is held: the limit wins (a
+	 * judgement of window 2, kept by the approved text). ON THE GROUND beside a worn trap too (a judgement).
+	 */
+	static bool ScattershotBringsASecondTrap(const AActor* Player, const ACataclysmMinion* Placed, FVector& OutWhere);
+
+	/**
+	 * What follows every placing of a skill trap, once it stands and holds its reserve: Precision Placement's reading, for
+	 * a trap reserving `ReserveOfOne`; "the last trap you placed", where it counts; `trap_placed` and `device_placed`; and
+	 * the Saboteur's Fervour for it.
+	 */
+	static void TellOfATrapPlaced(AActor* Player, const ACataclysmMinion* Placed, float ReserveOfOne);
 
 	/**
 	 * W8, A TRAP THAT CASTS ITS OWN ROW (the War weapon skills, issue #2972, slice WS3; the plan's "reuses the skill-trap
 	 * machinery, but casts the row instead of the slot"). A use of a row stating `PlacesTrap=1` calls this
 	 * (`UCataclysmSkillTemplate::PlaceItsTrapInstead`), and the trap it places is an ordinary skill trap of
 	 * `SkillTrapTypeName` -- so `IsSkillTrap`, `SkillTrapsOf`, the step, the trigger, the trap rows' pricing and events,
-	 * and every set-off of the trap tree reach it -- with four differences:
+	 * every set-off of the trap tree and, since 2026-12-21, Scattershot and the copies of "the last trap you placed" reach
+	 * it -- with three differences:
 	 * - IT HOLDS `Row` WHOLE (`SkillTrapOwnRow`) and casts that, with `PlacesTrap` taken off, whatever its slot holds
 	 *   later, and whether or not that slot is converted into a trap (`SkillTrapStillCasts`);
 	 * - ITS ARMING TIME AND TRIGGER RADIUS ARE THE ROW'S `ArmingSeconds` and `TriggerRadius` when it states them, in place
@@ -1689,23 +1939,19 @@ public:
 	 *   so the reserve is now the limit. With no room it is placed reserving nothing under Calculated Chaos, as
 	 *   `PlaceSkillTrap`'s is, and otherwise nothing is placed (`RowTrapCanBePlaced` refuses the press first). A LEFT TRAP
 	 *   (`UCataclysmSkillTemplate::LeaveTrapAt`: Vanishing Trap, Grapple, Artillery Barrage) passes false and reserves
-	 *   nothing, after the ruled "Mines from this ability reserve no Fervour";
-	 * - Scattershot makes no copy of it and Trail of Wire's "the last trap you placed" is not told of it, because both
-	 *   copy a trap by its slot, and a copy of an unconverted slot would never go off.
-	 * Precision Placement's one-trap limit holds for it, as for any skill trap. Raises `trap_placed` and `device_placed`
-	 * and earns the placement Fervour, as `PlaceSkillTrap` does. Null, with nothing placed, for a player gone, a row with
-	 * no slot or no `PlacesTrap`, a missing type row, or a reserve that does not fit.
+	 *   nothing, after the ruled "Mines from this ability reserve no Fervour".
+	 * `RoomForTraps` holds for it, as for any skill trap. Raises `trap_placed` and `device_placed` and earns the placement
+	 * Fervour, as `PlaceSkillTrap` does. Null, with nothing placed, for a player gone, a row with no slot or no
+	 * `PlacesTrap`, a missing type row, or a reserve that does not fit. `Beside` as `PlaceSkillTrap`'s.
 	 */
 	static ACataclysmMinion* PlaceRowTrap(AActor* Player, const FCataclysmWeaponSkill& Row, const FVector& Location,
-										  bool bReservesFervour = true);
+										  bool bReservesFervour = true, const ACataclysmMinion* Beside = nullptr);
 
 	/**
 	 * Whether a trap skill's trap for `Player`'s `Slot` can be placed now: its reserve (`SkillTrapReserveFor`) fits the
-	 * pool, or Precision Placement will take a standing trap away to make room, or Calculated Chaos places it reserving
-	 * nothing. Asked by `UCataclysmSkillTemplate::CanActivateAbility` so a press that would place nothing is refused
-	 * before it is paid for. The Saboteur rework's slice (a), approved 2026-12-02. A JUDGEMENT: with Precision Placement
-	 * this answers yes without measuring what the trap taken away gives back, since the one taken away is a skill trap
-	 * reserving what this one will.
+	 * pool, by itself or once the traps `RoomForTraps` names are gone, or Calculated Chaos places it reserving nothing.
+	 * Asked by `UCataclysmSkillTemplate::CanActivateAbility` so a press that would place nothing is refused before it is
+	 * paid for. The Saboteur rework's slice (a), approved 2026-12-02.
 	 */
 	static bool RowTrapCanBePlaced(const AActor* Player, ECataclysmAbilitySlot Slot);
 
@@ -1827,6 +2073,7 @@ public:
 	 * joins this one's; this one's maximum and current health each gain its; its reserve moves here, so this one holds
 	 * both until it dies; this one's life becomes the later of the two, and one that never expires stays so; and
 	 * `Absorbed` is destroyed, which raises no `gadget_destroyed` (only a death does), so it leaves no scrap trap.
+	 * OVERCHARGE'S AND OVERCLOCK'S FERVOUR ARE NOT ADDED (2026-12-21): the larger of the two figures stays.
 	 */
 	void AbsorbGadget(ACataclysmMinion* Absorbed);
 
@@ -1845,11 +2092,15 @@ public:
 	static int32 BoltAfterMove(AActor* Player, const TArray<ACataclysmMinion*>& Moved);
 
 	/**
-	 * Every attack this gadget holds from bolting, fired at `Target` (ruled BT3), each at `BoltedMoreMultiplier`: a slot
-	 * cast through `CastSlotSkillFromHere`, a brain attack through `AttackTarget` with its own blow figure. Nothing while
-	 * already firing them, so none of them fires the list again. Returns how many fired.
+	 * Every attack this gadget holds from bolting, fired at `Target` (ruled BT3), each at `BoltedMoreMultiplier`, and at
+	 * `AskedShotMultiplier` while a row's shot is made: a slot cast through `CastSlotSkillFromHere`, a brain attack through
+	 * `AttackTarget` with its own blow figure. Nothing while already firing them, so none of them fires the list again.
+	 * Returns how many fired.
+	 *
+	 * IN A VOLLEY EACH SLOT CAST IS NOTED IN ITS OWN RECORD of `OfAVolley` (2026-12-21): the second for the first attack
+	 * bolted on, and so on; the first is this gadget's own cast's. Null, the default, outside one.
 	 */
-	int32 FireBoltedAttacksAt(AActor* Target);
+	int32 FireBoltedAttacksAt(AActor* Target, const FCataclysmVolleyRecords* OfAVolley = nullptr);
 
 	/** Whether this gadget is firing its bolted attacks now. */
 	bool bFiringBoltedAttacks = false;
@@ -2003,13 +2254,27 @@ public:
 	 * BE CAST NEVER TRIGGERS (T8): the trap stays armed and is not used up. A cast that starts raises `trap_triggered`
 	 * on the player with the trap's type tags and the enemy, and THEN the trap is used up: destroyed, with no explosion
 	 * and no `gadget_destroyed`; or, since traps layer 4, it rearms instead when its player's rearm chance rolls
-	 * (`SkillTrapRollsToRearm`).
+	 * (`SkillTrapRollsToRearm`). A TRAP STILL WAITING AFTER A TRIGGER THAT KEPT IT IS REFUSED (`WaitsAfterATrigger`),
+	 * whatever asks: here, so every way of setting a trap off keeps the one rule.
 	 *
 	 * @param bEvenForADeadPlayer  true for the traps a player's death sets off (traps layer 5, H8), as the skill gadget's
 	 *        death cast is let through (`CastPlayersSkillFromHere`): a dead player is then not refused. False otherwise.
+	 * @param bEvenWhileItWaits  true for `GoOffWhereItStands` alone, which spends the trap. False otherwise.
 	 * @return whether the cast started, the trap then used up or rearmed
 	 */
-	bool TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForADeadPlayer = false);
+	bool TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForADeadPlayer = false, bool bEvenWhileItWaits = false);
+
+	/**
+	 * Whether this trap has gone off, was kept, and has not yet stood out its wait: "It can trigger again only after 3
+	 * seconds", the owner's approval of 2026-12-21. While it is, nothing arms it (`ArmSkillTrapsNear`) and nothing sets it
+	 * off (`TriggerSkillTrap`, `SetOffSkillTrapsNear`, Counterfire's choice of who answers), so Chain Reaction, Synchronized,
+	 * Lightning Rod, Cat's Cradle, Counterfire, Cavalry Charge and every enchantment wait as an enemy does. READ FROM THE
+	 * TIME ITS WAIT ENDS and not from whether it is armed yet, so it ends on time wherever the arming timer has not run. A
+	 * WORN TRAP'S OWN "once every 3 seconds" is this wait too, a judgement of that day: one rule for every kept trap. Never
+	 * true of a trap that has not gone off, nor of one that strikes each enemy once (Vanishing Trap's blades), whose own
+	 * text says when it strikes.
+	 */
+	bool WaitsAfterATrigger() const;
 
 	/**
 	 * THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972, the WS4 plan's P16): whether this is a W8 trap whose row says it
@@ -2023,8 +2288,21 @@ public:
 	/** The enemies a trap that strikes each once has struck, each once (P16). Empty for every other trap. Read by tests. */
 	TArray<TWeakObjectPtr<AActor>> SkillTrapEnemiesStruck;
 
-	/** Whether this trap has already struck `Enemy` (P16). */
+	/** Whether this trap has already struck `Enemy` (P16), or the group it goes off with has (`WentOffTogetherWith`). */
 	bool SkillTrapHasStruck(const AActor* Enemy) const;
+
+	/**
+	 * Keep this trap standing for every enemy once, instead of being used up by the first: Gut Wire's skill enchantment
+	 * (`UCataclysmSkillTemplate::TrapCutsEachForSecondsStat`, WAR-DAG-H-2, 2026-12-21). Its row strikes each enemy once from
+	 * now on (`SkillTrapStrikesEachEnemyOnce`), and every blow it lands is kept in a record of its own
+	 * (`WentOffTogetherWith`), so an enemy it cut beside the one that set it off is not cut again. NOT LIFTED BY
+	 * `can_shotgun`: "once each" is the sentence. Its life is the caller's. CALLED BY `CastAs`, so Scattershot's second wire
+	 * and every copy of one keep such a record too (2026-12-22), and by a load.
+	 */
+	void StayForEachEnemyOnce();
+
+	/** Whether `StayForEachEnemyOnce` was called on it. Saved, because its own row does not say it. */
+	bool bSkillTrapStaysForEach = false;
 
 	/**
 	 * THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972, P20): set this skill trap off where it stands, with no enemy
@@ -2032,7 +2310,8 @@ public:
 	 * afterwards: a trap a rearm chance or Reinforced Housing would keep standing is destroyed here, because "any remaining
 	 * mines detonate" spends them (a judgement). A trap whose cast cannot start (its player dead, its skill uncastable)
 	 * is left standing, as a trap that cannot cast is everywhere else. Called by `UCataclysmSelfBuffSkill::EndAbility` for
-	 * Death by a Thousand Cuts' mines; public so a test can drive it.
+	 * Death by a Thousand Cuts' mines; public so a test can drive it. A MINE STILL WAITING AFTER A TRIGGER GOES OFF TOO, the
+	 * one exception to `WaitsAfterATrigger`: "any remaining mines detonate", and it is spent (2026-12-21).
 	 *
 	 * @return whether the cast started
 	 */
@@ -2044,16 +2323,17 @@ public:
 	/**
 	 * Whether `SkillTrapOwnRow` is the blast a move or a volley leaves (`UCataclysmSkillTemplate::RowForALeftTrap`) and
 	 * not the trap skill's own row (`RowForItsTrap`). Set by `PlaceRowTrap`, whose only caller placing a left trap
-	 * reserves no Fervour. Read by a save, which rebuilds the row from the held skill at the load (2026-12-04).
+	 * reserves no Fervour, and carried to a copy. Read by a save, which rebuilds the row from the held skill at the load
+	 * (2026-12-04).
 	 */
 	bool bSkillTrapOwnRowIsALeftTrap = false;
 
 	/**
-	 * Begin this skill trap's arming, at placing and at rearming: unarmed, to arm `Seconds` from now. ARMED AT THAT
-	 * EXACT TIME, by a one-shot timer that arms it and runs `StepSkillTrap` (so it looks for an enemy then), and not at
-	 * the next quarter-second step, which held every arming time between two steps to the later one: until 2026-11-25 an
-	 * arming-speed bonus below a third armed at the full second (the C1 plan's finding, ruled). `Seconds` of nought arms
-	 * it now and looks for an enemy on the next tick, so nothing is set off inside the press that placed it.
+	 * Begin this skill trap's arming, at placing and after a trigger that kept it: unarmed, to arm `Seconds` from now.
+	 * ARMED AT THAT EXACT TIME, by a one-shot timer that arms it and runs `StepSkillTrap` (so it looks for an enemy then),
+	 * and not at the next quarter-second step, which held every arming time between two steps to the later one: until
+	 * 2026-11-25 an arming-speed bonus below a third armed at the full second (the C1 plan's finding, ruled). `Seconds` of
+	 * nought arms it now and looks for an enemy on the next tick, so nothing is set off inside the press that placed it.
 	 */
 	void BeginSkillTrapArming(float Seconds);
 
@@ -2109,7 +2389,10 @@ public:
 	/** Whether it is armed. */
 	bool bSkillTrapArmed = false;
 
-	/** How many times it has triggered: once before it is used up, or more for a trap that rearms. Read by tests. */
+	/**
+	 * How many times it has triggered, the one under way included: once before it is used up, or more for a trap that is
+	 * kept. Read by `TrapDamageNamingTrap` for the blow's own triggering, and by `WaitsAfterATrigger`.
+	 */
 	int32 SkillTrapTriggersMade = 0;
 
 	/** Whether Reinforced Housing's reserve is held on this trap, from the trigger that first found room for it. */
@@ -2195,7 +2478,7 @@ public:
 	 * any remaining mines detonate simultaneously"). `UCataclysmSkillTemplate::HitTargets` asks it for the blows of this
 	 * trap's cast, so an enemy in reach of several of the ring's traps is struck by the first (`FCataclysmStruckOnce`, the
 	 * shotgun stat ruled 2026-12-05). Null for a trap an enemy sets off on its own, whenever it comes, and for a ring
-	 * whose skill can shotgun.
+	 * whose skill can shotgun. BUT ONE THAT STAYS FOR EACH ENEMY ONCE HAS A RECORD OF ITS OWN (`StayForEachEnemyOnce`).
 	 */
 	TSharedPtr<FCataclysmStruckOnce> WentOffTogetherWith;
 
@@ -2207,11 +2490,12 @@ public:
 	 * stat of the player asked with `Type.Trap` alone, as layer 3's reads are, so a row requiring nothing or `Type.Trap`
 	 * reaches it. No gameplay attribute and no base.
 	 *
-	 * "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed" is `TrapRearmChanceStat`, a
-	 * chance in per cent ROLLED AT EVERY TRIGGER (F2). A trap that passes STAYS where it is, unarmed, and ARMS AGAIN after
-	 * the ordinary arming time, so it cannot trigger twice on one step; its life span runs on from its placing and it
-	 * still counts among its player's traps (F1). Its `trap_triggered` is raised as at every trigger, and it is not
-	 * kept among its player's used-up traps, since it is not used up (F3).
+	 * "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds instead of being consumed" is
+	 * `TrapRearmChanceStat`, a chance in per cent ROLLED AT EVERY TRIGGER (F2). A trap that passes STAYS where it is,
+	 * unarmed, and ARMS AGAIN after `SkillTrapKeptSeconds`, as every trap that is kept does since 2026-12-21 (the ordinary
+	 * arming time until then), so it cannot trigger twice on one step; its life span runs on from its placing and it still
+	 * counts among its player's traps (F1). Its `trap_triggered` is raised as at every trigger, and it is not kept among its
+	 * player's used-up traps, since it is not used up (F3).
 	 *
 	 * "Traps deal 100%-200% increased damage to the first enemy that triggers them" is `TrapDamageToTriggeringEnemyStat`,
 	 * an increase joined to the trap rows' increases on every blow of a trigger's cast on THE ENEMY THAT SET THAT TRIGGER
@@ -2277,7 +2561,8 @@ public:
 	 *
 	 * "Arms instantly" ARMS A STANDING, UNARMED TRAP NOW, as if its arming time had passed, and drawn armed (H2): it does
 	 * not set it off, raises no `trap_placed`, and changes nothing of its life span or the cap. An armed trap is left
-	 * alone; a rearmed trap waiting to arm again (layer 4) is unarmed. Whether each was armed, as a count.
+	 * alone, and since 2026-12-21 so is one waiting after a trigger (`WaitsAfterATrigger`): neither is counted, so "the
+	 * nearest" is the nearest that can be armed. How many were armed.
 	 */
 	static int32 ArmSkillTrapsNear(const AActor* Player, const FVector& Place, float RadiusCm, bool bNearestOnly,
 								   const AActor* Except);
@@ -2290,8 +2575,9 @@ public:
 	 * event of it answered (G-1 (a)). THE CHAIN GUARD (H5 (b), the owner's): a trap in the player's
 	 * `SkillTrapsSetOffThisChain` is never chosen, and each trap is added to it WHEN RECORDED, so each trap goes off at most
 	 * once in a chain. The list is taken once. A trap that cannot act, or whose slot is no longer converted, is not
-	 * chosen, as its own step does nothing then. Nor, for a player holding `TrapsNotSetOffWhileArmingStat` (Delayed
-	 * Fuse, 2026-11-25), is one not yet armed. `bEvenForADeadPlayer` for the player's death alone. How many recorded.
+	 * chosen, as its own step does nothing then. Nor is one waiting after a trigger (`WaitsAfterATrigger`, 2026-12-21),
+	 * nor, for a player holding `TrapsNotSetOffWhileArmingStat` (Delayed Fuse, 2026-11-25), one not yet armed.
+	 * `bEvenForADeadPlayer` for the player's death alone. How many recorded.
 	 */
 	static int32 SetOffSkillTrapsNear(AActor* Player, const FVector* Place, float RadiusCm, bool bNearestOnly,
 									  const AActor* Except, bool bEvenForADeadPlayer);
@@ -2306,17 +2592,43 @@ public:
 	 * TRAPS LAYER 6 (ruled 2026-10-22 by the coordinating session, J1 to J10, J2 changed): a nearby gadget fires at a
 	 * trap's enemy, and a trap pulls enemies into its blast.
 	 *
-	 * "When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the triggering enemy"
-	 * and "For every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing 200%-400% of its
+	 * "When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the triggering enemy, no
+	 * more than once a second" and "For every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing 200%-400% of its
 	 * normal damage" are the row action `UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction`, which chooses
-	 * the gadget by `SkillGadgetNearestTo` and has it fire by `FireSkillGadgetAtTrapEnemy` once the acting row has
-	 * finished. SKILL GADGETS ONLY (J2): War's gadgets do not fire, by the no-War mandate.
+	 * the gadget by `GadgetThatCanFireNearestTo` and has it fire, once the acting row has finished, by
+	 * `FireSkillGadgetAtTrapEnemy` or, for a machine, by `AnswerWithItsOwnBlow`. EVERY GADGET SINCE 2026-12-21, by the
+	 * owner's approval of the Saboteur's changes (line 5): a Bolt Turret and a Ballista fire too. Until then only a gadget
+	 * an enchantment makes did (J2, under a mandate that kept War's gadgets out and no longer holds).
 	 *
-	 * The wearer's standing skill gadget nearest `Place` along the floor, within `RadiusCm` of it, or at any distance
-	 * for a radius of nought (J1, J5): one able to act whose slot is still converted, as a gadget that could not cast is
-	 * no active gadget; the older of two at one distance (the lower `SpawnOrder`). Null for none.
+	 * WHETHER THIS GADGET CAN FIRE A SHOT A ROW ASKS OF IT: a gadget standing and able to act, with an attack to make. A
+	 * skill gadget's is its skill, while its slot is still converted. A machine's is its own blow, or one bolted onto it,
+	 * so an Effigy, which has none, is passed over for the next nearest (a judgement of 2026-12-21).
 	 */
-	static ACataclysmMinion* SkillGadgetNearestTo(const AActor* Player, const FVector& Place, float RadiusCm);
+	bool CanFireAShot() const;
+
+	/**
+	 * The wearer's gadget nearest `Place` along the floor that can fire a shot (`CanFireAShot`), within `RadiusCm` of it,
+	 * or at any distance for a radius of nought (J1, J5); the older of two at one distance (the lower `SpawnOrder`). Null
+	 * for none.
+	 */
+	static ACataclysmMinion* GadgetThatCanFireNearestTo(const AActor* Player, const FVector& Place, float RadiusCm);
+
+	/**
+	 * This machine's own blow at `Enemy`, now, for a row that asks it to answer: Counterfire's and Cat's Cradle's at the
+	 * whole of it, and since 2026-12-21 Coordinated Strike's, Synchronized's, Power Surge's and the two enchantments' shots
+	 * at `DamageMultiplier` of it. AT ONCE AND NOT AS A BOLT, as ruled 2026-12-10 for every blow its brain does not
+	 * choose, so neither a wall nor its reach stops it. ITS CLOCK IS LEFT AS IT WAS. Nothing for an enemy gone or dead, or
+	 * a machine dead or unable to act. Whether it struck.
+	 */
+	bool AnswerWithItsOwnBlow(AActor* Enemy, float DamageMultiplier);
+
+	/**
+	 * The "more" on the shot a row asks of this gadget, 1 for every attack of its own choosing. On its own blow
+	 * (`BlowFiguresNow`) and on every attack bolted onto it (`FireBoltedAttacksAt`), so a shot of a gadget made of several
+	 * is at the row's damage as a whole: Power Surge's discharge at 40% strikes with each bolted attack at 40% too (a
+	 * judgement of 2026-12-21; until then the bolted ones struck whole).
+	 */
+	float AskedShotMultiplier = 1.0f;
 
 	/**
 	 * This skill gadget fires once, now, at `Enemy` (J2, J3): it casts its player's skill by the path its clock casts by,
@@ -2441,6 +2753,13 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	float ExplosionRadiusCm = 0.0f;
 
+	/**
+	 * Set as this minion's own blast begins, which ends in its destruction, so nothing sets it off again from inside it:
+	 * a blast's kill can raise the Abomination, which releases minions, and under Made Room each release is a detonation
+	 * (2026-12-21). `UCataclysmDetonation`'s `MayDetonate` reads it.
+	 */
+	bool bGoingOff = false;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	float ExplosionPercentOfOwnDamage = 0.0f;
 
@@ -2478,7 +2797,8 @@ public:
 	/**
 	 * Walk at 1.25 times its summoner's walking speed now, or at `UncommandedWalkSpeedCmPerSecond` when there is no
 	 * summoner to read. Nothing for a minion that stays where it is put. Issue #2793, the owner's ruling of 2026-11-20:
-	 * "Your minions movespeed should be equal to 1.25 of your own. That way they actually keep up."
+	 * "Your minions movespeed should be equal to 1.25 of your own. That way they actually keep up." Beside a summoner that
+	 * is walking, its summoner's own speed (`UCataclysmCommand::HeldToTheCommandersPace`, issue #3023).
 	 *
 	 * NO HASTE OR SLOW OF ITS OWN IS APPLIED, because none ever was: until this a summoned minion walked at its type's
 	 * speed, written once at the summoning. A thrall's own do apply; see `ACataclysmEnemyCharacter::RefreshWalkSpeed`.
@@ -2498,6 +2818,12 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	float UncommandedWalkSpeedCmPerSecond = 0.0f;
 	virtual void AttackTarget(AActor* Target) override;
+
+	/**
+	 * `AttackTarget`, whose whole body this is, as one shot of a volley when `OfAVolley` is given (`FireVolley`,
+	 * 2026-12-21): the attacks bolted onto this gadget are then cast with the volley's records.
+	 */
+	void AttackTargetInAVolley(AActor* Target, const FCataclysmVolleyRecords* OfAVolley);
 
 	/**
 	 * One blow of this minion's on `Target`, priced and landed, with everything a landed blow does: the events it raises,
@@ -2541,8 +2867,11 @@ public:
 	 * THE ONE PLACE A SHOT'S EXTRA BOLTS ARE COUNTED. Ballista's fan (WAR-SPR-S-1), 2026-12-10: `MachineExtraBoltsStat`
 	 * bolts, each at `1 - MachineExtraBoltLessPercentStat / 100`, both asked of the summoner with this machine's type
 	 * tags and its placing skill's row tags (`TypeAndPlacingSkillTags`). Empty for a machine with no bolt speed, which
-	 * has no bolt to fan. Issue #3267 (the owner, 2026-12-10: `projectile_count` adds a ballista's and a Bolt Turret's
-	 * bolts) adds its source HERE, and nothing in the firing changes.
+	 * has no bolt to fan.
+	 *
+	 * AND ONE MORE, AT THE WHOLE BLOW, FOR EACH OF THE SUMMONER'S `projectile_count`, for a machine placed by a skill tagged
+	 * `Type.Projectile`: Ballista's and Bolt Turret's (issue #3267; the owner, 2026-12-10, "Add machine bolts"). Not Iron
+	 * Fortress's ballistas, whose skill carries no such tag, nor a creature that shoots.
 	 */
 	TArray<FCataclysmMachineExtraBolt> ExtraBoltsOfAShot() const;
 
@@ -2554,7 +2883,7 @@ public:
 	 * struck by two bolts of one shot. Bolted Together's
 	 * attacks fire once, now, at `Target`. Returns the bolts fired, nought when none could be.
 	 *
-	 * PUBLIC so a test can hand it a list of its own, as #3267's second source will.
+	 * PUBLIC so a test can hand it a list of its own.
 	 */
 	int32 FireShotOfBolts(AActor* Target, const TArray<FCataclysmMachineExtraBolt>& Extra);
 

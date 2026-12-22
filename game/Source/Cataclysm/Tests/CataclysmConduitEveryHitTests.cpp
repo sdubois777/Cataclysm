@@ -5,12 +5,16 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmShadowImages.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -414,6 +418,137 @@ bool FCataclysmConduitStrikeAgainTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConduitTakenEnemyTest,
+	"Cataclysm.ConduitEveryHit.UnderConduitATakenEnemysHitCallsTheCrowsChainsAndStrikesAgain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The three on-hit effects a summoned minion's blow sets off under Conduit, for AN ENEMY THE WEARER HAS TAKEN: ruled by
+ * the coordinating session 2026-12-21; until then a taken enemy's hits did none of them. The taken creature swings its
+ * own swing at one enemy; another stands 3 m from that one.
+ *
+ * - STRIKES AGAIN (`hits_strike_again` at 1, Flurry of the Dead's stat): the enemy struck loses twice one swing.
+ * - CHAINS (Unchained Fury's row, 4 m, read by a running buff of the wearer's): the other enemy loses half a swing, and
+ *   with the extra strike as well still half of one, because an extra strike chains nothing.
+ * - CALLS THE CROWS (a running buff stating `StrikesOnCritical`, Carrion Crows', at 40%): a swing that critically strikes
+ *   sends one strike of the wearer's at the enemy struck, worth what a 40% blow of the wearer's takes from an enemy far
+ *   away, and a plain swing none.
+ * CONTROL: without Conduit the same swings take one swing from the enemy struck, nothing from the other, and send nothing.
+ */
+bool FCataclysmConduitTakenEnemyTest::RunTest(const FString&)
+{
+	using namespace CataclysmConduitEveryHitTest;
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+	struct FSeen
+	{
+		float Struck = -1.0f;
+		float Other = -1.0f;
+		int32 Crows = -1;
+		int32 Chained = -1;
+		/** What a 40% blow of the wearer's takes from an enemy 50 m away, dealt after the swing. */
+		float Forty = -1.0f;
+	};
+	const auto Swing = [&](const TCHAR* What, bool bConduit, float Again, bool bBuff, bool bCritical) -> FSeen
+	{
+		FSeen Seen;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return Seen;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		// PINNED ONCE THE WORLD IS MADE, because making one pins the roll at never. At 50 a chance of 100 always critically
+		// strikes and the buff's own ordinary chance never does.
+		const CataclysmTestWorld::FScopedCritRoll Roll(50.0f);
+		FWearer Wearer(World);
+		ACataclysmEnemyCharacter* Taken = CreatureAt(World, FVector(0, 2 * M, 0));
+		ACataclysmEnemyCharacter* Struck = CreatureAt(World, FVector(2 * M, 2 * M, 0));
+		ACataclysmEnemyCharacter* Other = CreatureAt(World, FVector(2 * M, 5 * M, 0));
+		ACataclysmEnemyCharacter* Far = CreatureAt(World, FVector(0, -50 * M, 0));
+		UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Taken);
+		if (!TestTrue(TEXT("set-up: the wearer and four creatures"), Wearer.IsComplete() && Its && Struck && Other && Far)
+			|| !TestTrue(TEXT("set-up: the wearer takes one"), UCataclysmCommand::Subjugate(Wearer.Character, Taken)))
+		{
+			return Seen;
+		}
+		Taken->SetAttackDamage(100.0f);
+		Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), bCritical ? 100.0f : 0.0f);
+		HoldFlats(Wearer.AbilitySystem, {{FName(TEXT("minion_hits_count_as_yours")), bConduit ? 1.0f : 0.0f},
+										 {FName(UCataclysmShadowImages::ExtraStrikesStat), Again},
+										 {FName(UCataclysmSelfBuffSkill::BuffMeleeHitsChainMetresStat), 4.0f}});
+		TestEqual(TEXT("set-up: whether its blows count as the wearer's"),
+				  UCataclysmCommand::BlowsCountAsTheCommanders(Taken), bConduit);
+
+		UCataclysmSelfBuffSkill* Buff = nullptr;
+		if (bBuff)
+		{
+			const FGameplayAbilitySpecHandle Handle = Wearer.AbilitySystem->GiveAbilityInSlot(
+				UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, /*Level=*/1, Wearer.Character);
+			FGameplayAbilitySpec* Spec =
+				Handle.IsValid() ? Wearer.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+			Buff = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!TestNotNull(TEXT("set-up: a buff is granted"), Buff))
+			{
+				return Seen;
+			}
+			Buff->SkillName = TEXT("Crows and a chain");
+			Buff->Params = UCataclysmSkillShapes::ParseParams(TEXT("Duration=8; Radius=10; StrikesOnCritical=1"));
+			Buff->DamagePercentOverride = 40.0f;
+			if (!TestTrue(TEXT("set-up: and goes up"),
+						  Wearer.AbilitySystem->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false)
+							  && Buff->IsActive()))
+			{
+				return Seen;
+			}
+		}
+
+		const float StruckBefore = HealthOf(Struck);
+		const float OtherBefore = HealthOf(Other);
+		Taken->AttackTarget(Struck);
+		Seen.Struck = StruckBefore - HealthOf(Struck);
+		Seen.Other = OtherBefore - HealthOf(Other);
+		Seen.Crows = Buff ? Buff->CrowsSent : 0;
+		Seen.Chained = Buff ? Buff->HitsChained : 0;
+		const float FarBefore = HealthOf(Far);
+		UCataclysmSkillEffects::ApplyHit(Wearer.Character, Far, 40.0f, FGameplayTagContainer(), FCataclysmHitDelivery());
+		Seen.Forty = FarBefore - HealthOf(Far);
+		AddInfo(FString::Printf(TEXT("A TAKEN ENEMY'S SWING, %s, Conduit %d: struck lost %.2f, other %.2f, crows %d, "
+									 "chained %d; a 40%% blow of the wearer's %.2f"),
+								What, bConduit ? 1 : 0, Seen.Struck, Seen.Other, Seen.Crows, Seen.Chained, Seen.Forty));
+		return Seen;
+	};
+
+	const float One = Swing(TEXT("plain"), true, 0.0f, false, false).Struck;
+	if (!TestTrue(TEXT("set-up: the plain swing takes health"), One > 1.0f))
+	{
+		return false;
+	}
+	const FSeen Again = Swing(TEXT("the row at 1"), true, 1.0f, false, false);
+	TestEqual(TEXT("STRUCK AGAIN: twice one swing"), Again.Struck / One, 2.0f, 0.01f);
+	TestEqual(TEXT("and with no buff running nothing chains"), Again.Other, 0.0f);
+
+	const FSeen Chain = Swing(TEXT("the chain"), true, 0.0f, true, false);
+	TestEqual(TEXT("CHAINED ONCE"), Chain.Chained, 1);
+	TestEqual(TEXT("for half a swing, on the enemy 3 m from the one struck"), Chain.Other / One, 0.5f, 0.01f);
+	TestEqual(TEXT("a plain swing calls no crow"), Chain.Crows, 0);
+
+	const FSeen Both = Swing(TEXT("the row at 1 and the chain"), true, 1.0f, true, false);
+	TestEqual(TEXT("with both the enemy struck loses two swings"), Both.Struck / One, 2.0f, 0.01f);
+	TestEqual(TEXT("and the other half of one: AN EXTRA STRIKE CHAINS NOTHING"), Both.Other / One, 0.5f, 0.01f);
+
+	const FSeen NoConduit = Swing(TEXT("everything, a critical strike"), false, 1.0f, true, true);
+	TestTrue(TEXT("CONTROL: without Conduit the critical swing takes more than a plain one"), NoConduit.Struck > One * 1.1f);
+	TestEqual(TEXT("CONTROL: nothing chains"), NoConduit.Other, 0.0f);
+	TestEqual(TEXT("CONTROL: and no crow is called"), NoConduit.Crows, 0);
+
+	const FSeen Crows = Swing(TEXT("a critical strike"), true, 0.0f, true, true);
+	TestEqual(TEXT("A CRITICAL STRIKE CALLS ONE CROW"), Crows.Crows, 1);
+	TestTrue(TEXT("set-up: a 40% blow of the wearer's takes health"), Crows.Forty > 1.0f);
+	TestEqual(TEXT("which strikes the enemy struck for what a 40% blow of the wearer's takes"),
+			  Crows.Struck - NoConduit.Struck, Crows.Forty, 1.0f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConduitLeechTest,
 	"Cataclysm.ConduitEveryHit.UnderConduitTheWearersLeechHealsTheMinionAndNeverTheWearer",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -485,6 +620,151 @@ bool FCataclysmConduitLeechTest::RunTest(const FString&)
 	};
 	Run(/*bConduit=*/true);
 	Run(/*bConduit=*/false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConduitChainedHalfTest,
+	"Cataclysm.ConduitEveryHit.TheChainedHalfOfAFollowersHitIsABlowOfItsOwnAndHealsItAndTheWearersOwnKeepsAll",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The half of a follower's melee hit that Unchained Fury carries to a second enemy does what the follower's own blow does,
+ * ruled by the coordinating session 2026-12-21; and its leech heals the follower, by the project owner's ruling of
+ * 2026-12-20: "Leech is also an on hit effect, but it shouldn't heal you, it should heal your minions."
+ *
+ * The wearer always critically strikes, for twice the damage, ignores all armour, leeches 10% as life and holds the weapon
+ * a player starts with, a Greataxe, which deals 10% more to health. The enemy struck has no armour. The second enemy, 3 m
+ * from it, has 800, which takes half of a hit at tier 1.
+ *
+ * - AN IMP'S SWING AND A TAKEN ENEMY'S: the second enemy loses half of the half, so no critical strike, no penetration and
+ *   no weapon bonus reached it. The follower is paid a tenth of what its half took, beside a tenth for its own swing. The
+ *   wearer is paid nothing.
+ * - CONTROL, THE WEARER'S OWN PUNCH: the second enemy loses 2.2 times the half: twice for the critical strike, a tenth more
+ *   for the weapon, and all of it past the armour. The wearer is paid a tenth of it.
+ */
+bool FCataclysmConduitChainedHalfTest::RunTest(const FString&)
+{
+	using namespace CataclysmConduitEveryHitTest;
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+	enum class EStriker { Imp, TakenEnemy, Wearer };
+	for (const EStriker By : {EStriker::Imp, EStriker::TakenEnemy, EStriker::Wearer})
+	{
+		const TCHAR* const Who = By == EStriker::Imp ? TEXT("AN IMP'S SWING")
+			: By == EStriker::TakenEnemy ? TEXT("A TAKEN ENEMY'S SWING") : TEXT("CONTROL, THE WEARER'S OWN PUNCH");
+		const auto Say = [Who](const TCHAR* What) { return FString::Printf(TEXT("%s: %s"), Who, What); };
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		// PINNED ONCE THE WORLD IS MADE, because making one pins the roll at never. A chance of 100 always strikes critically.
+		const CataclysmTestWorld::FScopedCritRoll Roll(50.0f);
+		FWearer Wearer(World);
+		ACataclysmEnemyCharacter* Struck = CreatureAt(World, FVector(2 * M, 2 * M, 0));
+		ACataclysmEnemyCharacter* Second = CreatureAt(World, FVector(2 * M, 5 * M, 0));
+		if (!TestTrue(Say(TEXT("set-up: the wearer and two enemies")), Wearer.IsComplete() && Struck && Second))
+		{
+			return false;
+		}
+		// TEN THOUSAND, NOT THE MILLION OF THE OTHER TESTS: a float near a million moves in steps of a sixteenth.
+		Second->SetHealth(10000.0f);
+		UCataclysmTargeting::AbilitySystemOf(Second)->SetNumericAttributeBase(
+			UCataclysmCombatAttributeSet::GetArmorAttribute(), 800.0f);
+		Wearer.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 100.0f);
+		Wearer.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritMultiplierAttribute(), 200.0f);
+		Wearer.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetArmorPenetrationAttribute(),
+													  100.0f);
+		HoldFlats(Wearer.AbilitySystem, {{FName(TEXT("minion_hits_count_as_yours")), 1.0f},
+										 {FName(TEXT("life_leech")), 10.0f},
+										 {FName(UCataclysmSelfBuffSkill::BuffMeleeHitsChainMetresStat), 4.0f}});
+
+		AActor* Follower = nullptr;
+		if (By == EStriker::Imp)
+		{
+			Follower = ACataclysmMinion::Spawn(Wearer.Character, FVector(0, 2 * M, 0), 60.0f, false, TEXT("Imp"));
+		}
+		else if (By == EStriker::TakenEnemy)
+		{
+			ACataclysmEnemyCharacter* Taken = CreatureAt(World, FVector(0, 2 * M, 0));
+			if (Taken && UCataclysmCommand::Subjugate(Wearer.Character, Taken))
+			{
+				Taken->SetAttackDamage(100.0f);
+				UCataclysmTargeting::AbilitySystemOf(Taken)->SetNumericAttributeBase(
+					UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+				Follower = Taken;
+			}
+		}
+		const FGameplayAbilitySpecHandle Handle = Wearer.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, /*Level=*/1, Wearer.Character);
+		FGameplayAbilitySpec* Spec =
+			Handle.IsValid() ? Wearer.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmSelfBuffSkill* Buff = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!TestTrue(Say(TEXT("set-up: whoever strikes stands, and a buff is granted")),
+					  Buff && (Follower != nullptr) == (By != EStriker::Wearer)))
+		{
+			return false;
+		}
+		Buff->SkillName = TEXT("A chain");
+		Buff->Params = UCataclysmSkillShapes::ParseParams(TEXT("Duration=8; Radius=10"));
+		if (!TestTrue(Say(TEXT("set-up: and goes up")),
+					  Wearer.AbilitySystem->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false)
+						  && Buff->IsActive()))
+		{
+			return false;
+		}
+
+		const float SecondBefore = HealthOf(Second);
+		if (By == EStriker::Wearer)
+		{
+			const FGameplayTag Melee = UCataclysmDamageCalculation::MeleeTag();
+			FCataclysmHitDelivery Punch;
+			Punch.bIsMelee = true;
+			UCataclysmSkillEffects::ApplyHit(Wearer.Character, Struck, 100.0f, FGameplayTagContainer(Melee), Punch);
+		}
+		else if (By == EStriker::Imp)
+		{
+			Cast<ACataclysmMinion>(Follower)->AttackTarget(Struck);
+		}
+		else
+		{
+			Cast<ACataclysmEnemyCharacter>(Follower)->AttackTarget(Struck);
+		}
+
+		const float Half = Buff->LastChainedAmount;
+		const float Took = SecondBefore - HealthOf(Second);
+		// EACH HEALTH PAYMENT WHOSE FIGURE IS A TENTH OF WHAT THE HALF TOOK. No clock runs, so nothing is paid out yet.
+		const auto TenthsPaid = [Took](const AActor* To)
+		{
+			const UCataclysmAbilitySystemComponent* Paid =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(To));
+			int32 Found = 0;
+			for (const FCataclysmLeechPayment& Each : Paid ? Paid->GetLeechPayments() : TArray<FCataclysmLeechPayment>())
+			{
+				Found += Each.Pool == ECataclysmLeechPool::Health
+					&& FMath::IsNearlyEqual(Each.Remaining, Took * 0.1f, 0.01f) ? 1 : 0;
+			}
+			return Found;
+		};
+		AddInfo(FString::Printf(TEXT("%s: chained %d, half %.2f, the second enemy lost %.2f; the wearer has %d payments"),
+								Who, Buff->HitsChained, Half, Took, Wearer.AbilitySystem->GetLeechPayments().Num()));
+		if (!TestEqual(Say(TEXT("set-up: the hit chained once")), Buff->HitsChained, 1)
+			|| !TestTrue(Say(TEXT("set-up: for a figure above nought")), Half > 1.0f))
+		{
+			continue;
+		}
+		if (By == EStriker::Wearer)
+		{
+			TestEqual(Say(TEXT("the half is a critical strike with the weapon's tenth, and the armour takes none")),
+					  Took / Half, 2.2f, 0.01f);
+			TestEqual(Say(TEXT("and it pays the wearer a tenth of what it took")), TenthsPaid(Wearer.Character), 1);
+			continue;
+		}
+		TestEqual(Say(TEXT("the armour takes half of the half, and nothing of the wearer's is added")), Took / Half, 0.5f,
+				  0.01f);
+		TestEqual(Say(TEXT("it pays the follower a tenth of what it took")), TenthsPaid(Follower), 1);
+		TestEqual(Say(TEXT("and the wearer nothing")), Wearer.AbilitySystem->GetLeechPayments().Num(), 0);
+	}
 	return true;
 }
 

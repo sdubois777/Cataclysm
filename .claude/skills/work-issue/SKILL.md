@@ -89,7 +89,7 @@ still hold?
 - Run the full fast suite and the linter:
 
 ```bash
-python -m pytest
+python tools/run_test_suite.py run
 python -m ruff check .
 ```
 
@@ -111,7 +111,7 @@ at once". These are the parts of it that cost a cycle each when missed.
 
 **Claim the editor before you drive it, and release it the moment you finish**,
 not at the end of your session. The interactive editor, the automation tests and
-the DataTable regeneration all drive one editor on this machine, and nothing
+the DataTable regeneration all start the editor on this one machine, and nothing
 enforces one session at a time.
 
 ```bash

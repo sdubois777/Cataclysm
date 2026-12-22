@@ -63,17 +63,32 @@ double UCataclysmSkillLevels::CostFactor(int32 SkillLevel)
 	return FMath::Pow(CostFactorPerLevel, static_cast<double>(FMath::Clamp(SkillLevel, FirstLevel, MaxLevel) - 1));
 }
 
-double UCataclysmSkillLevels::CostFactorOf(const UGameplayAbility* Ability)
+double UCataclysmSkillLevels::ManaCostFactor(int32 SkillLevel)
+{
+	return FMath::Pow(ManaCostFactorPerLevel, static_cast<double>(FMath::Clamp(SkillLevel, FirstLevel, MaxLevel) - 1));
+}
+
+int32 UCataclysmSkillLevels::LevelPricedAt(const UGameplayAbility* Ability)
 {
 	// A SKILL PRICED FOR A SCREEN, NOT GRANTED, at the level it is shown at. Issue #2804.
 	if (const UCataclysmSkillTemplate* Shown = Cast<const UCataclysmSkillTemplate>(Ability);
 		Shown && Shown->PreviewSkillLevel > 0)
 	{
-		return CostFactor(Shown->PreviewSkillLevel);
+		return Shown->PreviewSkillLevel;
 	}
 	const FName Row = RowThatLevels(Ability);
 	const ACataclysmPlayerState* Holder = Row.IsNone() ? nullptr : PlayerHolding(Ability);
-	return Holder ? CostFactor(Holder->SkillLevelOf(Row)) : 1.0;
+	return Holder ? Holder->SkillLevelOf(Row) : FirstLevel;
+}
+
+double UCataclysmSkillLevels::CostFactorOf(const UGameplayAbility* Ability)
+{
+	return CostFactor(LevelPricedAt(Ability));
+}
+
+double UCataclysmSkillLevels::ManaCostFactorOf(const UGameplayAbility* Ability)
+{
+	return ManaCostFactor(LevelPricedAt(Ability));
 }
 
 void UCataclysmSkillLevels::RepriceReservesOf(const ACataclysmPlayerState* Holder, FName SkillRow)
@@ -94,9 +109,6 @@ void UCataclysmSkillLevels::RepriceReservesOf(const ACataclysmPlayerState* Holde
 			break;
 		}
 	}
-	// NOUGHT WHEN THE SKILL SUMMONS NOTHING, which leaves thralls and minions alone and still reaches the skill's
-	// gadgets and traps below.
-	const float Now = Maker ? Maker->FervourReserveOfOne() : 0.0f;
 	for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Commander))
 	{
 		ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Follower);
@@ -105,8 +117,11 @@ void UCataclysmSkillLevels::RepriceReservesOf(const ACataclysmPlayerState* Holde
 		const bool bMadeByIt =
 			(Thrall && Thrall->TakenBySkillRow == SkillRow) || (Minion && Minion->SummoningSkillRow == SkillRow);
 		// A THRALL AT ITS OWN RARITY'S FIGURE, since the owner's ruling of 2026-11-24, "Reserve grows with rarity": the
-		// figure for a Common would cut a Herald's 90 to 30 at the skill's next level.
-		const float NowForIt = Thrall && Maker ? Maker->FervourReserveOfOne(nullptr, Thrall) : Now;
+		// figure for a Common would cut a Herald's 90 to 30 at the skill's next level. A MINION SHARING ITS RESERVE WITH AS
+		// MANY AS WHEN IT ROSE (2026-12-21): a Bone Reaper raised whole is not cut to half by the row for two worn since. AND
+		// AT THE RARITY IT TOOK FROM THE REMAINS IT WAS RAISED ON, for the thrall's reason (Grave Robber, 2026-12-21).
+		// NOUGHT WHEN THE SKILL SUMMONS NOTHING, which leaves both alone and still reaches its gadgets and traps below.
+		const float NowForIt = Maker && bMadeByIt ? Maker->FervourReserveOfOne(nullptr, Thrall, Minion) : 0.0f;
 		if (Body && bMadeByIt && NowForIt > 0.0f && Body->ReservedFervour > NowForIt)
 		{
 			Body->ReservedFervour = NowForIt;

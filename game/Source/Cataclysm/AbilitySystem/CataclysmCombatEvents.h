@@ -156,9 +156,17 @@ struct CATACLYSM_API FCataclysmHitNotice
 	/**
 	 * Whether the blow is one returned for a blow taken: a retaliation payment, a reflected melee hit, or a share of a
 	 * blocked blow paid back. Issue #2749 (B1). See `FCataclysmHitDelivery::bIsRetaliation`. Read by the player's hit
-	 * log (`FCataclysmHitLog`) only, so a reflected blow is not reported as an attack the creature made.
+	 * log (`FCataclysmHitLog`), so a reflected blow is not reported as an attack the creature made; by the sound of a hit
+	 * landing; and by the player's own rows about an attack (`ACataclysmPlayerCharacter::OnSomethingWasHit`).
 	 */
 	bool bRetaliation = false;
+
+	/**
+	 * Whether that returned blow strikes as its dealer's own hits do: the retaliation of a holder of the Masochist's
+	 * Reciprocity, the owner's edit of 2026-12-21. Never true without `bRetaliation`. See
+	 * `UCataclysmSkillEffects::IsReturnedAsAHit`.
+	 */
+	bool bReturnedAsAHit = false;
 
 	/**
 	 * Whether the target emptied the blow because it has become immune to this attacker's damage. Ruled
@@ -175,10 +183,24 @@ struct CATACLYSM_API FCataclysmHitNotice
 	bool bExplosionAtAnAilmentsEnd = false;
 
 	/**
+	 * Whether the damage is not a hit: one of the Masochist tree's novas, since the owner's edit of 2026-12-21. See
+	 * `FCataclysmHitDelivery::bIsNotAHit`. The attacker and the kill credit are as for any blow; the player's on-hit rows
+	 * and the sound of a hit landing read this and act on none of it. THE DUNGEON GAME MODE'S FLOOR RULES DO NOT READ IT,
+	 * as they do not read `bShareOfDamageDoneToAnAlly` below.
+	 */
+	bool bNotAHit = false;
+
+	/**
 	 * Whether the blow is one of Flurry of the Dead's extra strikes. It fires its attacker's on-hit effects as any hit
 	 * does, by the project owner's ruling of 2026-11-26. See `FCataclysmHitDelivery::bIsAnExtraStrike`.
 	 */
 	bool bExtraStrike = false;
+
+	/**
+	 * Whether the blow is a minion's strike at an enemy its summoner hit (Strength in Numbers, 2026-12-21). It fires on-hit
+	 * effects as any hit does and sets off no more such strikes. See `FCataclysmHitDelivery::bIsAStrikeWithTheSummoner`.
+	 */
+	bool bStrikeWithTheSummoner = false;
 
 	/**
 	 * Whether the blow is a wearer's share of what another blow did to an ally beside it, and not a blow its attacker
@@ -349,6 +371,13 @@ struct CATACLYSM_API FCataclysmDeathNotice
 	 * Fervour reads it through the kill handler's mark. The Death trees' slice C4d1 (2026-11-25).
 	 */
 	bool bByAnExecute = false;
+
+	/**
+	 * Whether the killing blow was a minion's detonation: a hit of the killer's own skill, struck from where a minion of
+	 * its went off (`FCataclysmHitDelivery::bIsAMinionsDetonation`). `Killer` is the skill's character then, so nothing
+	 * else here says that a minion made the kill. Read by `UCataclysmCombatEvents::IsAKillByAFollowerOf`. 2026-12-21.
+	 */
+	bool bByAMinionsDetonation = false;
 };
 
 /**
@@ -463,6 +492,9 @@ struct CATACLYSM_API FCataclysmLastBlow
 	/** Whether it was a blow returned for a blow taken (a Thorns of Glass strike-back among them). The same line. */
 	bool bRetaliation = false;
 
+	/** Whether it was a minion's detonation, handed to the death notice as `bByAMinionsDetonation`. 2026-12-21. */
+	bool bAMinionsDetonation = false;
+
 	bool IsOnRecord() const { return WorldSeconds >= 0.0; }
 };
 
@@ -508,6 +540,21 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnLootTaken, const FCataclysmLootT
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnCleansed, AActor*);
 
 /**
+ * A warning that an attack is coming was just shown: a marker was drawn on the ground, or a creature's quick cast lit it
+ * at the start of its wind-up. SENT BY WHAT DRAWS THE WARNING, so a sound for it cannot begin at another moment than the
+ * sight of it, nor announce what is not shown (`docs/Cataclysm_GDD_v2.md`, "The telegraph rule"). 2026-12-21.
+ */
+struct CATACLYSM_API FCataclysmWarningNotice
+{
+	/** Whose attack it warns of. Not always a creature: whoever the marker was drawn for. */
+	const AActor* Source = nullptr;
+
+	/** Whether a marker was drawn on the ground. False for the light of a quick cast. */
+	bool bOnTheGround = false;
+};
+DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmOnWarning, const FCataclysmWarningNotice&);
+
+/**
  * The one place a hit, a death or a skill used is announced. Issue #41, slice 4.
  *
  * WHAT WAS HERE BEFORE IT. No hit or death notice existed. The game's multicast
@@ -543,6 +590,7 @@ public:
 	FCataclysmOnSkillUsed OnSkillUsed;
 	FCataclysmOnLootTaken OnLootTaken;
 	FCataclysmOnCleansed OnCleansed;
+	FCataclysmOnWarning OnWarning;
 
 	/**
 	 * Whose blow this is: the minion that dealt it, unless its summoner holds
@@ -593,6 +641,16 @@ public:
 	 * holds the list of who asks.
 	 */
 	static bool IsACountedFollowersBlow(const AActor* Attacker, const AActor* DealtBy);
+
+	/**
+	 * Whether something that fights for `Commander` made this kill: a minion, a machine, a thrall or a thrall's own
+	 * creature, whether or not Conduit credits its blows to the character; and a minion's detonation, which is a hit of the
+	 * character's own skill struck from the minion's body.
+	 *
+	 * THE COUNTERPART OF `Notice.Killer == Commander`, which a follower's kill answers only under Conduit and a detonation
+	 * always does. For "an enemy dies to one of your minions" (the Necromancer's starting node, 2026-12-21).
+	 */
+	static bool IsAKillByAFollowerOf(const AActor* Commander, const FCataclysmDeathNotice& Notice);
 
 	/**
 	 * The delivery tags a follower's blow is matched by, for the commander's rows and stat lookups only: `Type.AOE`
@@ -687,10 +745,18 @@ public:
 	/** Announces that `Character` was cleansed. Called by `UCataclysmDebuffs::Cleanse` only. */
 	static void NoteCleansed(AActor* Character);
 
+	/** Announces a warning as it is shown. Called by `ACataclysmTelegraphMarker`'s four warning shapes, and by
+	 *  `ACataclysmEnemyController` for a wind-up that marked nothing on the ground, a quick cast for example. */
+	static void NoteWarning(const AActor* Source, bool bOnTheGround);
+
 	/** How many of each have been sent in this world. Read by tests. */
 	uint32 HitsSent() const { return Hits; }
 	uint32 DeathsSent() const { return Deaths; }
 	uint32 SkillUsesSent() const { return SkillUses; }
+
+	/** Warnings on the ground so far, counted whether or not anything listens: what `ACataclysmEnemyController` reads to
+	 *  know whether a creature marked its own attack. */
+	uint32 GroundWarningsSent() const { return GroundWarnings; }
 
 private:
 	/** Do the work handed over, oldest first, unless a death is being announced. See `AfterThisDeathIsHeard`. */
@@ -702,6 +768,7 @@ private:
 	uint32 Hits = 0;
 	uint32 Deaths = 0;
 	uint32 SkillUses = 0;
+	uint32 GroundWarnings = 0;
 
 	/** How many death announcements are in progress, one inside another. See `AfterThisDeathIsHeard`. */
 	int32 DeathsBeingAnnounced = 0;

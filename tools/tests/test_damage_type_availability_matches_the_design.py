@@ -5,17 +5,19 @@ Availability table saying which weapon types each damage type appears on, and
 `game/Data/WeaponSkills.csv` has one row per designed pairing. They are two
 statements of one fact and nothing compared them. Issue #857 made that matter:
 `UCataclysmDropRoll::RollDamageTypes` draws a dropped weapon's damage types from
-the pairings in the CSV, so the CSV is now what decides what a weapon can carry
-and the document is what a designer reads.
+the pairings in the CSV that have a skill written, so the CSV is what decides what
+a weapon can carry and the document is what a designer reads.
 
 WHAT WOULD GO WRONG WITHOUT IT. A damage type added to the document but not the
 sheet reads as available and never drops. One added to the sheet but not the
 document drops and is undocumented. Neither errors.
 
-A PAIRING COUNTS WHETHER OR NOT ITS SKILL IS DESIGNED, matching the C++. The
-matrix carries a row for every combination the design allows and leaves the skill
-name empty where it has not been written, so an undesigned pairing is visible
-rather than absent. Availability is what the design allows.
+A PAIRING COUNTS HERE WHETHER OR NOT ITS SKILL IS WRITTEN. The matrix carries a
+row for every combination the design allows and leaves the skill name empty where it
+has not been written, so an unwritten pairing is visible rather than absent, and
+what the design allows is what these two statements are compared on. THE GAME GIVES
+FEWER since 2026-12-21: a drop and the forge give a weapon only a type with a skill
+for it, which one check below counts by.
 
 WHAT IT DELIBERATELY DOES NOT CHECK. Whether the skill on a pairing is designed,
 which is issue #62, and whether the roll draws well, which the C++ automation
@@ -179,15 +181,21 @@ def test_every_base_carries_the_limit_its_hands_allow(bases) -> None:
 
 
 def test_no_weapon_type_is_left_with_nothing_to_roll(
-        in_the_data, weapon_types) -> None:
+        skills, weapon_types) -> None:
     """A weapon type with no damage types at all could drop and carry none,
     which the design does not allow: a weapon rolls "from one damage type up
-    to" its cap."""
-    empty = sorted(weapon_types - set().union(*in_the_data.values())
-                   if in_the_data else weapon_types)
+    to" its cap.
+
+    COUNTED BY THE ROWS WITH A SKILL WRITTEN, which is what a drop draws from
+    since 2026-12-21 (`UCataclysmDropRoll::DamageTypesAvailableTo`): a weapon type
+    added to the workbook before any of its skills would drop with nothing. The
+    ruling: "never a weapon with none"."""
+    with_a_skill = {row["WeaponType"].strip() for row in skills
+                    if row["SkillName"].strip()}
+    empty = sorted(weapon_types - with_a_skill)
     assert not empty, (
-        "game/Data/WeaponSkills.csv has no row at all for these weapon types, "
-        f"so a dropped one could carry no damage type: {empty}")
+        "game/Data/WeaponSkills.csv has no written skill at all for these weapon "
+        f"types, so a dropped one would carry no damage type: {empty}")
 
 
 def test_where_the_designed_types_bind_below_the_base_limit(
@@ -198,6 +206,7 @@ def test_where_the_designed_types_bind_below_the_base_limit(
     than their base's MaxDamageTypes, so it is that number and not the base
     limit that caps a roll. A Shield's base limit is four and three types are
     designed for it. A 2H Crossbow's base limit is eight and three are designed.
+    Until every skill is written the number with one caps it lower still.
 
     `UCataclysmDropRoll::MaxDamageTypesFor` takes this as a second limit
     alongside the base's own; the difficulty tier was a third until the project

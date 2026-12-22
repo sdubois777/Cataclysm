@@ -58,13 +58,21 @@ public:
 	static constexpr double DamageFactorPerLevel = 1.0567;
 
 	/**
-	 * What each level multiplies a skill's costs by: its mana cost, its Fervour cost and what each thing it makes
-	 * reserves. Issue #2802: the owner, 2026-11-21, "make it so leveling the skill lowers the cost and increases the
+	 * What each level multiplies a skill's Fervour cost by, and what it reserves: each thing it makes, and an aura. A
+	 * mana cost has its own factor, `ManaCostFactorPerLevel`, since 2026-12-21. Issue #2802: the owner, 2026-11-21, "make it so leveling the skill lowers the cost and increases the
 	 * damage", ruled by the coordinating session the same day. 0.5 to the power of one nineteenth, so level 20 costs half
 	 * of level 1: a judgement between Path of Exile's Enlighten Support (92% at its normal top level, poedb.tw) and Diablo
 	 * II's Teleport (24 mana at level 1, 5 at 20, classic.battle.net). `docs/DECISIONS.md` has the research.
 	 */
 	static constexpr double CostFactorPerLevel = 0.9642;
+
+	/**
+	 * What each level multiplies a skill's MANA cost by, which rises where the costs above fall. The owner, 2026-12-02
+	 * (issue #3021): "as skills level their man costs should go up probably, but not in a flat manner because we still
+	 * want them to be playable for players as they're leveling"; and on 2026-12-21 the owner took the coordinating
+	 * session's pick, about 1.5 times at level 20. 1.0216 ^ 19 is 1.50. A FIRST GUESS, to tune in play.
+	 */
+	static constexpr double ManaCostFactorPerLevel = 1.0216;
 
 	/** The share of the character's experience to the paired character level that a skill level costs. A judgement. */
 	static constexpr double PriceShareOfTheCharacters = 0.25;
@@ -98,15 +106,30 @@ public:
 	/** What a skill at this level multiplies its damage percentage by: 1 at level 1. */
 	static double DamageFactor(int32 SkillLevel);
 
-	/** What a skill at this level multiplies its costs by: 1 at level 1, `CostFactorPerLevel` each level, clamped. */
+	/**
+	 * What a skill at this level multiplies its Fervour cost and its reserves by: 1 at level 1, `CostFactorPerLevel` each
+	 * level, clamped.
+	 */
 	static double CostFactor(int32 SkillLevel);
 
+	/** What a skill at this level multiplies its mana cost by: 1 at level 1, `ManaCostFactorPerLevel` a level, clamped. */
+	static double ManaCostFactor(int32 SkillLevel);
+
 	/**
-	 * The cost factor of `Ability`'s level, held by its player: 1 for a skill nobody levels -- the basic attack, an
-	 * enemy's, a skill with no row. The counterpart of `LevelFactorOf`, read where each cost is worked out
-	 * (`UCataclysmGameplayAbility::FervourCostFor` and `ManaCostAtTheHoldersLevel`, and a summon's reserve). Issue #2802.
+	 * The level `Ability` is priced at: its player's level of its row, or the level a screen shows it at
+	 * (`UCataclysmSkillTemplate::PreviewSkillLevel`). 1 for a skill nobody levels -- the basic attack, an enemy's, a skill
+	 * with no row.
+	 */
+	static int32 LevelPricedAt(const UGameplayAbility* Ability);
+
+	/**
+	 * The cost factor of `LevelPricedAt`, read where a Fervour cost or a reserve is worked out
+	 * (`UCataclysmGameplayAbility::FervourCostFor` and `ManaReservationFor`, and a summon's reserve). Issue #2802.
 	 */
 	static double CostFactorOf(const UGameplayAbility* Ability);
+
+	/** The mana cost factor of `LevelPricedAt`, read by `UCataclysmGameplayAbility::ManaCostAtTheHoldersLevel`. */
+	static double ManaCostFactorOf(const UGameplayAbility* Ability);
 
 	/**
 	 * The row of the levelling skill `Player` holds in `Slot`: the skill whose spec carries the slot's tag, as a key
@@ -122,7 +145,9 @@ public:
 	 * Re-prices what everything `SkillRow`'s skill made holds back of its commander's pool, at the skill's level now:
 	 * the thralls it took (`ACataclysmEnemyCharacter::TakenBySkillRow`) and the minions it summoned
 	 * (`ACataclysmMinion::SummoningSkillRow`), each to the skill's `UCataclysmSummonSkill::FervourReserveOfOne`, a
-	 * thrall's for its own rarity (the owner's ruling of 2026-11-24, "Reserve grows with rarity"); and
+	 * thrall's for its own rarity (the owner's ruling of 2026-11-24, "Reserve grows with rarity") and a minion's shared
+	 * between as many as when it rose (`UCataclysmArmyMark::ReserveSharedBetween`, 2026-12-21), for the rarity it took from
+	 * the remains it was raised on (Grave Robber, the same day); and
 	 * each skill gadget and skill trap standing for a slot that holds the skill, to
 	 * `ACataclysmMinion::SkillGadgetReserveFor` or `SkillTrapReserveFor`. A level
 	 * never raises a reserve, so a re-price only ever frees room; a reserve already lower is kept. Nothing happens when

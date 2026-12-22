@@ -101,13 +101,14 @@ CONSTANTS = {
     "RetaliationPulseAction": "retaliation_pulse",
     # AND THOUSAND DEATHS' CHAIN, V3b, 2026-11-25.
     "FrenzyChainAction": "frenzy_chain",
-    # AND BAITED'S TAUNT AND TRAIL OF WIRE, V4a, 2026-11-25.
+    # AND BAITED'S TAUNT, V4a, 2026-11-25.
     "TauntEnemiesNearTrapAction": "taunt_enemies_near_trap",
-    "PlaceLastTrapAgainAction": "place_last_trap_again",
     # AND COUNTERFIRE, V4b, 2026-11-25.
     "CounterfireAction": "counterfire",
-    # AND WHERE THEY FALL AND CROSSFIRE, V5a, 2026-11-25.
-    "CopyLastTrapAtKillAction": "copy_last_trap_at_kill",
+    # AND CROSSFIRE, V5a, 2026-11-25, and the copy of the last trap that Saturation, Trail of Wire and Where They Fall share
+    # since the owner's approval of the Saboteur's changes, 2026-12-21. Until then Trail of Wire and Where They Fall had
+    # one name each.
+    "CopyLastTrapAction": "copy_last_trap",
     "CrossfireAction": "crossfire",
     # AND SCRAP MINES, V5b1, 2026-11-25.
     "ScrapMineAction": "scrap_mine",
@@ -282,9 +283,8 @@ def test_the_generator_accepts_exactly_the_frenzy_chain_name_the_engine_has() ->
 
 
 def test_the_generator_accepts_exactly_the_v4a_names_the_engine_has() -> None:
-    """The War vow options' fourth slice, first half, V4a, 2026-11-25: Baited and Trail of Wire."""
+    """The War vow options' fourth slice, first half, V4a, 2026-11-25: Baited."""
     assert gen.TAUNT_NEAR_TRAP_ACTION == engine_names()["TauntEnemiesNearTrapAction"]
-    assert gen.PLACE_LAST_TRAP_AGAIN_ACTION == engine_names()["PlaceLastTrapAgainAction"]
 
 
 def test_the_generator_accepts_exactly_the_counterfire_name_the_engine_has() -> None:
@@ -293,8 +293,9 @@ def test_the_generator_accepts_exactly_the_counterfire_name_the_engine_has() -> 
 
 
 def test_the_generator_accepts_exactly_the_v5a_names_the_engine_has() -> None:
-    """The War vow options' fifth slice, first half, V5a, 2026-11-25: Where They Fall and Crossfire."""
-    assert gen.COPY_LAST_TRAP_AT_KILL_ACTION == engine_names()["CopyLastTrapAtKillAction"]
+    """The War vow options' fifth slice, first half, V5a, 2026-11-25: Crossfire. And the copy of the last trap, which
+    Saturation, Trail of Wire and Where They Fall share since the Saboteur tree edit of 2026-12-21."""
+    assert gen.COPY_LAST_TRAP_ACTION == engine_names()["CopyLastTrapAction"]
     assert gen.CROSSFIRE_ACTION == engine_names()["CrossfireAction"]
 
 
@@ -1077,14 +1078,18 @@ def test_chain_execution_raises_the_next_landed_hits_chance_to_the_ceiling_and_i
     assert "Hit.bNextHitCriticalChargeHeld = Charged->HoldsNextHitCritical();" in vital
     assert vital.index("Hit.bNextHitCriticalChargeHeld = Charged->HoldsNextHitCritical();") < vital.index(
         "if (bCanCriticallyStrike)")
-    assert re.search(r"if \(Hit\.bNextHitCriticalChargeHeld\)\s*\{\s*Hit\.CritChance = Ceiling;\s*\}", vital)
+    # AND SINCE 2026-12-21 VITAL STRIKES RAISES EVERY BLOW OF AN ATTACK AT MAXIMUM FERVOUR THE SAME WAY, and such a blow
+    # leaves a held charge for one that needs it (the owner's Berserker tree edit).
+    assert re.search(r"const bool bRaisedToTheCeiling =\s*"
+                     r"Hit\.bNextHitCriticalChargeHeld \|\| Hit\.bCriticalByARowOfTheAttack;", vital)
+    assert re.search(r"if \(bRaisedToTheCeiling\)\s*\{\s*Hit\.CritChance = Ceiling;\s*\}", vital)
     # CERTAIN ONLY WHILE NOTHING LOWERS THE CEILING, which is what a chance of 100 already is in play.
-    assert re.search(r"const bool bChargeIsCertain =\s*Hit\.bNextHitCriticalChargeHeld && Ceiling >= "
+    assert re.search(r"const bool bChargeIsCertain =\s*bRaisedToTheCeiling && Ceiling >= "
                      r"UCataclysmCombatAttributeSet::CritChanceCap;", vital)
     assert "Hit.bCertainCritical = Hit.bCertainByItsDelivery || bChargeIsCertain;" in vital
     assert "HoldsNextHitCritical()" not in vital.replace("Charged->HoldsNextHitCritical()", "")
     assert re.search(r"if \(Hit\.bNextHitCriticalChargeHeld && Hit\.bAbleToCriticallyStrike && !Hit\.bCertainByItsDelivery"
-                     r"\s*&& !Resolved\.bEvaded && Hit\.Damage > 0\.0f\)\s*\{[^}]*Spending->SpendNextHitCritical\(\);", vital)
+                     r"\s*&& !Hit\.bCriticalByARowOfTheAttack\s*&& !Resolved\.bEvaded && Hit\.Damage > 0\.0f\)\s*\{[^}]*Spending->SpendNextHitCritical\(\);", vital)
     calc = code_without_comments(SOURCE.parent / "CataclysmDamageCalculation.cpp")
     certain = calc.index("if (Hit.bCertainCritical || Roll < Hit.CritChance)")
     assert calc.index("bEvaded = true") < certain
@@ -1291,15 +1296,23 @@ def test_the_movement_cut_and_brims_condition_are_wired() -> None:
 def test_the_four_facts_of_a_hits_target_are_filled_and_judged() -> None:
     """The Death trees' slice C6b1 (2026-11-25). From behind: the target-state
     fill asks the geometry and the striker's mark, and a `RearHits=1` strike
-    sets that mark around its hit and clears it after. Full health reads the
-    health share already filled for `target_health_below`. Your Poison alone is
-    filled beside your Poison or Bleed. Beyond metres reads the distance
-    `target_within_metres` reads, strictly. Read from the code with comments
-    taken out."""
+    sets that mark around its hit and clears it after. The geometry is asked
+    from where the blow is struck, which `ApplyHit` names around the hit and
+    puts back, when that is not the striker's own place (Gathering Dark's
+    start at a minion, 2026-12-21). Full health reads the health share already
+    filled for `target_health_below`. Your Poison alone is filled beside your
+    Poison or Bleed. Beyond metres reads the distance `target_within_metres`
+    reads, strictly. Read from the code with comments taken out."""
     engine = code_without_comments(SOURCE)
     assert re.search(r"State\.bTargetStruckFromBehind = \(Asker && Asker->IsStrikingFromBehindByRule\(\)\)\s*"
-                     r"\|\| UCataclysmSkillEffects::IsBehind\(State\.AskingAbilitySystem->GetAvatarActor\(\), Target\);",
-                     engine)
+                     r"\|\| \(Asker && Asker->StrikingFrom\(\)\.IsSet\(\)\s*"
+                     r"\? UCataclysmSkillEffects::IsBehindFrom\(Asker->StrikingFrom\(\)\.GetValue\(\), Target\)\s*"
+                     r"\|\| UCataclysmSkillEffects::CountsEveryHitAsFromBehind\(Striker\)\s*"
+                     r": UCataclysmSkillEffects::IsBehind\(Striker, Target\)\);", engine)
+    effects = code_without_comments(SOURCE.parent / "CataclysmSkillEffects.cpp")
+    named = effects.index("Pricing->SetStrikingFrom(Delivery.bStruckFromAPoint ? "
+                          "TOptional<FVector>(Delivery.StruckFromPoint)")
+    assert named < effects.index("Pricing->SetStrikingFrom(StrikingFromBefore);", named)
     assert re.search(r"State\.bTargetCarriesYourPoison =\s*UCataclysmDebuffs::CarriesPoisonLaidBy\(Target,", engine)
     template = code_without_comments(SOURCE.parent / "CataclysmSkillTemplate.cpp")
     assert re.search(r"RearStriker->SetStrikingFromBehindByRule\(true\);\s*\}\s*"
@@ -1470,9 +1483,10 @@ def test_how_fervour_is_lost_and_what_fills_past_the_bar_are_wired() -> None:
                      r"Overflowing->NoteFervourOverflow\(Overflow, Window\);.*?if \(Added <= 0\.0f\)", fervour, re.S)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     # SINCE THE MERGE OF development (2026-11-25), the Masochist's gain reads the health AND the energy shield a blow
-    # took (#2873).
-    assert re.search(r"UCataclysmFervour::GainFromDamage\(\s*GetOwningAbilitySystemComponent\(\), "
-                     r"HealthLostToTheBlow \+ ShieldLostToTheBlow, AssetTags\);\s*\}", vitals)
+    # took (#2873), and since the owner's Masochist tree edit of 2026-12-21 what a barrier took too.
+    assert re.search(r"const float LostToTheBlow = HealthLostToTheBlow \+ ShieldLostToTheBlow \+ BarrierLostToTheBlow;"
+                     r".*?UCataclysmFervour::GainFromDamage\(GetOwningAbilitySystemComponent\(\), LostToTheBlow, "
+                     r"AssetTags\);\s*\}", vitals, re.S)
     assert "LoseFromDamage" not in vitals
     engine = code_without_comments(SOURCE)
     assert re.search(r'const float ChainSeconds =\s*Event == FName\(TEXT\("kill"\)\) '
@@ -1509,7 +1523,11 @@ def test_blood_debt_passes_the_bleed_left_to_the_strongest_enemy_near_the_body()
                      r"false\)", debuffs)
     assert "static constexpr float BloodDebtDeathmarkedMultiplier = 2.0f;" in code_without_comments(
         SOURCE.parent / "CataclysmDebuffs.h")
-    assert re.search(r"if \(Rung > BestRung \|\| \(Rung == BestRung && Health > BestHealth\)\)", debuffs)
+    # THE HIGHER RUNG, THEN THE MORE HEALTH, THEN THE NEARER: a stable sort of a search that answers nearest first, and the
+    # strongest is the first of it. A sort since 2026-12-21, so that a move can pass over the first for the next.
+    assert re.search(r"Found\.StableSort\(\[\]\(const FStrength& A, const FStrength& B\)\s*\{\s*"
+                     r"return A\.Rung != B\.Rung \? A\.Rung > B\.Rung : A\.Health > B\.Health;\s*\}\);", debuffs)
+    assert "return Ordered.IsEmpty() ? nullptr : Ordered[0];" in debuffs
     header = code_without_comments(SOURCE.parent / "CataclysmDebuffs.h")
     assert "static constexpr float BloodDebtReachCm = 1000.0f;" in header
 
@@ -1539,7 +1557,7 @@ def test_the_two_trap_actions_of_traps_layer_five_set_off_a_recorded_trap_whole_
     assert re.search(r'Event == FName\(TEXT\("afflicted_death"\)\)\)\s*\{\s*'
                      r"QueueAfflictedDeath\(Event, EventTags, EventAmount, EventTarget\);", engine)
     assert 'Event == FName(TEXT("trap_triggered")))' not in engine
-    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*"
+    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*DrainQueuedEnemiesMoved\(\);\s*"
                      r"DrainQueuedSkillTrapSetOffs\(\);\s*\};", engine)
     assert re.search(r"Trap->TriggerSkillTrap\(Trap->SkillTrapEnemyForAForcedTrigger\(\), "
                      r"Next\.bEvenForADeadPlayer\);", engine)
@@ -1551,13 +1569,15 @@ def test_the_two_trap_actions_of_traps_layer_five_set_off_a_recorded_trap_whole_
 
 
 def test_a_gadgets_shot_at_a_traps_enemy_is_recorded_and_fired_at_depth_nought_and_the_pull_comes_first() -> None:
-    """Ruled 2026-10-22 (traps layer 6, J1 to J10, J2 changed: skill gadgets
-    only). The generator's name is the engine's; the item recognises the row by
+    """Ruled 2026-10-22 (traps layer 6, J1 to J10) and, since 2026-12-21, for
+    every gadget that can fire. The generator's name is the engine's; the item recognises the row by
     its constant; the event loop COUNTS, then RECORDS the shot, and fires
     nothing itself; a drain of its own, in an `ON_SCOPE_EXIT` declared before
     the queued deaths' so it runs after them, fires each recorded shot by
-    `FireSkillGadgetAtTrapEnemy` at its "more", so the shot's blows are at
-    depth nought; the shot casts by the clock's own path, aimed at the enemy;
+    `FireSkillGadgetAtTrapEnemy` at its "more", or by `AnswerWithItsOwnBlow`
+    for a machine, so the shot's blows are at depth nought, and after them the
+    volleys of gadgets that waited for an activation (2026-12-21); the shot casts by
+    the clock's own path, aimed at the enemy;
     and a trap's pull is made in `TriggerSkillTrap` BEFORE its cast starts.
     Read from the code with comments taken out by tracking `/* ... */` and
     `//` (R-c). THE CONTROL: the same reading finds layer 5's drain of set-off
@@ -1569,12 +1589,13 @@ def test_a_gadgets_shot_at_a_traps_enemy_is_recorded_and_fired_at_depth_nought_a
     assert re.search(r"Action\.bGadgetFiresAtTrapEnemy = Effect->Action\.Equals\(\s*"
                      r"UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction,", item)
     engine = code_without_comments(SOURCE)
-    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*"
+    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*DrainQueuedEnemiesMoved\(\);\s*"
                      r"DrainQueuedSkillTrapSetOffs\(\);\s*\};", engine)
-    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedGadgetShotsAtTrapEnemies\(\);\s*\};\s*"
+    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedGadgetShotsAtTrapEnemies\(\);\s*DrainWaitingGadgetVolleys\(\);\s*\};\s*"
                      r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);", engine)
     assert re.search(r"if \(CountedToNth\(Action\) && QueueGadgetShotAtTrapEnemy\(Action, EventTarget\)\)", engine)
     assert "Shooter->FireSkillGadgetAtTrapEnemy(Next.Enemy.Get(), Next.DamageMultiplier);" in engine
+    assert "Shooter->AnswerWithItsOwnBlow(Next.Enemy.Get(), Next.DamageMultiplier);" in engine
     # AND NOT WHILE AN ABILITY IS ACTIVATING (traps layer 6b, #2471): a grant under the engine's ability-list lock is
     # deferred and refused, and the shot would be lost.
     assert re.search(r"if \(PoolActionDepth > 0 \|\| bDrainingQueuedGadgetShotsAtTrapEnemies "
@@ -1619,8 +1640,10 @@ def test_a_used_up_traps_shot_landing_and_held_back_swing_look_for_its_wearer_by
                      r"SwingReachCm\(\), ArcDegrees\(\),\s*FreeRepeatCastBy\);", templates)
     assert "WearerInSphere(World, Wearer, CastFrom, Apex, RadiusCm, UsedUpCastBy);" in blast
     minion = code_without_comments(SOURCE.parent / "CataclysmMinion.cpp")
-    assert re.search(r"WearerInSphere\(\s*GetWorld\(\), Summoner\.Get\(\), this, GetActorLocation\(\),\s*"
-                     r"ExplosionRadiusCm \* UCataclysmSecondSelf::AreaMultiplierFor\(this\)\)\)", minion)
+    # The sphere's radius is worked out once above the call since a detonation sizes an explosion too (the Necromancer
+    # tree edit, 2026-12-21), so the call hands `BlastCm`.
+    assert re.search(r"WearerInSphere\(\s*GetWorld\(\), Summoner\.Get\(\), this, GetActorLocation\(\), BlastCm\)\)",
+                     minion)
 
 
 def test_a_minions_and_a_thralls_blow_raise_minion_hit_on_the_commander() -> None:
@@ -1715,7 +1738,9 @@ def test_a_followers_death_is_told_to_its_commander_and_eternal_army_comes_first
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     start = vitals.index("void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero(")
     body = vitals[start:vitals.index("\n}\n", start)]
-    assert re.search(r"if \(AbovePercent > 0\.0f && TheirMaximum > 0\.0f && TheirHealth / TheirMaximum \* 100\.0f > "
+    # THE COMMANDER'S HEALTH AS IT COUNTS since the owner's Masochist tree edit of 2026-12-21, so what a commander owes
+    # under Deficit is missing here too.
+    assert re.search(r"if \(AbovePercent > 0\.0f && UCataclysmHealthDebt::HealthCountedPercent\(Theirs\) > "
                      r"AbovePercent\)\s*\{\s*const_cast<UAbilitySystemComponent\*>\(AbilitySystem\)->"
                      r"SetNumericAttributeBase\(GetHealthAttribute\(\), 1\.0f\);\s*return;", body)
     assert body.index("MinionCannotDieAboveHealthPercentStat") < body.index("UCataclysmFervour::GainOnMinionDeath(")
@@ -1759,13 +1784,12 @@ def test_avenging_deads_condition_is_judged_at_the_grant_and_hit_taken_carries_t
                      r"\s*Outcome\.bBlocked\);", vitals)
 
 
-def test_marshal_shared_leech_and_bound_bones_are_read_where_they_act() -> None:
+def test_marshal_and_shared_leech_are_read_where_they_act() -> None:
     """The Death trees' slice C6d2 (2026-11-25). Marshal: a minion's blow and
     explosion and a thrall's blow and explosion name the minion to the
     summoner's lookup, which fills its distance. Shared Leech: beside the leech
-    a blow pays its dealer, the same figure to the dealer's commander. Bound
-    Bones: every regeneration step, after Shared Blood's. Read from the code
-    with comments taken out."""
+    a blow pays its dealer, the same figure to the dealer's commander. Read
+    from the code with comments taken out."""
     minion = code_without_comments(SOURCE.parent / "CataclysmMinion.cpp")
     assert re.search(r'SummonerMultiplierAgainst\(Summoner, TEXT\("minion_damage"\), Target, TypeTags,\s*this\)', minion)
     assert re.search(r'SummonerMultiplierFor\(Summoner, TEXT\("minion_damage"\), TypeTags, this\)', minion)
@@ -1782,8 +1806,6 @@ def test_marshal_shared_leech_and_bound_bones_are_read_where_they_act() -> None:
     # (issue #895), so inside it the share never paid. Only converted damage is left out.
     assert re.search(r"UCataclysmLeech::NoteHit\([^;]*;\s*\}\s*if \(!Hit\.bIsConvertedDamage\)\s*\{\s*"
                      r"UCataclysmLeech::NoteMinionHit\(", vitals)
-    regeneration = code_without_comments(SOURCE.parent / "CataclysmRegeneration.cpp")
-    assert re.search(r"SharedBloodStep\(Character, SecondsInStep, false\);\s*BoundBonesStep\(Character\);", regeneration)
 
 
 def test_the_shadows_marks_are_kept_moved_and_asked() -> None:
@@ -1792,7 +1814,8 @@ def test_the_shadows_marks_are_kept_moved_and_asked() -> None:
     begins and before its own `HandleDeath`, and asked of the marker by
     `WithTargetState`. Read from the code with comments taken out."""
     regeneration = code_without_comments(SOURCE.parent / "CataclysmRegeneration.cpp")
-    assert re.search(r"BoundBonesStep\(Character\);\s*if \(UCataclysmAbilitySystemComponent\* Marker = "
+    assert re.search(r"SharedBloodStep\(Character, SecondsInStep, false\);\s*"
+                     r"if \(UCataclysmAbilitySystemComponent\* Marker = "
                      r"Cast<UCataclysmAbilitySystemComponent>\(AbilitySystem\)\)\s*\{\s*Marker->MaintainShadowMarks\(\);",
                      regeneration)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
@@ -1829,13 +1852,17 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
 
     AND A RETURN THAT CARRIED ENEMIES TO ITS MARK (Grave Return, DTH-WND-M-6,
     2026-12-14) passes through bodies too, gaining no line hit: a carried enemy
-    may be put down on the side the character arrives from."""
+    may be put down on the side the character arrives from.
+
+    THE MOVE'S ANSWER IS KEPT since 2026-12-21: whether a wall stopped it, which
+    ends what the arrival does where the character stands."""
     base = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmCharacterBase.cpp")
     assert "Capsule->SetMaskFilterOnBodyInstance(bHostile ? HostileBodyMaskBit : OwnBit);" in base
     assert "Capsule->SetMoveIgnoreMask(MovesThroughMaskFor(OwnBit));" in base
     templates = code_without_comments(SOURCE.parent / "CataclysmSkillTemplates.cpp")
     assert re.search(r"if \(bThroughEnemies\)\s*\{\s*PassThroughEnemies\(true\);\s*\}\s*"
-                     r"UCataclysmMovement::MoveWithoutSticking\(Self, End - Self->GetActorLocation\(\)\);\s*"
+                     r"bStoppedByAWall = UCataclysmMovement::MoveWithoutSticking\("
+                     r"Self, End - Self->GetActorLocation\(\)\);\s*"
                      r"ArrivedAt = Self->GetActorLocation\(\);\s*if \(bThroughEnemies\)\s*\{\s*"
                      r"PassThroughEnemies\(false\);\s*StepOutOfEnemies\(Start\);", templates)
     assert re.search(r"if \(bHollowStep\)\s*\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets\);", templates)
@@ -1883,10 +1910,24 @@ def test_blade_echo_and_thousand_cuts_are_wired_as_the_owner_edited_them() -> No
     assert "Chance = bFloors ? FMath::Max(Chance, One.AtLeast) : Chance + ChanceSetOnAnEnemyPercent;" in ailments
 
 
+def test_the_moves_that_need_sight_say_so() -> None:
+    """Thousand Cuts and the Lunge enchantment pass over an enemy the player cannot see (`PlaceBesideInSight`, held by the
+    test below), and so does Emberpierce's step from behind, so each sentence says "you can see". Ruled 2026-12-21."""
+    data = ROOT / "game" / "Data"
+    nodes = {r["Name"]: r for r in csv.DictReader((data / "PassiveNodes.csv").open(encoding="utf-8"))}
+    benefits = {r["Name"]: r for r in csv.DictReader((data / "EnchantmentsPositive.csv").open(encoding="utf-8"))}
+    assert nodes["Shadow_capstone_200"]["Option1Name"] == "Thousand Cuts"
+    for sentence in (nodes["Shadow_capstone_200"]["Option1Description"],
+                     benefits["Positive_When_your_Lunge_kills_you_move_beside_the_stron"]["Effect"]):
+        assert "the strongest enemy you can see within 10 met" in sentence, sentence
+    behind = benefits["Positive_An_Emberpierce_from_behind_moves_you_behind_the"]["Effect"]
+    assert behind.endswith("the nearest other enemy you can see within 6 meters"), behind
+
+
 def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
     """The Death trees' slice C6e (2026-11-25), as ruled (Q6, Q8, Q9). The two
-    kill actions are converted from their rows and strike the mark or the
-    strongest near, Thousand Cuts moving beside it first; a critical strike's
+    kill actions are converted from their rows and strike the strongest near,
+    Thousand Cuts moving beside the strongest it may go to first; a critical strike's
     flag reaches the ailment roll, which lends Lethal Dose's share for that
     application alone; Interpose re-deals the hit to the minion and takes it off
     the defender; and Guard the Master's choice comes after a Quarry order.
@@ -1896,11 +1937,12 @@ def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
     assert "Action.bDashToStrongestAndStrike = Effect->Action.Equals(" in item
     engine = code_without_comments(SOURCE)
     # SINCE THE SHADOW TREE'S SLICE S5 (2026-12-20): Thousand Cuts' own action moves the wearer too, and only the Lunge
-    # enchantment's dash asks for the mark first.
+    # enchantment's dash asks for the mark first. SINCE 2026-12-21 both go to the strongest enemy a move the player did
+    # not choose may go to, and with none the wearer stays and strikes nobody.
     assert re.search(r"if \(Action\.bDashToStrongestAndStrike \|\| Action\.bDashToStrongestStrikeIfMarked\)\s*\{\s*"
-                     r"UCataclysmMovement::PlaceBeside\(Self, Struck\);\s*\}", engine)
-    assert re.search(r": Action\.bDashToStrongestAndStrike \? MarkedOrStrongestNear\(StrongestNearReachCm\)\s*"
-                     r": UCataclysmDebuffs::StrongestEnemyNear\(Self, Self, StrongestNearReachCm\);", engine)
+                     r"Struck = MoveBesideTheStrongestNear\(Self, EventTarget, Action\.bDashToStrongestAndStrike\);\s*"
+                     r"if \(!Struck\)\s*\{\s*continue;\s*\}\s*\}", engine)
+    assert re.search(r"if \(UCataclysmMovement::PlaceBesideInSight\(Self, Choice\)\)\s*\{\s*return Choice;\s*\}", engine)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     assert re.search(r"Hit\.bIsBlunt && !bAreaSkillShareOnAnAlly,\s*Outcome\.bWasCritical,\s*"
                      r"HitOfItsInstigator\(Data\.EffectSpec, Hit\.bIsDamageOverTime\)\);", vitals)

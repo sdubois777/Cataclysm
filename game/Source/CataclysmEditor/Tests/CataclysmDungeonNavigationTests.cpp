@@ -31,12 +31,15 @@
 #include "AIController.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "GameFramework/PlayerController.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Navigation/PathFollowingComponent.h"
 
 // The crowd on a navigable floor. Issue #761. (AIController.h is above.)
 #include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmBruteCharacter.h"
 // The ring of the player's and the monsters' Imps round the guide, 2026-12-02.
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Engine/World.h"
@@ -55,6 +58,11 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
+
+// A player's copy walked by its brain plays the run, 2026-12-21.
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystemComponent.h"
+#include "Character/CataclysmCorruptedStalkerCharacter.h"
 
 /**
  * Whether a character can actually walk a generated dungeon floor.
@@ -426,6 +434,69 @@ bool FCataclysmBossRoomNavigationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**23 m out, inside the wall, is on it on none**"), InTheWallOn, 0);
 	TestEqual(TEXT("**26 m out, beyond the wall, is on it on none**"), BeyondOn, 0);
 	TestEqual(TEXT("**no pillar cell's middle is on it**"), PillarsOn, 0);
+	TestTrue(TEXT("where the player arrives is on it"), OnTheMesh(Setup.Floor->EntranceWorld()));
+
+	TearDown(Setup);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusRoomNavigationTest,
+	"Cataclysm.VoidNexus.ItsRoomGetsANavigationMeshUpToItsWallAndNotBeyond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNexusRoomNavigationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+
+	// THE VOID NEXUS'S ROOM'S NAVIGATION MESH, step 6 of the Void plan, asked as the round boss room's above. On 72
+	// bearings, one every 5 degrees: a point 16 m out, 2 m inside the wall, is on the mesh; one at 19 m, inside the wall
+	// itself, and one at 22.5 m, beyond it, are not. And the five seals leave the floor under them on it, so what walks in
+	// this room can walk over one: each middle, and a point 2.5 m to either side of it.
+	FNavigableFloor Setup = Build(1, ECataclysmFloorLayout::CataclysmNexusRoom);
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady())
+		|| !TestTrue(TEXT("set-up: it is the Nexus room"), Setup.Floor->IsNexusRoom()))
+	{
+		TearDown(Setup);
+		return false;
+	}
+
+	const FVector Tight(60.0, 60.0, 100.0);
+	const FVector Middle = Setup.Floor->GetActorLocation();
+	auto OnTheMesh = [&Setup, &Tight](const FVector& Point)
+	{
+		FNavLocation Landed;
+		return Setup.Navigation->ProjectPointToNavigation(Point, Landed, Tight);
+	};
+	int32 Bearings = 0;
+	int32 InsideOff = 0;
+	int32 InTheWallOn = 0;
+	int32 BeyondOn = 0;
+	for (int32 Bearing = 0; Bearing < 360; Bearing += 5)
+	{
+		const double Angle = FMath::DegreesToRadians(static_cast<double>(Bearing));
+		const FVector Along(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
+		++Bearings;
+		InsideOff += OnTheMesh(Middle + Along * 1600.0) ? 0 : 1;
+		InTheWallOn += OnTheMesh(Middle + Along * 1900.0) ? 1 : 0;
+		BeyondOn += OnTheMesh(Middle + Along * 2250.0) ? 1 : 0;
+	}
+	int32 SealsOff = 0;
+	for (int32 Which = 0; Which < ACataclysmDungeonFloor::NexusSealCount; ++Which)
+	{
+		const FVector Seal = Setup.Floor->NexusSealMiddle(Which);
+		for (const double Aside : {-250.0, 0.0, 250.0})
+		{
+			SealsOff += OnTheMesh(Seal + FVector(0.0, Aside, 0.0)) ? 0 : 1;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("NEXUS ROOM MESH: of %d bearings, 16 m off the mesh on %d, 19 m on it on %d, 22.5 m on it "
+								 "on %d; %d of 15 points on the seals off it"),
+							Bearings, InsideOff, InTheWallOn, BeyondOn, SealsOff));
+	TestEqual(TEXT("set-up: 72 bearings"), Bearings, 72);
+	TestEqual(TEXT("**16 m out, 2 m inside the wall, is on the mesh on every bearing**"), InsideOff, 0);
+	TestEqual(TEXT("**19 m out, inside the wall, is on it on none**"), InTheWallOn, 0);
+	TestEqual(TEXT("**22.5 m out, beyond the wall, is on it on none**"), BeyondOn, 0);
+	TestEqual(TEXT("**the floor under the seals is on it**"), SealsOff, 0);
 	TestTrue(TEXT("where the player arrives is on it"), OnTheMesh(Setup.Floor->EntranceWorld()));
 
 	TearDown(Setup);
@@ -2753,4 +2824,457 @@ bool FCataclysmSandboxLevelBoundsCollisionTest::RunTest(const FString& Parameter
 	return CataclysmBoundsCollisionTest::CheckSavedLevel(*this, TEXT("/Game/Maps/L_Sandbox.L_Sandbox"),
 														 TEXT("SANDBOX LEVEL BOUNDS"));
 }
+
+// ---------------------------------------------------------------------------
+// Whether a creature the brain walks keeps its speed from frame to frame. Issue #3023.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmSteadyWalkTest
+{
+	/** One frame, in seconds. */
+	constexpr float StepSeconds = 1.0f / 30.0f;
+
+	/** How long a walk has to have been under way, undisturbed, before its frames are read: a start is not a stutter. */
+	constexpr float SettleSeconds = 0.75f;
+
+	/** A frame slower than this share of the speed its movement component is told to walk at is a slow one. */
+	constexpr double SlowShare = 0.5;
+
+	struct FReading
+	{
+		/** Frames read: the walk settled and the brain still asking for it. */
+		int32 Frames = 0;
+
+		/** Of those, the slow ones, and how many separate times the walk went slow. */
+		int32 SlowFrames = 0;
+		int32 Dips = 0;
+
+		/** The slowest frame's share of the walking speed. */
+		double Slowest = 1.0;
+
+		/** Of the frames read, those on which the movement component reports no acceleration. `ABP_Unarmed` stands on them. */
+		int32 FramesWithNoAcceleration = 0;
+
+		FString Text() const
+		{
+			return FString::Printf(TEXT("%d frames read, %d of them slow in %d dips, the slowest at %.2f of its walking speed"),
+								   Frames, SlowFrames, Dips, Slowest);
+		}
+	};
+
+	/**
+	 * Gives the player a controller and a player state. NOTHING CHASES A PLAYER WITHOUT A PLAYER STATE: its ability system
+	 * is the state's, and a creature's search passes over whatever has none (`UCataclysmTargeting::MatchesAttitude`).
+	 * Without this the Brute stood still and no frame was read (2026-12-21).
+	 */
+	bool MakeItAPlayerToChase(UWorld& World, ACataclysmPlayerCharacter& Player)
+	{
+		APlayerController* Controller = World.SpawnActor<APlayerController>();
+		ACataclysmPlayerState* State = World.SpawnActor<ACataclysmPlayerState>();
+		if (!Controller || !State)
+		{
+			return false;
+		}
+		Controller->SetPlayerState(State);
+		Controller->Possess(&Player);
+		return Player.GetAbilitySystemComponent() != nullptr;
+	}
+
+	/**
+	 * Runs the whole world for `Seconds` and reads the walker's speed on each settled frame. `BeforeEachFrame` moves
+	 * whoever is walked to, and answers whether that disturbed the walk, which starts the settling again.
+	 *
+	 * `GFrameCounter` FIRST, as `CataclysmBossFloorTests.cpp` does: the timers, and the brain with them, run at most
+	 * once in an engine frame.
+	 */
+	FReading RunAndRead(UWorld& World, const ACharacter& Walker, const ACataclysmEnemyController& Brain,
+				 ECataclysmBrainAction WalkingAs, float Seconds, TFunctionRef<bool(int32)> BeforeEachFrame)
+	{
+		FReading Reading;
+		const UCharacterMovementComponent* Movement = Walker.GetCharacterMovement();
+		float Settled = 0.0f;
+		bool bWasSlow = false;
+		const int32 Steps = FMath::RoundToInt32(Seconds / StepSeconds);
+		for (int32 Frame = 0; Frame < Steps; ++Frame)
+		{
+			const bool bDisturbed = BeforeEachFrame(Frame);
+			++GFrameCounter;
+			World.Tick(LEVELTICK_All, StepSeconds);
+			Settled = bDisturbed || Brain.LastAction != WalkingAs ? 0.0f : Settled + StepSeconds;
+			if (Settled <= SettleSeconds || Movement->MaxWalkSpeed <= 0.0f)
+			{
+				bWasSlow = false;
+				continue;
+			}
+			const double Share = Movement->Velocity.Size2D() / Movement->MaxWalkSpeed;
+			const bool bSlow = Share < SlowShare;
+			++Reading.Frames;
+			Reading.SlowFrames += bSlow ? 1 : 0;
+			Reading.Dips += bSlow && !bWasSlow ? 1 : 0;
+			Reading.Slowest = FMath::Min(Reading.Slowest, Share);
+			Reading.FramesWithNoAcceleration += Movement->GetCurrentAcceleration().IsNearlyZero() ? 1 : 0;
+			bWasSlow = bSlow;
+		}
+		return Reading;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSteadyWalkBruteTest,
+	"Cataclysm.SteadyWalk.ABruteChasingAcrossAFloorKeepsItsSpeedFromFrameToFrame",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3023, the owner, 2026-12-02: "Brutes have stopped walking fluidly, instead they're kinda stutter stepping."
+ *
+ * THE BUILD THE OWNER PLAYED HAD NO USABLE NAVIGATION MESH (repaired the same day, #3055). A walk whose path is refused
+ * is asked for a second time without one, on every one of the brain's four passes a second. Whether that is what was
+ * seen is not settled here: the second run below, on a world with no navigation, PRINTS what such a walk does and
+ * asserts nothing.
+ *
+ * WHAT IS ASSERTED: on a floor with a mesh, a Brute chasing a player from corner to corner of an open square for twenty
+ * seconds has no settled frame under half its speed. CONTROL: the same chase stopped four times a second has some, so
+ * the reading can see a stutter. Prints "STEADY WALK, BRUTE".
+ */
+bool FCataclysmSteadyWalkBruteTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+	using namespace CataclysmSteadyWalkTest;
+
+	FNavigableFloor Setup = Build(3, ECataclysmFloorLayout::Halls);
+	ON_SCOPE_EXIT { TearDown(Setup); };
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady()))
+	{
+		return false;
+	}
+	const FIntPoint Corner = OpenSquareCorner(Setup.Floor->GetPlan(), 2);
+	if (!TestTrue(TEXT("set-up: an open square"), Corner.X >= 0))
+	{
+		return false;
+	}
+
+	// TWO CORNERS OF THE OPEN SIXTEEN METRES, fourteen metres apart. The player is moved to the other one when the Brute
+	// comes within four metres, so it is always chasing and never arrives.
+	const FVector Origin = Setup.Floor->WorldOfCell(Corner);
+	const FVector Corners[] = {Origin + FVector(-300.0, -300.0, 0.0), Origin + FVector(700.0, 700.0, 0.0)};
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmPlayerCharacter* Player = Setup.World->SpawnActor<ACataclysmPlayerCharacter>(
+		ACataclysmPlayerCharacter::StaticClass(), Corners[1] + FVector(0.0, 0.0, 100.0), FRotator::ZeroRotator, Params);
+	ACataclysmBruteCharacter* Brute = Setup.World->SpawnActor<ACataclysmBruteCharacter>(
+		ACataclysmBruteCharacter::StaticClass(), Corners[0] + FVector(0.0, 0.0, 120.0), FRotator(0.0, 45.0, 0.0), Params);
+	ACataclysmEnemyController* Brain = Brute ? Cast<ACataclysmEnemyController>(Brute->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a Brute with its brain"), Brain)
+		|| !TestTrue(TEXT("set-up: the player can be chased"), MakeItAPlayerToChase(*Setup.World, *Player)))
+	{
+		return false;
+	}
+	// IT NOTICES THE WHOLE SQUARE: its own ten metres would lose the player each time it is moved.
+	Brute->NoticeRadiusCm = 3000.0f;
+	// AND ITS ROCK HURTS NOBODY, so the player it chases is alive at the end.
+	Brute->SetAttackDamage(0.0f);
+
+	int32 At = 1;
+	const auto KeepAhead = [&](int32)
+	{
+		if (FVector::Dist2D(Brute->GetActorLocation(), Player->GetActorLocation()) > 400.0)
+		{
+			return false;
+		}
+		At = 1 - At;
+		Player->SetActorLocation(Corners[At] + FVector(0.0, 0.0, 100.0), false, nullptr, ETeleportType::TeleportPhysics);
+		return true;
+	};
+	const FReading Steady = RunAndRead(*Setup.World, *Brute, *Brain, ECataclysmBrainAction::Chasing, 20.0f, KeepAhead);
+
+	const FReading Stopped = RunAndRead(*Setup.World, *Brute, *Brain, ECataclysmBrainAction::Chasing, 10.0f, [&](int32 Frame)
+	{
+		if (Frame % 8 == 0)
+		{
+			Brain->StopMovement();
+			Brute->GetCharacterMovement()->StopMovementImmediately();
+		}
+		return KeepAhead(Frame);
+	});
+
+	// AND THE WALK WITH NO NAVIGATION, printed only: a flat piece of ground, no mesh, the same Brute's chase.
+	FReading NoMesh;
+	if (UWorld* Bare = CataclysmTestWorld::MakeWorldThatHasBegunPlay())
+	{
+		ON_SCOPE_EXIT { Bare->DestroyWorld(false); };
+		ACataclysmDungeonFloor* Ground =
+			Bare->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator);
+		if (Ground && Ground->Build(Setup.Floor->GetPlan()))
+		{
+			ACataclysmPlayerCharacter* Goal = Bare->SpawnActor<ACataclysmPlayerCharacter>(
+				ACataclysmPlayerCharacter::StaticClass(), Corners[1] + FVector(0.0, 0.0, 100.0), FRotator::ZeroRotator,
+				Params);
+			ACataclysmBruteCharacter* Walker = Bare->SpawnActor<ACataclysmBruteCharacter>(
+				ACataclysmBruteCharacter::StaticClass(), Corners[0] + FVector(0.0, 0.0, 120.0), FRotator(0.0, 45.0, 0.0),
+				Params);
+			ACataclysmEnemyController* Driver =
+				Walker ? Cast<ACataclysmEnemyController>(Walker->GetController()) : nullptr;
+			if (Goal && Driver && MakeItAPlayerToChase(*Bare, *Goal))
+			{
+				Walker->NoticeRadiusCm = 3000.0f;
+				Walker->SetAttackDamage(0.0f);
+				int32 GoalAt = 1;
+				NoMesh = RunAndRead(*Bare, *Walker, *Driver, ECataclysmBrainAction::Chasing, 20.0f, [&](int32)
+				{
+					if (FVector::Dist2D(Walker->GetActorLocation(), Goal->GetActorLocation()) > 400.0)
+					{
+						return false;
+					}
+					GoalAt = 1 - GoalAt;
+					Goal->SetActorLocation(Corners[GoalAt] + FVector(0.0, 0.0, 100.0), false, nullptr,
+										   ETeleportType::TeleportPhysics);
+					return true;
+				});
+			}
+		}
+	}
+
+	AddInfo(FString::Printf(TEXT("STEADY WALK, BRUTE: with a mesh, %s; CONTROL, stopped four times a second, %s; MEASURED "
+								 "ONLY, with no mesh, %s"),
+							*Steady.Text(), *Stopped.Text(), *NoMesh.Text()));
+	TestTrue(FString::Printf(TEXT("set-up: at least three seconds of settled chase were read: %d frames"), Steady.Frames),
+			 Steady.Frames >= 90);
+	TestEqual(TEXT("**a chasing Brute has no frame under half its speed**"), Steady.SlowFrames, 0);
+	TestTrue(TEXT("CONTROL: and a Brute stopped four times a second has some"), Stopped.SlowFrames > 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSteadyWalkMinionTest,
+	"Cataclysm.SteadyWalk.AMinionFollowingAWalkingPlayerIsMeasuredFrameByFrame",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The other half of issue #3023: "The skelly mages and risen minions appear to do the same". A Skeletal Mage follows its
+ * player along a floor's path from the arrival point to the stairs, the player moved at its own walking speed, twice.
+ *
+ * CONTROL FIRST: the player's velocity is left at nought, so nothing tells the mage that it is walking. The mage is
+ * faster, stops 3 m from it and sets off again, over and over, as every follower did until 2026-12-21 (this run read
+ * 105 slow frames of 570, in 13 dips, on that day). THEN THE WALK: the same, with the velocity a walk has. Within 3 m of
+ * the player the mage now walks on at the player's own speed, so at most a third of the control's dips and of its slow
+ * frames are left. Prints "STEADY WALK, MINION".
+ */
+bool FCataclysmSteadyWalkMinionTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+	using namespace CataclysmSteadyWalkTest;
+
+	FNavigableFloor Setup = Build(3, ECataclysmFloorLayout::Halls);
+	ON_SCOPE_EXIT { TearDown(Setup); };
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady()))
+	{
+		return false;
+	}
+	FPathFindingQuery Query(nullptr, *Setup.NavData, Setup.Floor->EntranceWorld(), Setup.Floor->ExitWorld());
+	Query.SetAllowPartialPaths(false);
+	const FPathFindingResult Path = Setup.Navigation->FindPathSync(Query);
+	if (!TestTrue(TEXT("set-up: a path joins the arrival point to the stairs"),
+				  Path.IsSuccessful() && Path.Path.IsValid() && Path.Path->GetPathPoints().Num() >= 2))
+	{
+		return false;
+	}
+
+	// WHERE THE PLAYER IS, `Along` CENTIMETRES DOWN THE PATH.
+	const TArray<FNavPathPoint>& Points = Path.Path->GetPathPoints();
+	const auto PointAt = [&Points](double Along)
+	{
+		for (int32 Index = 1; Index < Points.Num(); ++Index)
+		{
+			const double Leg = FVector::Dist2D(Points[Index - 1].Location, Points[Index].Location);
+			if (Along <= Leg && Leg > 0.0)
+			{
+				return FMath::Lerp(Points[Index - 1].Location, Points[Index].Location, Along / Leg);
+			}
+			Along -= Leg;
+		}
+		return Points.Last().Location;
+	};
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Up(0.0, 0.0, 100.0);
+	const double Length = Path.Path->GetLength();
+
+	/** One run down the path: a fresh player and a fresh mage, so nothing of the first run reaches the second. */
+	const auto Follow = [&](const TCHAR* Which, bool bWithTheVelocityOfAWalk, FReading& Reading)
+	{
+		ACataclysmPlayerCharacter* Player = Setup.World->SpawnActor<ACataclysmPlayerCharacter>(
+			ACataclysmPlayerCharacter::StaticClass(), PointAt(500.0) + Up, FRotator::ZeroRotator, Params);
+		ACataclysmMinion* Mage = Player ? ACataclysmMinion::Spawn(Player, PointAt(0.0) + Up, /*Lifetime=*/600.0f,
+																  /*bBurns=*/false, TEXT("SkeletalMage"))
+										: nullptr;
+		ACataclysmEnemyController* Brain = Mage ? Cast<ACataclysmEnemyController>(Mage->GetController()) : nullptr;
+		if (!TestNotNull(FString::Printf(TEXT("set-up, %s: a player"), Which), Player)
+			|| !TestNotNull(FString::Printf(TEXT("set-up, %s: its mage with a brain"), Which), Brain))
+		{
+			return false;
+		}
+		UCharacterMovementComponent* PlayersMovement = Player->GetCharacterMovement();
+		const double PlayerSpeed = PlayersMovement->MaxWalkSpeed;
+		// THE PLAYER IS PUT WHERE IT IS EACH FRAME, so its movement component has nothing to do, and one that ticked would
+		// write over the velocity this gives it.
+		PlayersMovement->SetComponentTickEnabled(!bWithTheVelocityOfAWalk);
+		const float Seconds = static_cast<float>(FMath::Min(20.0, (Length - 500.0) / FMath::Max(PlayerSpeed, 1.0)));
+		const FVector Began = Mage->GetActorLocation();
+		double Along = 500.0;
+		double FurthestApart = 0.0;
+		Reading = RunAndRead(*Setup.World, *Mage, *Brain, ECataclysmBrainAction::Following, Seconds, [&](int32)
+		{
+			const FVector Was = PointAt(Along);
+			Along += PlayerSpeed * StepSeconds;
+			const FVector Is = PointAt(Along);
+			Player->SetActorLocation(Is + Up, false, nullptr, ETeleportType::TeleportPhysics);
+			if (bWithTheVelocityOfAWalk)
+			{
+				PlayersMovement->Velocity = (Is - Was).GetSafeNormal2D() * PlayerSpeed;
+			}
+			FurthestApart =
+				FMath::Max(FurthestApart, FVector::Dist2D(Mage->GetActorLocation(), Player->GetActorLocation()));
+			return false;
+		});
+		const double Walked = FVector::Dist2D(Began, Mage->GetActorLocation());
+
+		AddInfo(FString::Printf(
+			TEXT("STEADY WALK, MINION, %s: a Skeletal Mage following a player at %.0f cm/s for %.1f s, %s; it ended %.0f cm "
+				 "from where it began and was never more than %.0f cm from the player"),
+			Which, PlayerSpeed, Seconds, *Reading.Text(), Walked, FurthestApart));
+		TestTrue(FString::Printf(TEXT("set-up, %s: at least three seconds of settled following were read: %d frames"), Which,
+								 Reading.Frames),
+				 Reading.Frames >= 90);
+		TestTrue(FString::Printf(TEXT("set-up, %s: it walked, five metres at least: %.0f cm"), Which, Walked),
+				 Walked >= 500.0);
+		Mage->Destroy();
+		Player->Destroy();
+		return true;
+	};
+
+	FReading Moved;
+	FReading Walking;
+	if (!Follow(TEXT("CONTROL, the player moved with no velocity"), false, Moved)
+		|| !Follow(TEXT("the player walking"), true, Walking))
+	{
+		return false;
+	}
+	TestTrue(FString::Printf(TEXT("CONTROL: a follower that is not told of the walk stops at least three times: %d"),
+							 Moved.Dips),
+			 Moved.Dips >= 3);
+	TestTrue(FString::Printf(TEXT("**beside a walking player it stops at most a third as often: %d against %d**"),
+							 Walking.Dips, Moved.Dips),
+			 3 * Walking.Dips <= Moved.Dips);
+	TestTrue(FString::Printf(TEXT("**and at most a third as many of its frames are slow: %d against %d**"),
+							 Walking.SlowFrames, Moved.SlowFrames),
+			 3 * Walking.SlowFrames <= Moved.SlowFrames);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Whether a player's copy that its brain walks plays the run. Issue #1174's cause, on the Corrupted Stalker. 2026-12-21.
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerWalksByAccelerationTest,
+	"Cataclysm.StalkerWalk.AStalkerItsBrainWalksMovesByAccelerationSoItPlaysTheRun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A Corrupted Stalker plays the player's `ABP_Unarmed` since issue #2806, and that plays its run only while the movement
+ * component's acceleration is not nought. Its brain walks it along a path, and by the engine's default such a walk sets a
+ * velocity and leaves the acceleration at nought, so it travelled in its standing pose. The player's own test of the same
+ * cause is `Cataclysm.ClickToMove.AClickedWalkMovesTheCharacterByAccelerationSoItRunsAndStillTurnsAndArrives` above.
+ *
+ * WHAT IS ASSERTED: Morwen, chasing a player from corner to corner of an open square under its own brain, has an acceleration
+ * on every settled frame of the chase, and no settled frame under half its walking speed, so walking by acceleration does not
+ * make it stop and start. CONTROL: the same chase with the setting at the engine's default has an acceleration on none.
+ * WHICH CLIP THE BLUEPRINT PLAYS IS NOT READ: that it asks for an acceleration was read from the asset for issue #1174.
+ *
+ * IT HAS NO MANA, so its brain chooses none of its skills and only chases. Prints "STALKER WALK".
+ */
+bool FCataclysmStalkerWalksByAccelerationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+	using namespace CataclysmSteadyWalkTest;
+
+	FNavigableFloor Setup = Build(3, ECataclysmFloorLayout::Halls);
+	ON_SCOPE_EXIT { TearDown(Setup); };
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady()))
+	{
+		return false;
+	}
+	const FIntPoint Corner = OpenSquareCorner(Setup.Floor->GetPlan(), 2);
+	if (!TestTrue(TEXT("set-up: an open square"), Corner.X >= 0))
+	{
+		return false;
+	}
+
+	// THE BRUTE'S CHASE ABOVE, WITH ITS TWO CORNERS: the player is moved to the other one when the Stalker comes within four
+	// metres, so it is always chasing and never strikes.
+	const FVector Origin = Setup.Floor->WorldOfCell(Corner);
+	const FVector Corners[] = {Origin + FVector(-300.0, -300.0, 0.0), Origin + FVector(700.0, 700.0, 0.0)};
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmPlayerCharacter* Player = Setup.World->SpawnActor<ACataclysmPlayerCharacter>(
+		ACataclysmPlayerCharacter::StaticClass(), Corners[1] + FVector(0.0, 0.0, 100.0), FRotator::ZeroRotator, Params);
+	ACataclysmCorruptedStalkerCharacter* Stalker = Setup.World->SpawnActor<ACataclysmCorruptedStalkerCharacter>(
+		ACataclysmCorruptedStalkerCharacter::StaticClass(), Corners[0] + FVector(0.0, 0.0, 100.0), FRotator(0.0, 45.0, 0.0),
+		Params);
+	ACataclysmEnemyController* Brain = Stalker ? Cast<ACataclysmEnemyController>(Stalker->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a Stalker with its brain"), Brain)
+		|| !TestTrue(TEXT("set-up: the player can be chased"), MakeItAPlayerToChase(*Setup.World, *Player)))
+	{
+		return false;
+	}
+	const TArray<FCataclysmStalkerEntry> Entries = ACataclysmCorruptedStalkerCharacter::AuthoredEntries();
+	const FCataclysmStalkerEntry* Morwen = Entries.FindByPredicate([](const FCataclysmStalkerEntry& Each)
+	{
+		return Each.DamageType == FName(TEXT("Death"));
+	});
+	FRandomStream Stream(2);
+	if (!TestTrue(TEXT("set-up: it wears Morwen's build"),
+				  Morwen && Stalker->WearTheBuild(*Morwen, /*DifficultyTier=*/4, Stream)))
+	{
+		return false;
+	}
+	UAbilitySystemComponent* Abilities = Stalker->GetAbilitySystemComponent();
+	Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 0.0f);
+	Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 0.0f);
+	// IT NOTICES THE WHOLE SQUARE, as the Brute above does.
+	Stalker->NoticeRadiusCm = 3000.0f;
+
+	int32 At = 1;
+	const auto KeepAhead = [&](int32)
+	{
+		if (FVector::Dist2D(Stalker->GetActorLocation(), Player->GetActorLocation()) > 400.0)
+		{
+			return false;
+		}
+		At = 1 - At;
+		Player->SetActorLocation(Corners[At] + FVector(0.0, 0.0, 100.0), false, nullptr, ETeleportType::TeleportPhysics);
+		return true;
+	};
+	const FReading Driven = RunAndRead(*Setup.World, *Stalker, *Brain, ECataclysmBrainAction::Chasing, 15.0f, KeepAhead);
+
+	Stalker->GetCharacterMovement()->GetNavMovementProperties()->bUseAccelerationForPaths = false;
+	const FReading ByVelocity =
+		RunAndRead(*Setup.World, *Stalker, *Brain, ECataclysmBrainAction::Chasing, 10.0f, KeepAhead);
+
+	AddInfo(FString::Printf(TEXT("STALKER WALK: Morwen chasing at %.0f cm/s, %s, %d of them with no acceleration; CONTROL, the "
+								 "engine's default, %s, %d of them with no acceleration"),
+							Stalker->GetCharacterMovement()->MaxWalkSpeed, *Driven.Text(), Driven.FramesWithNoAcceleration,
+							*ByVelocity.Text(), ByVelocity.FramesWithNoAcceleration));
+	TestTrue(FString::Printf(TEXT("set-up: at least two seconds of settled chase were read: %d frames"), Driven.Frames),
+			 Driven.Frames >= 60);
+	TestEqual(TEXT("**frames of the chase with no acceleration, on which it would stand while it travels**"),
+			  Driven.FramesWithNoAcceleration, 0);
+	TestEqual(TEXT("**and none under half its speed**"), Driven.SlowFrames, 0);
+	if (TestTrue(FString::Printf(TEXT("CONTROL: the engine's default walks it too: %d frames"), ByVelocity.Frames),
+				 ByVelocity.Frames >= 30))
+	{
+		TestEqual(TEXT("CONTROL: and every frame of that has no acceleration"), ByVelocity.FramesWithNoAcceleration,
+				  ByVelocity.Frames);
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

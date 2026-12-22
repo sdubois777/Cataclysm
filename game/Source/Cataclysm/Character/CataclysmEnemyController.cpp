@@ -34,6 +34,7 @@
 // The player's body, which every melee reach is designed against. Issue #2706.
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmTargetCandidates.h"
+#include "Character/CataclysmTimerSpread.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -70,50 +71,8 @@ CSV_DEFINE_CATEGORY(CataclysmAI, true);
 
 namespace
 {
-	/**
-	 * How many times any enemy controller has taken over a pawn IN EACH WORLD.
-	 * Each possession takes its world's next count, and the count is what spreads
-	 * first thinking passes across the interval. See `FirstThinkDelaySeconds` in
-	 * the header.
-	 *
-	 * ONE COUNT PER WORLD, SINCE ISSUE #2827, rather than one for the process.
-	 * The process-wide count gave a creature a first think that depended on how
-	 * many enemies every earlier test had possessed, so a test that moved the
-	 * clock with an enemy alive could give one result alone and another in the
-	 * whole suite. #2811's two tests did, in window D: one passed alone and
-	 * failed in the suite, and the other failed at its tier 5 only when its
-	 * group ran alone. In play nothing changes
-	 * within a world -- the counts still run consecutively, and the golden-ratio
-	 * spread holds from any starting count -- and creatures of two worlds never
-	 * share a timer manager, so the count only ever spread creatures of one world.
-	 * A new world starts at 0, whose first creature waits one whole interval, the
-	 * delay every creature had before issue #1543.
-	 *
-	 * KEYED BY `TObjectKey`, which carries the object's serial number, so a world
-	 * made where a destroyed one was is a new key. Entries for worlds that are gone
-	 * are removed at the next possession, so the map holds only the worlds alive.
-	 *
-	 * NAMED FOR THIS FILE, because Unreal compiles a module's `.cpp` files
-	 * together and two file-scope names that match would collide.
-	 *
-	 * WRAPPING IS HARMLESS. Each count is unsigned, so after 4294967295 it goes
-	 * back to 0, and the spread holds from any count.
-	 */
-	TMap<TObjectKey<UWorld>, uint32> GCataclysmEnemyControllerPossessionsByWorld;
-
-	/** The world's next possession count, taken: the number before it is raised. */
-	uint32 TakeThePossessionCountIn(const UWorld* World)
-	{
-		for (auto Entry = GCataclysmEnemyControllerPossessionsByWorld.CreateIterator(); Entry; ++Entry)
-		{
-			if (Entry.Key().ResolveObjectPtr() == nullptr)
-			{
-				Entry.RemoveCurrent();
-			}
-		}
-		uint32& Count = GCataclysmEnemyControllerPossessionsByWorld.FindOrAdd(TObjectKey<UWorld>(World));
-		return Count++;
-	}
+	/** Spreads the first thinking passes of each world's creatures. See `FirstThinkDelaySeconds` in the header. */
+	FCataclysmTimerSpread GCataclysmFirstThinks;
 }
 
 // A DETOUR CROWD AGENT RATHER THAN A PLAIN PATH FOLLOWER. Issue #761; see the
@@ -169,8 +128,7 @@ void ACataclysmEnemyController::OnPossess(APawn* InPawn)
 				Think();
 			}),
 			ThinkIntervalSeconds, /*bLoop=*/true,
-			/*InFirstDelay=*/FirstThinkDelaySeconds(
-				TakeThePossessionCountIn(World)));
+			/*InFirstDelay=*/GCataclysmFirstThinks.NextFirstDelaySeconds(World, ThinkIntervalSeconds));
 	}
 
 	// AFTER `Super::OnPossess`, WHICH IS WHERE THE CROWD IS JOINED:
@@ -290,16 +248,7 @@ FPathFollowingRequestResult ACataclysmEnemyController::MoveTo(const FAIMoveReque
 
 float ACataclysmEnemyController::FirstThinkDelaySeconds(uint32 PossessionsBefore)
 {
-	// FIBONACCI HASHING. 2654435769 is 2 to the 32nd divided by the golden
-	// ratio. The multiplication wraps at 2 to the 32nd, so the product divided
-	// by 2 to the 32nd is the fractional part of PossessionsBefore times
-	// 0.6180339887..., worked out exactly in whole numbers.
-	const uint32 Spread = PossessionsBefore * 2654435769u;
-	const double Fraction = static_cast<double>(Spread) / 4294967296.0;
-
-	// ONE MINUS IT, so the delay is never zero and a count of zero gets the
-	// whole interval, which is the delay every creature had before issue #1543.
-	return ThinkIntervalSeconds * static_cast<float>(1.0 - Fraction);
+	return FCataclysmTimerSpread::FirstDelaySeconds(ThinkIntervalSeconds, PossessionsBefore);
 }
 
 float ACataclysmEnemyController::SecondsUntilNextThink() const
@@ -789,6 +738,39 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 	return Best;
 }
 
+bool ACataclysmEnemyController::StartsAFight(const AActor* Target) const
+{
+	const UWorld* World = GetWorld();
+	if (!World || !Target)
+	{
+		return false;
+	}
+
+	if (const ACataclysmEnemyCharacter* Boss = Cast<ACataclysmEnemyCharacter>(GetPawn());
+		Boss && UCataclysmTeams::TeamOf(Boss) != UCataclysmTeams::IdFor(ECataclysmTeam::Players)
+		&& (Boss->IsBoss() || Boss->bIsACataclysmArenaBoss || ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Boss)))
+	{
+		return true;
+	}
+
+	const bool bThePlayers = Target->IsA<ACataclysmPlayerCharacter>();
+	for (TActorIterator<ACataclysmEnemyController> It(World); It; ++It)
+	{
+		const AActor* Fought = It->CurrentTarget;
+		const APawn* Fighter = It->GetPawn();
+		if (*It == this || !IsValid(Fought) || !Fighter || UCataclysmSkillEffects::IsDead(Fighter)
+			|| UCataclysmSkillEffects::IsDead(Fought))
+		{
+			continue;
+		}
+		if (!bThePlayers || Fought == Target)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 ECataclysmBrainAction ACataclysmEnemyController::Think()
 {
 	// EVERY PASS IN A FRAME, TOGETHER, in a CSV profile capture, as
@@ -1041,6 +1023,7 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 
 	// THE LEASH, issue #2998: a minion left more than 20 m behind breaks off whatever it is doing, a charge or a
 	// wind-up included, and walks back noticing nobody until within 10 m. After a stun and fear, which keep their hold.
+	// One that cannot move on the way attacks what is beside it (`AttackWhileHeldOnTheWayBack`, issue #3024).
 	if (LeashToCommander(Driven))
 	{
 		return LastAction;
@@ -1192,16 +1175,24 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		}
 	}
 
-	// A FIGHT STARTS WHEN A CREATURE NOTICES SOMEBODY IT COULD NOT SEE BEFORE.
-	// That is the first of the five events section 6 writes on, and this is
-	// the only moment in the game that answers to the description. Losing a
-	// target and finding it again counts as a second fight starting, which is
-	// right: the player walked away and came back.
+	// A FIGHT STARTS WHEN SOMEBODY IT COULD NOT SEE BEFORE IS NOTICED AND EITHER
+	// NOBODY ELSE WAS FIGHTING OR THIS IS A BOSS. That is the first of the five
+	// events section 6 writes on, and this is the only moment in the game that
+	// answers to the description. Losing a target and finding it again counts as
+	// a second fight starting, which is right: the player walked away and came
+	// back.
+	//
+	// UNTIL 2026-12-21 EVERY CREATURE THAT NOTICED SOMEBODY RAISED IT, so a pack
+	// wrote the whole run record once for each of its members. `StartsAFight` has
+	// the rule.
+	//
+	// A TARGET THAT DIED IS STILL HELD HERE, so going from it straight to the next
+	// one is not a notice, and the kill's own save is not followed by this one.
 	const bool bJustNoticedSomebody = Target != nullptr && CurrentTarget == nullptr;
 
 	CurrentTarget = Target;
 
-	if (bJustNoticedSomebody)
+	if (bJustNoticedSomebody && StartsAFight(Target))
 	{
 		UCataclysmSaveWriter::NoteTriggerIn(GetWorld(),
 											ECataclysmSaveTrigger::FightStarted);
@@ -1338,6 +1329,15 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 			return Used;
 		}
 
+		// A CREATURE THAT GETS ROUND TO ITS TARGET'S SIDE BEFORE ITS ATTACK RUNS THERE instead of swinging or chasing: the
+		// Rift Duelist, step 5a of the Void plan (2026-12-21). AFTER ITS ABILITIES, so the pass on which it is no longer
+		// held back is the pass its attack begins. Every other creature answers that it is not circling.
+		const ECataclysmBrainAction Circled = CircleRoundTo(Driven, Target);
+		if (Circled != ECataclysmBrainAction::Idle)
+		{
+			return Circled;
+		}
+
 		// A PLAIN SWING AT WHAT STANDS IN ITS REACH, its target being out of it: its basic attack only, so its other
 		// abilities stay on its target. The owner, 2026-12-12: "There's nothing wrong with a good sword swing against
 		// nearby enemies" (fix/warlord-play-1). Only a creature that says so; every other creature is unchanged.
@@ -1466,6 +1466,11 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 	// nothing while its target stands behind it.
 	FaceTarget(Driven, Target);
 
+	return OrderTheOrdinaryAttack(Driven, Target);
+}
+
+ECataclysmBrainAction ACataclysmEnemyController::OrderTheOrdinaryAttack(ACataclysmCharacterBase* Driven, AActor* Target)
+{
 	// AND A CREATURE THAT STARTS NOTHING HOSTILE STOPS HERE. Issue #1680.
 	//
 	// AFTER `StopMovement` AND `FaceTarget`, WHICH IS THE WHOLE SHAPE OF THIS.
@@ -1503,7 +1508,8 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		* UCataclysmCommand::AttackIntervalScaleFor(Driven, Target);
 	if (!bHasAttacked || Now - LastAttackTime >= Interval)
 	{
-		LastAttackTime = Now;
+		// AS OF WHEN IT WAS DUE, IF THIS IS THE FIRST THOUGHT SINCE. See `LateByAThought`.
+		LastAttackTime = Now - (bHasAttacked ? LateByAThought(LastAttackTime + Interval, Now) : 0.0f);
 		bHasAttacked = true;
 		// SEEN AS IT SWINGS: Death's Shadow Step, "Become invisible when not attacking", 2026-11-24. Before the swing,
 		// so a blow that lands at once is struck by a creature already seen.
@@ -2005,7 +2011,7 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 
 	if (AbilityLastUsedAt.IsValidIndex(Landing))
 	{
-		AbilityLastUsedAt[Landing] = Now;
+		AbilityLastUsedAt[Landing] = Now - WindUpCooldownLateSeconds;
 	}
 	// ON WHAT IT SWUNG AT, where a basic attack began on what stood in its reach rather than its target.
 	AActor* LandsOn = WindUpStruckInstead.IsValid() ? WindUpStruckInstead.Get() : CurrentTarget.Get();
@@ -2040,11 +2046,19 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	// and then swings a quarter of a second later has attacked twice in the
 	// time its designed interval allows one attack, so the interval was not
 	// doing what it says.
-	LastAttackTime = Now;
+	LastAttackTime = Now - WindUpIntervalLateSeconds;
 	bHasAttacked = true;
 
 	LastAction = ECataclysmBrainAction::Attacking;
 	return true;
+}
+
+float ACataclysmEnemyController::LateByAThought(float DueAt, float Now) const
+{
+	const UWorld* World = GetWorld();
+	const float Late = Now - DueAt;
+	const float AThought = ThinkIntervalSeconds + (World ? World->GetDeltaSeconds() : 0.0f) + UE_KINDA_SMALL_NUMBER;
+	return Late > 0.0f && Late <= AThought ? Late : 0.0f;
 }
 
 bool ACataclysmEnemyController::IsAbilityReady(int32 Index) const
@@ -2153,6 +2167,30 @@ ECataclysmBrainAction ACataclysmEnemyController::SwingAtWhatIsInReach(ACataclysm
 		UseAbilitiesOn(Driven, Near, FVector::Dist2D(Driven->GetActorLocation(), Near->GetActorLocation()));
 	bChoosingTheBasicAttackOnly = false;
 	return Swung;
+}
+
+ECataclysmBrainAction ACataclysmEnemyController::CircleRoundTo(ACataclysmCharacterBase* Driven, AActor* Target)
+{
+	ACataclysmEnemyCharacter* Circler = Cast<ACataclysmEnemyCharacter>(Driven);
+	FVector Place;
+	if (!Circler || !Target || !Circler->CirclePlaceFor(Target, Place))
+	{
+		return ECataclysmBrainAction::Idle;
+	}
+	LastCirclePlace = Place;
+	// THE WAR FORMATION'S WALK TO A PLACE: facing the way it runs, and a straight line where there is no navigation mesh
+	// or the place is off it, a pillar in the way included. The creature's own time limit ends a run that gets nowhere.
+	FaceTravelDirection(Driven);
+	FAIMoveRequest Request(Place);
+	Request.SetAcceptanceRadius(CircleAcceptanceRadiusCm);
+	Request.SetUsePathfinding(true);
+	if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
+	{
+		Request.SetUsePathfinding(false);
+		MoveTo(Request);
+	}
+	LastAction = ECataclysmBrainAction::Circling;
+	return LastAction;
 }
 
 AActor* ACataclysmEnemyController::NearestOtherWithinBasicReach(const ACataclysmCharacterBase* Driven,
@@ -2287,8 +2325,10 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 
 	// THE INTERVAL, ASKED BEFORE THE CHOICE IS ACTED ON (its reasons are below, where it holds an ability back), so a
 	// boss's choice is said only when it is free to attack.
+	// FOR WHAT IT WOULD ATTACK, AS THE ORDINARY SWING ASKS, and not for `CurrentTarget`: a minion held on its way back has
+	// none, and beside its commander's Quarry it struck a plain blow in place of its ability. Issue #3024.
 	const float AbilityInterval = Driven->SecondsBetweenAttacks()
-		* UCataclysmCommand::AttackIntervalScaleFor(Driven, CurrentTarget.Get());
+		* UCataclysmCommand::AttackIntervalScaleFor(Driven, Target);
 	const bool bWaitingOnTheInterval = bHasAttacked && AbilityInterval > 0.0f && Now - LastAttackTime < AbilityInterval;
 
 	// A CATACLYSM ARENA BOSS SAYS WHAT IT CHOSE AND WHY THE REST WERE NOT, 2026-12-05: the owner's sixth Psyker fight
@@ -2387,6 +2427,12 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	{
 		WindingUpAbility = Chosen;
 		WindUpLandsAt = Now + Abilities[Chosen].WindUpSeconds;
+		// HOW LATE IT BEGINS, for the two clocks it stamps when it lands. See `LateByAThought`.
+		WindUpIntervalLateSeconds =
+			bHasAttacked && AbilityInterval > 0.0f ? LateByAThought(LastAttackTime + AbilityInterval, Now) : 0.0f;
+		WindUpCooldownLateSeconds = Abilities[Chosen].CooldownSeconds > 0.0f
+			? LateByAThought(AbilityLastUsedAt[Chosen] + Abilities[Chosen].CooldownSeconds, Now)
+			: 0.0f;
 		// ON THE FLOOR, NOT AT THE TARGET'S MIDDLE. Issue #471. A character's
 		// actor location is its capsule centre, which for the player is 96 cm
 		// up, and this value is BOTH what the marker is drawn at and what the
@@ -2409,7 +2455,15 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
 		// AND HEARD BY THE MINION THREAT TABLE, an attack begun at the player or at one of its minions (2026-12-09).
 		UCataclysmMinionThreat::NoteAttackBegun(Driven, Target);
+		// ONE WARNING FOR ONE ATTACK. A creature that marks its own attack does it here, and the marker announces itself;
+		// the cast is announced only for an attack that marked nothing. 2026-12-21.
+		const UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Driven->GetWorld());
+		const uint32 MarkedBefore = Events ? Events->GroundWarningsSent() : 0;
 		Driven->BeginEnemyAbilityWindUp(Chosen, Target);
+		if (Events && Abilities[Chosen].bDrawsNoMarker && Events->GroundWarningsSent() == MarkedBefore)
+		{
+			UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);
+		}
 		// SAID AS IT BEGINS, 2026-12-05: the owner's Psyker fight could not say which attacks it began, or at whom.
 		UE_LOG(LogCataclysm, Log, TEXT("%s"),
 			   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target,
@@ -2423,7 +2477,10 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 	// telegraphed path for the reason issue #471 records: an ability that reads
 	// the aim point must not get a different answer depending on whether it was
 	// telegraphed.
-	AbilityLastUsedAt[Chosen] = Now;
+	AbilityLastUsedAt[Chosen] = Now
+		- (Abilities[Chosen].CooldownSeconds > 0.0f
+			   ? LateByAThought(AbilityLastUsedAt[Chosen] + Abilities[Chosen].CooldownSeconds, Now)
+			   : 0.0f);
 	// SEEN AS IT ACTS, an ability with no wind-up: Death's Shadow Step, 2026-11-24.
 	UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
 	// SAID AS IT BEGINS, as a wound-up one is above.
@@ -2695,6 +2752,20 @@ bool ACataclysmEnemyController::IsCommanderMovingForTheLead(const AActor* Comman
 	return Movement->Velocity.Size2D() > LeadMovingShare() * Movement->MaxWalkSpeed || IsCommanderTravelling(Commander);
 }
 
+bool ACataclysmEnemyController::IsCarriedByTheWalk(const AActor* Commander, const FVector& Goal, const FVector& From)
+{
+	const ACharacter* Walker = Cast<const ACharacter>(Commander);
+	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
+	if (!Movement || Movement->MaxWalkSpeed <= 0.0f)
+	{
+		return false;
+	}
+	const FVector Walk(Movement->Velocity.X, Movement->Velocity.Y, 0.0f);
+	// HALF, the cosine of 60 degrees: a turn of up to 120 degrees by the player does not stop who walks behind it.
+	return Walk.Size() > LeadMovingShare() * Movement->MaxWalkSpeed
+		&& FVector::DotProduct(Walk.GetSafeNormal(), (Goal - From).GetSafeNormal2D()) > -0.5;
+}
+
 /**
  * Whether each commander's lead was on when it was last asked, so a line is logged only when it changes. A NAME NO OTHER
  * FILE USES, because a unity build joins this file to others and a file-local name can meet its double there.
@@ -2852,6 +2923,7 @@ bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven
 			Charger->CancelCharge();
 		}
 		DismissWindUpMarker();
+		NoteLeashProgressFrom(Driven->GetActorLocation());
 		// THE SPEED IT IS GIVEN, read after the flag is set so it is the returning speed, and what it was measured from.
 		// The given speed is recomputed every frame while it walks back (`RefreshWalkSpeed`); this is its first.
 		// THE WALK THE RETURNING SPEED WAS MEASURED FROM (`UCataclysmCommand::CommandedWalkSpeedCmPerSecond`), the speed
@@ -2872,12 +2944,99 @@ bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven
 		return false;
 	}
 
+	// AN ATTACK IT BEGAN WHILE HELD IS FINISHED FIRST, as every wind-up is: it was begun below, on what stood beside it.
+	// A wind-up it had when it broke off was dropped above. Issue #3024.
+	if (ContinueWindUp(Driven))
+	{
+		return true;
+	}
+
 	// TO THE COMMANDER AND NOT TO ITS LEAD POINT: the leash is unchanged by the lead (2026-12-02).
 	FollowCommander(Driven, /*bMayLead=*/false);
 	LastAction = ECataclysmBrainAction::Returning;
 	// AFTER THE WALK IS ASKED, so the lines carry what this think's `MoveTo` answered. Issue #3024.
 	WatchTheLeash(Driven, Commander, Distance, bJustBrokeOff);
+	AttackWhileHeldOnTheWayBack(Driven);
 	return true;
+}
+
+void ACataclysmEnemyController::NoteLeashProgressFrom(const FVector& Where)
+{
+	const UWorld* World = GetWorld();
+	LeashHeldFrom = Where;
+	LeashHeldSince = World ? World->GetTimeSeconds() : 0.0f;
+	bLeashHeldSaid = false;
+}
+
+void ACataclysmEnemyController::AttackWhileHeldOnTheWayBack(ACataclysmCharacterBase* Driven)
+{
+	const UWorld* World = GetWorld();
+	if (!World || !Driven || Driven->TakesNoHostileAction())
+	{
+		return;
+	}
+
+	// IT IS STILL GETTING THERE: a metre from where it last was starts the second again.
+	const FVector Here = Driven->GetActorLocation();
+	if (FVector::Dist2D(Here, LeashHeldFrom) >= LeashHeldCm)
+	{
+		NoteLeashProgressFrom(Here);
+		return;
+	}
+	const float HeldFor = World->GetTimeSeconds() - LeashHeldSince;
+	if (HeldFor < LeashHeldSeconds)
+	{
+		return;
+	}
+
+	AActor* Near = NearestEnemyInReach(Driven);
+	if (!Near)
+	{
+		return;
+	}
+	if (!bLeashHeldSaid)
+	{
+		bLeashHeldSaid = true;
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("Minion leash: %s has not moved a metre in %.1f s on its way back, and attacks %s until it can."),
+			   *Driven->GetName(), HeldFor, *Near->GetName());
+	}
+
+	// ITS BASIC ATTACK ONLY, and `CurrentTarget` stays empty: it is still walking back and has chosen nobody. A thrall
+	// whose basic attack is one of its abilities begins that; a charge or any other ability would carry on after a way
+	// opened. Then the ordinary attack, which does not stop the walk asked for above, so it leaves as soon as it can.
+	bChoosingTheBasicAttackOnly = true;
+	const ECataclysmBrainAction Used =
+		UseAbilitiesOn(Driven, Near, FVector::Dist2D(Here, Near->GetActorLocation()));
+	bChoosingTheBasicAttackOnly = false;
+	if (Used != ECataclysmBrainAction::Idle)
+	{
+		return;
+	}
+	FaceTarget(Driven, Near);
+	OrderTheOrdinaryAttack(Driven, Near);
+}
+
+AActor* ACataclysmEnemyController::NearestEnemyInReach(const ACataclysmCharacterBase* Driven)
+{
+	const UWorld* World = Driven ? Driven->GetWorld() : nullptr;
+	if (!World)
+	{
+		return nullptr;
+	}
+	// THE SPHERE FINDS ANY ENEMY BODY THAT REACHES INTO IT, nearest first, and never the dead or Demonic Guide's guide.
+	// `IsInReach`, the swing's own test, then decides. No target is named for the sphere's size, so it is the attacker's
+	// own reach, without the width a target adds; that width is what the sphere finds a body by.
+	for (AActor* Other : UCataclysmTargeting::FindEnemiesInSphere(
+			 World, Driven, Driven->GetActorLocation(), ReachAgainstCm(Driven, nullptr) + ContactToleranceCm))
+	{
+		if (IsInReach(Driven, Other) && Driven->HasAClearShotAt(Other)
+			&& !ACataclysmEnemyCharacter::OldPackPassesOver(Driven, Other))
+		{
+			return Other;
+		}
+	}
+	return nullptr;
 }
 
 void ACataclysmEnemyController::WatchTheLeash(const ACataclysmCharacterBase* Driven, const AActor* Commander,
@@ -3051,7 +3210,12 @@ ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
 	// for a height difference nobody chose.
 	const float Distance = FVector::Dist2D(Driven->GetActorLocation(), Goal);
 
-	if (Distance <= FollowDistanceCm)
+	// BESIDE A GOAL THAT IS WALKING, IT WALKS ON, AT ITS COMMANDER'S OWN SPEED. Issue #3023; see `IsKeepingPace`. Until
+	// 2026-12-21 it stopped here and set off again each time the goal was past the follow distance.
+	const bool bGoalWalks = IsCarriedByTheWalk(Commander, Goal, Driven->GetActorLocation());
+	bKeepingPace = bGoalWalks && Distance <= FollowDistanceCm;
+
+	if (Distance <= FollowDistanceCm && !bGoalWalks)
 	{
 		// CLOSE ENOUGH, SO IT STOPS. Every pass rather than once, for the reason
 		// the stun and pin branches record: StopMovement is not sticky.
@@ -3077,7 +3241,9 @@ ECataclysmBrainAction ACataclysmEnemyController::FollowCommander(
 	{
 		Request.SetGoalActor(Commander);
 	}
-	Request.SetAcceptanceRadius(FollowDistanceCm);
+	// TO A WALKING GOAL, WELL INSIDE THE FOLLOW DISTANCE, or a follower that comes within it between two passes stops
+	// there until the next. Issue #3023.
+	Request.SetAcceptanceRadius(bGoalWalks ? NearestToAWalkingGoalCm : FollowDistanceCm);
 	Request.SetUsePathfinding(true);
 
 	// BOTH OFF, so the acceptance radius means the distance stated above

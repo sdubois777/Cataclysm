@@ -313,8 +313,9 @@ FLOOR_GAP_SECONDS = {5: 9.4, 10: 3.2}
 LOGGED_STRETCH_CREATURES = {5: 15, 10: 35}
 
 #: WHERE THE GAME LISTS THE GROUPS A FLOOR PLACES: `FCataclysmFloorPopulator::PackKinds`, each a kind, how many of it
-#: stand together and its weight, and `PackKindsFor`, which gives a Death dungeon a Wraith where the others have a
-#: Hellhound and a War dungeon none of them, since War places squads.
+#: stand together and its weight, and `PackKindsFor`, which gives a Death dungeon a Wraith and a Void dungeon a Rift
+#: Duelist where the others have a Hellhound, a Void dungeon three Voidlings as a sixth group, and a War dungeon none of
+#: them, since War places squads.
 FLOOR_POPULATION = SOURCE / "Dungeon" / "CataclysmFloorPopulation.cpp"
 #: WHAT A WAR DUNGEON'S FLOOR FIGHTS UNDER "kinds" WITHOUT "squads": the Demonic groups, which is also what the game
 #: places for a dungeon sent by no Cataclysm. A stand-in, kept so step A3's effect can be measured against it.
@@ -638,20 +639,29 @@ def creature_name(enumerator: str) -> str:
 def read_pack_kinds() -> dict[str, list[tuple[str, int, float]]]:
     """Cataclysm -> the groups a floor of its dungeon draws from, as (creature, how many, weight), read from
     `FCataclysmFloorPopulator::PackKinds` and `PackKindsFor`. "Demonic" holds `PackKinds()` itself, which the game
-    gives every Cataclysm but Death and War; "Death" holds it with Death's one swap; "War" holds `WAR_STAND_IN`'s."""
+    gives every Cataclysm but Death, the Void and War; "Death" and "Void" hold it with the one creature each swaps in
+    for the Hellhound, and with the one group either adds after them (the Void's Voidlings); "War" holds
+    `WAR_STAND_IN`'s."""
     text = FLOOR_POPULATION.read_text(encoding="utf-8")
     body = re.search(r"FCataclysmFloorPopulator::PackKinds\(\)\s*\{(.*?)\n\}", text, re.S)
     if body is None:
         raise ValueError(f"FCataclysmFloorPopulator::PackKinds was not found in {FLOOR_POPULATION}")
     kinds = [(creature_name(name), int(count), float(weight)) for name, count, weight in re.findall(
         r"\{\s*ECataclysmDungeonCreature::(\w+),\s*(\d+),\s*([\d.]+)f\s*\}", body.group(1))]
-    swap = re.search(r"Kind\.Creature == ECataclysmDungeonCreature::(\w+)\)\s*\{\s*"
-                     r"Kind\.Creature = ECataclysmDungeonCreature::(\w+);", text)
-    if not kinds or swap is None:
-        raise ValueError(f"the floor's groups or Death's swap could not be read from {FLOOR_POPULATION}")
-    was, now = creature_name(swap.group(1)), creature_name(swap.group(2))
-    death = [(now if name == was else name, count, weight) for name, count, weight in kinds]
-    return {"Demonic": kinds, "Death": death, "War": kinds if WAR_STAND_IN == "Demonic" else death}
+    swapped = re.search(r"Kind\.Creature == ECataclysmDungeonCreature::(\w+)\)\s*\{\s*Kind\.Creature = Instead;", text)
+    swaps, added = {}, {}
+    for cataclysm, now, more, count, weight in re.findall(
+            r"if \(Cataclysm == ECataclysmType::(\w+)\)\s*\{\s*static const TArray<FPackKind> \w+\s*=\s*"
+            r"(?:AndAGroupOf\(\s*)?WithTheHellhoundsGroupGivenTo\(ECataclysmDungeonCreature::(\w+)\)"
+            r"(?:,\s*\{\s*ECataclysmDungeonCreature::(\w+),\s*(\d+),\s*([\d.]+)f\s*\}\))?;", text):
+        swaps[cataclysm] = now
+        added[cataclysm] = [(creature_name(more), int(count), float(weight))] if more else []
+    if not kinds or swapped is None or set(swaps) != {"Death", "Void"}:
+        raise ValueError(f"the floor's groups, or Death's and the Void's swaps, could not be read from {FLOOR_POPULATION}")
+    was = creature_name(swapped.group(1))
+    own = {cataclysm: [(creature_name(now) if name == was else name, count, weight) for name, count, weight in kinds]
+           + added[cataclysm] for cataclysm, now in swaps.items()}
+    return {"Demonic": kinds, **own, "War": kinds if WAR_STAND_IN == "Demonic" else own[WAR_STAND_IN]}
 
 
 def rarity_draw() -> list[tuple[str, float]]:
@@ -1967,7 +1977,7 @@ def test_evasion_takes_a_share_of_the_blows_an_imp_may_evade_and_none_of_the_are
 def test_a_potion_is_drunk_once_below_half_health_and_heals(constants, class_lines, slots, weapon) -> None:
     """A pack that wears the character down without killing it quickly: with "potion" the character ends with more
     health than without, by no more than one drink's share of its maximum."""
-    pack = a_long_fight(constants, imp_count=10, imp_health=float(constants["imp_health"]) * 6.0,
+    pack = a_long_fight(constants, imp_count=10, imp_health=float(constants["imp_health"]) * 9.0,
                         imp_damage=float(constants["imp_damage"]))
 
     def health_left(rules) -> float:
@@ -1999,7 +2009,8 @@ def one_creature(**figures) -> dict:
 def test_a_floor_draws_the_groups_the_game_places(constants) -> None:
     """`FCataclysmFloorPopulator::PackKinds` read: one group a kind, every kind a creature the simulation knows, the
     Imps ten as the design's pack is, Death's groups the same but for the Wraith where the others have the Hellhound,
-    and War's the stand-in, which a War floor fights without "squads"."""
+    the Void's but for the Rift Duelist there and three Voidlings more, as often as any other kind, and War's the
+    stand-in, which a War floor fights without "squads"."""
     from cataclysm_sim import enemy_stats as es
 
     groups = read_pack_kinds()
@@ -2008,9 +2019,14 @@ def test_a_floor_draws_the_groups_the_game_places(constants) -> None:
     assert all(weight > 0.0 for _, _, weight in groups["Demonic"])
     for name in demonic:
         es.archetype(name)
-    death = {name: count for name, count, _ in groups["Death"]}
-    assert set(death) - set(demonic) == {"Wraith"} and set(demonic) - set(death) == {"Hellhound"}
-    assert death["Wraith"] == demonic["Hellhound"]
+    for cataclysm, own, more in (("Death", "Wraith", []), ("Void", "Rift Duelist", [("Voidling", 3, 1.0)])):
+        theirs = {name: count for name, count, _ in groups[cataclysm]}
+        for name in (own, *(name for name, _, _ in more)):
+            es.archetype(name)
+        assert set(theirs) - set(demonic) == {own, *(name for name, _, _ in more)}
+        assert set(demonic) - set(theirs) == {"Hellhound"} and theirs[own] == demonic["Hellhound"]
+        assert groups[cataclysm][len(demonic):] == more
+    assert {weight for _, _, weight in groups["Void"]} == {1.0}, "the Void's sixth kind is not as likely as the others"
     assert groups["War"] == groups[WAR_STAND_IN]
 
 
@@ -2384,12 +2400,12 @@ def test_a_floor_of_the_sequence_fights_groups_until_its_kill_share_is_killed(mo
 
 
 def test_the_rules_as_played_leave_out_the_tier_one_herald_and_legendary_cut() -> None:
-    """Under "played", a tier-1 or tier-2 Herald or Legendary has the health, energy shield and damage it had before
-    #3388 and the tier 2 curve of 2026-12-19 halved them, since the owner's logs were written before both; a tier-3
-    one, and every other rarity, is the same under both."""
+    """Under "played", a Herald or Legendary has the health, energy shield and damage it had before #3388, the tier 2
+    curve of 2026-12-19 and the tiers scaled from tier 2 on 2026-12-21 halved them, at tiers 1, 2 and 3 alike, since
+    the owner's logs were written before all three; every other rarity is the same under both."""
     from cataclysm_sim import enemy_stats as es
 
-    for tier in (1, 2):
+    for tier in (1, 2, 3):
         context = (tier,) + TEST_CONTEXT[1:]
         for rarity in es.HERALD_AND_LEGENDARY_CUT_RARITIES:
             cut = es.herald_and_legendary_cut(rarity, tier)
@@ -2400,7 +2416,7 @@ def test_the_rules_as_played_leave_out_the_tier_one_herald_and_legendary_cut() -
                 assert now[key] == pytest.approx(then[key] * cut), (tier, rarity, key)
             assert then["health"] > now["health"]
     tier_three = (3,) + TEST_CONTEXT[1:]
-    for kind, rarity, context in (("Corrupted Sentinel", "Herald", tier_three), ("Corrupted Sentinel", "Elite", TEST_CONTEXT)):
+    for kind, rarity, context in (("Corrupted Sentinel", "Elite", tier_three), ("Corrupted Sentinel", "Elite", TEST_CONTEXT)):
         assert make_creature(kind, rarity, context, []) == make_creature(kind, rarity, context, [], played=True)
     key = next(f"played/{n}" for n in range(500)
                if any(c["rarity"] in ("Herald", "Legendary") for c in draw_pack(f"played/{n}", "Demonic", floors=8, floor=4)))

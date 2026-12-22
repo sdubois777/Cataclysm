@@ -56,6 +56,7 @@
 #include "Character/CataclysmSpireCharacter.h"
 #include "Character/CataclysmHeavenlyCoreCharacter.h"
 #include "Character/CataclysmVeinCharacter.h"
+#include "Character/CataclysmVoidlingCharacter.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmPortalCharacter.h"
 #include "Character/CataclysmQuarantineCharacter.h"
@@ -12842,7 +12843,19 @@ bool FCataclysmNecroticFogDrawnTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("one fog in the world, the floor's"), FogsIn(World), 1);
-	TestTrue(TEXT("and the floor owns it"), Fog->GetOwner() == Mode);
+
+	// AND IT IS DRAWN. The owner, 2026-12-09: "it has definitely never been viewable in game". The game mode is an
+	// `AInfo`, hidden in game, and the fog it held was never drawn, because a scene component whose owner is hidden
+	// does not render. So the fog is held by an actor spawned for it, which is not hidden. This is a game world, so
+	// `ShouldRender` reads the in-game hidden flags as play does.
+	TestTrue(TEXT("this test world uses the in-game hidden flags, as play does"), World->UsesGameHiddenFlags());
+	TestTrue(TEXT("the game mode is hidden in game, which is why it cannot hold the fog"), Mode->IsHidden());
+	TestTrue(TEXT("the fog is visible"), Fog->IsVisible());
+	TestTrue(FString::Printf(TEXT("and it renders: its owner %s is not hidden in game"),
+							 *GetNameSafe(Fog->GetOwner())),
+			 Fog->ShouldRender());
+	TestTrue(TEXT("and the floor's rule is what holds it"),
+			 Fog->GetOwner() != nullptr && Fog->GetOwner()->GetOwner() == Mode);
 	TestEqual(TEXT("thick at the floor"), Fog->FogDensity, Effects::NecroticGroundFogDensity, 0.0001f);
 	TestEqual(TEXT("thinning as it rises"), Fog->FogHeightFalloff, Effects::NecroticGroundFogHeightFalloff, 0.0001f);
 	TestEqual(TEXT("hiding at most its share"), Fog->FogMaxOpacity, Effects::NecroticGroundFogMostOpacity, 0.0001f);
@@ -15059,8 +15072,9 @@ bool FCataclysmRoyalGuardSummonTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// AT TIER 3, WHERE A GUARD A RUNG ABOVE ITS SUMMONER HAS THE LARGER POOL ON EVERY FLOOR. It was tier 2 until the
-	// tier 2 curve of 2026-12-19 gave tier 2 the same cut. At tier 1 the Herald and
+	// AT TIER 3, WHERE A GUARD A RUNG ABOVE ITS SUMMONER HAS THE LARGER POOL ON EVERY FLOOR BEFORE THE HERALD AND
+	// LEGENDARY HALF, which since 2026-12-21 every tier takes, so the pool is compared before it. It was tier 2 until
+	// the tier 2 curve of 2026-12-19 gave tier 2 the same cut. At tier 1 the Herald and
 	// Legendary cut of 2026-12-16 halves a Legendary guard, and a halved Legendary can be smaller than an Elite: an Imp
 	// on floor 12 of a 12-floor dungeon is 120.69 at Legendary against 124.32 at Elite (`game/Tests/EnemyStrength/
 	// ExpectedFigures.csv`). The coordinator ruled the pin on 2026-12-17. Until the same day a guard was also built from a
@@ -15194,10 +15208,12 @@ bool FCataclysmRoyalGuardSummonTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("and arrives whole: %.2f of %.2f"),
 								  HealthOf(Guard), MaxHealthOf(Guard)),
 				  HealthOf(Guard), MaxHealthOf(Guard), 0.0f);
-		TestTrue(FString::Printf(TEXT("with a larger pool than the summoner's: %.2f "
+		const float GuardCut = static_cast<float>(UCataclysmEnemyScore::HeraldAndLegendaryCut(
+			ACataclysmGameMode::DifficultyTierIn(Mode), Guard->RarityStep));
+		TestTrue(FString::Printf(TEXT("with a larger pool than the summoner's before the half: %.2f over %.2f "
 									  "against %.2f"),
-								 MaxHealthOf(Guard), SummonerMaximum),
-				 MaxHealthOf(Guard) > SummonerMaximum);
+								 MaxHealthOf(Guard), GuardCut, SummonerMaximum),
+				 MaxHealthOf(Guard) / GuardCut > SummonerMaximum);
 		TestTrue(TEXT("and the floor holds it, so a floor change disposes of it"),
 				 Mode->FloorEnemies.Contains(Guard));
 	}
@@ -34764,8 +34780,9 @@ bool FCataclysmParasiteFiguresTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A KILL OF THE PLAYER'S LEAVES A VOIDLING: AN IMP AT COMMON WHERE IT DIED, SAYING "VOIDLING", WITH A BRAIN, PAYING
-// NOTHING AND NOT ONE OF THE FLOOR'S CREATURES. A ROLL OF TEN, A CREATURE'S KILL AND A VOIDLING'S OWN DEATH LEAVE NONE.
+// A KILL OF THE PLAYER'S LEAVES A VOIDLING: A CREATURE OF ITS OWN SINCE 2026-12-21 AND NO IMP, AT COMMON WHERE THE
+// OTHER DIED, SAYING "VOIDLING", WITH A BRAIN, PAYING NOTHING AND NOT ONE OF THE FLOOR'S CREATURES. A ROLL OF TEN, A
+// CREATURE'S KILL AND A VOIDLING'S OWN DEATH LEAVE NONE.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmParasiteRisesTest,
 	"Cataclysm.DungeonModifierEffects.AKillOfThePlayersLeavesAVoidlingAndNothingElseDoes",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -34798,8 +34815,8 @@ bool FCataclysmParasiteRisesTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestTrue(TEXT("a voidling"), Voidling->bIsAVoidling);
-	TestTrue(TEXT("which is an Imp"), Voidling->IsA<ACataclysmImpCharacter>());
+	TestTrue(TEXT("a voidling"), Voidling->IsA<ACataclysmVoidlingCharacter>());
+	TestFalse(TEXT("which is no Imp"), Voidling->IsA<ACataclysmImpCharacter>());
 	TestEqual(TEXT("at Common"), Voidling->RarityStep, 0);
 	TestNotNull(TEXT("with a brain"), Voidling->GetController());
 	TestFalse(TEXT("that pays nothing"), Voidling->PaysForItsDeath());
@@ -34836,7 +34853,7 @@ bool FCataclysmParasiteRisesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the creature killed the third Imp"), UCataclysmSkillEffects::IsDead(Slain));
 		TestEqual(TEXT("a creature's kill left no voidling"), Mode->VoidlingsNow().Num(), 1);
 
-		// IT CANNOT DODGE, so the kill is certain: an Imp placed on the floor has the Imp's evasion.
+		// IT CANNOT DODGE, so the kill is certain: a voidling has the Imp's evasion.
 		Voidling->GetAbilitySystemComponent()->SetNumericAttributeBase(
 			UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
 		UCataclysmSkillEffects::ApplyHit(Player.Character, Voidling, 100000.0f);
@@ -50807,12 +50824,14 @@ bool FCataclysmWellsPullTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a player outside every well is not drawn"),
 			  FVector::Dist2D(Player.Character->GetActorLocation(), Start), 0.0, 0.5);
 
-	// INSIDE IT, 250 CM FROM ITS CENTRE: DRAWN 30 CM TOWARD IT, ALONG THE LINE TO IT.
+	// INSIDE IT, 250 CM FROM ITS CENTRE: DRAWN 30 CM TOWARD IT, ALONG THE LINE TO IT, less what the crowd control resistance
+	// of the player's class takes.
 	const FVector Inside = Start + FVector(150.0f, 0.0f, 0.0f);
 	StandThePlayerAt(Player, Inside);
 	Beat(Mode, 1);
 	const FVector After = Player.Character->GetActorLocation();
-	TestEqual(TEXT("drawn 30 cm toward the centre in a beat"), After.X - Inside.X, 30.0, 0.5);
+	TestEqual(TEXT("drawn 30 cm toward the centre in a beat, less their resistance's share"), After.X - Inside.X,
+			  static_cast<double>(UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Player.Character, 30.0f)), 0.5);
 	TestEqual(TEXT("and only toward it"), After.Y - Inside.Y, 0.0, 0.5);
 	return true;
 }
@@ -50852,18 +50871,18 @@ bool FCataclysmWellsPullHoldsTest::RunTest(const FString& Parameters)
 	}
 	StandThePlayerAt(Player, Centre - FVector(290.0f, 0.0f, 0.0f));
 
-	// NOT HALVED BY DIMINISHING RETURNS: EIGHT BEATS IN A ROW, EACH THE WHOLE 30 CM.
+	// NOT HALVED BY DIMINISHING RETURNS: EIGHT BEATS IN A ROW, EACH THE WHOLE 30 CM less their resistance's share.
 	for (int32 Index = 0; Index < 8; ++Index)
 	{
 		const float Before = FVector::Dist2D(Player.Character->GetActorLocation(), Centre);
 		Beat(Mode, 1);
 		const float Now = FVector::Dist2D(Player.Character->GetActorLocation(), Centre);
 		TestEqual(FString::Printf(TEXT("beat %d draws the whole 30 cm (%.1f to %.1f)"), Index + 1, Before, Now),
-				  Before - Now, 30.0f, 0.5f);
+				  Before - Now, UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Player.Character, 30.0f), 0.5f);
 	}
 
-	// AND IT STOPS AT THE CENTRE: 50 CM LEFT, TWO MORE BEATS, AND NEVER PAST IT.
-	Beat(Mode, 2);
+	// AND IT STOPS AT THE CENTRE: SOME 50 CM LEFT, FOUR MORE BEATS, AND NEVER PAST IT.
+	Beat(Mode, 4);
 	TestEqual(TEXT("at the centre"), FVector::Dist2D(Player.Character->GetActorLocation(), Centre), 0.0, 0.5);
 	Beat(Mode, 4);
 	TestEqual(TEXT("and still there, not drawn past it"),
@@ -64817,6 +64836,60 @@ bool FCataclysmStillnessBesideWellsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * A player immune to crowd control is not drawn by a well, and is still slowed by it, which is no crowd control. The project
+ * owner, 2026-12-22: "Immunity stops them". CONTROL: with the immunity taken back, the next beat draws them.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWellsPullImmuneTest,
+	"Cataclysm.SteadyPull.AnImmunePlayerIsNotDrawnByASingularityWellAndIsStillSlowed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWellsPullImmuneTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AWellsFloor(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	const FIntPoint Cell = ThreeFloorCellsAlongX(Mode->CurrentFloor->GetPlan());
+	if (!TestTrue(TEXT("set-up: three floor cells along X"), Cell.X >= 0))
+	{
+		return false;
+	}
+	const FVector Centre = CellAtThePlayersHeight(Mode, Player, Cell + FIntPoint(1, 0));
+	if (!TestNotNull(TEXT("set-up: a well placed"), Mode->PlaceASingularityWellAt(Centre, 0.0f)))
+	{
+		return false;
+	}
+	const float FullSpeed = WalkingSpeedOf(Player);
+	Player.AbilitySystem->GrantImmunity(FName(TEXT("CrowdControl")), Mode, 600.0f);
+	const FVector Inside = Centre - FVector(250.0f, 0.0f, 0.0f);
+	StandThePlayerAt(Player, Inside);
+	Beat(Mode, 4);
+	TestEqual(TEXT("**an immune player is not drawn in four beats**"),
+			  FVector::Dist2D(Player.Character->GetActorLocation(), Inside), 0.0, 0.5);
+	TestEqual(TEXT("**and is still slowed**"), WalkingSpeedOf(Player),
+			  FullSpeed * (1.0f - Effects::SingularityWellsSlowPercent / 100.0f), 0.05f);
+
+	Player.AbilitySystem->RevokeImmunitiesFrom(Mode);
+	Beat(Mode, 1);
+	TestEqual(TEXT("CONTROL: an ordinary one is drawn in the next"),
+			  FVector::Dist2D(Player.Character->GetActorLocation(), Inside),
+			  static_cast<double>(UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Player.Character, 30.0f)), 0.5);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEdictsInAnAscendantTest,
 	"Cataclysm.DungeonModifierEffects.InAnAscendantTheThreeEdictsAreStrongerAFloorDeeperUpToTheirCaps",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -67317,8 +67390,9 @@ bool FCataclysmCorruptedStalkerEntriesTest::RunTest(const FString& Parameters)
 }
 
 // ITS DAMAGE FOLLOWS THE RING ITS DUNGEON WAS ROLLED ON, AS A BOSS'S DOES: AT TIER 1 THE MULTIPLIER IS THE TABLE'S TIMES
-// THE RING'S DAMAGE SCALE OVER AN OUTPOST'S, THE SAME AT TIER 2 SINCE 2026-12-19, AND AT TIERS 3 TO 8 IT IS THE SAME ON
-// EVERY RING. Issue #2749's ring slice, ruled by the coordinating session on 2026-11-19 and for tier 2 on 2026-12-19. `sim/cataclysm_sim/fight.py`'s `damage_multiplier` is the same.
+// THE RING'S DAMAGE SCALE OVER AN OUTPOST'S, THE SAME AT TIER 2 SINCE 2026-12-19 AND AT TIERS 3 TO 8 SINCE 2026-12-21
+// (THE SAME ON EVERY RING THERE UNTIL THEN). Issue #2749's ring slice, ruled by the coordinating session on 2026-11-19
+// and for tier 2 on 2026-12-19; tiers 3 to 8 were scaled from tier 2 on 2026-12-21. `sim/cataclysm_sim/fight.py`'s `damage_multiplier` is the same.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCorruptedStalkerRingTest,
 	"Cataclysm.DungeonModifierEffects.ACorruptedStalkersDamageFollowsTheRingItsDungeonWasRolledOn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -67350,11 +67424,12 @@ bool FCataclysmCorruptedStalkerRingTest::RunTest(const FString& Parameters)
 			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Sanctuary), 1.3918f, 0.0001f);
 	TestEqual(TEXT("the Pillar's at tier 2 is 0.8124"),
 			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Pillar), 0.8124f, 0.0001f);
+	// TIERS 3 TO 8 RISE BY RING TOO SINCE 2026-12-21, by the ring's damage scale over the Outpost's: 2.4 to four places.
 	for (int32 Tier = 3; Tier <= 8; ++Tier)
 	{
-		TestEqual(FString::Printf(TEXT("tier %d: a Sanctuary's is an Outpost's"), Tier),
+		TestEqual(FString::Printf(TEXT("tier %d: a Sanctuary's is 2.4 times an Outpost's"), Tier),
 				  Effects::CorruptedStalkerDamageMultiplier(Tier, ECataclysmCityTier::Sanctuary),
-				  Effects::CorruptedStalkerDamageMultiplier(Tier, ECataclysmCityTier::Outpost), 0.0001f);
+				  2.4f * Effects::CorruptedStalkerDamageMultiplier(Tier, ECataclysmCityTier::Outpost), 0.002f);
 	}
 
 	// AND THE BUILT CREATURE CARRIES IT: two Stalkers wearing the same entry on the same seed at tier 1, one on an
@@ -67406,14 +67481,16 @@ bool FCataclysmCorruptedStalkerBuildTest::RunTest(const FString& Parameters)
 	// AND RE-FITTED ON 2026-11-25 for the whole-number affix ranges and the enemy rebalance (issues #2883 and #2884),
 	// from window ar-w1's measurement: health 0.49 to 0.23 at tier 1 and 1.15 to 0.46 at tier 8, damage 0.06 to 0.05
 	// at tier 1 and 2.97 to 13.43 at tier 8.
+	// AND RE-FITTED ON 2026-12-21 BY THE SAME RULE when tiers 3 to 8 were scaled from tier 2 and the Boss rung moved:
+	// health 0.46 to 0.47 at tier 8, damage 13.43 to 1.26, which tier 8's damage scale falling from 1.00 to 0.0937 makes.
 	TestEqual(TEXT("the health multiplier is 0.23 at tier 1"), Effects::CorruptedStalkerHealthMultiplier(1), 0.23f,
 			  0.0001f);
-	TestEqual(TEXT("and 0.46 at tier 8"), Effects::CorruptedStalkerHealthMultiplier(8), 0.46f, 0.0001f);
+	TestEqual(TEXT("and 0.47 at tier 8"), Effects::CorruptedStalkerHealthMultiplier(8), 0.47f, 0.0001f);
 	TestEqual(TEXT("the damage multiplier is 0.05 at tier 1"), Effects::CorruptedStalkerDamageMultiplier(1), 0.05f,
 			  0.0001f);
-	TestEqual(TEXT("and 13.43 at tier 8"), Effects::CorruptedStalkerDamageMultiplier(8), 13.43f, 0.0001f);
+	TestEqual(TEXT("and 1.26 at tier 8"), Effects::CorruptedStalkerDamageMultiplier(8), 1.26f, 0.0001f);
 	TestEqual(TEXT("below tier 1, tier 1's"), Effects::CorruptedStalkerDamageMultiplier(0), 0.05f, 0.0001f);
-	TestEqual(TEXT("above tier 8, tier 8's"), Effects::CorruptedStalkerHealthMultiplier(9), 0.46f, 0.0001f);
+	TestEqual(TEXT("above tier 8, tier 8's"), Effects::CorruptedStalkerHealthMultiplier(9), 0.47f, 0.0001f);
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -73725,7 +73802,8 @@ bool FCataclysmChampionsBuiltTest::RunTest(const FString& Parameters)
 
 	// A SUCCUBUS THE SCORE BUILT AT ELITE, AT TWO FIFTHS OF EACH POOL, FED THREE DEATHS: Legendary, on the Legendary
 	// rung's score, at two fifths of each new maximum. Set up as `ARisingChampionKeepsTheShareOfHealthAndShieldItHad` is.
-	// At tier 3, so the maximum the shares are read against is not also halved by the cut tiers 1 and 2 take.
+	// At tier 3. It was chosen so the maximum the shares are read against was not also halved by the cut tiers 1 and 2
+	// took; every tier takes it since 2026-12-21, and the shares, being shares, do not see it.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{

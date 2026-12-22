@@ -208,11 +208,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarDataRowsScalesTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Saturation, "+5% evasion chance for each of your active traps, up to 5 traps": a cap of 5 steps on the modifier. THE
- * CONTROL is Crushing Presence's "+1 flat damage per point for every 1,000 Maximum HP", a scaled row with no cap, whose
- * modifier carries none. And the two scales the War rulings put on maximum health, at 1,000 and 5,000, and the
- * gadget count Army of One reads four times: its "+15% damage" is attack damage and spell damage, by the owner's
- * ruling of 2026-08-25 that plain damage on a passive node is both.
+ * Volatile Casing, "Your traps deal 1% increased damage per point for each trap you have active, up to 10": a cap of 10
+ * steps on the modifier. THE CONTROL is Crushing Presence's "+1 flat damage per point for every 1,000 Maximum HP", a scaled
+ * row with no cap, whose modifier carries none. And the two scales the War rulings put on maximum health, at 1,000 and
+ * 5,000, the gadget count Efficient Design reads, up to 5, and Symbiosis' seconds a gadget has stood, up to 20, on attack
+ * damage and on spell damage, which is how a gadget's damage reaches both its blows and the skills it casts. (Saturation's
+ * evasion and Army of One's four rows were read here until the owner's Saboteur tree edit of 2026-12-21 replaced them.)
  */
 bool FCataclysmWarDataRowsScalesTest::RunTest(const FString&)
 {
@@ -224,15 +225,15 @@ bool FCataclysmWarDataRowsScalesTest::RunTest(const FString&)
 		return false;
 	}
 
-	const TArray<FCataclysmStatModifier> Saturation =
-		OnStat(GrantedBy(Nodes, Effects, TEXT("Saboteur_basic_trap_qty_003"), 1), TEXT("evasion"),
-			   ECataclysmStatBucket::Flat);
-	if (TestEqual(TEXT("Saturation: one evasion row"), Saturation.Num(), 1))
+	const TArray<FCataclysmStatModifier> Volatile =
+		OnStat(GrantedBy(Nodes, Effects, TEXT("Saboteur_basic_trap_stem_003"), 3), TEXT("minion_damage"),
+			   ECataclysmStatBucket::Increased);
+	if (TestEqual(TEXT("Volatile Casing: one trap damage row"), Volatile.Num(), 1))
 	{
-		TestEqual(TEXT("5% evasion"), Saturation[0].Value, 5.0f, 0.001f);
-		TestTrue(TEXT("for each active trap"), Saturation[0].Scale == ECataclysmStatScale::PerTrapActive);
-		TestEqual(TEXT("one trap a step"), Saturation[0].ScaleStep, 1.0f, 0.001f);
-		TestEqual(TEXT("up to 5 traps"), Saturation[0].ScaleMaxSteps, 5);
+		TestEqual(TEXT("1% a point, 3 at 3 points"), Volatile[0].Value, 3.0f, 0.001f);
+		TestTrue(TEXT("for each active trap"), Volatile[0].Scale == ECataclysmStatScale::PerTrapActive);
+		TestEqual(TEXT("one trap a step"), Volatile[0].ScaleStep, 1.0f, 0.001f);
+		TestEqual(TEXT("up to 10 traps"), Volatile[0].ScaleMaxSteps, 10);
 	}
 
 	const TArray<FCataclysmStatModifier> Crushing =
@@ -269,25 +270,29 @@ bool FCataclysmWarDataRowsScalesTest::RunTest(const FString&)
 		TestEqual(TEXT("in steps of 1,000"), MeatShield[0].ScaleStep, 1000.0f, 0.001f);
 	}
 
-	const TMap<FName, TArray<FCataclysmStatModifier>> Army =
-		GrantedBy(Nodes, Effects, TEXT("Saboteur_keystone_gadget_deep_002"), 1);
-	struct FArmyRow
+	const TArray<FCataclysmStatModifier> Efficient =
+		OnStat(GrantedBy(Nodes, Effects, TEXT("Saboteur_basic_gadget_stem_003"), 4), TEXT("minion_reserve_percent_less"),
+			   ECataclysmStatBucket::Flat);
+	if (TestEqual(TEXT("Efficient Design: one row that lowers a gadget's reserve"), Efficient.Num(), 1))
 	{
-		const TCHAR* Stat;
-		ECataclysmStatBucket Bucket;
-		float Value;
-	};
-	for (const FArmyRow& Each : {FArmyRow{TEXT("attack_damage"), ECataclysmStatBucket::Increased, 15.0f},
-								 FArmyRow{TEXT("spell_damage"), ECataclysmStatBucket::Increased, 15.0f},
-								 FArmyRow{TEXT("evasion"), ECataclysmStatBucket::Flat, 8.0f},
-								 FArmyRow{TEXT("class_resource"), ECataclysmStatBucket::Flat, 15.0f}})
+		TestEqual(TEXT("1% a point, 4 at 4 points"), Efficient[0].Value, 4.0f, 0.001f);
+		TestTrue(TEXT("for each active gadget"), Efficient[0].Scale == ECataclysmStatScale::PerGadgetActive);
+		TestEqual(TEXT("one gadget a step"), Efficient[0].ScaleStep, 1.0f, 0.001f);
+		TestEqual(TEXT("up to 5 gadgets"), Efficient[0].ScaleMaxSteps, 5);
+	}
+
+	const TMap<FName, TArray<FCataclysmStatModifier>> Symbiosis =
+		GrantedBy(Nodes, Effects, TEXT("Saboteur_basic_gadget_sus_004"), 5);
+	for (const TCHAR* Stat : {TEXT("attack_damage"), TEXT("spell_damage")})
 	{
-		const TArray<FCataclysmStatModifier> Found = OnStat(Army, Each.Stat, Each.Bucket);
-		if (TestEqual(*FString::Printf(TEXT("Army of One: one %s row"), Each.Stat), Found.Num(), 1))
+		const TArray<FCataclysmStatModifier> Found = OnStat(Symbiosis, Stat, ECataclysmStatBucket::Increased);
+		if (TestEqual(*FString::Printf(TEXT("Symbiosis: one %s row"), Stat), Found.Num(), 1))
 		{
-			TestEqual(*FString::Printf(TEXT("Army of One's %s"), Each.Stat), Found[0].Value, Each.Value, 0.001f);
-			TestTrue(*FString::Printf(TEXT("Army of One's %s is for each active gadget"), Each.Stat),
-					 Found[0].Scale == ECataclysmStatScale::PerGadgetActive);
+			TestEqual(*FString::Printf(TEXT("Symbiosis' %s: 2%% a point, 10 at 5 points"), Stat), Found[0].Value, 10.0f,
+					  0.001f);
+			TestTrue(*FString::Printf(TEXT("Symbiosis' %s is for each second the gadget has stood"), Stat),
+					 Found[0].Scale == ECataclysmStatScale::PerSecondTheMinionHasBeenActive);
+			TestEqual(*FString::Printf(TEXT("Symbiosis' %s: up to 20 seconds"), Stat), Found[0].ScaleMaxSteps, 20);
 		}
 	}
 	return true;
@@ -307,8 +312,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarDataRowsOathsTest,
  * 50% more" since the owner's Bulwark tree edit of 2026-12-21 ("Your HP regeneration is doubled" until then), option 2.
  * Each grants its own row and not the other's. THE CONTROLS are the Oath with nothing chosen and with Thornwall, option
  * 3, whose one row is a stack placed on an attacker (since the War vow options' third slice, V3a, 2026-11-25), not a
- * stat: neither grants either. And the Berserker's First Oath, Vital Strikes (option 3): damage reduction for every 1%
- * of life leech while above 50% Fervour, which Warlord (option 1) does not grant.
+ * stat: neither grants either. And the Berserker's First Oath, Vital Strikes (option 3): an attack at maximum Fervour is
+ * always a critical strike and leeches 1% more for every 2 maximum Fervour, since the owner's Berserker tree edit of
+ * 2026-12-21 (damage reduction for every 1% of life leech until then). Warlord (option 1) grants neither.
  */
 bool FCataclysmWarDataRowsOathsTest::RunTest(const FString&)
 {
@@ -358,20 +364,30 @@ bool FCataclysmWarDataRowsOathsTest::RunTest(const FString&)
 			  OnStat(TitansBlood, TEXT("block_chance"), ECataclysmStatBucket::More).Num(), 0);
 
 	const TCHAR* FirstOath = TEXT("Berserker_capstone_25");
-	TestEqual(TEXT("the Berserker's First Oath, Warlord: no damage reduction (a control)"),
-			  OnStat(GrantedBy(Nodes, Effects, FirstOath, 1, 1), TEXT("damage_reduction"),
-					 ECataclysmStatBucket::Flat).Num(), 0);
-	const TArray<FCataclysmStatModifier> VitalStrikes =
-		OnStat(GrantedBy(Nodes, Effects, FirstOath, 1, 3), TEXT("damage_reduction"), ECataclysmStatBucket::Flat);
-	if (TestEqual(TEXT("Vital Strikes: one damage reduction row"), VitalStrikes.Num(), 1))
+	const TMap<FName, TArray<FCataclysmStatModifier>> Warlord = GrantedBy(Nodes, Effects, FirstOath, 1, 1);
+	TestEqual(TEXT("the Berserker's First Oath, Warlord: no critical blows (a control)"),
+			  OnStat(Warlord, TEXT("every_blow_is_critical"), ECataclysmStatBucket::Flat).Num(), 0);
+	TestEqual(TEXT("and no life leech (a control)"),
+			  OnStat(Warlord, TEXT("life_leech"), ECataclysmStatBucket::Increased).Num(), 0);
+	const TMap<FName, TArray<FCataclysmStatModifier>> VitalStrikes = GrantedBy(Nodes, Effects, FirstOath, 1, 3);
+	const TArray<FCataclysmStatModifier> Critical =
+		OnStat(VitalStrikes, TEXT("every_blow_is_critical"), ECataclysmStatBucket::Flat);
+	if (TestEqual(TEXT("Vital Strikes: one row making every blow critical"), Critical.Num(), 1))
 	{
-		TestEqual(TEXT("1 damage reduction"), VitalStrikes[0].Value, 1.0f, 0.001f);
-		TestTrue(TEXT("for every 1% of life leech"),
-				 VitalStrikes[0].Scale == ECataclysmStatScale::PerPercentOfLifeLeech);
-		TestEqual(TEXT("one percent a step"), VitalStrikes[0].ScaleStep, 1.0f, 0.001f);
-		TestTrue(TEXT("while above"), VitalStrikes[0].Condition == ECataclysmStatCondition::ClassResourceAbovePercent);
-		TestEqual(TEXT("50% Fervour"), VitalStrikes[0].ConditionValue, 50.0f, 0.001f);
+		TestTrue(TEXT("of an attack at maximum Fervour"),
+				 Critical[0].Condition == ECataclysmStatCondition::AttackAtFullFervour);
 	}
+	const TArray<FCataclysmStatModifier> Leeches =
+		OnStat(VitalStrikes, TEXT("life_leech"), ECataclysmStatBucket::Increased);
+	if (TestEqual(TEXT("and one life leech row"), Leeches.Num(), 1))
+	{
+		TestEqual(TEXT("1% increased"), Leeches[0].Value, 1.0f, 0.001f);
+		TestTrue(TEXT("for maximum Fervour"), Leeches[0].Scale == ECataclysmStatScale::PerPointOfMaximumClassResource);
+		TestEqual(TEXT("for every 2"), Leeches[0].ScaleStep, 2.0f, 0.001f);
+		TestTrue(TEXT("of the same attack"), Leeches[0].Condition == ECataclysmStatCondition::AttackAtFullFervour);
+	}
+	TestEqual(TEXT("and no damage reduction any more"),
+			  OnStat(VitalStrikes, TEXT("damage_reduction"), ECataclysmStatBucket::Flat).Num(), 0);
 	return true;
 }
 
@@ -389,7 +405,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarDataRowsRidersTest,
  *
  *   - DEATH BLOW: its crit chance is under an enemy below 25% health AND a two-handed weapon, both carried into the
  *     modifier.
- *   - HAIR-TRIGGER: two rows of 2 a point in Frenzy, the second also above 75% Fervour.
+ *   - QUICKENED EDGE (named Hair-Trigger until 2026-12-21): two rows of 2 a point in Frenzy, the second also above 75% Fervour.
  *   - TITAN'S GRIP: a drain of 4 at one point and at ten (THE CONTROL beside it is its melee damage, 10 a point).
  *   - STEELED RESOLVE: a drain of 5 at five points, and 5 less 3 at six, which is the "2 Fervour per second" its
  *     sentence states; its damage reduction, 3 a point, is the control.
@@ -424,12 +440,12 @@ bool FCataclysmWarDataRowsRidersTest::RunTest(const FString&)
 				 DeathBlow[0].Condition2 == ECataclysmStatCondition::WieldingTwoHandedWeapon);
 	}
 
-	const TArray<FCataclysmStatModifier> HairTrigger =
+	const TArray<FCataclysmStatModifier> QuickenedEdge =
 		OnStat(GrantedBy(Nodes, Effects, TEXT("Berserker_dw_014"), 3), TEXT("crit_chance"), ECataclysmStatBucket::Flat);
-	if (TestEqual(TEXT("Hair-Trigger: two crit chance rows"), HairTrigger.Num(), 2))
+	if (TestEqual(TEXT("Quickened Edge: two crit chance rows"), QuickenedEdge.Num(), 2))
 	{
 		int32 WithASecond = 0;
-		for (const FCataclysmStatModifier& Each : HairTrigger)
+		for (const FCataclysmStatModifier& Each : QuickenedEdge)
 		{
 			TestEqual(TEXT("each 2 a point, 6 at 3 points"), Each.Value, 6.0f, 0.001f);
 			TestTrue(TEXT("each in Frenzy"), Each.Condition == ECataclysmStatCondition::InFrenzy);
@@ -521,14 +537,11 @@ bool FCataclysmWarDataRowsSpendsTest::RunTest(const FString&)
 				  8.0f * static_cast<float>(Points), 0.001f);
 	}
 
-	const TArray<FCataclysmStatModifier> CutAndRun = OnStat(
-		GrantedBy(Nodes, Effects, TEXT("Berserker_capstone_50"), 1, 2), TEXT("movement_speed"), ECataclysmStatBucket::Increased);
-	if (TestEqual(TEXT("Cut and Run: one movement speed row"), CutAndRun.Num(), 1))
-	{
-		TestEqual(TEXT("5% for each enemy"), CutAndRun[0].Value, 5.0f, 0.001f);
-		TestEqual(TEXT("within 4 metres"), CutAndRun[0].ReachMetres, 4.0f, 0.001f);
-		TestTrue(TEXT("in Frenzy"), CutAndRun[0].Condition == ECataclysmStatCondition::InFrenzy);
-	}
+	// CUT AND RUN MOVES THE PLAYER ON A KILL SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21), which is an action and so
+	// an enchantment-row copy (`Cataclysm.BerserkerEdit.` plays it); it was movement speed for enemies near until then.
+	TestEqual(TEXT("Cut and Run: no movement speed row any more"),
+			  OnStat(GrantedBy(Nodes, Effects, TEXT("Berserker_capstone_50"), 1, 2), TEXT("movement_speed"),
+					 ECataclysmStatBucket::Increased).Num(), 0);
 
 	const auto FlatSum = [&](const TCHAR* Node, int32 Points, const TCHAR* Stat)
 	{

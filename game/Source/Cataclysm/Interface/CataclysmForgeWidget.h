@@ -130,9 +130,6 @@ public:
 	const TArray<FCataclysmForgeAffixChangeAction>& AffixChangeActionsShown() const { return ShownAffixChangeActions; }
 	void ClickAffixChangeActionForTests(FName ButtonName) { HandleActionClicked(ButtonName); }
 
-	/** The affix the chooser shows, by its place among those the piece can take. It is added at tier 1 (#2919). */
-	int32 AddAffixChosenForTests() const { return AddAffixChosen; }
-
 	/** THE ADD-AN-AFFIX LIST (2026-12-18, the owner's request): whether it is open in the actions column, its rows, the
 	 *  affix chosen from it (None for none), and a press of the add row or of a row of the list, by the handler. */
 	bool IsAddAffixListOpen() const { return bAddAffixListOpen; }
@@ -612,7 +609,7 @@ private:
 	bool bAddAffixPressGoesThrough = false;
 
 	/** THE ENCHANTER'S DAMAGE-TYPE LIST (the owner, 2026-12-18), as the add-an-affix list: open or not, the type chosen
-	 *  from it (None until one is), the types it lists -- those designed for the weapon that it lacks -- and a press of
+	 *  from it (None until one is), the types it lists -- those with a skill for the weapon that it lacks -- and a press of
 	 *  the chooser row made by the confirm or by a choice, which does the craft rather than open the list. */
 	bool bDamageTypeListOpen = false;
 	FName DamageTypePicked;

@@ -25,6 +25,19 @@ Terra, Sparrow, Feng Mao, Murdock, Serath and Kwang. Measured on 2026-12-10 from
 as .uasset counts and bytes on disk in GiB, the unit the rows above are in (`ParagonSevarog/` is 1,448,860,252 bytes,
 1.35 GiB, and 1,067 .uasset files). Slice 1a dresses the first three, and slice 1b the other three.
 
+The Void's Cataclysm boss, the Void Nexus, wears `ParagonMinions/Characters/Minions/Prime_Helix`, a golem of the Minions
+pack that also dresses the Imp and the Corrupted Sentinel (the owner's pick of 2026-12-21, "larger, black and purple"):
+the mesh `Meshes/Prime_Helix` and, in `Animations`, the clips `Idle`, `Death`, `Attack_Special_1`, `_2` and `_3`,
+`Primary_Fire`, `Spawn` and `Hitreact_Fwd`, `_Bwd`, `_Left` and `_Right`. Its material folder holds three materials, which
+the game tints through their own parameters. The metal of its limbs is a fixed number in `M_Prime_Helix_Limbs_02`, so the
+game also draws its own `Effects/M_EchoGhost` over every part but the eye, as a dark layer. Its size, 480 cm tall and 648 cm
+wide, and the moment each attack's clip strikes were read in the editor by `tools/measure_prime_helix_clips.py` on
+2026-12-21.
+
+**Start the editor again after adding a creature's pack.** Since 2026-12-21 a body that is not on the disk is searched for
+once and not again until the editor or the game is closed (`CataclysmArtLookup`), so an editor that created the creature
+before its pack was there goes on showing the placeholder cylinder.
+
 One more free Paragon pack, `ParagonGreystone/`, plays War's Cataclysm boss, the Warlord (`docs/Proposal_War_Cataclysm_Boss.md`,
 the owner's pick of 2026-12-09): the White Tiger body `Skins/WhiteTiger/Meshes/Greystone_WhiteTiger`, its helm
 `SM_Greystone_TigerHelm`, the clips in `Greystone/Animations`, and the Deflect effect `P_Greystone_Deflect_Looping`.
@@ -81,6 +94,14 @@ none of them settles a colour:
 | The Diver | `Serath/Skins/Tier1/Serath_Future/Meshes/Serath_Future` | Serath, mostly grey | `Skins/Tier1/Serath_Frost`, `Skins/Tier1/Serath_Gold` |
 | The Centurion | `Kwang/Skins/Tier2/Kwang_Manbun_Zombie/Meshes/KwangFrostwalker` | Kwang, all grey | `Meshes/KwangAlbino` (the proposal's guess, drawn dark with gold), `Skins/Tier2/Kwang_Manban` |
 
+**The Void's Rift Duelist wears `Alien5Remake/Mesh/SK_Alien5Remake`** (step 5a of the Void plan, 2026-12-21), in the
+skin its mesh is saved with, the third of the pack's three; nobody has chosen between them. 93 bones, a sword in each
+hand, 187.6 cm tall; its triangles were not counted. Its section below says how it was read.
+
+**The Void's Voidling wears `Dusk_Minions/Meshes/Minion_Lane_Melee_Dusk`** (step 5b of the Void plan, 2026-12-21), the
+pack's Dusk version of the minion the Imp wears, at 0.7 of the size it was authored. No other creature wears a Dusk minion.
+Its triangles and bones were not counted.
+
 ### Three of these models carry cloth, and no enemy simulates it
 
 `Rampage`, `SM_Countess` and `GruxMolten` each carry a cloth asset: their
@@ -128,6 +149,8 @@ of the 28 files exists there.
 | The Gunner | `ParagonMurdock/Characters/Heroes/Murdock/Animations` | `HitReact_Fwd` | `HitReact_Bwd` | `HitReact_Left` | `HitReact_Right` |
 | The Diver | `ParagonSerath/Characters/Heroes/Serath/Animations` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
 | The Centurion | `ParagonKwang/Characters/Heroes/Kwang/Animations` | `Hitreact_Fwd` | `Hitreact_Bwd` | `Hitreact_Left` | `Hitreact_Right` |
+| The Rift Duelist | `Alien5Remake/Animations` | `Anim_Gethit1_Alien5Remake` | `Anim_Gethit1_Alien5Remake` | `Anim_Gethit2_Alien5Remake` | `Anim_Gethit2_Alien5Remake` |
+| The Voidling | `ParagonMinions/Characters/Minions/Down_Minions/Animations/Melee` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
 
 **Their lengths, in seconds**, read on 2026-11-02 from the `SequenceLength`
 asset registry tag stored in each `.uasset` file's bytes -- the tag this file's
@@ -151,6 +174,8 @@ its own length, which is the only limit on how often a creature flinches.
 | The Gunner | 0.6667 | 0.4667 | 0.6000 | 0.4667 |
 | The Diver | 1.0667 | 1.4667 | 1.3333 | 1.3333 |
 | The Centurion | 0.8000 | 0.8000 | 0.8000 | 0.8000 |
+| The Rift Duelist | 0.9333 | 0.9333 | 1.0333 | 1.0333 |
+| The Voidling | 0.6667 | 0.6667 | 0.6667 | 0.6667 |
 
 **The Gatekeeper's are the longest by far, up to 1.97 seconds**, against its
 3.0 second attack interval. A boss struck steadily would spend most of the
@@ -176,8 +201,7 @@ plays but its bite does: the pack has one skeleton for the pair.
 
 **Not used:** the `Down_Minions` folder's `Ranged` and `Super` hit reactions,
 which belong to minions no creature wears, `HitReact_FullBody_A` among them; and
-`ParagonMinions/Characters/Buff/Buff_Black` and `Prime_Helix`, which no creature
-wears either.
+`ParagonMinions/Characters/Buff/Buff_Black`, which no creature wears either.
 
 ## How big each one actually is
 
@@ -253,6 +277,7 @@ being sped up, and the creature starts an attack it has not finished.
 | Enemy | Interval | Shortest usable attack | Length | Play rate | Verdict |
 |---|:-:|---|:-:|:-:|---|
 | Imp | 0.9 s | `Attack_A_SetA` | 0.80 s | 1.00 | Passes as authored |
+| Voidling | 0.9 s | `Attack_A_SetA` | 0.80 s | 1.00 | Passes as authored |
 | Corrupted Sentinel | 1.0 s | `Fire_Planted` | 2.40 s | **2.40** | Passes, sped up, under the 2.50 ceiling |
 | Succubus | 1.0 s | `Primary_Attack_Normal` | 0.90 s | 1.00 | Passes as authored, by 0.10 s |
 | Lich | 1.0 s | `Anim_Attack4_Lich` | 1.00 s | 1.00 | Passes as authored, with nothing to spare |
@@ -261,6 +286,7 @@ being sped up, and the creature starts an attack it has not finished.
 | Hellhound | 1.1 s | `Scorch_Primary_Fire_Med` | 0.97 s | 1.00 | Passes as authored |
 | Diver | 1.1 s | `Primary_Attack_A_Fast` | 1.40 s | **1.27** | Passes, sped up, under the 2.50 ceiling |
 | Brute | 1.2 s | `Attack_Melee_A` | 0.97 s | 1.00 | Passes as authored, by 0.23 s |
+| Rift Duelist | 1.2 s | `Anim_Attack3_Alien5Remake` | 0.40 s | 1.00 | Passes as authored |
 | Wraith | 1.25 s | `Anim_Wraith_Scythe_Attack2` | 1.67 s | **1.34** | Passes, sped up, under the 2.50 ceiling |
 | Shieldbearer | 1.4 s | `Primary_Melee_C_slow` | 1.13 s | 1.00 | Passes as authored |
 | Gunner | 1.5 s | `SpreadShot` | 1.23 s | 1.00 | Passes as authored |
@@ -277,7 +303,8 @@ coordinating session accepted the faster rate the same day. Until then the
 interval was 2.0 and the rate 1.20, the gentlest scaling in the project. The pack
 has nothing shorter — its unrooted alternatives are 2.80. The Succubus's interval
 went from 2.6 to 1.0 on the same day; its 0.90 second clip still fits as authored. For comparison the Brute
-plays its walk at 1.11, its chase at 1.43 and its rip-and-throw montage at 1.67.
+plays its walk at 1.11, its chase at 1.43 and its rip-and-throw montage at 1.00
+(1.67 until issue #416 made that attack's wind-up as long as its animation).
 
 **There is no gap between one shot and the next.** 2.40 ÷ 2.40 is exactly
 1.00, so the clip finishes as the next one starts (2.40 ÷ 1.20 = 2.00 before). The pack ships two rooted
@@ -459,15 +486,45 @@ against swings of 2,423 to 2,865 cm/s, Feng Mao's at 13 cm/s against cuts of 10,
 | Shieldbearer | `Primary_Melee_C_slow` | 0.394 s | peak speed and furthest reach agree |
 | Shieldbearer | `Primary_Melee_D_slow` | **not measured** | the three rules disagree by 0.178 s. **Not played**: dropped from the swings on 2026-12-10 rather than judged by eye |
 | Shieldbearer | `Q_swing_B` (the Wide Swing) | 0.355 s | peak speed and furthest reach agree. It replaced 1.55 s, half the clip, slice 1a's placeholder |
-| Archer | `Primary_Fire_Fast` | **not measured** | the three rules disagree by 0.195 s. The arrow leaves 0.3 s in, a judgement, for now |
+| Archer | `Primary_Fire_Fast` | **not measured** | the three rules disagree by 0.195 s. The arrow leaves 0.3 s in, a judgement, for now. Read from the file on 2026-12-21: the clip begins with the bow drawn, its string is let go within the first 0.033 s, and it is drawn again from 0.27 to 0.40 s |
 | Legionary | `Melee_A_Fast` | 0.126 s | peak speed and furthest reach agree |
 | Legionary | `Melee_B_Fast` | 0.271 s | peak speed and furthest reach agree |
 | Legionary | `Melee_C_Fast` | 0.120 s | peak speed and furthest reach agree |
 | Legionary | `Dash_Attack` (the Lunge) | 0.242 s | peak speed and furthest reach agree. It replaced 0.5 s, about half the clip, slice 1a's placeholder |
 
-**The Gunner's, the Diver's and the Centurion's clips are not measured yet.** Their swings land at once and their
-abilities' release times are half of each clip, the placeholder slice 1a used, until the same measurement is run on
-them.
+**Five more, read on 2026-12-21 from the pack's files, with no editor.** A script that is not in the repository reads a
+clip's stored positions and turns, puts the skeleton together and applies the same three rules. Its control is six
+clips the editor had measured: the Shieldbearer's `Q_swing_B`, `Primary_Melee_A_slow` and `Primary_Melee_B_slow` came out
+within 0.001 s of the table above, and three of the Brute's put its hands where the editor had. Against each creature's
+`Idle`: the Gunner's gun and hands move less than 5 cm in it, the Centurion's sword peaks at 7 cm/s, and the Diver's wings,
+which sway as it stands, peak at 26 cm/s against 8,677 in the wing beat.
+
+| Creature | Clip | Strikes at | Method |
+|---|---|:-:|---|
+| Gunner | `TheEleven` | 0.800 s | the rules do not agree, so read from the kick: the gun stands still from 0.3 s until 0.800 s and is 34 cm farther back at 0.833 s. It replaced 1.717 s, half the clip |
+| Gunner | `SpreadShot` | 0.167 s | the rules do not agree, so read from the kick: the shotgun is level at 0.167 s and is thrown up after it. It replaced 0.617 s, half the clip |
+| Diver | `E_Ability_Wing_Flap` | 0.278 s | the wings' peak speed (0.282 s) and lowest point (0.274 s) agree. It replaced 0.967 s, half the clip |
+| Centurion | `Ability_Q_Throw` | 0.443 s | the sword's peak speed (2,628 cm/s) and furthest reach agree. It replaced 1.25 s, half the clip |
+| Centurion | `Ability_Q_Catch` | 0.333 s | the frame the sword is back in the hand, 10 cm from it; one frame before it was 1.5 m away. It replaced 0.583 s, half the clip |
+
+**The swings of the Gunner, the Diver and the Centurion are not measured yet**, and land at once.
+
+### The Rift Duelist's measured strikes
+
+**Measured on 2026-12-21 from the pack's files, with no editor** (its section below says how), by the same three rules.
+The control is its standing clip `Iddle1`, whose hands peak at 108 cm/s.
+`tools/tests/test_the_rift_duelist_matches_the_model.py` holds each figure here to its C++ constant.
+
+| Creature | Clip | Strikes at | Method |
+|---|---|:-:|---|
+| Rift Duelist | `Anim_Attack1_Alien5Remake` | 0.568 s | the right hand, 2,057 cm/s; peak speed and furthest reach agree |
+| Rift Duelist | `Anim_Attack2_Alien5Remake` | 0.318 s | the left hand, 1,949 cm/s; peak speed and furthest reach agree |
+| Rift Duelist | `Anim_Attack3_Alien5Remake` | 0.394 s | the left hand, 2,415 cm/s; peak speed and furthest reach agree, as the clip ends |
+| Rift Duelist | `Anim_Kick_Alien5Remake` | 0.202 s | the left foot, 2,471 cm/s; all three rules agree within 0.036 s |
+
+**In `Attack1` the left hand moves faster than the right, 2,900 cm/s**, but away from its furthest reach, which it has at
+the clip's start: that sword is drawn back while the right one cuts. Read from drawings of the skeleton through the clip,
+and not yet seen in the game.
 
 ## How fast the locomotion animations were authored to move
 
@@ -825,14 +882,14 @@ at 0.173 s against the ordinary clip's 40 cm at 0.067 s -- but the right hand,
 which is the one holding the rock, follows the same arc to the same peak at the
 same time.
 
-**How much the throw montage is compressed, and why.** The rock does not leave
-the hand until 1.133 + 0.539 = **1.672 s** into the montage, and
-`ACataclysmBruteCharacter::RockThrowWindUpSeconds` is **1.000 s**. So
-`MontageRateFor` compresses the whole rip and throw to a play rate of **1.672**,
-running it in 1.196 s rather than the authored 2.000 s. That is inside the 2.5
-ceiling the class treats as usable, so nothing rejects it. Whether it reads as
-hurried on a creature designed as "heavily armoured slow melee" has not been
-judged by playing it. Issue #416.
+**The throw montage plays as it was made.** The rock does not leave the hand until
+1.133 + 0.539 = **1.672 s** into the montage, and
+`ACataclysmBruteCharacter::RockThrowWindUpSeconds` is **1.67 s** since issue #416,
+so `MontageRateFor` gives it a play rate of **1.00**. Until 2026-12-21 the wind-up
+was 1.000 s and the whole rip and throw ran at 1.672 times its speed. The project
+owner judged that by playing it on 2026-08-09: "oh, his arms do move too fast. It
+looks like he's throwing the rock super fast but then it comes out much slower
+than expected."
 
 The pack also ships the rock itself and the mess it makes. One of the four rows
 below is in use.
@@ -840,7 +897,7 @@ below is in use.
 | Asset | Folder under `game/Content/ParagonRampage/` | State |
 |---|---|---|
 | `SM_Rock_To_Hold` | `Characters/Heroes/Rampage/Meshes/Rocks/` | **In use.** The throw flies it. `ACataclysmBruteCharacter::RockMeshPath` names it and hands it to `ACataclysmProjectile::Fire`. Issue #404 |
-| `M_Rock_To_Throw` | `Characters/Heroes/Rampage/Materials/Rocks/` | In use without being named anywhere: a static mesh carries its own material slots |
+| `M_Rock_To_Throw` | `Characters/Heroes/Rampage/Materials/Rocks/` | Not drawn since issue #2975. Four of its texture nodes name no texture, so it does not compile for a packaged game, which drew the rock and the hole in the engine's default material. The Brute paints `/Game/Effects/M_WarlordStone`, the project's own stone, on both |
 | `SM_Rampage_Rock_Rip_Crater` | `FX/Meshes/Debris/` | Not used. The hole left where the rock was torn out. Issue #421, with the carry state |
 | `SM_Rampage_Rock_FragA` to `FragE` | `FX/Meshes/Debris/` | **In use.** The thrown rock breaks into them where it stops. Issue #422 |
 
@@ -899,8 +956,8 @@ them as they come puts large checkered lumps on the floor, which is worse than
 nothing appearing at all.
 
 `ACataclysmDebrisBurst::Scatter` therefore takes the material as an argument, and
-`ACataclysmBruteCharacter` passes `M_Rock_To_Throw` -- the material on the rock
-the fragments are pieces of. Two other debris meshes beside them do carry real
+`ACataclysmBruteCharacter` passes the stone it paints on the rock itself, the
+project's own since issue #2975. Two other debris meshes beside them do carry real
 materials, which is what shows the placeholder is a property of these particular
 assets rather than of the pack:
 
@@ -933,8 +990,8 @@ first version of it measured X, got symmetric extremes about zero -- the
 signature of a side-to-side axis -- and reported a nonsense jog speed.
 
 **The clip is 1.1333 s long**, so the hands reach the ground 23% of the way
-through it. The montage compresses the rip, so the wall-clock moment is that
-0.2644 divided by the play rate rather than 0.2644 of wall clock.
+through it. The wall-clock moment is that 0.2644 divided by the montage's play
+rate, which is 1.00 since issue #416.
 
 **The fragments are also large.** Their half-widths run from 56 to 96 cm against
 the whole rock's 103, so five of them at their authored size would be five more
@@ -945,11 +1002,10 @@ The rock is scaled to the projectile's own body width rather than shown at its
 authored size, so what is drawn and what the sweep hits are one thing rather than
 two numbers that can disagree. That is why it is not boulder-sized in flight.
 
-**The rip clip is longer than the telegraph it plays inside.** The throw's
-wind-up is 1.0 s and the clip is 1.13 s, so at authored speed it is cut off
-before the rock comes free. `ACataclysmBruteCharacter::PlayOneShot` compresses it
-to fit. That is the whole reason that function speeds a clip up but never slows
-one down.
+**The rip clip was longer than the telegraph it played inside** until issue #416:
+the wind-up was 1.0 s and the clip is 1.13 s, so at authored speed it was cut off
+before the rock came free. `ACataclysmBruteCharacter::PlayOneShot` speeds a clip
+up to fit and never slows one down for that reason.
 
 The ground smash splitting into start, loop and end matters for #351, the Brute's
 ability design, which makes the stomp the only attack that stuns. A telegraph
@@ -1049,7 +1105,7 @@ holds the same body in parts and is unused. **Its height was not measured**, so
 | Animation | Length | What plays it |
 |---|:-:|---|
 | `Anim_Attack4_Lich` | 1.0000 | Grave Bolt's quick cast. The only attack clip short enough for a bolt every second |
-| `Anim_Attack2_Lich` | 2.4667 | Grave Burst, lined up so its release falls as the 1.26 s wind-up ends |
+| `Anim_Attack2_Lich` | 2.4667 | Grave Burst, lined up so its release, 1.007 s in, falls as the 1.26 s wind-up ends |
 | `Anim_Attack1_Lich` | 3.9333 | Raise the Fallen, lined up the same way |
 | `Anim_Idle1_Lich` | 1.4667 | Standing |
 | `Anim_WalkingF_Lich` | 1.1000 | Walking, at its authored rate: its stride was not measured |
@@ -1069,6 +1125,13 @@ carry the body forward. The attack clips are named only `Attack1` to `Attack5`
 and were chosen by length. Each release moment is one named constant in
 `ACataclysmLichCharacter.h` -- `GraveBoltReleaseSeconds`,
 `GraveBurstReleaseSeconds`, `RaiseReleaseSeconds` -- so a correction is one line.
+
+**Grave Burst's was read on 2026-12-21**, from the clip's file as War's five were:
+the Lich leaps and comes down on its left hand, whose furthest reach and lowest
+point are both at 1.007 s. The bolt's is left at 0.5 s, half of `Attack4`: its
+hands give 0.43 to 0.50. The raise's is left at 2.0 s: `Attack1`'s left hand is
+fastest and furthest at 0.78 s, but the raise's wind-up is as long as its
+release, so a player's time to interrupt it would change too.
 
 ### The Hellhound — IggyScorch
 
@@ -1163,6 +1226,68 @@ with Helm1 and the scythe. The Reaper wears Helm2.
 **Not measured, and said so.** The mesh's height (the capsule's half-height of 88 cm is a judgement), the swings'
 strike moments (they land at once, as the Hellhound's bite does, issue #783). `Ghost_Appear` (1.958 s) plays once
 when a rule has raised the Wraith (`bRisenFromTheDead`), on its first tick after, and it does not act until it ends.
+
+### The Rift Duelist — the owner's Alien5Remake pack (the Void)
+
+**Read 2026-12-21 without the editor**, for the Void's first creature of its own. From the bytes of the `.uasset` files
+in the main checkout's `game/Content/Alien5Remake`: the skeleton's reference pose, the mesh's imported bounds, and each
+clip's length and raw keys. Where the hands and the feet are through each clip was worked out from those, and the three
+rules are `tools/measure_attack_impact.py`'s own functions, called on them. The script that did it is not in the
+repository. The pack is the owner's purchase and is gitignored, so a worktree has none of it.
+
+**What it is.** `SK_Alien5Remake`, 93 bones, a person's skeleton with a sword in each hand, in the materials
+`M_Alien5Remake_Skin3` and `M_Alien5Remake_Sword_Skin3`. **187.6 cm tall**: imported box extent 75.6 by 51.3 by 93.78
+cm, its pivot at its feet, which point along +Y as the -90 degree turn of every dressed creature's mesh expects. Its
+capsule is a half height of 93.8 cm, half the mesh, and the model's radius of 48 cm. No clip it plays moves the root, is
+additive or has root motion.
+
+**What the creature plays**, from `ACataclysmRiftDuelistCharacter`. Each clip's file is `Anim_<name>_Alien5Remake`:
+
+| Clip | Length | What plays it |
+|---|:-:|---|
+| `Roll` | 1.967 s | Twin Cut's roll, across its 0.97 s wind-up, 2.02 times as fast as authored |
+| `Attack1` | 1.933 s | Twin Cut's first cut, the right sword, 2.5 times as fast so it lands as the wind-up ends |
+| `Attack2` | 2.033 s | Twin Cut's second cut, the left sword, as authored, begun 0.18 s after the first lands and stopped once the creature moves again |
+| `Attack3` | 0.400 s | Quick Cut, the left sword |
+| `Kick` | 0.967 s | Quick Cut's other half, a low spinning kick |
+| `Iddle1`, the pack's spelling | 16.067 s | standing |
+| `Run2` | 0.600 s | moving, as authored |
+| `Gethit1` | 0.933 s | struck from in front or from behind |
+| `Gethit2` | 1.033 s | struck from either side |
+| `Dead1`, `Dead2` | 2.133 s, 3.667 s | its two deaths |
+
+**The roll does not carry the body**: through the whole clip it stays within 18 cm of where it began, so the game moves
+the creature. It crouches until 0.33 s, dives until 0.66 s, is on its back at about 1.1 s, has its feet under it again
+from about 1.4 s and stands upright at about 1.9 s. At 2.02 times that speed it leaves the ground at about 0.16 s and is
+on its feet at about 0.70 s of the 0.97 s wind-up, and the game moves it from 0.15 to 0.70 s.
+
+**Not measured, and said so.** `Run2`'s stride: the same reading puts its planted foot at about 301 cm/s, which reads
+low, and the creature runs at 500, so its feet may slide. It plays as authored, as War's creatures' jogs do. Which side
+`Gethit1` and `Gethit2` were made for is a judgement from their names. **Nobody has seen any of it play.**
+
+**Read and not used:** `Attack4` (0.967 s, four cuts in one clip), `Roll_Back` (1.967), `Turn180` (1.633), `Walking`
+(1.167), `WalkingB` (1.733), `WalkingL` and `WalkingR` (1.133 each), `Run1` (0.767), `Iddle2` (1.467) and `Iddle3`
+(4.000).
+
+### The Voidling — the melee lane minion in its Dusk colours (the Void)
+
+**Read 2026-12-21 without the editor**, for the Void's second creature of its own. `Minion_Lane_Melee_Dusk` names the
+skeleton the Imp's clips are made for, `Minion_Lane_Core_Skeleton`, and the pack ships no animations under
+`Dusk_Minions`. So the creature plays the Imp's, from `Down_Minions/Animations/Melee`: the five swipes `Attack_A_SetA` to
+`Attack_E_SetA`, `NonCombat_Idle`, `NonCombat_JogFwd_B`, the five deaths and the four hit reactions. Their lengths, and
+the moments the swipes connect, are the Imp's above; nothing was measured again.
+
+**It is worn at 0.7 of the size it was authored, a judgement**, so that a voidling reads as smaller than an Imp, which
+wears the pack's Dawn minion at full size. **The Dusk mesh is 171.5 cm tall as authored**, 4.4 cm less than the Imp's: the
+test `Cataclysm.Voidling.ItWearsTheDuskMinionAndHidesThePlaceholder` measured it in the editor on 2026-12-21. So a voidling
+stands 120 cm. Its capsule was made from the Imp's height before that and is 123 cm tall.
+
+A smaller body takes a shorter stride, so its walk at 650 cm/s plays at 650 ÷ (382.6 × 0.7) = 2.427, under the ceiling of
+2.50. Below 0.68 it would need more than the ceiling and its feet would slide; `CataclysmVoidlingCharacter.h` does not
+compile then. The Imp's shoulders, 63.5 cm across, would be 44.5 cm at that size, narrower than the 60 cm the designed body
+radius gives both creatures; nobody has measured the Dusk mesh's.
+
+**Nobody has seen it in the game.**
 
 ### The Abyssal Warden — Grux, molten
 

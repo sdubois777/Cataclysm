@@ -447,8 +447,6 @@ bool FCataclysmTouchOffAshenEdgeTest::RunTest(const FString&)
 	return true;
 }
 
-#endif // WITH_AUTOMATION_TESTS
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTouchOffConeStrikesTest,
 	"Cataclysm.TouchOffBursts.WithTheConeRowABurstStrikesFiveMetresBeyondAt150AndNothingOnTheUsersSide",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -549,3 +547,5 @@ bool FCataclysmTouchOffConeOnceEachTest::RunTest(const FString&)
 	TestEqual(TEXT("the one at 8 m, in both cones, takes both, 300"), Shotgun[2].Lost, 300.0f, 1.0f);
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

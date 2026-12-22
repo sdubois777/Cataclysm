@@ -128,13 +128,25 @@ struct FCataclysmThresholdCrossing
 	int32 Tier = 1;
 
 	/**
+	 * Whether the wearer is a character that does not carry the Consumption mark. False for a wearer that is no
+	 * character, which has no mark to carry. Issue #2693.
+	 */
+	bool bUnmarked = false;
+
+	/**
 	 * Whether the player is asked: below the threshold now, and at or past it
 	 * once it is on. ONLY THE CROSSING ASKS, a reading of the design's "would
 	 * take Worn Residue to or past the threshold" ruled on 2026-11-01: a character
 	 * already past it is not asked again at every equip, and an equip that
 	 * brings it back below is never asked about.
+	 *
+	 * AND A CHARACTER PAST THE THRESHOLD WITH NO MARK IS ASKED AT THE NEXT THING THAT RAISES ITS RESIDUE. Issue #2693. A
+	 * character its double killed keeps its residue and loses its mark, so it stands past the threshold already, and
+	 * without this it could put on any amount more and never be asked, marked or hunted again. A marked character is
+	 * asked nothing more, and neither is anybody about a change that lowers the residue or leaves it as it was.
+	 * The hundredth is for two sums of the same residues added in another order.
 	 */
-	bool Crosses() const { return Now < Threshold && After >= Threshold; }
+	bool Crosses() const { return After >= Threshold && (Now < Threshold || (bUnmarked && After > Now + 0.01f)); }
 };
 
 /**
@@ -261,6 +273,35 @@ public:
 		ECataclysmGearSlot Into = ECataclysmGearSlot::Count);
 
 	/**
+	 * Put a piece of gear on as it is picked up, when it takes nothing off. Issue #2981, asked for by the project owner on
+	 * 2026-11-28 and answered on 2026-12-21: "Fill both slots".
+	 *
+	 * WORN when a slot it fits is empty: any of the eight ring slots, and the second hand beside a one-handed weapon when
+	 * the two may stand together. A TWO-HANDED WEAPON ONLY WITH BOTH HANDS EMPTY, a character holding Both Hands Full
+	 * included. NOT WORN, and nothing changed, when it would take any worn piece off, when it goes in no slot, or when it
+	 * would cross the Consumption Threshold: a pickup is no place for that question, so the piece goes to the bag, where
+	 * wearing it asks. The bag is not touched here; the caller puts a piece that was not worn there.
+	 *
+	 * THE INVENTORY'S OWN EQUIP, `UCataclysmEquipmentComponent::Equip`, which `WearFromCarried` calls, so the stat line,
+	 * the skill pool and the hands follow in the same way. Asked first through `PreviewEquip`, the probe the tooltip uses.
+	 *
+	 * @param OutSlot  where it went. Untouched when it was not worn.
+	 * @param OutLine  the play loop's line for it, `FCataclysmPlayLoopLog::WoreLine`, for the caller to say after the line
+	 *                 of the pickup itself. Untouched when it was not worn.
+	 * @param DifficultyTier  as WearFromCarried's.
+	 * @return whether it was put on
+	 */
+	static bool WearPickedUp(UCataclysmEquipmentComponent* Equipment, const FCataclysmItem& Item,
+							 ECataclysmGearSlot& OutSlot, FString& OutLine, int32 DifficultyTier = 0);
+
+	/** `CrossingFor` for an item that is in no carried slot, null answering as an empty slot does. Issue #2981. */
+	static FCataclysmThresholdCrossing CrossingOf(
+		UCataclysmEquipmentComponent* Equipment,
+		const FCataclysmItem* Item,
+		int32 DifficultyTier = 0,
+		ECataclysmGearSlot Into = ECataclysmGearSlot::Count);
+
+	/**
 	 * What putting on the item in a carried slot would do to the Worn Residue.
 	 * An empty slot answers the Worn Residue now for both totals, so it never
 	 * crosses. Issue #2687.
@@ -295,19 +336,27 @@ public:
 
 	/**
 	 * What crossing the threshold does, in the design's words: `docs/Cataclysm_GDD_v2.md`, "What crossing it does",
-	 * its first two sentences word for word. Issue #2688 added it when the mark and the double became real.
+	 * its first two sentences word for word, and since issue #2693 a third of this game's own: a kill by the double loses
+	 * the run. Issue #2688 added it when the mark and the double became real.
 	 */
 	static constexpr const TCHAR* ThresholdConsequence =
 		TEXT("The character is marked. On entering the next dungeon floor, a corrupted double of the character is "
-			 "placed in the dungeon and hunts the player: same class, same level, same equipment, same skills.");
+			 "placed in the dungeon and hunts the player: same class, same level, same equipment, same skills. If the "
+			 "double kills the player, the run is lost.");
+
+	/**
+	 * Whether the character wearing this stands at or past its tier's threshold with no mark, as one its double killed
+	 * does: the next thing that raises its residue asks the question (`FCataclysmThresholdCrossing::Crosses`). False for
+	 * equipment no character wears. Issue #2693.
+	 */
+	static bool StandsPastTheThresholdUnmarked(UCataclysmEquipmentComponent* Equipment);
 
 	/**
 	 * The question asked before an equip crosses the threshold, in one line.
 	 *
 	 * IT STATES THE TOTAL, THE THRESHOLD AND THE CONSEQUENCE, AND PROMISES NOTHING ELSE. Ruled 2026-11-01 that it
 	 * promises nothing that does not happen; the consequence, `ThresholdConsequence`, was added by issue #2688 once the
-	 * mark and the double that hunts a marked character existed. Being consumed is not mentioned: it does not exist
-	 * yet (#2693).
+	 * mark and the double that hunts a marked character existed, and by issue #2693 once a kill by it ended the run.
 	 */
 	static FString ThresholdQuestion(const FString& ItemName,
 									 const FCataclysmThresholdCrossing& Crossing);
@@ -429,9 +478,10 @@ public:
 	 *
 	 * A RESPEC OR A CHANGED ALLOCATION CAN TAKE THE OPTION AWAY while both hands
 	 * hold one, and the rules then allow only one. The weapon in Weapon2 goes to
-	 * the bag, or on the floor at `At` when the bag is full. The respec is never
-	 * refused for it; ruled 2026-09-24 as a judgement, recorded in
-	 * docs/DECISIONS.md.
+	 * the bag, or on the floor at `At` when the bag is full. A RESPEC NEVER REACHES
+	 * THE FLOOR since 2026-12-21: it is refused before anything changes when the bag
+	 * has no room (`RefusalForGivingUpBothHandsFull`). A change of gear or an
+	 * allocation handed over still can.
 	 *
 	 * @return TakenOff when it went to the bag, Dropped when it went on the
 	 *         floor, TheFloorRefusedIt when neither could take it and it is still
@@ -441,6 +491,18 @@ public:
 	static ECataclysmWearResult ReturnSecondTwoHandedWeapon(
 		UCataclysmInventoryComponent* Inventory,
 		UCataclysmEquipmentComponent* Equipment, UWorld* World, const FVector& At);
+
+	/**
+	 * Why the passive points that allow two two-handed weapons cannot be given back now, or empty when they can: two are
+	 * held and the bag has no room for the second. Ruled by the coordinating session on 2026-12-21, for the respec that
+	 * costs days and the console's free reset alike; it replaces that session's ruling of 2026-09-24 that a respec is
+	 * never refused, since a weapon left on a floor can be lost when that floor ends.
+	 *
+	 * ASKED OF THE HANDS AND THE BAG ALONE. Both Hands Full is the one source of the stat that allows the second
+	 * (`game/Data/PassiveEffects.csv`), so two held means the passive points are what allow it.
+	 */
+	static FString RefusalForGivingUpBothHandsFull(const UCataclysmInventoryComponent* Inventory,
+												   const UCataclysmEquipmentComponent* Equipment);
 
 	/** What a result should say to somebody, in one line. */
 	static FString Explain(ECataclysmWearResult Result);

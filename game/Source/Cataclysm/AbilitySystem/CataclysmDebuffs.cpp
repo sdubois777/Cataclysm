@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 
 // For asking a character what a stat is worth with its own state in hand,
 // rather than reading the attribute. Issue #1033.
@@ -21,7 +22,6 @@
 // For FGameplayEffectQuery, which is how the debuffs running on a character are
 // found. Issue #1070.
 #include "GameplayEffect.h"
-#include "GameplayTagsManager.h"
 
 const TCHAR* UCataclysmDebuffs::DurationStat = TEXT("debuff_duration_taken");
 
@@ -68,15 +68,26 @@ const int32 UCataclysmDebuffs::DebuffRootCount = UE_ARRAY_COUNT(DebuffRootNames)
 
 FGameplayTagContainer UCataclysmDebuffs::DebuffRoots()
 {
+	// EACH ROOT IS SEARCHED FOR ONCE (`FCataclysmNamedTag`), because the count of debuffs is read for every figure a
+	// character is asked for, many times in a frame. Issue #3032.
+	static const TArray<FCataclysmNamedTag> NamedRoots = []
+	{
+		TArray<FCataclysmNamedTag> Each;
+		for (int32 Index = 0; Index < DebuffRootCount; ++Index)
+		{
+			Each.Emplace(DebuffRootNames[Index]);
+		}
+		return Each;
+	}();
+
 	FGameplayTagContainer Roots;
-	for (int32 Index = 0; Index < DebuffRootCount; ++Index)
+	for (const FCataclysmNamedTag& Named : NamedRoots)
 	{
 		// ASKED FOR BY NAME AND NOT REQUIRED TO EXIST, the same way every other
 		// tag in this module is fetched. A vocabulary that has lost one leaves
 		// it out of the container instead of failing to start the game, and the
 		// count is then short by that branch rather than wrong about everything.
-		const FGameplayTag Tag = UGameplayTagsManager::Get().RequestGameplayTag(
-			FName(DebuffRootNames[Index]), /*ErrorIfNotFound=*/false);
+		const FGameplayTag Tag = Named.Get();
 		if (Tag.IsValid())
 		{
 			Roots.AddTag(Tag);
@@ -178,35 +189,35 @@ int32 UCataclysmDebuffs::CountCarriedOn(const UAbilitySystemComponent* AbilitySy
 	return CountsTwiceOn(AbilitySystem) ? Distinct * 2 : Distinct;
 }
 
-int32 UCataclysmDebuffs::Cleanse(AActor* Character)
+namespace
 {
-	UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Character);
-	if (!AbilitySystem)
+	/** What a cleanse removes, as tags an effect grants: the debuff roots, and a fear. */
+	FGameplayTagContainer CataclysmCleansableRoots()
 	{
-		return 0;
+		// AND A FEAR, which lies outside the debuff roots but is crowd control someone else put on the player, as a
+		// stun is; ruled on 2026-09-26. Its immunity stays, as the stun's does.
+		FGameplayTagContainer Roots = UCataclysmDebuffs::DebuffRoots();
+		Roots.AddTag(UCataclysmFear::FearedTag());
+		return Roots;
 	}
 
-	int32 Removed = 0;
-	// AND A FEAR, which lies outside the debuff roots but is crowd control someone else put on the player, as a
-	// stun is; ruled on 2026-09-26. Its immunity stays, as the stun's does.
-	FGameplayTagContainer Roots = DebuffRoots();
-	Roots.AddTag(UCataclysmFear::FearedTag());
-
-	// AN EMPTY CONTAINER WOULD MATCH EVERY EFFECT, buffs included, for the reason `HoldStep` gives, so nothing is
-	// removed when the vocabulary has lost every root. The announcement still goes, so the game mode's stacks clear.
-	if (!Roots.IsEmpty())
+	/** Every effect on a character that a cleanse removes. A copy of the handles, since removing one changes the source. */
+	TArray<FActiveGameplayEffectHandle> CataclysmCleansableEffectsOn(const UAbilitySystemComponent& AbilitySystem)
 	{
-		// THE CHARACTER, OR ITS ABILITY SYSTEM'S OWNER, IS ITSELF. A player's ability system belongs to its player
-		// state, and an effect the player put on itself names either the one or the other as its instigator.
-
-		// MATCHED ON THE TAGS THE EFFECT GRANTS, as `HoldStep` matches them; the match honours parents, so the three
-		// roots find every bleed, burn, curse and stun without listing them. A copy of the handles, since removing
-		// one changes the container they were read from.
-		const TArray<FActiveGameplayEffectHandle> Handles =
-			AbilitySystem->GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(Roots));
-		for (const FActiveGameplayEffectHandle& Handle : Handles)
+		TArray<FActiveGameplayEffectHandle> Found;
+		const FGameplayTagContainer Roots = CataclysmCleansableRoots();
+		// AN EMPTY CONTAINER WOULD MATCH EVERY EFFECT, buffs included, for the reason `HoldStep` gives, so nothing is
+		// answered when the vocabulary has lost every root.
+		if (Roots.IsEmpty())
 		{
-			const FActiveGameplayEffect* Effect = AbilitySystem->GetActiveGameplayEffect(Handle);
+			return Found;
+		}
+		// MATCHED ON THE TAGS THE EFFECT GRANTS, as `HoldStep` matches them; the match honours parents, so the three
+		// roots find every bleed, burn, curse and stun without listing them.
+		for (const FActiveGameplayEffectHandle& Handle :
+			 AbilitySystem.GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(Roots)))
+		{
+			const FActiveGameplayEffect* Effect = AbilitySystem.GetActiveGameplayEffect(Handle);
 			if (!Effect)
 			{
 				continue;
@@ -228,19 +239,97 @@ int32 UCataclysmDebuffs::Cleanse(AActor* Character)
 			{
 				continue;
 			}
-			if (AbilitySystem->RemoveActiveGameplayEffect(Handle))
-			{
-				++Removed;
-			}
+			Found.Add(Handle);
+		}
+		return Found;
+	}
+}
+
+int32 UCataclysmDebuffs::Cleanse(AActor* Character)
+{
+	UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Character);
+	if (!AbilitySystem)
+	{
+		return 0;
+	}
+
+	int32 Removed = 0;
+	for (const FActiveGameplayEffectHandle& Handle : CataclysmCleansableEffectsOn(*AbilitySystem))
+	{
+		if (AbilitySystem->RemoveActiveGameplayEffect(Handle))
+		{
+			++Removed;
 		}
 	}
 
+	// ANNOUNCED WHETHER OR NOT ANYTHING WAS REMOVED, so the game mode's stacks clear.
 	UCataclysmCombatEvents::NoteCleansed(Character);
 	return Removed;
 }
 
+const TCHAR* UCataclysmDebuffs::SpentOnABigHitStat = TEXT("debuff_spent_on_a_big_hit");
+
+bool UCataclysmDebuffs::RemoveTheOldest(UAbilitySystemComponent* AbilitySystem)
+{
+	if (!AbilitySystem)
+	{
+		return false;
+	}
+	const TArray<FActiveGameplayEffectHandle> Handles = CataclysmCleansableEffectsOn(*AbilitySystem);
+	const auto TagsItIsKnownBy = [AbilitySystem](const FActiveGameplayEffectHandle& Handle)
+	{
+		FGameplayTagContainer Granted;
+		if (const FActiveGameplayEffect* Effect = AbilitySystem->GetActiveGameplayEffect(Handle))
+		{
+			Effect->Spec.GetAllGrantedTags(Granted);
+		}
+		return Granted.Filter(CataclysmCleansableRoots());
+	};
+
+	FGameplayTagContainer Oldest;
+	float Since = 0.0f;
+	for (const FActiveGameplayEffectHandle& Handle : Handles)
+	{
+		const FActiveGameplayEffect* Effect = AbilitySystem->GetActiveGameplayEffect(Handle);
+		if (Effect && (Oldest.IsEmpty() || Effect->StartWorldTime < Since))
+		{
+			Since = Effect->StartWorldTime;
+			Oldest = TagsItIsKnownBy(Handle);
+		}
+	}
+
+	// ALL THAT CARRIES ITS NAME, for a debuff may be more than one effect.
+	bool bRemoved = false;
+	for (const FActiveGameplayEffectHandle& Handle : Handles)
+	{
+		if (TagsItIsKnownBy(Handle).HasAnyExact(Oldest))
+		{
+			bRemoved |= AbilitySystem->RemoveActiveGameplayEffect(Handle);
+		}
+	}
+	return bRemoved;
+}
+
+bool UCataclysmDebuffs::SpendOneOnABigHit(UCataclysmAbilitySystemComponent* Struck, float WouldTake, float MaximumHealth)
+{
+	const FName Waiting(SpentOnABigHitStat);
+	if (!Struck || !UCataclysmAbilitySystemComponent::IsBigHit(WouldTake, MaximumHealth)
+		|| Struck->StatForSkill(FName(SpentOnABigHitStat), FGameplayTagContainer(), 0.0f) <= 0.0f
+		|| Struck->TriggerCoolingDown(Waiting) || !RemoveTheOldest(Struck))
+	{
+		return false;
+	}
+	Struck->StartWait(Waiting, SpentOnABigHitEverySeconds);
+	return true;
+}
+
 bool UCataclysmDebuffs::ShareADebuff(const UAbilitySystemComponent* AbilitySystem,
 									 const AActor* Other)
+{
+	return CountSharedWith(AbilitySystem, Other) > 0;
+}
+
+int32 UCataclysmDebuffs::CountSharedWith(const UAbilitySystemComponent* AbilitySystem, const AActor* Other)
 {
 	const FGameplayTagContainer Mine = TagsOn(AbilitySystem);
 	if (Mine.IsEmpty())
@@ -248,21 +337,18 @@ bool UCataclysmDebuffs::ShareADebuff(const UAbilitySystemComponent* AbilitySyste
 		// A CHARACTER SUFFERING FROM NOTHING SHARES NOTHING, which is the
 		// ordinary answer for everybody but a hurt Masochist, and it is asked
 		// first because it is the cheap half.
-		return false;
+		return 0;
 	}
 
-	const FGameplayTagContainer Theirs = TagsOnActor(Other);
-	for (const FGameplayTag& Tag : Theirs)
+	int32 Shared = 0;
+	for (const FGameplayTag& Tag : TagsOnActor(Other))
 	{
 		// EXACTLY, NOT BY THE PARENT BRANCH. See the header: burning and
 		// bleeding are both `Keyword.DoT` and are not the same debuff.
-		if (Mine.HasTagExact(Tag))
-		{
-			return true;
-		}
+		Shared += Mine.HasTagExact(Tag) ? 1 : 0;
 	}
 
-	return false;
+	return Shared > 0 && CountsTwiceOn(AbilitySystem) ? Shared * 2 : Shared;
 }
 
 float UCataclysmDebuffs::DamageAgainstSharedDebuff(
@@ -333,35 +419,53 @@ float UCataclysmDebuffs::BleedLeftLaidBy(const AActor* Carrier, const AActor* Ap
 AActor* UCataclysmDebuffs::StrongestEnemyNear(const AActor* Of, const AActor* Asker, float RadiusCm,
 											 const TArray<const AActor*>& Excluding)
 {
+	const TArray<AActor*> Ordered = EnemiesNearStrongestFirst(Of, Asker, RadiusCm, Excluding);
+	return Ordered.IsEmpty() ? nullptr : Ordered[0];
+}
+
+TArray<AActor*> UCataclysmDebuffs::EnemiesNearStrongestFirst(const AActor* Of, const AActor* Asker, float RadiusCm,
+															 const TArray<const AActor*>& Excluding)
+{
+	struct FStrength
+	{
+		AActor* Enemy = nullptr;
+		int32 Rung = -1;
+		float Health = 0.0f;
+	};
+	TArray<FStrength> Found;
 	const UWorld* World = Of ? Of->GetWorld() : nullptr;
-	if (!World || !Asker)
+	if (World && Asker)
 	{
-		return nullptr;
-	}
-	AActor* Strongest = nullptr;
-	int32 BestRung = -2;
-	float BestHealth = -1.0f;
-	// NEAREST FIRST, so a tie on rung and health keeps the nearer.
-	for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(World, Asker, Of->GetActorLocation(), RadiusCm))
-	{
-		// AND ANY THE CALLER LEAVES OUT: a second Shadow mark is never put on the creature the first is on (the Death
-		// trees' slice C6e).
-		if (Candidate == Of || UCataclysmSkillEffects::IsDead(Candidate) || Excluding.Contains(Candidate))
+		for (AActor* Candidate :
+			 UCataclysmTargeting::FindEnemiesInSphere(World, Asker, Of->GetActorLocation(), RadiusCm))
 		{
-			continue;
-		}
-		const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Candidate);
-		const int32 Rung = Enemy ? Enemy->RarityStep : -1;
-		const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Candidate);
-		const float Health = Theirs ? Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : 0.0f;
-		if (Rung > BestRung || (Rung == BestRung && Health > BestHealth))
-		{
-			Strongest = Candidate;
-			BestRung = Rung;
-			BestHealth = Health;
+			// AND ANY THE CALLER LEAVES OUT: a second Shadow mark is never put on the creature the first is on (the
+			// Death trees' slice C6e).
+			if (Candidate == Of || UCataclysmSkillEffects::IsDead(Candidate) || Excluding.Contains(Candidate))
+			{
+				continue;
+			}
+			const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Candidate);
+			const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Candidate);
+			FStrength& Each = Found.AddDefaulted_GetRef();
+			Each.Enemy = Candidate;
+			Each.Rung = Enemy ? Enemy->RarityStep : -1;
+			Each.Health =
+				Theirs ? Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : 0.0f;
 		}
 	}
-	return Strongest;
+	// THE SEARCH ANSWERS NEAREST FIRST AND A STABLE SORT KEEPS THAT ORDER, so a tie on rung and health keeps the nearer.
+	Found.StableSort([](const FStrength& A, const FStrength& B)
+	{
+		return A.Rung != B.Rung ? A.Rung > B.Rung : A.Health > B.Health;
+	});
+	TArray<AActor*> Ordered;
+	Ordered.Reserve(Found.Num());
+	for (const FStrength& Each : Found)
+	{
+		Ordered.Add(Each.Enemy);
+	}
+	return Ordered;
 }
 
 bool UCataclysmDebuffs::PassBleedLeftToStrongest(AActor* Applier, AActor* Dead, float Seconds)
@@ -398,8 +502,8 @@ bool UCataclysmDebuffs::CarriesPoisonOrBleedLaidBy(const AActor* Carrier, const 
 		return false;
 	}
 	FGameplayTagContainer Kinds;
-	const FGameplayTag Poison =
-		FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Poison")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag NamedPoison(TEXT("Keyword.DoT.Poison"));
+	const FGameplayTag Poison = NamedPoison.Get();
 	if (Poison.IsValid())
 	{
 		Kinds.AddTag(Poison);
@@ -427,8 +531,8 @@ bool UCataclysmDebuffs::CarriesPoisonOrBleedLaidBy(const AActor* Carrier, const 
 bool UCataclysmDebuffs::CarriesPoisonLaidBy(const AActor* Carrier, const AActor* Applier)
 {
 	const UAbilitySystemComponent* Theirs = Carrier && Applier ? UCataclysmTargeting::AbilitySystemOf(Carrier) : nullptr;
-	const FGameplayTag Poison =
-		FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Poison")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag NamedPoison(TEXT("Keyword.DoT.Poison"));
+	const FGameplayTag Poison = NamedPoison.Get();
 	if (!Theirs || !Poison.IsValid())
 	{
 		return false;
@@ -445,40 +549,85 @@ bool UCataclysmDebuffs::CarriesPoisonLaidBy(const AActor* Carrier, const AActor*
 	return false;
 }
 
+namespace CataclysmDebuffsNecrosis
+{
+	/** The running Necroses on `Theirs` whose effects name `Applier` as their instigator. */
+	TArray<FActiveGameplayEffectHandle> LaidBy(const UAbilitySystemComponent& Theirs, const AActor* Applier)
+	{
+		TArray<FActiveGameplayEffectHandle> Laid;
+		const FGameplayTag Necrosis = UCataclysmDebuffs::NecrosisTag();
+		if (!Applier || !Necrosis.IsValid())
+		{
+			return Laid;
+		}
+		for (const FActiveGameplayEffectHandle& Handle :
+			 Theirs.GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Necrosis))))
+		{
+			const FActiveGameplayEffect* Active = Theirs.GetActiveGameplayEffect(Handle);
+			if (Active && Active->Spec.GetContext().GetInstigator() == Applier)
+			{
+				Laid.Add(Handle);
+			}
+		}
+		return Laid;
+	}
+}
+
+bool UCataclysmDebuffs::CarriesNecrosisLaidBy(const AActor* Carrier, const AActor* Applier)
+{
+	const UAbilitySystemComponent* Theirs = Carrier ? UCataclysmTargeting::AbilitySystemOf(Carrier) : nullptr;
+	return Theirs && !CataclysmDebuffsNecrosis::LaidBy(*Theirs, Applier).IsEmpty();
+}
+
+bool UCataclysmDebuffs::EndNecrosisLaidBy(AActor* Carrier, const AActor* Applier)
+{
+	UAbilitySystemComponent* Theirs = Carrier ? UCataclysmTargeting::AbilitySystemOf(Carrier) : nullptr;
+	if (!Theirs)
+	{
+		return false;
+	}
+	const TArray<FActiveGameplayEffectHandle> Laid = CataclysmDebuffsNecrosis::LaidBy(*Theirs, Applier);
+	for (const FActiveGameplayEffectHandle& Handle : Laid)
+	{
+		Theirs->RemoveActiveGameplayEffect(Handle);
+	}
+	return !Laid.IsEmpty();
+}
+
 FGameplayTag UCataclysmDebuffs::BleedTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Keyword.DoT.Bleed")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Keyword.DoT.Bleed"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDebuffs::NecrosisTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Keyword.DoT.Necrosis")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Keyword.DoT.Necrosis"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDebuffs::CrippleTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Status.Debuff.Cripple")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Cripple"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDebuffs::WeakenTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Status.Debuff.Weaken")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Weaken"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDebuffs::DamageOverTimeTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Keyword.DoT")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Keyword.DoT"));
+	return Named.Get();
 }
 
 FGameplayTag UCataclysmDebuffs::VoidSplinterTag()
 {
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Keyword.DoT.VoidSplinter")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Keyword.DoT.VoidSplinter"));
+	return Named.Get();
 }
 
 bool UCataclysmDebuffs::IsBleeding(const UAbilitySystemComponent* AbilitySystem)
@@ -559,8 +708,10 @@ bool UCataclysmDebuffs::DoNotExpireOn(
 
 const TCHAR* UCataclysmDebuffs::GroundDownMetresStat =
 	TEXT("enemies_near_slowed_within_metres");
-const TCHAR* UCataclysmDebuffs::GroundDownPercentStat =
-	TEXT("enemies_near_slowed_percent");
+const TCHAR* UCataclysmDebuffs::GroundDownPercentPerSecondStat =
+	TEXT("enemies_near_slowed_percent_per_second");
+const TCHAR* UCataclysmDebuffs::GroundDownMostPercentStat =
+	TEXT("enemies_near_slowed_most_percent");
 
 int32 UCataclysmDebuffs::GroundDownStep(AActor* Character, float StepSeconds)
 {
@@ -580,25 +731,27 @@ int32 UCataclysmDebuffs::GroundDownStep(AActor* Character, float StepSeconds)
 
 	const float Metres = Mine->StatForSkill(
 		FName(GroundDownMetresStat), FGameplayTagContainer(), 0.0f);
-	const float Percent = Mine->StatForSkill(
-		FName(GroundDownPercentStat), FGameplayTagContainer(), 0.0f);
-	if (Metres <= 0.0f || Percent <= 0.0f)
+	const float PerSecond = Mine->StatForSkill(
+		FName(GroundDownPercentPerSecondStat), FGameplayTagContainer(), 0.0f);
+	const float Most = Mine->StatForSkill(
+		FName(GroundDownMostPercentStat), FGameplayTagContainer(), 0.0f);
+	if (Metres <= 0.0f || PerSecond <= 0.0f || Most <= 0.0f)
 	{
 		return 0;
 	}
 
 	const float Until = World->GetTimeSeconds() + GroundDownHeldSteps * StepSeconds;
-	int32 Slowed = 0;
+	int32 Near = 0;
 	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(
 			 World, Character, Character->GetActorLocation(), Metres * 100.0f))
 	{
 		if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy))
 		{
-			Creature->NoteGroundDown(Percent, Until);
-			++Slowed;
+			Creature->NoteNearGroundDown(PerSecond, Most, Until);
+			++Near;
 		}
 	}
-	return Slowed;
+	return Near;
 }
 
 const TCHAR* UCataclysmDebuffs::NowhereToRunMetresStat =
@@ -850,7 +1003,11 @@ int32 UCataclysmDebuffs::HoldStep(AActor* Character, float StepSeconds)
 		return 0;
 	}
 
-	const FGameplayTagContainer Roots = DebuffRoots();
+	// NOT THE STUN, which always ends: "Debuffs on you, except a stun, no longer
+	// expire". A stun is an effect of its own granting this one tag, so leaving
+	// its root out of the query leaves out the whole of it and nothing else.
+	FGameplayTagContainer Roots = DebuffRoots();
+	Roots.RemoveTag(UCataclysmSkillEffects::StunnedTag());
 	if (Roots.IsEmpty())
 	{
 		// THE VOCABULARY HAS LOST EVERY ROOT, which `DebuffRoots` allows rather

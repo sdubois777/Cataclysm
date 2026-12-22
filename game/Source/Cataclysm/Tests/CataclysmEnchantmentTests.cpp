@@ -39,6 +39,12 @@
  *
  * EVERY DRAW IS SEEDED. An unseeded sampling test fails once a month and is then
  * ignored.
+ *
+ * A TEST THAT DRAWS THOUSANDS OF TIMES MAKES ONE POOL AND DRAWS FROM IT
+ * (`RollEnchantmentsFrom`), since 2026-12-21: with a pool made for each draw, as
+ * `RollEnchantments` makes one for each item, two of the tests below took 98
+ * seconds between them in one whole run. CataclysmEnchantmentPoolTests.cpp checks
+ * that the two draw the same pairs from the same seed.
  */
 
 namespace CataclysmEnchantmentTest
@@ -369,14 +375,14 @@ bool FCataclysmEnchantmentASetCanBeRolled::RunTest(const FString&)
 	// ENOUGH DRAWS THAT ZERO WOULD MEAN SOMETHING. A set is about one draw in
 	// 150, so 4,000 pairs expects about 26. Seeded, because an unseeded
 	// sampling test fails once a month and is then ignored.
+	const FCataclysmEnchantmentPool Pool = FDrop::EnchantmentPoolFor(Positive, Negative, TEXT("Chest"));
 	FRandomStream Stream(20260908);
 	int32 SetsSeen = 0;
 	int32 PairsDrawn = 0;
 	for (int32 Item = 0; Item < 4000; ++Item)
 	{
 		TArray<FCataclysmRolledEnchantment> Rolled;
-		if (!FDrop::RollEnchantments(Positive, Negative, TEXT("Chest"), 1,
-									 Stream, Rolled))
+		if (!FDrop::RollEnchantmentsFrom(Pool, 1, Stream, Rolled))
 		{
 			AddError(TEXT("A one-enchantment roll on a chest failed."));
 			return false;
@@ -438,13 +444,13 @@ bool FCataclysmEnchantmentSetBringsItsOwnDrawback::RunTest(const FString&)
 		DrawbackFor.Add(Each.Representative, Each.Negative);
 	}
 
+	const FCataclysmEnchantmentPool Pool = FDrop::EnchantmentPoolFor(Positive, Negative, TEXT("Chest"));
 	FRandomStream Stream(775533);
 	int32 Checked = 0;
 	for (int32 Item = 0; Item < 4000; ++Item)
 	{
 		TArray<FCataclysmRolledEnchantment> Rolled;
-		if (!FDrop::RollEnchantments(Positive, Negative, TEXT("Chest"), 4,
-									 Stream, Rolled))
+		if (!FDrop::RollEnchantmentsFrom(Pool, 4, Stream, Rolled))
 		{
 			AddError(TEXT("A four-enchantment roll on a chest failed."));
 			return false;
@@ -579,12 +585,12 @@ bool FCataclysmEnchantmentEverySetIsReachable::RunTest(const FString&)
 		SeenByRepresentative.Add(Each.Representative, 0);
 	}
 
+	const FCataclysmEnchantmentPool Pool = FDrop::EnchantmentPoolFor(Positive, Negative, TEXT("Chest"));
 	FRandomStream Stream(4242);
 	for (int32 Item = 0; Item < 30000; ++Item)
 	{
 		TArray<FCataclysmRolledEnchantment> Rolled;
-		if (!FDrop::RollEnchantments(Positive, Negative, TEXT("Chest"), 1,
-									 Stream, Rolled))
+		if (!FDrop::RollEnchantmentsFrom(Pool, 1, Stream, Rolled))
 		{
 			AddError(TEXT("A one-enchantment roll on a chest failed."));
 			return false;
@@ -639,6 +645,7 @@ bool FCataclysmEnchantmentSetsShareTheWeightOneBand::RunTest(const FString&)
 	const TSet<FName> SetRepresentatives = RepresentativesOf(Sets);
 	TSet<FName> WeightOneRows(ByWeight[0]);
 
+	const FCataclysmEnchantmentPool Pool = FDrop::EnchantmentPoolFor(Positive, Negative, TEXT("Chest"));
 	FRandomStream Stream(90807);
 	int32 SetsSeen = 0;
 	int32 WeightOneSeen = 0;
@@ -646,8 +653,7 @@ bool FCataclysmEnchantmentSetsShareTheWeightOneBand::RunTest(const FString&)
 	for (int32 Item = 0; Item < Draws; ++Item)
 	{
 		TArray<FCataclysmRolledEnchantment> Rolled;
-		if (!FDrop::RollEnchantments(Positive, Negative, TEXT("Chest"), 1,
-									 Stream, Rolled))
+		if (!FDrop::RollEnchantmentsFrom(Pool, 1, Stream, Rolled))
 		{
 			AddError(TEXT("A one-enchantment roll on a chest failed."));
 			return false;
@@ -978,6 +984,7 @@ bool FCataclysmEnchantmentWeightIsApplied::RunTest(const FString&)
 	// WHAT THIS CATCHES THAT THE LADDER TEST DOES NOT. EnchantmentDrawWeight can
 	// be perfectly right while RollEnchantments ignores it and picks uniformly.
 	// Only a sample can tell those apart.
+	const FCataclysmEnchantmentPool Pool = FDrop::EnchantmentPoolFor(Positive, Negative, TEXT("Chest"));
 	FRandomStream Stream(90712);
 	TMap<int32, int32> DrawsByWeight;
 	constexpr int32 Draws = 4000;
@@ -985,8 +992,7 @@ bool FCataclysmEnchantmentWeightIsApplied::RunTest(const FString&)
 	for (int32 Try = 0; Try < Draws; ++Try)
 	{
 		TArray<FCataclysmRolledEnchantment> Rolled;
-		if (!FDrop::RollEnchantments(Positive, Negative, TEXT("Chest"), 1,
-									 Stream, Rolled))
+		if (!FDrop::RollEnchantmentsFrom(Pool, 1, Stream, Rolled))
 		{
 			AddError(TEXT("A single enchantment could not be drawn."));
 			return false;
@@ -1136,8 +1142,7 @@ bool FCataclysmEnchantmentWeightIsApplied::RunTest(const FString&)
 	for (int32 Try = 0; Try < Draws; ++Try)
 	{
 		TArray<FCataclysmRolledEnchantment> Rolled;
-		if (!FDrop::RollEnchantments(Positive, Negative, TEXT("Chest"), 1,
-									 DrawbackStream, Rolled))
+		if (!FDrop::RollEnchantmentsFrom(Pool, 1, DrawbackStream, Rolled))
 		{
 			AddError(TEXT("A single enchantment could not be drawn."));
 			return false;

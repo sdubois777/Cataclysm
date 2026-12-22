@@ -6,6 +6,7 @@ so a creature's first think depended on how many enemies earlier tests had posse
 with an enemy alive could give one result alone and another in the whole suite: #2811's two tests did, in window D.
 The count is now
 kept per world. In play nothing changes inside a world, and creatures of two worlds never share a timer manager.
+`FCataclysmTimerSpread` keeps it since 2026-12-21, for the thinking and for every character's quarter-second step.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so
 `Cataclysm.AI.ACreaturesFirstThinkDependsOnlyOnItsOwnWorld` never runs on a pull request.
@@ -17,7 +18,7 @@ import pathlib
 import re
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-CONTROLLER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character" / "CataclysmEnemyController.cpp"
+CHARACTER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character"
 
 
 def code(path: pathlib.Path) -> str:
@@ -27,15 +28,25 @@ def code(path: pathlib.Path) -> str:
     return re.sub(r"//[^\n]*", " ", text)
 
 
-def test_the_first_think_is_staggered_by_the_worlds_own_count() -> None:
-    text = code(CONTROLLER)
-    assert re.search(r"TMap<\s*TObjectKey<\s*UWorld\s*>\s*,\s*uint32\s*>\s+GCataclysmEnemyControllerPossessionsByWorld",
-                     text), "the possession count is not kept per world"
-    assert not re.search(r"\buint32\s+GCataclysmEnemyControllerPossessions\s*=", text), (
-        "a process-wide possession count came back, so a first think depends on what earlier tests possessed")
-    assert re.search(r"FirstThinkDelaySeconds\(\s*TakeThePossessionCountIn\(\s*World\s*\)\s*\)", text), (
-        "OnPossess does not stagger the first think by its world's own count")
-    take = text[text.index("uint32 TakeThePossessionCountIn("):]
-    take = take[:take.index("\n\t}\n") if "\n\t}\n" in take else len(take)]
+def test_the_count_is_kept_for_each_world_and_forgotten_with_it() -> None:
+    assert re.search(r"TMap<\s*TObjectKey<\s*UWorld\s*>\s*,\s*FStarted\s*>\s+StartedByWorld", code(CHARACTER / "CataclysmTimerSpread.h")), (
+        "the count of the timers started is not kept per world")
+    text = code(CHARACTER / "CataclysmTimerSpread.cpp")
+    take = text[text.index("FCataclysmTimerSpread::StartedIn("):]
+    assert "FindOrAdd(TObjectKey<UWorld>(World))" in take, "the count taken is not the world's own"
     assert "ResolveObjectPtr() == nullptr" in take and "RemoveCurrent()" in take, (
         "the counts of worlds that are gone are never removed, so the map grows with every test world")
+
+
+def test_the_first_think_is_staggered_by_the_worlds_own_count() -> None:
+    text = code(CHARACTER / "CataclysmEnemyController.cpp")
+    assert not re.search(r"\buint32\s+GCataclysmEnemyControllerPossessions\s*=", text), (
+        "a process-wide possession count came back, so a first think depends on what earlier tests possessed")
+    assert re.search(r"NextFirstDelaySeconds\(\s*World\s*,\s*ThinkIntervalSeconds\s*\)", text), (
+        "OnPossess does not stagger the first think by its world's own count")
+
+
+def test_the_first_quarter_second_step_is_staggered_too() -> None:
+    text = code(CHARACTER / "CataclysmCharacterBase.cpp")
+    assert re.search(r"NextFirstDelaySeconds\(\s*World\s*,\s*UCataclysmRegeneration::StepSeconds\s*\)", text), (
+        "every character waits the same first delay again, so creatures made in one frame take every step in one frame")

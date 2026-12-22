@@ -10,6 +10,7 @@
 
 class ACataclysmMinion;
 class UAbilitySystemComponent;
+class UCataclysmGameplayAbility;
 class UCataclysmSummonSkill;
 struct FCataclysmMinionTypeRow;
 struct FCataclysmStatConditions;
@@ -61,11 +62,33 @@ public:
 
 	/**
 	 * The share of its type row's health and blow it was raised with: a husk raised at a share of a husk's figures
-	 * (`RaiseHusk`), so a change reaches it at that share. One for every other minion. A save does not keep them, so a
-	 * loaded risen husk takes a later change whole; it lasts seconds.
+	 * (`RaiseHusk`), or what a summon skill raises at a share (`UCataclysmSummonSkill::SummonHealthAndDamageStat`), so a
+	 * change reaches it at that share. One for every other minion. A save keeps both since 2026-12-21: a permanent
+	 * minion raised at a share outlives a load, where a risen husk lasts seconds.
 	 */
 	float HealthShare = 1.0f;
 	float DamageShare = 1.0f;
+
+	/**
+	 * The rung of the enemies' rarity it took from the remains it was raised on (Grave Robber, 2026-12-21,
+	 * `UCataclysmRemains::RarityTakenFrom`); 0 for every other minion. Its reserve is priced by it, at the raise and again
+	 * when its skill's level rises (`UCataclysmSummonSkill::FervourReserveOfOne`). A save keeps it.
+	 */
+	int32 RaisedAtRarityStep = 0;
+
+	/** The world's time when it last took a hit for its summoner (Bone Armour, 2026-12-21); below nought for never. */
+	double TookAHitAtSeconds = -1.0;
+
+	/** The world's time when it last struck an enemy its summoner hit (Strength in Numbers); below nought for never. */
+	double StruckWithYouAtSeconds = -1.0;
+
+	/**
+	 * Between how many minions the Fervour one of its skill's reserves was shared when it rose: two for each of the pair a
+	 * row lets Exhume raise "for the Fervour of one" (`UCataclysmSummonSkill::SummonReserveSharedWithStat`), one for every
+	 * other minion. A new level of the skill prices its reserve again by this (`UCataclysmSkillLevels::RepriceReservesOf`)
+	 * and not by what is worn then. Saved, as the two shares above are. 2026-12-21.
+	 */
+	float ReserveSharedBetween = 1.0f;
 
 	/** Whether the type row's figures below were recorded at the summoning. A save does not keep them: `Spawn` does. */
 	bool bRowFiguresKnown = false;
@@ -154,6 +177,16 @@ public:
 	static const TCHAR* LoneRevenantHeldStat;
 	/** The reserve's "more" bucket: Lone Revenant's "reserve 300% more Fervour". Read by `ReserveMultiplier`. */
 	static const TCHAR* ReserveStat;
+	/** Grave Pact: the per cent of its maximum health a permanent minion is restored to when another dies in its place. */
+	static const TCHAR* AnotherDiesForAPermanentOneStat;
+	/** Strength in Numbers: the per cent of its own blow a minion deals to an enemy near it that you hit. */
+	static const TCHAR* StrikesWhatYouHitPercentStat;
+	/** Bone Armour: the per cent of your maximum health a hit must be above for a minion to take it for you. */
+	static const TCHAR* TakesHitsAbovePercentStat;
+	/** Bound Bones: a flag; a hit one of your minions takes is divided among all of them. */
+	static const TCHAR* HitsDividedStat;
+	/** Gathering Dark: how many metres from you a minion may stand for a skill the row reaches to start from it. */
+	static const TCHAR* SkillStartsFromMinionMetresStat;
 
 	// ------------------------------------------------------------------ figures
 
@@ -165,6 +198,15 @@ public:
 	static constexpr float SecondRisesBesideCm = 100.0f;
 	/** Grave Swap: how near the aimed point a minion must stand to be the one swapped with. A judgement, 2 m. */
 	static constexpr float GraveSwapAimToleranceCm = 200.0f;
+	/** Grave Pact's "within 8 metres", from the minion that would die. The sentence's own figure. */
+	static constexpr float AnotherDiesReachCm = 800.0f;
+	/** Strength in Numbers' two figures, the sentence's own: how near the enemy the minion stands, and how often one strikes. */
+	static constexpr float StrikesWithYouReachCm = 1000.0f;
+	static constexpr double OneStrikesWithYouEverySeconds = 1.0;
+	/** Bone Armour's three figures, the sentence's own: how near the minion stands, and how long one and all of them rest. */
+	static constexpr float TakesAHitReachCm = 600.0f;
+	static constexpr double OneTakesAHitEverySeconds = 20.0;
+	static constexpr double AllTakeAHitEverySeconds = 4.0;
 
 	// ------------------------------------------------------------------ what a permanent minion is
 
@@ -308,6 +350,18 @@ public:
 	// ------------------------------------------------------------------ summoning
 
 	/**
+	 * Reforged: "A skill that raises permanent minions costs no Fervour when too much of your Fervour is reserved to pay
+	 * for it." Whether that is so of `Skill` at `Cost`: it raises permanent minions and takes no creature, `Commander` has
+	 * the node, and the pool could not hold the cost beside what it reserves. A pool that could hold it and is not full
+	 * enough yet pays as ever.
+	 *
+	 * ASKED IN ONE PLACE, `UCataclysmGameplayAbility::FervourCostFor`, so the check, the payment and the skill bar agree.
+	 * The owner's tree edit of 2026-12-21: such a skill costs as much Fervour as its raise reserves, so until then a pool
+	 * with no room for a raise could not pay for the use either, and the heal in `AfterASummon` was never reached.
+	 */
+	static bool CostsNoFervourForWantOfRoom(const AActor* Commander, const UCataclysmGameplayAbility* Skill, float Cost);
+
+	/**
 	 * After a summon skill's press: Bone Lord's extra permanent minions when it raised any, and Reforged's heal when it
 	 * raised none for want of room. Nothing for a row that does not make permanent minions.
 	 *
@@ -339,6 +393,23 @@ public:
 
 	// ------------------------------------------------------------------ deaths
 
+	/**
+	 * Grave Pact: "When damage would kill one of your permanent minions, the minion nearest to it that has a lifespan,
+	 * within 8 metres, dies instead, and the permanent one is restored to 30% of its maximum health." The owner's
+	 * Necromancer tree edit of 2026-12-21, for a keystone that gave your minions 30% less damage taken.
+	 *
+	 * ASKED BY `UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero`, WHERE EVERY WRITE OF HEALTH AT NOUGHT BEGINS A
+	 * DEATH, after Eternal Army, which keeps a minion at 1 health with nobody dying for it. So a minion Sacrificial Ward
+	 * would spend is answered as one a hit would kill.
+	 *
+	 * WHAT DIES INSTEAD is a raised minion with a lifespan: not a thrall, a permanent minion or a giant, which have none, and
+	 * not a machine. Its death is an ordinary one, so every node on a minion's death pays, and nobody's kill, as the
+	 * minion Sacrificial Ward spends is.
+	 *
+	 * @return whether another died in place of `Dying`, which then stands
+	 */
+	static bool AnotherDiesFor(AActor* Dying);
+
 	/** What `FollowerDied` did. */
 	static constexpr int32 NothingRose = 0;
 	static constexpr int32 RoseAsAHusk = 1;
@@ -361,6 +432,15 @@ public:
 	 * @return what rose, or null
 	 */
 	static ACataclysmMinion* EnemyDied(AActor* Dying);
+
+	/**
+	 * Set what has just risen to a share of its type row's maximum health and of its own blow, full of health, and keep
+	 * the two shares on its army mark, so a later change to its row's figures reaches it at the share it was raised with.
+	 * `RaiseHusk`, `UCataclysmSummonSkill::RecordTheSkillOn` and `UCataclysmRemains::RaiseOn` call it as the body rises, and
+	 * TWO SHARES MULTIPLY: Exhume's Reaper at 60%, raised on an Elite's remains, has 60% of 185%. A health share of nought
+	 * or less, and a blow share below nought, leave that figure alone.
+	 */
+	static void RaiseAtAShareOfItsRow(ACataclysmMinion* Risen, float HealthShare, float DamageShare);
 
 	/**
 	 * Raise Shallow Graves' husk for `Commander` at `Where`, if its pool can hold the husk's reserve. Its health and blow
@@ -397,6 +477,73 @@ public:
 	 */
 	static float SplitWithMinions(const UAbilitySystemComponent* Defender, AActor* Attacker, float Damage,
 								  bool bIsDamageOverTime);
+
+	// ------------------------------------------------------------------ Strength in Numbers
+
+	/**
+	 * STRENGTH IN NUMBERS, the owner's Necromancer tree edit of 2026-12-21: "When you hit an enemy, each of your minions
+	 * within 10 metres of it strikes it too, at most once a second each, for 25% of the damage of that minion's own hits.
+	 * These strikes count as the minions' own hits and kills and never set off more of them."
+	 *
+	 * REMEMBERS THE ENEMY, AND THE MINIONS STRIKE WHEN THE FRAME'S TIMERS NEXT RUN (`StrikeWithYou`). A hit is announced
+	 * before its damage is written to its target's health, so a strike dealt inside the announcement could kill an enemy
+	 * the hit itself is about to kill, and the kill would be the minion's.
+	 *
+	 * Called by `ACataclysmPlayerCharacter::OnSomethingWasHit` for every hit that raises `hit_dealt`, a follower's under
+	 * Conduit included, except one of these strikes (`FCataclysmHitNotice::bStrikeWithTheSummoner`).
+	 */
+	static void NoteYourHit(AActor* Commander, AActor* Struck);
+
+	/**
+	 * Have each of `Commander`'s minions that is rested, can act and is not fleeing strike the enemy nearest to it of those
+	 * hit since this last ran, from where it stands. An enemy that has died since is not struck, and uses nobody's turn. A
+	 * placed machine does not strike. A thrall deals its blow at once, as a minion does, with no swing.
+	 */
+	static void StrikeWithYou(AActor* Commander);
+
+	// ------------------------------------------------------------------ Bone Armour
+
+	/**
+	 * BONE ARMOUR, the owner's Necromancer tree edit of 2026-12-21: "A hit of more than 10% of your maximum health, counted
+	 * before your defences, is taken for you by your nearest minion within 6 metres that can. Each minion can do this once
+	 * every 20 seconds, all of them together once every 4 seconds." The whole hit, as sent, goes from `Attacker` to that
+	 * minion, which meets it with its own defences. A thrall, the Abomination and the Bone Colossus can; a placed machine
+	 * cannot. Called by `UCataclysmVitalAttributeSet` for a hit and never a tick, after Interpose's roll, so a hit Interpose
+	 * takes uses nobody's turn.
+	 *
+	 * @return what is left for `Defender`: nought when a minion took it, else `Damage`
+	 */
+	static float LeftAfterAMinionTakes(const UAbilitySystemComponent* Defender, AActor* Attacker, float Damage);
+
+	// ------------------------------------------------------------------ Bound Bones
+
+	/**
+	 * BOUND BONES, the same edit: "Each hit one of your minions takes, up to that minion's maximum health, is divided among
+	 * all your minions in proportion to their maximum health. Damage over time is not divided." So each of them loses the
+	 * same share of its maximum health, before its own defences. Thralls and the two giants are among them, wherever they
+	 * stand; placed machines are not.
+	 *
+	 * THE STRUCK MINION'S OWN PART IS ANSWERED, and the others' are sent when the frame's timers next run, all of the
+	 * frame's hits together (`SendDividedHits`). An area attack on 45 husks is then 90 blows and not 45 times 45.
+	 * `Damage` unchanged for what is nobody's minion, and for a commander who does not hold the row. Called by
+	 * `UCataclysmVitalAttributeSet` for a hit that is not itself such a part, or a hit would be divided without end.
+	 */
+	static float OwnPartOfADividedHit(AActor* Struck, AActor* Attacker, float Damage);
+
+	/** Send `Commander`'s minions their parts of the hits divided since it last ran. See `OwnPartOfADividedHit`. */
+	static void SendDividedHits(AActor* Commander);
+
+	// ------------------------------------------------------------------ Gathering Dark
+
+	/**
+	 * GATHERING DARK, the same edit: "Your Heavy skills start from you or from a minion of yours within 15 metres, whichever
+	 * is nearest to where you aim, and do not detonate that minion." The minion of `User`'s that a skill of these tags aimed
+	 * at `Aim` starts from, or null for one that starts from the user. The row's required tag keeps it to Heavy skills. The
+	 * 15 metres are from the user; "nearest" is along the ground, and a tie is the user's. Thralls and the two giants are
+	 * among the minions; placed machines are not. Asked by `UCataclysmSkillTemplate::ChooseWhereItStarts`, and by the press
+	 * of a Heavy key an item turned into a gadget or a trap, which is put down where the skill would have started.
+	 */
+	static AActor* MinionASkillStartsFrom(AActor* User, const FGameplayTagContainer& SkillTags, const FVector& Aim);
 
 	// ------------------------------------------------------------------ chance
 

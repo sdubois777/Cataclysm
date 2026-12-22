@@ -25,6 +25,7 @@
 #include "AbilitySystem/CataclysmWoundBurst.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Components/BoxComponent.h"
 #include "EngineUtils.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Engine/TargetPoint.h"
@@ -949,6 +950,82 @@ bool FCataclysmGraveReturnRowsCombineTest::RunTest(const FString&)
 	TestTrue(TEXT("to within 6 m of the point it returned to"), Apart(Second, Away) < 6.0f * M);
 	TestTrue(TEXT("AND LEAVES ITS OWN MARK AT THE ORIGIN"),
 			 Skill->HasMark() && FVector::Dist2D(Skill->MarkedAt, Origin) < 1.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveReturnPutsNobodyBehindAWallTest,
+	"Cataclysm.DeathDelivery.GraveReturnPutsTheEnemyItCarriesDownOnTheMarksSideOfAWall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Since 2026-12-21 an enemy is carried only to a spot that the mark can see. The user returns to the mark from 10 m along
+ * +X, so the first spot tried for the one enemy carried is 2 m beyond the mark, along -X. A wall stands 1 m beyond the
+ * mark: the enemy is carried all the same, and ends on the mark's side of it. CONTROL, the same with no wall in a second
+ * lane: it ends beyond the place where the wall stood, so it is the wall that sends it elsewhere.
+ */
+bool FCataclysmGraveReturnPutsNobodyBehindAWallTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	for (const bool bWall : {true, false})
+	{
+		const TCHAR* Which = bWall ? TEXT("with a wall") : TEXT("with no wall");
+		ACataclysmEnemyCharacter* User = UserAt(World, FVector(0.0f, bWall ? 0.0f : LaneApart, 0.0f));
+		if (!TestNotNull(TEXT("set-up: a user"), User))
+		{
+			return false;
+		}
+		Carry(User, {{UCataclysmMovementSkill::MovementReturnCarriesMetresStat, 4.0f, GraveReturnRowTags}});
+		UCataclysmMovementSkill* Skill = MarkGraveReturn(*this, User);
+		if (!Skill)
+		{
+			return false;
+		}
+		const FVector Mark = Skill->MarkedAt;
+		const FVector WallAt = Mark - FVector(1.0f * M, 0.0f, 0.0f);
+		if (bWall)
+		{
+			AActor* Wall = World->SpawnActor<AActor>(WallAt, FRotator::ZeroRotator);
+			UBoxComponent* Solid = NewObject<UBoxComponent>(Wall);
+			Solid->InitBoxExtent(FVector(20.0f, 6.0f * M, 3.0f * M));
+			Solid->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Solid->SetCollisionObjectType(ECC_WorldStatic);
+			Solid->SetCollisionResponseToAllChannels(ECR_Block);
+			Wall->SetRootComponent(Solid);
+			Solid->RegisterComponent();
+			Wall->SetActorLocation(WallAt);
+		}
+		const FVector Left = Mark + FVector(10.0f * M, 0.0f, 0.0f);
+		PutAt(User, Left);
+		ACataclysmEnemyCharacter* Near = EnemyAt(World, Left + FVector(0.0f, 3.0f * M, 0.0f));
+		if (!TestNotNull(TEXT("set-up: an enemy"), Near)
+			|| !TestTrue(FString::Printf(TEXT("set-up: the return is made, %s"), Which), Use(User, Skill)))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("set-up: the user is at the mark, %s"), Which), Apart(User, Mark) < 10.0f);
+		TestTrue(FString::Printf(TEXT("THE ENEMY IS CARRIED, %s"), Which),
+				 Skill->EnemiesCarried.Num() == 1 && Skill->EnemiesCarried[0].Get() == Near);
+		const double PastTheWallCm = WallAt.X - Near->GetActorLocation().X;
+		if (bWall)
+		{
+			TestTrue(FString::Printf(TEXT("AND ENDS ON THE MARK'S SIDE OF THE WALL (%.0f cm before it)"), -PastTheWallCm),
+					 PastTheWallCm < 0.0);
+		}
+		else
+		{
+			TestTrue(FString::Printf(TEXT("control: with none it ends beyond where the wall stood (%.0f cm past it)"),
+									 PastTheWallCm),
+					 PastTheWallCm > 0.0);
+		}
+	}
 	return true;
 }
 
@@ -3286,8 +3363,6 @@ bool FCataclysmMercyStrokeByMinionTest::RunTest(const FString&)
 	return true;
 }
 
-#endif // WITH_AUTOMATION_TESTS
-
 namespace CataclysmLastTollAndGravetouchTest
 {
 	/** Last Toll, the Death Whip's ultimate, verbatim, and its 350%. Granted in the heavy slot, as Requiem is, so it costs
@@ -3635,3 +3710,5 @@ bool FCataclysmGravetouchBurstOpensTheWoundTest::RunTest(const FString&)
 	}
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

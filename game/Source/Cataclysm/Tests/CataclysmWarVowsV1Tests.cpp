@@ -103,7 +103,7 @@ CATACLYSM_WAR_VOWS_V1_TEST(FCataclysmWarVowsV1StatRowsTest,
 {
 	using namespace CataclysmWarVowsV1Test;
 	// THE GENERATED STAT ROWS, judged by the pipeline, each against another option of its capstone (the control):
-	// Eternal Hunger 50% increased leech; Ragnarok's drain of 5 removed in Wrath and kept out of it; Colossus Eternal
+	// Eternal Hunger's doubled leech; Ragnarok's drain of 5 removed in Wrath and kept out of it; Colossus Eternal
 	// doubled healing received; Wrath Incarnate 10% retaliation at 1,000 armour; Bloodied but Unbroken 30% at 30% of
 	// maximum health missing.
 	const UDataTable* Nodes = UCataclysmPassiveTree::LoadNodeTable();
@@ -147,10 +147,11 @@ CATACLYSM_WAR_VOWS_V1_TEST(FCataclysmWarVowsV1StatRowsTest,
 		return WarVowsV1Stat(Nodes, Effects, Node, Option, Name, Base, State);
 	};
 
-	TestEqual(TEXT("Eternal Hunger: 50% increased life leech"),
-			  Stat(TEXT("Berserker_capstone_200"), 3, TEXT("life_leech"), 0.0f, Anywhere).SumOfIncreases, 50.0f, 0.001f);
-	TestEqual(TEXT("control: Thousand Deaths gives none"),
-			  Stat(TEXT("Berserker_capstone_200"), 2, TEXT("life_leech"), 0.0f, Anywhere).SumOfIncreases, 0.0f, 0.001f);
+	// DOUBLED SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21); 50% increased until then.
+	TestEqual(TEXT("Eternal Hunger: life leech doubled"),
+			  Stat(TEXT("Berserker_capstone_200"), 3, TEXT("life_leech"), 0.0f, Anywhere).MoreMultiplier, 2.0f, 0.001f);
+	TestEqual(TEXT("control: Thousand Deaths does not double it"),
+			  Stat(TEXT("Berserker_capstone_200"), 2, TEXT("life_leech"), 0.0f, Anywhere).MoreMultiplier, 1.0f, 0.001f);
 
 	FCataclysmStatConditions InWrath;
 	InWrath.bInWrath = true;
@@ -196,10 +197,11 @@ CATACLYSM_WAR_VOWS_V1_TEST(FCataclysmWarVowsV1CopiedRowsTest,
 	"Cataclysm.WarVowsV1.UnstoppableIsAModifierAndTheHealthOathsAreCopiedForTheBuilderOnlyWhenTaken")
 {
 	using namespace CataclysmWarVowsV1Test;
-	// UNSTOPPABLE'S TWO FLAGS ARE STAT ROWS WITH A SECOND CONDITION, which `ModifiersFor` makes into modifiers, above
-	// 75% Fervour with two hands, and `EnchantmentRowsFor` does not copy: only a row with an action or an own-stack scale
-	// is an enchantment row (`UCataclysmPassiveTree::IsBuiltAsAnEnchantmentRow`). CORRECTED ON 2026-11-25 BEFORE ANY
-	// WINDOW RAN IT: this test was written looking for the flags among the copies, and would have failed.
+	// UNSTOPPABLE IS ONE STAT ROW SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21): attacks counted as at maximum
+	// Fervour, one for every 25 maximum Fervour, with two hands. `ModifiersFor` makes it into a modifier, and
+	// `EnchantmentRowsFor` does not copy it: only a row with an action or an own-stack scale is an enchantment row
+	// (`UCataclysmPassiveTree::IsBuiltAsAnEnchantmentRow`). Until then it was flags above 75% Fervour, and it grants none
+	// of them any more.
 	// A ROW WITH AN ACTION IS COPIED FOR THE ENCHANTMENT BUILDER, and a stat row is not. FLESH OATH COPIES NONE SINCE
 	// THE OWNER'S BULWARK TREE EDIT (2026-12-21): its regeneration of what armour and damage reduction removed from
 	// hits is one stat row, `regeneration_of_mitigated_from_hits` 2 (1% of current health every second until then). THE
@@ -226,19 +228,20 @@ CATACLYSM_WAR_VOWS_V1_TEST(FCataclysmWarVowsV1CopiedRowsTest,
 		const TArray<FCataclysmStatModifier>* Rows = All.Find(FName(Flag));
 		return Rows ? *Rows : TArray<FCataclysmStatModifier>();
 	};
+	const TCHAR* Counted = UCataclysmAbilitySystemComponent::AttacksCountedAtFullFervourStat;
+	const TArray<FCataclysmStatModifier> Taken = Granted(1, Counted);
+	if (TestEqual(TEXT("Unstoppable grants one row of counted attacks"), Taken.Num(), 1))
+	{
+		TestEqual(TEXT("one attack"), Taken[0].Value, 1.0f, 0.001f);
+		TestTrue(TEXT("for maximum Fervour"), Taken[0].Scale == ECataclysmStatScale::PerPointOfMaximumClassResource);
+		TestEqual(TEXT("for every 25"), Taken[0].ScaleStep, 25.0f, 0.001f);
+		TestTrue(TEXT("with two hands"), Taken[0].Condition == ECataclysmStatCondition::WieldingTwoHandedWeapon);
+	}
+	TestEqual(TEXT("and copies none for the builder"), Copies(TEXT("Berserker_capstone_50"), 1, Counted).Num(), 0);
+	TestEqual(TEXT("control: Thrill of the Hunt grants none"), Granted(3, Counted).Num(), 0);
 	for (const TCHAR* Flag : {TEXT("movement_speed_reduction_suppressed"), TEXT("knockback_suppressed")})
 	{
-		const TArray<FCataclysmStatModifier> Taken = Granted(1, Flag);
-		if (TestEqual(*FString::Printf(TEXT("Unstoppable grants %s once"), Flag), Taken.Num(), 1))
-		{
-			TestEqual(TEXT("as a flag of 1"), Taken[0].Value, 1.0f, 0.001f);
-			TestTrue(TEXT("above"), Taken[0].Condition == ECataclysmStatCondition::ClassResourceAbovePercent);
-			TestEqual(TEXT("75% Fervour"), Taken[0].ConditionValue, 75.0f, 0.001f);
-			TestTrue(TEXT("with two hands"), Taken[0].Condition2 == ECataclysmStatCondition::WieldingTwoHandedWeapon);
-		}
-		TestEqual(*FString::Printf(TEXT("and copies no %s for the builder"), Flag),
-				  Copies(TEXT("Berserker_capstone_50"), 1, Flag).Num(), 0);
-		TestEqual(*FString::Printf(TEXT("control: Thrill of the Hunt grants no %s"), Flag), Granted(3, Flag).Num(), 0);
+		TestEqual(*FString::Printf(TEXT("and Unstoppable no longer grants %s"), Flag), Granted(1, Flag).Num(), 0);
 	}
 
 	TestEqual(TEXT("Shield Oath copies no health action"),

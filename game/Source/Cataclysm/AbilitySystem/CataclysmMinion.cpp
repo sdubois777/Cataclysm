@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmSecondSelf.h"
@@ -44,8 +45,6 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTaunt.h"
-#include "AbilitySystem/CataclysmCombatEvents.h"
-#include "AbilitySystem/CataclysmShadowImages.h"
 // For the allowance a beat may come early by, which a minion's own taunt shares. Issue #2885, C3.
 #include "AbilitySystem/CataclysmTauntAura.h"
 #include "HAL/IConsoleManager.h"
@@ -70,6 +69,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -344,7 +344,7 @@ namespace
 
 const UDataTable* ACataclysmMinion::LoadTypeTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, MinionTypeTablePath);
+	const UDataTable* Table = CataclysmHeldTable::Load(MinionTypeTablePath);
 	if (!Table)
 	{
 		// Loudly, and naming both scripts, because the two failures look the
@@ -516,15 +516,15 @@ namespace
 {
 	FGameplayTag DeployableTag()
 	{
-		return FGameplayTag::RequestGameplayTag(
-			FName(TEXT("Type.Deployable")), /*ErrorIfNotFound=*/false);
+		static const FCataclysmNamedTag Named(TEXT("Type.Deployable"));
+		return Named.Get();
 	}
 
 	/** The tag that makes a machine a trap. Ruled 2026-10-07. See `IsTrap`. */
 	FGameplayTag TagOfATrap()
 	{
-		return FGameplayTag::RequestGameplayTag(
-			FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false);
+		static const FCataclysmNamedTag Named(TEXT("Type.Trap"));
+		return Named.Get();
 	}
 
 	/**
@@ -534,8 +534,8 @@ namespace
 	 */
 	FGameplayTag TagOfAGadget()
 	{
-		return FGameplayTag::RequestGameplayTag(
-			FName(TEXT("Type.Gadget")), /*ErrorIfNotFound=*/false);
+		static const FCataclysmNamedTag Named(TEXT("Type.Gadget"));
+		return Named.Get();
 	}
 
 	/** The tags a machine's own blow reads its summoner's rows by: `Type.Deployable`, and `Type.Gadget` since 2026-11-25. */
@@ -580,10 +580,14 @@ const TCHAR* ACataclysmMinion::GadgetRegenPercentAboveHalfStat = TEXT("gadget_re
 const TCHAR* ACataclysmMinion::GadgetIgnoreHitChanceStat = TEXT("gadget_ignore_hit_chance");
 const TCHAR* ACataclysmMinion::CoordinatedStrikeAllGadgetsStat = TEXT("coordinated_strike_all_gadgets");
 const TCHAR* ACataclysmMinion::GadgetPowerSurgeStat = TEXT("gadget_power_surge");
+const TCHAR* ACataclysmMinion::GadgetsEvadeWithYourEvasionStat = TEXT("gadgets_evade_with_your_evasion");
+const TCHAR* ACataclysmMinion::StrikeWithGadgetsPercentStat = TEXT("strike_with_gadgets_percent");
+const TCHAR* ACataclysmMinion::GadgetShotsPassThroughWallsStat = TEXT("gadget_shots_pass_through_walls");
 const TCHAR* ACataclysmMinion::TrapCopyOnPlaceChanceStat = TEXT("trap_copy_on_place_chance");
 const TCHAR* ACataclysmMinion::TrapReuseFervourCostStat = TEXT("trap_reuse_fervour_cost");
 const TCHAR* ACataclysmMinion::TrapReuseFervourCostLessStat = TEXT("trap_reuse_fervour_cost_less");
 const TCHAR* ACataclysmMinion::TrapReuseMorePercentStat = TEXT("trap_reuse_more_percent");
+const TCHAR* ACataclysmMinion::TrapReplacesOldestMorePercentStat = TEXT("trap_replaces_oldest_more_percent");
 const TCHAR* ACataclysmMinion::TrapMostActiveStat = TEXT("trap_most_active");
 const TCHAR* ACataclysmMinion::TrapFirstTriggerStunSecondsStat = TEXT("trap_first_trigger_stun_seconds");
 const TCHAR* ACataclysmMinion::TrapUnreservedDrainPerSecondStat = TEXT("trap_unreserved_drain_per_second");
@@ -602,6 +606,11 @@ namespace CataclysmWarTreesW2
 		const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(Theirs);
 		return Cataclysm ? FMath::Max(0.0f, Cataclysm->StatForSkill(FName(Stat), FGameplayTagContainer(), 0.0f)) : 0.0f;
 	}
+}
+
+float ACataclysmMinion::TrapReplacesOldestMorePercentFor(const AActor* Player)
+{
+	return CataclysmWarTreesW2::TrapStat(UCataclysmTargeting::AbilitySystemOf(Player), TrapReplacesOldestMorePercentStat);
 }
 
 float ACataclysmMinion::TrapsMostActiveFor(const AActor* Player)
@@ -714,6 +723,49 @@ bool ACataclysmMinion::RollToIgnoreAHit()
 	return true;
 }
 
+bool ACataclysmMinion::ShotsPassThroughWalls() const
+{
+	return SummonersGadgetStat(GadgetShotsPassThroughWallsStat) > 0.0f;
+}
+
+UCataclysmAbilitySystemComponent* ACataclysmMinion::PlayerItEvadesAs() const
+{
+	// NOUGHT FOR ANYTHING THAT IS NO GADGET, before the summoner is asked anything: see `SummonersGadgetStat`.
+	return SummonersGadgetStat(GadgetsEvadeWithYourEvasionStat) > 0.0f && !UCataclysmSkillEffects::IsDead(Summoner)
+		? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner))
+		: nullptr;
+}
+
+bool ACataclysmMinion::StrikeWithItsPlayer(float Struck) const
+{
+	const UWorld* const World = GetWorld();
+	const float Percent = Struck > 0.0f && World ? SummonersGadgetStat(StrikeWithGadgetsPercentStat) : 0.0f;
+	if (Percent <= 0.0f || UCataclysmSkillEffects::IsDead(Summoner))
+	{
+		return false;
+	}
+	const double Now = World->GetTimeSeconds();
+	if (LastStruckWithItsPlayerAtSeconds >= 0.0
+		&& Now - LastStruckWithItsPlayerAtSeconds < StrikeWithGadgetsEverySeconds - UE_KINDA_SMALL_NUMBER)
+	{
+		return false;
+	}
+	UCataclysmAbilitySystemComponent* const Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner));
+	// THE NEAREST TO THE PLAYER, NOT TO THE GADGET, and the enemy the gadget hit may be it.
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Summoner, Summoner->GetActorLocation(),
+																  StrikeWithGadgetsReachCm))
+	{
+		if (Theirs && Enemy && !UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			LastStruckWithItsPlayerAtSeconds = Now;
+			Theirs->StrikeSettingOffNothing(Enemy, Struck * Percent / 100.0f, FName(TEXT("Army of One")));
+			return true;
+		}
+	}
+	return false;
+}
+
 void ACataclysmMinion::FillGadgetReadings(FCataclysmStatConditions& State) const
 {
 	const UWorld* World = GetWorld();
@@ -813,8 +865,9 @@ void ACataclysmMinion::StepGadgetReadings(float StepSeconds)
 	bWasBelowQuarter = bBelowQuarter;
 
 	// POWER SURGE: a charge every 5 s, and at 5 a discharge, a shot at 40% at each enemy within the gadget's own reach
-	// (ruled 2026-11-28), and the charges begin again. A skill gadget only: what it fires is its skill.
-	if (IsSkillGadget() && PowerSurgeFor(Summoner))
+	// (ruled 2026-11-28), and the charges begin again. EVERY GADGET since 2026-12-21: a skill gadget casts its skill at
+	// each, and a machine strikes each with its own blow. A full gadget that cannot fire now keeps its charges until it can.
+	if (IsGadget() && PowerSurgeFor(Summoner))
 	{
 		PowerSurgeSeconds += StepSeconds;
 		while (PowerSurgeSeconds >= PowerSurgeStackSeconds)
@@ -825,11 +878,14 @@ void ACataclysmMinion::StepGadgetReadings(float StepSeconds)
 		FCataclysmWeaponSkill Skill;
 		UCataclysmAbilitySystemComponent* Theirs = IsValid(Summoner)
 			? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner)) : nullptr;
-		if (PowerSurgeStacks >= PowerSurgeMostStacks && Theirs && SkillGadgetsSkill(Skill))
+		if (PowerSurgeStacks >= PowerSurgeMostStacks && Theirs && CanFireAShot()
+			&& (!IsSkillGadget() || SkillGadgetsSkill(Skill)))
 		{
 			PowerSurgeStacks = 0;
-			for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Summoner, GetActorLocation(),
-																		   SkillGadgetReachCm(Skill)))
+			const TArray<AActor*> InItsReach = IsSkillGadget()
+				? UCataclysmTargeting::FindEnemiesInSphere(World, Summoner, GetActorLocation(), SkillGadgetReachCm(Skill))
+				: HostilesWithinReach();
+			for (AActor* Enemy : InItsReach)
 			{
 				Theirs->QueueGadgetShot(this, Enemy, PowerSurgeDischargeShare);
 			}
@@ -1061,7 +1117,7 @@ void ACataclysmMinion::GadgetStep(AActor* Character)
 	// holder and for no other. It is the physics sphere issue #1547 took out of the brain's choice of target.
 	if (!Gadget->bHasFiredAVolley)
 	{
-		if (UCataclysmSkillEffects::CannotAct(Gadget) || Gadget->HostilesWithinReach().IsEmpty())
+		if (UCataclysmSkillEffects::CannotAct(Gadget) || Gadget->VolleyTargets().IsEmpty())
 		{
 			return;
 		}
@@ -1095,14 +1151,65 @@ void ACataclysmMinion::GadgetStep(AActor* Character)
 	Gadget->FireVolley();
 }
 
+bool ACataclysmMinion::VolleyCastsASkill() const
+{
+	return IsSkillGadget() || BoltedAttacks.ContainsByPredicate(
+		[](const FBoltedAttack& Each) { return Each.Slot != ECataclysmAbilitySlot::None; });
+}
+
+TArray<AActor*> ACataclysmMinion::VolleyTargets() const
+{
+	if (!IsSkillGadget())
+	{
+		return HostilesWithinReach();
+	}
+	// WITHIN ITS SKILL'S REACH, as its own clock's cast aims (S4), and not its type row's.
+	FCataclysmWeaponSkill Skill;
+	const float Reach = SkillGadgetsSkill(Skill) && SkillGadgetMayCast(Skill) ? SkillGadgetReachCm(Skill) : 0.0f;
+	return Reach > 0.0f ? HostilesWithin(Reach) : TArray<AActor*>();
+}
+
+FCataclysmCastOfAVolley ACataclysmMinion::CastOfAVolleyFor(int32 UseNumber) const
+{
+	if (!CastsVolley.IsValid())
+	{
+		return PlacedByACastOfAVolley;
+	}
+	FCataclysmCastOfAVolley Which;
+	Which.Volley = CastsVolley;
+	Which.CastNumber = UseNumber;
+	return Which;
+}
+
 int32 ACataclysmMinion::FireVolley()
 {
+	// ONE THAT CASTS A SKILL WAITS WHILE ITS PLAYER'S ABILITY LIST IS LOCKED, as the casts of a player's death do (#2472):
+	// `UCataclysmTriggeredSkill::Trigger` is refused inside another activation, and Phalanx Stance calls for this inside
+	// its own. The end of that activation fires it (`UCataclysmAbilitySystemComponent::DrainWaitingGadgetVolleys`).
+	if (VolleyCastsASkill())
+	{
+		UCataclysmAbilitySystemComponent* Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner.Get()));
+		if (Theirs && Theirs->KeepGadgetVolleyWhileLocked(this))
+		{
+			return 0;
+		}
+	}
 	++VolleysFired;
+
+	// WHOM EACH ATTACK IT FIRES HAS STRUCK, for the casts among them: its own first, then each bolted onto it.
+	FCataclysmVolleyRecords Records;
+	for (int32 Index = 0; Index <= BoltedAttacks.Num(); ++Index)
+	{
+		const TSharedPtr<FCataclysmVolley> Record = MakeShared<FCataclysmVolley>();
+		Record->Sweeps = MakeShared<FCataclysmOneCastsSweeps>();
+		Records.Add(Record);
+	}
 
 	// THE LIST IS TAKEN ONCE, BEFORE THE FIRST BLOW, which is what "simultaneously" means here: everybody within
 	// reach as the volley begins.
-	int32 Struck = 0;
-	for (AActor* Each : HostilesWithinReach())
+	int32 Fired = 0;
+	for (AActor* Each : VolleyTargets())
 	{
 		// ONE STRUCK EARLIER IN THIS VOLLEY MAY HAVE ENDED THIS ONE, or ended the gadget: a blow can set off
 		// something that kills a neighbour, and a gadget takes the retaliation its own blow provokes.
@@ -1114,10 +1221,22 @@ int32 ACataclysmMinion::FireVolley()
 		{
 			continue;
 		}
-		AttackTarget(Each);
-		++Struck;
+		if (!IsSkillGadget())
+		{
+			AttackTargetInAVolley(Each, &Records);
+			++Fired;
+		}
+		else if (Records[0]->HasStruck(Each))
+		{
+			// AN EARLIER CAST OF THIS VOLLEY STRUCK THIS ONE, so none is made for it; what is bolted on still fires at it.
+			FireBoltedAttacksAt(Each, &Records);
+		}
+		else if (CastPlayersSkillFromHere(/*bEvenForADeadPlayer=*/false, Each, /*ShotDamageMultiplier=*/1.0f, &Records))
+		{
+			++Fired;
+		}
 	}
-	return Struck;
+	return Fired;
 }
 
 const TCHAR* ACataclysmMinion::GadgetsCopyYourLastSkillStat = TEXT("gadgets_copy_your_last_skill");
@@ -1585,7 +1704,8 @@ bool ACataclysmMinion::StepSkillGadget()
 	return true;
 }
 
-bool ACataclysmMinion::CastPlayersSkillFromHere(bool bEvenForADeadPlayer, AActor* AimedAt, float ShotDamageMultiplier)
+bool ACataclysmMinion::CastPlayersSkillFromHere(bool bEvenForADeadPlayer, AActor* AimedAt, float ShotDamageMultiplier,
+												const FCataclysmVolleyRecords* OfAVolley)
 {
 	// A SKILL GADGET, STANDING AND ABLE TO ACT, OF A PLAYER STILL HERE AND ALIVE. S11: the gadgets stay through the
 	// player's death and cast nothing while it lasts; THE ONE CAST THE DEATH ITSELF MAKES is the exception (ruled
@@ -1602,19 +1722,25 @@ bool ACataclysmMinion::CastPlayersSkillFromHere(bool bEvenForADeadPlayer, AActor
 
 	// THE CAST ITSELF, FOR THIS GADGET'S SLOT, AT ITS OWN "MORE" AND A BOLTED GADGET'S (V5c).
 	if (!CastSlotSkillFromHere(SkillGadgetSlot, bEvenForADeadPlayer, AimedAt,
-							   ShotDamageMultiplier * BoltedMoreMultiplier()))
+							   ShotDamageMultiplier * BoltedMoreMultiplier(),
+							   OfAVolley && OfAVolley->IsValidIndex(0) ? (*OfAVolley)[0] : nullptr))
 	{
 		return false;
 	}
 	++SkillGadgetCastsMade;
 	// AND EVERY ATTACK IT HOLDS FROM BOLTING, AT THE ENEMY THE CAST AIMED AT (ruled BT3).
-	FireBoltedAttacksAt(LastSkillStartedAt.Get());
+	FireBoltedAttacksAt(LastSkillStartedAt.Get(), OfAVolley);
 	return true;
 }
 
 bool ACataclysmMinion::CastSlotSkillFromHere(ECataclysmAbilitySlot Slot, bool bEvenForADeadPlayer, AActor* AimedAt,
-											 float ShotDamageMultiplier)
+											 float ShotDamageMultiplier, const TSharedPtr<FCataclysmVolley>& OfAVolley)
 {
+	// NOT AT AN ENEMY AN EARLIER CAST OF ITS VOLLEY STRUCK, which it could not strike. 2026-12-21.
+	if (OfAVolley.IsValid() && OfAVolley->HasStruck(AimedAt))
+	{
+		return false;
+	}
 	AActor* const Player = Summoner.Get();
 	if (Slot == ECataclysmAbilitySlot::None || !IsValid(Player)
 		|| (!bEvenForADeadPlayer && UCataclysmSkillEffects::IsDead(Player)))
@@ -1656,6 +1782,16 @@ bool ACataclysmMinion::CastSlotSkillFromHere(ECataclysmAbilitySlot Slot, bool bE
 	{
 		AsTheGadgets.Tags.AddTag(TagOfAGadget());
 	}
+	// AND `Type.Trap` FOR A SCRAP TRAP'S, which is a trap now, so the rows naming traps reach its cast as they reach a Bolt
+	// Turret's scrap. It keeps the gadget's tags beside it, as that one does. Ruled by the coordinating session 2026-12-22.
+	if (bIsScrapTrap && TagOfATrap().IsValid())
+	{
+		AsTheGadgets.Tags.AddTag(TagOfATrap());
+	}
+	// AND WHICH VOLLEY IT IS A CAST OF, FOR AS LONG AS IT STARTS: the use it begins asks (`CastOfAVolleyFor`). SET FOR EVERY
+	// CAST, null for one of no volley, so a cast that a blow of a volley sets off is not counted among the volley's.
+	TGuardValue<TSharedPtr<FCataclysmVolley>> Casting(CastsVolley, OfAVolley);
+
 	// AND, FOR A SHOT A TRAP'S ROW ASKS (traps layer 6, J2, J3, J6), AT THE ENEMY IT NAMES AND AT ITS "MORE"; null and one
 	// for the clock's own cast and the death's.
 	return StartPlayersSkillFromHere(Player, AsTheGadgets, SkillGadgetReachCm(Skill), AimedAt, /*CastFromPlace=*/nullptr,
@@ -1962,8 +2098,13 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 		// zero -- which it was written for a type row that states no health. No
 		// shipped data reaches -100% minion health; this says what would happen
 		// rather than adding a floor nobody chose.
+		//
+		// AND THE SHARE OF ITS TYPE'S HEALTH THE SKILL THAT DEPLOYED IT STATES, before anything else multiplies it: Iron
+		// Fortress's 150 is its "50% increased HP" (issue #2927, 2026-12-21). Recorded first, because the live re-read
+		// (`HealthStep`) asks the same function.
+		Minion->DeployedHealthPercent = HealthPercent;
 		const float OwnHealth =
-			RaisedByLevel(Type->BaseHealth, Type->HealthPerLevel, Level)
+			RaisedByLevel(Type->BaseHealth, Type->HealthPerLevel, Level) * Minion->DeployedHealthShare()
 			* UCataclysmCommand::SummonerMultiplierFor(InSummoner, TEXT("minion_health"), Minion->TypeTags);
 		if (Minion->AbilitySystemComponent && OwnHealth > 0.0f)
 		{
@@ -1991,12 +2132,6 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 				 "defaults instead. Run tools/generate_datatable_assets.py."),
 			*InTypeName);
 	}
-
-	// HEALTH FROM THE TYPE IS SET ABOVE, WHERE THE ROW IS IN HAND. This one is
-	// the share a DEPLOYED machine was told to start at, which is a different
-	// number: Iron Fortress deploys a ballista at a stated percentage. It is
-	// recorded and not yet applied -- issue #340's remaining half.
-	Minion->DeployedHealthPercent = HealthPercent;
 
 	// The summoner's side, not one of its own. A Ritualist's imps must be
 	// friendly to a second player in the party, not merely to the Ritualist,
@@ -2038,8 +2173,8 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	// does not reach, and nothing where no surface is found.
 	StandGadgetOnTheFloor(Minion, Location.Z);
 
-	// AND A GADGET TAKES ITS FIRST STEP AS IT IS PLACED. Ruled 2026-10-13. The step every character has comes a
-	// quarter of a second after the spawn, and a gadget whose summoner's row says it takes no damage would take
+	// AND A GADGET TAKES ITS FIRST STEP AS IT IS PLACED. Ruled 2026-10-13. The step every character has comes up to
+	// a quarter of a second after the spawn, and a gadget whose summoner's row says it takes no damage would take
 	// damage until then. It does nothing for anything that is not a gadget, and at an age of nought the drain is
 	// owed nothing and no volley's clock has come round; it is here for the window, and it records the maximum
 	// health the gadget was placed with.
@@ -2128,7 +2263,8 @@ void ACataclysmMinion::RefreshWalkSpeed()
 		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(this));
 	const float Raised =
 		1.0f + (Abilities ? Abilities->AuraSharePercentNow(ECataclysmAuraShareKind::MovementRaised) : 0.0f) / 100.0f;
-	const float Wanted = (Commanded > 0.0f ? Commanded : UncommandedWalkSpeedCmPerSecond) * Raised;
+	const float Wanted = UCataclysmCommand::HeldToTheCommandersPace(
+		this, (Commanded > 0.0f ? Commanded : UncommandedWalkSpeedCmPerSecond) * Raised);
 
 	// ONLY ON A CHANGE, as a creature's walking speed is written: a state that changes rarely, not a value recomputed.
 	if (!FMath::IsNearlyEqual(Movement->MaxWalkSpeed, Wanted))
@@ -2159,6 +2295,11 @@ void ACataclysmMinion::AttackOnce()
 
 void ACataclysmMinion::AttackTarget(AActor* Target)
 {
+	AttackTargetInAVolley(Target, /*OfAVolley=*/nullptr);
+}
+
+void ACataclysmMinion::AttackTargetInAVolley(AActor* Target, const FCataclysmVolleyRecords* OfAVolley)
+{
 	// FOUL WAKE'S DECOY ATTACKS NOTHING (DEM-WND-M-1, 2026-12-19): it stands and is attacked; its burst is its skill's.
 	if (bIsFoulWakeDecoy)
 	{
@@ -2186,7 +2327,7 @@ void ACataclysmMinion::AttackTarget(AActor* Target)
 	{
 		if (!IsSkillGadget())
 		{
-			FireBoltedAttacksAt(Target);
+			FireBoltedAttacksAt(Target, OfAVolley);
 		}
 	};
 
@@ -2289,8 +2430,17 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 		// PRICED NOW, AGAINST THE ENEMY STRUCK (`PriceBlowAgainst`), from the figures fixed at the firing (ruled by the
 		// coordinating session 2026-12-10). AND THE FACTOR ITS CALLER GAVE IT: 1 for a direct blow and a main bolt, less
 		// for an extra bolt of a fan.
+		//
+		// AND UNDER CONDUIT IT IS COUNTED BY THE COMMANDER'S ASHEN EDGE: "every third hit you land on a burning enemy
+		// consumes its fire for 50% more damage" (DEM-SW-P-1, 2026-12-21). ASKED BEFORE THE BLOW and counted once it has
+		// landed, before the fire this minion may light below, as `UCataclysmSkillEffects::ApplyHit` does for a
+		// character's own. Null without Conduit.
+		const TWeakObjectPtr<UCataclysmSelfBuffSkill> CountingTheBlow =
+			UCataclysmSelfBuffSkill::CountingBurningHits(this, Target, /*Skill=*/nullptr);
+		const bool bConsumesTheFire = CountingTheBlow.IsValid() && CountingTheBlow->NextBurningHitConsumes();
 		bool bPricedCritical = false;
-		const float Damage = FMath::Max(0.0f, DamageFactor) * PriceBlowAgainst(Target, Figures, &bPricedCritical);
+		const float Damage = FMath::Max(0.0f, DamageFactor) * PriceBlowAgainst(Target, Figures, &bPricedCritical)
+			* (bConsumesTheFire ? CountingTheBlow->ConsumingHitMultiplier() : 1.0f);
 
 		// THE MINION IS THE INSTIGATOR OF ITS OWN BLOW, SINCE ISSUE #1515. It
 		// was the summoner until 2026-09-17, which is why everything read off
@@ -2326,6 +2476,8 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			BlowDelivery.bIsAnExtraStrike = true;
 			BlowDelivery.bIsARowsAnswerToAnEvent = true;
 		}
+		// AND SO DOES A STRIKE AT AN ENEMY ITS SUMMONER HIT (Strength in Numbers, 2026-12-21).
+		BlowDelivery.bIsAStrikeWithTheSummoner = bStrikingWithItsSummoner;
 		// AND A MASTER'S EDGE CRITICAL STRIKE IS SAID TO BE ONE, at the multiplier already in `Damage`, so the defender
 		// reports it critical and every on-critical effect hears it, and never rolls or multiplies it again. Ruled by the
 		// coordinating session 2026-12-20: until then it was dealt larger and reported as a plain hit, Conduit or not.
@@ -2345,10 +2497,14 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 						TypeTags, Target, GetGameTimeSinceCreation());
 			}
 		}
-		UCataclysmSkillEffects::ApplyDirectDamage(
+		const bool bDealt = UCataclysmSkillEffects::ApplyDirectDamage(
 			this, Target, Damage,
 			BlowDelivery, &Resolved);
 		Dealt = Damage;
+		if (bDealt && CountingTheBlow.IsValid() && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
+		{
+			CountingTheBlow->NoteBurningHitLanded(Target, Damage, bConsumesTheFire);
+		}
 
 		// EVERY MINION BLOW IS SAID, 2026-11-27: the owner's play log could not tell whether a minion swung at all,
 		// since a creature's "HIT OUT" line does not name its attacker.
@@ -2409,6 +2565,8 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			if (!Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
 			{
 				FCataclysmWarFervour::GainOnDeviceHit(Theirs, TypeTags);
+				// AND ITS PLAYER STRIKES WITH IT, for the Army of One (2026-12-21). A gadget's alone: a spike trap is none.
+				StrikeWithItsPlayer(Resolved.Struck);
 			}
 		}
 	}
@@ -2528,48 +2686,19 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			/*bAddChancesSetOnTheDefender=*/true, /*bOnlyUnderConduit=*/false);
 	}
 
-	// AND UNDER CONDUIT, WHAT A HIT OF THE COMMANDER'S DOES ONCE IT HAS LANDED, which `UCataclysmSkillEffects::ApplyHit`
-	// does for the commander's own: the project owner's rulings of 2026-12-20, every on-hit effect of the commander's
-	// fires for a follower's blow. Each reads the commander's stats and running buffs; a minion holds none of its own.
-	// - Carrion Crows, on a critical strike, an extra strike's included (`NoteCriticalStrikeLanded`).
-	// - Unchained Fury's chain, on a melee blow, never an extra strike's (`ChainAMeleeHit`).
-	// - Flurry of the Dead and Final Cut's third option (`hits_strike_again`): this blow again, whole, that many times,
-	//   each marked an extra strike, so none strikes again.
+	// AND UNDER CONDUIT, WHAT A HIT OF THE COMMANDER'S DOES ONCE IT HAS LANDED: the crows, the chain and the extra strikes
+	// (`UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects`). An extra strike is this blow again, whole, marked one.
 	// A blow that landed: not evaded, not refused as immune to its attacker. Nothing without Conduit.
 	if (OwnBlow > 0.0f && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
 	{
-		if (AActor* Commander = UCataclysmCommand::CommanderCountedFor(this))
+		FCataclysmHitDelivery Blow;
+		Blow.bIsAnExtraStrike = bStrikingAgain;
+		Blow.bIsAStrikeWithTheSummoner = bStrikingWithItsSummoner;
+		UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects(this, Target, Blow, Dealt, Resolved.bWasCritical, [&]()
 		{
-			UCataclysmAbilitySystemComponent* Commanders =
-				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
-			const FGameplayTagContainer AsTags =
-				UCataclysmCombatEvents::FollowerBlowTags(this, /*bArea=*/false, /*bIsMelee=*/false, /*bIsRanged=*/false);
-			if (Resolved.bWasCritical)
-			{
-				UCataclysmSkillTemplate::NoteCriticalStrikeLanded(Commander, Target, /*BySkill=*/nullptr);
-			}
-			if (Commanders && !bStrikingAgain && Dealt > 0.0f
-				&& AsTags.HasTagExact(UCataclysmDamageCalculation::MeleeTag()))
-			{
-				UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, Dealt, /*Delivering=*/nullptr);
-			}
-			const int32 Times = Commanders && !bStrikingAgain
-				? FMath::Max(0, FMath::FloorToInt(Commanders->StatForSkill(
-					  FName(UCataclysmShadowImages::ExtraStrikesStat), AsTags, 0.0f)))
-				: 0;
-			if (Times > 0)
-			{
-				TGuardValue<bool> Again(bStrikingAgain, true);
-				for (int32 Strike = 0; Strike < Times; ++Strike)
-				{
-					if (UCataclysmSkillEffects::IsDead(Target) || UCataclysmSkillEffects::IsDead(this))
-					{
-						break;
-					}
-					DeliverBlowTo(Target, DamageFactor, &Figures);
-				}
-			}
-		}
+			TGuardValue<bool> Again(bStrikingAgain, true);
+			DeliverBlowTo(Target, DamageFactor, &Figures);
+		});
 	}
 
 	if (!bStrikingAgain)
@@ -2612,6 +2741,8 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			if (!WithinReach.IsEmpty())
 			{
 				++BurstsFired;
+				// AN ORDINARY BLOW, whatever a row asked of the one that killed.
+				TGuardValue<float> Ordinary(AskedShotMultiplier, 1.0f);
 				AttackTarget(WithinReach[0]);
 			}
 		}
@@ -2673,6 +2804,8 @@ ACataclysmProjectile* ACataclysmMinion::LooseAWeaponBoltAt(AActor* Target, float
 	// THAT ENEMY AND NO OTHER, turning toward it as it flies; a bolt that never touches it strikes nobody.
 	Bolt->StrikeOnly(Target);
 	Bolt->bDetonatesWhenItStops = false;
+	// THE SUMMONER FIRES IT, SO `Fire` COULD NOT TELL IT FOR A GADGET'S SHOT (Combat Engineer, 2026-12-21).
+	Bolt->bPassesThroughWalls = ShotsPassThroughWalls();
 	WeaponBoltsLoosed.Add(Bolt);
 	UE_LOG(LogCataclysm, Verbose, TEXT("MACHINE WEAPON BOLT: %s (%s) loosed a bolt at %s for %.1f%% weapon damage"),
 		   *TypeName, *GetName(), *GetNameSafe(Target), Percent);
@@ -2723,8 +2856,7 @@ TArray<FCataclysmMachineExtraBolt> ACataclysmMinion::ExtraBoltsOfAShot() const
 	}
 	// THE FAN'S SOURCE (WAR-SPR-S-1): asked with this machine's type tags AND its placing skill's row tags, so a row
 	// requiring `Item.Weapon.Spear, Element.War, Slot.Special` reaches Ballista's ballista and not Iron Fortress's. A
-	// WHOLE NUMBER OF BOLTS, rounded; the generator refuses a row stating a fraction of one. Issue #3267's
-	// `projectile_count` source is added below this, as more entries in the same list.
+	// WHOLE NUMBER OF BOLTS, rounded; the generator refuses a row stating a fraction of one.
 	const FGameplayTagContainer Asking = TypeAndPlacingSkillTags();
 	const int32 Bolts = FMath::Max(0, FMath::RoundToInt(Theirs->StatForSkill(FName(MachineExtraBoltsStat), Asking, 0.0f)));
 	const float LessPercent =
@@ -2734,6 +2866,18 @@ TArray<FCataclysmMachineExtraBolt> ACataclysmMinion::ExtraBoltsOfAShot() const
 		FCataclysmMachineExtraBolt Bolt;
 		Bolt.DamageFactor = 1.0f - LessPercent / 100.0f;
 		Extra.Add(Bolt);
+	}
+
+	// AND `projectile_count`'S, ONE MORE BOLT FOR EACH, AT THE WHOLE BLOW, as a projectile skill's extra shots deal the whole
+	// of theirs (issue #3267; the owner, 2026-12-10, chose "Add machine bolts"). ONLY FOR A MACHINE WHOSE PLACING SKILL IS
+	// TAGGED `Type.Projectile`, Ballista and Bolt Turret: asked here, and not left to the row, because Soul Collector's
+	// capstone row requires no tag and would otherwise reach Iron Fortress's ballistas and a Skeletal Mage. Rounded and
+	// never below nought, as `UCataclysmProjectileSkill::ExtraProjectilesWithRows` reads it.
+	const FGameplayTag Projectile = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Projectile")), /*ErrorIfNotFound=*/false);
+	if (Projectile.IsValid() && Asking.HasTag(Projectile))
+	{
+		const float Added = Theirs->StatForSkill(FName(UCataclysmProjectileSkill::ProjectileCountStat), Asking, 0.0f);
+		Extra.AddDefaulted(FMath::Max(0, FMath::RoundToInt(Added)));
 	}
 	return Extra;
 }
@@ -2842,10 +2986,11 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 FCataclysmMinionBlowFigures ACataclysmMinion::BlowFiguresNow() const
 {
 	// THE PART OF A BLOW FIXED WHEN IT IS FIRED (ruled by the coordinating session 2026-12-10): the own blow, with a scrap
-	// trap's multiplier and Bolted Together's "more" as they stand now, and Master's Edge's critical strike figures.
+	// trap's multiplier, Bolted Together's "more", that of a shot a row asked for as they stand now, and a spike trap's for
+	// which old traps made room (Overwhelming Presence, 2026-12-21), and Master's Edge's critical strike figures.
 	FCataclysmMinionBlowFigures Figures;
 	Figures.OwnBlow = (bIsWarhound ? WarhoundBlow() : OwnDamagePerHit) * (bIsScrapTrap ? ScrapShotMultiplier : 1.0f)
-		* BoltedMoreMultiplier();
+		* BoltedMoreMultiplier() * AskedShotMultiplier * (1.0f + MadeRoomMorePercent / 100.0f);
 	UCataclysmNecromancerArmy::CriticalFiguresFor(this, Figures.CritChancePercent, Figures.CritMultiplierPercent);
 	return Figures;
 }
@@ -2912,9 +3057,11 @@ float ACataclysmMinion::PriceBlowAgainst(AActor* Target, const FCataclysmMinionB
 			// #1833, deployable Part 2.
 			// THE ROWS NAMING `Type.Deployable` OR, SINCE 2026-11-25, `Type.Gadget`: a row naming the second still
 			// requires it, so it reaches this blow only when this machine's tags carry it, which a trap's do not.
+			// AND NAMING THIS MACHINE SINCE 2026-12-21, so what is held on it and its health are judged: the damage of
+			// Overcharge, Last Stand Protocol and Jury Rigged then reaches a Bolt Turret and a Ballista.
 			Own = Theirs->StatNamingTagAppliedTo(
 				FName(TEXT("attack_damage")), TagsNamingMachines(), Own, TypeTags, Target,
-				GetGameTimeSinceCreation());
+				GetGameTimeSinceCreation(), /*AskingMinion=*/this);
 		}
 	}
 	// AND THE MINION'S OWN BUFFS, SINCE ISSUE #1771, ruled 2026-09-30. A
@@ -3073,6 +3220,13 @@ bool ACataclysmMinion::FireScrapTrapAt(AActor* Enemy)
 	if (!bIsScrapTrap || !IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || IsActorBeingDestroyed())
 	{
 		return false;
+	}
+	// KEPT AMONG ITS PLAYER'S USED-UP TRAPS BEFORE IT CASTS, so every blow of a skill it casts, a late one too, is priced and
+	// announced as a trap's (`SpentSkillTrapNamed`). A machine's own blow reads its type tags and asks nothing of this.
+	if (UCataclysmAbilitySystemComponent* const Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner)))
+	{
+		Theirs->NoteSkillTrapSpent(this, TypeTags);
 	}
 	bool bFired = false;
 	if (SkillGadgetSlot != ECataclysmAbilitySlot::None)
@@ -3243,14 +3397,18 @@ void ACataclysmMinion::RecordExplosionRadius(float RadiusCm)
 	ExplosionRadiusCm = RadiusCm;
 }
 
-float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float ShareOfFigure)
+float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float ShareOfFigure,
+										FCataclysmStruckOnce* Together)
 {
 	AActor* Caster = SetOffBy ? SetOffBy->GetAvatarActorFromActorInfo() : nullptr;
 	if (!IsValid(Caster) || ExplosionRadiusCm <= 0.0f)
 	{
-		Explode();
-		return 0.0f;
+		// NO SKILL'S HIT TO DEAL, SO ITS OWN, AND STILL A DETONATION: the same two stats of the summoner's and the same
+		// share as a skill's below, and a figure for Lingering Rot. The Necromancer tree edit's change 7, 2026-12-21.
+		return BurstOfItsOwn(UCataclysmDetonation::DamageMultiplierFor(this) * FMath::Max(0.0f, ShareOfFigure),
+							 UCataclysmDetonation::AreaMultiplierFor(this), Together);
 	}
+	bGoingOff = true;
 
 	// THE SKILL'S AREA HIT, CENTRED ON THIS MINION: 200% of the caster's weapon damage, the skill named so its level
 	// factor and its tags apply, times the summoner's `minion_explosion_damage` (Volatile, `Ritualist_basic_b_b2`, the
@@ -3267,11 +3425,17 @@ float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float
 	FCataclysmHitDelivery Delivery;
 	Delivery.bIsArea = true;
 	Delivery.Skill = SetOffBy;
+	// AND THAT A MINION MADE IT, though the hit and the kill are the caster's: "an enemy dies ... to one of your minions"
+	// (the Necromancer's starting node, 2026-12-21).
+	Delivery.bIsAMinionsDetonation = true;
 	float Sent = 0.0f;
+	float Worth = 0.0f;
 	// ONE BLAST OF ITS SKILL'S GROUP (`UCataclysmSkillTemplate::DetonationsStruck`, the shotgun stat ruled 2026-12-05): an
 	// enemy another blast of the same landing struck is not struck by this one. Mass Grave's chain sets its minions off
 	// with the same skill, so they are of the same group. Null for a skill that can shotgun, or with no group open.
-	FCataclysmStruckOnce* const Group = SetOffBy->DetonationsStruck.Get();
+	// OR ONE OF THE RELEASES THAT MAKE ONE FOLLOWER'S ROOM, whose record the caller holds (`Together`): those minions may
+	// have been raised by different skills, so no one skill's group is theirs.
+	FCataclysmStruckOnce* const Group = Together ? Together : SetOffBy->DetonationsStruck.Get();
 	for (AActor* Target : Caught)
 	{
 		if (IsValid(Target) && !UCataclysmSkillEffects::IsDead(Target) && FCataclysmStruckOnce::MayStrike(Group, Target))
@@ -3283,6 +3447,10 @@ float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float
 				FCataclysmStruckOnce::NoteStruck(Group, Target);
 			}
 			Sent = FMath::Max(Sent, Landed);
+			// WITHOUT THE SKILL'S LEVEL, which `ApplyHit` put on a creature's hit and the ground left puts on it again.
+			// Issue #3497.
+			Worth = FMath::Max(Worth, Landed / static_cast<float>(UCataclysmSkillLevels::DamageFactorFor(
+												   SetOffBy, NAME_None, Caster, Target)));
 		}
 	}
 	UE_LOG(LogCataclysm, Display,
@@ -3292,9 +3460,10 @@ float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float
 		*SetOffBy->SkillName, Sent);
 
 	// WHAT IT WAS WORTH, for Lingering Rot's share: the largest the blast sent, and with nothing caught the figure it
-	// would have sent, priced by the caster's own modifiers as `ApplyHit` prices it, before any defender.
-	const float Figure = Sent > 0.0f
-		? Sent
+	// would have sent, priced by the caster's own modifiers as `ApplyHit` prices it, before any defender. BOTH BEFORE THE
+	// SKILL'S LEVEL, which the ground counts itself.
+	const float Figure = Worth > 0.0f
+		? Worth
 		: UCataclysmSkillEffects::ModifiedDamage(
 			  UCataclysmTargeting::AbilitySystemOf(Caster),
 			  UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(Caster)) * Percent / 100.0f,
@@ -3310,6 +3479,13 @@ void ACataclysmMinion::Explode()
 
 void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 {
+	BurstOfItsOwn(/*DamageMultiplier=*/1.0f, /*AreaMultiplier=*/1.0f, OncePerTarget);
+}
+
+float ACataclysmMinion::BurstOfItsOwn(float DamageMultiplier, float AreaMultiplier, FCataclysmStruckOnce* OncePerTarget)
+{
+	bGoingOff = true;
+
 	// WHAT IT IS WORTH IS ITS OWN BLOW, NOT ITS SUMMONER'S WEAPON. Issue
 	// #1515. `game/Data/MinionTypes.csv` states the share -- the owner's
 	// figure of 2026-09-17 is three of its own blows for every kind -- and
@@ -3333,8 +3509,10 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 	// multiplier below and is not read twice.
 	const float OwnBlow = OwnDamagePerHit
 		* UCataclysmCommand::SummonerMultiplierFor(Summoner, TEXT("minion_damage"), TypeTags, /*AskingMinion=*/this);
-	const float Damage = OwnBlow * ExplosionPercentOfOwnDamage / 100.0f;
+	const float Damage = OwnBlow * ExplosionPercentOfOwnDamage / 100.0f * DamageMultiplier;
 
+	// WHAT THE BURST WAS WORTH, for a detonation's rot: the largest it sent, or what it would have sent.
+	float Figure = 0.0f;
 	if (IsValid(Summoner) && ExplosionRadiusCm > 0.0f && Damage > 0.0f)
 	{
 		// THE SUMMONER'S OWN STAT ON THE EXPLOSION'S DAMAGE. Issue #1515.
@@ -3350,10 +3528,10 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 		// This stat is the damage and only the damage.
 		const float Scaled = Damage
 			* UCataclysmCommand::SummonerMultiplierFor(Summoner, TEXT("minion_explosion_damage"), TypeTags);
+		const float BlastCm = ExplosionRadiusCm * UCataclysmSecondSelf::AreaMultiplierFor(this) * AreaMultiplier;
 
-		const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(
-			GetWorld(), this, GetActorLocation(),
-			ExplosionRadiusCm * UCataclysmSecondSelf::AreaMultiplierFor(this));
+		const TArray<AActor*> Caught =
+			UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), this, GetActorLocation(), BlastCm);
 
 		// IT CREDITS NO SKILL. Every explosion is one a passive sets off -- `minion_explodes_on_death`, a death blast --
 		// and damage a passive adds on top credits nothing (issue #2764, judgement 2). Summon Imp's cap explosion, the one
@@ -3361,7 +3539,7 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 		// A SKILL'S DETONATION IS `ExplodeSetOffBy`, which does credit its skill, since 2026-11-26.
 		UE_LOG(LogCataclysm, Display, TEXT("MINION BLAST: %s (%s) on %d enem%s: sent %.1f each, its own blow's %.0f%%"),
 			*TypeName, *GetName(), Caught.Num(), Caught.Num() == 1 ? TEXT("y") : TEXT("ies"), Scaled,
-			ExplosionPercentOfOwnDamage);
+			ExplosionPercentOfOwnDamage * DamageMultiplier);
 
 		for (AActor* Target : Caught)
 		{
@@ -3403,6 +3581,7 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 														  &Exploded))
 			{
 				FCataclysmStruckOnce::NoteStruck(OncePerTarget, Target);
+				Figure = FMath::Max(Figure, Landed);
 				// AND UNDER CONDUIT ITS AILMENT ROLL, as any follower's blow makes (ruled 2026-12-20). Nothing without.
 				UCataclysmAilments::RollForAFollowersBlow(
 					this, Target, Exploded.Landed(), Exploded.DealtToHealth, Exploded.bWasCritical,
@@ -3438,8 +3617,7 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 		// radius": the figure an enemy standing there is struck for, priced for the summoner, with the explosion's own
 		// delivery; damage only, so no burn. A skill gadget deals nothing here, its own damage being nought.
 		if (AActor* Wearer = UCataclysmDeployableSelfBlast::WearerInSphere(
-				GetWorld(), Summoner.Get(), this, GetActorLocation(),
-				ExplosionRadiusCm * UCataclysmSecondSelf::AreaMultiplierFor(this)))
+				GetWorld(), Summoner.Get(), this, GetActorLocation(), BlastCm))
 		{
 			const float LandedOnTheWearer = UCataclysmSkillEffects::ModifiedDamage(
 				UCataclysmTargeting::AbilitySystemOf(this), Scaled, TypeTags,
@@ -3448,9 +3626,17 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 			UCataclysmDeployableSelfBlast::StrikeWithADeathBlast(
 				this, Wearer, LandedOnTheWearer, MinionDelivery(this, /*bIsArea=*/true));
 		}
+
+		// NOTHING STRUCK: what it would have sent, priced by this minion's own buffs, as a skill's detonation is priced by
+		// its caster's (`ExplodeSetOffBy`).
+		if (Figure <= 0.0f)
+		{
+			Figure = UCataclysmSkillEffects::ModifiedDamage(UCataclysmTargeting::AbilitySystemOf(this), Scaled, TypeTags);
+		}
 	}
 
 	Destroy();
+	return Figure;
 }
 
 const TCHAR* ACataclysmMinion::DeathBlastPercentOfMaximumHealthStat =
@@ -4096,9 +4282,7 @@ bool ACataclysmMinion::StartPlayersSkillFromHere(AActor* Player, const FCataclys
 const TCHAR* ACataclysmMinion::SkillTrapTypeName = TEXT("SkillTrap");
 const TCHAR* ACataclysmMinion::TrapArmingSpeedStat = TEXT("trap_arming_speed");
 const TCHAR* ACataclysmMinion::TrapTriggerRadiusStat = TEXT("trap_trigger_radius");
-const TCHAR* ACataclysmMinion::TrapsArmInstantlyStat = TEXT("traps_arm_instantly");
 const TCHAR* ACataclysmMinion::TrapArmingSecondsAddedStat = TEXT("trap_arming_seconds_added");
-const TCHAR* ACataclysmMinion::TrapArmingSecondsLessPerOtherTrapStat = TEXT("trap_arming_seconds_less_per_other_trap");
 
 namespace
 {
@@ -4119,39 +4303,51 @@ namespace
 	}
 }
 
+const TCHAR* ACataclysmMinion::TrapBlastGrowsMetresPerSecondStat = TEXT("trap_blast_grows_metres_per_second");
+
+float ACataclysmMinion::TrapBlastGrowsCmPerSecondFor(const AActor* Player, const FGameplayTagContainer& SkillTags)
+{
+	// WITH THE SKILL'S OWN TAGS, not the trap's: the row names Impaler. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+	return Theirs
+		? FMath::Max(0.0f, Theirs->StatForSkill(FName(TrapBlastGrowsMetresPerSecondStat), SkillTags, 0.0f)) * 100.0f
+		: 0.0f;
+}
+
+float ACataclysmMinion::SecondsWaitedArmed() const
+{
+	// `SkillTrapArmsAtAgeSeconds` IS THE AGE IT WAS ARMED AT once it is armed, on every path that arms a trap.
+	return IsSkillTrap() && bSkillTrapArmed
+		? FMath::Max(0.0f, GetGameTimeSinceCreation() - SkillTrapArmsAtAgeSeconds)
+		: 0.0f;
+}
+
+float ACataclysmMinion::GrownBlastRadiusCm(float RadiusCm, const FGameplayTagContainer& SkillTags) const
+{
+	const float CmPerSecond = TrapBlastGrowsCmPerSecondFor(Summoner.Get(), SkillTags);
+	if (CmPerSecond <= 0.0f || RadiusCm <= 0.0f)
+	{
+		return RadiusCm;
+	}
+	// NEVER SMALLER THAN THE SKILL'S OWN, for a skill whose circle is already past the most a row grows one to.
+	return FMath::Max(RadiusCm, FMath::Min(TrapBlastGrowsToCm, RadiusCm + CmPerSecond * SecondsWaitedArmed()));
+}
+
 float ACataclysmMinion::SkillTrapArmingSecondsFor(const AActor* Player, const FGameplayTagContainer& TrapTags,
 												  const ACataclysmMinion* Self)
 {
-	// HAIR TRIGGER AT 5 POINTS: AT ONCE, whatever else is held (the C1 plan, ruled 2026-11-25: it beats Delayed Fuse).
-	if (SkillTrapTimingFigureOf(Player, TrapsArmInstantlyStat, TrapTags) > 0.0f)
-	{
-		return 0.0f;
-	}
-
 	// FASTER IS A RATE, so the seconds are divided by one plus the increases, as "Gadgets fire 20%-40% faster" divides a
 	// gadget's clock. 60% faster arms in 1/1.6 of a second. DELAYED FUSE'S EXTRA SECOND IS ADDED FIRST (ruled), so
-	// arming speed shortens the whole delay.
+	// arming speed shortens the whole delay: with Hair Trigger's 100% beside it a trap arms in (1 + 1) / 2 of a second, and
+	// in half a second with Hair Trigger alone (the owner's approval of 2026-12-21; until then Hair Trigger armed it at once).
 	// A W8 TRAP STARTS FROM ITS ROW'S OWN `ArmingSeconds` WHEN IT STATES ONE (issue #2972, slice WS3), changed by every
 	// figure below as the machinery's second is: Proximity Mine's 0.5 s, Gut Wire's nought.
 	const float Stated = (Self && Self->bSkillTrapCastsItsOwnRow && Self->SkillTrapOwnRow.Params.TrapArmingSeconds >= 0.0f)
 		? Self->SkillTrapOwnRow.Params.TrapArmingSeconds
 		: SkillTrapArmSeconds;
-	const float Seconds = (Stated + SkillTrapTimingFigureOf(Player, TrapArmingSecondsAddedStat, TrapTags))
+	return (Stated + SkillTrapTimingFigureOf(Player, TrapArmingSecondsAddedStat, TrapTags))
 		/ (1.0f + SkillTrapIncreasesOf(Player, TrapArmingSpeedStat, TrapTags));
-
-	// VOLATILE CASING: LESS FOR EACH OTHER TRAP STANDING, after the division, counted when this one is placed or rearmed,
-	// and never below the floor by it (a time already under the floor is left as it is).
-	const float LessPerOther = SkillTrapTimingFigureOf(Player, TrapArmingSecondsLessPerOtherTrapStat, TrapTags);
-	if (LessPerOther <= 0.0f)
-	{
-		return Seconds;
-	}
-	int32 Others = 0;
-	for (const ACataclysmMinion* Each : SkillTrapsOf(Player))
-	{
-		Others += Each != Self ? 1 : 0;
-	}
-	return FMath::Max(FMath::Min(Seconds, SkillTrapArmingFloorSeconds), Seconds - LessPerOther * Others);
 }
 
 void ACataclysmMinion::BeginSkillTrapArming(float Seconds)
@@ -4233,12 +4429,9 @@ float ACataclysmMinion::SkillTrapTriggerRadiusCmFor(const AActor* Player, const 
 	// reach, which `Spawn` lengthens by "Gadgets have 20%-40% increased attack range" because a trap carries
 	// `Type.Deployable`: the radius is the constant of T2 and this stat alone.
 	//
-	// AND BY ITS "MORE", since 2026-11-25: Overwhelming Presence's "trap trigger radius is doubled" is 100% more, the
-	// coordinating session's ruling, so it doubles whatever the increases make the radius, as its "50% more trap damage"
-	// beside it does. `MultiplierForStatAgainst` is `(1 + increases) * more` with `1 + increases` floored at nought.
-	// ONE DIFFERENCE FROM THE OLD READ: `SkillTrapIncreasesOf` floored the increases themselves at nought, so a net
-	// reduction of the radius was ignored; now it shrinks the radius. No row reduces it (2026-11-25). With no "more" row
-	// and no net reduction, the figure is the old one.
+	// ASKED THROUGH `MultiplierForStatAgainst`, `(1 + increases) * more` with `1 + increases` floored at nought, so a net
+	// reduction would shrink the radius. No row reduces it or states a "more" of it: the one that did, Overwhelming
+	// Presence's "trap trigger radius is doubled", went with the owner's approval of 2026-12-21.
 	const UCataclysmAbilitySystemComponent* Theirs =
 		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
 	// AND FROM `BaseCm`, the constant of T2 for every trap but a W8 trap stating its row's own radius (issue #2972).
@@ -4435,10 +4628,13 @@ void ACataclysmMinion::AbsorbGadget(ACataclysmMinion* Absorbed)
 	Absorbed->ReservedFervour = 0.0f;
 	Absorbed->ExtraReservedFervour = 0.0f;
 
-	// AND WHAT ITS RESERVE PAID FOR (slice (b)): Overcharge's and Overclock's Fervour, which this one's damage and attack
-	// speed read. Its health needs nothing more: the empowered maximum was added above.
-	EmpoweredFervour += Absorbed->EmpoweredFervour;
-	OverclockFervourDrained += Absorbed->OverclockFervourDrained;
+	// WHAT THE RESERVES PAID FOR COUNTS ONCE, though both are held: "The damage from Overcharge and the attack speed from
+	// Overclock count only once" (line 25 of the Saboteur's changes, approved 2026-12-21). THE LARGER FIGURE STAYS, a
+	// judgement, so bolting never lowers what the gadget standing had. Until then the two were added, so five bolted Bolt
+	// Turrets, which fire five attacks already, fired each of them with five times Overcharge's damage as well. The HEALTH
+	// Overcharge gave is added with the rest, above: the sentence adds health together.
+	EmpoweredFervour = FMath::Max(EmpoweredFervour, Absorbed->EmpoweredFervour);
+	OverclockFervourDrained = FMath::Max(OverclockFervourDrained, Absorbed->OverclockFervourDrained);
 
 	// THE LATER OF THE TWO LIVES (BT4), so bolting never shortens one. Nought is "never expires".
 	const float MyLife = GetLifeSpan();
@@ -4527,7 +4723,7 @@ int32 ACataclysmMinion::BoltAfterMove(AActor* Player, const TArray<ACataclysmMin
 	return Absorbed;
 }
 
-int32 ACataclysmMinion::FireBoltedAttacksAt(AActor* Target)
+int32 ACataclysmMinion::FireBoltedAttacksAt(AActor* Target, const FCataclysmVolleyRecords* OfAVolley)
 {
 	if (bFiringBoltedAttacks || BoltedAttacks.IsEmpty() || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target)
 		|| UCataclysmSkillEffects::IsDead(this) || UCataclysmSkillEffects::CannotAct(this))
@@ -4535,23 +4731,27 @@ int32 ACataclysmMinion::FireBoltedAttacksAt(AActor* Target)
 		return 0;
 	}
 	TGuardValue<bool> Firing(bFiringBoltedAttacks, true);
-	const float More = BoltedMoreMultiplier();
+	const float More = BoltedMoreMultiplier() * AskedShotMultiplier;
 	const TArray<FBoltedAttack> Held = BoltedAttacks;
 	int32 Fired = 0;
-	for (const FBoltedAttack& Each : Held)
+	for (int32 Index = 0; Index < Held.Num(); ++Index)
 	{
+		const FBoltedAttack& Each = Held[Index];
 		if (!IsValid(Target) || UCataclysmSkillEffects::IsDead(Target) || UCataclysmSkillEffects::IsDead(this))
 		{
 			break;
 		}
 		if (Each.Slot != ECataclysmAbilitySlot::None)
 		{
-			Fired += CastSlotSkillFromHere(Each.Slot, /*bEvenForADeadPlayer=*/false, Target, More) ? 1 : 0;
+			// IN A VOLLEY, BY ITS OWN RECORD: the first of them is this gadget's own cast's.
+			Fired += CastSlotSkillFromHere(
+				Each.Slot, /*bEvenForADeadPlayer=*/false, Target, More,
+				OfAVolley && OfAVolley->IsValidIndex(Index + 1) ? (*OfAVolley)[Index + 1] : nullptr) ? 1 : 0;
 		}
 		else if (Each.BlowFigure > 0.0f)
 		{
 			// THE BRAIN ATTACK, PRICED AS THIS GADGET'S OWN BLOW IS, WITH THE ABSORBED ONE'S FIGURE. `AttackTarget` applies
-			// `BoltedMoreMultiplier` itself.
+			// `BoltedMoreMultiplier` and `AskedShotMultiplier` itself (`BlowFiguresNow`).
 			TGuardValue<float> Blow(OwnDamagePerHit, Each.BlowFigure);
 			TGuardValue<bool> NotAHound(bIsWarhound, false);
 			AttackTarget(Target);
@@ -4753,10 +4953,187 @@ TArray<ACataclysmMinion*> ACataclysmMinion::DevicesOf(const AActor* Player)
 	return Devices;
 }
 
-ACataclysmMinion* ACataclysmMinion::PlaceSkillTrapCopy(AActor* Player, ECataclysmAbilitySlot Slot,
+namespace
+{
+	/** The skill `Player` holds on `Slot` now, or null for none. */
+	const FCataclysmWeaponSkill* SkillHeldOn(const AActor* Player, ECataclysmAbilitySlot Slot)
+	{
+		const UCataclysmWeaponSlotsComponent* Slots =
+			IsValid(Player) ? Player->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
+		return Slots && Slot != ECataclysmAbilitySlot::None
+			? Slots->GetAvailableSkills().FindByPredicate(
+				  [Slot](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Slot; })
+			: nullptr;
+	}
+}
+
+TArray<ACataclysmMinion*> ACataclysmMinion::TrapsStandingOf(const AActor* Player)
+{
+	TArray<ACataclysmMinion*> Traps =
+		DevicesOf(Player).FilterByPredicate([](const ACataclysmMinion* Each) { return Each->IsTrap(); });
+	Traps.Sort([](const ACataclysmMinion& Left, const ACataclysmMinion& Right) { return Left.SpawnOrder < Right.SpawnOrder; });
+	return Traps;
+}
+
+void ACataclysmMinion::FTrapRoom::ClearTheWay() const
+{
+	for (ACataclysmMinion* Each : Going)
+	{
+		if (IsValid(Each))
+		{
+			Each->Destroy();
+		}
+	}
+}
+
+ACataclysmMinion::FTrapRoom ACataclysmMinion::RoomForTraps(const AActor* Player, float Reserve, int32 TrapsPlaced,
+														   const ACataclysmMinion* Beside)
+{
+	FTrapRoom Room;
+	const TArray<ACataclysmMinion*> Standing = TrapsPlaced > 0 ? TrapsStandingOf(Player) : TArray<ACataclysmMinion*>();
+	float Freed = 0.0f;
+
+	// PRECISION PLACEMENT'S LIMIT FIRST, room or none: the oldest placed traps past what the new ones leave of it.
+	const int32 MostActive = TrapsPlaced > 0 ? FMath::FloorToInt(TrapsMostActiveFor(Player)) : 0;
+	if (MostActive > 0)
+	{
+		const TArray<ACataclysmMinion*> Placed = Standing.FilterByPredicate(
+			[](const ACataclysmMinion* Each) { return !Each->bIsATrapCopy && !Each->IsScrapTrap(); });
+		const int32 Kept = FMath::Max(0, MostActive - TrapsPlaced);
+		for (int32 Index = 0; Index < Placed.Num() - Kept; ++Index)
+		{
+			Room.Going.Add(Placed[Index]);
+			Freed += Placed[Index]->ReservedFervourInAll();
+		}
+	}
+	Room.bFits = UCataclysmCommand::HasRoomToReserve(Player, Reserve, Freed);
+
+	// THEN OVERWHELMING PRESENCE'S OLDEST, only for room still missing, and only if they make enough of it. PLANNED BEFORE
+	// ANY OF THEM GOES, so a trap that cannot be placed takes nothing away.
+	const float MorePercent = Room.bFits || TrapsPlaced <= 0 ? 0.0f : TrapReplacesOldestMorePercentFor(Player);
+	if (MorePercent > 0.0f)
+	{
+		TArray<ACataclysmMinion*> Oldest;
+		for (ACataclysmMinion* Each : Standing)
+		{
+			if (Each == Beside || Room.Going.Contains(Each) || Each->ReservedFervourInAll() <= 0.0f)
+			{
+				continue;
+			}
+			Oldest.Add(Each);
+			Freed += Each->ReservedFervourInAll();
+			if (UCataclysmCommand::HasRoomToReserve(Player, Reserve, Freed))
+			{
+				Room.Going.Append(Oldest);
+				Room.MorePercent = MorePercent;
+				Room.bFits = true;
+				break;
+			}
+		}
+	}
+	return Room;
+}
+
+FCataclysmPlacedTrap ACataclysmMinion::WhatItCasts() const
+{
+	FCataclysmPlacedTrap Trap;
+	Trap.Slot = SkillTrapSlot;
+	Trap.bCastsItsOwnRow = bSkillTrapCastsItsOwnRow;
+	Trap.bOwnRowIsALeftTrap = bSkillTrapOwnRowIsALeftTrap;
+	Trap.OwnRow = SkillTrapOwnRow;
+	return Trap;
+}
+
+void ACataclysmMinion::CastAs(const FCataclysmPlacedTrap& Trap)
+{
+	SkillTrapSlot = Trap.Slot;
+	bSkillTrapCastsItsOwnRow = Trap.bCastsItsOwnRow;
+	bSkillTrapOwnRowIsALeftTrap = Trap.bOwnRowIsALeftTrap;
+	if (Trap.bCastsItsOwnRow)
+	{
+		// THE ROW, HELD WHOLE AND NEVER A TRAP AGAIN.
+		SkillTrapOwnRow = Trap.OwnRow;
+		SkillTrapOwnRow.Slot = Trap.Slot;
+		SkillTrapOwnRow.Params.bPlacesTrap = false;
+		// AND ITS OWN RECORD OF WHOM IT CUT, for a placed trap that is not used up (Gut Wire's WAR-DAG-H-2). HERE, so the
+		// wire a press places, Scattershot's second and a copy are alike. NOT FOR A LEFT TRAP: Vanishing Trap's blades strike
+		// only the enemy that sets them off, and their own row says how they stand.
+		if (Trap.OwnRow.Params.bTrapStrikesEach && !Trap.bOwnRowIsALeftTrap)
+		{
+			StayForEachEnemyOnce();
+		}
+	}
+}
+
+bool ACataclysmMinion::CountsForScattershotAndCopies(const AActor* Player, const FCataclysmPlacedTrap& Trap)
+{
+	ECataclysmAbilitySlot MadeFor = Trap.Slot;
+	if (Trap.bCastsItsOwnRow)
+	{
+		MadeFor = UCataclysmWeaponSkills::DesignedSlotOf(Trap.OwnRow);
+	}
+	else if (const FCataclysmWeaponSkill* Held = SkillHeldOn(Player, Trap.Slot))
+	{
+		MadeFor = UCataclysmWeaponSkills::DesignedSlotOf(*Held);
+	}
+	return MadeFor != ECataclysmAbilitySlot::None && MadeFor != ECataclysmAbilitySlot::Ultimate
+		&& MadeFor != ECataclysmAbilitySlot::Movement;
+}
+
+bool ACataclysmMinion::ScattershotBringsASecondTrap(const AActor* Player, const ACataclysmMinion* Placed, FVector& OutWhere)
+{
+	const float Chance = ScattershotChanceFor(Player);
+	if (Chance <= 0.0f || !IsValid(Placed) || TrapsMostActiveFor(Player) >= 1.0f
+		|| !CountsForScattershotAndCopies(Player, Placed->WhatItCasts()))
+	{
+		return false;
+	}
+	const float Pinned = CVarScattershotRoll.GetValueOnAnyThread();
+	if ((Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f)) >= Chance)
+	{
+		return false;
+	}
+	const float Radians = FMath::FRandRange(0.0f, 2.0f * UE_PI);
+	const float Distance = FMath::FRandRange(ScattershotNearestCm, ScattershotFarthestCm);
+	OutWhere = Placed->GetActorLocation() + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * Distance;
+	return true;
+}
+
+void ACataclysmMinion::TellOfATrapPlaced(AActor* Player, const ACataclysmMinion* Placed, float ReserveOfOne)
+{
+	UCataclysmAbilitySystemComponent* const Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+	if (!Theirs || !Placed)
+	{
+		return;
+	}
+	Theirs->NoteTrapsMaximumFervourCouldHold(ReserveOfOne);
+
+	// AND WHICH TRAP IT WAS, for the copies of "the last trap you placed" (V4a, 2026-11-25). ONE THAT DOES NOT COUNT LEAVES
+	// THE ONE BEFORE IT RECORDED (the owner's approval of 2026-12-21): it is that one a copy is made of.
+	const FCataclysmPlacedTrap Trap = Placed->WhatItCasts();
+	if (CountsForScattershotAndCopies(Player, Trap))
+	{
+		Theirs->NoteTrapPlaced(Trap);
+	}
+
+	// AND THE PLAYER IS TOLD, with the trap's tags, for a row on placing a trap (M2).
+	const FGameplayTagContainer TrapTags = Placed->TypeTags;
+	Theirs->ActOnEvent(FName(TEXT("trap_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
+	// AND `device_placed`, BESIDE IT: placing a trap or a gadget, one event for either. The Saboteur's device
+	// conditions, 2026-11-25 (the coordinating session's ruling), for Razor Instincts, "+3% evasion chance per point
+	// for 3 seconds after placing a trap or gadget": one row on one event, so one placing grants one stack.
+	Theirs->ActOnEvent(FName(TEXT("device_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
+
+	// AND THE SABOTEUR'S FERVOUR FOR IT, after its reserve is held. Nought for every character without
+	// `fervour_per_trap_placed`. Slice C, 2026-11-24.
+	FCataclysmWarFervour::GainOnTrapPlaced(Theirs, TrapTags);
+}
+
+ACataclysmMinion* ACataclysmMinion::PlaceSkillTrapCopy(AActor* Player, const FCataclysmPlacedTrap& Of,
 													   const FVector& Location, float Reserve, float LifetimeSeconds)
 {
-	if (!IsValid(Player) || Slot == ECataclysmAbilitySlot::None || LifetimeSeconds <= 0.0f
+	if (!IsValid(Player) || LifetimeSeconds <= 0.0f || !CountsForScattershotAndCopies(Player, Of)
 		|| !UCataclysmCommand::HasRoomToReserve(Player, Reserve))
 	{
 		return nullptr;
@@ -4774,13 +5151,16 @@ ACataclysmMinion* ACataclysmMinion::PlaceSkillTrapCopy(AActor* Player, ECataclys
 	}
 	// EXACTLY ITS SECONDS, whatever `Spawn` made of them (ruled W3).
 	Placed->SetLifeSpan(LifetimeSeconds);
-	Placed->SkillTrapSlot = Slot;
-	Placed->BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, Placed->TypeTags, Placed));
+	Placed->bIsATrapCopy = true;
+	Placed->CastAs(Of);
 	UCataclysmCommand::HoldReserve(Player, Placed, Reserve);
+	// ARMED AT ONCE, "an armed copy": an arming time of nought arms it now and says so.
+	Placed->BeginSkillTrapArming(0.0f);
 	return Placed;
 }
 
-ACataclysmMinion* ACataclysmMinion::PlaceSkillTrap(AActor* Player, ECataclysmAbilitySlot Slot, const FVector& Location)
+ACataclysmMinion* ACataclysmMinion::PlaceSkillTrap(AActor* Player, ECataclysmAbilitySlot Slot, const FVector& Location,
+												   const ACataclysmMinion* Beside)
 {
 	if (!IsValid(Player) || Slot == ECataclysmAbilitySlot::None)
 	{
@@ -4790,36 +5170,21 @@ ACataclysmMinion* ACataclysmMinion::PlaceSkillTrap(AActor* Player, ECataclysmAbi
 	// THE POOL MUST HOLD ITS RESERVE, issue #2787, AND THAT IS THE ONLY LIMIT ON HOW MANY STAND: the owner's ruling of
 	// 2026-11-20 removed every count cap on what reserves the class resource, which replaced T6's five. When the pool
 	// cannot hold it, nothing is placed, and the press pays nothing: `PressOfASkillTrapSlot` pays only for a trap placed.
-	UAbilitySystemComponent* const PlayersOwn = UCataclysmTargeting::AbilitySystemOf(Player);
-
-	// PRECISION PLACEMENT'S "You may only have one active trap at a time" (window 2, 2026-11-28): the oldest standing
-	// trap goes to make room, as a trap limit does in the genre (a judgement), so the press always places one.
-	const int32 MostActive = FMath::FloorToInt(TrapsMostActiveFor(Player));
-	if (MostActive > 0)
-	{
-		TArray<ACataclysmMinion*> Standing = SkillTrapsOf(Player);
-		Standing.Sort([](const ACataclysmMinion& A, const ACataclysmMinion& B) { return A.SpawnOrder < B.SpawnOrder; });
-		for (int32 Index = 0; Index <= Standing.Num() - MostActive; ++Index)
-		{
-			Standing[Index]->Destroy();
-		}
-	}
-
+	// PRECISION PLACEMENT AND OVERWHELMING PRESENCE take older traps away for it, as `RoomForTraps` says.
 	const float Reserve = SkillTrapReserveFor(Player, Slot);
-	bool bUnreserved = false;
-	if (!UCataclysmCommand::HasRoomToReserve(Player, Reserve))
+	const FTrapRoom Room = RoomForTraps(Player, Reserve, /*TrapsPlaced=*/1, Beside);
+	// OR CALCULATED CHAOS: "Your traps can be placed even when your Fervour has no room to reserve them. Each trap
+	// placed that way reserves nothing and drains 5 Fervour per second instead" (window 2, 2026-11-28). ONLY WHERE NO OLD
+	// TRAP MAKES THE ROOM: the oldest go first (the owner's approval of 2026-12-21, line 2).
+	const bool bUnreserved = !Room.bFits;
+	if (bUnreserved && UnreservedTrapDrainPerSecondFor(Player) <= 0.0f)
 	{
-		// OR CALCULATED CHAOS: "Your traps can be placed even when your Fervour has no room to reserve them. Each trap
-		// placed that way reserves nothing and drains 5 Fervour per second instead" (window 2, 2026-11-28).
-		if (UnreservedTrapDrainPerSecondFor(Player) <= 0.0f)
-		{
-			UE_LOG(LogCataclysm, Verbose,
-				TEXT("%s has no room in its pool for a skill trap reserving %.0f Fervour, so none was placed."),
-				*Player->GetName(), Reserve);
-			return nullptr;
-		}
-		bUnreserved = true;
+		UE_LOG(LogCataclysm, Verbose,
+			TEXT("%s has no room in its pool for a skill trap reserving %.0f Fervour, so none was placed."),
+			*Player->GetName(), Reserve);
+		return nullptr;
 	}
+	Room.ClearTheWay();
 
 	// ITS 20 S (T4), lengthened by `Spawn` with the summoner's `minion_duration` rows naming its tags: "Traps last
 	// 50%-100% longer before expiring". THE LIFESPAN IS THE EXPIRY: the engine destroys the actor, and no trigger runs.
@@ -4845,66 +5210,23 @@ ACataclysmMinion* ACataclysmMinion::PlaceSkillTrap(AActor* Player, ECataclysmAbi
 		Placed->SetLifeSpan(0.0f);
 	}
 	Placed->SkillTrapSlot = Slot;
-	// ARMED AT ITS EXACT TIME, by a timer (the C1 plan, ruled 2026-11-25). The slot is set above, so `SkillTrapsOf` counts
-	// this trap and Volatile Casing passes over it as `Self`.
+	// ARMED AT ITS EXACT TIME, by a timer (the C1 plan, ruled 2026-11-25).
 	Placed->BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, Placed->TypeTags, Placed));
 	// ITS RESERVE, and the spendable Fervour cut to what is left. NONE FOR A TRAP CALCULATED CHAOS PLACED.
 	Placed->bSkillTrapUnreserved = bUnreserved;
+	Placed->MadeRoomMorePercent = Room.MorePercent;
 	if (!bUnreserved)
 	{
 		UCataclysmCommand::HoldReserve(Player, Placed, Reserve);
 	}
+	TellOfATrapPlaced(Player, Placed, Reserve);
 
-	// AND PRECISION PLACEMENT'S READING, "for every 4 traps your maximum Fervour could hold", read at placing (ruled
-	// 2026-11-28): the maximum over this trap's reserve, whole traps, after every reduction of the reserve.
-	if (UCataclysmAbilitySystemComponent* Reading = Cast<UCataclysmAbilitySystemComponent>(PlayersOwn))
+	// AND SCATTERSHOT'S SECOND, PLACED AS THE FIRST WAS since 2026-12-21: it takes its room, raises its events, earns its
+	// Fervour and is the last trap placed. Until then it was laid as a copy and none of that held for it.
+	FVector Near = FVector::ZeroVector;
+	if (!Beside && ScattershotBringsASecondTrap(Player, Placed, Near))
 	{
-		const float Maximum = Reading->GetSet<UCataclysmClassResourceAttributeSet>()
-			? Reading->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute())
-			: 0.0f;
-		Reading->TrapsMaximumFervourCouldHoldAtPlacing =
-			Reserve > 0.0f ? FMath::FloorToFloat(Maximum / Reserve) : -1.0f;
-	}
-
-	// AND THE PLAYER IS TOLD, with the trap's tags, for a row on placing a trap (M2).
-	if (UCataclysmAbilitySystemComponent* Theirs =
-			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player)))
-	{
-		const FGameplayTagContainer TrapTags = Placed->TypeTags;
-		// AND WHICH SLOT IT CAME FROM, for Trail of Wire's "the last trap you placed" (V4a, 2026-11-25).
-		Theirs->NoteSkillTrapPlaced(Slot);
-		Theirs->ActOnEvent(FName(TEXT("trap_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
-		// AND `device_placed`, BESIDE IT: placing a trap or a gadget, one event for either. The Saboteur's device
-		// conditions, 2026-11-25 (the coordinating session's ruling), for Razor Instincts, "+3% evasion chance per point
-		// for 3 seconds after placing a trap or gadget": one row on one event, so one placing grants one stack.
-		Theirs->ActOnEvent(FName(TEXT("device_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
-
-		// AND THE SABOTEUR'S FERVOUR FOR IT, after the reserve above is held. Nought for every character without
-		// `fervour_per_trap_placed`. Slice C, 2026-11-24.
-		FCataclysmWarFervour::GainOnTrapPlaced(Theirs, TrapTags);
-
-		// AND SCATTERSHOT: "a 10% chance per point ... to deploy an additional trap at a random nearby location",
-		// reserving as normal (ruled 2026-11-27), placed as a copy so it raises no placing of its own and no second
-		// copy. Not while Precision Placement's limit is held: the limit wins (a judgement of window 2).
-		const float Chance = ScattershotChanceFor(Player);
-		const float Pinned = CVarScattershotRoll.GetValueOnAnyThread();
-		if (Chance > 0.0f && MostActive <= 0 && IsValid(Placed)
-			&& (Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f)) < Chance)
-		{
-			const float Radians = FMath::FRandRange(0.0f, 2.0f * UE_PI);
-			const float Distance = FMath::FRandRange(ScattershotNearestCm, ScattershotFarthestCm);
-			const FVector Near = Placed->GetActorLocation()
-				+ FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * Distance;
-			const float Left = Placed->GetLifeSpan();
-			if (ACataclysmMinion* Copy = PlaceSkillTrapCopy(Player, Slot, Near, Reserve,
-															Left > 0.0f ? Left : SkillTrapSeconds))
-			{
-				if (Left <= 0.0f)
-				{
-					Copy->SetLifeSpan(0.0f);
-				}
-			}
-		}
+		PlaceSkillTrap(Player, Slot, Near, /*Beside=*/Placed);
 	}
 	return Placed;
 }
@@ -4915,19 +5237,13 @@ bool ACataclysmMinion::RowTrapCanBePlaced(const AActor* Player, ECataclysmAbilit
 	{
 		return false;
 	}
-	if (UCataclysmCommand::HasRoomToReserve(Player, SkillTrapReserveFor(Player, Slot)))
-	{
-		return true;
-	}
-	// PRECISION PLACEMENT TAKES THE OLDEST AWAY FIRST, and Calculated Chaos places one reserving nothing. The header
-	// says why the first is not measured.
-	const int32 MostActive = FMath::FloorToInt(TrapsMostActiveFor(Player));
-	return (MostActive > 0 && SkillTrapsOf(Player).Num() >= MostActive)
-		|| UnreservedTrapDrainPerSecondFor(Player) > 0.0f;
+	// THE SAME QUESTION THE PLACING ASKS, and Calculated Chaos places one reserving nothing.
+	return RoomForTraps(Player, SkillTrapReserveFor(Player, Slot)).bFits || UnreservedTrapDrainPerSecondFor(Player) > 0.0f;
 }
 
 ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclysmWeaponSkill& Row,
-												 const FVector& Location, bool bReservesFervour)
+												 const FVector& Location, bool bReservesFervour,
+												 const ACataclysmMinion* Beside)
 {
 	// THE SLOT IS THE KEY THE ROW SITS ON, or the one it was made for when it sits on none: `IsSkillTrap` asks for one,
 	// and the skill levels read a trap's slot.
@@ -4938,23 +5254,14 @@ ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclys
 		return nullptr;
 	}
 
-	// PRECISION PLACEMENT'S "You may only have one active trap at a time", as `PlaceSkillTrap` holds it: the oldest
-	// standing trap goes to make room.
-	const int32 MostActive = FMath::FloorToInt(TrapsMostActiveFor(Player));
-	if (MostActive > 0)
-	{
-		TArray<ACataclysmMinion*> Standing = SkillTrapsOf(Player);
-		for (int32 Index = 0; Index <= Standing.Num() - MostActive; ++Index)
-		{
-			Standing[Index]->Destroy();
-		}
-	}
-
 	// A TRAP SKILL'S TRAP RESERVES WHAT A SKILL TRAP OF ITS SLOT DOES, the Saboteur rework's slice (a) (approved
-	// 2026-12-02), and is placed reserving nothing under Calculated Chaos when the pool has no room, as `PlaceSkillTrap`
-	// places one. Asked after Precision Placement has taken the oldest away, as there. A left trap reserves nothing.
-	const float Reserve = bReservesFervour ? SkillTrapReserveFor(Player, Slot) : 0.0f;
-	const bool bNoRoom = bReservesFervour && !UCataclysmCommand::HasRoomToReserve(Player, Reserve);
+	// 2026-12-02), and is placed reserving nothing under Calculated Chaos when no old trap makes the room, as
+	// `PlaceSkillTrap` places one. A LEFT TRAP RESERVES NOTHING, so it always fits, and only Precision Placement takes an
+	// older one away for it.
+	const float ReserveOfOne = SkillTrapReserveFor(Player, Slot);
+	const float Reserve = bReservesFervour ? ReserveOfOne : 0.0f;
+	const FTrapRoom Room = RoomForTraps(Player, Reserve, /*TrapsPlaced=*/1, Beside);
+	const bool bNoRoom = !Room.bFits;
 	if (bNoRoom && UnreservedTrapDrainPerSecondFor(Player) <= 0.0f)
 	{
 		UE_LOG(LogCataclysm, Log,
@@ -4962,6 +5269,7 @@ ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclys
 			*Row.Name, Reserve, *UCataclysmSkillTemplate::ReservedFervourByKindText(Player));
 		return nullptr;
 	}
+	Room.ClearTheWay();
 
 	// THE MACHINERY'S OWN TYPE ROW AND LIFE SPAN (T4), lengthened by the player's `minion_duration` rows naming its tags
 	// as every skill trap's is, and none at all under "Traps do not expire" (M2 (a)).
@@ -4987,32 +5295,33 @@ ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclys
 		Placed->SetLifeSpan(0.0f);
 	}
 
-	// THE ROW, HELD WHOLE AND NEVER A TRAP AGAIN, before the arming below reads its `ArmingSeconds`.
-	Placed->SkillTrapSlot = Slot;
-	Placed->bSkillTrapCastsItsOwnRow = true;
-	Placed->SkillTrapOwnRow = Row;
-	Placed->SkillTrapOwnRow.Slot = Slot;
-	Placed->SkillTrapOwnRow.Params.bPlacesTrap = false;
-	Placed->bSkillTrapOwnRowIsALeftTrap = !bReservesFervour;
+	// THE ROW, before the arming below reads its `ArmingSeconds`.
+	FCataclysmPlacedTrap Trap;
+	Trap.Slot = Slot;
+	Trap.bCastsItsOwnRow = true;
+	Trap.bOwnRowIsALeftTrap = !bReservesFervour;
+	Trap.OwnRow = Row;
+	Placed->CastAs(Trap);
 	Placed->BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, Placed->TypeTags, Placed));
 
 	// ITS RESERVE, and the spendable Fervour cut to what is left; NONE FOR ONE CALCULATED CHAOS PLACED, which is marked
 	// so its drain finds it, AND NONE FOR A LEFT TRAP, which is not so marked and drains nothing.
 	Placed->bSkillTrapUnreserved = bNoRoom;
+	Placed->MadeRoomMorePercent = Room.MorePercent;
 	if (bReservesFervour && !bNoRoom)
 	{
 		UCataclysmCommand::HoldReserve(Player, Placed, Reserve);
 	}
+	// PRECISION PLACEMENT'S READING IS OF WHAT A TRAP OF ITS SLOT RESERVES, a left trap's too: the bonus is for "every 4
+	// traps your maximum Fervour could hold", and a trap that reserves nothing has no such number of its own (a judgement).
+	TellOfATrapPlaced(Player, Placed, ReserveOfOne);
 
-	// AND THE PLAYER IS TOLD, as `PlaceSkillTrap` tells it, with the trap's tags: `trap_placed`, `device_placed` and the
-	// placement Fervour. Not `NoteSkillTrapPlaced`: Trail of Wire copies "the last trap you placed" by its slot.
-	if (UCataclysmAbilitySystemComponent* Theirs =
-			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player)))
+	// AND SCATTERSHOT'S SECOND, as `PlaceSkillTrap` places its own. ON THE GROUND WHERE THE FIRST IS WORN: the first is put
+	// on its player after this returns.
+	FVector Near = FVector::ZeroVector;
+	if (!Beside && ScattershotBringsASecondTrap(Player, Placed, Near))
 	{
-		const FGameplayTagContainer TrapTags = Placed->TypeTags;
-		Theirs->ActOnEvent(FName(TEXT("trap_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
-		Theirs->ActOnEvent(FName(TEXT("device_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
-		FCataclysmWarFervour::GainOnTrapPlaced(Theirs, TrapTags);
+		Placed->ScattershotsSecond = PlaceRowTrap(Player, Row, Near, bReservesFervour, /*Beside=*/Placed);
 	}
 	return Placed;
 }
@@ -5037,13 +5346,7 @@ bool ACataclysmMinion::SkillTrapsSkill(FCataclysmWeaponSkill& Out) const
 		Out = SkillTrapOwnRow;
 		return true;
 	}
-	const UCataclysmWeaponSlotsComponent* Slots =
-		IsValid(Summoner) ? Summoner->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
-	const ECataclysmAbilitySlot Slot = SkillTrapSlot;
-	const FCataclysmWeaponSkill* Held = Slots && Slot != ECataclysmAbilitySlot::None
-		? Slots->GetAvailableSkills().FindByPredicate(
-			  [Slot](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Slot; })
-		: nullptr;
+	const FCataclysmWeaponSkill* Held = SkillHeldOn(Summoner, SkillTrapSlot);
 	if (!Held)
 	{
 		return false;
@@ -5087,8 +5390,19 @@ bool ACataclysmMinion::StepSkillTrap()
 	}
 
 	// THE FIRST ENEMY WITHIN ITS RADIUS, NEAREST FIRST (T2, M4), by the brain's measure along the floor.
-	const TArray<AActor*> Near =
+	TArray<AActor*> Near =
 		HostilesWithin(SkillTrapTriggerRadiusCmFor(Player, TypeTags, SkillTrapBaseTriggerRadiusCm()));
+
+	// NOR ONE ANOTHER CAST OF ITS VOLLEY HAS STRUCK, when a cast of a gadget's volley placed it (`FCataclysmVolley`,
+	// 2026-12-21): it could not strike that one, and would be used up on nobody. So an enemy that one wire of a volley cut
+	// walks through the others and leaves them standing for the next enemy.
+	if (PlacedByACastOfAVolley.Volley.IsValid())
+	{
+		Near.RemoveAll([this](const AActor* One)
+		{
+			return !PlacedByACastOfAVolley.Volley->MayStrike(One, PlacedByACastOfAVolley.CastNumber);
+		});
+	}
 
 	// OR, FOR A TRAP THAT STRIKES EACH ENEMY ONCE, EVERY ENEMY WITHIN IT NOT YET STRUCK, each once, nearest first: the War
 	// weapon skills' slice WS4c (issue #2972, P16), Vanishing Trap's "triggers on any enemy that walks over it". In one
@@ -5119,8 +5433,20 @@ bool ACataclysmMinion::SkillTrapStrikesEachEnemyOnce() const
 
 bool ACataclysmMinion::SkillTrapHasStruck(const AActor* Enemy) const
 {
-	return Enemy && SkillTrapEnemiesStruck.ContainsByPredicate(
-		[Enemy](const TWeakObjectPtr<AActor>& Struck) { return Struck.Get() == Enemy; });
+	return Enemy
+		&& (SkillTrapEnemiesStruck.ContainsByPredicate(
+				[Enemy](const TWeakObjectPtr<AActor>& Struck) { return Struck.Get() == Enemy; })
+			|| !FCataclysmStruckOnce::MayStrike(WentOffTogetherWith.Get(), Enemy));
+}
+
+void ACataclysmMinion::StayForEachEnemyOnce()
+{
+	bSkillTrapStaysForEach = true;
+	SkillTrapOwnRow.Params.bTrapStrikesEach = true;
+	if (!WentOffTogetherWith.IsValid())
+	{
+		WentOffTogetherWith = MakeShared<FCataclysmStruckOnce>();
+	}
 }
 
 bool ACataclysmMinion::GoOffWhereItStands()
@@ -5129,8 +5455,9 @@ bool ACataclysmMinion::GoOffWhereItStands()
 	{
 		return false;
 	}
-	// AT ITS OWN PLACE, WITH NO ENEMY (T11): `TriggerSkillTrap` casts from here when it is handed none, armed or not.
-	if (!TriggerSkillTrap(/*TriggeringEnemy=*/nullptr))
+	// AT ITS OWN PLACE, WITH NO ENEMY (T11): `TriggerSkillTrap` casts from here when it is handed none, armed or not, and
+	// EVEN WHILE IT WAITS AFTER A TRIGGER: "any remaining mines detonate", and this spends the mine below (2026-12-21).
+	if (!TriggerSkillTrap(/*TriggeringEnemy=*/nullptr, /*bEvenForADeadPlayer=*/false, /*bEvenWhileItWaits=*/true))
 	{
 		return false;
 	}
@@ -5143,13 +5470,28 @@ bool ACataclysmMinion::GoOffWhereItStands()
 	return true;
 }
 
-bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForADeadPlayer)
+bool ACataclysmMinion::WaitsAfterATrigger() const
+{
+	// THE TIME ITS WAIT ENDS, less the thousandth of a second `StepSkillTrap` allows a world time added up in floating
+	// point, so the step that arms it is never refused here.
+	return IsSkillTrap() && SkillTrapTriggersMade > 0 && !bSkillTrapArmed && !SkillTrapStrikesEachEnemyOnce()
+		&& GetGameTimeSinceCreation() < SkillTrapArmsAtAgeSeconds - SkillGadgetClockAllowanceSeconds;
+}
+
+bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForADeadPlayer, bool bEvenWhileItWaits)
 {
 	AActor* const Player = Summoner.Get();
 	UCataclysmAbilitySystemComponent* Theirs =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
 	if (!IsSkillTrap() || IsActorBeingDestroyed() || UCataclysmSkillEffects::IsDead(this) || !Theirs
 		|| (!bEvenForADeadPlayer && UCataclysmSkillEffects::IsDead(Player)))
+	{
+		return false;
+	}
+
+	// "IT CAN TRIGGER AGAIN ONLY AFTER 3 SECONDS" (line 13 of the Saboteur's changes, approved 2026-12-21), whatever sets
+	// it off: an enemy's step never reaches here before then, and every row, wire and skill does.
+	if (!bEvenWhileItWaits && WaitsAfterATrigger())
 	{
 		return false;
 	}
@@ -5175,6 +5517,9 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	// shot, and does not place another trap. A W8 trap holds its row with the flag already off; a converted slot that
 	// holds a W8 row casts that row's effect the same way.
 	AsTheTraps.Params.bPlacesTrap = false;
+	// AND ITS CIRCLE AS WIDE AS THE WAIT HAS MADE IT, WHEN A ROW SAYS SO (Impaler's skill enchantment, WAR-SPR-H-2,
+	// 2026-12-21): see `TrapBlastGrowsMetresPerSecondStat`. Before the cast, which widens it by area of effect.
+	AsTheTraps.Params.RadiusCm = GrownBlastRadiusCm(AsTheTraps.Params.RadiusCm, Skill.Tags);
 	AActor* const Enemy = IsValid(TriggeringEnemy) ? TriggeringEnemy : nullptr;
 	const FVector Place = Enemy ? Enemy->GetActorLocation() : GetActorLocation();
 	// BY THE SENTENCE OF THE SLOT THE SKILL WAS MADE FOR, NOT THE KEY THE TRAP WAS PLACED FROM: ruled 2026-10-25 (Q-L3b,
@@ -5210,17 +5555,22 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	const bool bLastSurprise = SkillTrapsOf(Player).Num() == 1 && Theirs->ArmLastSurprise(this);
 	// AND THIS TRIGGER'S SHARE OF THAT ENEMY'S MAXIMUM HEALTH NOT YET ADDED: once per trigger (traps layer 4, F6).
 	bSkillTrapGaveItsEnemysHealthShare = false;
+	// COUNTED BEFORE THE CAST, WHICH STRIKES AS IT STARTS, so a Strike's blow is priced as this triggering's, as a late
+	// shot's is: Reinforced Housing's "each earlier trigger" and Ambush's "not yet triggered" both read this count. Until
+	// 2026-12-21 it was counted after the start, so a Strike's blow was read as the triggering before it. Taken back if
+	// nothing starts.
+	++SkillTrapTriggersMade;
 	// NO REACH IS ASKED: a target or a place is always given, so the search by reach is never made.
 	if (!StartPlayersSkillFromHere(Player, AsTheTraps, /*SkillReachCm=*/0.0f, AimedAtEnemy,
 								   bFromThePlace ? &Place : nullptr))
 	{
+		--SkillTrapTriggersMade;
 		if (bLastSurprise)
 		{
 			Theirs->DisarmLastSurprise();
 		}
 		return false;
 	}
-	++SkillTrapTriggersMade;
 
 	// AND THE ENEMY THAT SET IT OFF REMEMBERS IT, the first triggering of this player's traps it set off and no later
 	// one: this trap and this triggering's count. The Saboteur's device conditions, 2026-11-25, for Ambush's
@@ -5275,31 +5625,30 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 		return true;
 	}
 
-	// OR IT REARMS, "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed" (traps layer 4,
-	// F1 to F3): ROLLED AT EVERY TRIGGER, after the event above, which is raised at every trigger. A trap that passes
-	// STAYS where it is and is ARMED AGAIN after the ordinary arming time, so it cannot trigger twice on one step; it
-	// keeps the life span it was placed with and still counts among its player's traps; and, not used up, it is not
-	// kept among the used-up traps, so a later blow of its cast finds it standing.
-	// OR REINFORCED HOUSING, since the Saboteur rework's slice (b), 2026-12-03: "Traps are not consumed when triggered.
-	// After its first trigger a trap reserves 15 more Fervour while it stands, reduced by 1 per point; with no room for
-	// that reserve, the trap is used up." HELD ONCE, on this trap, and released with it; every trigger after it keeps
-	// the trap and takes nothing. Until slice (b) each later trigger paid that figure from the pool. ASKED AGAIN AT A
-	// LATER TRIGGER ONLY WHEN IT WAS NEVER HELD, for a trap the rearm roll below kept after the reserve had no room.
+	// OR REINFORCED HOUSING KEEPS IT: "A triggered trap stays and reserves 15 more Fervour once, reduced by 1 per point;
+	// with no room, it is used up. It can trigger again only after 3 seconds" (the reserve since the Saboteur rework's slice
+	// (b), 2026-12-03; the 3 seconds since the owner's approval of 2026-12-21). HELD ONCE, on this trap, and released with
+	// it; every trigger after it keeps the trap and takes nothing. ASKED AGAIN AT A LATER TRIGGER ONLY WHEN IT WAS NEVER
+	// HELD, for a trap the rearm roll below kept after the reserve had no room.
+	// OR IT REARMS, "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds instead of being consumed"
+	// (traps layer 4, F1 to F3): ROLLED AT EVERY TRIGGER, after the event above, which is raised at every trigger.
+	// EITHER WAY IT STAYS where it is and is ARMED AGAIN AFTER `SkillTrapKeptSeconds`, which nothing shortens
+	// (`WaitsAfterATrigger`): until 2026-12-21 the ordinary arming time, nought under Hair Trigger. It keeps the life span it
+	// was placed with and still counts among its player's traps; and, not used up, it is not kept among the used-up traps, so
+	// a later blow of its cast finds it standing.
 	const float ReuseReserve = ReinforcedHousingCostFor(Player);
 	if (!IsActorBeingDestroyed() && ReuseReserve >= 0.0f
 		&& (bReinforcedHousingHeld
 			|| UCataclysmCommand::HoldExtraReserve(Player, this, ReuseReserve, TEXT("Reinforced Housing"))))
 	{
 		bReinforcedHousingHeld = true;
-		BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, TypeTags, this));
+		BeginSkillTrapArming(SkillTrapKeptSeconds);
 		return true;
 	}
 
 	if (!IsActorBeingDestroyed() && SkillTrapRollsToRearm(Player))
 	{
-		// AND ARMED AGAIN AT ITS EXACT TIME, as at placing (the C1 plan, ruled 2026-11-25). An arming time of nought arms
-		// it now and looks for an enemy on the next tick, so it still cannot trigger twice in this step.
-		BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, TypeTags, this));
+		BeginSkillTrapArming(SkillTrapKeptSeconds);
 		return true;
 	}
 
@@ -5527,9 +5876,10 @@ namespace
 int32 ACataclysmMinion::ArmSkillTrapsNear(const AActor* Player, const FVector& Place, float RadiusCm, bool bNearestOnly,
 										  const AActor* Except)
 {
-	// ONLY THE UNARMED ARE COUNTED, so "the nearest unarmed trap" passes over an armed one nearer (H2).
+	// ONLY THE UNARMED ARE COUNTED, so "the nearest unarmed trap" passes over an armed one nearer (H2), AND NONE WAITING
+	// AFTER A TRIGGER, whose 3 seconds nothing shortens (line 13 of the Saboteur's changes, approved 2026-12-21).
 	TArray<ACataclysmMinion*> Unarmed = SkillTrapsStandingNear(Player, &Place, RadiusCm, Except);
-	Unarmed.RemoveAll([](const ACataclysmMinion* Each) { return Each->bSkillTrapArmed; });
+	Unarmed.RemoveAll([](const ACataclysmMinion* Each) { return Each->bSkillTrapArmed || Each->WaitsAfterATrigger(); });
 	if (bNearestOnly)
 	{
 		KeepTheSkillTrapNearest(Unarmed, Place);
@@ -5572,8 +5922,9 @@ int32 ACataclysmMinion::SetOffSkillTrapsNear(AActor* Player, const FVector* Plac
 		{
 			return Fired.Get() == Each;
 		});
+		// AND NONE WAITING AFTER A TRIGGER, so "the nearest trap" is the nearest that can go off (2026-12-21).
 		return bSetOffAlready || UCataclysmSkillEffects::CannotAct(Each) || !Each->SkillTrapStillCasts(Theirs)
-			|| (bSparesTheArming && !Each->bSkillTrapArmed);
+			|| Each->WaitsAfterATrigger() || (bSparesTheArming && !Each->bSkillTrapArmed);
 	});
 	if (bNearestOnly && Place)
 	{
@@ -5600,33 +5951,40 @@ AActor* ACataclysmMinion::SkillTrapEnemyForAForcedTrigger() const
 }
 
 // ==========================================================================
-// Traps, layer 6: a nearby skill gadget fires at a trap's enemy, and a trap pulls enemies into its blast. Ruled
-// 2026-10-22 (J1 to J10, J2 changed: skill gadgets only); the header carries the rulings.
+// Traps, layer 6: a nearby gadget fires at a trap's enemy, and a trap pulls enemies into its blast. Ruled 2026-10-22 (J1
+// to J10), every gadget since 2026-12-21; the header carries the rulings.
 // ==========================================================================
 
 const TCHAR* ACataclysmMinion::TrapPullRadiusStat = TEXT("trap_pull_radius");
 
-ACataclysmMinion* ACataclysmMinion::SkillGadgetNearestTo(const AActor* Player, const FVector& Place, float RadiusCm)
+bool ACataclysmMinion::CanFireAShot() const
 {
-	const UCataclysmAbilitySystemComponent* Theirs =
-		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
-	if (!Theirs)
+	// A TRAP, AN IMP AND A MOTE ARE NO GADGET. STANDING AND ABLE TO ACT, for either kind.
+	if (!IsGadget() || IsActorBeingDestroyed() || UCataclysmSkillEffects::IsDead(this)
+		|| UCataclysmSkillEffects::CannotAct(this))
 	{
-		return nullptr;
+		return false;
 	}
+	if (!IsSkillGadget())
+	{
+		return OwnDamagePerHit > 0.0f || !BoltedAttacks.IsEmpty();
+	}
+	// OF A SLOT STILL CONVERTED, as a gadget that could cast nothing is no active gadget.
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner));
+	return Theirs && Theirs->SlotIsASkillGadget(SkillGadgetSlot);
+}
 
-	// SKILL GADGETS ONLY (J2): a War gadget, a trap, an imp and a mote are passed over. STANDING, ABLE TO ACT AND OF A SLOT
-	// STILL CONVERTED, as a gadget that could cast nothing is no active gadget. ALONG THE FLOOR, the oldest first, so a
-	// later gadget at the same distance does not displace an earlier one.
+ACataclysmMinion* ACataclysmMinion::GadgetThatCanFireNearestTo(const AActor* Player, const FVector& Place, float RadiusCm)
+{
+	// ALONG THE FLOOR, the oldest first, so a later gadget at the same distance does not displace an earlier one.
 	ACataclysmMinion* Nearest = nullptr;
 	double NearestSquared = 0.0;
 	TArray<ACataclysmMinion*> Standing;
 	for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Player))
 	{
 		ACataclysmMinion* AsGadget = Cast<ACataclysmMinion>(Follower);
-		if (IsValid(AsGadget) && !AsGadget->IsActorBeingDestroyed() && AsGadget->IsSkillGadget()
-			&& !UCataclysmSkillEffects::IsDead(AsGadget) && !UCataclysmSkillEffects::CannotAct(AsGadget)
-			&& Theirs->SlotIsASkillGadget(AsGadget->SkillGadgetSlot))
+		if (IsValid(AsGadget) && AsGadget->CanFireAShot())
 		{
 			Standing.Add(AsGadget);
 		}
@@ -5652,9 +6010,22 @@ ACataclysmMinion* ACataclysmMinion::SkillGadgetNearestTo(const AActor* Player, c
 	return Nearest;
 }
 
+bool ACataclysmMinion::AnswerWithItsOwnBlow(AActor* Enemy, float DamageMultiplier)
+{
+	if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || UCataclysmSkillEffects::IsDead(this)
+		|| UCataclysmSkillEffects::CannotAct(this))
+	{
+		return false;
+	}
+	TGuardValue<float> Asked(AskedShotMultiplier, FMath::Max(0.0f, DamageMultiplier));
+	AttackTarget(Enemy);
+	return true;
+}
+
 bool ACataclysmMinion::FireSkillGadgetAtTrapEnemy(AActor* Enemy, float ShotDamageMultiplier)
 {
-	// AT THAT ENEMY OR NOT AT ALL (J3): none, dead or gone, no shot. A SKILL GADGET ONLY (J2).
+	// AT THAT ENEMY OR NOT AT ALL (J3): none, dead or gone, no shot. A SKILL GADGET ONLY: a machine answers with its own
+	// blow, `AnswerWithItsOwnBlow`.
 	if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || !IsSkillGadget() || UCataclysmSkillEffects::IsDead(this)
 		|| UCataclysmSkillEffects::CannotAct(this))
 	{
@@ -5662,6 +6033,8 @@ bool ACataclysmMinion::FireSkillGadgetAtTrapEnemy(AActor* Enemy, float ShotDamag
 	}
 
 	// ITS SKILL ONCE BY ITS CLOCK'S OWN PATH, AIMED AT THE ENEMY, AT THE ROW'S "MORE" (J2, J6), THE CLOCK LEFT AS IT WAS.
+	// AND WHAT IS BOLTED ONTO IT AT THE SAME "MORE".
+	TGuardValue<float> Asked(AskedShotMultiplier, FMath::Max(0.0f, ShotDamageMultiplier));
 	if (!CastPlayersSkillFromHere(/*bEvenForADeadPlayer=*/false, Enemy, ShotDamageMultiplier))
 	{
 		return false;
@@ -5695,10 +6068,12 @@ int32 ACataclysmMinion::PullEnemiesToThisSkillTrap(AActor* Player)
 			continue;
 		}
 		// TO 1 M FROM THE TRAP, so bodies do not overlap; ONE ALREADY THAT NEAR STAYS, since a pull of nought would be
-		// a pull of the whole way.
+		// a pull of the whole way. It counts as moved for the Singularity's tree, as one standing at the end of any pull
+		// does (2026-12-21).
 		const float Gap = static_cast<float>(FVector::Dist2D(TrapPlace, Each->GetActorLocation()));
 		if (Gap <= SkillTrapPullsToCm + ReachAllowanceCm)
 		{
+			UCataclysmSkillEffects::NoteEnemyAlreadyThere(Player, Each);
 			continue;
 		}
 		if (UCataclysmSkillEffects::ApplyPullFrom(Player, Each, TrapPlace, Gap - SkillTrapPullsToCm))

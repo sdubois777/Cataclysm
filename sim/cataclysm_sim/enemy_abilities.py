@@ -111,7 +111,19 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                # Skull Splitter's gore, the ailment a killing blow's explosion
                # lays, joined on 2026-11-29 with slice WS4c (issue #2972). No
                # enemy ability uses it.
-               "OnDeathAilment", "OnDeathAilmentMagnitude"),
+               "OnDeathAilment", "OnDeathAilmentMagnitude",
+               # The Void Warhammer's Fault, whose blow lands again later,
+               # joined on 2026-12-21. No enemy ability uses it.
+               "StrikesAgainAfter",
+               # The Void Fist's Rip Away, whose blow gives a share of its
+               # damage back as health, joined the same day. No enemy ability
+               # uses it.
+               "LifeLeech",
+               # The Void Wand's Silence, whose blow leaves what it hit only its
+               # basic attack, and the Void Whip's Crack Together, whose pull
+               # draws to the farthest enemy hit, joined the same day. No enemy
+               # ability uses either.
+               "SilenceSeconds", "PullsToFarthest"),
     # A PROJECTILE MAY REPEAT since 2026-09-01. Butcher's Bill throws thirty
     # axes over ten seconds, which needs the Count, Duration and Interval a
     # Summon has always had. No enemy ability uses them on a projectile yet.
@@ -151,7 +163,16 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                    # flying its whole range joined on 2026-12-02 (Dark Star,
                    # Bile Flask, Nightshade, Blood Pyre, Sundering Throw). No
                    # enemy ability uses it: enemies fire their own shots.
-                   "LandsAtAim"),
+                   "LandsAtAim",
+                   # A pull toward where the area lands, and one made as the
+                   # delay begins, joined on 2026-12-21 with the first Void
+                   # weapon skills (No Way Out, Fallen Moon). No enemy ability
+                   # uses either.
+                   "PullsToLandingPoint", "PullsAtDelayStart",
+                   # The Void Spear's Anchor, whose shot draws the enemies near
+                   # the one it strikes, joined the same day. No enemy ability
+                   # uses it.
+                   "PullsNeighboursWithin"),
     # `Interval` joined on 2026-09-02 with the Spear's Held Fast, which is
     # the first self buff that repeats. No enemy ability states it yet.
     # `HoldsFervour` joined on 2026-11-24 with slice DS3 (the Death draft's N8,
@@ -193,7 +214,19 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  # Shield Wall's shelter behind the wall the buff raises,
                  # joined the same day with slice WS4d (issue #2972). No enemy
                  # ability uses it.
-                 "WallSheltersPercent"),
+                 "WallSheltersPercent",
+                 # The Void Warhammer's Weight, whose every blow draws the
+                 # enemies near the one struck, joined on 2026-12-21. No enemy
+                 # ability uses it.
+                 "PullsNeighboursWithin",
+                 # The Void Fist's Appetite, whose holder's blows kill what they
+                 # leave below a share of its health, joined the same day. No
+                 # enemy ability uses it.
+                 "KillsBelowPercent",
+                 # The Void Dagger's Hollow Edge, whose holder's hits come again
+                 # a moment later, joined on 2026-12-22. No enemy ability uses
+                 # either.
+                 "HitsAgainPercent", "HitsAgainAfter"),
     # `MaxTargets` JOINED ON 2026-09-01, and the engine had always read it: all
     # three movement modes that hit anything hand it straight to the targeting
     # search. The Spear's Nail Down impales "the first enemy you reach" where the
@@ -221,7 +254,18 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  # a trap.
                  "TriggerRadius", "ArmingSeconds", "DepartureTrapNeedsEnemyWithin",
                  "TrapLifeSeconds", "TrapStrikesEach", "TrapAilment",
-                 "TrapAilmentMagnitude"),
+                 "TrapAilmentMagnitude",
+                 # The Void Spear's Vanishing Point, a blink that draws what it
+                 # struck to the place it left, joined on 2026-12-21. No enemy
+                 # ability uses it.
+                 "PullsToStart",
+                 # The Void Wand's Step Between, a blink that silences, and the
+                 # Void Whip's Dragged Under, one that takes the enemies near it
+                 # along, joined the same day. No enemy ability uses either.
+                 "SilenceSeconds", "TakesEnemiesAlong",
+                 # The Void Dagger's Trade Places, a swap with an enemy, joined
+                 # on 2026-12-22. No enemy ability uses it.
+                 "SwapsWithEnemy"),
     # `Taunts` joined on 2026-11-24 with the Death skills (issue #2885, the
     # Crossbow draft's C3) on Summon and Deployable: what a row raises or places
     # taunts the enemies within the row's Radius of it. No enemy ability uses it.
@@ -246,14 +290,18 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
     "Deployable": ("Range", "Radius", "Count", "MaxActive", "Duration",
                    "Interval", "Minions", "HealthPercent", "FervourReserve",
                    "TrapFervourReserve", "Taunts", "SiphonsAround"),
-    "Aura": ("Radius", "Duration", "Interval"),
+    # `RearHitsSeconds` joined on 2026-12-21 (issue #2885, Grave Shroud): the
+    # caster's hits count as from behind for that long. No enemy ability uses it.
+    "Aura": ("Radius", "Duration", "Interval", "RearHitsSeconds"),
     # `SpreadWhen` and `SpreadRadius` joined on 2026-09-02 with the
     # Wand's Hex of Cinders. No enemy ability states either yet.
     # `KillFervour` joined on 2026-11-24 with slice DS3 (N6), for the Sword's
     # Death Warrant. No enemy ability states it.
     # `RisesAs` joined the same day (N5, Death Rattle). No enemy ability uses it.
+    # `FearSeconds` joined on 2026-12-21 (the Void Wand's Dread Whisper). No
+    # enemy ability uses it: a creature that frightens states its own figure.
     "Debuff": ("Range", "Radius", "MaxTargets", "Duration",
-               "SpreadWhen", "SpreadRadius", "KillFervour", "RisesAs"),
+               "SpreadWhen", "SpreadRadius", "KillFervour", "RisesAs", "FearSeconds"),
 }
 
 #: Riders any shape may carry, from the same section of the design document.
@@ -352,7 +400,10 @@ RIDERS = ("GroundRadius", "GroundDuration", "GroundPercent", "GroundHitsAllies",
           # `GroundAilment` joined on 2026-11-28 with the War weapon skills'
           # slice WS2 (issue #2972, Sundering Throw's embedded sword). No enemy
           # ability states it.
-          "GroundAilment")
+          "GroundAilment",
+          # `GroundPullSpeed` joined on 2026-12-21 with the Void Staff's Gravity
+          # Well, whose ground draws enemies in. No enemy ability states it.
+          "GroundPullSpeed")
 
 #: How long a target is immune to being stunned again, from the anti-stun-lock
 #: rule in section VI of `docs/Cataclysm_GDD_v2.md`. Any ability that stuns has
@@ -371,7 +422,7 @@ LONGEST_DESIGNED_STUN = 1.5
 #: position with a minion's, `Recall` returns to a mark left earlier rather than
 #: departing, and `Flicker` repeats, arriving at one enemy after another. No
 #: enemy ability uses any of the three.
-MOVEMENT_MODES = ("Leap", "Charge", "Blink", "Swap", "Recall", "Flicker")
+MOVEMENT_MODES = ("Leap", "Charge", "Blink", "Swap", "Recall", "Flicker", "Inside")
 
 #: The seven slots in `game/Data/SkillSlots.csv`. An enemy ability declares one
 #: for the same reason a player skill does: the slot says what kind of thing it
@@ -447,6 +498,13 @@ class Ability:
     #: `quick_cast_dodge_distance` and `_check_every_quick_cast_can_be_stepped_
     #: around_in_flight`. Issue #2808.
     quick_cast: bool = False
+
+    #: How long its animation takes, at the speed it was made at, from its first
+    #: frame to the blow or the release, in seconds. The wind-up is never shorter
+    #: than this: see `warning_seconds` and issue #416. Zero where the animation
+    #: fits inside the wind-up its Radius gives, and for the few attacks still
+    #: played faster to fit, which `docs/DECISIONS.md` lists under 2026-12-21.
+    animation_seconds: float = 0.0
 
     #: The first phase this ability is available from. 1 for every ability of
     #: every single-phase enemy, which is six of the seven.
@@ -568,6 +626,21 @@ def wind_up_seconds(radius: float) -> float:
                MAXIMUM_WIND_UP_SECONDS)
 
 
+def warning_seconds(ability: Ability) -> float:
+    """How long this ability's marker is on the ground before it lands.
+
+    THE LONGER OF THE MARKER'S OWN RULE AND ITS ANIMATION. `wind_up_seconds` is
+    the least time a player needs to walk clear; the animation that shows the
+    attack can need more, and a clip played faster to fit looks hurried. The
+    Brute's rock throw was played at 1.67 times its speed inside one second, and
+    the project owner judged it by playing on 2026-08-09: "his arms do move too
+    fast". Ruled on 2026-12-21, issue #416. The Attack Telegraphs subsection of
+    `docs/Cataclysm_GDD_v2.md` states the rule.
+    """
+    radius = float(ability.params.get("Radius", 0.0))
+    return max(wind_up_seconds(radius), ability.animation_seconds)
+
+
 def quick_cast_dodge_distance(ability: Ability) -> float:
     """How far from its caster a quick cast can still be stepped around, in metres.
 
@@ -675,7 +748,7 @@ def fits_its_cycle(ability: Ability, kind: Archetype | str) -> bool:
     if not is_telegraphed(ability, kind):
         return True
 
-    return (wind_up_seconds(radius)
+    return (warning_seconds(ability)
             <= ability.cycle_seconds(kind) / 2.0)
 
 
@@ -890,6 +963,15 @@ ATTACK_REACH: dict[str, float] = {
     # 1.4 metre marker, so a swing of a metre or more would have to be marked
     # every time it swings. Under the one metre floor it is unmarked.
     "Centurion": 0.9,
+
+    # A sword's reach, as the Legionary's. The Void's first creature,
+    # 2026-12-21. A judgement.
+    "Rift Duelist": 1.2,
+
+    # The Imp's reach, as every figure of a voidling is. The Void's second
+    # creature, 2026-12-21. It clings to the player from 1.5 metres, further
+    # than it bites, so its bite is mostly for the player's minions.
+    "Voidling": 1.32,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -1062,6 +1144,12 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # by simply walking during the 0.83 second wind-up -- which is the
             # test a charge has to pass to be worth having at all.
             #
+            # ITS ANIMATION TAKES 1.1333 SECONDS AND IS PLAYED FASTER TO FIT. It
+            # is the one exception to "a wind-up is at least as long as the
+            # animation that shows it", so it names no `animation_seconds`: the
+            # owner answered "Keep them as they are" on 2026-11-21 when asked
+            # about the area attacks, both charges included (issue #2808).
+            #
             # The trail is the same three riders Flamedart carries.
             #
             # **IT NO LONGER BURNS THE HELLHOUND OR ITS ALLIES**, and it did
@@ -1196,18 +1284,16 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # game/Source/Cataclysm/Character/CataclysmBruteCharacter.h and was
             # set by playing; if it moves, this should move with it.
             #
-            # RADIUS 2.1 IS SET BY THE ANIMATION, which is the only hard
-            # constraint available. A telegraph has to be long enough to play
-            # the attack's wind-up animation, the way the Stomp's 1.4 second
-            # wind-up covers the 0.83 second Ability_GroundSmash_Start.
-            # Ability_RipNToss_Toss is 0.87 seconds, so the wind-up must be at
-            # least that, and 0.4 + Radius / 3.5 >= 0.87 needs a radius of at
-            # least 1.65 m. At 2.1 the wind-up is exactly 1.0 second, clearing
-            # the animation by 0.13 -- a similar margin to the Stomp's.
-            #
-            # It is also well under the Stomp's 3.5 m, so the two markers read
+            # RADIUS 2.1 IS WELL UNDER THE STOMP'S 3.5 m, so the two markers read
             # as different sizes, and well under the 7.35 m its own cooldown
-            # would allow.
+            # would allow. It was chosen so that the wind-up its radius gives,
+            # 1.0 second, covered the 0.87 second toss clip. The rip before the
+            # toss was not counted, so the whole movement was played at 1.67
+            # times its speed until issue #416.
+            #
+            # THE WIND-UP IS THE ANIMATION'S OWN LENGTH SINCE THEN, 1.67 seconds:
+            # `animation_seconds` below, the rip's 1.1333 and the 0.539 into the
+            # toss at which the rock leaves the hand.
             #
             # ARC 0.25, AND NOT A SPEED AT ALL. A lob follows real projectile
             # motion, so it has no one speed to state: it is slowest at the top
@@ -1232,11 +1318,8 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # near-vertical mortar.
             #
             # WHAT WAS GIVEN UP WITH THE FIXED TIME. The player's window to move
-            # is the wind-up plus the flight, and it is no longer constant:
-            # about 1.6 seconds at short range against 2.4 at maximum range. The
-            # marker still promises the place and the wind-up is unchanged, and
-            # at short range the player is inside the Brute's melee reach with
-            # other things to react to.
+            # is the wind-up plus the flight, and it is not constant: about 2.4
+            # seconds at the shortest throw against 3.1 at maximum range.
             #
             # THE FLIGHT TIME IS DERIVED FROM IT. A parabola sags g*t*t/8 below
             # its own chord, so an arc of 0.25 * range is in the air for
@@ -1270,6 +1353,7 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # in what it says the attack covers. Only its shape moved: a circle
             # where it lands rather than a lane along the way.
             params={"Range": 10, "Radius": 2.1, "Pierce": 0, "Arc": 0.25},
+            animation_seconds=1.67,
             # 12 SECONDS, SET BY PLAYING IT on 2026-08-09, up from 5.
             #
             # THE FLOOR IS THE APPROACH TIME, and it is a floor rather than the
@@ -1286,8 +1370,9 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # one that answers the common case comes round more often.
             cooldown=12.0,
             note="It tears a rock out of the ground and lobs it, marked as a "
-                 "circle 2.1 metres in radius where it will land, for 1 second "
-                 "first. At the Special slot's 150% it is worth half a Stomp. "
+                 "circle 2.1 metres in radius where it will land, for 1.67 "
+                 "seconds first, as long as the animation. At the Special "
+                 "slot's 150% it is worth half a Stomp. "
                  "Added 2026-08-07 when the project owner settled the Brute at "
                  "three abilities -- this, the Slam and the Stomp -- on the "
                  "grounds that it is a basic mob and that rarities and "
@@ -1849,13 +1934,17 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             shape="Projectile",
             slot="Heavy",
             # A LONG SHOT DOWN A LANE MARKED FOR THE WHOLE WIND-UP (the proposal; Murdock's `TheEleven`). Radius 1.0,
-            # the smallest marker the telegraph rules allow, so the lane is 2 metres wide and marked for
-            # 0.4 + 1.0 / 3.5 = 0.69 seconds. 14 metres, the Corrupted Sentinel's, the longest any player attack
-            # reaches. 3000 cm/s, twice the Archer's arrow: a rifle shot, whose warning is the lane, not the flight.
-            # Eight seconds, the Heavy slot's answer, as the Shieldbearer's wide swing.
+            # the smallest marker the telegraph rules allow, so the lane is 2 metres wide. 14 metres, the Corrupted
+            # Sentinel's, the longest any player attack reaches. 3000 cm/s, twice the Archer's arrow: a rifle shot,
+            # whose warning is the lane, not the flight. Eight seconds, the Heavy slot's answer, as the Shieldbearer's
+            # wide swing.
+            #
+            # MARKED FOR AS LONG AS ITS ANIMATION TAKES TO THE SHOT, 0.80 seconds, measured on 2026-12-21. The lane's
+            # width asks for 0.4 + 1.0 / 3.5 = 0.69, which it was until then, with the clip at 2.5 times its speed.
             params={"Range": 14, "Radius": 1.0, "Speed": 3000},
+            animation_seconds=0.8,
             cooldown=8.0,
-            note="A long shot down a straight lane 14 metres long, marked for 0.69 seconds before it fires.",
+            note="A long shot down a straight lane 14 metres long, marked for 0.80 seconds before it fires.",
         ),
         Ability(
             name="Spread Shot",
@@ -1937,6 +2026,52 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # Contact reach, one target, unmarked: see ATTACK_REACH for why a greatsword reaches no further.
             params={"Radius": 0.9, "Angle": 90, "MaxTargets": 1},
             note="A slow greatsword swing at whatever it stands against. Not telegraphed.",
+        ),
+    ),
+    # THE VOID'S FIRST CREATURE, step 5a of the Void plan, 2026-12-21: "Circles to your side, rolls in and strikes
+    # twice". The circling is how it walks before this attack, not an attack: `ACataclysmRiftDuelistCharacter::
+    # CirclePlaceFor` holds its distance and its time limit. Every figure is a judgement held to the Attack Telegraphs
+    # rules above; docs/DECISIONS.md names what was read about shipped games and what was not found.
+    "Rift Duelist": (
+        Ability(
+            name="Twin Cut",
+            shape="Movement",
+            slot="Movement",
+            # IT ROLLS INTO A CIRCLE MARKED WHERE THE PLAYER STOOD AND CUTS TWICE. The circle is 2.0 metres in radius,
+            # the Wing Flap's, so it is marked for 0.4 + 2.0 / 3.5 = 0.97 seconds, and the first cut lands as that
+            # ends. THE SECOND LANDS `Interval` LATER, IN THE SAME CIRCLE: with an interval and a duration the blow
+            # repeats, and the blows are 1 + Duration / Interval, as `tools/skill_costs.py` counts a player's spin.
+            # So the last of the two comes 1.47 seconds after the circle is drawn. Each is 60% of the creature's
+            # attack, 120% for a player who stands in both, against the Movement slot's 100% for one blow. The roll
+            # itself hurts nobody. 6 metres, the Legionary's lunge; six seconds, as that lunge's.
+            params={"Mode": "Leap", "Range": 6, "Radius": 2.0, "Duration": 0.5, "Interval": 0.5},
+            cooldown=6.0,
+            note="Rolls into a circle marked where the player stood, 2.0 metres in radius, and cuts everything in it "
+                 "twice, half a second apart.",
+        ),
+        Ability(
+            name="Quick Cut",
+            shape="Strike",
+            slot="Basic",
+            # A sword's reach, one target. Its 1.2 second interval allows a 0.7 metre marker, so it is unmarked.
+            params={"Radius": 1.2, "Angle": 90, "MaxTargets": 1},
+            note="A cut of one sword, then a low kick, in turn, at whatever it stands against. Not telegraphed.",
+        ),
+    ),
+    # THE VOID'S SECOND CREATURE, step 5b of the Void plan, 2026-12-21: "a small voidling" that "runs at you and
+    # attaches, as the Void Parasite floor modifier already does". CLINGING IS NOT AN ABILITY OF THIS LIST: it has no
+    # blow, no cooldown and no marker, and the floor's own rule does it for every voidling, wherever it came from
+    # (`ACataclysmDungeonGameMode::StepVoidParasite`).
+    "Voidling": (
+        Ability(
+            name="Gnaw",
+            shape="Strike",
+            slot="Basic",
+            # The Imp's Rend: the same reach, one target. Its 0.9 second interval allows a 0.2 metre marker, so it is
+            # unmarked, as every bite of a swarm is.
+            params={"Radius": 1.32, "Angle": 90, "MaxTargets": 1},
+            note="A quick swipe at whatever it stands against. A voidling that comes within 1.5 metres of the player "
+                 "clings instead, so this is mostly for the player's minions. Not telegraphed.",
         ),
     ),
 }
@@ -2067,7 +2202,7 @@ def _check_every_ability_radius_is_legal() -> None:
                 f"is {telegraph_cap_metres(kind):.2f} m, above which the "
                 "slowest class cannot both react and walk clear, which the "
                 "design document calls a damage event rather than a telegraph. "
-                f"Its wind-up would be {wind_up_seconds(radius):.2f} s, on a "
+                f"Its wind-up would be {warning_seconds(ability):.2f} s, on a "
                 f"{ability.cycle_seconds(kind)} s cycle which allows a wind-up "
                 f"of {ability.cycle_seconds(kind) / 2.0:.2f} s.")
 

@@ -35,6 +35,7 @@ capital with the days away shown, a second walk ended by a death, and a Continue
 | Its floors | The city screen: "12 floors" in the dungeon's line. Hovering a city on the map: "Horde dungeon of 12 floors, 9 days left", with "Quest" after the sub-type for a Quest dungeon (issue #2800) | The `standing:` lines |
 | Its timer | The city screen: "9 days until it bites". The map's hover line: "9 days left" | The `standing:` lines |
 | Its sub-type (Horde, Timed, Cow Level, and the rest) | The city screen: the first word of the dungeon's line, when it has one | The `standing:` lines, in its name: "the Horde dungeon" |
+| How a Timed dungeon's clock works | The city screen: a paragraph above its Walk button. The map: in the hovered city's text. In the dungeon: the time left, at the top of the screen, red from 0:30 down | `Timed dungeon: the clock ran out on floor 3.`, only when it did |
 | **Its kind** (ordinary, Quest, Fallen City, Cataclysm) | **Not shown on any screen** | The `standing:` lines, in its name: "the Quest dungeon"; an ordinary one has no kind word |
 | **Its modifiers** | **Not shown on any screen before the walk.** In the dungeon, each floor's modifiers are listed on the floor | The `standing:` lines: "modifiers Brand of the Aggressor, Hard Mode", or "no modifiers" |
 | Its city's damage | The city screen's status line: the city's tier, its defence "X of Y" and its people "X of Y". The map's city box: the share of defence left | The capital's line after a walk: "cities hit: ... lost ... defence and ... people" |
@@ -327,9 +328,15 @@ until then they waited for the next item, death or trip to be written, and stopp
 
   `PLAY LOOP: the Fist added 5 skills to the pool on no key, and 0 not built yet`
 
-- **A reset** gives the points back, and has a line of its own. Only the console resets, with
-  `Cataclysm.ResetPassivePoints` and `Cataclysm.ResetAttributePoints`; **skip them here**, so step 15 has the points
-  to show:
+- **A respec** gives every point back for 5, 10 or 15 days of the run, by the character's lethality mode: the Respec
+  button on the passive tree screen for the class passives, and the one on the character sheet for the attribute points
+  (since 2026-12-21). The first press asks, naming the days and any dungeon whose timer they run out; the second does
+  it. **Skip both here**, so step 15 has the points to show. **In the log**, followed by what the days did:
+
+  `PLAY LOOP: respecced the class passives: 3 points back, 3 to spend; it cost 5 days, day 12 to day 17`
+
+- **A reset** by the console, `Cataclysm.ResetPassivePoints` or `Cataclysm.ResetAttributePoints`, gives them back for
+  nothing, and has a line of its own. **Skip these too**:
 
   `PLAY LOOP: reset the passive tree: 3 points back; 3 to spend`
 
@@ -562,7 +569,8 @@ put some in the bag from the console first: `Cataclysm.GrantMaterial Material_El
 `Cataclysm.GrantMaterial Material_Sovereign_Ingot` and `Cataclysm.GrantMaterial Material_Prismatic_Catalyst`.
 
 - **A weapon's detail lists its damage types**: "Damage types: War, Death; 2 of at most 4." A one-handed weapon holds at
-  most 4, a two-handed one 8, and never more than the types designed for its weapon type (a Shield has three).
+  most 4, a two-handed one 8, and never more than the types with skills for its weapon type (a Shield has one, War,
+  until more of its skills are written).
 - **Below its maximum** it has "Infuse a random damage type" and "Infuse Demonic" for each type it can take and lacks;
   **while any type is left** it has "Change War" for each type it carries, at the maximum too.
 - **Click "Infuse a random damage type"**, twice: "Press again to infuse a random damage type: one Elemental Cinder, 450
@@ -833,6 +841,9 @@ The project owner, 2026-11-24: "Offline and online, pause is a must". Anywhere i
 - **Press Esc with no screen open.** The game dims, and a panel says "Paused", with a Resume button and "Esc resumes
   as well". Everything stops: creatures, their attacks, projectiles, a burn's ticks, the cooldown sweeps on the skill
   bar. The log says `The game is paused. Esc, or the pause screen's Resume, lets it run again.`
+- **Press Quieter and Louder on the three volume rows,** Master, Combat and Voices. Each line moves by 10% and stops at
+  0% and 100%. In the console, `Cataclysm.PlaySound Combat_Hit` is quieter with Master or Combat turned down, and
+  `Cataclysm.PlaySound Voice_Brute_Attack` with Master or Voices. Both play while the game is paused.
 - **Press Esc again,** or click Resume. Everything goes on from where it stopped, and the log says
   `The game runs again.`
 - **Open a screen (I, C, P, K, L or M) and press Esc.** The screen closes and the game does **not** pause. A second Esc

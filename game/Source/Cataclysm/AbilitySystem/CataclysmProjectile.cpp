@@ -26,6 +26,7 @@
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 // For the Null Emperor ten-piece's aura, which consumes an enemy's shot in flight, and the word it shows.
@@ -190,6 +191,14 @@ void ACataclysmProjectile::SetBodyMesh(UStaticMesh* Mesh)
 	}
 
 	PlaceholderBody->SetRelativeScale3D(FVector(Scale, Scale, Scale));
+}
+
+void ACataclysmProjectile::SetBodyMaterial(UMaterialInterface* Material)
+{
+	for (int32 Slot = 0; Material && PlaceholderBody && Slot < PlaceholderBody->GetNumMaterials(); ++Slot)
+	{
+		PlaceholderBody->SetMaterial(Slot, Material);
+	}
 }
 
 bool ACataclysmProjectile::bNextShotDrawsNoGlow = false;
@@ -455,6 +464,17 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 
 		// AND WHETHER ITS END BURST MAY STRIKE AGAIN WHAT IT PIERCED, the shotgun stat asked of the firing skill now.
 		Projectile->bEndBurstStrikesAgain = Firing->CanShotgun();
+
+		// AND WHETHER THE GADGET THAT CASTS THIS USE SHOOTS THROUGH WALLS (Combat Engineer, 2026-12-21). HERE AND NOT WHERE
+		// EACH SKILL FIRES, so every shot a cast makes is one, a thrown weapon's and a blade's included.
+		const ACataclysmMinion* const CastByAGadget = Cast<const ACataclysmMinion>(Firing->FreeRepeatCastBy.Get());
+		Projectile->bPassesThroughWalls = CastByAGadget && CastByAGadget->ShotsPassThroughWalls();
+	}
+
+	// AND A MACHINE'S OWN BOLT, WHICH THE MACHINE FIRES WITH NO SKILL.
+	if (const ACataclysmMinion* const Machine = Cast<const ACataclysmMinion>(Instigator))
+	{
+		Projectile->bPassesThroughWalls = Machine->ShotsPassThroughWalls();
 	}
 
 	// AND ITS END BURST, asked of the firer with the tags it was fired with, now while the use is live, as the figures
@@ -615,12 +635,9 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		RemainingRangeCm -= FVector::Dist2D(Previous, Reached);
 
 		// Tracked as it goes, so that a projectile which turns round still
-		// knows how far out it got. That is what the burning ground it leaves
-		// is measured along.
-		if (!bReturning)
-		{
-			FurthestReached = Reached;
-		}
+		// knows how far out it got, and by which way it went and came. That is
+		// what the burning ground it leaves is measured along.
+		NoteStep(Previous, Reached);
 
 		// A VOID AURA BEFORE ANY HIT, so a shot it consumes on this step strikes nothing. The Null Emperor ten-piece.
 		if (!bOnlySeen && TakenByAVoidAura(Previous, Reached))
@@ -676,6 +693,128 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 	return !bFinished;
 }
 
+namespace
+{
+	/**
+	 * How far `Point` stands from the nearest stretch of `Path`, along the ground, in centimetres.
+	 */
+	double CataclysmProjectileOffThePathCm(const FVector& Point, const TArray<FVector>& Path)
+	{
+		double NearestCm = TNumericLimits<double>::Max();
+		for (int32 Index = 1; Index < Path.Num(); ++Index)
+		{
+			NearestCm = FMath::Min(NearestCm,
+				static_cast<double>(FMath::PointDistToSegment(FVector(Point.X, Point.Y, 0.0f),
+															  FVector(Path[Index - 1].X, Path[Index - 1].Y, 0.0f),
+															  FVector(Path[Index].X, Path[Index].Y, 0.0f))));
+		}
+		return NearestCm;
+	}
+
+	/**
+	 * The fewest of `Whole`'s points whose path keeps every one of them within `ToleranceCm`, by Ramer, Douglas and
+	 * Peucker's rule: between two kept points, the one furthest from the line that joins them is kept when it stands
+	 * further off than that. Worked from a list of stretches still to look at, and not by calling itself, so a long
+	 * flight cannot use up the stack.
+	 */
+	TArray<FVector> CataclysmProjectileFewestCorners(const TArray<FVector>& Whole, float ToleranceCm)
+	{
+		TArray<bool> Kept;
+		Kept.Init(false, Whole.Num());
+		Kept[0] = true;
+		Kept.Last() = true;
+		TArray<TPair<int32, int32>> Stretches;
+		Stretches.Emplace(0, Whole.Num() - 1);
+		while (!Stretches.IsEmpty())
+		{
+			const TPair<int32, int32> Stretch = Stretches.Pop();
+			const TArray<FVector> Line = {Whole[Stretch.Key], Whole[Stretch.Value]};
+			int32 Furthest = INDEX_NONE;
+			double FurthestOffCm = ToleranceCm;
+			for (int32 Index = Stretch.Key + 1; Index < Stretch.Value; ++Index)
+			{
+				const double OffCm = CataclysmProjectileOffThePathCm(Whole[Index], Line);
+				if (OffCm > FurthestOffCm)
+				{
+					FurthestOffCm = OffCm;
+					Furthest = Index;
+				}
+			}
+			if (Furthest != INDEX_NONE)
+			{
+				Kept[Furthest] = true;
+				Stretches.Emplace(Stretch.Key, Furthest);
+				Stretches.Emplace(Furthest, Stretch.Value);
+			}
+		}
+
+		TArray<FVector> Path;
+		for (int32 Index = 0; Index < Whole.Num(); ++Index)
+		{
+			if (Kept[Index])
+			{
+				Path.Add(Whole[Index]);
+			}
+		}
+		return Path;
+	}
+}
+
+void ACataclysmProjectile::NoteStep(const FVector& From, const FVector& To)
+{
+	const FVector Way = FVector(To.X - From.X, To.Y - From.Y, 0.0f).GetSafeNormal();
+	if (!Way.IsNearlyZero())
+	{
+		// A CORNER WHERE THIS STEP GOES ANOTHER WAY THAN THE LAST. The first step of all is no corner: there is no way
+		// before it. AND WHERE THE WAY BACK BEGINS, whichever way that goes: a thrower who has got ahead of the shot on
+		// its own line is reached by flying on.
+		if ((bReturning && CornersBack.IsEmpty())
+			|| (!LastStepsWay.IsNearlyZero() && !Way.Equals(LastStepsWay, UE_KINDA_SMALL_NUMBER)))
+		{
+			(bReturning ? CornersBack : CornersOut).Add(From);
+		}
+		LastStepsWay = Way;
+	}
+	(bReturning ? ReachedComingBack : FurthestReached) = To;
+}
+
+TArray<FVector> ACataclysmProjectile::PathFlown() const
+{
+	TArray<FVector> Whole = {StartedAt};
+	Whole.Append(CornersOut);
+	Whole.Add(FurthestReached);
+	TArray<FVector> Path = CataclysmProjectileFewestCorners(Whole, PathToleranceCm);
+
+	// `CornersBack` BEGINS WHERE IT TURNED ROUND, so with none it has not taken a step back.
+	if (CornersBack.IsEmpty())
+	{
+		return Path;
+	}
+	TArray<FVector> WholeBack = {FurthestReached};
+	WholeBack.Append(CornersBack);
+	WholeBack.Add(ReachedComingBack);
+	const TArray<FVector> Back = CataclysmProjectileFewestCorners(WholeBack, PathToleranceCm);
+
+	// THE SAME WAY BACK AS OUT, when every corner of the one stands on the other and every corner of the other on the
+	// one. Both are asked: a throw that glanced comes back along a line whose two ends stand on the way out and whose
+	// middle does not.
+	const auto StandsOn = [](const TArray<FVector>& These, const TArray<FVector>& That)
+	{
+		return !These.ContainsByPredicate([&That](const FVector& Point)
+		{
+			return CataclysmProjectileOffThePathCm(Point, That) > PathToleranceCm;
+		});
+	};
+	if (!StandsOn(Back, Path) || !StandsOn(Path, Back))
+	{
+		for (int32 Index = 1; Index < Back.Num(); ++Index)
+		{
+			Path.Add(Back[Index]);
+		}
+	}
+	return Path;
+}
+
 TArray<AActor*> ACataclysmProjectile::EnemiesItSplitFrom() const
 {
 	TSet<AActor*> Struck;
@@ -693,16 +832,8 @@ TArray<AActor*> ACataclysmProjectile::EnemiesItSplitFrom() const
 	return Struck.Array();
 }
 
-void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
+void ACataclysmProjectile::CarriesWhatWasFiredWith(const ACataclysmProjectile& Parent)
 {
-	bIsASplitSword = true;
-	SplitsInto = 0;
-	SplintersAtEndInto = 0;
-
-	// IT DOES NOT RETURN. The forks replace the original, as in Path of Exile (judgement A), and a split sword's own start
-	// is where it split, not the hand.
-	bWillReturn = false;
-
 	// WHAT ITS PARENT DEALT, AS ITS PARENT WAS FIRED: no reduction (judgement D; the sentence states none, and Path of
 	// Exile 1 states none for fork). Copied from the parent and not read off the skill, because the skill's own figures
 	// may already belong to a later use by the time a shot splits. Each split sword counts its own landed contacts for
@@ -714,9 +845,40 @@ void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
 	SpentMoreMultiplier = Parent.SpentMoreMultiplier;
 	bStrikesFromAPoint = Parent.bStrikesFromAPoint;
 	StrikesFromPoint = Parent.StrikesFromPoint;
+	StartedFrom = Parent.StartedFrom;
 	CastBy = Parent.CastBy;
+	bPassesThroughWalls = Parent.bPassesThroughWalls;
+	// AND OF THE SAME USE, for "one enemy per use" (D1-1) and for the cast of a gadget's volley its parent was: `Fire` gave it
+	// the number of the skill's use now, which for a basic attack is often the next one (2026-12-21).
+	UseNumber = Parent.UseNumber;
 	HitFervourStatedInItsUse = Parent.HitFervourStatedInItsUse;
 	bPaidManaOnHit = Parent.bPaidManaOnHit;
+}
+
+void ACataclysmProjectile::BeginsAsALanceDrivenBy(const ACataclysmProjectile& Parent, bool bMayStrikeWhomItStruck)
+{
+	CarriesWhatWasFiredWith(Parent);
+	bDetonatesNoMinions = true;
+	if (!bMayStrikeWhomItStruck)
+	{
+		for (AActor* Struck : Parent.EnemiesItSplitFrom())
+		{
+			NeverStrikes.Add(Struck);
+		}
+	}
+}
+
+void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
+{
+	bIsASplitSword = true;
+	SplitsInto = 0;
+	SplintersAtEndInto = 0;
+
+	// IT DOES NOT RETURN. The forks replace the original, as in Path of Exile (judgement A), and a split sword's own start
+	// is where it split, not the hand.
+	bWillReturn = false;
+
+	CarriesWhatWasFiredWith(Parent);
 
 	// A SHARD DEALS ITS ROW'S SHARE OF WHAT ITS PARENT DEALT, AND DETONATES NOTHING (Marrow Lance's skill enchantment,
 	// DTH-STF-H-3, 2026-12-14): "each dealing 40% of its damage".
@@ -797,8 +959,9 @@ float ACataclysmProjectile::ArcHeightAfter(float HorizontalTravelledCm) const
 
 FVector ACataclysmProjectile::TraceStep(const FVector& From, const FVector& To)
 {
+	// NOR FOR A SHOT THAT PASSES THROUGH WALLS, which meets none (`bPassesThroughWalls`).
 	UWorld* World = GetWorld();
-	if (!World)
+	if (!World || bPassesThroughWalls)
 	{
 		return To;
 	}
@@ -1183,6 +1346,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	// FROM WHERE ITS USE WAS CAST when that was another place than the firer's, ruled 2026-10-14: a gadget's copy.
 	const bool bFromBehind = bStrikesFromAPoint
 		? UCataclysmSkillEffects::IsBehindFrom(StrikesFromPoint, Target)
+			|| UCataclysmSkillEffects::CountsEveryHitAsFromBehind(Firer)
 		: UCataclysmSkillEffects::IsBehind(Firer, Target);
 
 	// AND EVERY LANDED CONTACT AFTER THE FIRST KEEPS THE FIRER'S LATER-HIT
@@ -1279,6 +1443,16 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 		if (LandedOnInItsUse.IsValid() && !LandedOnInItsUse->Contains(Landed))
 		{
 			LandedOnInItsUse->Add(Landed, NumberInItsUse);
+		}
+	}
+	// AND THE OTHER CASTS OF ITS VOLLEY, when a gadget's volley fired it, for a shot that deals nothing by design as well:
+	// `ApplyHit` tells them of one that deals damage. Not one that was evaded. 2026-12-21.
+	if (!Resolved.bEvaded)
+	{
+		if (UCataclysmAbilitySystemComponent* const Using =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Firer)))
+		{
+			Using->NoteStruckInItsVolley(UseNumber, Target);
 		}
 	}
 	if (Dealt > 0.0f)
@@ -1639,7 +1813,13 @@ bool ACataclysmProjectile::StepRoundItsThrower(float DeltaSeconds)
 		// NOT TRACED AGAINST THE WORLD (Q3): walls do not stop it. Its first piece runs from the hand that threw it to
 		// its place on the circle, and strikes what stands on that line, as a throw does.
 		SetActorLocation(At);
-		FurthestReached = At;
+		// EVERY TURN IS NOTED, AND NO GROUND IS EVER LAID ALONG THEM. Issue #3250. The one skill a row makes circle,
+		// Skirmish, states no ground, so `UCataclysmProjectileSkill::LeaveGroundForFlight` returns at its
+		// `if (!Params.LeavesGround())` before it reads the path; and a minion on the path is set off once, however many
+		// turns pass it (`DetonateOwnMinionsWhere` asks of each minion, not of each turn).
+		// `tools/tests/test_a_circling_throw_leaves_no_ground.py` fails when a row makes a skill that states ground circle:
+		// eight turns of it would leave about 64 patches.
+		NoteStep(Previous, At);
 		HitAlongStep(Previous, At);
 	}
 
@@ -1660,6 +1840,14 @@ void ACataclysmProjectile::JoinsAUse(
 
 bool ACataclysmProjectile::WasLandedOnByAnotherOfItsUse(AActor* Target) const
 {
+	// ANOTHER CAST OF ITS VOLLEY FIRST, because a shot fired alone holds no record of its own use. 2026-12-21.
+	const UCataclysmAbilitySystemComponent* const Using = UseNumber > 0 && Target
+		? Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(GetOwner()))
+		: nullptr;
+	if (Using && !Using->MayStrikeInItsVolley(UseNumber, Target))
+	{
+		return true;
+	}
 	if (!LandedOnInItsUse.IsValid() || !Target)
 	{
 		// Fired alone, which is every projectile of a user with no row and every creature's.

@@ -82,7 +82,12 @@ bool UCataclysmFollowThrough::NoteMeleeKill(AActor* Character, FName KillingSkil
 
 	FGameplayAbilitySpecHandle Handle;
 	const UCataclysmSkillTemplate* Skill = SkillNamed(System, KillingSkillName, Handle);
-	if (!Skill || Skill->GetDesignedSlot() == ECataclysmAbilitySlot::Movement)
+	// NOR A MOVEMENT SKILL, WHATEVER KEY IT IS ON, NOR AN ATTACK THAT HOLDS ITS USER IN PLACE. The owner's Ravager tree
+	// edit, 2026-12-21: "Kills by a minion, a Movement skill or an attack that holds you in place repeat nothing." Three
+	// Ultimates move their user (Everywhere at Once, Danse Macabre, Pale Rider); a row with a `ChargeTime` draws its swing
+	// back and stands still (Backswing, The Whole Weight, Warlord's Decree, Skull Splitter). A spin (Pyroclasm) holds
+	// nobody: its user walks while it runs, so its kill still repeats.
+	if (!Skill || Skill->IsAMovementSkill() || Skill->Params.ChargeTime > 0.0f)
 	{
 		return false;
 	}
@@ -130,13 +135,14 @@ bool UCataclysmFollowThrough::MakePendingRepeat(AActor* Character)
 		return false;
 	}
 
-	// THE NEAREST LIVING ENEMY WITHIN THE SKILL'S OWN REACH. The basic attack's
+	// THE NEAREST LIVING ENEMY WITHIN THE SKILL'S OWN REACH, from where the use it repeats started: the character, or a
+	// minion of theirs (Gathering Dark, 2026-12-21), which the repeat starts from too. The basic attack's
 	// reach is the one its swing uses; every other skill's is its range, or its
 	// radius when it states no range.
 	const float ReachCm = Skill->GetDesignedSlot() == ECataclysmAbilitySlot::BasicAttack
 		? UCataclysmBasicAttack::ReachCmOf(System)
 		: Skill->RequirementReachCm();
-	const FVector From = Character->GetActorLocation();
+	const FVector From = Skill->WhereARepeatStarts();
 	const AActor* Nearest = nullptr;
 	float NearestSquared = TNumericLimits<float>::Max();
 	for (const AActor* Enemy :

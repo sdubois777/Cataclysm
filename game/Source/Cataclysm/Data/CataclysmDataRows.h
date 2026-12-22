@@ -1454,8 +1454,9 @@ struct FCataclysmSkillSlotRow : public FTableRowBase
 	float ManaCost = 0.0f;
 
 	/**
-	 * Maximum mana a skill of this slot holds while it is on, at skill level 1, AT EVERY CHARACTER LEVEL. 50 on the
-	 * Aura and nought elsewhere. Ruled 2026-11-27 under the owner's choice "Reserve, don't drain"; until then the
+	 * The PERCENT of its holder's maximum mana a skill of this slot holds while it is on, at skill level 1. 25 on the
+	 * Aura and nought elsewhere. Points of mana, 50, until 2026-12-21 (issue #3021, the owner's "% of your maximum
+	 * mana"). Reserved since 2026-11-27 under the owner's choice "Reserve, don't drain"; until then the
 	 * Aura drained 20 mana a second. Lowered by the skill's own level and the holder's reductions
 	 * (`UCataclysmCommand::ManaReserveFor`).
 	 */
@@ -3181,8 +3182,8 @@ struct FCataclysmPassiveEffectRow : public FTableRowBase
 	 *
 	 * 0 KEEPS THE RULE OF ISSUE #1755: from `MinPoints`, `ValuePerPoint` once. A number from 1 up pays `ValuePerPoint`
 	 * for every point from that one on: Tempered Steel's "At 6 points: These bonuses are doubled while at maximum
-	 * Fervour" is `MinPoints` 6 and 1 here (all its points), and Tinkerer's "At 6 points: Gadgets remain active 20%
-	 * longer per point invested beyond 6" is `MinPoints` 7 and 7 here (the seventh and eighth). The generator refuses
+	 * Fervour" is `MinPoints` 6 and 1 here (all its points), and Tinkerer's "From 6 points: Your gadgets have 8%
+	 * increased HP for the sixth point and each one after it" is `MinPoints` 6 and 6 here. The generator refuses
 	 * it on a row with no `MinPoints`, and above it. `UCataclysmPassiveTree::PointsPaid` reads it.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Passive Effect", meta = (DataTableImportOptional))
@@ -3463,10 +3464,11 @@ struct FCataclysmEnchantmentEffectRow : public FTableRowBase
 
 	/**
 	 * A threshold the row's Action Event needs, or 0. Issue #1833 group D part
-	 * 2, ruled 2026-09-30: only `health_falls_below` reads it, as the share of
+	 * 2, ruled 2026-09-30: `health_falls_below` reads it as the share of
 	 * maximum health, in percent, that health must fall from at or above to
-	 * below. "When your health falls below 10%" is 10. The generator refuses it
-	 * on any other event, and refuses that event without it.
+	 * below. "When your health falls below 10%" is 10. SOME OTHER EVENTS AND
+	 * ACTIONS GIVE IT A MEANING OF THEIR OWN, and the generator refuses it where
+	 * nothing reads it: see `FCataclysmPoolAction::EventValue`.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enchantment Effect")
 	float EventValue = 0.0f;

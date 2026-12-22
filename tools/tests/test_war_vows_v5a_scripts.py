@@ -4,6 +4,11 @@
 Creeping Mines' speed and reach, Where They Fall's `copy_last_trap_at_kill` on `kill`, and Crossfire's `crossfire` on
 `hit_dealt`. `tools/generate_datatables.py` gains the two actions.
 
+THE OWNER'S SABOTEUR TREE EDIT OF 2026-12-21 gave Where They Fall the action `copy_last_trap`, which it shares with two
+other nodes, and removed `copy_last_trap_at_kill`, so the script runs here on a workbook without that edit, the generated
+table is held to the new row in place of the old, and the generator's rules for the removed action are gone with it. The
+rules of the action the edit wrote are held by `test_saboteur_tree_edit_scripts.py`.
+
 These tests hold the rulings' rows, that the workbook and the generated table hold them, that the script is idempotent
 and refuses what somebody wrote since; and each new generator rule, with its control. The game's half is
 `game/Source/Cataclysm/Tests/CataclysmWarVowsV5aTests.cpp`.
@@ -24,7 +29,15 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import generate_datatables as gen  # noqa: E402
 import reapply_war_vows_v5a_workbook as rows  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_bulwark_tree_edit  # noqa: E402
+import without_the_saboteur_tree_edit  # noqa: E402
+
+
+def _workbook() -> pathlib.Path:
+    """The real workbook with the owner's tree edits of 2026-12-21 taken out: the Saboteur's rewrote rows this script wrote,
+    and the script refuses a node or option holding rows it did not write."""
+    return without_the_bulwark_tree_edit.workbook()
 
 
 def _rows_of(node: str) -> tuple:
@@ -63,7 +76,7 @@ def test_where_they_fall_and_crossfire():
 
 
 def test_the_workbook_holds_the_rows():
-    report = rows.apply(WORKBOOK, check_only=True)
+    report = rows.apply(_workbook(), check_only=True)
     assert report[-1] == "every row is already written; nothing written", report
 
 
@@ -72,11 +85,19 @@ def test_the_generated_csv_holds_the_rows():
         written = [(row["Node"], row["Option"], row["Stat"], row["Action"], row["ActionEvent"],
                     float(row["ValuePerPoint"]), float(row["EventValue"] or 0), row["FractionOf"])
                    for row in csv.DictReader(handle) if row["Node"].startswith("Saboteur_capstone_")]
+    gone = []
     for node, _, wanted in rows.NODES:
         for row in wanted:
             key = (node, str(row.option), row.stat or "", row.action or "", row.action_event or "", float(row.value),
                    float(row.event_value or 0), "")
-            assert written.count(key) == 1, key
+            if without_the_saboteur_tree_edit.replaced(node, row.option, row):
+                gone.append((node, row.option))
+                assert written.count(key) == 0, key
+            else:
+                assert written.count(key) == 1, key
+    # WHERE THEY FALL'S ROW IS THE ONE THE EDIT REPLACED, by the same copy under its new name.
+    assert gone == [("Saboteur_capstone_200", 1)]
+    assert written.count(("Saboteur_capstone_200", "1", "", "copy_last_trap", "kill", 4.0, 10.0, "")) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -85,7 +106,7 @@ def test_the_generated_csv_holds_the_rows():
 
 def _workbook_without_ours(tmp_path) -> pathlib.Path:
     copy = tmp_path / "workbook.xlsx"
-    shutil.copy(WORKBOOK, copy)
+    shutil.copy(_workbook(), copy)
     book = openpyxl.load_workbook(copy)
     sheet = book[rows.base.SHEET]
     header = [cell.value for cell in sheet[1]]
@@ -130,9 +151,6 @@ HEADERS = ["Node", "Stat", "Value Kind", "Value Per Point", "Required Tags", "Co
            "Scale Offset", "Every Seconds", "Every Nth", "Condition 2", "Condition Value 2",
            "Trigger Cooldown", "Event Value", "Ailment", "Damage Share", "Per Point From", "Max Points"]
 
-FALL = {"Node": "Saboteur_capstone_200", "Option": 1, "Value Per Point": 4, "Action": "copy_last_trap_at_kill",
-        "Action Event": "kill", "Event Value": 10}
-
 CROSSFIRE = {"Node": "Saboteur_capstone_200", "Option": 3, "Value Per Point": 10, "Action": "crossfire",
              "Action Event": "hit_dealt", "Event Value": 15}
 
@@ -148,22 +166,15 @@ def _read(tmp_path, cells: dict) -> list[dict]:
     return gen.passive_effects(openpyxl.load_workbook(path))
 
 
-@pytest.mark.parametrize("cells", [FALL, CROSSFIRE], ids=["where_they_fall", "crossfire"])
-def test_the_control_each_is_read_with_its_metres_and_no_fraction(tmp_path, cells):
-    (got,) = _read(tmp_path, cells)
+def test_the_control_crossfire_is_read_with_its_metres_and_no_fraction(tmp_path):
+    (got,) = _read(tmp_path, CROSSFIRE)
     assert (got["Action"], got["ActionEvent"], got["EventValue"], got["FractionOf"]) == (
-        cells["Action"], cells["Action Event"], float(cells["Event Value"]), "")
+        "crossfire", "hit_dealt", 15.0, "")
 
 
-@pytest.mark.parametrize("cells", [FALL, CROSSFIRE], ids=["where_they_fall", "crossfire"])
-def test_each_with_no_metres_is_refused(tmp_path, cells):
+def test_crossfire_with_no_metres_is_refused(tmp_path):
     with pytest.raises(gen.DataError, match="states no Event Value. It is the metres from a device"):
-        _read(tmp_path, {**cells, "Event Value": None})
-
-
-def test_where_they_fall_on_an_event_other_than_a_kill_is_refused(tmp_path):
-    with pytest.raises(gen.DataError, match="It is ruled on kill only"):
-        _read(tmp_path, {**FALL, "Action Event": "afflicted_death"})
+        _read(tmp_path, {**CROSSFIRE, "Event Value": None})
 
 
 def test_crossfire_above_a_whole_hit_is_refused(tmp_path):
@@ -172,7 +183,5 @@ def test_crossfire_above_a_whole_hit_is_refused(tmp_path):
 
 
 def test_the_names_are_the_generators():
-    assert gen.COPY_LAST_TRAP_AT_KILL_ACTION == "copy_last_trap_at_kill"
     assert gen.CROSSFIRE_ACTION == "crossfire"
-    assert gen.COPY_LAST_TRAP_AT_KILL_EVENTS == ("kill",)
     assert gen.CROSSFIRE_EVENTS == ("hit_dealt",)

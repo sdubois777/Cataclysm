@@ -214,6 +214,9 @@ public:
 	/** Flurry of the Dead's row: extra strikes a hit makes, 1 for every 10 Fervour held up to 10. */
 	static const TCHAR* ExtraStrikesStat;
 
+	/** How many extra strikes a hit with `Tags` makes for the holder of the row: a whole number, never below nought. */
+	static int32 ExtraStrikesOf(const AActor* Holder, const FGameplayTagContainer& Tags);
+
 	/**
 	 * Flurry of the Dead's strikes, after the character's own landed hit: the hit is dealt again, whole, as many times
 	 * as the row says now (read once, before the first). Each extra strike is marked a row's answer to an event, so it

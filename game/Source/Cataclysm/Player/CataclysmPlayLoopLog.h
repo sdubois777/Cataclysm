@@ -114,8 +114,12 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	/** A death that ended a walk. */
 	static FString DeathLine(int32 DungeonId, int32 Floor, int32 Floors, int32 DaysTheDeathCost);
 
-	/** A death in an arena of the Cataclysm boss dungeon, which lost the run. Issue #3034. */
-	static FString LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier);
+	/**
+	 * A death that lost the run: in an arena of the Cataclysm boss dungeon (issue #3034), or by the player's corrupted
+	 * double on any floor of any dungeon (issue #2693).
+	 */
+	static FString LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier, bool bToTheDouble = false,
+							   bool bInAnArena = true);
 
 	/**
 	 * The gold a walk picked up and the balance it left, said at the walk's end after the clear's or the death's line:
@@ -233,6 +237,16 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	 * `ACataclysmPlayerState::ResetAttributePoints`.
 	 */
 	static FString AttributeResetLine(int32 PointsBack, int32 Unspent);
+
+	/**
+	 * The class passives or the attribute points respecced for days of the run: "respecced the class passives: 26 points
+	 * back, 26 to spend; it cost 5 days, day 12 to day 17". Said by `FCataclysmBuildRespec::Respec`, after the days have
+	 * passed and the points are back. The console's two free resets say the lines above. 2026-12-21.
+	 *
+	 * @param What "class passives" or "attribute points"
+	 */
+	static FString BuildRespecLine(const FString& What, int32 PointsBack, int32 ToSpend, int32 Days, int32 DayFrom,
+								   int32 DayTo);
 
 	/**
 	 * A skill put on a key: "put Molten Cleave in the Heavy slot". Said by `ACataclysmPlayerState::ChooseSkill`, which
@@ -414,10 +428,11 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	/**
 	 * A piece of gear picked up off a floor: "picked up Quality Torc of Warding, +0". The coordinating session's ruling
 	 * of 2026-11-19: the owner's play log said nothing about gear, so a walk could not be read for what was taken. Said
-	 * by `UCataclysmDropPickup::TakeInto`, for a piece of gear only, once it is in the bag. A crafting material is not
+	 * by `UCataclysmDropPickup::TakeInto`, for a piece of gear only, once it is in the bag or worn. A crafting material is not
 	 * announced: it is collected without a click, several to a kill, and is not a choice. Gold has `GoldLine`.
 	 *
-	 * NO HIT IN IT, because picking a piece up changes nothing worn; `WoreLine` says what wearing one did.
+	 * NO HIT IN IT. A piece whose slot was empty goes on as it is picked up (issue #2981), and `WoreLine`, said straight
+	 * after this line, says what wearing it did.
 	 *
 	 * @param ItemName  the name the floor showed for it, `ACataclysmDroppedItem::DisplayName`
 	 */
@@ -464,7 +479,8 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	 * A piece of gear put on, and what it did to the basic attack: "wore Quality Torc of Warding in Necklace: basic
 	 * attack hit 57.6 to 57.6; on a Demonic creature's health 63.4 to 97.8". The coordinating session's ruling of
 	 * 2026-11-19, with `PickedUpLine`. Said by `UCataclysmWearing::WearFromCarried`, which every wear the player
-	 * chooses comes through, after the equip. The figures are written as the item comparison writes them.
+	 * chooses comes through, after the equip, and by `UCataclysmDropPickup::TakeInto` for a piece that went on as it was
+	 * picked up (issue #2981). The figures are written as the item comparison writes them.
 	 */
 	static FString WoreLine(const FString& ItemName, const FString& SlotName, const FHits& Before, const FHits& After);
 

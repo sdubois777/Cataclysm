@@ -393,10 +393,10 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * SEPARATE FROM THE FLOOR COUNT, AND THAT IS THE WHOLE POINT. One floor
 	 * costs one day to begin with, so this starts equal to `Floors`. City
 	 * upgrades and the empire tree lower it **while the floor count stays where
-	 * it is**, which is what lets a player who has invested make a fifty floor
-	 * dungeon cost two days rather than fifty. The dungeon is still fifty floors
-	 * deep, still worth what fifty floors are worth, and still bites on the same
-	 * schedule; only the time to walk it moved.
+	 * it is**, which is what lets a player who has invested walk a fifty floor
+	 * dungeon in as few as 25 days, half its starting depth. The dungeon is still
+	 * fifty floors deep, still worth what fifty floors are worth, and still bites
+	 * on the same schedule; only the time to walk it moved.
 	 *
 	 * ZERO MEANS NOBODY SET IT, and then a floor costs the ordinary one day. A
 	 * dungeon built by hand in a test, or one from before this field existed,
@@ -442,15 +442,6 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * arena walked. `ACataclysmDungeonGameMode::FloorsWalkedIn` reads this too.
 	 */
 	int32 FloorsWalked() const;
-
-	/**
-	 * What one floor of this dungeon costs, in days.
-	 *
-	 * THE WHOLE WALK DIVIDED BY THE FLOORS WALKED (`FloorsWalked`). A fifty floor
-	 * dungeon costing two days charges a twenty-fifth of a day per floor, and
-	 * `UCataclysmDayClock::SpendDays` is what turns those into whole days.
-	 */
-	float WalkDaysPerFloor() const;
 
 	/**
 	 * The dungeon's base depth: the floors it was rolled with, after Tactical Entry's halving, before every floor
@@ -766,6 +757,26 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * ruling, and only through here.
 	 */
 	int32 HollowStacksOnto(int32 CityStacks) const;
+
+	/**
+	 * How many Void stacks CLEARING this dungeon takes off the city it stands
+	 * on: `UCataclysmSurgeScheduler::VoidStacksAClearRemoves` for an ordinary
+	 * dungeon the Void sent, `VoidStacksAHollowsClearRemoves` for a Hollow, and
+	 * none for any other.
+	 *
+	 * A PORT OF `Simulation._void_stacks_a_clear_removes`, since 2026-12-21. The
+	 * owner agreed that day to "Clearing a Void dungeon removes 1 stack from
+	 * its city. Clearing a Hollow removes 3."
+	 *
+	 * THE SAME FOR EVERY ORDINARY VOID DUNGEON, whatever it would have added and
+	 * whatever its sub-type, a Siege and a Scout Parties bonus dungeon included,
+	 * so a player has one number to remember. A bonus dungeon is one the Void
+	 * sent, and the owner's sentence names no exception.
+	 *
+	 * WHAT THE RULE TAKES OFF AND NOT WHAT THE CITY HAS TO GIVE: a city holding
+	 * fewer goes to none. See `UCataclysmEmpireMap::RemoveVoidStacks`.
+	 */
+	int32 VoidStacksItsClearRemoves() const;
 
 	/**
 	 * WHETHER SCOUT PARTIES DISCOVERED IT: a bonus dungeon, "an extra dungeon that appears on the same city", which
@@ -1106,6 +1117,20 @@ public:
 	 * `FCataclysmDungeon::HollowStacksOnto`.
 	 */
 	static constexpr int32 HollowCannotEraseBelow = 8;
+
+	/**
+	 * How many Void stacks clearing an ordinary Void dungeon takes off its city,
+	 * and how many clearing a Hollow does. The owner's decision of 2026-12-21.
+	 * `config.void_stacks_a_clear_removes` and
+	 * `config.void_stacks_a_hollows_clear_removes`. See
+	 * `FCataclysmDungeon::VoidStacksItsClearRemoves`.
+	 *
+	 * COPIES, AND THE SIMULATION IS THE ORIGINAL.
+	 * `tools/tests/test_void_stacks_in_the_model_and_in_the_game.py` reads both
+	 * back out of this header and compares them with the model's.
+	 */
+	static constexpr int32 VoidStacksAClearRemoves = 1;
+	static constexpr int32 VoidStacksAHollowsClearRemoves = 3;
 
 	/**
 	 * How much a wave slot sent by this Cataclysm wants this city.
@@ -2010,7 +2035,7 @@ public:
 	 *
 	 * DEPTH AND TIME ARE A DIFFERENT MATTER. A third upgrade lowers `WalkDays`
 	 * alone, leaving the floor count, the reward and the timer where they are.
-	 * A fifty floor dungeon that costs two days to walk is still fifty floors
+	 * A fifty floor dungeon that costs 25 days to walk is still fifty floors
 	 * deep and still bites on the same schedule.
 	 *
 	 * WHAT A QUEST DUNGEON DOES DIFFERENTLY, and it is less than it looks. Its

@@ -494,8 +494,8 @@ CATACLYSM_SABOTEUR_RESERVE_TEST(FCataclysmSaboteurReserveReinforcedHousingTest,
 {
 	using namespace CataclysmSaboteurReserveTest;
 	// EIGHT POINTS: 15 less 8, 7. A trap placed holds its 5; its first trigger keeps it standing and reserves 7 more; a
-	// second trigger reserves nothing more and spends nothing. THE CONTROL: before any trigger the trap holds nothing
-	// more.
+	// second trigger, its 3 seconds over, reserves nothing more and spends nothing. THE CONTROL: before any trigger the
+	// trap holds nothing more.
 	FSaboteurReserveWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
 	{
@@ -526,7 +526,7 @@ CATACLYSM_SABOTEUR_RESERVE_TEST(FCataclysmSaboteurReserveReinforcedHousingTest,
 	TestEqual(TEXT("so its player reserves 12"), Player.Reserved(), 12.0f, 0.001f);
 	TestEqual(TEXT("one line names Reinforced Housing"), Log.Count(TEXT("Reinforced Housing +7.0")), 1);
 	const float HeldBefore = Player.Held();
-	Scope.World->TimeSeconds += 1.25f;
+	Scope.World->TimeSeconds += ACataclysmMinion::SkillTrapKeptSeconds + 0.25f;
 	if (!TestTrue(TEXT("set-up: the trap's second trigger casts"), Trap->TriggerSkillTrap(nullptr)))
 	{
 		return false;
@@ -766,39 +766,59 @@ CATACLYSM_SABOTEUR_RESERVE_TEST(FCataclysmSaboteurReserveBoltedLevelChangeTest,
 }
 
 // ---------------------------------------------------------------------------
-// B1. Bolting moves what the reserve paid for
+// B1. Bolting brings the reserve, and what the reserve paid for counts once
 // ---------------------------------------------------------------------------
 
 CATACLYSM_SABOTEUR_RESERVE_TEST(FCataclysmSaboteurReserveBoltedEmpowermentTest,
-	"Cataclysm.SaboteurReserve.ABoltedGadgetBringsItsEmpowermentAndItsReserve")
+	"Cataclysm.SaboteurReserve.ABoltedGadgetBringsItsReserveWhileOverchargeAndOverclockCountOnce")
 {
 	using namespace CataclysmSaboteurReserveTest;
-	// OVERCHARGE 6: two gadgets each reserve 6 more and count 6 empowered. The first absorbs the second: it counts 12, so
-	// its damage increases 1.2 where it read 0.6, and holds 6 + 21 more; the player still reserves 42.
+	// OVERCHARGE 6 AND OVERCLOCK 6: two gadgets each reserve 12 more and count 6 of each. The first absorbs the second and
+	// still counts 6 of each: "The damage from Overcharge and the attack speed from Overclock count only once" (line 25 of
+	// the Saboteur's changes, approved 2026-12-21; until then it counted 12 of each). It holds 12 + 27 more, so the player
+	// still reserves 54. A third whose two figures differ shows that the larger of each stays.
 	FSaboteurReserveWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
 	{
 		return false;
 	}
 	const FSaboteurReservePlayer Player = SaboteurReserveSpawnPlayer(Scope.World, FVector::ZeroVector);
-	if (!SaboteurReserveMade(*this, Player, {{ReserveNodeOvercharge, 6}}))
+	if (!SaboteurReserveMade(*this, Player, {{ReserveNodeOvercharge, 6}, {ReserveNodeOverclock, 6}}))
 	{
 		return false;
 	}
 	ACataclysmMinion* Into = Player.Gadget(3.0f);
 	ACataclysmMinion* Absorbed = Player.Gadget(6.0f);
 	if (!TestNotNull(TEXT("set-up: the first gadget"), Into) || !TestNotNull(TEXT("set-up: the second gadget"), Absorbed)
-		|| !TestEqual(TEXT("set-up: the player reserves 21 twice"), Player.Reserved(), 42.0f, 0.001f))
+		|| !TestEqual(TEXT("set-up: the player reserves 27 twice"), Player.Reserved(), 54.0f, 0.001f)
+		|| !TestEqual(TEXT("set-up: the second counts 6 empowered too"), Absorbed->EmpoweredFervour, 6.0f, 0.001f)
+		|| !TestEqual(TEXT("set-up: and 6 for Overclock"), Absorbed->OverclockFervourDrained, 6.0f, 0.001f))
 	{
 		return false;
 	}
-	const float Alone = Player.GadgetIncreases(TEXT("attack_damage"), Into);
+	const float DamageAlone = Player.GadgetIncreases(TEXT("attack_damage"), Into);
+	const float SpeedAlone = Player.GadgetIncreases(TEXT("minion_attack_speed"), Into);
+	TestTrue(TEXT("control: alone, Overcharge raises its damage by at least 0.6"), DamageAlone > 0.599f);
+	TestTrue(TEXT("control: and Overclock its attack speed by at least 0.6"), SpeedAlone > 0.599f);
 	Into->AbsorbGadget(Absorbed);
-	TestEqual(TEXT("bolted, the first counts 12 empowered"), Into->EmpoweredFervour, 12.0f, 0.001f);
-	TestEqual(TEXT("so its damage increases 0.6 more than it did alone"),
-			  Player.GadgetIncreases(TEXT("attack_damage"), Into) - Alone, 0.6f, 0.0001f);
-	TestEqual(TEXT("and it holds 6 + 21 more"), Into->ExtraReservedFervour, 27.0f, 0.001f);
-	TestEqual(TEXT("so the player still reserves 42"), Player.Reserved(), 42.0f, 0.001f);
+	TestEqual(TEXT("bolted, the first still counts 6 empowered"), Into->EmpoweredFervour, 6.0f, 0.001f);
+	TestEqual(TEXT("and 6 for Overclock"), Into->OverclockFervourDrained, 6.0f, 0.001f);
+	TestEqual(TEXT("so its damage increases as it did alone"), Player.GadgetIncreases(TEXT("attack_damage"), Into),
+			  DamageAlone, 0.0001f);
+	TestEqual(TEXT("and its attack speed"), Player.GadgetIncreases(TEXT("minion_attack_speed"), Into), SpeedAlone, 0.0001f);
+	TestEqual(TEXT("while it holds 12 + 27 more"), Into->ExtraReservedFervour, 39.0f, 0.001f);
+	TestEqual(TEXT("so the player still reserves 54"), Player.Reserved(), 54.0f, 0.001f);
+
+	ACataclysmMinion* Unequal = Player.Gadget(9.0f);
+	if (!TestNotNull(TEXT("set-up: a third gadget"), Unequal))
+	{
+		return false;
+	}
+	Unequal->EmpoweredFervour = 8.0f;
+	Unequal->OverclockFervourDrained = 2.0f;
+	Into->AbsorbGadget(Unequal);
+	TestEqual(TEXT("of 6 and 8 the 8 stays"), Into->EmpoweredFervour, 8.0f, 0.001f);
+	TestEqual(TEXT("and of 6 and 2 the 6"), Into->OverclockFervourDrained, 6.0f, 0.001f);
 	return true;
 }
 

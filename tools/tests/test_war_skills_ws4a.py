@@ -75,7 +75,8 @@ ROWS = (
 #: The keys this slice added, and the shapes allowed to state each.
 NEW_KEYS = {
     "ArmourIgnored": {"Strike", "Projectile"},
-    "KillsBelowPercent": {"Strike"},
+    # AND A BUFF WHOSE RIDERS GO WITH EVERY BLOW since 2026-12-21: the Void Fist's Appetite.
+    "KillsBelowPercent": {"Strike", "SelfBuff"},
     "StaggerAbovePercent": {"Strike"},
     "StaggerBecomesDamage": {"SelfBuff"},
     "StaggerBecomesDamageSeconds": {"SelfBuff"},
@@ -265,7 +266,9 @@ def test_a_stagger_is_turned_into_damage_after_its_refusals_and_before_its_tag()
     body = function_body(source, "bool UCataclysmSkillEffects::ApplyStagger(")
     turned = body.index("UCataclysmSelfBuffSkill::TurnAStaggerIntoDamage(Target)")
     assert body.index('IsImmuneTo(Target, TEXT("Stagger"))') < turned
-    assert body.index("Percent > 100.0f - Reduction") < turned
+    # The health that counts, what a target owes under Deficit taken off, since the owner's Masochist tree edit of
+    # 2026-12-21.
+    assert body.index("UCataclysmHealthDebt::HealthCountedPercent(Struck) > 100.0f - Reduction") < turned
     assert turned < body.index("ApplyTagForDuration(Instigator, Target, StaggeredTag(), Scaled)")
 
 

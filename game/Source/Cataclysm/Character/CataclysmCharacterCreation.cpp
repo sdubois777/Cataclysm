@@ -343,10 +343,9 @@ FString UCataclysmCharacterCreation::SummaryFor(
 	const TArray<FCataclysmWeaponSkill> Given =
 		CreationSkillsOf(WeaponSkillTable, Choice.WeaponType, Choice.DamageType);
 
-	// THE SKILL COUNT IS PART OF THE SUMMARY AND NOT A FOOTNOTE. Most legal
-	// pairings have no skill written at all, so a player picking one gets a
-	// character that cannot do anything, and finding that out after confirming
-	// is the worst moment to find it out. Issues #62 and #836.
+	// ONLY A CHARACTER ALREADY MADE CAN HOLD SUCH A PAIRING. The creator has not
+	// offered one since 2026-12-21 (`RefusalFor`), and a character saved before
+	// that loads with the pair it has; `Cataclysm.ShowCreation` prints this line.
 	if (Given.Num() == 0)
 	{
 		return FString::Printf(
@@ -459,6 +458,17 @@ FString UCataclysmCharacterCreation::RefusalFor(
 		return FString::Printf(TEXT("A %s cannot carry %s damage."),
 							   *Choice.WeaponType.ToString(),
 							   *Choice.DamageType.ToString());
+	}
+
+	// CARRIED, AND NO SKILL WRITTEN FOR IT YET. A character given such a pairing
+	// has its basic attack and nothing on its six keys. The screen leaves the
+	// damage type off its list (`UCataclysmCharacterCreationWidget::
+	// OfferedDamageTypes`); the console command is refused here.
+	if (DesignedSkillCount(WeaponSkillTable, Choice.WeaponType, Choice.DamageType) == 0)
+	{
+		return FString::Printf(TEXT("%s, %s: no skills are written for this pairing yet."),
+							   *Choice.DamageType.ToString(),
+							   *Choice.WeaponType.ToString());
 	}
 
 	return FString();

@@ -22,12 +22,22 @@ import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 
 import generate_datatables as gen  # noqa: E402
 import reapply_war_vows_v1_workbook as v1  # noqa: E402
 import reapply_war_vows_v3a_workbook as rows  # noqa: E402
+import without_the_berserker_tree_edit  # noqa: E402
+import without_the_bulwark_tree_edit  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+
+#: THE REAL WORKBOOK WITH THE OWNER'S BULWARK AND BERSERKER TREE EDITS (2026-12-21) TAKEN OUT: the Berserker's rewrote
+#: Eternal Hunger's rows, which this script wrote, and the script refuses an option holding rows it did
+#: not write (`without_the_bulwark_tree_edit.workbook` says why).
+def _workbook() -> pathlib.Path:
+    return without_the_bulwark_tree_edit.workbook()
+
+
 
 #: Every row the script lists, the two earlier ones included.
 ROW_COUNT = 7
@@ -94,7 +104,7 @@ def test_eternal_hunger_holds_leech_overheal_up_to_its_maximum_and_decays_at_one
 
 
 def test_the_workbook_holds_the_rows():
-    report = rows.apply(WORKBOOK, check_only=True)
+    report = rows.apply(_workbook(), check_only=True)
     assert report[-1] == "every row is already written; nothing written", report
 
 
@@ -112,7 +122,9 @@ def test_the_generated_csv_holds_the_rows():
             key = (node, row.stat or "", float(row.value), float(row.option or 0), row.action or "",
                    row.action_event or "", float(row.event_value or 0), float(row.stack_seconds or 0),
                    float(row.cap or 0), "")
-            assert written.count(key) == 1, key
+            # A ROW THE OWNER'S BERSERKER TREE EDIT (2026-12-21) REPLACED IS GONE, held rather than skipped.
+            gone = without_the_berserker_tree_edit.replaced(node, int(row.option or 0), row)
+            assert written.count(key) == (0 if gone else 1), key
 
 
 # ---------------------------------------------------------------------------
@@ -122,7 +134,7 @@ def test_the_generated_csv_holds_the_rows():
 def _workbook_without(tmp_path, keep_the_earlier_rows: bool) -> pathlib.Path:
     """A copy of the workbook with this script's rows taken out: all seven, or only the five it added."""
     copy = tmp_path / "workbook.xlsx"
-    shutil.copy(WORKBOOK, copy)
+    shutil.copy(_workbook(), copy)
     book = openpyxl.load_workbook(copy)
     sheet = book[rows.base.SHEET]
     header = [cell.value for cell in sheet[1]]

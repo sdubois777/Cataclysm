@@ -130,4 +130,21 @@ namespace CataclysmRoundMesh
 	 * ones, and a gate's bars tall thin ones (slice W3). Not turned: its sides lie along the mesh's own axes.
 	 */
 	CATACLYSM_API void AddBox(FCataclysmRoundMesh& Mesh, const FVector& Centre, const FVector& HalfExtents);
+
+	// ------------------------------------------------------------------------------------------------------------------
+	// FLAT MARKS: faces that lie at one height and face up, with no side and no underside, for what is drawn on a floor.
+	// The Void Cataclysm's Nexus room draws its floor's lines and its seals with them.
+	// ------------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * A flat band at `Height` between `Inner` and `Outer` from the mesh's own origin, over the bearings from `FromDegrees`
+	 * to `ToDegrees`, which must be the larger, in `Steps` equal steps, added to `Mesh`. Bearings are as `Direction`'s: 0
+	 * along plus X, turning towards plus Y. Over a whole turn it is a ring, and with `Inner` nought it is a disc.
+	 */
+	CATACLYSM_API void AddFlatArc(FCataclysmRoundMesh& Mesh, double Inner, double Outer, double FromDegrees,
+								  double ToDegrees, double Height, int32 Steps);
+
+	/** A flat straight band at `Height`, `Width` wide, from `From` to `To`, whose own heights are not read. */
+	CATACLYSM_API void AddFlatLine(FCataclysmRoundMesh& Mesh, const FVector& From, const FVector& To, double Width,
+								   double Height);
 }

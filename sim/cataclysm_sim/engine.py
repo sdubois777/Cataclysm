@@ -355,8 +355,10 @@ class Simulation:
         #: Quest dungeons moved off a city as it fell, since 2026-10-16.
         self.quest_moves_on_a_fall = 0
         #: Void stacks added to cities, and cities erased by reaching
-        #: `void_stacks_to_erase`, since 2026-10-18.
+        #: `void_stacks_to_erase`, since 2026-10-18. And stacks clears took off,
+        #: since 2026-12-21, counting only what the city had to give.
         self.void_stacks_added = 0
+        self.void_stacks_removed = 0
         self.void_erasures = 0
         #: The Cataclysm `trigger_surge` is making a dungeon for, read by
         #: `_make_dungeon`; empty outside that call.
@@ -714,7 +716,12 @@ class Simulation:
         days = base - cfg.tree.days_removed(cfg.active_cataclysm_count())
         days *= cfg.tree.run_days_mult
         days = max(cfg.run_days_min, min(cfg.run_days_max, days))
-        return int(math.ceil(days))
+        # THE NEAREST WHOLE DAY, A HALF ROUNDED UP, AND AT LEAST ONE, as the game's
+        # `UCataclysmDayClock::WholeDays` gives since the owner's rule of
+        # 2026-12-21 ("it needs to round to the nearest whole number"). Until then
+        # this rounded up. `floor(x + 0.5)` and not `round`, which rounds a half
+        # to the even neighbour.
+        return max(1, int(math.floor(days + 0.5)))
 
     # -- power -----------------------------------------------------------
 
@@ -1525,6 +1532,26 @@ class Simulation:
         third = int(3 * (d.natural_floors - lo * mult) / span)
         return 1 + min(2, max(0, third))
 
+    def _void_stacks_a_clear_removes(self, d: Dungeon) -> int:
+        """How many void stacks clearing `d` takes off its city: a Hollow's 3,
+        any other dungeon's that adds stacks 1, and none for the rest. The
+        owner's decision of 2026-12-21 (`TuningConfig.void_stacks_a_clear_removes`)."""
+        if self._hollow_adds_stacks(d):
+            return self.cfg.void_stacks_a_hollows_clear_removes
+        if self._adds_void_stacks(d):
+            return self.cfg.void_stacks_a_clear_removes
+        return 0
+
+    def _remove_void_stacks(self, city: City, stacks: int) -> None:
+        """Takes void stacks off a city that still stands, never below none. A
+        city felled with fewer than ten keeps its count until `_retake` clears
+        it, and an erased one keeps it for ever."""
+        if city.fallen:
+            return
+        removed = min(city.void_stacks, max(0, stacks))
+        city.void_stacks -= removed
+        self.void_stacks_removed += removed
+
     def _hit_floors(self, d: Dungeon) -> float:
         """The depth a dungeon's hit is sized by.
 
@@ -2111,6 +2138,12 @@ class Simulation:
         if (d.dtype is DungeonType.FALLEN_CITY and city is not None
                 and city.fallen):
             self._retake(city)
+
+        # AND A CLEARED VOID DUNGEON TAKES STACKS OFF ITS CITY, since 2026-12-21,
+        # before the walk's owed days are run, as in `UCataclysmEmpireRun::
+        # ClearDungeon`.
+        if city is not None:
+            self._remove_void_stacks(city, self._void_stacks_a_clear_removes(d))
 
         if d.dtype is DungeonType.QUEST:
             self.objectives += 1

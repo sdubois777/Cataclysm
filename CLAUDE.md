@@ -29,38 +29,55 @@ cheaper than re-tuning in the editor.
 Run from the repository root unless stated otherwise.
 
 ```bash
-python -m pytest                          # fast test suite, about 6 minutes
+python tools/run_test_suite.py run        # the whole fast suite, in 4 processes
+python -m pytest <test files>             # some of it, while you work
 python -m ruff check .                    # lint
 ```
 
-**"About 65 seconds" is what this line said until 2026-09-07, and it had not been
-true for a long time.** Measured that day: **4,745 tests in 349.8 seconds**, five
-minutes fifty, on a developer machine with two other sessions working on it. In
-continuous integration the same suite takes longer still -- nine runs measured
-between 7m30s and 10m10s, which is why the job's cap was raised from ten minutes
-to thirty in [#1452](https://github.com/sdubois777/Cataclysm/pull/1452). On 2026-12-03 runs took 18 to
-30 minutes, one was stopped at that cap with no test failing, and the owner raised it to
-45 minutes. On 2026-12-11 runs that passed took 36 to 45 minutes, three were
-stopped at 45 with no test failing, and the owner raised it to 60 minutes.
+**Run the whole suite with `tools/run_test_suite.py`, not with a bare `python -m
+pytest`**, which runs the same tests in one process. The script ends by printing
+the count to quote, the same count from pytest's JUnit files, every skip reason,
+and `THE WHOLE SUITE RAN, EACH TEST ONCE, AND PASSED`. It exits non-zero for
+anything less: it compares the tests that ran, by name, with the ones pytest
+collects when it is given no paths. On 2026-12-21, at `5ce232722`, the suite cut by
+hand into seven processes took 10.5 minutes on this desktop while other sessions
+were also testing: 13,116 passed, 20 skipped. The script's own whole run here has
+not been timed. Only one session runs the whole suite at a time.
 
-**That job runs on GitHub's hosted `ubuntu-24.04` machine, not on this desktop**
-(`runs-on: ubuntu-latest` in `.github/workflows/ci.yml`); only the Unreal workflow
-uses the runner installed here. Measured on the same commit, `603f2efee`, on
-2026-10-29: **7035 passed, 8 skipped in 337.08 s on this desktop, and 7021
-passed, 22 skipped in 486.98 s on the hosted machine**, which skips 14 more
-because it has no Unreal install. `pytest --durations=40` here showed the 40
-slowest tests taking 62.9% of the per-test time, and
-`sim/tests/test_sweep_tier.py` the largest single file (issue #2602). The hosted
-job prints no per-test times. **This said "nobody knows why the runner is slower"
-and that nobody had run `pytest --durations`, until that measurement; issue
-#1451.** One trap recorded there: the suite's run-to-run variation is larger than
-what a whole pull request contributes, so two total times cannot attribute growth
-to any change.
+**It never runs more than four pytest processes at once**, because several sessions
+share this desktop. `--workers N` changes that: pass `--workers 1` while another
+session holds the Unreal lock (`python tools/unreal_lock.py status`).
 
-Those two are what continuous integration runs. `pytest` from the repository root
-collects `sim/tests/` and `tools/tests/` together. Running `sim/tests/` on its
+**A test must not write inside the repository**, because other tests are reading
+it at the same moment. Use `tmp_path`. The script fails a test that does and names
+the path. The three files whose subject is breaking a real file are listed in
+`ALONE` in that script and run after everything else; never start one of them
+beside another test run in the same worktree. The script does not see a write
+made by a program the test starts.
+
+**Continuous integration runs the same script on GitHub's hosted `ubuntu-latest`
+machines**, in four parts of four processes each, and the check to read is
+**`Simulation checks`**: it is green only when every other job is and every test
+ran exactly once. Only the Unreal workflow uses the runner installed on this
+desktop. Before the split one process ran all of it: 13,097 passed and 39 skipped
+in 24m57s on `5ce232722` (run 50903433749), and 30m49s in another run the same
+day. The first run in parts, three of them, took 6m38s from its start to the end of
+its last job (run 50929546059). A pull request's run skips 20 more tests than this
+desktop: the hosted machine has no Unreal install, no `DungeonSimulator` checkout, no
+crafting mocks and no effects pack, it is not Windows, and it checks out one commit,
+so nothing there can be compared with `development`. A merge into `development` does
+not run the suite again, because the pull request has just tested the same tree.
+
+`tools/test_file_seconds.json` holds what each slow test file cost, so the parts
+come out even. A new file needs no entry. When one process runs much longer than
+the others, rewrite it with `python tools/run_test_suite.py record-seconds
+<results folder>`. Two total times cannot attribute growth to a change: the
+suite's run-to-run variation is larger than what a whole pull request adds
+(issue #1451).
+
+The suite is `sim/tests/` and `tools/tests/` together. Running `sim/tests/` on its
 own, as the narrowed example further down this file does, misses more than half
-the suite; narrow deliberately, not by habit.
+of it; narrow deliberately, not by habit.
 
 **Never add `-q` to `python -m pytest`.** `pyproject.toml` already sets
 `addopts = "-q"`, so a second one gives pytest `-qq` -- and at `-qq` **no count
@@ -74,7 +91,8 @@ banner. Measured 2026-09-12; it cost two full suite runs and two sessions hit it
 independently. Issue #1612.
 
 **For any run you intend to quote, take a second count that no flag can
-silence:** `python -u -m pytest --junit-xml=<a path outside the repository>`. Its
+silence:** `python -u -m pytest --junit-xml=<a path outside the repository>`
+(`tools/run_test_suite.py` does this itself). Its
 `testsuite` element carries `tests`, `failures`, `errors` and `skipped` as
 attributes, so passes are `tests` minus the other three. Two sources agreeing is
 what makes a figure worth publishing.
@@ -90,7 +108,38 @@ what makes a figure worth publishing.
 python tools/unreal_build.py build            # compile the editor target
 python tools/unreal_build.py tests            # compile, then run the automation tests
 python tools/unreal_build.py tests --prefix Cataclysm.Brute   # one group only
+python tools/unreal_build.py tests --processes 1   # the whole suite in one editor
 ```
+
+**The whole suite runs in 4 editors at once; a narrower `--prefix` runs in one.** `prove_cpp_guard` is unchanged: its
+tests run in one editor too. On 2026-12-21 whole runs took 357 s and 385 s in four editors, with the processor 52% and
+60% busy, and about 23 minutes in one; other sessions were working during all three. The run of 357 s failed, because it
+ran 8 of the 8,108 tests twice. Fewer editors start when less than 30,800 MB of memory is free, and the run says so.
+`--processes 1` runs the whole suite in one editor, and `--processes N` sets the count for any prefix; more than 4 has
+not been measured. A whole run that passed, on commit `4851beb2e`, ended:
+
+```
+Process 1 of 4: 1881 tests performed, 1881 succeeded, 0 failed. 356 s, at most 4,973 MB.
+Process 2 of 4: 1450 tests performed, 1450 succeeded, 0 failed. 372 s, at most 5,827 MB.
+Process 3 of 4: 2222 tests performed, 2222 succeeded, 0 failed. 378 s, at most 5,348 MB.
+Process 4 of 4: 2555 tests performed, 2555 succeeded, 0 failed. 349 s, at most 4,998 MB.
+Tests: 8108 tests performed, 8108 succeeded, 0 failed. 104 skipped part of what they check: <their names>
+Test saves: 1470 written and deleted, 0 left behind
+MCP server: not started (no start-up line in the log)
+Declared: 8108 tests in the tree at 4851beb2e; 8108 performed, gap 0; every declared test was reported by the run. Issue #1707.
+```
+
+**A last line that starts with `FAILED:` says why a run failed, and the exit code is 1.** The run fails when an editor
+crashes or never starts, and when a test that the source declares or the engine lists did not run exactly once, though
+every test passed. That holds in one editor too, and for the tests a narrower `--prefix` names. **When a test fails, run
+it alone before you look for its fault** (`--prefix <its full name>`): the engine charges an error it logs to whichever
+test is running, so a file two editors write can fail a test that has nothing to do with it.
+
+`tools/unreal_parallel.py` divides the tests by the times in `tools/unreal_test_times.json`. Each editor has its own
+log and its own `game/Saved_Tests<n>` folder, which a clean run deletes and a failed one keeps. The logs are joined into
+`game/Saved/Logs/Cataclysm.log`, each under a line `==== The log of test process N`. When one editor takes much longer
+than the others, record the times again from a passing whole run:
+`python tools/unreal_parallel.py record-times game/Saved/Logs/Cataclysm.log`.
 
 That wrapper exits non-zero when the build fails, when a test fails, and when no
 test results could be read at all. Until issue #436 it had no entry point, so
@@ -122,10 +171,8 @@ took 37 minutes on this desktop while other sessions were working, and it has
 been seen to take 40. Both figures are being revisited in issue #693, which
 proposes fewer campaigns.
 
-Do not run it to check whether a change works; run `pytest`, which is several
-times shorter -- about six minutes against twenty or more. **This line said "more
-than ten times shorter" while the line above claimed the suite took 65 seconds;
-correcting the one made the other false.** Run it when you have deliberately
+Do not run it to check whether a change works; run the test suite, which is
+shorter. Run it when you have deliberately
 changed the power model, the
 day loop, or a tuning constant, and you need to see what moved. Run it in the
 background and keep working. Python block-buffers when redirected, so use
@@ -350,21 +397,25 @@ print(result.summary)            # says PROVED, or which half is missing
 assert result.proved             # failed with the break in, passed with it out
 ```
 
-**Note the trailing dot on the prefix.** The engine's filter is a
-case-insensitive **string** prefix, not a group name, so `Cataclysm.Skills` also
-selects the group `Cataclysm.SkillShape` -- lowercased, one is a prefix of the
-other. Measured on `development`: `Cataclysm.Skills` performs **218** tests and
+**Note the trailing dot on the prefix.** The engine picks every test whose full
+name holds the filter's text **anywhere**, whatever the case; it is not a group
+name. So `Cataclysm.Skills` also selects the group `Cataclysm.SkillShape`, and
+`Cataclysm.A` also selects `Cataclysm.CreatureCataclysm.AFallenCitys...`. Measured
+on `development`: `Cataclysm.Skills` performs **218** tests and
 `Cataclysm.Skills.` performs **208**. Four builds are spent either way, so the
 ten extra are ten tests' worth of run time for nothing, and a count registered
 before the run will not match.
 
-**No static count of the Unreal suite is exact, so take the absolute total from
+**A static count of the Unreal suite can be wrong, so take the absolute total from
 a run and the delta from a diff.** Counting the registration macro is short
 (file-local wrapper macros hide tests from it) and counting name literals is
 long (some are not registered); three static methods gave 1,411, 1,564 and
 1,726 against a measured 1,664. When a run has to be predicted, register
 "the base's last measured total plus the tests this branch adds by name", and
-quote only what the run prints. Issues #1629 and #1665.
+quote only what the run prints. Issues #1629 and #1665. The `Declared:` count
+missed 51 tests until 2026-12-21, whose macros have a digit in the name. With
+that corrected it named the same tests as each of the three whole runs it was
+compared with.
 
 **`assert result.proved`, for the same reason as the Python example above.**
 `prove_cpp_guard` has run both halves since the change for issue #1663, and
@@ -529,7 +580,7 @@ one of three module libraries built and an hour of diagnosis.
 
 **One session at a time may drive the editor, and nothing enforces that for
 you.** Opening the interactive editor, running `python tools/unreal_build.py
-tests`, and regenerating the DataTable assets all drive one editor on one
+tests`, and regenerating the DataTable assets all start the editor on this one
 machine. Claim it before you start and release it the moment you finish, not at
 the end of your session:
 
@@ -707,8 +758,8 @@ gh issue close 12 --comment "Fixed in #34"
   merging. A branch checked out in a git worktree cannot be deleted anyway; git
   refuses, which is the safe outcome.
 - Continuous integration runs lint and the fast tests on every pull request into
-  either branch. Do not open one you know is failing; run `pytest` and
-  `ruff check .` first.
+  either branch. Do not open one you know is failing; run
+  `python tools/run_test_suite.py run` and `ruff check .` first.
 - Explain in the pull request body what changed and why, and include the
   evidence that it works.
 - Do not commit compiled Python, build output, or engine intermediates. See

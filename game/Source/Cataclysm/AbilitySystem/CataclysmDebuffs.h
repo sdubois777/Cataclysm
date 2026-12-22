@@ -23,10 +23,11 @@ class UAbilitySystemComponent;
  *   Endurance in Suffering  "For each unique debuff on you, +1% increased
  *                           damage and +0.5% increased Damage Reduction per
  *                           point"
- *   Doctrine of Pain        "You deal 4% more damage for each unique debuff on
- *                           you"
- *   Flagellant              "Every debuff on you grants 5 Fervour per second
- *                           for as long as it lasts"
+ *   Doctrine of Pain        since 2026-12-21: "takes 15% of your weapon damage
+ *                           for each debuff on both of you"
+ *   Vessel Unbroken         "Debuffs on you deal no damage at all, and each
+ *                           one grants 5% more damage and 5 Fervour per
+ *                           second"
  *
  * Issue #962. Four of the five want a COUNT and the fifth wants a NAMED KIND,
  * and both are the same question asked of the same place, which is why they are
@@ -174,6 +175,30 @@ public:
 	static int32 CountCarriedOn(const UAbilitySystemComponent* AbilitySystem);
 
 	/**
+	 * Above nought, a big hit costs the character its oldest debuff instead of a third of the hit: Stigmatic. "While you
+	 * carry a debuff that a cleanse can remove, a hit that would take more than 10% of your maximum health removes the
+	 * oldest one and deals a third less damage, at most once every 5 seconds." The owner's Masochist tree edit of
+	 * 2026-12-21.
+	 */
+	static const TCHAR* SpentOnABigHitStat;
+	static constexpr float SpentOnABigHitLessShare = 1.0f / 3.0f;
+	static constexpr float SpentOnABigHitEverySeconds = 5.0f;
+
+	/**
+	 * A hit would take this much from a character of this much maximum health: whether a debuff is given for a third of it,
+	 * which removes the debuff and starts the wait. What a big hit is, `UCataclysmAbilitySystemComponent::IsBigHit` says,
+	 * so what an energy shield or a barrier would take counts, and so does what would be past the health held.
+	 */
+	static bool SpendOneOnABigHit(UCataclysmAbilitySystemComponent* Struck, float WouldTake, float MaximumHealth);
+
+	/**
+	 * Remove the oldest debuff that `Cleanse` would remove, and nothing else; whether there was one. The oldest is the one
+	 * laid or renewed longest ago. IT IS NOT ANNOUNCED AS A CLEANSE, so the stacks a floor rule clears at a cleanse stay.
+	 * Both are judgements.
+	 */
+	static bool RemoveTheOldest(UAbilitySystemComponent* AbilitySystem);
+
+	/**
 	 * Cleanse a character: every timed effect on it that grants a tag under `DebuffRoots` and that somebody else put
 	 * there is removed, and the cleanse is announced on `UCataclysmCombatEvents::OnCleansed` so the dungeon game mode
 	 * can clear the stacks whose rows say they are cleansed. Ruled by the coordinating session under the owner's
@@ -244,6 +269,13 @@ public:
 							 const AActor* Other);
 
 	/**
+	 * How many debuffs on this character `Other` carries too, compared as `ShareADebuff` compares them. Twice as many
+	 * under Vessel of Plagues, by which "each debuff on you counts twice for everything that counts the debuffs on you".
+	 * Doctrine of Pain pays for each, the owner's Masochist tree edit of 2026-12-21.
+	 */
+	static int32 CountSharedWith(const UAbilitySystemComponent* AbilitySystem, const AActor* Other);
+
+	/**
 	 * The stat naming the attacker's increased damage against a target carrying
 	 * a debuff it also carries, as a percentage. As
 	 * `game/Data/PassiveEffects.csv` spells it.
@@ -297,6 +329,15 @@ public:
 	static bool CarriesPoisonLaidBy(const AActor* Carrier, const AActor* Applier);
 
 	/**
+	 * Whether `Carrier` carries a Necrosis whose effect names `Applier` as its instigator, whichever skill of theirs laid
+	 * it; and the ending of every such Necrosis, true when there was one. For Soul Lash's skill enchantment, which tears it
+	 * out of one enemy and lays another (DTH-WHP-H-7, 2026-12-21). WHAT IT HAD STILL TO DEAL IS NOT DEALT. What it denied is
+	 * paid, as whenever a Necrosis ends (issue #920): the healing it kept from its carrier, over the 5 seconds after.
+	 */
+	static bool CarriesNecrosisLaidBy(const AActor* Carrier, const AActor* Applier);
+	static bool EndNecrosisLaidBy(AActor* Carrier, const AActor* Applier);
+
+	/**
 	 * The damage `Applier`'s Bleeds on `Carrier` have left to deal, held to what a Bleed's movement still allows
 	 * (`UCataclysmSkillEffects::RemainingDamageOverTime`). Blood Debt's figure, the Death trees' slice C4c2 (2026-11-25).
 	 */
@@ -309,6 +350,13 @@ public:
 	 */
 	static AActor* StrongestEnemyNear(const AActor* Of, const AActor* Asker, float RadiusCm,
 									  const TArray<const AActor*>& Excluding = TArray<const AActor*>());
+
+	/**
+	 * Every enemy `StrongestEnemyNear` chooses among, in the order it chooses by, the strongest first. For a move that
+	 * passes over an enemy it may not go to (Thousand Cuts and the Lunge enchantment, 2026-12-21).
+	 */
+	static TArray<AActor*> EnemiesNearStrongestFirst(const AActor* Of, const AActor* Asker, float RadiusCm,
+													 const TArray<const AActor*>& Excluding = TArray<const AActor*>());
 
 	/** How far Blood Debt looks from the body: "the strongest enemy within 10 metres". */
 	static constexpr float BloodDebtReachCm = 1000.0f;
@@ -503,6 +551,10 @@ public:
 	 * converted (ruled 2026-11-01). Held, it would keep ticking for as long as
 	 * its carrier stayed above half health, with no bound.
 	 *
+	 * AND NEVER A STUN, the owner's Masochist tree edit of 2026-12-21: "Debuffs on
+	 * you, except a stun, no longer expire while you are above 50% health." Held, a
+	 * stun lasted until its carrier fell to half health.
+	 *
 	 * A CORPSE IS SKIPPED, the same guard every job on the per-character step
 	 * opens with: a creature is destroyed on the step after it dies, so there is
 	 * a real window in which a dead one still has an ability system.
@@ -582,29 +634,33 @@ public:
 	static int32 PassCrippleAndWeakenOnDeath(AActor* Dying);
 
 	/**
-	 * Ground Down's radius in metres and its share of both speeds, the
-	 * `Ravager_capstone_100` option 1 stats its row will carry. Issue #1515:
-	 * "Enemies within 4 metres of you have 15% reduced Movement Speed and 15%
-	 * reduced Attack Speed." Both above zero means the option is held.
+	 * Ground Down, `Ravager_capstone_100` option 1. Issue #1515, and since the
+	 * owner's Ravager tree edit of 2026-12-21: "Each second an enemy stays within
+	 * 4 metres of you, it moves and attacks 3% slower, up to 30%. It recovers when
+	 * it leaves." Its radius in metres, what each second adds, and the most. All
+	 * three above zero means the option is held.
 	 */
 	static const TCHAR* GroundDownMetresStat;
-	static const TCHAR* GroundDownPercentStat;
+	static const TCHAR* GroundDownPercentPerSecondStat;
+	static const TCHAR* GroundDownMostPercentStat;
 
-	/** How many steps a creature stays slowed after it was last within the
+	/** How many steps a creature counts as near after it was last within the
 	 *  radius: three, so one missed step cannot make it flicker, which is the
 	 *  Succubus's Dominion rule. 0.75 s at the regeneration step. */
 	static constexpr int32 GroundDownHeldSteps = 3;
 
 	/**
-	 * Slow, for `GroundDownHeldSteps` steps, every creature within `Character`'s
-	 * Ground Down radius. Issue #1515.
+	 * Tell every creature within `Character`'s Ground Down radius that it is near,
+	 * for `GroundDownHeldSteps` steps. Issue #1515. The creature counts how long it
+	 * has stayed and works out its own slow: `ACataclysmEnemyCharacter::
+	 * NoteNearGroundDown`.
 	 *
 	 * CREATURES ONLY. The search returns hostile actors, which excludes the
 	 * player's minions, thralls and a second player unless something has
 	 * Maddened them, and a hostile actor that is not a creature has no speed
 	 * multiplier, so each is cast.
 	 *
-	 * @return how many creatures were slowed, zero for every character without
+	 * @return how many creatures were near, zero for every character without
 	 *         the option
 	 */
 	static int32 GroundDownStep(AActor* Character, float StepSeconds);
@@ -617,7 +673,9 @@ public:
 	 * THE SAME STAT GIVES THE FERVOUR CLAUSE, "Your Fervour does not decay while
 	 * any enemy is held this way": every hostile within the radius is held, so
 	 * `UCataclysmFervour::DecayStep` reads this as a no-decay radius at least
-	 * this wide. Ruled 2026-09-25.
+	 * this wide. Ruled 2026-09-25. The Death and War classes' decays ask it too,
+	 * through `UCataclysmFervour::NowhereToRunHoldsAnEnemyNear`, since the
+	 * owner's Ravager tree edit of 2026-12-21.
 	 */
 	static const TCHAR* NowhereToRunMetresStat;
 

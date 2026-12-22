@@ -5009,7 +5009,7 @@ class TestEnchantmentEffects:
     def test_an_action_row_may_carry_a_scale(self, tmp_path):
         # THIS WAS A REFUSAL AND IS NOW A PERMISSION. It was refused while the
         # game dropped a scale on a pool action. Since the new-code drawbacks'
-        # slice 3 (2026-12-18) `ApplyPoolAction` multiplies the amount by it,
+        # slice 3 (2026-12-18) `ScaledByItsRow` multiplies the amount by it,
         # so the row's scale, step and cap are carried through.
         out = gen.enchantment_effects(self.book(tmp_path, [self.action_row(
             {"Scale": "momentum_stacks", "Scale Step": 1})]))
@@ -7131,7 +7131,10 @@ class TestAllDotsOnTheFirstHitAndTheStunNearTheDying:
         branches test, and holds no action that counts without a window."""
         assert gen.ACTIONS_THAT_READ_STACK_SECONDS == {
             *gen.PLACED_ACTIONS, *gen.NEARBY_ACTIONS,
-            gen.STUN_NEAR_THE_DYING_ACTION, gen.SLOW_FOR_SECONDS_ACTION}
+            gen.STUN_NEAR_THE_DYING_ACTION, gen.SLOW_FOR_SECONDS_ACTION,
+            # THICK SKIN'S BARRIER, kept Stack Seconds after the last critical strike (the owner's Berserker tree edit,
+            # 2026-12-21).
+            gen.CRITICAL_STRIKE_BARRIER_ACTION}
         for windowless in (*gen.NTH_ACTIONS, gen.KEPT_STACKS_REPEAT_SKILL_ACTION,
                            gen.KEPT_STACKS_FREE_NEXT_ABILITY_ACTION,
                            gen.GADGET_FIRES_AT_TRAP_ENEMY_ACTION, "apply_status"):
@@ -8155,7 +8158,7 @@ class TestABurnThatEndsByTimeMayExplode:
             gen.DOT_EXPLODES_AT_EXPIRY_CHANCE_STAT)
         (burn,) = re.findall(
             r'FGameplayTag UCataclysmSkillEffects::BurnTag\(\)\s*\{.*?'
-            r'FName\(TEXT\("([^"]+)"\)\)', source, flags=re.S)
+            r'FCataclysmNamedTag Named\(TEXT\("([^"]+)"\)\)', source, flags=re.S)
         assert gen.EXPLODING_AILMENT_TAGS == (burn,) == (self.BURN,)
 
     def test_every_wrong_shape_is_refused_by_its_own_sentence(self, tmp_path):
@@ -11920,8 +11923,8 @@ class TestTheFiveHooksOnATrapsOwnBlow(GadgetRowsOnAMadeUpSheet):
     TAG = "Type.Trap"
     #: The four stat rows: the sentence the brief quotes, and the cells.
     STATS = [
-        ("Triggered traps have a 25%-50% chance to reset and rearm instead of "
-         "being consumed",
+        ("Triggered traps have a 25%-50% chance to reset and rearm after 3 "
+         "seconds instead of being consumed",
          {"Stat": "trap_rearm_chance", "Value Kind": "flat", "Value Low": 25,
           "Value High": 50, "Required Tags": "Type.Trap"}),
         ("Traps deal 100%-200% increased damage to the first enemy that "
@@ -12181,8 +12184,8 @@ class TestTheTwoActionsOnTheWearersOtherTraps(GadgetRowsOnAMadeUpSheet):
 
 
 class TestAGadgetsShotAtATrapsEnemyAndATrapsPull(GadgetRowsOnAMadeUpSheet):
-    """Traps layer 6, ruled 2026-10-22 by the coordinating session (J1 to J10,
-    J2 changed: skill gadgets only), built ahead of its rows: the action
+    """Traps layer 6, ruled 2026-10-22 by the coordinating session (J1 to J10;
+    every gadget since 2026-12-21), built ahead of its rows: the action
     `gadget_fires_at_trap_enemy` on `trap_triggered`, its value a "more" in per
     cent on the one shot, its Event Value the metres from the trap (nought any
     distance) and its Every Nth the count of triggered traps; and the stat
@@ -12195,9 +12198,10 @@ class TestAGadgetsShotAtATrapsEnemyAndATrapsPull(GadgetRowsOnAMadeUpSheet):
     #: Each proposed row: design id, the sentence's words, and the cells.
     ROWS = [
         ("P064", "When a trap is triggered near an active gadget, the gadget fires an "
-                 "immediate bonus shot at the triggering enemy",
+                 "immediate bonus shot at the triggering enemy, no more than once a second",
          {"Action": "gadget_fires_at_trap_enemy", "Action Event": "trap_triggered",
-          "Value Low": 100, "Required Tags": "Type.Trap", "Event Value": 10}),
+          "Value Low": 100, "Required Tags": "Type.Trap", "Event Value": 10,
+          "Trigger Cooldown": 1}),
         ("P022", "For every 3 traps triggered, your nearest gadget fires a massive "
                  "overcharged shot dealing 200%-400% of its normal damage",
          {"Action": "gadget_fires_at_trap_enemy", "Action Event": "trap_triggered",
@@ -12233,15 +12237,17 @@ class TestAGadgetsShotAtATrapsEnemyAndATrapsPull(GadgetRowsOnAMadeUpSheet):
                      row["EveryNth"], row["StackSeconds"]) for row in out] == [
                 (cells.get("Stat", ""), cells.get("Value Kind", ""), cells.get("Action", ""),
                  cells.get("Action Event", ""), float(cells["Value Low"]), high, "Type.Trap",
-                 "", 0.0, float(cells.get("Event Value", 0)), cells.get("Every Nth", 0),
-                 0.0)], design
+                 "", float(cells.get("Trigger Cooldown", 0)), float(cells.get("Event Value", 0)),
+                 cells.get("Every Nth", 0), 0.0)], design
             assert self.validation(out) == [], design
             assert gen.refuse_a_trap_pull_row_the_game_cannot_read(
                 "EnchantmentEffects", out) == [], design
 
-    def test_the_names_are_the_engines_and_the_action_is_no_pool_and_takes_no_cooldown(self):
+    def test_the_names_are_the_engines_and_the_action_is_no_pool_and_may_state_a_cooldown(self):
         """Read out of the C++ that defines them. THE CONTROL: a pool, an
-        action that takes a cooldown and a made-up stat answer the other way."""
+        action that never waits and a made-up stat answer the other way. IT
+        MAY STATE A TRIGGER COOLDOWN SINCE 2026-12-21, "no more than once a
+        second", and its event gives it none by default."""
         import re
         engine = (gen.PLAYER_CLASS_STATS_CPP.parents[1] / "AbilitySystem"
                   / "CataclysmAbilitySystemComponent.cpp").read_text(encoding="utf-8")
@@ -12250,13 +12256,23 @@ class TestAGadgetsShotAtATrapsEnemyAndATrapsPull(GadgetRowsOnAMadeUpSheet):
         assert defined["GadgetFiresAtTrapEnemyAction"] == gen.GADGET_FIRES_AT_TRAP_ENEMY_ACTION
         action = gen.GADGET_FIRES_AT_TRAP_ENEMY_ACTION
         assert action not in gen.POOL_ACTIONS
-        assert not gen.takes_a_trigger_cooldown(action)
+        assert gen.takes_a_trigger_cooldown(action)
+        assert not set(gen.GADGET_FIRES_AT_TRAP_ENEMY_EVENTS) & set(gen.HIT_FIRED_EVENTS)
         assert set(gen.GADGET_FIRES_AT_TRAP_ENEMY_EVENTS) <= gen.action_events()
         assert "health" in gen.POOL_ACTIONS
-        assert gen.takes_a_trigger_cooldown(gen.SLOW_FOR_SECONDS_ACTION)
+        assert not gen.takes_a_trigger_cooldown(gen.ARM_TRAPS_NEARBY_ACTION)
         assert self.names_in_the_engine()["TrapPullRadiusStat"] == gen.TRAP_PULL_RADIUS_STAT
         assert gen.TRAP_PULL_RADIUS_STAT in gen.stats_with_no_attribute()
         assert "trap_pull_radii" not in gen.stats_with_no_attribute()
+
+    def test_a_stated_wait_is_carried_and_an_empty_cell_is_none(self, tmp_path):
+        """"No more than once a second", the owner's approval of 2026-12-21.
+        THE CONTROL: the same row without the cell waits for nothing."""
+        words, cells = self.row("P064")
+        assert cells["Trigger Cooldown"] == 1
+        assert self.out(tmp_path, words, [cells])[0]["TriggerCooldown"] == 1.0
+        without = {name: value for name, value in cells.items() if name != "Trigger Cooldown"}
+        assert self.out(tmp_path, words, [without])[0]["TriggerCooldown"] == 0.0
 
     def test_every_wrong_shape_of_the_action_is_refused_by_name(self, tmp_path):
         """THE CONTROL is each row above, carried through."""
@@ -12266,7 +12282,6 @@ class TestAGadgetsShotAtATrapsEnemyAndATrapsPull(GadgetRowsOnAMadeUpSheet):
                 ("P064", {"Action Event": "deployable_hit"}, "on the event 'deployable_hit'"),
                 ("P064", {"Fraction Of": "maximum"}, "states Fraction Of 'maximum'"),
                 ("P064", {"Value Kind": "flat"}, "states Value Kind 'flat'"),
-                ("P064", {"Trigger Cooldown": 1}, "states a Trigger Cooldown"),
                 ("P064", {"Event Value": 60}, "up to 50"),
                 ("P064", {"Value Low": 0}, "The figure is above 0"),
                 ("P022", {"Every Nth": 1}, "N is a whole number from 2"),
@@ -12474,7 +12489,7 @@ class TestTheRollOfASkillsAilmentsWithNoBlow(GadgetRowsOnAMadeUpSheet):
         for change, said in (
                 ({"Ailment": None}, r"adds its chance to '\(none\)'"),
                 ({"Ailment": "Stagger"}, "adds its chance to 'Stagger'"),
-                ({"Event Value": 11}, "rolls its ailments within 11 metres"),
+                ({"Event Value": 16}, "rolls its ailments within 16 metres"),
                 ({"Value Kind": "flat"}, "states Value Kind 'flat'")):
             with pytest.raises(gen.DataError, match=said):
                 self.out(tmp_path, self.WORDS, [dict(self.ROW, **change)])

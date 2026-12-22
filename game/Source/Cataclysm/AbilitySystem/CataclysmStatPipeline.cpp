@@ -193,6 +193,7 @@ namespace
 		{ TEXT("blow_was_critical"),              ECataclysmStatCondition::HitIsCritical },
 		{ TEXT("blow_was_not_critical"),          ECataclysmStatCondition::HitIsNotCritical },
 		{ TEXT("while_crowd_controlled"),       ECataclysmStatCondition::WhileCrowdControlled },
+		{ TEXT("leeching_life"),                ECataclysmStatCondition::LeechingLife },
 		{ TEXT("dual_wielding_outside_frenzy"),                ECataclysmStatCondition::DualWieldingOutsideFrenzy },
 		{ TEXT("hit_taken_was_unblocked"),      ECataclysmStatCondition::HitTakenWasUnblocked },
 		{ TEXT("gadget_reprieved_below_full_health"), ECataclysmStatCondition::GadgetReprievedBelowFullHealth },
@@ -203,9 +204,10 @@ namespace
 		{ TEXT("own_gadget_within_metres"),     ECataclysmStatCondition::OwnGadgetWithinMetres },
 		{ TEXT("target_not_yet_triggered_your_trap"), ECataclysmStatCondition::TargetNotYetTriggeredYourTrap },
 		{ TEXT("seconds_after_gadget_struck"),  ECataclysmStatCondition::WithinSecondsOfGadgetStruck },
-		{ TEXT("no_room_for_a_trap"),           ECataclysmStatCondition::NoRoomForATrap },
 		// THE SABOTEUR'S ROWS, 2026-11-25: Durable Modifications' 3% a point at or below half the pool.
 		{ TEXT("class_resource_at_or_below"),   ECataclysmStatCondition::ClassResourceAtOrBelowPercent },
+		// THE SINGULARITY'S CLOCK, 2026-12-21.
+		{ TEXT("seconds_after_enemy_moved"),    ECataclysmStatCondition::WithinSecondsOfEnemyMoved },
 	};
 
 	struct FNamedStatScale
@@ -224,15 +226,14 @@ namespace
 		{ TEXT("carnage_stacks"),      ECataclysmStatScale::PerStackOfCarnage },
 		{ TEXT("debuffs_carried"),     ECataclysmStatScale::PerDebuffCarried },
 		{ TEXT("minions_held"),        ECataclysmStatScale::PerMinionHeld },
+		{ TEXT("minions_held_besides_devices"), ECataclysmStatScale::PerMinionHeldBesidesDevices },
 		{ TEXT("minion_kinds_beyond_the_first"), ECataclysmStatScale::PerMinionKindBeyondTheFirst },
 		{ TEXT("enemies_in_siphon"),   ECataclysmStatScale::PerEnemyInSiphon },
 		{ TEXT("enemies_in_reach"),    ECataclysmStatScale::PerEnemyInReach },
 		{ TEXT("crippled_enemies_in_reach"), ECataclysmStatScale::PerCrippledEnemyInReach },
 		// THE WAR TREES' SLICE E1 (2026-11-27).
 		{ TEXT("bleeding_enemies_in_reach"), ECataclysmStatScale::PerBleedingEnemyInReach },
-		{ TEXT("class_resource_held_percent"), ECataclysmStatScale::PerPercentOfClassResourceHeld },
 		{ TEXT("target_health_missing"), ECataclysmStatScale::PerPercentOfTargetHealthMissing },
-		{ TEXT("increased_max_health"), ECataclysmStatScale::PerPercentOfIncreasedMaximumHealth },
 		{ TEXT("max_health_from_other_sources"), ECataclysmStatScale::PerPointOfMaximumHealthFromOtherSources },
 		{ TEXT("combat_seconds_held"), ECataclysmStatScale::PerSecondOfCombatHeld },
 		{ TEXT("class_resource_spent_recently"), ECataclysmStatScale::PerPointOfClassResourceSpentRecently },
@@ -337,6 +338,25 @@ namespace
 								 float ReachMetres)
 	{
 		return CountWithin(State.CrippledHostileDistancesMetres, ReachMetres);
+	}
+
+	/**
+	 * How many whole steps of `Step` a reading holds, rounded down: "for every 5% missing" at 12% is two. `Step` is above
+	 * nought; every caller has refused one that is not.
+	 *
+	 * A READING THAT IS A HAIR UNDER A WHOLE STEP COUNTS AS ON IT. Issue #2905: the readings are worked out in floats, so a
+	 * fifth of a maximum health can read 19.999998%, and steps of 2 then gave 9 and not 10. The hair is a ten-thousandth of
+	 * a step, far more than a float is out by and far less than any player could see.
+	 *
+	 * AND NEVER MORE THAN HALF A UNIT of what is counted: a row that counts kills has steps of 100,000, a ten-thousandth of
+	 * that is 10 kills, and 99,999 kills then paid the step. The division is made in doubles, so that half a unit is not
+	 * lost on a large count.
+	 */
+	float CataclysmWholeSteps(float Reading, float Step)
+	{
+		const double Hair = FMath::Min(0.0001 * static_cast<double>(Step), 0.5);
+		return static_cast<float>(
+			FMath::FloorToDouble((static_cast<double>(Reading) + Hair) / static_cast<double>(Step)));
 	}
 }
 
@@ -476,7 +496,6 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::InWrath:
 	case ECataclysmStatCondition::InFrenzy:
 	case ECataclysmStatCondition::TargetNotYetTriggeredYourTrap:
-	case ECataclysmStatCondition::NoRoomForATrap:
 	// AND THE WAR TREES' SLICE E1'S THREE (2026-11-27): an ailment the target carries, and whether a Shield is held.
 	case ECataclysmStatCondition::TargetCarriesBleed:
 	case ECataclysmStatCondition::HoldingShield:
@@ -489,6 +508,7 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::DualWieldingOutsideFrenzy:
 	case ECataclysmStatCondition::HitTakenWasUnblocked:
 	case ECataclysmStatCondition::GadgetReprievedBelowFullHealth:
+	case ECataclysmStatCondition::LeechingLife:
 		// NAMES A STATE OR A KIND OF BLOW RATHER THAN A THRESHOLD, so there is
 		// nothing for a number to be compared against. Each of the sixty-three says
 		// so in its own comment in the header, and
@@ -617,11 +637,8 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::DualWieldingOutsideFrenzy:
 		return EOn::ClassResource;
 
-	// THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25. Whether the pool has room for another trap moves with the pool and
-	// with the reserves, which a trap placed or ended changes in the pool's own maximum; the nearest gadget's distance
-	// moves as the character walks, which nothing announces; and a gadget's hit is a window that closes on time.
-	case C::NoRoomForATrap:
-		return EOn::ClassResource;
+	// THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25. The nearest gadget's distance moves as the character walks, which
+	// nothing announces; and a gadget's hit is a window that closes on time.
 	case C::OwnGadgetWithinMetres:
 		return EOn::Surroundings;
 	case C::WithinSecondsOfGadgetStruck:
@@ -649,6 +666,7 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::WithinSecondsOfSpell:
 	case C::WithinSecondsOfMeleeHitTaken:
 	case C::WithinSecondsOfCrowdControl:
+	case C::WithinSecondsOfEnemyMoved:
 	case C::StationaryForSeconds:
 	case C::PlayerStationaryForSeconds:
 	// AND A GADGET'S OWN HEALTH AND ITS FALL BELOW A QUARTER, which change with no notice this pipeline hears (window 2).
@@ -783,6 +801,11 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	// WHETHER THE CHARACTER IS HELD BY CROWD CONTROL, which ends on a timer nothing tells a cached stat about. The War
 	// trees' slice E1 (2026-11-27).
 	case C::WhileCrowdControlled:
+		return EOn::Time;
+
+	// WHETHER THE CHARACTER IS LEECHING LIFE, which ends a second after the last payment with nothing told. The
+	// Berserker tree edit, 2026-12-21.
+	case C::LeechingLife:
 		return EOn::Time;
 
 	// WHETHER THE KILL BEING ACTED ON WAS MADE BY A HIT, the Death trees' slice C4c1 (2026-11-25): a fact of the kill in
@@ -1002,6 +1025,11 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// The same two rules as every clock. Issue #1815.
 		return State.SecondsSinceCrowdControl >= 0.0f
 			&& State.SecondsSinceCrowdControl <= Value;
+
+	case ECataclysmStatCondition::WithinSecondsOfEnemyMoved:
+		// The same two rules as every clock.
+		return State.SecondsSinceEnemyMoved >= 0.0f
+			&& State.SecondsSinceEnemyMoved <= Value;
 
 	case ECataclysmStatCondition::SkillHealthCostAbovePercent:
 		// STRICTLY ABOVE, WHICH IS THE OPPOSITE BOUNDARY FROM EVERY OTHER
@@ -1269,6 +1297,10 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// THE READING `CurrentConditions` TOOK. The War trees' slice E1 (2026-11-27).
 		return State.bSelfCrowdControlled;
 
+	case ECataclysmStatCondition::LeechingLife:
+		// THE READING `CurrentConditions` TOOK. The Berserker tree edit, 2026-12-21.
+		return State.bLeechingLife;
+
 	case ECataclysmStatCondition::HitTakenWasUnblocked:
 		// 0 IS A HIT TAKEN IN HAND THAT WAS NOT BLOCKED; -1, NONE, REFUSES. The War trees' engine slice E2.
 		return State.HitTakenBlocked == 0;
@@ -1308,9 +1340,6 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 
 	case ECataclysmStatCondition::WithinSecondsOfGadgetStruck:
 		return State.SecondsSinceGadgetStruck >= 0.0f && State.SecondsSinceGadgetStruck <= Value;
-
-	case ECataclysmStatCondition::NoRoomForATrap:
-		return State.bNoRoomForATrap;
 
 	case ECataclysmStatCondition::TargetDamagedByYouWithinSeconds:
 		// Issue #1515. Known first, as above, then the two rules of every
@@ -1848,10 +1877,11 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 
 	case ECataclysmStatCondition::ClassResourceAtOrBelowPercent:
 		// THE COMPLEMENT OF THE ONE ABOVE, WITH ITS THREE CLAUSES. The Saboteur's rows, 2026-11-25. Known, able to hold
-		// something, and then at or below: with the one above, every known share is exactly one of the two.
+		// something, and then at or below: with the one above, every known share is exactly one of the two. THE FERVOUR
+		// COUNTED AS HELD, as the one above reads, since 2026-12-21: reading the pool alone, both held for a share between.
 		return State.ClassResourceHeld >= 0.0f
 			&& State.ClassResourceMaximum > 0.0f
-			&& (State.ClassResourceHeld / State.ClassResourceMaximum) * 100.0f
+			&& (UCataclysmStatPipeline::FervourHeldCounted(State) / State.ClassResourceMaximum) * 100.0f
 				   <= Value;
 
 	case ECataclysmStatCondition::ClassResourcePointsAtLeast:
@@ -1942,8 +1972,7 @@ namespace
 			return 0.0f;
 		}
 
-		const float Steps = FMath::FloorToFloat(
-			static_cast<float>(Stacks) / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(static_cast<float>(Stacks), Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 }
@@ -2002,7 +2031,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// two and two fifths. See the enumerator for the words and the genre
 		// precedent this is read from.
 		const float Missing = 100.0f - State.HealthPercent;
-		const float Steps = FMath::FloorToFloat(Missing / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(Missing, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2027,9 +2056,9 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// THE FERVOUR COUNTED AS HELD, Chained Souls' share included (the Death trees' slice C3e).
 		// LESS THE ROW'S OFFSET, WHICH IS NOT COUNTED: Heavy Urn's "for each Fervour you hold above 50", the Soul
 		// Collector keystone rework (issue #2951, 2026-11-27). Below the offset the reading is nothing.
-		const float Steps = FMath::FloorToFloat(
-			FMath::Max(0.0f, UCataclysmStatPipeline::FervourHeldCounted(State) - FMath::Max(0.0f, Modifier.ScaleOffset))
-			/ Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(
+			FMath::Max(0.0f, UCataclysmStatPipeline::FervourHeldCounted(State) - FMath::Max(0.0f, Modifier.ScaleOffset)),
+			Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2055,7 +2084,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// owe", so owing 12% is two completed blocks rather than two and two
 		// fifths.
 		const float Steps =
-			FMath::FloorToFloat(State.HealthOwedPercent / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.HealthOwedPercent, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2079,7 +2108,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// uses a step of 1, where rounding cannot show, so the rule is read off
 		// the other scales rather than off this node's words.
 		const float Steps =
-			FMath::FloorToFloat(State.LifeLeechPercent / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.LifeLeechPercent, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2101,7 +2130,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// WHOLE STEPS, ROUNDED DOWN, the rule every scale here follows. Weight
 		// Against Them's step is 2, so 9% is four steps, not four and a half.
 		const float Steps =
-			FMath::FloorToFloat(State.DamageReductionPercent / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.DamageReductionPercent, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2118,7 +2147,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// WHOLE STEPS, ROUNDED DOWN. Drawn Deep says "every full 200", so 399
 		// maximum mana is one step.
 		const float Steps =
-			FMath::FloorToFloat(State.MaximumMana / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.MaximumMana, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2137,7 +2166,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// WHOLE STEPS, ROUNDED DOWN, as every reading here is. "For each meter
 		// of distance to the target" with a step of one makes 4.9 metres four.
 		const float Steps =
-			FMath::FloorToFloat(State.TargetDistanceMetres / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.TargetDistanceMetres, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2160,7 +2189,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		// increased row would have had no such floor. Measured and ruled on
 		// 2026-09-18; `docs/DECISIONS.md` carries both halves.
 		const float Steps =
-			FMath::FloorToFloat(State.SecondsSinceMoved / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.SecondsSinceMoved, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2178,7 +2207,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			return 0.0f;
 		}
 
-		const float Steps = FMath::FloorToFloat(Seconds / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(Seconds, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2200,7 +2229,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		}
 
 		const float Steps =
-			FMath::FloorToFloat(State.MaximumHealth / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.MaximumHealth, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2342,8 +2371,11 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		return State.FloorsCleared < 0 ? 0.0f : StackedValue(Modifier, State.FloorsCleared);
 
 	case ECataclysmStatScale::PerPointOfArmor:
-		return State.Armor < 0.0f
-			? 0.0f : StackedValue(Modifier, FMath::FloorToInt32(State.Armor));
+		// THE READING ITSELF, NOT A WHOLE NUMBER OF IT: 200 armour with 5% increased is held as 209.99998, and rounded down
+		// first it lost the step it stands on. Issue #2905.
+		return State.Armor < 0.0f || Modifier.ScaleStep <= 0.0f
+			? 0.0f
+			: Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(State.Armor, Modifier.ScaleStep));
 
 	case ECataclysmStatScale::PerUniqueCataclysmBossDefeated:
 		return State.CataclysmBossesDefeated < 0
@@ -2395,7 +2427,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			return 0.0f;
 		}
 
-		const float Steps = FMath::FloorToFloat(State.ManaHeld / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(State.ManaHeld, Modifier.ScaleStep);
 		return Modifier.Value / 100.0f * FMath::Max(0.0f, Steps);
 	}
 
@@ -2411,6 +2443,10 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	// a Ritualist standing alone.
 	case ECataclysmStatScale::PerMinionHeld:
 		return StackedValue(Modifier, State.MinionsHeld);
+
+	// AND WITHOUT THE TRAPS AND GADGETS AMONG THEM, for the Ritualist's rows (2026-12-21).
+	case ECataclysmStatScale::PerMinionHeldBesidesDevices:
+		return StackedValue(Modifier, State.MinionsHeldBesidesDevices);
 
 	// MOTLEY HOST'S KINDS BEYOND THE FIRST, the Death line's finishing slice B (2026-11-26): a count, as minions held is.
 	case ECataclysmStatScale::PerMinionKindBeyondTheFirst:
@@ -2460,19 +2496,8 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		{
 			return 0.0f;
 		}
-		const float Steps = FMath::FloorToFloat(FMath::Max(0.0f, 100.0f - State.TargetHealthPercent)
-												/ Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(FMath::Max(0.0f, 100.0f - State.TargetHealthPercent), Modifier.ScaleStep);
 		return Modifier.Value * Steps;
-	}
-
-	// INCREASED MAXIMUM HEALTH IN WHOLE STEPS OF PER CENT, the shape of the movement speed one. The War trees' slice E1.
-	case ECataclysmStatScale::PerPercentOfIncreasedMaximumHealth:
-	{
-		if (State.IncreasedMaximumHealthPercent < 0.0f || Modifier.ScaleStep <= 0.0f)
-		{
-			return 0.0f;
-		}
-		return Modifier.Value * FMath::Max(0.0f, FMath::FloorToFloat(State.IncreasedMaximumHealthPercent / Modifier.ScaleStep));
 	}
 
 	// SECONDS OF COMBAT HELD IN WHOLE STEPS, the shape of the seconds in combat one. The War trees' slice E3.
@@ -2482,7 +2507,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		{
 			return 0.0f;
 		}
-		return Modifier.Value * FMath::Max(0.0f, FMath::FloorToFloat(State.CombatSecondsHeld / Modifier.ScaleStep));
+		return Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(State.CombatSecondsHeld, Modifier.ScaleStep));
 	}
 
 	// THE WAR TREES' WINDOW 2 (2026-11-28): the Saboteur's six, each whole steps, each nothing when unread.
@@ -2505,7 +2530,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			break;
 		case ECataclysmStatScale::PerPointOfClassResourceAboveHalf:
 			Reading = State.ClassResourceHeld >= 0.0f && State.ClassResourceMaximum > 0.0f
-				? FMath::Max(0.0f, State.ClassResourceHeld - State.ClassResourceMaximum * 0.5f)
+				? FMath::Max(0.0f, UCataclysmStatPipeline::FervourHeldCounted(State) - State.ClassResourceMaximum * 0.5f)
 				: -1.0f;
 			break;
 		case ECataclysmStatScale::PerPercentOfEvasion:
@@ -2537,7 +2562,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		{
 			return 0.0f;
 		}
-		return Modifier.Value * FMath::Max(0.0f, FMath::FloorToFloat(Reading / Modifier.ScaleStep));
+		return Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(Reading, Modifier.ScaleStep));
 	}
 
 	case ECataclysmStatScale::PerTrapKindActive:
@@ -2551,7 +2576,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			return 0.0f;
 		}
 		return Modifier.Value
-			* FMath::Max(0.0f, FMath::FloorToFloat(State.MaximumHealthFromOtherSources / Modifier.ScaleStep));
+			* FMath::Max(0.0f, CataclysmWholeSteps(State.MaximumHealthFromOtherSources, Modifier.ScaleStep));
 	}
 
 	// TWO COUNTS OF CHARACTERS, the War trees' slice E1 (2026-11-27). Unread, -1, counts none.
@@ -2563,22 +2588,6 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 
 	case ECataclysmStatScale::PerBleedingEnemyInReach:
 		return StackedValue(Modifier, CountWithin(State.BleedingHostileDistancesMetres, Modifier.ReachMetres));
-
-	// THE FERVOUR HELD AS A SHARE OF ITS MAXIMUM, IN WHOLE STEPS OF PER CENT. The War trees' slice E1 (2026-11-27),
-	// Thick Skin's "for every 4% of your maximum Fervour you currently hold". The refusals of the points scale, and a
-	// maximum of nothing. The offset is in per cent and is not counted, as the points scale's is in points.
-	case ECataclysmStatScale::PerPercentOfClassResourceHeld:
-	{
-		if (State.ClassResourceHeld < 0.0f || State.ClassResourceMaximum <= 0.0f || Modifier.ScaleStep <= 0.0f)
-		{
-			return 0.0f;
-		}
-		const float Percent =
-			UCataclysmStatPipeline::FervourHeldCounted(State) * 100.0f / State.ClassResourceMaximum;
-		const float Steps = FMath::FloorToFloat(
-			FMath::Max(0.0f, Percent - FMath::Max(0.0f, Modifier.ScaleOffset)) / Modifier.ScaleStep);
-		return Modifier.Value * FMath::Max(0.0f, Steps);
-	}
 
 	// AND PER REMAINS OF THE CHARACTER'S OWN, THE SAME ARITHMETIC ON ITS OWN LIST: Mantle of Bone, the Death finish's
 	// slice D (2026-11-26). `StackedValue` holds the row's "up to 10" through `ScaleMaxSteps`.
@@ -2619,7 +2628,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			return 0.0f;
 		}
 		const float Steps =
-			FMath::FloorToFloat(State.IncreasedMovementSpeedPercent / Modifier.ScaleStep);
+			CataclysmWholeSteps(State.IncreasedMovementSpeedPercent, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2633,7 +2642,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		{
 			return 0.0f;
 		}
-		const float Steps = FMath::FloorToFloat(State.ClassResourceMaximumNow / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(State.ClassResourceMaximumNow, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2643,7 +2652,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		{
 			return 0.0f;
 		}
-		const float Steps = FMath::FloorToFloat(State.BlockChance / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(State.BlockChance, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
@@ -2656,7 +2665,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			return 0.0f;
 		}
 		const float Current = State.HealthPercent / 100.0f * State.MaximumHealth;
-		const float Steps = FMath::FloorToFloat(Current / Modifier.ScaleStep);
+		const float Steps = CataclysmWholeSteps(Current, Modifier.ScaleStep);
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 	}
@@ -2973,13 +2982,11 @@ FString UCataclysmStatPipeline::ValidateModifier(const FCataclysmStatModifier& M
 	if (Modifier.ScaleOffset > 0.0f
 		&& Modifier.Scale != ECataclysmStatScale::PerClassPointSpent
 		&& Modifier.Scale != ECataclysmStatScale::PerTrapActive
-		&& Modifier.Scale != ECataclysmStatScale::PerPointOfClassResourceHeld
-		// AND THE SHARE OF IT, the War trees' slice E1 (2026-11-27): Steady Power's "above 50% of your maximum".
-		&& Modifier.Scale != ECataclysmStatScale::PerPercentOfClassResourceHeld)
+		&& Modifier.Scale != ECataclysmStatScale::PerPointOfClassResourceHeld)
 	{
 		return FString::Printf(
-			TEXT("an offset of %.1f on a scale that does not read one. Only class_points_spent, traps_active, "
-				 "class_resource_held and class_resource_held_percent count from a threshold."),
+			TEXT("an offset of %.1f on a scale that does not read one. Only class_points_spent, traps_active and "
+				 "class_resource_held count from a threshold."),
 			Modifier.ScaleOffset);
 	}
 

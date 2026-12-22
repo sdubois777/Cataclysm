@@ -26,6 +26,8 @@ const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
 	case ECataclysmDungeonCreature::Gunner:				return TEXT("Gunner");
 	case ECataclysmDungeonCreature::Diver:				return TEXT("Diver");
 	case ECataclysmDungeonCreature::Centurion:			return TEXT("Centurion");
+	case ECataclysmDungeonCreature::RiftDuelist:		return TEXT("RiftDuelist");
+	case ECataclysmDungeonCreature::Voidling:			return TEXT("Voidling");
 	default:											return TEXT("Unknown");
 	}
 }
@@ -158,25 +160,48 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 
 const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::PackKindsFor(ECataclysmType Cataclysm)
 {
+	// THE DEMONIC GROUPS WITH THE HELLHOUND'S GIVEN TO ANOTHER CREATURE: the same sizes, the same weights and the same
+	// order, so such a floor draws exactly the floor any other Cataclysm would with that one kind changed.
+	const auto WithTheHellhoundsGroupGivenTo = [](ECataclysmDungeonCreature Instead)
+	{
+		TArray<FPackKind> Kinds = PackKinds();
+		for (FPackKind& Kind : Kinds)
+		{
+			if (Kind.Creature == ECataclysmDungeonCreature::Hellhound)
+			{
+				Kind.Creature = Instead;
+			}
+		}
+		return Kinds;
+	};
+	// AND THOSE GROUPS WITH ONE MORE AFTER THEM, whose weight is its share of all of them.
+	const auto AndAGroupOf = [](TArray<FPackKind> Kinds, const FPackKind& OneMore)
+	{
+		Kinds.Add(OneMore);
+		return Kinds;
+	};
+
 	// DEATH HAS THE WRAITH WHERE THE OTHERS HAVE THE HELLHOUND, a group of three, the project owner's ruling of
-	// 2026-11-26 ("for 4. yes use the wraith"). The same weights and the same order otherwise, so a Death floor draws
-	// exactly the floor any other Cataclysm would with that one kind changed. Every other Cataclysm still points at
-	// the Demonic seven until its own roster exists. A FUNCTION-LOCAL STATIC, for the unity-build reason `PackKinds`
-	// gives.
+	// 2026-11-26 ("for 4. yes use the wraith"). Every Cataclysm with no creature of its own still points at the Demonic
+	// seven until its own roster exists. FUNCTION-LOCAL STATICS, for the unity-build reason `PackKinds` gives.
 	if (Cataclysm == ECataclysmType::Death)
 	{
-		static const TArray<FPackKind> DeathKinds = [] {
-			TArray<FPackKind> Kinds = PackKinds();
-			for (FPackKind& Kind : Kinds)
-			{
-				if (Kind.Creature == ECataclysmDungeonCreature::Hellhound)
-				{
-					Kind.Creature = ECataclysmDungeonCreature::Wraith;
-				}
-			}
-			return Kinds;
-		}();
+		static const TArray<FPackKind> DeathKinds = WithTheHellhoundsGroupGivenTo(ECataclysmDungeonCreature::Wraith);
 		return DeathKinds;
+	}
+	// THE VOID HAS THE RIFT DUELIST THERE, since 2026-12-21: the first of its three creatures, "and Demonic creatures fill
+	// the rest" (the Void plan the owner approved that day). ITS PLACE IN THE HELLHOUND'S GROUP is a judgement: it is
+	// what the Hellhound is there, a fast creature that comes at the player out of the pack.
+	//
+	// AND A SIXTH KIND, THREE VOIDLINGS, since step 5b the same day, the coordinating session's ruling: the owner's plan
+	// names a small voidling among the Void's own creatures, and it takes no other kind's place. THREE, because five that
+	// cling is the most there can be: one group left alone costs the player 18% and not everything at once.
+	if (Cataclysm == ECataclysmType::Void)
+	{
+		static const TArray<FPackKind> VoidKinds =
+			AndAGroupOf(WithTheHellhoundsGroupGivenTo(ECataclysmDungeonCreature::RiftDuelist),
+						{ ECataclysmDungeonCreature::Voidling, 3, 1.0f });
+		return VoidKinds;
 	}
 	// WAR DRAWS SQUADS, NOT KINDS OF GROUP (`WarSquadMembers`), since War creature squads slice S1 (2026-12-12). Its
 	// roster is empty so nothing can draw a Demonic group for a War floor by asking here.

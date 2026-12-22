@@ -406,7 +406,7 @@ Decided 2026-08-20: **a neutral restart with the damage kept.**
 | Items lying on the floor that were not picked up | The ability the character was casting |
 | The charges in each potion slot, and the drinks taken this walk, since 2026-10-30 | **One floor's rule state, for now**: its altars, boxes, totems and the rest, the tithe angels, and the echoes standing. A load inside an empire dungeon builds the floor as a floor starting, with the creatures its rules raise placed fresh. Every one whose use pays a reward or charges a cost must be saved, because quitting buys a breather and not a reset; #753's Group 3 does it. Decided 2026-10-30. **The rebuilt floor is the floor that was saved, since Group 3a:** its pillars and pits stand, a Horde arena past its first wave is carved with its objects, and its objects are placed without regard to what stood before them, so each is found again by its rule and placement index. **The objects a choice is made at come back used, since Group 3b:** each used one is saved by its rule, the order its rule placed it in and the choice, and a load marks it used without its reward or cost again; the angels a tithe owes, the pact offer, the gate opened, the banner's hold and the rifts' gift and chamber come back with them. Pandora's Box rolls from the floor's seed and the box's placement index. **The rules' creatures and counters come back too, since Group 3c-1:** the Heavenly Core, Quarantine Breach (and its patches at the burn charged), the Infection Bloom, the Abyssal Rifts (each rift's health left and seconds stood, and its hunters as records of their rift, since issue #2864 and run record version 18; until then the one rift's state, an open one loading closed and failed), Infested Veins, the Pestilent beacons, Obsidian Sarcophagi, the Angelic statues and the Soul Chains bearers and gates, each by its place in its rule's list and without any death's reward or cost again. **And what is held and attached, since Group 3c-2:** Warzone's seconds at each point and its captured points with their shortcuts open, the Labrynth's gates and the stream its swaps are drawn on, and the voidlings attached; Warzone's wave clock and the Labrynth's seconds to its next swap are timers and restart. **And the roles the rules give floor creatures, since Group 3d-1:** each creature's Lightforged Walls section, the Plaguebearer and its stacks, Quarantine Breach's released creatures, and Famished Beasts' eaters; and Echoes of the Past saved as struck, so echoes that struck before a save do not strike again, while a strike still pending is kept and its clock restarts. **And, since Group 3d-2:** Morale Break's groups, leaders, panicked and escaped, the Plague Harbingers and their trails at the burn charged, Grim Totems' cleanse on each creature, the Reality chamber's rift left unarmed after a carry, and Carrion Feast's count of carcasses eaten; Morale Break's flight and time away restart. **And the creatures a floor object raised, since Group 3d-3a:** a refused tithe's angels, an activated relic's spirits, an embraced totem's Elites, a planted banner's assailants and a Pandora's Box's standing wave, each saved as a record with a tag naming its rule, its health kept, put back into its rule's list and counted by the stairs and the clear as before; the box's waves not yet come by how many have come. **And, since Group 3d-3b:** a woken statue's warden, Warzone's attackers and allies (the allies still the player's), voidlings, and Carrion Feast's feeders with their own maximum, as records; its carcasses as positions, their seconds lain restarting. **And, since Group 3d-4a:** Plague Convergence's start, stacks and creatures; a standing Infection Bloom's waves, spread and health; a trick's pair; an Unstable Portal's Warden; and a raised creature's mark on its drop. **And, since Group 3d-4b:** the Reaper, still unable to be hurt; the Corrupted Stalker standing and where, raised again at once there; and Portal Unleashing's creatures, each with its portal |
 | What the dungeon's rules have built up across its floors: the Starvation Curse's and Chaos Touched's stacks, the Pact of Temptation's buff and curses, Blood Debt, Blood Price, Wasting Sickness, Infernal Beacons and the rest of #753's Group 1, since 2026-10-30. Written back after the floor is rebuilt, because a floor's start adds to some of them itself | **For now, a scrap trap, a warhound, Tyrant's minion, the two Bone Giants, and a re-summon still waiting at the save** (Press-Ganged, Rekindled): a known gap, which the next change closes (ruled 2026-12-04); and the moment a thrall came under command, a time |
-| A creature the player commands, a thrall, under the player's command, with the Fervour it holds back and its health as it was; the souls Soul Harvest's creatures hold, a soul still floating counted as arrived at the creature it was bound for (since 2026-11-17, #1671; the soul itself is not restored, as a projectile is not); the boss Nothing Is Forgotten fed; the Corrupted Stalker's hunt, Echoes of the Past's lists and Nihil's Embrace's walked distance; and the player's class resource, since 2026-10-30 (#753, Group 2). A thrall is re-linked, not taken again, because taking one heals it to full | |
+| A creature the player commands, a thrall, under the player's command, with the Fervour it holds back and its health as it was; the souls Soul Harvest's creatures hold, a soul still floating counted as arrived at the creature it was bound for (since 2026-11-17, #1671; the soul itself is not restored, as a projectile is not); the boss Nothing Is Forgotten fed; the Corrupted Stalker's hunt, Echoes of the Past's lists and Nihil's Embrace's walked distance; and the player's class resource, since 2026-10-30 (#753, Group 2). A thrall is re-linked, not taken again, because taking one heals it to full. The Imps a taken Gatekeeper called come back on the player's side, beside their Gatekeeper when it lives, since 2026-12-21; until then they came back as enemies | |
 | The minions, gadgets and traps the player commands, since 2026-12-04, on the owner's ruling "Keep them (Recommended)": where each stood, with its health, the Fervour it holds back and the time it had left, and linked again to the skill that made it when the character still holds that skill. One whose skill is not held comes back all the same, except a trap that casts its skill's own row, which has no row to cast without the skill and is not put back. What its placing did (events, Fervour gained, a bolting) is not done again, and its interval clocks restart, as every creature resumes from a still moment | |
 
 **What a player gains by quitting mid-fight is a breather, not a reset.** They
@@ -445,12 +445,30 @@ The second is what makes the gap inside a fight near zero without writing
 constantly while a player walks around a city. **The interval and the health
 threshold are tuning constants and only playing settles them.**
 
+**What counts as a fight starting**, since 2026-12-21. A creature or a minion that
+had no target finds one, and one of these is true:
+
+1. **It is a boss**, whoever else is already fighting: a Gatekeeper of any kind, a
+   Cataclysm arena's boss, or any creature at the Boss rung or above. Leaving a
+   losing boss fight is what the frequent saving is there to stop, so a boss's
+   start never waits for the next event or the clock. A boss that finds one of the
+   player's minions first counts too. One the player commands does not.
+2. **It found the player, and nobody else was fighting that player.**
+3. **It found anybody else, and nobody at all was fighting.** This is the player's
+   minions starting a fight of their own.
+
+The second creature of a pack to notice the player is therefore not a fight
+starting, nor is a minion finding its next target while others fight. **Nor is
+going from a target that died straight to the next one**: the kill has just been
+saved. Until 2026-12-21 every creature and every minion that found a target
+counted, so one pack wrote the whole run record once for each of its members.
+
 ### What raises each trigger today
 
 | Trigger | What raises it |
 | :-- | :-- |
 | The clock | `UCataclysmSaveWriter::Tick`, every 15 seconds. **A starting figure, not a measured one** |
-| A fight starting | `ACataclysmEnemyController` the moment a creature notices somebody it could not see before |
+| A fight starting | `ACataclysmEnemyController::Think`, the moment a creature or a minion notices somebody it could not see before, when `StartsAFight` says that starts a fight: the three rules above |
 | A creature dying | `ACataclysmEnemyCharacter::HandleDeath` |
 | Health falling through the threshold | `UCataclysmSaveWriter::Tick`, sampling once a frame at half of maximum health. **Also a starting figure** |
 | Changing floor | `ACataclysmDungeonGameMode::GoToFloor` calls `UCataclysmSaveWriter::SetFloor`, while the writer is writing, with the dungeon's name, the floor number, whether the floor is the dark floor a fall leads to, and the floor fallen from. `ACataclysmDungeonGameMode::LeaveEmpireDungeon` calls it as well when the dungeon is left from the dark floor. `SetFloor` raises the trigger when any of the four differs from what the writer holds. **And a walk begun on arriving from the capital** raises it once the dungeon is entered, since 2026-11-17 (#2733 slice 3), because floor 1 of the dungeon is the floor the level already held and `SetFloor` would not |
@@ -463,12 +481,13 @@ threshold are tuning constants and only playing settles them.**
 | The character leaving the level | `UCataclysmSaveWriter::HandOver`, called when the player travels: the capital's Walk, the last floor's stairs, and a death that ended a walk. The character record and the run record, **synchronously**, with no floor held, and then the departing level writes nothing more. The next level loads the character from them. Since 2026-11-17 (#2733 slice 3) |
 | The empire upgrade tree being respecced | `UCataclysmGameInstance::RespecEmpireTree`, after the days the respec cost have passed in the run and after the record that holds the tree is written: so the run record holds those days. The run record only, asynchronously, and **written even when an earlier write in the frame wrote the run record**, because that write gathered the run before the days passed. Since issue #2741 slice 1b |
 | A Solo Self-Found character's own empire points or tree changing | `UCataclysmGameInstance::NoteTheEmpireTreeChanged`, for such a character: a defeated dungeon's award banked (`ACataclysmDungeonGameMode::BankTheDefeatsEmpirePoints`), a point bought, an option chosen, and a respec (which raises the row above after it). The character record, which holds the character's own bank and tree, and the run record, asynchronously. The run record's write obeys the once-a-frame rule; the character record's does not depend on it, since `UCataclysmSaveWriter::NoteTrigger` asks for each record on its own. Since issue #2741 slice 1c |
+| The class passives or the attribute points being respecced for days | `FCataclysmBuildRespec::Respec`, after the days have passed in the run and the points are back. The run record, which holds the days, and then the character record, which holds the points, asynchronously, and **the run record is written even when an earlier write in the frame wrote it**. They are two files: a crash after the first is written and before the second is loses the days and gives no points, and never the reverse. Since 2026-12-21 |
 | The character's passive tree, attribute points or skill choices changing | `ACataclysmPlayerState`, when the player changes the build: `SpendPassivePoint`, `ChoosePassiveOption`, `ResetPassivePoints`, `SpendAttributePoints`, `ResetAttributePoints`, `ChooseSkill` and `ForgetSkillChoice`, which the skill screen and `Cataclysm.AssignSkill` call, and `ChooseBasicAttackWeapon`, which the skill screen's Basic column calls (since 2026-12-03). **Never by a load**: a load puts saved choices back through `AssignSkill` and the `Restore` functions, which raise nothing. The character record, which holds all of it, and the run record, asynchronously, one write for each act; the run record's write obeys the once-a-frame rule. Since issue #2763; until then nothing wrote a point spent until the next item, death or trip, and the project owner lost passive points by stopping Play In Editor in a dungeon on 2026-11-19 |
 
 **The run record is written at most once a frame**, unless it is a death, the
 paying for one, a run won, a character created, the character leaving the level,
-a change of floor, a city upgrade bought or a respec of the empire upgrade tree,
-each of which replaces what an earlier write that frame put on disk. A change of
+a change of floor, a city upgrade bought, a craft at the forge, or a respec of the
+empire upgrade tree, the class passives or the attribute points, each of which replaces what an earlier write that frame put on disk. A change of
 floor joined them on 2026-11-18 (#2733 slice 3), after a walk begun on arrival was
 found skipped behind an earlier write in its frame. A city upgrade bought joined
 them the same day (#2742's second slice): its gold is written apart, with the
@@ -476,7 +495,9 @@ account record, so a skipped run record would keep the gold spent and lose the
 upgrade. A respec of the empire upgrade tree joined them the same day too (#2741
 slice 1b), for the same reason: its points are written apart, and a skipped run
 record would keep the points returned and lose the days the respec cost. This
-sentence left the respec out until slice 1c. **The rule skips the run record's
+sentence left the respec out until slice 1c, and the forge's craft, which joined
+on 2026-11-19, until 2026-12-21, when the character's own two respecs joined: a
+skipped run record would keep their points and lose their days. **The rule skips the run record's
 write and nothing else**: a trigger that also writes the character record or the
 account record writes it whatever the run record's write did.
 Several creatures dying together raise several triggers in one frame, and each
@@ -553,10 +574,22 @@ frame. Decided 2026-10-30 (#753).
 `UGameplayStatics::AsyncSaveGameToSlot` takes a `USaveGame` object and serialises
 it with the engine's binary archive, which would throw away the readable file
 section 4 chose JSON for. The route that keeps both, and it is the engine's own:
-gather the state and build the JSON on the game thread, then hand the bytes to
-`ISaveGameSystem::SaveGameAsync`. That is the same call `AsyncSaveGameToSlot`
-makes once it has finished serialising, and its callback returns on the game
-thread.
+gather the state on the game thread, then do the rest away from it.
+
+**Since 2026-12-21 the JSON is built away from the game thread too.** The game
+thread gathers the record and copies its persisted fields; the save's own task
+turns the copy into text and writes it, and its callback returns on the game
+thread. The copy is what makes that safe: the next frame gathers into the same
+record. **So no persisted field may point at an object**, because a copy does not
+keep the object alive; `Cataclysm.SaveCost.NoRecordPersistsAPointerToAnObject`
+checks every one. The two synchronous writes, a death and the hand-over, still do
+all of it on the game thread before they return.
+
+**How long a fight can go unsaved did not change on 2026-12-21.** The longest is
+the clock's 15 seconds, in a fight where nothing dies, nothing is picked up and the
+character's health crosses no threshold. That was already so for a fight against one
+creature, which raises "a fight starting" once. What went is the repeated write as
+each further creature of a pack noticed the player.
 
 ### The three records already pay for this
 

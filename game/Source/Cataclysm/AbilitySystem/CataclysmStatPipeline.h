@@ -472,8 +472,7 @@ enum class ECataclysmStatCondition : uint8
 	/**
 	 * The character's class resource is full. Issue #1026.
 	 *
-	 * Communion of Pain is the node: "While your Fervour is at maximum you deal
-	 * 20% more damage and take 20% more damage."
+	 * "When your Fervour is full, your movement speed is increased" is one row.
 	 *
 	 * `ConditionValue` IS UNUSED, because the sentence names a state rather than
 	 * a threshold. "At maximum" is the top of whatever pool the class
@@ -851,8 +850,8 @@ enum class ECataclysmStatCondition : uint8
 	 * ONE NAME FOR BOTH SHAPES THE ROWS USE, because "while an enemy is within 4
 	 * metres" is "at least one". Two names would have been two things to hold
 	 * equal for no gain. `Ravager_keystone_a_kA` is the row that needs a number
-	 * other than one: "You take 15% less damage while THREE OR MORE enemies are
-	 * within 4 metres of you."
+	 * other than one: "While THREE OR MORE enemies are within 4 metres of you, no
+	 * single hit can take more than a quarter of your maximum health."
 	 *
 	 * THE RADIUS IS ON THE ROW AND NOT HERE, which is why this reads a count and
 	 * `ReachMetres` carries the distance. A condition holds one number and this
@@ -1896,10 +1895,11 @@ enum class ECataclysmStatCondition : uint8
 
 	/**
 	 * The character struck is struck from behind: the asker stands inside `UCataclysmSkillEffects::RearArcDegrees` about
-	 * its back (`IsBehind`), or the asker's skill counts every hit as from behind (`RearHits=1`, marked on the asker
-	 * around the hit: `UCataclysmAbilitySystemComponent::SetStrikingFromBehindByRule`). The Shadow's From Behind,
-	 * "hits that strike an enemy from behind, including hits a skill counts as struck from behind". The Death trees'
-	 * slice C6b1 (2026-11-25). IT TAKES NO VALUE.
+	 * its back (`IsBehind`), or, for a blow struck from another place (`FCataclysmHitDelivery::bStruckFromAPoint`), that
+	 * place is inside it, or the asker's skill counts every hit as from behind (`RearHits=1`, marked on the asker around
+	 * the hit: `UCataclysmAbilitySystemComponent::SetStrikingFromBehindByRule`). The Shadow's From Behind, "hits that strike
+	 * an enemy from behind, including hits a skill counts as struck from behind". The Death trees' slice C6b1 (2026-11-25).
+	 * IT TAKES NO VALUE.
 	 */
 	TargetStruckFromBehind
 		UMETA(DisplayName = "Target Struck From Behind"),
@@ -2137,21 +2137,6 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Within Seconds Of Gadget Struck"),
 
 	/**
-	 * The character's Fervour has no room to reserve another skill trap. The Saboteur's device conditions, 2026-11-25:
-	 * Overwhelming Presence, as the passive order fixes the owner approved on 2026-11-24 reword it, "While your Fervour
-	 * has no room to reserve another trap, you deal 50% more trap damage and trap trigger radius is doubled".
-	 *
-	 * TRUE WHEN AT LEAST ONE SLOT IS CONVERTED INTO A SKILL TRAP AND NONE OF THEM COULD RESERVE ANOTHER
-	 * (`UCataclysmCommand::HasRoomToReserve` with `ACataclysmMinion::SkillTrapReserveFor`); false for a character with no
-	 * trap slot, which has no trap to place. FILLED ONLY WHEN A ROW ASKS, by `WithEnemiesInReach`, because it asks a
-	 * stat of every slot.
-	 *
-	 * IT TAKES NO VALUE: it names a state rather than comparing a number.
-	 */
-	NoRoomForATrap
-		UMETA(DisplayName = "No Room For A Trap"),
-
-	/**
 	 * The class resource is AT OR BELOW that PERCENTAGE of its maximum: the complement of `ClassResourceAbovePercent`,
 	 * with its three clauses in the same order. The Saboteur's rows of 2026-11-25, for Durable Modifications' "+3% damage
 	 * reduction per point (multiplicative). At 4 points: This damage reduction is doubled while above 50% maximum
@@ -2287,6 +2272,26 @@ enum class ECataclysmStatCondition : uint8
 	 */
 	ClassResourcePointsAbove
 		UMETA(DisplayName = "Class Resource Points Above"),
+
+	/**
+	 * The character is LEECHING LIFE: a leech payment healed it, or offered to, in the last second. Iron Will, the
+	 * owner's Berserker tree edit of 2026-12-21, "While you are leeching life, you cannot be stunned". Read from
+	 * `bLeechingLife`, which `CurrentConditions` fills from `UCataclysmAbilitySystemComponent::IsLeechingLife`, the
+	 * reading Open Wounds' decay takes for "when you are not leeching", so the two sentences mean one thing. IT TAKES NO
+	 * VALUE: it names a state. Appended, so no other condition's value moves.
+	 */
+	LeechingLife
+		UMETA(DisplayName = "Leeching Life"),
+
+	/**
+	 * The character moved an enemy within the last `ConditionValue` seconds: a pull, a push or a knockdown, a steady pull
+	 * included. The Singularity's Carried Along and Weight Behind It, "for 4 seconds after you move an enemy" (the tree
+	 * the owner approved on 2026-12-21). What counts as moving one is `UCataclysmSkillEffects::NoteEnemyMoved`'s to say.
+	 * At or within, and a negative reading refuses, as for every clock above. Appended, so no other condition's value
+	 * moves.
+	 */
+	WithinSecondsOfEnemyMoved
+		UMETA(DisplayName = "Within Seconds Of Enemy Moved"),
 };
 
 /**
@@ -2421,9 +2426,10 @@ enum class ECataclysmStatScale : uint8
 	 * Multiplied by how many whole `ScaleStep` points of the class resource the
 	 * character is currently holding. Issue #980.
 	 *
-	 * Reciprocity is the node: "Your Retaliation damage is increased by 1% for
-	 * each point of Fervour you currently hold." A step of 1, so the count is
-	 * the Fervour itself.
+	 * The Bulwark's Endless Spite is such a node: "+1% retaliation damage per
+	 * point for every 10 Fervour currently held." A step of 10, so the count is
+	 * the whole tens of Fervour. The first was the Masochist's Reciprocity, with
+	 * a step of 1, until the owner's edit of 2026-12-21.
 	 *
 	 * THE CLASS RESOURCE RATHER THAN FERVOUR BY NAME. There is one pool and
 	 * every class shares it -- `UCataclysmFervour` records the project owner's
@@ -2583,8 +2589,8 @@ enum class ECataclysmStatScale : uint8
 	 * with a different count.
 	 *
 	 * NOT CAPPED, AND THE PROJECT OWNER RULED SO ON 2026-09-12 having been asked.
-	 * `Ravager_keystone_d_kB` is "You deal 2% more damage for each enemy within 4
-	 * metres of you", and a Horde wave has been measured at 125 to 174 creatures
+	 * `Ravager_keystone_d_kB` was "You deal 2% more damage for each enemy within 4
+	 * metres of you" until 2026-12-21, and a Horde wave has been measured at 125 to 174 creatures
 	 * at once, so the count is unbounded in the mode the owner plays. It is not a
 	 * new exception: `docs/Cataclysm_GDD_v2.md` already says "Multiplicative
 	 * sources are not capped because they cannot reach immunity... there is no
@@ -3227,16 +3233,6 @@ enum class ECataclysmStatScale : uint8
 		UMETA(DisplayName = "Per Bleeding Enemy In Reach"),
 
 	/**
-	 * `Value` per `ScaleStep` PER CENT OF THE MAXIMUM the class resource holds: Thick Skin, "1% damage reduction for
-	 * every 4% of your maximum Fervour you currently hold". The War trees' slice E1 (2026-11-27). The Fervour counted as
-	 * held (`UCataclysmStatPipeline::FervourHeldCounted`) over `ClassResourceMaximum`, in whole steps, rounded down, less
-	 * the row's `ScaleOffset` in per cent ("for each point above 50% of your maximum" counts from 50). A maximum of
-	 * nothing, or an unknown reading, scales to nothing.
-	 */
-	PerPercentOfClassResourceHeld
-		UMETA(DisplayName = "Per Percent Of Class Resource Held"),
-
-	/**
 	 * `Value` per `ScaleStep` PER CENT OF ITS MAXIMUM HEALTH the character being struck is MISSING: Executioner, "+1%
 	 * damage per point for every 1% of HP the target is missing", and Death Strike. The War trees' slice E1
 	 * (2026-11-27). 100 less `TargetHealthPercent`, which `WithTargetState` fills when a row asks; a target whose health
@@ -3246,23 +3242,11 @@ enum class ECataclysmStatScale : uint8
 		UMETA(DisplayName = "Per Percent Of Target Health Missing"),
 
 	/**
-	 * `Value` per `ScaleStep` per cent of INCREASED MAXIMUM HEALTH the character's `max_health` line sums: Iron Will,
-	 * "Your maximum HP bonus from all sources also increases your maximum Fervour by 1 point for every 2% maximum HP bonus
-	 * you have". The War trees' slice E1 (2026-11-27). Read from `IncreasedMaximumHealthPercent`, which
-	 * `CurrentConditions` fills -- and only for a component some row of which asks
-	 * (`UCataclysmAbilitySystemComponent::bSomeRowAsksIncreasedMaximumHealth`) -- from the line's unconditional rows:
-	 * the line evaluated with an empty state, so filling it can never ask for itself. A conditioned increase to maximum
-	 * health is left out, a judgement.
-	 */
-	PerPercentOfIncreasedMaximumHealth
-		UMETA(DisplayName = "Per Percent Of Increased Maximum Health"),
-
-	/**
 	 * `Value` per `ScaleStep` points of MAXIMUM HEALTH FROM OTHER SOURCES: Colossus (R3), "+10 flat Maximum HP per point
 	 * for every 1,000 Maximum HP you have from other sources". The War trees' engine slice E3 (2026-11-27). Read from
 	 * `MaximumHealthFromOtherSources`, which `CurrentConditions` fills -- only for a component some row of which asks --
 	 * from the `max_health` line evaluated with an empty state: every unconditional, unscaled row, and never a scaled
-	 * one, so a row of this scale is never in what it reads. A conditioned addition is left out, as Iron Will's is.
+	 * one, so a row of this scale is never in what it reads. A conditioned addition is left out.
 	 */
 	PerPointOfMaximumHealthFromOtherSources
 		UMETA(DisplayName = "Per Point Of Maximum Health From Other Sources"),
@@ -3286,7 +3270,7 @@ enum class ECataclysmStatScale : uint8
 	PerPointOfClassResourceSpentRecently
 		UMETA(DisplayName = "Per Point Of Class Resource Spent Recently"),
 
-	/** `Value` per `ScaleStep` points of the class resource HELD ABOVE HALF ITS MAXIMUM (Steady Power), from the pool. */
+	/** `Value` per `ScaleStep` points of the class resource COUNTED AS HELD ABOVE HALF ITS MAXIMUM (Steady Power). */
 	PerPointOfClassResourceAboveHalf
 		UMETA(DisplayName = "Per Point Of Class Resource Above Half"),
 
@@ -3371,11 +3355,20 @@ enum class ECataclysmStatScale : uint8
 	/**
 	 * `Value` per SKILL READY TO USE: "Every 5 seconds you lose 1%-2% of your maximum health for each of your skills that
 	 * is ready to use" (D2-6, the new-code drawbacks' slice 3, 2026-12-18). Read from `SkillsReady`, which only
-	 * `UCataclysmAbilitySystemComponent::ApplyPoolAction` fills (`CountSkillsReady`); unknown (-1) everywhere else, which
+	 * `UCataclysmAbilitySystemComponent::ScaledByItsRow` fills (`CountSkillsReady`); unknown (-1) everywhere else, which
 	 * is nothing. The generator lets only a timed pool action name it, so no row can read it where it is unknown.
 	 */
 	PerSkillReady
 		UMETA(DisplayName = "Per Skill Ready"),
+
+	/**
+	 * `Value` per minion the character commands that is NEITHER A TRAP NOR A GADGET: the Ritualist's eight nodes and options
+	 * that grow with "each minion you have, not counting traps and gadgets" (the owner's answer of 2026-12-21 to question 7
+	 * of the Saboteur's changes). Every other `PerMinionHeld` row still counts traps and gadgets. Read from
+	 * `FCataclysmStatConditions::MinionsHeldBesidesDevices`. Appended, so no other scale's value moves.
+	 */
+	PerMinionHeldBesidesDevices
+		UMETA(DisplayName = "Per Minion Held Besides Traps And Gadgets"),
 };
 
 /**
@@ -3765,6 +3758,13 @@ struct CATACLYSM_API FCataclysmStatConditions
 	float SecondsSinceCrowdControl = -1.0f;
 
 	/**
+	 * Seconds since the character last moved an enemy. Negative means neither known nor ever, as above. See
+	 * `ECataclysmStatCondition::WithinSecondsOfEnemyMoved`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float SecondsSinceEnemyMoved = -1.0f;
+
+	/**
 	 * How much of the class resource the character is holding. Issue #980.
 	 *
 	 * NEGATIVE MEANS UNKNOWN, the same convention as the three readings above.
@@ -3797,8 +3797,8 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 *
 	 * A MAXIMUM OF ZERO REFUSES THE CONDITION TOO, and deliberately. A character
 	 * whose pool cannot hold anything is not "at maximum" in any sense a node
-	 * means, and answering yes would hand Communion of Pain's bonus to every
-	 * class that never generates a point.
+	 * means, and answering yes would hand a full pool's bonus to every class
+	 * that never generates a point.
 	 *
 	 * WITH THE `class_resource` ROWS THAT HOLD NOW, since the War vow options'
 	 * second slice (V2b, 2026-11-25): `CurrentConditions` reads the attribute
@@ -3830,6 +3830,9 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 * Fervour held". The Death trees' slice C3e (2026-11-25). Every reading of the amount held adds it, through
 	 * `UCataclysmStatPipeline::FervourHeldCounted`; whether the bar is FULL does not, nor what Phylactery spends, both
 	 * ruled by the coordinating session on 2026-11-25. NOUGHT BY DEFAULT.
+	 *
+	 * AND LOW LIFE'S SECOND COUNT of the first 100 held at or below 35% health (the owner's Masochist tree edit,
+	 * 2026-12-21), which leaves the same two alone.
 	 */
 	float ClassResourceCountedAsHeld = 0.0f;
 
@@ -3902,9 +3905,6 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float IncreasedMovementSpeedPercent = -1.0f;
-
-	/** Increased maximum health, in per cent, for `PerPercentOfIncreasedMaximumHealth`, or -1 unread. War trees E1. */
-	float IncreasedMaximumHealthPercent = -1.0f;
 
 	/** Maximum health from other sources, for `PerPointOfMaximumHealthFromOtherSources`, or -1 unread. War trees E3. */
 	float MaximumHealthFromOtherSources = -1.0f;
@@ -3989,6 +3989,10 @@ struct CATACLYSM_API FCataclysmStatConditions
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bSelfCrowdControlled = false;
 
+	/** Whether a leech payment of life arrived in the last second, for `LeechingLife`. The Berserker edit, 2026-12-21. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bLeechingLife = false;
+
 	/** Whether the hit taken in hand was blocked: 1, 0, or -1 with none. For `HitTakenWasUnblocked`. War trees E2. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	int32 HitTakenBlocked = -1;
@@ -4072,16 +4076,13 @@ struct CATACLYSM_API FCataclysmStatConditions
 	/**
 	 * The Saboteur's device conditions, 2026-11-25. The distance in metres from the character to the nearest gadget it
 	 * commands, or -1 with none (`OwnGadgetWithinMetres`); the seconds since one of its gadgets took a landed blow, or -1
-	 * (`WithinSecondsOfGadgetStruck`); whether its Fervour has no room to reserve another skill trap, filled only when a
-	 * row asks (`NoRoomForATrap`); and whether the target's record of the asker's traps was read, and whether that target
+	 * (`WithinSecondsOfGadgetStruck`); and whether the target's record of the asker's traps was read, and whether that target
 	 * set off one other than the trap whose blow this is (`TargetNotYetTriggeredYourTrap`).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float MetresToNearestOwnGadget = -1.0f;
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float SecondsSinceGadgetStruck = -1.0f;
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bNoRoomForATrap = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bTargetTrapHistoryKnown = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
@@ -4153,6 +4154,9 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 * default is 0 and not the -1 the readings above use to mean "not asked".
 	 */
 	int32 MinionsHeld = 0;
+
+	/** How many of those are neither a trap nor a gadget. See `ECataclysmStatScale::PerMinionHeldBesidesDevices`. */
+	int32 MinionsHeldBesidesDevices = 0;
 
 	/**
 	 * How many kinds of minion those are, beyond the first. The Death line's finishing slice B (2026-11-26). See
@@ -4666,7 +4670,7 @@ struct CATACLYSM_API FCataclysmStatConditions
 
 	/**
 	 * How many of the character's skills are ready to use (`UCataclysmAbilitySystemComponent::CountSkillsReady`), for
-	 * `PerSkillReady`. -1, unknown, unless `ApplyPoolAction` filled it: see `PerSkillReady` for why nothing else does.
+	 * `PerSkillReady`. -1, unknown, unless `ScaledByItsRow` filled it: see `PerSkillReady` for why nothing else does.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	int32 SkillsReady = -1;
@@ -5089,6 +5093,31 @@ struct CATACLYSM_API FCataclysmStatModifier
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Stats")
 	bool bStandsAlone = false;
+
+	//~ What gave it, for the character sheet's stat text (`UCataclysmCharacterSheetLayout::SourcesTooltipFor`).
+	//~ NO FIGURE IS WORKED OUT FROM THESE FOUR, and a writer that leaves them empty changes nothing: the text then says
+	//~ what `Source` alone says. NAMES OF DATA ROWS AND NOT WORDS, so that copying a modifier, which every stat refresh
+	//~ does with all of them, copies no text. 2026-12-21.
+
+	/**
+	 * The data row that gave it: an affix, a gem, or the name an enchantment effect row carries, which for a passive node
+	 * is `UCataclysmPassiveTree::EnchantmentNameFor`. None for an item's own implicit, an attribute, a dungeon rule, a
+	 * running skill's buff and the empire tree, whose lines are sums over several nodes.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	FName GivenBy;
+
+	/** The base of the worn item it is on, `FCataclysmItem::Base`, for an implicit, an affix and a gem. None otherwise. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	FName OnItem;
+
+	/** That item's upgrade level, 5 for +5. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	int32 OnItemLevel = 0;
+
+	/** What `Value` would be with that item at +0. For an implicit and an affix; an upgrade does not raise a gem. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float ValueAtLevelNought = 0.0f;
 };
 
 /**
@@ -5818,7 +5847,7 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bGadgetExplodes = false;
 
 	/**
-	 * The wearer's nearest skill gadget, or every one while `coordinated_strike_all_gadgets` is held, fires once at the
+	 * The wearer's nearest gadget, or every one while `coordinated_strike_all_gadgets` is held, fires once at the
 	 * enemy the wearer's own hit struck, at 1 + `Percent`/100 of its shot: `gadgets_attack_hit_enemy`, on `hit_dealt`.
 	 * Coordinated Strike, window 2. Never for a device's or a minion's blow.
 	 */
@@ -5917,7 +5946,9 @@ struct CATACLYSM_API FCataclysmPoolAction
 	 * "FOR EACH X": the amount is multiplied the way a stat's value is, by `UCataclysmStatPipeline::ScaledValue` with
 	 * this scale, step and most steps. `Fixed`, the default, multiplies by nothing. Copied from the enchantment row's
 	 * `Scale`, `ScaleStep` and `ScaleMaxSteps`. The new-code drawbacks' slice 3 (2026-12-18), ruled by the coordinating
-	 * session as a general mechanism rather than one row's exception; its first row is D2-6 (`PerSkillReady`).
+	 * session as a general mechanism rather than one row's exception; its first row is D2-6 (`PerSkillReady`). THE CHANCE
+	 * OF A REPEAT ROW (`bRepeatSkill`) GROWS WITH IT TOO, since the owner's Ravager tree edit (2026-12-21): In Among Them
+	 * counts the enemies within the row's `EventValue` in metres.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	ECataclysmStatScale Scale = ECataclysmStatScale::Fixed;
@@ -5971,7 +6002,8 @@ struct CATACLYSM_API FCataclysmPoolAction
 	/**
 	 * The threshold `health_falls_below` crosses for this row, in percent of
 	 * maximum health, or 0. Issue #1833 group D part 2. Copied from the row's
-	 * `EventValue`.
+	 * `EventValue`. SOME EVENTS AND ACTIONS GIVE IT A MEANING OF THEIR OWN: see
+	 * `UCataclysmAbilitySystemComponent::EventThresholdCrossed` and each action.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float EventValue = 0.0f;
@@ -6071,7 +6103,8 @@ struct CATACLYSM_API FCataclysmPoolAction
 	/**
 	 * Set, this action repeats the skill just used, free, with `Percent` as its chance out of 100, instead of moving
 	 * a pool. Mechanism B2, ruled 2026-10-05: "Every skill use has a 5%-15% chance to cast a second time for free".
-	 * Only on an event that names a skill, which is `skill_use` or `attack_use`. See
+	 * With a `Scale`, `Percent` is the chance for each step of it. Only on an event that names a skill, which is
+	 * `skill_use` or `attack_use`. See
 	 * `UCataclysmAbilitySystemComponent::ActOnSkillUse` and `UCataclysmTriggeredSkill::MakePendingRepeat`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
@@ -6316,20 +6349,30 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bStrikeNearestNear = false;
 
 	/**
-	 * The Lunge enchantment's move beside the strongest enemy within 10 metres, the wearer's own Shadow mark first if
-	 * it is that near, and its hit: `dash_to_strongest_and_strike`, Thousand Cuts' until the Shadow tree's slice S5.
+	 * The Lunge enchantment's move beside the strongest enemy it can see within 10 metres, the wearer's own Shadow mark first if
+	 * it is that near, and its hit: `dash_to_strongest_and_strike`, Thousand Cuts' until the Shadow tree's slice S5. An
+	 * enemy the move may not go to is passed over for the next
+	 * (`UCataclysmAbilitySystemComponent::MoveBesideTheStrongestNear`), since 2026-12-21.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bDashToStrongestAndStrike = false;
 
 	/**
 	 * Thousand Cuts since the Shadow tree's slice S5 (2026-12-20), "Each kill moves you straight to the strongest enemy
-	 * within 10 metres and strikes it if they are Deathmarked": on a kill, the wearer is moved beside the strongest
-	 * enemy within 10 metres, and struck for `Percent` of weapon damage only if the wearer's own mark is on it (J10
-	 * (a)).
+	 * you can see within 10 metres and strikes it if they are Deathmarked": on a kill, the wearer is moved beside that
+	 * enemy, which is struck for `Percent` of weapon damage only if the wearer's own mark is on it (J10 (a)). An enemy
+	 * the move may not go to is passed over, as the Lunge enchantment's is above.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bDashToStrongestStrikeIfMarked = false;
+
+	/**
+	 * Cut and Run, the owner's Berserker tree edit of 2026-12-21, "each enemy you kill moves you to the nearest other
+	 * enemy you can see within 6 metres of it": on a kill, the wearer is moved beside the living enemy it can see nearest
+	 * to the one slain and within `Percent` METRES of it, and strikes nothing. With none the wearer stays where it is.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bMoveToNearestOfTheSlain = false;
 
 	/**
 	 * Set, this action pays `Percent` of the damage its block removed back to the
@@ -6394,6 +6437,15 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bTemporaryAbsorb = false;
 
 	/**
+	 * Set, this action ADDS TO THE WEARER'S BARRIER: `Percent` of its maximum health, up to `EventValue` per cent of it
+	 * held, kept for `StackSeconds` after the last time it fired. Thick Skin, the owner's Berserker tree edit of
+	 * 2026-12-21, on `critical_strike`. The barrier is the part of the temporary absorb leech overheal fills, so Thick
+	 * Skin and Open Wounds share one. See `UCataclysmAbilitySystemComponent::AddCriticalStrikeBarrier`;
+	 * `CRITICAL_STRIKE_BARRIER_ACTION` in `tools/generate_datatables.py` holds the name.
+	 */
+	bool bCriticalStrikeBarrier = false;
+
+	/**
 	 * Set, this action PAYS A RETALIATION PULSE: `Percent` of the retaliation the big hit being answered earns, to every
 	 * enemy within `EventValue` metres of the wearer. Wrath Incarnate, the War vow options' third slice, V3a,
 	 * 2026-11-25. On `big_hit_taken` only. See `UCataclysmAbilitySystemComponent::RetaliationPulseAction`.
@@ -6417,22 +6469,19 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bTauntNearTrap = false;
 
 	/**
-	 * Set, this action PLACES THE LAST TRAP AGAIN where the movement began, armed at once: Trail of Wire, V4a,
-	 * 2026-11-25. On `movement_skill` only. See `UCataclysmAbilitySystemComponent::QueueLastTrapPlacedAgain`.
-	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bPlaceLastTrapAgain = false;
-
-	/**
 	 * Set, this action ANSWERS AN EVADED BLOW with the wearer's traps and gadgets: Counterfire, V4b, 2026-11-25. On
 	 * `dodge` only. See `UCataclysmAbilitySystemComponent::QueueCounterfire`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bCounterfire = false;
 
-	/** Set, Where They Fall's copy on a kill (V5a, 2026-11-25). See `UCataclysmAbilitySystemComponent::QueueLastTrapCopyAt`. */
+	/**
+	 * Set, a copy of the last trap placed, lasting `Percent` seconds: Saturation on `dodge`, Trail of Wire on
+	 * `movement_skill` and Where They Fall on `kill`, within `EventValue` metres of a device (V5a, 2026-11-25; one action
+	 * for the three since 2026-12-21). See `UCataclysmAbilitySystemComponent::QueueLastTrapCopy`.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bCopyLastTrapAtKill = false;
+	bool bCopyLastTrap = false;
 
 	/** Set, Crossfire's repeats of a hit (V5a, 2026-11-25). See `UCataclysmAbilitySystemComponent::RepeatFromDevices`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
@@ -6551,14 +6600,15 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bNearestTrapOnly = false;
 
 	/**
-	 * Set, this action MAKES THE WEARER'S NEAREST STANDING SKILL GADGET FIRE ONCE AT THE ENEMY THAT SET A TRAP OFF instead of
-	 * moving a pool: on `trap_triggered` and no other, the gadget casting its skill once, free, at that enemy, priced and
-	 * announced as its clock's cast, its clock unchanged. `Percent` is a "more" in per cent on that one shot, 100 for none;
+	 * Set, this action MAKES THE WEARER'S NEAREST STANDING GADGET FIRE ONCE AT THE ENEMY THAT SET A TRAP OFF instead of
+	 * moving a pool: on `trap_triggered` and no other, a skill gadget casting its skill once, free, at that enemy, priced and
+	 * announced as its clock's cast, and a machine striking it with its own blow (since 2026-12-21), its clock unchanged.
+	 * `Percent` is a "more" in per cent on that one shot, 100 for none;
 	 * `EventValue` the metres from the trap the gadget must stand within, nought for any distance; `EveryNth`, when above
 	 * one, the count of the wearer's triggered traps it fires on, with no window (`CountWindowSeconds` nought). Ruled
 	 * 2026-10-22 (traps layer 6, J1 to J10), for "When a trap is triggered near an active gadget, the gadget fires an
-	 * immediate bonus shot at the triggering enemy" and "For every 3 traps triggered, your nearest gadget fires a massive
-	 * overcharged shot dealing 200%-400% of its normal damage". SKILL GADGETS ONLY (J2). See
+	 * immediate bonus shot at the triggering enemy, no more than once a second" and "For every 3 traps triggered, your
+	 * nearest gadget fires a massive overcharged shot dealing 200%-400% of its normal damage". See
 	 * `UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction`.
 	 */
 	bool bGadgetFiresAtTrapEnemy = false;
@@ -6830,14 +6880,15 @@ public:
 	 *
 	 * FOR A TEST THAT HAS TO COVER ALL OF THEM RATHER THAN A LIST WRITTEN OUT
 	 * TWICE. A test naming the conditions by hand passes for ever after somebody
-	 * adds a hundred-and-twenty-seventh, which is the drift that put the passive tree eight
+	 * adds a hundred-and-twenty-eighth, which is the drift that put the passive tree eight
 	 * names behind this table in the first place.
 	 */
 	static void AllConditionNames(TArray<FString>& OutNames);
 
 	/**
 	 * The Fervour a reading of the amount held counts: the pool, and Chained Souls' share of what followers hold back
-	 * (`FCataclysmStatConditions::ClassResourceCountedAsHeld`). The Death trees' slice C3e (2026-11-25). An unknown
+	 * and Low Life's second count (`FCataclysmStatConditions::ClassResourceCountedAsHeld`). The Death trees' slice C3e
+	 * (2026-11-25). An unknown
 	 * pool (-1) stays unknown. Read by every condition and scale on the amount held and by the Fervour thresholds; NOT
 	 * by `ClassResourceAtMaximum`, which asks whether the bar itself is full.
 	 */
@@ -6847,7 +6898,7 @@ public:
 	 * Whether a condition compares `ConditionValue` against anything.
 	 * Issue #1581.
 	 *
-	 * SIXTY-THREE OF THE HUNDRED-AND-TWENTY-SIX COMPARE NOTHING. They are the case labels
+	 * SIXTY-THREE OF THE HUNDRED-AND-TWENTY-SEVEN COMPARE NOTHING. They are the case labels
 	 * before the first `return false;` in `ConditionTakesAValue`, and this
 	 * sentence no longer lists them by hand: the hand list rotted with the
 	 * count. Both numbers are read out of the code by

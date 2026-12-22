@@ -708,8 +708,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLosingTheRunLineTest,
  * 2: died in arena 2 of 2 of the Cataclysm dungeon. This run replays tier 2 against A and B." (the day and the two names
  * read from the game). The run record on disk after the death's writes is the NEW run's -- the coordinating session's
  * ruling R3 of 2026-12-04, no save trigger of its own: tier 2, on the new run's day, walking nothing, carrying the
- * four figures. The record, written to JSON and restored, gives the same line; and the same JSON with the four figures
- * taken out, as a file written before they existed, restores with no line (no version raised).
+ * four figures. The record, written to JSON and restored, gives the same line; and the same JSON with all six fields on the
+ * loss taken out, as a file written before they existed, restores with no line (no version raised).
  *
  * CONTROL: a run begun fresh has no line. Prints "LOST LINE".
  */
@@ -785,7 +785,7 @@ bool FCataclysmLosingTheRunLineTest::RunTest(const FString& Parameters)
 	};
 	const UCataclysmEmpireRun* Restored = Restore(Json);
 
-	// THE SAME JSON WITH THE FOUR FIGURES TAKEN OUT, as a file written before they existed.
+	// THE SAME JSON WITH ALL SIX FIELDS ON THE LOSS TAKEN OUT, as a file written before they existed.
 	int32 Removed = 0;
 	FString OlderJson;
 	TSharedPtr<FJsonObject> Object;
@@ -797,7 +797,7 @@ bool FCataclysmLosingTheRunLineTest::RunTest(const FString& Parameters)
 		TArray<FString> Keys;
 		for (const TPair<FString, TSharedPtr<FJsonValue>>& Field : Object->Values)
 		{
-			if (Field.Key.StartsWith(TEXT("LastRunLost"), ESearchCase::IgnoreCase))
+			if (Field.Key.Contains(TEXT("LastRunLost"), ESearchCase::IgnoreCase)) // `bLastRunLostToTheDouble` as well.
 			{
 				Keys.Add(Field.Key);
 			}
@@ -837,7 +837,7 @@ bool FCataclysmLosingTheRunLineTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("and gives the same line"), UCataclysmEmpireMapLayout::LastRunLostLine(Restored), Line);
 	}
-	TestEqual(TEXT("the four figures were in the JSON"), Removed, 4);
+	TestEqual(TEXT("all six fields on the loss were in the JSON"), Removed, 6);
 	if (TestNotNull(TEXT("a record without them restored"), RestoredOlder))
 	{
 		TestEqual(TEXT("and has no line"), UCataclysmEmpireMapLayout::LastRunLostLine(RestoredOlder), FString());

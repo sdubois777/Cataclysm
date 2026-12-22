@@ -25,7 +25,9 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 
+import apply_necromancer_tree_edit_2026_12_21 as necromancer_tree_edit  # noqa: E402
 import apply_passive_order_fixes_2026_11_24 as fixes  # noqa: E402
+import apply_saboteur_tree_edit_2026_12_21 as saboteur_tree_edit  # noqa: E402
 import test_class_passive_trees as tree_rules  # noqa: E402
 
 DOCS = REPO_ROOT / "docs"
@@ -579,7 +581,17 @@ def test_the_real_trees_are_present():
 def test_a_real_tree_ends_fixed_with_its_graph_and_its_rules_intact(tmp_path, path):
     target = tmp_path / path.name
     target.write_bytes(path.read_bytes())
-    before = json.loads(path.read_text(encoding="utf-8"))
+    if path.name == necromancer_tree_edit.TREE:
+        # AS BEFORE THE OWNER'S TREE EDIT OF 2026-12-21, which gave Many Made One, the node one of these fixes adds, a
+        # second sentence. The script takes a node of that name with other words for somebody else's and refuses it.
+        necromancer_tree_edit.take_out_the_sentences(tmp_path)
+    if path.name in saboteur_tree_edit.TREES:
+        # AS BEFORE THE OWNER'S SABOTEUR TREE EDIT OF THE SAME DAY, which reworded nodes these fixes wrote, Precision
+        # Placement among them.
+        target.write_bytes(saboteur_tree_edit._swap(
+            target.read_bytes().decode("utf-8"), saboteur_tree_edit.TREES[path.name], backwards=True,
+            where=str(target)).encode("utf-8"))
+    before = json.loads(target.read_text(encoding="utf-8"))
 
     assert fixes.main([str(target)]) == 0
     after = json.loads(target.read_text(encoding="utf-8"))

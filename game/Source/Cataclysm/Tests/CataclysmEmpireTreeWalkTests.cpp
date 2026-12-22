@@ -11,6 +11,7 @@
 #include "Empire/CataclysmRoster.h"
 #include "Empire/CataclysmSurge.h"
 #include "Engine/DataTable.h"
+#include "Interface/CataclysmEmpireMapLayout.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Tests/CataclysmTestRun.h"
 
@@ -32,7 +33,8 @@
  *   a clear     The Warlord's 15% to remove the soonest other dungeon on the city; Veteran's Edge's +3% a point on the
  *               award
  *
- * `Cataclysm.EmpireTreeWalk.` IS A NEW GROUP and selects these and nothing else. A RUN MADE BY HAND, handed bonuses
+ * `Cataclysm.EmpireTreeWalk.` IS A NEW GROUP and selects these and nothing else. `Cataclysm.WholeDayWalk.`, at the end
+ * of this file, holds the owner's rule of 2026-12-21 that a walk and a timer are whole days. A RUN MADE BY HAND, handed bonuses
  * through `UCataclysmEmpireRun::SetTreeBonuses`; the first two tests add the nodes up through the real tables.
  */
 namespace CataclysmEmpireTreeWalkTest
@@ -243,9 +245,10 @@ bool FCataclysmEmpireTreeWalkInsightTest::RunTest(const FString&)
 // ---------------------------------------------------------------------------
 
 /**
- * With no walk node the run charges the stored figure: a dungeon storing 7.5 days over 10 floors walks 0.75 a floor, and
- * one storing none walks one day a floor, as `FCataclysmDungeon::WalkDaysPerFloor` charges. SINCE 2026-12-17 NEVER BELOW
- * HALF ITS BASE DEPTH: a 10-floor dungeon a city upgrade left storing 3 days walks 5.
+ * With no walk node the run charges the stored figure: one storing none walks one day a floor, a whole day on each of
+ * its 12. SINCE 2026-12-17 NEVER BELOW HALF ITS BASE DEPTH: a 10-floor dungeon a city upgrade left storing 3 days walks
+ * 5. SINCE 2026-12-21 IN WHOLE DAYS: a hand-built dungeon storing 7.5 days over 10 floors walks 8, charged as whole days
+ * on its floors that add up to 8 (`WalkDaysForFloor`); until then it walked 0.75 a floor.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeWalkNoneTest,
 	"Cataclysm.EmpireTreeWalk.AWalkWithNoNodeIsChargedTheStoredFigure",
@@ -259,12 +262,23 @@ bool FCataclysmEmpireTreeWalkNoneTest::RunTest(const FString&)
 	const FCataclysmDungeon Stored = Walk(10, 7.5f);
 	const FCataclysmDungeon None = Walk(12, 0.0f);
 
-	AddInfo(FString::Printf(TEXT("NO NODE: %.3f and %.3f a floor; the dungeon's own rate %.3f and %.3f"),
-							Run->WalkDaysPerFloorFor(Stored), Run->WalkDaysPerFloorFor(None), Stored.WalkDaysPerFloor(),
-							None.WalkDaysPerFloor()));
-	TestEqual(TEXT("7.5 days over 10 floors: 0.75 a floor"), Run->WalkDaysPerFloorFor(Stored), Stored.WalkDaysPerFloor(),
+	int32 StoredSum = 0;
+	int32 NoneSum = 0;
+	bool bNoneADayAFloor = true;
+	for (int32 Floor = 1; Floor <= 12; ++Floor)
+	{
+		StoredSum += Floor <= 10 ? Run->WalkDaysForFloor(Stored, Floor) : 0;
+		NoneSum += Run->WalkDaysForFloor(None, Floor);
+		bNoneADayAFloor &= Run->WalkDaysForFloor(None, Floor) == 1;
+	}
+	AddInfo(FString::Printf(TEXT("NO NODE: 7.5 stored walks %.1f, its 10 floors %d days; none stored walks %.1f, its 12 "
+								 "floors %d days"),
+							Run->EffectiveWalkDaysFor(Stored), StoredSum, Run->EffectiveWalkDaysFor(None), NoneSum));
+	TestEqual(TEXT("**7.5 days stored is walked in the nearest whole days, 8**"), Run->EffectiveWalkDaysFor(Stored), 8.0f,
 			  0.00001f);
-	TestEqual(TEXT("none stored: one day a floor"), Run->WalkDaysPerFloorFor(None), None.WalkDaysPerFloor(), 0.00001f);
+	TestEqual(TEXT("and its 10 floors are charged 8 whole days in all"), StoredSum, 8);
+	TestTrue(TEXT("none stored: one day a floor"), bNoneADayAFloor);
+	TestEqual(TEXT("its 12 floors charged 12"), NoneSum, 12);
 	TestEqual(TEXT("and 12 days in all"), Run->EffectiveWalkDaysFor(None), 12.0f, 0.00001f);
 	TestEqual(TEXT("**3 days stored for 10 floors is held at half of them, 5**"), Run->EffectiveWalkDaysFor(Walk(10, 3.0f)),
 			  5.0f, 0.00001f);
@@ -407,8 +421,10 @@ bool FCataclysmEmpireTreeWalkConditionsTest::RunTest(const FString&)
  * depth. The figures are the ones the owner was shown:
  *
  *   the owner's tree     Pacing 10, Fleet Footed, Rapid Descent 10, Opportunist 5 and Tactical Entry, from their
- *                        account record: 20 x 0.99^10 x 0.975^10 x 0.88 = 12.36 days for 20 floors
- *   the control          the same tree without Rapid Descent: 20 x 0.99^10 x 0.88 = 15.92, so the node is worth 22%
+ *                        account record: 20 x 0.99^10 x 0.975^10 x 0.88 = 12.36 days for 20 floors, walked as
+ *                        12 since the owner's rule of 2026-12-21 that a walk is whole days, rounded to the nearest
+ *   the control          the same tree without Rapid Descent: 20 x 0.99^10 x 0.88 = 15.92, walked as 16, so the node
+ *                        is worth 22% before the rounding
  *   the whole stack      every share node, The Delver's 5, Opportunist's 5 alone on its city, a 51-floor dungeon
  *                        storing 39 days under a 12-day city upgrade: (39 - 5 - 5) x 0.6178 = 17.92, HELD AT 26, half
  *                        its 51 floors rounded up
@@ -472,13 +488,16 @@ bool FCataclysmEmpireTreeWalkRapidDescentTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("RAPID DESCENT: the owner's tree %.3f days for 20 floors (share %.4f), %.3f for 50; without "
 								 "Rapid Descent %.3f; the whole stack %.3f for 51 floors"),
 							Owner, Owners.WalkTimeFactor, OwnerFifty, Without, Stack));
+	// IN WHOLE DAYS SINCE 2026-12-21: each figure is the share of the walk rounded to the nearest day.
 	const float Share = FMath::Pow(0.99f, 10.0f) * FMath::Pow(0.975f, 10.0f) * 0.88f;
-	TestEqual(TEXT("the owner's tree: 20 x 0.99^10 x 0.975^10 x 0.88"), Owner, 20.0f * Share, 0.001f);
-	TestEqual(TEXT("which is about 12.4 days"), Owner, 12.36f, 0.01f);
-	TestEqual(TEXT("and 50 floors about 30.9"), OwnerFifty, 30.89f, 0.01f);
-	TestEqual(TEXT("the control without Rapid Descent: about 15.9"), Without, 15.92f, 0.01f);
+	TestEqual(TEXT("the owner's tree: 20 x 0.99^10 x 0.975^10 x 0.88, rounded"), Owner,
+			  FMath::RoundToFloat(20.0f * Share), 0.001f);
+	TestEqual(TEXT("which is 12.36, so 12 days"), Owner, 12.0f, 0.001f);
+	TestEqual(TEXT("and 50 floors 30.89, so 31"), OwnerFifty, 31.0f, 0.001f);
+	TestEqual(TEXT("the control without Rapid Descent: 15.92, so 16"), Without, 16.0f, 0.001f);
 	TestTrue(TEXT("Rapid Descent shortens the walk"), Owner < Without);
-	TestEqual(TEXT("by 0.975^10 of it"), Owner / Without, FMath::Pow(0.975f, 10.0f), 0.0001f);
+	TestEqual(TEXT("the control is 20 x 0.99^10 x 0.88, rounded"), Without,
+			  FMath::RoundToFloat(20.0f * FMath::Pow(0.99f, 10.0f) * 0.88f), 0.001f);
 	TestTrue(TEXT("set-up: the whole stack would take the walk below its minimum"), 29.0f * Share < 26.0f);
 	TestEqual(TEXT("**the whole stack, 51 floors: held at half of them rounded up, 26**"), Stack, 26.0f, 0.001f);
 	return true;
@@ -1028,6 +1047,282 @@ bool FCataclysmEmpireTreeWalkVeteranTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("VETERAN: %.4f without, %.4f with"), Awards[0], Awards[1]));
 	TestTrue(TEXT("set-up: the clear paid something"), Awards[0] > 0.0);
 	TestEqual(TEXT("1.3 times the award"), Awards[1], Awards[0] * 1.3, 0.0001);
+	return true;
+}
+
+
+// ---------------------------------------------------------------------------
+// Whole days -- the owner, 2026-12-21
+// ---------------------------------------------------------------------------
+
+/**
+ * THE OWNER, 2026-12-21: "for some reason i'm getting dungeon walk times of decimals. We've been over this, you can't
+ * have .x of a day. It's either a day or it isn't. ... it needs to round to the nearest whole number." The walk is
+ * rounded once, in `UCataclysmEmpireRun::EffectiveWalkDaysFor`, through `UCataclysmDayClock::WholeDays`; each floor is
+ * charged whole days by `WalkDaysForFloor`; a dungeon's timer is rounded where `UCataclysmSurgeScheduler::MakeDungeon`
+ * rolls it. `Cataclysm.WholeDayWalk.` IS A NEW GROUP and selects these and nothing else.
+ *
+ * The shares are written as `WalkTimeFactor` by hand so the fractions are known: 0.7 of 12 days is 8.4, 0.75 of 10 is
+ * 7.5 (exact in binary, so a true half), and 0.7 of 8 is 5.6. Each stays above half its floors, the minimum.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWholeDayWalkRoundingTest,
+	"Cataclysm.WholeDayWalk.AReducedWalkIsRoundedToTheNearestWholeDay",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWholeDayWalkRoundingTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	FCataclysmEmpireTreeBonuses Seven;
+	Seven.WalkTimeFactor = 0.7f;
+	FCataclysmEmpireTreeBonuses ThreeQuarters;
+	ThreeQuarters.WalkTimeFactor = 0.75f;
+	UCataclysmEmpireRun* SevenRun = QuietRun(2741, Seven);
+	UCataclysmEmpireRun* QuarterRun = QuietRun(2741, ThreeQuarters);
+
+	const float PointFour = SevenRun->EffectiveWalkDaysFor(Walk(12, 12.0f));
+	const float PointFive = QuarterRun->EffectiveWalkDaysFor(Walk(10, 10.0f));
+	const float PointSix = SevenRun->EffectiveWalkDaysFor(Walk(8, 8.0f));
+	AddInfo(FString::Printf(TEXT("WHOLE DAY ROUNDING: 8.4 is %.3f, 7.5 is %.3f, 5.6 is %.3f"), PointFour, PointFive,
+							PointSix));
+
+	TestEqual(TEXT("**0.7 of 12 is 8.4, rounded down to 8**"), PointFour, 8.0f);
+	TestEqual(TEXT("**0.75 of 10 is 7.5, rounded up to 8**"), PointFive, 8.0f);
+	TestEqual(TEXT("0.7 of 8 is 5.6, rounded up to 6"), PointSix, 6.0f);
+	TestEqual(TEXT("and shown so"), UCataclysmEmpireMapLayout::WalkDaysShown(PointFour), FString(TEXT("walk 8 days")));
+	return true;
+}
+
+/**
+ * A reduction that takes a walk below one day still costs one: a 1-floor dungeon at 0.3 of its walk would be 0.3 days,
+ * rounded to none, and a 2-floor dungeon at 0.1 would be 0.2. Both are held at the minimum, half the base depth rounded
+ * up, which is one day for either.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWholeDayWalkLeastTest,
+	"Cataclysm.WholeDayWalk.AWalkReducedBelowADayStillCostsOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWholeDayWalkLeastTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	FCataclysmEmpireTreeBonuses Steep;
+	Steep.WalkTimeFactor = 0.3f;
+	FCataclysmEmpireTreeBonuses Steeper;
+	Steeper.WalkTimeFactor = 0.1f;
+	const FCataclysmDungeon One = Walk(1, 1.0f);
+	const FCataclysmDungeon Two = Walk(2, 2.0f);
+	UCataclysmEmpireRun* SteepRun = QuietRun(2741, Steep);
+	UCataclysmEmpireRun* SteeperRun = QuietRun(2741, Steeper);
+	const float OneFloor = SteepRun->EffectiveWalkDaysFor(One);
+	const float TwoFloors = SteeperRun->EffectiveWalkDaysFor(Two);
+	AddInfo(FString::Printf(TEXT("WHOLE DAY LEAST: 1 floor at 0.3 %.3f, 2 floors at 0.1 %.3f"), OneFloor, TwoFloors));
+
+	TestEqual(TEXT("**0.3 of a day is one day**"), OneFloor, 1.0f);
+	TestEqual(TEXT("0.2 of a day is one day"), TwoFloors, 1.0f);
+	TestEqual(TEXT("and the one floor is charged that day"), SteepRun->WalkDaysForFloor(One, 1), 1);
+	TestEqual(TEXT("the two floors are charged one day between them"),
+			  SteeperRun->WalkDaysForFloor(Two, 1) + SteeperRun->WalkDaysForFloor(Two, 2), 1);
+	return true;
+}
+
+/**
+ * Every floor is charged whole days, the floors of a whole walk add up to exactly the figure the screen shows, and the
+ * clock spends exactly that many days with no part of one left over. Spent through `SpendFloorTime` outside a dungeon,
+ * where each whole day runs at once and gives a report, so the reports count the days. A 7-day walk over 10 floors is
+ * the case a float rate of 0.7 a floor got wrong. A walk left after 3 of its 10 floors has spent whole days only. The
+ * game mode's own call, `WalkDaysForFloor` of the floor just reached, is held by
+ * `tools/tests/test_empire_tree_walk_and_depth.py`.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWholeDayWalkFloorsTest,
+	"Cataclysm.WholeDayWalk.EveryFloorIsChargedWholeDaysAndAWalkSpendsTheFigureShown",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWholeDayWalkFloorsTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	struct FCase
+	{
+		int32 Floors;
+		float Factor;
+	};
+	const TArray<FCase> Cases = { { 10, 0.7f }, { 10, 0.75f }, { 3, 0.9f }, { 7, 0.85f }, { 25, 0.7f }, { 12, 0.7f } };
+	int32 Wrong = 0;
+	for (const FCase& Case : Cases)
+	{
+		FCataclysmEmpireTreeBonuses Bonuses;
+		Bonuses.WalkTimeFactor = Case.Factor;
+		UCataclysmEmpireRun* Run = QuietRun(2741, Bonuses);
+		const FCataclysmDungeon Dungeon = Walk(Case.Floors, static_cast<float>(Case.Floors));
+		const float Figure = Run->EffectiveWalkDaysFor(Dungeon);
+		const FString Shown = UCataclysmEmpireMapLayout::WalkDaysShown(Figure);
+
+		int32 Charged = 0;
+		int32 Reports = 0;
+		bool bEachAtMostCeil = true;
+		const int32 MostAFloor = FMath::CeilToInt(Figure / static_cast<float>(Case.Floors));
+		for (int32 Floor = 1; Floor <= Case.Floors; ++Floor)
+		{
+			const int32 Days = Run->WalkDaysForFloor(Dungeon, Floor);
+			bEachAtMostCeil &= Days >= 0 && Days <= MostAFloor;
+			Charged += Days;
+			Reports += Run->SpendFloorTime(static_cast<float>(Days)).Num();
+		}
+		AddInfo(FString::Printf(TEXT("WHOLE DAY FLOORS: %d floors at %.2f: \"%s\", charged %d, the clock ran %d days, %.4f "
+									 "of a day left"),
+								Case.Floors, Case.Factor, *Shown, Charged, Reports, Run->Clock->PartialDay));
+		const bool bRight = Shown == FString::Printf(TEXT("walk %d day%s"), Charged, Charged == 1 ? TEXT("") : TEXT("s"))
+			&& Reports == Charged && Run->Clock->PartialDay == 0.0f && bEachAtMostCeil;
+		Wrong += bRight ? 0 : 1;
+	}
+	TestEqual(TEXT("**every walk's floors add up to the figure shown, and the clock ran exactly that, nothing left**"),
+			  Wrong, 0);
+
+	// THE 7-DAY WALK OVER 10 FLOORS, LEFT AFTER 3: whole days, and no part of one carried.
+	FCataclysmEmpireTreeBonuses Seven;
+	Seven.WalkTimeFactor = 0.7f;
+	UCataclysmEmpireRun* Run = QuietRun(2741, Seven);
+	const FCataclysmDungeon Ten = Walk(10, 10.0f);
+	int32 Left = 0;
+	for (int32 Floor = 1; Floor <= 3; ++Floor)
+	{
+		Left += Run->SpendFloorTime(static_cast<float>(Run->WalkDaysForFloor(Ten, Floor))).Num();
+	}
+	AddInfo(FString::Printf(TEXT("WHOLE DAY LEFT EARLY: 3 of 10 floors of a 7-day walk ran %d days, %.4f of a day left"),
+							Left, Run->Clock->PartialDay));
+	TestEqual(TEXT("the walk is 7 days"), Run->EffectiveWalkDaysFor(Ten), 7.0f);
+	TestEqual(TEXT("3 of its 10 floors ran 2 whole days"), Left, 2);
+	TestEqual(TEXT("and carried no part of one"), Run->Clock->PartialDay, 0.0f);
+	return true;
+}
+
+/**
+ * NO WALK FIGURE REACHES THE SCREEN WITH A FRACTION, for every reduction the tree's share nodes can give: Pacing and
+ * Rapid Descent at every point count from 0 to 10, with and without Fleet Footed, added up through the real tables, on
+ * every depth from 1 to 60 floors. The figure is a whole number and its words hold no ".".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWholeDayWalkScreenTest,
+	"Cataclysm.WholeDayWalk.NoWalkFigureReachesTheScreenWithAFraction",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWholeDayWalkScreenTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	if (!TestNotNull(TEXT("set-up: DT_EmpireTreeEffects"), UCataclysmEmpireTree::LoadEffectTable()))
+	{
+		return false;
+	}
+	int32 Checked = 0;
+	int32 Fractions = 0;
+	int32 Reduced = 0;
+	FString First;
+	for (int32 PacingPoints = 0; PacingPoints <= 10; ++PacingPoints)
+	{
+		for (int32 RapidPoints = 0; RapidPoints <= 10; ++RapidPoints)
+		{
+			for (const bool bFleet : { false, true })
+			{
+				FCataclysmPassiveAllocation Tree;
+				if (PacingPoints > 0)
+				{
+					Tree.Add(Pacing, PacingPoints);
+				}
+				if (RapidPoints > 0)
+				{
+					Tree.Add(RapidDescent, RapidPoints);
+				}
+				if (bFleet)
+				{
+					Tree.Add(FleetFooted, 1);
+				}
+				UCataclysmEmpireRun* Run = QuietRun(2741, BonusesOf(Tree));
+				for (int32 Floors = 1; Floors <= 60; ++Floors)
+				{
+					const float Figure = Run->EffectiveWalkDaysFor(Walk(Floors, static_cast<float>(Floors)));
+					const FString Shown = UCataclysmEmpireMapLayout::WalkDaysShown(Figure);
+					++Checked;
+					Reduced += Figure < static_cast<float>(Floors) ? 1 : 0;
+					if (Figure != FMath::RoundToFloat(Figure) || Shown.Contains(TEXT(".")))
+					{
+						++Fractions;
+						if (First.IsEmpty())
+						{
+							First = FString::Printf(TEXT("Pacing %d, Rapid Descent %d, Fleet Footed %d, %d floors: %f, "
+														 "\"%s\""),
+													PacingPoints, RapidPoints, bFleet ? 1 : 0, Floors, Figure, *Shown);
+						}
+					}
+				}
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("WHOLE DAY SCREEN: %d walks checked, %d reduced, %d with a fraction%s%s"), Checked,
+							Reduced, Fractions, First.IsEmpty() ? TEXT("") : TEXT(", the first "), *First));
+	TestTrue(TEXT("set-up: the reductions reached most of the walks"), Reduced > Checked / 2);
+	TestEqual(TEXT("**no walk figure or its words holds a fraction**"), Fractions, 0);
+	return true;
+}
+
+/**
+ * A dungeon's timer is rolled as a whole number of days, and the screen's "days left" is the day it bites. Until
+ * 2026-12-21 the timer kept the fraction of its jitter, bit on the first whole day at or after it, and was printed
+ * rounded to the nearest, so a timer of 3.4 days showed "3 days left" and bit on the fourth. Forty dungeons rolled on
+ * an Outpost through `MakeDungeon`, each placed on the run's clock and counted down day by day to its resolve.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWholeDayWalkTimerTest,
+	"Cataclysm.WholeDayWalk.ARolledTimerIsWholeAndTheScreenShowsTheDayItBites",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWholeDayWalkTimerTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeWalkTest;
+
+	UCataclysmEmpireRun* Run = QuietRun(2741);
+	const FCataclysmCity* Outpost = FirstOf(*Run, ECataclysmCityTier::Outpost);
+	if (!TestNotNull(TEXT("set-up: an Outpost"), Outpost))
+	{
+		return false;
+	}
+	FRandomStream Stream(2121);
+	int32 Fractions = 0;
+	int32 Wrong = 0;
+	TSet<int32> Timers;
+	for (int32 Roll = 0; Roll < 40; ++Roll)
+	{
+		const FCataclysmDungeon Made = Run->Surges->MakeDungeon(8000 + Roll, *Outpost, Run->Day(), Stream);
+		Fractions += Made.ResolveDays != FMath::RoundToFloat(Made.ResolveDays) ? 1 : 0;
+		Timers.Add(FMath::RoundToInt(Made.ResolveDays));
+
+		Run->Dungeons.Add(Made);
+		Run->Clock->AddDungeon(Made.DungeonId, Made.Floors);
+		Run->Clock->SetResolveDays(Made.DungeonId, Made.ResolveDays);
+		const FString Line = UCataclysmEmpireMapLayout::CityDetailDungeonLine(Run, Made.DungeonId);
+		const int32 Shown = FMath::RoundToInt(Run->Clock->DaysUntilResolveFor(Made.DungeonId));
+
+		int32 Days = 0;
+		bool bBit = false;
+		while (!bBit && Days < 1000)
+		{
+			++Days;
+			bBit = Run->Clock->AdvanceDay().Contains(Made.DungeonId);
+		}
+		const bool bRight = bBit && Days == Shown && Line.Contains(FString::Printf(TEXT(", %d days left"), Shown));
+		if (!bRight)
+		{
+			++Wrong;
+			AddInfo(FString::Printf(TEXT("WHOLE DAY TIMER WRONG: %.3f days, shown %d, bit after %d: \"%s\""),
+									Made.ResolveDays, Shown, Days, *Line));
+		}
+		Run->Clock->Timers.Empty();
+		Run->Dungeons.Empty();
+	}
+	AddInfo(FString::Printf(TEXT("WHOLE DAY TIMER: 40 rolled, %d with a fraction, %d different timers, %d shown wrong"),
+							Fractions, Timers.Num(), Wrong));
+	TestEqual(TEXT("**every rolled timer is a whole number of days**"), Fractions, 0);
+	TestTrue(TEXT("and the jitter still varies them"), Timers.Num() > 1);
+	TestEqual(TEXT("**the days left shown is the day it bites, for every one**"), Wrong, 0);
 	return true;
 }
 

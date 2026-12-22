@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmRisenImps.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCommand.h"
@@ -40,8 +41,8 @@ namespace
 AActor* UCataclysmRisenImps::CurserOf(const AActor* Dying)
 {
 	UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Dying);
-	const FGameplayTag Curses = FGameplayTag::RequestGameplayTag(
-		FName(TEXT("Status.Debuff")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag NamedCurses(TEXT("Status.Debuff"));
+	const FGameplayTag Curses = NamedCurses.Get();
 	if (!Theirs || !Curses.IsValid())
 	{
 		return nullptr;
@@ -78,8 +79,8 @@ bool UCataclysmRisenImps::CarriesCurseLaidBy(const AActor* Carrier, const AActor
 		return false;
 	}
 	UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Carrier);
-	const FGameplayTag Curses = FGameplayTag::RequestGameplayTag(
-		FName(TEXT("Status.Debuff")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag NamedCurses(TEXT("Status.Debuff"));
+	const FGameplayTag Curses = NamedCurses.Get();
 	if (!Theirs || !Curses.IsValid())
 	{
 		return false;

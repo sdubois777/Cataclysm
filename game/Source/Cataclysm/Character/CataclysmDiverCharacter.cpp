@@ -39,13 +39,15 @@ ACataclysmDiverCharacter::ACataclysmDiverCharacter()
 	JogClipName = TEXT("Jog_Fwd");
 	// 1.400 s each, inside the 1.1 s interval only at 1.27 times their authored speed, under the 2.5 ceiling.
 	SwingClipNames = {TEXT("Primary_Attack_A_Fast"), TEXT("Primary_Attack_B_Fast")};
-	// NOT MEASURED: no Serath clip has been read by `tools/measure_attack_impact.py`, so each cut lands at once.
+	// NOT MEASURED: neither of these two has been read for the moment it connects, so each cut lands at once.
 	SwingStrikeSeconds = {};
 	// 1.567 s, its one death.
 	DeathClipNames = {TEXT("Death_Fwd")};
 	// IN THE ORDER OF `EnemyAbilities`: `RMB_Rise` (1.000 s) for the dive's wind-up, `E_Ability_Wing_Flap` (1.933 s).
 	AbilityClipNames = {TEXT("RMB_Rise"), TEXT("E_Ability_Wing_Flap")};
 	AbilityReleaseSeconds = {DiveReleaseSeconds, WingFlapReleaseSeconds};
+	// NOT THE DIVE, which carries it.
+	AbilitiesItStandsFor = {WingFlapAbility};
 	CapsuleHalfHeightCm = DiverCapsuleHalfHeight;
 	// FOUR SIDES, FOUR CLIPS, 1.067 to 1.467 s and additive.
 	SetHitReactionClipsIn(AnimationFolderPath, TEXT("HitReact_Front"), TEXT("HitReact_Back"), TEXT("HitReact_Left"),
@@ -130,6 +132,7 @@ void ACataclysmDiverCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Targ
 	// WHERE THE TARGET STANDS NOW, on the floor: the circle is drawn there, it lands there and it strikes round there.
 	const FVector Feet = FeetOf(this);
 	DiveLandsAt = DiveLandingFor(Feet, Target ? FeetOf(Target) : Feet);
+	bDiveLandingIsFixed = true;
 	// ITS LIFESPAN A BACKSTOP THAT OUTLASTS THE LANDING by a thinking interval, as its brain's own markers' do; the
 	// landing takes it away (`LandTheDive`), and so does a wind-up given up (`DropAbandonedOwnMarkers`).
 	MarkUntilTheStrike(DiveAbility, ACataclysmTelegraphMarker::ShowCircle(
@@ -141,7 +144,7 @@ void ACataclysmDiverCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Targ
 	UCataclysmSkillEffects::ApplyUntargetable(this, this, DiveWindUpSeconds);
 }
 
-void ACataclysmDiverCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, const FVector& /*AimedAt*/)
+void ACataclysmDiverCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt)
 {
 	if (!GetWorld())
 	{
@@ -149,6 +152,14 @@ void ACataclysmDiverCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, 
 	}
 	if (Index == DiveAbility)
 	{
+		// NO WIND-UP BEFORE IT MEANS NO LANDING FIXED: an echo of a dead Diver (Echoes of the Past) makes this one attack
+		// with none. It lands at its target's feet, where the circle would be, as an echo of a Rift Duelist cuts there.
+		// Until 2026-12-22 it landed at the middle of the map.
+		if (!bDiveLandingIsFixed)
+		{
+			DiveLandsAt = DiveLandingFor(FeetOf(this), Target ? FeetOf(Target) : AimedAt);
+		}
+		bDiveLandingIsFixed = false;
 		LandTheDive();
 	}
 	else if (Index == WingFlapAbility)

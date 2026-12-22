@@ -11,8 +11,10 @@
 class ACataclysmArenaGate;
 class ACataclysmArenaStands;
 class ACataclysmBreakablePillar;
+class ACataclysmNexusSeal;
 class UFXSystemComponent;
 class UInstancedStaticMeshComponent;
+class UMaterialInterface;
 class UStaticMeshComponent;
 class UStaticMesh;
 class UProceduralMeshComponent;
@@ -291,6 +293,70 @@ public:
 	static constexpr int32 ColosseumSectionsBuilt = 4;
 
 	// ----------------------------------------------------------------------
+	// The Void Cataclysm's Nexus room. Step 6 of the Void plan the owner approved on 2026-12-21: round and black, made
+	// in code, with five seals at its edge. Every figure is a judgement of this branch unless it says otherwise.
+	// ----------------------------------------------------------------------
+
+	/**
+	 * The radius of the Nexus room's wall at its inner face, in centimetres: 18 m from the middle, which is the actor's
+	 * location, so the room is 36 m across. SMALLER THAN THE ROUND BOSS ROOM'S 22 M, because the player has to reach a
+	 * lit seal in time and may have no movement skill: the page written for the owner on 2026-12-21 works that walk out.
+	 * 2 m beyond the furthest cell centre (`FCataclysmFloorGenerator::CataclysmNexusRoomRadiusCells`, asserted in
+	 * `CataclysmDungeonFloor.cpp`), the built rooms' rule. The wall is as thick and as tall as every wall
+	 * (`WallThicknessCm`, `WallHeightCm`), and the round floor reaches under all of it.
+	 */
+	static constexpr float NexusRoomWallRadiusCm = 1800.0f;
+
+	/** How many sides its round meshes have, as the round boss room's. The largest gap from a true circle is 0.54 cm. */
+	static constexpr int32 NexusRoomSides = 128;
+
+	/**
+	 * THE FIVE SEALS, the plan's number, stand 14.5 m from the middle and 72 degrees apart, the first along plus X, the
+	 * top of the screen. A seal is 3 m in radius (`ACataclysmNexusSeal::RadiusCm`), so its rim is 50 cm inside the wall
+	 * at its nearest and a body can stand on all of it. The player arrives along minus X, midway between two of them.
+	 */
+	static constexpr int32 NexusSealCount = 5;
+	static constexpr float NexusSealFromMiddleCm = 1450.0f;
+
+	/** Seal `Which`'s bearing from the middle, in degrees: 0 along plus X, turning towards plus Y. */
+	static double NexusSealBearingDegrees(int32 Which) { return 360.0 * Which / NexusSealCount; }
+
+	/** The middle of seal `Which` in world space, at the floor's height. */
+	FVector NexusSealMiddle(int32 Which) const;
+
+	/**
+	 * THE LINES ON THE FLOOR: a ring 6 m from the middle and one 10 m from it, a ring at the wall's foot, an arc from each
+	 * seal to the next through their middles, and a straight line from the middle to each seal. MARKS, AND NOTHING ELSE:
+	 * their section is made with no collision.
+	 *
+	 * WHY THEY ARE THERE. The Nexus draws the player slowly towards the middle for the whole fight, and on a black
+	 * floor with nothing on it a player would see no sign of being moved, nor where the floor ends at a black wall. The
+	 * straight lines point the way to a seal that is off the screen.
+	 *
+	 * DIM ENOUGH TO BE GROUND AND NOT AN EFFECT. The design document: "A world surface may not exceed 30% brightness."
+	 * The Void's purple is at 61.9%, and at this opacity over black it is at 29.6%.
+	 */
+	static constexpr float NexusInnerRingRadiusCm = 600.0f;
+	static constexpr float NexusOuterRingRadiusCm = 1000.0f;
+	static constexpr float NexusLineWidthCm = 10.0f;
+	static constexpr float NexusLineHeightCm = 1.0f;
+	static constexpr float NexusLineOpacity = 0.2f;
+
+	/**
+	 * The floor's colour, nearly black, the wall's, the Void's dark one, and the lines', the Void's purple, as hex
+	 * (`docs/Cataclysm_GDD_v2.md`, the visual themes). The Void Nexus's body is tinted with the last too.
+	 */
+	static const TCHAR* const NexusFloorColourHex;
+	static const TCHAR* const NexusWallColourHex;
+	static const TCHAR* const NexusLineColourHex;
+
+	/** The Nexus room's sections in `RoundRoom`: its floor and its wall, with collision, and its lines, without. */
+	static constexpr int32 NexusFloorSection = 0;
+	static constexpr int32 NexusWallSection = 1;
+	static constexpr int32 NexusLinesSection = 2;
+	static constexpr int32 NexusSectionsBuilt = 3;
+
+	// ----------------------------------------------------------------------
 	// Building
 	// ----------------------------------------------------------------------
 
@@ -422,6 +488,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Dungeon")
 	FIntPoint CellOfWorld(FVector World) const;
 
+	/**
+	 * `World` itself when somebody can stand there, else the middle of the nearest walkable cell, at the height of `World`.
+	 *
+	 * FOR WHAT A LOAD PUTS BACK. A save keeps where everybody stood and not the floor's cells, which are carved again from
+	 * the seed. When the generator has changed since, the same seed can carve rock where somebody stood.
+	 *
+	 * ONLY ON A FLOOR CARVED FROM ITS SEED. The four Cataclysm rooms are the same for every seed, and their round walls do
+	 * not follow the cells, so there it is always `World`.
+	 */
+	FVector OutOfTheRock(const FVector& World) const;
+
 	/** Where the player arrives, in world space. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Dungeon")
 	FVector EntranceWorld() const { return WorldOfCell(Plan.Entrance); }
@@ -469,6 +546,7 @@ public:
 
 	/**
 	 * A Cataclysm boss room's round floor and round wall, built in code, and empty on every other floor. Issue #3037.
+	 * The colosseum's sections and the Nexus room's are built in it too.
 	 *
 	 * A PROCEDURAL MESH, the engine's `ProceduralMeshComponent` plugin, which is on by default. The engine's basic
 	 * shapes have no ring, and a ring made once in the editor would be a binary asset nobody can read in a diff.
@@ -513,6 +591,15 @@ public:
 	bool IsColosseum() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmColosseum; }
 
 	/**
+	 * Whether the floor built is the Void Cataclysm's Nexus room: a round black floor, a round black wall and the lines
+	 * on the floor, the three sections of `RoundRoom`, rather than a block per cell; and its five seals.
+	 */
+	bool IsNexusRoom() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmNexusRoom; }
+
+	/** The Nexus room's seals, raised by `Build`, in order: five in the Nexus room, and none on any other floor. */
+	TArray<ACataclysmNexusSeal*> Seals() const;
+
+	/**
 	 * The colosseum's answers to its boss (slice W3): its centre, which is this actor's location, and the half-lengths of
 	 * its wall's inner face. Asked of any floor, it answers with the colosseum's figures round this actor; ask
 	 * `IsColosseum` first.
@@ -539,7 +626,8 @@ public:
 
 	/**
 	 * How many sections `RoundRoom` holds: two on a boss room, its floor and its wall; four on the colosseum, its floor,
-	 * its wall, its centre stone and its paths; and none on any other floor.
+	 * its wall, its centre stone and its paths; three on the Nexus room, its floor, its wall and its lines; and none on
+	 * any other floor.
 	 */
 	int32 RoundRoomSectionCount() const;
 
@@ -634,6 +722,23 @@ private:
 
 	/** Destroys every section `ColosseumStands` holds and empties it. */
 	void DestroyColosseumStands();
+
+	/** `Build`'s Nexus room: the three sections and the five seals. */
+	bool BuildTheNexusRoom();
+
+	/** See `Seals`. Destroyed and emptied by `Build`, and by the floor's own end, as the gates are. */
+	TArray<TWeakObjectPtr<ACataclysmNexusSeal>> NexusSeals;
+
+	/** Destroys every seal `NexusSeals` holds and empties it. */
+	void DestroyNexusSeals();
+
+	/** The project's lit stone, which the Nexus room's floor and wall are drawn with, each in its own colour. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> NexusStone;
+
+	/** The telegraph markers' unlit material, which the Nexus room's lines are drawn with. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> NexusLinePaint;
 
 	/** Draws the graveyard's arch, steps and bier; `Build` hides them first on every floor. */
 	void DressTheGraveyard();

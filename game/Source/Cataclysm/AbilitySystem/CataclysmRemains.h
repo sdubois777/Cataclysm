@@ -58,7 +58,8 @@ struct FCataclysmRemainsAilment
  *
  * WHAT IS SEEN: a low bone-white disc on the floor where the creature stood, seen by its owner only
  * (`UPrimitiveComponent::SetOnlyOwnerSee`), and the tag "Remains" drawn over it by `ACataclysmHUD` for the player whose
- * remains they are. NOTHING COLLIDES; nothing ticks.
+ * remains they are; a player with Grave Robber reads the rarity there too, "Elite remains" (`UCataclysmRemains::TagOf`).
+ * NOTHING COLLIDES; nothing ticks.
  *
  * NOT SAVED, as a Soul is not.
  */
@@ -73,7 +74,7 @@ public:
 	/** How long remains last with nothing lengthening them: Bone Fuse's "lasting 10 seconds". */
 	static constexpr float BaseSeconds = 10.0f;
 
-	/** The words on its tag. */
+	/** The words on its tag, for a player its rarity changes nothing for. */
 	static const TCHAR* NameText;
 
 	/** The one colour its tag and its disc are drawn in: bone white, which no rarity of gear or of enemy uses. */
@@ -150,6 +151,8 @@ public:
 	static const TCHAR* PassAilmentsStat;
 	/** Fallen Again: the per cent chance a follower killed leaves remains. Flat. */
 	static const TCHAR* FollowerLeavesChanceStat;
+	/** Grave Robber: whether a minion raised on remains takes the dead creature's rarity (`RarityTakenFrom`). Flat. */
+	static const TCHAR* TakesRarityStat;
 
 	/** The tag a minion raised on remains carries, which Raised on Bones' rows require. */
 	static const TCHAR* RaisedOnRemainsTagName;
@@ -157,6 +160,9 @@ public:
 
 	/** How far a detonation reaches from the remains: Mantle of Bone's "within 3 metres". */
 	static constexpr float DetonationRadiusCm = 300.0f;
+
+	/** The highest rung of the enemies' rarity a raise takes, the Herald's: "A Boss counts as a Herald" (Grave Robber). */
+	static constexpr int32 HighestRarityTaken = 3;
 
 	/**
 	 * A roll a test pins, in per cent, or below nought to roll. Read by Two From One and Fallen Again: each succeeds
@@ -203,17 +209,37 @@ public:
 
 	/**
 	 * Gravefinder: the remains a minion `Summoner`'s summon skill raises at `RisePoint` is raised on, the nearest of
-	 * its own within `RaiseReachMetresStat` metres; null with none, or with no Gravefinder.
+	 * its own within `RaiseReachMetresStat` metres; null with none, or with no Gravefinder. `Fits`, when given, is asked of
+	 * each from the nearest on, and one it refuses is passed over: "The nearest remains you have room for are used", because
+	 * with Grave Robber a rarer creature's cost more Fervour to raise on.
 	 */
-	static ACataclysmRemainsMarker* ChooseToRaiseOn(const AActor* Summoner, const FVector& RisePoint);
+	static ACataclysmRemainsMarker* ChooseToRaiseOn(const AActor* Summoner, const FVector& RisePoint,
+													const TFunction<bool(const ACataclysmRemainsMarker*)>& Fits = nullptr);
+
+	/**
+	 * GRAVE ROBBER, the owner's Necromancer tree edit of 2026-12-21: "Minions raised on an Elite's, Legendary's or Herald's
+	 * remains have that rarity's size and extra health and damage, and reserve 1.5, 2 or 3 times the Fervour. A Boss counts
+	 * as a Herald." The rung of the enemies' rarity a minion `Summoner` raises on `Remains` takes. 0, a Common's, which
+	 * changes nothing: without `TakesRarityStat`, and for the remains of a Common creature or of a minion.
+	 */
+	static int32 RarityTakenFrom(const AActor* Summoner, const ACataclysmRemainsMarker* Remains);
+
+	/**
+	 * The words on the tag `Viewer` sees over `Remains`: "Remains", or "Elite remains", "Legendary remains" and "Herald
+	 * remains" when a minion raised on them would take that rarity. ONLY THEN, a judgement: for a player without Grave
+	 * Robber the rarity changes nothing about a raise.
+	 */
+	static FString TagOf(const AActor* Viewer, const ACataclysmRemainsMarker* Remains);
 
 	/** Bone-Bound: `Reserve` less `ReservePercentLessStat` per cent, never below nought. */
 	static float ReserveOnRemains(const AActor* Summoner, float Reserve);
 
 	/**
 	 * Raise `Minion` on `Remains`: it carries `RaisedOnRemainsTag` (and its health is taken again with Raised on Bones'
-	 * rows), `minion_raised_on_remains` is raised on its summoner naming it, and the remains are consumed unless Two
-	 * From One's roll keeps them, which raises `remains_consumed`. Called by `UCataclysmSummonSkill::SummonOne`.
+	 * rows), it takes the dead creature's rarity when the summoner holds Grave Robber (`RarityTakenFrom`: its size, and its
+	 * health and damage over a Common's), `minion_raised_on_remains` is raised on its summoner naming it, and the remains are
+	 * consumed unless Two From One's roll keeps them, which raises `remains_consumed`. Called by
+	 * `UCataclysmSummonSkill::SummonOne`.
 	 *
 	 * @return whether the remains were consumed
 	 */

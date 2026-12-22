@@ -3865,25 +3865,29 @@ public:
 	 *
 	 * "Every enemy you kill has a chance to spawn a parasitic voidling. If the voidling reaches you, it
 	 * will attach to you and siphon your power, reducing your damage, resistances, and movement speed.
-	 * The voidling can be removed by standing in a "light" zone, but these are rare."
+	 * The voidling can be removed by standing in a "light" zone, but these are rare: this modifier puts
+	 * only one on each floor."
 	 *
-	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-25. The row states no
+	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-25. The row states no other
 	 * figure; every figure here is a play-test value:
 	 * - A CREATURE THE PLAYER KILLS HAS `VoidParasiteChancePercent` OF LEAVING A VOIDLING where it died,
 	 *   the kill read as Demon Prince reads it. A floor source, and a death that pays nothing -- a
 	 *   voidling's own among them -- leaves none.
-	 * - A VOIDLING IS AN IMP AT COMMON, "Voidling" under its bar, keeping the Imp's attack. It pays
-	 *   nothing, is raised by the rule and is not one of the floor's creatures. Killed first, it
-	 *   attaches nothing.
-	 * - WITHIN `VoidParasiteAttachCm` OF THE PLAYER ON A BEAT IT ATTACHES: it is gone, and the player
-	 *   carries one more stack, at most `VoidParasiteMostStacks`.
+	 * - A VOIDLING IS `ACataclysmVoidlingCharacter` AT COMMON, "Voidling" under its bar, with the Imp's
+	 *   figures (an Imp with a mark on it until 2026-12-21). One this rule leaves pays nothing and is not
+	 *   one of the floor's creatures. Killed first, it attaches nothing.
+	 * - WITHIN `VoidParasiteAttachCm` OF THE PLAYER ON A BEAT IT ATTACHES, unless something stops it acting,
+	 *   it flees or it fights for the player (`ACataclysmVoidlingCharacter::MayClingTo`): it is gone, and the
+	 *   player carries one more stack, at most `VoidParasiteMostStacks`. EVERY VOIDLING DOES THIS, on any
+	 *   floor and wherever it came from, since step 5b of the Void plan.
 	 * - EACH STACK TAKES `VoidParasitePercentPerStack` OFF ATTACK DAMAGE AND SPELL DAMAGE, as "more"
 	 *   multipliers as the enchantment "You deal 20%-35% less damage" writes them; OFF ALL EIGHT
 	 *   RESISTANCES in the form The Nihil's Embrace and Chaos Touched use, a More-bucket multiplier, so
 	 *   six per cent OF the resistance and not six points of it; AND OFF MOVEMENT SPEED.
 	 * - ONE LIGHT ZONE A FLOOR, `VoidParasiteLightRadiusCm` across the radius, at least
 	 *   `EternalChorusApartCm` from the entrance, visible and doing no damage. Standing in it clears every
-	 *   stack. It stays. A Horde arena has one, kept for its waves.
+	 *   stack. It stays. A Horde arena has one, kept for its waves. ANY LIGHT ZONE CLEARS THEM, Shadowy
+	 *   Enemies' among them; a Void floor without this row has `VoidFloorLightZonesPerFloor` of its own.
 	 * - STACKS CLEAR WHEN THE FLOOR ENDS; a Horde arena keeps them for its waves.
 	 */
 	static const TCHAR* VoidParasiteKey;
@@ -7337,6 +7341,17 @@ public:
 	static constexpr float ShadowyEnemiesLightRadiusCm = 400.0f;
 	static constexpr float ShadowyEnemiesFireExposureSeconds = 4.0f;
 
+	/**
+	 * How many light zones a Void dungeon's floor has of its own, for the voidlings its groups bring: as many as Shadowy
+	 * Enemies puts on a floor, and one more at the stairs where a boss stands, as that row does. A FLOOR WITH VOID
+	 * PARASITE KEEPS ITS ONE, because its words are that they are rare. The coordinating session's ruling of 2026-12-21
+	 * (step 5b of the Void plan); a play-test value.
+	 */
+	static constexpr int32 VoidFloorLightZonesPerFloor = ShadowyEnemiesLightZonesPerFloor;
+
+	static_assert(VoidFloorLightZonesPerFloor > VoidParasiteLightZonesPerFloor,
+		"Void Parasite calls its light rare, and a Void floor without it has no more.");
+
 	static_assert(TrialOfEnduranceDamageMultiplier == 2.0f && TrialOfEnduranceResistanceMultiplier == 2.0f,
 		"The row says doubled damage and resistances.");
 	static_assert(TrialOfEnduranceSeconds > 0.0f, "A trial that has run out before it starts is not the row.");
@@ -8595,7 +8610,8 @@ public:
 
 	/**
 	 * What a Corrupted Stalker's maximum health is multiplied by at a tier, 1 to 8, held at the end above and below:
-	 * 0.23, 0.38, 0.42, 0.46, 0.45, 0.51, 0.49, 0.46 since the re-fit of 2026-11-25 for the whole-number affix ranges and the enemy
+	 * 0.23, 0.38, 0.36, 0.37, 0.38, 0.46, 0.49, 0.47 since tiers 3 to 8 were scaled from tier 2 on 2026-12-21. Tiers 3 to 8
+	 * were 0.42, 0.46, 0.45, 0.51, 0.49, 0.46 from the re-fit of 2026-11-25 for the whole-number affix ranges and the enemy
 	 * rebalance (issues #2883 and #2884), from window ar-w1's measurement. It was 0.49, 0.77, 0.87, 1.01, 1.06, 1.04,
 	 * 1.19, 1.15 until then, and 0.49, 0.76, 0.91, 1.07, 1.15, 1.15, 1.32, 1.33 until the re-fit of 2026-10-30 for issue
 	 * #1569. Ruled by the coordinating session on 2026-10-26 from the fight model
@@ -8608,8 +8624,9 @@ public:
 
 	/**
 	 * What a Corrupted Stalker's attack damage is multiplied by at a tier, 1 to 8, held at the end above and below:
-	 * 0.05, 0.07, 2.20, 3.43, 5.11, 6.93, 9.80, 13.43 since tier 2's damage scale fell from 0.314 to 0.0208 on 2026-12-19
-	 * (tier 2 was 1.00 until then); 0.05, 1.00, 2.20, ... since the re-fit of 2026-11-25 (issues #2883 and #2884), and 0.06, 0.58, 1.01, 1.39,
+	 * 0.05, 0.58, 0.58, 0.60, 0.66, 0.68, 0.93, 1.26 since tiers 3 to 8 were scaled from tier 2 on 2026-12-21. Tiers 3 to 8
+	 * were 2.20, 3.43, 5.11, 6.93, 9.80, 13.43 until then; tier 2 was 1.00 until 2026-12-19, then 0.07 and 0.05, and 0.58
+	 * since 2026-12-20. 0.05, 1.00, 2.20, ... since the re-fit of 2026-11-25 (issues #2883 and #2884), and 0.06, 0.58, 1.01, 1.39,
 	 * 1.68, 1.86, 2.40, 2.97 before it. It was 1.12, 2.12, 2.76, 3.04, 3.08, 2.95, 3.32, 3.68 until the
 	 * re-fit of 2026-10-30 for issue #1569, and 0.22 at tier 1 until issue #2749 cut tier 1's damage scale from 0.20 to
 	 * 0.05 on 2026-11-19. Ruled with the health multiplier: the multiplier at which it deals
@@ -8620,9 +8637,9 @@ public:
 	 * scale, and the result is multiplied by `UCataclysmEnemyScore::DamageScale(Tier, Ring)` over the Outpost's, because
 	 * the Boss it is set beside hits that much harder there and the fit is linear in the Boss's damage. At tier 1: 0.05
 	 * on an Outpost, 0.10 on a Bulwark, 0.12 on a Sanctuary, 0.07 on the Pillar since the re-fit of 2026-11-25 (0.06,
-	 * 0.12, 0.144 and 0.084 before it); the same four at tier 2 since 2026-12-19, when tier 2 began to rise by ring;
-	 * tiers 3 to 8 are the same on every ring. Ruled by the coordinating session on 2026-11-19 and for tier 2 on
-	 * 2026-12-19. `sim/cataclysm_sim/fight.py`'s `damage_multiplier` is the
+	 * 0.12, 0.144 and 0.084 before it); the same ratios at tier 2 since 2026-12-19, when tier 2 began to rise by
+	 * ring, and at tiers 3 to 8 since 2026-12-21 (the same on every ring until then). Ruled by the coordinating session on
+	 * those three days. `sim/cataclysm_sim/fight.py`'s `damage_multiplier` is the
 	 * same arithmetic.
 	 */
 	static float CorruptedStalkerDamageMultiplier(int32 DifficultyTier,

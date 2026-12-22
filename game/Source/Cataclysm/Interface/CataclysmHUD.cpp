@@ -4,6 +4,7 @@
 #include "Cataclysm.h"
 #include "Dungeon/CataclysmFloorObject.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
@@ -11,15 +12,18 @@
 #include "AbilitySystem/CataclysmRemains.h"
 #include "AbilitySystem/CataclysmSiphon.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmWadeIn.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmVoidNexusCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
+#include "Dungeon/CataclysmNexusSeal.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineTypes.h"
@@ -43,6 +47,13 @@
 #include "Items/CataclysmLootFilter.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
+#include "ProfilingDebugging/CsvProfiler.h"
+
+// WHAT A CSV PROFILE CAPTURE RECORDS OF THIS DISPLAY: how long each part of it took in a frame, one column a part, such
+// as `CataclysmHud/GameThread/StatusLines`; and `CataclysmHud/NearTheScreen`, how many characters `FindOverheads` found.
+// The frame benchmark reads them. Nothing is recorded unless a capture is running, and a build without the profiler
+// compiles them out.
+CSV_DEFINE_CATEGORY(CataclysmHud, true);
 
 ACataclysmHUD::ACataclysmHUD()
 {
@@ -54,6 +65,7 @@ ACataclysmHUD::ACataclysmHUD()
 
 void ACataclysmHUD::DrawHUD()
 {
+	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(CataclysmHud);
 	Super::DrawHUD();
 
 	// A HEADS-UP DISPLAY WITH NO CANVAS IS NOT AN ERROR. PostRender only
@@ -108,20 +120,21 @@ void ACataclysmHUD::DrawHUD()
 		DrawEmpireStatusBar();
 	}
 
+	const TArray<FOverhead> Overheads = FindOverheads();
 	if (UCataclysmCombatOverlay::OverheadBarsEnabled())
 	{
-		DrawOverheadBars();
+		DrawOverheadBars(Overheads);
 	}
 
 	if (UCataclysmCombatOverlay::RarityNamesEnabled())
 	{
-		DrawRarityNames();
+		DrawRarityNames(Overheads);
 	}
 
 	// UNDER THE BAR, WHICH THE RARITY NAME DOES NOT USE. Issue #1515.
 	if (UCataclysmCombatOverlay::OverheadBarsEnabled())
 	{
-		DrawStatusLines();
+		DrawStatusLines(Overheads);
 	}
 
 	DrawDamageNumbers();
@@ -135,15 +148,22 @@ void ACataclysmHUD::DrawHUD()
 	// WHAT THE LAST DEATH COST, for a few seconds after standing back up. Issue #41, 2026-11-02.
 	DrawDeathCostNotice();
 	DrawSkillPoolNotice();
+	DrawDoubleWarning();
+	DrawTimedClock();
 
 	// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
 	DrawResumeHoldLine();
 
-	// AN ARROW AT THE SCREEN'S EDGE FOR EACH ACTIVE HEADSTONE OFF SCREEN. Row 11 of the Death boss.
+	// AN ARROW AT THE SCREEN'S EDGE FOR EACH ACTIVE HEADSTONE OFF SCREEN, row 11 of the Death boss, and for each lit seal
+	// off screen in the Void Nexus's room.
 	if (UCataclysmOffScreenArrow::Enabled())
 	{
-		DrawHeadstoneArrows();
+		DrawBossFightArrows();
 	}
+
+	// AND ONE FOR THE NEAREST LIGHT WHILE VOIDLINGS CLING TO THE PLAYER. NOT BEHIND THE HEADSTONES' SWITCH, which says
+	// what it is for: light is the only thing that takes them off. Step 5b of the Void plan.
+	DrawLightArrow();
 
 	// THE CATACLYSM BOSS'S BAR, AND THE CREATURE PANEL UNDER IT. Issue #3037, slice S4.
 	BossBarBottomPx = -1.0f;
@@ -161,43 +181,77 @@ void ACataclysmHUD::DrawHUD()
 	}
 }
 
-void ACataclysmHUD::DrawHeadstoneArrows()
+void ACataclysmHUD::DrawBossFightArrows()
 {
-	UWorld* World = GetWorld();
-	if (!World || !Canvas)
+	const UWorld* World = GetWorld();
+	if (!World)
 	{
 		return;
 	}
-	const FVector2D Screen(Canvas->SizeX, Canvas->SizeY);
-	const FLinearColor Fill = UCataclysmCombatOverlay::ColourFromHex(ACataclysmSoulEmber::ColourHex);
-	const FLinearColor Edge = UCataclysmCombatOverlay::ColourFromHex(UCataclysmCombatOverlay::BarBackingHex);
+	const FLinearColor Ember = UCataclysmCombatOverlay::ColourFromHex(ACataclysmSoulEmber::ColourHex);
 	for (const ACataclysmHeadstoneCharacter* Stone :
 		 UCataclysmOffScreenArrow::HeadstonesToPointAt(World->GetAuthGameMode<ACataclysmDungeonGameMode>()))
 	{
-		const FVector Projected = Project(
-			Stone->GetActorLocation() + FVector(0.0, 0.0, UCataclysmOffScreenArrow::AnchorHeightCm), /*bClampToZeroPlane=*/false);
-		const FCataclysmEdgeArrow Arrow = UCataclysmOffScreenArrow::ArrowFor(Projected, Screen, HudScale);
-		if (!Arrow.bShown)
-		{
-			continue;
-		}
-		FVector2D Point;
-		FVector2D Left;
-		FVector2D Right;
-		UCataclysmOffScreenArrow::CornersOf(Arrow, Point, Left, Right, HudScale);
-
-		// FILLED WITH LINES FROM ITS POINT TO ITS BASE: the HUD draws no triangle without a new module dependency (the
-		// engine's triangle item needs RenderCore's white texture), and lines are what it already draws. Then its outline.
-		constexpr int32 Strokes = 12;
-		for (int32 Stroke = 0; Stroke <= Strokes; ++Stroke)
-		{
-			const FVector2D To = FMath::Lerp(Left, Right, static_cast<double>(Stroke) / Strokes);
-			DrawLine(Point.X, Point.Y, To.X, To.Y, Fill, Px(2.0f));
-		}
-		DrawLine(Point.X, Point.Y, Left.X, Left.Y, Edge, Px(1.0f));
-		DrawLine(Left.X, Left.Y, Right.X, Right.Y, Edge, Px(1.0f));
-		DrawLine(Right.X, Right.Y, Point.X, Point.Y, Edge, Px(1.0f));
+		DrawEdgeArrowTo(Stone->GetActorLocation() + FVector(0.0, 0.0, UCataclysmOffScreenArrow::AnchorHeightCm), Ember);
 	}
+	const FLinearColor Lit = UCataclysmCombatOverlay::ColourFromHex(ACataclysmNexusSeal::LitColourHex);
+	for (const ACataclysmNexusSeal* Seal :
+		 UCataclysmOffScreenArrow::SealsToPointAt(ACataclysmDungeonGameMode::CataclysmBossIn(this)))
+	{
+		DrawEdgeArrowTo(Seal->GetActorLocation(), Lit);
+	}
+}
+
+void ACataclysmHUD::DrawLightArrow()
+{
+	const UWorld* World = GetWorld();
+	const APawn* Player = GetOwningPawn();
+	if (!World || !Player)
+	{
+		return;
+	}
+	FVector Light = FVector::ZeroVector;
+	if (!UCataclysmOffScreenArrow::LightToPointAt(World->GetAuthGameMode<ACataclysmDungeonGameMode>(),
+												  Player->GetActorLocation(), Light))
+	{
+		return;
+	}
+	// IN THE COLOUR THE LIGHT ITSELF IS DRAWN IN, Celestial's, so the arrow and what it points at look alike.
+	FLinearColor Fill = FLinearColor::White;
+	FLinearColor Second = Fill;
+	UCataclysmElementVisuals::ColoursFor(FName(TEXT("Celestial")), Fill, Second);
+	DrawEdgeArrowTo(Light, Fill);
+}
+
+void ACataclysmHUD::DrawEdgeArrowTo(const FVector& Where, const FLinearColor& Fill)
+{
+	if (!Canvas)
+	{
+		return;
+	}
+	const FCataclysmEdgeArrow Arrow = UCataclysmOffScreenArrow::ArrowFor(
+		Project(Where, /*bClampToZeroPlane=*/false), FVector2D(Canvas->SizeX, Canvas->SizeY), HudScale);
+	if (!Arrow.bShown)
+	{
+		return;
+	}
+	FVector2D Point;
+	FVector2D Left;
+	FVector2D Right;
+	UCataclysmOffScreenArrow::CornersOf(Arrow, Point, Left, Right, HudScale);
+
+	// FILLED WITH LINES FROM ITS POINT TO ITS BASE: the HUD draws no triangle without a new module dependency (the
+	// engine's triangle item needs RenderCore's white texture), and lines are what it already draws. Then its outline.
+	constexpr int32 Strokes = 12;
+	for (int32 Stroke = 0; Stroke <= Strokes; ++Stroke)
+	{
+		const FVector2D To = FMath::Lerp(Left, Right, static_cast<double>(Stroke) / Strokes);
+		DrawLine(Point.X, Point.Y, To.X, To.Y, Fill, Px(2.0f));
+	}
+	const FLinearColor Edge = UCataclysmCombatOverlay::ColourFromHex(UCataclysmCombatOverlay::BarBackingHex);
+	DrawLine(Point.X, Point.Y, Left.X, Left.Y, Edge, Px(1.0f));
+	DrawLine(Left.X, Left.Y, Right.X, Right.Y, Edge, Px(1.0f));
+	DrawLine(Right.X, Right.Y, Point.X, Point.Y, Edge, Px(1.0f));
 }
 
 void ACataclysmHUD::AddDamageNumber(const FCataclysmDamageNumber& Number)
@@ -329,6 +383,24 @@ float ACataclysmHUD::OutlineSpreadFor(float Sized)
 	return FMath::Max(1.0f, FMath::RoundToFloat(Sized));
 }
 
+float ACataclysmHUD::OverheadNameTop(float AnchorY, float LineHeight, float Scale)
+{
+	return AnchorY - LineHeight - UCataclysmCombatOverlay::RarityNameGapPx * Scale - BarBackingInsetPx * Scale;
+}
+
+float ACataclysmHUD::OverheadStatusTop(float AnchorY, float Scale)
+{
+	return AnchorY + OverheadBarHeightPx * Scale + BarBackingInsetPx * Scale
+		+ UCataclysmCombatOverlay::RarityNameGapPx * Scale;
+}
+
+float ACataclysmHUD::OverheadReach(float LineHeight, float Scale)
+{
+	// THE STATUS LINE'S LOWER EDGE IS THE FURTHEST: the name starts from the anchor and not from under the bar.
+	return OverheadStatusTop(0.0f, Scale) + LineHeight
+		+ OutlineSpreadFor(UCataclysmCombatOverlay::RarityNameScale * TextScale * Scale);
+}
+
 TArray<FCataclysmPlacedText> ACataclysmHUD::PoolTextOnBar(const FString& Figures, const FString& Reserved,
 														  const FBox2D& Bar, float BandShare, float ScaleMost,
 														  FCataclysmMeasureText Measure)
@@ -437,6 +509,7 @@ void ACataclysmHUD::DrawOutlinedText(const FString& Text,
 
 void ACataclysmHUD::DrawEmpireStatusBar()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, EmpireStatusBar);
 	// THE FIGURES EVERY FRAME, AND THEY ARE A FEW INTEGERS: the run's dungeon count, its day, the days owed and one
 	// pass over its dungeons into a set held inline.
 	const FCataclysmEmpireStatusFacts Facts = UCataclysmEmpireStatusBar::FactsForWorld(this);
@@ -471,13 +544,25 @@ void ACataclysmHUD::DrawEmpireStatusBar()
 
 void ACataclysmHUD::DrawPlayerPool(float Top, float Current, float Maximum,
 								   const TCHAR* FillHex, float Reserved,
-								   const TCHAR* ReservedHex, bool bLabelReserved)
+								   const TCHAR* ReservedHex, bool bLabelReserved,
+								   float Counted)
 {
 	const float Left = Px(PlayerBarMarginPx);
 
 	DrawBar(Left, Top, Px(PlayerBarWidthPx), Px(PlayerBarHeightPx),
 			UCataclysmCombatOverlay::BarFractionFor(Current, Maximum),
 			UCataclysmCombatOverlay::ColourFromHex(FillHex), 1.0f);
+
+	// THE PART THAT IS OWED, WHILE IT COUNTS AS MISSING (Deficit): the end of the fill, down to the health the
+	// character counts as having.
+	if (Counted >= 0.0f && Counted < Current)
+	{
+		const float From = UCataclysmCombatOverlay::BarFractionFor(Counted, Maximum);
+		const float To = UCataclysmCombatOverlay::BarFractionFor(Current, Maximum);
+		DrawBar(Left + Px(PlayerBarWidthPx) * From, Top,
+				Px(PlayerBarWidthPx) * (To - From), Px(PlayerBarHeightPx), 1.0f,
+				UCataclysmCombatOverlay::ColourFromHex(UCataclysmCombatOverlay::HealthOwedHex), 1.0f);
+	}
 
 	// THE RESERVED PART, AT THE END THE FILL CAN NEVER REACH. Issue #1833. Its
 	// share of the bar is the same fraction the fill uses, so a character with
@@ -515,7 +600,9 @@ void ACataclysmHUD::DrawPlayerPool(float Top, float Current, float Maximum,
 	// one thing a health readout must not say about somebody still standing.
 	//
 	// EACH INSIDE THE BAR, the figures in the part the fill reaches and the label in the band: `PoolTextOnBar`.
-	DrawPoolText(UCataclysmCombatOverlay::PoolTextFor(Current, Maximum), ReservedLabel,
+	// HEALTH THAT COUNTS AS LESS THAN IT IS SAYS SO AFTER ITS FIGURES (Deficit), and Fervour that counts as more (Low Life).
+	DrawPoolText(UCataclysmCombatOverlay::PoolTextFor(Current, Maximum)
+					 + UCataclysmCombatOverlay::CountsAsTextFor(Current, Counted), ReservedLabel,
 				 FBox2D(FVector2D(Left, Top), FVector2D(Left + Px(PlayerBarWidthPx), Top + Px(PlayerBarHeightPx))), Band);
 }
 
@@ -539,6 +626,48 @@ void ACataclysmHUD::DrawSkillPoolNotice()
 	const float Room = static_cast<float>(Canvas->SizeX) * SkillPoolNoticeWidthShare;
 	const float Scale = (Widest > Room && Widest > 0.0f) ? SkillPoolNoticeScale * Room / Widest : SkillPoolNoticeScale;
 	DrawTextCentred(Notice, FLinearColor::White, Canvas->SizeX * 0.5f, Canvas->SizeY * SkillPoolNoticeTopShare, Scale);
+}
+
+void ACataclysmHUD::DrawDoubleWarning()
+{
+	// NOTHING HERE DECIDES ANYTHING: when it is said is the dungeon game mode's, its words are `FCataclysmDoubleWarning`'s
+	// and whether it is still up is the pawn's. Issue #2693. Drawn as `DrawSkillPoolNotice` draws its own.
+	const ACataclysmPlayerCharacter* Player = Cast<ACataclysmPlayerCharacter>(GetOwningPawn());
+	const UWorld* World = GetWorld();
+	if (Player == nullptr || World == nullptr || Canvas == nullptr)
+	{
+		return;
+	}
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	if (!Player->DoubleWarningIsUpAt(Now))
+	{
+		return;
+	}
+	const FString Warning = Player->DoubleWarningAt(Now);
+	const float Widest = static_cast<float>(MeasureTextCentred(Warning, 0.0f, 0.0f, DoubleWarningScale).GetSize().X);
+	const float Room = static_cast<float>(Canvas->SizeX) * DoubleWarningWidthShare;
+	const float Scale = (Widest > Room && Widest > 0.0f) ? DoubleWarningScale * Room / Widest : DoubleWarningScale;
+	DrawTextCentred(Warning, FLinearColor::White, Canvas->SizeX * 0.5f, Canvas->SizeY * DoubleWarningTopShare, Scale);
+}
+
+void ACataclysmHUD::DrawTimedClock()
+{
+	const ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld());
+	if (Mode == nullptr || Canvas == nullptr || !Mode->ClockOfTheWalk().IsRunning())
+	{
+		return;
+	}
+	const float Left = Mode->ClockOfTheWalk().SecondsLeft();
+	const FBox2D Clock = DrawTextCentred(FCataclysmTimedClock::Shown(Left),
+										 Left <= FCataclysmTimedClock::SecondsThatWarn ? FLinearColor::Red
+																					   : FLinearColor::White,
+										 Canvas->SizeX * 0.5f, Canvas->SizeY * TimedClockTopShare, TimedClockScale);
+	const int32 Items = FCataclysmTimedClock::LastBossItems(Mode->ChooseTotalFloors()) + Mode->ItemsMoreForTheTimeLeft();
+	if (Items > 0) // None in a dungeon of one floor, which has no boss.
+	{
+		DrawTextCentred(FCataclysmTimedClock::LootLine(Items), FLinearColor::White, Canvas->SizeX * 0.5f, Clock.Max.Y,
+						TimedLootLineScale);
+	}
 }
 
 void ACataclysmHUD::DrawDeathCostNotice()
@@ -632,6 +761,7 @@ void ACataclysmHUD::DrawResumeHoldLine()
 
 void ACataclysmHUD::DrawPotions()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, Potions);
 	const APawn* Pawn = GetOwningPawn();
 	if (!Pawn || !Canvas)
 	{
@@ -705,6 +835,7 @@ bool ACataclysmHUD::IsTheFloorMapDrawn() const
 
 void ACataclysmHUD::DrawFloorMap()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, FloorMap);
 	using Map = UCataclysmFloorMap;
 
 	if (!IsTheFloorMapDrawn())
@@ -920,6 +1051,7 @@ void ACataclysmHUD::DrawFloorMap()
 
 void ACataclysmHUD::DrawSkillBar()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, SkillBar);
 	const APawn* Pawn = GetOwningPawn();
 	if (!Pawn || !Canvas)
 	{
@@ -1063,6 +1195,9 @@ void ACataclysmHUD::DrawSkillBar()
 			  // AND THE SIPHON, for a character holding it: how many enemies are in it and its radius. The Death
 			  // trees' slice C2 (2026-11-25); every system has a basic interface.
 			  FCataclysmSiphon::DisplayLine(Cataclysm),
+			  // AND WADE IN: how many enemies are near and what each takes a second. The owner's Ravager tree edit,
+			  // 2026-12-21.
+			  FCataclysmWadeIn::DisplayLine(Cataclysm),
 			  // AND THE ENEMY MODIFIERS WORN, each with its seconds left. Wearer of the Dead, the Death trees' slice C4d3
 			  // (2026-11-25), as ruled (W6).
 			  UCataclysmFervour::WornModifiersLine(Cataclysm)})
@@ -1157,6 +1292,7 @@ void ACataclysmHUD::DrawPopupLinesAbove(const TArray<FString>& Lines, const FVec
 
 void ACataclysmHUD::DrawPlayerVitals()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, PlayerVitals);
 	const APawn* Pawn = GetOwningPawn();
 	if (!Pawn)
 	{
@@ -1203,7 +1339,9 @@ void ACataclysmHUD::DrawPlayerVitals()
 
 	DrawPlayerPool(Top, Health, MaxHealth,
 				   UCataclysmCombatOverlay::HealthFillHex,
-				   UCataclysmCombatOverlay::HealthReservedOf(Pawn));
+				   UCataclysmCombatOverlay::HealthReservedOf(Pawn),
+				   /*ReservedHex=*/nullptr, /*bLabelReserved=*/false,
+				   UCataclysmCombatOverlay::HealthCountedOf(Pawn));
 	HealthBarLast = PoolBarLast;
 	HealthTextLast = PoolTextLast;
 
@@ -1272,7 +1410,9 @@ void ACataclysmHUD::DrawPlayerVitals()
 				UCataclysmCombatOverlay::ColourFromHex(
 					UCataclysmCombatOverlay::TemporaryAbsorbFillHex), 1.0f);
 		DrawPoolText(UCataclysmCombatOverlay::ShieldBarTextFor(ShieldHeld, ShieldTop, Absorb,
-															   UCataclysmCombatOverlay::LeechAbsorbOf(Pawn)),
+															   UCataclysmCombatOverlay::LeechAbsorbOf(Pawn),
+															   UCataclysmCombatOverlay::CriticalStrikesFillTheBarrierOf(Pawn)
+																   || UCataclysmCombatOverlay::HealingFillsTheBarrierOf(Pawn)),
 					 FString(),
 					 FBox2D(FVector2D(Px(PlayerBarMarginPx), Top),
 							FVector2D(Px(PlayerBarMarginPx) + Px(PlayerBarWidthPx), Top + Px(PlayerBarHeightPx))),
@@ -1318,7 +1458,7 @@ void ACataclysmHUD::DrawPlayerVitals()
 		DrawPlayerPool(Top, Fervour, MaxFervour + ReservedFervour,
 					   UCataclysmCombatOverlay::FervourFillHex, ReservedFervour,
 					   UCataclysmCombatOverlay::ReservedFervourHex,
-					   /*bLabelReserved=*/true);
+					   /*bLabelReserved=*/true, UCataclysmCombatOverlay::FervourCountedOf(Pawn));
 	}
 
 	// AND EVERYTHING AFFECTING THE PLAYER, ABOVE THE BARS, IN ONE LIST. Issue #1591, ruled 2026-11-01 by the
@@ -1348,28 +1488,52 @@ void ACataclysmHUD::DrawPlayerVitals()
 	DrawPopupLinesAbove(AbsorbPopup, FVector2D(Px(PlayerBarMarginPx), AbsorbBarTop));
 }
 
-void ACataclysmHUD::DrawOverheadBars()
+TArray<ACataclysmHUD::FOverhead> ACataclysmHUD::FindOverheads()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, FindOverheads);
+	TArray<FOverhead> Found;
 	UWorld* World = GetWorld();
-	if (!World)
+	if (!World || !Canvas)
 	{
-		return;
+		return Found;
 	}
 
 	const AActor* LocalPawn = GetOwningPawn();
-
-	// EVERY CHARACTER RATHER THAN EVERY ENEMY. ACataclysmCharacterBase covers
-	// the enemy branch, both its subclasses, and a minion, which is a separate
-	// branch off the same base. A minion is the player's rather than an
-	// opponent, and a bar over one is the same answer to the same question:
-	// something with health has been hurt. Last Epoch treats minions the same
-	// way, with their own toggle beside enemies and players.
+	const FVector2D ScreenSize(Canvas->SizeX, Canvas->SizeY);
+	const float LineHeight = static_cast<float>(
+		MeasureTextCentred(TEXT("A"), 0.0f, 0.0f, UCataclysmCombatOverlay::RarityNameScale).GetSize().Y);
+	const float ReachPx = OverheadReach(LineHeight, HudScale);
 	for (TActorIterator<ACataclysmCharacterBase> It(World); It; ++It)
 	{
 		const ACataclysmCharacterBase* Character = *It;
-		if (!UCataclysmCombatOverlay::IsOverheadBarCandidate(Character,
-															 LocalPawn)
-			|| UCataclysmCombatOverlay::DrawsNoHealthBar(Character))
+		if (!UCataclysmCombatOverlay::IsOverheadBarCandidate(Character, LocalPawn))
+		{
+			continue;
+		}
+
+		const FVector Anchor = Character->GetActorLocation()
+			+ FVector(0.0f, 0.0f, UCataclysmCombatOverlay::AnchorHeightFor(Character));
+
+		// THE DEPTH IS THE PROJECTION'S OWN ANSWER and not a clamped one, since false is passed. The engine's own
+		// AHUD::GetActorsInSelectionRectangle uses the other combination.
+		const FVector Screen = Project(Anchor, /*bClampToZeroPlane=*/false);
+		if (UCataclysmCombatOverlay::CanReachTheScreen(Screen, ScreenSize, ReachPx))
+		{
+			Found.Add({Character, FVector2D(Screen.X, Screen.Y)});
+		}
+	}
+	CSV_CUSTOM_STAT(CataclysmHud, NearTheScreen, Found.Num(), ECsvCustomStatOp::Set);
+	return Found;
+}
+
+void ACataclysmHUD::DrawOverheadBars(const TArray<FOverhead>& Overheads)
+{
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, OverheadBars);
+	const AActor* LocalPawn = GetOwningPawn();
+	for (const FOverhead& Overhead : Overheads)
+	{
+		const ACataclysmCharacterBase* Character = Overhead.Character;
+		if (UCataclysmCombatOverlay::DrawsNoHealthBar(Character))
 		{
 			continue;
 		}
@@ -1396,23 +1560,7 @@ void ACataclysmHUD::DrawOverheadBars()
 			continue;
 		}
 
-		const FVector Anchor = Character->GetActorLocation()
-			+ FVector(0.0f, 0.0f,
-					  UCataclysmCombatOverlay::AnchorHeightFor(Character));
-
-		// THE Z TEST IS WHAT REJECTS ANYTHING BEHIND THE CAMERA, and it is the
-		// part that matters. Either value of bClampToZeroPlane works: with it
-		// true a point behind the camera comes back with Z forced to zero, and
-		// with it false the engine's reversed-Z projection makes Z negative
-		// there. False is passed only so the depth is the projection's own
-		// answer rather than a clamped one. The engine's own
-		// AHUD::GetActorsInSelectionRectangle uses the other combination.
-		const FVector Screen = Project(Anchor, /*bClampToZeroPlane=*/false);
-		if (Screen.Z <= 0.0f)
-		{
-			continue;
-		}
-
+		const FVector2D& Screen = Overhead.At;
 		DrawBar(Screen.X - Px(OverheadBarWidthPx) * 0.5f, Screen.Y,
 				Px(OverheadBarWidthPx), Px(OverheadBarHeightPx),
 				UCataclysmCombatOverlay::BarFractionFor(Health, MaxHealth),
@@ -1435,18 +1583,9 @@ void ACataclysmHUD::DrawOverheadBars()
 	}
 }
 
-void ACataclysmHUD::DrawRarityNames()
+void ACataclysmHUD::DrawRarityNames(const TArray<FOverhead>& Overheads)
 {
-	UWorld* World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
-
-	// ENEMIES ONLY, AND NOT EVERY CHARACTER. DrawOverheadBars walks
-	// ACataclysmCharacterBase because a minion has health too; a minion has no
-	// rarity, so this walks the enemy branch instead.
-	const AActor* LocalPawn = GetOwningPawn();
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, RarityNames);
 
 	// LOADED ONCE FOR THE WHOLE WALK. A creature fetching its own would repeat
 	// the lookup for every enemy on screen, every frame, for a table that cannot
@@ -1456,10 +1595,11 @@ void ACataclysmHUD::DrawRarityNames()
 	const FLinearColor Ink = UCataclysmCombatOverlay::ColourFromHex(
 		UCataclysmCombatOverlay::RarityNameHex);
 
-	for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
+	for (const FOverhead& Overhead : Overheads)
 	{
-		const ACataclysmEnemyCharacter* Enemy = *It;
-		if (!UCataclysmCombatOverlay::IsOverheadBarCandidate(Enemy, LocalPawn))
+		// ENEMIES ONLY, AND NOT EVERY CHARACTER. A minion has a bar because it has health too, and it has no rarity.
+		const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Overhead.Character);
+		if (!Enemy)
 		{
 			continue;
 		}
@@ -1486,17 +1626,7 @@ void ACataclysmHUD::DrawRarityNames()
 			continue;
 		}
 
-		const FVector Anchor = Enemy->GetActorLocation()
-			+ FVector(0.0f, 0.0f,
-					  UCataclysmCombatOverlay::AnchorHeightFor(Enemy));
-
-		// THE Z TEST IS WHAT REJECTS ANYTHING BEHIND THE CAMERA, the same test
-		// and the same reasoning as DrawOverheadBars.
-		const FVector Screen = Project(Anchor, /*bClampToZeroPlane=*/false);
-		if (Screen.Z <= 0.0f)
-		{
-			continue;
-		}
+		const FVector2D& Screen = Overhead.At;
 
 		// MEASURED BEFORE IT IS DRAWN, because DrawTextCentred places the TOP of
 		// the text at the height it is given, and this word has to sit above the
@@ -1505,59 +1635,31 @@ void ACataclysmHUD::DrawRarityNames()
 			Word, Screen.X, 0.0f, UCataclysmCombatOverlay::RarityNameScale);
 		const float Height = static_cast<float>(Measured.Max.Y - Measured.Min.Y);
 
-		DrawTextCentred(Word, Ink, Screen.X,
-						Screen.Y - Height
-							- Px(UCataclysmCombatOverlay::RarityNameGapPx)
-							- Px(BarBackingInsetPx),
+		DrawTextCentred(Word, Ink, Screen.X, OverheadNameTop(static_cast<float>(Screen.Y), Height, HudScale),
 						UCataclysmCombatOverlay::RarityNameScale);
 	}
 }
 
-void ACataclysmHUD::DrawStatusLines()
+void ACataclysmHUD::DrawStatusLines(const TArray<FOverhead>& Overheads)
 {
-	UWorld* World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
-
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, StatusLines);
 	const AActor* LocalPawn = GetOwningPawn();
 	const FLinearColor Ink = UCataclysmCombatOverlay::ColourFromHex(
 		UCataclysmCombatOverlay::RarityNameHex);
 
 	// EVERY CHARACTER AND NOT ONLY A CREATURE, since issue #1515: an imp can be
 	// A Second Self's chosen minion, and its line is where that is said.
-	for (TActorIterator<ACataclysmCharacterBase> It(World); It; ++It)
+	for (const FOverhead& Overhead : Overheads)
 	{
-		const ACataclysmCharacterBase* Enemy = *It;
-		if (!UCataclysmCombatOverlay::IsOverheadBarCandidate(Enemy, LocalPawn))
-		{
-			continue;
-		}
-
 		// WITH THE OWNING PAWN, since 2026-10-12: one text on the line, "Immune to you", depends on who is looking.
-		const FString Words = UCataclysmCombatOverlay::StatusLineFor(Enemy, LocalPawn);
+		const FString Words = UCataclysmCombatOverlay::StatusLineFor(Overhead.Character, LocalPawn);
 		if (Words.IsEmpty())
 		{
 			continue;
 		}
 
-		const FVector Anchor = Enemy->GetActorLocation()
-			+ FVector(0.0f, 0.0f,
-					  UCataclysmCombatOverlay::AnchorHeightFor(Enemy));
-
-		// THE Z TEST IS WHAT REJECTS ANYTHING BEHIND THE CAMERA, the same test
-		// and the same reasoning as DrawOverheadBars.
-		const FVector Screen = Project(Anchor, /*bClampToZeroPlane=*/false);
-		if (Screen.Z <= 0.0f)
-		{
-			continue;
-		}
-
 		// THE TOP OF THE TEXT UNDER THE BOTTOM OF THE BAR AND ITS BACKING.
-		DrawTextCentred(Words, Ink, Screen.X,
-						Screen.Y + Px(OverheadBarHeightPx) + Px(BarBackingInsetPx)
-							+ Px(UCataclysmCombatOverlay::RarityNameGapPx),
+		DrawTextCentred(Words, Ink, Overhead.At.X, OverheadStatusTop(static_cast<float>(Overhead.At.Y), HudScale),
 						UCataclysmCombatOverlay::RarityNameScale);
 	}
 }
@@ -1601,6 +1703,7 @@ const ACataclysmEnemyCharacter* ACataclysmHUD::CreatureUnderCursor() const
 
 void ACataclysmHUD::DrawCreaturePanel()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, CreaturePanel);
 	const UWorld* World = GetWorld();
 	if (!World)
 	{
@@ -1825,6 +1928,7 @@ void ACataclysmHUD::DrawCreaturePanel()
 
 void ACataclysmHUD::DrawBossBar()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, BossBar);
 	const ACataclysmEnemyCharacter* Boss = ACataclysmDungeonGameMode::CataclysmBossIn(this);
 	float Health = 0.0f;
 	float MaxHealth = 0.0f;
@@ -1848,6 +1952,11 @@ void ACataclysmHUD::DrawBossBar()
 	else if (const ACataclysmWarlordCharacter* Warlord = Cast<ACataclysmWarlordCharacter>(Boss))
 	{
 		StandingCount = UCataclysmBossBar::StandingCountText(0, 0, 0, 0, 0, 0, Warlord->GuardHeld());
+	}
+	// AND THE VOID NEXUS'S COUNT DOWN TO ITS DEVOUR, before that branch for the same reason.
+	else if (const ACataclysmVoidNexusCharacter* Nexus = Cast<ACataclysmVoidNexusCharacter>(Boss))
+	{
+		StandingCount = UCataclysmBossBar::DevourCountText(Nexus->SecondsToDevour());
 	}
 	// AND THE DEATH ARENA'S ACTIVE HEADSTONES AND ITS RISEN STANDING, which the game mode holds, and the Death boss's
 	// Souls. Slices 2a, 2b and 3a of the Death boss.
@@ -1934,6 +2043,7 @@ void ACataclysmHUD::DrawBossBar()
 
 void ACataclysmHUD::DrawDropNames()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, DropNames);
 	UWorld* World = GetWorld();
 	if (!World)
 	{
@@ -2108,6 +2218,7 @@ void ACataclysmHUD::DrawBorder(const FBox2D& Around, float Thickness,
 
 void ACataclysmHUD::DrawFloorObjectNames()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, FloorObjectNames);
 	// REBUILT EVERY FRAME, for the reason the drops' names are: a tag not drawn this frame is not clickable this frame.
 	ObjectNameRects.Reset();
 	ObjectsNamed.Reset();
@@ -2193,12 +2304,13 @@ void ACataclysmHUD::DrawRemainsNames()
 	UCataclysmRemains::RemainsToName(LocalPawn, LocalPawn->GetActorLocation(), UCataclysmDropPickup::NameShownRangeCm,
 									 Nearby);
 	TArray<FVector> Over;
+	TArray<FString> Words;
 	for (const ACataclysmRemainsMarker* Remains : Nearby)
 	{
 		Over.Add(Remains->GetActorLocation());
+		Words.Add(UCataclysmRemains::TagOf(LocalPawn, Remains));
 	}
-	DrawPlainTags(Over, ACataclysmRemainsMarker::NameHeightCm, FString(ACataclysmRemainsMarker::NameText),
-				  ACataclysmRemainsMarker::NameColour());
+	DrawPlainTags(Over, ACataclysmRemainsMarker::NameHeightCm, Words, ACataclysmRemainsMarker::NameColour());
 }
 
 void ACataclysmHUD::DrawHarvestedSoulNames()
@@ -2253,27 +2365,38 @@ void ACataclysmHUD::DrawSoulShardNames()
 void ACataclysmHUD::DrawPlainTags(const TArray<FVector>& Over, float HeightCm, const FString& Words,
 								  const FLinearColor& Ink)
 {
-	// A PLAIN BORDER, as a floor object's: a soul has no rarity to show. Measured first and drawn after, so two souls
-	// together do not print over each other.
+	TArray<FString> ForEach;
+	ForEach.Init(Words, Over.Num());
+	DrawPlainTags(Over, HeightCm, ForEach, Ink);
+}
+
+void ACataclysmHUD::DrawPlainTags(const TArray<FVector>& Over, float HeightCm, const TArray<FString>& Words,
+								  const FLinearColor& Ink)
+{
+	// A PLAIN BORDER, as a floor object's: a soul has no rarity to show, and remains say theirs in words. Measured first and
+	// drawn after, so two souls together do not print over each other.
 	constexpr int32 BorderPx = 1;
 	TArray<FBox2D> Boxes;
-	for (const FVector& Point : Over)
+	TArray<FString> Shown;
+	for (int32 Index = 0; Index < Over.Num() && Index < Words.Num(); ++Index)
 	{
-		const FVector Screen = Project(Point + FVector(0.0f, 0.0f, HeightCm), /*bClampToZeroPlane=*/false);
+		const FVector Screen = Project(Over[Index] + FVector(0.0f, 0.0f, HeightCm), /*bClampToZeroPlane=*/false);
 		if (Screen.Z <= 0.0f)
 		{
 			continue;
 		}
-		Boxes.Add(UCataclysmDropPickup::TagAround(MeasureTextCentred(Words, Screen.X, Screen.Y, 1.0f), BorderPx));
+		Boxes.Add(UCataclysmDropPickup::TagAround(MeasureTextCentred(Words[Index], Screen.X, Screen.Y, 1.0f), BorderPx));
+		Shown.Add(Words[Index]);
 	}
 
 	UCataclysmDropPickup::SeparateOverlappingNames(Boxes, UCataclysmDropPickup::NameGapPx);
 
 	const float Inset = static_cast<float>(UCataclysmDropPickup::NameBorderPaddingPx + BorderPx);
-	for (const FBox2D& Tag : Boxes)
+	for (int32 Index = 0; Index < Boxes.Num(); ++Index)
 	{
+		const FBox2D& Tag = Boxes[Index];
 		DrawBorder(Tag, static_cast<float>(BorderPx), Ink);
-		DrawOutlinedText(Words, Ink, Tag.Min.X + Inset, Tag.Min.Y + Inset, 1.0f);
+		DrawOutlinedText(Shown[Index], Ink, Tag.Min.X + Inset, Tag.Min.Y + Inset, 1.0f);
 	}
 }
 
@@ -2303,6 +2426,7 @@ ACataclysmDroppedItem* ACataclysmHUD::DropUnderPoint(const FVector2D& Point) con
 
 void ACataclysmHUD::DrawDamageNumbers()
 {
+	CSV_SCOPED_TIMING_STAT(CataclysmHud, DamageNumbers);
 	const UWorld* World = GetWorld();
 	if (!World)
 	{

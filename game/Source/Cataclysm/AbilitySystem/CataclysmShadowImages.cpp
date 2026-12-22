@@ -458,10 +458,7 @@ AActor* UCataclysmShadowImages::ShadowStepTarget(const AActor* Mover, const FVec
 		}
 		// "THAT YOU CAN SEE": nothing on the visibility channel between the two middles, the two bodies left out, as a
 		// trade asks it of a creature commanded.
-		FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmShadowStepSight), /*bInTraceComplex=*/false, Mover);
-		Query.AddIgnoredActor(Enemy);
-		FHitResult Blocked;
-		if (World->LineTraceSingleByChannel(Blocked, Here, Enemy->GetActorLocation(), ECC_Visibility, Query))
+		if (!UCataclysmMovement::CanSee(Mover, Enemy))
 		{
 			continue;
 		}
@@ -475,6 +472,11 @@ AActor* UCataclysmShadowImages::ShadowStepTarget(const AActor* Mover, const FVec
 // Flurry of the Dead
 // ==========================================================================
 
+int32 UCataclysmShadowImages::ExtraStrikesOf(const AActor* Holder, const FGameplayTagContainer& Tags)
+{
+	return FMath::Max(0, FMath::FloorToInt(StatOf(Holder, ExtraStrikesStat, Tags)));
+}
+
 int32 UCataclysmShadowImages::StrikeAgain(AActor* Instigator, AActor* Target, float DamagePercent,
 										  const FGameplayTagContainer& SkillTags, const FCataclysmHitDelivery& Delivery)
 {
@@ -483,7 +485,7 @@ int32 UCataclysmShadowImages::StrikeAgain(AActor* Instigator, AActor* Target, fl
 		return 0;
 	}
 	// READ ONCE, BEFORE THE FIRST: Fervour an extra strike earns does not add strikes to this hit.
-	const int32 Times = FMath::Max(0, FMath::FloorToInt(StatOf(Instigator, ExtraStrikesStat, SkillTags)));
+	const int32 Times = ExtraStrikesOf(Instigator, SkillTags);
 	int32 Dealt = 0;
 	FCataclysmHitDelivery Again = Delivery;
 	Again.bIsARowsAnswerToAnEvent = true;

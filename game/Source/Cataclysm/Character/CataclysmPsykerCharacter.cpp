@@ -16,6 +16,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
@@ -639,7 +640,7 @@ bool ACataclysmPsykerCharacter::BeginTheFall()
 	const float FeetZ = GetActorLocation().Z
 		- (GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f);
 	ACataclysmTelegraphMarker::ShowCircle(this, FVector(GetActorLocation().X, GetActorLocation().Y, FeetZ),
-										  TheFallRingRadiusCm, TheFallSeconds);
+										  TheFallRingRadiusCm, TheFallSeconds, /*bWarnsOfAnAttack=*/false);
 
 	// AND ITS THIRD PHASE BEGINS, ON THE CONDUITS AND NOT ON HEALTH. Forward only, as every phase.
 	PhaseReached = FMath::Max(PhaseReached, 3);
@@ -1025,8 +1026,10 @@ bool ACataclysmPsykerCharacter::BeginMirrorSplit()
 
 		// "A RING MARKER AT EACH LANDING POINT AND A LINE FROM THE PSYKER TO IT, FOR THE WHOLE JUMP".
 		const FVector PointFeet(Point.X, Point.Y, Point.Z - HalfHeightCm);
-		ACataclysmTelegraphMarker::ShowCircle(this, PointFeet, MirrorSplitLandingRingRadiusCm, OutSeconds);
-		ACataclysmTelegraphMarker::ShowLine(this, FromFeet, PointFeet, MirrorSplitLandingRingRadiusCm, OutSeconds);
+		ACataclysmTelegraphMarker::ShowCircle(this, PointFeet, MirrorSplitLandingRingRadiusCm, OutSeconds,
+											  /*bWarnsOfAnAttack=*/false);
+		ACataclysmTelegraphMarker::ShowLine(this, FromFeet, PointFeet, MirrorSplitLandingRingRadiusCm, OutSeconds,
+											/*bWarnsOfAnAttack=*/false);
 		SplitBodies.Add(Body);
 	}
 	SplitBodySeenDead.Init(false, SplitBodies.Num());
@@ -1691,9 +1694,12 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 	if (Index == PsychicBoltAbility)
 	{
 		// FLAT, AT WHERE ITS TARGET STOOD WHEN THE CAST BEGAN, as the Siege Bolt is fired, AND ON PAST IT to the room's
-		// width (`OnPastTheAim`), as a pillar shot is since the owner's seventh play.
+		// width (`OnPastTheAim`), as a pillar shot is since the owner's seventh play. LOW ENOUGH TO STRIKE A PLAYER, whatever
+		// size it stands at (`PsychicBoltHeightCm`).
+		const FVector From = ACataclysmEnemyController::FloorUnder(this, GetActorLocation())
+			+ FVector(0.0, 0.0, PsychicBoltHeightCm);
 		LastBoltFired = ACataclysmProjectile::Fire(
-			this, GetActorLocation(), OnPastTheAim(GetActorLocation(), AimedAt), PsychicBoltRadiusCm, PsychicBoltSpeedCmPerSecond, /*InPierce=*/0,
+			this, From, OnPastTheAim(From, AimedAt), PsychicBoltRadiusCm, PsychicBoltSpeedCmPerSecond, /*InPierce=*/0,
 			/*bInReturns=*/false, PsychicBoltDamagePercent, UCataclysmSkillShapes::TagsFromCell(PsychicBoltTags),
 			/*bInBurns=*/false, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f,
 			/*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/nullptr, /*bInQuickCast=*/true);
@@ -2398,10 +2404,10 @@ bool ACataclysmPsykerCharacter::ResolveBody(bool bIncludeAnimation)
 		return false;
 	}
 
-	USkeletalMesh* Body = Cast<USkeletalMesh>(FSoftObjectPath(PsykerMeshPath).TryLoad());
+	USkeletalMesh* Body = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(PsykerMeshPath));
 	if (!Body)
 	{
-		UE_LOG(LogCataclysm, Warning,
+		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(PsykerMeshPath), LogCataclysm, Warning,
 			   TEXT("Psyker art not found at %s, so it is keeping the placeholder cylinder. This is expected anywhere "
 					"but the main checkout, which alone has the PsykerEpic pack."),
 			   PsykerMeshPath);

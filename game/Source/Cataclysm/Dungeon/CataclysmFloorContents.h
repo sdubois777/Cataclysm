@@ -69,10 +69,10 @@ public:
 	 * Its whole life is one floor.
 	 *
 	 * CREATURES INCLUDE ONES NOBODY IS TRACKING.
-	 * `ACataclysmDungeonGameMode::ClearFloorEnemies` walks the array the floor
-	 * populator filled, and a Gatekeeper's called Imps were never put in it --
-	 * they are spawned straight into the world mid-fight. This sweeps by class,
-	 * so it reaches them.
+	 * `ACataclysmDungeonGameMode::ClearFloorEnemies` walks the floor's list, and
+	 * some creatures spawned mid-fight are never on it: a voidling, a portal's
+	 * creature, an Imp a taken Gatekeeper called. This sweeps by class, so it
+	 * reaches them. A free Gatekeeper's Imps have been on it since issue #3051.
 	 *
 	 * @param bCarryFollowers  true at a floor change: what a player commands is
 	 *                         kept, except a placed machine that does not follow

@@ -249,6 +249,10 @@ void ACataclysmTether::Check()
 			{
 				Creature->NoteDisplaced();
 			}
+
+			// AND THE CASTER MOVED IT, each end by itself, for the Singularity's tree (2026-12-21). AN END IMMUNE TO
+			// DISPLACEMENT COUNTS HERE, because the line asks no end whether it refuses and drags that one too.
+			UCataclysmSkillEffects::NoteEnemyMoved(Caster.Get(), End);
 		}
 
 		++TimesDragged;

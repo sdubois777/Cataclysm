@@ -30,6 +30,7 @@
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Interface/CataclysmFloorModifierPanelLayout.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -181,7 +182,8 @@ namespace CataclysmConsumptionDoubleTest
 }
 
 // THE PLAYER'S OWN NUMBERS, NOT THE STALKER'S: a double built from a live player at tier 1 has the player's maximum
-// health, mana, armour and attack damage, and its worn items carry the player's rolls exactly (R3, R4).
+// health, mana, armour and attack damage, walks at the player's speed (the owner's ruling of 2026-12-21), and its worn items
+// carry the player's rolls exactly (R3, R4).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConsumptionDoubleOwnNumbersTest,
 	"Cataclysm.ConsumptionDouble.TheDoubleHoldsThePlayersOwnNumbersNotTheStalkers",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -275,6 +277,15 @@ bool FCataclysmConsumptionDoubleOwnNumbersTest::RunTest(const FString& Parameter
 	TestTrue(FString::Printf(TEXT("set-up: the player has an attack damage: %.2f"), PlayerDamage), PlayerDamage > 0.0f);
 	TestEqual(TEXT("the double's attack damage is the player's"),
 			  DoubleTestRead(Double, Combat::GetAttackDamageAttribute()), PlayerDamage, 0.01f);
+
+	// AND IT WALKS AT THE PLAYER'S SPEED, by its own frame and not by a call: the Ravager's 4.6 metres a second here, since
+	// nothing this player wears or has spent points on changes it.
+	Scene.Character->RefreshMovementSpeed();
+	Double->Tick(1.0f / 30.0f);
+	const float PlayerWalk = Scene.Character->GetCharacterMovement()->MaxWalkSpeed;
+	TestEqual(TEXT("set-up: the player walks at the Ravager's 4.6 metres a second"), PlayerWalk, 460.0f, 0.1f);
+	TestEqual(TEXT("**the double walks at the player's speed**"), Double->GetCharacterMovement()->MaxWalkSpeed, PlayerWalk,
+			  0.1f);
 	TestEqual(TEXT("it starts at full health"), DoubleTestRead(Double, Vital::GetHealthAttribute()),
 			  DoubleTestRead(Double, Vital::GetMaxHealthAttribute()), 0.01f);
 	TestEqual(TEXT("and with the Stalker's starting Fervour"),
@@ -522,7 +533,7 @@ bool FCataclysmConsumptionDoubleNoShapeTest::RunTest(const FString& Parameters)
  * double arriving on the next floor entered and never on the floor of the crossing (R2), following thirty seconds into
  * the floor after with its health (J1), and coming on the next dungeon's first floor after leaving one (R2); a double
  * and a Corrupted Stalker each with its own hunt; killing the double clearing the worn residue, the mark and the
- * build (O1), and the player killed by it keeping the mark (O3); the double wearing the captured build and not the gear
+ * build (O1), and the player killed by it where no run can be lost keeping the mark; the double wearing the captured build and not the gear
  * worn when it arrives; and the hunt across a save and load.
  *
  * THE DUNGEON IS A GAME MODE BEGUN IN A TEST WORLD, as the Corrupted Stalker's tests make it, with a possessed player
@@ -868,7 +879,8 @@ bool FCataclysmConsumptionDoubleArrivesTest::RunTest(const FString& Parameters)
 							*PanelBefore, *PanelAfter));
 
 	TestEqual(TEXT("the panel said when it comes"), PanelBefore,
-			  FString(TEXT("Hunted by your corrupted double (it comes 60 seconds into the floor)")));
+			  FString(TEXT("Hunted by your corrupted double (it comes 60 seconds into the floor; if it kills you, the "
+						   "run is lost)")));
 	TestTrue(TEXT("wearing the build captured at the crossing"), Double->WornBuild().Worn.Num() == CapturedItems
 		&& CapturedItems > 0);
 	TestTrue(TEXT("holding a player's build"), Double->bHoldsAPlayerBuild);
@@ -1045,7 +1057,8 @@ bool FCataclysmConsumptionDoubleFollowsTest::RunTest(const FString& Parameters)
 							FVector::Dist2D(Second->GetActorLocation(), Mode->CurrentFloor->EntranceWorld()),
 							HealthShareOf(Second)));
 	TestEqual(TEXT("the panel said when it follows"), Panel,
-			  FString(TEXT("Hunted by your corrupted double (it comes 30 seconds into the floor)")));
+			  FString(TEXT("Hunted by your corrupted double (it comes 30 seconds into the floor; if it kills you, the "
+						   "run is lost)")));
 	TestTrue(TEXT("at the entrance, within one cell of it"),
 			 FVector::Dist2D(Second->GetActorLocation(), Mode->CurrentFloor->EntranceWorld())
 				 < FCataclysmFloorGenerator::CellSizeCm);
@@ -1307,8 +1320,9 @@ bool FCataclysmConsumptionDoubleKilledTest::RunTest(const FString& Parameters)
 }
 
 /**
- * A player killed by their double takes the ordinary death and keeps the mark and the build (O3: no consumed outcome
- * until a run can end, #2693). Prints "KILLED BY THE DOUBLE".
+ * A player killed by their double WITH NO RUN BOUND, a dungeon level played on its own, keeps the mark and the build when
+ * they stand up: there is no run to lose. In a dungeon of the empire the run is lost and the mark goes, which is
+ * `Cataclysm.DoubleEndsTheRun.`'s (issue #2693). Prints "KILLED BY THE DOUBLE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConsumptionDoubleKillsThePlayerTest,
 	"Cataclysm.ConsumptionDouble.APlayerKilledByTheDoubleStaysMarked",
@@ -1347,6 +1361,7 @@ bool FCataclysmConsumptionDoubleKillsThePlayerTest::RunTest(const FString& Param
 	const float WornBefore = Scene.Character->GetEquipment()->WornResidue();
 	UCataclysmSkillEffects::ReduceHealthDirectly(Double, Scene.Character, 100000000.0f);
 	const bool bPlayerDied = UCataclysmSkillEffects::IsDead(Scene.Character);
+	Scene.Character->Revive();
 	AddInfo(FString::Printf(TEXT("KILLED BY THE DOUBLE: the player died %s; marked %s, build %d items; worn residue %.0f "
 								 "before and %.0f after; the double standing %s"),
 							bPlayerDied ? TEXT("yes") : TEXT("NO"), Scene.State->IsMarkedByConsumption() ? TEXT("yes") : TEXT("no"),

@@ -20,13 +20,17 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import apply_ravager_tree_edit_2026_12_21 as ravager_edit  # noqa: E402
 import apply_war_trees_sentences_2026_11_27 as sentences  # noqa: E402
+import reapply_singularity_tree_workbook as singularity_tree  # noqa: E402
 import reapply_war_trees_data_rows_workbook as rows  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import without_the_berserker_tree_edit  # noqa: E402
 import without_the_bulwark_tree_edit  # noqa: E402
 import without_the_every_point_pays_batch  # noqa: E402
 import without_the_saboteur_rework  # noqa: E402
+import without_the_saboteur_tree_edit  # noqa: E402
 
 #: THE WORKBOOK AND THE TREE FILES WITH THE SABOTEUR REWORK TAKEN OUT: its slice (b), 2026-12-03, rewrote Steady Power's,
 #: Overcharge's, Overclock's, Rapid Deployment's and Hot Deploy's rows and Reinforced Housing's sentence, which these two
@@ -83,7 +87,11 @@ def test_vital_strike_is_at_full_health_and_unbroken_at_fifty_fervour():
 def test_each_label_is_the_nodes_own_name():
     with open(DATA / "PassiveNodes.csv", encoding="utf-8", newline="") as handle:
         names = {row["Name"]: row["NodeName"] for row in csv.DictReader(handle)}
-    assert [(node, label) for node, label, _ in rows.NODES if names.get(node) != label] == []
+    # OPEN WOUND IS GASH since the owner's Berserker tree edit of 2026-12-21, which renamed it because Open Wounds is
+    # another node; its id and its rows are this script's still.
+    renamed = {"Berserker_dw_006": ("Open Wound", "Gash")}
+    assert [(node, label) for node, label, _ in rows.NODES
+            if (label, names.get(node)) != renamed.get(node, (label, label))] == []
 
 
 def test_every_node_had_no_row_before_this_script():
@@ -98,6 +106,14 @@ def test_every_node_had_no_row_before_this_script():
         # AND A NODE THE OWNER'S BULWARK TREE EDIT (2026-12-21) REWROTE holds the edit's rows.
         if node in without_the_bulwark_tree_edit.REPLACED_NODES:
             wanted = without_the_bulwark_tree_edit.rows_now(node)
+        # AND ONE THE OWNER'S BERSERKER TREE EDIT (the same day) REWROTE holds that edit's.
+        if node in without_the_berserker_tree_edit.REPLACED_NODES:
+            wanted = without_the_berserker_tree_edit.rows_now(node)
+        # AND BATTLE CRY, which the Singularity's tree (the same day) gave a row for each class's Fervour decay.
+        wanted = {each.key: each.rows for each in singularity_tree.ELSEWHERE}.get(node, wanted)
+        # AND ONE THE OWNER'S SABOTEUR TREE EDIT (the same day) REWROTE holds that edit's.
+        if node in without_the_saboteur_tree_edit.REPLACED_NODES:
+            wanted = without_the_saboteur_tree_edit.rows_now(node)
         assert sum(1 for row in effects if row["Node"] == node) == len(wanted), node
 
 
@@ -118,7 +134,7 @@ def test_the_generated_csv_holds_every_row_once():
                    for row in csv.DictReader(handle)]
     for node, row in _all_rows():
         # WITH THE CONDITION VALUES, THE SECOND CONDITION AND THE UPPER LIMIT SINCE E2 (2026-11-27): The Inevitable's five
-        # rows differ only in their condition value, and Open Wound's only in their point limits.
+        # rows differ only in their condition value, and Gash's only in their point limits.
         wanted = (node, row.stat or "", row.kind, float(row.value), row.tags or "", row.cond or "",
                   float(row.cond_value or 0), row.scale or "", float(row.cap or 0), row.action or "",
                   row.action_event or "", float(row.stack_seconds or 0), float(row.min_points or 0), row.ailment or "",
@@ -130,6 +146,10 @@ def test_the_generated_csv_holds_every_row_once():
             replaced = replaced or not without_the_every_point_pays_batch.batch_still_writes(node, row)
         # AND A ROW THE OWNER'S BULWARK TREE EDIT (2026-12-21) REPLACED.
         replaced = replaced or without_the_bulwark_tree_edit.replaced(node, 0, row)
+        # AND ONE THE OWNER'S BERSERKER TREE EDIT (the same day) REPLACED.
+        replaced = replaced or without_the_berserker_tree_edit.replaced(node, 0, row)
+        # AND ONE THE OWNER'S SABOTEUR TREE EDIT (the same day) REPLACED.
+        replaced = replaced or without_the_saboteur_tree_edit.replaced(node, 0, row)
         assert written.count(wanted) == (0 if replaced else 1), wanted
 
 
@@ -195,8 +215,12 @@ def test_the_generated_node_table_holds_the_ruled_sentences():
         described = {row["Name"]: row["Description"] for row in csv.DictReader(handle)}
     for each in sentences.SENTENCES:
         # THE REWORK'S OWN SENTENCE where it rewrote this one: Reinforced Housing's, slice (b).
-        # AND THE OWNER'S BULWARK TREE EDIT'S (2026-12-21) where it rewrote one.
+        # AND THE OWNER'S BULWARK, BERSERKER AND SABOTEUR TREE EDITS' (2026-12-21) where they rewrote one.
         now = without_the_bulwark_tree_edit.sentence_now(without_the_saboteur_rework.sentence_now(each.after))
+        now = without_the_berserker_tree_edit.sentence_now(now)
+        # AND THE RAVAGER TREE EDIT'S (the same day), which rewrote Immovable Object's in the Bulwark's file (R4).
+        now = dict(ravager_edit.WORDS.get(f"{each.tree}_Class_Tree_Final.json", ())).get(now, now)
+        now = without_the_saboteur_tree_edit.sentence_now(now)
         assert described[f"{each.tree}_{each.node}"] == now, each.ruling
 
 

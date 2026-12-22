@@ -35,6 +35,8 @@ class ACataclysmTelegraphMarker;
  * one search because UCataclysmTargeting::IsInLine already treats a segment of
  * no length as a circle at its start, so there is no branch to get wrong.
  *
+ * ONE KIND IS A WEDGE INSTEAD, a slice of a circle (`SpawnWedge`), with a search and a drawing of its own.
+ *
  * NO MESH AND NO PARTICLE EFFECT. This project has no art content at all -- 14
  * data tables, 10 input actions and one map -- so the zone is invisible and its
  * effect is the only evidence it is there. That is a content gap, not a
@@ -48,18 +50,19 @@ class ACataclysmTelegraphMarker;
  * (`ACataclysmFloorHazardSource::MayBurn`, issue #2074) and Path of Exile's Flame Wall, by which an enemy is damaged by
  * one Flame Wall at a time (see `SpawnAlong`).
  *
- * SHARED BY POINTER among the patches one cast laid (`ACataclysmGroundZone::OneCastsSweeps`) and by nothing else, so
- * patches of an earlier cast, another skill or a floor rule each still damage on their own.
+ * SHARED BY POINTER among the patches one cast laid (`ACataclysmGroundZone::OneCastsSweeps`), those of every cast of one
+ * gadget's volley (`ItsVolleysSweeps`) and all burning wedges of one Void Nexus, and by nothing else: patches of an earlier
+ * cast, another skill or a floor rule each still damage on their own.
  */
 struct FCataclysmOneCastsSweeps
 {
 	/**
-	 * Whether a patch of this cast may damage `Target` now: true when none of them has in the last second, which is
-	 * then recorded. With the floor rule's slack, so two sweeps a whole second apart are never refused by rounding.
+	 * Whether a patch of this cast may damage `Target` now: true when none of them has in the last second, and then it is
+	 * recorded that one does. `ACataclysmGroundZone::BurnIsDue` decides, as it does for the zones of one floor rule.
 	 */
 	bool MayDamage(const AActor* Target, double NowSeconds);
 
-	/** When a patch of this cast last damaged each target. */
+	/** The moment each target's next second counts from, in world seconds. */
 	TMap<TWeakObjectPtr<const AActor>, double> LastDamagedAt;
 };
 
@@ -168,6 +171,17 @@ public:
 												  bool bAffectsEveryone = false,
 												  FName InDrawnAsType = NAME_None,
 												  FName InDamageType = NAME_None);
+
+	/**
+	 * Put a wedge in the world: the ground within `LengthCm` of `Apex` and half of `AngleDegrees` either side of `Facing`.
+	 * The Void Nexus's Erase, 2026-12-21, the one attack that marks a slice of a round room. It burns its owner's
+	 * enemies, by its owner's damage type.
+	 *
+	 * @param Facing  the way its middle points; only its floor-plane part is read
+	 * @return the wedge, or null if a number is not positive or `Facing` points nowhere across the floor
+	 */
+	static ACataclysmGroundZone* SpawnWedge(AActor* Owner, const FVector& Apex, const FVector& Facing, float LengthCm,
+											float AngleDegrees, float Duration, float DamagePerTick);
 
 	/**
 	 * Whether it burns whatever is standing in it, including its own owner.
@@ -345,6 +359,25 @@ public:
 	static constexpr float TickSeconds = 1.0f;
 
 	/**
+	 * How much sooner or later than a whole second after the last burn the next one may come and still be that second's.
+	 * MORE THAN A FRAME: a sweep runs in the first frame past each of its seconds, so two sweeps of one zone are a second
+	 * apart give or take a frame. It was 0.001 until 2026-12-22, and one zone alone then burned only every 1.5 to 2 seconds.
+	 */
+	static constexpr double BurnSlackSeconds = 0.1;
+
+	/**
+	 * Whether zones that burn a target once a second between them may burn it at `NowSeconds`. THE ONE RULE OF BOTH
+	 * RECORDS, a floor rule's (`ACataclysmFloorHazardSource::MayBurn`) and one cast's
+	 * (`FCataclysmOneCastsSweeps::MayDamage`), so that the two cannot differ.
+	 *
+	 * THE NEXT SECOND COUNTS FROM WHEN THIS BURN WAS DUE, not from when it came. Counted from when it came, many zones with
+	 * sweeps at different moments could each time find one a tenth of a second early, and burn every 0.9 seconds.
+	 *
+	 * @param LastSeconds the moment its next second counts from. Moved on when it may burn now, left alone when it may not.
+	 */
+	static bool BurnIsDue(double& LastSeconds, double NowSeconds);
+
+	/**
 	 * How long ONE DRAWING of a floor-lasting patch is told to last.
 	 *
 	 * THREE SECONDS BECAUSE THAT IS THE SHORTEST GROUND DURATION ALREADY IN THE
@@ -413,18 +446,28 @@ public:
 	/** The floor marker drawn for this zone, or null when it can not hurt the player. Read by tests. */
 	ACataclysmTelegraphMarker* GetHazardMarker() const;
 
-	/** How wide it is, in centimetres. Its radius when round, half its width when long. */
+	/** How wide it is, in centimetres. Its radius when round, half its width when long, its length when a wedge. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
 	float RadiusCm = 0.0f;
 
 	/**
-	 * The far end, in world space. Equal to the actor's own location when round.
+	 * The far end, in world space. Equal to the actor's own location when round or a wedge.
 	 *
 	 * The near end is the actor's own location, so a zone is where it says it is
 	 * in the outliner and its two ends cannot disagree.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
 	FVector FarEnd = FVector::ZeroVector;
+
+	/**
+	 * How many degrees of a circle a wedge covers, about the actor's own forward from the actor's own location. Nought
+	 * for every round and long zone. See `SpawnWedge`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
+	float WedgeDegrees = 0.0f;
+
+	/** Whether it covers a slice of a circle (`SpawnWedge`). */
+	bool IsWedge() const { return WedgeDegrees > 0.0f; }
 
 	/** Whether it covers a path rather than a point. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Ground Zone")
@@ -495,7 +538,8 @@ public:
 	 * overlap burn a target once a second between them, not once each; see
 	 * `ACataclysmFloorHazardSource::MayBurn`. Set by the dungeon game mode on the zones that
 	 * damage by themselves: Infernal Rain's patches, Singularity Wells, Hallowed
-	 * Groundfall's craters, Divine Wrath's beam and Plague Harbingers' trail patches.
+	 * Groundfall's craters, Divine Wrath's beam, Plague Harbingers' trail patches and
+	 * Quarantine Breach's.
 	 * None, the default, changes nothing.
 	 */
 	FName BurnsOnceASecondAs;
@@ -508,6 +552,14 @@ public:
 	 * under "You can only have 1 persistent AOE effect active at a time" (K4). None, the default, changes nothing.
 	 */
 	TSharedPtr<FCataclysmOneCastsSweeps> OneCastsSweeps;
+
+	/**
+	 * The record this zone shares with the patches of every cast of one gadget's volley, or none (`FCataclysmVolley`,
+	 * 2026-12-21). Asked IN PLACE OF `OneCastsSweeps`: whatever a patch of its own cast damaged is in it too. It keeps
+	 * nothing from merging and spares nothing under "only 1 persistent AOE", as `OneCastsSweeps` does: patches of two
+	 * casts are two areas, whoever cast them.
+	 */
+	TSharedPtr<FCataclysmOneCastsSweeps> ItsVolleysSweeps;
 
 	/** How many times it has swept. Read by tests; there is nothing else to see. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
@@ -667,6 +719,40 @@ public:
 	void Sweep();
 
 	/**
+	 * Draw every enemy of its owner standing inside this patch toward its centre, at this many centimetres a second;
+	 * nought draws nobody. The Void Staff's Gravity Well (2026-12-21), the skill parameter `GroundPullSpeed`. A pull on
+	 * enemies, where `SetProjectilePull` above turns projectiles.
+	 *
+	 * A STEADY DRAW IS NOT A SHOVE, the owner's ruling of 2026-12-21: the rule that halves each displacement inside 5
+	 * seconds does not apply, as it does not to a Void dungeon's wells
+	 * (`ACataclysmDungeonGameMode::StepSingularityWells`), which draw the player at the same speed. So it takes no share
+	 * of that rule either: a shove landed inside the well goes its full distance.
+	 *
+	 * THIS TURNS TICKING ON, as `TravelAt` does and for its reason: a patch that draws nobody does not tick.
+	 */
+	void PullEnemiesAt(float CentimetresPerSecond);
+
+	/** How fast this patch draws enemies toward its centre, in centimetres a second. Nought for almost every patch. */
+	float PullsEnemiesCmPerSecond() const { return EnemyPullPerSecond; }
+
+	/**
+	 * One step of the draw, and how many enemies it moved. Never past the centre, along the ground, and swept, so a wall
+	 * or a body in the way stops it. Public so a test can drive it, for the reason `TravelStep` gives.
+	 *
+	 * AN ENEMY INSIDE TWO SUCH PATCHES IS DRAWN BY THE ONE WHOSE CENTRE IS NEARER, once, as the dungeon's wells do it.
+	 *
+	 * WHAT STILL STOPS OR SLOWS IT, a judgement: what stops or shortens any pull but the halving rule. An enemy immune to
+	 * displacement is not moved, nor one above the health ceiling its owner's drawback sets on crowd control; crowd
+	 * control resistance slows the draw by its share. It staggers nobody and raises no crowd control event, because it
+	 * would raise one every frame.
+	 *
+	 * IT DOES COUNT AS MOVING EACH ENEMY IT DRAWS, one already at the centre included, for the Singularity's tree, which
+	 * pays at most once a second for each (`UCataclysmSkillEffects::NoteEnemyMoved`, 2026-12-21). The number answered
+	 * here is still how many it really moved.
+	 */
+	int32 PullStep(float StepSeconds);
+
+	/**
 	 * Make this patch travel, in centimetres per second along each axis.
 	 *
 	 * WHAT ASKS FOR IT. Funereal Procession: "A slow-moving line of spectral
@@ -676,10 +762,11 @@ public:
 	 * ZERO MEANS IT STAYS WHERE IT WAS PUT, which is every patch in the game
 	 * before this and every one after it that does not ask otherwise.
 	 *
-	 * THIS IS WHAT TURNS TICKING ON. A patch that does not travel still does
-	 * not tick, for the reason the constructor gives: it finds who is standing
-	 * in it on a timer a second apart, and ticking would ask sixty times as
-	 * often for the same answer.
+	 * THIS TURNS TICKING ON, as `FollowItsOwnerAt`, `FollowTheCreature` and
+	 * `PullEnemiesAt` do. A patch that asks for none of the four does not
+	 * tick, for the reason the constructor gives: it finds who is standing in
+	 * it on a timer a second apart, and ticking would ask sixty times as often
+	 * for the same answer.
 	 */
 	void TravelAt(const FVector& CentimetresPerSecond);
 
@@ -723,6 +810,18 @@ public:
 	 * NOUGHT, so its patches stay where they were left.
 	 */
 	static float WalkSpeedOf(const AActor* Who);
+
+	/**
+	 * Make this patch follow `Creature`, whoever left it: Vesselstep's skill enchantment, "Vesselstep's burning ground
+	 * follows the creature you traded with for its 4 seconds" (DEM-STF-M-6, 2026-12-21). It stands under the creature at
+	 * every step, however fast the creature moves, and stays where the creature last stood once it dies or is gone. It
+	 * comes before `FollowItsOwnerAt`: a patch told to follow a creature is not also drawn toward its owner, while that
+	 * creature lives or after it is gone. Turns ticking on, as `TravelAt` does. Null: it follows nobody.
+	 */
+	void FollowTheCreature(AActor* Creature);
+
+	/** The creature this patch follows, or null. See `FollowTheCreature`. Read by tests. */
+	TWeakObjectPtr<AActor> FollowsCreature;
 
 	/** The percent of its owner's walking speed at which this patch follows them. Nought: it does not. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground")
@@ -886,6 +985,21 @@ private:
 
 	/** The register `ProjectilePullZones` answers. */
 	static TArray<TWeakObjectPtr<ACataclysmGroundZone>> PullZones;
+
+	/** See `PullEnemiesAt`. */
+	float EnemyPullPerSecond = 0.0f;
+
+	/** Every patch that draws enemies, in any world, so `PullStep` finds the nearest centre without a world search. */
+	static TArray<TWeakObjectPtr<ACataclysmGroundZone>> EnemyPullZones;
+
+	/** The middle of this patch: its place for a round one, half way along for a long one. */
+	FVector Centre() const { return (GetActorLocation() + FarEnd) * 0.5f; }
+
+	/** Whether another patch that draws enemies covers `Point` and has its centre nearer to it than this one's. */
+	bool AnotherPullIsNearer(const FVector& Point) const;
+
+	/** Tick only while something here needs every frame: travelling, following its owner or a creature, or drawing enemies in. */
+	void TickOnlyWhileNeeded();
 
 	/**
 	 * Ask to be drawn again, so a floor-lasting patch does not go invisible.

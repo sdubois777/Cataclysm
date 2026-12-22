@@ -8,6 +8,7 @@
 
 class UDataTable;
 struct FCataclysmEnemyModifierRow;
+struct FGameplayTag;
 class UAbilitySystemComponent;
 class ACataclysmBonePyreCharacter;
 class ACataclysmEnemyCharacter;
@@ -359,9 +360,12 @@ public:
 	/**
 	 * Infernal Sacrifice: what killing one ally is worth, and how often.
 	 *
-	 * EVERY FIGURE IS A JUDGEMENT. The row says "Sacrifice nearby allies to
-	 * heal yourself and gain temporary damage buffs" and states no healing, no
-	 * damage and no interval.
+	 * EVERY FIGURE WAS A JUDGEMENT, AND THE ROW STATES THEM SINCE 2026-12-21
+	 * (issue #2876). Until then it said "Sacrifice nearby allies to heal
+	 * yourself and gain temporary damage buffs", with no healing, no interval
+	 * and a damage buff the design had not chosen.
+	 * `tools/tests/test_apply_infernal_sacrifice_text.py` holds the row's
+	 * sentence to these three figures and to Commander's.
 	 *
 	 * ONE ALLY AT A TIME RATHER THAN ALL OF THEM. A creature that ate its
 	 * whole pack at once would remove the fight the player was having and
@@ -839,7 +843,9 @@ public:
 	 * damage." on 2026-11-18; "at most once per its own attack interval" replaced "once per hit" on 2026-11-19, and on
 	 * 2026-12-16 it became "Strikes back at whatever hits it with an attack or a skill, at most once per its own attack
 	 * interval, for its own attack damage. Auras and damage over time do not set it off." (the owner's ruling of that
-	 * day, chosen as "Hits only"; see `UCataclysmSkillEffects::IsAnAurasPulse`).
+	 * day, chosen as "Hits only"; see `UCataclysmSkillEffects::IsAnAurasPulse`). On 2026-12-21
+	 * "It cannot kill you, and its damage to you is never delayed or turned into Bleeding." was added at its end: the
+	 * owner's ruling of that day, and for its second half the coordinating session's; see `UCataclysmRetaliation::StrikeBack`.
 	 *
 	 * THE OWNER'S RULING OF 2026-11-18, the option chosen: "When struck, a reflecting creature hits back for its own
 	 * attack damage, sized by its strength like any other hit and reduced by your defences. Your own damage no longer
@@ -1062,6 +1068,25 @@ public:
 	 * @return whether a ceiling was set
 	 */
 	static bool MortalReminderOnHit(AActor* Attacker, AActor* Target);
+
+	/**
+	 * Lay a copy of one of the four debuffs whose work is done in this file and not by its status row's numbers:
+	 * Haunting's cut to every resistance, Starving Aura's and Lingering Decay's cut to healing, and Mortal Reminder's
+	 * ceiling, which stands at the health the target has as the copy lands. For `UCataclysmContagion::SpreadOne`, the
+	 * owner's Masochist tree edit of 2026-12-21: a copy is as strong as the debuff's own text says.
+	 *
+	 * @return unset when `Debuff` is none of the four, and otherwise whether the copy landed
+	 */
+	static TOptional<bool> LayACopy(AActor* By, AActor* On, const FGameplayTag& Debuff, float Seconds);
+
+	/**
+	 * How long a copy lasts of a debuff whose status row states no time: as long as the game lays that debuff on a
+	 * player. Lingering Decay lasts while the player stands in its zone, so its copy takes the two seconds Abyssal Aura
+	 * and Starving Aura hold after their carrier has left; that figure is a judgement, and so is taking it for any
+	 * debuff not named here.
+	 */
+	static float SecondsOfACopy(const FGameplayTag& Debuff);
+	static constexpr float CopySecondsWhenNoneIsStated = 2.0f;
 
 	/** The health a Mortal Reminder holds this ability system's healing to now, or negative when none is running. */
 	static float RecoveryCeilingOn(const UAbilitySystemComponent& AbilitySystem);

@@ -325,9 +325,9 @@ public:
 	static FString CityDetailDungeonLine(const UCataclysmEmpireRun* Run, int32 DungeonId);
 
 	/**
-	 * A walk's days as the screens show them: "walk 6.8 days", "walk 7 days", "walk 1 day". Rounded to tenths first,
-	 * then a whole number loses its ".0", so 6.96 reads "walk 7 days"; "day" only at exactly one. Ruled by the
-	 * coordinating session on 2026-12-03 for the owner's request to see each dungeon's walk time.
+	 * A walk's days as the screens show them: "walk 7 days", "walk 1 day", always a whole number, rounded to the
+	 * nearest (`UCataclysmDayClock::WholeDays`); "day" only at exactly one. The owner, 2026-12-21: "you can't have .x
+	 * of a day". Until then it showed tenths ("walk 6.8 days"), ruled by the coordinating session on 2026-12-03.
 	 */
 	static FString WalkDaysShown(float Days);
 
@@ -339,6 +339,9 @@ public:
 	 * dungeons then." Every screen that lists a dungeon before it is walked uses it.
 	 */
 	static FString WalkPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId);
+
+	/** How a Timed dungeon's clock works, for the screens that list a dungeon before it is walked. Empty for any other. */
+	static FString ClockPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId);
 
 	/** A score as the screens show it: "2,009". Issue #2824. */
 	static FString ScoreText(int32 Score);
@@ -867,7 +870,11 @@ public:
 	 * Cataclysm dungeon. This run replays tier 3 against Demonic, War and Death." The coordinating session's ruling R1
 	 * of 2026-12-04 on issue #3034: the next run's map says the last run was lost.
 	 *
-	 * READ FROM THE FOUR FIELDS THE NEW RUN CARRIES, `UCataclysmEmpireRun::LastRunLostDay` and the three beside it,
+	 * FOR A RUN LOST TO THE PLAYER'S CORRUPTED DOUBLE (issue #2693): "Run lost on day 40 at tier 2: killed by your
+	 * corrupted double on floor 3 of 12 of the Horde dungeon on Bulwark (1,2). This run replays tier 2 against Demonic
+	 * and War.", or, in the Cataclysm dungeon, "killed by your corrupted double in arena 2 of 3 of the Cataclysm dungeon".
+	 *
+	 * READ FROM THE FIELDS THE NEW RUN CARRIES, `UCataclysmEmpireRun::LastRunLostDay` and those beside it,
 	 * which `UCataclysmGameInstance::BeginTheRunAfterALoss` writes, and from the run's own list of Cataclysms, which
 	 * are the lost run's by name.
 	 *
@@ -876,4 +883,14 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static FString LastRunLostLine(const UCataclysmEmpireRun* Run);
+
+	/**
+	 * After a run lost to the corrupted double, while the character playing is still past the Consumption Threshold with
+	 * no mark: "Your Worn Residue is still past the Consumption Threshold. The next item or craft that raises it brings
+	 * the double back." Ruled by the coordinating session on 2026-12-21 (issue #2693), so that nobody learns it by trying.
+	 *
+	 * READ FROM THE CHARACTER AS IT IS NOW, not as it was at the loss, so it goes once the residue is under the threshold
+	 * or the character is marked again. Empty otherwise.
+	 */
+	static FString StillPastTheThresholdLineIn(const UObject* WorldContext, const UCataclysmEmpireRun* Run);
 };

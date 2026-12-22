@@ -924,14 +924,22 @@ public:
 	 * above 50 floors, until then) -- the coordinating session's W1 of 2026-11-19, the simulation's order. A Cow Level is
 	 * not reduced ("cannot be reduced"). The Last Stand option makes it one day, whatever else applies (W5).
 	 *
+	 * ALWAYS A WHOLE NUMBER OF DAYS, the owner, 2026-12-21: the reduced figure is rounded to the nearest whole day
+	 * (`UCataclysmDayClock::WholeDays`) before the minimum, so the screens and the clock read the same whole figure.
+	 *
 	 * READ WHERE IT IS CHARGED AND NOT STORED, so a bought node reaches a dungeon already standing and a respec takes it
 	 * away at once (Q10); the tree cannot change during a walk, so a walk is charged one figure throughout. With no walk
 	 * node held it is exactly the stored figure.
 	 */
 	float EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const;
 
-	/** `EffectiveWalkDaysFor` over the dungeon's floors: the rate the game mode charges each floor. */
-	float WalkDaysPerFloorFor(const FCataclysmDungeon& Dungeon) const;
+	/**
+	 * The whole days the game mode charges for arriving on floor `Floor` (1 is the first) of this dungeon: its share of
+	 * `EffectiveWalkDaysFor`, spread over the floors walked so that every floor costs a whole number of days and the
+	 * floors of a whole walk add up to exactly that figure. A floor past the last is charged as the last. A floor the
+	 * player falls past (the dark floor) is charged nothing, as before.
+	 */
+	int32 WalkDaysForFloor(const FCataclysmDungeon& Dungeon, int32 Floor) const;
 
 	/**
 	 * The defence the hits already scheduled on a city over the next `Days` days would take, as the run deals them: an
@@ -1727,6 +1735,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	bool IsCataclysmDungeonUnlocked() const;
 
+	/**
+	 * Opens `Cataclysm`'s boss dungeon now, for a practice fight (`UCataclysmGameInstance::BeginAPracticeRun`): its
+	 * objective count is met, and the opening every boss comes through does the rest, so the dungeon has the arena, the
+	 * depth and the modifiers a campaign's would.
+	 *
+	 * @return the dungeon's number, or INDEX_NONE when the run does not face `Cataclysm` or its boss has died
+	 */
+	int32 OpenTheBossForPractice(ECataclysmType Cataclysm);
+
 	// ----------------------------------------------------------------------
 	// The Cataclysm boss dungeon, once earned -- issue #1324 slice 6b
 	// ----------------------------------------------------------------------
@@ -1860,8 +1877,9 @@ public:
 	void NoteLastRunWon(int32 Day, int32 Tier, ECataclysmType Cataclysm, int32 PassivePoints);
 
 	/**
-	 * Whether the run was lost: the player died in an arena of the Cataclysm boss dungeon. Set only by `LoseTheRun`.
-	 * Issue #3034, slice S5 of `docs/Proposal_Cataclysm_Boss_Room.md`.
+	 * Whether the run was lost: the player died in an arena of the Cataclysm boss dungeon (issue #3034, slice S5 of
+	 * `docs/Proposal_Cataclysm_Boss_Room.md`), or was killed by their corrupted double in any dungeon (issue #2693). Set
+	 * only by `LoseTheRun`.
 	 *
 	 * NOT SAVED, as `bWon` is not, for its reason: in play the lost run is replaced by the next one before anything is
 	 * written (`UCataclysmGameInstance::BeginTheRunAfterALoss`), so no record of a lost run is ever written. `Begin`
@@ -1875,7 +1893,7 @@ public:
 	int32 LostDay = 0;
 
 	/**
-	 * Ends the run as lost, the empire's half of a death in an arena of the Cataclysm boss dungeon: marks it lost on the
+	 * Ends the run as lost, the empire's half of a death that loses it (`bLost` lists them): marks it lost on the
 	 * day the walk had reached, and DROPS THE WALK'S OWED DAYS, as a win does, so `SettleDaysOwed` (which leaving the
 	 * dungeon runs next) finds none. The empire is discarded and the next run begins at once, so a day run here would
 	 * only let surges and resolves act on an empire nobody will play. Issue #3034, the coordinating session's ruling R6
@@ -1897,6 +1915,10 @@ public:
 	 *
 	 * SAVED, all four, in the run record WITH NO VERSION RAISED (the same ruling): a field missing from an older file
 	 * keeps its default, 0, which is "the run before was not lost".
+	 *
+	 * AND, SINCE ISSUE #2693, WHETHER THE PLAYER'S CORRUPTED DOUBLE KILLED THEM AND THE DUNGEON'S NAME, saved the same
+	 * way. A loss to the double can come on any floor of any dungeon, so for one in a dungeon with no arenas the name is
+	 * set and the arena and the arenas below are the floor and how many floors the dungeon has.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 LastRunLostDay = 0;
@@ -1904,6 +1926,14 @@ public:
 	/** The tier the lost run was played at, 1 to 8, which is also this run's; 0 when the run before was not lost. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 LastRunLostTier = 0;
+
+	/** Whether the lost run ended because the player's corrupted double killed them. Issue #2693. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	bool bLastRunLostToTheDouble = false;
+
+	/** The dungeon the player died in, or empty for the Cataclysm dungeon, whose arenas are counted instead. #2693. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	FString LastRunLostDungeon;
 
 	/** The arena the player died in, 1 for the first; 0 when the run before was not lost. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
@@ -1914,10 +1944,14 @@ public:
 	int32 LastRunLostArenas = 0;
 
 	/**
-	 * Keeps the four figures above, all at once, replacing whatever they held. `UCataclysmGameInstance::
+	 * Keeps the figures above, all at once, replacing whatever they held. `UCataclysmGameInstance::
 	 * BeginTheRunAfterALoss` is the caller, on the run it has just begun. Issue #3034.
+	 *
+	 * @param bToTheDouble whether the player's corrupted double killed them. Issue #2693.
+	 * @param Dungeon the dungeon's name, or empty for the Cataclysm dungeon
 	 */
-	void NoteLastRunLost(int32 Day, int32 Tier, int32 Arena, int32 Arenas);
+	void NoteLastRunLost(int32 Day, int32 Tier, int32 Arena, int32 Arenas, bool bToTheDouble = false,
+						 const FString& Dungeon = FString());
 
 	/**
 	 * How deep the Cataclysm boss dungeon is: its rolled floors plus one for
@@ -1977,14 +2011,14 @@ public:
 	TArray<FCataclysmDayReport> AdvanceDays(int32 Days);
 
 	/**
-	 * One floor's worth of time passes, which is usually less than a day.
+	 * One floor's worth of time passes, which can be no day at all.
 	 *
 	 * WHY A FLOOR IS NOT ALWAYS A DAY. One floor costs one day to begin with,
-	 * and a city upgrade lowers that rate for the dungeons that city receives
-	 * **without lowering their floor count**. A fifty floor dungeon can be made
-	 * to cost two days rather than fifty: still fifty floors deep, still worth
-	 * what that is worth, still biting on the same schedule, and a quarter of a
-	 * month quicker to walk. `FCataclysmDungeon::WalkDaysPerFloor` is the rate.
+	 * and city upgrades and the empire tree shorten a dungeon's walk **without
+	 * lowering its floor count**. A fifty floor dungeon can be made to cost
+	 * twenty-five days rather than fifty: still fifty floors deep, still worth
+	 * what that is worth, still biting on the same schedule. The game passes
+	 * whole days since 2026-12-21, `WalkDaysForFloor` of the floor reached.
 	 *
 	 * IT SPENDS WHOLE DAYS THROUGH `AdvanceDay` AND NOTHING ELSE, so a day that
 	 * accumulates out of twenty-five floors fires its surge, repairs its cities
@@ -2079,6 +2113,17 @@ public:
 	TArray<int32> DungeonsOn(int32 CityId) const;
 
 	/**
+	 * Puts dungeons in the order they resolve, soonest first, and dungeons with
+	 * the same days left in the order they arrived on the map.
+	 *
+	 * THE CITY SCREEN AND THE TWO CITY UPGRADES THAT REMOVE DUNGEONS ALL READ
+	 * THIS ONE, so the first dungeon on the screen is the first an upgrade
+	 * removes, unless it is of a kind that upgrade leaves alone. Timers are whole
+	 * days since 2026-12-21, so ties are common.
+	 */
+	void SortSoonestFirst(TArray<int32>& DungeonIds) const;
+
+	/**
 	 * The Divine Edict this dungeon carries today because an Ascendant left it
 	 * on the dungeon's city, or none.
 	 *
@@ -2135,6 +2180,11 @@ public:
 	 * NOTHING IS COUNTED FOR A DUNGEON THAT WAS NOT THERE. The counters are
 	 * raised after the removal succeeds, so clearing the same identifier twice,
 	 * or one that never existed, adds nothing.
+	 *
+	 * **AND SINCE 2026-12-21 A DUNGEON THE VOID SENT TAKES VOID STACKS OFF ITS
+	 * CITY**, 1 for an ordinary one and 3 for a Hollow, while the city stands:
+	 * the owner's decision. `FCataclysmDungeon::VoidStacksItsClearRemoves` and
+	 * `UCataclysmEmpireMap::RemoveVoidStacks`.
 	 *
 	 * **AND SINCE 2026-11-02 IT IS WHERE THE CATACLYSM BOSS DUNGEON OPENS AND
 	 * GROWS.** A Quest clear that meets the requirement opens it

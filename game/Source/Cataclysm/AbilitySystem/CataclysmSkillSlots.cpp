@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagsManager.h"
 
@@ -27,7 +28,7 @@ namespace
 
 const UDataTable* UCataclysmSkillSlots::LoadGeneratedTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, TableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(TableAssetPath);
 	if (!Table)
 	{
 		// Naming both scripts, because the two failures look the same from

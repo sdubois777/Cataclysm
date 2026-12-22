@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmDetonation.h"
 #include "AbilitySystem/CataclysmSecondSelf.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
@@ -11,6 +12,10 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "Character/CataclysmEnemyController.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+// Whether a character's auras are held from its health: Water to Blood. Issue #3021.
+#include "AbilitySystem/CataclysmSkillTemplate.h"
+// The record that lets one of several releases strike an enemy. The Necromancer tree edit, 2026-12-21.
+#include "AbilitySystem/CataclysmStruckOnce.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 // For healing a subjugated enemy to full when it is taken. Issue #340.
@@ -39,7 +44,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "EngineUtils.h"
-#include "GameplayTagsManager.h"
+#include "Misc/ScopeExit.h"
 
 // WHAT DOMINION GRANTS. Issue #1718: "A blow that leaves a target below 65%
 // health can take it, rather than below half." The 50 it is added to is on the
@@ -67,6 +72,18 @@ const TCHAR* UCataclysmCommand::ManaReserveStat = TEXT("mana_reserve");
 
 namespace
 {
+	/**
+	 * The most a thrall reserving `PerThrall` could count against this commander's pool: twice while A Second Self is
+	 * held, because with every releasable follower gone nothing is left to be chosen before it. Held is what
+	 * `UCataclysmSecondSelf` answers either way: a chosen follower, or a share owed to the next one taken.
+	 */
+	float MostAThrallCouldCount(const AActor* Commander, float PerThrall)
+	{
+		const bool bHoldsSecondSelf = UCataclysmSecondSelf::Chosen(Commander) != nullptr
+			|| UCataclysmSecondSelf::ExtraThrallShares(Commander) > 0;
+		return PerThrall * (bHoldsSecondSelf ? 2.0f : 1.0f);
+	}
+
 	/** Whether this creature follows that commander, either way it can. */
 	bool FollowsCommander(const AActor* Follower, const AActor* Commander)
 	{
@@ -395,14 +412,24 @@ float UCataclysmCommand::CommandedWalkSpeedCmPerSecond(const AActor* Follower)
 								Minion ? Minion->TypeTags : ThrallMinionTags());
 }
 
+float UCataclysmCommand::HeldToTheCommandersPace(const AActor* Follower, float WantedCmPerSecond)
+{
+	const APawn* Body = Cast<const APawn>(Follower);
+	const ACataclysmEnemyController* Brain =
+		Body ? Cast<const ACataclysmEnemyController>(Body->GetController()) : nullptr;
+	const float Walk = Brain && Brain->IsKeepingPace()
+		? ACataclysmCharacterBase::WalkSpeedToKeepPaceWithCmOf(CommanderOf(Follower)) : 0.0f;
+	return Walk > 0.0f ? FMath::Min(WantedCmPerSecond, Walk) : WantedCmPerSecond;
+}
+
 FGameplayTag UCataclysmCommand::QuarryTag()
 {
 	// Requested by name rather than declared natively, for the reason
 	// `UCataclysmSkillEffects::BurnTag` gives: a native declaration would create
 	// the tag whether or not the workbook still lists it, hiding exactly the
 	// disagreement that matters.
-	return UGameplayTagsManager::Get().RequestGameplayTag(
-		FName(TEXT("Status.Debuff.Quarry")), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(TEXT("Status.Debuff.Quarry"));
+	return Named.Get();
 }
 
 AActor* UCataclysmCommand::QuarryOf(const AActor* Commander)
@@ -651,10 +678,14 @@ namespace
 		// WITH THE MINION'S OWN TYPE TAGS, since issue #1833's deployable Part 1,
 		// so "Gadgets fire 20%-40% faster" reaches a machine and not an imp. A
 		// thrall is no minion actor and carries none.
+		// AND NAMING THE MINION SINCE 2026-12-21, so a gadget's own readings are
+		// judged: the attack speed of Overclock, Last Stand Protocol and Jury
+		// Rigged then reaches a Bolt Turret and a Ballista.
 		const ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Follower);
 		return FMath::Max(0.0f, Theirs->IncreasesForStat(
 			FName(TEXT("minion_attack_speed")),
-			Minion ? Minion->TypeTags : FGameplayTagContainer()));
+			Minion ? Minion->TypeTags : FGameplayTagContainer(),
+			/*AskingMinion=*/Follower));
 	}
 }
 
@@ -865,10 +896,11 @@ float UCataclysmCommand::ThrallDamageMultiplierAgainst(const AActor* Striker, co
 FGameplayTagContainer UCataclysmCommand::ThrallMinionTags()
 {
 	// BUILT AT EACH CALL RATHER THAN HELD IN A STATIC, so a first call made before the tag table is ready cannot
-	// fix an empty container for the rest of the session. One tag lookup a blow is nothing.
+	// fix an empty container for the rest of the session. The two tags in it are each searched for once
+	// (`FCataclysmNamedTag`), because a thrall's walking speed asks for them in every frame.
+	static const FCataclysmNamedTag NamedCreature(TEXT("Minion.Creature"));
 	FGameplayTagContainer Tags;
-	const FGameplayTag Creature = FGameplayTag::RequestGameplayTag(
-		FName(TEXT("Minion.Creature")), /*ErrorIfNotFound=*/false);
+	const FGameplayTag Creature = NamedCreature.Get();
 	if (Creature.IsValid())
 	{
 		Tags.AddTag(Creature);
@@ -951,13 +983,14 @@ TArray<ACataclysmCharacterBase*> UCataclysmCommand::ReleasableOldestFirst(const 
 float UCataclysmCommand::ThrallReserveScaleFor(const AActor* Taken)
 {
 	const ACataclysmEnemyCharacter* Creature = Cast<const ACataclysmEnemyCharacter>(Taken);
-	if (!Creature)
-	{
-		return 1.0f;
-	}
+	return Creature ? ReserveScaleForRarityStep(Creature->RarityStep) : 1.0f;
+}
+
+float UCataclysmCommand::ReserveScaleForRarityStep(int32 RarityStep)
+{
 	// BY THE RUNG, as `game/Data/EnemyRarities.csv` numbers it: Common 0, Elite 1, Legendary 2, Herald 3. The header
 	// says why these four. A boss's rungs answer the Herald's, never asked since a boss cannot be taken.
-	switch (Creature->RarityStep)
+	switch (FMath::Max(0, RarityStep))
 	{
 	case 0:
 		return 1.0f;
@@ -983,9 +1016,16 @@ bool UCataclysmCommand::RoomCanBeMadeForAThrall(const AActor* Commander, float P
 		return false;
 	}
 
-	// WHAT STAYS WHEN EVERY RELEASABLE FOLLOWER IS GONE: the machines' reserves, each once, since none is ever chosen.
+	return ReserveThatCannotBeReleased(Commander) + MostAThrallCouldCount(Commander, PerThrall)
+		<= Pool->MaximumClassResource();
+}
+
+float UCataclysmCommand::ReserveThatCannotBeReleased(const AActor* Commander)
+{
+	const UCataclysmAbilitySystemComponent* Pool =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
+	float Staying = Pool ? Pool->FervourKeptForAComingFollower : 0.0f;
 	const TArray<ACataclysmCharacterBase*> Releasable = ReleasableOldestFirst(Commander);
-	float Staying = 0.0f;
 	for (AActor* Follower : ThingsCommandedBy(Commander))
 	{
 		const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Follower);
@@ -994,15 +1034,11 @@ bool UCataclysmCommand::RoomCanBeMadeForAThrall(const AActor* Commander, float P
 			Staying += Body->ReservedFervourInAll();
 		}
 	}
-
-	// AND THE NEW THRALL, TWICE WHILE A SECOND SELF IS HELD, because nothing is left to be chosen before it. Held is
-	// what `UCataclysmSecondSelf` answers either way: a chosen follower, or a share owed to the next one taken.
-	const bool bHoldsSecondSelf = UCataclysmSecondSelf::Chosen(Commander) != nullptr
-		|| UCataclysmSecondSelf::ExtraThrallShares(Commander) > 0;
-	return Staying + PerThrall * (bHoldsSecondSelf ? 2.0f : 1.0f) <= Pool->MaximumClassResource();
+	return Staying;
 }
 
-int32 UCataclysmCommand::ReleaseOldestForAThrall(const AActor* Commander, float PerThrall)
+int32 UCataclysmCommand::ReleaseOldestForAThrall(const AActor* Commander, float PerThrall, AActor* BeingTaken,
+												 const UCataclysmSkillTemplate* TakenWith)
 {
 	if (!IsValid(Commander) || HasRoomForAnotherThrall(Commander, PerThrall)
 		|| !RoomCanBeMadeForAThrall(Commander, PerThrall))
@@ -1010,27 +1046,65 @@ int32 UCataclysmCommand::ReleaseOldestForAThrall(const AActor* Commander, float 
 		return 0;
 	}
 
+	// HELD ALIVE WHILE THEY GO OFF, AND ONLY THEN. A weak pointer, so a creature something else removed meanwhile is not
+	// written to.
+	const TWeakObjectPtr<ACataclysmCharacterBase> Held = Cast<ACataclysmCharacterBase>(BeingTaken);
+	if (Held.IsValid())
+	{
+		Held->bHeldAliveForATake = true;
+	}
+	ON_SCOPE_EXIT
+	{
+		if (Held.IsValid())
+		{
+			Held->bHeldAliveForATake = false;
+		}
+	};
+
+	// ONE RECORD FOR EVERY RELEASE OF THIS TAKE, and none for a skill that can shotgun.
+	const TSharedPtr<FCataclysmStruckOnce> Together =
+		TakenWith ? TakenWith->NewGroupRecord() : MakeShared<FCataclysmStruckOnce>();
+	return ReleaseOldestUntil(
+		Commander, MostAThrallCouldCount(Commander, PerThrall),
+		[Commander, PerThrall] { return HasRoomForAnotherThrall(Commander, PerThrall); }, Together.Get(),
+		FString::Printf(TEXT("for a thrall reserving %.0f"), PerThrall));
+}
+
+int32 UCataclysmCommand::ReleaseOldestUntil(const AActor* Commander, float RoomKept, TFunctionRef<bool()> HasRoom,
+											FCataclysmStruckOnce* Together, const FString& For)
+{
+	UCataclysmAbilitySystemComponent* Pool =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
+	if (!IsValid(Commander) || !Pool)
+	{
+		return 0;
+	}
+
 	int32 Released = 0;
 	for (ACataclysmCharacterBase* Oldest : ReleasableOldestFirst(Commander))
 	{
-		if (HasRoomForAnotherThrall(Commander, PerThrall))
+		if (HasRoom())
 		{
 			break;
 		}
-		if (!IsValid(Oldest))
+		// GONE ALREADY: Mass Grave's chain from an earlier release takes the minions round it, and holds nothing back now.
+		if (!IsValid(Oldest) || UCataclysmSkillEffects::IsDead(Oldest))
 		{
 			continue;
 		}
 		// SAID BEFORE IT GOES, with what it held and since when, so a play log shows which follower made the room.
 		UE_LOG(LogCataclysm, Log,
 			TEXT("RELEASED: '%s' released '%s', which held %.0f Fervour back and was commanded from %.1f s, to make room "
-				 "for a thrall reserving %.0f."),
+				 "%s."),
 			*Commander->GetName(), *Oldest->GetName(), Oldest->ReservedFervourInAll(), Oldest->CommandedSinceSeconds,
-			PerThrall);
+			*For);
+		// THE COMING FOLLOWER'S ROOM KEPT WHILE THIS ONE GOES, on top of what an outer release keeps: a blast's kill can
+		// raise the Abomination while a thrall's room is being made.
+		TGuardValue<float> Kept(Pool->FervourKeptForAComingFollower, Pool->FervourKeptForAComingFollower + RoomKept);
 		// MADE ROOM: a raised minion released detonates as it goes, when its commander holds the node (the finishing of
 		// the Death Cataclysm, slice C, 2026-11-26), which destroys it; otherwise it is destroyed as before. A thrall is
 		// an enemy taken and has nothing to detonate.
-		if (!UCataclysmDetonation::DetonateOnRelease(Cast<ACataclysmMinion>(Oldest)))
+		if (!UCataclysmDetonation::DetonateOnRelease(Cast<ACataclysmMinion>(Oldest), Together))
 		{
 			Oldest->Destroy();
 		}
@@ -1066,7 +1140,7 @@ float UCataclysmCommand::ReservedFervourAmong(const AActor* Commander, const TAr
 	return Reserved;
 }
 
-bool UCataclysmCommand::HasRoomToReserve(const AActor* Commander, float NewReserve)
+bool UCataclysmCommand::HasRoomToReserve(const AActor* Commander, float NewReserve, float FreedFirst)
 {
 	if (NewReserve <= 0.0f)
 	{
@@ -1083,7 +1157,7 @@ bool UCataclysmCommand::HasRoomToReserve(const AActor* Commander, float NewReser
 	// AGAINST THE WHOLE MAXIMUM, NOT WHAT IS IN THE POOL RIGHT NOW. A reservation
 	// is a standing claim rather than a payment, so spending Fervour does not
 	// cost a thrall or an imp.
-	return ReservedFervourOf(Commander) + NewReserve
+	return ReservedFervourOf(Commander) - FreedFirst + Cataclysm->FervourKeptForAComingFollower + NewReserve
 		<= Cataclysm->MaximumClassResource();
 }
 
@@ -1160,12 +1234,12 @@ float UCataclysmCommand::ReservedAfterReductions(float Stated, float Reduction, 
 	return FMath::Max(Floor, (Stated - Reduction) * Multiplier * FMath::Max(0.0f, More));
 }
 
-float UCataclysmCommand::ManaReserveFor(const UAbilitySystemComponent* Holding, float Stated,
+float UCataclysmCommand::ManaReserveFor(const UAbilitySystemComponent* Holding, float StatedPercent,
 										 const FGameplayTagContainer& Tags)
 {
-	if (Stated <= 0.0f)
+	if (StatedPercent <= 0.0f)
 	{
-		return Stated;
+		return StatedPercent;
 	}
 	// THREE STATS WITH NO ATTRIBUTE, each asked with the aura's tags and nought (or, for the "more" rows, one) as the
 	// answer for a character holding none, so a character with no such row reserves exactly what is stated. ASKED OF
@@ -1174,7 +1248,22 @@ float UCataclysmCommand::ManaReserveFor(const UAbilitySystemComponent* Holding, 
 	const float Reduction = Theirs ? Theirs->StatForSkill(FName(ManaReserveReductionStat), Tags, 0.0f) : 0.0f;
 	const float PercentLess = Theirs ? Theirs->StatForSkill(FName(ManaReservePercentLessStat), Tags, 0.0f) : 0.0f;
 	const float More = Theirs ? Theirs->MultiplierForStatAgainst(FName(ManaReserveStat), Tags, nullptr) : 1.0f;
-	return ReservedAfterReductions(Stated, Reduction, PercentLess, More, SmallestManaReserve);
+
+	// ALL THREE CHANGE THE PERCENTAGE, AND THE FLOOR IS A POINT OF MANA, so the floor here is nought and the real one is
+	// taken after the share is worked out.
+	const float Percent = ReservedAfterReductions(StatedPercent, Reduction, PercentLess, More, /*Floor=*/0.0f);
+
+	// OF THE POOL IT IS HELD FROM, the one `HoldAuraReservation` is told: maximum health under Water to Blood, whose
+	// maximum mana is nought, and maximum mana for everybody else.
+	const FGameplayAttribute Maximum = UCataclysmSkillTemplate::ManaPoolBecomesHealth(Holding)
+		? UCataclysmVitalAttributeSet::GetMaxHealthAttribute()
+		: UCataclysmVitalAttributeSet::GetMaxManaAttribute();
+	const float Pool = Holding && Holding->HasAttributeSetForAttribute(Maximum)
+		? Holding->GetNumericAttribute(Maximum) : 0.0f;
+
+	// DIVIDED BY 100 BEFORE THE POOL IS MULTIPLIED: 25 / 100 is held exactly, so four auras at skill level 1 come to
+	// the whole pool rather than to a hair more.
+	return FMath::Max(SmallestManaReserve, Percent / 100.0f * Pool);
 }
 
 void UCataclysmCommand::HoldReserve(const AActor* Commander, ACataclysmCharacterBase* Follower,
@@ -1389,7 +1478,7 @@ AActor* UCataclysmCommand::TakeTheNearestOnAFollowersDeath(AActor* Commander, co
 		int32 Released = 0;
 		if (!HasRoomForAnotherThrall(Commander, Reserve))
 		{
-			Released = ReleaseOldestForAThrall(Commander, Reserve);
+			Released = ReleaseOldestForAThrall(Commander, Reserve, /*BeingTaken=*/Enemy);
 		}
 		if (!HasRoomForAnotherThrall(Commander, Reserve))
 		{

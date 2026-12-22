@@ -30,8 +30,9 @@ def _at_100(name, **kwargs):
 
 def test_the_three_death_classes_are_defined_with_the_games_spelling():
     assert tuple(cl.DEATH_CLASSES) == DEATH
-    # AND THE WAR THREE SINCE ISSUE #932 (2026-11-27).
-    assert set(cl.CLASSES) == set(cl.DEMONIC_CLASSES) | set(DEATH) | set(cl.WAR_CLASSES)
+    # AND THE WAR THREE SINCE ISSUE #932 (2026-11-27), AND THE VOID'S FIRST SINCE 2026-12-21.
+    assert set(cl.CLASSES) == (set(cl.DEMONIC_CLASSES) | set(DEATH) | set(cl.WAR_CLASSES)
+                               | set(cl.VOID_CLASSES))
 
 
 @pytest.mark.parametrize("name", DEATH)
@@ -55,8 +56,8 @@ def test_no_two_of_the_six_classes_have_the_same_stat_line():
     lines = {name: tuple(sorted((s, d.scaling(s).base, d.scaling(s).per_level)
                                 for s in ch.ALL_STATS))
              for name, d in cl.CLASSES.items()}
-    # NINE SINCE THE WAR LINES OF ISSUE #932 (2026-11-27); the name says six, the count is every class with a line.
-    assert len(set(lines.values())) == len(lines) == 9
+    # TEN SINCE THE SINGULARITY'S LINE (2026-12-21); the name says six, the count is every class with a line.
+    assert len(set(lines.values())) == len(lines) == 10
 
 
 def test_no_class_has_a_base_of_evasion_and_the_shadow_takes_less_area():
@@ -118,12 +119,10 @@ INCREASED_BY_THE_TREE = {
         "area_of_effect": ("Gathered Weight", "increased Area of Effect"),
         "class_resource": ("Deep Urn", "increased maximum Fervour"),
     },
+    # DAMAGE REDUCTION, CROWD CONTROL RESISTANCE AND HEALTH REGENERATION LEFT THIS LIST ON 2026-12-21, with the owner's edit
+    # of the tree: Shielding Ranks, Steadfast Among Them and Bone Knit give points of them now, which need no base.
     "Necromancer": {
         "armor": ("Gravekeeper's Hide", "increased Armor"),
-        "damage_reduction": ("Shielding Ranks", "increased Damage Reduction"),
-        "crowd_control_resistance": ("Steadfast Among Them",
-                                     "increased Crowd Control Resistance"),
-        "health_regen": ("Bone Knit", "increased Health Regeneration"),
         "max_health": ("Carapace", "increased Maximum Health"),
         "class_resource": ("Wider Grave", "increased maximum Fervour"),
     },
@@ -164,14 +163,17 @@ def test_every_stat_the_tree_increases_has_a_base_on_the_class_line(name):
 # The design document's table
 # --------------------------------------------------------------------------
 
-def test_the_design_document_death_table_matches_the_model():
-    """`docs/Cataclysm_GDD_v2.md` carries the three lines as a table, typed by
+@pytest.mark.parametrize(("marker", "names"), [
+    ("### **The Three Death Class Stat Lines**", DEATH),
+    ("### **The First Void Class Stat Line**", ("Singularity",)),
+])
+def test_the_design_documents_table_matches_the_model(marker, names):
+    """`docs/Cataclysm_GDD_v2.md` carries the Death lines and, since 2026-12-21, the Singularity's as tables typed by
     hand. The Demonic table has the same check in `test_classes.py`."""
     gdd = (REPO / "docs" / "Cataclysm_GDD_v2.md").read_text(encoding="utf-8")
-    marker = "The Three Death Class Stat Lines"
-    assert marker in gdd
-    section = gdd[gdd.index(marker):]
-    section = section[:section.index("### **Stat Calculation**")]
+    assert gdd.count(marker) == 1
+    section = gdd[gdd.index(marker) + len(marker):]
+    section = section[:section.index("\n### ")]
 
     labels = {
         "Maximum Health": "max_health",
@@ -191,17 +193,16 @@ def test_the_design_document_death_table_matches_the_model():
     checked = 0
     for label, stat in labels.items():
         row = re.search(rf"^\| {re.escape(label)} \| (.+?) \|\r?$", section, re.MULTILINE)
-        assert row, f"{label} has no row in the Death table"
+        assert row, f"{label} has no row in the table under {marker}"
         cells = [c.strip() for c in row.group(1).split("|")]
-        assert len(cells) == 3, f"{label} does not have three class columns"
-        for name, cell in zip(DEATH, cells, strict=True):
+        for name, cell in zip(names, cells, strict=True):
             written = float(cell.replace(",", "").rstrip("%"))
             actual = _at_100(name).stat(stat)
             assert abs(written - actual) <= 0.01, (
                 f"the design document says {name} has {written} {stat}; the "
                 f"model gives {actual}")
             checked += 1
-    assert checked == len(labels) * 3 == 39
+    assert checked == len(labels) * len(names) == 13 * len(names)
 
 
 def test_the_shadows_evasion_increases_are_reached_only_through_its_flat_evasion():

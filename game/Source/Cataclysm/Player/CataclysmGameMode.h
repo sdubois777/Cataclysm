@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "Dungeon/CataclysmEnemyScore.h"
+#include "Empire/CataclysmRoster.h"
 #include "CataclysmGameMode.generated.h"
 
 /**
@@ -112,6 +113,18 @@ public:
 
 	/** The level `TravelTo` asked for, for tests; empty until it did. */
 	FString TravelRequested() const { return TravelRequest; }
+
+	/**
+	 * Begin a practice fight: `Cataclysm`'s boss at difficulty `Tier`, in its own arena, on a run held only in memory.
+	 * `Cataclysm.PracticeBoss` calls it. NOTHING OF THE FIGHT IS SAVED: the character's campaign is kept first, and given
+	 * back when the fight ends (`UCataclysmKeptCampaign`).
+	 *
+	 * HERE, A LEVEL WITH NO FLOORS -- the capital, the sandbox -- it takes the character to the dungeon level, which
+	 * begins the fight when it arrives (`ACataclysmDungeonGameMode::EnterThePendingWalkIfReady`).
+	 *
+	 * @return why it did not begin, in words to print, or empty when it did
+	 */
+	virtual FString BeginPracticeFight(ECataclysmType Cataclysm, int32 Tier);
 
 	/** The select screen's level. Made in step 3b. */
 	static constexpr const TCHAR* FrontEndMap = TEXT("/Game/Maps/L_FrontEnd");
@@ -533,6 +546,26 @@ public:
 
 	/** The same with the mode in hand; see `GearRarityTierFor`. */
 	static int32 GearRollsFor(const ACataclysmGameMode* Mode);
+
+	/**
+	 * The attack damage an Imp a creature calls during play is given, before its rung's scale: what `SetAttackDamage`
+	 * is handed. Issue #3040: the Gatekeeper's Call the Damned spawned its Imps with none, so they hit for nothing.
+	 *
+	 * THE SANDBOX'S FIXED FIGURE HERE, `ImpAttackDamage`, the one the sandbox's own Imps are given, because the sandbox
+	 * has no floors (ruled 2026-10-30). `ACataclysmDungeonGameMode` overrides it with what its floor builds an Imp of
+	 * that rung with, as `ApplyDesignedStats` does. Virtual for `DropsAreChaotic`'s reason: a test world has no
+	 * authority game mode, so the caller finds the mode itself and asks it. A TAKEN Gatekeeper's Imps are given the thrall
+	 * rule's figure instead (`UCataclysmEnemyStrength::ThrallFiguresFor`); the Gatekeeper decides that, not the mode.
+	 */
+	virtual float CalledImpAttackDamage(const ACataclysmEnemyCharacter& /*Imp*/) const { return ImpAttackDamage; }
+
+	/**
+	 * The health an Imp a creature calls during play is given, before its rung's scale: what `SetHealth` is handed.
+	 * Issue #3040; the owner, 2026-12-02: "Scale their health too." The same shape as `CalledImpAttackDamage`: the
+	 * sandbox's fixed `ImpHealth` here, the one the sandbox's own Imps are given, and on a dungeon floor what the floor
+	 * builds an Imp of that rung with. A TAKEN Gatekeeper's Imps are given the thrall rule's figure instead.
+	 */
+	virtual float CalledImpHealth(const ACataclysmEnemyCharacter& /*Imp*/) const { return ImpHealth; }
 
 	// ----------------------------------------------------------------------
 	// WHICH ENCOUNTER THE SANDBOX IS. Issue #525.
@@ -962,6 +995,35 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
 	float CenturionAttackDamage = 32.0f;
+
+	/**
+	 * The Rift Duelist's figures when `DT_EnemyArchetypes` has no row for it (the Void's first creature, step 5a of the
+	 * Void plan, 2026-12-21). The Wraith's derivation: health and armour are
+	 * `stats_on_floor("Common", 1, "Cataclysm", kind="Rift Duelist")`, 199.6 and 14.97 rounded, and the attack is the
+	 * training dummy's 20 times its damage share of 1.0. `tools/tests/test_the_rift_duelist_matches_the_model.py` holds
+	 * all three. Read by the dungeon only.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float RiftDuelistHealth = 200.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float RiftDuelistArmour = 15.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float RiftDuelistAttackDamage = 20.0f;
+
+	/**
+	 * The Voidling's figures when `DT_EnemyArchetypes` has no row for it (the Void's second creature, step 5b of the Void
+	 * plan, 2026-12-21). The Imp's, because the ruling of 2026-09-25 made a voidling as strong as an Imp: health is
+	 * `stats_on_floor("Common", 1, "Cataclysm", kind="Voidling")`, 87.3 rounded, and the attack is the training dummy's 20
+	 * times its damage share of 0.45. No armour, as the Imp. `tools/tests/test_the_voidling_matches_the_model.py` holds
+	 * both. Read by the dungeon only.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float VoidlingHealth = 87.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float VoidlingAttackDamage = 9.0f;
 
 	/**
 	 * How many Imps to place. Zero for none.
@@ -1395,6 +1457,16 @@ public:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
 			  meta = (ClampMin = "-1", ClampMax = "5"))
 	int32 CenturionRarityStep = -1;
+
+	/** Which rung each Rift Duelist spawns at, or -1 to draw one. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 RiftDuelistRarityStep = -1;
+
+	/** Which rung each Voidling of a floor's own groups spawns at, or -1 to draw one. One a rule raises is a Common. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 VoidlingRarityStep = -1;
 
 	/**
 	 * Which rung each Imp spawns at, or -1 to draw one.

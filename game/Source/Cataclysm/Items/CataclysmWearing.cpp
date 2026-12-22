@@ -6,6 +6,7 @@
 
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
+#include "GameFramework/Pawn.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmForge.h"
@@ -15,6 +16,7 @@
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayLoopLog.h"
+#include "Player/CataclysmPlayerState.h"
 
 ECataclysmWearResult UCataclysmWearing::WearFromCarried(
 	UCataclysmInventoryComponent* Inventory,
@@ -175,6 +177,55 @@ ECataclysmWearResult UCataclysmWearing::WearFromCarried(
 
 	return bAnythingCameOff ? ECataclysmWearResult::Swapped
 							: ECataclysmWearResult::Worn;
+}
+
+bool UCataclysmWearing::WearPickedUp(UCataclysmEquipmentComponent* Equipment, const FCataclysmItem& Item,
+									 ECataclysmGearSlot& OutSlot, FString& OutLine, int32 DifficultyTier)
+{
+	if (!Equipment)
+	{
+		return false;
+	}
+
+	// IT TAKES NOTHING OFF, or it does not go on. The probe answers for every slot of every kind: a ring with one of the
+	// eight free, a one-handed weapon with a hand free and none or a one-handed one in the other.
+	const FCataclysmEquipPreview Preview = Equipment->PreviewEquip(Item);
+	if (!Preview.bWearable || !Preview.Replaced.IsEmpty())
+	{
+		return false;
+	}
+
+	// A TWO-HANDED WEAPON ONLY WITH BOTH HANDS EMPTY, which the probe already says of every character but one holding
+	// Both Hands Full, whose second two-handed weapon would go beside the first.
+	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+	if (UCataclysmItemModifiers::IsTwoHanded(Item, BaseTable)
+		&& (!Equipment->SlotIsEmpty(ECataclysmGearSlot::Weapon1) || !Equipment->SlotIsEmpty(ECataclysmGearSlot::Weapon2)))
+	{
+		return false;
+	}
+
+	// NOR PAST THE CONSUMPTION THRESHOLD. Every wear the player chooses asks first (issue #2687); this one goes to the bag.
+	if (CrossingOf(Equipment, &Item, DifficultyTier).Crosses())
+	{
+		return false;
+	}
+
+	const FCataclysmPlayLoopLog::FHits HitsBefore = FCataclysmPlayLoopLog::HitsOf(*Equipment);
+	FCataclysmItem First;
+	FCataclysmItem Second;
+	ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
+	if (Equipment->Equip(Item, First, Second, Went) != ECataclysmEquipResult::Equipped)
+	{
+		// THE PROBE SAID OTHERWISE a few lines up, over the same slots. Nothing is said to be worn, and nothing came off:
+		// `Equip` answers Swapped, never this, once it has moved something.
+		UE_LOG(LogCataclysm, Error, TEXT("%s was to go on as it was picked up and did not."), *Item.Base.ToString());
+		return false;
+	}
+	OutSlot = Went;
+	OutLine = FCataclysmPlayLoopLog::WoreLine(
+		UCataclysmForge::NameOf(Item, BaseTable, UCataclysmDropRoll::LoadAffixTable()),
+		UCataclysmGearSlots::DisplayName(Went), HitsBefore, FCataclysmPlayLoopLog::HitsOf(*Equipment));
+	return true;
 }
 
 ECataclysmWearResult UCataclysmWearing::WearHeldInto(
@@ -409,6 +460,32 @@ ECataclysmWearResult UCataclysmWearing::DropCarried(
 // Both Hands Full taken away. Issue #1515.
 // ---------------------------------------------------------------------------
 
+namespace CataclysmBothHandsFull
+{
+	/** Whether each hand holds a two-handed weapon, whatever allows it. */
+	bool HoldsTwoTwoHanded(const UCataclysmEquipmentComponent& Equipment)
+	{
+		const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+		const FCataclysmItem* First = Equipment.EquippedAt(ECataclysmGearSlot::Weapon1);
+		const FCataclysmItem* Second = Equipment.EquippedAt(ECataclysmGearSlot::Weapon2);
+		return First && Second && UCataclysmItemModifiers::IsTwoHanded(*First, BaseTable)
+			&& UCataclysmItemModifiers::IsTwoHanded(*Second, BaseTable);
+	}
+}
+
+FString UCataclysmWearing::RefusalForGivingUpBothHandsFull(const UCataclysmInventoryComponent* Inventory,
+														   const UCataclysmEquipmentComponent* Equipment)
+{
+	if (!Inventory || !Equipment || !Inventory->IsFull() || !CataclysmBothHandsFull::HoldsTwoTwoHanded(*Equipment))
+	{
+		return FString();
+	}
+	return FString::Printf(
+		TEXT("Make room in your bag for %s first: without these points you can hold only one two-handed weapon."),
+		*UCataclysmForge::NameOf(*Equipment->EquippedAt(ECataclysmGearSlot::Weapon2),
+								 UCataclysmItemModifiers::LoadBaseTable(), UCataclysmDropRoll::LoadAffixTable()));
+}
+
 ECataclysmWearResult UCataclysmWearing::ReturnSecondTwoHandedWeapon(
 	UCataclysmInventoryComponent* Inventory, UCataclysmEquipmentComponent* Equipment,
 	UWorld* World, const FVector& At)
@@ -420,19 +497,13 @@ ECataclysmWearResult UCataclysmWearing::ReturnSecondTwoHandedWeapon(
 
 	// ONLY TWO TWO-HANDED WEAPONS HELD WITHOUT THE OPTION. Every other loadout
 	// is one the rules allow, so there is nothing to return.
-	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
-	const FCataclysmItem* First = Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
-	const FCataclysmItem* Second = Equipment->EquippedAt(ECataclysmGearSlot::Weapon2);
-	if (!First || !Second
-		|| !UCataclysmItemModifiers::IsTwoHanded(*First, BaseTable)
-		|| !UCataclysmItemModifiers::IsTwoHanded(*Second, BaseTable)
-		|| Equipment->MayHoldTwoTwoHanded())
+	if (!CataclysmBothHandsFull::HoldsTwoTwoHanded(*Equipment) || Equipment->MayHoldTwoTwoHanded())
 	{
 		return ECataclysmWearResult::NothingWorn;
 	}
 
-	// TO THE BAG WHEN IT HAS ROOM. The respec that took the option away is
-	// never refused for want of it: ruled 2026-09-24.
+	// TO THE BAG WHEN IT HAS ROOM, which a respec has asked before it takes the option away
+	// (`RefusalForGivingUpBothHandsFull`). Ruled 2026-12-21.
 	if (!Inventory->IsFull())
 	{
 		FCataclysmItem TakenOff;
@@ -443,7 +514,7 @@ ECataclysmWearResult UCataclysmWearing::ReturnSecondTwoHandedWeapon(
 
 	// AND ON THE FLOOR WHEN IT HAS NONE, asked first, as DropCarried asks it:
 	// a refused spawn leaves the weapon held rather than destroyed.
-	const FCataclysmItem Leaving = *Second;
+	const FCataclysmItem Leaving = *Equipment->EquippedAt(ECataclysmGearSlot::Weapon2);
 	if (!UCataclysmDropSpawner::PutOnTheFloor(World, At, Leaving, NAME_None, 0))
 	{
 		UE_LOG(LogCataclysm, Warning,
@@ -490,6 +561,15 @@ FCataclysmThresholdCrossing UCataclysmWearing::CrossingFor(
 	int32 DifficultyTier,
 	ECataclysmGearSlot Into)
 {
+	return CrossingOf(Equipment, Inventory ? Inventory->ItemAt(CarriedSlot) : nullptr, DifficultyTier, Into);
+}
+
+FCataclysmThresholdCrossing UCataclysmWearing::CrossingOf(
+	UCataclysmEquipmentComponent* Equipment,
+	const FCataclysmItem* Item,
+	int32 DifficultyTier,
+	ECataclysmGearSlot Into)
+{
 	FCataclysmThresholdCrossing Crossing;
 	Crossing.Tier = DifficultyTier > 0 ? DifficultyTier : ACataclysmGameMode::DifficultyTierIn(Equipment);
 	Crossing.Threshold = UCataclysmEquipmentComponent::ConsumptionThresholdFor(Crossing.Tier);
@@ -500,10 +580,13 @@ FCataclysmThresholdCrossing UCataclysmWearing::CrossingFor(
 	// AS THE THRESHOLD COUNTS IT (Residue Protocols, #2741's crafting slice C6).
 	Crossing.Now = CountedWornResidue(Equipment, Equipment->WornResidue());
 	Crossing.After = Crossing.Now;
-	if (const FCataclysmItem* Carried = Inventory ? Inventory->ItemAt(CarriedSlot) : nullptr)
+	if (Item)
 	{
-		Crossing.After = CountedWornResidue(Equipment, Equipment->WornResidueIfEquipped(*Carried, Into));
+		Crossing.After = CountedWornResidue(Equipment, Equipment->WornResidueIfEquipped(*Item, Into));
 	}
+	const APawn* Wearer = Cast<APawn>(Equipment->GetOwner());
+	const ACataclysmPlayerState* State = Wearer ? Wearer->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	Crossing.bUnmarked = State && !State->IsMarkedByConsumption();
 	return Crossing;
 }
 
@@ -522,12 +605,18 @@ float UCataclysmWearing::CountedWornResidue(const UObject* WorldContext, float W
 	return CountedWornResidueOf(WornResidue, IgnoredWornResidueShare(WorldContext));
 }
 
+bool UCataclysmWearing::StandsPastTheThresholdUnmarked(UCataclysmEquipmentComponent* Equipment)
+{
+	const FCataclysmThresholdCrossing AsItIs = CrossingFor(nullptr, Equipment, INDEX_NONE);
+	return AsItIs.bUnmarked && AsItIs.Now >= AsItIs.Threshold;
+}
+
 FString UCataclysmWearing::ThresholdQuestion(const FString& ItemName,
 											 const FCataclysmThresholdCrossing& Crossing)
 {
 	// AND THE CONSEQUENCE, IN THE DESIGN'S WORDS, now that the double exists (issue #2688): `docs/Cataclysm_GDD_v2.md`,
-	// "What crossing it does", its first two sentences word for word. Nothing about being consumed, which does not
-	// exist yet (#2693).
+	// "What crossing it does", its first two sentences word for word, and since issue #2693 a third of this game's own: a
+	// kill by the double loses the run.
 	return FString::Printf(
 		TEXT("Wearing %s brings your Worn Residue to %d, past this tier's Consumption Threshold of %d. %s"),
 		ItemName.IsEmpty() ? TEXT("this") : *ItemName, FMath::RoundToInt(Crossing.After),

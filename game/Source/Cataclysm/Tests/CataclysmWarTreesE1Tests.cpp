@@ -183,40 +183,24 @@ bool FCataclysmWarTreesE1ConditionsTest::RunTest(const FString&)
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarTreesE1ScalesTest,
-	"Cataclysm.WarTreesE1.TheSixScalesCountWholeStepsAndAnUnknownReadingCountsNothing",
+	"Cataclysm.WarTreesE1.TheFourScalesCountWholeStepsAndAnUnknownReadingCountsNothing",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Each of the six scales against its reading, each with its unknown case first: Thick Skin's 1 per 4% of the maximum
- * held (and an offset of 50 counting only what is above half), Executioner's 1 per 1% of the target's health missing,
- * Iron Will's 1 per 2% increased maximum health, Open Wounds' 3 per bleeding enemy within 4 metres up to 5, and the two
- * "recently" counts.
+ * Each of the four scales against its reading, each with its unknown case first: Executioner's 1 per 1% of the target's
+ * health missing, 3 per bleeding enemy within 4 metres up to 5, and the two "recently" counts. Two more, by the share of
+ * the pool held and by increased maximum health, went with their only rows in the owner's Berserker tree edit of
+ * 2026-12-21 (Thick Skin and Iron Will).
  */
 bool FCataclysmWarTreesE1ScalesTest::RunTest(const FString&)
 {
 	using namespace CataclysmWarTreesE1Test;
 	FCataclysmStatConditions State;
 
-	const FCataclysmStatModifier Share = WarTreesE1Scaled(ECataclysmStatScale::PerPercentOfClassResourceHeld, 1.0f, 4.0f);
-	TestEqual(TEXT("an unknown pool scales Thick Skin to nothing"), WarTreesE1Value(Share, State), 0.0f);
-	State.ClassResourceHeld = 50.0f;
-	State.ClassResourceMaximum = 200.0f;
-	TestEqual(TEXT("50 of 200 is 25%: six whole steps of 4%"), WarTreesE1Value(Share, State), 6.0f, 0.001f);
-	TestEqual(TEXT("and with an offset of 50%, nothing below half counts"),
-			  WarTreesE1Value(WarTreesE1Scaled(ECataclysmStatScale::PerPercentOfClassResourceHeld, 1.0f, 1.0f, 0, -1.0f,
-											   50.0f), State), 0.0f, 0.001f);
-	State.ClassResourceMaximum = 0.0f;
-	TestEqual(TEXT("a maximum of nothing scales to nothing"), WarTreesE1Value(Share, State), 0.0f);
-
 	const FCataclysmStatModifier Missing = WarTreesE1Scaled(ECataclysmStatScale::PerPercentOfTargetHealthMissing, 1.0f, 1.0f);
 	TestEqual(TEXT("an unread target scales Executioner to nothing"), WarTreesE1Value(Missing, State), 0.0f);
 	State.TargetHealthPercent = 70.0f;
 	TestEqual(TEXT("a target at 70% is missing 30%"), WarTreesE1Value(Missing, State), 30.0f, 0.001f);
-
-	const FCataclysmStatModifier Increased = WarTreesE1Scaled(ECataclysmStatScale::PerPercentOfIncreasedMaximumHealth, 1.0f, 2.0f);
-	TestEqual(TEXT("unread increases scale Iron Will to nothing"), WarTreesE1Value(Increased, State), 0.0f);
-	State.IncreasedMaximumHealthPercent = 31.0f;
-	TestEqual(TEXT("31% increased is fifteen whole steps of 2%"), WarTreesE1Value(Increased, State), 15.0f, 0.001f);
 
 	const FCataclysmStatModifier Bleeding =
 		WarTreesE1Scaled(ECataclysmStatScale::PerBleedingEnemyInReach, 3.0f, 1.0f, /*MaxSteps=*/5, /*Reach=*/4.0f);
@@ -435,13 +419,12 @@ bool FCataclysmWarTreesE1CrowdControlEventsTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarTreesE1RecordsTest,
-	"Cataclysm.WarTreesE1.StrikesLeechAndIncreasedHealthReachTheirReadings",
+	"Cataclysm.WarTreesE1.StrikesAndLeechReachTheirReadings",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Three readings filled by the game: a character struck by two others counts two that struck it recently; a health
- * leech payment raises `life_leeched` and a mana one does not; and Iron Will's maximum Fervour row reads the increased
- * maximum health line, 30% giving 15 at a step of 2.
+ * Two readings filled by the game: a character struck by two others counts two that struck it recently, and a health
+ * leech payment raises `life_leeched` where a mana one does not.
  */
 bool FCataclysmWarTreesE1RecordsTest::RunTest(const FString&)
 {
@@ -477,16 +460,6 @@ bool FCataclysmWarTreesE1RecordsTest::RunTest(const FString&)
 	Health.Pool = ECataclysmLeechPool::Health;
 	Struck.System->AddLeechPayment(Health);
 	TestEqual(TEXT("a health payment raises life_leeched"), Struck.Stacks(TEXT("Test:leeched")), 1);
-
-	HoldWarTreesE1Rows(Struck.System, {
-		{TEXT("max_health"), 30.0f, ECataclysmStatBucket::Increased},
-		{TEXT("class_resource"), 1.0f, ECataclysmStatBucket::Flat, ECataclysmStatScale::PerPercentOfIncreasedMaximumHealth, 2.0f}});
-	TestEqual(TEXT("30% increased maximum health is 15 maximum Fervour at 1 per 2%"),
-			  Struck.System->StatForSkill(FName(TEXT("class_resource")), FGameplayTagContainer(), 0.0f), 15.0f, 0.001f);
-	HoldWarTreesE1Rows(Struck.System, {
-		{TEXT("class_resource"), 1.0f, ECataclysmStatBucket::Flat, ECataclysmStatScale::PerPercentOfIncreasedMaximumHealth, 2.0f}});
-	TestEqual(TEXT("and with no increase on the line, nothing"),
-			  Struck.System->StatForSkill(FName(TEXT("class_resource")), FGameplayTagContainer(), 0.0f), 0.0f, 0.001f);
 	return true;
 }
 

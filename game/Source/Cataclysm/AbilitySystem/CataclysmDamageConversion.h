@@ -136,6 +136,10 @@ public:
 	 * health itself. One place writes health and it stays that way; a second
 	 * writer would have to repeat the clamp, the death notice and the Fervour
 	 * that health lost to damage generates.
+	 *
+	 * NOT ASKED FOR A BLOW THAT CANNOT KILL THE PLAYER, Thorns of Glass's
+	 * strike-back, ruled 2026-12-21: it lands at once instead. See
+	 * `FCataclysmHitDelivery::bCannotKillThePlayer`.
 	 */
 	static float ConvertIfActive(AActor* Character, float ToHealth,
 								 bool bIsAlreadyDamageOverTime);

@@ -14,6 +14,7 @@ class UCataclysmVitalAttributeSet;
 class UCataclysmCombatAttributeSet;
 class UCataclysmAllResistanceAttributeSet;
 class UStaticMeshComponent;
+struct FAnimUpdateRateParameters;
 struct FCollisionQueryParams;
 
 /**
@@ -69,6 +70,20 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/**
+	 * A creature that is not drawn advances its animation in one frame out of this many, by the time of all of them, so
+	 * its clips keep their times. One that is drawn advances it every frame. Issue #3032.
+	 *
+	 * "DRAWN" IS THE ENGINE'S WORD FOR IT: the body or its shadow was in the picture within the last second. The engine
+	 * already worked out the bones of drawn creatures only; what is saved here is the advancing itself, for the rest of
+	 * the floor.
+	 *
+	 * NO RULE WAITS FOR A CLIP. A blow lands on a timer set from where the marker sits in the clip
+	 * (`UCataclysmSwingTiming`), so the figure changes no fight. A sound a clip carries can start up to three frames late
+	 * for a creature nobody sees. FOUR IS THE ENGINE'S OWN DEFAULT.
+	 */
+	static constexpr int32 HiddenAnimationEveryNthFrame = 4;
+
 	// ----------------------------------------------------------------------
 	// A charge: the Movement shape, executed
 	// ----------------------------------------------------------------------
@@ -110,6 +125,9 @@ public:
 	 *   Issue #625. It is a parameter rather than a constant here because it
 	 *   belongs to the ability, and the two designed charges are on different
 	 *   creatures.
+	 *
+	 * WITH NO DAMAGE AND NO SHOVE IT TOUCHES NOBODY: it only carries the body, as
+	 * the Rift Duelist's roll does. See `StepCharge`.
 	 */
 	void BeginCharge(const FVector& ToPoint, float SpeedCmPerSecond,
 					 float HalfWidthCm, float DamagePercent,
@@ -1532,10 +1550,33 @@ public:
 
 	/**
 	 * Where a save records this creature as standing (`FCataclysmSaveGather::CreatureFrom`): where it is, unless it is
-	 * part-way into a movement a load does not resume. A Risen climbing out of its grave is saved where it will stand, so
-	 * it loads standing (slice 3c of the Death boss, G7).
+	 * part-way into a movement a load does not resume. One climbing out of the ground is saved where it will stand, so it
+	 * loads standing (slice 3c of the Death boss, G7).
 	 */
-	virtual FVector LocationToSave() const { return GetActorLocation(); }
+	FVector LocationToSave() const;
+
+	/**
+	 * CLIMB OUT OF THE GROUND: put it `FCataclysmOpenGrave::ClimbDepthCm` below `StandingZ` with its walking switched off,
+	 * to rise to `StandingZ` over `FCataclysmOpenGrave::ClimbSeconds`. It does nothing hostile meanwhile and can be struck
+	 * throughout. THE DEATH ARENA'S RISEN DO, from their graves (slice 3c of the Death boss, G6), and since 2026-12-22 THE
+	 * VOID NEXUS'S VOIDLINGS, from its dark seals: one climb, so a player reads both the same way.
+	 */
+	void BeginTheClimb(double StandingZ);
+
+	/** Steps the climb by `Seconds`: raised to its depth at that point, and ended when it is done. Its `Tick` calls it. */
+	void StepTheClimb(float Seconds);
+
+	/**
+	 * Ends the climb now: at its standing height, walking again unless it is dead. The Death boss's Harvest calls it when
+	 * it draws a climbing Risen (G9), and a test may.
+	 */
+	void EndTheClimb();
+
+	/** Whether it is still climbing out of the ground. */
+	bool IsClimbing() const { return bClimbing; }
+
+	/** Seconds since its climb began. */
+	float ClimbedSeconds() const { return ClimbSeconds; }
 
 	/**
 	 * A creature the floor made its medic starts nothing hostile.
@@ -1559,8 +1600,9 @@ public:
 		// long as the player stays away, so a modifier aura or charge of its own would be a second attack. Issue #2740.
 		// AND A CATACLYSM ARENA'S BOSS THAT IS STILL WAITING FOR THE PLAYER'S FIRST ACTION, which also pauses its modifier
 		// rows (`bWaitsForThePlayersFirstAction`).
+		// AND ONE CLIMBING OUT OF THE GROUND (`BeginTheClimb`), until it stands.
 		return bHealsAlliesForTheFloorRule || bGuidesThePlayerForTheFloorRule || bIsPlaguebearer || bIsAnEchoOfThePast
-			|| bWaitsForThePlayersFirstAction;
+			|| bWaitsForThePlayersFirstAction || bClimbing;
 	}
 
 	/**
@@ -1787,6 +1829,16 @@ public:
 	virtual bool SwingsAtWhatIsInReach() const { return false; }
 
 	/**
+	 * Where it runs next to get round to `Target`'s side before an attack it holds back until it is there; false, with
+	 * nothing written, when it is not circling. Asked by its brain once each thinking pass, after its abilities and
+	 * before it would swing or chase (`ACataclysmEnemyController::CircleRoundTo`). Only the Rift Duelist circles, since
+	 * 2026-12-21: "Circles to your side, rolls in and strikes twice" (step 5a of the Void plan).
+	 *
+	 * NOT CONST: the first pass that answers true is when the circling begins, and the creature remembers it.
+	 */
+	virtual bool CirclePlaceFor(const AActor* /*Target*/, FVector& /*OutPlace*/) { return false; }
+
+	/**
 	 * The ability level its contributions raised it to: one for every 5, of any sub-type, up to 4
 	 * (`FCataclysmArenaBossStrength::AbilityLevel`). Given to every arena boss; read by the Death boss and, since slice
 	 * L4 of the War boss, by the Warlord, whose level tables are the ones designed. Not saved, as above.
@@ -1869,15 +1921,18 @@ public:
 	float WalkSpeedMultiplierWithSlows() const;
 
 	/**
-	 * Ground Down, the Ravager's `Ravager_capstone_100` option 1. Issue #1515:
-	 * "Enemies within 4 metres of you have 15% reduced Movement Speed and 15%
-	 * reduced Attack Speed." It names BOTH stats, so it is a factor of
+	 * Ground Down, the Ravager's `Ravager_capstone_100` option 1. Issue #1515,
+	 * and since the owner's Ravager tree edit of 2026-12-21: "Each second an enemy
+	 * stays within 4 metres of you, it moves and attacks 3% slower, up to 30%. It
+	 * recovers when it leaves." It names BOTH stats, so it is a factor of
 	 * `SpeedMultiplier` above, by that function's own rule.
 	 *
 	 * A SEPARATE SLOW, SO IT MULTIPLIES with Cripple and Commander: a crippled
-	 * creature near the holder is at 0.7 x 0.85. That is the genre's shape --
+	 * creature slowed by 15% is at 0.7 x 0.85. That is the genre's shape --
 	 * Path of Exile's Hinder and Maim both apply, and Temporal Chains multiplies
-	 * with Chill. Ruled 2026-09-24.
+	 * with Chill. Ruled 2026-09-24. BUT NOT WITH THE SIPHON'S SLOW: the larger of
+	 * the two is the factor, as only the strongest Hinder takes effect in Path of
+	 * Exile. Ruled 2026-11-25.
 	 *
 	 * STATE ON THE CREATURE, NOT A TAG, so nothing counts it as a debuff.
 	 * `UCataclysmDebuffs::GroundDownStep` notes it on every creature within a
@@ -1886,16 +1941,25 @@ public:
 	float GroundDownMultiplier() const;
 
 	/**
-	 * Note that a holder of Ground Down has this creature within its radius, for
-	 * `Percent` until the world's clock reaches `UntilSeconds`.
+	 * Note that a holder of Ground Down has this creature within its radius until
+	 * the world's clock reaches `UntilSeconds`.
 	 *
-	 * SEVERAL HOLDERS DO NOT STACK: while one runs, the larger percent holds,
-	 * as only the strongest Hinder takes effect in Path of Exile. Ruled
-	 * 2026-09-24. The later end time is kept.
+	 * THE SECONDS ARE COUNTED HERE, from the first note without a break, so two
+	 * holders do not count them twice. WHOLE SECONDS: `PercentPerSecond` for each
+	 * one stayed, `MostPercent` at the most. Once `UntilSeconds` passes with no
+	 * further note the slow is gone, and the next note starts the count again.
 	 */
-	void NoteGroundDown(float Percent, float UntilSeconds);
+	void NoteNearGroundDown(float PercentPerSecond, float MostPercent, float UntilSeconds);
 
-	/** The share Ground Down takes off both speeds right now, 0 to 100. */
+	/**
+	 * Slow both speeds by `Percent` until the world's clock reaches
+	 * `UntilSeconds`: the Siphon's slow (Sapping Cold). While one runs, the larger
+	 * percent holds, and the later end time is kept. Ruled 2026-09-24.
+	 */
+	void NoteBothSpeedsSlowed(float Percent, float UntilSeconds);
+
+	/** The share Ground Down or the Siphon takes off both speeds right now, the
+	 *  larger of the two, 0 to 100. */
 	float GroundDownPercentNow() const;
 
 	/**
@@ -1961,19 +2025,6 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bIsVengefulWraith = false;
-
-	/**
-	 * Whether this creature is a voidling of the Void Parasite floor rule: an Imp that comes for the player
-	 * and attaches on reaching them. Issues #1820 and #41. It puts "Voidling" under the health bar.
-	 *
-	 * A FLAG ON AN IMP AND NOT A CLASS OF ITS OWN. A class deriving from the Imp would name the Imp's
-	 * archetype row, and `FCataclysmSaveApply::ClassForArchetype` gives a saved archetype to the first
-	 * class that claims it, so a saved Imp could have come back as a voidling. The flag keeps the Imp's
-	 * brain, attack and figures from `SpawnPlacedCreature` and leaves that map alone. Permanent, for the
-	 * reason `bIsVengefulWraith` gives.
-	 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
-	bool bIsAVoidling = false;
 
 	/**
 	 * Whether this creature is the Vampire Lord an obsidian sarcophagus let out, under the Obsidian
@@ -2273,10 +2324,20 @@ public:
 	 * Whether this creature's death is to pay nothing: a Blood Bond's elite, which dies because
 	 * the player did, and a Plague Convergence creature, which a clock sent. Issues #1820 and
 	 * #41. Set by the dungeon game mode -- on the elite immediately before its death, on a
-	 * convergence creature as it spawns -- and by nothing else.
+	 * convergence creature as it spawns -- and by a creature that calls others during its fight:
+	 * the Gatekeeper on the Imps of Call the Damned (issue #3051), a taken one's included.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bDiesUnpaid = false;
+
+	/**
+	 * Whether a free creature called this one onto a dungeon's floor during the fight: an Imp of the Gatekeeper's Call the
+	 * Damned. Issue #3051. It is what a save knows a called creature by (`ACataclysmDungeonGameMode::RaisedByOf`), so a
+	 * load puts it back as one, still paying nothing. Set by `ACataclysmDungeonGameMode::NoteACalledCreature` and by a
+	 * load, and by nothing else; false for an Imp a taken Gatekeeper calls, which is no creature of the floor.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bCalledOntoTheFloor = false;
 
 	/** The point `FleeFrom` last named, and the clock time it lasts until. */
 	FVector FleeingFrom = FVector::ZeroVector;
@@ -2403,13 +2464,22 @@ public:
 	 * creature, because every creature already sets `MaxWalkSpeed` in its own
 	 * constructor and a second copy of that number would be one that could
 	 * disagree. Zero until BeginPlay has run.
+	 *
+	 * BUT A CREATURE HOLDING A PLAYER'S BUILD NAMES NO SPEED OF ITS OWN and writes this on every frame from its build's
+	 * movement speed, since 2026-12-21: `ACataclysmCorruptedStalkerCharacter::RefreshWalkSpeed`.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float DesignedWalkSpeedCmPerSecond = 0.0f;
 
-	/** Ground Down's share and when it ends, in world seconds. Issue #1515. */
-	float GroundDownPercent = 0.0f;
+	/** Ground Down: since when a holder has been near without a break, until when
+	 *  that counts, both in world seconds, and the slow it has reached. Issue #1515. */
+	float GroundDownSince = 0.0f;
 	float GroundDownUntil = -1.0f;
+	float GroundDownPercent = 0.0f;
+
+	/** The Siphon's slow of both speeds and when it ends, in world seconds. */
+	float BothSpeedsSlowedPercent = 0.0f;
+	float BothSpeedsSlowedUntil = -1.0f;
 
 	/**
 	 * Nowhere to Run's hold. Issue #1515. Who holds this creature, until when,
@@ -3025,7 +3095,7 @@ protected:
 	 *
 	 * WHAT EVERY CREATURE WHOSE ORDINARY ATTACK PLAYS A SWING CALLS FROM ITS
 	 * `AttackTarget`, after starting the clip, in place of `Super::AttackTarget`
-	 * (the War creatures through `ACataclysmWarCreatureCharacter::PlaySwingAt`).
+	 * (the War creatures and the Void's through `ACataclysmDressedCreatureCharacter::PlaySwingAt`).
 	 * This said "the four creatures" while six called it; it names no count now.
 	 * The blow it deals later is `ACataclysmEnemyCharacter::AttackTarget` called
 	 * by name, so it is exactly the blow they dealt at once before.
@@ -3195,6 +3265,9 @@ protected:
 	static constexpr float LongestChargeStepCm = 75.0f;
 
 private:
+	/** Sets how often a creature's body advances its animation, drawn and not. See `HiddenAnimationEveryNthFrame`. */
+	static void SetAnimationRates(FAnimUpdateRateParameters* Rates);
+
 	/** See `GetHealthRemovedBySkill`. Issue #2764. */
 	TMap<FName, float> HealthRemovedBySkill;
 
@@ -3352,4 +3425,9 @@ private:
 	 */
 	bool SetChargeStepHeight(const FVector& From, float RemainingCm,
 							 float StepCm, FVector& Step) const;
+
+	/** The climb out of the ground (`BeginTheClimb`): whether one is under way, for how long, and where it will stand. */
+	bool bClimbing = false;
+	float ClimbSeconds = 0.0f;
+	double ClimbStandingZ = 0.0;
 };

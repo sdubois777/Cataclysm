@@ -9,6 +9,7 @@
 #include "GenericTeamAgentInterface.h"
 #include "CataclysmCharacterBase.generated.h"
 
+class FCataclysmTimerSpread;
 class UAttributeSet;
 class UCataclysmAbilitySet;
 class UCataclysmAbilitySystemComponent;
@@ -473,6 +474,18 @@ public:
 	virtual bool StaysWhereItIsPut() const { return false; }
 
 	/**
+	 * Whether nothing can move this character: no knockback, pull, launch, tether or other push of a rule or a skill.
+	 *
+	 * ONE CREATURE SAYS SO, the Void Nexus, "which stands in the middle and never walks" (the owner, 2026-12-21). A shove
+	 * on it still lands -- it staggers, and it counts as crowd control -- and moves it nowhere, and that is no wall: a
+	 * skill that hurts who it knocks into one does not. Asked where every such move is made,
+	 * `UCataclysmMovement::MoveWithoutSticking`, and where a shove says that a wall stopped it.
+	 *
+	 * NOT THE DEPLOYED GADGETS OF `StaysWhereItIsPut`, which a shove does move.
+	 */
+	virtual bool NothingMovesIt() const { return false; }
+
+	/**
 	 * True when this character must start no hostile action at all.
 	 *
 	 * WHAT IT STOPS, AND WHERE. Its own swing and its abilities, refused in
@@ -488,11 +501,12 @@ public:
 	 * creature that cannot be safely hit is a different thing from one that
 	 * attacks. Issue #1680 records that reading.
 	 *
-	 * FALSE HERE, WHICH IS THE ANSWER FOR THE PLAYER AND FOR EVERY CREATURE
-	 * BUT FOUR. A floor's Field Medic, Demonic Guide's guide, the Plaguebearer
-	 * and an echo of Echoes of the Past say otherwise
-	 * (`ACataclysmEnemyCharacter::TakesNoHostileAction`). This comment said
-	 * "but one" until issue #2740, two rules after it had stopped being true.
+	 * FALSE HERE, WHICH IS THE ANSWER FOR THE PLAYER AND FOR NEARLY EVERY
+	 * CREATURE. A floor's Field Medic, Demonic Guide's guide, the Plaguebearer,
+	 * an echo of Echoes of the Past and a Cataclysm's boss still waiting for the
+	 * player's first action say otherwise
+	 * (`ACataclysmEnemyCharacter::TakesNoHostileAction`). So do the Psyker, the
+	 * Death boss and its Risen at moments of their own fights.
 	 *
 	 * NOT AN ATTACK A RULE ORDERS. The game mode makes an echo's one attack
 	 * (`StrikeAsARuleOrders`, `UseEnemyAbility`), and neither asks this.
@@ -611,6 +625,25 @@ public:
 
 	/** Whether this character's moves pass through hostile creatures now. */
 	bool MovesThroughHostiles() const;
+
+	/**
+	 * How far a move may leave its body parts behind it in the physics scene, until the frame's physics step brings them up
+	 * to date: half a metre. Issue #3032.
+	 *
+	 * THE BODY PARTS are the arms, legs and tail that a model's physics asset gives it. A round area hits a character that
+	 * it touches at the capsule or at one of them (`UCataclysmTargeting::FindEnemiesInSphere`). Since 2026-12-21 they are
+	 * handed to the physics scene once a frame, every character's together as the physics step begins, with the engine's
+	 * own switch `bDeferKinematicBoneUpdate`. Before, each was handed over after every step and again after every pose.
+	 *
+	 * THE POSE HAS TO BE FINISHED BY THEN, or the parts are one frame late. The engine lets it finish after the step unless
+	 * `game/Config/DefaultEngine.ini` says otherwise, with `tick.AnimationDelaysEndGroup=0`.
+	 *
+	 * A JUMP IS HANDED OVER AT ONCE, by `BringBodyPartsAlong`. A skill that moves a character and then searches an area in
+	 * the same call must not find it where it no longer is. MEASURED BY THE DISTANCE and not by the word "teleport",
+	 * because a blink (`UCataclysmMovement::MoveWithoutSticking`) and several bosses move far without saying it. Half a
+	 * metre is more than a step of the fastest designed walk at 20 frames a second: the Hellhound's 750 cm make 37.5.
+	 */
+	static constexpr float BodyPartsMayLagCm = 50.0f;
 
 	/** Hit the given target once. Called by the controller when it is in reach. */
 	virtual void AttackTarget(AActor* Target) {}
@@ -808,6 +841,15 @@ public:
 	 */
 	bool IsRegenerating() const;
 
+	/** Seconds until this character's next `RegenerationStep`, from the world's timer manager, or -1 with none. For tests. */
+	float SecondsUntilNextStep() const;
+
+	/**
+	 * What gives each character the first delay of its `RegenerationStep`, so that creatures made in one frame do not take
+	 * every step in one frame. Public for the tests, whose worlds keep the steps together (`CataclysmTestWorld.h`).
+	 */
+	static FCataclysmTimerSpread& FirstSteps();
+
 	/**
 	 * The point this character was frightened away from. Written by
 	 * `UCataclysmFear::ApplyFear` and read while `State.Feared` lasts; meaningless
@@ -882,6 +924,9 @@ protected:
 	 */
 	void WearBodyBeforeComponentsRegister(const TCHAR* BodyMeshPath);
 
+	/** After each move of the body: hands its parts over at once when they are more than `BodyPartsMayLagCm` behind. */
+	void BringBodyPartsAlong(USceneComponent* MovedComponent, EUpdateTransformFlags MovedHow, ETeleportType MovedAs);
+
 	/**
 	 * Set by `PlayAttackAnimation` in whichever class overrides it, and read
 	 * back through `SecondsUntilTheSwingConnects`. Issue #1133.
@@ -910,7 +955,7 @@ protected:
 	 */
 	virtual void OnHealthRegenerated(float Restored) {}
 
-	/** Fires every UCataclysmRegeneration::StepSeconds while alive. */
+	/** Fires every UCataclysmRegeneration::StepSeconds while alive, the first time after a delay from `FirstSteps`. */
 	FTimerHandle RegenerationTimer;
 
 	/**

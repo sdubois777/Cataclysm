@@ -130,6 +130,35 @@ struct CATACLYSM_API FCataclysmEnchantmentSet
 
 
 /**
+ * Everything a draw of enchantments reads from the two enchantment tables for one gear slot.
+ *
+ * MADE ONCE, DRAWN FROM MANY TIMES. `UCataclysmDropRoll::EnchantmentPoolFor` makes it and `RollEnchantmentsFrom` draws
+ * from it. Making one reads every row of both tables several times. `RollEnchantments` makes one for each item, as it
+ * always has, so a loop of 60,000 draws in one test took 66 seconds in a whole test run on 2026-12-21.
+ *
+ * FOR ONE LOOP, NOT FOR KEEPING. It holds what the tables said when it was made, and a table loaded again does not
+ * reach it.
+ */
+struct FCataclysmEnchantmentPool
+{
+	/** The gear slot it was made for. A draw names it in the log. */
+	FString Slot;
+
+	/** The ordinary rows the slot may draw, by weight band: `EnchantmentCandidatesByWeight`. */
+	TArray<TArray<FName>> PositivesByWeight;
+	TArray<TArray<FName>> NegativesByWeight;
+
+	/** What each of those rows weighs in the draw: `EnchantmentRowDrawWeight`. */
+	TMap<FName, float> PositiveWeights;
+	TMap<FName, float> NegativeWeights;
+
+	/** The named sets the slot may draw, `EnchantmentSetsFor`, and what each one weighs. */
+	TArray<FCataclysmEnchantmentSet> Sets;
+	float SetWeight = 0.0f;
+};
+
+
+/**
  * What a drop is: which rarity it rolls, how many sockets it has, and what it is
  * called. Ported from `sim/cataclysm_sim/loot.py` and
  * `sim/cataclysm_sim/naming.py`, which are where the rules were argued out.
@@ -805,20 +834,20 @@ public:
 						  FRandomStream& Stream, const FString& WeaponType = FString());
 
 	/**
-	 * Which damage types a weapon of this type can carry at all.
+	 * Which damage types a weapon of this type can be given: the ones a skill is
+	 * written for. What a drop draws from and what the forge can add.
 	 *
-	 * The design document's Damage Types and Skill Availability table, read
-	 * out of the weapon skill matrix rather than restated. A Wand carries no
-	 * War because War has no caster build; a Shield carries only War,
-	 * Celestial and Chaos.
+	 * ONLY A TYPE WITH A SKILL FOR THIS WEAPON, ruled by the coordinating session
+	 * on 2026-12-21: "read from the same rule as character creation, so each type
+	 * comes back by itself". The weapon skill matrix holds a row for every pair the
+	 * design document's Damage Types and Skill Availability table allows and leaves
+	 * SkillName empty where nobody has written the skill. Until then such a pair
+	 * counted, so a weapon could carry a type that gave its holder no skill: a
+	 * Shield dropped with Celestial or Chaos. Writing the skills in the workbook is
+	 * all it takes to bring a type back.
 	 *
-	 * A PAIRING COUNTS WHETHER OR NOT ITS SKILL IS DESIGNED. The matrix holds
-	 * a row for every combination the design allows and leaves SkillName
-	 * empty where the skill has not been written, so an undesigned pairing is
-	 * visible rather than absent. What a weapon may CARRY is what the design
-	 * allows, so this reads whether the row exists and not what is in it.
-	 * UCataclysmWeaponSkills::SkillsFor does the opposite on purpose, because
-	 * it returns skills rather than availability.
+	 * A WEAPON THAT ALREADY CARRIES ANOTHER TYPE KEEPS IT. Nothing here is asked
+	 * when a saved item loads.
 	 *
 	 * @return the types in UCataclysmItemModifiers::DamageTypeNames order, so
 	 *         one seed rolls one weapon however the rows are sorted
@@ -830,10 +859,11 @@ public:
 	 * The most damage types a weapon of this base can roll, at any tier.
 	 *
 	 * THE LOWER OF TWO LIMITS: the base's own (4 on a one-hander, 8 on a
-	 * two-hander) and how many damage types are designed for its weapon type at
-	 * all. A Shield's base limit is four and only three types exist for it; a
-	 * 2H Crossbow's is eight and only three exist for it. Without the second a
-	 * roll would ask for more distinct types than there are to draw.
+	 * two-hander) and how many damage types there are for it to carry
+	 * (`DamageTypesAvailableTo`). A Shield's base limit is four and the design
+	 * gives it three types; a 2H Crossbow's is eight and the design gives it
+	 * three. Without the second a roll would ask for more distinct types than
+	 * there are to draw.
 	 *
 	 * NO TIER, SINCE 2026-10-25. The project owner removed the tier cap: "I
 	 * think we should remove the tier cap. They're already gated by their level
@@ -890,12 +920,12 @@ public:
 	 * AWAY: a weapon already holding at least that many is left as it is
 	 * (Q-D3).
 	 *
-	 * THE SAME UNIFORM DRAW AS RollDamageTypes, over the types designed for the
+	 * THE SAME UNIFORM DRAW AS RollDamageTypes, over the types with a skill for the
 	 * weapon type that it does not already hold, from the same stream (Q-D4).
 	 * War may be drawn, as any drop can already draw it. Capped by
-	 * `MaxDamageTypesFor`, the base's limit and those designed types, and by no
-	 * tier, which the project owner removed on 2026-10-25. Nothing is drawn when
-	 * nothing is added, so a weapon left as it is leaves the stream where it was.
+	 * `MaxDamageTypesFor`, the base's limit and what it holds plus those types, and
+	 * by no tier, which the project owner removed on 2026-10-25. Nothing is drawn
+	 * when nothing is added, so a weapon left as it is leaves the stream where it was.
 	 */
 	static void TopUpDamageTypes(const UDataTable* WeaponSkillTable,
 								 const FCataclysmItemBaseRow& BaseRow, int32 Count,
@@ -1275,6 +1305,24 @@ public:
 		TArray<FCataclysmRolledEnchantment>& OutRolled,
 		const TArray<FCataclysmRolledEnchantment>* AlreadyOn = nullptr,
 		const TArray<FCataclysmWeaponCarrying>* Favoured = nullptr);
+
+	/**
+	 * What `RollEnchantments` reads from the two tables before it draws, for one slot and one `Favoured`. It takes no
+	 * stream, so making one moves no draw.
+	 */
+	static FCataclysmEnchantmentPool EnchantmentPoolFor(const UDataTable* PositiveTable,
+														const UDataTable* NegativeTable, const FString& Slot,
+														const TArray<FCataclysmWeaponCarrying>* Favoured = nullptr);
+
+	/**
+	 * The draw `RollEnchantments` makes, from a pool already made. For a loop that draws many items from the same tables
+	 * on the same slot: the same seed draws the same pairs as `RollEnchantments` does.
+	 *
+	 * @param AlreadyOn  as `RollEnchantments` takes it
+	 */
+	static bool RollEnchantmentsFrom(const FCataclysmEnchantmentPool& Pool, int32 Count, FRandomStream& Stream,
+									 TArray<FCataclysmRolledEnchantment>& OutRolled,
+									 const TArray<FCataclysmRolledEnchantment>* AlreadyOn = nullptr);
 
 	/**
 	 * The weapons whose skill-specific enchantments an item favours, for `RollEnchantments`: for a weapon, that weapon

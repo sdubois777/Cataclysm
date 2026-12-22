@@ -43,8 +43,6 @@
 #include "AbilitySystem/CataclysmAilments.h"
 // For the two stat names behind a debuff spreading. Issues #1057 and #1058.
 #include "AbilitySystem/CataclysmContagion.h"
-// For the nova stat name. Issue #1050.
-#include "AbilitySystem/CataclysmNova.h"
 // For the flag saying a character's skills cost no health. Issue #1051.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 // For the two flags Rock Bottom grants, and the two Carnivore grants.
@@ -294,6 +292,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmSkillTemplate::MeleeReachBonusCm for the swing and for the
 		// basic attack's walk into reach. Issue #1515, the Overreach keystone.
 		TEXT("melee_reach_metres"),
+		// How near a landed melee blow pulls what it strikes, in metres from the
+		// attacker, read by UCataclysmSkillTemplate::MeleePullToWithinCm with the
+		// skill's tags in LayTheLandedBlowsHolds. The owner's Ravager tree edit,
+		// 2026-12-21: Overreach. No base.
+		TEXT("melee_hits_pull_to_within_metres"),
 		// Flat centimetres of reach on a melee strike, read by the same
 		// function and added to the metres. The reach enchantment's stat since
 		// issue #2883 (D8), so its roll is a whole number.
@@ -354,12 +357,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// 2026-10-09. Neither has a gameplay attribute or a base.
 		TEXT("healing_skill_health_restored"),
 		TEXT("healing_skill_health_as_energy_shield"),
-		// FIVE MASOCHIST FIGURES FROM THE TREE REWORK THE PROJECT OWNER APPROVED
+		// FOUR MASOCHIST FIGURES FROM THE TREE REWORK THE PROJECT OWNER APPROVED
 		// ON 2026-11-24, none with a gameplay attribute or a base:
-		// Sanguine Ledger's floor, read by UCataclysmFervour::FloorAgainstHealing
-		// when healing removes Fervour ("Healing never takes your Fervour below
-		// 50");
-		TEXT("fervour_floor_against_healing"),
 		// Vessel of Plagues' switch, read by UCataclysmDebuffs::CountsTwiceOn for
 		// the pipeline's count of debuffs carried ("each debuff on you counts
 		// twice");
@@ -381,11 +380,18 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Weaken the holder applied does not run down on an enemy that near.
 		// Issue #1515.
 		TEXT("applied_cripple_and_weaken_held_within_metres"),
-		// Ground Down's radius and share of both speeds, read by
+		// Ground Down's radius, the share of both speeds a creature loses for
+		// each second it has stayed inside, and the most it may lose, read by
 		// UCataclysmDebuffs::GroundDownStep for the creatures near the holder.
-		// Issue #1515.
+		// Issue #1515, and the owner's Ravager tree edit of 2026-12-21.
 		TEXT("enemies_near_slowed_within_metres"),
-		TEXT("enemies_near_slowed_percent"),
+		TEXT("enemies_near_slowed_percent_per_second"),
+		TEXT("enemies_near_slowed_most_percent"),
+		// Wade In's radius and the share of weapon damage each enemy inside it
+		// takes a second, read by FCataclysmWadeIn::Step. The owner's Ravager
+		// tree edit, 2026-12-21.
+		TEXT("enemies_near_damaged_within_metres"),
+		TEXT("enemies_near_damaged_weapon_percent"),
 		// Nothing Wasted's cap, as a share of the melee hit the store is added
 		// to, read by UCataclysmAbilitySystemComponent::NoteMitigatedDamage and
 		// SpendStoredMitigatedDamage. Issue #1515.
@@ -481,10 +487,6 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Set Stance's "cannot be knocked back", above zero meaning held, read
 		// by UCataclysmSkillEffects::ApplyKnockback. Issue #1755.
 		TEXT("knockback_suppressed"),
-		// Unstoppable's "cannot be rooted", a pin counted as the root, above zero
-		// meaning held, read by UCataclysmSkillEffects::ApplyPin. The War vow
-		// options' second slice, 2026-11-25.
-		TEXT("pin_suppressed"),
 		// The block's two figures, read in UCataclysmDamageCalculation::Resolve
 		// at the block step: the share a block removes, on a base of 50 that
 		// `EngineSuppliedBases` states, and the chance it removes all of the hit.
@@ -519,7 +521,7 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("cripple_and_weaken_duration"),
 		// Increases, read by UCataclysmCommand::AttackIntervalScaleFor.
 		TEXT("minion_attack_speed"),
-		// And the Necromancer's Hasty Dead, Grave Pact and Ringed in Bone, the Death trees' slice C6d1: a commanded
+		// And the Necromancer's Hasty Dead, Called to Heel and Ringed in Bone, the Death trees' slice C6d1: a commanded
 		// follower's walk speed (UCataclysmCommand), what a commanded defender takes of a blow
 		// (UCataclysmDamageCalculation), and whether the character is immune to slows
 		// (UCataclysmSkillTemplate::IsImmuneTo). No attribute and no base.
@@ -902,7 +904,7 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// until the owner's Bulwark tree edit of 2026-12-21 removed it.)
 		TEXT("blocked_damage_added_to_next_retaliation"),
 		// Absorb and Return's share for a big hit, read by UCataclysmRetaliation::AmountFor while a big hit is paid
-		// for; and Eternal Hunger's cap and decay, read by UCataclysmAbilitySystemComponent::NoteLeechHealed and
+		// for; and Open Wounds' cap and decay, read by UCataclysmAbilitySystemComponent::NoteLeechHealed and
 		// DecayLeechAbsorb. The War vow options' third slice, V3a, 2026-11-25. No gameplay attribute and no base.
 		TEXT("retaliation_for_big_hits"),
 		TEXT("leech_overheal_absorb_percent_of_maximum_health"),
@@ -915,8 +917,19 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// The owner's Bulwark tree edit, 2026-12-21. No gameplay attribute and no base.
 		TEXT("hit_share_taken_from_fervour"),
 		TEXT("lethal_hit_paid_from_fervour"),
+		// Unbreaking's limit on what one hit may take, as a share of maximum
+		// health, read by UCataclysmVitalAttributeSet before the soak above. The
+		// owner's Ravager tree edit, 2026-12-21. No gameplay attribute and no base.
+		TEXT("single_hit_cap_percent_of_maximum_health"),
 		// And Last Resort's cap, read by UCataclysmAbilitySystemComponent::ApplyPoolAction. The same edit.
 		TEXT("fervour_spent_heal_cap_percent"),
+		// Three of the owner's Berserker tree edit, 2026-12-21, none with a gameplay attribute or a base: Unstoppable's
+		// count, read by UCataclysmAbilitySystemComponent::GrantAttacksCountedAtFullFervour when an attack begins at a
+		// full pool; Vital Strikes' flag, read by UCataclysmVitalAttributeSet where a blow takes its critical strike
+		// chance; and Iron Will's share of the damage past an enemy's life, read by UCataclysmLeech::NoteHit.
+		TEXT("attacks_counted_at_full_fervour"),
+		TEXT("every_blow_is_critical"),
+		TEXT("overkill_leeched_as_life_percent"),
 		TEXT("max_health_increases_count_twice"),
 		// Magnum Opus's flag, read by ACataclysmMinion::EldestGadgetCastsEverySkillFor at each skill use. V4b,
 		// 2026-11-25. No gameplay attribute.
@@ -961,8 +974,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// How many projectiles are added to the one a projectile skill fires,
 		// read by UCataclysmProjectileSkill::ExtraProjectilesWithRows where the
 		// skill fires, with the skill's tags. Ruled 2026-10-12: "Skills get +1-4
-		// to projectile count". A whole number, rounded where it is read. No
-		// gameplay attribute and no base.
+		// to projectile count". AND THE BOLTS ADDED TO EACH SHOT OF A BALLISTA OR A
+		// BOLT TURRET, read by ACataclysmMinion::ExtraBoltsOfAShot (issue #3267). A
+		// whole number, rounded where it is read. No gameplay attribute and no base.
 		TEXT("projectile_count"),
 		// How many projectiles each projectile of a skill splits into at the
 		// first enemy it does not pass through, read by
@@ -1201,7 +1215,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// How far a landed leap may leap on to the next enemy, in metres, and how many more times, read by
 		// UCataclysmMovementSkill::LeapChainReachCm and LeapChainLeaps through WornRowStat with the skill's tags after
 		// the landing: "After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more
-		// times, each slam dealing 30% less damage" (WAR-GAX-M-1, accepted 2026-12-19). No gameplay attribute and no base.
+		// times, each slam dealing 30% less damage" (WAR-GAX-M-1, accepted 2026-12-19). And how a charge that arrives once
+		// carries on: "Flashpoint carries on through enemies to the next burning enemy within 8 meters, 2-3 more times,
+		// bursting at each" (DEM-SW-M-1, accepted 2026-12-21). No gameplay attribute and no base.
 		TEXT("movement_leap_chain_reach_metres"),
 		TEXT("movement_leap_chain_leaps"),
 		// Whether an aura stands around its caster's nearest permanent minion instead of the caster, read by
@@ -1274,8 +1290,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("consume_spread_cone_metres"),
 		// How far a stab from behind moves its user to the next enemy, in metres, read by
 		// UCataclysmStrikeSkill::MovesBehindNextCmWithRows after each swing, with the skill's tags: "An Emberpierce from
-		// behind moves you behind the nearest other enemy within 6 meters" (DEM-DAG-H-2, accepted 2026-12-19). No
-		// gameplay attribute and no base.
+		// behind moves you behind the nearest other enemy you can see within 6 meters" (DEM-DAG-H-2, accepted
+		// 2026-12-19). No gameplay attribute and no base.
 		TEXT("rear_hit_moves_behind_next_metres"),
 		// Whether a flicker's arrivals go to the enemy nearest the aim, read by
 		// UCataclysmMovementSkill::ArrivesNearestAimWithRows at each arrival, with the skill's tags: "Everywhere at Once
@@ -1385,6 +1401,130 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmSkillTemplate::WallHalfRingLengthCm: "Your Shield Wall is 8 meters long and bends around you in a
 		// half circle" (WAR-SHD-S-3).
 		TEXT("wall_bends_into_half_ring_metres"),
+		// For how many seconds after a movement skill ends every hit counts as from behind, while a buff runs, read by
+		// UCataclysmSelfBuffSkill::RearHitsAfterMovingSeconds: "While Slipstream lasts, every hit you land in the 1 second
+		// after a movement skill counts as from behind" (DEM-DAG-P-2).
+		TEXT("buff_rear_hits_after_moving_seconds"),
+		// Whether the ground a trade leaves goes with the creature traded with, read by
+		// UCataclysmMovementSkill::SwapGroundFollowsPartner: "Vesselstep's burning ground follows the creature you traded
+		// with for its 4 seconds" (DEM-STF-M-6).
+		TEXT("swap_ground_follows_partner"),
+		// How far away, in metres, a strike may gather what it catches at the aimed point, read by
+		// UCataclysmSkillTemplate::GathersAtAimWithinCm: "The Gathering gathers the heap at the aimed point up to 12
+		// meters away instead of at your feet" (DEM-WHP-U-2).
+		TEXT("gathers_at_aim_within_metres"),
+		// How many more enemies a curse passes to while it lasts, read by UCataclysmDebuffSkill::PassesToMoreEnemies at
+		// the use: "Madness spreads: every 2 seconds it passes from a mad enemy to one more enemy within 4 meters, up to
+		// 3" (DEM-WND-S-1).
+		TEXT("debuff_passes_to_more_enemies"),
+		// Within how many metres of the caster a buff's cast has the caster's gadgets fire a volley, read by
+		// UCataclysmSelfBuffSkill::GadgetsVolleyCm: "Your Phalanx Stance makes every gadget within 10 meters fire at every
+		// enemy in its range at once" (WAR-SPR-P-1).
+		TEXT("buff_gadgets_volley_metres"),
+		// How many metres each enemy a walked charge kills adds to it, read by UCataclysmMovementSkill::ExtendsPerKillCm:
+		// "Each enemy your Pale Rider kills adds 2 meters to the charge, up to 28 meters" (DTH-SPR-U-2).
+		TEXT("charge_extends_per_kill_metres"),
+		// How much more every third hit landed on a burning enemy deals while a buff runs, putting its fire out, read by
+		// UCataclysmSelfBuffSkill::ThirdBurningHitMorePercent: "While Ashen Edge lasts, every third hit you land on a
+		// burning enemy consumes its fire for 50% more damage" (DEM-SW-P-1).
+		TEXT("buff_third_burning_hit_consumes_more_percent"),
+		// How many seconds a kill adds to a running buff in place of its Fervour, read by
+		// UCataclysmSelfBuffSkill::SecondsAKillAddsNotFervour: "While Cold Blood lasts your kills give no Fervour; instead
+		// each adds 1 second to Cold Blood, up to 12 seconds" (DTH-SW-P-4).
+		TEXT("buff_kills_add_seconds_not_fervour"),
+		// For how many seconds after a buff ends its holder's attacks are quicker and reach less, read by
+		// UCataclysmSelfBuffSkill::QuickShortGripSeconds: "When Grim Reach ends, your grip slides back: for 5 seconds your
+		// attacks reach 2 meters less and are 40% faster" (DTH-SPR-P-4).
+		TEXT("buff_end_quick_short_grip_seconds"),
+		// The percent of a burn tick on an enemy carrying a skill's hex that reaches the enemies near it, read by
+		// UCataclysmDebuffSkill::BurnTickSplashPercent: "Each burn tick on a hexed enemy splashes 20% of its damage to
+		// enemies within 3 meters" (DEM-WND-P-6).
+		TEXT("debuff_burn_ticks_splash_percent"),
+		// The health and damage of what a summon skill raises, as rows on a base of 100, read by
+		// UCataclysmSummonSkill::HealthAndDamageShareOfWhatRises: "Exhume raises 2 Bone Reapers for the Fervour of one, each
+		// with 40% less health and damage" (DTH-GAX-U-3).
+		TEXT("summon_health_and_damage"),
+		// How many more minions share the Fervour one of a summon skill's would reserve, read by `FervourReserveFor` in
+		// CataclysmSkillTemplates.cpp with the skill's tags: "Exhume raises 2 Bone Reapers for the Fervour of one"
+		// (DTH-GAX-U-3).
+		TEXT("summon_reserve_shared_with"),
+		// The percent of a strike's figure the enemies straight behind the user are struck for as well, read by
+		// UCataclysmStrikeSkill::CracksBackPercent: "Searing Lash cracks behind you as well, for 70% of its damage"
+		// (DEM-WHP-H-5).
+		TEXT("strike_cracks_back_percent"),
+		// The percent of weapon damage a strike's weapon deals around an enemy that was already pinned as it is torn out,
+		// read by UCataclysmStrikeSkill::TearsOutOfPinnedPercent: "Impaling an enemy that is already pinned tears the spear
+		// out: it deals 150%-250% weapon damage to everything within 3 meters and ends the pin" (DEM-SPR-H-4).
+		TEXT("strike_tears_out_of_pinned_percent"),
+		// The percent of all a cash-in dealt that the enemy struck loses as well, read by
+		// UCataclysmStrikeSkill::CashInDealtToStruckPercent: "Quietus's strike also deals the enemy you strike 30%-50% of
+		// everything its cash-in dealt; that added damage cannot be a critical strike" (DTH-FST-U-1).
+		TEXT("cash_in_dealt_to_struck_percent"),
+		// How many metres a skill's circle grows for each second its trap stood armed, read by
+		// ACataclysmMinion::TrapBlastGrowsCmPerSecondFor with the tags of the skill the trap casts: "Your Impaler's spike
+		// circle grows by 0.5 meters for each second it waits armed, up to 5 meters" (WAR-SPR-H-2).
+		TEXT("trap_blast_grows_metres_per_second"),
+		// Whether a projectile skill is fired from the player's gadget nearest the aim, read by
+		// UCataclysmProjectileSkill::FiredFromAGadgetWithRows: "Your Armor Piercing Bolt is fired from your gadget nearest
+		// your aim, if one stands, and flies 14 meters from there".
+		TEXT("projectile_fired_from_a_gadget"),
+		// The most enemies a tether binds, a total of which the largest row counts, read by
+		// UCataclysmProjectileSkill::TetherMostEnemies: "Tether binds up to 3-4 enemies into one burning web instead of 2"
+		// (DEM-WHP-S-2).
+		TEXT("tether_most_enemies"),
+		// The percent more damage a strike turned onto one heavily armoured enemy deals it for each other enemy the strike
+		// would have hit, read by UCataclysmStrikeSkill::OntoOneArmouredPercentPerOther: "When a heavily armoured enemy
+		// stands in your Sundering Arc, the arc strikes only that enemy, for 25% more damage for each other enemy in it"
+		// (WAR-GAX-H-6).
+		TEXT("strike_onto_one_armoured_percent_per_other"),
+		// The percent more damage a strike deals an enemy that is knocked down, once a knockdown, read by
+		// UCataclysmStrikeSkill::MoreToTheDownedPercent: "Molten Crush on an enemy that is knocked down does not knock it
+		// back: it deals 60% more damage and keeps it down 2 seconds longer, once each time it is knocked down"
+		// (DEM-HAM-H-5).
+		TEXT("strike_more_to_the_downed_percent"),
+		// For how many seconds longer a strike keeps an enemy down that is knocked down, once a knockdown, read by
+		// UCataclysmStrikeSkill::KeepsDownLongerSeconds: the same sentence.
+		TEXT("strike_keeps_down_longer_seconds"),
+		// For how many seconds the trap a skill places stands and strikes each enemy once, instead of being used up, read by
+		// UCataclysmSkillTemplate::TrapCutsEachForSeconds as the trap is placed: "Your Gut Wire is not used up: it cuts each
+		// enemy that crosses it, once each, for 5 seconds" (WAR-DAG-H-2).
+		TEXT("trap_cuts_each_for_seconds"),
+		// The percent of a stab that the wound it leaves bursts for, and how far round it in metres, read by
+		// UCataclysmStrikeSkill::WoundBurstsPercent and WoundBurstMetres: "The wound Emberpierce leaves bursts 2 seconds
+		// later for 60%-80% of the stab's damage in a 2.5 meter radius" (DEM-DAG-H-1).
+		TEXT("strike_wound_bursts_percent"),
+		TEXT("strike_wound_burst_metres"),
+		// How near a strike's own ground must lie for the strike to be swung from it as well, in metres, and the percent of
+		// the swing that deals whoever the swing itself did not reach, read by
+		// UCataclysmStrikeSkill::StrikesFromOwnGroundWithinCm and StrikesFromOwnGroundPercent: "Molten Cleave also swings
+		// from every patch of its own slag within 8 meters, dealing 50% damage to enemies the cleave itself did not reach"
+		// (DEM-GAX-H-6).
+		TEXT("strike_from_own_ground_metres"),
+		TEXT("strike_from_own_ground_percent"),
+		// How far away the enemy that last hit the user may stand for a strike to go to it, in metres, read by
+		// UCataclysmStrikeSkill::CarriesYouToLastStrikerCm at the press: "Searing Hook strikes the enemy that last hit you,
+		// if you can see it within 10 meters, carrying you to it" (DEM-FST-H-1).
+		TEXT("strike_carries_you_to_last_striker_metres"),
+		// How far a strike looks for another enemy to lay a Necrosis on that it tears out of the first it strikes, in
+		// metres, read by UCataclysmStrikeSkill::MovesNecrosisWithinCm: "Your Soul Lash tears your Necrosis out of the first
+		// enemy it strikes and lays one twice as strong as the lash's own on the nearest other enemy within 4 meters"
+		// (DTH-WHP-H-7).
+		TEXT("strike_moves_necrosis_metres"),
+		// The share of its walking speed at which a player walks while it holds a swing, in place of standing still, read by
+		// UCataclysmStrikeSkill::WalksWhileHoldingPercent: "You can walk at 30% speed while holding Backswing, but a full hold
+		// takes 3 seconds" (DEM-GS-H-2). The longer hold is shape_charge_time's.
+		TEXT("hold_walk_speed_percent"),
+		// How many more enemies a skill that puts nothing in the air strikes after the first, going from each to the nearest
+		// not yet struck, and how far each of those steps reaches, in metres, read by
+		// UCataclysmProjectileSkill::ArcsOnToWithRows and ArcsOnCmWithRows where it lands: "Compel's lance arcs on to 2-3
+		// more enemies within 6 meters, and your minions split their strike between all of them" (DEM-STF-H-2).
+		TEXT("projectile_arcs_on_to"),
+		TEXT("projectile_arcs_on_metres"),
+		// How long a lance each minion a projectile detonates drives at the nearest enemy no lance has struck, in metres,
+		// read by UCataclysmProjectileSkill::DetonatedMinionsLanceCm where the projectile finishes: "Every minion your
+		// Marrow Lance detonates drives an 8 meter bone lance of its own at the nearest enemy no lance has struck; those
+		// lances detonate no more minions" (DTH-STF-H-1).
+		TEXT("detonated_minions_lance_metres"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.
@@ -1829,14 +1969,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// ACataclysmMinion::SkillTrapsDoNotExpireFor. No gameplay attribute and no
 		// base. (M1's trap cap bonus went with the cap, issue #2787.)
 		TEXT("traps_do_not_expire"),
-		// THE SABOTEUR'S TRAP TIMING, ruled by the coordinating session on 2026-11-25 (the C1 plan): Hair Trigger's
-		// instant arming, Delayed Fuse's extra second and Volatile Casing's seconds less for each other trap, read
-		// off the player with the trap's type tags by ACataclysmMinion::SkillTrapArmingSecondsFor; and Delayed
-		// Fuse's flag sparing a trap still arming, read with Type.Trap by ACataclysmMinion::SetOffSkillTrapsNear.
-		// No gameplay attribute and no base.
-		TEXT("traps_arm_instantly"),
+		// DELAYED FUSE'S TWO, ruled by the coordinating session on 2026-11-25 (the C1 plan): its extra arming second, read
+		// off the player with the trap's type tags by ACataclysmMinion::SkillTrapArmingSecondsFor; and its flag sparing a
+		// trap still arming, read with Type.Trap by ACataclysmMinion::SetOffSkillTrapsNear. No gameplay attribute and no
+		// base.
 		TEXT("trap_arming_seconds_added"),
-		TEXT("trap_arming_seconds_less_per_other_trap"),
 		TEXT("traps_not_set_off_while_arming"),
 		// How far a use of a row that places a trap throws it toward the aim, in metres, read by
 		// UCataclysmSkillTemplate::TrapThrownCm with the skill's tags where UCataclysmSkillTemplate::PlaceItsTrapInstead
@@ -1867,13 +2004,15 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("minion_death_takes_nearest_enemy"),
 		// AND AN AURA'S MANA RESERVE, ruled 2026-11-27 under the owner's choice "Reserve, don't drain": the flat mana
 		// off each aura, the summed percent LESS (a negative row being that many percent more), and the "more" bucket,
-		// each read with the aura's tags by UCataclysmCommand::ManaReserveFor. No gameplay attribute and no base, so a
-		// negative figure survives, as minion_reserve_percent_less's does.
+		// each read with the aura's tags by UCataclysmCommand::ManaReserveFor, all three on a PERCENTAGE of maximum mana
+		// since 2026-12-21 (issue #3021). No gameplay attribute and no base, so a negative figure survives, as
+		// minion_reserve_percent_less's does.
 		TEXT("mana_reserve_reduction"),
 		TEXT("mana_reserve_percent_less"),
 		TEXT("mana_reserve"),
 		// Traps layer 4, ruled 2026-10-21 (F1 to F9), for "Triggered traps have a
-		// 25%-50% chance to reset and rearm instead of being consumed", "Traps deal
+		// 25%-50% chance to reset and rearm after 3 seconds instead of being
+		// consumed", "Traps deal
 		// 100%-200% increased damage to the first enemy that triggers them",
 		// "Traps deal bonus damage equal to 5%-10% of the triggering enemy's
 		// maximum HP" and "Traps deal 30%-50% of their damage as a DoT over 3
@@ -1954,6 +2093,12 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fervour_per_kill"),
 		TEXT("fervour_kill_decay_per_second"),
 		TEXT("fervour_kill_decay_grace_seconds"),
+		// THE SINGULARITY'S GENERATOR, 2026-12-21, the same way: Fervour a move of an enemy pays, asked by
+		// UCataclysmFervour::GainOnEnemyMoved with that enemy as the target; the decay without one, and its grace, both
+		// asked by UCataclysmFervour::MoveDecayStep.
+		TEXT("fervour_per_enemy_moved"),
+		TEXT("fervour_move_decay_per_second"),
+		TEXT("fervour_move_decay_grace_seconds"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic
@@ -2033,9 +2178,6 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And its Eternal Army: the per cent of the commander's health above which a follower does not die. Read by
 		// UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero. No attribute and no base.
 		TEXT("minion_cannot_die_above_health_percent"),
-		// And its Bound Bones: the per cent of the commander's maximum health each follower gains for every other one
-		// alive. Read by UCataclysmRegeneration::BoundBonesStep. No attribute and no base.
-		TEXT("minion_health_percent_of_yours_per_other_minion"),
 		// And the Necromancer's army, the Death line's finishing slice B (2026-11-26): Reforged's heal, Master's Edge's
 		// share of the commander's critical strike, Will Not Stay Down's chance, Mending Dead's regeneration, Bone Lord's
 		// extra raises, Carrion Host's and Harvest of the Host's chance, Second Death's flag, The Restless Dead's chance,
@@ -2211,11 +2353,24 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("gadget_ignore_hit_chance"),
 		TEXT("coordinated_strike_all_gadgets"),
 		TEXT("gadget_power_surge"),
+		// AND MECHANICAL FAMILIAR'S AND THE ARMY OF ONE'S, read off the summoner by ACataclysmMinion too (the Saboteur tree
+		// edit, 2026-12-21).
+		TEXT("gadgets_evade_with_your_evasion"),
+		TEXT("strike_with_gadgets_percent"),
+		// AND COMBAT ENGINEER'S FLAG, read there as well, and FIELD ENGINEER'S, read by
+		// UCataclysmAbilitySystemComponent::MayBeginBesideAnother as a gadget skill's key is pressed.
+		TEXT("gadget_shots_pass_through_walls"),
+		TEXT("gadget_skills_never_wait"),
+		// AND HOW LONG THE BURNING PATCH OF A TRAP THAT WENT OFF STAYS, read with the cast's tags by
+		// UCataclysmSkillTemplate::LeaveTheTrapsBurningPatch (Volatile Mixture, the same edit).
+		TEXT("trap_burning_patch_seconds"),
 		TEXT("trap_copy_on_place_chance"),
 		TEXT("trap_reuse_fervour_cost"),
 		TEXT("trap_reuse_fervour_cost_less"),
 		TEXT("trap_reuse_more_percent"),
 		TEXT("trap_most_active"),
+		// AND OVERWHELMING PRESENCE'S, read by ACataclysmMinion::RoomForTraps (the Saboteur tree edit, 2026-12-21).
+		TEXT("trap_replaces_oldest_more_percent"),
 		TEXT("trap_first_trigger_stun_seconds"),
 		TEXT("trap_last_surprise"),
 		TEXT("trap_unreserved_drain_per_second"),
@@ -2333,6 +2488,52 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// "Chance rolls on your hits are made twice and the worse result kept"
 		// (D2-5), a flag read by CataclysmChanceRolls::WorseOfTwo. The same slice.
 		TEXT("hit_chance_rolls_twice_worse_kept"),
+		// THE NECROMANCER TREE EDIT (the owner's, 2026-12-21). The Fervour a minion's kill beyond 10 metres pays, its starting
+		// node's "or to one of your minions", read by UCataclysmFervour::GainOnEnemyDeathNearby. No attribute and no base.
+		TEXT("fervour_on_far_enemy_death_to_a_minion"),
+		// And Grave Pact's: what a permanent minion is restored to when another dies in its place, read by
+		// UCataclysmNecromancerArmy::AnotherDiesFor.
+		TEXT("another_minion_dies_for_a_permanent_one_restoring_percent"),
+		// And Grave Robber's: whether a minion raised on remains takes the dead creature's rarity, read by
+		// UCataclysmRemains::RarityTakenFrom.
+		TEXT("minion_on_remains_takes_rarity"),
+		// And Bone Armour's: the per cent of the character's maximum health a hit must be above for a minion to take it,
+		// read by UCataclysmNecromancerArmy::LeftAfterAMinionTakes.
+		TEXT("minion_takes_hits_above_health_percent"),
+		// And Bound Bones': whether a hit on one minion is divided among all, read by
+		// UCataclysmNecromancerArmy::OwnPartOfADividedHit.
+		TEXT("minion_hits_divided_among_minions"),
+		// And Strength in Numbers': the share of its own blow a minion deals to an enemy the character hit, read by
+		// UCataclysmNecromancerArmy::NoteYourHit and StrikeWithYou.
+		TEXT("minions_strike_what_you_hit_percent"),
+		// And Gathering Dark's: how far from the character a minion may stand for a Heavy skill to start from it, read by
+		// UCataclysmNecromancerArmy::MinionASkillStartsFrom.
+		TEXT("skill_starts_from_a_minion_within_metres"),
+		// THE OWNER'S MASOCHIST TREE EDIT OF 2026-12-21. Deficit's "Health you owe counts as missing for everything that
+		// asks how low your health is", a flag read by UCataclysmHealthDebt::HealthCounted.
+		TEXT("health_owed_counts_as_missing"),
+		// Doctrine Made Flesh's "for 2 seconds", read by UCataclysmContagion::CopyEveryDebuff. Above nought means held.
+		TEXT("debuffs_copied_seconds"),
+		// Communion of Pain, Doctrine of Pain and Wounds That Feed, all three read by UCataclysmNova::EachSecond.
+		TEXT("overflow_nova_damage_per_fervour"),
+		TEXT("aura_damage_per_shared_debuff"),
+		TEXT("leech_restored_harms_enemies_near"),
+		// Exsanguinate and Blood Tithe, both read by UCataclysmAbilitySystemComponent::NoteHealthCostPaid.
+		TEXT("health_cost_strike_damage_per_percent"),
+		TEXT("health_cost_takes_off_cooldowns_seconds"),
+		// Flesh Craver, read by UCataclysmLeech::ReturnDamageTaken, and Stigmatic, by UCataclysmDebuffs::SpendOneOnABigHit.
+		TEXT("melee_hits_return_damage_taken_percent"),
+		TEXT("debuff_spent_on_a_big_hit"),
+		// Glutton, the barrier's limit, read by UCataclysmAbilitySystemComponent::BarrierCapPercent; and Low Life, read
+		// while the conditions are filled (UCataclysmAbilitySystemComponent::CurrentConditions).
+		TEXT("healing_overflow_barrier_cap_percent"),
+		TEXT("fervour_held_counts_twice_up_to"),
+		// Flagellant, read by UCataclysmSkillEffects::DealAtOnceWhatWouldKill. Above nought means held.
+		TEXT("damage_over_time_dealt_at_once_when_it_would_kill"),
+		// Sanguine Ledger, read by UCataclysmGameplayAbility::FervourShortfallPaidFromHealth. Above nought means held.
+		TEXT("ultimate_fervour_shortfall_paid_from_health"),
+		// Reciprocity, read by UCataclysmRetaliation::StrikesAsYourOwnHitsFor. Above nought means held.
+		TEXT("retaliation_strikes_as_your_own_hits"),
 	};
 	return Stats;
 }
@@ -2478,34 +2679,35 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			 Resource::GetHealthDebtClearedOnlyByAKillAttribute()},
 
 			// AND WHETHER HEALING STOPS REMOVING FERVOUR AT ALL. Issue #1006.
-			// Zero for every class. Two Masochist keystones set it, for two
-			// different kinds of healing, and the row's required tags are what
-			// tell those apart.
+			// Zero for every class. The Masochist's The Edge sets it, while its
+			// holder is low on health.
 			{TEXT("fervour_loss_suppressed"),
 			 Resource::GetFervourLossSuppressedAttribute()},
 
 			// AND HOW MUCH FERVOUR ARRIVES EVERY SECOND FROM NOTHING HAPPENING.
-			// Issue #1008. Zero for every class, and the Masochist's Low Life
-			// keystone is its only source.
+			// Issue #1008. Zero for every class; the Masochist's Bloodletting
+			// is one source.
 			{TEXT("fervour_per_second"),
 			 Resource::GetFervourPerSecondAttribute()},
 
 			// AND BOTH HALVES OF THE RITUALIST'S GENERATOR. Issue #1518. Zero
 			// for every class, and the Ritualist tree's starting node is the
 			// only source of either: "1 per second for each minion you have,
-			// and 5 when one of them dies".
+			// not counting traps and gadgets, and 5 when a minion, trap or
+			// gadget of yours dies".
 			//
 			// THE RATE IS A SEPARATE STAT FROM `fervour_per_second` ABOVE, so
 			// that tree's `Binding Sigils` node -- "+2% increased Fervour
 			// gained from your minions" -- cannot also increase the Masochist's
-			// Low Life keystone, which grants Fervour for being hurt. One
+			// Bloodletting, which grants Fervour for being hurt. One
 			// character can reach all 24 class trees, so holding both is
 			// ordinary.
 			//
 			// THE RATE'S ATTRIBUTE STAYS AT ZERO even for a Ritualist holding
-			// the node, because its row carries the scale `minions_held` and a
-			// scaled bonus is worked out when it is asked for rather than
-			// folded in. The entry is still needed for the reason the two
+			// the node, because its row carries the scale
+			// `minions_held_besides_devices` and a scaled bonus is worked out
+			// when it is asked for rather than folded in. The entry is still
+			// needed for the reason the two
 			// below give: `ApplyTo` loops over THIS map, and a stat missing
 			// from it is dropped before `StatForSkill` could be asked.
 			{FString(UCataclysmFervour::FromMinionsStat),
@@ -2519,7 +2721,7 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			// THE RATE IS A SEPARATE STAT FROM BOTH ABOVE, for the reason the
 			// minion rate gives for being separate from the flat one. `Held
 			// Ground` reads "+2% increased Fervour gained from enemies near
-			// you", and a shared stat would hand that increase to Low Life and
+			// you", and a shared stat would hand that increase to Bloodletting and
 			// to the Ritualist's minions as well.
 			//
 			// THE RATE'S ATTRIBUTE STAYS AT ZERO even for a Ravager holding the
@@ -2666,14 +2868,6 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			 Combat::GetRetaliationRadiusMetresAttribute()},
 			{FString(UCataclysmRetaliation::LeechesStat),
 			 Combat::GetRetaliationLeechesAttribute()},
-
-			// AND WHAT SHARE OF ITS MISSING HEALTH ONE NOVA DEALS. Issue #1050.
-			// Zero for every class, and the Masochist's Unstable Aura is its only
-			// source. Its row carries a health condition, so the attribute stays at
-			// zero even for a character holding the node and `UCataclysmNova` asks
-			// for the stat rather than reading it.
-			{FString(UCataclysmNova::DamageStat),
-			 Combat::GetNovaDamageOfMissingHealthAttribute()},
 
 			// AND THE TWO STATS BEHIND A DEBUFF SPREADING FROM THE CHARACTER TO
 			// AN ENEMY. Issues #1057 and #1058. Zero for every class; Beacon of
@@ -3028,25 +3222,14 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			 Combat::GetArmorPenetrationSuppressedAttribute()},
 			{UCataclysmDamageCalculation::MeleeEvasionSuppressedStat,
 			 Combat::GetMeleeEvasionSuppressedAttribute()},
-			// AND THE ONE STAT THAT SERVES TWO MORE OF THEM. Issue #1515.
+			// AND THE ONE STAT THAT SERVES THREE MORE OF THEM. Issue #1515.
 			// `Ravager_keystone_d_kA` Relentless grants it always;
 			// `Ravager_keystone_spine_003` Unstoppable grants the same stat
-			// while an enemy is within four metres. The two differ only in
-			// their row's condition, so one entry here serves both.
+			// while an enemy is within four metres, and `Ravager_keystone_a_kB`
+			// Nothing Moves You at 50 or more Fervour. The three differ only in
+			// their row's condition, so one entry here serves them all.
 			{ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat,
 			 Combat::GetMovementSpeedReductionSuppressedAttribute()},
-			// AND THE SECOND CLAUSE OF NOTHING MOVES YOU. Issue #1515.
-			// `Ravager_keystone_a_kB#2` grants it: a stun ends outright when the
-			// character kills the enemy that applied it. A flag, like the five
-			// above -- zero or above zero, and nothing in between means anything.
-			//
-			// WITHOUT THIS ENTRY THE ROW WOULD BE DROPPED IN SILENCE. `ApplyTo`
-			// loops over THIS MAP rather than over the modifiers, so a node
-			// granting a stat missing from it applies nothing, reports nothing,
-			// and leaves the character exactly as if the node had never been
-			// bought. That is what `attack_speed` did for some time, issue #120.
-			{ACataclysmPlayerCharacter::CrowdControlEndsWhenItsApplierDiesStat,
-			 Combat::GetCrowdControlEndsWhenItsApplierDiesAttribute()},
 		};
 	}();
 
@@ -3491,6 +3674,34 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 		++Written;
 	}
 
+	// WHAT THE CHARACTER'S HEALTH IS NOW, BEFORE ANY MAXIMUM IS WRITTEN, so it can be given back below. 2026-12-21.
+	//
+	// PASS TWO WRITES A MAXIMUM HEALTH THAT IS NOT THE FINISHED ONE: the mana Water to Blood converts and the rows that
+	// read the character's state are added after it. `UCataclysmVitalAttributeSet::PostAttributeChange` lowers health to
+	// any lowered maximum (issue #2190), so health standing above the unfinished one was lost at every item changed and
+	// every point spent.
+	//
+	// ONLY UP TO THE FINISHED MAXIMUM, so a refresh that really lowers it still lowers health, and only for a character
+	// already in play, because one arriving is filled below.
+	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	const float HealthBefore =
+		PoolFill == ECataclysmPoolFill::LeaveAsTheyAre && AbilitySystem->HasAttributeSetForAttribute(Health)
+			? AbilitySystem->GetNumericAttribute(Health)
+			: 0.0f;
+	const auto GiveBackHealth = [AbilitySystem, &Health, HealthBefore]()
+	{
+		if (HealthBefore <= 0.0f)
+		{
+			return;
+		}
+		const float Kept = FMath::Min(
+			HealthBefore, AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+		if (AbilitySystem->GetNumericAttribute(Health) < Kept)
+		{
+			AbilitySystem->SetNumericAttributeBase(Health, Kept);
+		}
+	};
+
 	// PASS TWO: EVERY OTHER STAT, WITH WHAT THE ATTRIBUTES CONTRIBUTE.
 	const UDataTable* AttributeTable = LoadAttributeTable();
 
@@ -3626,7 +3837,9 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 	if (UCataclysmAbilitySystemComponent* Cataclysm =
 			Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
-		Cataclysm->SetStatInputs(MoveTemp(Inputs));
+		// THE AURAS ARE NOT ASKED YET: their reservation is a percentage of a maximum (issue #3021), and Water to Blood
+		// and the live maximum health below still move both. `RepriceAuraReservations` is called after them.
+		Cataclysm->SetStatInputs(MoveTemp(Inputs), /*bRepriceAuras=*/false);
 	}
 
 	// AND A PLAYER'S WALKING SPEED IS WORKED OUT AGAIN, FROM THE LINE JUST STORED. Issue #2359.
@@ -3751,7 +3964,13 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 			Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
 		Live->SetConvertedManaToHealth(ConvertedToHealth);
+
+		// HEALTH IS GIVEN BACK ON BOTH SIDES OF IT: before, so a row that reads the share of health held reads the share
+		// the character had, and after, because the live maximum can be the higher of the two. BEFORE THE AURAS ARE ASKED,
+		// which hold health to what they leave.
+		GiveBackHealth();
 		Live->RefreshLiveMaximumHealth();
+		GiveBackHealth();
 
 		// AND WHAT HELD AURAS RESERVE IS ASKED AGAIN, ruled 2026-11-27 by the coordinating session: "reprice auras
 		// LIVE, as Fervour reserves are". Gear put on or taken off and a point spent move the reduction stats, up or

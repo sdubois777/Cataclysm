@@ -49,13 +49,14 @@ ACataclysmCenturionCharacter::ACataclysmCenturionCharacter()
 	// 1.200, 1.267, 1.267 and 1.467 s, each inside the 1.6 s interval, so each plays at its authored speed.
 	SwingClipNames = {TEXT("PrimaryAttack_A_Slow"), TEXT("PrimaryAttack_B_Slow"), TEXT("PrimaryAttack_C_Slow"),
 					  TEXT("PrimaryAttack_D_Slow")};
-	// NOT MEASURED: no Kwang clip has been read by `tools/measure_attack_impact.py`, so each swing lands at once.
+	// NOT MEASURED: none of these four has been read for the moment it connects, so each swing lands at once.
 	SwingStrikeSeconds = {};
 	// 2.167 s, its one death.
 	DeathClipNames = {TEXT("Death_Bwd")};
 	// IN THE ORDER OF `EnemyAbilities`: `Ability_Q_Catch` (1.167 s) and `Ability_Q_Throw` (2.500 s).
 	AbilityClipNames = {TEXT("Ability_Q_Catch"), TEXT("Ability_Q_Throw")};
 	AbilityReleaseSeconds = {ReturnReleaseSeconds, ThrowReleaseSeconds};
+	AbilitiesItStandsFor = {ReturnAbility, ThrowAbility};
 	CapsuleHalfHeightCm = CenturionCapsuleHalfHeight;
 	// FOUR SIDES, FOUR CLIPS, 0.800 s each and additive. Kwang's are spelled `Hitreact`, with a small r.
 	SetHitReactionClipsIn(AnimationFolderPath, TEXT("Hitreact_Fwd"), TEXT("Hitreact_Bwd"), TEXT("Hitreact_Left"),
@@ -156,7 +157,7 @@ void ACataclysmCenturionCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* 
 										  ReturnWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
 }
 
-void ACataclysmCenturionCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/, const FVector& AimedAt)
+void ACataclysmCenturionCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt)
 {
 	if (!GetWorld())
 	{
@@ -168,6 +169,13 @@ void ACataclysmCenturionCharacter::UseEnemyAbility(int32 Index, AActor* /*Target
 	}
 	else if (Index == ReturnAbility)
 	{
+		// NO SWORD THROWN MEANS NO PLACE TO RETURN TO: an echo of a dead Centurion (Echoes of the Past) whose last attack
+		// was the return makes it without ever having thrown. It arrives at its target's feet, as an echo of a Rift
+		// Duelist cuts there. Until 2026-12-22 it arrived at the middle of the map.
+		if (SwordGoneAtSeconds <= 0.0f)
+		{
+			SwordAt = Target ? FeetOf(Target) : AimedAt;
+		}
 		ReturnToTheSword();
 	}
 }

@@ -7,6 +7,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayerController.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -80,8 +81,9 @@ namespace CataclysmSaveLoad
 
 	/**
 	 * Each creature put back that its record says was something to the walk: a thrall re-linked to the player (not
-	 * taken again), and in a dungeon Soul Harvest's souls and Nothing Is Forgotten's boss. Issue #753, Group 2. BEFORE
-	 * THE PLACEMENT, so the player's Fervour is written back against the reserve its thralls hold.
+	 * taken again), the Imps a taken Gatekeeper called, and in a dungeon Soul Harvest's souls and Nothing Is Forgotten's
+	 * boss. Issue #753, Group 2. BEFORE THE PLACEMENT, so the player's Fervour is written back against the reserve its
+	 * thralls hold.
 	 *
 	 * AND THE MINIONS, GADGETS AND TRAPS THE PLAYER COMMANDED, put back after the creatures for the same reason. The
 	 * owner's ruling of 2026-12-04, "Keep them (Recommended)", which reads "On a load in a dungeon" and ends "as thralls
@@ -110,6 +112,8 @@ namespace CataclysmSaveLoad
 				Dungeon->RestoreCreatureRoles(*One.Key, Record);
 			}
 		}
+		// AND WHAT A THRALL CALLED, once every thrall is the player's again, so the order of the records does not matter.
+		FCataclysmSaveApply::ThrallsFollowersInto(Floor, Saved, Player);
 
 		int32 MinionsBack = 0;
 		if (UWorld* World = Player.GetWorld())
@@ -314,6 +318,13 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 		}
 	}
 
+	// WHERE THE SAVED CHARACTERS GO, which is out of the rock when their floor is carved otherwise now.
+	TArray<FCataclysmSavedCharacterPlacement> CharactersOnTheFloor;
+	if (SavedRun)
+	{
+		CharactersOnTheFloor = SavedRun->Floor.Characters;
+	}
+
 	// NOTHING BELOW REFUSES. The run becomes the game's, a new one when it could not be read.
 	FGuid RunId;
 	if (SavedRun)
@@ -383,6 +394,22 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 			// first (`FCataclysmSaveApply::DungeonFloorInto`) and would take the arena's boss with it.
 			if (!Report.bStartedAtTheFirstArena)
 			{
+				// NOBODY INTO ROCK: a save made before the generator changed was made on other cells than these.
+				if (const ACataclysmDungeonFloor* Rebuilt = DungeonMode->CurrentFloor)
+				{
+					const int32 Moved = FCataclysmSaveApply::PlacesOutOfTheRock(*Rebuilt, OnlyTheFloor);
+					for (FCataclysmSavedCharacterPlacement& Placement : CharactersOnTheFloor)
+					{
+						Placement.Location = Rebuilt->OutOfTheRock(Placement.Location);
+					}
+					if (Moved > 0)
+					{
+						UE_LOG(LogCataclysm, Log,
+							   TEXT("Cataclysm.LoadCharacter: %d saved places lie in rock on the floor as it is carved now, "
+									"and were moved to the nearest walkable cell."),
+							   Moved);
+					}
+				}
 				const FCataclysmFloorRestored Floor = FCataclysmSaveApply::DungeonFloorInto(*DungeonMode, OnlyTheFloor);
 				Report.CreaturesRestored = Floor.Creatures;
 				Report.MinionsRestored = RelinkTheCreatures(Floor, OnlyTheFloor, Character, DungeonMode);
@@ -436,7 +463,7 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 	const bool bPutInPlace = SavedRun && SavedRun->Floor.IsOccupied() && !Report.bStartedAtTheFirstArena;
 	if (SavedRun && !bDropsTheSandboxFloor) // The sandbox's floor dropped in the capital: no place on it either.
 	{
-		for (const FCataclysmSavedCharacterPlacement& Placement : SavedRun->Floor.Characters)
+		for (const FCataclysmSavedCharacterPlacement& Placement : CharactersOnTheFloor)
 		{
 			if (Placement.CharacterId == CharacterId)
 			{

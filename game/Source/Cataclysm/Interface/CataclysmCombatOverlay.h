@@ -192,6 +192,13 @@ public:
 	static const TCHAR* HealthReservedHex;
 
 	/**
+	 * The end of the player's health fill that is owed, while health owed counts as missing (Deficit, the owner's
+	 * Masochist tree edit of 2026-12-21): from the health the character counts as having to the health it has. Between
+	 * the fill and the reserved shade, because it is health that is there and that no low-health rule counts.
+	 */
+	static const TCHAR* HealthOwedHex;
+
+	/**
 	 * An energy shield, and the same blue a shield-absorbed number is drawn in.
 	 *
 	 * DELIBERATELY NOT DEATH'S #8FD8EC. That pale icy blue is a damage type's
@@ -469,6 +476,15 @@ public:
 	 */
 	static FString PoolTextFor(float Current, float Maximum);
 
+	/**
+	 * What one of the player's bars says after its figures (`PoolTextFor`) when the character counts as having another
+	 * amount than it has: ", counts as 225" for less health (Deficit), or for more Fervour (Low Life, Chained Souls).
+	 * Nothing when the two read the same.
+	 *
+	 * @param Counted  what `HealthCountedOf` or `FervourCountedOf` answers, or below 0 when it cannot be read
+	 */
+	static FString CountsAsTextFor(float Current, float Counted);
+
 	//~ An enemy's rarity, said in a word over its head. Issue #740.
 
 	/**
@@ -561,8 +577,8 @@ public:
 	static FString DeathmarkTextFor(const AActor* Actor);
 
 	/**
-	 * What is said under a creature's health bar while Ground Down slows it,
-	 * such as "Slowed -15%", or empty while nothing does. Issue #1515.
+	 * What is said under a creature's health bar while Ground Down or the Siphon
+	 * slows it, such as "Slowed -15%", or empty while neither does. Issue #1515.
 	 *
 	 * STATE ON THE CREATURE, like the armour removed, so nothing else on screen
 	 * would say it was there. Cripple is not said here: it is a tagged debuff,
@@ -931,8 +947,9 @@ public:
 	static FString SecondSelfTextFor(const AActor* Actor);
 
 	/**
-	 * "Voidling" under the health bar of a living voidling of the Void Parasite rule, or empty. Issues #1820
-	 * and #41. Beside the floor sources' words, for their reason: it says what the creature is.
+	 * "Voidling" under the health bar of a living voidling, wherever it came from, or empty. Issues #1820 and #41.
+	 * Beside the floor sources' words, for their reason: it says what the creature is, and so what it does on reaching
+	 * the player.
 	 */
 	static FString VoidlingTextFor(const AActor* Actor);
 
@@ -1005,6 +1022,21 @@ public:
 	 */
 	static float AnchorHeightFor(const AActor* Actor);
 
+	/**
+	 * Whether anything drawn over a creature can reach the screen, from where its anchor falls: `Projected` is what
+	 * `AHUD::Project(Anchor, false)` gives, X and Y in pixels and a depth that is 0 or less behind the camera.
+	 * `ReachPx` is how far above or below the anchor anything is drawn, `ACataclysmHUD::OverheadReach`.
+	 *
+	 * SO THAT NOTHING IS WORKED OUT FOR A CREATURE NOBODY CAN SEE. The bar, the name and the status line were worked out
+	 * and drawn for every creature on the floor, wherever it stood. In the frame benchmark's scene of 2026-12-21, with
+	 * about 220 creatures standing, the heads-up display took 5.7 of the game thread's 20.3 ms a frame, more than
+	 * anything else.
+	 *
+	 * NOTHING ON THE SCREEN CHANGES. Each is centred on the anchor, so one no wider than the screen still shows while its
+	 * anchor is up to half the screen's width outside; a status line naming several effects can be nearly that wide.
+	 */
+	static bool CanReachTheScreen(const FVector& Projected, const FVector2D& ScreenSize, float ReachPx);
+
 	/** How far up the screen a number has travelled, in pixels. */
 	static float RisePixelsFor(float Age);
 
@@ -1033,6 +1065,18 @@ public:
 	 * as the dark band at the end of the health bar.
 	 */
 	static float HealthReservedOf(const AActor* Actor);
+
+	/**
+	 * The health this actor counts as having (`UCataclysmHealthDebt::HealthCounted`), or below 0 for an actor with no
+	 * vital attributes. The HUD draws the part of the health bar above it as owed.
+	 */
+	static float HealthCountedOf(const AActor* Actor);
+
+	/**
+	 * The Fervour this actor counts as holding (`UCataclysmAbilitySystemComponent::FervourCountedAsHeld`), or below 0 for
+	 * an actor with no Fervour pool. The Fervour bar says it when it is not what the pool holds.
+	 */
+	static float FervourCountedOf(const AActor* Actor);
 
 	/**
 	 * How much of this actor's maximum mana its held auras reserve, or 0 for an actor whose ability system is not this
@@ -1064,8 +1108,13 @@ public:
 	 * "+1084 overleech"; the rest still reads "absorb", so a mixed absorb reads "+1084 overleech  +200 absorb". The
 	 * word is a judgement, the issue's own example. A part below `AbsorbPartFloor` is not shown, so the two parts'
 	 * floating-point difference never prints a stray "+1 absorb".
+	 *
+	 * AND "barrier" IN PLACE OF "overleech" WHILE THICK SKIN'S CRITICAL STRIKES OR GLUTTON'S HEALING FILL IT, with or
+	 * without Open Wounds (`bBarrier`): one store, and the word their sentences use. The owner's Berserker and Masochist
+	 * tree edits, 2026-12-21.
 	 */
-	static FString ShieldBarTextFor(float Shield, float MaxShield, float Absorb, float LeechPart = 0.0f);
+	static FString ShieldBarTextFor(float Shield, float MaxShield, float Absorb, float LeechPart = 0.0f,
+									bool bBarrier = false);
 
 	/** The least a part of the absorb holds to be named on the bar or in its pop-up. See `ShieldBarTextFor`. */
 	static constexpr float AbsorbPartFloor = 0.01f;
@@ -1083,13 +1132,25 @@ public:
 	 * enchantment rows grant those two, they share one figure and nothing records which row added what, so it is
 	 * neither split nor named by row. THE ORDER is `UCataclysmDamageCalculation::Resolve`'s, step 6b: the absorb is
 	 * taken before every pool, so before energy shield and health.
+	 *
+	 * WITH THICK SKIN'S ROW HELD, `CriticalStrikeKeepsItSeconds` above nought, or GLUTTON'S, `HealingKeepsItSeconds`, the
+	 * part is "Barrier from your critical strikes", "healing you have no room for" and `LeechSource`, those of the three
+	 * that fill it, and a line for each of the first two says how long it keeps the barrier.
 	 */
 	static TArray<FString> AbsorbPopupLinesFor(float Absorb, float LeechPart, float LeechCapPercent, float MaxHealth,
 											   float LeechDecayPercentPerSecond,
-											   const FString& LeechSource = FString());
+											   const FString& LeechSource = FString(),
+											   float CriticalStrikeKeepsItSeconds = 0.0f,
+											   float HealingKeepsItSeconds = 0.0f);
+
+	/** Whether this actor's critical strikes add to its barrier: it holds Thick Skin's row. */
+	static bool CriticalStrikesFillTheBarrierOf(const AActor* Actor);
+
+	/** Whether healing this actor has no room for adds to its barrier: it holds Glutton's row, and some Fervour. */
+	static bool HealingFillsTheBarrierOf(const AActor* Actor);
 
 	/**
-	 * The node or capstone option granting this actor's overleech cap: "Open Wounds", "Eternal Hunger". Issue #3035.
+	 * The node or capstone option granting this actor's overleech cap: "Open Wounds". Issue #3035.
 	 *
 	 * READ FROM THE RUNTIME TABLES (`UCataclysmPassiveTree::LoadNodeTable`, `LoadEffectTable`) with the player state's
 	 * allocation and carried damage types, through `UCataclysmPassiveTree::LargestRowSourceFor`. EMPTY, so the pop-up

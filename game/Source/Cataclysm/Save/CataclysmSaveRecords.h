@@ -187,6 +187,20 @@ struct CATACLYSM_API FCataclysmSavedCreature
 	float TakenLevelFactorOnCreatures = 1.0f;
 
 	/**
+	 * A FOLLOWER OF A THRALL: on the player's side and not commanded by the player itself, as the Imps a taken Gatekeeper
+	 * calls are. They stay on that side after the Gatekeeper dies. `CommandersRecord` is the place in this list of
+	 * the creature it follows, and -1 when that one is dead. Until 2026-12-21 the record said neither, so a load
+	 * put such a creature back as the player's enemy, on the list that holds the stairs shut.
+	 *
+	 * NOT A VERSION BUMP: a file written before this reads false and -1, and its creature comes back as it did then.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bFollowsAThrall = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 CommandersRecord = INDEX_NONE;
+
+	/**
 	 * SOUL HARVEST: the souls this creature holds, and the maximum health they added, which `MaxHealth` above already
 	 * includes. Its attack damage and resistance additions are worked out again from the souls on a load.
 	 */
@@ -681,6 +695,28 @@ struct CATACLYSM_API FCataclysmSavedWalk
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<float> ConsumptionDoublePotionCharges;
 
+	/**
+	 * Whether the character in this record lies dead by its corrupted double's hand, which loses the run when it stands
+	 * back up. Issue #2693. True only in a record written between the killing blow and the character standing up: a load of
+	 * such a record runs the death again, and nothing else in it says who killed the character. NO VERSION RAISED: a file
+	 * without it reads as false, an ordinary death, which is what every such death was before.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bKilledByTheConsumptionDouble = false;
+
+	/**
+	 * A Timed dungeon's clock: whether it runs, the seconds left on it and every second it has been given. NO VERSION
+	 * RAISED: a walk saved before the clock existed reads as none given, and `ResumeEmpireDungeon` then starts one.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bTimedClockRuns = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float TimedSecondsLeft = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float TimedSecondsGiven = 0.0f;
+
 	/** The gold the walk's kills have dropped, and the gold picked up in it, which Cleanup Crew pays a tenth of the
 	 *  difference of at a clear. Issue #2741 slice 6b (B3). RUN RECORD VERSION 12: the upgrade step to version 12 (removed 2026-11-27) wrote 0 and 0. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
@@ -1149,6 +1185,17 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 GraveGatekeeperSouls = -1;
+
+	/**
+	 * THE VOID NEXUS'S FIGHT (`ACataclysmVoidNexusCharacter::FightToSave`): the seconds it had run, and its dark seals by
+	 * their number, the longest dark first. BELOW NOUGHT MEANS NOT SAVED: no Void Nexus on the floor, one whose fight had
+	 * not begun, or a file from before 2026-12-22, and its fight begins anew with every seal lit. No version change.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float VoidNexusFightSeconds = -1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<int32> VoidNexusDarkSeals;
 };
 
 /**
@@ -1264,8 +1311,31 @@ struct CATACLYSM_API FCataclysmSavedMinion
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float SkillTrapSecondsToArm = 0.0f;
 
+	/**
+	 * How many times it has gone off, and whether Reinforced Housing's reserve is held on it: `ACataclysmMinion::
+	 * SkillTrapTriggersMade` and `bReinforcedHousingHeld`, since 2026-12-21, so a loaded trap still waits out its 3
+	 * seconds, keeps the damage its earlier triggers gave it, and does not reserve a second time. NO VERSION RAISED: a trap
+	 * saved before reads as one that has not gone off, as every loaded trap did.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 SkillTrapTriggersMade = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bReinforcedHousingHeld = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bSkillTrapUnreserved = false;
+
+	/**
+	 * What it deals more because the oldest traps made room for it, and whether it is a copy its player did not place:
+	 * `ACataclysmMinion::MadeRoomMorePercent` and `bIsATrapCopy`, since 2026-12-21. NO VERSION RAISED: a trap saved before
+	 * reads as one that made no old trap go and was placed.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float MadeRoomMorePercent = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bIsATrapCopy = false;
 
 	/** A trap that casts its skill's own row: the row, and whether it is the blast a move or a volley leaves (`UCataclysmSkillTemplate::RowForALeftTrap`). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
@@ -1276,6 +1346,15 @@ struct CATACLYSM_API FCataclysmSavedMinion
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bSkillTrapOwnRowIsALeftTrap = false;
+
+	/**
+	 * Whether a worn row keeps that trap standing for each enemy once, instead of being used up by the first
+	 * (`ACataclysmMinion::StayForEachEnemyOnce`, Gut Wire's WAR-DAG-H-2, 2026-12-21): its own row does not say so. NO
+	 * VERSION OF ITS OWN: a file written before it reads as false, which every such trap was. WHOM IT HAS CUT IS NOT KEPT, as
+	 * it is not for the trap Vanishing Trap leaves, so a loaded one may cut an enemy a second time.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bSkillTrapStaysForEach = false;
 
 	/** Gadgets bolted onto it: each held attack's slot and figure, and how many gadgets it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
@@ -1347,6 +1426,33 @@ struct CATACLYSM_API FCataclysmSavedMinion
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float HealthFromRows = 0.0f;
+
+	/**
+	 * The share of its type row's health and of its blow it was raised with (`UCataclysmArmyMark::HealthShare` and
+	 * `DamageShare`), 2026-12-21: a permanent Bone Reaper raised at 60% keeps it after a load. NO VERSION OF ITS OWN: a
+	 * file written before it reads as 1, which every permanent minion was raised at until then.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float HealthShare = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float DamageShare = 1.0f;
+
+	/**
+	 * The rung of the enemies' rarity it took from the remains it was raised on (`UCataclysmArmyMark::RaisedAtRarityStep`,
+	 * Grave Robber, 2026-12-21), which its reserve is priced by when its skill's level rises. NO VERSION OF ITS OWN: a file
+	 * written before it reads as 0, which every minion rose at until then. Its size is `Scale`.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 RaisedAtRarityStep = 0;
+
+	/**
+	 * Between how many the Fervour one of its skill's reserves was shared as it rose (`UCataclysmArmyMark::
+	 * ReserveSharedBetween`), so a level its skill gains after a load prices it as one before does. No version of its own,
+	 * as the two shares above: a file written before it (2026-12-21) reads as 1, and a reserve already lower is kept.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float ReserveSharedBetween = 1.0f;
 };
 
 USTRUCT(BlueprintType)
@@ -2491,8 +2597,8 @@ public:
 	 * grounds that one floor cost exactly one day so the day count and the
 	 * progress count were the same number. That is no longer true: a floor costs
 	 * one day only as a starting rate, and once a city upgrade or the empire
-	 * tree has shortened a walk, `UCataclysmDayClock::PartialDay` holds time
-	 * that has been spent and has not yet added up to a day.
+	 * tree has shortened a walk some floors cost none. From issue #1266 until
+	 * 2026-12-21 a floor could cost part of a day, and `PartialDay` below held it.
 	 *
 	 * WRITTEN FROM `UCataclysmEmpireRun::Day` by
 	 * `UCataclysmSaveWriter::WriteTheRunRecord`, and only when there is a run to
@@ -2507,18 +2613,13 @@ public:
 	 * Time spent that has not yet added up to a whole day, from
 	 * `UCataclysmDayClock::PartialDay`. Always at least 0 and below 1.
 	 *
-	 * WHY THE DAY ALONE IS NOT ENOUGH. A city upgrade can lower the days a
-	 * dungeon takes to walk while its floor count stays where it is, so a fifty
-	 * floor dungeon may cost two days and each of its floors a twenty-fifth of a
-	 * day. The carry is then almost never zero at the moment a save is written,
-	 * and dropping it loses up to just under a whole day of empire progress on
-	 * every save -- or grants one, depending on which way a later rounding
-	 * falls. That is drift nobody would attribute to the save system.
-	 *
-	 * IT WOULD HAVE BEEN WORTH NOTHING BEFORE ISSUE #1266. While a floor always
-	 * cost exactly one day the carry was zero at every floor boundary, so a save
-	 * could not catch it holding anything. Separating a dungeon's walk time from
-	 * its floor count is what made it real.
+	 * NOTHING THE GAME CHARGES ADDS TO IT SINCE 2026-12-21, the owner's rule that
+	 * a day is "either a day or it isn't": every floor is charged whole days
+	 * (`UCataclysmEmpireRun::WalkDaysForFloor`), so a run begun since then holds
+	 * 0 here. Before issue #1266 every floor was charged a whole day and this was 0 too.
+	 * Between the two a shortened walk charged each floor the same part of a day,
+	 * and a run saved in that time can hold one. It is kept as it was and never
+	 * becomes a day, because only whole days are added to it.
 	 *
 	 * ZERO IS THE HONEST DEFAULT, and it is what a save written before this
 	 * field existed reads back as -- which is also what it meant at the time, for
@@ -2870,6 +2971,18 @@ public:
 
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	int32 LastRunLostArenas = 0;
+
+	/**
+	 * Whether the lost run ended because the player's corrupted double killed them, and the name of the dungeon it
+	 * happened in, empty for the Cataclysm dungeon: `UCataclysmEmpireRun::bLastRunLostToTheDouble` and
+	 * `LastRunLostDungeon`. Issue #2693. NO VERSION RAISED, for the reason above: a file without them reads as a loss in
+	 * an arena of the Cataclysm dungeon, which every loss was before.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	bool bLastRunLostToTheDouble = false;
+
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	FString LastRunLostDungeon;
 
 	/**
 	 * What the last defeat in this run awarded in empire upgrade points: `UCataclysmEmpireRun::LastEmpirePointsAwarded`,

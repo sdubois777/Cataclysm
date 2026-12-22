@@ -36,6 +36,7 @@
 // For the three Fervour rate stat names and the function that reads one back
 // through the stat pipeline. Issue #978.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmWarFervour.h"
 // For putting a real bleed on a real character. Issue #962.
 #include "AbilitySystem/CataclysmSkillEffects.h"
 // For `StatusTagFor`, which names a Cripple or a Weaken as a skill does.
@@ -2256,7 +2257,8 @@ bool FCataclysmClassPointsHandedAllocationTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Player.State->ResetPassivePoints();
+	FString Refused;
+	TestTrue(TEXT("respec: it is not refused"), Player.State->ResetPassivePoints(Refused));
 	TestEqual(TEXT("respec: nothing is spent"),
 			  Player.State->GetPassiveAllocation().Total(), 0);
 	TestEqual(TEXT("respec: the record is nought"),
@@ -2647,8 +2649,10 @@ bool FCataclysmPassiveRealTablesLoadTest::RunTest(const FString&)
 	// NINE SINCE 2026-11-24, when the three Death trees were added. The Soul
 	// Collector's name holds a space, and the tree is named for the class as
 	// `UCataclysmCharacterCreation::ClassesFor` spells it, space included.
+	//
+	// TEN SINCE 2026-12-21, when the Singularity's was added, the first of the Void's.
 	const TArray<FString> Trees = UCataclysmPassiveTree::TreeNames(NodeTable);
-	TestEqual(TEXT("every class tree the design has"), Trees.Num(), 9);
+	TestEqual(TEXT("every class tree the design has"), Trees.Num(), 10);
 	TestTrue(TEXT("Berserker"), Trees.Contains(TEXT("Berserker")));
 	TestTrue(TEXT("Bulwark"), Trees.Contains(TEXT("Bulwark")));
 	TestTrue(TEXT("Masochist"), Trees.Contains(TEXT("Masochist")));
@@ -2658,6 +2662,7 @@ bool FCataclysmPassiveRealTablesLoadTest::RunTest(const FString&)
 	TestTrue(TEXT("Soul Collector"), Trees.Contains(TEXT("Soul Collector")));
 	TestTrue(TEXT("Necromancer"), Trees.Contains(TEXT("Necromancer")));
 	TestTrue(TEXT("Shadow"), Trees.Contains(TEXT("Shadow")));
+	TestTrue(TEXT("Singularity"), Trees.Contains(TEXT("Singularity")));
 
 	// EVERY TREE HOLDS FAR MORE THAN A CHARACTER CAN SPEND, which is the point
 	// the design makes: "The per-character point budget is 230, meaning players
@@ -3384,8 +3389,9 @@ bool FCataclysmPassiveConditionReachesTheModifierTest::RunTest(const FString&)
 
 	// AND HOW FAR "NEAR" IS MAKES THE TRIP AS A COLUMN OF ITS OWN. Issue
 	// #1597. The same node carries `enemies_in_reach_at_least` with a count of
-	// 3 and a reach of 4, which is the shape `Unbreaking` uses: "You take 15%
-	// less damage while three or more enemies are within 4 metres of you".
+	// 3 and a reach of 4, which is the shape `Unbreaking` uses: "While three or
+	// more enemies are within 4 metres of you, no single hit can take more than a
+	// quarter of your maximum health".
 	//
 	// THREE NUMBERS HAVE TO ARRIVE SEPARATELY -- the value, the count and the
 	// radius -- and the radius is the one with nothing to fall back on. A
@@ -3649,10 +3655,9 @@ namespace CataclysmPassiveConditionTest
 			|| Name == TEXT("dual_wielding")
 			|| Name == TEXT("in_wrath")
 			|| Name == TEXT("in_frenzy")
-			// THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25: the two that name a state. `own_gadget_within_metres` and
+			// THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25: the one that names a state. `own_gadget_within_metres` and
 			// `seconds_after_gadget_struck` compare their metres and seconds and are deliberately absent.
 			|| Name == TEXT("target_not_yet_triggered_your_trap")
-			|| Name == TEXT("no_room_for_a_trap")
 			// THE WAR TREES' SLICE E1 (2026-11-27): an ailment the target carries, and whether a Shield is held.
 			|| Name == TEXT("target_carries_bleed")
 			|| Name == TEXT("holding_shield")
@@ -3661,6 +3666,8 @@ namespace CataclysmPassiveConditionTest
 			|| Name == TEXT("blow_was_critical")
 			|| Name == TEXT("blow_was_not_critical")
 			|| Name == TEXT("while_crowd_controlled")
+			// IRON WILL'S "WHILE YOU ARE LEECHING LIFE", the owner's Berserker tree edit (2026-12-21): a state.
+			|| Name == TEXT("leeching_life")
 			|| Name == TEXT("dual_wielding_outside_frenzy")
 			|| Name == TEXT("hit_taken_was_unblocked")
 			|| Name == TEXT("gadget_reprieved_below_full_health");
@@ -4484,215 +4491,17 @@ bool FCataclysmPassiveGivesTheMasochistLifeLeechTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveFervourTradeKeystoneTest,
-	"Cataclysm.Passives.AFervourKeystoneMultipliesItsOwnSourceAndLeavesTheOtherAlone",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveEndlessSpiteScalesWithFervourTest,
+	"Cataclysm.Passives.EndlessSpiteGrowsWithTheFervourARealCharacterHolds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Flesh Craver and Blood Tithe, the two keystones that each multiply one of the
- * two ways Fervour is gained. Issue #978.
+ * Endless Spite, a Bulwark node whose bonus grows with the resource. Issue #980.
  *
- * THEY WERE TRADES UNTIL THE TREE REWORK THE PROJECT OWNER APPROVED ON
- * 2026-11-24, and this test was named for that: "AKeystoneMultipliesOneFervour
- * SourceAndDividesTheOther". Each gave 30% more of one source and 50% less of
- * the other. The owner's rule of that day makes keystones upgrades by default,
- * and both lost their "50% less" row: Flesh Craver is "You gain 30% more Fervour
- * from health lost to damage" and Blood Tithe "You gain 30% more Fervour from
- * health spent as an ability cost", one `more` row each.
+ * "+1% retaliation damage per point for every 10 Fervour currently held."
  *
- * THE FIRST KEYSTONES IN THE PROJECT THAT GRANT ANYTHING. Every authored passive
- * effect before these two was on a basic node.
- * `UCataclysmPassiveTree::AccumulateInto` never looked at a node's kind, so
- * nothing had to change for them to work -- but nothing had proved it either.
- *
- * AND THE FIRST `more` MULTIPLIERS OUTSIDE THE BULWARK TREE. The two words are
- * what makes a keystone a keystone: `docs/DECISIONS.md` on 2026-08-14 records
- * "more" and "less" as "the multipliers that apply separately instead of joining
- * the additive bucket". An `increased` row would pass every other check in
- * `tools/tests/test_passive_effects_match_the_node_text.py` and be the wrong
- * arithmetic -- the difference only shows on a character that already has other
- * modifiers on the same stat, which is exactly the character nobody tests on.
- *
- * THE END-TO-END PATH AND NOT THE FIXTURE, for the reason
- * `ASpentPointChangesWhatARealCharactersArmourIsWorth` gives: a fixture proves
- * the table is read, and this has to prove the real rows reach a real
- * character's real Fervour rate.
- *
- * READ THROUGH `RateFor` AND NOT OFF THE ATTRIBUTE, because that is what the
- * game does. `UCataclysmFervour::Move` asks `RateFor` on every hit, and
- * `RateFor` runs the stat pipeline again rather than trusting the attribute.
- */
-bool FCataclysmPassiveFervourTradeKeystoneTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	ACataclysmPlayerCharacter* Character = SpawnPossessedPlayer(World);
-	if (!TestNotNull(TEXT("a possessed player character"), Character))
-	{
-		return false;
-	}
-
-	ACataclysmPlayerState* State =
-		Character->GetPlayerState<ACataclysmPlayerState>();
-	UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
-	UCataclysmAbilitySystemComponent* AbilitySystem =
-		State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
-	if (!State || !Equipment || !AbilitySystem)
-	{
-		AddError(TEXT("The spawned character is missing a component."));
-		return false;
-	}
-
-	const UDataTable* EffectTable = UCataclysmPassiveTree::LoadEffectTable();
-	if (!TestNotNull(TEXT("the effect table loads"), EffectTable))
-	{
-		AddError(TEXT("Run  python tools/run_editor_python.py "
-					  "tools/generate_datatable_assets.py"));
-		return false;
-	}
-
-	// THE TREE'S STARTING NODE IS WHAT THERE IS TO MULTIPLY. It grants a flat 1
-	// to each of the three rates, and no class line names any of them, so a
-	// character without it has a rate of zero and a multiplier on zero is zero.
-	// Both keystones are worth nothing on their own and that is correct.
-	const FName Start(TEXT("Masochist_basic_spine_000"));
-	const FName FleshCraver(TEXT("Masochist_keystone_fc_kC"));
-	const FName BloodTithe(TEXT("Masochist_keystone_bt_kC"));
-
-	const FName FromDamage(UCataclysmFervour::FromDamageStat);
-	const FName FromCost(UCataclysmFervour::FromCostStat);
-
-	// WHAT THE TWO KEYSTONES ARE AUTHORED AS, checked before anything is spent.
-	// A row silently rewritten from `more` to `increased` would still make both
-	// rates move, so the assertions below would pass while the arithmetic was
-	// wrong on any character carrying another modifier on the same stat.
-	for (const FName& Node : {FleshCraver, BloodTithe})
-	{
-		const TArray<const FCataclysmPassiveEffectRow*> Effects =
-			UCataclysmPassiveTree::EffectsFor(EffectTable, Node);
-		if (!TestEqual(*FString::Printf(TEXT("%s grants one stat, its own source"),
-										*Node.ToString()),
-					   Effects.Num(), 1))
-		{
-			return false;
-		}
-		for (const FCataclysmPassiveEffectRow* Effect : Effects)
-		{
-			TestEqual(*FString::Printf(TEXT("%s grants %s multiplicatively"),
-									   *Node.ToString(), *Effect->Stat),
-					  Effect->ValueKind, FString(TEXT("more")));
-		}
-	}
-
-	// A helper that spends a fresh allocation and reads both rates back.
-	const auto RatesAfterSpending =
-		[&](const TArray<TPair<FName, int32>>& Nodes) -> TPair<float, float>
-	{
-		FCataclysmPassiveAllocation Allocation;
-		for (const TPair<FName, int32>& Node : Nodes)
-		{
-			Allocation.Add(Node.Key, Node.Value);
-		}
-		State->SetPassiveAllocation(Allocation, TArray<FName>());
-
-		// THE ONE REAL ENTRY POINT, the same one the armour test uses. Nothing
-		// calls the passive tree directly.
-		Equipment->RefreshAttributes(AbilitySystem);
-
-		return TPair<float, float>(
-			UCataclysmFervour::RateFor(AbilitySystem, FromDamage,
-									   FGameplayTagContainer()),
-			UCataclysmFervour::RateFor(AbilitySystem, FromCost,
-									   FGameplayTagContainer()));
-	};
-
-	// THE STARTING NODE ALONE, WHICH IS THE FIGURE THE KEYSTONES CHANGE. Without
-	// this the two assertions below could both hold on a character whose rates
-	// were already 1.3 and 0.5 for some other reason.
-	const TPair<float, float> Plain = RatesAfterSpending({{Start, 1}});
-	TestEqual(TEXT("the starting node alone gives a rate of one from damage"),
-			  Plain.Key, 1.0f, 0.001f);
-	TestEqual(TEXT("and a rate of one from a health cost"), Plain.Value, 1.0f,
-			  0.001f);
-
-	// FLESH CRAVER: "You gain 30% more Fervour from health lost to damage."
-	const TPair<float, float> Craver =
-		RatesAfterSpending({{Start, 1}, {FleshCraver, 1}});
-	TestEqual(TEXT("Flesh Craver multiplies the damage rate by 1.30"),
-			  Craver.Key, 1.30f, 0.001f);
-	TestEqual(TEXT("and leaves the cost rate at one"), Craver.Value, 1.0f, 0.001f);
-
-	// AND IT MULTIPLIES RATHER THAN JOINING THE SUM, WHICH NEEDS A SECOND
-	// MODIFIER ON THE SAME STAT BEFORE THE TWO CAN DIFFER AT ALL.
-	//
-	// THIS IS THE ONLY ASSERTION HERE THAT CAN SEE THE BUCKET. Everything above
-	// gives the same figure whether the keystone lands in the `more` bucket or
-	// the `increased` one, because one modifier times 1.30 and one modifier plus
-	// 30% are the same number. `docs/DECISIONS.md` says exactly this about the
-	// failure being invisible on the character nobody tests on, so the test has
-	// to build the character it is visible on.
-	//
-	// Open Wounds is "+5% increased Fervour gained from health lost to damage
-	// per point" since 2026-11-24 and holds eight points, so it is +40% in the
-	// increases bracket:
-	//
-	//     as a multiplier   1 x 1.40 x 1.30       = 1.82
-	//     as an increase    1 x (1 + 0.40 + 0.30) = 1.70
-	const FName OpenWounds(TEXT("Masochist_basic_spine_006"));
-	const TPair<float, float> Stacked =
-		RatesAfterSpending({{Start, 1}, {OpenWounds, 8}, {FleshCraver, 1}});
-	TestEqual(TEXT("the keystone multiplies the increases bracket rather than "
-				   "joining it"),
-			  Stacked.Key, 1.82f, 0.001f);
-
-	// BLOOD TITHE IS THE MIRROR OF IT, and asserting both is what shows each
-	// keystone's row reaches its own source and not whichever stat comes first.
-	const TPair<float, float> Tithe =
-		RatesAfterSpending({{Start, 1}, {BloodTithe, 1}});
-	TestEqual(TEXT("Blood Tithe leaves the damage rate at one"), Tithe.Key, 1.0f,
-			  0.001f);
-	TestEqual(TEXT("and multiplies the cost rate by 1.30"), Tithe.Value, 1.30f,
-			  0.001f);
-
-	// AND THE MULTIPLIER REACHES THE FERVOUR ACTUALLY GAINED, not only the rate
-	// the pipeline reports. `UCataclysmFervour::GainFromDamage` is what a hit
-	// calls; a rate that moved while the gain did not would be a node that reads
-	// as working and grants nothing.
-	//
-	// 100 OF 500 MAXIMUM HEALTH IS 20% OF THE CHARACTER, so at a rate of 1 that
-	// is 20 Fervour, and at Blood Tithe's multiplied cost rate it is 26.
-	AbilitySystem->SetNumericAttributeBase(
-		UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 500.0f);
-	AbilitySystem->SetNumericAttributeBase(
-		UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 0.0f);
-	AbilitySystem->SetNumericAttributeBase(
-		UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(),
-		100.0f);
-
-	TestEqual(TEXT("under Blood Tithe a fifth of the character's health spent "
-				   "as a cost grants 30% more than twenty"),
-			  UCataclysmFervour::GainFromHealthCost(AbilitySystem, 100.0f),
-			  26.0f, 0.001f);
-	TestEqual(TEXT("and a fifth lost to damage still grants the whole twenty"),
-			  UCataclysmFervour::GainFromDamage(AbilitySystem, 100.0f,
-												FGameplayTagContainer()),
-			  20.0f, 0.001f);
-
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveReciprocityScalesWithFervourTest,
-	"Cataclysm.Passives.ReciprocityGrowsWithTheFervourARealCharacterHolds",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Reciprocity, the keystone whose bonus grows with the resource. Issue #980.
- *
- * "Your Retaliation damage is increased by 1% for each point of Fervour you
- * currently hold."
+ * THIS WAS ASKED OF THE MASOCHIST'S RECIPROCITY until the owner's edit of
+ * 2026-12-21, which took that keystone's growing bonus away.
  *
  * THE REAL TABLE AND A REAL CHARACTER, for the reason
  * `ASpentPointChangesWhatARealCharactersArmourIsWorth` gives. A fixture proves
@@ -4704,7 +4513,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveReciprocityScalesWithFervourTe
  * that way however much Fervour is held. Reading it would show nothing moving
  * and prove the opposite of what is wanted.
  */
-bool FCataclysmPassiveReciprocityScalesWithFervourTest::RunTest(const FString&)
+bool FCataclysmPassiveEndlessSpiteScalesWithFervourTest::RunTest(const FString&)
 {
 	using namespace CataclysmPassiveTest;
 
@@ -4758,7 +4567,7 @@ bool FCataclysmPassiveReciprocityScalesWithFervourTest::RunTest(const FString&)
 		return false;
 	}
 
-	const FName Node(TEXT("Masochist_keystone_spine_003"));
+	const FName Node(TEXT("Bulwark_basic_tw_stem_005"));
 	const FName Stat(TEXT("retaliation"));
 
 	// WHAT THE ROW IS AUTHORED AS, checked before anything is spent. A scale
@@ -4766,7 +4575,7 @@ bool FCataclysmPassiveReciprocityScalesWithFervourTest::RunTest(const FString&)
 	// figure below would still be a number.
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(EffectTable, Node);
-	if (!TestEqual(TEXT("Reciprocity grants one stat"), Effects.Num(), 1))
+	if (!TestEqual(TEXT("Endless Spite grants one stat"), Effects.Num(), 1))
 	{
 		return false;
 	}
@@ -4774,10 +4583,29 @@ bool FCataclysmPassiveReciprocityScalesWithFervourTest::RunTest(const FString&)
 			  FString(TEXT("retaliation")));
 	TestEqual(TEXT("scaled by how much of the pool is held"), Effects[0]->Scale,
 			  FString(TEXT("class_resource_held")));
-	TestEqual(TEXT("one point at a time"), Effects[0]->ScaleStep, 1.0f);
+	TestEqual(TEXT("ten points at a time"), Effects[0]->ScaleStep, 10.0f);
+
+	// A WEAPON THAT CARRIES WAR BESIDE DEMONIC, as the forge can make one. Points
+	// count only in the trees whose damage type a worn weapon carries, and Endless
+	// Spite is a node of a War tree: with the Demonic greataxe a character starts
+	// with, its points add nothing and the retaliation never grows.
+	TArray<FCataclysmItem> Worn = Equipment->WornWeapons();
+	if (!TestEqual(TEXT("set-up: the character wears one weapon"), Worn.Num(), 1))
+	{
+		return false;
+	}
+	Worn[0].DamageTypes = {FName(TEXT("Demonic")), FName(TEXT("War"))};
+	FCataclysmItem Removed;
+	FCataclysmItem AlsoRemoved;
+	Equipment->EquipInto(Worn[0], ECataclysmGearSlot::Weapon1, Removed, AlsoRemoved);
+	if (!TestTrue(TEXT("set-up: and carries War"),
+				  State->CarriedDamageTypes().Contains(FName(TEXT("War")))))
+	{
+		return false;
+	}
 
 	FCataclysmPassiveAllocation Allocation;
-	Allocation.Add(Node, 1);
+	Allocation.Add(Node, 6);
 	State->SetPassiveAllocation(Allocation, TArray<FName>());
 	Equipment->RefreshAttributes(AbilitySystem);
 
@@ -4804,10 +4632,10 @@ bool FCataclysmPassiveReciprocityScalesWithFervourTest::RunTest(const FString&)
 		return false;
 	}
 
-	TestEqual(TEXT("fifty Fervour held is half as much again"),
-			  RetaliationHolding(50.0f), Empty * 1.50f, Empty * 0.001f);
-	TestEqual(TEXT("and a full hundred doubles it"),
-			  RetaliationHolding(100.0f), Empty * 2.0f, Empty * 0.001f);
+	TestEqual(TEXT("at six points fifty Fervour held is 30% more"),
+			  RetaliationHolding(50.0f), Empty * 1.30f, Empty * 0.001f);
+	TestEqual(TEXT("and a full hundred is 60%"),
+			  RetaliationHolding(100.0f), Empty * 1.60f, Empty * 0.001f);
 
 	// AND THE GAMEPLAY ATTRIBUTE DOES NOT MOVE WITH IT, which is the whole
 	// reason the blow sent back has to ask rather than read. This is not a
@@ -5420,157 +5248,6 @@ bool FCataclysmPassiveThirstForPainOnARealCharacterTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveFlagellantOnARealCharacterTest,
-	"Cataclysm.Passives.FlagellantGrantsFervourForEachDebuffARealCharacterCarries",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Flagellant on a real character, under real debuffs. Issue #962.
- *
- * "Every debuff on you grants 5 Fervour per second for as long as it lasts."
- *
- * THE COUNTING HALF OF WHAT THE TEST ABOVE PROVES, and a separate test because
- * they are separate machinery: that one is a condition that switches a bonus on
- * and off, this is a scale that decides how large it is. A build could get
- * either right and the other wrong.
- *
- * FERVOUR PER SECOND RATHER THAN A DAMAGE STAT, chosen deliberately from the
- * four nodes that scale with the count. It is the only one of the four whose
- * effect a player can watch happen: the bar fills, at a rate that changes with
- * how many debuffs are on them.
- *
- * MEASURED THROUGH `GainPerSecondStep`, which is the function the game's own
- * clock calls. Reading the stat instead would prove the pipeline and skip the
- * part that turns it into Fervour actually arriving in the pool.
- */
-bool FCataclysmPassiveFlagellantOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using Resource = UCataclysmClassResourceAttributeSet;
-
-	FScopedPlayerClass AsMasochist(TEXT("Masochist"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsMasochist.IsUsable()))
-	{
-		return false;
-	}
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	ACataclysmPlayerCharacter* Character = SpawnPossessedPlayer(World);
-	if (!TestNotNull(TEXT("a possessed player character"), Character))
-	{
-		return false;
-	}
-
-	ACataclysmPlayerState* State =
-		Character->GetPlayerState<ACataclysmPlayerState>();
-	UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
-	UCataclysmAbilitySystemComponent* AbilitySystem =
-		State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
-	if (!State || !Equipment || !AbilitySystem)
-	{
-		AddError(TEXT("The spawned character is missing a component."));
-		return false;
-	}
-
-	const UDataTable* EffectTable = UCataclysmPassiveTree::LoadEffectTable();
-	if (!TestNotNull(TEXT("the effect table loads"), EffectTable))
-	{
-		AddError(TEXT("Run  python tools/run_editor_python.py "
-					  "tools/generate_datatable_assets.py"));
-		return false;
-	}
-
-	const FName Node(TEXT("Masochist_keystone_fl_kC"));
-
-	const TArray<const FCataclysmPassiveEffectRow*> Effects =
-		UCataclysmPassiveTree::EffectsFor(EffectTable, Node);
-	if (!TestEqual(TEXT("Flagellant grants one stat"), Effects.Num(), 1))
-	{
-		return false;
-	}
-	TestEqual(TEXT("and it is Fervour a second"), Effects[0]->Stat,
-			  FString(TEXT("fervour_per_second")));
-	TestEqual(TEXT("counting the debuffs carried"), Effects[0]->Scale,
-			  FString(TEXT("debuffs_carried")));
-	TestEqual(TEXT("one debuff at a time"), Effects[0]->ScaleStep, 1.0f);
-	TestEqual(TEXT("five a second each"), Effects[0]->ValuePerPoint, 5.0f);
-
-	FCataclysmPassiveAllocation Allocation;
-	Allocation.Add(Node, 1);
-	State->SetPassiveAllocation(Allocation, TArray<FName>());
-	Equipment->RefreshAttributes(AbilitySystem);
-
-	// A BAR WITH ROOM IN IT, emptied before each measurement. A full bar gains
-	// nothing however fast the rate is, which would read as a node doing
-	// nothing.
-	AbilitySystem->SetNumericAttributeBase(
-		Resource::GetMaxClassResourceAttribute(), 100.0f);
-
-	const auto GainedInOneSecond = [&]() -> float
-	{
-		AbilitySystem->SetNumericAttributeBase(
-			Resource::GetClassResourceAttribute(), 0.0f);
-		return UCataclysmFervour::GainPerSecondStep(AbilitySystem, 1.0f);
-	};
-
-	// CARRYING NOTHING GRANTS NOTHING, which is the half that catches a bonus
-	// granted unconditionally. A Masochist standing untouched must not be
-	// filling its bar off this node.
-	TestEqual(TEXT("an untouched character carries no debuff"),
-			  UCataclysmDebuffs::CountOn(AbilitySystem), 0);
-	TestEqual(TEXT("and gains no Fervour from this node"), GainedInOneSecond(),
-			  0.0f, 0.001f);
-
-	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
-	const FGameplayTag Stunned = UCataclysmSkillEffects::StunnedTag();
-	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
-	if (!TestTrue(TEXT("the vocabulary has the three tags"),
-				  Bleed.IsValid() && Stunned.IsValid() && Burn.IsValid()))
-	{
-		return false;
-	}
-
-	UCataclysmSkillEffects::ApplyTagForDuration(Character, Character, Bleed, 30.0f);
-	TestEqual(TEXT("one debuff"),
-			  UCataclysmDebuffs::CountOn(AbilitySystem), 1);
-	TestEqual(TEXT("grants five Fervour a second"), GainedInOneSecond(), 5.0f,
-			  0.001f);
-
-	// A SECOND KIND, AND THE RATE GOES UP WITH IT. This is what says the bonus
-	// really counts rather than switching on once.
-	UCataclysmSkillEffects::ApplyTagForDuration(Character, Character, Stunned, 30.0f);
-	TestEqual(TEXT("two debuffs"),
-			  UCataclysmDebuffs::CountOn(AbilitySystem), 2);
-	TestEqual(TEXT("grant ten a second"), GainedInOneSecond(), 10.0f, 0.001f);
-
-	UCataclysmSkillEffects::ApplyTagForDuration(Character, Character, Burn, 30.0f);
-	TestEqual(TEXT("three debuffs"),
-			  UCataclysmDebuffs::CountOn(AbilitySystem), 3);
-	TestEqual(TEXT("grant fifteen a second"), GainedInOneSecond(), 15.0f, 0.001f);
-
-	// AND THE SAME KIND TWICE IS STILL ONE, WHICH IS WHAT "EVERY DEBUFF" MEANS
-	// HERE. A second bleed refreshes the first rather than stacking, so the rate
-	// must not move. Without this the node would pay a character for standing in
-	// two burning patches as though it were under two separate ailments.
-	UCataclysmSkillEffects::ApplyTagForDuration(Character, Character, Bleed, 30.0f);
-	TestEqual(TEXT("a second bleed is still three debuffs"),
-			  UCataclysmDebuffs::CountOn(AbilitySystem), 3);
-	TestEqual(TEXT("and the rate has not moved"), GainedInOneSecond(), 15.0f,
-			  0.001f);
-
-	// AND IT FALLS AWAY AS THE DEBUFFS DO.
-	UCataclysmSkillEffects::RemoveEffectsGranting(Character, Stunned);
-	TestEqual(TEXT("two debuffs left"),
-			  UCataclysmDebuffs::CountOn(AbilitySystem), 2);
-	TestEqual(TEXT("granting ten a second again"), GainedInOneSecond(), 10.0f,
-			  0.001f);
-
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveSpendCommandTakesACountTest,
 	"Cataclysm.Passives.TheSpendCommandPutsInAsManyPointsAsItIsAskedFor",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -6048,140 +5725,6 @@ bool FCataclysmPassiveEchoesOfAgonyOnARealCharacterTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveCommunionOfPainOnARealCharacterTest,
-	"Cataclysm.Passives.CommunionOfPainRaisesARealCharactersDamageFromAHundredFervour",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Communion of Pain on a real character, at a real hundred Fervour. Issue #1026.
- *
- * "While you have 100 or more Fervour, you deal 20% more damage."
- *
- * IT WAS A TRADE UNTIL THE TREE REWORK THE PROJECT OWNER APPROVED ON 2026-11-24,
- * and this test was `CommunionOfPainCutsBothWaysForARealCharacterAtFullFervour`:
- * "While your Fervour is at maximum you deal 20% more damage and take 20% more
- * damage". The damage taken row is gone, and the condition moved from "at
- * maximum" to "100 or more", so the maximum-Fervour nodes no longer push the
- * bonus out of reach.
- *
- * SO THREE THINGS ARE MEASURED. The damage at 100 against 0; the damage taken,
- * which no longer moves; and the bonus holding at 100 on a bar whose maximum is
- * larger, which "at maximum" would have refused. And 99 holds nothing, the half
- * that catches a condition dropped on the way.
- */
-bool FCataclysmPassiveCommunionOfPainOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using Resource = UCataclysmClassResourceAttributeSet;
-
-	FScopedPlayerClass AsMasochist(TEXT("Masochist"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsMasochist.IsUsable()))
-	{
-		return false;
-	}
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	ACataclysmPlayerCharacter* Character = SpawnPossessedPlayer(World);
-	if (!TestNotNull(TEXT("a possessed player character"), Character))
-	{
-		return false;
-	}
-
-	ACataclysmPlayerState* State =
-		Character->GetPlayerState<ACataclysmPlayerState>();
-	UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
-	UCataclysmAbilitySystemComponent* AbilitySystem =
-		State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
-	if (!State || !Equipment || !AbilitySystem)
-	{
-		AddError(TEXT("The spawned character is missing a component."));
-		return false;
-	}
-
-	const UDataTable* EffectTable = UCataclysmPassiveTree::LoadEffectTable();
-	if (!TestNotNull(TEXT("the effect table loads"), EffectTable))
-	{
-		AddError(TEXT("Run  python tools/run_editor_python.py "
-					  "tools/generate_datatable_assets.py"));
-		return false;
-	}
-
-	const FName Node(TEXT("Masochist_keystone_spine_001"));
-
-	// TWO ROWS, AND BOTH CARRY THE CONDITION. "Damage" is two stats in this
-	// project because a character deals attack damage and spell damage.
-	const TArray<const FCataclysmPassiveEffectRow*> Effects =
-		UCataclysmPassiveTree::EffectsFor(EffectTable, Node);
-	if (!TestEqual(TEXT("Communion of Pain grants two stats"),
-				   Effects.Num(), 2))
-	{
-		return false;
-	}
-	for (const FCataclysmPassiveEffectRow* Row : Effects)
-	{
-		TestTrue(*FString::Printf(TEXT("%s is a damage stat"), *Row->Stat),
-				 Row->Stat == TEXT("attack_damage") || Row->Stat == TEXT("spell_damage"));
-		TestEqual(*FString::Printf(TEXT("%s multiplies"), *Row->Stat),
-				  Row->ValueKind, FString(TEXT("more")));
-		TestEqual(*FString::Printf(TEXT("%s is worth twenty"), *Row->Stat),
-				  Row->ValuePerPoint, 20.0f);
-		TestEqual(*FString::Printf(TEXT("%s applies from 100 Fervour"), *Row->Stat),
-				  Row->Condition, FString(TEXT("class_resource_points_at_least")));
-		TestEqual(*FString::Printf(TEXT("%s compares against 100"), *Row->Stat),
-				  Row->ConditionValue, 100.0f);
-	}
-
-	FCataclysmPassiveAllocation Allocation;
-	Allocation.Add(Node, 1);
-	State->SetPassiveAllocation(Allocation, TArray<FName>());
-	Equipment->RefreshAttributes(AbilitySystem);
-
-	const FGameplayTagContainer NoSkill;
-	const auto AttackDamage = [&]
-	{
-		return AbilitySystem->StatForSkill(
-			FName(TEXT("attack_damage")),
-			NoSkill,
-			AbilitySystem->GetNumericAttribute(
-				UCataclysmCombatAttributeSet::GetAttackDamageAttribute()));
-	};
-
-	// THE BAR IS EMPTY TO BEGIN WITH.
-	AbilitySystem->SetNumericAttributeBase(Resource::GetClassResourceAttribute(),
-										   0.0f);
-	const float DamageEmpty = AttackDamage();
-	const float TakenEmpty = DamageAHitDeals(AbilitySystem, 400.0f, false);
-	if (!TestTrue(TEXT("the character swings for something and takes something"),
-				  DamageEmpty > 0.0f && TakenEmpty > 0.0f))
-	{
-		return false;
-	}
-
-	// A HUNDRED FERVOUR, ON A BAR WHOSE MAXIMUM IS RAISED ABOVE IT, as Scar Tissue
-	// raises it. "At maximum" would refuse this; "100 or more" does not.
-	AbilitySystem->SetNumericAttributeBase(Resource::GetMaxClassResourceAttribute(),
-										   140.0f);
-	AbilitySystem->SetNumericAttributeBase(Resource::GetClassResourceAttribute(),
-										   100.0f);
-
-	TestEqual(TEXT("at 100 Fervour, on a bar that is not full, the character deals a fifth more"),
-			  AttackDamage(), DamageEmpty * 1.20f, DamageEmpty * 0.001f);
-	TestEqual(TEXT("and takes exactly what it took, since the keystone has no drawback now"),
-			  DamageAHitDeals(AbilitySystem, 400.0f, false),
-			  TakenEmpty, TakenEmpty * 0.001f);
-
-	// AND ONE POINT SHORT OF A HUNDRED IS NOTHING AT ALL.
-	AbilitySystem->SetNumericAttributeBase(Resource::GetClassResourceAttribute(),
-										   99.0f);
-	TestEqual(TEXT("at 99 Fervour the damage is back where it was"),
-			  AttackDamage(), DamageEmpty, DamageEmpty * 0.001f);
-
-	return true;
-}
-
 namespace CataclysmPassiveTest
 {
 	/**
@@ -6236,119 +5779,6 @@ namespace CataclysmPassiveTest
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveCommunionOfPainAttackOnARealCharacterTest,
-	"Cataclysm.Passives.CommunionOfPainsMoreDamageReachesARealCharactersAttack",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Communion of Pain's "you deal 20% more damage", delivered by a real attack.
- *
- * `CommunionOfPainRaisesARealCharactersDamageFromAHundredFervour` above reads the
- * damage through `StatForSkill`, which runs the stat pipeline over every
- * modifier and so reports the fifth whether or not a hit ever carries it. A hit
- * worked out only the increases again, not the "more" multipliers, so that test
- * passed while an attack at full Fervour dealt exactly what one a point short of
- * full did. This one lands the attack.
- *
- * 99 FERVOUR IS THE COMPARISON, as in the test above, because it is the closest
- * state in which the condition does not hold. "While you have 100 or more
- * Fervour" since the tree rework the project owner approved on 2026-11-24; it
- * was "at maximum", and a Masochist's maximum with no node raising it is 100,
- * so the two readings this test takes did not move.
- */
-bool FCataclysmPassiveCommunionOfPainAttackOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using Resource = UCataclysmClassResourceAttributeSet;
-
-	// A CRITICAL STRIKE ON ONE OF THE TWO ATTACKS AND NOT THE OTHER would read as
-	// the node being worth half again what it says.
-	CataclysmTestWorld::SilenceCriticalStrikes();
-
-	FScopedPlayerClass AsMasochist(TEXT("Masochist"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsMasochist.IsUsable()))
-	{
-		return false;
-	}
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	ACataclysmPlayerCharacter* Character = SpawnPossessedPlayer(World);
-	if (!TestNotNull(TEXT("a possessed player character"), Character))
-	{
-		return false;
-	}
-
-	ACataclysmPlayerState* State =
-		Character->GetPlayerState<ACataclysmPlayerState>();
-	UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
-	UCataclysmAbilitySystemComponent* AbilitySystem =
-		State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
-	if (!State || !Equipment || !AbilitySystem)
-	{
-		AddError(TEXT("The spawned character is missing a component."));
-		return false;
-	}
-
-	// COMMUNION OF PAIN'S ONE POINT, through the real allocation and the real
-	// effect table, so the rows the workbook authored are what is measured.
-	FCataclysmPassiveAllocation Allocation;
-	Allocation.Add(FName(TEXT("Masochist_keystone_spine_001")), 1);
-	State->SetPassiveAllocation(Allocation, TArray<FName>());
-	Equipment->RefreshAttributes(AbilitySystem);
-
-	ACataclysmEnemyCharacter* Enemy = SpawnUndefendedEnemy(World);
-	if (!TestNotNull(TEXT("an enemy to attack"), Enemy))
-	{
-		return false;
-	}
-	UAbilitySystemComponent* EnemySystem = Enemy->GetAbilitySystemComponent();
-	const FGameplayAttribute Health =
-		UCataclysmVitalAttributeSet::GetHealthAttribute();
-
-	// ONE ATTACK AT THE CHARACTER'S FULL WEAPON DAMAGE, and what it took off.
-	const auto AttackLands = [&]
-	{
-		const float Before = EnemySystem->GetNumericAttribute(Health);
-		UCataclysmSkillEffects::ApplyHit(Character, Enemy,
-										 /*DamagePercent=*/100.0f,
-										 FGameplayTagContainer());
-		return Before - EnemySystem->GetNumericAttribute(Health);
-	};
-
-	const float Maximum =
-		AbilitySystem->GetNumericAttribute(Resource::GetMaxClassResourceAttribute());
-	if (!TestTrue(TEXT("the class resource can hold a hundred"),
-				  Maximum >= 100.0f))
-	{
-		return false;
-	}
-
-	AbilitySystem->SetNumericAttributeBase(Resource::GetClassResourceAttribute(),
-										   99.0f);
-	const float ShortOfFull = AttackLands();
-
-	AbilitySystem->SetNumericAttributeBase(Resource::GetClassResourceAttribute(),
-										   100.0f);
-	const float AtFull = AttackLands();
-
-	if (!TestTrue(FString::Printf(TEXT("both attacks landed (%.1f, %.1f)"),
-								  ShortOfFull, AtFull),
-				  ShortOfFull > 0.0f && AtFull > 0.0f))
-	{
-		return false;
-	}
-
-	TestEqual(FString::Printf(
-		TEXT("at 100 Fervour the attack deals a fifth more, and dealt %.3f times"),
-		AtFull / ShortOfFull),
-		AtFull / ShortOfFull, 1.20f, 0.001f);
-
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveTheEdgeOnARealCharacterTest,
 	"Cataclysm.Passives.TheEdgeSoftensHitsAndHoldsFervourForARealCharacter",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -6363,10 +5793,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveTheEdgeOnARealCharacterTest,
  * in the damage calculation, the other a flag `UCataclysmFervour::LossIsSuppressed`
  * reads. A build could get either right and the other wrong.
  *
- * THE FERVOUR CLAUSE IS ASKED WITH NO TAGS, and that is what makes it different
- * from the two keystones already using that flag. Sanguine Ledger requires
- * `Keyword.Regeneration` and Wounds That Feed requires `Keyword.Leech`, so each
- * covers one kind of healing; this row requires none, so it covers every kind.
+ * THE FERVOUR CLAUSE IS ASKED WITH NO TAGS, so it covers every kind of healing.
  * The design says "does not decrease" without qualification, and out-of-combat
  * decay -- the other way Fervour could fall -- does not exist in this game yet.
  */
@@ -6767,824 +6194,6 @@ namespace CataclysmPassiveTest
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveDeficitOnARealCharacterTest,
-	"Cataclysm.Passives.DeficitPaysForHealthMissingAndHealthOwedOnARealCharacter",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The Third Vow's first option on a real character. Issue #1040.
- *
- * "Your damage is increased by 1% for every 2% of your maximum health you are
- * missing or owe."
- *
- * BOTH HALVES OF "MISSING OR OWE", because they are two different states of one
- * character and two separate rows. A character that deferred a cost owes health
- * it is still standing on, so a build carrying only one of the two would pay a
- * player for being hurt and not for being in debt, or the reverse, and nothing
- * at run time would report it.
- *
- * MEASURED AS THE DIFFERENCE THE CHOICE MAKES, not as an absolute figure, and
- * that is forced by what opening a capstone costs. Reaching 100 points spends
- * points across the whole Masochist tree, and one of the nodes filled on the way
- * -- `Masochist_basic_fc_a0` -- ALSO scales with health missing. An absolute
- * reading at half health would include its bonus as well as this option's. So
- * every figure below is taken twice, once before the option is chosen and once
- * after, and only the difference is asserted.
- *
- * AND THE DIFFERENCE IS AN EXACT NUMBER RATHER THAN A DIRECTION, because the
- * increases bucket is a sum: adding 25 percentage points to it moves the final
- * damage by exactly the base times 0.25, whatever else is already in the sum.
- * The base is read from what the pipeline recorded for the stat.
- */
-bool FCataclysmPassiveDeficitOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using Combat = UCataclysmCombatAttributeSet;
-	using Resource = UCataclysmClassResourceAttributeSet;
-	using Vital = UCataclysmVitalAttributeSet;
-
-	FScopedPlayerClass AsMasochist(TEXT("Masochist"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsMasochist.IsUsable()))
-	{
-		return false;
-	}
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	ACataclysmPlayerCharacter* Character = SpawnPossessedPlayer(World);
-	if (!TestNotNull(TEXT("a possessed player character"), Character))
-	{
-		return false;
-	}
-
-	ACataclysmPlayerState* State =
-		Character->GetPlayerState<ACataclysmPlayerState>();
-	UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
-	UCataclysmAbilitySystemComponent* AbilitySystem =
-		State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
-	if (!State || !Equipment || !AbilitySystem)
-	{
-		AddError(TEXT("The spawned character is missing a component."));
-		return false;
-	}
-
-	const UDataTable* EffectTable = UCataclysmPassiveTree::LoadEffectTable();
-	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
-	if (!TestNotNull(TEXT("the effect table loads"), EffectTable)
-		|| !TestNotNull(TEXT("the node table loads"), NodeTable))
-	{
-		AddError(TEXT("Run  python tools/run_editor_python.py "
-					  "tools/generate_datatable_assets.py"));
-		return false;
-	}
-
-	const FName Node(TEXT("Masochist_capstone_100"));
-
-	// WHAT THE ROWS ARE AUTHORED AS, checked before anything is spent. Four
-	// belong to this option: two stats, because "damage" is attack damage and
-	// spell damage in this project, each under two scales.
-	const TArray<const FCataclysmPassiveEffectRow*> Effects =
-		UCataclysmPassiveTree::EffectsFor(EffectTable, Node);
-	TArray<const FCataclysmPassiveEffectRow*> Mine;
-	for (const FCataclysmPassiveEffectRow* Row : Effects)
-	{
-		if (Row->Option == 1)
-		{
-			Mine.Add(Row);
-		}
-	}
-	if (!TestEqual(TEXT("Deficit grants four rows"), Mine.Num(), 4))
-	{
-		return false;
-	}
-
-	int32 Missing = 0;
-	int32 Owed = 0;
-	for (const FCataclysmPassiveEffectRow* Row : Mine)
-	{
-		TestEqual(*FString::Printf(TEXT("%s joins the additive sum"), *Row->Stat),
-				  Row->ValueKind, FString(TEXT("increased")));
-		TestEqual(*FString::Printf(TEXT("%s is one percent a step"), *Row->Stat),
-				  Row->ValuePerPoint, 1.0f);
-		TestEqual(*FString::Printf(TEXT("%s steps every two percent"), *Row->Stat),
-				  Row->ScaleStep, 2.0f);
-		if (Row->Scale == FString(TEXT("health_missing")))
-		{
-			++Missing;
-		}
-		else if (Row->Scale == FString(TEXT("health_owed")))
-		{
-			++Owed;
-		}
-	}
-	TestEqual(TEXT("two of them scale with health missing"), Missing, 2);
-	TestEqual(TEXT("and two with health owed"), Owed, 2);
-
-	// A HUNDRED POINTS IN THE TREE FIRST, BECAUSE THAT IS WHEN THIS CAPSTONE
-	// OPENS. `ChoosePassiveOption` checks the threshold as well as the points in
-	// the node, so a player cannot decide all four capstones at 25 points.
-	FCataclysmPassiveAllocation Allocation;
-	int32 Filled = 0;
-	const int32 Threshold = FillTreeToOpen(NodeTable, Node, Allocation, Filled);
-	if (!TestTrue(TEXT("the capstone states a threshold"), Threshold > 0)
-		|| !TestEqual(*FString::Printf(
-			   TEXT("the tree can hold the %d points it opens at"), Threshold),
-			   Filled, Threshold))
-	{
-		return false;
-	}
-	Allocation.Add(Node, 1);
-	State->SetPassiveAllocation(Allocation, TArray<FName>());
-	Equipment->RefreshAttributes(AbilitySystem);
-
-	const FGameplayTagContainer NoSkill;
-	const auto AttackDamage = [&]
-	{
-		return AbilitySystem->StatForSkill(
-			FName(TEXT("attack_damage")), NoSkill,
-			AbilitySystem->GetNumericAttribute(
-				Combat::GetAttackDamageAttribute()));
-	};
-
-	// THE SUM OF INCREASES, WHICH IS WHERE THIS OPTION'S ROWS LAND, and reading
-	// it is what makes the assertions below exact figures rather than
-	// directions.
-	//
-	// NOT THE BASE, AND THE FIRST VERSION OF THIS TEST TRIED THE BASE AND
-	// FAILED. `attack_damage` has a base of ZERO on every character: a
-	// character's attack damage comes from the weapon it holds, which
-	// `UCataclysmEquipmentComponent::GatherModifiers` hands over as a FLAT
-	// modifier, so the quantity the increases multiply is the base plus the
-	// flats and not the base. Asserting "a quarter of the base" was therefore
-	// asserting a quarter of nothing.
-	//
-	// THE SUM IS IN PERCENTAGE POINTS. 25 means the final figure is multiplied
-	// by an extra 0.25 of whatever the increases multiply.
-	const auto IncreasesOnAttackDamage = [&]() -> float
-	{
-		return IncreasesOn(AbilitySystem, TEXT("attack_damage"));
-	};
-
-	if (!TestNotNull(TEXT("the pipeline recorded what attack damage is built "
-						  "from"),
-					 AbilitySystem->GetStatInputs(FName(TEXT("attack_damage")))))
-	{
-		return false;
-	}
-
-	const float Maximum =
-		AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute());
-	if (!TestTrue(TEXT("the character has some maximum health"), Maximum > 0.0f))
-	{
-		return false;
-	}
-
-	// EVERY READING TAKEN TWICE, once with the capstone holding its point and no
-	// choice made, and once after the choice. A capstone with no option chosen
-	// grants nothing, which is what makes the first reading a clean baseline.
-	//
-	// AND A BASELINE IS NECESSARY RATHER THAN TIDY. Reaching the 100 points this
-	// capstone opens at spends points across the whole tree, and one of the
-	// nodes filled on the way -- `Masochist_basic_fc_a0` -- ALSO scales with
-	// health missing. So the sum of increases at half health is already above
-	// zero before this option grants anything, and an absolute figure here would
-	// be measuring that node as well as this one.
-	AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), Maximum);
-	const float FullBefore = IncreasesOnAttackDamage();
-	const float FullDamageBefore = AttackDamage();
-
-	AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(),
-										   Maximum * 0.5f);
-	const float HalfBefore = IncreasesOnAttackDamage();
-	const float HalfDamageBefore = AttackDamage();
-
-	// AND THE DAMAGE OVER TIME THE OTHER OPTION WOULD SOFTEN, read before any
-	// choice is made for the same reason: Echoes of Agony is filled on the way
-	// to 100 points and already reduces it, so 100 is NOT the baseline.
-	const float SofteningBefore = AbilitySystem->GetNumericAttribute(
-		Combat::GetDamageOverTimeTakenAttribute());
-
-	FString Refusal;
-	if (!TestTrue(TEXT("the first option can be chosen"),
-				  State->ChoosePassiveOption(Node, 1, Refusal)))
-	{
-		AddError(FString::Printf(TEXT("Refused: %s"), *Refusal));
-		return false;
-	}
-	Equipment->RefreshAttributes(AbilitySystem);
-
-	// HALF THE HEALTH BAR MISSING IS TWENTY-FIVE STEPS OF TWO PERCENT, so the
-	// sum of increases grows by exactly 25 percentage points.
-	const float HalfAfter = IncreasesOnAttackDamage();
-	TestEqual(TEXT("at half health the option adds 25 percentage points of "
-				   "increased damage"),
-			  HalfAfter - HalfBefore, 25.0f, 0.01f);
-
-	// AND IT REACHES THE NUMBER A SKILL ACTUALLY USES, which is the half that
-	// says the row is not merely present in the pipeline's own bookkeeping. The
-	// increases bucket multiplies whatever the base and the flat modifiers come
-	// to, so a sum rising from S to S+25 multiplies the final figure by
-	// (100 + S + 25) / (100 + S). Both sums are measured rather than assumed.
-	TestEqual(TEXT("and the damage a skill would use rises by exactly that"),
-			  AttackDamage(),
-			  HalfDamageBefore * (100.0f + HalfAfter) / (100.0f + HalfBefore),
-			  HalfDamageBefore * 0.001f);
-
-	// AND AT FULL HEALTH IT IS WORTH NOTHING, which is the half that catches a
-	// scale dropped on the way. Without it the option would be a flat bonus and
-	// nothing at run time would say so.
-	AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), Maximum);
-	TestEqual(TEXT("and at full health, with nothing owed, it adds nothing"),
-			  IncreasesOnAttackDamage(), FullBefore, 0.01f);
-	TestEqual(TEXT("so the damage there is where it started"),
-			  AttackDamage(), FullDamageBefore, FullDamageBefore * 0.001f);
-
-	// NOW THE SECOND HALF OF THE SENTENCE, on a character at FULL health that
-	// owes some. Owing is not the same state as being hurt: a deferred cost is
-	// health the character is still standing on.
-	//
-	// 21% OWED, NOT A FIFTH EXACTLY, SO THE READING STAYS OFF A STEP BOUNDARY.
-	// Ten whole steps of 2% either way. Owing exactly 20% read as 9 steps in window
-	// tb-w1 (2026-11-25), once the Demonic tree rework had changed this
-	// character's maximum health to 678.72: the owed share is worked out in
-	// floats, came out a hair under 20, and the step count floors it with no
-	// tolerance. That is the pipeline's, not this option's, and issue #2905
-	// carries it; this test checks the sentence, so it reads it off the boundary.
-	AbilitySystem->SetNumericAttributeBase(Resource::GetHealthOwedAttribute(),
-										   Maximum * 0.21f);
-	AddInfo(FString::Printf(TEXT("DEFICIT OWED: %.4f of a maximum %.4f, read as %.4f%% owed; the sum of increases "
-								 "%.2f above full health's"),
-							AbilitySystem->GetNumericAttribute(Resource::GetHealthOwedAttribute()), Maximum,
-							AbilitySystem->CurrentConditions().HealthOwedPercent,
-							IncreasesOnAttackDamage() - FullBefore));
-	TestEqual(TEXT("owing 21% of the bar adds 10 points, at full health"),
-			  IncreasesOnAttackDamage() - FullBefore, 10.0f, 0.01f);
-
-	// AND THE TWO ADD UP RATHER THAN ONE REPLACING THE OTHER.
-	AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(),
-										   Maximum * 0.5f);
-	TestEqual(TEXT("half missing and 21% owed together add 35"),
-			  IncreasesOnAttackDamage() - HalfBefore, 35.0f, 0.01f);
-
-	// AND THE OPTION THE PLAYER DID NOT PICK GRANTED NOTHING. Doctrine Made
-	// Flesh is the third option of this same capstone and its own third row
-	// softens damage over time; a build ignoring the `Option` column would have
-	// applied it here too, taking this reading ten points lower.
-	TestEqual(TEXT("the option that was not chosen granted nothing: damage over "
-				   "time taken is where it was before the choice"),
-			  AbilitySystem->GetNumericAttribute(
-				  Combat::GetDamageOverTimeTakenAttribute()),
-			  SofteningBefore, 0.01f);
-
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveDoctrineMadeFleshOnARealCharacterTest,
-	"Cataclysm.Passives.DoctrineMadeFleshPaysPerDebuffAndSoftensThemOnARealCharacter",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The Third Vow's third option on a real character. Issue #1040.
- *
- * "Each debuff on you grants 3% more damage and reduces the damage that debuff
- * deals to you by 10%."
- *
- * 3% SINCE THE TREE REWORK THE PROJECT OWNER APPROVED ON 2026-11-24; it was 1%,
- * which the audit of that day found was worth almost nothing at a 100 point
- * gate.
- *
- * BOTH CLAUSES, AND THEY ARE SHAPED DIFFERENTLY ON PURPOSE. The first grows with
- * how many debuffs are carried; the second does NOT. "That debuff" is each
- * debuff's own damage, and every debuff is reduced by the same tenth, so a
- * character carrying four is not taking 40% less from each. A build that scaled
- * the second clause as well would be several times stronger than the sentence.
- *
- * THE FIRST CLAUSE MULTIPLIES AND THE SECOND ADDS, which is the reading the
- * words give. "3% more damage" is its own multiplier; "reduced by 10%" joins the
- * additive sum, which is what Echoes of Agony's identical wording does.
- */
-bool FCataclysmPassiveDoctrineMadeFleshOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using Combat = UCataclysmCombatAttributeSet;
-
-	FScopedPlayerClass AsMasochist(TEXT("Masochist"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsMasochist.IsUsable()))
-	{
-		return false;
-	}
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	ACataclysmPlayerCharacter* Character = SpawnPossessedPlayer(World);
-	if (!TestNotNull(TEXT("a possessed player character"), Character))
-	{
-		return false;
-	}
-
-	ACataclysmPlayerState* State =
-		Character->GetPlayerState<ACataclysmPlayerState>();
-	UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
-	UCataclysmAbilitySystemComponent* AbilitySystem =
-		State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
-	if (!State || !Equipment || !AbilitySystem)
-	{
-		AddError(TEXT("The spawned character is missing a component."));
-		return false;
-	}
-
-	const UDataTable* EffectTable = UCataclysmPassiveTree::LoadEffectTable();
-	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
-	if (!TestNotNull(TEXT("the effect table loads"), EffectTable)
-		|| !TestNotNull(TEXT("the node table loads"), NodeTable))
-	{
-		AddError(TEXT("Run  python tools/run_editor_python.py "
-					  "tools/generate_datatable_assets.py"));
-		return false;
-	}
-
-	const FName Node(TEXT("Masochist_capstone_100"));
-
-	// WHAT THE ROWS ARE AUTHORED AS, checked before anything is spent. Three
-	// belong to this option, and the third is deliberately unlike the other two:
-	// it carries NO scale, which is what makes the second clause a flat
-	// reduction rather than one that grows with the debuff count.
-	const TArray<const FCataclysmPassiveEffectRow*> Effects =
-		UCataclysmPassiveTree::EffectsFor(EffectTable, Node);
-	TArray<const FCataclysmPassiveEffectRow*> Mine;
-	for (const FCataclysmPassiveEffectRow* Row : Effects)
-	{
-		if (Row->Option == 3)
-		{
-			Mine.Add(Row);
-		}
-	}
-	if (!TestEqual(TEXT("Doctrine Made Flesh grants three rows"), Mine.Num(), 3))
-	{
-		return false;
-	}
-
-	int32 PerDebuff = 0;
-	const FCataclysmPassiveEffectRow* Softening = nullptr;
-	for (const FCataclysmPassiveEffectRow* Row : Mine)
-	{
-		if (Row->Stat == FString(TEXT("damage_over_time_taken")))
-		{
-			Softening = Row;
-			continue;
-		}
-		TestEqual(*FString::Printf(TEXT("%s is its own multiplier"), *Row->Stat),
-				  Row->ValueKind, FString(TEXT("more")));
-		TestEqual(*FString::Printf(TEXT("%s is three percent a debuff"), *Row->Stat),
-				  Row->ValuePerPoint, 3.0f);
-		TestEqual(*FString::Printf(TEXT("%s counts debuffs"), *Row->Stat),
-				  Row->Scale, FString(TEXT("debuffs_carried")));
-		++PerDebuff;
-	}
-	TestEqual(TEXT("two rows grow with the debuff count"), PerDebuff, 2);
-	if (!TestNotNull(TEXT("and one softens what a debuff deals"), Softening))
-	{
-		return false;
-	}
-	TestEqual(TEXT("the softening joins the additive sum"), Softening->ValueKind,
-			  FString(TEXT("increased")));
-	TestEqual(TEXT("it takes ten percent away"), Softening->ValuePerPoint,
-			  -10.0f);
-	TestEqual(TEXT("and it does NOT grow with the debuff count"),
-			  Softening->Scale, FString());
-
-	FCataclysmPassiveAllocation Allocation;
-	int32 Filled = 0;
-	const int32 Threshold = FillTreeToOpen(NodeTable, Node, Allocation, Filled);
-	if (!TestTrue(TEXT("the capstone states a threshold"), Threshold > 0)
-		|| !TestEqual(*FString::Printf(
-			   TEXT("the tree can hold the %d points it opens at"), Threshold),
-			   Filled, Threshold))
-	{
-		return false;
-	}
-	Allocation.Add(Node, 1);
-	State->SetPassiveAllocation(Allocation, TArray<FName>());
-	Equipment->RefreshAttributes(AbilitySystem);
-
-	const FGameplayTagContainer NoSkill;
-	const auto AttackDamage = [&]
-	{
-		return AbilitySystem->StatForSkill(
-			FName(TEXT("attack_damage")), NoSkill,
-			AbilitySystem->GetNumericAttribute(
-				Combat::GetAttackDamageAttribute()));
-	};
-	const FGameplayAttribute OverTimeTaken =
-		Combat::GetDamageOverTimeTakenAttribute();
-
-	// THE BASELINE IS NOT A HUNDRED, AND THE FIRST VERSION OF THIS TEST ASSUMED
-	// IT WAS AND FAILED. Reaching the 100 points this capstone opens at spends
-	// all ten points of Echoes of Agony, which is "Damage taken from damage over
-	// time effects is reduced by 2% per point" since 2026-11-24 -- so this reading
-	// is already 80 before the option grants anything. What this option adds is measured
-	// against whatever the tree left here, not against a clean 100.
-	//
-	// IT IS STILL BELOW A HUNDRED, which is worth asserting: a reading at or
-	// above normal would mean the tree was not filled and the comparison below
-	// would be measuring nothing.
-	const float SofteningBefore =
-		AbilitySystem->GetNumericAttribute(OverTimeTaken);
-	TestTrue(TEXT("filling the tree has already softened damage over time, so "
-				  "this option is measured against that rather than against 100"),
-			 SofteningBefore < UCataclysmDamageCalculation::NormalDamageTaken);
-
-	const float NoDebuffs = AttackDamage();
-
-	FString Refusal;
-	if (!TestTrue(TEXT("the third option can be chosen"),
-				  State->ChoosePassiveOption(Node, 3, Refusal)))
-	{
-		AddError(FString::Printf(TEXT("Refused: %s"), *Refusal));
-		return false;
-	}
-	Equipment->RefreshAttributes(AbilitySystem);
-
-	// THE SECOND CLAUSE IS READ OFF THE ATTRIBUTE, and that is correct here
-	// where it would be wrong for the other two rows: this row carries no
-	// condition and no scale, so it IS folded in. `UCataclysmDamageCalculation`
-	// asks for the stat anyway, which is what lets a future conditional row work.
-	//
-	// TEN POINTS OFF WHATEVER THE TREE LEFT, not a tenth of it. The row is an
-	// `increased` of -10, and the increases bucket is a SUM: the stat is 100 for
-	// normal, so this takes the sum ten percentage points lower and the reading
-	// falls by exactly ten. A tenth of the previous reading would be nine, which
-	// is what a row written as a `more` would have given.
-	TestEqual(TEXT("choosing it takes ten points off the damage over time that "
-				   "reaches the character"),
-			  SofteningBefore
-				  - AbilitySystem->GetNumericAttribute(OverTimeTaken),
-			  UCataclysmDamageCalculation::NormalDamageTaken * 0.10f, 0.01f);
-
-	// AND WITH NO DEBUFF CARRIED, THE FIRST CLAUSE IS WORTH NOTHING. Without
-	// this the option would be a flat multiplier on every Masochist that took
-	// it, which is several times what the sentence says.
-	TestEqual(TEXT("and with no debuff carried the damage is unchanged"),
-			  AttackDamage(), NoDebuffs, NoDebuffs * 0.001f);
-
-	// NOW MAKE IT CARRY DEBUFFS, THROUGH REAL GAMEPLAY EFFECTS. The count is a
-	// read of the tags the ability system is already holding, so this is the
-	// same route a real hit takes.
-	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
-	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
-	if (!TestTrue(TEXT("the vocabulary has Bleed and Burn"),
-				  Bleed.IsValid() && Burn.IsValid()))
-	{
-		return false;
-	}
-
-	if (!TestTrue(TEXT("a bleed can be put on the character"),
-				  UCataclysmSkillEffects::ApplyTagForDuration(
-					  Character, Character, Bleed, 30.0f)))
-	{
-		return false;
-	}
-	TestEqual(TEXT("carrying one debuff is three percent more damage"),
-			  AttackDamage(), NoDebuffs * 1.03f, NoDebuffs * 0.001f);
-
-	if (!TestTrue(TEXT("a burn can be put on it as well"),
-				  UCataclysmSkillEffects::ApplyTagForDuration(
-					  Character, Character, Burn, 30.0f)))
-	{
-		return false;
-	}
-	TestEqual(TEXT("and carrying two debuffs is six percent, not three percent "
-				   "twice over"),
-			  AttackDamage(), NoDebuffs * 1.06f, NoDebuffs * 0.001f);
-
-	// AND IT GOES AWAY AGAIN WHEN THE DEBUFFS DO. Without this the option would
-	// pass against a build that turned the bonus on the first time the character
-	// was ever hurt and left it there.
-	UCataclysmSkillEffects::RemoveEffectsGranting(Character, Bleed);
-	UCataclysmSkillEffects::RemoveEffectsGranting(Character, Burn);
-	TestEqual(TEXT("carrying none again is back where it started"),
-			  AttackDamage(), NoDebuffs, NoDebuffs * 0.001f);
-
-	// AND THE SOFTENING IS STILL THERE, because it never depended on the count.
-	TestEqual(TEXT("while the softening, which never counted debuffs, remains"),
-			  SofteningBefore
-				  - AbilitySystem->GetNumericAttribute(OverTimeTaken),
-			  UCataclysmDamageCalculation::NormalDamageTaken * 0.10f, 0.01f);
-
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveStigmaticOnARealCharacterTest,
-	"Cataclysm.Passives.StigmaticPaysPerDebuffInDamageAndInRealRegenerationOnARealCharacter",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The First Vow's third option on a real character. Issues #1042 and #1038.
- *
- * "Each debuff on you grants 4% increased damage and 4% increased health
- * regeneration."
- *
- * THE HEALTH REGENERATION HALF IS MEASURED AS REGENERATION, NOT AS THE
- * ATTRIBUTE, and that is the whole point of this test rather than a refinement
- * of it. `UCataclysmPlayerClassStats::ApplyTo` resolves every stat with the
- * default `FCataclysmStatConditions`, which reads every count as zero, so a
- * bonus that scales with the debuff count is NEVER folded into the gameplay
- * attribute. Reading `HealthRegen` here would therefore pass against a build in
- * which this row does nothing at all -- which is exactly what the build before
- * issue #1038 was. What the character actually gets back is what
- * `UCataclysmRegeneration::ApplyStep` puts on the health bar, and that is what
- * is asserted.
- *
- * MEASURED AS THE DIFFERENCE THE DEBUFFS MAKE, because filling the tree to 25
- * points spends points elsewhere and some of those touch the same stats. Every
- * figure is taken with no debuff carried and again with debuffs, and only the
- * change is asserted.
- *
- * NO CROSS-CHECK AGAINST THE OTHER TWO OPTIONS, and that is worth saying rather
- * than leaving a reader to notice its absence. The First Vow's other two are
- * Water to Blood and Reprisal Wave; neither is authored, so there are no rows
- * belonging to another option that could wrongly apply here. The Third Vow's two
- * tests do have that cross-check, because both of its options exist.
- */
-bool FCataclysmPassiveStigmaticOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using Combat = UCataclysmCombatAttributeSet;
-	using Vital = UCataclysmVitalAttributeSet;
-
-	FScopedPlayerClass AsMasochist(TEXT("Masochist"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsMasochist.IsUsable()))
-	{
-		return false;
-	}
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	ACataclysmPlayerCharacter* Character = SpawnPossessedPlayer(World);
-	if (!TestNotNull(TEXT("a possessed player character"), Character))
-	{
-		return false;
-	}
-
-	ACataclysmPlayerState* State =
-		Character->GetPlayerState<ACataclysmPlayerState>();
-	UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
-	UCataclysmAbilitySystemComponent* AbilitySystem =
-		State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
-	if (!State || !Equipment || !AbilitySystem)
-	{
-		AddError(TEXT("The spawned character is missing a component."));
-		return false;
-	}
-
-	const UDataTable* EffectTable = UCataclysmPassiveTree::LoadEffectTable();
-	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
-	if (!TestNotNull(TEXT("the effect table loads"), EffectTable)
-		|| !TestNotNull(TEXT("the node table loads"), NodeTable))
-	{
-		AddError(TEXT("Run  python tools/run_editor_python.py "
-					  "tools/generate_datatable_assets.py"));
-		return false;
-	}
-
-	const FName Node(TEXT("Masochist_capstone_25"));
-
-	// WHAT THE ROWS ARE AUTHORED AS, checked before anything is spent. Three,
-	// and all three carry the same scale: two stats for "damage" and one for the
-	// regeneration.
-	//
-	// THE OPTION IS FILTERED FOR BEFORE THEY ARE COUNTED, AND IT WAS NOT UNTIL
-	// ISSUE #1047. This counted every row on the capstone and asserted three,
-	// which was true only while Stigmatic was the ONLY authored option of The
-	// First Vow. Authoring Reprisal Wave beside it made the count four and this
-	// test failed, on a node it does not test and for a reason its own message
-	// could not state. The neighbouring capstone tests all filter first; this
-	// one did not, and the loop below asserting `Option == 3` on every row was
-	// what hid it, because that assertion passes vacuously while nothing else is
-	// authored and fails with an unhelpful message once something is.
-	const TArray<const FCataclysmPassiveEffectRow*> Everything =
-		UCataclysmPassiveTree::EffectsFor(EffectTable, Node);
-	TArray<const FCataclysmPassiveEffectRow*> Effects;
-	for (const FCataclysmPassiveEffectRow* Row : Everything)
-	{
-		if (Row->Option == 3)
-		{
-			Effects.Add(Row);
-		}
-	}
-	if (!TestEqual(TEXT("Stigmatic grants three rows"), Effects.Num(), 3))
-	{
-		return false;
-	}
-	bool bHasRegen = false;
-	for (const FCataclysmPassiveEffectRow* Row : Effects)
-	{
-		TestEqual(*FString::Printf(TEXT("%s joins the additive sum"), *Row->Stat),
-				  Row->ValueKind, FString(TEXT("increased")));
-		TestEqual(*FString::Printf(TEXT("%s is four percent a debuff"), *Row->Stat),
-				  Row->ValuePerPoint, 4.0f);
-		TestEqual(*FString::Printf(TEXT("%s counts debuffs"), *Row->Stat),
-				  Row->Scale, FString(TEXT("debuffs_carried")));
-		if (Row->Stat == FString(UCataclysmRegeneration::HealthRegenStat))
-		{
-			bHasRegen = true;
-		}
-	}
-	TestTrue(TEXT("and one of them is the health regeneration"), bHasRegen);
-
-	FCataclysmPassiveAllocation Allocation;
-	int32 Filled = 0;
-	const int32 Threshold = FillTreeToOpen(NodeTable, Node, Allocation, Filled);
-	if (!TestTrue(TEXT("the capstone states a threshold"), Threshold > 0)
-		|| !TestEqual(*FString::Printf(
-			   TEXT("the tree can hold the %d points it opens at"), Threshold),
-			   Filled, Threshold))
-	{
-		return false;
-	}
-	Allocation.Add(Node, 1);
-	State->SetPassiveAllocation(Allocation, TArray<FName>());
-	Equipment->RefreshAttributes(AbilitySystem);
-
-	FString Refusal;
-	if (!TestTrue(TEXT("the third option can be chosen"),
-				  State->ChoosePassiveOption(Node, 3, Refusal)))
-	{
-		AddError(FString::Printf(TEXT("Refused: %s"), *Refusal));
-		return false;
-	}
-	Equipment->RefreshAttributes(AbilitySystem);
-
-	const FGameplayTagContainer NoSkill;
-	const auto AttackDamage = [&]
-	{
-		return AbilitySystem->StatForSkill(
-			FName(TEXT("attack_damage")), NoSkill,
-			AbilitySystem->GetNumericAttribute(
-				Combat::GetAttackDamageAttribute()));
-	};
-
-	// WHAT ONE STEP OF REGENERATION REALLY PUTS BACK, which is the reading that
-	// separates a working build from one where this row is dropped. The
-	// character is hurt first, because a full health bar cannot go up and every
-	// reading would be zero.
-	//
-	// TO 45% AND NOT TO HALF, SINCE THE TREE REWORK OF 2026-11-24. Willing Flesh,
-	// filled on the way to 25 points, now grows with health missing in whole
-	// steps of 10%, so a reading taken at exactly half health and one taken a
-	// step of regeneration later fall either side of a step and differ. At 45%
-	// the step and the readings around it all count five steps of 10% missing.
-	const float Maximum =
-		AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute());
-	if (!TestTrue(TEXT("the character has some maximum health"), Maximum > 0.0f))
-	{
-		return false;
-	}
-	const auto OneStepOfRegeneration = [&]() -> float
-	{
-		AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(),
-											   Maximum * 0.45f);
-		const float Before =
-			AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute());
-		UCataclysmRegeneration::ApplyStep(
-			Character, UCataclysmRegeneration::StepSeconds,
-			/*SecondsSinceLastDamage=*/100.0f);
-		return AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute())
-			- Before;
-	};
-
-	const float DamageWithNone = AttackDamage();
-	const float RegenWithNone = OneStepOfRegeneration();
-
-	// AND THE ADDITIVE SUM ON EACH STAT, because a row worth 4 does not multiply
-	// the result by 1.04. It adds 4 to whatever the rest of the tree already
-	// put in the sum, so the result moves by (100 + S + 4) / (100 + S). Filling
-	// this tree to 25 points leaves Willing Flesh's percentage points on the
-	// health regeneration, and the first version of this test asserted a flat
-	// 1.04 and failed by exactly that much.
-	const float DamageIncreasesWithNone =
-		IncreasesOn(AbilitySystem, TEXT("attack_damage"));
-	const float RegenIncreasesWithNone =
-		IncreasesOn(AbilitySystem, UCataclysmRegeneration::HealthRegenStat);
-
-	// AND WHAT THE GAMEPLAY ATTRIBUTE HOLDS, kept so the reading taken after the
-	// debuffs arrive can be compared against it. It must NOT move, and that is
-	// the assertion saying why the regeneration above had to be measured rather
-	// than read off this number.
-	const float RegenAttributeWithNone = AbilitySystem->GetNumericAttribute(
-		Vital::GetHealthRegenAttribute());
-	if (!TestTrue(*FString::Printf(
-			TEXT("the character regenerates something to begin with (%.4f a "
-				 "step)"), RegenWithNone), RegenWithNone > 0.0f))
-	{
-		// A BASE RATE OF ZERO WOULD MAKE EVERY FIGURE BELOW ZERO, and the test
-		// would pass while proving nothing.
-		return false;
-	}
-
-	// ONE DEBUFF IS FOUR PERCENT, APPLIED THROUGH A REAL GAMEPLAY EFFECT. The
-	// count is a read of the tags the ability system is already holding, so this
-	// is the route a real hit takes.
-	const FGameplayTag Bleed = UCataclysmDebuffs::BleedTag();
-	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
-	if (!TestTrue(TEXT("the vocabulary has Bleed and Burn"),
-				  Bleed.IsValid() && Burn.IsValid()))
-	{
-		return false;
-	}
-
-	if (!TestTrue(TEXT("a bleed can be put on the character"),
-				  UCataclysmSkillEffects::ApplyTagForDuration(
-					  Character, Character, Bleed, 30.0f)))
-	{
-		return false;
-	}
-	{
-		const float Damage = IncreasesOn(AbilitySystem, TEXT("attack_damage"));
-		const float Regen = IncreasesOn(
-			AbilitySystem, UCataclysmRegeneration::HealthRegenStat);
-
-		TestEqual(TEXT("one debuff adds four points of increased damage"),
-				  Damage - DamageIncreasesWithNone, 4.0f, 0.01f);
-		TestEqual(TEXT("and four points of increased health regeneration"),
-				  Regen - RegenIncreasesWithNone, 4.0f, 0.01f);
-
-		TestEqual(TEXT("the damage a skill would use rises by exactly that"),
-				  AttackDamage(),
-				  DamageWithNone * (100.0f + Damage)
-					  / (100.0f + DamageIncreasesWithNone),
-				  DamageWithNone * 0.001f);
-
-		// AND THE HEALTH REALLY COMES BACK, which is the assertion the whole
-		// test exists for. Issue #1038: before it, this row reached the
-		// character's stat sheet and never reached its regeneration.
-		TestEqual(TEXT("and that much more health really comes back"),
-				  OneStepOfRegeneration(),
-				  RegenWithNone * (100.0f + Regen)
-					  / (100.0f + RegenIncreasesWithNone),
-				  RegenWithNone * 0.001f);
-	}
-
-	// AND TWO DEBUFFS ARE EIGHT PERCENT, which is what says the bonus counts
-	// them rather than merely noticing that one exists.
-	if (!TestTrue(TEXT("a burn can be put on it as well"),
-				  UCataclysmSkillEffects::ApplyTagForDuration(
-					  Character, Character, Burn, 30.0f)))
-	{
-		return false;
-	}
-	{
-		const float Damage = IncreasesOn(AbilitySystem, TEXT("attack_damage"));
-		const float Regen = IncreasesOn(
-			AbilitySystem, UCataclysmRegeneration::HealthRegenStat);
-
-		TestEqual(TEXT("two debuffs add eight points of increased damage, so "
-					   "the bonus counts them rather than noticing one exists"),
-				  Damage - DamageIncreasesWithNone, 8.0f, 0.01f);
-		TestEqual(TEXT("and eight points of increased health regeneration"),
-				  Regen - RegenIncreasesWithNone, 8.0f, 0.01f);
-
-		TestEqual(TEXT("the damage rises by exactly that"),
-				  AttackDamage(),
-				  DamageWithNone * (100.0f + Damage)
-					  / (100.0f + DamageIncreasesWithNone),
-				  DamageWithNone * 0.001f);
-		TestEqual(TEXT("and so does the health that comes back"),
-				  OneStepOfRegeneration(),
-				  RegenWithNone * (100.0f + Regen)
-					  / (100.0f + RegenIncreasesWithNone),
-				  RegenWithNone * 0.001f);
-	}
-
-	// AND THE GAMEPLAY ATTRIBUTE NEVER MOVED THROUGHOUT, which is the assertion
-	// that says why the regeneration had to be measured rather than read. A
-	// scaled bonus is never folded into an attribute, so a build reading the
-	// attribute where `ApplyStep` now asks would give the character its base rate
-	// for ever and nothing would report it. Issue #1038.
-	TestEqual(TEXT("while the health regeneration attribute is exactly where it "
-				   "was with no debuff carried, which is why reading it would "
-				   "have proved nothing"),
-			  AbilitySystem->GetNumericAttribute(
-				  Vital::GetHealthRegenAttribute()),
-			  RegenAttributeWithNone, 0.001f);
-
-	// AND IT ALL GOES AWAY WHEN THE DEBUFFS DO.
-	UCataclysmSkillEffects::RemoveEffectsGranting(Character, Bleed);
-	UCataclysmSkillEffects::RemoveEffectsGranting(Character, Burn);
-	TestEqual(TEXT("carrying none again, the damage is back where it started"),
-			  AttackDamage(), DamageWithNone, DamageWithNone * 0.001f);
-	TestEqual(TEXT("and so is the health that comes back"),
-			  OneStepOfRegeneration(), RegenWithNone, RegenWithNone * 0.001f);
-
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveVesselUnbrokenOnARealCharacterTest,
 	"Cataclysm.Passives.VesselUnbrokenSilencesDebuffsAndPaysForThemOnARealCharacter",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -7827,164 +6436,6 @@ bool FCataclysmPassiveVesselUnbrokenOnARealCharacterTest::RunTest(const FString&
 			  DamageAHitDeals(AbilitySystem, RawTick,
 							  /*bIsDamageOverTime=*/true),
 			  0.0f, 0.001f);
-
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveGluttonOnARealCharacterTest,
-	"Cataclysm.Passives.GluttonMultipliesARealCharactersDamageForEveryTenFervourHeld",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The Third Vow's second option on a real character. Issue #1045.
- *
- * "You deal 1% more damage for every 10 Fervour you hold."
- *
- * A NEW OPTION UNDER AN OLD NAME, by the tree rework the project owner approved
- * on 2026-11-24. Glutton was "Your retaliation damage is increased by 1% for
- * every 1% of life leech you have", which the audit of that day measured at 5%
- * retaliation with the tree's leech, at a 100 point gate, and this test was
- * `GluttonGrowsRetaliationWithLifeLeechOnARealCharacter`. Column B of the vows
- * now scales with the class's core count, which the owner ruled is Fervour held.
- *
- * MEASURED AS A RATIO BEFORE AND AFTER THE CHOICE, AT EACH FERVOUR READING. The
- * filled tree carries its own Fervour-scaled damage (Gathered Pain) and its own
- * "more" at 100 Fervour (Communion of Pain), so an absolute figure would be
- * measuring them too. Each is the same before and after the choice, so the
- * ratio of the two multipliers isolates the option: 1.05 at 50 Fervour, 1.09 at
- * 99 -- whole steps of 10, rounded down -- and exactly 1 at none.
- */
-bool FCataclysmPassiveGluttonOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using Combat = UCataclysmCombatAttributeSet;
-	using Resource = UCataclysmClassResourceAttributeSet;
-
-	FScopedPlayerClass AsMasochist(TEXT("Masochist"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsMasochist.IsUsable()))
-	{
-		return false;
-	}
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	ACataclysmPlayerCharacter* Character = SpawnPossessedPlayer(World);
-	if (!TestNotNull(TEXT("a possessed player character"), Character))
-	{
-		return false;
-	}
-
-	ACataclysmPlayerState* State =
-		Character->GetPlayerState<ACataclysmPlayerState>();
-	UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
-	UCataclysmAbilitySystemComponent* AbilitySystem =
-		State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
-	if (!State || !Equipment || !AbilitySystem)
-	{
-		AddError(TEXT("The spawned character is missing a component."));
-		return false;
-	}
-
-	const UDataTable* EffectTable = UCataclysmPassiveTree::LoadEffectTable();
-	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
-	if (!TestNotNull(TEXT("the effect table loads"), EffectTable)
-		|| !TestNotNull(TEXT("the node table loads"), NodeTable))
-	{
-		AddError(TEXT("Run  python tools/run_editor_python.py "
-					  "tools/generate_datatable_assets.py"));
-		return false;
-	}
-
-	const FName Node(TEXT("Masochist_capstone_100"));
-
-	// WHAT THE ROWS ARE AUTHORED AS, checked before anything is spent: two,
-	// because "damage" is attack damage and spell damage, each a "more" of 1 for
-	// every 10 Fervour held.
-	const TArray<const FCataclysmPassiveEffectRow*> Effects =
-		UCataclysmPassiveTree::EffectsFor(EffectTable, Node);
-	TArray<const FCataclysmPassiveEffectRow*> Mine;
-	for (const FCataclysmPassiveEffectRow* Row : Effects)
-	{
-		if (Row->Option == 2)
-		{
-			Mine.Add(Row);
-		}
-	}
-	if (!TestEqual(TEXT("Glutton grants two rows"), Mine.Num(), 2))
-	{
-		return false;
-	}
-	for (const FCataclysmPassiveEffectRow* Row : Mine)
-	{
-		TestTrue(*FString::Printf(TEXT("%s is a damage stat"), *Row->Stat),
-				 Row->Stat == TEXT("attack_damage") || Row->Stat == TEXT("spell_damage"));
-		TestEqual(*FString::Printf(TEXT("%s multiplies"), *Row->Stat), Row->ValueKind,
-				  FString(TEXT("more")));
-		TestEqual(*FString::Printf(TEXT("%s is one percent a step"), *Row->Stat),
-				  Row->ValuePerPoint, 1.0f);
-		TestEqual(*FString::Printf(TEXT("%s scales by the Fervour held"), *Row->Stat),
-				  Row->Scale, FString(TEXT("class_resource_held")));
-		TestEqual(*FString::Printf(TEXT("%s steps every 10"), *Row->Stat),
-				  Row->ScaleStep, 10.0f);
-	}
-
-	FCataclysmPassiveAllocation Allocation;
-	int32 Filled = 0;
-	const int32 Threshold = FillTreeToOpen(NodeTable, Node, Allocation, Filled);
-	if (!TestTrue(TEXT("the capstone states a threshold"), Threshold > 0)
-		|| !TestEqual(*FString::Printf(
-			   TEXT("the tree can hold the %d points it opens at"), Threshold),
-			   Filled, Threshold))
-	{
-		return false;
-	}
-	Allocation.Add(Node, 1);
-	State->SetPassiveAllocation(Allocation, TArray<FName>());
-	Equipment->RefreshAttributes(AbilitySystem);
-
-	// READ BEFORE THE CHOICE IS MADE, for the cross-check further down.
-	const float SofteningBefore = AbilitySystem->GetNumericAttribute(
-		Combat::GetDamageOverTimeTakenAttribute());
-
-	const FGameplayAttribute Pool = Resource::GetClassResourceAttribute();
-	const TArray<float> Holdings = {0.0f, 50.0f, 99.0f};
-	TArray<float> Before;
-	for (const float Held : Holdings)
-	{
-		AbilitySystem->SetNumericAttributeBase(Pool, Held);
-		Before.Add(MoreMultiplierOn(AbilitySystem, TEXT("attack_damage")));
-	}
-
-	FString Refusal;
-	if (!TestTrue(TEXT("the second option can be chosen"),
-				  State->ChoosePassiveOption(Node, 2, Refusal)))
-	{
-		AddError(FString::Printf(TEXT("Refused: %s"), *Refusal));
-		return false;
-	}
-	Equipment->RefreshAttributes(AbilitySystem);
-
-	const TArray<float> Expected = {1.00f, 1.05f, 1.09f};
-	for (int32 Index = 0; Index < Holdings.Num(); ++Index)
-	{
-		AbilitySystem->SetNumericAttributeBase(Pool, Holdings[Index]);
-		const float After = MoreMultiplierOn(AbilitySystem, TEXT("attack_damage"));
-		TestEqual(*FString::Printf(TEXT("at %.0f Fervour the option multiplies damage by %.2f"),
-								   Holdings[Index], Expected[Index]),
-				  Before[Index] > 0.0f ? After / Before[Index] : -1.0f, Expected[Index], 0.0001f);
-	}
-
-	// AND THE OPTION THE PLAYER DID NOT PICK GRANTED NOTHING. Doctrine Made
-	// Flesh is the third option of this same capstone and softens damage over
-	// time by a flat ten; a build ignoring the `Option` column would have
-	// applied it here too, taking this reading ten points lower.
-	TestEqual(TEXT("the third option was not chosen, so damage over time taken "
-				   "is where the tree left it"),
-			  AbilitySystem->GetNumericAttribute(
-				  Combat::GetDamageOverTimeTakenAttribute()),
-			  SofteningBefore, 0.01f);
 
 	return true;
 }
@@ -8380,13 +6831,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveUnstableAuraOnARealCharacterTe
  * Unstable Aura on a real character. Issue #1050.
  *
  * "While you are at or below 50% health, you release a nova every 3 seconds
- * dealing 10% of your weapon damage per point to enemies within 6 metres."
- *
- * REWORKED BY THE PROJECT OWNER'S APPROVAL OF 2026-11-24. It read "While at or
- * below 10% health, you release a nova every 5 seconds dealing damage equal to
- * 1% of your missing health per point", and its row was
- * `nova_damage_of_missing_health`. The row is now `nova_damage_of_weapon_damage`,
- * a flat 10 a point under `health_at_or_below` 50.
+ * dealing 10% of your weapon damage per point to enemies within 6 metres. It is
+ * not a hit: it cannot critically strike, leech, apply ailments or provoke
+ * retaliation." Its row is `nova_damage_of_weapon_damage`, a flat 10 a point under
+ * `health_at_or_below` 50.
  *
  * IT IS A BASIC NODE AND NOT A CAPSTONE, so there is no threshold to fill to and
  * no option to choose. Eight points are spent on it directly.
@@ -10947,9 +9395,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFinalPactPerMinionTest,
 /**
  * `Ritualist_capstone_200` option 2, and the fault no count can see.
  *
- * THE OPTION: "Each minion you have grants you 4% more damage and 4% increased
- * Maximum Energy Shield." Three rows -- "damage" unqualified is attack damage
- * and spell damage in this project, so the damage half is two rows.
+ * THE OPTION: "Each minion you have, not counting traps and gadgets, grants you
+ * 4% more damage and 4% increased Maximum Energy Shield." Three rows --
+ * "damage" unqualified is attack damage and spell damage in this project, so
+ * the damage half is two rows.
  *
  * WHY THIS TEST EXISTS RATHER THAN THE ROW COUNTS. `AUTHORED_OPTIONS` in
  * `tools/tests/test_passive_effects_match_the_node_text.py` counts capstone
@@ -11072,9 +9521,10 @@ bool FCataclysmFinalPactPerMinionTest::RunTest(const FString&)
 										   "says \"more damage\""), Stat),
 					  static_cast<int32>(Row->Bucket),
 					  static_cast<int32>(ECataclysmStatBucket::More));
-			TestEqual(*FString::Printf(TEXT("%s scales per minion held"), Stat),
+			TestEqual(*FString::Printf(TEXT("%s scales per minion held, traps and "
+										   "gadgets left out"), Stat),
 					  static_cast<int32>(Row->Scale),
-					  static_cast<int32>(ECataclysmStatScale::PerMinionHeld));
+					  static_cast<int32>(ECataclysmStatScale::PerMinionHeldBesidesDevices));
 		}
 	}
 
@@ -11085,9 +9535,9 @@ bool FCataclysmFinalPactPerMinionTest::RunTest(const FString&)
 					   "\"increased Maximum Energy Shield\" and not \"more\""),
 				  static_cast<int32>(Shield->Bucket),
 				  static_cast<int32>(ECataclysmStatBucket::Increased));
-		TestEqual(TEXT("and scales per minion held"),
+		TestEqual(TEXT("and scales per minion held, traps and gadgets left out"),
 				  static_cast<int32>(Shield->Scale),
-				  static_cast<int32>(ECataclysmStatScale::PerMinionHeld));
+				  static_cast<int32>(ECataclysmStatScale::PerMinionHeldBesidesDevices));
 	}
 
 	return true;
@@ -11277,11 +9727,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveHollowCrownShieldTest,
 /**
  * `Ritualist_capstone_200` Hollow Crown on a real character. Issue #1973.
  *
- * "Each minion you have grants you 4% more damage and 4% increased Maximum
- * Energy Shield."
+ * "Each minion you have, not counting traps and gadgets, grants you 4% more
+ * damage and 4% increased Maximum Energy Shield."
  *
  * THIS ROW GRANTED NOTHING AT ALL UNTIL THIS CHANGE, and its two siblings
- * always worked. All three scale by `minions_held`, and a scaled row is never
+ * always worked. All three scale by the minions held
+ * (`minions_held_besides_devices` since 2026-12-21), and a scaled row is never
  * folded into its gameplay attribute -- it is worked out when something asks.
  * Attack damage and spell damage are asked for by their own per-skill lookups;
  * the maximum energy shield was read straight off the attribute by every reader
@@ -11346,8 +9797,8 @@ bool FCataclysmPassiveHollowCrownShieldTest::RunTest(const FString&)
 	TestEqual(TEXT("stated as an increase"), Shield->ValueKind,
 			  FString(TEXT("increased")));
 	TestEqual(TEXT("of four a point"), Shield->ValuePerPoint, 4.0f);
-	TestEqual(TEXT("scaled by how many minions are held"), Shield->Scale,
-			  FString(TEXT("minions_held")));
+	TestEqual(TEXT("scaled by how many minions are held, traps and gadgets left out"),
+			  Shield->Scale, FString(TEXT("minions_held_besides_devices")));
 
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
 	const float Bare = Player.AbilitySystem->MaximumEnergyShield();
@@ -11908,10 +10359,15 @@ namespace CataclysmPlainRowTest
 	 * points rather than per point, so "figure times the points" is not what it
 	 * does. It skips one Ravager row today, and the two rows with Min Points are
 	 * covered by `Cataclysm.AtPointsRows.*`.
+	 *
+	 * AND NO ACTION, since the owner's Ravager tree edit of 2026-12-21: a row with
+	 * an action states what happens at an event and names no stat, so no stat line
+	 * can carry it. It skips one Ravager row, the stun of Nothing Moves You
+	 * (`Ravager_keystone_a_kB#3`).
 	 */
 	bool IsPlain(const FCataclysmPassiveEffectRow& Row)
 	{
-		return Row.Condition.IsEmpty() && Row.Scale.IsEmpty()
+		return Row.Condition.IsEmpty() && Row.Scale.IsEmpty() && Row.Action.IsEmpty()
 			&& Row.RequiredTags.IsEmpty() && Row.Option == 0 && Row.MinPoints == 0;
 	}
 
@@ -12472,29 +10928,21 @@ bool FCataclysmPassiveEverySwingOnARealCharacterTest::RunTest(const FString&)
 // --- the three that move a crowd control or movement stat ------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveNothingMovesYouOnARealCharacterTest,
-	"Cataclysm.Passives.NothingMovesYouHalvesCrowdControlOnARealRavager",
+	"Cataclysm.Passives.NothingMovesYouGrantsItsThreeRowsOnARealRavager",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** `Ravager_keystone_a_kB` Nothing Moves You, first clause: "Crowd control
- *  effects on you last half as long." Fifty is that half, by the arithmetic
- *  `AfterCrowdControlResistance` already uses.
+/**
+ * `Ravager_keystone_a_kB` Nothing Moves You: "At 50 or more Fervour, nothing lowers your Movement Speed and no crowd
+ * control can be applied to you. At any Fervour, when any immunity of yours stops an enemy's crowd control, that enemy is
+ * stunned for 1 second, unless it is a Boss." The owner's Ravager tree edit of 2026-12-21.
  *
- *  THE NODE HAS TWO ROWS NOW, one per clause, so this looks its row up BY
- *  STAT NAME rather than taking the first. The second clause -- a stun ending
- *  when the character kills the enemy that applied it -- is
- *  `Ravager_keystone_a_kB#2` and is checked by
- *  `NothingMovesYouGrantsTheEndOnApplierDeathFlagOnARealRavager`.
- *
- *  THIS SAID THE SECOND CLAUSE "IS NOT BUILT" AND ASSERTED ONE ROW. Both were
- *  true when written and both stopped being true in the change that built it;
- *  the whole-suite run is what said so, with 'Expected ... to be 1, but it was
- *  2'. A positional Effects[0] would have gone on passing silently against
- *  whichever row the table happened to return first. */
+ * ITS THREE ROWS, read out of the built asset, and that it no longer adds crowd control resistance. What they do in play is
+ * `Cataclysm.RavagerTreeEdit.NothingMovesYouStunsAnEnemyWhoseCrowdControlAnImmunityOfYoursStops`.
+ */
 bool FCataclysmPassiveNothingMovesYouOnARealCharacterTest::RunTest(const FString&)
 {
 	using namespace CataclysmPassiveTest;
 	using namespace CataclysmKeystoneRowTest;
-	using Combat = UCataclysmCombatAttributeSet;
 
 	FScopedPlayerClass AsRavager(TEXT("Ravager"));
 	if (!TestTrue(TEXT("the class console variable exists"),
@@ -12516,95 +10964,39 @@ bool FCataclysmPassiveNothingMovesYouOnARealCharacterTest::RunTest(const FString
 	}
 
 	const FName Node(TEXT("Ravager_keystone_a_kB"));
-	const TArray<const FCataclysmPassiveEffectRow*> Effects =
-		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node);
-	// FOUR ROWS SINCE THE RAVAGER TREE REWORK OF 2026-11-24: the two clauses
-	// below, and the third sentence's two, "While you have 50 or more Fervour,
-	// no crowd control can be applied to you" -- crowd control resistance 100
-	// and the movement speed flag under `class_resource_points_at_least` 50,
-	// Unstoppable's shape. A real Ravager here holds no Fervour, so the third
-	// sentence is not in force and every figure below is the first clause's.
-	if (!TestEqual(TEXT("Nothing Moves You grants four rows, two clauses and the "
-						"third sentence's two"),
-				   Effects.Num(), 4))
+	int32 Flags = 0;
+	int32 Stuns = 0;
+	for (const FCataclysmPassiveEffectRow* Row : UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node))
 	{
-		return false;
-	}
-
-	// BY STAT NAME AND CONDITION, NOT BY POSITION. The table's order is not
-	// something this test may rely on, and two rows name crowd control
-	// resistance now: the unconditioned fifty is the halving.
-	const FCataclysmPassiveEffectRow* Halving = nullptr;
-	const FCataclysmPassiveEffectRow* Immunity = nullptr;
-	for (const FCataclysmPassiveEffectRow* Row : Effects)
-	{
-		if (Row && Row->Stat ==
-				FString(UCataclysmSkillEffects::CrowdControlResistanceStat))
+		if (Row->Stat == TEXT("immune_to_crowd_control")
+			|| Row->Stat == ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat)
 		{
-			(Row->Condition.IsEmpty() ? Halving : Immunity) = Row;
+			++Flags;
+			TestEqual(*FString::Printf(TEXT("%s is a flag"), *Row->Stat), Row->ValuePerPoint, 1.0f);
+			TestEqual(*FString::Printf(TEXT("%s holds by the Fervour held"), *Row->Stat), Row->Condition,
+					  FString(TEXT("class_resource_points_at_least")));
+			TestEqual(*FString::Printf(TEXT("%s from 50 of it"), *Row->Stat), Row->ConditionValue, 50.0f);
+			continue;
 		}
+		++Stuns;
+		TestEqual(TEXT("the third row applies a status for some seconds"), Row->Action,
+				  FString(TEXT("apply_status_seconds")));
+		TestEqual(TEXT("a stun"), Row->Ailment, FString(TEXT("Stun")));
+		TestEqual(TEXT("of one second"), Row->ValuePerPoint, 1.0f);
+		TestEqual(TEXT("when an immunity stops crowd control"), Row->ActionEvent, FString(TEXT("crowd_control_refused")));
+		TestEqual(TEXT("at any Fervour"), Row->Condition, FString());
 	}
-	if (TestNotNull(TEXT("the third sentence's resistance row is there"), Immunity))
-	{
-		TestEqual(TEXT("a whole hundred"), Immunity->ValuePerPoint, 100.0f);
-		TestEqual(TEXT("while 50 or more Fervour is held"), Immunity->Condition,
-				  FString(TEXT("class_resource_points_at_least")));
-		TestEqual(TEXT("fifty of it"), Immunity->ConditionValue, 50.0f);
-	}
-	if (!TestNotNull(TEXT("one of them is crowd control resistance"), Halving))
-	{
-		return false;
-	}
-	TestEqual(TEXT("stated as a flat amount, because the stat has no base"),
-			  Halving->ValueKind, FString(TEXT("flat")));
-	TestEqual(TEXT("of fifty, which is what 'half as long' means"),
-			  Halving->ValuePerPoint, 50.0f);
-	TestEqual(TEXT("and carrying no condition"), Halving->Condition,
-			  FString());
+	TestEqual(TEXT("the immunity and the movement flag"), Flags, 2);
+	TestEqual(TEXT("and the stun"), Stuns, 1);
 
-	const FGameplayAttribute Resistance =
-		Combat::GetCrowdControlResistanceAttribute();
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	const float Before =
-		Player.AbilitySystem->GetNumericAttribute(Resistance);
-
+	const float Before = UCataclysmSkillEffects::AfterCrowdControlResistance(Player.Character, 3.0f);
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 1);
 	Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestEqual(TEXT("taking Nothing Moves You adds fifty resistance"),
-			  Player.AbilitySystem->GetNumericAttribute(Resistance),
-			  Before + 50.0f, 0.001f);
-
-	// AND FIFTY IS HALF **OF WHAT IS LEFT**, THROUGH THE FUNCTION THAT SCALES
-	// THE EFFECT rather than by arithmetic repeated here.
-	//
-	// THE CLASS LINE ALREADY GRANTS SOME AND THE FIRST VERSION OF THIS TEST
-	// ASSUMED IT DID NOT. game/Data/ClassStats.csv gives a Ravager
-	// crowd_control_resistance 5 plus 0.15 a level, so a real one carries
-	// 7.85 before a point is spent and a three second stun is already 2.76.
-	// The node's promise is fifty MORE, so the reading has to be worked from
-	// what the character had rather than from zero.
-	if (!TestTrue(TEXT("a Ravager carries some resistance from its class line, "
-					   "which is why nothing below is written as an absolute"),
-				  Before > 0.0f))
-	{
-		return false;
-	}
-	TestEqual(TEXT("which shortens a three second stun by fifty points more "
-				   "than the class line alone"),
-			  UCataclysmSkillEffects::AfterCrowdControlResistance(
-				  Player.Character, 3.0f),
-			  3.0f * (1.0f - (Before + 50.0f) / 100.0f), 0.01f);
-
-	Player.State->SetPassiveAllocation(FCataclysmPassiveAllocation(),
-									   TArray<FName>());
-	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestEqual(TEXT("and giving the point back leaves only what the class line "
-				   "grants"),
-			  UCataclysmSkillEffects::AfterCrowdControlResistance(
-				  Player.Character, 3.0f),
-			  3.0f * (1.0f - Before / 100.0f), 0.01f);
+	TestEqual(TEXT("crowd control that lands is no shorter with the node than without it"),
+			  UCataclysmSkillEffects::AfterCrowdControlResistance(Player.Character, 3.0f), Before, 0.001f);
 	return true;
 }
 
@@ -12785,8 +11177,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveAttendantOnARealCharacterTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /** `Ritualist_basic_spine_010` Attendant: "+1% increased Spell Damage per point
- *  for each minion you have." Six points, 6% a minion. One minion against three
- *  is what separates "for each" from "while you have one". */
+ *  for each minion you have, not counting traps and gadgets." Six points, 6% a
+ *  minion. One minion against three is what separates "for each" from "while you
+ *  have one". */
 bool FCataclysmPassiveAttendantOnARealCharacterTest::RunTest(const FString&)
 {
 	using namespace CataclysmRitualistRowTest;
@@ -12973,10 +11366,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveUnstoppableOnARealCharacterTes
 
 /**
  * `Ravager_keystone_spine_003` Unstoppable, and it is the only one of the eight
- * with TWO rows: "You cannot be stunned, slowed, knocked back or knocked down
- * while an enemy is within 4 metres of you."
+ * with TWO rows: "While an enemy is within 4 metres of you, nothing lowers your
+ * Movement Speed and no crowd control can be applied to you." The owner's Ravager
+ * tree edit of 2026-12-21 made the second an immunity, `immune_to_crowd_control`;
+ * it was 100 crowd control resistance.
  *
- * THE ATTRIBUTES DO NOT MOVE AND THAT IS THE POINT RATHER THAN A MISS. Both rows
+ * NO ATTRIBUTE MOVES AND THAT IS THE POINT RATHER THAN A MISS. Both rows
  * carry a condition, and a conditioned row is never folded into a gameplay
  * attribute, so this reads through `StatForSkill` instead.
  *
@@ -13010,7 +11405,7 @@ bool FCataclysmPassiveUnstoppableOnARealCharacterTest::RunTest(const FString&)
 	}
 
 	const FName Node(TEXT("Ravager_keystone_spine_003"));
-	const FName Resistance(UCataclysmSkillEffects::CrowdControlResistanceStat);
+	const FName Immunity(TEXT("immune_to_crowd_control"));
 	const FName SpeedFlag(
 		ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat);
 
@@ -13029,40 +11424,28 @@ bool FCataclysmPassiveUnstoppableOnARealCharacterTest::RunTest(const FString&)
 		TestEqual(TEXT("within four metres"), Row->ReachMetres, 4.0f);
 		TestEqual(TEXT("and stated flat"), Row->ValueKind,
 				  FString(TEXT("flat")));
+		TestTrue(*FString::Printf(TEXT("one is the immunity and one the movement flag (%s)"), *Row->Stat),
+				 Row->Stat == Immunity.ToString() || Row->Stat == SpeedFlag.ToString());
 	}
-
-	// WHAT THE CHARACTER CARRIES BEFORE A POINT IS SPENT, READ RATHER THAN
-	// ASSUMED TO BE ZERO. The first version of this test assumed zero and
-	// failed at 7.85: game/Data/ClassStats.csv grants a Ravager
-	// crowd_control_resistance 5 plus 0.15 a level. Every reading below is a
-	// difference from this, so the test survives that line being retuned.
-	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	const float Carried = Player.AbilitySystem->GetNumericAttribute(
-		Combat::GetCrowdControlResistanceAttribute());
 
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 1);
 	Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
 
-	// NEITHER ATTRIBUTE MOVES, because a conditioned row is never folded in.
-	TestEqual(TEXT("the crowd control resistance attribute does not move"),
-			  Player.AbilitySystem->GetNumericAttribute(
-				  Combat::GetCrowdControlResistanceAttribute()),
-			  Carried, 0.001f);
-	TestEqual(TEXT("and neither does the movement flag"),
+	// THE MOVEMENT FLAG'S ATTRIBUTE DOES NOT MOVE, because a conditioned row is
+	// never folded in. The immunity has no attribute at all.
+	TestEqual(TEXT("the movement flag's attribute does not move"),
 			  Player.AbilitySystem->GetNumericAttribute(
 				  Combat::GetMovementSpeedReductionSuppressedAttribute()),
 			  0.0f, 0.001f);
 
 	// ALONE, THE CONDITION IS FALSE AND BOTH ROWS GRANT NOTHING, so each stat
-	// answers the fallback it was given -- which for the resistance is what the
-	// class line already put on the attribute, exactly as the real read site
-	// passes it.
-	TestEqual(TEXT("alone, the resistance is what the class line grants"),
-			  Player.AbilitySystem->StatForSkill(Resistance,
-												 FGameplayTagContainer(), Carried),
-			  Carried, 0.001f);
+	// answers the fallback it was given.
+	TestEqual(TEXT("alone, the immunity is the fallback"),
+			  Player.AbilitySystem->StatForSkill(Immunity,
+												 FGameplayTagContainer(), 0.0f),
+			  0.0f, 0.001f);
 	TestEqual(TEXT("alone, the movement flag is the fallback"),
 			  Player.AbilitySystem->StatForSkill(SpeedFlag,
 												 FGameplayTagContainer(), 0.0f),
@@ -13072,65 +11455,53 @@ bool FCataclysmPassiveUnstoppableOnARealCharacterTest::RunTest(const FString&)
 	SpawnHostile(World, Player.Character->GetActorLocation()
 						+ FVector(10.0f * M, 0.0f, 0.0f));
 	TestEqual(TEXT("a body ten metres away does not satisfy the condition"),
-			  Player.AbilitySystem->StatForSkill(Resistance,
-												 FGameplayTagContainer(), Carried),
-			  Carried, 0.001f);
+			  Player.AbilitySystem->StatForSkill(Immunity,
+												 FGameplayTagContainer(), 0.0f),
+			  0.0f, 0.001f);
+	TestFalse(TEXT("control: and a stun would take hold"),
+			  UCataclysmSkillTemplate::IsImmuneTo(Player.Character, TEXT("Stun")));
 
 	// AND TWO METRES AWAY, ON A DIFFERENT AXIS so a spawn refused for
 	// overlapping cannot quietly move a body somewhere else.
 	SpawnHostile(World, Player.Character->GetActorLocation()
 						+ FVector(0.0f, 2.0f * M, 0.0f));
-	TestEqual(TEXT("one within four metres adds the whole hundred to it"),
-			  Player.AbilitySystem->StatForSkill(Resistance,
-												 FGameplayTagContainer(), Carried),
-			  Carried + 100.0f, 0.001f);
+	TestEqual(TEXT("one within four metres turns the immunity on"),
+			  Player.AbilitySystem->StatForSkill(Immunity,
+												 FGameplayTagContainer(), 0.0f),
+			  1.0f, 0.001f);
 	TestEqual(TEXT("and turns the movement flag on"),
 			  Player.AbilitySystem->StatForSkill(SpeedFlag,
 												 FGameplayTagContainer(), 0.0f),
 			  1.0f, 0.001f);
 
-	// AND A HUNDRED IS IMMUNITY, read through the function that scales it.
-	TestEqual(TEXT("which refuses a three second stun outright"),
-			  UCataclysmSkillEffects::AfterCrowdControlResistance(
-				  Player.Character, 3.0f), 0.0f, 0.01f);
+	// AND IT IS THE STAT EVERY KIND OF CROWD CONTROL ASKS.
+	TestTrue(TEXT("which refuses a stun outright"),
+			 UCataclysmSkillTemplate::IsImmuneTo(Player.Character, TEXT("Stun")));
 	return true;
 }
 
 
 // ---------------------------------------------------------------------------
-// NOTHING MOVES YOU'S SECOND CLAUSE. Issue #1515.
-//
-// "Crowd control effects on you last half as long, AND ONE ENDS ENTIRELY WHEN
-// YOU KILL THE ENEMY THAT APPLIED IT." The first clause is a separate row
-// granting fifty crowd control resistance and is tested elsewhere; these four
-// are the second.
-//
-// A STUN IS WHAT "CROWD CONTROL" REACHES TODAY, and that was ruled rather than
-// assumed: crowd control in this game is a stun and displacement, displacement
-// is instantaneous and has nothing to end, and the first clause's own mechanism
-// draws the same line.
+// A death by a real blow of the player's. Issue #1515.
 //
 // THE DEATH IS A REAL ONE. The player lands a real blow with `ApplyHit`, which
 // is what records the victim's last blow, and `NoteDeath` then names the player
 // as the killer from that record. Nothing here writes a death notice by hand,
-// so a build where killer attribution broke would fail these rather than pass
-// them.
+// so a build where killer attribution broke would fail the tests that use it
+// rather than pass them.
+//
+// THE NAME IS OLDER THAN ITS USE: it held the tests of a clause of Nothing Moves
+// You that the owner's Ravager tree edit of 2026-12-21 removed.
 // ---------------------------------------------------------------------------
 
 namespace CataclysmApplierDeathTest
 {
 	using namespace CataclysmFourRowTest;
 
-	/** The node, and the stun it is asked to end. */
-	const TCHAR* const Node = TEXT("Ravager_keystone_a_kB");
-
-	/** A stun long enough that it would plainly still be running. */
-	constexpr float TenSeconds = 10.0f;
-
 	/** One whole swing, as a share of the attacker's weapon damage. */
 	constexpr float FullSwing = 100.0f;
 
-	/** A hostile body that can stun and can be killed. */
+	/** A hostile body that can be killed. */
 	static ACataclysmEnemyCharacter* SpawnEnemy(UWorld* World,
 											    const FVector& Where)
 	{
@@ -13146,18 +11517,6 @@ namespace CataclysmApplierDeathTest
 			Made->SetAttackDamage(0.0f);
 		}
 		return Made;
-	}
-
-	/** Spend the node's point, or take it back again. */
-	static void Hold(FRealCharacter& Player, bool bHeld)
-	{
-		FCataclysmPassiveAllocation Allocation;
-		if (bHeld)
-		{
-			Allocation.Add(FName(Node), 1);
-		}
-		Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
-		Player.Equipment->RefreshAttributes(Player.AbilitySystem);
 	}
 
 	/**
@@ -13300,276 +11659,6 @@ bool FCataclysmPassivePointOfNoReturnOnARealCharacterTest::RunTest(const FString
 								  /*Gain=*/Maximum * 5.0f, FGameplayTagContainer());
 	TestEqual(TEXT("and the same healing then fills the pool"),
 			  Player.AbilitySystem->GetNumericAttribute(Health), Maximum, 0.05f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveEndOnApplierDeathFlagTest,
-	"Cataclysm.Passives.NothingMovesYouGrantsTheEndOnApplierDeathFlagOnARealRavager",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The row reaches a real character, read out of the built ASSET.
- *
- * NOTHING MOVES YOU NOW HAS TWO ROWS, one per clause, and this asserts both are
- * there rather than only the one it is about. A build that dropped the first
- * would leave the node half working with this test still green.
- */
-bool FCataclysmPassiveEndOnApplierDeathFlagTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmApplierDeathTest;
-	using Combat = UCataclysmCombatAttributeSet;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager with an effect table"),
-				  Player.IsComplete()))
-	{
-		AddError(TEXT("If the effect table is what is missing, run  python "
-					  "tools/run_editor_python.py "
-					  "tools/generate_datatable_assets.py"));
-		return false;
-	}
-
-	const TArray<const FCataclysmPassiveEffectRow*> Effects =
-		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, FName(Node));
-	// FOUR SINCE THE RAVAGER TREE REWORK OF 2026-11-24: the two clauses this
-	// test is about, unconditioned, and the third sentence's two under 50 or
-	// more Fervour. The two clauses are the unconditioned rows.
-	if (!TestEqual(TEXT("Nothing Moves You grants four rows"), Effects.Num(), 4))
-	{
-		return false;
-	}
-	TSet<FString> Stats;
-	int32 Conditioned = 0;
-	for (const FCataclysmPassiveEffectRow* Row : Effects)
-	{
-		TestEqual(TEXT("each stated flat"), Row->ValueKind,
-				  FString(TEXT("flat")));
-		if (Row->Condition.IsEmpty())
-		{
-			Stats.Add(Row->Stat);
-		}
-		else
-		{
-			++Conditioned;
-			TestEqual(TEXT("the third sentence's rows ask for 50 or more Fervour"), Row->Condition,
-					  FString(TEXT("class_resource_points_at_least")));
-		}
-	}
-	TestEqual(TEXT("two clauses carry no condition"), Stats.Num(), 2);
-	TestEqual(TEXT("and two rows are the third sentence's"), Conditioned, 2);
-	TestTrue(TEXT("one is the resistance that halves an effect's length"),
-			 Stats.Contains(
-				 FString(UCataclysmSkillEffects::CrowdControlResistanceStat)));
-	TestTrue(TEXT("and one ends an effect when its applier dies"),
-			 Stats.Contains(FString(
-				 ACataclysmPlayerCharacter::
-					 CrowdControlEndsWhenItsApplierDiesStat)));
-
-	const FGameplayAttribute Flag =
-		Combat::GetCrowdControlEndsWhenItsApplierDiesAttribute();
-	Hold(Player, false);
-	TestEqual(TEXT("an unspent Ravager's stuns outlive whoever applied them"),
-			  Player.AbilitySystem->GetNumericAttribute(Flag), 0.0f, 0.001f);
-
-	Hold(Player, true);
-	TestEqual(TEXT("taking Nothing Moves You turns the flag on"),
-			  Player.AbilitySystem->GetNumericAttribute(Flag), 1.0f, 0.001f);
-
-	Hold(Player, false);
-	TestEqual(TEXT("and giving the point back turns it off"),
-			  Player.AbilitySystem->GetNumericAttribute(Flag), 0.0f, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveEndsAStunOnItsAppliersDeathTest,
-	"Cataclysm.Passives.NothingMovesYouEndsAStunWhenYouKillTheEnemyThatAppliedIt",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The clause itself, end to end through a real death.
- *
- * THE STUN IS ASSERTED RUNNING FIRST. Without that opening reading this test
- * would pass against a build where the stun never landed at all, which is the
- * failure it is least able to notice otherwise.
- */
-bool FCataclysmPassiveEndsAStunOnItsAppliersDeathTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmApplierDeathTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager with an effect table"),
-				  Player.IsComplete()))
-	{
-		return false;
-	}
-	Hold(Player, true);
-
-	ACataclysmEnemyCharacter* Stunner =
-		SpawnEnemy(World, FVector(300.0f, 0.0f, 0.0f));
-	if (!TestNotNull(TEXT("an enemy to do the stunning"), Stunner))
-	{
-		return false;
-	}
-
-	UCataclysmSkillEffects::ApplyStun(Stunner, Player.Character, TenSeconds,
-									  /*DamageDealt=*/0.0f,
-									  /*bStunIsDesigned=*/true);
-	if (!TestTrue(TEXT("the enemy's stun landed, which every reading below is "
-					   "about"),
-				  UCataclysmSkillEffects::IsStunned(Player.Character)))
-	{
-		return false;
-	}
-
-	KilledByThePlayer(Player, Stunner);
-
-	TestFalse(TEXT("killing the enemy that applied it ends the stun outright"),
-			  UCataclysmSkillEffects::IsStunned(Player.Character));
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveAStunSurvivesAnotherKillTest,
-	"Cataclysm.Passives.AStunSurvivesWhenYouKillSomeOtherEnemy",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The applier and not just anybody, which is the whole rule.
- *
- * WITHOUT THIS THE CHANGE LOOKS CORRECT WHILE ENDING STUNS FROM ENEMIES THE
- * PLAYER NEVER TOUCHED. The test above passes just as well against a build that
- * removed every stun on any kill; only this one separates them.
- */
-bool FCataclysmPassiveAStunSurvivesAnotherKillTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmApplierDeathTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager with an effect table"),
-				  Player.IsComplete()))
-	{
-		return false;
-	}
-	Hold(Player, true);
-
-	ACataclysmEnemyCharacter* Stunner =
-		SpawnEnemy(World, FVector(300.0f, 0.0f, 0.0f));
-	ACataclysmEnemyCharacter* Bystander =
-		SpawnEnemy(World, FVector(0.0f, 300.0f, 0.0f));
-	if (!TestNotNull(TEXT("an enemy to do the stunning"), Stunner)
-		|| !TestNotNull(TEXT("and another to kill instead"), Bystander))
-	{
-		return false;
-	}
-
-	UCataclysmSkillEffects::ApplyStun(Stunner, Player.Character, TenSeconds,
-									  /*DamageDealt=*/0.0f,
-									  /*bStunIsDesigned=*/true);
-	if (!TestTrue(TEXT("the stun landed"),
-				  UCataclysmSkillEffects::IsStunned(Player.Character)))
-	{
-		return false;
-	}
-
-	// THE ONE KILLED IS NOT THE ONE THAT STUNNED.
-	KilledByThePlayer(Player, Bystander);
-
-	TestTrue(TEXT("killing some other enemy leaves the stun running"),
-			 UCataclysmSkillEffects::IsStunned(Player.Character));
-
-	// AND KILLING THE RIGHT ONE STILL ENDS IT, so this test cannot pass because
-	// the rule never fires at all.
-	KilledByThePlayer(Player, Stunner);
-	TestFalse(TEXT("and killing the one that did stun ends it"),
-			  UCataclysmSkillEffects::IsStunned(Player.Character));
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveNoNodeNoEndingTest,
-	"Cataclysm.Passives.WithoutNothingMovesYouAKillEndsNoStun",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The node and not a rule everybody has.
- *
- * Being stunned until the stun runs out is what happens to every character in
- * the game. A test that only checked the half WITH the node would pass against
- * a build where killing anything ended every stun for everyone.
- */
-bool FCataclysmPassiveNoNodeNoEndingTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmApplierDeathTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager with an effect table"),
-				  Player.IsComplete()))
-	{
-		return false;
-	}
-
-	// NO POINT SPENT.
-	Hold(Player, false);
-
-	ACataclysmEnemyCharacter* Stunner =
-		SpawnEnemy(World, FVector(300.0f, 0.0f, 0.0f));
-	if (!TestNotNull(TEXT("an enemy to do the stunning"), Stunner))
-	{
-		return false;
-	}
-
-	UCataclysmSkillEffects::ApplyStun(Stunner, Player.Character, TenSeconds,
-									  /*DamageDealt=*/0.0f,
-									  /*bStunIsDesigned=*/true);
-	if (!TestTrue(TEXT("the stun landed"),
-				  UCataclysmSkillEffects::IsStunned(Player.Character)))
-	{
-		return false;
-	}
-
-	KilledByThePlayer(Player, Stunner);
-
-	TestTrue(TEXT("without the node the stun outlives the enemy that applied "
-				  "it, as it does for every character"),
-			 UCataclysmSkillEffects::IsStunned(Player.Character));
 	return true;
 }
 
@@ -13855,7 +11944,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveRitualistGeneratorOnARealChara
 
 /**
  * `Ritualist_basic_spine_000` Fervour: "Your minions generate Fervour: 1 per
- * second for each minion you have, and 5 when one of them dies."
+ * second for each minion you have, not counting traps and gadgets, and 5 when a
+ * minion, trap or gadget of yours dies."
  *
  * THE SAME CHECKS `Cataclysm.Fervour.MinionsHeldGenerateFervourEverySecond` AND
  * `AMinionDyingGrantsFervour` MAKE, ON THE REAL ROWS. Those give the two rates
@@ -14677,10 +12767,21 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoGroundGivenWidensTheRadiusTest,
  * 2026-11-24.
  *
  * "Your Fervour does not decay." Until then it widened the no-decay radius from
- * 4 metres to 8, which this test measured. Its row is now
+ * 4 metres to 8, which this test measured. Its row then became
  * `fervour_decay_per_second` in the `removed` bucket, which takes the starting
  * node's 5 a second to nothing whatever else reaches it; the enchantment of the
  * same sentence is the precedent.
+ *
+ * FOUR ROWS SINCE 2026-12-21, one for each rate at which Fervour decays, because
+ * a character of another class may take this node: the Ravager's, named above,
+ * `fervour_kill_decay_per_second` (the Shadow's and the Soul Collector's),
+ * `fervour_decay_out_of_combat_per_second` (the Bulwark's and the Berserker's) and
+ * `fervour_move_decay_per_second` (the Singularity's). This test measures the
+ * Ravager's.
+ * `Cataclysm.RavagerTreeEdit.NoGroundGivenAndNowhereToRunStopTheDecayOfEveryClass`
+ * measures the first three, and
+ * `Cataclysm.SingularityTree.WhatStopsSlowsOrDelaysFervourDecayReachesTheSingularitysToo`
+ * the fourth.
  *
  * NO ENEMY AND A LONG TIME, the starting node's worst case: without the
  * keystone the bar drains once the grace lapses, with it nothing drains.
@@ -14707,13 +12808,24 @@ bool FCataclysmNoGroundGivenWidensTheRadiusTest::RunTest(const FString&)
 
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, FName(NoGroundGiven));
-	if (!TestEqual(TEXT("No Ground Given carries one row"), Effects.Num(), 1))
+	if (!TestEqual(TEXT("No Ground Given carries four rows"), Effects.Num(), 4))
 	{
 		return false;
 	}
-	TestEqual(TEXT("on the decay rate"), Effects[0]->Stat,
-			  FString(UCataclysmFervour::DecayPerSecondStat));
-	TestEqual(TEXT("which it removes"), Effects[0]->ValueKind, FString(TEXT("removed")));
+	TSet<FString> Removed;
+	for (const FCataclysmPassiveEffectRow* Each : Effects)
+	{
+		TestEqual(*FString::Printf(TEXT("its row on %s removes it"), *Each->Stat), Each->ValueKind,
+				  FString(TEXT("removed")));
+		Removed.Add(Each->Stat);
+	}
+	TestTrue(TEXT("one is on the Ravager's decay rate"), Removed.Contains(FString(UCataclysmFervour::DecayPerSecondStat)));
+	TestTrue(TEXT("one is on the decay rate after a kill"),
+			 Removed.Contains(FString(UCataclysmFervour::KillDecayPerSecondStat)));
+	TestTrue(TEXT("one is on the decay rate out of combat"),
+			 Removed.Contains(FString(FCataclysmWarFervour::OutOfCombatDecayPerSecondStat)));
+	TestTrue(TEXT("and one is on the decay rate after a move"),
+			 Removed.Contains(FString(UCataclysmFervour::MoveDecayPerSecondStat)));
 
 	// WITHOUT THE KEYSTONE: nobody near, so the bar drains once the grace lapses.
 	Hold(Player, {{FName(StartingNode), 1}});
@@ -15716,7 +13828,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassivePressTheAdvantageRowTest,
  * `Ritualist_basic_a_b2` Press the Advantage, read out of the tables the game
  * loads. Issue #1515.
  *
- * "+2% increased Spell Damage per point for each minion you have."
+ * "+2% increased Spell Damage per point for each minion you have, not counting
+ * traps and gadgets."
  *
  * THROUGH THE TREE'S OWN ACCUMULATION AND THE STAT PIPELINE, the way the test of
  * The Final Pact's second option reads its rows, with the number of minions
@@ -15748,8 +13861,8 @@ bool FCataclysmPassivePressTheAdvantageRowTest::RunTest(const FString&)
 	TestEqual(TEXT("stated as an increase"), Effects[0]->ValueKind,
 			  FString(TEXT("increased")));
 	TestEqual(TEXT("of two a point"), Effects[0]->ValuePerPoint, 2.0f);
-	TestEqual(TEXT("for each minion held"), Effects[0]->Scale,
-			  FString(TEXT("minions_held")));
+	TestEqual(TEXT("for each minion held, traps and gadgets left out"),
+			  Effects[0]->Scale, FString(TEXT("minions_held_besides_devices")));
 	TestEqual(TEXT("one minion at a time"), Effects[0]->ScaleStep, 1.0f);
 
 	FCataclysmPassiveAllocation Allocation;
@@ -15767,7 +13880,7 @@ bool FCataclysmPassivePressTheAdvantageRowTest::RunTest(const FString&)
 	const auto IncreasesWith = [SpellDamage](int32 Minions)
 	{
 		FCataclysmStatConditions State;
-		State.MinionsHeld = Minions;
+		State.MinionsHeldBesidesDevices = Minions;
 		return UCataclysmStatPipeline::Evaluate(
 			100.0f, *SpellDamage, FGameplayTagContainer(), State).SumOfIncreases;
 	};
@@ -16562,7 +14675,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveFedByTheFallenRowTest,
  * issue #1515) with the tier's option that scales with the minions held, and the owner's answer that day that the
  * per-minion damage reduction is capped at 20%.
  *
- * "You take 1% less damage for each minion you have, up to 20% less."
+ * "You take 1% less damage for each minion you have, not counting traps and gadgets, up to 20% less."
  *
  * The row, its cap in the `ScaleMaxSteps` column, and the modifier it becomes: worth 1% less a minion and stopping at
  * 20 minions. Fed by the Fallen's stat, `fervour_on_enemy_death_nearby`, is still read and still tested by hand in
@@ -16591,7 +14704,8 @@ bool FCataclysmPassiveFedByTheFallenRowTest::RunTest(const FString&)
 	TestEqual(TEXT("stated as more"), Row->ValueKind, FString(TEXT("more")));
 	TestEqual(TEXT("of minus one"), Row->ValuePerPoint, -1.0f);
 	TestEqual(TEXT("under no condition"), Row->Condition, FString());
-	TestEqual(TEXT("scaled by the minions held"), Row->Scale, FString(TEXT("minions_held")));
+	TestEqual(TEXT("scaled by the minions held, traps and gadgets left out"), Row->Scale,
+			  FString(TEXT("minions_held_besides_devices")));
 	TestEqual(TEXT("one minion a step"), Row->ScaleStep, 1.0f);
 	TestEqual(TEXT("and capped at twenty steps"), Row->ScaleMaxSteps, 20);
 
@@ -16604,9 +14718,9 @@ bool FCataclysmPassiveFedByTheFallenRowTest::RunTest(const FString&)
 		return false;
 	}
 	FCataclysmStatConditions Ten;
-	Ten.MinionsHeld = 10;
+	Ten.MinionsHeldBesidesDevices = 10;
 	FCataclysmStatConditions ThirtyMinions;
-	ThirtyMinions.MinionsHeld = 30;
+	ThirtyMinions.MinionsHeldBesidesDevices = 30;
 	TestEqual(TEXT("ten minions make 10% less"),
 			  UCataclysmStatPipeline::ScaledValue((*Gained)[0], Ten), -10.0f, 0.001f);
 	TestEqual(TEXT("and thirty make 20% less, the ceiling"),
@@ -18346,9 +16460,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveOverreachOnARealCharacterTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ravager_keystone_b_kC` Overreach, from its row, on a real Ravager.
+ * `Ravager_keystone_b_kC` Overreach, from its first row, on a real Ravager.
  *
- * "Your melee attacks reach 2 metres further than the skill states."
+ * "Your melee attacks reach 2 metres further and pull each enemy they hit to
+ * within 2 metres of you." The pull, its second row since 2026-12-21, is
+ * measured by `Cataclysm.RavagerTreeEdit.`.
  *
  * THE REAL BASIC ATTACK OF A REAL SWORD, equipped on the character's own weapon
  * slots, whose reach comes from the item base table. Read from the row and
@@ -18388,16 +16504,22 @@ bool FCataclysmPassiveOverreachOnARealCharacterTest::RunTest(const FString&)
 	const FName Node(TEXT("Ravager_keystone_b_kC"));
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node);
-	if (!TestEqual(TEXT("Overreach carries one row"), Effects.Num(), 1))
+	// THE REACH IS TAKEN BY ITS STAT AND NOT BY ITS PLACE: `EffectsFor` hands a
+	// node's rows over sorted by the name of their stat, so the pull comes first.
+	const FCataclysmPassiveEffectRow* const* Found = Effects.FindByPredicate(
+		[](const FCataclysmPassiveEffectRow* Each)
+		{
+			return Each->Stat == FString(UCataclysmSkillTemplate::MeleeReachMetresStat);
+		});
+	if (!TestEqual(TEXT("Overreach carries two rows"), Effects.Num(), 2)
+		|| !TestTrue(TEXT("one of them on melee reach, in metres"), Found != nullptr))
 	{
 		AddError(TEXT("The node's row is missing from the data, so it grants "
 					  "nothing in play. Author it in the Passive Effects sheet "
 					  "of docs/All_Things_Cataclysm.xlsx and regenerate."));
 		return false;
 	}
-	const FCataclysmPassiveEffectRow* Row = Effects[0];
-	TestEqual(TEXT("on melee reach, in metres"), Row->Stat,
-			  FString(UCataclysmSkillTemplate::MeleeReachMetresStat));
+	const FCataclysmPassiveEffectRow* Row = *Found;
 	TestEqual(TEXT("stated flat"), Row->ValueKind, FString(TEXT("flat")));
 	TestEqual(TEXT("for melee attacks only"), Row->RequiredTags,
 			  FString(TEXT("Type.Melee")));
@@ -18976,56 +17098,6 @@ bool FCataclysmEnduranceInSufferingTest::RunTest(const FString&)
 	TestEqual(TEXT("32% more increased spell damage"), Two.Spell / Clean.Spell,
 			  Ratio(SpellOthers, 32.0f), 0.0001f);
 	TestEqual(TEXT("and damage reduction where it was"), Two.Reduction, Clean.Reduction, 0.0001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDoctrineOfPainTest,
-	"Cataclysm.MasochistRows.DoctrineOfPainMultipliesARealMasochistsDamageForEachDebuff",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/** `Masochist_keystone_fl_kB` Doctrine of Pain: "You deal 4% more damage for each
- *  unique debuff on you." Two debuffs: 8% more, a multiplier, on attack damage
- *  (`AttackDamageMoreForSkill`) and on spell damage. */
-bool FCataclysmDoctrineOfPainTest::RunTest(const FString&)
-{
-	using namespace CataclysmDebuffRowTest;
-	FScopedPlayerClass AsMasochist(TEXT("Masochist"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsMasochist.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	FRealCharacter Player;
-	if (!Start(*this, World, Player))
-	{
-		return false;
-	}
-
-	Take(Player, TEXT("Masochist_keystone_fl_kB"), 1);
-	const auto Read = [&Player]()
-	{
-		return TPair<float, float>(
-			Player.AbilitySystem->AttackDamageMoreForSkill(FGameplayTagContainer()),
-			Player.AbilitySystem->StatAppliedTo(FName(TEXT("spell_damage")),
-												FGameplayTagContainer(), 100.0f));
-	};
-
-	if (!Counted(*this, Player, 0))
-	{
-		return false;
-	}
-	const TPair<float, float> Clean = Read();
-	if (!TestTrue(TEXT("Crippled"), Carry(Player, UCataclysmDebuffs::CrippleTag()))
-		|| !TestTrue(TEXT("and Weakened"), Carry(Player, UCataclysmDebuffs::WeakenTag()))
-		|| !Counted(*this, Player, 2))
-	{
-		return false;
-	}
-	const TPair<float, float> Two = Read();
-	TestEqual(TEXT("two debuffs: attack damage 8% more"), Two.Key / Clean.Key, 1.08f,
-			  0.0001f);
-	TestEqual(TEXT("and spell damage 8% more"), Two.Value / Clean.Value, 1.08f, 0.0001f);
 	return true;
 }
 
@@ -19618,57 +17690,6 @@ bool FCataclysmDesperateMeasuresTest::RunTest(const FString&)
 	return true;
 }
 
-/** `Masochist_keystone_ll_kC` Low Life: "While at or below 35% health you gain 10
- *  Fervour per second." Through the Fervour step the character's job list runs,
- *  on an empty bar. */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLowLifeTest,
-	"Cataclysm.MasochistRows.LowLifeGivesARealMasochistTenFervourASecondAtOrBelowThirtyFivePercent",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmLowLifeTest::RunTest(const FString&)
-{
-	using namespace CataclysmLowHealthRowTest;
-	FScopedPlayerClass AsMasochist(TEXT("Masochist"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsMasochist.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	FRealCharacter Player;
-	if (!Start(*this, World, Player))
-	{
-		return false;
-	}
-
-	Take(Player, TEXT("Masochist_keystone_ll_kC"), 1);
-	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-	const auto GainedInASecond = [&Player, &Pool]()
-	{
-		Player.AbilitySystem->SetNumericAttributeBase(Pool, 0.0f);
-		UCataclysmFervour::GainPerSecondStep(Player.AbilitySystem, 1.0f);
-		return Player.AbilitySystem->GetNumericAttribute(Pool);
-	};
-
-	if (!TestEqual(TEXT("health held at 36%"), HoldHealth(Player, 36.0f), 36.0f, 0.01f))
-	{
-		return false;
-	}
-	TestEqual(TEXT("at 36%: no Fervour"), GainedInASecond(), 0.0f, 0.001f);
-	if (!TestEqual(TEXT("health held at exactly 35%"), HoldHealth(Player, 35.0f), 35.0f,
-				   0.01f))
-	{
-		return false;
-	}
-	if (!AtOrBelowExactly(*this, Player, 35.0f))
-	{
-		return false;
-	}
-	TestEqual(TEXT("at 35%: ten Fervour in a second"), GainedInASecond(), 10.0f, 0.001f);
-	return true;
-}
-
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveTwoHandsOnARealCharacterTest,
 	"Cataclysm.Passives.TwoHandsRaisesARealRavagersAttackDamageOnlyWithATwoHandedWeapon",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -19979,7 +18000,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveSetThePackOnRowTest,
 /**
  * `Ritualist_capstone_100` option 1, Set the Pack On, from its row, on a real
  * Ritualist. Issue #1515. "Enemies you have damaged in the last 2 seconds take
- * 3% more damage from your minions for each minion you have", since the demonic
+ * 3% more damage from your minions for each minion you have, not counting traps
+ * and gadgets", since the demonic
  * tree rework of 2026-11-24 made it the tier's option that scales with the
  * minions held; it was a flat 25% more until then. TWO IMPS ARE HELD when the
  * multiplier is read, so the struck reading is the unstruck one times 1 + 2 x 3%.
@@ -20040,7 +18062,8 @@ bool FCataclysmPassiveSetThePackOnRowTest::RunTest(const FString&)
 	TestEqual(TEXT("against enemies you damaged"), Row->Condition,
 			  FString(TEXT("target_damaged_by_you_within_seconds")));
 	TestEqual(TEXT("in the last 2 seconds"), Row->ConditionValue, 2.0f, 0.001f);
-	TestEqual(TEXT("for each minion held"), Row->Scale, FString(TEXT("minions_held")));
+	TestEqual(TEXT("for each minion held, traps and gadgets left out"), Row->Scale,
+			  FString(TEXT("minions_held_besides_devices")));
 	if (!TestTrue(*FString::Printf(TEXT("of a figure above nothing: %.1f"),
 								   Row->ValuePerPoint),
 				  Row->ValuePerPoint > 0.0f))
@@ -20277,7 +18300,7 @@ bool FCataclysmOneClassRespecFreesTest::RunTest(const FString&)
 		return false;
 	}
 
-	State->ResetPassivePoints();
+	TestTrue(TEXT("the respec is not refused"), State->ResetPassivePoints(Reason));
 
 	Reason.Empty();
 	TestTrue(TEXT("after a respec Masochist takes a point"),
@@ -21606,7 +19629,7 @@ bool FCataclysmDemonicRowsSharedRuinTest::RunTest(const FString&)
 // The clauses a real-row test left out. Issue #1755, its fifth batch.
 //
 // EACH NODE BELOW ALREADY HAS A TEST THROUGH ITS REAL ROW, AND EACH OF THOSE
-// SHOWS PART OF ITS SENTENCE. Unstoppable's shows the stun half and not the
+// SHOWS PART OF ITS SENTENCE. Unstoppable's shows the immunity and not the
 // slow; Never Lets Go's reads the Cripple chance off the attribute and never
 // lands a blow; Rekindled's shows a minion kept and not "no more than once every
 // N seconds" (Press-Ganged's was here too, until the owner's Ritualist tree edit
@@ -21664,8 +19687,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmUnstoppableSlowClauseTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ravager_keystone_spine_003` Unstoppable: "You cannot be ... slowed ... while an
- * enemy is within 4 metres of you." The slow is a real one worn on a helm,
+ * `Ravager_keystone_spine_003` Unstoppable: "While an enemy is within 4 metres of
+ * you, nothing lowers your Movement Speed". The slow is a real one worn on a helm,
  * "You are permanently slowed by 10%-20%" at a roll of 1, so 20% less. Read off
  * the movement component, which is what the character walks at.
  */
@@ -21944,8 +19967,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHollowCrownDamageTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ritualist_capstone_200` option 2, Hollow Crown: "Each minion you have grants
- * you 4% more damage". The tree filled to 200, the option chosen against no
+ * `Ritualist_capstone_200` option 2, Hollow Crown: "Each minion you have, not
+ * counting traps and gadgets, grants you 4% more damage". The tree filled to 200, the option chosen against no
  * option, with the same minions, so only the option's rows differ. More, so a
  * multiplier: three minions, 1.12, on attack damage and on spell damage.
  */
@@ -22151,139 +20174,6 @@ bool FCataclysmCataclysmicResonanceTest::RunTest(const FString&)
 	const TPair<float, float> Full = ReadAt(100.0f);
 	TestEqual(TEXT("100 Fervour: 48% on attack damage"), Full.Key - Empty.Key, 0.48f, 0.0001f);
 	TestEqual(TEXT("and 48% on spell damage"), Full.Value - Empty.Value, 48.0f, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSanguineLedgerTest,
-	"Cataclysm.MasochistHealingRows.SanguineLedgerKeepsARealMasochistsFervourAtFiftyThroughHealing",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/** `Masochist_keystone_spine_002` Sanguine Ledger: "Healing never takes your
- *  Fervour below 50." Real regeneration on a Masochist at half health holding the
- *  Fervour node and 55 Fervour: without the keystone each 1% restored removes 1,
- *  down past 50; with it the pool stops at 50, and the health restored is the
- *  same. It read "Health regeneration no longer removes Fervour, but your Health
- *  Regeneration is reduced by 50% (multiplicative)" until the tree rework the
- *  project owner approved on 2026-11-24, and this test was
- *  `SanguineLedgerHalvesARealMasochistsRegenerationAndItRemovesNoFervour`. */
-bool FCataclysmSanguineLedgerTest::RunTest(const FString&)
-{
-	using namespace CataclysmHealingRowTest;
-	FScopedPlayerClass AsMasochist(TEXT("Masochist"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsMasochist.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	FRealCharacter Player;
-	if (!Start(*this, World, Player))
-	{
-		return false;
-	}
-
-	// A STEP LONG ENOUGH TO RESTORE MORE THAN 5% OF THE BAR, so that without the
-	// keystone the pool falls below 50 and with it the floor is what stops it.
-	// Measured as set-up rather than assumed: the class line's regeneration is
-	// data and could move.
-	const auto Regenerate = [&Player](float Seconds, float& OutHealed, float& OutFervourLeft)
-	{
-		Stand(Player, 0.5f, 55.0f);
-		const float Before = HealthOf(Player);
-		UCataclysmRegeneration::ApplyStep(Player.Character, Seconds, 100.0f);
-		OutHealed = HealthOf(Player) - Before;
-		OutFervourLeft = FervourOf(Player);
-	};
-
-	Hold(Player, {{FName(FervourNode), 1}});
-	float HealedWithout = 0.0f;
-	float LeftWithout = 0.0f;
-	Regenerate(10.0f, HealedWithout, LeftWithout);
-	const float PercentRestored = HealedWithout / MaxHealthOf(Player) * 100.0f;
-	if (!TestTrue(*FString::Printf(TEXT("set-up: ten seconds of regeneration restored more than 5%% of the "
-										"bar (%.2f%%)"), PercentRestored),
-				  PercentRestored > 5.0f))
-	{
-		return false;
-	}
-	TestEqual(TEXT("without the keystone: 1 Fervour removed for each 1% restored"),
-			  55.0f - LeftWithout, FMath::Min(PercentRestored, 55.0f), 0.01f);
-
-	Hold(Player, {{FName(FervourNode), 1},
-				  {FName(TEXT("Masochist_keystone_spine_002")), 1}});
-	float HealedWith = 0.0f;
-	float LeftWith = 0.0f;
-	Regenerate(10.0f, HealedWith, LeftWith);
-	TestEqual(TEXT("with it: the pool stops at 50"), LeftWith, 50.0f, 0.01f);
-	TestEqual(TEXT("and regeneration restores what it did, the keystone costing nothing now"),
-			  HealedWith, HealedWithout, FMath::Max(HealedWithout * 0.001f, 0.01f));
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWoundsThatFeedTest,
-	"Cataclysm.MasochistHealingRows.WoundsThatFeedLetsARealMasochistsLeechHealWithoutRemovingFervour",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/** `Masochist_keystone_fc_kB` Wounds That Feed: "Healing from Life Leech does not
- *  remove Fervour." A leech payment of 10% of maximum health, paid out by the
- *  real payout: without the keystone it removes 10 Fervour, with it none. With
- *  the keystone, regeneration still removes Fervour, because the row is scoped
- *  to leech. */
-bool FCataclysmWoundsThatFeedTest::RunTest(const FString&)
-{
-	using namespace CataclysmHealingRowTest;
-	FScopedPlayerClass AsMasochist(TEXT("Masochist"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsMasochist.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	FRealCharacter Player;
-	if (!Start(*this, World, Player))
-	{
-		return false;
-	}
-
-	const auto Leeched = [&Player](float& OutFervourLost)
-	{
-		Stand(Player, 0.5f, 50.0f);
-		const float Before = HealthOf(Player);
-		Leech(Player, MaxHealthOf(Player) * 0.1f);
-		OutFervourLost = 50.0f - FervourOf(Player);
-		return HealthOf(Player) - Before;
-	};
-
-	Hold(Player, {{FName(FervourNode), 1}});
-	float LostWithout = 0.0f;
-	if (!TestEqual(TEXT("set-up: the leech restored 10% of maximum health"),
-				   Leeched(LostWithout), MaxHealthOf(Player) * 0.1f, 0.01f))
-	{
-		return false;
-	}
-	TestEqual(TEXT("without the keystone: the leech removes 10 Fervour"), LostWithout,
-			  10.0f, 0.01f);
-
-	Hold(Player, {{FName(FervourNode), 1},
-				  {FName(TEXT("Masochist_keystone_fc_kB")), 1}});
-	float LostWith = 0.0f;
-	if (!TestEqual(TEXT("set-up: the leech restored 10% of maximum health"),
-				   Leeched(LostWith), MaxHealthOf(Player) * 0.1f, 0.01f))
-	{
-		return false;
-	}
-	TestEqual(TEXT("with it: the leech removes no Fervour"), LostWith, 0.0f, 0.001f);
-
-	Stand(Player, 0.5f, 50.0f);
-	const float Before = HealthOf(Player);
-	UCataclysmRegeneration::ApplyStep(Player.Character, 1.0f, 100.0f);
-	const float Regenerated = HealthOf(Player) - Before;
-	if (!TestTrue(TEXT("set-up: regeneration restored health"), Regenerated > 0.0f))
-	{
-		return false;
-	}
-	TestEqual(TEXT("and regeneration still removes Fervour"), 50.0f - FervourOf(Player),
-			  Regenerated / MaxHealthOf(Player) * 100.0f, 0.001f);
 	return true;
 }
 
@@ -22694,63 +20584,6 @@ bool FCataclysmGrandTitheRowTest::RunTest(const FString&)
 			  Three.Key - NoSkill.Key, 0.24f, 0.0001f);
 	TestEqual(TEXT("and 24% more increased spell damage"), Three.Value - NoSkill.Value,
 			  24.0f, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmExsanguinateRowTest,
-	"Cataclysm.MasochistCostRows.ExsanguinateMultipliesARealMasochistsDamageOnASkillThatCostsHealth",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/** `Masochist_keystone_bt_kB` Exsanguinate: "A skill that costs health deals 30%
- *  more damage." It read "Every skill costs an additional 15% of your current
- *  health, and every skill deals 40% more damage" until the tree rework the
- *  project owner approved on 2026-11-24, and this test was
- *  `ExsanguinateAddsACostOfCurrentHealthAndMultipliesARealMasochistsDamage`. The
- *  added cost is gone; the multiplier is a `more` 30 under `skill_health_cost_above`
- *  0, so it is NOT folded into the attack damage attribute and is read with the
- *  skill's cost in hand: 1.3 at a cost of 1%, nothing at no cost and at a cost of
- *  exactly 0. */
-bool FCataclysmExsanguinateRowTest::RunTest(const FString&)
-{
-	using namespace CataclysmCostRowTest;
-	FScopedPlayerClass AsMasochist(TEXT("Masochist"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsMasochist.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	FRealCharacter Player;
-	if (!Start(*this, World, Player))
-	{
-		return false;
-	}
-
-	const auto Read = [&Player](float CostPercent)
-	{
-		return TPair<float, float>(
-			Player.AbilitySystem->AttackDamageMoreForSkill(FGameplayTagContainer(), CostPercent),
-			SpellLine(Player, CostPercent).MoreMultiplier);
-	};
-	const auto AddedOfCurrent = [&Player]()
-	{
-		return Player.AbilitySystem->StatForSkill(
-			FName(TEXT("added_health_cost_of_current")), FGameplayTagContainer(),
-			Player.AbilitySystem->GetNumericAttribute(
-				Resource::GetAddedHealthCostOfCurrentAttribute()));
-	};
-
-	Hold(Player, {{FName(TEXT("Masochist_keystone_bt_kB")), 1}});
-	TestEqual(TEXT("the keystone adds no cost of current health now"), AddedOfCurrent(), 0.0f,
-			  0.001f);
-	const TPair<float, float> NoSkill = Read(-1.0f);
-	const TPair<float, float> Free = Read(0.0f);
-	const TPair<float, float> Costly = Read(1.0f);
-	TestEqual(TEXT("a skill costing no health is not multiplied"), Free.Key / NoSkill.Key, 1.0f,
-			  0.0001f);
-	TestEqual(TEXT("a skill costing 1% of health: attack damage 30% more"), Costly.Key / NoSkill.Key,
-			  1.3f, 0.0001f);
-	TestEqual(TEXT("and spell damage 30% more"), Costly.Value / NoSkill.Value, 1.3f, 0.0001f);
 	return true;
 }
 
@@ -23414,14 +21247,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonicRowsGroundDownTest,
 	"Cataclysm.DemonicRows.GroundDownReachesARealRavagerFromItsRows",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** `Ravager_capstone_100` option 1, Ground Down: "Enemies within 4 metres of
- *  you have 15% reduced Movement Speed and 15% reduced Attack Speed." */
+/** `Ravager_capstone_100` option 1, Ground Down: "Each second an enemy stays
+ *  within 4 metres of you, it moves and attacks 3% slower, up to 30%." */
 bool FCataclysmDemonicRowsGroundDownTest::RunTest(const FString&)
 {
 	return CataclysmDemonicRowsTest::WearsTheRows(
 		*this, TEXT("Ravager"), FName(TEXT("Ravager_capstone_100")), 1,
 		{{UCataclysmDebuffs::GroundDownMetresStat, 4.0f},
-		 {UCataclysmDebuffs::GroundDownPercentStat, 15.0f}});
+		 {UCataclysmDebuffs::GroundDownPercentPerSecondStat, 3.0f},
+		 {UCataclysmDebuffs::GroundDownMostPercentStat, 30.0f}});
 }
 
 // ---------------------------------------------------------------------------
@@ -23970,22 +21804,21 @@ bool FCataclysmDemonicRowsSharedBloodTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------
-// Five Ravager rows that ask how many enemies stand within 4 metres, each
-// shown through its real row. Issue #1755.
+// Ravager rows that ask how many enemies stand within 4 metres, each shown
+// through its real row. Issue #1755.
 //
-// EACH OF THESE HAD A ROW AND NO TEST OF WHAT IT DOES. Weight of the Axe,
-// Onset, Unbreaking, In Among Them and Wade In were authored by rows whose
-// condition or scale counts enemies in reach, and the counting was tested only
-// with other nodes' rows or with the stat given by hand. A row with the wrong
-// condition value, the wrong reach or the wrong bucket passed everything.
+// EACH OF THESE HAD A ROW AND NO TEST OF WHAT IT DOES. They were authored by
+// rows whose condition or scale counts enemies in reach, and the counting was
+// tested only with other nodes' rows or with the stat given by hand. A row with
+// the wrong condition value, the wrong reach or the wrong bucket passed
+// everything. Unbreaking, In Among Them and Wade In stood here too until
+// 2026-12-21, when the owner's Ravager tree edit gave each a new sentence:
+// `Cataclysm.RavagerTreeEdit.` measures those.
 //
 // A BODY IS PLACED RATHER THAN A COUNT STATED, for the reason the Unstoppable
 // test gives: the game measures who is near, and a test that supplies the
-// count proves nothing about the measuring. Each reading goes through the
-// function a blow calls: `AttackDamageIncreasesForSkill` and
-// `AttackDamageMoreForSkill` for the attacker, `StatForSkill` for
-// `damage_taken` and `armor` as `DefenderStat` asks for them, and
-// `StatAppliedTo` for spell damage, which a Ravager holds none of by default.
+// count proves nothing about the measuring. The reading goes through the
+// function a blow calls, `AttackDamageIncreasesForSkill`.
 // ---------------------------------------------------------------------------
 
 namespace CataclysmReachRowTest
@@ -24178,267 +22011,6 @@ bool FCataclysmPassiveOnsetOnARealCharacterTest::RunTest(const FString&)
 			  0.001f);
 	TestEqual(TEXT("**a later hit on the same enemy ignores none**"), IgnoredWhen(true, true), 0.0f, 0.001f);
 	TestEqual(TEXT("and a lookup with no target in hand ignores none"), IgnoredWhen(false, false), 0.0f, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveUnbreakingOnARealCharacterTest,
-	"Cataclysm.ReachRows.UnbreakingCutsTheDamageARealRavagerTakesOnlyWithThreeEnemiesNear",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * `Ravager_keystone_a_kA` Unbreaking: "You take 15% less damage while three or
- * more enemies are within 4 metres of you."
- *
- * TWO NEAR IS THE CONTROL THAT MATTERS. A row asking for one enemy instead of
- * three passes a test that only places three. `damage_taken` is read as
- * `DefenderStat` reads it for every hit, from the attribute's own figure.
- */
-bool FCataclysmPassiveUnbreakingOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmReachRowTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!Ready(*this, Player))
-	{
-		return false;
-	}
-
-	const FName Node(TEXT("Ravager_keystone_a_kA"));
-	FCataclysmPassiveAllocation Allocation;
-	Allocation.Add(Node, 1);
-	Take(Player, Allocation);
-
-	const auto Taken = [&Player]()
-	{
-		return Player.AbilitySystem->StatForSkill(
-			FName(UCataclysmDamageCalculation::DamageTakenStat),
-			FGameplayTagContainer(),
-			Player.AbilitySystem->GetNumericAttribute(
-				UCataclysmCombatAttributeSet::GetDamageTakenAttribute()));
-	};
-
-	const float Alone = Taken();
-	if (!TestTrue(TEXT("damage taken reads a figure to cut"), Alone > 0.0f))
-	{
-		return false;
-	}
-
-	SpawnHostile(World, NearSpot(Player, 0));
-	SpawnHostile(World, NearSpot(Player, 1));
-	TestEqual(TEXT("two enemies near are not three, so nothing is cut"),
-			  Taken(), Alone, 0.001f);
-
-	if (!TestNotNull(TEXT("a third enemy two metres off"),
-					 SpawnHostile(World, NearSpot(Player, 2))))
-	{
-		return false;
-	}
-	TestEqual(TEXT("with three near, a Ravager takes 15% less"),
-			  Taken(), Alone * 0.85f, 0.001f);
-
-	Take(Player, FCataclysmPassiveAllocation());
-	TestEqual(TEXT("and with the point given back, three near cut nothing"),
-			  Taken(), Alone, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveInAmongThemOnARealCharacterTest,
-	"Cataclysm.ReachRows.InAmongThemMultipliesARealRavagersDamageForEachEnemyNear",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * `Ravager_keystone_d_kB` In Among Them: "You deal 2% more damage for each
- * enemy within 4 metres of you." Two rows, attack damage and spell damage,
- * each "more", scaled by the enemies in reach.
- *
- * MORE, NOT INCREASED: each reading is a MULTIPLIER, and one enemy against
- * three shows it counts bodies rather than asking for one.
- */
-bool FCataclysmPassiveInAmongThemOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmReachRowTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!Ready(*this, Player))
-	{
-		return false;
-	}
-
-	const FName Node(TEXT("Ravager_keystone_d_kB"));
-	FCataclysmPassiveAllocation Allocation;
-	Allocation.Add(Node, 1);
-	Take(Player, Allocation);
-
-	const auto AttackMore = [&Player]()
-	{
-		return Player.AbilitySystem->AttackDamageMoreForSkill(FGameplayTagContainer());
-	};
-	// SPELL DAMAGE AS A MULTIPLIER, THROUGH A READ THAT COUNTS ENEMIES IN REACH.
-	// `StatAppliedTo` never counts them, so every per-enemy-in-reach row reads
-	// zero there; a skill's spell damage goes through `StatForSkill`, which does.
-	// `MultiplierForStatAgainst` builds the same state and returns the increases
-	// and the "more" product, so the ratio holds whatever base is recorded.
-	const auto Spell = [&Player]()
-	{
-		return Player.AbilitySystem->MultiplierForStatAgainst(
-			FName(TEXT("spell_damage")), FGameplayTagContainer(), nullptr);
-	};
-
-	const float AttackAlone = AttackMore();
-	const float SpellAlone = Spell();
-	if (!TestTrue(TEXT("readings to compare"), AttackAlone > 0.0f && SpellAlone > 0.0f))
-	{
-		return false;
-	}
-
-	if (!TestNotNull(TEXT("one enemy two metres off"),
-					 SpawnHostile(World, NearSpot(Player, 0))))
-	{
-		return false;
-	}
-	TestEqual(TEXT("one enemy near: attack damage is 2% more"),
-			  AttackMore() / AttackAlone, 1.02f, 0.0001f);
-	TestEqual(TEXT("and spell damage is 2% more"), Spell() / SpellAlone, 1.02f,
-			  0.0001f);
-
-	SpawnHostile(World, NearSpot(Player, 1));
-	SpawnHostile(World, NearSpot(Player, 2));
-	SpawnHostile(World, FarSpot(Player));
-	TestEqual(TEXT("three near and one ten metres off: 6% more, the far one not "
-				   "counted"),
-			  AttackMore() / AttackAlone, 1.06f, 0.0001f);
-	TestEqual(TEXT("and spell damage 6% more too"), Spell() / SpellAlone, 1.06f,
-			  0.0001f);
-
-	Take(Player, FCataclysmPassiveAllocation());
-	TestEqual(TEXT("with the point given back, the enemies near add nothing"),
-			  AttackMore() / AttackAlone, 1.0f, 0.0001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveWadeInOnARealCharacterTest,
-	"Cataclysm.ReachRows.WadeInGrantsARealRavagerArmourAndAttackDamageForEachEnemyNear",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * `Ravager_capstone_25` option 1, Wade In: "Each enemy within 4 metres of you
- * grants 3% increased Armor and 2% more Attack Damage." "3% increased Attack
- * Damage" until the Ravager tree rework of 2026-11-24, which moved the vows'
- * damage clauses to "more".
- *
- * THE TREE IS FILLED TO THE CAPSTONE'S THRESHOLD, and whatever those 25 points
- * grant is on both sides of every comparison: each reading here is the option
- * CHOSEN against the same points with NO option chosen, at the same enemies.
- * That leaves only the option's rows, even where a filled node also counts
- * enemies near.
- */
-bool FCataclysmPassiveWadeInOnARealCharacterTest::RunTest(const FString&)
-{
-	using namespace CataclysmReachRowTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!Ready(*this, Player))
-	{
-		return false;
-	}
-	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
-	if (!TestNotNull(TEXT("the node table loads"), NodeTable))
-	{
-		return false;
-	}
-
-	const FName Capstone(TEXT("Ravager_capstone_25"));
-	FCataclysmPassiveAllocation Unchosen;
-	int32 Filled = 0;
-	const int32 Threshold = CataclysmDemonicRowsTest::FillClassTreeToOpen(
-		NodeTable, TEXT("Ravager"), Capstone, Unchosen, Filled);
-	if (!TestTrue(TEXT("the capstone states a threshold"), Threshold > 0)
-		|| !TestEqual(TEXT("and the tree holds it"), Filled, Threshold))
-	{
-		return false;
-	}
-	Unchosen.Add(Capstone, 1);
-	FCataclysmPassiveAllocation Chosen = Unchosen;
-	Chosen.SetChosenOption(Capstone, 1);
-
-	// ARMOUR AS A HIT READS IT: `UCataclysmDamageCalculation` asks
-	// `StatForSkill` for "armor" with the attribute as its fallback, and that read
-	// counts enemies in reach. `StatAppliedTo`, which this test used first, never
-	// counts them, so the row read zero there.
-	const auto Armour = [&Player]()
-	{
-		return Player.AbilitySystem->StatForSkill(
-			FName(TEXT("armor")), FGameplayTagContainer(),
-			Player.AbilitySystem->GetNumericAttribute(
-				UCataclysmCombatAttributeSet::GetArmorAttribute()));
-	};
-
-	// WHAT OPTION 1 ADDS, AS THINGS STAND: to attack damage as a multiplier, the
-	// "more" its row has carried since the Ravager tree rework of 2026-11-24, and
-	// to armour as a hit reads it.
-	const auto AttackMore = [&Player]()
-	{
-		return Player.AbilitySystem->AttackDamageMoreForSkill(FGameplayTagContainer());
-	};
-	const auto OptionAdds = [&]()
-	{
-		Take(Player, Unchosen);
-		const float AttackWithout = AttackMore();
-		const float ArmourWithout = Armour();
-		Take(Player, Chosen);
-		return TPair<float, float>(AttackWithout > 0.0f ? AttackMore() / AttackWithout : -1.0f,
-								   Armour() - ArmourWithout);
-	};
-
-	const TPair<float, float> None = OptionAdds();
-	TestEqual(TEXT("with nothing near, Wade In multiplies attack damage by nothing"),
-			  None.Key, 1.0f, 0.0001f);
-	TestEqual(TEXT("and adds no armour"), None.Value, 0.0f, 0.001f);
-
-	SpawnHostile(World, FarSpot(Player));
-	if (!TestNotNull(TEXT("one enemy two metres off"),
-					 SpawnHostile(World, NearSpot(Player, 0))))
-	{
-		return false;
-	}
-	const TPair<float, float> One = OptionAdds();
-	TestEqual(TEXT("one near, and one ten metres off: 2% more attack damage"),
-			  One.Key, 1.02f, 0.0001f);
-	if (!TestTrue(TEXT("and some armour"), One.Value > 0.0f))
-	{
-		return false;
-	}
-
-	SpawnHostile(World, NearSpot(Player, 1));
-	const TPair<float, float> Two = OptionAdds();
-	TestEqual(TEXT("two near: 4% more attack damage, 2% for each"),
-			  Two.Key, 1.04f, 0.0001f);
-	TestEqual(TEXT("and twice the armour one enemy gave, since each grants 3%"),
-			  Two.Value, 2.0f * One.Value, 0.001f);
 	return true;
 }
 

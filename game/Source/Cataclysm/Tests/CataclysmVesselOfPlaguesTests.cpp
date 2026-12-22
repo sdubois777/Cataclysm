@@ -25,11 +25,11 @@
  * damage to you", a drawback; the owner's rule of 2026-11-24 makes keystones
  * upgrades by default. The new clause is `debuffs_carried_count_twice`, read by
  * `UCataclysmDebuffs::CountsTwiceOn` where the pipeline's count of debuffs
- * carried is built, so every node paying per debuff on you -- Flagellant's
- * Fervour, Doctrine of Pain's damage, Penitent's regeneration and the rest --
- * pays twice, and nothing else about the debuffs changes.
+ * carried is built, so every node paying per debuff on you -- Vessel Unbroken's
+ * Fervour, Penitent's regeneration and the rest -- pays twice, and nothing else
+ * about the debuffs changes.
  *
- * TWO NODES' SHAPES ARE USED TO READ IT: Flagellant's 5 Fervour a second per
+ * TWO NODES' SHAPES ARE USED TO READ IT: Vessel Unbroken's 5 Fervour a second per
  * debuff and an increase of 4% attack damage per debuff, each recorded the way
  * `ApplyTo` records a scaled row.
  */
@@ -64,7 +64,7 @@ namespace CataclysmVesselOfPlaguesTest
 			}
 		}
 
-		/** Flagellant's and an attack damage node's rows, and the keystone's switch if asked. */
+		/** Vessel Unbroken's and an attack damage node's rows, and the keystone's switch if asked. */
 		void Record(bool bVesselOfPlagues) const
 		{
 			FCataclysmStatModifier FervourPerDebuff;
@@ -127,8 +127,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVesselOfPlaguesCountsTwiceTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Two debuffs on a holder of the keystone read as four: Flagellant's 5 Fervour a
- * second per debuff gives 20 rather than 10, and 4% increased attack damage per
+ * Two debuffs on a holder of the keystone read as four: 5 Fervour a second per
+ * debuff gives 20 rather than 10, and 4% increased attack damage per
  * debuff gives 116 on a base of 100 rather than 108. The plain count of distinct
  * debuffs, which the spreading nodes choose from, is still two.
  */
@@ -153,7 +153,7 @@ bool FCataclysmVesselOfPlaguesCountsTwiceTest::RunTest(const FString&)
 
 	TestTrue(TEXT("the keystone's switch is read"), UCataclysmDebuffs::CountsTwiceOn(Holder.AbilitySystem));
 	TestEqual(TEXT("the nodes count them twice: four"), UCataclysmDebuffs::CountCarriedOn(Holder.AbilitySystem), 4);
-	TestEqual(TEXT("Flagellant's Fervour is 5 a second for each of four: 20"), Holder.FervourASecond(), 20.0f, 0.01f);
+	TestEqual(TEXT("5 Fervour a second for each of four: 20"), Holder.FervourASecond(), 20.0f, 0.01f);
 	TestEqual(TEXT("4% increased attack damage per debuff on a base of 100: 116"), Holder.AttackDamage(), 116.0f,
 			  0.01f);
 	TestEqual(TEXT("and the plain count of distinct debuffs is still two"),
@@ -187,7 +187,7 @@ bool FCataclysmVesselOfPlaguesControlTest::RunTest(const FString&)
 
 	TestFalse(TEXT("no switch is recorded"), UCataclysmDebuffs::CountsTwiceOn(Holder.AbilitySystem));
 	TestEqual(TEXT("the nodes count two"), UCataclysmDebuffs::CountCarriedOn(Holder.AbilitySystem), 2);
-	TestEqual(TEXT("Flagellant's Fervour is 10 a second"), Holder.FervourASecond(), 10.0f, 0.01f);
+	TestEqual(TEXT("and 10 Fervour a second"), Holder.FervourASecond(), 10.0f, 0.01f);
 	TestEqual(TEXT("and attack damage is 108"), Holder.AttackDamage(), 108.0f, 0.01f);
 	return true;
 }
@@ -213,7 +213,7 @@ bool FCataclysmVesselOfPlaguesNothingCarriedTest::RunTest(const FString&)
 	Holder.Record(/*bVesselOfPlagues=*/true);
 	TestEqual(TEXT("no debuff is carried"), UCataclysmDebuffs::CountOn(Holder.AbilitySystem), 0);
 	TestEqual(TEXT("so the nodes count none"), UCataclysmDebuffs::CountCarriedOn(Holder.AbilitySystem), 0);
-	TestEqual(TEXT("and Flagellant gives nothing"), Holder.FervourASecond(), 0.0f, 0.01f);
+	TestEqual(TEXT("and no Fervour a second"), Holder.FervourASecond(), 0.0f, 0.01f);
 	return true;
 }
 

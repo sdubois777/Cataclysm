@@ -11,6 +11,7 @@
 #include "Empire/CataclysmEmpireRun.h"
 #include "Engine/World.h"
 #include "Player/CataclysmGameInstance.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSavePartition.h"
 #include "Save/CataclysmSaveRecords.h"
@@ -137,7 +138,7 @@ void UCataclysmSaveWriter::SetFloor(FName InDungeon, int32 InFloor, bool bInOnTh
 	NoteTrigger(ECataclysmSaveTrigger::ChangedFloor);
 }
 
-FGuid UCataclysmSaveWriter::HandOver()
+FGuid UCataclysmSaveWriter::HandOver(bool bWithItsFloor)
 {
 	if (!IsWriting())
 	{
@@ -150,10 +151,13 @@ FGuid UCataclysmSaveWriter::HandOver()
 	const int32 WasFloor = Floor;
 	const bool bWasOnTheDarkFloor = bOnTheDarkFloor;
 	const int32 WasFellFrom = DarkFloorFellFrom;
-	Dungeon = NAME_None;
-	Floor = 0;
-	bOnTheDarkFloor = false;
-	DarkFloorFellFrom = 0;
+	if (!bWithItsFloor)
+	{
+		Dungeon = NAME_None;
+		Floor = 0;
+		bOnTheDarkFloor = false;
+		DarkFloorFellFrom = 0;
+	}
 
 	// BOTH RECORDS, EACH ASKED WHETHER IT WAS WRITTEN, which `NoteTrigger`'s one answer cannot say: the trip needs
 	// both. `LeavingTheLevel` writes both, before this returns (`UCataclysmSaveTriggers`).
@@ -176,7 +180,8 @@ FGuid UCataclysmSaveWriter::HandOver()
 	// AND NOTHING MORE FROM THIS LEVEL.
 	const FGuid Leaving = CharacterId;
 	UE_LOG(LogCataclysm, Log,
-		   TEXT("The save writer handed character %s and run %s over to another level, and writes nothing more here."),
+		   TEXT("The save writer handed character %s and run %s over to the level that loads them next, and writes nothing "
+				"more here."),
 		   *CharacterId.ToString(EGuidFormats::Digits), *RunId.ToString(EGuidFormats::Digits));
 	RunId.Invalidate();
 	CharacterId.Invalidate();
@@ -295,6 +300,10 @@ bool UCataclysmSaveWriter::WriteTheRunRecord(ECataclysmSaveTrigger Trigger)
 		return false;
 	}
 	LastRunWriteFrame = GFrameCounter;
+
+	// NAMED IN A CSV CAPTURE: the gather runs on the game thread, inside whatever raised the trigger. The copy and the
+	// text have timers of their own in CataclysmSaveStorage.cpp, and an asynchronous write builds its text in its task.
+	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(RunRecordWrite);
 
 	if (!LastRun)
 	{

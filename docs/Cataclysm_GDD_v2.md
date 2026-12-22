@@ -84,10 +84,12 @@ anything, because the Shield grants no attack damage and every skill's damage is
 a percentage of weapon damage. Nothing else about the Shield changes: a character
 may still pick one up and hold it in the second hand, which is what it is for.
 
-**Not every choice has skills written for it yet.** The design allows 390 pairings
-of weapon type and damage type and 58 of them have a skill designed, so the
-creator says how many of a pairing's six skills exist before the choice is taken.
-Issues #62 and #836 are the rest.
+**A damage type with no skills written for the chosen weapon is not offered.** Many
+pairings of weapon type and damage type have none yet, and a character made from
+one would have only its basic attack, so the creator leaves that damage type off
+its list until the skills are written. A damage type the weapon can never carry is
+listed and cannot be chosen. A character saved with a pairing that is not offered
+still loads with it.
 
 **The appearance choices are not built.** The game has no player character art for
 them to change. Issue #931.
@@ -193,7 +195,11 @@ The following are default controls. Players with multiple damage types can map m
 
   
 
-**The basic attack is on the left mouse button.** It fires when the player clicks an enemy that is within its reach, and keeps firing at the weapon's attack speed while the button is held on one. Clicking an enemy that is further away walks the character into reach and then swings. It used to fire by itself whenever any creature was near; the project owner reversed that on 2026-09-02 after playing it.
+**The basic attack is on the left mouse button.** It fires when the player clicks an enemy that is within its reach, and keeps firing at the weapon's attack speed while the button is held on one. A ranged weapon's shots do not hold the next one back, however far they fly: the stated attack speed is what the player gets. Clicking an enemy that is further away walks the character into reach and then swings. A player who is steering with the movement keys or holding Left Shift is not walked: the press attacks toward the cursor from where they stand, as the same press on open ground does. Nor is a player who cannot walk but can fight, one who is pinned or whom Fortify or Fortress roots: the press attacks toward that enemy from where they stand, and the walk begins once they may walk. When the enemy an attack is held on dies, the held button goes on attacking toward the cursor under keyboard movement or with Left Shift held, and stops under mouse movement without it. It used to fire by itself whenever any creature was near; the project owner reversed that on 2026-09-02 after playing it.
+
+  
+
+**A click does not have to be exactly on an enemy.** A press within a metre of an enemy's body, along the floor, is a press on that enemy, and between two it is the nearer. When the cursor is beside the enemy and not on it, the name of a dropped item or of a floor object under the cursor is taken first, so an item beside a creature can still be picked up. **And a press on open ground can attack:** under keyboard movement it attacks toward the cursor, and under mouse movement it does so while Left Shift is held and is a walk otherwise. Holding the button keeps attacking toward wherever the cursor then points. Opening a menu screen or pausing the game ends an attack being held, on an enemy or on open ground. The next press starts a new one, and so does a button still held down when a paused game runs again. Both are the same for every weapon. With the basic attack converted into a skill gadget or trap, only a press on an enemy places one. This answers the project owner's play test of 2026-11-26, "it's too strict with where the mouse cursor has to be, so you can't really run and gun because it just doesn't fire" (issue #2949).
 
   
 
@@ -209,7 +215,7 @@ The following are default controls. Players with multiple damage types can map m
 
 | Input | Action |
 | :-: | :-: |
-| LMB | Attack the enemy under the cursor, pick up the dropped item under the cursor, or move to the point clicked. Which one is decided by what is under the cursor. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
+| LMB | Attack the enemy under or beside the cursor, pick up the dropped item under the cursor, or move to the point clicked. Which one is decided by what is under the cursor. With Left Shift held, a press on open ground attacks toward the cursor instead of moving. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
 | Left Shift | Held: stand still. Abilities fire without the character moving. |
 | RMB | Heavy ability |
 | Q | Special ability |
@@ -243,7 +249,7 @@ WASD moves the character, so the Support ability moves off W to 1. The left mous
 | Input | Action |
 | :-: | :-: |
 | WASD | Directional movement |
-| LMB | Attack the enemy under the cursor, or pick up the dropped item under the cursor. It does not move the character; the keys do that. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
+| LMB | Attack the enemy under or beside the cursor, pick up the dropped item under the cursor, or attack toward the cursor on open ground. It does not move the character; the keys do that. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
 | Left Shift | Held: stand still. Abilities fire without the character moving. |
 | RMB | Heavy ability |
 | Q | Special ability |
@@ -279,12 +285,12 @@ WASD moves the character, so the Support ability moves off W to 1. The left mous
 **Esc closes what is open first, and only Esc with nothing open pauses.** It is the same in both control schemes, and it is not in the two tables above, which list the bindings `tools/generate_input_assets.py` makes: Esc is read by the player controller itself, so that it reaches the game while the game is paused.
 
 - **A screen open:** Esc closes every open screen -- the inventory, the character sheet, the passive tree, the skill choice screen, the loot filter screen, the empire map, a city, the empire upgrade tree, the forge and the merchant -- and the floor object's choice panel, which it closes as its leave button does, choosing nothing. It does not put the pause screen up. In a dungeon the menu screens held the pause (below), so with them closed the game runs. The floor map on Tab is not a screen; it stays.
-- **Nothing open:** Esc pauses the game and shows the pause screen: "Paused", a Resume button, and "Esc resumes as well".
+- **Nothing open:** Esc pauses the game and shows the pause screen: "Paused", a Resume button, and "Esc resumes as well". Under them are the settings of this machine: the Interface size, and since 2026-12-21 the Master, Combat and Voices volumes, 0% to 100% in steps of 10.
 - **The pause screen up:** Esc, or Resume, takes it down and lets the game run again -- unless a menu screen is still open in a dungeon, which keeps the game paused until it closes. Esc decides by whether the pause screen is up, not by whether the game is paused, so in a dungeon Esc on an open inventory closes the inventory rather than "resuming" a game the inventory holds.
 
 **Everything in play stops while paused**, because the pause is the engine's own: the world stops ticking its actors and its timers, and its clock stands still. Combat, creature brains, cooldowns, damage over time, ground zones, projectiles, buffs and debuffs, and every dungeon timer (The Reaper's ten seconds, the floor's clocks) stop together, and go on from where they were. Nothing in play runs on the real clock. The player's own frame takes nothing while paused: no material is swept up and no attack is swung. The interface does not pause, so the pause screen works.
 
-**The empire does not run in real time, so there is nothing more to stop there.** Days pass only by what the player does: a floor walked, a death, a craft at the forge, a respec of the empire upgrade tree. On the empire map Esc closes the map, and a second Esc pauses as anywhere else.
+**The empire does not run in real time, so there is nothing more to stop there.** Days pass only by what the player does: a floor walked, a death, a craft at the forge, a respec. On the empire map Esc closes the map, and a second Esc pauses as anywhere else.
 
 **A pause is never saved.** The game saves itself on a clock and on events (Save System Design, section 6). The clock stops with the game, and play, which raises the events, has stopped too, so the game writes nothing during a pause (a console command that changes the character still writes it, as it is); nothing a record holds says whether the game was paused, and a game loaded or continued always starts running. Quitting from a pause keeps what the last save held, as quitting at any other moment does.
 
@@ -488,6 +494,13 @@ the Cataclysm dungeon ends the run in the game since 2026-12-04 (issue
 [#3034](https://github.com/sdubois777/Cataclysm/issues/3034)): the next run begins at
 once at the same tier, against the same Cataclysms, and its map says the last run was
 lost. The Last Stand is not built yet (issue #43).
+
+  
+
+**Being killed by your corrupted double ends the run in the game since 2026-12-21 (issue
+[#2693](https://github.com/sdubois777/Cataclysm/issues/2693)), in any dungeon.** The next run begins at once at the same
+tier, against the same Cataclysms, and its map says who killed the character, on which floor of which dungeon. What
+counts as the double's kill is under "What crossing it does" in section VII.
 
   
 
@@ -715,7 +728,7 @@ A player carrying several damage types will have far more skills available than 
 | Heavy Attack (RMB) | No cooldown: each use takes 1.2 to 2.2 swings at the weapon's own attack speed, so attack speed shortens it. More impactful hits with slower or longer animations. Often the primary damage button. |
 | Special (Q) | Highly varied — traps, deployables, grenades, pets, terrain effects. Defines playstyle more than any other slot. |
 | Support (W) | Buffs, shields, stances, curses, banners. Shorter to medium duration utility. |
-| Aura (E) | Persistent AOE effect centered on the player. Reserves maximum mana (health under Water to Blood) while active, and costs nothing per second. Toggled on and off. |
+| Aura (E) | Persistent AOE effect centered on the player. Reserves a percentage of maximum mana (of maximum health under Water to Blood) while active, and costs nothing per second. Toggled on and off. |
 | Ultimate (R) | High-impact, long cooldown. Reserved for critical moments or boss phases. |
 | Movement (Space) | Gap closers, escapes, repositioning tools. Some also deal damage or deploy effects on use. |
 
@@ -747,11 +760,33 @@ Every skill deals a percentage of **weapon damage**, which means the weapon's ow
 
   
 
-**EVERY SKILL STATES ITS OWN FIGURE, AND THE TABLE ABOVE IS WHAT A SKILL FOR THAT SLOT IS TYPICALLY WORTH.** It is guidance for whoever writes a skill rather than a rule the game applies. Four skills already stated their own before this was general: Skull Splitter says 500% weapon damage, Annihilator says 300%, Bulwark caps stored damage at 200%, and Haymaker's wall impact adds 100%. **The Ultimate range above is exactly those two Ultimates**, so it is read off the design rather than chosen.
+**EVERY SKILL STATES ITS OWN FIGURE, AND THE TABLE ABOVE IS WHAT A SKILL FOR THAT SLOT IS TYPICALLY WORTH.** It is guidance for whoever writes a skill rather than a rule the game applies. Four skills already stated their own before this was general: Skull Splitter says 500% weapon damage, Annihilator says 300% for its closing blow, Bulwark caps stored damage at 200%, and Haymaker's wall impact adds 100%. **The Ultimate range above is exactly those two Ultimates**, so it is read off the design rather than chosen.
 
   
 
 **A SKILL THAT DOES MORE THAN HIT GIVES UP HIT FOR IT, AND A SKILL THAT REACHES MORE DEALS LESS TO EACH TARGET.** Ruled by the owner on 2026-12-03 ("3 is the correct way, it's what makes every skill interesting and makes people want to play different builds instead of the 5 op builds every season"). Each skill's figure is solved so that what one use of it is worth, at the reference conditions, fits a budget: the slot's figure, scaled by the square root of how far the skill reaches against the slot's middle skill, and raised a tenth for a skill that needs a setup, costs its user health or is charged while standing still. What the use is worth counts its hit at the conditions it rewards (from behind, against armour, on a burning target), its ground, its ailment, a debuff that raises the damage its target takes, its control, and what it does to minions or on a kill. One scale per slot keeps the slot's middle skill at the slot's figure, so the method moves damage between skills and does not cut the slot. Two skills share a figure only when they do the same thing. A roll keeps its spread around the new figure and a ramp keeps its ratio. **The Heavy slot is set this way first**: its 38 strikes and projectiles run from 106% (Sentence) to 311% (Gut Wire), which is why its band opens to 100%. The other slots keep their figures until their turn. The method, its reference conditions and every judgement are in `tools/skill_damage.py` and `docs/DECISIONS.md` (2026-12-03, per-skill damage).
+
+  
+
+**AN ULTIMATE THAT KEEPS ITS USER FROM ATTACKING DEALS 450% FOR EVERY SECOND IT LASTS**, to an enemy that takes every strike. The owner's ruling of 2026-12-21, after they had found that such an Ultimate "does basically nothing, which feels pretty bad considering the cost": all its strikes together dealt about what one hit of the slot's 400% deals, although its user can use nothing but movement skills and auras until it ends. Built for all eleven on 2026-12-22:
+
+| Ultimate | Weapon | To one enemy | In all | Lasts |
+|---|---|---|---|---|
+| Everywhere at Once | Demonic Dagger | 13 × 140% | 1,820% | 4 s |
+| Danse Macabre | Death Sword | 13 × 140% | 1,820% | 4 s, up to 8 |
+| Bladestorm | War Sword | 7 × 195% | 1,365% | 3 s |
+| Annihilator | War Greataxe | 7 × 150% + 300% | 1,350% | 3 s |
+| Pyroclasm | Demonic Greataxe | 7 × 150% + 300% | 1,350% | 3 s |
+| Pandemic | Pestilence Fist | 7 × 150% + 300% | 1,350% | 3 s |
+| Whirlwind of Steel | War Whip | 9 × 200% | 1,800% | 4 s |
+| Many Arms | Void Whip | 9 × 200% | 1,800% | 4 s |
+| The Whole Weight | Demonic Greatsword | one blow | 1,350% | 3 s of wind-up |
+| Worldbreaker | War Warhammer | one blow | 675% | 1.5 s of wind-up |
+| Pale Rider | Death Spear | one blow | 675% | 1.5 s of riding |
+
+**It costs what one hit of 400% over its reach costs**, plus half its ground; a flicker (the first two) is priced as reaching one enemy. **An Ultimate that leaves its user free to attack keeps its figure**, because its damage comes on top of theirs. So does a copy: when a trap, a gadget or an enchantment uses one of the eleven for its owner, that use deals 400% in all.
+
+**What these Ultimates do besides, since the same day.** Every Ultimate waits until a running skill has ended, as every skill but a movement skill and an aura does, whatever its own shape is. The one exception is Iron Fortress in the hands of a player with four points in the Saboteur's Field Engineer. While the two flickers have no enemy left within reach their user can use any other skill too, and that ends the flicker and its safety; if new enemies come within 10 meters it goes on to them. A flicker's cooldown starts when it ends. Burning ground does not hurt a character while nothing can touch it. `docs/DECISIONS.md`, 2026-12-22.
 
   
 
@@ -781,7 +816,7 @@ Two things limit how often a skill is used: a cooldown in seconds, and a mana co
 
   
 
-**The table below is the slots' reference figures, not what a skill pays.** It is what a typical skill in each slot was designed around, and the pricing method is built on it: a damage skill pressed on cooldown spends 10 mana a second, the Heavy Attack 10 for every second of its use at the weapon's own attack speed (the slot's reference: 12 for a use of 1.5 swings; 2026-12-16), and an Ultimate is priced against a 400% hit over a 6 m area at 150 mana and 20 seconds. The method, its constants and every judgement made on top of it are in `docs/DECISIONS.md` (2026-12-03) and `tools/skill_costs.py`. The game still falls back to a slot's figure for a skill stating none; since that ruling no named skill outside the Aura slot does. **A skill whose damage is set per skill (the Heavy slot, so far) is priced from its budget rather than from its hit**, so two skills worth the same cost the same and a skill does not also save mana for the hit it gave up; the slot's average cost stays where it was. **A ground counts for half its duration**, since an enemy does not stand in it the whole time; that is a judgement, made with the per-skill damage ruling.
+**The table below is the slots' reference figures, not what a skill pays.** It is what a typical skill in each slot was designed around, and the pricing method is built on it: a damage skill pressed on cooldown spends 10 mana a second, the Heavy Attack 10 for every second of its use at the weapon's own attack speed (the slot's reference: 12 for a use of 1.5 swings; 2026-12-16), and an Ultimate is priced against a 400% hit over a 6 m area at 150 mana and 20 seconds. An Ultimate that deals 450% a second (above) costs what one hit of 400% over its own reach costs, however often it strikes: 234 mana and 31.3 seconds for Many Arms, the only one so far (2026-12-21). The method, its constants and every judgement made on top of it are in `docs/DECISIONS.md` (2026-12-03) and `tools/skill_costs.py`. The game still falls back to a slot's figure for a skill stating none; since that ruling no named skill outside the Aura slot does. **A skill whose damage is set per skill (the Heavy slot, so far) is priced from its budget rather than from its hit**, so two skills worth the same cost the same and a skill does not also save mana for the hit it gave up; the slot's average cost stays where it was. **A ground counts for half its duration**, since an enemy does not stand in it the whole time; that is a judgement, made with the per-skill damage ruling.
 
   
 
@@ -793,7 +828,7 @@ Two things limit how often a skill is used: a cooldown in seconds, and a mana co
 | Special | 5s | 3–10s | 40 |
 | Movement | 5s | 3–10s | 20 |
 | Ultimate | 20s | 12–40s | 150 |
-| Aura | none | — | reserves 50 while on; nothing per use |
+| Aura | none | — | reserves 25% of maximum mana while on; nothing per use |
 
   
 
@@ -805,7 +840,7 @@ Two things limit how often a skill is used: a cooldown in seconds, and a mana co
 
   
 
-**The numbers above are quoted at level 100, and scale down with character level**, all but the Aura's reservation, which is flat and is described below. A cost that never moved would be crippling at level 1 and beneath notice at level 100, because a Ravager's mana pool runs from 40 to 436. Costs ride the default mana progression, so a skill takes the same share of a pool at both ends. What the player reads is still a flat quantity of mana.
+**The numbers above are quoted at level 100, and scale down with character level**, all but the Aura's reservation, which is a percentage of maximum mana and is described below. A cost that never moved would be crippling at level 1 and beneath notice at level 100, because a Ravager's mana pool runs from 40 to 436. Costs ride the default mana progression, so a skill takes the same share of a pool at both ends. What the player reads is still a flat quantity of mana. **They are also quoted at skill level 1.** The skill's own level raises its mana cost by 1.0216 a level, to about 1.5 times at skill level 20 (the owner's ruling of 2026-12-21; "What a Skill Levels" in section V).
 
   
 
@@ -822,7 +857,7 @@ The basic attack returns 6 mana each time it lands. At a typical 1.3 attacks per
   
 
   - **The basic attack is one button and no rotation.** It is held on a target rather than pressed repeatedly, and it is income for being in a fight rather than a filler action.
-  - **The Heavy Attack is affordable from mana regeneration alone.** Used again the moment each use ends, at a weapon's base attack speed, it costs about 10 mana per second against the 10.9 per second a character regenerates at level 100. It works with no basic attacks landing at all. Mana on hit pays for the other slots, so it is a supplement and never the thing that makes the primary damage button function.
+  - **At skill levels 1 to 3 the Heavy Attack is affordable from mana regeneration alone.** Used again the moment each use ends, at a weapon's base attack speed, it costs about 10 mana per second against the 10.9 per second a character regenerates at level 100. It works with no basic attacks landing at all. From skill level 4 a level 100 character spends more than it regenerates: 12.6 mana per second at skill level 10 and 15.6 at skill level 20. Used without a pause at skill level 20 it empties a full pool of 644 mana in about 137 seconds. To go on without end, the player spends about a fifth of the time on the basic attack instead, about two swings for every five Heavy Attacks; the two cannot be used at once. That is still far from five weak uses for one real one. Until 2026-12-21 a skill's level lowered its mana cost, and regeneration alone paid for the Heavy Attack at every level.
 
   
 
@@ -838,37 +873,39 @@ The basic attack returns 6 mana each time it lands. At a typical 1.3 attacks per
 
   
 
-Using every skill the moment it returns costs 36.15 mana per second at the slots' reference figures, the Heavy Attack's 12 every 1.5 swings of a weapon striking 1.3 times a second among them (35.75 until 2026-12-16, when it was 15 every 1.5 seconds), the same for all three classes because the costs are flat. With each skill's own figures it depends on the weapon: across the 38 weapon kits, one weapon's five priced skills cost 17.2 to 37.5 mana per second, 34.1 at the median (measured 2026-12-03, before Heavy skills lost their cooldowns; not measured since). So a character can spend everything for roughly half a minute and must then choose which skills to keep using. The Ritualist is the exception and is meant to be: sustaining its whole kit is what its mana pool and regeneration are for.
+Using every skill the moment it returns costs 36.15 mana per second at the slots' reference figures, the Heavy Attack's 12 every 1.5 swings of a weapon striking 1.3 times a second among them (35.75 until 2026-12-16, when it was 15 every 1.5 seconds), the same for all three classes because the costs are flat. With each skill's own figures it depends on the weapon: across the 38 weapon kits, one weapon's five priced skills cost 17.2 to 37.5 mana per second, 34.1 at the median (measured 2026-12-03, before Heavy skills lost their cooldowns; not measured since). **Those are skill level 1's costs.** With every skill at level 20 the reference kit costs 54.3 mana per second, and everything on cooldown lasts a Ravager 12 seconds, a Masochist 19 and a Ritualist 65. So at skill level 1 a character can spend everything for roughly half a minute and must then choose which skills to keep using. The Ritualist is the exception and is meant to be: sustaining its whole kit is what its mana pool and regeneration are for.
 
   
 
-**An aura reserves mana while it is on, and costs nothing else.** Switching one on costs nothing, and it costs nothing a second. While it is on it reserves **50 maximum mana at skill level 1**. The aura skill's own level lowers that by the cost factor every skill cost has, 0.9642 a level, to **about 25 at skill level 20**. It never grows with the character's level, which is what makes an aura hard to hold early and easy to hold late.
+**An aura reserves mana while it is on, and costs nothing else.** Switching one on costs nothing, and it costs nothing a second. While it is on it reserves **25% of maximum mana at skill level 1**. The aura skill's own level lowers that by the factor every reserve and Fervour cost has, 0.9642 a level, to **about 12.5% at skill level 20**. A percentage, because the owner asked for one on 2026-12-02 (issue #3021): "Aura abilities should change to be a % of your maximum mana I think". What makes auras easier to hold as a character grows is therefore the aura's own skill level and the stats that lower a reservation; more maximum mana does not lower the share an aura takes.
 
   
 
   - **Reserved mana cannot be spent.** Maximum mana is unchanged. Current mana is held at or below the maximum less what is reserved, and regeneration refills only to that ceiling. A condition that reads a percentage of mana reads it against the unreserved maximum.
   - **Switching an aura on needs room against the maximum**, not against current mana: the unreserved maximum must be at least the aura's reservation.
-  - **A held aura's reservation follows the skill and the stats while it is on.** A skill level gained, or a reduction put on or taken off, moves it at once (ruled 2026-11-27). If it grows past what is unreserved, current mana is held to the new ceiling and the aura stays on; only a reservation larger than the whole maximum switches it off.
+  - **A held aura's reservation follows the skill and the stats while it is on.** A skill level gained, or a reduction put on or taken off, moves it at once (ruled 2026-11-27), and a change to maximum mana moves it within a second. If it grows past what is unreserved, current mana is held to the new ceiling and the aura stays on; only when the auras together would reserve more than the whole maximum is the newest switched off. A maximum that falls switches none off, because every reservation falls with it.
   - **The key an aura sits on does not change its reservation.** A skill keeps the numbers of the slot it was made for on any key (ruled 2026-10-25), and the Ultimate key has no doubling of its own: the draft that said it did was corrected on 2026-11-27. Timed auras such as Living Pyre reserve nothing and pay their slot's cost once.
-  - **Under Water to Blood**, where maximum mana is 0, an aura reserves the same number of health points instead, as every cost converts one for one under that option. The row that lets a skill spend 3 health for each mana when mana is short does not apply to a reservation, which is not a payment that runs short (ruled 2026-11-27).
-  - **Three stats lower it**, in this order: `mana_reserve_reduction`, a flat amount off each aura; `mana_reserve_percent_less`, percents that are summed, a negative one raising the reservation; and `mana_reserve`, "more" rows that each multiply. The summed percent reduction stops at 75%, and no aura reserves less than 1. **The same 75% cap holds for Fervour's summed reduction.**
+  - **Under Water to Blood**, where maximum mana is 0, an aura reserves the same percentage of maximum health instead (ruled 2026-12-21; the same number of points until then). **Reserved health counts as missing health**, because every condition reads health against the whole maximum. So two auras at skill level 1 hold half of the health, and every effect that works "at or below half health" is then always on. That is the rule as it stands and it costs half the health; it could be too strong, and play will say. At skill level 2 two auras hold a little less than half, and three auras hold half or more up to skill level 12. One point of health always stays unreserved, so four auras at skill level 1, which is the whole of it, do not fit. Health that a worn row reserves ("80%-99% of your health is reserved", "Each minion reserves 100-500 hp") is not room for an aura either: with too little left the aura cannot be switched on, and putting such a row on switches the newest aura off (ruled 2026-12-21). The row that lets a skill spend 3 health for each mana when mana is short does not apply to a reservation, which is not a payment that runs short (ruled 2026-11-27).
+  - **Three stats lower it**, in this order: `mana_reserve_reduction`, points of percentage off each aura ("Each aura you hold reserves 2.5%-7.5% less of your maximum mana"); `mana_reserve_percent_less`, percents that are summed, a negative one raising the reservation; and `mana_reserve`, "more" rows that each multiply. The summed percent reduction stops at 75%, and no aura reserves less than 1 mana. **The same 75% cap holds for Fervour's summed reduction.**
 
   
 
-The project owner asked for it on 2026-11-27, choosing "Reserve, don't drain": "I think we may need to adjust the mana cost of auras across the board. I have a lvl 100 character with 500+ mana and I can't even keep my auras going. That feels a bit extreme. It should be difficult to maintain them at low levels, but get easier. Players will likely be running more than one at a time, and right now that's impossible." **The numbers -- 50, the halving by skill level 20, the 75% cap and the floor of 1 -- are the coordinating session's rulings within the owner's delegation**, not the owner's own. The shape is Path of Exile 2's Spirit, a flat reservation lowered by the skill's level. Until 2026-11-27 an aura drained 20 mana a second instead, scaled with character level like every other cost, so at level 100 only the Ritualist's regeneration could keep one on.
+The project owner asked for it on 2026-11-27, choosing "Reserve, don't drain": "I think we may need to adjust the mana cost of auras across the board. I have a lvl 100 character with 500+ mana and I can't even keep my auras going. That feels a bit extreme. It should be difficult to maintain them at low levels, but get easier. Players will likely be running more than one at a time, and right now that's impossible." **The numbers -- 25%, the halving by skill level 20, the 75% cap and the floor of 1 -- are the coordinating session's rulings within the owner's delegation**, not the owner's own, and are first guesses. Path of Exile reserves percentages of mana the same way: 50% for Wrath, Hatred, Grace and Determination, 25% for Herald of Ash and Herald of Ice. From 2026-11-27 to 2026-12-21 an aura reserved a flat 50. Until 2026-11-27 an aura drained 20 mana a second instead, scaled with character level like every other cost, so at level 100 only the Ritualist's regeneration could keep one on.
 
   
 
-**How many auras fit, with no gear and no attribute points**, each at skill level 1 and reserving 50, keeping enough unreserved mana for one Ultimate and one Special at that level's costs (190 at level 100). The Default line is every class without its own mana line: the Masochist, Shadow, Soul Collector, Bulwark, Berserker and Saboteur. Mind, gear and the aura's own level all raise these counts, so they are the floor. At high level the six keys and the damage types a character carries bind before mana does.
+**How many auras fit, with no gear and no attribute points**, by the auras' own skill level, keeping enough unreserved mana for one Ultimate and one Special at skill level 1's costs (190 at level 100). The Default line is every class without its own mana line: the Masochist, Shadow, Soul Collector, Bulwark and Berserker. The counts at skill level 1 are the same at character levels 1, 20, 50 and 100, but for the Singularity and the Saboteur, who fit 3 at character level 1. The stats that lower a reservation raise these counts. More maximum mana raises them only by making the Ultimate and the Special a smaller share of it, and never past the last row.
 
   
 
-| Class line | Level 1 | Level 20 | Level 50 | Level 100 | First level one fits |
+| Class line, at character level 100 | Aura skill level 1 (25%) | 5 (21.6%) | 10 (18.0%) | 15 (15.0%) | 20 (12.5%) |
 | :-- | :-: | :-: | :-: | :-: | :-: |
-| Default line | 0 (50 mana) | 2 (164) | 4 (344) | 9 (644) | 5 |
-| Ravager | 0 (40) | 1 (116) | 2 (236) | 4 (436) | 13 |
-| Necromancer | 1 (70) | 3 (241) | 8 (511) | 15 (961) | 1 |
-| Ritualist | 1 (90) | 5 (318) | 11 (678) | 21 (1,278) | 1 |
+| Default line (644 mana) | 2 | 3 | 3 | 4 | 5 |
+| Ravager (436) | 2 | 2 | 3 | 3 | 4 |
+| Singularity and Saboteur (753) | 2 | 3 | 4 | 4 | 5 |
+| Necromancer (961) | 3 | 3 | 4 | 5 | 6 |
+| Ritualist (1,278) | 3 | 3 | 4 | 5 | 6 |
+| Any class, the whole pool given to auras | 4 | 4 | 5 | 6 | 7 |
 
   
 
@@ -904,13 +941,13 @@ Each class tree has approximately 74 nodes, 15 keystones (the Shadow has 16: Qui
 | Keystones | Single-point investments that fundamentally change how a mechanic works. Build-defining. Require full investment in a parent node. |
 | Capstones | One per tier (25/50/100/200 pts). Player chooses one of three options per tier. Escalating power from identity declaration to god-tier mechanics. |
 
-**A threshold or a step, never a fraction.** A basic node's bonus at mid-investment reads "At N points: ..." and is granted whole from that point. A per-point value below 1 is written instead as a whole number "for every N points", granted at every Nth point: Brutal Determination's "+1% Life Leech for every 2 points" is 5% at ten points. The project owner chose steps over fractional values on 2026-11-24.
+**Every point pays, and a threshold comes on top.** Each point put into a basic node gives something from the first point: no node needs several points before it pays anything. A per-point value may be a decimal: Brutal Determination reads "+0.5% Life Leech per point", 5% at ten points. No node says "for every N points". A bonus at mid-investment, "At N points: ...", is granted whole from that point and is welcome beside a part every point pays. The project owner, on 2026-12-20: "I don't mind threshold nodes, I think they're interesting ways to encourage players to invest more into nodes they otherwise wouldn't. However, they have to also provide something for every point invested. So the only effect can't be, "at 10 points 50% more damage" because that means you get nothing for 9 of those 10 points." That ruling reversed the choice of 2026-11-24 of whole-number steps "for every N points" over values below 1. The every-point-pays batch ([#3480](https://github.com/sdubois777/Cataclysm/pull/3480)) rewrote the last such nodes as one row a point with the same total at full points, and `test_no_node_says_for_every_n_points` fails on any node sentence that says it.
 
-**Keystones are upgrades by default**, and a tree keeps at most one or two that convert one thing into another; the Masochist's are The Reckoning and Point of No Return. **Each tree names a core count, and one option at every capstone tier scales with it**: the Masochist's Fervour held, the Ravager's enemies within 4 metres, the Ritualist's minions held. A mechanic of the class's own belongs on a keystone or a capstone, with one recorded exception: the Ritualist's starting node keeps "cursed enemies rise as imps", because that is how a Ritualist with no summon skill fills Fervour at all. Ruled 2026-11-24; `docs/DECISIONS.md` has the entry.
+**Keystones are upgrades by default**, and a tree keeps at most one or two that convert one thing into another; the Masochist's are The Reckoning and Point of No Return. **Each tree names a core count, and one option at every capstone tier scales with it**: the Masochist's Fervour held, the Ravager's enemies within 4 metres, the Ritualist's and the Necromancer's minions held, the Berserker's maximum Fervour, the Saboteur's traps and gadgets on the battlefield. **A trap or a gadget is not one of the Ritualist's "minions held"**, since 2026-12-21: the eight nodes and options of that tree which count minions say "not counting traps and gadgets", and its other minion nodes go on reaching both. A mechanic of the class's own belongs on a keystone or a capstone, with one recorded exception: the Ritualist's starting node keeps "cursed enemies rise as imps", because that is how a Ritualist with no summon skill fills Fervour at all. Ruled 2026-11-24; `docs/DECISIONS.md` has the entry.
 
-**"Cannot be reduced" drops each reducing effect on its own and keeps every bonus.** The Ravager's Relentless reads "Your Movement Speed and Attack Speed cannot be reduced by any effect": every row that would lower either speed is ignored, one by one, and every increase still counts, so +12% beside -40% gives +12% for both speeds, and Cripple and Wither do not slow the holder at all. It is not a floor at the character's own speed, which would take the earned 12% away with the slow. Unstoppable's "cannot be slowed while an enemy is within 4 metres" and Nothing Moves You's clause at 50 or more Fervour share the movement half of the rule. A character without any of them sums its speed rows as every character does. Ruled by the coordinating session on 2026-11-24.
+**"Cannot be reduced" drops each reducing effect on its own and keeps every bonus.** The Ravager's Relentless reads "Your Movement Speed and Attack Speed cannot be reduced by any effect": every row that would lower either speed is ignored, one by one, and every increase still counts, so +12% beside -40% gives +12% for both speeds, and Cripple and Wither do not slow the holder at all. It is not a floor at the character's own speed, which would take the earned 12% away with the slow. Unstoppable and Nothing Moves You share the movement half of the rule: both read "nothing lowers your Movement Speed", Unstoppable while an enemy is within 4 metres and Nothing Moves You at 50 or more Fervour. The Necromancer's Ringed in Bone reads "nothing lowers your Movement Speed except using a skill" while five or more minions are within 6 metres: it stops every slow, and the slow of the character's own skill use stays. A character without any of them sums its speed rows as every character does. Ruled by the coordinating session on 2026-11-24.
 
-**"Melee range" in a node is 4 metres.** Warmonger's "each enemy within melee range" and Cut and Run's "for each enemy within melee range" count enemies within 4 metres of the character, the reach the trees already use for enemies near a character in melee: the Ravager's core count of enemies within 4 metres, and Reprisal Wave's sphere. Ruled by the coordinating session on 2026-11-25.
+**"Melee range" in a node is 4 metres.** Warmonger's "each enemy within melee range" counts enemies within 4 metres of the character, the reach the trees already use for enemies near a character in melee: the Ravager's core count of enemies within 4 metres, and Reprisal Wave's sphere. Ruled by the coordinating session on 2026-11-25.
 
   
 
@@ -936,17 +973,19 @@ Each class tree has approximately 74 nodes, 15 keystones (the Shadow has 16: Qui
 | Skill trap | A slot converted into a trap | 5 |
 | Foul Wake's decoy | An enchantment on Foul Wake | 5, a judgement: the skill trap's and the Effigy's figure, for a 3 second decoy |
 
-Those seven figures are judgements under the owner's delegation of unstated numbers, sized by how long each kind stands and how strong it is; `docs/DECISIONS.md` has the research. The skill gadget's 15 and the skill trap's 5 are their figures at level 1 of the skill in their slot: each level of that skill multiplies them by 0.9642, as it multiplies a skill's own reserve, and one already standing is re-priced when the skill levels (issue #2802). **The army cap is the pool itself** rather than a separate number, so the Ritualist's 150 holds five Common thralls, or three imps and four Common thralls, or one Herald thrall and two Common ones, and every point of maximum Fervour a tree grants is progress toward one more. **A thrall's reserve rises with the rarity of the creature taken**: Common 30, Elite 45, Legendary 60 and Herald 90, the row's figure times 1, 1.5, 2 and 3, before the level and the reductions below. The owner's ruling of 2026-11-24, "Reserve grows with rarity": "A thrall's Fervour reserve rises with its rarity, e.g. Common 30, Elite 45, Legendary 60, Herald 90. A Herald thrall takes most of your pool, so it is a choice between one monster and an army." The figures are the example's, a judgement recorded in `docs/DECISIONS.md`: each rung costs less than the power it adds, so a rarer thrall stays worth taking, and a Herald holds back 60% of a Ritualist's pool. **Every kind holds its reserve back from the moment it is taken or made, except the War gadgets**, which reserve nothing yet because the War classes are not being built; issue #1934 carries them. The Fervour a character can spend is its maximum less everything held back, and Fervour above that is cut at once and not returned. A new thrall, imp, minion, gadget or trap is refused, with nothing made and nothing destroyed, unless its reserve fits in the maximum beside what is already held. **The one exception is a thrall taken, by Subjugate or by the Ritualist keystone Dominion**: when the pool has no room for it, the oldest minion or thrall the player holds is released, and the next oldest if that is not enough, until it fits, and the take happens (the owner's ruling of 2026-11-24, issue #2856, "Replace the oldest"). Oldest is whichever was summoned or taken earliest; a deployable machine is never released. A released follower leaves as it does when the player leaves the dungeon: it does not die, so nothing a death sets off answers it. When even releasing every minion and thrall would not make room, nothing is released and the take is refused. **That is the only limit on how many of a kind stand.** The owner ruled on 2026-11-20 that nothing which reserves the class resource has a count cap besides: "We shouldn't be putting arbitrary limits on any of those things that reserve the class resource, since that's limiting on its own". So a fourth imp stands beside three, a sixth trap beside five, and a second Warhound or Tyrant's Minion beside the first, each reserving its own, and nothing is destroyed to make room, except by a thrall's take, above. Only the War gadgets keep their counts, under the no-War rule, until issue #1934. Moving a skill gadget holds nothing more, because the slot's press is how that one gadget is placed and moved, not a count. A lifetime is not a count either: a risen imp still lasts 20 seconds. Crowned takes 5 off every kind's figure, and then the percentages that reach the kind come off what is left, added into one figure first: The Swarm's "Your minions reserve 12% reduced Fervour", and the enchantments "Your minions reserve 15%-30% reduced Fervour", "Your deployables reserve 15%-30% reduced Fervour" and "Your traps reserve 5%-25% reduced Fervour", with "Your minions reserve 25%-65% increased Fervour" counting against them. A reserve is never below 1. The Ritualist keystone Hive Mind's "10 more fervour" is added to each follower's reserve after all of that (the owner's Ritualist tree edit of 2026-12-20). Those are what raised a count cap until the caps went, each sized to let a player hold about as many more as its old bonus did. The Fervour bar shows the held part at its right end, and it is drawn for any character holding a reserve, whether or not it has a generator. Issues #1160 and #2787 built this.
+Those seven figures are judgements under the owner's delegation of unstated numbers, sized by how long each kind stands and how strong it is; `docs/DECISIONS.md` has the research. The skill gadget's 15 and the skill trap's 5 are their figures at level 1 of the skill in their slot: each level of that skill multiplies them by 0.9642, as it multiplies a skill's own reserve, and one already standing is re-priced when the skill levels (issue #2802). **The army cap is the pool itself** rather than a separate number, so the Ritualist's 150 holds five Common thralls, or three imps and four Common thralls, or one Herald thrall and two Common ones, and every point of maximum Fervour a tree grants is progress toward one more. **A thrall's reserve rises with the rarity of the creature taken**: Common 30, Elite 45, Legendary 60 and Herald 90, the row's figure times 1, 1.5, 2 and 3, before the level and the reductions below. The owner's ruling of 2026-11-24, "Reserve grows with rarity": "A thrall's Fervour reserve rises with its rarity, e.g. Common 30, Elite 45, Legendary 60, Herald 90. A Herald thrall takes most of your pool, so it is a choice between one monster and an army." The figures are the example's, a judgement recorded in `docs/DECISIONS.md`: each rung costs less than the power it adds, so a rarer thrall stays worth taking, and a Herald holds back 60% of a Ritualist's pool. **Every kind holds its reserve back from the moment it is taken or made, except the War gadgets**, which reserve nothing yet because the War classes are not being built; issue #1934 carries them. The Fervour a character can spend is its maximum less everything held back, and Fervour above that is cut at once and not returned. A new thrall, imp, minion, gadget or trap is refused, with nothing made and nothing destroyed, unless its reserve fits in the maximum beside what is already held. **One exception is a thrall taken, by Subjugate or by the Ritualist keystone Dominion**: when the pool has no room for it, the oldest minion or thrall the player holds is released, and the next oldest if that is not enough, until it fits, and the take happens (the owner's ruling of 2026-11-24, issue #2856, "Replace the oldest"). Oldest is whichever was summoned or taken earliest; a deployable machine is never released. A released follower leaves as it does when the player leaves the dungeon: it does not die, so nothing a death sets off answers it. When even releasing every minion and thrall would not make room, nothing is released and the take is refused. **Another is a trap placed by a character with the Saboteur keystone Overwhelming Presence**, since 2026-12-21: when the pool has no room for it, the oldest traps that reserve Fervour disappear until it fits, and the new trap deals 50% more damage. They do not go off, so nothing answers them. If all of them would not make enough room, none disappears and the trap is refused. The Saboteur keystones Precision Placement (one placed trap) and Calculated Chaos (a trap that reserves nothing and drains Fervour) have rules of their own, stated by their sentences. **That is the only limit on how many of a kind stand.** The owner ruled on 2026-11-20 that nothing which reserves the class resource has a count cap besides: "We shouldn't be putting arbitrary limits on any of those things that reserve the class resource, since that's limiting on its own". So a fourth imp stands beside three, a sixth trap beside five, and a second Warhound or Tyrant's Minion beside the first, each reserving its own, and nothing is destroyed to make room, except by a thrall's take and under Overwhelming Presence, above. Only the War gadgets keep their counts, under the no-War rule, until issue #1934. Moving a skill gadget holds nothing more, because the slot's press is how that one gadget is placed and moved, not a count. A lifetime is not a count either: a risen imp still lasts 20 seconds. Crowned takes 5 off every kind's figure, and then the percentages that reach the kind come off what is left, added into one figure first: The Swarm's "Your minions reserve 12% reduced Fervour", and the enchantments "Your minions reserve 15%-30% reduced Fervour", "Your deployables reserve 15%-30% reduced Fervour" and "Your traps reserve 5%-25% reduced Fervour", with "Your minions reserve 25%-65% increased Fervour" counting against them. A reserve is never below 1. The Ritualist keystone Hive Mind's "10 more fervour" is added to each follower's reserve after all of that (the owner's Ritualist tree edit of 2026-12-20). Those are what raised a count cap until the caps went, each sized to let a player hold about as many more as its old bonus did. The Fervour bar shows the held part at its right end, and it is drawn for any character holding a reserve, whether or not it has a generator. Issues #1160 and #2787 built this.
+
+**A gadget that casts one of your skills casts it in a volley too.** When something has your gadgets fire at every enemy they can reach at once, such a gadget casts its skill at full damage at every enemy within that skill's reach, and each enemy takes the damage of one of those casts: the others pass it by. An enemy standing in patches of ground from several casts of one volley is damaged by one patch at a time, once a second. The traps one volley places share one record as well, so an enemy that one of them struck does not set off the others. Ruled by the coordinating session on 2026-12-21; `docs/DECISIONS.md` has the entry.
 
 **The pool is one number.** It is the `class_resource` stat in `game/Data/ClassStats.csv`: 100 for every class, and 150 for the Ritualist. Passive nodes that increase maximum Fervour increase that one pool.
 
-**A generator is a set of rates, and each rate is its own stat.** The Masochist's is three: Fervour gained per 1% of maximum health lost to damage, Fervour gained per 1% spent as an ability cost, and Fervour removed per 1% restored by healing. Three rather than one because the tree moves them separately — different nodes increase each of the first two, one node reduces the third, and two keystones trade the first two against each other. Every rate is zero for every class until a tree's starting node grants it, which is what makes that node worth a point. **Damage the energy shield absorbs counts as health lost to damage**, at the same rate and still per 1% of maximum health, so a point of damage fills the same Fervour whether the shield or health takes it, and the rate and the nodes that raise it are unchanged. **The energy shield recharging removes no Fervour**; only health restored does, as before. The project owner decided the first on 2026-11-24 ("the massochist doesn't gain fervour with damage to energy shield, and it should"), and the coordinating session ruled the rate and the recharge the same day; `docs/DECISIONS.md` has the entry, issue #2873.
+**A generator is a set of rates, and each rate is its own stat.** The Masochist's is three: Fervour gained per 1% of maximum health lost to damage, Fervour gained per 1% spent as an ability cost, and Fervour removed per 1% restored by healing. Three rather than one because the tree moves them separately — different nodes increase each of the first two, and two nodes reduce the third. Every rate is zero for every class until a tree's starting node grants it, which is what makes that node worth a point. **Damage the energy shield absorbs counts as health lost to damage**, at the same rate and still per 1% of maximum health, so a point of damage fills the same Fervour whether the shield or health takes it, and the rate and the nodes that raise it are unchanged. **Damage a barrier takes counts the same way.** A barrier is the temporary absorb, whatever gave it. The project owner approved it with the Masochist tree edit of 2026-12-21. **The energy shield recharging removes no Fervour**; only health restored does, as before. The project owner decided the first on 2026-11-24 ("the massochist doesn't gain fervour with damage to energy shield, and it should"), and the coordinating session ruled the rate and the recharge the same day; `docs/DECISIONS.md` has the entry, issue #2873.
 
 **A rate is per percent of maximum health rather than per point of it.** A character with 500 health and one with 5000 both gain 10 Fervour from losing a tenth of themselves. Per point, more health would mean a slower bar, which is the opposite of what the class is for. Two of the six generators are built in code, the Masochist's and the Ritualist's; `docs/DECISIONS.md`, 2026-08-25 and 2026-09-09, records the shape and what the rest would need. The Ravager's is designed and not built, and so are the Bulwark's, the Berserker's and the Saboteur's, which is why the table below has six rows and the code has two. The Ravager's is the largest of the four left: it is the only one whose row states a decay rule, and nothing in the game decays Fervour yet.
 
-**The generator's rates are not the only way Fervour arrives.** A rate is tied to health moving, and individual nodes may grant Fervour for something else entirely. Two do. The Masochist's Low Life keystone grants a flat amount per second while the character is at or below 35% health, from nothing having happened at all; and the first option of its 200 point capstone, The Last Drop, grants a flat amount for every skill cast while the character is below 20% health. Both are separate stats from the three rates and neither is part of any generator, which is why a node can add one without changing what a class's starting node grants.
+**The generator's rates are not the only way Fervour arrives.** A rate is tied to health moving, and individual nodes may grant Fervour for something else entirely. Two examples: the Masochist's Bloodletting grants a flat amount per second while the character is at or below 50% health, from nothing having happened at all; and the first option of its 200 point capstone, The Last Drop, grants a flat amount for every skill cast while the character is below 20% health. Both are separate stats from the three rates and neither is part of any generator, which is why a node can add one without changing what a class's starting node grants.
 
-The nine generators designed so far, one per class, each granted by that class's starting node. The three Death classes' rows were added on 2026-11-24 with their trees, and none of the three is built in code yet:
+The ten generators designed so far, one per class, each granted by that class's starting node. The three Death classes' rows were added on 2026-11-24 with their trees, and the Singularity's on 2026-12-21 with its own:
 
   
 
@@ -955,12 +994,13 @@ The nine generators designed so far, one per class, each granted by that class's
 | Bulwark (War) | Taking hits, blocking, and killing enemies | Fervour decays slowly out of combat |
 | Berserker (War) | 1 per critical strike | Fervour decays at 10 per second after 3 seconds out of combat |
 | Saboteur (War) | Placing a trap or gadget, and one of them dealing damage or triggering | Nothing. Fervour keeps its default of not decaying |
-| Masochist (Demonic) | 1 per 1% of maximum health lost to damage, counting damage its energy shield absorbs as health lost, and 1 per 1% spent as an ability cost | Healing removes Fervour at the same rate, so health regeneration empties it. The energy shield recharging removes none |
+| Masochist (Demonic) | 1 per 1% of maximum health lost to damage, counting damage its energy shield absorbs as health lost, as well as damage a barrier takes, and 1 per 1% spent as an ability cost | Healing removes Fervour at the same rate, so health regeneration empties it. The energy shield recharging removes none |
 | Ravager (Demonic) | 1 for each enemy an attack hits, and 1 per second for every enemy within 4 metres | Fervour decays at 5 per second after 3 seconds with no enemy within 4 metres, so losing contact empties it |
-| Ritualist (Demonic) | 1 per second for each minion held, and 5 when one of them dies | Nothing. Fervour keeps its default of not decaying, which is what lets a thrall reserve it |
+| Ritualist (Demonic) | 1 per second for each minion held, traps and gadgets not counted, and 5 when a minion, trap or gadget of theirs dies | Nothing. Fervour keeps its default of not decaying, which is what lets a thrall reserve it |
 | Soul Collector (Death) | 1 for each enemy it kills, 3 for an Elite, 5 for a Legendary, 8 for a Herald and 15 for a Boss. Enemies its minions, gadgets and traps kill count as its kills, for its Fervour and for every node of its tree that asks about a kill | Fervour decays at 5 per second once 4 seconds have passed since its last kill, or 8 seconds after it kills an Elite or stronger creature, so a pause between kills empties it |
 | Necromancer (Death) | 1 each time an enemy dies within 10 metres of it or to one of its minions | Nothing. Fervour keeps its default of not decaying, which is what lets its minions reserve it |
 | Shadow (Death) | 10 for each enemy it kills, 25 for an Elite or stronger, and 2 for each critical strike | Fervour drains at 10 per second once 4 seconds have passed since its last kill, so a full bar means a run of quick kills |
+| Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each of its hits on a Boss | Fervour decays at 5 per second after 4 seconds without either |
 
   
 
@@ -980,7 +1020,11 @@ The nine generators designed so far, one per class, each granted by that class's
 
   
 
-The node graphs are `docs/Masochist_Class_Tree_Final.json`, `docs/Ravager_Class_Tree_Final.json` and `docs/Ritualist_Class_Tree_Final.json`, which is all three Demonic classes and so all three the vertical slice ships. The other 19 class trees are not designed; issue #24 covers them.
+**It also empties by each generator's own rule, and a sentence about decay that names no class means all of them.** "Your Fervour does not decay", "Fervour decays 8% slower per point" and "Your Fervour starts to decay 1 second later per point" hold for the Ravager's decay, the Soul Collector's and the Shadow's after a kill, the Bulwark's and the Berserker's out of combat, and the Singularity's alike, and so does what pays for Fervour lost to decay. A starting node's own sentence, and one that changes a class's own number, stay with that class. Decided on 2026-12-21, so that a player never has to find out by testing which decay a sentence means.
+
+  
+
+The node graphs are the ten files `docs/<class>_Class_Tree_Final.json`: the three War, the three Demonic and the three Death classes, and the Singularity, the first of the Void's. The other 14 class trees are not designed; issue #24 covers them.
 
   
 
@@ -1004,7 +1048,8 @@ returned.
 This is what Path of Exile 2 does with Weapon Set Passive Points. The alternative
 — refunding the points, as Path of Exile 1 does when a cluster jewel is
 unsocketed — would make a weapon swap an unlimited free respec, and this design
-already sells a class passive respec at the Trainer for a cost in days.
+already sells a class passive respec at the Trainer for a cost in days (Capital
+Services, below).
 
 So a character that spreads across two trees and then wears a weapon carrying one
 damage type is carrying dead points. That is the cost of multiclassing rather
@@ -1090,9 +1135,13 @@ than a fault: the shared pool is what makes spreading thinner mean something.
 
 | Class | Identity |
 | :-: | :-: |
-| Singularity | Manipulates gravity for area control. Creates gravitational anomalies that alter movement and positioning of enemies and allies. |
+| Singularity | Manipulates gravity for area control. Creates gravitational anomalies that alter movement and positioning of enemies. |
 | Avatar of Madness | Induces madness and psychic confusion. Distorts perceptions and drives enemies to hallucination, paranoia, and fear. |
 | The Maw | Consumes items and enemies for Attribute points. Rarity of consumed entity determines the reward. |
+
+  
+
+**The Maw's own rule and the Void Fist's Appetite add up.** As planned, The Maw eats an enemy within 3 metres that its hit leaves below 15% of its health. Appetite kills one that a hit leaves below 10%, for 8 seconds. While a Maw's Appetite runs, it eats below 25%: the two shares are added. Otherwise Appetite would do nothing for the class that eats its enemies, except deal more damage to bosses. Neither kills a boss. The project owner accepted this with the skill's list on 2026-12-21. The Maw has no passive tree yet, so nothing of its own rule is built.
 
   
 
@@ -1299,6 +1348,14 @@ A character has 46 stats, grouped the way the gameplay tag list groups its Stat 
 
   
 
+**Hovering a stat says where it comes from**: its base, every item, gem, enchantment, attribute, passive, running skill, dungeon rule and empire upgrade tree line that is counted in it, each with its amount, and the sum. An upgraded item's line also says what that item would give at +0. What the figure leaves out, because it is for certain skills or for certain moments, is listed apart. The empire upgrade tree raises a character only inside a dungeon, and the text says so on each stat the tree can raise.
+
+  
+
+**One line more stands at the end of the Offence group: attack damage.** It is the weapon's and not the character's, so it is not one of the 46, and it is shown because a weapon's upgrades raise it. It is one figure for both hands, and every skill deals a percentage of it, whichever weapon the skill comes from: two weapons' damage is summed, as Dual Wielding sets out.
+
+  
+
 The tag list also has entries for defence against melee, ranged and spell damage. Those are **scopes that modifiers target**, not separate lines on the sheet. An enchantment reading "you cannot evade or block melee attacks" targets a scope; it does not describe a stat a character has.
 
   
@@ -1312,7 +1369,7 @@ Attributes only scale. A stat therefore needs a base value before any attribute 
 | Source | Stats |
 | :-: | :-- |
 | The class | Vitals, recovery, defences, resistances, movement speed, area of effect, and the three damage over time stats |
-| The equipped weapon | Attack speed, and off this sheet, attack range and attack damage |
+| The equipped weapon | Attack speed; attack damage, which has a line beside the 46; and off this sheet, attack range |
 | The skill being used | Critical strike chance, and off this sheet, the base cooldown, projectile count and duration |
 
   
@@ -1353,7 +1410,7 @@ Attributes only scale. A stat therefore needs a base value before any attribute 
 
 
 
-**Using a skill slows your movement speed by 30% while the use lasts.** The project owner ruled it on 2026-12-06: "Also, let's adjust the movespeed penalty while attacking to a 30% penalty instead of 50". At 5.92 m/s that is 4.14 m/s. Earlier the same day the owner had chosen 50% less, "2.96 m/s at your speed. Backing away while attacking loses ground to most monsters but you can still reposition." It is a final multiplier, applied after every movement speed increase and every other slow, so an increase still counts under it. An attack, a curse or a projectile skill pressed on the basic attack, Heavy, Special or Ultimate slot slows: a strike for its whole swing, a projectile skill until its last shot leaves (a rack such as Restless Spirits until its last throw), and a channelled or held skill for as long as it runs. Attack speed shortens a swing and so shortens the slow. Auras, supports and movement skills never slow, and nor does a minion acting. **A gadget, a summon and a self buff never slow either, not even for their swing**: the owner, 2026-12-06, "Yes, none of them slow (Recommended)" (issue #3197). Until then they slowed for their swing only. **Pressing a movement skill ends the slow** and the skill in use keeps running ("Pressing a dash/leap ends the slow; the lasting skill keeps running. Boss warnings stay sized for full speed."). **The Ravager keystone Unstoppable removes it** while an enemy is within 4 metres ("Reads the keystone literally; it becomes a strong melee mobility keystone."); an immunity to Slow does not, because that immunity is about the debuff and this is the cost of acting. Minions, the Demonic Guide, the Reaper and anything else that keeps pace with the player follow its speed without the slow. `docs/DECISIONS.md` has the research.
+**Using a skill slows your movement speed by 30% while the use lasts.** The project owner ruled it on 2026-12-06: "Also, let's adjust the movespeed penalty while attacking to a 30% penalty instead of 50". At 5.92 m/s that is 4.14 m/s. Earlier the same day the owner had chosen 50% less, "2.96 m/s at your speed. Backing away while attacking loses ground to most monsters but you can still reposition." It is a final multiplier, applied after every movement speed increase and every other slow, so an increase still counts under it. An attack, a curse or a projectile skill pressed on the basic attack, Heavy, Special or Ultimate slot slows: a strike for its whole swing, a projectile skill until its last shot leaves (a rack such as Restless Spirits until its last throw), and a channelled or held skill for as long as it runs. Attack speed shortens a swing and so shortens the slow. Auras, supports and movement skills never slow, and nor does a minion acting. **A gadget, a summon and a self buff never slow either, not even for their swing**: the owner, 2026-12-06, "Yes, none of them slow (Recommended)" (issue #3197). Until then they slowed for their swing only. **Nor does a skill that places or leaves a trap**, by the owner's approval of the Saboteur page on 2026-12-21, so one rule holds for every trap. Until then six of them slowed: Gut Wire, Impaler, Bolt Trap, Proximity Mine, Snare Line and Artillery Barrage. **Pressing a movement skill ends the slow** and the skill in use keeps running ("Pressing a dash/leap ends the slow; the lasting skill keeps running. Boss warnings stay sized for full speed."). **The Ravager keystone Unstoppable removes it** while an enemy is within 4 metres ("Reads the keystone literally; it becomes a strong melee mobility keystone."); an immunity to Slow does not, because that immunity is about the debuff and this is the cost of acting. Minions, the Demonic Guide, the Reaper and anything else that keeps pace with the player follow its speed without the slow. `docs/DECISIONS.md` has the research.
 
   
 
@@ -1380,6 +1437,8 @@ There are three leech stats, and all three work the same way. Life leech fills h
   
 
 **A health debt comes out of health the same way, over 5 seconds, and it is the same rule with the sign reversed.** Several Masochist nodes let part of a skill's health cost be owed rather than paid at the moment of the cast; what is owed is then taken as a drain rather than in one hit. The reason is the one above read backwards: a lump taken three seconds after a cast arrives detached from anything the player pressed, so it reads as damage from nowhere, and a player cannot react to a number that has already been subtracted. A drain is visible while it happens and can be healed against, outrun, or answered by killing something. Decided by the project owner on 2026-08-31. Issue #1120.
+
+**With the Masochist's Deficit, health owed counts as missing for everything that asks how low health is.** That includes other trees, enchantments and what works against the player. At 70% health and 25% owed the character counts as being at 45%. Costs, healing, the damage a blow does and The Reckoning's own comparison go on reading the health that is there. Owing more can carry the character below a line of health; paying what is owed crosses none, because health and debt fall together. The project owner approved it on 2026-12-21; `docs/DECISIONS.md` has the entry.
 
   
 
@@ -1438,7 +1497,9 @@ Retaliation deals damage back to whatever lands a hit on the character. Only the
 
 **But it is still not itself a hit.** It cannot critically strike, cannot apply an ailment, does not carry the weapon's sub-type, and cannot itself be retaliated against. That last part is load-bearing rather than tidy: without it, two characters who both retaliate would reflect at one another without end.
 
-**Its own payment rolls no ailment; a row that acts on the retaliation event may apply one**, as the enchantment "Your retaliation damage also applies a bleed stack to the attacker" does (built 2026-10-01, `apply_status` Bleed on `retaliation_dealt`). The project owner accepted this reading on 2026-11-24 with the War trees' rulings pass (R7), which `docs/DECISIONS.md` records.
+**One keystone is the exception.** With the Masochist's Reciprocity, "Your retaliation can critically strike and applies your ailments, as your own hits do." It rolls the character's own critical strike chance and ailment chances, and whatever raises or limits the chance rolls of the character's hits does the same to it. The rest holds: it carries no weapon sub-type, leeches nothing by itself, and cannot be retaliated against. The project owner approved it on 2026-12-21.
+
+**Without that keystone its own payment rolls no ailment; a row that acts on the retaliation event may apply one**, as the enchantment "Your retaliation damage also applies a bleed stack to the attacker" does (built 2026-10-01, `apply_status` Bleed on `retaliation_dealt`). The project owner accepted this reading on 2026-11-24 with the War trees' rulings pass (R7), which `docs/DECISIONS.md` records.
 
 
 
@@ -1550,7 +1611,7 @@ The Masochist keeps a normal mana pool. "Uses HP instead of mana" is delivered b
 
   
 
-**For the Masochist it no longer costs resource generation, since 2026-11-24.** Until then it did: the class filled Fervour from health lost alone, and a shield absorbs damage before health does, so every point of energy shield was a point of resource the class did not generate. The project owner changed that on 2026-11-24, and damage the shield absorbs now fills Fervour exactly as health lost does, per 1% of maximum health; the paragraph led by "A generator is a set of rates" states the rule. What a shield still keeps from the class is what reads health itself rather than Fervour: The Breaking Point converts only the damage that reaches health, and Low Life, The Last Drop and Rock Bottom are measured against health, so a shield delays the low-health states the tree rewards. The passive tree offers nothing for wearing one. Until 2026-08-25 it offered one node, **Rupture Focus**, which stunned nearby enemies when the shield broke. That node was removed with the rest of the Soul Scourge branch, which the project owner replaced because it grew a mana pool on a class whose first vow deletes one. Nothing was put in its place.
+**For the Masochist it no longer costs resource generation, since 2026-11-24.** Until then it did: the class filled Fervour from health lost alone, and a shield absorbs damage before health does, so every point of energy shield was a point of resource the class did not generate. The project owner changed that on 2026-11-24, and damage the shield absorbs now fills Fervour exactly as health lost does, per 1% of maximum health, as damage a barrier takes does since 2026-12-21; the paragraph led by "A generator is a set of rates" states the rule. What a shield still keeps from the class is what reads health itself rather than Fervour: The Breaking Point converts only the damage that reaches health, and Low Life, The Last Drop and Rock Bottom are measured against health, so a shield delays the low-health states the tree rewards. The passive tree offers nothing for wearing one. Until 2026-08-25 it offered one node, **Rupture Focus**, which stunned nearby enemies when the shield broke. That node was removed with the rest of the Soul Scourge branch, which the project owner replaced because it grew a mana pool on a class whose first vow deletes one. Nothing was put in its place.
 
   
 
@@ -1590,7 +1651,7 @@ The Soul Collector, the Necromancer and the Shadow, added on 2026-11-24 with the
 
 
 
-**Necromancer.** The summoner of the Death three, and not a second Ritualist: the Ritualist survives at range behind an energy shield, the Necromancer behind bone. It takes armor, a little flat damage reduction and crowd control resistance, which its Grave limb increases, a mana pool half again the default's, and less health than the default. It walks behind its army. It refuses evasion, energy shield and leech.
+**Necromancer.** The summoner of the Death three, and not a second Ritualist: the Ritualist survives at range behind an energy shield, the Necromancer behind bone. It takes armor, a little flat damage reduction and crowd control resistance, to which its Grave limb adds points, a mana pool half again the default's, and less health than the default. It walks behind its army. It refuses evasion, energy shield and leech.
 
 
 
@@ -1599,6 +1660,38 @@ The Soul Collector, the Necromancer and the Shadow, added on 2026-11-24 with the
 
 
 **Where the shapes come from.** In Diablo II the Necromancer gains 1.5 life and 2 mana a level against the Barbarian's 2 and 1. In Path of Exile the Shadow starts with 57 life against the Marauder's 66. So a summoner trades health for mana, and an assassin starts with less health than a fighter. Every number is a judgement under the owner's delegation of unstated numbers, and `docs/DECISIONS.md` has the sources.
+
+
+
+### **The First Void Class Stat Line**
+
+The Singularity, added on 2026-12-21, before its passive tree. The other two Void classes, the Avatar of Madness and The Maw, get their lines together with their trees. Values are at level 100 with no gear and no attribute points spent, for the same stats as the Death table. **A Void character with no point spent in any class tree stands on this line**, because the Singularity is the first of the Void's three classes.
+
+
+
+| Stat | Singularity |
+| :-- | :-: |
+| Maximum Health | 1,694 |
+| Maximum Mana | 753 |
+| Maximum Energy Shield | 0 |
+| Health Regeneration | 15.85 |
+| Mana Regeneration | 10.9 |
+| Armor | 267.5 |
+| Evasion | 0 |
+| Damage Reduction | 0 |
+| Crowd Control Resistance | 14.9 |
+| Critical Strike Multiplier | 150% |
+| Area of Effect | 110% |
+| Movement Speed | 3.8 |
+| Class Resource | 100 |
+
+
+
+**Singularity.** It drags enemies together and stands beside them, with no minions in front of it. So it has more health than the default line, some armor and a little crowd control resistance. Its area of effect is a tenth above the default, as the Ritualist's and the Saboteur's are, because area is what the class is about. Its mana is the Saboteur's, between a fighter's and a summoner's. It is slower on foot, because enemies come to it. It refuses evasion, energy shield, damage reduction and leech.
+
+
+
+**Every number is a first guess**, decided by the coordinating session under the owner's delegation of unstated numbers, beside the nearest existing class. Nobody has played it. `docs/DECISIONS.md` (2026-12-21) has a reason for each and the pages read.
 
 
 
@@ -2110,7 +2203,7 @@ Bleed, poison, disease, void splinter and the other effects a player can inflict
 
   
 
-**Converted damage's total is fixed when it is converted.** The blow met every defence the character has before The Breaking Point turned it into a bleed, so its ticks meet none of them again: not block, armour, resistance, damage reduction or damage taken. No "debuffs on you" or "damage over time taken" wording changes it either: Vessel Unbroken does not silence it, Vessel of Plagues, Wound Channeling, Symphony of Pain, Echoes of Agony and Doctrine Made Flesh neither raise nor lower it, and no duration stat lengthens it, because the node says "over 5 seconds". Ceaseless Penance does not hold it. It still counts as a bleed and a debuff for every condition that asks, and its ticks are still paid from the temporary absorb, the mana a row puts first and the energy shield, which decide who pays and not how much; immunities and the saves from a lethal blow meet it as they meet any damage. Decided by the project owner on 2026-11-01 ("No: stored total is fixed"), with the rest ruled by the coordinating session the same day. **And it is never damage the Masochist dealt**, though the Masochist laid the bleed on itself: it leeches nothing, no "damage you deal" row reads it, it does not record the Masochist as struck by itself, and a Masochist it kills dies credited to nobody. Ruled by the coordinating session on 2026-11-01. Issue #2664.
+**Converted damage's total is fixed when it is converted.** The blow met every defence the character has before The Breaking Point turned it into a bleed, so its ticks meet none of them again: not block, armour, resistance, damage reduction or damage taken. No "debuffs on you" or "damage over time taken" wording changes it either: Vessel Unbroken does not silence it, Vessel of Plagues, Wound Channeling, Symphony of Pain and Echoes of Agony neither raise nor lower it, and no duration stat lengthens it, because the node says "over 5 seconds". Ceaseless Penance does not hold it, and Stigmatic does not remove it. It still counts as a bleed and a debuff for every condition that asks, and its ticks are still paid from the temporary absorb, the mana a row puts first and the energy shield, which decide who pays and not how much; immunities and the saves from a lethal blow meet it as they meet any damage. Decided by the project owner on 2026-11-01 ("No: stored total is fixed"), with the rest ruled by the coordinating session the same day. **And it is never damage the Masochist dealt**, though the Masochist laid the bleed on itself: it leeches nothing, no "damage you deal" row reads it, it does not record the Masochist as struck by itself, and a Masochist it kills dies credited to nobody. Ruled by the coordinating session on 2026-11-01. Issue #2664.
 
   
 
@@ -2212,6 +2305,10 @@ The chance summed is the total across every source: affixes, gems, keystones and
 | Shred | Reduces the enemy's resistance by 10 for 6 seconds | The reduction, until that resistance reaches zero, then the duration |
 | Weaken | Reduces the enemy's damage by 20% for 5 seconds | The reduction, to a cap of 80%, then the duration |
 | Stun | The target cannot act for 0.75 seconds | The duration, to a cap of 3 seconds, and then nothing |
+
+**On an enemy, a Shred of any damage type lowers the one resistance it has.** An enemy has one resistance, which meets
+all damage. A target with a resistance for each damage type, such as the player's double or a Corrupted Stalker, loses
+the one the Shred names. The same holds for every effect that lowers a resistance, such as Battle Cry and Abyssal Aura.
 
 **An effect a creature applies is sized from that creature, not from this table.** The figures above are what a
 player applies. The Hellfire Aura enemy modifier burns whoever stands within 6 metres of its carrier for 9% of the
@@ -2370,7 +2467,8 @@ Skills in Cataclysm are not learned independently. They are determined entirely 
 | The cap | 20, and no higher than the level paired with the character's level; experience above it is kept | Path of Exile's gems, Diablo II's hard points and Last Epoch's default are all 20 |
 | What a level does | Multiplies the skill's damage percentage by 1.0567: level 20 deals 2.85 times level 1 | Path of Exile's Cleave, 179.4% of base damage at gem level 1 to 511.2% at 20 |
 | Where it applies | The skill's percentage multiplies the weapon part of the blow before the increases and the "more" multipliers, so the factor is in the base bucket | The three-bucket pipeline's base, as Path of Exile's skill percentage is |
-| Its costs | Each level multiplies its mana cost, its Fervour cost and what each thing it makes reserves by 0.9642, so level 20 costs half of level 1; a reserve already held is re-priced when the skill levels. Cooldowns do not move | The owner's ruling of 2026-11-21 (issue #2802), "leveling the skill lowers the cost and increases the damage"; the curve is a judgement between Path of Exile's Enlighten Support and Diablo II's Teleport |
+| Its mana cost | Each level multiplies it by 1.0216, so level 20 costs about 1.5 times level 1. A first guess, to tune in play | The owner, 2026-12-02 (issue #3021): "as skills level their man costs should go up probably, but not in a flat manner because we still want them to be playable for players as they're leveling"; on 2026-12-21 the owner took the coordinating session's pick of about 1.5. Path of Exile's Cleave costs 7 mana at gem level 1 and 13 at 20 (poedb.tw). From 2026-11-21 until then the mana cost fell with the costs below |
+| Its Fervour cost and its reserves | Each level multiplies its Fervour cost and what it reserves, for each thing it makes or as an aura, by 0.9642, so level 20 costs half of level 1; a reserve already held is re-priced when the skill levels. Cooldowns do not move | The owner's ruling of 2026-11-21 (issue #2802), "leveling the skill lowers the cost and increases the damage"; the curve is a judgement between Path of Exile's Enlighten Support and Diablo II's Teleport |
 | Its ailments and minions | Multiplied by the skill's level too, read once when the ailment is laid, the minion summoned or the thrall taken: a burn, poison or bleed the skill applies, its minions' attacks and their explosions, and its thralls' blows. Void Splinter, a share of health, is credited and not multiplied. A burn a minion or a thrall sets is flat, not a share of the blow, so it takes the same factor itself, read when the minion was summoned or the thrall taken (issue #2784, ruled 2026-11-22); until then a minion's burn took none | The owner's ruling of 2026-11-19, "Yes, they scale too": Path of Exile's ground, minion and trap damage grow with gem level (poedb.tw: Caustic Arrow's ground 8.8 to 1,927 a second from gem 1 to 20) |
 
   
@@ -2379,7 +2477,7 @@ Skills in Cataclysm are not learned independently. They are determined entirely 
 
   
 
-**WHAT EARNS A SKILL EXPERIENCE.** Everything the skill's own effects deal to a creature's health: its strikes, the projectiles it fires, an axe it throws, a zone's blast and its ground, the burns, poisons and bleeds it applies and its Void Splinter, its ailment's damage paid early, its tether's burn, and the casts of a gadget or trap that carries it, in and after their use. A skill's buried axe credits it at every leap. Summon Imp is credited with what its imps deal -- every imp it makes, a replacement or one made at a kill included; Subjugate with what its thralls' blows deal and the burns they lay. A Deployable skill is credited with what the machines it places deal -- Bolt Turret's turret, Ballista's ballista, Iron Fortress's ballistas and spike traps -- each blow on a creature sized by the skill's level when the machine was placed, as an imp's is by Summon Imp's at its summoning; a trap skill's trap is a trap that carries its skill. Damage a passive, a worn row or a set bonus adds on top -- a spread copy, an explosion when an ailment ends, a minion's or a thrall's explosion at its death, a Chorus repeat, retaliation -- credits nothing, nor does a minion no skill made (a risen imp, a Warhound, Tyrant's Minion), nor an ailment a thrall rolls from its own chances. **A SKILL IN EFFECT THAT DEALT A CREATURE NO DAMAGE EARNS A QUARTER OF ITS KILL** (the owner, 2026-12-03, issue #3030): at a creature's death, each skill that removed none of its health but was in effect -- an aura switched on, however long ago, or any other skill used in the 10 seconds before -- earns 0.25 of the kill's skill experience, raised by `skill_experience_gain` as every share is. A skill that removed health keeps its damage share and gets no quarter on top; the basic attack still earns nothing; a skill on the bar that was not used earns nothing. A level of such a skill lowers its costs and its reservation as any level does; it does not yet make the effect stronger.
+**WHAT EARNS A SKILL EXPERIENCE.** Everything the skill's own effects deal to a creature's health: its strikes, the projectiles it fires, an axe it throws, a zone's blast and its ground, the burns, poisons and bleeds it applies and its Void Splinter, its ailment's damage paid early, its tether's burn, and the casts of a gadget or trap that carries it, in and after their use. A skill's buried axe credits it at every leap. Summon Imp is credited with what its imps deal -- every imp it makes, a replacement or one made at a kill included; Subjugate with what its thralls' blows deal and the burns they lay. A Deployable skill is credited with what the machines it places deal -- Bolt Turret's turret, Ballista's ballista, Iron Fortress's ballistas and spike traps -- each blow on a creature sized by the skill's level when the machine was placed, as an imp's is by Summon Imp's at its summoning; a trap skill's trap is a trap that carries its skill. Damage a passive, a worn row or a set bonus adds on top -- a spread copy, an explosion when an ailment ends, a minion's or a thrall's explosion at its death, a Chorus repeat, retaliation -- credits nothing, nor does a minion no skill made (a risen imp, a Warhound, Tyrant's Minion), nor an ailment a thrall rolls from its own chances. **A SKILL IN EFFECT THAT DEALT A CREATURE NO DAMAGE EARNS A QUARTER OF ITS KILL** (the owner, 2026-12-03, issue #3030): at a creature's death, each skill that removed none of its health but was in effect -- an aura switched on, however long ago, or any other skill used in the 10 seconds before -- earns 0.25 of the kill's skill experience, raised by `skill_experience_gain` as every share is. A skill that removed health keeps its damage share and gets no quarter on top; the basic attack still earns nothing; a skill on the bar that was not used earns nothing. A level of such a skill raises its mana cost and lowers its Fervour cost and its reservation as any level does; it does not yet make the effect stronger.
 
   
 
@@ -2491,6 +2589,12 @@ gives the Shadow a ranged option while it moves, and the Soul Collector's siphon
 at range. The two-handed Crossbow stays off Death; it is War's slow siege weapon, and
 the Necromancer's raises are already on the two-handed Greatsword, Greataxe and Staff.
 
+**A weapon drops with, and the forge adds, only a damage type that has skills written
+for that weapon type.** The table is what the design allows, and many of its pairings
+have no skills yet; one of those on a weapon gave its holder nothing to use. A pairing
+joins the drops and the forge when its skills are written, and character creation
+follows the same rule. A weapon that already carries such a damage type keeps it.
+
   
 
 Every one of the 24 classes has at least two weapons available to it under this
@@ -2508,11 +2612,11 @@ The following is a sample of War damage type skills across weapon types to illus
 | :-: | :-: | :-: |
 | Warhammer / Heavy | Earthquake | Slam into the ground, shockwave in 6m radius, knocks down enemies, reduces armor, leaves damaging fissure. |
 | Dagger / Special | Proximity Mine | Place a concealed mine that arms in 0.5s and detonates on trigger for heavy damage in a 3m blast with bleed. |
-| Spear / Special | Ballista | Deploy a ballista that fires at the furthest enemy in 15m every 2 seconds, dealing enormous damage and pinning targets. |
-| Crossbow / Special | Bolt Turret | Fire a bolt into the ground that deploys a turret firing at nearby enemies every 1.5s with bleed on each hit. |
+| Spear / Special | Ballista | Deploy a ballista that fires at the furthest enemy in 15m every 2.1 seconds, dealing enormous damage and pinning targets. |
+| Crossbow / Special | Bolt Turret | Fire a bolt into the ground that deploys a turret firing at nearby enemies every 1.6s with bleed on each hit. |
 | Shield / Ultimate | Fortress | Become immovable for 5 seconds. 60% damage reduction. Reflect 500% of blocked damage. Allies within 6m take 30% less damage. |
-| Whip / Ultimate | Whirlwind of Steel | Spin the whip for 4 seconds in a 7m zone. Every enemy in range struck repeatedly. Each hit applies bleed. |
-| Greataxe / Ultimate | Annihilator | Channel spin for 3 seconds dealing rapid hits to all in melee range, applying bleed and reducing armor each revolution. |
+| Whip / Ultimate | Whirlwind of Steel | Spin the whip for 4 seconds, lashing every enemy within 7m 9 times for 200% weapon damage. Each lash applies bleed and Cripples by 30%. |
+| Greataxe / Ultimate | Annihilator | Spin for 3 seconds, striking all within 3.5m 7 times for 150% weapon damage, applying bleed and removing 5% armor each time. Final hit 300% weapon damage. |
 | All / Aura | Blood and Iron | Martial dominance aura in 10m. Enemies: -10% armor, -15% move speed. You and allies: cannot be slowed, +15% move speed. Reserves mana while on. |
 
   
@@ -2530,7 +2634,7 @@ Every skill below applies burn, which is Demonic's damage over time effect in th
 | Weapon | Skill | Description |
 | :-: | :-: | :-: |
 | Greataxe / Heavy | Molten Cleave | Horizontal arc across a wide cone, setting each enemy alight and dragging a line of molten slag that burns for 6s. |
-| Greataxe / Ultimate | Pyroclasm | Spin 3s hitting all in melee range, setting every enemy alight and leaving 5m of burning ground for 8s. Final hit 300% weapon damage. |
+| Greataxe / Ultimate | Pyroclasm | Spin 3s, striking all within 3.5m 7 times for 150% weapon damage, setting every enemy alight and leaving 5m of burning ground for 8s. Final hit 300% weapon damage. |
 | Fist / Heavy | Searing Hook | Burning hook, 4m knockback, sets alight. Deals 1% increased damage per 1% of maximum health missing. |
 | Fist / Support | Martyr's Ember | For 10s, store 40% of all damage taken and spend it as bonus fire damage on your hits. Store capped at 200% weapon damage. |
 | Fist / Ultimate | Living Pyre | Burn for 6s, immune to stun, slow and knockback. Enemies within 4m set alight. Each hit taken raises pyre damage 8% and returns 25% of it as health. |
@@ -2553,18 +2657,18 @@ The full weapon-and-damage-type matrix is 398 rows. Building each skill by hand 
 
 | Shape | What it does | Numbers it reads |
 | :-: | :-: | :-: |
-| Strike | Hits everything in a cone or ring around the caster. An angle of 360 is a ring. An enemy is in the cone when any part of its body is, so a narrow swing reaches a creature beside the character; its centre must still be within the radius, which is the reach. With a duration and an interval it repeats, which is what a spin is. | Radius, Angle, MaxTargets, Duration, Interval |
-| Projectile | Sends something out toward where the player is aiming. One that flies straight goes its whole range along the aim, wherever the cursor stands, unless it strikes something first (the owner, 2026-12-02); a lob, a beam with no speed, a trap, a delayed cast and a placed area (`LandsAtAim=1`) end at the aimed point. One that pierces hits what it passes along its line; one that does not hits in a radius where it stops. Pierce is how many enemies it passes through, so `Pierce=N` strikes N+1 and stops in the last, and `Pierce=0` strikes one (the owner, 2026-12-06, issue #3206). | Range, Radius, Pierce, Returns, Speed, LandsAtAim |
-| Self Buff | Grants the caster an effect for a duration. | Duration, Radius |
-| Movement | Moves the caster. A leap hits where it lands, a charge hits everything on the way, a blink hits at both ends and nothing between. | Mode, Range, Radius |
+| Strike | Hits everything in a cone or ring around the caster. An angle of 360 is a ring. An enemy is in the cone when any part of its body is, so a narrow swing reaches a creature beside the character; its centre must still be within the radius, which is the reach. With a duration and an interval it repeats, which is what a spin is. With `StrikesAgainAfter` the same blow lands once more, that many seconds later, where the first one was struck. With `LifeLeech` that percent of the damage the blow deals comes back to its user as life leech, beside the leech the user already has. With `SilenceSeconds` each enemy the blow lands on is silenced for that long. With `PullsToFarthest=1` its pull drags what the blow landed on to where the farthest of them stood instead of to the caster, and that one stays. | Radius, Angle, MaxTargets, Duration, Interval, StrikesAgainAfter, LifeLeech, SilenceSeconds, PullsToFarthest |
+| Projectile | Sends something out toward where the player is aiming. One that flies straight goes its whole range along the aim, wherever the cursor stands, unless it strikes something first (the owner, 2026-12-02); a lob, a beam with no speed, a trap, a delayed cast and a placed area (`LandsAtAim=1`) end at the aimed point. One that pierces hits what it passes along its line; one that does not hits in a radius where it stops. Pierce is how many enemies it passes through, so `Pierce=N` strikes N+1 and stops in the last, and `Pierce=0` strikes one (the owner, 2026-12-06, issue #3206). A pull drags what it strikes to the caster, or to the point the area lands on with `PullsToLandingPoint=1`; with `PullsAtDelayStart=1` too, it does so as a delayed cast begins and the landing pulls nobody again. One that flies with `PullsNeighboursWithin` drags the enemies near the one it lands on to that one, which its own pull leaves where it is. One that pierces, with `MoreDamagePer` and `ScalingSource=Pierced`, deals each enemy that percent more for every enemy it has already landed on, counting five at most. | Range, Radius, Pierce, Returns, Speed, LandsAtAim, PullsToLandingPoint, PullsAtDelayStart, PullsNeighboursWithin |
+| Self Buff | Grants the caster an effect for a duration. With `EveryBlow=1` it lays its effects on what the caster's blows hit while it runs, `PullsNeighboursWithin` makes each of those blows drag the enemies near the one struck toward it, and `KillsBelowPercent` makes each of them kill an enemy it leaves below that percent of its health, a boss excepted. With `HitsAgainPercent` and `HitsAgainAfter` every hit the caster lands while it runs comes again, once, that many seconds later for that percent of its damage. | Duration, Radius, EveryBlow, PullsNeighboursWithin, KillsBelowPercent, HitsAgainPercent, HitsAgainAfter |
+| Movement | Moves the caster. A leap hits where it lands, a charge hits everything on the way, a blink hits at both ends and nothing between. With `PullsToStart=1` a blink's pull drags what it strikes to the place the move began. With `SilenceSeconds` each enemy its blow lands on is silenced for that long. With `TakesEnemiesAlong=1` a blink takes the enemies within its radius of the place it began along and sets them down around the place it ends, and its blow then strikes them there; a boss, and an enemy for whom there is no free spot in sight of that place, stays where it stood. With `SwapsWithEnemy=1` a swap is with the enemy nearest the aim, never a boss, and strikes it alone. `Mode=Inside` hides the caster inside that enemy, a boss too, while the key is held; they come out behind it, and it takes `MinDamagePercent` rising to `MaxDamagePercent` at the full `Duration`, always as from behind. Others within `Radius` take the skill's own damage. | Mode, Range, Radius, PullsToStart, SilenceSeconds, TakesEnemiesAlong, SwapsWithEnemy, MinDamagePercent, MaxDamagePercent |
 | Summon | Spawns minions that fight for the caster. They walk to the enemy. With a duration and an interval it spawns over time and collapses at the end, which is what a rift is. | Range, Radius, Count, MaxActive, Duration, Interval, Minions |
 | Deployable | Places machines that stay where they are put. A turret, a ballista, a spike trap. `HealthPercent` raises what it deploys above that type's own health, which is how Iron Fortress gives its gadgets 50% more. | Range, Radius, Count, MaxActive, Duration, Interval, Minions, HealthPercent |
 | Aura | A radius around the caster. Held as a toggle when it has no duration, and timed when it has one. It deals damage only when its row states a Damage Percent. | Radius, Duration, Interval |
-| Debuff | Applies a named effect to enemies within range, nearest the cursor first, without necessarily damaging them. | Range, Radius, MaxTargets, Duration |
+| Debuff | Applies a named effect to enemies within range, nearest the cursor first, without necessarily damaging them. With `FearSeconds` each enemy it lands on runs from the caster for that long, a boss excepted. | Range, Radius, MaxTargets, Duration, FearSeconds |
 
   
 
-**A burning patch of ground is a rider, not a shape.** Eight of the sixteen slice skills leave one behind on top of whatever else they do: Molten Cleave drags a line of slag, Emberhurl leaves its flight path burning, Infernal Plunge leaves a pool of lava. Any shape may carry `GroundRadius`, `GroundDuration` and `GroundPercent`. Seven other riders work the same way: `GroundHitsAllies` makes that ground burn everything standing in it whatever side it is on, `Burn` sets what the skill hits alight, `Effect` names a status effect from the Buffs, Debuffs or DoTs sheets, `StunSeconds` is how long a stun lasts, `Knockback` is how many metres the skill pushes what it hits away from the caster, `FinalHitPercent` is a closing blow at the end of something that repeats, and `HealthCostPercent` is a cost in health rather than mana. One more says where a Strike's ground goes: `GroundAcrossArc` lays it as a line from one end of the swing's arc to the other, at its reach, with `GroundRadius` either side of the line, instead of a patch at the caster's feet. Molten Cleave states it, because its sentence says the arc drags a line of slag (added 2026-12-18).
+**A burning patch of ground is a rider, not a shape.** Eight of the sixteen slice skills leave one behind on top of whatever else they do: Molten Cleave drags a line of slag, Emberhurl leaves its flight path burning, Infernal Plunge leaves a pool of lava. Any shape may carry `GroundRadius`, `GroundDuration` and `GroundPercent`. Seven other riders work the same way: `GroundHitsAllies` makes that ground burn everything standing in it whatever side it is on, `Burn` sets what the skill hits alight, `Effect` names a status effect from the Buffs, Debuffs or DoTs sheets, `StunSeconds` is how long a stun lasts, `Knockback` is how many metres the skill pushes what it hits away from the caster, `FinalHitPercent` is a closing blow at the end of something that repeats, and `HealthCostPercent` is a cost in health rather than mana. One more says where a Strike's ground goes: `GroundAcrossArc` lays it as a line from one end of the swing's arc to the other, at its reach, with `GroundRadius` either side of the line, instead of a patch at the caster's feet. Molten Cleave states it, because its sentence says the arc drags a line of slag (added 2026-12-18). And one makes the ground move enemies: `GroundPullSpeed` is how many metres a second the ground draws whoever stands in it toward its centre (added 2026-12-21 for the Void Staff's Gravity Well; the Void Spear's Axis states it too).
 
   
 
@@ -2608,7 +2712,7 @@ The full weapon-and-damage-type matrix is 398 rows. Building each skill by hand 
 
   
 
-**The Ritualist's Conduit keystone does not open that list; it makes a minion's blow count as yours.** "Damage dealt by your minions counts as damage you dealt, for every effect of yours that asks." The project owner ruled on 2026-12-20 that every on-hit and on-kill effect you have fires for it ("any on kill effects you have should be triggered by conduit"), matched by what the blow is: an imp's swing is a melee hit, a turret's bolt a ranged one, an explosion an area one. Your chance to apply an ailment counts as on-hit, so under Conduit it is added to the minion's own roll on the blow, and an ailment that lands is yours, priced from your damage over time stats. Your leech counts as on-hit too, and "it shouldn't heal you, it should heal your minions": your life and energy shield leech are paid to the minion, and your mana leech to nothing. The minion's damage itself is still priced as the list above says.
+**The Ritualist's Conduit keystone does not open that list; it makes a minion's blow count as yours.** "Damage dealt by your minions counts as damage you dealt, for every effect of yours that asks." The project owner ruled on 2026-12-20 that every on-hit and on-kill effect you have fires for it ("any on kill effects you have should be triggered by conduit"), matched by what the blow is: an imp's swing is a melee hit, a turret's bolt a ranged one, an explosion an area one. An enemy you have taken is one of your minions here: its hits set off the same effects. Your chance to apply an ailment counts as on-hit, so under Conduit it is added to the minion's own roll on the blow, and an ailment that lands is yours, priced from your damage over time stats. Your leech counts as on-hit too, and "it shouldn't heal you, it should heal your minions": your life and energy shield leech are paid to the minion, and your mana leech to nothing. The minion's damage itself is still priced as the list above says.
 
   
 
@@ -2645,11 +2749,11 @@ The suffixes roll on the five slots the minion attack speed suffix rolls on. **T
 
 ### **How fast a minion walks**
 
-**Every minion the player commands walks at 1.25 times the player's walking speed now.** The project owner's ruling of 2026-11-20 (issue #2793): "Your minions movespeed should be equal to 1.25 of your own. That way they actually keep up." It covers every summoned creature and every thrall, and it is the pace itself rather than a floor: a creature that walks faster on its own, such as a Hellhound or an Imp taken by Subjugate, is slowed to it, and so is a Mote. It follows the player's speed as buffs and slows change it. A thrall's own hastes and slows still apply on top of it. A deployed machine stays where it is put.
+**Every minion the player commands walks at 1.25 times the player's walking speed now.** The project owner's ruling of 2026-11-20 (issue #2793): "Your minions movespeed should be equal to 1.25 of your own. That way they actually keep up." It covers every summoned creature and every thrall, and it is the pace itself rather than a floor: a creature that walks faster on its own, such as a Hellhound or an Imp taken by Subjugate, is slowed to it, and so is a Mote. It follows the player's speed as buffs and slows change it. A thrall's own hastes and slows still apply on top of it. A deployed machine stays where it is put. **Within 3 metres of the place it is walking to, while that place moves, it walks at the player's own speed instead** (issue #3023), and no haste of its own takes it above that there: a faster minion caught the player up, stopped, and set off again when the player had gone on, over and over. A slow still slows it. Farther off it walks at 1.25 times the player's speed again.
 
 ### **How a minion follows**
 
-**While the player moves, every minion and thrall the player commands walks ahead of the player, toward the cursor.** The project owner, 2026-12-02: "They never move ahead of you to clear the way so you end up stopping and waiting for them to get close enough to aggro on what's ahead"; the owner chose "Lead toward cursor". The point they walk to is 6 metres from the player toward the cursor, or the cursor itself when it is nearer; with the cursor over nothing, or within a metre of the player, it is 6 metres along the player's walk. It stays on ground the minions can walk to. "Moving" is walking faster than half the player's walking speed, or travelling by blinks and dashes as the leash measures it (issue #3039), so a player chaining blinks is followed ahead too. The cursor decides only where they walk, not what they attack: what a minion or thrall attacks is chosen by threat (the next paragraph). When the player stands, the minions gather within 3 metres of the player, as before. A minion walking back on the leash walks to the player, not ahead. A deployed machine, a monster's minions and a taken Gatekeeper's Imps are not led. Last Epoch made the same change in its Season 3, minions running in front of the player toward the mouse; `docs/DECISIONS.md` has the research and the figures, which are judgements.
+**While the player moves, every minion and thrall the player commands walks ahead of the player, toward the cursor.** The project owner, 2026-12-02: "They never move ahead of you to clear the way so you end up stopping and waiting for them to get close enough to aggro on what's ahead"; the owner chose "Lead toward cursor". The point they walk to is 6 metres from the player toward the cursor, or the cursor itself when it is nearer; with the cursor over nothing, or within a metre of the player, it is 6 metres along the player's walk. It stays on ground the minions can walk to. "Moving" is walking faster than half the player's walking speed, or travelling by blinks and dashes as the leash measures it (issue #3039), so a player chaining blinks is followed ahead too. The cursor decides only where they walk, not what they attack: what a minion or thrall attacks is chosen by threat (the next paragraph). When the player stands, the minions gather within 3 metres of the player, as before; while the player walks, a minion that is as near as that walks on beside the player instead of stopping, unless the player is walking toward it, when it waits. A minion walking back on the leash walks to the player, not ahead. A deployed machine, a monster's minions and a taken Gatekeeper's Imps are not led. Last Epoch made the same change in its Season 3, minions running in front of the player toward the mouse; `docs/DECISIONS.md` has the research and the figures, which are judgements.
 
 **What a minion or thrall the player commands attacks is chosen by threat.** The project owner, 2026-12-09: "I'm not sure I like the minions targeting near the cursor. it kinda makes it so you get swarmed pretty easy." The owner chose a friend's threat curve. Each enemy builds threat against the player (a blow on the player 10, an attack begun at the player 5, standing within 4 metres of the player 2 a second) and against the player's minions and thralls (a blow on one 4, an attack begun at one 2); threat halves every 3 seconds. **Each minion keeps its own threat.** The project owner, 2026-12-18: "each individual minion should have it's own dynamic threat tracker. It makes them play better and prevents minions spawning immediately rushing to help the one minion getting attacked." Threat against the player is shared by every minion and thrall the player commands; threat against a minion is held by that minion alone, at most 8 enemies, so a minion summoned later starts with none and no minion defends another. From the totals comes a lean from 0 to 1: 0 with nothing happening, toward a half while only that minion is under attack, toward 1 while the player is. At 0 a minion attacks the enemy ahead of the player's walk, the nearest within 10 metres of a point 6 metres along the player's movement (not the cursor), or, with the player standing, the enemy nearest the player; at a half, the enemy that most threatens that minion; at 1, the enemy that most threatens the player; and between them a blend of the two neighbouring choices. A minion far from the player still sees the enemies within its own notice of itself, and with nothing near the player takes the enemy nearest itself, except while the player travels by blinks and dashes. A minion keeps its current target unless another scores more than 1.25 times as much. A taunt, a Quarry order and a gadget's own targeting rows still come first, and a gadget does not use threat. **An enemy that hits the player comes before the threat, too.** The project owner, 2026-12-18: "I think it should be if an enemy hits you they instantly come back to kill it." Every minion and thrall the player commands that walks, ranged ones included, takes the enemy that hit the player, at once: a blow counts landed, blocked or evaded, and a tick of damage over time does not. It keeps that enemy while it lives, stands within 20 metres of the player and has hit the player within the last 4 seconds; then the enemy that hit the player most recently since takes over, and with none, threat decides again. One such enemy at a time. Only a taunt and a Quarry order come before it, and a gadget or trap does not use it. The Necromancer's Guard the Master works through threat: enemies that hit a player holding it build twice the threat (blows only, at any point in the node), its minions keep after an enemy that hit the player for 8 seconds rather than 4, and they deal 3% increased damage per point to every enemy with threat against the player. Every number is a play-test value; `docs/DECISIONS.md` has the rulings.
 
@@ -2731,7 +2835,7 @@ and evasion build new offensive slots to serve six skills.
 
   
 
-**This reverses the rule this document used to state**, which was that a minion's attack deals 30% of its summoner's weapon damage, that it attacks once per second, and that it has no stats of its own. That rule was justified "for two skills". There are fourteen (nine of them the Death skills of issue #2885), and two of them already state their own health and attack rate: a bolt turret has 200 health and fires every 1.5 seconds, a ballista has 500 health and fires every 2 seconds. A class whose survival depends on its minions — the Ritualist "survives at range and behind what it summons" — had no way to make them tougher, because minion durability was not stated anywhere.
+**This reverses the rule this document used to state**, which was that a minion's attack deals 30% of its summoner's weapon damage, that it attacks once per second, and that it has no stats of its own. That rule was justified "for two skills". There are fourteen (nine of them the Death skills of issue #2885), and two of them already state their own health and attack rate: a bolt turret has 200 health and fires every 1.6 seconds, a ballista has 500 health and fires every 2.1 seconds. A class whose survival depends on its minions — the Ritualist "survives at range and behind what it summons" — had no way to make them tougher, because minion durability was not stated anywhere.
 
   
 
@@ -2896,6 +3000,7 @@ Taking the middle rather than the strictest is deliberate. This design also has 
 | Stagger | No | A staggered target can still act. It is a state other effects read rather than a hold |
 | Disarm | No | Movement and any skill that does not need the weapon still work |
 | Pin, such as Impale, Nail Down, Skewer and Thicket | No | The Disarm sentence with its halves swapped: a pinned target still turns, attacks and uses any skill that does not need movement. Ruled 2026-09-14, issue #1149: no damage threshold, no immunity window, no boss immunity, so pins can be chained and a boss can be pinned |
+| Silence | No | A silenced target still moves and uses its basic attack, and an ability it had already begun goes on. It only begins no other. Ruled 2026-10-17: no damage threshold, no immunity window, no boss immunity, so a boss is silenced for the whole time. Crowd control resistance shortens it. A second silence never shortens the one that runs |
 | Madness | **Partly** | The target operates every part of itself, but not for the side that owns it. It gets the immunity window and boss immunity, and not the damage threshold. See below |
 | Fear | **Partly** | The target moves, but only away from what frightened it, and cannot attack or use a skill. It is treated as Madness is: the immunity window and boss immunity, and not the damage threshold. See below |
 
@@ -2932,7 +3037,15 @@ of its uses.
 
   
 
-**Fear moves the target away from what frightened it, and nothing else.** A feared character walks away from the point the fear came from and cannot attack or use a skill; where it cannot go further it stands still. A boss cannot be feared. Fear shares the 5 second immunity window with stun, knockdown and madness, so the four cannot be alternated to hold a target, and like madness it does not need the 10% damage threshold, because it redirects the target rather than interrupting it. Crowd control resistance shortens it as it shortens a stun: a character at 50% is feared for half as long, and one at 100% cannot be feared at all. A creature held by Nowhere to Run cannot move away from its holder, so a feared one it holds stands still. Ruled on 2026-09-25; `docs/DECISIONS.md` has the sources.
+**Fear moves the target away from what frightened it, and nothing else.** A feared character walks away from the point the fear came from and cannot attack or use a skill; where it cannot go further it stands still. A boss cannot be feared. Fear shares the 5 second immunity window with stun, knockdown and madness, so the four cannot be alternated to hold a target, and like madness it does not need the 10% damage threshold, because it redirects the target rather than interrupting it. Crowd control resistance shortens it as it shortens a stun: a character at 50% is feared for half as long, and one at 100% cannot be feared at all. A creature held by Nowhere to Run cannot move away from its holder, so a feared one it holds stands still. Ruled on 2026-09-25; `docs/DECISIONS.md` has the sources. The Void Wand's Dread Whisper frightens for 3 seconds and is ready again after 3, so used twice in a row it strikes the same enemy twice and frightens it once.
+
+  
+
+**An immunity to crowd control stops every kind of it:** a stun, a knockdown, a stagger, a knockback, a push, a pull, a launch, a pin, a fear, a taunt, a silence and Madness. Madness since 2026-12-21, by the owner's answer to "Does immunity to crowd control also stop Madness?", so that no sentence needs an exception. **A Crowd Control Resistance of 100% or more is an immunity too**, to all of these but a stagger, which resistance does not shorten. Below 100% it shortens each of them but a stagger and Madness. Cripple, Wither and Weaken are not crowd control, and an immunity to it does not stop them landing.
+
+  
+
+**What an immunity stops can be answered, however often it comes.** The Ravager's Nothing Moves You stuns the enemy whose crowd control was stopped for 1 second, and the Bulwark's Immovable Object strikes it for 3% of maximum health. A stun, a knockdown and a fear ask the target's immunity before they ask its 5 second window, so one that arrives inside that window is answered as well. The stun that answers obeys all three parts of the rule itself: it never holds a boss, and it cannot hold an enemy again within 5 seconds.
 
   
 
@@ -2940,7 +3053,7 @@ of its uses.
 
   
 
-**Knocking a target back and knocking a target down are two different effects, and only one of them is covered.** Twelve weapon skills push or floor an enemy, and they do not all do the same thing.
+**Knocking a target back and knocking a target down are two different effects, and only one of them is covered.** Many weapon skills push or floor an enemy, and they do not all do the same thing.
 
   
 
@@ -2951,7 +3064,7 @@ of its uses.
 
   
 
-**A knockdown is a hard stop, so it carries all three parts of the rule.** It stops the target acting for a stated number of seconds, which is the whole of what a stun does; the target simply happens to be on the floor. Two Ultimates knock down for longer than every stun any skill grants, which run 0.75 to 1.5 seconds: Warlord's Decree for 2 seconds and Cataclysm for 3. Leaving knockdown outside the rule would mean the longest hold in the game is the one nothing limits, and that it works on a boss while Shield Bash's 1.5 seconds does not. Shorter knockdowns exist as well, the Death Whip's Last Toll for 1.5 seconds and the Death Greataxe's Open Grave for 1 (issue #2885, 2026-11-24), and the rule covers them as it covers a stun of the same length: a knockdown is a hard stop whatever its length. The same exemption applies as for stun: a skill whose stated effect is to knock down ignores the damage threshold, and does **not** ignore boss immunity or the immunity window. The two share one window rather than one each, because two 3-second holds taken in turn is exactly the failure the window exists to stop.
+**A knockdown is a hard stop, so it carries all three parts of the rule.** It stops the target acting for a stated number of seconds, which is the whole of what a stun does; the target simply happens to be on the floor. Six Ultimates knock down for longer than every stun any skill grants, which run 0.75 to 1.5 seconds: Warlord's Decree, The Gathering, Collapse, No Way Out and Fallen Moon for 2 seconds and Worldbreaker for 3. Leaving knockdown outside the rule would mean the longest hold in the game is the one nothing limits, and that it works on a boss while Shield Bash's 1.5 seconds does not. Shorter knockdowns exist as well, among them the Death Whip's Last Toll for 1.5 seconds and the Death Greataxe's Open Grave for 1 (issue #2885, 2026-11-24), and the rule covers them as it covers a stun of the same length: a knockdown is a hard stop whatever its length. The same exemption applies as for stun: a skill whose stated effect is to knock down ignores the damage threshold, and does **not** ignore boss immunity or the immunity window. The two share one window rather than one each, because two 3-second holds taken in turn is exactly the failure the window exists to stop.
 
   
 
@@ -2963,11 +3076,23 @@ of its uses.
 
   
 
-**Displacement is not covered, because it does not hold the target still.** Being pushed four meters costs the target the distance and nothing else; it can act on arrival. There is no damage threshold on it, so a weak hit can still shove, and a boss can be pushed.
+**Displacement is not covered, because it does not hold the target still.** Being pushed four meters costs the target the distance and nothing else; it can act on arrival. There is no damage threshold on it, so a weak hit can still shove, and a boss can be pushed, all but the Void Nexus.
 
   
 
-**It is limited instead by diminishing distance.** Each displacement applied to a target that has already been displaced within the last 5 seconds moves it **half as far as the one before** — the full distance, then half, then a quarter, and so on. The count resets once 5 seconds pass in which that target is not displaced at all. There is no damage threshold, no immunity flag and no boss exemption: a boss is pushed under the same halving as anything else, because a boss pushed four meters is still fighting, while a boss held still is not a fight. That is the whole difference between this rule and the one above it.
+**It is limited instead by diminishing distance.** Each displacement applied to a target that has already been displaced within the last 5 seconds moves it **half as far as the one before** — the full distance, then half, then a quarter, and so on. The count resets once 5 seconds pass in which that target is not displaced at all. There is no damage threshold, no immunity flag and no boss exemption: a boss is pushed under the same halving as anything else, because a boss pushed four meters is still fighting, while a boss held still is not a fight. That is the whole difference between this rule and the one above it. **One boss is not pushed: the Void Nexus**, which stands in the middle of its room for the whole of its fight (2026-12-21). A shove on it still lands and staggers it, and moves it nowhere. It has hit no wall, so a skill that hurts a target for being knocked into one, such as Haymaker, does not.
+
+  
+
+**A steady pull is not a displacement in this sense, and is not halved.** Ground that draws enemies in moves them a little every moment for as long as they stand in it, so there is no single shove to count: the Void Staff's Gravity Well draws at 1.2 metres a second and the Void Spear's Axis at 3, from the first second to the last, bosses too, all but the Void Nexus, which nothing moves, exactly as the wells of a Void dungeon draw the player. It also spends none of the rule, so a shove landed inside a well goes its full distance. The project owner, 2026-12-21, asked whether the well should ignore the halving: "your rec", which was yes. Immunity to displacement still stops it and crowd control resistance still slows it. The same holds for every steady pull on the player: the wells of a Void dungeon, the Harvest and the Reaping of the Death boss, and the pull and the drag of the Void Nexus. The project owner, 2026-12-22, asked whether an immunity to crowd control stops the bosses' steady pulls: "Immunity stops them".
+
+  
+
+**The pulls that four nodes of the Singularity's tree add are the second exception.** Mutual Attraction, Collapsing Star, Infall and Black Star each pull at their full distance however often the enemy was moved before, and they do not shorten the next pull or push. Walls, other enemies and crowd control resistance can still shorten them. The project owner approved it with the tree on 2026-12-21. The reason is how often they come: under the halving, a pull every 2 seconds moves an enemy less than twice its distance in all, however long the fight lasts, and after five of them a skill's own pull of 3 metres would go 9 centimetres. No other pull of a passive tree is outside the rule: the Ravager's Overreach is halved.
+
+  
+
+**"Move an enemy" is one thing with one count.** The Singularity's tree pays for it, and the words mean the same on every node: a pull, a push or a knockdown, a steady pull included. Each enemy counts at most once a second, however many pulls, pushes and knockdowns reach it. It counts when a wall stops the enemy at once, when the enemy already stands where the pull goes, and when the blow that moves the enemy also kills it, because its body is moved all the same. A chain that drags two enemies back together counts for each enemy it drags. An enemy that refuses the movement does not count: one that is immune to displacement, one whose crowd control resistance leaves no distance, the Void Nexus for a pull or a push, and any enemy for a knockdown that a Boss's immunity, the damage threshold or the 5 second window refused. A launch is not one of the three and does not count, for the reason it does not stagger. Changing places with an enemy (Trade Places) and taking one along (Dragged Under) do not count either. Nor does the enemy the others are drawn to: a skill that pulls a pack toward one of its own members moves each of the others and not that one.
 
   
 
@@ -2975,7 +3100,7 @@ of its uses.
 
   
 
-**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — every Heavy strike and projectile that is not a trap takes 1.2 to 2.2 swings to use, about 0.8 to 1.7 seconds at a weapon's base attack speed (no cooldown since 2026-12-16) — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. The halving above is what holds them, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
+**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — every Heavy strike and projectile that is not a trap takes 1.2 to 2.2 swings to use, about 0.8 to 1.7 seconds at a weapon's base attack speed (no cooldown since 2026-12-16) — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. Some pulls can land often as well: Death Grip and the Void Warhammer's Weight pull on every blow their user lands, the Void Fist's Beckon is a Heavy with no cooldown that drags the enemy it strikes, the Specials Gallows Chain, Dark Star and Snare Line pull whatever they catch, and the Void Spear's Anchor, ready again after 0.9 seconds, drags the enemies around the one it catches. The Void Whip pulls oftenest: its Ultimate Many Arms nine times in 4 seconds, its Heavy Crack Together with no cooldown, its Special Snatch again after 1.4 seconds. The halving above is what holds all of these, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
 
   
 
@@ -3266,6 +3391,10 @@ So an Extremely Rare material is one material drop in 341, and since five materi
 
   
 
+**A piece of gear goes on by itself when a slot it fits is empty, and into the bag when none is.** Asked for by the project owner on 2026-11-28; on 2026-12-21, asked whether rings and other two-of-a-kind slots fill the second one too, the owner answered "Fill both slots". So a ring goes on while any of the eight ring slots is empty. It never replaces something worn. A one-handed weapon goes on when a hand is free and the loadout stays legal; a two-handed weapon only when both hands are empty. A piece that would take Worn Residue to or past the Consumption Threshold is not put on, because putting one on asks the player first: it goes to the bag. A full bag does not stop a piece whose slot is empty (issue #2981).
+
+  
+
 **The reach is measured flat, ignoring height.** A drop lands at the height of the creature that dropped it, so measuring in three dimensions would make loot from a tall creature, or from one that died on a step, quietly harder to pick up than the same loot on level ground, with nothing on screen to explain why.
 
   
@@ -3371,7 +3500,7 @@ Seven tiers do nothing for progression unless something says which of them a dro
 
 
 
-**A drop rolls affixes up to `min(7, difficulty tier + 1)`. Crafting has no difficulty tier gate; it is gated by what the player has learned: an affix is added at tier 1 and raised one tier at a time, never past the tier learned for it by dismantling** (issue #2919, the owner's rulings of 2026-11-25 and 2026-12-16; "Learning Recipes by Dismantling" in section VII).
+**A drop rolls affixes up to `min(7, difficulty tier + 1)`. Crafting has no difficulty tier gate; it is gated by what the player has learned: an affix is added at tier 1 and raised one tier at a time, never past the tier learned for it by dismantling** (issue #2919, the owner's rulings of 2026-11-25 and 2026-12-16; "Learning Recipes by Dismantling" in section VII). A hybrid affix has no tier 1 or 2, so a drop and a craft both start it at tier 3 ("Hybrid Affixes", below).
 
 
 
@@ -3807,7 +3936,7 @@ A weapon carries two things no other item has: a physical **sub-type**, and a li
 
   
 
-**No difficulty tier caps the count.** A weapon rolls from one damage type up to the lower of its own limit and the number of damage types designed for its weapon type, at any tier: a one-handed weapon up to four, a two-handed weapon up to eight where that many are designed. The owner removed the tier cap on 2026-10-25: a character is already gated by its level in how many class points it can spread across the trees a weapon opens, and a weapon carrying several damage types is for when a player has a really good weapon and needs access to other classes without crafting a whole new one.
+**No difficulty tier caps the count.** A weapon rolls from one damage type up to the lower of its own limit and the number of damage types that have skills for its weapon type (Damage Types and Skill Availability, section V), at any tier: a one-handed weapon up to four, a two-handed weapon up to eight where that many are designed. The owner removed the tier cap on 2026-10-25: a character is already gated by its level in how many class points it can spread across the trees a weapon opens, and a weapon carrying several damage types is for when a player has a really good weapon and needs access to other classes without crafting a whole new one.
 
   
 
@@ -3816,6 +3945,8 @@ A weapon carries two things no other item has: a physical **sub-type**, and a li
 | One one-hander | 4 (3 on a Shield) |
 | One two-hander | 7 on a Staff or Spear, 6 on a Greatsword or Warhammer, 4 on a Greataxe, 3 on a 2H Crossbow |
 | Two one-handers, dual wielding | 8 |
+
+These are the most once every pairing the design allows has its skills. Until then a weapon holds at most as many as have skills for it.
 
   
 
@@ -3883,6 +4014,10 @@ One roll granting two stats, each at **70%** of what the single affix for that s
   
 
 A hybrid is worth 1.4 affixes spread across two stats, where a single affix is worth 1.0 concentrated in one. So it wins a slot when a build needs both and loses when it needs one badly.
+
+  
+
+**A hybrid starts at tier 3.** At tier N it grants each half at that half's tier N - 2, and there is no tier below 1, so a hybrid at tier 1 or 2 would be worth exactly what it is at tier 3. A drop, the chosen-affix craft and the empire tree's Rough Draft make none below tier 3. **Added at the forge it costs what the three steps cost:** the addition and the raises from 1 to 2 and from 2 to 3, so 35 residue, 6 base days, 750 base gold, one Schematic Fragments and two Potency Crystals. Affix Shifting keeps the tier of the affix it replaces, so an affix below tier 3 never becomes a hybrid (issue #2915, the coordinating session, 2026-12-21).
 
   
 
@@ -4361,12 +4496,12 @@ applied. Every day in the table is a forge day: the run spends a fifth of a craf
 | Unsocket Gem | Dismantling Dust | 3 | 1 | |
 | Imprint Enchantment | Aetherial Shard | 5 | 2 | Adds one enchantment in a slot of its own, drawn at random as a drop draws one, and gives up nothing (ruled 2026-12-09; until then it gave up the regular affix the player chose). Only a piece with four affixes and fewer than four enchantments, Masterful and up, at the gear level the rarity it becomes needs (issue #47) |
 | Socket Gem | Jeweler's Setting Agent | 5 | 1 | |
-| Deterministic Affix | Schematic Fragments | 5 | 1 | Adds an affix the player chooses, always at tier 1, from the affixes the player has learned (issue #2919; tier 1 ruled 2026-12-16). Built by crafting slice 3; before it the forge offered every affix at T1 to T7, priced 5 CR and 1 day per tier, at most 8 days, and a flat 250 base gold |
+| Deterministic Affix | Schematic Fragments | 5 | 1 | Adds an affix the player chooses, always at tier 1, from the affixes the player has learned (issue #2919; tier 1 ruled 2026-12-16). A hybrid is added at tier 3, for the residue, days, gold and Potency Crystals of the two raises as well: 35 CR, 6 days, 750 base gold and two crystals (issue #2915). Built by crafting slice 3; before it the forge offered every affix at T1 to T7, priced 5 CR and 1 day per tier, at most 8 days, and a flat 250 base gold |
 | Change Socket Type | Focusing Lens | 10 | 2 | |
 | Infuse Random Damage Type | Elemental Cinder | 10 | 1 | |
 | Upgrade Affix Tier | Potency Crystal | 10 × current affix tier | The tier reached | Raises an affix by one tier, never past the tier learned for that affix, and at most 7. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned (ruled 2026-12-16). Built by crafting slice 3; before it the forge charged the current tier's days and had no learned cap |
 | Chosen Enchantment | Aetherial Shard | 10 | 4 | Adds the enchantment the player chooses, from those learned by dismantling, with a drawback drawn as a drop draws it. The same pieces as Imprint Enchantment. 1,000 base gold, its 4 days at the sheet's 250 a day. A judgement to tune (issue #2919, crafting slice 4) |
-| Affix Shifting | Crystal of Instability | 15 | 1 | Rerolls the stat type, not its value. Cannot be used on enchantments |
+| Affix Shifting | Crystal of Instability | 15 | 1 | Rerolls the stat type, not its value. Cannot be used on enchantments. An affix below tier 3 never becomes a hybrid, which starts there (issue #2915) |
 | Add Socket | Shattered Core | 15 | 3 | |
 | Change Damage Type | Prismatic Catalyst | 20 | 0 | |
 | Upgrade Item Level | Upgrade Stone | 25 per tier | 1 per tier, maximum 10 | Consumes two upgrade stones |
@@ -4416,10 +4551,10 @@ by itself takes a new item to the break point where days start being charged.
 - **Dismantling teaches every affix on the piece**, dropped or crafted alike, since a player cannot tell them apart: the affix's known tier becomes max(known tier + 1, the affix's tier on the piece), at most 7. An affix never dismantled is unknown.
 - **Dismantling teaches every enchantment on the piece**, identified by its benefit row. Set enchantments are never learned and stay random only. Skill enchantments are learned like any other.
 - **What is learned is kept per lethality mode, beside gold**, and a Solo Self-Found character keeps its own (owner, 2026-12-16: "Per mode, like gold"). Saves from before learning start with nothing learned (owner: "Start empty").
-- **Tiers are crafted in order** (owner, 2026-12-16): the chosen-affix craft adds at tier 1, and Raise Tier moves one tier at a time, never past the tier learned for that affix. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned.
+- **Tiers are crafted in order** (owner, 2026-12-16): the chosen-affix craft adds at tier 1, and Raise Tier moves one tier at a time, never past the tier learned for that affix. A hybrid starts at tier 3, so it is added there for the price of all three steps (issue #2915). A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned.
 - **A craft takes days equal to the tier it reaches**: adding an affix takes 1 day and raising to tier N takes N days, so one affix from nothing to T7 takes 28 base days, the same shape as the item level's 1 + 2 + ... + 10 = 55. The empire tree's Industrial Speed, Sovereign's Assembly, Master Craftsman and Ancient Techniques lower it, and every craft still takes at least one day (`docs/DECISIONS.md`, 2026-12-17, has the table). Since 2026-12-20 these are forge days, and the run spends a fifth of them, rounded, and at least one.
 - **The chosen-enchantment craft**, at the Enchanter, offers learned enchantments only: one Aetherial Shard, 10 CR, 4 base forge days (one day of the run) and 1,000 base gold (the sheet's 250 a day), a judgement to tune. The benefit is chosen and the drawback is drawn as a drop draws it. The random Imprint stays, drawing from every enchantment.
-- **Two empire tree nodes act on learning, by the owner's text of 2026-12-17.** Apprentice Smith raises a random affix one tier after a craft, and "if you don't know the next tier, this trigger learns it for you". Rough Draft gives a crafted item a chance of a fifth affix, at the best tier a drop can roll for the run (difficulty tier + 1, at most 7, as built), which "cannot be modified" by any craft. The fifth affix has a slot of its own beside the four, so any crafted piece can gain it however many of the four are filled, it does not change the rarity, and no craft reaches it; it counts for the stats, the price and dismantling like any other (empire tree slices 6 and 7, the coordinating session's rulings of 2026-12-17). Imprint treats a piece with that fifth affix as it treats one with four: "Imprint does the same thing with a 5 affix item as it does with 4" (the owner, 2026-12-17). The merchant pays for the fifth affix like any other, 100 gold a tier (the owner confirmed, 2026-12-17).
+- **Two empire tree nodes act on learning, by the owner's text of 2026-12-17.** Apprentice Smith raises a random affix one tier after a craft, and "if you don't know the next tier, this trigger learns it for you". Rough Draft gives a crafted item a chance of a fifth affix, at the best tier a drop can roll for the run (difficulty tier + 1, at most 7, and a hybrid at 3 at the least, as built), which "cannot be modified" by any craft. The fifth affix has a slot of its own beside the four, so any crafted piece can gain it however many of the four are filled, it does not change the rarity, and no craft reaches it; it counts for the stats, the price and dismantling like any other (empire tree slices 6 and 7, the coordinating session's rulings of 2026-12-17). Imprint treats a piece with that fifth affix as it treats one with four: "Imprint does the same thing with a 5 affix item as it does with 4" (the owner, 2026-12-17). The merchant pays for the fifth affix like any other, 100 gold a tier (the owner confirmed, 2026-12-17).
 - **Exalted items, by the owner's texts of 2026-12-17.** Flawless Production gives a crafted item a chance to "become Exalted (all rolls to +50 of their max values)", and Residue Mastery adds to that chance for every 500 residue worn, at most 20%. An Exalted piece reads every affix, its fifth included, at its tier's maximum times 1.5, whatever the roll (the owner chose "50% above max"). It is one mark on the piece, not one per affix, so an affix added later is Exalted too. Rerolling or perfecting an affix on an Exalted piece would change nothing, so both are refused; raising a tier is not (the coordinating session's rulings of 2026-12-17).
 - **A Learned tab lists what is known**: affixes by item slot with their known tier, then enchantments; an unlearned entry is listed greyed out with "dismantle a piece that has it". The play-loop log names what each dismantle taught.
 
@@ -4429,7 +4564,7 @@ by itself takes a new item to the break point where days start being charged.
 
 **Built as styled screens, from crafting screen slice 1 (2026-12-17):** the owner, after seeing the working but plain screen: "I want the crafting screens to look like the mock ups ... I want these ones to be built the correct fancy way so they look good." So the crafting screen is a styled Widget Blueprint, `WBP_CraftingScreen`, built to match the five approved mocks, and its tabs are `WBP_CraftTab`s. A script, `tools/generate_crafting_screen_assets.py`, writes their layout and style from the mocks' numbers (`tools/crafting_screen_spec.py`) and rebuilds them on every run; this is an exception for the crafting screens only, recorded in `docs/DECISIONS.md`. Slice 1 builds the opaque panel and its frame, the title, the five tabs with the shown one underlined, the gold held, and the three columns with their rules, the card's frame, the preview's rule and the styled Cancel and confirm buttons. Learned is the fifth tab, shown empty with its reason until the screen lists what has been learned; dismantling teaches affixes since crafting slice 3, so the reason says that. The rows are still plain buttons until slices 2 and 3 give the pieces, the card's lines and the actions their own styled rows with the material, gold and days columns. Every slice ends with its captures set beside the mocks (`tools/compare_crafting_mocks.py`) and every difference listed.
 
-**Crafting and the merchant.** The merchant pays 100 gold for each affix tier, 500 for each enchantment and 200 for each upgrade level (owner, 2026-12-17). Once the chosen-affix craft adds at tier 1, it cannot make gold at the merchant: at difficulty tier 1, no residue and no forge nodes it costs 250 gold and adds 100 to the price. Until crafting slice 3 the built forge adds a chosen affix at up to T7 for the same 250 gold, which sells for 50 to 450 gold more at tiers 3 to 7.
+**Crafting and the merchant.** The merchant pays 100 gold for each affix tier, 500 for each enchantment and 200 for each upgrade level (owner, 2026-12-17). Once the chosen-affix craft adds at tier 1, it cannot make gold at the merchant: at difficulty tier 1, no residue and no forge nodes it costs 250 gold and adds 100 to the price, and a hybrid, added at tier 3, costs 750 and adds 300. Until crafting slice 3 the built forge adds a chosen affix at up to T7 for the same 250 gold, which sells for 50 to 450 gold more at tiers 3 to 7.
 
   
 
@@ -4551,7 +4686,15 @@ This is deliberate. Party play scales enemy health and damage with the number of
 Whether anyone is actually consumed is decided by the party rule in section VIII: if at least one player leaves the dungeon alive, nobody is consumed. Leaving alive is a reprieve rather than a solution — residue is unchanged and the doubles return on the next dungeon. Only killing the double clears residue.
 
   - **If the player kills the double**, residue is set to zero on every equipped item. The character keeps its equipment and the run continues.
-  - **If the double kills the player**, the character is consumed. The run ends, exactly as dying in the Last Stand ends a run.
+  - **If the double kills the player**, the character is consumed. The run ends, exactly as dying in the Last Stand ends a run. The mark is taken off; the residue on the worn items stays, because only killing the double clears it. While the character is still past the threshold, the next item or craft that raises its residue asks the question again, and a yes marks it again; the empire map says so after the loss.
+
+  
+
+**What counts as killed by the double.** The double killed the player when its damage took the last of their health, however late it arrived: its own blows and skills, those of anything it commands, its damage over time even after the player has left its floor, any of its damage that the player's own items or passives turned into Bleeding or spread over time, and the player's own health debt or health costs within five seconds of the double taking health from them. A death sentence that an item gives in place of a killing blow counts for whoever dealt that blow. A death to anything else while the double hunts, a floor that drains health included, is an ordinary death, and so is one to damage left behind by a double the player has already killed.
+
+  
+
+**The player is warned on the screen.** Three times on every floor the double hunts: as the floor is entered, ten seconds before the double arrives, and as it arrives. The waves of a Horde dungeon in one arena count as one floor for this, as they do for the double's arrival. Each notice ends "If it kills you, the run is lost." The question asked before crossing the threshold and the floor's modifier panel say the same.
 
   
 
@@ -4597,7 +4740,7 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
 
 A floor is **one level of the dungeon**: a single connected space with one entrance and one stairwell down, themed by the dungeon's Cataclysm and by its type and sub-type. A floor should take an efficient player between two and five minutes, including finding the stairs. One floor costs one day of empire time to begin with, which is why a floor is a substantial space rather than a single room.
 
-**That is a starting rate and not an invariant.** A dungeon's time-to-clear is its own property beside its floor count, and city upgrades and the empire upgrade tree lower it while the floor count stays where it is. An invested player can run a fifty floor dungeon in a couple of days; it is still fifty floors deep, still worth what fifty floors are worth, and its resolve timer is unchanged, because that scales with depth and never with the time to walk it. **Making a dungeon shallower makes it poorer. Making it quicker to walk does not** — which is what makes the two upgrades that do those things different choices rather than one written twice. Neither changes what the dungeon takes from its city: the hit is sized by the floors the dungeon was rolled with, so an upgrade that adds floors to a city's dungeons does not make them hit harder and one that removes floors does not make them hit less.
+**That is a starting rate and not an invariant.** A dungeon's time-to-clear is its own property beside its floor count, and city upgrades and the empire upgrade tree lower it while the floor count stays where it is. **A walk is a whole number of days**: what the reductions leave is rounded to the nearest day, a half rounded up, and each floor is charged whole days that add up to that figure, so some floors of a shortened walk cost none. A dungeon's resolve timer is rounded to a whole number of days where it is rolled. The owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't." The shortest walk is half the dungeon's starting depth, rounded up, the owner's ruling of 2026-12-17, so an invested player can run a fifty floor dungeon in twenty-five days; only the empire tree's The Last Stand option goes below that, to one day in a city within 7 days of falling. A fifty floor dungeon made quicker to walk is still fifty floors deep, still worth what fifty floors are worth, and its resolve timer is unchanged, because that scales with depth and never with the time to walk it. **Making a dungeon shallower makes it poorer. Making it quicker to walk does not** — which is what makes the two upgrades that do those things different choices rather than one written twice. Neither changes what the dungeon takes from its city: the hit is sized by the floors the dungeon was rolled with, so an upgrade that adds floors to a city's dungeons does not make them hit harder and one that removes floors does not make them hit less.
 
   
 
@@ -4608,7 +4751,7 @@ A floor is **one level of the dungeon**: a single connected space with one entra
 **More than one layout family carves that grid**, so floors differ by theme rather than all looking alike:
 
   - **Halls** — large rectangular rooms joined by corridors two cells wide.
-  - **Caverns** — rounded chambers with no straight walls.
+  - **Caverns** — rounded chambers with no straight walls. Never more than 90% of the space inside its outer walls is open.
   - **Arena** — one open space. This is what a Horde dungeon is carved as, and nothing else is (a boss floor has a boss room instead; see below). A Horde dungeon carves one of these and fights all of its waves in it; see **Horde Dungeons** below.
 
   
@@ -4809,6 +4952,29 @@ Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death 
 
   
 
+## **Timed Dungeons**
+
+**A Timed dungeon has a clock, and the player dies when it reaches 0:00.** The clock is at the top of the screen for the whole walk, and it is red with 30 seconds or fewer left. Every figure here is a first guess, to be tuned after the owner has played it; `docs/DECISIONS.md` has what they were worked out from.
+
+| Difficulty tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Seconds each floor gives | 180 | 165 | 150 | 135 | 120 | 105 | 90 | 75 |
+
+- **Floors give time.** A floor gives its seconds when the player reaches it. The first floor gives twice its tier's seconds, and the last floor gives 60 seconds more, for its boss. The dark floor under a chasm is a floor and gives its seconds.
+- **Kills give time.** Each enemy killed by the player, or by anything of the player's, gives 1 second at every tier. An enemy that gives no loot and no experience, because it was raised or summoned, gives no time.
+- **What is left carries over** to the next floor, and there is no upper limit.
+- **At 0:00 the player dies**, whatever they wear, and it costs what any death in that dungeon costs. It never counts as a kill by the corrupted double.
+- **The clock stops when the last floor's boss dies**, so the player can pick up its loot and leave without hurry. A Timed dungeon of one floor has no boss, so its clock runs until the player leaves.
+- **More time left, more items from the last boss.** The boss of a dungeon's last floor is sure to drop some items in any dungeon, and this counts those. With 25% or more of all the time given still left as it dies, it is sure to drop half as many again, rounded up. With 50% or more, it is sure to drop twice as many. The added items are one rarity below the tier's best. Nothing else a dungeon gives changes: not the boss's other drops, gold, experience or any other kill. A line under the clock says how many items the boss would be sure to drop now.
+- **The clock stands still while the game is paused**, and every menu pauses it. It runs under the floor map and while a floor object offers the player a choice.
+- **The time left is saved with the game.** A loaded walk goes on with the seconds it was saved with.
+- **Pestilence's Quest dungeons are Timed and follow the same rules.**
+- **A Cataclysm's boss dungeon has no clock**, also when it is Timed, and its text on the empire map says so.
+
+**The player reads all of this before entering.** The empire map and the city screen show the rules of the clock, with the figures of the current tier, for every Timed dungeon.
+
+  
+
 ## **Horde Dungeons**
 
 **A Horde dungeon is one arena, and its floor count is its wave count.** A twenty-floor Horde dungeon is twenty waves fought in one open space. The floors are not twenty separate carves; the space is carved once and the waves come to the player in it. Nothing about this reduces the dungeon: it is still twenty floors deep, still worth what twenty floors are worth, and still costs what twenty floors cost to walk. This is what makes the sub-type table's sentence and the four rules below true at the same time.
@@ -4905,6 +5071,10 @@ While this modifier is active, one corrupted former player character is placed i
 **This works in both directions.** A character consumed at tier 8 and met at tier 1 is brought down to peak tier 1. A character consumed at tier 3 and met at tier 7 is brought up to peak tier 7. The downward direction stops a player getting a high-tier character consumed on purpose and then farming its equipment at a tier where the fight is trivial, which matters more than it looks: being consumed costs the run and not the character, so deliberately feeding a character into this table is cheap. The upward direction is the more common case, and it is what stops a tier 1 player being handed a peak tier 8 enemy.
 
   
+
+**It walks at its own build's movement speed**: its class's figure with its gear and its passives, worked out as the player's own is. What slows or speeds up any other creature does the same to it. The corrupted double of section VII walks at the player's speed by the same rule. The project owner's decision of 2026-12-21; until then both walked at 6 metres a second, faster than any class walks before gear.
+
+
 
 **Drops.** On death it drops its equipped items, at the tier it was rebuilt to rather than the tier it was consumed at. This follows the Rogue Exiles in Path of Exile, which drop one item from every equipment slot and are one of that game's most reliably interesting random encounters.
 
@@ -5091,7 +5261,29 @@ soonest and at the lowest levels. The ring is the one the dungeon's depth was ro
 keeps it, as it keeps its depth. Health, armour and the experience a kill grants do not change with the ring. **At
 difficulty tier 2 the same ratios hold on a larger base**: 0.1842 on an Outpost, 0.368 on a Bulwark, 0.442 on a Sanctuary
 and 0.258 on the Pillar, since 2026-12-20, when the project owner chose "Flat 11.7x now": 11.7 times the 0.0157, 0.0314,
-0.0377 and 0.0220 tier 2 had from 2026-12-19. From tier 3 the ring changes nothing. The project owner chose the rise by ring on 2026-11-19, over a rise with the character's
+0.0377 and 0.0220 tier 2 had from 2026-12-19. **From tier 3 the same ratios hold, on each tier's own figures**, scaled
+from tier 2 by the project owner's ruling of 2026-12-21: "the t2 difficulty felt good. Probably good to scale it through
+the rest of the tiers". Each tier's Common hits 1.5435 times and has 1.485 times the health of the tier before's: the
+owner's character grew 1.47 times in health and about 1.35 times in damage a blow from tier 1's boss win to tier 2's
+middle floors, that growth is carried to every later tier because nobody has played past tier 2, and against it each
+tier's enemies hit 5% harder and have 10% more health than the tier before's. Each tier is to be re-fitted from the
+owner's play when the owner reaches it, as tier 2 was. Until then tiers 3 to 8 stood on a line from 0.429 to 1.00, the
+same on every ring, which made tier 3's Common hit 5.9 times tier 2's.
+
+| Tier | Outpost | Bulwark | Sanctuary | Pillar | Health multiplied by |
+| :-: | :-: | :-: | :-: | :-: | :-: |
+| 3 | 0.1121 | 0.2242 | 0.2690 | 0.1569 | 0.7266 |
+| 4 | 0.0949 | 0.1898 | 0.2278 | 0.1329 | 0.6878 |
+| 5 | 0.0847 | 0.1694 | 0.2033 | 0.1186 | 0.7194 |
+| 6 | 0.0753 | 0.1506 | 0.1807 | 0.1054 | 0.7391 |
+| 7 | 0.0837 | 0.1674 | 0.2009 | 0.1172 | 0.8519 |
+| 8 | 0.0937 | 0.1874 | 0.2249 | 0.1312 | 1.0121 |
+
+The damage figures do not rise every tier because the design's score does not grow evenly between tiers; the hit built
+from them does rise every tier. The health figure multiplies the creature the game builds and not the design's creature
+in this section, which every affix value is fitted to. The Herald and Legendary half holds at every tier.
+
+The project owner chose the rise by ring on 2026-11-19, over a rise with the character's
 level and over leaving tier 1 flat (issue #2749); each figure is measured, and `docs/DECISIONS.md` has the measurement.
 The Bulwark's, the Sanctuary's and the Pillar's were 0.11, 0.13 and 0.10 until 2026-11-24, when the surge rulings of
 issue #2865 brought more waves and the same measurement found these; they are provisional until the gear drop rarity
@@ -5426,7 +5618,7 @@ The capital houses all NPC services. All services cost time, reinforcing the tim
 | Smith (Cataclysmic Forge) | Crafting, upgrading gear, Forge interactions |
 | Jeweler | Combines and sockets gems |
 | Auction House | Buy and sell items. One market per lethality mode, and offline characters have none at all (disabled in SSF) |
-| Trainer | Respec class passive skill points, and respec the empire upgrade tree. Both cost days. |
+| Trainer | Respec class passive skill points, respec attribute points, and respec the empire upgrade tree. Each costs days. |
 | Side Quests | Random missions for crafting materials, gear, and gold |
 | Stash | Shared storage. One stash per lethality mode per population, offline and online never sharing one. A Solo Self-Found character opens a private one of its own instead |
 | Merchant | Buys a carried piece of gear for gold, sells a stock of unknown pieces one tier above the last walk, and sells back recent sales. Costs no day |
@@ -5435,7 +5627,9 @@ The capital houses all NPC services. All services cost time, reinforcing the tim
 
 **The merchant also sells, and sells back.** Its screen has three tabs, Sell, Buy and Buy back, and trades only on Shift + left click; a plain click chooses a piece and trades nothing (the owner, 2026-12-17: "It's easy to accidentally click something"). **Buy** offers 14 pieces, one for each of the ten armour and jewellery slots and four weapons of different types, each rolled as an ordinary drop with no magic find **one difficulty tier above the walk that ended**, at most tier 8. The stock is rolled again when each walk ends, won or lost; a character with no stock yet gets one at one above its own difficulty tier. A piece shows its base, its slot and "rarity unknown" until it is bought, beside the stock's tier and that tier's rarity chances. Every piece of a stock costs the same, three times the tier's mean sell value rounded to 50: 650, 850, 1,050, 1,200, 1,350, 1,500, 1,650 and 1,750 gold at tiers 1 to 8. Each piece can be bought once. **Buy back** keeps the 12 most recent sales, newest first, at exactly the price each sold for; a 13th removes the oldest, and the list is emptied when the next walk begins. The stock, its seed and the list are saved with the character. No trade costs a day; each is refused during a walk, with a full bag, or with too little gold. Crafting slice 5; `DECISIONS.md` carries the research and the rulings.
 
-**A service that costs days says what they will do before they are spent, and what they did after.** The days pass through the run's own day loop, so a dungeon whose timer runs out inside them resolves and hits its city exactly as it would during a walk. So before the press that spends them, the service names every dungeon whose timer runs out within those days, the city it would hit and the day; and after it, what the days did: the dungeons resolved, the cities hit and by how much, the cities fallen, and any surge, in the same words the capital uses for a walk's days away. Nothing is added when nothing would happen, or nothing did. Built for the forge's crafts and the empire upgrade tree's respec, the two services that cost days today. The owner's ruling of 2026-11-22 on issue #2857, after a playtest in which 45 days spent at the forge resolved six dungeons with nothing saying so, and their absence read as if clearing another dungeon had taken them.
+**Each of the three respecs gives every point back and costs 5, 10 or 15 days**: the days a death costs in the run's lethality mode, Standard, Hardcore or Heretic. The class passives and the attribute points are respecced apart, each for its own days. Each takes two presses on the same day of the run, is refused during a walk, with nothing spent and with no run, and is saved with the days it cost. A class passive respec takes back every point in every tree and every capstone choice, which frees the choice of class. **It is refused while the character holds two two-handed weapons and the bag is full**, because without the passive points it may hold only one, and the second must go to the bag; the screen names the weapon to make room for. Until the capital is built, each is a Respec button on the screen that spends its points: the class tree, the character sheet and the empire upgrade tree. Decided 2026-12-21; `DECISIONS.md` carries the rulings.
+
+**A service that costs days says what they will do before they are spent, and what they did after.** The days pass through the run's own day loop, so a dungeon whose timer runs out inside them resolves and hits its city exactly as it would during a walk. So before the press that spends them, the service names every dungeon whose timer runs out within those days, the city it would hit and the day; and after it, what the days did: the dungeons resolved, the cities hit and by how much, the cities fallen, and any surge, in the same words the capital uses for a walk's days away. Nothing is added when nothing would happen, or nothing did. Built for the forge's crafts and the three respecs, the services that cost days today. The owner's ruling of 2026-11-22 on issue #2857, after a playtest in which 45 days spent at the forge resolved six dungeons with nothing saying so, and their absence read as if clearing another dungeon had taken them.
 
   
 
@@ -5661,26 +5855,31 @@ So a hit lands for about **3%** of itself, 2.95%.
 
 | Enemy at tier 8 | Hits to kill it | Seconds |
 | :-- | :-: | :-: |
-| Common Imp | 60 | 54.0 |
-| Common Hellhound | 26 | 28.6 |
-| Elite Succubus | 29 | 29.0 |
-| Elite Brute | 11 | 13.2 |
-| Legendary Corrupted Sentinel | 25 | 25.0 |
-| Herald Abyssal Warden | 5 | 12.0 |
-| Cataclysm Boss Gatekeeper | 2 | 6.0 |
+| Common Imp | 770 | 693.0 |
+| Common Hellhound | 336 | 369.6 |
+| Elite Succubus | 371 | 371.0 |
+| Elite Brute | 137 | 164.4 |
+| Legendary Corrupted Sentinel | 629 | 629.0 |
+| Herald Abyssal Warden | 120 | 288.0 |
+| Cataclysm Boss Gatekeeper | 1450 | 4350.0 |
 
+**Since 2026-12-21 this table is a result of the tier 2-scaled curve, not its target.** Tiers 3 to 8 were scaled from
+the owner's measured tier 2 play (section X), and the design's reference character is far stronger at tier 8 than the
+owner's character carried there; until then the table was the target, and read 60, 26, 29, 11, 25, 5 and 2 hits.
 The hits are what `damage.hits_to_kill` in `sim/cataclysm_sim/damage.py` gives for one of that enemy's average hits against
-the reference character at tier 8, each enemy at the rarity it is normally met at; the seconds are those hits, rounded
+the reference character at tier 8, each enemy at the rarity it is normally met at, as the game builds it
+(`enemy_stats.strength_on_floor`) on the last floor of a 50-floor tier 8 Cataclysm dungeon rolled on an Outpost, and
+the Gatekeeper on the Pillar with its arena's damage multiple; the seconds are those hits, rounded
 up, times the enemy's attack interval. `tools/tests/test_the_geared_character_figures_match_the_model.py` recomputes
 both tables and the pack figures below, so a change to the model fails there rather than leaving this section wrong.
 
   
 
-**A single Common enemy is not the threat. A pack is.** One Imp takes 54.0 seconds to kill a geared character; ten take 5.4 seconds and twenty take 2.7. That is what makes the design's own description of the Imp — weak individually, overwhelming in packs — a mechanical fact rather than flavour.
+**A single Common enemy is not the threat. A pack is.** One Imp takes 693.0 seconds to kill a geared character; ten take 69.3 seconds and twenty take 34.7. That is what makes the design's own description of the Imp — weak individually, overwhelming in packs — a mechanical fact rather than flavour.
 
   
 
-**A geared character is never one-shot, and a gearless one still is.** Nothing in the table above kills in a single hit. The Gatekeeper's hit is several times a level 100 character's health before any gear, which is what the design intends for a character who arrives unequipped.
+**A geared character is never one-shot, and since 2026-12-21 a gearless one is not either, by a plain hit.** Nothing in the table above kills in a single hit. The Gatekeeper's arena hit at tier 8 averages 475 before defences, and a Ravager at level 100 with no gear and no attribute points has 2,110 health. Until tiers 3 to 8 were scaled from tier 2 that hit was many times such a character's health, which is what the design intended for a character who arrives unequipped.
 
 **Below tier 8 a Cataclysm Boss's plain hit is cut, and its big attacks can still kill from full health.** The project owner, 2026-12-12, chose "No cap, readable attacks" after the Death boss and the Warlord each killed a tier 2 character from full health: no blow is capped, every attack above a plain hit is warned for at least 1.1 seconds and drawn on the ground, and the Cataclysm Boss rung's damage is multiplied by 0.82 at tier 2, rising by 0.03 a tier to 1.00 at tier 8 (`UCataclysmEnemyScore::CataclysmBossDamageCutByTier`, the simulation's `enemy_stats.CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER`). The tier 2 figure is a prototype, fitted to one character: a plain Cataclysm Boss hit landed about 61% of the owner's level 24 character's health and now lands about half. The table above is at tier 8, where the cut is 1.00. `docs/DECISIONS.md`, 2026-12-12, has the measurement.
 
@@ -5841,6 +6040,14 @@ A walk-out wind-up has to last long enough for the slowest class to notice the m
 
   
 
+**A wind-up is at least as long as the animation that shows it.** The formula gives the least time a player needs, and the animation can need more. The Brute tears a rock out of the ground and throws it in 1.67 seconds, from the first frame to the rock leaving its hand, where the formula gives its 2.1 metre circle 1.0, so its wind-up is 1.67. Playing the animation faster to fit the marker was tried first, and the project owner judged it by playing on 2026-08-09: "his arms do move too fast". Ruled 2026-12-21, issue #416.
+
+  
+
+**One attack is excepted, by the project owner's own choice: the Hellhound's charge.** Its warning stays at 0.83 seconds, and its animation of 1.13 seconds is played faster to fit. The owner, asked about the area attacks, both charges included, answered on 2026-11-21: "Keep them as they are" (issue #2808).
+
+  
+
 **The attack lands at the wind-up's own length, not later.** An enemy decides what to do four times a second, and until 2026-11-21 an attack landed on the first of those decisions at or after its wind-up had run, so a 1.4 second wind-up landed at 1.5 and a 1.3 second one at 1.5. Since issue #2808 the landing is checked every frame, so it arrives at the stated length and at most one frame after it. The owner chose that on 2026-11-21: each one lands exactly on time instead of waiting up to a quarter second extra.
 
   
@@ -5878,6 +6085,8 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Gunner | 1.5 s | 1.2 m | **No**, for its basic attack |
 | Diver | 1.1 s | 0.5 m | **No**, for its basic attack |
 | Centurion | 1.6 s | 1.4 m | **No**, for its basic attack |
+| Rift Duelist | 1.2 s | 0.7 m | **No**, for its basic attack |
+| Voidling | 0.9 s | 0.2 m | **No** |
 
   
 
@@ -6467,7 +6676,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Shieldbearer, the Succubus and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own and War's six. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus, the Voidling and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's two. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist and the Voidling on 2026-12-21.
 
   
 
@@ -6557,7 +6766,7 @@ Two body measurements feed it, and both are already in the project. The player's
 
   
 
-**The Imp's reach is 1.32 metres, which is exactly the second rank.** It is set there because the document's own pack figures require it. Section X states that ten Imps kill a geared character in 5.4 seconds and twenty in 2.7. One rank is seven Imps, and seven take 7.7 seconds. A reach that let only the rank in contact swing would make both of the stated figures false, because the eighth Imp onward would be standing behind the first seven doing nothing.
+**The Imp's reach is 1.32 metres, which is exactly the second rank.** It is set there because the document's own pack figures require it. Section X states that ten Imps kill a geared character in 69.3 seconds and twenty in 34.7. One rank is seven Imps, and seven take 99.0 seconds. A reach that let only the rank in contact swing would make both of the stated figures false, because the eighth Imp onward would be standing behind the first seven doing nothing.
 
   
 
@@ -6581,7 +6790,7 @@ Two ranks are twenty Imps and the third is out of reach, so **twenty is the most
 
   
 
-Ten, because this document already names ten as the pack that kills a geared character in 5.4 seconds. It is three more than one full rank, which is what makes the second rank, and therefore the reach above, matter in an ordinary encounter rather than only in a swarm event.
+Ten, because this document already names ten as the pack that kills a geared character in 69.3 seconds. It is three more than one full rank, which is what makes the second rank, and therefore the reach above, matter in an ordinary encounter rather than only in a swarm event.
 
   
 
@@ -6600,6 +6809,8 @@ An Imp moves at 6.5 metres per second. The three Demonic classes move at 3.5, 4.
 **A Leap and a Blink clear a ring of bodies. A Charge does not.** A leap goes over and a blink is not travel at all, where a charge runs along the ground and meets whatever is in the way. That is a decision this section makes rather than something section V already said, and it is what stops "surrounded" meaning "dead regardless of what you built". Path of Exile 2's most repeated Early Access complaint is being body-blocked by a monster clump with no way out, and its dodge roll deliberately does not pass through monsters; two of this game's three Movement modes do.
 
 **Built on 2026-12-13, for the player's side only.** A Leap or a Blink used by the player or a minion passes through every creature's body and ends clear of them, stepping back along its line when it would end inside one; a wall still stops it. A Smoke Bomb's blink to its cloud passes through the same way. A creature's own Leap is still stopped by a body: restricting the rule to the player's side is a judgement, recorded in `docs/DECISIONS.md` under 2026-12-13.
+
+**A move that your own skill, node or item makes by itself never ends in a chasm and never takes you out of a 1 On 1 arena you are inside. Enemies and the floor can still push or pull you into a chasm.** Ruled by the coordinating session on 2026-12-21; the moves it reaches, and what each does when a place is refused, are in `docs/DECISIONS.md` under that date. A Leap, a Blink and every other move you press a button for goes where you send it, a chasm included.
 
   
 
@@ -6663,7 +6874,7 @@ The ring behaviour is not scripted. It is what crowd avoidance produces when twe
 
 **A modifier belonging to a different Cataclysm is not a clash**, because that enemy can never roll it. Two Demonic modifiers, Abyssal Aura and Infernal Brand, are also named in the effect table and are therefore closed to Demonic enemies as innate abilities. Nothing else is.
 
-**Since 2026-11-25 the seven Demonic creatures stand in for every Cataclysm's in that Cataclysm's dungeons and draw its column there** (Enemy Modifiers, above), **so a stand-in can roll a modifier of another column, and one clash exists: the Succubus's Dominion grants Commander, and Commander is also War's enemy modifier `War_Commander`.** A War dungeon's Succubus could therefore have rolled the effect it already gives innately. The War enemy modifier slice closed it in bundle 4, by this subsection's own rule: a creature cannot draw a modifier its innate ability already grants (`UCataclysmEnemyModifiers::ClosedByInnateEffects`), so a War dungeon's Succubus never rolls `War_Commander`. **Since 2026-12-12 a War dungeon holds War's own creatures in squads and no Succubus** (War creature squads slice S1), so this case no longer arises there; the Demonic stand-ins remain in every other Cataclysm's dungeons, Death's included beside its Wraith and Lich.
+**Since 2026-11-25 the seven Demonic creatures stand in for every Cataclysm's in that Cataclysm's dungeons and draw its column there** (Enemy Modifiers, above), **so a stand-in can roll a modifier of another column, and one clash exists: the Succubus's Dominion grants Commander, and Commander is also War's enemy modifier `War_Commander`.** A War dungeon's Succubus could therefore have rolled the effect it already gives innately. The War enemy modifier slice closed it in bundle 4, by this subsection's own rule: a creature cannot draw a modifier its innate ability already grants (`UCataclysmEnemyModifiers::ClosedByInnateEffects`), so a War dungeon's Succubus never rolls `War_Commander`. **Since 2026-12-12 a War dungeon holds War's own creatures in squads and no Succubus** (War creature squads slice S1), so this case no longer arises there; the Demonic stand-ins remain in every other Cataclysm's dungeons, Death's included beside its Wraith and Lich, and the Void's beside its Rift Duelist and Voidling.
 
   
 
@@ -6903,7 +7114,7 @@ The Attack Telegraphs subsection calls the Imp and the Hellhound "the two swarm 
 | :-- | :-: | :-: | :-- | :-: | :-: |
 | Slam | Basic | Strike | `Radius=0.9; Angle=90; MaxTargets=1` | its 1.2 s attack interval | No |
 | Stomp | Heavy | Strike | `Radius=3.5; Angle=360; StunSeconds=1.5; Knockback=3` | an 8 s cooldown | Yes, 1.4 s wind-up |
-| Rip and Toss | Special | Projectile | `Range=10; Radius=2.1; Pierce=0; Arc=0.25` | a 12 s cooldown | Yes, 1.0 s wind-up |
+| Rip and Toss | Special | Projectile | `Range=10; Radius=2.1; Pierce=0; Arc=0.25` | a 12 s cooldown | Yes, 1.67 s wind-up |
 
   
 
@@ -6931,11 +7142,11 @@ Its purpose is the one thing the other two cannot do. A Brute with only a Slam a
 
   
 
-**The minimum is checked when the ability is chosen, not when it lands.** The wind-up then runs for a second, during which a player walking at 4 metres per second can close four metres. That is deliberate: the rule for every telegraphed attack is that it arrives where it marked, so a player who walks inside the minimum range during the wind-up has dodged the throw rather than triggered a special case.
+**The minimum is checked when the ability is chosen, not when it lands.** The wind-up then runs for 1.67 seconds, during which a player walking at 4 metres per second can close six metres. That is deliberate: the rule for every telegraphed attack is that it arrives where it marked, so a player who walks inside the minimum range during the wind-up has dodged the throw rather than triggered a special case.
 
   
 
-**Radius 2.1 metres is set by the animation.** A telegraph has to last long enough to play the attack's own wind-up, the way the Stomp's 1.4 seconds covers the 0.83 second ground smash start. The toss animation is 0.87 seconds, and `0.4 + Radius ÷ 3.5 ≥ 0.87` needs at least 1.65 metres; 2.1 gives exactly a 1 second wind-up and clears the animation by 0.13. It is also well under the Stomp's 3.5, so the two markers read as different sizes, and well under the 19.6 metres its own 12 second cooldown would allow.
+**Radius 2.1 metres is well under the Stomp's 3.5**, so the two markers read as different sizes, and well under the 19.6 metres its own 12 second cooldown would allow. The wind-up is not this radius's own, which would be 1 second: it is as long as the animation, 1.13 seconds to tear the rock out and 0.54 more until it leaves the hand. Until 2026-12-21 it was 1 second and the whole movement was played 1.67 times as fast as it was made (issue #416).
 
   
 
@@ -6943,7 +7154,7 @@ Its purpose is the one thing the other two cannot do. A Brute with only a Slam a
 
   
 
-**The flight time follows from it.** A parabola sags `g × t² ÷ 8` below the straight line between its two ends, so an arc of `0.25 × range` is in the air for `√(8 × 0.25 × range ÷ 980)` seconds: 1.43 at the full 10 metres, 0.78 at 3 metres, 0.55 at 1.5. The player's window to move is the 1 second wind-up plus that flight, so it runs from about 1.6 seconds at close range to 2.4 at maximum range.
+**The flight time follows from it.** A parabola sags `g × t² ÷ 8` below the straight line between its two ends, so an arc of `0.25 × range` is in the air for `√(8 × 0.25 × range ÷ 980)` seconds: 1.43 at the full 10 metres, 0.78 at 3 metres, 0.55 at 1.5. The player's window to move is the 1.67 second wind-up plus that flight, so it runs from about 2.4 seconds at the shortest throw to 3.1 at maximum range.
 
   
 
@@ -6991,7 +7202,7 @@ Section VI states them for a target, and a player is a target. The Brute is wher
 
   
 
-**Its ordinary slam lands at 9.1% of the reference build's effective health, just under the threshold.** An Elite Brute at difficulty tier 8 kills the reference character in 11 hits. So **the slam does not stun at all** and only the stomp does. That is the clearest evidence the threshold rule is doing work rather than being decoration: it lands on a real enemy, at the middle rarity, at the top tier.
+**Its ordinary slam lands at 0.7% of the reference build's effective health, far under the threshold.** An Elite Brute at difficulty tier 8 kills the reference character in 137 hits, as the game builds it since tiers 3 to 8 were scaled from tier 2 on 2026-12-21. So **the slam does not stun the reference character at all**. It landed at 9.1%, in 11 hits, until then, just under the threshold, which was the clearest evidence the threshold rule was doing work rather than being decoration.
 
   
 
@@ -6999,7 +7210,7 @@ Section VI states them for a target, and a player is a target. The Brute is wher
 
   
 
-**The stomp is a Heavy-slot ability at the Heavy slot's 250%, which lands at 22.7% of the same pool.** Well over twice the threshold, so it stuns through any reasonable amount of extra mitigation rather than only against the reference build.
+**The stomp is a Heavy-slot ability at the Heavy slot's 250%, which lands at 1.8% of the same pool.** Under the threshold, so since 2026-12-21 the stomp does not stun the reference character at tier 8 either; it stuns a character whose pool a stomp takes 10% of. It landed at 22.7%, well over twice the threshold, until then.
 
   
 
@@ -7104,7 +7315,7 @@ It got all of it when it could not move, and keeps it now that it walks slowly. 
 
 **Its speed of 1400 was derived from that wind-up and is kept, although the reason for it has gone.** The bolt had to land before the next one was marked; the wind-up took 1.0 second of the 2.0 second cycle, so the flight had the other 1.0, and fourteen metres in one second is 1400 centimetres per second, one of the ten speeds `game/Data/WeaponSkills.csv` uses. **It fires every second since 2026-11-21**, the owner's requirement that it be "a basic attack sort of thing", so at long range the next bolt is cast while the last is still in flight. The speed was not re-derived.
 
-**Its damage per second is what it was.** Its attack interval went from 2.0 seconds to 1.0, and the coordinating session ruled its damage per second held, so its damage share went from 1.10 to 0.55: a Legendary Sentinel at tier 8 hits for 4,802 rather than 9,604, at 4,802 a second either way. **Its mortar went from 150% of a hit to 300%**, so a shell is worth what it was. Infernal Brand's explosion, a Hellfire burst, Holy Repercussions' retaliation and Nothing Is Forgotten's portion read its hit and are half what they were.
+**Its damage per second is what it was.** Its attack interval went from 2.0 seconds to 1.0, and the coordinating session ruled its damage per second held, so its damage share went from 1.10 to 0.55: a Legendary Sentinel at tier 8 hits for 1,069 rather than 2,138, at 1,069 a second either way, as the game builds it on the last floor of a 50-floor tier 8 Cataclysm dungeon rolled on an Outpost since tiers 3 to 8 were scaled from tier 2 on 2026-12-21 (4,802 and 9,604 were written before the enemy rebalance of 2026-11-25). **Its mortar went from 150% of a hit to 300%**, so a shell is worth what it was. Infernal Brand's explosion, a Hellfire burst, Holy Repercussions' retaliation and Nothing Is Forgotten's portion read its hit and are half what they were.
 
   
 
@@ -7403,7 +7614,7 @@ The Gatekeeper moves at 3.0 metres per second against classes at 3.5, 4.0 and 4.
 
   
 
-From phase 2, it drives its hammer down and 3 Imps claw out of the ground within 4 metres, to a cap of 6 alive. The Imp is the slice's swarm enemy and arrives here unchanged — a boss is built from the vocabulary the other six establish, not from new creatures. A Summon draws no marker and is answered by killing the adds; the cap makes killing them worth it, because dead Imps are only replaced on the next cast, 10 seconds later.
+From phase 2, it drives its hammer down and 3 Imps claw out of the ground within 4 metres, to a cap of 6 alive. The Imp is the slice's swarm enemy and arrives here unchanged — a boss is built from the vocabulary the other six establish, not from new creatures. A Summon draws no marker and is answered by killing the adds; the cap makes killing them worth it, because dead Imps are only replaced on the next cast, 10 seconds later. **A called Imp has the health and attack damage the floor builds an Imp with, counts as one of the floor's creatures, and pays no experience and no loot** (issues #3040 and #3051, 2026-12-21); it never keeps the floor uncleared or the stairs shut.
 
   
 
@@ -7540,14 +7751,14 @@ It cuts at a sword's reach every second, one target at a time, unmarked. When th
 
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
-| The Eleven | Heavy | Projectile | `Range=14; Radius=1.0; Speed=3000` | an 8 s cooldown | Yes, 0.69 s wind-up |
+| The Eleven | Heavy | Projectile | `Range=14; Radius=1.0; Speed=3000` | an 8 s cooldown | Yes, 0.80 s wind-up |
 | Spread Shot | Basic | Projectile | `Range=6; Radius=0.4; Speed=1500; Count=3` | its 1.5 s attack interval | No, a quick cast |
 
   
 
 #### **A spread at close range, and a long shot down a lane**
 
-It walks to 6 metres from the player and fires its spread shot every 1.5 seconds: three pellets in a fan, 15 degrees apart, each at 40%. Close in, all three land; at 6 metres the outer two pass either side of the player and one does. The spread shot is a quick cast, as the Archer's arrow is, with nothing on the ground. Every 8 seconds, from as far as 14 metres, it fires The Eleven instead: a lane 1 metre either side of the line to where the player stood, marked for 0.69 seconds, then a shot at 30 metres a second down that lane at the Heavy slot's 200%. The shot pierces, so what it hits is the lane that was marked. Its barrier, Murdock's shield, is a slice of its own: it needs an object with health that stops shots from either side and is walked round.
+It walks to 6 metres from the player and fires its spread shot every 1.5 seconds: three pellets in a fan, 15 degrees apart, each at 40%. Close in, all three land; at 6 metres the outer two pass either side of the player and one does. The spread shot is a quick cast, as the Archer's arrow is, with nothing on the ground. Every 8 seconds, from as far as 14 metres, it fires The Eleven instead: a lane 1 metre either side of the line to where the player stood, marked for 0.80 seconds, as long as its animation takes to the shot, then a shot at 30 metres a second down that lane at the Heavy slot's 200%. The shot pierces, so what it hits is the lane that was marked. Its barrier, Murdock's shield, is a slice of its own: it needs an object with health that stops shots from either side and is walked round.
 
   
 
@@ -7606,6 +7817,73 @@ While it holds its sword and the player is between 2.48 and 10 metres away, it t
 #### **A greatsword at contact**
 
 It swings its greatsword at contact reach every 1.6 seconds, one target at a time, unmarked, through four swings in turn. It walks as fast as the fastest class, so it cannot be walked away from, for the reason the Shieldbearer does. The squad's orders are a later slice.
+
+  
+
+### **The Rift Duelist**
+
+  
+
+**The Rift Duelist is the Void's first creature of its own, and its flanker.** It wears the owner's Alien5Remake pack, a thin figure with a sword in each hand. Since 2026-12-21 a Void dungeon has it where the others have the Hellhound, in groups of three, and besides the Void's own Voidling (below) the Demonic creatures fill the rest, as the Void plan the project owner approved that day says. It is built as light as the Diver: what keeps it alive is that it is seldom in front of the player. Every figure in this subsection is a judgement, to be moved by play; `docs/DECISIONS.md`, 2026-12-21, says what was read about shipped games and what they did not settle.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Twin Cut | Movement | Movement | `Mode=Leap; Range=6; Radius=2.0; Duration=0.5; Interval=0.5` | a 6 s cooldown | Yes, 0.97 s wind-up |
+| Quick Cut | Basic | Strike | `Radius=1.2; Angle=90; MaxTargets=1` | its 1.2 s attack interval | No |
+
+  
+
+#### **It runs round to the player's side first**
+
+When its Twin Cut is ready and the player is within 6 metres and facing it, it does not come straight in. It runs round the player, 4 metres out, toward the side it is already nearer to, and attacks once it is 70 degrees or more from the way they face. It circles for at most 2 seconds: a player who keeps turning to face it is attacked from in front when that time is up, so turning costs the creature its side and never its attack. The player's body faces the way they walk, and the way they aim when they use a skill, so what they do is what opens their side.
+
+  
+
+#### **It rolls in and strikes twice**
+
+A circle 2 metres in radius is marked for 0.97 seconds where the player stood. The creature rolls to within a metre of its middle, harming nobody on the way, and as the marking ends it cuts everything in the circle with one sword. Half a second later it cuts everything in the same circle with the other, and the circle stays marked until it has. Each cut deals 60% of its attack, so a player who stands in both takes 120% where one Movement blow deals 100%, and a player who walks out after the first takes 60%. It is a circle and not an arc in front of the creature, because it may arrive on any side of the player. After the second cut it stands still for half a second, which is the player's opening. The Twin Cut is ready again every 6 seconds.
+
+**It cuts only what it has reached.** A roll that a wall, a pin or a pit stops short leaves it outside its own circle, and then neither cut happens and the circle goes. A stun or fear between the two cuts takes the second one away, and so does a shove or a pull that has it outside its circle when the second is due.
+
+  
+
+#### **A cut and a low kick**
+
+Between its Twin Cuts it cuts with one sword and kicks low, in turn, at 1.2 metres every 1.2 seconds, one target at a time, unmarked. It runs faster than every class, so it cannot be walked away from: a flanker that can be outrun is no flanker.
+
+  
+
+### **The Voidling**
+
+  
+
+**The Voidling is the Void's second creature of its own: small, fast, and it clings.** It wears the melee lane minion of the owned Paragon Minions pack in its Dusk colours, which no other creature wears, at seven tenths of its size. The Void plan the project owner approved on 2026-12-21 names it ("a small voidling"), and since that day a Void dungeon's floors place voidlings three together, as often as any other kind of group and in no other kind's place. Until then the only voidlings were those the dungeon modifier Void Parasite leaves where the player kills, and each of them was an Imp with a mark on it. They are this creature now, and what follows holds for every voidling, wherever it came from. It has the Imp's health, damage, speed and evasion, as a voidling has had since 2026-09-25. `docs/DECISIONS.md`, 2026-12-21, says which of the rules here are the coordinating session's rulings, which are judgements, and what was read about shipped games. Every figure is there to be moved by play.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Gnaw | Basic | Strike | `Radius=1.32; Angle=90; MaxTargets=1` | its 0.9 s attack interval | No |
+
+  
+
+#### **It runs at the player and clings**
+
+Within 1.5 metres of the player it leaves the floor and clings to them. Each one that clings takes 6% of the player's damage, resistances and movement speed, and five at most count: a sixth is gone as the others are and takes nothing more. It did not die, so it pays no experience and drops nothing, whatever its rarity. Killing it before it arrives is the first answer to it, and it has as little health as an Imp. Stopping it is the second: a voidling that is stunned or frozen does not cling, nor does one that flees in fear, for as long as that lasts. Nor does one that fights for the player.
+
+  
+
+#### **Light takes them off**
+
+Standing in a light takes every one of them off at once, and the light stays where it is. A Void dungeon's floor has three, each a circle 3 metres in radius, at least 20 metres from the entrance and from one another, and one more at the stairs where a boss stands. Two dungeon modifiers bring lights of their own, and a floor with either has those instead: Void Parasite a single one, and Shadowy Enemies its own. Every light does both things: it takes voidlings off the player, and it lets a shrouded creature be harmed. A Cataclysm's arena has none. While any voidling clings, the panel of the floor's modifiers says how many and what they take, and while the nearest light is off the screen an arrow at the screen's edge points to it. They let go when the floor ends.
+
+  
+
+#### **A gnaw for whatever else it fights**
+
+It clings from further off than it bites, so what it bites is mostly the player's minions: a quick swipe at 1.32 metres every 0.9 seconds, one target at a time, unmarked.
 
   
 
@@ -7696,7 +7974,7 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
 | Mirror Split | 3 | Kill as many of its three bodies as possible before they join |
 | Psychic Collapse: cast from the room's middle as the bodies join and every 20 seconds after, sheltered from as Psychic Nova is; 22 m whatever the bodies killed, and by the bodies killed at 2600%, 1740% or 860% of a hit, warned for 3.1 s, 4.6 s or 9.3 s | 3 | Get behind a pillar |
 | Psychic Nova: every 20 seconds it jumps to the room's middle and, after a 2.0 s channel, strikes everything in the room at 1200% of a hit, except what a wall or a stone pillar shelters from the middle, traced as a projectile's line is | 1, 2, 3 | Get behind a pillar; only the ground it can reach is marked |
-| Psychic Bolt: a quick cast at a target beyond 3 m, at 60% of a hit, flying on past where its target stood to 44 m, the round room's width, unless something stops it first | 1, 3 | Step aside from it, or take it |
+| Psychic Bolt: a quick cast at a target beyond 3 m, at 60% of a hit, starting 1 m above the floor and flying on past where its target stood to 44 m, the round room's width, unless something stops it first | 1, 3 | Step aside from it, or take it |
 | Psychic Pressure: an aura striking everything within 6 m of it once a second, at 40% of a hit, its reach drawn as a ring on the floor that follows it | 1, 2, 3 | Stand off, or recover the health |
 | Pillar shots: each anchor and conduit standing fires a shot at where the nearest player stands once every 6 seconds, at 30% of a hit, from anywhere in the room, flying on past where the player stood to 44 m, the round room's width, unless the player, a wall or a stone pillar stops it first | 1, 2, 3 | Step aside from the shots, or break the pillars |
 
@@ -7832,8 +8110,8 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   the standard 0.48 metre body's cap and smaller than the Psyker's.
 
 - **Its health, its pillars and its steady damage, 2026-12-05.** After playing the fight the project owner said,
-  verbatim: "I did the boss fight, and it was extremely easy. That guy needs a lot more health"; "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"; and "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". So it holds five
-  times its rung's health, as every arena's boss does ("The arenas"); each anchor and conduit holds
+  verbatim: "I did the boss fight, and it was extremely easy. That guy needs a lot more health"; "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"; and "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". So it held five
+  times its rung's health from that day, and it now holds its tier's multiple, as every arena's boss does ("The arenas"); each anchor and conduit holds
   30% of its maximum health; and three sources of damage land without a long warning, Psychic Bolt, Psychic
   Pressure and the pillar beams, which became dodgeable shots the same day (above). Their percentages are provisional until a play of the fight measures the boss's
   real hit. Ruled by the coordinating session under the owner's delegation; `docs/DECISIONS.md` has the reasons.
@@ -7969,7 +8247,13 @@ Chaotic Resolutions mean dungeons can have completely unpredictable outcomes whe
 
 Void dungeons accumulate void stacks on cities. When stacks reach a threshold, the city is permanently erased from the game world and cannot be reclaimed. Players must deploy void countermeasures, complete 5 Sealing Rituals, and ultimately defeat the Void Nexus.
 
-An ordinary Void dungeon whose timer runs out adds 1, 2 or 3 void stacks to its city, by which third of its depth range it was rolled in, and does no damage to the city's defences or population. At 10 stacks the city is erased. A city that falls with fewer than 10 is not erased and can be retaken, and retaking it clears its stacks. A Void Siege's daily bite is still damage. The Void's Quest dungeon, the Hollow, loses one floor a day from the day after it appears, down to half its depth (rounded up), so it becomes quicker to walk and worth less the longer it stands; its timer does not change. Its hit adds void stacks instead of damage: 1 at its full depth, rising evenly to 3 at its smallest, and no single hit can erase a city that has fewer than 8 stacks. The owner, 2026-10-16, verbatim: "All void dungeons when they resolve add 1-3 void stacks to a city instead of doing damage to the city or population and at 10 stacks the city is erased. So, maybe Hollow works, but we shouldn't just flat out erase a city if they player can't get to it in time." The thirds, the Siege and the retaking were ruled by the coordinating session the same day. Built in the simulation only.
+An ordinary Void dungeon whose timer runs out adds 1, 2 or 3 void stacks to its city, by which third of its depth range it was rolled in, and does no damage to the city's defences or population. At 10 stacks the city is erased. A city that falls with fewer than 10 is not erased and can be retaken, and retaking it clears its stacks. A Void Siege's daily bite is still damage. The Void's Quest dungeon, the Hollow, loses one floor a day from the day after it appears, down to half its depth (rounded up), so it becomes quicker to walk and worth less the longer it stands; its timer does not change. Its hit adds void stacks instead of damage: 1 at its full depth, rising evenly to 3 at its smallest, and no single hit can erase a city that has fewer than 8 stacks. The owner, 2026-10-16, verbatim: "All void dungeons when they resolve add 1-3 void stacks to a city instead of doing damage to the city or population and at 10 stacks the city is erased. So, maybe Hollow works, but we shouldn't just flat out erase a city if they player can't get to it in time." The thirds and the Siege were ruled by the coordinating session the same day. The retaking was too, and since 2026-12-21 it is the owner's own ruling, verbatim: "They should be able to be retaken, as they weren't consumed by the void. Otherwise you could have one void stack when the city falls and lose it forever." Built in the simulation since 2026-10-18 and in the game since 2026-10-22.
+
+Clearing the Void's dungeons takes void stacks off the city they stand on, while that city stands: clearing an ordinary Void dungeon removes 1, and clearing a Hollow removes 3. A city that has fewer goes to none, never below, and nothing carries over to another city. Only a clear removes them: a dungeon that leaves the map any other way removes none. A city that has fallen keeps its stacks until it is retaken. A city erased by its tenth stack never comes back and has no Fallen City dungeon. The owner, 2026-12-21, verbatim: "I can agree with the how to remove void stacks part, however once a city is lost to the void, it's gone forever. It doesn't get the fallen city dungeon mechanic like the rest do." Built in the game and the simulation.
+
+  
+
+**The Void Nexus is fought in a round black room with five seals at its edge.** The project owner accepted the room, the body and the shape of the fight on 2026-12-21. The room is 36 meters across and nothing else stands in it; each seal is a marked circle of floor 6 meters across. The boss is a black and purple golem that stands in the middle, turns to face the player, never walks and cannot be pushed. The way out is in the middle too, and is not there until the boss is dead. From the player's first action to the end of the fight it pulls the player towards the middle at 1 meter a second, and a lit seal stops the pull, as an immunity to crowd control does. Its attacks are each marked on the floor first. Smash, at a player within 6 meters, hits a third of a circle in front of it, and every third Smash hits all the way round it. Black Shot, at a player further away, is one slow ball that flies down a marked lane to the wall. Erase, three times in every 30 seconds, marks a tenth of the room on the player, a wedge from the middle to the wall, which then hurts to stand on for 30 seconds; the floor is never removed, and one lit seal is always left clear of it. Devour hits every 30 seconds, and the boss bar counts down to it. The lit seals flash for 5 seconds, everything in the room is dragged towards the middle at 3.5 meters a second for 2 seconds while the whole floor is marked, and then everything that is not on a lit seal is hit; the boss rests for 3 seconds after it. The seal the player used, or the lit one nearest them if they used none, is then dark for 90 seconds, so two seals are always lit. A dark seal is ordinary floor. An arrow at the edge of the screen points at each lit seal that is out of sight. Devour's hit is 1200% of the boss's weapon damage and meets the player's defenses like any other. On a character at the end of difficulty tier 1 it takes a third of maximum health, 85% on a critical strike, so it does not kill one at full health. At 60% of its health it roars for 2.5 seconds, taking 90% less damage meanwhile, and again at 25%; from the second roar Erase marks a second wedge straight across the room from the first. From 60% of its health its voidlings join: each Devour raises one Voidling out of each dark seal, the seal it has just put out among them, so three at most. It climbs for 1.5 seconds, in which it neither strikes nor clings and can be struck, and then runs at the player. One that reaches the player clings and weakens them as on Void floors, until the player steps on a lit seal, which takes all of them off at once. When the Void Nexus dies its voidlings die with it, those that cling fall off, and none of them pays anything. The pull's speed, Devour's hit and the clinging are the project owner's answers of 2026-12-21. Its loot is moved off the way out, which takes the player on contact. A fight left and loaded again goes on at the player's first action from the second it was saved, with the same seals dark, and from before a Devour's warning if one had begun; its burning wedges are gone. The whole fight is built since 2026-12-22, and since then the Void Nexus is the boss of the Void's arena in a campaign as well as in a practice fight (the console command `Cataclysm.PracticeBoss Void 1`).
 
   
 
@@ -8128,9 +8412,13 @@ add are about one in fifteen of its depth.
   enters, the boss is there, and the door seals until one of them dies.
 - **The oldest Cataclysm's boss first, the newest's last (replaced by the ruling of 2026-12-06 above: any order).** The last arena holds a boss at the Cataclysm Boss rung;
   the arenas before it hold bosses at the Boss rung.
-- **Every arena's boss holds five times the health its rung gives from tier 3, 1.89 times at tier 2 and 1.75 times at
-  tier 1**, before what the player's clearing gives it (below), **and its attack damage is multiplied by 0.053 at tier 1
-  and 0.00807 at tier 2**; from tier 3 its damage is not moved. The tier 2 figures are the coordinating session's of
+- **Every arena's boss holds 1.75 times the health its rung gives at tier 1, 1.89 times at tier 2, and 2.32, 2.65,
+  2.83, 2.99, 3.16 and 3.24 times at tiers 3 to 8**, before what the player's clearing gives it (below), **and its
+  attack damage is multiplied by 0.053 at tier 1, 0.00807 at tier 2, and 0.00956, 0.0105, 0.0109, 0.0112, 0.0114 and
+  0.0114 at tiers 3 to 8**. Tiers 3 to 8 are scaled from tier 2 since 2026-12-21, with the tiers' ordinary enemies
+  (section X): each tier's boss hits 1.54 times as hard as the tier before's and has 1.49 times its health, so every boss
+  hits harder than the last. Each tier is to be re-fitted from the owner's play when the owner reaches it. Five times
+  the health and an unmoved damage until then, which made tier 3's boss hit 441 times tier 2's. The tier 2 figures are the coordinating session's of
   2026-12-19, made with tier 2's lower enemy damage. Its damage follows the end-of-tier rule: the tier 2 boss is as
   dangerous to the character that has finished tier 2 as tier 1's boss is to the character that has finished tier 1,
   measured by its biggest critical blow as a share of that character's health, so it hits about 1.44 times as hard as
@@ -8155,8 +8443,9 @@ add are about one in fifteen of its depth.
   [#3034](https://github.com/sdubois777/Cataclysm/issues/3034)), so no rule here sets how many days the arenas take.
 - **Every Cataclysm boss has at least one phase change, after which it adds an attack**, as Path of Exile 2's Xesht
   does at half its health. A phase adds and never takes away.
-- **Who the bosses are.** Demonic's is the Psyker (below). Until Death and War have their own, the Gatekeeper stands
-  in for them, belonging to the Cataclysm it stands in for.
+- **Who the bosses are.** Demonic's is the Psyker (below), Death's is the Gatekeeper of the graveyard and War's is the
+  Warlord. Until another Cataclysm has its own, the plain Gatekeeper stands in for it, belonging to the Cataclysm it
+  stands in for. The Void's is the Void Nexus, in a campaign too since 2026-12-22.
 
 ### **What the player's clearing gives the bosses**
 
@@ -8465,9 +8754,9 @@ Top to bottom, it shows:
 ## **HUD Elements**
 
   - Empire status bar — active dungeon count, next surge countdown, cities at risk
-  - Player resource bars — HP, Mana, Fervour
-  - **The energy shield bar and its absorb.** A temporary absorb is drawn as a second segment at the bar's right-hand end. Its figures name where it came from: the part leech overheal put there reads "overleech" and the rest "absorb", as "85 / 85  +1084 overleech  +200 absorb". With the cursor on the bar, a pop-up gives each part, the leech part's cap and decay, and that damage takes the absorb first, before energy shield and health. The leech part is named by the passive node or capstone option granting its cap, such as Open Wounds or Eternal Hunger. The rest is named as coming from your enchantments; the overheal part and a timed shield's part are not told apart, because nothing records which added what. Issue #3035, from the owner's report of 2026-12-02; the word "overleech" is a judgement.
-  - Active skill slots with cooldown indicators
+  - Player resource bars — HP, Mana, Fervour. **A bar says when a rule counts another figure than the pool holds**, as ", counts as N" behind it. Health owed counts as missing under the Masochist's Deficit: the bar draws the owed part in a shade of its own and reads "350 / 500, counts as 225". Fervour counts for more than the pool holds with Low Life, Chained Souls or Full Lantern
+  - **The energy shield bar and its absorb.** A temporary absorb is drawn as a second segment at the bar's right-hand end. Its figures name where it came from: the part leech overheal put there reads "overleech" and the rest "absorb", as "85 / 85  +1084 overleech  +200 absorb". A character whose critical strikes (the Berserker's Thick Skin) or whose healing without room (the Masochist's Glutton) also fill that part sees "barrier" in place of "overleech", and the pop-up says how long after a critical strike or after such healing it is kept. With the cursor on the bar, a pop-up gives each part, the leech part's cap and decay, and that damage takes the absorb first, before energy shield and health. The leech part is named by the passive node or capstone option granting its cap, such as Open Wounds. The rest is named as coming from your enchantments; the overheal part and a timed shield's part are not told apart, because nothing records which added what. Issue #3035, from the owner's report of 2026-12-02; the word "overleech" is a judgement.
+  - Active skill slots with cooldown indicators. A skill that health may pay for, in part or whole, is shown as usable while the health is there, and its pop-up says what it takes
   - Minimap with dungeon overlay. **The dungeon overlay is built** (below); the minimap in a corner is not.
 
   

@@ -11,12 +11,70 @@
 class UCataclysmAbilitySystemComponent;
 // The row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
 struct FCataclysmWeaponSkill;
+// The figures a blow travels with, `ActOnALandedBlow` (2026-12-21).
+struct FCataclysmHitDelivery;
 
 class ACataclysmGroundZone;
 struct FCataclysmOneCastsSweeps;
 // The trap a row leaves, `LeaveTrapAt` (issue #2972, slice WS3).
 class ACataclysmMinion;
 class ACataclysmTerrain;
+
+/**
+ * WHERE A USE STARTS WHEN THAT IS NOT ITS USER'S OWN BODY: the body it starts from, and where that stood when it was chosen.
+ * Unset for a use that starts from its user. See `UCataclysmSkillTemplate::StartsFrom`.
+ */
+struct FCataclysmUseStart
+{
+	TWeakObjectPtr<AActor> Body;
+	TOptional<FVector> At;
+
+	bool IsSet() const { return At.IsSet(); }
+
+	/** Where the body stands now, or, once it is gone, where it stood when it was chosen. */
+	FVector Place() const;
+};
+
+/**
+ * WHAT ONE USE OF A SKILL HOLDS FOR EVERY BLOW IT DEALS, kept for a blow of that same use which lands after the use has
+ * ended: the second blow of a strike stating `StrikesAgainAfter`, the Void Warhammer's Fault (2026-12-21).
+ *
+ * WHY IT IS COPIED. The second blow is started through `UCataclysmTriggeredSkill::Trigger`, as a trap's or a gadget's
+ * cast is, because the skill's own instance ends with its swing and may be on its next use before the second blow lands.
+ * A free start is no use of the player's, so on its own it carries none of these figures, and "the same blow lands again"
+ * would be a weaker blow for a player whose first one was paid for by a next-use charge or a health cost.
+ *
+ * Taken by `UCataclysmSkillTemplate::FiguresOfThisUse`, given back by `TakeTheFiguresOf`.
+ */
+struct FCataclysmUseFigures
+{
+	/** `UseNumber`: "Each of your skills hits at most one enemy per use" holds both blows to the one enemy. */
+	int32 UseNumber = 0;
+
+	/** `LastNextUseIncreasePercent` and `LastNextUseMoreMultiplier`: what the use's charges and shares bought. */
+	float IncreasePercent = 0.0f;
+	float MoreMultiplier = 1.0f;
+
+	/** `bThisUseDealsNoDamage`: a worn row made the use deal none, so its later blow deals none and leaves no ailment. */
+	bool bDealsNoDamage = false;
+
+	/** `LastMetresMovedBeforeUse` and `LastHealthCostPercentOfMaximum`; -1 for each not known. */
+	float MetresMoved = -1.0f;
+	float HealthCostPercent = -1.0f;
+
+	/** `ThisUseHitsAllWithinCm` and `FervourSpentByThisUse`, which widen the area. */
+	float HitsAllWithinCm = 0.0f;
+	float FervourSpent = 0.0f;
+
+	/** Whether the first blow reached to an enemy's near edge, as a swing from the player's own body does. */
+	bool bReachesToTheBodyEdge = false;
+
+	/** Who the use was cast by when that was not the player: a trap or a gadget (`FreeRepeatCastBy`). */
+	TWeakObjectPtr<AActor> CastBy;
+
+	/** `StartsFrom`: the later blow lands where the first did and does not detonate the body it started from either. */
+	FCataclysmUseStart Start;
+};
 
 /**
  * What every shape template shares: its designed identity and its numbers.
@@ -49,7 +107,7 @@ public:
 	/**
 	 * The level a skill NOT GRANTED is priced at, for a screen showing what it would cost: its holder's level of its row,
 	 * 1 for one never used. 0, the default, for every granted skill, whose level is its holder's. Read first by
-	 * `UCataclysmSkillLevels::CostFactorOf`. Issue #2804: the skill-assignment tooltip prices a skill through a transient
+	 * `UCataclysmSkillLevels::LevelPricedAt`. Issue #2804: the skill-assignment tooltip prices a skill through a transient
 	 * template stamped from its row, which no player holds.
 	 */
 	int32 PreviewSkillLevel = 0;
@@ -64,7 +122,8 @@ public:
 	/**
 	 * `Row` made the blast a trap it leaves casts, as `RowForALeftTrap` makes this skill's. Static and public so a
 	 * save's load can rebuild a standing left trap's row from the weapon-skills table when the skill that left it is
-	 * not held (`FCataclysmSaveApply::MinionInto`, 2026-12-04). ONE FUNCTION, so the two cannot drift apart.
+	 * not held (`FCataclysmSaveApply::MinionInto`, 2026-12-04). ONE FUNCTION, so the two cannot drift apart. Its tags are
+	 * the row's without the delivery tags (`WithoutDeliveryTags`, issue #3260).
 	 */
 	static FCataclysmWeaponSkill LeftTrapRowFrom(FCataclysmWeaponSkill Row);
 
@@ -94,15 +153,33 @@ public:
 	FVector FreeRepeatOrigin = FVector::ZeroVector;
 
 	/**
-	 * A creature the player commands that this use is cast FROM, when a row says so: Compel's skill enchantment, "Compel
-	 * can be cast through a creature you command: the lance starts from the one nearest your aim and reaches 14 meters
-	 * from where it stands" (DEM-STF-H-6, approved by the coordinating session 2026-12-18). `CastOrigin` answers its place
-	 * while it is set and living, after a free start's place, so every read of where the use is cast from (the aim's
-	 * direction, the range's clamp, the release's origin) starts at the creature. The player's own use is still the
-	 * player's: unlike a free start it turns, swings and pays as before. Set only by
-	 * `UCataclysmProjectileSkill::ActivateAbility`; cleared when the use ends.
+	 * THE BODY THIS USE STARTS FROM, when that is not the player's own. Chosen by `ChooseWhereItStarts` for:
+	 *
+	 * - A row of the skill's own that names one: Compel's skill enchantment, "Compel can be cast through a creature you
+	 *   command: the lance starts from the one nearest your aim and reaches 14 meters from where it stands" (DEM-STF-H-6,
+	 *   approved by the coordinating session 2026-12-18), and Armor Piercing Bolt's gadget (2026-12-21).
+	 * - Gathering Dark, "Your Heavy skills start from you or from a minion of yours within 15 metres, whichever is nearest
+	 *   to where you aim, and do not detonate that minion" (the owner's Necromancer tree edit of 2026-12-21). See
+	 *   `UCataclysmNecromancerArmy::MinionASkillStartsFrom`.
+	 *
+	 * And set by `UCataclysmStrikeSkill::SwingOnce` for a blow Mercy Stroke's enchantment has a minion deal.
+	 *
+	 * `CastOrigin` answers its place, after a free start's, so everything measured from where the use is cast starts there:
+	 * the aim's direction, the reach, the pull, the push, "from behind", the ground it leaves and the trap it places. A body
+	 * that dies before the blow lands leaves the blow where the body stood when it was chosen. NO USE DETONATES THE BODY IT
+	 * STARTS FROM, whichever rule chose it. The player's own use is still the player's: unlike a free start it turns, swings
+	 * and pays as before. Kept until the next use of this instance begins (`CommitAndBegin`).
 	 */
-	TWeakObjectPtr<AActor> CastThrough;
+	FCataclysmUseStart StartsFrom;
+
+	/**
+	 * Where the last use of this instance that was no repeat started; not set until there was one. A repeat on the same
+	 * instance, which Follow Through alone makes, starts there again.
+	 */
+	TOptional<FCataclysmUseStart> LastStart;
+
+	/** Where a repeat of the last use starts, which is where Follow Through looks for its enemy: see `LastStart`. */
+	FVector WhereARepeatStarts() const;
 
 	/**
 	 * A line this skill's knockback shoves away from, sideways, instead of away from the caster: set while Cinder Rush's
@@ -139,12 +216,29 @@ public:
 	TWeakObjectPtr<AActor> FreeRepeatCastBy;
 
 	/**
+	 * SET ON A FREE START THAT IS A LATER BLOW OF A USE ALREADY MADE, with that use's figures: Fault's second blow
+	 * (2026-12-21). Set by `UCataclysmTriggeredSkill::Trigger` when its caller gives the figures, and cleared when the
+	 * use ends. Two things read it. `CommitAndBegin` puts the figures in place of a free start's own. And
+	 * `CanActivateAbility` refuses it for nothing the player suffers in between -- a stun, a lock, a weapon left in the
+	 * ground -- because the player acted when the first blow fell; a dead player's second blow is dropped by its caller.
+	 */
+	bool bLaterBlowOfAUse = false;
+	FCataclysmUseFigures FirstBlowsFigures;
+
+	/** This use's figures for a later blow of it. See `FCataclysmUseFigures`. */
+	FCataclysmUseFigures FiguresOfThisUse() const;
+
+	/** Put a use's figures in place of this start's own. Called by `CommitAndBegin` while `bLaterBlowOfAUse` is set. */
+	void TakeTheFiguresOf(const FCataclysmUseFigures& First);
+
+	/**
 	 * The enemy a click swung this use at: the basic attack's alone. Ruled 2026-10-16 by the coordinating session
 	 * (P7-b, brief 38): "A CLICK ATTACK ON AN ENEMY AIMS AT THAT ENEMY, NOT AT THE CURSOR". `AimPoint` answers its
-	 * place while it is set and the enemy is still an actor, after a free start's aim. SET ONLY BY
+	 * place while it is set and the enemy is still an actor, after a free start's aim. SET BY
 	 * `UCataclysmBasicAttack::Swing` WHEN ITS CALLER NAMES ONE, which `ACataclysmPlayerController::TrySwingAt` alone
-	 * does, just before the activation; cleared when the use ends, and by `Swing` when the activation is refused. Weak,
-	 * so it keeps no enemy alive.
+	 * does, just before the activation; cleared when the use ends, and by `Swing` when the activation is refused. AND FOR
+	 * THE LENGTH OF ONE SWING by a strike a row has carried to an enemy (Searing Hook's skill enchantment, DEM-FST-H-1,
+	 * 2026-12-21, `UCataclysmStrikeSkill::SwingOnce`). Weak, so it keeps no enemy alive.
 	 */
 	TWeakObjectPtr<const AActor> ClickedTarget;
 
@@ -273,7 +367,7 @@ public:
 	/**
 	 * The flat reach a STRIKE gains from `melee_reach_metres` and
 	 * `melee_reach_centimetres` together, in centimetres, or nothing. Issue #1515: `Ravager_keystone_b_kC` Overreach, "Your melee
-	 * attacks reach 2 metres further than the skill states."
+	 * attacks reach 2 metres further". The rest of its sentence is `MeleePullToWithinCm`.
 	 *
 	 * IT MAY BE BELOW NOTHING since the new-code drawbacks' slice 6 (2026-12-18): "Your melee skills reach 50-100
 	 * centimetres less far" (D3-2) is the centimetres stat at -50 to -100. Nothing adds it alone: every reader goes
@@ -322,6 +416,22 @@ public:
 	 * coordinating session on 2026-11-25. MeleeReachBonusCm reads both.
 	 */
 	static const TCHAR* MeleeReachCentimetresStat;
+
+	/**
+	 * `melee_hits_pull_to_within_metres`: how near every landed blow of this skill pulls its target, in metres from the
+	 * skill's user. Overreach (`Ravager_keystone_b_kC`), the owner's Ravager tree edit of 2026-12-21: "Your melee attacks
+	 * reach 2 metres further and pull each enemy they hit to within 2 metres of you. Attacks that already move enemies get
+	 * only the reach, and Movement skills get neither." Asked with the skill's tags, so the row's `Type.Melee` scope decides
+	 * which skills it reaches. No gameplay attribute; in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* MeleeHitsPullToWithinMetresStat;
+
+	/**
+	 * The centimetres `MeleeHitsPullToWithinMetresStat` gives this skill: nought with no row, for a Movement skill, and for
+	 * a skill whose own cells move what it strikes (a `Knockback`, or a `ForcedMovement` of Pull, Drag or Launch). What
+	 * `LayTheLandedBlowsHolds` reads, and what the stat's exemption probe observes.
+	 */
+	float MeleePullToWithinCm() const;
 
 	/**
 	 * The stats that lengthen what a skill itself sets going. Issue #1833,
@@ -376,6 +486,20 @@ public:
 	float PullTowardAimCm() const;
 
 	/**
+	 * `gathers_at_aim_within_metres`: "The Gathering gathers the heap at the aimed point up to 12 meters away instead of
+	 * at your feet" (The Gathering's skill enchantment, DEM-WHP-U-2, 2026-12-21). Flat metres, asked with the skill's
+	 * tags; nought or less is no row. Above nought, every landed blow of this skill drags its target THE WHOLE WAY to the
+	 * aimed point, held to these metres from where the use is cast (`AimedPointWithin`), in place of the skill's own
+	 * Knockback, Pull, Drag and Launch and of `pull_toward_aim_metres`. Its holds and its stun still apply, there. Its
+	 * own stat and not a long `pull_toward_aim_metres`: The Gathering states no range, so that pull's point is the aim
+	 * itself, however far. No gameplay attribute; in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* GathersAtAimWithinMetresStat;
+
+	/** The centimetres `GathersAtAimWithinMetresStat` gives this skill, asked with its tags: nought with no row. */
+	float GathersAtAimWithinCm() const;
+
+	/**
 	 * `trap_thrown_metres`: how far a use of a row stating `PlacesTrap=1` throws its trap toward the aim, in metres.
 	 * Proximity Mine's skill enchantment, WAR-DAG-S-3, ruled by the coordinating session 2026-12-09: "Your Proximity
 	 * Mine can be thrown up to 10 metres instead of planted at your feet". Asked with the skill's tags, so a row scoped to one
@@ -403,6 +527,28 @@ public:
 
 	/** The seconds `trap_worn_rearm_seconds` gives this skill, asked with its tags: nought for a trap that is placed. */
 	float TrapWornRearmSeconds() const;
+
+	/**
+	 * `trap_burning_patch_seconds`: how many seconds the burning patch of a trap that goes off stays (Volatile Mixture at 5
+	 * points; the Saboteur tree edit, 2026-12-21). Asked with the tags of the trap's cast by `LeaveTheTrapsBurningPatch`.
+	 * Nought is no patch. Flat; no gameplay attribute; in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* TrapBurningPatchSecondsStat;
+
+	/**
+	 * `trap_cuts_each_for_seconds`: "Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5
+	 * seconds" (Gut Wire's skill enchantment, WAR-DAG-H-2, accepted by the coordinating session 2026-12-21). Asked with the
+	 * skill's tags; flat; rows from several items ADD. Above nought, a use of a row stating `PlacesTrap=1` places a trap
+	 * that stands for that many seconds, goes off for every enemy within its trigger radius it has not struck yet, and is
+	 * not used up: `TrapLifeSeconds` and `TrapStrikesEach`, which Vanishing Trap's blade trap has from its row. So, as that
+	 * one's, its life is lengthened by the player's rows on how long traps last and is not made endless by "Traps do not
+	 * expire". ONCE EACH FOR AS LONG AS IT STANDS (`ACataclysmMinion::StayForEachEnemyOnce`): an enemy cut beside the one
+	 * that set the wire off, by a row widening its cut, is not cut again when it crosses. No gameplay attribute.
+	 */
+	static const TCHAR* TrapCutsEachForSecondsStat;
+
+	/** The seconds `trap_cuts_each_for_seconds` gives this skill, asked with its tags: nought for a trap used up once. */
+	float TrapCutsEachForSeconds() const;
 
 	/**
 	 * `terrain_wall_ring_metres`: the radius of a ring of wall a skill whose row raises a wall raises round the caster
@@ -468,6 +614,9 @@ public:
 	 * NO RANGE, NO CLAMP: `AimedPointWithin(0)` is the caster's own place, which would turn every pull of a skill
 	 * stating no range (The Gathering, a Strike) into a pull to the caster. Virtual for the projectile with no speed,
 	 * whose seize is centred on the point it stored at the press.
+	 *
+	 * AND THE POINT A ROW'S OWN `Pull` DRAWS TOWARD when it states `PullsToLandingPoint=1` (2026-12-21), which only a
+	 * projectile with no speed may.
 	 */
 	virtual FVector PullTowardAimPoint() const;
 
@@ -539,13 +688,14 @@ public:
 	 * What this skill cost the last time it was used, as a percentage of the
 	 * character's maximum health. Issue #983.
 	 *
-	 * WRITTEN BY `PayHealthCost` AND READ WHEN A BLOW IS DEALT. The Masochist's
+	 * WRITTEN BY `PayHealthCost` (and by `PayTheCostMovedOntoHealth`, for the two
+	 * starts that pay and are no use) AND READ WHEN A BLOW IS DEALT. The Masochist's
 	 * Grand Tithe node asks about "a skill whose health cost is above 10% of
 	 * your maximum health", and nothing anywhere recorded what a skill had cost.
 	 *
-	 * WHAT WAS REALLY CHARGED, NOT WHAT THE SKILL ROW STATES. The total is the
-	 * skill's own share of CURRENT health plus the character's added share of
-	 * MAXIMUM health, so it depends on where the character's health stood at the
+	 * WHAT WAS REALLY CHARGED, NOT WHAT THE SKILL ROW STATES. The total is a mana
+	 * cost this character pays from health, plus the skill's own share of CURRENT
+	 * health, plus the character's added share of MAXIMUM health, so it depends on where the character's health stood at the
 	 * moment of the cast and on how many points are in Deeper Cuts. Neither is
 	 * knowable from the skill row alone.
 	 *
@@ -597,6 +747,14 @@ public:
 	 * @return whether the contact pinned the target, for a line `OnDeath=Release` binds when the shot finishes
 	 */
 	bool LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical = false) const;
+
+	/**
+	 * For a row stating `PullsNeighboursWithin`: draw every enemy but `Struck` within that distance of `Where`, widened by
+	 * area of effect, to `Where` by the row's `ForcedMovementDistance`, in `Puller`'s name, and answer how many moved. For
+	 * each enemy a self buff's blows strike (the Void Warhammer's Weight) and each enemy a flying shot lands on (the Void
+	 * Spear's Anchor), whether or not the blow killed it. Every pull rule applies, the halving inside 5 seconds included.
+	 */
+	int32 DrawTheNeighboursTo(AActor* Puller, const AActor* Struck, const FVector& Where) const;
 
 	/**
 	 * Pay this slot's mana on hit into `AbilitySystem`: what `ApplyManaOnHit` pays its own caster, for a contact that
@@ -685,6 +843,22 @@ public:
 	 * and by `UCataclysmAuraSkill` for each pulse, because each pulse is one use (Q4).
 	 */
 	void BeginANewUse();
+
+	/** Whether this use is a cast of a gadget's volley (`FCataclysmVolley`, 2026-12-21). */
+	bool IsACastOfAVolley() const;
+
+	/**
+	 * Take out of `Found` everyone another cast of this use's volley has struck; then, with `AtMost` above nought, all but
+	 * the first `AtMost` of them. Nothing for a use that is no cast of a volley.
+	 *
+	 * ASKED OF WHAT A SEARCH FOUND, BEFORE THE USE DOES ANYTHING WITH IT, so an enemy left out is not counted among the
+	 * enemies struck together, its burn is not consumed and nothing is laid on it. A search that takes the nearest few is
+	 * made without its limit in a volley, and the limit is given here, so it takes the nearest it may still strike.
+	 */
+	void LeaveOutWhomAnotherCastStruck(TArray<AActor*>& Found, int32 AtMost = 0) const;
+
+	/** Give a trap this use placed the use's cast of a volley, for the blasts it will make. Nothing with no volley. */
+	void PutInItsVolley(ACataclysmMinion* Trap) const;
 
 	/**
 	 * Whether "You cannot use the same skill twice in a row" (D1-2) refuses this skill now: the user holds
@@ -775,6 +949,14 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 MinionsDetonated = 0;
+
+	/**
+	 * Where each minion this skill's last detonation set off stood, in the order they were found: those in the skill's
+	 * area, one an earlier one's blast set off first (Mass Grave) included, and not one that ring reached outside the
+	 * area. Read by Marrow Lance's skill enchantment (`UCataclysmProjectileSkill::DetonatedMinionsLanceMetresStat`),
+	 * which empties it. 2026-12-21.
+	 */
+	TArray<FVector> DetonatedAt;
 
 	/**
 	 * Which enemies the detonations of this skill's open group have struck, so each enemy is struck by one blast of the
@@ -959,6 +1141,14 @@ public:
 	int32 AilmentsCashedIn = 0;
 
 	/**
+	 * What the ailments this skill's last swing cashed in took from every enemy together, health and energy shield. Written
+	 * by `CashInOwnAilmentsAround`; read for a row of `UCataclysmStrikeSkill::CashInDealtToStruckPercentStat` (Quietus's
+	 * skill enchantment, DTH-FST-U-1, 2026-12-21) and by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float DamageCashedIn = 0.0f;
+
+	/**
 	 * Every Poison, Bleed and Necrosis this skill's caster laid on an enemy within the row's `CashInRadius` of `Centre`
 	 * deals all the damage it had left, at once, and ends; answers how many, and records it in `AilmentsCashedIn`.
 	 * Issue #2885, the Death draft's N15, slice DS4: the Fist's Quietus. THE PRECEDENT'S OWN CALL, the enchantment row
@@ -989,7 +1179,8 @@ public:
 	 * Whether a press of this skill slows its user: a skill on the basic attack, Heavy, Special or Ultimate slot, unless
 	 * it is an aura, a movement skill, a self buff, a summon or a deployable. A support never slows either. So only an
 	 * attack, a curse and a projectile skill slow: the owner's answer on issue #3197, 2026-12-06, "Yes, none of them
-	 * slow (Recommended)", for gadgets, summons and self buffs.
+	 * slow (Recommended)", for gadgets, summons and self buffs. AND NONE OF THOSE THAT PLACES OR LEAVES A TRAP since
+	 * 2026-12-21, for every character: the owner's approval of the Saboteur's changes, question 2, "No, none of them".
 	 */
 	bool SlowsWhileInUse() const;
 
@@ -999,9 +1190,31 @@ public:
 	/**
 	 * Whether a press of this skill is never kept waiting by another skill in use: a movement skill, or an aura. The
 	 * owner, 2026-12-12: "Movement and aura (Recommended)". Every other skill waits (`UCataclysmAbilitySystemComponent::
-	 * ASkillInUseBlocks`).
+	 * ASkillInUseBlocks`), but for one that places a gadget in the hands of a player who holds Field Engineer's fourth
+	 * point, which that function answers.
+	 * NOT ONE MADE FOR THE ULTIMATE SLOT, whatever its shape: since 2026-12-21 every Ultimate waits, but
+	 * for such a gadget.
 	 */
 	bool NeverWaitsForAnotherSkill() const;
+
+	/** Whether a use of this skill places a gadget. No skill does but one that places machines, which answers for its row. */
+	virtual bool PlacesAGadget() const { return false; }
+
+	/**
+	 * What one enemy that takes every strike of one use takes in all, in percent of weapon damage, by the skill's own row:
+	 * a spin's or a flicker's strikes at no extra attack speed, and its closing blow. One strike for every other skill.
+	 */
+	float PercentOneEnemyTakesInAll() const;
+
+	/**
+	 * What share of its damage an Ultimate deals when a trap, a gadget or an enchantment makes it for the player. The
+	 * owner, 2026-12-21: an Ultimate that keeps its user from attacking deals 450% for every second it lasts, and "when a
+	 * trap, a gadget or an enchantment uses such an Ultimate for you, you stay free to attack. That copy deals about 400%
+	 * in all." So the Ultimate slot's own figure over `PercentOneEnemyTakesInAll`, and never above 1. 1 for every skill
+	 * that is not made for the Ultimate slot, and for an Ultimate whose use leaves its user free
+	 * (`ItsWholeRunBlocksOtherSkills`).
+	 */
+	float ShareWhenMadeForItsUser() const;
 
 	/**
 	 * Whether this skill keeps the player's other skills waiting for as long as its ability runs, and not only for its
@@ -1133,6 +1346,18 @@ public:
 	TArray<TWeakObjectPtr<const AActor>> EvadedLastBlow;
 
 	/**
+	 * Whether this skill put the fire on `Target` out for the blow it is about to land on it, and forget that fire, so one
+	 * fire answers for one blow. `ConsumeBurnFrom` records each fire it takes and forgets those of the blows before. FOR
+	 * ASHEN EDGE'S SKILL ENCHANTMENT (DEM-SW-P-1, 2026-12-21), "every third hit you land on a burning enemy": Quench,
+	 * Flashpoint, Touch Off and Extinction take the fire off before their blow lands, and the enemy burned when the skill
+	 * struck it, so that blow is a hit on a burning enemy as any other skill's would be.
+	 */
+	bool SpendAFireTakenFrom(const AActor* Target) const;
+
+	/** See `SpendAFireTakenFrom`. Weak. Mutable, because a blow carries its skill as a pointer to const. */
+	mutable TArray<TWeakObjectPtr<const AActor>> FiresTakenForTheBlow;
+
+	/**
 	 * Whether a blow of this swing landed from behind: sent, not evaded, carrying damage (where `NoteBlowLanded` is
 	 * told), its side asked before the blow. Emptied by `UCataclysmStrikeSkill::SwingOnce` as each swing begins. For
 	 * Emberpierce's skill enchantment, DEM-DAG-H-2 (`UCataclysmStrikeSkill::RearHitMovesBehindNextMetresStat`).
@@ -1212,7 +1437,7 @@ public:
 	 * `cast_delay_does_not_hold`, a flag: above nought, a row stating `HoldsDuringDelay=1` no longer holds its caster
 	 * through its `CastDelay`, so the caster walks and uses other skills while the cast waits. Worldbreaker's skill
 	 * enchantment (WAR-HAM-U-3, ruled by the coordinating session 2026-12-14), "Your Worldbreaker no longer holds you, but
-	 * its blast deals 30% less damage" (the 30% less is a second row, `attack_damage`). Asked with the skill's tags by
+	 * its blast deals 60% less damage" (the 60% less is a second row, `attack_damage`). Asked with the skill's tags by
 	 * `CastDelayHoldsItsCaster`. A death still loses the cast (`UCataclysmProjectileSkill::ChannelledCastOn`), and the
 	 * skill stays out of `repeat_skill` and Wild Magic, which read the row's own `HoldsDuringDelay` (ruled the same day).
 	 * No gameplay attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
@@ -1515,13 +1740,21 @@ public:
 	static int32 NoteKill(AActor* Killer, const AActor* Victim = nullptr);
 
 	/**
-	 * The Fervour this character holds now: its class resource pool's current value, or nought for a character with no
+	 * The Fervour this character counts as holding now (`UCataclysmAbilitySystemComponent::FervourCountedAsHeld`): the
+	 * pool, and since 2026-12-21 what counts beside it, or nought for a character with no
 	 * pool. Issue #2885, the Death draft's N7, slice DS3: what `ScalingSource=Fervour` counts, for a Strike's blow
 	 * (`ScalingUnits`, the Greataxe's Grim Swath) and a self buff's bonus (`UCataclysmSelfBuffSkill::ScalingCount`, the
 	 * Sword's Cold Blood). What is held, not the pool's maximum: a reservation lowers what may be held, and a Fervour
 	 * cost paid before the blow has already left.
 	 */
 	static float FervourHeldBy(const AActor* Who);
+
+	/**
+	 * Have every running self buff that counts the Fervour held count it again. Run on the regeneration step, because
+	 * what counts as held can move with no change to the pool a buff would hear of: Low Life's second count comes and goes
+	 * with health, Chained Souls' share with what followers hold back. The owner's Masochist tree edit, 2026-12-21.
+	 */
+	static void RecountFervourHeld(const AActor* Who);
 
 	/**
 	 * Whether a self buff running on this character holds its Fervour from decaying: one stating `HoldsFervour=1`.
@@ -1585,18 +1818,23 @@ public:
 	 * so narrowing this to one shape would have covered one of the two rows it
 	 * was written for.
 	 *
-	 * `CrowdControl` IN A ROW ANSWERS TRUE FOR ALL SIX EFFECTS, because that is
-	 * what "immune to all crowd control" says and listing six things to mean one
-	 * is how a row loses one of them in a later edit.
+	 * `CrowdControl` IN A ROW ANSWERS TRUE FOR EVERY EFFECT, because that is
+	 * what "immune to all crowd control" says and listing each of them to mean
+	 * all is how a row loses one of them in a later edit.
+	 *
+	 * 100 OR MORE CROWD CONTROL RESISTANCE ANSWERS TRUE TOO, since the Ravager's tree edit of 2026-12-21, for every effect
+	 * but `Stagger`, which resistance does not shorten, and `Slow`, which is no crowd control.
+	 *
+	 * WHO ASKS. A function that applies crowd control asks for its own effect and tells the character what its immunity
+	 * refused (`UCataclysmSkillEffects::NoteCrowdControlReceived`); a silence and Madness ask since the Necromancer's tree
+	 * edit of 2026-12-21. `UCataclysmMovementSkill::CanBeRelocatedByARow` and the steady pull of `ACataclysmGroundZone`
+	 * ask for `Displacement` and tell nobody. `Slow` is asked by the code that works out a walking speed, since
+	 * 2026-11-25: an actor immune to Slow ignores every movement reduction
+	 * (`ACataclysmPlayerCharacter::RefreshMovementSpeed`, `ACataclysmEnemyCharacter::WalkSpeedMultiplierWithSlows`).
 	 *
 	 * @param Who     the character that might be immune
-	 * `Slow` IS ASKED BY THE CODE THAT WORKS OUT A WALKING SPEED, since 2026-11-25: an actor immune to Slow ignores
-	 * every movement reduction (`ACataclysmPlayerCharacter::RefreshMovementSpeed`,
-	 * `ACataclysmEnemyCharacter::WalkSpeedMultiplierWithSlows`). `Pin` and `Madness` are asked by no code.
-	 *
-	 * @param Effect  one of `Stun`, `Knockdown`, `Slow`, `Displacement`, `Pin`
-	 *                or `Madness`. The design's own words, from its table of
-	 *                which effects the anti-stun-lock rule covers
+	 * @param Effect  one of `Stun`, `Knockdown`, `Stagger`, `Displacement`, `Pin`, `Fear`, `Taunt`, `Silence`, `Madness` or
+	 *                `Slow`
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	static bool IsImmuneTo(const AActor* Who, const FString& Effect);
@@ -1833,21 +2071,39 @@ protected:
 	AActor* Avatar() const;
 
 	/**
-	 * Where this use is cast from: `FreeRepeatOrigin` while `bFreeRepeatHasOrigin` is set, and the avatar's own
-	 * location otherwise, or the world origin with no avatar. Ruled 2026-10-14; see `bFreeRepeatHasOrigin`.
+	 * Where this use is cast from: `FreeRepeatOrigin` while `bFreeRepeatHasOrigin` is set (ruled 2026-10-14), then the place
+	 * of the body it starts from when it has one (`StartsFrom`), and the avatar's own location otherwise, or the world
+	 * origin with no avatar.
 	 */
 	FVector CastOrigin() const;
 
+	/** Whether that is another place than the avatar's own. */
+	bool StartsElsewhere() const { return bFreeRepeatHasOrigin || StartsFrom.IsSet(); }
+
+	/** Have this use start from `Body`, or from the avatar for null. See `StartsFrom`. */
+	void StartFrom(AActor* Body);
+
+	/**
+	 * Choose the body this use starts from, once it is paid for and before anything asks `CastOrigin`: `NamedByARow` when a
+	 * row of the skill's own names one, otherwise what Gathering Dark answers. Called by the strike and the projectile, the
+	 * two shapes every Heavy row has. A held swing calls it when it is let go, because the player aims until then.
+	 *
+	 * NOTHING FOR A COPY, which was given its place or its caster. A REPEAT ON THE SAME INSTANCE STARTS WHERE THE USE BEFORE
+	 * IT DID (`LastStart`), unless it has been `bAimedAnew`: a swing that has gone to an enemy of its own since the press
+	 * (Searing Hook's skill enchantment) starts from whoever stands nearest to that enemy, a repeat's too.
+	 */
+	void ChooseWhereItStarts(AActor* NamedByARow = nullptr, bool bAimedAnew = false);
+
 	/**
 	 * W8, A TRAP THAT CASTS ITS OWN ROW (the War weapon skills, issue #2972, slice WS3). For a row stating
-	 * `PlacesTrap=1`: place its trap where this use is cast from (`CastOrigin`, the caster's feet for a press, T3) by
-	 * `ACataclysmMinion::PlaceRowTrap`, or, while `TrapThrownCm` is above nought, at the aim clamped to that reach
-	 * (`AimedPointWithin`) and moved up or down by the difference between the floor under that point and the floor
-	 * under the cast origin (WAR-DAG-S-3, 2026-12-09); then end the ability, and answer true, so the shape's own body -- the swing or the
-	 * throw -- does not run. Called by `UCataclysmStrikeSkill` and `UCataclysmProjectileSkill` right after
-	 * `CommitAndBegin`, so the use has been paid for, its cooldown started and its `skill_use` raised, as the press of a
-	 * converted slot is the skill use (T19). False, with nothing done, for every other row. The trap's own cast never
-	 * reaches here: it holds the row with the flag off.
+	 * `PlacesTrap=1`: place its trap where this use is cast from (`CastOrigin`: for a press the caster's feet, T3, or those
+	 * of the minion it starts from) by `ACataclysmMinion::PlaceRowTrap`, or, while `TrapThrownCm` is above nought, at the
+	 * aim clamped to that reach (`AimedPointWithin`) and moved up or down by the difference between the floor under that
+	 * point and the floor under the cast origin (WAR-DAG-S-3, 2026-12-09); then end the ability, and answer true, so the
+	 * shape's own body -- the swing or the throw -- does not run. Called by `UCataclysmStrikeSkill` and
+	 * `UCataclysmProjectileSkill` right after `CommitAndBegin`, so the use has been paid for, its cooldown started and its
+	 * `skill_use` raised, as the press of a converted slot is the skill use (T19). False, with nothing done, for every
+	 * other row. The trap's own cast never reaches here: it holds the row with the flag off.
 	 */
 	bool PlaceItsTrapInstead();
 
@@ -1934,7 +2190,8 @@ protected:
 	/**
 	 * `HitTargets`'s blows, to every one of `Targets`. `HitTargets` calls it with the enemies a trap's ring has not yet
 	 * struck, when this use is the cast of a trap of a ring set off together (`ACataclysmMinion::WentOffTogetherWith`,
-	 * the shotgun stat ruled 2026-12-05), and with every target otherwise.
+	 * the shotgun stat ruled 2026-12-05); with those no other cast of its volley has struck, when it is a cast of a
+	 * gadget's volley (`FCataclysmVolley`, 2026-12-21); and with every target otherwise.
 	 */
 	float HitEveryTarget(const TArray<AActor*>& Targets, float DamagePercent);
 
@@ -2007,6 +2264,9 @@ protected:
 	 * sends no blow, so nothing was evaded, so its curse and its shove still
 	 * land. Only an actual evasion answers false -- and the Nth attack of a
 	 * worn "every Nth attack" row, which lands no hit (issue #1833, phase 2).
+	 *
+	 * AND FALSE FOR ONE `HitTargets` LEFT OUT because another trap of its ring or another cast of its volley had struck it
+	 * (2026-12-21): the blow was kept from it, so what the blow carries is too.
 	 */
 	bool BlowLandedOn(const AActor* Target) const;
 
@@ -2205,6 +2465,9 @@ protected:
 	 * Launch are skipped on that blow; its holds (Knockdown, Pin) and its stun still apply, after the pull. Ruled by the
 	 * coordinating session 2026-12-04; `docs/DECISIONS.md` has the sentences.
 	 *
+	 * A PULL TOWARD THE USER (`MeleePullToWithinCm`, Overreach) is laid on a blow that nothing else moved, before the stun
+	 * and the holds.
+	 *
 	 * @return whether the blow pinned the target
 	 */
 	bool LayTheLandedBlowsHolds(AActor* Self, AActor* Target, float Dealt, bool bCritical = false) const;
@@ -2245,7 +2508,8 @@ protected:
 	 *
 	 * DRAG AND PULL ARE ONE DISPLACEMENT APPLIED AT DIFFERENT MOMENTS, which is
 	 * worth stating because the sheet gives them two names. Both haul a target
-	 * toward the caster; the difference is that a Movement shape has already
+	 * toward the caster, or toward the point the use landed at for a row stating
+	 * `PullsToLandingPoint=1`; the difference is that a Movement shape has already
 	 * moved the caster by the time this runs, so `Drag` on the Whip's Reel
 	 * carries its catch along the whole run and dumps it at the destination,
 	 * while `Pull` on The Gathering hauls to a caster that never moved.
@@ -2269,18 +2533,59 @@ protected:
 
 	/**
 	 * Set while a blow's `Pull` and `Drag` must move nothing, because a row moves the user instead: Soul Lash's skill
-	 * enchantment (`UCataclysmStrikeSkill::StrikePullsYouToFarthestStat`, DTH-WHP-H-2, 2026-12-14). Read by
-	 * `ApplyForcedMovementTo`; the holds and a `Launch` are unaffected.
+	 * enchantment (`UCataclysmStrikeSkill::StrikePullsYouToFarthestStat`, DTH-WHP-H-2, 2026-12-14); or because the
+	 * swing drags them itself once it has struck them all, for a row stating `PullsToFarthest=1` (the Void Whip's Crack
+	 * Together, 2026-12-21). Read by `ApplyForcedMovementTo`; the holds and a `Launch` are unaffected.
 	 */
 	bool bLeavesItsPullOut = false;
 
 	/**
-	 * Whether a row has already put `Target` where this use means it to be, so the blow's own `Pull` and `Drag` leave it
-	 * there. Nobody but a leap that carried it (Soul Herd's skill enchantment, DTH-WHP-M-1, 2026-12-14,
-	 * `UCataclysmMovementSkill::StaysWhereARowPutIt`). Read by `ApplyForcedMovementTo`; the holds and a `Launch` are
-	 * unaffected.
+	 * WHERE A BLOW'S `Pull` AND `Drag` DRAW WHAT THEY MOVE when that is neither the user nor where the use landed: the
+	 * point a blink began at, for a row stating `PullsToStart=1` (the Void Spear's Vanishing Point, 2026-12-21). Set only
+	 * while the blows that pull there land, and unset otherwise. Asked before every other point by
+	 * `ApplyForcedMovementTo`, and the enemy so pulled passes the user's own body, which can stand on its way.
+	 */
+	TOptional<FVector> PullsThisUseToward;
+
+	/**
+	 * Whether this use has already put `Target` where it means it to be, so the blow's own `Pull` and `Drag` leave it
+	 * there. Nobody, but for two: an enemy a leap carried (Soul Herd's skill enchantment, DTH-WHP-M-1, 2026-12-14,
+	 * `UCataclysmMovementSkill::StaysWhereARowPutIt`), and everybody once a use has made its pull as its cast delay began
+	 * (Fallen Moon, 2026-12-21, `UCataclysmProjectileSkill::StaysWhereARowPutIt`). Read by `ApplyForcedMovementTo`; the
+	 * holds and a `Launch` are unaffected.
 	 */
 	virtual bool StaysWhereARowPutIt(const AActor* Target) const { return false; }
+
+	/**
+	 * Whether a row has this use lay no `Pin` on `Target`. Nobody but a strike that tears its weapon out of an enemy already
+	 * pinned (Impale's skill enchantment, DEM-SPR-H-4, 2026-12-21, `UCataclysmStrikeSkill::LeavesThePinOff`). Read by
+	 * `ApplyForcedMovementTo`; every other movement and hold is unaffected.
+	 */
+	virtual bool LeavesThePinOff(const AActor* Target) const { return false; }
+
+	/**
+	 * Whether a row has this use leave `Target` where it is instead of knocking it back. Nobody but a strike that finds an
+	 * enemy on the floor (Molten Crush's skill enchantment, DEM-HAM-H-5, 2026-12-21,
+	 * `UCataclysmStrikeSkill::LeavesTheKnockbackOff`). Read by `LayTheLandedBlowsHolds`, which then neither shoves it nor
+	 * throws it into others; every other movement and hold is unaffected.
+	 */
+	virtual bool LeavesTheKnockbackOff(const AActor* Target) const { return false; }
+
+	/**
+	 * What a row multiplies this skill's blow on `Target` by, beside the two the skill's own row may state
+	 * (`MoreDamageFromBehind`, `MoreAgainstHeavilyArmoured`): 1 for everybody but the enemies two strikes' rows speak of
+	 * (`UCataclysmStrikeSkill::MoreDamageMultiplierAgainst`, 2026-12-21). Read by `HitEveryTarget` for each enemy it strikes.
+	 */
+	virtual float MoreDamageMultiplierAgainst(const AActor* Target) const { return 1.0f; }
+
+	/**
+	 * Told of each of this skill's own blows that landed, once for each enemy, after its damage and BEFORE THE BURN AND THE
+	 * AILMENT IT CARRIES ARE LAID: the percent of weapon damage it was dealt at, what it dealt, whether it was a critical
+	 * strike, and the figures it travelled with. Two strikes' rows act on it (`UCataclysmStrikeSkill::ActOnALandedBlow`,
+	 * 2026-12-21) and nothing else does. Called by `HitEveryTarget`, never for an evaded blow.
+	 */
+	virtual void ActOnALandedBlow(AActor* Target, float PercentThisBlow, float Dealt, bool bCritical,
+								  const FCataclysmHitDelivery& Delivery) {}
 
 	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.
@@ -2458,18 +2763,23 @@ protected:
 	 * `IsInside` IS THE SKILL'S AREA, measured as its enemy search measures an enemy: the two wrappers below for a
 	 * sphere and a line, and a strike's cone at its call.
 	 *
+	 * `StartedFrom` IS NOT DETONATED: the body the use started from (`StartsFrom`), "and do not detonate that minion"
+	 * (Gathering Dark, 2026-12-21). Handed over rather than read here, because a shot finishes after its use has ended and
+	 * carries its own.
+	 *
 	 * AN EXPLOSION AND NOT A DEATH: `ACataclysmMinion::Explode`, which deals the minion's own blast with the radius
 	 * its summoning row told it and destroys it, freeing its reserve at once. So nothing a minion's death raises --
 	 * a re-summon, Shared Ruin, Fervour for a lost minion -- is raised by a detonation, a judgement of
 	 * slice DS2 recorded in `docs/DECISIONS.md`.
 	 */
-	int32 DetonateOwnMinionsWhere(TFunctionRef<bool(const AActor&)> IsInside);
+	int32 DetonateOwnMinionsWhere(TFunctionRef<bool(const AActor&)> IsInside, const AActor* StartedFrom);
 
 	/**
 	 * Whether this use detonates the caster's minions in its area: its row states `Detonates=1`, or it is a weapon skill
 	 * the caster uses itself while holding Lit Fuse (`Necromancer_basic_ch_stem0`, the finishing of the Death Cataclysm,
-	 * slice C, 2026-11-26). NOT THE BASIC ATTACK AND NOT A COPY ANOTHER ACTOR CASTS (`FreeRepeatCastBy`): two judgements,
-	 * which the definition gives.
+	 * slice C, 2026-11-26). NOT A COPY ANOTHER ACTOR CASTS (`FreeRepeatCastBy`), WHICHEVER OF THE TWO WOULD GIVE IT:
+	 * "A copy detonates none of your minions" (The Horde Ascendant, the owner's tree edit of 2026-12-21). AND NOT THE BASIC
+	 * ATTACK UNDER LIT FUSE, a judgement the definition gives.
 	 */
 	bool DetonatesOwnMinions() const;
 
@@ -2486,6 +2796,13 @@ protected:
 	int32 DetonateOwnMinionsAlong(const FVector& Start, const FVector& End, float HalfWidthCm);
 
 	/**
+	 * `DetonateOwnMinionsWhere` for a path with corners: every minion of the caster's within `HalfWidthCm` of any stretch
+	 * of `Path`, each once. What a finished shot sets off along `ACataclysmProjectile::PathFlown`. Issue #3250. The shot
+	 * hands over the body it started from, `ACataclysmProjectile::StartedFrom`.
+	 */
+	int32 DetonateOwnMinionsAlongPath(const TArray<FVector>& Path, float HalfWidthCm, const AActor* StartedFrom);
+
+	/**
 	 * Order everything the caster commands to strike `Target` at once, wherever each is standing; answers how many
 	 * were ordered, and records it in `CommandedStrikes`.
 	 *
@@ -2496,6 +2813,14 @@ protected:
 	 * distance. Null or a target already gone orders nobody.
 	 */
 	int32 OrderEveryCommandedStrikeOn(AActor* Target);
+
+	/**
+	 * `OrderEveryCommandedStrikeOn` with the creatures dealt out among several enemies: the first ordered strikes the first
+	 * of them, the second the second, and so on round again. One that has died before its turn is passed over while
+	 * another of them stands. For Compel's skill enchantment (`UCataclysmProjectileSkill::ProjectileArcsOnToStat`),
+	 * "your minions split their strike between all of them", 2026-12-21. Nobody among them orders nobody.
+	 */
+	int32 OrderEveryCommandedStrikeAmong(const TArray<AActor*>& Targets);
 
 	/**
 	 * This skill's damage type as the name the resistance slots are keyed by,
@@ -2556,6 +2881,15 @@ protected:
 	 * @return how many enemies were set alight
 	 */
 	int32 IgniteAroundConsumed(const TArray<AActor*>& Consumed);
+
+	/**
+	 * The spread itself: set alight every enemy within `RadiusCm` of each of `Consumed` but not one of them, as burns of
+	 * this skill sized by `HitDamage`. `IgniteAroundConsumed` calls it for a skill that consumed, and
+	 * `UCataclysmSelfBuffSkill::NoteBurningHitLanded` for a hit that did (DEM-SW-P-1, 2026-12-21).
+	 *
+	 * @return how many enemies were set alight
+	 */
+	int32 SetAlightAround(const TArray<AActor*>& Consumed, float RadiusCm, float HitDamage);
 
 	// PUBLIC FROM HERE TO `LastBurstBlows`, because the tests under
 	// `Cataclysm.TouchOffBursts.` read them; protected again after.
@@ -2825,6 +3159,16 @@ protected:
 	ACataclysmGroundZone* LeaveGroundAlong(const FVector& Start, const FVector& End);
 
 	/**
+	 * Leave burning ground along a path with corners: `LeaveGroundAlong` for each stretch of it. Issue #3250.
+	 *
+	 * THE STRETCHES ARE ONE CAST'S PATCHES, as Earthquake's fissures are (K2 to K4, 2026-12-10): an enemy standing where
+	 * two of them meet is damaged once a second between them, none merges into another, and none ends another under "You
+	 * can only have 1 persistent AOE effect active at a time". Two points are a straight line, which is laid as it always
+	 * was, by `LeaveGroundAlong` alone.
+	 */
+	void LeaveGroundAlongPath(const TArray<FVector>& Path);
+
+	/**
 	 * Open fissures that run outward from `Centre` in a star, if a worn row says how many and how long, and return them.
 	 * Earthquake's star, WAR-HAM-H-1: "Your Earthquake opens 3 fissures that run 8 meters outward in a star". Accepted
 	 * by the coordinating session on 2026-12-10 (judgements K1 to K7, `docs/DECISIONS.md`).
@@ -2864,16 +3208,32 @@ protected:
 	/**
 	 * Leave the zone a ROW gives this skill, at a point, if a row gives one. Ruled 2026-10-06.
 	 *
-	 * `SecondsStat` IS ONE OF THE TWO STATS in `UCataclysmDamageCalculation` that say how long the zone lasts,
-	 * asked with this skill's own tags. Nought, which is every character with no such row, leaves nothing.
+	 * `SecondsStat` IS ONE OF THE TWO STATS in `UCataclysmDamageCalculation` that say how long the zone lasts, or
+	 * `TrapBurningPatchSecondsStat`, asked with this skill's own tags. Nought, which is every character with no such
+	 * row, leaves nothing.
 	 *
 	 * A SKILL THAT STATES GROUND OF ITS OWN KEEPS IT AND GETS NONE FROM A ROW, whatever the row says.
 	 *
 	 * THE ZONE IS PRICED AND LEFT AS A SKILL'S OWN GROUND IS, by `LeaveZoneAlong`, so the duration row, the
 	 * only-one row and every row a zone reads reach it. It carries the skill's own damage type. It does not carry
 	 * the skill's curse or heal its owner: those are what one skill's designed ground does.
+	 *
+	 * `AtLeastCm` widens it: the zone is that wide in radius where that is more than a row's zone is.
 	 */
-	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location);
+	ACataclysmGroundZone* LeaveRowZoneAt(const TCHAR* SecondsStat, const FVector& Location, float AtLeastCm = 0.0f);
+
+	/**
+	 * Leave the burning patch of the trap that casts this use, if a row of its player's gives one: "Trap explosions leave a
+	 * burning patch for 2 seconds dealing 10% of their damage per second" (Volatile Mixture at 5 points; the Saboteur tree
+	 * edit, 2026-12-21). Called once, as a use begins, and nothing for every use that no trap casts.
+	 *
+	 * ONE EACH TIME A TRAP GOES OFF, WHATEVER IT CASTS: where a strike is centred, and otherwise where the cast is aimed,
+	 * which is the enemy that set the trap off, or the trap itself when none did. AS WIDE AS THE STRIKE, and never narrower
+	 * than a row's other zones. The rest is `LeaveRowZoneAt`'s: a skill that states ground of its own keeps that ground
+	 * instead. A TRAP THAT NOTHING SETS OFF LEAVES NONE: Iron Fortress's spike trap, which strikes by a clock, and the one
+	 * Scrap Mines leaves, which fires a gadget's shot. Judgements, in `docs/DECISIONS.md`.
+	 */
+	void LeaveTheTrapsBurningPatch();
 
 	/**
 	 * What `LeaveGroundAlong` and `LeaveRowZoneAt` both do once each has decided there is a zone to leave: price a
@@ -2894,8 +3254,9 @@ protected:
 	static const FName OwnGroundSource;
 
 	/**
-	 * The record of the cast `LeaveGroundStarAt` is laying fissures for, which `LeaveZoneAlong` hands each zone it
-	 * leaves meanwhile, or none. Earthquake's star (WAR-HAM-H-1), 2026-12-10. Set and cleared inside that one call.
+	 * The record of the cast `LeaveGroundStarAt` is laying fissures for, or `LeaveGroundAlongPath` stretches, which
+	 * `LeaveZoneAlong` hands each zone it leaves meanwhile, or none. Earthquake's star (WAR-HAM-H-1), 2026-12-10. Set and
+	 * cleared inside that one call.
 	 */
 	TSharedPtr<FCataclysmOneCastsSweeps> LayingForOneCast;
 
@@ -2942,6 +3303,14 @@ public:
 											   FName DrawnAsType = NAME_None, FName MergesAs = NAME_None,
 											   TSharedPtr<FCataclysmOneCastsSweeps> OneCast = nullptr);
 
+	/**
+	 * Take from health what the last commit moved onto it, the mana cost health pays for and an Ultimate's missing Fervour,
+	 * AND NOTHING ELSE A USE'S HEALTH COST HOLDS. For the two starts that pay a skill's cost and are no use of it, so that
+	 * never reach `PayHealthCost`: a free start that pays (`bFreeRepeatPaysCost`) and a skill trap's press. Public for the
+	 * press, which `UCataclysmAbilitySystemComponent` makes. The owner's Masochist tree edit of 2026-12-21, changes 11, 15.
+	 */
+	void PayTheCostMovedOntoHealth(UAbilitySystemComponent* AbilitySystem);
+
 protected:
 
 	/**
@@ -2978,7 +3347,8 @@ protected:
 	 * Take the health this cast costs, and generate Fervour from it.
 	 *
 	 * TWO COSTS, MEASURED AGAINST DIFFERENT THINGS, AND THAT IS DELIBERATE.
-	 * Issue #970.
+	 * Issue #970. AND BEFORE BOTH, a mana cost this character pays from health,
+	 * an amount (`ManaCostMovedOntoHealthThisCast`), since 2026-12-21.
 	 *
 	 *   the SKILL's own `HealthCostPercent` is a share of CURRENT health, which
 	 *   is what makes it self-limiting: each cast costs less than the last, so
@@ -3003,6 +3373,19 @@ protected:
 	 * nothing.
 	 */
 	void PayHealthCost();
+
+	/**
+	 * Take `Cost` from health, or owe the part this character owes, and tell every rule that asks about a health cost.
+	 * WHAT EVERY PAYER OF A HEALTH COST ENDS IN: `PayHealthCost` for a use, `PayTheCostMovedOntoHealth`, and each later
+	 * throw of a held rack (`UCataclysmProjectileSkill::PayForAHeldThrow`). One call is one payment.
+	 */
+	void TakeHealthCost(UAbilitySystemComponent* AbilitySystem, float Cost);
+
+	/**
+	 * What the last commit moved onto health of the mana cost (`ManaCostMovedOntoHealthThisCast`), and `Percent` of the
+	 * current health that leaves. NEITHER TAKES THE LAST HEALTH: see `LeastHealthAfterCurrentHealthCost`.
+	 */
+	float CostFromCurrentHealth(const UAbilitySystemComponent* AbilitySystem, float Percent) const;
 
 	/**
 	 * What this character adds to every skill's health cost, as a percentage of

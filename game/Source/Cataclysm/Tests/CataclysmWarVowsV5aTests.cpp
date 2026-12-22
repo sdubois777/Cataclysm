@@ -237,7 +237,7 @@ CATACLYSM_WAR_VOWS_V5A_TEST(FCataclysmWarVowsV5aWhereTheyFallTest,
 	Fall.Event = FName(TEXT("kill"));
 	Fall.Percent = 4.0f;
 	Fall.EventValue = 10.0f;
-	Fall.bCopyLastTrapAtKill = true;
+	Fall.bCopyLastTrap = true;
 	Fall.TriggerKey = FName(TEXT("WarVowsV5a:fall"));
 	Player.System->SetPoolActions({Fall});
 	const FVector East(WarVowsV5aMetre, 0.0f, 0.0f);
@@ -511,7 +511,7 @@ CATACLYSM_WAR_VOWS_V5A_TEST(FCataclysmWarVowsV5aHandedOverTest,
 	TestEqual(TEXT("control: Baited hands over no chance for devices"),
 			  UCataclysmAbilitySystemComponent::BlowToDeviceChanceFor(Character, 1), 0.0f, 0.001f);
 	TestEqual(TEXT("control: Counterfire no creep"), ACataclysmMinion::TrapCreepCmPerSecondFor(Character), 0.0f, 0.001f);
-	TestEqual(TEXT("control: Magnum Opus no copy at a kill"), Count(&FCataclysmPoolAction::bCopyLastTrapAtKill), 0);
+	TestEqual(TEXT("control: Magnum Opus no copy at a kill"), Count(&FCataclysmPoolAction::bCopyLastTrap), 0);
 
 	Take(3, 1, 1);
 	TestEqual(TEXT("Lightning Rod: 3 for one device"), UCataclysmAbilitySystemComponent::BlowToDeviceChanceFor(Character, 1),
@@ -519,11 +519,11 @@ CATACLYSM_WAR_VOWS_V5A_TEST(FCataclysmWarVowsV5aHandedOverTest,
 	TestEqual(TEXT("Creeping Mines: 300 cm a second"), ACataclysmMinion::TrapCreepCmPerSecondFor(Character), 300.0f,
 			  0.001f);
 	TestEqual(TEXT("within 1,000 cm"), ACataclysmMinion::TrapCreepReachCmFor(Character), 1000.0f, 0.001f);
-	TestEqual(TEXT("Where They Fall: one copy action"), Count(&FCataclysmPoolAction::bCopyLastTrapAtKill), 1);
+	TestEqual(TEXT("Where They Fall: one copy action"), Count(&FCataclysmPoolAction::bCopyLastTrap), 1);
 
 	Take(3, 1, 3);
 	TestEqual(TEXT("Crossfire: one repeat action"), Count(&FCataclysmPoolAction::bCrossfire), 1);
-	TestEqual(TEXT("control: and no copy action"), Count(&FCataclysmPoolAction::bCopyLastTrapAtKill), 0);
+	TestEqual(TEXT("control: and no copy action"), Count(&FCataclysmPoolAction::bCopyLastTrap), 0);
 	return true;
 }
 

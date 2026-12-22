@@ -399,7 +399,13 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # The code-built rows of War's and Death's fifth delivery batches written on 2026-12-20
               # (`tools/apply_code_built_rows_batch11_2026_12_20.py`): Whirlwind of Steel is left where it is cast,
               # and Gravetouch's burst opens its wound. The game reads each as above nought; each row states 1.
-              "strike_spin_left_where_cast", "burst_opens_the_wound"}
+              "strike_spin_left_where_cast", "burst_opens_the_wound",
+              # Vesselstep's ground goes with the creature traded with (`tools/apply_code_built_rows_batch12_2026_12_21.py`).
+              # The game reads it as above nought; the row states 1.
+              "swap_ground_follows_partner",
+              # Armor Piercing Bolt leaves the player's gadget (`tools/apply_code_built_rows_batch13_2026_12_21.py`). The
+              # game reads it as above nought; the row states 1.
+              "projectile_fired_from_a_gadget"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -614,8 +620,9 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # 2026-10-22 (traps layer 5, H8); reworded by issue #3201.
     "trigger_traps_nearby": {"all": 0.0},
     # "SHOT" IS 100 ON `gadget_fires_at_trap_enemy`: "When a trap is triggered near an active gadget, the gadget fires an
-    # immediate bonus shot at the triggering enemy" fires one whole shot, a "more" of 100 per cent; the every-third row
-    # states its own 200%-400%. Ruled by the coordinating session on 2026-10-22 (traps layer 6, J2, J6).
+    # immediate bonus shot at the triggering enemy, no more than once a second" fires one whole shot, a "more" of 100 per
+    # cent; the every-third row states its own 200%-400%. Ruled by the coordinating session on 2026-10-22 (traps layer 6,
+    # J2, J6).
     "gadget_fires_at_trap_enemy": {"shot": 100.0},
     # "ECHO" IS 100 ON `repeat_skill`, whose value is a chance: "Your spells
     # echo +1 time" repeats every time. Mechanism B2, ruled 2026-10-05: an
@@ -733,6 +740,12 @@ BASE_PLUS_SINGLE_VALUES = {
     # sentence's total is that 1 and the row's 2 or 3. Batch 10 of the code-built rows, 2026-12-19.
     "Positive_Your_Cavalry_Charge_impales_up_to_3_enemies_and": (1.0, "shape_max_targets"),
     "Positive_Your_Death_Warrant_is_signed_on_every_enemy_with": (1.0, "shape_max_targets"),
+    # "Exhume raises 2 Bone Reapers": Exhume raises one, and `shape_count` 1 is the one ADDED to its `Count`, so the
+    # sentence's 2 is that 1 and the row's 1. 2026-12-21.
+    "Positive_Exhume_raises_2_Bone_Reapers_for_the_Fervour_of": (1.0, "shape_count"),
+    # "a full hold takes 3 seconds": Backswing's own full hold takes 2 (`ChargeTime` in its row of WeaponSkills.csv), and
+    # `shape_charge_time` 1 is the one second ADDED to it. 2026-12-22.
+    "Positive_You_can_walk_at_30_speed_while_holding_Backswin": (2.0, "shape_charge_time"),
 }
 
 #: How many rows are written, and over how many enchantments. Pinned so that
@@ -1222,8 +1235,8 @@ BASE_PLUS_SINGLE_VALUES = {
 #: ruled by the coordinating session under the owner's choice "Reserve, don't
 #: drain" (`tools/apply_aura_reservation_2026_11_27.py`): one row on each of three
 #: new enchantments -- "Your auras reserve 15%-30% reduced mana", "Each aura you
-#: hold reserves 5-15 less mana" and "Your gadgets reserve 15%-30% reduced
-#: Fervour". The two aura mana sentences it reworded keep one row each.
+#: hold reserves 5-15 less mana" ("2.5%-7.5% less of your maximum mana" since
+#: 2026-12-21) and "Your gadgets reserve 15%-30% reduced Fervour". The two aura mana sentences it reworded keep one row each.
 #: AND 717 OVER 580 SINCE THE FIRST FIVE SKILL-SPECIFIC ENCHANTMENTS OF
 #: 2026-12-04, issue #2882 (`tools/apply_skill_enchantments_2026_12_04.py`):
 #: one row on each of five new enchantments, for Skull Splitter, Flashpoint,
@@ -1389,8 +1402,24 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 995 OVER 797 SINCE THE CODE-BUILT ROWS OF WAR'S AND DEATH'S FIFTH
 #: DELIVERY BATCHES (`tools/apply_code_built_rows_batch11_2026_12_20.py`,
 #: 2026-12-20): seven enchantments, one effect row each.
-AUTHORED_ROWS = 995
-AUTHORED_ENCHANTMENTS = 797
+#: AND 1016 OVER 811 SINCE THE ROWS FOR SKILLS NO ITEM COULD ENCHANT
+#: (`tools/apply_code_built_rows_batch12_2026_12_21.py`, 2026-12-21): fourteen
+#: enchantments, one effect row each but Shield Charge's two and Exhume's three, and a tag row for each of four
+#: enchantments that make a skill strike an area (issue #3265).
+#: AND 1020 OVER THE SAME 811 SINCE THE TWO FERVOUR DECAY ENCHANTMENTS REACH EVERY CLASS'S DECAY
+#: (`tools/apply_fervour_decay_rows_2026_12_21.py`, 2026-12-21): two more rows each.
+#: AND 1028 OVER 818 SINCE A SECOND ENCHANTMENT FOR SEVEN SKILLS THAT HAD ONE
+#: (`tools/apply_code_built_rows_batch13_2026_12_21.py`, 2026-12-21): seven enchantments, one effect row each but
+#: Flashpoint's two.
+#: AND 1030 OVER THE SAME 818 SINCE THE SINGULARITY'S TREE, STAGE 1 (2026-12-21): the two Fervour decay enchantments gain a
+#: row for its kind of decay.
+#: AND 1045 OVER 828 SINCE A SECOND ENCHANTMENT FOR TEN HEAVY SKILLS THAT HAD ONE
+#: (`tools/apply_code_built_rows_batch14_2026_12_22.py`, 2026-12-22): ten enchantments, five with one effect row and five
+#: with two.
+#: AND 1046 OVER THE SAME 828 SINCE WHIRLWIND OF STEEL LEFT AS A STORM DEALS 78% LESS
+#: (`tools/apply_many_hit_ultimates_2026_12_22.py`, 2026-12-22): its second effect row.
+AUTHORED_ROWS = 1046
+AUTHORED_ENCHANTMENTS = 828
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1408,7 +1437,10 @@ AUTHORED_ENCHANTMENTS = 797
 #: from 32, issue #1833: a removal under a rolled health_above.
 #: AND 34 SINCE "Kills no longer generate any experience",
 #: from 33, issue #1833: experience_gain removed.
-REMOVED_ROWS = 34
+#: AND 36 SINCE "Your Fervour does not decay out of combat" removes all three
+#: kinds of Fervour decay (2026-12-21), from 34: it removed the Ravager's alone.
+#: AND 37 SINCE THE SINGULARITY'S TREE THE SAME DAY brought a fourth kind.
+REMOVED_ROWS = 37
 
 #: The named sets whose rows are written, by the identifier their Weight column
 #: carries: Archon's Aegis (5), Mana Weaver (8), Brute's Heart (9), Demon King's
@@ -1525,7 +1557,15 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: (`tools/apply_code_built_rows_batch10_2026_12_19.py`): Pall of Ending's
 #: "30%-50% wider" and Effigy's "40%-60% weapon damage"; the other 31 of the
 #: 33 state single figures or none.
-STATED_RANGES = 442
+#: 446 SINCE A SECOND ENCHANTMENT FOR SEVEN SKILLS THAT HAD ONE, 2026-12-21
+#: (`tools/apply_code_built_rows_batch13_2026_12_21.py`): Flashpoint's "2-3
+#: more times", Impale's "150%-250%", Tether's "3-4 enemies" and Quietus's
+#: "30%-50%"; the other three state single figures.
+#: 448 SINCE A SECOND ENCHANTMENT FOR TEN HEAVY SKILLS THAT HAD ONE, 2026-12-22
+#: (`tools/apply_code_built_rows_batch14_2026_12_22.py`): Emberpierce's
+#: "60%-80%" and Compel's "2-3 more enemies"; the other eight state single
+#: figures.
+STATED_RANGES = 448
 
 
 def read(path: pathlib.Path) -> list[dict]:
@@ -1917,6 +1957,11 @@ RULED_NUMBERS: set[tuple[str, str, float]] = {
     # THE DATA-ONLY DRAWBACKS, 2026-12-18: "You never deal critical strikes" is -100 on the critical strike ceiling of
     # 100 (`CritChanceCap`), which leaves a ceiling of 0. The sentence states the result, not the figure.
     ("Negative_You_never_deal_critical_strikes", "max_crit_chance", -100.0),
+    # TWO OF THE ROWS FOR SKILLS NO ITEM COULD ENCHANT, 2026-12-21. Shield Charge "runs 14 meters": its own charge is 10
+    # metres, and 40% increased carries the one to the other, as Infernal Plunge's 20 does. Exhume's two Reapers "for the
+    # Fervour of one": one more Reaper shares what one would reserve, so the two together reserve exactly that.
+    ("Positive_Your_Shield_Charge_turns_to_follow_your_aim_as_i", "skill_range", 40.0),
+    ("Positive_Exhume_raises_2_Bone_Reapers_for_the_Fervour_of", "summon_reserve_shared_with", 1.0),
 }
 
 

@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -173,12 +174,17 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 	Saved.bSkillTrapArmed = Minion.bSkillTrapArmed;
 	Saved.SkillTrapSecondsToArm =
 		Minion.bSkillTrapArmed ? 0.0f : FMath::Max(0.0f, Minion.SkillTrapArmsAtAgeSeconds - Minion.GetGameTimeSinceCreation());
+	Saved.SkillTrapTriggersMade = Minion.SkillTrapTriggersMade;
+	Saved.bReinforcedHousingHeld = Minion.bReinforcedHousingHeld;
 	Saved.bSkillTrapUnreserved = Minion.bSkillTrapUnreserved;
+	Saved.MadeRoomMorePercent = Minion.MadeRoomMorePercent;
+	Saved.bIsATrapCopy = Minion.bIsATrapCopy;
 	Saved.bSkillTrapCastsItsOwnRow = Minion.bSkillTrapCastsItsOwnRow;
 	if (Minion.bSkillTrapCastsItsOwnRow)
 	{
 		Saved.SkillTrapOwnRow = Minion.SkillTrapOwnRow.RowName;
 		Saved.bSkillTrapOwnRowIsALeftTrap = Minion.bSkillTrapOwnRowIsALeftTrap;
+		Saved.bSkillTrapStaysForEach = Minion.bSkillTrapStaysForEach;
 	}
 
 	for (const ACataclysmMinion::FBoltedAttack& Attack : Minion.BoltedAttacks)
@@ -212,6 +218,10 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 		Saved.bHealthKeptLive = Mark->bHealthKeptLive;
 		Saved.TypeHealth = Mark->TypeHealth;
 		Saved.HealthFromRows = Mark->HealthFromRows;
+		Saved.HealthShare = Mark->HealthShare;
+		Saved.DamageShare = Mark->DamageShare;
+		Saved.RaisedAtRarityStep = Mark->RaisedAtRarityStep;
+		Saved.ReserveSharedBetween = Mark->ReserveSharedBetween;
 	}
 	return Saved;
 }
@@ -306,6 +316,8 @@ FCataclysmSavedFloor FCataclysmSaveGather::FloorFrom(const UWorld& World,
 	UWorld* Mutable = const_cast<UWorld*>(&World);
 	const ACataclysmDungeonGameMode* DungeonMode = ACataclysmDungeonGameMode::InWorld(Mutable);
 
+	// THE CREATURE EACH RECORD WAS MADE FROM, in the records' order, for the second pass below.
+	TArray<const AActor*> Written;
 	for (TActorIterator<ACataclysmEnemyCharacter> It(Mutable); It; ++It)
 	{
 		ACataclysmEnemyCharacter* Creature = *It;
@@ -376,6 +388,22 @@ FCataclysmSavedFloor FCataclysmSaveGather::FloorFrom(const UWorld& World,
 			Record.RaisedGroup = RaisedGroup;
 		}
 		Saved.Creatures.Add(Record);
+		Written.Add(Creature);
+	}
+
+	// AND WHO FOLLOWS A THRALL: a creature on the player's side that the player does not command itself, as the Imps a
+	// taken Gatekeeper calls are. AFTER EVERY CREATURE HAS ITS PLACE, because a follower may be met before the
+	// one it follows. NOT ONE A RULE RAISED, which its rule puts back by its tag.
+	const ACataclysmPlayerCharacter* Player = CharacterIn(World);
+	for (int32 Index = 0; Player && Index < Written.Num(); ++Index)
+	{
+		FCataclysmSavedCreature& Record = Saved.Creatures[Index];
+		if (!Record.bCommandedByThePlayer && Record.RaisedBy.IsNone()
+			&& UCataclysmTeams::TeamOf(Written[Index]) == UCataclysmTeams::TeamOf(Player))
+		{
+			Record.bFollowsAThrall = true;
+			Record.CommandersRecord = Written.IndexOfByKey(UCataclysmCommand::CommanderOf(Written[Index]));
+		}
 	}
 
 	for (TActorIterator<ACataclysmDroppedItem> It(Mutable); It; ++It)
@@ -592,6 +620,8 @@ bool FCataclysmSaveGather::ProgressFrom(const UCataclysmEmpireRun& Run,
 	Record.LastRunLostTier = Run.LastRunLostTier;
 	Record.LastRunLostArena = Run.LastRunLostArena;
 	Record.LastRunLostArenas = Run.LastRunLostArenas;
+	Record.bLastRunLostToTheDouble = Run.bLastRunLostToTheDouble; // Issue #2693, with the dungeon's name.
+	Record.LastRunLostDungeon = Run.LastRunLostDungeon;
 	// THE LAST DEFEAT'S AWARD AND THE LAST CLEAR, since run record version 6 (issue #2733 slice 3, 2026-11-17), for the
 	// map a walk's end returns to.
 	Record.LastEmpirePointsAwarded = Run.LastEmpirePointsAwarded;

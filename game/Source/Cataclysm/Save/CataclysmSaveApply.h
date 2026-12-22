@@ -138,12 +138,22 @@ public:
 											 const FCataclysmSavedFloor& Saved);
 
 	/**
+	 * Move every saved place that lies in the rebuilt floor's rock to the nearest walkable cell
+	 * (`ACataclysmDungeonFloor::OutOfTheRock`): the creatures, the minions, the drops, and the carcasses, waves,
+	 * Stalker and double the floor's rules put back. The loader moves the characters. A burning patch in rock harms nobody and
+	 * stays. 2026-12-22, when Caverns floors were carved anew.
+	 *
+	 * @return how many places were moved
+	 */
+	static int32 PlacesOutOfTheRock(const class ACataclysmDungeonFloor& Floor, FCataclysmSavedFloor& Saved);
+
+	/**
 	 * Put a saved floor's creatures and drops back onto a dungeon floor the dungeon has just rebuilt. Issue #753, the
 	 * dungeon step, ruled 2026-10-30.
 	 *
 	 * NOT `FloorInto`, IN THREE WAYS. The creatures the floor's rules raised are kept, because the rebuild placed them
 	 * and the save holds none; each creature put back is added to the dungeon's `FloorEnemies`, which the stairs
-	 * and a kill's payout count; and each is made the bound dungeon's sender's again
+	 * and a kill's payout count, but a thrall and a thrall's follower are not; and each is made the bound dungeon's sender's again
 	 * (`ACataclysmDungeonGameMode::GiveTheDungeonsCataclysm`, slice B3, 2026-11-25), which the creature's record does
 	 * not hold. NO CHARACTER IS PLACED: `PlacementInto` does that, last.
 	 */
@@ -164,6 +174,18 @@ public:
 	 */
 	static bool ThrallInto(ACataclysmEnemyCharacter& Creature, const FCataclysmSavedCreature& Saved,
 						   ACataclysmPlayerCharacter& Player);
+
+	/**
+	 * Put each saved follower of a thrall back on the player's side: the Imps a taken Gatekeeper called. As the call left
+	 * them, their deaths pay nothing, they belong to their Gatekeeper, and it counts them toward the most it may have
+	 * alive. One whose Gatekeeper is dead stays on the player's side and belongs to nobody, as before the save.
+	 *
+	 * AFTER EVERY `ThrallInto`, so the thrall is the player's again before anything is given to it.
+	 *
+	 * @return how many were put back on the player's side
+	 */
+	static int32 ThrallsFollowersInto(const FCataclysmFloorRestored& Floor, const FCataclysmSavedFloor& Saved,
+									  const ACataclysmPlayerCharacter& Player);
 
 	/** Write health, mana and energy shield onto a character's attributes. */
 	static bool VitalsInto(AActor& Actor, float Health, float Mana, float EnergyShield);

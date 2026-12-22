@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmRemains.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 // For `DrawWhole`, which every mesh drawn with the marker material needs. 2026-12-02.
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 
@@ -20,6 +21,7 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyRarity.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -45,6 +47,7 @@ const TCHAR* UCataclysmRemains::DetonationPercentStat = TEXT("remains_detonation
 const TCHAR* UCataclysmRemains::IncreasedPerAilmentStat = TEXT("remains_detonation_increased_per_ailment");
 const TCHAR* UCataclysmRemains::PassAilmentsStat = TEXT("detonated_remains_pass_ailments");
 const TCHAR* UCataclysmRemains::FollowerLeavesChanceStat = TEXT("minion_leaves_remains_chance");
+const TCHAR* UCataclysmRemains::TakesRarityStat = TEXT("minion_on_remains_takes_rarity");
 const TCHAR* UCataclysmRemains::RaisedOnRemainsTagName = TEXT("Minion.RaisedOnRemains");
 float UCataclysmRemains::PinnedRollForTests = -1.0f;
 
@@ -203,7 +206,8 @@ void ACataclysmRemainsMarker::ShowDisc(float FloorBelowCm)
 
 FGameplayTag UCataclysmRemains::RaisedOnRemainsTag()
 {
-	return FGameplayTag::RequestGameplayTag(FName(RaisedOnRemainsTagName), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(RaisedOnRemainsTagName);
+	return Named.Get();
 }
 
 float UCataclysmRemains::StatOf(const AActor* Player, const TCHAR* Stat)
@@ -358,15 +362,36 @@ void UCataclysmRemains::RemainsToName(const AActor* Viewer, const FVector& Stand
 // Raising on them
 // ==========================================================================
 
-ACataclysmRemainsMarker* UCataclysmRemains::ChooseToRaiseOn(const AActor* Summoner, const FVector& RisePoint)
+ACataclysmRemainsMarker* UCataclysmRemains::ChooseToRaiseOn(const AActor* Summoner, const FVector& RisePoint,
+															const TFunction<bool(const ACataclysmRemainsMarker*)>& Fits)
 {
 	const float Metres = StatOf(Summoner, RaiseReachMetresStat);
 	if (Metres <= 0.0f)
 	{
 		return nullptr;
 	}
-	const TArray<ACataclysmRemainsMarker*> Near = OwnRemainsNear(Summoner, RisePoint, Metres * 100.0f);
-	return Near.IsEmpty() ? nullptr : Near[0];
+	for (ACataclysmRemainsMarker* Near : OwnRemainsNear(Summoner, RisePoint, Metres * 100.0f))
+	{
+		if (!Fits || Fits(Near))
+		{
+			return Near;
+		}
+	}
+	return nullptr;
+}
+
+int32 UCataclysmRemains::RarityTakenFrom(const AActor* Summoner, const ACataclysmRemainsMarker* Remains)
+{
+	return Remains && StatOf(Summoner, TakesRarityStat) > 0.0f ? FMath::Clamp(Remains->RarityStep, 0, HighestRarityTaken)
+															   : 0;
+}
+
+FString UCataclysmRemains::TagOf(const AActor* Viewer, const ACataclysmRemainsMarker* Remains)
+{
+	const int32 Rung = RarityTakenFrom(Viewer, Remains);
+	return Rung > 0 ? FString::Printf(TEXT("%s remains"), *UCataclysmEnemyRarity::RarityNameForStep(
+															  UCataclysmEnemyRarity::LoadEnemyRarityTable(), Rung))
+					: FString(ACataclysmRemainsMarker::NameText);
 }
 
 float UCataclysmRemains::ReserveOnRemains(const AActor* Summoner, float Reserve)
@@ -409,7 +434,26 @@ bool UCataclysmRemains::RaiseOn(AActor* Summoner, ACataclysmMinion* Minion, ACat
 		}
 	}
 
-	// THE EVENT, naming the minion: Bone Fuse's 3 Fervour and Grave Robber's 5 are rows on it.
+	// GRAVE ROBBER: THE DEAD CREATURE'S RARITY, as the enemies' own table states it: its size, and the health and the damage
+	// it has over a Common. NO ARMOUR, which the sentence does not name. As a share of its row, so what its summoner's level
+	// and rows change later reaches it at the same multiple; and the rung kept, because its reserve is priced by it again.
+	const int32 Rung = RarityTakenFrom(Summoner, Remains);
+	UCataclysmArmyMark* RisenMark = Rung > 0 ? UCataclysmArmyMark::On(Minion) : nullptr;
+	if (RisenMark)
+	{
+		const UDataTable* Rarities = UCataclysmEnemyRarity::LoadEnemyRarityTable();
+		float Health = 1.0f;
+		float Damage = 1.0f;
+		float UnusedArmour = 1.0f;
+		UCataclysmEnemyRarity::ScalingFromCommon(Rarities, Rung, Health, Damage, UnusedArmour);
+		RisenMark->RaisedAtRarityStep = Rung;
+		UCataclysmNecromancerArmy::RaiseAtAShareOfItsRow(Minion, Health, Damage);
+		Minion->SetActorScale3D(Minion->GetActorScale3D() * UCataclysmEnemyRarity::BodyScaleForStep(Rarities, Rung));
+		// AND ITS REACH, which that step measures from its body's edge.
+		UCataclysmNecromancerArmy::FiguresStep(Minion);
+	}
+
+	// THE EVENT, naming the minion: Bone Fuse's 3 Fervour is a row on it.
 	if (UCataclysmAbilitySystemComponent* Theirs = RemainsAbilitySystemOf(Summoner))
 	{
 		Theirs->ActOnEvent(FName(TEXT("minion_raised_on_remains")), &Minion->TypeTags, 0.0f, true, Minion);
@@ -418,8 +462,10 @@ bool UCataclysmRemains::RaiseOn(AActor* Summoner, ACataclysmMinion* Minion, ACat
 	// TWO FROM ONE: "a 4% chance per point not to consume them".
 	const float Kept = StatOf(Summoner, KeptOnRaiseChanceStat);
 	const bool bKept = Kept > 0.0f && Roll() < Kept;
-	UE_LOG(LogCataclysm, Log, TEXT("RAISED ON REMAINS: %s rose on the remains of %s for %s; the remains were %s."),
-		   *Minion->GetName(), *Remains->Kind.ToString(), *Summoner->GetName(), bKept ? TEXT("kept") : TEXT("consumed"));
+	UE_LOG(LogCataclysm, Log,
+		   TEXT("RAISED ON REMAINS: %s rose on the remains of %s for %s, at rarity step %d; the remains were %s."),
+		   *Minion->GetName(), *Remains->Kind.ToString(), *Summoner->GetName(), Rung,
+		   bKept ? TEXT("kept") : TEXT("consumed"));
 	if (bKept)
 	{
 		return false;

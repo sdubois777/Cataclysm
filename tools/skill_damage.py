@@ -144,6 +144,12 @@ NO_DAMAGE_VALUE: dict[str, str] = {
     "Radius": "part of the spread", "Angle": "part of the spread", "MaxTargets": "part of the spread",
     "Pierce": "part of the spread", "Bounces": "part of the spread", "Count": "part of the spread",
     "Duration": "part of the spread", "Interval": "part of the spread",
+    "StrikesAgainAfter": "part of the spread, as a second hit",
+    "PullsToLandingPoint": "read with ForcedMovement", "PullsAtDelayStart": "read with ForcedMovement",
+    "PullsToStart": "read with ForcedMovement", "PullsNeighboursWithin": "read with ForcedMovement",
+    "GroundPullSpeed": "moves enemies; the ground's damage is read with GroundPercent (judgement)",
+    "LifeLeech": "health for its user, not damage (judgement)",
+    "PullsToFarthest": "read with ForcedMovement",
     "Range": "reach, not damage", "Speed": "travel, not damage",
     "Returns": "the return is how the weapon comes back; it is not counted as a hit (judgement)",
     "PlacesTrap": "how it is delivered", "ArmingSeconds": "how it is delivered", "TriggerRadius": "how it is delivered",
@@ -271,6 +277,8 @@ def spread(shape: str, params: dict[str, str]) -> tuple[float, float]:
         hits = 1.0 + math.floor(duration / interval + 1.0e-3)
     elif duration > 0.0 and interval > 0.0:
         hits = duration / interval
+    elif sc.number(params, "StrikesAgainAfter") > 0.0:
+        hits = 2.0  # the same blow again, as `skill_costs.value_of` counts it
     else:
         hits = 1.0
     area = sc.area_factor(sc.number(params, "Radius"), sc.number(params, "Angle", 360.0) or 360.0)
@@ -362,6 +370,13 @@ def terms(row: Row, cooldown: float, status: dict[str, dict[str, str]]) -> Terms
         average = sum(sc.number(params, "IncreasedDamagePer") / 100.0 * k for k in range(targets)) / targets
         t.c *= (1.0 + REFERENCE_INCREASED + average) / (1.0 + REFERENCE_INCREASED)
         why.append("more per bounce")
+    if source == "Pierced":
+        # A SHOT THAT STRIKES EACH ENEMY HARDER THAN THE ONE BEFORE: Lance of Nothing, 2026-12-21. The spread counts
+        # the enemy first struck and `PIERCE_COUNTED_AT_MOST` more, so the average is over those: five enemies at 20%
+        # each take 1.4 times what the first takes.
+        struck = int(1 + min(sc.number(params, "Pierce"), sc.PIERCE_COUNTED_AT_MOST))
+        t.c *= sum(1.0 + sc.number(params, "MoreDamagePer") / 100.0 * k for k in range(struck)) / struck
+        why.append("more per enemy passed")
     if source == "Fervour":
         bonus = 1.0 + sc.number(params, "MoreDamagePer") / 100.0 * FERVOUR_HELD
         t.c *= min(bonus, ratio) if ratio else bonus
@@ -569,11 +584,15 @@ def scale_of(rows: list[Row], slot: str) -> float:
         * use_time_factor(row, slot_percent))
 
 
-#: Archetype rows no floor places yet, so not part of "the floor's creatures". EMPTY since War creature squads slice S1
-#: (2026-12-12) put War's six in War's squads: they count, which moved `HEAVILY_ARMOURED` from 3/8 to 5/14 (the
-#: Shieldbearer and the Centurion are above the line) and repriced the Heavy skills that read it, by
-#: `tools/reapply_skill_damage_workbook.py`. Kept so a creature built before it is placed can be listed again.
-NOT_YET_ON_A_FLOOR: tuple[str, ...] = ()
+#: Archetype rows no floor of an ordinary run places yet, so not part of "the floor's creatures". War's six were here
+#: until War creature squads slice S1 (2026-12-12) put them in War's squads: they count, which moved `HEAVILY_ARMOURED`
+#: from 3/8 to 5/14 (the Shieldbearer and the Centurion are above the line) and repriced the Heavy skills that read it,
+#: by `tools/reapply_skill_damage_workbook.py`.
+#: THE VOID'S TWO ARE HERE SINCE 2026-12-21, a judgement: only the console opens a Void dungeon, because the Void is not
+#: in `UCataclysmRoster::Built()`. Counted, they move the share to 5/16 and one skill's price by two (Sundering Arc, 307
+#: to 309), which needs the design workbook. The step that lets an ordinary run face the Void takes them out of here and
+#: reprices once, with the Void's other creatures.
+NOT_YET_ON_A_FLOOR: tuple[str, ...] = ("Rift_Duelist", "Voidling")
 
 
 def heavily_armoured_share(path: pathlib.Path = ENEMY_ARCHETYPES_CSV) -> float:

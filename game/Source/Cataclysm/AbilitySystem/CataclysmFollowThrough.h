@@ -16,7 +16,9 @@ struct FCataclysmDeathNotice;
 /**
  * Follow Through, the Ravager's keystone `Ravager_keystone_b_kB`: "Killing an
  * enemy with a melee attack immediately repeats that attack at no cost, no more
- * than once every 3 seconds." Issue #1515.
+ * than once every 3 seconds. Kills by a minion, a Movement skill or an attack
+ * that holds you in place repeat nothing." Issue #1515; the last sentence is the
+ * owner's Ravager tree edit of 2026-12-21.
  *
  * TWO STEPS, BECAUSE THE KILL IS ANNOUNCED WHILE THE KILLING USE IS STILL
  * RUNNING. `UCataclysmSkillEffects::MarkDead` announces a death inside the blow
@@ -37,8 +39,11 @@ struct FCataclysmDeathNotice;
  *   - A BASIC ATTACK REPEATS AS ONE EXTRA SWING, ignoring the swing interval for
  *     that swing only. The interval is kept by the player controller, which
  *     this never touches, so the next ordinary swing's timing is unchanged.
- *   - A MOVEMENT-SLOT SKILL NEVER REPEATS, and its kill spends nothing: a
- *     repeat would move the character somewhere it did not choose. A judgement.
+ *   - A MOVEMENT SKILL NEVER REPEATS, by its slot or by its shape, and its kill
+ *     spends nothing: a repeat would move the character somewhere it did not
+ *     choose. A judgement for the slot; the shape since 2026-12-21.
+ *   - NOR AN ATTACK THAT HOLDS ITS USER IN PLACE, since 2026-12-21: a row with a
+ *     `ChargeTime`, whose repeat would hold the character a second time.
  *   - The kill must be this character's own and must not be a tick. A minion's
  *     kill is the minion's own, the owner's decision of 2026-09-17.
  */
@@ -58,7 +63,8 @@ public:
 
 	/**
 	 * Record the repeat a melee kill earns, if the keystone is held, its clock
-	 * allows one and the killing skill is not in the Movement slot.
+	 * allows one and the killing skill neither moves its user nor holds it in
+	 * place.
 	 *
 	 * @return whether a repeat is now waiting to be made
 	 */

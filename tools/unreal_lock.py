@@ -2,10 +2,10 @@
 
 WHY THIS EXISTS. Several Claude sessions now work on this repository at the same
 time, each in its own git worktree. Most of what they do is independent. Three
-things are not, because they all drive one Unreal editor on one machine:
+things are not, because they all start the Unreal editor on this one machine:
 
     opening the interactive editor
-    running the automation tests, which launch a headless editor
+    running the automation tests, which start one headless editor, or up to four
     regenerating the DataTable assets, which runs inside the editor
 
 Two sessions doing any of those at once collide. tools/unreal_build.py says so in

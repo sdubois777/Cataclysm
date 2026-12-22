@@ -646,7 +646,7 @@ CATACLYSM_WAR_CREATURE_TEST(FCataclysmGunnerAbilitiesTest,
 	TestTrue(TEXT("a flat Projectile"), Eleven.Shape == ECataclysmSkillShape::Projectile && !Eleven.bArcsOntoItsTarget);
 	TestFalse(TEXT("whose lane its brain draws"), Eleven.bDrawsNoMarker);
 	TestEqual(TEXT("1 metre either side"), Eleven.MarkerRadiusCm, Gunner_t::TheElevenRadiusCm, 0.01f);
-	TestEqual(TEXT("for 0.69 seconds"), Eleven.WindUpSeconds, Gunner_t::TheElevenWindUpSeconds, 0.001f);
+	TestEqual(TEXT("for 0.80 seconds"), Eleven.WindUpSeconds, Gunner_t::TheElevenWindUpSeconds, 0.001f);
 	TestEqual(TEXT("out to 14 metres"), Eleven.MaxRangeCm, Gunner_t::TheElevenRangeCm, 0.01f);
 	TestEqual(TEXT("every 8 seconds"), Eleven.CooldownSeconds, Gunner_t::TheElevenCooldownSeconds, 0.001f);
 	TestFalse(TEXT("and not its basic attack"), Eleven.bIsBasicAttack);
@@ -1140,6 +1140,66 @@ CATACLYSM_WAR_CREATURE_TEST(FCataclysmCenturionThrowAndReturnTest,
 	TestEqual(TEXT("CONTROL: not the one to its side"), WarCreatureTestHealthOf(Aside), AsideBefore, 0.01f);
 	TestEqual(TEXT("the circle is gone"), Centurion->OwnMarkers.Num(), 0);
 	TestFalse(TEXT("and the sword is back in hand"), Centurion->IsSwordOut());
+	return true;
+}
+
+/**
+ * AN ECHO OF A DEAD CREATURE (Echoes of the Past) MAKES ITS LAST ATTACK WITH NO WIND-UP BEFORE IT, so no wind-up has fixed
+ * where a Diver lands and an echo of a Centurion has thrown no sword. Each strikes round its target's feet. Until
+ * 2026-12-22 both went to the middle of the map and struck there. EVERYTHING STANDS 30 M FROM THE MIDDLE, and somebody
+ * stands at the middle who must lose nothing.
+ */
+CATACLYSM_WAR_CREATURE_TEST(FCataclysmEchoWithNoWindUpTest,
+	"Cataclysm.EchoWithNoWindUp.ADiverAndACenturionStrikeAtTheirTargetAndNotTheMiddleOfTheMap")
+{
+	using namespace CataclysmWarCreatureTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FVector Stands(3000.0f, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* Middle = WarCreatureTestTarget(World, FVector::ZeroVector);
+	ACataclysmEnemyCharacter* Target = WarCreatureTestTarget(World, Stands + FVector(150.0f, 0.0f, 0.0f));
+	ACataclysmDiverCharacter* Diver = SpawnWarCreature<ACataclysmDiverCharacter>(World, Stands);
+	ACataclysmCenturionCharacter* Centurion =
+		SpawnWarCreature<ACataclysmCenturionCharacter>(World, Stands + FVector(150.0f, 300.0f, 0.0f));
+	if (!TestTrue(TEXT("two creatures, a target and somebody at the middle"), Middle && Target && Diver && Centurion))
+	{
+		return false;
+	}
+	Diver->SetAttackDamage(50.0f);
+	Centurion->SetAttackDamage(50.0f);
+	const float MiddleBefore = WarCreatureTestHealthOf(Middle);
+
+	float Before = WarCreatureTestHealthOf(Target);
+	Diver->UseEnemyAbility(ACataclysmDiverCharacter::DiveAbility, Target, Target->GetActorLocation());
+	TestTrue(TEXT("THE DIVER LANDS BESIDE ITS TARGET"),
+			 FVector::Dist2D(Diver->GetActorLocation(), Target->GetActorLocation())
+				 <= ACataclysmDiverCharacter::DiveRadiusCm);
+	TestEqual(TEXT("and strikes one"), Diver->LastDiveCaught, 1);
+	TestTrue(TEXT("its target"), WarCreatureTestHealthOf(Target) < Before);
+
+	// AND A DIVE WITH A WIND-UP STILL LANDS WHERE IT MARKED, though its target has gone: the landing before did not leave
+	// the next one unfixed.
+	Diver->BeginEnemyAbilityWindUp(ACataclysmDiverCharacter::DiveAbility, Target);
+	const FVector Marked = Diver->DiveLandsAt;
+	Diver->UseEnemyAbility(ACataclysmDiverCharacter::DiveAbility, Middle, Middle->GetActorLocation());
+	TestTrue(TEXT("control: a marked dive lands where it marked"), Diver->DiveLandsAt.Equals(Marked, 0.1));
+
+	// THE DIVER LEAVES FIRST. It stands against the target, and the engine's teleport, which looks for room, may find none
+	// between two bodies; a creature with no room stays where it was and strikes its circle all the same.
+	Diver->SetActorLocation(Stands + FVector(0.0f, -2000.0f, 0.0f));
+	Before = WarCreatureTestHealthOf(Target);
+	Centurion->UseEnemyAbility(ACataclysmCenturionCharacter::ReturnAbility, Target, Target->GetActorLocation());
+	const double CenturionOff = FVector::Dist2D(Centurion->GetActorLocation(), Target->GetActorLocation());
+	TestTrue(*FString::Printf(TEXT("THE CENTURION ARRIVES BESIDE ITS TARGET: %.1f cm off"), CenturionOff),
+			 CenturionOff <= ACataclysmCenturionCharacter::ReturnRadiusCm);
+	TestEqual(TEXT("and strikes one"), Centurion->LastReturnCaught, 1);
+	TestTrue(TEXT("its target"), WarCreatureTestHealthOf(Target) < Before);
+
+	TestEqual(TEXT("NOBODY AT THE MIDDLE OF THE MAP IS STRUCK"), WarCreatureTestHealthOf(Middle), MiddleBefore);
 	return true;
 }
 

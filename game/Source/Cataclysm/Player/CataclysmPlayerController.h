@@ -218,12 +218,16 @@ public:
 	virtual void PostProcessInput(const float DeltaTime, const bool bGamePaused) override;
 
 	/**
-	 * Each frame, paused or not, first sets the engine's pause to what `ApplyThePause` wants, then runs the engine's
-	 * own frame. A player controller ticks on a pause frame (`docs/DECISIONS.md`, 2026-11-24), so a menu screen closed
-	 * by any route -- its own Close button, Esc, `CloseEmpireScreens` when a walk starts, a console command -- lets the
-	 * game run again on the next frame. Issue #3204. The engine calls this only for a controller with a local player, so
-	 * no automation test reaches it; `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` pins
-	 * the call.
+	 * Each running frame first sets the engine's pause to what `ApplyThePause` wants, then runs the engine's own frame, so
+	 * a menu screen opened by any route pauses a dungeon. Issue #3204.
+	 *
+	 * THE ENGINE DOES NOT CALL THIS ON A PAUSED FRAME. It only gathers that frame's input, and `PostProcessInput` makes the
+	 * same call there, so a menu screen closed by any route -- its own Close button, Esc, `CloseEmpireScreens` when a walk
+	 * starts, a console command -- lets the game run again on the next frame. This comment said until 2026-12-21 that this
+	 * function ran then too, and a dungeon could stay paused with no screen open.
+	 *
+	 * THE ENGINE CALLS IT ONLY FOR A CONTROLLER WITH A LOCAL PLAYER, which few automation tests give one (`FLocalInput` in
+	 * CataclysmPauseTests.cpp); `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` pins the call.
 	 */
 	virtual void PlayerTick(float DeltaTime) override;
 
@@ -344,7 +348,8 @@ public:
 	 * Sets the engine's pause (`APlayerController::SetPause`) to what `PauseIsWanted` says, and does nothing when it
 	 * already matches. THE ONE PLACE THE GAME PAUSES OR RUNS, so a reason ending cannot let the game run while another
 	 * still holds it: the pause screen's Resume under an open inventory leaves the game paused, and closing the
-	 * inventory then lets it run. `PlayerTick` calls it every frame, and `PressEscape`, `PauseTheGame`,
+	 * inventory then lets it run. `PlayerTick` calls it on a running frame and `PostProcessInput` on a paused one, so it is
+	 * asked every frame, and `PressEscape`, `PauseTheGame`,
 	 * `ResumeTheGame`, `HoldUntilFirstInput` and `ReleaseTheHold` call it as they finish. True when the game is paused
 	 * afterwards. A client cannot pause, so there it stays false.
 	 */
@@ -1121,6 +1126,28 @@ public:
 	void ReleaseTheButtonForTest() { Input_MoveToCursorReleased(); }
 
 	/**
+	 * How far from an enemy's body, along the floor, a press of the left button still counts as a press on that enemy.
+	 * Issue #2949. The owner, 2026-11-26: "it's too strict with where the mouse cursor has to be, so you can't really run
+	 * and gun because it just doesn't fire." MEASURED TO THE BODY'S NEAR EDGE, so it is the same margin round a small
+	 * creature and a large one; for an ordinary creature, whose body is 48 cm, it is about a metre and a half from the
+	 * centre. A judgement to be tuned in play, not a figure read off another game.
+	 */
+	static constexpr float PressBesideAnEnemyCm = 100.0f;
+
+	/**
+	 * A press of the left button on the world, from the point where the interface has been ruled out, exactly as play
+	 * runs it, for automation tests: which enemy the press means, and what a press that means none does. Issue #2949. A
+	 * test world has no cursor, so give one first with `PointCursorForTest`. And the stand-still key held or let go; a
+	 * movement key down for one frame, to be called before that frame; the control scheme to use, which play takes from
+	 * `DefaultMappingContext`; and whether that scheme walks on this button. Nothing in the game calls these.
+	 */
+	void PressOnTheWorldForTest() { PressOnTheWorld(); }
+	void HoldStandStillForTest(bool bHeld) { bHeld ? Input_StandStillStarted() : Input_StandStillReleased(); }
+	void SteerByAKeyForTest();
+	void UseControlSchemeForTest(UInputMappingContext* Scheme);
+	bool LeftButtonAlsoMovesForTest() const { return LeftButtonAlsoMoves(); }
+
+	/**
 	 * One frame of the clicked attack exactly as `PlayerTick` runs it, the enemy it is for, and the walks toward it it
 	 * ordered, for automation tests: a click that follows a creature that moved (the owner, 2026-12-09). A test world
 	 * has no navigation mesh, so an ordered walk moves nobody and is read here instead. Nothing in the game calls these.
@@ -1156,21 +1183,24 @@ public:
 
 	/**
 	 * What the cursor is over, given by hand for automation tests, which have no cursor to trace: an enemy (or null),
-	 * and the floor point the visibility trace would answer. While given, `AimPointUnderCursor` reads these instead of
-	 * tracing, and runs its own choice between them unchanged. `ForgetCursorForTest` returns it to tracing. Nothing in
-	 * the game calls these. Issue #2870.
+	 * the floor point the visibility trace would answer, and whether a drop's or a floor object's name is there. While
+	 * given, `EnemyUnderCursor`, `AimPointUnderCursor` and `ANameIsUnderCursor` read these instead of tracing, and run
+	 * their own choices between them unchanged. `ForgetCursorForTest` returns them to tracing. Nothing in the game calls
+	 * these. Issues #2870 and #2949.
 	 */
-	void PointCursorForTest(AActor* Enemy, const FVector& FloorPoint)
+	void PointCursorForTest(AActor* Enemy, const FVector& FloorPoint, bool bOnAName = false)
 	{
 		bCursorGivenForTest = true;
 		CursorEnemyForTest = Enemy;
 		CursorFloorForTest = FloorPoint;
+		bCursorOnANameForTest = bOnAName;
 	}
 	void ForgetCursorForTest() { bCursorGivenForTest = false; CursorEnemyForTest.Reset(); }
 
 private:
-	/** What `PointCursorForTest` gave, read by `AimPointUnderCursor` while `bCursorGivenForTest` is set. */
+	/** What `PointCursorForTest` gave, read by the functions its comment names while `bCursorGivenForTest` is set. */
 	bool bCursorGivenForTest = false;
+	bool bCursorOnANameForTest = false;
 	TWeakObjectPtr<AActor> CursorEnemyForTest;
 	FVector CursorFloorForTest = FVector::ZeroVector;
 
@@ -1182,6 +1212,33 @@ private:
 	 * `Input_MoveToCursorStarted` on 2026-10-16 so a test can reach it.
 	 */
 	void PressOnAnEnemy(AActor* Enemy);
+
+	/**
+	 * What a press of the left button on the world does: finds the enemy it means (`EnemyAPressMeans`) and hands it to
+	 * `PressOnAnEnemy`, and, when it means none, attacks toward the cursor if this press is one that does. Issue #2949.
+	 *
+	 * A PRESS ON OPEN GROUND ATTACKS TOWARD THE CURSOR UNDER KEYBOARD MOVEMENT, where it had nothing to do, AND UNDER
+	 * MOUSE MOVEMENT WHILE THE STAND-STILL KEY IS HELD, where the design already says "Abilities fire without the
+	 * character moving". Under mouse movement without that key it is still a walk. It is the same for every weapon.
+	 *
+	 * NOT ON A DROP'S OR A FLOOR OBJECT'S NAME, which the release takes or opens as before, and NOT WITH THE BASIC ATTACK
+	 * CONVERTED into a skill gadget or trap: ruled 2026-10-16 (S15) and 2026-10-21 (L1), only a press on an enemy places
+	 * one.
+	 */
+	void PressOnTheWorld();
+
+	/**
+	 * The enemy a press of the left button means, or null: the one under the cursor; or, with no name of a drop or a
+	 * floor object there, the one whose body is nearest the cursor's point on the floor and within `PressBesideAnEnemyCm`
+	 * of it. The same creatures as a click on the body accepts (`IsClickableEnemy`). Issue #2949.
+	 *
+	 * ONLY THE PRESS ASKS IT. A skill on a key is still aimed at the exact point under the cursor
+	 * (`AimPointUnderCursor`), so a skill placed on the ground beside an enemy goes where it was pointed.
+	 */
+	AActor* EnemyAPressMeans() const;
+
+	/** Whether the cursor is on the name of a dropped item or of a floor object. */
+	bool ANameIsUnderCursor() const;
 
 private:
 
@@ -1226,14 +1283,53 @@ private:
 	bool TrySwingAt(AActor* Target);
 
 	/**
+	 * Swing if the weapon is ready: at `Target`, once it is in reach, or toward the cursor when `Target` is null, which
+	 * asks for nothing in reach. `TrySwingAt` and a press on open ground both come here, so the two swing at one rate and
+	 * are refused by the same things. Issue #2949.
+	 *
+	 * @param bOnTheSpot  swing at `Target` out of reach too, from where the player stands: for one who cannot walk to it
+	 */
+	bool TrySwing(AActor* Target, bool bOnTheSpot = false);
+
+	/**
 	 * Walk toward the enemy the player clicked, and swing on arrival.
 	 *
 	 * THE SAME SHAPE AS `UpdatePendingPickup` AND FOR THE SAME REASON: a target
 	 * can be clicked from anywhere on screen, the character has to be within the
 	 * basic attack's reach to hit it, and arriving is not an event anything here
 	 * is told about. Runs every frame from `PostProcessInput`.
+	 *
+	 * AND WHAT A HELD BUTTON DOES WHEN THERE IS NO WALK, all ruled by the coordinating session on 2026-12-21 (issue
+	 * #2949): on an enemy out of reach, a player who steers with the keys or holds the stand-still key attacks toward the
+	 * cursor from where they are, and one who cannot walk (`PawnCannotWalk`) toward that enemy; and when the enemy dies, the
+	 * attack goes on toward the cursor where a press on open ground attacks (`APressOnOpenGroundAttacks`), and ends where it
+	 * does not.
 	 */
 	void UpdatePendingAttack();
+
+	/**
+	 * Whether a press on open ground attacks toward the cursor now: under keyboard movement, or with the stand-still key
+	 * held, and only while the basic attack is not converted into a skill trap or gadget. Issue #2949. Asked at such a
+	 * press, and when the enemy an attack is held on dies.
+	 */
+	bool APressOnOpenGroundAttacks() const;
+
+	/**
+	 * End the attack the held left button is making, whether it began on an enemy or on open ground: nothing more is
+	 * swung or followed until the next press. Issue #2949. A click already let go is not a hold, and is left alone.
+	 *
+	 * SO THE CHARACTER CANNOT GO ON ATTACKING BY ITSELF: a paused frame, the frame a menu screen opens on, the player's
+	 * death, and the pawn being let go of. A held skill key is let go of by the first, the third and the last already.
+	 * AFTER A PAUSE A BUTTON STILL DOWN IS A NEW PRESS, because the engine reports it as one when the game runs again, and
+	 * the attack starts again then, as a held skill key's does. THE WINDOW LOSING FOCUS NEEDS NO CALL: the engine lets go
+	 * of every key then (`UInputSettings::bShouldFlushPressedKeysOnViewportFocusLost`, on by default and not changed by
+	 * this project), which is a release. NOR DOES A NEW FLOOR OF THE SAME DUNGEON: the button is still down and its
+	 * release still arrives. An enemy held on is gone with its floor, which is as good as dead (`UpdatePendingAttack`).
+	 */
+	void EndTheHeldAttack();
+
+	/** The basic attack's gadget or trap may be placed by a click again, as after the button comes up. */
+	void LetTheNextClickPlaceAgain();
 
 	/**
 	 * Whether this button moves the character as well as attacking with it.
@@ -1465,8 +1561,8 @@ private:
 	/**
 	 * Whether a released click on `PendingAttack` is still followed: the walk toward it is re-aimed every frame until a
 	 * swing starts. The owner, 2026-12-09: "one click on an enemy keeps following that enemy until it is in reach and
-	 * the swing happens". Set on the release of a press on an enemy; cleared by a swing, by any new press
-	 * (`PressOnAnEnemy`), and when the creature dies.
+	 * the swing happens". Set on the release of a press on an enemy, unless the stand-still key is held then; cleared by a
+	 * swing, by any new press (`PressOnAnEnemy`), and when the creature dies or is gone.
 	 */
 	bool bFollowTheClickedEnemy = false;
 
@@ -1475,7 +1571,8 @@ private:
 	FVector LastAttackWalkDestination = FVector::ZeroVector;
 
 	/**
-	 * When the last basic attack swing was started, in world seconds.
+	 * When the last basic attack swing was started, in world seconds, or was due, for one that was due within the frame it
+	 * started in: see the end of `TrySwing`. The next swing's interval is counted from it.
 	 *
 	 * FAR ENOUGH IN THE PAST THAT THE FIRST SWING IS ALLOWED. A character that
 	 * has never swung must not have to wait one interval before its first hit,
@@ -1492,8 +1589,29 @@ private:
 	 * drags the cursor off it has ordered an attack, not a walk, and asking
 	 * again each frame would turn the attack into a move the moment the creature
 	 * stepped aside.
+	 *
+	 * AND CLEARED WHEN THAT ENEMY DIES, where the attack goes on toward the cursor (`UpdatePendingAttack`): the press is
+	 * one on open ground from then on.
 	 */
 	bool bPressBeganOnAnEnemy = false;
+
+	/**
+	 * True while the left button is held after a press on open ground that attacks toward the cursor, or after one on an
+	 * enemy that has died since. Issue #2949.
+	 * DECIDED AT THE PRESS AND REMEMBERED, for `bPressBeganOnAnEnemy`'s reason: letting go of the stand-still key while
+	 * the button is held must not turn the attack into a walk. `UpdatePendingAttack` swings again whenever the weapon is
+	 * ready, each time toward where the cursor then points; the button's release ends it, and so does `EndTheHeldAttack`.
+	 */
+	bool bPressAttacksTowardTheCursor = false;
+
+	/**
+	 * True from the moment `EndTheHeldAttack` ends a held attack until the button's release or the next press on the
+	 * world. While it is set, the rest of the hold steers nothing and its release orders no walk. Issue #2949.
+	 */
+	bool bHeldAttackWasEnded = false;
+
+	/** Whether a menu screen was open on the last frame that was not paused, so the frame one opens on can be told. */
+	bool bMenuScreenWasOpen = false;
 
 	/**
 	 * True when a movement key moved the character this frame.

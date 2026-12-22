@@ -47,6 +47,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmEnemyScore.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Player/CataclysmGameMode.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -179,6 +180,11 @@ ACataclysmEnemyCharacter::ACataclysmEnemyCharacter()
 	GetMesh()->bAllowClothActors = false;
 	GetMesh()->bDisableClothSimulation = true;
 
+	// A CREATURE THAT IS NOT DRAWN ADVANCES ITS ANIMATION ONE FRAME IN FOUR, and a drawn one every frame. Issue #3032.
+	// The engine's own switch for it; the figures are given when the body registers. See `HiddenAnimationEveryNthFrame`.
+	GetMesh()->bEnableUpdateRateOptimizations = true;
+	GetMesh()->OnAnimUpdateRateParamsCreated.BindStatic(&ACataclysmEnemyCharacter::SetAnimationRates);
+
 	// EVERY ENEMY TICKS, BECAUSE A CHARGE ADVANCES PER FRAME.
 	// `ACataclysmCharacterBase` turns ticking off, and AdvanceCharge cannot be
 	// driven by the brain instead: the brain thinks four times a second and a
@@ -187,6 +193,21 @@ ACataclysmEnemyCharacter::ACataclysmEnemyCharacter()
 	// WHAT IT COSTS A CREATURE THAT NEVER CHARGES: one boolean test a frame.
 	// Tick below returns immediately unless a charge is running.
 	PrimaryActorTick.bCanEverTick = true;
+}
+
+void ACataclysmEnemyCharacter::SetAnimationRates(FAnimUpdateRateParameters* Rates)
+{
+	if (!Rates)
+	{
+		return;
+	}
+
+	// DRAWN: EVERY FRAME, however small on the screen. The engine's own rule skips frames for a small body. With this
+	// flag it reads a list of skipped frames by level of detail instead, and an empty list skips none.
+	Rates->bShouldUseLodMap = true;
+	Rates->LODToFrameSkipMap.Reset();
+
+	Rates->BaseNonRenderedUpdateRate = HiddenAnimationEveryNthFrame;
 }
 
 void ACataclysmEnemyCharacter::HandleDeath()
@@ -811,6 +832,62 @@ void ACataclysmEnemyCharacter::Tick(float DeltaSeconds)
 	{
 		Brain->LandWindUpIfDue();
 	}
+	StepTheClimb(DeltaSeconds);
+}
+
+void ACataclysmEnemyCharacter::BeginTheClimb(double StandingZ)
+{
+	bClimbing = true;
+	ClimbSeconds = 0.0f;
+	ClimbStandingZ = StandingZ;
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+	// SET, NOT SWEPT: a swept move would stop at the floor it has to start under. Teleported, so no velocity is derived.
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, StandingZ - FCataclysmOpenGrave::ClimbDepthAt(0.0f)), /*bSweep=*/false,
+					 nullptr, ETeleportType::TeleportPhysics);
+}
+
+void ACataclysmEnemyCharacter::StepTheClimb(float Seconds)
+{
+	if (!bClimbing)
+	{
+		return;
+	}
+	ClimbSeconds += FMath::Max(0.0f, Seconds);
+	if (ClimbSeconds >= FCataclysmOpenGrave::ClimbSeconds)
+	{
+		EndTheClimb();
+		return;
+	}
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ - FCataclysmOpenGrave::ClimbDepthAt(ClimbSeconds)),
+					 /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+void ACataclysmEnemyCharacter::EndTheClimb()
+{
+	if (!bClimbing)
+	{
+		return;
+	}
+	bClimbing = false;
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ), /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	if (Movement && !UCataclysmSkillEffects::IsDead(this))
+	{
+		Movement->SetMovementMode(MOVE_Walking);
+	}
+}
+
+FVector ACataclysmEnemyCharacter::LocationToSave() const
+{
+	const FVector Here = GetActorLocation();
+	return bClimbing ? FVector(Here.X, Here.Y, ClimbStandingZ) : Here;
 }
 
 void ACataclysmEnemyCharacter::NoteHeldBy(const AActor* Holder, float UntilSeconds,
@@ -1490,11 +1567,13 @@ float ACataclysmEnemyCharacter::FeastingMultiplier() const
 float ACataclysmEnemyCharacter::GroundDownPercentNow() const
 {
 	const UWorld* World = GetWorld();
-	if (!World || World->GetTimeSeconds() >= GroundDownUntil)
+	if (!World)
 	{
 		return 0.0f;
 	}
-	return FMath::Clamp(GroundDownPercent, 0.0f, 100.0f);
+	const float GroundDown = World->GetTimeSeconds() < GroundDownUntil ? GroundDownPercent : 0.0f;
+	const float Siphon = World->GetTimeSeconds() < BothSpeedsSlowedUntil ? BothSpeedsSlowedPercent : 0.0f;
+	return FMath::Clamp(FMath::Max(GroundDown, Siphon), 0.0f, 100.0f);
 }
 
 float ACataclysmEnemyCharacter::GroundDownMultiplier() const
@@ -1502,15 +1581,37 @@ float ACataclysmEnemyCharacter::GroundDownMultiplier() const
 	return FMath::Max(1.0f - GroundDownPercentNow() / 100.0f, KINDA_SMALL_NUMBER);
 }
 
-void ACataclysmEnemyCharacter::NoteGroundDown(float Percent, float UntilSeconds)
+void ACataclysmEnemyCharacter::NoteNearGroundDown(float PercentPerSecond, float MostPercent, float UntilSeconds)
 {
-	if (Percent <= 0.0f)
+	const UWorld* World = GetWorld();
+	if (!World)
 	{
 		return;
 	}
-	const bool bRunning = GroundDownPercentNow() > 0.0f;
-	GroundDownPercent = bRunning ? FMath::Max(GroundDownPercent, Percent) : Percent;
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	if (Now >= GroundDownUntil)
+	{
+		GroundDownSince = Now;
+		GroundDownPercent = 0.0f;
+	}
 	GroundDownUntil = FMath::Max(GroundDownUntil, UntilSeconds);
+
+	// A HUNDREDTH OF A SECOND IS FORGIVEN, because the steps that make up a
+	// second are added in floating point and may sum to a little less than one.
+	const float Seconds = FMath::FloorToFloat(Now - GroundDownSince + 0.01f);
+	GroundDownPercent = FMath::Max(GroundDownPercent, FMath::Min(Seconds * PercentPerSecond, MostPercent));
+}
+
+void ACataclysmEnemyCharacter::NoteBothSpeedsSlowed(float Percent, float UntilSeconds)
+{
+	const UWorld* World = GetWorld();
+	if (!World || Percent <= 0.0f)
+	{
+		return;
+	}
+	const bool bRunning = World->GetTimeSeconds() < BothSpeedsSlowedUntil;
+	BothSpeedsSlowedPercent = bRunning ? FMath::Max(BothSpeedsSlowedPercent, Percent) : Percent;
+	BothSpeedsSlowedUntil = FMath::Max(BothSpeedsSlowedUntil, UntilSeconds);
 }
 
 float ACataclysmEnemyCharacter::AilmentSlowMultiplier() const
@@ -1577,8 +1678,8 @@ void ACataclysmEnemyCharacter::RefreshWalkSpeed()
 	// zero here would freeze every creature in place for a frame.
 	//
 	// AND A CREATURE DESIGNED AT ZERO THAT NOBODY COMMANDS STAYS AT ZERO, and is put back to it when a commander had
-	// moved it, so it roots again rather than walking on at its last commander's pace. Issue #2793. No creature is
-	// designed at zero today: the Corrupted Sentinel was, and walks since the owner's "Walk everywhere" of 2026-11-27.
+	// moved it, so it roots again rather than walking on at its last commander's pace. Issue #2793. The Void Nexus is
+	// designed at zero. The Corrupted Sentinel was, and walks since the owner's "Walk everywhere" of 2026-11-27.
 	if (Base <= 0.0f)
 	{
 		if (bWasCommanded)
@@ -1599,7 +1700,7 @@ void ACataclysmEnemyCharacter::RefreshWalkSpeed()
 	//
 	// BUT NOT THE VENGEFUL WRAITHS RULE'S 1.2, WHILE IT IS COMMANDED: a standing figure a dungeon rule gives the
 	// player's enemies, ruled the same night after window follow-w1. See `WalkSpeedMultiplier`.
-	const float Wanted = Base * WalkSpeedMultiplierWithSlows();
+	const float Wanted = UCataclysmCommand::HeldToTheCommandersPace(this, Base * WalkSpeedMultiplierWithSlows());
 
 	// ONLY ON A CHANGE. Assigning the same float every frame is harmless, and
 	// checking first says out loud that this is a state that changes rarely
@@ -1921,10 +2022,16 @@ bool ACataclysmEnemyCharacter::StepCharge(float StepCm)
 	const FGameplayTagContainer AbilityTags =
 		UCataclysmSkillShapes::TagsFromCell(ChargeTags);
 
+	// UNLESS IT ONLY CARRIES THE BODY: a charge with no damage and no shove is the
+	// Rift Duelist's roll (2026-12-21), and it touches nobody. `ApplyHit` and
+	// `ApplyKnockback` already do nothing at nought, so what this changes is that
+	// whoever it passed is not counted in `ChargeHitCount`.
+	const bool bTouchesNobody = ChargeDamagePercent <= 0.0f && ChargeKnockbackCm <= 0.0f;
+
 	for (AActor* Caught : UCataclysmTargeting::FindEnemiesInLine(
 			World, this, From, Landed, ChargeHalfWidthCm))
 	{
-		if (!Caught || ChargeAlreadyHit.Contains(Caught))
+		if (bTouchesNobody || !Caught || ChargeAlreadyHit.Contains(Caught))
 		{
 			continue;
 		}
@@ -3076,9 +3183,9 @@ void ACataclysmEnemyCharacter::BeginPlay()
 	// rather than declaring it again per creature means there is one copy of
 	// the number and it cannot drift.
 	//
-	// A CREATURE DESIGNED AT ZERO STAYS AT ZERO. The Corrupted Sentinel's
-	// designed speed really is 0.0, and 20% more of nothing is nothing, which is
-	// the right answer: an aura does not un-root a turret.
+	// A CREATURE DESIGNED AT ZERO STAYS AT ZERO. The Void Nexus's designed
+	// speed really is 0.0, and 20% more of nothing is nothing, which is the
+	// right answer: an aura does not un-root what stands in the middle of its room.
 	//
 	// A COMMANDER DOES, SINCE ISSUE #2793: a creature the player has taken walks at 1.25 times its commander's pace
 	// whatever it was designed at (`RefreshWalkSpeed`). This designed figure is left as it is, so everything that

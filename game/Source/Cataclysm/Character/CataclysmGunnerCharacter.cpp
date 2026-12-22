@@ -35,6 +35,7 @@ ACataclysmGunnerCharacter::ACataclysmGunnerCharacter()
 	// IN THE ORDER OF `EnemyAbilities`: `TheEleven` (3.433 s) and `SpreadShot` (1.233 s, inside the 1.5 s interval).
 	AbilityClipNames = {TEXT("TheEleven"), TEXT("SpreadShot")};
 	AbilityReleaseSeconds = {TheElevenReleaseSeconds, SpreadShotReleaseSeconds};
+	AbilitiesItStandsFor = {TheElevenAbility, SpreadShotAbility};
 	CapsuleHalfHeightCm = GunnerCapsuleHalfHeight;
 	// FOUR SIDES, FOUR CLIPS, 0.467 to 0.667 s and additive.
 	SetHitReactionClipsIn(AnimationFolderPath, TEXT("HitReact_Fwd"), TEXT("HitReact_Bwd"), TEXT("HitReact_Left"),

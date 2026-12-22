@@ -7,10 +7,16 @@ Phylactery spent (a spend deleted by the Soul Collector tree's slice 8a, 2026-12
 `FCataclysmStatConditions::ClassResourceCountedAsHeld`, filled once a conditions fill from the reserve, and the
 readings add it through `UCataclysmStatPipeline::FervourHeldCounted`.
 
-WHAT IS ASSERTED. Read from the C++ with comments removed, because continuous integration compiles no C++: the three
-readings of the amount held, Empty Hands' new one and the Fervour thresholds use the counted figure; the full bar
-reads the pool alone; the share is filled from the reserve, and Long Shadow's record counts it too.
-`Cataclysm.FervourCounted.` checks the behaviour in the engine.
+AND LOW LIFE since the owner's Masochist tree edit of 2026-12-21: "the first 100 Fervour you hold count twice for
+everything that counts the Fervour you hold. What you can spend, and when your Fervour is full, do not change." The same
+field carries it, so what counts one counts both. Six readers of the amount held read the pool alone until then: the
+complement of "above", the scale above half the bar, Carnage's kill, the share Colossus's cast deals, Blood for Blood, and
+the skills that count Fervour.
+
+WHAT IS ASSERTED. Read from the C++ with comments removed, because continuous integration compiles no C++: the
+readings of the amount held and the Fervour thresholds use the counted figure; the full bar
+reads the pool alone; the share is filled from the reserve, and Low Life's count after it.
+`Cataclysm.FervourCounted.` and `Cataclysm.MasochistTreeEdit.` check the behaviour in the engine.
 """
 
 from __future__ import annotations
@@ -43,16 +49,59 @@ def case_of(code: str, label: str) -> str:
     return code[start:code.index("case ECataclysmStatCondition::", start + 10)]
 
 
+def scale_case_of(code: str, source: str) -> str:
+    """The text of the one `case` of a scale that does something: a label that only shares the next label's body is not it."""
+    label = f"case ECataclysmStatScale::{source}:"
+    found = []
+    start = code.find(label)
+    while start >= 0:
+        text = code[start + len(label):code.index("case ECataclysmStatScale::", start + len(label))]
+        if text.strip():
+            found.append(text)
+        start = code.find(label, start + len(label))
+    assert len(found) == 1, f"re-read this check: {len(found)} cases of the scale {source} have a body"
+    return found[0]
+
+
 COUNTED = "UCataclysmStatPipeline::FervourHeldCounted(State)"
+
+#: Reading the pool itself. Asking only whether a character HAS the pool is no reading, which Carnage's kill does first.
+READS_THE_POOL = re.compile(
+    r"GetNumericAttribute\(\s*(?:Resource\b|UCataclysmClassResourceAttributeSet::GetClassResourceAttribute\(\))")
 
 
 def test_every_reading_of_the_amount_held_counts_the_share():
     pipeline = read("CataclysmStatPipeline.cpp")
-    for label in ("ClassResourceAbovePercent", "ClassResourcePointsAtLeast", "ClassResourcePointsBelow"):
+    for label in ("ClassResourceAbovePercent", "ClassResourceAtOrBelowPercent", "ClassResourcePointsAtLeast",
+                  "ClassResourcePointsBelow"):
         assert COUNTED in case_of(pipeline, label), f"{label} reads the pool without Chained Souls' share"
-    scale = pipeline[pipeline.index("case ECataclysmStatScale::PerPointOfClassResourceHeld:"):]
-    scale = scale[:scale.index("case ECataclysmStatScale::", 10)]
-    assert COUNTED in scale, "the held scale reads the pool without Chained Souls' share"
+    for source in ("PerPointOfClassResourceHeld", "PerPointOfClassResourceAboveHalf"):
+        assert COUNTED in scale_case_of(pipeline, source), (
+            f"the scale {source} reads the pool without Chained Souls' share")
+
+
+#: Each function outside the pipeline that counts the Fervour held, by its file. `FervourCountedAsHeld` answers all of them.
+COUNTING_READERS = (
+    ("CataclysmStacks.cpp", "bool UCataclysmStacks::NoteEnemyKilled("),
+    ("CataclysmAbilitySystemComponent.cpp", "float UCataclysmAbilitySystemComponent::ColossusShare("),
+    ("CataclysmAbilitySystemComponent.cpp", "void UCataclysmAbilitySystemComponent::ReflectBloodForBlood("),
+    ("CataclysmSkillTemplate.cpp", "float UCataclysmSkillTemplate::FervourHeldBy("),
+)
+
+
+def test_every_reader_outside_the_pipeline_counts_what_counts_as_held():
+    for name, signature in COUNTING_READERS:
+        body = body_of(read(name), signature)
+        assert "FervourCountedAsHeld()" in body, f"{signature} does not count what counts as held"
+        assert not READS_THE_POOL.search(body), f"{signature} reads the pool alone"
+
+
+def test_the_check_above_knows_a_reading_of_the_pool():
+    """THE CONTROL: the two ways the readers were written until 2026-12-21."""
+    assert READS_THE_POOL.search("AbilitySystem->GetNumericAttribute(Resource)\n\t\t<= CarnageClassResourceAbove")
+    assert READS_THE_POOL.search(
+        "GetNumericAttribute(\n\tUCataclysmClassResourceAttributeSet::GetClassResourceAttribute())")
+    assert not READS_THE_POOL.search("AbilitySystem->HasAttributeSetForAttribute(Resource)")
 
 
 def test_the_full_bar_and_phylactery_read_the_pool_alone():
@@ -86,6 +135,12 @@ def test_the_share_is_filled_from_the_reserve_and_tolling_count_counts_it():
     # as held, so Chained Souls' share counts for it. Long Shadow's record, which this checked until then, was retired.
     raised = body_of(asc, "int32 UCataclysmAbilitySystemComponent::RaiseFervourThresholdsReached(")
     assert "CurrentConditions().FervourThresholdsReached" in raised, "Tolling Count does not count Chained Souls' share"
+    # LOW LIFE'S COUNT IS ADDED AFTER THE SHARE AND BEFORE THE THRESHOLDS, and evaluated on the readings in hand: asking for
+    # the stat there would fill the conditions again, without end.
+    twice = fill.index("StatInputs.Find(FName(FervourCountsTwiceStat))")
+    assert fill.index("State.ClassResourceCountedAsHeld =") < twice < fill.index("State.FervourThresholdsReached ="), (
+        "Low Life's count is not between Chained Souls' share and the thresholds that count both")
+    assert "FervourCountsTwiceStat), FGameplayTagContainer()" not in fill, "Low Life's stat is asked while filling"
     share = body_of(asc, "float UCataclysmAbilitySystemComponent::ReservedFervourCountedAsHeld(")
     assert "StatWithNoReading(" in share and "StatForSkill(" not in share, (
         "Chained Souls' stat is asked through the pipeline while the conditions are filled")

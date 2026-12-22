@@ -6,6 +6,7 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmPlayerClassStats.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 
 const TCHAR* UCataclysmGems::TableAssetPath = TEXT("/Game/Data/DT_Gems.DT_Gems");
@@ -65,7 +66,7 @@ bool UCataclysmGems::AddModifier(FName Stat, const FString& ValueKind, float She
 
 const UDataTable* UCataclysmGems::LoadGeneratedTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, TableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(TableAssetPath);
 	if (!Table)
 	{
 		UE_LOG(LogCataclysm, Error,
@@ -267,7 +268,15 @@ void UCataclysmGems::AddSocketedGems(const FCataclysmItem& Item, const UDataTabl
 			continue;
 		}
 		// THE VALUE TIMES THE PIECE'S OWN GEM EFFECT, BEFORE ITS BUCKET (Q3).
-		AddGemModifier(*Row, Socket.GemRarity, Totals, Effect);
+		const bool bAdded = AddGemModifier(*Row, Socket.GemRarity, Totals, Effect);
+		if (bAdded)
+		{
+			// AND WHICH GEM IT IS AND WHAT IT IS IN, for the character sheet's text. 2026-12-21.
+			FCataclysmStatModifier& Added = Totals.FindChecked(FName(*Row->Stat)).Last();
+			Added.GivenBy = Socket.Gem;
+			Added.OnItem = Item.Base;
+			Added.OnItemLevel = Item.GearLevel;
+		}
 	}
 }
 

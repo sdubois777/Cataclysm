@@ -27,14 +27,15 @@
 /**
  * A toggled aura RESERVES maximum mana while it is on and drains none. Ruled 2026-11-27 by the coordinating session
  * under the owner's choice "Reserve, don't drain"; the owner: "Players will likely be running more than one at a time,
- * and right now that's impossible." The figures are the coordinating session's rulings: a flat 50 at skill level 1,
- * lowered by the skill's own level (0.9642 a level); the summed percent reduction held at 75% with a floor of 1; and a
- * condition reading a mana percentage reads the unreserved maximum.
+ * and right now that's impossible." The figures are the coordinating session's rulings: 25% OF MAXIMUM MANA at skill
+ * level 1 (since 2026-12-21, issue #3021; a flat 50 until then), lowered by the skill's own level (0.9642 a level); the
+ * summed percent reduction held at 75% with a floor of 1; and a condition reading a mana percentage reads the unreserved
+ * maximum. The share itself, of mana and of health, is `Cataclysm.AuraPercent.`'s to check.
  *
- * WHAT IS CHECKED, each with a control: room is measured against the maximum and not the pool; two auras fit a pool of
- * 100 and a third does not; the skill's level lowers the reservation and the character's does not; the cap and the
- * floor; a row scoped to auras reaches an aura and one scoped elsewhere does not; a maximum that falls lets the newest
- * aura go; regeneration fills only to the unreserved maximum; a mana percentage reads the unreserved maximum; and a
+ * WHAT IS CHECKED, each with a control: room is measured against the maximum and not the pool; four auras fit and a
+ * fifth does not; the skill's level lowers the reservation and the character's does not; the cap and the floor; a row
+ * scoped to auras reaches an aura and one scoped elsewhere does not; a maximum that falls lowers what is reserved and
+ * lets no aura go, and an increase that no longer fits lets the newest go; regeneration fills only to the unreserved maximum; a mana percentage reads the unreserved maximum; and a
  * timed aura reserves nothing. AND, RULED THE SAME DAY ("reprice auras LIVE, as Fervour reserves are"): a level
  * gained lowers a held aura's reservation at once; a reduction taken off raises it at once and holds the mana; and a
  * reservation that no longer fits the whole maximum switches the aura off.
@@ -162,9 +163,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationRoomTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A maximum of 40 has no room for 50, though the pool is full: refused. CONTROL: a maximum of 50 with NO mana in hand
- * has room, because a reservation is a claim on the maximum, as a Fervour reserve is (`UCataclysmCommand::
- * HasRoomToReserve`).
+ * Under a row of 400% MORE an aura asks for 125% of the maximum: refused, though the pool of 200 is full. CONTROL: with
+ * no row and NO mana in hand there is room for its 50, because a reservation is a claim on the maximum, as a Fervour
+ * reserve is (`UCataclysmCommand::HasRoomToReserve`).
  */
 bool FCataclysmAuraReservationRoomTest::RunTest(const FString&)
 {
@@ -178,26 +179,31 @@ bool FCataclysmAuraReservationRoomTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Caster.Pools(40.0f, 40.0f);
-	TestFalse(TEXT("a full pool of 40 has no room for 50"), Caster.SwitchOn(Aura));
+	Caster.Pools(200.0f, 200.0f);
+	Caster.Holds(UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, -400.0f);
+	TestEqual(TEXT("set-up: under 400% more it asks for 250"), Aura->ManaReservationFor(Caster.AbilitySystem), 250.0f,
+			  0.001f);
+	TestFalse(TEXT("a full pool of 200 has no room for 250"), Caster.SwitchOn(Aura));
 	TestFalse(TEXT("so it is off"), Aura->IsHeld());
 	TestEqual(TEXT("and nothing is reserved"), Caster.AbilitySystem->ManaReserved(), 0.0f, 0.001f);
 
-	Caster.Pools(50.0f, 0.0f);
-	TestTrue(TEXT("CONTROL: an empty pool of 50 has room for 50"), Caster.SwitchOn(Aura));
-	TestEqual(TEXT("and holds all 50"), Caster.AbilitySystem->ManaReserved(), 50.0f, 0.001f);
-	TestEqual(TEXT("leaving nothing unreserved"), Caster.AbilitySystem->UnreservedMaximumMana(), 0.0f, 0.001f);
+	Caster.AbilitySystem->SetStatInputs(TMap<FName, FCataclysmStatInputs>());
+	Caster.Pools(200.0f, 0.0f);
+	TestTrue(TEXT("CONTROL: an empty pool of 200 has room for 50"), Caster.SwitchOn(Aura));
+	TestEqual(TEXT("and holds 50"), Caster.AbilitySystem->ManaReserved(), 50.0f, 0.001f);
+	TestEqual(TEXT("leaving 150 unreserved"), Caster.AbilitySystem->UnreservedMaximumMana(), 150.0f, 0.001f);
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationSeveralTest,
-	"Cataclysm.AuraReservation.TwoAurasFitAPoolOfAHundredAndAThirdDoesNot",
+	"Cataclysm.AuraReservation.FourAurasFitTheMaximumAndAFifthDoesNot",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The owner: "Players will likely be running more than one at a time." Three auras on three keys, each made for the
- * Aura slot. On a pool of 100 the first two switch on and hold 50 each; the third is refused. CONTROL: with the first
- * switched off, the third fits.
+ * The owner: "Players will likely be running more than one at a time." Five auras on five keys, each made for the Aura
+ * slot. Four at 25% each come to the whole maximum, whatever it is, so four switch on and the fifth is refused. ON A
+ * MAXIMUM OF 333, which no quarter divides evenly, so the rounding is asked too. CONTROL: with the first switched off,
+ * the fifth fits.
  */
 bool FCataclysmAuraReservationSeveralTest::RunTest(const FString&)
 {
@@ -209,22 +215,26 @@ bool FCataclysmAuraReservationSeveralTest::RunTest(const FString&)
 	UCataclysmAuraSkill* First = Caster.Grant(ECataclysmAbilitySlot::Aura);
 	UCataclysmAuraSkill* Second = Caster.Grant(ECataclysmAbilitySlot::Heavy);
 	UCataclysmAuraSkill* Third = Caster.Grant(ECataclysmAbilitySlot::Special);
-	if (!TestTrue(TEXT("set-up: three auras"), First && Second && Third))
+	UCataclysmAuraSkill* Fourth = Caster.Grant(ECataclysmAbilitySlot::Support);
+	UCataclysmAuraSkill* Fifth = Caster.Grant(ECataclysmAbilitySlot::Movement);
+	if (!TestTrue(TEXT("set-up: five auras"), First && Second && Third && Fourth && Fifth))
 	{
 		return false;
 	}
-	Caster.Pools(100.0f, 100.0f);
+	Caster.Pools(333.0f, 333.0f);
 	TestTrue(TEXT("the first switches on"), Caster.SwitchOn(First));
 	TestTrue(TEXT("the second, on the Heavy key, switches on"), Caster.SwitchOn(Second));
-	TestEqual(TEXT("together they hold 100"), Caster.AbilitySystem->ManaReserved(), 100.0f, 0.001f);
-	TestFalse(TEXT("the third has no room"), Caster.SwitchOn(Third));
-	TestFalse(TEXT("so it is off"), Third->IsHeld());
+	TestTrue(TEXT("the third"), Caster.SwitchOn(Third));
+	TestTrue(TEXT("and the fourth, which takes the last of the maximum"), Caster.SwitchOn(Fourth));
+	TestEqual(TEXT("together they hold all 333"), Caster.AbilitySystem->ManaReserved(), 333.0f, 0.01f);
+	TestFalse(TEXT("the fifth has no room"), Caster.SwitchOn(Fifth));
+	TestFalse(TEXT("so it is off"), Fifth->IsHeld());
 
 	Caster.SwitchOff(First);
 	TestFalse(TEXT("set-up: the first is off"), First->IsHeld());
-	TestEqual(TEXT("which gave its 50 back"), Caster.AbilitySystem->ManaReserved(), 50.0f, 0.001f);
-	TestTrue(TEXT("CONTROL: now the third fits"), Caster.SwitchOn(Third));
-	TestEqual(TEXT("and the two on hold 100"), Caster.AbilitySystem->ManaReserved(), 100.0f, 0.001f);
+	TestEqual(TEXT("which gave its 83.25 back"), Caster.AbilitySystem->ManaReserved(), 249.75f, 0.01f);
+	TestTrue(TEXT("CONTROL: now the fifth fits"), Caster.SwitchOn(Fifth));
+	TestEqual(TEXT("and the four on hold 333"), Caster.AbilitySystem->ManaReserved(), 333.0f, 0.01f);
 	return true;
 }
 
@@ -233,9 +243,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationLevelTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Ruled 2026-11-27: "A flat 50, lowered by the aura skill's own level, the existing 0.9642 a level (about 25 at skill
- * level 20)." The expected figure is worked from the rounded constant the code holds, 0.9642 to the 19th power, not from
- * the curve. CONTROL: at skill level 1 it is 50.
+ * Ruled 2026-12-21: "25% of maximum mana at skill level 1, times 0.9642 a level, so about 12.5% at skill level 20." On a
+ * maximum of 200, so 50 and about 25. The expected figure is worked from the rounded constant the code holds, 0.9642 to
+ * the 19th power, not from the curve. CONTROL: at skill level 1 it is 50.
  */
 bool FCataclysmAuraReservationLevelTest::RunTest(const FString&)
 {
@@ -249,7 +259,8 @@ bool FCataclysmAuraReservationLevelTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("CONTROL: at skill level 1 it reserves 50"), Aura->ManaReservationFor(Caster.AbilitySystem), 50.0f,
+	Caster.Pools(200.0f, 200.0f);
+	TestEqual(TEXT("CONTROL: at skill level 1 it reserves 50 of 200"), Aura->ManaReservationFor(Caster.AbilitySystem), 50.0f,
 			  0.001f);
 	Aura->PreviewSkillLevel = 20;
 	const float AtTwenty = 50.0f * FMath::Pow(static_cast<float>(UCataclysmSkillLevels::CostFactorPerLevel), 19.0f);
@@ -264,9 +275,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationFlatAcrossLevelsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The reservation does not grow with the character, which is what makes an aura hard to hold early and easy late, as
- * the owner asked. A caster with no player state prices a skill at the level it was granted at. An aura granted at
- * level 1 and one granted at level 100, each made for the Aura slot, both reserve 50. CONTROL: two more granted at
+ * The percentage does not follow the character's level: only its maximum mana moves what is reserved. A caster with no player state prices a skill at the level it was granted at. An aura granted at
+ * level 1 and one granted at level 100, each made for the Aura slot, both reserve 50 of a maximum of 200. CONTROL: two more granted at
  * those levels and made for the Heavy slot cost different amounts, so the level does reach a cost.
  */
 bool FCataclysmAuraReservationFlatAcrossLevelsTest::RunTest(const FString&)
@@ -296,6 +306,7 @@ bool FCataclysmAuraReservationFlatAcrossLevelsTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	Caster.Pools(200.0f, 200.0f);
 	const float CostAtOne = HeavyAtOne->ManaCostFor(Caster.AbilitySystem);
 	const float CostAtHundred = HeavyAtHundred->ManaCostFor(Caster.AbilitySystem);
 	TestTrue(FString::Printf(TEXT("CONTROL: a Heavy cost at level 1 (%.2f) is below its cost at level 100 (%.2f)"),
@@ -314,8 +325,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationCapTest,
 
 /**
  * Ruled 2026-11-27: "The 75% cap on summed reductions applies to BOTH mana and Fervour: one rule in ReserveFor, with
- * the floor of 1." Of an aura's 50: CONTROL, 60% less is 20, under the cap; 90% less is held at 75% and is 12.5; 50%
- * MORE, a negative row, is not held by the cap and is 75; and 60 points off, more than all of it, leave the floor of 1.
+ * the floor of 1." Of an aura's 50 on a maximum of 200: CONTROL, 60% less is 20, under the cap; 90% less is held at 75%
+ * and is 12.5; 50% MORE, a negative row, is not held by the cap and is 75; and 60 PERCENTAGE POINTS off its 25, more than
+ * all of it, leave the floor of one point of mana.
  */
 bool FCataclysmAuraReservationCapTest::RunTest(const FString&)
 {
@@ -329,6 +341,7 @@ bool FCataclysmAuraReservationCapTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	Caster.Pools(200.0f, 200.0f);
 	const auto Reserves = [&]() { return Aura->ManaReservationFor(Caster.AbilitySystem); };
 
 	Caster.Holds(UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, 60.0f);
@@ -338,7 +351,7 @@ bool FCataclysmAuraReservationCapTest::RunTest(const FString&)
 	Caster.Holds(UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, -50.0f);
 	TestEqual(TEXT("50% more is not held by the cap: 75"), Reserves(), 75.0f, 0.001f);
 	Caster.Holds(UCataclysmCommand::ManaReserveReductionStat, ECataclysmStatBucket::Flat, 60.0f);
-	TestEqual(TEXT("60 points off 50 leave the floor of 1"), Reserves(), UCataclysmCommand::SmallestManaReserve,
+	TestEqual(TEXT("60 percentage points off 25 leave the floor of 1"), Reserves(), UCataclysmCommand::SmallestManaReserve,
 			  0.001f);
 	return true;
 }
@@ -349,8 +362,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationScopeTest,
 
 /**
  * The enchantment rows carry `Slot.Aura` as their required tag. A `mana_reserve_percent_less` row of 50 requiring
- * `Slot.Aura` halves the reservation of an aura tagged `Slot.Aura`: 25, and switching on holds 25. CONTROL: the same
- * row requiring `Slot.Heavy` leaves it 50.
+ * `Slot.Aura` halves the reservation of an aura tagged `Slot.Aura`: 25 of a maximum of 200, and switching on holds 25.
+ * CONTROL: the same row requiring `Slot.Heavy` leaves it 50.
  */
 bool FCataclysmAuraReservationScopeTest::RunTest(const FString&)
 {
@@ -364,6 +377,7 @@ bool FCataclysmAuraReservationScopeTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	Caster.Pools(200.0f, 200.0f);
 	Caster.Holds(UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, 50.0f, TEXT("Slot.Heavy"));
 	TestEqual(TEXT("CONTROL: a row scoped to the Heavy slot leaves it 50"),
 			  Aura->ManaReservationFor(Caster.AbilitySystem), 50.0f, 0.001f);
@@ -376,13 +390,13 @@ bool FCataclysmAuraReservationScopeTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationFallingMaximumTest,
-	"Cataclysm.AuraReservation.AMaximumThatFallsBelowWhatIsReservedLetsTheNewestAuraGo",
+	"Cataclysm.AuraReservation.AFallingMaximumLetsNoAuraGoAndAnIncreaseThatNoLongerFitsLetsTheNewestGo",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Two auras on a pool of 100. CONTROL: at 100 nothing is let go. With the maximum lowered to 60 -- a passive point
- * taken back, a buff ending -- the newer is let go and says so (`bEndedForLackOfMana`), and the older still holds its
- * 50, which fits.
+ * Two auras on a pool of 200 hold 100. With the maximum lowered to 60 -- a passive point taken back, a buff ending --
+ * each hold is still 25% of it: they hold 30, the mana is held to the 30 left, and both stay on. Under a row of 200%
+ * MORE each asks for 75%, 45 of 60: the newer is let go and says so (`bEndedForLackOfMana`), and the older's 45 fits.
  */
 bool FCataclysmAuraReservationFallingMaximumTest::RunTest(const FString&)
 {
@@ -397,22 +411,25 @@ bool FCataclysmAuraReservationFallingMaximumTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Caster.Pools(100.0f, 100.0f);
+	Caster.Pools(200.0f, 200.0f);
 	if (!TestTrue(TEXT("set-up: both switch on"), Caster.SwitchOn(Older) && Caster.SwitchOn(Newer)))
 	{
 		return false;
 	}
-	TestEqual(TEXT("CONTROL: at a maximum of 100 nothing is let go"),
-			  Caster.AbilitySystem->ReleaseAurasThatNoLongerFit(), 0);
-	TestTrue(TEXT("CONTROL: both are on"), Older->IsHeld() && Newer->IsHeld());
+	TestEqual(TEXT("set-up: they hold 100 of 200"), Caster.AbilitySystem->ManaReserved(), 100.0f, 0.001f);
 
 	Caster.Set(Vital::GetMaxManaAttribute(), 60.0f);
-	TestEqual(TEXT("at 60 one is let go"), Caster.AbilitySystem->ReleaseAurasThatNoLongerFit(), 1);
-	TestFalse(TEXT("the newer"), Newer->IsHeld());
+	TestEqual(TEXT("at a maximum of 60 none is let go"), Caster.AbilitySystem->RepriceAuraReservations(), 0);
+	TestTrue(TEXT("both are on"), Older->IsHeld() && Newer->IsHeld());
+	TestEqual(TEXT("holding 30 of 60"), Caster.AbilitySystem->ManaReserved(), 30.0f, 0.001f);
+	TestEqual(TEXT("and the mana is held to the 30 left"), Caster.Mana(), 30.0f, 0.01f);
+
+	Caster.Holds(UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, -200.0f);
+	TestFalse(TEXT("at 75% each the newer is let go"), Newer->IsHeld());
 	TestTrue(TEXT("which says it no longer fitted"), Newer->bEndedForLackOfMana);
 	TestTrue(TEXT("the older is still on"), Older->IsHeld());
 	TestFalse(TEXT("and did not end"), Older->bEndedForLackOfMana);
-	TestEqual(TEXT("holding its 50"), Caster.AbilitySystem->ManaReserved(), 50.0f, 0.001f);
+	TestEqual(TEXT("holding its 45"), Caster.AbilitySystem->ManaReserved(), 45.0f, 0.001f);
 	return true;
 }
 
@@ -423,7 +440,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationRegenerationTest,
 /**
  * Reserved mana is never filled, as reserved health is not. With an aura on a pool of 1,000 and the mana emptied, a
  * gain of 5,000 through `UCataclysmRegeneration::TopUp` -- the one function regeneration and mana leech restore through
- * -- fills to 950. CONTROL: with the aura switched off the same gain fills to 1,000.
+ * -- fills to 750. CONTROL: with the aura switched off the same gain fills to 1,000.
  */
 bool FCataclysmAuraReservationRegenerationTest::RunTest(const FString&)
 {
@@ -440,7 +457,7 @@ bool FCataclysmAuraReservationRegenerationTest::RunTest(const FString&)
 	Caster.Set(Vital::GetManaAttribute(), 0.0f);
 	UCataclysmRegeneration::TopUp(*Caster.AbilitySystem, Vital::GetManaAttribute(), Vital::GetMaxManaAttribute(),
 								  5000.0f);
-	TestEqual(TEXT("with the aura on, mana fills to 950"), Caster.Mana(), 950.0f, 0.01f);
+	TestEqual(TEXT("with the aura on, mana fills to 750"), Caster.Mana(), 750.0f, 0.01f);
 
 	Caster.SwitchOff(Aura);
 	Caster.Set(Vital::GetManaAttribute(), 0.0f);
@@ -456,7 +473,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationPercentTest,
 
 /**
  * Ruled 2026-11-27: "Conditions that read a mana percentage read the unreserved maximum." With an aura on a pool of
- * 1,000, the 950 it may hold reads 100%. CONTROL: with the aura off, 950 of 1,000 reads 95%.
+ * 1,000, the 750 it may hold reads 100%. CONTROL: with the aura off, 750 of 1,000 reads 75%.
  */
 bool FCataclysmAuraReservationPercentTest::RunTest(const FString&)
 {
@@ -470,13 +487,13 @@ bool FCataclysmAuraReservationPercentTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("set-up: mana is held to 950"), Caster.Mana(), 950.0f, 0.01f);
-	TestEqual(TEXT("with the aura on, 950 reads 100%"), Caster.AbilitySystem->CurrentConditions().ManaPercent, 100.0f,
+	TestEqual(TEXT("set-up: mana is held to 750"), Caster.Mana(), 750.0f, 0.01f);
+	TestEqual(TEXT("with the aura on, 750 reads 100%"), Caster.AbilitySystem->CurrentConditions().ManaPercent, 100.0f,
 			  0.01f);
 
 	Caster.SwitchOff(Aura);
-	TestEqual(TEXT("CONTROL: with it off, 950 of 1,000 reads 95%"),
-			  Caster.AbilitySystem->CurrentConditions().ManaPercent, 95.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: with it off, 750 of 1,000 reads 75%"),
+			  Caster.AbilitySystem->CurrentConditions().ManaPercent, 75.0f, 0.01f);
 	return true;
 }
 
@@ -487,7 +504,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationTimedTest,
 /**
  * A timed aura -- Living Pyre is an Ultimate of 6 seconds -- pays its slot's cost once and holds nothing, as it drained
  * nothing before 2026-11-27. An aura made for the Aura slot with a Duration of 6 switches on and reserves nothing.
- * CONTROL: the same aura with no Duration reserves 50.
+ * CONTROL: the same aura with no Duration reserves.
  */
 bool FCataclysmAuraReservationTimedTest::RunTest(const FString&)
 {
@@ -568,8 +585,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationLevelUpTest,
 
 /**
  * Ruled 2026-11-27: "A skill level gained while the aura is on lowers its reservation at once." A Demonic Staff
- * player switches Conflagration on: CONTROL, it holds 50 at skill level 1. Its row is raised to skill level 10 through
- * `SetSkillExperience`, with the aura still on: it now holds 50 times 0.9642 to the ninth (0.72028, written out as
+ * player switches Conflagration on: CONTROL, it holds 25% of its maximum at skill level 1. Its row is raised to skill
+ * level 10 through `SetSkillExperience`, with the aura still on: it now holds 25% times 0.9642 to the ninth (0.72028, written out as
  * `Cataclysm.LevelCosts.` writes it), and is still on. Nothing switched it off and on again.
  */
 bool FCataclysmAuraReservationLevelUpTest::RunTest(const FString&)
@@ -592,7 +609,13 @@ bool FCataclysmAuraReservationLevelUpTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("CONTROL: at skill level 1 it holds 50"), Player.Conflagration->ReservedNow(), 50.0f, 0.01f);
+	// OF WHATEVER ITS MAXIMUM IS WHEN ASKED, since a refresh of a real character writes its own.
+	const auto Quarter = [&Player]()
+	{
+		return 0.25f * Player.Abilities->GetNumericAttribute(Vital::GetMaxManaAttribute());
+	};
+	TestTrue(TEXT("set-up: it has a maximum"), Quarter() > 10.0f);
+	TestEqual(TEXT("CONTROL: at skill level 1 it holds a quarter"), Player.Conflagration->ReservedNow(), Quarter(), 0.01f);
 
 	Player.State->SetSkillExperience(FName(TEXT("Demonic_All_Aura")), UCataclysmSkillLevels::ExperienceToReach(10));
 	if (!TestEqual(TEXT("set-up: Conflagration is at skill level 10"),
@@ -601,10 +624,10 @@ bool FCataclysmAuraReservationLevelUpTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("it is still on"), Player.Conflagration->IsHeld());
-	TestEqual(TEXT("and at once holds 50 x 0.72028 = 36.01"), Player.Conflagration->ReservedNow(), 50.0f * 0.72028f,
+	TestEqual(TEXT("and at once holds a quarter x 0.72028"), Player.Conflagration->ReservedNow(), Quarter() * 0.72028f,
 			  0.01f);
 	TestEqual(TEXT("which is what the character's reserved mana reads"), Player.Abilities->ManaReserved(),
-			  50.0f * 0.72028f, 0.01f);
+			  Quarter() * 0.72028f, 0.01f);
 	return true;
 }
 
@@ -615,9 +638,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationRowOffTest,
 /**
  * Ruled 2026-11-27: a change to the reduction stats, "from equipping gear or spending a point: up or down", moves a
  * held aura's reservation at once, and current mana is held to the new ceiling. On a pool of 1,000 a caster holding
- * "50% reduced" switches an aura on: CONTROL, it holds 25 and the mana stands at 975. The row is taken off by writing
+ * "50% reduced" switches an aura on: CONTROL, it holds 125 and the mana stands at 875. The row is taken off by writing
  * the stat line without it, as every refresh does when gear comes off (`UCataclysmPlayerClassStats::ApplyTo` ends in
- * `SetStatInputs`): it holds 50 at once, the mana is held to 950, and the aura is still on. NOT GEAR ITSELF: the
+ * `SetStatInputs`): it holds 250 at once, the mana is held to 750, and the aura is still on. NOT GEAR ITSELF: the
  * equipment's own refresh is not driven here.
  */
 bool FCataclysmAuraReservationRowOffTest::RunTest(const FString&)
@@ -637,13 +660,13 @@ bool FCataclysmAuraReservationRowOffTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("CONTROL: under 50% reduced it holds 25"), Aura->ReservedNow(), 25.0f, 0.001f);
-	TestEqual(TEXT("CONTROL: and the mana stands at 975"), Caster.Mana(), 975.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: under 50% reduced it holds 125"), Aura->ReservedNow(), 125.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: and the mana stands at 875"), Caster.Mana(), 875.0f, 0.01f);
 
 	Caster.AbilitySystem->SetStatInputs(TMap<FName, FCataclysmStatInputs>());
 	TestTrue(TEXT("with the row taken off the aura is still on"), Aura->IsHeld());
-	TestEqual(TEXT("and at once holds 50"), Aura->ReservedNow(), 50.0f, 0.001f);
-	TestEqual(TEXT("and the mana is held to 950"), Caster.Mana(), 950.0f, 0.01f);
+	TestEqual(TEXT("and at once holds 250"), Aura->ReservedNow(), 250.0f, 0.001f);
+	TestEqual(TEXT("and the mana is held to 750"), Caster.Mana(), 750.0f, 0.01f);
 	return true;
 }
 
@@ -653,9 +676,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraReservationImpossibleTest,
 
 /**
  * Ruled 2026-11-27: "The aura stays on unless the reservation would exceed the whole maximum. In that case it switches
- * off, with a log line." Two casters each switch an aura on under "50% reduced", holding 25. The row is taken off both.
- * CONTROL: on a maximum of 60 the 50 still fits, and the aura stays on. On a maximum of 40 it does not: the aura is
- * switched off, says it no longer fitted, and nothing is reserved.
+ * off, with a log line." Two casters on a maximum of 200 each switch an aura on, holding 50. CONTROL: one takes a row of
+ * 200% more, 150 of 200, which still fits, and the aura stays on. The other takes 400% more, 250 of 200: the aura is
+ * switched off, says it no longer fitted, and nothing is reserved. (Until 2026-12-21 a flat 50 on a maximum of 40 did it.)
  */
 bool FCataclysmAuraReservationImpossibleTest::RunTest(const FString&)
 {
@@ -671,21 +694,19 @@ bool FCataclysmAuraReservationImpossibleTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Roomy.Pools(60.0f, 60.0f);
-	Small.Pools(40.0f, 40.0f);
-	Roomy.Holds(UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, 50.0f);
-	Small.Holds(UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, 50.0f);
-	if (!TestTrue(TEXT("set-up: both switch on, holding 25"), Roomy.SwitchOn(RoomyAura) && Small.SwitchOn(SmallAura)))
+	Roomy.Pools(200.0f, 200.0f);
+	Small.Pools(200.0f, 200.0f);
+	if (!TestTrue(TEXT("set-up: both switch on, holding 50"), Roomy.SwitchOn(RoomyAura) && Small.SwitchOn(SmallAura)))
 	{
 		return false;
 	}
 
-	Roomy.AbilitySystem->SetStatInputs(TMap<FName, FCataclysmStatInputs>());
-	Small.AbilitySystem->SetStatInputs(TMap<FName, FCataclysmStatInputs>());
+	Roomy.Holds(UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, -200.0f);
+	Small.Holds(UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, -400.0f);
 
-	TestTrue(TEXT("CONTROL: on a maximum of 60 the 50 fits and the aura stays on"), RoomyAura->IsHeld());
-	TestEqual(TEXT("CONTROL: holding 50"), Roomy.AbilitySystem->ManaReserved(), 50.0f, 0.001f);
-	TestFalse(TEXT("on a maximum of 40 the 50 does not fit, and the aura is switched off"), SmallAura->IsHeld());
+	TestTrue(TEXT("CONTROL: 150 of 200 fits and the aura stays on"), RoomyAura->IsHeld());
+	TestEqual(TEXT("CONTROL: holding 150"), Roomy.AbilitySystem->ManaReserved(), 150.0f, 0.001f);
+	TestFalse(TEXT("250 of 200 does not fit, and the aura is switched off"), SmallAura->IsHeld());
 	TestTrue(TEXT("saying it no longer fitted"), SmallAura->bEndedForLackOfMana);
 	TestEqual(TEXT("and nothing is reserved"), Small.AbilitySystem->ManaReserved(), 0.0f, 0.001f);
 	return true;

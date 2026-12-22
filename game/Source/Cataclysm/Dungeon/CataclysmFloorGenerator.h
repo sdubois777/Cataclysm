@@ -219,6 +219,24 @@ public:
 	static constexpr float LeastCavernFloorChance = 0.44f;
 	static constexpr float MostCavernFloorChance = 0.58f;
 
+	/**
+	 * How open a cavern that needs `MostCavernFillThreshold` solid neighbours starts: far less than the other kind.
+	 *
+	 * THE TWO KINDS DO NOT START ALIKE, SINCE 2026-12-22. With six, open ground grows each time the rule is applied, so a
+	 * start of 0.44 to 0.58 opened the whole floor: of 1,000 floors 504 were that kind, every one at least 95% walkable and
+	 * 218 of them one empty rectangle. From here, in a Python copy of this generator that gives the game's own floors, that
+	 * kind comes out 28% to 90% walkable, half of them above 71%.
+	 */
+	static constexpr float LeastWideCavernFloorChance = 0.24f;
+	static constexpr float MostWideCavernFloorChance = 0.28f;
+
+	/**
+	 * The most of a cavern's inside, all but the outer ring of rock, that may be walkable. An attempt above it is thrown
+	 * away and rolled again, as one under `MinOpenFraction` is. Ruled by the coordinating session, 2026-12-22: "every
+	 * Caverns floor is a cave". In the Python copy 131 of 1,000 floors needed a second attempt and none more than five.
+	 */
+	static constexpr float MostCavernOpenShare = 0.90f;
+
 	/** How many times a cavern's smoothing rule may be applied. */
 	static constexpr int32 LeastCavernPasses = 3;
 	static constexpr int32 MostCavernPasses = 6;
@@ -227,7 +245,8 @@ public:
 	 * How many solid neighbours may turn a cell solid when a cavern is smoothed.
 	 *
 	 * Five fills more in and six less, so this is part of what decides whether a
-	 * cavern is chambers joined by necks or one wide cave.
+	 * cavern is chambers joined by necks or one wide cave. SIX STARTS WITH LESS
+	 * GROUND: see `LeastWideCavernFloorChance`.
 	 *
 	 * FOUR WAS TRIED AND IS OUT. It filled in so much that the largest surviving
 	 * chamber was 8% of the grid on some seeds, and all eight attempts were used
@@ -458,6 +477,33 @@ public:
 	 * No cell inside the wall is Solid.
 	 */
 	static FCataclysmFloorPlan CataclysmColosseumPlan(int32 Seed);
+
+	// ----------------------------------------------------------------------
+	// The Void Cataclysm's Nexus room. Step 6 of the Void plan, 2026-12-21.
+	// ----------------------------------------------------------------------
+
+	/**
+	 * How far from the centre cell, in cells, the Nexus room's walkable cells reach: every cell whose centre is at least
+	 * 2 m inside the wall, the built rooms' rule. The wall's inner face is 18 m from the middle
+	 * (`ACataclysmDungeonFloor::NexusRoomWallRadiusCm`), so 4 cells, 16 m: 49 cells, by row 1, 5, 7, 7, 9, 7, 7, 5, 1.
+	 * `CataclysmDungeonFloor.cpp` asserts that it is the last cell that rule allows.
+	 */
+	static constexpr int32 CataclysmNexusRoomRadiusCells = 4;
+
+	/**
+	 * The Nexus room's grid, in cells on a side: the walkable cells and one ring of solid cells, 11 (44 m), which covers
+	 * the wall's outer face, 40 m across. The centre cell is `(CataclysmNexusRoomSide / 2, CataclysmNexusRoomSide / 2)`,
+	 * (5, 5).
+	 */
+	static constexpr int32 CataclysmNexusRoomSide = 2 * CataclysmNexusRoomRadiusCells + 3;
+
+	/**
+	 * The Void Cataclysm's Nexus room. Draws nothing at random: the room is the same on every seed, and the seed is kept
+	 * on the plan only so the plan says which floor it is. THE STAIRS AND THE BOSS STAND ON THE CENTRE CELL, which is
+	 * `Plan.Exit`; the player on the centre row, `CataclysmNexusRoomRadiusCells` cells towards minus X, 16 m from the
+	 * middle and midway between two seals. No cell inside the wall is Solid.
+	 */
+	static FCataclysmFloorPlan CataclysmNexusRoomPlan(int32 Seed);
 
 	// ----------------------------------------------------------------------
 

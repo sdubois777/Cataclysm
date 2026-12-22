@@ -2733,8 +2733,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraDrainTest,
  * A toggled aura reserves maximum mana while it is on and drains none. Ruled 2026-11-27 under the owner's choice
  * "Reserve, don't drain"; until then this test was `AnAuraSwitchesOffWhenTheManaRunsOut`, for a drain of 20 a second.
  *
- * ON A POOL OF 1,000: switching on costs nothing, and the reservation of 50 (skill level 1, no row) cuts the mana held
- * to 950 at once. A pulse burns the enemy inside and takes nothing. Switched off, the 50 is given back -- the mana is
+ * ON A POOL OF 1,000: switching on costs nothing, and the reservation of 25% (skill level 1, no row) cuts the mana
+ * held to 750 at once. A pulse burns the enemy inside and takes nothing. Switched off, the 250 is given back -- the mana is
  * not refilled, only free to be -- and nothing is reserved.
  */
 bool FCataclysmAuraDrainTest::RunTest(const FString&)
@@ -2761,22 +2761,22 @@ bool FCataclysmAuraDrainTest::RunTest(const FString&)
 	Aura->DamagePercentOverride = 10.0f;
 
 	TestEqual(TEXT("switching the aura on costs no mana"), Aura->ManaCostFor(Caster.AbilitySystem), 0.0f, 0.001f);
-	TestEqual(TEXT("and it reserves the Aura slot's 50"), Aura->ManaReservationFor(Caster.AbilitySystem), 50.0f,
+	TestEqual(TEXT("and it reserves the Aura slot's 25%"), Aura->ManaReservationFor(Caster.AbilitySystem), 250.0f,
 			  0.001f);
 
 	TestTrue(TEXT("It activates"), Activate(Caster, Aura));
 	TestTrue(TEXT("And is held"), Aura->IsHeld());
-	TestEqual(TEXT("it holds 50"), Aura->ReservedNow(), 50.0f, 0.001f);
-	TestEqual(TEXT("the character's reserved mana is 50"), Caster.AbilitySystem->ManaReserved(), 50.0f, 0.001f);
-	TestEqual(TEXT("so it may hold 950"), Caster.AbilitySystem->UnreservedMaximumMana(), 950.0f, 0.001f);
-	TestEqual(TEXT("and the mana above that was lost at once"), Caster.Mana(), 950.0f, 0.01f);
+	TestEqual(TEXT("it holds 250"), Aura->ReservedNow(), 250.0f, 0.001f);
+	TestEqual(TEXT("the character's reserved mana is 250"), Caster.AbilitySystem->ManaReserved(), 250.0f, 0.001f);
+	TestEqual(TEXT("so it may hold 750"), Caster.AbilitySystem->UnreservedMaximumMana(), 750.0f, 0.001f);
+	TestEqual(TEXT("and the mana above that was lost at once"), Caster.Mana(), 750.0f, 0.01f);
 	TestEqual(TEXT("while the maximum is unchanged"),
 			  Caster.Get(UCataclysmVitalAttributeSet::GetMaxManaAttribute()), 1000.0f, 0.01f);
 
 	const float EnemyBefore = Enemy.Health();
 	Aura->Pulse();
 
-	TestEqual(TEXT("a pulse takes no mana"), Caster.Mana(), 950.0f, 0.01f);
+	TestEqual(TEXT("a pulse takes no mana"), Caster.Mana(), 750.0f, 0.01f);
 	TestTrue(TEXT("and burned an enemy inside it"), Enemy.Health() < EnemyBefore);
 	TestEqual(TEXT("one pulse was counted"), Aura->Pulses, 1);
 
@@ -2793,7 +2793,7 @@ bool FCataclysmAuraDrainTest::RunTest(const FString&)
 	TestEqual(TEXT("and nothing is reserved"), Caster.AbilitySystem->ManaReserved(), 0.0f, 0.001f);
 	TestEqual(TEXT("so it may hold the whole 1,000 again"), Caster.AbilitySystem->UnreservedMaximumMana(), 1000.0f,
 			  0.001f);
-	TestEqual(TEXT("but the mana is not refilled by switching off"), Caster.Mana(), 950.0f, 0.01f);
+	TestEqual(TEXT("but the mana is not refilled by switching off"), Caster.Mana(), 750.0f, 0.01f);
 	TestFalse(TEXT("and it did not end for want of room"), Aura->bEndedForLackOfMana);
 	return true;
 }
@@ -2803,16 +2803,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraUpkeepPaidFromHealthTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Under Water to Blood an aura reserves the same number of HEALTH. Ruled 2026-11-27 with the reservation: the option
- * converts the pool and not the price, as every cost of the character's converts (`UCataclysmGameplayAbility::
+ * Under Water to Blood an aura reserves the same percentage of maximum HEALTH. Ruled 2026-12-21 (issue #3021); from
+ * 2026-11-27 until then the same number of points, as every cost of the character's converts (`UCataclysmGameplayAbility::
  * CostPool`). Until then this test was `AnAuraKeepsRunningOnHealthWhenTheManaPoolBecameHealth`, issue #1901, for the
  * drain paid from health.
  *
  * THE FLAG IS SET AS A STAT INPUT, for the reason `FCataclysmSkillWaterToBloodCostTest` gives.
  *
- * THREE PARTS. With no mana pool, switching on holds 50 of 1,000 health and a pulse takes nothing. With mana put back
+ * THREE PARTS. With no mana pool, switching on holds 250 of 1,000 health and a pulse takes nothing. With mana put back
  * the hold stays on health and the mana is not reserved: the pool is chosen by the option, not by mana being empty.
- * And with a maximum of 50 health there is no room -- health keeps a point -- while 51 has room: the control.
+ * And with 750 of 1,000 health held by something else there is no room for 250 -- health keeps a point -- while with 749
+ * held there is: the control.
  */
 bool FCataclysmAuraUpkeepPaidFromHealthTest::RunTest(const FString&)
 {
@@ -2855,20 +2856,20 @@ bool FCataclysmAuraUpkeepPaidFromHealthTest::RunTest(const FString&)
 	// 1. HEALTH HELD, NOTHING DRAINED.
 	TestTrue(TEXT("the aura switches on with no mana pool"), Activate(Caster, Aura));
 	TestTrue(TEXT("and is held"), Aura->IsHeld());
-	TestEqual(TEXT("it holds 50 of health"), Caster.AbilitySystem->HealthReservedByAuras(), 50.0f, 0.001f);
-	TestEqual(TEXT("so health may reach 950"), Caster.AbilitySystem->UnreservedMaximumHealth(), 950.0f, 0.001f);
-	TestEqual(TEXT("and the health above that was lost at once"), Caster.Health(), 950.0f, 0.01f);
+	TestEqual(TEXT("it holds 250 of health"), Caster.AbilitySystem->HealthReservedByAuras(), 250.0f, 0.001f);
+	TestEqual(TEXT("so health may reach 750"), Caster.AbilitySystem->UnreservedMaximumHealth(), 750.0f, 0.001f);
+	TestEqual(TEXT("and the health above that was lost at once"), Caster.Health(), 750.0f, 0.01f);
 	TestEqual(TEXT("and no mana is reserved"), Caster.AbilitySystem->ManaReserved(), 0.0f, 0.001f);
 	Aura->Pulse();
 	TestTrue(TEXT("it is still running after a pulse"), Aura->IsHeld());
-	TestEqual(TEXT("and the pulse took no health"), Caster.Health(), 950.0f, 0.01f);
+	TestEqual(TEXT("and the pulse took no health"), Caster.Health(), 750.0f, 0.01f);
 
 	// 2. THE POOL IS CHOSEN BY THE OPTION, NOT BY THE MANA BEING EMPTY.
 	Caster.Set(Vital::GetMaxManaAttribute(), 500.0f);
 	Caster.Set(Vital::GetManaAttribute(), 500.0f);
 	Aura->Pulse();
 	TestEqual(TEXT("with mana put back the hold is still on health"), Caster.AbilitySystem->HealthReservedByAuras(),
-			  50.0f, 0.001f);
+			  250.0f, 0.001f);
 	TestEqual(TEXT("and none of the mana is reserved"), Caster.AbilitySystem->ManaReserved(), 0.0f, 0.001f);
 	TestEqual(TEXT("and the mana was left alone"), Caster.Mana(), 500.0f, 0.01f);
 	Caster.Set(Vital::GetMaxManaAttribute(), 0.0f);
@@ -2885,13 +2886,14 @@ bool FCataclysmAuraUpkeepPaidFromHealthTest::RunTest(const FString&)
 	TestFalse(TEXT("switched off"), Aura->IsHeld());
 	TestEqual(TEXT("and the health is given back"), Caster.AbilitySystem->HealthReservedByAuras(), 0.0f, 0.001f);
 
-	Caster.Set(Vital::GetMaxHealthAttribute(), 50.0f);
-	Caster.Set(Vital::GetHealthAttribute(), 50.0f);
-	TestFalse(TEXT("with a maximum of 50 health there is no room for 50"), Activate(Caster, Aura));
+	// A HOLD WHOSE HOLDER IS NO ABILITY KEEPS ITS AMOUNT (`RepriceAuraReservations`), so the figure stays what is written.
+	Caster.AbilitySystem->HoldAuraReservation(Caster.Actor, FGameplayAbilitySpecHandle(), 750.0f, /*bFromHealth=*/true);
+	TestFalse(TEXT("with 250 of 1,000 health left there is no room for 250"), Activate(Caster, Aura));
 	TestFalse(TEXT("so it is not on"), Aura->IsHeld());
 
-	Caster.Set(Vital::GetMaxHealthAttribute(), 51.0f);
-	TestTrue(TEXT("control: with 51 there is, and it switches on"), Activate(Caster, Aura));
+	Caster.AbilitySystem->ReleaseAuraReservation(Caster.Actor);
+	Caster.AbilitySystem->HoldAuraReservation(Caster.Actor, FGameplayAbilitySpecHandle(), 749.0f, /*bFromHealth=*/true);
+	TestTrue(TEXT("control: with 251 left there is, and it switches on"), Activate(Caster, Aura));
 	TestEqual(TEXT("leaving one point"), Caster.AbilitySystem->UnreservedMaximumHealth(), 1.0f, 0.001f);
 	return true;
 }
@@ -4795,6 +4797,51 @@ bool FCataclysmEverySwingAsksForAnArc::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSpinIsDrawnAllRoundTest,
+	"Cataclysm.Effects.EachSwingOfASpinIsDrawnFurtherRoundAndEachOfAConeWhereItWasAimed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #813. A strike all round is swung three times with its aim held still. The second is drawn a third of a turn from
+ * the first and the third another, so the three are drawn on all sides. CONTROL: a 90 degree cone swung three times is
+ * drawn the same way each time. What the arc looks like cannot be seen here (`-nullrhi`): only what it was asked for.
+ */
+bool FCataclysmSpinIsDrawnAllRoundTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTest;
+
+	for (const bool bSpin : {true, false})
+	{
+		UWorld* World = MakeWorld();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		FScopedFighter Caster(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Strike = GrantSkill<UCataclysmStrikeSkill>(
+			Caster, ECataclysmAbilitySlot::Heavy, bSpin ? TEXT("Radius=4; Angle=360") : TEXT("Radius=4; Angle=90"));
+		if (!TestNotNull(TEXT("set-up: a strike"), Strike))
+		{
+			return false;
+		}
+		TArray<float> Yaws;
+		for (int32 Swing = 0; Swing < 3; ++Swing)
+		{
+			Strike->SwingOnce();
+			Yaws.Add(UCataclysmStrikeEffect::FacingFor(UCataclysmStrikeEffect::LastDirectionAsked).Yaw);
+		}
+		const float First = FMath::Abs(FMath::FindDeltaAngleDegrees(Yaws[0], Yaws[1]));
+		const float Second = FMath::Abs(FMath::FindDeltaAngleDegrees(Yaws[1], Yaws[2]));
+		const float Third = FMath::Abs(FMath::FindDeltaAngleDegrees(Yaws[2], Yaws[0]));
+		AddInfo(FString::Printf(TEXT("%s: drawn at %.0f, %.0f and %.0f degrees"), bSpin ? TEXT("spin") : TEXT("cone"),
+								Yaws[0], Yaws[1], Yaws[2]));
+		const float Wanted = bSpin ? 120.0f : 0.0f;
+		const TCHAR* Which = bSpin ? TEXT("**A SPIN'S SWINGS ARE DRAWN A THIRD OF A TURN APART**")
+								   : TEXT("control: a cone's are drawn the same way");
+		TestEqual(FString::Printf(TEXT("%s: the first and second"), Which), First, Wanted, 0.1f);
+		TestEqual(FString::Printf(TEXT("%s: the second and third"), Which), Second, Wanted, 0.1f);
+		TestEqual(FString::Printf(TEXT("%s: the third and first"), Which), Third, Wanted, 0.1f);
+	}
+	return true;
+}
+
 // --------------------------------------------------------------------------
 // The burst at the caster, which every skill asks for
 // --------------------------------------------------------------------------
@@ -5455,9 +5502,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillWaterToBloodRefusalTest,
  * WHY IT IS ASKED AS STRICTLY MORE THAN, WHERE MANA ASKS FOR AT LEAST. A cost
  * that took a character to exactly zero health would kill it, and no skill
  * should be able to do that by being cast. The design gives its own health costs
- * their own floor rules, and Rock Bottom -- the first option of the next
- * capstone, which is not built -- is the node that says what happens at the
- * bottom. Until then the cast is refused rather than fatal.
+ * their own floor rules, and Rock Bottom, the first option of the next
+ * capstone, is what lifts this one: a character without it is refused the cast
+ * rather than killed by it. See
+ * `Cataclysm.MasochistTreeEdit.WaterToBloodRefusesACostThatTakesYourLastHealthOrIsAboveYourMaximum`.
  */
 bool FCataclysmSkillWaterToBloodRefusalTest::RunTest(const FString&)
 {
@@ -5896,10 +5944,10 @@ bool FCataclysmUncountedScalingSourceTest::RunTest(const FString&)
 	FScopedFighter Caster(World, FVector::ZeroVector);
 	FScopedFighter Enemy(World, FVector(2 * M, 0, 0));
 
-	// SEVEN OF THE ELEVEN SOURCES ARE COUNTED BY NOTHING -- Kill, Second, Meter,
-	// HitTaken, Bounce, Pierced and Pinned. A skill naming one has to deal its
-	// plain damage rather than a figure taken from whatever happened to be to
-	// hand. The Greatsword's Buried Fire is a real row that does.
+	// `Second` IS COUNTED BY A PLANTED WEAPON AND BY A SELF BUFF, and here there
+	// is neither. The strike has to deal its plain damage rather than a figure
+	// taken from whatever happened to be to hand. The Greatsword's Buried Fire
+	// is a real row that names it.
 	UCataclysmStrikeSkill* Strike = GrantSkill<UCataclysmStrikeSkill>(
 		Caster, ECataclysmAbilitySlot::Heavy,
 		TEXT("Radius=6; Angle=360; Burn=1; MoreDamagePer=12; ScalingSource=Second"),
@@ -11100,8 +11148,8 @@ bool FCataclysmHeldSwingWaitsTest::RunTest(const FString&)
 		return false;
 	}
 
-	TestFalse(TEXT("nothing is being held before the press"),
-		UCataclysmStrikeSkill::IsHoldingASwing(Caster.Actor));
+	TestFalse(TEXT("nothing stops the walk before the press"),
+		UCataclysmStrikeSkill::HoldStopsWalking(Caster.Actor));
 
 	const float Before = Enemy.Health();
 
@@ -11120,7 +11168,7 @@ bool FCataclysmHeldSwingWaitsTest::RunTest(const FString&)
 	// tests run with no player controller -- so what is covered is that the
 	// question it asks has the right answer.
 	TestTrue(TEXT("and the movement gate is told so"),
-		UCataclysmStrikeSkill::IsHoldingASwing(Caster.Actor));
+		UCataclysmStrikeSkill::HoldStopsWalking(Caster.Actor));
 
 	const int32 Caught = Swing->ReleaseTheSwing();
 
@@ -11134,8 +11182,8 @@ bool FCataclysmHeldSwingWaitsTest::RunTest(const FString&)
 	TestEqual(TEXT("and that percent is what the enemy actually took"),
 		Before - Enemy.Health(), 100.0f, 0.01f);
 
-	TestFalse(TEXT("and nothing is being held any more"),
-		UCataclysmStrikeSkill::IsHoldingASwing(Caster.Actor));
+	TestFalse(TEXT("and nothing stops the walk any more"),
+		UCataclysmStrikeSkill::HoldStopsWalking(Caster.Actor));
 
 	return true;
 }
@@ -11869,7 +11917,7 @@ bool FCataclysmUnchargedStrikeUnaffectedTest::RunTest(const FString&)
 	TestEqual(TEXT("and swings in the same frame"), Cleave->SwingsMade, 1);
 	TestFalse(TEXT("and nothing is being held"), Cleave->IsHoldingASwing());
 	TestFalse(TEXT("and the movement gate is not told to root anybody"),
-		UCataclysmStrikeSkill::IsHoldingASwing(Caster.Actor));
+		UCataclysmStrikeSkill::HoldStopsWalking(Caster.Actor));
 	TestEqual(TEXT("and the enemy took the Heavy slot's 250%"),
 		Before - Enemy.Health(), 250.0f, 0.01f);
 
@@ -16440,8 +16488,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmManaCostAuraUpkeepTest,
  * more mana" no longer reach an aura, which has no cost. Until then this test was
  * `AnAurasUpkeepPaysWhatTheStatSaysRatherThanTheSlotsFigure`, for the drain.
  *
- * THE CONTROL IS THE SAME CASTER WITH NO ROW: 50. A `mana_cost` row halving costs leaves it 50; a `mana_reserve` row
- * of 50 less makes it 25, and switching on under it holds 25.
+ * THE CONTROL IS THE SAME CASTER WITH NO ROW: a quarter of its maximum of 1,000. A `mana_cost` row halving costs leaves
+ * it 250; a `mana_reserve` row of 50 less makes it 125, and switching on under it holds 125.
  */
 bool FCataclysmManaCostAuraUpkeepTest::RunTest(const FString&)
 {
@@ -16461,11 +16509,11 @@ bool FCataclysmManaCostAuraUpkeepTest::RunTest(const FString&)
 		return false;
 	}
 
-	TestEqual(TEXT("control: with no row the aura reserves 50"), Aura->ManaReservationFor(Caster.AbilitySystem),
-			  50.0f, 0.001f);
+	TestEqual(TEXT("control: with no row the aura reserves 250"), Aura->ManaReservationFor(Caster.AbilitySystem),
+			  250.0f, 0.001f);
 
 	GiveManaCostRow(Caster, ECataclysmStatBucket::More, -50.0f);
-	TestEqual(TEXT("a row halving mana costs leaves it 50"), Aura->ManaReservationFor(Caster.AbilitySystem), 50.0f,
+	TestEqual(TEXT("a row halving mana costs leaves it 250"), Aura->ManaReservationFor(Caster.AbilitySystem), 250.0f,
 			  0.001f);
 
 	FCataclysmStatModifier Less;
@@ -16478,10 +16526,10 @@ bool FCataclysmManaCostAuraUpkeepTest::RunTest(const FString&)
 	Line.Modifiers = {Less};
 	Caster.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
 
-	TestEqual(TEXT("a row reserving 50% less makes it 25"), Aura->ManaReservationFor(Caster.AbilitySystem), 25.0f,
+	TestEqual(TEXT("a row reserving 50% less makes it 125"), Aura->ManaReservationFor(Caster.AbilitySystem), 125.0f,
 			  0.001f);
 	TestTrue(TEXT("it activates"), Activate(Caster, Aura));
-	TestEqual(TEXT("and holds 25"), Caster.AbilitySystem->ManaReserved(), 25.0f, 0.001f);
+	TestEqual(TEXT("and holds 125"), Caster.AbilitySystem->ManaReserved(), 125.0f, 0.001f);
 	return true;
 }
 

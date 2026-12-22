@@ -38,11 +38,13 @@ class UTextBlock;
  * owner asked on 2026-08-24 to leave them out, because this project has no
  * player character art for them to change. Issue #931.
  *
- * WHAT CONFIRMING DOES NOT DO. It does not change which class stat line the
- * character sits on. A character created as War still stands on the Ravager
- * line, because twenty-one of the twenty-four classes have no stat line at all
- * and nothing decides which of a damage type's three a character gets. Issue
- * #932 carries that, and it cannot be settled here.
+ * WHAT THE DAMAGE TYPE DECIDES BESIDE THE SKILLS. The class stat line the
+ * character stands on until it spends a point:
+ * `UCataclysmPlayerClassStats::ClassFor` takes the first of the damage type's
+ * three classes, so a character created as War stands on the Bulwark's line. A
+ * class with no line of its own has the shared default line's figures. Issue #932,
+ * 2026-11-27. This said until 2026-12-21 that a War character stands on the
+ * Ravager's line.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmCharacterCreationWidget : public UUserWidget
@@ -59,9 +61,9 @@ public:
 	/**
 	 * Take this weapon type.
 	 *
-	 * A DAMAGE TYPE THE NEW WEAPON CANNOT CARRY IS DROPPED, not kept and
-	 * refused at the end. A player who picks Staff, then Void, then changes to
-	 * Axe would otherwise be looking at a screen showing Void chosen, Void
+	 * A DAMAGE TYPE THE NEW WEAPON CANNOT START WITH IS DROPPED, not kept and
+	 * refused at the end. A player who picks Staff, then Death, then changes to
+	 * Axe would otherwise be looking at a screen showing Death chosen, Death
 	 * greyed out, and a refusal at the bottom -- three statements of one fact,
 	 * two of which contradict the third.
 	 *
@@ -73,8 +75,8 @@ public:
 	/**
 	 * Take this damage type.
 	 *
-	 * @return false when no weapon type is chosen yet, or the chosen one cannot
-	 *         carry this damage type
+	 * @return false when no weapon type is chosen yet, or `DamageTypeIsAvailable`
+	 *         says the chosen one cannot start with this damage type
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Creation")
 	bool ChooseDamageType(FName DamageType);
@@ -86,18 +88,28 @@ public:
 	TArray<FName> OfferedWeaponTypes() const;
 
 	/**
-	 * All eight damage types, in the design's order, whatever is chosen.
+	 * The damage types the screen lists, in the design's order: all eight, less
+	 * the ones the chosen weapon carries and no skill is written for.
 	 *
-	 * ALL EIGHT ALWAYS, and which of them can be taken is a separate question
-	 * that `DamageTypeIsAvailable` answers. A list that shrank as the player
-	 * clicked would move every button under the cursor and would never teach
-	 * them which weapons carry which types.
+	 * THOSE ARE LEFT OFF THE LIST RATHER THAN GREYED, ruled by the coordinating
+	 * session on 2026-12-21: "hide the choice, do not show it disabled". Until
+	 * then each was a button that could be pressed, and the character made from it
+	 * had only its basic attack.
+	 *
+	 * ONE THE WEAPON CAN NEVER CARRY IS STILL LISTED, greyed, which is what
+	 * teaches a player which weapons carry which types; `DamageTypeIsAvailable`
+	 * says which of the listed ones can be taken.
+	 *
+	 * IT DEPENDS ON THE WEAPON ALONE AND NEVER ON THE DAMAGE TYPE CHOSEN, which
+	 * `FillChoicePanel` relies on: pressing a button in this list never changes
+	 * this list.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Creation")
 	TArray<FName> OfferedDamageTypes() const;
 
-	/** Whether the chosen weapon type can carry this damage type. False for
-	 *  every damage type while no weapon type is chosen. */
+	/** Whether a character may start with this damage type on the chosen weapon
+	 *  type: `UCataclysmCharacterCreation::RefusalFor` has nothing against the
+	 *  pair. False for every damage type while no weapon type is chosen. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Creation")
 	bool DamageTypeIsAvailable(FName DamageType) const;
 

@@ -12,7 +12,7 @@ benefit on the Enchantments sheet and one row on the Enchantment Effects sheet:
   DEM-SW-M-2   Flashpoint      a kill with its burst, not a burn tick, resets its cooldown
   WAR-WHP-S-1  Snare Line      the trap seizes every enemy within its reach, not one
   DEM-SW-H-1   Quench          cuts twice, the second cut at 60% damage
-  WAR-SW-M-1   Lunge           a kill moves you beside the strongest enemy within 10 meters and strikes it; worded to
+  WAR-SW-M-1   Lunge           a kill moves you beside the strongest enemy you can see within 10 meters and strikes it; worded to
                                the code by the coordinating session's ruling B of 2026-12-04, as the pool's "dash on
                                to ... within 8 meters" is not what the action does
 
@@ -111,8 +111,9 @@ SKILL_ENCHANTMENTS = (
     # per cent of weapon damage. 100, the per cent the shipped row on this action carries (Thousand Cuts,
     # `Shadow_capstone_200`).
     SkillEnchantment(
-        "WAR-SW-M-1", "When your Lunge kills, you move beside the strongest enemy within 10 meters (the enemy Deathmark "
-        "marked, if you have Deathmark) and strike it for 100% of weapon damage", 1,
+        # "YOU CAN SEE" SINCE 2026-12-21, written by `apply_sight_sentences_2026_12_21.py`.
+        "WAR-SW-M-1", "When your Lunge kills, you move beside the strongest enemy you can see within 10 meters (the enemy "
+        "Deathmark marked, if you have Deathmark) and strike it for 100% of weapon damage", 1,
         "Item.Weapon.Sword, Element.War, Slot.Movement", "Trigger.OnKill",
         (("Value Low", 100), ("Value High", 100), ("Action", "dash_to_strongest_and_strike"),
          ("Action Event", "kill"))),
@@ -147,6 +148,19 @@ def _headers(sheet) -> dict[str, int]:
 
 def _rows_where(sheet, column: int, key: object) -> list[int]:
     return [row for row in range(2, sheet.max_row + 1) if sheet.cell(row, column).value == key]
+
+
+def effect_rows_of(sheet, headers: dict[str, int], key: str, effects) -> list[int]:
+    """The effect rows of the enchantment `key` that a script writing `effects` wrote: every one, less a row that only
+    changes the skill's tags when none of `effects` does.
+
+    A later script may add such a row to an enchantment already on the sheet, as the one for issue #3265 does to four
+    (2026-12-21). The script that wrote the enchantment still asks whether its own rows stand, and that one is not its.
+    """
+    columns = [headers[name] for name in ("Adds Tags", "Removes Tags") if name in headers]
+    writes_one = any(dict(effect).get(name) for effect in effects for name in ("Adds Tags", "Removes Tags"))
+    return [row for row in _rows_where(sheet, headers["Enchantment"], key)
+            if writes_one or all(sheet.cell(row, column).value in (None, "") for column in columns)]
 
 
 def _row_after_the_last(sheet, column: int, reserved: set[int], empty_columns: tuple[int, ...]) -> int:
@@ -199,7 +213,7 @@ def _effects(book, plan: _Plan) -> None:
     key = headers["Enchantment"]
     taken: set[int] = set()
     for each in SKILL_ENCHANTMENTS:
-        found = _rows_where(sheet, key, each.key)
+        found = effect_rows_of(sheet, headers, each.key, (each.effect,))
         if len(found) > 1:
             raise RulingError(f"Enchantment Effects: {len(found)} rows hold {each.key}, not 1. Nothing was written")
         if found:

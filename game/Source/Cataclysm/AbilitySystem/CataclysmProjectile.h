@@ -155,6 +155,12 @@ public:
 	void SetBodyMesh(UStaticMesh* Mesh);
 
 	/**
+	 * Draw every slot of the body `SetBodyMesh` laid in this material, for a mesh whose own cannot be used: the Brute's
+	 * rock, whose pack material does not compile for a packaged game (issue #2975). Null, or no mesh, changes nothing.
+	 */
+	void SetBodyMaterial(class UMaterialInterface* Material);
+
+	/**
 	 * Draw a weapon the player threw: this mesh, placed on the projectile by `Relative`, which is
 	 * `UCataclysmWeaponMeshes::ThrownFor`.
 	 *
@@ -374,7 +380,8 @@ public:
 	 * The more damage, in percent, each contact of this projectile deals for every enemy it has already landed on, or
 	 * nought for none, which is what every projectile holds but those of a skill whose rows give it
 	 * `projectile_more_damage_per_enemy_pierced`. Skewer's skill enchantment, DEM-SPR-S-1, ruled by the coordinating
-	 * session 2026-12-14: "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through".
+	 * session 2026-12-14: "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through". And
+	 * those of a skill whose own row states `MoreDamagePer` with `ScalingSource=Pierced`: Lance of Nothing, 2026-12-21.
 	 * Set by `UCataclysmProjectileSkill` just after `Fire`. A contact multiplies its figure by one plus this times the
 	 * enemies landed on before it, counted to `MostEnemiesPiercedCounted` at most.
 	 */
@@ -552,6 +559,15 @@ public:
 	void BeginsAsASplitOf(const ACataclysmProjectile& Parent);
 
 	/**
+	 * Make this a lance a minion that `Parent` detonated drives, just after `Fire` (Marrow Lance's skill enchantment,
+	 * DTH-STF-H-1, 2026-12-21): it carries what `Parent` carried when it was fired, as a split does, and detonates none of
+	 * its caster's minions. A WHOLE LANCE OTHERWISE, so it splinters where it ends when a row says so.
+	 *
+	 * @param bMayStrikeWhomItStruck  false, and it never strikes what `Parent` struck; true for a skill that can shotgun
+	 */
+	void BeginsAsALanceDrivenBy(const ACataclysmProjectile& Parent, bool bMayStrikeWhomItStruck);
+
+	/**
 	 * Keep `Marker`, the circle that warned where this lobbed shot comes down, on the floor until the shot lands, and
 	 * take it away then: when it stops (`Finish`), or when it is removed without stopping (`EndPlay`). Issue #3217, the
 	 * owner's report of 2026-12-09: "the telegraph goes away only to catch a lobbed projectile when you move back".
@@ -579,6 +595,25 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
 	FVector FurthestReached = FVector::ZeroVector;
+
+	/**
+	 * How far, in centimetres, a stretch of `PathFlown` may stand from where the shot flew. A shot a Singularity Well bends
+	 * turns a little at every step, and a corner for each would leave a patch of ground for each. A judgement: a quarter
+	 * of a metre is a sixth of the narrowest ground a skill leaves along a path (Emberhurl's 1.5 m).
+	 */
+	static constexpr float PathToleranceCm = 25.0f;
+
+	/**
+	 * The way it flew: where it was fired from, each corner it turned at, `FurthestReached`, and for a shot that came back
+	 * the way back too. Two points for a shot that flew straight, and the same point twice for one that has not moved.
+	 * Issue #3250: what a shot leaves burning and the minions it sets off lie along this. Until 2026-12-21 they lay along
+	 * the straight line from `StartedAt` to `FurthestReached`, which a shot bent by a Singularity Well or a glance never
+	 * flew.
+	 *
+	 * THE WAY BACK ONLY WHERE IT IS ANOTHER WAY. A throw that comes straight back to a thrower who stood still flies one
+	 * line twice, and that is one line here. After a glance, or to a thrower who has moved, it is a line of its own.
+	 */
+	TArray<FVector> PathFlown() const;
 
 	/** How many legs it flew: one, or two when it came back. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Projectile")
@@ -997,6 +1032,15 @@ public:
 	bool bBlockedByGeometry = false;
 
 	/**
+	 * WHETHER NO WALL STOPS IT: a gadget's shot, for a player who holds Combat Engineer's fifth point, "Your gadgets' shots
+	 * pass through walls" (the owner's approval of 2026-12-21, line 23). Decided as it is fired, by `Fire` for a machine's own
+	 * bolt and for every shot of the skill an enchantment's gadget casts, and by `ACataclysmMinion::LooseAWeaponBoltAt` for
+	 * the player's bolt a machine looses; and kept by what it splits into. Asked by `TraceStep`, so it reaches a skip's next
+	 * hop too. It ends at its range or on what it strikes, as a shot that meets no wall does.
+	 */
+	bool bPassesThroughWalls = false;
+
+	/**
 	 * The actor whose geometry stopped it, or null: for a shot that was not blocked, and for one whose blocker has
 	 * since gone. A round boss room's pillar counts the Psyker's blocks that stop on it this way. Issue #3037, P4 of
 	 * the Psyker's fight.
@@ -1072,7 +1116,14 @@ public:
 	void JoinsAUse(const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>>& InLandedOnInItsUse,
 				   int32 InNumberInItsUse);
 
-	/** Whether another projectile of the use that fired this one has landed on this enemy. False for one fired alone. */
+	/**
+	 * Whether another projectile of the use that fired this one has landed on this enemy. False for one fired alone.
+	 *
+	 * AND WHETHER ANOTHER CAST OF ITS VOLLEY HAS STRUCK THIS ENEMY, when a gadget's volley fired it (`FCataclysmVolley`,
+	 * 2026-12-21): asked of the firer by this projectile's `UseNumber`, so it holds after the gadget and the cast's own
+	 * skill have gone. Every place that leaves an enemy to another shot of the use leaves one to another cast as well. NOT
+	 * LIFTED BY `bShotguns`, whose rows speak of what one use sends out.
+	 */
 	bool WasLandedOnByAnotherOfItsUse(AActor* Target) const;
 
 	/** This projectile's number among those its use fired. Nought for one fired alone. Read by tests. */
@@ -1148,11 +1199,18 @@ public:
 	/**
 	 * Where the use that fired this was cast from, when that was not its firer's own place: read while
 	 * `bStrikesFromAPoint` is set. Ruled 2026-10-14, for a gadget's copy of its summoner's skill: the firer is the
-	 * summoner and the shot leaves the gadget. Set by `UCataclysmProjectileSkill` just after `Fire`. Only whether a
-	 * contact is FROM BEHIND reads it; everything else a contact does is the firer's, as for any shot.
+	 * summoner and the shot leaves the gadget. So for a use that starts from a minion (Gathering Dark, 2026-12-21). Set by
+	 * the skill that fires it, just after `Fire`. Whether a contact is FROM BEHIND and how far off the target is are asked
+	 * from there, and a shot that returns comes back there (`WhereItReturnsTo`); everything else is the firer's.
 	 */
 	bool bStrikesFromAPoint = false;
 	FVector StrikesFromPoint = FVector::ZeroVector;
+
+	/**
+	 * The body its use started from (`UCataclysmSkillTemplate::StartsFrom`), which what it sets off on its path leaves
+	 * standing. Kept by the shot, because it finishes after its use has ended.
+	 */
+	TWeakObjectPtr<AActor> StartedFrom;
 
 	/**
 	 * The ailment the firing row's `Ailment=` names, copied when it is fired, or empty. Laid on what it lands on beside
@@ -1307,6 +1365,22 @@ private:
 
 	/** Unit vector along the direction of travel, on the ground plane. */
 	FVector Direction = FVector::ForwardVector;
+
+	/** Record that a step went from `From` to `To`: a corner where it turned, and how far out or back it now is. */
+	void NoteStep(const FVector& From, const FVector& To);
+
+	/**
+	 * Where it stood at each step that went another way than the step before, going out and coming back, and where its way
+	 * back began. `PathFlown`.
+	 */
+	TArray<FVector> CornersOut;
+	TArray<FVector> CornersBack;
+
+	/** Where its last step on the way back took it. Read only once it is returning. */
+	FVector ReachedComingBack = FVector::ZeroVector;
+
+	/** The way its last step went, on the ground plane, or nought before the first. */
+	FVector LastStepsWay = FVector::ZeroVector;
 
 	/**
 	 * The whole horizontal distance from launch to landing, in centimetres.
@@ -1469,6 +1543,9 @@ private:
 
 	/** Whom `Finish`'s blast or end burst struck, for `EnemiesItSplitFrom`. Kept for every shot; read only by a split. */
 	TSet<TWeakObjectPtr<AActor>> StruckWhereItStopped;
+
+	/** What a projectile fired because `Parent` stopped takes from it: the figures `Parent` was fired with, and its use. */
+	void CarriesWhatWasFiredWith(const ACataclysmProjectile& Parent);
 
 	/** Whom this projectile never strikes: the enemies the projectile it was split from struck. Empty for every other. */
 	TSet<TWeakObjectPtr<AActor>> NeverStrikes;

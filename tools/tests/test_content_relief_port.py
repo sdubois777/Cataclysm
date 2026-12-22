@@ -177,19 +177,19 @@ class TestTheDamageScaleMatches:
             {"Outpost": 0.05, "Bulwark": 0.10, "Sanctuary": 0.12, "Pillar": 0.07}), (
             "ruled 2026-11-19 on issue #2749, and lowered by the same rule on 2026-11-24 on issue #2865")
 
-    def test_the_line_tiers_two_to_eight_are_on_matches(self, header):
+    def test_the_line_tiers_three_to_eight_stood_on_is_gone(self, header):
+        """Tiers 3 to 8 stood on a line rising from 0.20 at tier 1 until 2026-12-21, when they were scaled from tier 2.
+        `tools/tests/test_tiers_scaled_from_tier_2.py` holds their table equal in the game and the simulation."""
         from cataclysm_sim import enemy_stats
-        assert (constant(header, "DamageScaleLineAtFirstTier")
-                == pytest.approx(enemy_stats.DAMAGE_SCALE_LINE_AT_FIRST_TIER))
-        assert enemy_stats.DAMAGE_SCALE_LINE_AT_FIRST_TIER == pytest.approx(0.20), (
-            "tiers 2 to 8 were left where they were by the ruling of 2026-11-19")
+        assert "DamageScaleLineAtFirstTier" not in header
+        assert not hasattr(enemy_stats, "DAMAGE_SCALE_LINE_AT_FIRST_TIER")
 
-    def test_the_game_gives_tier_one_its_own_figure_and_the_rest_the_line(self):
+    def test_the_game_gives_tier_one_its_own_figure_and_tiers_three_to_eight_their_table(self):
         body = body_of(self.SOURCE.read_text(encoding="utf-8"), "double UCataclysmEnemyScore::DamageScale(")
         assert re.search(r"Held\s*==\s*LowestDifficultyTier\s*\)\s*\{\s*return\s+FirstTierDamageScaleOn\(\s*Ring\s*\)\s*;",
                          body), "DamageScale no longer returns the ring's tier 1 figure at tier 1. Issue #2749."
-        assert re.search(r"return\s+DamageScaleLineAtFirstTier\s*\+\s*\(\s*1\.0\s*-\s*DamageScaleLineAtFirstTier\s*\)",
-                         body), "DamageScale no longer puts tiers 2 to 8 on the line from DamageScaleLineAtFirstTier."
+        assert re.search(r"return\s+DamageScaleFromThirdTier\s*\[\s*Row\s*\]\s*\[\s*Held\s*-\s*LowestDifficultyTier\s*-\s*2\s*\]",
+                         body), "DamageScale no longer reads tiers 3 to 8 from DamageScaleFromThirdTier (2026-12-21)."
 
     def test_the_game_reads_each_rings_own_constant(self):
         """Each ring returns its own constant in `FirstTierDamageScaleOn`, so the four constants compared above are the

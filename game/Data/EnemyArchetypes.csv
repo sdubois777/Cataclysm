@@ -15,3 +15,5 @@ Legionary,Legionary,"Flanker. Quick sword cuts, and a marked lunge onto the play
 Gunner,Gunner,"Ranged. A shotgun spread at close range, and a long shot down a marked lane",War,1.0,0.9,1.0,1.5,5.0,150.0,3.0,0.0,0.0,0.0,0.48,480.0,15.0
 Diver,Diver,"Flanker. Blade cuts, a marked dive onto the player, and a wing flap that pushes",War,0.8,1.0,0.3,1.1,5.0,150.0,5.0,0.0,20.0,0.0,0.48,480.0,10.0
 Centurion,Centurion,"Squad leader. A greatsword chain, and a sword thrown into the ground that it appears at",War,2.5,1.6,2.0,1.6,5.0,150.0,4.6,0.0,0.0,0.0,0.48,480.0,25.0
+Rift_Duelist,Rift Duelist,"Flanker. Runs round to the player's side, rolls in and strikes twice",Void,0.8,1.0,0.3,1.2,10.0,175.0,5.0,0.0,15.0,0.0,0.48,480.0,10.0
+Voidling,Voidling,"Small and fast. Runs at the player and clings, weakening them until they stand in light",Void,0.35,0.45,0.0,0.9,5.0,150.0,6.5,0.0,25.0,0.0,0.3,480.0,0.0

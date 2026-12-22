@@ -42,7 +42,11 @@
  * 1,000 seeds needing a second attempt. The measurement test below has not been
  * re-run on it; until it is, those two figures are the Python copy's.
  *
- * No layout needed a second attempt and no walkable cell was ever unreachable.
+ * THE CAVERNS ROW IS FROM BEFORE 2026-12-22, when half of all Caverns floors stopped being nearly empty rectangles and
+ * one more than 90% open began to be carved again. A Python copy of the generator found every one of 1,000 at least 28%
+ * open inside its outer walls, and 131 that needed more than one attempt, none more than five.
+ *
+ * On 2026-08-21 no layout needed a second attempt. No walkable cell was ever unreachable.
  * Re-run the measurement after changing a generation constant rather than moving
  * a limit to suit.
  */
@@ -52,11 +56,12 @@ namespace CataclysmFloorTest
 	/**
 	 * Every layout a floor can be carved by, for a sweep that cannot miss one.
 	 *
-	 * NOT THE CATACLYSM BOSS ROOM, THE DEATH CATACLYSM'S GRAVEYARD OR THE WAR CATACLYSM'S COLOSSEUM, which are not
-	 * carved: each is one room, the same on every seed, so the sweeps that ask whether seeds give different floors would
-	 * fail on them by design. Issue #3037, `docs/Proposal_Death_Cataclysm_Boss.md` and
-	 * `docs/Proposal_War_Cataclysm_Boss.md`. Their own tests are at the end of this file, and
-	 * `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheThreeCataclysmRooms` holds this list to those three exceptions.
+	 * NOT THE CATACLYSM BOSS ROOM, THE DEATH CATACLYSM'S GRAVEYARD, THE WAR CATACLYSM'S COLOSSEUM OR THE VOID
+	 * CATACLYSM'S NEXUS ROOM, which are not carved: each is one room, the same on every seed, so the sweeps that ask
+	 * whether seeds give different floors would fail on them by design. Issue #3037,
+	 * `docs/Proposal_Death_Cataclysm_Boss.md` and `docs/Proposal_War_Cataclysm_Boss.md`. The first three's own tests are
+	 * at the end of this file and the fourth's in `CataclysmVoidNexusRoomTests.cpp`, and
+	 * `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmRooms` holds this list to those four exceptions.
 	 */
 	TArray<ECataclysmFloorLayout> EveryLayout()
 	{
@@ -65,7 +70,8 @@ namespace CataclysmFloorTest
 		{
 			if (static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmBossRoom
 				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmGraveyard
-				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmColosseum)
+				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmColosseum
+				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmNexusRoom)
 			{
 				Out.Add(static_cast<ECataclysmFloorLayout>(Index));
 			}
@@ -2515,6 +2521,58 @@ bool FCataclysmFloorBossRoomKeptTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
+// Every Caverns floor is a cave
+// ---------------------------------------------------------------------------
+
+/**
+ * Of 1,000 Caverns floors none is walkable over more than 90% of its inside, all have a way to the stairs, and both kinds
+ * of cave are among them. Until 2026-12-22 half of them were at least 95% walkable. Prints "CAVES".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorEveryCavernIsACaveTest,
+	"Cataclysm.Caves.NoCavernsFloorIsANearlyEmptyRectangle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorEveryCavernIsACaveTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorTest;
+
+	int32 TooOpen = 0;
+	int32 TooSmall = 0;
+	int32 NoWay = 0;
+	int32 Rerolled = 0;
+	int32 Wide = 0;
+	int32 Tight = 0;
+	float MostOpen = 0.0f;
+	for (int32 Seed = 1; Seed <= MeasureSeeds; ++Seed)
+	{
+		FCataclysmFloorRequest Request;
+		Request.DungeonSeed = Seed;
+		Request.FloorNumber = 1;
+		Request.Layout = ECataclysmFloorLayout::Caverns;
+		Request.bExitAlongTheWalk = true; // As in play.
+		const FCataclysmFloorPlan Plan = FCataclysmFloorGenerator::Generate(Request);
+		const FCataclysmFloorQuality Quality = CataclysmMeasureFloor(Plan);
+		const float Inside = static_cast<float>(Quality.FloorCells) / ((Plan.Width - 2) * (Plan.Height - 2));
+		MostOpen = FMath::Max(MostOpen, Inside);
+		TooOpen += Inside > 0.90f ? 1 : 0;
+		TooSmall += Quality.OpenFraction < FCataclysmFloorGenerator::MinOpenFraction ? 1 : 0;
+		NoWay += Quality.PathLength < 1 || Quality.UnreachableCells > 0 ? 1 : 0;
+		Rerolled += Plan.Attempts > 1 ? 1 : 0;
+		Wide += Plan.Shape.CavernSolidNeighboursToFill == 6 ? 1 : 0;
+		Tight += Plan.Shape.CavernSolidNeighboursToFill == 5 ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("CAVES: %d floors, the most open %.3f of its inside, %d over 0.90; %d rolled again; %d of "
+								 "the kind with six neighbours, %d of the kind with five"),
+							MeasureSeeds, MostOpen, TooOpen, Rerolled, Wide, Tight));
+	TestEqual(TEXT("**floors walkable over more than 90% of their inside**"), TooOpen, 0);
+	TestEqual(TEXT("floors under the least the generator promises"), TooSmall, 0);
+	TestEqual(TEXT("**floors with no way to the stairs, or ground nobody can reach**"), NoWay, 0);
+	TestTrue(TEXT("both kinds of cave are among them, each at least a third"),
+			 Wide * 3 >= MeasureSeeds && Tight * 3 >= MeasureSeeds);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
 // A Horde arena is smaller, and nothing else is
 // ---------------------------------------------------------------------------
 
@@ -2617,24 +2675,25 @@ bool FCataclysmFloorArenaIsSmallerTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossRoomSweepExceptionTest,
-	"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheThreeCataclysmRooms",
+	"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmRooms",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossRoomSweepExceptionTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmFloorTest;
 
-	// THE SWEEPS ABOVE COVER EVERY LAYOUT BUT THREE, and a layout added later must not drop out of them unseen. Until
-	// the Death Cataclysm's graveyard (`docs/Proposal_Death_Cataclysm_Boss.md`) this was every layout but one, and until
-	// the War Cataclysm's colosseum (`docs/Proposal_War_Cataclysm_Boss.md`) every layout but two.
+	// THE SWEEPS ABOVE COVER EVERY LAYOUT BUT THE FOUR ROOMS MADE FOR A CATACLYSM'S BOSS, and a layout added later must
+	// not drop out of them unseen.
 	const TArray<ECataclysmFloorLayout> Swept = EveryLayout();
-	TestEqual(TEXT("the sweeps cover every layout but three"), Swept.Num(),
-			  static_cast<int32>(ECataclysmFloorLayout::Count) - 3);
+	TestEqual(TEXT("the sweeps cover every layout but four"), Swept.Num(),
+			  static_cast<int32>(ECataclysmFloorLayout::Count) - 4);
 	TestFalse(TEXT("one is the Cataclysm boss room"), Swept.Contains(ECataclysmFloorLayout::CataclysmBossRoom));
 	TestFalse(TEXT("another the Death Cataclysm's graveyard"),
 			  Swept.Contains(ECataclysmFloorLayout::CataclysmGraveyard));
-	TestFalse(TEXT("and the third the War Cataclysm's colosseum"),
+	TestFalse(TEXT("the third the War Cataclysm's colosseum"),
 			  Swept.Contains(ECataclysmFloorLayout::CataclysmColosseum));
+	TestFalse(TEXT("and the fourth the Void Cataclysm's Nexus room"),
+			  Swept.Contains(ECataclysmFloorLayout::CataclysmNexusRoom));
 	return true;
 }
 

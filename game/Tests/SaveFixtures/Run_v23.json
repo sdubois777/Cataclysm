@@ -156,6 +156,8 @@
 				"CommanderHealthMultiplier": 1,
 				"TakenBySkillRow": "None",
 				"TakenLevelFactorOnCreatures": 1,
+				"bFollowsAThrall": true,
+				"CommandersRecord": 1,
 				"SoulHarvestSouls": 2,
 				"SoulHarvestHealthAdded": 15.5,
 				"bFedByNothingIsForgotten": false,
@@ -225,6 +227,8 @@
 				"CommanderHealthMultiplier": 1.25,
 				"TakenBySkillRow": "Demonic_Staff_Ultimate",
 				"TakenLevelFactorOnCreatures": 1.5,
+				"bFollowsAThrall": false,
+				"CommandersRecord": -1,
 				"SoulHarvestSouls": 0,
 				"SoulHarvestHealthAdded": 0,
 				"bFedByNothingIsForgotten": false,
@@ -535,7 +539,9 @@
 			"HeadstoneActivations": 1,
 			"HeadstoneStreamSeed": 987654321,
 			"HeadstoneRaiseSecondsLeft": [-1, 2.5, -1],
-			"GraveGatekeeperSouls": 3
+			"GraveGatekeeperSouls": 3,
+			"VoidNexusFightSeconds": 72.5,
+			"VoidNexusDarkSeals": [3, 1]
 		},
 		"Characters": [
 			{
@@ -599,10 +605,15 @@
 				"SkillTrapSlot": "Special",
 				"bSkillTrapArmed": true,
 				"SkillTrapSecondsToArm": 0.5,
+				"SkillTrapTriggersMade": 2,
+				"bReinforcedHousingHeld": true,
 				"bSkillTrapUnreserved": true,
+				"MadeRoomMorePercent": 50,
+				"bIsATrapCopy": true,
 				"bSkillTrapCastsItsOwnRow": true,
 				"SkillTrapOwnRow": "War_Dagger_Special",
 				"bSkillTrapOwnRowIsALeftTrap": true,
+				"bSkillTrapStaysForEach": true,
 				"BoltedAttackSlots": [
 					"Heavy"
 				],
@@ -634,7 +645,11 @@
 				"bRaisedFromTheDead": true,
 				"bHealthKeptLive": true,
 				"TypeHealth": 160,
-				"HealthFromRows": 40
+				"HealthFromRows": 40,
+				"HealthShare": 0.5,
+				"DamageShare": 0.75,
+				"RaisedAtRarityStep": 3,
+				"ReserveSharedBetween": 2
 			}
 		]
 	},
@@ -713,6 +728,10 @@
 			2.5,
 			0
 		],
+		"bKilledByTheConsumptionDouble": true,
+		"bTimedClockRuns": true,
+		"TimedSecondsLeft": 187.5,
+		"TimedSecondsGiven": 642.5,
 		"GoldDroppedThisWalk": 1234,
 		"GoldPickedUpThisWalk": 1000
 	},
@@ -797,6 +816,8 @@
 	"LastRunLostTier": 2,
 	"LastRunLostArena": 2,
 	"LastRunLostArenas": 3,
+	"bLastRunLostToTheDouble": true,
+	"LastRunLostDungeon": "the Horde dungeon on Bulwark (1,2)",
 	"LastEmpirePointsAwarded": 2.25,
 	"LastClearDay": 80,
 	"LastClearDungeonName": "the Horde dungeon on Bulwark (1,2)",

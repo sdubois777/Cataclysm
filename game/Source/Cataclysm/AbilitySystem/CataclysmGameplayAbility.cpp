@@ -1,7 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmGameplayAbility.h"
-// A skill's level lowers its costs. Issue #2802.
+// A skill's level raises its mana cost (issue #3021) and lowers its Fervour cost and its reserves (issue #2802).
 #include "Character/CataclysmSkillLevels.h"
 // For asking what a stat is worth with the character's own state in hand,
 // rather than reading a gameplay attribute that is zero by design. Issue #973.
@@ -12,6 +12,9 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+// A cost paid from health is refused when it would take the last of it at once, and part of it may be owed instead.
+#include "AbilitySystem/CataclysmHealthDebt.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 // For the flag saying this character pays with health where others pay with
@@ -339,9 +342,10 @@ float UCataclysmGameplayAbility::ManaCostAtTheHoldersLevel(const UAbilitySystemC
 	// was true: `UCataclysmWeaponSlotsComponent` grants every skill at ability
 	// level 1 and nothing raised it, so every character paid the level 1 cost
 	// at every level. `LevelForCosts` reads the level the holder has now.
-	// AND THE SKILL'S OWN LEVEL LOWERS IT, as it lowers the Fervour below. Issue #2802.
+	// AND THE SKILL'S OWN LEVEL RAISES IT, slowly, where it lowers the Fervour below: the owner, 2026-12-21, issue #3021.
+	// Until then it lowered both.
 	return UCataclysmSkillSlots::ManaCostAtLevel(AtLevel100, LevelForCosts(AbilitySystem, GetAbilityLevel()))
-		* static_cast<float>(UCataclysmSkillLevels::CostFactorOf(this));
+		* static_cast<float>(UCataclysmSkillLevels::ManaCostFactorOf(this));
 }
 
 const FGameplayTagContainer& UCataclysmGameplayAbility::SkillTagsForStats() const
@@ -483,7 +487,12 @@ float UCataclysmGameplayAbility::FervourCostFor(
 		const float Less = Cataclysm->StatForSkill(FName(UltimateFervourCostReductionStat), SkillTagsForStats(), 0.0f);
 		Cost = FMath::Max(0.0f, Cost - FMath::Max(0.0f, Less));
 	}
-	return Cost;
+
+	// AND NOTHING AT ALL FOR A SKILL THAT RAISES PERMANENT MINIONS WHEN TOO MUCH OF THE POOL IS RESERVED TO PAY FOR IT,
+	// for a character with Reforged (the owner's Necromancer tree edit, 2026-12-21). Last, so the cost it judges is the
+	// one that would be paid.
+	return UCataclysmNecromancerArmy::CostsNoFervourForWantOfRoom(AbilitySystem->GetAvatarActor(), this, Cost) ? 0.0f
+																											   : Cost;
 }
 
 float UCataclysmGameplayAbility::ManaReservationFor(const UAbilitySystemComponent* AbilitySystem) const
@@ -523,6 +532,24 @@ bool UCataclysmGameplayAbility::FervourCovers(
 	return AbilitySystem
 		&& AbilitySystem->GetNumericAttribute(
 			   UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()) >= Cost;
+}
+
+const TCHAR* UCataclysmGameplayAbility::FervourShortfallPaidFromHealthStat =
+	TEXT("ultimate_fervour_shortfall_paid_from_health");
+
+float UCataclysmGameplayAbility::FervourShortfallPaidFromHealth(
+	const UAbilitySystemComponent* AbilitySystem, float Cost) const
+{
+	// "YOUR ULTIMATE" IS A SKILL MADE FOR THE ULTIMATE SLOT, on whichever key it sits, as the Fervour cost itself is.
+	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	if (!Cataclysm || GetDesignedSlot() != ECataclysmAbilitySlot::Ultimate || FervourCovers(AbilitySystem, Cost)
+		|| Cataclysm->TriggerCoolingDown(FName(FervourShortfallPaidFromHealthStat))
+		|| Cataclysm->StatForSkill(FName(FervourShortfallPaidFromHealthStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
+	{
+		return 0.0f;
+	}
+	return Cost - FMath::Max(0.0f, AbilitySystem->GetNumericAttribute(
+									   UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()));
 }
 
 const TCHAR* UCataclysmGameplayAbility::ManaCostAsCurrentHealthPercentStat =
@@ -613,20 +640,24 @@ bool UCataclysmGameplayAbility::PoolCovers(
 		return false;
 	}
 
-	// STRICTLY MORE THAN FOR HEALTH, WHERE MANA ASKS FOR AT LEAST. A cost that
-	// took a character to exactly zero health would kill it, and no skill should
-	// be able to do that by being paid for.
-	//
-	// ROCK BOTTOM DOES NOT REACH THIS COST. That option turns an unpayable health
-	// cost into debt, and `UCataclysmSkillTemplate::PayHealthCost` applies it to
-	// the added health costs it charges; this cost is the mana cost moved onto
-	// health and is taken whole by `ApplyCost`. So a cast this cannot cover is
-	// refused. (An aura's upkeep was asked here too until 2026-11-27, when auras
-	// began to reserve mana rather than drain it.)
 	const float Held = AbilitySystem->GetNumericAttribute(Pool);
-	return Pool == UCataclysmVitalAttributeSet::GetHealthAttribute()
-		? Held > Cost
-		: Held >= Cost;
+	if (Pool != UCataclysmVitalAttributeSet::GetHealthAttribute())
+	{
+		return Held >= Cost;
+	}
+
+	// NOTHING IS REFUSED WHILE HEALTH COSTS ARE NOTHING, which is The Last Drop below 20% health.
+	if (UCataclysmSkillTemplate::HealthCostIsSuppressed(AbilitySystem))
+	{
+		return true;
+	}
+
+	// STRICTLY LESS THAN HEALTH CAN GIVE, WHERE MANA ASKS FOR AT LEAST: a cost that took a character to exactly zero
+	// health would kill it, and no skill should be able to do that by being paid for. AND NEVER MORE THAN MAXIMUM HEALTH,
+	// though the whole of it could be owed: Mana Weaver's ten-piece bonus doubles a cost up to thirty times, and what is
+	// owed has no other ceiling.
+	return Cost <= AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+		&& Cost < UCataclysmHealthDebt::LargestCostTakenFrom(AbilitySystem, Held);
 }
 
 const TCHAR* UCataclysmGameplayAbility::CostPaidFromHealthWhenShortStat =
@@ -702,7 +733,10 @@ bool UCataclysmGameplayAbility::CheckCost(
 	// FERVOUR FIRST, BEFORE ANY OF THE MANA ANSWERS BELOW RETURN. Issue #1478:
 	// the Ultimate slot costs 50 Fervour, and that is a slot cost rather than a
 	// mana cost, so a cast whose mana is free or paid in health still pays it.
-	if (!FervourCovers(AbilitySystem, FervourCostFor(AbilitySystem)))
+	//
+	// OR WHAT IS MISSING OF IT IS PAID WITH HEALTH, for the holder of Sanguine Ledger. See `FervourShortfallPaidFromHealth`.
+	const float Fervour = FervourCostFor(AbilitySystem);
+	if (!FervourCovers(AbilitySystem, Fervour) && FervourShortfallPaidFromHealth(AbilitySystem, Fervour) <= 0.0f)
 	{
 		return false;
 	}
@@ -763,9 +797,21 @@ void UCataclysmGameplayAbility::ApplyCost(
 	// AND WHAT THIS USE TAKES FROM THE MANA POOL, for `RefundManaPaidThisUse`: cleared here, set below once taken.
 	LastManaTakenFromManaPool = 0.0f;
 
+	// AND WHAT OF THE MANA COST HEALTH PAYS, AND OF THE FERVOUR, both taken by `UCataclysmSkillTemplate::PayHealthCost`.
+	LastManaCostMovedOntoHealth = 0.0f;
+	const float FervourAsked = FervourCostFor(AbilitySystem);
+	LastFervourShortfall = FervourShortfallPaidFromHealth(AbilitySystem, FervourAsked);
+	if (LastFervourShortfall > 0.0f)
+	{
+		if (UCataclysmAbilitySystemComponent* Waiting = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
+		{
+			Waiting->StartWait(FName(FervourShortfallPaidFromHealthStat), FervourShortfallEverySeconds);
+		}
+	}
+
 	// THE FERVOUR `CheckCost` ASKED FOR, TAKEN BEFORE THE MANA ANSWERS RETURN.
-	// Issue #1478. See `FervourCostFor`.
-	const float Fervour = FervourCostFor(AbilitySystem);
+	// Issue #1478. See `FervourCostFor`. LESS WHAT HEALTH PAYS FOR, so what is spent is what was held.
+	const float Fervour = FervourAsked - LastFervourShortfall;
 	if (AbilitySystem && Fervour > 0.0f)
 	{
 		const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("skill cost"));
@@ -844,7 +890,9 @@ void UCataclysmGameplayAbility::ApplyCost(
 		}
 		else
 		{
-			AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Charged);
+			// HEALTH IS NOT TAKEN HERE. It is a health cost like every other since the owner's Masochist tree edit of
+			// 2026-12-21, so `UCataclysmSkillTemplate::PayHealthCost` takes it, whole and before the rest.
+			LastManaCostMovedOntoHealth = Charged;
 		}
 
 		// THE EDICT OF ABSTINENCE: A SHARE OF THE MANA JUST TAKEN, RECORDED AS AN AMOUNT, ONLY WHEN THE POOL PAYING WAS

@@ -169,7 +169,7 @@ public:
 	 * The floor's texture disappearing under a marker was never caused by this
 	 * figure. It was caused by the light line below being a solid disc rather
 	 * than a line, which covered the whole marked area opaquely; see the
-	 * comment on ApplyRingShapes. With that fixed, 0.35 tints real floor.
+	 * comment on DrawAsRing. With that fixed, 0.35 tints real floor.
 	 *
 	 *     Cataclysm.Telegraph.FillOpacity 0.5
 	 *
@@ -204,6 +204,8 @@ public:
 	 *   drawn inside it
 	 * @param RadiusCm  the ability's own radius
 	 * @param Seconds   the ability's wind-up
+	 * @param bWarnsOfAnAttack  false for a circle that shows something else, the Psyker's window of extra damage for
+	 *   example: it is drawn the same and announces no warning, so it makes no warning sound
 	 * @return the marker, or null if it was refused. It is refused for a radius
 	 *   below SmallestUsefulRadiusCm, for a wind-up that is not positive, and
 	 *   for no caster or no world -- all of which mean there is nothing useful
@@ -211,7 +213,8 @@ public:
 	 */
 	static ACataclysmTelegraphMarker* ShowCircle(AActor* Caster,
 												 const FVector& Centre,
-												 float RadiusCm, float Seconds);
+												 float RadiusCm, float Seconds,
+												 bool bWarnsOfAnAttack = true);
 
 	/**
 	 * Draw the lane from Start to End and take it away after Seconds.
@@ -224,11 +227,13 @@ public:
 	 *
 	 * @param HalfWidthCm  the projectile's own radius, so the lane is exactly as
 	 *   wide as the thing that will travel down it
+	 * @param bWarnsOfAnAttack  as `ShowCircle`'s
 	 */
 	static ACataclysmTelegraphMarker* ShowLine(AActor* Caster,
 											   const FVector& Start,
 											   const FVector& End,
-											   float HalfWidthCm, float Seconds);
+											   float HalfWidthCm, float Seconds,
+											   bool bWarnsOfAnAttack = true);
 
 	/**
 	 * Draw a cone: the ground a sweep of `AngleDegrees` and `RadiusCm` covers, from `Apex` toward `Facing`, and take it
@@ -273,6 +278,13 @@ public:
 	 */
 	static ACataclysmTelegraphMarker* ShowGroundHazard(AActor* Owner, const FVector& Start, const FVector& End,
 													   float RadiusCm, const FLinearColor& Colour);
+
+	/**
+	 * The same for a wedge of ground: `AngleDegrees` wide and `RadiusCm` long from `Apex` toward `Facing`. Built for the
+	 * Void Nexus's Erase, 2026-12-21. Refused where `ShowCone` refuses, which draws the warning before it.
+	 */
+	static ACataclysmTelegraphMarker* ShowWedgeHazard(AActor* Owner, const FVector& Apex, const FVector& Facing,
+													  float RadiusCm, float AngleDegrees, const FLinearColor& Colour);
 
 	/**
 	 * Draw the ground an attack from `Centre` reaches, and nothing beyond it: ray `i` of the N in `ReachByRayCm` runs
@@ -327,6 +339,13 @@ public:
 	 * @return false, and nothing changed, for any marker but a plain circle, or with no material to paint with
 	 */
 	bool PaintWarningIn(const FLinearColor& Colour);
+
+	/**
+	 * Draws this marker under whatever is drawn on the floor at a higher sort priority than `SortPriority`; every marker is
+	 * drawn at 0 until this moves it. Built for the Void Nexus's Devour, 2026-12-21, whose mark covers the whole floor of
+	 * its room and must not cover the lit seals, where it hits nobody.
+	 */
+	void DrawAtPriority(int32 SortPriority);
 
 	/** A reach area's distance along each ray; empty for every other marker. Read by tests. */
 	TArray<float> ReachByRayCm;
@@ -389,6 +408,7 @@ public:
 	 *                           7 m one shows several, rather than fine noise.
 	 *   HazardFadeStart 0.9     the pattern fades only over the outer 10% of the way to the edge. With no ring, the
 	 *                           pattern itself has to show where the edge is, so it holds near full strength to there.
+	 *                           A wedge of ground does not fade at all.
 	 */
 	static constexpr float HazardIntensity = 4.0f;
 	static constexpr float HazardDimIntensity = 0.3f;
@@ -439,7 +459,9 @@ public:
 
 	/**
 	 * Sets `Band` to draw only the outermost `WidthCm` of a disc of `BandRadiusCm` on the engine's cylinder: a ring,
-	 * shown from the first frame, whatever the world clock reads. The rings of a circle's warning are drawn this way.
+	 * shown from the first frame, whatever the world clock reads. The rings of a circle's warning are drawn this way,
+	 * so the ground inside them is left alone: drawn whole, a disc under the see-through fill covered the floor's
+	 * texture (issue #544).
 	 * Safe on null, and does nothing for a radius or width that is not positive.
 	 */
 	static void DrawAsRing(UMaterialInstanceDynamic* Band, float BandRadiusCm, float WidthCm);
@@ -489,13 +511,20 @@ public:
 	 *  it uses is unlit. */
 	UStaticMeshComponent* GetPatch() const { return Patch; }
 
-	/** The outermost, near-black ring. Read by tests. */
+	/**
+	 * The three outline bands this marker's shape is drawn with, outermost first: near-black, bright, light. A circle's
+	 * are its hollowed discs, the three below; a lane's, a cone's and a reach area's are strips along their edge. Read
+	 * by tests.
+	 */
+	TArray<class UMeshComponent*> GetOutlineBands() const;
+
+	/** A circle's outermost, near-black ring. Read by tests. */
 	UStaticMeshComponent* GetEdge() const { return Edge; }
 
-	/** The bright ring between the two. Read by tests. */
+	/** A circle's bright ring between the two. Read by tests. */
 	UStaticMeshComponent* GetRing() const { return Ring; }
 
-	/** The light line just outside the fill. Read by tests. */
+	/** A circle's light line just outside the fill. Read by tests. */
 	UStaticMeshComponent* GetInner() const { return Inner; }
 
 protected:
@@ -562,16 +591,28 @@ protected:
 	void BuildCircleBand(UStaticMeshComponent* Component, float BandRadiusCm,
 						 int32 StepsDown);
 
-	/** The same for a lane. @param GrowByCm how far past the danger this ring
-	 *  reaches, on both axes. */
-	void BuildLaneBand(UStaticMeshComponent* Component, float LaneLengthCm,
-					   float HalfWidthCm, float GrowByCm, int32 StepsDown);
+	/** Whether the outline is drawn as strips along the edge, as it is for every shape but a circle. */
+	bool OutlineIsStrips() const { return IsLane() || IsCone() || IsReachArea(); }
+
+	/**
+	 * The corners of a lane's or a cone's edge moved out by `GrowByCm` on every side, in centimetres around the marker
+	 * and in the order of a growing angle. A cone's first corner is its apex, moved back so its straight sides move
+	 * out by that much too. Empty for any other shape.
+	 */
+	TArray<FVector2D> EdgeGrownBy(float GrowByCm) const;
+
+	/** Builds a lane's or a cone's three outline bands as strips round `EdgeGrownBy`, flat at `HeightCm` above the
+	 *  marker. */
+	void BuildOutlineStrips(float HeightCm) const;
 
 	/** The fill sized to a circle of `InRadiusCm` and the three bands round it. Sets `RadiusCm`; does not colour. */
 	void ShapeAsCircle(float InRadiusCm);
 
 	/** Paints a ground hazard with `M_HazardGround`, or returns false, having painted nothing, if it is missing. */
 	bool PaintTheHazard();
+
+	/** The mesh this marker's ground is drawn with: a cone's and a reach area's is their own fan. */
+	class UMeshComponent* FillMesh() const;
 
 	/** The fill sized to a lane `InLengthCm` long and `HalfWidthCm` either side, and the three bands round it, on a
 	 *  marker already rotated along the lane and placed at its middle. Sets `RadiusCm` and `LengthCm`; does not
@@ -588,41 +629,11 @@ protected:
 	 *
 	 * ON THE FILL AND ON NOTHING ELSE. The three rings say where the danger is
 	 * and have to be visible from the first frame; only the interior says how
-	 * much time is left. The rings are left on the material's own all-zero
-	 * SweepScale, which draws every pixel immediately, and
-	 * Cataclysm.Telegraph.OnlyTheFillSweeps checks that default has not moved.
+	 * much time is left. A circle's rings are given `DrawAsRing` and every other
+	 * shape's strips `DrawWhole`; a mesh given neither is drawn fully transparent
+	 * once the world clock runs.
 	 */
 	void ApplySweep(UMaterialInstanceDynamic* Fill) const;
-
-	/**
-	 * Cut the middle out of one boundary band, so it draws as a ring of its own
-	 * width rather than as a solid disc.
-	 *
-	 * WHY THIS HAD TO EXIST. The four bands are concentric SOLID DISCS, each
-	 * smaller and higher than the one below, and each only reads as a ring
-	 * because the disc above covers its middle. That works while the disc above
-	 * is opaque. The innermost one is the see-through fill and never was, so a
-	 * fully opaque near-white disc has been covering every marked area in the
-	 * game, underneath the fill, since the bands were built.
-	 *
-	 * THAT, AND NOT THE FILL'S OPACITY, IS WHY THE FLOOR'S TEXTURE VANISHED
-	 * under a marker. Issue #544's first report -- "the floor inside it is a
-	 * uniform pale pink with the texture largely gone" -- is that disc showing
-	 * through a 35% red tint. An earlier measurement on that issue blamed the
-	 * blend arithmetic and was wrong.
-	 *
-	 * IT REUSES THE SWEEP'S OWN MASK with progress pinned at 1, because a ring
-	 * is the shape a finished sweep leaves behind. No new material maths.
-	 *
-	 * CIRCLES ONLY. A lane's bands are rectangles and the mask measures
-	 * distance radially, so hollowing one would cut an oval out of a rectangle.
-	 * Lanes keep the stacked discs they have always had. See issue #553.
-	 *
-	 * @param BandRadiusCm  this band's own outer radius
-	 * @param WidthCm       how much of it should show
-	 */
-	void ApplyRingShapes(UMaterialInstanceDynamic* Band, float BandRadiusCm,
-						 float WidthCm) const;
 
 	/**
 	 * The two engine shapes a marker is drawn with, found in the constructor.
@@ -643,7 +654,8 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> LaneMesh;
 
-	/** A cone's fill and its three outline bands, in the order of the circle's: drawn only by `ShowCone`. */
+	/** A cone's or a reach area's fill; then the three outline bands of every shape but a circle, in the order of the
+	 *  circle's. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Telegraph")
 	TObjectPtr<class UProceduralMeshComponent> ConePatch;
 
@@ -656,17 +668,13 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Telegraph")
 	TObjectPtr<class UProceduralMeshComponent> ConeInner;
 
-	/**
-	 * Fills `Component` with a fan of triangles: the cone of this marker grown outward by `GrowByCm` on every side
-	 * (its apex moved back so the straight sides move out by that much), `StepsDown` thicknesses below the fill as
-	 * the circle's bands are, so each band shows only as a rim around the one above it.
-	 */
-	void BuildConeBand(class UProceduralMeshComponent* Component, float GrowByCm, int32 StepsDown) const;
+	/** Fills `ConePatch` with a fan of triangles: this marker's cone, from its apex. */
+	void BuildConeFill() const;
 
 	/**
-	 * Fills `Component` with a reach area's shape, `StepsDown` layers below the marker's top: the whole fan from the
-	 * middle out to each ray's reach when `bWholeFan`, or else a strip from each ray's reach to `GrowByCm` past it,
-	 * which is an outline band.
+	 * Fills `Component` with a part of a reach area, at the marker's own height: the whole fan from the middle out to
+	 * each ray's reach when `bWholeFan`, or else the outline band from `FromCm` to `ToCm` past each ray's reach, and as
+	 * far inside an unmarked middle's edge.
 	 */
-	void BuildReachBand(class UProceduralMeshComponent* Component, float GrowByCm, int32 StepsDown, bool bWholeFan) const;
+	void BuildReachBand(class UProceduralMeshComponent* Component, float FromCm, float ToCm, bool bWholeFan) const;
 };

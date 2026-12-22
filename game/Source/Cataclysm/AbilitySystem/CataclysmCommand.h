@@ -226,9 +226,18 @@ public:
 	 *
 	 * A BASE FOR A THRALL, NOT ITS FINAL SPEED. Its own hastes and slows still multiply it, as they multiplied its
 	 * designed speed: see `ACataclysmEnemyCharacter::RefreshWalkSpeed`. A summoned minion has no such path and walks at
-	 * this figure (`ACataclysmMinion::RefreshWalkSpeed`).
+	 * this figure (`ACataclysmMinion::RefreshWalkSpeed`). Either is then held to `HeldToTheCommandersPace`, below.
 	 */
 	static float CommandedWalkSpeedCmPerSecond(const AActor* Follower);
+
+	/**
+	 * `WantedCmPerSecond`, but no faster than its commander's own walk while the follower keeps pace with it
+	 * (`ACataclysmEnemyController::IsKeepingPace`). Issue #3023, ruled by the coordinating session on 2026-12-21.
+	 *
+	 * ASKED LAST, AFTER THE FOLLOWER'S OWN HASTES AND AURAS: any speed above its goal's would carry it into the goal,
+	 * where it stops, and it would stop and set off again as it did before. What slows it still does.
+	 */
+	static float HeldToTheCommandersPace(const AActor* Follower, float WantedCmPerSecond);
 
 	/** The share of its commander's walking speed a commanded creature walks at. The owner's 1.25, issue #2793. */
 	static constexpr float CommandedWalkSpeedShareOfCommander = 1.25f;
@@ -448,6 +457,13 @@ public:
 	static float ThrallReserveScaleFor(const AActor* Taken);
 
 	/**
+	 * The same four figures by the rung itself. Asked too of the rung a minion takes from the remains it is raised on: Grave
+	 * Robber's "reserve 1.5, 2 or 3 times the Fervour" (2026-12-21), the owner's answer that a stronger minion costs what a
+	 * thrall of that rarity does. 1 for a rung of nought or below.
+	 */
+	static float ReserveScaleForRarityStep(int32 RarityStep);
+
+	/**
 	 * Whether a thrall reserving `PerThrall` fits now, or would fit once every follower `ReleasableOldestFirst` names
 	 * were released. Issue #2856. What `UCataclysmSummonSkill::Possess` asks before its blow, to know whether the
 	 * target is one it could take.
@@ -459,6 +475,13 @@ public:
 	static bool RoomCanBeMadeForAThrall(const AActor* Commander, float PerThrall);
 
 	/**
+	 * The Fervour still held back when every follower `ReleasableOldestFirst` names were gone: the machines', each once,
+	 * and what is kept for a follower already on its way (`FervourKeptForAComingFollower`). What a new follower's reserve
+	 * is added to, to know whether releasing can make its room at all.
+	 */
+	static float ReserveThatCannotBeReleased(const AActor* Commander);
+
+	/**
 	 * Release this commander's followers, oldest first, until a thrall reserving `PerThrall` fits. Issue #2856,
 	 * "Replace the oldest". Answers how many were released: none when there is room already, or when
 	 * `RoomCanBeMadeForAThrall` says none can be made.
@@ -467,11 +490,41 @@ public:
 	 * (`ACataclysmDungeonGameMode::EndEveryPlayersFollowers`) or a summoned minion's time runs out. It does not die, so
 	 * nothing a death sets off answers it -- no explosion, no replacement, no Fervour for losing a minion, no soul, no
 	 * loot -- and it does not turn back into an enemy beside the player. Each release is logged at `Log`, "RELEASED:".
+	 * EXCEPT UNDER MADE ROOM, which detonates a raised minion as it goes (`ReleaseOldestUntil`).
 	 *
 	 * ONE AT A TIME, ASKING `HasRoomForAnotherThrall` AFTER EACH, so A Second Self's double count, which moves to the
 	 * next oldest when the oldest goes, is counted as that function counts it.
+	 *
+	 * @param BeingTaken  the creature the room is for. HELD ALIVE WHILE THE RELEASED GO OFF, as `Possess` holds it
+	 *                    through the blow that takes it (the owner, 2026-11-22: "it should still take them even if it
+	 *                    would kill"): it stands at under half its health by then, and a release's blast that killed it
+	 *                    would cost a minion and take nothing. A judgement of 2026-12-21. Null holds nothing.
+	 * @param TakenWith   the skill doing the taking, whose `can_shotgun` lets every release strike the same enemy. Null
+	 *                    for a take no skill made (Dominion): each enemy is struck by one of the releases.
 	 */
-	static int32 ReleaseOldestForAThrall(const AActor* Commander, float PerThrall);
+	static int32 ReleaseOldestForAThrall(const AActor* Commander, float PerThrall, AActor* BeingTaken = nullptr,
+										 const class UCataclysmSkillTemplate* TakenWith = nullptr);
+
+	/**
+	 * Release this commander's followers, oldest first, until `HasRoom` answers yes: the one loop a take and the
+	 * Abomination's rise share (`UCataclysmBoneGiants::RaiseAbomination`), since the Necromancer tree edit's change 7
+	 * (2026-12-21), when the Abomination's releases began to detonate too. Answers how many were released. The caller has
+	 * asked whether room can be made at all; this does not.
+	 *
+	 * MADE ROOM: a raised minion detonates as it goes when its commander holds the node
+	 * (`UCataclysmDetonation::DetonateOnRelease`), which destroys it; everything else is destroyed. A thrall, the
+	 * Abomination and the Bone Colossus have nothing to detonate and only disappear.
+	 *
+	 * @param RoomKept  what the coming follower will hold back, kept free while each release goes off
+	 *                  (`UCataclysmAbilitySystemComponent::FervourKeptForAComingFollower`), so what a blast raises cannot
+	 *                  take it. NOT HELD ON THE NEW FOLLOWER ALREADY: with the old ones still holding theirs the pool
+	 *                  would be over-reserved, and the Fervour in hand would be cut to nought (`ClampFervourToSpendable`).
+	 * @param Together  the record of whom the releases have struck, so an enemy in reach of several is struck by one, the
+	 *                  owner's ruling of 2026-12-05 for blasts that go off together. Null strikes with every one.
+	 * @param For       what the room is for, for the "RELEASED:" line
+	 */
+	static int32 ReleaseOldestUntil(const AActor* Commander, float RoomKept, TFunctionRef<bool()> HasRoom,
+									struct FCataclysmStruckOnce* Together, const FString& For);
 
 	/**
 	 * The Fervour everything this character commands holds back from its pool.
@@ -503,10 +556,16 @@ public:
 	 * Whether a new follower reserving `NewReserve` fits in this character's
 	 * pool. Issue #1934, ruling R1, and since issue #2787 the only limit on how
 	 * many of a kind stand: the owner's ruling of 2026-11-20 removed every count
-	 * cap on what reserves the class resource. (A `Freed` figure, what a cap was
-	 * about to evict, went with the caps.)
+	 * cap on what reserves the class resource.
+	 *
+	 * AND WHAT IS KEPT FOR A FOLLOWER ON ITS WAY COUNTS AS HELD, while the
+	 * followers released for it go off (`ReleaseOldestUntil`).
+	 *
+	 * @param FreedFirst  what followers about to go hold now, taken off what is
+	 *                    held before asking: the old traps that go when a new one
+	 *                    is placed (`ACataclysmMinion::RoomForTraps`, 2026-12-21)
 	 */
-	static bool HasRoomToReserve(const AActor* Commander, float NewReserve);
+	static bool HasRoomToReserve(const AActor* Commander, float NewReserve, float FreedFirst = 0.0f);
 
 	/**
 	 * Take current Fervour down to what the reserve leaves spendable. Issue
@@ -540,18 +599,22 @@ public:
 							const FGameplayTagContainer& Tags);
 
 	/**
-	 * What one held aura reserves of this character's MANA: `Stated` less
-	 * `ManaReserveReductionStat`, times one less the summed percent
-	 * `ManaReservePercentLessStat` reads (held to `MostReservePercentLess`), times
-	 * the "more" rows on `ManaReserveStat`, never below `SmallestManaReserve`.
-	 * Ruled 2026-11-27 by the coordinating session under the owner's choice
-	 * "Reserve, don't drain": the Fervour shape, so one rule serves both pools.
+	 * What one held aura reserves of this character's MANA, in points.
+	 *
+	 * `StatedPercent` IS A PERCENTAGE OF MAXIMUM MANA since 2026-12-21 (issue #3021, the owner: "Aura abilities should
+	 * change to be a % of your maximum mana I think"); until then it was points. The holder's rows change the
+	 * percentage: less `ManaReserveReductionStat`, times one less the summed percent `ManaReservePercentLessStat` reads
+	 * (held to `MostReservePercentLess`), times the "more" rows on `ManaReserveStat`. That share of `Holding`'s maximum
+	 * mana is the answer, never below `SmallestManaReserve`. The order is the Fervour reserve's, ruled 2026-11-27.
+	 *
+	 * OF MAXIMUM HEALTH FOR A CHARACTER WHOSE MANA POOL BECAME HEALTH (Water to Blood), whose maximum mana is nought:
+	 * the pool the reservation is held from. Ruled 2026-12-21.
 	 *
 	 * ZERO OR LESS STAYS AS STATED, for `ReserveFor`'s reason.
 	 *
 	 * @param Tags  the aura skill's tags, so a row scoped to `Slot.Aura` reaches it
 	 */
-	static float ManaReserveFor(const UAbilitySystemComponent* Holding, float Stated,
+	static float ManaReserveFor(const UAbilitySystemComponent* Holding, float StatedPercent,
 								const FGameplayTagContainer& Tags);
 
 	/**
@@ -575,7 +638,8 @@ public:
 	/** The least an aura reserves however much is taken off it: the Fervour floor's twin, 1. Ruled 2026-11-27. */
 	static constexpr float SmallestManaReserve = 1.0f;
 
-	/** Mana points taken off what each aura reserves: "Each aura you hold reserves 5-15 less mana". No attribute. */
+	/** Percentage points of maximum mana taken off what each aura reserves: "Each aura you hold reserves 2.5%-7.5% less
+	 *  of your maximum mana". Points of mana until 2026-12-21. No attribute. */
 	static const TCHAR* ManaReserveReductionStat;
 
 	/** Percent LESS each aura reserves, summed across rows, a negative one MORE: "Your auras reserve 15%-30% reduced

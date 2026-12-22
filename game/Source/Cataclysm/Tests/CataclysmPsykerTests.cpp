@@ -2914,6 +2914,68 @@ bool FCataclysmPsykerPillarShotFliesOn::RunTest(const FString&)
 // --------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmPsykerBoltAtItsRealSize,
+	"Cataclysm.PsykerBoltHeight.AtTheSizeItIsFoughtAtItsBoltStrikesAPlayerWhoStands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPsykerBoltAtItsRealSize::RunTest(const FString&)
+{
+	using namespace CataclysmPsykerTest;
+	using namespace CataclysmPsykerSteadyDamageTest;
+
+	// AS IT IS FOUGHT: a Cataclysm Boss, 2.48832 times its size, and a player 8 m from it, both with their feet on the same
+	// floor. Until 2026-12-22 the bolt started at its middle, 3.55 m up, and passed over the player. The other tests of the
+	// bolt stand it at its unscaled size with its middle level with the player's, so none of them saw it.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+	CataclysmTestWorld::SilenceCriticalStrikes();
+
+	Psyker_t* Boss = SpawnOn<Psyker_t>(World, ECataclysmTeam::Monsters, FVector::ZeroVector, 100000.0f);
+	ACataclysmPlayerCharacter* Player = SpawnPsykerTestPlayer(World, FVector(800.0f, 0.0f, 0.0f));
+	if (!Boss || !Player)
+	{
+		AddError(TEXT("could not spawn the Psyker and the player"));
+		return false;
+	}
+	Boss->SetRarityStep(5);
+	Boss->SetAttackDamage(30.0f); // A BOLT 60% OF IT, 18 sent.
+	const float BossHalf = Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float PlayerHalf = Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	Boss->SetActorLocation(FVector(0.0f, 0.0f, BossHalf));
+	Player->SetActorLocation(FVector(800.0f, 0.0f, PlayerHalf));
+	if (!TestTrue(*FString::Printf(TEXT("set-up: its middle, %.0f cm up, is well over the player's head, %.0f cm"), BossHalf,
+								   2.0f * PlayerHalf),
+				  BossHalf > 2.0f * PlayerHalf + 100.0f))
+	{
+		return false;
+	}
+
+	const float Before = HealthOf(Player);
+	Boss->UseEnemyAbility(Psyker_t::PsychicBoltAbility, Player, Player->GetActorLocation());
+	ACataclysmProjectile* Bolt = Boss->LastBoltFired.Get();
+	if (!TestNotNull(TEXT("set-up: it fires a bolt"), Bolt))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the bolt starts a metre above the floor**"), static_cast<float>(Bolt->GetActorLocation().Z), 100.0f,
+			  1.0f);
+	for (int32 Frame = 0; Frame < 600 && IsValid(Bolt) && Bolt->Step(1.0f / 60.0f); ++Frame)
+	{
+	}
+	const float After = HealthOf(Player);
+	TestTrue(*FString::Printf(TEXT("**a player who stands still is struck: health %.1f, from %.1f**"), After, Before),
+			 After < Before);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmPsykerBoltFliesOn,
 	"Cataclysm.Psyker.APsychicBoltFliesOnPastWhereItsTargetStoodSoASidestepDodgesItAndAStepBackDoesNot",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

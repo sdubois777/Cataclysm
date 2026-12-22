@@ -60,7 +60,9 @@ struct CATACLYSM_API FCataclysmDelayedHeal
  * The design's own check on the figures: a Heavy attack used the moment it
  * returns costs 10 mana per second against the 10.9 per second a character
  * regenerates at level 100, so the primary damage button is affordable from
- * regeneration alone. That still holds at the level the sandbox runs at.
+ * regeneration alone. That still holds at the level the sandbox runs at. It is
+ * the cost at skill level 1: a skill's level raises it (issue #3021), and from
+ * skill level 4 a level 100 character that never stops using it spends more than it regenerates.
  *
  * THE ENERGY SHIELD IS THE ONE WITH A DELAY, and it is the design's number
  * rather than a guess. Its section says the shield "refills 3 seconds after the
@@ -475,21 +477,6 @@ public:
 	 * @param bFill  start the shield full, which a summoning does
 	 */
 	static void SharedBloodStep(AActor* Character, float SecondsInStep, bool bFill);
-
-	/**
-	 * Bound Bones, the Necromancer's Third Rite (option 3): "Each minion gains 5% of your maximum health for every other
-	 * minion alive." The Death trees' slice C6d2 (2026-11-25), on Shared Blood's pattern, as ruled (Q4). Each step, a
-	 * follower of a commander holding `BoundBonesStat` is given that share of the commander's maximum health for each
-	 * OTHER follower alive -- a minion, an imp or a thrall, not a gadget or a trap -- recounted as they come and go.
-	 * What it last added is kept on the follower (`UCataclysmAbilitySystemComponent::BoundBonesHealthAdded`), so only
-	 * the difference is written: a rise is added to its maximum and to its health, a fall comes off the maximum and
-	 * health is held at the new maximum. Nothing for anything that follows nobody, or a commander with no such row.
-	 * Called at the end of every character's regeneration step, beside `SharedBloodStep`.
-	 */
-	static void BoundBonesStep(AActor* Character);
-
-	/** The stat Bound Bones states on the commander: the per cent of its maximum health per other follower alive. */
-	static const TCHAR* BoundBonesStat;
 
 	/**
 	 * The most health healing may bring this character to. Issue #1607: maximum

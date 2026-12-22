@@ -41,9 +41,10 @@ ACataclysmGroundZone::ACataclysmGroundZone()
 	// often for the same answer.
 	//
 	// SO TICKING IS POSSIBLE AND OFF, RATHER THAN IMPOSSIBLE. A patch that
-	// travels needs a per-frame step, and `bCanEverTick = false` cannot be
-	// turned on later -- it is decided once, here. `TravelAt` enables it for
-	// the one patch that asks. Issue #1649.
+	// travels, follows its owner or a creature, or draws enemies in needs a
+	// per-frame step, and `bCanEverTick = false` cannot be turned on later --
+	// it is decided once, here. `TickOnlyWhileNeeded` enables it for a patch
+	// that asks for one of the four. Issue #1649.
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
@@ -192,6 +193,36 @@ ACataclysmGroundZone* ACataclysmGroundZone::SpawnForTheFloor(
 	return Zone;
 }
 
+ACataclysmGroundZone* ACataclysmGroundZone::SpawnWedge(AActor* Owner, const FVector& Apex, const FVector& Facing,
+														float LengthCm, float AngleDegrees, float Duration,
+														float DamagePerTick)
+{
+	const FVector Flat(Facing.X, Facing.Y, 0.0);
+	UWorld* World = IsValid(Owner) ? Owner->GetWorld() : nullptr;
+	if (!World || LengthCm <= 0.0f || AngleDegrees <= 0.0f || Duration <= 0.0f || Flat.IsNearlyZero())
+	{
+		return nullptr;
+	}
+
+	// SPAWNED IN TWO STEPS, as `SpawnAlong` says why, and TURNED TO FACE ITS MIDDLE, which is where the sweep, `Covers`
+	// and the drawing read its facing from.
+	const FTransform Where(Flat.Rotation(), Apex);
+	ACataclysmGroundZone* Zone = World->SpawnActorDeferred<ACataclysmGroundZone>(
+		ACataclysmGroundZone::StaticClass(), Where, Owner, /*Instigator=*/nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Zone)
+	{
+		return nullptr;
+	}
+	Zone->RadiusCm = LengthCm;
+	Zone->WedgeDegrees = AngleDegrees;
+	Zone->DamagePerTick = DamagePerTick;
+	Zone->FarEnd = Zone->GetActorLocation();
+	Zone->SetLifeSpan(Duration);
+	Zone->FinishSpawning(Where);
+	return Zone;
+}
+
 void ACataclysmGroundZone::BeginPlay()
 {
 	Super::BeginPlay();
@@ -291,7 +322,10 @@ void ACataclysmGroundZone::MarkTheHazard()
 	{
 		Primary = FLinearColor::FromSRGBColor(FColor::FromHex(ACataclysmTelegraphMarker::DesignedFillHex));
 	}
-	HazardMarker = ACataclysmTelegraphMarker::ShowGroundHazard(this, GetActorLocation(), FarEnd, RadiusCm, Primary);
+	HazardMarker = IsWedge()
+		? ACataclysmTelegraphMarker::ShowWedgeHazard(this, GetActorLocation(), GetActorForwardVector(), RadiusCm,
+													 WedgeDegrees, Primary)
+		: ACataclysmTelegraphMarker::ShowGroundHazard(this, GetActorLocation(), FarEnd, RadiusCm, Primary);
 }
 
 FName ACataclysmGroundZone::TypeItIsDrawnAs() const
@@ -352,16 +386,113 @@ void ACataclysmGroundZone::TravelAt(const FVector& CentimetresPerSecond)
 {
 	TravelPerSecond = CentimetresPerSecond;
 
-	// ONLY A PATCH THAT ACTUALLY MOVES TICKS. Setting this to zero turns it
-	// back off, so a patch that stops travelling stops costing a frame. One
-	// that follows its owner goes on ticking for that.
-	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f);
+	// ONLY A PATCH WITH WORK FOR EVERY FRAME TICKS. Setting this to zero turns
+	// it back off, so a patch that stops travelling stops costing a frame. One
+	// that follows its owner or a creature, or draws enemies in, goes on
+	// ticking for that.
+	TickOnlyWhileNeeded();
 }
 
 void ACataclysmGroundZone::FollowItsOwnerAt(float PercentOfTheOwnersSpeed)
 {
 	FollowsItsOwnerAtPercent = FMath::Max(0.0f, PercentOfTheOwnersSpeed);
-	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f);
+	TickOnlyWhileNeeded();
+}
+
+void ACataclysmGroundZone::FollowTheCreature(AActor* Creature)
+{
+	FollowsCreature = Creature;
+	TickOnlyWhileNeeded();
+}
+
+void ACataclysmGroundZone::TickOnlyWhileNeeded()
+{
+	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f
+						|| FollowsCreature.IsValid() || EnemyPullPerSecond > 0.0f);
+}
+
+TArray<TWeakObjectPtr<ACataclysmGroundZone>> ACataclysmGroundZone::EnemyPullZones;
+
+void ACataclysmGroundZone::PullEnemiesAt(float CentimetresPerSecond)
+{
+	EnemyPullPerSecond = FMath::Max(0.0f, CentimetresPerSecond);
+	EnemyPullZones.RemoveAll([this](const TWeakObjectPtr<ACataclysmGroundZone>& Zone)
+	{
+		return !Zone.IsValid() || Zone.Get() == this;
+	});
+	if (EnemyPullPerSecond > 0.0f)
+	{
+		EnemyPullZones.Add(this);
+	}
+	TickOnlyWhileNeeded();
+}
+
+bool ACataclysmGroundZone::AnotherPullIsNearer(const FVector& Point) const
+{
+	const double Mine = FVector::DistSquared2D(Point, Centre());
+	bool bPastThisOne = false;
+	for (const TWeakObjectPtr<ACataclysmGroundZone>& Each : EnemyPullZones)
+	{
+		const ACataclysmGroundZone* Other = Each.Get();
+		if (Other == this)
+		{
+			bPastThisOne = true;
+			continue;
+		}
+		if (!Other || Other->GetWorld() != GetWorld() || !Other->Covers(Point))
+		{
+			continue;
+		}
+		// EQUALLY NEAR, THE EARLIER LAID DRAWS IT, so exactly one of the two does.
+		const double Theirs = FVector::DistSquared2D(Point, Other->Centre());
+		if (Theirs < Mine || (Theirs == Mine && !bPastThisOne))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+int32 ACataclysmGroundZone::PullStep(float StepSeconds)
+{
+	AActor* Source = GetOwner();
+	if (StepSeconds <= 0.0f || EnemyPullPerSecond <= 0.0f || !IsValid(Source))
+	{
+		return 0;
+	}
+
+	// THE SEARCH THE SWEEP MAKES, so what this patch slows and what it draws in cannot disagree about who is inside.
+	int32 Moved = 0;
+	const FVector Middle = Centre();
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm))
+	{
+		if (!IsValid(Enemy))
+		{
+			continue;
+		}
+		const FVector Stands = Enemy->GetActorLocation();
+		if (AnotherPullIsNearer(Stands)
+			|| !UCataclysmSkillEffects::DrawSteadily(Source, Enemy, Middle, EnemyPullPerSecond * StepSeconds))
+		{
+			continue;
+		}
+
+		// ONE WITHIN A CENTIMETRE OF THE CENTRE WAS NOT MOVED, and is not noted as displaced.
+		if (FVector::Dist2D(Stands, Middle) > 1.0)
+		{
+			// AND A HELD CREATURE'S OWN STEPS ARE MEASURED FROM WHERE IT NOW STANDS, as after every other displacement.
+			if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy))
+			{
+				Creature->NoteDisplaced();
+			}
+			++Moved;
+		}
+
+		// AND THE OWNER MOVED IT, at the centre too, where the draw goes on: "steady pulls included", the Singularity's
+		// tree (2026-12-21). Every frame, which pays at most once a second for each enemy.
+		UCataclysmSkillEffects::NoteEnemyMoved(Source, Enemy);
+	}
+	return Moved;
 }
 
 float ACataclysmGroundZone::WalkSpeedOf(const AActor* Who)
@@ -374,6 +505,26 @@ float ACataclysmGroundZone::WalkSpeedOf(const AActor* Who)
 
 void ACataclysmGroundZone::FollowStep(float StepSeconds)
 {
+	// UNDER THE CREATURE IT WAS TOLD TO FOLLOW, wherever that has got to, while it lives (DEM-STF-M-6). ALONG THE GROUND,
+	// as below. Once the creature is dead or gone the patch stays where it last was: it is not then drawn to its owner.
+	//
+	// ASKED WITH `IsExplicitlyNull` AND NOT WITH `Get`, which answers null for a creature already removed from the world as
+	// it does for a patch that was never given one. A dead minion's body is removed within the patch's 4 seconds.
+	if (!FollowsCreature.IsExplicitlyNull())
+	{
+		const AActor* Followed = FollowsCreature.Get();
+		if (Followed && StepSeconds > 0.0f && !UCataclysmSkillEffects::IsDead(Followed))
+		{
+			FVector ToIt = Followed->GetActorLocation() - GetActorLocation();
+			ToIt.Z = 0.0;
+			if (!ToIt.IsNearlyZero())
+			{
+				MoveBy(ToIt);
+			}
+		}
+		return;
+	}
+
 	const AActor* Leader = GetOwner();
 	if (StepSeconds <= 0.0f || FollowsItsOwnerAtPercent <= 0.0f || !IsValid(Leader))
 	{
@@ -402,6 +553,7 @@ void ACataclysmGroundZone::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	TravelStep(DeltaSeconds);
 	FollowStep(DeltaSeconds);
+	PullStep(DeltaSeconds);
 }
 
 void ACataclysmGroundZone::TravelStep(float StepSeconds)
@@ -503,7 +655,12 @@ void ACataclysmGroundZone::Sweep()
 	// the rule asks `FindEveryoneInLine` directly when the shell lands. Whether
 	// the Hellhound's own lane should burn its own side is a question about the
 	// Hellhound and is not answered here.
-	const TArray<AActor*> Inside = bBurnsEveryone
+	//
+	// A WEDGE HAS ITS OWN SEARCH, and burns its owner's enemies only: nothing asks for one that burns everyone.
+	const TArray<AActor*> Inside = IsWedge()
+		? UCataclysmTargeting::FindEnemiesInCone(
+			GetWorld(), Source, GetActorLocation(), GetActorForwardVector(), RadiusCm, WedgeDegrees)
+		: bBurnsEveryone
 		? UCataclysmTargeting::FindEveryoneInLine(
 			GetWorld(), Source, GetActorLocation(), FarEnd, RadiusCm)
 		: UCataclysmTargeting::FindEnemiesInLine(
@@ -521,6 +678,15 @@ void ACataclysmGroundZone::Sweep()
 	// below, and by only one half of it: `bDamage` is the damage and `bEffects` is everything else.
 	const auto Reach = [&](AActor* Target, bool bDamage, bool bEffects)
 	{
+		// NOTHING FROM THE GROUND REACHES A CHARACTER NOTHING CAN TOUCH, neither its damage nor what it lays. The owner,
+		// 2026-12-21: "Burning ground no longer hurts you during any skill that says 'nothing can touch you'. Today it
+		// does, which is a fault." Asked here because a sweep deals its damage by `ApplyDirectDamage`, and it is
+		// `UCataclysmSkillEffects::ApplyHit` that asks it for every blow. A burn already on the character goes on.
+		if (UCataclysmSkillEffects::IsUntargetable(Target))
+		{
+			return;
+		}
+
 		// AREA AND OVER TIME BOTH. A zone catches whatever is standing in it
 		// rather than striking one target, so it cannot be evaded; and it is
 		// damage over time, which restarts an energy shield's refill wait. Issue
@@ -560,8 +726,10 @@ void ACataclysmGroundZone::Sweep()
 		// as an attack that did nothing.
 		// AND A PATCH OF ONE CAST, OF WHICH SEVERAL MAY COVER ONE ENEMY, ASKS ITS CAST. Earthquake's star (WAR-HAM-H-1),
 		// K2, accepted 2026-12-10: once a second between them. Every other zone has no record and asks nothing.
+		// OR THE WHOLE VOLLEY ITS CAST WAS ONE OF, a gadget's (2026-12-21). See `ItsVolleysSweeps`.
+		FCataclysmOneCastsSweeps* const Shared = ItsVolleysSweeps.IsValid() ? ItsVolleysSweeps.Get() : OneCastsSweeps.Get();
 		if (bDamage && bDamages && (!Hazard || Hazard->MayBurn(BurnsOnceASecondAs, Target, Now))
-			&& (!OneCastsSweeps.IsValid() || OneCastsSweeps->MayDamage(Target, Now)))
+			&& (!Shared || Shared->MayDamage(Target, Now)))
 		{
 			// THE FIRST SWEEP MAY DEAL ITS OWN FIGURE. Issue #1686. `TicksElapsed`
 			// is still nought during it, because it moves after the sweep.
@@ -728,11 +896,13 @@ void ACataclysmGroundZone::SetProjectilePull(float DegreesPerSecond)
 
 void ACataclysmGroundZone::EndPlay(const EEndPlayReason::Type Reason)
 {
-	// OUT OF THE PULL REGISTER, and any entry already gone with it, so the register never grows past what stands.
-	PullZones.RemoveAll([this](const TWeakObjectPtr<ACataclysmGroundZone>& Zone)
+	// OUT OF BOTH PULL REGISTERS, and any entry already gone with it, so neither grows past what stands.
+	const auto GoneOrThis = [this](const TWeakObjectPtr<ACataclysmGroundZone>& Zone)
 	{
 		return !Zone.IsValid() || Zone.Get() == this;
-	});
+	};
+	PullZones.RemoveAll(GoneOrThis);
+	EnemyPullZones.RemoveAll(GoneOrThis);
 
 	// A PATCH THAT FINISHED ITS OWN LIFE LEAVES ITS DRAWINGS ALONE, which is
 	// the whole of the recorded decision to spawn them detached: the fire burns
@@ -784,6 +954,10 @@ bool ACataclysmGroundZone::Covers(const FVector& Point) const
 	// with `IsInLine`, and a segment of no length is a circle at that point. So
 	// a round patch and a long one cannot disagree about their own extent, and
 	// what heals the owner covers exactly the ground that burns everybody else.
+	if (IsWedge())
+	{
+		return UCataclysmTargeting::IsInCone(GetActorLocation(), GetActorForwardVector(), Point, RadiusCm, WedgeDegrees);
+	}
 	return UCataclysmTargeting::IsInLine(GetActorLocation(), FarEnd, Point,
 										 RadiusCm);
 }
@@ -848,6 +1022,17 @@ float ACataclysmGroundZone::RadiusScaleAfterMerges(int32 Merges)
 	return FMath::Sqrt(1.0f + AreaAdded);
 }
 
+bool ACataclysmGroundZone::BurnIsDue(double& LastSeconds, double NowSeconds)
+{
+	const double Late = NowSeconds - (LastSeconds + TickSeconds);
+	if (Late < -BurnSlackSeconds)
+	{
+		return false;
+	}
+	LastSeconds = Late < BurnSlackSeconds ? LastSeconds + TickSeconds : NowSeconds;
+	return true;
+}
+
 bool FCataclysmOneCastsSweeps::MayDamage(const AActor* Target, double NowSeconds)
 {
 	if (!Target)
@@ -855,12 +1040,9 @@ bool FCataclysmOneCastsSweeps::MayDamage(const AActor* Target, double NowSeconds
 		return true;
 	}
 	const TWeakObjectPtr<const AActor> Key(Target);
-	if (const double* Last = LastDamagedAt.Find(Key))
+	if (double* Last = LastDamagedAt.Find(Key))
 	{
-		if (NowSeconds - *Last < ACataclysmGroundZone::TickSeconds - ACataclysmFloorHazardSource::BurnSlackSeconds)
-		{
-			return false;
-		}
+		return ACataclysmGroundZone::BurnIsDue(*Last, NowSeconds);
 	}
 	LastDamagedAt.Add(Key, NowSeconds);
 	return true;

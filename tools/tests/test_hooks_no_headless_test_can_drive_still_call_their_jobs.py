@@ -99,6 +99,11 @@ HOOKS = {
                 "kill generator, 2026-11-24). Deleting it leaves the pool "
                 "never draining between kills, while each test of the decay, "
                 "which calls the step directly, still passes",
+            "UCataclysmFervour::MoveDecayStep":
+                "the Fervour a Singularity loses once 4 seconds have passed "
+                "since it last moved an enemy or hit a Boss (the Singularity's "
+                "tree, 2026-12-21). Without the call its pool never empties by "
+                "itself",
             "FCataclysmSiphon::Step":
                 "the Soul Collector's Siphon (the Death trees' slice C2, "
                 "2026-11-25): who is in it, the cut to what each member deals "
@@ -107,10 +112,27 @@ HOOKS = {
                 "Fervour. Deleting it leaves the Siphon empty, so every node "
                 "of its limb does nothing, while each test that calls the "
                 "step directly still passes",
+            "FCataclysmWadeIn::Step":
+                "the damage a Ravager holding Wade In deals once a second to "
+                "every enemy within 4 metres (the Ravager tree edit, "
+                "2026-12-21). Deleting it leaves the option dealing nothing, "
+                "while its test, which calls the step directly, still passes",
             "UCataclysmNova::Step":
                 "the nova a character at very low health releases, issue #1050",
             "UCataclysmContagion::AuraStep":
                 "the aura that puts a debuff on whatever stands near, #1057",
+            "UCataclysmContagion::CopyEveryDebuff":
+                "once a second, every debuff on a character put on each enemy "
+                "near it, Doctrine Made Flesh, the owner's Masochist tree edit "
+                "of 2026-12-21",
+            "UCataclysmNova::EachSecond":
+                "once a second, the novas of Communion of Pain, Doctrine of "
+                "Pain and Wounds That Feed, the owner's Masochist tree edit "
+                "of 2026-12-21",
+            "UCataclysmSkillTemplate::RecountFervourHeld":
+                "a running buff that counts the Fervour held counting it again, "
+                "because Low Life's second count moves with health, the owner's "
+                "Masochist tree edit of 2026-12-21",
             "UCataclysmDebuffs::HoldStep":
                 "the debuffs on a character being held still rather than "
                 "counting down, issue #1070",
@@ -178,6 +200,10 @@ HOOKS = {
                 "and an enemy is within its radius, and every enemy coming "
                 "into it caught, ruled 2026-10-19 (K4, K5). Deleting it leaves "
                 "the rows worn and no rift ever placed",
+            "UCataclysmSkillEffects::DealAtOnceWhatWouldKill":
+                "the rest of a damage over time dealt at once to an enemy it is "
+                "enough to kill, Flagellant, the owner's Masochist tree edit of "
+                "2026-12-21. Deleting it leaves the keystone doing nothing",
         },
         "questions": {
             "UCataclysmSkillEffects::IsDead",
@@ -315,6 +341,26 @@ HOOKS = {
         },
         "questions": set(),
     },
+    # THE RESPEC BUTTONS OF THE CLASS TREE SCREEN AND THE CHARACTER SHEET, 2026-12-21: `Cataclysm.Respec.` drives
+    # `PressRespec` on both, and these say the buttons reach it.
+    "UCataclysmPassiveTreeWidget::HandleRespecClicked": {
+        "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
+                 / "CataclysmPassiveTreeWidget.cpp"),
+        "jobs": {
+            "PressRespec()":
+                "the Respec button's two presses, 2026-12-21",
+        },
+        "questions": set(),
+    },
+    "UCataclysmCharacterSheetWidget::HandleRespecClicked": {
+        "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
+                 / "CataclysmCharacterSheetWidget.cpp"),
+        "jobs": {
+            "PressRespec()":
+                "the Respec button's two presses, 2026-12-21",
+        },
+        "questions": set(),
+    },
     "UCataclysmEmpireTreeWidget::HandleBranchClicked": {
         "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
                  / "CataclysmEmpireTreeWidget.cpp"),
@@ -334,10 +380,21 @@ HOOKS = {
     # because both calls were inside `PostGameplayEffectExecute` and getting
     # there meant building and applying a real gameplay effect spec. The hook
     # below now also runs it on any direct write, so the crossing tests do reach
-    # it. What those tests cannot see is one of these two jobs being deleted
-    # while the other still runs, which is what this checks.
+    # it. What those tests cannot see is one of the jobs being deleted while the
+    # others still run, which is what this entry and the next one check.
     "UCataclysmVitalAttributeSet::NotifyHealthChanged": {
         "file": ABILITY_SYSTEM / "CataclysmVitalAttributeSet.cpp",
+        "jobs": {
+            "UCataclysmHealthDebt::NoteHealthLevelMoved":
+                "every rule on a line of health being told that health moved",
+        },
+        "questions": set(),
+    },
+    # WHAT THE HOOK ABOVE CALLS, since 2026-12-21: what a character owes can
+    # carry it over a line of health as well (the Masochist's Deficit), so the
+    # rules on such a line are told by one function that both writes call.
+    "UCataclysmHealthDebt::NoteHealthLevelMoved": {
+        "file": ABILITY_SYSTEM / "CataclysmHealthDebt.cpp",
         "jobs": {
             "UCataclysmDamageConversion::NoteHealthChanged":
                 "the drop below half health that turns damage into Bleeding, "
@@ -345,6 +402,9 @@ HOOKS = {
             "UCataclysmLowHealthRelief::NoteHealthChanged":
                 "the drop to low health that clears a debt and grants "
                 "Fervour, issue #1069",
+            "NoteHealthForCrossing()":
+                "the worn rows on a fall below a share of maximum health, "
+                "issue #1833",
         },
         "questions": set(),
     },
@@ -406,6 +466,9 @@ HOOKS = {
             "UCataclysmCombatEvents::NoteCreatureAbility":
                 "announcing a creature's ability with no wind-up as a "
                 "skill used, issue #41",
+            "UCataclysmCombatEvents::NoteWarning":
+                "announcing a wound-up attack that marked nothing on the "
+                "ground, which plays the cast sound, issue #2817",
             "UCataclysmEnemyModifiers::RevealForShadowStep":
                 "a creature carrying Death's Shadow Step being seen as its "
                 "ability begins, wound up or not, 2026-11-24",
@@ -414,6 +477,7 @@ HOOKS = {
                 "player or one of its minions as its wind-up starts, 2026-12-09",
         },
         "questions": {
+            "UCataclysmCombatEvents::In",
             "UCataclysmCommand::AttackIntervalScaleFor",
         },
     },
@@ -459,6 +523,11 @@ HOOKS = {
             # shows. A member call, written with its brackets.
             "RefreshFloorMapSeen()":
                 "the floor map's record of what the player has seen, issue #2805",
+            # On a paused frame, where the engine does not run `PlayerTick` below.
+            "ApplyThePause()":
+                "the engine's pause set to what the pause rule wants while the "
+                "game is paused, so a dungeon runs again once a screen's own "
+                "Close button has taken the screen away, 2026-12-21",
         },
         "questions": {
             "UCataclysmMovementSkill::AdvanceDirectionFor",
@@ -474,12 +543,11 @@ HOOKS = {
         },
     },
     # THE PLAYER CONTROLLER'S WHOLE FRAME, WHICH THE ENGINE RUNS ONLY FOR A
-    # CONTROLLER WITH A LOCAL PLAYER, and a test world has none. Issue #3204:
+    # CONTROLLER WITH A LOCAL PLAYER, and only while the game runs. Issue #3204:
     # a menu screen open in a dungeon pauses the game, and every frame sets the
-    # engine's pause to what the rule wants, so a screen closed by its own
-    # button lets the game run. The tests call `ApplyThePause` directly, and
-    # deleting this call would leave every one of them passing while closing
-    # the inventory with its Close button left the game paused.
+    # engine's pause to what the rule wants. This call is the one that pauses;
+    # a paused frame's, in `PostProcessInput` above, is the one that lets the
+    # game run again.
     "ACataclysmPlayerController::PlayerTick": {
         "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Player"
                  / "CataclysmPlayerController.cpp"),
@@ -508,6 +576,9 @@ HOOKS = {
         "jobs": {
             "DrawFloorMap()":
                 "the map of the current floor Tab shows, issue #2805",
+            "DrawLightArrow()":
+                "the arrow at the screen's edge toward the nearest light while voidlings cling to the player, step 5b "
+                "of the Void plan (2026-12-21)",
             "UCataclysmHudScale::For":
                 "the display's scale every size and word is drawn at, the heads-up display scaling's second slice "
                 "(2026-12-17): deleted, every frame would be drawn at the scale left by the one before it",
@@ -544,6 +615,23 @@ HOOKS = {
         # The colours the map is drawn in, from their hex.
         "questions": {
             "UCataclysmCombatOverlay::ColourFromHex",
+        },
+    },
+    # THE ARROW TO THE NEAREST LIGHT, WHICH NEVER RUNS UNDER -nullrhi EITHER. Step 5b of the Void plan, 2026-12-21.
+    # `Cataclysm.Voidling.AnArrowPointsAtTheNearestLightWhileOneClings` holds which light it is; deleting either call
+    # would leave it passing while a player whom voidlings cling to was shown no way.
+    "ACataclysmHUD::DrawLightArrow": {
+        "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Interface"
+                 / "CataclysmHUD.cpp"),
+        "jobs": {
+            "UCataclysmOffScreenArrow::LightToPointAt":
+                "which light it points at, and whether it points at any",
+            "DrawEdgeArrowTo(":
+                "the arrow itself, the one the headstones' are drawn with",
+        },
+        # The colour the light itself is drawn in.
+        "questions": {
+            "UCataclysmElementVisuals::ColoursFor",
         },
     },
 }
@@ -662,7 +750,7 @@ DEATHS_THAT_MUST_BE_LOGGED = [
      "owed",
      "a character killed by owing more health than it had"),
     (ABILITY_SYSTEM / "CataclysmSkillTemplate.cpp", "void",
-     "UCataclysmSkillTemplate::PayHealthCost",
+     "UCataclysmSkillTemplate::TakeHealthCost",
      "cost %.1f health",
      "deferred",
      "what a skill charged in health, and how much of it was put off"),

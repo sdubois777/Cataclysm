@@ -29,3 +29,23 @@ if HERE not in sys.path:
 # marker sets this variable to its own file.
 os.environ["CATACLYSM_UNREAL_ENGINE_MARKER"] = str(
     pathlib.Path(__file__).resolve().parent / "no-engine-marker-is-read-by-tests.txt")
+
+
+# NO TEST STARTS AN EDITOR THAT RUNS THE AUTOMATION TESTS. A test that calls `unreal_build.main(["tests"])`, or
+# `run_automation_tests`, without its own stand-in would start one, or several, on the owner's desktop.
+sys.path.insert(0, str(pathlib.Path(HERE).parent))
+import unreal_build  # noqa: E402
+import unreal_parallel  # noqa: E402
+
+
+def _anything_but_an_editor(start):
+    """`start`, refusing an editor. Another program is let through, so a test can hold the two to what they return."""
+    def guarded(command, *rest):
+        if "UnrealEditor" in str(command[0]):
+            raise AssertionError(f"a Python test started a real editor: {command[:1]}")
+        return start(command, *rest)
+    return guarded
+
+
+unreal_parallel.start_editor = _anything_but_an_editor(unreal_parallel.start_editor)
+unreal_build.run_editor = _anything_but_an_editor(unreal_build.run_editor)

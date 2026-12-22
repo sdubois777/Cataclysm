@@ -9,8 +9,8 @@ engine counted that Error against whichever test was running: windows `enchant-t
 both editor launches now pass; `mcp_server_line` and `mcp_failure` read the run's log and fail the command when the
 plugin's start-up line is there anyway.
 
-NO EDITOR STARTS HERE. Each launch is tested with `subprocess.run` replaced by a stand-in that records the command, and
-every log is a temporary file or a string; no test touches the real `game/Saved/Logs`, which another session's run may
+NO EDITOR STARTS HERE. Each launch is tested with what starts the editor replaced by a stand-in that records the command,
+and every log is a temporary file or a string; no test touches the real `game/Saved/Logs`, which another session's run may
 be writing.
 """
 
@@ -37,7 +37,7 @@ STARTED_LINE = ("[2026.11.19-20.42.24:334][  0]LogModelContextProtocol: Starting
 
 
 class EditorStarted(Exception):
-    """Raised by the stand-in for `subprocess.run` once it has recorded the editor's command."""
+    """Raised by a stand-in for what starts the editor once it has recorded the editor's command."""
 
 
 def test_the_automation_run_starts_its_editor_with_the_mcp_server_off(
@@ -67,7 +67,7 @@ def test_the_automation_run_starts_its_editor_with_the_mcp_server_off(
         commands.append(list(command))
         raise EditorStarted
 
-    monkeypatch.setattr(unreal_build.subprocess, "run", editor)
+    monkeypatch.setattr(unreal_build, "run_editor", editor)
     with pytest.raises(EditorStarted):
         unreal_build.run_automation_tests("Cataclysm.Anything.")
     assert len(commands) == 1, commands

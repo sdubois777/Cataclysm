@@ -37,12 +37,12 @@
  * restarts it as well. Health and mana have no delay, and nothing in the design
  * gives them one.
  *
- * WHAT IS NOT COVERED. A world built by UWorld::CreateWorld is never ticked, so
- * no timer in it ever fires. Nothing below waits for the repeating timer on
- * ACataclysmCharacterBase to come round; every test calls
- * UCataclysmRegeneration::ApplyStep directly, which is what that timer calls.
- * That the timer is started at all is checked by reading it back from the
- * timer manager rather than by watching it fire.
+ * HOW THE CLOCK IS COVERED. A world built by UWorld::CreateWorld is never ticked,
+ * so no timer in it fires by itself. Every test of an amount calls
+ * UCataclysmRegeneration::ApplyStep directly, which is what the repeating timer
+ * on ACataclysmCharacterBase calls. That the timer is started at all is checked
+ * by reading it back from the timer manager. One test moves the world's clock by
+ * hand and watches the timer fire: the one of the steps' length and amount.
  */
 
 namespace CataclysmRegenerationTest
@@ -620,6 +620,156 @@ bool FCataclysmRegenerationClockIsRunning::RunTest(const FString&)
 	TestTrue(TEXT("and so is a creature's, even though its rates are zero"),
 		Enemy->IsRegenerating());
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRegenerationFirstStepsAreSpread,
+	"Cataclysm.Regeneration.CreaturesMadeInOneFrameTakeTheirStepsInDifferentFrames",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmRegenerationFirstStepsAreSpread::RunTest(const FString&)
+{
+	UWorld* World = CataclysmRegenerationTest::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to spawn in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	// AS IN THE GAME, where a test world keeps every first step together.
+	CataclysmTestWorld::KeepFirstStepsTogether(World, false);
+
+	// FORTY-FIVE, ALL MADE IN THIS ONE FRAME, as a floor's creatures are: the clock never moves in this test. At 60 frames
+	// a second one step is 15 frames long, so spread evenly they are 3 to a frame. With one first delay for all, as it was
+	// until 2026-12-21, all 45 take every step in the same frame.
+	constexpr int32 HowMany = 45;
+	constexpr float Frame = 1.0f / 60.0f;
+	constexpr float Step = UCataclysmRegeneration::StepSeconds;
+	TMap<int32, int32> PerFrame;
+	int32 PerQuarter[4] = { 0, 0, 0, 0 };
+	for (int32 Index = 0; Index < HowMany; ++Index)
+	{
+		const ACataclysmEnemyCharacter* Creature = World->SpawnActor<ACataclysmEnemyCharacter>(
+			FVector(300.0f * static_cast<float>(Index), 0.0f, 0.0f), FRotator::ZeroRotator);
+		if (!TestNotNull(FString::Printf(TEXT("creature %d"), Index), Creature))
+		{
+			return false;
+		}
+		const float First = Creature->SecondsUntilNextStep();
+		if (!TestTrue(FString::Printf(TEXT("creature %d takes its first step after %.4f s, later than now and within one step"),
+									  Index, First),
+					  First > 0.0f && First <= Step + UE_KINDA_SMALL_NUMBER))
+		{
+			return false;
+		}
+		++PerFrame.FindOrAdd(FMath::CeilToInt(First / Frame));
+		++PerQuarter[FMath::Clamp(FMath::CeilToInt(First / (Step / 4.0f)) - 1, 0, 3)];
+	}
+
+	int32 Busiest = 0;
+	for (const TPair<int32, int32>& Entry : PerFrame)
+	{
+		Busiest = FMath::Max(Busiest, Entry.Value);
+	}
+	TestTrue(FString::Printf(TEXT("the busiest frame holds %d of the %d first steps, and no more than 5 is allowed"), Busiest,
+							 HowMany),
+			 Busiest <= 5);
+	for (int32 Quarter = 0; Quarter < 4; ++Quarter)
+	{
+		TestTrue(FString::Printf(TEXT("quarter %d of the step holds %d of the %d, and between 8 and 15 is allowed"), Quarter + 1,
+								 PerQuarter[Quarter], HowMany),
+				 PerQuarter[Quarter] >= 8 && PerQuarter[Quarter] <= 15);
+	}
+
+	// CONTROL: a test world keeps them together, one whole step after a character was made.
+	CataclysmTestWorld::KeepFirstStepsTogether(World);
+	const ACataclysmEnemyCharacter* Together = World->SpawnActor<ACataclysmEnemyCharacter>(
+		FVector(0.0f, 3000.0f, 0.0f), FRotator::ZeroRotator);
+	if (TestNotNull(TEXT("a creature in a world that keeps the steps together"), Together))
+	{
+		TestEqual(TEXT("its first step comes after one whole step"), Together->SecondsUntilNextStep(), Step);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRegenerationStepsKeepTheirLength,
+	"Cataclysm.Regeneration.WhateverItsFirstDelayACharacterStepsEveryQuarterSecondForTheSameAmount",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmRegenerationStepsKeepTheirLength::RunTest(const FString&)
+{
+	UWorld* World = CataclysmRegenerationTest::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to spawn in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	CataclysmTestWorld::KeepFirstStepsTogether(World, false);
+
+	const FGameplayAttribute Mana = UCataclysmVitalAttributeSet::GetManaAttribute();
+	const FGameplayAttribute Rate = UCataclysmVitalAttributeSet::GetManaRegenAttribute();
+	constexpr float Step = UCataclysmRegeneration::StepSeconds;
+	constexpr float PerSecond = 4.0f;
+
+	struct FWatched
+	{
+		ACataclysmPlayerCharacter* Player = nullptr;
+		float First = 0.0f;
+		float Held = 0.0f;
+		TArray<float> SteppedAt;
+	};
+	TArray<FWatched> All;
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		FWatched One;
+		One.Player = CataclysmRegenerationTest::SpawnPlayer(World);
+		if (!TestNotNull(FString::Printf(TEXT("player %d"), Index), One.Player))
+		{
+			return false;
+		}
+		// OUT OF THE NEXT ONE'S WAY, since the helper makes every player in the same place.
+		One.Player->SetActorLocation(FVector(1000.0 * (Index + 1), 0.0, 0.0));
+		CataclysmRegenerationTest::Write(One.Player, Mana, 0.0f);
+		CataclysmRegenerationTest::Write(One.Player, Rate, PerSecond);
+		One.First = One.Player->SecondsUntilNextStep();
+		All.Add(One);
+	}
+	TestTrue(TEXT("CONTROL: the three have three different first delays"),
+			 !FMath::IsNearlyEqual(All[0].First, All[1].First, 0.02f) && !FMath::IsNearlyEqual(All[1].First, All[2].First, 0.02f)
+				 && !FMath::IsNearlyEqual(All[0].First, All[2].First, 0.02f));
+
+	// THE CLOCK MOVES A HUNDREDTH OF A SECOND AT A TIME, so a step is seen at most that much late. The first one is seen up to
+	// two such moves late: a timer set before a world's first move starts to count at the end of that move.
+	constexpr float Move = 0.01f;
+	for (int32 Moved = 1; Moved <= 130; ++Moved)
+	{
+		CataclysmTestWorld::RunClock(World, Move, Move);
+		for (FWatched& One : All)
+		{
+			const float Now = CataclysmRegenerationTest::Read(One.Player, Mana);
+			if (Now != One.Held)
+			{
+				TestEqual(TEXT("one step gives a quarter of the rate"), Now - One.Held, PerSecond * Step, 0.001f);
+				One.SteppedAt.Add(static_cast<float>(Moved) * Move);
+				One.Held = Now;
+			}
+		}
+	}
+	for (int32 Index = 0; Index < All.Num(); ++Index)
+	{
+		const TArray<float>& At = All[Index].SteppedAt;
+		if (!TestTrue(FString::Printf(TEXT("player %d stepped %d times in 1.3 s, and at least 4 is expected"), Index, At.Num()),
+					  At.Num() >= 4))
+		{
+			return false;
+		}
+		TestEqual(FString::Printf(TEXT("player %d took its first step after its own delay"), Index), At[0], All[Index].First, 0.025f);
+		for (int32 Later = 1; Later < At.Num(); ++Later)
+		{
+			TestEqual(FString::Printf(TEXT("player %d took step %d a quarter of a second after the one before"), Index, Later + 1),
+					  At[Later] - At[Later - 1], Step, 0.0125f);
+		}
+	}
 	return true;
 }
 

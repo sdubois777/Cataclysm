@@ -38,6 +38,7 @@
 // For who commands a killer, so The Swarm hears a kill by one of this
 // character's minions. The demonic tree rework of 2026-11-24.
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 // The Shadow's Afterimage and Shadow Clone, the Death line's finishing slice E (2026-11-26).
 #include "AbilitySystem/CataclysmShadowImages.h"
@@ -63,6 +64,7 @@
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerClassStats.h"
 #include "Character/CataclysmExperience.h"
+#include "Dungeon/CataclysmDoubleWarning.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmCombatSummary.h"
 #include "Empire/CataclysmEmpireRun.h"
@@ -105,6 +107,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "TimerManager.h"
 #include "UObject/SoftObjectPath.h"
+#include "Save/CataclysmKeptCampaign.h"
 #include "Save/CataclysmSaveWriter.h"
 // For Reaper's Embrace's ten-piece: a minion's own blow does not cull, and a kill spawns a minion. Ruled 2026-10-19.
 #include "AbilitySystem/CataclysmMinion.h"
@@ -148,8 +151,6 @@ float ACataclysmPlayerCharacter::CapsuleRadiusCm()
 
 const TCHAR* ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat =
 	TEXT("movement_speed_reduction_suppressed");
-const TCHAR* ACataclysmPlayerCharacter::CrowdControlEndsWhenItsApplierDiesStat =
-	TEXT("crowd_control_ends_when_its_applier_dies");
 
 const TCHAR* ACataclysmPlayerCharacter::BodyMeshPath =
 	TEXT("/Game/Characters/Mannequins/Meshes/"
@@ -1048,7 +1049,7 @@ void ACataclysmPlayerCharacter::ApplyMovementSpeed(float MetresPerSecond)
 	}
 
 	Movement->MaxWalkSpeed = MetresPerSecond * CentimetresPerMetre;
-	bSkillUseSlowInTheWalkSpeed = false;
+	UseShareInTheWalkSpeed = 1.0f;
 }
 
 void ACataclysmPlayerCharacter::ApplyWalkSpeedWithTheSkillUseSlow(float MetresPerSecond, bool bSlowRemoved)
@@ -1061,16 +1062,29 @@ void ACataclysmPlayerCharacter::ApplyWalkSpeedWithTheSkillUseSlow(float MetresPe
 	// LAST, AFTER EVERY INCREASE AND EVERY OTHER SLOW. The owner's ruling of 2026-12-06: a final multiplier.
 	const UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
-	const bool bSlowed = !bSlowRemoved && Cataclysm && Cataclysm->IsSlowedBySkillUse();
-	ApplyMovementSpeed(bSlowed ? MetresPerSecond * SkillUseMovementSpeedShare : MetresPerSecond);
-	bSkillUseSlowInTheWalkSpeed = bSlowed && GetCharacterMovement() != nullptr;
+	float Share = 1.0f;
+	if (!bSlowRemoved)
+	{
+		// A HELD SWING'S OWN SHARE FIRST, and whether a use is counted is not asked then: a movement skill's press ends the
+		// count and leaves the swing held.
+		const float HeldPercent = UCataclysmStrikeSkill::HeldWalkPercentOn(this);
+		if (HeldPercent > 0.0f)
+		{
+			Share = HeldPercent / 100.0f;
+		}
+		else if (Cataclysm && Cataclysm->IsSlowedBySkillUse())
+		{
+			Share = SkillUseMovementSpeedShare;
+		}
+	}
+	ApplyMovementSpeed(MetresPerSecond * Share);
+	UseShareInTheWalkSpeed = GetCharacterMovement() ? Share : 1.0f;
 }
 
 float ACataclysmPlayerCharacter::WalkSpeedToKeepPaceWithCm() const
 {
-	// THE SPEED NOW, WITH THE SLOW TAKEN BACK OUT WHEN IT IS IN IT. The share is a constant above nought.
-	const float Now = Super::WalkSpeedToKeepPaceWithCm();
-	return bSkillUseSlowInTheWalkSpeed ? Now / SkillUseMovementSpeedShare : Now;
+	// THE SPEED NOW, WITH THE SLOW TAKEN BACK OUT. The share is above nought: 1, the constant, or a row's figure.
+	return Super::WalkSpeedToKeepPaceWithCm() / UseShareInTheWalkSpeed;
 }
 
 void ACataclysmPlayerCharacter::OnMovementSpeedChanged(const FOnAttributeChangeData& Data)
@@ -1324,6 +1338,13 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 		return;
 	}
 
+	// NOR DAMAGE THAT IS NOT A HIT, which one of the Masochist tree's novas deals: "It is not a hit". The owner's edit of
+	// 2026-12-21. The kill such damage makes is still this character's kill.
+	if (Notice.bNotAHit)
+	{
+		return;
+	}
+
 	// BUT ONE OF FLURRY OF THE DEAD'S EXTRA STRIKES GOES ON, AS ANY HIT: the project owner's ruling of 2026-11-26 ("yes",
 	// its extra strikes do trigger on-hit effects), so each raises `hit_dealt` and `critical_strike` and pays a critical
 	// strike's Fervour. The bundle had returned here for it, by an earlier ruling the owner's replaced.
@@ -1400,10 +1421,12 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	const int32 WasCriticalForHitDealt = Acting->SetHitBeingAnnouncedCritical(Notice.bCritical ? 1 : 0);
 	// WHETHER THIS IS A HIT OF THE WEARER'S, held around every event this function raises for it, for the two drawbacks
 	// that change the chance rolls made for a hit (`CataclysmChanceRolls`). Not a follower's blow and not a blow returned
-	// for a blow taken, as the coordinating session ruled on 2026-12-18 (R3). The new-code drawbacks' slice 5. ONE OF
+	// for a blow taken, as the coordinating session ruled on 2026-12-18 (R3), unless Reciprocity makes it strike as this
+	// character's own hits do. The new-code drawbacks' slice 5. ONE OF
 	// THE TWO THINGS HERE THAT STILL TELL A FOLLOWER'S BLOW APART: the drawbacks' own question, not an effect.
-	const int32 WasTheWearers = Acting->SetHitBeingAnnouncedAsTheWearers(
-		!bAFollowersBlow && !Notice.bRetaliation ? (Notice.bCritical ? 1 : 0) : -1);
+	const bool bThisCharactersHit = !bAFollowersBlow && (!Notice.bRetaliation || Notice.bReturnedAsAHit);
+	const int32 WasTheWearers =
+		Acting->SetHitBeingAnnouncedAsTheWearers(bThisCharactersHit ? (Notice.bCritical ? 1 : 0) : -1);
 	ON_SCOPE_EXIT { Acting->SetHitBeingAnnouncedAsTheWearers(WasTheWearers); };
 	// AND THE MULTIPLIER IT WAS DEALT AT, for an `echo_hit_later` echo struck at it (issue #3258, 2026-12-11).
 	const float WasCritMultiplier = Acting->SetHitBeingAnnouncedCritMultiplier(Notice.CritMultiplier);
@@ -1418,6 +1441,9 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 		bAFollowersBlow ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Notice.DealtBy))
 						: Acting;
 	const bool bFirstOfTheAttack = !Notice.bRetaliation && WhoseAttack && WhoseAttack->TakeAttacksFirstHit();
+	// AND THE HIT AGAIN LATER, WHILE A BUFF SAYS SO: the Void Dagger's Hollow Edge, 2026-12-22. Before the rows act, so
+	// it is this hit's figures that are held and not those of a blow a row deals.
+	Acting->RepeatThisHitLater(Notice.Target, EventTags);
 	Acting->ActOnEvent(FName(TEXT("hit_dealt")), EventTags,
 					   /*EventAmount=*/Notice.DealtToHealth, /*bLanded=*/true,
 					   Notice.Target);
@@ -1425,6 +1451,14 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	Acting->SetHitBeingAnnouncedCritical(WasCriticalForHitDealt);
 	Acting->SetHitBeingAnnouncedSent(WasHitSent);
 	Acting->SetAttackBeingAnnouncedSent(WasSent);
+
+	// AND A HIT ON A BOSS STARTS THE SINGULARITY'S WAIT BEFORE DECAY AGAIN, as a move of an enemy does: "Fervour decays at
+	// 5 per second after 4 seconds without either" (2026-12-21). HERE, ON EXACTLY THE HITS THAT RAISE `hit_dealt`, because
+	// the 1 Fervour such a hit pays is a row on that event under `target_is_boss`, which asks `IsBoss` as this does.
+	if (const ACataclysmEnemyCharacter* Struck = Cast<ACataclysmEnemyCharacter>(Notice.Target); Struck && Struck->IsBoss())
+	{
+		Acting->NoteMoveDecayRestarted();
+	}
 
 	// AND FERVOUR FOR A BLOW CREDITED TO THIS CHARACTER: the Berserker's Frenzy, "all melee hits generate 2 additional
 	// Fervour", a row scoped to melee under `in_frenzy`, read with the blow's tags. The Berserker's states, 2026-11-25. A
@@ -1494,6 +1528,14 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// slice C4d2 (2026-11-25). After the hit's own rows, so the kill's rows act on a hit already heard. A follower's hit
 	// credited here under Conduit counts (2026-12-20).
 	UCataclysmFervour::CountAHitOnABoss(Acting, Notice.Target);
+
+	// AND THE CHARACTER'S MINIONS NEAR THE ENEMY STRIKE IT TOO, once this hit's damage is written: Strength in Numbers, the
+	// Necromancer's tree edit of 2026-12-21. A follower's hit credited here under Conduit counts, as it does for every other
+	// rule above, BUT NOT ONE OF THOSE STRIKES: they "never set off more of them".
+	if (!Notice.bStrikeWithTheSummoner)
+	{
+		UCataclysmNecromancerArmy::NoteYourHit(this, Notice.Target);
+	}
 }
 
 void ACataclysmPlayerCharacter::OnSkillWasUsed(
@@ -1888,9 +1930,10 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		// follower's kill made this character's for everything the Soul Collector tree asks, which the starting node
 		// grants since the keystone rework (issue #2951). Never for a kill this character made, which the block above
 		// has paid.
+		bool bCreditedAsAKill = Notice.Killer == this;
 		if (Notice.Killer != this && Notice.Victim)
 		{
-			UCataclysmFervour::CreditAFollowersKill(Acting, this, Notice);
+			bCreditedAsAKill = UCataclysmFervour::CreditAFollowersKill(Acting, this, Notice);
 		}
 
 		// AND LONG HOLD, BEFORE WRUNG OUT BELOW CAN BUY ANYTHING. Issue #1515.
@@ -1975,10 +2018,18 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		// OWN RADIUS, which is not the worn row's three metres:
 		// `UCataclysmFervour::GainOnEnemyDeathNearby` holds the ten the sentence
 		// states. 100 centimetres to the metre.
-		if (IsAnEnemysDeath(this, Notice))
+		//
+		// AND, FOR A KILL OF ONE OF ITS MINIONS FURTHER AWAY, the Necromancer's own half: "or to one of your minions"
+		// (the owner's tree edit of 2026-12-21).
+		//
+		// NOT FOR A KILL CREDITED TO THIS CHARACTER WHILE COLD BLOOD'S SKILL ENCHANTMENT TAKES ITS KILLS FOR TIME, "your
+		// kills give no Fervour" (DTH-SW-P-4, 2026-12-21). A death somebody else made near it still pays.
+		if (IsAnEnemysDeath(this, Notice)
+			&& !(bCreditedAsAKill && UCataclysmSelfBuffSkill::TakingKillsForTime(Acting)))
 		{
 			UCataclysmFervour::GainOnEnemyDeathNearby(
-				Acting, FVector::Dist(GetActorLocation(), Notice.Location) / 100.0f);
+				Acting, FVector::Dist(GetActorLocation(), Notice.Location) / 100.0f,
+				UCataclysmCombatEvents::IsAKillByAFollowerOf(this, Notice));
 		}
 	}
 
@@ -1987,9 +2038,8 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 	// returns for a death this character did not cause. `UCataclysmRemains::HearDeath` asks the team itself.
 	UCataclysmRemains::HearDeath(this, Notice);
 
-	// THIS CHARACTER HAS TO BE THE KILLER. The node says "when YOU kill the
-	// enemy that applied it", so a creature dying to anything else changes
-	// nothing here.
+	// THIS CHARACTER HAS TO BE THE KILLER for what is left: the node below says
+	// "Killing an enemy".
 	if (Notice.Killer != this || !Notice.Victim)
 	{
 		return;
@@ -2002,67 +2052,13 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		return;
 	}
 
-	// ASKED THROUGH THE STAT PIPELINE WITH THE ATTRIBUTE AS THE FALLBACK, the
-	// way every flag in this project is read. This row carries no condition
-	// today, so the attribute would answer correctly -- but a read off the
-	// attribute is what has failed four times here when a row later gained one,
-	// and the fallback makes the pipeline read cost nothing.
-	const float Ends = Cataclysm->StatForSkill(
-		FName(CrowdControlEndsWhenItsApplierDiesStat), FGameplayTagContainer(),
-		Cataclysm->GetNumericAttribute(
-			UCataclysmCombatAttributeSet::
-				GetCrowdControlEndsWhenItsApplierDiesAttribute()));
-	if (Ends > 0.0f)
-	{
-		EndCrowdControlAppliedBy(Notice.Victim);
-	}
-
-	// AND A KILL MAY BUY HEALTH WITH FERVOUR. Issue #1515.
+	// A KILL MAY BUY HEALTH WITH FERVOUR. Issue #1515.
 	// `Ravager_basic_d_c1` Wrung Out: "Killing an enemy spends 5 Fervour to
 	// restore 1% of your maximum health per point."
-	//
-	// THE CLAUSE ABOVE RETURNED EARLY UNTIL THIS WAS ADDED, and that early
-	// return is exactly what would have silenced this: every kill by a
-	// character without Nothing Moves You returned before reaching it. The two
-	// rules are independent -- one ends a stun, the other restores health --
-	// so neither may stop the other from running.
 	//
 	// ITS RETURN VALUE IS DROPPED. Zero is the ordinary answer for every
 	// character in the game, and it is returned for tests.
 	UCataclysmFervour::RestoreHealthOnKill(Cataclysm);
-}
-
-void ACataclysmPlayerCharacter::EndCrowdControlAppliedBy(const AActor* Applier)
-{
-	UCataclysmAbilitySystemComponent* Cataclysm =
-		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
-	if (!Cataclysm || !Applier)
-	{
-		return;
-	}
-
-	// THE STUN TAG AND NOT THE IMMUNITY TAG. `ApplyStun` applies both: the
-	// stun, which is done TO this character, and a StunImmune tag which
-	// protects it from being stunned again for five seconds. Ending the second
-	// would leave the character re-stunnable sooner than before, which is the
-	// opposite of what the node promises.
-	FGameplayTagContainer Wanted;
-	Wanted.AddTag(UCataclysmSkillEffects::StunnedTag());
-
-	// THE INSTIGATOR IS COMPARED AND THAT IS THE WHOLE RULE. Without it this
-	// would end every stun on the character, including ones applied by enemies
-	// still alive and never touched -- a far larger node than the sentence.
-	for (const FActiveGameplayEffectHandle& Handle :
-		 Cataclysm->GetActiveEffects(
-			 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(Wanted)))
-	{
-		const FActiveGameplayEffect* Effect =
-			Cataclysm->GetActiveGameplayEffect(Handle);
-		if (Effect && Effect->Spec.GetContext().GetInstigator() == Applier)
-		{
-			Cataclysm->RemoveActiveGameplayEffect(Handle);
-		}
-	}
 }
 
 void ACataclysmPlayerCharacter::OnCrippleChanged(const FGameplayTag /*Tag*/, int32 /*NewCount*/)
@@ -2085,14 +2081,9 @@ void ACataclysmPlayerCharacter::OnSkillUseSlowChanged(bool /*bIsSlowed*/)
 	RefreshMovementSpeed();
 }
 
-void ACataclysmPlayerCharacter::RefreshMovementSpeed()
+float ACataclysmPlayerCharacter::MovementSpeedOf(const UCataclysmAbilitySystemComponent& Holder,
+												 bool bNothingMayReduceIt)
 {
-	const UAbilitySystemComponent* AbilitySystem = GetAbilitySystemComponent();
-	if (!AbilitySystem)
-	{
-		return;
-	}
-
 	// THE ATTRIBUTE IS THE FALLBACK AND NOT THE ANSWER. `StatForSkill` returns
 	// it unchanged for a character whose movement speed has no modifier at all,
 	// which is every character until one is granted, so nothing without a
@@ -2101,8 +2092,89 @@ void ACataclysmPlayerCharacter::RefreshMovementSpeed()
 	// AN EMPTY TAG CONTAINER, BECAUSE THERE IS NO SKILL IN HAND. Movement speed
 	// is a property of the character rather than of anything it is doing, so the
 	// only question being asked here is the character's own state.
-	const float FromAttribute = AbilitySystem->GetNumericAttribute(
+	const float FromAttribute = Holder.GetNumericAttribute(
 		UCataclysmCombatAttributeSet::GetMovementSpeedAttribute());
+	const float Asked = Holder.StatForSkill(FName(TEXT("movement_speed")),
+											FGameplayTagContainer(),
+											FromAttribute);
+	if (!bNothingMayReduceIt)
+	{
+		return Asked;
+	}
+
+	// THE REDUCING ROWS ARE DROPPED, THE EARNED ONES KEPT, AND THE DIFFERENCE
+	// IS NOT ACADEMIC. Flooring the answer at the attribute would take away a
+	// node's +20% along with a Singularity Well's -40% and leave the character
+	// at their base speed; the row says the reduction does not apply, not that
+	// the bonus does not either.
+	//
+	// ROW BY ROW, NOT BY FLOORING THE SUMS, SINCE 2026-11-24. The coordinating
+	// session's ruling that day, on the Ravager tree rework's Relentless ("Your
+	// Movement Speed and Attack Speed cannot be reduced by any effect"):
+	// "cannot be reduced" means every reducing row is ignored on its own and
+	// every bonus still counts, the same for both speeds. Until then each
+	// bucket was summed first and the sum floored -- Flat at 0, the increases at
+	// 0, the "more" product at 1 -- so +12% beside -40% in the increased bucket
+	// summed to -28% and was floored to nothing, and the earned 12% was lost
+	// with the reduction. Now each row is judged by its own sign before
+	// anything is summed: a flat, an increase or a "more" stating a figure
+	// below nought is a reduction, and so is a removal, and only those are
+	// dropped. `UCataclysmBasicAttack::AttackSpeedAfterSlows` does the same for
+	// attack speed. A scaled row's sign is its value's, since every scale
+	// counts whole steps of nought or more.
+	//
+	// ONLY WHEN THE CALLER SAYS NOTHING MAY REDUCE IT. A character without that
+	// -- every character slowed by a creature, a dungeon rule or Cripple outside
+	// Relentless, Unstoppable's crowd, Nothing Moves You's 50 Fervour and an
+	// immunity to Slow -- still sums its rows as the pipeline does, above.
+	//
+	// A SECOND PIPELINE PASS RATHER THAN ARITHMETIC ON THE FIRST ANSWER. The
+	// single number `StatForSkill` returns cannot be taken apart again -- a
+	// figure below the base could be a reduction or a small base, and nothing
+	// in it says which. The rows say which, so they are what gets asked.
+	const FCataclysmStatInputs* Inputs =
+		Holder.GetStatInputs(FName(TEXT("movement_speed")));
+	if (!Inputs)
+	{
+		// NO STAT LINE MEANS NOTHING TO DROP, so the answer above already is the
+		// speed. That is every character before its first refresh.
+		return Asked;
+	}
+
+	TArray<FCataclysmStatModifier> Earned;
+	Earned.Reserve(Inputs->Modifiers.Num());
+	for (const FCataclysmStatModifier& Row : Inputs->Modifiers)
+	{
+		if (Row.Bucket != ECataclysmStatBucket::Removed && Row.Value >= 0.0f)
+		{
+			Earned.Add(Row);
+		}
+	}
+
+	// THE CONDITION STATE IS BUILT THE WAY `StatForSkill` BUILDS IT, and that is
+	// not a detail. `CurrentConditions()` on its own knows nothing about who is
+	// standing nearby, so Unstoppable's row -- which asks for an enemy within
+	// four metres -- would never be satisfied and the whole clause would do
+	// nothing while every test that grants the stat unconditionally still
+	// passed. `WithEnemiesInReach` is what fills those distances in, and only
+	// when a row in the list actually asks.
+	const FCataclysmStatBreakdown Breakdown = UCataclysmStatPipeline::Evaluate(
+		Inputs->Base, Earned, FGameplayTagContainer(),
+		Holder.WithEnemiesInReach(
+			Earned,
+			UCataclysmAbilitySystemComponent::WithTargetState(
+				Earned, /*Target=*/nullptr,
+				Holder.CurrentConditions())));
+	return FMath::Max(Breakdown.Final, 0.0f);
+}
+
+void ACataclysmPlayerCharacter::RefreshMovementSpeed()
+{
+	const UAbilitySystemComponent* AbilitySystem = GetAbilitySystemComponent();
+	if (!AbilitySystem)
+	{
+		return;
+	}
 
 	UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
@@ -2135,14 +2207,12 @@ void ACataclysmPlayerCharacter::RefreshMovementSpeed()
 
 	if (!Cataclysm)
 	{
-		// NO ABILITY SYSTEM OF OURS, SO NO USE IS COUNTED and there is no slow to apply.
+		// NO ABILITY SYSTEM OF OURS, SO NO STAT LINE TO ASK, and no use is counted, so there is no slow to apply.
+		const float FromAttribute = AbilitySystem->GetNumericAttribute(
+			UCataclysmCombatAttributeSet::GetMovementSpeedAttribute());
 		ApplyWalkSpeedWithTheSkillUseSlow(FromAttribute * (bImmuneToSlow ? 1.0f : Crippled), /*bSlowRemoved=*/true);
 		return;
 	}
-
-	const float Asked = Cataclysm->StatForSkill(FName(TEXT("movement_speed")),
-												FGameplayTagContainer(),
-												FromAttribute);
 
 	// NOTHING MAY LOWER THIS CHARACTER'S SPEED, IF A NODE SAYS SO. Issue #1515.
 	// `Ravager_keystone_d_kA` Relentless says it always; the third clause of
@@ -2165,79 +2235,16 @@ void ACataclysmPlayerCharacter::RefreshMovementSpeed()
 	const bool bSkillUseSlowRemoved = Suppressed > 0.0f;
 	if (Suppressed <= 0.0f && !bImmuneToSlow)
 	{
-		ApplyWalkSpeedWithTheSkillUseSlow(Asked * Crippled * AuraFactor, bSkillUseSlowRemoved);
+		ApplyWalkSpeedWithTheSkillUseSlow(
+			MovementSpeedOf(*Cataclysm, /*bNothingMayReduceIt=*/false) * Crippled * AuraFactor, bSkillUseSlowRemoved);
 		return;
 	}
 
-	// THE REDUCING ROWS ARE DROPPED, THE EARNED ONES KEPT, AND THE DIFFERENCE
-	// IS NOT ACADEMIC. Flooring the answer at the attribute would take away a
-	// node's +20% along with a Singularity Well's -40% and leave the character
-	// at their base speed; the row says the reduction does not apply, not that
-	// the bonus does not either.
-	//
-	// ROW BY ROW, NOT BY FLOORING THE SUMS, SINCE 2026-11-24. The coordinating
-	// session's ruling that day, on the Ravager tree rework's Relentless ("Your
-	// Movement Speed and Attack Speed cannot be reduced by any effect"):
-	// "cannot be reduced" means every reducing row is ignored on its own and
-	// every bonus still counts, the same for both speeds. Until then each
-	// bucket was summed first and the sum floored -- Flat at 0, the increases at
-	// 0, the "more" product at 1 -- so +12% beside -40% in the increased bucket
-	// summed to -28% and was floored to nothing, and the earned 12% was lost
-	// with the reduction. Now each row is judged by its own sign before
-	// anything is summed: a flat, an increase or a "more" stating a figure
-	// below nought is a reduction, and so is a removal, and only those are
-	// dropped. `UCataclysmBasicAttack::AttackSpeedAfterSlows` does the same for
-	// attack speed. A scaled row's sign is its value's, since every scale
-	// counts whole steps of nought or more.
-	//
-	// ONLY UNDER THE FLAG. A character without it -- every character slowed by
-	// a creature, a dungeon rule or Cripple outside Relentless, Unstoppable's
-	// crowd and Nothing Moves You's 50 Fervour -- still sums its rows as the
-	// pipeline does, above. The flag is one stat for all three of those
-	// clauses, so all three now read the way Relentless does.
-	//
-	// A SECOND PIPELINE PASS RATHER THAN ARITHMETIC ON THE FIRST ANSWER. The
-	// single number `StatForSkill` returns cannot be taken apart again -- a
-	// figure below the base could be a reduction or a small base, and nothing
-	// in it says which. The rows say which, so they are what gets asked.
-	const FCataclysmStatInputs* Inputs =
-		Cataclysm->GetStatInputs(FName(TEXT("movement_speed")));
-	if (!Inputs)
-	{
-		// NO STAT LINE MEANS NOTHING TO DROP, so the answer above already is the
-		// speed. That is every character before its first refresh.
-		ApplyWalkSpeedWithTheSkillUseSlow(Asked * AuraFactor, bSkillUseSlowRemoved);
-		return;
-	}
-
-	TArray<FCataclysmStatModifier> Earned;
-	Earned.Reserve(Inputs->Modifiers.Num());
-	for (const FCataclysmStatModifier& Row : Inputs->Modifiers)
-	{
-		if (Row.Bucket != ECataclysmStatBucket::Removed && Row.Value >= 0.0f)
-		{
-			Earned.Add(Row);
-		}
-	}
-
-	// THE CONDITION STATE IS BUILT THE WAY `StatForSkill` BUILDS IT, and that is
-	// not a detail. `CurrentConditions()` on its own knows nothing about who is
-	// standing nearby, so Unstoppable's row -- which asks for an enemy within
-	// four metres -- would never be satisfied and the whole clause would do
-	// nothing while every test that grants the stat unconditionally still
-	// passed. `WithEnemiesInReach` is what fills those distances in, and only
-	// when a row in the list actually asks.
-	const FCataclysmStatBreakdown Breakdown = UCataclysmStatPipeline::Evaluate(
-		Inputs->Base, Earned, FGameplayTagContainer(),
-		Cataclysm->WithEnemiesInReach(
-			Earned,
-			UCataclysmAbilitySystemComponent::WithTargetState(
-				Earned, /*Target=*/nullptr,
-				Cataclysm->CurrentConditions())));
-
-	// THE TREES BASE'S ROW-BY-ROW ANSWER (issue #2912) TIMES THE AURA'S SHARE (`AuraFactor`, the damage-type auras),
-	// as the other two paths above multiply theirs. Resolved in bundle 1, 2026-11-25.
-	ApplyWalkSpeedWithTheSkillUseSlow(FMath::Max(Breakdown.Final, 0.0f) * AuraFactor, bSkillUseSlowRemoved);
+	// NOTHING MAY REDUCE IT: THE ROW-BY-ROW ANSWER (issue #2912), with the reducing rows dropped and Cripple and Wither left
+	// out, TIMES THE AURA'S SHARE (`AuraFactor`, the damage-type auras), as the other path above multiplies its own. The flag
+	// is one stat for all three clauses that set it, so all three read the way Relentless does.
+	ApplyWalkSpeedWithTheSkillUseSlow(MovementSpeedOf(*Cataclysm, /*bNothingMayReduceIt=*/true) * AuraFactor,
+									  bSkillUseSlowRemoved);
 }
 
 bool ACataclysmPlayerCharacter::MovementSpeedCanChangeUnannounced() const
@@ -2371,6 +2378,20 @@ void ACataclysmPlayerCharacter::HealthChanged()
 
 void ACataclysmPlayerCharacter::HandleDeath()
 {
+	// WHETHER THE PLAYER'S CORRUPTED DOUBLE KILLED THEM, SAID BEFORE THE WRITE BELOW, which keeps it with the walk: a death
+	// by the double loses the run, and the run is lost when the character stands back up, `RespawnDelaySeconds` later. A
+	// player who quits inside those seconds loads this record, and it is the only thing that says who killed them. Issue
+	// #2693. Not for a character already dead, whose cause is settled.
+	if (const UCataclysmAbilitySystemComponent* Dying =
+			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
+		Dying && !UCataclysmSkillEffects::IsDead(this) && FCataclysmDoublesDamage::IsKilling(*Dying))
+	{
+		if (ACataclysmDungeonGameMode* DyingIn = ACataclysmDungeonGameMode::InWorld(GetWorld()))
+		{
+			DyingIn->NoteThePlayerKilledByTheDouble();
+		}
+	}
+
 	// THE SAVE IS WRITTEN FIRST, SYNCHRONOUSLY, AND BEFORE THE CHARACTER IS
 	// EVEN MARKED DEAD. `docs/Save_System_Design.md` section 6 names this as
 	// the one rule that cannot be relaxed: for a Hardcore character, death is
@@ -2814,8 +2835,9 @@ void ACataclysmPlayerCharacter::Revive()
 	// everything above, so the hand-over holds the character standing, whole and paid for. The notice above goes with
 	// this level; the empire map in the capital shows the same words. Issue #2733 slice 3, ruled 2026-11-17. A death
 	// that ended no walk -- with no dungeon bound, or under the playtest switch -- stands the player back up here, as
-	// before. A death in an arena of the Cataclysm's own dungeon ends the walk and loses the run since issue #3034, so
-	// it comes here too, and the capital is the next run's, begun at the same tier.
+	// before. A death in an arena of the Cataclysm's own dungeon ends the walk and loses the run since issue #3034, and
+	// so does a death by the player's corrupted double in any dungeon of the empire since issue #2693, so both come here
+	// too, and the capital is the next run's, begun at the same tier.
 	if (WalkEndedIn != nullptr)
 	{
 		WalkEndedIn->ReturnToTheCapital();
@@ -2919,6 +2941,28 @@ void ACataclysmPlayerCharacter::NoteSkillsAddedToThePool(const TArray<FCataclysm
 	SkillPoolNotice = SkillPoolNoticeFor(Weapon, Built, NotBuilt);
 	SkillPoolNoticePostedAt = GetWorld() ? static_cast<float>(GetWorld()->GetTimeSeconds()) : 0.0f;
 	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::SkillsAddedLine(Weapon, Built, NotBuilt));
+}
+
+void ACataclysmPlayerCharacter::PostDoubleWarning(const FString& Words)
+{
+	DoubleWarning = Words;
+	DoubleWarningPostedAt = GetWorld() ? static_cast<float>(GetWorld()->GetTimeSeconds()) : 0.0f;
+}
+
+bool ACataclysmPlayerCharacter::DoubleWarningIsUpAt(float WorldSeconds) const
+{
+	// UP FROM THE MOMENT IT WAS POSTED UNTIL ITS SECONDS AFTER IT, both ends included, as the two notices beside it.
+	if (DoubleWarningPostedAt < 0.0f || DoubleWarning.IsEmpty())
+	{
+		return false;
+	}
+	const float Since = WorldSeconds - DoubleWarningPostedAt;
+	return Since >= 0.0f && Since <= FCataclysmDoubleWarning::Seconds;
+}
+
+FString ACataclysmPlayerCharacter::DoubleWarningAt(float WorldSeconds) const
+{
+	return DoubleWarningIsUpAt(WorldSeconds) ? DoubleWarning : FString();
 }
 
 bool ACataclysmPlayerCharacter::DeathCostNoticeIsUpAt(float WorldSeconds) const
@@ -3724,7 +3768,7 @@ void ACataclysmPlayerCharacter::InitAbilityActorInfo()
 	ActionEventHandle = ASC->OnActionEvent.AddUObject(
 		this, &ACataclysmPlayerCharacter::OnActionEvent);
 
-	// AND A DEATH ANYWHERE REACHES NOTHING MOVES YOU. Issue #1515. Bound here
+	// AND A DEATH ANYWHERE REACHES `OnSomethingDied`. Issue #1515. Bound here
 	// with the attribute delegates because it is the same kind of thing: an
 	// event this character has to notice, which no attribute write announces.
 	//
@@ -4386,25 +4430,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmSpendAttributeP
 				return;
 			}
 
-			// THE STAT LINE IS REBUILT, NOT NUDGED. An attribute scales sixteen
-			// stats through game/Data/Attributes.csv and several of those have
-			// gear increases of their own, so the only correct answer is to run
-			// the whole pipeline again.
-			using namespace CataclysmEquipConsole;
-			if (ACataclysmPlayerCharacter* Character = Player(World, Ar))
-			{
-				if (Character->GetEquipment())
-				{
-					// RefreshAttributes AND NOT OnEquipmentChanged, although the
-					// latter would work. Nothing about what is worn changed, and
-					// a call named for equipment would say it did. It also
-					// leaves the pools where they are, so spending a point into
-					// Vitality raises maximum health without healing anybody.
-					Character->GetEquipment()->RefreshAttributes(
-						Character->GetAbilitySystemComponent());
-				}
-			}
-
+			// THE STAT LINE IS WORKED OUT AGAIN BY THE SPEND ITSELF, since 2026-12-21. This command did it here until
+			// then, and the character sheet, which spends through the same function, did not.
 			Ar.Logf(TEXT("Spent %d into %s. %d of %d points now unspent."),
 					Count, *Args[0], PlayerState->AttributePointsUnspent(),
 					PlayerState->AttributePointsAvailable());
@@ -4412,7 +4439,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmSpendAttributeP
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetAttributePoints(
 	TEXT("Cataclysm.ResetAttributePoints"),
-	TEXT("Take back every spent attribute point."),
+	TEXT("Take back every spent attribute point, for nothing. The character sheet's "
+		 "Respec button does it for days of the run."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
@@ -4425,21 +4453,6 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetAttributeP
 			}
 
 			PlayerState->ResetAttributePoints();
-
-			using namespace CataclysmEquipConsole;
-			if (ACataclysmPlayerCharacter* Character = Player(World, Ar))
-			{
-				if (Character->GetEquipment())
-				{
-					// RefreshAttributes AND NOT OnEquipmentChanged, although the
-					// latter would work. Nothing about what is worn changed, and
-					// a call named for equipment would say it did. It also
-					// leaves the pools where they are, so spending a point into
-					// Vitality raises maximum health without healing anybody.
-					Character->GetEquipment()->RefreshAttributes(
-						Character->GetAbilitySystemComponent());
-				}
-			}
 
 			Ar.Logf(TEXT("Returned every point. %d unspent."),
 					PlayerState->AttributePointsUnspent());
@@ -4595,6 +4608,11 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowDebt(
 				Ar.Logf(TEXT("  which is %.1f%% of maximum health, and that is "
 							 "what the damage bonuses read"),
 						Owed / Maximum * 100.0f);
+				if (ASC->HealthOwedCountsAsMissing())
+				{
+					Ar.Logf(TEXT("  Deficit: it counts as missing, so every rule on how low health is reads %.1f%%."),
+							Debt::HealthCountedPercent(ASC));
+				}
 			}
 
 			const bool bOnlyAKill = Debt::IsClearedOnlyByAKill(ASC);
@@ -5374,8 +5392,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmChoosePassiveOp
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetPassivePoints(
 	TEXT("Cataclysm.ResetPassivePoints"),
-	TEXT("Return every passive point, and every capstone choice with them. "
-		 "What the Trainer sells, at a cost in days nothing charges yet."),
+	TEXT("Return every passive point, and every capstone choice with them, for "
+		 "nothing. The passive tree's Respec button does it for days of the run."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
@@ -5388,7 +5406,12 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmResetPassivePoi
 			}
 
 			const int32 Returned = PlayerState->GetPassiveAllocation().Total();
-			PlayerState->ResetPassivePoints();
+			FString Reason;
+			if (!PlayerState->ResetPassivePoints(Reason))
+			{
+				Ar.Logf(TEXT("Refused: %s"), *Reason);
+				return;
+			}
 			Ar.Logf(TEXT("%d passive point%s returned. %d to spend."), Returned,
 					Returned == 1 ? TEXT("") : TEXT("s"),
 					PlayerState->PassivePointsUnspent());
@@ -6051,8 +6074,9 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmEnterDungeon(
 			// "NO CITY" IS THE CATACLYSM BOSS DUNGEON'S, which stands on none since
 			// 2026-11-02 (issue #1324 slice 6b). It said "nowhere" until then.
 			// THE DAYS ARE THE WALK'S AS THE RUN CHARGES THEM, with any city upgrade and the empire upgrade tree, since
-			// issue #2741 slice 4; it printed the floors as the days until then.
-			Ar.Logf(TEXT("Walking dungeon %d on %s: %d floors, so %.1f days if you "
+			// issue #2741 slice 4; it printed the floors as the days until then. WHOLE DAYS since 2026-12-21, the walk's
+			// own figure; it printed a tenth until then.
+			Ar.Logf(TEXT("Walking dungeon %d on %s: %d floors, so %.0f days if you "
 						 "clear it. Day %d."),
 					DungeonId,
 					City ? *City->Name : TEXT("no city"),
@@ -6086,6 +6110,72 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmLeaveDungeon(
 			// sentence as a Walk press mid-walk, and no override. Until then this left the walk, its days run and the
 			// dungeon still standing.
 			Ar.Log(FCataclysmWalkFromTheScreen::NoLeavingEarlyText(Mode->EmpireDungeonId));
+		}));
+
+static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmPracticeBoss(
+	TEXT("Cataclysm.PracticeBoss"),
+	TEXT("Fight one Cataclysm's boss in its own arena: Cataclysm.PracticeBoss <Cataclysm> <difficulty tier 1-8>, for "
+		 "example Cataclysm.PracticeBoss Void 1. The character and its run are saved first and loaded again when the fight "
+		 "ends, won or lost, and nothing of the fight is saved. Cataclysm.PracticeBoss end stops it."),
+	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
+		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
+		{
+			ACataclysmGameMode* Mode = World ? World->GetAuthGameMode<ACataclysmGameMode>() : nullptr;
+			if (!Mode)
+			{
+				Ar.Log(TEXT("Nobody is playing in this level. Continue a character first."));
+				return;
+			}
+
+			if (Args.Num() == 1 && Args[0].Equals(TEXT("end"), ESearchCase::IgnoreCase))
+			{
+				UCataclysmKeptCampaign* Campaign = UCataclysmKeptCampaign::In(World);
+				Ar.Log(Campaign && Campaign->GiveBack()
+						   ? TEXT("The practice fight is over. The character is loaded again as it was before it.")
+						   : TEXT("No practice fight is under way."));
+				return;
+			}
+
+			ECataclysmType Cataclysm = ECataclysmType::None;
+			TArray<FString> Names;
+			for (const ECataclysmType Each : UCataclysmRoster::All())
+			{
+				Names.Add(UCataclysmRoster::NameFor(Each).ToString());
+				if (Args.Num() == 2 && Names.Last().Equals(Args[0], ESearchCase::IgnoreCase))
+				{
+					Cataclysm = Each;
+				}
+			}
+			const int32 Tier = Args.Num() == 2 ? FCString::Atoi(*Args[1]) : 0;
+			if (Cataclysm == ECataclysmType::None || Tier < ACataclysmGameMode::LowestDifficultyTier
+				|| Tier > ACataclysmGameMode::HighestDifficultyTier)
+			{
+				Ar.Logf(TEXT("Name a Cataclysm and a difficulty tier from %d to %d, for example Cataclysm.PracticeBoss Void 1. "
+							 "The Cataclysms are %s."),
+						ACataclysmGameMode::LowestDifficultyTier, ACataclysmGameMode::HighestDifficultyTier,
+						*FString::Join(Names, TEXT(", ")));
+				return;
+			}
+
+			// THE DEVELOPER'S VARIABLE WINS OVER ANY RUN'S TIER (`ACataclysmGameMode::DifficultyTierFor`), so while it is
+			// set the fight would not be at the tier asked for.
+			const IConsoleVariable* Override = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.DifficultyTier"));
+			if (Override && Override->GetInt() > 0 && Override->GetInt() != Tier)
+			{
+				Ar.Logf(TEXT("Cataclysm.DifficultyTier is set to %d, which would decide the fight's tier. Set it to 0 first."),
+						Override->GetInt());
+				return;
+			}
+
+			const FString Refusal = Mode->BeginPracticeFight(Cataclysm, Tier);
+			if (!Refusal.IsEmpty())
+			{
+				Ar.Log(Refusal);
+				return;
+			}
+			Ar.Logf(TEXT("The %s Cataclysm's boss at tier %d. Nothing of this fight is saved. Cataclysm.PracticeBoss end stops "
+						 "it."),
+					*UCataclysmRoster::NameFor(Cataclysm).ToString(), Tier);
 		}));
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmShowResistances(

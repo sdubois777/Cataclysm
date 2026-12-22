@@ -2711,10 +2711,10 @@ bool FCataclysmBruteFinishesItsAbilitiesTest::RunTest(const FString&)
 			ACataclysmBruteCharacter::LandsAtSecondsFor(
 				ACataclysmBruteCharacter::StompWindUpSeconds),
 			1.40f, 0.001f);
-		TestEqual(TEXT("and the rock throw lands at its 1.00 s telegraph"),
+		TestEqual(TEXT("and the rock throw lands at its 1.67 s telegraph"),
 			ACataclysmBruteCharacter::LandsAtSecondsFor(
 				ACataclysmBruteCharacter::RockThrowWindUpSeconds),
-			1.00f, 0.001f);
+			1.67f, 0.001f);
 
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("The Paragon art is absent, so only the no-art half of this "
 					 "test ran. Install the pack to exercise the rest."));
@@ -2884,14 +2884,11 @@ bool FCataclysmBruteFinishesItsAbilitiesTest::RunTest(const FString&)
 		Brute.Actor->LastPlayedMontage.Get(),
 		Brute.Actor->RockThrowMontage.Get());
 
-	// THE RIP CLIP IS LONGER THAN ITS TELEGRAPH, which is the opposite problem
-	// to the stomp's: at authored speed the rock has not come free by the time
-	// the throw lands. The montage is compressed to fit, so its rate is above
-	// one. This is the case that the "start the montage late" scheme in issue
-	// #412's comment could not express at all, because the offset it asks for is
-	// negative here.
-	TestTrue(TEXT("and compresses it so the rock is free by the time it throws"),
-		Brute.Actor->LastPlayedMontageRate > 1.0f);
+	// AT THE SPEED IT WAS MADE AT, because its telegraph is as long as it is.
+	// Until issue #416 the telegraph was one second and the montage was played at
+	// 1.67 to fit it.
+	TestEqual(TEXT("and plays it at the speed it was made at"),
+		Brute.Actor->LastPlayedMontageRate, 1.0f, 0.01f);
 
 	const float ThrowLandsAt = ACataclysmBruteCharacter::LandsAtSecondsFor(
 		ACataclysmBruteCharacter::RockThrowWindUpSeconds);
@@ -2909,13 +2906,10 @@ bool FCataclysmBruteFinishesItsAbilitiesTest::RunTest(const FString&)
 		ThrowDelay + ThrowImpact / Brute.Actor->LastPlayedMontageRate,
 		ThrowLandsAt, 0.01f);
 
-	// AND IT CANNOT WAIT, unlike the stomp. Tearing the rock out and swinging it
-	// overhead takes 1.672 seconds and the telegraph allows 1.000, so there is
-	// nothing to wait out and the whole montage is compressed instead. That is
-	// why it looks hurried, and it is a design question rather than an error
-	// here: issue #416.
-	TestEqual(TEXT("the throw has no time to wait and starts at once"),
-		ThrowDelay, 0.0f, 0.001f);
+	// AND IT DOES NOT WAIT, unlike the stomp: tearing the rock out and swinging it
+	// overhead takes the whole telegraph, 1.67 seconds.
+	TestEqual(TEXT("the throw has nothing to wait out and starts at once"),
+		ThrowDelay, 0.0f, 0.01f);
 
 	const int32 StartedBeforeThrowImpact = Brute.Actor->AbilityMontagesStarted;
 

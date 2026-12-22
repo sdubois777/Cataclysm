@@ -11,6 +11,7 @@
 #include "Math/Box2D.h"
 #include "CataclysmHUD.generated.h"
 
+class ACataclysmCharacterBase;
 class ACataclysmDroppedItem;
 class ACataclysmFloorObject;
 class ACataclysmEnemyCharacter;
@@ -63,6 +64,17 @@ public:
 	 * 2026-12-17; the play-in-editor window reads it during play.
 	 */
 	float HudScaleDrawn() const { return HudScale; }
+
+	/**
+	 * WHERE THE WORDS OVER A CREATURE GO, from the height of its anchor on the screen, which is where its bar starts: the
+	 * top of its name, above the bar, and the top of its status line, under it. `LineHeight` is how tall the font makes
+	 * a line at this `Scale`, the display's.
+	 */
+	static float OverheadNameTop(float AnchorY, float LineHeight, float Scale);
+	static float OverheadStatusTop(float AnchorY, float Scale);
+
+	/** How far above or below the anchor any of it is drawn, the words' outline included. */
+	static float OverheadReach(float LineHeight, float Scale);
 
 	/** The health bar as last drawn, and the text placed on it: for the window that measures them with the real font. */
 	const FBox2D& HealthBarDrawn() const { return HealthBarLast; }
@@ -171,11 +183,13 @@ private:
 	 * figures, in `ReservedHex` (health's shade when null). Health (issue #1833)
 	 * and Fervour (issue #1160) have one; only Fervour's is labelled.
 	 * `Maximum` is always the whole maximum, reserved part included.
+	 * `Counted`, for health and Fervour, is what the character counts as having, which the figures name when it is not
+	 * `Current`. When it is less, the fill above it is drawn as owed (Deficit, 2026-12-21).
 	 */
 	void DrawPlayerPool(float Top, float Current, float Maximum,
 						const TCHAR* FillHex, float Reserved = 0.0f,
 						const TCHAR* ReservedHex = nullptr,
-						bool bLabelReserved = false);
+						bool bLabelReserved = false, float Counted = -1.0f);
 
 	/**
 	 * The player's six ability slots, along the bottom middle of the screen.
@@ -249,14 +263,46 @@ private:
 	void DrawSkillPoolNotice();
 
 	/**
+	 * The warning of the player's corrupted double, while `ACataclysmPlayerCharacter::DoubleWarningIsUpAt` says one is up.
+	 * Issue #2693. One line, centred, shrunk to fit, between the skill pool's notice and the death cost's, so none of the
+	 * three is drawn over another.
+	 */
+	void DrawDoubleWarning();
+
+	/** A Timed dungeon's clock while it runs: the time left, centred at the top, red once little is left; and under it how
+	 *  many items the last floor's boss would drop now. */
+	void DrawTimedClock();
+
+	/**
 	 * "Press any key or button to resume", centred, while the player's controller says a resumed walk is held
 	 * (`ACataclysmPlayerController::IsHeldUntilFirstInput`). Issue #2970. The heads-up display is drawn while the game
 	 * is paused, which is when this line is up.
 	 */
 	void DrawResumeHoldLine();
 
+	/** A character something can be drawn over this frame, and the point on the screen that all of it is placed by. */
+	struct FOverhead
+	{
+		const ACataclysmCharacterBase* Character = nullptr;
+		FVector2D At = FVector2D::ZeroVector;
+	};
+
+	/**
+	 * Every character whose bar, name or status line can reach the screen (`UCataclysmCombatOverlay::CanReachTheScreen`).
+	 *
+	 * FOUND ONCE A FRAME FOR ALL THREE. Each of them went over every character in the world by itself, and asked where
+	 * the creature is on the screen only after its words were written. A floor holds up to about three hundred creatures
+	 * and the screen shows a few of them. Used in the frame it was found in and kept nowhere.
+	 *
+	 * EVERY CHARACTER RATHER THAN EVERY ENEMY. ACataclysmCharacterBase covers the enemy branch, both its subclasses, and
+	 * a minion, which is a separate branch off the same base. A minion is the player's rather than an opponent, and a bar
+	 * over one is the same answer to the same question: something with health has been hurt. Last Epoch treats minions
+	 * the same way, with their own toggle beside enemies and players.
+	 */
+	TArray<FOverhead> FindOverheads();
+
 	/** A bar over every creature that has been hurt and is not the player. */
-	void DrawOverheadBars();
+	void DrawOverheadBars(const TArray<FOverhead>& Overheads);
 
 	/**
 	 * The rarity of every enemy that is not Common, said in a word over it.
@@ -267,20 +313,16 @@ private:
 	 * to start one and has to be there before anything is hit. Sharing a loop
 	 * would mean sharing a condition, and the whole point is that they differ.
 	 *
-	 * A SECOND WALK OVER THE CREATURES IN THE WORLD, and that is affordable: a
-	 * dungeon floor holds tens of them, not thousands, and the same walk already
-	 * happens for the bars and again for the drop names.
-	 *
 	 * NOTHING HERE DECIDES ANYTHING. Whether a word is drawn at all is
 	 * UCataclysmCombatOverlay::ShouldShowRarityNameFor and what it says is
 	 * UCataclysmEnemyRarity::RarityNameForStep, for the reason this class's
 	 * header gives.
 	 */
-	void DrawRarityNames();
+	void DrawRarityNames(const TArray<FOverhead>& Overheads);
 
 	/** The status line under a creature's bar -- "Armor -20%", "Slowed -15%"
 	 *  -- while either holds. Issue #1515. */
-	void DrawStatusLines();
+	void DrawStatusLines(const TArray<FOverhead>& Overheads);
 
 	/**
 	 * The panel at the top of the screen describing the creature under the
@@ -314,10 +356,19 @@ private:
 	void DrawBossBar();
 
 	/**
-	 * An arrow at the edge of the screen for each active headstone off screen in the Death arena. Row 11. Every
-	 * judgement is `UCataclysmOffScreenArrow`'s.
+	 * The arrows at the edge of the screen in the two boss fights that have them: at each active headstone in the Death
+	 * arena, row 11, and at each lit seal in the Void Nexus's room. Every judgement is `UCataclysmOffScreenArrow`'s.
 	 */
-	void DrawHeadstoneArrows();
+	void DrawBossFightArrows();
+
+	/**
+	 * An arrow at the edge of the screen for the light nearest to a player whom voidlings cling to, while it is off
+	 * screen. Step 5b of the Void plan, 2026-12-21. Which light is `UCataclysmOffScreenArrow::LightToPointAt`'s.
+	 */
+	void DrawLightArrow();
+
+	/** One such arrow for a point of the world, filled with `Fill`; nothing while the point is on screen. */
+	void DrawEdgeArrowTo(const FVector& Where, const FLinearColor& Fill);
 
 	/** The bottom of the boss bar's panel this frame, or a negative number when it was not drawn. */
 	float BossBarBottomPx = -1.0f;
@@ -367,7 +418,8 @@ private:
 	/**
 	 * The tag "Remains" over every remains of the local player's own near the character, in their one colour, drawn
 	 * as a Soul's tag is: the Death finish's slice D (2026-11-26), Bone Fuse's "a small marker where each one fell ...
-	 * which only you see". Only the viewer's own: another player's remains are not drawn. Not recorded for a click;
+	 * which only you see". With Grave Robber a rarer creature's say so, "Elite remains" (`UCataclysmRemains::TagOf`,
+	 * 2026-12-21). Only the viewer's own: another player's remains are not drawn. Not recorded for a click;
 	 * remains are used by summon skills, weapon skills and the Bone Colossus, never picked up.
 	 */
 	void DrawRemainsNames();
@@ -391,6 +443,9 @@ private:
 	 * do not print over each other, with a plain border. What the two souls' tags share.
 	 */
 	void DrawPlainTags(const TArray<FVector>& Over, float HeightCm, const FString& Words, const FLinearColor& Ink);
+
+	/** The same with a text of its own for each point, `Words[Index]` over `Over[Index]`: the remains' tags. */
+	void DrawPlainTags(const TArray<FVector>& Over, float HeightCm, const TArray<FString>& Words, const FLinearColor& Ink);
 
 	/** One bar: a dark backing, then the filled share of it. */
 	void DrawBar(float ScreenX, float ScreenY, float Width, float Height,
@@ -611,6 +666,18 @@ private:
 	static constexpr float SkillPoolNoticeScale = 1.0f;
 	static constexpr float SkillPoolNoticeTopShare = 0.22f;
 	static constexpr float SkillPoolNoticeWidthShare = 0.9f;
+
+	/** The corrupted double's warning: the same three figures, a little under the skill pool's notice. Issue #2693. */
+	static constexpr float DoubleWarningScale = 1.0f;
+	static constexpr float DoubleWarningTopShare = 0.26f;
+	static constexpr float DoubleWarningWidthShare = 0.9f;
+
+	/** A Timed dungeon's clock: its text size and how far down the screen it sits, above every notice. */
+	static constexpr float TimedClockScale = 1.6f;
+	static constexpr float TimedClockTopShare = 0.12f;
+
+	/** The text size of the line under it. */
+	static constexpr float TimedLootLineScale = 0.9f;
 
 	/**
 	 * The line asking for a key while a resumed walk is held: its text size and how far down the screen it sits, below

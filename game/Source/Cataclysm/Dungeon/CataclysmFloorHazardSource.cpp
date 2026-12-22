@@ -100,12 +100,9 @@ bool ACataclysmFloorHazardSource::MayBurn(FName Kind, const AActor* Target, doub
 	}
 
 	const TPair<FName, TWeakObjectPtr<const AActor>> Key(Kind, Target);
-	if (const double* Last = LastBurnedAt.Find(Key))
+	if (double* Last = LastBurnedAt.Find(Key))
 	{
-		if (NowSeconds - *Last < ACataclysmGroundZone::TickSeconds - BurnSlackSeconds)
-		{
-			return false;
-		}
+		return ACataclysmGroundZone::BurnIsDue(*Last, NowSeconds);
 	}
 	LastBurnedAt.Add(Key, NowSeconds);
 	return true;

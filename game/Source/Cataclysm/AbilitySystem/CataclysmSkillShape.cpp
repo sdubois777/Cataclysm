@@ -53,6 +53,7 @@ namespace
 		{ ECataclysmMovementMode::Swap,   TEXT("Swap")   },
 		{ ECataclysmMovementMode::Recall, TEXT("Recall") },
 		{ ECataclysmMovementMode::Flicker, TEXT("Flicker") },
+		{ ECataclysmMovementMode::Inside, TEXT("Inside") },
 	};
 }
 
@@ -285,11 +286,40 @@ FString UCataclysmSkillShapes::NameOfShape(ECataclysmSkillShape Shape)
 	return FString();
 }
 
+/** What `StatusTagFor` remembers. NAMED RATHER THAN ANONYMOUS, because a unity build puts several files into one. */
+namespace CataclysmStatusTags
+{
+	/** Every status tag found so far, by the effect's name as it was asked for. */
+	TMap<FString, FGameplayTag> ByEffectName;
+
+	/** How many times the tag list has been searched for an effect's name. Read by the tests only. */
+	int32 Searches = 0;
+}
+
 FGameplayTag UCataclysmSkillShapes::StatusTagFor(const FString& EffectName)
 {
 	if (EffectName.IsEmpty())
 	{
 		return FGameplayTag();
+	}
+
+	// A TAG ONCE FOUND IS REMEMBERED, because this is asked in every frame: a creature's walking speed asks for three
+	// status tags, and each search below builds up to four texts. Issue #3032.
+	//
+	// THE ANSWER IS THE SAME ONE. A name is compared here without regard to case, as the tag list compares it. A name
+	// that has no tag is not remembered and is searched for at every call, so a tag added while the editor is open is
+	// found; one taken out of the list while the editor is open is answered until the editor closes.
+	//
+	// ON THE GAME THREAD ONLY, which is where every caller is today. A call from another thread searches, rather than
+	// reading a map the game thread may be adding to.
+	const bool bRemembers = IsInGameThread();
+	if (bRemembers)
+	{
+		if (const FGameplayTag* const Remembered = CataclysmStatusTags::ByEffectName.Find(EffectName))
+		{
+			return *Remembered;
+		}
+		++CataclysmStatusTags::Searches;
 	}
 
 	// A tag segment allows only letters, digits and underscores, and the effect
@@ -334,11 +364,20 @@ FGameplayTag UCataclysmSkillShapes::StatusTagFor(const FString& EffectName)
 			/*ErrorIfNotFound=*/false);
 		if (Found.IsValid())
 		{
+			if (bRemembers)
+			{
+				CataclysmStatusTags::ByEffectName.Add(EffectName, Found);
+			}
 			return Found;
 		}
 	}
 
 	return FGameplayTag();
+}
+
+int32 UCataclysmSkillShapes::StatusTagSearchesForTests()
+{
+	return CataclysmStatusTags::Searches;
 }
 
 FGameplayTagContainer UCataclysmSkillShapes::TagsFromCell(const FString& Cell)
@@ -1451,9 +1490,165 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			}
 			Params.WallSheltersPercent = Number;
 		}
+		// --- The first Void weapon skills (2026-12-21) -----------------------------------------------------------------
+		else if (Key.Equals(TEXT("PullsToLandingPoint"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: the Pull draws toward where the row landed. What it needs beside it is asked after the loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("PullsToLandingPoint=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bPullsToLandingPoint = true;
+		}
+		else if (Key.Equals(TEXT("PullsAtDelayStart"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: the Pull is made when the `CastDelay` begins and not again at the landing.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("PullsAtDelayStart=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bPullsAtDelayStart = true;
+		}
+		else if (Key.Equals(TEXT("PullsNeighboursWithin"), ESearchCase::IgnoreCase))
+		{
+			// How far from the enemy struck its neighbours are drawn to it. Refused at nought or less, which draws nobody.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("PullsNeighboursWithin=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.PullsNeighboursWithinCm = Number * ToCm;
+		}
+		else if (Key.Equals(TEXT("StrikesAgainAfter"), ESearchCase::IgnoreCase))
+		{
+			// The seconds between a strike's blow and the same blow again. Refused at nought or less, which would land two
+			// blows at once and is a damage percent stated badly.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("StrikesAgainAfter=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.StrikesAgainAfterSeconds = Number;
+		}
+		else if (Key.Equals(TEXT("GroundPullSpeed"), ESearchCase::IgnoreCase))
+		{
+			// Metres a second. Refused at nought or less: ground that draws nobody states nothing, and none pushes.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("GroundPullSpeed=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.GroundPullCmPerSecond = Number * ToCm;
+		}
+		else if (Key.Equals(TEXT("PullsToStart"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: the Pull draws to where the move began. What it needs beside it is asked after the loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("PullsToStart=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bPullsToStart = true;
+		}
+		else if (Key.Equals(TEXT("LifeLeech"), ESearchCase::IgnoreCase))
+		{
+			// The percent of what its blow takes from an enemy that comes back to its user. Refused at nought or less, which
+			// gives nothing back, and above 100, which would give back more than was taken.
+			if (Number <= 0.0f || Number > 100.0f)
+			{
+				Fail(FString::Printf(TEXT("LifeLeech=%s must be above nought and at most 100"), *Value));
+				continue;
+			}
+			Params.LifeLeechPercent = Number;
+		}
+		else if (Key.Equals(TEXT("SilenceSeconds"), ESearchCase::IgnoreCase))
+		{
+			// How long what the blow lands on is left its basic attack alone. Refused at nought or less, which silences
+			// nobody.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("SilenceSeconds=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.SilenceSeconds = Number;
+		}
+		else if (Key.Equals(TEXT("FearSeconds"), ESearchCase::IgnoreCase))
+		{
+			// How long what the curse's blow lands on runs from its user. Refused at nought or less, which frightens
+			// nobody.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("FearSeconds=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.FearSeconds = Number;
+		}
+		else if (Key.Equals(TEXT("PullsToFarthest"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: the Pull draws to the farthest enemy hit. What it needs beside it is asked after the
+			// loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("PullsToFarthest=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bPullsToFarthest = true;
+		}
+		else if (Key.Equals(TEXT("TakesEnemiesAlong"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: the enemies beside the point left come along. What it needs beside it is asked after
+			// the loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("TakesEnemiesAlong=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bTakesEnemiesAlong = true;
+		}
+		else if (Key.Equals(TEXT("HitsAgainPercent"), ESearchCase::IgnoreCase))
+		{
+			// The share of each hit that comes again. What it needs beside it is asked after the loop.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("HitsAgainPercent=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.HitsAgainPercent = Number;
+		}
+		else if (Key.Equals(TEXT("HitsAgainAfter"), ESearchCase::IgnoreCase))
+		{
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("HitsAgainAfter=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.HitsAgainAfterSeconds = Number;
+		}
+		else if (Key.Equals(TEXT("SwapsWithEnemy"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: the swap is with an enemy. What it needs beside it is asked after the loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("SwapsWithEnemy=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bSwapsWithEnemy = true;
+		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{
 			Params.bRearHits = Number != 0.0f;
+		}
+		else if (Key.Equals(TEXT("RearHitsSeconds"), ESearchCase::IgnoreCase))
+		{
+			// Issue #2885, Grave Shroud's first five seconds. Refused at nought or less, a window that would never open.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("RearHitsSeconds=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.RearHitsSeconds = Number;
 		}
 		else if (Key.Equals(TEXT("Effect"), ESearchCase::IgnoreCase))
 		{
@@ -1704,6 +1899,85 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	if (Params.WallSheltersPercent > 0.0f && !Params.Terrain.Equals(TEXT("Wall"), ESearchCase::IgnoreCase))
 	{
 		Fail(TEXT("WallSheltersPercent needs Terrain=Wall, or there is no wall to shelter behind"));
+	}
+
+	// THE FIRST VOID WEAPON SKILLS (2026-12-21), asked here after every entry for the same reason: the cell may state them
+	// in any order. `check_void_skill_keys` in `tools/generate_datatables.py` refuses the same rows, and holds the shapes
+	// that may state each key.
+	const bool bNamesPull = UCataclysmShapeParamRows::ListHolds(Params.ForcedMovement, TEXT("Pull"));
+	if (Params.bPullsToLandingPoint && !bNamesPull)
+	{
+		Fail(TEXT("PullsToLandingPoint needs a ForcedMovement naming Pull, or there is no pull for it to aim"));
+	}
+	if (Params.bPullsToLandingPoint && (Params.SpeedCmPerSecond > 0.0f || Params.Pierce > 0))
+	{
+		Fail(TEXT("PullsToLandingPoint needs an area placed at the aim: a Speed or a Pierce strikes along a line and lands "
+				  "at no one point"));
+	}
+	if (Params.bPullsAtDelayStart && (!Params.bPullsToLandingPoint || Params.CastDelaySeconds <= 0.0f))
+	{
+		Fail(TEXT("PullsAtDelayStart needs PullsToLandingPoint=1 and a CastDelay above nought, or there is no delay whose "
+				  "start could pull"));
+	}
+	if (Params.PullsNeighboursWithinCm > 0.0f && !(bNamesPull && (Params.bEveryBlow || Params.SpeedCmPerSecond > 0.0f)))
+	{
+		Fail(TEXT("PullsNeighboursWithin needs a ForcedMovement naming Pull, and EveryBlow=1 or a Speed above nought, or no "
+				  "blow pulls anything"));
+	}
+	if (Params.StrikesAgainAfterSeconds > 0.0f
+		&& (Params.Duration > 0.0f || Params.Interval > 0.0f || Params.ChargeTime > 0.0f || Params.bPlacesTrap
+			|| Params.bDisarmsUntilRecalled))
+	{
+		Fail(TEXT("StrikesAgainAfter repeats one blow: a spin, a held swing, a placed trap and a planted weapon land none "
+				  "for it to repeat"));
+	}
+	if (Params.GroundPullCmPerSecond > 0.0f
+		&& (Params.GroundRadiusCm <= 0.0f || Params.GroundDuration <= 0.0f || Params.GroundPercent <= 0.0f))
+	{
+		Fail(TEXT("GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above nought, or no ground is "
+				  "left to pull"));
+	}
+
+	// THE LAST VOID WEAPON SKILLS (2026-12-21), refused by the same function of the generator.
+	if (Params.bPullsToStart && (Params.MovementMode != ECataclysmMovementMode::Blink || !bNamesPull))
+	{
+		Fail(TEXT("PullsToStart needs Mode=Blink and a ForcedMovement naming Pull, or nothing is pulled to where the move "
+				  "began"));
+	}
+	if (UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Pierced"))
+		&& (Params.MoreDamagePer <= 0.0f || Params.SpeedCmPerSecond <= 0.0f || Params.Pierce <= 0))
+	{
+		Fail(TEXT("ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought, or no shot flies through "
+				  "an enemy it could count"));
+	}
+	if (Params.bPullsToFarthest && (!bNamesPull || Params.MaxTargets == 1))
+	{
+		Fail(TEXT("PullsToFarthest needs a ForcedMovement naming Pull and more than one target, or there is nobody to "
+				  "drag to the farthest"));
+	}
+	if (Params.bTakesEnemiesAlong && (Params.MovementMode != ECataclysmMovementMode::Blink || Params.RadiusCm <= 0.0f))
+	{
+		Fail(TEXT("TakesEnemiesAlong needs Mode=Blink and a Radius above nought, or nobody is near enough to be "
+				  "taken"));
+	}
+
+	// THE VOID DAGGER'S (2026-12-22), refused by the same function of the generator.
+	if ((Params.HitsAgainPercent > 0.0f) != (Params.HitsAgainAfterSeconds > 0.0f))
+	{
+		Fail(TEXT("HitsAgainPercent and HitsAgainAfter are stated together: a share of each hit and when it comes "
+				  "again"));
+	}
+	if (Params.bSwapsWithEnemy && (Params.MovementMode != ECataclysmMovementMode::Swap || Params.RangeCm <= 0.0f))
+	{
+		Fail(TEXT("SwapsWithEnemy needs Mode=Swap and a Range above nought, or there is no enemy to change places "
+				  "with"));
+	}
+	if (Params.MovementMode == ECataclysmMovementMode::Inside
+		&& (Params.RangeCm <= 0.0f || Params.RadiusCm <= 0.0f || Params.Duration <= 0.0f
+			|| Params.MinDamagePercent <= 0.0f || Params.MaxDamagePercent < Params.MinDamagePercent))
+	{
+		Fail(TEXT("Mode=Inside needs a Range, a Radius, a Duration and a MinDamagePercent above nought, and a "
+				  "MaxDamagePercent no lower than that"));
 	}
 
 	if (!Params.bValid && OutError)

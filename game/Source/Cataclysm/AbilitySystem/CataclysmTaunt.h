@@ -47,14 +47,14 @@ public:
 	 * REFUSED, in this order, for: no creature, no taunter or no time; a dead taunter or a dead target; a target not
 	 * hostile to the taunter; a boss; a target already taunted by another taunter that is still standing (Q2); a
 	 * target whose health is above the ceiling of the taunter's commander, or of the taunter itself when it has none
-	 * (`UCataclysmSkillEffects::CrowdControlRefusedByHealthCeiling`); a target running a skill immune to it; a
-	 * duration crowd-control resistance takes to nothing.
+	 * (`UCataclysmSkillEffects::CrowdControlRefusedByHealthCeiling`); a target immune to it, which one with 100% or more
+	 * crowd-control resistance is.
 	 *
 	 * THE SAME TAUNTER RESTARTS IT at the seconds left after resistance (Q2).
 	 *
 	 * A TAUNT THAT LANDS, PLACED OR RESTARTED, IS CROWD CONTROL APPLIED (B): `NoteCrowdControlApplied` on the ability
 	 * system of whoever the act belongs to, `UCataclysmCombatEvents::AttackerOf(Taunter)`, as a silence's is. A refusal
-	 * notes nothing.
+	 * notes nothing there; one by the target's immunity is told to the target.
 	 *
 	 * @return whether the target is now taunted by `Taunter`
 	 */

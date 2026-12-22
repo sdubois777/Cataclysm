@@ -274,11 +274,13 @@ FString FCataclysmPlayLoopLog::DeathLine(int32 DungeonId, int32 Floor, int32 Flo
 						   DungeonId, Floor, Floors, *CataclysmPlayLoopLog::DaysText(DaysTheDeathCost));
 }
 
-FString FCataclysmPlayLoopLog::LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier)
+FString FCataclysmPlayLoopLog::LostRunLine(int32 DungeonId, int32 Arena, int32 Arenas, int32 Tier, bool bToTheDouble,
+										   bool bInAnArena)
 {
-	return FString::Printf(TEXT("died in arena %d of %d of dungeon %d: the run is lost: the next run replays tier %d: "
+	return FString::Printf(TEXT("%s %s %d of %d of dungeon %d: the run is lost: the next run replays tier %d: "
 								"back to the capital"),
-						   Arena, Arenas, DungeonId, Tier);
+						   bToTheDouble ? TEXT("killed by the corrupted double") : TEXT("died"),
+						   bInAnArena ? TEXT("in arena") : TEXT("on floor"), Arena, Arenas, DungeonId, Tier);
 }
 
 FString FCataclysmPlayLoopLog::GoldLine(int32 DungeonId, int64 PickedUp, int64 Held)
@@ -438,6 +440,14 @@ FString FCataclysmPlayLoopLog::AttributeResetLine(int32 PointsBack, int32 Unspen
 {
 	return FString::Printf(TEXT("reset the attribute points: %d point%s back; %d unspent"), PointsBack,
 						   PointsBack == 1 ? TEXT("") : TEXT("s"), Unspent);
+}
+
+FString FCataclysmPlayLoopLog::BuildRespecLine(const FString& What, int32 PointsBack, int32 ToSpend, int32 Days,
+											   int32 DayFrom, int32 DayTo)
+{
+	return FString::Printf(
+		TEXT("respecced the %s: %d point%s back, %d to spend; it cost %d days, day %d to day %d"), *What, PointsBack,
+		PointsBack == 1 ? TEXT("") : TEXT("s"), ToSpend, Days, DayFrom, DayTo);
 }
 
 FString FCataclysmPlayLoopLog::SkillChosenLine(const FString& Skill, const FString& Slot)

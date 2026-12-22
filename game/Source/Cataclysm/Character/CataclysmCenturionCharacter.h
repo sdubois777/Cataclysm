@@ -108,8 +108,12 @@ public:
 	static constexpr float ThrowMinimumRangeCm = ThrowRadiusCm + CenturionCapsuleRadius;
 	/** The Special slot's figure for a thrown sword, a judgement: 150%. */
 	static constexpr float ThrowDamagePercent = 150.0f;
-	/** Seconds into `Ability_Q_Throw` (2.500 s) at which the sword leaves its hand. A judgement, half the clip. */
-	static constexpr float ThrowReleaseSeconds = 1.25f;
+	/**
+	 * Seconds into `Ability_Q_Throw` (2.500 s) at which the sword leaves its hand. MEASURED 2026-12-21, from the clip's own
+	 * file: the sword's peak speed and furthest reach agree (`game/docs/enemy-source-assets.md`, "War's measured strikes").
+	 * It replaced 1.25, half the clip, a judgement.
+	 */
+	static constexpr float ThrowReleaseSeconds = 0.443f;
 	static const TCHAR* ThrowTags;
 
 	/** How long a thrown sword stays in the ground once it lands, if it is never returned to. A judgement. */
@@ -125,8 +129,11 @@ public:
 	static constexpr float ReturnWindUpSeconds = 0.9714f;
 	/** The Movement slot's 100%. */
 	static constexpr float ReturnDamagePercent = 100.0f;
-	/** Seconds into `Ability_Q_Catch` (1.167 s) at which it is taken to arrive. A judgement, half the clip. */
-	static constexpr float ReturnReleaseSeconds = 0.583f;
+	/**
+	 * Seconds into `Ability_Q_Catch` (1.167 s) at which it is taken to arrive: the frame its sword is back in its hand.
+	 * MEASURED 2026-12-21, as the throw's. It replaced 0.583, half the clip, a judgement.
+	 */
+	static constexpr float ReturnReleaseSeconds = 0.333f;
 	static const TCHAR* ReturnTags;
 
 	// ---- The sword it threw ----------------------------------------------------------------------------------------------

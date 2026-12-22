@@ -354,20 +354,17 @@ CATACLYSM_TEST(FCataclysmEveryClassStatDrivesAnAttribute,
 		 TEXT("the Masochist's The Reckoning node, as a flat modifier")},
 
 		// Issue #1006. Whether healing stops removing Fervour. Zero for every
-		// class, and two Masochist keystones set it: Sanguine Ledger for
-		// regeneration healing and Wounds That Feed for leech. The row's
-		// required tags are what tell the two apart, so the attribute itself
-		// stays at zero even for a character holding one of them --
+		// class, and the Masochist's The Edge sets it. Its row carries a health
+		// condition, so the attribute itself stays at zero even for its holder:
 		// `UCataclysmFervour::LossIsSuppressed` asks for the stat with the
 		// healing's tags rather than reading it.
 		{TEXT("fervour_loss_suppressed"),
-		 TEXT("the Masochist's Sanguine Ledger and Wounds That Feed nodes, as "
-			  "flat modifiers")},
+		 TEXT("the Masochist's The Edge node, as a flat modifier")},
 
 		// Issue #1008. How much Fervour arrives every second from nothing
-		// having happened. Zero for every class, and the Masochist's Low Life
-		// keystone is its only source. The attribute stays at zero even for a
-		// character holding it, because its bonus carries a health condition;
+		// having happened. Zero for every class, and the Masochist's Bloodletting
+		// is one source. The attribute stays at zero even for a character
+		// holding it, because its bonus carries a health condition;
 		// `GainPerSecondStep` asks for the stat rather than reading it.
 		// Issue #1515. The Ravager's own generator and its decay. Zero for
 		// every class, and the Ravager tree's starting node is the only source
@@ -422,16 +419,17 @@ CATACLYSM_TEST(FCataclysmEveryClassStatDrivesAnAttribute,
 			  "as flat distances that sum to the eight that keystone names")},
 
 		{TEXT("fervour_per_second"),
-		 TEXT("the Masochist's Low Life node, as a flat modifier")},
+		 TEXT("the Masochist's Bloodletting node, as a flat modifier")},
 
 		// Issue #1518. Both halves of the Ritualist's generator. Zero for every
 		// class, and that tree's starting node is the only source of either:
-		// "1 per second for each minion you have, and 5 when one of them dies".
+		// "1 per second for each minion you have, not counting traps and gadgets,
+		// and 5 when a minion, trap or gadget of yours dies".
 		//
 		// THE RATE'S ATTRIBUTE STAYS AT ZERO EVEN FOR A CHARACTER HOLDING THE
 		// NODE, like `fervour_per_second` above but for a different reason. That
 		// one carries a health CONDITION; this one carries the SCALE
-		// `minions_held`, and a scaled bonus is worked out against the minions
+		// `minions_held_besides_devices`, and a scaled bonus is worked out against the minions
 		// actually out at the moment it is asked for -- it would be stale the
 		// moment one was summoned or died. `GainPerSecondStep` asks for it.
 		//
@@ -614,34 +612,20 @@ CATACLYSM_TEST(FCataclysmEveryClassStatDrivesAnAttribute,
 			  "the attacker where a blow is assembled")},
 
 		// Issue #1515. Whether anything may lower this character's movement
-		// speed. TWO KEYSTONES ARE ITS SOURCE, which no other entry in this
-		// list has: the Ravager's Relentless grants it always and the third
-		// clause of the Ravager's Unstoppable grants it while an enemy is
-		// within four metres. They differ only in their row's condition, so
-		// they share one stat.
+		// speed. THREE KEYSTONES ARE ITS SOURCE, which no other entry in this
+		// list has: the Ravager's Relentless grants it always, its Unstoppable
+		// while an enemy is within four metres and its Nothing Moves You at 50
+		// or more Fervour. They differ only in their row's condition, so they
+		// share one stat.
 		//
-		// THE CONDITIONED ONE IS WHY IT IS READ THROUGH THE PIPELINE. A
+		// THE CONDITIONED ONES ARE WHY IT IS READ THROUGH THE PIPELINE. A
 		// conditioned row is never folded into the attribute, so a read off
-		// the attribute would report zero for ever and the Unstoppable clause
+		// the attribute would report zero for ever and those two clauses
 		// would silently do nothing.
 		{TEXT("movement_speed_reduction_suppressed"),
-		 TEXT("the Ravager's Relentless keystone and the slow clause of its "
-			  "Unstoppable keystone, as a flat flag read where the player's "
-			  "movement speed resolves")},
-
-		// Issue #1515. Whether a stun on this character ends outright when the
-		// character kills the enemy that applied it. Zero for every class, and
-		// the second clause of the Ravager's Nothing Moves You is its only
-		// source.
-		//
-		// A STAT OF ITS OWN RATHER THAN THE NODE'S OTHER ONE, and that is
-		// measured rather than preferred. The obvious gate is crowd control
-		// resistance, which the node's FIRST clause grants -- but ten data rows
-		// grant that stat, including two class lines, so reusing it would hand
-		// this clause to two whole classes and anyone wearing one affix.
-		{TEXT("crowd_control_ends_when_its_applier_dies"),
-		 TEXT("the applier-death clause of the Ravager's Nothing Moves You "
-			  "keystone, as a flat flag read when a death is announced")},
+		 TEXT("the Ravager's Relentless keystone and the movement clauses of its "
+			  "Unstoppable and Nothing Moves You keystones, as a flat flag read "
+			  "where the player's movement speed resolves")},
 
 		// Issue #1039. Whether damage over time deals this character nothing at
 		// all. Zero for every class, and the Masochist's Vessel Unbroken
@@ -674,14 +658,6 @@ CATACLYSM_TEST(FCataclysmEveryClassStatDrivesAnAttribute,
 		{TEXT("retaliation_leeches"),
 		 TEXT("the Masochist's The Second Vow node, second option, as a flat "
 			  "modifier")},
-
-		// Issue #1050. What share of its MISSING health one nova deals, as a
-		// percentage. Zero for every class, and the Masochist's Unstable Aura
-		// is its only source. Its row carries a health condition, so the
-		// attribute stays at zero even for a character holding the node and
-		// `UCataclysmNova` asks for the stat rather than reading it.
-		{TEXT("nova_damage_of_missing_health"),
-		 TEXT("the Masochist's Unstable Aura node, as a flat modifier")},
 
 		// Issues #1057 and #1058. How much longer a debuff this character's aura
 		// applies lasts, and the chance one nearby enemy catches a debuff when a

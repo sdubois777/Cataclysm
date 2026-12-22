@@ -102,6 +102,13 @@ public:
 	static const TCHAR* BigHitShareStat;
 
 	/**
+	 * `retaliation_strikes_as_your_own_hits`: a flag, any value above nought is yes. The Masochist's Reciprocity, the
+	 * owner's tree edit of 2026-12-21: "Your retaliation can critically strike and applies your ailments, as your own
+	 * hits do." See `StrikesAsYourOwnHitsFor`. No gameplay attribute and no base.
+	 */
+	static const TCHAR* StrikesAsYourOwnHitsStat;
+
+	/**
 	 * What a payment to `Target` is multiplied by for the Thornwall stacks placed on it: 1 plus their sum in per cent.
 	 * 1 for a target with none, or with no ability system of this project's kind. A multiplier of its own on the
 	 * receiving side, apart from the defender's increases (ruled 2026-11-25). Read by `Pay` and `PayPulseFor` for each
@@ -121,6 +128,19 @@ public:
 	 * much is sent: `AmountFor` is untouched.
 	 */
 	static bool CannotBeMitigatedFor(const UAbilitySystemComponent* Defender);
+
+	/**
+	 * Whether this character's retaliation may strike critically and applies its ailments. Asked with no tags and once for
+	 * a whole payment, as `CannotBeMitigatedFor` is and for the same reasons.
+	 *
+	 * WHAT COUNTS AS ITS RETALIATION, a judgement: whatever this class pays, which is a payment for a blow taken, a
+	 * reflected melee hit and a pulse. A share of a blocked blow, Blood for Blood's reflection and an explosion say reflect
+	 * or explode in their own texts, are dealt elsewhere and stay as they are.
+	 *
+	 * "AS YOUR OWN HITS DO" HOLDS BOTH WAYS, a judgement: the two drawbacks on the chance rolls of your hits
+	 * (`CataclysmChanceRolls`) reach such a blow too. See `UCataclysmSkillEffects::IsReturnedAsAHit`.
+	 */
+	static bool StrikesAsYourOwnHitsFor(const UAbilitySystemComponent* Defender);
 
 	/**
 	 * What one metre is in the centimetres Unreal measures in.
@@ -152,8 +172,9 @@ public:
 	 * here rather than by the caller so every route gets it.
 	 *
 	 * ASKED FOR RATHER THAN READ, and that is not a preference. A bonus whose
-	 * SIZE grows with a state -- Reciprocity gives "+1% for each point of
-	 * Fervour you currently hold" -- is never written onto the gameplay
+	 * SIZE grows with a state -- the Bulwark's Endless Spite gives "+1%
+	 * retaliation damage per point for every 10 Fervour currently held" -- is
+	 * never written onto the gameplay
 	 * attribute, because it would be stale the moment the bar moved. Reading the
 	 * attribute would drop it in silence and the node would grant nothing.
 	 * Issue #980.
@@ -245,6 +266,9 @@ public:
 	 *                               without end.
 	 *   bCannotCriticallyStrike     Path of Exile's rule for reflected
 	 *                               damage. This is not a blow you aimed.
+	 *                               NOT SET FOR A HOLDER OF RECIPROCITY, whose
+	 *                               payment carries its ailment chances too:
+	 *                               `StrikesAsYourOwnHitsFor`, 2026-12-21.
 	 *   bCarriesNoWeaponSubType     retaliation is not a weapon swing, so the
 	 *                               weapon's slashing or piercing bonus is not
 	 *                               its to carry.
@@ -301,10 +325,17 @@ public:
 	 * already holds its rarity's scale, any rule's part and the floor's multipliers, so the figure is the creature's
 	 * own current one. No skill tags: it is no skill.
 	 *
-	 * A RETURNED BLOW, WITH THE FOUR FLAGS EVERY RETURNED BLOW CARRIES (see `Pay`): it cannot be retaliated against,
+	 * A RETURNED BLOW, WITH THE FOUR FLAGS `Pay` NAMES: it cannot be retaliated against,
 	 * so a retaliating player does not answer it; it cannot critically strike; it carries no weapon sub-type; it cannot
 	 * leech. And it is marked `FCataclysmHitDelivery::bIsRetaliation`, so the player's hit log says it was returned.
 	 * Ruled by the coordinating session on 2026-11-18 (Q2).
+	 *
+	 * IT CANNOT KILL THE PLAYER, the owner's ruling of 2026-12-21: "thorns of glass is still ridiculous. I think we just
+	 * need to make it so it can't kill you." Marked `FCataclysmHitDelivery::bCannotKillThePlayer`, so a strike-back that
+	 * would empty the player's health leaves 1; a minion it lands on can still die. And it carries no ailment chance
+	 * (`bCarriesNoAilmentChance`), ruled by the coordinating session that day, so no bleed or burn it laid could kill
+	 * the player afterwards. No creature had an ailment chance on that day, so that half changed nothing in play. Ruled
+	 * the same day for the same reason: on the player none of it is delayed and none is turned into Bleeding.
 	 *
 	 * CALLED BY `UCataclysmVitalAttributeSet` where it decides retaliation, under the same conditions: a hit that got
 	 * through, not a damage over time tick, not an aura's pulse, and not a blow that cannot be retaliated against. The

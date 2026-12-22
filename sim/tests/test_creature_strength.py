@@ -1,7 +1,8 @@
-"""What the game builds a creature with: the design's enemy score, eased three ways.
+"""What the game builds a creature with: the design's enemy score, eased four ways.
 
 ISSUE #1569. The project owner, 2026-09-11: creature health and damage come from
-the design's enemy score on each floor. Ruled 2026-10-30, and all three live in
+the design's enemy score on each floor. Ruled 2026-10-30, the fourth on
+2026-12-21, and all four live in
 `enemy_stats.strength_score` / `strength_on_floor` and the game's copy, never in
 `scoring.py`:
 
@@ -12,8 +13,11 @@ the design's enemy score on each floor. Ruled 2026-10-30, and all three live in
    dungeon was rolled on (0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on a
    Sanctuary, 0.07 on the Pillar, since issue #2865; the ring since issue #2749;
    it was 0.20 until then),
-   0.0208 at tier 2 since 2026-12-19, then the line's 0.429 at tier 3 rising
-   evenly to 1.00 at tier 8 on every ring.
+   by the ring at tier 2 too since 2026-12-19, and at tiers 3 to 8 since
+   2026-12-21 (0.429 at tier 3 rising evenly to 1.00 at tier 8, on every ring,
+   until then);
+4. health is multiplied by a figure for the tier since 2026-12-21, one at tiers
+   1 and 2.
 
 `stats_on_floor` stays the design's figure, because `affixes.py` anchors the
 player's offence on it.
@@ -27,18 +31,18 @@ from cataclysm_sim import scoring
 from cataclysm_sim.config import TuningConfig
 
 
-def test_the_damage_scale_is_a_twentieth_at_tier_one_its_own_at_tier_two_and_on_the_line_from_a_fifth_after():
+def test_the_damage_scale_is_a_twentieth_at_tier_one_and_each_tiers_own_figure_after():
     """Issue #2749, ruled 2026-11-19: tier 1 is 0.05, refitted to a character that starts at level 1. Tier 2 is its
     own figure since 2026-12-19 (`docs/DECISIONS.md`), fitted to the character that just beat tier 1's arena boss: 0.0208
-    on every ring, then later that day 0.0157 on an Outpost, rising by ring; it was the line's 0.314. Tiers 3 to 8 stay on the line rising evenly from 0.20 at tier 1 to one at tier 8. Typed rather
-    than read from the constants, so a moved constant fails here."""
+    on every ring, then later that day 0.0157 on an Outpost, rising by ring; it was the line's 0.314. Tiers 3 to 8 are
+    scaled from tier 2 since 2026-12-21; they were on the line rising evenly from 0.20 at tier 1 to one at tier 8. Typed
+    rather than read from the constants, so a moved constant fails here."""
     assert es.damage_scale(1) == pytest.approx(0.05)
     # 11.7 TIMES 0.0157 SINCE 2026-12-20, the owner's "Flat 11.7x now".
     assert es.damage_scale(2) == pytest.approx(0.1842)
+    # SCALED FROM TIER 2 SINCE 2026-12-21, the owner's "scale it through the rest of the tiers".
     assert [es.damage_scale(t) for t in range(3, 9)] == pytest.approx(
-        [0.20 + 0.80 * (t - 1) / 7 for t in range(3, 9)])
-    assert es.damage_scale(3) == pytest.approx(0.4285714)
-    assert es.damage_scale(8) == pytest.approx(1.0)
+        [0.1121, 0.0949, 0.0847, 0.0753, 0.0837, 0.0937])
     # Held at the ends, as the game's DamageScale clamps.
     assert es.damage_scale(0) == es.damage_scale(1)
     assert es.damage_scale(9) == es.damage_scale(8)
@@ -60,13 +64,14 @@ def test_at_tier_one_the_damage_scale_rises_by_the_ring_the_dungeon_was_rolled_o
     assert es.damage_scale(1, CityTier.SANCTUARY) == es.damage_scale(1, "Sanctuary")
 
 
-def test_tiers_three_to_eight_are_the_same_on_every_ring_and_tier_two_is_not():
+def test_every_tier_rises_by_ring_on_tier_ones_ratios():
     """Ruled 2026-11-19: tiers 2 to 8 do not rise by ring in this slice. Reversed for tier 2 on 2026-12-19, after the
-    owner's "same with normal mobs": tier 2 rises by ring on tier 1's ratios."""
-    assert len({es.damage_scale(2, ring) for ring in ("Outpost", "Bulwark", "Sanctuary", "Pillar")}) == 4
+    owner's "same with normal mobs", and for tiers 3 to 8 on 2026-12-21, when they were scaled from tier 2: every tier
+    from 2 rises by ring on tier 1's ratios, each figure rounded to four decimal places."""
     for tier in range(3, 9):
-        assert {es.damage_scale(tier, ring) for ring in ("Outpost", "Bulwark", "Sanctuary", "Pillar")} == {
-            es.damage_scale(tier)}, tier
+        outpost = es.damage_scale(tier)
+        for ring, ratio in (("Bulwark", 2.0), ("Sanctuary", 2.4), ("Pillar", 1.4)):
+            assert es.damage_scale(tier, ring) == pytest.approx(round(outpost * ratio, 4), abs=1e-9), (tier, ring)
 
 
 def test_an_unknown_ring_is_refused_rather_than_read_as_an_outpost():
@@ -112,12 +117,13 @@ def test_control_a_floor_above_the_minimum_is_not_moved():
     assert es.strength_score("Common", 1, "Basic", "None", 50, 10) == pytest.approx(design)
 
 
-def test_damage_alone_is_scaled_and_the_rest_is_the_design_conversion_at_that_score():
+def test_damage_and_health_are_scaled_and_armour_is_the_design_conversion_at_that_score():
     built = es.strength_on_floor("Legendary", 3, "Basic", "None", 12, 6, kind="Brute")
     at_that_score = es.stats_for("Legendary", built.score, "Brute", tier=3)
-    assert built.health == pytest.approx(at_that_score.health)
+    # HEALTH TAKES THE TIER'S HEALTH SCALE SINCE 2026-12-21 and the Herald and Legendary half at every tier.
+    assert built.health == pytest.approx(at_that_score.health * es.health_scale(3) * 0.5)
     assert built.armor == pytest.approx(at_that_score.armor)
-    assert built.damage_per_hit == pytest.approx(at_that_score.damage_per_hit * es.damage_scale(3))
+    assert built.damage_per_hit == pytest.approx(at_that_score.damage_per_hit * es.damage_scale(3) * 0.5)
 
 
 def test_the_design_figure_the_offence_is_anchored_on_is_not_eased():

@@ -1735,6 +1735,15 @@ FCataclysmFloorShape FCataclysmFloorGenerator::RollShape(
 	Shape.CavernSolidNeighboursToFill = Stream.RandRange(
 		LeastCavernFillThreshold, MostCavernFillThreshold);
 
+	// AND THE WIDE KIND STARTS WITH LESS GROUND, at the same place in its own range. NO DRAW OF ITS OWN, so every other
+	// number here is the one it was for its seed.
+	if (Shape.CavernSolidNeighboursToFill == MostCavernFillThreshold)
+	{
+		Shape.CavernInitialFloorChance = FMath::GetMappedRangeValueClamped(
+			FVector2f(LeastCavernFloorChance, MostCavernFloorChance),
+			FVector2f(LeastWideCavernFloorChance, MostWideCavernFloorChance), Shape.CavernInitialFloorChance);
+	}
+
 	// HOW LONG AN ARENA IS. Separately per axis, so an arena can be a corridor
 	// of a room rather than always a circle.
 	Shape.ArenaScaleX = Stream.FRandRange(LeastArenaScale, MostArenaScale);
@@ -2203,6 +2212,38 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::CataclysmColosseumPlan(int32 Seed)
 	return Plan;
 }
 
+FCataclysmFloorPlan FCataclysmFloorGenerator::CataclysmNexusRoomPlan(int32 Seed)
+{
+	FCataclysmFloorPlan Plan;
+	Plan.Reset(CataclysmNexusRoomSide, CataclysmNexusRoomSide);
+	Plan.Layout = ECataclysmFloorLayout::CataclysmNexusRoom;
+	Plan.Seed = Seed;
+	Plan.Attempts = 1;
+	Plan.Shape.Width = CataclysmNexusRoomSide;
+	Plan.Shape.Height = CataclysmNexusRoomSide;
+
+	// EVERY CELL WHOSE CENTRE IS WITHIN THE RADIUS, compared squared, as the round boss room's are.
+	const FIntPoint Centre(CataclysmNexusRoomSide / 2, CataclysmNexusRoomSide / 2);
+	const int32 RadiusSquared = CataclysmNexusRoomRadiusCells * CataclysmNexusRoomRadiusCells;
+	for (int32 Y = 0; Y < Plan.Height; ++Y)
+	{
+		for (int32 X = 0; X < Plan.Width; ++X)
+		{
+			const int32 DX = X - Centre.X;
+			const int32 DY = Y - Centre.Y;
+			if (DX * DX + DY * DY <= RadiusSquared)
+			{
+				Plan.Carve(FIntPoint(X, Y));
+			}
+		}
+	}
+
+	// THE BOSS AND THE STAIRS IN THE MIDDLE, AND THE PLAYER AT THE WEST EDGE on the centre row.
+	Plan.Exit = Centre;
+	Plan.Entrance = Centre - FIntPoint(CataclysmNexusRoomRadiusCells, 0);
+	return Plan;
+}
+
 FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequest& Request)
 {
 	const int32 Seed = SeedForFloor(Request.DungeonSeed, Request.FloorNumber);
@@ -2222,6 +2263,11 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 	if (Request.Layout == ECataclysmFloorLayout::CataclysmColosseum)
 	{
 		return CataclysmColosseumPlan(Seed);
+	}
+	// AND THE VOID CATACLYSM'S NEXUS ROOM, FOR THE SAME REASON.
+	if (Request.Layout == ECataclysmFloorLayout::CataclysmNexusRoom)
+	{
+		return CataclysmNexusRoomPlan(Seed);
 	}
 
 	FCataclysmFloorPlan Plan;
@@ -2276,13 +2322,17 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 			? GenPlaceEndsFarApart(Plan)
 			: GenPlaceEnds(Plan, Stream, Rooms, Request.bExitAlongTheWalk, Request.bBossRoom);
 
-		if (bEnds && Plan.IsBuilt() && Plan.FloorCount() >= EnoughFloor)
+		// A CAVERN THAT IS NEARLY ALL OPEN IS NOT A CAVE. See `MostCavernOpenShare`.
+		const bool bTooOpen = Request.Layout == ECataclysmFloorLayout::Caverns
+			&& Plan.FloorCount() > MostCavernOpenShare * (Shape.Width - 2) * (Shape.Height - 2);
+
+		if (bEnds && Plan.IsBuilt() && Plan.FloorCount() >= EnoughFloor && !bTooOpen)
 		{
 			return Plan;
 		}
 	}
 
-	// Every attempt was too small or produced nothing to stand on. The plan is
+	// Every attempt was too small, too open for a cavern, or produced nothing to stand on. The plan is
 	// returned as it stands rather than faked, so the caller and the tests see
 	// the truth: `IsBuilt` is false or `OpenFraction` is below MinOpenFraction,
 	// and `Attempts` says the re-rolls were used up.

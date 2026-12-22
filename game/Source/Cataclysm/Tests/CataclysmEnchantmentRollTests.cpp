@@ -59,8 +59,9 @@ namespace CataclysmEnchantmentRollTest
 	// you" to "DoTs on you have 100%-300% more duration" states one more.
 	// 394 SINCE 2026-11-27: the auras' mana reservation added three
 	// enchantments stating one range each ("Your auras reserve 15%-30% reduced
-	// mana", "Each aura you hold reserves 5-15 less mana", "Your gadgets
-	// reserve 15%-30% reduced Fervour").
+	// mana", "Each aura you hold reserves 5-15 less mana", "2.5%-7.5% less of
+	// your maximum mana" since 2026-12-21, "Your gadgets reserve 15%-30%
+	// reduced Fervour").
 	// 395 SINCE 2026-12-04: the first skill-specific enchantments (issue
 	// #2882); Skull Splitter's "25%-50% chance to reset its cooldown" states one
 	// range and the other four none.
@@ -114,7 +115,14 @@ namespace CataclysmEnchantmentRollTest
 	// (`tools/apply_code_built_rows_batch10_2026_12_19.py`): Pall of Ending's "30%-50%
 	// wider" and Effigy's "40%-60%"; the other thirty-one of the thirty-three state single
 	// figures or none.
-	constexpr int32 StatedRanges = 442;
+	// 446 SINCE A SECOND ENCHANTMENT FOR SEVEN SKILLS THAT HAD ONE, 2026-12-21
+	// (`tools/apply_code_built_rows_batch13_2026_12_21.py`): Flashpoint's "2-3 more times",
+	// Impale's "150%-250%", Tether's "3-4 enemies" and Quietus's "30%-50%"; the other three
+	// state single figures.
+	// 448 SINCE A SECOND ENCHANTMENT FOR TEN HEAVY SKILLS THAT HAD ONE, 2026-12-22
+	// (`tools/apply_code_built_rows_batch14_2026_12_22.py`): Emberpierce's "60%-80%" and
+	// Compel's "2-3 more enemies"; the other eight state single figures.
+	constexpr int32 StatedRanges = 448;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

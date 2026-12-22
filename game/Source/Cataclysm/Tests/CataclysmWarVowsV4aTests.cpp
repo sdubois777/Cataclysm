@@ -27,8 +27,9 @@
 
 /**
  * THE WAR VOW OPTIONS' FOURTH SLICE, FIRST HALF, V4a, 2026-11-25, on the coordinating session's rulings on the
- * Saboteur's B options that day: Baited's taunt on `trap_armed`, and Trail of Wire's last trap placed again on the
- * movement skill. Skill traps are placed through `ACataclysmMinion::PlaceSkillTrap` as
+ * Saboteur's B options that day: Baited's taunt on `trap_armed`, and Trail of Wire's copy of the last trap on the movement
+ * skill, which until the owner's approval of 2026-12-21 was that trap placed again. Skill traps are placed through
+ * `ACataclysmMinion::PlaceSkillTrap` as
  * `CataclysmSaboteurTrapTimingTests.cpp` places them.
  *
  * Helper types and functions are named after the subject, so no unity build meets two of one name.
@@ -56,30 +57,27 @@ namespace CataclysmWarVowsV4aTest
 				System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(),
 												100.0f);
 				System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
-				Holds(false);
+				Holds(0.0f);
 			}
 		}
 		bool IsUsable() const { return Character && System; }
 
-		/** The trap flag, and Hair Trigger's instant arming when asked. Replaces the whole stat line. */
-		void Holds(bool bArmInstantly) const
+		/** The trap flag, and `ArmingSpeedPercent` of increased arming speed. Replaces the whole stat line. */
+		void Holds(float ArmingSpeedPercent) const
 		{
 			TMap<FName, FCataclysmStatInputs> Stats;
-			const auto Add = [&Stats](const TCHAR* Stat)
+			const auto Add = [&Stats](const TCHAR* Stat, float Value, ECataclysmStatBucket Bucket)
 			{
 				FCataclysmStatModifier Row;
-				Row.Bucket = ECataclysmStatBucket::Flat;
+				Row.Bucket = Bucket;
 				Row.Source = ECataclysmModifierSource::PassiveKeystone;
-				Row.Value = 1.0f;
+				Row.Value = Value;
 				FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(Stat));
 				Line.Base = 0.0f;
 				Line.Modifiers.Add(Row);
 			};
-			Add(TEXT("skill_slot_is_a_trap"));
-			if (bArmInstantly)
-			{
-				Add(ACataclysmMinion::TrapsArmInstantlyStat);
-			}
+			Add(TEXT("skill_slot_is_a_trap"), 1.0f, ECataclysmStatBucket::Flat);
+			Add(ACataclysmMinion::TrapArmingSpeedStat, ArmingSpeedPercent, ECataclysmStatBucket::Increased);
 			System->SetStatInputs(MoveTemp(Stats));
 		}
 
@@ -134,11 +132,12 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aBaitedTest,
 	"Cataclysm.WarVowsV4a.ATrapThatArmsDrawsEveryEnemyWithinEightMetresToIt")
 {
 	using namespace CataclysmWarVowsV4aTest;
-	// A PLAYER HOLDING BAITED'S ACTION AND HAIR TRIGGER'S INSTANT ARMING places a trap 2 metres east: it arms as it is
-	// placed, raises `trap_armed`, and the creatures 5 and 9 metres east (3 and 7 from the trap) go for it; the one 13
-	// metres east, 11 from the trap, does not. THE FIRST CONTROL: a trap placed without instant arming, 30 metres away,
-	// has not armed, and the creature beside it is not taunted. Ending the trap's taunts frees the two, as a trap that
-	// goes off and rearms ends them.
+	// A PLAYER HOLDING BAITED'S ACTION AND A VERY HIGH ARMING SPEED places a trap 2 metres east: it arms a thousandth of a
+	// second later, looks for an enemy within its 3 metres at once and finds none, so it stands. It raises `trap_armed`, and
+	// the creatures 7 and 9 metres east (5 and 7 from the trap) go for it; the one 13 metres east, 11 from
+	// the trap, does not. THE FIRST CONTROL: a trap placed without that speed, 30 metres away, has not armed by then, and the
+	// creature beside it is not taunted. Ending the trap's taunts frees the two, as a trap that goes off and rearms ends
+	// them.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -146,7 +145,7 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aBaitedTest,
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const FWarVowsV4aTrapper Player(World);
-	ACataclysmEnemyCharacter* Near = WarVowsV4aCreatureAt(World, 5.0f);
+	ACataclysmEnemyCharacter* Near = WarVowsV4aCreatureAt(World, 7.0f);
 	ACataclysmEnemyCharacter* Edge = WarVowsV4aCreatureAt(World, 9.0f);
 	ACataclysmEnemyCharacter* Beyond = WarVowsV4aCreatureAt(World, 13.0f);
 	ACataclysmEnemyCharacter* ByTheSlowTrap = WarVowsV4aCreatureAt(World, 32.0f);
@@ -162,21 +161,29 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aBaitedTest,
 	{
 		return false;
 	}
-	TestFalse(TEXT("control: a trap with an arming time has not armed"), Slow->bSkillTrapArmed);
-	TestNull(TEXT("control: so the creature beside it is not taunted"), UCataclysmTaunt::TaunterOf(ByTheSlowTrap));
 
-	Player.Holds(/*bArmInstantly=*/true);
+	Player.Holds(/*ArmingSpeedPercent=*/100000.0f);
 	Player.System->SetPoolActions({WarVowsV4aBaited()});
 	ACataclysmMinion* Bait = Player.Place(2.0f);
-	if (!TestNotNull(TEXT("set-up: the instant trap is placed"), Bait)
-		|| !TestTrue(TEXT("set-up: and armed as it is placed"), Bait->bSkillTrapArmed))
+	if (!TestNotNull(TEXT("set-up: the quick trap is placed"), Bait))
 	{
 		return false;
 	}
-	TestTrue(TEXT("the creature 3 metres from the trap goes for it"), UCataclysmTaunt::TaunterOf(Near) == Bait);
+	TestFalse(TEXT("control: it is not armed as it is placed"), Bait->bSkillTrapArmed);
+	TestNull(TEXT("control: and draws nobody yet"), UCataclysmTaunt::TaunterOf(Near));
+	CataclysmTestWorld::RunClock(World, 0.15f);
+	if (!TestTrue(TEXT("set-up: 0.15 s in, the quick trap still stands"), IsValid(Bait) && !Bait->IsActorBeingDestroyed())
+		|| !TestTrue(TEXT("set-up: and is armed"), Bait->bSkillTrapArmed))
+	{
+		return false;
+	}
+	TestFalse(TEXT("control: a trap with an arming time has not armed"), Slow->bSkillTrapArmed);
+	TestNull(TEXT("control: so the creature beside it is not taunted"), UCataclysmTaunt::TaunterOf(ByTheSlowTrap));
+	TestTrue(TEXT("the creature 5 metres from the trap goes for it"), UCataclysmTaunt::TaunterOf(Near) == Bait);
 	TestTrue(TEXT("and the one 7 metres from it"), UCataclysmTaunt::TaunterOf(Edge) == Bait);
 	TestNull(TEXT("and the one 11 metres from it does not"), UCataclysmTaunt::TaunterOf(Beyond));
-	TestEqual(TEXT("for 4 seconds"), UCataclysmTaunt::SecondsLeftOn(Near), 4.0f, 0.05f);
+	TestEqual(TEXT("for 4 seconds, of which at most the 0.15 the clock ran are gone"), UCataclysmTaunt::SecondsLeftOn(Near),
+			  3.92f, 0.09f);
 
 	TestEqual(TEXT("ending the trap's taunts ends both"), UCataclysmTaunt::EndTauntsBy(Bait), 2);
 	TestNull(TEXT("and the creature goes back to its own choice"), UCataclysmTaunt::TaunterOf(Near));
@@ -188,13 +195,13 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aBaitedTest,
 // ---------------------------------------------------------------------------
 
 CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aTrailOfWireTest,
-	"Cataclysm.WarVowsV4a.TheMovementSkillPlacesTheLastTrapAgainWhereTheMovementBeganArmed")
+	"Cataclysm.WarVowsV4a.TheMovementSkillLeavesAnArmedFourSecondCopyOfTheLastTrapWhereTheMovementBegan")
 {
 	using namespace CataclysmWarVowsV4aTest;
-	// A PLAYER HOLDING TRAIL OF WIRE'S ACTION. THE FIRST CONTROL: before any trap is placed the movement skill places
-	// nothing. Then a Heavy trap is placed 4 metres east, and the player stands 10 metres east: the movement skill places
-	// a second trap there, on the next tick, from the Heavy slot, armed although it has an arming time. THE SECOND
-	// CONTROL: after a death the record is clear and nothing is placed.
+	// A PLAYER HOLDING TRAIL OF WIRE'S ACTION. THE FIRST CONTROL: before any trap is placed the movement skill leaves
+	// nothing. Then a Heavy trap is placed 4 metres east, and the player stands 10 metres east: the movement skill leaves
+	// a copy there, on the next tick, from the Heavy slot, armed although that slot has an arming time, lasting 4 seconds
+	// and reserving 1 Fervour. THE SECOND CONTROL: a death clears the record.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -208,15 +215,15 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aTrailOfWireTest,
 	}
 	FCataclysmPoolAction Trail;
 	Trail.Event = FName(TEXT("movement_skill"));
-	Trail.Percent = 100.0f;
-	Trail.bPlaceLastTrapAgain = true;
+	Trail.Percent = 4.0f;
+	Trail.bCopyLastTrap = true;
 	Trail.TriggerKey = FName(TEXT("WarVowsV4a:trail"));
 	Player.System->SetPoolActions({Trail});
 
 	Player.System->NoteMovementSkillUsed();
 	++GFrameCounter;  // a hand-made tick in a new frame (RunClock)
 	World->GetTimerManager().Tick(0.1f);
-	TestEqual(TEXT("control: before any trap is placed, the movement skill places none"),
+	TestEqual(TEXT("control: before any trap is placed, the movement skill leaves none"),
 			  ACataclysmMinion::SkillTrapsOf(Player.Character).Num(), 0);
 
 	const ACataclysmMinion* First = Player.Place(4.0f);
@@ -225,7 +232,7 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aTrailOfWireTest,
 		return false;
 	}
 	TestTrue(TEXT("the record holds the Heavy slot"),
-			 Player.System->LastSkillTrapSlotPlacedFrom() == ECataclysmAbilitySlot::Heavy);
+			 Player.System->LastTrapPlaced().Slot == ECataclysmAbilitySlot::Heavy);
 	const FVector Began(10.0f * WarVowsV4aMetre, 0.0f, 0.0f);
 	Player.Character->SetActorLocation(Began);
 	Player.System->NoteMovementSkillUsed();
@@ -241,12 +248,13 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aTrailOfWireTest,
 				 FVector::Dist2D(Again->GetActorLocation(), Began) < 1.0f);
 		TestTrue(TEXT("from the Heavy slot"), Again->SkillTrapSlot == ECataclysmAbilitySlot::Heavy);
 		TestTrue(TEXT("armed at once, though its slot has an arming time"), Again->bSkillTrapArmed);
+		TestEqual(TEXT("lasting 4 seconds"), Again->GetLifeSpan(), 4.0f, 0.05f);
+		TestEqual(TEXT("reserving 1 Fervour"), Again->ReservedFervour, 1.0f, 0.001f);
 		TestFalse(TEXT("control: the first trap, with the same arming time, is not armed yet"), First->bSkillTrapArmed);
 	}
 
 	Player.System->ClearWhatDeathEnds();
-	TestTrue(TEXT("control: a death clears the record"),
-			 Player.System->LastSkillTrapSlotPlacedFrom() == ECataclysmAbilitySlot::None);
+	TestFalse(TEXT("control: a death clears the record"), Player.System->LastTrapPlaced().IsSet());
 	return true;
 }
 
@@ -258,8 +266,8 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aHandedOverTest,
 	"Cataclysm.WarVowsV4a.AWarPlayerTakingTheOptionsIsHandedTheirActions")
 {
 	// A LEVEL 100 WAR PLAYER THROUGH `SetPassiveAllocation`: Baited hands over one taunt (4 seconds, 8 metres, on
-	// `trap_armed`), and Trail of Wire one placing (on `movement_skill`). THE CONTROLS: the third options of the same
-	// capstones hand over neither.
+	// `trap_armed`), and Trail of Wire one copy (4 seconds, on `movement_skill`). THE CONTROLS: the third options of the
+	// same capstones hand over neither.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -307,7 +315,7 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aHandedOverTest,
 
 	Take(3);
 	TestEqual(TEXT("control: the third options hand over no taunt"), Count(&FCataclysmPoolAction::bTauntNearTrap), 0);
-	TestEqual(TEXT("control: and no placing"), Count(&FCataclysmPoolAction::bPlaceLastTrapAgain), 0);
+	TestEqual(TEXT("control: and no copy"), Count(&FCataclysmPoolAction::bCopyLastTrap), 0);
 
 	Take(1);
 	for (const FCataclysmPoolAction& Action : System->GetPoolActions())
@@ -318,13 +326,14 @@ CATACLYSM_WAR_VOWS_V4A_TEST(FCataclysmWarVowsV4aHandedOverTest,
 			TestEqual(TEXT("for 4 seconds"), Action.Percent, 4.0f, 0.001f);
 			TestEqual(TEXT("within 8 metres"), Action.EventValue, 8.0f, 0.001f);
 		}
-		if (Action.bPlaceLastTrapAgain)
+		if (Action.bCopyLastTrap)
 		{
 			TestEqual(TEXT("Trail of Wire: on movement_skill"), Action.Event, FName(TEXT("movement_skill")));
+			TestEqual(TEXT("lasting 4 seconds"), Action.Percent, 4.0f, 0.001f);
 		}
 	}
 	TestEqual(TEXT("Baited hands over one taunt"), Count(&FCataclysmPoolAction::bTauntNearTrap), 1);
-	TestEqual(TEXT("and Trail of Wire one placing"), Count(&FCataclysmPoolAction::bPlaceLastTrapAgain), 1);
+	TestEqual(TEXT("and Trail of Wire one copy"), Count(&FCataclysmPoolAction::bCopyLastTrap), 1);
 	return true;
 }
 

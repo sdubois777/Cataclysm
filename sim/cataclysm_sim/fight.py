@@ -100,7 +100,10 @@ GAME_BLOW = (366.7, 505.2, 733.7, 1038.8, 1433.3, 2119.9, 2354.6, 2658.6)
 #: (issues #2883 and #2884), by the two-window order the coordinating session ruled: health 0.49, 0.77, 0.87, 1.01,
 #: 1.06, 1.04, 1.19, 1.15 and damage 0.06, 0.58, 1.01, 1.39, 1.68, 1.86, 2.40, 2.97 until then. The rebalance's
 #: proposal estimated 0.22 to 0.50 and 0.05 to 13.43 from the simulation alone; the game's measurement gives these.
-HEALTH_MULTIPLIERS = (0.23, 0.38, 0.42, 0.46, 0.45, 0.51, 0.49, 0.46)
+#: TIERS 3 TO 8 RE-FITTED 2026-12-21 by the same rule, when they were scaled from tier 2 (`enemy_stats.
+#: DAMAGE_SCALE_FROM_THIRD_TIER_BY_RING` and `HEALTH_SCALE_BY_TIER`): health 0.42, 0.46, 0.45, 0.51, 0.49, 0.46 and damage
+#: 2.20, 3.43, 5.11, 6.93, 9.80, 13.43 until then. Tier 3's damage is 0.5750 before rounding.
+HEALTH_MULTIPLIERS = (0.23, 0.38, 0.36, 0.37, 0.38, 0.46, 0.49, 0.47)
 #: TIER 2'S DAMAGE RE-FITTED 2026-12-19, 1.00 to 0.07 (`fitted_to_the_game` gives 0.9952 before and 0.0659 after), when
 #: tier 2's damage scale fell from 0.314 to 0.0208: the same rule, as dangerous as the Boss on the same floor. Tier 2's
 #: health multiplier stays 0.38 (0.3761), since tier 2's health factor did not move. AND 0.07 TO 0.05 LATER THAT DAY
@@ -109,7 +112,7 @@ HEALTH_MULTIPLIERS = (0.23, 0.38, 0.42, 0.46, 0.45, 0.51, 0.49, 0.46)
 #: the owner's "Flat 11.7x now". The rule ties the Stalker to the Boss rung on an ordinary floor, which rises with the
 #: ordinary scale, and not to the arena boss, which is held at its old plain hit. Its time to kill the reference player
 #: falls from 750 s to 64 s.
-DAMAGE_MULTIPLIERS = (0.05, 0.58, 2.20, 3.43, 5.11, 6.93, 9.80, 13.43)
+DAMAGE_MULTIPLIERS = (0.05, 0.58, 0.58, 0.60, 0.66, 0.68, 0.93, 1.26)
 
 
 def damage_multiplier(tier: int, ring=es.DEFAULT_RING) -> float:
@@ -119,7 +122,7 @@ def damage_multiplier(tier: int, ring=es.DEFAULT_RING) -> float:
     multiplied by `enemy_stats.damage_scale(tier, ring)`, and the fit is linear in the Boss's damage, so the ratio
     carries the fit to every ring with no second table. At tier 1: 0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on a
     Sanctuary, 0.07 on the Pillar since the re-fit of 2026-11-25 (0.06, 0.12, 0.144 and 0.084 before it); the same at tier
-    2 since 2026-12-19; tiers 3 to 8 are the same on every ring, as their damage scale is. The game's copy is
+    2 since 2026-12-19, and at tiers 3 to 8 since 2026-12-21, when their damage scale began to rise by ring. The game's copy is
     `UCataclysmDungeonModifierEffects::CorruptedStalkerDamageMultiplier(Tier, Ring)`."""
     held = min(max(tier, 1), 8)
     return (DAMAGE_MULTIPLIERS[held - 1] * es.damage_scale(held, ring)

@@ -598,8 +598,11 @@ namespace CataclysmSkillShapeTest
 		// A FLICKER BUILDS ITS CIRCUIT OUT OF `Range` AND RETURNS BEFORE THE
 		// SWITCH THAT READS THE RADIUS, so Everywhere at Once is the one
 		// movement row that needs none.
+		//
+		// AND A TRADE OF PLACES WITH AN ENEMY FINDS IT BY ITS `Range` and strikes it alone (the Void Dagger's Trade
+		// Places, 2026-12-22), so it needs none either.
 		case ECataclysmSkillShape::Movement:
-			return Params.MovementMode != ECataclysmMovementMode::Flicker;
+			return Params.MovementMode != ECataclysmMovementMode::Flicker && !Params.bSwapsWithEnemy;
 
 		// A SUMMON NEVER SEARCHES WITH ITS RADIUS. Summon Imp's radius is read
 		// by `Collapse`, which guards it, and since issue #1529 one that takes a
@@ -734,6 +737,61 @@ bool FCataclysmTargetedShapeStatesARadiusTest::RunTest(const FString&)
 			 bVanishingTrapWasSkipped);
 
 	return Problems.IsEmpty();
+}
+
+/**
+ * A status tag is searched for once and then remembered, and the remembered answer is the one the search gave.
+ *
+ * WHY IT IS REMEMBERED. Every creature asks for several status tags in every frame, and one search builds up to four
+ * texts. Issue #3032. The count is what this reads, because a search and a remembered answer give the same tag.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStatusTagIsSearchedForOnceTest,
+	"Cataclysm.SkillShape.AStatusTagIsSearchedForOnceAndANameWithoutOneEveryTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmStatusTagIsSearchedForOnceTest::RunTest(const FString&)
+{
+	struct FNamedTag
+	{
+		const TCHAR* Effect;
+		const TCHAR* Tag;
+	};
+
+	// ONE EFFECT OF EACH KIND, and one whose name holds a space, which its tag does not.
+	const FNamedTag Effects[] = {
+		{TEXT("Commander"), TEXT("Status.Buff.Commander")},
+		{TEXT("Cripple"), TEXT("Status.Debuff.Cripple")},
+		{TEXT("Bleed"), TEXT("Status.DoT.Bleed")},
+		{TEXT("Void Splinter"), TEXT("Status.DoT.VoidSplinter")},
+	};
+
+	// ASKED ONCE FIRST, so that each is remembered from here on, whatever an earlier test in this editor has asked for.
+	for (const FNamedTag& Each : Effects)
+	{
+		TestEqual(FString::Printf(TEXT("%s has its tag"), Each.Effect),
+			UCataclysmSkillShapes::StatusTagFor(Each.Effect).ToString(), FString(Each.Tag));
+	}
+
+	const int32 SearchesBefore = UCataclysmSkillShapes::StatusTagSearchesForTests();
+	for (const FNamedTag& Each : Effects)
+	{
+		TestEqual(FString::Printf(TEXT("%s has the same tag when it is asked for again"), Each.Effect),
+			UCataclysmSkillShapes::StatusTagFor(Each.Effect).ToString(), FString(Each.Tag));
+	}
+	TestEqual(TEXT("Asking for the four again searches the tag list no more"),
+		UCataclysmSkillShapes::StatusTagSearchesForTests() - SearchesBefore, 0);
+
+	// A NAME WITHOUT A TAG IS SEARCHED FOR EACH TIME, so a tag added while the editor is open is found.
+	const int32 SearchesBeforeTheUnknown = UCataclysmSkillShapes::StatusTagSearchesForTests();
+	for (int32 Ask = 0; Ask < 2; ++Ask)
+	{
+		TestFalse(TEXT("An effect the design does not list has no tag"),
+			UCataclysmSkillShapes::StatusTagFor(TEXT("No Such Effect")).IsValid());
+	}
+	TestEqual(TEXT("An effect without a tag is searched for at each of the two calls"),
+		UCataclysmSkillShapes::StatusTagSearchesForTests() - SearchesBeforeTheUnknown, 2);
+
+	return true;
 }
 
 #endif // WITH_AUTOMATION_TESTS

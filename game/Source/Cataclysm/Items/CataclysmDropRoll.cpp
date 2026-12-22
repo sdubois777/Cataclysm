@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Engine/DataTable.h"
 // A socket's type, issue #46 slice G3, from a stream seeded through the seed mix.
@@ -42,7 +43,7 @@ namespace
 	const UDataTable* LoadTableAt(const TCHAR* Path, const TCHAR* CsvName,
 								  const TCHAR* SheetName)
 	{
-		const UDataTable* Table = LoadObject<UDataTable>(nullptr, Path);
+		const UDataTable* Table = CataclysmHeldTable::Load(Path);
 		if (!Table)
 		{
 			UE_LOG(LogCataclysm, Error,
@@ -1382,6 +1383,13 @@ TArray<FName> UCataclysmDropRoll::DamageTypesAvailableTo(
 		return Available;
 	}
 
+	// ONLY A PAIR WITH A SKILL WRITTEN FOR IT, the rule character creation offers
+	// by. THE TWO TESTS ON THE ROW ARE `UCataclysmWeaponSkills::SkillsFor`'s OWN, a
+	// name and a slot the game has, so a type is listed exactly when that gives at
+	// least one skill; `Cataclysm.WrittenDamageTypes.` compares the two over every
+	// pair. NOT ONE CALL OF IT PER TYPE, which would build every skill only to count
+	// them, and a weapon's tool tip asks this whenever what is carried changes.
+	//
 	// ROWS NAMING UCataclysmWeaponSkills::WeaponIndependent ARE NOT COUNTED.
 	// Those are the auras, whose WeaponType is "All" because they apply
 	// whatever is held. Counting them would make every damage type available
@@ -1391,7 +1399,8 @@ TArray<FName> UCataclysmDropRoll::DamageTypesAvailableTo(
 	{
 		const FCataclysmWeaponSkillRow* Row =
 			reinterpret_cast<const FCataclysmWeaponSkillRow*>(Each.Value);
-		if (Row && Row->WeaponType == WeaponType)
+		if (Row && Row->WeaponType == WeaponType && !Row->SkillName.IsEmpty()
+			&& UCataclysmWeaponSkills::SlotFromName(Row->Slot) != ECataclysmAbilitySlot::None)
 		{
 			Present.Add(Row->DamageType);
 		}
@@ -1433,8 +1442,8 @@ TArray<FName> UCataclysmDropRoll::RollDamageTypes(
 	if (Most <= 0)
 	{
 		UE_LOG(LogCataclysm, Warning,
-			TEXT("A '%s' can hold at most %d damage types and %d are designed "
-				 "for it, so a drop at tier %d carries none."),
+			TEXT("A '%s' can hold at most %d damage types and has skills for %d, "
+				 "so a drop at tier %d carries none."),
 			*BaseRow.WeaponType, BaseRow.MaxDamageTypes, Pool.Num(),
 			DifficultyTier);
 		return Rolled;
@@ -1510,13 +1519,16 @@ void UCataclysmDropRoll::TopUpDamageTypes(const UDataTable* WeaponSkillTable,
 	}
 
 	TArray<FName> Pool = DamageTypesAvailableTo(WeaponSkillTable, BaseRow.WeaponType);
-	const int32 Ceiling = MaxDamageTypesFor(BaseRow, Pool.Num());
-	const int32 Wanted = FMath::Min(Count, Ceiling);
-
 	Pool.RemoveAll([&InOutDamageTypes](const FName& Type)
 	{
 		return InOutDamageTypes.Contains(Type);
 	});
+
+	// WHAT IT HOLDS AND WHAT IT CAN STILL TAKE, rather than the pool alone: a weapon
+	// that dropped before 2026-12-21 can hold a type with no skill, which is in no
+	// pool, and it keeps that one and takes the others beside it.
+	const int32 Ceiling = MaxDamageTypesFor(BaseRow, InOutDamageTypes.Num() + Pool.Num());
+	const int32 Wanted = FMath::Min(Count, Ceiling);
 	while (InOutDamageTypes.Num() < Wanted && Pool.Num() > 0)
 	{
 		const int32 Index = Stream.RandRange(0, Pool.Num() - 1);
@@ -2185,14 +2197,25 @@ bool UCataclysmDropRoll::RollEnchantments(
 	{
 		return false;
 	}
+	return RollEnchantmentsFrom(EnchantmentPoolFor(PositiveTable, NegativeTable, Slot, Favoured), Count, Stream,
+								OutRolled, AlreadyOn);
+}
 
-	TArray<TArray<FName>> PositivesByWeight;
-	TArray<TArray<FName>> NegativesByWeight;
-	EnchantmentCandidatesByWeight(PositiveTable, Slot, PositivesByWeight, Favoured);
-	EnchantmentCandidatesByWeight(NegativeTable, Slot, NegativesByWeight, Favoured);
+FCataclysmEnchantmentPool UCataclysmDropRoll::EnchantmentPoolFor(const UDataTable* PositiveTable,
+																 const UDataTable* NegativeTable, const FString& Slot,
+																 const TArray<FCataclysmWeaponCarrying>* Favoured)
+{
+	FCataclysmEnchantmentPool Pool;
+	Pool.Slot = Slot;
+	if (!PositiveTable || !NegativeTable)
+	{
+		return Pool;
+	}
 
-	TArray<FCataclysmEnchantmentSet> Sets;
-	EnchantmentSetsFor(PositiveTable, NegativeTable, Slot, Sets);
+	EnchantmentCandidatesByWeight(PositiveTable, Slot, Pool.PositivesByWeight, Favoured);
+	EnchantmentCandidatesByWeight(NegativeTable, Slot, Pool.NegativesByWeight, Favoured);
+
+	EnchantmentSetsFor(PositiveTable, NegativeTable, Slot, Pool.Sets);
 
 	// EACH ROW BY ITS OWN WEIGHT (slot-specific enchantments, 2026-12-17): its band's frequency shared over the rows the
 	// whole table writes at that band, times what this item gives it (`EnchantmentRowDrawWeight`).
@@ -2208,13 +2231,25 @@ bool UCataclysmDropRoll::RollEnchantments(
 	TArray<int32> NegativeRowsPerBand;
 	EnchantmentRowsPerBand(PositiveTable, EverySet.Num(), PositiveRowsPerBand);
 	EnchantmentRowsPerBand(NegativeTable, 0, NegativeRowsPerBand);
-	const TMap<FName, float> PositiveWeights = CataclysmDropRollRowWeights::WeighCandidates(
-		PositiveTable, PositivesByWeight, Slot, PositiveRowsPerBand, Favoured);
-	const TMap<FName, float> NegativeWeights = CataclysmDropRollRowWeights::WeighCandidates(
-		NegativeTable, NegativesByWeight, Slot, NegativeRowsPerBand, Favoured);
-	const float SetWeight = PositiveRowsPerBand[0] > 0
+	Pool.PositiveWeights = CataclysmDropRollRowWeights::WeighCandidates(
+		PositiveTable, Pool.PositivesByWeight, Slot, PositiveRowsPerBand, Favoured);
+	Pool.NegativeWeights = CataclysmDropRollRowWeights::WeighCandidates(
+		NegativeTable, Pool.NegativesByWeight, Slot, NegativeRowsPerBand, Favoured);
+	Pool.SetWeight = PositiveRowsPerBand[0] > 0
 		? EnchantmentDrawWeight(LowestEnchantmentWeight) / static_cast<float>(PositiveRowsPerBand[0])
 		: 0.0f;
+	return Pool;
+}
+
+bool UCataclysmDropRoll::RollEnchantmentsFrom(const FCataclysmEnchantmentPool& Pool, int32 Count, FRandomStream& Stream,
+											  TArray<FCataclysmRolledEnchantment>& OutRolled,
+											  const TArray<FCataclysmRolledEnchantment>* AlreadyOn)
+{
+	OutRolled.Reset();
+	if (Count <= 0)
+	{
+		return Count == 0;
+	}
 
 	// NEITHER HALF REPEATS ON ONE PIECE, tracked separately because a positive
 	// and a negative are drawn from different tables and cannot collide.
@@ -2243,11 +2278,11 @@ bool UCataclysmDropRoll::RollEnchantments(
 		// (the coordinating session, 2026-12-17): only a weapon holding three weight 1 pairs reaches that
 		// (`tools/tests/test_enchantment_weight_row_counts.py` holds the counts).
 		int32 LowestDrawbackBand = INDEX_NONE;
-		for (int32 Band = 0; Band < NegativesByWeight.Num() && LowestDrawbackBand == INDEX_NONE; ++Band)
+		for (int32 Band = 0; Band < Pool.NegativesByWeight.Num() && LowestDrawbackBand == INDEX_NONE; ++Band)
 		{
-			for (const FName& Row : NegativesByWeight[Band])
+			for (const FName& Row : Pool.NegativesByWeight[Band])
 			{
-				if (!TakenNegatives.Contains(Row) && NegativeWeights.FindRef(Row) > 0.0f)
+				if (!TakenNegatives.Contains(Row) && Pool.NegativeWeights.FindRef(Row) > 0.0f)
 				{
 					LowestDrawbackBand = Band;
 					break;
@@ -2264,11 +2299,11 @@ bool UCataclysmDropRoll::RollEnchantments(
 		TArray<const FCataclysmEnchantmentSet*> OptionSets;
 		if (LowestDrawbackBand != INDEX_NONE)
 		{
-			for (int32 Band = LowestDrawbackBand; Band < PositivesByWeight.Num(); ++Band)
+			for (int32 Band = LowestDrawbackBand; Band < Pool.PositivesByWeight.Num(); ++Band)
 			{
-				for (const FName& Row : PositivesByWeight[Band])
+				for (const FName& Row : Pool.PositivesByWeight[Band])
 				{
-					const float Weight = PositiveWeights.FindRef(Row);
+					const float Weight = Pool.PositiveWeights.FindRef(Row);
 					if (!TakenPositives.Contains(Row) && Weight > 0.0f)
 					{
 						Options.Add(Row);
@@ -2279,12 +2314,12 @@ bool UCataclysmDropRoll::RollEnchantments(
 				}
 			}
 		}
-		for (const FCataclysmEnchantmentSet& Each : Sets)
+		for (const FCataclysmEnchantmentSet& Each : Pool.Sets)
 		{
-			if (!TakenPositives.Contains(Each.Representative) && SetWeight > 0.0f)
+			if (!TakenPositives.Contains(Each.Representative) && Pool.SetWeight > 0.0f)
 			{
 				Options.Add(Each.Representative);
-				OptionWeights.Add(SetWeight);
+				OptionWeights.Add(Pool.SetWeight);
 				OptionBands.Add(0);
 				OptionSets.Add(&Each);
 			}
@@ -2297,7 +2332,7 @@ bool UCataclysmDropRoll::RollEnchantments(
 			UE_LOG(LogCataclysm, Warning,
 				TEXT("Asked for %d enchantments on a '%s' and no benefit is left that a drawback can pay for, so only "
 					 "%d could be drawn. That is a fault in the enchantment pool rather than an unlucky roll."),
-				Count, *Slot, Filled);
+				Count, *Pool.Slot, Filled);
 			OutRolled.Reset();
 			return false;
 		}
@@ -2321,8 +2356,8 @@ bool UCataclysmDropRoll::RollEnchantments(
 		}
 		else
 		{
-			Rolled.Negative = DrawDrawbackFor(BenefitWeight, NegativesByWeight, NegativeWeights, TakenNegatives, Slot,
-											  Stream);
+			Rolled.Negative = DrawDrawbackFor(BenefitWeight, Pool.NegativesByWeight, Pool.NegativeWeights,
+											  TakenNegatives, Pool.Slot, Stream);
 		}
 
 		// BOTH ARE SET, because a benefit weight was only offered once a
@@ -2336,7 +2371,7 @@ bool UCataclysmDropRoll::RollEnchantments(
 					 "not be paired. The check that offered that weight and the "
 					 "draw that followed it disagree about what the bands "
 					 "hold."),
-				BenefitWeight, *Slot);
+				BenefitWeight, *Pool.Slot);
 			OutRolled.Reset();
 			return false;
 		}
@@ -2587,14 +2622,10 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 			// is no tier below 1. Raised after the draw rather than drawn from a smaller
 			// range, so no extra number is taken from the stream and every seeded drop keeps
 			// its base, its affixes and their rolls. `loot.roll_item` does the same.
-			if (const FCataclysmAffixRow* Row = AffixTable != nullptr
-					? AffixTable->FindRow<FCataclysmAffixRow>(Candidate.Affix, TEXT("RollItem"),
-															  /*bWarnIfMissing=*/false)
-					: nullptr;
-				Row != nullptr && Row->AffixKind.Equals(TEXT("Hybrid"), ESearchCase::IgnoreCase))
-			{
-				Rolled.Tier = FMath::Max(Rolled.Tier, UCataclysmItemValues::LowestHybridTier);
-			}
+			const FCataclysmAffixRow* Row = AffixTable != nullptr
+				? AffixTable->FindRow<FCataclysmAffixRow>(Candidate.Affix, TEXT("RollItem"), /*bWarnIfMissing=*/false)
+				: nullptr;
+			Rolled.Tier = FMath::Max(Rolled.Tier, UCataclysmItemValues::LowestTierOf(Row));
 			Rolled.Roll = Stream.FRand();
 			Rolled.DamageTypes = Candidate.DamageTypes;
 			OutItem.Affixes.Add(MoveTemp(Rolled));

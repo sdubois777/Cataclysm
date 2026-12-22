@@ -7,12 +7,12 @@
 // For the archetype row a creature keeps, which `IsHeavilyArmoured` reads (issue #2972).
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 
 const UDataTable* UCataclysmEnemyStrength::LoadEnemyArchetypeTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(
-		nullptr, TEXT("/Game/Data/DT_EnemyArchetypes.DT_EnemyArchetypes"));
+	const UDataTable* Table = CataclysmHeldTable::Load(TEXT("/Game/Data/DT_EnemyArchetypes.DT_EnemyArchetypes"));
 	if (!Table)
 	{
 		// NAMES BOTH SCRIPTS, because the two failures look the same from here:
@@ -65,10 +65,12 @@ bool UCataclysmEnemyStrength::StartingFiguresFor(const UDataTable* EnemyRarityTa
 	// AT LEAST ONE HEALTH, as the model's `stats_for` holds it. The minimum strength keeps every creature far above it
 	// -- a Common Imp on the first floor of tier 1 has 4.2 -- so this only stops a nonsense table building a corpse.
 	// THE TIER'S HEALTH AND DAMAGE FACTORS (issue #2884) multiply both, as the model's `stats_for` applies them: the
-	// enemy rebalance that ships with the whole-number affix ranges. Armour is not moved.
+	// enemy rebalance that ships with the whole-number affix ranges. Armour is not moved. THE TIER'S HEALTH SCALE
+	// (2026-12-21) multiplies health, as the model's `strength_on_floor` applies it: tiers 3 to 8 scaled from tier 2.
 	Out.Health = FMath::Max(1.0f, static_cast<float>(Strength * Common->HealthPerScore * Kind->HealthShare
-		* UCataclysmEnemyScore::HealthFactor(Floor.DifficultyTier)));
-	// THE RING MOVES THE DAMAGE ALONE, at tier 1 (issue #2749's ring slice): health and armour are the same on every
+		* UCataclysmEnemyScore::HealthFactor(Floor.DifficultyTier)
+		* UCataclysmEnemyScore::HealthScale(Floor.DifficultyTier)));
+	// THE RING MOVES THE DAMAGE ALONE, at every tier since 2026-12-21 (issue #2749's ring slice): health and armour are the same on every
 	// ring, and so is the strength they are built from. THE CATACLYSM BOSS RUNG'S CUT (2026-12-12) moves a Cataclysm
 	// Boss's damage alone, by the tier, and nothing else's.
 	Out.AttackDamage = static_cast<float>(Strength * Common->DamagePerScore * Kind->DamageShare

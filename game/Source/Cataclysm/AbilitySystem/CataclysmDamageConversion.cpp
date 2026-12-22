@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 // For the Bleed tag this node's damage over time carries. Issue #962.
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmHealthDebt.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -76,7 +77,7 @@ void UCataclysmDamageConversion::NoteHealthChanged(AActor* Character)
 		return;
 	}
 
-	const bool bAboveHalfNow = Vitals->GetHealth() > Maximum * HealthShare;
+	const bool bAboveHalfNow = UCataclysmHealthDebt::HealthCounted(System) > Maximum * HealthShare;
 	const bool bWasAbove = System->WasAboveHalfHealth();
 
 	// REMEMBERED FIRST AND UNCONDITIONALLY, so that a character who never had
