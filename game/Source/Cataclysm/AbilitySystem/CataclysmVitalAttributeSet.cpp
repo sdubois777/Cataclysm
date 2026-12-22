@@ -1933,23 +1933,36 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				const bool bEmptiedBeforeTheSaves = Guarded->IsDamageImmune()
 					|| Guarded->IsImmuneToDamageType(Hit.DamageType) || bAbsorbed || bReflected || Rod
 					|| bIgnoredByAGadget || UCataclysmEnemyModifiers::IsPhasedOut(CataclysmDefendingBody(*this));
-				// AND UNBROKEN'S SOAK, BEFORE THE SAVES, the owner's Bulwark tree edit of 2026-12-21: "15% of the
-				// damage of each hit you take is taken from your Fervour instead of your health". A HIT, NOT A TICK
-				// OR AN AURA'S PULSE, as the sentence says (the owner's ruling of 2026-12-16, hits only); not a blow
-				// emptied above, which deals nothing to take a share of. Before the
-				// saves, so a save is never spent on a blow the soak brings under the health held. The share is of
-				// the whole blow, what reached health and its overkill together, and both are worked out again from
-				// what is left.
+				// AND TWO THINGS THAT TAKE FROM ONE HIT BEFORE THE SAVES, so a save is never spent on a blow they bring
+				// under the health held. A HIT, NOT A TICK OR AN AURA'S PULSE, as both sentences say (the owner's ruling of
+				// 2026-12-16, hits only); not a blow emptied above, which deals nothing. Each measures the whole blow, what
+				// reached health and its overkill together, and both are worked out again from what is left.
 				if (!bEmptiedBeforeTheSaves && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse && GetHealth() > 0.0f
 					&& GetMaxHealth() > 0.0f)
 				{
+					const auto LeaveOfTheHit = [this, &Resolved](float Left)
+					{
+						Resolved.DealtToHealth = FMath::Min(Left, GetHealth());
+						Resolved.Overkill = FMath::Max(0.0f, Left - GetHealth());
+					};
+					// UNBREAKING'S LIMIT FIRST, the owner's Ravager tree edit of 2026-12-21: "no single hit can take more
+					// than a quarter of your maximum health. A Boss's hits are not limited." What the energy shield took is
+					// not counted: the sentence is about health.
+					const float MostShare = Hit.bFromBoss
+						? 0.0f
+						: Guarded->StatForSkill(FName(SingleHitCapPercentStat), FGameplayTagContainer(), 0.0f);
+					const float Most = GetMaxHealth() * MostShare / 100.0f;
+					if (MostShare > 0.0f && Resolved.DealtToHealth + Resolved.Overkill > Most)
+					{
+						LeaveOfTheHit(Most);
+					}
+					// THEN UNBROKEN'S SOAK, OF WHAT THE LIMIT LEFT, the owner's Bulwark tree edit of 2026-12-21: "15% of the
+					// damage of each hit you take is taken from your Fervour instead of your health".
 					const float Whole = Resolved.DealtToHealth + Resolved.Overkill;
 					const float Paid = FCataclysmWarFervour::SoakHitWithFervour(Guarded, Whole, GetMaxHealth());
 					if (Paid > 0.0f)
 					{
-						const float Left = FMath::Max(0.0f, Whole - Paid);
-						Resolved.DealtToHealth = FMath::Min(Left, GetHealth());
-						Resolved.Overkill = FMath::Max(0.0f, Left - GetHealth());
+						LeaveOfTheHit(FMath::Max(0.0f, Whole - Paid));
 					}
 				}
 				if (bEmptiedBeforeTheSaves)

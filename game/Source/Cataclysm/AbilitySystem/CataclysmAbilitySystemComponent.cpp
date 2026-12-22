@@ -11889,20 +11889,22 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			continue;
 		}
 		// A REPEAT OF THE SKILL JUST USED. Mechanism B2, ruled 2026-10-05. Only when the event names a skill, once
-		// per row per event, rolled against the row's value. ONE REPEAT FOR ONE USE: every row that passes is
-		// counted here, and what is kept is the highest share among them.
+		// per row per event, rolled against the row's value, or against that value for each enemy near the wearer when
+		// the row counts them (In Among Them, the owner's Ravager tree edit, 2026-12-21). ONE REPEAT FOR ONE USE: every
+		// row that passes is counted here, and what is kept is the highest share among them.
 		if (Action.bRepeatSkill)
 		{
 			if (bLanded && !SkillInHandName.IsNone() && !StackedThisEvent.Contains(Action.TriggerKey)
 				&& TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
+				const float Chance = ScaledByItsRow(Action, Action.Percent);
 				const float Pinned = CVarRepeatSkillRoll.GetValueOnAnyThread();
 				const float Roll =
 					CataclysmChanceRolls::WorseOfTwo(HitOfTheWearer, Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f));
 				// A CHANCE OF 100 IS ALWAYS, compared rather than rolled, because `FRandRange` can return 100
 				// itself. Three authored rows state no chance and are written as 100. As a status row's is.
-				if (Action.Percent >= 100.0f || Roll < Action.Percent)
+				if (Chance >= 100.0f || Roll < Chance)
 				{
 					const float Share = Action.RepeatSharePercent / 100.0f;
 					if (PendingRepeatName.IsNone() || Share > PendingRepeatDamageShare)
@@ -14127,6 +14129,30 @@ float UCataclysmAbilitySystemComponent::ClassResourceGainScaled(
 	return Change * FMath::Max(0.0f, Percent) / 100.0f;
 }
 
+float UCataclysmAbilitySystemComponent::ScaledByItsRow(const FCataclysmPoolAction& Action, float Amount) const
+{
+	if (Action.Scale == ECataclysmStatScale::Fixed)
+	{
+		return Amount;
+	}
+	FCataclysmStatModifier PerStep;
+	PerStep.Value = Amount;
+	PerStep.Scale = Action.Scale;
+	PerStep.ScaleStep = Action.ScaleStep;
+	PerStep.ScaleMaxSteps = Action.ScaleMaxSteps;
+	FCataclysmStatConditions State = CurrentConditions();
+	if (Action.Scale == ECataclysmStatScale::PerSkillReady)
+	{
+		State.SkillsReady = CountSkillsReady();
+	}
+	else if (Action.Scale == ECataclysmStatScale::PerEnemyInReach)
+	{
+		PerStep.ReachMetres = Action.EventValue;
+		State = WithEnemiesInReach({PerStep}, State);
+	}
+	return UCataclysmStatPipeline::ScaledValue(PerStep, State);
+}
+
 void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	const FCataclysmPoolAction& Action, const FGameplayTagContainer* EventTags,
 	float EventAmount)
@@ -14233,23 +14259,8 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 		Amount = Action.Percent;
 	}
 
-	// "FOR EACH X": the amount times the scale's count, by the pipeline's own `ScaledValue`, so a scaled pool action
-	// means what a scaled stat means, step and cap included. The new-code drawbacks' slice 3 (2026-12-18). THE READY
-	// SKILLS ARE COUNTED HERE AND NOWHERE ELSE: see `CountSkillsReady`.
-	if (Action.Scale != ECataclysmStatScale::Fixed)
-	{
-		FCataclysmStatConditions State = CurrentConditions();
-		if (Action.Scale == ECataclysmStatScale::PerSkillReady)
-		{
-			State.SkillsReady = CountSkillsReady();
-		}
-		FCataclysmStatModifier PerStep;
-		PerStep.Value = Amount;
-		PerStep.Scale = Action.Scale;
-		PerStep.ScaleStep = Action.ScaleStep;
-		PerStep.ScaleMaxSteps = Action.ScaleMaxSteps;
-		Amount = UCataclysmStatPipeline::ScaledValue(PerStep, State);
-	}
+	// "FOR EACH X": the amount times the scale's count. The new-code drawbacks' slice 3 (2026-12-18).
+	Amount = ScaledByItsRow(Action, Amount);
 
 	// A ROW THAT GRANTS CLASS RESOURCE IS GENERATION TOO. Ruled 2026-10-07: the
 	// eighth place the pool is filled, beside the seven in `UCataclysmFervour`.

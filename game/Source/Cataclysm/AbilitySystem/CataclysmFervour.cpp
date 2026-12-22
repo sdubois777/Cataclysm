@@ -796,15 +796,9 @@ float UCataclysmFervour::DecayStep(ACataclysmCharacterBase* Character,
 		}
 	}
 
-	// THE THREE SECONDS AND WHAT A ROW ADDS TO THEM. The Ravager tree rework of
-	// 2026-11-24, Stoked: "Your Fervour starts to decay 1 second later per
-	// point." Asked here, after the cheaper refusals above, so a character with
-	// no decay rate never asks; a fallback of nought, and a negative row is
-	// floored so nothing can make the grace shorter than the starting node's.
-	const float Grace = DecayGraceSeconds
-		+ FMath::Max(0.0f, Cataclysm->StatForSkill(FName(DecayGraceSecondsStat),
-												   FGameplayTagContainer(), 0.0f));
-	if (!Cataclysm->OutOfContactFor(Grace))
+	// THE THREE SECONDS AND WHAT STOKED ADDS TO THEM. Asked here, after the
+	// cheaper refusals above, so a character with no decay rate never asks.
+	if (!Cataclysm->OutOfContactFor(DecayGraceSeconds + DecayStartsLaterBySeconds(Cataclysm)))
 	{
 		// INSIDE THE GRACE. The node grants the grace so that stepping
 		// behind a pillar does not empty a bar the character spent a fight
@@ -831,6 +825,31 @@ float UCataclysmFervour::DecayStep(ACataclysmCharacterBase* Character,
 	// AND WHAT IT TOOK, KEPT FOR RECLAIMED (the Death trees' slice C4b2, as ruled: both decays count).
 	Cataclysm->NoteFervourDecayed(-Moved);
 	return Moved;
+}
+
+float UCataclysmFervour::DecayStartsLaterBySeconds(const UCataclysmAbilitySystemComponent* Cataclysm)
+{
+	return Cataclysm
+		? FMath::Max(0.0f, Cataclysm->StatForSkill(FName(DecayGraceSecondsStat), FGameplayTagContainer(), 0.0f))
+		: 0.0f;
+}
+
+bool UCataclysmFervour::NowhereToRunHoldsAnEnemyNear(const ACataclysmCharacterBase* Character)
+{
+	const UCataclysmAbilitySystemComponent* Cataclysm =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Character));
+	const float HeldMetres = Cataclysm
+		? Cataclysm->StatForSkill(FName(UCataclysmDebuffs::NowhereToRunMetresStat), FGameplayTagContainer(), 0.0f)
+		: 0.0f;
+	UCataclysmTargetCandidates* Candidates =
+		HeldMetres > 0.0f ? UCataclysmTargetCandidates::In(Character->GetWorld()) : nullptr;
+	if (!Candidates)
+	{
+		return false;
+	}
+	TArray<float> Distances;
+	Candidates->HostileDistancesWithinMetres(Character, Character->GetActorLocation(), HeldMetres, Distances);
+	return Distances.Num() > 0;
 }
 
 float UCataclysmFervour::GainForCast(UAbilitySystemComponent* AbilitySystem)
@@ -1441,7 +1460,9 @@ void UCataclysmFervour::NoteOwnKill(UAbilitySystemComponent* AbilitySystem, cons
 	const float Grace = Cataclysm->StatForSkill(
 		FName(KillDecayGraceSecondsStat), FGameplayTagContainer(), 0.0f, -1.0f, FCataclysmBlowContext(), -1.0f, -1.0f,
 		false, Slain);
-	Cataclysm->NoteOwnKill(Grace);
+	// AND STOKED'S SECONDS ON TOP, "Your Fervour starts to decay 1 second later per point", which is this decay's start as
+	// much as the Ravager's own. The owner's Ravager tree edit of 2026-12-21.
+	Cataclysm->NoteOwnKill(Grace + DecayStartsLaterBySeconds(Cataclysm));
 }
 
 float UCataclysmFervour::GainOnOwnKill(UAbilitySystemComponent* AbilitySystem, const AActor* Slain)
@@ -1901,6 +1922,13 @@ float UCataclysmFervour::KillDecayStep(UAbilitySystemComponent* AbilitySystem, f
 		Cataclysm->StatForSkill(FName(DecayFloorPercentStat), FGameplayTagContainer(), 0.0f), 0.0f, 100.0f);
 	const float Floor = Resource->MaximumClassResourceAsked() * FloorPercent / 100.0f;
 	if (Before <= Floor)
+	{
+		return 0.0f;
+	}
+
+	// NOR WHILE NOWHERE TO RUN HOLDS AN ENEMY NEAR, asked last because it may search for bodies. The owner's Ravager tree
+	// edit of 2026-12-21.
+	if (NowhereToRunHoldsAnEnemyNear(Cast<ACataclysmCharacterBase>(Cataclysm->GetAvatarActor())))
 	{
 		return 0.0f;
 	}

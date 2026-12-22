@@ -189,15 +189,35 @@ public:
 	static constexpr float DecayGraceSeconds = 3.0f;
 
 	/**
-	 * `fervour_decay_grace_seconds`: seconds ADDED to `DecayGraceSeconds` before
-	 * an out-of-contact character's Fervour starts to decay. The Ravager tree
-	 * rework of 2026-11-24, Stoked: "Your Fervour starts to decay 1 second later
-	 * per point." Flat, a point a second; read in `DecayStep` through the
-	 * pipeline, with nought as the fallback. No gameplay attribute, so
+	 * `fervour_decay_grace_seconds`: seconds later that this character's Fervour
+	 * starts to decay, WHICHEVER CLASS'S DECAY IT IS. The Ravager tree rework of
+	 * 2026-11-24, Stoked: "Your Fervour starts to decay 1 second later per
+	 * point." Flat, a point a second. No gameplay attribute, so
 	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute` lists it. Path of
 	 * Exile's "Inherent Rage Loss starts 2 seconds later" is the shipped shape.
+	 *
+	 * READ BY ALL THREE DECAYS, through `DecayStartsLaterBySeconds`: the
+	 * Ravager's out of contact (`DecayStep`), the Death classes' after a kill
+	 * (`NoteOwnKill`, which sets how long that one is held) and the War classes'
+	 * out of combat (`FCataclysmWarFervour::OutOfCombatDecayStep`). Until the
+	 * owner's Ravager tree edit of 2026-12-21 only the first read it, though the
+	 * sentence says "your Fervour".
 	 */
 	static const TCHAR* DecayGraceSecondsStat;
+
+	/** What `DecayGraceSecondsStat` is worth to this character now: nought or more, so no row starts a decay sooner. */
+	static float DecayStartsLaterBySeconds(const UCataclysmAbilitySystemComponent* Cataclysm);
+
+	/**
+	 * Whether Nowhere to Run holds an enemy near this character now, for its "Your Fervour does not decay while any enemy
+	 * is held this way": every hostile within `UCataclysmDebuffs::NowhereToRunMetresStat` is held. False, with no search
+	 * of the world, for every character without the option.
+	 *
+	 * ASKED BY THE DEATH AND WAR CLASSES' DECAYS, since the owner's Ravager tree edit of 2026-12-21. The Ravager's own
+	 * `DecayStep` searches for bodies anyway, so it widens that search instead. NO CLOCK IS TOUCHED HERE: once the enemy
+	 * is gone, each decay goes on from its own last kill or last blow, and only the Ravager's counts from lost contact.
+	 */
+	static bool NowhereToRunHoldsAnEnemyNear(const ACataclysmCharacterBase* Character);
 
 	/**
 	 * `health_restored_on_fervour_full`: the share of maximum health, in
@@ -728,7 +748,9 @@ public:
 	 *
 	 * NOT THE RAVAGER'S `DecayPerSecondStat`. That one decays once nothing is in reach, and a Soul Collector holding it
 	 * would be drained by `DecayStep` whenever it stood alone for three seconds as well as by this. Two rules, two
-	 * stats, and a multiclassed character holding both loses Fervour to each when each says so.
+	 * stats, and a multiclassed character holding both loses Fervour to each when each says so. WHAT STOPS OR DELAYS
+	 * "YOUR FERVOUR" REACHES BOTH, and the War classes' decay too, since the owner's Ravager tree edit of 2026-12-21: No
+	 * Ground Given holds a row for each of the three stats, and all three ask Nowhere to Run and Stoked.
 	 */
 	static const TCHAR* KillDecayPerSecondStat;
 
@@ -736,6 +758,7 @@ public:
 	 * Seconds after a kill before that decay starts: `fervour_kill_decay_grace_seconds`, ASKED AT THE KILL WITH THE
 	 * SLAIN CREATURE AS THE TARGET, so "killing an Elite or stronger creature holds off the decay for 8 seconds rather
 	 * than 4" is a row under `target_rarity_at_least`, and the Shadow's Momentum ("2 seconds later") a flat row beside.
+	 * Stoked's seconds (`DecayGraceSecondsStat`) are added to it at the kill.
 	 */
 	static const TCHAR* KillDecayGraceSecondsStat;
 
@@ -1074,6 +1097,9 @@ public:
 	 * NOR WHILE A RUNNING SELF BUFF HOLDS FERVOUR (`UCataclysmSkillTemplate::ARunningBuffHoldsFervour`, the Sword's Cold
 	 * Blood), asked as `DecayStep` asks it. Added by the Death skills merge, obligation 3, as the coordinating session
 	 * ruled on 2026-11-24.
+	 *
+	 * NOR WHILE NOWHERE TO RUN HOLDS AN ENEMY NEAR (`NowhereToRunHoldsAnEnemyNear`), the owner's Ravager tree edit of
+	 * 2026-12-21.
 	 *
 	 * @return how much Fervour really left, which is zero for a character with no rate, an empty pool, a hold not yet
 	 *         run out, and a creature holding a player build

@@ -1997,6 +1997,25 @@ public:
 									  float MetresMovedBeforeBlow = -1.0f,
 									  float ExtraIncreases = 0.0f);
 
+	/**
+	 * What damage over time of a character's own comes to before it meets anybody, for the two things that deal it by
+	 * themselves and not as an effect laid on an enemy: the ground a skill leaves (`UCataclysmSkillTemplate::LeaveZoneAlong`,
+	 * whose own expression this was until 2026-12-21) and Wade In (`FCataclysmWadeIn`).
+	 *
+	 * `SkillHitWithNoTarget` at `DamagePercent` with the `dot_damage` increases in its bracket, then the buffs on the
+	 * character (`ModifiedDamage`), then `dot_damage`'s "more" on the whole. The owner's ruling of 2026-12-09: "burning
+	 * ground would be dot", and "If it's something you can apply/inflict/etc then increasing your damage should also
+	 * increase the damage of that thing".
+	 *
+	 * @param Tags  what the rows are asked with: `Keyword.DoT`, and no delivery tag, so a row for melee, ranged, projectile
+	 *              or spell damage does not raise it
+	 * @param ExtraIncreases  a fraction added in the same bracket, for a caller with an increase of its own
+	 */
+	static float DamageOverTimeWithNoTarget(const UAbilitySystemComponent* Source,
+											const FGameplayTagContainer& Tags,
+											float DamagePercent,
+											float ExtraIncreases = 0.0f);
+
 	/** The two tags that make a skill's hit area damage. */
 	static const TCHAR* PointBlankAreaTagName;
 	static const TCHAR* AuraAreaTagName;
@@ -2908,7 +2927,7 @@ public:
 	 *
 	 * KNOCKBACK ONLY, NOT A PULL, A DRAG OR A LAUNCH. Ruled 2026-09-25 under the
 	 * owner's delegation: the sentence names knockback, and Unstoppable's wider
-	 * sentence covers the rest through crowd control resistance. So it is read
+	 * sentence covers the rest through `immune_to_crowd_control`. So it is read
 	 * in `ApplyKnockback` and not in the displacement body the four share.
 	 *
 	 * ASKED THROUGH `StatForSkill`, NOT READ OFF AN ATTRIBUTE, because the row
@@ -3076,19 +3095,19 @@ public:
 	 * Whether `Instigator` may not apply crowd control to `Target` because the
 	 * target's health is above the instigator's ceiling.
 	 *
-	 * WHAT COUNTS AS CROWD CONTROL HERE IS WHAT THE IMMUNITY COVERS IN CODE,
-	 * ruled 2026-10-07: the effects that ask
-	 * `UCataclysmSkillTemplate::IsImmuneTo`, which a row writing
+	 * WHAT COUNTS AS CROWD CONTROL HERE IS WHAT THE IMMUNITY COVERED IN CODE
+	 * WHEN IT WAS RULED, 2026-10-07: the effects that asked
+	 * `UCataclysmSkillTemplate::IsImmuneTo` then, which a row writing
 	 * `Immune=CrowdControl` answers for. There are four questions and seven
 	 * functions: `ApplyStun` ("Stun"), `ApplyKnockdown` ("Knockdown"),
 	 * `UCataclysmFear::ApplyFear` ("Fear"), and the displacement body
 	 * ("Displacement") that `ApplyKnockback`, `ApplyPushAside`, `ApplyPull`
 	 * and `ApplyLaunch` all move a target through. Each asks this before any
-	 * of its other rules.
+	 * of its other rules. A silence and a taunt ask it too, ruled 2026-10-17.
 	 *
 	 * A STAGGER, A PIN AND MADNESS DO NOT ASK IT, AND A SLOW ASKS IT ELSEWHERE.
-	 * `IsImmuneTo`'s own header names Slow, Pin and Madness. Pin and Madness
-	 * are still asked by no code. Slow is asked since 2026-11-25 (the
+	 * A pin asks the immunity since 2026-12-18 and Madness since 2026-12-21, and
+	 * neither was given this ceiling. Slow is asked since 2026-11-25 (the
 	 * coordinating session's ruling that an actor immune to Slow ignores every
 	 * movement reduction) by the code that works out a walking speed --
 	 * `ACataclysmPlayerCharacter::RefreshMovementSpeed` and
@@ -3252,7 +3271,7 @@ public:
 	 * session on 2026-12-18 for consistency, so a player does not find by testing
 	 * that Unyielding stops some pins and not others. Immunity is
 	 * `UCataclysmSkillTemplate::IsImmuneTo(Target, "Pin")`, which
-	 * `immune_to_crowd_control` answers for every effect; a refusal for immunity
+	 * `immune_to_crowd_control` answers for every effect; either refusal
 	 * is noted as a refused crowd control, as a stun's is. A resistance below a
 	 * hundred shortens the pin, through `HeldSecondsAfterCrowdControlResistance`,
 	 * as it shortens a stun, a knockdown, a fear, a silence and a taunt: 50 holds
@@ -3687,7 +3706,10 @@ public:
 	/**
 	 * Tell the character a crowd control effect landed on, or was refused by its immunity, that it happened, naming
 	 * whose act it was. Raises `crowd_control_taken` or `crowd_control_refused` on it, with that character as the event's
-	 * own (`UCataclysmAbilitySystemComponent::NoteCrowdControlReceived`). The War trees' slice E1 (2026-11-27), for
+	 * own (`UCataclysmAbilitySystemComponent::NoteCrowdControlReceived`). A refusal of the character's own act, or of a
+	 * dungeon rule's, names nobody. Since the Ravager's tree edit of 2026-12-21 (Nothing Moves You) every
+	 * refusal by an immunity is told: a fear's, a taunt's, what `KnockbackSuppressedStat` stops, and what 100 or more crowd
+	 * control resistance stops. The War trees' slice E1 (2026-11-27), for
 	 * Iron Mind, Dead Weight (R27) and Immovable Object (R4). Called beside every `NoteCrowdControlApplied`: the stun,
 	 * the knockdown, the four displacements, a fear, a silence and a taunt; and where the stun, the knockdown, the
 	 * displacements and the stagger are refused by an immunity.

@@ -265,6 +265,11 @@ def its_stated_stun_agrees_with_its_sentence(effect_row: dict[str, str],
 #: A stat that is a stun's length in seconds, on a passive row.
 STUN_LENGTH_STAT = re.compile(r"(?:^|_)stun_seconds(?:_|$)")
 
+#: The action and the ailment of a passive row that applies a stun to the event's other character, its value the seconds
+#: (`UCataclysmAbilitySystemComponent::ApplyStatusOf`). Nothing Moves You's row names no stat, so `STUN_LENGTH_STAT` does
+#: not see it. The owner's Ravager tree edit of 2026-12-21.
+APPLIED_STUN = ("apply_status_seconds", "Stun")
+
 
 def its_stun_length_agrees_with_its_nodes_sentence(effect_row: dict[str, str],
                                                    sentences: dict[tuple[str, int], str]) -> bool:
@@ -276,14 +281,17 @@ def its_stun_length_agrees_with_its_nodes_sentence(effect_row: dict[str, str],
     option's, for an option). Since 2026-11-25 a passive row can be a stun's
     length: Riposte's "While at maximum Fervour this counter-attack also stuns the
     target for 1 second" is `riposte_stun_seconds_at_maximum`, whose value
-    `FCataclysmWarFervour::RiposteOnBlock` reads as the seconds.
+    `FCataclysmWarFervour::RiposteOnBlock` reads as the seconds. And since
+    2026-12-21 one can apply a stun itself, `APPLIED_STUN`: Nothing Moves You's
+    "that enemy is stunned for 1 second".
 
     AS NARROW AS `its_stated_stun_agrees_with_its_sentence`: the stat names
-    `stun_seconds`, the row's value is above nought, and the node's sentence states
-    that same number as "for N seconds". A row with no length, a sentence that says
-    only "briefly", or a row and a sentence that state different lengths are still
-    reported."""
-    if not STUN_LENGTH_STAT.search(effect_row.get("Stat") or ""):
+    `stun_seconds` or the row is an `APPLIED_STUN`, the row's value is above nought,
+    and the node's sentence states that same number as "for N seconds". A row with
+    no length, a sentence that says only "briefly", or a row and a sentence that
+    state different lengths are still reported."""
+    applies_a_stun = (effect_row.get("Action"), effect_row.get("Ailment")) == APPLIED_STUN
+    if not applies_a_stun and not STUN_LENGTH_STAT.search(effect_row.get("Stat") or ""):
         return False
     try:
         value = float(effect_row.get("ValuePerPoint") or 0.0)
@@ -459,6 +467,30 @@ def test_a_passive_stun_length_is_excused_only_when_its_value_and_its_nodes_sent
     riposte = ("PassiveEffects", "Bulwark_keystone_ic_t1#3")
     assert riposte in {(table, key) for table, key, _ in stun_rows()}
     (shipped,) = [r for r in rows_of("PassiveEffects") if r["Name"] == riposte[1]]
+    assert its_stun_length_agrees_with_its_nodes_sentence(shipped, node_sentences())
+
+
+def test_a_passive_row_that_applies_a_stun_is_excused_only_when_its_seconds_and_its_nodes_sentence_agree():
+    """What stops the excuse of 2026-12-21 being a way to say nothing, as the test above. Made-up rows: the one that
+    agrees, and the refusals, NO SECONDS, SECONDS THAT DIFFER FROM THE SENTENCE'S, a sentence that says only "briefly", an
+    unknown node, another ailment and another action. AND THE SHIPPED ROW of Nothing Moves You is seen as applying a stun,
+    and excused by its own node's sentence."""
+    sentences = {("Agrees", 0): "that enemy is stunned for 1 second, unless it is a Boss",
+                 ("Brief", 0): "that enemy is briefly stunned"}
+
+    def row(node, value, action=APPLIED_STUN[0], ailment=APPLIED_STUN[1]):
+        return {"Node": node, "Stat": "", "ValuePerPoint": value, "Option": "0", "Action": action, "Ailment": ailment}
+    assert its_stun_length_agrees_with_its_nodes_sentence(row("Agrees", "1.0"), sentences)
+    assert not its_stun_length_agrees_with_its_nodes_sentence(row("Agrees", "0.0"), sentences)
+    assert not its_stun_length_agrees_with_its_nodes_sentence(row("Agrees", "2.0"), sentences)
+    assert not its_stun_length_agrees_with_its_nodes_sentence(row("Brief", "1.0"), sentences)
+    assert not its_stun_length_agrees_with_its_nodes_sentence(row("Nowhere", "1.0"), sentences)
+    assert not its_stun_length_agrees_with_its_nodes_sentence(row("Agrees", "1.0", ailment="Weaken"), sentences)
+    assert not its_stun_length_agrees_with_its_nodes_sentence(
+        row("Agrees", "1.0", action="apply_status_to_self_seconds"), sentences)
+    answer = ("PassiveEffects", "Ravager_keystone_a_kB#3")
+    assert answer in {(table, key) for table, key, _ in stun_rows()}
+    (shipped,) = [r for r in rows_of("PassiveEffects") if r["Name"] == answer[1]]
     assert its_stun_length_agrees_with_its_nodes_sentence(shipped, node_sentences())
 
 

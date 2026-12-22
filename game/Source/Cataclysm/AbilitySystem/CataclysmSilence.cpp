@@ -37,6 +37,7 @@ bool UCataclysmSilence::ApplySilence(AActor* Instigator, AActor* Target, float S
 	Seconds = UCataclysmSkillEffects::HeldSecondsAfterCrowdControlResistance(Target, Seconds);
 	if (Seconds <= 0.0f)
 	{
+		UCataclysmSkillEffects::NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 		return false;
 	}
 

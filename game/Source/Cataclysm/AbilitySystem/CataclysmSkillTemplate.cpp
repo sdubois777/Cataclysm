@@ -2222,11 +2222,12 @@ bool UCataclysmSkillTemplate::IsImmuneTo(const AActor* Who,
 		{
 			return true;
 		}
-		// AND A ROW THAT SAYS NOTHING MAY LOWER THE CHARACTER'S SPEED, `movement_speed_reduction_suppressed`:
-		// Ravager's Unstoppable ("cannot be ... slowed" while an enemy is within 4 metres) and Relentless. The Death
+		// AND A ROW THAT SAYS NOTHING MAY LOWER THE CHARACTER'S SPEED, `movement_speed_reduction_suppressed`: the Ravager's
+		// Unstoppable ("nothing lowers your Movement Speed" while an enemy is within 4 metres), Nothing Moves You (the same
+		// at 50 or more Fervour) and Relentless. The Death
 		// trees' slice C6d2 (2026-11-25), ruled by the coordinating session as a fix to bundle 1's ruling that an
 		// immunity to Slow works everywhere: until then a War aura's movement reduction, which only this function's
-		// answer drops, still slowed both. Asked as `ACataclysmPlayerCharacter::RefreshMovementSpeed` asks it, with
+		// answer drops, still slowed their holders. Asked as `ACataclysmPlayerCharacter::RefreshMovementSpeed` asks it, with
 		// its conditions judged and the attribute as the answer when no row states it, because Relentless's row has
 		// no condition and is folded into the attribute. That reader is unchanged.
 		if (Effect.Equals(TEXT("Slow"), ESearchCase::IgnoreCase))
@@ -2242,6 +2243,17 @@ bool UCataclysmSkillTemplate::IsImmuneTo(const AActor* Who,
 				return true;
 			}
 		}
+	}
+
+	// AND 100 OR MORE CROWD CONTROL RESISTANCE, which lets nothing it shortens land and so is an immunity like any other.
+	// The owner's Ravager tree edit of 2026-12-21, Nothing Moves You: "when any immunity of yours stops an enemy's crowd
+	// control". HERE, so every function that applies crowd control hears it and tells the character what it refused. NOT A
+	// STAGGER, which resistance does not shorten (ruled 2026-09-23), AND NOT A SLOW, which is no crowd control. The
+	// resistance asks nothing of this function, so it cannot recurse.
+	if (!Effect.Equals(TEXT("Stagger"), ESearchCase::IgnoreCase) && !Effect.Equals(TEXT("Slow"), ESearchCase::IgnoreCase)
+		&& UCataclysmSkillEffects::AfterCrowdControlResistance(Who, 1.0f) <= 0.0f)
+	{
+		return true;
 	}
 
 	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
@@ -5033,6 +5045,19 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 		ThrowIntoOthers(Self, Target, StoodBeforeTheShove, Dealt);
 	}
 
+	// AND A MELEE ATTACK THAT MOVES NOBODY ITSELF PULLS WHAT IT HIT NEAR ITS USER, for Overreach (`Ravager_keystone_b_kC`,
+	// the owner's Ravager tree edit of 2026-12-21). Before the stun and the holds, so a pinned enemy is held where the pull
+	// put it. TOWARD THE USER WHEREVER THE BLOW WAS CAST, a trap's blow and a gadget's copy included, because the sentence
+	// says "of you". AN ENEMY ALREADY THAT NEAR IS LEFT ALONE, to a centimetre: a pull of nought is the whole way
+	// (`ApplyPullFrom`), and one of a hair would stagger it and spend its displacement share on every swing.
+	const float PullToWithinCm = bRowPulls || bDisplacesNothing ? 0.0f : MeleePullToWithinCm();
+	const float TooFarCm = static_cast<float>(FVector::Dist2D(Self->GetActorLocation(), Target->GetActorLocation()))
+		- PullToWithinCm;
+	if (PullToWithinCm > 0.0f && TooFarCm > 1.0f)
+	{
+		UCataclysmSkillEffects::ApplyPull(Self, Target, TooFarCm);
+	}
+
 	// AND SO IS A STUN. Issue #1195: four rows state a `StunSeconds` and
 	// nothing read it, so no player skill in the game stunned anything.
 	// They are spread over two shapes -- Shield Bash is a Strike and the
@@ -6050,6 +6075,33 @@ float UCataclysmSkillTemplate::GathersAtAimWithinCm() const
 	return FMath::Max(0.0f, Metres) * 100.0f;
 }
 
+const TCHAR* UCataclysmSkillTemplate::MeleeHitsPullToWithinMetresStat = TEXT("melee_hits_pull_to_within_metres");
+
+float UCataclysmSkillTemplate::MeleePullToWithinCm() const
+{
+	// ASKED WITH THE SKILL'S TAGS, as `GathersAtAimWithinCm` asks its stat.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(MeleeHitsPullToWithinMetresStat), SkillTags, 0.0f) : 0.0f;
+	if (Metres <= 0.0f || IsAMovementSkill())
+	{
+		return 0.0f;
+	}
+
+	// AND AN ATTACK THAT ALREADY MOVES WHAT IT STRIKES PULLS NOTHING: a knockback, a pull, a drag or a launch of its own,
+	// with the player's rows in them (`ParamsNow`), as `ApplyForcedMovementTo` reads them.
+	const FCataclysmSkillShapeParams Now = ParamsNow();
+	const auto Names = [&Now](const TCHAR* Verb)
+	{
+		return UCataclysmShapeParamRows::ListHolds(Now.ForcedMovement, Verb);
+	};
+	const bool bMovesThemItself =
+		Now.KnockbackCm > 0.0f || Names(TEXT("Pull")) || Names(TEXT("Drag")) || Names(TEXT("Launch"));
+	return bMovesThemItself ? 0.0f : Metres * 100.0f;
+}
+
 FVector UCataclysmSkillTemplate::PullTowardAimPoint() const
 {
 	// THE CAST POINT, AND THE AIM WHERE THE SKILL STATES NO RANGE. Ruled 2026-12-05; the header says why.
@@ -6533,9 +6585,9 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 	// with `GroundTags`: the skill's tags WITHOUT ITS DELIVERY TAGS (`WithoutDeliveryTags`) and WITH `Keyword.DoT`.
 	// - A row scoped to melee, ranged, projectile or spell no longer reaches ground, and a spell's spell damage is no
 	//   longer added to it (until then #2498 added it).
-	// - Every other attack damage row still does -- unscoped, slot-scoped and element-scoped -- as does a buff
-	//   (`ModifiedDamage`, below).
+	// - Every other attack damage row still does -- unscoped, slot-scoped and element-scoped -- as does a buff.
 	// - `dot_damage` now does: its increases join the one bracket, and its "more" multiplies the whole.
+	// The expression is `UCataclysmSkillEffects::DamageOverTimeWithNoTarget` since 2026-12-21, shared with Wade In.
 	// The rest of the 2026-10-23 ruling stands: conditions about you are judged when the patch is laid, none about the
 	// enemy struck, and the spent charge and the trap's increases stay in the bracket.
 	const FGameplayTagContainer GroundTags = [this]()
@@ -6551,17 +6603,6 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 	UCataclysmAbilitySystemComponent::FPricingASkillGadgetsBlow PricedForTheGadget(
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)),
 		ACataclysmMinion::SkillGadgetCasting(this));
-	const UCataclysmAbilitySystemComponent* const Caster = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
-	const FName DotDamage(TEXT("dot_damage"));
-	const float DotIncreases = Caster ? Caster->IncreasesForStat(DotDamage, GroundTags) : 0.0f;
-	// `AsMultiplierForSkill` answers the stat's whole figure over 100: one plus its increases, times its "more". Its
-	// "more" alone is that over the first.
-	const float DotMore = UCataclysmSkillEffects::AsMultiplierForSkill(
-							  AbilitySystem, UCataclysmCombatAttributeSet::GetDotDamageAttribute(), DotDamage, GroundTags)
-		/ FMath::Max(1.0f + DotIncreases, UE_KINDA_SMALL_NUMBER);
-	const float SkillHit = UCataclysmSkillEffects::SkillHitWithNoTarget(
-		AbilitySystem, GroundTags, GetDamagePercent(), /*SkillHealthCostPercent=*/-1.0f, /*MetresMovedBeforeBlow=*/-1.0f,
-		/*ExtraIncreases=*/FMath::Max(0.0f, LastNextUseIncreasePercent) / 100.0f + TrapIncreases + DotIncreases);
 	// AND WITHERED TOUCH ON THE CASTER, ruled 2026-10-26 (#2541): the curse cuts a figure priced through the player's
 	// own damage pricing, and a patch is priced so, here and once. A "less" on the whole tick, as `ApplyHit` takes it
 	// off the whole blow. NOT FOR A USE A MINION CAST IN THE CASTER'S NAME, a skill gadget's, a skill trap's or a
@@ -6570,15 +6611,12 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 	// name, and the curse is on the player, not on the minion.
 	const float KeptUnderTheCurse =
 		FreeRepeatCastBy.IsExplicitlyNull() ? UCataclysmSkillEffects::KeptUnderWitheredTouch(Self) : 1.0f;
-	const float PerTick = UCataclysmSkillEffects::ModifiedDamage(
-							AbilitySystem,
-							SkillHit,
-							GroundTags)
+	const float PerTick = UCataclysmSkillEffects::DamageOverTimeWithNoTarget(
+							AbilitySystem, GroundTags, GetDamagePercent(),
+							/*ExtraIncreases=*/FMath::Max(0.0f, LastNextUseIncreasePercent) / 100.0f + TrapIncreases)
 						* PercentPerSweep / 100.0f
 						// AND ANY EFFECTIVENESS SPENT, a "more" on the whole figure. Issue #1833.
 						* FMath::Max(0.0f, LastNextUseMoreMultiplier)
-						// AND DAMAGE OVER TIME'S "MORE", since 2026-12-09.
-						* FMath::Max(0.0f, DotMore)
 						* KeptUnderTheCurse;
 	PricedForTheGadget.End();
 

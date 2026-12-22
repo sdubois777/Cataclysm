@@ -851,8 +851,8 @@ enum class ECataclysmStatCondition : uint8
 	 * ONE NAME FOR BOTH SHAPES THE ROWS USE, because "while an enemy is within 4
 	 * metres" is "at least one". Two names would have been two things to hold
 	 * equal for no gain. `Ravager_keystone_a_kA` is the row that needs a number
-	 * other than one: "You take 15% less damage while THREE OR MORE enemies are
-	 * within 4 metres of you."
+	 * other than one: "While THREE OR MORE enemies are within 4 metres of you, no
+	 * single hit can take more than a quarter of your maximum health."
 	 *
 	 * THE RADIUS IS ON THE ROW AND NOT HERE, which is why this reads a count and
 	 * `ReachMetres` carries the distance. A condition holds one number and this
@@ -2603,8 +2603,8 @@ enum class ECataclysmStatScale : uint8
 	 * with a different count.
 	 *
 	 * NOT CAPPED, AND THE PROJECT OWNER RULED SO ON 2026-09-12 having been asked.
-	 * `Ravager_keystone_d_kB` is "You deal 2% more damage for each enemy within 4
-	 * metres of you", and a Horde wave has been measured at 125 to 174 creatures
+	 * `Ravager_keystone_d_kB` was "You deal 2% more damage for each enemy within 4
+	 * metres of you" until 2026-12-21, and a Horde wave has been measured at 125 to 174 creatures
 	 * at once, so the count is unbounded in the mode the owner plays. It is not a
 	 * new exception: `docs/Cataclysm_GDD_v2.md` already says "Multiplicative
 	 * sources are not capped because they cannot reach immunity... there is no
@@ -3369,7 +3369,7 @@ enum class ECataclysmStatScale : uint8
 	/**
 	 * `Value` per SKILL READY TO USE: "Every 5 seconds you lose 1%-2% of your maximum health for each of your skills that
 	 * is ready to use" (D2-6, the new-code drawbacks' slice 3, 2026-12-18). Read from `SkillsReady`, which only
-	 * `UCataclysmAbilitySystemComponent::ApplyPoolAction` fills (`CountSkillsReady`); unknown (-1) everywhere else, which
+	 * `UCataclysmAbilitySystemComponent::ScaledByItsRow` fills (`CountSkillsReady`); unknown (-1) everywhere else, which
 	 * is nothing. The generator lets only a timed pool action name it, so no row can read it where it is unknown.
 	 */
 	PerSkillReady
@@ -4672,7 +4672,7 @@ struct CATACLYSM_API FCataclysmStatConditions
 
 	/**
 	 * How many of the character's skills are ready to use (`UCataclysmAbilitySystemComponent::CountSkillsReady`), for
-	 * `PerSkillReady`. -1, unknown, unless `ApplyPoolAction` filled it: see `PerSkillReady` for why nothing else does.
+	 * `PerSkillReady`. -1, unknown, unless `ScaledByItsRow` filled it: see `PerSkillReady` for why nothing else does.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	int32 SkillsReady = -1;
@@ -5948,7 +5948,9 @@ struct CATACLYSM_API FCataclysmPoolAction
 	 * "FOR EACH X": the amount is multiplied the way a stat's value is, by `UCataclysmStatPipeline::ScaledValue` with
 	 * this scale, step and most steps. `Fixed`, the default, multiplies by nothing. Copied from the enchantment row's
 	 * `Scale`, `ScaleStep` and `ScaleMaxSteps`. The new-code drawbacks' slice 3 (2026-12-18), ruled by the coordinating
-	 * session as a general mechanism rather than one row's exception; its first row is D2-6 (`PerSkillReady`).
+	 * session as a general mechanism rather than one row's exception; its first row is D2-6 (`PerSkillReady`). THE CHANCE
+	 * OF A REPEAT ROW (`bRepeatSkill`) GROWS WITH IT TOO, since the owner's Ravager tree edit (2026-12-21): In Among Them
+	 * counts the enemies within the row's `EventValue` in metres.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	ECataclysmStatScale Scale = ECataclysmStatScale::Fixed;
@@ -6103,7 +6105,8 @@ struct CATACLYSM_API FCataclysmPoolAction
 	/**
 	 * Set, this action repeats the skill just used, free, with `Percent` as its chance out of 100, instead of moving
 	 * a pool. Mechanism B2, ruled 2026-10-05: "Every skill use has a 5%-15% chance to cast a second time for free".
-	 * Only on an event that names a skill, which is `skill_use` or `attack_use`. See
+	 * With a `Scale`, `Percent` is the chance for each step of it. Only on an event that names a skill, which is
+	 * `skill_use` or `attack_use`. See
 	 * `UCataclysmAbilitySystemComponent::ActOnSkillUse` and `UCataclysmTriggeredSkill::MakePendingRepeat`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
