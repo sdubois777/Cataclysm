@@ -3222,6 +3222,15 @@ def parse_tier_one(effect: str, row: int) -> tuple[str, float, float]:
                     f"no magnitude at all, so there is no number to publish")
 
 
+#: A sentence corrected after its row's name was in use, and the name the row keeps. `row_name` builds a city upgrade's
+#: name from its sentence, so correcting one of its first 40 characters would rename the row, which the C++ finds the
+#: upgrade by (`UCataclysmCityUpgradeMapping`) and a saved run holds. Issue #1285, ruled 2026-09-14.
+CITY_UPGRADE_KEPT_ROW_NAMES = {
+    "Increases the chance of dungeons on this city being Volatile dungeons by 25%.":
+        "Explorer_Increases_the_chance_of_dungeons_on_thie",
+}
+
+
 def city_upgrades(book) -> list[dict]:
     """City upgrades and what each is worth at tiers 1, 2 and 3.
 
@@ -3285,7 +3294,8 @@ def city_upgrades(book) -> list[dict]:
         prices = _city_upgrade_prices(raw, headers, index, effect,
                                       bool(tier2_cell or tier3_cell))
 
-        out.append({"Name": row_name(branch or "Unbranched", effect[:40]),
+        out.append({"Name": CITY_UPGRADE_KEPT_ROW_NAMES.get(effect)
+                    or row_name(branch or "Unbranched", effect[:40]),
                     "Branch": branch,
                     "BranchUndecided": "True" if not branch else "False",
                     "IsOneTimeUse": "True" if one_time else "False",

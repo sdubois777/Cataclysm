@@ -38,6 +38,12 @@ now reads "Sacrifice a nearby ally every 6 seconds to heal yourself for a quarte
 did not change, and nothing a creature does changes. `tools/apply_infernal_sacrifice_text_2026_12_21.py` wrote it, and
 `tools/tests/test_apply_infernal_sacrifice_text.py` holds the sentence to the code's figures.
 
+**ONE CITY UPGRADE'S SENTENCE IS SPELLED RIGHT** (issue #1285), in the same workbook pass. The Explorer upgrade for
+Volatile dungeons said "thie city" and now says "this city". Its row keeps the name
+`Explorer_Increases_the_chance_of_dungeons_on_thie`, as ruled on the issue on 2026-09-14, because the C++ finds the
+upgrade by that name and a saved run holds it. The generator builds these names from the sentence, so
+`CITY_UPGRADE_KEPT_ROW_NAMES` now holds this one. `tools/apply_volatile_upgrade_spelling_2026_12_21.py` wrote the cell.
+
 **WHAT ELSE MOVED.** The fourteen Status cells say BUILT and name the script. The pins become 1016 effect rows over
 811 enchantments, and `docs/README.md`'s two sheet counts follow. `test_apply_code_built_rows_batch11.py` keeps only its
 tests that need no workbook copy, the owner's choice of 2026-12-11; the new `test_apply_code_built_rows_batch12.py` holds
