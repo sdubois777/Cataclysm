@@ -706,10 +706,10 @@ public:
 	 * ZERO MEANS IT STAYS WHERE IT WAS PUT, which is every patch in the game
 	 * before this and every one after it that does not ask otherwise.
 	 *
-	 * THIS IS WHAT TURNS TICKING ON. A patch that does not travel still does
-	 * not tick, for the reason the constructor gives: it finds who is standing
-	 * in it on a timer a second apart, and ticking would ask sixty times as
-	 * often for the same answer.
+	 * THIS TURNS TICKING ON, as `FollowItsOwnerAt` and `PullEnemiesAt` do. A
+	 * patch that asks for none of the three does not tick, for the reason the
+	 * constructor gives: it finds who is standing in it on a timer a second
+	 * apart, and ticking would ask sixty times as often for the same answer.
 	 */
 	void TravelAt(const FVector& CentimetresPerSecond);
 

@@ -42,9 +42,10 @@ ACataclysmGroundZone::ACataclysmGroundZone()
 	// often for the same answer.
 	//
 	// SO TICKING IS POSSIBLE AND OFF, RATHER THAN IMPOSSIBLE. A patch that
-	// travels needs a per-frame step, and `bCanEverTick = false` cannot be
-	// turned on later -- it is decided once, here. `TravelAt` enables it for
-	// the one patch that asks. Issue #1649.
+	// travels, follows its owner or draws enemies in needs a per-frame step,
+	// and `bCanEverTick = false` cannot be turned on later -- it is decided
+	// once, here. `TickOnlyWhileNeeded` enables it for a patch that asks for
+	// one of the three. Issue #1649.
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
@@ -353,9 +354,9 @@ void ACataclysmGroundZone::TravelAt(const FVector& CentimetresPerSecond)
 {
 	TravelPerSecond = CentimetresPerSecond;
 
-	// ONLY A PATCH THAT ACTUALLY MOVES TICKS. Setting this to zero turns it
-	// back off, so a patch that stops travelling stops costing a frame. One
-	// that follows its owner goes on ticking for that.
+	// ONLY A PATCH WITH WORK FOR EVERY FRAME TICKS. Setting this to zero turns
+	// it back off, so a patch that stops travelling stops costing a frame. One
+	// that follows its owner or draws enemies in goes on ticking for that.
 	TickOnlyWhileNeeded();
 }
 

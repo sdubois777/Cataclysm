@@ -6303,7 +6303,7 @@ FVector UCataclysmProjectileSkill::PullTowardAimPoint() const
 void UCataclysmProjectileSkill::DrawTheLanding() const
 {
 	const AActor* Self = Avatar();
-	if (!Self || Params.MaxTargets == 1)
+	if (!Self)
 	{
 		return;
 	}

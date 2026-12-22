@@ -527,6 +527,7 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * N17, slice DS4: the Fist's Hemlock ("every blow you land while it lasts Poisons what it hits"), the Whip's Death
 	 * Grip ("every blow you land drags what it hits 1 meter toward you") and the Spear's Grim Reach ("every hit you land
 	 * Cripples what it hits"). `UCataclysmSelfBuffSkill::NoteBlowLanded` lays them, as Groundbreaker's fissure is laid.
+	 * `PullsNeighboursWithin` below turns the row's Pull from the enemy struck onto the enemies near it (2026-12-21).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bEveryBlow = false;
@@ -1999,7 +2000,7 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 
 	/**
 	 * `GroundPullSpeed=<metres a second>` beside the Ground riders: the ground the skill leaves draws every enemy inside
-	 * it toward its centre at this speed for as long as it lasts (`ACataclysmGroundZone::StepPull`), as a well in a Void
+	 * it toward its centre at this speed for as long as it lasts (`ACataclysmGroundZone::PullStep`), as a well in a Void
 	 * dungeon draws the player. A STEADY DRAW IS NOT A SHOVE: the rule that halves each displacement inside 5 seconds
 	 * does not apply to it, the owner's ruling of 2026-12-21 ("your rec"). The Void Staff's Gravity Well. Centimetres a
 	 * second; nought for every row that states none.

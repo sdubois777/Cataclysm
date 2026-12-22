@@ -479,8 +479,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidSkillCodeNeighboursTest,
  * Weight: while it runs each blow drags the enemies within 4 m of the one struck 2 m toward it. A swing that reaches one
  * enemy strikes the creature 2.5 m east of a fighter; one stands 3.9 m to its north and one 5.5 m to its south. THE
  * CONTROL first: before the buff the swing moves nobody. With it, the northern one is drawn 2 m, and the struck one and
- * the southern one stay. A second swing at once draws the northern one 1 m, by the rule that halves each shove inside 5
- * seconds.
+ * the southern one stay. Set back where it began and struck beside again at once, the northern one is drawn 1 m, by the
+ * rule that halves each shove inside 5 seconds.
  *
  * AND A BLOW THAT KILLS DRAWS THEM TOO, to where the body fell: 80 m away, the same with a creature on its last health.
  */
@@ -527,8 +527,10 @@ bool FCataclysmVoidSkillCodeNeighboursTest::RunTest(const FString&)
 			 Struck.From(StruckAt) < 5.0f);
 	TestEqual(TEXT("and the one 5.5 m away stays"), Far.From(StruckAt), 5.5f * VoidMetre, 5.0f);
 	TestEqual(TEXT("one neighbour drawn"), Weight->NeighboursPulled, 1);
+	// SET BACK FIRST: a metre from where the first blow left it, the two bodies would touch and stop it short.
+	Near.Actor->SetActorLocation(StruckAt + ToTheNorth);
 	Swing->SwingOnce();
-	TestEqual(TEXT("a second blow at once draws it half as far"), Near.From(StruckAt), 0.9f * VoidMetre, 5.0f);
+	TestEqual(TEXT("a second blow at once draws it half as far"), Near.From(StruckAt), 2.9f * VoidMetre, 5.0f);
 
 	FVoidFighter Killer(World, Elsewhere);
 	FVoidCreature Dying(World, Elsewhere + StruckAt);
@@ -829,8 +831,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidSkillCodeLandingDrawnTest,
 
 /**
  * A test cannot see an effect, so `UCataclysmStrikeEffect::TimesAsked` is what it reads: how many times one was asked for.
- * An area placed at the aim asks once as it lands, with nobody in it. THE CONTROLS: a landing limited to one target, a
- * beam (no speed and a pierce, which strikes along a line) and a shot that flies ask for none.
+ * An area placed at the aim asks once as it lands, with nobody in it. THE CONTROLS: a beam (no speed and a pierce, which
+ * strikes along a line) and a shot that flies ask for none.
  */
 bool FCataclysmVoidSkillCodeLandingDrawnTest::RunTest(const FString&)
 {
@@ -854,11 +856,7 @@ bool FCataclysmVoidSkillCodeLandingDrawnTest::RunTest(const FString&)
 	TestEqual(TEXT("an area placed at the aim is drawn once"),
 			  AsksWhenUsed(ECataclysmAbilitySlot::Heavy, TEXT("Range=14; Radius=2.5; Speed=0; Pierce=0"), TEXT("An area")),
 			  1);
-	TestEqual(TEXT("control: a landing on one target is not"),
-			  AsksWhenUsed(ECataclysmAbilitySlot::Special, TEXT("Range=14; Radius=2.5; Speed=0; Pierce=0; MaxTargets=1"),
-						   TEXT("A single target")),
-			  0);
-	TestEqual(TEXT("control: nor a beam"),
+	TestEqual(TEXT("control: a beam is not"),
 			  AsksWhenUsed(ECataclysmAbilitySlot::Ultimate, TEXT("Range=14; Radius=1; Speed=0; Pierce=5"), TEXT("A beam")),
 			  0);
 	TestEqual(TEXT("control: nor a shot as it is fired"),

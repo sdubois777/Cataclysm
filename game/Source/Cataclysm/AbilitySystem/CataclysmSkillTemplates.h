@@ -2599,8 +2599,7 @@ private:
 	 * Draw the area a use strikes where it lands, once, as it strikes (2026-12-21): the effect an eruption draws, at the
 	 * skill's own radius and in its colour. Called by `Land` for a use with no pierce, which are the areas placed at the
 	 * aim. Until then such a skill drew a flash at the caster and a burst on each enemy struck and nothing where it
-	 * landed, so one that hit nobody showed nothing at all. Nothing for a landing limited to one target, which is a blow
-	 * at one enemy and no area.
+	 * landed, so one that hit nobody showed nothing at all.
 	 *
 	 * NOT A MARKER: it is drawn as the blow lands and never before it (the owner, 2026-12-14, on the player's own
 	 * abilities: "They don't need a ground marker at all"). `UCataclysmStrikeEffect::ScaleFor` draws nothing wider than 8

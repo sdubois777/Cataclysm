@@ -522,6 +522,9 @@ public:
 	 * NO RANGE, NO CLAMP: `AimedPointWithin(0)` is the caster's own place, which would turn every pull of a skill
 	 * stating no range (The Gathering, a Strike) into a pull to the caster. Virtual for the projectile with no speed,
 	 * whose seize is centred on the point it stored at the press.
+	 *
+	 * AND THE POINT A ROW'S OWN `Pull` DRAWS TOWARD when it states `PullsToLandingPoint=1` (2026-12-21), which only a
+	 * projectile with no speed may.
 	 */
 	virtual FVector PullTowardAimPoint() const;
 
@@ -2299,7 +2302,8 @@ protected:
 	 *
 	 * DRAG AND PULL ARE ONE DISPLACEMENT APPLIED AT DIFFERENT MOMENTS, which is
 	 * worth stating because the sheet gives them two names. Both haul a target
-	 * toward the caster; the difference is that a Movement shape has already
+	 * toward the caster, or toward the point the use landed at for a row stating
+	 * `PullsToLandingPoint=1`; the difference is that a Movement shape has already
 	 * moved the caster by the time this runs, so `Drag` on the Whip's Reel
 	 * carries its catch along the whole run and dumps it at the destination,
 	 * while `Pull` on The Gathering hauls to a caster that never moved.
@@ -2329,10 +2333,11 @@ protected:
 	bool bLeavesItsPullOut = false;
 
 	/**
-	 * Whether a row has already put `Target` where this use means it to be, so the blow's own `Pull` and `Drag` leave it
-	 * there. Nobody but a leap that carried it (Soul Herd's skill enchantment, DTH-WHP-M-1, 2026-12-14,
-	 * `UCataclysmMovementSkill::StaysWhereARowPutIt`). Read by `ApplyForcedMovementTo`; the holds and a `Launch` are
-	 * unaffected.
+	 * Whether this use has already put `Target` where it means it to be, so the blow's own `Pull` and `Drag` leave it
+	 * there. Nobody, but for two: an enemy a leap carried (Soul Herd's skill enchantment, DTH-WHP-M-1, 2026-12-14,
+	 * `UCataclysmMovementSkill::StaysWhereARowPutIt`), and everybody once a use has made its pull as its cast delay began
+	 * (Fallen Moon, 2026-12-21, `UCataclysmProjectileSkill::StaysWhereARowPutIt`). Read by `ApplyForcedMovementTo`; the
+	 * holds and a `Launch` are unaffected.
 	 */
 	virtual bool StaysWhereARowPutIt(const AActor* Target) const { return false; }
 
