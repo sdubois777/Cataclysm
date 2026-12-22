@@ -13329,7 +13329,9 @@ TMap<FName, TArray<FCataclysmStatModifier>> UCataclysmAbilitySystemComponent::He
 		{
 			for (const TPair<FName, FCataclysmStatModifier>& Laid : Buff.Lines)
 			{
-				ByStat.FindOrAdd(Laid.Key).Add(Laid.Value);
+				FCataclysmStatModifier& Line = ByStat.FindOrAdd(Laid.Key).Add_GetRef(Laid.Value);
+				// THE NAME ITS EFFECT ROWS CARRY, so the character sheet names the buff for both. 2026-12-21.
+				Line.GivenBy = FName(*RandomBuffEnchantmentName(Buff.Name));
 			}
 		}
 	}

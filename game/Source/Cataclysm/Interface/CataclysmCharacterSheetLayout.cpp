@@ -12,13 +12,17 @@
 // The pipeline the attribute tooltip evaluates a stat through, with and without the attribute. Issue #2815.
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerClassStats.h"
 // The rows the attribute tooltip is written from. Issue #2815.
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
+#include "Items/CataclysmGems.h"
+#include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmPowerScore.h"
 
 namespace
@@ -756,15 +760,21 @@ const TCHAR* UCataclysmCharacterSheetLayout::AttributeIncreaseSentence =
 
 namespace
 {
-	/** A percentage as the tooltip writes it: up to two decimal places, none it does not need. "2", "0.5", "0.01". */
-	FString TooltipPercent(float Value)
+	/** A number as a tooltip writes it: up to two decimal places, none it does not need. "2", "0.5", "0.01". */
+	FString TooltipNumber(float Value)
 	{
 		FString Text = FString::Printf(TEXT("%.2f"), Value);
 		while (Text.Contains(TEXT(".")) && (Text.EndsWith(TEXT("0")) || Text.EndsWith(TEXT("."))))
 		{
 			Text.LeftChopInline(1);
 		}
-		return Text + TEXT("%");
+		return Text;
+	}
+
+	/** The same, with a percent sign. */
+	FString TooltipPercent(float Value)
+	{
+		return TooltipNumber(Value) + TEXT("%");
 	}
 
 	/** "a", "a and b", "a, b and c". */
@@ -928,6 +938,340 @@ FString UCataclysmCharacterSheetLayout::AttributeTooltipFor(const FString& Attri
 	{
 		Lines.Add(FString::Printf(TEXT("%s: %s increased %s from %s"), *Capitalised(MinionFamilyWords(Row->RequiresTag)),
 								  *TooltipPercent(Row->PercentPerPoint * Value), *AttributeStatWords(Row->Stat), *Name));
+	}
+	return FString::Join(Lines, TEXT("\n"));
+}
+
+// ---------------------------------------------------------------------------
+// What hovering a stat says. 2026-12-21.
+// ---------------------------------------------------------------------------
+
+namespace
+{
+	/** The most lines the list of modifiers left out of the figure may hold; the text counts the rest. */
+	constexpr int32 LeftOutLinesShown = 8;
+
+	/** "Helm +5": the worn item a modifier is on, or "an item" when nothing says which. */
+	FString ItemWords(const FCataclysmStatModifier& Modifier)
+	{
+		const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+		const FCataclysmItemBaseRow* Base = Bases && !Modifier.OnItem.IsNone()
+			? Bases->FindRow<FCataclysmItemBaseRow>(Modifier.OnItem, TEXT("ItemWords"), /*bWarnIfMissing=*/false)
+			: nullptr;
+		if (!Base)
+		{
+			return TEXT("an item");
+		}
+		return Modifier.OnItemLevel > 0
+			? FString::Printf(TEXT("your %s +%d"), *Base->BaseName, Modifier.OnItemLevel)
+			: FString::Printf(TEXT("your %s"), *Base->BaseName);
+	}
+
+	/** The sentence of the enchantment `Name`, a benefit's or a drawback's, or empty. */
+	FString EnchantmentSentence(FName Name)
+	{
+		for (const UDataTable* Table :
+			 {UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable()})
+		{
+			if (const FCataclysmEnchantmentRow* Row = Table && !Name.IsNone()
+					? Table->FindRow<FCataclysmEnchantmentRow>(Name, TEXT("EnchantmentSentence"), /*bWarnIfMissing=*/false)
+					: nullptr)
+			{
+				return Row->Effect;
+			}
+		}
+		return FString();
+	}
+
+	/** A size in the stat's own unit: "120", or "5%" for a stat the sheet writes as a percentage. */
+	FString InStatUnit(const FString& Stat, float Value)
+	{
+		return UCataclysmCharacterSheetLayout::IsPercentage(Stat) ? TooltipPercent(Value) : TooltipNumber(Value);
+	}
+
+	/** What a modifier gives, by its bucket: "+120", "15% increased", "x1.2", "none at all". */
+	FString AmountWords(const FString& Stat, ECataclysmStatBucket Bucket, float Value)
+	{
+		switch (Bucket)
+		{
+		case ECataclysmStatBucket::Flat:
+			return (Value < 0.0f ? TEXT("") : TEXT("+")) + InStatUnit(Stat, Value);
+		case ECataclysmStatBucket::Increased:
+			return Value < 0.0f ? TooltipPercent(-Value) + TEXT(" reduced") : TooltipPercent(Value) + TEXT(" increased");
+		case ECataclysmStatBucket::More:
+			return TEXT("x") + TooltipNumber(1.0f + FMath::Max(Value, UCataclysmStatPipeline::LessMultiplierFloor) / 100.0f);
+		default:
+			return TEXT("none at all");
+		}
+	}
+
+	/** One modifier's line: what it gives, what gives it, and what an item's upgrades added to it. */
+	FString SourceLine(const FString& Stat, const FCataclysmStatModifier& Modifier, float Value)
+	{
+		FString Line = FString::Printf(TEXT("  %s from %s"), *AmountWords(Stat, Modifier.Bucket, Value),
+									   *UCataclysmCharacterSheetLayout::SourceWords(Stat, Modifier));
+		const bool bUpgradesRaiseIt = Modifier.Source == ECataclysmModifierSource::GearAffix
+			|| Modifier.Source == ECataclysmModifierSource::GearImplicit;
+		if (bUpgradesRaiseIt && Modifier.OnItemLevel > 0)
+		{
+			Line += FString::Printf(TEXT(" (%s before its upgrades)"),
+									*AmountWords(Stat, Modifier.Bucket, Modifier.ValueAtLevelNought));
+		}
+		if (Modifier.Scale != ECataclysmStatScale::Fixed)
+		{
+			Line += TEXT(" (changes as you play)");
+		}
+		return Line;
+	}
+
+	/** The lines, each different one once: a line two sources share, as two equal rings do, says how many times it counts. */
+	void AddEachOnce(TArray<FString>& Out, const TArray<FString>& Lines)
+	{
+		TArray<FString> Different;
+		TArray<int32> Times;
+		for (const FString& Line : Lines)
+		{
+			const int32 At = Different.IndexOfByKey(Line);
+			if (At == INDEX_NONE)
+			{
+				Different.Add(Line);
+				Times.Add(1);
+			}
+			else
+			{
+				++Times[At];
+			}
+		}
+		for (int32 Index = 0; Index < Different.Num(); ++Index)
+		{
+			Out.Add(Times[Index] > 1 ? FString::Printf(TEXT("%s, %d times"), *Different[Index], Times[Index])
+									 : Different[Index]);
+		}
+	}
+
+	/** "Base: 100 from your class and level". What gives a stat's base. */
+	FString BaseLine(const FString& Stat, float Base)
+	{
+		if (FMath::IsNearlyZero(Base))
+		{
+			return TEXT("Base: none");
+		}
+		// THE TWO THE WEAPON GIVES (`UCataclysmEquipmentComponent::StatBasesFromWeapons`). ATTACK DAMAGE HAS A BASE ONLY
+		// WHILE THE WEAPON STANDS IN THE GROUND: a weapon's damage is an amount added, and no class gives any.
+		const bool bWeapons = Stat == UCataclysmItemModifiers::AttackSpeedStat || Stat == UCataclysmItemModifiers::CritChanceStat;
+		return FString::Printf(TEXT("Base: %s from %s"), *InStatUnit(Stat, Base),
+							   bWeapons ? TEXT("your weapon")
+								   : Stat == UCataclysmItemModifiers::AttackDamageStat ? TEXT("your bare hands")
+								   : TEXT("your class and level"));
+	}
+}
+
+FString UCataclysmCharacterSheetLayout::SourceWords(const FString& Stat, const FCataclysmStatModifier& Modifier)
+{
+	switch (Modifier.Source)
+	{
+	case ECataclysmModifierSource::GearImplicit:
+		return ItemWords(Modifier);
+
+	case ECataclysmModifierSource::GearAffix:
+	{
+		const UDataTable* Affixes = UCataclysmDropRoll::LoadAffixTable();
+		const FCataclysmAffixRow* Affix = Affixes && !Modifier.GivenBy.IsNone()
+			? Affixes->FindRow<FCataclysmAffixRow>(Modifier.GivenBy, TEXT("SourceWords"), /*bWarnIfMissing=*/false)
+			: nullptr;
+		return Affix ? FString::Printf(TEXT("the affix \"%s\" on %s"), *Affix->AffixName, *ItemWords(Modifier))
+					 : ItemWords(Modifier);
+	}
+
+	case ECataclysmModifierSource::Gem:
+		return Modifier.GivenBy.IsNone()
+			? FString(TEXT("a gem"))
+			: FString::Printf(TEXT("the gem %s in %s"), *UCataclysmGems::NameOf(Modifier.GivenBy), *ItemWords(Modifier));
+
+	case ECataclysmModifierSource::Attribute:
+		// EACH STAT IS RAISED BY ONE ATTRIBUTE AT MOST, so the table names it.
+		if (const UDataTable* Table = UCataclysmPlayerClassStats::LoadAttributeTable())
+		{
+			for (const TPair<FName, uint8*>& Pair : Table->GetRowMap())
+			{
+				const auto* Row = reinterpret_cast<const FCataclysmAttributeEffectRow*>(Pair.Value);
+				if (Row->Stat.Equals(Stat, ESearchCase::IgnoreCase))
+				{
+					return TEXT("your ") + Capitalised(Row->Attribute);
+				}
+			}
+		}
+		return TEXT("an attribute");
+
+	case ECataclysmModifierSource::PassiveKeystone:
+	case ECataclysmModifierSource::Enchantment:
+	{
+		// A PASSIVE NODE'S ROW MAY BE BUILT AS AN ENCHANTMENT'S (`UCataclysmPassiveTree::IsBuiltAsAnEnchantmentRow`), so its
+		// name decides and not the source.
+		const FString Node =
+			UCataclysmPassiveTree::PlayerNameFor(Modifier.GivenBy, UCataclysmPassiveTree::LoadNodeTable());
+		if (!Node.IsEmpty())
+		{
+			return TEXT("the passive ") + Node;
+		}
+		if (Modifier.Source == ECataclysmModifierSource::PassiveKeystone)
+		{
+			return TEXT("a passive node");
+		}
+		FString Buff = Modifier.GivenBy.ToString();
+		if (Buff.RemoveFromStart(UCataclysmAbilitySystemComponent::RandomBuffEnchantmentName(TEXT(""))))
+		{
+			return TEXT("the random buff ") + Buff;
+		}
+		const FString Sentence = EnchantmentSentence(Modifier.GivenBy);
+		return Sentence.IsEmpty() ? FString(TEXT("an enchantment"))
+								  : FString::Printf(TEXT("the enchantment \"%s\""), *Sentence);
+	}
+
+	case ECataclysmModifierSource::SkillBuff:
+		return TEXT("a skill running on you");
+	case ECataclysmModifierSource::DungeonRule:
+		return TEXT("a rule of this dungeon floor");
+	case ECataclysmModifierSource::EmpireTree:
+		return TEXT("your empire upgrade tree");
+	}
+	return TEXT("an unnamed source");
+}
+
+FString UCataclysmCharacterSheetLayout::SourcesTooltipFor(const FString& Stat, const UAbilitySystemComponent* ASC)
+{
+	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(ASC);
+	const FCataclysmStatInputs* Inputs = Cataclysm ? Cataclysm->GetStatInputs(FName(*Stat)) : nullptr;
+	const float Figure = FigureFor(Stat, ASC);
+
+	// WHAT THE REGENERATION STEP ADDS TO THE HEALTH RATE BESIDE THE STAT, which the sheet's row counts.
+	const float AddedAfter = Stat == TEXT("health_regen")
+		? UCataclysmRegeneration::WornRelentlessRatePerSecond(ASC)
+			+ UCataclysmRegeneration::MitigationRegenerationRatePerSecond(ASC)
+		: 0.0f;
+
+	TArray<FString> Lines;
+	Lines.Add(FString::Printf(TEXT("%s: %s"), *NameFor(Stat), *FigureText(Stat, Figure + AddedAfter)));
+
+	// THE MOMENT THE ROW'S FIGURE IS FOR: `FigureFor` reads a pool's maximum as the last refresh left it, worked out with
+	// no moment in hand, and every other stat with the character as it is now.
+	const bool bPool = Stat == TEXT("max_health") || Stat == TEXT("max_mana") || Stat == TEXT("max_energy_shield")
+		|| Stat == TEXT("class_resource");
+	const FCataclysmStatConditions State =
+		Cataclysm && Inputs && !bPool ? Cataclysm->CurrentConditions() : FCataclysmStatConditions();
+
+	FCataclysmStatBreakdown Sum;
+	bool bFromTheEmpireTree = false;
+	TArray<FString> LeftOut;
+	if (Inputs)
+	{
+		Sum = UCataclysmStatPipeline::Evaluate(Inputs->Base, Inputs->Modifiers, FGameplayTagContainer(), State);
+		TMap<ECataclysmStatBucket, TArray<FString>> Counted;
+		for (const FCataclysmStatModifier& Modifier : Inputs->Modifiers)
+		{
+			if (UCataclysmStatPipeline::ModifierApplies(Modifier, FGameplayTagContainer(), State))
+			{
+				Counted.FindOrAdd(Modifier.Bucket)
+					.Add(SourceLine(Stat, Modifier, UCataclysmStatPipeline::ScaledValue(Modifier, State)));
+				bFromTheEmpireTree |= Modifier.Source == ECataclysmModifierSource::EmpireTree;
+				continue;
+			}
+			// WHY IT IS LEFT OUT: with its skill tags taken off it applies, or it does not.
+			FCataclysmStatModifier ForAnySkill = Modifier;
+			ForAnySkill.RequiredTags.Reset();
+			LeftOut.Add(SourceLine(Stat, Modifier, Modifier.Value)
+						+ (UCataclysmStatPipeline::ModifierApplies(ForAnySkill, FGameplayTagContainer(), State)
+							   ? TEXT(", for certain skills only")
+							   : TEXT(", at certain moments only")));
+		}
+
+		Lines.Add(BaseLine(Stat, Inputs->Base));
+		struct FHeading
+		{
+			ECataclysmStatBucket Bucket;
+			const TCHAR* Words;
+		};
+		const FHeading Headings[] = {{ECataclysmStatBucket::Flat, TEXT("Added:")},
+									 {ECataclysmStatBucket::Increased, TEXT("Increased, added together:")},
+									 {ECataclysmStatBucket::More, TEXT("Multiplied, each by itself:")},
+									 {ECataclysmStatBucket::Removed, TEXT("Taken away:")}};
+		for (const FHeading& Heading : Headings)
+		{
+			if (const TArray<FString>* Found = Counted.Find(Heading.Bucket))
+			{
+				Lines.Add(Heading.Words);
+				AddEachOnce(Lines, *Found);
+			}
+		}
+
+		// THE SUM, WRITTEN AS THE PIPELINE WORKS IT OUT, each step only when it changes something.
+		FString Written = TooltipNumber(Sum.Base);
+		if (!FMath::IsNearlyZero(Sum.Flat))
+		{
+			Written = FString::Printf(TEXT("(%s %s %s)"), *Written, Sum.Flat < 0.0f ? TEXT("-") : TEXT("+"),
+									  *TooltipNumber(FMath::Abs(Sum.Flat)));
+		}
+		if (!FMath::IsNearlyZero(Sum.SumOfIncreases))
+		{
+			Written += TEXT(" x ") + TooltipNumber(1.0f + Sum.SumOfIncreases / 100.0f);
+		}
+		if (!FMath::IsNearlyEqual(Sum.MoreMultiplier, 1.0f))
+		{
+			Written += TEXT(" x ") + TooltipNumber(Sum.MoreMultiplier);
+		}
+		if (Sum.RemovedCount > 0)
+		{
+			Written += TEXT(" x 0");
+		}
+		Lines.Add(FString::Printf(TEXT("Sum: %s = %s"), *Written, *InStatUnit(Stat, Sum.Final)));
+	}
+	else
+	{
+		// NO MODIFIER, SO THE REFRESH RECORDED NOTHING AND WROTE THE BASE ONTO THE ATTRIBUTE.
+		const FGameplayAttribute* Attribute = UCataclysmPlayerClassStats::StatToAttribute().Find(Stat);
+		Sum.Final = ASC && Attribute && ASC->HasAttributeSetForAttribute(*Attribute)
+			? ASC->GetNumericAttributeBase(*Attribute)
+			: 0.0f;
+		Lines.Add(BaseLine(Stat, Sum.Final));
+		Lines.Add(TEXT("Nothing else changes it."));
+	}
+
+	// AND WHAT HAPPENS AFTER THE SUM.
+	const bool bCooldown = Stat == TEXT("cooldown_reduction");
+	const float Held = bCooldown ? ReadStat(ASC, Stat) : Figure;
+	if (!FMath::IsNearlyEqual(Held, Sum.Final, FMath::Max(0.05f, 0.001f * FMath::Abs(Sum.Final))))
+	{
+		Lines.Add(FString::Printf(TEXT("You have %s: a limit or an effect on you acts after this."), *InStatUnit(Stat, Held)));
+	}
+	if (bCooldown && Held > 0.0f)
+	{
+		Lines.Add(FString::Printf(TEXT("%s takes %s off a cooldown: a cooldown is divided by %s."), *TooltipPercent(Held),
+								  *Percent(Figure), *TooltipNumber(1.0f + Held / 100.0f)));
+	}
+	if (AddedAfter > 0.0f)
+	{
+		Lines.Add(FString::Printf(TEXT("And %s per second from Relentless or Flesh Oath, added after this."),
+								  *TooltipNumber(AddedAfter)));
+	}
+
+	if (!LeftOut.IsEmpty())
+	{
+		Lines.Add(TEXT("Not counted in this figure:"));
+		TArray<FString> Different;
+		AddEachOnce(Different, LeftOut);
+		for (int32 Index = 0; Index < FMath::Min(Different.Num(), LeftOutLinesShown); ++Index)
+		{
+			Lines.Add(Different[Index]);
+		}
+		if (Different.Num() > LeftOutLinesShown)
+		{
+			Lines.Add(FString::Printf(TEXT("  and %d more"), Different.Num() - LeftOutLinesShown));
+		}
+	}
+
+	if (!bFromTheEmpireTree && UCataclysmEmpireTree::PlayerStats().Contains(FName(*Stat)))
+	{
+		Lines.Add(TEXT("The empire upgrade tree can raise this, and only while you are inside a dungeon."));
 	}
 	return FString::Join(Lines, TEXT("\n"));
 }

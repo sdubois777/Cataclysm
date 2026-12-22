@@ -58,10 +58,6 @@ class UTextBlock;
  *     armor" (scoped to traps), "Your first hit against each enemy ignores all
  *     armor" (conditioned) and `Ravager_keystone_b_kA` (scoped and
  *     conditioned) -- apply where a hit is priced and not here. Issue #1252.
- *   - **It does not show where a stat came from.** A player can read that they
- *     have 40% critical strike chance and not which piece of gear supplied it.
- *     `UCataclysmStatPipeline` knows; nothing asks it. Issue #1233 does not ask
- *     for this and it is the obvious next thing.
  *   - **It cannot take one point back**, only all of them, as the design has it.
  *
  * C opens and closes it, in both control schemes, since 2026-11-19 (ruled by the
@@ -154,6 +150,9 @@ public:
 
 	/** What one row says, or empty when there is no such row. */
 	FString RowText(int32 Index) const;
+
+	/** What hovering one row says, or empty: for a heading, for a row the mouse cannot hit, and for no such row. */
+	FString RowToolTip(int32 Index) const;
 
 	/** What the two labels say, for a test that cannot read the screen. */
 	FString StatusText() const;
@@ -258,7 +257,7 @@ private:
 	void WriteStatus();
 
 	/** One row into `StatBox`, as a text block. */
-	void AddRow(const FString& Text, bool bIsHeading);
+	void AddRow(const FString& Text, bool bIsHeading, const FString& ToolTip = FString());
 
 	UFUNCTION()
 	void HandleAttributeClicked(FName Value);

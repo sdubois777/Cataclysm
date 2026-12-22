@@ -217,6 +217,24 @@ public:
 	/** A figure as the sheet writes it: with a percent sign for a percentage stat, plain otherwise, and no unit. */
 	static FString FigureText(const FString& Stat, float Figure);
 
+	/**
+	 * What hovering a row of the sheet says: the figure, its base, every modifier counted in it with what gives it, and the
+	 * sum. 2026-12-21, for the owner's two questions: whether the empire upgrade tree is applied (2026-12-03), and whether
+	 * an item's upgrades raised the stats (2026-11-19).
+	 *
+	 * WORKED OUT FROM WHAT THE LAST REFRESH RECORDED (`UCataclysmAbilitySystemComponent::GetStatInputs`), through the
+	 * same pipeline and for the same moment as the row's own figure, so the sum is the figure. Where it is not -- a limit,
+	 * a debuff written onto the attribute -- the text says that something acts after the sum.
+	 *
+	 * AN ITEM'S LINE NAMES ITS UPGRADE LEVEL AND WHAT IT WOULD GIVE AT +0. A MODIFIER THE FIGURE LEAVES OUT, because it is
+	 * for certain skills or a certain moment, is listed apart. A STAT THE EMPIRE UPGRADE TREE CAN RAISE says that the tree
+	 * counts only inside a dungeon, unless a line of the tree's is already there.
+	 */
+	static FString SourcesTooltipFor(const FString& Stat, const UAbilitySystemComponent* ASC);
+
+	/** What gave one modifier on `Stat`, in a player's words: "your Helm +5", "the passive Thick Hide". */
+	static FString SourceWords(const FString& Stat, const FCataclysmStatModifier& Modifier);
+
 	/** Every row in one group. */
 	static TArray<FCataclysmStatLine> LinesIn(ECataclysmSheetGroup Group,
 											  const UAbilitySystemComponent* ASC,

@@ -635,6 +635,13 @@ public:
 	static FString EnchantmentNameFor(FName Node, int32 Option);
 
 	/**
+	 * What a player calls the node, or the chosen option, that `EnchantmentName` was made from: `EnchantmentNameFor` read
+	 * back, an action row's `_From` and `_Row` endings left off. Empty for a name no passive row makes. For the character
+	 * sheet's stat text, 2026-12-21.
+	 */
+	static FString PlayerNameFor(FName EnchantmentName, const UDataTable* NodeTable);
+
+	/**
 	 * The start of every passive row's enchantment name, `Passive_`, and so of its action rows' trigger keys. No
 	 * enchantment begins so (see above). Read to tell a passive node's row from an item's: the overkill explosion's
 	 * radius, the Death trees' slice C4c1 (2026-11-25).
