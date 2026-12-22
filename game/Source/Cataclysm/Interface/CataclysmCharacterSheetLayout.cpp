@@ -67,6 +67,19 @@ namespace
 		return 0.0f;
 	}
 
+	/**
+	 * The share of a cooldown that `Points` of cooldown reduction take off, as a percentage: 10.7 for 12 points.
+	 *
+	 * THE STAT HOLDS PERCENTAGE POINTS AND `DisplayedCooldownReduction` WANTS A FRACTION, so it is divided by a hundred
+	 * here, as `UCataclysmGameplayAbility::CooldownAfterReduction` divides it for a real cooldown. Until 2026-12-21 the
+	 * sheet handed the points over as they were, so a character with one 12% affix read 92.3% where its cooldowns were
+	 * 10.7% shorter. Found by reading while the sheet's stat sources were written.
+	 */
+	float ShownCooldownReduction(float Points)
+	{
+		return FCombat::DisplayedCooldownReduction(Points / 100.0f);
+	}
+
 	/** "412 of 606": what is in the pool, and the maximum `FigureFor` reads. */
 	FString PoolValue(const UAbilitySystemComponent* ASC,
 					  const FGameplayAttribute& Current,
@@ -575,19 +588,21 @@ FCataclysmStatLine UCataclysmCharacterSheetLayout::LineFor(
 
 	if (Stat == TEXT("cooldown_reduction"))
 	{
-		// THE ATTRIBUTE IS THE ACCUMULATED SUM OF INCREASES AND NOT THE
-		// PERCENTAGE. Its own header says so: a skill's cooldown is its base
-		// divided by one plus this, and the displayed reduction is this divided
-		// by one plus this. Showing the raw attribute would say 100% reduction
-		// to a character whose cooldowns had merely halved.
-		const float Increases = ReadStat(ASC, Stat);
+		// THE ATTRIBUTE IS THE ACCUMULATED SUM AND NOT THE PERCENTAGE A COOLDOWN
+		// LOSES. A skill's cooldown is its base divided by one plus a hundredth of
+		// this, so showing the raw attribute would say 100% reduction to a
+		// character whose cooldowns had merely halved.
+		//
+		// IN PERCENTAGE POINTS, 12 for a 12% affix. This line multiplied it by a
+		// hundred until 2026-12-21; see `ShownCooldownReduction`.
+		const float Points = ReadStat(ASC, Stat);
 
 		return FCataclysmStatLine(
 			Name,
 			Percent(FigureFor(Stat, ASC)),
 			FString::Printf(TEXT("From increases totalling %s. It never reaches "
 								 "100%%."),
-						   *Percent(100.0f * Increases)));
+						   *Percent(Points)));
 	}
 
 	if (Stat == TEXT("penetration"))
@@ -688,7 +703,7 @@ float UCataclysmCharacterSheetLayout::FigureFor(const FString& Stat,
 	// -- cooldown reduction: the percentage shown, not the sum the attribute holds
 	if (Stat == TEXT("cooldown_reduction"))
 	{
-		return FCombat::DisplayedCooldownReduction(ReadStat(ASC, Stat));
+		return ShownCooldownReduction(ReadStat(ASC, Stat));
 	}
 
 	return ReadStat(ASC, Stat);
@@ -902,7 +917,7 @@ FString UCataclysmCharacterSheetLayout::AttributeTooltipFor(const FString& Attri
 		const float Share = Inputs && WithIt.Final != 0.0f ? WithoutFinal / WithIt.Final : 1.0f;
 		const float To = FigureFor(Stat, ASC);
 		const float From = Stat == TEXT("cooldown_reduction")
-			? FCombat::DisplayedCooldownReduction(ReadStat(ASC, Stat) * Share)
+			? ShownCooldownReduction(ReadStat(ASC, Stat) * Share)
 			: To * Share;
 		Lines.Add(FString::Printf(TEXT("%s: %s to %s (%s increased from %s)"), *StatName, *FigureText(Stat, From),
 								  *FigureText(Stat, To), *TooltipPercent(FromAttribute), *Name));

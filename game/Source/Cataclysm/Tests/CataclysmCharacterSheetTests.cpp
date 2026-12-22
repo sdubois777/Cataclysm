@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmPrimaryAttributeSet.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -313,26 +314,33 @@ CATACLYSM_SHEET_TEST(FCataclysmSheetCooldownRowTest,
 	{
 		FScopedSheetCharacter Character(World);
 
-		// THE ATTRIBUTE HOLDS THE ACCUMULATED SUM OF INCREASES, not a
-		// percentage. Its own header says a skill's cooldown is its base divided
-		// by one plus this. A sum of 1.0 halves every cooldown, which is a 50%
-		// reduction; printing the attribute would say "1%" and printing it times
-		// a hundred would say "100%", which is a cooldown of zero and cannot
-		// happen at all.
+		// THE ATTRIBUTE HOLDS THE ACCUMULATED SUM, IN PERCENTAGE POINTS, not the
+		// share a cooldown loses. A sum of 100 halves every cooldown, which is a
+		// 50% reduction; printing the attribute would say "100%", which is a
+		// cooldown of zero and cannot happen at all. This test added 1.0 until
+		// 2026-12-21, a hundred times less than a stat line holds.
 		Character.Add(UCataclysmCombatAttributeSet::GetCooldownReductionAttribute(),
-					  1.0f);
+					  100.0f);
 
 		const FCataclysmStatLine Line =
 			Row(TEXT("cooldown_reduction"), Character.AbilitySystem, 1);
 
-		TestEqual(TEXT("a sum of one is shown as a 50% reduction"),
+		TestEqual(TEXT("a sum of a hundred points is shown as a 50% reduction"),
 				  Line.Value, FString(TEXT("50%")));
 		TestNotEqual(TEXT("and not as the raw sum"),
-					 Line.Value, FString(TEXT("1%")));
-		TestNotEqual(TEXT("and not as the sum times a hundred"),
 					 Line.Value, FString(TEXT("100%")));
 		TestTrue(TEXT("the row says it can never reach a hundred"),
 				 Line.Note.Contains(TEXT("never reaches 100%")));
+		TestTrue(TEXT("and names the sum in the points it is held in"),
+				 Line.Note.Contains(TEXT("totalling 100%.")));
+
+		// AND IT IS WHAT A SKILL'S OWN COOLDOWN LOSES: the sheet's figure against the function that works a real
+		// cooldown out, so the two cannot read the stat in different units again.
+		const float Left = UCataclysmGameplayAbility::CooldownAfterReduction(
+			Character.AbilitySystem, /*BaseCooldown*/ 10.0f, FGameplayTagContainer());
+		TestEqual(TEXT("the sheet's figure is the share a ten second cooldown loses"),
+				  UCataclysmCharacterSheetLayout::FigureFor(TEXT("cooldown_reduction"), Character.AbilitySystem),
+				  100.0f * (1.0f - Left / 10.0f), 0.01f);
 	}
 	World->DestroyWorld(false);
 
@@ -566,7 +574,7 @@ CATACLYSM_SHEET_TEST(FCataclysmSheetRowsShowTheComparedFigure,
 		Character.Add(UCataclysmCombatAttributeSet::GetArmorAttribute(), 1240.0f);
 		Character.Add(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 4.5f);
 		Character.Add(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 1.3f);
-		Character.Add(UCataclysmCombatAttributeSet::GetCooldownReductionAttribute(), 0.25f);
+		Character.Add(UCataclysmCombatAttributeSet::GetCooldownReductionAttribute(), 25.0f);
 		Character.Add(UCataclysmResistanceAttributeSet::GetWarResistanceAttribute(), 45.0f);
 		Character.Add(UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 10.0f);
 
@@ -590,11 +598,11 @@ CATACLYSM_SHEET_TEST(FCataclysmSheetRowsShowTheComparedFigure,
 		TestEqual(TEXT("CONTROL: a resistance's figure is both shares"),
 				  UCataclysmCharacterSheetLayout::FigureFor(TEXT("resistance_war"), ASC), Typed + Generic, 0.01f);
 
-		const float Increases =
+		const float Points =
 			ASC->GetNumericAttribute(UCataclysmCombatAttributeSet::GetCooldownReductionAttribute());
-		const float Shown = UCataclysmCombatAttributeSet::DisplayedCooldownReduction(Increases);
+		const float Shown = UCataclysmCombatAttributeSet::DisplayedCooldownReduction(Points / 100.0f);
 		TestFalse(TEXT("set-up: the shown percentage is not the sum of increases"),
-				  FMath::IsNearlyEqual(Shown, 100.0f * Increases, 0.01f));
+				  FMath::IsNearlyEqual(Shown, Points, 0.01f));
 		TestEqual(TEXT("CONTROL: cooldown reduction's figure is the shown percentage"),
 				  UCataclysmCharacterSheetLayout::FigureFor(TEXT("cooldown_reduction"), ASC), Shown, 0.01f);
 
