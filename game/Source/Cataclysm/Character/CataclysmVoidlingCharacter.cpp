@@ -70,7 +70,8 @@ bool ACataclysmVoidlingCharacter::MayClingTo(const AActor* Player) const
 	// THE PLAYER FIRST: with nobody to compare sides with, `IsHostileTo` calls everything an enemy. It answers no for a
 	// dead voidling and for one that fights for the player.
 	FVector FledFrom;
-	return IsValid(Player) && UCataclysmTargeting::IsHostileTo(this, Player) && !UCataclysmSkillEffects::CannotAct(this)
+	return IsValid(Player) && !IsClimbing() && UCataclysmTargeting::IsHostileTo(this, Player)
+		&& !UCataclysmSkillEffects::CannotAct(this)
 		&& !UCataclysmFear::FleeSourceOf(this, FledFrom)
 		&& FVector::Dist2D(GetActorLocation(), Player->GetActorLocation())
 			<= UCataclysmDungeonModifierEffects::VoidParasiteAttachCm;

@@ -2,6 +2,37 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — An immunity to crowd control stops every steady pull on the player, and crowd control resistance slows it: the Void Nexus, the Death boss's Harvest and Reaping, and the wells of a Void dungeon
+
+**SAID FIRST.**
+- **The compiler has read it. Nothing has been run in Unreal yet.**
+- **Nobody has played it.**
+- **It makes parts of two boss fights easier for an immune player.** The Void Nexus's pull is on for the whole fight, and an
+  immune player walks freely in it and is not dragged before a Devour's hit. The hits themselves do not change.
+
+**THE OWNER, 2026-12-22**, asked whether an immunity to crowd control stops the bosses' steady pulls: "Immunity stops them".
+
+**WHY IT WAS ASKED.** The design document already said that an immunity to crowd control stops every kind of it, a pull among
+them, and that a steady pull is stopped by an immunity and slowed by resistance. A skill's own ground did both. These four pulls
+asked neither, and moved a player whose passive says "no crowd control can be applied to you".
+
+**WHAT CHANGED.** `UCataclysmSkillEffects::DrawSteadily` is the one step of every steady pull: it asks the immunity, shortens the
+step by crowd control resistance, never passes the centre, and is not halved by the diminishing-distance rule. The ground of a
+skill, the wells, the Harvest, the Reaping and the Void Nexus all make their step there.
+
+**ONE CONSEQUENCE.** Six classes begin with 3 to 10 crowd control resistance and gain more by level, so these pulls are now that
+much slower on them: a pull of 1 meter a second on a class with 5 is 0.95.
+
+**STILL TRUE.** A well slows an immune player, because a slow is not crowd control. The Harvest still draws the Risen as it did.
+
+**RESEARCH.** None: it applies a rule the design document already has.
+
+**TESTS.** Four in `Cataclysm.SteadyPull.`, one for each pull, each with an immune player who has to stay where they are and an
+ordinary one who has to be moved. The older tests that measure these pulls now expect the distance less the player's resistance.
+`tools/tests/test_an_immunity_stops_every_steady_pull.py` reads the five callers and the design document on every pull request.
+
+---
+
 ## 2026-12-22 — Creatures, minions and turrets attack as often as they are stated to, so every enemy attacks 4% to 14% more often than before
 
 **SAID FIRST.** Not run in Unreal yet, and nobody has played it. The percentages are calculated and not measured in the game.
@@ -78,6 +109,82 @@ minions, dropped items, remains and the like are then put on the nearest open gr
 - **Lingering Rot's ground counts the skill's level once and not twice** (issue #3497). It gets weaker at every level above 1.
 - **An echo of a dead Diver or Centurion strikes at its target's feet.** It makes its last attack with no wind-up, and only the wind-up
   or a thrown sword said where. Without one it struck at the middle of the map. An echo of a Rift Duelist already did this.
+
+---
+
+## 2026-12-22 — A campaign's Void arena has the Void Nexus: a save keeps its clock and its dark seals, and its loot is moved off the way out
+
+**SAID FIRST.**
+- **The compiler has read it. Nothing has been run in Unreal yet.**
+- **Nobody has played it**, neither the fight in a campaign nor a load in the middle of it.
+- **Whether a campaign can draw the Void does not change here.**
+
+**THE COORDINATING SESSION RULED, 2026-12-22:** the Void's campaign ends with its own boss, once the whole fight is in; and for a
+save in the middle of the fight, "do what the Death boss's headstones do". A save keeps those, so it keeps this fight.
+
+**WHAT CHANGED.**
+- **`ACataclysmDungeonGameMode::CataclysmBossClassFor` names the Void Nexus for the Void**, so a campaign, a practice fight, a
+  load and the line on the empire map all have the same boss. The function that stood it in a practice fight only is gone.
+- **A save keeps the seconds its fight has run and which seals are dark, in their order** (`VoidNexusFightSeconds` and
+  `VoidNexusDarkSeals`, with no change of the record's version). After a load those seals are dark at once, and the clock goes on
+  at the player's first action, for which every Cataclysm boss waits after a load.
+- **Its loot is moved off the steps out.** It dies on them and they take the player on contact, so loot on them could not be
+  picked up. What lies within 2.5 metres is moved to 3 metres from the middle, by the rule a cleared Horde arena has.
+- **A load after its death has the steps out drawn.** They would have stayed hidden, for a boss that is not there any more.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **A fight saved in a Devour, or within 1.6 seconds of its warning, goes back to 1.6 seconds before the warning**, so a player
+   who loads has the whole warning again.
+2. **Its burning wedges, its marks and a shot in the air are not saved**, and an Erase that was due or marked is left out. A
+   Harvest of the Death boss is not resumed either. So a load clears the floor of fire; the next Erase comes at its usual second.
+3. **Which of its Smashes goes all round is not saved.** It counts anew: two in front of it, then one round it.
+
+**ONE CONSEQUENCE.** A campaign saved in the Void's arena before this change, with the Gatekeeper there, has the Void Nexus after a
+load, with the health the Gatekeeper had, and its fight begins anew.
+
+**RESEARCH.** None: the fight was researched for its own entries, and what a save keeps follows the boss before it.
+
+**TESTS.** Two in `Cataclysm.VoidNexusCampaign.`: a fight saved 70 seconds in, loaded, fought on through two more Devours, and
+loaded again after the boss's death; and its loot. The test in `Cataclysm.VoidNexus.` that a campaign has the Gatekeeper now asks
+for the Nexus. `tools/tests/test_the_void_nexus_and_its_room.py` reads the class and the saved fields on every pull request.
+
+---
+
+## 2026-12-22 — The Void Nexus's voidlings: from 60% of its health each Devour raises one out of every dark seal, and a lit seal takes them off
+
+**SAID FIRST.**
+- **The compiler has read it. Nothing has been run in Unreal yet.**
+- **Nobody has played it.** Not whether a voidling is seen in time as it climbs out of a black floor, and not whether three of
+  them beside the wedges, the pull and a Black Shot are too much.
+- **They can add up.** Three is the most for one Devour. A player who kills none and lets none cling can have six at the next.
+
+**THE OWNER, 2026-12-21**, accepted on the page of the fight: "from 60% health. After each Devour one climbs out of each dark
+seal, three at most, and runs at you", and that it "clings to you, as on Void floors: 6% less damage, resistances and movement
+for each one, until you step on a lit seal".
+
+**THE COORDINATING SESSION RULED, 2026-12-22:** when the boss dies its voidlings die at once, those that cling fall off, and none
+of them pays anything; "three at most" is three for each Devour; and a voidling is seen climbing out of the seal's middle.
+
+**WHAT WAS BUILT.**
+- **Raised** (`ACataclysmVoidNexusCharacter::RaiseTheVoidlings`). When a Devour hits and the boss has 60% of its health or less,
+  one Common voidling comes out of the middle of every dark seal. The seal just used is dark by then, so one comes up where the
+  player stands. That is one, two or three, by how many Devours have hit.
+- **The climb is the Death arena's Risen's**, and is now every creature's to use (`ACataclysmEnemyCharacter::BeginTheClimb`): from
+  1.8 metres down, for 1.5 seconds. It strikes nobody and does not cling meanwhile, and can be struck. The Risen climb as before.
+- **They cling by the one rule every voidling has**, and here a lit seal takes all of them off, a dark one none. The panel of the
+  floor says "a lit seal takes them off" in this room.
+- **Their end** (`ACataclysmDungeonGameMode::EndTheVoidlings`): the boss's death ends those that stand and takes off those that
+  cling, also when it is the answer to its own Devour that kills it.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **The climb is the only warning**, 1.5 seconds, as the rule for every Cataclysm boss asks 1 to 2. No circle marks the seal.
+2. **A voidling left alive is dragged towards the middle by the next Devour**, as every creature in the room is, and is not hit.
+
+**RESEARCH.** None new. The creature, its clinging and the shape of the fight were researched for their own entries of 2026-12-21.
+
+**TESTS.** Three in `Cataclysm.VoidNexusVoidlings.`: when and where they are raised, how they climb and when they cling; that a lit
+seal takes them off and a dark one does not; and their end with the boss, killed by the player and by an answer to its Devour.
+`tools/tests/test_the_void_nexus_voidlings.py` reads the design document and the code on every pull request.
 
 ---
 
@@ -725,7 +832,8 @@ constructor's line.
 - **The first pictures of its room, taken the same day before this fight was built, showed two faults:** the golem was
   mostly silver, and it stood on the grey steps of the way out. Both are corrected here, and the pictures of a fight, taken
   the same evening, show neither.
-- **Its voidlings are not here.** A campaign that faces the Void still fights the plain Gatekeeper in this room.
+- **Its voidlings are not here**, and a campaign that faces the Void still fights the plain Gatekeeper in this room. Two entries of
+  2026-12-22 change both.
 
 **THE OWNER, 2026-12-21**, accepted a page of the whole fight. This is that page's Devour, and what goes with it.
 
@@ -747,8 +855,8 @@ The damage is what lands on the character at the end of tier 1, who has 708 heal
 - **The boss bar counts down**, "Devour in 12", after the boss's name.
 - **An arrow at the edge of the screen points at each lit seal out of sight**, from before the first action until the boss
   is dead. They are the Death boss's headstone arrows, drawn in the seals' own colour.
-- **It roars at 60% of its health too**, for 2.5 seconds, taking 90% less damage meanwhile. Nothing else begins there until
-  the voidlings are built.
+- **It roars at 60% of its health too**, for 2.5 seconds, taking 90% less damage meanwhile. Its voidlings begin
+  there since 2026-12-22.
 - **A dark purple layer lies over its body, all but its eye.** The metal of its limbs has a fixed silver in the pack's
   material, which no parameter reaches. A tenth of the light on the metal comes through the layer. The lines on its limbs
   glow stronger under it, so that what comes through is about what the pack ships.

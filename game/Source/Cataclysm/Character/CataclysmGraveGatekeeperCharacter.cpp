@@ -5,7 +5,6 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmDeviceWire.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
-#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSplineEffect.h"
@@ -1175,8 +1174,8 @@ void ACataclysmGraveGatekeeperCharacter::StepTheHarvest(float NowSeconds, float 
 		return;
 	}
 
-	// THE PULL ON THE PLAYER, through its capsule's sweep, so a headstone or a wall it is walked into holds it there. A
-	// plain swept move is refused for a character standing on the floor, so it is made through the movement helper.
+	// THE PULL ON THE PLAYER, through its capsule's sweep, so a headstone or a wall it is walked into holds it there, and
+	// by the one step every steady pull makes, so an immunity to crowd control stops it.
 	UWorld* World = GetWorld();
 	for (TActorIterator<ACataclysmPlayerCharacter> It(World); It; ++It)
 	{
@@ -1185,9 +1184,7 @@ void ACataclysmGraveGatekeeperCharacter::StepTheHarvest(float NowSeconds, float 
 		{
 			continue;
 		}
-		const FVector From = Player->GetActorLocation();
-		const FVector To = Rule::MovedTowards(From, Bier, Rule::PullCmPerSecond, DeltaSeconds);
-		UCataclysmMovement::MoveWithoutSticking(Player, To - From);
+		UCataclysmSkillEffects::DrawSteadily(this, Player, Bier, Rule::PullCmPerSecond * DeltaSeconds);
 	}
 
 	// AND EVERY RISEN DRAWN TO THE BIER, its own walking off and attacking nothing while it is drawn.
@@ -1433,10 +1430,7 @@ void ACataclysmGraveGatekeeperCharacter::StepTheReaping(float NowSeconds, float 
 			{
 				continue;
 			}
-			const FVector From = Player->GetActorLocation();
-			const FVector To = FCataclysmGraveHarvest::MovedTowards(From, Place, Attacks::ReapingPullCmPerSecond,
-																   DeltaSeconds);
-			UCataclysmMovement::MoveWithoutSticking(Player, To - From);
+			UCataclysmSkillEffects::DrawSteadily(this, Player, Place, Attacks::ReapingPullCmPerSecond * DeltaSeconds);
 		}
 
 		// ULTIMATE_TARGETING_LOOP HELD THROUGH THE LIGHT: again each time it ends, until the first blow's swing starts.
