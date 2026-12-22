@@ -3605,6 +3605,18 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				UCataclysmContagion::SpreadOnDebuffDamage(CataclysmDefendingBody(*this));
 			}
 
+			// AND A BURN TICK ON A HEXED ENEMY SPLASHES, when the hexer's row says so: "Each burn tick on a hexed enemy
+			// splashes 20% of its damage to enemies within 3 meters" (Hex of Cinders' skill enchantment, DEM-WND-P-6,
+			// 2026-12-21). WHAT THE TICK TOOK, the energy shield's part and the temporary absorb's included: an energy
+			// shield absorbs a burn (issue #2014). THE SPLASH GRANTS NO BURN TAG, so it never reaches this line for the
+			// enemy it lands on. The hexer's skill is asked for its share now; nothing for an enemy carrying no such hex.
+			if (Hit.bIsDamageOverTime && Hit.DamageOverTimeTags.HasTag(UCataclysmSkillEffects::BurnTag()))
+			{
+				UCataclysmDebuffSkill::SplashABurnTick(
+					CataclysmDefendingBody(*this),
+					Outcome.DealtToHealth + Outcome.AbsorbedByShield + Outcome.AbsorbedByTemporary);
+			}
+
 			// AND A CREATURE STRUCK BY A BLOW FLINCHES AWAY FROM IT. Issue #745, ruled 2026-11-02.
 			//
 			// ON A LANDED HIT, AND NEVER ON A TICK, ruling (d). `Hit.bIsDamageOverTime` is read off the effect's asset

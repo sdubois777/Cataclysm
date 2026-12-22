@@ -354,14 +354,20 @@ void ACataclysmGroundZone::TravelAt(const FVector& CentimetresPerSecond)
 
 	// ONLY A PATCH THAT ACTUALLY MOVES TICKS. Setting this to zero turns it
 	// back off, so a patch that stops travelling stops costing a frame. One
-	// that follows its owner goes on ticking for that.
-	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f);
+	// that follows its owner, or a creature, goes on ticking for that.
+	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f || FollowsCreature.IsValid());
 }
 
 void ACataclysmGroundZone::FollowItsOwnerAt(float PercentOfTheOwnersSpeed)
 {
 	FollowsItsOwnerAtPercent = FMath::Max(0.0f, PercentOfTheOwnersSpeed);
-	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f);
+	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f || FollowsCreature.IsValid());
+}
+
+void ACataclysmGroundZone::FollowTheCreature(AActor* Creature)
+{
+	FollowsCreature = Creature;
+	SetActorTickEnabled(!TravelPerSecond.IsNearlyZero() || FollowsItsOwnerAtPercent > 0.0f || FollowsCreature.IsValid());
 }
 
 float ACataclysmGroundZone::WalkSpeedOf(const AActor* Who)
@@ -374,6 +380,22 @@ float ACataclysmGroundZone::WalkSpeedOf(const AActor* Who)
 
 void ACataclysmGroundZone::FollowStep(float StepSeconds)
 {
+	// UNDER THE CREATURE IT WAS TOLD TO FOLLOW, wherever that has got to, while it lives (DEM-STF-M-6). ALONG THE GROUND,
+	// as below. Once the creature is dead or gone the patch stays where it last was: it is not then drawn to its owner.
+	if (const AActor* Followed = FollowsCreature.Get())
+	{
+		if (StepSeconds > 0.0f && !UCataclysmSkillEffects::IsDead(Followed))
+		{
+			FVector ToIt = Followed->GetActorLocation() - GetActorLocation();
+			ToIt.Z = 0.0;
+			if (!ToIt.IsNearlyZero())
+			{
+				MoveBy(ToIt);
+			}
+		}
+		return;
+	}
+
 	const AActor* Leader = GetOwner();
 	if (StepSeconds <= 0.0f || FollowsItsOwnerAtPercent <= 0.0f || !IsValid(Leader))
 	{

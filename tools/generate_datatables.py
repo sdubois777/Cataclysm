@@ -3222,6 +3222,15 @@ def parse_tier_one(effect: str, row: int) -> tuple[str, float, float]:
                     f"no magnitude at all, so there is no number to publish")
 
 
+#: A sentence corrected after its row's name was in use, and the name the row keeps. `row_name` builds a city upgrade's
+#: name from its sentence, so correcting one of its first 40 characters would rename the row, which the C++ finds the
+#: upgrade by (`UCataclysmCityUpgradeMapping`) and a saved run holds. Issue #1285, ruled 2026-09-14.
+CITY_UPGRADE_KEPT_ROW_NAMES = {
+    "Increases the chance of dungeons on this city being Volatile dungeons by 25%.":
+        "Explorer_Increases_the_chance_of_dungeons_on_thie",
+}
+
+
 def city_upgrades(book) -> list[dict]:
     """City upgrades and what each is worth at tiers 1, 2 and 3.
 
@@ -3285,7 +3294,8 @@ def city_upgrades(book) -> list[dict]:
         prices = _city_upgrade_prices(raw, headers, index, effect,
                                       bool(tier2_cell or tier3_cell))
 
-        out.append({"Name": row_name(branch or "Unbranched", effect[:40]),
+        out.append({"Name": CITY_UPGRADE_KEPT_ROW_NAMES.get(effect)
+                    or row_name(branch or "Unbranched", effect[:40]),
                     "Branch": branch,
                     "BranchUndecided": "True" if not branch else "False",
                     "IsOneTimeUse": "True" if one_time else "False",
@@ -17531,6 +17541,25 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "buff_planted_as_banner_metres": CodeBuiltStat(above=0.0),
     "aura_strikes_most_armoured_percent": CodeBuiltStat(above=0.0),
     "wall_bends_into_half_ring_metres": CodeBuiltStat(above=0.0),
+    # Shield Charge's turning walk (WAR-SHD-M-6, 2026-12-09) and Smoke Bomb's throw (WAR-DAG-P-4, 2026-12-10), built
+    # before this table and entered with their rows. Shield Charge's second row, on `skill_range`, is not code built.
+    "charge_turn_degrees": CodeBuiltStat(above=0.0),
+    "buff_ground_thrown_metres": CodeBuiltStat(above=0.0),
+    # The first batch for skills that had no enchantment an item could roll, 2026-12-21 (DEM-DAG-P-2, DEM-STF-M-6,
+    # DEM-WHP-U-2, DEM-WND-S-1, WAR-SPR-P-1, DTH-SPR-U-2).
+    "buff_rear_hits_after_moving_seconds": CodeBuiltStat(above=0.0),
+    "swap_ground_follows_partner": CodeBuiltStat(exactly=1.0),
+    "gathers_at_aim_within_metres": CodeBuiltStat(above=0.0),
+    "debuff_passes_to_more_enemies": CodeBuiltStat(above=0.0),
+    "buff_gadgets_volley_metres": CodeBuiltStat(above=0.0),
+    "charge_extends_per_kill_metres": CodeBuiltStat(above=0.0),
+    # The second such batch, 2026-12-21 (DEM-SW-P-1, DTH-SW-P-4, DTH-SPR-P-4, DEM-WND-P-6, DTH-GAX-U-3). Exhume's other
+    # stat, `summon_health_and_damage`, is a `more` row and has its own refusal below.
+    "buff_third_burning_hit_consumes_more_percent": CodeBuiltStat(above=0.0),
+    "buff_kills_add_seconds_not_fervour": CodeBuiltStat(above=0.0),
+    "buff_end_quick_short_grip_seconds": CodeBuiltStat(above=0.0),
+    "debuff_burn_ticks_splash_percent": CodeBuiltStat(above=0.0),
+    "summon_reserve_shared_with": CodeBuiltStat(above=0.0),
     # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
     "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
     "impact_erupts_again_percent": CodeBuiltStat(above=0.0),
@@ -17545,9 +17574,17 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "thrall_ignored_by_old_pack_seconds": CodeBuiltStat(above=0.0),
 }
 
-#: The code-built stats written before the table, each refused by its own function above it.
+#: THE HEALTH AND DAMAGE OF WHAT A SUMMON SKILL RAISES, as rows on a base of
+#: 100: Exhume's skill enchantment (DTH-GAX-U-3, 2026-12-21), "each with 40%
+#: less health and damage", a `more` row of -40.
+#: `UCataclysmSummonSkill::SummonHealthAndDamageStat` holds the same name.
+SUMMON_HEALTH_AND_DAMAGE_STAT = "summon_health_and_damage"
+
+#: The code-built stats refused by a function of their own and not by the table: the ones written before it, above, and
+#: `summon_health_and_damage`, whose row is `more` where the table asks for `flat`.
 CODE_BUILT_STATS_WITH_THEIR_OWN_REFUSAL = frozenset(BURIED_WEAPON_SPLIT_BOUNDS) | {
     PROJECTILE_SEEKS_CURSED_METRES_STAT,
+    SUMMON_HEALTH_AND_DAMAGE_STAT,
     # The Bolt Turret's fan (WAR-XB-S-1, 2026-12-14): refused with the two older machine-bolt stats by
     # `refuse_a_machine_bolt_row_the_game_cannot_read`, which also asks for a percent at most 100 and for Required Tags
     # that reach a machine with a bolt speed, which this table cannot say.
@@ -17584,6 +17621,40 @@ def refuse_a_code_built_stat_row_the_game_cannot_read(sheet: str, rows: list[dic
             if allowed.above is not None and value <= allowed.above:
                 problems.append(
                     f"{who}: states {value:g} on {stat!r}, and the figure must be above {allowed.above:g}.")
+    return problems
+
+
+def refuse_a_summon_health_and_damage_row_the_game_cannot_read(sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `SUMMON_HEALTH_AND_DAMAGE_STAT` is `more` or `increased`, has no action, is scoped, and states a figure
+    above -100 that is not nought. 2026-12-21.
+
+    `UCataclysmSummonSkill::HealthAndDamageShareOfWhatRises` applies the rows to a base of 100, so a `flat` 40 would
+    read as 40 percent MORE and never as the 40 percent less a sentence means. At -100 and below nothing is left.
+    """
+    problems = []
+    for row in rows:
+        if str(row.get("Stat") or "").strip() != SUMMON_HEALTH_AND_DAMAGE_STAT:
+            continue
+        who = f"{sheet}/{row['Name']}"
+        stat = SUMMON_HEALTH_AND_DAMAGE_STAT
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind not in ("more", "increased"):
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The skill applies the rows to a base of 100, so "
+                f"the row must be 'more' or 'increased'.")
+        action = str(row.get("Action") or "").strip()
+        if action:
+            problems.append(
+                f"{who}: states {stat!r} with the action {action!r}. The stat is a stat line the skill asks for, and "
+                f"an action row is not one.")
+        if not [tag for tag in str(row.get("RequiredTags") or "").split(",") if tag.strip()]:
+            problems.append(
+                f"{who}: states {stat!r} with no Required Tags. The skill asks for it with its own tags, so an "
+                f"unscoped row reaches every summon skill. Name the skill's tags.")
+        for value in sorted({float(row.get("ValueLow") or 0.0), float(row.get("ValueHigh") or 0.0)}):
+            if value == 0.0 or value <= -100.0:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}. The figure is above -100 and not 0.")
     return problems
 
 #: WHETHER A MOVE IS LAUNCHED FORWARD THROUGH ENEMIES WITH ITS BLAST AT THE
@@ -19299,7 +19370,7 @@ def refuse_a_reserve_percent_row_the_game_cannot_read(
     """A row on `MINION_RESERVE_PERCENT_LESS_STAT` is one its reader adds.
 
     IT IS READ AS A FLAT FIGURE, so any other kind works on a base of nought
-    and changes NOTHING; a tag but none, `Type.Deployable` or `Type.Trap`
+    and changes NOTHING; a tag outside `MINION_RESERVE_PERCENT_REQUIRED_TAGS`
     matches no kind that reserves; an action is not a stat line. EACH END IS A
     PERCENTAGE OTHER THAN NOUGHT AND NO FURTHER FROM IT THAN
     `MAX_MINION_RESERVE_PERCENT`, AND BOTH ENDS HAVE ONE SIGN: a row is less or
@@ -19325,8 +19396,8 @@ def refuse_a_reserve_percent_row_the_game_cannot_read(
             problems.append(
                 f"{who}: states {stat!r} under the required tags {tags!r}. "
                 f"The game asks with the tags of the kind that reserves, so "
-                f"the row requires nothing, 'Type.Deployable' or 'Type.Trap'; "
-                f"any other tag matches no kind that reserves.")
+                f"the row requires nothing, 'Type.Deployable', 'Type.Trap' or "
+                f"'Type.Gadget'; any other tag matches no kind that reserves.")
         action = str(row.get("Action") or "").strip()
         if action:
             problems.append(
@@ -19392,9 +19463,11 @@ ROLL_SKILL_AILMENTS_STATUSES = tuple(
     status for status in APPLY_STATUSES
     if status not in ("Stagger", "Random Debuff"))
 
-#: The furthest its Event Value may reach, in metres: the nova radius the
-#: nearby smites keep to.
-MAX_ROLL_SKILL_AILMENTS_METRES = 10.0
+#: The furthest its Event Value may reach, in metres. It was 10, the nova radius
+#: the nearby smites keep to, until 2026-12-21, when Blood Frenzy's skill
+#: enchantment (WAR-GAX-P-1) was written at the skill's own 15 metres: "Casting
+#: Blood Frenzy rolls 100% bleed chance on every enemy within 15 metres".
+MAX_ROLL_SKILL_AILMENTS_METRES = 15.0
 
 #: THE ACTIONS THAT READ A `Stack Seconds` CELL, built from the same names the
 #: reading branches of `enchantment_effects` test rather than typed again. Issue
@@ -21002,6 +21075,10 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # AND EACH CODE-BUILT SKILL ENCHANTMENT STAT IS FLAT, SCOPED, WITH NO ACTION,
     # AT ITS ALLOWED FIGURE: one table, `CODE_BUILT_STATS`. Ruled 2026-12-14.
     problems.extend(refuse_a_code_built_stat_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    # AND EXHUME'S SHARE OF HEALTH AND DAMAGE IS A PERCENTAGE LESS OR MORE,
+    # NOT A FLAT FIGURE. 2026-12-21.
+    problems.extend(refuse_a_summon_health_and_damage_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     return problems

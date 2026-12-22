@@ -377,6 +377,20 @@ public:
 	float PullTowardAimCm() const;
 
 	/**
+	 * `gathers_at_aim_within_metres`: "The Gathering gathers the heap at the aimed point up to 12 meters away instead of
+	 * at your feet" (The Gathering's skill enchantment, DEM-WHP-U-2, 2026-12-21). Flat metres, asked with the skill's
+	 * tags; nought or less is no row. Above nought, every landed blow of this skill drags its target THE WHOLE WAY to the
+	 * aimed point, held to these metres from where the use is cast (`AimedPointWithin`), in place of the skill's own
+	 * Knockback, Pull, Drag and Launch and of `pull_toward_aim_metres`. Its holds and its stun still apply, there. Its
+	 * own stat and not a long `pull_toward_aim_metres`: The Gathering states no range, so that pull's point is the aim
+	 * itself, however far. No gameplay attribute; in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* GathersAtAimWithinMetresStat;
+
+	/** The centimetres `GathersAtAimWithinMetresStat` gives this skill, asked with its tags: nought with no row. */
+	float GathersAtAimWithinCm() const;
+
+	/**
 	 * `trap_thrown_metres`: how far a use of a row stating `PlacesTrap=1` throws its trap toward the aim, in metres.
 	 * Proximity Mine's skill enchantment, WAR-DAG-S-3, ruled by the coordinating session 2026-12-09: "Your Proximity
 	 * Mine can be thrown up to 10 metres instead of planted at your feet". Asked with the skill's tags, so a row scoped to one
@@ -2563,6 +2577,15 @@ protected:
 	 * @return how many enemies were set alight
 	 */
 	int32 IgniteAroundConsumed(const TArray<AActor*>& Consumed);
+
+	/**
+	 * The spread itself: set alight every enemy within `RadiusCm` of each of `Consumed` but not one of them, as burns of
+	 * this skill sized by `HitDamage`. `IgniteAroundConsumed` calls it for a skill that consumed, and
+	 * `UCataclysmSelfBuffSkill::NoteBurningHitLanded` for a hit that did (DEM-SW-P-1, 2026-12-21).
+	 *
+	 * @return how many enemies were set alight
+	 */
+	int32 SetAlightAround(const TArray<AActor*>& Consumed, float RadiusCm, float HitDamage);
 
 	// PUBLIC FROM HERE TO `LastBurstBlows`, because the tests under
 	// `Cataclysm.TouchOffBursts.` read them; protected again after.
