@@ -6756,7 +6756,8 @@ void UCataclysmSkillTemplate::BeginToCircle(const FCataclysmStruckArea& Struck, 
 	AActor* Self = Avatar();
 	UWorld* World = GetWorld();
 	const float Share = UCataclysmAreaStrikes::StatOf(Self, UCataclysmAreaStrikes::CirclesYouPercentStat, SkillTags);
-	if (Share <= 0.0f || !World || bCirclesYou || !AimsItsArea() || UsesThatCircle.Contains(UseNumber))
+	UAbilitySystemComponent* const System = GetAbilitySystemComponentFromActorInfo();
+	if (Share <= 0.0f || !World || !System || bCirclesYou || !AimsItsArea() || UsesThatCircle.Contains(UseNumber))
 	{
 		return;
 	}
@@ -6773,13 +6774,23 @@ void UCataclysmSkillTemplate::BeginToCircle(const FCataclysmStruckArea& Struck, 
 	Way.Z = 0.0f;
 	Way = Way.GetSafeNormal(UE_SMALL_NUMBER, Self->GetActorForwardVector().GetSafeNormal2D());
 	const float Percent = (DamagePercent >= 0.0f ? DamagePercent : PercentHitScaledGivesAnAlly(TArray<AActor*>())) * Share / 100.0f;
+	// HELD BY THE ABILITY SYSTEM AND NOT BY THIS SKILL: the engine clears every timer bound to an ability as the ability ends,
+	// and a use that strikes once ends with that strike. Bound to the skill, no later strike ever came (2026-12-22).
+	const TWeakObjectPtr<UCataclysmSkillTemplate> Mine(this);
+	const FCataclysmUseFigures Figures = FiguresOfThisUse();
+	const float RadiusCm = Struck.RadiusCm;
 	for (int32 Which = 1; Which <= UCataclysmAreaStrikes::CircleStrikes; ++Which)
 	{
 		FTimerHandle Unused;
 		World->GetTimerManager().SetTimer(
 			Unused,
-			FTimerDelegate::CreateUObject(this, &UCataclysmSkillTemplate::CircleOnce, FiguresOfThisUse(), Way, Struck.RadiusCm,
-										  Percent, MostEnemies, Which),
+			FTimerDelegate::CreateWeakLambda(System, [Mine, Figures, Way, RadiusCm, Percent, MostEnemies, Which]()
+			{
+				if (UCataclysmSkillTemplate* const Skill = Mine.Get())
+				{
+					Skill->CircleOnce(Figures, Way, RadiusCm, Percent, MostEnemies, Which);
+				}
+			}),
 			UCataclysmAreaStrikes::CircleEverySeconds * Which, /*bLoop=*/false);
 	}
 }

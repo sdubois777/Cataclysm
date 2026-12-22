@@ -18,7 +18,8 @@ Slow Crush (24) and One Body (27), in `UCataclysmNeighbourHits`. **WHERE SHOTS A
 **JUDGEMENTS ABOUT AREA SKILLS.** They are the building session's. None was put to the owner.
 - **A skill with an area tag that strikes a line has no centre**, so the seven lines give nothing for it: Flashpoint, Emberhaul, Cinder
   Rush, Retch Rush, and the piercing shots Emberhurl and Sundering Throw. Skull Splitter has the tag and strikes one enemy.
-- **Satellite's four strikes stand at a quarter turn from each other**, the first on the side the skill was aimed at.
+- **Satellite's four strikes stand at a quarter turn from each other**, the first on the side the skill was aimed at. They come though
+  the use has ended, and stop when the skill is taken off its key. A copy of a skill made for one use, as a trap's, has none.
 
 **JUDGEMENTS ABOUT THE NEIGHBOURS**, the building session's too:
 - **"A hit" is what every "when you hit" of the game means**: a retaliation counts, a hit that only repeats an earlier one does not pass on.
