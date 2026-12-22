@@ -64,21 +64,23 @@ namespace CataclysmBurningGroundTest
 		const int32 Frames = FMath::CeilToInt(20.0f / Frame);
 		const int32 FramesApart = FMath::RoundToInt(Apart / Frame);
 		int32 Laid = 0;
-		const float Lost = LostTo(Fight, [&]() {
-			for (int32 Index = 0; Index < Frames; ++Index)
+		int32 Burns = 0;
+		for (int32 Index = 0; Index < Frames; ++Index)
+		{
+			if (Laid < Zones && Index == Laid * FramesApart)
 			{
-				if (Laid < Zones && Index == Laid * FramesApart)
-				{
-					ACataclysmGroundZone* Zone = LayUnderThePlayer(Fight);
-					Zone->OneCastsSweeps = bOfOneCast ? OneCast : nullptr;
-					Zone->BurnsOnceASecondAs = bOfOneCast ? FName() : FName(TEXT("ARuleOfThisTest"));
-					++Laid;
-				}
-				CataclysmTestWorld::RunClock(Fight.Room.World, Frame, Frame);
+				ACataclysmGroundZone* Zone = LayUnderThePlayer(Fight);
+				Zone->OneCastsSweeps = bOfOneCast ? OneCast : nullptr;
+				Zone->BurnsOnceASecondAs = bOfOneCast ? FName() : FName(TEXT("ARuleOfThisTest"));
+				++Laid;
 			}
-		});
+			// COUNTED FRAME BY FRAME and not from the loss of all 20 seconds, so that no heal among them moves the count.
+			const float Lost =
+				LostTo(Fight, [&]() { CataclysmTestWorld::RunClock(Fight.Room.World, Frame, Frame); });
+			Burns += FMath::RoundToInt(Lost / OneBurn);
+		}
 		Test.TestEqual(TEXT("set-up: every zone was laid"), Laid, Zones);
-		return FMath::RoundToInt(Lost / OneBurn);
+		return Burns;
 	}
 
 	/** Asks both records for twenty burns in twenty seconds. */
