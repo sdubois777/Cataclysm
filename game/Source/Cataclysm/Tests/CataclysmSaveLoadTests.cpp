@@ -14908,6 +14908,12 @@ bool FCataclysmTrapStandingForEachLoadTest::RunTest(const FString&)
 	const FVector At = Scene.Character->GetActorLocation();
 	FCataclysmSavedMinion StaysSaved;
 	StaysSaved.TypeName = FString(ACataclysmMinion::SkillTrapTypeName);
+	// WITH ITS TYPE'S TAGS, as the game writes them into every save: a minion is a trap by them (`ACataclysmMinion::IsTrap`),
+	// and one put back without them never goes off.
+	for (const FGameplayTag& Tag : ACataclysmMinion::TagsOfType(StaysSaved.TypeName))
+	{
+		StaysSaved.TypeTags.Add(Tag.GetTagName());
+	}
 	StaysSaved.Location = At + FVector(800.0f, 0.0f, 0.0f);
 	StaysSaved.MaxHealth = 50.0f;
 	StaysSaved.Health = 50.0f;
@@ -14928,6 +14934,7 @@ bool FCataclysmTrapStandingForEachLoadTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	TestTrue(TEXT("set-up: both are traps that cast a skill"), Stays->IsSkillTrap() && Once->IsSkillTrap());
 	TestTrue(TEXT("IT STANDS FOR EACH ENEMY ONCE"), Stays->SkillTrapStrikesEachEnemyOnce());
 	TestTrue(TEXT("and a save written now says so"), FCataclysmSaveGather::MinionFrom(*Stays).bSkillTrapStaysForEach);
 	TestFalse(TEXT("CONTROL: the other does not"), Once->SkillTrapStrikesEachEnemyOnce());

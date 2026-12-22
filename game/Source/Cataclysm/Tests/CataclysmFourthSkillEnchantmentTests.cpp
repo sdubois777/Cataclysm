@@ -1654,7 +1654,9 @@ bool FCataclysmCompelArcsOnTest::RunTest(const FString&)
 		}
 
 		TestEqual(Say(TEXT("how many creatures were ordered to strike")), Compel->CommandedStrikes, This.Imps);
-		TestEqual(Say(TEXT("whether the first enemy is dead")), !IsValid(Enemies[0]), This.bFirstDies);
+		// DEAD BY ITS OWN MARK, AND NOT BY `IsValid` ALONE: the game takes a dead enemy away some time after it died.
+		TestEqual(Say(TEXT("whether the first enemy is dead")),
+				  !IsValid(Enemies[0]) || UCataclysmSkillEffects::IsDead(Enemies[0]), This.bFirstDies);
 		float Lost[5] = {};
 		for (int32 Who = 0; Who < 5; ++Who)
 		{
