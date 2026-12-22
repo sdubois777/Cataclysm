@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -604,9 +605,12 @@ bool FCataclysmStalkerEntriesReachTest::RunTest(const FString& Parameters)
 
 	// AND WHAT ELSE IS ASKED WITH THE TAGS: how long it waits for a skill again and what its aura holds back. One worn
 	// enchantment gives each of Hesk's skills a tag none of their rows has, and two stat rows ask for that tag: 100% increased
-	// attack speed, which halves a Special's cooldown and a Heavy's use time, and 50% less mana held back.
+	// attack speed, which halves a Special's cooldown and a Heavy's use time, and 50% less mana held back. THE ROOM LEFT FOR
+	// ITS AURA IS SEVEN TENTHS OF WHAT IT HOLDS BACK WITHOUT THE TAG, asked of the rule every aura has and not written as a
+	// figure: the whole does not fit and the half does, whether that rule states points or a share of the maximum.
 	UCataclysmAbilitySystemComponent* Hesks = Cast<UCataclysmAbilitySystemComponent>(Hesk->GetAbilitySystemComponent());
-	if (!TestNotNull(TEXT("set-up: Hesk's ability system"), Hesks))
+	const FCataclysmWeaponSkill* HesksAura = Hesk->SkillIn(Slot::Aura);
+	if (!TestNotNull(TEXT("set-up: Hesk's ability system"), Hesks) || !TestNotNull(TEXT("set-up: Hesk's aura"), HesksAura))
 	{
 		return false;
 	}
@@ -616,6 +620,7 @@ bool FCataclysmStalkerEntriesReachTest::RunTest(const FString& Parameters)
 	{
 		FCataclysmStatModifier Row;
 		Row.Bucket = Bucket;
+		Row.Source = ECataclysmModifierSource::Enchantment;
 		Row.Value = Value;
 		Row.RequiredTags.AddTag(Given);
 		return Row;
@@ -628,8 +633,15 @@ bool FCataclysmStalkerEntriesReachTest::RunTest(const FString& Parameters)
 	Stats.Add(FName(UCataclysmCommand::ManaReservePercentLessStat))
 		.Modifiers.Add(RowAskingForIt(ECataclysmStatBucket::Flat, 50.0f));
 	Hesks->SetStatInputs(MoveTemp(Stats));
-	Hesks->HoldAuraReservation(Hesk, FGameplayAbilitySpecHandle(),
-							   Read(Hesk, Vital::GetMaxManaAttribute()) - 35.0f, /*bFromHealth=*/false);
+	const float HoldsBack = UCataclysmCommand::ManaReserveFor(
+		Hesks, UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(), Slot::Aura).ManaReserved,
+		HesksAura->Tags);
+	const float HesksMaximum = Read(Hesk, Vital::GetMaxManaAttribute());
+	const float Room = 0.7f * HoldsBack;
+	TestTrue(FString::Printf(TEXT("set-up: Gnawing Want holds back a part of Hesk's mana: %.1f of %.1f"), HoldsBack,
+							 HesksMaximum),
+			 HoldsBack > 10.0f && HoldsBack < HesksMaximum);
+	Hesks->HoldAuraReservation(Hesk, FGameplayAbilitySpecHandle(), HesksMaximum - Room, /*bFromHealth=*/false);
 	FCataclysmSkillTagChange GivesTheTag;
 	GivesTheTag.RequiredTags.AddTag(
 		UGameplayTagsManager::Get().RequestGameplayTag(FName(TEXT("Element.Famine")), /*ErrorIfNotFound=*/false));
@@ -651,9 +663,10 @@ bool FCataclysmStalkerEntriesReachTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("CONTROL: without it Hollow Cut waits its use time, 1.4 swings of 1 s"),
 			  Without[HollowCut].CooldownSeconds, 1.4f, 0.01f);
 	TestEqual(TEXT("with it 0.7 s"), With[HollowCut].CooldownSeconds, 0.7f, 0.01f);
-	TestEqual(TEXT("CONTROL: without it Gnawing Want holds back 50 and does not fit in the 35 mana left"),
+	TestEqual(FString::Printf(TEXT("CONTROL: without it Gnawing Want holds back %.1f and does not fit in the %.1f mana left"),
+							  HoldsBack, Room),
 			  Without[GnawingWant].MaxRangeCm, 0.0f);
-	TestTrue(TEXT("with it it holds back 25 and fits"), With[GnawingWant].MaxRangeCm > 0.0f);
+	TestTrue(TEXT("with it it holds back half of that and fits"), With[GnawingWant].MaxRangeCm > 0.0f);
 
 	// WHAT MORWEN'S BRAIN CHOOSES EITHER SIDE OF 7.2 m, with her aura kept out as the test above keeps it.
 	Holder->HoldAuraReservation(Morwen, FGameplayAbilitySpecHandle(),
@@ -1131,11 +1144,14 @@ bool FCataclysmStalkerWalksAtItsBuildsSpeedTest::RunTest(const FString& Paramete
 	UCataclysmSkillEffects::RemoveEffectsGranting(Morwen, Cripple);
 	TestEqual(TEXT("and it has its own speed back when the Cripple goes"), WalksAtAfterAFrame(Morwen), Unslowed, Close);
 
-	// ANOTHER LINE ON THE SAME CREATURE, and with it whether anything may lower the speed.
+	// ANOTHER LINE ON THE SAME CREATURE, and with it whether anything may lower the speed. FROM AN ENCHANTMENT, because the
+	// pipeline ignores a "more" row from a source that may grant none, and a gear affix, which a row is unless it says
+	// otherwise, may not.
 	const auto Row = [](Bucket In, float Value)
 	{
 		FCataclysmStatModifier Out;
 		Out.Bucket = In;
+		Out.Source = ECataclysmModifierSource::Enchantment;
 		Out.Value = Value;
 		return Out;
 	};
