@@ -198,7 +198,10 @@ fight's multipliers, so the damage of the table is worked out and not measured.
 
 **SAID FIRST.**
 - **Compiled file by file, with nothing built, and not run in Unreal when this entry was written.** What the runs print
-  is added here after they run.
+  is added here after they run. *Added after the first run,* of the branch that joins this one with seven others, at
+  `7e13487c2`: two of this change's tests failed. One found a fault in the game, the chained hit under point 2. The
+  other, Phalanx Stance's, failed by its own set-up, which gave the player the row in a way that the stance's own grant
+  undoes; an enchantment on worn gear is not given that way. Both are corrected.
 - **Nobody has played it.**
 - **The coordinating session ruled or accepted every point here on 2026-12-21. The owner was not asked about any of
   them.** Where a point is the building session's own, it says so.
@@ -258,7 +261,11 @@ one of those minions, but its hits did not call Carrion Crows, did not chain by 
 by Flurry of the Dead: a creature's blow is dealt by another function than a summoned minion's. Both now call the same
 one (`UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects`). *Known limit:* a Wraith's swing at three enemies, and a
 creature's charge, deal their blows one after another, so the chain of the first may reach an enemy the same swing
-strikes next.
+strikes next. *Corrected after the first run:* the half of a follower's hit that Unchained Fury carries to a second
+enemy is dealt in the player's name, so it gained the bonus of the player's own weapon, a Greataxe's 10% more damage to
+health, and landed 55 for a hit of 100. The hit itself has no such bonus, and the decision of 2026-12-05 applies it
+once, "to the blow the weapon dealt". The half of a follower's hit now carries none: a taken enemy's, and a summoned
+minion's, whose hits have chained since the change of 2026-12-20.
 
 **3. A copy of Hex of Cinders (DEM-WND-P-6).** "Each burn tick on a hexed enemy splashes 20% of its damage to enemies
 within 3 meters". An enemy the hex was copied to is a hexed enemy, and its burn ticks now splash as well, for as long as

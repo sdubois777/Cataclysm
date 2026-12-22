@@ -1024,7 +1024,8 @@ void UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects(AActor* Follower, A
 		UCataclysmCombatEvents::FollowerBlowTags(Follower, Blow.bIsArea, Blow.bIsMelee, Blow.bIsRanged);
 	if (HitAsDealt > 0.0f && AsTags.HasTagExact(UCataclysmDamageCalculation::MeleeTag()))
 	{
-		UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, HitAsDealt, /*Delivering=*/nullptr);
+		UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, HitAsDealt, /*Delivering=*/nullptr,
+												/*bAFollowersHit=*/true);
 	}
 	// READ ONCE, BEFORE THE FIRST, as `UCataclysmShadowImages::StrikeAgain` reads it.
 	const int32 Times = UCataclysmShadowImages::ExtraStrikesOf(Commander, AsTags);

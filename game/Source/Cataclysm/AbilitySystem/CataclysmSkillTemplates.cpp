@@ -7998,7 +7998,7 @@ float UCataclysmSelfBuffSkill::MeleeHitsChainCmWithRows() const
 }
 
 AActor* UCataclysmSelfBuffSkill::ChainAMeleeHit(const UAbilitySystemComponent* Source, AActor* Struck, float HitAsDealt,
-												const UCataclysmSkillTemplate* Delivering)
+												const UCataclysmSkillTemplate* Delivering, bool bAFollowersHit)
 {
 	const UCataclysmAbilitySystemComponent* Holder = Cast<const UCataclysmAbilitySystemComponent>(Source);
 	if (!Holder || HitAsDealt <= 0.0f || !IsValid(Struck))
@@ -8027,11 +8027,11 @@ AActor* UCataclysmSelfBuffSkill::ChainAMeleeHit(const UAbilitySystemComponent* S
 			Chaining = Buff;
 		}
 	}
-	return Chaining ? Chaining->ChainTheHit(Struck, HitAsDealt, ReachCm, Delivering) : nullptr;
+	return Chaining ? Chaining->ChainTheHit(Struck, HitAsDealt, ReachCm, Delivering, bAFollowersHit) : nullptr;
 }
 
 AActor* UCataclysmSelfBuffSkill::ChainTheHit(AActor* Struck, float HitAsDealt, float ReachCm,
-											 const UCataclysmSkillTemplate* Delivering)
+											 const UCataclysmSkillTemplate* Delivering, bool bAFollowersHit)
 {
 	AActor* Self = Avatar();
 	UWorld* World = GetWorld();
@@ -8074,6 +8074,11 @@ AActor* UCataclysmSelfBuffSkill::ChainTheHit(AActor* Struck, float HitAsDealt, f
 	const float Amount = HitAsDealt * ChainedHitPercent / 100.0f;
 	FCataclysmHitDelivery Delivery;
 	Delivery.Skill = this;
+	// HALF OF A FOLLOWER'S HIT CARRIES NO WEAPON SUB-TYPE, because the hit carried none: a Slashing weapon's 10% is "applied
+	// once, to the blow the weapon dealt" (2026-12-05), and this one is read off the wearer's weapon, which dealt neither.
+	// Found by a test on 2026-12-21: half of a taken enemy's 100 landed 55. HALF OF THE WEARER'S OWN HIT MEETS IT ONCE, as
+	// that hit did, because the figure halved is the one sent, before the bonus.
+	Delivery.bCarriesNoWeaponSubType = bAFollowersHit;
 	if (!UCataclysmSkillEffects::ApplyDirectDamage(Self, Nearest, Amount, Delivery))
 	{
 		return nullptr;

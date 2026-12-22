@@ -160,7 +160,15 @@ namespace CataclysmSkillGadgetVolleyTest
 			}
 			Slots->SetDamageType(DamageType);
 			Slots->EquipWeaponType(WeaponType);
-			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+			GiveFigures();
+		}
+
+		/**
+		 * The figures these tests are read against. BY HAND, so a refresh of the player's gear writes others over them, worked
+		 * out from the weapon it starts with.
+		 */
+		void GiveFigures() const
+		{
 			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 10000.0f);
 			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10000.0f);
 			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
@@ -168,6 +176,7 @@ namespace CataclysmSkillGadgetVolleyTest
 			// ROOM FOR WHAT A TRAP RESERVES.
 			System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
 			System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
 		}
 
 		/** Whether everything was made and the weapon's skill in `Slot` is the one named. Reports why not. */
@@ -181,23 +190,46 @@ namespace CataclysmSkillGadgetVolleyTest
 								  FString(SkillName));
 		}
 
-		/** REPLACES THE WHOLE STAT LINE with these rows. */
+		/** One row as the modifier it is: flat, an enchantment's, requiring its tag. */
+		static FCataclysmStatModifier ModifierOf(const FVolleyTestRow& Each)
+		{
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Flat;
+			Row.Source = ECataclysmModifierSource::Enchantment;
+			Row.Value = Each.Value;
+			Row.RequiredTags.AddTag(
+				FGameplayTag::RequestGameplayTag(FName(Each.RequiredTag), /*ErrorIfNotFound=*/false));
+			return Row;
+		}
+
+		/** REPLACES THE WHOLE STAT LINE with these rows. For a player that uses no skill itself: see the next. */
 		void Wears(const TArray<FVolleyTestRow>& Rows) const
 		{
 			TMap<FName, FCataclysmStatInputs> Stats;
 			for (const FVolleyTestRow& Each : Rows)
 			{
-				FCataclysmStatModifier Row;
-				Row.Bucket = ECataclysmStatBucket::Flat;
-				Row.Source = ECataclysmModifierSource::Enchantment;
-				Row.Value = Each.Value;
-				Row.RequiredTags.AddTag(
-					FGameplayTag::RequestGameplayTag(FName(Each.RequiredTag), /*ErrorIfNotFound=*/false));
 				FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(Each.Stat));
 				Line.Base = 0.0f;
-				Line.Modifiers.Add(Row);
+				Line.Modifiers.Add(ModifierOf(Each));
 			}
 			System->SetStatInputs(MoveTemp(Stats));
+		}
+
+		/**
+		 * The same rows AS LINES THE GEAR REFRESH GATHERS (`AddSkillBuffStatLine`), for a player that uses a skill whose row
+		 * grants something, as `Cataclysm.ThrownSmoke.`'s are. Laying a grant writes the whole stat line again from what that
+		 * refresh gathers (`UCataclysmEquipmentComponent::RefreshAttributes`), and a row given by `Wears` is gone: Phalanx
+		 * Stance's grant did that before the stance asked for its own row, in the run of 2026-12-21 at 7e13487c2. In play the
+		 * rows are enchantments on worn gear, which the refresh gathers too. IT WRITES THE PLAYER'S FIGURES AS WELL, so they
+		 * are given again here, and by the test once the skill has been used.
+		 */
+		void WearsThroughARefresh(const TArray<FVolleyTestRow>& Rows) const
+		{
+			for (const FVolleyTestRow& Each : Rows)
+			{
+				System->AddSkillBuffStatLine(FName(Each.Stat), ModifierOf(Each));
+			}
+			GiveFigures();
 		}
 
 		ACataclysmPlayerCharacter* Player = nullptr;
@@ -580,7 +612,8 @@ bool FCataclysmSkillGadgetVolleyPhalanxTest::RunTest(const FString&)
 		{
 			Rows.Add({UCataclysmSelfBuffSkill::BuffGadgetsVolleyMetresStat, 10.0f, TEXT("Slot.Support")});
 		}
-		Rig.Wears(Rows);
+		// THE PLAYER USES THE STANCE ITSELF, AND ITS ROW GRANTS LESS MELEE DAMAGE TAKEN.
+		Rig.WearsThroughARefresh(Rows);
 		ACataclysmMinion* Gadget = VolleyTestPlace(*this, Rig, ECataclysmAbilitySlot::Heavy);
 		ACataclysmEnemyCharacter* Nearer = VolleyTestEnemy(World, 1.3f, 0.0f);
 		ACataclysmEnemyCharacter* Other = VolleyTestEnemy(World, -1.4f, 0.0f);
@@ -596,6 +629,13 @@ bool FCataclysmSkillGadgetVolleyPhalanxTest::RunTest(const FString&)
 		Rig.System->ProcessAbilityInput();
 		TestTrue(TEXT("set-up: the press starts Phalanx Stance's cooldown"),
 				 Rig.System->HasMatchingGameplayTag(UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Support)));
+		// A ROW THE REFRESH DOES NOT GATHER IS GONE BY NOW, and this says so by name.
+		TestEqual(TEXT("set-up: the stance's row outlasts what the stance grants"),
+				  Rig.System->StatForSkill(
+					  FName(UCataclysmSelfBuffSkill::BuffGadgetsVolleyMetresStat),
+					  FGameplayTagContainer(FGameplayTag::RequestGameplayTag(FName(TEXT("Slot.Support")), false)), 0.0f),
+				  bRow ? 10.0f : 0.0f, 0.01f);
+		Rig.GiveFigures();
 
 		const TArray<ACataclysmMinion*> Traps = ACataclysmMinion::SkillTrapsOf(Rig.Player);
 		AddInfo(FString::Printf(TEXT("VOLLEY Phalanx lane %d: volleys %d, casts %d, traps %d, waiting %d"), Lane,
