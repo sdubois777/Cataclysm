@@ -261,7 +261,7 @@ private:
 	void WriteDetailRows();
 
 	/** One row into `DetailBox`, as a text block. */
-	void AddRow(const FString& Text, bool bIsHeading, bool bDim);
+	void AddRow(const FString& Text, bool bIsHeading, bool bDim, bool bWraps = false);
 
 	UFUNCTION()
 	void HandleOfferClicked(FName Value);

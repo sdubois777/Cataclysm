@@ -255,6 +255,9 @@ private:
 	 */
 	void DrawDoubleWarning();
 
+	/** A Timed dungeon's clock while it runs: the time left, centred at the top, red once little is left. */
+	void DrawTimedClock();
+
 	/**
 	 * "Press any key or button to resume", centred, while the player's controller says a resumed walk is held
 	 * (`ACataclysmPlayerController::IsHeldUntilFirstInput`). Issue #2970. The heads-up display is drawn while the game
@@ -623,6 +626,10 @@ private:
 	static constexpr float DoubleWarningScale = 1.0f;
 	static constexpr float DoubleWarningTopShare = 0.26f;
 	static constexpr float DoubleWarningWidthShare = 0.9f;
+
+	/** A Timed dungeon's clock: its text size and how far down the screen it sits, above every notice. */
+	static constexpr float TimedClockScale = 1.6f;
+	static constexpr float TimedClockTopShare = 0.12f;
 
 	/**
 	 * The line asking for a key while a resumed walk is held: its text size and how far down the screen it sits, below

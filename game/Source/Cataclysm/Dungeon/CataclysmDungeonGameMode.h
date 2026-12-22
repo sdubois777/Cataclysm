@@ -11,6 +11,7 @@
 #include "Dungeon/CataclysmFloorPopulation.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
+#include "Dungeon/CataclysmTimedClock.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Templates/SubclassOf.h"
@@ -639,6 +640,9 @@ public:
 	 * NOTHING FOR A PLAYER WHO IS NOT MARKED: killing the double clears the mark, and nothing it left behind loses the run.
 	 */
 	void NoteThePlayerKilledByTheDouble();
+
+	/** The clock of the Timed dungeon being walked. Not running in any other. See `FCataclysmTimedClock`. */
+	const FCataclysmTimedClock& ClockOfTheWalk() const { return TimedClock; }
 
 	/** Whether the death not yet stood up from was the double's. For the walk's save and tests. */
 	bool ThePlayerWasKilledByTheDouble() const { return DoubleHunt.bKilledThePlayer; }
@@ -4831,6 +4835,12 @@ private:
 	 */
 	void NoteDeathForTheConsumptionDouble(const struct FCataclysmDeathNotice& Notice);
 
+	/** A Timed dungeon's clock on every frame of play: the time off it, and the character's death at nought. */
+	void StepTheTimedClock(float DeltaSeconds);
+
+	/** A Timed dungeon's clock on every death: a second for a kill by the player or anything of theirs that pays. */
+	void NoteDeathForTheTimedClock(const struct FCataclysmDeathNotice& Notice);
+
 	/** The double's hunt, all of it, back to where a dungeon begins: leaving a dungeon, and killing the double. */
 	void ResetTheConsumptionDoubleHunt();
 
@@ -7053,6 +7063,9 @@ private:
 
 	/** The corrupted double's hunt. See `FCataclysmDoubleHunt`. Issue #2688. */
 	FCataclysmDoubleHunt DoubleHunt;
+
+	/** The walk's: the Timed dungeon's clock. */
+	FCataclysmTimedClock TimedClock;
 
 	/** See `ConsumptionDoubleHuntsThisFloor`. The floor's, set as it is entered. */
 	bool bDoubleHuntsThisFloor = false;
