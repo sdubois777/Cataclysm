@@ -23,10 +23,11 @@ class UAbilitySystemComponent;
  *   Endurance in Suffering  "For each unique debuff on you, +1% increased
  *                           damage and +0.5% increased Damage Reduction per
  *                           point"
- *   Doctrine of Pain        "You deal 4% more damage for each unique debuff on
- *                           you"
- *   Flagellant              "Every debuff on you grants 5 Fervour per second
- *                           for as long as it lasts"
+ *   Doctrine of Pain        since 2026-12-21: "takes 15% of your weapon damage
+ *                           for each debuff on both of you"
+ *   Vessel Unbroken         "Debuffs on you deal no damage at all, and each
+ *                           one grants 5% more damage and 5 Fervour per
+ *                           second"
  *
  * Issue #962. Four of the five want a COUNT and the fifth wants a NAMED KIND,
  * and both are the same question asked of the same place, which is why they are

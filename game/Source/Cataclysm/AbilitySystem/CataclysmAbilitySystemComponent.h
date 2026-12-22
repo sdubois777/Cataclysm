@@ -673,11 +673,10 @@ public:
 	 * THE HALF `AttackDamageIncreasesForSkill` NEVER HAD. That one lets a hit
 	 * count an increase the attribute could not carry, and nothing did the same
 	 * for a "more" multiplier, so an attack-damage "more" that depended on the
-	 * skill or the character's state reached no hit at all. Seven Masochist
-	 * nodes and capstone options carry one: Communion of Pain, Doctrine of Pain,
-	 * The Reckoning, Carnage, Carnivore, Vessel Unbroken and Doctrine Made
-	 * Flesh. Their spell-damage rows were never affected, because spell damage
-	 * is asked for in full.
+	 * skill or the character's state reached no hit at all. Four Masochist nodes
+	 * and capstone options carry one: The Reckoning, Carnage, Carnivore and
+	 * Vessel Unbroken. Their spell-damage rows were never affected, because spell
+	 * damage is asked for in full.
 	 *
 	 * BOTH PRODUCTS COME FROM ONE RECORDED LIST, so a character whose "more"
 	 * modifiers are all unconditional gets exactly 1 and hits for what it did

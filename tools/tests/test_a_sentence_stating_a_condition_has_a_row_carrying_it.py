@@ -203,6 +203,14 @@ EXPRESSED_ANOTHER_WAY = {
         "the node that makes the Siphon, siphon_radius_metres",
     ("Masochist_capstone_25", "1", "skill_health_cost_above"):
         "'costs health' is what mana_pool_becomes_health does",
+    # THE OWNER'S MASOCHIST TREE EDIT (2026-12-21).
+    ("Masochist_basic_spine_007", "0", "skill_health_cost_above"):
+        "Deeper Cuts' 'Your basic attack never costs health' says what the added cost leaves out, not a condition on it",
+    ("Masochist_keystone_bt_kB", "0", "skill_health_cost_above"):
+        "Exsanguinate's 'When a skill costs health' is judged where the cost is paid "
+        "(UCataclysmAbilitySystemComponent::NoteHealthCostPaid), and what it strikes for grows with the cost",
+    ("Masochist_keystone_ll_kC", "0", "class_resource_at_maximum"):
+        "Low Life's 'when your Fervour is full' is one of the two things the second count does not change",
     ("Ritualist_capstone_25", "3", "target_carries_your_curse"):
         "curse_death_extra_imps is read on the death of an enemy carrying the curse",
     ("SoulCollector_basic_d_stem0", "0", "seconds_after_fervour_spent"):

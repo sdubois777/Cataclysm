@@ -114,22 +114,6 @@ public:
 	/** Whether healing stops removing Fervour at all. Zero for no. #1006. */
 	static const TCHAR* LossSuppressedStat;
 
-	/**
-	 * The Fervour healing can never take the pool below. Zero for no floor.
-	 *
-	 * THE MASOCHIST'S SANGUINE LEDGER, AS REWORKED BY THE PROJECT OWNER'S
-	 * APPROVAL OF 2026-11-24: "Healing never takes your Fervour below 50." Its
-	 * row is a flat 50. It replaced the keystone's old trade -- regeneration
-	 * removing no Fervour at the price of half the regeneration -- with an
-	 * upgrade: once a Masochist has banked the Ultimate's cost, healing cannot
-	 * take it back, and above the floor the class rule holds.
-	 *
-	 * A STAT WITH NO GAMEPLAY ATTRIBUTE, read only by `FloorAgainstHealing`
-	 * below, the way `LossSuppressedStat` above is read only by
-	 * `LossIsSuppressed`.
-	 */
-	static const TCHAR* FloorAgainstHealingStat;
-
 	/** How much Fervour arrives every second, from nothing happening. #1008. */
 	static const TCHAR* PerSecondStat;
 
@@ -476,43 +460,25 @@ public:
 	/**
 	 * Marks a restoration of health as coming from leech. Issue #1006.
 	 *
-	 * LEECH USED TO CARRY NO TAG AT ALL, and that was enough while the only node
-	 * asking about the source of healing was Staunch, which asks about
-	 * regeneration: leech carried nothing, the tag did not match, the node did
-	 * not apply. Wounds That Feed asks the other way round -- "healing from Life
-	 * Leech does not remove Fervour" -- and carrying nothing cannot answer that,
-	 * because a future healing source would also carry nothing and would be
-	 * caught by the same row.
+	 * SO THAT LEECH CAN BE NAMED, and not only told from regeneration by carrying
+	 * nothing: another source of healing would carry nothing too. The overheal of
+	 * leech and the two drawbacks on healing read it. No passive row names it
+	 * since Wounds That Feed got its sentence of 2026-12-21.
 	 */
 	static FGameplayTag LeechTag();
 
 	/**
 	 * Whether this character's healing stops removing Fervour. Issue #1006.
 	 *
-	 * ASKED WITH THE HEALING'S OWN TAGS, because the two nodes that set the flag
-	 * set it for different healing: Sanguine Ledger for regeneration and Wounds
-	 * That Feed for leech. The flag is one stat and the row's required tags are
-	 * what tell the two apart.
+	 * ASKED WITH THE HEALING'S OWN TAGS, so a row may name one kind of healing.
+	 * The Masochist's The Edge is the one source and names none: while its holder
+	 * is low on health, no healing removes Fervour.
 	 *
-	 * False for every character without one of those keystones, and false for
-	 * any ability system with no class resource attribute set.
+	 * False for every character without that keystone, and false for any ability
+	 * system with no class resource attribute set.
 	 */
 	static bool LossIsSuppressed(const UAbilitySystemComponent* AbilitySystem,
 								 const FGameplayTagContainer& Healing);
-
-	/**
-	 * The Fervour this character's healing may not take the pool below, or
-	 * zero for none. Sanguine Ledger, 2026-11-24. See `FloorAgainstHealingStat`.
-	 *
-	 * ASKED WITH THE HEALING'S OWN TAGS, as `LossIsSuppressed` is, so a later
-	 * row may scope a floor to one kind of healing. Sanguine Ledger's row names
-	 * no tag and covers every kind.
-	 *
-	 * Zero for an ability system with no class resource attribute set, which is
-	 * every enemy, and floored at zero, so no row can make healing ADD Fervour.
-	 */
-	static float FloorAgainstHealing(const UAbilitySystemComponent* AbilitySystem,
-									 const FGameplayTagContainer& Healing);
 
 	/**
 	 * Add the Fervour a step this long is worth, and answer what arrived.

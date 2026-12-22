@@ -472,8 +472,7 @@ enum class ECataclysmStatCondition : uint8
 	/**
 	 * The character's class resource is full. Issue #1026.
 	 *
-	 * Communion of Pain is the node: "While your Fervour is at maximum you deal
-	 * 20% more damage and take 20% more damage."
+	 * "When your Fervour is full, your movement speed is increased" is one row.
 	 *
 	 * `ConditionValue` IS UNUSED, because the sentence names a state rather than
 	 * a threshold. "At maximum" is the top of whatever pool the class
@@ -3804,8 +3803,8 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 *
 	 * A MAXIMUM OF ZERO REFUSES THE CONDITION TOO, and deliberately. A character
 	 * whose pool cannot hold anything is not "at maximum" in any sense a node
-	 * means, and answering yes would hand Communion of Pain's bonus to every
-	 * class that never generates a point.
+	 * means, and answering yes would hand a full pool's bonus to every class
+	 * that never generates a point.
 	 *
 	 * WITH THE `class_resource` ROWS THAT HOLD NOW, since the War vow options'
 	 * second slice (V2b, 2026-11-25): `CurrentConditions` reads the attribute

@@ -1410,9 +1410,8 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// `MoreForSkill` is 1 for a character whose "more" modifiers on attack
 	// damage are all unconditional, because those are already in the attribute.
 	// It is larger than 1 by exactly the ones the attribute could not carry,
-	// which depend on the skill or on the character's state: Communion of
-	// Pain's 20% more at full Fervour, Doctrine of Pain's 4% more for each
-	// debuff. Before this line none of them reached an attack.
+	// which depend on the skill or on the character's state: Vessel Unbroken's
+	// 5% more for each debuff. Before this line none of them reached an attack.
 	//
 	// ON THE WEAPON'S PART AND NOT ON THE SPELL DAMAGE ADDED BELOW. That part
 	// comes from `SkillEffectsSpellDamagePartsOf`, which asks for spell damage as

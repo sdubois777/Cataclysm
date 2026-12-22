@@ -1334,8 +1334,8 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		// still asked with none.
 		//
 		// FLOORED AT NOTHING RATHER THAN CLAMPED AT BOTH ENDS. There is no
-		// ceiling: taking more damage is a real thing for a node to grant and
-		// Communion of Pain grants it. A NEGATIVE would turn a hit into healing,
+		// ceiling: taking more damage is a real thing for a row to grant, and
+		// drawbacks grant it. A NEGATIVE would turn a hit into healing,
 		// which no sentence in the design asks for, so the floor is here rather
 		// than left to the sum of a future set of reductions.
 		//

@@ -773,10 +773,6 @@ INVENTORY = {
         'class resource generation, asked on a timer with no blow, '
         'target or skill in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
-     'FName(FloorAgainstHealingStat), Healing, 0.0f'):
-        "Sanguine Ledger's floor, asked with the healing's tags when healing "
-        'removes Fervour, with no blow, target or skill in hand',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(PerSecondStat), FGameplayTagContainer(), 0.0f'):
         'class resource generation, asked on a timer with no blow, '
         'target or skill in hand',

@@ -357,12 +357,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// 2026-10-09. Neither has a gameplay attribute or a base.
 		TEXT("healing_skill_health_restored"),
 		TEXT("healing_skill_health_as_energy_shield"),
-		// FIVE MASOCHIST FIGURES FROM THE TREE REWORK THE PROJECT OWNER APPROVED
+		// FOUR MASOCHIST FIGURES FROM THE TREE REWORK THE PROJECT OWNER APPROVED
 		// ON 2026-11-24, none with a gameplay attribute or a base:
-		// Sanguine Ledger's floor, read by UCataclysmFervour::FloorAgainstHealing
-		// when healing removes Fervour ("Healing never takes your Fervour below
-		// 50");
-		TEXT("fervour_floor_against_healing"),
 		// Vessel of Plagues' switch, read by UCataclysmDebuffs::CountsTwiceOn for
 		// the pipeline's count of debuffs carried ("each debuff on you counts
 		// twice");
@@ -2672,9 +2668,8 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			 Resource::GetHealthDebtClearedOnlyByAKillAttribute()},
 
 			// AND WHETHER HEALING STOPS REMOVING FERVOUR AT ALL. Issue #1006.
-			// Zero for every class. Two Masochist keystones set it, for two
-			// different kinds of healing, and the row's required tags are what
-			// tell those apart.
+			// Zero for every class. The Masochist's The Edge sets it, while its
+			// holder is low on health.
 			{TEXT("fervour_loss_suppressed"),
 			 Resource::GetFervourLossSuppressedAttribute()},
 

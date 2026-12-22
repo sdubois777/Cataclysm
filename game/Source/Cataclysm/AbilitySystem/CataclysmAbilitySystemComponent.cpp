@@ -1570,8 +1570,8 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 		State.ClassResourceHeld = FMath::Max(0.0f, Resource->GetClassResource());
 
 		// AND THE TOP OF THAT BAR, for a condition that asks whether the pool is
-		// full. Issue #1026. Communion of Pain is the node: "While your Fervour is
-		// at maximum you deal 20% more damage and take 20% more damage."
+		// full. Issue #1026. "When your Fervour is full, your movement speed is
+		// increased" is one row that asks.
 		//
 		// READ BESIDE THE POOL AND NOT DERIVED FROM IT, so the two cannot be a
 		// frame apart. It is floored at zero for the same reason the pool above
