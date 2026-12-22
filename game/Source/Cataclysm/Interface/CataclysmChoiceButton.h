@@ -36,10 +36,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCataclysmChoiceHovered,
  *                              War damage on a Staff, for instance, which the
  *                              design excludes because War has no caster build
  *
- * A NOT-AVAILABLE OPTION IS SHOWN AND DISABLED RATHER THAN HIDDEN. A list that
- * changed length as the player clicked around would move every button under
- * the cursor, and the player would never learn which weapons carry which damage
- * types, which is the one thing this screen is teaching.
+ * A NOT-AVAILABLE OPTION IS SHOWN AND DISABLED RATHER THAN HIDDEN, so the
+ * player learns which weapons carry which damage types, which is the one thing
+ * this screen is teaching. A damage type the weapon does carry and no skill is
+ * written for is not one of these three: the screen makes no button for it
+ * (`UCataclysmCharacterCreationWidget::OfferedDamageTypes`).
  */
 UCLASS()
 class CATACLYSM_API UCataclysmChoiceButton : public UUserWidget

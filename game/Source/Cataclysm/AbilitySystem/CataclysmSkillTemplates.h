@@ -3648,8 +3648,8 @@ public:
 	 * buff's tags. While a buff whose rows give it runs, and no more than these seconds after the character's last
 	 * Movement skill ended (`UCataclysmAbilitySystemComponent::SecondsSinceMovementSkillEnded`), every hit it lands
 	 * counts as from behind wherever it stands: for the buff's own refund, for a skill's more damage from behind and for
-	 * every condition that asks it. Asked by `UCataclysmSkillEffects::IsBehind`. A hit landed DURING the move is judged by
-	 * where the character stands, since the sentence says "after". No gameplay attribute.
+	 * every condition that asks it. Asked by `UCataclysmSkillEffects::CountsEveryHitAsFromBehind`. A hit landed DURING the
+	 * move is judged by where the character stands, since the sentence says "after". No gameplay attribute.
 	 */
 	static const TCHAR* BuffRearHitsAfterMovingSecondsStat;
 
@@ -6886,6 +6886,15 @@ public:
 	int32 BlowsTaken = 0;
 
 	/**
+	 * Whether an aura running on `Attacker` counts a hit it lands now as from behind: the aura's row states
+	 * `RearHitsSeconds` and no more than those have passed since this use of it began. Grave Shroud, "For the first 5
+	 * seconds every hit you land counts as from behind" (issue #2885, the owner's yes of 2026-12-21). THE HOLDER'S OWN HITS,
+	 * and not its minions', which strike for themselves. An aura ended early ends the window. Asked by
+	 * `UCataclysmSkillEffects::CountsEveryHitAsFromBehind`.
+	 */
+	static bool StrikesFromBehindAsItBegins(const AActor* Attacker);
+
+	/**
 	 * `aura_set_on_enemy_within_metres`: SET THE AURA ON AN ENEMY within this many metres instead of on its caster. Living
 	 * Pyre's skill enchantment (DEM-FST-U-4, accepted by the coordinating session 2026-12-14), "Living Pyre can be set on
 	 * an enemy within 8 meters instead of you: it burns everything within 4 meters of that enemy for 6 seconds and each
@@ -7123,6 +7132,9 @@ private:
 	void StopSharingImmunities();
 
 	bool bHeld = false;
+
+	/** The world's time when this use began, for `StrikesFromBehindAsItBegins`. */
+	double BeganAtSeconds = 0.0;
 
 	/**
 	 * Whether the key has come up since this activation started.

@@ -788,18 +788,25 @@ TArray<FCataclysmForgeAffixChangeAction> UCataclysmForgeLayout::AddAffixActionsF
 	}
 	FCataclysmForgeAffixChangeAction& Adding = Out.AddDefaulted_GetRef();
 	Adding.ButtonName = AddAffixButtonName();
-	Adding.Label = AddAffixRowLabel(Addable.IsValidIndex(Chosen) ? UCataclysmForge::AffixNameOf(Addable[Chosen], AffixTable)
-																 : FString());
+	const FName Affix = Addable.IsValidIndex(Chosen) ? Addable[Chosen] : NAME_None;
+	const FCataclysmAffixRow* Row = AffixTable != nullptr && !Affix.IsNone()
+		? AffixTable->FindRow<FCataclysmAffixRow>(Affix, TEXT("UCataclysmForgeLayout::AddAffixActionsFor"),
+												  /*bWarnIfMissing=*/false)
+		: nullptr;
+	Adding.Label = AddAffixRowLabel(Affix.IsNone() ? FString() : UCataclysmForge::AffixNameOf(Affix, AffixTable),
+									UCataclysmItemValues::LowestTierOf(Row));
 	Adding.Affix = Item.Affixes.Num();
 	return Out;
 }
 
-FString UCataclysmForgeLayout::AddAffixRowLabel(const FString& ChosenName)
+FString UCataclysmForgeLayout::AddAffixRowLabel(const FString& ChosenName, int32 Tier)
 {
-	// THE MOCK'S ELLIPSIS, "opens a choice" (`1_forge.png`).
+	// THE MOCK'S ELLIPSIS, "opens a choice" (`1_forge.png`). The hybrid's tier is said before one is chosen, since it
+	// costs more than the row then shows, which is a plain affix's cost (issue #2915).
 	return ChosenName.IsEmpty()
-		? FString(TEXT("Add a learned affix (adds at tier 1)\u2026"))
-		: FString::Printf(TEXT("Add a learned affix: %s (adds at tier 1)\u2026"), *ChosenName);
+		? FString::Printf(TEXT("Add a learned affix (adds at tier 1, a hybrid at tier %d)\u2026"),
+						  UCataclysmItemValues::LowestHybridTier)
+		: FString::Printf(TEXT("Add a learned affix: %s (adds at tier %d)\u2026"), *ChosenName, Tier);
 }
 
 FString UCataclysmForgeLayout::AddAffixNothingLearnedText()
@@ -1719,6 +1726,16 @@ FString UCataclysmForgeLayout::UnlearnedEnchantmentsLine(int32 Count)
 	return FString::Printf(TEXT("%d not learned: dismantle a piece that has one"), Count);
 }
 
+namespace CataclysmForgeRowCost
+{
+	/** A crafting material's name as the screens write it, and its row's name for a row the table does not hold. */
+	FString MaterialNameFor(FName Material)
+	{
+		const FString Name = UCataclysmDropRoll::MaterialNameOf(UCataclysmDropRoll::LoadCraftingMaterialTable(), Material);
+		return Name.IsEmpty() ? Material.ToString() : Name;
+	}
+}
+
 FString UCataclysmForgeLayout::RowMaterialText(const FCataclysmForgeRowCost& Cost)
 {
 	if (!Cost.bCosted)
@@ -1729,17 +1746,20 @@ FString UCataclysmForgeLayout::RowMaterialText(const FCataclysmForgeRowCost& Cos
 	{
 		return FString::Printf(TEXT("%s (%d)"), *Cost.MaterialWords, Cost.MaterialHeld);
 	}
+	const auto Line = [](FName Material, int32 Count, int32 Held)
+	{
+		const FString Name = CataclysmForgeRowCost::MaterialNameFor(Material);
+		return Count > 1 ? FString::Printf(TEXT("%d x %s (%d)"), Count, *Name, Held)
+						 : FString::Printf(TEXT("%s (%d)"), *Name, Held);
+	};
 	if (Cost.Material.IsNone())
 	{
 		return FString();
 	}
-	FString Name = UCataclysmDropRoll::MaterialNameOf(UCataclysmDropRoll::LoadCraftingMaterialTable(), Cost.Material);
-	if (Name.IsEmpty())
-	{
-		Name = Cost.Material.ToString();
-	}
-	return Cost.MaterialCount > 1 ? FString::Printf(TEXT("%d x %s (%d)"), Cost.MaterialCount, *Name, Cost.MaterialHeld)
-								  : FString::Printf(TEXT("%s (%d)"), *Name, Cost.MaterialHeld);
+	const FString First = Line(Cost.Material, Cost.MaterialCount, Cost.MaterialHeld);
+	return Cost.SecondMaterial.IsNone()
+		? First
+		: First + TEXT("\n") + Line(Cost.SecondMaterial, Cost.SecondCount, Cost.SecondHeld);
 }
 
 FString UCataclysmForgeLayout::RowGoldText(const FCataclysmForgeRowCost& Cost)
@@ -1759,12 +1779,12 @@ FString UCataclysmForgeLayout::CostWords(const FCataclysmForgeRowCost& Cost)
 	TArray<FString> Parts;
 	if (!Cost.Material.IsNone() && Cost.MaterialCount > 0)
 	{
-		FString Name = UCataclysmDropRoll::MaterialNameOf(UCataclysmDropRoll::LoadCraftingMaterialTable(), Cost.Material);
-		if (Name.IsEmpty())
-		{
-			Name = Cost.Material.ToString();
-		}
-		Parts.Add(FString::Printf(TEXT("%d %s"), Cost.MaterialCount, *Name));
+		Parts.Add(FString::Printf(TEXT("%d %s"), Cost.MaterialCount, *CataclysmForgeRowCost::MaterialNameFor(Cost.Material)));
+	}
+	if (!Cost.SecondMaterial.IsNone() && Cost.SecondCount > 0)
+	{
+		Parts.Add(FString::Printf(TEXT("%d %s"), Cost.SecondCount,
+								  *CataclysmForgeRowCost::MaterialNameFor(Cost.SecondMaterial)));
 	}
 	if (Cost.Gold > 0)
 	{

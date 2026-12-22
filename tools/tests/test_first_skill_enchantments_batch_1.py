@@ -89,11 +89,18 @@ def test_the_six_are_code_built_and_name_their_stats():
         assert f"`{stat}`" in named, stat
 
 
-def test_every_rear_hit_judged_from_a_place_also_asks_slipstream():
-    """`IsBehind` asks the row itself. `IsBehindFrom` is given a place and no attacker, so a player's hit judged by it
-    must ask beside it, or a gadget's copy of a skill and a projectile cast from one would miss the row. A deployable's
-    blast on its own wearer is the one judged without it: the wearer is struck there and does not strike an enemy."""
-    asks = "UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving("
+def test_every_rear_hit_judged_from_a_place_also_asks_the_attackers_own_skills():
+    """`IsBehind` asks them itself: Slipstream's row after a move, and Grave Shroud's first seconds (issue #2885).
+    `IsBehindFrom` is given a place and no attacker, so a player's hit judged by it must ask beside it, or a gadget's
+    copy of a skill and a projectile cast from one would miss both. A deployable's blast on its own wearer is the one
+    judged without it: the wearer is struck there and does not strike an enemy."""
+    asks = "UCataclysmSkillEffects::CountsEveryHitAsFromBehind("
+    effects = (ABILITIES / "CataclysmSkillEffects.cpp").read_text(encoding="utf-8")
+    both = effects.split("bool UCataclysmSkillEffects::CountsEveryHitAsFromBehind(", 1)[1].split("\n}", 1)[0]
+    assert "UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Attacker)" in both, both
+    assert "UCataclysmAuraSkill::StrikesFromBehindAsItBegins(Attacker)" in both, both
+    behind = effects.split("bool UCataclysmSkillEffects::IsBehind(", 1)[1].split("\n}", 1)[0]
+    assert "if (CountsEveryHitAsFromBehind(Attacker))" in behind, behind
     template = (ABILITIES / "CataclysmSkillTemplate.cpp").read_text(encoding="utf-8")
     judged = dict(re.findall(r"IsBehindFrom\(FreeRepeatOrigin, (\w+)\)\s*(.{0,80})", template, flags=re.S))
     assert sorted(judged) == ["Ally", "Target", "Wearer"], judged

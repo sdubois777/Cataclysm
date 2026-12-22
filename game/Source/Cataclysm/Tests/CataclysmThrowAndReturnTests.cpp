@@ -17,6 +17,8 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
@@ -29,7 +31,7 @@
  * - WAR-AXE-S-1, "Your Thrown Axe returns to your hand after its last ricochet, hitting every enemy on the way back for
  *   50% damage". `shape_returns` and `projectile_return_damage_percent`. The return now steers to the thrower's hand
  *   (`ACataclysmProjectile::TurnTowardWhereItReturns`), which brings Carom to its own sentence, "then returns to your
- *   hand": `Cataclysm.ReturnToHand.`.
+ *   hand": `Cataclysm.ReturnToHand.`. A shot bent on its way out by a Singularity Well is tested there too (#3249).
  * - DTH-DAG-H-6, "Gravepoint can be thrown at an enemy up to 10 meters away, still dealing 40% more if it faces away; the
  *   dagger stays in the wound and Gravepoint cannot be used again until it returns 4 seconds later".
  *   `strike_thrown_metres` and `strike_thrown_lodges_seconds`, and a thrown contact that applies the firing row's
@@ -53,6 +55,12 @@ namespace CataclysmThrowAndReturnTest
 		"Range=11; Radius=1.2; Bounces=3; Returns=1; Speed=2000; Burn=1; IncreasedDamagePer=20; ScalingSource=Bounce");
 	constexpr const TCHAR* CaromTags = TEXT("Item.Weapon.Axe, Element.Demonic, Type.Projectile, Keyword.DoT.Burn, "
 											"Stat.Offense.Global, Type.Ranged, Slot.Heavy");
+
+	/** Emberhurl, the Demonic Greataxe's special, verbatim. */
+	constexpr const TCHAR* EmberhurlCell = TEXT("Range=12; Radius=1.5; Pierce=99; Returns=1; Speed=1800; Burn=1; "
+												"GroundRadius=1.5; GroundDuration=4; GroundPercent=25.0");
+	constexpr const TCHAR* EmberhurlTags = TEXT("Item.Weapon.Greataxe, Element.Demonic, Type.Projectile, "
+												"Keyword.DoT.Burn, Type.AOE.Persistent, Type.Ranged, Slot.Special");
 
 	/** Thrown Axe, the War Axe's special, verbatim. */
 	constexpr const TCHAR* ThrownAxeCell =
@@ -329,6 +337,114 @@ bool FCataclysmAReturnFollowsTheThrowerTest::RunTest(const FString&)
 			 FromHand < Metre);
 	TestTrue(TEXT("control: not where it was thrown from, 5 m away"),
 			 FVector::Dist2D(Shot->GetActorLocation(), ThrownFrom) > 4.0f * Metre);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReturnPastAWellTest,
+	"Cataclysm.ReturnToHand.AShotBentByASingularityWellOnItsWayOutFliesStraightBackToTheHand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Issue #3249. Emberhurl is thrown 12 m along +X past a Singularity Well, which turns a shot inside it toward its centre by
+ * 120 degrees a second. The way out is bent; the way back is the straight line from where the axe turned round to the hand,
+ * although the well stands across it, and it ends in the hand. UNTIL 2026-12-12 THE RETURN REVERSED THE LAST HEADING, so the
+ * axe came back along the bent way it had gone out, and no test had a well in it.
+ *
+ * WHERE THE WAY BACK LIES IS WHAT TELLS THE RULES APART, and not only where it ends. Worked out at this well's figures: with
+ * the last heading reversed, the way back stands 1.5 m from the straight line and ends half a metre from the hand; aimed at
+ * the hand once and then turned by the well, 3.4 m from the line and 3.5 m from the hand. CONTROL, no well: the way out is
+ * straight. Prints "RETURN PAST A WELL".
+ */
+bool FCataclysmReturnPastAWellTest::RunTest(const FString&)
+{
+	using namespace CataclysmThrowAndReturnTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	/** The furthest of `Places` from the line between `A` and `B`, along the ground. */
+	const auto FurthestOff = [](const TArray<FVector>& Places, const FVector& A, const FVector& B)
+	{
+		float Most = 0.0f;
+		for (const FVector& Place : Places)
+		{
+			Most = FMath::Max(Most, FMath::PointDistToSegment(FVector(Place.X, Place.Y, 0.0), FVector(A.X, A.Y, 0.0),
+															  FVector(B.X, B.Y, 0.0)));
+		}
+		return Most;
+	};
+
+	for (const bool bWell : {true, false})
+	{
+		const TCHAR* Which = bWell ? TEXT("past a well") : TEXT("control, no well");
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+		FBody User(World, FVector::ZeroVector);
+		if (bWell)
+		{
+			// AS THE FLOOR RULE PLACES ONE (`PlaceASingularityWellAt`), at its own radius and its own turn, dealing nothing.
+			const FVector Centre(6.0f * Metre, 1.5f * Metre, 0.0f);
+			ATargetPoint* Source = World->SpawnActor<ATargetPoint>(Centre, FRotator::ZeroRotator);
+			ACataclysmGroundZone* Well =
+				Source ? ACataclysmGroundZone::Spawn(Source, Centre, Effects::SingularityWellsRadiusCm, /*Duration=*/60.0f,
+													 /*DamagePerTick=*/0.0f)
+					   : nullptr;
+			if (!TestNotNull(TEXT("set-up: a well"), Well))
+			{
+				return false;
+			}
+			Well->SetProjectilePull(Effects::SingularityWellsProjectileTurnDegreesPerSecond);
+		}
+
+		UCataclysmProjectileSkill* Emberhurl = User.Grant<UCataclysmProjectileSkill>(
+			ECataclysmAbilitySlot::Special, EmberhurlCell, EmberhurlTags, TEXT("Emberhurl"));
+		if (!TestTrue(FString::Printf(TEXT("set-up: Emberhurl was thrown, %s"), Which), User.Use(Emberhurl))
+			|| !TestNotNull(TEXT("a shot"), Emberhurl->InFlight.Get()))
+		{
+			return false;
+		}
+		ACataclysmProjectile* Shot = Emberhurl->InFlight;
+		const FVector ThrownFrom = Shot->GetActorLocation();
+		TArray<FVector> Out = {ThrownFrom};
+		TArray<FVector> Back;
+		FlyOut(Shot, [&](ACataclysmProjectile& InAir)
+		{
+			// THE STEP IT TURNS ROUND ON ENDS WHERE IT TURNED, so that place is the first of the way back.
+			(InAir.bReturning ? Back : Out).Add(InAir.GetActorLocation());
+		});
+		if (!TestTrue(FString::Printf(TEXT("set-up: it turned round and finished, %s"), Which),
+					  Back.Num() > 1 && Shot->bFinished))
+		{
+			return false;
+		}
+
+		const FVector Hand = User.Actor->GetActorLocation();
+		const FVector TurnedAt = Back[0];
+		const float OutOff = FurthestOff(Out, ThrownFrom, TurnedAt);
+		const float BackOff = FurthestOff(Back, TurnedAt, Hand);
+		const float FromHand = FVector::Dist2D(Shot->GetActorLocation(), Hand);
+		AddInfo(FString::Printf(TEXT("RETURN PAST A WELL: %s: turned round at (%.0f, %.0f); the way out %.0f cm off its own "
+									 "straight line, the way back %.0f cm off the line to the hand; ended %.0f cm from the "
+									 "hand (%s)"),
+								Which, TurnedAt.X, TurnedAt.Y, OutOff, BackOff, FromHand, Shot->WhyItStopped()));
+
+		TestTrue(FString::Printf(TEXT("**THE WAY BACK IS THE STRAIGHT LINE TO THE HAND, %s**: %.0f cm off it"), Which, BackOff),
+				 BackOff < 10.0f);
+		TestTrue(FString::Printf(TEXT("and it ended in the hand, %s: %.0f cm away"), Which, FromHand), FromHand < Metre);
+		if (bWell)
+		{
+			TestTrue(FString::Printf(TEXT("set-up: the well bent the way out: %.0f cm off its own straight line"), OutOff),
+					 OutOff > Metre);
+		}
+		else
+		{
+			TestTrue(FString::Printf(TEXT("control: with no well the way out is straight: %.1f cm off"), OutOff), OutOff < 1.0f);
+		}
+	}
 	return true;
 }
 

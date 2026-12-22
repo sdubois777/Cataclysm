@@ -142,7 +142,10 @@ def test_the_reroll_and_the_addition_draw_with_the_rolls_and_the_shift_does_not(
     assert flat("UCataclysmForge::RerolledAffixRoll(Before, Plan.Affix, Run.WalkSeedMask, Run.Day(), "
                 "RollsFor(WorldContext))") in flat(craft)
     plan = flat(body(craft, "FCataclysmForgeAffixChange UCataclysmForgeCraft::AddAffixPlanFor("))
-    assert plan.rstrip("} ").endswith("PricingFor(WorldContext, Target), RollsFor(WorldContext));"), plan[-160:]
+    # AND THE POTENCY CRYSTALS HELD LAST, which a hybrid's addition takes (issue #2915).
+    assert plan.rstrip("} ").endswith(
+        "PricingFor(WorldContext, Target), RollsFor(WorldContext), "
+        "Character->GetInventory()->CountOfMaterial(FName(UCataclysmForge::PotencyCrystalRow)));"), plan[-240:]
     header = flat(code(FORGE_H))
     assert "static constexpr float TopTenthFloor = 0.90f;" in header
     for salt in ("PrecisionCraftingSalt", "RoughDraftSalt", "ApprenticeSmithSalt", "QualityMaterialsSalt"):

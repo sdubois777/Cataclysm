@@ -52,20 +52,27 @@ TArray<FName> UCataclysmCharacterCreationWidget::OfferedWeaponTypes() const
 
 TArray<FName> UCataclysmCharacterCreationWidget::OfferedDamageTypes() const
 {
-	return UCataclysmItemModifiers::DamageTypeNames();
+	// WITH NO WEAPON CHOSEN NOTHING IS CARRIED, so all eight are listed.
+	const TArray<FName> Carried = UCataclysmCharacterCreation::DamageTypesFor(
+		WeaponSkills(), Choice.WeaponType);
+
+	return UCataclysmItemModifiers::DamageTypeNames().FilterByPredicate(
+		[this, &Carried](const FName& Type)
+		{
+			return !Carried.Contains(Type) || DamageTypeIsAvailable(Type);
+		});
 }
 
 bool UCataclysmCharacterCreationWidget::DamageTypeIsAvailable(
 	FName DamageType) const
 {
-	if (Choice.WeaponType.IsNone())
-	{
-		return false;
-	}
-
-	return UCataclysmCharacterCreation::DamageTypesFor(WeaponSkills(),
-													   Choice.WeaponType)
-		.Contains(DamageType);
+	// THE RULE THE WHOLE CHOICE IS JUDGED BY, asked of this damage type with the
+	// weapon chosen, so a button can be pressed exactly when the pair it makes
+	// can be confirmed.
+	FCataclysmCreationChoice Asked = Choice;
+	Asked.DamageType = DamageType;
+	return UCataclysmCharacterCreation::IsLegalChoice(WeaponSkills(),
+													  ItemBases(), Asked);
 }
 
 bool UCataclysmCharacterCreationWidget::ChooseWeaponType(FName WeaponType)
@@ -77,8 +84,8 @@ bool UCataclysmCharacterCreationWidget::ChooseWeaponType(FName WeaponType)
 
 	Choice.WeaponType = WeaponType;
 
-	// THE DAMAGE TYPE IS DROPPED WHEN THE NEW WEAPON CANNOT CARRY IT. See the
-	// header: keeping it would leave the screen saying three things about one
+	// THE DAMAGE TYPE IS DROPPED WHEN THE NEW WEAPON CANNOT START WITH IT. See
+	// the header: keeping it would leave the screen saying three things about one
 	// fact, two of which disagree with the third.
 	if (!Choice.DamageType.IsNone() && !DamageTypeIsAvailable(Choice.DamageType))
 	{
@@ -254,9 +261,11 @@ void UCataclysmCharacterCreationWidget::FillChoicePanel(
 	// EVERY CLICK, and that is a correctness point rather than a saving. This
 	// runs from inside a button's own click handler -- choosing a weapon type
 	// refreshes the screen -- so emptying the panel here would tear down the
-	// Slate widget whose event is still being dispatched. Neither list ever
-	// changes length or order: fourteen weapon types and eight damage types,
-	// read once from tables that do not move while the game runs.
+	// Slate widget whose event is still being dispatched. The weapon types never
+	// change: they are read from a table that does not move while the game runs.
+	// The damage types change only when the weapon does (`OfferedDamageTypes`), so
+	// that panel is rebuilt only from a press on a weapon button, which is in the
+	// other one.
 	bool bNeedsBuilding = Panel->GetChildrenCount() != Values.Num();
 	if (!bNeedsBuilding)
 	{
@@ -326,8 +335,9 @@ void UCataclysmCharacterCreationWidget::FillChoicePanel(
 
 		// A WEAPON TYPE IS ALWAYS AVAILABLE AND A DAMAGE TYPE IS NOT. The list
 		// of weapon types is already only the ones a character may start with,
-		// so nothing in it is ever refused; a damage type depends on the weapon
-		// chosen, which is the relationship this screen exists to show.
+		// so nothing in it is ever refused; a damage type the chosen weapon can
+		// never carry is listed greyed, which is the relationship this screen
+		// exists to show.
 		const bool bAvailable = bWeaponTypes || DamageTypeIsAvailable(Value);
 
 		Button->SetChoice(Value, FText::FromName(Value), bChosen, bAvailable);

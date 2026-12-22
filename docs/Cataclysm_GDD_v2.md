@@ -84,10 +84,12 @@ anything, because the Shield grants no attack damage and every skill's damage is
 a percentage of weapon damage. Nothing else about the Shield changes: a character
 may still pick one up and hold it in the second hand, which is what it is for.
 
-**Not every choice has skills written for it yet.** The design allows 390 pairings
-of weapon type and damage type and 58 of them have a skill designed, so the
-creator says how many of a pairing's six skills exist before the choice is taken.
-Issues #62 and #836 are the rest.
+**A damage type with no skills written for the chosen weapon is not offered.** Many
+pairings of weapon type and damage type have none yet, and a character made from
+one would have only its basic attack, so the creator leaves that damage type off
+its list until the skills are written. A damage type the weapon can never carry is
+listed and cannot be chosen. A character saved with a pairing that is not offered
+still loads with it.
 
 **The appearance choices are not built.** The game has no player character art for
 them to change. Issue #931.
@@ -193,7 +195,7 @@ The following are default controls. Players with multiple damage types can map m
 
   
 
-**The basic attack is on the left mouse button.** It fires when the player clicks an enemy that is within its reach, and keeps firing at the weapon's attack speed while the button is held on one. Clicking an enemy that is further away walks the character into reach and then swings. It used to fire by itself whenever any creature was near; the project owner reversed that on 2026-09-02 after playing it.
+**The basic attack is on the left mouse button.** It fires when the player clicks an enemy that is within its reach, and keeps firing at the weapon's attack speed while the button is held on one. Clicking an enemy that is further away walks the character into reach and then swings. A player who is steering with the movement keys or holding Left Shift is not walked: the press attacks toward the cursor from where they stand, as the same press on open ground does. When the enemy an attack is held on dies, the held button goes on attacking toward the cursor under keyboard movement or with Left Shift held, and stops under mouse movement without it. It used to fire by itself whenever any creature was near; the project owner reversed that on 2026-09-02 after playing it.
 
   
 
@@ -2528,6 +2530,12 @@ gives the Shadow a ranged option while it moves, and the Soul Collector's siphon
 at range. The two-handed Crossbow stays off Death; it is War's slow siege weapon, and
 the Necromancer's raises are already on the two-handed Greatsword, Greataxe and Staff.
 
+**A weapon drops with, and the forge adds, only a damage type that has skills written
+for that weapon type.** The table is what the design allows, and many of its pairings
+have no skills yet; one of those on a weapon gave its holder nothing to use. A pairing
+joins the drops and the forge when its skills are written, and character creation
+follows the same rule. A weapon that already carries such a damage type keeps it.
+
   
 
 Every one of the 24 classes has at least two weapons available to it under this
@@ -2682,11 +2690,11 @@ The suffixes roll on the five slots the minion attack speed suffix rolls on. **T
 
 ### **How fast a minion walks**
 
-**Every minion the player commands walks at 1.25 times the player's walking speed now.** The project owner's ruling of 2026-11-20 (issue #2793): "Your minions movespeed should be equal to 1.25 of your own. That way they actually keep up." It covers every summoned creature and every thrall, and it is the pace itself rather than a floor: a creature that walks faster on its own, such as a Hellhound or an Imp taken by Subjugate, is slowed to it, and so is a Mote. It follows the player's speed as buffs and slows change it. A thrall's own hastes and slows still apply on top of it. A deployed machine stays where it is put.
+**Every minion the player commands walks at 1.25 times the player's walking speed now.** The project owner's ruling of 2026-11-20 (issue #2793): "Your minions movespeed should be equal to 1.25 of your own. That way they actually keep up." It covers every summoned creature and every thrall, and it is the pace itself rather than a floor: a creature that walks faster on its own, such as a Hellhound or an Imp taken by Subjugate, is slowed to it, and so is a Mote. It follows the player's speed as buffs and slows change it. A thrall's own hastes and slows still apply on top of it. A deployed machine stays where it is put. **Within 3 metres of the place it is walking to, while that place moves, it walks at the player's own speed instead** (issue #3023), and no haste of its own takes it above that there: a faster minion caught the player up, stopped, and set off again when the player had gone on, over and over. A slow still slows it. Farther off it walks at 1.25 times the player's speed again.
 
 ### **How a minion follows**
 
-**While the player moves, every minion and thrall the player commands walks ahead of the player, toward the cursor.** The project owner, 2026-12-02: "They never move ahead of you to clear the way so you end up stopping and waiting for them to get close enough to aggro on what's ahead"; the owner chose "Lead toward cursor". The point they walk to is 6 metres from the player toward the cursor, or the cursor itself when it is nearer; with the cursor over nothing, or within a metre of the player, it is 6 metres along the player's walk. It stays on ground the minions can walk to. "Moving" is walking faster than half the player's walking speed, or travelling by blinks and dashes as the leash measures it (issue #3039), so a player chaining blinks is followed ahead too. The cursor decides only where they walk, not what they attack: what a minion or thrall attacks is chosen by threat (the next paragraph). When the player stands, the minions gather within 3 metres of the player, as before. A minion walking back on the leash walks to the player, not ahead. A deployed machine, a monster's minions and a taken Gatekeeper's Imps are not led. Last Epoch made the same change in its Season 3, minions running in front of the player toward the mouse; `docs/DECISIONS.md` has the research and the figures, which are judgements.
+**While the player moves, every minion and thrall the player commands walks ahead of the player, toward the cursor.** The project owner, 2026-12-02: "They never move ahead of you to clear the way so you end up stopping and waiting for them to get close enough to aggro on what's ahead"; the owner chose "Lead toward cursor". The point they walk to is 6 metres from the player toward the cursor, or the cursor itself when it is nearer; with the cursor over nothing, or within a metre of the player, it is 6 metres along the player's walk. It stays on ground the minions can walk to. "Moving" is walking faster than half the player's walking speed, or travelling by blinks and dashes as the leash measures it (issue #3039), so a player chaining blinks is followed ahead too. The cursor decides only where they walk, not what they attack: what a minion or thrall attacks is chosen by threat (the next paragraph). When the player stands, the minions gather within 3 metres of the player, as before; while the player walks, a minion that is as near as that walks on beside the player instead of stopping, unless the player is walking toward it, when it waits. A minion walking back on the leash walks to the player, not ahead. A deployed machine, a monster's minions and a taken Gatekeeper's Imps are not led. Last Epoch made the same change in its Season 3, minions running in front of the player toward the mouse; `docs/DECISIONS.md` has the research and the figures, which are judgements.
 
 **What a minion or thrall the player commands attacks is chosen by threat.** The project owner, 2026-12-09: "I'm not sure I like the minions targeting near the cursor. it kinda makes it so you get swarmed pretty easy." The owner chose a friend's threat curve. Each enemy builds threat against the player (a blow on the player 10, an attack begun at the player 5, standing within 4 metres of the player 2 a second) and against the player's minions and thralls (a blow on one 4, an attack begun at one 2); threat halves every 3 seconds. **Each minion keeps its own threat.** The project owner, 2026-12-18: "each individual minion should have it's own dynamic threat tracker. It makes them play better and prevents minions spawning immediately rushing to help the one minion getting attacked." Threat against the player is shared by every minion and thrall the player commands; threat against a minion is held by that minion alone, at most 8 enemies, so a minion summoned later starts with none and no minion defends another. From the totals comes a lean from 0 to 1: 0 with nothing happening, toward a half while only that minion is under attack, toward 1 while the player is. At 0 a minion attacks the enemy ahead of the player's walk, the nearest within 10 metres of a point 6 metres along the player's movement (not the cursor), or, with the player standing, the enemy nearest the player; at a half, the enemy that most threatens that minion; at 1, the enemy that most threatens the player; and between them a blend of the two neighbouring choices. A minion far from the player still sees the enemies within its own notice of itself, and with nothing near the player takes the enemy nearest itself, except while the player travels by blinks and dashes. A minion keeps its current target unless another scores more than 1.25 times as much. A taunt, a Quarry order and a gadget's own targeting rows still come first, and a gadget does not use threat. **An enemy that hits the player comes before the threat, too.** The project owner, 2026-12-18: "I think it should be if an enemy hits you they instantly come back to kill it." Every minion and thrall the player commands that walks, ranged ones included, takes the enemy that hit the player, at once: a blow counts landed, blocked or evaded, and a tick of damage over time does not. It keeps that enemy while it lives, stands within 20 metres of the player and has hit the player within the last 4 seconds; then the enemy that hit the player most recently since takes over, and with none, threat decides again. One such enemy at a time. Only a taunt and a Quarry order come before it, and a gadget or trap does not use it. The Necromancer's Guard the Master works through threat: enemies that hit a player holding it build twice the threat (blows only, at any point in the node), its minions keep after an enemy that hit the player for 8 seconds rather than 4, and they deal 3% increased damage per point to every enemy with threat against the player. Every number is a play-test value; `docs/DECISIONS.md` has the rulings.
 
@@ -3416,7 +3424,7 @@ Seven tiers do nothing for progression unless something says which of them a dro
 
 
 
-**A drop rolls affixes up to `min(7, difficulty tier + 1)`. Crafting has no difficulty tier gate; it is gated by what the player has learned: an affix is added at tier 1 and raised one tier at a time, never past the tier learned for it by dismantling** (issue #2919, the owner's rulings of 2026-11-25 and 2026-12-16; "Learning Recipes by Dismantling" in section VII).
+**A drop rolls affixes up to `min(7, difficulty tier + 1)`. Crafting has no difficulty tier gate; it is gated by what the player has learned: an affix is added at tier 1 and raised one tier at a time, never past the tier learned for it by dismantling** (issue #2919, the owner's rulings of 2026-11-25 and 2026-12-16; "Learning Recipes by Dismantling" in section VII). A hybrid affix has no tier 1 or 2, so a drop and a craft both start it at tier 3 ("Hybrid Affixes", below).
 
 
 
@@ -3852,7 +3860,7 @@ A weapon carries two things no other item has: a physical **sub-type**, and a li
 
   
 
-**No difficulty tier caps the count.** A weapon rolls from one damage type up to the lower of its own limit and the number of damage types designed for its weapon type, at any tier: a one-handed weapon up to four, a two-handed weapon up to eight where that many are designed. The owner removed the tier cap on 2026-10-25: a character is already gated by its level in how many class points it can spread across the trees a weapon opens, and a weapon carrying several damage types is for when a player has a really good weapon and needs access to other classes without crafting a whole new one.
+**No difficulty tier caps the count.** A weapon rolls from one damage type up to the lower of its own limit and the number of damage types that have skills for its weapon type (Damage Types and Skill Availability, section V), at any tier: a one-handed weapon up to four, a two-handed weapon up to eight where that many are designed. The owner removed the tier cap on 2026-10-25: a character is already gated by its level in how many class points it can spread across the trees a weapon opens, and a weapon carrying several damage types is for when a player has a really good weapon and needs access to other classes without crafting a whole new one.
 
   
 
@@ -3861,6 +3869,8 @@ A weapon carries two things no other item has: a physical **sub-type**, and a li
 | One one-hander | 4 (3 on a Shield) |
 | One two-hander | 7 on a Staff or Spear, 6 on a Greatsword or Warhammer, 4 on a Greataxe, 3 on a 2H Crossbow |
 | Two one-handers, dual wielding | 8 |
+
+These are the most once every pairing the design allows has its skills. Until then a weapon holds at most as many as have skills for it.
 
   
 
@@ -3928,6 +3938,10 @@ One roll granting two stats, each at **70%** of what the single affix for that s
   
 
 A hybrid is worth 1.4 affixes spread across two stats, where a single affix is worth 1.0 concentrated in one. So it wins a slot when a build needs both and loses when it needs one badly.
+
+  
+
+**A hybrid starts at tier 3.** At tier N it grants each half at that half's tier N - 2, and there is no tier below 1, so a hybrid at tier 1 or 2 would be worth exactly what it is at tier 3. A drop, the chosen-affix craft and the empire tree's Rough Draft make none below tier 3. **Added at the forge it costs what the three steps cost:** the addition and the raises from 1 to 2 and from 2 to 3, so 35 residue, 6 base days, 750 base gold, one Schematic Fragments and two Potency Crystals. Affix Shifting keeps the tier of the affix it replaces, so an affix below tier 3 never becomes a hybrid (issue #2915, the coordinating session, 2026-12-21).
 
   
 
@@ -4406,12 +4420,12 @@ applied. Every day in the table is a forge day: the run spends a fifth of a craf
 | Unsocket Gem | Dismantling Dust | 3 | 1 | |
 | Imprint Enchantment | Aetherial Shard | 5 | 2 | Adds one enchantment in a slot of its own, drawn at random as a drop draws one, and gives up nothing (ruled 2026-12-09; until then it gave up the regular affix the player chose). Only a piece with four affixes and fewer than four enchantments, Masterful and up, at the gear level the rarity it becomes needs (issue #47) |
 | Socket Gem | Jeweler's Setting Agent | 5 | 1 | |
-| Deterministic Affix | Schematic Fragments | 5 | 1 | Adds an affix the player chooses, always at tier 1, from the affixes the player has learned (issue #2919; tier 1 ruled 2026-12-16). Built by crafting slice 3; before it the forge offered every affix at T1 to T7, priced 5 CR and 1 day per tier, at most 8 days, and a flat 250 base gold |
+| Deterministic Affix | Schematic Fragments | 5 | 1 | Adds an affix the player chooses, always at tier 1, from the affixes the player has learned (issue #2919; tier 1 ruled 2026-12-16). A hybrid is added at tier 3, for the residue, days, gold and Potency Crystals of the two raises as well: 35 CR, 6 days, 750 base gold and two crystals (issue #2915). Built by crafting slice 3; before it the forge offered every affix at T1 to T7, priced 5 CR and 1 day per tier, at most 8 days, and a flat 250 base gold |
 | Change Socket Type | Focusing Lens | 10 | 2 | |
 | Infuse Random Damage Type | Elemental Cinder | 10 | 1 | |
 | Upgrade Affix Tier | Potency Crystal | 10 × current affix tier | The tier reached | Raises an affix by one tier, never past the tier learned for that affix, and at most 7. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned (ruled 2026-12-16). Built by crafting slice 3; before it the forge charged the current tier's days and had no learned cap |
 | Chosen Enchantment | Aetherial Shard | 10 | 4 | Adds the enchantment the player chooses, from those learned by dismantling, with a drawback drawn as a drop draws it. The same pieces as Imprint Enchantment. 1,000 base gold, its 4 days at the sheet's 250 a day. A judgement to tune (issue #2919, crafting slice 4) |
-| Affix Shifting | Crystal of Instability | 15 | 1 | Rerolls the stat type, not its value. Cannot be used on enchantments |
+| Affix Shifting | Crystal of Instability | 15 | 1 | Rerolls the stat type, not its value. Cannot be used on enchantments. An affix below tier 3 never becomes a hybrid, which starts there (issue #2915) |
 | Add Socket | Shattered Core | 15 | 3 | |
 | Change Damage Type | Prismatic Catalyst | 20 | 0 | |
 | Upgrade Item Level | Upgrade Stone | 25 per tier | 1 per tier, maximum 10 | Consumes two upgrade stones |
@@ -4461,10 +4475,10 @@ by itself takes a new item to the break point where days start being charged.
 - **Dismantling teaches every affix on the piece**, dropped or crafted alike, since a player cannot tell them apart: the affix's known tier becomes max(known tier + 1, the affix's tier on the piece), at most 7. An affix never dismantled is unknown.
 - **Dismantling teaches every enchantment on the piece**, identified by its benefit row. Set enchantments are never learned and stay random only. Skill enchantments are learned like any other.
 - **What is learned is kept per lethality mode, beside gold**, and a Solo Self-Found character keeps its own (owner, 2026-12-16: "Per mode, like gold"). Saves from before learning start with nothing learned (owner: "Start empty").
-- **Tiers are crafted in order** (owner, 2026-12-16): the chosen-affix craft adds at tier 1, and Raise Tier moves one tier at a time, never past the tier learned for that affix. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned.
+- **Tiers are crafted in order** (owner, 2026-12-16): the chosen-affix craft adds at tier 1, and Raise Tier moves one tier at a time, never past the tier learned for that affix. A hybrid starts at tier 3, so it is added there for the price of all three steps (issue #2915). A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned.
 - **A craft takes days equal to the tier it reaches**: adding an affix takes 1 day and raising to tier N takes N days, so one affix from nothing to T7 takes 28 base days, the same shape as the item level's 1 + 2 + ... + 10 = 55. The empire tree's Industrial Speed, Sovereign's Assembly, Master Craftsman and Ancient Techniques lower it, and every craft still takes at least one day (`docs/DECISIONS.md`, 2026-12-17, has the table). Since 2026-12-20 these are forge days, and the run spends a fifth of them, rounded, and at least one.
 - **The chosen-enchantment craft**, at the Enchanter, offers learned enchantments only: one Aetherial Shard, 10 CR, 4 base forge days (one day of the run) and 1,000 base gold (the sheet's 250 a day), a judgement to tune. The benefit is chosen and the drawback is drawn as a drop draws it. The random Imprint stays, drawing from every enchantment.
-- **Two empire tree nodes act on learning, by the owner's text of 2026-12-17.** Apprentice Smith raises a random affix one tier after a craft, and "if you don't know the next tier, this trigger learns it for you". Rough Draft gives a crafted item a chance of a fifth affix, at the best tier a drop can roll for the run (difficulty tier + 1, at most 7, as built), which "cannot be modified" by any craft. The fifth affix has a slot of its own beside the four, so any crafted piece can gain it however many of the four are filled, it does not change the rarity, and no craft reaches it; it counts for the stats, the price and dismantling like any other (empire tree slices 6 and 7, the coordinating session's rulings of 2026-12-17). Imprint treats a piece with that fifth affix as it treats one with four: "Imprint does the same thing with a 5 affix item as it does with 4" (the owner, 2026-12-17). The merchant pays for the fifth affix like any other, 100 gold a tier (the owner confirmed, 2026-12-17).
+- **Two empire tree nodes act on learning, by the owner's text of 2026-12-17.** Apprentice Smith raises a random affix one tier after a craft, and "if you don't know the next tier, this trigger learns it for you". Rough Draft gives a crafted item a chance of a fifth affix, at the best tier a drop can roll for the run (difficulty tier + 1, at most 7, and a hybrid at 3 at the least, as built), which "cannot be modified" by any craft. The fifth affix has a slot of its own beside the four, so any crafted piece can gain it however many of the four are filled, it does not change the rarity, and no craft reaches it; it counts for the stats, the price and dismantling like any other (empire tree slices 6 and 7, the coordinating session's rulings of 2026-12-17). Imprint treats a piece with that fifth affix as it treats one with four: "Imprint does the same thing with a 5 affix item as it does with 4" (the owner, 2026-12-17). The merchant pays for the fifth affix like any other, 100 gold a tier (the owner confirmed, 2026-12-17).
 - **Exalted items, by the owner's texts of 2026-12-17.** Flawless Production gives a crafted item a chance to "become Exalted (all rolls to +50 of their max values)", and Residue Mastery adds to that chance for every 500 residue worn, at most 20%. An Exalted piece reads every affix, its fifth included, at its tier's maximum times 1.5, whatever the roll (the owner chose "50% above max"). It is one mark on the piece, not one per affix, so an affix added later is Exalted too. Rerolling or perfecting an affix on an Exalted piece would change nothing, so both are refused; raising a tier is not (the coordinating session's rulings of 2026-12-17).
 - **A Learned tab lists what is known**: affixes by item slot with their known tier, then enchantments; an unlearned entry is listed greyed out with "dismantle a piece that has it". The play-loop log names what each dismantle taught.
 
@@ -4474,7 +4488,7 @@ by itself takes a new item to the break point where days start being charged.
 
 **Built as styled screens, from crafting screen slice 1 (2026-12-17):** the owner, after seeing the working but plain screen: "I want the crafting screens to look like the mock ups ... I want these ones to be built the correct fancy way so they look good." So the crafting screen is a styled Widget Blueprint, `WBP_CraftingScreen`, built to match the five approved mocks, and its tabs are `WBP_CraftTab`s. A script, `tools/generate_crafting_screen_assets.py`, writes their layout and style from the mocks' numbers (`tools/crafting_screen_spec.py`) and rebuilds them on every run; this is an exception for the crafting screens only, recorded in `docs/DECISIONS.md`. Slice 1 builds the opaque panel and its frame, the title, the five tabs with the shown one underlined, the gold held, and the three columns with their rules, the card's frame, the preview's rule and the styled Cancel and confirm buttons. Learned is the fifth tab, shown empty with its reason until the screen lists what has been learned; dismantling teaches affixes since crafting slice 3, so the reason says that. The rows are still plain buttons until slices 2 and 3 give the pieces, the card's lines and the actions their own styled rows with the material, gold and days columns. Every slice ends with its captures set beside the mocks (`tools/compare_crafting_mocks.py`) and every difference listed.
 
-**Crafting and the merchant.** The merchant pays 100 gold for each affix tier, 500 for each enchantment and 200 for each upgrade level (owner, 2026-12-17). Once the chosen-affix craft adds at tier 1, it cannot make gold at the merchant: at difficulty tier 1, no residue and no forge nodes it costs 250 gold and adds 100 to the price. Until crafting slice 3 the built forge adds a chosen affix at up to T7 for the same 250 gold, which sells for 50 to 450 gold more at tiers 3 to 7.
+**Crafting and the merchant.** The merchant pays 100 gold for each affix tier, 500 for each enchantment and 200 for each upgrade level (owner, 2026-12-17). Once the chosen-affix craft adds at tier 1, it cannot make gold at the merchant: at difficulty tier 1, no residue and no forge nodes it costs 250 gold and adds 100 to the price, and a hybrid, added at tier 3, costs 750 and adds 300. Until crafting slice 3 the built forge adds a chosen affix at up to T7 for the same 250 gold, which sells for 50 to 450 gold more at tiers 3 to 7.
 
   
 
@@ -5913,6 +5927,10 @@ A walk-out wind-up has to last long enough for the slowest class to notice the m
 
   
 
+**A wind-up is at least as long as the animation that shows it.** The formula gives the least time a player needs, and the animation can need more. The Brute tears a rock out of the ground and throws it in 1.67 seconds, from the first frame to the rock leaving its hand, where the formula gives its 2.1 metre circle 1.0, so its wind-up is 1.67. Playing the animation faster to fit the marker was tried first, and the project owner judged it by playing on 2026-08-09: "his arms do move too fast". Ruled 2026-12-21, issue #416.
+
+  
+
 **The attack lands at the wind-up's own length, not later.** An enemy decides what to do four times a second, and until 2026-11-21 an attack landed on the first of those decisions at or after its wind-up had run, so a 1.4 second wind-up landed at 1.5 and a 1.3 second one at 1.5. Since issue #2808 the landing is checked every frame, so it arrives at the stated length and at most one frame after it. The owner chose that on 2026-11-21: each one lands exactly on time instead of waiting up to a quarter second extra.
 
   
@@ -6977,7 +6995,7 @@ The Attack Telegraphs subsection calls the Imp and the Hellhound "the two swarm 
 | :-- | :-: | :-: | :-- | :-: | :-: |
 | Slam | Basic | Strike | `Radius=0.9; Angle=90; MaxTargets=1` | its 1.2 s attack interval | No |
 | Stomp | Heavy | Strike | `Radius=3.5; Angle=360; StunSeconds=1.5; Knockback=3` | an 8 s cooldown | Yes, 1.4 s wind-up |
-| Rip and Toss | Special | Projectile | `Range=10; Radius=2.1; Pierce=0; Arc=0.25` | a 12 s cooldown | Yes, 1.0 s wind-up |
+| Rip and Toss | Special | Projectile | `Range=10; Radius=2.1; Pierce=0; Arc=0.25` | a 12 s cooldown | Yes, 1.67 s wind-up |
 
   
 
@@ -7005,11 +7023,11 @@ Its purpose is the one thing the other two cannot do. A Brute with only a Slam a
 
   
 
-**The minimum is checked when the ability is chosen, not when it lands.** The wind-up then runs for a second, during which a player walking at 4 metres per second can close four metres. That is deliberate: the rule for every telegraphed attack is that it arrives where it marked, so a player who walks inside the minimum range during the wind-up has dodged the throw rather than triggered a special case.
+**The minimum is checked when the ability is chosen, not when it lands.** The wind-up then runs for 1.67 seconds, during which a player walking at 4 metres per second can close six metres. That is deliberate: the rule for every telegraphed attack is that it arrives where it marked, so a player who walks inside the minimum range during the wind-up has dodged the throw rather than triggered a special case.
 
   
 
-**Radius 2.1 metres is set by the animation.** A telegraph has to last long enough to play the attack's own wind-up, the way the Stomp's 1.4 seconds covers the 0.83 second ground smash start. The toss animation is 0.87 seconds, and `0.4 + Radius ÷ 3.5 ≥ 0.87` needs at least 1.65 metres; 2.1 gives exactly a 1 second wind-up and clears the animation by 0.13. It is also well under the Stomp's 3.5, so the two markers read as different sizes, and well under the 19.6 metres its own 12 second cooldown would allow.
+**Radius 2.1 metres is well under the Stomp's 3.5**, so the two markers read as different sizes, and well under the 19.6 metres its own 12 second cooldown would allow. The wind-up is not this radius's own, which would be 1 second: it is as long as the animation, 1.13 seconds to tear the rock out and 0.54 more until it leaves the hand. Until 2026-12-21 it was 1 second and the whole movement was played 1.67 times as fast as it was made (issue #416).
 
   
 
@@ -7017,7 +7035,7 @@ Its purpose is the one thing the other two cannot do. A Brute with only a Slam a
 
   
 
-**The flight time follows from it.** A parabola sags `g × t² ÷ 8` below the straight line between its two ends, so an arc of `0.25 × range` is in the air for `√(8 × 0.25 × range ÷ 980)` seconds: 1.43 at the full 10 metres, 0.78 at 3 metres, 0.55 at 1.5. The player's window to move is the 1 second wind-up plus that flight, so it runs from about 1.6 seconds at close range to 2.4 at maximum range.
+**The flight time follows from it.** A parabola sags `g × t² ÷ 8` below the straight line between its two ends, so an arc of `0.25 × range` is in the air for `√(8 × 0.25 × range ÷ 980)` seconds: 1.43 at the full 10 metres, 0.78 at 3 metres, 0.55 at 1.5. The player's window to move is the 1.67 second wind-up plus that flight, so it runs from about 2.4 seconds at the shortest throw to 3.1 at maximum range.
 
   
 

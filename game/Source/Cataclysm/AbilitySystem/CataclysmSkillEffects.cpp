@@ -4524,10 +4524,9 @@ bool UCataclysmSkillEffects::IsBehind(const AActor* Attacker,
 		return false;
 	}
 
-	// OR WHEREVER THE ATTACKER STANDS, WHEN A BUFF OF ITS OWN SAYS SO: Slipstream's skill enchantment, "every hit you
-	// land in the 1 second after a movement skill counts as from behind" (DEM-DAG-P-2, 2026-12-21). HERE, because
-	// every question of who struck from behind is asked through this one function.
-	if (UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Attacker))
+	// OR WHEREVER THE ATTACKER STANDS, WHEN A SKILL OF ITS OWN SAYS SO. HERE, because every question of who struck from
+	// behind is asked through this one function.
+	if (CountsEveryHitAsFromBehind(Attacker))
 	{
 		return true;
 	}
@@ -4535,6 +4534,12 @@ bool UCataclysmSkillEffects::IsBehind(const AActor* Attacker,
 	// FROM THE ATTACKER'S OWN PLACE, through the one body below. Ruled
 	// 2026-10-14; see `IsBehindFrom`.
 	return IsBehindFrom(Attacker->GetActorLocation(), Target);
+}
+
+bool UCataclysmSkillEffects::CountsEveryHitAsFromBehind(const AActor* Attacker)
+{
+	return UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Attacker)
+		|| UCataclysmAuraSkill::StrikesFromBehindAsItBegins(Attacker);
 }
 
 bool UCataclysmSkillEffects::IsBehindFrom(const FVector& AttackerAt,

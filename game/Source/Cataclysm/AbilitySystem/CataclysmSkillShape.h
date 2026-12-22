@@ -2021,6 +2021,15 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bRearHits = false;
 
+	/**
+	 * `RearHitsSeconds=<seconds>` on an aura (issue #2885): for that long from its start, every hit its holder lands counts
+	 * as from behind, of any skill and wherever the holder stands. Grave Shroud's "For the first 5 seconds every hit you
+	 * land counts as from behind." `RearHits` above is about that skill's own blows. Nought for every row that states none;
+	 * the parser refuses nought or less. `UCataclysmAuraSkill::StrikesFromBehindAsItBegins`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float RearHitsSeconds = 0.0f;
+
 	/** True when the cell parsed with no unreadable entry. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bValid = true;
