@@ -81,12 +81,12 @@ def made(tmp_path_factory: pytest.TempPathFactory) -> Made:
                         "commit.gpgsign": "false", "gc.auto": "0"}.items():
         git(root, "config", name, value)
     base = commit(root, "the start", {
-        ".gitignore": "/game/Saved*/\n",
+        ".gitignore": "/game/Saved*/\n\n/game/Content/Pack/\n",
         ALPHA_CPP: "float Reach() { return 200.0f; }\nint Hits() { return 3; }\n",
         BETA_CPP: "float Speed() { return 300.0f; }\n",
         OLD_TESTS: test_code(OLD, "Cataclysm.AlphaOld.AnOlderOneHolds"),
         "game/Source/Cataclysm/Tests/CataclysmGammaTests.cpp": test_code(GAMMA),
-        "tools/rebuild.py": "", "tools/record.py": "",
+        "tools/rebuild.py": "", "tools/record.py": "", "tools/pictures.py": "",
         TABLE: "Name,Worth\nThing,1\n", RECORD: record_of("Name,Worth\nThing,1\n"), ASSET: "built from 1\n"})
     git(root, "update-ref", "refs/remotes/origin/development", base)
     git(root, "checkout", "-q", "-b", "alpha")
@@ -116,6 +116,8 @@ class Desktop(unreal_window.Programs):
         self.saves_left = 0
         self.changes = {ASSET: "built from 2\n", RECORD: record_of("Name,Worth\nThing,2\n")}
         self.on: list[str] = []
+        #: The asset the step rebuilds, as each command found it.
+        self.found: list[bool] = []
 
     def running(self) -> list[str]:
         return self.on
@@ -131,7 +133,10 @@ class Desktop(unreal_window.Programs):
             text = (f"Tests: {tests.performed} tests performed, {len(tests.succeeded)} succeeded, {len(tests.failed)} failed\n"
                     f"Test saves: 5 written and deleted, {self.saves_left} left behind\n")
             code = int(bool(tests.failed))
+        elif "pictures" in command[2]:
+            text, code = "1 picture of 2\n", 3
         else:
+            self.found.append((unreal_build.REPO_ROOT / ASSET).is_file())
             write(unreal_build.REPO_ROOT, self.changes)
         out.write_text(text, encoding="utf-8")
         return code
@@ -256,10 +261,13 @@ def test_everything_wrong_with_a_registrations_form_is_said_at_once(tmp_path: pa
     proof = {"name": "p", "files": {"a.cpp": [("same", "same")]}, "tests": "Cataclysm.A.", "fails": [], "fail": ["One"]}
     with pytest.raises(BadRegistration) as refused:
         registered(tmp_path, "COMMIT = 'abc'\nGROUPS = {'BasicReach.': 0}\n" f"PROOFS = {[proof] * 4!r}\n"
-                             "EDITOR_STEPS = [{'run': 'python x.py', 'changes': ['a']}]\nPRINTS = ['(']\n")
+                             "EDITOR_STEPS = [{'run': 'python x.py', 'changes': ['a'], 'delete_first': ['b']}]\nPRINTS = ['(']\n"
+                             "COPY_FIRST = [{'from': 'C:/x'}]\nAFTERWARDS = ['a', ['b']]\n")
     for said in ("BROUGHT must be stated", "40 characters", "'BasicReach.' must start with Cataclysm.", "must be a number above 0",
                  "the two must differ", "predicts no failure", "has fail, which nothing reads", "4 guard proofs, and one change has 3",
-                 "\"run\" must be a command as a list", "has no commit", "'(' is not a pattern"):
+                 "\"run\" must be a command as a list", "has no commit", "'(' is not a pattern",
+                 "\"changes\" must name what is deleted as well: b", "COPY_FIRST, number 1, has no to",
+                 "AFTERWARDS must be a command as a list"):
         assert said in str(refused.value), said
 
 
@@ -301,7 +309,8 @@ def refused(made: Made, tmp_path_factory: pytest.TempPathFactory) -> tuple[str, 
         tree.alpha["PROOFS"][1] |= {"tests": "Cataclysm.AlphaReach.+Cataclysm.Twin.", "fails": ["ItStrikesThreeTimes"]}
         tree.beta |= {"COMMIT": "f" * 40, "FIRST_RUN_FAILS": ["ItWalksFourMetresASecond"], "EDITOR_STEPS": [
             {"run": ["tools/nothing.py"], "changes": ["game/Content/Data/DT_Other.uasset"], "commit": "m",
-             "only_if_failed": "ItIsNotPredicted"}]}
+             "delete_first": ["game/Content/Data/DT_Other.uasset"], "only_if_failed": "ItIsNotPredicted"}],
+            "COPY_FIRST": [{"from": str(tree.folder / "no-art"), "to": "game/Content/Art"}]}
         with pytest.MonkeyPatch.context() as output:
             lines: list[str] = []
             output.setattr("builtins.print", lambda *words, **_: lines.append(" ".join(map(str, words))))
@@ -321,7 +330,8 @@ def refused(made: Made, tmp_path_factory: pytest.TempPathFactory) -> tuple[str, 
     f"ItStrikesThreeTimes may mean {HITS} or Cataclysm.Twin.ItStrikesThreeTimes", "there is no tools/nothing.py",
     "a step that waits for a failure must have \"after_first_run\"", "a step waits for ItIsNotPredicted",
     "a test may fail in the first run and no step after it corrects that", f"older than their table, and no step rebuilds them: {ASSET}",
-    "as new as their table: game/Content/Data/DT_Other.uasset"])
+    "as new as their table: game/Content/Data/DT_Other.uasset", "there is no game/Content/Data/DT_Other.uasset to delete",
+    "no-art to copy", "git does not ignore game/Content/Art, so no copy goes there"])
 def test_every_reason_not_to_start_is_said_at_once(refused: tuple[str, Tree], said: str) -> None:
     printed, _ = refused
     assert said in printed, printed
@@ -332,7 +342,19 @@ def test_a_tree_that_is_not_ready_starts_nothing(refused: tuple[str, Tree]) -> N
     assert "Nothing was started." in printed and tree.desktop.did == [] and not tree.lock.exists()
 
 
-def test_a_branch_that_stood_on_one_that_has_landed_brings_only_its_own_tests(tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:
+def test_what_is_committed_on_the_joined_branch_itself_may_be_registered(tree: Tree) -> None:
+    """It holds the tests of all the branches, and brings only the one that none of them has."""
+    fixed = commit(tree.root, "a fault that only the joined branch has", {
+        "game/Source/Cataclysm/Tests/CataclysmDeltaTests.cpp": test_code("Cataclysm.Delta.One")})
+    group = {"Cataclysm.Delta.": 1}
+    all_three = [unreal_window.Registration(tag, tag, commit_, groups, brought) for tag, commit_, groups, brought in (
+        ("alpha", tree.made.alpha, {}, 2), ("beta", tree.made.beta, {}, 1), ("joined", fixed, group, 1))]
+    said = [unreal_window.counts_line(one, "origin/development", all_three) for one in all_three]
+    assert [wrong for _, wrong in said] == [[], [], []], said
+    assert said[2][0] == f"joined: {fixed[:9]}, 1 tests more"
+
+
+def test_a_branch_that_stood_on_one_that_has_landed_brings_only_its_own_tests(tree: Tree) -> None:
     """A branch lands as one new commit, so its own commits stay in the history of the branch made on top of it. On
     2026-12-21 a branch that brought 13 tests looked as if it brought 28 and had removed one."""
     git(tree.root, "checkout", "-q", "development")
@@ -379,12 +401,20 @@ def test_a_proof_goes_to_a_later_round_when_it_does_not_fit_beside_the_others(tr
 
 
 def test_a_window_runs_its_steps_in_order_and_keeps_the_evidence(tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:
+    write(tree.folder, {"art/Model.uasset": "", "art/Maps/Big.umap": "", "art/Meshes/Maps/Small.uasset": ""})
+    tree.alpha |= {"COPY_FIRST": [{"from": str(tree.folder / "art"), "to": "game/Content/Pack", "without": ["Maps"]}],
+                   "AFTERWARDS": ["tools/pictures.py", "{out}"]}
+    tree.beta["EDITOR_STEPS"][0]["delete_first"] = [ASSET]
     tree.beta["PRINTS"] = [r"MEASURED: \d+ frames"]
     assert tree.window() == 0, capsys.readouterr().out
     assert tree.desktop.did == [
         "unreal_build build", "rebuild", "first tests --no-build --prefix Cataclysm.AlphaReach.+Cataclysm.BetaSpeed.",
-        "proof Cataclysm.AlphaReach.+Cataclysm.BetaSpeed.", "proof Cataclysm.AlphaReach.", "whole tests --no-build"]
+        "proof Cataclysm.AlphaReach.+Cataclysm.BetaSpeed.", "proof Cataclysm.AlphaReach.", "whole tests --no-build",
+        f"pictures {tree.kept}"]
     assert not tree.lock.exists(), "the lock is given back"
+    pack = tree.root / "game/Content/Pack"
+    assert sorted(str(path.relative_to(pack).as_posix()) for path in pack.rglob("*.u*")) == ["Meshes/Maps/Small.uasset", "Model.uasset"]
+    assert tree.desktop.found == [False], "the asset was deleted before the step"
 
     head = git(tree.root, "rev-parse", "HEAD")
     assert git(tree.root, "log", "-1", "--format=%P") == tree.made.joined, "one commit, for the one step"
@@ -400,6 +430,7 @@ def test_a_window_runs_its_steps_in_order_and_keeps_the_evidence(tree: Tree, cap
                  "- **The changed parts' own test groups, first run:** 3 tests, 3 passed, 0 failed.\n  - `MEASURED: 226 frames`\n",
                  "- **The whole run:** 6 tests, 6 passed, 0 failed. Test saves: 5 written and deleted, 0 left behind. Every test the "
                  "source declares ran.",
+                 "- **Afterwards, `pictures.py`:** exit code 3.",
                  "**Guard proofs, in 2 rounds.**", "Each time exactly the predicted tests failed",
                  "| Alpha reaches further | it reaches nothing: 1 test | it strikes once: 1 test |",
                  "| Beta walks faster | it stands nearly still: 1 test |  |", "| **All** | **2 of 3** | **1 of 2** |"):
@@ -462,9 +493,11 @@ def and_(*changes):
     (lambda tree: tree.desktop.changes.update({BETA_CPP: "int Other;\n"}),
      "rebuild", ("nothing is committed", f"Changed besides: ['{BETA_CPP}']. Not changed: []")),
     (lambda tree: tree.desktop.changes.pop(ASSET), "rebuild", (f"Changed besides: []. Not changed: ['{ASSET}']",)),
-    (fails("first", REACH), "first", (f"failed and was not predicted to: {REACH}", f"{REACH} failed (alpha):", "Expected 'x' to be true.")),
+    (fails("first", REACH), "first", (f"failed and was not predicted to: {REACH}", f"{REACH} failed (alpha):",
+                                      "Expected 'x' to be true.")),
     (predicted, "first", (f"was predicted to fail and did not: {REACH}",)),
-    (and_(predicted, fails("first", REACH, error="Expected 'the set-up' to hold.")), "first", ("failed for another reason than registered",)),
+    (and_(predicted, fails("first", REACH, error="Expected 'the set-up' to hold.")), "first",
+     ("failed for another reason than registered",)),
     (lambda tree: tree.desktop.left_out.update(first={HITS}), "first", ("2 tests were performed, not 3", f"did not run: {HITS}")),
     (lambda tree: setattr(tree.desktop, "saves_left", 1), "first", ("save slots were left behind",)),
     (lambda tree: tree.desktop.notices.pop("return 0.0f;"), "proof", ("round A is not as predicted", "Did not fail: ['ItReaches")),
@@ -472,9 +505,10 @@ def and_(*changes):
     (fails("restored", HITS), "proof", ("round A is not as predicted",)),
     (lambda tree: tree.desktop.left_out.update(restored={HITS}), "proof", ("Performed with the breaks and without: [3, 2], of 3",)),
     (fails("whole", GAMMA), "whole", (f"failed and was not predicted to: {GAMMA}", f"{GAMMA} failed (in no registration):")),
-], ids=["a build that fails", "a step that changes more", "a step that changes less", "an unpredicted failure", "a predicted failure that passed",
-        "a failure for another reason", "a test that did not run", "a save left behind", "a break nothing notices",
-        "a break too much notices", "a failure without the break", "a proof that lost a test", "a failure in the whole run"])
+], ids=["a build that fails", "a step that changes more", "a step that changes less", "an unpredicted failure",
+        "a predicted failure that passed", "a failure for another reason", "a test that did not run", "a save left behind",
+        "a break nothing notices", "a break too much notices", "a failure without the break", "a proof that lost a test",
+        "a failure in the whole run"])
 def test_a_window_stops_at_the_first_difference(tree: Tree, capsys: pytest.CaptureFixture[str], change, last: str,
                                                 said: tuple[str, ...]) -> None:
     change(tree)
@@ -489,7 +523,8 @@ def test_a_window_stops_at_the_first_difference(tree: Tree, capsys: pytest.Captu
 
 
 @pytest.mark.parametrize(("begin", "ran"), [
-    ("first-run", ["unreal_build", "first", "proof", "proof", "whole"]), ("second-run", ["unreal_build", "second", "proof", "proof", "whole"]),
+    ("first-run", ["unreal_build", "first", "proof", "proof", "whole"]),
+    ("second-run", ["unreal_build", "second", "proof", "proof", "whole"]),
     ("proofs", ["unreal_build", "proof", "proof", "whole"]), ("whole", ["unreal_build", "whole"])])
 def test_a_start_after_a_stop_builds_and_leaves_out_what_is_done(tree: Tree, begin: str, ran: list[str]) -> None:
     write(tree.root, tree.desktop.changes)

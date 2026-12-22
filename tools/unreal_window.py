@@ -12,8 +12,12 @@ registrations or the tree, what the window will do, and which older test groups 
 the same checks run first, then the window, which STOPS AT THE FIRST DIFFERENCE from what was registered.
 
 Run a window in the background, without a timeout (CLAUDE.md), and only when the waiting list of the machine says it is
-your turn. It takes the Unreal lock and releases it however it ends. It commits what the editor steps change. It pushes
-nothing.
+your turn. It tests the tree this file lies in. It takes the Unreal lock and releases it however it ends. It commits what
+the editor steps change. It pushes nothing.
+
+After a stop, correct the fault, commit it, and give `--from` with the part to begin at: the window builds and leaves out
+what came before. `--groups A+B` then runs only those groups. `--older` adds the tests that `--check` found the branches
+change and no registration names, so that a fault in them shows before the guard proofs and not in the whole run.
 
 ## The registration: a Python file of plain values, `<tag>_window.py`
 
@@ -43,12 +47,21 @@ SOME BRANCHES HAVE TO SHOW A FAULT ON THE OLD ASSETS, or record figures from a r
 | `FIRST_RUN_MAY_FAIL` | Tests that may fail there |
 | a step's `"after_first_run": True` | The step runs between the two |
 | a step's `"only_if_failed": "<test>"` | It runs only when that test failed in the first run |
-| `PRINTS` | Patterns of lines in the groups' log to print and to keep: what a test measured |
 
 Both lists of failures may be a dict, `{"TheTest": "words of its assertion"}`: then every error of that test must hold those
-words. A test that fails in its own set-up is otherwise taken for the fault it was meant to show. In `run`, a step may use
-`{log}`, the first run's log, `{commit}`, the commit it ran on, and `{date}`. It may hold several commands, as a list of
-lists.
+words. A test that fails in its own set-up is otherwise taken for the fault it was meant to show.
+
+WHAT ELSE A BRANCH MAY NEED:
+
+| Field | What it says |
+|---|---|
+| `COPY_FIRST` | Folders git ignores, copied into the tree before the build: `[{"from": "C:/...", "to": "game/Content/APack", "without": ["Maps"]}]`. One that is there already is left alone |
+| a step's `"delete_first": [paths]` | Files to delete before the step runs, for a generator that leaves alone what is there |
+| `PRINTS` | Patterns of lines in the groups' log to print and to keep: what a test measured |
+| `AFTERWARDS` | Commands to run when the whole run has passed and the window still has Unreal, to take pictures for example. One that fails is reported, and the window has passed all the same |
+
+`run` and `AFTERWARDS` hold one command, or several as a list of lists. They may use `{log}`, the first run's log, `{commit}`,
+the commit it ran on, `{date}`, and `{out}`, the folder this start of the window writes into.
 
 ## Several branches
 
@@ -56,6 +69,9 @@ The registrations of a joined branch are given together. Their groups run in one
 the same commands become one, which must change what all of them name. Round A of the guard proofs holds the first proof
 of each branch, round B the second, round C the third, so the rounds cost the builds of one branch. A proof goes to a
 later round when it breaks a place another one breaks, or when both predict the same test.
+
+What was committed on the joined branch itself, a fix for example, may have a registration of its own. Its `COMMIT` is the
+joined branch's last commit, and `BROUGHT` counts only the tests that none of the others brings.
 """
 
 from __future__ import annotations
@@ -124,8 +140,18 @@ class Step:
     run: tuple[tuple[str, ...], ...]
     changes: frozenset[str]
     commit: str
+    delete_first: frozenset[str] = frozenset()
     after_first_run: bool = False
     only_if_failed: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class Copy:
+    """A folder git ignores that the window needs in the tree, an art pack for example."""
+
+    source: str
+    to: str
+    without: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -153,9 +179,12 @@ class Registration:
     may_fail: Mapping[str, str] = dataclasses.field(default_factory=dict)
     proofs: tuple[Proof, ...] = ()
     prints: tuple[str, ...] = ()
+    copies: tuple[Copy, ...] = ()
+    afterwards: tuple[tuple[str, ...], ...] = ()
 
 
-FIELDS = ("COMMIT", "TITLE", "GROUPS", "BROUGHT", "EDITOR_STEPS", "FIRST_RUN_FAILS", "FIRST_RUN_MAY_FAIL", "PROOFS", "PRINTS")
+FIELDS = ("COMMIT", "TITLE", "GROUPS", "BROUGHT", "COPY_FIRST", "EDITOR_STEPS", "FIRST_RUN_FAILS", "FIRST_RUN_MAY_FAIL",
+          "PROOFS", "PRINTS", "AFTERWARDS")
 
 
 def plain_value(node: ast.expr, named: Mapping[str, object], used: set[str]) -> object:
@@ -237,6 +266,13 @@ def read_registration(path: pathlib.Path) -> Registration:
             wrong.append(f"{what} has {', '.join(unknown)}, which nothing reads")
         return value
 
+    def commands(value: object, what: str) -> tuple[tuple[str, ...], ...]:
+        stated_ones = value if isinstance(value, list) and value and isinstance(value[0], list) else [value]
+        if all(isinstance(one, list) and one and all(map(is_text, one)) for one in stated_ones):
+            return tuple(map(tuple, stated_ones))
+        wrong.append(f"{what} must be a command as a list of texts, or a list of those")
+        return ()
+
     def tests_and_words(name: str) -> dict[str, str]:
         value = stated.get(name, [])
         if isinstance(value, dict):
@@ -264,20 +300,27 @@ def read_registration(path: pathlib.Path) -> Registration:
     if type(brought) is not int:
         wrong.append("BROUGHT must be a number")
 
+    copies = []
+    for number, one in enumerate(stated.get("COPY_FIRST", []), 1):
+        what = f"COPY_FIRST, number {number},"
+        said = table(one, what, ("from", "to"), ("without",))
+        if not (is_text(said.get("from")) and is_text(said.get("to"))):
+            wrong.append(f"{what} \"from\" and \"to\" must be folders")
+        copies.append(Copy(str(said.get("from")), str(said.get("to")), texts(said.get("without", []), f"{what} \"without\"")))
+
     steps = []
     for number, one in enumerate(stated.get("EDITOR_STEPS", []), 1):
         what = f"EDITOR_STEPS, number {number},"
-        said = table(one, what, ("run", "changes", "commit"), ("after_first_run", "only_if_failed"))
-        run = said.get("run") or []
-        commands = run if isinstance(run, list) and run and isinstance(run[0], list) else [run]
-        if not all(isinstance(command, list) and command and all(map(is_text, command)) for command in commands):
-            wrong.append(f"{what} \"run\" must be a command as a list of texts, or a list of those")
-            commands = []
+        said = table(one, what, ("run", "changes", "commit"), ("delete_first", "after_first_run", "only_if_failed"))
+        run = commands(said.get("run"), f"{what} \"run\"")
         if not is_text(said.get("commit")):
             wrong.append(f"{what} \"commit\" must be the message")
         changes = frozenset(texts(said.get("changes"), f"{what} \"changes\""))
-        steps.append(Step(tuple(map(tuple, commands)), changes, str(said.get("commit", "")),
-                          said.get("after_first_run") is True, str(said.get("only_if_failed") or "")))
+        delete_first = frozenset(texts(said.get("delete_first", []), f"{what} \"delete_first\""))
+        if more := sorted(delete_first - changes):
+            wrong.append(f"{what} \"changes\" must name what is deleted as well: {', '.join(more)}")
+        steps.append(Step(run, changes, str(said.get("commit", "")), delete_first, said.get("after_first_run") is True,
+                          str(said.get("only_if_failed") or "")))
 
     proofs = []
     for number, one in enumerate(stated.get("PROOFS", []), 1):
@@ -314,12 +357,13 @@ def read_registration(path: pathlib.Path) -> Registration:
             re.compile(pattern)
         except re.error as error:
             wrong.append(f"PRINTS: {pattern!r} is not a pattern: {error}")
+    fails, may_fail = tests_and_words("FIRST_RUN_FAILS"), tests_and_words("FIRST_RUN_MAY_FAIL")
+    afterwards = commands(stated["AFTERWARDS"], "AFTERWARDS") if "AFTERWARDS" in stated else ()
     if wrong:
         raise BadRegistration(f"{path.name}: " + "; ".join(wrong))
     tag = path.stem.removesuffix("_window")
-    title = stated.get("TITLE", tag)
-    return Registration(tag, str(title), str(commit), groups, brought, tuple(steps), tests_and_words("FIRST_RUN_FAILS"),
-                        tests_and_words("FIRST_RUN_MAY_FAIL"), tuple(proofs), prints)
+    return Registration(tag, str(stated.get("TITLE", tag)), str(commit), groups, brought, tuple(steps), fails, may_fail,
+                        tuple(proofs), prints, tuple(copies), afterwards)
 
 
 # ---------------------------------------------------------------------------
@@ -367,12 +411,19 @@ def tree_text(path: str) -> str:
     return (unreal_build.REPO_ROOT / path).read_text(encoding="utf-8")
 
 
+def ignored(folder: str) -> bool:
+    """Whether git ignores this folder of the tree, there or not. ASKED ABOUT A FILE IN IT: git cannot tell that a name with
+    nothing behind it is a folder's, and a name that ends with / matches the empty lines of a .gitignore."""
+    return subprocess.run(["git", "check-ignore", "-q", f"{folder}/a"], cwd=unreal_build.REPO_ROOT, capture_output=True,
+                          check=False).returncode == 0
+
+
 def pointer_files() -> list[str]:
     """Files git LFS keeps that are here as their pointers only. The editor would load an asset of 130 bytes."""
     found = []
-    for name in git("lfs", "ls-files", "-n").splitlines():
+    for name in git("ls-files", "-z", "--", ":(attr:filter=lfs)").split("\0"):
         path = unreal_build.REPO_ROOT / name
-        if path.is_file():
+        if name and path.is_file():
             with path.open("rb") as file:
                 if file.read(40).startswith(b"version https://git-lfs"):
                     found.append(name)
@@ -483,7 +534,7 @@ def steps_of(registrations: Sequence[Registration]) -> list[Step]:
         key = step.run, step.after_first_run, step.only_if_failed
         old = found.get(key)
         found[key] = step if old is None else dataclasses.replace(
-            old, changes=old.changes | step.changes,
+            old, changes=old.changes | step.changes, delete_first=old.delete_first | step.delete_first,
             commit=old.commit if step.commit in old.commit else f"{old.commit}\n\n{step.commit}")
     return list(found.values())
 
@@ -508,6 +559,14 @@ class Plan:
     @property
     def steps(self) -> list[Step]:
         return steps_of(self.registrations)
+
+    @property
+    def copies(self) -> list[Copy]:
+        return list(dict.fromkeys(one for registration in self.registrations for one in registration.copies))
+
+    @property
+    def afterwards(self) -> list[tuple[str, ...]]:
+        return list(dict.fromkeys(one for registration in self.registrations for one in registration.afterwards))
 
     def in_the_groups(self, declared: Sequence[str]) -> list[str]:
         return unreal_parallel.picked_by(declared, self.filters) if self.filters else []
@@ -542,7 +601,8 @@ def problems_of_the_tree(commit: str) -> list[str]:
     if left := sorted(one.name for one in unreal_build.GAME_DIR.glob("Saved_Tests*")):
         found.append(f"left over from a run in several editors: {', '.join(left)}")
     if pointers := pointer_files():
-        found.append(f"{len(pointers)} git LFS files are here as pointers only: {', '.join(pointers[:5])}. `git lfs pull` gets them")
+        found.append(f"{len(pointers)} git LFS files are here as pointers only: {', '.join(pointers[:5])}. "
+                     "`git lfs pull` gets them")
     return found
 
 
@@ -604,14 +664,21 @@ def problems_of(plan: Plan, declared: Sequence[str]) -> list[str]:
                     unreal_build.line_ending_of(path, (unreal_build.REPO_ROOT / path).read_bytes())
                 except ValueError as error:
                     found.append(f"{what}: {error}")
+        for copy in one.copies:
+            if not pathlib.Path(copy.source).is_dir():
+                found.append(f"{one.tag}: there is no folder {copy.source} to copy")
+            if not ignored(copy.to):
+                found.append(f"{one.tag}: git does not ignore {copy.to}, so no copy goes there")
         for step in one.steps:
             if step.only_if_failed and not step.after_first_run:
                 found.append(f"{one.tag}: a step that waits for a failure must have \"after_first_run\"")
             if step.only_if_failed and step.only_if_failed not in (*one.fails, *one.may_fail):
                 found.append(f"{one.tag}: a step waits for {step.only_if_failed}, which is not predicted to fail")
-            for command in step.run:
-                if command[0].endswith(".py") and not (unreal_build.REPO_ROOT / command[0]).is_file():
-                    found.append(f"{one.tag}: there is no {command[0]}")
+            found += [f"{one.tag}: there is no {name} to delete" for name in sorted(step.delete_first)
+                      if not (unreal_build.REPO_ROOT / name).is_file()]
+        for command in (*(command for step in one.steps for command in step.run), *one.afterwards):
+            found += [f"{one.tag}: there is no {word}" for word in command
+                      if word.endswith(".py") and not (unreal_build.REPO_ROOT / word).is_file()]
         if (one.fails or one.may_fail) and not any(step.after_first_run for step in one.steps):
             found.append(f"{one.tag}: a test may fail in the first run and no step after it corrects that")
 
@@ -629,7 +696,8 @@ def problems_of(plan: Plan, declared: Sequence[str]) -> list[str]:
         short = [last_part(name) for name in unreal_parallel.picked_by(declared, one.filters)]
         for test in sorted(one.fails(declared)):
             if short.count(last_part(test)) > 1:
-                found.append(f"round {one.letter} runs two tests named {last_part(test)}, and its result could not say which failed")
+                found.append(f"round {one.letter} runs two tests named {last_part(test)}, and its result could not say which "
+                             "failed")
     return found
 
 
@@ -716,9 +784,8 @@ class Window:
     """One start of a window: what it did, in order, printed as it goes and kept in `results.json`."""
 
     def __init__(self, plan: Plan, name: str, commit: str, out: pathlib.Path, programs: Programs):
-        self.plan, self.name, self.out, self.programs = plan, name, out, programs
-        out.mkdir(parents=True)
-        self.first_log = out / "first.log"
+        self.plan, self.name, self.out, self.programs = plan, name, out.resolve(), programs
+        self.out.mkdir(parents=True)
         self.results: dict = {
             # `tested` moves on with each editor step's commit; every step below keeps the one it ran on.
             "session": name, "commit": commit, "tested": commit, "outcome": "not finished", "began": self.now(),
@@ -772,19 +839,37 @@ class Window:
         for error in list(dict.fromkeys(line.strip() for line in text.splitlines() if COMPILE_ERROR.search(line)))[:60]:
             self.say("  " + error[:400])
 
+    def copy(self, one: Copy) -> None:
+        """Copy a folder into the tree, unless it is there. It has its name only once it is whole, so that a copy cut short is
+        not taken for one."""
+        target = unreal_build.REPO_ROOT / one.to
+        if target.is_dir():
+            self.say(f"{one.to} is there already, and is not copied")
+            return
+        began = self.begin(f"COPY {one.source} TO {one.to}" + (f", without {', '.join(one.without)}" if one.without else ""))
+        source, part = pathlib.Path(one.source), target.with_name(target.name + "_part")
+        shutil.copytree(source, part, dirs_exist_ok=True,
+                        ignore=lambda folder, names: one.without if pathlib.Path(folder) == source else ())
+        part.rename(target)
+        self.end(began, "copy", to=one.to)
+
+    def command(self, command: Sequence[str]) -> list[str]:
+        """A registered command as it is run: its placeholders filled in, and Python before a Python file."""
+        ran_on = next((one["tested"] for one in self.results["steps"] if one.get("run") == "first"), self.results["tested"])
+        given = {"{log}": str(self.out / "first.log"), "{commit}": ran_on[:9], "{date}": self.now()[:10], "{out}": str(self.out)}
+        filled = [functools.reduce(lambda text, pair: text.replace(*pair), given.items(), word) for word in command]
+        return [sys.executable, "-u", *filled] if filled[0].endswith(".py") else filled
+
     def step(self, step: Step) -> None:
         """Run one editor step and commit what it changed, which must be exactly what was registered."""
         number = 1 + sum(one["kind"] == "editor step" for one in self.results["steps"])
         began = self.begin(f"EDITOR STEP {number}: {step.commit.splitlines()[0]}")
         out = self.out / f"step{number}.out"
         before = changed_files()
-        ran_on = next((one["tested"] for one in self.results["steps"] if one.get("run") == "first"), self.results["tested"])
-        given = {"{log}": str(self.first_log), "{commit}": ran_on[:9], "{date}": self.now()[:10]}
+        for name in sorted(step.delete_first):
+            (unreal_build.REPO_ROOT / name).unlink()
         for command in step.run:
-            filled = [functools.reduce(lambda text, pair: text.replace(*pair), given.items(), word) for word in command]
-            if filled[0].endswith(".py"):
-                filled = [sys.executable, "-u", *filled]
-            if code := self.programs.run(filled, out):
+            if code := self.programs.run(self.command(command), out):
                 for line in out.read_text(encoding="utf-8", errors="replace").splitlines()[-20:]:
                     self.say("  " + line[:400])
                 raise Stop(f"{' '.join(command)[:200]} ended with exit code {code}")
@@ -816,8 +901,8 @@ class Window:
             log_text = log.read_text(encoding="utf-8", errors="replace")
         quoted = [line for line in text.splitlines() if QUOTED.match(line)]
         for line in quoted:
-            # NOT EVERY LINE OF A RUN OF THE GROUPS: a group that passed, and the thousands of tests outside the groups.
-            if run == "whole" or not (line.startswith("Declared: ") or line.endswith(" 0 failed") and line.startswith("Group ")):
+            # NOT EVERY LINE OF A RUN OF THE GROUPS: a line for each group, and one with thousands of tests outside them.
+            if run == "whole" or not line.startswith(("Group ", "Declared: ")):
                 self.say(line[:700])
         patterns = [re.compile(one) for registration in self.plan.registrations for one in registration.prints if run != "whole"]
         printed = sorted({found[0] for line in log_text.splitlines() for one in patterns if (found := one.search(line))}
@@ -863,7 +948,8 @@ class Window:
     def say_why(self, failed: Iterable[str], errors: Mapping[str, Sequence[str]]) -> None:
         """Print each failed test, whose it is, and the first of its error lines, the assertions before the others."""
         for test in sorted(failed):
-            whose = [one.tag for one in self.plan.registrations if one.groups and unreal_parallel.picked_by([test], list(one.groups))]
+            whose = [one.tag for one in self.plan.registrations
+                     if one.groups and unreal_parallel.picked_by([test], list(one.groups))]
             self.say(f"  {test} failed ({', '.join(whose) or 'in no registration'}):")
             lines = dict.fromkeys(errors.get(test) or ["the log has no error line of it"])
             for error in sorted(lines, key=lambda line: not line.startswith("Expected"))[:6]:
@@ -914,6 +1000,8 @@ class Window:
     def go(self) -> None:
         """The window's steps in order."""
         plan, begin = self.plan, STAGES.index(self.plan.begin)
+        for one in plan.copies:
+            self.copy(one)
         self.build()
 
         def corrected(steps: Iterable[Step]) -> bool:
@@ -940,6 +1028,24 @@ class Window:
         if begin <= STAGES.index("proofs"):
             self.proofs()
         self.tests("whole", "THE WHOLE RUN", (), unreal_build.declared_tests(), {}, {})
+        for command in plan.afterwards:
+            self.afterwards(command)
+
+    def afterwards(self, command: Sequence[str]) -> None:
+        """Run a command for which the window is not over yet. THE TESTS HAVE PASSED, and nothing it does can undo that."""
+        number = 1 + sum(one["kind"] == "afterwards" for one in self.results["steps"])
+        began = self.begin(f"AFTERWARDS {number}: {' '.join(command)[:200]}")
+        out = self.out / f"afterwards{number}.out"
+        try:
+            ended = f"exit code {self.programs.run(self.command(command), out)}"
+        except OSError as error:
+            ended = f"not started: {error}"
+        for line in out.read_text(encoding="utf-8", errors="replace").splitlines()[-20:] if out.is_file() else []:
+            self.say("  " + line[:400])
+        self.say(ended)
+        if changed := [name for name, how in changed_files().items() if how != "??"]:
+            self.say(f"IT CHANGED FILES OF THE TREE, and nothing is committed: {', '.join(changed)}")
+        self.end(began, "afterwards", command=pathlib.PurePath(command[0]).name, ended=ended, changed=changed)
 
 
 def evidence(results: Mapping) -> str:
@@ -963,15 +1069,19 @@ def evidence(results: Mapping) -> str:
             elif one["failed"]:
                 line += ", as predicted"
             if one["run"] == "whole":
+                line += "".join(f". {said[0]}" for said in map(re.compile(r"\d+ skipped part of what they check").search,
+                                                               one["quoted"]) if said)
                 line += "".join(f". {said.rstrip('.')}" for said in one["quoted"] if said.startswith("Test saves:"))
                 line += "" if one["not_as_registered"] else ". Every test the source declares ran"
             lines.append(line + ".")
             lines.extend(f"  - `{printed}`" for printed in one["printed"] if one["run"] != "whole")
+        elif one["kind"] == "afterwards":
+            lines.append(f"- **Afterwards, `{one['command']}`:** {one['ended']}.")
     proofs = [one for one in results["steps"] if one["kind"] == "proof"]
     if proofs:
         bad = [one["round"] for one in proofs if not one["as_predicted"]]
-        lines += ["", f"**Guard proofs, in {len(proofs)} round{'' if len(proofs) == 1 else 's'}.** A round puts one break of every "
-                      "part into the source at once, runs the tests, takes the breaks out and runs them again. "
+        lines += ["", f"**Guard proofs, in {len(proofs)} round{'' if len(proofs) == 1 else 's'}.** A round puts one break of "
+                      "every part into the source at once, runs the tests, takes the breaks out and runs them again. "
                   + (f"ROUND {' AND '.join(bad)} IS NOT AS PREDICTED." if bad else
                      "Each time exactly the predicted tests failed, and all passed with the breaks out."), "",
                   "| Part | " + " | ".join(f"Round {one['round']}" for one in proofs) + " |", "|---" * (len(proofs) + 1) + "|"]
@@ -995,6 +1105,8 @@ def evidence(results: Mapping) -> str:
 def what_it_will_do(plan: Plan, declared: Sequence[str]) -> Iterator[str]:
     """The prediction, for the message in which a session registers its window."""
     begin = STAGES.index(plan.begin)
+    for one in plan.copies:
+        yield f"Copied first: {one.source} to {one.to}" + (f", without {', '.join(one.without)}" if one.without else "")
     for step in plan.steps if begin <= STAGES.index("first-run") else []:
         if step.after_first_run:
             yield (f"Step after the first run: {step.commit.splitlines()[0]}: {', '.join(sorted(step.changes))}"
@@ -1014,6 +1126,8 @@ def what_it_will_do(plan: Plan, declared: Sequence[str]) -> Iterator[str]:
         for registration, proof in one.parts:
             yield f"    {registration.tag}: {proof.name}: {', '.join(sorted(proof.fails))}"
     yield f"Whole run: {len(declared)} tests"
+    for command in plan.afterwards:
+        yield f"Afterwards: {' '.join(command)}"
 
 
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
@@ -1086,7 +1200,8 @@ def main(argv: Sequence[str] | None = None, programs: Programs | None = None) ->
         for line in what_it_will_do(plan, declared):
             print(line)
     if asked.check:
-        print(f"\n{unreal_lock.status(unreal_lock.lock_path())} Running now: {', '.join(programs.running()) or 'nothing of Unreal'}.")
+        print(f"\n{unreal_lock.status(unreal_lock.lock_path())} "
+              f"Running now: {', '.join(programs.running()) or 'nothing of Unreal'}.")
     for line in wrong:
         print(f"WRONG: {line}")
     if wrong:
@@ -1127,7 +1242,8 @@ def main(argv: Sequence[str] | None = None, programs: Programs | None = None) ->
         passed = window.results["outcome"] == "passed"
         window.say(f"=== {window.now()[11:]} " + (f"WINDOW PASSED at {window.results['tested']}" if passed else
                                                 f"STOP: {window.results['outcome'][:3000]}"))
-        window.say(f"    all of it took {as_time(time.monotonic() - began)}. The text for the pull request: {window.out / 'evidence.md'}")
+        window.say(f"    all of it took {as_time(time.monotonic() - began)}. "
+                   f"The text for the pull request: {window.out / 'evidence.md'}")
         return 0 if passed else 1
     finally:
         print(unreal_lock.release(asked.name, lock)[1], flush=True)
