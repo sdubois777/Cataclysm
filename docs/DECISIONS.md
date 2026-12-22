@@ -2,6 +2,39 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A creature that is not drawn advances its animation one frame in four
+
+**SAID FIRST.**
+- **Nobody has played it.**
+- **How much time it saves is not measured yet.** The figure under WHY is from before the change.
+
+**WHY.** In the frame benchmark's scene, played once on 2026-12-21 without a window, with about 220 creatures standing,
+animation took 3.7 ms of each frame on the game thread. The engine already worked out the bones of drawn creatures only.
+The clips of all the others were still advanced every frame. Issue #3032 asks for a steady 60 frames a second, which is
+16.67 ms a frame.
+
+**WHAT CHANGED.** A creature that is not drawn advances its clips in one frame out of four, by the time of all four, so
+each clip keeps its times: a death that began out of sight is as far along as before when the player gets there. It is
+the engine's own switch (`bEnableUpdateRateOptimizations`), and four is the engine's own default. At 60 frames a second
+one frame in four is 15 times a second. Epic's page "Animation Optimization in Unreal Engine", read 2026-12-21, recommends
+rates of 15 times a second and under for most characters at appropriate distances.
+
+**A DRAWN CREATURE ADVANCES EVERY FRAME, HOWEVER SMALL IT IS.** The coordinating session's condition, 2026-12-21. The
+engine's switch would also skip frames for creatures that are small on the screen; that part is turned off.
+
+**"DRAWN"** is the engine's word: the creature or its shadow was in the picture within the last second.
+
+**WHAT IT DOES IN PLAY.** Nothing in a fight. A blow lands on a timer set from the marker's place in the clip and does
+not wait for the clip (issue #1133). A sound that a clip carries can start up to three frames late for a creature that is
+not in the picture.
+
+**TEST.** `Cataclysm.CreatureAnim.ACreatureThatIsNotDrawnAdvancesOneFrameInFourAndLosesNoTime` asks the engine's own rule
+for forty frames not drawn and thirteen drawn. What it looks like is not checked by a test: nothing is drawn in one.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.*`.
+
+---
+
 ## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
 
 **SAID FIRST.**
