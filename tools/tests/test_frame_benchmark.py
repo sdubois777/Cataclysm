@@ -65,6 +65,12 @@ def test_costs_are_ranked_by_their_mean(capture: bench.Capture) -> None:
         "Exclusive/GameThread/Animation", "Exclusive/GameThread/Physics"]
 
 
+def test_a_cost_met_in_few_frames_is_also_given_for_those_frames(capture: bench.Capture) -> None:
+    """A save is in few frames, so its mean over all of them hides what it does to the ones it is in."""
+    line = next(line for line in bench.report(capture).splitlines() if line.startswith("Exclusive/GameThread/Physics"))
+    assert line.split()[1:] == ["0.070", "0.070", "1", "7.000"]
+
+
 def test_a_stall_names_the_cost_that_was_above_its_usual(capture: bench.Capture) -> None:
     number, length, over = bench.stalls(capture)[-1]
     assert (number, length) == (99, 100)
@@ -122,6 +128,16 @@ def test_a_run_is_good_only_when_its_exit_its_log_and_its_settings_all_say_so(
         assert said is None
     else:
         assert wrong in said
+
+
+def test_a_run_says_what_the_game_saved_for(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    saved = "\nLogCataclysm: The run record was written for {}: the character at X=1 Y=2 Z=3 facing 0 on floor 1."
+    log = GOOD + saved.format("a fight starting") * 3 + saved.format("a creature dying")
+    command, folder = fake_game(tmp_path, log, 0)
+    assert bench.run_once(command, folder) is None
+    printed = capsys.readouterr().out
+    assert "saved 3 times for a fight starting" in printed
+    assert "saved 1 times for a creature dying" in printed
 
 
 def test_a_run_never_writes_over_another(tmp_path: pathlib.Path) -> None:

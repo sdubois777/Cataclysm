@@ -68,6 +68,34 @@ bool FCataclysmFrameBenchmarkCrowdedCell::RunTest(const FString& Parameters)
 	return true;
 }
 
+/** A group comes in on consecutive frames, and as many come in as die, so the pack neither grows nor runs out. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFrameBenchmarkGroups,
+	"Cataclysm.FrameBenchmark.AGroupComesInTogetherAndAsManyComeInAsDie",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFrameBenchmarkGroups::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFrameBenchmark;
+	int32 Standing = PackSize;
+	int32 Fewest = PackSize;
+	int32 Most = PackSize;
+	int32 Together = 0;
+	int32 MostTogether = 0;
+	for (int32 Frame = 0; Frame < WarmUpFrames + MeasuredFrames; ++Frame)
+	{
+		Standing -= Frame % FramesPerDeath == FramesPerDeath - 1 ? 1 : 0;
+		Together = ArrivesOn(Frame) ? Together + 1 : 0;
+		Standing += ArrivesOn(Frame) ? 1 : 0;
+		MostTogether = FMath::Max(MostTogether, Together);
+		Fewest = FMath::Min(Fewest, Standing);
+		Most = FMath::Max(Most, Standing);
+	}
+	TestEqual(TEXT("a group is this many frames in a row"), MostTogether, GroupSize);
+	TestEqual(TEXT("the pack is never larger than it began"), Most, PackSize);
+	TestEqual(TEXT("and never more than one group short"), Fewest, PackSize - GroupSize);
+	return true;
+}
+
 /** The keys go down on their beat, the aura's once, and the movement key never. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFrameBenchmarkKeys,
 	"Cataclysm.FrameBenchmark.TheAuraIsPressedOnceTheMovementKeyNeverAndTheOthersEveryBeat",

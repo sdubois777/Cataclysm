@@ -27,6 +27,7 @@ that is missing is reported as missing, never as nought.
 from __future__ import annotations
 
 import argparse
+import collections
 import csv
 import dataclasses
 import pathlib
@@ -215,8 +216,10 @@ def report(capture: Capture, most: int = 40) -> str:
         for number, length, over_usual in stalls(capture, measured)[:10]:
             out.append(f"  stall: frame {number}, {length:.0f} ms; most above usual: "
                        + ", ".join(f"{name} +{extra:.1f}" for name, extra in over_usual))
-    out += ["", f"{'cost, ms a frame':<60}{'mean':>9}{'99th':>9}"]
-    out += [f"{name:<60}{mean:>9.3f}{p99:>9.3f}" for name, mean, p99 in costs(capture)[:most]]
+    out += ["", f"{'cost, ms a frame':<60}{'mean':>9}{'99th':>9}{'frames':>9}{'in those':>9}"]
+    for name, mean, p99 in costs(capture)[:most]:
+        there = [value for value in capture.column(name, capture.part(True)) or [] if value > 0.0]
+        out.append(f"{name:<60}{mean:>9.3f}{p99:>9.3f}{len(there):>9}{statistics.fmean(there) if there else 0.0:>9.3f}")
     return "\n".join(out)
 
 
@@ -309,6 +312,8 @@ def run_once(command: Sequence[str], folder: pathlib.Path, most_seconds: float =
     for line in log.splitlines():
         if "FRAME BENCHMARK" in line:
             print("  " + line[line.index("FRAME BENCHMARK"):])
+    for why, times in collections.Counter(re.findall(r"The run record was written for ([^:]+):", log)).most_common():
+        print(f"  saved {times} times for {why}")
     if code != 0:
         return f"the game exited with {code}"
     if "FRAME BENCHMARK DONE" not in log:

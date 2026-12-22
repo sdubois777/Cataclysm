@@ -14,6 +14,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/ScopeLock.h"
 #include "PlatformFeatures.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "SaveGameSystem.h"
 #include "Save/CataclysmDurableFile.h"
 #include "Save/CataclysmSaveRecord.h"
@@ -182,6 +183,9 @@ bool FCataclysmSaveStorage::ToJson(const UCataclysmSaveRecord* Record, FString& 
 		OutError = TEXT("there is no record to write");
 		return false;
 	}
+
+	// NAMED APART FROM THE GATHER in a CSV capture, whose own timer is in `UCataclysmSaveWriter::WriteTheRunRecord`.
+	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(SaveRecordToJson);
 
 	const TSharedRef<FJsonObject> Json = MakeShared<FJsonObject>();
 

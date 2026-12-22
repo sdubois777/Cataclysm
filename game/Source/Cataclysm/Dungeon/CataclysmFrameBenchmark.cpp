@@ -55,6 +55,12 @@ bool CataclysmFrameBenchmark::IsAskedFor(const TCHAR* CommandLine, FString& OutS
 	return FParse::Value(CommandLine, TEXT("-CataclysmBenchmark="), OutScene) && !OutScene.IsEmpty();
 }
 
+bool CataclysmFrameBenchmark::ArrivesOn(int32 Frame)
+{
+	// NOT BEFORE THE FIRST GROUP HAS DIED: the fight begins with the whole pack there.
+	return Frame >= FramesPerGroup && Frame % FramesPerGroup < GroupSize;
+}
+
 bool CataclysmFrameBenchmark::IsKeyDown(ECataclysmAbilitySlot Slot, int32 Frame)
 {
 	if (Frame < 0)
@@ -531,17 +537,20 @@ namespace CataclysmFrameBenchmarkRun
 											  { return !Held.IsValid() || UCataclysmSkillEffects::IsDead(Held.Get()); });
 		if (Run.Frame % FramesPerDeath == FramesPerDeath - 1)
 		{
-			// THE OLDEST DIES, so every creature lives as long as the next: `PackSize` beats.
-			if (Run.Pack.Num() >= PackSize)
+			// THE OLDEST DIES, so every creature lives about as long as the next.
+			if (Run.Pack.Num() > PackSize - GroupSize)
 			{
 				ACataclysmEnemyCharacter* Oldest = Run.Pack[0].Get();
 				Run.Pack.RemoveAt(0);
 				Oldest->HandleDeath();
 				++Run.ScheduledDeaths;
 			}
-			AddToThePack(Run, Mode);
 			KeepTheMinions(Run);
 			KeepTheDrops(Run);
+		}
+		if (ArrivesOn(Run.Frame) && Run.Pack.Num() < PackSize)
+		{
+			AddToThePack(Run, Mode);
 		}
 
 		// AIMED AT EACH OF THE PACK IN TURN, one a second, as a player's cursor moves between them.

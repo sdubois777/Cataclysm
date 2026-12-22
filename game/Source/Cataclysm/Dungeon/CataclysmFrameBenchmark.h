@@ -17,7 +17,7 @@ enum class ECataclysmAbilitySlot : uint8;
  * WHAT IT PLAYS. Floor seed 547 with the Halls layout, which is the floor issue #825 measured on 2026-08-22, with the
  * designed number of creatures on it. A level 100 character with a Death staff, worn gear and spent passive points
  * stands where the most creatures are. `PackSize` creatures fight it. One dies on a fixed beat, through its own death
- * and with its own drops, and one takes its place. `MinionCount` minions fight beside the character, every skill key
+ * and with its own drops, and once `GroupSize` have died a group of that many comes in together. `MinionCount` minions fight beside the character, every skill key
  * but the movement one is pressed on a fixed beat, and dropped items lie on the floor under the ordinary interface.
  *
  * WHY THE GAME'S CLOCK IS FIXED. Every frame advances the game by one sixtieth of a second however long it took, so
@@ -44,8 +44,13 @@ namespace CataclysmFrameBenchmark
 	/** The oldest go once there are more, so the floor does not grow heavier through the run. */
 	constexpr int32 MostDrops = 40;
 
-	/** One creature dies, and one takes its place, this often. */
+	/** One creature dies this often. */
 	constexpr int32 FramesPerDeath = 30;
+
+	/** And this many come in together once as many have died, one a frame. A real pack notices the player within a few
+	 *  frames of each other, and each of them that does can make the game save, so one at a time would hide that. */
+	constexpr int32 GroupSize = 8;
+	constexpr int32 FramesPerGroup = FramesPerDeath * GroupSize;
 
 	/** A skill key goes down at the start of each beat and comes up `KeyHeldFrames` later. */
 	constexpr int32 FramesPerKeyBeat = 60;
@@ -56,6 +61,9 @@ namespace CataclysmFrameBenchmark
 	 * which is every ordinary start of the game.
 	 */
 	CATACLYSM_API bool IsAskedFor(const TCHAR* CommandLine, FString& OutScene);
+
+	/** Whether a creature of a new group comes in on `Frame` of the fight. */
+	CATACLYSM_API bool ArrivesOn(int32 Frame);
 
 	/** Whether `Slot`'s key is down on `Frame` of the fight. Never the movement key, which would leave the pack. The
 	 *  aura key goes down once only, because a second press puts the aura out. */
