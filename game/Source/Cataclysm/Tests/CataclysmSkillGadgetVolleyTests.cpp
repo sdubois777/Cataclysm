@@ -25,7 +25,9 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayEffect.h"
+#include "HAL/IConsoleManager.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
+#include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -673,6 +675,92 @@ bool FCataclysmSkillGadgetVolleyPhalanxTest::RunTest(const FString&)
 		Lost = Losses.Since();
 		TestEqual(TEXT("LEAVING THE NEARER ALONE, struck by the first already"), Lost[0], 0.0f, 0.01f);
 		TestEqual(TEXT("AND STRIKING THE OTHER, WITH THE SAME BLOW"), Lost[1], OneBlow, 0.01f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillGadgetVolleyScattershotTest,
+	"Cataclysm.SkillGadgetVolley.ScattershotsSecondTrapBelongsToTheCastThatPlacedTheFirst",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Impaler's gadget and the two enemies of the test above, for a player who holds the Saboteur's Scattershot, its roll held at
+ * nought: each cast of the volley places its trap and a second one beside it. ALL FOUR SHARE THE VOLLEY'S RECORD, the two of
+ * one cast under that cast's number. So once the first cast's trap has struck the nearer enemy, the second one of the OTHER
+ * cast leaves that enemy alone and strikes the other. Until 2026-12-22 a second trap was in no volley and struck the nearer
+ * again. THE CONTROL: the two traps of an ordinary cast are in none.
+ */
+bool FCataclysmSkillGadgetVolleyScattershotTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillGadgetVolleyTest;
+
+	FVolleyTestWorld Scope;
+	IConsoleVariable* const Roll = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.ScattershotRoll"));
+	if (!TestNotNull(TEXT("a world"), Scope.World) || !TestNotNull(TEXT("set-up: Scattershot's roll can be held"), Roll))
+	{
+		return false;
+	}
+	Roll->Set(0.0f, ECVF_SetByConsole);
+	ON_SCOPE_EXIT
+	{
+		Roll->Set(-1.0f, ECVF_SetByConsole);
+	};
+	UWorld* World = Scope.World;
+	FVolleyTestRig Rig(World, TEXT("War"), TEXT("Spear"));
+	if (!Rig.Holds(*this, ECataclysmAbilitySlot::Heavy, TEXT("Impaler")))
+	{
+		return false;
+	}
+	Rig.Wears({VolleyTestConverts(TEXT("Slot.Heavy")),
+			   {ACataclysmMinion::TrapCopyOnPlaceChanceStat, 10.0f, TEXT("Type.Trap")}});
+	ACataclysmMinion* Gadget = VolleyTestPlace(*this, Rig, ECataclysmAbilitySlot::Heavy);
+	ACataclysmEnemyCharacter* Nearer = VolleyTestEnemy(World, 1.3f, 0.0f);
+	ACataclysmEnemyCharacter* Other = VolleyTestEnemy(World, -1.4f, 0.0f);
+	if (!Gadget || !TestTrue(TEXT("set-up: two enemies"), Nearer && Other)
+		|| !TestEqual(TEXT("set-up: the volley casts at each"), Gadget->FireVolley(), 2))
+	{
+		return false;
+	}
+	const TArray<ACataclysmMinion*> Traps = ACataclysmMinion::TrapsStandingOf(Rig.Player);
+	if (!TestEqual(TEXT("each cast places its trap and a second one"), Traps.Num(), 4))
+	{
+		return false;
+	}
+	const FCataclysmCastOfAVolley One = Traps[0]->PlacedByACastOfAVolley;
+	const FCataclysmCastOfAVolley Two = Traps[2]->PlacedByACastOfAVolley;
+	const auto IsOf = [](const ACataclysmMinion* Trap, const FCataclysmCastOfAVolley& Which)
+	{
+		return Trap->PlacedByACastOfAVolley.Volley == Which.Volley
+			&& Trap->PlacedByACastOfAVolley.CastNumber == Which.CastNumber;
+	};
+	TestTrue(TEXT("set-up: two casts of one volley"),
+			 One.Volley.IsValid() && One.Volley == Two.Volley && One.CastNumber != Two.CastNumber);
+	TestTrue(TEXT("THE FIRST CAST'S SECOND TRAP IS THAT CAST'S"), IsOf(Traps[1], One));
+	TestTrue(TEXT("AND THE OTHER CAST'S IS THE OTHER'S"), IsOf(Traps[3], Two));
+
+	// THE OTHER CAST'S SECOND TRAP AT THE GADGET'S FEET, where the enemies are in its reach.
+	Traps[3]->SetActorLocation(Traps[0]->GetActorLocation());
+	VolleyTestPass(World, 2.0f);
+	FVolleyTestLosses Losses({Nearer, Other});
+	TestTrue(TEXT("armed, the first trap goes off"), Traps[0]->StepSkillTrap());
+	TArray<float> Lost = Losses.Since();
+	const float OneBlow = Lost[0];
+	TestTrue(TEXT("for the nearer enemy"), OneBlow > 0.0f);
+	TestTrue(TEXT("THE OTHER CAST'S SECOND TRAP GOES OFF"), Traps[3]->StepSkillTrap());
+	Lost = Losses.Since();
+	TestEqual(TEXT("LEAVING THE NEARER ALONE, struck by the first cast's already"), Lost[0], 0.0f, 0.01f);
+	TestEqual(TEXT("AND STRIKING THE OTHER, WITH THE SAME BLOW"), Lost[1], OneBlow, 0.01f);
+
+	for (ACataclysmMinion* Each : ACataclysmMinion::TrapsStandingOf(Rig.Player))
+	{
+		Each->Destroy();
+	}
+	TestTrue(TEXT("control: an ordinary cast"), Gadget->CastPlayersSkillFromHere());
+	const TArray<ACataclysmMinion*> Ordinary = ACataclysmMinion::TrapsStandingOf(Rig.Player);
+	TestEqual(TEXT("control: places two as well"), Ordinary.Num(), 2);
+	for (const ACataclysmMinion* Each : Ordinary)
+	{
+		TestFalse(TEXT("control: of no volley"), Each->PlacedByACastOfAVolley.Volley.IsValid());
 	}
 	return true;
 }

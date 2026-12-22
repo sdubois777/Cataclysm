@@ -549,8 +549,9 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditKeptTrapWaitsTest,
 {
 	using namespace CataclysmSaboteurTreeEditTest;
 	// TWO PLAYERS 200 M APART: the first keeps its traps by Reinforced Housing, the second by the enchantment "Triggered
-	// traps have a chance to reset and rearm instead of being consumed" at 100. BOTH hold everything that used to bring a
-	// kept trap back at once: ten times the arming speed, Chain Reaction (the nearest trap within 8 m goes off too) and the
+	// traps have a chance to reset and rearm after 3 seconds instead of being consumed" at 100. BOTH hold everything that
+	// used to bring a kept trap back at once: ten times the arming speed, Chain Reaction (the nearest trap within 8 m goes
+	// off too) and the
 	// shockwave enchantment (a trap going off arms every trap within 15 m). Each has two Gut Wires 6 m apart, an enemy a
 	// metre from each, and a Proximity Mine 12 m south of the first wire, out of the chain's reach, with no enemy near.
 	// ONLY THE FIRST WIRE IS STEPPED AT THE START: the chain sets off the second and the shockwave arms the mine, which are
@@ -1493,6 +1494,100 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditScattershotTest,
 	Roll.Set(0.0f);
 	Player.Holds({Chance, {ACataclysmMinion::TrapMostActiveStat, 1.0f}});
 	TestEqual(TEXT("control: nor does any trap under Precision Placement"), PlacedOf(Wire, /*bReserves=*/true), 1);
+	return true;
+}
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditStandingWireTest,
+	"Cataclysm.SaboteurTreeEdit.ASecondWireAndACopyOfOneThatIsNotUsedUpCutEachEnemyOnceToo")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// GUT WIRE'S ENCHANTMENT, "Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5 seconds",
+	// WITH ITS OTHER ONE, by which a cut strikes every enemy within 1 metre of the one crossing. The wire is placed with the
+	// row the first gives it, as the skill's use places it. Scattershot brings a second, and a copy is laid. EACH OF THE
+	// THREE cuts the enemy crossing it and the one beside, goes on standing, and does not go off again for either; and a save
+	// says that it stands for each enemy once. Until 2026-12-22 only the first kept a record of the enemy beside, so the
+	// second wire and the copy went off for that one again. THE CONTROL: a plain wire is used up by the first enemy.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	const FTreeEditScattershotRoll Roll(0.0f);
+	FCataclysmWeaponSkill Plain;
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable())
+		|| !TestNotNull(TEXT("set-up: Scattershot's roll can be held"), Roll.Variable)
+		|| !TreeEditTrapRow(*this, TreeEditGutWire, Plain))
+	{
+		return false;
+	}
+	FCataclysmWeaponSkill Standing = Plain;
+	Standing.Params.TrapLifeSeconds = 5.0f;
+	Standing.Params.bTrapStrikesEach = true;
+	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
+	const FTreeEditRow EveryoneInReach{UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat, 360.0f};
+	Player.Holds({{ACataclysmMinion::TrapCopyOnPlaceChanceStat, 10.0f}, EveryoneInReach});
+	ACataclysmMinion* const First = ACataclysmMinion::PlaceRowTrap(Player.Character, Standing, North);
+	const TArray<ACataclysmMinion*> Both = ACataclysmMinion::TrapsStandingOf(Player.Character);
+	ACataclysmMinion* const Copy = ACataclysmMinion::PlaceSkillTrapCopy(
+		Player.Character, Player.System->LastTrapPlaced(), -North, /*Reserve=*/1.0f, /*LifetimeSeconds=*/4.0f);
+	if (!TestNotNull(TEXT("set-up: a Gut Wire is placed"), First)
+		|| !TestEqual(TEXT("set-up: with Scattershot's second"), Both.Num(), 2)
+		|| !TestNotNull(TEXT("set-up: and a copy"), Copy))
+	{
+		return false;
+	}
+
+	// ONE METRE FROM THE WIRE, AND 0.9 METRES BESIDE THAT ONE; both within the wire's 1.5 metres.
+	const auto TwoAt = [&](const ACataclysmMinion* Wire)
+	{
+		const FVector Ahead = Wire->GetActorLocation() + FVector(TreeEditMetre, 0.0f, 0.0f);
+		return TArray<ACataclysmEnemyCharacter*>{
+			TreeEditCreature(In.World, Ahead), TreeEditCreature(In.World, Ahead + FVector(0.0f, 0.9f * TreeEditMetre, 0.0f))};
+	};
+	struct FNamedWire
+	{
+		ACataclysmMinion* Trap = nullptr;
+		const TCHAR* Value = nullptr;
+	};
+	const FNamedWire Wires[] = {
+		{First, TEXT("the wire")}, {Both[1], TEXT("Scattershot's second")}, {Copy, TEXT("the copy")}};
+	for (const FNamedWire& Each : Wires)
+	{
+		ACataclysmMinion* const Wire = Each.Trap;
+		const TArray<ACataclysmEnemyCharacter*> Two = TwoAt(Wire);
+		if (!TestFalse(TEXT("set-up: two creatures"), Two.Contains(nullptr))
+			|| !TestTrue(*FString::Printf(TEXT("%s goes off for an enemy crossing it"), Each.Value), Wire->StepSkillTrap()))
+		{
+			return false;
+		}
+		TestTrue(*FString::Printf(TEXT("%s cuts that one"), Each.Value), TreeEditTakenFrom(Two[0]) > 0.0f);
+		TestTrue(*FString::Printf(TEXT("%s cuts the one beside it"), Each.Value), TreeEditTakenFrom(Two[1]) > 0.0f);
+		TestFalse(*FString::Printf(TEXT("%s is not used up"), Each.Value), TreeEditGone(Wire));
+		TestFalse(*FString::Printf(TEXT("%s goes off again for neither"), Each.Value), Wire->StepSkillTrap());
+		TestEqual(*FString::Printf(TEXT("%s has gone off once"), Each.Value), Wire->SkillTrapTriggersMade, 1);
+		TestTrue(*FString::Printf(TEXT("a save says how %s stands"), Each.Value),
+				 FCataclysmSaveGather::MinionFrom(*Wire).bSkillTrapStaysForEach);
+		// GONE BEFORE THE NEXT, which may stand within reach of the same place.
+		for (ACataclysmEnemyCharacter* Creature : Two)
+		{
+			Creature->Destroy();
+		}
+	}
+
+	Player.Holds({EveryoneInReach});
+	const TWeakObjectPtr<ACataclysmMinion> Used = ACataclysmMinion::PlaceRowTrap(Player.Character, Plain, North * 2.0f);
+	if (!TestTrue(TEXT("set-up: a plain wire"), Used.IsValid()))
+	{
+		return false;
+	}
+	const TArray<ACataclysmEnemyCharacter*> Two = TwoAt(Used.Get());
+	if (!TestFalse(TEXT("set-up: two more creatures"), Two.Contains(nullptr)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("control: a plain wire goes off"), Used->StepSkillTrap());
+	TestTrue(TEXT("control: and is used up"), TreeEditGone(Used));
 	return true;
 }
 

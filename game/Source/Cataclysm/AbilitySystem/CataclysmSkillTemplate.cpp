@@ -4111,7 +4111,8 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 			Place = ThrownLandingWithin(ThrownCm);
 		}
 		// AND STANDING FOR EACH ENEMY ONCE, FOR A TIME, INSTEAD OF BEING USED UP BY THE FIRST, while
-		// `trap_cuts_each_for_seconds` gives this skill a figure (WAR-DAG-H-2, 2026-12-21).
+		// `trap_cuts_each_for_seconds` gives this skill a figure (WAR-DAG-H-2, 2026-12-21). THE TRAP TAKES IT FROM THE ROW
+		// (`ACataclysmMinion::CastAs`), so a second one Scattershot places stands so too.
 		FCataclysmWeaponSkill ItsRow = RowForItsTrap();
 		const float CutsEachSeconds = TrapCutsEachForSeconds();
 		if (CutsEachSeconds > 0.0f)
@@ -4121,10 +4122,6 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 		}
 		ACataclysmMinion* Placed = ACataclysmMinion::PlaceRowTrap(Self, ItsRow, Place);
 		PutInItsVolley(Placed);
-		if (Placed && CutsEachSeconds > 0.0f)
-		{
-			Placed->StayForEachEnemyOnce();
-		}
 		if (Placed && WornRearmSeconds > 0.0f)
 		{
 			Placed->WearOn(Self, WornRearmSeconds);
@@ -4316,6 +4313,11 @@ void UCataclysmSkillTemplate::PutInItsVolley(ACataclysmMinion* Trap) const
 	if (Trap && Which)
 	{
 		Trap->PlacedByACastOfAVolley = *Which;
+		// AND THE SECOND TRAP SCATTERSHOT BROUGHT, which this cast placed too (2026-12-22).
+		if (ACataclysmMinion* const Second = Trap->ScattershotsSecond.Get())
+		{
+			Second->PlacedByACastOfAVolley = *Which;
+		}
 	}
 }
 

@@ -31,7 +31,8 @@
 
 /**
  * Skill traps, layer 4: five hooks on a trap's own blow. Ruled 2026-10-21 by the coordinating session (F1 to F12), for
- * "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed", "Traps deal 100%-200% increased
+ * "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds instead of being consumed", "Traps deal
+ * 100%-200% increased
  * damage to the first enemy that triggers them", "Traps deal bonus damage equal to 5%-10% of the triggering enemy's
  * maximum HP", "Traps deal 30%-50% of their damage as a DoT over 3 seconds to triggered enemies" and "Enemies killed by
  * traps explode, dealing 50%-100% of the trap's damage to all enemies within 4 meters". In layer 1's group,
@@ -405,7 +406,7 @@ namespace CataclysmTrapBlowHookTest
 	bool TestClass::RunTest(const FString& Parameters)
 
 // ==========================================================================
-// 30. "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed" (F1 to F3)
+// 30. "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds instead of being consumed" (F1 to F3)
 // ==========================================================================
 
 CATACLYSM_TEST(FCataclysmTrapBlowHookRearmTest,

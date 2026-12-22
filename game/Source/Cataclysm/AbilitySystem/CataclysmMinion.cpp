@@ -5036,6 +5036,13 @@ void ACataclysmMinion::CastAs(const FCataclysmPlacedTrap& Trap)
 		SkillTrapOwnRow = Trap.OwnRow;
 		SkillTrapOwnRow.Slot = Trap.Slot;
 		SkillTrapOwnRow.Params.bPlacesTrap = false;
+		// AND ITS OWN RECORD OF WHOM IT CUT, for a placed trap that is not used up (Gut Wire's WAR-DAG-H-2). HERE, so the
+		// wire a press places, Scattershot's second and a copy are alike. NOT FOR A LEFT TRAP: Vanishing Trap's blades strike
+		// only the enemy that sets them off, and their own row says how they stand.
+		if (Trap.OwnRow.Params.bTrapStrikesEach && !Trap.bOwnRowIsALeftTrap)
+		{
+			StayForEachEnemyOnce();
+		}
 	}
 }
 
@@ -5295,7 +5302,7 @@ ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclys
 	FVector Near = FVector::ZeroVector;
 	if (!Beside && ScattershotBringsASecondTrap(Player, Placed, Near))
 	{
-		PlaceRowTrap(Player, Row, Near, bReservesFervour, /*Beside=*/Placed);
+		Placed->ScattershotsSecond = PlaceRowTrap(Player, Row, Near, bReservesFervour, /*Beside=*/Placed);
 	}
 	return Placed;
 }
@@ -5604,8 +5611,8 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	// (b), 2026-12-03; the 3 seconds since the owner's approval of 2026-12-21). HELD ONCE, on this trap, and released with
 	// it; every trigger after it keeps the trap and takes nothing. ASKED AGAIN AT A LATER TRIGGER ONLY WHEN IT WAS NEVER
 	// HELD, for a trap the rearm roll below kept after the reserve had no room.
-	// OR IT REARMS, "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed" (traps layer 4,
-	// F1 to F3): ROLLED AT EVERY TRIGGER, after the event above, which is raised at every trigger.
+	// OR IT REARMS, "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds instead of being consumed"
+	// (traps layer 4, F1 to F3): ROLLED AT EVERY TRIGGER, after the event above, which is raised at every trigger.
 	// EITHER WAY IT STAYS where it is and is ARMED AGAIN AFTER `SkillTrapKeptSeconds`, which nothing shortens
 	// (`WaitsAfterATrigger`): until 2026-12-21 the ordinary arming time, nought under Hair Trigger. It keeps the life span it
 	// was placed with and still counts among its player's traps; and, not used up, it is not kept among the used-up traps, so

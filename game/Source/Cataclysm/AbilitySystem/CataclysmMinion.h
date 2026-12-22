@@ -650,6 +650,13 @@ public:
 	/** For a trap a cast of a gadget's volley placed: that cast. Set by `UCataclysmSkillTemplate::PutInItsVolley`. */
 	FCataclysmCastOfAVolley PlacedByACastOfAVolley;
 
+	/**
+	 * The second trap Scattershot placed beside this one, a trap that holds its own row (`PlaceRowTrap`), or null. The cast
+	 * that placed this one placed it too, so `UCataclysmSkillTemplate::PutInItsVolley` puts both in the volley: "the traps
+	 * of one volley share one record" (2026-12-21) holds for the second as well.
+	 */
+	TWeakObjectPtr<ACataclysmMinion> ScattershotsSecond;
+
 	/** How many volleys it has fired. Read by tests. */
 	int32 VolleysFired = 0;
 
@@ -2288,7 +2295,8 @@ public:
 	 * (`UCataclysmSkillTemplate::TrapCutsEachForSecondsStat`, WAR-DAG-H-2, 2026-12-21). Its row strikes each enemy once from
 	 * now on (`SkillTrapStrikesEachEnemyOnce`), and every blow it lands is kept in a record of its own
 	 * (`WentOffTogetherWith`), so an enemy it cut beside the one that set it off is not cut again. NOT LIFTED BY
-	 * `can_shotgun`: "once each" is the sentence. Its life is the caller's.
+	 * `can_shotgun`: "once each" is the sentence. Its life is the caller's. CALLED BY `CastAs`, so Scattershot's second wire
+	 * and every copy of one keep such a record too (2026-12-22), and by a load.
 	 */
 	void StayForEachEnemyOnce();
 
@@ -2481,12 +2489,12 @@ public:
 	 * stat of the player asked with `Type.Trap` alone, as layer 3's reads are, so a row requiring nothing or `Type.Trap`
 	 * reaches it. No gameplay attribute and no base.
 	 *
-	 * "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed" is `TrapRearmChanceStat`, a
-	 * chance in per cent ROLLED AT EVERY TRIGGER (F2). A trap that passes STAYS where it is, unarmed, and ARMS AGAIN after
-	 * `SkillTrapKeptSeconds`, as every trap that is kept does since 2026-12-21 (the ordinary arming time until then), so it
-	 * cannot trigger twice on one step; its life span runs on from its placing and it still counts among its player's traps
-	 * (F1). Its `trap_triggered` is raised as at every trigger, and it is not
-	 * kept among its player's used-up traps, since it is not used up (F3).
+	 * "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds instead of being consumed" is
+	 * `TrapRearmChanceStat`, a chance in per cent ROLLED AT EVERY TRIGGER (F2). A trap that passes STAYS where it is,
+	 * unarmed, and ARMS AGAIN after `SkillTrapKeptSeconds`, as every trap that is kept does since 2026-12-21 (the ordinary
+	 * arming time until then), so it cannot trigger twice on one step; its life span runs on from its placing and it still
+	 * counts among its player's traps (F1). Its `trap_triggered` is raised as at every trigger, and it is not kept among its
+	 * player's used-up traps, since it is not used up (F3).
 	 *
 	 * "Traps deal 100%-200% increased damage to the first enemy that triggers them" is `TrapDamageToTriggeringEnemyStat`,
 	 * an increase joined to the trap rows' increases on every blow of a trigger's cast on THE ENEMY THAT SET THAT TRIGGER

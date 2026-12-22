@@ -2011,7 +2011,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("mana_reserve_percent_less"),
 		TEXT("mana_reserve"),
 		// Traps layer 4, ruled 2026-10-21 (F1 to F9), for "Triggered traps have a
-		// 25%-50% chance to reset and rearm instead of being consumed", "Traps deal
+		// 25%-50% chance to reset and rearm after 3 seconds instead of being
+		// consumed", "Traps deal
 		// 100%-200% increased damage to the first enemy that triggers them",
 		// "Traps deal bonus damage equal to 5%-10% of the triggering enemy's
 		// maximum HP" and "Traps deal 30%-50% of their damage as a DoT over 3

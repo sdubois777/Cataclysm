@@ -156,7 +156,7 @@ namespace CataclysmTrapSelfBlastTest
 		return {FName(UCataclysmDeployableSelfBlast::FlagStat), 1.0f, ECataclysmStatBucket::Flat, nullptr};
 	}
 
-	/** "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed" at 100, layer 4's row. */
+	/** "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds instead of being consumed" at 100. */
 	FTrapSelfBlastStat TrapSelfBlastRearmsAlways()
 	{
 		return {FName(ACataclysmMinion::TrapRearmChanceStat), 100.0f, ECataclysmStatBucket::Flat, TEXT("Type.Trap")};
