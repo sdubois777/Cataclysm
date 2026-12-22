@@ -10,6 +10,7 @@
 // player's skill row is read. Issue #519.
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -1228,7 +1229,7 @@ bool ACataclysmBruteCharacter::ResolveBody(bool bIncludeAnimation)
 	}
 
 	USkeletalMesh* Body = Cast<USkeletalMesh>(
-		FSoftObjectPath(BodyMeshPath).TryLoad());
+		CataclysmArtLookup::TryLoad(BodyMeshPath));
 
 	if (!Body)
 	{
@@ -1237,7 +1238,7 @@ bool ACataclysmBruteCharacter::ResolveBody(bool bIncludeAnimation)
 		// clone and in continuous integration. The placeholder cylinder the base
 		// class made stays visible, so the Brute is still there to fight -- it
 		// just looks like every other enemy.
-		UE_LOG(LogCataclysm, Warning,
+		UE_CLOG(CataclysmArtLookup::FirstTimeMissing(BodyMeshPath), LogCataclysm, Warning,
 			TEXT("Brute art not found at %s, so it is keeping the placeholder "
 				 "cylinder. This is expected without the Paragon Rampage pack; "
 				 "see game/docs/enemy-source-assets.md."),
