@@ -7,6 +7,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -127,11 +128,18 @@ namespace CataclysmVoidNexusTest
 			return Boss;
 		}
 
-		/** Gives the player `Most` health, all of it, and no healing, so what a blow takes is what is missing. */
+		/**
+		 * Gives the player `Most` health, all of it, no healing, and nothing that makes a blow miss or takes it first, so
+		 * what a blow takes is what is missing.
+		 */
 		void GiveThePlayerHealth(float Most = 1.0e6f) const
 		{
 			using Vital = UCataclysmVitalAttributeSet;
+			using Combat = UCataclysmCombatAttributeSet;
 			UAbilitySystemComponent* System = Player->GetAbilitySystemComponent();
+			System->SetNumericAttributeBase(Combat::GetEvasionAttribute(), 0.0f);
+			System->SetNumericAttributeBase(Combat::GetBlockChanceAttribute(), 0.0f);
+			System->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(), 0.0f);
 			System->SetNumericAttributeBase(Vital::GetHealthRegenAttribute(), 0.0f);
 			System->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), Most);
 			System->SetNumericAttributeBase(Vital::GetHealthAttribute(), Most);
@@ -186,7 +194,10 @@ namespace CataclysmVoidNexusTest
 		ACataclysmPlayerCharacter* Player = nullptr;
 	};
 
-	/** The Nexus in its room with a player who can live through all of it, and its brain taken away unless asked for. */
+	/**
+	 * The Nexus in its room, an ordinary hit of its worth 100 times what its rarity makes of it, with a player who can live
+	 * through all of it, and its brain taken away unless asked for.
+	 */
 	inline ACataclysmVoidNexusCharacter* StandTheNexus(FAutomationTestBase& Test, FNexusFight& Fight, bool bWithItsBrain)
 	{
 		ACataclysmVoidNexusCharacter* Boss = Fight.Player ? Fight.Stand<ACataclysmVoidNexusCharacter>() : nullptr;
@@ -195,6 +206,9 @@ namespace CataclysmVoidNexusTest
 			return nullptr;
 		}
 		Fight.GiveThePlayerHealth();
+		// A CREATURE'S ATTACK DAMAGE IS 0 UNTIL IT IS GIVEN ONE, which the dungeon does in play: without it every hit here
+		// takes nothing, and no error says so.
+		Boss->SetAttackDamage(100.0f);
 		if (!bWithItsBrain)
 		{
 			// SO THAT NOTHING IT CHOOSES ITSELF LANDS in the time a test measures.

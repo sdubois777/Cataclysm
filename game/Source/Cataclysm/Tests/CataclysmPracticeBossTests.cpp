@@ -428,7 +428,7 @@ namespace CataclysmPracticeBossTest
 /**
  * A fight begun on floor 3 of a campaign's dungeon: both records are on disk with the walk and its floor, the level then
  * writes nothing more, and the player is in a new run on day 0 that faces only the Void, in the Nexus's room with its five
- * seals, with the Void Nexus in the middle at the Cataclysm Boss rung. Prints "PRACTICE BEGUN".
+ * seals, with the Void Nexus in the middle at the Cataclysm Boss rung, its hits worth something. Prints "PRACTICE BEGUN".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPracticeFromAWalkTest,
 	"Cataclysm.VoidNexus.APracticeFightFromAWalkWritesTheCampaignAndStandsTheNexusInItsRoom",
@@ -476,10 +476,13 @@ bool FCataclysmPracticeFromAWalkTest::RunTest(const FString&)
 	const double OffTheMiddle =
 		Boss && Room ? FVector::Dist2D(Boss->GetActorLocation(), Room->GetActorLocation()) : -1.0;
 	TestEqual(TEXT("**in the middle of the room**"), OffTheMiddle, 0.0, 1.0);
+	// A CREATURE'S ATTACK DAMAGE IS 0 UNTIL IT IS GIVEN ONE, and a boss without it hits for nothing with no error to say so.
+	const float ItsHit = UCataclysmSkillEffects::WeaponDamageOf(Boss ? Boss->GetAbilitySystemComponent() : nullptr);
+	TestTrue(FString::Printf(TEXT("**and an ordinary hit of its is worth something (%.1f)**"), ItsHit), ItsHit > 1.0f);
 	AddInfo(FString::Printf(TEXT("PRACTICE BEGUN: the campaign written in dungeon %d on floor %d at level %d; the boss is %s "
-								 "at rung %d, %.2f cm off the middle; while it lasts: %s"),
+								 "at rung %d, %.2f cm off the middle, its ordinary hit worth %.1f; while it lasts: %s"),
 							Run->CurrentDungeonId, Run->Floor.Floor, Character->Level, *GetNameSafe(Boss),
-							Boss ? Boss->RarityStep : -1, OffTheMiddle, *PracticeHeld(Level, *Instance)));
+							Boss ? Boss->RarityStep : -1, OffTheMiddle, ItsHit, *PracticeHeld(Level, *Instance)));
 	return true;
 }
 
