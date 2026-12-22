@@ -47,8 +47,8 @@ have it implement anything, just propose 5-10 new enchantments per skill for dem
   WS4d (#3044, "every War row has a shape"); the Death weapon skills merged in #2940.
 - **Caveats on "built"**, none of which removes a skill:
   - **War is built and drawn, and War weapons are met in play.** War is one of the Cataclysms a run can face:
-    `UCataclysmRoster::Built()` lists Demonic, Death and War since #3138 (2026-12-03); a War dungeon is still filled with
-    Demonic creatures. War weapons drop and can be chosen when a character is made. The owner, 2026-12-04: "I see war
+    `UCataclysmRoster::Built()` has listed War since #3138 (2026-12-03), and War dungeons have War's own creatures since
+    2026-12-12. War weapons drop and can be chosen when a character is made. The owner, 2026-12-04: "I see war
     weapons all the time btw. I can also select a war weapons when I create a character". **Until 2026-12-04 this caveat
     said that War was out of the draw and that a player does not meet War weapons in play; both were wrong.**
   - **Issue #3043** lists War behaviours that only a keypress in the packaged game can check (Fortify, Iron Skin,

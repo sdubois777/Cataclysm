@@ -104,7 +104,9 @@ HEAVY_ROWS = (
                      'Radius=3; Angle=90; Burn=1; ConsumeBurn=1; MoreDamagePer=50; ScalingSource=Consume'),
              description=('Draw a burning cut across everything in front of you. Any enemy already alight has their fire consumed and takes 50% more damage for it, and the whole arc is set alight anew behind the blade.',
                           'Draw a burning cut across everything in front of you. Any enemy already alight has their fire consumed and takes 50% more damage for it, and the whole arc is set alight anew behind the blade.')),
-    HeavyRow('Sundering Arc', 1.8, cooldown=(1.8, 0), mana=(18, 14), damage=(250, 307),
+    # SUNDERING ARC'S AFTER-VALUE SINCE 2026-12-22, written by `apply_void_joins_the_first_draw_2026_12_22` (307 until
+    # then), as Molten Cleave's below follows its later script.
+    HeavyRow('Sundering Arc', 1.8, cooldown=(1.8, 0), mana=(18, 14), damage=(250, 309),
              params=('Radius=4; Angle=120; Ailment=Bleed; MoreAgainstHeavilyArmoured=20',
                      'Radius=4; Angle=120; Ailment=Bleed; MoreAgainstHeavilyArmoured=20'),
              description=('Swing your greataxe in a brutal horizontal arc that hits all enemies in a wide cone, dealing massive damage and applying a bleed to each target hit. Heavily armored enemies take 20% more damage from this attack.',

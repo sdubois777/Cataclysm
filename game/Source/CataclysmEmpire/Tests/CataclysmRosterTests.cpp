@@ -366,13 +366,14 @@ bool FCataclysmRosterAdjacentSeedsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("every unbuilt Cataclysm is the first unbuilt one for some character"),
 			  FirstsUnbuilt.Num(), UnbuiltCount);
 
-	// ONE IN `BuiltCount` NEIGHBOURING PAIRS SHARE A FIRST BY CHANCE -- 133 of
-	// 400 with three built -- and one in `UnbuiltCount` a first unbuilt one, 80
-	// with five. A generator that had not been mixed would give 400 for both,
+	// ONE IN `BuiltCount` NEIGHBOURING PAIRS SHARE A FIRST BY CHANCE -- 100 of
+	// 400 with four built -- and one in `UnbuiltCount` a first unbuilt one, 100
+	// with four. A generator that had not been mixed would give 400 for both,
 	// so twice the chance figure still tells the two apart. The Python copy of
 	// the generator in `tools/tests/test_a_character_keeps_its_cataclysm_draw.py`
-	// gives 130 and 105 with the three built (Demonic, Death and War, since
-	// 2026-12-03), and gave 205 and 84 with the two built from 2026-11-26.
+	// gives 90 and 133 with the four built (Demonic, Death, War and the Void,
+	// since 2026-12-22), 130 and 105 with the three built from 2026-12-03, and
+	// gave 205 and 84 with the two built from 2026-11-26.
 	const int32 ChanceFirst = 400 / FMath::Max(BuiltCount, 1);
 	TestTrue(FString::Printf(
 		TEXT("neighbouring seeds share a first Cataclysm %d times in 400, "
@@ -399,22 +400,24 @@ bool FCataclysmRosterAdjacentSeedsTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterBuiltNamesTest,
-	"Cataclysm.Roster.TheBuiltCataclysmsAreDemonicDeathAndWar",
+	"Cataclysm.Roster.TheBuiltCataclysmsAreDemonicDeathWarAndTheVoid",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * WHICH CATACLYSMS ARE BUILT, BY NAME: Demonic, Death and War. War was taken off the list on 2026-11-26, the project
- * owner play-testing ("it put me in the war cataclysm, which as far as i'm aware is not built yet"), and put back on
- * 2026-12-03, when the owner chose "Count War as built now". Every other roster test reads `Built` and its count, so
- * none of them would notice War taken off the list again; this one does. When another Cataclysm is built, it changes
- * here with the list. THE CONTROL: a Cataclysm nobody counts as built, Pestilence, is not built either.
+ * WHICH CATACLYSMS ARE BUILT, BY NAME: Demonic, Death, War and the Void. War was taken off the list on 2026-11-26, the
+ * project owner play-testing ("it put me in the war cataclysm, which as far as i'm aware is not built yet"), and put back
+ * on 2026-12-03, when the owner chose "Count War as built now". The Void joined on 2026-12-22. Every other roster test
+ * reads `Built` and its count, so none of them would notice one taken off the list again; this one does. When another
+ * Cataclysm is built, it changes here with the list. THE CONTROL: a Cataclysm nobody counts as built, Pestilence, is not
+ * built either.
  */
 bool FCataclysmRosterBuiltNamesTest::RunTest(const FString& Parameters)
 {
-	TestEqual(TEXT("three Cataclysms are built"), UCataclysmRoster::Built().Num(), 3);
+	TestEqual(TEXT("four Cataclysms are built"), UCataclysmRoster::Built().Num(), 4);
 	TestTrue(TEXT("Demonic is built"), UCataclysmRoster::IsBuilt(ECataclysmType::Demonic));
 	TestTrue(TEXT("Death is built"), UCataclysmRoster::IsBuilt(ECataclysmType::Death));
 	TestTrue(TEXT("War is built, since the owner's choice of 2026-12-03"), UCataclysmRoster::IsBuilt(ECataclysmType::War));
+	TestTrue(TEXT("the Void is built, since 2026-12-22"), UCataclysmRoster::IsBuilt(ECataclysmType::Void));
 	TestFalse(TEXT("CONTROL: Pestilence is not built"), UCataclysmRoster::IsBuilt(ECataclysmType::Pestilence));
 
 	// AND THE TESTS' OVERRIDE (`FCataclysmBuiltCataclysmsForTests`), which fixed-seed tests hold: inside its scope the
@@ -432,7 +435,7 @@ bool FCataclysmRosterBuiltNamesTest::RunTest(const FString& Parameters)
 			&& !UCataclysmRoster::IsBuilt(ECataclysmType::Pestilence));
 	}
 	TestTrue(TEXT("once every override is gone War is built"), UCataclysmRoster::IsBuilt(ECataclysmType::War));
-	TestEqual(TEXT("and three are built again"), UCataclysmRoster::Built().Num(), 3);
+	TestEqual(TEXT("and four are built again"), UCataclysmRoster::Built().Num(), 4);
 	return true;
 }
 
@@ -446,10 +449,9 @@ bool FCataclysmRosterOnlyBuiltAtLowTiersTest::RunTest(const FString& Parameters)
 
 	const int32 BuiltCount = UCataclysmRoster::Built().Num();
 
-	// SET-UP: THE LIST IS A LIST OF CATACLYSMS. Three -- Demonic, Death and War,
-	// War put back on 2026-12-03 -- but written against the count, so building
-	// another is the one line in `Built` and not a second one here.
-	// `TheBuiltCataclysmsAreDemonicDeathAndWar` pins the names.
+	// SET-UP: THE LIST IS A LIST OF CATACLYSMS. Written against the count, so
+	// building another is the one line in `Built` and not a second one here.
+	// `TheBuiltCataclysmsAreDemonicDeathWarAndTheVoid` pins the names.
 	TestTrue(FString::Printf(TEXT("set-up: some Cataclysms are built (%d)"), BuiltCount),
 			 BuiltCount > 0 && BuiltCount <= UCataclysmRoster::Count);
 	TestEqual(TEXT("set-up: no built Cataclysm is listed twice"),
@@ -510,7 +512,7 @@ bool FCataclysmRosterUnbuiltAfterBuiltTest::RunTest(const FString& Parameters)
 		return true;
 	}
 
-	// THE FIRST TIER THAT NEEDS MORE THAN THE BUILT ONES -- tier 4 with three
+	// THE FIRST TIER THAT NEEDS MORE THAN THE BUILT ONES -- tier 5 with four
 	// built. Its first `BuiltCount` are the built ones, every one of them, and
 	// the one it adds is not built.
 	const int32 Tier = BuiltCount + 1;

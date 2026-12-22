@@ -82,7 +82,6 @@
  "tools/tests/test_apply_skirmish_split.py": 1.2,
  "tools/tests/test_apply_thrown_axe_gravepoint_emberhaul.py": 1.8,
  "tools/tests/test_apply_thrown_mine.py": 1.7,
- "tools/tests/test_apply_war_squads_heavy_share.py": 3.5,
  "tools/tests/test_bosses_placed_and_paid.py": 2.2,
  "tools/tests/test_brutes_heart_six_resistance_rows.py": 3.0,
  "tools/tests/test_brutes_heart_six_rows.py": 3.2,

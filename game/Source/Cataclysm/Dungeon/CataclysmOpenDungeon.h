@@ -14,8 +14,8 @@ class UWorld;
  * tier. For playing and checking one Cataclysm's creatures and floor modifiers.
  *
  * WHY IT EXISTS. A run faces the Cataclysms its character's seed draws, the built ones first (`UCataclysmRoster::
- * Built`), so nobody meets a Cataclysm while it is being built: with three built, no run below difficulty tier 4 can
- * draw the Void. `Cataclysm.EmpireBegin` chooses a tier and not a Cataclysm, and `Cataclysm.EnterDungeon` enters a
+ * Built`), so nobody meets a Cataclysm while it is being built: with four built, no run below difficulty tier 5 can
+ * draw a fifth. `Cataclysm.EmpireBegin` chooses a tier and not a Cataclysm, and `Cataclysm.EnterDungeon` enters a
  * dungeon already on the map by its number.
  *
  * WHAT IT DOES. It begins a fresh empire run that faces that one Cataclysm (`UCataclysmGameInstance::

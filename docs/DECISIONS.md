@@ -2,6 +2,51 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Void is one of the Cataclysms a character meets first: Demonic, Death, War and the Void
+
+**SAID FIRST.** Nobody has played a campaign against it. Its caster who pulls is not built, because the owner has yet to add the model
+"Paragon: Gideon", and Demonic creatures fill the places the Void has no creature of its own for.
+
+**WHY NOW.** The owner asked for the rest of the Void on 2026-12-22, and this is step 7b of the Void plan they approved on 2026-12-21.
+It waited for the Void's boss, its room, its two creatures and the rule that removes void stacks. All of them are in. The rule is
+the owner's of 2026-11-26: "yeah only draw the ones that are built."
+
+**WHAT A CAMPAIGN DOES NOW.**
+
+| Campaign | The Cataclysms it faces |
+| :-- | :-- |
+| A new character, tier 1 | Demonic, Death, War or the Void, one chance in four each. It was one in three without the Void |
+| A new character, tier 4 | All four, in the character's own order. The fourth was one of the five that are not built |
+| Tier 5 and above | The four, then one that is not built for each tier more |
+| A campaign saved before this | The ones it was saved with |
+| The one after it, when it is lost | The same ones again |
+| The one after it, when it is won | The same ones, and the first of the character's order now that it did not face |
+
+The character's order still comes from its seed alone. The four are shuffled among themselves exactly as before, so taking the Void
+out of a character's order leaves Demonic, Death and War in the order they had.
+
+**ONE PRICE MOVES.** Skills are priced by how many of a floor's creatures are heavily armoured. The Rift Duelist and the Voidling, both
+light, now count: 5 of 16 and not 5 of 14. War's Sundering Arc, which deals 20% more to heavily armoured enemies, goes from 307% to
+309% weapon damage (`tools/apply_void_joins_the_first_draw_2026_12_22.py`). No other skill moves. The list of creatures not yet met,
+`NOT_YET_ON_A_FLOOR`, is empty and is gone, and so is the script of 2026-12-12 that wrote the figures at 5 of 14.
+
+**WHICH TESTS NAMED THE OLD DRAW.** The tests that begin a campaign to measure something else hold the list of 2026-11-26 and do not
+move. Changed: `Cataclysm.Roster.TheBuiltCataclysmsAreDemonicDeathWarAndTheVoid` (its name and its count),
+`Cataclysm.CataclysmDraw.TwoCharactersWithDifferentSeedsCanFaceDifferentCataclysms` (tier 5, because at tier 4 every character now
+faces the same four), and the Python tests of the drawn order in `sim/tests` and `tools/tests`.
+
+**MEASURED IN THE SIMULATION, NOT IN THE GAME,** on 2026-12-22 with this change: tier 1, the way of playing `triage`, no upgrade
+tree, 2,000 campaigns that each face one Cataclysm alone. The Void is won about as often as Death, and more often than Demonic and War.
+
+| Cataclysm | Campaigns won | Cities lost on average |
+|---|---|---|
+| Demonic | 34.0% (give or take 2.1) | 2.09 |
+| Death | 52.75% (give or take 2.2) | 0.58 |
+| War | 12.7% (give or take 1.5) | 19.77 |
+| The Void | 54.65% (give or take 2.2) | 2.53 |
+
+---
+
 ## 2026-12-22 — The Void's eight enemy modifiers do what they say: Voidlings, Void Rift, Nullification Field, Crawling Insanity, Echoes of the Void, All Consuming, Corrupted and Event Horizon
 
 **SAID FIRST.** Nobody has played it, and every figure is a judgement unless a source is named. Of the Void's nine enemy
