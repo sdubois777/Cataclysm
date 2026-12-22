@@ -3713,7 +3713,7 @@ VALUE_FORMS = {
     # ITS STEP 3: Contagious, Shared Nightmare, The Voices, Look Too Long, Steady Voice, Folie à Deux, Nobody Spared, Laughing Last.
     "mad_enemy_death_maddens_nearest_within_metres": "the nearest enemy within {value:g} metres that can be maddened goes mad",
     "hit_on_a_mad_enemy_hurts_the_others_percent": "takes {value:g}% of that hit's damage",
-    "strongest_enemy_goes_mad_every_seconds": "every {value:g} seconds the strongest enemy",
+    "strongest_enemy_goes_mad_every_seconds": "Every {value:g} seconds the strongest enemy",
     "enemy_that_hits_you_goes_mad_every_seconds": "at most one every {value:g} seconds",
     "hit_maddens_the_strongest_every_seconds": "once every {value:g} seconds, your next hit maddens the strongest enemy",
     "madness_takes_a_second_enemy_within_metres": "within {value:g} metres that can be maddened goes mad with it",
