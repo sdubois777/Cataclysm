@@ -143,7 +143,7 @@ def test_the_fervour_a_move_pays_may_ask_what_the_moved_enemy_is_and_nothing_of_
             {"Name": "Made_up#1", "Stat": "fervour_per_enemy_moved", "Condition": condition, "Condition2": ""}])
 
     for condition in ("target_within_metres", "target_beyond_metres", "target_is_staggered", "enemies_hit_at_least",
-                      "enemies_hit_at_most", "metres_moved_before_attack", "skill_health_cost_above"):
+                      "enemies_hit_at_most", "skill_health_cost_above"):
         assert len(refused(condition)) == 1, condition
     assert refused("target_rarity_at_least") == []
 

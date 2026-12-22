@@ -10,7 +10,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
-#include "Character/CataclysmTelegraphMarker.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Engine/World.h"
 
 const TCHAR* UCataclysmNeverLetsGo::WithinMetresStat = TEXT("enemies_with_your_cripple_dragged_within_metres");

@@ -805,10 +805,6 @@ INVENTORY = {
         'class resource generation, asked on a timer with no blow, '
         'target or skill in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
-     'FName(HealthRestoredOnKillAtNoCostStat), FGameplayTagContainer(), Resource->GetHealthRestoredOnKillAtNoCost()'):
-        'class resource generation, asked on a timer with no blow, '
-        'target or skill in hand',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(IncreasedDamageBoughtPerExtraEnemyHitStat), SkillTags, 0.0f'):
         'class resource generation, asked on a timer with no blow, '
         'target or skill in hand',
@@ -1347,8 +1343,8 @@ INVENTORY = {
      'FName(TEXT("added_health_cost")), SkillTags, FromAttribute'):
         "a skill's own cost and shape, asked before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
-     'FName(MeleeReachMetresStat), SkillTags, 0.0f'):
-        "a strike's own reach, asked with the skill's tags before any blow "
+     'FName(MeleeReachMetresStat), SkillTags, 0.0f, -1.0f, FCataclysmBlowContext(), MovedOnFoot'):
+        "a strike's own reach, asked with the skill's tags and the metres moved on foot before it (Headlong), before any blow "
         'exists',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(MeleeReachCentimetresStat), SkillTags, 0.0f'):
@@ -1395,10 +1391,6 @@ INVENTORY = {
         'ask whether the enemy has been struck. This entry said "a defender '
         'reading with no blow in hand" until then, which was never so: it '
         'is the attacker\'s reading, made while the blow resolves',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'SurvivedEveryStat, FGameplayTagContainer(), 0.0f'):
-        "Nothing Stops It's interval, a flag read off the defender when a hit "
-        'would kill, with no skill of its own in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
      'FName(SharedBloodStat), FGameplayTagContainer(), 0.0f'):
         "Shared Blood's share, asked of a minion's summoner in the minion's "
@@ -1613,7 +1605,7 @@ INVENTORY = {
         "Sacrificial Ward's interval, a flag read off the defender when a blow "
         'would break its energy shield, with no skill of its own in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'ImmuneForStat, FGameplayTagContainer(), 0.0f'):
+     'FName(UGuarded::ImmuneAfterLethalHitSecondsStat), FGameplayTagContainer(), 0.0f'):
         "Nothing Stops It's no-damage seconds, read off the defender once a "
         'lethal hit is survived',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
@@ -2571,13 +2563,36 @@ INVENTORY = {
         "Ravager tree edit, 2026-12-21); its row is scaled by the enemies "
         "within 4 metres, which the character's own state counts, so no "
         "blow, no target and no skill",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
-     'FName(UltimateFervourCostReductionStat), SkillTagsForStats(), 0.0f'):
-        "Thronged's Fervour off the Ultimate's cost (the Ravager tree "
-        "rework, 2026-11-24), asked in FervourCostFor with the skill's tags; "
-        "its row is scaled by the enemies within 4 metres, which the "
-        "character's own state counts; a cost is read before any blow, so "
-        "no blow and no target",
+    # THE RAVAGER'S CAPSTONE OPTIONS OF 2026-12-22.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(UltimateCooldownStandsStillStat), FGameplayTagContainer(), 0.0f'):
+        "Thronged's flag, asked of the character in its step; a cooldown, so no blow, target or skill in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(UltimateCooldownTakenOffPerSecondStat), FGameplayTagContainer(), 0.0f'):
+        "Thronged's seconds taken off a second, the same step; its row is scaled by the enemies within 4 metres, which "
+        "the character's own state counts",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldWhileEnemiesNearPercentStat), FGameplayTagContainer(), 0.0f'):
+        "Long Hold's share, asked of the character a hit takes health from; what is done with the damage, not a "
+        "modifier of the blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldWithinMetresStat), FGameplayTagContainer(), 0.0f'):
+        "Long Hold's radius, the same ask",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldMostHealthPercentStat), FGameplayTagContainer(), 0.0f'):
+        "the most Long Hold holds back, the same ask",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldReleasedSecondsStat), FGameplayTagContainer(), 0.0f'):
+        "the seconds Long Hold gives the rest back over, the same ask",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldRemovedOnKillHealthPercentStat), FGameplayTagContainer(), 0.0f'):
+        "what a kill takes off Long Hold's damage, asked of the killer once the kill is settled; no blow is priced",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNeverLetsGo.cpp',
+     'FName(WithinMetresStat), FGameplayTagContainer(), 0.0f'):
+        "Never Lets Go's radius, asked of the walking character each frame; no blow and no skill in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
+     'FName(UGuarded::LethalHitUsesUltimateStat), FGameplayTagContainer(), 0.0f'):
+        "Nothing Stops It's flag, read off the defender when a hit would kill, with no skill of its own in hand",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(TEXT("dot_damage")), TickTags, 100.0f, -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered(Ticked), Ticked'):
         "the applier's dot_damage on each tick its stats priced, with the "
