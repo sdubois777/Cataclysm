@@ -96,7 +96,8 @@ public:
 	 *
 	 * The design and the simulation state movement speed in metres per second;
 	 * UCharacterMovementComponent walks in centimetres per second. The factor is
-	 * applied in ApplyMovementSpeed and nowhere else.
+	 * applied in ApplyMovementSpeed, and for a creature holding a player's build
+	 * in ACataclysmCorruptedStalkerCharacter::RefreshWalkSpeed.
 	 */
 	static constexpr float CentimetresPerMetre = 100.0f;
 
@@ -196,6 +197,23 @@ public:
 	 * "two places" once and the number has moved three times.
 	 */
 	void RefreshMovementSpeed();
+
+	/**
+	 * How fast a body holding a player's build walks, in metres a second, by its own stat line: its class's figure with its
+	 * gear and its passives, every condition judged now. WHAT OTHERS LAY ON IT IS NOT IN IT: Cripple, Wither, an aura's
+	 * share and the skill-use slow are the caller's to multiply.
+	 *
+	 * SHARED WITH THE CREATURES THAT WEAR A PLAYER'S BUILD, the Corrupted Stalker and the corrupted double, since the owner
+	 * ruled on 2026-12-21 that each walks at its own build's movement speed
+	 * (`ACataclysmCorruptedStalkerCharacter::RefreshWalkSpeed`). These were `RefreshMovementSpeed`'s own steps, moved out so
+	 * that the player and its copies run the same code, as the player's look and swing were (issues #2806 and #2811). THE
+	 * PLAYER'S SPEED IS UNCHANGED.
+	 *
+	 * @param Holder              the ability system holding the build's stat line
+	 * @param bNothingMayReduceIt leaves out every row that lowers the stat and keeps every row that raises it: for a holder
+	 *                            immune to Slow, or with `MovementSpeedReductionSuppressedStat` above nought
+	 */
+	static float MovementSpeedOf(const UCataclysmAbilitySystemComponent& Holder, bool bNothingMayReduceIt);
 
 	/**
 	 * Whether the movement speed could have changed since it was last asked for

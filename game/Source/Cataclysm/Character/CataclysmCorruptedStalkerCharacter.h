@@ -155,6 +155,22 @@ public:
 	/** Its weapon's basic attack once it wears a build, cast as a player's is; a creature's blow before. */
 	virtual void AttackTarget(AActor* Target) override;
 
+	/**
+	 * It walks at its own build's movement speed, the owner's ruling of 2026-12-21 for this creature and for the corrupted
+	 * double, which inherits this: its class's figure with its gear and its passives, by the player's own step
+	 * (`ACataclysmPlayerCharacter::MovementSpeedOf`). So Morwen, on the Shadow's line, walks from 4.4 metres a second and
+	 * Kaedric, on the Ravager's, from 4.6. Until then both creatures walked at 6, the engine's default, because neither
+	 * names a speed.
+	 *
+	 * IT ONLY HANDS THE FIGURE OVER, as the designed speed the base class multiplies, so what slows or hastes any creature
+	 * slows or hastes this one by the same rules, and one place writes the walk. ON EVERY FRAME, as the base class's is, so
+	 * a stat that changes during the fight is followed. THE PLAYER'S 30% SLOW WHILE A SKILL IS IN USE IS NOT APPLIED
+	 * (`ACataclysmPlayerCharacter::SkillUseMovementSpeedShare`): no creature has it.
+	 *
+	 * BEFORE IT WEARS A BUILD IT WALKS AS IT DID, at the figure read off its movement component.
+	 */
+	virtual void RefreshWalkSpeed() override;
+
 	// ----------------------------------------------------------------------
 	// Its brain and its potions -- layer 2, 2026-10-25
 	// ----------------------------------------------------------------------

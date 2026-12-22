@@ -2090,14 +2090,9 @@ void ACataclysmPlayerCharacter::OnSkillUseSlowChanged(bool /*bIsSlowed*/)
 	RefreshMovementSpeed();
 }
 
-void ACataclysmPlayerCharacter::RefreshMovementSpeed()
+float ACataclysmPlayerCharacter::MovementSpeedOf(const UCataclysmAbilitySystemComponent& Holder,
+												 bool bNothingMayReduceIt)
 {
-	const UAbilitySystemComponent* AbilitySystem = GetAbilitySystemComponent();
-	if (!AbilitySystem)
-	{
-		return;
-	}
-
 	// THE ATTRIBUTE IS THE FALLBACK AND NOT THE ANSWER. `StatForSkill` returns
 	// it unchanged for a character whose movement speed has no modifier at all,
 	// which is every character until one is granted, so nothing without a
@@ -2106,8 +2101,89 @@ void ACataclysmPlayerCharacter::RefreshMovementSpeed()
 	// AN EMPTY TAG CONTAINER, BECAUSE THERE IS NO SKILL IN HAND. Movement speed
 	// is a property of the character rather than of anything it is doing, so the
 	// only question being asked here is the character's own state.
-	const float FromAttribute = AbilitySystem->GetNumericAttribute(
+	const float FromAttribute = Holder.GetNumericAttribute(
 		UCataclysmCombatAttributeSet::GetMovementSpeedAttribute());
+	const float Asked = Holder.StatForSkill(FName(TEXT("movement_speed")),
+											FGameplayTagContainer(),
+											FromAttribute);
+	if (!bNothingMayReduceIt)
+	{
+		return Asked;
+	}
+
+	// THE REDUCING ROWS ARE DROPPED, THE EARNED ONES KEPT, AND THE DIFFERENCE
+	// IS NOT ACADEMIC. Flooring the answer at the attribute would take away a
+	// node's +20% along with a Singularity Well's -40% and leave the character
+	// at their base speed; the row says the reduction does not apply, not that
+	// the bonus does not either.
+	//
+	// ROW BY ROW, NOT BY FLOORING THE SUMS, SINCE 2026-11-24. The coordinating
+	// session's ruling that day, on the Ravager tree rework's Relentless ("Your
+	// Movement Speed and Attack Speed cannot be reduced by any effect"):
+	// "cannot be reduced" means every reducing row is ignored on its own and
+	// every bonus still counts, the same for both speeds. Until then each
+	// bucket was summed first and the sum floored -- Flat at 0, the increases at
+	// 0, the "more" product at 1 -- so +12% beside -40% in the increased bucket
+	// summed to -28% and was floored to nothing, and the earned 12% was lost
+	// with the reduction. Now each row is judged by its own sign before
+	// anything is summed: a flat, an increase or a "more" stating a figure
+	// below nought is a reduction, and so is a removal, and only those are
+	// dropped. `UCataclysmBasicAttack::AttackSpeedAfterSlows` does the same for
+	// attack speed. A scaled row's sign is its value's, since every scale
+	// counts whole steps of nought or more.
+	//
+	// ONLY WHEN THE CALLER SAYS NOTHING MAY REDUCE IT. A character without that
+	// -- every character slowed by a creature, a dungeon rule or Cripple outside
+	// Relentless, Unstoppable's crowd, Nothing Moves You's 50 Fervour and an
+	// immunity to Slow -- still sums its rows as the pipeline does, above.
+	//
+	// A SECOND PIPELINE PASS RATHER THAN ARITHMETIC ON THE FIRST ANSWER. The
+	// single number `StatForSkill` returns cannot be taken apart again -- a
+	// figure below the base could be a reduction or a small base, and nothing
+	// in it says which. The rows say which, so they are what gets asked.
+	const FCataclysmStatInputs* Inputs =
+		Holder.GetStatInputs(FName(TEXT("movement_speed")));
+	if (!Inputs)
+	{
+		// NO STAT LINE MEANS NOTHING TO DROP, so the answer above already is the
+		// speed. That is every character before its first refresh.
+		return Asked;
+	}
+
+	TArray<FCataclysmStatModifier> Earned;
+	Earned.Reserve(Inputs->Modifiers.Num());
+	for (const FCataclysmStatModifier& Row : Inputs->Modifiers)
+	{
+		if (Row.Bucket != ECataclysmStatBucket::Removed && Row.Value >= 0.0f)
+		{
+			Earned.Add(Row);
+		}
+	}
+
+	// THE CONDITION STATE IS BUILT THE WAY `StatForSkill` BUILDS IT, and that is
+	// not a detail. `CurrentConditions()` on its own knows nothing about who is
+	// standing nearby, so Unstoppable's row -- which asks for an enemy within
+	// four metres -- would never be satisfied and the whole clause would do
+	// nothing while every test that grants the stat unconditionally still
+	// passed. `WithEnemiesInReach` is what fills those distances in, and only
+	// when a row in the list actually asks.
+	const FCataclysmStatBreakdown Breakdown = UCataclysmStatPipeline::Evaluate(
+		Inputs->Base, Earned, FGameplayTagContainer(),
+		Holder.WithEnemiesInReach(
+			Earned,
+			UCataclysmAbilitySystemComponent::WithTargetState(
+				Earned, /*Target=*/nullptr,
+				Holder.CurrentConditions())));
+	return FMath::Max(Breakdown.Final, 0.0f);
+}
+
+void ACataclysmPlayerCharacter::RefreshMovementSpeed()
+{
+	const UAbilitySystemComponent* AbilitySystem = GetAbilitySystemComponent();
+	if (!AbilitySystem)
+	{
+		return;
+	}
 
 	UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
@@ -2140,14 +2216,12 @@ void ACataclysmPlayerCharacter::RefreshMovementSpeed()
 
 	if (!Cataclysm)
 	{
-		// NO ABILITY SYSTEM OF OURS, SO NO USE IS COUNTED and there is no slow to apply.
+		// NO ABILITY SYSTEM OF OURS, SO NO STAT LINE TO ASK, and no use is counted, so there is no slow to apply.
+		const float FromAttribute = AbilitySystem->GetNumericAttribute(
+			UCataclysmCombatAttributeSet::GetMovementSpeedAttribute());
 		ApplyWalkSpeedWithTheSkillUseSlow(FromAttribute * (bImmuneToSlow ? 1.0f : Crippled), /*bSlowRemoved=*/true);
 		return;
 	}
-
-	const float Asked = Cataclysm->StatForSkill(FName(TEXT("movement_speed")),
-												FGameplayTagContainer(),
-												FromAttribute);
 
 	// NOTHING MAY LOWER THIS CHARACTER'S SPEED, IF A NODE SAYS SO. Issue #1515.
 	// `Ravager_keystone_d_kA` Relentless says it always; the third clause of
@@ -2170,79 +2244,16 @@ void ACataclysmPlayerCharacter::RefreshMovementSpeed()
 	const bool bSkillUseSlowRemoved = Suppressed > 0.0f;
 	if (Suppressed <= 0.0f && !bImmuneToSlow)
 	{
-		ApplyWalkSpeedWithTheSkillUseSlow(Asked * Crippled * AuraFactor, bSkillUseSlowRemoved);
+		ApplyWalkSpeedWithTheSkillUseSlow(
+			MovementSpeedOf(*Cataclysm, /*bNothingMayReduceIt=*/false) * Crippled * AuraFactor, bSkillUseSlowRemoved);
 		return;
 	}
 
-	// THE REDUCING ROWS ARE DROPPED, THE EARNED ONES KEPT, AND THE DIFFERENCE
-	// IS NOT ACADEMIC. Flooring the answer at the attribute would take away a
-	// node's +20% along with a Singularity Well's -40% and leave the character
-	// at their base speed; the row says the reduction does not apply, not that
-	// the bonus does not either.
-	//
-	// ROW BY ROW, NOT BY FLOORING THE SUMS, SINCE 2026-11-24. The coordinating
-	// session's ruling that day, on the Ravager tree rework's Relentless ("Your
-	// Movement Speed and Attack Speed cannot be reduced by any effect"):
-	// "cannot be reduced" means every reducing row is ignored on its own and
-	// every bonus still counts, the same for both speeds. Until then each
-	// bucket was summed first and the sum floored -- Flat at 0, the increases at
-	// 0, the "more" product at 1 -- so +12% beside -40% in the increased bucket
-	// summed to -28% and was floored to nothing, and the earned 12% was lost
-	// with the reduction. Now each row is judged by its own sign before
-	// anything is summed: a flat, an increase or a "more" stating a figure
-	// below nought is a reduction, and so is a removal, and only those are
-	// dropped. `UCataclysmBasicAttack::AttackSpeedAfterSlows` does the same for
-	// attack speed. A scaled row's sign is its value's, since every scale
-	// counts whole steps of nought or more.
-	//
-	// ONLY UNDER THE FLAG. A character without it -- every character slowed by
-	// a creature, a dungeon rule or Cripple outside Relentless, Unstoppable's
-	// crowd and Nothing Moves You's 50 Fervour -- still sums its rows as the
-	// pipeline does, above. The flag is one stat for all three of those
-	// clauses, so all three now read the way Relentless does.
-	//
-	// A SECOND PIPELINE PASS RATHER THAN ARITHMETIC ON THE FIRST ANSWER. The
-	// single number `StatForSkill` returns cannot be taken apart again -- a
-	// figure below the base could be a reduction or a small base, and nothing
-	// in it says which. The rows say which, so they are what gets asked.
-	const FCataclysmStatInputs* Inputs =
-		Cataclysm->GetStatInputs(FName(TEXT("movement_speed")));
-	if (!Inputs)
-	{
-		// NO STAT LINE MEANS NOTHING TO DROP, so the answer above already is the
-		// speed. That is every character before its first refresh.
-		ApplyWalkSpeedWithTheSkillUseSlow(Asked * AuraFactor, bSkillUseSlowRemoved);
-		return;
-	}
-
-	TArray<FCataclysmStatModifier> Earned;
-	Earned.Reserve(Inputs->Modifiers.Num());
-	for (const FCataclysmStatModifier& Row : Inputs->Modifiers)
-	{
-		if (Row.Bucket != ECataclysmStatBucket::Removed && Row.Value >= 0.0f)
-		{
-			Earned.Add(Row);
-		}
-	}
-
-	// THE CONDITION STATE IS BUILT THE WAY `StatForSkill` BUILDS IT, and that is
-	// not a detail. `CurrentConditions()` on its own knows nothing about who is
-	// standing nearby, so Unstoppable's row -- which asks for an enemy within
-	// four metres -- would never be satisfied and the whole clause would do
-	// nothing while every test that grants the stat unconditionally still
-	// passed. `WithEnemiesInReach` is what fills those distances in, and only
-	// when a row in the list actually asks.
-	const FCataclysmStatBreakdown Breakdown = UCataclysmStatPipeline::Evaluate(
-		Inputs->Base, Earned, FGameplayTagContainer(),
-		Cataclysm->WithEnemiesInReach(
-			Earned,
-			UCataclysmAbilitySystemComponent::WithTargetState(
-				Earned, /*Target=*/nullptr,
-				Cataclysm->CurrentConditions())));
-
-	// THE TREES BASE'S ROW-BY-ROW ANSWER (issue #2912) TIMES THE AURA'S SHARE (`AuraFactor`, the damage-type auras),
-	// as the other two paths above multiply theirs. Resolved in bundle 1, 2026-11-25.
-	ApplyWalkSpeedWithTheSkillUseSlow(FMath::Max(Breakdown.Final, 0.0f) * AuraFactor, bSkillUseSlowRemoved);
+	// NOTHING MAY REDUCE IT: THE ROW-BY-ROW ANSWER (issue #2912), with the reducing rows dropped and Cripple and Wither left
+	// out, TIMES THE AURA'S SHARE (`AuraFactor`, the damage-type auras), as the other path above multiplies its own. The flag
+	// is one stat for all three clauses that set it, so all three read the way Relentless does.
+	ApplyWalkSpeedWithTheSkillUseSlow(MovementSpeedOf(*Cataclysm, /*bNothingMayReduceIt=*/true) * AuraFactor,
+									  bSkillUseSlowRemoved);
 }
 
 bool ACataclysmPlayerCharacter::MovementSpeedCanChangeUnannounced() const

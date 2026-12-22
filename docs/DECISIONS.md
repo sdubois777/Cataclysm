@@ -2,15 +2,15 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-21 — Two Corrupted Stalkers stand on their class's own stats, Morwen on the Shadow's and Ysolde on the Singularity's, and a Stalker starts an area skill only where it reaches
+## 2026-12-21 — Two Corrupted Stalkers stand on their class's own stats, Morwen on the Shadow's and Ysolde on the Singularity's; every Stalker and the corrupted double walk at their own build's movement speed; and a Stalker starts an area skill only where it reaches
 
 **SAID FIRST.**
 - **Not run in Unreal when this entry was written.** Every figure below is worked out with the simulation's arithmetic and not
   measured in the game.
-- **Nobody has played it.**
-- **Their walking speed does not change.** Their class lines give one, and nothing reads it: only the player's character walks at
-  its movement speed stat. No code sets a Stalker's speed, so all seven walk at Unreal's own default, 6 meters a second, and so
-  does the corrupted double. This is older than this change and left as it is; it is reported to the coordinating session.
+- **Nobody has played it.** Nobody has seen on a screen the pose the Stalkers walked in, or its correction: both were read in the
+  code.
+- **All seven Stalkers walk slower than before**, at 3.9 to 4.8 meters a second and not at 6, and the corrupted double walks at its
+  player's speed. The part on walking, below, has the figures.
 - **What sets a Stalker beside a Boss was fitted to Kaedric**, the Demonic one, and stays: the eight health multipliers and the
   eight damage multipliers.
 
@@ -54,12 +54,42 @@ simulation's own Kaedric exactly, and that one is within 1.8% of the health and 
 on 2026-11-25. In the game each affix is rolled, so one Stalker differs from another. "Longer to kill" is the reference
 character's hit against both lines, without the Stalker's potions.
 
+**THEY WALK AT THEIR OWN BUILD'S MOVEMENT SPEED.** The class lines give a movement speed, and until now only the player's character
+walked at it. No code set a Stalker's, so all seven, and the corrupted double, walked at Unreal's own default, 6 meters a second,
+faster than any class walks before gear. The coordinating session put this to the project owner and recommended the build's own
+speed; the owner's answer on 2026-12-21 was "Yes, both", to this and to one other question.
+
+| Stalker | Class line | Walks at, by its class | With its boots at tiers 1 and 2, 3 to 6, 7 and 8 |
+|---|---|---|---|
+| Kaedric | Ravager | 4.6 | 4.74, 4.78, 4.83 |
+| Morwen | Shadow | 4.4 | 4.53, 4.58, 4.62 |
+| Oswin, Hesk, Aurel, Tamsin | the shared default | 4.0 | 4.12, 4.16, 4.20 |
+| Ysolde | Singularity | 3.8 | 3.91, 3.95, 3.99 |
+
+- Meters a second. The boots every Stalker wears, Sabatons, give 3%, 4% or 5% increased movement speed.
+- **The corrupted double walks at the player's own speed**: the class's, the worn gear's and the passives'. It does not carry what a
+  floor's rule or the empire tree lays on the player, which is so for its other stats too.
+- **What this means in play:** a player whose movement speed is higher than the Stalker's can walk away from it, and until now
+  nobody could at a class's own speed. It still has its Movement skill to close a distance.
+- **What slows or speeds up any creature does the same to these**, by the same rules, and a stat that changes during the fight is
+  followed on the next frame. The slow of 30% a player has while a skill is in use is not applied to them: no creature has it.
+- **In the code:** `ACataclysmPlayerCharacter::MovementSpeedOf` is the player's own calculation, moved out of
+  `RefreshMovementSpeed` so that both run the same lines; the player's speed is unchanged.
+  `ACataclysmCorruptedStalkerCharacter::RefreshWalkSpeed` gives the result to the creature's rule as its designed speed.
+
+**THEY WALKED IN THEIR STANDING POSE, corrected here.** A Stalker plays the player's animation Blueprint, `ABP_Unarmed`, since issue
+#2806. That plays its run only while the movement component reports an acceleration, and a brain's walk along a path reported none:
+the cause of issue #1174, corrected there for the player alone. The same line now stands in the Stalker's constructor, and the
+double is derived from the Stalker. It also makes the body brake over about 15 cm at the end of a walk and not stop at once. No
+other creature plays the player's Blueprint. The Brute and the Abyssal Warden have Blueprints of their own, which were not read
+for this.
+
 **A FAULT THE SHADOW'S LINE WOULD HAVE MADE, corrected here.** A Stalker's brain took the radius a skill's row states as the
 distance to start it from. The swing reaches that radius times the area of effect, for a skill that is an area. That was never too
 far while no entry had less than 100%. With 90%, Morwen would have started Reaping Hour from up to 8 meters away with a swing that
-reaches 7.2, and a Stalker arrives with the Fervour of one Ultimate a floor. Its brain looks four times a second and it walks 1.5
-meters between two looks, so against a player standing still this would have happened about every second time, by estimate and
-not by measurement. `EnemyAbilities` (`CataclysmCorruptedStalkerCharacter.cpp`) reads the area now, with the tags worn
+reaches 7.2, and a Stalker arrives with the Fervour of one Ultimate a floor. Its brain looks four times a second and it walks
+about 1.1 meters between two looks, so against a player standing still this would have happened about seven times in ten, by
+estimate and not by measurement. `EnemyAbilities` (`CataclysmCorruptedStalkerCharacter.cpp`) reads the area now, with the tags worn
 enchantments leave the skill, as the cast does. A radius that is not an area is read as before. A skill's cooldown, its use time
 and the mana an aura holds back are asked with those tags too; until now they were asked with the row's own.
 
@@ -78,7 +108,11 @@ when `game/Data/ClassStats.csv` has a line for it, so a class that gets its stat
 **In Unreal**, in `Cataclysm.StalkerEntries.` (`CataclysmStalkerEntryTests.cpp`): the test on the six entries names each one's class
 line and looks it up in the table (its name now ends in `ItsClassLineAndNoPassives`), and a new one,
 `AStalkersBrainStartsAnAreaSkillOnlyWhereItsSwingReaches`, compares the distance the brain uses with what a cast by hand hits, and
-adds an area tag to a skill as an enchantment does. They had not run when this entry was written.
+adds an area tag to a skill as an enchantment does. The walk has a group of its own, `Cataclysm.StalkerWalk.`: one test asks each of
+the seven for its speed, and Morwen under a Cripple, with a changed stat and while nothing may lower it; the other has Morwen's
+brain chase a player and asks for an acceleration on every frame, with the engine's default as its control. The double's test in
+`Cataclysm.ConsumptionDouble.` asks for the player's speed, and `tools/tests/test_player_movement_speed.py` asks for the
+constructor's line. No Unreal test of these had run when this entry was written.
 
 ---
 

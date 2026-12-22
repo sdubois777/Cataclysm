@@ -31,6 +31,7 @@
 #include "AbilitySystemComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayTagsManager.h"
 #include "HAL/IConsoleManager.h"
@@ -1015,6 +1016,150 @@ bool FCataclysmStalkerEntriesAegisTest::RunTest(const FString& Parameters)
 	Aura->Pulse();
 	TestEqual(TEXT("and one 6 s after that, beyond the window, the whole 3 m again, to 4 m"),
 			  static_cast<float>(Target.Actor->GetActorLocation().X), 4.0f * M, Tolerance);
+	return true;
+}
+
+// ==========================================================================
+// How fast a Stalker walks. The owner's ruling of 2026-12-21.
+// ==========================================================================
+
+/**
+ * EACH OF THE SEVEN WALKS AT ITS OWN BUILD'S MOVEMENT SPEED: its class's figure with what its gear adds, 4.6 metres a second
+ * for the Ravager's, 4.4 for the Shadow's, 3.8 for the Singularity's and 4.0 for the shared line, and not the engine's 6.
+ * THE CONTROL: a Stalker that wears no build yet still walks at 6.
+ *
+ * THEN MORWEN'S WALK UNDER WHAT CHANGES IT. A Cripple slows it as it slows any creature, and it has its own speed back when
+ * the Cripple goes. A change of its stat line during the fight is followed on the next frame. A row that lowers the stat
+ * counts, and while nothing may lower it that row is dropped and the earned one kept, as the player's is.
+ *
+ * NOTHING HERE CALLS `RefreshWalkSpeed`: the creature's own frame does, as in play. That its body moves at the figure is the
+ * movement component's work and is not measured here. The double's walk is asked in `Cataclysm.ConsumptionDouble.`, and the
+ * run it plays while it walks in `CataclysmDungeonNavigationTests.cpp`.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerWalksAtItsBuildsSpeedTest,
+	"Cataclysm.StalkerWalk.EachStalkerWalksAtItsOwnBuildsMovementSpeedAndIsSlowedAsAnyCreatureIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmStalkerWalksAtItsBuildsSpeedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmStalkerEntryTest;
+	using Bucket = ECataclysmStatBucket;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a test world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FName MovementSpeed(TEXT("movement_speed"));
+	constexpr float Close = 0.1f;
+	const auto WalksAtAfterAFrame = [](ACataclysmCorruptedStalkerCharacter* Stalker)
+	{
+		Stalker->Tick(1.0f / 30.0f);
+		return Stalker->GetCharacterMovement()->MaxWalkSpeed;
+	};
+	const auto HolderOf = [](const ACataclysmCorruptedStalkerCharacter* Stalker)
+	{
+		return Stalker ? Cast<UCataclysmAbilitySystemComponent>(Stalker->GetAbilitySystemComponent()) : nullptr;
+	};
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmCorruptedStalkerCharacter* Bare = World->SpawnActor<ACataclysmCorruptedStalkerCharacter>(
+		ACataclysmCorruptedStalkerCharacter::StaticClass(), FVector(0.0f, -20.0f * M, 0.0f), FRotator::ZeroRotator, Params);
+	if (!TestNotNull(TEXT("set-up: a Stalker with no build"), Bare))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: before it wears a build it walks at the engine's 6 metres a second"),
+			  WalksAtAfterAFrame(Bare), 600.0f, Close);
+
+	struct FClassWalk
+	{
+		const TCHAR* DamageType;
+		float MetresPerSecond;
+	};
+	const TArray<FClassWalk> Seven = {
+		{TEXT("Demonic"), 4.6f}, {TEXT("Death"), 4.4f}, {TEXT("Pestilence"), 4.0f}, {TEXT("Famine"), 4.0f},
+		{TEXT("Celestial"), 4.0f}, {TEXT("Chaos"), 4.0f}, {TEXT("Void"), 3.8f}};
+	TestEqual(TEXT("set-up: a class figure for every authored entry"), Seven.Num(),
+			  ACataclysmCorruptedStalkerCharacter::AuthoredEntries().Num());
+	for (int32 Index = 0; Index < Seven.Num(); ++Index)
+	{
+		const FString Type = Seven[Index].DamageType;
+		const float ClassFigure = Seven[Index].MetresPerSecond;
+		ACataclysmCorruptedStalkerCharacter* Stalker =
+			AStalkerWearing(World, EntryOf(Seven[Index].DamageType), FVector(20.0f * M * Index, 0.0f, 0.0f));
+		const UCataclysmAbilitySystemComponent* Holder = HolderOf(Stalker);
+		const FCataclysmStatInputs* Line = Holder ? Holder->GetStatInputs(MovementSpeed) : nullptr;
+		if (!TestNotNull(FString::Printf(TEXT("set-up: %s's Stalker has a movement speed line"), *Type), Line))
+		{
+			continue;
+		}
+		TestEqual(FString::Printf(TEXT("%s's class gives it %.1f metres a second"), *Type, ClassFigure), Line->Base,
+				  ClassFigure, 0.001f);
+		const float WholeStat = Holder->StatForSkill(MovementSpeed, FGameplayTagContainer(), 0.0f);
+		const float Walks = WalksAtAfterAFrame(Stalker);
+		AddInfo(FString::Printf(TEXT("STALKER WALK: %s, class %.1f m/s, with its gear at tier 4 %.3f m/s, walks at %.1f cm/s"),
+								*Type, ClassFigure, WholeStat, Walks));
+		TestEqual(FString::Printf(TEXT("**%s's walks at its whole movement speed**"), *Type), Walks, WholeStat * M, Close);
+		TestTrue(FString::Printf(TEXT("%s's: which is its class's figure and what its boots add, under the engine's 6"), *Type),
+				 Walks > ClassFigure * M && Walks < 600.0f);
+	}
+
+	ACataclysmCorruptedStalkerCharacter* Morwen =
+		AStalkerWearing(World, EntryOf(TEXT("Death")), FVector(0.0f, 20.0f * M, 0.0f));
+	UCataclysmAbilitySystemComponent* Holder = HolderOf(Morwen);
+	if (!TestNotNull(TEXT("set-up: Morwen, to be slowed"), Holder))
+	{
+		return false;
+	}
+	const float Unslowed = WalksAtAfterAFrame(Morwen);
+
+	// A SLOW EVERY CREATURE HAS.
+	const FGameplayTag Cripple = UCataclysmSkillShapes::StatusTagFor(TEXT("Cripple"));
+	const FCataclysmStatusEffectNumbers Numbers = UCataclysmSkillEffects::NumbersForEffectTag(Cripple);
+	const float Left = 1.0f - Numbers.Strength / 100.0f;
+	FEntryFighter Crippler(World, FVector(3.0f * M, 20.0f * M, 0.0f));
+	TestTrue(FString::Printf(TEXT("set-up: Cripple takes a share of the walk: %.0f%%"), Numbers.Strength),
+			 Left > 0.0f && Left < 1.0f);
+	TestTrue(TEXT("set-up: Morwen is crippled"),
+			 UCataclysmSkillEffects::ApplyNamedEffect(Crippler.Actor, Morwen, Cripple, Numbers.DurationSeconds));
+	TestEqual(TEXT("**a Cripple slows its walk as it slows any creature's**"), WalksAtAfterAFrame(Morwen), Unslowed * Left,
+			  Close);
+	UCataclysmSkillEffects::RemoveEffectsGranting(Morwen, Cripple);
+	TestEqual(TEXT("and it has its own speed back when the Cripple goes"), WalksAtAfterAFrame(Morwen), Unslowed, Close);
+
+	// ANOTHER LINE ON THE SAME CREATURE, and with it whether anything may lower the speed.
+	const auto Row = [](Bucket In, float Value)
+	{
+		FCataclysmStatModifier Out;
+		Out.Bucket = In;
+		Out.Value = Value;
+		return Out;
+	};
+	const auto GiveTheLine = [Holder, MovementSpeed](const TArray<FCataclysmStatModifier>& Rows, float NothingMayLowerIt)
+	{
+		FCataclysmStatInputs Speed;
+		Speed.Base = 4.4f;
+		Speed.Modifiers = Rows;
+		FCataclysmStatInputs Suppressed;
+		Suppressed.Base = NothingMayLowerIt;
+		TMap<FName, FCataclysmStatInputs> Lines;
+		Lines.Add(MovementSpeed, Speed);
+		Lines.Add(FName(TEXT("movement_speed_reduction_suppressed")), Suppressed);
+		Holder->SetStatInputs(MoveTemp(Lines));
+	};
+	GiveTheLine({Row(Bucket::Increased, 50.0f)}, 0.0f);
+	TestEqual(TEXT("**its stat changes during the fight and its next frame walks at the new one: 4.4 x 1.5**"),
+			  WalksAtAfterAFrame(Morwen), 660.0f, Close);
+	const TArray<FCataclysmStatModifier> EarnedAndSlowed = {Row(Bucket::Increased, 20.0f), Row(Bucket::More, -40.0f)};
+	GiveTheLine(EarnedAndSlowed, 0.0f);
+	TestEqual(TEXT("CONTROL: a row that lowers the stat counts: 4.4 x 1.2 x 0.6"), WalksAtAfterAFrame(Morwen), 316.8f, Close);
+	GiveTheLine(EarnedAndSlowed, 1.0f);
+	TestEqual(TEXT("**while nothing may lower it that row is dropped and the 20% it earned kept: 4.4 x 1.2**"),
+			  WalksAtAfterAFrame(Morwen), 528.0f, Close);
 	return true;
 }
 

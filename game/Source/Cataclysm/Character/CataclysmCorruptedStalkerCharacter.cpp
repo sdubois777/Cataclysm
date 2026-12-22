@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AIController.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
@@ -26,6 +27,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Items/CataclysmWeaponMeshes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
@@ -158,6 +160,14 @@ ACataclysmCorruptedStalkerCharacter::ACataclysmCorruptedStalkerCharacter()
 														   UCataclysmWeaponMeshes::RightHandSocket);
 	LeftHandWeapon = ACataclysmPlayerCharacter::MakeHand(this, TEXT("LeftHandWeapon"),
 														  UCataclysmWeaponMeshes::LeftHandSocket);
+
+	// ITS WALK IS DRIVEN BY ACCELERATION, SO IT PLAYS THE RUN. The cause of issue #1174 on the player's copies, corrected
+	// 2026-12-21. `ABP_Unarmed`, which this creature plays since issue #2806, plays its run only while the movement
+	// component's acceleration is not nought. Its brain walks it along a path, and with this setting at the engine's
+	// default a path's walk sets a velocity and leaves the acceleration at nought, so it travelled in its standing pose.
+	// `ACataclysmPlayerCharacter`'s constructor sets the same line and says what else it changes: at the end of a walk the
+	// body brakes over about 15 cm instead of stopping dead.
+	GetCharacterMovement()->GetNavMovementProperties()->bUseAccelerationForPaths = true;
 }
 
 const FLinearColor ACataclysmCorruptedStalkerCharacter::CopyTint(0.30f, 0.02f, 0.02f, 1.0f);
@@ -572,6 +582,28 @@ void ACataclysmCorruptedStalkerCharacter::UseEnemyAbility(int32 Index, AActor* T
 			Brain->StopMovement();
 		}
 	}
+}
+
+void ACataclysmCorruptedStalkerCharacter::RefreshWalkSpeed()
+{
+	const UCataclysmAbilitySystemComponent* Abilities =
+		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
+	if (bHoldsAPlayerBuild && Abilities)
+	{
+		// IMMUNE TO SLOW, IT KEEPS WHAT RAISES ITS SPEED AND DROPS WHAT LOWERS IT, as the player does. `IsImmuneTo` answers
+		// yes as well while a row says that nothing may lower the holder's speed, so this one question asks both of the
+		// player's. The base class asks it again for Cripple and the other slows laid on it.
+		const float MetresPerSecond = ACataclysmPlayerCharacter::MovementSpeedOf(
+			*Abilities, UCataclysmSkillTemplate::IsImmuneTo(this, TEXT("Slow")));
+
+		// A FIGURE OF NOUGHT IS NOT WRITTEN, as the player's is not (`ApplyMovementSpeed`): it would hold the creature where it
+		// stands, and what roots a creature is no stat.
+		if (MetresPerSecond > 0.0f)
+		{
+			DesignedWalkSpeedCmPerSecond = MetresPerSecond * ACataclysmPlayerCharacter::CentimetresPerMetre;
+		}
+	}
+	Super::RefreshWalkSpeed();
 }
 
 float ACataclysmCorruptedStalkerCharacter::DesignedSecondsBetweenAttacks() const

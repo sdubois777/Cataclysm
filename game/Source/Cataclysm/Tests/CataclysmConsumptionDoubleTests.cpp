@@ -30,6 +30,7 @@
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Interface/CataclysmFloorModifierPanelLayout.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -181,7 +182,8 @@ namespace CataclysmConsumptionDoubleTest
 }
 
 // THE PLAYER'S OWN NUMBERS, NOT THE STALKER'S: a double built from a live player at tier 1 has the player's maximum
-// health, mana, armour and attack damage, and its worn items carry the player's rolls exactly (R3, R4).
+// health, mana, armour and attack damage, walks at the player's speed (the owner's ruling of 2026-12-21), and its worn items
+// carry the player's rolls exactly (R3, R4).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConsumptionDoubleOwnNumbersTest,
 	"Cataclysm.ConsumptionDouble.TheDoubleHoldsThePlayersOwnNumbersNotTheStalkers",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -275,6 +277,15 @@ bool FCataclysmConsumptionDoubleOwnNumbersTest::RunTest(const FString& Parameter
 	TestTrue(FString::Printf(TEXT("set-up: the player has an attack damage: %.2f"), PlayerDamage), PlayerDamage > 0.0f);
 	TestEqual(TEXT("the double's attack damage is the player's"),
 			  DoubleTestRead(Double, Combat::GetAttackDamageAttribute()), PlayerDamage, 0.01f);
+
+	// AND IT WALKS AT THE PLAYER'S SPEED, by its own frame and not by a call: the Ravager's 4.6 metres a second here, since
+	// nothing this player wears or has spent points on changes it.
+	Scene.Character->RefreshMovementSpeed();
+	Double->Tick(1.0f / 30.0f);
+	const float PlayerWalk = Scene.Character->GetCharacterMovement()->MaxWalkSpeed;
+	TestEqual(TEXT("set-up: the player walks at the Ravager's 4.6 metres a second"), PlayerWalk, 460.0f, 0.1f);
+	TestEqual(TEXT("**the double walks at the player's speed**"), Double->GetCharacterMovement()->MaxWalkSpeed, PlayerWalk,
+			  0.1f);
 	TestEqual(TEXT("it starts at full health"), DoubleTestRead(Double, Vital::GetHealthAttribute()),
 			  DoubleTestRead(Double, Vital::GetMaxHealthAttribute()), 0.01f);
 	TestEqual(TEXT("and with the Stalker's starting Fervour"),
