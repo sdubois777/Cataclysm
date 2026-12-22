@@ -205,25 +205,21 @@ def grouped(module: str, generated: Sequence[pathlib.Path], written: Sequence[pa
     return [Group(f"Module.{module}.{number}", group) for number, group in enumerate((group for group in files if group), 1)]
 
 
-def windows(path: pathlib.Path | str) -> str:
-    return str(path).replace("/", "\\")
-
-
 def make_headers(built: Built, out: pathlib.Path) -> tuple[int, str]:
     """Make this checkout's generated headers in `out`/Inc, from the built checkout's own instructions to Unreal Header Tool."""
     manifest = json.loads((built.root / MANIFEST).read_text(encoding="utf-8-sig"))
-    manifest["ExternalDependenciesFile"] = windows(out / "check.deps")
-    theirs, ours = windows(built.root), windows(REPO_ROOT)
+    manifest["ExternalDependenciesFile"] = str(out / "check.deps")
+    theirs, ours = str(built.root), str(REPO_ROOT)
     for one in manifest["Modules"]:
-        if one["Name"] in built.modules and one["BaseDirectory"].lower().startswith(theirs.lower() + "\\"):
+        if one["Name"] in built.modules and one["BaseDirectory"].lower().startswith(theirs.lower() + os.sep):
             folder = REPO_ROOT / "game/Source" / one["Name"]
             inc = out / "Inc" / one["Name"] / "UHT"
             inc.mkdir(parents=True, exist_ok=True)
-            one["BaseDirectory"] = windows(folder)
+            one["BaseDirectory"] = str(folder)
             one["IncludePaths"] = [path.replace(theirs, ours) for path in one["IncludePaths"]]
-            one["OutputDirectory"] = windows(inc)
-            one["GeneratedCPPFilenameBase"] = windows(inc / f"{one['Name']}.gen")
-            one["PrivateHeaders"] = sorted(windows(path) for path in folder.rglob("*.h")
+            one["OutputDirectory"] = str(inc)
+            one["GeneratedCPPFilenameBase"] = str(inc / f"{one['Name']}.gen")
+            one["PrivateHeaders"] = sorted(str(path) for path in folder.rglob("*.h")
                                            if MARKUP.search(path.read_text(encoding="utf-8", errors="replace")))
     own = out / "check.uhtmanifest"
     own.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
@@ -232,7 +228,7 @@ def make_headers(built: Built, out: pathlib.Path) -> tuple[int, str]:
         raise CannotCheck(f"no .NET under {ENGINE}, so Unreal Header Tool cannot run")
     # -NoLog: its log file is the one a build at this moment is writing.
     done = subprocess.run([str(dotnet), str(ENGINE / "Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll"), "-Mode=UnrealHeaderTool",
-                           windows(REPO_ROOT / "game/Cataclysm.uproject"), windows(own), "-NoLog", "-NoGoWide"],
+                           str(REPO_ROOT / "game/Cataclysm.uproject"), str(own), "-NoLog", "-NoGoWide"],
                           capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=QUIET,
                           cwd=ENGINE / "Source")
     return done.returncode, done.stdout + done.stderr
