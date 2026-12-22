@@ -2289,8 +2289,17 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 		// PRICED NOW, AGAINST THE ENEMY STRUCK (`PriceBlowAgainst`), from the figures fixed at the firing (ruled by the
 		// coordinating session 2026-12-10). AND THE FACTOR ITS CALLER GAVE IT: 1 for a direct blow and a main bolt, less
 		// for an extra bolt of a fan.
+		//
+		// AND UNDER CONDUIT IT IS COUNTED BY THE COMMANDER'S ASHEN EDGE: "every third hit you land on a burning enemy
+		// consumes its fire for 50% more damage" (DEM-SW-P-1, 2026-12-21). ASKED BEFORE THE BLOW and counted once it has
+		// landed, before the fire this minion may light below, as `UCataclysmSkillEffects::ApplyHit` does for a
+		// character's own. Null without Conduit.
+		const TWeakObjectPtr<UCataclysmSelfBuffSkill> CountingTheBlow =
+			UCataclysmSelfBuffSkill::CountingBurningHits(this, Target, /*Skill=*/nullptr);
+		const bool bConsumesTheFire = CountingTheBlow.IsValid() && CountingTheBlow->NextBurningHitConsumes();
 		bool bPricedCritical = false;
-		const float Damage = FMath::Max(0.0f, DamageFactor) * PriceBlowAgainst(Target, Figures, &bPricedCritical);
+		const float Damage = FMath::Max(0.0f, DamageFactor) * PriceBlowAgainst(Target, Figures, &bPricedCritical)
+			* (bConsumesTheFire ? CountingTheBlow->ConsumingHitMultiplier() : 1.0f);
 
 		// THE MINION IS THE INSTIGATOR OF ITS OWN BLOW, SINCE ISSUE #1515. It
 		// was the summoner until 2026-09-17, which is why everything read off
@@ -2345,10 +2354,14 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 						TypeTags, Target, GetGameTimeSinceCreation());
 			}
 		}
-		UCataclysmSkillEffects::ApplyDirectDamage(
+		const bool bDealt = UCataclysmSkillEffects::ApplyDirectDamage(
 			this, Target, Damage,
 			BlowDelivery, &Resolved);
 		Dealt = Damage;
+		if (bDealt && CountingTheBlow.IsValid() && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
+		{
+			CountingTheBlow->NoteBurningHitLanded(Target, Damage, bConsumesTheFire);
+		}
 
 		// EVERY MINION BLOW IS SAID, 2026-11-27: the owner's play log could not tell whether a minion swung at all,
 		// since a creature's "HIT OUT" line does not name its attacker.

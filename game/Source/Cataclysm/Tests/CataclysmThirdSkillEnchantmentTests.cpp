@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -877,6 +878,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPiercingBoltFromAGadgetTest,
  * loses nothing. LANE 2, the row and nothing standing, the enemy 10 m ahead: the bolt leaves the user and strikes, for
  * what it took in lane 0: it is the user's own shot, wherever it leaves. LANE 3, the row, and where the far turret stood
  * an imp and a Spike Trap instead: neither is a gadget, so the bolt leaves the user and the enemy loses nothing.
+ *
+ * Each lane also reads where the bolt was fired from and how far along the line it got, so no lane passes with a bolt that
+ * never flew.
  */
 bool FCataclysmPiercingBoltFromAGadgetTest::RunTest(const FString&)
 {
@@ -937,10 +941,33 @@ bool FCataclysmPiercingBoltFromAGadgetTest::RunTest(const FString&)
 		{
 			return false;
 		}
-		RunUntil(World, [Bolt]() { return !Bolt->IsActive(); }, 3.0f);
+		// THE TEST CLOCK MOVES NO ACTOR, so the bolt is stepped here as its own tick would step it. Where it was fired
+		// from and where it got to are read from it, in metres ahead of the user.
+		float FiredFrom = -1.0f;
+		float GotTo = -1.0f;
+		RunUntil(World, [Bolt, &Origin, &FiredFrom, &GotTo]()
+		{
+			if (ACataclysmProjectile* Shot = Bolt->InFlight.Get(); IsValid(Shot) && !Shot->bFinished)
+			{
+				Shot->Step(0.05f);
+				FiredFrom = static_cast<float>(Shot->StartedAt.X - Origin.X) / M;
+				GotTo = static_cast<float>(Shot->FurthestReached.X - Origin.X) / M;
+			}
+			return !Bolt->IsActive();
+		}, 3.0f);
+		TestFalse(TEXT("set-up: the bolt's flight ended"), Bolt->IsActive());
 		const float Took = LostBy(Enemy);
-		AddInfo(FString::Printf(TEXT("ARMOR PIERCING BOLT lane %d: the enemy %.1f m away lost %.1f"), Lane,
-								Apart(Enemy, Origin) / M, Took));
+		AddInfo(FString::Printf(TEXT("ARMOR PIERCING BOLT lane %d: fired %.2f m ahead of the user, it got to %.2f m; the enemy "
+									 "%.1f m away lost %.1f"),
+								Lane, FiredFrom, GotTo, Apart(Enemy, Origin) / M, Took));
+		TestEqual(*FString::Printf(TEXT("lane %d: the bolt left %s"), Lane,
+								   Lane == 0 ? TEXT("THE TURRET NEAREST THE AIM") : TEXT("the user")),
+				  FiredFrom, Lane == 0 ? 20.0f : 0.0f, 0.05f);
+		if (Lane == 1 || Lane == 3)
+		{
+			TestEqual(*FString::Printf(TEXT("lane %d: with no enemy on its way the bolt flew 14 m"), Lane), GotTo - FiredFrom,
+					  14.0f, 0.05f);
+		}
 		switch (Lane)
 		{
 		case 0:

@@ -10,6 +10,8 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 // For the Fervour the axe's next landing earns its thrower. Issue #1515.
 #include "AbilitySystem/CataclysmFervour.h"
+// For whether a host's death is its thrower's kill. 2026-12-21.
+#include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -334,11 +336,13 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 
 	// THE HOST IT TEARS FREE OF IS A HOST IT LEAVES DEAD, WHOEVER KILLED IT. Issue #2885, the Death draft's N6, slice
 	// DS3: Hungering Soul, "every host it leaves dead gives you 2 Fervour". Paid before the leap, and whether or not a
-	// living enemy is in reach to leap to. ONLY WHILE THE THROWER IS HERE: a thrower gone has no pool to fill.
+	// living enemy is in reach to leap to. ONLY WHILE THE THROWER IS HERE: a thrower gone has no pool to fill. Said to be a
+	// kill's payment only when the kill is credited to the thrower, so Cold Blood's "your kills give no Fervour" takes no
+	// other (2026-12-21).
 	if (Carried.KillFervour > 0.0f && Carried.Caster.IsValid())
 	{
 		UCataclysmFervour::GainStated(UCataclysmTargeting::AbilitySystemOf(Carried.Caster.Get()), Carried.KillFervour,
-										 /*bForAKill=*/true);
+										 /*bForAKill=*/UCataclysmKillFervour::IsCreditedTo(Dying, Carried.Caster.Get()));
 	}
 
 	// THE BODIES THE WEAPON GOES ON FROM, the one it tears free of first. A WEAPON THAT SPLITS GOES INTO SEVERAL HOSTS

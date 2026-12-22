@@ -14403,7 +14403,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionArmyMarkLoadTest,
  * four fields, and the mark's health rule (`HealthStep`) then changes nothing. RAISED AT 60% OF ITS ROW since 2026-12-21,
  * as Exhume's two Bone Reapers are (`RaiseAtAShareOfItsRow`): the two shares and its blow come back too. CONTROL: the same record put back with
  * the mark's `HealthFromRows` at nought, as a mark made fresh holds it, is rewritten by `HealthStep`, its maximum raised
- * by its whole type health again. That is why the mark's fields are saved. Prints "ARMY MARK LOAD".
+ * by 60% of its whole type health again, the share it was raised at. That is why the mark's fields are saved. Prints
+ * "ARMY MARK LOAD".
  */
 bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 {

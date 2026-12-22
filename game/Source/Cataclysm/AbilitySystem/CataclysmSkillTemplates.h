@@ -3664,8 +3664,9 @@ public:
 	 * range at once" (Phalanx Stance's skill enchantment, WAR-SPR-P-1, 2026-12-21). Flat metres, asked with the buff's
 	 * tags. At the cast, after the buff's figures are laid on them, each of the caster's own gadgets within the metres
 	 * strikes every enemy within its reach once (`ACataclysmMinion::FireVolley`, which a Machinist's timed volley already
-	 * calls). A gadget that cannot act fires nothing. It starts no clock and moves none: a gadget goes on with its own
-	 * attacks and its own timed volley as before. No gameplay attribute.
+	 * calls). A gadget that cannot act fires nothing. A GADGET THAT CASTS ONE OF THE CASTER'S SKILLS DEALS NOTHING IN THE
+	 * VOLLEY, because its own blow is nought. It starts no clock and moves none: a gadget goes on with its own attacks
+	 * and its own timed volley as before. No gameplay attribute.
 	 */
 	static const TCHAR* BuffGadgetsVolleyMetresStat;
 
@@ -3688,8 +3689,13 @@ public:
 	 * and puts the fire out; the consumed fire then sets alight what stands near, as the buff's own `ConsumeRadius` says
 	 * of any fire consumed while it lasts. A HIT THAT COUNTS is the one Flurry of the Dead's filter takes
 	 * (`UCataclysmSkillEffects::ApplyHit`), with its extra strikes let through: not evaded, not a tick, not an aura's
-	 * pulse (the owner, 2026-12-21: neither is a hit), and not a gadget's, a trap's or a minion's. The count starts at
-	 * nought on every cast. No gameplay attribute.
+	 * pulse (the owner, 2026-12-21: neither is a hit), and not a gadget's, a trap's or a minion's. A HIT OF A SKILL THAT
+	 * PUTS THE FIRE OUT ITSELF counts, though the fire is gone before its blow lands (`SpendAFireTakenFrom`): Quench,
+	 * Flashpoint, Touch Off and Extinction. UNDER THE RITUALIST'S CONDUIT KEYSTONE the own blow of whatever fights for
+	 * the holder, a minion, a gadget or an enemy it has taken, is counted, deals the more as the third and puts the fire
+	 * out, since every on-hit effect of the holder's fires for it (the owner, 2026-12-20): asked in `ApplyHit` for a
+	 * taken enemy and in `ACataclysmMinion::DeliverBlowTo` for the others. The count starts at nought on every cast. No
+	 * gameplay attribute.
 	 */
 	static const TCHAR* BuffThirdBurningHitConsumesStat;
 
@@ -3700,8 +3706,10 @@ public:
 	float ThirdBurningHitMorePercent() const;
 
 	/**
-	 * The buff running on `Attacker` that counts a hit on `Target` now, made with `Skill`: null when none does, when the
-	 * enemy is not burning, and for an aura's pulse. Asked BEFORE the hit, which may light or kill what it strikes.
+	 * The buff that counts a hit `Attacker` lands on `Target` now, made with `Skill`: one running on it, or on the
+	 * commander its hits count as (`UCataclysmCommand::CommanderCountedFor`). Null when none does, when the enemy is not
+	 * burning and `Skill` did not put its fire out for this blow, and for an aura's pulse. Asked ONCE a hit and BEFORE
+	 * it, since the hit may light or kill what it strikes and a fire the skill took answers for one blow.
 	 */
 	static UCataclysmSelfBuffSkill* CountingBurningHits(const AActor* Attacker, const AActor* Target,
 														const UGameplayAbility* Skill);
@@ -5186,10 +5194,12 @@ public:
 	 *
 	 * Public so a test can drive it without killing anything.
 	 *
+	 * @param Victim  who died: the payment is a kill's only when that death is this character's
+	 *                (`UCataclysmKillFervour::IsCreditedTo`, 2026-12-21)
 	 * @return whether it was taken into account
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Skill")
-	bool NoteADeathWhileItRuns();
+	bool NoteADeathWhileItRuns(const AActor* Victim);
 
 	/** How long this flicker now runs in all, after any lengthening. Read by tests. Issue #2885, N10. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")

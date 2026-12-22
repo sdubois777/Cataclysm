@@ -414,18 +414,20 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
 
 - **Ashen Edge (DEM-SW-P-1).** One count for the whole buff, across every enemy, so hits on three different burning
   enemies reach the third as three on one do. A hit counts when it lands on an enemy already burning: the character's own
-  skills, basic attacks, projectiles and extra strikes. Damage over time and aura pulses are not hits (the owner,
-  2026-12-21) and do not count; nor do retaliation, a minion's, gadget's or trap's blow, or an explosion at a death or
-  an ailment's end. The third deals 50% more, a `more`, then removes every burn on that enemy, one the same hit has just
-  laid by its own chance included, and starts the count again. What it consumed then sets alight the enemies within Ashen
-  Edge's own 4 metres, as the skill already says of any fire consumed while it lasts. A burn the skill's own sentence
-  lays after its hit is a new fire and stays.
+  skills, basic attacks, projectiles and extra strikes. A hit of a skill that puts the fire out itself (Quench,
+  Flashpoint, Touch Off, Extinction) counts too: the enemy burned when the skill struck it. Damage over time and aura
+  pulses are not hits (the owner, 2026-12-21) and do not count; nor do retaliation, a minion's, gadget's or trap's blow,
+  or an explosion at a death or an ailment's end. Under the Ritualist's Conduit keystone the hits of what fights for the
+  character are its own, so a minion's, a gadget's or a taken enemy's blow counts. The third deals 50% more, a `more`,
+  then removes every burn on that enemy, one the same hit has just laid by its own chance included, and starts the count
+  again. What it consumed then sets alight the enemies within Ashen Edge's own 4 metres, as the skill already says of
+  any fire consumed while it lasts. A burn the skill's own sentence lays after its hit is a new fire and stays.
 - **Hex of Cinders (DEM-WND-P-6).** The splash is 20% of what the tick took, its energy shield's part included, to each
   other enemy within 3 metres of the hexed one, whoever lit the fire. It is damage over time and not a hit, so nothing
   that answers a hit answers it; it lights nothing and does not splash on. It is not raised again by the character's own
-  modifiers, which the tick already had. It holds for every enemy the use hexed, spread ones included, for as long as
-  the hex is on them. As every other blow of damage over time does, a splash that reaches health spreads debuffs for a
-  character whose passive says debuff damage does.
+  modifiers, which the tick already had. It holds for the enemy the use hexed, for as long as the hex is on it; a copy
+  of the hex on another enemy (by Malefice, Anathema or a passive) does not splash. As every other blow of damage over
+  time does, a splash that reaches health spreads debuffs for a character whose passive says debuff damage does.
 - **Blood Frenzy (WAR-GAX-P-1).** Rolled at the cast, before the buff counts the bleeding enemies around it, so the new
   bleeds count toward its 5% each. With no blow, a bleed lands only on an enemy with no energy shield left, the rule for
   this action since 2026-12-05. The action rolls the character's other ailment chances on the same enemies too, as it
@@ -433,8 +435,9 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
 - **Cold Blood (DTH-SW-P-4).** The 12 seconds are the whole buff, its own 6 included. "Your kills give no Fervour" is
   read as every payment for a kill credited to the character: the class's own, a skill's or a passive's for a kill, a
   row on the `kill` event, and what pays for an enemy dying near it when the character is the killer. An enemy killed
-  near the character by somebody else still pays that last one. A row that spends Fervour on a kill still spends it.
-  Every kill credited to the character adds the second, a minion's made its own included.
+  near the character by somebody else still pays that last one, and one that dies marked by the character but killed by
+  somebody else still pays what the mark pays (Death Warrant, Hungering Soul). A row that spends Fervour on a kill still
+  spends it. Every kill credited to the character adds the second, a minion's made its own included.
 - **Exhume (DTH-GAX-U-3).** Health and damage are each 60% of what the Reaper would have with everything else the
   character has, and stay at that share when a later level or item changes its figures, and after a save and a load,
   which now keeps both shares. The 400% blow is struck once. What one Reaper would reserve is worked out whole, with
@@ -443,12 +446,21 @@ judgement, accepted as written by the coordinating session on 2026-12-21, except
   rows add together and are held to 75%: beside 60% less from elsewhere the two would have reserved 7.5 where one
   reserves 6. The skill bar rounds what each reserves up, as it rounds every cost, so it reads 8 for 7.5. A second such
   row is one more Reaper and shares the same figure between three. Bone Lord's two more are priced at the divided figure
-  too, and are added to it.
+  too, and are added to it. A Reaper raised before the row was worn is re-priced as one of two when Exhume gains a level
+  while the row is worn.
 - **Grim Reach (DTH-SPR-P-4).** However the buff ends, unless the character is dead. The 2 metres are taken from melee
   attacks alone, as the buff's own 3 are given to them alone, and a skill never falls under half its own reach, the floor
   every row that shortens it already keeps. The 40% is `increased` attack speed, so it speeds what attack speed speeds.
   A second end inside the 5 seconds starts them again and lays nothing twice. Casting Grim Reach again inside them does
   not end them, so for what is left of them its reach is 1 metre more and not 3. A death clears them.
+
+**Corrected on 2026-12-21, after the coordinating session's readers compared the code with these sentences.** Ashen
+Edge's count left out two kinds of hit it now takes: those of a skill that puts the fire out itself, and a follower's
+under Conduit. Cold Blood took what Death Warrant, Hungering Soul and Danse Macabre pay for a death somebody else dealt,
+which they now pay. The coordinating session accepted both that day; the owner was not asked. That a copy of the hex does
+not splash, and how a Reaper raised before the row is priced, are how the code already worked and were not written here.
+The same session ruled that both are to change: a copy is to splash too, and a Reaper raised before the row was worn is to
+keep the right share of the reserve. This change does neither.
 
 **The research,** read 2026-12-21.
 
@@ -472,8 +484,9 @@ is `UCataclysmSkillTemplate::SetAlightAround`, split out of `IgniteAroundConsume
 
 **The tests,** in `CataclysmSecondSkillEnchantmentTests.cpp` under `Cataclysm.SecondSkillEnchantment.`, one per row,
 each with a lane that has no row as its control, and one existing save test extended
-(`APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark`). The five stats are in the lists every stat is registered
-in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Python can see.
+(`APermanentDeathMinionComesBackWithItsHealthAndItsArmyMark`). A save written before a minion kept its shares reads both
+as whole (`Cataclysm.SaveRecords.ARunFileWithoutAMinionsSharesLoadsItWhole`). The five stats are in the lists every stat
+is registered in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Python can see.
 
 ---
 
@@ -643,7 +656,9 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
   is not a hit from where the character stands, is unchanged.
 - **Vesselstep (DEM-STF-M-6).** A trade leaves ground at both ends. The ground where the caster stood, which is where the
   creature now stands, stays under the creature however fast it moves; the ground at the caster's arrival stays, as
-  before. When the creature dies or is gone, the ground stays where it last was for the rest of its 4 seconds.
+  before. When the creature dies or is gone, the ground stays where it last was for the rest of its 4 seconds. The two
+  stay two when the creature stood so near that they would otherwise have merged into one, and an enemy in both is burned
+  once a second between them.
 - **The Gathering (DEM-WHP-U-2).** Each enemy the blow strikes goes the whole way to the aim, held to 12 metres from
   where the use is cast, in place of the skill's own pull; its knockdown applies there. Crowd control resistance and
   displacement immunity apply as to every pull. It has its own stat because `pull_toward_aim_metres` has no limit on how
@@ -657,7 +672,8 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
 - **Phalanx Stance (WAR-SPR-P-1).** One volley, at the cast, after the stance's damage and health are on the gadgets.
   Each gadget within 10 metres attacks every enemy within its own reach once, through the volley a Machinist's gadgets
   already fire on a clock. It starts no clock and moves none. A gadget that cannot act does not fire; a trap or a
-  creature is not a gadget and does not either. The 10 metres are not widened by area of effect, as the stance's own
+  creature is not a gadget and does not either. A gadget that casts one of the character's skills deals nothing in the
+  volley, because its own blow is nought. The 10 metres are not widened by area of effect, as the stance's own
   ally radius is not.
 - **Pale Rider (DTH-SPR-U-2).** Each enemy a step of the charge strikes and kills makes the walk 2 metres longer, on
   along the way it is going and at the same speed, so it lasts longer too, and its immunity to crowd control with it. The
@@ -681,6 +697,13 @@ judgement, accepted as written by the coordinating session on 2026-12-21.
 - **Slipstream and Vesselstep.** No precedent was found. The page tried for a hit counted as from behind after a dash
   (Last Epoch's Shift) did not answer, and Path of Exile's Close Combat Support works the other way round: a melee hit
   helps the next travel skill.
+
+**Corrected on 2026-12-21, after the coordinating session's readers compared the code with these sentences.**
+Vesselstep's following ground went to the caster when the creature was removed, and did not follow at all when the
+creature had stood within 3 metres of the caster, because the ground at the arrival took its place. Both now do what the
+sentence says; the coordinating session accepted it that day, and the owner was not asked. That a gadget casting one of
+the character's skills deals nothing in the volley is how the code already worked and was not written here. The same
+session ruled that such a gadget is to cast its skill in the volley. This change does not do that.
 
 **The tests,** in `CataclysmFirstSkillEnchantmentTests.cpp` under `Cataclysm.FirstSkillEnchantment.`, one per row, each
 with a lane that has no row as its control. The six stats are in the four lists every stat is registered in:

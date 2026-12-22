@@ -1580,4 +1580,93 @@ bool FCataclysmSaveRunFileWithoutMinions::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * A RUN FILE WRITTEN BEFORE A MINION KEPT ITS SHARES LOADS EACH MINION AT ITS WHOLE HEALTH AND DAMAGE. `HealthShare` and
+ * `DamageShare` were added on 2026-12-21 for Exhume's skill enchantment (DTH-GAX-U-3), whose two Bone Reapers stand at 60%
+ * of each, WITHOUT raising the run record's version, under the ruling the test above gives. So the owner's save may lack
+ * both. What a later level or item adds to a loaded minion is multiplied by its share
+ * (`UCataclysmNecromancerArmy`), so a share read as nought would let it gain nothing.
+ *
+ * Built as the test above builds its older file: from the committed one, with the two keys taken out.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutMinionShares,
+	"Cataclysm.SaveRecords.ARunFileWithoutAMinionsSharesLoadsItWhole",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveRunFileWithoutMinionShares::RunTest(const FString&)
+{
+	FString Text;
+	FString Reason;
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
+	{
+		AddError(Reason);
+		return false;
+	}
+
+	const TSharedPtr<FJsonObject> Json = CataclysmSaveFixtures::Parse(Text);
+	const TSharedPtr<FJsonObject>* Floor = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* Minions = nullptr;
+	if (!Json.IsValid() || !Json->TryGetObjectField(TEXT("Floor"), Floor) || Floor == nullptr || !Floor->IsValid()
+		|| !(*Floor)->TryGetArrayField(TEXT("Minions"), Minions) || Minions == nullptr || Minions->Num() != 1)
+	{
+		AddError(TEXT("Run_v23.json does not hold one minion on its floor, so this test would prove nothing"));
+		return false;
+	}
+	const TSharedPtr<FJsonObject>* Minion = nullptr;
+	if (!(*Minions)[0].IsValid() || !(*Minions)[0]->TryGetObject(Minion) || Minion == nullptr || !Minion->IsValid())
+	{
+		AddError(TEXT("the minion in Run_v23.json is not an object, so this test would prove nothing"));
+		return false;
+	}
+
+	// THE CONTROL. The committed file must hold both shares, neither of them 1, or the wholes below would pass for the
+	// wrong reason.
+	double Health = 1.0;
+	double Damage = 1.0;
+	if (!TestTrue(TEXT("CONTROL: the committed file holds both shares"),
+				  (*Minion)->TryGetNumberField(TEXT("HealthShare"), Health)
+					  && (*Minion)->TryGetNumberField(TEXT("DamageShare"), Damage))
+		|| !TestTrue(TEXT("CONTROL: and neither is a whole"), Health < 1.0 && Damage < 1.0))
+	{
+		return false;
+	}
+	(*Minion)->RemoveField(TEXT("HealthShare"));
+	(*Minion)->RemoveField(TEXT("DamageShare"));
+
+	FString Older;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Older);
+	if (!TestTrue(TEXT("set-up: the file without the keys was written back to text"),
+				  FJsonSerializer::Serialize(Json.ToSharedRef(), Writer)))
+	{
+		return false;
+	}
+	if (!TestFalse(TEXT("the older shape really is missing the health share"), Older.Contains(TEXT("\"HealthShare\"")))
+		|| !TestFalse(TEXT("and the damage share"), Older.Contains(TEXT("\"DamageShare\""))))
+	{
+		return false;
+	}
+
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	FString Message;
+	UCataclysmRunSave* Read = Cast<UCataclysmRunSave>(
+		FCataclysmSaveStorage::FromJson(Older, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result,
+										Message));
+	AddInfo(FString::Printf(TEXT("RUN FILE WITHOUT A MINION'S SHARES: %s -- %s"), FCataclysmSaveStorage::Describe(Result),
+							*Message));
+	if (!TestNotNull(TEXT("a run file without the keys still loads"), Read)
+		|| !TestEqual(TEXT("with its minion"), Read->Floor.Minions.Num(), 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and nothing was refused"), static_cast<int32>(Result),
+			  static_cast<int32>(ECataclysmSaveLoadResult::Loaded));
+	TestEqual(TEXT("**THE MINION'S HEALTH SHARE IS WHOLE**"), Read->Floor.Minions[0].HealthShare, 1.0f);
+	TestEqual(TEXT("**AND ITS DAMAGE SHARE**"), Read->Floor.Minions[0].DamageShare, 1.0f);
+
+	// AND NOTHING ELSE OF THE MINION WAS LOST WITH THEM.
+	TestEqual(TEXT("its health still reads"), Read->Floor.Minions[0].Health, 140.5f);
+	TestEqual(TEXT("and what its blow deals"), Read->Floor.Minions[0].OwnDamagePerHit, 18.25f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

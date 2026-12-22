@@ -1213,6 +1213,18 @@ public:
 	TArray<TWeakObjectPtr<const AActor>> EvadedLastBlow;
 
 	/**
+	 * Whether this skill put the fire on `Target` out for the blow it is about to land on it, and forget that fire, so one
+	 * fire answers for one blow. `ConsumeBurnFrom` records each fire it takes and forgets those of the blows before. FOR
+	 * ASHEN EDGE'S SKILL ENCHANTMENT (DEM-SW-P-1, 2026-12-21), "every third hit you land on a burning enemy": Quench,
+	 * Flashpoint, Touch Off and Extinction take the fire off before their blow lands, and the enemy burned when the skill
+	 * struck it, so that blow is a hit on a burning enemy as any other skill's would be.
+	 */
+	bool SpendAFireTakenFrom(const AActor* Target) const;
+
+	/** See `SpendAFireTakenFrom`. Weak. Mutable, because a blow carries its skill as a pointer to const. */
+	mutable TArray<TWeakObjectPtr<const AActor>> FiresTakenForTheBlow;
+
+	/**
 	 * Whether a blow of this swing landed from behind: sent, not evaded, carrying damage (where `NoteBlowLanded` is
 	 * told), its side asked before the blow. Emptied by `UCataclysmStrikeSkill::SwingOnce` as each swing begins. For
 	 * Emberpierce's skill enchantment, DEM-DAG-H-2 (`UCataclysmStrikeSkill::RearHitMovesBehindNextMetresStat`).

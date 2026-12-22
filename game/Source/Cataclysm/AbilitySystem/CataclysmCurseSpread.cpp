@@ -75,11 +75,14 @@ int32 UCataclysmCurseSpread::SpreadFromDying(AActor* Dying)
 	// the Death draft's N6, slice DS3: the Sword's Death Warrant, "if it dies while the warrant holds, you gain 10
 	// Fervour". HOLDS means the dying creature still carries one of the curses that skill laid, laid by that caster, so
 	// a warrant that ran out or was cleansed pays nothing. ONLY WHILE THE CASTER IS HERE: a caster gone has no pool.
+	// WHOEVER KILLED IT, and said to be a kill's payment only when the kill is credited to the caster
+	// (`UCataclysmKillFervour::IsCreditedTo`), so Cold Blood's "your kills give no Fervour" takes no other.
 	if (PaysOnDeath > 0.0f && Mark->Caster.IsValid()
 		&& UCataclysmKillFervour::CarriesACurseLaidBy(Dying, PayingCurses, Mark->Caster.Get()))
 	{
 		const float Paid = UCataclysmFervour::GainStated(
-			UCataclysmTargeting::AbilitySystemOf(Mark->Caster.Get()), PaysOnDeath, /*bForAKill=*/true);
+			UCataclysmTargeting::AbilitySystemOf(Mark->Caster.Get()), PaysOnDeath,
+			/*bForAKill=*/UCataclysmKillFervour::IsCreditedTo(Dying, Mark->Caster.Get()));
 		UE_LOG(LogCataclysm, Display,
 			TEXT("%s died under %s's curse, which holds: %.1f Fervour paid of the %.1f its row states."),
 			*GetNameSafe(Dying), *PayingSkill, Paid, PaysOnDeath);

@@ -144,13 +144,19 @@ void UCataclysmFervour::MarkNearAKill(UAbilitySystemComponent* Killer, const AAc
 	}
 }
 
+bool UCataclysmFervour::AFollowersKillCountsAs(const UCataclysmAbilitySystemComponent* AbilitySystem,
+											   const AActor* Commander, const AActor* Killer)
+{
+	return AbilitySystem && Commander && Killer && Killer != Commander
+		&& UCataclysmCommand::CommanderOf(Killer) == Commander
+		&& AbilitySystem->StatForSkill(FName(FollowerKillsCountAsYoursStat), FGameplayTagContainer(), 0.0f) > 0.0f;
+}
+
 bool UCataclysmFervour::CreditAFollowersKill(UAbilitySystemComponent* AbilitySystem, AActor* Commander,
 											 const FCataclysmDeathNotice& Notice)
 {
 	UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
-	if (!Cataclysm || !Commander || !Notice.Killer || !Notice.Victim || Notice.Killer == Commander
-		|| UCataclysmCommand::CommanderOf(Notice.Killer) != Commander
-		|| Cataclysm->StatForSkill(FName(FollowerKillsCountAsYoursStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
+	if (!Notice.Victim || !AFollowersKillCountsAs(Cataclysm, Commander, Notice.Killer))
 	{
 		return false;
 	}
