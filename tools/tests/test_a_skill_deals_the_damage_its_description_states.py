@@ -65,11 +65,6 @@ STATES_A_PERCENT = re.compile(r"(\d+(?:\.\d+)?)%\s+weapon damage", re.IGNORECASE
 #: Adding to this set is how a new row of this shape is accepted; doing it without
 #: a reason in the comment is how this check stops being worth running.
 NOT_THE_BLOW = {
-    # Pyroclasm spins for a duration and then lands a closing hit. The 300% is
-    # that closing hit, carried by `FinalHitPercent=300` in its Shape Params.
-    # Its swings state 57.14% each since issue #3019, the Ultimate's 400% over
-    # seven swings, a figure its sentence does not state.
-    "Pyroclasm",
     # Martyr's Ember stores damage taken and returns it. The 200% is the cap on
     # the stored amount, not what any blow deals.
     "Martyr's Ember",
@@ -78,10 +73,6 @@ NOT_THE_BLOW = {
     # Haymaker's 100% is an extra dealt when the target is thrown into a wall,
     # on top of the blow, rather than the blow itself.
     "Haymaker",
-    # Annihilator (the War weapon skills' slice WS1, issue #2972, ruled 2026-11-28) is Pyroclasm's shape: the 300% is
-    # its closing hit, `FinalHitPercent=300`. Its ticks took the slot's figure until issue #3019 (ruled 2026-12-02)
-    # gave them 57.14% each, the Ultimate's 400% over seven swings.
-    "Annihilator",
 }
 
 

@@ -1415,7 +1415,9 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 1045 OVER 828 SINCE A SECOND ENCHANTMENT FOR TEN HEAVY SKILLS THAT HAD ONE
 #: (`tools/apply_code_built_rows_batch14_2026_12_22.py`, 2026-12-22): ten enchantments, five with one effect row and five
 #: with two.
-AUTHORED_ROWS = 1045
+#: AND 1046 OVER THE SAME 828 SINCE WHIRLWIND OF STEEL LEFT AS A STORM DEALS 78% LESS
+#: (`tools/apply_many_hit_ultimates_2026_12_22.py`, 2026-12-22): its second effect row.
+AUTHORED_ROWS = 1046
 AUTHORED_ENCHANTMENTS = 828
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.

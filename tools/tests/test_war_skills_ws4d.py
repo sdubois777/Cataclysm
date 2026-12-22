@@ -30,6 +30,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 sys.path.insert(0, str(REPO_ROOT / "sim"))
 
+import apply_many_hit_ultimates_2026_12_22 as many_hits  # noqa: E402
 import generate_datatables as gen  # noqa: E402
 import reapply_war_skills_workbook as war  # noqa: E402
 from cataclysm_sim import enemy_abilities  # noqa: E402
@@ -59,14 +60,15 @@ WHIRLWIND = ("Radius=7; Angle=360; Duration=4; Interval=0.5; Ailment=Bleed; Effe
 #: THE COORDINATING SESSION'S CONFIRMED SENTENCES OF 2026-11-29, verbatim.
 SMOKE_BOMB_SENTENCE = ("Hurl a smoke bomb at your feet, creating a cloud that Cripples enemies in it by 40% for 3 seconds, "
                        "and you gain +20% evasion chance while the cloud lasts.")
-WHIRLWIND_SENTENCE = ("Spin your whip in a frenzy for 4 seconds, creating a zone of lashing cuts up to 7 meters around "
-                      "you. Every enemy in range is struck repeatedly, each hit applying bleed. Enemies in the zone are "
-                      "Crippled by 30%.")
-#: AND THE TWO SENTENCES "BUILD ALL AS WRITTEN" AND THE OWNER'S RULING LEAVE UNCHANGED.
-WORLDBREAKER_SENTENCE = ("Channel for 1.5 seconds then bring your hammer down with world-ending force at a target "
-                         "location up to 8 meters away. The impact deals catastrophic damage in a 8 meter radius, "
-                         "instantly shattering the armor of all enemies hit, knocking them down for 3 seconds, and "
-                         "creating a persistent fissure that deals damage per second for 10 seconds.")
+WHIRLWIND_SENTENCE = ("Spin your whip in a frenzy, lashing every enemy within 7 meters of you 9 times in 4 seconds, and"
+                      " more often with a higher attack speed, for 200% weapon damage a lash. Each lash applies bleed "
+                      "and Cripples by 30% for 1 second. You can use only movement skills and auras until it ends.")
+#: AND THE TWO SENTENCES "BUILD ALL AS WRITTEN" AND THE OWNER'S RULING LEAVE UNCHANGED. Worldbreaker's and
+#: the Whirlwind's have stated their figures since 2026-12-22 (`tools/apply_many_hit_ultimates_2026_12_22.py`).
+WORLDBREAKER_SENTENCE = ("Channel for 1.5 seconds then bring your hammer down with world-ending force at a target location"
+                         " up to 8 meters away. The impact deals 675% weapon damage in an 8 meter radius, instantly "
+                         "shattering the armor of all enemies hit, knocking them down for 3 seconds, and creating a "
+                         "persistent fissure that deals damage per second for 10 seconds.")
 SHIELD_WALL_SENTENCE = ("Plant your shield firmly in the ground, creating a physical barrier that blocks projectiles and "
                         "reduces incoming damage from the front by 50% for all allies behind it. The shield wall lasts 8 "
                         "seconds.")
@@ -282,7 +284,9 @@ def test_the_reapply_script_writes_the_four_rows_and_the_two_sentences_verbatim(
     by_place = {(row.weapon, row.slot): row for row in war.ROWS}
     for piece in ("P13", "P14", "P21"):
         assert piece in war.BUILT and piece in war.KNOWN_PIECES, piece
-    for _row_name, _skill, shape, cell, _constant, place, sentence, reworded in ROWS:
+    # THE SENTENCES AS THEY STOOD UNTIL 2026-12-22, when the script of that day gave two of them their figures.
+    until = {skill.name: skill.sentence[0] for skill in many_hits.SKILLS}
+    for _row_name, name, shape, cell, _constant, place, sentence, reworded in ROWS:
         row = by_place[place]
         assert (row.shape, row.params) == (shape, cell), place
         assert row.works, place
@@ -291,7 +295,7 @@ def test_the_reapply_script_writes_the_four_rows_and_the_two_sentences_verbatim(
         expected_tags = ("Type.Deployable", "") if place == ("Shield", "Special") else None
         assert row.tags == expected_tags, place
         if reworded:
-            assert row.reword is not None and sentence.endswith(row.reword[1]), place
+            assert row.reword is not None and until.get(name, sentence).endswith(row.reword[1]), place
         else:
             assert row.reword is None, place
     assert by_place[("Dagger", "Support")].reword[1] == (

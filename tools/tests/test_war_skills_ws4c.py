@@ -33,6 +33,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 sys.path.insert(0, str(REPO_ROOT / "sim"))
 
+import apply_many_hit_ultimates_2026_12_22 as many_hits  # noqa: E402
 import generate_datatables as gen  # noqa: E402
 import reapply_war_skills_workbook as war  # noqa: E402
 from cataclysm_sim import enemy_abilities  # noqa: E402
@@ -60,9 +61,10 @@ BLADESTORM = ("Radius=3; Angle=360; Duration=3; Interval=0.5; Ailment=Bleed; Arm
               "ArmourRemovedCap=5")
 
 #: THE COORDINATING SESSION'S CONFIRMED SENTENCE OF 2026-11-29, verbatim.
-BLADESTORM_SENTENCE = ("Channel to spin in a ferocious whirlwind of steel, striking all enemies within melee range "
-                       "repeatedly. Each strike applies bleed and removes 20% of the target's armor for 6 seconds, up to "
-                       "100%.")
+BLADESTORM_SENTENCE = ("Spin in a ferocious whirlwind of steel, striking every enemy within 3 meters 7 times in 3 "
+                       "seconds, and more often with a higher attack speed, for 195% weapon damage a strike. Each strike"
+                       " applies bleed and removes 20% of the target's armor for 6 seconds, up to 100%. You can use only"
+                       " movement skills and auras until it ends.")
 
 #: (row name, skill name, shape, cell, the constant in the Unreal tests, (weapon, slot), figures the sentence states)
 ROWS = (
@@ -395,8 +397,10 @@ def test_the_reapply_script_writes_the_four_rows_and_bladestorms_sentence_verbat
         assert (row.shape, row.params) == (shape, cell), place
         assert row.works, place
     storm = by_place[("Sword", "Ultimate")]
-    assert storm.reword is not None and BLADESTORM_SENTENCE.endswith(storm.reword[1])
-    assert BLADESTORM_SENTENCE.startswith("Channel to spin in a ferocious whirlwind of steel")
+    # THE SENTENCE AS IT STOOD UNTIL 2026-12-22, when the script of that day gave it its figures.
+    [until] = [skill.sentence[0] for skill in many_hits.SKILLS if skill.name == "Bladestorm"]
+    assert storm.reword is not None and until.endswith(storm.reword[1])
+    assert until.startswith("Channel to spin in a ferocious whirlwind of steel")
     assert by_place[("Dagger", "Ultimate")].damage == (None, 80.0)
     for place in (("Axe", "Ultimate"), ("Dagger", "Movement"), ("Dagger", "Ultimate")):
         assert by_place[place].reword is None and by_place[place].tags is None, place
