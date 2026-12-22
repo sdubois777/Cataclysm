@@ -3008,11 +3008,11 @@ of its uses.
 
   
 
-**Displacement is not covered, because it does not hold the target still.** Being pushed four meters costs the target the distance and nothing else; it can act on arrival. There is no damage threshold on it, so a weak hit can still shove, and a boss can be pushed.
+**Displacement is not covered, because it does not hold the target still.** Being pushed four meters costs the target the distance and nothing else; it can act on arrival. There is no damage threshold on it, so a weak hit can still shove, and a boss can be pushed, all but the Void Nexus.
 
   
 
-**It is limited instead by diminishing distance.** Each displacement applied to a target that has already been displaced within the last 5 seconds moves it **half as far as the one before** — the full distance, then half, then a quarter, and so on. The count resets once 5 seconds pass in which that target is not displaced at all. There is no damage threshold, no immunity flag and no boss exemption: a boss is pushed under the same halving as anything else, because a boss pushed four meters is still fighting, while a boss held still is not a fight. That is the whole difference between this rule and the one above it.
+**It is limited instead by diminishing distance.** Each displacement applied to a target that has already been displaced within the last 5 seconds moves it **half as far as the one before** — the full distance, then half, then a quarter, and so on. The count resets once 5 seconds pass in which that target is not displaced at all. There is no damage threshold, no immunity flag and no boss exemption: a boss is pushed under the same halving as anything else, because a boss pushed four meters is still fighting, while a boss held still is not a fight. That is the whole difference between this rule and the one above it. **One boss is not pushed: the Void Nexus**, which stands in the middle of its room for the whole of its fight (2026-12-21). A shove on it still lands and staggers it, and moves it nowhere. It has hit no wall, so a skill that hurts a target for being knocked into one, such as Haymaker, does not.
 
   
 
@@ -8067,6 +8067,10 @@ Clearing the Void's dungeons takes void stacks off the city they stand on, while
 
   
 
+**The Void Nexus is fought in a round black room with five seals at its edge.** The project owner accepted the room, the body and the shape of the fight on 2026-12-21. The room is 36 meters across and nothing else stands in it; each seal is a marked circle of floor 6 meters across. The boss is a black and purple golem that stands in the middle, turns to face the player, never walks and cannot be pushed. **The room and the body are built, and the attacks are not.** For the whole fight it is to pull the player towards the middle at 1 meter a second. Erase marks a wedge of floor, which then hurts to stand on for a time; the floor is never removed. Devour draws everything in, and the player survives it by standing on a lit seal, which is then dark for 90 seconds; two seals are always lit. A player who is not on a lit seal when it ends is hit for a third of their maximum health, 85% on a critical strike, which does not kill a player at full health. Below 60% of its health it brings voidlings: one that reaches the player clings and weakens them as on Void floors, until the player steps on a lit seal. Below 25% it erases two wedges at once. The pull's speed, Devour's hit and the clinging are the project owner's answers of 2026-12-21. Until it has these, the plain Gatekeeper stands in this room in a campaign, and the Void Nexus only in a practice fight (the console command `Cataclysm.PracticeBoss Void 1`).
+
+  
+
 ## **How many objectives each Cataclysm asks for**
 
 One cleared quest dungeon is one objective. The seals, seeds, essences, cores and rituals named above are flavour for one mechanic: clear a quest dungeon, gain one objective, and the enemy capital opens when the count is met. **The count differs per Cataclysm and that is deliberate.**
@@ -8253,8 +8257,10 @@ add are about one in fifteen of its depth.
   [#3034](https://github.com/sdubois777/Cataclysm/issues/3034)), so no rule here sets how many days the arenas take.
 - **Every Cataclysm boss has at least one phase change, after which it adds an attack**, as Path of Exile 2's Xesht
   does at half its health. A phase adds and never takes away.
-- **Who the bosses are.** Demonic's is the Psyker (below). Until Death and War have their own, the Gatekeeper stands
-  in for them, belonging to the Cataclysm it stands in for.
+- **Who the bosses are.** Demonic's is the Psyker (below), Death's is the Gatekeeper of the graveyard and War's is the
+  Warlord. Until another Cataclysm has its own, the plain Gatekeeper stands in for it, belonging to the Cataclysm it
+  stands in for. The Void's is the Void Nexus. It has its room and its body since 2026-12-21 and no attack yet, so in a
+  campaign the Gatekeeper still stands in that room.
 
 ### **What the player's clearing gives the bosses**
 

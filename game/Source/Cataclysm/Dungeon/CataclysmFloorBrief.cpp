@@ -86,13 +86,15 @@ ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(
 	// rather than a change to how the seam is called.
 	(void)FloorNumber;
 
-	// A CATACLYSM DUNGEON'S ARENAS ARE THE ROUND BOSS ROOM, every one but Death's. Issue #3037, 2026-12-04. Before the
-	// Horde rule, because a surge gives a Cataclysm dungeon a sub-type too, Horde among them.
+	// A CATACLYSM DUNGEON'S ARENAS ARE THE ROUND BOSS ROOM, every one but the three named below. Issue #3037,
+	// 2026-12-04. Before the Horde rule, because a surge gives a Cataclysm dungeon a sub-type too, Horde among them.
 	// DEATH'S ARENA IS THE WALLED GRAVEYARD, the room of its own boss fight (`docs/Proposal_Death_Cataclysm_Boss.md`;
 	// the owner, 2026-12-09: "the death room to be a graveyard or something like that"). Asked of the ARENA'S Cataclysm
 	// and not of the one that sent the dungeon, which may differ when several Cataclysms are active.
 	// WAR'S ARENA IS THE OVAL COLOSSEUM (`docs/Proposal_War_Cataclysm_Boss.md`; the owner, 2026-12-09: "I thought the
 	// war room would be like a colleseum or gladiator arena"), asked of the arena's Cataclysm in the same way.
+	// THE VOID'S ARENA IS THE ROUND BLACK ROOM WITH FIVE SEALS (step 6 of the Void plan the owner approved on
+	// 2026-12-21), asked of the arena's Cataclysm in the same way.
 	if (Dungeon.bCataclysmArenas)
 	{
 		if (Dungeon.ArenaCataclysm == ECataclysmType::Death)
@@ -102,6 +104,10 @@ ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(
 		if (Dungeon.ArenaCataclysm == ECataclysmType::War)
 		{
 			return ECataclysmFloorLayout::CataclysmColosseum;
+		}
+		if (Dungeon.ArenaCataclysm == ECataclysmType::Void)
+		{
+			return ECataclysmFloorLayout::CataclysmNexusRoom;
 		}
 		return ECataclysmFloorLayout::CataclysmBossRoom;
 	}

@@ -2946,7 +2946,8 @@ public:
 	 *                    the shove before the distance it was asked to cover --
 	 *                    the War Fist's Haymaker's wall (issue #2972). False
 	 *                    when it was refused, resisted to nothing or ran its
-	 *                    whole way. See `StoppedShortToleranceCm`.
+	 *                    whole way, and always for a target nothing can move.
+	 *                    See `StoppedShortToleranceCm`.
 	 * @return whether the target was moved
 	 */
 	static bool ApplyKnockback(AActor* Instigator, AActor* Target,

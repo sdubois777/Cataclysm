@@ -4702,10 +4702,13 @@ namespace
 		// asked to only when a blocking hit stopped it -- a wall, a pillar, another body that blocks, or ground rising
 		// too steeply -- so a shortfall of more than `StoppedShortToleranceCm` along the floor is that hit. Measured
 		// along the floor because `MoveWithoutSticking` may lift a character out of the floor by a little first.
+		// EXCEPT A TARGET NOTHING CAN MOVE, the Void Nexus: it covered no ground and hit no wall. Ruled 2026-12-21.
 		if (bOutStoppedShort)
 		{
+			const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Target);
 			const double Covered = FVector::Dist2D(Before, Target->GetActorLocation());
-			*bOutStoppedShort = Covered < Asked.Size2D() - UCataclysmSkillEffects::StoppedShortToleranceCm;
+			*bOutStoppedShort = !(Fixed && Fixed->NothingMovesIt())
+				&& Covered < Asked.Size2D() - UCataclysmSkillEffects::StoppedShortToleranceCm;
 		}
 
 		// DISPLACEMENT DONE TO A CREATURE IS NOT ITS OWN MOVEMENT, so Nowhere to

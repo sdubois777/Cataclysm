@@ -49,8 +49,9 @@ FACING_CALLS = {
     },
     "BeginACharactersEmpireRunFacing(": {
         "game/Source/Cataclysm/Player/CataclysmGameInstance.h": 1,  # the declaration
-        # the forward, the definition, the run after a win, the run after a loss
-        "game/Source/Cataclysm/Player/CataclysmGameInstance.cpp": 4,
+        # the forward, the definition, a practice fight's run (`BeginAPracticeRun`), the run after a win, the run after
+        # a loss
+        "game/Source/Cataclysm/Player/CataclysmGameInstance.cpp": 5,
     },
 }
 

@@ -257,3 +257,49 @@ void CataclysmRoundMesh::AddBox(FCataclysmRoundMesh& Mesh, const FVector& Centre
 		Mesh.AddQuadFacing(A, B, C, D, Face.Normal);
 	}
 }
+
+void CataclysmRoundMesh::AddFlatArc(FCataclysmRoundMesh& Mesh, double Inner, double Outer, double FromDegrees,
+									 double ToDegrees, double Height, int32 Steps)
+{
+	const FVector Up(0.0, 0.0, 1.0);
+	const double UVSize = FCataclysmFloorGenerator::CellSizeCm;
+	const int32 First = Mesh.Positions.Num();
+	for (int32 Index = 0; Index <= Steps; ++Index)
+	{
+		const double Share = static_cast<double>(Index) / Steps;
+		const double Bearing = FMath::DegreesToRadians(FMath::Lerp(FromDegrees, ToDegrees, Share));
+		const FVector Outward(FMath::Cos(Bearing), FMath::Sin(Bearing), 0.0);
+		for (const double Radius : {Inner, Outer})
+		{
+			const FVector At = Outward * Radius;
+			Mesh.Add(FVector(At.X, At.Y, Height), Up, FVector2D(At.X / UVSize, At.Y / UVSize));
+		}
+	}
+	for (int32 Index = 0; Index < Steps; ++Index)
+	{
+		// A DISC'S INNER CORNERS ARE ONE POINT, so each of its steps is one triangle and not two.
+		const int32 Here = First + Index * 2;
+		Mesh.AddFacing(Here, Here + 1, Here + 3, Up);
+		if (Inner > 0.0)
+		{
+			Mesh.AddFacing(Here, Here + 3, Here + 2, Up);
+		}
+	}
+}
+
+void CataclysmRoundMesh::AddFlatLine(FCataclysmRoundMesh& Mesh, const FVector& From, const FVector& To, double Width,
+									  double Height)
+{
+	const FVector Up(0.0, 0.0, 1.0);
+	const double UVSize = FCataclysmFloorGenerator::CellSizeCm;
+	const FVector Across = FVector::CrossProduct(Up, (To - From).GetSafeNormal2D()) * (Width * 0.5);
+	const auto Corner = [&Mesh, &Up, UVSize, Height](const FVector& At)
+	{
+		return Mesh.Add(FVector(At.X, At.Y, Height), Up, FVector2D(At.X / UVSize, At.Y / UVSize));
+	};
+	const int32 A = Corner(From - Across);
+	const int32 B = Corner(To - Across);
+	const int32 C = Corner(To + Across);
+	const int32 D = Corner(From + Across);
+	Mesh.AddQuadFacing(A, B, C, D, Up);
+}
