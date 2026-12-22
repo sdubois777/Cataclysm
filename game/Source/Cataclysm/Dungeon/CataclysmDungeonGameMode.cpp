@@ -101,6 +101,7 @@
 #include "Character/CataclysmWraithCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
+#include "Character/CataclysmRiftDuelistCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
@@ -2399,6 +2400,8 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassFor(
 		return ACataclysmDiverCharacter::StaticClass();
 	case ECataclysmDungeonCreature::Centurion:
 		return ACataclysmCenturionCharacter::StaticClass();
+	case ECataclysmDungeonCreature::RiftDuelist:
+		return ACataclysmRiftDuelistCharacter::StaticClass();
 	default:
 		// NOT A FALLBACK TO SOMETHING SPAWNABLE, deliberately. A creature added
 		// to the enum and forgotten here should show up as a creature that never
@@ -2538,6 +2541,11 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 
 	case ECataclysmDungeonCreature::Centurion:
 		Build(CenturionRarityStep, CenturionHealth, CenturionAttackDamage, &CenturionArmour);
+		break;
+
+	// THE VOID'S FIRST, step 5a of the Void plan (2026-12-21), the same way.
+	case ECataclysmDungeonCreature::RiftDuelist:
+		Build(RiftDuelistRarityStep, RiftDuelistHealth, RiftDuelistAttackDamage, &RiftDuelistArmour);
 		break;
 
 	default:
@@ -3208,7 +3216,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		TEXT("Put %d creatures on the dungeon floor now and %d more arrive over "
 			 "the next %d frames, %d in all, in %d groups: %d Imps, %d "
 			 "Hellhounds, %d Brutes, %d Abyssal Wardens, %d Corrupted Sentinels, "
-			 "%d Succubi, %d Gatekeepers, %d Wraiths and %d Liches. The floor has %d walkable cells and "
+			 "%d Succubi, %d Gatekeepers, %d Wraiths, %d Liches and %d Rift Duelists. The floor has %d walkable cells and "
 			 "the density asked for %d. No creature stands within %d cells of "
 			 "where the player arrives. It is %s, and its modifiers are worth "
 			 "%.1f. It is wave %d of this arena, it notices from %.1f times the "
@@ -3225,6 +3233,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		Population.HowMany(ECataclysmDungeonCreature::Gatekeeper),
 		Population.HowMany(ECataclysmDungeonCreature::Wraith),
 		Population.HowMany(ECataclysmDungeonCreature::Lich),
+		Population.HowMany(ECataclysmDungeonCreature::RiftDuelist),
 		CurrentFloor->GetPlan().FloorCount(), Population.Wanted,
 		FCataclysmFloorPopulator::LeastCellsFromEntranceOn(CurrentFloor->GetPlan().Layout),
 		FloorBrief.bWaveWalksIn

@@ -140,6 +140,17 @@ UCataclysmEmpireRun* UCataclysmGameInstance::BeginACharactersEmpireRunFacing(
 	return EmpireRun;
 }
 
+UCataclysmEmpireRun* UCataclysmGameInstance::BeginEmpireRunFacing(int32 Seed, const TArray<ECataclysmType>& Facing,
+																  int32 DifficultyTier)
+{
+	// READ BEFORE THE NEXT RUN REPLACES IT, as the run after a win reads them.
+	const UCataclysmEmpireRun* Replaced = EmpireRun.Get();
+	const UCataclysmSurgeScheduler* Kept = Replaced != nullptr ? Replaced->Surges.Get() : nullptr;
+	const ECataclysmSurgeMode Mode = Kept != nullptr ? Kept->Mode : ECataclysmSurgeMode::Static;
+	const int32 LethalityRung = Kept != nullptr ? Kept->LethalityRung : 0;
+	return BeginACharactersEmpireRunFacing(Seed, /*CataclysmOrderSeed=*/Seed, Mode, LethalityRung, DifficultyTier, Facing);
+}
+
 UCataclysmEmpireRun* UCataclysmGameInstance::BeginAPracticeRun(ECataclysmType Cataclysm, int32 Tier)
 {
 	const int32 Seed = static_cast<int32>(FDateTime::Now().GetTicks() & 0x7FFFFFFF);

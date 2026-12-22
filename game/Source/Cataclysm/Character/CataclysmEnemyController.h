@@ -217,6 +217,13 @@ enum class ECataclysmBrainAction : uint8
 	 * `FCataclysmWarFormationRules::DriftBeforeWalkingBackCm`, rather than chasing its target. Slice S3a. Appended.
 	 */
 	WalkingToItsPlace,
+
+	/**
+	 * Running round to its target's side before the attack it holds back until it is there, rather than chasing or
+	 * swinging: the Rift Duelist (`ACataclysmEnemyCharacter::CirclePlaceFor`). Step 5a of the Void plan, 2026-12-21.
+	 * Appended.
+	 */
+	Circling,
 };
 
 /**
@@ -1051,6 +1058,23 @@ public:
 	 * target chose nothing; public so a test can ask it with the target it names.
 	 */
 	ECataclysmBrainAction SwingAtWhatIsInReach(class ACataclysmCharacterBase* Driven, AActor* Target);
+
+	/**
+	 * For a creature that circles its target before one of its attacks (`ACataclysmEnemyCharacter::CirclePlaceFor`):
+	 * sends it to the next place round them, facing the way it runs. Idle for a creature that is not circling, and
+	 * nothing is ordered. Asked by `Think` after `UseAbilitiesOn` chose nothing, so an attack no longer held back comes
+	 * first; public so a test can ask it with the target it names.
+	 */
+	ECataclysmBrainAction CircleRoundTo(class ACataclysmCharacterBase* Driven, AActor* Target);
+
+	/** Where `CircleRoundTo` last sent it. For the tests. */
+	FVector LastCirclePlace = FVector::ZeroVector;
+
+	/**
+	 * How near its next place counts as reached while it circles, in centimetres. It is sent a new place each thinking
+	 * pass, further round than it can run in one, so this only stops it treading on the spot at the last of them.
+	 */
+	static constexpr float CircleAcceptanceRadiusCm = 30.0f;
 
 	/** Whether that ability has finished cooling down. Read by tests. */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|AI")

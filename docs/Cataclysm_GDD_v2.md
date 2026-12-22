@@ -5968,6 +5968,7 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Gunner | 1.5 s | 1.2 m | **No**, for its basic attack |
 | Diver | 1.1 s | 0.5 m | **No**, for its basic attack |
 | Centurion | 1.6 s | 1.4 m | **No**, for its basic attack |
+| Rift Duelist | 1.2 s | 0.7 m | **No**, for its basic attack |
 
   
 
@@ -6557,7 +6558,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Shieldbearer, the Succubus and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own and War's six. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Rift Duelist, the Shieldbearer, the Succubus and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own, War's six and the Void's first. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day; the Rift Duelist on 2026-12-21.
 
   
 
@@ -6755,7 +6756,7 @@ The ring behaviour is not scripted. It is what crowd avoidance produces when twe
 
 **A modifier belonging to a different Cataclysm is not a clash**, because that enemy can never roll it. Two Demonic modifiers, Abyssal Aura and Infernal Brand, are also named in the effect table and are therefore closed to Demonic enemies as innate abilities. Nothing else is.
 
-**Since 2026-11-25 the seven Demonic creatures stand in for every Cataclysm's in that Cataclysm's dungeons and draw its column there** (Enemy Modifiers, above), **so a stand-in can roll a modifier of another column, and one clash exists: the Succubus's Dominion grants Commander, and Commander is also War's enemy modifier `War_Commander`.** A War dungeon's Succubus could therefore have rolled the effect it already gives innately. The War enemy modifier slice closed it in bundle 4, by this subsection's own rule: a creature cannot draw a modifier its innate ability already grants (`UCataclysmEnemyModifiers::ClosedByInnateEffects`), so a War dungeon's Succubus never rolls `War_Commander`. **Since 2026-12-12 a War dungeon holds War's own creatures in squads and no Succubus** (War creature squads slice S1), so this case no longer arises there; the Demonic stand-ins remain in every other Cataclysm's dungeons, Death's included beside its Wraith and Lich.
+**Since 2026-11-25 the seven Demonic creatures stand in for every Cataclysm's in that Cataclysm's dungeons and draw its column there** (Enemy Modifiers, above), **so a stand-in can roll a modifier of another column, and one clash exists: the Succubus's Dominion grants Commander, and Commander is also War's enemy modifier `War_Commander`.** A War dungeon's Succubus could therefore have rolled the effect it already gives innately. The War enemy modifier slice closed it in bundle 4, by this subsection's own rule: a creature cannot draw a modifier its innate ability already grants (`UCataclysmEnemyModifiers::ClosedByInnateEffects`), so a War dungeon's Succubus never rolls `War_Commander`. **Since 2026-12-12 a War dungeon holds War's own creatures in squads and no Succubus** (War creature squads slice S1), so this case no longer arises there; the Demonic stand-ins remain in every other Cataclysm's dungeons, Death's included beside its Wraith and Lich, and the Void's beside its Rift Duelist.
 
   
 
@@ -7698,6 +7699,41 @@ While it holds its sword and the player is between 2.48 and 10 metres away, it t
 #### **A greatsword at contact**
 
 It swings its greatsword at contact reach every 1.6 seconds, one target at a time, unmarked, through four swings in turn. It walks as fast as the fastest class, so it cannot be walked away from, for the reason the Shieldbearer does. The squad's orders are a later slice.
+
+  
+
+### **The Rift Duelist**
+
+  
+
+**The Rift Duelist is the Void's first creature of its own, and its flanker.** It wears the owner's Alien5Remake pack, a thin figure with a sword in each hand. Since 2026-12-21 a Void dungeon has it where the others have the Hellhound, in groups of three, and the Demonic creatures fill the rest, as the Void plan the project owner approved that day says. It is built as light as the Diver: what keeps it alive is that it is seldom in front of the player. Every figure in this subsection is a judgement, to be moved by play; `docs/DECISIONS.md`, 2026-12-21, says what was read about shipped games and what they did not settle.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Twin Cut | Movement | Movement | `Mode=Leap; Range=6; Radius=2.0; Duration=0.5; Interval=0.5` | a 6 s cooldown | Yes, 0.97 s wind-up |
+| Quick Cut | Basic | Strike | `Radius=1.2; Angle=90; MaxTargets=1` | its 1.2 s attack interval | No |
+
+  
+
+#### **It runs round to the player's side first**
+
+When its Twin Cut is ready and the player is within 6 metres and facing it, it does not come straight in. It runs round the player, 4 metres out, toward the side it is already nearer to, and attacks once it is 70 degrees or more from the way they face. It circles for at most 2 seconds: a player who keeps turning to face it is attacked from in front when that time is up, so turning costs the creature its side and never its attack. The player's body faces the way they walk, and the way they aim when they use a skill, so what they do is what opens their side.
+
+  
+
+#### **It rolls in and strikes twice**
+
+A circle 2 metres in radius is marked for 0.97 seconds where the player stood. The creature rolls to within a metre of its middle, harming nobody on the way, and as the marking ends it cuts everything in the circle with one sword. Half a second later it cuts everything in the same circle with the other, and the circle stays marked until it has. Each cut deals 60% of its attack, so a player who stands in both takes 120% where one Movement blow deals 100%, and a player who walks out after the first takes 60%. It is a circle and not an arc in front of the creature, because it may arrive on any side of the player. After the second cut it stands still for half a second, which is the player's opening. The Twin Cut is ready again every 6 seconds.
+
+**It cuts only what it has reached.** A roll that a wall, a pin or a pit stops short leaves it outside its own circle, and then neither cut happens and the circle goes. A stun or fear between the two cuts takes the second one away, and so does a shove or a pull that has it outside its circle when the second is due.
+
+  
+
+#### **A cut and a low kick**
+
+Between its Twin Cuts it cuts with one sword and kicks low, in turn, at 1.2 metres every 1.2 seconds, one target at a time, unmarked. It runs faster than every class, so it cannot be walked away from: a flanker that can be outrun is no flanker.
 
   
 
