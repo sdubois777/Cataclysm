@@ -86,7 +86,7 @@ bool UCataclysmTriggeredSkill::FindSkillRowNamed(FName Named, const FString& Dam
 
 bool UCataclysmTriggeredSkill::Trigger(AActor* Character, const FCataclysmWeaponSkill& Skill, const FVector& Aim,
 									   float DamageShare, bool bPaysCost, const FVector* CastFrom, AActor* CastBy,
-									   float RadiusShare)
+									   float RadiusShare, const FCataclysmUseFigures* LaterBlowOf)
 {
 	UCataclysmAbilitySystemComponent* System =
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Character));
@@ -128,6 +128,14 @@ bool UCataclysmTriggeredSkill::Trigger(AActor* Character, const FCataclysmWeapon
 	// AND THE ACTOR IT IS CAST FROM, when the caller names one: the gadget. Ruled 2026-10-15; see
 	// `UCataclysmSkillTemplate::FreeRepeatCastBy`.
 	Template->FreeRepeatCastBy = CastBy;
+	// AND THE USE IT IS A LATER BLOW OF, when the caller gives that use's figures (Fault's second blow, 2026-12-21). WHO
+	// CAST IT COMES WITH THEM, held weakly, so a trap used up in between is still named as the caster it was.
+	if (LaterBlowOf)
+	{
+		Template->bLaterBlowOfAUse = true;
+		Template->FirstBlowsFigures = *LaterBlowOf;
+		Template->FreeRepeatCastBy = LaterBlowOf->CastBy;
+	}
 	if (!System->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/true))
 	{
 		System->ClearAbility(Handle);

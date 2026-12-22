@@ -838,6 +838,12 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		FervourPaidThisCommit + SoulFuelSpentThisUse + ReapAgainSpentThisUse + SoulBarrageSpentThisUse;
 	MarkTheUseAsSpendingFervour();
 
+	// AND A LATER BLOW OF A USE ALREADY MADE IS DEALT AT THAT USE'S FIGURES (Fault's second blow, 2026-12-21).
+	if (bLaterBlowOfAUse)
+	{
+		TakeTheFiguresOf(FirstBlowsFigures);
+	}
+
 	// THE BURST AT THE CASTER, AND THIS IS THE ONLY PLACE IT IS ASKED FOR.
 	// Every one of the eight skill shapes calls this function first, so one call
 	// here gives all of them the beat that was missing: a skill used to begin
@@ -1046,9 +1052,12 @@ float UCataclysmSkillTemplate::SecondsUntilTheSwingConnects() const
 	// AN AVATAR THAT IS NOT ONE OF OUR CHARACTERS IS STILL ASKED. Its wind-up is
 	// nought and the row's seconds are then the whole wait, which is how an
 	// automation test's fighter comes to wait at all.
+	//
+	// NOT FOR A LATER BLOW OF A USE (Fault's second blow, 2026-12-21): the use has fired already, and its row states how
+	// long after the first blow the second lands.
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
-	const float RowDelay = Mine
+	const float RowDelay = Mine && !bLaterBlowOfAUse
 		? Mine->StatForSkill(FName(BlowDelaySecondsStat), SkillTags, 0.0f)
 		: 0.0f;
 
@@ -1540,6 +1549,9 @@ void UCataclysmSkillTemplate::EndAbility(
 	bFreeRepeatHasOrigin = false;
 	// AND THE ACTOR IT WAS CAST FROM, ruled 2026-10-15, for the same reason.
 	FreeRepeatCastBy.Reset();
+	// AND THAT IT WAS A LATER BLOW OF A USE (2026-12-21), for the same reason.
+	bLaterBlowOfAUse = false;
+	FirstBlowsFigures = FCataclysmUseFigures();
 	// AND THE CREATURE A ROW CAST IT THROUGH (DEM-STF-H-6, 2026-12-18): one use's origin.
 	CastThrough.Reset();
 	// AND THE ENEMY A CLICK SWUNG THIS USE AT, ruled 2026-10-16 (P7-b): it is one use's aim.
@@ -1658,6 +1670,13 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	const FGameplayTagContainer* TargetTags,
 	FGameplayTagContainer* OptionalRelevantTags) const
 {
+	// A LATER BLOW OF A USE ALREADY MADE IS REFUSED BY NONE OF WHAT FOLLOWS (Fault's second blow, 2026-12-21): each is
+	// about whether the character may act now, and the character acted when the first blow fell. See `bLaterBlowOfAUse`.
+	if (bLaterBlowOfAUse)
+	{
+		return Super::CanActivateAbility(Handle, ActorInfo, SourceTags, TargetTags, OptionalRelevantTags);
+	}
+
 	// A LOCKED SKILL REFUSES BEFORE ANYTHING ELSE IS ASKED. Issue #41, slice 3a.
 	// `UCataclysmSkillSlots::LockedStat` carries the whole argument for being a
 	// stat rather than a tag; this is where it is read.
@@ -4023,6 +4042,34 @@ void UCataclysmSkillTemplate::DrawThisUsesAimOffset()
 	ThisUseAimOffsetDegrees = FMath::Lerp(-Most, Most, Share);
 }
 
+FCataclysmUseFigures UCataclysmSkillTemplate::FiguresOfThisUse() const
+{
+	FCataclysmUseFigures Figures;
+	Figures.UseNumber = UseNumber;
+	Figures.IncreasePercent = LastNextUseIncreasePercent;
+	Figures.MoreMultiplier = LastNextUseMoreMultiplier;
+	Figures.bDealsNoDamage = bThisUseDealsNoDamage;
+	Figures.MetresMoved = LastMetresMovedBeforeUse;
+	Figures.HealthCostPercent = LastHealthCostPercentOfMaximum;
+	Figures.HitsAllWithinCm = ThisUseHitsAllWithinCm;
+	Figures.FervourSpent = FervourSpentByThisUse;
+	Figures.CastBy = FreeRepeatCastBy;
+	return Figures;
+}
+
+void UCataclysmSkillTemplate::TakeTheFiguresOf(const FCataclysmUseFigures& First)
+{
+	UseNumber = First.UseNumber;
+	LastNextUseIncreasePercent = First.IncreasePercent;
+	LastNextUseMoreMultiplier = First.MoreMultiplier;
+	bThisUseDealsNoDamage = First.bDealsNoDamage;
+	LastMetresMovedBeforeUse = First.MetresMoved;
+	LastHealthCostPercentOfMaximum = First.HealthCostPercent;
+	ThisUseHitsAllWithinCm = First.HitsAllWithinCm;
+	FervourSpentByThisUse = First.FervourSpent;
+	MarkTheUseAsSpendingFervour();
+}
+
 void UCataclysmSkillTemplate::BeginANewUse()
 {
 	UCataclysmAbilitySystemComponent* Using =
@@ -5603,8 +5650,17 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 	if (!bDisplacementsReplaced && !bLeavesItsPullOut && !StaysWhereARowPutIt(Target)
 		&& (Names(TEXT("Pull")) || Names(TEXT("Drag"))))
 	{
-		// TOWARD WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy hauls its catch to the gadget.
-		if (bFreeRepeatHasOrigin)
+		// TOWARD THE POINT IT LANDED AT, for a row stating `PullsToLandingPoint=1` (the Void Staff's No Way Out and the
+		// Void Warhammer's Fallen Moon, 2026-12-21). ASKED FIRST, so a gadget's copy of such a skill heaps its catch where
+		// the copy lands and not at the gadget.
+		//
+		// OTHERWISE TOWARD WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy hauls its catch to the gadget.
+		if (Params.bPullsToLandingPoint)
+		{
+			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(),
+												  Params.ForcedMovementDistanceCm);
+		}
+		else if (bFreeRepeatHasOrigin)
 		{
 			UCataclysmSkillEffects::ApplyPullFrom(Self, Target, FreeRepeatOrigin,
 												  Params.ForcedMovementDistanceCm);
@@ -6412,6 +6468,14 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 		if (bTheSkillsOwnGround && Params.OwnGroundRegenPercent > 100.0f)
 		{
 			Zone->AlsoHealItsOwner(Params.OwnGroundRegenPercent / 100.0f);
+		}
+
+		// AND IT DRAWS WHOEVER STANDS IN IT TOWARD ITS CENTRE, for a row stating `GroundPullSpeed`: the Void Staff's
+		// Gravity Well, 2026-12-21. ONLY THE SKILL'S OWN GROUND, as the two above. Merged casts carry nothing over: the
+		// newest patch is the one left standing, and it is this one.
+		if (bTheSkillsOwnGround && Params.GroundPullCmPerSecond > 0.0f)
+		{
+			Zone->PullEnemiesAt(Params.GroundPullCmPerSecond);
 		}
 
 		// AND IT LAYS THE AILMENT THE ROW NAMES FOR ITS GROUND, on whoever stands in it, each sweep, through the zone's

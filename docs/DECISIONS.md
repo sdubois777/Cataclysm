@@ -2,6 +2,68 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The code for the Void Staff and Warhammer skills: pulls to a landing point, a pull as a delay begins, blows that drag the neighbours of what they strike, a strike that lands twice, and ground that draws enemies in
+
+**SAID FIRST.**
+- **No skill in the game uses any of this yet.** The ten skills are rows of the design workbook, and those are the next
+  step. This is the code they need, with tests that hold the ten rows' parameters by hand.
+- **Not built in Unreal when this was written.** The Python tests of the new parameters had passed; no automation test had
+  run.
+- **Nobody has seen the falling moon or the new drawing.** A test can only count that a drawing was asked for.
+- **An area wider than 8 metres is drawn at 8.** That limit is the existing effect's (`UCataclysmStrikeEffect::MaximumScale`)
+  and was left alone. No Way Out strikes a 10 metre area, so its last 2 metres will strike without being drawn.
+
+**THE OWNER'S WORDS, 2026-12-21.** On the ten drafted skills for the Staff and the Warhammer: "those skills look like
+they're gonna be a lot of fun. Are the rest for the other weapons available to void being designed?" They are built as
+drafted, and the owner adjusts them after playing. On whether Gravity Well's steady pull should ignore the rule that moves a
+target half as far each time inside 5 seconds: "your rec". The recommendation was yes, as the wells in Void dungeons do.
+
+**WHAT WAS BUILT.** Five parameters a skill's row may state, each refused by the generator and by the game where it could do
+nothing.
+
+| Parameter | Shape | What it does | For |
+|---|---|---|---|
+| `PullsToLandingPoint=1` | Projectile | The skill's own pull drags to where the area lands instead of to the caster | No Way Out |
+| `PullsAtDelayStart=1` | Projectile | Beside it and a `CastDelay`: the pull is made as the delay begins, and the landing strikes without pulling again | Fallen Moon |
+| `PullsNeighboursWithin=<metres>` | Self Buff | Each blow drags the enemies that near to the one struck toward it, by `ForcedMovementDistance` | Weight |
+| `StrikesAgainAfter=<seconds>` | Strike | The same blow lands once more, that much later, in the same place | Fault |
+| `GroundPullSpeed=<metres a second>` | Any that leaves ground | The ground draws whoever stands in it to its centre | Gravity Well |
+
+**And an area placed at the aim is now drawn where it lands**, as it lands. Until now such a skill drew a flash at the
+caster and a burst on each enemy it struck, and nothing at the point, so one that struck nobody showed nothing there. This
+reaches four skills already in the game: Grasping Dead (Death Staff), Compel (Demonic Staff), Suppressing Fire (War Crossbow)
+and Worldbreaker (War Warhammer).
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **Fault's second blow is dealt at the first one's figures**: its damage increases, the share of health it cost, how far the
+   player had moved. It is not a second use of the skill: it costs nothing and counts as no use. Attack speed does not
+   shorten the second. A player who died in between lands nothing; one who was stunned or hit does.
+2. **Weight leaves the enemy that was struck where it is** and moves only the others. A blow that kills still drags them, to
+   where the body fell. The halving rule applies, because each blow is a shove.
+3. **Fallen Moon's pull is not a hit.** It deals no damage and sets off nothing that asks for a hit. An enemy that walks in
+   during the delay is struck and knocked down where it stands.
+4. **The falling moon is a ball 1.5 metres in radius, seen for the last three quarters of a second**, with no mark on the
+   ground: the owner's ruling of 2026-12-14 on the player's own abilities, "They don't need a ground marker at all".
+5. **The well is stopped by what stops any pull except the halving.** An enemy immune to displacement is not moved, crowd
+   control resistance slows the pull by its share, and a drawback that forbids crowd control on healthy enemies forbids it.
+   An enemy inside two wells is drawn by the one whose centre is nearer. It staggers nobody.
+6. **Bosses are pulled by all four pulls and knocked down by none**, by the rules already written for both.
+
+**RULED THE SAME DAY FOR A LATER STEP.** On the chance that the Maw class eats a dropped item of Legendary rarity or higher
+for a permanent bonus, drafted at 1% and 3% with its whole tree: "I haven't seen the tree for the Maw, pretty sure that doesn't
+exist yet so I can't say for sure. But those numbers sound about right, maybe even a little low. You do want it to actually
+trigger before t8." The coordinating session's ruling from that is 1.5%, and 4% with every point in the tree. The owner sees
+both again with the Maw's tree. Nothing of the Maw is built here.
+
+**No genre research for this entry.** It adds no formula: every figure is a row's, and the shapes copied are this game's own
+(the dungeon's wells, the skill enchantments that pull to a point, Death Grip's blows). The research behind the skills
+themselves is in the Void plan.
+
+**Tests.** `tools/tests/test_void_skill_keys.py` holds each parameter accepted and refused, the simulation's copy, the game's
+parser, and that both pricing tools count Fault as two blows. The Unreal group `Cataclysm.VoidSkillCode` drives each piece.
+
+---
+
 ## 2026-12-21 — Tiers 3 to 8 are scaled from tier 2: each tier's enemies hit 1.54 times as hard and have 1.49 times the health of the tier before's, the owner's growth from tier 1 to tier 2 carried with 5% and 10% on top
 
 **SAID FIRST.**

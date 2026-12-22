@@ -470,6 +470,11 @@ SHAPE_RIDERS = {
     "GroundAilment": "the ailment the skill's own ground lays on whoever "
                      "stands in it, each sweep, one of SKILL_ROW_AILMENTS. "
                      "Needs GroundRadius and GroundDuration",
+    # THE VOID STAFF'S GRAVITY WELL, 2026-12-21. A rider because every shape
+    # that leaves ground leaves it through the same function in the game.
+    "GroundPullSpeed": "metres a second at which the skill's own ground draws "
+                       "the enemies standing in it toward its centre. Needs "
+                       "GroundRadius, GroundDuration and GroundPercent",
 }
 
 #: Closed value sets for the text riders above.
@@ -942,7 +947,11 @@ SHAPE_PARAMS = {
                # Skull Splitter's gore, the ailment a killing blow's explosion
                # lays beside `OnDeath=Gore` and `OnDeathRange` (the WS4 plan's
                # P9) (`check_war_skill_keys_ws4c`).
-               "OnDeathAilment", "OnDeathAilmentMagnitude"},
+               "OnDeathAilment", "OnDeathAilmentMagnitude",
+               # THE VOID WARHAMMER'S FAULT, 2026-12-21: the same blow lands
+               # again this many seconds later, where the first one was struck
+               # (`check_void_skill_keys`).
+               "StrikesAgainAfter"},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -993,7 +1002,12 @@ SHAPE_PARAMS = {
                    # placed area still lands at the cursor. The five rows whose
                    # sentences send them to a point state this
                    # (`check_a_shot_that_lands_at_its_aim`).
-                   "LandsAtAim"},
+                   "LandsAtAim",
+                   # THE FIRST VOID WEAPON SKILLS, 2026-12-21: a Pull that
+                   # draws toward where the area lands and not toward the
+                   # caster (No Way Out), and one made as the `CastDelay`
+                   # begins (Fallen Moon) (`check_void_skill_keys`).
+                   "PullsToLandingPoint", "PullsAtDelayStart"},
     # `Interval` JOINED ON 2026-09-02 WITH THE SPEAR'S HELD FAST, whose
     # sentence has a per-second half: "any pinned enemy within 12 meters is
     # set alight again each second it is held". Until then a self buff was
@@ -1066,7 +1080,12 @@ SHAPE_PARAMS = {
                  # the `Terrain=Wall` rider (P13). Smoke Bomb's cloud (P14)
                  # needs no key: a self buff now lays the Ground riders at the
                  # cast (`check_war_skill_keys_ws4d`).
-                 "WallSheltersPercent"},
+                 "WallSheltersPercent",
+                 # THE VOID WARHAMMER'S WEIGHT, 2026-12-21: each blow draws the
+                 # enemies within this many metres of the one struck toward it,
+                 # in place of moving the one struck
+                 # (`check_void_skill_keys`).
+                 "PullsNeighboursWithin"},
     # Inexorable walks for three seconds and Everywhere at Once flickers for
     # four, so a movement can now last and repeat. `RearHits` says every blow it
     # lands counts as struck from behind.
@@ -1279,6 +1298,7 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_war_skill_keys_ws4b(params, shape, where)
     check_war_skill_keys_ws4c(params, where)
     check_war_skill_keys_ws4d(params, where)
+    check_void_skill_keys(params, where)
     # LAST, so a key's own check names its own partner first: Shield Wall's `WallSheltersPercent` asks for a
     # `TerrainSize` and a `TerrainDuration` in its own words (`check_war_skill_keys_ws4d`).
     check_a_reach_at_death_and_a_terrains_size(params, where)
@@ -1460,6 +1480,55 @@ def check_war_skill_keys_ws4d(params: dict[str, str], where: str) -> None:
         if number("Duration") <= 0.0:
             raise DataError(f"{where}: WallSheltersPercent needs a Duration above nought: the wall is raised by a "
                             f"buff's cast")
+
+
+def check_void_skill_keys(params: dict[str, str], where: str) -> None:
+    """Refuse the first Void weapon skills' keys where they could not do what they say. 2026-12-21.
+
+    `PullsToLandingPoint` (No Way Out, Fallen Moon) is a switch written 1
+    beside a `ForcedMovement` naming Pull, on an area placed at the aim: a
+    `Speed` or a `Pierce` strikes along a line. `PullsAtDelayStart` (Fallen
+    Moon) is a switch written 1 beside it and a `CastDelay` above nought.
+    `PullsNeighboursWithin` (Weight) is above nought, beside `EveryBlow=1` and a
+    `ForcedMovement` naming Pull. `StrikesAgainAfter` (Fault) is above nought,
+    on a strike that lands one blow. `GroundPullSpeed` (Gravity Well) is above
+    nought, beside the three Ground keys above nought. The engine's
+    `UCataclysmSkillShapes::ParseParams` refuses the same rows; which shapes may
+    state each key is `SHAPE_PARAMS` and `SHAPE_RIDERS`.
+    """
+    def number(key: str) -> float:
+        return float(params.get(key, "0"))
+
+    pulls = "Pull" in [each.strip() for each in params.get("ForcedMovement", "").split(",")]
+
+    for key in ("PullsToLandingPoint", "PullsAtDelayStart"):
+        if key in params and number(key) != 1.0:
+            raise DataError(f"{where}: {key}={params[key]} must be 1")
+    for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed"):
+        if key in params and number(key) <= 0.0:
+            raise DataError(f"{where}: {key}={params[key]} must be above nought")
+
+    if "PullsToLandingPoint" in params:
+        if not pulls:
+            raise DataError(f"{where}: PullsToLandingPoint needs a ForcedMovement naming Pull, or there is no pull for "
+                            f"it to aim")
+        if number("Speed") > 0.0 or number("Pierce") > 0.0:
+            raise DataError(f"{where}: PullsToLandingPoint needs an area placed at the aim: a Speed or a Pierce "
+                            f"strikes along a line and lands at no one point")
+    if "PullsAtDelayStart" in params and ("PullsToLandingPoint" not in params or number("CastDelay") <= 0.0):
+        raise DataError(f"{where}: PullsAtDelayStart needs PullsToLandingPoint=1 and a CastDelay above nought, or there "
+                        f"is no delay whose start could pull")
+    if "PullsNeighboursWithin" in params and not (is_on(params, "EveryBlow") and pulls):
+        raise DataError(f"{where}: PullsNeighboursWithin needs EveryBlow=1 and a ForcedMovement naming Pull, or no blow "
+                        f"pulls anything")
+    if "StrikesAgainAfter" in params and any(
+            number(key) > 0.0 for key in ("Duration", "Interval", "ChargeTime", "PlacesTrap", "DisarmsUntilRecalled")):
+        raise DataError(f"{where}: StrikesAgainAfter repeats one blow: a spin, a held swing, a placed trap and a planted "
+                        f"weapon land none for it to repeat")
+    if "GroundPullSpeed" in params and any(
+            number(key) <= 0.0 for key in ("GroundRadius", "GroundDuration", "GroundPercent")):
+        raise DataError(f"{where}: GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above "
+                        f"nought, or no ground is left to pull")
 
 
 def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:
