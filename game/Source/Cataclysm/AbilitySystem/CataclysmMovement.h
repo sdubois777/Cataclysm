@@ -145,6 +145,16 @@ public:
 	static void BlinkThroughEnemies(AActor* Mover, const FVector& Delta);
 
 	/**
+	 * `BlinkThroughEnemies` for a move the player did not choose: Soul Lash's drag (DTH-WHP-H-2) and the step of each turn
+	 * of Pyroclasm (DEM-GAX-U-5), ruled by the coordinating session on 2026-12-21: it "ends at the last point that is not
+	 * over the chasm, as it does at a wall." A move whose end `AutomaticMoveMayEndAt` refuses is brought back along its
+	 * line, 10 centimetres a step, to the first place that function allows and that is in no enemy's body, and with none to
+	 * where it began. ONLY WHERE IT ENDS IS ASKED: a move that passes over a chasm and ends past it is left as it is, as the
+	 * rule's sentence has it, "never ends in a chasm". A 1 On 1 arena's ring stops the sweep itself.
+	 */
+	static void BlinkThroughEnemiesAutomatically(AActor* Mover, const FVector& Delta);
+
+	/**
 	 * The mover is put at `Creature`'s feet at its own height, unswept, and then out of any enemy's body back toward where
 	 * it stood, so it stands beside the creature. Noted as an instant relocation. Ruled for Thousand Cuts (Q6), which
 	 * since 2026-12-21 goes to the same place through `PlaceBesideInSight`. A minion brought beside an enemy goes by this,
@@ -180,12 +190,13 @@ public:
 	 * and no to leaving a 1 On 1 arena the player is inside, by the place or by the creature being outside it
 	 * (`ACataclysmOneOnOneArena::WouldBeLeft`).
 	 *
-	 * ASK IT BEFORE THE PLAYER IS MOVED, since it reads where they stand. WHO ASKS: Cut and Run, Thousand Cuts and the
-	 * Lunge enchantment, through `PlaceBesideInSight`; Emberpierce's step from behind, through `PlaceBehindInSight`;
-	 * the random teleport when hit (`UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly`); and Phylactery's
-	 * revival (`ACataclysmDungeonGameMode::MovePhylacteryRevived`). A move the player presses a button for (Shadow Step, a
-	 * flicker, a blink, a trade) does not, and falls or crosses as it always has. EVERY NEW MOVE THE PLAYER DOES NOT CHOOSE
-	 * ASKS IT.
+	 * ASK IT BEFORE THE PLAYER IS MOVED, since it reads where they stand for the arena. WHO ASKS: Cut and Run, Thousand
+	 * Cuts and the Lunge enchantment, through `PlaceBesideInSight`; Emberpierce's step from behind, through
+	 * `PlaceBehindInSight`; Soul Lash's drag and Pyroclasm's steps, through `BlinkThroughEnemiesAutomatically`, which asks
+	 * after its sweep because the arena's ring has stopped that; the random teleport when hit
+	 * (`UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly`); and Phylactery's revival
+	 * (`ACataclysmDungeonGameMode::MovePhylacteryRevived`). A move the player presses a button for (Shadow Step, a flicker, a
+	 * blink, a trade) does not, and falls or crosses as it always has. EVERY NEW MOVE THE PLAYER DOES NOT CHOOSE ASKS IT.
 	 */
 	static bool AutomaticMoveMayEndAt(const AActor* Player, const FVector& Spot, const AActor* Creature = nullptr);
 

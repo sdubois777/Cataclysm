@@ -16,46 +16,59 @@
 
 namespace CataclysmMovementPlaces
 {
-/**
- * Where `Mover`, put at `Ended`, stands clear of every living hostile creature's body: the first such place on the way
- * back toward `LineStart`, 10 cm a step and never past it. `Ended` itself when it is clear there, when no place on the way
- * is, or when the mover has no capsule. Moves nothing.
- */
-FVector ClearOfEnemies(const AActor* Mover, const FVector& Ended, const FVector& LineStart)
+/** Whether `Mover`'s capsule, put at `At`, would be inside a living hostile creature's. No for a mover with no capsule. */
+bool WouldOverlapAnEnemy(const AActor* Mover, const FVector& At)
 {
 	const ACharacter* Body = Cast<ACharacter>(Mover);
 	const UWorld* World = Mover ? Mover->GetWorld() : nullptr;
 	if (!Body || !World || !Body->GetCapsuleComponent())
 	{
-		return Ended;
+		return false;
 	}
 	const float MyRadius = Body->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Mover, At, MyRadius + 200.0f))
+	{
+		const ACharacter* Theirs = Cast<ACharacter>(Enemy);
+		const float TheirRadius = Theirs && Theirs->GetCapsuleComponent()
+			? Theirs->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f;
+		if (!UCataclysmSkillEffects::IsDead(Enemy) && FVector::Dist2D(At, Enemy->GetActorLocation()) < MyRadius + TheirRadius)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * The first place `MayStand` allows on the way back along the ground from `Ended` toward `LineStart`: `Ended` itself, then
+ * 10 cm a step, never past `LineStart`. `WithNone` when it allows none of them. Moves nothing.
+ */
+template <typename FMayStand>
+FVector FirstPlaceBack(const FVector& Ended, const FVector& LineStart, const FVector& WithNone, const FMayStand& MayStand)
+{
 	const FVector Toward = FVector(LineStart.X - Ended.X, LineStart.Y - Ended.Y, 0.0f);
 	const float Length = Toward.Size();
 	const FVector Back = Length > 0.0f ? Toward / Length : FVector::ZeroVector;
-	const auto Overlaps = [World, Mover, MyRadius](const FVector& At)
-	{
-		for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Mover, At, MyRadius + 200.0f))
-		{
-			const ACharacter* Theirs = Cast<ACharacter>(Enemy);
-			const float TheirRadius = Theirs && Theirs->GetCapsuleComponent()
-				? Theirs->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f;
-			if (!UCataclysmSkillEffects::IsDead(Enemy) && FVector::Dist2D(At, Enemy->GetActorLocation()) < MyRadius + TheirRadius)
-			{
-				return true;
-			}
-		}
-		return false;
-	};
 	for (float Walked = 0.0f; Walked <= Length + 1.0f; Walked += 10.0f)
 	{
 		const FVector At = Ended + Back * FMath::Min(Walked, Length);
-		if (!Overlaps(At))
+		if (MayStand(At))
 		{
 			return At;
 		}
 	}
-	return Ended;
+	return WithNone;
+}
+
+/**
+ * Where `Mover`, put at `Ended`, stands clear of every living hostile creature's body: the first such place on the way
+ * back toward `LineStart`. `Ended` itself when it is clear there, when no place on the way is, or when the mover has no
+ * capsule. Moves nothing.
+ */
+FVector ClearOfEnemies(const AActor* Mover, const FVector& Ended, const FVector& LineStart)
+{
+	return FirstPlaceBack(Ended, LineStart, /*WithNone=*/Ended,
+						  [Mover](const FVector& At) { return !WouldOverlapAnEnemy(Mover, At); });
 }
 
 /** The feet of `Creature` at the mover's own height, where a move beside it aims. */
@@ -141,6 +154,29 @@ void UCataclysmMovement::BlinkThroughEnemies(AActor* Mover, const FVector& Delta
 	MoveWithoutSticking(Base, Delta);
 	Base->SetMovesThroughHostiles(false);
 	StepOutOfEnemies(Base, From);
+}
+
+void UCataclysmMovement::BlinkThroughEnemiesAutomatically(AActor* Mover, const FVector& Delta)
+{
+	if (!Mover)
+	{
+		return;
+	}
+	const FVector From = Mover->GetActorLocation();
+	BlinkThroughEnemies(Mover, Delta);
+	const FVector Ended = Mover->GetActorLocation();
+	if (AutomaticMoveMayEndAt(Mover, Ended))
+	{
+		return;
+	}
+	// BACK ALONG THE LINE to the last place such a move may end at, out of every enemy's body too, and with none to where
+	// the mover stood. The sweep passed over the whole line, so no wall stands on it.
+	const FVector Place = CataclysmMovementPlaces::FirstPlaceBack(Ended, From, /*WithNone=*/From,
+		[Mover](const FVector& At)
+		{
+			return AutomaticMoveMayEndAt(Mover, At) && !CataclysmMovementPlaces::WouldOverlapAnEnemy(Mover, At);
+		});
+	Mover->SetActorLocation(Place, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
 }
 
 void UCataclysmMovement::PlaceBeside(AActor* Mover, const AActor* Creature)

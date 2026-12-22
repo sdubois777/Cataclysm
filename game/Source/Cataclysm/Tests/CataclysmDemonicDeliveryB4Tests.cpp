@@ -20,6 +20,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmOneOnOneArena.h"
+#include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
@@ -349,10 +350,11 @@ namespace CataclysmDemonicDeliveryB4Test
 	 *
 	 * WITH `ArenaAtMetres`, an offset from the user, a 1 On 1 arena of 8 metres round that point holds the user. Its carrier
 	 * stands 20 metres off, out of the row's reach. ITS RING STOPS NO BODY HERE, so what refuses a place is the check and
-	 * not the ring.
+	 * not the ring. WITH `WallAtMetres`, another offset, a wall a metre square and 6 tall stands there.
 	 */
 	FStab Stab(FAutomationTestBase& Test, UWorld* World, const FVector& Origin, bool bRow, bool bFront,
-			   std::initializer_list<FVector> OthersMetres, const FVector* ArenaAtMetres = nullptr)
+			   std::initializer_list<FVector> OthersMetres, const FVector* ArenaAtMetres = nullptr,
+			   const FVector* WallAtMetres = nullptr)
 	{
 		FStab Made;
 		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
@@ -379,6 +381,21 @@ namespace CataclysmDemonicDeliveryB4Test
 				return Made;
 			}
 			Arena->Segments->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+		if (WallAtMetres)
+		{
+			const FVector WallAt = Origin + *WallAtMetres * M;
+			AActor* Wall = World->SpawnActor<AActor>(WallAt, FRotator::ZeroRotator);
+			if (!Test.TestNotNull(TEXT("set-up: the wall"), Wall))
+			{
+				return Made;
+			}
+			UBoxComponent* Body = NewObject<UBoxComponent>(Wall);
+			Body->InitBoxExtent(FVector(0.5f * M, 0.5f * M, 3.0f * M));
+			Body->SetCollisionProfileName(FName(TEXT("BlockAll")));
+			Wall->SetRootComponent(Body);
+			Body->RegisterComponent();
+			Wall->SetActorLocation(WallAt);
 		}
 		if (bFront)
 		{
@@ -934,6 +951,51 @@ bool FCataclysmB4StabStaysInTheArenaTest::RunTest(const FString&)
 	TestTrue(TEXT("control: to its far side"), EdgeOpen.bUserBehindOther);
 	TestNull(TEXT("**A PLACE OUTSIDE IS REFUSED THOUGH THE ENEMY IS INSIDE**"), Edge.MovedBehind);
 	TestTrue(TEXT("and the user is still where it stood"), Edge.UserMovedCm < 1.0f * M);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB4StabNeedsSightTest,
+	"Cataclysm.DemonicDeliveryB4.EmberpiercePassesOverAnEnemyBehindAWall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "THE NEAREST OTHER ENEMY YOU CAN SEE", ruled by the coordinating session on 2026-12-21: no step goes through a wall. Two
+ * other enemies, at 4.5 m and 5.5 m. THE CONTROL, first: with no wall the user goes behind the nearer. With a wall half way
+ * to the nearer, off the line to the one it stabs, it goes behind the farther; with no farther one the user stays, and the
+ * stab still lands.
+ */
+bool FCataclysmB4StabNeedsSightTest::RunTest(const FString&)
+{
+	using namespace CataclysmDemonicDeliveryB4Test;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	// EACH STAB 60 METRES FROM THE LAST.
+	const auto Place = [](int32 Index) { return FVector(60.0f * M * Index, 0.0f, 0.0f); };
+	const FVector Nearer(2.0f, 4.0f, 0.0f);
+	const FVector Farther(0.0f, -5.5f, 0.0f);
+	const FVector WallAt(1.0f, 2.0f, 0.0f);
+	const FStab Open = Stab(*this, World, Place(0), /*bRow=*/true, /*bFront=*/false, {Nearer, Farther});
+	const FStab Passed =
+		Stab(*this, World, Place(1), /*bRow=*/true, /*bFront=*/false, {Farther, Nearer}, /*ArenaAtMetres=*/nullptr, &WallAt);
+	const FStab Alone =
+		Stab(*this, World, Place(2), /*bRow=*/true, /*bFront=*/false, {Nearer}, /*ArenaAtMetres=*/nullptr, &WallAt);
+	if (!Open.bRan || !Passed.bRan || !Alone.bRan)
+	{
+		return false;
+	}
+	TestNotNull(TEXT("control: with no wall the user goes behind the nearer"), Open.MovedBehind);
+	TestNotNull(TEXT("**ONE BEHIND A WALL IS PASSED OVER FOR THE NEXT NEAREST IN SIGHT**"), Passed.MovedBehind);
+	TestTrue(TEXT("and the user stands touching it"), Passed.UserFromOtherCm < 1.5f * M);
+	TestNull(TEXT("**WITH NO OTHER NOBODY IS MOVED BEHIND**"), Alone.MovedBehind);
+	TestTrue(TEXT("and the user is still where it stood"), Alone.UserMovedCm < 1.0f * M);
+	TestTrue(TEXT("and the stab still dealt damage"), Alone.LostByTarget > 0.0f);
 	return true;
 }
 

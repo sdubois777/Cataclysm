@@ -334,13 +334,13 @@ accepted all three on 2026-12-21.
   likely to fall in". An enemy is passed over when the place beside it lies in the ring of a chasm a player can fall into,
   and when it stands outside an arena the player is inside. The next nearest is tried, and with none the player stays.
   One function answers for every such move, `UCataclysmMovement::AutomaticMoveMayEndAt`.
-- **THE SAME RULE FOR THE OLDER MOVES OF ITS KIND**, ruled by the coordinating session on 2026-12-21, on the owner's
-  standing wish for rules with no exceptions a player has to find by testing: "A move the player did not press a button
-  for never ends in a chasm and never takes the player out of a 1 On 1 arena they are inside." **The owner did not rule
-  it and is to be told.** It is about what the player's own skills, nodes and items do; an enemy's or the floor's push or
-  pull is as it was. **It changes the entry "1 On 1 is ruled" of 2026-12-03**, whose list of moves that cross the ring
-  has "stepping beside a struck creature, and a row's random teleport": both now stay inside. Trading places, the grave
-  swap, Shadow Step, a flicker and a blink are buttons and are unchanged.
+- **THE SAME RULE FOR EVERY MOVE OF ITS KIND**, ruled by the coordinating session on 2026-12-21, on the owner's standing
+  wish for rules with no exceptions a player has to find by testing: "A move that your own skill, node or item makes by
+  itself never ends in a chasm and never takes you out of a 1 On 1 arena you are inside. Enemies and the floor can still
+  push or pull you into a chasm." **The owner did not rule it and is to be told.** It is in the design document, section
+  XI. **It changes the entry "1 On 1 is ruled" of 2026-12-03**, whose list of moves that cross the ring has "stepping
+  beside a struck creature, and a row's random teleport": both now stay inside. Trading places, the grave swap, Shadow
+  Step, a flicker and a blink are buttons and are unchanged.
 
   | Move | When a place fails |
   |---|---|
@@ -348,12 +348,14 @@ accepted all three on 2026-12-21.
   | Emberpierce from behind (DEM-DAG-H-2) | the enemy is passed over for the next nearest other one within 6 metres; with none the player stays. It takes the sight and the room check too. The stab is unchanged |
   | "Teleport to a random location within 4 meters when hit" | another point is drawn, 8 draws in all; with none the player stays, and the row's wait does not begin, as before |
   | Phylactery | the next of its eight directions is tried, then its nearest reachable points; with none the player is revived where they fell. The revival is never refused |
+  | Soul Lash's drag to the farthest enemy it struck (DTH-WHP-H-2), and the step of each of Pyroclasm's turns toward the nearest (DEM-GAX-U-5) | the move "ends at the last point that is not over the chasm, as it does at a wall" (the ruling's words). The arena's ring already stopped both, because they sweep |
 
   **The three that take the sight check say so.** "You can see" is added to the sentences of Thousand Cuts and of the Lunge
   enchantment, ruled by the coordinating session, and to Emberpierce's, which the building session added for the same reason.
 
-  **Two more moves of this kind can still end in a chasm:** Soul Lash's "drags you to the farthest enemy it struck" and
-  Pyroclasm's "carries you 1.5 meters toward the nearest enemy". Both stop at a wall and at the ring, because they sweep.
+  **Only where a move ends is asked**, a judgement of the building session on the word "ends": a drag or a step that passes
+  over a chasm and ends past it is as it was.
+
   `MarkedOrStrongestNear`, which only the Lunge enchantment used, is gone: `MoveBesideTheStrongestNear` chooses and moves.
 - **Leech paid by retaliation counts as leech from a blow that was not critical**, so Crimson Pact removes it.
 - **The energy shield bar says "barrier"** in place of "overleech" for a character with Thick Skin.

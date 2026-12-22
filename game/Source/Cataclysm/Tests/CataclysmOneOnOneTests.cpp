@@ -769,7 +769,8 @@ CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneBehindTest, "Cataclysm.OneOnOne.Step
  * session on 2026-12-21, and until then it crossed the edge. A teleport of 6 m, pinned east at its whole reach, from 5 m
  * east of the centre. THE CONTROL, before the arena forms: the player stands 11 m from the centre. With the arena, and
  * every draw that same point, the player stays. With each draw turned a third of the way round from the one before, the
- * first point is refused and the second, inside, is taken. The arena stands after both.
+ * first point is refused and the second, inside, is taken. The arena stands after both. AND IT HOLDS NOBODY WHO IS
+ * OUTSIDE: a player 11 m from the centre is moved, though every point 6 m from there is outside as well.
  */
 CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneTeleportTest, "Cataclysm.OneOnOne.ARandomTeleportNeverCrossesTheEdge")
 {
@@ -811,6 +812,9 @@ CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneTeleportTest, "Cataclysm.OneOnOne.AR
 	TestEqual(TEXT("to that point"), static_cast<float>(FVector::Dist2D(Player.At(), SecondDraw)), 0.0f, 1.0f);
 	OneOnOneSteps(Carrier, 1);
 	TestNotNull(TEXT("and the arena stands"), ACataclysmOneOnOneArena::Holding(Player.Character));
+
+	Player.Character->SetActorLocation(FVector(11.0f * OneOnOneMetre, 0.0f, 0.0f));
+	TestTrue(TEXT("a player who is outside the arena is moved"), Player.System->TeleportTheWearerRandomly(6.0f));
 	return true;
 }
 

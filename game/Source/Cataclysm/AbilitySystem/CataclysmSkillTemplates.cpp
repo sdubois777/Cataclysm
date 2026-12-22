@@ -1423,11 +1423,12 @@ void UCataclysmStrikeSkill::PullTheUserToTheFarthestOf(const TArray<AActor*>& La
 	}
 
 	// ALONG THE GROUND TO `PulledShortOfCm` SHORT OF IT, through enemy bodies and stopped by a wall, as a player's Leap
-	// or Blink is (ruled 2026-12-14).
+	// or Blink is (ruled 2026-12-14). AND NEVER ENDING IN A CHASM: the player pressed an attack and not a move, so it ends
+	// at the last point that is not over one (ruled by the coordinating session on 2026-12-21).
 	FVector Toward = Farthest->GetActorLocation() - Here;
 	Toward.Z = 0.0f;
 	const FVector Delta = Toward.GetSafeNormal() * static_cast<float>(FarthestCm - PulledShortOfCm);
-	UCataclysmMovement::BlinkThroughEnemies(Self, Delta);
+	UCataclysmMovement::BlinkThroughEnemiesAutomatically(Self, Delta);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' pulled its user %.0fcm toward %s."), *SkillName, Delta.Size(),
 		   *GetNameSafe(Farthest));
 }
@@ -1469,7 +1470,8 @@ void UCataclysmStrikeSkill::CarryTheUserTowardTheNearest(float Cm)
 
 	// ALONG THE GROUND, THE STATED DISTANCE OR TO ITS CENTRE IF THAT IS NEARER: through enemy bodies, stopped by a wall,
 	// and put beside a body it would end inside, as Soul Lash's move is. A spin standing on its nearest enemy therefore
-	// stays beside it until that one dies, and then goes on to the next: "the spin travels through the pack".
+	// stays beside it until that one dies, and then goes on to the next: "the spin travels through the pack". AND NEVER
+	// ENDING IN A CHASM, as Soul Lash's move does not (ruled by the coordinating session on 2026-12-21).
 	FVector Toward = Nearest->GetActorLocation() - Here;
 	Toward.Z = 0.0f;
 	const float Step = FMath::Min(Cm, static_cast<float>(Toward.Size()));
@@ -1478,7 +1480,7 @@ void UCataclysmStrikeSkill::CarryTheUserTowardTheNearest(float Cm)
 		return;
 	}
 	const FVector Delta = Toward.GetSafeNormal() * Step;
-	UCataclysmMovement::BlinkThroughEnemies(Self, Delta);
+	UCataclysmMovement::BlinkThroughEnemiesAutomatically(Self, Delta);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' carried its user %.0fcm toward %s."), *SkillName, Step,
 		   *GetNameSafe(Nearest));
 }
