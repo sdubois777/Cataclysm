@@ -35,6 +35,7 @@ capital with the days away shown, a second walk ended by a death, and a Continue
 | Its floors | The city screen: "12 floors" in the dungeon's line. Hovering a city on the map: "Horde dungeon of 12 floors, 9 days left", with "Quest" after the sub-type for a Quest dungeon (issue #2800) | The `standing:` lines |
 | Its timer | The city screen: "9 days until it bites". The map's hover line: "9 days left" | The `standing:` lines |
 | Its sub-type (Horde, Timed, Cow Level, and the rest) | The city screen: the first word of the dungeon's line, when it has one | The `standing:` lines, in its name: "the Horde dungeon" |
+| How a Timed dungeon's clock works | The city screen: a paragraph above its Walk button. The map: in the hovered city's text. In the dungeon: the time left, at the top of the screen, red from 0:30 down | `Timed dungeon: the clock ran out on floor 3.`, only when it did |
 | **Its kind** (ordinary, Quest, Fallen City, Cataclysm) | **Not shown on any screen** | The `standing:` lines, in its name: "the Quest dungeon"; an ordinary one has no kind word |
 | **Its modifiers** | **Not shown on any screen before the walk.** In the dungeon, each floor's modifiers are listed on the floor | The `standing:` lines: "modifiers Brand of the Aggressor, Hard Mode", or "no modifiers" |
 | Its city's damage | The city screen's status line: the city's tier, its defence "X of Y" and its people "X of Y". The map's city box: the share of defence left | The capital's line after a walk: "cities hit: ... lost ... defence and ... people" |

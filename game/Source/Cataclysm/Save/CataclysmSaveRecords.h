@@ -690,6 +690,19 @@ struct CATACLYSM_API FCataclysmSavedWalk
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bKilledByTheConsumptionDouble = false;
 
+	/**
+	 * A Timed dungeon's clock: whether it runs, the seconds left on it and every second it has been given. NO VERSION
+	 * RAISED: a walk saved before the clock existed reads as none given, and `ResumeEmpireDungeon` then starts one.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bTimedClockRuns = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float TimedSecondsLeft = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float TimedSecondsGiven = 0.0f;
+
 	/** The gold the walk's kills have dropped, and the gold picked up in it, which Cleanup Crew pays a tenth of the
 	 *  difference of at a clear. Issue #2741 slice 6b (B3). RUN RECORD VERSION 12: the upgrade step to version 12 (removed 2026-11-27) wrote 0 and 0. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")

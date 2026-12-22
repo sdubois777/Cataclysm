@@ -19,6 +19,7 @@
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmTimedClock.h"
 #include "Dungeon/CataclysmEnemyScore.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
@@ -308,6 +309,14 @@ FString UCataclysmEmpireMapLayout::WalkPartFor(const UCataclysmEmpireRun* Run, i
 {
 	const FCataclysmDungeon* Dungeon = Run != nullptr ? Run->FindDungeon(DungeonId) : nullptr;
 	return Dungeon != nullptr ? WalkDaysShown(Run->EffectiveWalkDaysFor(*Dungeon)) : FString();
+}
+
+FString UCataclysmEmpireMapLayout::ClockPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId)
+{
+	const FCataclysmDungeon* Dungeon = Run != nullptr ? Run->FindDungeon(DungeonId) : nullptr;
+	return Dungeon != nullptr && FCataclysmTimedClock::HasOne(*Dungeon)
+		? FCataclysmTimedClock::HowItWorks(Run->DifficultyTier)
+		: FString();
 }
 
 FString UCataclysmEmpireMapLayout::ProgressLine(const UCataclysmEmpireRun* Run)
@@ -859,6 +868,11 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 		? FString()
 		: FString::Printf(TEXT(" (%s)"), *FString::Join(Marks, TEXT(", ")));
 
+	// A TIMED BOSS DUNGEON HAS NO CLOCK (`FCataclysmTimedClock::HasOne`), and says so.
+	const FString NoClock = Boss->SubType == ECataclysmDungeonSubType::Timed
+		? FString(TEXT(" It is Timed, but a boss dungeon has no clock."))
+		: FString();
+
 	// THE ARENAS, AS THE BOX SHOWS THEM, since slice S3: one for each active Cataclysm, which is what is walked. AND EACH
 	// ARENA'S BOSS AND WHAT IT HAS TAKEN, in the order they are fought, since slice S7 (`ArenaBossLine`), so the player
 	// can see it before entering.
@@ -878,9 +892,9 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 			: FString();
 		return FString::Printf(
 			TEXT("The Cataclysm boss dungeon%s: %d arena%s, one for each Cataclysm its death stops, %s. %s It stands on "
-				 "no city and never resolves. Walk, under this box, enters it.%s"),
+				 "no city and never resolves.%s Walk, under this box, enters it.%s"),
 			*Marked, Boss->Arenas.Num(), Boss->Arenas.Num() == 1 ? TEXT("") : TEXT("s"),
-			*WalkPartFor(Run, Boss->DungeonId), *FString::Join(Arenas, TEXT(" ")), *Next);
+			*WalkPartFor(Run, Boss->DungeonId), *FString::Join(Arenas, TEXT(" ")), *NoClock, *Next);
 	}
 
 	// A BOSS WITH NO ARENAS, which only a run built by hand has, as every boss read before S3. THE FLOORS THE ORDINARY
@@ -907,9 +921,9 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 	// one figure of days it has.
 	return FString::Printf(
 		TEXT("The Cataclysm boss dungeon%s: %d floor%s, %s, %s. Every ordinary dungeon defeated adds a floor. It stands "
-			 "on no city and never resolves. Walk, under this box, enters it."),
+			 "on no city and never resolves.%s Walk, under this box, enters it."),
 		*Marked, Boss->Floors, Boss->Floors == 1 ? TEXT("") : TEXT("s"), *AddedPart,
-		*WalkPartFor(Run, Boss->DungeonId));
+		*WalkPartFor(Run, Boss->DungeonId), *NoClock);
 }
 
 // A NAMED NAMESPACE AND NOT AN ANONYMOUS ONE: a unity build joins this file to others, and an anonymous namespace is

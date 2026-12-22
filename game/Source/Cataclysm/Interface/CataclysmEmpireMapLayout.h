@@ -340,6 +340,9 @@ public:
 	 */
 	static FString WalkPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId);
 
+	/** How a Timed dungeon's clock works, for the screens that list a dungeon before it is walked. Empty for any other. */
+	static FString ClockPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId);
+
 	/** A score as the screens show it: "2,009". Issue #2824. */
 	static FString ScoreText(int32 Score);
 

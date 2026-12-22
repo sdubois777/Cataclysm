@@ -145,6 +145,7 @@ void ACataclysmHUD::DrawHUD()
 	DrawDeathCostNotice();
 	DrawSkillPoolNotice();
 	DrawDoubleWarning();
+	DrawTimedClock();
 
 	// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
 	DrawResumeHoldLine();
@@ -590,6 +591,19 @@ void ACataclysmHUD::DrawDoubleWarning()
 	const float Room = static_cast<float>(Canvas->SizeX) * DoubleWarningWidthShare;
 	const float Scale = (Widest > Room && Widest > 0.0f) ? DoubleWarningScale * Room / Widest : DoubleWarningScale;
 	DrawTextCentred(Warning, FLinearColor::White, Canvas->SizeX * 0.5f, Canvas->SizeY * DoubleWarningTopShare, Scale);
+}
+
+void ACataclysmHUD::DrawTimedClock()
+{
+	const ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld());
+	if (Mode == nullptr || Canvas == nullptr || !Mode->ClockOfTheWalk().IsRunning())
+	{
+		return;
+	}
+	const float Left = Mode->ClockOfTheWalk().SecondsLeft();
+	DrawTextCentred(FCataclysmTimedClock::Shown(Left),
+					Left <= FCataclysmTimedClock::SecondsThatWarn ? FLinearColor::Red : FLinearColor::White,
+					Canvas->SizeX * 0.5f, Canvas->SizeY * TimedClockTopShare, TimedClockScale);
 }
 
 void ACataclysmHUD::DrawDeathCostNotice()
