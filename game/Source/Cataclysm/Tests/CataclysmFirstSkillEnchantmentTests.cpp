@@ -518,7 +518,8 @@ bool FCataclysmGatheringAtTheAimTest::RunTest(const FString&)
 		}
 		else
 		{
-			TestTrue(TEXT("control: without the row it is at the user's feet"), Apart(Caught, Origin) < 1.0f * M);
+			// 1.5 M AND NOT 1: both are bodies 48 cm in radius, so the haul stops a little over 96 cm from the user's middle.
+			TestTrue(TEXT("control: without the row it is at the user's feet"), Apart(Caught, Origin) < 1.5f * M);
 		}
 	}
 	return true;
