@@ -194,15 +194,37 @@ FVector ACataclysmDressedCreatureCharacter::FeetOf(const AActor* Actor)
 	return Actor->GetActorLocation() - FVector(0.0f, 0.0f, HalfHeight);
 }
 
+bool ACataclysmDressedCreatureCharacter::WalksOutOfTheClip() const
+{
+	// ASKED OF THE CLIP THAT PLAYS, so a hit reaction that replaced it is left alone, as the Rift Duelist's `EndTheTwinCut`
+	// leaves it. AND ONLY ONCE THE BLOW HAS LANDED, or was given up: a creature still winding up may be pushed.
+	const bool bStandsForIt =
+		LastPlayedAnimation && AbilitiesItStandsFor.ContainsByPredicate([this](int32 Ability)
+		{
+			return AbilityAnimations.IsValidIndex(Ability) && AbilityAnimations[Ability] == LastPlayedAnimation;
+		});
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	return bStandsForIt && (!Brain || Brain->WindingUpAbility == INDEX_NONE);
+}
+
 void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 {
 	const UWorld* World = GetWorld();
 	USkeletalMeshComponent* MeshComponent = GetMesh();
-	if (!World || !MeshComponent || World->GetTimeSeconds() < OneShotEndsAtSeconds)
+	if (!World || !MeshComponent)
 	{
 		return;
 	}
 	const bool bMoving = GetVelocity().Size2D() > MovingThresholdCmPerSecond;
+	if (World->GetTimeSeconds() < OneShotEndsAtSeconds)
+	{
+		if (!bMoving || !WalksOutOfTheClip())
+		{
+			return;
+		}
+		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
+		OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds());
+	}
 	UAnimSequence* Wanted = bMoving ? JogAnimation.Get() : IdleAnimation.Get();
 	if (!Wanted || Wanted == CurrentLoopingAnimation)
 	{

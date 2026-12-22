@@ -5981,6 +5981,10 @@ A walk-out wind-up has to last long enough for the slowest class to notice the m
 
   
 
+**One attack is excepted, by the project owner's own choice: the Hellhound's charge.** Its warning stays at 0.83 seconds, and its animation of 1.13 seconds is played faster to fit. The owner, asked about the area attacks, both charges included, answered on 2026-11-21: "Keep them as they are" (issue #2808).
+
+  
+
 **The attack lands at the wind-up's own length, not later.** An enemy decides what to do four times a second, and until 2026-11-21 an attack landed on the first of those decisions at or after its wind-up had run, so a 1.4 second wind-up landed at 1.5 and a 1.3 second one at 1.5. Since issue #2808 the landing is checked every frame, so it arrives at the stated length and at most one frame after it. The owner chose that on 2026-11-21: each one lands exactly on time instead of waiting up to a quarter second extra.
 
   
@@ -7683,14 +7687,14 @@ It cuts at a sword's reach every second, one target at a time, unmarked. When th
 
 | Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
 | :-- | :-: | :-: | :-- | :-: | :-: |
-| The Eleven | Heavy | Projectile | `Range=14; Radius=1.0; Speed=3000` | an 8 s cooldown | Yes, 0.69 s wind-up |
+| The Eleven | Heavy | Projectile | `Range=14; Radius=1.0; Speed=3000` | an 8 s cooldown | Yes, 0.80 s wind-up |
 | Spread Shot | Basic | Projectile | `Range=6; Radius=0.4; Speed=1500; Count=3` | its 1.5 s attack interval | No, a quick cast |
 
   
 
 #### **A spread at close range, and a long shot down a lane**
 
-It walks to 6 metres from the player and fires its spread shot every 1.5 seconds: three pellets in a fan, 15 degrees apart, each at 40%. Close in, all three land; at 6 metres the outer two pass either side of the player and one does. The spread shot is a quick cast, as the Archer's arrow is, with nothing on the ground. Every 8 seconds, from as far as 14 metres, it fires The Eleven instead: a lane 1 metre either side of the line to where the player stood, marked for 0.69 seconds, then a shot at 30 metres a second down that lane at the Heavy slot's 200%. The shot pierces, so what it hits is the lane that was marked. Its barrier, Murdock's shield, is a slice of its own: it needs an object with health that stops shots from either side and is walked round.
+It walks to 6 metres from the player and fires its spread shot every 1.5 seconds: three pellets in a fan, 15 degrees apart, each at 40%. Close in, all three land; at 6 metres the outer two pass either side of the player and one does. The spread shot is a quick cast, as the Archer's arrow is, with nothing on the ground. Every 8 seconds, from as far as 14 metres, it fires The Eleven instead: a lane 1 metre either side of the line to where the player stood, marked for 0.80 seconds, as long as its animation takes to the shot, then a shot at 30 metres a second down that lane at the Heavy slot's 200%. The shot pierces, so what it hits is the lane that was marked. Its barrier, Murdock's shield, is a slice of its own: it needs an object with health that stops shots from either side and is walked round.
 
   
 

@@ -2,6 +2,81 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Creatures' blows fall when their animations show them: six moments that were taken as half a clip are measured, The Eleven is warned of for 0.80 seconds, and the Hellhound's charge keeps its 0.83
+
+**SAID FIRST.**
+- **Not run in Unreal when this was written**, and nobody has played it.
+- **The first figures given for this were wrong.** The Gunner's shot was said to come 1.72 seconds into its animation and the
+  Centurion's sword to leave its hand after 1.25. The code calls both "a judgement, half the clip, until measured", and they
+  were passed on as facts, to the owner's list too. Measured, they are 0.80 and 0.443. The coordinating session corrected its
+  ruling and the list the same day.
+- **Five of the attacks below now begin with the creature standing still for a quarter of a second or more**, because an
+  animation is never slowed and starts late instead. How long is in the table. Nobody has looked at it.
+
+**THE RULINGS.** The coordinating session, 2026-12-21, under the owner's delegation:
+- The design's sentence "A wind-up is at least as long as the animation that shows it" holds for The Eleven, so its warning
+  is 0.80 seconds. The sentence was written for the Brute's rock throw, earlier the same day.
+- The sword throw's warning stays 0.97 seconds. It is already longer than the animation takes to the throw.
+- The other moments that the code takes as half a clip are measured in the same change, and corrected where the measured one
+  differs by more than a tenth of a second and the warning does not change by it.
+
+**The Hellhound's charge is the one exception to the design's sentence.** It was to follow it as well, until an older answer
+of the owner was found. On 2026-11-21 the owner, asked about the area attacks, both charges included, said: "Keep them as they
+are" (issue #2808). The coordinating session: no ruling of its own replaces an owner's own answer. The design names the
+exception beside the rule. The longer warning would also have made the Hellhound charge less often, only from 8.5 to 10
+metres away and not from 6.2, because its shortest charge is what it could walk while it winds up.
+
+**WHAT CHANGED.** In seconds. "Early" is how long before the blow a player had already seen it in the animation:
+
+| Attack | Its moment was | Measured | Its warning | Played at | Early, before | The creature stands first |
+| :-- | :-: | :-: | :-: | :-: | :-: | :-: |
+| the Gunner's The Eleven | 1.717 | 0.800 | 0.80, was 0.69 | 1.0, was 2.5 | 0.37 | 0, as before |
+| the Centurion's Sword Throw | 1.25 | 0.443 | 0.97 | 1.0, was 1.29 | 0.63 | 0.53, was 0 |
+| the Centurion's Return to the Sword | 0.583 | 0.333 | 0.97 | 1.0 | 0.25 | 0.64, was 0.39 |
+| the Gunner's Spread Shot | 0.617 | 0.167 | none, a 0.5 cast | 1.0, was 1.23 | 0.37 | 0.33, was 0 |
+| the Diver's Wing Flap | 0.967 | 0.278 | 0.97 | 1.0 | 0.69 | 0.69, was 0 |
+| the Lich's Grave Burst | 1.2 | 1.007 | 1.26 | 1.0 | 0.19 | 0.25, was 0.06 |
+
+Now each blow falls as its animation shows it. The Gatekeeper already stands for 0.69 seconds before it swings its hammer, for
+the same reason.
+
+**LEFT AS THEY ARE:**
+
+| Attack | Its moment in the code | Measured | Why it is left |
+| :-- | :-: | :-: | :-- |
+| the Archer's arrow | 0.3 | 0.033 at the latest | its clip begins with the bow drawn and lets the string go at once, so the creature would stand for 0.47 seconds and shoot without a sign. Today the drawn bow is seen 0.3 seconds before the arrow leaves |
+| the Lich's Grave Bolt, and the grave-risen's blow, the same clip | 0.5 | 0.43 to 0.50 | under a tenth of a second |
+| the Lich's Raise the Fallen | 2.0 | 0.78 | its wind-up is as long as this moment, so the time to interrupt it would change |
+
+**HOW THEY WERE MEASURED.** From the art packs' files, with no editor, by a script that is not in the repository. It applies
+the three rules of `tools/measure_attack_impact.py`, and gave the recorded moments of six clips that the editor had measured.
+For the Gunner's two shots the rules do not agree, so the moment is the last one before the gun is thrown back. For the return
+it is the frame the sword is back in the Centurion's hand. `game/docs/enemy-source-assets.md` has a line for each.
+
+**ONE ADDITION THAT WAS NOT RULED: WHAT IS LEFT OF A CLIP GIVES WAY TO WALKING.** At its own speed The Eleven's animation runs
+on for 2.63 seconds after the shot, where it was 0.69, and the Gunner kneels in most of it. The throw's runs on for 2.06, the
+Wing Flap's for 1.66, the Spread Shot's for 1.07 and the return's for 0.83. A creature that walked would have slid over the
+floor in it. For these five it now ends as soon as the creature walks, once the blow has landed, as the Rift Duelist's cut
+does (`AbilitiesItStandsFor` in `CataclysmDressedCreatureCharacter.h`). Other creatures' animations run to their end as before.
+
+**ATTACKS THAT STILL BREAK THE SENTENCE, OR MAY, NOT CHANGED HERE.** Read from the constants in the code, not looked at in
+play:
+
+| Attack | Its animation | Its warning | Played at | Is it too fast? |
+| :-- | :-: | :-: | :-: | :-- |
+| the Void's Rift Duelist, Twin Cut: the roll | 1.967 | 0.9714 | 2.02 | yes |
+| the same: its first cut, at the end of the roll | 0.568 to the blow | the last 0.227 | 2.50 | yes |
+| the Gatekeeper's Soulfall | 1.8333, the whole clip | 1.2571 | 1.46 | not known: the blow's moment is not recorded |
+| the Gatekeeper's Soul Harvest | 2.6333, the whole clip | 2.0 | 1.32 | not known, as above |
+| the Wraith's Soul Grab | 2.292, the whole clip | 1.54 | 1.49 | not known, as above |
+
+**Tests:** `Cataclysm.WarnedAsShown.`, two: The Eleven is fired when its new warning ends and not before, and walking ends
+what is left of the clips named above and of no others. `test_no_marked_attack_is_warned_of_for_less_time_than_its_animation_takes_to_the_blow`
+compares every creature header's warnings with the animation times it states. The measured moments are compared with the table in
+`game/docs/enemy-source-assets.md`. `Cataclysm.QuickCast.` holds the Hellhound's 0.83.
+
+---
+
 ## 2026-12-21 — A player who cannot walk attacks an enemy out of reach from where they stand
 
 **SAID FIRST. Not run in Unreal when this was written**, and nobody has played it. Found by reading, not in play.
@@ -654,6 +729,16 @@ looked at in play. Whether they follow the same rule is asked of the coordinatin
 
 The Gatekeeper's Soulfall and Soul Harvest play whole clips of 1.833 and 2.633 seconds inside warnings of 1.257 and 2.0.
 When the blow falls inside those clips is not recorded, so whether they are too fast is not known.
+
+*Corrected and answered the same day. The Gunner's and the Centurion's figures in this table are half of each clip, which the
+code took until somebody measured them. Measured, they are 0.80, 0.443 and 0.167 seconds, so only The Eleven was warned of for
+less time than its animation takes. The Hellhound's charge is the rule's one exception, by the owner's own answer. See
+"Creatures' blows fall when their animations show them".*
+
+**TWO ANSWERS OF THE OWNER WERE READ FOR THIS THROW.** On 2026-08-09, from playing it, that the arms move too fast (above). On
+2026-11-21, when the throw was 1.0 second, asked whether the area attacks should become quicker: "Keep them as they are" (issue
+#2808). The coordinating session, 2026-12-21: the longer warning answers the first, and the second answered another question.
+It tells the owner so with the merge. If they want 1.0 back, it is one commit.
 
 **WHAT WAS WRONG WITH THE ROCK.** Its material came with the art pack, and four of its texture nodes name no texture, so it
 does not compile for a packaged game (the packaging log of 2026-11-28, and again of 2026-12-21). A packaged game drew the
