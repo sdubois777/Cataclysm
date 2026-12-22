@@ -444,7 +444,7 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * Pierced, Pinned or HealthMissing. The generator holds that closed list and
 	 * refuses anything else, so this is stored rather than validated again here.
 	 *
-	 * SEVEN OF THE ELEVEN ARE ACTED ON. `Burning`, `Kill` and `Pinned` by
+	 * EIGHT OF THE ELEVEN ARE ACTED ON. `Burning`, `Kill` and `Pinned` by
 	 * UCataclysmSelfBuffSkill -- the first and third counted once when the buff
 	 * goes up, the second counted forward as kills happen; `HealthMissing`,
 	 * `Consumed` and `Consume` by UCataclysmSkillTemplate::ScalingUnits, which is
@@ -454,12 +454,12 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * AND `Pierced` BY THE SHOT ITSELF SINCE 2026-12-21: each contact counts the enemies the shot has already landed on
 	 * (`UCataclysmProjectileSkill::FireOneOfTheUse`, `ACataclysmProjectile::HitOne`), the Void Spear's Lance of Nothing.
 	 *
-	 * THE REMAINING FOUR -- Second, Meter, HitTaken and Pierced -- are read so
-	 * the design can state them and scale by nothing, which is the state
+	 * THE REMAINING THREE -- Second, Meter and HitTaken -- are read so the
+	 * design can state them and scale by nothing, which is the state
 	 * StunSeconds is in and is recorded rather than hidden. A skill naming one
-	 * deals its plain damage. Three of the four belong to the Greatsword and
-	 * issue #1141 carries them. (That paragraph predates the counts some of them
-	 * since gained, and is kept as written.)
+	 * deals its plain damage. All three belong to the Greatsword and issue
+	 * #1141 carries them. (That paragraph predates the counts some of them
+	 * since gained, and but for `Pierced` is kept as written.)
 	 *
 	 * `Fervour` IS A TWELFTH, issue #2885 slice DS3, the Death draft's N7: the
 	 * Fervour held, read by a Strike's blow (`UCataclysmSkillTemplate::
