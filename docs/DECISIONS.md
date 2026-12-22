@@ -84,8 +84,11 @@ does lay a bleed. No test covers the drawback under KNOWN AND LEFT.
 ## 2026-12-21 — Dungeons with the same days left are listed, and removed by city upgrades, in the order they arrived
 
 **SAID FIRST.**
-- **Nobody has played it, and it has not yet been built or run in Unreal.** Its results belong here once it has run, and
-  not before.
+- **Nobody has played it.**
+- **Built and run in Unreal on 2026-12-21**, in one window with the entry below, which holds the counts and the times.
+- **The guard proof.** With the order of arrival taken out of `SortSoonestFirst`, `Cataclysm.TiedDungeons.` failed all
+  three of its tests; with it back, all three passed. In that broken build the city screen listed the three tied dungeons
+  last arrival first, the upgrade removed the second to arrive, and the cleanse left the first standing.
 - **It follows from the entry below.** Timers became whole days there, so two dungeons on one city now often have the
   same days left. Before that a tie was rare.
 
@@ -115,9 +118,27 @@ quarter of four, and the cleanse's half of three.
 ## 2026-12-21 — A dungeon's walk and its timer are whole days: the walk is rounded to the nearest day where it is worked out, each floor is charged whole days, a new timer is rounded where it is rolled, and no day figure is printed with a fraction
 
 **SAID FIRST.**
-- **Nobody has played it, and it has not yet been built or run in Unreal.** The Unreal window (a build,
-  `Cataclysm.WholeDayWalk.` and three guard proofs, then the whole run) is registered and waits its turn on the build
-  machine. Its results belong here once it has run, and not before.
+- **Nobody has played it.**
+- **Built and run in Unreal on 2026-12-21, at e43b66fe8**, in one window for this entry and the one above. Every step
+  matched what was registered before it:
+
+  | Step | Result | Time |
+  |---|---|---|
+  | Full build | 111 files compiled | 7 min 5 s |
+  | Ten test groups | "263 tests performed, 263 succeeded, 0 failed" | 3 min 47 s |
+  | Three guard proofs | each failed exactly the tests predicted, and passed once restored | 2 min 46 s |
+  | Whole run, four editors | "8116 tests performed, 8116 succeeded, 0 failed", "1470 written and deleted, 0 left behind", every declared test reported | 6 min 58 s |
+
+  104 of those tests skipped part of what they check.
+- **The guard proofs of this entry.** The third is in the entry above.
+  - The walk and a new timer left unrounded, in one build: `AReducedWalkIsRoundedToTheNearestWholeDay`,
+    `NoWalkFigureReachesTheScreenWithAFraction` and `ARolledTimerIsWholeAndTheScreenShowsTheDayItBites` failed. 14,198 of
+    14,520 walks had a fraction, and 24 of 40 timers showed a day other than the one they bit on.
+  - Every floor charged the walk's days divided by its floors, rounded up:
+    `EveryFloorIsChargedWholeDaysAndAWalkSpendsTheFigureShown` and `AWalkReducedBelowADayStillCostsOne` failed.
+- **Python, on this desktop:** the 617 test files that read this branch or development's changes, at 96cc3b923: 11,560
+  passed, 10 skipped, 0 failed. e43b66fe8 adds the parallel Unreal test tool to that commit. The tests that read what it
+  added were stopped before they finished, so the pull request's own run is the first of the two together.
 - **A TIMER WHOSE FRACTION WAS BELOW A HALF NOW BITES A DAY SOONER.** The clock bit on the first whole day at or after
   the timer, so a timer of 12.3 days bit on day 13 while the screens printed "12". It is now rolled as 12 and bites on
   day 12. A fraction of a half or more bites on the same day as before.
@@ -149,7 +170,8 @@ because `FMath::RoundToFloat` is the floor of the figure plus a half.
   on the screen: a 20-day walk cut to 10.4 counts 10 days removed, where it counted 9. A walk that rounds to its minimum
   now is at its minimum for One-Day Specialist, so 10.4 against a minimum of 10 doubles, where it did not.
 - **Two dungeons on one city now often have the same days left**, because timers are whole. The city screen's order and
-  the upgrades that remove the soonest dungeons take tied dungeons in an order nothing states. Not changed here.
+  the upgrades that remove the soonest dungeons took tied dungeons in an order nothing stated. The entry above changes
+  that, in the same pull request.
 - The map's walk text prints whole days; its surge label reads the status bar's whole figure
   (`UCataclysmEmpireStatusBar::DaysToNextSurgeIn`), so the two cannot differ by a day; two debug lines print whole days.
 - **The simulation's `run_days_for` rounds to the nearest whole day, at least 1.** It rounded up until this entry.
