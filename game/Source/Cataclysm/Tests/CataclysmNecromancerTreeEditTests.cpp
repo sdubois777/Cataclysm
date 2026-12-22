@@ -286,6 +286,24 @@ namespace CataclysmNecromancerTreeEditTest
 		float Started = 0.0f;
 	};
 
+	/**
+	 * A Necromancer with a body, as a player has, for a skill that puts its user beside an enemy: a creature on the players'
+	 * side with no defences and a weapon worth 100. `FNecromancer` has no capsule, so it would be put on the enemy's own
+	 * place, and a push from there has no direction.
+	 */
+	struct FNecromancerWithABody : FHolder
+	{
+		FNecromancerWithABody(UWorld* World, const FVector& Where) : Body(World, Where)
+		{
+			Body.Actor->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+			Actor = Body.Actor;
+			System = Body.System;
+			Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+		}
+
+		FFoe Body;
+	};
+
 	/** Grant a template into a slot at level 100, its shape cell parsed as the game parses a row's. */
 	template <typename T>
 	T* Grant(const FHolder& Holder, ECataclysmAbilitySlot Slot, const TCHAR* Shape, const TCHAR* Name)
@@ -401,7 +419,10 @@ namespace CataclysmNecromancerTreeEditTest
 		TArray<FVector> Places;
 	};
 
-	/** Take away what decides for each of these creatures, so that it does only what the test has it do. */
+	/**
+	 * Take away what decides for each of these creatures, so that it does only what the test has it do. A creature that is to
+	 * be taken goes in here BEFORE the take: it loses its owner with its controller, and a thrall's owner is its commander.
+	 */
 	void StopTheirOwnDecisions(std::initializer_list<ACharacter*> Creatures)
 	{
 		for (ACharacter* Each : Creatures)
@@ -933,6 +954,7 @@ bool FCataclysmTreeEditStrengthInNumbersTest::RunTest(const FString&)
 	const FFoe Second(World, FVector(15 * M, -3 * M, 0), /*Health=*/10000000.0f);
 	const FFoe Taken(World, FVector(22 * M, 0, 0));
 	Taken.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 400.0f);
+	StopTheirOwnDecisions({Taken.Actor});
 	ACataclysmMinion* Guard = Raise(Player, TEXT("BarrowGuard"), FVector(15 * M, 0, 0), 5.0f);
 	ACataclysmMinion* Mage = Raise(Player, TEXT("SkeletalMage"), FVector(20 * M, 9 * M, 0), 5.0f);
 	ACataclysmMinion* FarGuard = Raise(Player, TEXT("BarrowGuard"), FVector(8 * M, 0, 0), 5.0f);
@@ -946,7 +968,9 @@ bool FCataclysmTreeEditStrengthInNumbersTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	StopTheirOwnDecisions({Struck.Actor, Second.Actor, Taken.Actor, Guard, Mage, FarGuard, Stunned, Turret});
+	StopTheirOwnDecisions({Struck.Actor, Second.Actor, Guard, Mage, FarGuard, Stunned, Turret});
+	TestTrue(TEXT("set-up: the thrall is under command"),
+			 UCataclysmCommand::ThingsCommandedBy(Player.Actor).Contains(Taken.Actor));
 
 	// WHO STRUCK WHOM, AND FOR WHAT, in the order the blows landed.
 	const TMap<const AActor*, FString> Names{{Player.Actor, TEXT("player")}, {Guard, TEXT("guard")},
@@ -1515,7 +1539,7 @@ bool FCataclysmTreeEditGatheringDarkCarriedTest::RunTest(const FString&)
 		return false;
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-	const FNecromancer Holder(World, FVector::ZeroVector);
+	const FNecromancerWithABody Holder(World, FVector::ZeroVector);
 	const ACataclysmMinion* Guard = Raise(Holder, TEXT("BarrowGuard"), FVector(10 * M, 0, 0), 0.0f);
 	UCataclysmStrikeSkill* Hook =
 		GrantFree<UCataclysmStrikeSkill>(Holder, TEXT("Radius=2.5; Angle=60; MaxTargets=1; Knockback=2"),
@@ -1540,9 +1564,11 @@ bool FCataclysmTreeEditGatheringDarkCarriedTest::RunTest(const FString&)
 		const FFoe BeforeTheGuard(World, PastTheGuard);
 		const FFoe Striker(World, AtTheSide);
 		HitBy(Striker, Holder.Actor, 10.0f);
-		TestTrue(TEXT("set-up: the hook is used, and carries you beside the enemy that hit you"),
-				 UseAt(Holder, Hook, PastTheGuard)
-					 && FVector::Dist2D(Holder.Actor->GetActorLocation(), AtTheSide) < 1.5f * M);
+		const bool bUsed = UseAt(Holder, Hook, PastTheGuard);
+		const double ApartCm = FVector::Dist2D(Holder.Actor->GetActorLocation(), AtTheSide);
+		TestTrue(*FString::Printf(TEXT("set-up: the hook is used, and carries you beside the enemy that hit you and not onto "
+									   "its place: %.0f cm from it"), ApartCm),
+				 bUsed && ApartCm > 0.3f * M && ApartCm < 1.5f * M);
 		TestTrue(TEXT("set-up: that enemy alone is struck"), Striker.Lost() > 0.0f && BeforeTheGuard.Lost() <= 0.0f);
 		TestTrue(*FString::Printf(TEXT("**THE BLOW COMES FROM YOU, NOT FROM THE GUARD**: it stands at %.1f, %.1f"),
 								  MetresX(Striker), MetresY(Striker)),
