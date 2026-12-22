@@ -1822,8 +1822,8 @@ marked attacks.
 - **Run in Unreal, joined with twelve other parts, at `b1981d838`:** 8,360 tests performed, 8,360 succeeded.
   Its guard proofs failed exactly the tests predicted: a boss that a push can move, the plain round room in place of its
   own, and what was played in a practice fight going on into the next level.
-- **Nobody has seen any of it.** Not whether the room reads as black, not whether the golem reads as black and purple, not
-  how much of the player a 7 metre boss hides.
+- **Nobody had seen any of it when this entry was written.** Pictures taken the same evening showed the golem mostly
+  silver and standing on the steps of the way out. Both are corrected with its fight, in the entries above.
 - **The boss has no attack yet.** It stands in the middle and turns to the player. A campaign that faces the Void still
   fights the plain Gatekeeper, now in the new room.
 
@@ -1878,7 +1878,7 @@ A page of the fight was then put to the owner, and the owner took the coordinati
    seals and a line from the middle to each. On a bare black floor a player could not see that they are being pulled.
    They are at 29.6% brightness, under the design's 30% for ground.
 4. **The boss is about 7.2 metres tall and 9.7 across its arms** on the Cataclysm Boss rung, near the Gatekeeper's 7.7 and
-   the Psyker's 7.1. Worked out from the mesh file's own bounds, not measured in the editor.
+   the Psyker's 7.1. Worked out from the mesh file's own bounds; the editor read the same ones the same evening.
 5. **Nothing pushes or pulls it**, by a skill or by ground that draws enemies in: the shove still lands and staggers. It is
    the one exception to "a boss can be pushed", and the design document says so. The other choice was to let it be pushed
    and walk back, which contradicts "never walks". **And it has hit no wall**: a skill that pays for a knockback into a
