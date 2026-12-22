@@ -67,6 +67,272 @@ Their run and the guard proofs are recorded in the pull request.
 
 ---
 
+## 2026-12-21 — Dungeons with the same days left are listed, and removed by city upgrades, in the order they arrived
+
+**SAID FIRST.**
+- **Nobody has played it, and it has not yet been built or run in Unreal.** Its results belong here once it has run, and
+  not before.
+- **It follows from the entry below.** Timers became whole days there, so two dungeons on one city now often have the
+  same days left. Before that a tie was rare.
+
+**WHAT WAS DECIDED.** The coordinating session ruled it on 2026-12-21, on this session's proposal. It is not the owner's
+ruling and no genre research was done for it. Until this, three places sorted dungeons by days left alone with an engine
+sort that does not keep tied items in the order they came: read from its code, three tied dungeons A, B, C come out as
+B, C, A.
+
+**WHAT CHANGED.**
+- `UCataclysmEmpireRun::SortSoonestFirst` puts dungeons in the order they resolve, and tied dungeons in the order of
+  their identifiers. That is the order they arrived on the map, because `NextDungeonId` only counts up. A Quest dungeon
+  that moved to another city keeps its identifier, so it counts from when it first arrived.
+- The city screen's list, the city upgrade that removes a share of a city's dungeons, and the cleanse all read it. Each
+  held its own copy of the sort. The empire tree's removal (`TheWarlordsDungeonOn`) already took the first to arrive.
+- `FCataclysmDungeon::WalkDaysPerFloor` is removed. Only tests read it. They read the stored walk now, and two checks
+  that repeated the one beside them are gone. What an unset walk costs is held by the test in
+  `CataclysmEmpireTreeWalkTests.cpp` that walks 12 floors with nothing stored.
+
+**NOT CHANGED.** A dungeon from a save made before whole-day timers keeps its fraction, so two such dungeons that show the
+same whole days can still differ by part of a day, and the sooner one is first.
+
+**TESTS.** `Cataclysm.TiedDungeons.`, three tests, each with three dungeons tied: the city screen's list, the removal of a
+quarter of four, and the cleanse's half of three.
+
+---
+
+## 2026-12-21 — A dungeon's walk and its timer are whole days: the walk is rounded to the nearest day where it is worked out, each floor is charged whole days, a new timer is rounded where it is rolled, and no day figure is printed with a fraction
+
+**SAID FIRST.**
+- **Nobody has played it, and it has not yet been built or run in Unreal.** The Unreal window (a build,
+  `Cataclysm.WholeDayWalk.` and three guard proofs, then the whole run) is registered and waits its turn on the build
+  machine. Its results belong here once it has run, and not before.
+- **A TIMER WHOSE FRACTION WAS BELOW A HALF NOW BITES A DAY SOONER.** The clock bit on the first whole day at or after
+  the timer, so a timer of 12.3 days bit on day 13 while the screens printed "12". It is now rolled as 12 and bites on
+  day 12. A fraction of a half or more bites on the same day as before.
+- **Nothing rounds a loaded save.** A timer already in one keeps its fraction until that dungeon resolves. A part of a
+  day already spent stays on the run's clock for the rest of that run and never becomes a day, because only whole days
+  are added to it now.
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, verbatim: "for some reason i'm getting dungeon walk times of decimals. We've been
+over this, you can't have .x of a day. It's either a day or it isn't. So we need to fix that. It's from the run time
+reductions, but it needs to round to the nearest whole number." The coordinating session ruled the same day that the
+timers are rounded too, that the simulation's walk follows the game, and that each floor is charged whole days.
+
+**THE RULE IS THE OWNER'S, NOT DERIVED FROM RESEARCH.** No genre research was done for this entry. A half rounds up,
+because `FMath::RoundToFloat` is the floor of the figure plus a half.
+
+**WHAT CHANGED.**
+- `UCataclysmDayClock::WholeDays` gives the nearest whole day, never below 0. It is the one place the rounding is
+  written.
+- `UCataclysmEmpireRun::EffectiveWalkDaysFor` rounds the reduced walk before its minimum (half the base floors, at least
+  1). The empire tree's share nodes (Pacing, Rapid Descent, Fleet Footed) were the only source of a fraction; the flat
+  nodes and the city upgrade remove whole days.
+- `UCataclysmEmpireRun::WalkDaysForFloor` replaces `WalkDaysPerFloorFor`. It charges the floor just reached its whole
+  share of the walk, spread so the floors of a whole walk add up to exactly the figure shown. A float rate's floors did
+  not add up exactly, and `UCataclysmDayClock::TakeAWholeDay` carried the remainder into the next walk. Its only caller
+  in game code is `UCataclysmEmpireRun::SpendFloorTime`, which the game mode now calls with whole days.
+- `UCataclysmSurgeScheduler::MakeDungeon` rounds the jittered timer where it is rolled.
+- **Two empire tree rewards read the rounded walk**, because they read `EffectiveWalkDaysFor`. The days a walk was
+  shortened by, which Speed Runner and Efficiency Premium count in whole days, are now the default walk less the figure
+  on the screen: a 20-day walk cut to 10.4 counts 10 days removed, where it counted 9. A walk that rounds to its minimum
+  now is at its minimum for One-Day Specialist, so 10.4 against a minimum of 10 doubles, where it did not.
+- **Two dungeons on one city now often have the same days left**, because timers are whole. The city screen's order and
+  the upgrades that remove the soonest dungeons take tied dungeons in an order nothing states. Not changed here.
+- The map's walk text prints whole days; its surge label reads the status bar's whole figure
+  (`UCataclysmEmpireStatusBar::DaysToNextSurgeIn`), so the two cannot differ by a day; two debug lines print whole days.
+- **The simulation's `run_days_for` rounds to the nearest whole day, at least 1.** It rounded up until this entry.
+  `experiments.py` was not run.
+- **The design document's paragraph on a floor's starting rate states the whole-day rule and the shortest walk**, half
+  the starting depth. It still said an invested player could run a fifty floor dungeon "in a couple of days", which the
+  owner's ruling of 2026-12-17 had ended. `game/README.md` and the comments that said a floor costs part of a day are
+  corrected with it.
+
+**THE TWO EXPLORER ANALYSIS SCRIPTS KEEP ROUNDING UP**, as records of the 2026-12-06 sizing of the walk-time nodes
+(`sim/analyse_explorer_rate.py`, `sim/analyse_explorer_shape.py`), and are unchanged. Moving them to the new rounding
+would move their recorded conclusions: the multiplier window's lower bound from x0.125 to x0.1875, and the per-point
+values inside it from 0.025 and 0.03 to 0.025 alone. Three tests whose only job was to hold the scripts' walk formula to
+the live simulation are removed, by the coordinating session's ruling of 2026-12-21, because from this entry the two
+differ by design:
+- `sim/tests/test_explorer_rate.py::test_the_scripts_walk_days_match_the_shipped_engine`
+- `sim/tests/test_explorer_shape.py::test_the_shape_table_matches_the_engine`
+- `sim/tests/test_explorer_shape.py::test_a_cow_level_keeps_its_doubled_walk_under_every_candidate`
+
+The scripts' conclusion tests are unchanged and pass. **The shipped walk-node values do not depend on this**: 0.01 a point
+for Pacing, 0.025 for Rapid Descent and 0.12 for Fleet Footed are the empire tree's own data.
+
+**NOT CHANGED.**
+- The simulation's resolve timers keep their fractions.
+- `UCataclysmEmpireRun::AddDungeon`'s default timer is `ResolveDaysFor(floors)`, unrounded. Every path in the game sets
+  the rolled timer straight after, so no game timer keeps it.
+- Forge days, city upgrade build days, respec and death days were already whole.
+
+**TESTS.**
+- `Cataclysm.WholeDayWalk.`, five tests: a reduced walk is rounded to the nearest day (8.4 to 8, 7.5 to 8); a walk
+  reduced below a day costs 1; every floor is charged whole days and a whole walk spends the figure shown; no walk
+  figure has a fraction, over 14,520 combinations of the walk nodes; a rolled timer is whole and the screen shows the day
+  it bites.
+- The surge, rift, empire tree walk, empire screen and city screen tests that expected fractions now expect whole days.
+- `tools/tests/test_day_figures_are_whole_on_screen.py`: no format string in game code prints a figure with decimal
+  places followed straight after by "day" or "days". On its first run it found one game line, the run's description of
+  its dungeons ("%.1f days until it resolves"), changed here; the walk console command's "%.1f days" was changed before
+  the check was written.
+- `sim/tests/test_engine.py`: the simulation rounds to the nearest (7.5 to 8, 8.4 to 8, 5.6 to 6) and never below 1.
+
+---
+
+## 2026-12-21 — Tiers 3 to 8 are scaled from tier 2: each tier's enemies hit 1.54 times as hard and have 1.49 times the health of the tier before's, the owner's growth from tier 1 to tier 2 carried with 5% and 10% on top
+
+**SAID FIRST.**
+- **Nobody has played past tier 2.** Every figure for tiers 3 to 8 carries one measured step, tier 1's boss win to
+  tier 2's middle floors, forward six more times. **Each tier is to be re-fitted from the owner's play when the owner
+  reaches it**, as tier 2 was.
+- **Not yet built in Unreal when this was written.** The game's tables were edited and the Python suite reads them;
+  no automation test had run against them.
+- **The carried character loses more first floors each tier, by design of the rise.** Walked as
+  `tools/tests/test_tiers_scaled_from_tier_2.py` walks tier 3, the owner's tier 2 character grown by the carried ratio
+  lost 14 of 81 of tier 4's opening first floors, 22 of 82 at tier 5, 19 of 73 at tier 6, 42 of 85 at tier 7 and 47
+  of 80 at tier 8, the median lowest health on a won floor falling from 57% to 18%. The 5% and 10% rise compounds to
+  about twice the danger by tier 8 against a character that grows only by the carried ratio. No test pins these.
+  **The project owner, asked the same day whether to keep that rise or drop it: "You can leave it for now".** The rise
+  stays as built, and is to be revisited after the owner plays tier 3 or 4.
+- **The design's tier 8 table is a result now, not a target, and it moved a long way.** The reference character takes
+  about 13 times as many hits to die from a Common or an Elite (770 from an Imp where it was 60), about 25 times from
+  a Legendary or a Herald, and 1450 from the arena Gatekeeper where it was 2. The Elite Brute's slam (0.7% of its pool) and stomp (1.8%) no longer stun it at tier 8.
+- **A level 100 character with no gear is no longer killed by one plain hit of the tier 8 arena boss.**
+  `sim/tests/test_survivability.py` records that as the project owner's wish and still holds it, but for the design's
+  creature and not for the one the game builds. The game's hit averages 475 before defences, about 317,700 until this
+  entry; a level 100 Ravager with no gear has 2,110 health with no attribute points and 6,330 with 100 in Vitality.
+- **The owner's energy shield, 290, is a lower bound**: the most any hit in the log broke.
+
+**The ruling.** The project owner, 2026-12-21, after playing tier 2 on the packaged game: "the t2 difficulty felt
+good. Probably good to scale it through the rest of the tiers". The coordinating session, the same day, under the
+owner's delegation, accepted the figures below: the carried ratio, health x1.47 and damage x1.35 a tier, and a rise
+of 5% in hit and 10% in health a tier against it; all of tiers 3 to 8 shipped at once; the Herald and Legendary half
+held through tier 8; the tier 8 hits-to-kill table, the Elite Brute and the Legendary Sentinel recomputed, with the
+design's reference character kept as the row label.
+
+**The measurement.** Copies of the packaged game's logs, `Cataclysm-backup-2026.12.21-18.40.00.log` for tier 2:
+floors 12 to 23 of a 38-floor dungeon, levels 25 to 26, on the package that carries tier 2's 11.7 times damage.
+- Twelve floors in 851 combat seconds, one death. Damage taken a floor as a share of the 1,208 health pool: median
+  95%, mean 90%, most 202%. Biggest hits 829 and 739. Minions landed 76% of the damage; 8.8 minion deaths a floor.
+- Health grew from 820 at tier 1's boss win (level 18) to 1,208: **x1.47**.
+- Median damage sent a blow, tier 1's boss win to tier 2: Compel 1,120 to 1,472 (x1.31), the Skeletal Mage 1,687 to
+  2,339 (x1.39), the Imps 1,007 to 1,033 (x1.03). **x1.35 is the mean of the first two**; the Imps' was not counted.
+  A judgement, labelled as one: the two that rose are the character's main damage, and the Imps' blow hardly moved.
+
+**The fit.** For each tier past 2, the Outpost damage scale is set so the median Common hit over twelve floor shapes
+(12, 25, 38 and 50 floors; first, middle and last floor) is (1.47 x 1.05) = 1.5435 times the tier before's, and the
+health scale so its health is (1.35 x 1.10) = 1.485 times. The other rings keep tier 1's ratios to the Outpost: x2.0,
+x2.4 and x1.4. The arena boss (the Gatekeeper, Cataclysm Boss rung, last floor of a 125-floor Cataclysm on the Pillar)
+takes the same two ratios from tier 2's 0.00807 and 1.89 through its arena multiples.
+
+| Tier | Outpost | Bulwark | Sanctuary | Pillar | Health scale | Arena health | Arena damage |
+| :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| 3 | 0.1121 | 0.2242 | 0.2690 | 0.1569 | 0.7266 | 2.32 | 0.00956 |
+| 4 | 0.0949 | 0.1898 | 0.2278 | 0.1329 | 0.6878 | 2.65 | 0.0105 |
+| 5 | 0.0847 | 0.1694 | 0.2033 | 0.1186 | 0.7194 | 2.83 | 0.0109 |
+| 6 | 0.0753 | 0.1506 | 0.1807 | 0.1054 | 0.7391 | 2.99 | 0.0112 |
+| 7 | 0.0837 | 0.1674 | 0.2009 | 0.1172 | 0.8519 | 3.16 | 0.0114 |
+| 8 | 0.0937 | 0.1874 | 0.2249 | 0.1312 | 1.0121 | 3.24 | 0.0114 |
+
+Realised in the simulation, the Common hit is 1.544, 2.381, 3.677, 5.672, 8.756 and 13.521 times tier 2's at tiers 3
+to 8, and the boss's 1.543 to 13.571. Until this entry tiers 3 to 8 stood on a line from 0.429 to 1.00, the same on
+every ring, with no health scale, no Herald and Legendary cut, and arena bosses at five times their rung's health and
+unmoved damage: tier 3's Common hit 5.9 times tier 2's, and its arena boss 441 times.
+
+**Where the health scale lives, and why.** In a new table, `enemy_stats.HEALTH_SCALE_BY_TIER` and
+`UCataclysmEnemyScore::HealthScaleByTier`, multiplying the creature the game builds (`strength_on_floor`,
+`UCataclysmEnemyStrength::StartingFiguresFor`), and not in `HEALTH_FACTOR_BY_TIER`. Every affix value is fitted to
+the design's creature (`affixes.damage_target` reads `stats_on_floor`), so moving the health factor would have moved
+the player's affix damage with it. Tiers 1 and 2 are 1.0.
+
+**The Corrupted Stalker is re-fitted by its existing rule**, "as dangerous as the Boss rung on the same floor"
+(`fight.fitted_to_the_game`): health multipliers 0.36, 0.37, 0.38, 0.46, 0.49 and 0.47 at tiers 3 to 8 (0.42, 0.46,
+0.45, 0.51, 0.49 and 0.46 before), damage 0.58, 0.60, 0.66, 0.68, 0.93 and 1.26 (2.20, 3.43, 5.11, 6.93, 9.80 and
+13.43 before). Not in the brief; required by the rule, since the Boss rung it
+is measured against moved. Its damage on a ring follows the ring's damage scale over the Outpost's, as at tiers 1 and
+2. Tiers 1 and 2 reproduce their table.
+
+**No genre research.** This sets constants inside the existing shape: the damage scale by tier and ring, and the
+health a tier. The shape of the step, carry the player's measured growth and rise a little against it, is the
+coordinating session's judgement, labelled as one; it is the one tier 2 was fitted by, from play.
+
+**Tests.** `tools/tests/test_tiers_scaled_from_tier_2.py`: the game's tables equal the simulation's; the median
+Common and the arena boss each rise x1.5435 in hit and x1.485 in health a tier past 2, to 1%, and rise every tier;
+the owner's tier 2 character (level 26; x2.3778 health, 1,208 and 290 over the class's 630; x23.6548 damage, which
+removes 684 x 1.35 = 923 a second from tier 1's Cataclysm boss) loses at most 5 of tier 3's 75 opening first floors
+with a median lowest health of at least 65% (measured: 5, 70.2%); and tier 3's figures before this entry lose at
+least 60 (measured: all 75). Guard proof, `tools/prove_guard.py`: tier 5's Outpost figure lowered from 0.0847 to
+0.0747 in both the simulation and the game failed exactly
+`test_each_tier_hits_harder_and_lives_longer_than_the_last_by_the_ruled_step[the median Common]` and passed with it
+restored, 6 of 6.
+
+---
+
+## 2026-12-21 — The Python suite runs in parts on several machines, cut by a standard library script rather than pytest-xdist, and no longer runs again after a merge into `development`
+
+**SAID FIRST.**
+- **The first hosted run in parts was red, and no test had failed.** Every test ran once: 13112 passed, 40 skipped. Eight
+  processes reported writes inside the repository that had not happened. On Linux Python deletes a folder tree by bare
+  file names, each with the number of its open folder, and the write check read those names as files in the repository's
+  root. That is corrected and has a test. This entry is written before a hosted run of the corrected version.
+- **`tools/run_test_suite.py run` has not been run whole on the desktop.** The coordinating session kept the machine for
+  other sessions. A fortieth of the suite and the three files that run alone were: 475 and 76 passed.
+- **The write check does not see child processes.** A test that starts another program which writes in the repository
+  is not caught by it. On 2026-12-21 three files wrote there in their own process, and those run alone. After
+  that, 18 other test files were run once with the same recorder inside the Python programs they start: it recorded no
+  write (569 passed, 1 skipped, at `a96ed33fd`). They include every other test file whose own code starts a Python
+  program. A Python program started by the code a test calls may have been missed, and git's writes are not recorded.
+  On Linux the check can also miss a file opened for writing by a name relative to an open folder, because Python does
+  not report which folder.
+- **The repeated workbook work is grouped, not removed.** Two chains of about 45 workbook edits still take over a
+  minute each, once per run.
+
+**WHY.** The project owner asked on 2026-12-21 for continuous integration to be faster, because the process was
+tedious. A pull request has to be up to date with `development` to merge, so a check of about 30 minutes for each merge
+limits how much can land in a day.
+
+**WHAT WAS MEASURED, on `5ce232722`.**
+
+| Run | Result |
+|---|---|
+| Hosted, one process, the push run on `development` (run 50903433749) | 13097 passed, 39 skipped in 1497.14 s; the whole run took 25m21s |
+| Hosted, one process, a pull request's run the same day (run 50897301325) | 13096 passed, 40 skipped in 1845.61 s |
+| Desktop, seven processes at once, then three files alone, while other sessions were also testing | 13116 passed, 20 skipped in 10.5 minutes |
+| Hosted, three parts of four processes, at `a96ed33fd` (run 50929546059) | 13112 passed, 40 skipped, 0 failed; 6m38s from the start to the end of the last job. The parts' test steps took 4m04s, 5m16s and 5m47s |
+
+The desktop run used an audit hook to record every write inside the repository. Exactly three test files made one:
+`test_prove_guard.py`, `test_deleting_a_character.py` and `test_what_a_run_ending_costs.py`.
+
+**WHAT WAS DECIDED.**
+
+| Question | Decision | Why |
+|---|---|---|
+| pytest-xdist | Not added | Each of its workers collects the whole suite, which took 78 seconds here before any test ran. It has no way to run three files after all the others. The standard library does what is needed in one script |
+| What proves the split complete | The last job compares the tests that ran with pytest's own list, by name, and with the JUnit counts | A check of the plan alone would trust the code that makes the plan |
+| How many parts | Four, of four processes each. The first hosted run had three | The recorded times came from the busy desktop, so the three parts were uneven. By the hosted times, which are now the recorded ones, the longest process has about 247 s of tests in three parts and 200 s in four. One file takes 200 s, so a fifth part would gain nothing |
+| Files that share a workbook chain | One process runs them all (`SHARED_WORK`) | Every process that needs a chain walks it again: 115 and 155 seconds each in the measured run |
+| The name to read | `Simulation checks`, now the last job | It keeps the name the single job had |
+| Processes at once on the desktop | At most 4, the one that lists the suite included; `--workers` changes it | Several sessions share the machine |
+| The run on `development` after a merge | Removed. `main` keeps its own | The last 25 merges each have the same git tree as their pull request's head. `.github/workflows/unreal.yml` made the same change on 2026-11-27 |
+| Retrying a failed test | Not added | A test that fails only sometimes has to be seen |
+
+**WHAT DROPPING THE RUN ON `development` COSTS IN INSTALL TIME: about 5 seconds a job, and not every time.** A pull
+request can restore the pip cache of its base branch and of `main`, the default branch
+(https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching). `development` will no longer
+save one, so its present cache is used until the requirements or the Python version change, or until nothing has used it
+for seven days. With no cache at all the install step took 6 seconds and saving a new cache 2 (run 44157546633,
+2026-11-17); with one the install took 3 (run 50903433749).
+
+**WHAT ELSE IT COSTS.** `Game compiles` is the only required check, so a pull request can still be
+merged while `Simulation checks` is running or red. Until this change the run after the merge would have shown that.
+The push run also ran one test that a pull request's run skips, because a pull request's checkout holds one commit:
+`test_the_allowance_list_gained_no_heading_since_its_branch_began`. On `development` that test compares a file with
+itself, so it could not fail there.
+
+**Affects:** the new `tools/run_test_suite.py`, `tools/test_file_seconds.json` and `tools/tests/test_run_test_suite.py`;
+`.github/workflows/ci.yml`; `CLAUDE.md`; `.claude/skills/work-issue/SKILL.md`.
+
+---
+
 ## 2026-12-21 — The Bulwark tree as the owner approved it: Fervour soaks 15% of each hit above 50 and pays a killing hit's overflow, Last Resort spends Fervour to heal, Flesh Oath regenerates from mitigation, Blood Oath adds the retaliation dealt to the next attack, and five nodes take new rows
 
 **SAID FIRST.**

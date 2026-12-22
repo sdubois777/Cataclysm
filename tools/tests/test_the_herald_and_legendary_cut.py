@@ -38,9 +38,11 @@ ENEMY = SOURCE / "Character" / "CataclysmEnemyCharacter.cpp"
 sys.path.insert(0, str(REPO_ROOT / "sim"))
 from cataclysm_sim import enemy_stats  # noqa: E402
 
-RULED = (0.50, 0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)
+#: HALF AT EVERY TIER SINCE 2026-12-21, when tiers 3 to 8 were scaled from tier 2 and the coordinating session ruled the
+#: half held through tier 8; (0.50, 0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00) until then.
+RULED = (0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50)
 #: The tiers the cut halves at, written out.
-HALVED_TIERS = (1, 2)
+HALVED_TIERS = (1, 2, 3, 4, 5, 6, 7, 8)
 
 
 def _code(path: pathlib.Path) -> str:
@@ -118,7 +120,7 @@ def test_the_starting_figures_do_not_take_the_cut_so_it_is_applied_once():
     assert "HeraldAndLegendaryCut" not in _code(STRENGTH)
 
 
-def test_a_tier_one_or_two_herald_or_legendary_has_half_its_health_shield_and_damage_and_the_same_armour():
+def test_a_herald_or_legendary_has_half_its_health_shield_and_damage_and_the_same_armour():
     def built(rarity: str, tier: int):
         return enemy_stats.strength_on_floor(rarity, tier, "Basic", total_floors=12, floor=6, kind="Succubus",
                                              ring="Outpost")
@@ -126,7 +128,9 @@ def test_a_tier_one_or_two_herald_or_legendary_has_half_its_health_shield_and_da
     def uncut(rarity: str, tier: int):
         whole = enemy_stats.stats_for(rarity, enemy_stats.strength_score(rarity, tier, "Basic", "None", 12, 6),
                                       "Succubus", tier=tier)
-        return (whole.health, whole.energy_shield,
+        # THE TIER'S HEALTH SCALE (2026-12-21) is not the cut, so it is taken into the uncut creature.
+        lives = enemy_stats.health_scale(tier)
+        return (whole.health * lives, whole.energy_shield * lives,
                 whole.damage_per_hit * enemy_stats.damage_scale(tier, "Outpost"), whole.armor)
 
     for tier in HALVED_TIERS:

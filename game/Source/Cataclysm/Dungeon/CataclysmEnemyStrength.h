@@ -47,8 +47,9 @@ struct CATACLYSM_API FCataclysmStartingFigures
  * THE ARITHMETIC IS `stats_for` IN `sim/cataclysm_sim/enemy_stats.py`, at the
  * score `UCataclysmEnemyScore::StrengthScoreFor` gives:
  *
- *     health = strength x Common's HealthPerScore x the archetype's HealthShare
- *     damage = strength x Common's DamagePerScore x the archetype's DamageShare x DamageScale(tier, ring)
+ *     health = strength x Common's HealthPerScore x the archetype's HealthShare x HealthFactor(tier) x HealthScale(tier)
+ *     damage = strength x Common's DamagePerScore x the archetype's DamageShare x DamageFactor(tier)
+ *              x DamageScale(tier, ring) x CataclysmBossDamageCut(tier, rung)
  *     armour = strength x Common's ArmorPerScore  x the archetype's ArmorShare
  *
  * with Common's figures from `DT_EnemyRarities` and the shares from

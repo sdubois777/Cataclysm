@@ -16,9 +16,15 @@ than statistical:
 3. **The chosen per-point values land inside that window and are what the
    simulation models.** Three records carry them -- the node graph, the preset
    and the script -- and a wrong one is invisible.
-4. **The script's own walk-day arithmetic agrees with the shipped engine.** It
-   recomputes rather than running a `Simulation`, so it could drift and print a
-   table describing nothing.
+4. **The flat days are subtracted before the multiplier**, the order
+   `Simulation.run_days_for` uses.
+
+UNTIL 2026-12-21 A FIFTH CHECK held the script's walk-day arithmetic to the live
+`Simulation.run_days_for`. That day the simulation began rounding a walk to the
+nearest whole day, the owner's rule for the game, while this script keeps
+rounding up as the record of the 2026-12-06 sizing. The check
+(`test_the_scripts_walk_days_match_the_shipped_engine`) was removed rather than
+pointed at a second copy of the old rounding, which could not fail.
 
 WHAT IS NOT CHECKED HERE. No campaign figure. The script runs at one campaign a
 block by default, where every measured number is noise, and pinning noise is
@@ -36,8 +42,6 @@ import re
 import runpy
 
 import pytest
-
-from cataclysm_sim.engine import Simulation
 
 SIM_ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = SIM_ROOT / "analyse_explorer_rate.py"
@@ -243,29 +247,8 @@ def test_only_two_half_percent_values_reach_the_window(report):
 
 
 # --------------------------------------------------------------------------
-# Claim 4: the script agrees with the engine
+# Claim 4: the flat days come before the multiplier
 # --------------------------------------------------------------------------
-
-def test_the_scripts_walk_days_match_the_shipped_engine(report):
-    """Section 1 recomputes walk days instead of running campaigns, so it can
-    drift from `Simulation.run_days_for` and print a table describing nothing.
-
-    Checked over the whole ordinary range and past it, at three multipliers,
-    with no extra flat days -- because `run_days_for` knows nothing about city
-    upgrades or capstone options, which is exactly why the script has its own
-    `extra_flat` argument.
-    """
-    _printed, namespace = report
-    base = namespace["BASE"]
-    for mult in (0.15, namespace["total_multiplier"](), 0.30):
-        tree = namespace["proposed_tree"](mult)
-        sim = Simulation(base.with_tree(tree), seed=0)
-        for floors in (1, 8, 20, 40, 51, 80, 125, 400):
-            assert namespace["walk_days"](tree, floors) == sim.run_days_for(floors), (
-                f"at x{mult:.4f} the script walks {floors} floors in "
-                f"{namespace['walk_days'](tree, floors)} days and the engine in "
-                f"{sim.run_days_for(floors)}")
-
 
 def test_the_flat_days_are_subtracted_before_the_multiplier(report):
     """**THE ORDER IS PART OF THE DESIGN AND NOT AN IMPLEMENTATION DETAIL.**

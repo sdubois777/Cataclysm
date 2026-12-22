@@ -714,7 +714,12 @@ class Simulation:
         days = base - cfg.tree.days_removed(cfg.active_cataclysm_count())
         days *= cfg.tree.run_days_mult
         days = max(cfg.run_days_min, min(cfg.run_days_max, days))
-        return int(math.ceil(days))
+        # THE NEAREST WHOLE DAY, A HALF ROUNDED UP, AND AT LEAST ONE, as the game's
+        # `UCataclysmDayClock::WholeDays` gives since the owner's rule of
+        # 2026-12-21 ("it needs to round to the nearest whole number"). Until then
+        # this rounded up. `floor(x + 0.5)` and not `round`, which rounds a half
+        # to the even neighbour.
+        return max(1, int(math.floor(days + 0.5)))
 
     # -- power -----------------------------------------------------------
 
