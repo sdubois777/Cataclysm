@@ -998,6 +998,39 @@ namespace CataclysmSkillEffectsLevels
 	}
 }
 
+void UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects(AActor* Follower, AActor* Target,
+															  const FCataclysmHitDelivery& Blow, float HitAsDealt,
+															  bool bWasCritical, TFunctionRef<void()> StrikeOnceMore)
+{
+	AActor* const Commander = UCataclysmCommand::CommanderCountedFor(Follower);
+	const UAbilitySystemComponent* const Commanders = UCataclysmTargeting::AbilitySystemOf(Commander);
+	if (!Commanders || !IsValid(Target))
+	{
+		return;
+	}
+	if (bWasCritical)
+	{
+		UCataclysmSkillTemplate::NoteCriticalStrikeLanded(Commander, Target, /*BySkill=*/nullptr);
+	}
+	// AN EXTRA STRIKE CHAINS NOTHING AND STRIKES NOTHING AGAIN, as one of the commander's own.
+	if (Blow.bIsAnExtraStrike)
+	{
+		return;
+	}
+	const FGameplayTagContainer AsTags =
+		UCataclysmCombatEvents::FollowerBlowTags(Follower, Blow.bIsArea, Blow.bIsMelee, Blow.bIsRanged);
+	if (HitAsDealt > 0.0f && AsTags.HasTagExact(UCataclysmDamageCalculation::MeleeTag()))
+	{
+		UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, HitAsDealt, /*Delivering=*/nullptr);
+	}
+	// READ ONCE, BEFORE THE FIRST, as `UCataclysmShadowImages::StrikeAgain` reads it.
+	const int32 Times = UCataclysmShadowImages::ExtraStrikesOf(Commander, AsTags);
+	for (int32 Strike = 0; Strike < Times && !IsDead(Target) && !IsDead(Follower); ++Strike)
+	{
+		StrikeOnceMore();
+	}
+}
+
 float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 									   float DamagePercent,
 									   const FGameplayTagContainer& SkillTags,
@@ -1744,6 +1777,23 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 			&& !Arrived.bIsARowsAnswerToAnEvent)
 		{
 			UCataclysmShadowImages::StrikeAgain(Instigator, Target, PercentAsAsked, SkillTags, Delivery);
+		}
+		// AND A TAKEN ENEMY'S HIT SETS OFF THE SAME THREE OF ITS COMMANDER'S, UNDER CONDUIT, as a summoned minion's blow does
+		// (ruled by the coordinating session 2026-12-21). The three above asked the instigator, and a taken enemy holds none
+		// of them. The crows' filter: a blow it struck and landed, one of its own extra strikes let through.
+		if (bDealt && !Landed->bEvaded && !Landed->bRefusedByImmunityToAttacker && !bAShareOnAnAlly
+			&& !Arrived.bIsDamageOverTime && !Arrived.bIsConsequenceOfADeath && !Arrived.bIsRetaliation
+			&& !Arrived.bIsAnExplosionAtAnAilmentsEnd && !Arrived.bIsAShareOfDamageDoneToAnAlly
+			&& (!Arrived.bIsARowsAnswerToAnEvent || Arrived.bIsAnExtraStrike))
+		{
+			SetOffTheCommandersOnHitEffects(Instigator, Target, Arrived, Sent, Landed->bWasCritical, [&]()
+			{
+				// THIS HIT AGAIN, WHOLE, MARKED AS `UCataclysmShadowImages::StrikeAgain` MARKS ONE.
+				FCataclysmHitDelivery Again = Delivery;
+				Again.bIsARowsAnswerToAnEvent = true;
+				Again.bIsAnExtraStrike = true;
+				ApplyHit(Instigator, Target, PercentAsAsked, SkillTags, Again);
+			});
 		}
 		return bDealt ? Sent : 0.0f;
 	}

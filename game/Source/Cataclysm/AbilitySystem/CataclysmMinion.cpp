@@ -44,8 +44,6 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTaunt.h"
-#include "AbilitySystem/CataclysmCombatEvents.h"
-#include "AbilitySystem/CataclysmShadowImages.h"
 // For the allowance a beat may come early by, which a minion's own taunt shares. Issue #2885, C3.
 #include "AbilitySystem/CataclysmTauntAura.h"
 #include "HAL/IConsoleManager.h"
@@ -2541,48 +2539,18 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			/*bAddChancesSetOnTheDefender=*/true, /*bOnlyUnderConduit=*/false);
 	}
 
-	// AND UNDER CONDUIT, WHAT A HIT OF THE COMMANDER'S DOES ONCE IT HAS LANDED, which `UCataclysmSkillEffects::ApplyHit`
-	// does for the commander's own: the project owner's rulings of 2026-12-20, every on-hit effect of the commander's
-	// fires for a follower's blow. Each reads the commander's stats and running buffs; a minion holds none of its own.
-	// - Carrion Crows, on a critical strike, an extra strike's included (`NoteCriticalStrikeLanded`).
-	// - Unchained Fury's chain, on a melee blow, never an extra strike's (`ChainAMeleeHit`).
-	// - Flurry of the Dead and Final Cut's third option (`hits_strike_again`): this blow again, whole, that many times,
-	//   each marked an extra strike, so none strikes again.
+	// AND UNDER CONDUIT, WHAT A HIT OF THE COMMANDER'S DOES ONCE IT HAS LANDED: the crows, the chain and the extra strikes
+	// (`UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects`). An extra strike is this blow again, whole, marked one.
 	// A blow that landed: not evaded, not refused as immune to its attacker. Nothing without Conduit.
 	if (OwnBlow > 0.0f && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
 	{
-		if (AActor* Commander = UCataclysmCommand::CommanderCountedFor(this))
+		FCataclysmHitDelivery Blow;
+		Blow.bIsAnExtraStrike = bStrikingAgain;
+		UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects(this, Target, Blow, Dealt, Resolved.bWasCritical, [&]()
 		{
-			UCataclysmAbilitySystemComponent* Commanders =
-				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
-			const FGameplayTagContainer AsTags =
-				UCataclysmCombatEvents::FollowerBlowTags(this, /*bArea=*/false, /*bIsMelee=*/false, /*bIsRanged=*/false);
-			if (Resolved.bWasCritical)
-			{
-				UCataclysmSkillTemplate::NoteCriticalStrikeLanded(Commander, Target, /*BySkill=*/nullptr);
-			}
-			if (Commanders && !bStrikingAgain && Dealt > 0.0f
-				&& AsTags.HasTagExact(UCataclysmDamageCalculation::MeleeTag()))
-			{
-				UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, Dealt, /*Delivering=*/nullptr);
-			}
-			const int32 Times = Commanders && !bStrikingAgain
-				? FMath::Max(0, FMath::FloorToInt(Commanders->StatForSkill(
-					  FName(UCataclysmShadowImages::ExtraStrikesStat), AsTags, 0.0f)))
-				: 0;
-			if (Times > 0)
-			{
-				TGuardValue<bool> Again(bStrikingAgain, true);
-				for (int32 Strike = 0; Strike < Times; ++Strike)
-				{
-					if (UCataclysmSkillEffects::IsDead(Target) || UCataclysmSkillEffects::IsDead(this))
-					{
-						break;
-					}
-					DeliverBlowTo(Target, DamageFactor, &Figures);
-				}
-			}
-		}
+			TGuardValue<bool> Again(bStrikingAgain, true);
+			DeliverBlowTo(Target, DamageFactor, &Figures);
+		});
 	}
 
 	if (!bStrikingAgain)
