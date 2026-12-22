@@ -2036,6 +2036,15 @@ def test_control_a_prefix_without_its_dot_takes_the_longer_group_too() -> None:
     assert roster.performed == 3
 
 
+def test_a_group_holds_every_test_the_engine_picks_for_its_prefix() -> None:
+    """The engine picks a test whose name holds the prefix anywhere, so "Cataclysm.A" runs
+    `Cataclysm.CreatureCataclysm.AFallenCity` too, and the group's count must be the number that ran."""
+    log = "\n".join(f"LogAutomationController: Display: Test Completed. Result={{Success}} Name={{{path.split('.')[-1]}}} "
+                    f"Path={{{path}}}" for path in ("Cataclysm.Archer.One", "Cataclysm.CreatureCataclysm.AFallenCity"))
+    (group,) = unreal_build.group_results(log, ["Cataclysm.A"])
+    assert group.succeeded == ("One", "AFallenCity")
+
+
 def test_the_tests_command_prints_a_group_line_for_each_prefix_joined_with_plus(
         monkeypatch, capsys, a_test_log_outside_the_repository) -> None:
     """One editor start for a window's groups run alone prints each group's count after the `Tests:` line. CONTROL:

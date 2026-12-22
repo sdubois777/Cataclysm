@@ -11,10 +11,13 @@ processor core of eight, and one Unreal run happens at a time on this desktop, s
 
 ## How the tests are divided
 
-THE ENGINE TAKES NAME PREFIXES, NOT A LIST OF TESTS THAT WOULD FIT. Its command line holds 16,384 characters
+THE ENGINE TAKES PIECES OF NAMES, NOT A LIST OF TESTS THAT WOULD FIT. Its command line holds 16,384 characters
 (`FCommandLine::MaxCommandLineSize`, `Runtime/Core/Public/Misc/CommandLine.h`) and the suite's names are about half a
 million. So the names the source declares are cut into prefixes that no two of share a test (`units`), each cheap enough
 to balance, and the prefixes are dealt out by the time `tools/unreal_test_times.json` records for them (`shares`).
+
+A FILTER PICKS EVERY TEST WHOSE NAME HOLDS IT ANYWHERE (`picked_by`), so "Cataclysm.A" picks tests of
+`Cataclysm.CreatureCataclysm.` as well. Units that pick each other's tests are made one unit (`joined`).
 
 WHOLE GROUPS WOULD NOT BALANCE: `Cataclysm.DungeonModifierEffects` alone was 40% of the suite's time that day.
 
@@ -132,9 +135,10 @@ def read_times(path: pathlib.Path = TIMES_FILE) -> Times:
 
 @dataclasses.dataclass(frozen=True)
 class Unit:
-    """Every test whose name starts with `prefix`, which are always run by one editor."""
+    """The tests `filter` picks, which are always run by one editor. `filter` is one name prefix or, for units that
+    pick each other's tests, several joined with "+"."""
 
-    prefix: str
+    filter: str
     names: tuple[str, ...]
     seconds: float
 
@@ -155,13 +159,17 @@ class Share:
 
     @property
     def filter(self) -> str:
-        return "+".join(unit.prefix for unit in self.units)
+        return "+".join(unit.filter for unit in self.units)
 
 
-def picked_by(names: Iterable[str], prefixes: Sequence[str]) -> list[str]:
-    """The names the engine picks for `prefixes`: it compares the start of the name without regard to case."""
-    starts = tuple(prefix.lower() for prefix in prefixes)
-    return [name for name in names if name.lower().startswith(starts)]
+def picked_by(names: Iterable[str], filters: Sequence[str]) -> list[str]:
+    """The names the engine picks for `filters`: those that hold one of them ANYWHERE, without regard to case.
+
+    NOT ONLY AT THE START, which this file and CLAUDE.md both said until four editors ran 8,116 tests of 8,108 on
+    2026-12-21. Each ran exactly the tests whose names hold one of its filters anywhere, and 8 ran twice.
+    """
+    pieces = [piece.lower() for piece in filters]
+    return [name for name in names if any(piece in name.lower() for piece in pieces)]
 
 
 def units(prefix: str, names: Sequence[str], times: Times, most_seconds: float) -> list[Unit]:
@@ -184,6 +192,22 @@ def units(prefix: str, names: Sequence[str], times: Times, most_seconds: float) 
             for unit in units(some[0][:shared + 1], some, times, most_seconds)]
 
 
+def joined(every: Sequence[Unit], names: Sequence[str]) -> list[Unit]:
+    """`every`, with units that pick each other's tests made one, so that one editor runs them and runs them once."""
+    owner = {name: number for number, unit in enumerate(every) for name in unit.names}
+    group = list(range(len(every)))
+    for number, unit in enumerate(every):
+        for name in picked_by(names, [unit.filter]):
+            old, new = group[owner[name]], group[number]
+            if old != new:
+                group = [new if each == old else each for each in group]
+    together: dict[int, list[Unit]] = collections.defaultdict(list)
+    for number, unit in zip(group, every, strict=True):
+        together[number].append(unit)
+    return [Unit("+".join(unit.filter for unit in some), tuple(name for unit in some for name in unit.names),
+                 sum(unit.seconds for unit in some)) for some in together.values()]
+
+
 def shares(prefix: str, declared: Sequence[str], times: Times, processes: int) -> list[Share]:
     """The declared tests `prefix` names, divided between at most `processes` editors by time.
 
@@ -199,20 +223,31 @@ def shares(prefix: str, declared: Sequence[str], times: Times, processes: int) -
         return []
 
     most = sum(times.of(name) for name in names) / (processes * UNITS_PER_PROCESS)
-    every = [unit for one in asked if (some := picked_by(names, [one])) for unit in units(one, some, times, most)]
+    every: list[Unit] = []
+    for one in asked:
+        # What an earlier filter picked is its own. A filter that also picks names it does not start is not cut, because
+        # a longer one would not pick them.
+        some = [name for name in picked_by(names, [one]) if not any(name in unit.names for unit in every)]
+        if some and all(name.lower().startswith(one.lower()) for name in some):
+            every += units(one, some, times, most)
+        elif some:
+            every.append(Unit(one, tuple(some), sum(times.of(name) for name in some)))
+    every = joined(every, names)
     dealt: list[list[Unit]] = [[] for _ in range(min(processes, len(every)))]
-    for unit in sorted(every, key=lambda unit: (-unit.seconds, unit.prefix)):
+    for unit in sorted(every, key=lambda unit: (-unit.seconds, unit.filter)):
         min(dealt, key=lambda units_so_far: sum(each.seconds for each in units_so_far)).append(unit)
     divided = [Share(tuple(some)) for some in dealt]
-    refuse_a_bad_division(names, divided)
+    refuse_a_bad_division(names, divided, declared)
     return divided
 
 
-def refuse_a_bad_division(names: Sequence[str], divided: Sequence[Share]) -> None:
-    """Raise unless each name is picked by exactly one share's filter and every filter fits on a command line."""
+def refuse_a_bad_division(names: Sequence[str], divided: Sequence[Share], declared: Sequence[str] = ()) -> None:
+    """Raise unless each of `names` is picked by exactly one share's filter, no other declared test is picked by any, and
+    every filter fits on a command line."""
+    wanted, every = set(names), {*names, *declared}
     times_picked = collections.Counter(
-        name for share in divided for name in picked_by(names, [unit.prefix for unit in share.units]))
-    wrong = [name for name in names if times_picked[name] != 1]
+        name for share in divided for name in picked_by(every, share.filter.split("+")))
+    wrong = sorted(name for name in every if times_picked[name] != (name in wanted))
     if wrong:
         raise CannotDivide(f"{len(wrong)} tests are not picked by exactly one editor's filter: {some_of(wrong)}")
     longest = max(len(share.filter) for share in divided)

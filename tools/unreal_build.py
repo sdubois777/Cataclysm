@@ -1219,8 +1219,8 @@ def split_prefixes(prefix: str) -> list[str]:
 class GroupResult:
     """One group's share of a several-group run, read from the run's "Test Completed" lines. Issue #2928 slice 6.
 
-    THE GROUP IS A STRING PREFIX MATCHED WITHOUT REGARD TO CASE, as the engine's own filter is (CLAUDE.md: `Cataclysm.
-    Skills` also selects `Cataclysm.SkillShape`), so a prefix ending in a dot names one group. A test whose path two
+    THE PREFIX IS LOOKED FOR ANYWHERE IN THE NAME WITHOUT REGARD TO CASE, as the engine's own filter does (CLAUDE.md:
+    `Cataclysm.Skills` also selects `Cataclysm.SkillShape`), so a prefix ending in a dot names one group. A test whose path two
     prefixes match is counted in both, and `summary` cannot tell that from two tests: name groups with their dots.
     """
 
@@ -1253,7 +1253,7 @@ def group_results(text: str, prefixes: Sequence[str]) -> list[GroupResult]:
     found: dict[str, tuple[list[str], list[str]]] = {prefix: ([], []) for prefix in prefixes}
     for result, name, path in COMPLETED_RESULT_PATH.findall(text):
         for prefix in prefixes:
-            if path.lower().startswith(prefix.lower()):
+            if prefix.lower() in path.lower():
                 found[prefix][0 if result == "Success" else 1].append(name)
     return [GroupResult(prefix, tuple(found[prefix][0]), tuple(found[prefix][1])) for prefix in prefixes]
 

@@ -360,10 +360,10 @@ print(result.summary)            # says PROVED, or which half is missing
 assert result.proved             # failed with the break in, passed with it out
 ```
 
-**Note the trailing dot on the prefix.** The engine's filter is a
-case-insensitive **string** prefix, not a group name, so `Cataclysm.Skills` also
-selects the group `Cataclysm.SkillShape` -- lowercased, one is a prefix of the
-other. Measured on `development`: `Cataclysm.Skills` performs **218** tests and
+**Note the trailing dot on the prefix.** The engine picks every test whose full
+name holds the filter's text **anywhere**, whatever the case; it is not a group
+name. So `Cataclysm.Skills` also selects the group `Cataclysm.SkillShape`, and
+`Cataclysm.A` also selects `Cataclysm.CreatureCataclysm.AFallenCitys...`. Measured on `development`: `Cataclysm.Skills` performs **218** tests and
 `Cataclysm.Skills.` performs **208**. Four builds are spent either way, so the
 ten extra are ten tests' worth of run time for nothing, and a count registered
 before the run will not match.

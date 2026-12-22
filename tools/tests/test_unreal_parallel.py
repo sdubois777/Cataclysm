@@ -24,13 +24,24 @@ from unreal_parallel import CannotDivide, Share, Times, Unit, shares  # noqa: E4
 SUITE = tuple(f"Cataclysm.{group}.{test}" for group, count in (("Alpha", 9), ("Beta", 6), ("Gamma", 5), ("Delta", 4))
               for test in (f"Test{letter}DoesItsWork" for letter in "ABCDEFGHI"[:count]))
 
+#: A group whose own name ends in "Cataclysm", as `Cataclysm.CreatureCataclysm.` does: "Cataclysm.A" is inside one of
+#: its tests' names, and "Cataclysm.B" inside the other's.
+ENDS_IN_CATACLYSM = ("Cataclysm.OtherCataclysm.AlphaIsInThisName", "Cataclysm.OtherCataclysm.BetaIsInThisOne")
+
+
+def engine_picks(names, filters: str) -> list[str]:
+    """What the ENGINE runs for `Automation RunTests <filters>`: a test whose full name holds one of them ANYWHERE,
+    whatever the case. Measured 2026-12-21 on four editors' filters and the 8,116 tests they ran. Written out here and
+    not asked of `unreal_parallel`, so a wrong idea there cannot make its own tests pass: one did."""
+    return [name for name in names if any(one.lower() in name.lower() for one in filters.split("+"))]
+
 
 # ---------------------------------------------------------------------------
 # Dividing the tests
 # ---------------------------------------------------------------------------
 
 def picked(share: Share, names) -> set[str]:
-    return set(unreal_parallel.picked_by(names, share.filter.split("+")))
+    return set(engine_picks(names, share.filter))
 
 
 @pytest.mark.parametrize("processes", [2, 4, 6, 8])
@@ -51,7 +62,7 @@ def test_the_real_division_is_balanced_by_the_recorded_times() -> None:
     divided = shares("Cataclysm", declared, times, 6)
     equal = sum(share.seconds for share in divided) / 6
     assert max(share.seconds for share in divided) < equal * 1.1
-    every = sorted((unit for share in divided for unit in share.units), key=lambda unit: unit.prefix)
+    every = sorted((unit for share in divided for unit in share.units), key=lambda unit: unit.filter)
     in_order = [Share(tuple(every[start::6])) for start in range(6)]
     assert max(share.seconds for share in in_order) > equal * 1.1
 
@@ -60,6 +71,27 @@ def test_a_name_that_is_the_start_of_another_stays_with_it() -> None:
     names = ("Cataclysm.Death.Clears", "Cataclysm.Death.ClearsToo", "Cataclysm.Death.Other")
     cut = unreal_parallel.units("Cataclysm.", names, Times(1.0), 0.1)
     assert sorted(unit.names for unit in cut) == [names[:2], names[2:]], cut
+
+
+@pytest.mark.parametrize("processes", [2, 3, 5])
+def test_a_filter_that_is_inside_another_groups_name_does_not_run_that_groups_test_twice(processes: int) -> None:
+    """Eight tests of `Cataclysm.CreatureCataclysm.` ran in two editors on 2026-12-21: "Cataclysm.A" picked them too."""
+    names = (*SUITE, *ENDS_IN_CATACLYSM)
+    # One slow test, so the quick groups are left whole and "Cataclysm.A" is one of the filters.
+    times = Times(0.01, {"Cataclysm.Gamma.TestADoesItsWork": 5.0})
+    divided = shares("Cataclysm", names, times, processes)
+    assert "Cataclysm.A" in "+".join(share.filter for share in divided).split("+"), "or this tests nothing"
+    every = [name for share in divided for name in picked(share, names)]
+    assert sorted(every) == sorted(names)
+
+
+def test_a_narrower_prefix_runs_what_one_editor_would_run_for_it() -> None:
+    """The engine picks "Cataclysm.Alpha" inside another group's names as well, so several editors must."""
+    names = (*SUITE, *ENDS_IN_CATACLYSM)
+    divided = shares("Cataclysm.Alpha+Cataclysm.Gamma.", names, Times(), 4)
+    every = [name for share in divided for name in picked(share, names)]
+    assert len(divided) > 1 and sorted(every) == sorted(engine_picks(names, "Cataclysm.Alpha+Cataclysm.Gamma."))
+    assert ENDS_IN_CATACLYSM[0] in every
 
 
 def test_a_narrower_prefix_is_divided_without_picking_a_test_outside_it() -> None:
@@ -127,7 +159,7 @@ class Editors:
         self.commands.append(list(command))
         number = len(self.commands)
         runs = next(word for word in command if word.startswith("-ExecCmds=")).split("RunTests ")
-        names = unreal_parallel.picked_by(self.engine_holds, runs[1].split("+"))
+        names = engine_picks(self.engine_holds, runs[1])
         lines = ["Log file open, 12/21/26 11:34:03"]
         if "List;" in runs[0]:
             lines += [f"LogAutomationCommandLine: Display: Found {len(self.engine_holds) + 1} Automation Tests",
