@@ -183,11 +183,13 @@ private:
 	 * figures, in `ReservedHex` (health's shade when null). Health (issue #1833)
 	 * and Fervour (issue #1160) have one; only Fervour's is labelled.
 	 * `Maximum` is always the whole maximum, reserved part included.
+	 * `Counted`, for health and Fervour, is what the character counts as having, which the figures name when it is not
+	 * `Current`. When it is less, the fill above it is drawn as owed (Deficit, 2026-12-21).
 	 */
 	void DrawPlayerPool(float Top, float Current, float Maximum,
 						const TCHAR* FillHex, float Reserved = 0.0f,
 						const TCHAR* ReservedHex = nullptr,
-						bool bLabelReserved = false);
+						bool bLabelReserved = false, float Counted = -1.0f);
 
 	/**
 	 * The player's six ability slots, along the bottom middle of the screen.
@@ -416,7 +418,8 @@ private:
 	/**
 	 * The tag "Remains" over every remains of the local player's own near the character, in their one colour, drawn
 	 * as a Soul's tag is: the Death finish's slice D (2026-11-26), Bone Fuse's "a small marker where each one fell ...
-	 * which only you see". Only the viewer's own: another player's remains are not drawn. Not recorded for a click;
+	 * which only you see". With Grave Robber a rarer creature's say so, "Elite remains" (`UCataclysmRemains::TagOf`,
+	 * 2026-12-21). Only the viewer's own: another player's remains are not drawn. Not recorded for a click;
 	 * remains are used by summon skills, weapon skills and the Bone Colossus, never picked up.
 	 */
 	void DrawRemainsNames();
@@ -440,6 +443,9 @@ private:
 	 * do not print over each other, with a plain border. What the two souls' tags share.
 	 */
 	void DrawPlainTags(const TArray<FVector>& Over, float HeightCm, const FString& Words, const FLinearColor& Ink);
+
+	/** The same with a text of its own for each point, `Words[Index]` over `Over[Index]`: the remains' tags. */
+	void DrawPlainTags(const TArray<FVector>& Over, float HeightCm, const TArray<FString>& Words, const FLinearColor& Ink);
 
 	/** One bar: a dark backing, then the filled share of it. */
 	void DrawBar(float ScreenX, float ScreenY, float Width, float Height,

@@ -1651,8 +1651,9 @@ namespace CataclysmCommandTest
 	}
 
 	/**
-	 * Give a commander BOTH generators at once: the Masochist's Low Life
-	 * keystone and the Ritualist's minion rate, with `Binding Sigils` on top.
+	 * Give a commander BOTH generators at once: a rate a second below a health
+	 * threshold, the shape the Masochist's Low Life had until 2026-12-21, and
+	 * the Ritualist's minion rate, with `Binding Sigils` on top.
 	 *
 	 * A CHARACTER IN TWO CLASS TREES, which the 2026-08-25 ruling that every
 	 * class shares one Fervour bar makes ordinary rather than a corner: one
@@ -2123,9 +2124,8 @@ bool FCataclysmBindingSigilsLeakTest::RunTest(const FString&)
 	// carries a per-second rate multiplied by a count. It is fewer moving parts
 	// and it is wrong, because an increase is applied to a STAT: `Binding
 	// Sigils` says "+2% increased Fervour gained from your minions per point",
-	// and on a shared stat its 24% would also raise the Masochist's Low Life
-	// keystone -- 10 Fervour a second for being below 35% health, which has
-	// nothing to do with minions.
+	// and on a shared stat its 24% would also raise a Masochist's rate for being
+	// low on health, which has nothing to do with minions.
 	//
 	// A CHARACTER IN BOTH TREES IS ORDINARY RATHER THAN A CORNER. The 2026-08-25
 	// ruling that every class shares one Fervour bar rests on one character

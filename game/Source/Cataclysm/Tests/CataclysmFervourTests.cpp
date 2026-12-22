@@ -1189,7 +1189,7 @@ CATACLYSM_TEST(FCataclysmLeechHealingSaysItIsLeechTest,
 
 namespace CataclysmFervourTest
 {
-	/** Give a character Low Life: Fervour a second below a health threshold. */
+	/** Fervour a second below a health threshold, the shape Low Life had until 2026-12-21. */
 	void GiveLowLife(const FScopedCharacter& Character, float PerSecond,
 					 float AtOrBelowPercent)
 	{

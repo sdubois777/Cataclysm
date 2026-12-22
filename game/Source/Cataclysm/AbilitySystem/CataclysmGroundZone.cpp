@@ -475,30 +475,31 @@ int32 ACataclysmGroundZone::PullStep(float StepSeconds)
 		FVector Toward = Middle - Stands;
 		Toward.Z = 0.0;
 		const float Away = static_cast<float>(Toward.Size());
+		if (AnotherPullIsNearer(Stands) || UCataclysmSkillEffects::RefusesToBeMoved(Source, Enemy))
+		{
+			continue;
+		}
+
 		// WITHIN A CENTIMETRE IS AT THE CENTRE, or rounding would have it moved and noted as moved on every frame.
-		if (Away <= 1.0f || AnotherPullIsNearer(Stands)
-			|| UCataclysmSkillEffects::CrowdControlRefusedByHealthCeiling(Source, Enemy)
-			|| UCataclysmSkillTemplate::IsImmuneTo(Enemy, TEXT("Displacement")))
+		if (Away > 1.0f)
 		{
-			continue;
+			// THE STEP IS SHORTENED BY RESISTANCE AND THEN HELD TO THE GAP, so a resisting enemy is drawn more slowly and
+			// nobody is drawn past the centre and out of the far side.
+			const float Step = FMath::Min(Away, UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(
+													Enemy, EnemyPullPerSecond * StepSeconds));
+			UCataclysmMovement::MoveWithoutSticking(Enemy, Toward / Away * Step);
+
+			// AND A HELD CREATURE'S OWN STEPS ARE MEASURED FROM WHERE IT NOW STANDS, as after every other displacement.
+			if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy))
+			{
+				Creature->NoteDisplaced();
+			}
+			++Moved;
 		}
 
-		// THE STEP IS SHORTENED BY RESISTANCE AND THEN HELD TO THE GAP, so a resisting enemy is drawn more slowly and
-		// nobody is drawn past the centre and out of the far side.
-		const float Step = FMath::Min(Away, UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(
-												Enemy, EnemyPullPerSecond * StepSeconds));
-		if (Step <= 0.0f)
-		{
-			continue;
-		}
-		UCataclysmMovement::MoveWithoutSticking(Enemy, Toward / Away * Step);
-
-		// AND A HELD CREATURE'S OWN STEPS ARE MEASURED FROM WHERE IT NOW STANDS, as after every other displacement.
-		if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy))
-		{
-			Creature->NoteDisplaced();
-		}
-		++Moved;
+		// AND THE OWNER MOVED IT, at the centre too, where the draw goes on: "steady pulls included", the Singularity's
+		// tree (2026-12-21). Every frame, which pays at most once a second for each enemy.
+		UCataclysmSkillEffects::NoteEnemyMoved(Source, Enemy);
 	}
 	return Moved;
 }
@@ -1021,6 +1022,17 @@ float ACataclysmGroundZone::RadiusScaleAfterMerges(int32 Merges)
 	return FMath::Sqrt(1.0f + AreaAdded);
 }
 
+bool ACataclysmGroundZone::BurnIsDue(double& LastSeconds, double NowSeconds)
+{
+	const double Late = NowSeconds - (LastSeconds + TickSeconds);
+	if (Late < -BurnSlackSeconds)
+	{
+		return false;
+	}
+	LastSeconds = Late < BurnSlackSeconds ? LastSeconds + TickSeconds : NowSeconds;
+	return true;
+}
+
 bool FCataclysmOneCastsSweeps::MayDamage(const AActor* Target, double NowSeconds)
 {
 	if (!Target)
@@ -1028,12 +1040,9 @@ bool FCataclysmOneCastsSweeps::MayDamage(const AActor* Target, double NowSeconds
 		return true;
 	}
 	const TWeakObjectPtr<const AActor> Key(Target);
-	if (const double* Last = LastDamagedAt.Find(Key))
+	if (double* Last = LastDamagedAt.Find(Key))
 	{
-		if (NowSeconds - *Last < ACataclysmGroundZone::TickSeconds - ACataclysmFloorHazardSource::BurnSlackSeconds)
-		{
-			return false;
-		}
+		return ACataclysmGroundZone::BurnIsDue(*Last, NowSeconds);
 	}
 	LastDamagedAt.Add(Key, NowSeconds);
 	return true;

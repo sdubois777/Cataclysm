@@ -125,6 +125,8 @@ BUILT_AHEAD_OF_THEIR_ROWS: set[str] = set(
     # enemy is moving, your DoTs on them deal 20%-40% more damage". The data
     # commit on the same branch rewrites the row and takes this name out.
     # TAKEN OUT ON 2026-10-24 by that data commit: the row names it now.
+    # `seconds_after_enemy_moved` JOINED AND LEFT ON 2026-12-21: the Singularity's tree (Carried Along and Weight Behind It,
+    # "for 4 seconds after you move an enemy"), built ahead of its rows while the design workbook was with another session.
 )
 
 #: A condition several enchantment effect rows name. The control.

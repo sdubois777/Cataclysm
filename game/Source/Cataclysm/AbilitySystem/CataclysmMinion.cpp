@@ -2414,6 +2414,8 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			BlowDelivery.bIsAnExtraStrike = true;
 			BlowDelivery.bIsARowsAnswerToAnEvent = true;
 		}
+		// AND SO DOES A STRIKE AT AN ENEMY ITS SUMMONER HIT (Strength in Numbers, 2026-12-21).
+		BlowDelivery.bIsAStrikeWithTheSummoner = bStrikingWithItsSummoner;
 		// AND A MASTER'S EDGE CRITICAL STRIKE IS SAID TO BE ONE, at the multiplier already in `Damage`, so the defender
 		// reports it critical and every on-critical effect hears it, and never rolls or multiplies it again. Ruled by the
 		// coordinating session 2026-12-20: until then it was dealt larger and reported as a plain hit, Conduit or not.
@@ -2627,6 +2629,7 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 	{
 		FCataclysmHitDelivery Blow;
 		Blow.bIsAnExtraStrike = bStrikingAgain;
+		Blow.bIsAStrikeWithTheSummoner = bStrikingWithItsSummoner;
 		UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects(this, Target, Blow, Dealt, Resolved.bWasCritical, [&]()
 		{
 			TGuardValue<bool> Again(bStrikingAgain, true);
@@ -3316,14 +3319,18 @@ void ACataclysmMinion::RecordExplosionRadius(float RadiusCm)
 	ExplosionRadiusCm = RadiusCm;
 }
 
-float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float ShareOfFigure)
+float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float ShareOfFigure,
+										FCataclysmStruckOnce* Together)
 {
 	AActor* Caster = SetOffBy ? SetOffBy->GetAvatarActorFromActorInfo() : nullptr;
 	if (!IsValid(Caster) || ExplosionRadiusCm <= 0.0f)
 	{
-		Explode();
-		return 0.0f;
+		// NO SKILL'S HIT TO DEAL, SO ITS OWN, AND STILL A DETONATION: the same two stats of the summoner's and the same
+		// share as a skill's below, and a figure for Lingering Rot. The Necromancer tree edit's change 7, 2026-12-21.
+		return BurstOfItsOwn(UCataclysmDetonation::DamageMultiplierFor(this) * FMath::Max(0.0f, ShareOfFigure),
+							 UCataclysmDetonation::AreaMultiplierFor(this), Together);
 	}
+	bGoingOff = true;
 
 	// THE SKILL'S AREA HIT, CENTRED ON THIS MINION: 200% of the caster's weapon damage, the skill named so its level
 	// factor and its tags apply, times the summoner's `minion_explosion_damage` (Volatile, `Ritualist_basic_b_b2`, the
@@ -3340,11 +3347,16 @@ float ACataclysmMinion::ExplodeSetOffBy(UCataclysmSkillTemplate* SetOffBy, float
 	FCataclysmHitDelivery Delivery;
 	Delivery.bIsArea = true;
 	Delivery.Skill = SetOffBy;
+	// AND THAT A MINION MADE IT, though the hit and the kill are the caster's: "an enemy dies ... to one of your minions"
+	// (the Necromancer's starting node, 2026-12-21).
+	Delivery.bIsAMinionsDetonation = true;
 	float Sent = 0.0f;
 	// ONE BLAST OF ITS SKILL'S GROUP (`UCataclysmSkillTemplate::DetonationsStruck`, the shotgun stat ruled 2026-12-05): an
 	// enemy another blast of the same landing struck is not struck by this one. Mass Grave's chain sets its minions off
 	// with the same skill, so they are of the same group. Null for a skill that can shotgun, or with no group open.
-	FCataclysmStruckOnce* const Group = SetOffBy->DetonationsStruck.Get();
+	// OR ONE OF THE RELEASES THAT MAKE ONE FOLLOWER'S ROOM, whose record the caller holds (`Together`): those minions may
+	// have been raised by different skills, so no one skill's group is theirs.
+	FCataclysmStruckOnce* const Group = Together ? Together : SetOffBy->DetonationsStruck.Get();
 	for (AActor* Target : Caught)
 	{
 		if (IsValid(Target) && !UCataclysmSkillEffects::IsDead(Target) && FCataclysmStruckOnce::MayStrike(Group, Target))
@@ -3383,6 +3395,13 @@ void ACataclysmMinion::Explode()
 
 void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 {
+	BurstOfItsOwn(/*DamageMultiplier=*/1.0f, /*AreaMultiplier=*/1.0f, OncePerTarget);
+}
+
+float ACataclysmMinion::BurstOfItsOwn(float DamageMultiplier, float AreaMultiplier, FCataclysmStruckOnce* OncePerTarget)
+{
+	bGoingOff = true;
+
 	// WHAT IT IS WORTH IS ITS OWN BLOW, NOT ITS SUMMONER'S WEAPON. Issue
 	// #1515. `game/Data/MinionTypes.csv` states the share -- the owner's
 	// figure of 2026-09-17 is three of its own blows for every kind -- and
@@ -3406,8 +3425,10 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 	// multiplier below and is not read twice.
 	const float OwnBlow = OwnDamagePerHit
 		* UCataclysmCommand::SummonerMultiplierFor(Summoner, TEXT("minion_damage"), TypeTags, /*AskingMinion=*/this);
-	const float Damage = OwnBlow * ExplosionPercentOfOwnDamage / 100.0f;
+	const float Damage = OwnBlow * ExplosionPercentOfOwnDamage / 100.0f * DamageMultiplier;
 
+	// WHAT THE BURST WAS WORTH, for a detonation's rot: the largest it sent, or what it would have sent.
+	float Figure = 0.0f;
 	if (IsValid(Summoner) && ExplosionRadiusCm > 0.0f && Damage > 0.0f)
 	{
 		// THE SUMMONER'S OWN STAT ON THE EXPLOSION'S DAMAGE. Issue #1515.
@@ -3423,10 +3444,10 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 		// This stat is the damage and only the damage.
 		const float Scaled = Damage
 			* UCataclysmCommand::SummonerMultiplierFor(Summoner, TEXT("minion_explosion_damage"), TypeTags);
+		const float BlastCm = ExplosionRadiusCm * UCataclysmSecondSelf::AreaMultiplierFor(this) * AreaMultiplier;
 
-		const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(
-			GetWorld(), this, GetActorLocation(),
-			ExplosionRadiusCm * UCataclysmSecondSelf::AreaMultiplierFor(this));
+		const TArray<AActor*> Caught =
+			UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), this, GetActorLocation(), BlastCm);
 
 		// IT CREDITS NO SKILL. Every explosion is one a passive sets off -- `minion_explodes_on_death`, a death blast --
 		// and damage a passive adds on top credits nothing (issue #2764, judgement 2). Summon Imp's cap explosion, the one
@@ -3434,7 +3455,7 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 		// A SKILL'S DETONATION IS `ExplodeSetOffBy`, which does credit its skill, since 2026-11-26.
 		UE_LOG(LogCataclysm, Display, TEXT("MINION BLAST: %s (%s) on %d enem%s: sent %.1f each, its own blow's %.0f%%"),
 			*TypeName, *GetName(), Caught.Num(), Caught.Num() == 1 ? TEXT("y") : TEXT("ies"), Scaled,
-			ExplosionPercentOfOwnDamage);
+			ExplosionPercentOfOwnDamage * DamageMultiplier);
 
 		for (AActor* Target : Caught)
 		{
@@ -3476,6 +3497,7 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 														  &Exploded))
 			{
 				FCataclysmStruckOnce::NoteStruck(OncePerTarget, Target);
+				Figure = FMath::Max(Figure, Landed);
 				// AND UNDER CONDUIT ITS AILMENT ROLL, as any follower's blow makes (ruled 2026-12-20). Nothing without.
 				UCataclysmAilments::RollForAFollowersBlow(
 					this, Target, Exploded.Landed(), Exploded.DealtToHealth, Exploded.bWasCritical,
@@ -3511,8 +3533,7 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 		// radius": the figure an enemy standing there is struck for, priced for the summoner, with the explosion's own
 		// delivery; damage only, so no burn. A skill gadget deals nothing here, its own damage being nought.
 		if (AActor* Wearer = UCataclysmDeployableSelfBlast::WearerInSphere(
-				GetWorld(), Summoner.Get(), this, GetActorLocation(),
-				ExplosionRadiusCm * UCataclysmSecondSelf::AreaMultiplierFor(this)))
+				GetWorld(), Summoner.Get(), this, GetActorLocation(), BlastCm))
 		{
 			const float LandedOnTheWearer = UCataclysmSkillEffects::ModifiedDamage(
 				UCataclysmTargeting::AbilitySystemOf(this), Scaled, TypeTags,
@@ -3521,9 +3542,17 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 			UCataclysmDeployableSelfBlast::StrikeWithADeathBlast(
 				this, Wearer, LandedOnTheWearer, MinionDelivery(this, /*bIsArea=*/true));
 		}
+
+		// NOTHING STRUCK: what it would have sent, priced by this minion's own buffs, as a skill's detonation is priced by
+		// its caster's (`ExplodeSetOffBy`).
+		if (Figure <= 0.0f)
+		{
+			Figure = UCataclysmSkillEffects::ModifiedDamage(UCataclysmTargeting::AbilitySystemOf(this), Scaled, TypeTags);
+		}
 	}
 
 	Destroy();
+	return Figure;
 }
 
 const TCHAR* ACataclysmMinion::DeathBlastPercentOfMaximumHealthStat =
@@ -5238,8 +5267,20 @@ bool ACataclysmMinion::SkillTrapStrikesEachEnemyOnce() const
 
 bool ACataclysmMinion::SkillTrapHasStruck(const AActor* Enemy) const
 {
-	return Enemy && SkillTrapEnemiesStruck.ContainsByPredicate(
-		[Enemy](const TWeakObjectPtr<AActor>& Struck) { return Struck.Get() == Enemy; });
+	return Enemy
+		&& (SkillTrapEnemiesStruck.ContainsByPredicate(
+				[Enemy](const TWeakObjectPtr<AActor>& Struck) { return Struck.Get() == Enemy; })
+			|| !FCataclysmStruckOnce::MayStrike(WentOffTogetherWith.Get(), Enemy));
+}
+
+void ACataclysmMinion::StayForEachEnemyOnce()
+{
+	bSkillTrapStaysForEach = true;
+	SkillTrapOwnRow.Params.bTrapStrikesEach = true;
+	if (!WentOffTogetherWith.IsValid())
+	{
+		WentOffTogetherWith = MakeShared<FCataclysmStruckOnce>();
+	}
 }
 
 bool ACataclysmMinion::GoOffWhereItStands()
@@ -5817,10 +5858,12 @@ int32 ACataclysmMinion::PullEnemiesToThisSkillTrap(AActor* Player)
 			continue;
 		}
 		// TO 1 M FROM THE TRAP, so bodies do not overlap; ONE ALREADY THAT NEAR STAYS, since a pull of nought would be
-		// a pull of the whole way.
+		// a pull of the whole way. It counts as moved for the Singularity's tree, as one standing at the end of any pull
+		// does (2026-12-21).
 		const float Gap = static_cast<float>(FVector::Dist2D(TrapPlace, Each->GetActorLocation()));
 		if (Gap <= SkillTrapPullsToCm + ReachAllowanceCm)
 		{
+			UCataclysmSkillEffects::NoteEnemyAlreadyThere(Player, Each);
 			continue;
 		}
 		if (UCataclysmSkillEffects::ApplyPullFrom(Player, Each, TrapPlace, Gap - SkillTrapPullsToCm))

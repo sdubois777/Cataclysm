@@ -1015,9 +1015,10 @@ bool FCataclysmPipelineResourceHeldScaleTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmStatTest;
 
-	// THE MASOCHIST'S RECIPROCITY KEYSTONE: "Your Retaliation damage is
-	// increased by 1% for each point of Fervour you currently hold." One
-	// percentage point per point held, so the step is one. Issue #980.
+	// AS THE MASOCHIST'S RECIPROCITY WAS until the owner's edit of 2026-12-21:
+	// "Your Retaliation damage is increased by 1% for each point of Fervour you
+	// currently hold." One percentage point per point held, so the step is one.
+	// Issue #980.
 	//
 	// THE SECOND STATE A BONUS'S SIZE CAN GROW WITH, and it counts an absolute
 	// amount rather than a percentage. The pool runs 0 to 100 for every class

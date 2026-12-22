@@ -742,6 +742,9 @@ BASE_PLUS_SINGLE_VALUES = {
     # "Exhume raises 2 Bone Reapers": Exhume raises one, and `shape_count` 1 is the one ADDED to its `Count`, so the
     # sentence's 2 is that 1 and the row's 1. 2026-12-21.
     "Positive_Exhume_raises_2_Bone_Reapers_for_the_Fervour_of": (1.0, "shape_count"),
+    # "a full hold takes 3 seconds": Backswing's own full hold takes 2 (`ChargeTime` in its row of WeaponSkills.csv), and
+    # `shape_charge_time` 1 is the one second ADDED to it. 2026-12-22.
+    "Positive_You_can_walk_at_30_speed_while_holding_Backswin": (2.0, "shape_charge_time"),
 }
 
 #: How many rows are written, and over how many enchantments. Pinned so that
@@ -1407,8 +1410,13 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 1028 OVER 818 SINCE A SECOND ENCHANTMENT FOR SEVEN SKILLS THAT HAD ONE
 #: (`tools/apply_code_built_rows_batch13_2026_12_21.py`, 2026-12-21): seven enchantments, one effect row each but
 #: Flashpoint's two.
-AUTHORED_ROWS = 1028
-AUTHORED_ENCHANTMENTS = 818
+#: AND 1030 OVER THE SAME 818 SINCE THE SINGULARITY'S TREE, STAGE 1 (2026-12-21): the two Fervour decay enchantments gain a
+#: row for its kind of decay.
+#: AND 1045 OVER 828 SINCE A SECOND ENCHANTMENT FOR TEN HEAVY SKILLS THAT HAD ONE
+#: (`tools/apply_code_built_rows_batch14_2026_12_22.py`, 2026-12-22): ten enchantments, five with one effect row and five
+#: with two.
+AUTHORED_ROWS = 1045
+AUTHORED_ENCHANTMENTS = 828
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1428,7 +1436,8 @@ AUTHORED_ENCHANTMENTS = 818
 #: from 33, issue #1833: experience_gain removed.
 #: AND 36 SINCE "Your Fervour does not decay out of combat" removes all three
 #: kinds of Fervour decay (2026-12-21), from 34: it removed the Ravager's alone.
-REMOVED_ROWS = 36
+#: AND 37 SINCE THE SINGULARITY'S TREE THE SAME DAY brought a fourth kind.
+REMOVED_ROWS = 37
 
 #: The named sets whose rows are written, by the identifier their Weight column
 #: carries: Archon's Aegis (5), Mana Weaver (8), Brute's Heart (9), Demon King's
@@ -1549,7 +1558,11 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: (`tools/apply_code_built_rows_batch13_2026_12_21.py`): Flashpoint's "2-3
 #: more times", Impale's "150%-250%", Tether's "3-4 enemies" and Quietus's
 #: "30%-50%"; the other three state single figures.
-STATED_RANGES = 446
+#: 448 SINCE A SECOND ENCHANTMENT FOR TEN HEAVY SKILLS THAT HAD ONE, 2026-12-22
+#: (`tools/apply_code_built_rows_batch14_2026_12_22.py`): Emberpierce's
+#: "60%-80%" and Compel's "2-3 more enemies"; the other eight state single
+#: figures.
+STATED_RANGES = 448
 
 
 def read(path: pathlib.Path) -> list[dict]:

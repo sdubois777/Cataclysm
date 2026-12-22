@@ -142,6 +142,22 @@ bool UCataclysmCombatEvents::IsACountedFollowersBlow(const AActor* Attacker, con
 	return DealtBy && Attacker && DealtBy != Attacker && UCataclysmCommand::CommanderOf(DealtBy) != nullptr;
 }
 
+bool UCataclysmCombatEvents::IsAKillByAFollowerOf(const AActor* Commander, const FCataclysmDeathNotice& Notice)
+{
+	if (!Commander || !Notice.Killer)
+	{
+		return false;
+	}
+	// CREDITED TO THE FOLLOWER, as every follower's kill is without Conduit: up its chain of command, so a thrall's own
+	// creature counts as it does for Conduit.
+	if (Notice.Killer != Commander)
+	{
+		return UCataclysmCommand::TopCommanderOf(Notice.Killer) == Commander;
+	}
+	// CREDITED TO THE CHARACTER: a follower's blow under Conduit, or a minion's detonation.
+	return Notice.bByAMinionsDetonation || IsACountedFollowersBlow(Notice.Killer, Notice.KillingCauser);
+}
+
 FGameplayTagContainer UCataclysmCombatEvents::FollowerBlowTags(const AActor* DealtBy, bool bArea, bool bIsMelee,
 															   bool bIsRanged)
 {
@@ -265,6 +281,9 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 			Blow.DealtToHealth = Outcome.DealtToHealth;
 			Blow.bRetaliation = Data.EffectSpec.GetSetByCallerMagnitude(
 				FName(UCataclysmSkillEffects::RetaliationDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
+			// AND WHETHER IT IS A MINION'S DETONATION, so a death it causes can be told to be a minion's. 2026-12-21.
+			Blow.bAMinionsDetonation = Data.EffectSpec.GetSetByCallerMagnitude(
+				FName(UCataclysmSkillEffects::MinionsDetonationDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
 			// AND WHETHER IT IS THE SHARE OF A POINT-BLANK SKILL'S BLOW STRUCK AT AN ALLY, so a death it causes raises
 			// none of its striker's rows. Ruled 2026-10-15.
 			Blow.bAreaSkillShareOnAnAlly = UCataclysmAreaShareOnAllies::IsAShare(Data.EffectSpec);
@@ -356,6 +375,7 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 	// AND WHETHER IT IS A BLOW RETURNED FOR A BLOW TAKEN, by the stamp its delivery left. Issue #2749 (B1).
 	Notice.bRetaliation = Data.EffectSpec.GetSetByCallerMagnitude(
 		FName(UCataclysmSkillEffects::RetaliationDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
+	Notice.bReturnedAsAHit = UCataclysmSkillEffects::IsReturnedAsAHit(Data.EffectSpec);
 	// THE SHARED READING, NOT A COPY KEPT HERE. Until this was moved, this file
 	// held its own `CombatEventsMetresBetween` and the passive tree had no
 	// distance at all. Adding one to the hit would have made two definitions of
@@ -366,9 +386,14 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 	// AND WHETHER IT IS THE EXPLOSION AT AN AILMENT'S END, by the stamp its delivery left. Ruled 2026-10-13.
 	Notice.bExplosionAtAnAilmentsEnd = Data.EffectSpec.GetSetByCallerMagnitude(
 		FName(UCataclysmSkillEffects::ExplosionAtAnAilmentsEndDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
+	// AND WHETHER IT IS NOT A HIT AT ALL, by the stamp its delivery left. The owner's Masochist tree edit, 2026-12-21.
+	Notice.bNotAHit = UCataclysmSkillEffects::IsStampedNotAHit(Data.EffectSpec);
 	// AND WHETHER IT IS ONE OF FLURRY OF THE DEAD'S EXTRA STRIKES, by the stamp its delivery left. Ruled 2026-11-26.
 	Notice.bExtraStrike = Data.EffectSpec.GetSetByCallerMagnitude(
 		FName(UCataclysmSkillEffects::ExtraStrikeDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
+	// AND WHETHER IT IS A MINION'S STRIKE AT AN ENEMY ITS SUMMONER HIT, by the stamp its delivery left. 2026-12-21.
+	Notice.bStrikeWithTheSummoner = Data.EffectSpec.GetSetByCallerMagnitude(
+		FName(UCataclysmSkillEffects::StrikeWithTheSummonerDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
 	// AND WHETHER IT IS A WEARER'S SHARE OF AN ALLY'S BLOW, by the stamp its delivery left. Ruled 2026-10-15.
 	Notice.bShareOfDamageDoneToAnAlly = Data.EffectSpec.GetSetByCallerMagnitude(
 		FName(UCataclysmSkillEffects::ShareOfDamageDoneToAnAllyDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
@@ -438,6 +463,8 @@ void UCataclysmCombatEvents::NoteDeath(AActor* Victim)
 		Notice.Overkill = Blow.Overkill;
 		// AND WHETHER THAT BLOW WAS THE SHARE OF A POINT-BLANK SKILL'S BLOW STRUCK AT THIS ALLY. Ruled 2026-10-15.
 		Notice.bByAnAreaSkillShareOnAnAlly = Blow.bAreaSkillShareOnAnAlly;
+		// AND WHETHER IT WAS A MINION'S DETONATION. 2026-12-21.
+		Notice.bByAMinionsDetonation = Blow.bAMinionsDetonation;
 		// AND THE KILLING BLOW'S FIGURE BEFORE MITIGATION. Ruled 2026-10-21 (traps layer 4, F10).
 		Notice.KillingBlowDamage = Blow.KillingBlowDamage;
 		// AND WHETHER IT WAS A CRITICAL STRIKE. A TICK IS NEVER ONE, as ruled on 2026-11-25 (the Death trees' slice C4a).

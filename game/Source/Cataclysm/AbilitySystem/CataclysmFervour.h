@@ -86,7 +86,7 @@ struct FCataclysmDeathNotice;
  *   damage    `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`, in the
  *             branch where the Damage meta attribute has been resolved and the
  *             amounts that reached health and the energy shield are known
- *   cost      `UCataclysmSkillTemplate::PayHealthCost`
+ *   cost      `UCataclysmSkillTemplate::TakeHealthCost`
  *   healing   `UCataclysmRegeneration::TopUp`, which is the one place both
  *             health regeneration and life leech restore health through
  */
@@ -114,22 +114,6 @@ public:
 	/** Whether healing stops removing Fervour at all. Zero for no. #1006. */
 	static const TCHAR* LossSuppressedStat;
 
-	/**
-	 * The Fervour healing can never take the pool below. Zero for no floor.
-	 *
-	 * THE MASOCHIST'S SANGUINE LEDGER, AS REWORKED BY THE PROJECT OWNER'S
-	 * APPROVAL OF 2026-11-24: "Healing never takes your Fervour below 50." Its
-	 * row is a flat 50. It replaced the keystone's old trade -- regeneration
-	 * removing no Fervour at the price of half the regeneration -- with an
-	 * upgrade: once a Masochist has banked the Ultimate's cost, healing cannot
-	 * take it back, and above the floor the class rule holds.
-	 *
-	 * A STAT WITH NO GAMEPLAY ATTRIBUTE, read only by `FloorAgainstHealing`
-	 * below, the way `LossSuppressedStat` above is read only by
-	 * `LossIsSuppressed`.
-	 */
-	static const TCHAR* FloorAgainstHealingStat;
-
 	/** How much Fervour arrives every second, from nothing happening. #1008. */
 	static const TCHAR* PerSecondStat;
 
@@ -144,8 +128,8 @@ public:
 	 *
 	 * SEPARATE FROM `PerSecondStat` ABOVE ON PURPOSE. The Ritualist's
 	 * `Binding Sigils` node increases "Fervour gained from your minions", and
-	 * one shared stat would carry that increase onto the Masochist's Low Life
-	 * keystone as well, which grants Fervour for being hurt.
+	 * one shared stat would carry that increase onto the Masochist's Bloodletting
+	 * as well, which grants Fervour for being hurt.
 	 */
 	static const TCHAR* FromMinionsStat;
 
@@ -189,15 +173,36 @@ public:
 	static constexpr float DecayGraceSeconds = 3.0f;
 
 	/**
-	 * `fervour_decay_grace_seconds`: seconds ADDED to `DecayGraceSeconds` before
-	 * an out-of-contact character's Fervour starts to decay. The Ravager tree
-	 * rework of 2026-11-24, Stoked: "Your Fervour starts to decay 1 second later
-	 * per point." Flat, a point a second; read in `DecayStep` through the
-	 * pipeline, with nought as the fallback. No gameplay attribute, so
+	 * `fervour_decay_grace_seconds`: seconds later that this character's Fervour
+	 * starts to decay, WHICHEVER CLASS'S DECAY IT IS. The Ravager tree rework of
+	 * 2026-11-24, Stoked: "Your Fervour starts to decay 1 second later per
+	 * point." Flat, a point a second. No gameplay attribute, so
 	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute` lists it. Path of
 	 * Exile's "Inherent Rage Loss starts 2 seconds later" is the shipped shape.
+	 *
+	 * READ BY ALL FOUR DECAYS, through `DecayStartsLaterBySeconds`: the
+	 * Ravager's out of contact (`DecayStep`), the Death classes' after a kill
+	 * (`NoteOwnKill`, which sets how long that one is held), the War classes'
+	 * out of combat (`FCataclysmWarFervour::OutOfCombatDecayStep`) and the
+	 * Singularity's after a move (`MoveDecayStep`), whose Afterglow is the same
+	 * sentence and the same row. Until the owner's Ravager tree edit of
+	 * 2026-12-21 only the first read it, though the sentence says "your Fervour".
 	 */
 	static const TCHAR* DecayGraceSecondsStat;
+
+	/** What `DecayGraceSecondsStat` is worth to this character now: nought or more, so no row starts a decay sooner. */
+	static float DecayStartsLaterBySeconds(const UCataclysmAbilitySystemComponent* Cataclysm);
+
+	/**
+	 * Whether Nowhere to Run holds an enemy near this character now, for its "Your Fervour does not decay while any enemy
+	 * is held this way": every hostile within `UCataclysmDebuffs::NowhereToRunMetresStat` is held. False, with no search
+	 * of the world, for every character without the option.
+	 *
+	 * ASKED BY THE DEATH CLASSES', THE WAR CLASSES' AND THE SINGULARITY'S DECAYS, since 2026-12-21. The Ravager's own
+	 * `DecayStep` searches for bodies anyway, so it widens that search instead. NO CLOCK IS TOUCHED HERE: once the enemy
+	 * is gone, each decay goes on from its own last kill or last blow, and only the Ravager's counts from lost contact.
+	 */
+	static bool NowhereToRunHoldsAnEnemyNear(const ACataclysmCharacterBase* Character);
 
 	/**
 	 * `health_restored_on_fervour_full`: the share of maximum health, in
@@ -455,51 +460,33 @@ public:
 	/**
 	 * Marks a restoration of health as coming from leech. Issue #1006.
 	 *
-	 * LEECH USED TO CARRY NO TAG AT ALL, and that was enough while the only node
-	 * asking about the source of healing was Staunch, which asks about
-	 * regeneration: leech carried nothing, the tag did not match, the node did
-	 * not apply. Wounds That Feed asks the other way round -- "healing from Life
-	 * Leech does not remove Fervour" -- and carrying nothing cannot answer that,
-	 * because a future healing source would also carry nothing and would be
-	 * caught by the same row.
+	 * SO THAT LEECH CAN BE NAMED, and not only told from regeneration by carrying
+	 * nothing: another source of healing would carry nothing too. The overheal of
+	 * leech and the two drawbacks on healing read it. No passive row names it
+	 * since Wounds That Feed got its sentence of 2026-12-21.
 	 */
 	static FGameplayTag LeechTag();
 
 	/**
 	 * Whether this character's healing stops removing Fervour. Issue #1006.
 	 *
-	 * ASKED WITH THE HEALING'S OWN TAGS, because the two nodes that set the flag
-	 * set it for different healing: Sanguine Ledger for regeneration and Wounds
-	 * That Feed for leech. The flag is one stat and the row's required tags are
-	 * what tell the two apart.
+	 * ASKED WITH THE HEALING'S OWN TAGS, so a row may name one kind of healing.
+	 * The Masochist's The Edge is the one source and names none: while its holder
+	 * is low on health, no healing removes Fervour.
 	 *
-	 * False for every character without one of those keystones, and false for
-	 * any ability system with no class resource attribute set.
+	 * False for every character without that keystone, and false for any ability
+	 * system with no class resource attribute set.
 	 */
 	static bool LossIsSuppressed(const UAbilitySystemComponent* AbilitySystem,
 								 const FGameplayTagContainer& Healing);
-
-	/**
-	 * The Fervour this character's healing may not take the pool below, or
-	 * zero for none. Sanguine Ledger, 2026-11-24. See `FloorAgainstHealingStat`.
-	 *
-	 * ASKED WITH THE HEALING'S OWN TAGS, as `LossIsSuppressed` is, so a later
-	 * row may scope a floor to one kind of healing. Sanguine Ledger's row names
-	 * no tag and covers every kind.
-	 *
-	 * Zero for an ability system with no class resource attribute set, which is
-	 * every enemy, and floored at zero, so no row can make healing ADD Fervour.
-	 */
-	static float FloorAgainstHealing(const UAbilitySystemComponent* AbilitySystem,
-									 const FGameplayTagContainer& Healing);
 
 	/**
 	 * Add the Fervour a step this long is worth, and answer what arrived.
 	 * Issue #1008.
 	 *
 	 * THE FIRST THING THAT FILLS THE POOL WITHOUT HEALTH HAVING MOVED. The
-	 * Masochist's Low Life keystone is its only source: "While at or below 35%
-	 * health you gain 10 Fervour per second."
+	 * Masochist's Bloodletting is one source: "While you are at or below 50%
+	 * health, you gain 0.5 Fervour per second per point."
 	 *
 	 * ASKED FOR RATHER THAN READ OFF THE ATTRIBUTE, because that node carries a
 	 * health condition and a conditional bonus is never folded into an
@@ -557,7 +544,7 @@ public:
 	 * component does not know its own position.
 	 *
 	 * IT DRAINS WHATEVER FILLED THE POOL. A character holding both this node
-	 * and the Masochist's Low Life loses Fervour out of contact that Low Life
+	 * and the Masochist's Bloodletting loses Fervour out of contact that it
 	 * put there, and that is the sentence rather than an oversight: "While you
 	 * have this" scopes the rule to holding the node, not to the Fervour's
 	 * source.
@@ -665,11 +652,23 @@ public:
 	static float SpendAll(UAbilitySystemComponent* AbilitySystem);
 
 	/**
-	 * Fervour gained when an enemy dies near this character.
-	 * `Ritualist_capstone_50`'s second option, Fed by the Fallen, is its only
-	 * source. Issue #1515.
+	 * Fervour gained when an enemy dies near this character. The Masochist's Gorge,
+	 * the Ravager's Swing Through and the Necromancer's starting node give it. The
+	 * Ritualist's Fed by the Fallen, which it was built for (issue #1515), left with
+	 * the tree rework of 2026-11-24.
 	 */
 	static const TCHAR* OnEnemyDeathNearbyStat;
+
+	/**
+	 * Fervour gained when one of this character's minions kills an enemy too far away for `OnEnemyDeathNearbyStat`. The
+	 * Necromancer's starting node, the owner's tree edit of 2026-12-21: "1 each time an enemy dies within 10 metres of you
+	 * or to one of your minions". Until then its second half did nothing.
+	 *
+	 * A STAT OF ITS OWN, because the Masochist's Gorge and the Ravager's Swing Through give the same nearby Fervour and
+	 * keep their 10 metres. ITS INCREASES ARE THE NEARBY STAT'S, so Death Knell and Toll of the Dead raise both halves
+	 * alike. It has no gameplay attribute: `GainOnEnemyDeathNearby` reads it through the stat line.
+	 */
+	static const TCHAR* OnFarEnemyDeathToAFollowerStat;
 
 	/**
 	 * How near an enemy's death must be to grant that Fervour, in metres.
@@ -701,15 +700,20 @@ public:
 	 * CLAMPED AT THE MAXIMUM, the rule every write to the pool in this file
 	 * follows. No reservation is read or changed.
 	 *
+	 * AND BEYOND THE RADIUS, WHAT A FOLLOWER'S KILL PAYS, `OnFarEnemyDeathToAFollowerStat` raised by the same increases.
+	 * One death pays one of the two, never both. 2026-12-21.
+	 *
 	 * @param AbilitySystem  this character's
 	 * @param MetresAway     how far from this character the death happened, or
-	 *                      negative when that is not known, which grants nothing
+	 *                      negative when that is not known, which is never near
+	 * @param bToAFollower   whether something that fights for this character
+	 *                      made the kill (`UCataclysmCombatEvents::IsAKillByAFollowerOf`)
 	 * @return how much Fervour was really added, which is zero for a character
 	 *         without the option, for a death too far away, for a full bar,
 	 *         and for no class resource attribute set
 	 */
 	static float GainOnEnemyDeathNearby(UAbilitySystemComponent* AbilitySystem,
-										float MetresAway);
+										float MetresAway, bool bToAFollower = false);
 
 	//~ The Death classes' kill generator, 2026-11-24: Fervour for each enemy this character kills, by the slain
 	//~ creature's rarity rung, and the decay that starts a grace after the last kill.
@@ -728,7 +732,9 @@ public:
 	 *
 	 * NOT THE RAVAGER'S `DecayPerSecondStat`. That one decays once nothing is in reach, and a Soul Collector holding it
 	 * would be drained by `DecayStep` whenever it stood alone for three seconds as well as by this. Two rules, two
-	 * stats, and a multiclassed character holding both loses Fervour to each when each says so.
+	 * stats, and a multiclassed character holding both loses Fervour to each when each says so. WHAT STOPS, SLOWS OR
+	 * DELAYS "YOUR FERVOUR" REACHES BOTH, and the War classes' and the Singularity's decays too, since 2026-12-21: No
+	 * Ground Given holds a row for each of the four stats, and all four ask Nowhere to Run and Stoked.
 	 */
 	static const TCHAR* KillDecayPerSecondStat;
 
@@ -736,8 +742,42 @@ public:
 	 * Seconds after a kill before that decay starts: `fervour_kill_decay_grace_seconds`, ASKED AT THE KILL WITH THE
 	 * SLAIN CREATURE AS THE TARGET, so "killing an Elite or stronger creature holds off the decay for 8 seconds rather
 	 * than 4" is a row under `target_rarity_at_least`, and the Shadow's Momentum ("2 seconds later") a flat row beside.
+	 * Stoked's seconds (`DecayGraceSecondsStat`) are added to it at the kill.
 	 */
 	static const TCHAR* KillDecayGraceSecondsStat;
+
+	//~ The Singularity's generator, 2026-12-21: Fervour for each enemy this character moves, and the decay that starts a
+	//~ grace after the last move of an enemy or hit on a Boss.
+
+	/**
+	 * Fervour one move of an enemy pays: `fervour_per_enemy_moved`. The Singularity's starting node, "each enemy you move
+	 * (pull, push or knock down, steady pulls included) generates 2 Fervour, at most once a second for each enemy", and
+	 * Greater Mass, 0.5 more a point for an Elite or stronger one: ASKED WITH THE ENEMY AS THE TARGET.
+	 *
+	 * THE STARTING NODE'S OTHER HALF, "your hits on a Boss generate 1 each", is an action row on `hit_dealt` under
+	 * `target_is_boss`, as the Soul Collector's Reaper's Due is.
+	 */
+	static const TCHAR* PerEnemyMovedStat;
+
+	/**
+	 * Fervour a second the Singularity's decay takes: `fervour_move_decay_per_second`, 5. A FOURTH DECAY AND ITS OWN STAT,
+	 * for the reason `KillDecayPerSecondStat` gives: a rule of its own about what holds it off.
+	 */
+	static const TCHAR* MoveDecayPerSecondStat;
+
+	/**
+	 * Seconds without a move of an enemy or a hit on a Boss before that decay starts: `fervour_move_decay_grace_seconds`,
+	 * 4. `DecayGraceSecondsStat` is added to it: Afterglow states it with the Ravager's Stoked's own sentence, "Your
+	 * Fervour starts to decay 1 second later per point", so the two are one stat.
+	 */
+	static const TCHAR* MoveDecayGraceSecondsStat;
+
+	/**
+	 * Pay the Fervour one move of `Enemy` is worth, and answer what arrived. Called by
+	 * `UCataclysmAbilitySystemComponent::NoteEnemyMoved`, which holds it to once a second for each enemy. SCALED BY HOW
+	 * FAST THE CLASS RESOURCE GENERATES (`GainStated`), so Inflow reaches it. Nothing for a character without the row.
+	 */
+	static float GainOnEnemyMoved(UAbilitySystemComponent* AbilitySystem, const AActor* Enemy);
 
 	/**
 	 * Stamp a kill this character made: the clock `seconds_after_kill` reads, and the time the decay after a kill is
@@ -1042,10 +1082,26 @@ public:
 	 * Blood), asked as `DecayStep` asks it. Added by the Death skills merge, obligation 3, as the coordinating session
 	 * ruled on 2026-11-24.
 	 *
+	 * NOR WHILE NOWHERE TO RUN HOLDS AN ENEMY NEAR (`NowhereToRunHoldsAnEnemyNear`), the owner's Ravager tree edit of
+	 * 2026-12-21.
+	 *
 	 * @return how much Fervour really left, which is zero for a character with no rate, an empty pool, a hold not yet
 	 *         run out, and a creature holding a player build
 	 */
 	static float KillDecayStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep);
+
+	/**
+	 * Take away the Fervour a step this long costs once the grace after the last move of an enemy or hit on a Boss has run
+	 * out, and answer what left. The Singularity's "Fervour decays at 5 per second after 4 seconds without either"
+	 * (2026-12-21). ITS OWN FUNCTION BESIDE `KillDecayStep`, for the reason `KillDecayPerSecondStat` gives, and what that
+	 * one asks before it takes anything this asks too: a creature holding a player build, a running buff that holds
+	 * Fervour, the floor, and Nowhere to Run.
+	 *
+	 * A CHARACTER THAT HAS DONE NEITHER YET IS NOT HELD, as one that has never killed is not.
+	 *
+	 * @return how much Fervour really left
+	 */
+	static float MoveDecayStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep);
 
 	/**
 	 * How much Fervour a health change of this size is worth.
@@ -1082,10 +1138,13 @@ public:
 						 FName Stat, const FGameplayTagContainer& Context);
 
 	/**
-	 * Fill the bar from health and energy shield this character lost to damage.
+	 * Fill the bar from health, energy shield and barrier this character lost
+	 * to damage.
 	 *
-	 * @param HealthLost  what reached HEALTH plus what the ENERGY SHIELD lost to
-	 *                    the same blow, not what the hit was worth. The shield's
+	 * @param HealthLost  what reached HEALTH plus what the ENERGY SHIELD and
+	 *                    every BARRIER lost to the same blow, not what the hit
+	 *                    was worth. A barrier's counts since the owner's
+	 *                    Masochist tree edit of 2026-12-21. The shield's
 	 *                    share counts exactly as health lost, at the one rate per
 	 *                    1% of maximum HEALTH: the project owner, 2026-11-24, "the
 	 *                    massochist doesn't gain fervour with damage to energy
@@ -1093,7 +1152,7 @@ public:
 	 *                    ruling of the same day on the rate. Issue #2873. Until
 	 *                    then a blow the shield absorbed generated nothing. The
 	 *                    one caller, `UCataclysmVitalAttributeSet::
-	 *                    PostGameplayEffectExecute`, adds the two; a shield
+	 *                    PostGameplayEffectExecute`, adds the three; a shield
 	 *                    recharging removes nothing, because `RemoveForHealing`
 	 *                    is asked for health alone
 	 * @return how much Fervour was really added, after the clamp at the maximum

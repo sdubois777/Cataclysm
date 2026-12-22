@@ -18,9 +18,9 @@ class AActor;
  *   taking 1% of your maximum health per second. +3% increased damage over time
  *   per point.
  *
- * WHY IT EXISTS. The Flagellant limb is built on the debuffs its holder carries
- * -- nine nodes, three of them keystones, and four vow options count them -- and
- * nothing in the limb or in the Fist put one on the Masochist. The audit of
+ * WHY IT EXISTS. The Flagellant limb is built on the debuffs its holder carries:
+ * its nodes and four vow options count, spend or copy them, and nothing else in
+ * the limb or in the Fist put one on the Masochist. The audit of
  * 2026-11-24 counted 49 of the 56 Demonic skill rows setting something alight,
  * so a Flagellant holding this carries one debuff whenever it fights. The audit of 2026-11-24 (Q3) recommended that
  * the burn hurt, and the owner accepted it: "Stigmata's self-burn hurts, 1% of

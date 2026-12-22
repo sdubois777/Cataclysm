@@ -434,7 +434,7 @@ bool FCataclysmFollowSpeedNobodysCreaturesTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// T7. A thrall's own slow still applies, on top of its commander's pace. Ground Down's 15% is the slow.
+// T7. A thrall's own slow still applies, on top of its commander's pace. A slow of both speeds by 15% is the slow.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFollowSpeedThrallsOwnSlowTest,
 	"Cataclysm.MinionFollowSpeed.AThrallsOwnSlowStillAppliesOnTopOfItsCommandersPace",
@@ -460,8 +460,8 @@ bool FCataclysmFollowSpeedThrallsOwnSlowTest::RunTest(const FString&)
 	}
 
 	// THE WORLD'S CLOCK IS A double IN UNREAL ENGINE 5.8, and the slow's end is a float.
-	Thrall->NoteGroundDown(15.0f, static_cast<float>(World->GetTimeSeconds()) + 30.0f);
-	TestEqual(TEXT("set-up: Ground Down takes 15% off its speed"), Thrall->SpeedMultiplier(), 0.85f, 0.0001f);
+	Thrall->NoteBothSpeedsSlowed(15.0f, static_cast<float>(World->GetTimeSeconds()) + 30.0f);
+	TestEqual(TEXT("set-up: the slow takes 15% off its speed"), Thrall->SpeedMultiplier(), 0.85f, 0.0001f);
 	Thrall->RefreshWalkSpeed();
 	TestEqual(TEXT("the slowed thrall walks at 0.85 times its commander's pace of 500"), FollowSpeedWalkOf(Thrall),
 			  0.85f * CommandedAtDesigned, 0.01f);

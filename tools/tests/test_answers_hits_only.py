@@ -26,7 +26,9 @@ SKILL_EFFECTS = SOURCE / "AbilitySystem" / "CataclysmSkillEffects.cpp"
 ENEMY_MODIFIERS_CSV = REPO_ROOT / "game" / "Data" / "EnemyModifiers.csv"
 
 HITS_ONLY = "Auras and damage over time do not set it off."
-PULSE_TEST = "!UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext())"
+# THE BLOW'S OWN MARK since the owner's Masochist tree edit of 2026-12-21, which is set for an aura's pulse and for damage
+# its dealer released as not a hit (`FCataclysmHitDelivery::NotAHit`). `test_the_mark_is_set_for_both` holds what sets it.
+PULSE_TEST = "!Hit.bIsAnAurasPulse"
 
 
 def without_comments(text: str) -> str:
@@ -48,6 +50,14 @@ def test_an_auras_pulse_is_told_by_the_skill_on_the_blows_context():
     assert found, "UCataclysmSkillEffects::IsAnAurasPulse was not found"
     assert re.fullmatch(r"\s*return Cast<const UCataclysmAuraSkill>\(Context\.GetAbilityInstance_NotReplicated\(\)\)"
                         r" != nullptr;\s*", found.group(1)), found.group(1)
+
+
+def test_the_mark_is_set_for_both():
+    """An aura's pulse and damage that is not a hit carry one mark, so whatever answers hits only refuses both."""
+    text = vital()
+    assert text.count("Hit.bIsAnAurasPulse =") == 1
+    assert re.search(r"Hit\.bIsAnAurasPulse = UCataclysmSkillEffects::IsAnAurasPulse\(Data\.EffectSpec\.GetContext\(\)\)"
+                     r"\s*\|\| UCataclysmSkillEffects::IsStampedNotAHit\(Data\.EffectSpec\);", text)
 
 
 def test_beguiling_charms_only_for_a_blow_that_is_neither_a_tick_nor_an_auras_pulse():

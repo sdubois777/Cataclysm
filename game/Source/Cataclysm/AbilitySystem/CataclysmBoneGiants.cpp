@@ -6,9 +6,11 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmRemains.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmStruckOnce.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Cataclysm.h"
@@ -21,6 +23,7 @@
 const TCHAR* UCataclysmBoneGiants::AbominationRisesStat = TEXT("abomination_rises");
 const TCHAR* UCataclysmBoneGiants::AbominationKillPercentLessStat = TEXT("abomination_kill_percent_less");
 const TCHAR* UCataclysmBoneGiants::BoneColossusStat = TEXT("bone_colossus");
+const TCHAR* UCataclysmBoneGiants::AbominationTagName = TEXT("Minion.Abomination");
 const TCHAR* UCataclysmBoneGiants::GiantTypeName = TEXT("BarrowGuard");
 
 namespace
@@ -134,6 +137,12 @@ int32 UCataclysmBoneGiants::StartedWithCount(const UWorld* World)
 	return Giants ? Giants->StartedCount : 0;
 }
 
+FGameplayTag UCataclysmBoneGiants::AbominationTag()
+{
+	static const FCataclysmNamedTag Named(AbominationTagName);
+	return Named.Get();
+}
+
 bool UCataclysmBoneGiants::IsAGiant(const ACataclysmMinion* Minion)
 {
 	if (!IsValid(Minion))
@@ -223,7 +232,6 @@ ACataclysmMinion* UCataclysmBoneGiants::RaiseAbomination(AActor* Player, const F
 	{
 		return nullptr;
 	}
-	FCataclysmGiantsOfAPlayer& Tally = Giants->TallyOf(Player);
 
 	// ITS 100 AFTER THE PLAYER'S RESERVE ROWS, since 2026-11-27: ruled by the coordinating session, "Route the Bone
 	// Colossus and the Abomination through ReserveFor, so reductions reach them." Asked with the giant's type tags,
@@ -234,44 +242,34 @@ ACataclysmMinion* UCataclysmBoneGiants::RaiseAbomination(AActor* Player, const F
 	// ROOM, MADE BY RELEASING THE OLDEST, but only when it can be made: what stays (the machines) and the reserve must fit.
 	if (!UCataclysmCommand::HasRoomToReserve(Player, Reserve))
 	{
-		const TArray<ACataclysmCharacterBase*> Releasable = UCataclysmCommand::ReleasableOldestFirst(Player);
-		float Staying = 0.0f;
-		for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Player))
-		{
-			const ACataclysmCharacterBase* Body = Cast<ACataclysmCharacterBase>(Follower);
-			if (Body && !Releasable.Contains(Body))
-			{
-				Staying += Body->ReservedFervourInAll();
-			}
-		}
-		if (Staying + Reserve > Pool->MaximumClassResource())
+		if (UCataclysmCommand::ReserveThatCannotBeReleased(Player) + Reserve > Pool->MaximumClassResource())
 		{
 			UE_LOG(LogCataclysm, Log, TEXT("ABOMINATION REFUSED: %s's pool of %.0f cannot hold its %.0f Fervour."),
 				   *Player->GetName(), Pool->MaximumClassResource(), Reserve);
 			return nullptr;
 		}
-		for (ACataclysmCharacterBase* Oldest : Releasable)
-		{
-			if (UCataclysmCommand::HasRoomToReserve(Player, Reserve))
-			{
-				break;
-			}
-			if (IsValid(Oldest))
-			{
-				UE_LOG(LogCataclysm, Log, TEXT("RELEASED: '%s' released '%s', which held %.0f Fervour back, to raise its "
-											   "Abomination."),
-					   *Player->GetName(), *Oldest->GetName(), Oldest->ReservedFervourInAll());
-				Oldest->Destroy();
-			}
-		}
+		// MADE ROOM, WHICH UNTIL 2026-12-21 DID NOTHING HERE though its sentence said "released to make room for another":
+		// the loop a take uses, so each release detonates as it goes, all of them one group.
+		// IT COUNTS AS RISEN WHILE THEY GO, because their blasts kill, every kill comes back through `NoteDeath`, and the
+		// count that raised this one is still reached there: without this a second would rise inside the first's releases.
+		Giants->TallyOf(Player).bAbominationRose = true;
+		FCataclysmStruckOnce Together;
+		UCataclysmCommand::ReleaseOldestUntil(
+			Player, Reserve, [Player, Reserve] { return UCataclysmCommand::HasRoomToReserve(Player, Reserve); }, &Together,
+			TEXT("to raise its Abomination"));
 	}
 
+	// ASKED FOR AFTER THE RELEASES, whose kills it already counts, and which may have grown the map it stands in.
+	FCataclysmGiantsOfAPlayer& Tally = Giants->TallyOf(Player);
 	ACataclysmMinion* Abomination = ACataclysmMinion::Spawn(Player, Where, /*Lifetime=*/60.0f, /*bBurns=*/false,
 															 GiantTypeName);
 	if (!Abomination)
 	{
+		Tally.bAbominationRose = false;
 		return nullptr;
 	}
+	// ITS OWN TAG, which its health is asked with below and again at each kill it grows by (`NoteDeath`).
+	Abomination->TypeTags.AddTag(AbominationTag());
 	// IT STANDS UNTIL THE FLOOR IS LEFT: the engine's lifespan of nought never expires, as a permanent raise's.
 	Abomination->SetLifeSpan(0.0f);
 	// AND ITS FIGURES ARE THE DEAD'S, NOT ITS TYPE ROW'S, so they do not follow the row live (step 3, 2026-12-20): its

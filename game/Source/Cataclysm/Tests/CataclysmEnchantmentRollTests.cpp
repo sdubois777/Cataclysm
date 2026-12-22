@@ -119,7 +119,10 @@ namespace CataclysmEnchantmentRollTest
 	// (`tools/apply_code_built_rows_batch13_2026_12_21.py`): Flashpoint's "2-3 more times",
 	// Impale's "150%-250%", Tether's "3-4 enemies" and Quietus's "30%-50%"; the other three
 	// state single figures.
-	constexpr int32 StatedRanges = 446;
+	// 448 SINCE A SECOND ENCHANTMENT FOR TEN HEAVY SKILLS THAT HAD ONE, 2026-12-22
+	// (`tools/apply_code_built_rows_batch14_2026_12_22.py`): Emberpierce's "60%-80%" and
+	// Compel's "2-3 more enemies"; the other eight state single figures.
+	constexpr int32 StatedRanges = 448;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

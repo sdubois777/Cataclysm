@@ -111,8 +111,9 @@ namespace
 	 * applied it on 2026-12-21. The classes the six were drafted as are the Shadow (Death), Virion (Pestilence), Vampire
 	 * (Famine), Nephilim (Celestial), Agent of Chaos (Chaos) and Singularity (Void). On 2026-11-17 none of them had a line,
 	 * so all six stood on `Default`. The Shadow has had one since 2026-11-26 and the Singularity since 2026-12-21, so
-	 * Morwen and Ysolde name theirs. NO POINTS IN A TREE FOR ANY OF THE SIX: the Shadow's tree is in the game and Morwen's
-	 * points in it are a later piece; the other five classes have no tree.
+	 * Morwen and Ysolde name theirs. NO POINTS IN A TREE FOR ANY OF THE SIX: the Shadow's tree is in the game, and since
+	 * 2026-12-22 the first stage of the Singularity's; Morwen's points in the one and Ysolde's in the other are a later piece.
+	 * The other four classes have no tree.
 	 *
 	 * A CLASS WITH NO LINE WOULD NOT FAIL: every stat it does not name is the shared line's, so a misspelt class is
 	 * `Default` in silence. `tools/tests/test_stalker_kit_rows.py` asks that each class named here has a line.

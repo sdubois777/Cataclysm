@@ -30,6 +30,7 @@
 #include "AbilitySystem/CataclysmSharedBuffs.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 // For the side a body's pass-through bit is read from. Issue #2861.
 #include "AbilitySystem/CataclysmTeams.h"
@@ -37,6 +38,8 @@
 #include "AbilitySystem/CataclysmTauntAura.h"
 // For Chronomancer's Time-Lock's temporal rift, which appears by itself. Ruled 2026-10-19.
 #include "AbilitySystem/CataclysmTimeLockRift.h"
+// WADE IN, which this file's step runs. The owner's Ravager tree edit, 2026-12-21.
+#include "AbilitySystem/CataclysmWadeIn.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmTimerSpread.h"
@@ -47,6 +50,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "PhysicsEngine/BodyInstance.h"
 #include "TimerManager.h"
 #include "UObject/SoftObjectPath.h"
 
@@ -85,6 +90,39 @@ void ACataclysmCharacterBase::WearBodyBeforeComponentsRegister(const TCHAR* Body
 	}
 }
 
+void ACataclysmCharacterBase::BringBodyPartsAlong(USceneComponent* /*MovedComponent*/, EUpdateTransformFlags /*MovedHow*/,
+												  ETeleportType /*MovedAs*/)
+{
+	USkeletalMeshComponent* MeshComponent = GetMesh();
+	const FBodyInstance* RootPart =
+		MeshComponent && MeshComponent->IsPhysicsStateCreated() ? MeshComponent->GetBodyInstance() : nullptr;
+	if (!RootPart || !RootPart->IsValidBodyInstance() || RootPart->InstanceBoneIndex == INDEX_NONE)
+	{
+		return;
+	}
+
+	// WHERE A SEARCH FINDS THE PART, against where the body has it. One part stands for all, because a move takes all of
+	// them along by the same distance. A turn on the spot is not measured: its parts wait for the physics step.
+	const FVector InTheScene =
+		RootPart->GetUnrealWorldTransform(/*bWithProjection=*/true, /*bForceGlobalPose=*/true).GetLocation();
+	const FVector OnTheBody = MeshComponent->GetBoneTransform(RootPart->InstanceBoneIndex).GetLocation();
+	if (FVector::DistSquared(InTheScene, OnTheBody) > FMath::Square(BodyPartsMayLagCm))
+	{
+		MeshComponent->UpdateKinematicBonesToAnim(MeshComponent->GetComponentSpaceTransforms(), ETeleportType::TeleportPhysics,
+												  /*bNeedsSkinning=*/false, EAllowKinematicDeferral::DisallowDeferral);
+	}
+}
+
+/**
+ * FOR ONE MEASURING RUN ONLY, so that the same package can be played with the hand-over once a frame and without it. Issue
+ * #3032. It goes out of the code when the gain is measured. Read when a character begins play.
+ */
+static TAutoConsoleVariable<int32> CVarBodyPartsOnceAFrame(
+	TEXT("Cataclysm.BodyPartsOnceAFrame"), 1,
+	TEXT("1: the body parts of a character that begins play from now on go to the physics scene once a frame. "
+		 "0: after every move and every pose. For one measuring run of issue #3032."),
+	ECVF_Default);
+
 void ACataclysmCharacterBase::BeginPlay()
 {
 	Super::BeginPlay();
@@ -92,6 +130,19 @@ void ACataclysmCharacterBase::BeginPlay()
 	// WHICH BODIES THIS ONE PASSES THROUGH, from the side its constructor gave it: the player's, and nought for a
 	// creature. Issue #2861. A summoned minion is given its side after this, and `SetGenericTeamId` writes it again.
 	RefreshPassThroughBody();
+
+	// ITS BODY PARTS GO TO THE PHYSICS SCENE ONCE A FRAME, every character's together, and after a jump at once. Issue
+	// #3032. See `BodyPartsMayLagCm`. The two lines belong together: without the second, a jump leaves the parts behind.
+	//
+	// ONLY IN A WORLD THAT STEPS ITS PHYSICS, as the game's does. In one that does not, which is almost every automation
+	// test's, the parts would wait for a step that never comes.
+	USkeletalMeshComponent* MeshComponent = GetMesh();
+	if (MeshComponent && GetWorld() && GetWorld()->bShouldSimulatePhysics
+		&& CVarBodyPartsOnceAFrame.GetValueOnGameThread() != 0)
+	{
+		MeshComponent->bDeferKinematicBoneUpdate = true;
+		MeshComponent->TransformUpdated.AddUObject(this, &ACataclysmCharacterBase::BringBodyPartsAlong);
+	}
 
 	// A REPEATING TIMER RATHER THAN A TICK. This is the only per-frame work any
 	// of these characters would have and it does not need a frame. The base
@@ -266,8 +317,8 @@ void ACataclysmCharacterBase::RegenerationStep()
 	}
 
 	// AND FERVOUR MAY ARRIVE FROM THE PASSAGE OF TIME ALONE. Issue #1008. The
-	// Masochist's Low Life keystone reads "While at or below 35% health you gain
-	// 10 Fervour per second", and it is the first thing that fills the pool
+	// Masochist's Bloodletting reads "While you are at or below 50% health, you
+	// gain 0.5 Fervour per second per point", and it fills the pool
 	// without health having moved at all.
 	//
 	// A FIFTH JOB ON THIS STEP RATHER THAN A TIMER OF ITS OWN, for the reason
@@ -325,6 +376,10 @@ void ACataclysmCharacterBase::RegenerationStep()
 		// those starting nodes, and its return value is dropped as every call above it is.
 		UCataclysmFervour::KillDecayStep(UCataclysmTargeting::AbilitySystemOf(this), UCataclysmRegeneration::StepSeconds);
 
+		// AND THE SINGULARITY'S, 2026-12-21: 5 a second once 4 seconds have passed without a move of an enemy or a hit on a
+		// Boss. A rule of its own beside the two above, and nought for every character without that class's starting node.
+		UCataclysmFervour::MoveDecayStep(UCataclysmTargeting::AbilitySystemOf(this), UCataclysmRegeneration::StepSeconds);
+
 		// AND THE SHARES OF EARLIER SPENDS THAT CINDERS KEPT RETURNS, once due (the Death trees' slice C3c, 2026-11-25).
 		// Nothing for a character with none waiting. Its return value is dropped as every call above it is.
 		if (UCataclysmAbilitySystemComponent* Returning =
@@ -342,6 +397,10 @@ void ACataclysmCharacterBase::RegenerationStep()
 		// carries, and once a second what each second pays. Nothing for a character without the keystone, whose
 		// record is cleared. Its return value is dropped as every call above it is.
 		FCataclysmSiphon::Step(this, UCataclysmRegeneration::StepSeconds);
+
+		// AND WADE IN, once a second damage over time to every enemy near (the owner's Ravager tree edit, 2026-12-21).
+		// Nothing for a character without the option. Its return value is dropped as every call above it is.
+		FCataclysmWadeIn::Step(this, UCataclysmRegeneration::StepSeconds);
 
 		// AND THE WAR CLASSES' DECAY, OUT OF COMBAT RATHER THAN OUT OF CONTACT. Slice C, 2026-11-24: the Bulwark's
 		// "your Fervour decays slowly out of combat" (5 a second, the owner's Q21) and the Berserker's "decays at 10 per
@@ -361,15 +420,15 @@ void ACataclysmCharacterBase::RegenerationStep()
 	}
 
 	// AND A CHARACTER LOW ENOUGH ON HEALTH MAY RELEASE A NOVA. Issue #1050.
-	// The Masochist's Unstable Aura reads "While at or below 10% health, you
-	// release a nova every 5 seconds dealing damage equal to 1% of your
-	// missing health per point to enemies within 6 metres", and it is the
-	// only thing in the game that DEALS damage without the character acting.
+	// The Masochist's Unstable Aura reads "While you are at or below 50% health,
+	// you release a nova every 3 seconds dealing 10% of your weapon damage per
+	// point to enemies within 6 metres. It is not a hit". It deals damage without
+	// the character acting.
 	//
 	// A SIXTH JOB ON THIS STEP RATHER THAN A TIMER OF ITS OWN, for the reason
 	// the debt and the Fervour above both give: this already runs several
 	// times a second, and a timer per character is one more thing to cancel
-	// when one dies. The five second interval is kept by a timestamp on the
+	// when one dies. The three second interval is kept by a timestamp on the
 	// ability system component rather than by how often this is called.
 	//
 	// IT REFUSES A CORPSE ITSELF rather than sitting inside the branch above.
@@ -389,8 +448,8 @@ void ACataclysmCharacterBase::RegenerationStep()
 	//
 	// A SEVENTH JOB ON THIS STEP RATHER THAN A TIMER OF ITS OWN, for the reason
 	// every one above gives. Its three second interval is kept by a timestamp on
-	// the ability system component, separate from the nova's five, so a
-	// character holding both nodes runs each at its own rate.
+	// the ability system component, separate from the nova's own, so neither
+	// node's release sets the other's back.
 	//
 	// AFTER THE NOVA AND NOT BEFORE IT, though nothing today depends on the
 	// order: they touch different things, one dealing damage and one applying a
@@ -398,6 +457,22 @@ void ACataclysmCharacterBase::RegenerationStep()
 	//
 	// IT REFUSES A CORPSE ITSELF, the same as the nova and for the same reason.
 	UCataclysmContagion::AuraStep(this);
+
+	// AND WHAT A CHARACTER DOES EVERY SECOND BECAUSE A SECOND HAS PASSED, on one clock, so that all of it happens in the
+	// same moment and in this order. The owner's Masochist tree edit of 2026-12-21. Doctrine Made Flesh: "Every second,
+	// every debuff on you except a stun or Madness is also put on each enemy within 6 metres, for 2 seconds."
+	if (UCataclysmAbilitySystemComponent* EachSecond =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(this));
+		EachSecond && EachSecond->CountTowardTheNextSecond(UCataclysmRegeneration::StepSeconds))
+	{
+		UCataclysmContagion::CopyEveryDebuff(this);
+		// AFTER THE COPIES, so that Doctrine of Pain counts what they have just laid.
+		UCataclysmNova::EachSecond(this);
+	}
+
+	// AND A RUNNING BUFF THAT COUNTS THE FERVOUR HELD COUNTS IT AGAIN, because what counts as held moves with health too:
+	// Low Life, the same tree edit.
+	UCataclysmSkillTemplate::RecountFervourHeld(this);
 
 	// AND THE DEBUFFS ON A CHARACTER MAY BE HELD STILL RATHER THAN COUNTING
 	// DOWN. Issue #1070. The Masochist's Ceaseless Penance reads "Debuffs on you
@@ -546,6 +621,12 @@ void ACataclysmCharacterBase::RegenerationStep()
 	// the Ground Pound is, so an enemy walking in is caught a quarter of a second late at worst; the call answers
 	// nought for every character holding no such row and refuses a corpse itself. Its return value is for tests.
 	UCataclysmTimeLockRift::Step(this);
+
+	// AND A CHARACTER THAT ANOTHER'S DAMAGE OVER TIME IS ENOUGH TO KILL TAKES ALL OF IT NOW. Flagellant, the owner's
+	// Masochist tree edit of 2026-12-21. ASKED OF THE ONE THAT CARRIES IT, because four things can make it true at any
+	// moment: its health falls, the damage over time on it grows, and either of the two gains a debuff the other carries.
+	// So it dies a quarter of a second late at worst. It refuses a corpse itself; its return value is for tests.
+	UCataclysmSkillEffects::DealAtOnceWhatWouldKill(this);
 
 	// AND WHATEVER A SUBCLASS KEEPS THAT MUST BE ASKED FOR AGAIN AS TIME PASSES.
 	// Issue #1821. LAST, so it sees this step's movement sample and every write

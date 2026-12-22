@@ -59,7 +59,8 @@ public:
 	 *
 	 * REFUSED, in this order, for: no character or no time; an enemy whose health is above the instigator's ceiling,
 	 * `UCataclysmSkillEffects::CrowdControlRefusedByHealthCeiling`; a duration crowd-control resistance takes to
-	 * nothing. NOT refused for a boss, nor inside the stun window, and a silence that lands opens no window.
+	 * nothing; a target immune to it. The target is told of the last two. NOT refused for a boss, nor inside the stun
+	 * window, and a silence that lands opens no window.
 	 *
 	 * @return whether the target is now silenced
 	 */

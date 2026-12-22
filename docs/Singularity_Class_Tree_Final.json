@@ -1,0 +1,2568 @@
+{
+  "version": "1.0",
+  "metadata": {
+    "name": "Singularity Class Tree",
+    "description": "Approved by the owner on 2026-12-21. Void class: it moves enemies, and it is paid for enemies that stand near each other.",
+    "createdAt": "2026-12-22T02:41:11.000Z",
+    "updatedAt": "2026-12-22T02:41:11.000Z",
+    "pointBudget": 230
+  },
+  "viewport": {
+    "x": 1200.0,
+    "y": 200.0,
+    "zoom": 0.45
+  },
+  "nodes": [
+    {
+      "id": "basic_spine_000",
+      "position": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Fervour",
+        "description": "Each enemy you move (pull, push or knock down, steady pulls included) generates 2 Fervour, at most once a second for each enemy. Your hits on a Boss generate 1 each. While you have this, Fervour decays at 5 per second after 4 seconds without either.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_001",
+      "position": {
+        "x": -141.8,
+        "y": -66.5
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Gravity",
+        "description": "+1% increased damage per point, and another +1% per point against staggered enemies. Pulling, pushing or knocking down an enemy staggers it for 1 second. A steady pull does not.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 12
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_002",
+      "position": {
+        "x": 155.0,
+        "y": -22.5
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Carried Along",
+        "description": "+2% increased Movement Speed per point for 4 seconds after you move an enemy.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_003",
+      "position": {
+        "x": -273.1,
+        "y": 16.0
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Weight Behind It",
+        "description": "+2% increased damage per point for 4 seconds after you move an enemy.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 12
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_004",
+      "position": {
+        "x": -375.7,
+        "y": -260.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Wide Field",
+        "description": "+2% increased Area of Effect per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 10
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_005",
+      "position": {
+        "x": 229.8,
+        "y": 148.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Falling Faster",
+        "description": "+1% increased Attack Speed per point, and another +1% per point for 4 seconds after you use your Movement skill.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 10
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_006",
+      "position": {
+        "x": -399.2,
+        "y": 3.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Inflow",
+        "description": "+5% increased Fervour gained per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_007",
+      "position": {
+        "x": 442.4,
+        "y": 114.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Stress Fractures",
+        "description": "+1% Critical Strike Chance per point, and another +1% per point against staggered enemies.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_008",
+      "position": {
+        "x": -436.6,
+        "y": 105.2
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Greater Mass",
+        "description": "Each Elite or stronger enemy you move generates 0.5 more Fervour per point, at most once a second for each enemy.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_009",
+      "position": {
+        "x": 289.2,
+        "y": 275.3
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Afterglow",
+        "description": "Your Fervour starts to decay 1 second later per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_spine_010",
+      "position": {
+        "x": -277.9,
+        "y": 221.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Stored Force",
+        "description": "+1% increased damage per point for every full 20 Fervour you hold.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_spine_001",
+      "position": {
+        "x": 83.6,
+        "y": -288.1
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Mutual Attraction",
+        "description": "When you hit an enemy, every other enemy within 4 metres of it is pulled up to 2 metres toward it, at most once every 2 seconds. When you hit several at once, the pull goes toward the one nearest the centre of the strike. Earlier pulls and pushes do not shorten this pull, and it does not shorten later ones.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_spine_002",
+      "position": {
+        "x": -276.7,
+        "y": -122.7
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Long Horizon",
+        "description": "Enemies you move have 40% reduced Movement Speed for 3 seconds, and cannot charge, leap, dash or blink while that lasts. A Boss is slowed but keeps its own moves.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_spine_003",
+      "position": {
+        "x": -43.2,
+        "y": 210.6
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Collapsing Star",
+        "description": "An area skill that deals damage, used at full Fervour, spends it all, first pulls every enemy in an area twice as wide to its centre, and deals 1% more damage for each Fervour spent. Earlier pulls and pushes do not shorten this pull, and it does not shorten later ones.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_stem0",
+      "position": {
+        "x": -514.6,
+        "y": 155.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Shoulder to Shoulder",
+        "description": "+2% increased damage per point against an enemy that has another enemy within 2 metres of it.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_stem1",
+      "position": {
+        "x": -606.0,
+        "y": 181.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Off Balance",
+        "description": "Enemies you stagger stay staggered 15% longer per point. At 6 points: they are also rooted for 0.5 seconds.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_stem2",
+      "position": {
+        "x": -352.3,
+        "y": 358.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "No Room to Swing",
+        "description": "+1.5% Damage Reduction per point against staggered enemies.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_a0",
+      "position": {
+        "x": -693.9,
+        "y": 265.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Packed Tight",
+        "description": "+1% increased damage per point for each other enemy within 2 metres of the enemy you hit, up to 4.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 12
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_a1",
+      "position": {
+        "x": -782.2,
+        "y": 329.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "No Room to Dodge",
+        "description": "+1.5% Critical Strike Chance per point against an enemy that has two or more other enemies within 2 metres of it.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 10
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_a2",
+      "position": {
+        "x": -834.2,
+        "y": 440.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Bone on Bone",
+        "description": "+1% Critical Strike Multiplier per point for each other enemy within 2 metres of the enemy you hit, up to 4.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_b0",
+      "position": {
+        "x": -670.1,
+        "y": -6.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "All on One",
+        "description": "+2% increased damage per point for hits that strike only one enemy.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_b1",
+      "position": {
+        "x": -639.0,
+        "y": -154.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "In the Thick",
+        "description": "+1% increased Attack Speed per point while three or more enemies are within 8 metres of you.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_b2",
+      "position": {
+        "x": -576.5,
+        "y": -282.6
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Fed by Many",
+        "description": "+0.5% Life Leech per point while three or more enemies are within 8 metres of you.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_c0",
+      "position": {
+        "x": -422.8,
+        "y": 414.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Long Grip",
+        "description": "Harmful effects you put on enemies last 4% longer per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_a_c1",
+      "position": {
+        "x": -503.7,
+        "y": 460.0
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Everything Feeds It",
+        "description": "Each enemy you move restores 0.05% of your maximum health per point, at most once a second for each enemy.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_a_kA",
+      "position": {
+        "x": -899.6,
+        "y": 517.3
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Crushed Together",
+        "description": "An enemy you pull or push takes 10% of your weapon damage for each other enemy within 2 metres of it once all the enemies of that pull or push have stopped, up to 10 enemies, at most once a second. A steady pull deals half as much, and another pull or push in the same second adds the other half. This is not a hit.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_a_kB",
+      "position": {
+        "x": -504.3,
+        "y": -396.1
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Shared Burden",
+        "description": "When a hit of yours strikes only one enemy, every other enemy within 2 metres of it takes 50% of that hit's damage. This is not a hit. With One Body this does nothing: the hit already strikes them.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_a_kC",
+      "position": {
+        "x": -594.9,
+        "y": 494.6
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Common Fate",
+        "description": "When you slow, hold, silence, stun, frighten or knock down an enemy, every other enemy within 2 metres of it suffers the same. This does not pass on again.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_stem0",
+      "position": {
+        "x": -237.5,
+        "y": -261.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Wider Ring",
+        "description": "+2% increased Area of Effect per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_stem1",
+      "position": {
+        "x": -256.5,
+        "y": -495.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Ground Gives Way",
+        "description": "+3% increased damage per point for area skills.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_stem2",
+      "position": {
+        "x": -114.4,
+        "y": -608.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Quick Return",
+        "description": "+3% increased Cooldown Reduction per point for area skills.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_a0",
+      "position": {
+        "x": -227.0,
+        "y": -733.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Toward the Middle",
+        "description": "+3% increased damage per point to enemies in the inner half of an area you strike.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_a1",
+      "position": {
+        "x": -30.2,
+        "y": -995.3
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Lasting Ground",
+        "description": "Areas your skills leave on the ground last 5% longer per point, and enemies inside them take 1% increased damage from you per point. At 8 points: an enemy that enters one is staggered.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_a2",
+      "position": {
+        "x": 312.8,
+        "y": -1165.5
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Dead Centre",
+        "description": "+2% Critical Strike Chance per point for area skills against staggered enemies.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_b0",
+      "position": {
+        "x": -400.9,
+        "y": -418.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "What They Weighed",
+        "description": "Each enemy you kill generates 0.5 Fervour per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_b1",
+      "position": {
+        "x": -400.7,
+        "y": -763.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "What Is Left",
+        "description": "Each enemy you kill restores 0.5% of your maximum mana per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_b2",
+      "position": {
+        "x": -44.9,
+        "y": -1148.6
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "The Gap It Left",
+        "description": "+3% increased damage per point against enemies within 4 metres of an enemy you killed in the last 3 seconds.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_c0",
+      "position": {
+        "x": 30.5,
+        "y": -651.2
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Curved Flight",
+        "description": "+2% increased damage and +3% increased range per point for projectile skills.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_b_c1",
+      "position": {
+        "x": 168.8,
+        "y": -634.5
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Drawn Fire",
+        "description": "+4% increased damage per point for projectile skills against staggered enemies.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_b_kA",
+      "position": {
+        "x": 753.0,
+        "y": -1169.7
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Heavy Centre",
+        "description": "Your area skills deal more damage the nearer an enemy is to their centre: 50% more in the middle, falling evenly to no extra damage at the edge.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_b_kB",
+      "position": {
+        "x": 547.0,
+        "y": -1238.8
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Infall",
+        "description": "When you kill an enemy, every enemy within 4 metres of it is pulled to where it fell. Earlier pulls and pushes do not shorten this pull, and it does not shorten later ones.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_b_kC",
+      "position": {
+        "x": 310.4,
+        "y": -576.7
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Lens",
+        "description": "Until they first hit, your projectiles turn toward the enemy ahead of them, within 5 metres, that has the most other enemies within 2 metres of it. They pass through staggered enemies.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_stem0",
+      "position": {
+        "x": 348.5,
+        "y": -59.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Cut Off",
+        "description": "+2% increased damage per point against an enemy with no other enemy within 4 metres of it.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_stem1",
+      "position": {
+        "x": 557.1,
+        "y": -24.2
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Strain",
+        "description": "+3% increased damage per point against Elite and stronger enemies while they are staggered.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_stem2",
+      "position": {
+        "x": 603.9,
+        "y": -135.2
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Broken Guard",
+        "description": "Your hits ignore 3% of a staggered enemy's Armor per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_a0",
+      "position": {
+        "x": 755.9,
+        "y": 132.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Pulled Short",
+        "description": "When your pull or push falls short of its full distance, you gain 0.5 Fervour per point, at most once a second. A steady pull never falls short.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 10
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_a1",
+      "position": {
+        "x": 940.8,
+        "y": 326.2
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Pull Against",
+        "description": "+1.5% Critical Strike Chance per point against Elite and stronger enemies.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_a2",
+      "position": {
+        "x": 1092.7,
+        "y": 512.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "One to Face",
+        "description": "+1% Damage Reduction per point against Elite and stronger enemies.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_b0",
+      "position": {
+        "x": 556.5,
+        "y": 162.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Nothing to Hold",
+        "description": "+4% Critical Strike Multiplier per point against an enemy with no other enemy within 4 metres of it.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_b1",
+      "position": {
+        "x": 741.7,
+        "y": 440.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "No Help Coming",
+        "description": "+3% increased damage per point against Bosses.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_b2",
+      "position": {
+        "x": 927.7,
+        "y": 678.7
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Without Rest",
+        "description": "+1% increased Attack Speed per point for 2 seconds after you hit a Boss.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_c0",
+      "position": {
+        "x": 602.8,
+        "y": -248.2
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Down Hard",
+        "description": "+3% increased damage per point for Heavy skills against staggered enemies. At 8 points: your Heavy skills stagger the enemies they hit.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_c_c1",
+      "position": {
+        "x": 543.8,
+        "y": -368.0
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Landed On",
+        "description": "+3% increased damage per point against enemies your Movement skill hit in the last 4 seconds.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_c_kA",
+      "position": {
+        "x": 1236.8,
+        "y": 636.7
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Spent Distance",
+        "description": "When your pull or push falls short of its full distance, the enemy takes 25% of your weapon damage for each metre it fell short, at most once a second. Earlier pulls and pushes within 5 seconds, walls, other enemies and Crowd Control Resistance make it fall short; a steady pull never does. This is not a hit.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_c_kB",
+      "position": {
+        "x": 1145.8,
+        "y": 721.8
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "A Crowd of One",
+        "description": "A Boss, and any enemy with no other enemy within 4 metres of it, counts as having at least 4 other enemies within 2 metres of it. Lens, Binary, Pressed Too Close, Cut Off and Nothing to Hold count real enemies only.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_c_kC",
+      "position": {
+        "x": 441.0,
+        "y": -484.2
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Heavy Landing",
+        "description": "An enemy you pull or push 3 metres or more is knocked down for 1 second where it stops. A Boss you pull or push any distance takes 10% increased damage from all sources for 3 seconds instead. A steady pull does neither.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "capstone_25",
+      "position": {
+        "x": -1485.0,
+        "y": 0.0
+      },
+      "type": "capstone",
+      "data": {
+        "kind": "capstone",
+        "name": "The First Collapse",
+        "description": "Unlocks at 25 points spent. Choose one. The choice is permanent.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1,
+        "isDecision": true,
+        "options": [
+          {
+            "name": "Lasting Pull",
+            "description": "After your area skills strike, they keep drawing the enemies in their area to its centre at 1.5 metres per second for 2 seconds."
+          },
+          {
+            "name": "Heaviest Body",
+            "description": "Your pulls go toward the strongest enemy within 6 metres of their centre instead, and an area skill that pulls before it strikes then strikes there. That enemy counts as pulled but stays where it is; when a pull catches only that enemy, it moves as usual."
+          },
+          {
+            "name": "Pressed Too Close",
+            "description": "For 3 seconds after you hit an enemy, each of its hits on you has a 3% chance for each other enemy within 2 metres of it, up to 10 enemies, to strike one of them instead."
+          }
+        ],
+        "selectedOption": null,
+        "threshold": 25
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "capstone_50",
+      "position": {
+        "x": -1485.0,
+        "y": -240.0
+      },
+      "type": "capstone",
+      "data": {
+        "kind": "capstone",
+        "name": "The Second Collapse",
+        "description": "Unlocks at 50 points spent. Choose one. The choice is permanent.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1,
+        "isDecision": true,
+        "options": [
+          {
+            "name": "Binary",
+            "description": "Your area skills strike at two centres: their own, and the enemy within 8 metres of that centre that has the most other enemies within 2 metres of it. Each strike deals 35% less damage. With no enemy there, the skill strikes once, at full damage."
+          },
+          {
+            "name": "Freefall",
+            "description": "When you use a melee attack with no enemy in its reach, you first move at once to the nearest enemy within 8 metres, at most once every 3 seconds."
+          },
+          {
+            "name": "Quick in the Press",
+            "description": "A skill that hits takes 2% off the remaining cooldown of your other skills for each other enemy within 2 metres of the most crowded enemy it hit, up to 10 enemies. This happens once for each use of the skill, and not for your basic attack."
+          }
+        ],
+        "selectedOption": null,
+        "threshold": 50
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "capstone_100",
+      "position": {
+        "x": -1485.0,
+        "y": -480.0
+      },
+      "type": "capstone",
+      "data": {
+        "kind": "capstone",
+        "name": "The Third Collapse",
+        "description": "Unlocks at 100 points spent. Choose one. The choice is permanent.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1,
+        "isDecision": true,
+        "options": [
+          {
+            "name": "Inversion",
+            "description": "Your pulls push enemies away instead, just as far, except when a skill pulls before it strikes. An enemy you push into a wall or another enemy takes 150% of your weapon damage, at most once a second. It is also stunned for 1 second, unless it is a Boss, or a stun, knockdown, fear or Madness landed on it in the last 5 seconds. A steady push deals half as much and does not stun, and another push in the same second adds the other half. This is not a hit."
+          },
+          {
+            "name": "Fixed Star",
+            "description": "While you stand still, every enemy within 10 metres is drawn toward you at 1.5 metres per second, and enemies within 3 metres of you take 30% more damage from you."
+          },
+          {
+            "name": "Slow Crush",
+            "description": "An enemy you hit is crushed for 3 seconds: each second it takes 4% of that hit's damage for each other enemy within 2 metres of it at that moment, up to 10 enemies. Only a larger hit replaces it. This is not a hit."
+          }
+        ],
+        "selectedOption": null,
+        "threshold": 100
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "capstone_200",
+      "position": {
+        "x": -1485.0,
+        "y": -720.0
+      },
+      "type": "capstone",
+      "data": {
+        "kind": "capstone",
+        "name": "The Final Collapse",
+        "description": "Unlocks at 200 points spent. Choose one. The choice is permanent.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1,
+        "isDecision": true,
+        "options": [
+          {
+            "name": "Black Star",
+            "description": "Your area skills strike half as wide and deal twice the damage. Every enemy in the part they gave up is first pulled into what is left. Earlier pulls and pushes do not shorten this pull, and it does not shorten later ones."
+          },
+          {
+            "name": "Satellite",
+            "description": "An area skill you aim strikes where you aimed it, then circles you at 5 metres for 4 seconds, striking again once a second for 30% of its damage."
+          },
+          {
+            "name": "One Body",
+            "description": "A hit on an enemy also strikes every other enemy within 2 metres of it for the same damage, without the skill's other effects, and passes on from each. One use of a skill or of your basic attack strikes no enemy twice this way, and none it struck itself. A hit that only repeats an earlier one, as with Hollow Edge, does not pass on."
+          }
+        ],
+        "selectedOption": null,
+        "threshold": 200
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_stem0",
+      "position": {
+        "x": 207.8,
+        "y": 401.6
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Heavier",
+        "description": "+1% increased Maximum Health and +1% increased Armor per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 12
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_stem1",
+      "position": {
+        "x": 134.0,
+        "y": 538.8
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Slow to Move",
+        "description": "+3 Crowd Control Resistance per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 10
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_stem2",
+      "position": {
+        "x": 41.0,
+        "y": 642.9
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Held Weight",
+        "description": "+1% Damage Reduction per point while you hold 50 or more Fervour.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_a0",
+      "position": {
+        "x": 263.7,
+        "y": 580.0
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Room Inside",
+        "description": "+5 maximum Fervour per point.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 10
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_a1",
+      "position": {
+        "x": 388.4,
+        "y": 511.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Deep Layers",
+        "description": "+1% increased Armor per point for every full 20 Fervour you hold.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_a2",
+      "position": {
+        "x": 481.0,
+        "y": 421.3
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Warm Core",
+        "description": "You regenerate 0.25% of your maximum health each second per point while you hold 50 or more Fervour.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_d_kA",
+      "position": {
+        "x": 549.7,
+        "y": 330.3
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Dense Matter",
+        "description": "You cannot be pulled, pushed or knocked down, and you take 1% less damage for every 5 Fervour you hold, up to 25%.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_b0",
+      "position": {
+        "x": -149.1,
+        "y": 732.4
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Bent Light",
+        "description": "+1.5% Damage Reduction per point against ranged attacks and spells.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 8
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_b1",
+      "position": {
+        "x": -349.7,
+        "y": 773.3
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Turned Aside",
+        "description": "+1.5% evasion chance per point against enemies more than 6 metres from you.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_b2",
+      "position": {
+        "x": -600.7,
+        "y": 727.3
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Far Light",
+        "description": "+3% increased damage per point against enemies more than 6 metres from you.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_d_kB",
+      "position": {
+        "x": -815.6,
+        "y": 641.6
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Orbit",
+        "description": "An enemy projectile that comes within 2 metres of you is caught and circles you, at most one every 2 seconds and 3 at once. Each deals 100% of your weapon damage to the first enemy within 3 metres of you. This is not a hit.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_c0",
+      "position": {
+        "x": -89.8,
+        "y": 499.7
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Falling Forward",
+        "description": "+3% increased Cooldown Reduction per point for your Movement skill.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "basic_d_c1",
+      "position": {
+        "x": -244.6,
+        "y": 590.1
+      },
+      "type": "basic",
+      "data": {
+        "kind": "basic",
+        "name": "Braced for Landing",
+        "description": "+1.5% Damage Reduction per point for 3 seconds after you use your Movement skill.",
+        "currentPoints": 0,
+        "color": "#94a3b8",
+        "maxPoints": 6
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "keystone_d_kC",
+      "position": {
+        "x": -423.2,
+        "y": 647.6
+      },
+      "type": "keystone",
+      "data": {
+        "kind": "keystone",
+        "name": "Slingshot",
+        "description": "Each enemy you move takes 0.3 seconds off the remaining cooldown of your Movement skill, at most once a second for each enemy and for at most 5 enemies a second.",
+        "currentPoints": 0,
+        "color": "#cbd5e1",
+        "maxPoints": 1
+      },
+      "measured": {
+        "width": 16,
+        "height": 16
+      },
+      "selected": false,
+      "dragging": false
+    }
+  ],
+  "uiElements": [
+    {
+      "id": "ui_textLabel_frame_1",
+      "type": "ui_textLabel",
+      "position": {
+        "x": -90.0,
+        "y": 1330.0
+      },
+      "zIndex": -1,
+      "dragHandle": ".ui-drag-handle",
+      "data": {
+        "kind": "ui_textLabel",
+        "color": "#e2e8f0",
+        "opacity": 0.7,
+        "text": "SINGULARITY",
+        "fontSize": 22
+      },
+      "measured": {
+        "width": 132,
+        "height": 33
+      },
+      "selected": false,
+      "dragging": false
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_1",
+      "source": "basic_spine_000",
+      "target": "basic_spine_001",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 1
+      },
+      "selected": false
+    },
+    {
+      "id": "e_2",
+      "source": "basic_spine_000",
+      "target": "basic_spine_002",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 1
+      },
+      "selected": false
+    },
+    {
+      "id": "e_3",
+      "source": "basic_spine_001",
+      "target": "basic_spine_003",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_4",
+      "source": "basic_spine_003",
+      "target": "basic_spine_004",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_5",
+      "source": "basic_spine_002",
+      "target": "basic_spine_005",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 3
+      },
+      "selected": false
+    },
+    {
+      "id": "e_6",
+      "source": "basic_spine_004",
+      "target": "basic_spine_006",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 5
+      },
+      "selected": false
+    },
+    {
+      "id": "e_7",
+      "source": "basic_spine_005",
+      "target": "basic_spine_007",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 5
+      },
+      "selected": false
+    },
+    {
+      "id": "e_8",
+      "source": "basic_spine_006",
+      "target": "basic_spine_008",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_9",
+      "source": "basic_spine_007",
+      "target": "basic_spine_009",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_10",
+      "source": "basic_spine_008",
+      "target": "basic_spine_010",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_11",
+      "source": "basic_spine_001",
+      "target": "keystone_spine_001",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 12
+      },
+      "selected": false
+    },
+    {
+      "id": "e_12",
+      "source": "basic_spine_004",
+      "target": "keystone_spine_002",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 10
+      },
+      "selected": false
+    },
+    {
+      "id": "e_13",
+      "source": "basic_spine_010",
+      "target": "keystone_spine_003",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_14",
+      "source": "basic_spine_008",
+      "target": "basic_a_stem0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_15",
+      "source": "basic_a_stem0",
+      "target": "basic_a_stem1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_16",
+      "source": "basic_a_stem1",
+      "target": "basic_a_stem2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_17",
+      "source": "basic_a_stem1",
+      "target": "basic_a_a0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_18",
+      "source": "basic_a_a0",
+      "target": "basic_a_a1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_19",
+      "source": "basic_a_a1",
+      "target": "basic_a_a2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_20",
+      "source": "basic_a_stem1",
+      "target": "basic_a_b0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_21",
+      "source": "basic_a_b0",
+      "target": "basic_a_b1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_22",
+      "source": "basic_a_b1",
+      "target": "basic_a_b2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_23",
+      "source": "basic_a_stem2",
+      "target": "basic_a_c0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_24",
+      "source": "basic_a_c0",
+      "target": "basic_a_c1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_25",
+      "source": "basic_a_a2",
+      "target": "keystone_a_kA",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 8
+      },
+      "selected": false
+    },
+    {
+      "id": "e_26",
+      "source": "basic_a_b2",
+      "target": "keystone_a_kB",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 8
+      },
+      "selected": false
+    },
+    {
+      "id": "e_27",
+      "source": "basic_a_c1",
+      "target": "keystone_a_kC",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_42",
+      "source": "basic_spine_001",
+      "target": "basic_b_stem0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_43",
+      "source": "basic_b_stem0",
+      "target": "basic_b_stem1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_44",
+      "source": "basic_b_stem1",
+      "target": "basic_b_stem2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_45",
+      "source": "basic_b_stem1",
+      "target": "basic_b_a0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_46",
+      "source": "basic_b_a0",
+      "target": "basic_b_a1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_47",
+      "source": "basic_b_a1",
+      "target": "basic_b_a2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_48",
+      "source": "basic_b_stem1",
+      "target": "basic_b_b0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_49",
+      "source": "basic_b_b0",
+      "target": "basic_b_b1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_50",
+      "source": "basic_b_b1",
+      "target": "basic_b_b2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_51",
+      "source": "basic_b_stem2",
+      "target": "basic_b_c0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_52",
+      "source": "basic_b_c0",
+      "target": "basic_b_c1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_53",
+      "source": "basic_b_a2",
+      "target": "keystone_b_kA",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 8
+      },
+      "selected": false
+    },
+    {
+      "id": "e_54",
+      "source": "basic_b_b2",
+      "target": "keystone_b_kB",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 8
+      },
+      "selected": false
+    },
+    {
+      "id": "e_55",
+      "source": "basic_b_c1",
+      "target": "keystone_b_kC",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_56",
+      "source": "basic_spine_002",
+      "target": "basic_c_stem0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_57",
+      "source": "basic_c_stem0",
+      "target": "basic_c_stem1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_58",
+      "source": "basic_c_stem1",
+      "target": "basic_c_stem2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_59",
+      "source": "basic_c_stem1",
+      "target": "basic_c_a0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_60",
+      "source": "basic_c_a0",
+      "target": "basic_c_a1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_61",
+      "source": "basic_c_a1",
+      "target": "basic_c_a2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_62",
+      "source": "basic_c_stem1",
+      "target": "basic_c_b0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_63",
+      "source": "basic_c_b0",
+      "target": "basic_c_b1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_64",
+      "source": "basic_c_b1",
+      "target": "basic_c_b2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_65",
+      "source": "basic_c_stem2",
+      "target": "basic_c_c0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_66",
+      "source": "basic_c_c0",
+      "target": "basic_c_c1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_67",
+      "source": "basic_c_a2",
+      "target": "keystone_c_kA",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 8
+      },
+      "selected": false
+    },
+    {
+      "id": "e_68",
+      "source": "basic_c_b2",
+      "target": "keystone_c_kB",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 8
+      },
+      "selected": false
+    },
+    {
+      "id": "e_69",
+      "source": "basic_c_c1",
+      "target": "keystone_c_kC",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_70",
+      "source": "basic_spine_009",
+      "target": "basic_d_stem0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 2
+      },
+      "selected": false
+    },
+    {
+      "id": "e_71",
+      "source": "basic_d_stem0",
+      "target": "basic_d_stem1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_72",
+      "source": "basic_d_stem1",
+      "target": "basic_d_stem2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_73",
+      "source": "basic_d_stem1",
+      "target": "basic_d_a0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_74",
+      "source": "basic_d_stem2",
+      "target": "basic_d_b0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_75",
+      "source": "basic_d_stem2",
+      "target": "basic_d_c0",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_76",
+      "source": "basic_d_a0",
+      "target": "basic_d_a1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_77",
+      "source": "basic_d_a1",
+      "target": "basic_d_a2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_78",
+      "source": "basic_d_a2",
+      "target": "keystone_d_kA",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_79",
+      "source": "basic_d_b0",
+      "target": "basic_d_b1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_80",
+      "source": "basic_d_b1",
+      "target": "basic_d_b2",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_81",
+      "source": "basic_d_b2",
+      "target": "keystone_d_kB",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    },
+    {
+      "id": "e_82",
+      "source": "basic_d_c0",
+      "target": "basic_d_c1",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 4
+      },
+      "selected": false
+    },
+    {
+      "id": "e_83",
+      "source": "basic_d_c1",
+      "target": "keystone_d_kC",
+      "sourceHandle": "n",
+      "targetHandle": "s",
+      "type": "dependency",
+      "data": {
+        "requiredPoints": 6
+      },
+      "selected": false
+    }
+  ]
+}

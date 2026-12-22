@@ -101,6 +101,10 @@ AURAS: dict[str, tuple[str, float | None, str]] = {
     "Celestial_Warhammer_Support": (
         "Aegis of Dawn", None,
         "a push each second; the Support slot's nought before the ruling too"),
+    "Void_Whip_Support": (
+        "Grasping Dark", None,
+        "a Cripple and a Void Splinter each second; the owner's list of "
+        "2026-12-21 says of its damage 'none, except the Void Splinter'"),
 }
 
 #: Words a sentence uses when the aura itself deals damage. A row stating none

@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmRemains.h"
 #include "AbilitySystem/CataclysmSiphon.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmWadeIn.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -543,13 +544,25 @@ void ACataclysmHUD::DrawEmpireStatusBar()
 
 void ACataclysmHUD::DrawPlayerPool(float Top, float Current, float Maximum,
 								   const TCHAR* FillHex, float Reserved,
-								   const TCHAR* ReservedHex, bool bLabelReserved)
+								   const TCHAR* ReservedHex, bool bLabelReserved,
+								   float Counted)
 {
 	const float Left = Px(PlayerBarMarginPx);
 
 	DrawBar(Left, Top, Px(PlayerBarWidthPx), Px(PlayerBarHeightPx),
 			UCataclysmCombatOverlay::BarFractionFor(Current, Maximum),
 			UCataclysmCombatOverlay::ColourFromHex(FillHex), 1.0f);
+
+	// THE PART THAT IS OWED, WHILE IT COUNTS AS MISSING (Deficit): the end of the fill, down to the health the
+	// character counts as having.
+	if (Counted >= 0.0f && Counted < Current)
+	{
+		const float From = UCataclysmCombatOverlay::BarFractionFor(Counted, Maximum);
+		const float To = UCataclysmCombatOverlay::BarFractionFor(Current, Maximum);
+		DrawBar(Left + Px(PlayerBarWidthPx) * From, Top,
+				Px(PlayerBarWidthPx) * (To - From), Px(PlayerBarHeightPx), 1.0f,
+				UCataclysmCombatOverlay::ColourFromHex(UCataclysmCombatOverlay::HealthOwedHex), 1.0f);
+	}
 
 	// THE RESERVED PART, AT THE END THE FILL CAN NEVER REACH. Issue #1833. Its
 	// share of the bar is the same fraction the fill uses, so a character with
@@ -587,7 +600,9 @@ void ACataclysmHUD::DrawPlayerPool(float Top, float Current, float Maximum,
 	// one thing a health readout must not say about somebody still standing.
 	//
 	// EACH INSIDE THE BAR, the figures in the part the fill reaches and the label in the band: `PoolTextOnBar`.
-	DrawPoolText(UCataclysmCombatOverlay::PoolTextFor(Current, Maximum), ReservedLabel,
+	// HEALTH THAT COUNTS AS LESS THAN IT IS SAYS SO AFTER ITS FIGURES (Deficit), and Fervour that counts as more (Low Life).
+	DrawPoolText(UCataclysmCombatOverlay::PoolTextFor(Current, Maximum)
+					 + UCataclysmCombatOverlay::CountsAsTextFor(Current, Counted), ReservedLabel,
 				 FBox2D(FVector2D(Left, Top), FVector2D(Left + Px(PlayerBarWidthPx), Top + Px(PlayerBarHeightPx))), Band);
 }
 
@@ -1180,6 +1195,9 @@ void ACataclysmHUD::DrawSkillBar()
 			  // AND THE SIPHON, for a character holding it: how many enemies are in it and its radius. The Death
 			  // trees' slice C2 (2026-11-25); every system has a basic interface.
 			  FCataclysmSiphon::DisplayLine(Cataclysm),
+			  // AND WADE IN: how many enemies are near and what each takes a second. The owner's Ravager tree edit,
+			  // 2026-12-21.
+			  FCataclysmWadeIn::DisplayLine(Cataclysm),
 			  // AND THE ENEMY MODIFIERS WORN, each with its seconds left. Wearer of the Dead, the Death trees' slice C4d3
 			  // (2026-11-25), as ruled (W6).
 			  UCataclysmFervour::WornModifiersLine(Cataclysm)})
@@ -1321,7 +1339,9 @@ void ACataclysmHUD::DrawPlayerVitals()
 
 	DrawPlayerPool(Top, Health, MaxHealth,
 				   UCataclysmCombatOverlay::HealthFillHex,
-				   UCataclysmCombatOverlay::HealthReservedOf(Pawn));
+				   UCataclysmCombatOverlay::HealthReservedOf(Pawn),
+				   /*ReservedHex=*/nullptr, /*bLabelReserved=*/false,
+				   UCataclysmCombatOverlay::HealthCountedOf(Pawn));
 	HealthBarLast = PoolBarLast;
 	HealthTextLast = PoolTextLast;
 
@@ -1391,7 +1411,8 @@ void ACataclysmHUD::DrawPlayerVitals()
 					UCataclysmCombatOverlay::TemporaryAbsorbFillHex), 1.0f);
 		DrawPoolText(UCataclysmCombatOverlay::ShieldBarTextFor(ShieldHeld, ShieldTop, Absorb,
 															   UCataclysmCombatOverlay::LeechAbsorbOf(Pawn),
-															   UCataclysmCombatOverlay::CriticalStrikesFillTheBarrierOf(Pawn)),
+															   UCataclysmCombatOverlay::CriticalStrikesFillTheBarrierOf(Pawn)
+																   || UCataclysmCombatOverlay::HealingFillsTheBarrierOf(Pawn)),
 					 FString(),
 					 FBox2D(FVector2D(Px(PlayerBarMarginPx), Top),
 							FVector2D(Px(PlayerBarMarginPx) + Px(PlayerBarWidthPx), Top + Px(PlayerBarHeightPx))),
@@ -1437,7 +1458,7 @@ void ACataclysmHUD::DrawPlayerVitals()
 		DrawPlayerPool(Top, Fervour, MaxFervour + ReservedFervour,
 					   UCataclysmCombatOverlay::FervourFillHex, ReservedFervour,
 					   UCataclysmCombatOverlay::ReservedFervourHex,
-					   /*bLabelReserved=*/true);
+					   /*bLabelReserved=*/true, UCataclysmCombatOverlay::FervourCountedOf(Pawn));
 	}
 
 	// AND EVERYTHING AFFECTING THE PLAYER, ABOVE THE BARS, IN ONE LIST. Issue #1591, ruled 2026-11-01 by the
@@ -2283,12 +2304,13 @@ void ACataclysmHUD::DrawRemainsNames()
 	UCataclysmRemains::RemainsToName(LocalPawn, LocalPawn->GetActorLocation(), UCataclysmDropPickup::NameShownRangeCm,
 									 Nearby);
 	TArray<FVector> Over;
+	TArray<FString> Words;
 	for (const ACataclysmRemainsMarker* Remains : Nearby)
 	{
 		Over.Add(Remains->GetActorLocation());
+		Words.Add(UCataclysmRemains::TagOf(LocalPawn, Remains));
 	}
-	DrawPlainTags(Over, ACataclysmRemainsMarker::NameHeightCm, FString(ACataclysmRemainsMarker::NameText),
-				  ACataclysmRemainsMarker::NameColour());
+	DrawPlainTags(Over, ACataclysmRemainsMarker::NameHeightCm, Words, ACataclysmRemainsMarker::NameColour());
 }
 
 void ACataclysmHUD::DrawHarvestedSoulNames()
@@ -2343,27 +2365,38 @@ void ACataclysmHUD::DrawSoulShardNames()
 void ACataclysmHUD::DrawPlainTags(const TArray<FVector>& Over, float HeightCm, const FString& Words,
 								  const FLinearColor& Ink)
 {
-	// A PLAIN BORDER, as a floor object's: a soul has no rarity to show. Measured first and drawn after, so two souls
-	// together do not print over each other.
+	TArray<FString> ForEach;
+	ForEach.Init(Words, Over.Num());
+	DrawPlainTags(Over, HeightCm, ForEach, Ink);
+}
+
+void ACataclysmHUD::DrawPlainTags(const TArray<FVector>& Over, float HeightCm, const TArray<FString>& Words,
+								  const FLinearColor& Ink)
+{
+	// A PLAIN BORDER, as a floor object's: a soul has no rarity to show, and remains say theirs in words. Measured first and
+	// drawn after, so two souls together do not print over each other.
 	constexpr int32 BorderPx = 1;
 	TArray<FBox2D> Boxes;
-	for (const FVector& Point : Over)
+	TArray<FString> Shown;
+	for (int32 Index = 0; Index < Over.Num() && Index < Words.Num(); ++Index)
 	{
-		const FVector Screen = Project(Point + FVector(0.0f, 0.0f, HeightCm), /*bClampToZeroPlane=*/false);
+		const FVector Screen = Project(Over[Index] + FVector(0.0f, 0.0f, HeightCm), /*bClampToZeroPlane=*/false);
 		if (Screen.Z <= 0.0f)
 		{
 			continue;
 		}
-		Boxes.Add(UCataclysmDropPickup::TagAround(MeasureTextCentred(Words, Screen.X, Screen.Y, 1.0f), BorderPx));
+		Boxes.Add(UCataclysmDropPickup::TagAround(MeasureTextCentred(Words[Index], Screen.X, Screen.Y, 1.0f), BorderPx));
+		Shown.Add(Words[Index]);
 	}
 
 	UCataclysmDropPickup::SeparateOverlappingNames(Boxes, UCataclysmDropPickup::NameGapPx);
 
 	const float Inset = static_cast<float>(UCataclysmDropPickup::NameBorderPaddingPx + BorderPx);
-	for (const FBox2D& Tag : Boxes)
+	for (int32 Index = 0; Index < Boxes.Num(); ++Index)
 	{
+		const FBox2D& Tag = Boxes[Index];
 		DrawBorder(Tag, static_cast<float>(BorderPx), Ink);
-		DrawOutlinedText(Words, Ink, Tag.Min.X + Inset, Tag.Min.Y + Inset, 1.0f);
+		DrawOutlinedText(Shown[Index], Ink, Tag.Min.X + Inset, Tag.Min.Y + Inset, 1.0f);
 	}
 }
 

@@ -229,6 +229,9 @@ class TestTheDesignDocumentAgrees:
             "The stairs stand on a random cell from 70% of the longest walk",
             "\"Move the band to 70%-90% of the walk.",
             "the walk is 70% or more of the longest.",
+            # The Masochist's Deficit, 2026-12-22: an example of how low health counts as being while a part of it is owed.
+            # Nothing to do with resistance.
+            "At 70% health and 25% owed the character counts as being at 45%",
         ]
         for phrase in not_the_cap:
             assert phrase in text, (

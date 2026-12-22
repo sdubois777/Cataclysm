@@ -48,6 +48,8 @@
 #include "AbilitySystem/CataclysmCoffinNails.h"
 // For turning health lost to damage into Fervour. Issue #954.
 #include "AbilitySystem/CataclysmFervour.h"
+// For the health a character counts as having. Deficit, 2026-12-21.
+#include "AbilitySystem/CataclysmHealthDebt.h"
 // For the Bulwark's Fervour on a hit taken and on a block. Slice C of plan_death_and_war.md, 2026-11-24.
 #include "AbilitySystem/CataclysmWarFervour.h"
 // For the shield Warded Flesh gives a commander when one of its minions dies.
@@ -57,9 +59,6 @@
 // apart from its own. Issue #975.
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "AbilitySystem/CataclysmLeech.h"
-// For the debt cleared and the Fervour granted by dropping to low health.
-// Issue #1069.
-#include "AbilitySystem/CataclysmLowHealthRelief.h"
 // For how much a defender strikes back for, at whom, and what it leeches from
 // it. Issues #1047 and #1048.
 #include "AbilitySystem/CataclysmRetaliation.h"
@@ -168,8 +167,9 @@ namespace
 	 * WHOSE HIT THIS BLOW IS, for the two drawbacks that change the chance rolls made for a hit (`CataclysmChanceRolls`,
 	 * the new-code drawbacks' slice 5, 2026-12-18): the blow's instigator, or null when the blow is not a hit of its
 	 * instigator's as ruled. Not a damage over time tick, not a blow returned for a blow taken (a retaliation payment, a
-	 * reflected hit), and not a blow that is a consequence of a death; the last two by the stamps their deliveries
-	 * leave, which the hit announcement reads too. And not a minion's blow, whichever of the context's instigator,
+	 * reflected hit) unless Reciprocity makes it strike as its dealer's own hits do, not a blow that is a consequence of a
+	 * death, and not damage that is not a hit; the last three by the
+	 * stamps their deliveries leave, which the hit announcement reads too. And not a minion's blow, whichever of the context's instigator,
 	 * causer or source names the minion: a minion's blow may be credited to its summoner (`UCataclysmCombatEvents::
 	 * AttackerOf`), and the ruling is that it is not the summoner's hit. A thrall's blow names the thrall, which wears
 	 * no rows.
@@ -180,10 +180,12 @@ namespace
 		if (bIsDamageOverTime
 			|| Cast<ACataclysmMinion>(Context.GetInstigator()) || Cast<ACataclysmMinion>(Context.GetEffectCauser())
 			|| Cast<ACataclysmMinion>(Context.GetSourceObject())
-			|| Spec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::RetaliationDataName),
-											/*WarnIfNotFound=*/false, 0.0f) > 0.0f
+			|| (Spec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::RetaliationDataName),
+											 /*WarnIfNotFound=*/false, 0.0f) > 0.0f
+				&& !UCataclysmSkillEffects::IsReturnedAsAHit(Spec))
 			|| Spec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::ConsequenceOfADeathDataName),
-											/*WarnIfNotFound=*/false, 0.0f) > 0.0f)
+											/*WarnIfNotFound=*/false, 0.0f) > 0.0f
+			|| UCataclysmSkillEffects::IsStampedNotAHit(Spec))
 		{
 			return nullptr;
 		}
@@ -566,7 +568,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				UCataclysmDamageCalculation::AreaDamageTag());
 			Hit.bIsDamageOverTime = AssetTags.HasTag(
 				UCataclysmDamageCalculation::DamageOverTimeTag());
-			Hit.bIsAnAurasPulse = UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext());
+			// AN AURA'S PULSE, OR DAMAGE ITS DEALER RELEASED AS NOT A HIT, which every reader treats alike.
+			Hit.bIsAnAurasPulse = UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext())
+				|| UCataclysmSkillEffects::IsStampedNotAHit(Data.EffectSpec);
 
 			// AND WHETHER THE TICK IS A BLEED, the one kind the energy shield
 			// lets through. Issue #2014. From the GRANTED tags, where
@@ -733,12 +737,28 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Hit.Damage = 0.0f;
 				}
 
+				// BONE ARMOUR, the Necromancer's keystone: "A hit of more than 10% of your maximum health, counted before your
+				// defences, is taken for you by your nearest minion within 6 metres that can" (its tree's edit of 2026-12-21).
+				// AFTER INTERPOSE'S ROLL, so a hit Interpose takes, which leaves nothing here, uses no minion's turn.
+				Hit.Damage = UCataclysmNecromancerArmy::LeftAfterAMinionTakes(
+					GetOwningAbilitySystemComponent(), Interposer, Hit.Damage);
+
 				// SHARED FLESH, the Necromancer's Third Rite's second option: "Damage you take is split evenly between you
 				// and your minions." After Interpose, which takes a whole hit or none; each minion's part is sent to it
 				// and meets its own defences, and the defender keeps its own part (the Death line's finishing slice B,
 				// 2026-11-26). The hit as sent, before the defender's evasion and mitigation, as Interpose's is.
 				Hit.Damage = UCataclysmNecromancerArmy::SplitWithMinions(
 					GetOwningAbilitySystemComponent(), Interposer, Hit.Damage, Hit.bIsDamageOverTime);
+
+				// BOUND BONES, the same rite's third option, WHEN THIS CHARACTER IS SOMEBODY'S MINION: "Each hit one of your
+				// minions takes, up to that minion's maximum health, is divided among all your minions in proportion to their
+				// maximum health." The hit as sent, as the two above are; a part of such a hit is not divided again.
+				if (Data.EffectSpec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::PartOfADividedHitDataName),
+															/*WarnIfNotFound=*/false, 0.0f) <= 0.0f)
+				{
+					Hit.Damage = UCataclysmNecromancerArmy::OwnPartOfADividedHit(
+						CataclysmDefendingBody(*this), Interposer, Hit.Damage);
+				}
 			}
 
 			// AND WHETHER THE ATTACKER'S MODIFIERS SAY IT CANNOT BE DODGED. The
@@ -781,12 +801,13 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Hit.bIgnoresEnergyShield || UCataclysmEnemyModifiers::IgnoresEnergyShield(CauserRows);
 
 				// AND DEATH'S GRAVE TOUCH, "Deal more damage to players with less than 50% health": half again, on a
-				// HIT and never a tick, judged on the health this character holds as the blow arrives. The same
+				// HIT and never a tick, judged on the health this character counts as holding as the blow arrives. The same
 				// "more" every bucket multiplies, so it is applied to the blow before the defences, as a stronger
 				// creature's figure would be. 2026-11-24.
 				if (!Hit.bIsDamageOverTime)
 				{
-					Hit.Damage *= UCataclysmEnemyModifiers::GraveTouchMultiplier(CauserRows, GetHealth(), GetMaxHealth());
+					Hit.Damage *= UCataclysmEnemyModifiers::GraveTouchMultiplier(
+						CauserRows, UCataclysmHealthDebt::HealthCounted(GetOwningAbilitySystemComponent()), GetMaxHealth());
 				}
 
 				// AND DEATH'S UNDYING WILL ON A WEARER THAT IS NOT A CREATURE AND HAS RISEN THROUGH IT: its blows deal
@@ -1665,6 +1686,14 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					CVarEvasionRoll.GetValueOnAnyThread(), CVarBlockRoll.GetValueOnAnyThread(),
 					CritRoll);
 
+			// ONLY ASKED WHAT IT WOULD COME TO, by `UCataclysmSkillEffects::DealRemainingDamageOverTime`: answered here,
+			// before the blow changes anything.
+			if (UCataclysmSkillEffects::AnswerTo)
+			{
+				*UCataclysmSkillEffects::AnswerTo = Resolved;
+				return;
+			}
+
 			// A HELD CHARGE IS SPENT BY THE FIRST BLOW ABLE TO CRIT THAT LANDS, CRITICAL OR NOT. Ruled 2026-12-18 by
 			// the coordinating session. Until then it was spent by "the hit it made critical" (the Death trees' slice
 			// C4d1, 2026-11-25), which was the same hit while a charge was certain. Under a cap a charge's hit can fail
@@ -1933,23 +1962,56 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				const bool bEmptiedBeforeTheSaves = Guarded->IsDamageImmune()
 					|| Guarded->IsImmuneToDamageType(Hit.DamageType) || bAbsorbed || bReflected || Rod
 					|| bIgnoredByAGadget || UCataclysmEnemyModifiers::IsPhasedOut(CataclysmDefendingBody(*this));
-				// AND UNBROKEN'S SOAK, BEFORE THE SAVES, the owner's Bulwark tree edit of 2026-12-21: "15% of the
-				// damage of each hit you take is taken from your Fervour instead of your health". A HIT, NOT A TICK
-				// OR AN AURA'S PULSE, as the sentence says (the owner's ruling of 2026-12-16, hits only); not a blow
-				// emptied above, which deals nothing to take a share of. Before the
-				// saves, so a save is never spent on a blow the soak brings under the health held. The share is of
-				// the whole blow, what reached health and its overkill together, and both are worked out again from
-				// what is left.
+				// AND TWO THINGS THAT TAKE FROM ONE HIT BEFORE THE SAVES, so a save is never spent on a blow they bring
+				// under the health held. A HIT, NOT A TICK OR AN AURA'S PULSE, as both sentences say (the owner's ruling of
+				// 2026-12-16, hits only); not a blow emptied above, which deals nothing. Each measures the whole blow, what
+				// reached health and its overkill together, and both are worked out again from what is left.
 				if (!bEmptiedBeforeTheSaves && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse && GetHealth() > 0.0f
 					&& GetMaxHealth() > 0.0f)
 				{
+					const auto LeaveOfTheHit = [this, &Resolved](float Left)
+					{
+						Resolved.DealtToHealth = FMath::Min(Left, GetHealth());
+						Resolved.Overkill = FMath::Max(0.0f, Left - GetHealth());
+					};
+					// UNBREAKING'S LIMIT FIRST, the owner's Ravager tree edit of 2026-12-21: "no single hit can take more
+					// than a quarter of your maximum health. A Boss's hits are not limited." What the energy shield took is
+					// not counted: the sentence is about health.
+					const float MostShare = Hit.bFromBoss
+						? 0.0f
+						: Guarded->StatForSkill(FName(SingleHitCapPercentStat), FGameplayTagContainer(), 0.0f);
+					const float Most = GetMaxHealth() * MostShare / 100.0f;
+					if (MostShare > 0.0f && Resolved.DealtToHealth + Resolved.Overkill > Most)
+					{
+						LeaveOfTheHit(Most);
+					}
+					// THEN UNBROKEN'S SOAK, OF WHAT THE LIMIT LEFT, the owner's Bulwark tree edit of 2026-12-21: "15% of the
+					// damage of each hit you take is taken from your Fervour instead of your health".
 					const float Whole = Resolved.DealtToHealth + Resolved.Overkill;
 					const float Paid = FCataclysmWarFervour::SoakHitWithFervour(Guarded, Whole, GetMaxHealth());
 					if (Paid > 0.0f)
 					{
-						const float Left = FMath::Max(0.0f, Whole - Paid);
-						Resolved.DealtToHealth = FMath::Min(Left, GetHealth());
-						Resolved.Overkill = FMath::Max(0.0f, Left - GetHealth());
+						LeaveOfTheHit(FMath::Max(0.0f, Whole - Paid));
+					}
+				}
+				// AND A DEBUFF GIVEN FOR A THIRD OF A BIG HIT, Stigmatic, the owner's Masochist tree edit of 2026-12-21. A
+				// HIT, NOT A TICK OR AN AURA'S PULSE, as the sentence says. Before the saves, for the reason above.
+				if (!bEmptiedBeforeTheSaves && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse && GetHealth() > 0.0f)
+				{
+					const float WouldTake = Resolved.DealtToHealth + Resolved.Overkill + Resolved.AbsorbedByShield
+						+ Resolved.AbsorbedByMana + Resolved.AbsorbedByTemporary;
+					if (UCataclysmDebuffs::SpendOneOnABigHit(Guarded, WouldTake, GetMaxHealth()))
+					{
+						// TAKEN OFF WHAT WOULD HAVE PAID LAST, so the rest stands as a hit that much smaller would have left
+						// it: a barrier and a shield still take theirs before health does.
+						float Spared = WouldTake * UCataclysmDebuffs::SpentOnABigHitLessShare;
+						for (float* Part : {&Resolved.Overkill, &Resolved.DealtToHealth, &Resolved.AbsorbedByShield,
+											&Resolved.AbsorbedByMana, &Resolved.AbsorbedByTemporary})
+						{
+							const float Less = FMath::Min(Spared, FMath::Max(0.0f, *Part));
+							*Part -= Less;
+							Spared -= Less;
+						}
 					}
 				}
 				if (bEmptiedBeforeTheSaves)
@@ -1981,7 +2043,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					const float SavedAbove = Guarded->StatForSkill(
 						FName(UGuarded::LethalHitSurvivedAboveHealthStat), FGameplayTagContainer(), 0.0f);
 					if (SavedAbove > 0.0f && GetMaxHealth() > 0.0f
-						&& GetHealth() / GetMaxHealth() * 100.0f > SavedAbove && EmptiesHealthLessTheDelayedShare())
+						&& UCataclysmHealthDebt::HealthCountedPercent(GetOwningAbilitySystemComponent()) > SavedAbove
+						&& EmptiesHealthLessTheDelayedShare())
 					{
 						bSavedFromALethalBlow = true;
 						Resolved.DealtToHealth = FMath::Max(0.0f, GetHealth() - 1.0f);
@@ -2106,7 +2169,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				if (!Guarded->IsDamageImmune() && !Guarded->IsImmuneToDamageType(Hit.DamageType)
 					&& GetHealth() > 1.0f
 					&& GetMaxHealth() > 0.0f && Resolved.DealtToHealth >= GetHealth()
-					&& Guarded->SavesLethalBlowByCrossing(GetHealth() / GetMaxHealth() * 100.0f)
+					&& Guarded->SavesLethalBlowByCrossing(
+						UCataclysmHealthDebt::HealthCountedPercent(GetOwningAbilitySystemComponent()))
 					&& EmptiesHealthLessTheDelayedShare())
 				{
 					bSavedFromALethalBlow = true;
@@ -2364,6 +2428,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 							Leeching->SetHitBeingAnnouncedCritical(WasCritical);
 						}
 					};
+					// FLESH CRAVER GIVES BACK A SHARE OF WHAT ENEMY HITS TOOK, at the character's melee hit. The owner's
+					// Masochist tree edit of 2026-12-21. Before the leech of this hit, for the reason above.
+					if (Hit.bIsMelee && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse)
+					{
+						UCataclysmLeech::ReturnDamageTaken(Leeching, LeechTags);
+					}
 					UCataclysmLeech::NoteHit(
 						const_cast<UAbilitySystemComponent*>(
 							Data.EffectSpec.GetContext()
@@ -2471,9 +2541,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// must not use that first hit up. Ruled 2026-10-15.
 				// NOR A TICK OF CONVERTED DAMAGE, which nobody struck. Issue #2664, ruled 2026-11-01: its instigator is
 				// the Masochist that took the blow, so recording it wrote the Masochist down as struck by itself.
+				// NOR DAMAGE THAT IS NOT A HIT, so its dealer's next hit on this character is still its first. The owner's
+				// Masochist tree edit, 2026-12-21. The stamp is `UCataclysmSkillEffects::NotAHitDataName`.
+				const bool bNotAHit = UCataclysmSkillEffects::IsStampedNotAHit(Data.EffectSpec);
 				UCataclysmAbilitySystemComponent* Struck =
 					bConsequenceOfADeath || bARowsAnswerToAnEvent || bExplosionAtAnAilmentsEnd || bShareOfAnAllysDamage
-						|| bAreaSkillShareOnAnAlly || Hit.bIsConvertedDamage
+						|| bAreaSkillShareOnAnAlly || Hit.bIsConvertedDamage || bNotAHit
 					? nullptr
 					: Cast<UCataclysmAbilitySystemComponent>(GetOwningAbilitySystemComponent());
 				if (Struck)
@@ -2543,8 +2616,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					// WHAT `Pay` STILL DOES UNCHANGED for every character in the
 					// game today: it asks for the figure rather than reading the
 					// attribute, because a bonus whose SIZE grows with a state --
-					// Reciprocity gives "+1% for each point of Fervour you
-					// currently hold" -- is never folded into a gameplay
+					// the Bulwark's Endless Spite gives "+1% retaliation damage
+					// per point for every 10 Fervour currently held" -- is never
+					// folded into a gameplay
 					// attribute and would be dropped in silence (issue #980); it
 					// asks the DEFENDER'S ability system, because this is the
 					// defender's retaliation; it passes NO SKILL TAGS, because
@@ -2940,9 +3014,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// WHAT THE SHIELD LOST, `Outcome.AbsorbedByShield`, in the shield's own points: a magic blow's bonus and
 			// the defender's "energy shield takes increased damage" make it lose more than the raw blow held, as a
 			// slashing blow's bonus makes health lose more. A judgement of the writing session: the figure on the bar
-			// is the figure that fills Fervour, for the shield as for health. NOT THE TEMPORARY ABSORB AND NOT THE
-			// MANA a row puts first: the owner named the energy shield, and ruled on 2026-10-07 that the temporary
-			// absorb is separate from it. A judgement too.
+			// is the figure that fills Fervour, for the shield as for health. NOT THE MANA a row puts first: the owner named
+			// the energy shield. A judgement too.
+			//
+			// AND WHAT A BARRIER TOOK, EVERY BARRIER'S, at the same rate, since 2026-12-21: the owner's answer to the fifth
+			// question of the Masochist tree edit. "Damage to your energy shield or barrier counts as health lost." Until
+			// then the temporary absorb gave none.
 			//
 			// OUTSIDE THE BLOCK THAT WRITES HEALTH, BECAUSE A BLOW THE SHIELD TOOK WHOLE NEVER ENTERS IT. That block
 			// runs only when something reaches health, so a shield-only blow filled nothing for as long as this line
@@ -2977,10 +3054,11 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// character did not take. Its shield share fills none either, for the same reason.
 			const float HealthLostToTheBlow = FMath::Max(0.0f, ToHealth);
 			const float ShieldLostToTheBlow = FMath::Max(0.0f, Outcome.AbsorbedByShield);
-			if (!bShareOfAnAllysDamage && HealthLostToTheBlow + ShieldLostToTheBlow > 0.0f)
+			const float BarrierLostToTheBlow = FMath::Max(0.0f, Outcome.AbsorbedByTemporary);
+			const float LostToTheBlow = HealthLostToTheBlow + ShieldLostToTheBlow + BarrierLostToTheBlow;
+			if (!bShareOfAnAllysDamage && LostToTheBlow > 0.0f)
 			{
-				UCataclysmFervour::GainFromDamage(
-					GetOwningAbilitySystemComponent(), HealthLostToTheBlow + ShieldLostToTheBlow, AssetTags);
+				UCataclysmFervour::GainFromDamage(GetOwningAbilitySystemComponent(), LostToTheBlow, AssetTags);
 			}
 
 			// AND UNDYING'S RESTORE, NOW THAT THE BLOW HAS LEFT ONE POINT. Through `TopUp`, so every rule of a heal
@@ -3198,6 +3276,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					if (!Outcome.bEvaded && bStruckByAHit)
 					{
 						Cataclysm->NoteDamageTakenAmount(GotThrough);
+						// AND THE HEALTH AN ENEMY'S HIT TOOK, which Flesh Craver gives a share of back: not what a shield or a
+						// barrier took, and not what The Breaking Point turned into Bleeding, which took no health.
+						if (UCataclysmTargeting::IsHostileTo(BigHitAttacker, Cataclysm->GetAvatarActor()))
+						{
+							UCataclysmLeech::NoteHealthTakenByAnEnemysHit(*Cataclysm, HealthLostToTheBlow);
+						}
 					}
 					const bool bOwnBlow = BigHitAttacker
 						&& (BigHitAttacker == Cataclysm->GetAvatarActor() || BigHitAttacker == Cataclysm->GetOwnerActor());
@@ -3412,8 +3496,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// by the coordinating session's ruling of that day under the owner's consistency rule (see the
 				// retaliation branch above). Until then a burn ticking on a Beguiling creature charmed the player.
 				// Its own condition and not the tick branch below, so the charm stays where it was in the order.
-				const bool bCharmAnswersThisBlow = !Hit.bIsDamageOverTime
-					&& !UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext());
+				const bool bCharmAnswersThisBlow = !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse;
 				if (bCharmAnswersThisBlow)
 				{
 					UCataclysmEnemyModifiers::CharmWhoeverStruck(GetOwningActor(), Striker);
@@ -3458,7 +3541,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					//
 					// NOR FOR AN AURA'S PULSE, since 2026-12-16, by the same ruling as the retaliation branch above: an
 					// effect that answers being struck answers hits only. A tick never reaches this branch.
-					if (!UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext()))
+					if (!Hit.bIsAnAurasPulse)
 					{
 						UCataclysmEnemyModifiers::PyreWhenStruck(CataclysmDefendingBody(*this), Striker);
 					}
@@ -3838,14 +3921,19 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 		{
 			const float AbovePercent =
 				Theirs->StatForSkill(FName(MinionCannotDieAboveHealthPercentStat), FGameplayTagContainer(), 0.0f);
-			const float TheirMaximum = Theirs->GetNumericAttribute(GetMaxHealthAttribute());
-			const float TheirHealth = Theirs->GetNumericAttribute(GetHealthAttribute());
-			if (AbovePercent > 0.0f && TheirMaximum > 0.0f && TheirHealth / TheirMaximum * 100.0f > AbovePercent)
+			if (AbovePercent > 0.0f && UCataclysmHealthDebt::HealthCountedPercent(Theirs) > AbovePercent)
 			{
 				const_cast<UAbilitySystemComponent*>(AbilitySystem)->SetNumericAttributeBase(GetHealthAttribute(), 1.0f);
 				return;
 			}
 		}
+	}
+
+	// AND GRAVE PACT: A MINION WITH A LIFESPAN DIES IN PLACE OF A PERMANENT ONE. The owner's Necromancer tree edit of
+	// 2026-12-21. HERE for Eternal Army's reason, and after it, so a minion that rule keeps costs nobody's death.
+	if (UCataclysmNecromancerArmy::AnotherDiesFor(Character))
+	{
+		return;
 	}
 
 	// PHYLACTERY: A PLAYER AT A FULL BAR IS REVIVED INSTEAD, ONCE PER DUNGEON. The Soul Collector tree's slice 8a
@@ -4057,31 +4145,10 @@ void UCataclysmVitalAttributeSet::NotifyHealthChanged() const
 	// `ACataclysmCharacterBase`, because what it guards needs the enemy phase
 	// machinery. This needs an ability system and nothing more, and refusing it
 	// for anything that is not a character would be a rule nobody chose.
-	UCataclysmDamageConversion::NoteHealthChanged(
-		AbilitySystem ? AbilitySystem->GetAvatarActor() : nullptr);
-
-	// AND HERE IS WHERE A SECOND THRESHOLD IS CROSSED. Issue #1069, Rock
-	// Bottom: "Dropping below 20% health clears all outstanding debt and grants
-	// 50 Fervour, no more than once every 30 seconds." A different line from the
-	// one above, with its own memory of where health was and its own cooldown,
-	// so a character holding both nodes gets each at its own moment.
 	//
-	// BESIDE THE CALL ABOVE AND NOT INSIDE IT. The two watch different lines for
-	// different nodes and neither reads what the other wrote; putting one inside
-	// the other would tie two options together for no reason a player could see.
-	//
-	// ITS RETURN VALUE IS DROPPED. Zero is the answer for every character in the
-	// game without that capstone option, and it is returned for tests.
-	UCataclysmLowHealthRelief::NoteHealthChanged(
-		AbilitySystem ? AbilitySystem->GetAvatarActor() : nullptr);
-
-	// AND THE WORN ROWS ON A FALL BELOW A SHARE OF MAXIMUM HEALTH, beside the two
-	// hard-coded crossers. Issue #1833 group D part 2.
-	if (UCataclysmAbilitySystemComponent* Crossing =
-			Cast<UCataclysmAbilitySystemComponent>(GetOwningAbilitySystemComponent()))
-	{
-		Crossing->NoteHealthForCrossing();
-	}
+	// EVERY RULE ON A HEALTH LINE IS TOLD BY ONE FUNCTION, since 2026-12-21, because what a character owes can carry it
+	// over a line as well (Deficit) and `UCataclysmClassResourceAttributeSet::PostAttributeChange` calls the same one.
+	UCataclysmHealthDebt::NoteHealthLevelMoved(GetOwningAbilitySystemComponent());
 
 	ACataclysmCharacterBase* Character = AbilitySystem
 		? Cast<ACataclysmCharacterBase>(AbilitySystem->GetAvatarActor())

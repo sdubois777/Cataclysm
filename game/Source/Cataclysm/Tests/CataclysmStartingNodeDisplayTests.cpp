@@ -47,6 +47,7 @@ namespace CataclysmStartingNodeDisplayTest
 			{TEXT("Soul Collector"), TEXT("SoulCollector_basic_spine_000")},
 			{TEXT("Necromancer"), TEXT("Necromancer_basic_spine_000")},
 			{TEXT("Shadow"), TEXT("Shadow_basic_spine_000")},
+			{TEXT("Singularity"), TEXT("Singularity_basic_spine_000")},
 		};
 		return Nodes;
 	}
@@ -54,7 +55,7 @@ namespace CataclysmStartingNodeDisplayTest
 	/** The damage type whose three classes include this one. */
 	FName DamageTypeOf(const TCHAR* Class)
 	{
-		for (const TCHAR* Type : {TEXT("War"), TEXT("Demonic"), TEXT("Death")})
+		for (const TCHAR* Type : {TEXT("War"), TEXT("Demonic"), TEXT("Death"), TEXT("Void")})
 		{
 			if (UCataclysmCharacterCreation::ClassesFor(FName(Type)).Contains(FName(Class)))
 			{
@@ -70,7 +71,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStartingNodeDrawsTheBarTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * For each of the nine class trees, a creature with a Fervour pool of 100 is given that tree's starting node's rows from
+ * For each of the ten class trees, a creature with a Fervour pool of 100 is given that tree's starting node's rows from
  * the generated table, and the bar must be drawn (`UCataclysmCombatOverlay::FervourOf`). THE CONTROL: with no node, no
  * bar. Before 2026-11-26 the Soul Collector, the Necromancer and the Ravager failed here, and so did the Masochist and
  * the Ritualist, whose rate attributes stat lines alone do not fill.

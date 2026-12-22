@@ -61,6 +61,9 @@ HELPER_CALLERS = {
     "ACataclysmPlayerCharacter::OnSomethingDied",
     # Follow Through repeats an attack of yours, and a follower's kill has none.
     "UCataclysmFollowThrough::IsOwnMeleeKill",
+    # Whether a follower made a kill, for "an enemy dies ... to one of your minions" (the Necromancer's starting node,
+    # 2026-12-21). It pays for such a kill and leaves nothing out: under Conduit the kill is still the minion's.
+    "UCataclysmCombatEvents::IsAKillByAFollowerOf",
 }
 
 

@@ -396,7 +396,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionDefenceAffixesReductionTest,
 /**
  * The same enemy strikes the same imp three times through `UCataclysmSkillEffects::ApplyHit`: with nothing; with a +0
  * ring of "Flat minion damage taken reduction" at its top tier and top roll, R per cent (16 on 2026-12-19), the blow
- * costs (1 - R/100) of the first; and with that ring and Grave Pact's 30% less on `minion_damage_taken`, it costs
+ * costs (1 - R/100) of the first; and with that ring and a row of 30% less on `minion_damage_taken`, it costs
  * (1 - R/100) x 0.7, the two multiplying (the coordinating session's judgement). The enemy cannot critically strike.
  * Prints "MINION REDUCTION".
  */
@@ -451,7 +451,7 @@ bool FCataclysmMinionDefenceAffixesReductionTest::RunTest(const FString&)
 
 	const float Share = 1.0f - static_cast<float>(TopOf(*Row)) / 100.0f;
 	AddInfo(FString::Printf(TEXT("MINION REDUCTION: the T7 top is %d; the summoner's reduction reads %.3f; the Imp lost "
-								 "%.3f with nothing, %.3f with the ring (%.4f of it), %.3f with the ring and Grave Pact "
+								 "%.3f with nothing, %.3f with the ring (%.4f of it), %.3f with the ring and the row "
 								 "(%.4f of it)"),
 							TopOf(*Row), Reduction, Without, WithRing, Without > 0.0f ? WithRing / Without : 0.0f,
 							WithBoth, Without > 0.0f ? WithBoth / Without : 0.0f));

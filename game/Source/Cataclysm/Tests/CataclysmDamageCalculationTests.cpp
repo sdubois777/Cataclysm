@@ -847,7 +847,7 @@ CATACLYSM_TEST(FCataclysmDamageTakenStepTest,
 
 		// A FIFTH MORE. `DamageReductionMore` is clamped to zero and above, so
 		// nothing before this could make a character take MORE damage at all.
-		// Communion of Pain is the node: "take 20% more damage".
+		// A drawback that says "take 20% more damage" is such a row.
 		TestEqual(TEXT("120 means a fifth more of the hit"),
 			D.Hit(400.0f).DealtToHealth, 480.0f, 0.01f);
 	}

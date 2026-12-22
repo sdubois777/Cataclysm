@@ -9,6 +9,8 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmNova.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "CataclysmTestWorld.h"
@@ -19,19 +21,17 @@
 
 /**
  * Unstable Aura, the Low Life limb's nova, as the project owner approved it on
- * 2026-11-24: "While you are at or below 50% health, you release a nova every 3
- * seconds dealing 10% of your weapon damage per point to enemies within 6
- * metres."
+ * 2026-11-24 and again on 2026-12-21: "While you are at or below 50% health, you
+ * release a nova every 3 seconds dealing 10% of your weapon damage per point to
+ * enemies within 6 metres. It is not a hit: it cannot critically strike, leech,
+ * apply ailments or provoke retaliation."
  *
- * WHAT CHANGED IN `UCataclysmNova`. It read only a share of MISSING health,
- * every 5 seconds, which the audit measured at about 182 damage at level 100.
- * It now also reads `nova_damage_of_weapon_damage`, a share of
- * `UCataclysmSkillEffects::WeaponDamageOf`, and a character holding that figure
- * releases a nova every 3 seconds. `Cataclysm.Nova.*` still covers the
- * missing-health figure and its 5 second interval.
+ * WHAT IS HERE IS WHEN ONE COMES, WHAT IT IS WORTH AND WHOM IT REACHES. That it
+ * is not a hit is `Cataclysm.MasochistTreeEdit.*`, which needs a real player.
  *
- * THE ROW IS BUILT THE WAY `ApplyTo` LEAVES IT, a flat figure under
- * `health_at_or_below` 50, for the reason `CataclysmNovaTests.cpp` gives.
+ * THE ROW IS BUILT THE WAY `UCataclysmPlayerClassStats::ApplyTo` LEAVES IT, a flat
+ * figure under `health_at_or_below` 50 in the stat line, because the stat has no
+ * gameplay attribute at all.
  */
 namespace CataclysmUnstableAuraTest
 {
@@ -91,12 +91,8 @@ namespace CataclysmUnstableAuraTest
 		UCataclysmAbilitySystemComponent* AbilitySystem = nullptr;
 	};
 
-	/**
-	 * Unstable Aura at eight points: 80% of weapon damage, at or below half
-	 * health, on a weapon damage of 200. And the old missing-health figure as
-	 * well, when asked, to show the two make one nova.
-	 */
-	void GiveTheAura(FUnstableAuraCombatant& Who, bool bAndTheMissingHealthFigure = false)
+	/** Unstable Aura at eight points: 80% of weapon damage, at or below half health, on a weapon damage of 200. */
+	void GiveTheAura(FUnstableAuraCombatant& Who)
 	{
 		Who.AbilitySystem->SetNumericAttributeBase(Combat::GetAttackDamageAttribute(), 200.0f);
 
@@ -109,12 +105,6 @@ namespace CataclysmUnstableAuraTest
 
 		TMap<FName, FCataclysmStatInputs> Inputs;
 		Inputs.FindOrAdd(FName(UCataclysmNova::WeaponDamageStat)).Modifiers = {Weapon};
-		if (bAndTheMissingHealthFigure)
-		{
-			FCataclysmStatModifier Missing = Weapon;
-			Missing.Value = 10.0f;
-			Inputs.FindOrAdd(FName(UCataclysmNova::DamageStat)).Modifiers = {Missing};
-		}
 		Who.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
 	}
 }
@@ -130,8 +120,7 @@ bool FCataclysmUnstableAuraArithmeticTest::RunTest(const FString&)
 	TestEqual(TEXT("no share is no nova"), UCataclysmNova::AmountFromWeaponDamage(0.0f, 200.0f), 0.0f, 0.001f);
 	TestEqual(TEXT("no weapon damage is no nova"), UCataclysmNova::AmountFromWeaponDamage(80.0f, 0.0f), 0.0f, 0.001f);
 	TestEqual(TEXT("and nothing negative"), UCataclysmNova::AmountFromWeaponDamage(-10.0f, 200.0f), 0.0f, 0.001f);
-	TestEqual(TEXT("the interval for this figure is three seconds"), UCataclysmNova::WeaponDamageIntervalSeconds, 3.0f,
-			  0.001f);
+	TestEqual(TEXT("one comes every three seconds"), UCataclysmNova::IntervalSeconds, 3.0f, 0.001f);
 	return true;
 }
 
@@ -140,9 +129,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmUnstableAuraReleasesTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Above half health nothing comes; at two fifths a nova worth 160 strikes an
- * enemy two metres off and spares one nine metres off, and the next is due three
- * seconds later.
+ * Above half health nothing comes; at two fifths a nova worth 160 reaches enemies
+ * two and five metres off and spares one nine metres off and the character itself,
+ * and the next is due three seconds later.
  */
 bool FCataclysmUnstableAuraReleasesTest::RunTest(const FString&)
 {
@@ -157,6 +146,7 @@ bool FCataclysmUnstableAuraReleasesTest::RunTest(const FString&)
 
 	FUnstableAuraCombatant Masochist(World, FVector::ZeroVector);
 	FUnstableAuraCombatant Near(World, FVector(2 * AuraMetre, 0.0f, 0.0f));
+	FUnstableAuraCombatant Edge(World, FVector(5 * AuraMetre, 0.0f, 0.0f));
 	FUnstableAuraCombatant Far(World, FVector(9 * AuraMetre, 0.0f, 0.0f));
 	GiveTheAura(Masochist);
 
@@ -164,30 +154,31 @@ bool FCataclysmUnstableAuraReleasesTest::RunTest(const FString&)
 	TestEqual(TEXT("at three fifths of its health no nova comes"), UCataclysmNova::Step(Masochist.Actor), 0.0f, 0.001f);
 
 	Masochist.SetHealth(400.0f);
-	const float NearBefore = Near.Health();
-	const float FarBefore = Far.Health();
 	TestEqual(TEXT("at two fifths a nova of 80% of the 200 weapon damage comes: 160"),
 			  UCataclysmNova::Step(Masochist.Actor), 160.0f, 0.01f);
-	TestTrue(TEXT("the enemy two metres off is struck"), Near.Health() < NearBefore);
-	TestEqual(TEXT("and the one nine metres off is not"), Far.Health(), FarBefore, 0.001f);
+	TestEqual(TEXT("the enemy two metres off loses it"), Near.Health(), 840.0f, 0.01f);
+	TestEqual(TEXT("and so does the one five metres off"), Edge.Health(), 840.0f, 0.01f);
+	TestEqual(TEXT("and the one nine metres off does not"), Far.Health(), 1000.0f, 0.001f);
+	TestEqual(TEXT("nor does the character that released it"), Masochist.Health(), 400.0f, 0.001f);
 
 	const float SecondsUntilTheNext =
 		Masochist.AbilitySystem->NovaAllowedAt() - static_cast<float>(World->GetTimeSeconds());
 	TestEqual(TEXT("and the next is due three seconds after it"), SecondsUntilTheNext, 3.0f, 0.01f);
 	TestEqual(TEXT("so a second on the same frame is refused"), UCataclysmNova::Step(Masochist.Actor), 0.0f, 0.001f);
+	TestEqual(TEXT("and reaches nobody"), Near.Health(), 840.0f, 0.001f);
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmUnstableAuraBothFiguresTest,
-	"Cataclysm.UnstableAura.AHolderOfBothFiguresReleasesOneNovaOfTheTwoTogether",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmUnstableAuraNobodyNearTest,
+	"Cataclysm.UnstableAura.ItIsReleasedWithNobodyStandingInIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The old missing-health figure is still read, and a character holding both
- * releases one nova worth both, on the weapon figure's three seconds: 160 of
- * weapon damage and 10% of the 600 missing, 220.
+ * "You release a nova every 3 seconds" does not make the release depend on there
+ * being a target, so one goes out with nobody near and the interval restarts. The
+ * other reading would let a character save novas up while alone.
  */
-bool FCataclysmUnstableAuraBothFiguresTest::RunTest(const FString&)
+bool FCataclysmUnstableAuraNobodyNearTest::RunTest(const FString&)
 {
 	using namespace CataclysmUnstableAuraTest;
 
@@ -198,12 +189,65 @@ bool FCataclysmUnstableAuraBothFiguresTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	FUnstableAuraCombatant Masochist(World, FVector::ZeroVector);
-	GiveTheAura(Masochist, /*bAndTheMissingHealthFigure=*/true);
-	Masochist.SetHealth(400.0f);
-	TestEqual(TEXT("one nova of 160 and 60: 220"), UCataclysmNova::Step(Masochist.Actor), 220.0f, 0.01f);
-	TestEqual(TEXT("on three seconds"),
-			  Masochist.AbilitySystem->NovaAllowedAt() - static_cast<float>(World->GetTimeSeconds()), 3.0f, 0.01f);
+	FUnstableAuraCombatant Alone(World, FVector::ZeroVector);
+	GiveTheAura(Alone);
+	Alone.SetHealth(400.0f);
+	TestEqual(TEXT("a nova is released with nobody near"), UCataclysmNova::Step(Alone.Actor), 160.0f, 0.01f);
+	TestTrue(TEXT("and the interval started, so the next is not due yet"),
+			 Alone.AbilitySystem->NovaAllowedAt() > World->GetTimeSeconds());
+	TestEqual(TEXT("and a second on the same frame is refused"), UCataclysmNova::Step(Alone.Actor), 0.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmUnstableAuraWitheredTouchTest,
+	"Cataclysm.UnstableAura.ACursedCharactersNovaIsAFifthSmallerAndSoIsWhatItTakes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * #2541, ruled 2026-10-26: Withered Touch cuts a share of one of the cursed player's
+ * own stats, and the nova is a share of its weapon damage. TWO CHARACTERS ALIKE, ONE
+ * CURSED, 20 m apart, each with an enemy 2 m off, so each 6 m nova reaches its own
+ * enemy alone. THE CURSE IS THE TAG ALONE, laid by `ApplyTagForDuration` from the
+ * cursed one's enemy: the tag is all `KeptUnderWitheredTouch` asks for, and the 20 is
+ * the status table's row. The uncursed one is the control.
+ */
+bool FCataclysmUnstableAuraWitheredTouchTest::RunTest(const FString&)
+{
+	using namespace CataclysmUnstableAuraTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FGameplayTag Withered = UCataclysmSkillShapes::StatusTagFor(TEXT("Withered Touch"));
+	if (!TestTrue(TEXT("set-up: the Withered Touch tag exists"), Withered.IsValid()))
+	{
+		return false;
+	}
+	FUnstableAuraCombatant Uncursed(World, FVector::ZeroVector);
+	FUnstableAuraCombatant UncursedsEnemy(World, FVector(2 * AuraMetre, 0.0f, 0.0f));
+	FUnstableAuraCombatant Cursed(World, FVector(0.0f, 20 * AuraMetre, 0.0f));
+	FUnstableAuraCombatant CursedsEnemy(World, FVector(2 * AuraMetre, 20 * AuraMetre, 0.0f));
+	GiveTheAura(Uncursed);
+	GiveTheAura(Cursed);
+	Uncursed.SetHealth(400.0f);
+	Cursed.SetHealth(400.0f);
+	if (!TestTrue(TEXT("set-up: the curse is on the cursed character and not on the other"),
+			UCataclysmSkillEffects::ApplyTagForDuration(CursedsEnemy.Actor, Cursed.Actor, Withered, 60.0f)
+				&& UCataclysmSkillEffects::HasTag(Cursed.Actor, Withered)
+				&& !UCataclysmSkillEffects::HasTag(Uncursed.Actor, Withered)))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("control: the uncursed character's nova is 80% of the 200 weapon damage, 160"),
+			  UCataclysmNova::Step(Uncursed.Actor), 160.0f, 0.01f);
+	TestEqual(TEXT("the cursed character's is 80% of that, 128"), UCataclysmNova::Step(Cursed.Actor), 128.0f, 0.01f);
+	TestEqual(TEXT("control: the uncursed character's enemy loses the 160"), UncursedsEnemy.Health(), 840.0f, 0.01f);
+	TestEqual(TEXT("and the cursed character's enemy loses the 128"), CursedsEnemy.Health(), 872.0f, 0.01f);
 	return true;
 }
 

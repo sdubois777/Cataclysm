@@ -1295,15 +1295,23 @@ def test_the_movement_cut_and_brims_condition_are_wired() -> None:
 def test_the_four_facts_of_a_hits_target_are_filled_and_judged() -> None:
     """The Death trees' slice C6b1 (2026-11-25). From behind: the target-state
     fill asks the geometry and the striker's mark, and a `RearHits=1` strike
-    sets that mark around its hit and clears it after. Full health reads the
-    health share already filled for `target_health_below`. Your Poison alone is
-    filled beside your Poison or Bleed. Beyond metres reads the distance
-    `target_within_metres` reads, strictly. Read from the code with comments
-    taken out."""
+    sets that mark around its hit and clears it after. The geometry is asked
+    from where the blow is struck, which `ApplyHit` names around the hit and
+    puts back, when that is not the striker's own place (Gathering Dark's
+    start at a minion, 2026-12-21). Full health reads the health share already
+    filled for `target_health_below`. Your Poison alone is filled beside your
+    Poison or Bleed. Beyond metres reads the distance `target_within_metres`
+    reads, strictly. Read from the code with comments taken out."""
     engine = code_without_comments(SOURCE)
     assert re.search(r"State\.bTargetStruckFromBehind = \(Asker && Asker->IsStrikingFromBehindByRule\(\)\)\s*"
-                     r"\|\| UCataclysmSkillEffects::IsBehind\(State\.AskingAbilitySystem->GetAvatarActor\(\), Target\);",
-                     engine)
+                     r"\|\| \(Asker && Asker->StrikingFrom\(\)\.IsSet\(\)\s*"
+                     r"\? UCataclysmSkillEffects::IsBehindFrom\(Asker->StrikingFrom\(\)\.GetValue\(\), Target\)\s*"
+                     r"\|\| UCataclysmSkillEffects::CountsEveryHitAsFromBehind\(Striker\)\s*"
+                     r": UCataclysmSkillEffects::IsBehind\(Striker, Target\)\);", engine)
+    effects = code_without_comments(SOURCE.parent / "CataclysmSkillEffects.cpp")
+    named = effects.index("Pricing->SetStrikingFrom(Delivery.bStruckFromAPoint ? "
+                          "TOptional<FVector>(Delivery.StruckFromPoint)")
+    assert named < effects.index("Pricing->SetStrikingFrom(StrikingFromBefore);", named)
     assert re.search(r"State\.bTargetCarriesYourPoison =\s*UCataclysmDebuffs::CarriesPoisonLaidBy\(Target,", engine)
     template = code_without_comments(SOURCE.parent / "CataclysmSkillTemplate.cpp")
     assert re.search(r"RearStriker->SetStrikingFromBehindByRule\(true\);\s*\}\s*"
@@ -1474,9 +1482,10 @@ def test_how_fervour_is_lost_and_what_fills_past_the_bar_are_wired() -> None:
                      r"Overflowing->NoteFervourOverflow\(Overflow, Window\);.*?if \(Added <= 0\.0f\)", fervour, re.S)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     # SINCE THE MERGE OF development (2026-11-25), the Masochist's gain reads the health AND the energy shield a blow
-    # took (#2873).
-    assert re.search(r"UCataclysmFervour::GainFromDamage\(\s*GetOwningAbilitySystemComponent\(\), "
-                     r"HealthLostToTheBlow \+ ShieldLostToTheBlow, AssetTags\);\s*\}", vitals)
+    # took (#2873), and since the owner's Masochist tree edit of 2026-12-21 what a barrier took too.
+    assert re.search(r"const float LostToTheBlow = HealthLostToTheBlow \+ ShieldLostToTheBlow \+ BarrierLostToTheBlow;"
+                     r".*?UCataclysmFervour::GainFromDamage\(GetOwningAbilitySystemComponent\(\), LostToTheBlow, "
+                     r"AssetTags\);\s*\}", vitals, re.S)
     assert "LoseFromDamage" not in vitals
     engine = code_without_comments(SOURCE)
     assert re.search(r'const float ChainSeconds =\s*Event == FName\(TEXT\("kill"\)\) '
@@ -1547,7 +1556,7 @@ def test_the_two_trap_actions_of_traps_layer_five_set_off_a_recorded_trap_whole_
     assert re.search(r'Event == FName\(TEXT\("afflicted_death"\)\)\)\s*\{\s*'
                      r"QueueAfflictedDeath\(Event, EventTags, EventAmount, EventTarget\);", engine)
     assert 'Event == FName(TEXT("trap_triggered")))' not in engine
-    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*"
+    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*DrainQueuedEnemiesMoved\(\);\s*"
                      r"DrainQueuedSkillTrapSetOffs\(\);\s*\};", engine)
     assert re.search(r"Trap->TriggerSkillTrap\(Trap->SkillTrapEnemyForAForcedTrigger\(\), "
                      r"Next\.bEvenForADeadPlayer\);", engine)
@@ -1578,7 +1587,7 @@ def test_a_gadgets_shot_at_a_traps_enemy_is_recorded_and_fired_at_depth_nought_a
     assert re.search(r"Action\.bGadgetFiresAtTrapEnemy = Effect->Action\.Equals\(\s*"
                      r"UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction,", item)
     engine = code_without_comments(SOURCE)
-    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*"
+    assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);\s*DrainQueuedEnemiesMoved\(\);\s*"
                      r"DrainQueuedSkillTrapSetOffs\(\);\s*\};", engine)
     assert re.search(r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedGadgetShotsAtTrapEnemies\(\);\s*DrainWaitingGadgetVolleys\(\);\s*\};\s*"
                      r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);", engine)
@@ -1628,8 +1637,10 @@ def test_a_used_up_traps_shot_landing_and_held_back_swing_look_for_its_wearer_by
                      r"SwingReachCm\(\), ArcDegrees\(\),\s*FreeRepeatCastBy\);", templates)
     assert "WearerInSphere(World, Wearer, CastFrom, Apex, RadiusCm, UsedUpCastBy);" in blast
     minion = code_without_comments(SOURCE.parent / "CataclysmMinion.cpp")
-    assert re.search(r"WearerInSphere\(\s*GetWorld\(\), Summoner\.Get\(\), this, GetActorLocation\(\),\s*"
-                     r"ExplosionRadiusCm \* UCataclysmSecondSelf::AreaMultiplierFor\(this\)\)\)", minion)
+    # The sphere's radius is worked out once above the call since a detonation sizes an explosion too (the Necromancer
+    # tree edit, 2026-12-21), so the call hands `BlastCm`.
+    assert re.search(r"WearerInSphere\(\s*GetWorld\(\), Summoner\.Get\(\), this, GetActorLocation\(\), BlastCm\)\)",
+                     minion)
 
 
 def test_a_minions_and_a_thralls_blow_raise_minion_hit_on_the_commander() -> None:
@@ -1724,7 +1735,9 @@ def test_a_followers_death_is_told_to_its_commander_and_eternal_army_comes_first
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     start = vitals.index("void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero(")
     body = vitals[start:vitals.index("\n}\n", start)]
-    assert re.search(r"if \(AbovePercent > 0\.0f && TheirMaximum > 0\.0f && TheirHealth / TheirMaximum \* 100\.0f > "
+    # THE COMMANDER'S HEALTH AS IT COUNTS since the owner's Masochist tree edit of 2026-12-21, so what a commander owes
+    # under Deficit is missing here too.
+    assert re.search(r"if \(AbovePercent > 0\.0f && UCataclysmHealthDebt::HealthCountedPercent\(Theirs\) > "
                      r"AbovePercent\)\s*\{\s*const_cast<UAbilitySystemComponent\*>\(AbilitySystem\)->"
                      r"SetNumericAttributeBase\(GetHealthAttribute\(\), 1\.0f\);\s*return;", body)
     assert body.index("MinionCannotDieAboveHealthPercentStat") < body.index("UCataclysmFervour::GainOnMinionDeath(")
@@ -1768,13 +1781,12 @@ def test_avenging_deads_condition_is_judged_at_the_grant_and_hit_taken_carries_t
                      r"\s*Outcome\.bBlocked\);", vitals)
 
 
-def test_marshal_shared_leech_and_bound_bones_are_read_where_they_act() -> None:
+def test_marshal_and_shared_leech_are_read_where_they_act() -> None:
     """The Death trees' slice C6d2 (2026-11-25). Marshal: a minion's blow and
     explosion and a thrall's blow and explosion name the minion to the
     summoner's lookup, which fills its distance. Shared Leech: beside the leech
-    a blow pays its dealer, the same figure to the dealer's commander. Bound
-    Bones: every regeneration step, after Shared Blood's. Read from the code
-    with comments taken out."""
+    a blow pays its dealer, the same figure to the dealer's commander. Read
+    from the code with comments taken out."""
     minion = code_without_comments(SOURCE.parent / "CataclysmMinion.cpp")
     assert re.search(r'SummonerMultiplierAgainst\(Summoner, TEXT\("minion_damage"\), Target, TypeTags,\s*this\)', minion)
     assert re.search(r'SummonerMultiplierFor\(Summoner, TEXT\("minion_damage"\), TypeTags, this\)', minion)
@@ -1791,8 +1803,6 @@ def test_marshal_shared_leech_and_bound_bones_are_read_where_they_act() -> None:
     # (issue #895), so inside it the share never paid. Only converted damage is left out.
     assert re.search(r"UCataclysmLeech::NoteHit\([^;]*;\s*\}\s*if \(!Hit\.bIsConvertedDamage\)\s*\{\s*"
                      r"UCataclysmLeech::NoteMinionHit\(", vitals)
-    regeneration = code_without_comments(SOURCE.parent / "CataclysmRegeneration.cpp")
-    assert re.search(r"SharedBloodStep\(Character, SecondsInStep, false\);\s*BoundBonesStep\(Character\);", regeneration)
 
 
 def test_the_shadows_marks_are_kept_moved_and_asked() -> None:
@@ -1801,7 +1811,8 @@ def test_the_shadows_marks_are_kept_moved_and_asked() -> None:
     begins and before its own `HandleDeath`, and asked of the marker by
     `WithTargetState`. Read from the code with comments taken out."""
     regeneration = code_without_comments(SOURCE.parent / "CataclysmRegeneration.cpp")
-    assert re.search(r"BoundBonesStep\(Character\);\s*if \(UCataclysmAbilitySystemComponent\* Marker = "
+    assert re.search(r"SharedBloodStep\(Character, SecondsInStep, false\);\s*"
+                     r"if \(UCataclysmAbilitySystemComponent\* Marker = "
                      r"Cast<UCataclysmAbilitySystemComponent>\(AbilitySystem\)\)\s*\{\s*Marker->MaintainShadowMarks\(\);",
                      regeneration)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
@@ -1838,13 +1849,17 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
 
     AND A RETURN THAT CARRIED ENEMIES TO ITS MARK (Grave Return, DTH-WND-M-6,
     2026-12-14) passes through bodies too, gaining no line hit: a carried enemy
-    may be put down on the side the character arrives from."""
+    may be put down on the side the character arrives from.
+
+    THE MOVE'S ANSWER IS KEPT since 2026-12-21: whether a wall stopped it, which
+    ends what the arrival does where the character stands."""
     base = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmCharacterBase.cpp")
     assert "Capsule->SetMaskFilterOnBodyInstance(bHostile ? HostileBodyMaskBit : OwnBit);" in base
     assert "Capsule->SetMoveIgnoreMask(MovesThroughMaskFor(OwnBit));" in base
     templates = code_without_comments(SOURCE.parent / "CataclysmSkillTemplates.cpp")
     assert re.search(r"if \(bThroughEnemies\)\s*\{\s*PassThroughEnemies\(true\);\s*\}\s*"
-                     r"UCataclysmMovement::MoveWithoutSticking\(Self, End - Self->GetActorLocation\(\)\);\s*"
+                     r"bStoppedByAWall = UCataclysmMovement::MoveWithoutSticking\("
+                     r"Self, End - Self->GetActorLocation\(\)\);\s*"
                      r"ArrivedAt = Self->GetActorLocation\(\);\s*if \(bThroughEnemies\)\s*\{\s*"
                      r"PassThroughEnemies\(false\);\s*StepOutOfEnemies\(Start\);", templates)
     assert re.search(r"if \(bHollowStep\)\s*\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets\);", templates)

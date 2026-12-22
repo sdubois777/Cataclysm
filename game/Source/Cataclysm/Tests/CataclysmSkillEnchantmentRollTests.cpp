@@ -143,6 +143,12 @@ namespace CataclysmSkillEnchantmentRollTest
 	 * THREE POSITIVES CHANGED 2026-12-21, for the seven rows of `apply_code_built_rows_batch13_2026_12_21`: pairs 7, 12
 	 * and 22. The same cause: more rows share those bands' frequencies. THESE THREE WERE WORKED OUT with a copy of the
 	 * draw in Python, not read from a run. Every negative and the other 33 pairs are unchanged.
+	 *
+	 * 4 POSITIVE(S) RE-RECORDED 2026-12-22, for a second enchantment for ten Heavy skills that had one
+	 * (`apply_code_built_rows_batch14_2026_12_22`, ten enchantments): pairs 3, 12, 15, 20.
+	 * The same cause: more rows share those bands' frequencies. RECORDED FROM THE RUN, NOT PREDICTED: each line is
+	 * the value the whole run on `2e7f20fea` printed as the one it drew. Every negative, the other 32 pairs and
+	 * the three chests are unchanged.
 	 */
 	const TArray<FString>& GoldenPairs()
 	{
@@ -150,7 +156,7 @@ namespace CataclysmSkillEnchantmentRollTest
 			TEXT("Chest|2882|0|Positive_Your_maximum_HP_is_increased_by_1_5_permanentl|Negative_DoTs_on_you_tick_twice_as_fast_while_moving"),
 			TEXT("Chest|2882|1|Positive_While_moving_your_evasion_chance_is_increased_b|Negative_Your_minions_have_20_50_less_hp"),
 			TEXT("Chest|2882|2|Positive_Healing_skills_also_restore_10_20_of_the_heale|Negative_Your_auras_reserve_50_100_increased_mana"),
-			TEXT("Chest|2882|3|Positive_Energy_shield_regeneration_begins_immediately_af|Negative_Every_hit_you_take_deals_an_additional_5_10_of"),
+			TEXT("Chest|2882|3|Positive_Regenerate_1_3_of_your_maximum_HP_per_second|Negative_Every_hit_you_take_deals_an_additional_5_10_of"),
 			TEXT("Chest|20261204|0|Positive_Each_melee_hit_you_take_reduces_the_attacker_s_d|Negative_Your_auras_reserve_50_100_increased_mana"),
 			TEXT("Chest|20261204|1|Positive_Your_spells_cost_10_20_less_mana|Negative_Debuffs_applied_to_you_last_30_50_longer"),
 			// RE-RECORDED 2026-12-18 by Fervour slice A, from that window's draw. It drew "When your class resource is
@@ -163,15 +169,15 @@ namespace CataclysmSkillEnchantmentRollTest
 			TEXT("Chest|7331|1|Positive_Melee_kills_restore_3_6_of_your_maximum_HP|Negative_Dodging_an_attack_drains_5_10_of_your_Fervour"),
 			TEXT("Chest|7331|2|Positive_Critical_strikes_restore_2_4_of_your_maximum_H|Negative_You_have_10_20_less_chance_to_evade"),
 			TEXT("Chest|7331|3|Positive_Each_resource_or_charge_consumed_restores_1_3|Negative_Staggered_enemies_deal_15_30_increased_damage"),
-			TEXT("Weapon|2882|0|Positive_Your_special_ability_has_20_40_increased_area|Negative_Lose_5_15_attack_speed"),
+			TEXT("Weapon|2882|0|Positive_Your_special_ability_is_converted_into_a_deploya|Negative_Lose_5_15_attack_speed"),
 			TEXT("Weapon|2882|1|Positive_Your_aura_also_applies_its_effect_to_all_allies|Negative_Your_persistent_AOE_zones_apply_their_effects_to"),
 			TEXT("Weapon|2882|2|Positive_Poisoned_enemies_deal_2_4_less_damage|Negative_Your_melee_attacks_deal_10_30_less_damage"),
-			TEXT("Weapon|2882|3|Positive_Skills_get_1_4_to_projectile_count|Negative_Each_consecutive_hit_against_the_same_enemy_deal"),
+			TEXT("Weapon|2882|3|Positive_Skills_have_1_2_additional_charges_when_fighting|Negative_Each_consecutive_hit_against_the_same_enemy_deal"),
 			TEXT("Weapon|20261204|0|Positive_Gadgets_apply_a_1_2_second_stagger_to_enemies_th|Negative_Your_melee_attacks_deal_10_30_less_damage"),
 			TEXT("Weapon|20261204|1|Positive_Your_support_ability_affects_all_allies_within_1|Negative_Every_10th_attack_deals_no_damage"),
 			TEXT("Weapon|20261204|2|Positive_While_stationary_your_damage_is_increased_by_20|Negative_Projectiles_deal_10_30_less_damage"),
 			TEXT("Weapon|20261204|3|Positive_Bleed_you_apply_lasts_50_100_longer|Negative_You_cannot_move_while_channeling_any_skill"),
-			TEXT("Weapon|7331|0|Positive_Debuff_effects_you_apply_last_30_60_longer|Negative_Persistent_AOE_zones_also_damage_you_if_you_stan"),
+			TEXT("Weapon|7331|0|Positive_Disease_effects_you_apply_also_reduce_enemy_armo|Negative_Persistent_AOE_zones_also_damage_you_if_you_stan"),
 			TEXT("Weapon|7331|1|Positive_Traps_apply_a_20_35_slow_to_triggered_enemies|Negative_Every_10th_attack_deals_no_damage"),
 			TEXT("Weapon|7331|2|Positive_Critical_strikes_apply_a_random_DoT_to_the_targe|Negative_Taking_a_hit_reduces_your_damage_by_5_10_for_3"),
 			TEXT("Weapon|7331|3|Positive_Gadgets_deal_20_40_increased_damage|Negative_Projectiles_deal_20_35_less_damage_on_each_sub"),

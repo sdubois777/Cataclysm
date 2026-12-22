@@ -623,6 +623,151 @@ bool FCataclysmConduitLeechTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConduitChainedHalfTest,
+	"Cataclysm.ConduitEveryHit.TheChainedHalfOfAFollowersHitIsABlowOfItsOwnAndHealsItAndTheWearersOwnKeepsAll",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The half of a follower's melee hit that Unchained Fury carries to a second enemy does what the follower's own blow does,
+ * ruled by the coordinating session 2026-12-21; and its leech heals the follower, by the project owner's ruling of
+ * 2026-12-20: "Leech is also an on hit effect, but it shouldn't heal you, it should heal your minions."
+ *
+ * The wearer always critically strikes, for twice the damage, ignores all armour, leeches 10% as life and holds the weapon
+ * a player starts with, a Greataxe, which deals 10% more to health. The enemy struck has no armour. The second enemy, 3 m
+ * from it, has 800, which takes half of a hit at tier 1.
+ *
+ * - AN IMP'S SWING AND A TAKEN ENEMY'S: the second enemy loses half of the half, so no critical strike, no penetration and
+ *   no weapon bonus reached it. The follower is paid a tenth of what its half took, beside a tenth for its own swing. The
+ *   wearer is paid nothing.
+ * - CONTROL, THE WEARER'S OWN PUNCH: the second enemy loses 2.2 times the half: twice for the critical strike, a tenth more
+ *   for the weapon, and all of it past the armour. The wearer is paid a tenth of it.
+ */
+bool FCataclysmConduitChainedHalfTest::RunTest(const FString&)
+{
+	using namespace CataclysmConduitEveryHitTest;
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+	enum class EStriker { Imp, TakenEnemy, Wearer };
+	for (const EStriker By : {EStriker::Imp, EStriker::TakenEnemy, EStriker::Wearer})
+	{
+		const TCHAR* const Who = By == EStriker::Imp ? TEXT("AN IMP'S SWING")
+			: By == EStriker::TakenEnemy ? TEXT("A TAKEN ENEMY'S SWING") : TEXT("CONTROL, THE WEARER'S OWN PUNCH");
+		const auto Say = [Who](const TCHAR* What) { return FString::Printf(TEXT("%s: %s"), Who, What); };
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		// PINNED ONCE THE WORLD IS MADE, because making one pins the roll at never. A chance of 100 always strikes critically.
+		const CataclysmTestWorld::FScopedCritRoll Roll(50.0f);
+		FWearer Wearer(World);
+		ACataclysmEnemyCharacter* Struck = CreatureAt(World, FVector(2 * M, 2 * M, 0));
+		ACataclysmEnemyCharacter* Second = CreatureAt(World, FVector(2 * M, 5 * M, 0));
+		if (!TestTrue(Say(TEXT("set-up: the wearer and two enemies")), Wearer.IsComplete() && Struck && Second))
+		{
+			return false;
+		}
+		// TEN THOUSAND, NOT THE MILLION OF THE OTHER TESTS: a float near a million moves in steps of a sixteenth.
+		Second->SetHealth(10000.0f);
+		UCataclysmTargeting::AbilitySystemOf(Second)->SetNumericAttributeBase(
+			UCataclysmCombatAttributeSet::GetArmorAttribute(), 800.0f);
+		Wearer.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 100.0f);
+		Wearer.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritMultiplierAttribute(), 200.0f);
+		Wearer.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetArmorPenetrationAttribute(),
+													  100.0f);
+		HoldFlats(Wearer.AbilitySystem, {{FName(TEXT("minion_hits_count_as_yours")), 1.0f},
+										 {FName(TEXT("life_leech")), 10.0f},
+										 {FName(UCataclysmSelfBuffSkill::BuffMeleeHitsChainMetresStat), 4.0f}});
+
+		AActor* Follower = nullptr;
+		if (By == EStriker::Imp)
+		{
+			Follower = ACataclysmMinion::Spawn(Wearer.Character, FVector(0, 2 * M, 0), 60.0f, false, TEXT("Imp"));
+		}
+		else if (By == EStriker::TakenEnemy)
+		{
+			ACataclysmEnemyCharacter* Taken = CreatureAt(World, FVector(0, 2 * M, 0));
+			if (Taken && UCataclysmCommand::Subjugate(Wearer.Character, Taken))
+			{
+				Taken->SetAttackDamage(100.0f);
+				UCataclysmTargeting::AbilitySystemOf(Taken)->SetNumericAttributeBase(
+					UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 0.0f);
+				Follower = Taken;
+			}
+		}
+		const FGameplayAbilitySpecHandle Handle = Wearer.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, /*Level=*/1, Wearer.Character);
+		FGameplayAbilitySpec* Spec =
+			Handle.IsValid() ? Wearer.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmSelfBuffSkill* Buff = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!TestTrue(Say(TEXT("set-up: whoever strikes stands, and a buff is granted")),
+					  Buff && (Follower != nullptr) == (By != EStriker::Wearer)))
+		{
+			return false;
+		}
+		Buff->SkillName = TEXT("A chain");
+		Buff->Params = UCataclysmSkillShapes::ParseParams(TEXT("Duration=8; Radius=10"));
+		if (!TestTrue(Say(TEXT("set-up: and goes up")),
+					  Wearer.AbilitySystem->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false)
+						  && Buff->IsActive()))
+		{
+			return false;
+		}
+
+		const float SecondBefore = HealthOf(Second);
+		if (By == EStriker::Wearer)
+		{
+			const FGameplayTag Melee = UCataclysmDamageCalculation::MeleeTag();
+			FCataclysmHitDelivery Punch;
+			Punch.bIsMelee = true;
+			UCataclysmSkillEffects::ApplyHit(Wearer.Character, Struck, 100.0f, FGameplayTagContainer(Melee), Punch);
+		}
+		else if (By == EStriker::Imp)
+		{
+			Cast<ACataclysmMinion>(Follower)->AttackTarget(Struck);
+		}
+		else
+		{
+			Cast<ACataclysmEnemyCharacter>(Follower)->AttackTarget(Struck);
+		}
+
+		const float Half = Buff->LastChainedAmount;
+		const float Took = SecondBefore - HealthOf(Second);
+		// EACH HEALTH PAYMENT WHOSE FIGURE IS A TENTH OF WHAT THE HALF TOOK. No clock runs, so nothing is paid out yet.
+		const auto TenthsPaid = [Took](const AActor* To)
+		{
+			const UCataclysmAbilitySystemComponent* Paid =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(To));
+			int32 Found = 0;
+			for (const FCataclysmLeechPayment& Each : Paid ? Paid->GetLeechPayments() : TArray<FCataclysmLeechPayment>())
+			{
+				Found += Each.Pool == ECataclysmLeechPool::Health
+					&& FMath::IsNearlyEqual(Each.Remaining, Took * 0.1f, 0.01f) ? 1 : 0;
+			}
+			return Found;
+		};
+		AddInfo(FString::Printf(TEXT("%s: chained %d, half %.2f, the second enemy lost %.2f; the wearer has %d payments"),
+								Who, Buff->HitsChained, Half, Took, Wearer.AbilitySystem->GetLeechPayments().Num()));
+		if (!TestEqual(Say(TEXT("set-up: the hit chained once")), Buff->HitsChained, 1)
+			|| !TestTrue(Say(TEXT("set-up: for a figure above nought")), Half > 1.0f))
+		{
+			continue;
+		}
+		if (By == EStriker::Wearer)
+		{
+			TestEqual(Say(TEXT("the half is a critical strike with the weapon's tenth, and the armour takes none")),
+					  Took / Half, 2.2f, 0.01f);
+			TestEqual(Say(TEXT("and it pays the wearer a tenth of what it took")), TenthsPaid(Wearer.Character), 1);
+			continue;
+		}
+		TestEqual(Say(TEXT("the armour takes half of the half, and nothing of the wearer's is added")), Took / Half, 0.5f,
+				  0.01f);
+		TestEqual(Say(TEXT("it pays the follower a tenth of what it took")), TenthsPaid(Follower), 1);
+		TestEqual(Say(TEXT("and the wearer nothing")), Wearer.AbilitySystem->GetLeechPayments().Num(), 0);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConduitKillRowTest,
 	"Cataclysm.ConduitEveryHit.UnderConduitAMinionsKillRaisesTheWearersKillRows",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

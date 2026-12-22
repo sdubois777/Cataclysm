@@ -119,10 +119,10 @@ CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarOverleechTextTest,
 			  FString(TEXT("1 overleech")));
 	// ONCE CRITICAL STRIKES FILL IT, "barrier", the word Thick Skin's sentence uses. The Berserker tree edit, 2026-12-21.
 	TestEqual(TEXT("**while critical strikes fill it: barrier**"),
-			  FOverlay::ShieldBarTextFor(85.0f, 85.0f, 1084.0f, 1084.0f, /*bCriticalStrikesFillIt=*/true),
+			  FOverlay::ShieldBarTextFor(85.0f, 85.0f, 1084.0f, 1084.0f, /*bBarrier=*/true),
 			  FString(TEXT("85 / 85  +1084 barrier")));
 	TestEqual(TEXT("**and another source beside it still reads absorb**"),
-			  FOverlay::ShieldBarTextFor(0.0f, 0.0f, 1284.0f, 1084.0f, /*bCriticalStrikesFillIt=*/true),
+			  FOverlay::ShieldBarTextFor(0.0f, 0.0f, 1284.0f, 1084.0f, /*bBarrier=*/true),
 			  FString(TEXT("1084 barrier  +200 absorb")));
 	TestEqual(TEXT("CONTROL: no leech part reads as before"), FOverlay::ShieldBarTextFor(85.0f, 85.0f, 200.0f, 0.0f),
 			  FString(TEXT("85 / 85  +200 absorb")));
@@ -190,8 +190,101 @@ CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarAbsorbPopupLinesTest,
 			  Joined({FString(TEXT("Barrier from your critical strikes and Open Wounds: 1084 of at most 1141 (30% of maximum "
 								   "health)")),
 					  FString(TEXT("None of it is lost for 4 seconds after a critical strike")), Decay, Order}));
+	// GLUTTON'S, the owner's Masochist tree edit of 2026-12-21: healing without room, alone and beside the other two.
+	const FString Healed = TEXT("None of it is lost for 4 seconds after such healing");
+	const FString Struck = TEXT("None of it is lost for 4 seconds after a critical strike");
+	TestEqual(TEXT("**filled by healing without room alone**"),
+			  Joined(FOverlay::AbsorbPopupLinesFor(700.0f, 700.0f, 20.0f, 3802.0f, 0.0f, FString(), 0.0f, 4.0f)),
+			  Joined({FString(TEXT("Barrier from healing you have no room for: 700 of at most 760 (20% of maximum health)")),
+					  FString(TEXT("All of it is lost 4 seconds after the last such healing")), Order}));
+	TestEqual(TEXT("**beside Open Wounds: both named, kept for its seconds, and then the decay**"),
+			  Joined(FOverlay::AbsorbPopupLinesFor(1084.0f, 1084.0f, 30.0f, 3802.0f, 1.0f, TEXT("Open Wounds"), 0.0f, 4.0f)),
+			  Joined({FString(TEXT("Barrier from healing you have no room for and Open Wounds: 1084 of at most 1141 (30% of "
+								   "maximum health)")), Healed, Decay, Order}));
+	TestEqual(TEXT("**beside Thick Skin: either keeps it, and then all of it goes**"),
+			  Joined(FOverlay::AbsorbPopupLinesFor(700.0f, 700.0f, 20.0f, 3802.0f, 0.0f, FString(), 4.0f, 4.0f)),
+			  Joined({FString(TEXT("Barrier from your critical strikes and healing you have no room for: 700 of at most 760 "
+								   "(20% of maximum health)")), Struck, Healed,
+					  FString(TEXT("Then all of it is lost at once")), Order}));
+	TestEqual(TEXT("**all three: each named**"),
+			  Joined(FOverlay::AbsorbPopupLinesFor(1084.0f, 1084.0f, 30.0f, 3802.0f, 1.0f, TEXT("Open Wounds"), 4.0f, 4.0f)),
+			  Joined({FString(TEXT("Barrier from your critical strikes, healing you have no room for and Open Wounds: 1084 of "
+								   "at most 1141 (30% of maximum health)")), Struck, Healed, Decay, Order}));
 	TestEqual(TEXT("CONTROL: nothing held, no pop-up"), FOverlay::AbsorbPopupLinesFor(0.0f, 0.0f, 30.0f, 3802.0f, 1.0f).Num(),
 			  0);
+	return true;
+}
+
+CATACLYSM_SHIELD_BAR_TEST(FCataclysmShieldBarOneBarrierTest,
+	"Cataclysm.ShieldBar.HealingWithoutRoomSharesOneBarrierAndTheLargestLimitWithTheOtherSources")
+{
+	// GLUTTON'S LIMIT AS A FLAT 20, on characters at full health of 100,000. The owner's Masochist tree edit, 2026-12-21:
+	// "The larger limit applies, never the sum." BESIDE THE OVERHEAL ENCHANTMENT'S 15% a large heal gives 20% in all, its
+	// shield first, and the shield is left when the barrier is lost. BESIDE OPEN WOUNDS' 30% a leech payment is counted
+	// once, and the barrier decays after its 4 seconds instead of being lost. A SHIELD GRANTED FOR A TIME takes no room.
+	using namespace CataclysmShieldBarAbsorbTest;
+	using FOverlay = UCataclysmCombatOverlay;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FName Healing(UCataclysmAbilitySystemComponent::HealingOverflowBarrierCapStat);
+	const FName Overheal(UCataclysmAbilitySystemComponent::OverhealAbsorbCapStat);
+	const auto Heal = [](const FAbsorbHolder& Who, float Amount)
+	{
+		UCataclysmRegeneration::TopUp(*Who.System, UCataclysmVitalAttributeSet::GetHealthAttribute(),
+									  UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), Amount);
+	};
+
+	const FAbsorbHolder Enchanted(World);
+	Enchanted.Grant({{Healing, {20.0f}}, {Overheal, {15.0f}}});
+	Heal(Enchanted, 50000.0f);
+	TestEqual(TEXT("**beside the enchantment: the larger limit, 20%, and not the sum**"),
+			  Enchanted.System->TemporaryAbsorbHeld(), 20000.0f, 1.0f);
+	TestEqual(TEXT("**the barrier is the part its shield left**"), Enchanted.System->LeechAbsorbHeld(), 5000.0f, 1.0f);
+	TestEqual(TEXT("**and the bar names each**"),
+			  FOverlay::ShieldBarTextFor(0.0f, 0.0f, FOverlay::TemporaryAbsorbOf(Enchanted.Actor),
+										 FOverlay::LeechAbsorbOf(Enchanted.Actor),
+										 FOverlay::HealingFillsTheBarrierOf(Enchanted.Actor)),
+			  FString(TEXT("5000 barrier  +15000 absorb")));
+
+	const FAbsorbHolder Leeching(World);
+	Leeching.Grant({{Healing, {20.0f}}, {CapStat(), {30.0f}}, {DecayStat(), {1.0f}}});
+	Leeching.Leech(10000.0f);
+	TestEqual(TEXT("**beside Open Wounds: a leech payment is counted once**"), Leeching.System->LeechAbsorbHeld(), 10000.0f,
+			  1.0f);
+	Heal(Leeching, 50000.0f);
+	TestEqual(TEXT("**and healing fills it to the larger limit, 30%**"), Leeching.System->LeechAbsorbHeld(), 30000.0f, 1.0f);
+	const TArray<FString> Lines = FOverlay::AbsorbPopupLinesOf(Leeching.Actor);
+	TestEqual(TEXT("**the pop-up names both and that limit**"), Lines.IsEmpty() ? FString() : Lines[0],
+			  FString(TEXT("Barrier from healing you have no room for and your passive tree: 30000 of at most 30000 (30% of "
+						   "maximum health)")));
+
+	const FAbsorbHolder Shielded(World);
+	Shielded.Grant({{Healing, {20.0f}}});
+	Shielded.System->GrantTemporaryAbsorb(5000.0f);
+	Heal(Shielded, 50000.0f);
+	TestEqual(TEXT("**a shield granted for a time takes no room in the barrier**"), Shielded.System->LeechAbsorbHeld(),
+			  20000.0f, 1.0f);
+
+	World->TimeSeconds += 3.9;
+	Leeching.System->DecayLeechAbsorb(0.25f);
+	TestEqual(TEXT("**beside Open Wounds none of it is lost for 4 seconds**"), Leeching.System->LeechAbsorbHeld(), 30000.0f,
+			  1.0f);
+	World->TimeSeconds += 0.2;
+	Leeching.System->DecayLeechAbsorb(0.25f);
+	TestEqual(TEXT("**and then it loses 1% a second**"), Leeching.System->LeechAbsorbHeld(), 29750.0f, 1.0f);
+	Enchanted.System->DecayLeechAbsorb(0.25f);
+	TestEqual(TEXT("**beside the enchantment its 15% is left**"), Enchanted.System->TemporaryAbsorbHeld(), 15000.0f, 1.0f);
+	Shielded.System->DecayLeechAbsorb(0.25f);
+	TestEqual(TEXT("**and the shield granted for a time stays**"), Shielded.System->TemporaryAbsorbHeld(), 5000.0f, 1.0f);
+
+	const FAbsorbHolder Plain(World);
+	Heal(Plain, 50000.0f);
+	TestEqual(TEXT("CONTROL: without a row healing without room keeps nothing"), Plain.System->TemporaryAbsorbHeld(), 0.0f);
+	TestFalse(TEXT("CONTROL: and it does not fill a barrier"), FOverlay::HealingFillsTheBarrierOf(Plain.Actor));
 	return true;
 }
 
