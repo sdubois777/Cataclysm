@@ -174,6 +174,43 @@ the job asks for it. The pull request of this change quotes its own run.
 
 ---
 
+## 2026-12-21 — An enemy's attack is heard coming: one sound as a marker appears on the ground, one as a quick cast begins, and the other sounds are turned down while either plays
+
+**SAID FIRST.**
+- **Nobody has listened to them, and nobody has played it.** Both are electric zaps from the bought Zap pack, chosen by
+  length, loudness and pitch. The Archer's arrow and the Gunner's shot make the same zap as a bolt, which may sound wrong.
+- **One sound for every marked attack and one for every quick cast.** They say that an attack is coming and from where,
+  not which attack and not which damage type.
+
+**WHAT WAS CHOSEN, AND WHY.** These are judgements of the session that built it, within `docs/Audio_Design_Plan.md`.
+- **What shows the warning announces it** (`UCataclysmCombatEvents::NoteWarning`): the marker as it is drawn, or the light
+  of a quick cast. So a sound cannot begin at another moment than the sight, nor announce what is not shown, which is
+  "The telegraph rule" of `docs/Cataclysm_GDD_v2.md`. An aura's ring and ground that already hurts announce nothing.
+- **Heard from the enemy's side**, not from the marked ground, so that an attack from off the screen is heard from where it
+  comes. **It is heard however far away the enemy stands:** the arenas are longer than the 35 m past which other sounds are
+  not played, and a boss there marks the ground under the player. From further than 14 m it is placed 14 m away.
+- **One warning for one attack.** A creature that marks its own attack as it begins (the Diver's Dive, the Warlord's Volley)
+  makes the marker's sound alone. The cast sound is for an attack that marked nothing.
+- **The sound means that an attack is coming.** So the ring round the fallen Psyker, which shows how long it takes extra
+  damage, and Mirror Split's landing marks are silent (`bWarnsOfAnAttack`). The coordinating session ruled this point and
+  the two above it on 2026-12-21, after a reading of the branch found them.
+- **While one plays, every other bus is at half** (6 dB down), the low-health warning too: the design puts the telegraph
+  first.
+- **Zaps and not the low booms of the shockwave pack.** The loud part of most of those is near 30 Hz, which small speakers
+  do not play.
+- **A warning is refused only when the same sound began less than 0.4 s before** (0.3 s for a cast), never for want of a
+  place.
+
+**NOT DONE.** The sound starts with the marker and does not last until the marker ends. The eight damage types have no
+sound of their own. **Four more marks that announce no coming strike still make the marker's sound:** the glow of a
+headstone about to raise a Risen, the ring round a Soul shard, the circle of 1 On 1, and the Volley's quarters when they are
+drawn only as it lands. Nobody has ruled on them.
+
+**WHERE.** `CataclysmSounds.cpp`, `CataclysmTelegraphMarker.cpp`, `CataclysmEnemyController.cpp`,
+`CataclysmCombatEvents.h`. Tests: `CataclysmSoundTests.cpp`. Issue #2817.
+
+---
+
 ## 2026-12-21 — The ten Void skills for the Staff and the Warhammer get their rows, and the Singularity is the first Void class with stats of its own
 
 **SAID FIRST.**
@@ -268,6 +305,49 @@ document names every Ultimate whose knockdown is longer than every stun. **In Un
 `Cataclysm.VoidSkillRows.` (`CataclysmVoidSkillCodeTests.cpp`) use the rows of the game's own table: what a Void Staff and a Void
 Warhammer give, and what Fold Space, Gravity Drop, Shard Rain, Dent and Crush do. One test of `Cataclysm.ClassLine.` holds the
 Singularity's figures at levels 1 and 100. They had not run when this entry was written.
+
+---
+
+## 2026-12-21 — The game plays its first sounds: a hit, twelve creatures' attack and death voices and a low-health warning, from the bought packs, with three volumes on the pause screen
+
+**SAID FIRST.**
+- **Nobody has listened to any of it, and nobody has played it.** The files were chosen by their names, their lengths
+  and their measured loudness. The project owner judges them by ear, with `Cataclysm.PlaySound`.
+- **The Hellhound's voice is the least certain choice.** Its pack is Iggy and Scorch, a rider and his mount, and the
+  files do not say which of the two is heard.
+- **A creature's attack voice comes when its ability lands, not when its wind-up begins**, so it is no warning. The
+  first warnings are the next change.
+
+**THE PERMISSION.** The project owner, 2026-12-21, relayed by the coordinating session: the sounds of all the bought
+packs may be used (Paragon, Vefects, SoulCave).
+
+**WHAT WAS CHOSEN, AND WHY.** These are judgements of the session that built it.
+- **The packs' recordings, and no MetaSound yet.** `docs/Audio_Design_Plan.md` section 1 wants MetaSounds so that a crowd
+  does not repeat one sample. Three to seven files a sound, a pitch up to 6% either way, and the limits below do that for
+  now with no asset to author.
+- **The table of sounds is C++ and not a DataTable.** Changing it then needs neither the design workbook nor an editor
+  run, and the packager can read it.
+- **The six buses are engine sound classes made in C++**, as the pause screen is a widget made in C++.
+- **A voice belongs to the art pack a creature's body comes from**, not to the creature's name. A creature that wears
+  another's body speaks with that body's voice.
+- **Limits:** four sounds of one bus at once, and a shortest time between two starts of one sound. The hit sound's is
+  0.08 s.
+- **The low-health warning begins below a fifth of health**, the share the game already calls low health
+  (`UCataclysmLowHealthRelief::HealthShare`), comes again every 8 s while it lasts and fades when health is back.
+- **Three volumes on the pause screen: Master, Combat and Voices.** The low-health warning follows Master alone, so a
+  player who turns the fight down still hears it.
+- **The packager is given the files one at a time**, by the editor module, and not their folders. A hero's sound folder
+  holds hundreds of files the game never plays. `tools/package_game.py` refuses to package when a file is missing.
+
+**THE COST IN FRAME TIME WAS NOT MEASURED.** It is kept down by loading every file in the background when a level
+begins, by the limits above, and by looking at health ten times a second rather than every frame.
+
+**EVERY SOUND, with its files, is in the one table of `docs/Audio_Design_Plan.md` section 7.** A Python test holds that
+table to the game's.
+
+**WHERE.** `game/Source/Cataclysm/Audio/`, the volume rows in `CataclysmPauseScreenWidget.cpp`, the volumes in
+`CataclysmGameUserSettings.h`, the cook in `CataclysmEditor.cpp`. Tests: `CataclysmSoundTests.cpp`, group
+`Cataclysm.Sound.`. Issue #2817.
 
 ---
 

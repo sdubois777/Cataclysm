@@ -10,6 +10,7 @@ class ACataclysmPlayerController;
 class UButton;
 class UCataclysmGameUserSettings;
 class UTextBlock;
+enum class ECataclysmVolume : uint8;
 
 /**
  * The pause screen: "Paused", a Resume button, and a line saying Esc resumes as well. The project owner, 2026-11-24:
@@ -78,6 +79,27 @@ public:
 	int32 PressInterfaceLarger();
 
 	/**
+	 * THE THREE VOLUME ROWS, under the Interface size row: Master, Combat and Voices, each a Quieter button, the line
+	 * saying the volume, a Louder button. A press moves that volume by 10, applies it at once and saves it for this
+	 * machine. Combat is hits, and later casts; Voices is what creatures shout. The low-health warning follows Master
+	 * alone. `docs/Audio_Design_Plan.md`; 2026-12-21.
+	 */
+	static const TCHAR* QuieterText;
+	static const TCHAR* LouderText;
+
+	/** The names a volume's row is built under: "PauseMasterVolume" with "Quieter", "Louder" or "Line" after it. */
+	static FName VolumeRowName(ECataclysmVolume Volume, const TCHAR* Part);
+
+	/** A volume row's line: "Master volume 100%". */
+	static FString VolumeLine(ECataclysmVolume Volume, int32 Percent);
+
+	/**
+	 * What a volume row's buttons do, separated from the click for `PressResume`'s reason: up for a positive
+	 * `Direction`, down for a negative one. The percent afterwards, or -1, with nothing done, with no settings.
+	 */
+	int32 PressVolume(ECataclysmVolume Volume, int32 Direction);
+
+	/**
 	 * How long Quit to Desktop waits for a save write already running before it closes the game anyway, and logs that
 	 * one was still running. The load code's figure for the same wait (`ACataclysmGameMode::LoadThePendingCharacter`);
 	 * ruled by the coordinating session, 2026-11-28 (issue #2986).
@@ -130,6 +152,13 @@ private:
 	/** One button in the screen's style, under `Name`, with `Label`, added to `Column`. */
 	UButton* AddButton(class UVerticalBox* Column, FName Name, const TCHAR* Label);
 
+	/** One row of `Column`: the button `Less`, a line of text under `LineName`, the button `More`. Returns the line. */
+	UTextBlock* AddStepRow(class UVerticalBox* Column, FName RowName, UButton* Less, FName LineName,
+						   const FString& Line, UButton* More);
+
+	/** Writes the size and the three volumes now set into their lines. */
+	void RefreshSettingLines();
+
 	/** Bound to the button's click. Forwards to `PressResume`. */
 	UFUNCTION()
 	void HandleResumeClicked();
@@ -143,6 +172,20 @@ private:
 	void HandleInterfaceSmallerClicked();
 	UFUNCTION()
 	void HandleInterfaceLargerClicked();
+
+	/** Bound to the volume rows' buttons. Forward to `PressVolume`. A dynamic delegate carries no argument, so six. */
+	UFUNCTION()
+	void HandleMasterQuieterClicked();
+	UFUNCTION()
+	void HandleMasterLouderClicked();
+	UFUNCTION()
+	void HandleCombatQuieterClicked();
+	UFUNCTION()
+	void HandleCombatLouderClicked();
+	UFUNCTION()
+	void HandleVoicesQuieterClicked();
+	UFUNCTION()
+	void HandleVoicesLouderClicked();
 
 	/** One step either way: the body of both presses. */
 	int32 StepInterfaceSize(int32 Direction);
@@ -165,6 +208,14 @@ private:
 	TObjectPtr<UButton> InterfaceLargerButton = nullptr;
 	UPROPERTY()
 	TObjectPtr<UTextBlock> InterfaceSizeText = nullptr;
+
+	/** The volume rows' buttons and lines, in `ECataclysmVolume`'s order. */
+	UPROPERTY()
+	TArray<TObjectPtr<UButton>> QuieterButtons;
+	UPROPERTY()
+	TArray<TObjectPtr<UButton>> LouderButtons;
+	UPROPERTY()
+	TArray<TObjectPtr<UTextBlock>> VolumeTexts;
 
 	/** The settings a test gave the screen. Null in the game, where the engine's own are used. */
 	UPROPERTY()
