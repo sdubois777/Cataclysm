@@ -114,10 +114,11 @@ namespace CataclysmSkillVisualsTest
 }
 
 #define CATACLYSM_SKILL_VISUALS_TEST(Class, Name)                                                                      \
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, "Cataclysm.SkillVisuals." Name,                                           \
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Name,                                           \
 									 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsRowsTest, "EveryRowNamesADesignedSkillAndALimit")
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsRowsTest,
+							 "Cataclysm.SkillVisuals.EveryRowNamesADesignedSkillAndALimit")
 
 bool FCataclysmSkillVisualsRowsTest::RunTest(const FString&)
 {
@@ -133,7 +134,8 @@ bool FCataclysmSkillVisualsRowsTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsSizeTest, "AnEffectIsAsLargeAsTheSkillsOwnFigure")
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsSizeTest,
+							 "Cataclysm.SkillVisuals.AnEffectIsAsLargeAsTheSkillsOwnFigure")
 
 bool FCataclysmSkillVisualsSizeTest::RunTest(const FString&)
 {
@@ -150,7 +152,8 @@ bool FCataclysmSkillVisualsSizeTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsWithoutThePackTest, "WithoutThePackASkillDrawsWhatItDrewBefore")
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsWithoutThePackTest,
+							 "Cataclysm.SkillVisuals.WithoutThePackASkillDrawsWhatItDrewBefore")
 
 /** Emberpierce at one enemy, with every effect missing and then with every effect there. */
 bool FCataclysmSkillVisualsWithoutThePackTest::RunTest(const FString&)
@@ -184,7 +187,8 @@ bool FCataclysmSkillVisualsWithoutThePackTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsEmberpierceTest, "EmberpierceCutsAndThrustsAtTheEnemyItStrikesAndBurnsIt")
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsEmberpierceTest,
+							 "Cataclysm.SkillVisuals.EmberpierceCutsAndThrustsAtTheEnemyItStrikesAndBurnsIt")
 
 /** Aimed along +X, at an enemy a little to the side of that: the cut and the thrust go to the enemy, as far and as wide as the stab reaches. */
 bool FCataclysmSkillVisualsEmberpierceTest::RunTest(const FString&)
@@ -226,7 +230,8 @@ bool FCataclysmSkillVisualsEmberpierceTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsAshwalkTest, "AshwalkDrawsBothPlacesAndTheWayBetweenThem")
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsAshwalkTest,
+							 "Cataclysm.SkillVisuals.AshwalkDrawsBothPlacesAndTheWayBetweenThem")
 
 bool FCataclysmSkillVisualsAshwalkTest::RunTest(const FString&)
 {
@@ -265,7 +270,8 @@ bool FCataclysmSkillVisualsAshwalkTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsEchoTest, "EchoDrawsNothingAsItLeavesItsImageAndBurstsAsItReturns")
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsEchoTest,
+							 "Cataclysm.SkillVisuals.EchoDrawsNothingAsItLeavesItsImageAndBurstsAsItReturns")
 
 bool FCataclysmSkillVisualsEchoTest::RunTest(const FString&)
 {
@@ -299,7 +305,8 @@ bool FCataclysmSkillVisualsEchoTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsFlickerTest, "EverywhereAtOnceCutsAtEachArrivalAndFlashesAtItsEnds")
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsFlickerTest,
+							 "Cataclysm.SkillVisuals.EverywhereAtOnceCutsAtEachArrivalAndFlashesAtItsEnds")
 
 bool FCataclysmSkillVisualsFlickerTest::RunTest(const FString&)
 {
@@ -330,7 +337,8 @@ bool FCataclysmSkillVisualsFlickerTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsSlipstreamTest, "SlipstreamGlowsOnceAndFlaresOnlyWhenItPays")
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsSlipstreamTest,
+							 "Cataclysm.SkillVisuals.SlipstreamGlowsOnceAndFlaresOnlyWhenItPays")
 
 /**
  * The glow begins with the buff. A blow from behind while the movement skill recovers flares; one from the front, and
@@ -370,7 +378,8 @@ bool FCataclysmSkillVisualsSlipstreamTest::RunTest(const FString&)
 	return true;
 }
 
-CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsSwitchTest, "SwitchedOffASkillDrawsWhatItDrewBefore")
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsSwitchTest,
+							 "Cataclysm.SkillVisuals.SwitchedOffASkillDrawsWhatItDrewBefore")
 
 bool FCataclysmSkillVisualsSwitchTest::RunTest(const FString&)
 {
