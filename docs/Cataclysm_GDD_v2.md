@@ -4894,6 +4894,28 @@ Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death 
 
   
 
+## **Timed Dungeons**
+
+**A Timed dungeon has a clock, and the player dies when it reaches 0:00.** The clock is at the top of the screen for the whole walk, and it is red with 30 seconds or fewer left. Every figure here is a first guess, to be tuned after the owner has played it; `docs/DECISIONS.md` has what they were worked out from.
+
+| Difficulty tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Seconds each floor gives | 180 | 165 | 150 | 135 | 120 | 105 | 90 | 75 |
+
+- **Floors give time.** A floor gives its seconds when the player reaches it. The first floor gives twice its tier's seconds, and the last floor gives 60 seconds more, for its boss. The dark floor under a chasm is a floor and gives its seconds.
+- **Kills give time.** Each enemy killed by the player, or by anything of the player's, gives 1 second at every tier. An enemy that gives no loot and no experience, because it was raised or summoned, gives no time.
+- **What is left carries over** to the next floor, and there is no upper limit.
+- **At 0:00 the player dies**, whatever they wear, and it costs what any death in that dungeon costs. It never counts as a kill by the corrupted double.
+- **The clock stops when the last floor's boss dies**, so the player can pick up its loot and leave without hurry.
+- **The clock stands still while the game is paused**, and every menu pauses it. It runs under the floor map and while a floor object offers the player a choice.
+- **The time left is saved with the game.** A loaded walk goes on with the seconds it was saved with.
+- **Pestilence's Quest dungeons are Timed and follow the same rules.**
+- **A Cataclysm's boss dungeon has no clock**, also when it is Timed, and its text on the empire map says so.
+
+**The player reads all of this before entering.** The empire map and the city screen show the rules of the clock, with the figures of the current tier, for every Timed dungeon.
+
+  
+
 ## **Horde Dungeons**
 
 **A Horde dungeon is one arena, and its floor count is its wave count.** A twenty-floor Horde dungeon is twenty waves fought in one open space. The floors are not twenty separate carves; the space is carved once and the waves come to the player in it. Nothing about this reduces the dungeon: it is still twenty floors deep, still worth what twenty floors are worth, and still costs what twenty floors cost to walk. This is what makes the sub-type table's sentence and the four rules below true at the same time.

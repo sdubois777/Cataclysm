@@ -517,9 +517,9 @@ def test_a_whole_suite_that_ran_first_runs_again_when_something_was_committed_af
     and_(predicted, fails("first", REACH, error="Expected 'the drawn pairs' to be as recorded."))(tree)
     assert tree.window("--whole-first") == 0
     assert tree.ran == ["unreal_build", "rebuild", "first", "record", "unreal_build", "second", "proof", "proof", "whole"]
-    assert tree.desktop.did[5].endswith("--prefix Cataclysm.AlphaReach.+Cataclysm.BetaSpeed.")
+    assert tree.desktop.did[5].endswith("--prefix Cataclysm.AlphaReach."), "of the groups, only the one with a failure"
     evidence = (tree.kept / "evidence.md").read_text(encoding="utf-8")
-    assert "- **The changed parts' own test groups:** 3 tests, 3 passed, 0 failed.\n" in evidence
+    assert "- **The groups of what failed, again:** 2 tests, 2 passed, 0 failed.\n" in evidence
     assert "- **The whole run:** 6 tests, 6 passed, 0 failed." in evidence
 
 

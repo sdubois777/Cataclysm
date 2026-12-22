@@ -464,6 +464,11 @@ def last_part(name: str) -> str:
     return name.rsplit(".", 1)[-1]
 
 
+def groups_of(tests: Iterable[str]) -> list[str]:
+    """The filters that pick the groups of these tests: `Cataclysm.Brute.` for `Cataclysm.Brute.ItWalks`."""
+    return sorted({test.rsplit(".", 1)[0] + "." for test in tests})
+
+
 def meant(name: str, among: Iterable[str]) -> str:
     """The one test in `among` that `name` means, by its full name or its last part. `BadRegistration` when none or two do."""
     names = list(among)
@@ -1010,6 +1015,11 @@ class Window:
         may = self.plan.failures(declared, allowed=True) if predicted else {}
         if self.plan.whole_first and run == "first":
             return self.tests(run, "THE WHOLE SUITE IN PLACE OF THE GROUPS", (), declared, must, may)
+        if self.plan.whole_first and self.failed:
+            # ONLY THE GROUPS OF WHAT FAILED: the whole suite runs once more at the end, because a step was committed.
+            filters = groups_of(self.failed)
+            return self.tests(run, f"THE GROUPS OF WHAT FAILED, {run} run", filters, unreal_parallel.picked_by(declared, filters),
+                              must, may)
         whose = "GIVEN" if self.plan.given else f"OF {several(len(self.plan.registrations), 'registration').upper()}"
         return self.tests(run, f"THE GROUPS {whose}, {run} run", self.plan.filters, self.plan.in_the_groups(declared), must, may)
 
@@ -1107,7 +1117,7 @@ class Window:
         """The options of a start after this stop. A test that failed in a whole run, or in a proof, is given, so that it runs
         first; the registered groups do not run again for it."""
         early = STAGES.index(self.at) < STAGES.index("proofs")
-        groups = [] if early and not self.plan.whole_first else sorted({test.rsplit(".", 1)[0] + "." for test in self.failed})
+        groups = [] if early and not self.plan.whole_first else groups_of(self.failed)
         if 0 < len(groups) <= 10:
             return f"--from {self.at} --groups {'+'.join(groups)}"
         return f"--from {self.at}" + (" --whole-first" if early and self.plan.whole_first else "")
@@ -1119,7 +1129,7 @@ def evidence(results: Mapping) -> str:
                                                        f" (THE WINDOW DID NOT PASS: {results['outcome']})")]
     first = any(one.get("whole") and one["run"] == "first" for one in results["steps"])
     names = {"first": "The whole run, before the guard proofs" if first else "The changed parts' own test groups, first run",
-             "second": "The changed parts' own test groups" if first else "The same groups, second run", "whole": "The whole run"}
+             "second": "The groups of what failed, again" if first else "The same groups, second run", "whole": "The whole run"}
     if given := results["given"]:
         names |= dict.fromkeys(("second",) if first else ("first", "second"), ", ".join(f"`{one}`" for one in given[:5])
                                + (f" and {several(len(given) - 5, 'more filter')}" if len(given) > 5 else ""))

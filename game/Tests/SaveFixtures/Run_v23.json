@@ -716,6 +716,9 @@
 			0
 		],
 		"bKilledByTheConsumptionDouble": true,
+		"bTimedClockRuns": true,
+		"TimedSecondsLeft": 187.5,
+		"TimedSecondsGiven": 642.5,
 		"GoldDroppedThisWalk": 1234,
 		"GoldPickedUpThisWalk": 1000
 	},

@@ -740,6 +740,10 @@ void UCataclysmEmpireMapWidget::HandleCityHovered(FName Value)
 		if (!Line.IsEmpty())
 		{
 			Parts.Add(Line);
+			if (const FString Clock = UCataclysmEmpireMapLayout::ClockPartFor(Run, DungeonId); !Clock.IsEmpty())
+			{
+				Parts.Add(Clock);
+			}
 			Parts.Add(UCataclysmEmpireMapLayout::DungeonScoreAndRewardsLine(Run, DungeonId, PlayerScore));
 		}
 	}

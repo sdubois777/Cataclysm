@@ -586,7 +586,11 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmDoubleKillWaysTest,
 				Strike(Double, Player, MoreThanItHas);
 			}
 			TestFalse(TEXT("set-up: the blows were turned into bleeding"), UCataclysmSkillEffects::IsDead(Player));
-			CataclysmTestWorld::RunClock(World, 5.5f);
+			// ONLY UNTIL IT DIES, within the bleeding's five seconds: a player left lying stands up again by the same clock.
+			for (int32 Quarter = 0; Quarter < 22 && !UCataclysmSkillEffects::IsDead(Player); ++Quarter)
+			{
+				CataclysmTestWorld::RunClock(World, 0.25f);
+			}
 			Scene.Abilities->SetNumericAttributeBase(Resource::GetDamageToBleedingOnLowHealthAttribute(), 0.0f);
 		});
 

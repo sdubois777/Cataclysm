@@ -1371,6 +1371,9 @@ void ACataclysmDungeonGameMode::Tick(float DeltaSeconds)
 	// A WAITING CATACLYSM BOSS STOPS WAITING ON THE FRAME THE PLAYER HAS MOVED FAR ENOUGH, so this is every frame.
 	StepTheWaitingCataclysmBoss();
 
+	// A TIMED DUNGEON'S CLOCK, every frame so that the time on the screen is the time left.
+	StepTheTimedClock(DeltaSeconds);
+
 	// THE DEATH BOSS'S MARKED GRAVES OPEN AS ITS CHANNEL ENDS, on the frame and not on the next beat, so a grave is open
 	// before its headstone's first glow at 3 s. One test of a bool on every other frame.
 	OpenTheMarkedGravesIfTheChannelEnded();
@@ -4576,6 +4579,63 @@ void ACataclysmDungeonGameMode::WarnOfTheDouble(const FString& Words)
 	}
 }
 
+void ACataclysmDungeonGameMode::GiveTheTimedClockThisFloor()
+{
+	// THE RUN'S OWN TIER, which is the tier of the text the player read, and not this mode's: a load resumes the walk before
+	// the mode has taken its run's tier.
+	const UCataclysmEmpireRun* Run = EmpireRun();
+	TimedClock.ReachFloor(Run ? Run->DifficultyTier : DifficultyTierIn(this), FloorNumber == 1 && !bOnTheDarkFloor,
+						  IsOnTheLastFloor());
+}
+
+void ACataclysmDungeonGameMode::StepTheTimedClock(float DeltaSeconds)
+{
+	if (!TimedClock.IsRunning())
+	{
+		return;
+	}
+	const UWorld* World = GetWorld();
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	ACataclysmPlayerCharacter* Player = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
+
+	// NOT WHILE THE CHARACTER LIES DEAD, whose walk ends as it stands back up. AND AT MOST `LongestBeatSeconds` A FRAME, so
+	// the frame after a floor is built does not take the seconds the building took.
+	if (!Player || UCataclysmSkillEffects::IsDead(Player)
+		|| !TimedClock.Step(FMath::Min(DeltaSeconds, LongestBeatSeconds)))
+	{
+		return;
+	}
+
+	// "FAILING THE TIME LIMIT IS TREATED AS DYING": the whole of the character's health, taken as Forced March takes its
+	// share, so it is no hit and nothing worn makes it smaller, and it is never the corrupted double's kill; and then every
+	// step of an ordinary death.
+	UE_LOG(LogCataclysm, Log, TEXT("Timed dungeon: the clock ran out on floor %d."), FloorNumber);
+	const UAbilitySystemComponent* Abilities = Player->GetAbilitySystemComponent();
+	const float Maximum = Abilities
+		? Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+		: 0.0f;
+	UCataclysmSkillEffects::ReduceHealthDirectly(Player, Player, FMath::Max(1.0f, Maximum));
+}
+
+void ACataclysmDungeonGameMode::NoteDeathForTheTimedClock(const FCataclysmDeathNotice& Notice)
+{
+	if (!TimedClock.IsRunning())
+	{
+		return;
+	}
+
+	// A KILL AS NOTHING IS FORGOTTEN READS ONE: by the player or by anything the player owns, of an enemy whose death pays.
+	const ACataclysmEnemyCharacter* Fallen = Cast<ACataclysmEnemyCharacter>(Notice.Victim);
+	const UWorld* World = GetWorld();
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	const APawn* Player = Controller ? Controller->GetPawn() : nullptr;
+	if (Fallen && Fallen->PaysForItsDeath() && Player && UCataclysmTeams::IsOwnedBy(Notice.Killer, Player)
+		&& !Notice.bByAnAreaSkillShareOnAnAlly)
+	{
+		TimedClock.NoteKill();
+	}
+}
+
 void ACataclysmDungeonGameMode::NoteThePlayerKilledByTheDouble()
 {
 	if (ThePlayerIsMarkedByConsumption())
@@ -7448,6 +7508,12 @@ void ACataclysmDungeonGameMode::NoteDeathForTheFloorBoss(const FCataclysmDeathNo
 	// #3047 B-2.
 	FloorBoss = nullptr;
 	RefreshFloorModifierPanel();
+
+	// AND THE LAST FLOOR'S BOSS STOPS A TIMED DUNGEON'S CLOCK, so its loot is picked up in the player's own time.
+	if (IsOnTheLastFloor())
+	{
+		TimedClock.Stop();
+	}
 	if (!Boss->PaysForItsDeath())
 	{
 		return;
@@ -19424,6 +19490,13 @@ bool ACataclysmDungeonGameMode::EnterEmpireDungeon(int32 DungeonId)
 	// floor 1. Issues #1820 and #41.
 	bOnTheDarkFloor = false;
 	DarkFloorFellFrom = 0;
+
+	// AND A TIMED DUNGEON'S CLOCK BEGINS EMPTY: `GoToFloor` gives it each floor's seconds, the first one's now.
+	TimedClock = FCataclysmTimedClock();
+	if (FCataclysmTimedClock::HasOne(*Dungeon))
+	{
+		TimedClock.Begin();
+	}
 	GoToFloor(1);
 
 	// AND ITS TIMER STOPS. The one dungeon the player is standing in does not
@@ -19595,12 +19668,22 @@ bool ACataclysmDungeonGameMode::ResumeEmpireDungeon(int32 DungeonId, int32 Floor
 	{
 		RestoreWalkState(*Walk);
 	}
+
+	// A TIMED WALK SAVED BEFORE THERE WAS A CLOCK HOLDS NO SECONDS GIVEN. It gets one from here, with this floor's seconds.
+	if (FCataclysmTimedClock::HasOne(*Dungeon) && TimedClock.SecondsGiven() <= 0.0f)
+	{
+		TimedClock.Begin();
+		GiveTheTimedClockThisFloor();
+	}
 	return true;
 }
 
 FCataclysmSavedWalk ACataclysmDungeonGameMode::WalkStateNow() const
 {
 	FCataclysmSavedWalk Walk;
+	Walk.bTimedClockRuns = TimedClock.IsRunning();
+	Walk.TimedSecondsLeft = TimedClock.SecondsLeft();
+	Walk.TimedSecondsGiven = TimedClock.SecondsGiven();
 	Walk.GoldDroppedThisWalk = GoldDroppedThisWalk;
 	Walk.GoldPickedUpThisWalk = GoldPickedUpThisWalk;
 	Walk.MarchOfProgressCommandersKilled = MarchOfProgressCommandersKilled;
@@ -19708,6 +19791,7 @@ FCataclysmSavedWalk ACataclysmDungeonGameMode::WalkStateNow() const
 
 void ACataclysmDungeonGameMode::RestoreWalkState(const FCataclysmSavedWalk& Walk)
 {
+	TimedClock.Restore(Walk.bTimedClockRuns, Walk.TimedSecondsLeft, Walk.TimedSecondsGiven);
 	GoldDroppedThisWalk = Walk.GoldDroppedThisWalk;
 	GoldPickedUpThisWalk = Walk.GoldPickedUpThisWalk;
 	MarchOfProgressCommandersKilled = Walk.MarchOfProgressCommandersKilled;
@@ -21214,6 +21298,9 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 	}
 
 	EmpireDungeonId = INDEX_NONE;
+
+	// AND A TIMED DUNGEON'S CLOCK IS THE DUNGEON'S.
+	TimedClock = FCataclysmTimedClock();
 
 	// AND THE CORRUPTED STALKER IS THE DUNGEON'S: the next dungeon that carries it is hunted from its first floor
 	// again. Issue #1308.
@@ -24146,6 +24233,8 @@ void ACataclysmDungeonGameMode::OnSomethingDied(
 	NoteDeathForChaosTouched(Notice);
 	NoteDeathForTheCorruptedStalker(Notice);
 	NoteDeathForTheConsumptionDouble(Notice);
+	// AND A TIMED DUNGEON'S CLOCK, before the last boss's own line below stops it.
+	NoteDeathForTheTimedClock(Notice);
 	// AND THE CATACLYSM BOSS, WHOEVER KILLED IT: the stairs it sealed are open. Issue #1324 slice 6d.
 	NoteDeathForTheCataclysmBoss(Notice);
 	// AND A PLACED BOSS, WHOEVER KILLED IT: its guaranteed items. Issue #3047.
@@ -30001,6 +30090,11 @@ bool ACataclysmDungeonGameMode::EndTheDungeonForADeath()
 	// THE PLAYTEST SWITCH, READ HERE AND NOWHERE ELSE. See the variable above.
 	if (CVarDeathKeepsThePlayerInTheDungeon.GetValueOnAnyThread() != 0)
 	{
+		// AND A CLOCK THAT RAN OUT STOPS, or it would kill the character again as it stands up.
+		if (TimedClock.SecondsLeft() <= 0.0f)
+		{
+			TimedClock.Stop();
+		}
 		return false;
 	}
 
@@ -30258,6 +30352,9 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 
 	// A NEW FLOOR IS NOT A CLEARED ARENA, until its last wave falls. Issue #3205.
 	bHordeArenaCleared = false;
+
+	// AND A TIMED DUNGEON'S CLOCK IS GIVEN THE FLOOR'S SECONDS, EVERY FLOOR'S: the dark floor under a chasm is one too.
+	GiveTheTimedClockThisFloor();
 
 	// PESTILENT EMPOWERMENT COUNTS THE BEACONS LEFT STANDING ON THE FLOOR OR WAVE BEING LEFT, here: after
 	// the next floor is built, so a floor that fails to build counts nothing, and before the block below
