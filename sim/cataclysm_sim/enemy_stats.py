@@ -1021,8 +1021,9 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      floors of a deep dungeon score nothing -- depth tension is negative below
 #      the middle floor -- and their creatures had 1 health and 0 damage.
 #   3. DAMAGE IS SCALED BY THE TIER: x0.05 at tier 1 (an Outpost's; 4 below has
-#      the other rings), x0.0208 at tier 2 since 2026-12-19 (5 below), then the
-#      line's x0.429 at tier 3 rising evenly to x1.00 at tier 8. The project owner, "Scale damage to a
+#      the other rings), tier 2's own figure since 2026-12-19 (5 to 7 below) and
+#      each later tier's own since 2026-12-21 (8 below); until then a line, x0.429
+#      at tier 3 rising evenly to x1.00 at tier 8. The project owner, "Scale damage to a
 #      target" and then "Approve": the tier 8 figures this module's damage
 #      constants were fitted to (issue #108) are unchanged. TIER 1 WAS x0.20,
 #      the first point of the same even line, fitted so a level 20 character
@@ -1032,7 +1033,7 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      levelling as it kills half of each floor's creatures, wins every floor
 #      of every first-surge Outpost dungeon the engine's seeds 0 to 299 make,
 #      with at least 10% of its health left on the last floor. Tiers 2 to 8
-#      stay on the line from x0.20, as the coordinating session ruled on
+#      stayed on the line from x0.20 then, as the coordinating session ruled on
 #      2026-11-19: a new character always begins at tier 1.
 #      `sim/analyse_opening.py` is the measurement.
 #   4. AT TIER 1 THE DAMAGE SCALE RISES BY CITY RING, since issue #2749's ring
@@ -1047,7 +1048,8 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      health left: x0.10 on a Bulwark, x0.12 on a Sanctuary, and x0.07 on the
 #      Pillar, where only the Cataclysm boss dungeon stands -- the one exception
 #      to "rises by ring", because it is reached soonest by the characters that
-#      win soonest. Tiers 2 to 8 do not rise by ring, ruled the same day.
+#      win soonest. Tiers 2 to 8 did not rise by ring until 6 and
+#      8 below, ruled the same day.
 #      `sim/analyse_opening.py` section 5 is the measurement. THE THREE WERE
 #      x0.11, x0.13 AND x0.10 UNTIL ISSUE #2865 (2026-11-24): the surge rulings
 #      of 2026-11-23 and 2026-11-24 brought more waves, the campaigns reached
@@ -1078,7 +1080,7 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      mostly from its ring figures, because deeper dungeons stand on inner
 #      rings. x0.0157 keeps the opening at 0.126 deaths per dungeon. This
 #      REVERSES, FOR TIER 2, the coordinating session's ruling of 2026-11-19
-#      that tiers 2 to 8 are the same on every ring; tiers 3 to 8 still are.
+#      that tiers 2 to 8 are the same on every ring; tiers 3 to 8 were until 8 below.
 #      `docs/DECISIONS.md`, 2026-12-19.
 #
 #   7. TIER 2 IS 11.7 TIMES THAT SINCE 2026-12-20, on every ring: x0.1842 on an
@@ -1089,6 +1091,21 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      to be its dropped gear's, energy shield estimated. A character entering
 #      tier 2 at level 18 may find it hard; the owner chose it knowing that.
 #      `docs/DECISIONS.md`, 2026-12-20.
+#
+#   8. TIERS 3 TO 8 ARE SCALED FROM TIER 2 SINCE 2026-12-21, and rise by ring
+#      with tier 1's ratios. The project owner, after playing tier 2: "the t2
+#      difficulty felt good. Probably good to scale it through the rest of the
+#      tiers". The owner's character grew x1.47 in health and about x1.35 in
+#      damage a blow from tier 1's boss win (level 18) to tier 2's middle floors
+#      (levels 25 and 26), read from the owner's logs; that growth is CARRIED to
+#      every later tier, a judgement, because nobody has played past tier 2. Each
+#      tier's Common then hits x1.05 and has x1.10 the health, against that
+#      carried character, of the tier before: the coordinating session's rulings
+#      of 2026-12-21 on the owner's "ordinary enemies also hit harder" and
+#      "health may rise a little more". The line from x0.20 that tiers 3 to 8
+#      stood on made tier 3's Common hit 5.9 times tier 2's. Each tier is to be
+#      re-fitted from the owner's play when the owner reaches it.
+#      `docs/DECISIONS.md`, 2026-12-21.
 #
 # `stats_on_floor` ABOVE IS LEFT THE DESIGN'S FIGURE, deliberately. `affixes.py`
 # anchors every offensive number on a Common enemy's health from it, and the
@@ -1106,9 +1123,7 @@ DAMAGE_SCALE_AT_FIRST_TIER_BY_RING = {"Outpost": 0.05, "Bulwark": 0.10, "Sanctua
 DAMAGE_SCALE_AT_FIRST_TIER = DAMAGE_SCALE_AT_FIRST_TIER_BY_RING["Outpost"]
 #: The ring a creature is on when nothing says otherwise: the game's sandbox and any walk with no empire dungeon bound.
 DEFAULT_RING = "Outpost"
-#: Tiers 2 to 8 lie on a line rising evenly from this at tier 1 ...
-DAMAGE_SCALE_LINE_AT_FIRST_TIER = 0.20
-#: ... to one at the last tier.
+#: The last difficulty tier.
 LAST_TIER = 8
 #: Tier 2's damage scale by ring, off the line since 2026-12-19 (points 5 and 6 above): tier 1's ratios to an Outpost on
 #: a base of 0.0157, each rounded to three significant figures. The game's copies are the four
@@ -1116,6 +1131,31 @@ LAST_TIER = 8
 #: equal. A flat 0.0208 on every ring until the owner's "same with normal mobs". 11.7 TIMES THOSE SINCE 2026-12-20, the
 #: owner's "Flat 11.7x now" (point 7 above); 0.0157, 0.0314, 0.0377 and 0.0220 until then.
 DAMAGE_SCALE_AT_SECOND_TIER_BY_RING = {"Outpost": 0.1842, "Bulwark": 0.368, "Sanctuary": 0.442, "Pillar": 0.258}
+#: Tiers 3 to 8's damage scale by ring, tier 3 first, since 2026-12-21 (point 8 above). Each Outpost figure is the scale at
+#: which the median Common's hit, over twelve floor positions in dungeons of 12, 25, 38 and 50 floors, is tier 2's
+#: Outpost hit times (1.47 x 1.05) for each tier past 2; the other rings are tier 1's ratios to it (x2.0, x2.4, x1.4),
+#: each rounded to four decimal places. NOT MONOTONIC, deliberately: the design's score grows unevenly between tiers,
+#: and the hit this builds rises every tier. The game's copy is `UCataclysmEnemyScore::DamageScaleFromThirdTier`;
+#: `tools/tests/test_tiers_scaled_from_tier_2.py` holds them equal. The line from x0.20 to x1.00 until 2026-12-21.
+DAMAGE_SCALE_FROM_THIRD_TIER_BY_RING = {
+    "Outpost": (0.1121, 0.0949, 0.0847, 0.0753, 0.0837, 0.0937),
+    "Bulwark": (0.2242, 0.1898, 0.1694, 0.1506, 0.1674, 0.1874),
+    "Sanctuary": (0.2690, 0.2278, 0.2033, 0.1807, 0.2009, 0.2249),
+    "Pillar": (0.1569, 0.1329, 0.1186, 0.1054, 0.1172, 0.1312),
+}
+#: WHAT A BUILT CREATURE'S HEALTH IS MULTIPLIED BY, tier 1 first, since 2026-12-21 (point 8 above): the median Common's
+#: health is tier 2's times (1.35 x 1.10) for each tier past 2, to four decimal places. It multiplies the eased creature
+#: the game builds (`strength_on_floor`) and NOT `HEALTH_FACTOR_BY_TIER`, because `stats_on_floor` is the design's
+#: creature that `affixes.py` anchors every offensive number on: moving the factor would move the player's damage with
+#: the creature's health and take the change straight back out. Energy shield follows health. The game's copy is
+#: `UCataclysmEnemyScore::HealthScaleByTier`; `tools/tests/test_tiers_scaled_from_tier_2.py` holds them equal.
+HEALTH_SCALE_BY_TIER = (1.0, 1.0, 0.7266, 0.6878, 0.7194, 0.7391, 0.8519, 1.0121)
+
+
+def health_scale(tier: int) -> float:
+    """What a built creature's health and energy shield are multiplied by at this tier, held to tiers 1 to 8."""
+    return HEALTH_SCALE_BY_TIER[min(max(int(tier), 1), LAST_TIER) - 1]
+
 #: The minimum strength is what the creature scores on floor 1 of a dungeon this deep.
 MINIMUM_STRENGTH_REFERENCE_FLOORS = 12
 
@@ -1140,7 +1180,9 @@ def cataclysm_boss_damage_cut(rarity: str, tier: int) -> float:
     return CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER[min(max(tier, 1), LAST_TIER) - 1]
 
 
-#: THE HERALD AND LEGENDARY CUT, tier 1 first: half at tiers 1 and 2, nothing from tier 3. TIER 2'S HALF SINCE
+#: THE HERALD AND LEGENDARY CUT, tier 1 first: half at every tier since 2026-12-21, when tiers 3 to 8 were scaled from
+#: tier 2 (point 8 above) and the coordinating session ruled the half held through tier 8; nothing from tier 3 until then,
+#: which would have doubled those two rarities at tier 3 alone. TIER 2'S HALF SINCE
 #: 2026-12-19, with tier 2's damage scale: the coordinating session ruled it stays a half at tier 2 (`docs/DECISIONS.md`,
 #: 2026-12-19). It was nothing at tier 2 until then. It multiplies a Legendary or Herald
 #: enemy's health and damage, and its energy shield with its health. The project owner, 2026-12-16, chose "Halve
@@ -1149,7 +1191,7 @@ def cataclysm_boss_damage_cut(rarity: str, tier: int) -> float:
 #: `docs/DECISIONS.md`, 2026-12-16. The game's copy is `UCataclysmEnemyScore::HeraldAndLegendaryCutByTier`, read where a
 #: creature's rung ratio is applied (`ACataclysmEnemyCharacter::RarityScaling`); `tools/tests/
 #: test_the_herald_and_legendary_cut.py` holds them equal.
-HERALD_AND_LEGENDARY_CUT_BY_TIER = (0.50, 0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)
+HERALD_AND_LEGENDARY_CUT_BY_TIER = (0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50)
 
 #: The rarities the cut reads, the game's steps 2 and 3.
 HERALD_AND_LEGENDARY_CUT_RARITIES = ("Legendary", "Herald")
@@ -1180,8 +1222,9 @@ def hellfire_aura_burn_per_tick(carrier_damage_per_hit: float) -> float:
 def damage_scale(tier: int, ring=DEFAULT_RING) -> float:
     """What a creature's damage is multiplied by at this difficulty tier on a dungeon rolled on this ring: at tier 1,
     0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on a Sanctuary and 0.07 on the Pillar; at tier 2, 0.1842, 0.368, 0.442
-    and 0.258 (0.0157, 0.0314, 0.0377 and 0.0220 until 2026-12-20); then 0.429 at tier 3 rising evenly to 1.00 at tier 8 on every ring. Tier 1 is its own figure since issue
-    #2749 and tier 2 since 2026-12-19; tiers 3 to 8 are on the line from 0.20. `ring` is a `CityTier` or its value; an unknown one raises rather than reading as an Outpost."""
+    and 0.258 (0.0157, 0.0314, 0.0377 and 0.0220 until 2026-12-20); at tiers 3 to 8, `DAMAGE_SCALE_FROM_THIRD_TIER_BY_RING`
+    since 2026-12-21 (the line from 0.429 at tier 3 to 1.00 at tier 8, on every ring, until then). `ring` is a `CityTier`
+    or its value; an unknown one raises rather than reading as an Outpost."""
     ring = getattr(ring, "value", ring)
     if ring not in DAMAGE_SCALE_AT_FIRST_TIER_BY_RING:
         raise ValueError(f"no ring named {ring!r}; the rings are {tuple(DAMAGE_SCALE_AT_FIRST_TIER_BY_RING)}")
@@ -1190,11 +1233,7 @@ def damage_scale(tier: int, ring=DEFAULT_RING) -> float:
         return DAMAGE_SCALE_AT_FIRST_TIER_BY_RING[ring]
     if tier == 2:
         return DAMAGE_SCALE_AT_SECOND_TIER_BY_RING[ring]
-    # TIERS 3 TO 8 ARE THE SAME ON EVERY RING, ruled 2026-11-19 (issue #2749) for tiers 2 to 8 and reversed for tier 2
-    # on 2026-12-19 (point 6 above): giving them ring figures later is a table here and in
-    # `UCataclysmEnemyScore::DamageScale`.
-    return (DAMAGE_SCALE_LINE_AT_FIRST_TIER
-            + (1.0 - DAMAGE_SCALE_LINE_AT_FIRST_TIER) * (tier - 1) / (LAST_TIER - 1))
+    return DAMAGE_SCALE_FROM_THIRD_TIER_BY_RING[ring][tier - 3]
 
 
 def strength_score(rarity: str, tier: int, dungeon_type: str = "Basic",
@@ -1224,13 +1263,14 @@ def strength_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
     """The stat block the game builds for a creature on this floor: `stats_for`
     at `strength_score`, with its damage multiplied by `damage_scale(tier, ring)`.
     The ring moves the damage only: health, armour and the score do not read it. A Cataclysm Boss's damage is then
-    multiplied by `cataclysm_boss_damage_cut`, and a Legendary's or Herald's health, energy shield and damage by
-    `herald_and_legendary_cut`."""
+    multiplied by `cataclysm_boss_damage_cut`, a Legendary's or Herald's health, energy shield and damage by
+    `herald_and_legendary_cut`, and every creature's health and energy shield by `health_scale`."""
     built = stats_for(rarity, strength_score(rarity, tier, dungeon_type, subtype,
                                              total_floors, floor, modifier_score),
                       kind, tier=tier)
     cut = herald_and_legendary_cut(rarity, tier)
-    return replace(built, health=built.health * cut, energy_shield=built.energy_shield * cut,
+    lives = cut * health_scale(tier)
+    return replace(built, health=built.health * lives, energy_shield=built.energy_shield * lives,
                    damage_per_hit=built.damage_per_hit * damage_scale(tier, ring)
                    * cataclysm_boss_damage_cut(rarity, tier) * cut)
 

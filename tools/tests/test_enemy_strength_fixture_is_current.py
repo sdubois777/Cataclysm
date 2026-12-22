@@ -55,7 +55,8 @@ def test_the_figures_cover_every_ring_at_tier_one_for_every_creature_and_rarity(
 def test_a_rings_row_differs_from_its_outposts_in_damage_alone():
     """The same creature on the same floor, on a Bulwark and on an Outpost: the score, health and armour equal, the
     damage 0.10 / 0.05 times as much (0.11 / 0.05 until issue #2865). At tier 2 by tier 2's own ring figures over its
-    Outpost's, since 2026-12-19. At tier 4 on a Sanctuary, the damage equal as well."""
+    Outpost's, since 2026-12-19. At tier 4 on a Sanctuary by that tier's own ring figures over its Outpost's, since
+    tiers 3 to 8 were scaled from tier 2 on 2026-12-21; the damage was equal until then."""
     import csv
 
     rows = list(csv.DictReader(fixture.text().splitlines()))
@@ -71,6 +72,7 @@ def test_a_rings_row_differs_from_its_outposts_in_damage_alone():
         ratio = {
             "1": {"Bulwark": 0.10 / 0.05, "Sanctuary": 0.12 / 0.05, "Pillar": 0.07 / 0.05},
             "2": {"Bulwark": 0.368 / 0.1842, "Sanctuary": 0.442 / 0.1842, "Pillar": 0.258 / 0.1842},
+            "4": {"Sanctuary": 0.2278 / 0.0949},
         }.get(row["Tier"], {}).get(row["CityTier"], 1.0)
         expected = float(same["Damage"]) * ratio
         assert abs(float(row["Damage"]) - expected) <= 1e-3 * max(1.0, expected), (row, same)

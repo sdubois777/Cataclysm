@@ -196,7 +196,11 @@ def test_nothing_one_shots_a_geared_character():
 
 def test_the_gearless_character_is_still_one_shot_by_the_last_boss():
     """Stated by the project owner. It has to stay true after damage was refitted
-    to a geared character, or the refit went too far the other way."""
+    to a geared character, or the refit went too far the other way.
+
+    THE DESIGN'S CREATURE, NOT THE GAME'S. The creature the game builds has not done
+    this since tiers 3 to 8 were scaled from tier 2 on 2026-12-21: its plain hit
+    averages 475 (`docs/DECISIONS.md`)."""
     bare = Character(DEMONIC_CLASSES["Ravager"], level=100,
                      attributes=Attributes(vitality=100))
     pool = bare.stat("max_health") + bare.stat("max_energy_shield")
