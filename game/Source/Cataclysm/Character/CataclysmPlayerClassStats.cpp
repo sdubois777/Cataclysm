@@ -43,8 +43,6 @@
 #include "AbilitySystem/CataclysmAilments.h"
 // For the two stat names behind a debuff spreading. Issues #1057 and #1058.
 #include "AbilitySystem/CataclysmContagion.h"
-// For the nova stat name. Issue #1050.
-#include "AbilitySystem/CataclysmNova.h"
 // For the flag saying a character's skills cost no health. Issue #1051.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 // For the two flags Rock Bottom grants, and the two Carnivore grants.
@@ -2744,14 +2742,6 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			 Combat::GetRetaliationRadiusMetresAttribute()},
 			{FString(UCataclysmRetaliation::LeechesStat),
 			 Combat::GetRetaliationLeechesAttribute()},
-
-			// AND WHAT SHARE OF ITS MISSING HEALTH ONE NOVA DEALS. Issue #1050.
-			// Zero for every class, and the Masochist's Unstable Aura is its only
-			// source. Its row carries a health condition, so the attribute stays at
-			// zero even for a character holding the node and `UCataclysmNova` asks
-			// for the stat rather than reading it.
-			{FString(UCataclysmNova::DamageStat),
-			 Combat::GetNovaDamageOfMissingHealthAttribute()},
 
 			// AND THE TWO STATS BEHIND A DEBUFF SPREADING FROM THE CHARACTER TO
 			// AN ENEMY. Issues #1057 and #1058. Zero for every class; Beacon of

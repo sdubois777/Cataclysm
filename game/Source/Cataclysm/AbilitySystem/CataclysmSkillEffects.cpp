@@ -2103,6 +2103,7 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 
 const TCHAR* UCataclysmSkillEffects::DotExplodesAtExpiryChanceStat = TEXT("dot_explodes_at_expiry_chance");
 const TCHAR* UCataclysmSkillEffects::ExplosionAtAnAilmentsEndDataName = TEXT("Cataclysm.ExplosionAtAnAilmentsEnd");
+const TCHAR* UCataclysmSkillEffects::NotAHitDataName = TEXT("Cataclysm.NotAHit");
 const TCHAR* UCataclysmSkillEffects::ExtraStrikeDataName = TEXT("Cataclysm.ExtraStrike");
 const TCHAR* UCataclysmSkillEffects::AppliesNoOnHitModifiersDataName = TEXT("Cataclysm.AppliesNoOnHitModifiers");
 
@@ -2435,6 +2436,11 @@ bool UCataclysmSkillEffects::IsAreaDamage(const FGameplayTagContainer& SkillTags
 	return false;
 }
 
+bool UCataclysmSkillEffects::IsStampedNotAHit(const FGameplayEffectSpec& Spec)
+{
+	return Spec.GetSetByCallerMagnitude(FName(NotAHitDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
+}
+
 bool UCataclysmSkillEffects::IsAnAurasPulse(const FGameplayEffectContextHandle& Context)
 {
 	// THE INSTANCE AND NOT THE CLASS, as the hit notices read it: see `FCataclysmHitDelivery::Skill`.
@@ -2722,6 +2728,13 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	if (Delivery.bIsAnExplosionAtAnAilmentsEnd)
 	{
 		Spec.SetSetByCallerMagnitude(FName(ExplosionAtAnAilmentsEndDataName), 1.0f);
+	}
+
+	// AND WHETHER IT IS NOT A HIT AT ALL, which sets off nothing that a hit sets off, on either side. The owner's
+	// Masochist tree edit, 2026-12-21. Not stamped when false, so every other blow is as it was.
+	if (Delivery.bIsNotAHit)
+	{
+		Spec.SetSetByCallerMagnitude(FName(NotAHitDataName), 1.0f);
 	}
 
 	// AND WHETHER IT IS ONE OF FLURRY OF THE DEAD'S EXTRA STRIKES, which fires on-hit effects as any hit does (the

@@ -171,7 +171,7 @@ public:
 	 * IT IS ALSO WHAT SAYS THE CHARACTER HOLDS THE NODE. Zero means no points,
 	 * because the node cannot be held at zero points, so `AuraStep` can refuse
 	 * every character in the game with one read and never touch the clock. That
-	 * is the shape `UCataclysmNova::DamageStat` already uses.
+	 * is the shape `UCataclysmNova::WeaponDamageStat` already uses.
 	 */
 	static const TCHAR* AuraDurationStat;
 

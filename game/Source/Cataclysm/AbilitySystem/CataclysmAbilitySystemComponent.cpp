@@ -3258,7 +3258,7 @@ bool UCataclysmAbilitySystemComponent::MayReleaseNova() const
 	{
 		// NO CLOCK MEANS NO NOVA, the same refusal MayStartDamageConversion
 		// makes and the safe direction: an interval that cannot be timed would
-		// let a nova fire on every step of the timer instead of every fifth
+		// let a nova fire on every step of the timer instead of every third
 		// second.
 		return false;
 	}
@@ -3761,7 +3761,7 @@ void UCataclysmAbilitySystemComponent::NoteNovaReleased(float IntervalSeconds)
 		return;
 	}
 
-	// FROM THIS NOVA AND NOT FROM THE LAST ONE. "Every 5 seconds" measured
+	// FROM THIS NOVA AND NOT FROM THE LAST ONE. "Every 3 seconds" measured
 	// from the moment one is released is what keeps the rate steady when a
 	// character leaves the health condition and comes back into it.
 	NovaNextAllowedSeconds = World->GetTimeSeconds() + IntervalSeconds;

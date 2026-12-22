@@ -168,8 +168,8 @@ namespace
 	 * WHOSE HIT THIS BLOW IS, for the two drawbacks that change the chance rolls made for a hit (`CataclysmChanceRolls`,
 	 * the new-code drawbacks' slice 5, 2026-12-18): the blow's instigator, or null when the blow is not a hit of its
 	 * instigator's as ruled. Not a damage over time tick, not a blow returned for a blow taken (a retaliation payment, a
-	 * reflected hit), and not a blow that is a consequence of a death; the last two by the stamps their deliveries
-	 * leave, which the hit announcement reads too. And not a minion's blow, whichever of the context's instigator,
+	 * reflected hit), not a blow that is a consequence of a death, and not damage that is not a hit; the last three by the
+	 * stamps their deliveries leave, which the hit announcement reads too. And not a minion's blow, whichever of the context's instigator,
 	 * causer or source names the minion: a minion's blow may be credited to its summoner (`UCataclysmCombatEvents::
 	 * AttackerOf`), and the ruling is that it is not the summoner's hit. A thrall's blow names the thrall, which wears
 	 * no rows.
@@ -183,7 +183,8 @@ namespace
 			|| Spec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::RetaliationDataName),
 											/*WarnIfNotFound=*/false, 0.0f) > 0.0f
 			|| Spec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::ConsequenceOfADeathDataName),
-											/*WarnIfNotFound=*/false, 0.0f) > 0.0f)
+											/*WarnIfNotFound=*/false, 0.0f) > 0.0f
+			|| UCataclysmSkillEffects::IsStampedNotAHit(Spec))
 		{
 			return nullptr;
 		}
@@ -566,7 +567,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				UCataclysmDamageCalculation::AreaDamageTag());
 			Hit.bIsDamageOverTime = AssetTags.HasTag(
 				UCataclysmDamageCalculation::DamageOverTimeTag());
-			Hit.bIsAnAurasPulse = UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext());
+			// AN AURA'S PULSE, OR DAMAGE ITS DEALER RELEASED AS NOT A HIT, which every reader treats alike.
+			Hit.bIsAnAurasPulse = UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext())
+				|| UCataclysmSkillEffects::IsStampedNotAHit(Data.EffectSpec);
 
 			// AND WHETHER THE TICK IS A BLEED, the one kind the energy shield
 			// lets through. Issue #2014. From the GRANTED tags, where
@@ -2466,9 +2469,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// must not use that first hit up. Ruled 2026-10-15.
 				// NOR A TICK OF CONVERTED DAMAGE, which nobody struck. Issue #2664, ruled 2026-11-01: its instigator is
 				// the Masochist that took the blow, so recording it wrote the Masochist down as struck by itself.
+				// NOR DAMAGE THAT IS NOT A HIT, so its dealer's next hit on this character is still its first. The owner's
+				// Masochist tree edit, 2026-12-21. The stamp is `UCataclysmSkillEffects::NotAHitDataName`.
+				const bool bNotAHit = UCataclysmSkillEffects::IsStampedNotAHit(Data.EffectSpec);
 				UCataclysmAbilitySystemComponent* Struck =
 					bConsequenceOfADeath || bARowsAnswerToAnEvent || bExplosionAtAnAilmentsEnd || bShareOfAnAllysDamage
-						|| bAreaSkillShareOnAnAlly || Hit.bIsConvertedDamage
+						|| bAreaSkillShareOnAnAlly || Hit.bIsConvertedDamage || bNotAHit
 					? nullptr
 					: Cast<UCataclysmAbilitySystemComponent>(GetOwningAbilitySystemComponent());
 				if (Struck)
@@ -3407,8 +3413,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// by the coordinating session's ruling of that day under the owner's consistency rule (see the
 				// retaliation branch above). Until then a burn ticking on a Beguiling creature charmed the player.
 				// Its own condition and not the tick branch below, so the charm stays where it was in the order.
-				const bool bCharmAnswersThisBlow = !Hit.bIsDamageOverTime
-					&& !UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext());
+				const bool bCharmAnswersThisBlow = !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse;
 				if (bCharmAnswersThisBlow)
 				{
 					UCataclysmEnemyModifiers::CharmWhoeverStruck(GetOwningActor(), Striker);
@@ -3453,7 +3458,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					//
 					// NOR FOR AN AURA'S PULSE, since 2026-12-16, by the same ruling as the retaliation branch above: an
 					// effect that answers being struck answers hits only. A tick never reaches this branch.
-					if (!UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext()))
+					if (!Hit.bIsAnAurasPulse)
 					{
 						UCataclysmEnemyModifiers::PyreWhenStruck(CataclysmDefendingBody(*this), Striker);
 					}

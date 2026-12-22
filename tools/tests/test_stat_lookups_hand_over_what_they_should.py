@@ -896,9 +896,6 @@ INVENTORY = {
         "a minion's own health and damage, asked with an empty tag "
         'container',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
-     'FName(DamageStat), FGameplayTagContainer(), 0.0f'):
-        "a nova's own figures, asked before it strikes anything",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmNova.cpp',
      'FName(WeaponDamageStat), FGameplayTagContainer(), 0.0f'):
         "a nova's own figures, asked before it strikes anything",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp',

@@ -361,15 +361,15 @@ void ACataclysmCharacterBase::RegenerationStep()
 	}
 
 	// AND A CHARACTER LOW ENOUGH ON HEALTH MAY RELEASE A NOVA. Issue #1050.
-	// The Masochist's Unstable Aura reads "While at or below 10% health, you
-	// release a nova every 5 seconds dealing damage equal to 1% of your
-	// missing health per point to enemies within 6 metres", and it is the
-	// only thing in the game that DEALS damage without the character acting.
+	// The Masochist's Unstable Aura reads "While you are at or below 50% health,
+	// you release a nova every 3 seconds dealing 10% of your weapon damage per
+	// point to enemies within 6 metres. It is not a hit". It deals damage without
+	// the character acting.
 	//
 	// A SIXTH JOB ON THIS STEP RATHER THAN A TIMER OF ITS OWN, for the reason
 	// the debt and the Fervour above both give: this already runs several
 	// times a second, and a timer per character is one more thing to cancel
-	// when one dies. The five second interval is kept by a timestamp on the
+	// when one dies. The three second interval is kept by a timestamp on the
 	// ability system component rather than by how often this is called.
 	//
 	// IT REFUSES A CORPSE ITSELF rather than sitting inside the branch above.
@@ -389,8 +389,8 @@ void ACataclysmCharacterBase::RegenerationStep()
 	//
 	// A SEVENTH JOB ON THIS STEP RATHER THAN A TIMER OF ITS OWN, for the reason
 	// every one above gives. Its three second interval is kept by a timestamp on
-	// the ability system component, separate from the nova's five, so a
-	// character holding both nodes runs each at its own rate.
+	// the ability system component, separate from the nova's own, so neither
+	// node's release sets the other's back.
 	//
 	// AFTER THE NOVA AND NOT BEFORE IT, though nothing today depends on the
 	// order: they touch different things, one dealing damage and one applying a

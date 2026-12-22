@@ -8861,7 +8861,7 @@ protected:
 	 *
 	 * NEGATIVE MEANS NEVER, the same convention as every timestamp above.
 	 * A character that has never released one has nothing to wait for, so
-	 * its first nova comes as soon as it is hurt enough rather than five
+	 * its first nova comes as soon as it is hurt enough rather than three
 	 * seconds later.
 	 *
 	 * ONE NUMBER AND NOT TWO, unlike the conversion above. A nova is an
@@ -9110,10 +9110,9 @@ protected:
 	 * The earliest world time this character's aura may apply again. Issue
 	 * #1057, Beacon of Despair.
 	 *
-	 * A SECOND NUMBER AND NOT THE NOVA'S. The two intervals differ -- three
-	 * seconds against five -- and a character can hold both nodes, so sharing
-	 * one timestamp would make each reset the other and neither run at its own
-	 * rate.
+	 * A SECOND NUMBER AND NOT THE NOVA'S. A character can hold both nodes, so
+	 * sharing one timestamp would make each reset the other and neither run at
+	 * its own rate.
 	 *
 	 * NEGATIVE MEANS NEVER, the same convention as the nova above, so the aura
 	 * pulses the instant the first point is spent rather than three seconds

@@ -1326,6 +1326,13 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 		return;
 	}
 
+	// NOR DAMAGE THAT IS NOT A HIT, which one of the Masochist tree's novas deals: "It is not a hit". The owner's edit of
+	// 2026-12-21. The kill such damage makes is still this character's kill.
+	if (Notice.bNotAHit)
+	{
+		return;
+	}
+
 	// BUT ONE OF FLURRY OF THE DEAD'S EXTRA STRIKES GOES ON, AS ANY HIT: the project owner's ruling of 2026-11-26 ("yes",
 	// its extra strikes do trigger on-hit effects), so each raises `hit_dealt` and `critical_strike` and pays a critical
 	// strike's Fervour. The bundle had returned here for it, by an earlier ruling the owner's replaced.

@@ -10292,39 +10292,6 @@ namespace CataclysmStatExemptionTest
 					   Hurt, Full * 2.0f, 0.01f);
 	}
 
-	/**
-	 * `nova_damage_of_missing_health`, read by `UCataclysmNova::Step`. Shipped
-	 * under `health_at_or_below` 10 (`Masochist_basic_ll_b2`) until the tree rework of
-	 * 2026-11-24 moved Unstable Aura to `nova_damage_of_weapon_damage`; no shipped row
-	 * states it now, and the nova still reads it.
-	 *
-	 * READ AT THREE FIFTHS AND NOT AT FULL HEALTH, because at full health
-	 * nothing is missing and the nova is worth nothing whatever the stat says.
-	 * At three fifths 4,000 is missing and the row does not hold, so a row whose
-	 * condition was ignored would give 800 there and the 0 is the condition's
-	 * doing; at two fifths
-	 * 6,000 is missing and 20% of it is 1,200. Nothing else stands in the world,
-	 * so the nova strikes nobody and `Step` returns what it was worth.
-	 */
-	void ProbeConditionedNovaDamageOfMissingHealth(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
-		ConditionedBelowHalf(Fighter, UCataclysmNova::DamageStat, ECataclysmStatBucket::Flat, 20.0f, 0.0f);
-		AtHealthShare(Fighter, 0.6f);
-		Test.TestEqual(TEXT("nova_damage_of_missing_health above half health: no nova"),
-					   UCataclysmNova::Step(Fighter.Actor), 0.0f, 0.001f);
-		AtHealthShare(Fighter, 0.4f);
-		Test.TestEqual(TEXT("nova_damage_of_missing_health is asked for, so below half health a nova of 20% of the "
-							"6,000 missing"),
-					   UCataclysmNova::Step(Fighter.Actor), 1200.0f, 0.01f);
-	}
-
 	// ------------------------------------------------------------------------
 	// THE MASOCHIST TREE REWORK'S STATS, approved by the project owner on
 	// 2026-11-24. Five with no gameplay attribute, each granted and observed
@@ -20614,7 +20581,6 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_decay_per_second"), &ProbeConditionedFervourDecayPerSecond},
 			{TEXT("health_cost_suppressed"),   &ProbeConditionedHealthCostSuppressed},
 			{TEXT("movement_speed_reduction_suppressed"), &ProbeConditionedMovementSpeedReductionSuppressed},
-			{TEXT("nova_damage_of_missing_health"), &ProbeConditionedNovaDamageOfMissingHealth},
 			{TEXT("fervour_lost_to_healing"),  &ProbeConditionedFervourLostToHealing},
 			{TEXT("armor_penetration"),        &ProbeConditionedArmorPenetration},
 			{TEXT("block_chance"),             &ProbeConditionedBlockChance},
@@ -24369,7 +24335,9 @@ bool FCataclysmEveryConditionedProbeTest::RunTest(const FString&)
 	// Protocol's and Jury Rigged's gadget attack speed. FIFTY-ONE SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21):
 	// Unbroken's share of a hit taken from Fervour. FIFTY-THREE SINCE THE OWNER'S BERSERKER TREE EDIT THE SAME DAY: Vital
 	// Strikes' critical blows and Unstoppable's counted attacks. FIFTY-FOUR THE SAME DAY: the Ravager's Fervour decay.
-	if (!TestEqual(TEXT("the fifty-four probes are all here"), ConditionedProbes().Num(), 54))
+	// FIFTY-THREE SINCE THE OWNER'S MASOCHIST TREE EDIT (2026-12-21): `nova_damage_of_missing_health` left the code, no
+	// row stated it.
+	if (!TestEqual(TEXT("the fifty-three probes are all here"), ConditionedProbes().Num(), 53))
 	{
 		return false;
 	}

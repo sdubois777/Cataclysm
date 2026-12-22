@@ -8383,13 +8383,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveUnstableAuraOnARealCharacterTe
  * Unstable Aura on a real character. Issue #1050.
  *
  * "While you are at or below 50% health, you release a nova every 3 seconds
- * dealing 10% of your weapon damage per point to enemies within 6 metres."
- *
- * REWORKED BY THE PROJECT OWNER'S APPROVAL OF 2026-11-24. It read "While at or
- * below 10% health, you release a nova every 5 seconds dealing damage equal to
- * 1% of your missing health per point", and its row was
- * `nova_damage_of_missing_health`. The row is now `nova_damage_of_weapon_damage`,
- * a flat 10 a point under `health_at_or_below` 50.
+ * dealing 10% of your weapon damage per point to enemies within 6 metres. It is
+ * not a hit: it cannot critically strike, leech, apply ailments or provoke
+ * retaliation." Its row is `nova_damage_of_weapon_damage`, a flat 10 a point under
+ * `health_at_or_below` 50.
  *
  * IT IS A BASIC NODE AND NOT A CAPSTONE, so there is no threshold to fill to and
  * no option to choose. Eight points are spent on it directly.

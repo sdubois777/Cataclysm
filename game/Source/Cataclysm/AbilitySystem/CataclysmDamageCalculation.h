@@ -281,6 +281,10 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	 * `Resolve` NEVER BLOCKS IT, nor a tick: "block chance has no cap. And doesn't stop dots" (the owner, 2026-12-21),
 	 * read under the same ruling, so a block answers hits only.
 	 *
+	 * AND DAMAGE ITS DEALER RELEASED AS NOT A HIT, since the owner's Masochist tree edit of 2026-12-21: the four novas of
+	 * that tree are stamped `UCataclysmSkillEffects::NotAHitDataName` and are treated here exactly as an aura's pulse is.
+	 * One field for both, so every reader that leaves a pulse out leaves these out too.
+	 *
 	 * FILLED BY `UCataclysmVitalAttributeSet` where it fills `bIsDamageOverTime`.
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")

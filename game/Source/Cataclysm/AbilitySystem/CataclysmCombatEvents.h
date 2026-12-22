@@ -175,6 +175,14 @@ struct CATACLYSM_API FCataclysmHitNotice
 	bool bExplosionAtAnAilmentsEnd = false;
 
 	/**
+	 * Whether the damage is not a hit: one of the Masochist tree's novas, since the owner's edit of 2026-12-21. See
+	 * `FCataclysmHitDelivery::bIsNotAHit`. The attacker and the kill credit are as for any blow; the player's on-hit rows
+	 * and the sound of a hit landing read this and act on none of it. THE DUNGEON GAME MODE'S FLOOR RULES DO NOT READ IT,
+	 * as they do not read `bShareOfDamageDoneToAnAlly` below.
+	 */
+	bool bNotAHit = false;
+
+	/**
 	 * Whether the blow is one of Flurry of the Dead's extra strikes. It fires its attacker's on-hit effects as any hit
 	 * does, by the project owner's ruling of 2026-11-26. See `FCataclysmHitDelivery::bIsAnExtraStrike`.
 	 */

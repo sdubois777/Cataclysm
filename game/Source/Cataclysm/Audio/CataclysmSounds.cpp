@@ -290,10 +290,10 @@ UAudioComponent* UCataclysmSounds::Play(const FCataclysmSoundCue& Cue, const FVe
 void UCataclysmSounds::OnHit(const FCataclysmHitNotice& Notice)
 {
 	// THE PLAYER'S OWN BLOWS THAT GOT THROUGH, and not what follows from one: a tick, a blow returned, the explosion of
-	// a death or of an ailment's end. `Attacker` is the player for a follower's blow too when Conduit credits it to them.
+	// a death or of an ailment's end, or damage that is not a hit. `Attacker` is the player for a follower's blow too when Conduit credits it to them.
 	const AActor* Body = PlayersBody();
 	if (!Body || Notice.Attacker != Body || Notice.Target == Body || Notice.Landed <= 0.0f || Notice.bDamageOverTime
-		|| Notice.bRetaliation || Notice.bConsequenceOfADeath || Notice.bExplosionAtAnAilmentsEnd)
+		|| Notice.bRetaliation || Notice.bConsequenceOfADeath || Notice.bExplosionAtAnAilmentsEnd || Notice.bNotAHit)
 	{
 		return;
 	}

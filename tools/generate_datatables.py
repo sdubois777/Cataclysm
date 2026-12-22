@@ -15113,7 +15113,6 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "mana_pool_becomes_health": ASKER_PASSES_NOTHING_MORE,
     "movement_speed": ASKER_PASSES_NOTHING_MORE,
     "movement_speed_reduction_suppressed": ASKER_PASSES_NOTHING_MORE,
-    "nova_damage_of_missing_health": ASKER_PASSES_NOTHING_MORE,
     # ADDED 2026-11-24 FOR THE MASOCHIST TREE REWORK. Unstable Aura's share of
     # weapon damage, under `health_at_or_below` 50, asked by `UCataclysmNova::Step`
     # with the wearer's state and no tags (its probe is in `Probes`). And

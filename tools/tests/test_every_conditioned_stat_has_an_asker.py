@@ -145,7 +145,9 @@ def test_the_three_probe_tables_can_be_read_and_are_three_tables():
     # `hit_share_taken_from_fervour` (Unbroken). 53 SINCE THE OWNER'S BERSERKER TREE EDIT (the same day):
     # `every_blow_is_critical` (Vital Strikes) and `attacks_counted_at_full_fervour` (Unstoppable). 54 THE SAME DAY:
     # `fervour_decay_per_second`, for the enchantment "Your Fervour does not decay out of combat".
-    assert sizes["ConditionedProbes"] == 54, sizes
+    # 53 SINCE THE OWNER'S MASOCHIST TREE EDIT (2026-12-21): `nova_damage_of_missing_health` left the code, which no row
+    # stated.
+    assert sizes["ConditionedProbes"] == 53, sizes
     assert sizes["ScaledProbes"] >= 20, sizes
     assert sizes["Probes"] >= 40, sizes
     assert len({frozenset(names) for names in names_in.values()}) == 3, sizes

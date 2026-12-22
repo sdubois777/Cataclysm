@@ -675,14 +675,6 @@ CATACLYSM_TEST(FCataclysmEveryClassStatDrivesAnAttribute,
 		 TEXT("the Masochist's The Second Vow node, second option, as a flat "
 			  "modifier")},
 
-		// Issue #1050. What share of its MISSING health one nova deals, as a
-		// percentage. Zero for every class, and the Masochist's Unstable Aura
-		// is its only source. Its row carries a health condition, so the
-		// attribute stays at zero even for a character holding the node and
-		// `UCataclysmNova` asks for the stat rather than reading it.
-		{TEXT("nova_damage_of_missing_health"),
-		 TEXT("the Masochist's Unstable Aura node, as a flat modifier")},
-
 		// Issues #1057 and #1058. How much longer a debuff this character's aura
 		// applies lasts, and the chance one nearby enemy catches a debuff when a
 		// debuff on this character deals damage. Zero for every class, and one

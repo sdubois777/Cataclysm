@@ -918,22 +918,41 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	bool bPricedFromItsAppliersStats = false;
 
 	/**
+	 * Whether this damage is not a hit: a character releases it around itself because time passed, and strikes nobody.
+	 * The owner's Masochist tree edit of 2026-12-21, whose four novas each say "It is not a hit: it cannot critically
+	 * strike, leech, apply ailments or provoke retaliation."
+	 *
+	 * THE EFFECT IS STAMPED WITH `UCataclysmSkillEffects::NotAHitDataName`. The struck character's attribute set then
+	 * treats the damage as it treats an aura's pulse (`FCataclysmIncomingHit::bIsAnAurasPulse`): it is never blocked,
+	 * nothing that answers being struck answers it, and it is not its dealer's first hit. The hit announcement carries it
+	 * as `FCataclysmHitNotice::bNotAHit`, and `ACataclysmPlayerCharacter::OnSomethingWasHit` raises none of the dealer's
+	 * on-hit events for it. The target's armour, resistance, damage reduction and pools apply as to any damage, and a kill
+	 * it makes is its dealer's kill.
+	 *
+	 * SET THROUGH `NotAHit` BELOW, which sets the flags the sentence names with it. Not damage over time either: no stat
+	 * about damage over time changes it, which the sentences do not claim and this mark does not say.
+	 */
+	bool bIsNotAHit = false;
+
+	/**
 	 * Whether this blow, once it gets through, writes its attacker down as having struck the character it lands on
-	 * (`UCataclysmAbilitySystemComponent::NoteStruckBy`). FALSE FOR THE SIX BLOWS `UCataclysmVitalAttributeSet` DOES NOT
+	 * (`UCataclysmAbilitySystemComponent::NoteStruckBy`). FALSE FOR THE SEVEN BLOWS `UCataclysmVitalAttributeSet` DOES NOT
 	 * RECORD where a blow has got through, each ruled there: the consequence of a death, a worn row's answer to an
 	 * event, the explosion an ailment made when it ended, a wearer's share of a blow on an ally beside it, a point-blank
-	 * skill's share struck at an ally, and a tick of converted damage. That set reads them from the effect's stamps,
+	 * skill's share struck at an ally, a tick of converted damage, and damage that is not a hit. That set reads them from
+	 * the effect's stamps,
 	 * which `UCataclysmSkillEffects` writes from these fields.
 	 *
 	 * WRITTEN FOR "YOUR FIRST HIT AGAINST EACH ENEMY DEALS NO DAMAGE" (D2-2, the new-code drawbacks' slice 6,
 	 * 2026-12-18): `UCataclysmSkillEffects::ApplyHit` marks the enemy itself for the blow it refuses, and must mark it
 	 * for exactly the blows that set would have. `tools/tests/test_first_hit_exclusions_match_the_vital_set.py` checks
-	 * the two lists name the same six.
+	 * the two lists name the same seven.
 	 */
 	bool MayMarkItsTarget() const
 	{
 		return !bIsConsequenceOfADeath && !bIsARowsAnswerToAnEvent && !bIsAnExplosionAtAnAilmentsEnd
-			&& !bIsAShareOfDamageDoneToAnAlly && AreaSkillShareOnAnAllyPercent <= 0.0f && !bIsConvertedDamage;
+			&& !bIsAShareOfDamageDoneToAnAlly && AreaSkillShareOnAnAllyPercent <= 0.0f && !bIsConvertedDamage
+			&& !bIsNotAHit;
 	}
 
 	/** A hit that covers ground rather than touching one target. */
@@ -941,6 +960,29 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	{
 		FCataclysmHitDelivery Delivery;
 		Delivery.bIsArea = true;
+		return Delivery;
+	}
+
+	/**
+	 * Damage released around a character that is not a hit: see `bIsNotAHit`. Every flag its sentence names, set
+	 * together, so no caller can set some of them.
+	 *
+	 * IT COVERS GROUND, SO IT CANNOT BE EVADED: a judgement of 2026-12-21, since evading answers a blow aimed at a body
+	 * and this is aimed at nobody. AND IT CARRIES NO WEAPON SUB-TYPE, so no Slashing, Piercing or Blunt bonus of the
+	 * weapon in hand reaches it: the weapon does not strike.
+	 *
+	 * @param Name  what the hit log calls it, such as "Unstable Aura"
+	 */
+	static FCataclysmHitDelivery NotAHit(FName Name)
+	{
+		FCataclysmHitDelivery Delivery = Area();
+		Delivery.bIsNotAHit = true;
+		Delivery.bCannotCriticallyStrike = true;
+		Delivery.bCannotLeech = true;
+		Delivery.bCarriesNoAilmentChance = true;
+		Delivery.bCannotBeRetaliatedAgainst = true;
+		Delivery.bCarriesNoWeaponSubType = true;
+		Delivery.BlowName = Name;
 		return Delivery;
 	}
 };
@@ -1386,6 +1428,16 @@ public:
 	 * records who struck the target. See `FCataclysmHitDelivery::bIsAnExplosionAtAnAilmentsEnd`.
 	 */
 	static const TCHAR* ExplosionAtAnAilmentsEndDataName;
+
+	/**
+	 * The name an effect is stamped under when its damage is not a hit, with any value above nought. The owner's
+	 * Masochist tree edit, 2026-12-21. A plain name and no gameplay tag, as `ExplosionAtAnAilmentsEndDataName` is. Read
+	 * by `IsStampedNotAHit`. See `FCataclysmHitDelivery::bIsNotAHit`.
+	 */
+	static const TCHAR* NotAHitDataName;
+
+	/** Whether an effect carries `NotAHitDataName`. Asked by the struck character's attribute set and the announcement. */
+	static bool IsStampedNotAHit(const FGameplayEffectSpec& Spec);
 
 	/** The stamp `FCataclysmHitDelivery::bIsAnExtraStrike` leaves on the effect (Flurry of the Dead). */
 	static const TCHAR* ExtraStrikeDataName;
