@@ -45,7 +45,8 @@ STATS = {
 
 #: The sentences as the pool states them, each the whole sentence cell of its row.
 SENTENCES = {
-    "DEM-SW-M-1": "Flashpoint carries on to the next burning enemy within 8 meters, 2-3 more times, bursting at each",
+    "DEM-SW-M-1": "Flashpoint carries on through enemies to the next burning enemy within 8 meters, 2-3 more times, "
+                  "bursting at each",
     "WAR-SPR-H-2": "Your Impaler's spike circle grows by 0.5 meters for each second it waits armed, up to 5 meters",
     "DEM-SPR-H-4": "Impaling an enemy that is already pinned tears the spear out: it deals 150%-250% weapon damage to "
                    "everything within 3 meters and ends the pin",

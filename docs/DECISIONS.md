@@ -2,17 +2,16 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-21 — Seven more skill enchantments, each changing whom a skill reaches or where it starts: Flashpoint carries on to the next burning enemies, Impaler's circle grows while its trap waits, Impale tears the spear out of a pinned enemy, Quietus deals the enemy struck a share of its cash-in, Searing Lash cracks behind too, Armor Piercing Bolt is fired from a gadget, Tether binds up to 4; built in code with their workbook rows waiting
+## 2026-12-21 — Seven more skill enchantments, each changing whom a skill reaches or where it starts: Flashpoint carries on through enemies to the next burning ones, Impaler's circle grows while its trap waits, Impale tears the spear out of a pinned enemy, Quietus deals the enemy struck a share of its cash-in, Searing Lash cracks behind too, Armor Piercing Bolt is fired from a gadget, Tether binds up to 4 (rows batch 13)
 
 **SAID FIRST.**
 - **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
-- **Code only.** No item can roll these seven yet. Another session holds the design workbook, and their rows are written
-  after it is done.
-- **Nobody has played it.**
-- **One point departs from a sentence of the design.** Flashpoint's added darts pass through enemy bodies, and the design
-  says a charge does not. The reason is under Flashpoint below.
-- **Two sentences are changed and one is new.** Searing Lash's read "Searing Lash cracks back the other way at once for 30%
-  less damage", and Tether's had no "up to". Armor Piercing Bolt's was not in the pool; it is there now as WAR-XB-H-8.
+- **Nobody has played it.** No item rolled with these rows has been seen in a game.
+- **One point departs from a sentence of the design, and the enchantment says so.** Flashpoint's added darts pass through
+  enemy bodies, and the design says a charge does not. The reason is under Flashpoint below.
+- **Three sentences are changed and one is new.** Flashpoint's had no "through enemies", Tether's had no "up to", and
+  Searing Lash's read "Searing Lash cracks back the other way at once for 30% less damage". Armor Piercing Bolt's was not
+  in the pool; it is there now as WAR-XB-H-8.
 
 **What this is.** On `af05a214e` each of these seven skills had exactly one enchantment, and none of the seven changes whom
 the skill reaches or where it starts: five are an ailment's chance, one resets a cooldown and one removes armour. The
@@ -22,7 +21,7 @@ second one, "one delivery change each", from a proposal of the same day
 
 | Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
 |---|---|---|---|---|---|
-| DEM-SW-M-1 | Flashpoint carries on to the next burning enemy within 8 meters, 2-3 more times, bursting at each | `movement_leap_chain_reach_metres`; with `movement_leap_chain_leaps` 2-3 | 8 | `Item.Weapon.Sword, Element.Demonic, Slot.Movement` | 1 |
+| DEM-SW-M-1 | Flashpoint carries on through enemies to the next burning enemy within 8 meters, 2-3 more times, bursting at each | `movement_leap_chain_reach_metres`; with `movement_leap_chain_leaps` 2-3 | 8 | `Item.Weapon.Sword, Element.Demonic, Slot.Movement` | 1 |
 | WAR-SPR-H-2 | Your Impaler's spike circle grows by 0.5 meters for each second it waits armed, up to 5 meters | `trap_blast_grows_metres_per_second` | 0.5 | `Item.Weapon.Spear, Element.War, Slot.Heavy` | 2 |
 | DEM-SPR-H-4 | Impaling an enemy that is already pinned tears the spear out: it deals 150%-250% weapon damage to everything within 3 meters and ends the pin | `strike_tears_out_of_pinned_percent` | 150-250 | `Item.Weapon.Spear, Element.Demonic, Slot.Heavy` | 2 |
 | DEM-WHP-S-2 | Tether binds up to 3-4 enemies into one burning web instead of 2 | `tether_most_enemies` | 3-4 | `Item.Weapon.Whip, Element.Demonic, Slot.Special` | 2 |
@@ -34,8 +33,13 @@ Every row is `flat`. Six stats are new: four add over several items, `projectile
 nought, and of rows of `tether_most_enemies` the largest counts, because each states a total. Flashpoint reuses Savage
 Leap's two stats, which until now acted on a leap only.
 
+**The workbook rows** were written the same day by `tools/apply_code_built_rows_batch13_2026_12_21.py`, on top of the
+Berserker tree edit's: 7 positive enchantments and 8 effect rows, Flashpoint having two. No enchantment built in code waits
+for its workbook row now.
+
 **What each does, and what its sentence does not state.** Each point was in the proposal the coordinating session accepted
-on 2026-12-21, or is its ruling, except what follows "Decided while building", which is the building session's judgement.
+on 2026-12-21, or is its ruling. What follows "Decided while building" was the building session's judgement, and the
+coordinating session accepted every one of them the same day. The owner has not ruled on any.
 
 - **Flashpoint (DEM-SW-M-1).** After its first burst it darts to the nearest burning enemy within 8 metres of the character
   that no burst of this use has struck, and bursts as the first dart does: it puts out the fires within 3 metres of the
@@ -44,8 +48,12 @@ on 2026-12-21, or is its ruling, except what follows "Decided while building", w
   Savage Leap. *Decided while building:* the added darts pass through enemy bodies. The design says "A Leap and a Blink
   clear a ring of bodies. A Charge does not." (`docs/Cataclysm_GDD_v2.md`). The enemy just struck usually stands between
   the character and the next one, and a move stopped by it would reach nobody, so the sentence would be false in most
-  packs. The first dart is unchanged. The darts are 0.3 seconds apart, less with attack speed, and the character's other
-  skills wait until the last, both as for Savage Leap; what the first arrival leaves on the ground is not repeated.
+  packs. The coordinating session accepted it on the condition that the sentence says "through enemies". The first dart is
+  unchanged. A wall and the ring of a 1 On 1 arena stop an added dart, because it sweeps. The darts are part of a skill the
+  player pressed a movement button for, as Savage Leap's leaps and Veilstep's arrivals are, so the rule of the same day for
+  moves without a button does not reach them, and one can end in a chasm as any charge can. The darts are 0.3 seconds apart,
+  less with attack speed, and the character's other skills wait until the last, both as for Savage Leap; what the first
+  arrival leaves on the ground is not repeated.
 - **Impaler (WAR-SPR-H-2).** Counted without steps from the moment the trap is armed, so the skill's 2 metres are 5 after 6
   seconds. A trap armed again counts again from 2. Area of effect then widens what it has grown to. The 1.5 metres that set
   it off do not grow. The game draws no circle for a waiting trap, so the player sees the size only when the spikes erupt.
@@ -104,9 +112,10 @@ and Impaler's WAR-SPR-H-5, because Proximity Mine's built row already throws a W
 Tether binds its enemies pair by pair, which for two is the one line it always bound. The code that casts Compel through a
 creature also takes a gadget alone, and the code of Reaping Arc's strike behind also takes the swing's own reach and arc.
 
-**The tests,** in `CataclysmThirdSkillEnchantmentTests.cpp` under `Cataclysm.ThirdSkillEnchantment.`, one per row, each with
-a lane that has no row as its control. The six new stats are in the lists every stat is registered in.
-`tools/tests/test_third_skill_enchantments_batch_3.py` holds the parts Python can see.
+**The tests,** in `CataclysmThirdSkillEnchantmentTests.cpp` under `Cataclysm.ThirdSkillEnchantment.`, one per enchantment,
+each with a lane that has no row as its control. The six new stats are in the lists every stat is registered in.
+`tools/tests/test_third_skill_enchantments_batch_3.py` holds the parts Python can see, and
+`tools/tests/test_apply_code_built_rows_batch13.py` the workbook rows.
 
 ---
 

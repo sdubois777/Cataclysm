@@ -31,8 +31,8 @@
  * The third batch of skill enchantments (2026-12-21), one for each of seven skills of the War, Death and Demonic elements.
  * Six of the seven change how the skill reaches enemies:
  *
- * - DEM-SW-M-1, "Flashpoint carries on to the next burning enemy within 8 meters, 2-3 more times, bursting at each".
- *   `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps`.
+ * - DEM-SW-M-1, "Flashpoint carries on through enemies to the next burning enemy within 8 meters, 2-3 more times,
+ *   bursting at each". `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps`.
  * - WAR-SPR-H-2, "Your Impaler's spike circle grows by 0.5 meters for each second it waits armed, up to 5 meters".
  *   `trap_blast_grows_metres_per_second`.
  * - DEM-SPR-H-4, "Impaling an enemy that is already pinned tears the spear out: it deals 150%-250% weapon damage to

@@ -4832,10 +4832,11 @@ public:
 	/**
 	 * `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps`: "After landing, your Savage Leap leaps again to
 	 * the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage" (Savage Leap's skill
-	 * enchantment, WAR-GAX-M-1, accepted by the coordinating session 2026-12-19); and "Flashpoint carries on to the next
-	 * burning enemy within 8 meters, 2-3 more times, bursting at each" (Flashpoint's, DEM-SW-M-1, accepted 2026-12-21).
-	 * Flat, asked with the skill's tags, so each pair of rows names its own skill. A LEAP, OR A CHARGE THAT ARRIVES ONCE: a
-	 * walked charge, which states a duration, does not chain. The leaps are a whole number, rounded. No gameplay attribute.
+	 * enchantment, WAR-GAX-M-1, accepted by the coordinating session 2026-12-19); and "Flashpoint carries on through
+	 * enemies to the next burning enemy within 8 meters, 2-3 more times, bursting at each" (Flashpoint's, DEM-SW-M-1,
+	 * accepted 2026-12-21). Flat, asked with the skill's tags, so each pair of rows names its own skill. A LEAP, OR A
+	 * CHARGE THAT ARRIVES ONCE: a walked charge, which states a duration, does not chain. The leaps are a whole number,
+	 * rounded. No gameplay attribute.
 	 * What follows is the leap's; the charge's differences are at the end.
 	 *
 	 * WITH BOTH ABOVE NOUGHT, after the landing has done everything it does (`LeapOnFromEnemyToEnemy`), the leap goes on
