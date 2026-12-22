@@ -503,9 +503,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillAssignmentNumbersTest,
  *
  * ITS DAMAGE IS ITS ROW'S OWN SINCE ISSUE #3019, and so a row's own figure is shown winning twice; Molten Cleave's, the
  * control, since the per-skill damage ruling of 2026-12-03. Until then Pyroclasm
- * stated none and read the Ultimate slot's 400% here; the coordinating session's ruling of 2026-12-02 gave its swings
- * 57.14% each, the Ultimate's 400% over its seven. The Whole Weight, which states its own 350%, keeps it on the Heavy
- * key as before.
+ * stated none and read the Ultimate slot's 400% here; the owner's ruling of 2026-12-21 gives its swings 150% each. The
+ * Whole Weight, which states its own 1,350%, keeps it on the Heavy key as before.
  */
 bool FCataclysmSkillAssignmentNumbersTest::RunTest(const FString&)
 {
@@ -570,15 +569,15 @@ bool FCataclysmSkillAssignmentNumbersTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("its key is Heavy and the slot it was made for is Ultimate"),
 			 Moved->Slot == ECataclysmAbilitySlot::Heavy && Moved->GetDesignedSlot() == ECataclysmAbilitySlot::Ultimate);
-	TestEqual(TEXT("Pyroclasm on the Heavy key deals its row's own 57.14% a swing (issue #3019)"),
-			  Moved->GetDamagePercent(), 57.14f, 0.001f);
+	TestEqual(TEXT("Pyroclasm on the Heavy key deals its row's own 150% a swing (2026-12-21)"),
+			  Moved->GetDamagePercent(), 150.0f, 0.001f);
 	TestNotEqual(TEXT("and not the Heavy slot's figure"), Moved->GetDamagePercent(), Heavy.DamagePercent);
-	TestEqual(TEXT("waits its row's own 36.4 s (2026-12-03)"), Moved->GetBaseCooldown(), 36.4f, 0.001f);
+	TestEqual(TEXT("waits its row's own 23.8 s (2026-12-21)"), Moved->GetBaseCooldown(), 23.8f, 0.001f);
 	TestNotEqual(TEXT("and not the Heavy slot's cooldown"), Moved->GetBaseCooldown(), Heavy.Cooldown);
 	// AT THE CHARACTER'S LEVEL, NOT THE ABILITY'S, since issue #2749: this read `Moved->GetAbilityLevel()`, which is 1
 	// for every skill the weapon slots grant.
-	TestEqual(TEXT("costs its row's own 273 mana, at the character's level"), Moved->GetManaCost(),
-			  UCataclysmSkillSlots::ManaCostAtLevel(273.0f, Carrier.State->GetCharacterLevel()), 0.001f);
+	TestEqual(TEXT("costs its row's own 178 mana, at the character's level"), Moved->GetManaCost(),
+			  UCataclysmSkillSlots::ManaCostAtLevel(178.0f, Carrier.State->GetCharacterLevel()), 0.001f);
 	TestNotEqual(TEXT("and not the Heavy slot's mana"), Moved->GetManaCost(),
 				 UCataclysmSkillSlots::ManaCostAtLevel(Heavy.ManaCostAtLevel100, Carrier.State->GetCharacterLevel()));
 	TestEqual(TEXT("and the Ultimate slot's Fervour"), Moved->FervourCostFor(Carrier.AbilitySystem),
@@ -591,7 +590,7 @@ bool FCataclysmSkillAssignmentNumbersTest::RunTest(const FString&)
 	TestTrue(TEXT("and the key for an entry with no designed slot"),
 			 UCataclysmWeaponSkills::DesignedSlotOf(ByHand) == ECataclysmAbilitySlot::Special);
 
-	// A ROW'S OWN FIGURE STILL WINS: The Whole Weight states 350% and keeps it on the Heavy key.
+	// A ROW'S OWN FIGURE STILL WINS: The Whole Weight states 1,350% and keeps it on the Heavy key.
 	Carrier.Equipment->UnequipEverything();
 	if (!WearInTheRightHand(*this, Carrier, AssignmentWeapon(TEXT("Weapon_Greatsword"), {FName(TEXT("Demonic"))}))
 		|| !TestTrue(TEXT("set-up: The Whole Weight is chosen for the Heavy key"),
@@ -601,8 +600,8 @@ bool FCataclysmSkillAssignmentNumbersTest::RunTest(const FString&)
 	}
 	const UCataclysmSkillTemplate* Weight =
 		Cast<UCataclysmSkillTemplate>(AbilityOnKey(Carrier.AbilitySystem, ECataclysmAbilitySlot::Heavy));
-	TestTrue(TEXT("The Whole Weight on the Heavy key keeps its stated 350%"),
-			 Weight && FMath::IsNearlyEqual(Weight->GetDamagePercent(), 350.0f, 0.001f));
+	TestTrue(TEXT("The Whole Weight on the Heavy key keeps its stated 1,350%"),
+			 Weight && FMath::IsNearlyEqual(Weight->GetDamagePercent(), 1350.0f, 0.001f));
 	return true;
 }
 

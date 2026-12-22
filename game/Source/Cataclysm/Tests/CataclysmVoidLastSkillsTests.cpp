@@ -2335,7 +2335,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidDaggerInsideLetGoTest,
 /**
  * Under Its Skin let go at once takes 400% of the enemy it was inside, against the 300% of the one beside it; let go a
  * second later, 650%. ALWAYS FROM BEHIND: with 100% more damage from behind given to the skill, let go at once takes
- * 800%, and so it does with a wall at the enemy's back, where the fighter comes out before it. A START NO KEY MADE, which nothing could let go of, comes out at once for 400%.
+ * 800%, and so it does with a wall at the enemy's back, where the fighter comes out before it. A START NO KEY MADE,
+ * which nothing could let go of, comes out at once for 400%.
  */
 bool FCataclysmVoidDaggerInsideLetGoTest::RunTest(const FString&)
 {

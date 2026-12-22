@@ -5545,6 +5545,12 @@ bool UCataclysmAbilitySystemComponent::IsReadyToUse(ECataclysmAbilitySlot Slot) 
 		{
 			return false;
 		}
+		// NOR A SKILL WHOSE OWN RUN IS STILL GOING: the engine refuses a second start of it. Its cooldown answered this
+		// until a flicker's cooldown began to wait for its end (2026-12-22).
+		if (Template && Spec.IsActive() && Template->ItsWholeRunBlocksOtherSkills())
+		{
+			return false;
+		}
 		if (SkillChargeDelaySecondsLeft(Slot) > 0.0f)
 		{
 			return false;
