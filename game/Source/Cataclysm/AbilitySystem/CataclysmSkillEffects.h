@@ -895,6 +895,14 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	TWeakObjectPtr<AActor> CastBy;
 
 	/**
+	 * The tags `ApplyHit` was handed, which it writes here for every hit. `ApplyTypedSpec` puts them on the effect as captured
+	 * source tags, and the critical strike roll reads them beside the effect's own, so a critical strike row scoped to a tag
+	 * the effect does not carry -- `Slot.Movement`, `Use.SpentFervour`, `Type.AOE.Persistent` -- counts. NOT AS ASSET TAGS:
+	 * those say what the hit is, and a skill's tags would answer questions about the hit that they do not know. 2026-12-22.
+	 */
+	FGameplayTagContainer SkillTagsOfTheHit;
+
+	/**
 	 * The tags of the skill this blow is a blow of, FOR A BLOW THAT NAMES NO SKILL OBJECT. ITS WRITERS: a buried weapon's
 	 * leap, whose throwing use ended long before it (`UCataclysmBuriedWeapon::LeapFromDying`, with its own `SkillTags`);
 	 * and a projectile whose firing skill has gone since it was fired, a trap's rack axe landing after the trap's one-use

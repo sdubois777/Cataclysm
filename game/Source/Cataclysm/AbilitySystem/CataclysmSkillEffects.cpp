@@ -1598,6 +1598,9 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	FCataclysmHitDelivery Arrived = Delivery;
 	Arrived.bIsArea = Arrived.bIsArea || IsAreaDamage(SkillTags);
 
+	// AND THE SKILL'S TAGS THEMSELVES, for the critical strike roll. See the field.
+	Arrived.SkillTagsOfTheHit = SkillTags;
+
 	// AND WHETHER IT WAS STRUCK IN MELEE, read the same way and combined the
 	// same way. Issue #1032. `Type.Melee` is on both sides' skills already: six
 	// of the seven enemy abilities and 27 rows of the weapon skill sheet.
@@ -2682,6 +2685,9 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 			Spec.AddDynamicAssetTag(ColourOnly);
 		}
 	}
+
+	// AND THE SKILL'S OWN TAGS, WHICH ONLY THE CRITICAL STRIKE ROLL READS. See `FCataclysmHitDelivery::SkillTagsOfTheHit`.
+	Spec.CapturedSourceTags.GetSpecTags().AppendTags(Delivery.SkillTagsOfTheHit);
 
 	// HOW THE HIT ARRIVED, as two more tags on the same spec. Added only when
 	// true, so an ordinary direct blow carries nothing extra.
