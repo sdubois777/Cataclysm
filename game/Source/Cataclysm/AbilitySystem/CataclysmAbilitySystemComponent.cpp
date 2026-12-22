@@ -1554,6 +1554,9 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	State.SecondsSinceEnemyMoved = SecondsSinceEnemyMoved();
 	State.SecondsSinceEnemyEaten = UCataclysmEating::SecondsSinceEaten(this);
 	State.SecondsSinceEliteEaten = UCataclysmEating::SecondsSinceEliteEaten(this);
+	State.SecondsSinceMealDigested = UCataclysmBelly::SecondsSinceDigested(this);
+	State.MealsHeld = UCataclysmBelly::MealsHeld(this);
+	State.MealsDigestedByUltimate = Belly.DigestedByUltimate;
 	// AND THE SABOTEUR'S "UNDER ATTACK", 2026-11-25: since one of this character's gadgets took a landed blow.
 	State.SecondsSinceGadgetStruck = SecondsSinceGadgetStruck();
 	State.SecondsInCombat = SecondsInCombat();
@@ -4511,6 +4514,13 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	Eating.LastEatenAtSeconds = -1.0f;
 	Eating.LastEliteEatenAtSeconds = -1.0f;
 	Eating.Waiting.Reset();
+	// AND ITS BELLY: the meals are gone, and none of them is digested.
+	Belly.Meals.Reset();
+	Belly.DigestsWaiting = 0;
+	Belly.LastDigestedAtSeconds = -1.0f;
+	Belly.DigestedByUltimate = 0;
+	Belly.SecondsTowardJaws = 0.0f;
+	Belly.SecondsTowardHungerDigest = 0.0f;
 	DamageToBleedingUntilSeconds = -1.0f;
 	DisplacementCount = 0;
 	LastDisplacedAtSeconds = -1.0f;
@@ -11530,6 +11540,8 @@ void UCataclysmAbilitySystemComponent::ActOnSkillUse(FName SkillName, const FGam
 	// NOT `skill_use` FOR THE BASIC ATTACK, as ruled 2026-09-14. `attack_use` is for every paid use.
 	if (!bBasicAttack)
 	{
+		// THE MAW'S BELLY FIRST: "Your Ultimate FIRST digests every meal" (2026-12-22).
+		UCataclysmBelly::NoteSkillUse(this, SkillTags);
 		ActOnEvent(FName(TEXT("skill_use")), SkillTags);
 
 		// AND `healing_skill_use`, ONLY FOR A SKILL CARRYING A TAG UNDER `Stat.Recovery`. Ruled 2026-10-10, for
@@ -11707,8 +11719,34 @@ void UCataclysmAbilitySystemComponent::DrainEnemiesEaten()
 		// ONE GONE SINCE WAS EATEN ALL THE SAME, so its event is raised naming nobody.
 		const FCataclysmEatenWaiting Next = Eating.Waiting[0];
 		Eating.Waiting.RemoveAt(0);
+		if (Next.MoveTo)
+		{
+			UCataclysmEating::MoveToWhatWasEaten(this, *Next.MoveTo);
+		}
 		ActOnEvent(FName(TEXT("enemy_eaten")), Next.SkillTags.GetPtrOrNull(), 0.0f, /*bLanded=*/true,
 				   Next.Enemy.Get());
+	}
+}
+
+void UCataclysmAbilitySystemComponent::DrainMealsDigested()
+{
+	// ONLY THE OUTERMOST CALL, AT DEPTH NOUGHT, as `DrainQueuedEnemiesMoved` says of itself.
+	if (PoolActionDepth > 0 || Belly.bDraining)
+	{
+		return;
+	}
+	TGuardValue<bool> Draining(Belly.bDraining, true);
+	while (Belly.DigestsWaiting > 0)
+	{
+		if (!GetAvatarActor() || UCataclysmSkillEffects::IsDead(GetAvatarActor()))
+		{
+			Belly.DigestsWaiting = 0;
+			return;
+		}
+		--Belly.DigestsWaiting;
+		UCataclysmBelly::DealDigestDamage(this);
+		ActOnEvent(FName(TEXT("meal_digested")), /*EventTags=*/nullptr, 0.0f, /*bLanded=*/true,
+				   /*EventActor=*/nullptr);
 	}
 }
 
@@ -11799,6 +11837,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		DrainQueuedAfflictedDeaths();
 		DrainQueuedEnemiesMoved();
 		DrainEnemiesEaten();
+		DrainMealsDigested();
 		DrainQueuedSkillTrapSetOffs();
 	};
 	TGuardValue<int32> Depth(PoolActionDepth, 1);
@@ -16223,6 +16262,7 @@ void UCataclysmAbilitySystemComponent::ActOnWhatWaitedForTheAbilityList()
 	DrainQueuedAfflictedDeaths();
 	DrainQueuedEnemiesMoved();
 	DrainEnemiesEaten();
+	DrainMealsDigested();
 	DrainQueuedSkillTrapSetOffs();
 	DrainQueuedGadgetShotsAtTrapEnemies();
 	// AND THE VOLLEYS THE ACTIVATION CALLED FOR, Phalanx Stance's. 2026-12-21.

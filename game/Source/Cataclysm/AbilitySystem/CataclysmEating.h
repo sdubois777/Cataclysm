@@ -25,6 +25,9 @@ struct FCataclysmEatenWaiting
 
 	/** That skill's tags, for Eager Hands' "your other skills"; none for a hit that names no skill. */
 	TOptional<FGameplayTagContainer> SkillTags;
+
+	/** Where First Bite moves the character to: where the enemy stood. */
+	TOptional<FVector> MoveTo;
 };
 
 /** What The Maw's rules remember. One on each ability system: the first half on whoever eats, the second on the enemy. */
@@ -83,7 +86,10 @@ public:
 	/** The rung from which an enemy is "Elite or stronger" (`game/Data/EnemyRarities.csv`). */
 	static constexpr int32 EliteRung = 1;
 
-	/** From how far away this character eats now, in metres, or nought when it does not eat. */
+	/**
+	 * From how far away this character eats now, in metres, or nought when it does not eat. First Bite's 12 metres while the
+	 * belly is empty, when that is further.
+	 */
 	static float ReachMetres(const UCataclysmAbilitySystemComponent* Eater);
 
 	/**
@@ -111,6 +117,12 @@ public:
 	 */
 	static bool EatIfLeftBelow(UCataclysmAbilitySystemComponent* Enemy, const FCataclysmEatAsked& Asked);
 
+	/**
+	 * Eat `Enemy` without a hit, if it can be eaten and is strictly below this character's limit. How near it must be is the
+	 * caller's to say. Answers whether it died.
+	 */
+	static bool EatOutright(UCataclysmAbilitySystemComponent* Eater, AActor* Enemy);
+
 	/** Whether `Enemy`, dying now of `Killer`'s doing, is eaten. Read where the death notice is built. */
 	static bool IsBeingEatenBy(const UCataclysmAbilitySystemComponent* Enemy, const AActor* Killer);
 
@@ -121,6 +133,9 @@ public:
 	 */
 	static void NoteEaten(UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy,
 						  const FGameplayTagContainer* SkillTags = nullptr);
+
+	/** First Bite: move the character to `Where`, or as near as it fits. */
+	static void MoveToWhatWasEaten(UCataclysmAbilitySystemComponent* Eater, const FVector& Where);
 
 	/** Seconds since this character last ate, and since it last ate an Elite or stronger enemy, or -1 for never. */
 	static float SecondsSinceEaten(const UCataclysmAbilitySystemComponent* Eater);

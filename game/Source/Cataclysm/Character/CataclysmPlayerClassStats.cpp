@@ -2120,6 +2120,23 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("eating_reach_metres"),
 		TEXT("fervour_per_enemy_eaten"),
 		TEXT("fervour_hunger_decay_per_second"),
+		// AND ITS BELLY, 2026-12-22, all asked by UCataclysmBelly: how long a meal stays and how many an enemy eaten becomes
+		// (with that enemy as the target), how near an enemy must be for their time to run, what a meal digested deals
+		// around the character, and whether digesting counts twice. No attribute and no base.
+		TEXT("meal_seconds"),
+		TEXT("meals_per_enemy_eaten"),
+		TEXT("meal_time_runs_near_enemies_metres"),
+		TEXT("weapon_damage_per_meal_digested"),
+		TEXT("meals_digest_twice"),
+		// AND ITS CHOICES: Drawn Breath, Spit It Out, First Bite, Everything at Once, Jaws of the Abyss and All of It, all asked
+		// by UCataclysmBelly; and Ouroboros, asked by UCataclysmFervour::HungerStep.
+		TEXT("prey_drawn_metres_per_second"),
+		TEXT("weapon_damage_of_a_meal_spat_by_heavy"),
+		TEXT("eating_reach_on_an_empty_belly_metres"),
+		TEXT("ultimate_digests_every_meal"),
+		TEXT("eats_without_a_hit_within_metres"),
+		TEXT("weapon_damage_of_each_meal_of_a_full_belly"),
+		TEXT("hunger_takes_health_percent_per_second"),
 		// THE SINGULARITY'S KEYSTONE A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four
 		// other enemies near it. Asked by UCataclysmNeighbours::CountsAsACrowd. No attribute and no base.
 		TEXT("lone_enemy_counts_as_a_crowd"),

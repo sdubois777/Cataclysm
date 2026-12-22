@@ -941,7 +941,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: 1369 SINCE THE MAW'S TREE, STEP 1 (2026-12-22, `tools/reapply_maw_tree_workbook.py`): 74 rows on the 45 of its nodes that
 #: ask nothing of the belly, one on Reaper's Edge for the Fervour of an enemy eaten, and one for hunger, the fifth kind of
 #: Fervour decay, on each of the four nodes of other classes that speak of decay in general.
-AUTHORED_ROWS = 1369
+#: AND 1403 WITH ITS STEP 2, THE BELLY (the same day): 34 rows on 23 lines, two of them on the starting node.
+AUTHORED_ROWS = 1403
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1488,7 +1489,8 @@ AUTHORED_ROWS = 1369
 #: AND 731 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): two keystones and two capstones.
 #: AND 735 WITH THE STAGE'S LAST FOUR KEYSTONES: all 74 nodes of the tree.
 #: AND 780 SINCE THE MAW'S TREE, STEP 1 (2026-12-22): 45 of its 74 nodes; `test_maw_tree_workbook_script.py` lists the rest.
-AUTHORED_NODES = 780
+#: AND 799 WITH ITS STEP 2, THE BELLY: twelve small nodes, three keystones and the four choices.
+AUTHORED_NODES = 799
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -1658,7 +1660,9 @@ AUTHORED_NODES = 780
 #: AND TO 115 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): Lasting Pull, Binary, Fixed Star, Black Star and
 #: Satellite.
 #: AND TO 120 WITH THE LAST FIVE: Pressed Too Close, Freefall, Quick in the Press, Slow Crush and One Body.
-AUTHORED_OPTIONS = 120
+#: AND TO 128 WITH THE MAW'S BELLY (the same day): its three at 25 points, Fast Stomach, Everything at Once and its three at
+#: 200.
+AUTHORED_OPTIONS = 128
 
 #: How many capstone options are named at all, across every tree.
 #:
@@ -2283,6 +2287,10 @@ CONDITION_WORDS = {
     "ate_an_elite_within_seconds": ("after you eat an elite", "{value:g} second"),
     "opponent_health_below": ("% health deal", {50.0: "50%"}),
     "target_cannot_move": ("enemies that cannot move", None),
+    # AND ITS BELLY'S THREE, THE SAME DAY: Acid, Hard to Budge, and the four about an empty belly.
+    "seconds_after_meal_digested": ("after you digest a meal", "{value:g} second"),
+    "meals_held_at_least": ("meals in your belly", "at least {value:g} meals"),
+    "belly_empty": ("while your belly is empty", None),
     # AND ITS STAGE 2'S THREE, 2026-12-22.
     "target_neighbours_at_least": ("within 2 metres of it", {1.0: "has another enemy", 2.0: "two or more other enemies"}),
     "target_stands_alone": ("no other enemy within 4 metres of it", None),
@@ -2431,10 +2439,11 @@ CONDITION_WORDS = {
     # for a Herald and 15 for a Boss", one row a rung, and "Elite or stronger" or
     # "Elite and stronger" for rung 1 and up.
     # AND THE MAW'S "It generates 4 Fervour, or 8 for an Elite, ..." (2026-12-22), whose first figure is for a Common enemy.
+    # AND ITS RICH MEAT'S "An Elite you eat becomes 2 separate meals in your belly, a Legendary 3 and a Herald 5".
     "target_rarity_is": (("each enemy you kill", "for an elite", "for a legendary",
-                          "for a herald"),
-                         {0.0: ("each enemy you kill", "it generates 4 fervour"), 1.0: "for an elite",
-                          2.0: "for a legendary", 3.0: "for a herald"}),
+                          "for a herald", "an elite you eat becomes"),
+                         {0.0: ("each enemy you kill", "it generates 4 fervour"), 1.0: ("for an elite", "an elite you eat"),
+                          2.0: ("for a legendary", "a legendary 3"), 3.0: ("for a herald", "a herald 5")}),
     # AND DEATH SENTENCE'S "Bosses take double damage from you", its second condition, which this check reads since
     # the War line's riders (the bundle 3 merge, 2026-11-25).
     "target_rarity_at_least": (("elite or stronger", "elite and stronger", "for a boss", "bosses take"),
@@ -2859,6 +2868,9 @@ SCALE_WORDS = {
     # each say "each enemy in your Siphon", and count single enemies, so the
     # step is 1. Their caps ("up to 10 enemies") are the rows' Scale Max Steps.
     "enemies_in_siphon": (("each enemy in your siphon",), None, None),
+    # THE MEALS IN THE MAW'S BELLY (2026-12-22), and those its Ultimate digested: "10% more damage for each of them".
+    "meals_held": (("each meal in your belly",), None, None),
+    "meals_digested_by_ultimate": (("each of them",), None, None),
     # THE FERVOUR THRESHOLDS REACHED, the Death trees' slice C3d (2026-11-25):
     # Steady Count's "for each Fervour threshold you are at or above".
     "fervour_thresholds_reached": (("each fervour threshold",), None, None),
@@ -3677,6 +3689,13 @@ VALUE_FORMS = {
     "fervour_per_enemy_eaten": ("generates {value:g} Fervour", ", or {value:g} for", ", {value:g} for", "and {value:g} for",
                                 "generates {value:g} more Fervour"),
     "fervour_hunger_decay_per_second": "takes {value:g} Fervour per second",
+    # AND ITS BELLY'S (2026-12-22). What is not named here is a share of weapon damage, in per cent.
+    "meal_seconds": ("as a meal for {value:g} seconds", "{value:g} seconds longer"),
+    "meal_time_runs_near_enemies_metres": "within {value:g} metres of you",
+    "prey_drawn_metres_per_second": "at {value:g} metres per second",
+    "eating_reach_on_an_empty_belly_metres": "up to {value:g} metres away",
+    "eats_without_a_hit_within_metres": "within {value:g} metres, without a hit",
+    "hunger_takes_health_percent_per_second": "takes {value:g}% of your maximum health per second",
     "fervour_move_decay_grace_seconds": "after {value:g} seconds without either",
     # AND ITS "At 6 points: they are also rooted for 0.5 seconds".
     "stagger_root_seconds": "rooted for {value:g} second",
@@ -3931,6 +3950,15 @@ EVERY_RESISTANCE = [f"resistance_{kind}" for kind in
 #:
 #: KEYED BY NODE AND STAT, so it exempts one row rather than a stat everywhere.
 VALUE_IN_WORDS = {
+    # THE MAW'S BELLY (2026-12-22). Rich Meat's rows are what comes ON TOP of the one meal every enemy eaten is, so each is
+    # named by its rung; Fast Stomach's is what it takes off the 10 seconds.
+    ("TheMaw_basic_spine_000", "meals_per_enemy_eaten"): ("stays in your belly as a meal", 1.0),
+    ("TheMaw_keystone_spine_002", "meals_per_enemy_eaten", "target_rarity_is = 1"): ("becomes 2 separate meals", 1.0),
+    ("TheMaw_keystone_spine_002", "meals_per_enemy_eaten", "target_rarity_is = 2"): ("a legendary 3", 2.0),
+    ("TheMaw_keystone_spine_002", "meals_per_enemy_eaten", "target_rarity_is = 3"): ("a herald 5", 4.0),
+    ("TheMaw_capstone_50", "meal_seconds"): ("3 seconds instead of 10", -7.0),
+    ("TheMaw_capstone_50", "meals_digest_twice"): ("happens twice", 1.0),
+    ("TheMaw_capstone_100", "ultimate_digests_every_meal"): ("first digests every meal in your belly at once", 1.0),
     # THE SINGULARITY'S SWITCH, its tree's stage 2 (2026-12-22).
     ("Singularity_keystone_c_kB", "lone_enemy_counts_as_a_crowd"): ("counts as having at least 4 other enemies", 1.0),
     ("Singularity_keystone_d_kA", "cannot_be_moved"): ("you cannot be pulled, pushed or knocked down", 1.0),
@@ -4663,6 +4691,11 @@ def in_words(row: dict):
     by_option = VALUE_IN_WORDS.get((row["Node"], f"option {row.get('Option') or '0'}", row["Stat"]))
     if by_option:
         return by_option
+    # AND BY THE CONDITION'S OWN VALUE, for rows of one stat that differ only in it: Rich Meat's three rarities (2026-12-22).
+    by_value = VALUE_IN_WORDS.get((row["Node"], row["Stat"],
+                                   f"{row['Condition'].strip()} = {float(row.get('ConditionValue') or 0):g}"))
+    if by_value:
+        return by_value
     return (VALUE_IN_WORDS.get((row["Node"], row["Stat"], row["Condition"].strip(),
                                 row["ValueKind"].strip().lower(), min_points))
             or VALUE_IN_WORDS.get((row["Node"], row["Stat"], row["Condition"].strip(),
@@ -5202,6 +5235,8 @@ TAKES_AWAY = ("reduce", "less", "fewer", "lower", "removed by")
 #: A node that takes something away in other words, by node. Weaving (R12, 2026-11-27): "each stack you gain costs 3
 #: Fervour", a class_resource row of -3.
 TAKES_AWAY_IN_OTHER_WORDS = {"Berserker_dw_003": "costs 3 fervour",
+                             # THE MAW'S FAST STOMACH (2026-12-22): "Meals last 3 seconds instead of 10".
+                             "TheMaw_capstone_50": "3 seconds instead of 10",
                              # SHIELD OATH, the owner's Bulwark tree edit of 2026-12-21: a block "removes half as much".
                              "Bulwark_capstone_25": "removes half as much",
                              # BATTLE SCARS, the same edit: Fervour "decays at 2.5 per second rather than 5".

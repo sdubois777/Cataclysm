@@ -42,6 +42,7 @@
 #include "AbilitySystem/CataclysmAreaStrikes.h"
 // WADE IN, which this file's step runs. The owner's Ravager tree edit, 2026-12-21.
 #include "AbilitySystem/CataclysmWadeIn.h"
+#include "AbilitySystem/CataclysmBelly.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmTimerSpread.h"
@@ -385,6 +386,13 @@ void ACataclysmCharacterBase::RegenerationStep()
 		// AND THE MAW'S HUNGER, 2026-12-22: 2 a second all the time in a dungeon. Nought for every character without that
 		// class's starting node.
 		UCataclysmFervour::HungerStep(UCataclysmTargeting::AbilitySystemOf(this), UCataclysmRegeneration::StepSeconds);
+		// AND ITS BELLY, whose meals each have a time of their own. Nothing for a character holding none.
+		if (UCataclysmAbilitySystemComponent* Eater =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(this)))
+		{
+			UCataclysmBelly::Step(Eater, UCataclysmRegeneration::StepSeconds);
+			UCataclysmBelly::ActStep(Eater, UCataclysmRegeneration::StepSeconds);
+		}
 
 		// AND THE SHARES OF EARLIER SPENDS THAT CINDERS KEPT RETURNS, once due (the Death trees' slice C3c, 2026-11-25).
 		// Nothing for a character with none waiting. Its return value is dropped as every call above it is.

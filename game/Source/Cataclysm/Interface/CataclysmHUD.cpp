@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmSiphon.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmWadeIn.h"
+#include "AbilitySystem/CataclysmBelly.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -1198,6 +1199,8 @@ void ACataclysmHUD::DrawSkillBar()
 			  // AND WADE IN: how many enemies are near and what each takes a second. The owner's Ravager tree edit,
 			  // 2026-12-21.
 			  FCataclysmWadeIn::DisplayLine(Cataclysm),
+			  // AND THE MAW'S BELLY: how many meals are in it and when the next is digested (2026-12-22).
+			  UCataclysmBelly::DisplayLine(Cataclysm),
 			  // AND THE ENEMY MODIFIERS WORN, each with its seconds left. Wearer of the Dead, the Death trees' slice C4d3
 			  // (2026-11-25), as ruled (W6).
 			  UCataclysmFervour::WornModifiersLine(Cataclysm)})

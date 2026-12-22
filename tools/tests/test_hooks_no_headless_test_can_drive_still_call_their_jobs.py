@@ -118,6 +118,15 @@ HOOKS = {
                 "(The Maw's tree, 2026-12-22). Without the call its pool "
                 "never empties by itself, while its test, which calls the "
                 "step directly, still passes",
+            "UCataclysmBelly::Step":
+                "the time of the meals in a Maw's belly, and the digesting of "
+                "those whose time is over (The Maw's tree, step 2, "
+                "2026-12-22). Without the call no meal is ever digested by "
+                "itself",
+            "UCataclysmBelly::ActStep":
+                "what a Maw does by itself: All of It, Jaws of the Abyss and "
+                "Drawn Breath (the same step). Without the call none of the "
+                "three does anything",
             "FCataclysmSiphon::Step":
                 "the Soul Collector's Siphon (the Death trees' slice C2, "
                 "2026-11-25): who is in it, the cut to what each member deals "

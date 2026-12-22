@@ -2328,6 +2328,18 @@ enum class ECataclysmStatCondition : uint8
 	 */
 	TargetCannotMove
 		UMETA(DisplayName = "Target Cannot Move"),
+
+	/** The character digested a meal within the last `ConditionValue` seconds: The Maw's Acid (2026-12-22). See `UCataclysmBelly`. */
+	WithinSecondsOfMealDigested
+		UMETA(DisplayName = "Within Seconds Of Meal Digested"),
+
+	/** The Maw's belly holds at least `ConditionValue` meals: Hard to Budge. */
+	MealsHeldAtLeast
+		UMETA(DisplayName = "Meals Held At Least"),
+
+	/** The Maw's belly holds no meal. True as well of a character that never eats. IT TAKES NO VALUE: it names a state. */
+	BellyEmpty
+		UMETA(DisplayName = "Belly Empty"),
 };
 
 /**
@@ -3439,6 +3451,14 @@ enum class ECataclysmStatScale : uint8
 	 */
 	PerPercentNearerTheCentreOfArea
 		UMETA(DisplayName = "Per Percent Nearer The Centre Of Area"),
+
+	/** Multiplied by how many whole `ScaleStep` meals are in The Maw's belly (2026-12-22). See `UCataclysmBelly`. */
+	PerMealHeld
+		UMETA(DisplayName = "Per Meal Held"),
+
+	/** Multiplied by the meals the last use of an Ultimate digested first: The Maw's Everything at Once. */
+	PerMealDigestedByUltimate
+		UMETA(DisplayName = "Per Meal Digested By Ultimate"),
 };
 
 /**
@@ -3848,6 +3868,16 @@ struct CATACLYSM_API FCataclysmStatConditions
 	float SecondsSinceEnemyEaten = -1.0f;
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float SecondsSinceEliteEaten = -1.0f;
+
+	/** Seconds since the character last digested a meal, negative as above, and the meals in its belly. See `UCataclysmBelly`. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float SecondsSinceMealDigested = -1.0f;
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	int32 MealsHeld = 0;
+
+	/** The meals the last use of an Ultimate digested first. See `UCataclysmBelly::NoteSkillUse`. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	int32 MealsDigestedByUltimate = 0;
 
 	/**
 	 * How much of the class resource the character is holding. Issue #980.
@@ -6995,7 +7025,7 @@ public:
 	 *
 	 * FOR A TEST THAT HAS TO COVER ALL OF THEM RATHER THAN A LIST WRITTEN OUT
 	 * TWICE. A test naming the conditions by hand passes for ever after somebody
-	 * adds a hundred-and-thirty-fourth, which is the drift that put the passive tree eight
+	 * adds a hundred-and-thirty-seventh, which is the drift that put the passive tree eight
 	 * names behind this table in the first place.
 	 */
 	static void AllConditionNames(TArray<FString>& OutNames);
@@ -7013,7 +7043,7 @@ public:
 	 * Whether a condition compares `ConditionValue` against anything.
 	 * Issue #1581.
 	 *
-	 * SIXTY-SIX OF THE HUNDRED-AND-THIRTY-THREE COMPARE NOTHING. They are the case labels
+	 * SIXTY-SEVEN OF THE HUNDRED-AND-THIRTY-SIX COMPARE NOTHING. They are the case labels
 	 * before the first `return false;` in `ConditionTakesAValue`, and this
 	 * sentence no longer lists them by hand: the hand list rotted with the
 	 * count. Both numbers are read out of the code by

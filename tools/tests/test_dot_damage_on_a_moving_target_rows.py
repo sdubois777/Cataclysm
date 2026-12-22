@@ -160,7 +160,8 @@ def test_the_same_blow_conditions_still_pass_where_a_blow_is_priced():
         # AND WHAT A MOVE OF AN ENEMY PAYS (2026-12-21), asked with the enemy moved and no blow.
         "fervour_per_enemy_moved",
         # AND WHAT AN ENEMY EATEN PAYS (2026-12-22), asked with the enemy eaten and no blow.
-        "fervour_per_enemy_eaten"}
+        "fervour_per_enemy_eaten",
+        "meals_per_enemy_eaten"}
     assert refused("attack_damage", "enemies_hit_at_least") == []
     assert refused("armor_penetration", "enemies_hit_at_least") == []
 

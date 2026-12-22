@@ -227,6 +227,19 @@ EXPRESSED_ANOTHER_WAY = {
     ("TheMaw_basic_d_c1", "0", "target_within_metres"):
         "Come Closer's 'Damage Reduction against enemies within 3 metres of you' is the attacker's distance on a blow taken, "
         "opponent_within_metres",
+    # AND ITS STEP 2, THE BELLY (the same day).
+    ("TheMaw_capstone_200", "1", "target_health_below"):
+        "Jaws of the Abyss' 'every enemy below your eating limit' is what eating asks (UCataclysmEating::EatOutright)",
+    ("TheMaw_capstone_25", "2", "target_neighbours_at_least"):
+        "Spit It Out's 'every enemy within 2 metres of it' is where the meal lands (UCataclysmBelly::NoteSkillUse)",
+    ("TheMaw_capstone_25", "2", "target_rarity_at_least"):
+        "Spit It Out's 'when the meal was an Elite or stronger' is kept with the meal (FCataclysmMeal::bOfAnElite)",
+    ("TheMaw_capstone_200", "2", "meals_held_at_least"):
+        "All of It's 'when there are 10 meals in your belly' is asked before they are spat out (UCataclysmBelly::SpitAll)",
+    ("TheMaw_capstone_25", "3", "belly_empty"):
+        "First Bite's 'while your belly is empty' is asked where the reach is worked out (UCataclysmEating::ReachMetres)",
+    ("TheMaw_keystone_spine_002", "0", "meals_held_at_least"):
+        "Rich Meat's '2 separate meals in your belly' is what an Elite becomes, a figure and no condition",
     ("Singularity_capstone_50", "1", "target_neighbours_at_least"):
         "Binary's 'the most other enemies within 2 metres of it' chooses the enemy the second strike lands on "
         "(UCataclysmAreaStrikes::MostCrowdedNear) and is no condition on a bonus",

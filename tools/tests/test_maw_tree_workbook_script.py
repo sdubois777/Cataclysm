@@ -31,17 +31,11 @@ EFFECTS = script.base.EFFECTS_SHEET
 CLASSES = script.base.CLASS_SHEET
 MAW = script.MAW
 
-#: THE LINES THAT DO NOTHING YET. Step 2 is the belly: what counts, digests, spits or misses meals.
-THE_BELLY = frozenset((MAW + key, 0) for key in (
-    "basic_spine_004", "basic_spine_008", "basic_spine_010",  # Full Weight, Warm Meal, Layer of Fat
-    "basic_b_stem1", "basic_b_a0", "basic_b_a1", "basic_b_b0", "basic_b_b1", "basic_b_b2",  # Hard to Budge ... Steady Supply
-    "basic_d_b0", "basic_d_b1", "basic_d_b2"))  # Nothing to Carry, Thin as a Rail, Hollow
-#: Steps 2 and 3 share the keystones and the four choices.
-KEYSTONES_AND_CHOICES = frozenset(
-    {(MAW + f"keystone_{key}", 0) for key in ("spine_002", "spine_003", "a_kB", "a_kC", "b_kA", "b_kB", "b_kC", "c_kA", "c_kB",
-                                              "c_kC", "d_kA", "d_kB", "d_kC")}
-    | {(MAW + f"capstone_{points}", option) for points in (25, 50, 100, 200) for option in (1, 2, 3)})
-NO_ROW_YET = THE_BELLY | KEYSTONES_AND_CHOICES
+#: THE LINES THAT DO NOTHING YET, which are step 3's: the other keystones and choices.
+NO_ROW_YET = frozenset(
+    {(MAW + f"keystone_{key}", 0) for key in ("spine_003", "a_kB", "a_kC", "b_kC", "c_kA", "c_kB", "c_kC", "d_kA", "d_kB",
+                                              "d_kC")}
+    | {(MAW + "capstone_50", 1), (MAW + "capstone_50", 2), (MAW + "capstone_100", 2), (MAW + "capstone_100", 3)})
 
 
 def _csv(name: str) -> list[dict[str, str]]:

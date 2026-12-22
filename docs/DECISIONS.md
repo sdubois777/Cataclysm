@@ -2,6 +2,52 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Maw's belly, the second of four steps: an enemy eaten is a meal for 10 seconds, ten find room, and 60 of the tree's 74 nodes work, with eight of the twelve options of its four choices
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. What is left are the
+other keystones and choices (step 3) and the gear (step 4).
+
+**WHAT IT IS.** Each enemy eaten goes into the belly as one meal and stays 10 seconds, each meal with its own time. There is room for 10;
+when there is no room, the oldest is digested at once. The number stands on screen beside the Fervour, with the seconds until the next
+is digested. A meal that is spat out is not digested, and dying empties the belly without digesting.
+
+**WHAT WORKS NOW:** Rich Meat (2), Bile (7), Slow Stomach (8), Drawn Breath (16), Spit It Out (17), First Bite (18), Fast Stomach (21),
+Everything at Once (22), Jaws of the Abyss (25), All of It (26), Ouroboros (27) and the twelve small nodes that count meals, digest them or
+want an empty belly. So every one of the 55 small nodes works, but for the gear half of three. 34 rows on the tree's own nodes; `PassiveEffects.csv` holds 1,403 from 1,369.
+
+**THREE NEW CONDITIONS A ROW MAY ASK**, each refused when the belly is not known.
+- `seconds_after_meal_digested`, a number of seconds: the character digested a meal at most that long ago. It also names the event
+  `meal_digested`, raised once for each meal digested.
+- `meals_held_at_least`, a number of meals from 1 to 10: that many are in the belly now.
+- `belly_empty`, no number: none is.
+
+**AND TWO NEW SCALES:** `meals_held`, the meals in the belly, and `meals_digested_by_ultimate`, those the last Ultimate digested first.
+
+**JUDGEMENTS**, the building session's. None was put to the owner beyond the page's own words.
+- **A meal's time is counted down every quarter of a second**, the step of all regeneration. So it is digested at most a quarter of a second
+  late.
+- **"Elite or stronger" is the enemy's rarity when it was eaten**, and with Rich Meat each of its meals keeps it.
+- **Everything at Once digests before the Ultimate's first damage, and the 10% for each meal hold until the next Ultimate is used**,
+  because an Ultimate may deal its damage for many seconds.
+- **An increase that digesting starts is there for that same Ultimate**, because the meals are digested first.
+- **All of It sends one meal at each of the nearest enemies in turn**, and round again until the ten are gone. With one enemy alone it takes
+  three and seven are lost, as "no enemy is hit by more than three" says. Two that stand within 2 metres of each other share theirs.
+- **It happens by itself**, whenever the belly is full and an enemy is within 12 metres.
+- **Jaws of the Abyss and Bile strike what they kill as the player's kill.** Jaws eats it, so it is a meal and pays Fervour; what Bile kills
+  is not eaten.
+- **First Bite moves the player with the check a teleport makes for room.** Where there is none the enemy is eaten and the player stays.
+- **Drawn Breath is a steady pull, as that of ground that draws enemies.** So what counts an enemy moved counts it, and a Boss is not
+  drawn, because it cannot be eaten.
+- **What slows or stops the decay of Fervour does not touch Ouroboros**: it takes health, and those sentences speak of Fervour. It is no
+  damage and no cost, it stops at 1 health, and like hunger it does nothing outside a dungeon.
+- **Fast Stomach's "twice" holds for Ouroboros's seconds too**, as the page says of the pair.
+- **A Masochist gains no Fervour from Ouroboros**, for the same reason: it is neither damage nor a cost.
+
+**NOTHING NEW WAS READ FOR THIS STEP.** The sources are those of the entry below; Warframe's Feast is the nearest, a belly whose content is
+digested or spat out. They settle no number here.
+
+---
+
 ## 2026-12-22 — The Maw's passive tree, the first of four steps: it eats enemies within 3 metres for Fervour, hunger takes 2 Fervour a second in a dungeon, and 45 of its 74 nodes work
 
 **SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the page the owner approved. The other 29 nodes, the four

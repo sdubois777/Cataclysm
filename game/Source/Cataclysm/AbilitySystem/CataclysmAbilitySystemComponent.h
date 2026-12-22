@@ -21,6 +21,7 @@
 #include "AbilitySystem/CataclysmStacks.h"
 // For the casts of a gadget's volley, kept by their use numbers (2026-12-21).
 #include "AbilitySystem/CataclysmEnemyMoves.h"
+#include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmEating.h"
 #include "AbilitySystem/CataclysmNeighbourHits.h"
 #include "AbilitySystem/CataclysmOrbit.h"
@@ -7051,12 +7052,18 @@ public:
 	/** What The Maw's rules remember, of what this character ate and of who is eating it. Kept by `UCataclysmEating`. */
 	FCataclysmEatingState Eating;
 
+	/** The meals in The Maw's belly. Kept by `UCataclysmBelly`. */
+	FCataclysmBellyState Belly;
+
 	/**
 	 * Raise `enemy_eaten` for each enemy eaten and not told yet, in the order eaten, unless this character is acting on an
 	 * event: that one's end calls this again. One that a row answering it kills and eats joins the end of the queue, and
 	 * that ends because each enemy dies once. Dropped whole if this character has no avatar.
 	 */
 	void DrainEnemiesEaten();
+
+	/** Pay for each meal digested that waits: Bile's damage and then the event `meal_digested`. The same shape. */
+	void DrainMealsDigested();
 
 	/** The enemy shots it has caught that still circle it. Kept by `UCataclysmOrbit`. */
 	FCataclysmOrbitState Orbit;

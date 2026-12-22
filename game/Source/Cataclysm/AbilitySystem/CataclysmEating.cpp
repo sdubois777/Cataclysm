@@ -3,7 +3,10 @@
 #include "AbilitySystem/CataclysmEating.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -14,7 +17,12 @@ const TCHAR* UCataclysmEating::ReachMetresStat = TEXT("eating_reach_metres");
 
 float UCataclysmEating::ReachMetres(const UCataclysmAbilitySystemComponent* Eater)
 {
-	return Eater ? FMath::Max(0.0f, Eater->StatForSkill(FName(ReachMetresStat), FGameplayTagContainer(), 0.0f)) : 0.0f;
+	const float Own =
+		Eater ? FMath::Max(0.0f, Eater->StatForSkill(FName(ReachMetresStat), FGameplayTagContainer(), 0.0f)) : 0.0f;
+	// FIRST BITE: "While your belly is empty, you can eat an enemy from up to 12 metres away."
+	return Own > 0.0f && UCataclysmBelly::MealsHeld(Eater) <= 0
+		? FMath::Max(Own, Eater->StatForSkill(FName(UCataclysmBelly::EmptyBellyReachStat), FGameplayTagContainer(), 0.0f))
+		: Own;
 }
 
 float UCataclysmEating::LimitPercent(const UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy)
@@ -72,6 +80,50 @@ bool UCataclysmEating::EatIfLeftBelow(UCataclysmAbilitySystemComponent* Enemy, c
 	return Enemy && Asked.IsAsked() && Enemy->ExecuteWithNoRow(Asked.By.Get(), Asked.BelowPercent);
 }
 
+bool UCataclysmEating::EatOutright(UCataclysmAbilitySystemComponent* Eater, AActor* Enemy)
+{
+	AActor* Self = Eater ? Eater->GetAvatarActor() : nullptr;
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Enemy));
+	const UWorld* World = Eater ? Eater->GetWorld() : nullptr;
+	if (!Self || !Theirs || !World || !CanBeEaten(Enemy))
+	{
+		return false;
+	}
+	// THE EATER IS WRITTEN DOWN AS WHO STRUCK LAST, because a death is credited to that one; put back when nothing died.
+	FCataclysmLastBlow Before = Theirs->GetLastBlow();
+	FCataclysmLastBlow Bite;
+	Bite.Attacker = Self;
+	Bite.DealtBy = Self;
+	Bite.WorldSeconds = World->GetTimeSeconds();
+	Theirs->RecordLastBlow(MoveTemp(Bite));
+	const FCataclysmEatenIfItDies Eaten(Theirs, Self);
+	if (Theirs->ExecuteWithNoRow(Self, LimitPercent(Eater, Enemy)))
+	{
+		return true;
+	}
+	Theirs->RecordLastBlow(MoveTemp(Before));
+	return false;
+}
+
+void UCataclysmEating::MoveToWhatWasEaten(UCataclysmAbilitySystemComponent* Eater, const FVector& Where)
+{
+	AActor* Self = Eater ? Eater->GetAvatarActor() : nullptr;
+	UWorld* World = Eater ? Eater->GetWorld() : nullptr;
+	if (!Self || !World || UCataclysmSkillEffects::IsDead(Self))
+	{
+		return;
+	}
+	// AS A SKILL THAT GOES TO ITS PROJECTILE DOES (`UCataclysmProjectileSkill::GoToTheShot`): with no room there, not at all.
+	const FVector Was = Self->GetActorLocation();
+	FVector Spot(Where.X, Where.Y, Was.Z);
+	if (World->FindTeleportSpot(Self, Spot, Self->GetActorRotation()))
+	{
+		Self->TeleportTo(Spot, Self->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true);
+		UCataclysmMovement::NoteRelocatedInstantly(Self, Was);
+	}
+}
+
 bool UCataclysmEating::IsBeingEatenBy(const UCataclysmAbilitySystemComponent* Enemy, const AActor* Killer)
 {
 	return Enemy && Killer && Enemy->Eating.EatenByIfItDies.Get() == Killer;
@@ -93,12 +145,21 @@ void UCataclysmEating::NoteEaten(UCataclysmAbilitySystemComponent* Eater, const 
 		State.LastEliteEatenAtSeconds = World->GetTimeSeconds();
 	}
 	UCataclysmFervour::GainOnEnemyEaten(Eater, Enemy);
+	const bool bOnAnEmptyBelly = UCataclysmBelly::MealsHeld(Eater) <= 0;
+	UCataclysmBelly::TakeIn(Eater, Enemy);
 
 	FCataclysmEatenWaiting& Next = State.Waiting.AddDefaulted_GetRef();
 	Next.Enemy = Enemy;
 	if (SkillTags)
 	{
 		Next.SkillTags = *SkillTags;
+	}
+	// FIRST BITE: "and when you do, you move to it at once". AFTER THE HIT IS OVER, with the event, because a skill may still
+	// be going through those it strikes.
+	if (bOnAnEmptyBelly
+		&& Eater->StatForSkill(FName(UCataclysmBelly::EmptyBellyReachStat), FGameplayTagContainer(), 0.0f) > 0.0f)
+	{
+		Next.MoveTo = Enemy->GetActorLocation();
 	}
 	Eater->DrainEnemiesEaten();
 }

@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmBelly.h"
 #include "AbilitySystem/CataclysmEating.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 // For whether a running buff holds Fervour from decay. Issue #2885, N8.
@@ -67,6 +68,7 @@ const TCHAR* UCataclysmFervour::PerEnemyMovedStat = TEXT("fervour_per_enemy_move
 const TCHAR* UCataclysmFervour::MoveDecayPerSecondStat = TEXT("fervour_move_decay_per_second");
 const TCHAR* UCataclysmFervour::MoveDecayGraceSecondsStat = TEXT("fervour_move_decay_grace_seconds");
 const TCHAR* UCataclysmFervour::PerEnemyEatenStat = TEXT("fervour_per_enemy_eaten");
+const TCHAR* UCataclysmFervour::HungerTakesHealthStat = TEXT("hunger_takes_health_percent_per_second");
 const TCHAR* UCataclysmFervour::HungerDecayPerSecondStat = TEXT("fervour_hunger_decay_per_second");
 const TCHAR* UCataclysmFervour::DecayFloorPercentStat = TEXT("fervour_decay_floor_percent");
 const TCHAR* UCataclysmFervour::OverflowAttackSpeedSecondsStat = TEXT("fervour_overflow_attack_speed_seconds");
@@ -1976,9 +1978,11 @@ float UCataclysmFervour::HungerStep(UAbilitySystemComponent* AbilitySystem, floa
 		return 0.0f;
 	}
 
-	// THE RATE FIRST, the question that refuses every character without The Maw's starting node.
+	// THE TWO RATES FIRST, the questions that refuse every character without The Maw's starting node. OUROBOROS'S IS ASKED BY
+	// ITSELF: it is no decay of Fervour, so nothing that slows or stops a decay may stop it.
 	const float PerSecond = Cataclysm->StatForSkill(FName(HungerDecayPerSecondStat), FGameplayTagContainer(), 0.0f);
-	if (PerSecond <= 0.0f)
+	const float HealthShare = Cataclysm->StatForSkill(FName(HungerTakesHealthStat), FGameplayTagContainer(), 0.0f);
+	if (PerSecond <= 0.0f && HealthShare <= 0.0f)
 	{
 		return 0.0f;
 	}
@@ -1987,6 +1991,27 @@ float UCataclysmFervour::HungerStep(UAbilitySystemComponent* AbilitySystem, floa
 	const UWorld* World = Cataclysm->GetWorld();
 	if (!World || !World->GetAuthGameMode<ACataclysmDungeonGameMode>())
 	{
+		return 0.0f;
+	}
+
+	// OUROBOROS: "Hunger takes 2% of your maximum health per second instead of Fervour, and each second counts as digesting a
+	// meal. Hunger cannot kill you." NEITHER DAMAGE NOR A COST: health is written, as regeneration writes it, and nothing is
+	// told.
+	if (HealthShare > 0.0f)
+	{
+		if (UCataclysmSkillEffects::IsDead(Cataclysm->GetAvatarActor()))
+		{
+			return 0.0f;
+		}
+		const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+		const float Held = Cataclysm->GetNumericAttribute(Health);
+		const float Loses = Cataclysm->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+			* HealthShare / 100.0f * SecondsInStep;
+		if (Held > 1.0f)
+		{
+			Cataclysm->SetNumericAttributeBase(Health, FMath::Max(1.0f, Held - Loses));
+		}
+		UCataclysmBelly::NoteHungerTookHealth(Cataclysm, SecondsInStep);
 		return 0.0f;
 	}
 

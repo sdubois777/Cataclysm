@@ -110,6 +110,8 @@
 #include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmReadyUltimate.h"
+#include "AbilitySystem/CataclysmBelly.h"
+#include "Tests/CataclysmMawTestPlayer.h"
 #include "Tests/CataclysmMawTestWorld.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmSingularityTestPlayer.h"
@@ -5062,6 +5064,36 @@ namespace CataclysmStatExemptionTest
 					   UCataclysmEating::LimitPercent(System, nullptr), 19.0f, 0.001f);
 	}
 
+	void ProbeScaledPreyDrawnMetresPerSecond(FAutomationTestBase& Test)
+	{
+		// `prey_drawn_metres_per_second`, asked by `UCataclysmBelly::DrawPrey` through `StatForSkill`. The Maw's tree
+		// (2026-12-22), shipped under `meals_held` (Drawn Breath): 0.5 for each meal. On the tree's own rows.
+		using namespace CataclysmMawTestPlayer;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FSingularityPlayer Player(World);
+		if (!Player.IsReady(Test))
+		{
+			return;
+		}
+		Player.Take({{MawFervour, 1, 0}, {TEXT("TheMaw_capstone_25"), 1, 1}});
+		const ACataclysmEnemyCharacter* Prey = MawPrey(World, 10.0f, 0, 6.0f);
+		const auto Nearer = [&Player, Prey](int32 Meals)
+		{
+			Player.System->Belly.Meals.Init(FCataclysmMeal{10.0f, false}, Meals);
+			const double Before = Prey->GetActorLocation().X;
+			UCataclysmBelly::DrawPrey(Player.System, 0.1f);
+			return static_cast<float>(Before - Prey->GetActorLocation().X);
+		};
+		Test.TestEqual(TEXT("prey_drawn_metres_per_second: control, no meal draws nobody"), Nearer(0), 0.0f, 0.01f);
+		Test.TestEqual(TEXT("and two meals draw by 10 centimetres in a tenth of a second, so the scaled row is asked for"),
+					   Nearer(2), 10.0f, 0.5f);
+	}
+
 	void ProbeEatingReachMetres(FAutomationTestBase& Test)
 	{
 		// `eating_reach_metres`, asked by `UCataclysmEating::ReachMetres` through `StatForSkill`. The Maw's tree (2026-12-22).
@@ -7126,6 +7158,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_per_hit_dealt"),      &ProbeScaledFervourPerHitDealt},
 			// THE MAW'S TREE (2026-12-22): Second Helping and Bigger Bites.
 			{TEXT("eating_limit_percent"),       &ProbeScaledEatingLimitPercent},
+			{TEXT("prey_drawn_metres_per_second"), &ProbeScaledPreyDrawnMetresPerSecond},
 			// THE OWNER'S BERSERKER TREE EDIT (2026-12-21): Unstoppable's attacks by maximum Fervour.
 			{TEXT("attacks_counted_at_full_fervour"), &ProbeScaledAttacksCountedAtFullFervour},
 			{TEXT("resistance_cap"),             &ProbeScaledResistanceCap},
@@ -10603,6 +10636,40 @@ namespace CataclysmStatExemptionTest
 		AtHealthShare(Fighter, 0.4f);
 		Test.TestEqual(TEXT("fervour_per_enemy_eaten is asked for, so below half health one pays its 10"),
 					   UCataclysmFervour::GainOnEnemyEaten(Fighter.AbilitySystem, nullptr), 10.0f, 0.001f);
+	}
+
+	/**
+	 * `meals_per_enemy_eaten`, read by `UCataclysmBelly::TakeIn`. The Maw's tree (2026-12-22), shipped under the rarity of
+	 * the enemy eaten (Rich Meat).
+	 */
+	void ProbeConditionedMealsPerEnemyEaten(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		const ACataclysmEnemyCharacter* Eaten = CataclysmMawTestPlayer::SingularityCreatureAt(World, 2.0f, 0.0f);
+		FCataclysmStatModifier Row;
+		Row.Bucket = ECataclysmStatBucket::Flat;
+		Row.Source = ECataclysmModifierSource::PassiveKeystone;
+		Row.Value = 2.0f;
+		Row.Condition = ECataclysmStatCondition::HealthBelowPercent;
+		Row.ConditionValue = 50.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.FindOrAdd(FName(UCataclysmBelly::MealsPerEnemyEatenStat)).Modifiers = {Row};
+		// AND HOW LONG A MEAL STAYS, without which nothing goes in.
+		Inputs.FindOrAdd(FName(UCataclysmBelly::MealSecondsStat)).Base = 10.0f;
+		Fighter.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		UCataclysmBelly::TakeIn(Fighter.AbilitySystem, Eaten);
+		Test.TestEqual(TEXT("meals_per_enemy_eaten at full health: an enemy eaten is no meal"),
+					   UCataclysmBelly::MealsHeld(Fighter.AbilitySystem), 0);
+		AtHealthShare(Fighter, 0.4f);
+		UCataclysmBelly::TakeIn(Fighter.AbilitySystem, Eaten);
+		Test.TestEqual(TEXT("meals_per_enemy_eaten is asked for, so below half health one is its 2"),
+					   UCataclysmBelly::MealsHeld(Fighter.AbilitySystem), 2);
 	}
 
 	/**
@@ -21190,6 +21257,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_move_decay_per_second"), &ProbeConditionedFervourMoveDecayPerSecond},
 			// AND THE MAW'S GENERATOR, by the rarity of what it eats, and its hunger, for that enchantment (2026-12-22).
 			{TEXT("fervour_per_enemy_eaten"), &ProbeConditionedFervourPerEnemyEaten},
+			{TEXT("meals_per_enemy_eaten"), &ProbeConditionedMealsPerEnemyEaten},
 			{TEXT("fervour_hunger_decay_per_second"), &ProbeConditionedFervourHungerDecayPerSecond},
 			// AND THE DECAY OUT OF COMBAT, for Reaper's Due, which stops every class's decay near a Boss (the same day).
 			{TEXT("fervour_decay_out_of_combat_per_second"), &ProbeConditionedFervourDecayOutOfCombatPerSecond},
@@ -24849,6 +24917,128 @@ namespace CataclysmStatExemptionTest
 					  Measure(true) > 0.1f);
 	}
 
+	/** Which stat of The Maw's belly a probe is about. */
+	enum class EMawBelly : uint8
+	{
+		MealSeconds,
+		TimeRunsNearEnemies,
+		DigestDamage,
+		DigestsTwice,
+		SpitDamage,
+		EmptyBellyReach,
+		UltimateDigests,
+		EatsWithoutAHit,
+		SpitsAllDamage,
+		HungerTakesHealth
+	};
+
+	/** The Maw's tree, step 2 (2026-12-22): `UCataclysmBelly`, with the node or choice that states the stat and without it. */
+	void ProbeMawBelly(FAutomationTestBase& Test, EMawBelly Which)
+	{
+		using namespace CataclysmMawTestPlayer;
+		struct FAsked
+		{
+			const TCHAR* Stat;
+			FSingularityPick Node;
+		};
+		static const FAsked Each[] = {
+			{TEXT("meal_seconds"), {TEXT("TheMaw_basic_b_b1"), 8, 0}},
+			{TEXT("meal_time_runs_near_enemies_metres"), {TEXT("TheMaw_keystone_b_kB"), 1, 0}},
+			{TEXT("weapon_damage_per_meal_digested"), {TEXT("TheMaw_keystone_b_kA"), 1, 0}},
+			{TEXT("meals_digest_twice"), {TEXT("TheMaw_capstone_50"), 1, 3}},
+			{TEXT("weapon_damage_of_a_meal_spat_by_heavy"), {TEXT("TheMaw_capstone_25"), 1, 2}},
+			{TEXT("eating_reach_on_an_empty_belly_metres"), {TEXT("TheMaw_capstone_25"), 1, 3}},
+			{TEXT("ultimate_digests_every_meal"), {TEXT("TheMaw_capstone_100"), 1, 1}},
+			{TEXT("eats_without_a_hit_within_metres"), {TEXT("TheMaw_capstone_200"), 1, 1}},
+			{TEXT("weapon_damage_of_each_meal_of_a_full_belly"), {TEXT("TheMaw_capstone_200"), 1, 2}},
+			{TEXT("hunger_takes_health_percent_per_second"), {TEXT("TheMaw_capstone_200"), 1, 3}},
+		};
+		const FAsked& Asked = Each[static_cast<int32>(Which)];
+		const auto Measure = [&Test, &Asked, Which](bool bHeld)
+		{
+			UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+			if (!Test.TestNotNull(TEXT("a world"), World))
+			{
+				return 0.0f;
+			}
+			ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+			if (Which == EMawBelly::HungerTakesHealth)
+			{
+				Test.TestTrue(TEXT("set-up: a dungeon"), CataclysmMawTestWorld::MakeItADungeon(World));
+			}
+			const FSingularityPlayer Player(World);
+			if (!Player.IsReady(Test))
+			{
+				return 0.0f;
+			}
+			TArray<FSingularityPick> Picks = {{MawFervour, 1, 0}};
+			if (bHeld)
+			{
+				Picks.Add(Asked.Node);
+			}
+			// SOMETHING FOR A MEAL DIGESTED TO PAY, for the one stat that doubles it.
+			Picks.Add({TEXT("TheMaw_basic_b_a1"), 8, 0});
+			Player.Take(Picks);
+			const auto Fill = [&Player](int32 Meals)
+			{ Player.System->Belly.Meals.Init(FCataclysmMeal{10.0f, false}, Meals); };
+			const auto Uses = [&Player](const TCHAR* Slot)
+			{
+				const FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(Slot);
+				UCataclysmBelly::NoteSkillUse(Player.System, &Tags);
+			};
+			switch (Which)
+			{
+			case EMawBelly::MealSeconds:
+				UCataclysmBelly::TakeIn(Player.System, SingularityCreatureAt(World, 2.0f, 0.0f));
+				return Player.System->Belly.Meals.Num() == 1 ? Player.System->Belly.Meals[0].SecondsLeft - 10.0f : -1.0f;
+			case EMawBelly::TimeRunsNearEnemies:
+				Fill(1);
+				UCataclysmBelly::Step(Player.System, 20.0f);
+				return static_cast<float>(UCataclysmBelly::MealsHeld(Player.System));
+			case EMawBelly::DigestDamage:
+			{
+				const ACataclysmEnemyCharacter* Near = SingularityCreatureAt(World, 2.0f, 0.0f);
+				const float Before = SingularityHealthOf(Near);
+				Fill(1);
+				UCataclysmBelly::DigestOldest(Player.System, 1);
+				return Before - SingularityHealthOf(Near);
+			}
+			case EMawBelly::DigestsTwice:
+				Fill(1);
+				UCataclysmBelly::DigestOldest(Player.System, 1);
+				return Player.Fervour() - 2.0f;
+			case EMawBelly::SpitDamage:
+				SingularityCreatureAt(World, 5.0f, 0.0f);
+				Fill(1);
+				Uses(TEXT("Type.Melee, Slot.Heavy"));
+				return 1.0f - UCataclysmBelly::MealsHeld(Player.System);
+			case EMawBelly::EmptyBellyReach:
+				return UCataclysmEating::ReachMetres(Player.System) - 3.0f;
+			case EMawBelly::UltimateDigests:
+				Fill(3);
+				Uses(TEXT("Type.Melee, Slot.Ultimate"));
+				return 3.0f - UCataclysmBelly::MealsHeld(Player.System);
+			case EMawBelly::EatsWithoutAHit:
+				MawPrey(World, 5.0f);
+				return static_cast<float>(UCataclysmBelly::EatAroundWithoutAHit(Player.System));
+			case EMawBelly::SpitsAllDamage:
+				SingularityCreatureAt(World, 5.0f, 0.0f);
+				Fill(UCataclysmBelly::MostMeals);
+				return static_cast<float>(UCataclysmBelly::SpitAll(Player.System));
+			case EMawBelly::HungerTakesHealth:
+			{
+				Player.SetHealthShare(0.5f);
+				const float Before = Player.Health();
+				UCataclysmFervour::HungerStep(Player.System, 1.0f);
+				return Before - Player.Health();
+			}
+			}
+			return 0.0f;
+		};
+		Test.TestEqual(FString::Printf(TEXT("%s: control, nothing without its node"), Asked.Stat), Measure(false), 0.0f, 0.001f);
+		Test.TestTrue(FString::Printf(TEXT("%s is asked for: with its node something happens"), Asked.Stat), Measure(true) > 0.5f);
+	}
+
 	/** Which stat of what the enemies near a struck one take a probe is about. */
 	enum class ESingularityCrowd : uint8
 	{
@@ -25080,9 +25270,32 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_move_decay_grace_seconds"), &ProbeFervourMoveDecayGraceSeconds},
 			// AND THE MAW'S FOUR (2026-12-22), the same way.
 			{TEXT("fervour_per_enemy_eaten"), &ProbeConditionedFervourPerEnemyEaten},
+			{TEXT("meals_per_enemy_eaten"), &ProbeConditionedMealsPerEnemyEaten},
 			{TEXT("fervour_hunger_decay_per_second"), &ProbeConditionedFervourHungerDecayPerSecond},
 			{TEXT("eating_limit_percent"), &ProbeScaledEatingLimitPercent},
 			{TEXT("eating_reach_metres"), &ProbeEatingReachMetres},
+			// AND ITS BELLY.
+			{TEXT("prey_drawn_metres_per_second"), &ProbeScaledPreyDrawnMetresPerSecond},
+			{TEXT("meal_seconds"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::MealSeconds); }},
+			{TEXT("meal_time_runs_near_enemies_metres"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::TimeRunsNearEnemies); }},
+			{TEXT("weapon_damage_per_meal_digested"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::DigestDamage); }},
+			{TEXT("meals_digest_twice"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::DigestsTwice); }},
+			{TEXT("weapon_damage_of_a_meal_spat_by_heavy"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::SpitDamage); }},
+			{TEXT("eating_reach_on_an_empty_belly_metres"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::EmptyBellyReach); }},
+			{TEXT("ultimate_digests_every_meal"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::UltimateDigests); }},
+			{TEXT("eats_without_a_hit_within_metres"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::EatsWithoutAHit); }},
+			{TEXT("weapon_damage_of_each_meal_of_a_full_belly"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::SpitsAllDamage); }},
+			{TEXT("hunger_takes_health_percent_per_second"),
+			 [](FAutomationTestBase& Test) { ProbeMawBelly(Test, EMawBelly::HungerTakesHealth); }},
 			// AND WHAT A MOVE OF AN ENEMY DOES, THAT TREE'S SECOND STAGE (2026-12-22): one probe, told which stat.
 			{TEXT("lone_enemy_counts_as_a_crowd"),
 			 [](FAutomationTestBase& Test) { ProbeSingularityMove(Test, ESingularityMove::Crowd); }},
@@ -26070,8 +26283,9 @@ bool FCataclysmEveryConditionedProbeTest::RunTest(const FString&)
 	// which Reaper's Due stops near a Boss.
 	// STILL FIFTY-EIGHT WITH THE OWNER'S MASOCHIST TREE EDIT, THE SAME DAY: `nova_damage_of_missing_health` left the code,
 	// no row stated it, and Low Life's second count of the Fervour held came.
-	// SIXTY SINCE THE MAW'S TREE (2026-12-22): the Fervour an enemy eaten pays, and hunger.
-	if (!TestEqual(TEXT("the sixty probes are all here"), ConditionedProbes().Num(), 60))
+	// SIXTY SINCE THE MAW'S TREE (2026-12-22): the Fervour an enemy eaten pays, and hunger. SIXTY-ONE THE SAME DAY: the meals
+	// an enemy eaten becomes.
+	if (!TestEqual(TEXT("the sixty-one probes are all here"), ConditionedProbes().Num(), 61))
 	{
 		return false;
 	}

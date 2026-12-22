@@ -769,6 +769,9 @@ public:
 	 */
 	static const TCHAR* HungerDecayPerSecondStat;
 
+	/** Ouroboros (`TheMaw_capstone_200`): per cent of maximum health hunger takes each second, instead of Fervour. */
+	static const TCHAR* HungerTakesHealthStat;
+
 	/**
 	 * Pay the Fervour eating `Enemy` is worth, and answer what arrived. Called by `UCataclysmEating::NoteEaten`. ASKED WITH THE
 	 * ENEMY AS THE TARGET, so its rarity picks the row, and scaled by how fast the class resource generates (`GainStated`).
