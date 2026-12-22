@@ -416,11 +416,13 @@ public:
 	float FervourCostFor(const UAbilitySystemComponent* AbilitySystem) const;
 
 	/**
-	 * Maximum mana this skill holds while it is on, for THIS character: its designed slot's `ManaReserved` (the Aura's
-	 * 50, nought for every other slot), times its own level's cost factor, times Mana Weaver's doubling where that
-	 * reaches it, after the holder's reductions (`UCataclysmCommand::ManaReserveFor`). NOT SCALED BY THE CHARACTER'S
-	 * LEVEL: a flat figure is what makes an aura hard to hold early and easy late, as the owner asked. Ruled 2026-11-27
-	 * under the owner's choice "Reserve, don't drain". `UCataclysmAuraSkill` holds it; the skill bar shows it.
+	 * Points of maximum mana this skill holds while it is on, for THIS character: its designed slot's `ManaReserved`
+	 * PERCENT (the Aura's 25, nought for every other slot), times its own level's cost factor, times Mana Weaver's
+	 * doubling where that reaches it, after the holder's reductions, OF ITS MAXIMUM MANA NOW
+	 * (`UCataclysmCommand::ManaReserveFor`) -- of its maximum health under Water to Blood. A flat 50 points until
+	 * 2026-12-21, issue #3021: the owner, "Aura abilities should change to be a % of your maximum mana I think".
+	 * Reserved rather than drained since 2026-11-27 ("Reserve, don't drain"). `UCataclysmAuraSkill` holds it; the skill
+	 * bar shows it.
 	 */
 	float ManaReservationFor(const UAbilitySystemComponent* AbilitySystem) const;
 

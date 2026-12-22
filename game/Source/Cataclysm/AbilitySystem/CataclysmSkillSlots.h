@@ -42,7 +42,7 @@ struct CATACLYSM_API FCataclysmSkillSlotNumbers
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Slot")
 	float FervourCost = 0.0f;
 
-	/** Maximum mana held while on, at skill level 1 and every character level: the Aura's 50. Ruled 2026-11-27. */
+	/** PERCENT of maximum mana held while on, at skill level 1: the Aura's 25. Points, 50, until 2026-12-21. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Slot")
 	float ManaReserved = 0.0f;
 

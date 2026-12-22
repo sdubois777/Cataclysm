@@ -728,7 +728,7 @@ A player carrying several damage types will have far more skills available than 
 | Heavy Attack (RMB) | No cooldown: each use takes 1.2 to 2.2 swings at the weapon's own attack speed, so attack speed shortens it. More impactful hits with slower or longer animations. Often the primary damage button. |
 | Special (Q) | Highly varied — traps, deployables, grenades, pets, terrain effects. Defines playstyle more than any other slot. |
 | Support (W) | Buffs, shields, stances, curses, banners. Shorter to medium duration utility. |
-| Aura (E) | Persistent AOE effect centered on the player. Reserves maximum mana (health under Water to Blood) while active, and costs nothing per second. Toggled on and off. |
+| Aura (E) | Persistent AOE effect centered on the player. Reserves a percentage of maximum mana (of maximum health under Water to Blood) while active, and costs nothing per second. Toggled on and off. |
 | Ultimate (R) | High-impact, long cooldown. Reserved for critical moments or boss phases. |
 | Movement (Space) | Gap closers, escapes, repositioning tools. Some also deal damage or deploy effects on use. |
 
@@ -806,7 +806,7 @@ Two things limit how often a skill is used: a cooldown in seconds, and a mana co
 | Special | 5s | 3–10s | 40 |
 | Movement | 5s | 3–10s | 20 |
 | Ultimate | 20s | 12–40s | 150 |
-| Aura | none | — | reserves 50 while on; nothing per use |
+| Aura | none | — | reserves 25% of maximum mana while on; nothing per use |
 
   
 
@@ -818,7 +818,7 @@ Two things limit how often a skill is used: a cooldown in seconds, and a mana co
 
   
 
-**The numbers above are quoted at level 100, and scale down with character level**, all but the Aura's reservation, which is flat and is described below. A cost that never moved would be crippling at level 1 and beneath notice at level 100, because a Ravager's mana pool runs from 40 to 436. Costs ride the default mana progression, so a skill takes the same share of a pool at both ends. What the player reads is still a flat quantity of mana. **They are also quoted at skill level 1.** The skill's own level raises its mana cost by 1.0216 a level, to about 1.5 times at skill level 20 (the owner's ruling of 2026-12-21; "What a Skill Levels" in section V).
+**The numbers above are quoted at level 100, and scale down with character level**, all but the Aura's reservation, which is a percentage of maximum mana and is described below. A cost that never moved would be crippling at level 1 and beneath notice at level 100, because a Ravager's mana pool runs from 40 to 436. Costs ride the default mana progression, so a skill takes the same share of a pool at both ends. What the player reads is still a flat quantity of mana. **They are also quoted at skill level 1.** The skill's own level raises its mana cost by 1.0216 a level, to about 1.5 times at skill level 20 (the owner's ruling of 2026-12-21; "What a Skill Levels" in section V).
 
   
 
@@ -855,34 +855,35 @@ Using every skill the moment it returns costs 36.15 mana per second at the slots
 
   
 
-**An aura reserves mana while it is on, and costs nothing else.** Switching one on costs nothing, and it costs nothing a second. While it is on it reserves **50 maximum mana at skill level 1**. The aura skill's own level lowers that by the factor every reserve and Fervour cost has, 0.9642 a level, to **about 25 at skill level 20**. It never grows with the character's level, which is what makes an aura hard to hold early and easy to hold late.
+**An aura reserves mana while it is on, and costs nothing else.** Switching one on costs nothing, and it costs nothing a second. While it is on it reserves **25% of maximum mana at skill level 1**. The aura skill's own level lowers that by the factor every reserve and Fervour cost has, 0.9642 a level, to **about 12.5% at skill level 20**. A percentage, because the owner asked for one on 2026-12-02 (issue #3021): "Aura abilities should change to be a % of your maximum mana I think". What makes auras easier to hold as a character grows is therefore the aura's own skill level and the stats that lower a reservation; more maximum mana does not lower the share an aura takes.
 
   
 
   - **Reserved mana cannot be spent.** Maximum mana is unchanged. Current mana is held at or below the maximum less what is reserved, and regeneration refills only to that ceiling. A condition that reads a percentage of mana reads it against the unreserved maximum.
   - **Switching an aura on needs room against the maximum**, not against current mana: the unreserved maximum must be at least the aura's reservation.
-  - **A held aura's reservation follows the skill and the stats while it is on.** A skill level gained, or a reduction put on or taken off, moves it at once (ruled 2026-11-27). If it grows past what is unreserved, current mana is held to the new ceiling and the aura stays on; only a reservation larger than the whole maximum switches it off.
+  - **A held aura's reservation follows the skill and the stats while it is on.** A skill level gained, or a reduction put on or taken off, moves it at once (ruled 2026-11-27), and a change to maximum mana moves it within a second. If it grows past what is unreserved, current mana is held to the new ceiling and the aura stays on; only when the auras together would reserve more than the whole maximum is the newest switched off. A maximum that falls switches none off, because every reservation falls with it.
   - **The key an aura sits on does not change its reservation.** A skill keeps the numbers of the slot it was made for on any key (ruled 2026-10-25), and the Ultimate key has no doubling of its own: the draft that said it did was corrected on 2026-11-27. Timed auras such as Living Pyre reserve nothing and pay their slot's cost once.
-  - **Under Water to Blood**, where maximum mana is 0, an aura reserves the same number of health points instead, as every cost converts one for one under that option. The row that lets a skill spend 3 health for each mana when mana is short does not apply to a reservation, which is not a payment that runs short (ruled 2026-11-27).
-  - **Three stats lower it**, in this order: `mana_reserve_reduction`, a flat amount off each aura; `mana_reserve_percent_less`, percents that are summed, a negative one raising the reservation; and `mana_reserve`, "more" rows that each multiply. The summed percent reduction stops at 75%, and no aura reserves less than 1. **The same 75% cap holds for Fervour's summed reduction.**
+  - **Under Water to Blood**, where maximum mana is 0, an aura reserves the same percentage of maximum health instead (ruled 2026-12-21; the same number of points until then). **Reserved health counts as missing health**, because every condition reads health against the whole maximum. So two auras at skill level 1 hold half of the health, and every effect that works "at or below half health" is then always on. That is the rule as it stands and it costs half the health; it could be too strong, and play will say. At skill level 2 two auras hold a little less than half, and three auras hold half or more up to skill level 12. One point of health always stays unreserved, so four auras at skill level 1, which is the whole of it, do not fit. Health that a worn row reserves ("80%-99% of your health is reserved", "Each minion reserves 100-500 hp") is not room for an aura either: with too little left the aura cannot be switched on, and putting such a row on switches the newest aura off (ruled 2026-12-21). The row that lets a skill spend 3 health for each mana when mana is short does not apply to a reservation, which is not a payment that runs short (ruled 2026-11-27).
+  - **Three stats lower it**, in this order: `mana_reserve_reduction`, points of percentage off each aura ("Each aura you hold reserves 2.5%-7.5% less of your maximum mana"); `mana_reserve_percent_less`, percents that are summed, a negative one raising the reservation; and `mana_reserve`, "more" rows that each multiply. The summed percent reduction stops at 75%, and no aura reserves less than 1 mana. **The same 75% cap holds for Fervour's summed reduction.**
 
   
 
-The project owner asked for it on 2026-11-27, choosing "Reserve, don't drain": "I think we may need to adjust the mana cost of auras across the board. I have a lvl 100 character with 500+ mana and I can't even keep my auras going. That feels a bit extreme. It should be difficult to maintain them at low levels, but get easier. Players will likely be running more than one at a time, and right now that's impossible." **The numbers -- 50, the halving by skill level 20, the 75% cap and the floor of 1 -- are the coordinating session's rulings within the owner's delegation**, not the owner's own. The shape is Path of Exile 2's Spirit, a flat reservation lowered by the skill's level. Until 2026-11-27 an aura drained 20 mana a second instead, scaled with character level like every other cost, so at level 100 only the Ritualist's regeneration could keep one on.
+The project owner asked for it on 2026-11-27, choosing "Reserve, don't drain": "I think we may need to adjust the mana cost of auras across the board. I have a lvl 100 character with 500+ mana and I can't even keep my auras going. That feels a bit extreme. It should be difficult to maintain them at low levels, but get easier. Players will likely be running more than one at a time, and right now that's impossible." **The numbers -- 25%, the halving by skill level 20, the 75% cap and the floor of 1 -- are the coordinating session's rulings within the owner's delegation**, not the owner's own, and are first guesses. Path of Exile reserves percentages of mana the same way: 50% for Wrath, Hatred, Grace and Determination, 25% for Herald of Ash and Herald of Ice. From 2026-11-27 to 2026-12-21 an aura reserved a flat 50. Until 2026-11-27 an aura drained 20 mana a second instead, scaled with character level like every other cost, so at level 100 only the Ritualist's regeneration could keep one on.
 
   
 
-**How many auras fit, with no gear and no attribute points**, each at skill level 1 and reserving 50, keeping enough unreserved mana for one Ultimate and one Special at that level's costs (190 at level 100). The Default line is every class without its own mana line: the Masochist, Shadow, Soul Collector, Bulwark and Berserker. Mind, gear and the aura's own level all raise these counts, so they are the floor. At high level the six keys and the damage types a character carries bind before mana does.
+**How many auras fit, with no gear and no attribute points**, by the auras' own skill level, keeping enough unreserved mana for one Ultimate and one Special at skill level 1's costs (190 at level 100). The Default line is every class without its own mana line: the Masochist, Shadow, Soul Collector, Bulwark and Berserker. The counts at skill level 1 are the same at character levels 1, 20, 50 and 100, but for the Singularity and the Saboteur, who fit 3 at character level 1. The stats that lower a reservation raise these counts. More maximum mana raises them only by making the Ultimate and the Special a smaller share of it, and never past the last row.
 
   
 
-| Class line | Level 1 | Level 20 | Level 50 | Level 100 | First level one fits |
+| Class line, at character level 100 | Aura skill level 1 (25%) | 5 (21.6%) | 10 (18.0%) | 15 (15.0%) | 20 (12.5%) |
 | :-- | :-: | :-: | :-: | :-: | :-: |
-| Default line | 0 (50 mana) | 2 (164) | 4 (344) | 9 (644) | 5 |
-| Ravager | 0 (40) | 1 (116) | 2 (236) | 4 (436) | 13 |
-| Singularity and Saboteur | 0 (60) | 2 (193) | 6 (403) | 11 (753) | 2 |
-| Necromancer | 1 (70) | 3 (241) | 8 (511) | 15 (961) | 1 |
-| Ritualist | 1 (90) | 5 (318) | 11 (678) | 21 (1,278) | 1 |
+| Default line (644 mana) | 2 | 3 | 3 | 4 | 5 |
+| Ravager (436) | 2 | 2 | 3 | 3 | 4 |
+| Singularity and Saboteur (753) | 2 | 3 | 4 | 4 | 5 |
+| Necromancer (961) | 3 | 3 | 4 | 5 | 6 |
+| Ritualist (1,278) | 3 | 3 | 4 | 5 | 6 |
+| Any class, the whole pool given to auras | 4 | 4 | 5 | 6 | 7 |
 
   
 

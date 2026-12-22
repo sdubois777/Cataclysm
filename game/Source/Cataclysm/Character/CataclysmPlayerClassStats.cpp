@@ -1944,8 +1944,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("minion_death_takes_nearest_enemy"),
 		// AND AN AURA'S MANA RESERVE, ruled 2026-11-27 under the owner's choice "Reserve, don't drain": the flat mana
 		// off each aura, the summed percent LESS (a negative row being that many percent more), and the "more" bucket,
-		// each read with the aura's tags by UCataclysmCommand::ManaReserveFor. No gameplay attribute and no base, so a
-		// negative figure survives, as minion_reserve_percent_less's does.
+		// each read with the aura's tags by UCataclysmCommand::ManaReserveFor, all three on a PERCENTAGE of maximum mana
+		// since 2026-12-21 (issue #3021). No gameplay attribute and no base, so a negative figure survives, as
+		// minion_reserve_percent_less's does.
 		TEXT("mana_reserve_reduction"),
 		TEXT("mana_reserve_percent_less"),
 		TEXT("mana_reserve"),
@@ -3568,6 +3569,34 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 		++Written;
 	}
 
+	// WHAT THE CHARACTER'S HEALTH IS NOW, BEFORE ANY MAXIMUM IS WRITTEN, so it can be given back below. 2026-12-21.
+	//
+	// PASS TWO WRITES A MAXIMUM HEALTH THAT IS NOT THE FINISHED ONE: the mana Water to Blood converts and the rows that
+	// read the character's state are added after it. `UCataclysmVitalAttributeSet::PostAttributeChange` lowers health to
+	// any lowered maximum (issue #2190), so health standing above the unfinished one was lost at every item changed and
+	// every point spent.
+	//
+	// ONLY UP TO THE FINISHED MAXIMUM, so a refresh that really lowers it still lowers health, and only for a character
+	// already in play, because one arriving is filled below.
+	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	const float HealthBefore =
+		PoolFill == ECataclysmPoolFill::LeaveAsTheyAre && AbilitySystem->HasAttributeSetForAttribute(Health)
+			? AbilitySystem->GetNumericAttribute(Health)
+			: 0.0f;
+	const auto GiveBackHealth = [AbilitySystem, &Health, HealthBefore]()
+	{
+		if (HealthBefore <= 0.0f)
+		{
+			return;
+		}
+		const float Kept = FMath::Min(
+			HealthBefore, AbilitySystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+		if (AbilitySystem->GetNumericAttribute(Health) < Kept)
+		{
+			AbilitySystem->SetNumericAttributeBase(Health, Kept);
+		}
+	};
+
 	// PASS TWO: EVERY OTHER STAT, WITH WHAT THE ATTRIBUTES CONTRIBUTE.
 	const UDataTable* AttributeTable = LoadAttributeTable();
 
@@ -3703,7 +3732,9 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 	if (UCataclysmAbilitySystemComponent* Cataclysm =
 			Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
-		Cataclysm->SetStatInputs(MoveTemp(Inputs));
+		// THE AURAS ARE NOT ASKED YET: their reservation is a percentage of a maximum (issue #3021), and Water to Blood
+		// and the live maximum health below still move both. `RepriceAuraReservations` is called after them.
+		Cataclysm->SetStatInputs(MoveTemp(Inputs), /*bRepriceAuras=*/false);
 	}
 
 	// AND A PLAYER'S WALKING SPEED IS WORKED OUT AGAIN, FROM THE LINE JUST STORED. Issue #2359.
@@ -3828,7 +3859,13 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 			Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
 		Live->SetConvertedManaToHealth(ConvertedToHealth);
+
+		// HEALTH IS GIVEN BACK ON BOTH SIDES OF IT: before, so a row that reads the share of health held reads the share
+		// the character had, and after, because the live maximum can be the higher of the two. BEFORE THE AURAS ARE ASKED,
+		// which hold health to what they leave.
+		GiveBackHealth();
 		Live->RefreshLiveMaximumHealth();
+		GiveBackHealth();
 
 		// AND WHAT HELD AURAS RESERVE IS ASKED AGAIN, ruled 2026-11-27 by the coordinating session: "reprice auras
 		// LIVE, as Fervour reserves are". Gear put on or taken off and a point spent move the reduction stats, up or

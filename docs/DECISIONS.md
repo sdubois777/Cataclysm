@@ -63,6 +63,81 @@ reading in `Cataclysm.StatPipeline.AReadingAHairUnderAWholeStepCountsAsOnIt`.
 
 ---
 
+## 2026-12-21 — An aura reserves a percentage of maximum mana, 25% at skill level 1 and about 12.5% at 20, and no longer a flat 50 (#3021)
+
+**SAID FIRST.**
+- **Nobody has played it.** 25% is a first guess, as every number here is.
+- **More mana no longer makes an aura cheaper to hold.** With a flat 50, a level 100 Ritualist's pool had room for 21 auras; at
+  25% it has room for 3 at skill level 1 and 6 at 20. What makes auras easier with time is the aura's own skill level and the
+  stats that lower a reservation.
+- **WATER TO BLOOD: TWO AURAS AT SKILL LEVEL 1 KEEP EVERY "AT OR BELOW HALF HEALTH" EFFECT ON.** The auras then reserve health,
+  reserved health counts as missing (issue #1833), and two hold exactly half. The coordinating session let it stand: it is the
+  existing rule and it costs half the health. It could be too strong, and the owner is told.
+
+**THE RULING.** The owner, 2026-12-02, issue #3021: "Aura abilities should change to be a % of your maximum mana I think". The
+coordinating session, 2026-12-21, under the owner's delegation:
+- 25% of maximum mana at skill level 1, times 0.9642 a level.
+- **The enchantment** "Each aura you hold reserves 5-15 less mana" becomes "Each aura you hold reserves 2.5%-7.5% less of your
+  maximum mana": 5 to 15 of 50 and 2.5 to 7.5 of 25 are the same share. It keeps its place, off each aura first, then the
+  summed percents with their 75% limit, then the "more" rows. An aura never reserves less than 1 mana.
+- **Under Water to Blood** the same percentage of maximum HEALTH.
+- **A Corrupted Stalker's aura** the same percentage of its own maximum mana.
+
+**This replaces, in the entry of 2026-11-27 "An aura reserves maximum mana while it is on and drains none", the figure of 50,
+"It does not grow with the character's level", the one-for-one health points, the table of how many auras fit, and "A maximum
+that falls below what is reserved lets the most recently switched-on aura go".** The rest of that entry stands.
+
+**RESEARCH**, read on 2026-12-21:
+- Path of Exile reserves percentages of mana (poedb.tw): 50% for Wrath, Hatred, Grace and Determination, 25% for Herald of Ash
+  and Herald of Ice. Clarity, Precision and Vitality reserve flat amounts. An aura here is one of up to eight, one for each damage
+  type, so the lower figure is the nearer one.
+- Its Blood Magic says "Skills Reserve Life instead of Mana" (poedb.tw/us/Blood_Magic).
+- **Not found:** what Path of Exile does when the maximum changes, and any page on Last Epoch that mentions reserving mana.
+- **This game's judgement:** 25%, that a skill's level lowers it, and the enchantment's size.
+
+**HOW MANY FIT**, no gear and no attribute points, room kept for one Ultimate and one Special at skill level 1's costs, by the
+auras' skill level (`Character.auras_that_fit` in `sim/cataclysm_sim/character.py`). At skill level 1 they are the same at
+character levels 1, 20, 50 and 100, but for the Singularity and the Saboteur, who fit 3 at character level 1:
+
+| Class line | 1 | 10 | 20 |
+| :-- | --: | --: | --: |
+| Default | 2 | 3 | 5 |
+| Ravager | 2 | 3 | 4 |
+| Singularity and Saboteur | 2 | 4 | 5 |
+| Necromancer | 3 | 4 | 6 |
+| Ritualist | 3 | 4 | 6 |
+
+**WHAT CHANGED.**
+- `UCataclysmCommand::ManaReserveFor` takes the slot's figure as a percentage, lowers it by the three stats as before, and
+  answers that share of maximum mana, or of maximum health under Water to Blood. The column "Mana Reserved" keeps its name.
+- **A held aura follows its maximum.** The regeneration step already asked every held aura again each second, so a new maximum
+  reaches it there. A falling maximum lets no aura go; an increase to a reservation that no longer fits still does, newest first.
+- **Four auras at skill level 1 come to the whole maximum and fit**, with the same rounding allowance the letting-go uses. Under
+  Water to Blood the fourth does not: one point of health stays unreserved.
+- **Under Water to Blood, health that worn rows reserve is not room for an aura, in either order.** "80%-99% of your health is
+  reserved" already refused an aura switched on after it; an aura already on stayed on beside it and left one point of
+  health. Now putting the row on lets the newest aura go, as an increase to a reservation does. The same for "Each minion
+  reserves 100-500 hp". Ruled 2026-12-21 by the coordinating session: the same result in both orders.
+- **Two orders changed, which only a percentage needs.** `UCataclysmPlayerClassStats::ApplyTo` no longer asks the auras in the
+  middle of a refresh, before Water to Blood's mana has been added to maximum health: asked there, every refresh cut the
+  health of a character holding an aura. And the regeneration step asks the auras before it holds health to what they leave.
+- **A refresh no longer cuts the health of a Water to Blood character.** `ApplyTo` writes a maximum without the converted mana
+  first, and health is lowered to any lowered maximum (#2190), so every item changed and every point spent took the health
+  above that smaller figure: 164 of 549 at level 20 on the default line. This was so before auras reserved a percentage.
+  The health held before is now given back, up to the finished maximum and to what auras leave unreserved.
+- **A saved item keeps the enchantment** through a new pair in `FCataclysmEnchantmentRenames::Aliases()`, at the same place in the
+  range: a saved roll is stored as a position in the range and not as a value.
+- Seven workbook cells, written by `tools/apply_aura_percentage_2026_12_21.py`.
+- **In the same save, one cell that is not about auras**, asked for by the session of the Void dungeons and worded by the
+  coordinating session: the dungeon modifier `Void_Void_Parasite` now ends "but these are rare: this modifier puts only one on
+  each floor." Only the words after "rare" are new.
+
+**TESTS.** `Cataclysm.AuraPercent.`, new, seven tests (`CataclysmAuraPercentTests.cpp`). In `Cataclysm.AuraReservation.`, two tests have
+new names: `FourAurasFitTheMaximumAndAFifthDoesNot` and `AFallingMaximumLetsNoAuraGoAndAnIncreaseThatNoLongerFitsLetsTheNewestGo`.
+`tools/tests/test_apply_aura_percentage.py`, new, and the simulation's tests in `sim/tests/test_skill_slots.py`.
+
+---
+
 ## 2026-12-21 — A minion beside its walking player walks on at the player's own speed instead of stopping and setting off again (issue #3023)
 
 **SAID FIRST.**
@@ -32158,6 +32233,9 @@ named failures are exactly the three predicted.
 ---
 
 ## 2026-11-27 — An aura reserves maximum mana while it is on and drains none: 50 at skill level 1, lowered by the skill's level and by three new reserve stats, the summed percent held at 75% for mana and Fervour alike
+
+**SUPERSEDED IN PART: since the entry of 2026-12-21, "An aura reserves a percentage of maximum mana", an aura reserves 25% of
+maximum mana and not a flat 50; that entry lists what else of this one it replaces.**
 
 **Affects:**
 - `game/Data/SkillSlots.csv` (from the workbook's Skill Slots sheet): a "Mana Reserved" column, 50 on the Aura row and 0

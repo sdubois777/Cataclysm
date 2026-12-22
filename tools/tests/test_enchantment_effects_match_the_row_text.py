@@ -1231,8 +1231,8 @@ BASE_PLUS_SINGLE_VALUES = {
 #: ruled by the coordinating session under the owner's choice "Reserve, don't
 #: drain" (`tools/apply_aura_reservation_2026_11_27.py`): one row on each of three
 #: new enchantments -- "Your auras reserve 15%-30% reduced mana", "Each aura you
-#: hold reserves 5-15 less mana" and "Your gadgets reserve 15%-30% reduced
-#: Fervour". The two aura mana sentences it reworded keep one row each.
+#: hold reserves 5-15 less mana" ("2.5%-7.5% less of your maximum mana" since
+#: 2026-12-21) and "Your gadgets reserve 15%-30% reduced Fervour". The two aura mana sentences it reworded keep one row each.
 #: AND 717 OVER 580 SINCE THE FIRST FIVE SKILL-SPECIFIC ENCHANTMENTS OF
 #: 2026-12-04, issue #2882 (`tools/apply_skill_enchantments_2026_12_04.py`):
 #: one row on each of five new enchantments, for Skull Splitter, Flashpoint,
