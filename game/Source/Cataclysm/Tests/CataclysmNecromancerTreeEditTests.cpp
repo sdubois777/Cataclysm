@@ -17,6 +17,7 @@
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
+#include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -1012,6 +1013,158 @@ bool FCataclysmTreeEditFarKillFervourTest::RunTest(const FString&)
 	TestEqual(TEXT("CONTROL: with the nearby half alone an imp's kill 30 metres away pays nothing"),
 			  Gained(FarAway, ByTheFarImp), 0.0f, 0.001f);
 	TestEqual(TEXT("CONTROL: and one 5 metres away pays"), Gained(Beside, ByTheNearImp), 1.5f, 0.001f);
+	return true;
+}
+
+// ==========================================================================
+// 10. Shielding Ranks, Death Ward and Steadfast Among Them
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditGraveLimbDefencesTest,
+	"Cataclysm.NecromancerTreeEdit.TheGraveLimbsReductionAndResistanceAreWholePercentsForACharacterWithNone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Three nodes whose rows were `increased`, a share of what the character already had, and are flat since 2026-12-21, on a
+ * character with no Damage Reduction and no Crowd Control Resistance of its own, a hit of 1,000 at a time.
+ *   SHIELDING RANKS (gr_a0): "+1% Damage Reduction per point while five or more of your minions are within 6 metres of
+ *     you." At 10 points a hit takes 900 with five near and 1,000 with four.
+ *   DEATH WARD (gr_b1): "+2% Damage Reduction per point for 3 seconds after one of your minions dies within 6 metres of
+ *     you." At 10 points a hit takes 800 at once after such a death and 1,000 four seconds after it.
+ *   STEADFAST AMONG THEM (gr_c0): "+2 Crowd Control Resistance per point, doubled while five or more of your minions are
+ *     within 6 metres of you." At 10 points a second of crowd control lasts 0.8 seconds, and 0.6 with five near.
+ * CONTROL: the same rows as `increased` take nothing off.
+ */
+bool FCataclysmTreeEditGraveLimbDefencesTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	const FFoe Striker(World, FVector(40 * M, 0, 0));
+	TArray<ACataclysmMinion*> Imps;
+	for (const FVector& At : {FVector(3 * M, 0, 0), FVector(-3 * M, 0, 0), FVector(0, 3 * M, 0), FVector(0, -3 * M, 0),
+							  FVector(20 * M, 0, 0)})
+	{
+		Imps.Add(Raise(Holder, TEXT("Imp"), At, 0.0f));
+	}
+	if (!TestFalse(TEXT("set-up: five imps, four of them near"), Imps.Contains(nullptr)))
+	{
+		return false;
+	}
+	const auto AHitTakes = [&Holder, &Striker]
+	{
+		const float Before = HealthOf(Holder.Actor);
+		UCataclysmSkillEffects::ApplyDirectDamage(Striker.Actor, Holder.Actor, 1000.0f);
+		return Before - HealthOf(Holder.Actor);
+	};
+	const auto ASecondOfControlLasts = [&Holder]
+	{
+		return UCataclysmSkillEffects::AfterCrowdControlResistance(Holder.Actor, 1.0f);
+	};
+	const auto TheFifthStands = [&Imps](float Metres) { Imps[4]->SetActorLocation(FVector(Metres * M, 0, 0)); };
+	const auto AfterADeathNearby = [](FCataclysmStatModifier Made)
+	{
+		Made.Condition = ECataclysmStatCondition::MinionDeathInReachWithinSeconds;
+		Made.ConditionValue = 3.0f;
+		Made.ReachMetres = 6.0f;
+		return Made;
+	};
+	const TCHAR* const Reduction = TEXT("damage_reduction");
+	const TCHAR* const Resistance = UCataclysmSkillEffects::CrowdControlResistanceStat;
+	TestEqual(TEXT("CONTROL: with no node a hit takes all of it"), AHitTakes(), 1000.0f, 0.5f);
+
+	Holder.Hold({{Reduction, WithMinionsNear(Flat(10.0f), 5.0f)}});
+	TestEqual(TEXT("CONTROL: Shielding Ranks with four near takes nothing off"), AHitTakes(), 1000.0f, 0.5f);
+	TheFifthStands(5.0f);
+	TestEqual(TEXT("**SHIELDING RANKS with five near takes 10% off a hit**"), AHitTakes(), 900.0f, 0.5f);
+	Holder.Hold({{Reduction, WithMinionsNear(Increased(10.0f), 5.0f)}});
+	TestEqual(TEXT("CONTROL: as an increase it took nothing off"), AHitTakes(), 1000.0f, 0.5f);
+
+	const FRows Steadfast{{Resistance, Flat(20.0f)}, {Resistance, WithMinionsNear(Flat(20.0f), 5.0f)}};
+	Holder.Hold(Steadfast);
+	TestEqual(TEXT("**STEADFAST AMONG THEM with five near takes 40% off crowd control**"), ASecondOfControlLasts(), 0.6f,
+			  0.001f);
+	TheFifthStands(20.0f);
+	TestEqual(TEXT("**and with four near 20%**"), ASecondOfControlLasts(), 0.8f, 0.001f);
+	Holder.Hold({{Resistance, Increased(20.0f)}});
+	TestEqual(TEXT("CONTROL: as an increase it took nothing off"), ASecondOfControlLasts(), 1.0f, 0.001f);
+
+	Holder.Hold({{Reduction, AfterADeathNearby(Flat(20.0f))}});
+	TestEqual(TEXT("CONTROL: Death Ward before a death takes nothing off"), AHitTakes(), 1000.0f, 0.5f);
+	SetHealthShareOf(Imps[0], 0.0f);
+	TestEqual(TEXT("**DEATH WARD takes 20% off a hit after a minion died 3 metres away**"), AHitTakes(), 800.0f, 0.5f);
+	Holder.Hold({{Reduction, AfterADeathNearby(Increased(20.0f))}});
+	TestEqual(TEXT("CONTROL: as an increase it took nothing off"), AHitTakes(), 1000.0f, 0.5f);
+	Holder.Hold({{Reduction, AfterADeathNearby(Flat(20.0f))}});
+	CataclysmTestWorld::RunClock(World, 4.0f);
+	TestEqual(TEXT("CONTROL: four seconds after the death a hit takes all of it"), AHitTakes(), 1000.0f, 0.5f);
+	return true;
+}
+
+// ==========================================================================
+// 11. Bone Knit
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditBoneKnitTest,
+	"Cataclysm.NecromancerTreeEdit.BoneKnitRestoresAShareOfMaximumHealthForThreeSecondsAfterAMinionsDeath",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * BONE KNIT (Necromancer_basic_gr_b2): "You regenerate 0.25% of your maximum health each second per point while one of your
+ * minions has died in the last 3 seconds." Its row by hand at 4 points: 0.04 health a second for every 4 of maximum
+ * health, 1,000 of 100,000. It was `increased` until 2026-12-21, a share of the 1 health a second a Necromancer has.
+ * CONTROLS: nothing before a death, nothing 4 seconds after one, and nothing from the old row on a character that
+ * regenerates nothing.
+ */
+bool FCataclysmTreeEditBoneKnitTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector);
+	ACataclysmMinion* Imp = Raise(Holder, TEXT("Imp"), FVector(15 * M, 0, 0), 0.0f);
+	if (!TestNotNull(TEXT("set-up: an imp"), Imp))
+	{
+		return false;
+	}
+	const auto AfterADeath = [](FCataclysmStatModifier Made)
+	{
+		Made.Condition = ECataclysmStatCondition::WithinSecondsOfMinionDeath;
+		Made.ConditionValue = 3.0f;
+		return Made;
+	};
+	const auto ASecondRestores = [&Holder]
+	{
+		SetHealthShareOf(Holder.Actor, 0.5f);
+		const float Before = HealthOf(Holder.Actor);
+		UCataclysmRegeneration::ApplyStep(Holder.Actor, /*SecondsInStep=*/1.0f, /*SecondsSinceLastDamage=*/100.0f);
+		return HealthOf(Holder.Actor) - Before;
+	};
+	FCataclysmStatModifier ForEveryFour = AfterADeath(Flat(0.04f));
+	ForEveryFour.Scale = ECataclysmStatScale::PerPointOfMaximumHealth;
+	ForEveryFour.ScaleStep = 4.0f;
+	const FRows BoneKnit{{UCataclysmRegeneration::HealthRegenStat, ForEveryFour}};
+	const FRows AsAnIncrease{{UCataclysmRegeneration::HealthRegenStat, AfterADeath(Increased(12.0f))}};
+
+	Holder.Hold(BoneKnit);
+	TestEqual(TEXT("CONTROL: before a death a second restores nothing"), ASecondRestores(), 0.0f, 0.01f);
+	SetHealthShareOf(Imp, 0.0f);
+	TestEqual(TEXT("**after a minion's death a second restores 1% of 100,000 at 4 points**"), ASecondRestores(), 1000.0f,
+			  1.0f);
+	Holder.Hold(AsAnIncrease);
+	TestEqual(TEXT("CONTROL: as an increase it restored nothing"), ASecondRestores(), 0.0f, 0.01f);
+	Holder.Hold(BoneKnit);
+	CataclysmTestWorld::RunClock(World, 4.0f);
+	TestEqual(TEXT("CONTROL: and 4 seconds after the death nothing"), ASecondRestores(), 0.0f, 0.01f);
 	return true;
 }
 

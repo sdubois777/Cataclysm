@@ -28,7 +28,7 @@
 /**
  * When the Necromancer's minions die, and when he is hurt (the Death trees' slice C6d2, 2026-11-25, as ruled): a
  * follower killed raises `minion_death` on its commander and starts the two clocks on it (Bone Knit, Death Ward);
- * Marrow Feast heals on each death at most ten times a second; Avenging Dead's stack is granted only by a hit that
+ * Marrow Feast heals on each death, however many at once; Avenging Dead's stack is granted only by a hit that
  * took enough of maximum health; Marshal's damage by the minion's distance; Shared Leech, Eternal Army and Bound Bones.
  */
 
@@ -236,13 +236,15 @@ bool FCataclysmMinionLossDeathWardTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLossMarrowFeastTest,
-	"Cataclysm.MinionLoss.MarrowFeastHealsOnePercentForEachDeathAtMostTenTimesASecond",
+	"Cataclysm.MinionLoss.MarrowFeastHealsOnePercentForEachDeathHoweverManyAtOnce",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Marrow Feast's row by hand: a `health` action of 1% of maximum on `minion_death`, trigger cooldown 0.1 seconds (Q3:
- * "up to 10% each second"). The summoner at half of 10,000; two Imps killed in the same instant heal it once, 100, not
- * 200. A third killed 0.2 seconds later heals it again.
+ * Marrow Feast's row by hand: a `health` action of 1% of maximum on `minion_death`, with no trigger cooldown: "When one of
+ * your minions dies or is detonated, you recover 1% of your maximum health." The summoner at half of 10,000; two Imps
+ * killed in the same instant heal it twice, 200, and a third 0.2 seconds later heals it again. The owner took the limit
+ * away on 2026-12-21. CONTROL: the row with the 0.1 seconds it had until then ("up to 10% each second") heals once for
+ * the two, 100.
  */
 bool FCataclysmMinionLossMarrowFeastTest::RunTest(const FString&)
 {
@@ -255,36 +257,45 @@ bool FCataclysmMinionLossMarrowFeastTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	FMinionLossSummoner Summoner(World);
-	Summoner.SetHealthShare(0.5f);
-	FCataclysmPoolAction Heal;
-	Heal.Event = FName(TEXT("minion_death"));
-	Heal.Pool = FName(TEXT("health"));
-	Heal.Percent = 1.0f;
-	Heal.Base = ECataclysmPoolActionBase::Maximum;
-	Heal.TriggerCooldownSeconds = 0.1f;
-	Heal.TriggerKey = FName(TEXT("Passive_marrow_feast:minion_death"));
-	Summoner.AbilitySystem->SetPoolActions({Heal});
-
-	ACataclysmMinion* First = SpawnImp(Summoner.Actor, FVector(3.0f * M, 0, 0));
-	ACataclysmMinion* Second = SpawnImp(Summoner.Actor, FVector(0, 3.0f * M, 0));
-	ACataclysmMinion* Third = SpawnImp(Summoner.Actor, FVector(-3.0f * M, 0, 0));
-	if (!TestNotNull(TEXT("set-up: three Imps"), First && Second ? Third : nullptr))
+	/** What two deaths in one instant heal, and what a third 0.2 seconds later does; -1 for a set-up that failed. */
+	const auto Heals = [World](float Cooldown)
 	{
-		return false;
-	}
-	const float Start = Summoner.Health();
-	WriteHealthAtNought(First);
-	WriteHealthAtNought(Second);
-	const float AfterTwo = Summoner.Health();
-	CataclysmTestWorld::RunClock(World, 0.2f);
-	WriteHealthAtNought(Third);
-	const float AfterThree = Summoner.Health();
+		FMinionLossSummoner Summoner(World);
+		Summoner.SetHealthShare(0.5f);
+		FCataclysmPoolAction Heal;
+		Heal.Event = FName(TEXT("minion_death"));
+		Heal.Pool = FName(TEXT("health"));
+		Heal.Percent = 1.0f;
+		Heal.Base = ECataclysmPoolActionBase::Maximum;
+		Heal.TriggerCooldownSeconds = Cooldown;
+		Heal.TriggerKey = FName(TEXT("Passive_marrow_feast:minion_death"));
+		Summoner.AbilitySystem->SetPoolActions({Heal});
 
-	AddInfo(FString::Printf(TEXT("MARROW FEAST: %.1f -> %.1f after two deaths at once -> %.1f after a third 0.2 s later"),
-							Start, AfterTwo, AfterThree));
-	TestEqual(TEXT("two deaths in the same instant heal once, 1% of 10,000"), AfterTwo - Start, 100.0f, 0.01f);
-	TestEqual(TEXT("and a third 0.2 seconds later heals again"), AfterThree - AfterTwo, 100.0f, 0.01f);
+		ACataclysmMinion* First = SpawnImp(Summoner.Actor, FVector(3.0f * M, 0, 0));
+		ACataclysmMinion* Second = SpawnImp(Summoner.Actor, FVector(0, 3.0f * M, 0));
+		ACataclysmMinion* Third = SpawnImp(Summoner.Actor, FVector(-3.0f * M, 0, 0));
+		if (!First || !Second || !Third)
+		{
+			return TPair<float, float>(-1.0f, -1.0f);
+		}
+		const float Start = Summoner.Health();
+		WriteHealthAtNought(First);
+		WriteHealthAtNought(Second);
+		const float AfterTwo = Summoner.Health();
+		CataclysmTestWorld::RunClock(World, 0.2f);
+		WriteHealthAtNought(Third);
+		return TPair<float, float>(AfterTwo - Start, Summoner.Health() - AfterTwo);
+	};
+	const TPair<float, float> NoLimit = Heals(0.0f);
+	const TPair<float, float> TenASecond = Heals(0.1f);
+
+	AddInfo(FString::Printf(TEXT("MARROW FEAST: two deaths at once heal %.1f and a third 0.2 s later %.1f; with a wait of "
+								 "0.1 s, %.1f and %.1f"),
+							NoLimit.Key, NoLimit.Value, TenASecond.Key, TenASecond.Value));
+	TestEqual(TEXT("**two deaths in the same instant heal twice, 2% of 10,000**"), NoLimit.Key, 200.0f, 0.01f);
+	TestEqual(TEXT("and a third 0.2 seconds later heals again"), NoLimit.Value, 100.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: with a wait of 0.1 seconds the two heal once"), TenASecond.Key, 100.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: and the third again"), TenASecond.Value, 100.0f, 0.01f);
 	return true;
 }
 
