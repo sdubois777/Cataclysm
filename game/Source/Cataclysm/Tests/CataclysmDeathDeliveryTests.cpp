@@ -3286,8 +3286,6 @@ bool FCataclysmMercyStrokeByMinionTest::RunTest(const FString&)
 	return true;
 }
 
-#endif // WITH_AUTOMATION_TESTS
-
 namespace CataclysmLastTollAndGravetouchTest
 {
 	/** Last Toll, the Death Whip's ultimate, verbatim, and its 350%. Granted in the heavy slot, as Requiem is, so it costs
@@ -3635,3 +3633,5 @@ bool FCataclysmGravetouchBurstOpensTheWoundTest::RunTest(const FString&)
 	}
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

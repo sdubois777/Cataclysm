@@ -2,6 +2,8 @@
 
 #include "Misc/AutomationTest.h"
 
+#if WITH_AUTOMATION_TESTS
+
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
 #include "Tests/CataclysmTestRun.h"
@@ -66,3 +68,4 @@ bool FCataclysmTestRunBeginFacingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+#endif // WITH_AUTOMATION_TESTS

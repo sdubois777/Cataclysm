@@ -113,9 +113,12 @@ def test_the_engine_pins_the_conditioned_table_at_the_size_it_has():
 
 
 def test_the_three_probe_tables_can_be_read_and_are_three_tables():
-    """Each parse, checked before anything is compared with it. THE THREE SIZES
-    DIFFER, which is what shows `Probes` did not match another table's tail."""
-    sizes = {accessor: len(table(accessor)) for accessor in TABLES}
+    """Each parse, checked before anything is compared with it. THE THREE SETS OF
+    NAMES DIFFER, which is what shows `Probes` did not match another table's
+    tail. THEIR SIZES were compared until 2026-12-21, when the owner's Berserker
+    tree edit gave the scaled and the conditioned table 53 names each."""
+    names_in = {accessor: table(accessor) for accessor in TABLES}
+    sizes = {accessor: len(names) for accessor, names in names_in.items()}
 
     # 25 SINCE 2026-11-24, when the Masochist tree rework stated
     # `fervour_lost_to_healing` under a condition (Threadbare). 28 THE SAME DAY,
@@ -139,11 +142,13 @@ def test_the_three_probe_tables_can_be_read_and_are_three_tables():
     # (Berserker's Rage) and `block_chance_floor` (Eye of the Storm).
     # 49 SINCE THE WAR TREES' WINDOW 2 (2026-11-28): `minion_range` (Siege Mode). 50 THE SAME DAY:
     # `minion_attack_speed` (Last Stand Protocol, Jury Rigged). 51 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21):
-    # `hit_share_taken_from_fervour` (Unbroken).
-    assert sizes["ConditionedProbes"] == 51, sizes
+    # `hit_share_taken_from_fervour` (Unbroken). 53 SINCE THE OWNER'S BERSERKER TREE EDIT (the same day):
+    # `every_blow_is_critical` (Vital Strikes) and `attacks_counted_at_full_fervour` (Unstoppable). 54 THE SAME DAY:
+    # `fervour_decay_per_second`, for the enchantment "Your Fervour does not decay out of combat".
+    assert sizes["ConditionedProbes"] == 54, sizes
     assert sizes["ScaledProbes"] >= 20, sizes
     assert sizes["Probes"] >= 40, sizes
-    assert len(set(sizes.values())) == 3, sizes
+    assert len({frozenset(names) for names in names_in.values()}) == 3, sizes
     for name in sorted(probed()):
         assert re.fullmatch(r"[a-z][a-z0-9_]*", name), name
 

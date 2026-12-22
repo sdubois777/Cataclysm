@@ -43,6 +43,7 @@
 #include "Items/CataclysmLootFilter.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 
 ACataclysmHUD::ACataclysmHUD()
 {
@@ -54,6 +55,7 @@ ACataclysmHUD::ACataclysmHUD()
 
 void ACataclysmHUD::DrawHUD()
 {
+	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(CataclysmHud);
 	Super::DrawHUD();
 
 	// A HEADS-UP DISPLAY WITH NO CANVAS IS NOT AN ERROR. PostRender only
@@ -1272,7 +1274,8 @@ void ACataclysmHUD::DrawPlayerVitals()
 				UCataclysmCombatOverlay::ColourFromHex(
 					UCataclysmCombatOverlay::TemporaryAbsorbFillHex), 1.0f);
 		DrawPoolText(UCataclysmCombatOverlay::ShieldBarTextFor(ShieldHeld, ShieldTop, Absorb,
-															   UCataclysmCombatOverlay::LeechAbsorbOf(Pawn)),
+															   UCataclysmCombatOverlay::LeechAbsorbOf(Pawn),
+															   UCataclysmCombatOverlay::CriticalStrikesFillTheBarrierOf(Pawn)),
 					 FString(),
 					 FBox2D(FVector2D(Px(PlayerBarMarginPx), Top),
 							FVector2D(Px(PlayerBarMarginPx) + Px(PlayerBarWidthPx), Top + Px(PlayerBarHeightPx))),

@@ -42,6 +42,7 @@
 #include "TimerManager.h"
 // For the Death modifiers on any wearer, issue #2899: the rows Wearer of the Dead lends.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "Data/CataclysmHeldTable.h"
 
 const TCHAR* UCataclysmEnemyModifiers::GenericCataclysm = TEXT("Generic");
 
@@ -130,8 +131,7 @@ const TCHAR* UCataclysmEnemyModifiers::OneOnOneRow =
 
 const UDataTable* UCataclysmEnemyModifiers::LoadEnemyModifierTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(
-		nullptr, TEXT("/Game/Data/DT_EnemyModifiers.DT_EnemyModifiers"));
+	const UDataTable* Table = CataclysmHeldTable::Load(TEXT("/Game/Data/DT_EnemyModifiers.DT_EnemyModifiers"));
 	if (!Table)
 	{
 		// NAMES BOTH SCRIPTS, because the two failures look the same from here:

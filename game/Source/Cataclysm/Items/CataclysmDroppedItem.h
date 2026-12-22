@@ -1088,13 +1088,17 @@ public:
 	/**
 	 * Moves a drop's item into an inventory and takes the drop off the floor.
 	 *
+	 * A PIECE OF GEAR WHOSE SLOT IS EMPTY GOES ON INSTEAD, and the bag is not touched, so a full bag does not stop it.
+	 * Issue #2981; `UCataclysmWearing::WearPickedUp` decides which piece and which slot. The equipment is the one on the
+	 * inventory's own actor; an inventory on no actor, or on one that wears nothing, takes every piece as before.
+	 *
 	 * @return true when the item was taken. **False leaves everything as it
 	 *         was**, with the drop still lying there, which is what a full
 	 *         inventory has to do: there is no way out of a dungeon partway
 	 *         through, so an item that will not fit stays on the floor and the
 	 *         player decides what is worth a slot.
 	 *
-	 * THE ACTOR IS DESTROYED ONLY AFTER THE ITEM IS SAFELY IN A SLOT. The other
+	 * THE ACTOR IS DESTROYED ONLY AFTER THE ITEM IS SAFELY IN A SLOT, carried or worn. The other
 	 * order would destroy the item whenever the inventory was full.
 	 *
 	 * A TAKE IS ANNOUNCED on `UCataclysmCombatEvents::OnLootTaken`, saying whether

@@ -216,6 +216,34 @@ namespace
 		return FLinearColor::FromSRGBColor(FColor::FromHex(Designed));
 	}
 
+	/**
+	 * Fills `Component` with the strip between two closed outlines, `Near` and `Far`, of as many corners each, both in
+	 * the order of a growing angle; flat at `HeightCm` above the marker and wound to face up. No texture coordinates:
+	 * the marker's material reads none.
+	 */
+	void FillTelegraphStrip(UProceduralMeshComponent* Component, const TArray<FVector2D>& Near,
+							const TArray<FVector2D>& Far, float HeightCm)
+	{
+		const int32 Corners = Near.Num();
+		if (!Component || Corners < 3 || Far.Num() != Corners)
+		{
+			return;
+		}
+		TArray<FVector> Vertices;
+		TArray<FVector> Normals;
+		TArray<int32> Indices;
+		for (int32 Corner = 0; Corner < Corners; ++Corner)
+		{
+			Vertices.Add(FVector(Near[Corner], HeightCm));
+			Vertices.Add(FVector(Far[Corner], HeightCm));
+			Normals.Append({FVector::UpVector, FVector::UpVector});
+			const int32 Next = (Corner + 1) % Corners;
+			Indices.Append({2 * Corner, 2 * Next + 1, 2 * Corner + 1, 2 * Corner, 2 * Next, 2 * Next + 1});
+		}
+		Component->CreateMeshSection(0, Vertices, Indices, Normals, TArray<FVector2D>(), TArray<FColor>(),
+									 TArray<FProcMeshTangent>(), /*bCreateCollision=*/false);
+	}
+
 	/** Spawns the actor and gives it its lifetime. Shared by both shapes. */
 	ACataclysmTelegraphMarker* SpawnTelegraphMarker(AActor* Caster,
 													const FVector& Location,
@@ -303,8 +331,9 @@ ACataclysmTelegraphMarker::ACataclysmTelegraphMarker()
 	Inner->SetAbsolute(false, false, /*bInAbsoluteScale=*/true);
 	Inner->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-	// A CONE'S FOUR, EMPTY UNTIL `ShowCone` FILLS THEM, so a circle or a lane draws nothing extra. In centimetres, at
-	// a scale of one whatever the root's: the fan is built to size rather than scaled from a unit mesh.
+	// A CONE'S OR A REACH AREA'S FILL, AND THE OUTLINE STRIPS OF EVERY SHAPE BUT A CIRCLE, empty until one is shaped,
+	// so a circle draws nothing extra. In centimetres, at a scale of one whatever the root's: each is built to size
+	// rather than scaled from a unit mesh.
 	for (TObjectPtr<UProceduralMeshComponent>* Slot : {&ConePatch, &ConeEdge, &ConeRing, &ConeInner})
 	{
 		const FName Name = Slot == &ConePatch ? TEXT("ConePatch")
@@ -360,21 +389,51 @@ void ACataclysmTelegraphMarker::BuildCircleBand(UStaticMeshComponent* Component,
 		FVector(0.0f, 0.0f, -MarkerThicknessCm * 0.2f * StepsDown));
 }
 
-void ACataclysmTelegraphMarker::BuildLaneBand(UStaticMeshComponent* Component,
-											  float LaneLengthCm, float HalfWidthCm,
-											  float GrowByCm, int32 StepsDown)
+TArray<UMeshComponent*> ACataclysmTelegraphMarker::GetOutlineBands() const
 {
-	if (!Component)
+	return OutlineIsStrips() ? TArray<UMeshComponent*>{ConeEdge.Get(), ConeRing.Get(), ConeInner.Get()}
+							 : TArray<UMeshComponent*>{Edge.Get(), Ring.Get(), Inner.Get()};
+}
+
+TArray<FVector2D> ACataclysmTelegraphMarker::EdgeGrownBy(float GrowByCm) const
+{
+	if (IsLane())
 	{
-		return;
+		const double AlongIt = LengthCm * 0.5 + GrowByCm;
+		const double AcrossIt = RadiusCm + GrowByCm;
+		return {FVector2D(-AlongIt, -AcrossIt), FVector2D(AlongIt, -AcrossIt), FVector2D(AlongIt, AcrossIt),
+				FVector2D(-AlongIt, AcrossIt)};
 	}
-	Component->SetStaticMesh(LaneMesh);
-	Component->SetWorldScale3D(FVector(
-		(LaneLengthCm + GrowByCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
-		(HalfWidthCm * 2.0f + GrowByCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
-		MarkerThicknessCm / ACataclysmCharacterBase::BasicShapeSize));
-	Component->SetRelativeLocation(
-		FVector(0.0f, 0.0f, -MarkerThicknessCm * 0.2f * StepsDown));
+
+	TArray<FVector2D> Corners;
+	if (!IsCone() || RadiusCm <= 0.0f)
+	{
+		return Corners;
+	}
+	const float HalfAngle = FMath::DegreesToRadians(AngleDegrees * 0.5f);
+	const int32 Triangles = FMath::Max(1, FMath::CeilToInt(AngleDegrees / ConeDegreesPerTriangle));
+
+	// THE APEX MOVED BACK so each straight side lies `GrowByCm` outside the fill's; a full circle has no sides to
+	// move, and is only grown at its rim.
+	const float Sine = FMath::Sin(HalfAngle);
+	const float Back = (GrowByCm > 0.0f && AngleDegrees < 360.0f && Sine > KINDA_SMALL_NUMBER) ? GrowByCm / Sine : 0.0f;
+	const float Reach = RadiusCm + GrowByCm + Back;
+	Corners.Add(FVector2D(-Back, 0.0f));
+	for (int32 Step = 0; Step <= Triangles; ++Step)
+	{
+		const float Angle = -HalfAngle + (2.0f * HalfAngle) * Step / Triangles;
+		Corners.Add(FVector2D(-Back + Reach * FMath::Cos(Angle), Reach * FMath::Sin(Angle)));
+	}
+	return Corners;
+}
+
+void ACataclysmTelegraphMarker::BuildOutlineStrips(float HeightCm) const
+{
+	// THE CIRCLE'S THREE WIDTHS, OUTWARDS FROM THE EDGE, each strip beginning where the one inside it ends. None
+	// overlaps another or the fill, so all three lie at one height and none has to be put under another.
+	FillTelegraphStrip(ConeInner, EdgeGrownBy(0.0f), EdgeGrownBy(RimLightCm), HeightCm);
+	FillTelegraphStrip(ConeRing, EdgeGrownBy(RimLightCm), EdgeGrownBy(RimLightCm + RimBrightCm), HeightCm);
+	FillTelegraphStrip(ConeEdge, EdgeGrownBy(RimLightCm + RimBrightCm), EdgeGrownBy(OutlineThicknessCm), HeightCm);
 }
 
 void ACataclysmTelegraphMarker::ApplyColours()
@@ -428,19 +487,37 @@ void ACataclysmTelegraphMarker::ApplyColours()
 		return Instance;
 	};
 
-	// THE THREE BOUNDARY BANDS ARE NOT SWEPT. They mark where the danger is and
-	// have to be visible from the first frame. They are hollowed out instead,
-	// so each draws as a ring of its own width and the ground inside the
-	// marker is left alone. See ApplyRingShapes for why that was not always so.
+	// THE THREE BOUNDARY BANDS ARE NOT SWEPT. They mark where the danger is and have to be visible from the first
+	// frame, and the ground inside them is left alone. A CIRCLE'S ARE DISCS HOLLOWED BY THE MATERIAL, each a ring of
+	// its own width (`DrawAsRing`). EVERY OTHER SHAPE'S ARE STRIPS ALONG ITS EDGE, each drawn whole (`DrawWhole`).
+	//
+	// ONE OF THE TWO MUST BE CALLED ON EVERY BAND. Until issue #553's change of 2026-12-21 a lane's and a cone's bands
+	// were given neither, and the material draws a mesh given neither fully transparent once the world clock runs: a
+	// charge lane and a sweep's cone had no outline, and the player saw where they ended only as the fill arrived.
+	const TArray<UMeshComponent*> Bands = GetOutlineBands();
+	auto PaintOutline = [&](const FLinearColor& MiddleColour)
+	{
+		UMaterialInstanceDynamic* const Paints[] = {Paint(Bands[0], Outline, 1.0f), Paint(Bands[1], MiddleColour, 1.0f),
+													Paint(Bands[2], InnerLine, 1.0f)};
+		if (OutlineIsStrips())
+		{
+			for (UMaterialInstanceDynamic* Strip : Paints)
+			{
+				DrawWhole(Strip);
+			}
+			return;
+		}
+		DrawAsRing(Paints[0], RadiusCm + OutlineThicknessCm, RimDarkCm);
+		DrawAsRing(Paints[1], RadiusCm + RimBrightCm + RimLightCm, RimBrightCm);
+		DrawAsRing(Paints[2], RadiusCm + RimLightCm, RimLightCm);
+	};
+
 	// AN AURA'S RING: THE TELEGRAPH'S OUTLINE AND INNER LINE, ITS OWN MIDDLE COLOUR, AND NO FILL. Ruled by the coordinating session on 2026-12-05.
 	// The fill is hidden rather than painted see-through, so the ground inside an aura that is on for a whole fight is
 	// not tinted for a whole fight.
 	if (bIsAuraRing)
 	{
-		ApplyRingShapes(Paint(Edge, Outline, 1.0f), RadiusCm + OutlineThicknessCm, RimDarkCm);
-		ApplyRingShapes(Paint(Ring, ResolveColour(FString(), *AuraColourHex), 1.0f), RadiusCm + RimBrightCm + RimLightCm,
-						RimBrightCm);
-		ApplyRingShapes(Paint(Inner, InnerLine, 1.0f), RadiusCm + RimLightCm, RimLightCm);
+		PaintOutline(ResolveColour(FString(), *AuraColourHex));
 		if (Patch)
 		{
 			Patch->SetVisibility(false, /*bPropagateToChildren=*/false);
@@ -461,7 +538,8 @@ void ACataclysmTelegraphMarker::ApplyColours()
 		bHazardDrawnWithItsOwnMaterial = PaintTheHazard();
 		if (bHazardDrawnWithItsOwnMaterial)
 		{
-			for (UStaticMeshComponent* Gone : {Edge.Get(), Ring.Get(), Inner.Get()})
+			for (UMeshComponent* Gone : TArray<UMeshComponent*>{Edge.Get(), Ring.Get(), Inner.Get(), ConeEdge.Get(),
+																ConeRing.Get(), ConeInner.Get()})
 			{
 				if (Gone)
 				{
@@ -473,48 +551,17 @@ void ACataclysmTelegraphMarker::ApplyColours()
 
 		// THE FLAT MARKER, WHEN THE MATERIAL IS MISSING: the outline, the type's ring, the inner line and the fill, as
 		// first ruled, so ground that hurts is never left unmarked for want of an asset.
-		ApplyRingShapes(Paint(Edge, Outline, 1.0f), RadiusCm + OutlineThicknessCm, RimDarkCm);
-		ApplyRingShapes(Paint(Ring, HazardColour, 1.0f), RadiusCm + RimBrightCm + RimLightCm, RimBrightCm);
-		ApplyRingShapes(Paint(Inner, InnerLine, 1.0f), RadiusCm + RimLightCm, RimLightCm);
+		PaintOutline(HazardColour);
 		DrawWhole(Paint(Patch, HazardColour, FillOpacity));
 		return;
 	}
 
-	// A REACH AREA IS PAINTED ON THE CONE'S FOUR, but its three outline bands are strips along its edge rather than whole
-	// layers, so each is drawn whole from the first frame, and only its fill sweeps out from the middle. 2026-12-05.
-	if (IsReachArea())
-	{
-		DrawWhole(Paint(ConeEdge, Outline, 1.0f));
-		DrawWhole(Paint(ConeRing, Ring3020, 1.0f));
-		DrawWhole(Paint(ConeInner, InnerLine, 1.0f));
-		ApplySweep(Paint(ConePatch,
-						 ResolveColour(CVarTelegraphRingColour.GetValueOnAnyThread(), DesignedFillHex), FillOpacity));
-		return;
-	}
-
-	// A CONE IS PAINTED ON ITS OWN FOUR, as a lane's bands are: each a whole layer under the one above, so only its
-	// rim shows. The fill sweeps out from the apex (`ApplySweep`).
-	if (IsCone())
-	{
-		Paint(ConeEdge, Outline, 1.0f);
-		Paint(ConeRing, Ring3020, 1.0f);
-		Paint(ConeInner, InnerLine, 1.0f);
-		ApplySweep(Paint(ConePatch,
-						 ResolveColour(CVarTelegraphRingColour.GetValueOnAnyThread(), DesignedFillHex), FillOpacity));
-		return;
-	}
-
-	ApplyRingShapes(Paint(Edge, Outline, 1.0f),
-					RadiusCm + OutlineThicknessCm, RimDarkCm);
-	ApplyRingShapes(Paint(Ring, Ring3020, 1.0f),
-					RadiusCm + RimBrightCm + RimLightCm, RimBrightCm);
-	ApplyRingShapes(Paint(Inner, InnerLine, 1.0f),
-					RadiusCm + RimLightCm, RimLightCm);
-
-	ApplySweep(Paint(Patch,
-					 ResolveColour(CVarTelegraphRingColour.GetValueOnAnyThread(),
-								   DesignedFillHex),
-					 FillOpacity));
+	// A WARNING: ITS OUTLINE FROM THE FIRST FRAME AND ITS FILL OVER THE WIND-UP. A cone's and a reach area's fill is
+	// their own mesh; it sweeps out from the apex or the middle (`ApplySweep`).
+	PaintOutline(Ring3020);
+	UMeshComponent* const FillMesh = IsCone() || IsReachArea() ? static_cast<UMeshComponent*>(ConePatch.Get())
+															   : static_cast<UMeshComponent*>(Patch.Get());
+	ApplySweep(Paint(FillMesh, ResolveColour(CVarTelegraphRingColour.GetValueOnAnyThread(), DesignedFillHex), FillOpacity));
 }
 
 void ACataclysmTelegraphMarker::ApplySweep(UMaterialInstanceDynamic* Fill) const
@@ -574,20 +621,6 @@ void ACataclysmTelegraphMarker::ApplySweep(UMaterialInstanceDynamic* Fill) const
 	// committed, where a band only says where its edge is.
 	Fill->SetScalarParameterValue(TelegraphSweepBandParameter,
 								  FillCoversEverythingBehindTheEdge);
-}
-
-void ACataclysmTelegraphMarker::ApplyRingShapes(UMaterialInstanceDynamic* Band,
-												float BandRadiusCm,
-												float WidthCm) const
-{
-	// A LANE'S BANDS ARE RECTANGLES and the material measures distance
-	// radially, so hollowing one out would cut an oval from a rectangle. Lanes
-	// keep the stacked discs they have always had; issue #553 covers it.
-	if (IsLane())
-	{
-		return;
-	}
-	DrawAsRing(Band, BandRadiusCm, WidthCm);
 }
 
 void ACataclysmTelegraphMarker::DrawWhole(UMaterialInstanceDynamic* Paint)
@@ -683,10 +716,8 @@ void ACataclysmTelegraphMarker::ShapeAsLane(float InLengthCm, float HalfWidthCm)
 
 	// The same three rings as a circle gets. A lane grows at both ends as well
 	// as both sides, which is right: the rings mark the edge of the danger, and
-	// the danger has an end.
-	BuildLaneBand(Edge, InLengthCm, HalfWidthCm, OutlineThicknessCm, 3);
-	BuildLaneBand(Ring, InLengthCm, HalfWidthCm, RimBrightCm + RimLightCm, 2);
-	BuildLaneBand(Inner, InLengthCm, HalfWidthCm, RimLightCm, 1);
+	// the danger has an end. At the height of the fill's top.
+	BuildOutlineStrips(MarkerThicknessCm * 0.5f);
 }
 
 ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
@@ -873,10 +904,8 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCone(AActor* Caster, c
 	Marker->LengthCm = 0.0f;
 	Marker->AngleDegrees = AngleDegrees;
 
-	Marker->BuildConeBand(Marker->ConeEdge, OutlineThicknessCm, 3);
-	Marker->BuildConeBand(Marker->ConeRing, RimBrightCm + RimLightCm, 2);
-	Marker->BuildConeBand(Marker->ConeInner, RimLightCm, 1);
-	Marker->BuildConeBand(Marker->ConePatch, 0.0f, 0);
+	Marker->BuildConeFill();
+	Marker->BuildOutlineStrips(0.0f);
 
 	Marker->ApplyColours();
 
@@ -930,11 +959,13 @@ bool ACataclysmTelegraphMarker::SetReach(const TArray<float>& NewReachByRayCm)
 		RadiusCm = FMath::Max(RadiusCm, Each);
 	}
 
-	// THE CIRCLE'S BAND WIDTHS, as strips outside the edge, the outline lowest; and the fill under them.
-	BuildReachBand(ConeEdge, OutlineThicknessCm, 3, /*bWholeFan=*/false);
-	BuildReachBand(ConeRing, RimBrightCm + RimLightCm, 2, /*bWholeFan=*/false);
-	BuildReachBand(ConeInner, RimLightCm, 1, /*bWholeFan=*/false);
-	BuildReachBand(ConePatch, 0.0f, 0, /*bWholeFan=*/true);
+	// THE CIRCLE'S BAND WIDTHS, as strips outside the edge, each beginning where the one inside it ends, all at the
+	// fill's height. Until 2026-12-21 all three began at the edge and were told apart by height, which put the dark
+	// one 2.4 cm under a marker placed 2 cm above the floor: under the floor.
+	BuildReachBand(ConeInner, 0.0f, RimLightCm, /*bWholeFan=*/false);
+	BuildReachBand(ConeRing, RimLightCm, RimLightCm + RimBrightCm, /*bWholeFan=*/false);
+	BuildReachBand(ConeEdge, RimLightCm + RimBrightCm, OutlineThicknessCm, /*bWholeFan=*/false);
+	BuildReachBand(ConePatch, 0.0f, 0.0f, /*bWholeFan=*/true);
 	return true;
 }
 
@@ -1002,7 +1033,7 @@ bool ACataclysmTelegraphMarker::PaintWarningIn(const FLinearColor& Colour)
 	// its own width, the fill at the warning fill's opacity and sweeping out from the middle over the wind-up.
 	Band->SetVectorParameterValue(TelegraphColourParameter, Colour);
 	Band->SetScalarParameterValue(TelegraphOpacityParameter, 1.0f);
-	ApplyRingShapes(Band, RadiusCm + RimBrightCm + RimLightCm, RimBrightCm);
+	DrawAsRing(Band, RadiusCm + RimBrightCm + RimLightCm, RimBrightCm);
 
 	const float OpacityOverride = CVarTelegraphFillOpacity.GetValueOnAnyThread();
 	Fill->SetVectorParameterValue(TelegraphColourParameter, Colour);
@@ -1013,7 +1044,7 @@ bool ACataclysmTelegraphMarker::PaintWarningIn(const FLinearColor& Colour)
 	return true;
 }
 
-void ACataclysmTelegraphMarker::BuildReachBand(UProceduralMeshComponent* Component, float GrowByCm, int32 StepsDown,
+void ACataclysmTelegraphMarker::BuildReachBand(UProceduralMeshComponent* Component, float FromCm, float ToCm,
 											   bool bWholeFan) const
 {
 	const int32 Rays = ReachByRayCm.Num();
@@ -1021,13 +1052,12 @@ void ACataclysmTelegraphMarker::BuildReachBand(UProceduralMeshComponent* Compone
 	{
 		return;
 	}
-	const float Z = -MarkerThicknessCm * 0.2f * StepsDown;
 	TArray<FVector> Vertices;
 	TArray<int32> Indices;
 	auto Along = [&](int32 Ray, float DistanceCm)
 	{
 		const float Angle = 2.0f * PI * Ray / Rays;
-		return FVector(DistanceCm * FMath::Cos(Angle), DistanceCm * FMath::Sin(Angle), Z);
+		return FVector(DistanceCm * FMath::Cos(Angle), DistanceCm * FMath::Sin(Angle), 0.0f);
 	};
 	// A STRIP FROM `Near` TO `Far` ALONG EACH RAY, two triangles between each ray and the next, wound to face up as the
 	// fan's are: the outline bands, and the fill round an unmarked middle.
@@ -1058,16 +1088,16 @@ void ACataclysmTelegraphMarker::BuildReachBand(UProceduralMeshComponent* Compone
 		}
 		else
 		{
-			AddStrip([this](int32 Ray) { return ReachByRayCm[Ray]; },
-					 [this, GrowByCm](int32 Ray) { return ReachByRayCm[Ray] + GrowByCm; });
-			AddStrip([MiddleCm, GrowByCm](int32) { return FMath::Max(0.0f, MiddleCm - GrowByCm); },
-					 [MiddleCm](int32) { return MiddleCm; });
+			AddStrip([this, FromCm](int32 Ray) { return ReachByRayCm[Ray] + FromCm; },
+					 [this, ToCm](int32 Ray) { return ReachByRayCm[Ray] + ToCm; });
+			AddStrip([MiddleCm, ToCm](int32) { return FMath::Max(0.0f, MiddleCm - ToCm); },
+					 [MiddleCm, FromCm](int32) { return FMath::Max(0.0f, MiddleCm - FromCm); });
 		}
 	}
 	else if (bWholeFan)
 	{
 		// THE FILL: a fan from the middle, one triangle between each ray and the next, wound to face up as the cone's is.
-		Vertices.Add(FVector(0.0f, 0.0f, Z));
+		Vertices.Add(FVector::ZeroVector);
 		for (int32 Ray = 0; Ray < Rays; ++Ray)
 		{
 			Vertices.Add(Along(Ray, ReachByRayCm[Ray]));
@@ -1079,20 +1109,12 @@ void ACataclysmTelegraphMarker::BuildReachBand(UProceduralMeshComponent* Compone
 	}
 	else
 	{
-		// AN OUTLINE BAND: a strip from each ray's reach to `GrowByCm` past it, two triangles between each ray and the
-		// next. Where the reach jumps at a shadow's side, the strip runs along that side too.
-		for (int32 Ray = 0; Ray < Rays; ++Ray)
-		{
-			Vertices.Add(Along(Ray, ReachByRayCm[Ray]));
-			Vertices.Add(Along(Ray, ReachByRayCm[Ray] + GrowByCm));
-		}
-		for (int32 Ray = 0; Ray < Rays; ++Ray)
-		{
-			const int32 Next = (Ray + 1) % Rays;
-			Indices.Append({2 * Ray, 2 * Next + 1, 2 * Ray + 1, 2 * Ray, 2 * Next, 2 * Next + 1});
-		}
+		// AN OUTLINE BAND: a strip from `FromCm` to `ToCm` past each ray's reach. Where the reach jumps at a shadow's
+		// side, the strip runs along that side too.
+		AddStrip([this, FromCm](int32 Ray) { return ReachByRayCm[Ray] + FromCm; },
+				 [this, ToCm](int32 Ray) { return ReachByRayCm[Ray] + ToCm; });
 	}
-	const float Scale = FMath::Max(RadiusCm + GrowByCm, 1.0f);
+	const float Scale = FMath::Max(RadiusCm + ToCm, 1.0f);
 	TArray<FVector> Normals;
 	TArray<FVector2D> UVs;
 	for (const FVector& Vertex : Vertices)
@@ -1104,45 +1126,27 @@ void ACataclysmTelegraphMarker::BuildReachBand(UProceduralMeshComponent* Compone
 								 /*bCreateCollision=*/false);
 }
 
-void ACataclysmTelegraphMarker::BuildConeBand(UProceduralMeshComponent* Component, float GrowByCm,
-											  int32 StepsDown) const
+void ACataclysmTelegraphMarker::BuildConeFill() const
 {
-	if (!Component || RadiusCm <= 0.0f || AngleDegrees <= 0.0f)
+	const TArray<FVector2D> Corners = EdgeGrownBy(0.0f);
+	if (!ConePatch || Corners.Num() < 3)
 	{
 		return;
 	}
-
-	const float HalfAngle = FMath::DegreesToRadians(AngleDegrees * 0.5f);
-	const int32 Triangles = FMath::Max(1, FMath::CeilToInt(AngleDegrees / ConeDegreesPerTriangle));
-	const float Z = -MarkerThicknessCm * 0.2f * StepsDown;
-
-	// THE APEX MOVED BACK so each straight side lies `GrowByCm` outside the fill's; a full circle has no sides to
-	// move, and is only grown at its rim.
-	const float Sine = FMath::Sin(HalfAngle);
-	const float Back = (GrowByCm > 0.0f && AngleDegrees < 360.0f && Sine > KINDA_SMALL_NUMBER) ? GrowByCm / Sine : 0.0f;
-	const float Reach = RadiusCm + GrowByCm + Back;
-
 	TArray<FVector> Vertices;
-	TArray<int32> Indices;
 	TArray<FVector> Normals;
-	TArray<FVector2D> UVs;
-	Vertices.Add(FVector(-Back, 0.0f, Z));
-	for (int32 Step = 0; Step <= Triangles; ++Step)
+	TArray<int32> Indices;
+	for (const FVector2D& Corner : Corners)
 	{
-		const float Angle = -HalfAngle + (2.0f * HalfAngle) * Step / Triangles;
-		Vertices.Add(FVector(-Back + Reach * FMath::Cos(Angle), Reach * FMath::Sin(Angle), Z));
+		Vertices.Add(FVector(Corner, 0.0));
+		Normals.Add(FVector::UpVector);
 	}
-	for (int32 Step = 0; Step < Triangles; ++Step)
+	for (int32 Step = 0; Step + 2 < Corners.Num(); ++Step)
 	{
 		// WOUND TO FACE UP, so the fan is seen from above as the floor is.
 		Indices.Append({0, Step + 2, Step + 1});
 	}
-	for (const FVector& Vertex : Vertices)
-	{
-		Normals.Add(FVector::UpVector);
-		UVs.Add(FVector2D(Vertex.X / Reach, Vertex.Y / Reach));
-	}
-	Component->CreateMeshSection(0, Vertices, Indices, Normals, UVs, TArray<FColor>(),
+	ConePatch->CreateMeshSection(0, Vertices, Indices, Normals, TArray<FVector2D>(), TArray<FColor>(),
 								 TArray<FProcMeshTangent>(), /*bCreateCollision=*/false);
 }
 

@@ -5,14 +5,18 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "CataclysmTestWorld.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
 #include "Items/CataclysmDroppedItem.h"
+#include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmWearing.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerController.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Player/CataclysmPlayLoopLog.h"
 
 /**
@@ -1736,6 +1740,305 @@ bool FCataclysmPickupSaysAPlayLoopLineTest::RunTest(const FString&)
 	TestEqual(TEXT("and a material adds no line"), Capture.Said().Num(), 1);
 
 	AddInfo(TEXT("PICKED UP: ") + FString::Join(Capture.Said(), TEXT(" | ")));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Gear goes on by itself when its slot is empty. Issue #2981, asked for by the project owner on 2026-11-28; the open
+// question, whether a second slot of a kind is filled too, answered by the owner on 2026-12-21: "Fill both slots".
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDropPickupTest
+{
+	/** An actor with a bag and a set of gear slots and nothing else, holding and wearing nothing. */
+	struct FBareWearer
+	{
+		UWorld* World = nullptr;
+		AActor* Actor = nullptr;
+		UCataclysmInventoryComponent* Bag = nullptr;
+		UCataclysmEquipmentComponent* Gear = nullptr;
+
+		explicit FBareWearer(UWorld* InWorld) : World(InWorld)
+		{
+			Actor = World ? World->SpawnActor<AActor>() : nullptr;
+			if (Actor)
+			{
+				Bag = NewObject<UCataclysmInventoryComponent>(Actor);
+				Gear = NewObject<UCataclysmEquipmentComponent>(Actor);
+			}
+		}
+
+		bool IsUsable() const
+		{
+			return Bag && Gear && Actor->FindComponentByClass<UCataclysmEquipmentComponent>() == Gear
+				&& Bag->NumItems() == 0 && Gear->NumEquipped() == 0;
+		}
+
+		/** Takes a piece of `Base` lying on the floor, by hand. False when it stayed there. */
+		bool Take(const TCHAR* Base, float Residue = 0.0f) const
+		{
+			ACataclysmDroppedItem* Drop = DropAt(World, FVector(100.0f, 0.0f, 0.0f), Base, Base);
+			if (!Drop)
+			{
+				return false;
+			}
+			Drop->Item.Residue = Residue;
+			const bool bTaken = FPickup::TakeInto(Bag, Drop, /*bByHand=*/true);
+			return bTaken && !IsValid(Drop);
+		}
+
+		/** The base worn in a slot, none for an empty one. */
+		FName Wears(ECataclysmGearSlot Slot) const
+		{
+			const FCataclysmItem* Worn = Gear->EquippedAt(Slot);
+			return Worn ? Worn->Base : FName();
+		}
+
+		/** The base carried in the last slot of the bag that holds one. */
+		FName LastCarried() const
+		{
+			const FCataclysmItem* Carried = Bag->NumItems() > 0 ? Bag->ItemAt(Bag->NumItems() - 1) : nullptr;
+			return Carried ? Carried->Base : FName();
+		}
+	};
+}
+
+/**
+ * Armour goes on when its slot is empty and to the bag when it is not, and a ring goes on while any of the eight ring
+ * slots is empty. The issue's own "done when" is the first half: one piece is worn with the bag unchanged, and a second
+ * of its kind is bagged with the first still worn. Prints "PICKED UP AND WORN".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPickupWearsAnEmptySlotTest,
+	"Cataclysm.DropPickup.GearGoesOnWhileASlotItFitsIsEmptyAndToTheBagOnceNoneIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPickupWearsAnEmptySlotTest::RunTest(const FString&)
+{
+	using namespace CataclysmDropPickupTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FBareWearer Wearer(World);
+	if (!TestTrue(TEXT("set-up: an actor with an empty bag and nothing worn"), Wearer.IsUsable()))
+	{
+		return false;
+	}
+
+	// --- ONE SLOT OF A KIND ---
+	FPickedUpLines Capture;
+	TestTrue(TEXT("a helm is taken"), Wearer.Take(TEXT("Head_Helm")));
+	TestEqual(TEXT("**and is worn**"), Wearer.Wears(ECataclysmGearSlot::Head), FName(TEXT("Head_Helm")));
+	TestEqual(TEXT("**with the bag unchanged**"), Wearer.Bag->NumItems(), 0);
+	const TArray<FString> Said = Capture.Said();
+	if (TestEqual(TEXT("the play loop says two lines"), Said.Num(), 2))
+	{
+		TestTrue(TEXT("the pickup first"), Said[0].StartsWith(TEXT("picked up Head_Helm")));
+		TestTrue(TEXT("and then what wearing it did"), Said[1].StartsWith(TEXT("wore ")));
+	}
+	AddInfo(TEXT("PICKED UP AND WORN: ") + FString::Join(Said, TEXT(" | ")));
+
+	TestTrue(TEXT("a hood is taken"), Wearer.Take(TEXT("Head_Hood")));
+	TestEqual(TEXT("**the helm is still worn**"), Wearer.Wears(ECataclysmGearSlot::Head), FName(TEXT("Head_Helm")));
+	TestEqual(TEXT("**and the hood is in the bag**"), Wearer.LastCarried(), FName(TEXT("Head_Hood")));
+	TestEqual(TEXT("alone"), Wearer.Bag->NumItems(), 1);
+
+	// --- EIGHT OF A KIND: none worn, some worn, all worn. Two bases in turn, so a ring that replaced one shows. ---
+	const ECataclysmGearSlot Rings[] = {
+		ECataclysmGearSlot::Ring1, ECataclysmGearSlot::Ring2, ECataclysmGearSlot::Ring3, ECataclysmGearSlot::Ring4,
+		ECataclysmGearSlot::Ring5, ECataclysmGearSlot::Ring6, ECataclysmGearSlot::Ring7, ECataclysmGearSlot::Ring8};
+	const auto BaseOf = [](int32 Which) { return Which % 2 == 0 ? TEXT("Ring_Band") : TEXT("Ring_Signet"); };
+	for (int32 Which = 0; Which < UE_ARRAY_COUNT(Rings); ++Which)
+	{
+		TestTrue(*FString::Printf(TEXT("ring %d is taken"), Which + 1), Wearer.Take(BaseOf(Which)));
+		TestEqual(*FString::Printf(TEXT("**and is worn in ring slot %d**"), Which + 1), Wearer.Wears(Rings[Which]),
+				  FName(BaseOf(Which)));
+	}
+	TestEqual(TEXT("**and none of the eight went to the bag**"), Wearer.Bag->NumItems(), 1);
+	TestTrue(TEXT("a ninth ring is taken"), Wearer.Take(TEXT("Ring_Loop")));
+	TestEqual(TEXT("**and is in the bag**"), Wearer.LastCarried(), FName(TEXT("Ring_Loop")));
+	int32 Unchanged = 0;
+	for (int32 Which = 0; Which < UE_ARRAY_COUNT(Rings); ++Which)
+	{
+		Unchanged += Wearer.Wears(Rings[Which]) == FName(BaseOf(Which)) ? 1 : 0;
+	}
+	TestEqual(TEXT("**with all eight worn as they were**"), Unchanged, static_cast<int32>(UE_ARRAY_COUNT(Rings)));
+	return true;
+}
+
+/**
+ * A weapon goes on only when nothing comes off for it: a two-handed one with both hands empty, a one-handed one with a
+ * hand free and no two-handed weapon in the other. The issue's own rule. Each refusal leaves what is held where it was.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPickupWearsAWeaponTest,
+	"Cataclysm.DropPickup.AWeaponGoesOnOnlyWhenAHandIsFreeForItAndNothingComesOff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPickupWearsAWeaponTest::RunTest(const FString&)
+{
+	using namespace CataclysmDropPickupTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	// --- A TWO-HANDED WEAPON FIRST ---
+	const FBareWearer Two(World);
+	if (!TestTrue(TEXT("set-up: a wearer with empty hands"), Two.IsUsable()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("a greatsword is taken"), Two.Take(TEXT("Weapon_Greatsword")));
+	TestEqual(TEXT("**with both hands empty it is held**"), Two.Wears(ECataclysmGearSlot::Weapon1),
+			  FName(TEXT("Weapon_Greatsword")));
+	TestTrue(TEXT("a greataxe is taken"), Two.Take(TEXT("Weapon_Greataxe")));
+	TestEqual(TEXT("**a second two-handed weapon goes to the bag**"), Two.LastCarried(), FName(TEXT("Weapon_Greataxe")));
+	TestTrue(TEXT("a sword is taken"), Two.Take(TEXT("Weapon_Sword")));
+	TestEqual(TEXT("**and so does a one-handed weapon**"), Two.LastCarried(), FName(TEXT("Weapon_Sword")));
+	TestEqual(TEXT("**the greatsword is still held**"), Two.Wears(ECataclysmGearSlot::Weapon1),
+			  FName(TEXT("Weapon_Greatsword")));
+	TestTrue(TEXT("alone"), Two.Gear->SlotIsEmpty(ECataclysmGearSlot::Weapon2));
+
+	// --- A ONE-HANDED WEAPON FIRST ---
+	const FBareWearer One(World);
+	if (!TestTrue(TEXT("set-up: another"), One.IsUsable()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("a dagger is taken"), One.Take(TEXT("Weapon_Dagger")));
+	TestEqual(TEXT("**with both hands empty it is held in the first**"), One.Wears(ECataclysmGearSlot::Weapon1),
+			  FName(TEXT("Weapon_Dagger")));
+	TestTrue(TEXT("a greataxe is taken"), One.Take(TEXT("Weapon_Greataxe")));
+	TestEqual(TEXT("**with one hand held a two-handed weapon goes to the bag**"), One.LastCarried(),
+			  FName(TEXT("Weapon_Greataxe")));
+	TestTrue(TEXT("a sword is taken"), One.Take(TEXT("Weapon_Sword")));
+	TestEqual(TEXT("**a one-handed weapon goes to the free hand**"), One.Wears(ECataclysmGearSlot::Weapon2),
+			  FName(TEXT("Weapon_Sword")));
+	TestTrue(TEXT("a wand is taken"), One.Take(TEXT("Weapon_Wand")));
+	TestEqual(TEXT("**and a third to the bag**"), One.LastCarried(), FName(TEXT("Weapon_Wand")));
+	TestEqual(TEXT("**with the dagger still held**"), One.Wears(ECataclysmGearSlot::Weapon1), FName(TEXT("Weapon_Dagger")));
+	TestEqual(TEXT("**and the sword**"), One.Wears(ECataclysmGearSlot::Weapon2), FName(TEXT("Weapon_Sword")));
+	return true;
+}
+
+/**
+ * A full bag does not stop a piece whose slot is empty, and a piece that would cross the Consumption Threshold is not put
+ * on without the question every other wear asks (issue #2687): it goes to the bag. CONTROLS: with the slot filled the
+ * full bag leaves the drop on the floor, and one point less residue goes on.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPickupWearsPastAFullBagTest,
+	"Cataclysm.DropPickup.AFullBagDoesNotStopAnEmptySlotAndNoPickupCrossesTheConsumptionThreshold",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPickupWearsPastAFullBagTest::RunTest(const FString&)
+{
+	using namespace CataclysmDropPickupTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	// --- A FULL BAG ---
+	const FBareWearer Full(World);
+	if (!TestTrue(TEXT("set-up: a wearer"), Full.IsUsable()))
+	{
+		return false;
+	}
+	for (int32 N = 0; N < UCataclysmInventoryComponent::SlotCount; ++N)
+	{
+		Full.Bag->AddItem(SomeItem(*FString::Printf(TEXT("Filler%d"), N)));
+	}
+	if (!TestTrue(TEXT("set-up: the bag is full"), Full.Bag->IsFull()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**a helm is taken with the bag full**"), Full.Take(TEXT("Head_Helm")));
+	TestEqual(TEXT("**and worn**"), Full.Wears(ECataclysmGearSlot::Head), FName(TEXT("Head_Helm")));
+	TestFalse(TEXT("CONTROL: with the slot filled, the next stays on the floor"), Full.Take(TEXT("Head_Hood")));
+	TestEqual(TEXT("CONTROL: and the helm is still worn"), Full.Wears(ECataclysmGearSlot::Head), FName(TEXT("Head_Helm")));
+
+	// --- THE CONSUMPTION THRESHOLD ---
+	const FBareWearer Residue(World);
+	if (!TestTrue(TEXT("set-up: another wearer"), Residue.IsUsable()))
+	{
+		return false;
+	}
+	const float Threshold = UCataclysmWearing::CrossingOf(Residue.Gear, nullptr).Threshold;
+	if (!TestTrue(TEXT("set-up: this tier has a threshold"), Threshold > 1.0f))
+	{
+		return false;
+	}
+	TestTrue(TEXT("a helm at the threshold is taken"), Residue.Take(TEXT("Head_Helm"), Threshold));
+	TestTrue(TEXT("**and is not put on**"), Residue.Gear->SlotIsEmpty(ECataclysmGearSlot::Head));
+	TestEqual(TEXT("**but is in the bag**"), Residue.LastCarried(), FName(TEXT("Head_Helm")));
+	TestTrue(TEXT("a hood one below it is taken"), Residue.Take(TEXT("Head_Hood"), Threshold - 1.0f));
+	TestEqual(TEXT("CONTROL: and is put on"), Residue.Wears(ECataclysmGearSlot::Head), FName(TEXT("Head_Hood")));
+	AddInfo(FString::Printf(TEXT("PICKED UP AT THE THRESHOLD: %.0f in the bag, %.0f worn"), Threshold,
+							Residue.Gear->WornResidue()));
+	return true;
+}
+
+/**
+ * THE CLICK THE PLAYER MAKES, on the game's own controller possessing a character that begins with the Greataxe
+ * (`ACataclysmPlayerController::TakeDrop`): boots go on, and a sword goes to the bag, because the Greataxe holds both
+ * hands. The tests above call the function under the click.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPickupClickWearsTest,
+	"Cataclysm.DropPickup.ThePlayersClickPutsOnBootsAndBagsASwordBesideTheGreataxe",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPickupClickWearsTest::RunTest(const FString&)
+{
+	using namespace CataclysmDropPickupTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	ACataclysmPlayerController* Controller = World->SpawnActor<ACataclysmPlayerController>();
+	ACataclysmPlayerCharacter* Character =
+		World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!TestTrue(TEXT("set-up: a player and its controller"), State && Controller && Character))
+	{
+		return false;
+	}
+	Controller->SetActorTickEnabled(false);
+	Controller->SetPlayerState(State);
+	Controller->Possess(Character);
+	UCataclysmInventoryComponent* Bag = Character->GetInventory();
+	UCataclysmEquipmentComponent* Gear = Character->GetEquipment();
+	const FCataclysmItem* Starting = Gear ? Gear->EquippedAt(ECataclysmGearSlot::Weapon1) : nullptr;
+	if (!TestTrue(TEXT("set-up: it begins with the Greataxe, no boots and an empty bag"),
+				  Bag && Bag->NumItems() == 0 && Starting && Starting->Base == FName(TEXT("Weapon_Greataxe"))
+					  && Gear->SlotIsEmpty(ECataclysmGearSlot::Boots)))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("the click takes the boots"), Controller->TakeDropForTest(
+		DropAt(World, FVector(100.0f, 0.0f, 0.0f), TEXT("Boots_Treads"), TEXT("Treads"))));
+	const FCataclysmItem* Boots = Gear->EquippedAt(ECataclysmGearSlot::Boots);
+	TestTrue(TEXT("**and they are worn**"), Boots && Boots->Base == FName(TEXT("Boots_Treads")));
+	TestEqual(TEXT("**with the bag unchanged**"), Bag->NumItems(), 0);
+
+	TestTrue(TEXT("the click takes the sword"), Controller->TakeDropForTest(
+		DropAt(World, FVector(100.0f, 0.0f, 0.0f), TEXT("Weapon_Sword"), TEXT("Sword"))));
+	const FCataclysmItem* Held = Gear->EquippedAt(ECataclysmGearSlot::Weapon1);
+	TestTrue(TEXT("**the Greataxe is still held**"), Held && Held->Base == FName(TEXT("Weapon_Greataxe")));
+	TestEqual(TEXT("**and the sword is in the bag**"), Bag->NumItems(), 1);
 	return true;
 }
 

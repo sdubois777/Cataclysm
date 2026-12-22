@@ -406,6 +406,8 @@ void ACataclysmPlayerController::OnUnPossess()
 		// AND A PRESS SAVED WHILE ANOTHER SKILL WAS IN USE, which no later frame of this controller would try.
 		ASC->ForgetTheSavedPress();
 	}
+	// AND THE LEFT BUTTON'S ATTACK, or the next pawn would start with it. Before the pawn goes, which it is let go of on.
+	EndTheHeldAttack();
 
 	Super::OnUnPossess();
 }
@@ -539,6 +541,7 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 		{
 			PausedAbilities->ClearAbilityInput();
 		}
+		EndTheHeldAttack(); // As the skill keys above: an attack held into a pause does not go on after it.
 		bSteeredByAKeyThisFrame = false;
 		RefreshGroundItemHover();
 		Super::PostProcessInput(DeltaTime, bGamePaused);
@@ -657,6 +660,13 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 			UCataclysmShoulderThrough::Step(
 				ControlledPawn, Walker->GetCharacterMovement()->GetCurrentAcceleration());
 		}
+	}
+
+	// A MENU SCREEN OPENED WITHOUT A PAUSE, outside a dungeon, AND THE PLAYER'S DEATH END A HELD ATTACK AS A PAUSE DOES.
+	// Issue #2949. BEFORE `UpdatePendingAttack`, so the frame the screen opens on starts no swing.
+	if (IsAMenuScreenOpen() || UCataclysmSkillEffects::IsDead(GetPawn()))
+	{
+		EndTheHeldAttack();
 	}
 
 	UpdatePendingPickup();
@@ -2500,7 +2510,76 @@ void ACataclysmPlayerController::Input_MoveToCursorStarted()
 	// IT IS SET WHETHER OR NOT THE TARGET IS IN REACH. Out of reach is a walk
 	// followed by a swing, which `UpdatePendingAttack` performs, and it is the
 	// same shape a click on a distant dropped item already had.
-	PressOnAnEnemy(EnemyUnderCursor());
+	//
+	// AND SINCE ISSUE #2949 A PRESS BESIDE A CREATURE IS ONE ON IT, and a press on open ground may attack toward the
+	// cursor. `PressOnTheWorld` has both.
+	PressOnTheWorld();
+}
+
+void ACataclysmPlayerController::PressOnTheWorld()
+{
+	bHeldAttackWasEnded = false; // A new press: what ended the last one does not reach it.
+	AActor* Enemy = EnemyAPressMeans();
+	PressOnAnEnemy(Enemy);
+
+	const UCataclysmAbilitySystemComponent* AbilitySystem = GetCataclysmAbilitySystem();
+	bPressAttacksTowardTheCursor = !Enemy && AbilitySystem
+		&& (bStandStill || !LeftButtonAlsoMoves())
+		&& !ANameIsUnderCursor()
+		&& !AbilitySystem->SlotIsASkillTrap(ECataclysmAbilitySlot::BasicAttack)
+		&& !AbilitySystem->SlotIsASkillGadget(ECataclysmAbilitySlot::BasicAttack);
+	if (!bPressAttacksTowardTheCursor)
+	{
+		return;
+	}
+
+	// THE PLAYER CHANGED THEIR MIND about whatever they were walking to, as any click elsewhere says. The release used to
+	// be what forgot these; the release of this press finishes an attack instead.
+	PendingPickup = nullptr;
+	PendingObject = nullptr;
+
+	// ON THE PRESS RATHER THAN THE NEXT FRAME, as a press on an enemy in reach swings.
+	TrySwing(nullptr);
+}
+
+AActor* ACataclysmPlayerController::EnemyAPressMeans() const
+{
+	if (AActor* Exact = EnemyUnderCursor())
+	{
+		return Exact;
+	}
+
+	// A NAME IS A SMALL TARGET POINTED AT DELIBERATELY, so an item lying beside a creature can still be picked up.
+	FVector Floor;
+	const APawn* ControlledPawn = GetPawn();
+	if (!ControlledPawn || ANameIsUnderCursor() || !AimPointUnderCursor(Floor))
+	{
+		return nullptr;
+	}
+
+	// SEARCHED WIDER THAN THE MARGIN AND MEASURED AFTERWARDS. The search is a sphere round a point on the floor, and a
+	// capsule's rounded foot curves away from it, so a sphere of the margin itself would miss a body whose side is
+	// inside the margin. The margin is along the floor, to the body's near edge, as a click attack's reach is.
+	AActor* Nearest = nullptr;
+	float NearestCm = PressBesideAnEnemyCm;
+	for (AActor* Found : UCataclysmTargeting::FindEnemiesInSphere(
+			 GetWorld(), ControlledPawn, Floor, PressBesideAnEnemyCm * 3.0f, /*MaxTargets=*/0))
+	{
+		const float EdgeCm = UCataclysmTargeting::DistanceToTheBodyEdgeCm(
+			FVector::Dist2D(Floor, Found->GetActorLocation()), UCataclysmTargeting::BodyRadiusOf(Found));
+		if (IsClickableEnemy(Found, ControlledPawn) && (Nearest ? EdgeCm < NearestCm : EdgeCm <= NearestCm))
+		{
+			Nearest = Found;
+			NearestCm = EdgeCm;
+		}
+	}
+	return Nearest;
+}
+
+bool ACataclysmPlayerController::ANameIsUnderCursor() const
+{
+	return bCursorGivenForTest ? bCursorOnANameForTest
+							   : (DropUnderCursor() != nullptr || FloorObjectUnderCursor() != nullptr);
 }
 
 void ACataclysmPlayerController::PressOnAnEnemy(AActor* Enemy)
@@ -2554,6 +2633,32 @@ void ACataclysmPlayerController::PressOnAnEnemy(AActor* Enemy)
 	}
 }
 
+void ACataclysmPlayerController::LetTheNextClickPlaceAgain()
+{
+	if (UCataclysmAbilitySystemComponent* Releasing = GetCataclysmAbilitySystem())
+	{
+		Releasing->ReleaseOfASkillGadgetSlot(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack));
+		// AND THE NEXT CLICK MAY PLACE A BASIC TRAP AGAIN. Ruled 2026-10-21 (traps layer 2, L1).
+		Releasing->ReleaseOfASkillTrapSlot(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack));
+	}
+}
+
+void ACataclysmPlayerController::EndTheHeldAttack()
+{
+	if (!bPressBeganOnAnEnemy && !bPressAttacksTowardTheCursor)
+	{
+		// NOTHING IS HELD. A click already let go is an order that stands: its enemy is still walked to and struck.
+		return;
+	}
+
+	bPressBeganOnAnEnemy = false;
+	bPressAttacksTowardTheCursor = false;
+	PendingAttack = nullptr;
+	bFollowTheClickedEnemy = false;
+	LetTheNextClickPlaceAgain();
+	bHeldAttackWasEnded = true;
+}
+
 void ACataclysmPlayerController::Input_MoveToCursorHeld()
 {
 	// DECIDED AT THE PRESS AND NOT HERE. A player who presses on a cell and
@@ -2571,7 +2676,11 @@ void ACataclysmPlayerController::Input_MoveToCursorHeld()
 	// `UpdatePendingAttack` does the work every frame; there is nothing to do
 	// here except refuse to steer, because a player holding the button on an
 	// enemy is not driving the character across the floor.
-	if (bPressBeganOnAnEnemy)
+	//
+	// AND NOR IS ONE HOLDING IT TO ATTACK TOWARD THE CURSOR, which `UpdatePendingAttack` keeps doing. Issue #2949.
+	//
+	// NOR ONE WHOSE ATTACK A SCREEN, A PAUSE OR A DEATH ENDED: the rest of that hold is not a walk either.
+	if (bPressBeganOnAnEnemy || bPressAttacksTowardTheCursor || bHeldAttackWasEnded)
 	{
 		return;
 	}
@@ -2608,12 +2717,7 @@ void ACataclysmPlayerController::Input_MoveToCursorReleased()
 	// 2026-10-16 (skill gadgets stack 2, item 2). FIRST, before any branch returns: the press debounces until this,
 	// so without it every later click on an enemy would be swallowed, neither moving the gadget nor swinging. Both
 	// the Completed and the Canceled events reach here. Nothing for a player whose basic attack is not converted.
-	if (UCataclysmAbilitySystemComponent* Releasing = GetCataclysmAbilitySystem())
-	{
-		Releasing->ReleaseOfASkillGadgetSlot(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack));
-		// AND THE NEXT CLICK MAY PLACE A BASIC TRAP AGAIN. Ruled 2026-10-21 (traps layer 2, L1).
-		Releasing->ReleaseOfASkillTrapSlot(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack));
-	}
+	LetTheNextClickPlaceAgain();
 
 	// THE PRESS BEGAN ON AN OPEN SCREEN, so releasing it finishes nothing in the
 	// world. Cleared here and on the Canceled event this is also bound to, so a
@@ -2621,6 +2725,16 @@ void ACataclysmPlayerController::Input_MoveToCursorReleased()
 	if (bPressBeganOnInterface)
 	{
 		bPressBeganOnInterface = false;
+		FollowTime = 0.0f;
+		return;
+	}
+
+	// THE PRESS WAS AN ATTACK TOWARD THE CURSOR, so releasing it ends that attack and orders nothing. Issue #2949. And
+	// so does the release of a press whose attack was ended while the button was down (`EndTheHeldAttack`).
+	if (bPressAttacksTowardTheCursor || bHeldAttackWasEnded)
+	{
+		bPressAttacksTowardTheCursor = false;
+		bHeldAttackWasEnded = false;
 		FollowTime = 0.0f;
 		return;
 	}
@@ -2956,6 +3070,12 @@ AActor* ACataclysmPlayerController::EnemyUnderCursor() const
 		return nullptr;
 	}
 
+	// GIVEN BY HAND IN AN AUTOMATION TEST, and asked the same question as what the trace below finds.
+	if (bCursorGivenForTest)
+	{
+		return IsClickableEnemy(CursorEnemyForTest.Get(), ControlledPawn) ? CursorEnemyForTest.Get() : nullptr;
+	}
+
 	// THE PAWN CHANNEL, NOT VISIBILITY. `UpdateCachedDestination` traces on
 	// visibility because it wants the piece of floor under the cursor; that
 	// trace stops at the ground and would answer with the ground beneath a
@@ -2974,12 +3094,8 @@ AActor* ACataclysmPlayerController::EnemyUnderCursor() const
 bool ACataclysmPlayerController::AimPointUnderCursor(FVector& OutPoint) const
 {
 	// AN ENEMY UNDER THE CURSOR FIRST, by the click's own test. Issue #2870: the floor trace below passes through every
-	// creature and lands behind it, so the body the player is pointing at is asked for before the floor is. Given by
-	// hand in an automation test, it is asked the same question `EnemyUnderCursor` asks of what its trace found.
-	AActor* Enemy = bCursorGivenForTest
-		? (IsClickableEnemy(CursorEnemyForTest.Get(), GetPawn()) ? CursorEnemyForTest.Get() : nullptr)
-		: EnemyUnderCursor();
-	if (Enemy)
+	// creature and lands behind it, so the body the player is pointing at is asked for before the floor is.
+	if (const AActor* Enemy = EnemyUnderCursor())
 	{
 		OutPoint = Enemy->GetActorLocation();
 		return true;
@@ -3039,10 +3155,15 @@ bool ACataclysmPlayerController::IsClickableEnemy(const AActor* Found, const AAc
 
 bool ACataclysmPlayerController::TrySwingAt(AActor* Target)
 {
+	return IsValid(Target) && TrySwing(Target);
+}
+
+bool ACataclysmPlayerController::TrySwing(AActor* Target)
+{
 	APawn* ControlledPawn = GetPawn();
 	UCataclysmAbilitySystemComponent* AbilitySystem = GetCataclysmAbilitySystem();
 	const UWorld* World = GetWorld();
-	if (!ControlledPawn || !AbilitySystem || !World || !IsValid(Target))
+	if (!ControlledPawn || !AbilitySystem || !World)
 	{
 		return false;
 	}
@@ -3064,7 +3185,8 @@ bool ACataclysmPlayerController::TrySwingAt(AActor* Target)
 		return false;
 	}
 
-	if (!UCataclysmBasicAttack::TargetIsInReach(
+	// AN ATTACK TOWARD THE CURSOR ASKS FOR NOTHING IN REACH: it names no target. Issue #2949.
+	if (Target && !UCataclysmBasicAttack::TargetIsInReach(
 			ControlledPawn, Target,
 			UCataclysmBasicAttack::ReachCmOf(AbilitySystem)))
 	{
@@ -3088,7 +3210,8 @@ bool ACataclysmPlayerController::TrySwingAt(AActor* Target)
 	}
 
 	// AIMED AT THE ENEMY CLICKED, not at the cursor. Ruled 2026-10-16 (P7-b): a held button whose cursor has left the
-	// creature still sends every swing at the creature.
+	// creature still sends every swing at the creature. WITH NO ENEMY NAMED, AT WHERE THE CURSOR POINTS as the swing
+	// starts, which `UCataclysmSkillTemplate::AimPoint` reads.
 	if (!UCataclysmBasicAttack::Swing(AbilitySystem, Target))
 	{
 		return false;
@@ -3103,6 +3226,14 @@ bool ACataclysmPlayerController::TrySwingAt(AActor* Target)
 
 void ACataclysmPlayerController::UpdatePendingAttack()
 {
+	// THE BUTTON IS HELD ON OPEN GROUND, ATTACKING TOWARD THE CURSOR. Issue #2949. No walk is ordered or stopped: under
+	// keyboard movement the keys move the character while it attacks.
+	if (bPressAttacksTowardTheCursor)
+	{
+		TrySwing(nullptr);
+		return;
+	}
+
 	AActor* Target = PendingAttack.Get();
 	if (!Target)
 	{
@@ -3171,6 +3302,12 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 		++AttackWalksOrdered;
 		LastAttackWalkDestination = Target->GetActorLocation();
 	}
+}
+
+void ACataclysmPlayerController::UseControlSchemeForTest(UInputMappingContext* Scheme)
+{
+	DefaultMappingContext = Scheme;
+	HoldTheInputConfig();
 }
 
 bool ACataclysmPlayerController::LeftButtonAlsoMoves() const

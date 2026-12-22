@@ -1942,8 +1942,6 @@ bool FCataclysmPlacedBossWarChampionLoadTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-#endif // WITH_AUTOMATION_TESTS
-
 // ---------------------------------------------------------------------------
 // A boss floor's stairs stay sealed until its placed Boss dies, and a boss whose death does not win the run takes the
 // last floor's guaranteed items. Issue #3047 B-2.
@@ -3835,6 +3833,117 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 							Records, RecordedStanding,
 							*FString::JoinBy(SavedClocks, TEXT(","), [](float Seconds) { return FString::SanitizeFloat(Seconds); }),
 							Standing.Num(), LoadedStanding, Wounded, Hits, BossHit * 0.20f * HeraldHitScale, Before, GlowingOnTime, OnTime));
+	return true;
+}
+
+/**
+ * A SAVE KEEPS THE IMPS A GATEKEEPER CALLED, AND THE LOADED GATEKEEPER COUNTS THEM. Issue #3051. A Demonic arena's
+ * Gatekeeper calls three; the floor is saved as a save gathers it, the arena built again, and the creatures put back as a
+ * load puts them back. The three come back on the floor's list, paying nothing. Then the loaded Gatekeeper casts twice:
+ * six stand and not nine, because the three that came back count toward its six.
+ *
+ * WHY. A creature a rule raised is left out of a save unless something knows it again (`RaisedByOf`), so giving called
+ * Imps the raised mark alone would have removed them from every save. And until this no loaded Imp was on its caller's
+ * list, so the cap started from nought.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorCalledImpsSavedTest,
+	"Cataclysm.BossFloor.ASaveKeepsTheGatekeepersCalledImpsAndTheLoadedGatekeeperStillCountsThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorCalledImpsSavedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveRisenTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const int32 DungeonId = EnterArenaDungeon(*this, Scene, ECataclysmType::Demonic);
+	if (DungeonId == INDEX_NONE)
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Gatekeeper_t* Boss = Cast<Gatekeeper_t>(BossFloorGatekeeper(Mode));
+	if (!TestNotNull(TEXT("set-up: the arena holds its Gatekeeper"), Boss))
+	{
+		return false;
+	}
+	const auto CalledStanding = [Mode]()
+	{
+		int32 Standing = 0;
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode->FloorEnemies)
+		{
+			Standing += IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy.Get()) && Enemy->bCalledOntoTheFloor
+					&& !Enemy->PaysForItsDeath()
+				? 1 : 0;
+		}
+		return Standing;
+	};
+
+	Boss->UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, Boss->GetActorLocation());
+	const int32 CalledBefore = CalledStanding();
+	// WHAT ONE CAST BRINGS AND THE MOST ALIVE, a Cataclysm boss's Horde contributions included, though this run has none.
+	const int32 ACast = Gatekeeper_t::CallTheDamnedCount + Boss->ContributedCreaturesPerCall;
+	const int32 MostAlive = Gatekeeper_t::CallTheDamnedMaxAlive + Boss->ContributedCreaturesPerCall;
+	if (!TestEqual(TEXT("set-up: one cast called its number onto the floor"), CalledBefore, ACast)
+		|| !TestTrue(TEXT("set-up: and a second reaches the most alive, so a third may add none"),
+					 ACast < MostAlive && 2 * ACast >= MostAlive))
+	{
+		return false;
+	}
+
+	const FCataclysmSavedFloor SavedFloor =
+		FCataclysmSaveGather::FloorFrom(*World, FName(TEXT("CalledImpsTest")), /*Floor=*/1, FGuid::NewGuid());
+	int32 Records = 0;
+	for (const FCataclysmSavedCreature& Record : SavedFloor.Creatures)
+	{
+		Records += Record.RaisedBy == FName(ACataclysmDungeonGameMode::RaisedCalledOntoTheFloor) ? 1 : 0;
+	}
+	TestEqual(TEXT("**the save holds every one, tagged as called**"), Records, CalledBefore);
+
+	// THE LOAD: THE ARENA BUILT AGAIN, THEN THE FLOOR'S CREATURES AND THEIR ROLES, IN THE LOAD'S ORDER.
+	if (!TestTrue(TEXT("set-up: the arena was entered again"), Mode->EnterEmpireDungeon(DungeonId))
+		|| !TestEqual(TEXT("set-up: the rebuilt arena has no called Imp"), CalledStanding(), 0))
+	{
+		return false;
+	}
+	const FCataclysmFloorRestored Restored = FCataclysmSaveApply::DungeonFloorInto(*Mode, SavedFloor);
+	for (const TPair<ACataclysmEnemyCharacter*, int32>& Back : Restored.Spawned)
+	{
+		if (IsValid(Back.Key) && SavedFloor.Creatures.IsValidIndex(Back.Value))
+		{
+			Mode->RestoreCreatureRoles(*Back.Key, SavedFloor.Creatures[Back.Value]);
+		}
+	}
+	const int32 CameBack = CalledStanding();
+	TestEqual(TEXT("**every one comes back on the floor's list, paying nothing**"), CameBack, CalledBefore);
+
+	Gatekeeper_t* BossBack = Cast<Gatekeeper_t>(BossFloorGatekeeper(Mode));
+	if (!TestNotNull(TEXT("set-up: and so does the Gatekeeper"), BossBack))
+	{
+		return false;
+	}
+	BossBack->UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, BossBack->GetActorLocation());
+	const int32 AfterOne = CalledStanding();
+	BossBack->UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, BossBack->GetActorLocation());
+	const int32 AfterTwo = CalledStanding();
+	TestTrue(TEXT("CONTROL: the loaded Gatekeeper's first cast adds some"), AfterOne > CameBack);
+	TestEqual(TEXT("**up to the most alive, those that came back counted**"), AfterOne, MostAlive);
+	TestEqual(TEXT("**and its second adds none**"), AfterTwo, MostAlive);
+	AddInfo(FString::Printf(TEXT("CALLED IMPS SAVED: %d called, %d records, %d back; then %d after one cast and %d after two"),
+							CalledBefore, Records, CameBack, AfterOne, AfterTwo));
 	return true;
 }
 
@@ -10155,3 +10264,5 @@ bool FCataclysmBossFloorLoadedBossWaitsTest::RunTest(const FString& Parameters)
 							Saved->bWaitsForThePlayersFirstAction ? 1 : 0));
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

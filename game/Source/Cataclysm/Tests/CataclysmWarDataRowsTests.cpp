@@ -307,8 +307,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarDataRowsOathsTest,
  * 50% more" since the owner's Bulwark tree edit of 2026-12-21 ("Your HP regeneration is doubled" until then), option 2.
  * Each grants its own row and not the other's. THE CONTROLS are the Oath with nothing chosen and with Thornwall, option
  * 3, whose one row is a stack placed on an attacker (since the War vow options' third slice, V3a, 2026-11-25), not a
- * stat: neither grants either. And the Berserker's First Oath, Vital Strikes (option 3): damage reduction for every 1%
- * of life leech while above 50% Fervour, which Warlord (option 1) does not grant.
+ * stat: neither grants either. And the Berserker's First Oath, Vital Strikes (option 3): an attack at maximum Fervour is
+ * always a critical strike and leeches 1% more for every 2 maximum Fervour, since the owner's Berserker tree edit of
+ * 2026-12-21 (damage reduction for every 1% of life leech until then). Warlord (option 1) grants neither.
  */
 bool FCataclysmWarDataRowsOathsTest::RunTest(const FString&)
 {
@@ -358,20 +359,30 @@ bool FCataclysmWarDataRowsOathsTest::RunTest(const FString&)
 			  OnStat(TitansBlood, TEXT("block_chance"), ECataclysmStatBucket::More).Num(), 0);
 
 	const TCHAR* FirstOath = TEXT("Berserker_capstone_25");
-	TestEqual(TEXT("the Berserker's First Oath, Warlord: no damage reduction (a control)"),
-			  OnStat(GrantedBy(Nodes, Effects, FirstOath, 1, 1), TEXT("damage_reduction"),
-					 ECataclysmStatBucket::Flat).Num(), 0);
-	const TArray<FCataclysmStatModifier> VitalStrikes =
-		OnStat(GrantedBy(Nodes, Effects, FirstOath, 1, 3), TEXT("damage_reduction"), ECataclysmStatBucket::Flat);
-	if (TestEqual(TEXT("Vital Strikes: one damage reduction row"), VitalStrikes.Num(), 1))
+	const TMap<FName, TArray<FCataclysmStatModifier>> Warlord = GrantedBy(Nodes, Effects, FirstOath, 1, 1);
+	TestEqual(TEXT("the Berserker's First Oath, Warlord: no critical blows (a control)"),
+			  OnStat(Warlord, TEXT("every_blow_is_critical"), ECataclysmStatBucket::Flat).Num(), 0);
+	TestEqual(TEXT("and no life leech (a control)"),
+			  OnStat(Warlord, TEXT("life_leech"), ECataclysmStatBucket::Increased).Num(), 0);
+	const TMap<FName, TArray<FCataclysmStatModifier>> VitalStrikes = GrantedBy(Nodes, Effects, FirstOath, 1, 3);
+	const TArray<FCataclysmStatModifier> Critical =
+		OnStat(VitalStrikes, TEXT("every_blow_is_critical"), ECataclysmStatBucket::Flat);
+	if (TestEqual(TEXT("Vital Strikes: one row making every blow critical"), Critical.Num(), 1))
 	{
-		TestEqual(TEXT("1 damage reduction"), VitalStrikes[0].Value, 1.0f, 0.001f);
-		TestTrue(TEXT("for every 1% of life leech"),
-				 VitalStrikes[0].Scale == ECataclysmStatScale::PerPercentOfLifeLeech);
-		TestEqual(TEXT("one percent a step"), VitalStrikes[0].ScaleStep, 1.0f, 0.001f);
-		TestTrue(TEXT("while above"), VitalStrikes[0].Condition == ECataclysmStatCondition::ClassResourceAbovePercent);
-		TestEqual(TEXT("50% Fervour"), VitalStrikes[0].ConditionValue, 50.0f, 0.001f);
+		TestTrue(TEXT("of an attack at maximum Fervour"),
+				 Critical[0].Condition == ECataclysmStatCondition::AttackAtFullFervour);
 	}
+	const TArray<FCataclysmStatModifier> Leeches =
+		OnStat(VitalStrikes, TEXT("life_leech"), ECataclysmStatBucket::Increased);
+	if (TestEqual(TEXT("and one life leech row"), Leeches.Num(), 1))
+	{
+		TestEqual(TEXT("1% increased"), Leeches[0].Value, 1.0f, 0.001f);
+		TestTrue(TEXT("for maximum Fervour"), Leeches[0].Scale == ECataclysmStatScale::PerPointOfMaximumClassResource);
+		TestEqual(TEXT("for every 2"), Leeches[0].ScaleStep, 2.0f, 0.001f);
+		TestTrue(TEXT("of the same attack"), Leeches[0].Condition == ECataclysmStatCondition::AttackAtFullFervour);
+	}
+	TestEqual(TEXT("and no damage reduction any more"),
+			  OnStat(VitalStrikes, TEXT("damage_reduction"), ECataclysmStatBucket::Flat).Num(), 0);
 	return true;
 }
 
@@ -389,7 +400,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarDataRowsRidersTest,
  *
  *   - DEATH BLOW: its crit chance is under an enemy below 25% health AND a two-handed weapon, both carried into the
  *     modifier.
- *   - HAIR-TRIGGER: two rows of 2 a point in Frenzy, the second also above 75% Fervour.
+ *   - QUICKENED EDGE (named Hair-Trigger until 2026-12-21): two rows of 2 a point in Frenzy, the second also above 75% Fervour.
  *   - TITAN'S GRIP: a drain of 4 at one point and at ten (THE CONTROL beside it is its melee damage, 10 a point).
  *   - STEELED RESOLVE: a drain of 5 at five points, and 5 less 3 at six, which is the "2 Fervour per second" its
  *     sentence states; its damage reduction, 3 a point, is the control.
@@ -424,12 +435,12 @@ bool FCataclysmWarDataRowsRidersTest::RunTest(const FString&)
 				 DeathBlow[0].Condition2 == ECataclysmStatCondition::WieldingTwoHandedWeapon);
 	}
 
-	const TArray<FCataclysmStatModifier> HairTrigger =
+	const TArray<FCataclysmStatModifier> QuickenedEdge =
 		OnStat(GrantedBy(Nodes, Effects, TEXT("Berserker_dw_014"), 3), TEXT("crit_chance"), ECataclysmStatBucket::Flat);
-	if (TestEqual(TEXT("Hair-Trigger: two crit chance rows"), HairTrigger.Num(), 2))
+	if (TestEqual(TEXT("Quickened Edge: two crit chance rows"), QuickenedEdge.Num(), 2))
 	{
 		int32 WithASecond = 0;
-		for (const FCataclysmStatModifier& Each : HairTrigger)
+		for (const FCataclysmStatModifier& Each : QuickenedEdge)
 		{
 			TestEqual(TEXT("each 2 a point, 6 at 3 points"), Each.Value, 6.0f, 0.001f);
 			TestTrue(TEXT("each in Frenzy"), Each.Condition == ECataclysmStatCondition::InFrenzy);
@@ -521,14 +532,11 @@ bool FCataclysmWarDataRowsSpendsTest::RunTest(const FString&)
 				  8.0f * static_cast<float>(Points), 0.001f);
 	}
 
-	const TArray<FCataclysmStatModifier> CutAndRun = OnStat(
-		GrantedBy(Nodes, Effects, TEXT("Berserker_capstone_50"), 1, 2), TEXT("movement_speed"), ECataclysmStatBucket::Increased);
-	if (TestEqual(TEXT("Cut and Run: one movement speed row"), CutAndRun.Num(), 1))
-	{
-		TestEqual(TEXT("5% for each enemy"), CutAndRun[0].Value, 5.0f, 0.001f);
-		TestEqual(TEXT("within 4 metres"), CutAndRun[0].ReachMetres, 4.0f, 0.001f);
-		TestTrue(TEXT("in Frenzy"), CutAndRun[0].Condition == ECataclysmStatCondition::InFrenzy);
-	}
+	// CUT AND RUN MOVES THE PLAYER ON A KILL SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21), which is an action and so
+	// an enchantment-row copy (`Cataclysm.BerserkerEdit.` plays it); it was movement speed for enemies near until then.
+	TestEqual(TEXT("Cut and Run: no movement speed row any more"),
+			  OnStat(GrantedBy(Nodes, Effects, TEXT("Berserker_capstone_50"), 1, 2), TEXT("movement_speed"),
+					 ECataclysmStatBucket::Increased).Num(), 0);
 
 	const auto FlatSum = [&](const TCHAR* Node, int32 Points, const TCHAR* Stat)
 	{

@@ -157,6 +157,27 @@ public:
 	int32 SwingOnce(float DamagePercent = -1.0f);
 
 	/**
+	 * For a row stating `StrikesAgainAfter` (the Void Warhammer's Fault, 2026-12-21), called once the use's blow has
+	 * landed: the same blow lands once more, that many seconds later, where the first was centred, whether or not the user
+	 * has walked away. Does nothing for every other row.
+	 *
+	 * BY A FREE START OF THE SAME ROW (`UCataclysmTriggeredSkill::Trigger`) FROM THAT PLACE, given this use's figures
+	 * (`FCataclysmUseFigures`), so the two blows are priced, reach and are limited alike, and the user is free to swing,
+	 * move and press the key again meanwhile: this use ends with its swing as every strike's does. It pays nothing, is
+	 * no second skill use, plays no clip and draws the swing's own effect where it lands.
+	 *
+	 * THE SECONDS ARE THE ROW'S AND DO NOT SHORTEN WITH ATTACK SPEED, a judgement: they are how long the ground takes, as
+	 * a cast delay is. A user who died in between lands nothing. A stun, a lock or a hit taken in between stops nothing.
+	 */
+	void StrikeAgainLater();
+
+	/** Where the last swing was centred: the place `StrikeAgainLater` strikes again. Written by `SwingOnce`. */
+	FVector LastSwingApex = FVector::ZeroVector;
+
+	/** Whether the last swing reached to an enemy's near edge rather than its centre. Written by `SwingOnce`. */
+	bool bLastSwingReachedTheBodyEdge = false;
+
+	/**
 	 * The stat that turns every melee arc into a full circle. Issue #1515's
 	 * deferred clause: `Ravager_keystone_spine_002` Every Swing Lands, "and your
 	 * melee arc is a full circle rather than a cone." A flag: the node's row sets
@@ -469,15 +490,18 @@ public:
 	bool PullsYouToTheFarthest() const;
 
 	/**
-	 * `rear_hit_moves_behind_next_metres`: "An Emberpierce from behind moves you behind the nearest other enemy within
-	 * 6 meters" (Emberpierce's skill enchantment, DEM-DAG-H-2, accepted by the coordinating session 2026-12-19). Flat,
-	 * in metres, asked with the skill's tags after each swing. Above nought, a swing one of whose blows LANDED FROM
-	 * BEHIND (`bRearBlowLandedThisSwing`: sent, not evaded, carrying damage, its side asked before the blow) puts its
+	 * `rear_hit_moves_behind_next_metres`: "An Emberpierce from behind moves you behind the nearest other enemy you can
+	 * see within 6 meters" (Emberpierce's skill enchantment, DEM-DAG-H-2, accepted by the coordinating session
+	 * 2026-12-19). Flat, in metres, asked with the skill's tags after each swing. Above nought, a swing one of whose blows
+	 * LANDED FROM BEHIND (`bRearBlowLandedThisSwing`: sent, not evaded, carrying damage, its side asked before the blow) puts its
 	 * user behind the living enemy nearest the user within that many metres along the floor, none the swing sent a blow
-	 * at being "other" (judgements of the proposal), as Veilstep's chain puts it: `UCataclysmMovement::PlaceBehind`,
-	 * noted once as an instant relocation (`MoveBehindTheNextAfterARearBlow`). A stab from the front, an evaded stab,
-	 * or no such enemy moves nobody, and the stab is what it is without the row. A step behind the next enemy is this
-	 * game's own: Path of Exile's Flicker Strike goes TO a nearby monster, not behind it. No gameplay attribute.
+	 * at being "other" (judgements of the proposal), as Veilstep's chain puts it, noted once as an instant relocation
+	 * (`MoveBehindTheNextAfterARearBlow`). THE PLAYER PRESSED AN ATTACK AND NOT A MOVE, so it never ends in a chasm, never
+	 * takes them out of a 1 On 1 arena they are inside and never goes through a wall
+	 * (`UCataclysmMovement::PlaceBehindInSight`, ruled by the coordinating session on 2026-12-21): an enemy out of sight,
+	 * or whose place fails, is passed over for the next nearest. A stab from the front, an evaded stab, or no such enemy
+	 * moves nobody, and the stab is what it is without the row. A step behind the next enemy is this game's own: Path of
+	 * Exile's Flicker Strike goes TO a nearby monster, not behind it. No gameplay attribute.
 	 */
 	static const TCHAR* RearHitMovesBehindNextMetresStat;
 
@@ -489,8 +513,8 @@ public:
 
 	/**
 	 * After a swing: for a row of `RearHitMovesBehindNextMetresStat` and a blow of the swing that landed from behind,
-	 * put the user behind the nearest other living enemy within the row's reach, and note it as an instant relocation.
-	 * Answers whether it moved the user.
+	 * put the user behind the nearest other living enemy within the row's reach that such a move may go to, and note it
+	 * as an instant relocation. Answers whether it moved the user.
 	 */
 	bool MoveBehindTheNextAfterARearBlow();
 
@@ -1379,6 +1403,16 @@ public:
 	 * the centre". Ruled 2026-12-05. A shot with a speed keeps the base's choice.
 	 */
 	virtual FVector PullTowardAimPoint() const override;
+
+	/**
+	 * EVERY ENEMY, once this use has pulled at the start of its delay (`PullsAtDelayStart=1`, the Void Warhammer's Fallen
+	 * Moon, 2026-12-21): the row's one Pull has been made, so the landing lays its other verbs and pulls nobody. An enemy
+	 * that walked in during the delay is struck and knocked down where it stands.
+	 */
+	virtual bool StaysWhereARowPutIt(const AActor* Target) const override { return bPulledAtDelayStart; }
+
+	/** How many enemies the last use's `PullsAtDelayStart` moved. Read by tests. */
+	int32 PulledAtDelayStart = 0;
 
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 								 const FGameplayAbilityActorInfo* ActorInfo,
@@ -2524,6 +2558,28 @@ private:
 	FTimerHandle FallTimer;
 
 	/**
+	 * For `PullsAtDelayStart=1` (Fallen Moon, 2026-12-21), called once as the row's `CastDelay` begins: draw every enemy
+	 * within the row's radius of the marked point to it, by the row's `ForcedMovementDistance` or the whole way when it
+	 * states none, and answer how many moved. IT STRIKES NOBODY: no damage, no hit event and no rider, so it is not
+	 * counted by a row about hits. Every pull rule applies (`UCataclysmSkillEffects::ApplyPullFrom`): the halving inside
+	 * 5 seconds, crowd control resistance, displacement immunity. Bosses are pulled as any enemy is.
+	 */
+	int32 PullToTheMarkedPoint();
+
+	/**
+	 * For the same row: show the moon coming down, timed to reach the marked point as the delay ends. A ball in the
+	 * skill's own colour, `MoonDrawnRadiusCm` in radius, dropped as a straight-up shot is (`ACataclysmProjectile::FallOnto`)
+	 * and taken away with a cancelled use. It strikes nothing. NO MARKER ON THE GROUND, the owner's ruling of 2026-12-14.
+	 */
+	void DropTheMoon(float DelaySeconds);
+
+	/** Whether this use has made its pull at the start of its delay. Set by `PullToTheMarkedPoint`; each use clears it. */
+	bool bPulledAtDelayStart = false;
+
+	/** How big the falling moon is drawn: a judgement for the owner's eyes. No figure of the skill depends on it. */
+	static constexpr float MoonDrawnRadiusCm = 150.0f;
+
+	/**
 	 * THE BARRAGE'S POINTS ARE CHOSEN AHEAD (falling projectiles part 3b, the approved plan of 2026-12-14, section A):
 	 * each throw's points `ACataclysmProjectile::SecondsToFall` before the throw, with a bolt dropped onto each, so a bolt
 	 * is seen falling onto every point a throw lands on. For a rack that throws at a marked area (`ScatterRadius`) after
@@ -2657,6 +2713,18 @@ private:
 	void LandThenFinish();
 	void Return();
 
+	/**
+	 * Draw the area a use strikes where it lands, once, as it strikes (2026-12-21): the effect an eruption draws, at the
+	 * skill's own radius and in its colour. Called by `Land` for a use with no pierce, which are the areas placed at the
+	 * aim. Until then such a skill drew a flash at the caster and a burst on each enemy struck and nothing where it
+	 * landed, so one that hit nobody showed nothing at all.
+	 *
+	 * NOT A MARKER: it is drawn as the blow lands and never before it (the owner, 2026-12-14, on the player's own
+	 * abilities: "They don't need a ground marker at all"). `UCataclysmStrikeEffect::ScaleFor` draws nothing wider than 8
+	 * metres, so a wider area is drawn at 8.
+	 */
+	void DrawTheLanding() const;
+
 	/** Called when a fired projectile stops. Leaves ground and ends the ability. */
 	void OnProjectileFinished(ACataclysmProjectile* Projectile);
 
@@ -2707,8 +2775,8 @@ private:
 	 */
 	int32 SwingAround(AActor* Caster);
 
-	/** Burn the path a projectile took, or the point it stopped at. */
-	void LeaveGroundForFlight(const FVector& From, const FVector& To);
+	/** Burn the path a projectile took (`ACataclysmProjectile::PathFlown`), or `To`, the point it stopped or turned at. */
+	void LeaveGroundForFlight(const TArray<FVector>& Path, const FVector& To);
 
 	/**
 	 * Fixed before the shot leaves, so aiming elsewhere mid-flight does not move it. `Origin` is read at the release;
@@ -3127,6 +3195,19 @@ public:
 
 	/** How many of those blows threw what they hit instead of dragging it (Death Grip, DTH-WHP-P-6). Read by tests. */
 	int32 ThrowsMade = 0;
+
+	/** How many enemies this buff's blows have drawn toward the enemy struck (`PullsNeighboursWithin`). Read by tests. */
+	int32 NeighboursPulled = 0;
+
+	/**
+	 * For a row stating `PullsNeighboursWithin` (the Void Warhammer's Weight, 2026-12-21): draw every enemy but `Struck`
+	 * within that distance of `Where`, widened by area of effect, toward `Where` by the row's `ForcedMovementDistance`,
+	 * and answer how many moved. `Where` is where the blow landed, so a blow that killed still draws its neighbours to
+	 * where the body fell: a judgement, so the player meets one rule for every blow. Every pull rule applies, the
+	 * halving inside 5 seconds included. Called by `NoteBlowLanded` once for each enemy a blow struck. Public so a test
+	 * can drive it without landing a blow.
+	 */
+	int32 PullTheNeighboursOf(const AActor* Struck, const FVector& Where);
 
 	/**
 	 * Answer one of the holder's critical strikes, for a row stating `StrikesOnCritical=1`: strike again for the row's

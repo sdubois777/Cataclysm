@@ -228,19 +228,23 @@ namespace CataclysmOneOnOneTest
 		}
 	}
 
-	/** Pins where `TeleportTheWearerRandomly` sends its wearer, until it goes out of scope. */
+	/**
+	 * Pins where `TeleportTheWearerRandomly` sends its wearer, until it goes out of scope: the direction of its first draw,
+	 * the share of the row's metres, and how far each later draw is turned from the one before.
+	 */
 	struct FOneOnOnePinnedTeleport
 	{
-		FOneOnOnePinnedTeleport(float Degrees, float Share)
+		FOneOnOnePinnedTeleport(float Degrees, float Share, float Turn = 0.0f)
 			: DegreesVariable(IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.TeleportRandomlyDegrees")))
 			, ShareVariable(IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.TeleportRandomlyShare")))
+			, TurnVariable(IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.TeleportRandomlyTurnDegrees")))
 		{
 			if (Found())
 			{
 				DegreesWas = DegreesVariable->GetFloat();
 				ShareWas = ShareVariable->GetFloat();
-				DegreesVariable->Set(Degrees, ECVF_SetByConsole);
-				ShareVariable->Set(Share, ECVF_SetByConsole);
+				TurnWas = TurnVariable->GetFloat();
+				Set(Degrees, Share, Turn);
 			}
 		}
 
@@ -248,17 +252,25 @@ namespace CataclysmOneOnOneTest
 		{
 			if (Found())
 			{
-				DegreesVariable->Set(DegreesWas, ECVF_SetByConsole);
-				ShareVariable->Set(ShareWas, ECVF_SetByConsole);
+				Set(DegreesWas, ShareWas, TurnWas);
 			}
 		}
 
-		bool Found() const { return DegreesVariable && ShareVariable; }
+		void Set(float Degrees, float Share, float Turn) const
+		{
+			DegreesVariable->Set(Degrees, ECVF_SetByConsole);
+			ShareVariable->Set(Share, ECVF_SetByConsole);
+			TurnVariable->Set(Turn, ECVF_SetByConsole);
+		}
+
+		bool Found() const { return DegreesVariable && ShareVariable && TurnVariable; }
 
 		IConsoleVariable* DegreesVariable = nullptr;
 		IConsoleVariable* ShareVariable = nullptr;
+		IConsoleVariable* TurnVariable = nullptr;
 		float DegreesWas = -1.0f;
 		float ShareWas = 1.0f;
+		float TurnWas = 0.0f;
 	};
 }
 
@@ -668,7 +680,8 @@ CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneRecallTest, "Cataclysm.OneOnOne.ARet
 }
 
 // ---------------------------------------------------------------------------
-// 11-13. A move that passes walls crosses the edge, and getting out ends it
+// 11-12. A move that passes walls crosses the edge, and getting out ends it.
+// 13. A move the player did not choose does not cross it
 // ---------------------------------------------------------------------------
 
 /**
@@ -751,30 +764,53 @@ CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneBehindTest, "Cataclysm.OneOnOne.Step
 	return true;
 }
 
-/** Test 13. A row's random teleport of 6 m, pinned east at its whole reach, takes the player from 5 m to 11 m. */
-CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneTeleportTest, "Cataclysm.OneOnOne.ARandomTeleportCanCrossTheEdge")
+/**
+ * Test 13. A ROW'S RANDOM TELEPORT NEVER TAKES THE PLAYER OUT, since they did not choose it: ruled by the coordinating
+ * session on 2026-12-21, and until then it crossed the edge. A teleport of 6 m, pinned east at its whole reach, from 5 m
+ * east of the centre. THE CONTROL, before the arena forms: the player stands 11 m from the centre. With the arena, and
+ * every draw that same point, the player stays. With each draw turned a third of the way round from the one before, the
+ * first point is refused and the second, inside, is taken. The arena stands after both.
+ */
+CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneTeleportTest, "Cataclysm.OneOnOne.ARandomTeleportNeverCrossesTheEdge")
 {
 	using namespace CataclysmOneOnOneTest;
 	CATACLYSM_ONE_ON_ONE_WORLD();
 
 	const FOneOnOnePinnedTeleport East(0.0f, 1.0f);
-	if (!TestTrue(TEXT("set-up: the teleport's two pins were found"), East.Found()))
+	if (!TestTrue(TEXT("set-up: the teleport's three pins were found"), East.Found()))
 	{
 		return false;
 	}
 	FOneOnOnePlayer Player(World);
 	ACataclysmEnemyCharacter* Carrier = OneOnOneCarrier(World);
-	if (!TestTrue(TEXT("set-up: a player and a carrier"), Player.IsUsable() && Carrier)
-		|| !TestNotNull(TEXT("set-up: the arena formed"), OneOnOneFormed(Carrier)))
+	if (!TestTrue(TEXT("set-up: a player and a carrier"), Player.IsUsable() && Carrier))
 	{
 		return false;
 	}
 
-	TestTrue(TEXT("the teleport moves the player"), Player.System->TeleportTheWearerRandomly(6.0f));
-	TestTrue(FString::Printf(TEXT("to outside the ring (%.0f cm)"), OneOnOneFromCentre(Player.Character)),
-			 OneOnOneFromCentre(Player.Character) > UCataclysmEnemyModifiers::OneOnOneRadiusCm);
+	TestTrue(TEXT("control: with no arena the teleport moves the player"), Player.System->TeleportTheWearerRandomly(6.0f));
+	TestEqual(TEXT("control: to 11 m from the centre"), OneOnOneFromCentre(Player.Character), 11.0f * OneOnOneMetre, 1.0f);
+	Player.Character->SetActorLocation(OneOnOneFormsAt);
+	if (!TestNotNull(TEXT("set-up: the arena formed"), OneOnOneFormed(Carrier)))
+	{
+		return false;
+	}
+
+	TestFalse(TEXT("**with the arena the same teleport does not move the player**"),
+			  Player.System->TeleportTheWearerRandomly(6.0f));
+	TestEqual(TEXT("who is where they stood"), static_cast<float>(FVector::Dist2D(Player.At(), OneOnOneFormsAt)), 0.0f,
+			  0.01f);
 	OneOnOneSteps(Carrier, 1);
-	TestTrue(TEXT("and the arena ends"), OneOnOneIsDown(Carrier, Player.Character));
+	TestTrue(TEXT("and the arena stands"), ACataclysmOneOnOneArena::Holding(Player.Character) == Carrier->OneOnOneArena.Get()
+			 && Carrier->OneOnOneArena.IsValid());
+
+	const FOneOnOnePinnedTeleport Turning(0.0f, 1.0f, /*Turn=*/120.0f);
+	TestTrue(TEXT("**when the next draw is a point inside, the teleport moves the player**"),
+			 Player.System->TeleportTheWearerRandomly(6.0f));
+	const FVector SecondDraw = OneOnOneFormsAt + FVector(-3.0f, 3.0f * FMath::Sqrt(3.0f), 0.0f) * OneOnOneMetre;
+	TestEqual(TEXT("to that point"), static_cast<float>(FVector::Dist2D(Player.At(), SecondDraw)), 0.0f, 1.0f);
+	OneOnOneSteps(Carrier, 1);
+	TestNotNull(TEXT("and the arena stands"), ACataclysmOneOnOneArena::Holding(Player.Character));
 	return true;
 }
 

@@ -232,10 +232,10 @@ bool FCataclysmBruteModelIsOnBeforeTheRockRegisters::RunTest(const FString&)
 	if (FSoftObjectPath(ACataclysmBruteCharacter::BodyMeshPath).TryLoad() == nullptr)
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("The Paragon Rampage pack "
-			"is not installed, so the Brute has no model to put on and its rock "
-			"still asks an empty mesh for the hand bone. Neither the model nor the "
-			"warnings are checked; that the count sees the warning, and that the "
-			"Brute spawns, are."));
+			"is not installed, so the Brute has no model to put on and does not "
+			"register its rock, which Cataclysm.MissingArt. checks. That the model "
+			"is on before the rock asks for the hand bone is not checked; that the "
+			"count sees the warning, and that the Brute spawns, are."));
 		return true;
 	}
 

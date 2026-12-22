@@ -14,6 +14,9 @@
  */
 
 #include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
@@ -604,3 +607,5 @@ bool FCataclysmWholeSwingTagsTest::RunTest(const FString&)
 	TestEqual(TEXT("CONTROL: the ranged skill's takes the axe's 0.8 s"), Throw->SecondsOfTheWholeSwing(), 0.8f, 0.0005f);
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

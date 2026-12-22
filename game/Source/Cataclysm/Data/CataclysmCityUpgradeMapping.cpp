@@ -4,6 +4,7 @@
 
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 #include "Items/CataclysmDropRoll.h"
 
@@ -137,7 +138,7 @@ bool UCataclysmCityUpgradeMapping::HasTier(const FCataclysmCityUpgradeRow& Row, 
 
 const UDataTable* UCataclysmCityUpgradeMapping::LoadGeneratedTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, TableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(TableAssetPath);
 	if (!Table)
 	{
 		// Naming both scripts, because the two failures look the same from

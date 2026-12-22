@@ -69,6 +69,7 @@
 // For a thrall's burn, laid only by a creature the player commands. Issue #2784.
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 #include "GameplayEffect.h"
 #include "TimerManager.h"
@@ -419,8 +420,6 @@ const TCHAR* UCataclysmSkillEffects::CrowdControlResistanceStat =
 	TEXT("crowd_control_resistance");
 const TCHAR* UCataclysmSkillEffects::KnockbackSuppressedStat =
 	TEXT("knockback_suppressed");
-const TCHAR* UCataclysmSkillEffects::PinSuppressedStat =
-	TEXT("pin_suppressed");
 
 const TCHAR* UCataclysmSkillEffects::BurnRowName = TEXT("DoT_Burn");
 const TCHAR* UCataclysmSkillEffects::BleedRowName = TEXT("DoT_Bleed");
@@ -446,7 +445,7 @@ const TCHAR* UCataclysmSkillEffects::StatusEffectTableAssetPath =
 
 const UDataTable* UCataclysmSkillEffects::LoadStatusEffectTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, StatusEffectTableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(StatusEffectTableAssetPath);
 	if (!Table)
 	{
 		UE_LOG(LogCataclysm, Error,
@@ -5831,17 +5830,6 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 	{
 		NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 		return false;
-	}
-
-	// A TARGET THAT CANNOT BE ROOTED IS NOT PINNED, and keeps whatever pin it already carries. The War vow options'
-	// second slice, 2026-11-25: Unstoppable's "you cannot be ... rooted", with a pin counted as the root. Asked of the
-	// target through the pipeline, as `ApplyKnockback` asks its flag, and before anything is applied.
-	if (const UCataclysmAbilitySystemComponent* Held = Cast<UCataclysmAbilitySystemComponent>(Defender))
-	{
-		if (Held->StatForSkill(FName(PinSuppressedStat), FGameplayTagContainer(), 0.0f) > 0.0f)
-		{
-			return false;
-		}
 	}
 
 	// THE STRONGEST APPLICATION WINS, which the project owner ruled on

@@ -5,6 +5,7 @@
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Empire/CataclysmSeedMix.h"
 #include "Engine/DataTable.h"
 #include "Items/CataclysmDropRoll.h"
@@ -608,7 +609,7 @@ int64 UCataclysmForge::CombineGoldFor(int32 Rung, int32 DifficultyTier)
 
 const UDataTable* UCataclysmForge::LoadOperationsTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, OperationsTableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(OperationsTableAssetPath);
 	if (Table == nullptr)
 	{
 		UE_LOG(LogCataclysm, Error,

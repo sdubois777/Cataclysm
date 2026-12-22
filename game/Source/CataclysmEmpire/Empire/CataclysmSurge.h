@@ -759,6 +759,26 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	int32 HollowStacksOnto(int32 CityStacks) const;
 
 	/**
+	 * How many Void stacks CLEARING this dungeon takes off the city it stands
+	 * on: `UCataclysmSurgeScheduler::VoidStacksAClearRemoves` for an ordinary
+	 * dungeon the Void sent, `VoidStacksAHollowsClearRemoves` for a Hollow, and
+	 * none for any other.
+	 *
+	 * A PORT OF `Simulation._void_stacks_a_clear_removes`, since 2026-12-21. The
+	 * owner agreed that day to "Clearing a Void dungeon removes 1 stack from
+	 * its city. Clearing a Hollow removes 3."
+	 *
+	 * THE SAME FOR EVERY ORDINARY VOID DUNGEON, whatever it would have added and
+	 * whatever its sub-type, a Siege and a Scout Parties bonus dungeon included,
+	 * so a player has one number to remember. A bonus dungeon is one the Void
+	 * sent, and the owner's sentence names no exception.
+	 *
+	 * WHAT THE RULE TAKES OFF AND NOT WHAT THE CITY HAS TO GIVE: a city holding
+	 * fewer goes to none. See `UCataclysmEmpireMap::RemoveVoidStacks`.
+	 */
+	int32 VoidStacksItsClearRemoves() const;
+
+	/**
 	 * WHETHER SCOUT PARTIES DISCOVERED IT: a bonus dungeon, "an extra dungeon that appears on the same city", which
 	 * threatens nothing (issue #2741 slice 9, the coordinating session's rulings of 2026-11-21 and V15 to V19 of
 	 * 2026-11-22). ALWAYS `Basic` (V18). Its timer counts down like any other, and when it runs out, or the player dies
@@ -1097,6 +1117,20 @@ public:
 	 * `FCataclysmDungeon::HollowStacksOnto`.
 	 */
 	static constexpr int32 HollowCannotEraseBelow = 8;
+
+	/**
+	 * How many Void stacks clearing an ordinary Void dungeon takes off its city,
+	 * and how many clearing a Hollow does. The owner's decision of 2026-12-21.
+	 * `config.void_stacks_a_clear_removes` and
+	 * `config.void_stacks_a_hollows_clear_removes`. See
+	 * `FCataclysmDungeon::VoidStacksItsClearRemoves`.
+	 *
+	 * COPIES, AND THE SIMULATION IS THE ORIGINAL.
+	 * `tools/tests/test_void_stacks_in_the_model_and_in_the_game.py` reads both
+	 * back out of this header and compares them with the model's.
+	 */
+	static constexpr int32 VoidStacksAClearRemoves = 1;
+	static constexpr int32 VoidStacksAHollowsClearRemoves = 3;
 
 	/**
 	 * How much a wave slot sent by this Cataclysm wants this city.

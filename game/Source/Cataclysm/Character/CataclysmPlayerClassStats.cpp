@@ -481,10 +481,6 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Set Stance's "cannot be knocked back", above zero meaning held, read
 		// by UCataclysmSkillEffects::ApplyKnockback. Issue #1755.
 		TEXT("knockback_suppressed"),
-		// Unstoppable's "cannot be rooted", a pin counted as the root, above zero
-		// meaning held, read by UCataclysmSkillEffects::ApplyPin. The War vow
-		// options' second slice, 2026-11-25.
-		TEXT("pin_suppressed"),
 		// The block's two figures, read in UCataclysmDamageCalculation::Resolve
 		// at the block step: the share a block removes, on a base of 50 that
 		// `EngineSuppliedBases` states, and the chance it removes all of the hit.
@@ -902,7 +898,7 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// until the owner's Bulwark tree edit of 2026-12-21 removed it.)
 		TEXT("blocked_damage_added_to_next_retaliation"),
 		// Absorb and Return's share for a big hit, read by UCataclysmRetaliation::AmountFor while a big hit is paid
-		// for; and Eternal Hunger's cap and decay, read by UCataclysmAbilitySystemComponent::NoteLeechHealed and
+		// for; and Open Wounds' cap and decay, read by UCataclysmAbilitySystemComponent::NoteLeechHealed and
 		// DecayLeechAbsorb. The War vow options' third slice, V3a, 2026-11-25. No gameplay attribute and no base.
 		TEXT("retaliation_for_big_hits"),
 		TEXT("leech_overheal_absorb_percent_of_maximum_health"),
@@ -917,6 +913,13 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("lethal_hit_paid_from_fervour"),
 		// And Last Resort's cap, read by UCataclysmAbilitySystemComponent::ApplyPoolAction. The same edit.
 		TEXT("fervour_spent_heal_cap_percent"),
+		// Three of the owner's Berserker tree edit, 2026-12-21, none with a gameplay attribute or a base: Unstoppable's
+		// count, read by UCataclysmAbilitySystemComponent::GrantAttacksCountedAtFullFervour when an attack begins at a
+		// full pool; Vital Strikes' flag, read by UCataclysmVitalAttributeSet where a blow takes its critical strike
+		// chance; and Iron Will's share of the damage past an enemy's life, read by UCataclysmLeech::NoteHit.
+		TEXT("attacks_counted_at_full_fervour"),
+		TEXT("every_blow_is_critical"),
+		TEXT("overkill_leeched_as_life_percent"),
 		TEXT("max_health_increases_count_twice"),
 		// Magnum Opus's flag, read by ACataclysmMinion::EldestGadgetCastsEverySkillFor at each skill use. V4b,
 		// 2026-11-25. No gameplay attribute.
@@ -961,8 +964,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// How many projectiles are added to the one a projectile skill fires,
 		// read by UCataclysmProjectileSkill::ExtraProjectilesWithRows where the
 		// skill fires, with the skill's tags. Ruled 2026-10-12: "Skills get +1-4
-		// to projectile count". A whole number, rounded where it is read. No
-		// gameplay attribute and no base.
+		// to projectile count". AND THE BOLTS ADDED TO EACH SHOT OF A BALLISTA OR A
+		// BOLT TURRET, read by ACataclysmMinion::ExtraBoltsOfAShot (issue #3267). A
+		// whole number, rounded where it is read. No gameplay attribute and no base.
 		TEXT("projectile_count"),
 		// How many projectiles each projectile of a skill splits into at the
 		// first enemy it does not pass through, read by
@@ -1276,8 +1280,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("consume_spread_cone_metres"),
 		// How far a stab from behind moves its user to the next enemy, in metres, read by
 		// UCataclysmStrikeSkill::MovesBehindNextCmWithRows after each swing, with the skill's tags: "An Emberpierce from
-		// behind moves you behind the nearest other enemy within 6 meters" (DEM-DAG-H-2, accepted 2026-12-19). No
-		// gameplay attribute and no base.
+		// behind moves you behind the nearest other enemy you can see within 6 meters" (DEM-DAG-H-2, accepted
+		// 2026-12-19). No gameplay attribute and no base.
 		TEXT("rear_hit_moves_behind_next_metres"),
 		// Whether a flicker's arrivals go to the enemy nearest the aim, read by
 		// UCataclysmMovementSkill::ArrivesNearestAimWithRows at each arrival, with the skill's tags: "Everywhere at Once
