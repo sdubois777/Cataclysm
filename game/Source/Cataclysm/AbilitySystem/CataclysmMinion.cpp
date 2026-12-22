@@ -4186,9 +4186,7 @@ bool ACataclysmMinion::StartPlayersSkillFromHere(AActor* Player, const FCataclys
 const TCHAR* ACataclysmMinion::SkillTrapTypeName = TEXT("SkillTrap");
 const TCHAR* ACataclysmMinion::TrapArmingSpeedStat = TEXT("trap_arming_speed");
 const TCHAR* ACataclysmMinion::TrapTriggerRadiusStat = TEXT("trap_trigger_radius");
-const TCHAR* ACataclysmMinion::TrapsArmInstantlyStat = TEXT("traps_arm_instantly");
 const TCHAR* ACataclysmMinion::TrapArmingSecondsAddedStat = TEXT("trap_arming_seconds_added");
-const TCHAR* ACataclysmMinion::TrapArmingSecondsLessPerOtherTrapStat = TEXT("trap_arming_seconds_less_per_other_trap");
 
 namespace
 {
@@ -4243,36 +4241,17 @@ float ACataclysmMinion::GrownBlastRadiusCm(float RadiusCm, const FGameplayTagCon
 float ACataclysmMinion::SkillTrapArmingSecondsFor(const AActor* Player, const FGameplayTagContainer& TrapTags,
 												  const ACataclysmMinion* Self)
 {
-	// HAIR TRIGGER AT 5 POINTS: AT ONCE, whatever else is held (the C1 plan, ruled 2026-11-25: it beats Delayed Fuse).
-	if (SkillTrapTimingFigureOf(Player, TrapsArmInstantlyStat, TrapTags) > 0.0f)
-	{
-		return 0.0f;
-	}
-
 	// FASTER IS A RATE, so the seconds are divided by one plus the increases, as "Gadgets fire 20%-40% faster" divides a
 	// gadget's clock. 60% faster arms in 1/1.6 of a second. DELAYED FUSE'S EXTRA SECOND IS ADDED FIRST (ruled), so
-	// arming speed shortens the whole delay.
+	// arming speed shortens the whole delay: with Hair Trigger's 100% beside it a trap arms in (1 + 1) / 2 of a second, and
+	// in half a second with Hair Trigger alone (the owner's approval of 2026-12-21; until then Hair Trigger armed it at once).
 	// A W8 TRAP STARTS FROM ITS ROW'S OWN `ArmingSeconds` WHEN IT STATES ONE (issue #2972, slice WS3), changed by every
 	// figure below as the machinery's second is: Proximity Mine's 0.5 s, Gut Wire's nought.
 	const float Stated = (Self && Self->bSkillTrapCastsItsOwnRow && Self->SkillTrapOwnRow.Params.TrapArmingSeconds >= 0.0f)
 		? Self->SkillTrapOwnRow.Params.TrapArmingSeconds
 		: SkillTrapArmSeconds;
-	const float Seconds = (Stated + SkillTrapTimingFigureOf(Player, TrapArmingSecondsAddedStat, TrapTags))
+	return (Stated + SkillTrapTimingFigureOf(Player, TrapArmingSecondsAddedStat, TrapTags))
 		/ (1.0f + SkillTrapIncreasesOf(Player, TrapArmingSpeedStat, TrapTags));
-
-	// VOLATILE CASING: LESS FOR EACH OTHER TRAP STANDING, after the division, counted when this one is placed or rearmed,
-	// and never below the floor by it (a time already under the floor is left as it is).
-	const float LessPerOther = SkillTrapTimingFigureOf(Player, TrapArmingSecondsLessPerOtherTrapStat, TrapTags);
-	if (LessPerOther <= 0.0f)
-	{
-		return Seconds;
-	}
-	int32 Others = 0;
-	for (const ACataclysmMinion* Each : SkillTrapsOf(Player))
-	{
-		Others += Each != Self ? 1 : 0;
-	}
-	return FMath::Max(FMath::Min(Seconds, SkillTrapArmingFloorSeconds), Seconds - LessPerOther * Others);
 }
 
 void ACataclysmMinion::BeginSkillTrapArming(float Seconds)
@@ -4354,12 +4333,9 @@ float ACataclysmMinion::SkillTrapTriggerRadiusCmFor(const AActor* Player, const 
 	// reach, which `Spawn` lengthens by "Gadgets have 20%-40% increased attack range" because a trap carries
 	// `Type.Deployable`: the radius is the constant of T2 and this stat alone.
 	//
-	// AND BY ITS "MORE", since 2026-11-25: Overwhelming Presence's "trap trigger radius is doubled" is 100% more, the
-	// coordinating session's ruling, so it doubles whatever the increases make the radius, as its "50% more trap damage"
-	// beside it does. `MultiplierForStatAgainst` is `(1 + increases) * more` with `1 + increases` floored at nought.
-	// ONE DIFFERENCE FROM THE OLD READ: `SkillTrapIncreasesOf` floored the increases themselves at nought, so a net
-	// reduction of the radius was ignored; now it shrinks the radius. No row reduces it (2026-11-25). With no "more" row
-	// and no net reduction, the figure is the old one.
+	// ASKED THROUGH `MultiplierForStatAgainst`, `(1 + increases) * more` with `1 + increases` floored at nought, so a net
+	// reduction would shrink the radius. No row reduces it or states a "more" of it: the one that did, Overwhelming
+	// Presence's "trap trigger radius is doubled", went with the owner's approval of 2026-12-21.
 	const UCataclysmAbilitySystemComponent* Theirs =
 		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
 	// AND FROM `BaseCm`, the constant of T2 for every trap but a W8 trap stating its row's own radius (issue #2972).
@@ -5127,8 +5103,7 @@ ACataclysmMinion* ACataclysmMinion::PlaceSkillTrap(AActor* Player, ECataclysmAbi
 		Placed->SetLifeSpan(0.0f);
 	}
 	Placed->SkillTrapSlot = Slot;
-	// ARMED AT ITS EXACT TIME, by a timer (the C1 plan, ruled 2026-11-25). The slot is set above, so `SkillTrapsOf` counts
-	// this trap and Volatile Casing passes over it as `Self`.
+	// ARMED AT ITS EXACT TIME, by a timer (the C1 plan, ruled 2026-11-25).
 	Placed->BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, Placed->TypeTags, Placed));
 	// ITS RESERVE, and the spendable Fervour cut to what is left. NONE FOR A TRAP CALCULATED CHAOS PLACED.
 	Placed->bSkillTrapUnreserved = bUnreserved;

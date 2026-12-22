@@ -914,7 +914,11 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: 1156 SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21, `tools/reapply_berserker_tree_edit_workbook.py`): Iron Will,
 #: Vital Strikes and Crimson Pact each go from one row to two, Unstoppable from three to one, and Weaving, Thick Skin,
 #: Cut and Run and Eternal Hunger keep their counts.
-AUTHORED_ROWS = 1156
+#: 1157 SINCE THE OWNER'S SABOTEUR TREE EDIT (2026-12-21, `tools/reapply_saboteur_tree_edit_workbook.py`): Overwhelming
+#: Presence, Mechanical Familiar and Army of One each go to one row (from two, four and four); Symbiosis, Persistent
+#: Systems, Volatile Mixture, Death Ground, Reinforced Frame, Field Engineer, Combat Engineer and Trapsmith each gain one;
+#: every other node rewritten keeps its count, the Ritualist's eight among them.
+AUTHORED_ROWS = 1157
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1997,23 +2001,19 @@ CONDITION_WORDS = {
     "killing_blow_was_bleed_or_poison": ("die from your bleed or poisons", None),
     # THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25. Sentry Network's "while
     # within 15 meters of at least one active gadget"; Ambush's "enemies that
-    # have not yet triggered one of your traps"; Overcautious's "while any of your
-    # gadgets are under attack", whose 2 seconds the sentence does not state (the
-    # coordinating session's ruling that "under attack" lasts 2 seconds after a
-    # gadget takes a hit), so the words are listed against that one value and any
-    # other is refused; and Overwhelming Presence's "While your Fervour has no
-    # room to reserve another trap".
+    # have not yet triggered one of your traps"; and Overcautious's "for 2 seconds
+    # after one of your gadgets is hit", as the owner's Saboteur tree edit of
+    # 2026-12-21 states what "while any of your gadgets are under attack" meant.
     "own_gadget_within_metres": ("of at least one active gadget", "{value:g} meters"),
     "target_not_yet_triggered_your_trap": ("have not yet triggered one of your traps", None),
-    "seconds_after_gadget_struck": ("gadgets are under attack", {2.0: "under attack"}),
-    "no_room_for_a_trap": ("no room to reserve another trap", None),
+    "seconds_after_gadget_struck": ("after one of your gadgets is hit", "for {value:g} seconds"),
     # AND THE SABOTEUR'S GADGET CONDITIONS OF THE WAR TREES' WINDOW 2 (2026-11-28). Siege Mode's "Once you have stood
     # still for 3 seconds", the player's own stillness before the bonus begins; Last Stand Protocol's "When a gadget is
-    # reduced below 25% HP ... for 5 seconds", the window after the gadget fell; and Jury Rigged's "until repaired to
-    # full HP", which compares nothing.
+    # reduced below 25% HP ... for 5 seconds", the window after the gadget fell; and Jury Rigged's "while it is below
+    # full HP" (its words since the owner's Saboteur tree edit of 2026-12-21), which compares nothing.
     "player_stationary_for_seconds": ("stood still for", "{value:g} second"),
     "gadget_fell_below_quarter_within_seconds": ("reduced below 25% hp", "for {value:g} second"),
-    "gadget_reprieved_below_full_health": ("until repaired to full hp", None),
+    "gadget_reprieved_below_full_health": ("while it is below full hp", None),
 
     # THE CONDITIONS THE DEMONIC TREE REWORK OF 2026-11-24 PUT ON A PASSIVE ROW
     # FOR THE FIRST TIME. Each was already known to the generator and the game;
@@ -2657,8 +2657,8 @@ SCALE_WORDS = {
     # any of its phrases will do.
     # AND Endless Spite's "for every 10 Fervour currently held" (slice D,
     # 2026-11-24), a second word set beside the first.
-    # AND Mechanical Familiar's "+1% bonus damage and +5% bonus HP per 10
-    # Fervour" (the Saboteur's rows, 2026-11-25).
+    # AND "per 10 Fervour", first for Mechanical Familiar (the Saboteur's rows,
+    # 2026-11-25), whose rows are gone since the owner's edit of 2026-12-21.
     "class_resource_held": ([(("fervour you", "fervour held"),), ("fervour currently held",), ("per 10 fervour",)],
                             "{value:g} fervour", "each point of fervour"),
     "health_owed": (("for every", "owe"), "{value:g}%", None),
@@ -2765,6 +2765,9 @@ SCALE_WORDS = {
     "minions_held": (("minion", ("you have", "alive")),
                      ("for every {value:g} minions", "{value:g} or more minions"),
                      "each minion"),
+    # THE SAME COUNT WITHOUT THE CHARACTER'S TRAPS AND GADGETS, the Ritualist's eight nodes and options since the owner's
+    # Saboteur tree edit of 2026-12-21 (the answer to its question 7). Every one of them counts single minions.
+    "minions_held_besides_devices": (("each minion you have, not counting traps and gadgets",), None, None),
 
     # A ROW'S OWN STACKS AND ITS HITS IN A ROW ON ONE ENEMY, the two counts a
     # passive row's event grants since the passive row port (2026-11-24), first
@@ -2895,21 +2898,22 @@ SCALE_WORDS = {
                    ("{value:g} maximum health", "{value:,g} maximum hp"), None),
     # THE SCALES SLICE D PUT ON A PASSIVE ROW FOR THE FIRST TIME, 2026-11-24.
     # Iron Constitution's "Gain HP equal to 10% of your Armor value" (1 for every
-    # 10 armour); Army of One's "Each active gadget" and Mobile Armory's "for each
-    # active gadget"; Saturation's "for each of your active traps".
+    # 10 armour); and Mobile Armory's "for each active gadget".
     # AND WRATH INCARNATE'S "increased by 1% for every 100 Armor you have" (R18, written 2026-11-25).
     # AND FLESH FORTRESS'S "for every 50 Armor you would have had" (R16, the War trees' engine slice E3, 2026-11-27).
     "armor": ([("of your armor",), ("armor you have",), ("armor you would have had",)],
               ("{value:g}%", "every {value:g} armor"), None),
     # AND EFFICIENT DESIGN'S "for each other gadget you have active" (the War trees' window 2, 2026-11-28, as the
     # coordinator reworded it that day), a second word set: the reserve is read as a gadget is placed, so the gadgets
-    # then active are the others.
-    "gadgets_active": ([("active gadget",), ("other gadget you have active",)], None, "each active gadget"),
+    # then active are the others. AND COMBAT ENGINEER'S "for each gadget you have active" (the owner's Saboteur tree edit,
+    # 2026-12-21).
+    "gadgets_active": ([("active gadget",), ("other gadget you have active",), ("each gadget you have active",)], None,
+                       "each active gadget"),
     # AND SNAP BACK'S "while you have at least one active trap" (2026-11-25), the
     # trap count capped at one step, which is exactly "at least one"; and SUPPORT
-    # NETWORK'S "for each active trap on the battlefield" the same day.
-    "traps_active": ([("active traps",), ("at least one active trap",), ("each active trap",)], None,
-                     "for each of your active traps"),
+    # NETWORK'S "for each active trap on the battlefield" the same day. AND VOLATILE
+    # CASING'S "for each trap you have active" (the owner's Saboteur tree edit, 2026-12-21).
+    "traps_active": ([("at least one active trap",), ("each active trap",), ("each trap you have active",)], None, None),
     # A ROW'S OWN STACK, ON A PASSIVE ROW FOR THE FIRST TIME (the Saboteur's
     # device conditions, 2026-11-25): Sprung's "for 3 seconds after one of your
     # traps is triggered" and Emergency Protocol's "for 5 seconds when a gadget is
@@ -3047,6 +3051,8 @@ OWN_STACK_EVENT_WORDS = {
     "gadget_destroyed": ("gadget is destroyed",),
     # Razor Instincts' "after placing a trap or gadget", one event for either.
     "device_placed": ("placing a trap or gadget",),
+    # AND TRAPSMITH'S "after you place a trap" (the owner's Saboteur tree edit, 2026-12-21).
+    "trap_placed": ("after you place a trap",),
     # AND THE DEATH LINE'S THREE, since the bundle 3 merge (2026-11-25): Kill Chain's kills, Burnt Offering's "after you
     # spend 10 or more Fervour at once", and Avenging Dead's "When a hit takes more than 5% of your maximum health".
     "kill": ("kills within",),
@@ -3400,10 +3406,10 @@ VALUE_FORMS = {
     # EACH FORM CARRIES THE WORDS THAT FOLLOW ITS OWN NUMBER, which is what
     # keeps the two apart inside one sentence. A bare "{value:g}" would match
     # either number anywhere in the line, so a workbook that swapped the 1 and
-    # the 5 would still pass. "1 per second" and "5 when one" cannot be
+    # the 5 would still pass. "1 per second" and "5 when a minion" cannot be
     # satisfied by each other's rule.
     "fervour_from_minions": "{value:g} per second",
-    "fervour_on_minion_death": "{value:g} when one",
+    "fervour_on_minion_death": "{value:g} when a minion",
 
     # A DISTANCE, WHICH IS THE FOURTH FORM AND THE FIRST ONE MEASURED IN SPACE.
     # Issue #1047. Reprisal Wave reads "strikes every enemy within 4 METRES", so
@@ -3730,9 +3736,8 @@ VALUE_FORMS = {
     # 5 seconds", "costs 10 Fervour", "+3% increased damage per point"; "within 3
     # seconds deals bonus damage equal to 5% per point of your maximum Fervour".
     "crit_armor_removed_in_wrath": "armor reduction of {value:g}% per point",
-    # VOLATILE CASING, the Saboteur's trap timing, 2026-11-25: "reduces the arming delay of all your other
-    # traps by 0.1 seconds per point".
-    "trap_arming_seconds_less_per_other_trap": "by {value:g} seconds per point",
+    # VOLATILE MIXTURE, the owner's Saboteur tree edit of 2026-12-21: "leave a burning patch for 2 seconds".
+    "trap_burning_patch_seconds": "a burning patch for {value:g} seconds",
     # THIN AIR, the Saboteur rework's slice (a), 2026-12-02: "enemies more than 10 metres away cannot target you".
     "cannot_be_targeted_beyond_metres_while_moving": "more than {value:g} metres away cannot target you",
     "crit_armor_fervour_cost": "drain an additional {value:g} Fervour",
@@ -3751,7 +3756,7 @@ VALUE_FORMS = {
     # Deployment's "by 1 per point" and "Once every 15 seconds"; Reinforced Housing's "costs 15 Fervour, reduced by 1
     # Fervour per point"; Calculated Chaos's "drains 5 Fervour per second"; and Concealed's "stunned for 1 second".
     # SINCE THE SABOTEUR REWORK'S SLICE (b), 2026-12-03: Steady Power's "reserves 2 more Fervour", and Reinforced
-    # Housing's "reserves 15 more Fervour while it stands, reduced by 1 per point", where it cost 15.
+    # Housing's "reserves 15 more Fervour once, reduced by 1 per point", where it cost 15.
     "gadget_empower_cost_less": "by {value:g} per point",
     "gadget_empower_free_every_seconds": "every {value:g} seconds",
     "gadget_extra_reserve": "reserves {value:g} more Fervour",
@@ -3795,11 +3800,15 @@ VALUE_IN_WORDS = {
     ("Ritualist_keystone_a_kB", "minions_replicate_your_auras"): ("each one replicates your auras", 1.0),
     ("Ritualist_keystone_a_kA", "minion_death_takes_nearest_enemy"):
         ("it possesses the nearest non boss enemy", 1.0),
-    ("Saboteur_basic_gadget_mid_007", "gadget_survives_lethal_once"): ("your gadgets cannot be destroyed", 1.0),
-    ("Saboteur_basic_gadget_deep_002", "coordinated_strike_all_gadgets"):
-        ("this effect triggers for all active gadgets simultaneously", 1.0),
+    ("Saboteur_basic_gadget_mid_007", "gadget_survives_lethal_once"): ("it stays at 1 hp instead", 1.0),
+    ("Saboteur_basic_gadget_deep_002", "coordinated_strike_all_gadgets"): ("all your gadgets do", 1.0),
+    # THE OWNER'S SABOTEUR TREE EDIT (2026-12-21), three flags: Mechanical Familiar, Field Engineer and Combat Engineer.
+    ("Saboteur_keystone_gadget_deep_001", "gadgets_evade_with_your_evasion"):
+        ("your gadgets evade hits with your own evasion chance", 1.0),
+    ("Saboteur_basic_gadget_stem_001", "gadget_skills_never_wait"): ("while you are using another skill", 1.0),
+    ("Saboteur_basic_gadget_deep_001", "gadget_shots_pass_through_walls"): ("shots pass through walls", 1.0),
     ("Saboteur_basic_gadget_sus_003", "gadget_power_surge"): ("your gadgets build a charge over time", 1.0),
-    ("Saboteur_keystone_trap_ql", "trap_most_active"): ("you may only have one active trap at a time", 1.0),
+    ("Saboteur_keystone_trap_ql", "trap_most_active"): ("only one trap you placed can stand at a time", 1.0),
     ("Saboteur_keystone_trap_deep_001", "trap_last_surprise"): ("when your last active trap is triggered", 1.0),
     # THE WAR TREES' ENGINE SLICES E1 TO E3 (2026-11-27): flags at 1, each a clause that switches a rule on, and
     # Bloodied's "tripled", a More of 200.
@@ -3942,14 +3951,9 @@ VALUE_IN_WORDS = {
     # DEATHMARK'S "costs 10 Fervour, reduced by 1 per point": the -1 a point
     # beside the 10 once (2026-11-25).
     ("Berserker_crit_004", "deathmark_fervour_cost", "", "flat", "0"): ("reduced by 1 per point", -1.0),
-    # OVERWHELMING PRESENCE'S "trap trigger radius is doubled", 100% more by the
-    # coordinating session's ruling of 2026-11-25 (a true doubling).
-    ("Saboteur_keystone_trap_qty", "trap_trigger_radius"): ("radius is doubled", 100.0),
-    # THE SABOTEUR'S TRAP TIMING, 2026-11-25 (the C1 plan): Hair Trigger's "At 5
-    # points: Traps arm instantly", a flag; Delayed Fuse's "a 1 second additional
+    # THE SABOTEUR'S TRAP TIMING, 2026-11-25 (the C1 plan): Delayed Fuse's "a 1 second additional
     # arming delay", one second, and its "cannot be accidentally triggered ...
-    # during the arming period", a flag.
-    ("Saboteur_basic_trunk_001", "traps_arm_instantly"): ("traps arm instantly", 1.0),
+    # during the arming period", a flag. Both stand further down.
     # THE OWNER'S BERSERKER TREE EDIT (2026-12-21). VITAL STRIKES' "is always a critical strike", a flag.
     ("Berserker_capstone_25", "every_blow_is_critical"): ("is always a critical strike", 1.0),
     # UNSTOPPABLE'S "one for every 25 maximum Fervour you have": one attack for each step of its scale.
@@ -3985,10 +3989,10 @@ VALUE_IN_WORDS = {
     ("Bulwark_capstone_200", "healing_received"): ("the healing you receive are doubled", 100.0),
     # AND ITS "your increases to Maximum HP count twice", a flag (V3b, 2026-11-25).
     ("Bulwark_capstone_200", "max_health_increases_count_twice"): ("your increases to maximum hp count twice", 1.0),
-    # BAITED AND TRAIL OF WIRE, the Saboteur's First and Second Oaths (V4a, 2026-11-25): action rows, keyed by their
-    # empty stat and condition. Baited's value is the taunt's seconds; Trail of Wire's is 100, always.
+    # BAITED, the Saboteur's First Oath (V4a, 2026-11-25): an action row, keyed by its empty stat and condition. Its
+    # value is the taunt's seconds. (Trail of Wire's row, the Second Oath's, leaves a copy that lasts its value in seconds
+    # since the owner's edit of 2026-12-21, and `ACTION_VALUE_FORMS` has the words.)
     ("Saboteur_capstone_25", "", ""): ("for 4 seconds", 4.0),
-    ("Saboteur_capstone_50", "", ""): ("the last trap you placed is placed again", 100.0),
     # COUNTERFIRE AND MAGNUM OPUS, the Saboteur's Third and Final Oaths (V4b, 2026-11-25): Counterfire's value is 100%
     # of a gadget's shot, which the sentence says as "a gadget fires at it"; Magnum Opus is a flag.
     ("Saboteur_capstone_100", "", ""): ("a gadget fires at it", 100.0),
@@ -4561,7 +4565,8 @@ ACTION_VALUE_FORMS = {
     "retaliation_pulse": ("for {value:g}% of",),
     "frenzy_chain": ("for {value:g}% damage",),
     "taunt_enemies_near_trap": ("for {value:g} seconds",),
-    "copy_last_trap_at_kill": ("lasts {value:g} seconds",),
+    # SATURATION, TRAIL OF WIRE AND WHERE THEY FALL, one action since the owner's Saboteur tree edit of 2026-12-21.
+    "copy_last_trap": ("lasts {value:g} seconds",),
     "crossfire": ("at {value:g}% of its damage",),
     "titanfall": ("for {value:g} seconds",),
     "apply_status": ("{value:g}% chance",),
@@ -4622,8 +4627,8 @@ ACTION_VALUE_FORMS = {
     "strike_strongest_near": ("{value:g}% weapon damage", "{value:g}% of your weapon damage"),
     # THE SABOTEUR'S GADGET ACTIONS OF THE WAR TREES' WINDOW 2 (2026-11-28), as their sentences write them: Scrap and
     # Rebuild's "ready 2 seconds sooner per point", Overcharge's "consumes 2 Fervour per point", Overclock's "drains 2
-    # Fervour per point", Volatile Construction's "+15% of its maximum HP per point" and Coordinated Strike's "+8% bonus
-    # damage per point".
+    # Fervour per point", Volatile Construction's "+15% of its maximum HP per point" and Coordinated Strike's "for 8% more
+    # damage per point" (its words since the owner's edit of 2026-12-21).
     "gadget_move_cooldown_cut": ("ready {value:g} seconds sooner",),
     # COLOSSUS, the War weapon skills' slice WS1 (issue #2972, 2026-11-28): the 25 is the potency at an empty pool,
     # "scaling down to 25% potency at minimum Fervour".
@@ -4633,7 +4638,7 @@ ACTION_VALUE_FORMS = {
     "gadget_empowered": ("reserves {value:g} Fervour",),
     "gadget_overclocked": ("reserves {value:g} Fervour",),
     "gadget_explodes_for_share_of_maximum_health": ("+{value:g}% of its maximum HP",),
-    "gadgets_attack_hit_enemy": ("+{value:g}% bonus damage",),
+    "gadgets_attack_hit_enemy": ("for {value:g}% more damage per point",),
 }
 
 #: THE WORDS A ROW SIZED BY ITS EVENT'S AMOUNT MUST SIT ON, by its Fraction Of.
@@ -4682,10 +4687,9 @@ ACTION_VALUE_IN_WORDS = {
     # gadget", the whole rule (100), as `GADGETS_PULLED_TO_PLACED_ACTION` in the generator describes it.
     ("Saboteur_keystone_gadget_dep", "gadgets_pulled_to_placed"): ("all other active gadgets are pulled", 100.0),
     # THE WAR LINE'S ACTIONS WHOSE NUMBER IS WORDS, since the bundle 3 merge (2026-11-25): Frenzy's reset of the
-    # movement skill (100, the whole cooldown), the Saboteur's trap placed again and Counterfire's answer (100, always),
-    # and Scrap Mines' "at double damage" (200).
+    # movement skill (100, the whole cooldown), Counterfire's answer (100, always), and Scrap Mines' "at double damage"
+    # (200).
     ("Berserker_capstone_25", "cooldown_reset_movement"): ("immediately resets the cooldown", 100.0),
-    ("Saboteur_capstone_50", "place_last_trap_again"): ("is placed again", 100.0),
     ("Saboteur_capstone_100", "counterfire"): ("is answered by one of your traps", 100.0),
     ("Saboteur_capstone_50", "scrap_mine"): ("at double damage", 200.0),
     # THOUSAND CUTS, the Death trees' slice C6e (2026-11-25): "moves you straight
@@ -5064,10 +5068,12 @@ def test_a_node_that_takes_something_away_is_actually_tested(effects):
 #: it", which `ACataclysmMinion::BoltedMoreMultiplier` applies to a bolted gadget's every attack as a multiplier of its
 #: own (one plus the percent times the gadgets in it), for the same reason.
 #: AND `trap_reuse_more_percent` SINCE THE WAR TREES' WINDOW 2 (2026-11-28): Reinforced Housing's "At 5 points: Each
-#: subsequent trigger deals 20% more damage than the last", which the engine compounds onto each later triggering of a
+#: earlier trigger gives it 20% more damage, up to 100% more", which the engine puts on each later triggering of a
 #: reused trap as a multiplier of its own, for the same reason.
+#: AND `trap_replaces_oldest_more_percent` SINCE THE OWNER'S SABOTEUR TREE EDIT (2026-12-21): Overwhelming Presence's "the
+#: new trap deals 50% more damage", which the engine puts on that trap alone as a multiplier of its own.
 FLAT_STATS_THAT_MULTIPLY = frozenset({"debuffed_enemies_deal_less_percent", "bolted_more_percent_per_gadget",
-                                      "trap_reuse_more_percent"})
+                                      "trap_reuse_more_percent", "trap_replaces_oldest_more_percent"})
 
 
 #: See `test_the_bucket_matches_the_nodes_own_wording`.
@@ -5109,7 +5115,11 @@ MULTIPLIED_BY_THE_ENGINE = frozenset({("Necromancer_capstone_200", 1),
                                       # Fervour per point to reach each ... threshold", a flat percent the engine
                                       # multiplies each threshold's figure by, 1 less the share
                                       # (`FervourThresholdsReachedFor`).
-                                      ("SoulCollector_basic_a_c0", 0)})
+                                      ("SoulCollector_basic_a_c0", 0),
+                                      # The owner's Saboteur tree edit (2026-12-21): Coordinated Strike's "for 8% more
+                                      # damage per point" (gadgets_attack_hit_enemy), a More the engine applies to the
+                                      # gadgets' attack.
+                                      ("Saboteur_basic_gadget_deep_002", 0)})
 
 #: A more-bucket row whose sentence says it multiplies in a word rather than as
 #: "N% more", by node and capstone option, with that word. NOT ADDED TO
@@ -5641,8 +5651,9 @@ def test_at_least_one_effect_is_scoped_by_a_tag(effects):
     )
 
 
-#: A NODE SENTENCE'S THRESHOLD CLAUSE, "At 4 points: ...". Issue #1755.
-AT_N_POINTS = re.compile(r"\bAt (\d+) points:")
+#: A NODE SENTENCE'S THRESHOLD CLAUSE, "At 4 points: ...". Issue #1755. AND "From 6 points: ...", Tinkerer's since the
+#: owner's Saboteur tree edit of 2026-12-21, whose figure is paid again for each point from that one on.
+AT_N_POINTS = re.compile(r"\b(?:At|From) (\d+) points:")
 
 #: A NODE SENTENCE'S STEP CLAUSE, "... for every 2 points". It was the shape of
 #: the project owner's rule of 2026-11-24 (question 4 of the Masochist audit): a
@@ -5746,7 +5757,7 @@ FIXED_FROM_THE_FIRST_POINT = frozenset({
     ("Bulwark_basic_jg_t1_002", ""),
     ("Bulwark_basic_tw_stem_004", "retaliation_radius_metres"),
     # AND THE WAR TREES' WINDOW 2 (2026-11-28), each one figure whatever the points: Steady Power's "Each active gadget
-    # reserves 2 more Fervour while it stands" (the 4% beside it is the per-point one; until the Saboteur rework's slice
+    # reserves 2 more Fervour while it stands" (the 0.5% beside it is the per-point one; until the Saboteur rework's slice
     # (b), 2026-12-03, it drained 1 a second); Overcharge's and Overclock's "+10% ... per Fervour reserved" and "+10%
     # attack speed for each Fervour reserved", whose "per point" is in the Fervour the action already multiplies; and
     # Reinforced Housing's reserve of 15, from which its own stat takes 1 a point.
@@ -5788,10 +5799,6 @@ def test_a_row_from_n_points_is_on_a_node_whose_sentence_says_at_n_points(
                 and not int(float(other.get("MinPoints", 0) or 0)) for other in effects):
             continue
         said = [int(n) for n in AT_N_POINTS.findall(sentence)]
-        # AND "per point invested beyond N", whose first paid point is N + 1:
-        # Tinkerer, Min Points 7 and Per Point From 7, as the generator's
-        # `_per_point_from` describes it (the Saboteur's rows, 2026-11-25).
-        said += [int(n) + 1 for n in re.findall(r"per point invested beyond (\d+)", sentence)]
         # OR A STEP OF A "FOR EVERY N POINTS" SERIES, at a multiple of its N.
         steps = [int(n) for n in FOR_EVERY_N_POINTS.findall(sentence)]
         if min_points not in said and not any(min_points % n == 0 for n in steps):

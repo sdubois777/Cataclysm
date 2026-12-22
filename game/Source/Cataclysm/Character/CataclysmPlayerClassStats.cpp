@@ -1906,14 +1906,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// ACataclysmMinion::SkillTrapsDoNotExpireFor. No gameplay attribute and no
 		// base. (M1's trap cap bonus went with the cap, issue #2787.)
 		TEXT("traps_do_not_expire"),
-		// THE SABOTEUR'S TRAP TIMING, ruled by the coordinating session on 2026-11-25 (the C1 plan): Hair Trigger's
-		// instant arming, Delayed Fuse's extra second and Volatile Casing's seconds less for each other trap, read
-		// off the player with the trap's type tags by ACataclysmMinion::SkillTrapArmingSecondsFor; and Delayed
-		// Fuse's flag sparing a trap still arming, read with Type.Trap by ACataclysmMinion::SetOffSkillTrapsNear.
-		// No gameplay attribute and no base.
-		TEXT("traps_arm_instantly"),
+		// DELAYED FUSE'S TWO, ruled by the coordinating session on 2026-11-25 (the C1 plan): its extra arming second, read
+		// off the player with the trap's type tags by ACataclysmMinion::SkillTrapArmingSecondsFor; and its flag sparing a
+		// trap still arming, read with Type.Trap by ACataclysmMinion::SetOffSkillTrapsNear. No gameplay attribute and no
+		// base.
 		TEXT("trap_arming_seconds_added"),
-		TEXT("trap_arming_seconds_less_per_other_trap"),
 		TEXT("traps_not_set_off_while_arming"),
 		// How far a use of a row that places a trap throws it toward the aim, in metres, read by
 		// UCataclysmSkillTemplate::TrapThrownCm with the skill's tags where UCataclysmSkillTemplate::PlaceItsTrapInstead
@@ -2584,7 +2581,8 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			// AND BOTH HALVES OF THE RITUALIST'S GENERATOR. Issue #1518. Zero
 			// for every class, and the Ritualist tree's starting node is the
 			// only source of either: "1 per second for each minion you have,
-			// and 5 when one of them dies".
+			// not counting traps and gadgets, and 5 when a minion, trap or
+			// gadget of yours dies".
 			//
 			// THE RATE IS A SEPARATE STAT FROM `fervour_per_second` ABOVE, so
 			// that tree's `Binding Sigils` node -- "+2% increased Fervour
@@ -2594,9 +2592,10 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			// ordinary.
 			//
 			// THE RATE'S ATTRIBUTE STAYS AT ZERO even for a Ritualist holding
-			// the node, because its row carries the scale `minions_held` and a
-			// scaled bonus is worked out when it is asked for rather than
-			// folded in. The entry is still needed for the reason the two
+			// the node, because its row carries the scale
+			// `minions_held_besides_devices` and a scaled bonus is worked out
+			// when it is asked for rather than folded in. The entry is still
+			// needed for the reason the two
 			// below give: `ApplyTo` loops over THIS map, and a stat missing
 			// from it is dropped before `StatForSkill` could be asked.
 			{FString(UCataclysmFervour::FromMinionsStat),

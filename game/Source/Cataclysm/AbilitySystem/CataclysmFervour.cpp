@@ -597,7 +597,8 @@ float UCataclysmFervour::GainPerSecondStep(
 		FName(PerSecondStat), FGameplayTagContainer(), 0.0f);
 
 	// AND THE RITUALIST'S RATE, WHICH IS PER MINION RATHER THAN FLAT.
-	// Issue #1518: "1 per second for each minion you have".
+	// Issue #1518: "1 per second for each minion you have, not counting traps
+	// and gadgets".
 	//
 	// A SECOND STAT RATHER THAN A SECOND VALUE OF THE ONE ABOVE, so the
 	// Ritualist's `Binding Sigils` node -- "+2% increased Fervour gained from
@@ -606,9 +607,10 @@ float UCataclysmFervour::GainPerSecondStep(
 	// trees, so a character holding both nodes is ordinary.
 	//
 	// THE MINION COUNT IS NOT MULTIPLIED IN HERE. The row carries the scale
-	// `minions_held`, so `StatForSkill` has already multiplied the rate by how
-	// many minions the character is commanding, counted from the world at the
-	// moment of this call. A Ritualist commanding nothing gets zero out of this
+	// `minions_held_besides_devices`, so `StatForSkill` has already multiplied
+	// the rate by how many minions the character is commanding, counted from the
+	// world at the moment of this call, with its traps and gadgets left out
+	// (since 2026-12-21). A Ritualist commanding nothing gets zero out of this
 	// line and no special case is needed to make that true.
 	//
 	// ASKED FOR RATHER THAN READ OFF THE ATTRIBUTE, and the fallback is zero

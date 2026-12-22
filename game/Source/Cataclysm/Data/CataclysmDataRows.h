@@ -3182,8 +3182,8 @@ struct FCataclysmPassiveEffectRow : public FTableRowBase
 	 *
 	 * 0 KEEPS THE RULE OF ISSUE #1755: from `MinPoints`, `ValuePerPoint` once. A number from 1 up pays `ValuePerPoint`
 	 * for every point from that one on: Tempered Steel's "At 6 points: These bonuses are doubled while at maximum
-	 * Fervour" is `MinPoints` 6 and 1 here (all its points), and Tinkerer's "At 6 points: Gadgets remain active 20%
-	 * longer per point invested beyond 6" is `MinPoints` 7 and 7 here (the seventh and eighth). The generator refuses
+	 * Fervour" is `MinPoints` 6 and 1 here (all its points), and Tinkerer's "From 6 points: Your gadgets have 8%
+	 * increased HP for the sixth point and each one after it" is `MinPoints` 6 and 6 here. The generator refuses
 	 * it on a row with no `MinPoints`, and above it. `UCataclysmPassiveTree::PointsPaid` reads it.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Passive Effect", meta = (DataTableImportOptional))

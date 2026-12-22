@@ -3650,10 +3650,9 @@ namespace CataclysmPassiveConditionTest
 			|| Name == TEXT("dual_wielding")
 			|| Name == TEXT("in_wrath")
 			|| Name == TEXT("in_frenzy")
-			// THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25: the two that name a state. `own_gadget_within_metres` and
+			// THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25: the one that names a state. `own_gadget_within_metres` and
 			// `seconds_after_gadget_struck` compare their metres and seconds and are deliberately absent.
 			|| Name == TEXT("target_not_yet_triggered_your_trap")
-			|| Name == TEXT("no_room_for_a_trap")
 			// THE WAR TREES' SLICE E1 (2026-11-27): an ailment the target carries, and whether a Shield is held.
 			|| Name == TEXT("target_carries_bleed")
 			|| Name == TEXT("holding_shield")
@@ -10950,9 +10949,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFinalPactPerMinionTest,
 /**
  * `Ritualist_capstone_200` option 2, and the fault no count can see.
  *
- * THE OPTION: "Each minion you have grants you 4% more damage and 4% increased
- * Maximum Energy Shield." Three rows -- "damage" unqualified is attack damage
- * and spell damage in this project, so the damage half is two rows.
+ * THE OPTION: "Each minion you have, not counting traps and gadgets, grants you
+ * 4% more damage and 4% increased Maximum Energy Shield." Three rows --
+ * "damage" unqualified is attack damage and spell damage in this project, so
+ * the damage half is two rows.
  *
  * WHY THIS TEST EXISTS RATHER THAN THE ROW COUNTS. `AUTHORED_OPTIONS` in
  * `tools/tests/test_passive_effects_match_the_node_text.py` counts capstone
@@ -11075,9 +11075,10 @@ bool FCataclysmFinalPactPerMinionTest::RunTest(const FString&)
 										   "says \"more damage\""), Stat),
 					  static_cast<int32>(Row->Bucket),
 					  static_cast<int32>(ECataclysmStatBucket::More));
-			TestEqual(*FString::Printf(TEXT("%s scales per minion held"), Stat),
+			TestEqual(*FString::Printf(TEXT("%s scales per minion held, traps and "
+										   "gadgets left out"), Stat),
 					  static_cast<int32>(Row->Scale),
-					  static_cast<int32>(ECataclysmStatScale::PerMinionHeld));
+					  static_cast<int32>(ECataclysmStatScale::PerMinionHeldBesidesDevices));
 		}
 	}
 
@@ -11088,9 +11089,9 @@ bool FCataclysmFinalPactPerMinionTest::RunTest(const FString&)
 					   "\"increased Maximum Energy Shield\" and not \"more\""),
 				  static_cast<int32>(Shield->Bucket),
 				  static_cast<int32>(ECataclysmStatBucket::Increased));
-		TestEqual(TEXT("and scales per minion held"),
+		TestEqual(TEXT("and scales per minion held, traps and gadgets left out"),
 				  static_cast<int32>(Shield->Scale),
-				  static_cast<int32>(ECataclysmStatScale::PerMinionHeld));
+				  static_cast<int32>(ECataclysmStatScale::PerMinionHeldBesidesDevices));
 	}
 
 	return true;
@@ -11280,11 +11281,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveHollowCrownShieldTest,
 /**
  * `Ritualist_capstone_200` Hollow Crown on a real character. Issue #1973.
  *
- * "Each minion you have grants you 4% more damage and 4% increased Maximum
- * Energy Shield."
+ * "Each minion you have, not counting traps and gadgets, grants you 4% more
+ * damage and 4% increased Maximum Energy Shield."
  *
  * THIS ROW GRANTED NOTHING AT ALL UNTIL THIS CHANGE, and its two siblings
- * always worked. All three scale by `minions_held`, and a scaled row is never
+ * always worked. All three scale by the minions held
+ * (`minions_held_besides_devices` since 2026-12-21), and a scaled row is never
  * folded into its gameplay attribute -- it is worked out when something asks.
  * Attack damage and spell damage are asked for by their own per-skill lookups;
  * the maximum energy shield was read straight off the attribute by every reader
@@ -11349,8 +11351,8 @@ bool FCataclysmPassiveHollowCrownShieldTest::RunTest(const FString&)
 	TestEqual(TEXT("stated as an increase"), Shield->ValueKind,
 			  FString(TEXT("increased")));
 	TestEqual(TEXT("of four a point"), Shield->ValuePerPoint, 4.0f);
-	TestEqual(TEXT("scaled by how many minions are held"), Shield->Scale,
-			  FString(TEXT("minions_held")));
+	TestEqual(TEXT("scaled by how many minions are held, traps and gadgets left out"),
+			  Shield->Scale, FString(TEXT("minions_held_besides_devices")));
 
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
 	const float Bare = Player.AbilitySystem->MaximumEnergyShield();
@@ -12788,8 +12790,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveAttendantOnARealCharacterTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /** `Ritualist_basic_spine_010` Attendant: "+1% increased Spell Damage per point
- *  for each minion you have." Six points, 6% a minion. One minion against three
- *  is what separates "for each" from "while you have one". */
+ *  for each minion you have, not counting traps and gadgets." Six points, 6% a
+ *  minion. One minion against three is what separates "for each" from "while you
+ *  have one". */
 bool FCataclysmPassiveAttendantOnARealCharacterTest::RunTest(const FString&)
 {
 	using namespace CataclysmRitualistRowTest;
@@ -13858,7 +13861,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveRitualistGeneratorOnARealChara
 
 /**
  * `Ritualist_basic_spine_000` Fervour: "Your minions generate Fervour: 1 per
- * second for each minion you have, and 5 when one of them dies."
+ * second for each minion you have, not counting traps and gadgets, and 5 when a
+ * minion, trap or gadget of yours dies."
  *
  * THE SAME CHECKS `Cataclysm.Fervour.MinionsHeldGenerateFervourEverySecond` AND
  * `AMinionDyingGrantsFervour` MAKE, ON THE REAL ROWS. Those give the two rates
@@ -15719,7 +15723,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassivePressTheAdvantageRowTest,
  * `Ritualist_basic_a_b2` Press the Advantage, read out of the tables the game
  * loads. Issue #1515.
  *
- * "+2% increased Spell Damage per point for each minion you have."
+ * "+2% increased Spell Damage per point for each minion you have, not counting
+ * traps and gadgets."
  *
  * THROUGH THE TREE'S OWN ACCUMULATION AND THE STAT PIPELINE, the way the test of
  * The Final Pact's second option reads its rows, with the number of minions
@@ -15751,8 +15756,8 @@ bool FCataclysmPassivePressTheAdvantageRowTest::RunTest(const FString&)
 	TestEqual(TEXT("stated as an increase"), Effects[0]->ValueKind,
 			  FString(TEXT("increased")));
 	TestEqual(TEXT("of two a point"), Effects[0]->ValuePerPoint, 2.0f);
-	TestEqual(TEXT("for each minion held"), Effects[0]->Scale,
-			  FString(TEXT("minions_held")));
+	TestEqual(TEXT("for each minion held, traps and gadgets left out"),
+			  Effects[0]->Scale, FString(TEXT("minions_held_besides_devices")));
 	TestEqual(TEXT("one minion at a time"), Effects[0]->ScaleStep, 1.0f);
 
 	FCataclysmPassiveAllocation Allocation;
@@ -15770,7 +15775,7 @@ bool FCataclysmPassivePressTheAdvantageRowTest::RunTest(const FString&)
 	const auto IncreasesWith = [SpellDamage](int32 Minions)
 	{
 		FCataclysmStatConditions State;
-		State.MinionsHeld = Minions;
+		State.MinionsHeldBesidesDevices = Minions;
 		return UCataclysmStatPipeline::Evaluate(
 			100.0f, *SpellDamage, FGameplayTagContainer(), State).SumOfIncreases;
 	};
@@ -16565,7 +16570,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveFedByTheFallenRowTest,
  * issue #1515) with the tier's option that scales with the minions held, and the owner's answer that day that the
  * per-minion damage reduction is capped at 20%.
  *
- * "You take 1% less damage for each minion you have, up to 20% less."
+ * "You take 1% less damage for each minion you have, not counting traps and gadgets, up to 20% less."
  *
  * The row, its cap in the `ScaleMaxSteps` column, and the modifier it becomes: worth 1% less a minion and stopping at
  * 20 minions. Fed by the Fallen's stat, `fervour_on_enemy_death_nearby`, is still read and still tested by hand in
@@ -16594,7 +16599,8 @@ bool FCataclysmPassiveFedByTheFallenRowTest::RunTest(const FString&)
 	TestEqual(TEXT("stated as more"), Row->ValueKind, FString(TEXT("more")));
 	TestEqual(TEXT("of minus one"), Row->ValuePerPoint, -1.0f);
 	TestEqual(TEXT("under no condition"), Row->Condition, FString());
-	TestEqual(TEXT("scaled by the minions held"), Row->Scale, FString(TEXT("minions_held")));
+	TestEqual(TEXT("scaled by the minions held, traps and gadgets left out"), Row->Scale,
+			  FString(TEXT("minions_held_besides_devices")));
 	TestEqual(TEXT("one minion a step"), Row->ScaleStep, 1.0f);
 	TestEqual(TEXT("and capped at twenty steps"), Row->ScaleMaxSteps, 20);
 
@@ -16607,9 +16613,9 @@ bool FCataclysmPassiveFedByTheFallenRowTest::RunTest(const FString&)
 		return false;
 	}
 	FCataclysmStatConditions Ten;
-	Ten.MinionsHeld = 10;
+	Ten.MinionsHeldBesidesDevices = 10;
 	FCataclysmStatConditions ThirtyMinions;
-	ThirtyMinions.MinionsHeld = 30;
+	ThirtyMinions.MinionsHeldBesidesDevices = 30;
 	TestEqual(TEXT("ten minions make 10% less"),
 			  UCataclysmStatPipeline::ScaledValue((*Gained)[0], Ten), -10.0f, 0.001f);
 	TestEqual(TEXT("and thirty make 20% less, the ceiling"),
@@ -19982,7 +19988,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveSetThePackOnRowTest,
 /**
  * `Ritualist_capstone_100` option 1, Set the Pack On, from its row, on a real
  * Ritualist. Issue #1515. "Enemies you have damaged in the last 2 seconds take
- * 3% more damage from your minions for each minion you have", since the demonic
+ * 3% more damage from your minions for each minion you have, not counting traps
+ * and gadgets", since the demonic
  * tree rework of 2026-11-24 made it the tier's option that scales with the
  * minions held; it was a flat 25% more until then. TWO IMPS ARE HELD when the
  * multiplier is read, so the struck reading is the unstruck one times 1 + 2 x 3%.
@@ -20043,7 +20050,8 @@ bool FCataclysmPassiveSetThePackOnRowTest::RunTest(const FString&)
 	TestEqual(TEXT("against enemies you damaged"), Row->Condition,
 			  FString(TEXT("target_damaged_by_you_within_seconds")));
 	TestEqual(TEXT("in the last 2 seconds"), Row->ConditionValue, 2.0f, 0.001f);
-	TestEqual(TEXT("for each minion held"), Row->Scale, FString(TEXT("minions_held")));
+	TestEqual(TEXT("for each minion held, traps and gadgets left out"), Row->Scale,
+			  FString(TEXT("minions_held_besides_devices")));
 	if (!TestTrue(*FString::Printf(TEXT("of a figure above nothing: %.1f"),
 								   Row->ValuePerPoint),
 				  Row->ValuePerPoint > 0.0f))
@@ -21947,8 +21955,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHollowCrownDamageTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ritualist_capstone_200` option 2, Hollow Crown: "Each minion you have grants
- * you 4% more damage". The tree filled to 200, the option chosen against no
+ * `Ritualist_capstone_200` option 2, Hollow Crown: "Each minion you have, not
+ * counting traps and gadgets, grants you 4% more damage". The tree filled to 200, the option chosen against no
  * option, with the same minions, so only the option's rows differ. More, so a
  * multiplier: three minions, 1.12, on attack damage and on spell damage.
  */

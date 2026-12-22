@@ -21338,19 +21338,15 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * THE SABOTEUR'S TRAP TIMING, ruled 2026-11-25 (the C1 plan): four figures of the player's, each against a control
-	 * without it.
-	 * - `traps_arm_instantly` (`ACataclysmMinion::SkillTrapArmingSecondsFor`): one second without it, none with it.
-	 * - `trap_arming_seconds_added` (the same reader): one second without it, two with 1 of it.
-	 * - `trap_arming_seconds_less_per_other_trap` (the same reader): with a second trap of the player's standing, one
-	 *   second without it, three quarters with 0.25 of it.
+	 * DELAYED FUSE'S TWO FIGURES, ruled 2026-11-25 (the C1 plan), each against a control without it.
+	 * - `trap_arming_seconds_added` (`ACataclysmMinion::SkillTrapArmingSecondsFor`): one second without it, two with 1 of it.
 	 * - `traps_not_set_off_while_arming` (`ACataclysmMinion::SetOffSkillTrapsNear`): an unarmed trap is passed over with
 	 *   it, and recorded without it. The flagged call comes first, since a recorded trap joins the chain and is never
 	 *   chosen again in it.
 	 *
 	 * WHAT THIS DOES NOT REACH. A trap arming or set off by them: `Cataclysm.SaboteurTrapTiming.`.
 	 */
-	void ProbeTrapTiming(FAutomationTestBase& Test, int32 Which)
+	void ProbeTrapTiming(FAutomationTestBase& Test, bool bSpares)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -21362,18 +21358,11 @@ namespace CataclysmStatExemptionTest
 			FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false));
 		const float Plain = ACataclysmMinion::SkillTrapArmSeconds;
 
-		if (Which <= 1)
+		if (!bSpares)
 		{
 			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
 			Test.TestEqual(TEXT("control: with no row a trap arms in its ruled second"),
 						   ACataclysmMinion::SkillTrapArmingSecondsFor(Fighter.Actor, TrapTags), Plain, 0.0001f);
-			if (Which == 0)
-			{
-				GrantFlat(Fighter.Actor, ACataclysmMinion::TrapsArmInstantlyStat, 1.0f);
-				Test.TestEqual(TEXT("with traps_arm_instantly it arms at once, so SkillTrapArmingSecondsFor reads it"),
-							   ACataclysmMinion::SkillTrapArmingSecondsFor(Fighter.Actor, TrapTags), 0.0f, 0.0001f);
-				return;
-			}
 			GrantFlat(Fighter.Actor, ACataclysmMinion::TrapArmingSecondsAddedStat, 1.0f);
 			Test.TestEqual(TEXT("with 1 of trap_arming_seconds_added it arms in two, so SkillTrapArmingSecondsFor reads it"),
 						   ACataclysmMinion::SkillTrapArmingSecondsFor(Fighter.Actor, TrapTags), Plain + 1.0f, 0.0001f);
@@ -21400,24 +21389,6 @@ namespace CataclysmStatExemptionTest
 			ACataclysmMinion::PlaceSkillTrap(Player, ECataclysmAbilitySlot::Heavy, FVector(300.0f, 0.0f, 0.0f));
 		if (!Test.TestNotNull(TEXT("a trap is placed"), First))
 		{
-			return;
-		}
-
-		if (Which == 2)
-		{
-			ACataclysmMinion* Second =
-				ACataclysmMinion::PlaceSkillTrap(Player, ECataclysmAbilitySlot::Heavy, FVector(600.0f, 0.0f, 0.0f));
-			if (!Test.TestNotNull(TEXT("a second trap is placed"), Second))
-			{
-				return;
-			}
-			Test.TestEqual(TEXT("control: with a second trap standing and no row, the first arms in its second"),
-						   ACataclysmMinion::SkillTrapArmingSecondsFor(Player, TrapTags, First), Plain, 0.0001f);
-			GrantFlats(Player, {{Converted, 1.0f},
-								{FName(ACataclysmMinion::TrapArmingSecondsLessPerOtherTrapStat), 0.25f}});
-			Test.TestEqual(TEXT("with 0.25 of trap_arming_seconds_less_per_other_trap it arms in three quarters, so "
-								"SkillTrapArmingSecondsFor reads it"),
-						   ACataclysmMinion::SkillTrapArmingSecondsFor(Player, TrapTags, First), Plain - 0.25f, 0.0001f);
 			return;
 		}
 
@@ -24263,11 +24234,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("blood_price_percent_of_maximum_fervour"),
 			 [](FAutomationTestBase& Test) { ProbeSkullDeathmarkBlood(Test, 7); }},
 			{TEXT("blood_price_seconds"), [](FAutomationTestBase& Test) { ProbeSkullDeathmarkBlood(Test, 8); }},
-			// THE SABOTEUR'S TRAP TIMING, 2026-11-25 (the C1 plan).
-			{TEXT("traps_arm_instantly"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 0); }},
-			{TEXT("trap_arming_seconds_added"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 1); }},
-			{TEXT("trap_arming_seconds_less_per_other_trap"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 2); }},
-			{TEXT("traps_not_set_off_while_arming"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 3); }},
+			// DELAYED FUSE'S TWO, 2026-11-25 (the C1 plan).
+			{TEXT("trap_arming_seconds_added"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, false); }},
+			{TEXT("traps_not_set_off_while_arming"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, true); }},
 			// PROXIMITY MINE THROWN, WAR-DAG-S-3, 2026-12-09.
 			{TEXT("trap_thrown_metres"), &ProbeTrapThrownMetres},
 			{TEXT("buff_ground_thrown_metres"), &ProbeBuffGroundThrownMetres},

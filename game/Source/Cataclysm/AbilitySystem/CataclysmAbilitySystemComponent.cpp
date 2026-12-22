@@ -2262,10 +2262,6 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithEnemiesInReach(
 	// here, beside the other readings a row has to ask for, so every lookup that builds its state through this function
 	// -- `StatForSkill` and the rest -- answers the scale without a change of its own.
 	bool bWantsIncreasedMovementSpeed = false;
-	// AND WHETHER A ROW ASKS IF THE POOL HAS ROOM FOR ANOTHER TRAP. The Saboteur's device conditions, 2026-11-25,
-	// Overwhelming Presence. Filled here for the reason the movement speed reading is: it asks a stat of every slot, so
-	// only a lookup that needs it pays for it.
-	bool bWantsTrapRoom = false;
 	// AND WHETHER A ROW SCALES BY THE CLASS RESOURCE'S MAXIMUM. The War vow options' second slice, 2026-11-25, Titan and
 	// Unbridled. Filled here for the movement speed reading's reason: the maximum is a pipeline pass of its own.
 	bool bWantsMaximumClassResource = false;
@@ -2278,11 +2274,6 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithEnemiesInReach(
 		if (Modifier.Scale == ECataclysmStatScale::PerPointOfMaximumClassResource)
 		{
 			bWantsMaximumClassResource = true;
-		}
-		if (Modifier.Condition == ECataclysmStatCondition::NoRoomForATrap
-			|| Modifier.Condition2 == ECataclysmStatCondition::NoRoomForATrap)
-		{
-			bWantsTrapRoom = true;
 		}
 
 		// EITHER CONDITION MAY ASK, since issue #1833 gave a row a second one.
@@ -2321,13 +2312,6 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithEnemiesInReach(
 				WidestMinions = FMath::Max(WidestMinions, Modifier.ReachMetres);
 			}
 		}
-	}
-
-	// NO ROW ASKING FOR THE TRAP ROOM ASKS IT OF ITSELF: the slot flags and the reserve reductions it reads carry no
-	// such condition, so this cannot ask without end.
-	if (bWantsTrapRoom)
-	{
-		State.bNoRoomForATrap = HasNoRoomForATrap();
 	}
 
 	// THE CLASS RESOURCE'S MAXIMUM WITH ITS ROWS COUNTED, ONLY WHEN A ROW ASKS: Ragnarok's doubling, under "Two-handed
@@ -4635,29 +4619,6 @@ bool UCataclysmAbilitySystemComponent::TriggeredATrapOfOtherThan(const UAbilityS
 	// triggering of the same trap is not (the coordinating session's ruling of 2026-11-25).
 	const FTrapTriggering* First = TrapsPlayer ? FirstTrapTriggeredOf.Find(TrapsPlayer) : nullptr;
 	return First && !(First->Trap == Trap && First->Triggering == Triggering);
-}
-
-bool UCataclysmAbilitySystemComponent::HasNoRoomForATrap() const
-{
-	const AActor* Avatar = GetAvatarActor();
-	if (!Avatar)
-	{
-		return false;
-	}
-	bool bAnyTrapSlot = false;
-	for (const ECataclysmAbilitySlot Slot : CataclysmAbilitySlots::All())
-	{
-		if (!SlotIsASkillTrap(Slot))
-		{
-			continue;
-		}
-		bAnyTrapSlot = true;
-		if (UCataclysmCommand::HasRoomToReserve(Avatar, ACataclysmMinion::SkillTrapReserveFor(Avatar, Slot)))
-		{
-			return false;
-		}
-	}
-	return bAnyTrapSlot;
 }
 
 void UCataclysmAbilitySystemComponent::NoteResourceConsumed(float Amount,

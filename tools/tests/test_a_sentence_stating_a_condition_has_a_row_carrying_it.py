@@ -151,8 +151,6 @@ EXPRESSED_ANOTHER_WAY = {
     ("Masochist_keystone_fc_kA", "0", "class_resource_points_above"):
         "the same, and already strictly above, as this condition is: flagged since the Soul Collector tree's slice 3 "
         "added the condition (2026-12-20)",
-    ("Saboteur_basic_trap_stem_001", "0", "while_moving"):
-        "Trapsmith at 4, 'placed while moving', is true with no row: the War line's C1/C5 entry says so",
     ("Saboteur_basic_trunk_004", "0", "seconds_after_dodge"):
         "Slippery's 'After successfully evading, gain 3 Fervour' is a class_resource row on the dodge event itself "
         "(tools/reapply_saboteur_slippery_workbook.py), found missing by this check and built in window death3-w1's "

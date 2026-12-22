@@ -1605,8 +1605,8 @@ namespace CataclysmCommandTest
 	 *
 	 * THE RATE CARRIES THE SCALE AND THE DEATH BONUS DOES NOT, which is the
 	 * whole difference between the two halves. `game/Data/PassiveEffects.csv`
-	 * writes the first with `minions_held` in its Scale column and the second
-	 * with nothing, and this builds the same two modifiers by hand.
+	 * writes the first with `minions_held_besides_devices` in its Scale column and
+	 * the second with nothing, and this builds the same two modifiers by hand.
 	 */
 	void GiveRitualistGenerator(FScopedCaster& Commander, float PerMinion,
 								float OnDeath, float IncreasePercent = 0.0f)
@@ -1615,7 +1615,7 @@ namespace CataclysmCommandTest
 		Rate.Bucket = ECataclysmStatBucket::Flat;
 		Rate.Source = ECataclysmModifierSource::PassiveKeystone;
 		Rate.Value = PerMinion;
-		Rate.Scale = ECataclysmStatScale::PerMinionHeld;
+		Rate.Scale = ECataclysmStatScale::PerMinionHeldBesidesDevices;
 		Rate.ScaleStep = 1.0f;
 
 		FCataclysmStatModifier Death;
@@ -1681,7 +1681,7 @@ namespace CataclysmCommandTest
 		Rate.Bucket = ECataclysmStatBucket::Flat;
 		Rate.Source = ECataclysmModifierSource::PassiveKeystone;
 		Rate.Value = PerMinion;
-		Rate.Scale = ECataclysmStatScale::PerMinionHeld;
+		Rate.Scale = ECataclysmStatScale::PerMinionHeldBesidesDevices;
 		Rate.ScaleStep = 1.0f;
 
 		FCataclysmStatInputs RateInputs;
@@ -1726,7 +1726,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRitualistRateTest,
 bool FCataclysmRitualistRateTest::RunTest(const FString&)
 {
 	// THE RITUALIST'S GENERATOR, FIRST HALF. Issue #1518: "1 per second for
-	// each minion you have".
+	// each minion you have, not counting traps and gadgets".
 	using namespace CataclysmCommandTest;
 
 	UWorld* World = MakeWorldThatHasBegunPlay();

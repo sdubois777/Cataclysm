@@ -28,6 +28,7 @@ import without_the_berserker_tree_edit  # noqa: E402
 import without_the_bulwark_tree_edit  # noqa: E402
 import without_the_every_point_pays_batch  # noqa: E402
 import without_the_saboteur_rework  # noqa: E402
+import without_the_saboteur_tree_edit  # noqa: E402
 
 #: THE WORKBOOK AND THE TREE FILES WITH THE SABOTEUR REWORK TAKEN OUT: its slice (b), 2026-12-03, rewrote Steady Power's,
 #: Overcharge's, Overclock's, Rapid Deployment's and Hot Deploy's rows and Reinforced Housing's sentence, which these two
@@ -106,6 +107,9 @@ def test_every_node_had_no_row_before_this_script():
         # AND ONE THE OWNER'S BERSERKER TREE EDIT (the same day) REWROTE holds that edit's.
         if node in without_the_berserker_tree_edit.REPLACED_NODES:
             wanted = without_the_berserker_tree_edit.rows_now(node)
+        # AND ONE THE OWNER'S SABOTEUR TREE EDIT (the same day) REWROTE holds that edit's.
+        if node in without_the_saboteur_tree_edit.REPLACED_NODES:
+            wanted = without_the_saboteur_tree_edit.rows_now(node)
         assert sum(1 for row in effects if row["Node"] == node) == len(wanted), node
 
 
@@ -140,6 +144,8 @@ def test_the_generated_csv_holds_every_row_once():
         replaced = replaced or without_the_bulwark_tree_edit.replaced(node, 0, row)
         # AND ONE THE OWNER'S BERSERKER TREE EDIT (the same day) REPLACED.
         replaced = replaced or without_the_berserker_tree_edit.replaced(node, 0, row)
+        # AND ONE THE OWNER'S SABOTEUR TREE EDIT (the same day) REPLACED.
+        replaced = replaced or without_the_saboteur_tree_edit.replaced(node, 0, row)
         assert written.count(wanted) == (0 if replaced else 1), wanted
 
 
@@ -205,9 +211,10 @@ def test_the_generated_node_table_holds_the_ruled_sentences():
         described = {row["Name"]: row["Description"] for row in csv.DictReader(handle)}
     for each in sentences.SENTENCES:
         # THE REWORK'S OWN SENTENCE where it rewrote this one: Reinforced Housing's, slice (b).
-        # AND THE OWNER'S BULWARK AND BERSERKER TREE EDITS' (2026-12-21) where they rewrote one.
+        # AND THE OWNER'S BULWARK, BERSERKER AND SABOTEUR TREE EDITS' (2026-12-21) where they rewrote one.
         now = without_the_bulwark_tree_edit.sentence_now(without_the_saboteur_rework.sentence_now(each.after))
         now = without_the_berserker_tree_edit.sentence_now(now)
+        now = without_the_saboteur_tree_edit.sentence_now(now)
         assert described[f"{each.tree}_{each.node}"] == now, each.ruling
 
 

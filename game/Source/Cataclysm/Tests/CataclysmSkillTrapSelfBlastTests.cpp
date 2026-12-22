@@ -406,7 +406,8 @@ namespace CataclysmTrapSelfBlastTest
 
 	/**
 	 * "When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the triggering enemy"
-	 * at its normal blow within 10 m, layer 6's row, with no count and no window.
+	 * at its normal blow within 10 m, layer 6's row, with no count and no window, and without the wait of a second it has had
+	 * since 2026-12-21.
 	 */
 	FCataclysmPoolAction TrapSelfBlastGadgetShotRow()
 	{

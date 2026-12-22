@@ -4,6 +4,9 @@
 while, or for some seconds after, something happens to the player's traps and gadgets. These tests hold that the
 workbook and the generated table are in the state the script writes, that it is idempotent, that it refuses a node
 somebody changed since, and that it adds the two columns a row's own stack needs to a sheet that lacks them.
+
+THE OWNER'S SABOTEUR TREE EDIT OF 2026-12-21 replaced Overwhelming Presence's two rows and removed their condition, so the
+script runs here on a workbook without that edit, and the generated table is held not to hold those two.
 """
 from __future__ import annotations
 
@@ -20,7 +23,15 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import reapply_war_saboteur_devices_workbook as rows  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_bulwark_tree_edit  # noqa: E402
+import without_the_saboteur_tree_edit  # noqa: E402
+
+
+def _workbook() -> pathlib.Path:
+    """The real workbook with the owner's tree edits of 2026-12-21 taken out: the Saboteur's rewrote rows this script wrote,
+    and the script refuses a node or option holding rows it did not write."""
+    return without_the_bulwark_tree_edit.workbook()
 ROW_COUNT = 13
 
 
@@ -84,7 +95,7 @@ def test_overwhelming_presence_doubles_the_radius_as_a_more():
 
 
 def test_the_workbook_holds_the_rows():
-    report = rows.apply(WORKBOOK, check_only=True)
+    report = rows.apply(_workbook(), check_only=True)
     assert report[-1] == "every row is already written; nothing written", report
 
 
@@ -97,17 +108,23 @@ def test_the_generated_csv_holds_the_rows():
                     row["Scale"], number(row["ScaleStep"]), number(row["ScaleMaxSteps"]), number(row["MinPoints"]),
                     row["ActionEvent"], number(row["StackSeconds"]), row["Condition"],
                     number(row["ConditionValue"])) for row in csv.DictReader(handle)]
+    gone = []
     for node, _, wanted in rows.NODES:
         for row in wanted:
             key = (node, row.stat, row.kind, float(row.value), row.tags or "", row.scale or "", float(row.step or 0),
                    float(row.cap or 0), float(row.min_points or 0), row.action_event or "",
                    float(row.stack_seconds or 0), row.cond or "", float(row.cond_value or 0))
-            assert written.count(key) == 1, key
+            if without_the_saboteur_tree_edit.replaced(node, 0, row):
+                gone.append((node, row.stat))
+                assert written.count(key) == 0, key
+            else:
+                assert written.count(key) == 1, key
+    assert gone == [("Saboteur_keystone_trap_qty", "minion_damage"), ("Saboteur_keystone_trap_qty", "trap_trigger_radius")]
 
 
 def _workbook_without_the_rows(tmp_path, drop_columns: tuple[str, ...] = ()) -> pathlib.Path:
     copy = tmp_path / "workbook.xlsx"
-    shutil.copy(WORKBOOK, copy)
+    shutil.copy(_workbook(), copy)
     book = openpyxl.load_workbook(copy)
     sheet = book[rows.base.SHEET]
     header = [cell.value for cell in sheet[1]]

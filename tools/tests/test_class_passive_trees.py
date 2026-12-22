@@ -312,13 +312,18 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # NODES_RELYING_ON_THE_WIDENED_RULE rise by one.
 # 106 SINCE THE OWNER'S BERSERKER TREE EDIT (2026-12-21): Unstoppable's "Attacks counted this way do not add more", the
 # word as ordinary English, so only this count rises.
-STRINGS_CONTAINING_THE_WORD = 106
+# 111 SINCE THE OWNER'S SABOTEUR TREE EDIT (2026-12-21): Saturation's, Mechanical Familiar's, Army of One's and
+# Synchronized's "no more than once a second", the word as ordinary English, and Coordinated Strike's "8% more damage per
+# point", a magnitude, so this count rises by five and the two below by one.
+STRINGS_CONTAINING_THE_WORD = 111
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 # 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
 # 54 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): Titan's Blood's "10% more Maximum HP", as
 # STRINGS_CONTAINING_THE_WORD says.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 54
+# 55 SINCE THE OWNER'S SABOTEUR TREE EDIT (2026-12-21): Coordinated Strike's "8% more damage", as
+# STRINGS_CONTAINING_THE_WORD says.
+STRINGS_USING_IT_AS_A_MAGNITUDE = 55
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.
@@ -404,7 +409,10 @@ BOTH_MAGNITUDE_WORDS = re.compile(
 # 25 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): the Bulwark's Second Oath, for its option Titan's Blood, "you
 # have 10% more Maximum HP, up to 50% more" for every 10 seconds in combat. A separate multiplier: the approved sentence
 # says "more", and its row is a More of 10 on maximum health a step.
-NODES_RELYING_ON_THE_WIDENED_RULE = 25
+# 26 SINCE THE OWNER'S SABOTEUR TREE EDIT (2026-12-21): Coordinated Strike, whose gadget "also attacks that enemy for 8%
+# more damage per point". A separate multiplier: the approved sentence says "more", and the engine multiplies that one
+# attack by it.
+NODES_RELYING_ON_THE_WIDENED_RULE = 26
 
 
 def tree_path(tree_name: str) -> pathlib.Path:

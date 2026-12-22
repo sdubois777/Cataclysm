@@ -3561,9 +3561,10 @@ public:
 	 * This character's maximum energy shield, asked for rather than read.
 	 *
 	 * WHY THIS EXISTS. Issue #1973. `Ritualist_capstone_200#3`, the third row of
-	 * Hollow Crown -- "Each minion you have grants you 4% more damage and 4%
-	 * increased Maximum Energy Shield" -- scales `max_energy_shield` by
-	 * `minions_held`, and a SCALED row is deliberately not folded into its
+	 * Hollow Crown -- "Each minion you have, not counting traps and gadgets,
+	 * grants you 4% more damage and 4% increased Maximum Energy Shield" -- scales
+	 * `max_energy_shield` by the minions held (`minions_held_besides_devices`
+	 * since 2026-12-21), and a SCALED row is deliberately not folded into its
 	 * gameplay attribute: it is worked out when something asks for it.
 	 * `UCataclysmPlayerClassStats` says so in its own words. Nothing asked, so
 	 * the attribute held the unscaled figure and a Ritualist taking that capstone
@@ -7407,14 +7408,6 @@ public:
 							  int32 BlowsTriggering = 0, float BlowsMadeRoomMorePercent = 0.0f) const;
 
 	/**
-	 * Whether this character's Fervour has no room to reserve another skill trap: at least one slot is converted into a
-	 * trap (`SlotIsASkillTrap`), and none of them could reserve one more (`UCataclysmCommand::HasRoomToReserve` with
-	 * `ACataclysmMinion::SkillTrapReserveFor`). The Saboteur's device conditions, 2026-11-25, for Overwhelming Presence.
-	 * Read by `WithEnemiesInReach` only when a row asks `NoRoomForATrap`, since it asks a stat of every slot.
-	 */
-	bool HasNoRoomForATrap() const;
-
-	/**
 	 * TRAPS LAYER 2, THE BASIC ATTACK'S TRAP. Ruled 2026-10-21 by the coordinating session (L1, L2), for "Your basic
 	 * attack is converted into a placeable trap. When triggered, it fires your basic attack at the nearest enemy. Scales
 	 * off trap damage. Shares your basic attack cooldown across all placed copies." Its press is the click on an enemy,
@@ -7682,8 +7675,8 @@ public:
 	 * Until then J2 left War's Bolt Turret and Ballista out.
 	 *
 	 * ONE ACTION on `trap_triggered` (J10), for "When a trap is triggered near an active gadget, the gadget fires an
-	 * immediate bonus shot at the triggering enemy" (value 100, Event Value 10: the nearest gadget within 10 m of the
-	 * trap, J1) and "For every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing
+	 * immediate bonus shot at the triggering enemy, no more than once a second" (value 100, Event Value 10: the nearest
+	 * gadget within 10 m of the trap, J1) and "For every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing
 	 * 200%-400% of its normal damage" (value 200 to 400, a "more" on that one shot, J6; Event Value nought, any distance,
 	 * J5; Every Nth 3 with no window, one count per player, forced triggers included, emptied at death, J4). AT THE
 	 * TRIGGER'S TRIGGERING ENEMY (J3): none, dead or gone, no shot. A TRIGGER COOLDOWN ONLY WHERE THE ROW STATES ONE (until

@@ -31,10 +31,9 @@
  *
  * TWO KINDS OF PLAYER. Razor Instincts, Sentry Network and Overcautious are read through THE GENERATED TABLE, as the game
  * loads it: a War player allocated the node and refreshed, so the row, the builder and the stat line are all the real
- * ones. Ambush and Overwhelming Presence are read with THEIR ROWS WRITTEN BY HAND, on a player holding a Demonic whip,
- * because their tests need a skill to cast from a trap (Ambush) and a slot converted into a trap (Overwhelming Presence),
- * which no passive row grants. NOTHING WAITS ON A TICK: the world's clock is moved by hand. Helper types and functions are
- * named after the subject, the Saboteur's devices.
+ * ones. Ambush is read with ITS ROW WRITTEN BY HAND, on a player holding a Demonic whip, because its test needs a skill to
+ * cast from a trap, which no passive row grants. NOTHING WAITS ON A TICK: the world's clock is moved by hand. Helper types
+ * and functions are named after the subject, the Saboteur's devices.
  */
 namespace CataclysmSaboteurDeviceTest
 {
@@ -475,76 +474,6 @@ CATACLYSM_SABOTEUR_DEVICE_TEST(FCataclysmSaboteurDeviceAmbushTest,
 	TestEqual(TEXT("set-up: trap A has gone off twice"), TrapA->SkillTrapTriggersMade, 2);
 	TestEqual(TEXT("A's second triggering's blow on that enemy takes nothing: it has triggered one of your traps"),
 			  SaboteurDeviceTrapIncreases(Player, First, TrapA), 0.0f, 0.0001f);
-	return true;
-}
-
-// ---------------------------------------------------------------------------
-// Overwhelming Presence: no room for another trap
-// ---------------------------------------------------------------------------
-
-CATACLYSM_SABOTEUR_DEVICE_TEST(FCataclysmSaboteurDeviceOverwhelmingPresenceTest,
-	"Cataclysm.SaboteurDevices.OverwhelmingPresenceHoldsOnlyWhenNoTrapSlotHasRoom")
-{
-	using namespace CataclysmSaboteurDeviceTest;
-	// THE NODE'S TWO ROWS BY HAND, each under `no_room_for_a_trap`: 50% more trap damage and 100% more trap trigger radius,
-	// with 50% increased trigger radius beside them, so "doubled" is seen to double the radius the increase makes (300 cm
-	// x 1.5 = 450, doubled 900). A trap reserves 5. THE CONTROLS: with the Heavy slot a trap and a pool of 100 there is
-	// room, so 450 and a "more" of 1; with a pool of 4 and NO slot a trap the condition refuses too (no trap to place), so
-	// 450 again. With the Heavy slot a trap and a pool of 4, no room: 900 and 1.5.
-	FSaboteurDeviceWorld Scope;
-	if (!TestNotNull(TEXT("a world"), Scope.World))
-	{
-		return false;
-	}
-	const FSaboteurDevicePlayer Player = SaboteurDeviceSpawnPlayer(Scope.World, FVector::ZeroVector);
-	if (!TestTrue(TEXT("set-up: a possessed player with its parts"), Player.IsComplete())
-		|| !SaboteurDeviceWhip(*this, Player))
-	{
-		return false;
-	}
-	const FName Radius(ACataclysmMinion::TrapTriggerRadiusStat);
-	const FName Damage(TEXT("minion_damage"));
-	const TPair<FName, FCataclysmStatModifier> Doubled(
-		Radius, SaboteurDeviceRow(100.0f, ECataclysmStatBucket::More, nullptr, ECataclysmStatCondition::NoRoomForATrap));
-	const TPair<FName, FCataclysmStatModifier> Wider(Radius, SaboteurDeviceRow(50.0f, ECataclysmStatBucket::Increased));
-	const TPair<FName, FCataclysmStatModifier> Harder(
-		Damage, SaboteurDeviceRow(50.0f, ECataclysmStatBucket::More, TEXT("Type.Trap"), ECataclysmStatCondition::NoRoomForATrap));
-	const TPair<FName, FCataclysmStatModifier> HeavyIsATrap(
-		FName(UCataclysmAbilitySystemComponent::SkillSlotIsATrapStat),
-		SaboteurDeviceRow(1.0f, ECataclysmStatBucket::Flat, TEXT("Slot.Heavy")));
-	FGameplayTagContainer TrapTags;
-	TrapTags.AddTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Trap"))));
-	const auto TrapMore = [&Player, &TrapTags]()
-	{
-		float Increases = 0.0f;
-		float More = 1.0f;
-		Player.System->TrapDamageNamingTrap(TrapTags, /*Target=*/nullptr, Increases, More);
-		return More;
-	};
-	const float Base = ACataclysmMinion::SkillTrapTriggerRadiusCm;
-
-	SaboteurDeviceHolds(Player, {HeavyIsATrap, Doubled, Wider, Harder});
-	if (!TestTrue(TEXT("set-up: the Heavy slot is a trap"), Player.System->SlotIsASkillTrap(ECataclysmAbilitySlot::Heavy)))
-	{
-		return false;
-	}
-	Player.Pool(100.0f, 50.0f);
-	TestFalse(TEXT("control: with a pool of 100 there is room for a trap"), Player.System->HasNoRoomForATrap());
-	TestEqual(TEXT("control: so the radius is the increase's alone, 450 cm"),
-			  ACataclysmMinion::SkillTrapTriggerRadiusCmFor(Player.Character, TrapTags), Base * 1.5f, 0.01f);
-	TestEqual(TEXT("control: and trap damage takes no \"more\""), TrapMore(), 1.0f, 0.0001f);
-
-	Player.Pool(4.0f, 4.0f);
-	TestTrue(TEXT("with a pool of 4 a trap of 5 has no room"), Player.System->HasNoRoomForATrap());
-	TestEqual(TEXT("so the radius is doubled: 900 cm"),
-			  ACataclysmMinion::SkillTrapTriggerRadiusCmFor(Player.Character, TrapTags), Base * 3.0f, 0.01f);
-	TestEqual(TEXT("and trap damage takes 50% more"), TrapMore(), 1.5f, 0.0001f);
-
-	SaboteurDeviceHolds(Player, {Doubled, Wider, Harder});
-	TestFalse(TEXT("control: with no slot a trap there is no trap to place, so no \"no room\""),
-			  Player.System->HasNoRoomForATrap());
-	TestEqual(TEXT("control: and the radius is 450 cm again"),
-			  ACataclysmMinion::SkillTrapTriggerRadiusCmFor(Player.Character, TrapTags), Base * 1.5f, 0.01f);
 	return true;
 }
 

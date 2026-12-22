@@ -12198,9 +12198,10 @@ class TestAGadgetsShotAtATrapsEnemyAndATrapsPull(GadgetRowsOnAMadeUpSheet):
     #: Each proposed row: design id, the sentence's words, and the cells.
     ROWS = [
         ("P064", "When a trap is triggered near an active gadget, the gadget fires an "
-                 "immediate bonus shot at the triggering enemy",
+                 "immediate bonus shot at the triggering enemy, no more than once a second",
          {"Action": "gadget_fires_at_trap_enemy", "Action Event": "trap_triggered",
-          "Value Low": 100, "Required Tags": "Type.Trap", "Event Value": 10}),
+          "Value Low": 100, "Required Tags": "Type.Trap", "Event Value": 10,
+          "Trigger Cooldown": 1}),
         ("P022", "For every 3 traps triggered, your nearest gadget fires a massive "
                  "overcharged shot dealing 200%-400% of its normal damage",
          {"Action": "gadget_fires_at_trap_enemy", "Action Event": "trap_triggered",
@@ -12236,8 +12237,8 @@ class TestAGadgetsShotAtATrapsEnemyAndATrapsPull(GadgetRowsOnAMadeUpSheet):
                      row["EveryNth"], row["StackSeconds"]) for row in out] == [
                 (cells.get("Stat", ""), cells.get("Value Kind", ""), cells.get("Action", ""),
                  cells.get("Action Event", ""), float(cells["Value Low"]), high, "Type.Trap",
-                 "", 0.0, float(cells.get("Event Value", 0)), cells.get("Every Nth", 0),
-                 0.0)], design
+                 "", float(cells.get("Trigger Cooldown", 0)), float(cells.get("Event Value", 0)),
+                 cells.get("Every Nth", 0), 0.0)], design
             assert self.validation(out) == [], design
             assert gen.refuse_a_trap_pull_row_the_game_cannot_read(
                 "EnchantmentEffects", out) == [], design
@@ -12266,11 +12267,12 @@ class TestAGadgetsShotAtATrapsEnemyAndATrapsPull(GadgetRowsOnAMadeUpSheet):
 
     def test_a_stated_wait_is_carried_and_an_empty_cell_is_none(self, tmp_path):
         """"No more than once a second", the owner's approval of 2026-12-21.
-        THE CONTROL: the row without the cell waits for nothing."""
+        THE CONTROL: the same row without the cell waits for nothing."""
         words, cells = self.row("P064")
-        assert self.out(tmp_path, words, [cells])[0]["TriggerCooldown"] == 0.0
-        waiting = self.out(tmp_path, words, [dict(cells, **{"Trigger Cooldown": 1})])
-        assert waiting[0]["TriggerCooldown"] == 1.0
+        assert cells["Trigger Cooldown"] == 1
+        assert self.out(tmp_path, words, [cells])[0]["TriggerCooldown"] == 1.0
+        without = {name: value for name, value in cells.items() if name != "Trigger Cooldown"}
+        assert self.out(tmp_path, words, [without])[0]["TriggerCooldown"] == 0.0
 
     def test_every_wrong_shape_of_the_action_is_refused_by_name(self, tmp_path):
         """THE CONTROL is each row above, carried through."""

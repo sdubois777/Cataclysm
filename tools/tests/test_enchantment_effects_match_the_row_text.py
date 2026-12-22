@@ -620,8 +620,9 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # 2026-10-22 (traps layer 5, H8); reworded by issue #3201.
     "trigger_traps_nearby": {"all": 0.0},
     # "SHOT" IS 100 ON `gadget_fires_at_trap_enemy`: "When a trap is triggered near an active gadget, the gadget fires an
-    # immediate bonus shot at the triggering enemy" fires one whole shot, a "more" of 100 per cent; the every-third row
-    # states its own 200%-400%. Ruled by the coordinating session on 2026-10-22 (traps layer 6, J2, J6).
+    # immediate bonus shot at the triggering enemy, no more than once a second" fires one whole shot, a "more" of 100 per
+    # cent; the every-third row states its own 200%-400%. Ruled by the coordinating session on 2026-10-22 (traps layer 6,
+    # J2, J6).
     "gadget_fires_at_trap_enemy": {"shot": 100.0},
     # "ECHO" IS 100 ON `repeat_skill`, whose value is a chance: "Your spells
     # echo +1 time" repeats every time. Mechanism B2, ruled 2026-10-05: an

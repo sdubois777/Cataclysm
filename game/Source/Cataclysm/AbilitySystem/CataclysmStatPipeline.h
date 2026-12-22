@@ -2137,21 +2137,6 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Within Seconds Of Gadget Struck"),
 
 	/**
-	 * The character's Fervour has no room to reserve another skill trap. The Saboteur's device conditions, 2026-11-25:
-	 * Overwhelming Presence, as the passive order fixes the owner approved on 2026-11-24 reword it, "While your Fervour
-	 * has no room to reserve another trap, you deal 50% more trap damage and trap trigger radius is doubled".
-	 *
-	 * TRUE WHEN AT LEAST ONE SLOT IS CONVERTED INTO A SKILL TRAP AND NONE OF THEM COULD RESERVE ANOTHER
-	 * (`UCataclysmCommand::HasRoomToReserve` with `ACataclysmMinion::SkillTrapReserveFor`); false for a character with no
-	 * trap slot, which has no trap to place. FILLED ONLY WHEN A ROW ASKS, by `WithEnemiesInReach`, because it asks a
-	 * stat of every slot.
-	 *
-	 * IT TAKES NO VALUE: it names a state rather than comparing a number.
-	 */
-	NoRoomForATrap
-		UMETA(DisplayName = "No Room For A Trap"),
-
-	/**
 	 * The class resource is AT OR BELOW that PERCENTAGE of its maximum: the complement of `ClassResourceAbovePercent`,
 	 * with its three clauses in the same order. The Saboteur's rows of 2026-11-25, for Durable Modifications' "+3% damage
 	 * reduction per point (multiplicative). At 4 points: This damage reduction is doubled while above 50% maximum
@@ -4070,16 +4055,13 @@ struct CATACLYSM_API FCataclysmStatConditions
 	/**
 	 * The Saboteur's device conditions, 2026-11-25. The distance in metres from the character to the nearest gadget it
 	 * commands, or -1 with none (`OwnGadgetWithinMetres`); the seconds since one of its gadgets took a landed blow, or -1
-	 * (`WithinSecondsOfGadgetStruck`); whether its Fervour has no room to reserve another skill trap, filled only when a
-	 * row asks (`NoRoomForATrap`); and whether the target's record of the asker's traps was read, and whether that target
+	 * (`WithinSecondsOfGadgetStruck`); and whether the target's record of the asker's traps was read, and whether that target
 	 * set off one other than the trap whose blow this is (`TargetNotYetTriggeredYourTrap`).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float MetresToNearestOwnGadget = -1.0f;
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float SecondsSinceGadgetStruck = -1.0f;
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bNoRoomForATrap = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bTargetTrapHistoryKnown = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
@@ -6600,8 +6582,8 @@ struct CATACLYSM_API FCataclysmPoolAction
 	 * `EventValue` the metres from the trap the gadget must stand within, nought for any distance; `EveryNth`, when above
 	 * one, the count of the wearer's triggered traps it fires on, with no window (`CountWindowSeconds` nought). Ruled
 	 * 2026-10-22 (traps layer 6, J1 to J10), for "When a trap is triggered near an active gadget, the gadget fires an
-	 * immediate bonus shot at the triggering enemy" and "For every 3 traps triggered, your nearest gadget fires a massive
-	 * overcharged shot dealing 200%-400% of its normal damage". See
+	 * immediate bonus shot at the triggering enemy, no more than once a second" and "For every 3 traps triggered, your
+	 * nearest gadget fires a massive overcharged shot dealing 200%-400% of its normal damage". See
 	 * `UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction`.
 	 */
 	bool bGadgetFiresAtTrapEnemy = false;

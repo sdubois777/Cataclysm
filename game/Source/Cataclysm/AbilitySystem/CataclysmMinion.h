@@ -1722,19 +1722,15 @@ public:
 	float GrownBlastRadiusCm(float RadiusCm, const FGameplayTagContainer& SkillTags) const;
 
 	/**
-	 * THE SABOTEUR'S TRAP TIMING, ruled by the coordinating session on 2026-11-25 (the C1 plan): three figures of the
-	 * player's, asked with the trap's type tags by `SkillTrapArmingSecondsFor`. No gameplay attribute and no base.
-	 * - `TrapsArmInstantlyStat`, a flag: the trap arms at once (Hair Trigger at 5 points). It beats every other figure,
-	 *   Delayed Fuse's extra second included (ruled).
-	 * - `TrapArmingSecondsAddedStat`: seconds added to `SkillTrapArmSeconds` before arming speed divides it (Delayed Fuse,
-	 *   "a 1 second additional arming delay").
-	 * - `TrapArmingSecondsLessPerOtherTrapStat`: seconds taken off after the division for each other skill trap of the
-	 *   player's standing, never below `SkillTrapArmingFloorSeconds` by it (Volatile Casing, "reduces the arming delay of
-	 *   all your other traps by 0.1 seconds per point, to a minimum of 0.1 seconds").
+	 * THE SABOTEUR'S EXTRA ARMING SECOND, ruled by the coordinating session on 2026-11-25 (the C1 plan): seconds added to
+	 * `SkillTrapArmSeconds` before arming speed divides it (Delayed Fuse, "a 1 second additional arming delay"). A figure of
+	 * the player's, asked with the trap's type tags by `SkillTrapArmingSecondsFor`. No gameplay attribute and no base.
+	 *
+	 * TWO FIGURES STOOD BESIDE IT UNTIL THE OWNER'S APPROVAL OF 2026-12-21: a flag that armed a trap at once and beat this
+	 * second (Hair Trigger, which gives arming speed now, so the second counts beside it), and seconds less for each other
+	 * trap standing (Volatile Casing, which gives trap damage now).
 	 */
-	static const TCHAR* TrapsArmInstantlyStat;
 	static const TCHAR* TrapArmingSecondsAddedStat;
-	static const TCHAR* TrapArmingSecondsLessPerOtherTrapStat;
 
 	/**
 	 * A TRAP THAT STAYS AFTER A TRIGGER WAITS THIS LONG BEFORE IT CAN TRIGGER AGAIN: Reinforced Housing's "It can trigger
@@ -1744,22 +1740,18 @@ public:
 	 */
 	static constexpr float SkillTrapKeptSeconds = 3.0f;
 
-	/** The least Volatile Casing's reduction leaves of a trap's arming time, in seconds. */
-	static constexpr float SkillTrapArmingFloorSeconds = 0.1f;
-
 	/**
 	 * Seconds from placing to armed for `Player`'s trap of `TrapTags`, and not from a trigger to armed again, which is
-	 * `SkillTrapKeptSeconds` since 2026-12-21: none under `TrapsArmInstantlyStat`;
-	 * otherwise `SkillTrapArmSeconds` plus `TrapArmingSecondsAddedStat`, divided by one plus the arming-speed increases,
-	 * less `TrapArmingSecondsLessPerOtherTrapStat` for each of the player's skill traps standing other than `Self`.
+	 * `SkillTrapKeptSeconds` since 2026-12-21: `SkillTrapArmSeconds`, or what the row of the trap `Self` states for its own
+	 * trap, plus `TrapArmingSecondsAddedStat`, divided by one plus the arming-speed increases.
 	 */
 	static float SkillTrapArmingSecondsFor(const AActor* Player, const FGameplayTagContainer& TrapTags,
 										   const ACataclysmMinion* Self = nullptr);
 
 	/**
-	 * `SkillTrapTriggerRadiusCm` for `Player`'s trap of `TrapTags`: times one plus the trigger-radius increases, and times
-	 * its "more" since 2026-11-25 (Overwhelming Presence's "doubled"). `BaseCm` in place of that constant for a W8 trap
-	 * whose row states its own radius (`SkillTrapBaseTriggerRadiusCm`, issue #2972), changed by the same rows.
+	 * `SkillTrapTriggerRadiusCm` for `Player`'s trap of `TrapTags`, times one plus the trigger-radius increases. `BaseCm` in
+	 * place of that constant for a W8 trap whose row states its own radius (`SkillTrapBaseTriggerRadiusCm`, issue #2972),
+	 * changed by the same rows.
 	 */
 	static float SkillTrapTriggerRadiusCmFor(const AActor* Player, const FGameplayTagContainer& TrapTags,
 											 float BaseCm = SkillTrapTriggerRadiusCm);
@@ -2511,8 +2503,8 @@ public:
 	 * TRAPS LAYER 6 (ruled 2026-10-22 by the coordinating session, J1 to J10, J2 changed): a nearby gadget fires at a
 	 * trap's enemy, and a trap pulls enemies into its blast.
 	 *
-	 * "When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the triggering enemy"
-	 * and "For every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing 200%-400% of its
+	 * "When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the triggering enemy, no
+	 * more than once a second" and "For every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing 200%-400% of its
 	 * normal damage" are the row action `UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction`, which chooses
 	 * the gadget by `GadgetThatCanFireNearestTo` and has it fire, once the acting row has finished, by
 	 * `FireSkillGadgetAtTrapEnemy` or, for a machine, by `AnswerWithItsOwnBlow`. EVERY GADGET SINCE 2026-12-21, by the
