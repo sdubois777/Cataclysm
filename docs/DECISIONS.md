@@ -28,7 +28,8 @@ seconds off the Movement skill's cooldown every 2 seconds. Neither figure was ch
 
 ## 2026-12-22 — The Void's eight enemy modifiers do what they say: Void Twin, Void Rift, Nullification Field, Crawling Insanity, Echoes of the Void, All Consuming, Corrupted and Event Horizon
 
-**SAID FIRST.** Nobody has played it, and every figure is a judgement unless a source is named. Of the Void's nine enemy
+**SAID FIRST.** Nobody has played it, and every figure is a judgement unless a source is named. Run in Unreal, joined with three other parts, at `39a25a8d6`: 8,658 tests performed, 8,658 succeeded.
+Of the Void's nine enemy
 modifiers only Touch of Nothing did anything before; creatures drew the other eight and the panel named them.
 
 **THE OWNER, 2026-12-22, "Yes, as written"**, to a page that described the eight and asked three questions. So Nullification Field
@@ -81,8 +82,8 @@ Voidling. A save from before holds the old row key, `Void_Voidlings`, and it is 
 
 ## 2026-12-22 — Six of the Ravager's twelve capstone options do something new: drag, reach by running, take armour, hold damage back, a cooldown that the crowd runs down, and an Ultimate that answers a lethal hit
 
-**SAID FIRST.** Nobody has played it, and every number below is a first guess. What a run of the tests showed belongs to the
-pull request that brings this in.
+**SAID FIRST.** Nobody has played it, and every number below is a first guess.
+Run in Unreal, joined with three other parts, at `39a25a8d6`: 8,658 tests performed, 8,658 succeeded.
 
 **THE OWNER, 2026-12-21, to the page that proposed them: "Yes, all three"**, which is all six sentences; Headlong as the longer
 reach and not as a ride to the enemy; and Never Lets Go drags a Boss too. The page measured the options against the owner's rule of
@@ -136,7 +137,8 @@ half. Thronged: the 3 seconds.
 
 ## 2026-12-22 — The Void is one of the Cataclysms a character meets first: Demonic, Death, War and the Void
 
-**SAID FIRST.** Nobody has played a campaign against it. Its caster who pulls is not built, because the owner has yet to add the model
+**SAID FIRST.** Nobody has played a campaign against it. Run in Unreal, joined with three other parts, at `39a25a8d6`: 8,658 tests performed, 8,658 succeeded.
+Its caster who pulls is not built, because the owner has yet to add the model
 "Paragon: Gideon", and Demonic creatures fill the places the Void has no creature of its own for.
 
 **WHY NOW.** The owner asked for the rest of the Void on 2026-12-22, and this is step 7b of the Void plan they approved on 2026-12-21.
@@ -181,7 +183,8 @@ tree, 2,000 campaigns that each face one Cataclysm alone. The Void is won about 
 
 ## 2026-12-22 — The Void's aura is Feeding Dark: each death within 10 meters gives back 2% health and half a second of every cooldown, and Undertow stays only with Ysolde the Starless
 
-**SAID FIRST.** Nobody has played it. Its strength with large groups is the owner page's judgement and not a measurement.
+**SAID FIRST.** Nobody has played it. Run in Unreal, joined with three other parts, at `39a25a8d6`: 8,658 tests performed, 8,658 succeeded.
+Its strength with large groups is the owner page's judgement and not a measurement.
 
 **THE OWNER'S WORDS**, 2026-12-21, to a page with three ideas in place of Undertow: "Feeding Dark sound sgood". On 2026-12-22 the owner
 asked for "the rest of void". The approved text, word for word:
@@ -231,7 +234,8 @@ knocks down either, so with those two weapons only nodes of the tree do. The Dag
 
 ## 2026-12-22 — The Singularity's passive tree, the second of three stages: who stands near an enemy, where in an area it stands, and what a move does to it
 
-**SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the owner's approved page. The third stage, how an area
+**SAID FIRST.** Nobody has played it. Run in Unreal, joined with three other parts, at `39a25a8d6`: 8,658 tests performed, 8,658 succeeded.
+Every number of the tree is a first guess of the owner's approved page. The third stage, how an area
 skill strikes and what the enemies near the struck one take, is not in this change, and its lines still do nothing.
 
 **THREE CONDITIONS AND A SCALE.**
