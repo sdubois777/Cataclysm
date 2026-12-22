@@ -2054,8 +2054,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						Resolved.DealtToHealth = FMath::Max(0.0f, GetHealth() - 1.0f);
 					}
 					// TITANFALL'S WINDOW, OR TITANFALL FIRED BY THIS BLOW (ruled T2, 2026-11-25): after Colossus Eternal's
-					// save, which costs nothing, and before Nothing Stops It, so this does not spend the Ultimate. FIRED WITH THE WHOLE BLOW, its overkill included, because the cut below shrinks the
-					// figure `big_hit_taken` later carries; `TryTitanfall`'s own clock stops that event firing it twice.
+					// save, which costs nothing, and before Nothing Stops It, so this does not spend the Ultimate. FIRED WITH
+					// THE WHOLE BLOW, its overkill included, because the cut below shrinks the figure `big_hit_taken` later carries; `TryTitanfall`'s own clock stops that event firing it twice.
 					// LAST OF ITS CONDITIONS, because firing has effects.
 					else if (EmptiesHealthLessTheDelayedShare()
 						&& (Guarded->IsTitanfallUnkillable()

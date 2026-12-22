@@ -157,16 +157,26 @@ namespace CataclysmRavagerCapstonesTest
 		return Who->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetHealthAttribute());
 	}
 
-	/** A hit nothing lessens, evades, blocks or makes critical, so it takes what it says. */
-	void CapstoneHit(AActor* From, AActor* To, float Damage, bool bMelee = false, bool bTick = false)
+	/** A melee attack's hit, which always lands and is never critical. Armour and resistance lessen it. */
+	void CapstoneMeleeHit(AActor* From, AActor* To, float Damage)
 	{
 		FCataclysmHitDelivery Delivery;
-		Delivery.bCannotBeMitigated = !bMelee;
+		Delivery.bIsMelee = true;
+		Delivery.bCannotBeEvaded = true;
+		Delivery.bCannotCriticallyStrike = true;
+		Delivery.bCannotBeRetaliatedAgainst = true;
+		UCataclysmSkillEffects::ApplyHit(From, To, Damage, UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee")), Delivery);
+	}
+
+	/** A hit nothing lessens, evades, blocks or makes critical, so it takes what it says. */
+	void CapstoneHit(AActor* From, AActor* To, float Damage, bool bTick = false)
+	{
+		FCataclysmHitDelivery Delivery;
+		Delivery.bCannotBeMitigated = true;
 		Delivery.bCannotBeEvaded = true;
 		Delivery.bCannotCriticallyStrike = true;
 		Delivery.bCannotBeRetaliatedAgainst = true;
 		Delivery.bCarriesNoWeaponSubType = true;
-		Delivery.bIsMelee = bMelee;
 		Delivery.bIsDamageOverTime = bTick;
 		UCataclysmSkillEffects::ApplyDirectDamage(From, To, Damage, Delivery);
 	}
@@ -218,13 +228,13 @@ CATACLYSM_RAVAGER_CAPSTONE_TEST(FCataclysmCapstoneNeverLetsGoTest,
 	const auto EnemyMetres = [Enemy]() { return static_cast<float>(Enemy->GetActorLocation().X) / Cm; };
 
 	Player.Take(nullptr, 0);
-	CapstoneHit(Player.Character, Enemy, 100.0f, /*bMelee=*/true);
+	CapstoneMeleeHit(Player.Character, Enemy, 100.0f);
 	TestFalse(TEXT("control: without the option a hit does not Cripple"),
 			  UCataclysmNeverLetsGo::CarriesCrippleOf(Enemy, Player.Character));
 
 	Player.Take(Capstone, 2);
 	TestEqual(TEXT("control: an enemy without the Cripple is not dragged"), WalkAway(), 0);
-	CapstoneHit(Player.Character, Enemy, 100.0f, /*bMelee=*/true);
+	CapstoneMeleeHit(Player.Character, Enemy, 100.0f);
 	if (!TestTrue(TEXT("**an enemy you hit is Crippled**"),
 				  UCataclysmNeverLetsGo::CarriesCrippleOf(Enemy, Player.Character)))
 	{
@@ -338,7 +348,7 @@ CATACLYSM_RAVAGER_CAPSTONE_TEST(FCataclysmCapstoneRenderingBlowsTest,
 	{
 		for (int32 Each = 0; Each < 3; ++Each)
 		{
-			CapstoneHit(Player.Character, Whom, 100.0f, /*bMelee=*/true);
+			CapstoneMeleeHit(Player.Character, Whom, 100.0f);
 		}
 	};
 	const auto Removed = [](const ACataclysmEnemyCharacter* From)
@@ -352,11 +362,11 @@ CATACLYSM_RAVAGER_CAPSTONE_TEST(FCataclysmCapstoneRenderingBlowsTest,
 
 	Player.Take(TEXT("Ravager_capstone_50"), 1);
 	const float Own = Player.Armour();
-	CapstoneHit(Player.Character, First, 100.0f, /*bMelee=*/true);
-	CapstoneHit(Player.Character, First, 100.0f, /*bMelee=*/true);
+	CapstoneMeleeHit(Player.Character, First, 100.0f);
+	CapstoneMeleeHit(Player.Character, First, 100.0f);
 	TestEqual(TEXT("control: two hits remove nothing"), Removed(First), 0.0f, 0.001f);
 	TestEqual(TEXT("and give nothing"), Player.Armour(), Own, 0.01f);
-	CapstoneHit(Player.Character, First, 100.0f, /*bMelee=*/true);
+	CapstoneMeleeHit(Player.Character, First, 100.0f);
 	TestEqual(TEXT("**the third removes half its Armor**"), Removed(First), 50.0f, 0.001f);
 	TestEqual(TEXT("**and that Armor is taken: 500**"), Player.System->ArmourTakenNow(), 500.0f, 0.01f);
 	const float WithOne = Player.Armour() - Own;
@@ -430,7 +440,7 @@ CATACLYSM_RAVAGER_CAPSTONE_TEST(FCataclysmCapstoneLongHoldTest,
 	{
 		return false;
 	}
-	CapstoneHit(Player.Character, Victim, 100000.0f, /*bMelee=*/true);
+	CapstoneMeleeHit(Player.Character, Victim, 100000.0f);
 	TestTrue(TEXT("set-up: it died"), UCataclysmSkillEffects::IsDead(Victim));
 	TestEqual(TEXT("**a kill with two enemies near removes 4% of the maximum**"), Held(), Maximum * 0.46f, 0.1f);
 
@@ -515,7 +525,7 @@ CATACLYSM_RAVAGER_CAPSTONE_TEST(FCataclysmCapstoneThrongedTest,
 
 	// WHILE THE ULTIMATE RUNS NOTHING IS TAKEN OFF.
 	Player.System->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(Key));
-	CataclysmTestWorld::RunClock(World, 0.1f);
+	CataclysmReadyUltimate::FillPools(Player.System);
 	TestTrue(TEXT("set-up: the Ultimate is used"),
 			 Player.System->TryActivateAbility(Ultimate->GetCurrentAbilitySpecHandle()));
 	TestTrue(TEXT("set-up: it is running"), Player.System->IsAnUltimateRunning());
@@ -551,7 +561,7 @@ CATACLYSM_RAVAGER_CAPSTONE_TEST(FCataclysmCapstoneNothingStopsItTest,
 
 	World->TimeSeconds += 2.9f;
 	CapstoneHit(Enemy, Player.Character, 500.0f);
-	CapstoneHit(Enemy, Player.Character, 500.0f, /*bMelee=*/false, /*bTick=*/true);
+	CapstoneHit(Enemy, Player.Character, 500.0f, /*bTick=*/true);
 	TestEqual(TEXT("**for three seconds nothing takes health**"), Player.Health(), 1.0f, 0.001f);
 	World->TimeSeconds += 0.2f;
 	CapstoneHit(Enemy, Player.Character, 500.0f);

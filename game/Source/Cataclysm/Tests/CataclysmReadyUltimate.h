@@ -23,11 +23,21 @@ namespace CataclysmReadyUltimate
 	/** The Fervour given: enough for two uses at the slot's 50. */
 	inline constexpr float Fervour = 100.0f;
 
+	/** Fill the two pools an Ultimate is paid from. Taking a node or changing gear sets their sizes again. */
+	inline void FillPools(UCataclysmAbilitySystemComponent* System)
+	{
+		using Resource = UCataclysmClassResourceAttributeSet;
+		using Vital = UCataclysmVitalAttributeSet;
+		System->SetNumericAttributeBase(Resource::GetMaxClassResourceAttribute(), Fervour);
+		System->SetNumericAttributeBase(Resource::GetClassResourceAttribute(), Fervour);
+		System->SetNumericAttributeBase(Vital::GetMaxManaAttribute(), 100000.0f);
+		System->SetNumericAttributeBase(Vital::GetManaAttribute(), 100000.0f);
+	}
+
 	/** Give `System` the skill and what it costs. Null when it could not be granted. */
 	inline UCataclysmSelfBuffSkill* Give(UCataclysmAbilitySystemComponent* System, AActor* Owner)
 	{
 		using Resource = UCataclysmClassResourceAttributeSet;
-		using Vital = UCataclysmVitalAttributeSet;
 		if (!System || !Owner)
 		{
 			return nullptr;
@@ -36,10 +46,7 @@ namespace CataclysmReadyUltimate
 		{
 			System->AddAttributeSetSubobject(NewObject<Resource>(Owner));
 		}
-		System->SetNumericAttributeBase(Resource::GetMaxClassResourceAttribute(), Fervour);
-		System->SetNumericAttributeBase(Resource::GetClassResourceAttribute(), Fervour);
-		System->SetNumericAttributeBase(Vital::GetMaxManaAttribute(), 100000.0f);
-		System->SetNumericAttributeBase(Vital::GetManaAttribute(), 100000.0f);
+		FillPools(System);
 
 		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
 			UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Ultimate, /*Level=*/100, Owner);
