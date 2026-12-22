@@ -843,6 +843,9 @@ void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
 	bStrikesFromAPoint = Parent.bStrikesFromAPoint;
 	StrikesFromPoint = Parent.StrikesFromPoint;
 	CastBy = Parent.CastBy;
+	// AND IT IS A BLOW OF THE USE ITS PARENT WAS, for "Each of your skills hits at most one enemy per use" (D1-1): `Fire` gave
+	// it the number of the skill's use now, which for a basic attack is often the next one (2026-12-21).
+	UseNumber = Parent.UseNumber;
 	HitFervourStatedInItsUse = Parent.HitFervourStatedInItsUse;
 	bPaidManaOnHit = Parent.bPaidManaOnHit;
 

@@ -2,6 +2,38 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A held ranged basic attack fires at the weapon's stated speed: its use ends as the shot leaves the hand
+
+**SAID FIRST.**
+- **Not run in Unreal when this was written**, and nobody has played it. The shots a second below were worked out from the
+  item rows and the swing's clip, not measured.
+
+**WHAT WAS WRONG.** A ranged basic attack counted as in use until its shot had finished its flight, and no swing starts while
+the last use runs. So once the wind-up and the flight together took longer than the weapon's interval, a held attack fired
+more slowly than the weapon states, and attack speed stopped paying. A Two-Handed Crossbow, whose bolt flies 12 m at 18 m a
+second, comes to about 1.0 shot a second where 1.3 are stated, and to about 1.1 where 50% increased attack speed states 1.95.
+
+**THE RULING.** The coordinating session, 2026-12-21, under the owner's delegation: "For the basic attack only, the use ends
+as the shot leaves the hand; skills keep the rule of 2026-10-12. The stated attack speed is what the player gets."
+
+**WHAT CHANGED.**
+- **The use of a player's own ranged basic attack is over as its shots leave the hand**, one or several.
+- **What a shot leaves where it ends is left all the same**: its ground, the zone a worn row gives it, the explosions of the
+  minions on its line, the curses it spreads. It is left as part of the use that fired the shot, though the next has begun by
+  then: priced with the charges that use spent, and counted as that use's by "each of your skills hits at most one enemy per
+  use". A split shot now carries its parent's use too.
+- **A hit during a wind-up can cut that swing short although an earlier shot is still in the air.** What a hit cannot take is
+  a projectile that has left, and this swing's has not.
+- **A basic attack started in the player's name keeps the old end**: a trap's, a gadget's, an afterimage's, a Stalker's. Each
+  is an ability of its own that is removed when its use ends, and no swing waits for it.
+
+**WHAT DOES NOT CHANGE.** Every other skill runs until its last projectile has finished (2026-10-12). Another skill still
+waits for the whole swing of a basic attack.
+
+**Tests:** `Cataclysm.BasicAttackPace.`, five.
+
+---
+
 ## 2026-12-21 — For Grave Shroud's first 5 seconds every hit its holder lands counts as from behind, beside the aura it keeps (issue #2885)
 
 **SAID FIRST.**

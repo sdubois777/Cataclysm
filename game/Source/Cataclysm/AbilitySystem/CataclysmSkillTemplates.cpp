@@ -4678,6 +4678,16 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// 2026-12-06, lasts "until the last shot leaves", not while shots fly, so the act is over here. A rack returned
 		// above and its act ends with the rack, at `EndAbility`.
 		NoteTheActIsOver();
+
+		// AND THE BASIC ATTACK'S USE IS OVER WITH IT, so the next swing waits for the weapon's interval and for no flight.
+		// Ruled 2026-12-21. NAMED AS NOTHING THE SKILL WAITS FOR FIRST: left standing, `InFlight` would tell a hit during the
+		// next wind-up that the shot has already gone.
+		if (UseEndsAsItsShotsLeave())
+		{
+			InFlight = nullptr;
+			AlsoInFlight.Reset();
+			EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+		}
 	};
 
 	// SHARED PIECE B, A DELAYED CAST AT A DISTANT POINT (the War weapon skills, issue #2972, slice WS3): Artillery
@@ -5265,9 +5275,30 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 	return true;
 }
 
+bool UCataclysmProjectileSkill::UseEndsAsItsShotsLeave() const
+{
+	return GetDesignedSlot() == ECataclysmAbilitySlot::BasicAttack && !bFreeRepeat;
+}
+
 void UCataclysmProjectileSkill::OnProjectileFinished(
 	ACataclysmProjectile* Projectile)
 {
+	// A SHOT WHOSE USE ENDED AS IT LEFT THE HAND, the basic attack's. NOTHING ABOUT A USE: the one running now, if any, is a
+	// later one, perhaps still winding up, and ending it here would take its shot from it. It is counted only while its own
+	// use is still the latest, so `Landings` speaks of one use.
+	if (UseEndsAsItsShotsLeave())
+	{
+		if (Projectile)
+		{
+			if (Projectile->UseNumberItCarries() == UseNumber)
+			{
+				Landings += Projectile->LegsFlown();
+			}
+			FinishOneShot(Projectile);
+		}
+		return;
+	}
+
 	// ONE OF THIS USE'S PROJECTILES HAS FINISHED. Ruled 2026-10-12. For a use of one projectile `AlsoInFlight` is
 	// empty and this is `InFlight = nullptr`, as it was. For a use of several, the next still in the air takes the
 	// place of the one that finished, so `InFlight` is null only when the last has.
@@ -5491,6 +5522,11 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 {
 	if (Projectile)
 	{
+		// AS PART OF THE USE THAT FIRED IT. See the header. The same figures the skill holds while its use still runs.
+		TGuardValue<int32> ItsUse(UseNumber, Projectile->UseNumberItCarries());
+		TGuardValue<float> ItsIncrease(LastNextUseIncreasePercent, Projectile->SpentIncreasePercent);
+		TGuardValue<float> ItsMore(LastNextUseMoreMultiplier, Projectile->SpentMoreMultiplier);
+
 		// FROM WHERE IT STARTED TO THE FURTHEST IT GOT, which is not
 		// necessarily where it was aimed and not where it ended up. A throw
 		// stopped by a wall half way burns half the path; one that returns
@@ -6295,7 +6331,8 @@ bool UCataclysmProjectileSkill::CanBeInterruptedByAHit() const
 	// never sets it, so a rack answers as every running skill does.
 	//
 	// SEVERAL SHOTS OF ONE USE ANSWER AS ONE DOES. Ruled 2026-10-12: `InFlight` is null only when the last of them
-	// has finished. See `OnProjectileFinished`.
+	// has finished. See `OnProjectileFinished`. NONE OF THIS IS THE BASIC ATTACK'S, whose use is over once its shots have
+	// left and which names none of them here.
 	if (InFlight)
 	{
 		return false;
