@@ -3265,8 +3265,8 @@ public:
 
 	/**
 	 * The class of the boss this arena is given: `CataclysmBossClassFor`'s, except that THE VOID NEXUS STANDS ONLY WHILE
-	 * THE CAMPAIGN IS KEPT, as in a practice fight. A campaign can face the Void from tier 4, and half of the Nexus's fight
-	 * is not built yet, its Devour and its voidlings. This function goes when `CataclysmBossClassFor` names the Nexus.
+	 * THE CAMPAIGN IS KEPT, as in a practice fight. A campaign can face the Void from tier 4, and the Nexus's fight is not
+	 * whole yet: its voidlings are missing. This function goes when `CataclysmBossClassFor` names the Nexus.
 	 */
 	TSubclassOf<class ACataclysmEnemyCharacter> CataclysmBossClassHere() const;
 

@@ -65,8 +65,8 @@ struct CATACLYSM_API FCataclysmVoidNexusFight
 
 	/**
 	 * WHEN AN ERASE FALLS DUE: 1.5, 9.5 and 17.5 seconds into every 30 of the fight. The page's "every 8 seconds, never
-	 * during Devour": the rest of the 30 is where Devour goes, which the next slice builds. It begins with the attack after
-	 * the one it fell due in, so up to 3.75 s later, and the last lands before 23, when Devour's warning will begin.
+	 * during Devour", which has the rest of the 30. It begins with the attack after the one it fell due in, so up to 3.75 s
+	 * later, and the last lands before 23, when Devour's warning begins.
 	 */
 	static constexpr float RoundSeconds = 30.0f;
 	static constexpr float FirstEraseSeconds = 1.5f;
@@ -76,14 +76,75 @@ struct CATACLYSM_API FCataclysmVoidNexusFight
 	/** How many Erases have fallen due by `Seconds` into the fight. */
 	static int32 ErasesDueBy(float Seconds);
 
-	/** BELOW A QUARTER OF ITS HEALTH every Erase marks a second wedge straight across the room from the first. */
-	static constexpr float TwoWedgesHealthFraction = 0.25f;
-
-	/** The roar as it crosses that, during which it takes a tenth of the damage, as every boss does in a phase change. */
-	static constexpr float RoarSeconds = 2.5f;
-
 	/** Which way each wedge of one Erase points: `Facing`, which is at the player, and straight across too when `bTwo`. */
 	static TArray<FVector> EraseFacings(const FVector& Facing, bool bTwo);
+
+	/**
+	 * ONE LIT SEAL IS ALWAYS LEFT CLEAR BY ERASE, the page's rule, so that burning ground never covers every place a Devour
+	 * can be survived in. `Clear` holds the bearings, in degrees, of the lit seals no wedge will burn at the next Devour.
+	 * An Erase aimed at bearing `Aimed`, of one wedge or two, that would reach all of them is turned by this many degrees,
+	 * the fewest that leave one clear; nought when it leaves one as it is, or when `Clear` is empty.
+	 */
+	static double TurnToLeaveASealClear(double Aimed, bool bTwo, const TArray<double>& Clear);
+
+	/**
+	 * A wedge whose middle line points fewer degrees than this from a seal's middle reaches the seal, or a player whose own
+	 * middle is on its rim: about 31.3.
+	 */
+	static double WedgeReachesASealDegrees();
+
+	/**
+	 * DEVOUR ENDS EVERY 30 SECONDS OF THE FIGHT. For 5 seconds every lit seal flashes; for 2 more everything is dragged
+	 * towards the middle, the whole floor marked; then everything that is on no lit seal is hit, and the boss rests for 3.
+	 * The hit is a third of the health of the character above, 85% on a critical strike, so one does not kill a player at
+	 * full health.
+	 */
+	static constexpr float DevourWarningSeconds = 5.0f;
+	static constexpr float DevourDragSeconds = 2.0f;
+	static constexpr float DevourRestSeconds = 3.0f;
+	static constexpr float DevourDamagePercent = 1200.0f;
+
+	/**
+	 * How fast it drags, in the pull's place. JUDGEMENT: the speed of the Death boss's Harvest, 7 m in all. The slowest
+	 * character walks at 4 m a second, so one who is late still gains ground on it.
+	 */
+	static constexpr float DevourDragCmPerSecond = 350.0f;
+
+	/** The seal a Devour is survived on is dark for the next three, which is 90 seconds, so two of five are always lit. */
+	static constexpr int32 DevoursASealStaysDark = 3;
+
+	/** What a moment of the fight is to Devour. */
+	enum class EDevour : uint8
+	{
+		/** Nothing: it attacks. */
+		None,
+		/** It begins no attack any more, because the longest warning would end in Devour's own. */
+		Held,
+		/** The lit seals flash. */
+		Flash,
+		/** Everything is dragged towards the middle. */
+		Drag,
+		/** It has hit, and rests. */
+		Rest,
+	};
+
+	/** What `Seconds` into the fight is to Devour. */
+	static EDevour DevourAt(float Seconds);
+
+	/** How many Devours have hit by `Seconds` into the fight. */
+	static int32 DevoursBy(float Seconds) { return FMath::Max(0, FMath::FloorToInt(Seconds / RoundSeconds)); }
+
+	/** Seconds from `Seconds` into the fight to the next Devour's hit. */
+	static float SecondsToDevour(float Seconds) { return (DevoursBy(Seconds) + 1) * RoundSeconds - Seconds; }
+
+	/** AT 60% OF ITS HEALTH IT ROARS, and its voidlings, which are not built yet, join from there. */
+	static constexpr float VoidlingsHealthFraction = 0.6f;
+
+	/** AT A QUARTER it roars again, and from there every Erase marks a second wedge straight across from the first. */
+	static constexpr float TwoWedgesHealthFraction = 0.25f;
+
+	/** Each roar, during which it takes a tenth of the damage, as every boss does in a phase change. */
+	static constexpr float RoarSeconds = 2.5f;
 
 	/** The way from `From` to `To` along the floor, one long; `Fallback`'s when the two are at one place. */
 	static FVector WayTo(const FVector& From, const FVector& To, const FVector& Fallback);

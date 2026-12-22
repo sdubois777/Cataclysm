@@ -4,7 +4,9 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
+#include "Character/CataclysmVoidNexusCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmNexusSeal.h"
 #include "HAL/IConsoleManager.h"
 
 namespace
@@ -13,8 +15,8 @@ namespace
 	TAutoConsoleVariable<int32> CVarShowHeadstoneArrows(
 		TEXT("Cataclysm.Overlay.HeadstoneArrows"),
 		1,
-		TEXT("Whether an arrow at the edge of the screen points at each active headstone off screen in the Death arena. "
-			 "1 draws them, 0 does not."),
+		TEXT("Whether an arrow at the edge of the screen points at each active headstone off screen in the Death arena, "
+			 "and at each lit seal off screen in the Void Nexus's room. 1 draws them, 0 does not."),
 		ECVF_Default);
 }
 
@@ -83,4 +85,14 @@ TArray<ACataclysmHeadstoneCharacter*> UCataclysmOffScreenArrow::HeadstonesToPoin
 		Out.Add(Stone);
 	}
 	return Out;
+}
+
+TArray<ACataclysmNexusSeal*> UCataclysmOffScreenArrow::SealsToPointAt(const ACataclysmEnemyCharacter* Boss)
+{
+	if (!Cast<ACataclysmVoidNexusCharacter>(Boss) || UCataclysmSkillEffects::IsDead(Boss))
+	{
+		return {};
+	}
+	return ACataclysmNexusSeal::AllIn(Boss->GetWorld()).FilterByPredicate(
+		[](const ACataclysmNexusSeal* Seal) { return Seal->IsLit(); });
 }

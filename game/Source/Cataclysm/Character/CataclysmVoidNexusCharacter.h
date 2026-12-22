@@ -8,6 +8,7 @@
 #include "CataclysmVoidNexusCharacter.generated.h"
 
 class ACataclysmGroundZone;
+class ACataclysmNexusSeal;
 class ACataclysmProjectile;
 class ACataclysmTelegraphMarker;
 class UAnimSequence;
@@ -20,8 +21,9 @@ struct FCataclysmOneCastsSweeps;
  * IT STANDS IN THE MIDDLE OF ITS ROOM (`ACataclysmDungeonFloor`, the Nexus room), turns to face the player, never walks,
  * and nothing can move it. From the player's first action it pulls the player towards it, and it has three attacks, each
  * marked on the floor first: Smash near it, the Black Shot further away, and Erase, which leaves a slice of the room
- * burning. Below a quarter of its health it roars and Erase marks two slices. The figures and their reasons are
- * `FCataclysmVoidNexusFight`'s. Its Devour and its voidlings are not built yet.
+ * burning. Every 30 seconds it Devours: it drags everything in, and whoever is on no lit seal (`ACataclysmNexusSeal`) is
+ * hit. It roars at 60% of its health and at a quarter, and from the second Erase marks two slices. The figures and their
+ * reasons are `FCataclysmVoidNexusFight`'s. Its voidlings are not built yet.
  *
  * ONLY A PRACTICE FIGHT RAISES IT TODAY (`Cataclysm.PracticeBoss Void <tier>`,
  * `ACataclysmDungeonGameMode::CataclysmBossClassHere`). A campaign can draw the Void from tier 4, and there the
@@ -63,6 +65,9 @@ public:
 	virtual float DesignedSecondsBetweenAttacks() const override { return FCataclysmVoidNexusFight::SecondsBetweenAttacks; }
 	virtual float PhaseChangeLengthSeconds() const override { return FCataclysmVoidNexusFight::RoarSeconds; }
 
+	/** How long its fight has run, in seconds; below nought until the player's first action. */
+	float FightSeconds() const;
+
 	/** Whether an Erase has fallen due that it has not begun. */
 	bool IsEraseDue() const;
 
@@ -74,6 +79,32 @@ public:
 
 	/** The markers it has drawn itself for the attack it is winding up: Erase's and the Black Shot's. Read by tests. */
 	const TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>>& Markers() const { return AttackMarkers; }
+
+	// ----------------------------------------------------------------------
+	// Its Devour, which its clock begins and not its brain
+	// ----------------------------------------------------------------------
+
+	/** What this moment of its fight is to Devour. Always `None` in a room with no seals, which leaves nowhere to stand. */
+	FCataclysmVoidNexusFight::EDevour DevourNow() const;
+
+	/** Seconds until its next Devour hits, or below nought when none will: what the boss bar counts down. */
+	float SecondsToDevour() const;
+
+	/** From shortly before Devour's warning to the end of its rest its brain begins nothing and turns to nobody. */
+	virtual bool IsChannellingItsOwnAttack() const override
+	{
+		return DevourNow() != FCataclysmVoidNexusFight::EDevour::None;
+	}
+
+	/** Its room's lit seals: where a Devour is survived. None before its fight begins. */
+	TArray<ACataclysmNexusSeal*> LitSeals() const;
+
+	/** The mark of the Devour that is dragging, or null. Read by tests. */
+	ACataclysmTelegraphMarker* DevourMark() const { return DevourMarker.Get(); }
+
+	/** How many of its Devours have hit. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	int32 DevoursLanded = 0;
 
 	/** The last Black Shot it fired. Read by tests. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
@@ -121,6 +152,13 @@ public:
 	 */
 	static const float AttackClipStrikeSeconds[AttackCount];
 
+	/** What Devour is, as gameplay tags: an area no step aside evades, and no blow of its fists, as the Death Soulfall. */
+	static const TCHAR* DevourTags;
+
+	/** Devour's clip, and how far into it the blow is: as much a guess as those above. */
+	static const TCHAR* DevourClipName;
+	static constexpr float DevourClipStrikeSeconds = 1.7f;
+
 	/** The clip of its phase change, a roar. */
 	static const TCHAR* RoarClipName;
 
@@ -166,6 +204,9 @@ protected:
 	/** Starts the clip of the attack it is winding up once what is left of the warning is the clip's way to its blow. */
 	virtual void StartPendingWindUpClip() override;
 
+	/** Its roar, but not over the clip of a Devour that is dragging, which shows when that hits. */
+	virtual void PlayPhaseChangeClip(float Seconds) override;
+
 	virtual bool LogsItsClipsAndBlows() const override { return true; }
 
 private:
@@ -175,23 +216,41 @@ private:
 	/** The floor under its middle: every wedge's point, every Smash's centre and every Black Shot's start. */
 	FVector FloorBelowIt() const;
 
-	/** Moves every living player towards it by one frame of the pull, but one standing on a seal. */
-	void PullThePlayer(float DeltaSeconds);
+	/**
+	 * One frame of its drawing things in: every living player at the pull's speed, or while a Devour drags every living
+	 * body in the room at the drag's. Nobody who stands on a lit seal.
+	 */
+	void DrawThemIn(float DeltaSeconds);
 
 	void LandTheSmash(const FVector& AimedAt);
 	void FireTheBlackShot(const FVector& AimedAt);
 
+	/** Which way each wedge of an Erase aimed there points, turned where that is what leaves a lit seal clear. */
+	TArray<FVector> FacingsOfAnErase(const FVector& AimedAt) const;
+
 	/** Sets each wedge the last Erase marked alight. */
 	void LayTheWedges(const FVector& AimedAt);
 
+	/** What its clock asks of Devour this frame: the seals' warning, the floor's mark, the clip, and the hit. */
+	void StepDevour();
+
+	/** Hits everything hostile that is on no lit seal, and puts out the seal the player used. */
+	void LandTheDevour();
+
+	/** The roar it held back while an attack of its own was marked, in what is left of its phase change. */
+	void PlayTheRoarItHeldBack();
+
 	void DismissItsMarkers();
 
-	/** Everything it has drawn or left on the floor goes: it is dead or gone. */
+	/** Everything it has drawn or left on the floor goes, and every seal is lit again: it is dead or gone. */
 	void ClearTheFloorOfItsAttacks();
 
 	/** Its attacks' clips, by the attack's index. Empty where the art is absent. */
 	UPROPERTY()
 	TArray<TObjectPtr<UAnimSequence>> AttackClips;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> DevourClip;
 
 	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> AttackMarkers;
 	TArray<TWeakObjectPtr<ACataclysmGroundZone>> Wedges;
@@ -202,6 +261,18 @@ private:
 	/** How many of the Erases fallen due (`FCataclysmVoidNexusFight::ErasesDueBy`) it has begun or let go by. */
 	int32 ErasesBegun = 0;
 
-	/** Whether the Erase being marked has two wedges, held from the warning to the blow so a roar between adds none. */
-	bool bErasingTwice = false;
+	/** Which way each wedge of the Erase being marked points, held to the blow: it burns the ground that was marked. */
+	TArray<FVector> MarkedFacings;
+
+	/** Its room's seals, found when its fight begins, and of them the dark ones, the longest dark first. */
+	TArray<TWeakObjectPtr<ACataclysmNexusSeal>> Seals;
+	TArray<TWeakObjectPtr<ACataclysmNexusSeal>> DarkSeals;
+
+	/** What its last frame was to Devour, so that each part of one begins once. */
+	FCataclysmVoidNexusFight::EDevour DevourShown = FCataclysmVoidNexusFight::EDevour::None;
+
+	/** Whether the clip of the Devour that is dragging is still to be played. */
+	bool bDevourClipWaits = false;
+
+	TWeakObjectPtr<ACataclysmTelegraphMarker> DevourMarker;
 };

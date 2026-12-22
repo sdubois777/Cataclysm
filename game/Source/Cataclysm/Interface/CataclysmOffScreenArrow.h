@@ -6,8 +6,10 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "CataclysmOffScreenArrow.generated.h"
 
-class ACataclysmHeadstoneCharacter;
 class ACataclysmDungeonGameMode;
+class ACataclysmEnemyCharacter;
+class ACataclysmHeadstoneCharacter;
+class ACataclysmNexusSeal;
 
 /** Where an arrow at the screen's edge is drawn, in screen pixels, and whether it is drawn at all. */
 struct CATACLYSM_API FCataclysmEdgeArrow
@@ -21,17 +23,20 @@ struct CATACLYSM_API FCataclysmEdgeArrow
 };
 
 /**
- * AN ARROW AT THE EDGE OF THE SCREEN FOR AN ACTIVE HEADSTONE THAT IS OFF SCREEN. Row 11 of the attack table in
- * `docs/Proposal_Death_Cataclysm_Boss.md`: "an arrow at the edge of the screen when it is off screen". The coordinating
- * session accepted the plan and ruled on 2026-12-10 that it shows from the moment of activation (D3).
+ * AN ARROW AT THE EDGE OF THE SCREEN FOR A PLACE A BOSS FIGHT SENDS THE PLAYER TO THAT IS OFF SCREEN. Two fights have
+ * one. DEATH'S ACTIVE HEADSTONES: row 11 of the attack table in `docs/Proposal_Death_Cataclysm_Boss.md`, "an arrow at the
+ * edge of the screen when it is off screen", shown from the moment of activation (the coordinating session, 2026-12-10,
+ * D3). THE VOID NEXUS'S LIT SEALS: "Arrows at the edge of your screen always point to the lit ones", the page of that
+ * fight the owner accepted on 2026-12-21.
  *
- * WHAT IT POINTS AT: every active headstone not yet broken, while the Death boss stands (`HeadstonesToPointAt`). WHEN:
- * while the top of the stone projects outside the screen, or behind the camera. WHERE: on the line from the screen's
- * centre to that point, where it crosses a rectangle `InsetPx` inside the screen's edge, pointing outward (`ArrowFor`).
+ * WHAT IT POINTS AT: every active headstone not yet broken, while the Death boss stands (`HeadstonesToPointAt`), and every
+ * lit seal while the Void Nexus stands (`SealsToPointAt`). WHEN: while the top of the stone or the middle of the seal
+ * projects outside the screen, or behind the camera. WHERE: on the line from the screen's centre to that point, where it
+ * crosses a rectangle `InsetPx` inside the screen's edge, pointing outward (`ArrowFor`).
  *
- * EVERY JUDGEMENT IS HERE AND NOT IN THE HUD, which only draws (`ACataclysmHUD::DrawHeadstoneArrows`), because DrawHUD
- * never runs under the automation tests' -nullrhi. The sizes and the inset are this slice's judgements. The edge-clamp
- * is the common shape for such an arrow; no shipped game was researched for it, as it is not a game rule.
+ * EVERY JUDGEMENT IS HERE AND NOT IN THE HUD, which only draws (`ACataclysmHUD::DrawEdgeArrows`), because DrawHUD never
+ * runs under the automation tests' -nullrhi. The sizes and the inset are this file's judgements. The edge-clamp is the
+ * common shape for such an arrow; no shipped game was researched for it, as it is not a game rule.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmOffScreenArrow : public UBlueprintFunctionLibrary
@@ -48,7 +53,7 @@ public:
 	/** A JUDGEMENT: what it points at on a headstone, this far above the headstone actor's location. */
 	static constexpr float AnchorHeightCm = 150.0f;
 
-	/** Whether the arrows are drawn at all: `Cataclysm.Overlay.HeadstoneArrows`, on by default. */
+	/** Whether the arrows of either fight are drawn at all: `Cataclysm.Overlay.HeadstoneArrows`, on by default. */
 	static bool Enabled();
 
 	/**
@@ -72,4 +77,7 @@ public:
 	 * is taken off the floor on the game mode's next beat; it is left out from its death.
 	 */
 	static TArray<ACataclysmHeadstoneCharacter*> HeadstonesToPointAt(const ACataclysmDungeonGameMode* Mode);
+
+	/** The seals the arrows point at: the lit ones of `Boss`'s room while it is a living Void Nexus, and otherwise none. */
+	static TArray<ACataclysmNexusSeal*> SealsToPointAt(const ACataclysmEnemyCharacter* Boss);
 };

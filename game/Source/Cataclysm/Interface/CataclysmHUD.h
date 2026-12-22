@@ -314,10 +314,13 @@ private:
 	void DrawBossBar();
 
 	/**
-	 * An arrow at the edge of the screen for each active headstone off screen in the Death arena. Row 11. Every
-	 * judgement is `UCataclysmOffScreenArrow`'s.
+	 * The arrows at the edge of the screen in the two boss fights that have them: at each active headstone in the Death
+	 * arena, row 11, and at each lit seal in the Void Nexus's room. Every judgement is `UCataclysmOffScreenArrow`'s.
 	 */
-	void DrawHeadstoneArrows();
+	void DrawBossFightArrows();
+
+	/** One arrow of colour `Fill` for each of `Places` that is off screen. */
+	void DrawEdgeArrows(const TArray<FVector>& Places, const FLinearColor& Fill);
 
 	/** The bottom of the boss bar's panel this frame, or a negative number when it was not drawn. */
 	float BossBarBottomPx = -1.0f;

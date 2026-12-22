@@ -9,10 +9,12 @@
 
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmVoidNexusCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -183,6 +185,71 @@ namespace CataclysmVoidNexusTest
 		ACataclysmPlayerState* State = nullptr;
 		ACataclysmPlayerCharacter* Player = nullptr;
 	};
+
+	/** The Nexus in its room with a player who can live through all of it, and its brain taken away unless asked for. */
+	inline ACataclysmVoidNexusCharacter* StandTheNexus(FAutomationTestBase& Test, FNexusFight& Fight, bool bWithItsBrain)
+	{
+		ACataclysmVoidNexusCharacter* Boss = Fight.Player ? Fight.Stand<ACataclysmVoidNexusCharacter>() : nullptr;
+		if (!Test.TestNotNull(TEXT("set-up: the Nexus stands in its room"), Boss))
+		{
+			return nullptr;
+		}
+		Fight.GiveThePlayerHealth();
+		if (!bWithItsBrain)
+		{
+			// SO THAT NOTHING IT CHOOSES ITSELF LANDS in the time a test measures.
+			Boss->DetachFromControllerPendingDestroy();
+		}
+		return Boss;
+	}
+
+	/** What `Do` takes from the player's health. */
+	inline float LostTo(const FNexusFight& Fight, TFunctionRef<void()> Do)
+	{
+		const float Before = Fight.PlayersHealth();
+		Do();
+		return Before - Fight.PlayersHealth();
+	}
+
+	/** Whether two losses are the same, within a thousandth and the health's own rounding. */
+	inline bool IsSameLoss(float One, float Other)
+	{
+		return FMath::Abs(One - Other) <= FMath::Max(0.2f, Other * 0.001f);
+	}
+
+	/** Every warning drawn on the floor now, which burning ground's drawing is not. */
+	inline TArray<ACataclysmTelegraphMarker*> Warnings(const UWorld* World)
+	{
+		TArray<ACataclysmTelegraphMarker*> Found;
+		for (TActorIterator<ACataclysmTelegraphMarker> It(World); It; ++It)
+		{
+			if (IsValid(*It) && !It->bIsGroundHazard)
+			{
+				Found.Add(*It);
+			}
+		}
+		return Found;
+	}
+
+	/** Writes `Fraction` of `Boss`'s full health to it, which begins a phase when it crosses one's mark. */
+	inline void WoundTo(ACataclysmEnemyCharacter* Boss, float Fraction)
+	{
+		using Vital = UCataclysmVitalAttributeSet;
+		UAbilitySystemComponent* System = Boss->GetAbilitySystemComponent();
+		System->SetNumericAttributeBase(Vital::GetHealthAttribute(),
+										System->GetNumericAttribute(Vital::GetMaxHealthAttribute()) * Fraction);
+		Boss->RefreshPhase();
+	}
+
+	/** One blow no health survives. */
+	inline void KillTheNexus(AActor* By, ACataclysmVoidNexusCharacter* Boss)
+	{
+		FCataclysmHitDelivery Delivery;
+		Delivery.bCannotCriticallyStrike = true;
+		Delivery.bCannotBeEvaded = true;
+		Delivery.bCannotBeMitigated = true;
+		UCataclysmSkillEffects::ApplyDirectDamage(By, Boss, 1.0e9f, Delivery);
+	}
 }
 
 #endif // WITH_AUTOMATION_TESTS

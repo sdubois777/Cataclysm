@@ -1207,6 +1207,15 @@ bool ACataclysmTelegraphMarker::PaintTheHazard()
 	return true;
 }
 
+void ACataclysmTelegraphMarker::DrawAtPriority(int32 SortPriority)
+{
+	TInlineComponentArray<UMeshComponent*> Meshes(this);
+	for (UMeshComponent* Mesh : Meshes)
+	{
+		Mesh->SetTranslucentSortPriority(SortPriority);
+	}
+}
+
 void ACataclysmTelegraphMarker::Dismiss()
 {
 	if (!IsActorBeingDestroyed())

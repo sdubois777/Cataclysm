@@ -2,6 +2,72 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Void Nexus devours: every 30 seconds it hits whoever is on no lit seal, and the seal used goes dark
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Nobody has seen or played any of it.** Not whether a flashing seal is seen in time from across the room, not whether
+  arrows at five seals are too many, not whether its clip fits its hit. The moment that clip strikes is a guess, as its
+  other clips' are.
+- **Its voidlings are not here.** A campaign that faces the Void still fights the plain Gatekeeper in this room.
+
+**THE OWNER, 2026-12-21**, accepted a page of the whole fight. This is that page's Devour, and what goes with it.
+
+| What | Damage at tier 1 (critical) | Warning | How often | Reach |
+| :-- | :-- | :-- | :-- | :-- |
+| Devour | 241 (604) | 5 s of flashing seals, then the 2 s drag | every 30 s | the whole room but the lit seals |
+
+The damage is what lands on the character at the end of tier 1, who has 708 health.
+
+**WHAT WAS BUILT** (`ACataclysmVoidNexusCharacter::StepDevour`, its figures and its clock in `FCataclysmVoidNexusFight`).
+- **Devour.** For 5 seconds the lit seals flash. For 2 more everything in the room is dragged towards the middle, the
+  player's minions and other creatures too, and the whole floor is marked red under the seals. Then every enemy of the boss
+  that is not on a lit seal is hit once. The boss rests for 3 seconds.
+- **The seals go dark one by one.** The one the player stands on goes dark, or the lit one nearest them if they stand on
+  none, and is lit again at the third Devour after. So 4 are lit after the first, 3 after the second and 2 from then on. A
+  dark seal is ordinary floor: it stops no pull, no drag and no hit.
+- **An Erase always leaves one lit seal clear.** When it would burn every lit seal still clear at the next Devour, it is
+  turned by the fewest degrees that spare one, at most 31.4. It is marked where it will burn.
+- **The boss bar counts down**, "Devour in 12", after the boss's name.
+- **An arrow at the edge of the screen points at each lit seal out of sight**, from before the first action until the boss
+  is dead. They are the Death boss's headstone arrows, drawn in the seals' own colour.
+- **It roars at 60% of its health too**, for 2.5 seconds, taking 90% less damage meanwhile. Nothing else begins there until
+  the voidlings are built.
+
+**JUDGEMENTS, each labelled as one, for the owner to change after playing.**
+1. **The drag is 3.5 metres a second**, the speed of the Death boss's Harvest. The page gives its 2 seconds and no speed.
+   Every character walks at least 4 to begin with, so one who is late still gains ground on it.
+2. **The whole floor is marked red while it drags.** The rule of every Cataclysm boss is that each attack is marked for 1 to
+   2 seconds, and the flashing seals mark the safe places and not the dangerous one.
+3. **A seal flashes twice a second**, as a swell and not a blink. The accessibility standard WCAG 2.2 allows three.
+4. **It begins no attack in the 1.6 seconds before the warning**, which is its longest own warning, so a player does not have
+   to leave a Smash and go to a seal at once. Its brain acts every quarter of a second, so an attack begun at the last moment
+   lands up to 0.15 seconds after the first flash. A Black Shot already in the air flies on.
+5. **A dark seal is its lines, very faint.** A player can see where a seal will be lit again.
+6. **A roar that falls due while it drags is played after the hit**, so that the clip that shows when it hits is not cut.
+
+**WALKING, WORKED OUT AND NOT PLAYED.** Whichever two seals are lit, a player who does nothing for 0.3 seconds after the
+first flash and then walks to the nearer, round the boss's body, is on it before it hits: from anywhere within 6 metres of
+the middle at 4 metres a second, in 5.2 of the 7 seconds; from anywhere in the room at 5.92, in 4.9. At 4 metres a second it
+is not enough from the wall across the room, as the page says. Burning ground in the way is not counted.
+
+**RESEARCH.** Two of the page's three sources bear on this half. Dimensius's Devour in World of Warcraft (method.gg) is
+survived by standing in the right place, and those places run out. The Elder's ring in Path of Exile (maxroll.gg) explodes
+after about 9 seconds and the player must be inside it. They settle that a safe place is given more time to reach than an
+ordinary attack to leave, and that it may be used up. The seconds, the speed and the number of seals are this game's own.
+
+**TESTS.** Eleven in `Cataclysm.VoidNexusDevour.`: the clock and the count on the boss bar; that a lit seal can be reached,
+from every place for every two that can be lit; that no Erase burns the last clear seal, for every set of seals and every
+third degree, and the same in the fight with one wedge and with two; what a seal shows; the warning, the drag and the hit;
+a lit seal and a dark one; six Devours in a row; the arrows; its death in a Devour; and the two roars. The minute with its
+own brain in `Cataclysm.VoidNexusFight.` now runs through one Devour and into the drag of the next. `tools/tests/test_the_void_nexus_devours.py` holds the design
+document, this table and the code to the same figures on every pull request.
+
+**NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests' damage is the boss's before a practice
+fight's multipliers, so the damage of the table is worked out and not measured.
+
+---
+
 ## 2026-12-21 — The Void Nexus pulls, smashes, shoots and erases: the first half of its fight
 
 **SAID FIRST.**

@@ -10,6 +10,7 @@ erases" in `docs/DECISIONS.md`, and `FCataclysmVoidNexusFight` in the game. This
 - a wedge and a Black Shot end at the room's wall;
 - its brain is given Erase first and only when one is due, and Smash and the Black Shot share the distance at one radius;
 - the boss does nothing of its own before the player's first action, and takes its wedges and warnings with it when it dies.
+Its Devour, and the seals that go dark, are `test_the_void_nexus_devours.py`'s.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests named at the end never run
 on a pull request. Reading the source as text does.
@@ -72,15 +73,15 @@ def paragraph() -> str:
     return found[0]
 
 
-def entry() -> str:
+def entry(heading: str = HEADING) -> str:
     text = DECISIONS.read_text(encoding="utf-8")
-    assert text.count(HEADING) == 1, "the decision on the first half of the fight is gone or is there twice"
-    start = text.index(HEADING)
+    assert text.count(heading) == 1, f"the decision {heading!r} is gone or is there twice"
+    start = text.index(heading)
     return text[start:text.index("\n## ", start)]
 
 
-def row(what: str) -> list[str]:
-    match = re.search(rf"^\| {re.escape(what)} \|(.*)\|$", entry(), re.MULTILINE)
+def row(what: str, heading: str = HEADING) -> list[str]:
+    match = re.search(rf"^\| {re.escape(what)} \|(.*)\|$", entry(heading), re.MULTILINE)
     assert match, f"the decision's table has no row for {what}"
     return [cell.strip() for cell in match.group(1).split("|")]
 
@@ -102,7 +103,11 @@ def test_the_design_document_and_the_code_agree() -> None:
     assert (figure("ErasesInARound"), figure("RoundSeconds")) == (3, 30.0)
     assert figure("EraseAngleDegrees") == 360 / 10
     assert float(says(r"which then hurts to stand on for (\d+) seconds").group(1)) == figure("EraseBurnSeconds")
-    assert float(says(r"Below (\d+)% of its health it roars").group(1)) / 100 == figure("TwoWedgesHealthFraction")
+    roars = says(r"At (\d+)% of its health it roars for ([0-9.]+) seconds, taking 90% less damage meanwhile, and again at (\d+)%; "
+                 r"from the second roar Erase marks a second wedge straight across the room")
+    assert float(roars.group(1)) / 100 == figure("VoidlingsHealthFraction")
+    assert float(roars.group(2)) == figure("RoarSeconds")
+    assert float(roars.group(3)) / 100 == figure("TwoWedgesHealthFraction")
 
 
 def test_the_decisions_table_and_the_code_agree() -> None:
@@ -141,7 +146,8 @@ def test_the_last_erase_of_a_round_leaves_a_devour_its_time() -> None:
     longest = max(figure("SmashWarningSeconds"), figure("RoundSmashWarningSeconds"), figure("ShotWarningSeconds"))
     lands = last + longest + figure("SecondsBetweenAttacks") + 0.25 + figure("EraseWarningSeconds")
     # A DEVOUR'S FIVE SECONDS OF WARNING AND TWO OF DRAG END WITH THE ROUND, so its warning begins at 23.
-    assert lands <= figure("RoundSeconds") - 7.0, f"an Erase can land {lands:.2f} s into a round"
+    warned = figure("RoundSeconds") - figure("DevourDragSeconds") - figure("DevourWarningSeconds")
+    assert lands <= warned, f"an Erase can land {lands:.2f} s into a round"
 
 
 def test_its_brain_is_given_an_erase_only_when_one_is_due() -> None:
@@ -157,13 +163,13 @@ def test_it_waits_for_the_player_and_leaves_nothing_behind() -> None:
     nexus = code(NEXUS_CPP)
     tick = body(nexus, "void ACataclysmVoidNexusCharacter::Tick(")
     waits = tick.index("bWaitsForThePlayersFirstAction")
-    assert waits < tick.index("FightBeganAt = ") < tick.index("PullThePlayer(DeltaSeconds);")
+    assert waits < tick.index("FightBeganAt = ") < tick.index("StepDevour();") < tick.index("DrawThemIn(DeltaSeconds);")
     for ends in ("void ACataclysmVoidNexusCharacter::HandleDeath(", "void ACataclysmVoidNexusCharacter::EndPlay("):
         assert "ClearTheFloorOfItsAttacks();" in body(nexus, ends), ends
     assert "Brain->CancelWindUp();" in body(nexus, "void ACataclysmVoidNexusCharacter::HandleDeath("), (
         "a Smash's warning, which its brain draws, stays on the floor when it dies")
-    pull = body(nexus, "void ACataclysmVoidNexusCharacter::PullThePlayer(")
-    assert "ACataclysmNexusSeal::Under(" in pull, "a seal no longer stops the pull"
+    pull = body(nexus, "void ACataclysmVoidNexusCharacter::DrawThemIn(")
+    assert "ACataclysmNexusSeal::IsSafe(" in pull, "a lit seal no longer stops the pull"
 
 
 def test_its_tests_are_registered() -> None:

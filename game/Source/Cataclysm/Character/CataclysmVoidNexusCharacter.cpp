@@ -40,16 +40,21 @@ const TCHAR* ACataclysmVoidNexusCharacter::VisorBrightnessParameter = TEXT("Viso
 const TCHAR* const ACataclysmVoidNexusCharacter::AttackClipNames[] = {
 	TEXT("Attack_Special_1"), TEXT("Attack_Special_3"), TEXT("Primary_Fire")};
 const float ACataclysmVoidNexusCharacter::AttackClipStrikeSeconds[] = {1.2f, 1.0f, 0.6f};
+const TCHAR* ACataclysmVoidNexusCharacter::DevourTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
+const TCHAR* ACataclysmVoidNexusCharacter::DevourClipName = TEXT("Attack_Special_2");
 const TCHAR* ACataclysmVoidNexusCharacter::RoarClipName = TEXT("Spawn");
 
 static_assert(FCataclysmVoidNexusFight::RoomReachCm == ACataclysmDungeonFloor::NexusRoomWallRadiusCm,
 	"A wedge and a Black Shot must end at the room's wall.");
 static_assert(FCataclysmVoidNexusFight::EraseBurnSeconds <= FCataclysmVoidNexusFight::RoundSeconds,
 	"A wedge that burned for longer than a round would still burn beside every Erase of the next one.");
+static_assert(ACataclysmDungeonFloor::NexusSealCount - FCataclysmVoidNexusFight::DevoursASealStaysDark >= 2,
+	"The page's rule: two seals are always lit.");
 
 ACataclysmVoidNexusCharacter::ACataclysmVoidNexusCharacter()
 {
-	PhaseHealthFractions = {FCataclysmVoidNexusFight::TwoWedgesHealthFraction};
+	PhaseHealthFractions = {FCataclysmVoidNexusFight::VoidlingsHealthFraction,
+							FCataclysmVoidNexusFight::TwoWedgesHealthFraction};
 	WedgesBurn = MakeShared<FCataclysmOneCastsSweeps>();
 	GetCapsuleComponent()->InitCapsuleSize(NexusCapsuleRadius, NexusCapsuleHalfHeight);
 	SetHitReactionClipsIn(NexusAnimationFolder, TEXT("Hitreact_Fwd"), TEXT("Hitreact_Bwd"), TEXT("Hitreact_Left"),
@@ -139,15 +144,16 @@ bool ACataclysmVoidNexusCharacter::ResolveBody(bool bIncludeAnimation)
 		{
 			AttackClips.Add(Load(Name));
 		}
+		DevourClip = Load(DevourClipName);
 
 		LoadHitReactionClips();
 		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
-		if (!IdleAnimation || !DeathAnimations[0] || !SoulfallAnimation || AttackClips.Contains(nullptr))
+		if (!IdleAnimation || !DeathAnimations[0] || !SoulfallAnimation || !DevourClip || AttackClips.Contains(nullptr))
 		{
 			UE_LOG(LogCataclysm, Warning, TEXT("Void Nexus animations missing: idle %s, death %s, roar %s, attacks %s."),
 				   IdleAnimation ? TEXT("found") : TEXT("MISSING"), DeathAnimations[0] ? TEXT("found") : TEXT("MISSING"),
 				   SoulfallAnimation ? TEXT("found") : TEXT("MISSING"),
-				   AttackClips.Contains(nullptr) ? TEXT("MISSING at least one") : TEXT("found"));
+				   !DevourClip || AttackClips.Contains(nullptr) ? TEXT("MISSING at least one") : TEXT("found"));
 		}
 	}
 
@@ -204,11 +210,15 @@ TArray<FCataclysmEnemyAbility> ACataclysmVoidNexusCharacter::EnemyAbilities() co
 	return Abilities;
 }
 
-bool ACataclysmVoidNexusCharacter::IsEraseDue() const
+float ACataclysmVoidNexusCharacter::FightSeconds() const
 {
 	const UWorld* World = GetWorld();
-	return World && FightBeganAt >= 0.0f
-		&& FCataclysmVoidNexusFight::ErasesDueBy(static_cast<float>(World->GetTimeSeconds()) - FightBeganAt) > ErasesBegun;
+	return World && FightBeganAt >= 0.0f ? static_cast<float>(World->GetTimeSeconds()) - FightBeganAt : -1.0f;
+}
+
+bool ACataclysmVoidNexusCharacter::IsEraseDue() const
+{
+	return FCataclysmVoidNexusFight::ErasesDueBy(FightSeconds()) > ErasesBegun;
 }
 
 FVector ACataclysmVoidNexusCharacter::FloorBelowIt() const
@@ -229,6 +239,10 @@ void ACataclysmVoidNexusCharacter::Tick(float DeltaSeconds)
 	if (FightBeganAt < 0.0f)
 	{
 		FightBeganAt = static_cast<float>(World->GetTimeSeconds());
+		for (ACataclysmNexusSeal* Seal : ACataclysmNexusSeal::AllIn(World))
+		{
+			Seals.Add(Seal);
+		}
 	}
 
 	// AN ATTACK THAT WILL NOT LAND MARKS NOTHING: its brain has given up the wind-up its markers were drawn for.
@@ -237,27 +251,159 @@ void ACataclysmVoidNexusCharacter::Tick(float DeltaSeconds)
 	{
 		DismissItsMarkers();
 	}
-	PullThePlayer(DeltaSeconds);
+	StepDevour();
+	DrawThemIn(DeltaSeconds);
 }
 
-void ACataclysmVoidNexusCharacter::PullThePlayer(float DeltaSeconds)
+void ACataclysmVoidNexusCharacter::DrawThemIn(float DeltaSeconds)
 {
-	// THROUGH THE PLAYER'S OWN SWEEP, as the Death boss's Harvest pulls: the boss's body and the wall hold it, and no
+	using Fight = FCataclysmVoidNexusFight;
+	const bool bDevouring = DevourNow() == Fight::EDevour::Drag;
+	const float Speed = bDevouring ? Fight::DevourDragCmPerSecond : Fight::PullCmPerSecond;
+
+	// THROUGH EACH BODY'S OWN SWEEP, as the Death boss's Harvest pulls: the boss's body and the wall hold it, and no
 	// immunity to a knockback is asked, because this is the ground moving and not a blow.
-	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+	for (TActorIterator<ACataclysmCharacterBase> It(GetWorld()); It; ++It)
 	{
-		ACataclysmPlayerCharacter* Player = *It;
-		if (!IsValid(Player) || UCataclysmSkillEffects::IsDead(Player)
-			|| ACataclysmNexusSeal::Under(GetWorld(), Player->GetActorLocation()))
+		ACataclysmCharacterBase* One = *It;
+		if (!IsValid(One) || (!bDevouring && !One->IsA<ACataclysmPlayerCharacter>()) || UCataclysmSkillEffects::IsDead(One)
+			|| ACataclysmNexusSeal::IsSafe(GetWorld(), One->GetActorLocation()))
 		{
 			continue;
 		}
-		const FVector From = Player->GetActorLocation();
-		const FVector To = FCataclysmGraveHarvest::MovedTowards(From, GetActorLocation(),
-																FCataclysmVoidNexusFight::PullCmPerSecond, DeltaSeconds);
-		UCataclysmMovement::MoveWithoutSticking(Player, To - From);
+		const FVector From = One->GetActorLocation();
+		const FVector To = FCataclysmGraveHarvest::MovedTowards(From, GetActorLocation(), Speed, DeltaSeconds);
+		UCataclysmMovement::MoveWithoutSticking(One, To - From);
 	}
 }
+
+// ----------------------------------------------------------------------
+// Devour. When each part of one comes is `FCataclysmVoidNexusFight::DevourAt`'s.
+// ----------------------------------------------------------------------
+
+FCataclysmVoidNexusFight::EDevour ACataclysmVoidNexusCharacter::DevourNow() const
+{
+	return Seals.IsEmpty() ? FCataclysmVoidNexusFight::EDevour::None : FCataclysmVoidNexusFight::DevourAt(FightSeconds());
+}
+
+float ACataclysmVoidNexusCharacter::SecondsToDevour() const
+{
+	return Seals.IsEmpty() ? -1.0f : FCataclysmVoidNexusFight::SecondsToDevour(FightSeconds());
+}
+
+TArray<ACataclysmNexusSeal*> ACataclysmVoidNexusCharacter::LitSeals() const
+{
+	TArray<ACataclysmNexusSeal*> Lit;
+	for (const TWeakObjectPtr<ACataclysmNexusSeal>& Seal : Seals)
+	{
+		if (Seal.IsValid() && Seal->IsLit())
+		{
+			Lit.Add(Seal.Get());
+		}
+	}
+	return Lit;
+}
+
+void ACataclysmVoidNexusCharacter::StepDevour()
+{
+	using Fight = FCataclysmVoidNexusFight;
+	using EWarning = ACataclysmNexusSeal::EWarning;
+
+	const Fight::EDevour Now = DevourNow();
+	if (Now != DevourShown)
+	{
+		DevourShown = Now;
+		for (ACataclysmNexusSeal* Seal : LitSeals())
+		{
+			Seal->Warn(Now == Fight::EDevour::Flash ? EWarning::Flashing
+						   : Now == Fight::EDevour::Drag ? EWarning::Bright
+														 : EWarning::None);
+		}
+		bDevourClipWaits = Now == Fight::EDevour::Drag;
+		if (Now == Fight::EDevour::Drag)
+		{
+			// THE WHOLE FLOOR, FOR AS LONG AS IT DRAGS, and under the seals, so a lit one shows on it as the place left.
+			DevourMarker =
+				ACataclysmTelegraphMarker::ShowCircle(this, FloorBelowIt(), Fight::RoomReachCm, SecondsToDevour());
+			if (DevourMarker.IsValid())
+			{
+				DevourMarker->DrawAtPriority(ACataclysmNexusSeal::DrawnBeforeMarkers - 1);
+			}
+		}
+	}
+
+	// ITS CLIP ONCE WHAT IS LEFT OF THE DRAG IS THE CLIP'S WAY TO ITS BLOW, as each attack's is (`StartPendingWindUpClip`).
+	const float Rate =
+		StrikeAlignedPlayRate(DevourClipStrikeSeconds, Fight::DevourDragSeconds, MinimumPlayRate, MaximumPlayRate);
+	if (bDevourClipWaits && SecondsToDevour() <= DevourClipStrikeSeconds / Rate)
+	{
+		bDevourClipWaits = false;
+		PlayOneShotAtRate(DevourClip, Rate);
+	}
+
+	if (!Seals.IsEmpty() && Fight::DevoursBy(FightSeconds()) > DevoursLanded)
+	{
+		LandTheDevour();
+	}
+}
+
+void ACataclysmVoidNexusCharacter::LandTheDevour()
+{
+	using Fight = FCataclysmVoidNexusFight;
+	DevoursLanded = Fight::DevoursBy(FightSeconds());
+	if (DevourMarker.IsValid())
+	{
+		DevourMarker->Dismiss();
+	}
+
+	TArray<AActor*> Caught =
+		UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), this, FloorBelowIt(), Fight::RoomReachCm);
+	Caught.RemoveAll([this](const AActor* One)
+					 { return ACataclysmNexusSeal::IsSafe(GetWorld(), One->GetActorLocation()); });
+
+	// THE SEAL THE PLAYER USED GOES DARK: the lit one nearest to them, which is the one they stand on if they stand on one.
+	// The one that has been dark for three Devours is lit again. BEFORE THE HIT, because damage given back for the hit can
+	// kill the Nexus, and its death lights every seal for good.
+	TActorIterator<ACataclysmPlayerCharacter> Player(GetWorld());
+	ACataclysmNexusSeal* Used =
+		ACataclysmNexusSeal::Nearest(LitSeals(), Player ? Player->GetActorLocation() : GetActorLocation());
+	if (DarkSeals.Num() >= Fight::DevoursASealStaysDark)
+	{
+		if (DarkSeals[0].IsValid())
+		{
+			DarkSeals[0]->SetLit(true);
+		}
+		DarkSeals.RemoveAt(0);
+	}
+	if (Used)
+	{
+		Used->SetLit(false);
+		DarkSeals.Add(Used);
+	}
+
+	StrikeThese(Caught, Fight::DevourDamagePercent, DevourTags, TEXT("Devour"));
+	PlayTheRoarItHeldBack();
+}
+
+void ACataclysmVoidNexusCharacter::PlayPhaseChangeClip(float Seconds)
+{
+	if (DevourNow() != FCataclysmVoidNexusFight::EDevour::Drag)
+	{
+		Super::PlayPhaseChangeClip(Seconds);
+	}
+}
+
+void ACataclysmVoidNexusCharacter::PlayTheRoarItHeldBack()
+{
+	if (IsChangingPhase())
+	{
+		PlayPhaseChangeClip(PhaseChangeEndsAtSeconds - static_cast<float>(GetWorld()->GetTimeSeconds()));
+	}
+}
+
+// ----------------------------------------------------------------------
+// The attacks its brain chooses
+// ----------------------------------------------------------------------
 
 void ACataclysmVoidNexusCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Target)
 {
@@ -284,9 +430,9 @@ void ACataclysmVoidNexusCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* 
 	if (Index == EraseAbility)
 	{
 		// ONE LET GO BY IS NOT MADE UP FOR, so a roar never leaves it with two to do in a row.
-		ErasesBegun = Fight::ErasesDueBy(WindUpBeganAtSeconds - FightBeganAt);
-		bErasingTwice = ErasesTwice();
-		for (const FVector& Facing : Fight::EraseFacings(Way, bErasingTwice))
+		ErasesBegun = Fight::ErasesDueBy(FightSeconds());
+		MarkedFacings = FacingsOfAnErase(AimedAt);
+		for (const FVector& Facing : MarkedFacings)
 		{
 			AttackMarkers.Add(ACataclysmTelegraphMarker::ShowCone(
 				this, Middle, Facing, Fight::RoomReachCm, Fight::EraseAngleDegrees,
@@ -345,11 +491,7 @@ void ACataclysmVoidNexusCharacter::UseEnemyAbility(int32 Index, AActor* Target, 
 		return;
 	}
 
-	// THE ROAR IT HELD BACK while this attack was marked (`PlayPhaseChangeClip`), in what is left of its phase change.
-	if (IsChangingPhase())
-	{
-		PlayPhaseChangeClip(PhaseChangeEndsAtSeconds - static_cast<float>(GetWorld()->GetTimeSeconds()));
-	}
+	PlayTheRoarItHeldBack();
 }
 
 void ACataclysmVoidNexusCharacter::LandTheSmash(const FVector& AimedAt)
@@ -377,6 +519,34 @@ void ACataclysmVoidNexusCharacter::FireTheBlackShot(const FVector& AimedAt)
 		UCataclysmSkillShapes::TagsFromCell(SoulfallTags), /*bInBurns=*/false);
 }
 
+TArray<FVector> ACataclysmVoidNexusCharacter::FacingsOfAnErase(const FVector& AimedAt) const
+{
+	using Fight = FCataclysmVoidNexusFight;
+	const FVector Middle = FloorBelowIt();
+	const FVector Way = Fight::WayTo(Middle, AimedAt, GetActorForwardVector());
+
+	// THE LIT SEALS THAT NO WEDGE BURNING NOW WILL STILL BURN AT THE NEXT DEVOUR. A wedge of the round before is out by then.
+	TArray<double> Clear;
+	const float ToDevour = SecondsToDevour();
+	const TArray<ACataclysmGroundZone*> Burning = BurningWedges();
+	for (const ACataclysmNexusSeal* Seal : LitSeals())
+	{
+		const double Bearing = (Seal->GetActorLocation() - Middle).Rotation().Yaw;
+		const auto BurnsIt = [Bearing, ToDevour](const ACataclysmGroundZone* Wedge)
+		{
+			const double Off = FMath::UnwindDegrees(Wedge->GetActorRotation().Yaw - Bearing);
+			return Wedge->GetLifeSpan() > ToDevour && FMath::Abs(Off) < Fight::WedgeReachesASealDegrees();
+		};
+		if (!Burning.ContainsByPredicate(BurnsIt))
+		{
+			Clear.Add(Bearing);
+		}
+	}
+	const double Aimed = Way.Rotation().Yaw;
+	const double Turn = Fight::TurnToLeaveASealClear(Aimed, ErasesTwice(), Clear);
+	return Fight::EraseFacings(FRotator(0.0, Aimed + Turn, 0.0).Vector(), ErasesTwice());
+}
+
 void ACataclysmVoidNexusCharacter::LayTheWedges(const FVector& AimedAt)
 {
 	using Fight = FCataclysmVoidNexusFight;
@@ -386,8 +556,9 @@ void ACataclysmVoidNexusCharacter::LayTheWedges(const FVector& AimedAt)
 	const float PerSecond = UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(this))
 		* Fight::EraseBurnPercent / 100.0f;
 	const FVector Middle = FloorBelowIt();
-	for (const FVector& Facing :
-		 Fight::EraseFacings(Fight::WayTo(Middle, AimedAt, GetActorForwardVector()), bErasingTwice))
+	const TArray<FVector> Facings = MarkedFacings.IsEmpty() ? FacingsOfAnErase(AimedAt) : MarkedFacings;
+	MarkedFacings.Reset();
+	for (const FVector& Facing : Facings)
 	{
 		if (ACataclysmGroundZone* Wedge = ACataclysmGroundZone::SpawnWedge(
 				this, Middle, Facing, Fight::RoomReachCm, Fight::EraseAngleDegrees, Fight::EraseBurnSeconds, PerSecond))
@@ -431,6 +602,20 @@ void ACataclysmVoidNexusCharacter::ClearTheFloorOfItsAttacks()
 		Wedge->Destroy();
 	}
 	Wedges.Reset();
+
+	if (DevourMarker.IsValid())
+	{
+		DevourMarker->Dismiss();
+	}
+	for (const TWeakObjectPtr<ACataclysmNexusSeal>& Seal : Seals)
+	{
+		if (Seal.IsValid())
+		{
+			Seal->SetLit(true);
+			Seal->Warn(ACataclysmNexusSeal::EWarning::None);
+		}
+	}
+	DarkSeals.Reset();
 }
 
 void ACataclysmVoidNexusCharacter::HandleDeath()

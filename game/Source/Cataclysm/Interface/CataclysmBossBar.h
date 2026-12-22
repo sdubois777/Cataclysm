@@ -99,6 +99,12 @@ public:
 	static FString StandingCountText(int32 SoulAnchors, int32 PsychicConduits, int32 SplitBodies,
 									 int32 ActiveHeadstones = 0, int32 GraveRisen = 0, int32 Souls = 0, int32 Guard = 0);
 
+	/**
+	 * How long until the Void Nexus's Devour hits, in the same place: "Devour in 12", in whole seconds, rounded up so that
+	 * it never reads 0 while there is time left. Empty for a time below nought, which is none coming.
+	 */
+	static FString DevourCountText(float Seconds);
+
 	/** The strip's left text before any modifier names: the name, then `Separator` and the count when there is one. */
 	static FString NameLineFor(const FString& Name, const FString& StandingCount);
 

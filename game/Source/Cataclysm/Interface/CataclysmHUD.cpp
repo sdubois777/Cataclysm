@@ -17,9 +17,11 @@
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmVoidNexusCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
+#include "Dungeon/CataclysmNexusSeal.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineTypes.h"
@@ -141,10 +143,11 @@ void ACataclysmHUD::DrawHUD()
 	// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
 	DrawResumeHoldLine();
 
-	// AN ARROW AT THE SCREEN'S EDGE FOR EACH ACTIVE HEADSTONE OFF SCREEN. Row 11 of the Death boss.
+	// AN ARROW AT THE SCREEN'S EDGE FOR EACH ACTIVE HEADSTONE OFF SCREEN, row 11 of the Death boss, and for each lit seal
+	// off screen in the Void Nexus's room.
 	if (UCataclysmOffScreenArrow::Enabled())
 	{
-		DrawHeadstoneArrows();
+		DrawBossFightArrows();
 	}
 
 	// THE CATACLYSM BOSS'S BAR, AND THE CREATURE PANEL UNDER IT. Issue #3037, slice S4.
@@ -163,21 +166,41 @@ void ACataclysmHUD::DrawHUD()
 	}
 }
 
-void ACataclysmHUD::DrawHeadstoneArrows()
+void ACataclysmHUD::DrawBossFightArrows()
 {
-	UWorld* World = GetWorld();
-	if (!World || !Canvas)
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	TArray<FVector> Stones;
+	for (const ACataclysmHeadstoneCharacter* Stone :
+		 UCataclysmOffScreenArrow::HeadstonesToPointAt(World->GetAuthGameMode<ACataclysmDungeonGameMode>()))
+	{
+		Stones.Add(Stone->GetActorLocation() + FVector(0.0, 0.0, UCataclysmOffScreenArrow::AnchorHeightCm));
+	}
+	DrawEdgeArrows(Stones, UCataclysmCombatOverlay::ColourFromHex(ACataclysmSoulEmber::ColourHex));
+
+	TArray<FVector> Seals;
+	for (const ACataclysmNexusSeal* Seal :
+		 UCataclysmOffScreenArrow::SealsToPointAt(ACataclysmDungeonGameMode::CataclysmBossIn(this)))
+	{
+		Seals.Add(Seal->GetActorLocation());
+	}
+	DrawEdgeArrows(Seals, UCataclysmCombatOverlay::ColourFromHex(ACataclysmNexusSeal::LitColourHex));
+}
+
+void ACataclysmHUD::DrawEdgeArrows(const TArray<FVector>& Places, const FLinearColor& Fill)
+{
+	if (!Canvas)
 	{
 		return;
 	}
 	const FVector2D Screen(Canvas->SizeX, Canvas->SizeY);
-	const FLinearColor Fill = UCataclysmCombatOverlay::ColourFromHex(ACataclysmSoulEmber::ColourHex);
 	const FLinearColor Edge = UCataclysmCombatOverlay::ColourFromHex(UCataclysmCombatOverlay::BarBackingHex);
-	for (const ACataclysmHeadstoneCharacter* Stone :
-		 UCataclysmOffScreenArrow::HeadstonesToPointAt(World->GetAuthGameMode<ACataclysmDungeonGameMode>()))
+	for (const FVector& Place : Places)
 	{
-		const FVector Projected = Project(
-			Stone->GetActorLocation() + FVector(0.0, 0.0, UCataclysmOffScreenArrow::AnchorHeightCm), /*bClampToZeroPlane=*/false);
+		const FVector Projected = Project(Place, /*bClampToZeroPlane=*/false);
 		const FCataclysmEdgeArrow Arrow = UCataclysmOffScreenArrow::ArrowFor(Projected, Screen, HudScale);
 		if (!Arrow.bShown)
 		{
@@ -1850,6 +1873,11 @@ void ACataclysmHUD::DrawBossBar()
 	else if (const ACataclysmWarlordCharacter* Warlord = Cast<ACataclysmWarlordCharacter>(Boss))
 	{
 		StandingCount = UCataclysmBossBar::StandingCountText(0, 0, 0, 0, 0, 0, Warlord->GuardHeld());
+	}
+	// AND THE VOID NEXUS'S COUNT DOWN TO ITS DEVOUR, before that branch for the same reason.
+	else if (const ACataclysmVoidNexusCharacter* Nexus = Cast<ACataclysmVoidNexusCharacter>(Boss))
+	{
+		StandingCount = UCataclysmBossBar::DevourCountText(Nexus->SecondsToDevour());
 	}
 	// AND THE DEATH ARENA'S ACTIVE HEADSTONES AND ITS RISEN STANDING, which the game mode holds, and the Death boss's
 	// Souls. Slices 2a, 2b and 3a of the Death boss.

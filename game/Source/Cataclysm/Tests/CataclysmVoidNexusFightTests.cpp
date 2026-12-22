@@ -30,8 +30,9 @@
 
 /**
  * The Void Nexus's first attacks (`docs/DECISIONS.md`, 2026-12-21, "The Void Nexus pulls, smashes, shoots and erases"):
- * the pull, Smash, the Black Shot, Erase, and the roar that doubles Erase below a quarter of its health. Its room and its
- * body are `CataclysmVoidNexusRoomTests.cpp`'s.
+ * the pull, Smash, the Black Shot, Erase, and the roar that doubles Erase below a quarter of its health; and a minute of the
+ * whole fight with its own brain. Its Devour is `CataclysmVoidNexusDevourTests.cpp`'s, and its room and its body are
+ * `CataclysmVoidNexusRoomTests.cpp`'s.
  *
  * WHAT THESE CANNOT SAY. The harness draws nothing and plays no clip, so whether a marker reads as a warning, whether
  * burning ground reads apart from a seal and whether a clip's blow falls when the attack lands are for a picture and for a
@@ -42,20 +43,12 @@ namespace CataclysmVoidNexusFightTest
 	using FNexus = ACataclysmVoidNexusCharacter;
 	using FFigures = FCataclysmVoidNexusFight;
 	using CataclysmVoidNexusTest::FNexusFight;
-
-	/** What `Do` takes from the player's health. */
-	float LostTo(const FNexusFight& Fight, TFunctionRef<void()> Do)
-	{
-		const float Before = Fight.PlayersHealth();
-		Do();
-		return Before - Fight.PlayersHealth();
-	}
-
-	/** Whether two losses are the same, within a thousandth and the health's own rounding. */
-	bool IsSameLoss(float One, float Other)
-	{
-		return FMath::Abs(One - Other) <= FMath::Max(0.2f, Other * 0.001f);
-	}
+	using CataclysmVoidNexusTest::IsSameLoss;
+	using CataclysmVoidNexusTest::KillTheNexus;
+	using CataclysmVoidNexusTest::LostTo;
+	using CataclysmVoidNexusTest::StandTheNexus;
+	using CataclysmVoidNexusTest::Warnings;
+	using CataclysmVoidNexusTest::WoundTo;
 
 	/** What one second of burning ground of `Percent` of `Boss`'s ordinary hit takes: the control for a wedge's. */
 	void BurnOnce(ACataclysmEnemyCharacter* Boss, AActor* Target, float Percent)
@@ -66,57 +59,6 @@ namespace CataclysmVoidNexusFightTest
 		UCataclysmSkillEffects::ApplyDirectDamage(
 			Boss, Target,
 			UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(Boss)) * Percent / 100.0f, Delivery);
-	}
-
-	/** Every warning drawn on the floor now, which burning ground's drawing is not. */
-	TArray<ACataclysmTelegraphMarker*> Warnings(const UWorld* World)
-	{
-		TArray<ACataclysmTelegraphMarker*> Found;
-		for (TActorIterator<ACataclysmTelegraphMarker> It(World); It; ++It)
-		{
-			if (IsValid(*It) && !It->bIsGroundHazard)
-			{
-				Found.Add(*It);
-			}
-		}
-		return Found;
-	}
-
-	/** Writes `Fraction` of `Boss`'s full health to it, which begins a phase when it crosses one's mark. */
-	void WoundTo(ACataclysmEnemyCharacter* Boss, float Fraction)
-	{
-		using Vital = UCataclysmVitalAttributeSet;
-		UAbilitySystemComponent* System = Boss->GetAbilitySystemComponent();
-		System->SetNumericAttributeBase(Vital::GetHealthAttribute(),
-										System->GetNumericAttribute(Vital::GetMaxHealthAttribute()) * Fraction);
-		Boss->RefreshPhase();
-	}
-
-	/** One blow no health survives. */
-	void KillTheNexus(AActor* By, FNexus* Boss)
-	{
-		FCataclysmHitDelivery Delivery;
-		Delivery.bCannotCriticallyStrike = true;
-		Delivery.bCannotBeEvaded = true;
-		Delivery.bCannotBeMitigated = true;
-		UCataclysmSkillEffects::ApplyDirectDamage(By, Boss, 1.0e9f, Delivery);
-	}
-
-	/** The Nexus in its room with a player who can live through all of it, and its brain taken away when asked. */
-	FNexus* StandTheNexus(FAutomationTestBase& Test, FNexusFight& Fight, bool bWithItsBrain)
-	{
-		FNexus* Boss = Fight.Player ? Fight.Stand<FNexus>() : nullptr;
-		if (!Test.TestNotNull(TEXT("set-up: the Nexus stands in its room"), Boss))
-		{
-			return nullptr;
-		}
-		Fight.GiveThePlayerHealth();
-		if (!bWithItsBrain)
-		{
-			// SO THAT NOTHING IT CHOOSES ITSELF LANDS in the time a test measures.
-			Boss->DetachFromControllerPendingDestroy();
-		}
-		return Boss;
 	}
 }
 
@@ -613,9 +555,10 @@ bool FCataclysmNexusTwoWedgesTest::RunTest(const FString&)
 }
 
 /**
- * Above a quarter of its health an Erase is one wedge. As it crosses that it roars for 2.5 seconds, during which its brain
- * starts nothing, and from then an Erase marks and burns a second wedge straight across the room. One already marked when
- * it crosses stays one wedge, and the roar's clip is played when that has landed and not over it. Prints "NEXUS ROAR".
+ * Above a quarter of its health, its roar at 60% behind it, an Erase is one wedge. As it crosses that quarter it roars for
+ * 2.5 seconds, during which its brain starts nothing, and from then an Erase marks and burns a second wedge straight across
+ * the room. One already marked when it crosses stays one wedge, and the roar's clip is played when that has landed and not
+ * over it. Prints "NEXUS ROAR".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusRoarTest,
 	"Cataclysm.VoidNexusFight.BelowAQuarterItRoarsAndEraseBurnsStraightAcrossTheRoomToo",
@@ -646,7 +589,11 @@ bool FCataclysmNexusRoarTest::RunTest(const FString&)
 	}
 
 	WoundTo(Boss, 0.26f);
-	TestFalse(TEXT("**at 26% it has not roared**"), Boss->IsChangingPhase());
+	TestTrue(TEXT("set-up: it roars at 60%"), Boss->IsChangingPhase());
+	CataclysmTestWorld::RunClock(Fight.Room.World, FFigures::RoarSeconds + 0.1f);
+	Boss->LastPlayedAnimation = nullptr;
+	Boss->RefreshPhase();
+	TestFalse(TEXT("**at 26% it has not roared again**"), Boss->IsChangingPhase());
 	Boss->BeginEnemyAbilityWindUp(FNexus::EraseAbility, Fight.Player);
 	TestEqual(TEXT("**and an Erase marks one wedge**"), Boss->Markers().Num(), 1);
 
@@ -805,7 +752,10 @@ bool FCataclysmNexusDeathInASmashTest::RunTest(const FString&)
  * A minute of its fight with its own brain choosing: the player 5 m from it for the first half and 14 m for the second.
  * It Smashes near and shoots far; it begins three Erases in each half, so three wedges burn at once, and four for the
  * moment a new one lands before the one a round older is out; it winds up one attack at a time, and while it does there is
- * one warning on the floor for as long as the attack says, and at every other time none. Prints "NEXUS MINUTE".
+ * one warning on the floor for as long as the attack says. Each half ends in a Devour, the second a moment after the test:
+ * from 1.6 seconds before its warning to the end of its rest nothing is begun, none of its own warnings runs into the
+ * seals', and while it drags there is that one mark on the floor. At every other time there is none. Prints "NEXUS
+ * MINUTE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusMinuteTest,
 	"Cataclysm.VoidNexusFight.AMinuteOfItIsOneMarkedAttackAtATimeAndThreeErasesInEachHalf",
@@ -827,8 +777,9 @@ bool FCataclysmNexusMinuteTest::RunTest(const FString&)
 	// movement that turns it, which `Cataclysm.VoidNexus.ItTurnsToThePlayerAndNeverWalks` does.
 	Boss->SetActorRotation(FRotator(0.0, 36.0, 0.0));
 
+	using EDevour = FFigures::EDevour;
 	int32 Begun[2][FNexus::AttackCount] = {};
-	int32 Unmarked = 0, Stray = 0, MostBurning = 0, ShortWarnings = 0;
+	int32 Unmarked = 0, Stray = 0, MostBurning = 0, ShortWarnings = 0, BegunInADevour = 0, MarkedInADevour = 0;
 	int32 WasWindingUp = INDEX_NONE;
 	double BeganAt = 0.0, LastEraseAt[2] = {};
 	float Wanted = 0.0f;
@@ -841,7 +792,11 @@ bool FCataclysmNexusMinuteTest::RunTest(const FString&)
 			Fight.PutThePlayer(36.0, Along);
 			const double Now = Fight.Room.World->GetTimeSeconds();
 			const int32 WindingUp = Brain->WindingUpAbility;
-			const int32 Drawn = Warnings(Fight.Room.World).Num();
+			const EDevour Devour = Boss->DevourNow();
+			// A DEVOUR'S OWN MARK IS COUNTED APART from the warnings of the attacks its brain begins.
+			const int32 Drawn = Warnings(Fight.Room.World).Num() - (Boss->DevourMark() ? 1 : 0);
+			Stray += (Boss->DevourMark() != nullptr) == (Devour == EDevour::Drag) ? 0 : 1;
+			MarkedInADevour += WindingUp != INDEX_NONE && Devour != EDevour::None && Devour != EDevour::Held ? 1 : 0;
 			if (WindingUp != WasWindingUp && WasWindingUp != INDEX_NONE)
 			{
 				// IT LANDED, or it was given up, which nothing here makes it do.
@@ -852,6 +807,7 @@ bool FCataclysmNexusMinuteTest::RunTest(const FString&)
 				BeganAt = Now;
 				Wanted = Boss->EnemyAbilities()[WindingUp].WindUpSeconds;
 				++Begun[Half][WindingUp];
+				BegunInADevour += Devour == EDevour::None ? 0 : 1;
 				if (WindingUp == FNexus::EraseAbility)
 				{
 					LastEraseAt[Half] = Now - Boss->FightBeganAt - Half * FFigures::RoundSeconds;
@@ -865,21 +821,27 @@ bool FCataclysmNexusMinuteTest::RunTest(const FString&)
 	}
 
 	TestEqual(TEXT("**whenever it winds an attack up there is one warning on the floor**"), Unmarked, 0);
-	TestEqual(TEXT("**and at no other time**"), Stray, 0);
+	TestEqual(TEXT("**and at no other time but while a Devour drags**"), Stray, 0);
+	TestEqual(TEXT("**it begins nothing from shortly before a Devour's warning to the end of its rest**"), BegunInADevour,
+			  0);
+	TestEqual(TEXT("**and winds nothing up while the seals warn**"), MarkedInADevour, 0);
+	// THE FIGHT BEGAN AT THE FIRST OF THE STEPS, so its clock stands one short of the minute, and the second is about to hit.
+	TestTrue(FString::Printf(TEXT("**one Devour has hit (%d), and the second drags**"), Boss->DevoursLanded),
+			 Boss->DevoursLanded == 1 && Boss->DevourNow() == EDevour::Drag);
 	TestEqual(TEXT("**no warning is shorter than its attack says**"), ShortWarnings, 0);
 	for (int32 Half = 0; Half < 2; ++Half)
 	{
 		TestEqual(FString::Printf(TEXT("**half %d has three Erases**"), Half + 1), Begun[Half][FNexus::EraseAbility], 3);
-		TestTrue(FString::Printf(TEXT("**the last of them begun by 21.5 s, to land before a Devour's place (%.2f)**"),
+		TestTrue(FString::Printf(TEXT("**the last of them begun by 21.5 s, to land before a Devour's warning (%.2f)**"),
 								 LastEraseAt[Half]),
 				 LastEraseAt[Half] >= 17.5 && LastEraseAt[Half] <= 21.5);
 	}
 	TestTrue(FString::Printf(TEXT("**near it, it Smashes (%d) and never shoots (%d)**"), Begun[0][FNexus::SmashAbility],
 							 Begun[0][FNexus::BlackShotAbility]),
-			 Begun[0][FNexus::SmashAbility] >= 4 && Begun[0][FNexus::BlackShotAbility] == 0);
+			 Begun[0][FNexus::SmashAbility] >= 3 && Begun[0][FNexus::BlackShotAbility] == 0);
 	TestTrue(FString::Printf(TEXT("**far from it, it shoots (%d) and never Smashes (%d)**"),
 							 Begun[1][FNexus::BlackShotAbility], Begun[1][FNexus::SmashAbility]),
-			 Begun[1][FNexus::BlackShotAbility] >= 4 && Begun[1][FNexus::SmashAbility] <= 1);
+			 Begun[1][FNexus::BlackShotAbility] >= 3 && Begun[1][FNexus::SmashAbility] == 0);
 	TestTrue(FString::Printf(TEXT("**three wedges burn at once, or four for a moment (%d)**"), MostBurning),
 			 MostBurning == 3 || MostBurning == 4);
 	AddInfo(FString::Printf(TEXT("NEXUS MINUTE: near, Erase %d, Smash %d, Black Shot %d; far, %d, %d, %d; the last Erases "

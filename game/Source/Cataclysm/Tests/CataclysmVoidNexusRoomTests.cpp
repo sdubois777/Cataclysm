@@ -36,9 +36,9 @@
 /**
  * The Void Nexus's room and its body, slice 1 of the Void's Cataclysm boss (`docs/DECISIONS.md`, 2026-12-21): a round
  * black room with five seals, and a boss that stands in the middle, turns to the player, never walks and is moved by
- * nothing. Its attacks are `CataclysmVoidNexusFightTests.cpp`'s, how a practice fight opens the room is
- * `CataclysmPracticeBossTests.cpp`'s, and its navigation mesh is in the editor module's
- * `CataclysmDungeonNavigationTests.cpp`.
+ * nothing. Its attacks are `CataclysmVoidNexusFightTests.cpp`'s, its Devour and what the seals do in it
+ * `CataclysmVoidNexusDevourTests.cpp`'s, how a practice fight opens the room is `CataclysmPracticeBossTests.cpp`'s, and its
+ * navigation mesh is in the editor module's `CataclysmDungeonNavigationTests.cpp`.
  *
  * WHAT THESE CANNOT SAY. The harness draws nothing, so whether the room reads as black, whether the seals read as lit and
  * whether the golem reads as black and purple are for a picture. The golem's mesh is in the ParagonMinions pack, which a

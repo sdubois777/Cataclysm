@@ -16,7 +16,9 @@ const TCHAR* const ACataclysmNexusSeal::LitColourHex = TEXT("EFE4FF");
 
 ACataclysmNexusSeal::ACataclysmNexusSeal()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// IT TICKS WHILE IT FLASHES and at no other time.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	Drawn = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Seal"));
 	RootComponent = Drawn;
@@ -72,26 +74,98 @@ ACataclysmNexusSeal* ACataclysmNexusSeal::Raise(UWorld* World, const ACataclysmD
 		if (Made)
 		{
 			Made->SetVectorParameterValue(TEXT("Colour"), FLinearColor(FColor::FromHex(LitColourHex)));
-			Made->SetScalarParameterValue(TEXT("Opacity"), Section == GlowSection ? GlowOpacity : 1.0f);
 			// DRAWN WHOLE, or the material's band test draws it transparent once the world clock runs.
 			ACataclysmTelegraphMarker::DrawWhole(Made);
 			Seal->Drawn->SetMaterial(Section, Made);
 		}
 	}
+	Seal->Draw();
 	return Seal;
 }
 
-ACataclysmNexusSeal* ACataclysmNexusSeal::Under(const UWorld* World, const FVector& Where)
+void ACataclysmNexusSeal::Draw()
 {
+	const float Glow = !bLit ? 0.0f
+		: Warns == EWarning::Flashing ? FlashAt(FlashedFor)
+		: Warns == EWarning::Bright ? BrightOpacity
+									: GlowOpacity;
+	for (const int32 Section : {GlowSection, LinesSection})
+	{
+		if (UMaterialInstanceDynamic* Made = Cast<UMaterialInstanceDynamic>(Drawn->GetMaterial(Section)))
+		{
+			Made->SetScalarParameterValue(TEXT("Opacity"),
+										  Section == GlowSection ? Glow : (bLit ? 1.0f : DarkLinesOpacity));
+		}
+	}
+	Drawn->SetMeshSectionVisible(GlowSection, bLit);
+}
+
+float ACataclysmNexusSeal::FlashAt(float Seconds)
+{
+	const float Swell = 0.5f - 0.5f * FMath::Cos(UE_TWO_PI * FlashesPerSecond * Seconds);
+	return FMath::Lerp(GlowOpacity, BrightOpacity, Swell);
+}
+
+void ACataclysmNexusSeal::SetLit(bool bNowLit)
+{
+	bLit = bNowLit;
+	Draw();
+}
+
+void ACataclysmNexusSeal::Warn(EWarning Now)
+{
+	Warns = Now;
+	FlashedFor = 0.0f;
+	SetActorTickEnabled(Now == EWarning::Flashing);
+	Draw();
+}
+
+void ACataclysmNexusSeal::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	FlashedFor += DeltaSeconds;
+	Draw();
+}
+
+TArray<ACataclysmNexusSeal*> ACataclysmNexusSeal::AllIn(const UWorld* World)
+{
+	TArray<ACataclysmNexusSeal*> Seals;
 	if (World)
 	{
 		for (TActorIterator<ACataclysmNexusSeal> It(World); It; ++It)
 		{
-			if (FVector::DistSquared2D(It->GetActorLocation(), Where) <= FMath::Square(RadiusCm))
-			{
-				return *It;
-			}
+			Seals.Add(*It);
 		}
 	}
-	return nullptr;
+	Seals.Sort([](const ACataclysmNexusSeal& One, const ACataclysmNexusSeal& Other) { return One.Index < Other.Index; });
+	return Seals;
+}
+
+ACataclysmNexusSeal* ACataclysmNexusSeal::Nearest(const TArray<ACataclysmNexusSeal*>& Seals, const FVector& Where)
+{
+	ACataclysmNexusSeal* Best = nullptr;
+	double BestAway = 0.0;
+	for (ACataclysmNexusSeal* Seal : Seals)
+	{
+		const double Away = FVector::DistSquared2D(Seal->GetActorLocation(), Where);
+		if (!Best || Away < BestAway)
+		{
+			Best = Seal;
+			BestAway = Away;
+		}
+	}
+	return Best;
+}
+
+ACataclysmNexusSeal* ACataclysmNexusSeal::Under(const UWorld* World, const FVector& Where)
+{
+	// NO TWO SEALS TOUCH, so the nearest is the only one that can hold it.
+	ACataclysmNexusSeal* Seal = Nearest(AllIn(World), Where);
+	return Seal && FVector::DistSquared2D(Seal->GetActorLocation(), Where) <= FMath::Square(RadiusCm) ? Seal : nullptr;
+}
+
+bool ACataclysmNexusSeal::IsSafe(const UWorld* World, const FVector& Where)
+{
+	const ACataclysmNexusSeal* Seal = Under(World, Where);
+	return Seal && Seal->IsLit();
 }

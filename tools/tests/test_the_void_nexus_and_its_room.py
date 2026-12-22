@@ -10,7 +10,7 @@ golem Prime Helix "larger, black and purple", which "stands in the middle and ne
 - the ground is dark enough to be ground, by the design document's rule, its lines are in the Void's own colour, and a seal,
   which is safe, is drawn far brighter than that colour, which burning ground is drawn in;
 - nothing pushes or pulls the Nexus;
-- a campaign that faces the Void still fights the plain Gatekeeper, because half of the Nexus's fight is not built yet: only
+- a campaign that faces the Void still fights the plain Gatekeeper, because the Nexus's voidlings are not built yet: only
   a practice fight stands the Nexus;
 - a practice fight writes the campaign before it changes anything, and a walk ended while a campaign is kept gives it back
   before anything of the walk's end is recorded.
@@ -168,7 +168,7 @@ def test_a_campaign_keeps_the_gatekeeper_until_the_nexuss_fight_is_whole() -> No
     """THE VOID CAN COME UP IN A CAMPAIGN FROM TIER 4, so its boss there must be one whose fight is whole."""
     mode = code(MODE_CPP)
     by_cataclysm = body(mode, "TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossClassFor(")
-    assert "ACataclysmVoidNexusCharacter" not in by_cataclysm, "a campaign would stand a boss whose fight is half built"
+    assert "ACataclysmVoidNexusCharacter" not in by_cataclysm, "a campaign would stand a boss whose fight is not whole"
     here = body(mode, "TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossClassHere(")
     assert re.search(r"Cataclysm == ECataclysmType::Void && UCataclysmKeptCampaign::IsKeptIn\(this\)", here), (
         "the Nexus is no longer stood only while a campaign is kept")

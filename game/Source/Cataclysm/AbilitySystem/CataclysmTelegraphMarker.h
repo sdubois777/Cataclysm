@@ -335,6 +335,13 @@ public:
 	 */
 	bool PaintWarningIn(const FLinearColor& Colour);
 
+	/**
+	 * Draws this marker under whatever is drawn on the floor at a higher sort priority than `SortPriority`; every marker is
+	 * drawn at 0 until this moves it. Built for the Void Nexus's Devour, 2026-12-21, whose mark covers the whole floor of
+	 * its room and must not cover the lit seals, where it hits nobody.
+	 */
+	void DrawAtPriority(int32 SortPriority);
+
 	/** A reach area's distance along each ray; empty for every other marker. Read by tests. */
 	TArray<float> ReachByRayCm;
 
