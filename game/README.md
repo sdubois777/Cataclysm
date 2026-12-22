@@ -46,6 +46,20 @@ A clean build of both targets takes about 90 seconds on the reference machine
 (Ryzen 7 9800X3D, 32 GB, RTX 3070). That will grow substantially as real code
 lands.
 
+**To find compile faults without a build**, run one of these from the repository
+root. Neither takes the Unreal lock, so another session may be using the engine:
+
+```
+python tools/compile_check.py          # what this branch changes since it left origin/development
+python tools/compile_check.py --all    # every file; it took 274 seconds on 2026-12-21
+```
+
+It makes the generated headers, puts the source files into the groups
+UnrealBuildTool would make, and has the compiler read each group without writing
+anything. It needs one checkout on the machine that has been built, for its
+compiler options. **It does not check linking**: a function that is declared, called
+and never written passes.
+
 ## Module layout
 
 Three modules, split so that the strategy layer stays testable on its own and
