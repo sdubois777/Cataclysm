@@ -30,9 +30,10 @@ struct FCataclysmEatenWaiting
 /** What The Maw's rules remember. One on each ability system: the first half on whoever eats, the second on the enemy. */
 struct FCataclysmEatingState
 {
-	/** When this character last ate an enemy, and an Elite or stronger one, in world seconds; negative means never. */
-	float LastEatenAtSeconds = -1.0f;
-	float LastEliteEatenAtSeconds = -1.0f;
+	/** When this character last ate an enemy, and an Elite or stronger one, in world seconds; negative means never. DOUBLES, AS THE
+	 * WORLD'S CLOCK IS: kept as a float, the moment of eating itself reads as a little before or after it. */
+	double LastEatenAtSeconds = -1.0;
+	double LastEliteEatenAtSeconds = -1.0;
 
 	/** In the order eaten. */
 	TArray<FCataclysmEatenWaiting> Waiting;

@@ -12788,11 +12788,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoGroundGivenWidensTheRadiusTest,
  * node's 5 a second to nothing whatever else reaches it; the enchantment of the
  * same sentence is the precedent.
  *
- * FOUR ROWS SINCE 2026-12-21, one for each rate at which Fervour decays, because
+ * FIVE ROWS SINCE 2026-12-22, one for each rate at which Fervour decays, because
  * a character of another class may take this node: the Ravager's, named above,
  * `fervour_kill_decay_per_second` (the Shadow's and the Soul Collector's),
- * `fervour_decay_out_of_combat_per_second` (the Bulwark's and the Berserker's) and
- * `fervour_move_decay_per_second` (the Singularity's). This test measures the
+ * `fervour_decay_out_of_combat_per_second` (the Bulwark's and the Berserker's),
+ * `fervour_move_decay_per_second` (the Singularity's) and
+ * `fervour_hunger_decay_per_second` (The Maw's). This test measures the
  * Ravager's.
  * `Cataclysm.RavagerTreeEdit.NoGroundGivenAndNowhereToRunStopTheDecayOfEveryClass`
  * measures the first three, and
@@ -12824,7 +12825,7 @@ bool FCataclysmNoGroundGivenWidensTheRadiusTest::RunTest(const FString&)
 
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, FName(NoGroundGiven));
-	if (!TestEqual(TEXT("No Ground Given carries four rows"), Effects.Num(), 4))
+	if (!TestEqual(TEXT("No Ground Given carries five rows"), Effects.Num(), 5))
 	{
 		return false;
 	}
@@ -12840,8 +12841,10 @@ bool FCataclysmNoGroundGivenWidensTheRadiusTest::RunTest(const FString&)
 			 Removed.Contains(FString(UCataclysmFervour::KillDecayPerSecondStat)));
 	TestTrue(TEXT("one is on the decay rate out of combat"),
 			 Removed.Contains(FString(FCataclysmWarFervour::OutOfCombatDecayPerSecondStat)));
-	TestTrue(TEXT("and one is on the decay rate after a move"),
+	TestTrue(TEXT("one is on the decay rate after a move"),
 			 Removed.Contains(FString(UCataclysmFervour::MoveDecayPerSecondStat)));
+	TestTrue(TEXT("and one is on the decay rate of a character that has eaten nobody"),
+			 Removed.Contains(FString(TEXT("fervour_hunger_decay_per_second"))));
 
 	// WITHOUT THE KEYSTONE: nobody near, so the bar drains once the grace lapses.
 	Hold(Player, {{FName(StartingNode), 1}});

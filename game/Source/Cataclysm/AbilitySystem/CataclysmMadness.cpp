@@ -490,8 +490,15 @@ void UCataclysmMadness::AfterABlow(FCataclysmMadnessBlow& Blow, float TakenFromH
 	if (Added > 0.0f && Blow.HealthLimit != 0.0f)
 	{
 		const TGuardValue<const FCataclysmMadnessBlow*> Adding(MadnessAddingTo, &Blow);
+		// THE BLOW'S OWN RESULT IS PUT BACK AFTERWARDS: whoever dealt it reads the last one on record as its own.
+		UCataclysmAbilitySystemComponent* const Theirs = MadnessSystemOf(Struck);
+		const FCataclysmDamageResult OfTheBlow = Theirs ? Theirs->GetLastResolvedHit() : FCataclysmDamageResult();
 		UCataclysmSkillEffects::ApplyDirectDamage(Dealer, Struck, Added,
 												  FCataclysmHitDelivery::NotAHit(FName(TEXT("Lent Strength"))));
+		if (Theirs)
+		{
+			Theirs->RecordResolvedHit(OfTheBlow);
+		}
 	}
 }
 
