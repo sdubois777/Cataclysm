@@ -18099,23 +18099,35 @@ void UCataclysmDebuffSkill::BeginPassingOn(const TArray<AActor*>& Marked)
 
 	// ITS BEATS ARE TIMED ON THE CASTER AND NOT ON THIS SKILL: the engine clears a skill's own timers when its use ends,
 	// which a curse's does at once. EACH USE KEEPS ITS OWN RECORD, so a second whisper does not cut the first one short.
+	// AND WHAT IT LAYS, BY VALUE, since the skill may be gone by the first beat (see `FPassingOn`).
 	const TSharedRef<FPassingOn> Passing = MakeShared<FPassingOn>();
 	Passing->Left = More;
 	for (AActor* One : Marked)
 	{
 		Passing->Taken.Add(One);
 	}
-	const TWeakObjectPtr<UCataclysmDebuffSkill> Skill(this);
+	Passing->Caster = Caster;
+	Passing->Magnitude = Params.EffectMagnitude;
+	Passing->DamageType = DamageTypeName();
+	Passing->SkillName = SkillName;
+	Passing->Skill = this;
+	for (const FGameplayTag& Named : NamedEffectTags())
+	{
+		const float Seconds = AppliedEffectSeconds(Named);
+		if (Seconds > 0.0f)
+		{
+			Passing->Lays.Emplace(Named, Seconds);
+		}
+	}
 	const TWeakObjectPtr<UWorld> In(World);
 	World->GetTimerManager().SetTimer(
-		Passing->Timer, FTimerDelegate::CreateWeakLambda(Caster, [Skill, In, Passing]()
+		Passing->Timer, FTimerDelegate::CreateWeakLambda(Caster, [In, Passing]()
 		{
-			UCataclysmDebuffSkill* Cursing = Skill.Get();
-			if (Cursing && Cursing->PassItOnOnce(*Passing))
+			if (PassItOnOnce(*Passing))
 			{
 				return;
 			}
-			// OVER, or the skill has gone. BY A COPY OF THE HANDLE: clearing the timer destroys this very lambda.
+			// OVER. BY A COPY OF THE HANDLE: clearing the timer destroys this very lambda.
 			if (UWorld* Where = In.Get())
 			{
 				FTimerHandle Timer = Passing->Timer;
@@ -18127,39 +18139,52 @@ void UCataclysmDebuffSkill::BeginPassingOn(const TArray<AActor*>& Marked)
 
 bool UCataclysmDebuffSkill::PassItOnOnce(FPassingOn& Passing)
 {
-	AActor* Caster = Avatar();
+	AActor* Caster = Passing.Caster.Get();
 	if (!Caster || Passing.Left <= 0)
 	{
 		return false;
 	}
 
 	// ONE STILL CARRYING THE CURSE, the last taken first, so it goes on through the pack rather than round the first.
-	const TArray<FGameplayTag> Named = NamedEffectTags();
 	bool bAnybodyCarriesIt = false;
 	for (int32 Index = Passing.Taken.Num() - 1; Index >= 0; --Index)
 	{
 		AActor* From = Passing.Taken[Index].Get();
 		if (!IsValid(From) || UCataclysmSkillEffects::IsDead(From)
-			|| !Named.ContainsByPredicate([From](const FGameplayTag& Tag) { return UCataclysmSkillEffects::HasTag(From, Tag); }))
+			|| !Passing.Lays.ContainsByPredicate([From](const TPair<FGameplayTag, float>& Each)
+				{ return UCataclysmSkillEffects::HasTag(From, Each.Key); }))
 		{
 			continue;
 		}
 		bAnybodyCarriesIt = true;
 
 		// NEAREST FIRST, as the search answers; never one this use already took.
-		for (AActor* Next :
-			 UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Caster, From->GetActorLocation(), PassesOnWithinCm))
+		for (AActor* Next : UCataclysmTargeting::FindEnemiesInSphere(Caster->GetWorld(), Caster, From->GetActorLocation(),
+																	 PassesOnWithinCm))
 		{
-			if (!IsValid(Next) || UCataclysmSkillEffects::IsDead(Next) || Passing.Taken.Contains(Next)
-				|| ApplyNamedEffectsTo(Next, CurseScaleOn(Next)) <= 0)
+			if (!IsValid(Next) || UCataclysmSkillEffects::IsDead(Next) || Passing.Taken.Contains(Next))
+			{
+				continue;
+			}
+			const float Scale = CurseScaleOn(Next);
+			bool bLaid = false;
+			for (const TPair<FGameplayTag, float>& Each : Passing.Lays)
+			{
+				bLaid |= UCataclysmSkillEffects::ApplyNamedEffect(Caster, Next, Each.Key, Each.Value * Scale,
+																  Passing.Magnitude, Passing.DamageType);
+			}
+			if (!bLaid)
 			{
 				continue;
 			}
 			Passing.Taken.Add(Next);
-			PassedOnTo.Add(Next);
+			if (UCataclysmDebuffSkill* Cursing = Passing.Skill.Get())
+			{
+				Cursing->PassedOnTo.Add(Next);
+			}
 			--Passing.Left;
-			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' passed from %s to %s; %d more."), *SkillName, *GetNameSafe(From),
-				   *GetNameSafe(Next), Passing.Left);
+			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' passed from %s to %s; %d more."), *Passing.SkillName,
+				   *GetNameSafe(From), *GetNameSafe(Next), Passing.Left);
 			return Passing.Left > 0;
 		}
 	}

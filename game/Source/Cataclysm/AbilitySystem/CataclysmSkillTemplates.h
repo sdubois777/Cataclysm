@@ -7683,19 +7683,32 @@ public:
 	int32 BringCommandedTo(const AActor* Marked);
 
 protected:
-	/** One use's curse passing on: who it has taken, in order, and how many more it may take. */
+	/**
+	 * One use's curse passing on: who it has taken, in order, how many more it may take, and what it lays. BY VALUE, AND
+	 * NOTHING IS ASKED OF THE SKILL: a gadget's cast and a free repeat are made by a skill given for that use and taken
+	 * away as it ends, before the first of these, and until 2026-12-21 theirs passed nothing on.
+	 */
 	struct FPassingOn
 	{
 		TArray<TWeakObjectPtr<AActor>> Taken;
 		int32 Left = 0;
 		FTimerHandle Timer;
+
+		TWeakObjectPtr<AActor> Caster;
+		/** Each effect the use named, and its seconds on an enemy that does not burn (`CurseScaleOn`). */
+		TArray<TPair<FGameplayTag, float>> Lays;
+		float Magnitude = 0.0f;
+		FName DamageType;
+		FString SkillName;
+		/** For `PassedOnTo` alone. Often gone. */
+		TWeakObjectPtr<UCataclysmDebuffSkill> Skill;
 	};
 
 	/** Start the curse laid on `Marked` passing on, for `DebuffPassesToMoreEnemiesStat`. Nothing with no row. */
 	void BeginPassingOn(const TArray<AActor*>& Marked);
 
 	/** One beat of it. False when it is over. */
-	bool PassItOnOnce(FPassingOn& Passing);
+	static bool PassItOnOnce(FPassingOn& Passing);
 
 	/** Record on `Target` that this skill's hex, `HexTag`, is on it, for `DebuffBurnTicksSplashPercentStat`. */
 	void MarkForBurnTickSplashes(AActor* Target, const FGameplayTag& HexTag);

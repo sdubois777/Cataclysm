@@ -16,7 +16,9 @@
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
@@ -666,6 +668,84 @@ bool FCataclysmWhisperPassesOnTest::RunTest(const FString&)
 		TestFalse(TEXT("AND NEVER TO A FOURTH"), Mad(Pack[4]));
 		TestFalse(TEXT("nor to one more than 4 metres from every mad enemy"), Mad(Aside));
 		TestEqual(TEXT("how many it passed to"), Whisper->PassedOnTo.Num(), bRow ? 3 : 0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWhisperOutlivesItsSkillTest,
+	"Cataclysm.FirstSkillEnchantment.WhisperOfMadnessPassesOnAlsoWhenAGadgetOrAFreeRepeatHasCastIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A gadget's cast and a free repeat are made by a skill given for that one use, which is taken away as the use ends, two
+ * seconds before the Madness first passes on. Two enemies stand 3 m apart, 5 m and 8 m ahead of the user. LANE 0: a Bolt
+ * Turret of the user's, 2 m from the first, casts the whisper at it. LANE 1: the user starts it free. LANES 2 and 3,
+ * CONTROLS: the same two with no row. In each the first enemy is mad and the skill is gone at once; with the row the second is
+ * mad two seconds later, and without it never.
+ */
+bool FCataclysmWhisperOutlivesItsSkillTest::RunTest(const FString&)
+{
+	using namespace CataclysmFirstSkillEnchantmentTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FCataclysmWeaponSkill Whisper;
+	if (!TestTrue(TEXT("set-up: Whisper of Madness is found by its row's key"),
+				  UCataclysmTriggeredSkill::FindSkillRowNamed(FName(TEXT("Demonic_Wand_Special")), TEXT("Demonic"), Whisper)))
+	{
+		return false;
+	}
+
+	for (int32 Lane = 0; Lane < 4; ++Lane)
+	{
+		const bool bRow = Lane < 2;
+		const bool bGadget = Lane % 2 == 0;
+		const auto Say = [bRow, bGadget](const TCHAR* What)
+		{
+			return FString::Printf(TEXT("%s, %s: %s"), bGadget ? TEXT("a gadget's cast") : TEXT("a free repeat"),
+								   bRow ? TEXT("with the row") : TEXT("CONTROL without it"), What);
+		};
+		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* First = EnemyAt(World, Origin + FVector(5.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Second = EnemyAt(World, Origin + FVector(8.0f * M, 0.0f, 0.0f));
+		ACataclysmMinion* Turret = User && bGadget
+			? ACataclysmMinion::Spawn(User, Origin + FVector(3.0f * M, 0.0f, 0.0f), /*Lifetime=*/20.0f, /*bBurns=*/false,
+									  TEXT("BoltTurret"))
+			: nullptr;
+		if (!TestTrue(Say(TEXT("set-up: a user, two enemies, and the turret when it casts")),
+					  User && First && Second && (Turret || !bGadget)))
+		{
+			return false;
+		}
+		// ITS OWN SHOTS ARE NOT THIS TEST'S: it casts when it is told to.
+		if (const AController* Brain = Turret ? Turret->GetController() : nullptr)
+		{
+			World->GetTimerManager().ClearAllTimersForObject(Brain);
+		}
+		if (bRow)
+		{
+			Wear(User, UCataclysmDebuffSkill::DebuffPassesToMoreEnemiesStat, 3.0f, WhisperRowTags);
+		}
+		const int32 HeldBefore = SystemOf(User)->GetActivatableAbilities().Num();
+		const bool bCast = bGadget ? Turret->CastSkillCopy(Whisper)
+								   : UCataclysmTriggeredSkill::Trigger(User, Whisper, First->GetActorLocation());
+		if (!TestTrue(Say(TEXT("set-up: the whisper is cast")), bCast)
+			|| !TestTrue(Say(TEXT("set-up: the first enemy is mad")), Mad(First))
+			|| !TestEqual(Say(TEXT("set-up: and the skill that cast it has been taken away")),
+						  SystemOf(User)->GetActivatableAbilities().Num(), HeldBefore))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 1.8f);
+		TestFalse(Say(TEXT("before 2 seconds the second enemy is not mad")), Mad(Second));
+		CataclysmTestWorld::RunClock(World, 0.4f);
+		TestEqual(Say(TEXT("WHETHER THE MADNESS HAS PASSED TO THE SECOND AFTER 2 SECONDS")), Mad(Second), bRow);
+		TestTrue(Say(TEXT("and the first keeps it")), Mad(First));
 	}
 	return true;
 }
