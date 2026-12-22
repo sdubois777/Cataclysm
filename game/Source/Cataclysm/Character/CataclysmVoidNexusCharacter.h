@@ -193,12 +193,24 @@ public:
 		FLinearColor Colour;
 	};
 
-	/** Every colour written to its body. A material without one of the names ignores it. */
-	static TArray<FTint> Tints();
+	/** Every colour written to one of its materials, its torso's or another. One without one of the names ignores it. */
+	static TArray<FTint> Tints(bool bTorso);
 
-	/** The brightness of its eye, which the pack ships at 1.0. */
+	/** The colour of the torso's own glowing lines, purple as the pack ships it: only the torso's material has it. */
+	static const TCHAR* TorsoLinesParameter;
+
+	/** The brightness of its eye, which the pack ships at 1.0: only the eye's material has it. */
 	static const TCHAR* VisorBrightnessParameter;
 	static constexpr float VisorBrightness = 0.4f;
+
+	/**
+	 * THE DARK LAYER OVER EVERY PART BUT ITS EYE, in the see-through material an Echo of the Past is drawn with
+	 * (`GhostMaterialPath`). The first pictures of it, 2026-12-21, showed silver arms: the metal of its limbs is a fixed
+	 * number in the pack's material, which no parameter reaches. A tenth of the light on the metal comes through the
+	 * layer, and at the body's outline none. JUDGEMENT, both: worked out on those pictures and not yet looked at.
+	 */
+	static const TCHAR* LayerColourHex;
+	static constexpr float LayerOpacity = 0.9f;
 
 protected:
 	/** Starts the clip of the attack it is winding up once what is left of the warning is the clip's way to its blow. */
@@ -210,7 +222,7 @@ protected:
 	virtual bool LogsItsClipsAndBlows() const override { return true; }
 
 private:
-	/** Gives every material slot an instance of its own and writes `Tints` and the eye's brightness to it. */
+	/** Gives every material slot an instance of its own with `Tints` and the eye's brightness, and lays the layer. */
 	void WearItsColours();
 
 	/** The floor under its middle: every wedge's point, every Smash's centre and every Black Shot's start. */

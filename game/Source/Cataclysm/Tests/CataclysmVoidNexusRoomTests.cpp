@@ -500,8 +500,8 @@ bool FCataclysmNexusIsNotMovedTest::RunTest(const FString&)
 
 /**
  * What it is called, its capsule, and, where the pack is present, the golem it wears: the Prime Helix mesh at the size
- * written for it, the placeholder cylinder hidden, a material of its own on every slot, and each of its colours written to
- * at least one of them. Prints "NEXUS BODY".
+ * written for it, the placeholder cylinder hidden, a material of its own on every slot, each of its colours on every slot
+ * whose material in the pack has that parameter, and the dark layer over every slot but the eye's. Prints "NEXUS BODY".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusBodyTest,
 	"Cataclysm.VoidNexus.ItWearsTheGolemInBlackAndPurple",
@@ -537,31 +537,59 @@ bool FCataclysmNexusBodyTest::RunTest(const FString&)
 	TestEqual(TEXT("**it wears Prime Helix**"), Body->GetPathName(), FString(Nexus::NexusMeshPath));
 	TestTrue(TEXT("**and the placeholder cylinder is hidden**"),
 			 Boss->PlaceholderBody && !Boss->PlaceholderBody->IsVisible());
-	const TArray<Nexus::FTint> Tints = Nexus::Tints();
-	TArray<int32> SlotsWith;
-	SlotsWith.Init(0, Tints.Num());
+	// ASKED OF THE PACK'S MATERIAL FIRST: an instance answers for a value written to it whether its material has the
+	// parameter or not, so a name the pack does not know would pass on the instance alone.
+	auto PackHas = [](const UMaterialInstanceDynamic* Own, const TCHAR* Parameter)
+	{
+		FLinearColor AsShipped;
+		return Own && Own->Parent && Own->Parent->GetVectorParameterValue(FMaterialParameterInfo(Parameter), AsShipped);
+	};
+	// BY THE COLOUR'S NAME: X, the slots whose material has it; Y, those of them that wear it.
+	TMap<FString, FIntPoint> SlotsWith;
 	int32 NotItsOwn = 0;
+	int32 Torsos = 0;
+	int32 Eyes = 0;
+	int32 Layered = 0;
 	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
 	{
 		const UMaterialInstanceDynamic* Own = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Slot));
 		NotItsOwn += Own ? 0 : 1;
-		for (int32 Index = 0; Own && Index < Tints.Num(); ++Index)
+		const bool bTorso = PackHas(Own, Nexus::TorsoLinesParameter);
+		Torsos += bTorso ? 1 : 0;
+		for (const Nexus::FTint& Tint : Nexus::Tints(bTorso))
 		{
-			FLinearColor Seen;
-			SlotsWith[Index] += Own->GetVectorParameterValue(FMaterialParameterInfo(Tints[Index].Parameter), Seen)
-					&& Seen.Equals(Tints[Index].Colour, 0.001f)
-				? 1
-				: 0;
+			const bool bHas = PackHas(Own, Tint.Parameter);
+			const bool bWorn = bHas && NexusTestColourOf(Own, Tint.Parameter).Equals(Tint.Colour, 0.001f);
+			SlotsWith.FindOrAdd(Tint.Parameter, FIntPoint::ZeroValue) += FIntPoint(bHas ? 1 : 0, bWorn ? 1 : 0);
 		}
+
+		float Opacity = 0.0f;
+		Eyes += Own && Own->Parent
+				&& Own->Parent->GetScalarParameterValue(FMaterialParameterInfo(Nexus::VisorBrightnessParameter), Opacity)
+			? 1
+			: 0;
+		const UMaterialInstanceDynamic* Layer =
+			Cast<UMaterialInstanceDynamic>(Mesh->GetOverlayMaterial(/*bGetMaterialSlot=*/true, Slot));
+		Layered += Layer && Layer->Parent && Layer->Parent->GetPathName() == Nexus::GhostMaterialPath
+				&& NexusTestColourOf(Layer, *Nexus::GhostTintParameter.ToString())
+					   .Equals(FLinearColor(FColor::FromHex(Nexus::LayerColourHex)), 0.001f)
+				&& Layer->GetScalarParameterValue(FMaterialParameterInfo(Nexus::GhostOpacityParameter), Opacity)
+				&& FMath::IsNearlyEqual(Opacity, Nexus::LayerOpacity, 0.001f)
+			? 1
+			: 0;
 	}
 	FString Said;
-	for (int32 Index = 0; Index < Tints.Num(); ++Index)
+	for (const TPair<FString, FIntPoint>& Colour : SlotsWith)
 	{
-		Said += FString::Printf(TEXT("; '%s' on %d"), Tints[Index].Parameter, SlotsWith[Index]);
-		TestTrue(FString::Printf(TEXT("**its colour '%s' is on at least one slot**"), Tints[Index].Parameter),
-				 SlotsWith[Index] > 0);
+		Said += FString::Printf(TEXT("; '%s' on %d of %d"), *Colour.Key, Colour.Value.Y, Colour.Value.X);
+		TestTrue(FString::Printf(TEXT("**its colour '%s' is on every slot whose material has it**"), *Colour.Key),
+				 Colour.Value.X > 0 && Colour.Value.Y == Colour.Value.X);
 	}
 	TestEqual(TEXT("**every slot has a material of its own**"), NotItsOwn, 0);
+	TestEqual(TEXT("**one slot is its torso, whose own lines are lit in the pack**"), Torsos, 1);
+	TestEqual(TEXT("**one is its eye**"), Eyes, 1);
+	TestEqual(TEXT("**and the dark layer lies over every other slot**"), Layered, Mesh->GetNumMaterials() - Eyes);
+	Said += FString::Printf(TEXT("; the layer on %d"), Layered);
 	const FBoxSphereBounds Drawn = Mesh->CalcBounds(Mesh->GetComponentTransform());
 	AddInfo(FString::Printf(TEXT("NEXUS BODY: %d slots%s; its box as drawn is %.0f by %.0f by %.0f cm"), Mesh->GetNumMaterials(),
 							*Said, 2.0 * Drawn.BoxExtent.X, 2.0 * Drawn.BoxExtent.Y, 2.0 * Drawn.BoxExtent.Z));

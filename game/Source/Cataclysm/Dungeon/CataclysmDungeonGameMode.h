@@ -1471,6 +1471,13 @@ public:
 	ACataclysmDungeonStairs* PlaceStairs();
 
 	/**
+	 * The way out and the Void Nexus have one cell, the middle of its room, and it stands there for its whole fight. So the
+	 * steps are neither drawn nor solid until it is dead, and drawn but still not solid afterwards. On every other floor
+	 * they are both. Asked when they are placed and when a Cataclysm's boss dies.
+	 */
+	void StandTheStairsClearOfTheVoidNexus();
+
+	/**
 	 * The cell a cleared Horde arena's stairwell stands on: the floor cell nearest the plan's middle that
 	 * `CellsTheFloorHolds` does not hold, ties to the lower row and then column. (INDEX_NONE, INDEX_NONE) when there
 	 * is no floor or no such cell. Issue #3205.

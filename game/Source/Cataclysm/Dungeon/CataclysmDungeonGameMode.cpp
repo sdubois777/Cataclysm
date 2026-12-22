@@ -4010,8 +4010,26 @@ ACataclysmDungeonStairs* ACataclysmDungeonGameMode::PlaceStairs()
 
 	Stairs->PlaceAt(CurrentFloor->ExitWorld());
 	Stairs->StartWatching();
+	StandTheStairsClearOfTheVoidNexus();
 
 	return Stairs;
+}
+
+void ACataclysmDungeonGameMode::StandTheStairsClearOfTheVoidNexus()
+{
+	if (!IsValid(Stairs))
+	{
+		return;
+	}
+	// WHILE IT STANDS, because its wedges, rings and shots begin on the floor found under it, and solid steps would be that
+	// floor, 60 cm up. They would also stop whoever its pull draws in short of its body.
+	//
+	// AND NOT SOLID AFTERWARDS EITHER: the player can be standing against its body as it dies, which is within the lowest
+	// step, and steps that turned solid round them would lift them or hold them fast. Nothing is lost by it: they take the
+	// player at `ACataclysmDungeonStairs::ReachCm`, which is as far from the middle as the lowest step's sides.
+	const bool bItsRoom = Cast<ACataclysmVoidNexusCharacter>(CataclysmBoss.Get()) != nullptr;
+	Stairs->SetActorHiddenInGame(bItsRoom && CataclysmBossNow() != nullptr);
+	Stairs->SetActorEnableCollision(!bItsRoom);
 }
 
 FIntPoint ACataclysmDungeonGameMode::ClearedArenasStairwellCell() const
@@ -7578,6 +7596,7 @@ void ACataclysmDungeonGameMode::NoteDeathForTheCataclysmBoss(const FCataclysmDea
 	}
 	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss dungeon: the Cataclysm Boss died on floor %d; the stairs are open"),
 		   FloorNumber);
+	StandTheStairsClearOfTheVoidNexus();
 	RefreshFloorModifierPanel();
 
 	// THE HOARD, ON THE LAST ARENA ONLY, ONCE, AND NOT FOR A DEATH THAT PAYS NOTHING. Issue #3037, slice S6: ruling R6,

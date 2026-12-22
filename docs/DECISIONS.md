@@ -9,6 +9,9 @@ Decisions made outside the Google Drive documents, newest first.
 - **Nobody has seen or played any of it.** Not whether a flashing seal is seen in time from across the room, not whether
   arrows at five seals are too many, not whether its clip fits its hit. The moment that clip strikes is a guess, as its
   other clips' are.
+- **The first pictures of its room, taken the same day before this fight was built, showed two faults:** the golem was
+  mostly silver, and it stood on the grey steps of the way out. Both are corrected here, and no picture has been taken
+  since.
 - **Its voidlings are not here.** A campaign that faces the Void still fights the plain Gatekeeper in this room.
 
 **THE OWNER, 2026-12-21**, accepted a page of the whole fight. This is that page's Devour, and what goes with it.
@@ -33,6 +36,12 @@ The damage is what lands on the character at the end of tier 1, who has 708 heal
   is dead. They are the Death boss's headstone arrows, drawn in the seals' own colour.
 - **It roars at 60% of its health too**, for 2.5 seconds, taking 90% less damage meanwhile. Nothing else begins there until
   the voidlings are built.
+- **A dark purple layer lies over its body, all but its eye.** The metal of its limbs has a fixed silver in the pack's
+  material, which no parameter reaches. A tenth of the light on the metal comes through the layer. The lines on its limbs
+  glow stronger under it, so that what comes through is about what the pack ships.
+- **The steps of the way out are away while it stands**, neither drawn nor solid. They have its cell, the middle one. Its
+  wedges, rings and shots begin on the floor found under it, which was the top of the steps, 60 cm up. They are drawn again
+  when it dies, and not solid then either, so a player who stands against its body is neither lifted nor held.
 
 **JUDGEMENTS, each labelled as one, for the owner to change after playing.**
 1. **The drag is 3.5 metres a second**, the speed of the Death boss's Harvest. The page gives its 2 seconds and no speed.
@@ -45,6 +54,7 @@ The damage is what lands on the character at the end of tier 1, who has 708 heal
    lands up to 0.15 seconds after the first flash. A Black Shot already in the air flies on.
 5. **A dark seal is its lines, very faint.** A player can see where a seal will be lit again.
 6. **A roar that falls due while it drags is played after the hit**, so that the clip that shows when it hits is not cut.
+7. **The layer is `#1E1030` at nine tenths.** Both were worked out on the pictures of the silver body, not looked at.
 
 **WALKING, WORKED OUT AND NOT PLAYED.** Whichever two seals are lit, a player who does nothing for 0.3 seconds after the
 first flash and then walks to the nearer, round the boss's body, is on it before it hits: from anywhere within 6 metres of
@@ -60,8 +70,10 @@ ordinary attack to leave, and that it may be used up. The seconds, the speed and
 from every place for every two that can be lit; that no Erase burns the last clear seal, for every set of seals and every
 third degree, and the same in the fight with one wedge and with two; what a seal shows; the warning, the drag and the hit;
 a lit seal and a dark one; six Devours in a row; the arrows; its death in a Devour; and the two roars. The minute with its
-own brain in `Cataclysm.VoidNexusFight.` now runs through one Devour and into the drag of the next. `tools/tests/test_the_void_nexus_devours.py` holds the design
-document, this table and the code to the same figures on every pull request.
+own brain in `Cataclysm.VoidNexusFight.` now runs through one Devour and into the drag of the next, and a thirteenth test
+there has the steps away under it, back at its death, and as ever under War's boss. The layer is in the test of its body.
+`tools/tests/test_the_void_nexus_devours.py` holds the design document, this table and the code to the same figures on every
+pull request.
 
 **NOT PROVED.** Whether the fight is fun or fair; nobody has played it. The tests' damage is the boss's before a practice
 fight's multipliers, so the damage of the table is worked out and not measured.

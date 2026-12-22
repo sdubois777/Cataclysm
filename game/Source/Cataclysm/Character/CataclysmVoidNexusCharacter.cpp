@@ -33,7 +33,9 @@ const TCHAR* ACataclysmVoidNexusCharacter::NexusMeshPath =
 	TEXT("/Game/ParagonMinions/Characters/Minions/Prime_Helix/Meshes/Prime_Helix.Prime_Helix");
 const TCHAR* ACataclysmVoidNexusCharacter::NexusAnimationFolder =
 	TEXT("/Game/ParagonMinions/Characters/Minions/Prime_Helix/Animations");
+const TCHAR* ACataclysmVoidNexusCharacter::TorsoLinesParameter = TEXT("HeatUpColor");
 const TCHAR* ACataclysmVoidNexusCharacter::VisorBrightnessParameter = TEXT("VisorIntensity");
+const TCHAR* ACataclysmVoidNexusCharacter::LayerColourHex = TEXT("1E1030");
 
 // CHOSEN FROM THE NAMES OF THE PACK'S EFFECTS, NOT YET LOOKED AT: a mortar's charge for Erase, both fists on the ground
 // for Smash, and a muzzle flash for the Black Shot.
@@ -66,14 +68,15 @@ ACataclysmVoidNexusCharacter::ACataclysmVoidNexusCharacter()
 	GetCharacterMovement()->MaxWalkSpeed = 0.0f;
 }
 
-TArray<ACataclysmVoidNexusCharacter::FTint> ACataclysmVoidNexusCharacter::Tints()
+TArray<ACataclysmVoidNexusCharacter::FTint> ACataclysmVoidNexusCharacter::Tints(bool bTorso)
 {
-	// A FIRST GUESS, NOT YET LOOKED AT: the names and the pack's own values were read from the material files. The metal is
-	// 1.3 to 1.5 as shipped, which is the silver; the two glows are a quarter of what they are as shipped, because the
-	// material multiplies them until they show as pink.
+	// THE NAMES AND THE PACK'S OWN VALUES WERE READ FROM THE MATERIAL FILES. The torso's metals are 1.3 to 1.5 as
+	// shipped, which is silver. The two glows light the lines of its limbs, for all their names: they are multiplied with
+	// each other and by 25, and what comes through the layer of that is about as strong as the pack ships it. THE TORSO'S
+	// MATERIAL READS THE LIMBS' LINES TOO, which land across its panels, so there the glow is put out.
 	const FLinearColor Black(0.10f, 0.07f, 0.16f);
 	const FLinearColor Purple(FColor::FromHex(ACataclysmDungeonFloor::NexusLineColourHex));
-	const FLinearColor Glow = (Purple * 0.06f).CopyWithNewOpacity(1.0f);
+	const FLinearColor Glow = bTorso ? FLinearColor::Black : (Purple * 0.8f).CopyWithNewOpacity(1.0f);
 	return {
 		{TEXT("BaseMetalTint"), Black},
 		{TEXT("\\"), Black}, // The pack's own name for its second metal's tint.
@@ -86,17 +89,33 @@ TArray<ACataclysmVoidNexusCharacter::FTint> ACataclysmVoidNexusCharacter::Tints(
 void ACataclysmVoidNexusCharacter::WearItsColours()
 {
 	USkeletalMeshComponent* MeshComponent = GetMesh();
-	const TArray<FTint> Colours = Tints();
+	UMaterialInterface* Ghost = LoadObject<UMaterialInterface>(nullptr, GhostMaterialPath);
+	UMaterialInstanceDynamic* Layer = Ghost ? UMaterialInstanceDynamic::Create(Ghost, MeshComponent) : nullptr;
+	if (Layer)
+	{
+		Layer->SetVectorParameterValue(GhostTintParameter, FLinearColor(FColor::FromHex(LayerColourHex)));
+		Layer->SetScalarParameterValue(GhostOpacityParameter, LayerOpacity);
+	}
 	for (int32 Slot = 0; Slot < MeshComponent->GetNumMaterials(); ++Slot)
 	{
-		if (UMaterialInstanceDynamic* Instance = MeshComponent->CreateDynamicMaterialInstance(Slot))
+		UMaterialInstanceDynamic* Instance = MeshComponent->CreateDynamicMaterialInstance(Slot);
+		if (!Instance)
 		{
-			for (const FTint& Tint : Colours)
-			{
-				Instance->SetVectorParameterValue(Tint.Parameter, Tint.Colour);
-			}
-			Instance->SetScalarParameterValue(VisorBrightnessParameter, VisorBrightness);
+			continue;
 		}
+		// WHICH PART IT IS, ASKED OF THE PACK'S MATERIAL: an instance answers for a value written to it whether its
+		// material has the parameter or not.
+		const UMaterialInterface* Pack = Instance->Parent;
+		FLinearColor LinesAsShipped;
+		float EyeAsShipped = 0.0f;
+		const bool bTorso = Pack->GetVectorParameterValue(FMaterialParameterInfo(TorsoLinesParameter), LinesAsShipped);
+		const bool bEye = Pack->GetScalarParameterValue(FMaterialParameterInfo(VisorBrightnessParameter), EyeAsShipped);
+		for (const FTint& Tint : Tints(bTorso))
+		{
+			Instance->SetVectorParameterValue(Tint.Parameter, Tint.Colour);
+		}
+		Instance->SetScalarParameterValue(VisorBrightnessParameter, VisorBrightness);
+		MeshComponent->SetOverlayMaterial(bEye ? nullptr : Layer, /*bSetMaterialSlot=*/true, Slot);
 	}
 }
 
