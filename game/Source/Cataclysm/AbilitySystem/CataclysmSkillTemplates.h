@@ -6380,6 +6380,9 @@ private:
 	 * Recall's first press and a use refused before it was paid end without it.
 	 */
 	bool bPaidForThisUse = false;
+
+	/** Where the character stood when a lethal hit used this Ultimate (Nothing Stops It), until it ends. */
+	TOptional<FVector> UsedForALethalHitFrom;
 };
 
 /**

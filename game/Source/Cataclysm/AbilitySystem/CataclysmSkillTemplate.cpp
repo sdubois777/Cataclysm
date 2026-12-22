@@ -1877,8 +1877,15 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// rule's copy did not. Beside the lock, for the lock's reason. THE BASIC ATTACK IS INCLUDED: every caller of
 	// `UCataclysmBasicAttack::Swing` asks `MaySwing`, the same question, first. NOT A CAST NAMING ITS CASTER (Q1): a
 	// gadget, trap or Tyrant's Minion casting in the player's name asks its own `CannotAct`; read as Withered Touch reads it.
+	// NOR AN ULTIMATE A LETHAL HIT USES (Nothing Stops It, 2026-12-22): its sentence has no exception for a stunned
+	// character, and a hit that kills often stuns. The two questions further down about a swing drawn back and a sunk
+	// character are not asked of it either, because the skill they are about is ended before it is used.
+	const UCataclysmAbilitySystemComponent* Hit = Cast<const UCataclysmAbilitySystemComponent>(
+		ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr);
+	const bool bForALethalHit =
+		Hit && Hit->IsUltimateForALethalHit() && GetDesignedSlot() == ECataclysmAbilitySlot::Ultimate;
 	const AActor* HardStopped = ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar();
-	if (FreeRepeatCastBy.IsExplicitlyNull()
+	if (!bForALethalHit && FreeRepeatCastBy.IsExplicitlyNull()
 		&& (UCataclysmSkillEffects::CannotAct(HardStopped) || UCataclysmFear::IsFeared(HardStopped)))
 	{
 		return false;
@@ -1968,7 +1975,7 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// ONLY WHEN THE ROW SAYS SO. Backswing is held the same way and states
 	// nothing here, because its own text says only "you cannot move while
 	// holding".
-	if (UCataclysmStrikeSkill::AHeldSwingForbids(
+	if (!bForALethalHit && UCataclysmStrikeSkill::AHeldSwingForbids(
 			ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar(),
 			TEXT("Acting")))
 	{
@@ -1978,7 +1985,7 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// A SUNK CHARACTER USES NO OTHER SKILL, ITS BASIC ATTACK INCLUDED (Q16 of Barrow Leap's held sink, DTH-GS-M-4,
 	// 2026-12-13). Its own leap is running, so the engine never asks it to activate again here; its burst is a release.
 	// AND ONE INSIDE AN ENEMY THE SAME WAY (Under Its Skin, 2026-12-22), which `IsSinking` answers for as well.
-	if (UCataclysmMovementSkill::IsSinking(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar()))
+	if (!bForALethalHit && UCataclysmMovementSkill::IsSinking(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar()))
 	{
 		return false;
 	}
@@ -7545,7 +7552,14 @@ void UCataclysmSkillTemplate::TakeHealthCost(UAbilitySystemComponent* AbilitySys
 			: 0.0f;
 
 	const float Deferred = DeferredByShare + Unpayable;
-	const float Immediate = Cost - Deferred;
+
+	// A CHARACTER THAT TAKES NO DAMAGE IS NOT KILLED BY WHAT ITS OWN SKILL COSTS, 2026-12-22: the cost leaves it 1 health.
+	// Nothing Stops It leaves its holder 1 health and uses the Ultimate at once, so without this an Ultimate that costs a
+	// share of maximum health would kill the character it saves.
+	const UCataclysmAbilitySystemComponent* Payer = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	const float Immediate = Payer && Payer->IsDamageImmune()
+		? FMath::Min(Cost - Deferred, FMath::Max(0.0f, Current - LeastHealthAfterCurrentHealthCost))
+		: Cost - Deferred;
 
 	// AND THE LOG SAYS WHAT A SKILL CHARGED, WHICH IT DID NOT UNTIL ISSUE #1112.
 	//

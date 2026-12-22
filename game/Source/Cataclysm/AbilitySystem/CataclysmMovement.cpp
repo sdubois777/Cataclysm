@@ -188,6 +188,21 @@ void UCataclysmMovement::BlinkThroughEnemiesAutomatically(AActor* Mover, const F
 	Mover->SetActorLocation(Place, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
 }
 
+void UCataclysmMovement::BringBackFromWhereItMayNotEnd(AActor* Mover, const FVector& From)
+{
+	const FVector Ended = Mover ? Mover->GetActorLocation() : From;
+	if (!Mover || Ended.Equals(From))
+	{
+		return;
+	}
+	// ASKED FROM WHERE IT BEGAN, because leaving an arena is asked of a character that stands inside it.
+	Mover->SetActorLocation(From, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	if (AutomaticMoveMayEndAt(Mover, Ended))
+	{
+		Mover->SetActorLocation(Ended, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	}
+}
+
 void UCataclysmMovement::PlaceBeside(AActor* Mover, const AActor* Creature)
 {
 	if (!Mover || !Creature)

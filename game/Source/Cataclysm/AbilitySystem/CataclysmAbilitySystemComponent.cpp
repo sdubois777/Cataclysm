@@ -1424,8 +1424,9 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 			GetSet<UCataclysmVitalAttributeSet>())
 	{
 		// THE HEALTH THE CHARACTER COUNTS AS HAVING, which leaves out what it owes under Deficit.
-		State = FCataclysmStatConditions::FromHealth(UCataclysmHealthDebt::HealthCounted(this),
-													 Vitals->GetMaxHealth());
+		// AND 1 WHILE AN ULTIMATE IS ASKED WHETHER IT CAN ANSWER A LETHAL HIT, which is what is left when it is used.
+		State = FCataclysmStatConditions::FromHealth(
+			bAskedForALethalHit ? 1.0f : UCataclysmHealthDebt::HealthCounted(this), Vitals->GetMaxHealth());
 
 		// AND THE MAXIMUM ITSELF, WHICH `FromHealth` DOES NOT KEEP. Issue
 		// #1515. It divides the health in hand by the maximum and stores the
@@ -3435,8 +3436,7 @@ const TCHAR* UCataclysmAbilitySystemComponent::LethalHitSurvivedAboveHealthStat 
 	TEXT("lethal_hit_survived_above_health");
 const TCHAR* UCataclysmAbilitySystemComponent::MaxHealthIncreasesCountTwiceStat =
 	TEXT("max_health_increases_count_twice");
-const TCHAR* UCataclysmAbilitySystemComponent::LethalHitSurvivedEverySecondsStat =
-	TEXT("lethal_hit_survived_every_seconds");
+const TCHAR* UCataclysmAbilitySystemComponent::LethalHitUsesUltimateStat = TEXT("lethal_hit_uses_ultimate");
 const TCHAR* UCataclysmAbilitySystemComponent::ImmuneAfterLethalHitSecondsStat =
 	TEXT("damage_immunity_after_lethal_hit_seconds");
 const TCHAR* UCataclysmAbilitySystemComponent::BlockedLethalHitSurvivedEverySecondsStat =
@@ -3472,33 +3472,6 @@ void UCataclysmAbilitySystemComponent::NoteShoulderedThrough(const AActor* Enemy
 		}
 	}
 	ShoulderedThroughUntil.Add(Enemy, UntilSeconds);
-}
-
-bool UCataclysmAbilitySystemComponent::MaySurviveLethalHit() const
-{
-	const UWorld* World = GetWorld();
-	if (!World)
-	{
-		return false;
-	}
-
-	return LethalHitSurvivalNextAllowedSeconds < 0.0f
-		|| World->GetTimeSeconds() >= LethalHitSurvivalNextAllowedSeconds;
-}
-
-void UCataclysmAbilitySystemComponent::NoteLethalHitSurvived(float IntervalSeconds,
-															 float ImmuneSeconds)
-{
-	const UWorld* World = GetWorld();
-	if (!World || IntervalSeconds <= 0.0f)
-	{
-		return;
-	}
-
-	const float Now = World->GetTimeSeconds();
-	LethalHitSurvivalNextAllowedSeconds = Now + IntervalSeconds;
-	DamageImmuneUntilSeconds =
-		ImmuneSeconds > 0.0f ? Now + ImmuneSeconds : -1.0f;
 }
 
 bool UCataclysmAbilitySystemComponent::MaySurviveBlockedLethalHit() const
@@ -4409,7 +4382,7 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LastOwnKillAtSeconds = -1.0f;
 	KillDecayHeldUntilSeconds = -1.0f;
 	LastFervourSpentAtSeconds = -1.0f;
-	// AND CINDERS KEPT'S SHARES STILL TO RETURN, as Nothing Stops It's wait is cleared (slice C3c, 2026-11-25). A share
+	// AND CINDERS KEPT'S SHARES STILL TO RETURN, as every wait is cleared (slice C3c, 2026-11-25). A share
 	// spent before a death does not arrive after the revival. Phylactery's wait was cleared here too until the Soul
 	// Collector tree's slice 8a (2026-12-20) replaced that save with a revival once per dungeon, which a death does not
 	// reset.
@@ -4460,12 +4433,12 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LowHealthReliefNextAllowedSeconds = -1.0f;
 	NovaNextAllowedSeconds = -1.0f;
 	AuraNextAllowedSeconds = -1.0f;
-	LethalHitSurvivalNextAllowedSeconds = -1.0f;
+	UltimateOwedOnKey = ECataclysmAbilitySlot::None;
 	DamageImmuneUntilSeconds = -1.0f;
 	// AND THE WINDOWS AGAINST ONE DAMAGE TYPE, as the no-damage window above. Ruled 2026-10-12.
 	DamageTypeImmuneUntilSeconds.Reset();
 	ShieldWardNextAllowedSeconds = -1.0f;
-	// AND THE REPRIEVE'S CLOCK AND ITS DEATH SENTENCE, as Nothing Stops It's clock above. Ruled 2026-10-18.
+	// AND THE REPRIEVE'S CLOCK AND ITS DEATH SENTENCE. Ruled 2026-10-18.
 	LethalHitReprieveNextAllowedSeconds = -1.0f;
 	DeathSentenceDueAtSeconds = -1.0f;
 	DeathSentenceLiftingRarity = 0;
@@ -5523,6 +5496,67 @@ bool UCataclysmAbilitySystemComponent::HoldsTheSlotThatUsesItself(ECataclysmAbil
 
 bool UCataclysmAbilitySystemComponent::IsReadyToUse(ECataclysmAbilitySlot Slot) const
 {
+	return IsReadyFor(Slot, /*bForALethalHit=*/false);
+}
+
+ECataclysmAbilitySlot UCataclysmAbilitySystemComponent::UltimateReadyForALethalHit() const
+{
+	const TGuardValue<bool> Asking(bAskedForALethalHit, true);
+	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+	{
+		const UCataclysmGameplayAbility* Ability = Cast<UCataclysmGameplayAbility>(Spec.GetPrimaryInstance());
+		Ability = Ability ? Ability : Cast<UCataclysmGameplayAbility>(Spec.Ability);
+		// ONLY A SKILL A KEY REACHES, which carries its key's tag on the spec: a free start has none.
+		if (Ability && Ability->GetDesignedSlot() == ECataclysmAbilitySlot::Ultimate
+			&& Ability->Slot != ECataclysmAbilitySlot::None
+			&& Spec.GetDynamicSpecSourceTags().HasTagExact(CataclysmAbilitySlots::Tag(Ability->Slot))
+			&& IsReadyFor(Ability->Slot, /*bForALethalHit=*/true))
+		{
+			return Ability->Slot;
+		}
+	}
+	return ECataclysmAbilitySlot::None;
+}
+
+void UCataclysmAbilitySystemComponent::NoteLethalHitStoppedByUltimate(const ECataclysmAbilitySlot Key,
+																	  const float ImmuneSeconds)
+{
+	UltimateOwedOnKey = Key;
+	GrantDamageImmunity(ImmuneSeconds);
+}
+
+bool UCataclysmAbilitySystemComponent::UseTheUltimateOwed(const FVector* AimAt)
+{
+	const FGameplayTag KeyTag = CataclysmAbilitySlots::Tag(UltimateOwedOnKey);
+	UltimateOwedOnKey = ECataclysmAbilitySlot::None;
+	if (!KeyTag.IsValid() || UCataclysmSkillEffects::IsDead(GetAvatarActor()))
+	{
+		return false;
+	}
+	// WHAT IS IN USE ENDS FIRST: no Ultimate starts beside a running skill (the owner, 2026-12-12), and this one is used
+	// "at once".
+	EndSkillsInUse();
+	const TGuardValue<bool> Using(bUsedForALethalHit, true);
+	AbilityInputTagPressed(KeyTag, AimAt);
+	ProcessAbilityInput();
+	return true;
+}
+
+void UCataclysmAbilitySystemComponent::EndSkillsInUse()
+{
+	CancelTheSwingInUse();
+	// A COPY, because ending a skill takes it off the list.
+	for (const FGameplayAbilitySpecHandle& Running : WholeRunsInUse.Array())
+	{
+		CancelAbilityHandle(Running);
+	}
+	WholeRunsInUse.Reset();
+	// AND THE PRESS THAT WAITED FOR ONE OF THEM, which would start before what this makes room for.
+	ForgetTheSavedPress();
+}
+
+bool UCataclysmAbilitySystemComponent::IsReadyFor(const ECataclysmAbilitySlot Slot, const bool bForALethalHit) const
+{
 	// THE BASIC ATTACK IS NOT ONE OF "YOUR SKILLS" (ruling Q1), and a slot of None holds nothing.
 	if (Slot == ECataclysmAbilitySlot::None || Slot == ECataclysmAbilitySlot::BasicAttack)
 	{
@@ -5563,13 +5597,13 @@ bool UCataclysmAbilitySystemComponent::IsReadyToUse(ECataclysmAbilitySlot Slot) 
 		// THE QUESTIONS A PRESS MEETS, in `ProcessAbilityInput`'s order: a use of another skill keeping it waiting
 		// (which a skill that never waits does not ask), the delay between two charges, and the activation test.
 		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Instance);
-		if (Template && !Template->NeverWaitsForAnotherSkill() && ASkillInUseBlocks(Spec.Handle))
+		if (!bForALethalHit && Template && !Template->NeverWaitsForAnotherSkill() && ASkillInUseBlocks(Spec.Handle))
 		{
 			return false;
 		}
 		// NOR A SKILL WHOSE OWN RUN IS STILL GOING: the engine refuses a second start of it. Its cooldown answered this
 		// until a flicker's cooldown began to wait for its end (2026-12-22).
-		if (Template && Spec.IsActive() && Template->ItsWholeRunBlocksOtherSkills())
+		if (Template && Spec.IsActive() && (bForALethalHit || Template->ItsWholeRunBlocksOtherSkills()))
 		{
 			return false;
 		}
@@ -11119,6 +11153,7 @@ float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue(bool* bOutTheDouble
 
 	const double NowSeconds = World->GetTimeSeconds();
 	const int32 Dungeon = DungeonBeingWalked();
+	const bool bTakesNoDamage = IsDamageImmune();
 	float Due = 0.0f;
 	// FROM THE LAST TO THE FIRST, because a parcel may be removed as it is read.
 	for (int32 Index = DelayedDamageParcels.Num() - 1; Index >= 0; --Index)
@@ -11129,6 +11164,14 @@ float UCataclysmAbilitySystemComponent::TakeDelayedDamageDue(bool* bOutTheDouble
 		if (Parcel.DungeonId != Dungeon)
 		{
 			DelayedDamageParcels.RemoveAt(Index);
+			continue;
+		}
+
+		// WHILE THE CHARACTER TAKES NO DAMAGE THE PARCEL WAITS, 2026-12-22: "take no damage" is about all damage, and this
+		// is damage. Its start is moved so that by now it owes what it has paid, and it goes on from there afterwards.
+		if (bTakesNoDamage)
+		{
+			Parcel.TakenAtSeconds = NowSeconds - Parcel.Paid / Parcel.Amount * Parcel.Seconds;
 			continue;
 		}
 
@@ -11163,7 +11206,165 @@ float UCataclysmAbilitySystemComponent::ClearDelayedDamage()
 		Owed += FMath::Max(0.0f, Parcel.Amount - Parcel.Paid);
 	}
 	DelayedDamageParcels.Reset();
+	Owed += HeldBack.Amount;
+	HeldBack = FHeldBackDamage();
 	return Owed;
+}
+
+const TCHAR* UCataclysmAbilitySystemComponent::DamageHeldWhileEnemiesNearPercentStat =
+	TEXT("damage_held_while_enemies_near_percent");
+const TCHAR* UCataclysmAbilitySystemComponent::DamageHeldWithinMetresStat = TEXT("damage_held_within_metres");
+const TCHAR* UCataclysmAbilitySystemComponent::DamageHeldMostHealthPercentStat =
+	TEXT("damage_held_most_health_percent");
+const TCHAR* UCataclysmAbilitySystemComponent::DamageHeldReleasedSecondsStat = TEXT("damage_held_released_seconds");
+const TCHAR* UCataclysmAbilitySystemComponent::DamageHeldRemovedOnKillHealthPercentStat =
+	TEXT("damage_held_removed_on_kill_health_percent");
+
+int32 UCataclysmAbilitySystemComponent::LivingEnemiesWithinMetres(const float Metres, const AActor* Slain) const
+{
+	const ACataclysmCharacterBase* Character = Cast<ACataclysmCharacterBase>(GetAvatarActor());
+	UCataclysmTargetCandidates* Candidates = UCataclysmTargetCandidates::In(GetWorld());
+	if (!Character || !Candidates || Metres <= 0.0f)
+	{
+		return 0;
+	}
+	TArray<float> Distances;
+	TArray<ACataclysmCharacterBase*> Bodies;
+	Candidates->HostileActorsWithinMetres(Character, Character->GetActorLocation(), Metres, Distances, Bodies);
+	int32 Count = 0;
+	for (const ACataclysmCharacterBase* Body : Bodies)
+	{
+		Count += Body && Body != Slain && !UCataclysmSkillEffects::IsDead(Body) ? 1 : 0;
+	}
+	// THE ONE THAT JUST DIED APART, because whether the walk still finds it depends on how far its death has gone.
+	if (Slain && UCataclysmTargeting::MetresBetween(Character, Slain) <= Metres)
+	{
+		++Count;
+	}
+	return Count;
+}
+
+float UCataclysmAbilitySystemComponent::DamageThatWouldBeHeldBack(const float ToHealth) const
+{
+	if (ToHealth <= 0.0f || !GetWorld())
+	{
+		return 0.0f;
+	}
+	// THE SHARE FIRST, so a character without the choice is asked for one stat and no more.
+	const float Share = StatForSkill(FName(DamageHeldWhileEnemiesNearPercentStat), FGameplayTagContainer(), 0.0f);
+	if (Share <= 0.0f
+		|| LivingEnemiesWithinMetres(StatForSkill(FName(DamageHeldWithinMetresStat), FGameplayTagContainer(), 0.0f)) <= 0
+		|| StatForSkill(FName(DamageHeldReleasedSecondsStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const float Most = GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+		* StatForSkill(FName(DamageHeldMostHealthPercentStat), FGameplayTagContainer(), 0.0f) / 100.0f;
+	return FMath::Clamp(Most - DamageHeldBack(), 0.0f, ToHealth * FMath::Min(Share, 100.0f) / 100.0f);
+}
+
+bool UCataclysmAbilitySystemComponent::HoldBackDamage(const float Amount)
+{
+	const UWorld* World = GetWorld();
+	if (!World || Amount <= 0.0f)
+	{
+		return false;
+	}
+	// WHAT WAS HELD IN ANOTHER DUNGEON IS FORGOTTEN, as its parcels are.
+	const int32 Dungeon = DungeonBeingWalked();
+	if (HeldBack.DungeonId != Dungeon)
+	{
+		HeldBack = FHeldBackDamage();
+		HeldBack.DungeonId = Dungeon;
+	}
+	HeldBack.Amount += Amount;
+	HeldBack.PerSecond = 0.0f;
+	HeldBack.SteppedAtSeconds = World->GetTimeSeconds();
+	HeldBack.Seconds = StatForSkill(FName(DamageHeldReleasedSecondsStat), FGameplayTagContainer(), 0.0f);
+	HeldBack.WithinMetres = StatForSkill(FName(DamageHeldWithinMetresStat), FGameplayTagContainer(), 0.0f);
+	HeldBack.bTheDoubles = HeldBack.bTheDoubles || HealthTaker == ECataclysmHealthTaker::TheDouble;
+	return true;
+}
+
+float UCataclysmAbilitySystemComponent::DamageHeldBack() const
+{
+	return HeldBack.Amount > 0.0f && HeldBack.DungeonId == DungeonBeingWalked() ? HeldBack.Amount : 0.0f;
+}
+
+float UCataclysmAbilitySystemComponent::TakeHeldBackDamageDue(bool* bOutTheDoubles)
+{
+	if (bOutTheDoubles)
+	{
+		*bOutTheDoubles = false;
+	}
+	const UWorld* World = GetWorld();
+	if (!World || HeldBack.Amount <= 0.0f)
+	{
+		return 0.0f;
+	}
+	if (HeldBack.DungeonId != DungeonBeingWalked())
+	{
+		HeldBack = FHeldBackDamage();
+		return 0.0f;
+	}
+
+	const double Now = World->GetTimeSeconds();
+	const float Passed = static_cast<float>(Now - HeldBack.SteppedAtSeconds);
+	HeldBack.SteppedAtSeconds = Now;
+	if (LivingEnemiesWithinMetres(HeldBack.WithinMetres) > 0)
+	{
+		HeldBack.PerSecond = 0.0f;
+		return 0.0f;
+	}
+	if (HeldBack.PerSecond <= 0.0f)
+	{
+		// THE STRETCH BEGINS WITH THIS STEP, so its first part is taken at the next.
+		HeldBack.PerSecond = HeldBack.Amount / FMath::Max(HeldBack.Seconds, UE_KINDA_SMALL_NUMBER);
+		return 0.0f;
+	}
+	if (IsDamageImmune())
+	{
+		return 0.0f;
+	}
+
+	// A REST TOO SMALL TO SEE GOES WITH THE LAST PART, so the sum of many steps ends at the seconds and not a step later.
+	float Due = FMath::Min(HeldBack.Amount, HeldBack.PerSecond * Passed);
+	if (HeldBack.Amount - Due < 0.01f)
+	{
+		Due = HeldBack.Amount;
+	}
+	if (bOutTheDoubles)
+	{
+		*bOutTheDoubles = Due > 0.0f && HeldBack.bTheDoubles;
+	}
+	HeldBack.Amount -= Due;
+	if (HeldBack.Amount <= 0.0f)
+	{
+		HeldBack = FHeldBackDamage();
+	}
+	return Due;
+}
+
+float UCataclysmAbilitySystemComponent::RemoveHeldBackDamageForAKill(const AActor* Slain)
+{
+	const float Held = DamageHeldBack();
+	if (Held <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const float ForEach = GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+		* StatForSkill(FName(DamageHeldRemovedOnKillHealthPercentStat), FGameplayTagContainer(), 0.0f) / 100.0f;
+	if (ForEach <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const float Removed = FMath::Min(Held, ForEach * LivingEnemiesWithinMetres(HeldBack.WithinMetres, Slain));
+	HeldBack.Amount -= Removed;
+	if (HeldBack.Amount <= 0.0f)
+	{
+		HeldBack = FHeldBackDamage();
+	}
+	return Removed;
 }
 
 void UCataclysmAbilitySystemComponent::ActOnSkillUse(FName SkillName, const FGameplayTagContainer* SkillTags,

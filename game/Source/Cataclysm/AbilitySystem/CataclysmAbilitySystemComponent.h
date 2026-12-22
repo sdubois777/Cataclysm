@@ -4524,20 +4524,23 @@ public:
 	int32 ClearPendingResummons();
 
 	/**
-	 * The two figures of Nothing Stops It, the Final Onslaught's third option.
-	 * Issue #1515: "You cannot be brought below 1 health by a single hit. When
-	 * a hit would have done so you take no damage for 2 seconds, no more than
-	 * once every 20 seconds." The first is the 20, and above zero means the
-	 * option is held; the second is the 2.
+	 * Nothing Stops It, the Ravager's third choice at 200 points, 2026-12-22: "If your Ultimate is ready and you can pay
+	 * for it, a single hit that would kill you uses it at once instead: you are left at 1 health and take no damage for 3
+	 * seconds." The first is the flag; the second, below, the 3. Flat, no gameplay attribute and no base.
+	 *
+	 * THE SAVE IS MADE AT THE HIT, in `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`, AND THE ULTIMATE IS USED
+	 * AT THE START OF THE NEXT FRAME, by `ACataclysmPlayerController::UseWhatUsesItselfWhenReady`: a skill started inside
+	 * the blow would run while the blow is still being written. It has no clock of its own. The Ultimate's cooldown and
+	 * cost are what it waits for.
 	 */
-	static const TCHAR* LethalHitSurvivedEverySecondsStat;
+	static const TCHAR* LethalHitUsesUltimateStat;
 
 	/**
 	 * Colossus Eternal's save, V3b, 2026-11-25: "While above 50% health, a hit that would kill you leaves you at 1 HP
 	 * instead." The stat's value is the share of maximum health, in per cent, that health must be above before the blow;
 	 * a lethal hit that is not a tick then leaves 1 HP. NO COOLDOWN AND NO WINDOW OF IMMUNITY (ruled 2026-11-25: at 1 HP
-	 * the condition no longer holds), and judged BEFORE the Final Onslaught's save (`LethalHitSurvivedEverySecondsStat`),
-	 * so it never spends that save's cooldown. It raises no event, as that save raises none. A flat stat with no gameplay
+	 * the condition no longer holds), and judged BEFORE Nothing Stops It (`LethalHitUsesUltimateStat`), so it never
+	 * spends the Ultimate. It raises no event, as that save raises none. A flat stat with no gameplay
 	 * attribute, asked with no tags.
 	 */
 	static const TCHAR* LethalHitSurvivedAboveHealthStat;
@@ -4552,33 +4555,50 @@ public:
 	static const TCHAR* ImmuneAfterLethalHitSecondsStat;
 
 	/**
-	 * Whether a hit that would kill this character may be survived now. The
-	 * shape is `MayReleaseNova`'s: never survived one is allowed, and no world
-	 * means no clock and so no survival.
+	 * The key whose skill is this character's Ultimate and is ready to answer a lethal hit, or `None`. "Your Ultimate" is a
+	 * skill made for the Ultimate slot, on whichever key it sits. READY AS `IsReadyToUse` SAYS, WITH THREE DIFFERENCES,
+	 * since the use follows a hit and not a press: another skill in use does not matter, because it is ended first; nor do a
+	 * stun, a knockdown and a fear, because the sentence has no exception for them; and it is asked as if the character had
+	 * 1 health, which is what it has when the Ultimate is used. AN ULTIMATE THAT IS STILL RUNNING IS NOT READY.
 	 */
-	bool MaySurviveLethalHit() const;
+	ECataclysmAbilitySlot UltimateReadyForALethalHit() const;
+
+	/** A lethal hit was stopped by the Ultimate on `Key`: no damage for `ImmuneSeconds`, and the use is owed. */
+	void NoteLethalHitStoppedByUltimate(ECataclysmAbilitySlot Key, float ImmuneSeconds);
+
+	/** The key whose Ultimate is still to be used for a hit it stopped, or `None`. */
+	ECataclysmAbilitySlot UltimateOwedForALethalHit() const { return UltimateOwedOnKey; }
+
+	/**
+	 * Use the owed Ultimate: whatever skill is in use is ended, and the key is pressed by code, so a slot made into a trap
+	 * or a gadget does what its press does. The use is paid as every use is. @return whether a press was made
+	 */
+	bool UseTheUltimateOwed(const FVector* AimAt = nullptr);
+
+	/** Whether the Ultimate is being asked about, or used, for a lethal hit now. An Ultimate reads it as it starts. */
+	bool IsUltimateForALethalHit() const { return bAskedForALethalHit || bUsedForALethalHit; }
+
+	/** Whether it is being used for one now. Its cost was asked at the hit and is not asked again. */
+	bool IsUltimateUsedForALethalHit() const { return bUsedForALethalHit; }
+
+	/** End every skill in use: a swing as `CancelTheSwingInUse` does, and each skill whose whole run keeps others waiting. */
+	void EndSkillsInUse();
 
 	/**
 	 * The Last Bastion's three figures, the War trees' engine slice E3 (2026-11-27): "When you block an attack that would
 	 * have killed you, instead survive at 1 HP, gain 100 Fervour, and become immune to damage for 2 seconds. Can only
 	 * trigger once every 120 seconds." The first is the 120, and above zero means the save is held; the second is the 2;
-	 * the third the 100. A blocked blow, not a tick, judged before the Final Onslaught's save, with a clock of its own.
+	 * the third the 100. A blocked blow, not a tick, judged before Nothing Stops It, with a clock of its own.
 	 */
 	static const TCHAR* BlockedLethalHitSurvivedEverySecondsStat;
 	static const TCHAR* ImmuneAfterBlockedLethalHitSecondsStat;
 	static const TCHAR* FervourOnBlockedLethalHitSurvivedStat;
 
-	/** Whether a blocked lethal hit may be survived now: the shape of `MaySurviveLethalHit`, with its own clock. */
+	/** Whether a blocked lethal hit may be survived now. Never survived one is allowed; no world means no. */
 	bool MaySurviveBlockedLethalHit() const;
 
 	/** Record that a blocked lethal hit was survived: the next waits `IntervalSeconds`, immune for `ImmuneSeconds`. */
 	void NoteBlockedLethalHitSurvived(float IntervalSeconds, float ImmuneSeconds);
-
-	/**
-	 * Record that a lethal hit was survived: the next waits `IntervalSeconds`,
-	 * and no damage is taken for `ImmuneSeconds` from now.
-	 */
-	void NoteLethalHitSurvived(float IntervalSeconds, float ImmuneSeconds);
 
 	/**
 	 * Whether this character's no-damage window is open: all damage, ticks
@@ -4613,9 +4633,8 @@ public:
 	 *   wearer has killed an enemy whose rarity rung (`game/Data/EnemyRarities.csv`, Elite is 1) is at least this.
 	 *   Rounded to a whole rung. At nought there is no sentence, so a wearer without the row is never sentenced.
 	 *
-	 * A SEPARATE PAIR FROM NOTHING STOPS IT'S, ruled 2026-10-18 (Q6): rows on Nothing Stops It's two stats would add to
-	 * its figures and share its clock. Asked by `PostGameplayEffectExecute` after Nothing Stops It, so that save, which
-	 * costs nothing, is spent first. All three flat, with no gameplay attribute and no base, on
+	 * A SEPARATE PAIR FROM NOTHING STOPS IT'S, ruled 2026-10-18 (Q6): a row on its stat would add to its figure. Asked by
+	 * `PostGameplayEffectExecute` after Nothing Stops It, so that save, which risks no death, is spent first. All three flat, with no gameplay attribute and no base, on
 	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`. `tools/generate_datatables.py` holds the same names in
 	 * `LETHAL_HIT_REPRIEVE_STATS`.
 	 */
@@ -4628,7 +4647,7 @@ public:
 
 	/**
 	 * Whether a blow that would kill this character may be reprieved now: the interval above is held, and its clock
-	 * allows. The shape of `MaySurviveLethalHit`, with a clock of its own. No world means no reprieve.
+	 * allows. Never reprieved is allowed. No world means no reprieve.
 	 */
 	bool MayReprieveLethalHit() const;
 
@@ -4732,19 +4751,13 @@ public:
 	 */
 	TArray<FName> DamageTypesImmuneTo() const;
 
-	/** When a lethal hit may next be survived, in world seconds. For tests. */
-	float LethalHitSurvivalAllowedAt() const
-	{
-		return LethalHitSurvivalNextAllowedSeconds;
-	}
-
 	/**
 	 * Follow Through's clock, and the one repeat it is waiting to make. Issue
 	 * #1515, `Ravager_keystone_b_kB`: "Killing an enemy with a melee attack
 	 * immediately repeats that attack at no cost, no more than once every 3
 	 * seconds." `UCataclysmFollowThrough` is what reads and writes these.
 	 *
-	 * The clock's shape is `MaySurviveLethalHit`'s: never repeated is allowed,
+	 * The clock's shape is `MayReleaseNova`'s: never repeated is allowed,
 	 * and no world means no clock and so no repeat.
 	 */
 	bool MayFollowThrough() const;
@@ -6680,8 +6693,60 @@ public:
 	 */
 	float TakeDelayedDamageDue(bool* bOutTheDoubles = nullptr);
 
-	/** Empty the store. A death does this. @return what was still owed, every dungeon's parcels counted */
+	/**
+	 * Empty the store, and the damage held back with it. A death does this.
+	 *
+	 * @return what was still owed, every dungeon's parcels and the held-back damage counted
+	 */
 	float ClearDelayedDamage();
+
+	/**
+	 * Long Hold, the Ravager's third choice at 50 points, 2026-12-22: "While an enemy is within 4 metres of you, half of
+	 * what each hit would take from your health is held back, up to half your maximum health. Each kill removes held-back
+	 * damage worth 2% of your maximum health for every enemy within 4 metres. Once no enemy is that close, the rest is
+	 * taken from you over 4 seconds, and that can kill you."
+	 *
+	 * The share of a hit, in percent; how near an enemy must be, in metres; the most that is held, in percent of maximum
+	 * health; the seconds the rest is taken over; and what a kill removes for each enemy near, in percent of maximum
+	 * health. Flat, asked with no tags, no gameplay attribute and no base.
+	 */
+	static const TCHAR* DamageHeldWhileEnemiesNearPercentStat;
+	static const TCHAR* DamageHeldWithinMetresStat;
+	static const TCHAR* DamageHeldMostHealthPercentStat;
+	static const TCHAR* DamageHeldReleasedSecondsStat;
+	static const TCHAR* DamageHeldRemovedOnKillHealthPercentStat;
+
+	/**
+	 * How many living enemies stand within `Metres` of this character, measured as every row that counts enemies in reach
+	 * measures: from its place to theirs. `Slain`, when given, is counted too if it fell within that distance, and once
+	 * only, whether or not it already reads as dead.
+	 */
+	int32 LivingEnemiesWithinMetres(float Metres, const AActor* Slain = nullptr) const;
+
+	/** How much of a hit that would take `ToHealth` Long Hold would hold back now. Nothing is held by asking. */
+	float DamageThatWouldBeHeldBack(float ToHealth) const;
+
+	/**
+	 * Hold `Amount` back. The seconds and the metres are remembered as the rows state them now, so what is held is taken
+	 * the same way when the choice is taken back. @return false, holding nothing, without a world or an amount
+	 */
+	bool HoldBackDamage(float Amount);
+
+	/** What is held back now. Damage held in a dungeon that is not the one walked now counts for nothing. */
+	float DamageHeldBack() const;
+
+	/**
+	 * What of the held-back damage falls due since the last call, marked as taken. `UCataclysmDelayedDamage::DrainStep`
+	 * writes the answer to health.
+	 *
+	 * NOTHING WHILE A LIVING ENEMY IS WITHIN THE METRES. When none is, what is held then is spread evenly over the
+	 * seconds. An enemy that comes that close stops it, and the next time none is there the rest is spread over the whole
+	 * seconds again. NOTHING EITHER WHILE THE CHARACTER TAKES NO DAMAGE: it waits and goes on at the same rate.
+	 */
+	float TakeHeldBackDamageDue(bool* bOutTheDoubles = nullptr);
+
+	/** Remove what a kill of `Slain` removes from the held-back damage. @return how much was removed */
+	float RemoveHeldBackDamageForAKill(const AActor* Slain);
 
 	/**
 	 * How much of a parcel of `Amount` over `Seconds` has fallen due `SecondsSinceTaken` after it was taken.
@@ -9390,8 +9455,13 @@ protected:
 	/** When Rekindled may next keep a minion whose time ran out (the rework of 2026-11-24). -1 is never yet. */
 	float MinionLifetimeRenewalNextAllowedSeconds = -1.0f;
 
-	/** When Nothing Stops It may next save this character. -1 is never yet. */
-	float LethalHitSurvivalNextAllowedSeconds = -1.0f;
+	/** Nothing Stops It: the key whose Ultimate a stopped hit still has to use, and whether it is asked or used for one now. */
+	ECataclysmAbilitySlot UltimateOwedOnKey = ECataclysmAbilitySlot::None;
+	mutable bool bAskedForALethalHit = false;
+	bool bUsedForALethalHit = false;
+
+	/** `IsReadyToUse`, or that with the three differences `UltimateReadyForALethalHit` names. */
+	bool IsReadyFor(ECataclysmAbilitySlot Slot, bool bForALethalHit) const;
 
 	/** When Follow Through may next repeat an attack. -1 is never yet. */
 	float FollowThroughNextAllowedSeconds = -1.0f;
@@ -9494,6 +9564,25 @@ protected:
 	 * `KeptStacks` is not.
 	 */
 	TArray<FDelayedDamageParcel> DelayedDamageParcels;
+
+	/** What Long Hold holds back. See `DamageThatWouldBeHeldBack`. NOT REPLICATED, as the parcels are not. */
+	struct FHeldBackDamage
+	{
+		/** What is held and not yet taken or removed. */
+		float Amount = 0.0f;
+		/** Health taken each second while no enemy is near. Nought until such a stretch has begun. */
+		float PerSecond = 0.0f;
+		/** The world's seconds at the last step. */
+		double SteppedAtSeconds = 0.0;
+		/** The seconds and the metres the rows stated at the last hit held back. */
+		float Seconds = 0.0f;
+		float WithinMetres = 0.0f;
+		/** `DungeonBeingWalked` at the last hit held back. */
+		int32 DungeonId = INDEX_NONE;
+		/** Whether any of it was taken off a hit of the player's corrupted double. Issue #2693. */
+		bool bTheDoubles = false;
+	};
+	FHeldBackDamage HeldBack;
 
 	/** One row's count of combat seconds towards its next kept stack. See `GainKeptStack`. */
 	struct FKeptStackClock

@@ -30,11 +30,16 @@ float UCataclysmDelayedDamage::AmountDelayed(float ToHealth, float SharePercent,
 }
 
 float UCataclysmDelayedDamage::ShareThatWouldBeDelayed(UAbilitySystemComponent* AbilitySystem, float ToHealth,
-													   bool bIsDamageOverTime, float* OutSeconds)
+													   bool bIsDamageOverTime, bool bIsAnAurasPulse,
+													   float* OutSeconds, float* OutHeldBack)
 {
 	if (OutSeconds)
 	{
 		*OutSeconds = 0.0f;
+	}
+	if (OutHeldBack)
+	{
+		*OutHeldBack = 0.0f;
 	}
 
 	// A TICK IS NOT DELAYED, ruled 2026-10-12. Damage already spread over seconds is not spread again.
@@ -51,34 +56,46 @@ float UCataclysmDelayedDamage::ShareThatWouldBeDelayed(UAbilitySystemComponent* 
 		return 0.0f;
 	}
 
+	// WHAT LONG HOLD HOLDS BACK, OF A HIT: an aura's pulse is not one. See
+	// `UCataclysmAbilitySystemComponent::DamageThatWouldBeHeldBack`.
+	const float HeldBack = bIsAnAurasPulse ? 0.0f : Cataclysm->DamageThatWouldBeHeldBack(ToHealth);
+	if (OutHeldBack)
+	{
+		*OutHeldBack = HeldBack;
+	}
+
 	// THE SHARE FIRST, so a character with no such row is asked for one stat and no more. No tags and no blow:
 	// the rule is about every blow its wearer takes, whatever struck it.
 	const float SharePercent = Cataclysm->StatForSkill(FName(SharePercentStat), FGameplayTagContainer(), 0.0f);
 	if (SharePercent <= 0.0f)
 	{
-		return 0.0f;
+		return HeldBack;
 	}
 	const float Seconds = Cataclysm->StatForSkill(FName(SecondsStat), FGameplayTagContainer(), 0.0f);
 	if (OutSeconds)
 	{
 		*OutSeconds = Seconds;
 	}
-	return AmountDelayed(ToHealth, SharePercent, Seconds);
+	// EACH OF THE TWO IS A SHARE OF THE WHOLE HIT, AND TOGETHER THEY ARE NEVER MORE THAN THE HIT.
+	return HeldBack + FMath::Min(ToHealth - HeldBack, AmountDelayed(ToHealth, SharePercent, Seconds));
 }
 
 float UCataclysmDelayedDamage::DelayShare(UAbilitySystemComponent* AbilitySystem, float ToHealth,
-										  bool bIsDamageOverTime)
+										  bool bIsDamageOverTime, bool bIsAnAurasPulse)
 {
 	// THE FIGURE THE TWO SAVES FROM A LETHAL BLOW WERE GIVEN, FROM THE SAME FUNCTION, so what a save judged and
 	// what is taken here cannot come apart.
 	float Seconds = 0.0f;
-	const float Amount = ShareThatWouldBeDelayed(AbilitySystem, ToHealth, bIsDamageOverTime, &Seconds);
+	float HeldBack = 0.0f;
+	const float Amount =
+		ShareThatWouldBeDelayed(AbilitySystem, ToHealth, bIsDamageOverTime, bIsAnAurasPulse, &Seconds, &HeldBack);
 	UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
-	if (Amount <= 0.0f || !Cataclysm || !Cataclysm->HoldDelayedDamage(Amount, Seconds))
+	if (Amount <= 0.0f || !Cataclysm)
 	{
 		return 0.0f;
 	}
-	return Amount;
+	const float Kept = Cataclysm->HoldBackDamage(HeldBack) ? HeldBack : 0.0f;
+	return Kept + (Cataclysm->HoldDelayedDamage(Amount - HeldBack, Seconds) ? Amount - HeldBack : 0.0f);
 }
 
 float UCataclysmDelayedDamage::DrainStep(AActor* Character)
@@ -100,8 +117,12 @@ float UCataclysmDelayedDamage::DrainStep(AActor* Character)
 	// WHAT EVERY PARCEL OWES FOR THE TIME SINCE THE STEP BEFORE, added together. The component reads the world's
 	// clock, forgets the parcels of a dungeon that is not the one walked now, and removes each parcel as its last
 	// part is taken.
+	// AND WHAT LONG HOLD HELD BACK, once no enemy is near.
 	bool bTheDoubles = false;
-	const float Due = AbilitySystem->TakeDelayedDamageDue(&bTheDoubles);
+	bool bHeldOfTheDoubles = false;
+	const float Due = AbilitySystem->TakeDelayedDamageDue(&bTheDoubles)
+		+ AbilitySystem->TakeHeldBackDamageDue(&bHeldOfTheDoubles);
+	bTheDoubles = bTheDoubles || bHeldOfTheDoubles;
 	if (Due <= 0.0f)
 	{
 		return 0.0f;

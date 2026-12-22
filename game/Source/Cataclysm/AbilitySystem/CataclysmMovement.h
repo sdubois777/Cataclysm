@@ -162,6 +162,13 @@ public:
 	static void BlinkThroughEnemiesAutomatically(AActor* Mover, const FVector& Delta);
 
 	/**
+	 * For a movement skill the player did not press, once it has ended: back to `From`, where it began, when it ended where
+	 * such a move may not end (`AutomaticMoveMayEndAt`). To where it began and not along its line, because a skill that
+	 * goes from enemy to enemy has no line. An Ultimate that Nothing Stops It used, 2026-12-22.
+	 */
+	static void BringBackFromWhereItMayNotEnd(AActor* Mover, const FVector& From);
+
+	/**
 	 * The mover is put at `Creature`'s feet at its own height, unswept, and then out of any enemy's body back toward where
 	 * it stood, so it stands beside the creature. Noted as an instant relocation. Ruled for Thousand Cuts (Q6), which
 	 * since 2026-12-21 goes to the same place through `PlaceBesideInSight`. A minion brought beside an enemy goes by this;

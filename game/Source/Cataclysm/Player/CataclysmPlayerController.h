@@ -341,6 +341,9 @@ public:
 	 * paid, waits behind a skill in use as a press does, and aims at the cursor. The key pressed is let go of on the
 	 * next call, so the skill is not left held. Called from `PlayerTick`; a test calls it with `bAllowed` in hand.
 	 * Returns how many keys it pressed.
+	 *
+	 * AND FIRST THE ULTIMATE THAT STOPPED A LETHAL HIT (Nothing Stops It, 2026-12-22), whatever `bAllowed` says:
+	 * `UCataclysmAbilitySystemComponent::UseTheUltimateOwed`.
 	 */
 	int32 UseWhatUsesItselfWhenReady(bool bAllowed);
 

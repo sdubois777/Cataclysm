@@ -306,11 +306,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// creature's maximum health dealt, and the radius in metres. Issue #1515.
 		TEXT("minion_death_blast_percent_of_maximum_health"),
 		TEXT("minion_death_blast_radius_metres"),
-		// Nothing Stops It's two figures, read in
+		// Nothing Stops It's two, read in
 		// UCataclysmVitalAttributeSet::PostGameplayEffectExecute when a hit
-		// would kill: the seconds between saves, above zero meaning the option
-		// is held, and the seconds of no damage after one. Issue #1515.
-		TEXT("lethal_hit_survived_every_seconds"),
+		// would kill: the flag that a ready Ultimate is used instead, and the
+		// seconds of no damage after it. 2026-12-22.
+		TEXT("lethal_hit_uses_ultimate"),
 		TEXT("damage_immunity_after_lethal_hit_seconds"),
 		// Sacrificial Ward's seconds between wards, read in
 		// UCataclysmVitalAttributeSet::PostGameplayEffectExecute when a blow
@@ -2073,6 +2073,15 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Never Lets Go, how near an enemy with the character's Cripple is
 		// dragged from, read in UCataclysmNeverLetsGo::Step.
 		TEXT("enemies_with_your_cripple_dragged_within_metres"),
+		// Long Hold, 2026-12-22: the share of a hit held back, how near an enemy
+		// must be, the most that is held, the seconds the rest is taken over and
+		// what a kill removes. All read in UCataclysmAbilitySystemComponent, from
+		// DamageThatWouldBeHeldBack on.
+		TEXT("damage_held_while_enemies_near_percent"),
+		TEXT("damage_held_within_metres"),
+		TEXT("damage_held_most_health_percent"),
+		TEXT("damage_held_released_seconds"),
+		TEXT("damage_held_removed_on_kill_health_percent"),
 		// Stoked, seconds added to the grace before Fervour decays, read in
 		// UCataclysmFervour::DecayStep.
 		TEXT("fervour_decay_grace_seconds"),
@@ -2771,13 +2780,11 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			{FString(UCataclysmFervour::PerEnemyHitStat),
 			 Resource::GetFervourPerEnemyHitAttribute()},
 
-			// AND THE TWO DEATH RULES THAT COST NOTHING. Issue #1515. Zero for every
-			// class; the Ravager's Long Hold and the Ritualist's Fed by the Fallen
-			// are their only sources. Without these entries the rows would be
-			// dropped by `ApplyTo` before `StatForSkill` could be asked, and a kill
-			// or a death nearby would pay nothing while the options looked built.
-			{FString(UCataclysmFervour::HealthRestoredOnKillAtNoCostStat),
-			 Resource::GetHealthRestoredOnKillAtNoCostAttribute()},
+			// AND THE DEATH RULE THAT COSTS NOTHING. Issue #1515. Zero for every
+			// class; the Ritualist's Fed by the Fallen is its only source. Without
+			// this entry the row would be dropped by `ApplyTo` before
+			// `StatForSkill` could be asked, and a death nearby would pay nothing
+			// while the option looked built.
 			{FString(UCataclysmFervour::OnEnemyDeathNearbyStat),
 			 Resource::GetFervourOnEnemyDeathNearbyAttribute()},
 			{FString(UCataclysmFervour::OnMinionDeathStat),

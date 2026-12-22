@@ -267,6 +267,7 @@ TArray<FCataclysmPlayerEffect> UCataclysmPlayerEffects::EntriesFor(const AActor*
 		Debuffs.Add(March);
 	}
 	AddText(Debuffs, Overlay::OwedTextFor(Actor), true, AbilitySystem, nullptr);
+	AddText(Debuffs, Overlay::HeldBackTextFor(Actor), true, AbilitySystem, nullptr);
 
 	// THE REST: the named debuffs the line above the bars named before, in the order it named them, then every other
 	// named debuff, then The Nihil's Embrace's loss.

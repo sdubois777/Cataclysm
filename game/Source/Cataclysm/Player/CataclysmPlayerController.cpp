@@ -833,12 +833,25 @@ int32 ACataclysmPlayerController::UseWhatUsesItselfWhenReady(const bool bAllowed
 	}
 	SlotsPressedByThemselves.Reset();
 
-	const UCataclysmAbilitySystemComponent* Abilities = GetCataclysmAbilitySystem();
+	UCataclysmAbilitySystemComponent* Abilities = GetCataclysmAbilitySystem();
+	int32 Pressed = 0;
+
+	// AN ULTIMATE THAT STOPPED A LETHAL HIT IS USED NOW, `bAllowed` or not: a stun does not stop it. Its start is made here
+	// and not left to the frame's input step, where a held basic attack would begin first and keep it waiting.
+	if (Abilities && Abilities->UltimateOwedForALethalHit() != ECataclysmAbilitySlot::None)
+	{
+		const FGameplayTag Key = CataclysmAbilitySlots::Tag(Abilities->UltimateOwedForALethalHit());
+		FVector Aim;
+		if (Abilities->UseTheUltimateOwed(AimPointUnderCursor(Aim) ? &Aim : nullptr))
+		{
+			SlotsPressedByThemselves.Add(Key);
+			++Pressed;
+		}
+	}
 	if (!bAllowed || !Abilities)
 	{
-		return 0;
+		return Pressed;
 	}
-	int32 Pressed = 0;
 	for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::Movement, ECataclysmAbilitySlot::Ultimate})
 	{
 		if (!Abilities->HoldsTheSlotThatUsesItself(Slot) || !Abilities->IsReadyToUse(Slot))

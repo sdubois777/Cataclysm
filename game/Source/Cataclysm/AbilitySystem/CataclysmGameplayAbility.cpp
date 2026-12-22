@@ -714,6 +714,14 @@ bool UCataclysmGameplayAbility::CheckCost(
 	const UAbilitySystemComponent* AbilitySystem =
 		ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
 
+	// AN ULTIMATE A LETHAL HIT USES WAS ASKED THIS AT THE HIT (Nothing Stops It, 2026-12-22). The same hit may have taken
+	// the shield or the mana since, and what it stopped is not undone by that: what is left is paid.
+	const UCataclysmAbilitySystemComponent* Saved = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	if (Saved && Saved->IsUltimateUsedForALethalHit() && GetDesignedSlot() == ECataclysmAbilitySlot::Ultimate)
+	{
+		return true;
+	}
+
 	// FERVOUR FIRST, BEFORE ANY OF THE MANA ANSWERS BELOW RETURN. Issue #1478:
 	// the Ultimate slot costs 50 Fervour, and that is a slot cost rather than a
 	// mana cost, so a cast whose mana is free or paid in health still pays it.
