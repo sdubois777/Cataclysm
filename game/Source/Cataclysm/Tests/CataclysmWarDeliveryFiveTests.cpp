@@ -30,7 +30,7 @@
  * on 2026-12-19 (code only: no item rolls them until the design workbook's rows are written):
  *
  * - WAR-WHP-U-6, "Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds, and you act freely
- *   meanwhile". `strike_spin_left_where_cast`.
+ *   meanwhile, but its lashes deal 78% less damage". `strike_spin_left_where_cast`; the 78% is a second, generic row.
  * - WAR-FST-U-1, "During Unchained Fury every punch also hits the nearest other enemy within 4 metres for 50% damage".
  *   `buff_melee_hits_chain_metres`.
  * - WAR-GS-P-2, "Your War Shout plants your greatsword's banner where you shout for its 10 seconds: you and your allies

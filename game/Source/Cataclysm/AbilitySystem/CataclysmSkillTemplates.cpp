@@ -114,6 +114,8 @@
 // Issue #1141.
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Items/CataclysmWeaponMeshes.h"
+// For telling a player's own flicker from anybody else's (`NoteNobodyLeftToStrike`).
+#include "Player/CataclysmPlayerState.h"
 #include "TimerManager.h"
 
 namespace
@@ -11917,11 +11919,10 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 	if (Params.MovementMode == ECataclysmMovementMode::Flicker)
 	{
-		// THE CIRCUIT IS FIXED HERE AND NEVER RE-SEARCHED. "Every enemy within
-		// 10 meters" is read at the moment of casting. It also stops the skill
-		// walking across the level: each arrival moves the caster, so a fresh
-		// search would be centred somewhere new every time and could wander from
-		// one group to the next for as long as the skill ran.
+		// THE CIRCUIT IS FIXED HERE, and searched again only when nobody in it is
+		// left to strike (`GatherAFreshCircle`). A search at every arrival would
+		// be centred somewhere new every time, because each arrival moves the
+		// caster.
 		FlickerCircuit.Reset();
 		for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(
 				GetWorld(), Self, Start, ScaledRangeCm(), Params.MaxTargets))
@@ -11946,6 +11947,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 		FlickerSecondsInAll = Params.Duration;
 		DeathsDuringTheFlicker = 0;
 		FreshCirclesGathered = 0;
+		bNobodyLeftToStrike = false;
 
 		// "NOTHING CAN TOUCH YOU BETWEEN ARRIVALS", FOR THE WHOLE DURATION. It
 		// is applied whether or not anything was found: the row pays for the
@@ -11955,6 +11957,17 @@ void UCataclysmMovementSkill::ActivateAbility(
 		{
 			UCataclysmSkillEffects::ApplyUntargetable(Self, Self,
 													  Params.Duration);
+		}
+
+		// ITS END IS SET BEFORE THE FIRST ARRIVAL (2026-12-22), because a death lengthens the dance by moving this timer
+		// (`NoteADeathWhileItRuns`): until then an enemy the first arrival killed added no half second. IN A MEMBER, so
+		// `EndAbility` can clear it by name. See `StopTimer`.
+		const bool bRunsOn = Params.Interval > 0.0f && Params.Duration > 0.0f;
+		if (UWorld* World = GetWorld(); World && bRunsOn)
+		{
+			World->GetTimerManager().SetTimer(
+				StopTimer, this, &UCataclysmMovementSkill::FinishFlicker,
+				Params.Duration, /*bLoop=*/false);
 		}
 
 		// THE FIRST ARRIVAL IS AT ONCE AND NOT AN INTERVAL IN, which is the
@@ -11975,8 +11988,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 			return;
 		}
 
-		if (UWorld* World = GetWorld();
-			World && Params.Interval > 0.0f && Params.Duration > 0.0f)
+		if (UWorld* World = GetWorld(); World && bRunsOn)
 		{
 			// MORE ARRIVALS IN THE SAME LENGTH WITH MORE ATTACK SPEED, read once here (attack speed's intervals).
 			SecondsBetweenArrivals = ScaledByAttackSpeed(Params.Interval);
@@ -11984,11 +11996,6 @@ void UCataclysmMovementSkill::ActivateAbility(
 				FlickerTimer, this, &UCataclysmMovementSkill::FlickerOnce,
 				SecondsBetweenArrivals, /*bLoop=*/true,
 				/*InFirstDelay=*/SecondsBetweenArrivals);
-
-			// IN A MEMBER, so `EndAbility` can clear it by name. See `StopTimer`.
-			World->GetTimerManager().SetTimer(
-				StopTimer, this, &UCataclysmMovementSkill::FinishFlicker,
-				Params.Duration, /*bLoop=*/false);
 			return;
 		}
 
@@ -13050,22 +13057,20 @@ void UCataclysmMovementSkill::FlickerOnce()
 		if (ArriveAt(Aimed))
 		{
 			bLastArrivalChoseByAim = true;
+			NoteNobodyLeftToStrike(false);
 			return;
 		}
 	}
 
-	// THE NEXT ONE STILL STANDING, AND THE SEARCH GIVES UP AFTER A FULL LAP. A
-	// flicker that has killed everything it found keeps its four seconds of
-	// safety and simply stops moving, which is why this returns quietly rather
-	// than ending the ability: the untargetability is half of what the row paid
-	// for.
+	// THE NEXT ONE STILL STANDING, AND A SECOND LAP ROUND A FRESH CIRCLE WHEN THE FIRST FINDS NOBODY. Issue #2885, the
+	// Death draft's N10, slice DS3: Danse Macabre, "re-gathering its circle". It gathers every living enemy within its
+	// range of where the caster now stands, once a lap has found nobody, and goes on. A judgement of slice DS3: once a
+	// circle is spent and not at each death, so the dance finishes a pack before it moves to the next. EVERY FLICKER DOES
+	// IT SINCE 2026-12-21, the owner's answer: "Everywhere at Once goes on to new enemies within 10 meters when its first
+	// ones are dead. Today only Danse Macabre does that."
 	//
-	// UNLESS ITS DEATHS LENGTHEN IT, WHEN A SECOND LAP GOES ROUND A FRESH CIRCLE. Issue #2885, the Death draft's N10,
-	// slice DS3: Danse Macabre, "re-gathering its circle". A dance its kills carry to 8 seconds would otherwise stand
-	// still once the enemies it began among have fallen; it gathers every living enemy within its range of where the
-	// caster now stands, once a lap has found nobody, and goes on. A judgement of slice DS3: once a circle is spent and
-	// not at each death, so the dance finishes a pack before it moves to the next. Every other flicker, Everywhere at
-	// Once among them, keeps the one circle it gathered at the cast, as before.
+	// WITH NOBODY THERE EITHER IT STANDS WHERE IT IS AND STAYS UNTOUCHABLE rather than ending: the untargetability is
+	// half of what the row paid for. Its user's other skills may be used again (`NoteNobodyLeftToStrike`).
 	for (int32 Lap = 0; Lap < 2; ++Lap)
 	{
 		const int32 Count = FlickerCircuit.Num();
@@ -13081,19 +13086,78 @@ void UCataclysmMovementSkill::FlickerOnce()
 
 			if (ArriveAt(Next))
 			{
+				NoteNobodyLeftToStrike(false);
 				return;
 			}
 		}
 
-		// NOBODY STANDING IN THIS CIRCLE. A second lap round a fresh one, for a flicker its deaths lengthen; for every
-		// other flicker, or when the fresh circle is empty too, it stands where it is. Issue #2885, N10.
-		if (Lap > 0 || !LengthensWithDeaths() || !GatherAFreshCircle(Self->GetActorLocation()))
+		// NOBODY TO STRIKE IN THIS CIRCLE. A second lap round a fresh one, and when that is empty too, or nobody in it can
+		// be seen, it stands where it is.
+		if (Lap > 0 || !GatherAFreshCircle(Self->GetActorLocation()))
 		{
+			NoteNobodyLeftToStrike(true);
 			return;
 		}
 	}
 }
 
+void UCataclysmMovementSkill::NoteNobodyLeftToStrike(const bool bNobody)
+{
+	// AN ARRIVAL'S OWN BLOW MAY HAVE ENDED THE SKILL, whose end has let the others go already.
+	if (bNobodyLeftToStrike == bNobody || !IsActive())
+	{
+		return;
+	}
+	bNobodyLeftToStrike = bNobody;
+
+	// A PLAYER'S PRESS ALONE KEEPS THE OTHERS WAITING, as `CommitAndBegin` decides it: never a free start, and never
+	// anybody else's use.
+	UCataclysmAbilitySystemComponent* User =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (!User || bFreeRepeat || !Cast<ACataclysmPlayerState>(User->GetOwnerActor()))
+	{
+		return;
+	}
+	if (bNobody)
+	{
+		User->NoteSkillUseEnded(GetCurrentAbilitySpecHandle());
+	}
+	else
+	{
+		User->NoteSkillUseBegan(GetCurrentAbilitySpecHandle(), 0.0f, /*bWholeRunBlocks=*/true);
+	}
+}
+
+void UCataclysmMovementSkill::EndFlickersWithNobodyLeft(UCataclysmAbilitySystemComponent* User)
+{
+	if (!User)
+	{
+		return;
+	}
+	// COLLECTED FIRST: ending an ability may change the list being walked.
+	TArray<UCataclysmMovementSkill*> Ending;
+	for (const FGameplayAbilitySpec& Spec : User->GetActivatableAbilities())
+	{
+		UCataclysmMovementSkill* Flicker = Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance());
+		if (Flicker && Flicker->IsActive() && Flicker->bNobodyLeftToStrike && !Flicker->bFreeRepeat)
+		{
+			Ending.Add(Flicker);
+		}
+	}
+	for (UCataclysmMovementSkill* Flicker : Ending)
+	{
+		// AND ITS SAFETY ENDS WITH IT, or the skill just used would be used by somebody nothing can touch. Every timed
+		// untargetable on a character is one effect (`ApplyTagForDuration`), so this takes off another's too, which no
+		// other skill leaves running past its own end.
+		if (Flicker->Params.bUntargetable)
+		{
+			User->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(UCataclysmSkillEffects::UntargetableTag()));
+		}
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' had nobody left to strike and ends at the use of another skill."),
+			   *Flicker->SkillName);
+		Flicker->FinishFlicker();
+	}
+}
 
 const TCHAR* UCataclysmMovementSkill::FlickerArrivesNearestAimStat = TEXT("flicker_arrives_nearest_aim");
 
@@ -13139,13 +13203,10 @@ AActor* UCataclysmMovementSkill::EnemyNearestTheAimForAnArrival(const FVector& A
 	return Chosen;
 }
 
-bool UCataclysmMovementSkill::LengthensWithDeaths() const
-{
-	return Params.DurationPer > 0.0f && UCataclysmKillFervour::CountsTheDeathsWhileItRuns(Params);
-}
-
 bool UCataclysmMovementSkill::GatherAFreshCircle(const FVector& Around)
 {
+	// AN ARRIVAL A ROW AIMS IS KEPT WITHIN REACH OF THE CIRCLE IT GOES ROUND NOW (DEM-DAG-U-1).
+	FlickerBeganAt = Around;
 	FlickerCircuit.Reset();
 	NextInCircuit = 0;
 	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(
@@ -14285,6 +14346,23 @@ void UCataclysmMovementSkill::OnSomeoneDiedNearADecoy(const FCataclysmDeathNotic
 	}
 }
 
+void UCataclysmMovementSkill::ApplyCooldown(const FGameplayAbilitySpecHandle Handle,
+											const FGameplayAbilityActorInfo* ActorInfo,
+											const FGameplayAbilityActivationInfo ActivationInfo) const
+{
+	// A CIRCLING FLICKER'S COOLDOWN STARTS WHEN IT ENDS, however it ends: put off here, at the commit, and started by
+	// `EndAbility`, as a held rack's is. The owner, 2026-12-21: "Today it starts when you press the key, so with enough
+	// cooldown reduction one Danse Macabre can follow another and nothing can ever hit you." NOT A FLICKER A ROW CHAINS
+	// FROM ENEMY TO ENEMY (Veilstep's), which runs for its few steps and protects nobody.
+	if (!bStartingTheCooldownAtTheEnd && !bFreeRepeat && Params.MovementMode == ECataclysmMovementMode::Flicker
+		&& Params.Duration > 0.0f && Params.Interval > 0.0f && !ChainsFromEnemyToEnemy())
+	{
+		bCooldownWaitsForTheEnd = true;
+		return;
+	}
+	Super::ApplyCooldown(Handle, ActorInfo, ActivationInfo);
+}
+
 void UCataclysmMovementSkill::EndAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -14364,6 +14442,20 @@ void UCataclysmMovementSkill::EndAbility(
 				Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
 		{
 			Mover->NoteMovementSkillEnded();
+		}
+	}
+
+	// AND A FLICKER'S COOLDOWN STARTS NOW, at its end, however it ended. Before the base ends the use, while its actor
+	// info is still its own. NOT WHEN REAP AGAIN PAID FOR IT: that spend clears the cooldown the use started, and this one
+	// had not started when it was made.
+	if (bCooldownWaitsForTheEnd)
+	{
+		bCooldownWaitsForTheEnd = false;
+		if (ReapAgainSpentThisUse <= 0.0f)
+		{
+			bStartingTheCooldownAtTheEnd = true;
+			ApplyCooldown(Handle, ActorInfo, ActivationInfo);
+			bStartingTheCooldownAtTheEnd = false;
 		}
 	}
 

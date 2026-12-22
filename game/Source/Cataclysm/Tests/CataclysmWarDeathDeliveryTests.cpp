@@ -56,13 +56,13 @@ namespace CataclysmWarDeathDeliveryTest
 	constexpr float Health = 100000.0f;
 	constexpr float LaneApart = 60.0f * M;
 
-	/** Bladestorm, the War Sword's ultimate, verbatim, and its 57.14%. */
+	/** Bladestorm, the War Sword's ultimate, verbatim, and its 195%. */
 	constexpr const TCHAR* BladestormCell = TEXT("Radius=3; Angle=360; Duration=3; Interval=0.5; Ailment=Bleed; "
 												 "ArmourRemoved=20; ArmourRemovedDuration=6; ArmourRemovedCap=5");
 	constexpr const TCHAR* BladestormTags = TEXT("Item.Weapon.Sword, Element.War, Type.AOE.PointBlank, Keyword.DoT.Bleed, "
 												 "Stat.Defense.Armor, Type.Melee, Slot.Ultimate");
 	constexpr const TCHAR* BladestormRowTags = TEXT("Item.Weapon.Sword, Element.War, Slot.Ultimate");
-	constexpr float BladestormPercent = 57.14f;
+	constexpr float BladestormPercent = 195.0f;
 
 	/** Entangle, the War Whip's support, verbatim. A Support skill states no damage (-1). */
 	constexpr const TCHAR* EntangleCell = TEXT("Range=10; MaxTargets=1; Effect=Cripple; EffectMagnitude=50; EffectDuration=5; "

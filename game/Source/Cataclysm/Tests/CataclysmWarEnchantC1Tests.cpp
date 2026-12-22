@@ -37,8 +37,8 @@
  * - WAR-2HXB-U-5, Artillery Strike: "Your Artillery Strike is fired straight up and comes down 1.5 seconds later where
  *   you stood when you fired it, dealing 40% more damage". `projectile_lands_where_cast_after_seconds` 1.5 and
  *   `attack_damage` more 40, with the landing drawn for the 1.5 seconds.
- * - WAR-HAM-U-3, Worldbreaker: "Your Worldbreaker no longer holds you, but its blast deals 30% less damage".
- *   `cast_delay_does_not_hold` 1 and `attack_damage` more -30.
+ * - WAR-HAM-U-3, Worldbreaker: "Your Worldbreaker no longer holds you, but its blast deals 60% less damage".
+ *   `cast_delay_does_not_hold` 1 and `attack_damage` more -60.
  * - WAR-GS-S-3, Sundering Throw: "Your Sundering Throw no longer disarms you; the sword is back in your hand at once and
  *   its ground lasts 3 seconds". `throw_does_not_disarm` 1 and `persistent_area_duration` more -40.
  *
@@ -917,7 +917,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWorldbreakerThirtyLessTest,
 
 /**
  * The enchantment's two rows together: the freed Worldbreaker's blast strikes an enemy for 0.7 times what the plain
- * one's does. The 30% less is the generic `attack_damage` more at -30, scoped to Worldbreaker.
+ * one's does. The 60% less is the generic `attack_damage` more at -60, scoped to Worldbreaker.
  */
 bool FCataclysmWorldbreakerThirtyLessTest::RunTest(const FString&)
 {
@@ -934,7 +934,7 @@ bool FCataclysmWorldbreakerThirtyLessTest::RunTest(const FString&)
 	FBody User(World, FVector::ZeroVector);
 	FBody Target(World, FVector(6.0f * Metre, 0.0f, 0.0f));
 	User.Carry({{UCataclysmSkillTemplate::CastDelayDoesNotHoldStat, 1.0f, WorldbreakerRowTags},
-				{TEXT("attack_damage"), -30.0f, WorldbreakerRowTags, ECataclysmStatBucket::More, 100.0f}});
+				{TEXT("attack_damage"), -60.0f, WorldbreakerRowTags, ECataclysmStatBucket::More, 100.0f}});
 	UCataclysmProjectileSkill* Freed = User.Grant<UCataclysmProjectileSkill>(
 		ECataclysmAbilitySlot::Ultimate, WorldbreakerCell, WorldbreakerTags, TEXT("Worldbreaker"));
 	FBody Plain(World, FVector(0.0f, LaneApart, 0.0f));
@@ -958,7 +958,7 @@ bool FCataclysmWorldbreakerThirtyLessTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("THE FREED BLAST DEALS 30% LESS than the held one"), FreedHit / HeldHit, 0.7f, 0.02f);
+	TestEqual(TEXT("THE FREED BLAST DEALS 60% LESS than the held one"), FreedHit / HeldHit, 0.4f, 0.02f);
 	return true;
 }
 
