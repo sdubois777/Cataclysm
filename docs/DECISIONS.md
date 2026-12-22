@@ -2,14 +2,69 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Imps a Gatekeeper calls are the floor's creatures and pay nothing, and a picked-up piece goes on by itself when a slot is empty (#3051, #2981)
+
+**SAID FIRST.**
+- **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
+  line.
+- **Nobody has played it.**
+
+**Affects:** `CataclysmDungeonGameMode.h` and `.cpp`; `CataclysmGatekeeperCharacter.cpp`; `CataclysmEnemyCharacter.h`;
+`CataclysmFloorContents.h`; `CataclysmWearing.h` and `.cpp`;
+`CataclysmDroppedItem.h` and `.cpp`; `CataclysmPlayLoopLog.h`; `docs/Cataclysm_GDD_v2.md`, under Call the Damned and under
+picking a drop up; the tests named below.
+
+### A free Gatekeeper's called Imps join the floor's creatures (#3051)
+
+**The fault.** An Imp called by Call the Damned was on no list of the floor's, so the rules that read that list passed it by,
+and killing it paid experience and drops like any creature.
+
+**Ruled by the coordinating session on 2026-12-21, under the owner's delegation: they pay nothing.** A Gatekeeper calls more
+for as long as it lives, so paying ones would be an unending supply.
+
+**What was built.** A free Gatekeeper's Imp joins the list, marked as raised by a rule. A floor is not held uncleared by it.
+It is saved, and after a load it counts again toward its Gatekeeper's limit of six. An Imp called by a Gatekeeper the player
+has taken pays nothing either and does not join the list, because it is on the player's side.
+
+**Still not given to one:** the modifiers every creature of a floor carries, a raised rarity rung, being an illusion, and a
+section of the floor. Those are decided when a floor is filled, before any Imp is called.
+
+### A picked-up piece goes on by itself when a slot it fits is empty (#2981)
+
+**The owner asked for this on 2026-11-28.** Asked on 2026-12-21 whether the second slot of a pair fills too, the owner
+answered: **"Fill both slots".**
+
+**The rules.**
+1. A piece goes on when a slot it fits is empty. A ring does while any of the eight ring slots is.
+2. It never replaces something worn. With no slot empty it goes to the bag, as before.
+3. A one-handed weapon goes on when a hand is free and the two may be held together. A two-handed weapon goes on only with
+   both hands empty.
+4. A full bag does not stop a piece whose slot is empty.
+
+**Ruled by the coordinating session, not the owner: what the character cannot wear goes to the bag with no message.** Nothing
+in the game has a requirement beyond the rules about hands today.
+
+**The builder's own reading: a piece that would take Worn Residue to or past the Consumption Threshold goes to the bag.**
+Every other way of wearing one asks the player first (#2687), and a pickup in a fight is no place for a question.
+
+**With Both Hands Full**, the capstone that allows two two-handed weapons, a second one still goes to the bag: rule 3 as it
+was given says both hands empty.
+
+### Tests
+
+Six new. `Cataclysm.Gatekeeper.`, one: a called Imp is on the floor's list, pays nothing and does not hold the floor
+uncleared. `Cataclysm.BossFloor.`, one: called Imps are saved, and the loaded Gatekeeper still counts them.
+`Cataclysm.DropPickup.`, four: a piece of armour and nine rings; weapons in both orders of hands; a full bag and the
+threshold; and the player's own click.
+
+---
+
 ## 2026-12-21 — Four more faults a player would notice: a click that had to be exactly on an enemy, charge lanes and sweeps warned of with no outline, tables read from disk again during play, and a bonus that paid one step too few (#2949, #553, #2969, #2905)
 
 **SAID FIRST.**
 - **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
   line.
 - **Nobody has played it.**
-- **The click rules are the recommended answer to a question the coordinating session had not answered when this was
-  written.**
 - **The one metre is a judgement**, to be tuned in play.
 - **The missing outlines were worked out from the material's own terms and the drawn heights.** Nobody has looked at a
   lane, a cone or a reach area before or after this.
@@ -44,6 +99,18 @@ nothing then. The panel that describes the creature under the cursor still needs
 
 **What it brings with it.** A swing at nothing is a use of the basic attack, so what a use sets off is set off, as it
 already was for every skill on a key. What needs a hit still needs one.
+
+**The coordinating session ruled this on 2026-12-21, under the owner's delegation:** all weapons; the metre is one named
+constant (`ACataclysmPlayerController::PressBesideAnEnemyCm`); and three consequences are accepted. A walk click within a
+metre of an enemy's body attacks it. A press on open ground does nothing with a gadget or trap for a basic attack. A swing
+at nothing is a use of the basic attack.
+
+**Under mouse movement, a gap narrower than 2 m between two bodies cannot be clicked into**, because every point in it is
+within a metre of one of them. War's shield line stands 1.5 m from centre to centre, so a click cannot walk through it. A
+walk begun on open ground and dragged there still steers through.
+
+**A held attack ends by itself** when a menu screen opens, the game pauses, the player dies or the controller lets go of
+the character (`EndTheHeldAttack`). Until this only letting the button go, or a new press, ended one.
 
 ### A charge lane, a cone sweep and a reach area show their whole edge from the start (#553)
 
@@ -118,8 +185,8 @@ returning minion notices nobody, by the leash's rule of 2026-11-29, and one shut
 **The rule.** A returning minion that has not moved a metre in one second makes its basic attack on the nearest enemy in
 its reach, and goes on doing so until it has moved a metre. Its walk back stays asked for the whole time, it chooses no
 target to go after, and it is still returning. A minion that can walk is unchanged: it fights nobody on the way back.
-The second and the metre are judgements. **The coordinating session was asked (option A of three) and had not answered
-when this was written.**
+The second and the metre are judgements. **Ruled by the coordinating session on 2026-12-21, under the owner's delegation:
+as built.**
 
 **Its basic attack only.** A thrall whose basic attack is an ability with a wind-up (a Succubus's Soulfire) begins that
 and is no longer walked out of it. A charge, a leap or any other ability is not used, because it would carry on after a
@@ -149,8 +216,8 @@ against today's `ApplyDesignedStats` and `Subjugate` before it was taken.
 **Four new tests** in `Cataclysm.Gatekeeper.`, and one changed: `ACalledImpHasAStartingMaximumSoARungChangeRewritesIt`
 held a called Imp to a bare Imp's 100 health and now holds it to the floor Imp's.
 
-**Not done here:** a floor's placement rules, and the rules that read the floor's own list of creatures, still miss called
-Imps. That is #3051.
+**A floor's rules reach called Imps since #3051**, whose entry is the one of this date headed "The Imps a Gatekeeper
+calls".
 
 ### Necrotic Ground's fog is drawn, and does not colour the warnings under it (#3251)
 
@@ -183,8 +250,10 @@ every frame. A chasing Brute may have no settled frame under half its speed; the
 is the control. The walk with no mesh is printed only.
 
 **A following minion is printed and not asserted.** It walks at 1.25 times its player's speed, the owner's ruling of
-2026-11-20, and stops 3 metres from it, so it is expected to catch up, stop and set off again, over and over. What it
-should do instead is a question put to the coordinating session with that measurement.
+2026-11-20, and stops 3 metres from it, so it is expected to catch up, stop and set off again, over and over. **Ruled by
+the coordinating session on 2026-12-21, under the owner's delegation, if the measurement shows that:** within 3 m of the
+place it is walking to, while that place moves, it walks at its player's own speed, and at 1.25 times again once it falls
+behind. Not built here.
 
 ### Every Unreal test is inside its guard (#3256)
 
@@ -202,9 +271,8 @@ and fails on the next one.
 - **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
   line.
 - **Nobody has played it.**
-- **Two of these rest on a reading the coordinating session was asked about and had not answered when this was
-  written:** whether the way back is part of a shot's path (#3250), and which traps lose their tags (#3260). Each is
-  marked below.
+- **Two of these rest on a reading, ruled by the coordinating session on 2026-12-21 under the owner's delegation:** the
+  way back is part of a shot's path (#3250), and only a trap a skill leaves behind loses its tags (#3260).
 
 **Affects:** `CataclysmProjectile.h` and `.cpp`; `CataclysmSkillTemplate.h` and `.cpp`; `CataclysmSkillTemplates.cpp`;
 `CataclysmMinion.h` and `.cpp`; `CataclysmNecromancerArmy.cpp`; `CataclysmSaveApply.cpp`; `CataclysmStrikeEffect.h` and
@@ -224,6 +292,10 @@ pieces meet is not burned twice. A shot that flew straight out and back leaves o
 **The way back counts where it is a different line from the way out:** after a glance, after a bend, or to a thrower who
 has moved. A judgement: Emberhurl's text says "leaving its flight path burning", and the return is part of its flight.
 **So a player who walks aside while the axe is out gets a second burning line.**
+
+**A throw that circles its thrower leaves no ground.** The one skill a row makes circle is Skirmish, whose own row states no
+ground, and `tools/tests/test_a_circling_throw_leaves_no_ground.py` fails if it is ever given some. Eight turns of a skill
+that leaves ground would lay about 64 patches.
 
 ### A mine a skill leaves behind is no melee blow (#3260)
 
