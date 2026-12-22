@@ -1428,6 +1428,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmSummonSkill::HealthAndDamageShareOfWhatRises: "Exhume raises 2 Bone Reapers, each with 40% less health
 		// and damage" (DTH-GAX-U-3).
 		TEXT("summon_health_and_damage"),
+		// How many more minions share the Fervour one of a summon skill's would reserve, read by `FervourReserveFor` in
+		// CataclysmSkillTemplates.cpp with the skill's tags: "Exhume raises 2 Bone Reapers for the Fervour of one"
+		// (DTH-GAX-U-3).
+		TEXT("summon_reserve_shared_with"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.

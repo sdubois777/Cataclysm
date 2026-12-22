@@ -8,11 +8,10 @@ Decisions made outside the Google Drive documents, newest first.
 - **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
 - **Code only.** No workbook row gives any of these yet, so no item can roll them.
 - **Nobody has played it.**
-- **Exhume's sentence is changed, and the change is not ruled.** The pool read "Exhume raises 2 Bone Reapers, each with
-  40% less health and damage". Each Reaper reserves 15 Fervour of its own, so the sentence hid a second reserve. It now
-  reads "Exhume raises 2 Bone Reapers for the Fervour of one, each with 40% less health and damage", and a third row
-  halves the reserve. The coordinating session was asked on 2026-12-21; the other answer is two whole reserves, which
-  drops that one row and the added words and changes no code.
+- **Exhume's sentence is changed.** The pool read "Exhume raises 2 Bone Reapers, each with 40% less health and damage".
+  Each Reaper reserves 15 Fervour of its own, so the sentence hid a second reserve. Ruled by the coordinating session on
+  2026-12-21: "Exhume raises 2 Bone Reapers for the Fervour of one, each with 40% less health and damage", and "the two
+  together reserve exactly what one reserves", whatever else lowers a minion's reserve.
 
 **What this is.** The other six of the twelve skills that had no enchantment an item could roll on `5ce232722`, after
 the entry below. When both batches' rows are written, every War, Death and Demonic skill and aura has at least one.
@@ -23,15 +22,13 @@ the entry below. When both batches' rows are written, every War, Death and Demon
 | DEM-WND-P-6 | Each burn tick on a hexed enemy splashes 20% of its damage to enemies within 3 meters | `debuff_burn_ticks_splash_percent` | 20 | `Item.Weapon.Wand, Element.Demonic, Slot.Support` | 2 |
 | WAR-GAX-P-1 | Casting Blood Frenzy rolls 100% bleed chance on every enemy within 15 metres | action `roll_skill_ailments` on `skill_use`, Bleed, 15 metres | 100 | `Item.Weapon.Greataxe, Element.War, Slot.Support` | 2 |
 | DTH-SW-P-4 | While Cold Blood lasts your kills give no Fervour; instead each adds 1 second to Cold Blood, up to 12 seconds | `buff_kills_add_seconds_not_fervour` | 1 | `Item.Weapon.Sword, Element.Death, Slot.Support` | 3 |
-| DTH-GAX-U-3 | Exhume raises 2 Bone Reapers for the Fervour of one, each with 40% less health and damage | `summon_health_and_damage`, `more`; with `shape_count` 1 and `minion_reserve_percent_less` 50 | -40 | `Item.Weapon.Greataxe, Element.Death, Slot.Ultimate` | 2 |
+| DTH-GAX-U-3 | Exhume raises 2 Bone Reapers for the Fervour of one, each with 40% less health and damage | `summon_health_and_damage`, `more`; with `shape_count` 1 and `summon_reserve_shared_with` 1 | -40 | `Item.Weapon.Greataxe, Element.Death, Slot.Ultimate` | 2 |
 | DTH-SPR-P-4 | When Grim Reach ends, your grip slides back: for 5 seconds your attacks reach 2 meters less and are 40% faster | `buff_end_quick_short_grip_seconds` | 5 | `Item.Weapon.Spear, Element.Death, Slot.Support` | 3 |
 
-Five stats are new. Four are `flat` rows that add. `summon_health_and_damage` is worked on a base of 100, so its row is
+Six stats are new. Five are `flat` rows that add. `summon_health_and_damage` is worked on a base of 100, so its row is
 `more` and two such rows multiply; the generator refuses it as `flat`, unscoped, at nought, or at -100 and below. The
 action `roll_skill_ailments` has been in the game since 2026-12-05 with no row using it, and this is its first. The
-generator held its radius to 10 metres; that limit is now 15, Blood Frenzy's own radius. It also refused
-`minion_reserve_percent_less` scoped to a skill; it now accepts Exhume's scope, because a summon skill asks for its
-reserve with its own tags.
+generator held its radius to 10 metres; that limit is now 15, Blood Frenzy's own radius.
 
 **What each row does, and the figures its sentence does not state.** Every point below is the building session's
 judgement; none has been ruled, except where a ruling is named.
@@ -61,9 +58,13 @@ judgement; none has been ruled, except where a ruling is named.
   Every kill credited to the character adds the second, a minion's made its own included.
 - **Exhume (DTH-GAX-U-3).** Health and damage are each 60% of what the Reaper would have with everything else the
   character has, and stay at that share when a later level or item changes its figures, and after a save and a load,
-  which now keeps both shares. The 400% blow is struck once. The half reserve adds to every other row that lowers a
-  minion's reserve, held to the 75% every such sum is held to, so with other reductions the two together reserve less
-  than one alone would.
+  which now keeps both shares. The 400% blow is struck once. What one Reaper would reserve is worked out whole, with
+  every reduction, the floor of one point and Hive Mind's addition, and then divided between the two, so together they
+  reserve exactly that: 7.5 each of the skill's 15. `minion_reserve_percent_less` 50 was not used for it, because those
+  rows add together and are held to 75%: beside 60% less from elsewhere the two would have reserved 7.5 where one
+  reserves 6. The skill bar rounds what each reserves up, as it rounds every cost, so it reads 8 for 7.5. A second such
+  row is one more Reaper and shares the same figure between three. Bone Lord's two more are priced at the divided figure
+  too, and are added to it.
 - **Grim Reach (DTH-SPR-P-4).** However the buff ends, unless the character is dead. The 2 metres are taken from melee
   attacks alone, as the buff's own 3 are given to them alone, and a skill never falls under half its own reach, the floor
   every row that shortens it already keeps. The 40% is `increased` attack speed, so it speeds what attack speed speeds.

@@ -60,6 +60,7 @@ from apply_skill_enchantments_2026_12_04 import (  # noqa: E402
     _Plan,
     _row_after_the_last,
     _rows_where,
+    effect_rows_of,
     enchantment_key,
     take_out_rows,
 )
@@ -181,7 +182,7 @@ def _effects(book, plan: _Plan, enchantments: tuple = SKILL_ENCHANTMENTS) -> Non
     key = headers["Enchantment"]
     taken: set[int] = set()
     for each in enchantments:
-        found = _rows_where(sheet, key, each.key)
+        found = effect_rows_of(sheet, headers, each.key, each.effects)
         if found and len(found) != len(each.effects):
             raise RulingError(f"Enchantment Effects: {len(found)} rows hold {each.key}, not 0 or "
                               f"{len(each.effects)}. Nothing was written")

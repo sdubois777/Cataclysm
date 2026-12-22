@@ -45,8 +45,8 @@
  *   `roll_skill_ailments` row on `skill_use`; no stat of its own.
  * - DTH-SW-P-4, "While Cold Blood lasts your kills give no Fervour; instead each adds 1 second to Cold Blood, up to 12
  *   seconds". `buff_kills_add_seconds_not_fervour`.
- * - DTH-GAX-U-3, "Exhume raises 2 Bone Reapers, each with 40% less health and damage". `shape_count`,
- *   `summon_health_and_damage` and `minion_reserve_percent_less`.
+ * - DTH-GAX-U-3, "Exhume raises 2 Bone Reapers for the Fervour of one, each with 40% less health and damage".
+ *   `shape_count`, `summon_health_and_damage` and `summon_reserve_shared_with`.
  * - DTH-SPR-P-4, "When Grim Reach ends, your grip slides back: for 5 seconds your attacks reach 2 meters less and are 40%
  *   faster". `buff_end_quick_short_grip_seconds`.
  *
@@ -702,10 +702,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmExhumeTwoReapersTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * LANE 0, CONTROL, no row: Exhume used on an enemy 3 m away raises one Bone Reaper, whose health, blow and reserve, and
- * what the enemy lost, are kept. LANE 1, with the three rows: two rise, each at 60% of that health and blow, the health
- * standing after the commander's health step; between them they reserve what the one did; and the enemy lost what it lost
- * before, struck once and not once for each.
+ * TWO LANES FOR EACH OF THREE CHARACTERS. FIRST LANE, CONTROL, none of Exhume's rows: used on an enemy 3 m away it raises
+ * one Bone Reaper, whose health, blow and reserve, and what the enemy lost, are kept. SECOND LANE, with the three rows:
+ * two rise, each at 60% of that health and blow, the health standing after the commander's health step; between them they
+ * reserve what the one did, each half of it; and the enemy lost what it lost before, struck once and not once for each.
+ *
+ * THE THREE CHARACTERS DIFFER IN WHAT ELSE LOWERS A MINION'S RESERVE (ruled 2026-12-21: "exactly what one reserves, also
+ * with another source of less reserve"). One has nothing else, and the Reaper raised without the rows reserves the skill's
+ * 15. One has 60% less, so one reserves 6: rows that ADDED to it would be held to 75% and give 7.5 for two. One has 14.5
+ * points less, which leaves half a point and is lifted to the floor of 1, the only rounding a reserve has: two each at the
+ * floor would be 2.
  */
 bool FCataclysmExhumeTwoReapersTest::RunTest(const FString&)
 {
@@ -718,13 +724,26 @@ bool FCataclysmExhumeTwoReapersTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
+	struct FCharacter
+	{
+		const TCHAR* What;
+		FRow Else;
+		float OneReserves;
+	};
+	const FCharacter Characters[] = {
+		{TEXT("nothing else"), {UCataclysmCommand::MinionReservePercentLessStat, 0.0f, TEXT("")}, 15.0f},
+		{TEXT("60 percent less"), {UCataclysmCommand::MinionReservePercentLessStat, 60.0f, TEXT("")}, 6.0f},
+		{TEXT("14.5 points less"), {UCataclysmCommand::MinionReserveReductionStat, 14.5f, TEXT("")}, 1.0f},
+	};
 	float WholeHealth = 0.0f;
 	float WholeBlow = 0.0f;
 	float OneReserve = 0.0f;
 	float HewnFor = 0.0f;
-	for (int32 Lane = 0; Lane < 2; ++Lane)
+	const int32 Lanes = 2 * static_cast<int32>(UE_ARRAY_COUNT(Characters));
+	for (int32 Lane = 0; Lane < Lanes; ++Lane)
 	{
-		const bool bRow = Lane == 1;
+		const bool bRow = Lane % 2 == 1;
+		const FCharacter& Character = Characters[Lane / 2];
 		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
 		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
 		ACataclysmEnemyCharacter* Hewn = EnemyAt(World, Origin + FVector(3.0f * M, 0.0f, 0.0f));
@@ -734,9 +753,14 @@ bool FCataclysmExhumeTwoReapersTest::RunTest(const FString&)
 		}
 		if (bRow)
 		{
-			Wear(User, {{TEXT("shape_count"), 1.0f, ExhumeRowTags},
+			Wear(User, {Character.Else,
+						{TEXT("shape_count"), 1.0f, ExhumeRowTags},
 						{UCataclysmSummonSkill::SummonHealthAndDamageStat, -40.0f, ExhumeRowTags, ECataclysmStatBucket::More},
-						{UCataclysmCommand::MinionReservePercentLessStat, 50.0f, ExhumeRowTags}});
+						{UCataclysmSummonSkill::SummonReserveSharedWithStat, 1.0f, ExhumeRowTags}});
+		}
+		else
+		{
+			Wear(User, {Character.Else});
 		}
 		UCataclysmSummonSkill* Exhume = Grant<UCataclysmSummonSkill>(
 			User, ECataclysmAbilitySlot::Ultimate, ExhumeCell, ExhumeTags, TEXT("Exhume"), 400.0f);
@@ -755,9 +779,9 @@ bool FCataclysmExhumeTwoReapersTest::RunTest(const FString&)
 				return false;
 			}
 			const float ItsHealth = Read(Reaper, UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
-			AddInfo(FString::Printf(TEXT("EXHUME lane %d: a %s of %.2f health, %.2f a blow, reserving %.2f; the enemy lost %.2f"),
-									Lane, *Reaper->TypeName, ItsHealth, Reaper->OwnDamagePerHit, Reaper->ReservedFervour,
-									LostBy(Hewn)));
+			AddInfo(FString::Printf(TEXT("EXHUME lane %d, %s: a %s of %.2f health, %.2f a blow, reserving %.2f; the enemy lost %.2f"),
+									Lane, Character.What, *Reaper->TypeName, ItsHealth, Reaper->OwnDamagePerHit,
+									Reaper->ReservedFervour, LostBy(Hewn)));
 			TestEqual(TEXT("it is a Bone Reaper"), Reaper->TypeName, FString(TEXT("BoneReaper")));
 			TestTrue(TEXT("that stands until it is destroyed"), UCataclysmNecromancerArmy::IsPermanentMinion(Reaper));
 			TestEqual(TEXT("and is full of health"), LostBy(Reaper), 0.0f, 0.01f);
@@ -766,6 +790,7 @@ bool FCataclysmExhumeTwoReapersTest::RunTest(const FString&)
 			{
 				TestEqual(TEXT("EACH HAS 40% LESS HEALTH"), ItsHealth / WholeHealth, 0.6f, 0.001f);
 				TestEqual(TEXT("AND DEALS 40% LESS"), Reaper->OwnDamagePerHit / WholeBlow, 0.6f, 0.001f);
+				TestEqual(TEXT("AND RESERVES HALF OF WHAT ONE DOES"), Reaper->ReservedFervour, OneReserve / 2.0f, 0.001f);
 			}
 			else
 			{
@@ -775,11 +800,16 @@ bool FCataclysmExhumeTwoReapersTest::RunTest(const FString&)
 		}
 		if (bRow)
 		{
-			TestEqual(TEXT("THE TWO RESERVE WHAT THE ONE DID"), Reserved, OneReserve, 0.01f);
+			TestEqual(*FString::Printf(TEXT("WITH %s, THE TWO RESERVE EXACTLY WHAT THE ONE DID"), Character.What), Reserved,
+					  OneReserve, 0.001f);
+			TestEqual(TEXT("and so does the commander, counted over everything it commands"),
+					  UCataclysmCommand::ReservedFervourOf(User), OneReserve, 0.001f);
 			TestEqual(TEXT("AND THE ENEMY IS HEWN ONCE"), LostBy(Hewn), HewnFor, 0.01f);
 		}
 		else
 		{
+			TestEqual(*FString::Printf(TEXT("CONTROL, with %s: a Reaper raised without the rows reserves this"),
+									   Character.What), Reserved, Character.OneReserves, 0.001f);
 			OneReserve = Reserved;
 			HewnFor = LostBy(Hewn);
 			if (!TestTrue(TEXT("set-up: the one Reaper has health, a blow and a reserve, and the enemy was hewn"),

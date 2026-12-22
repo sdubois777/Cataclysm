@@ -35,6 +35,7 @@ STATS = {
     "debuff_burn_ticks_splash_percent": "DebuffBurnTicksSplashPercentStat",
     "buff_kills_add_seconds_not_fervour": "BuffKillsAddSecondsNotFervourStat",
     EXHUME: "SummonHealthAndDamageStat",
+    "summon_reserve_shared_with": "SummonReserveSharedWithStat",
     "buff_end_quick_short_grip_seconds": "BuffEndQuickShortGripSecondsStat",
 }
 
@@ -132,25 +133,15 @@ def test_exhume_s_row_is_refused_where_the_game_would_read_it_wrongly(wrong):
     assert len(refused) == 1 and EXHUME in refused[0], refused
 
 
-def _reserve_refused(tags: str) -> list[str]:
-    return generator.refuse_a_reserve_percent_row_the_game_cannot_read("EnchantmentEffects", [
-        {"Name": "Positive_Test#3", "Stat": "minion_reserve_percent_less", "ValueKind": "flat", "ValueLow": 50.0,
-         "ValueHigh": 50.0, "RequiredTags": tags, "Action": ""}])
-
-
-def test_exhume_s_half_reserve_passes_and_another_skill_s_does_not():
-    """Exhume asks for its reserve with its own tags, which hold the row's three; the scope is one skill's, a Summon row
-    that states a reserve. A skill the generator does not name is still refused."""
-    assert generator.EXHUME_SCOPE == EXHUME_SCOPE
-    assert _reserve_refused(EXHUME_SCOPE) == []
-    refused = _reserve_refused("Item.Weapon.Crossbow, Element.War, Slot.Special")
-    assert len(refused) == 1 and "under the required tags" in refused[0], refused
+def test_exhume_is_the_one_skill_its_rows_reach_and_it_reserves_fifteen():
+    """The scope is one skill's, a Summon row that raises one permanent minion and states the reserve the two share."""
     with (REPO_ROOT / "game" / "Data" / "WeaponSkills.csv").open(encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))
     wanted = {tag.strip() for tag in EXHUME_SCOPE.split(",")}
     named = [row for row in rows if wanted <= {tag.strip() for tag in row["Tags"].split(",")}]
     assert [row["SkillName"] for row in named] == ["Exhume"], named
     assert named[0]["Shape"] == "Summon" and "FervourReserve=15;" in named[0]["ShapeParams"], named
+    assert "Count=1;" in named[0]["ShapeParams"] and "Permanent=1" in named[0]["ShapeParams"], named
 
 
 def test_blood_frenzy_s_fifteen_metres_are_the_furthest_a_row_may_roll():

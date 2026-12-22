@@ -17076,6 +17076,50 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `summon_reserve_shared_with`, read by `FervourReserveFor` in CataclysmSkillTemplates.cpp, asked here through
+	 * `UCataclysmSummonSkill::FervourReserveOfOne`. A summon skill reserving 15 is priced at 15 with nothing granted, at
+	 * half with one more to share it, at a third with two, and at 15 again once it no longer holds the row's tag. The two
+	 * Reapers together, and beside other reductions, are `Cataclysm.SecondSkillEnchantment.`'s.
+	 */
+	void ProbeSummonReserveSharedWith(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSummonSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSummonSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Count=1; Minions=BoneReaper:1; FervourReserve=15; Permanent=1"),
+			TEXT("Type.Summon, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a summon skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: one reserves 15"), Skill->FervourReserveOfOne(), 15.0f, 0.001f);
+		const auto Grant = [&Holder](int32 Rows)
+		{
+			FCataclysmStatModifier Shared;
+			Shared.Bucket = ECataclysmStatBucket::Flat;
+			Shared.Source = ECataclysmModifierSource::Enchantment;
+			Shared.Value = 1.0f;
+			Shared.RequiredTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Slot.Ultimate"));
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			Inputs.FindOrAdd(FName(UCataclysmSummonSkill::SummonReserveSharedWithStat)).Modifiers.Init(Shared, Rows);
+			Holder.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		};
+		Grant(1);
+		Test.TestEqual(TEXT("summon_reserve_shared_with is read: shared with one more, each reserves 7.5"),
+					   Skill->FervourReserveOfOne(), 7.5f, 0.001f);
+		Grant(2);
+		Test.TestEqual(TEXT("and two such rows share it between three, 5 each"), Skill->FervourReserveOfOne(), 5.0f, 0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Summon"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot reserves 15 again"),
+					   Skill->FervourReserveOfOne(), 15.0f, 0.001f);
+	}
+
+	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
 	 * passively". The flag is granted after the turrets are placed, so each turret's step is called once by hand,
@@ -23210,6 +23254,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buff_end_quick_short_grip_seconds"), &ProbeBuffEndQuickShortGripSeconds},
 			{TEXT("debuff_burn_ticks_splash_percent"), &ProbeDebuffBurnTicksSplashPercent},
 			{TEXT("summon_health_and_damage"), &ProbeSummonHealthAndDamage},
+			{TEXT("summon_reserve_shared_with"), &ProbeSummonReserveSharedWith},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},

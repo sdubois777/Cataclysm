@@ -1914,6 +1914,11 @@ INVENTORY = {
         "enchantment, DTH-SPR-P-4, 2026-12-21), asked with the buff's tags as "
         "it ends; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(UCataclysmSummonSkill::SummonReserveSharedWithStat), SkillTags, 0.0f'):
+        "how many more minions share the Fervour one would reserve (Exhume's "
+        "skill enchantment, DTH-GAX-U-3, 2026-12-21), asked with the summon "
+        "skill's tags whenever its reserve is; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(DebuffBurnTicksSplashPercentStat), SkillTags, 0.0f'):
         "how much of a burn tick on a hexed enemy splashes (Hex of Cinders' "
         "skill enchantment, DEM-WND-P-6, 2026-12-21), asked with the hex's "

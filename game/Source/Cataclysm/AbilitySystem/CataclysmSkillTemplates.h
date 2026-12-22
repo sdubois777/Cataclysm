@@ -5974,6 +5974,18 @@ public:
 	 */
 	static const TCHAR* SummonHealthAndDamageStat;
 
+	/**
+	 * `summon_reserve_shared_with`: how many more minions share the Fervour one of this skill's would reserve. Exhume's
+	 * "2 Bone Reapers for the Fervour of one" (DTH-GAX-U-3, 2026-12-21; ruled by the coordinating session that day, "the
+	 * two together reserve exactly what one reserves") is a row of 1 beside `shape_count` 1. Each minion then reserves one's
+	 * figure divided by one more than this, AFTER every reduction, the floor and any addition, so two at half make exactly
+	 * one whatever else the character has. Two such rows are two more Reapers sharing one figure between three. A minion the
+	 * skill makes beside those, Bone Lord's two more among them, reserves the same divided figure and is one more of them.
+	 * Read by `FervourReserveFor` with the skill's tags, so the press, a replacement, the skill bar's line and a new skill
+	 * level all give the same figure. No gameplay attribute.
+	 */
+	static const TCHAR* SummonReserveSharedWithStat;
+
 	/** The share of its type row's health and blow what this skill raises is given: 1 with no row, never below 0.01. */
 	float HealthAndDamageShareOfWhatRises() const;
 

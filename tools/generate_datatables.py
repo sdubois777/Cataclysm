@@ -17543,12 +17543,13 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "debuff_passes_to_more_enemies": CodeBuiltStat(above=0.0),
     "buff_gadgets_volley_metres": CodeBuiltStat(above=0.0),
     "charge_extends_per_kill_metres": CodeBuiltStat(above=0.0),
-    # The second such batch, 2026-12-21 (DEM-SW-P-1, DTH-SW-P-4, DTH-SPR-P-4, DEM-WND-P-6). Exhume's
-    # `summon_health_and_damage` (DTH-GAX-U-3) is a `more` row and has its own refusal below.
+    # The second such batch, 2026-12-21 (DEM-SW-P-1, DTH-SW-P-4, DTH-SPR-P-4, DEM-WND-P-6, DTH-GAX-U-3). Exhume's other
+    # stat, `summon_health_and_damage`, is a `more` row and has its own refusal below.
     "buff_third_burning_hit_consumes_more_percent": CodeBuiltStat(above=0.0),
     "buff_kills_add_seconds_not_fervour": CodeBuiltStat(above=0.0),
     "buff_end_quick_short_grip_seconds": CodeBuiltStat(above=0.0),
     "debuff_burn_ticks_splash_percent": CodeBuiltStat(above=0.0),
+    "summon_reserve_shared_with": CodeBuiltStat(above=0.0),
     # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
     "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
     "impact_erupts_again_percent": CodeBuiltStat(above=0.0),
@@ -19346,17 +19347,7 @@ MINION_RESERVE_PERCENT_LESS_STAT = "minion_reserve_percent_less"
 #: AND `Type.Gadget` SINCE 2026-11-25, the tag for gadgets alone (the
 #: coordinating session's ruling): "Your gadgets reserve 10% reduced Fervour"
 #: reaches a skill gadget and not a skill trap.
-#:
-#: AND EXHUME'S OWN THREE TAGS SINCE 2026-12-21, for its skill enchantment "2
-#: Bone Reapers for the Fervour of one" (DTH-GAX-U-3). A summon skill asks for
-#: what it raises with its own tags (`FervourReserveFor` in
-#: `CataclysmSkillTemplates.cpp`), so a row scoped to one reaches that skill's
-#: minions alone. NAMED ONE BY ONE and not by shape, because a gadget's and a
-#: trap's skill does not ask with its own tags, so the same scope on one of
-#: those would change nothing.
-EXHUME_SCOPE = "Item.Weapon.Greataxe, Element.Death, Slot.Ultimate"
-MINION_RESERVE_PERCENT_REQUIRED_TAGS = frozenset(
-    {"", "Type.Deployable", "Type.Trap", "Type.Gadget", EXHUME_SCOPE})
+MINION_RESERVE_PERCENT_REQUIRED_TAGS = frozenset({"", "Type.Deployable", "Type.Trap", "Type.Gadget"})
 
 #: The most a row may state either way, in per cent. A bound for typing
 #: mistakes, as `MAX_STATUS_SIZE` is: the sentences say 5 to 30 less and 25 to
@@ -19395,10 +19386,8 @@ def refuse_a_reserve_percent_row_the_game_cannot_read(
             problems.append(
                 f"{who}: states {stat!r} under the required tags {tags!r}. "
                 f"The game asks with the tags of the kind that reserves, so "
-                f"the row requires nothing, 'Type.Deployable', 'Type.Trap', "
-                f"'Type.Gadget', or the three tags of a summon skill named in "
-                f"MINION_RESERVE_PERCENT_REQUIRED_TAGS; any other tag matches "
-                f"no kind that reserves.")
+                f"the row requires nothing, 'Type.Deployable', 'Type.Trap' or "
+                f"'Type.Gadget'; any other tag matches no kind that reserves.")
         action = str(row.get("Action") or "").strip()
         if action:
             problems.append(
