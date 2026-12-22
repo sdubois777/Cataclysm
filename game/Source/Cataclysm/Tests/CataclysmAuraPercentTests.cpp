@@ -405,4 +405,66 @@ bool FCataclysmAuraPercentReservedHealthRowTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAuraPercentFullHealthRefreshTest,
+	"Cataclysm.AuraPercent.AStatRefreshLeavesAWaterToBloodCharacterAtFullHealthAtFullHealth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `UCataclysmPlayerClassStats::ApplyTo` writes a maximum health without the converted mana first, and health is lowered to
+ * any lowered maximum (issue #2190), so a refresh cut a Water to Blood character's health to that smaller maximum.
+ *
+ * AT FULL HEALTH, WHICH IS ABOVE THAT SMALLER MAXIMUM, the same line is applied again, the pools left as they are: with no
+ * aura its health is still the whole maximum, and with one on it is still the three quarters the aura leaves. CONTROL:
+ * Water to Blood given up really lowers the maximum, and the health comes down to it.
+ */
+bool FCataclysmAuraPercentFullHealthRefreshTest::RunTest(const FString&)
+{
+	using namespace CataclysmAuraPercentTest;
+	const UDataTable* Table = UCataclysmPlayerClassStats::LoadTable();
+	if (!TestNotNull(TEXT("set-up: DT_ClassStats"), Table))
+	{
+		return false;
+	}
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FAuraPercentCaster Caster(World);
+	UCataclysmAuraSkill* Aura = Caster.Grant(ECataclysmAbilitySlot::Aura);
+	const FString Class = UCataclysmClassStats::DefaultClassName;
+	UCataclysmPlayerClassStats::ApplyTo(Caster.System, Table, Class, /*Level=*/20);
+	const float Plain = Caster.Read(Vital::GetMaxHealthAttribute());
+
+	TMap<FName, TArray<FCataclysmStatModifier>> Rows;
+	Rows.Add(FName(UCataclysmSkillTemplate::ManaPoolBecomesHealthStat), {FlatRow(1.0f)});
+	UCataclysmPlayerClassStats::ApplyTo(Caster.System, Table, Class, /*Level=*/20, &Rows);
+	const float Whole = Caster.Read(Vital::GetMaxHealthAttribute());
+	if (!TestTrue(FString::Printf(TEXT("set-up: three quarters of %.1f is above %.1f"), Whole, Plain),
+				  0.75f * Whole > Plain + 1.0f)
+		|| !TestEqual(TEXT("set-up: it arrives at full health"), Caster.Read(Vital::GetHealthAttribute()), Whole, 0.01f))
+	{
+		return false;
+	}
+	const auto Refresh = [&](const TMap<FName, TArray<FCataclysmStatModifier>>* Worn)
+	{
+		UCataclysmPlayerClassStats::ApplyTo(Caster.System, Table, Class, /*Level=*/20, Worn,
+											ECataclysmPoolFill::LeaveAsTheyAre);
+		return Caster.Read(Vital::GetHealthAttribute());
+	};
+
+	TestEqual(TEXT("a refresh leaves it at full health"), Refresh(&Rows), Whole, 0.01f);
+	if (!TestTrue(TEXT("set-up: the aura switches on"), Caster.SwitchOn(Aura)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with an aura on, a refresh leaves it at the three quarters the aura leaves"), Refresh(&Rows),
+			  0.75f * Whole, 0.01f);
+	TestEqual(TEXT("CONTROL: with Water to Blood given up, its health comes down to the smaller maximum"),
+			  Refresh(nullptr), Plain, 0.01f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
