@@ -2602,8 +2602,7 @@ private:
 	 * landed, so one that hit nobody showed nothing at all.
 	 *
 	 * NOT A MARKER: it is drawn as the blow lands and never before it (the owner, 2026-12-14, on the player's own
-	 * abilities: "They don't need a ground marker at all"). `UCataclysmStrikeEffect::ScaleFor` draws nothing wider than 8
-	 * metres, so a wider area is drawn at 8.
+	 * abilities: "They don't need a ground marker at all").
 	 */
 	void DrawTheLanding() const;
 

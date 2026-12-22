@@ -305,6 +305,8 @@ bool FCataclysmGroundZoneRingStopsWhereDamageStops::RunTest(const FString& Param
 		UCataclysmGroundEffect::ScaleFor(4.0f * M), 4.0f);
 	TestEqual(TEXT("a 7 metre zone draws a 7 metre ring"),
 		UCataclysmGroundEffect::ScaleFor(7.0f * M), 7.0f);
+	TestEqual(TEXT("the Carrion Feast altar's 15 metre circle draws a 15 metre ring"),
+		UCataclysmGroundEffect::ScaleFor(15.0f * M), 15.0f);
 
 	// EVERY DESIGNED ZONE SITS INSIDE THE CLAMPS, which is what makes them
 	// guards. A clamped designed radius would draw a ring that lies about where
@@ -313,7 +315,7 @@ bool FCataclysmGroundZoneRingStopsWhereDamageStops::RunTest(const FString& Param
 		UCataclysmGroundEffect::ScaleFor(3.0f * M)
 			> UCataclysmGroundEffect::MinimumScale);
 	TestTrue(TEXT("the largest designed zone is below the upper clamp"),
-		UCataclysmGroundEffect::ScaleFor(7.0f * M)
+		UCataclysmGroundEffect::ScaleFor(15.0f * M)
 			< UCataclysmGroundEffect::MaximumScale);
 
 	TestEqual(TEXT("a zone of no radius still draws something"),

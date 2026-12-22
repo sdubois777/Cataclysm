@@ -9,9 +9,8 @@ Decisions made outside the Google Drive documents, newest first.
   step. This is the code they need, with tests that hold the ten rows' parameters by hand.
 - **Not built in Unreal when this was written.** The Python tests of the new parameters had passed; no automation test had
   run.
-- **Nobody has seen the falling moon or the new drawing.** A test can only count that a drawing was asked for.
-- **An area wider than 8 metres is drawn at 8.** That limit is the existing effect's (`UCataclysmStrikeEffect::MaximumScale`)
-  and was left alone. No Way Out strikes a 10 metre area, so its last 2 metres will strike without being drawn.
+- **Nobody has seen the falling moon, the new drawing, or a strike drawn wider than 8 metres.** A test can only count that
+  a drawing was asked for, and at what size.
 
 **THE OWNER'S WORDS, 2026-12-21.** On the ten drafted skills for the Staff and the Warhammer: "those skills look like
 they're gonna be a lot of fun. Are the rest for the other weapons available to void being designed?" They are built as
@@ -33,6 +32,15 @@ nothing.
 caster and a burst on each enemy it struck, and nothing at the point, so one that struck nobody showed nothing there. This
 reaches four skills already in the game: Grasping Dead (Death Staff), Compel (Demonic Staff), Suppressing Fire (War Crossbow)
 and Worldbreaker (War Warhammer).
+
+**And every area is now drawn at the size it has.** The effect that draws a strike stopped at 8 metres. That was a guard
+against a mistyped row, set on 2026-08-22 when the widest strike was 7 metres, and the skills written since grew past it:
+thirteen strikes in the game reach further and were drawn at 8, Extinction (15 metres), The Gathering and Requiem (14) among
+them. No Way Out, at 10, would have been the fourteenth. The coordinating session asked for the true size, because a player
+would learn a wrong one. The limit is now 100 metres, which Extinction reaches only with its area more than six times as
+wide. The ring drawn on ground that does not hurt the player had the same kind of limit at 12 metres and has the same new
+one: the Carrion Feast altar's 15 metre circle was drawn at 12. `tools/tests/test_drawn_area_limits.py` reads every skill's
+radius against both limits.
 
 **JUDGEMENTS, each labelled as one, for the owner to change after playing.**
 1. **Fault's second blow is dealt at the first one's figures**: its damage increases, the share of health it cost, how far the
