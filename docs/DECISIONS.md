@@ -86,7 +86,9 @@ Many Arms' copies are in it: until now they struck nine times for 200%.
 
 **FIVE RULES OF HOW THEY RUN**, all on the owner's page:
 1. **Every Ultimate waits until a running skill has ended**, whatever its shape. Until now one that is a movement skill or
-   an aura by its shape started at once, during another skill.
+   an aura by its shape started at once, during another skill. **But a player with four points in the Saboteur's Field
+   Engineer places Iron Fortress beside a running skill**: the node says that its gadgets interrupt nothing and costs four
+   points, so it wins. Ruled by the coordinating session on 2026-12-22, when the two changes were joined.
 2. **A flicker with no enemy left within reach lets its user use any other skill too, and that ends it**, with its safety. A
    movement skill or an aura does not end it. Until it ends nothing can touch its user.
 3. **Everywhere at Once goes on to enemies that come within 10 meters later.** Only Danse Macabre did.

@@ -2345,6 +2345,55 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditGadgetDuringASkillTe
 	return true;
 }
 
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditFortressDuringASkillTest,
+	"Cataclysm.SaboteurTreeEdit.AFieldEngineerPlacesIronFortressDuringAnotherSkillAndAnybodyElsesWaits")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// EVERY ULTIMATE WAITS FOR A RUNNING SKILL, AND A FIELD ENGINEER'S GADGETS WAIT FOR NONE: Iron Fortress is both, and the
+	// node wins, by the coordinating session's ruling of 2026-12-22. TWO PLAYERS 200 M APART, the second with the flag, each
+	// in the middle of a channel, press an Ultimate that places Iron Fortress's set. CONTROL: without the flag it waits.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	for (const bool bHeld : {false, true})
+	{
+		const FTreeEditPlayer Player(In.World, FVector(bHeld ? 200.0f * TreeEditMetre : 0.0f, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: a possessed player with its parts"), Player.IsUsable()))
+		{
+			return false;
+		}
+		Player.System->ClearAllAbilities();
+		Player.Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
+		if (bHeld)
+		{
+			Player.Holds({{UCataclysmAbilitySystemComponent::GadgetSkillsNeverWaitStat, 1.0f}});
+		}
+		const UCataclysmStrikeSkill* Spin = TreeEditSkill<UCataclysmStrikeSkill>(
+			Player, ECataclysmAbilitySlot::Heavy,
+			TEXT("Radius=3.5; Angle=360; Duration=3; Interval=0.5; FinalHitPercent=300"), TEXT("Type.Melee, Type.Channel"));
+		const UCataclysmDeployableSkill* Fortress = TreeEditSkill<UCataclysmDeployableSkill>(
+			Player, ECataclysmAbilitySlot::Ultimate, TreeEditFortress, TEXT("Type.Deployable, Type.Minion"));
+		if (!TestTrue(TEXT("set-up: a channelled spin and Iron Fortress's set"), Spin && Fortress))
+		{
+			return false;
+		}
+		Player.System->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Heavy));
+		Player.System->ProcessAbilityInput();
+		TreeEditPass(In.World, 1.0f);
+		if (!TestTrue(TEXT("set-up: the spin runs"), Spin->IsActive()))
+		{
+			return false;
+		}
+		TreeEditTap(Player, ECataclysmAbilitySlot::Ultimate);
+		TestEqual(bHeld ? TEXT("A FIELD ENGINEER'S SET OF FIVE STANDS AT ONCE") : TEXT("control: anybody else's waits"),
+				  ACataclysmMinion::DevicesOf(Player.Character).Num(), bHeld ? 5 : 0);
+		TestTrue(TEXT("and the spin goes on"), Spin->IsActive());
+	}
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Line 23. Combat Engineer: "Your gadgets' shots pass through walls"
 // ---------------------------------------------------------------------------
