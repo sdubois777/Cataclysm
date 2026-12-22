@@ -11,8 +11,8 @@ that followed passed at once.
 
 WHAT IT DOES. It makes the generated headers with Unreal Header Tool in a folder of its own, puts the source files into the
 same groups as UnrealBuildTool, and has cl.exe read each group with `/Zs`, which checks and writes nothing. It takes neither the
-Unreal lock nor UnrealBuildTool's, starts no editor and changes no file git knows. Three compilers run at a time, below normal
-priority.
+Unreal lock nor UnrealBuildTool's, starts no editor and changes no file git knows. Two compilers run at a time, below normal
+priority, and one check at a time on this machine: a second one waits.
 
 WHAT IT NEEDS. One checkout on this machine that has been built: its compiler options and its precompiled header of the engine
 are read. This checkout's own build is taken when there is one, then the main checkout's, then the newest other one.
@@ -26,14 +26,16 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import dataclasses
 import json
+import os
 import pathlib
 import re
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 
 import unreal_build
 
@@ -47,6 +49,9 @@ HEADERS = "game/Intermediate/Build/Win64/UnrealEditor/Inc"
 FULL = 384 * 1024  # a group is closed by the file that takes it past this many bytes; a bigger file is a group of its own
 GENERATED = 4096  # what a generated file counts, whatever its size
 FEWEST = 32  # a module with fewer source files is not grouped
+
+#: How often a check that waits for another one looks again.
+WAIT_SECONDS = 5
 
 #: Below normal priority and without a window, which only Windows has.
 QUIET = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -87,6 +92,27 @@ class Said:
 
 def git(*asked: str) -> str:
     return subprocess.run(["git", *asked], cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout
+
+
+@contextlib.contextmanager
+def only_one() -> Iterator[None]:
+    """Hold this machine's one place for a check. Windows takes the file away when the process ends, however it ends."""
+    place = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip(), "cataclysm-compile-check")
+    waiting = False
+    while True:
+        try:
+            held = os.open(place, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_TEMPORARY", 0))
+            break
+        except OSError:  # there already, or held open by the process that made it
+            if not waiting:
+                print("Another compile check runs on this machine. Waiting for its end.", flush=True)
+            waiting = True
+            time.sleep(WAIT_SECONDS)
+    try:
+        yield
+    finally:
+        os.close(held)
+        place.unlink(missing_ok=True)
 
 
 def modules_of(root: pathlib.Path) -> tuple[str, ...]:
@@ -266,7 +292,6 @@ def other_rules(built: Built) -> list[str]:
 
 
 def check(asked: argparse.Namespace) -> int:
-    began = time.monotonic()
     modules = modules_of(REPO_ROOT)
     wanted: Callable[[pathlib.Path], bool]
     if asked.all:
@@ -296,7 +321,13 @@ def check(asked: argparse.Namespace) -> int:
     if rules := other_rules(built):
         print(f"NOTE: {', '.join(rules)} differ from the ones of that build. A module added there is not on the include path here, "
               "and what is said about it may be wrong.")
+    with only_one():
+        return read(built, modules, wanted, asked)
 
+
+def read(built: Built, modules: Sequence[str], wanted: Callable[[pathlib.Path], bool], asked: argparse.Namespace) -> int:
+    """Make the headers, have the compiler read every group that holds a wanted file, and say what it found."""
+    began = time.monotonic()
     out = asked.out or REPO_ROOT / "game/Intermediate/CompileCheck"
     out.mkdir(parents=True, exist_ok=True)
     for old in [*out.glob("Inc/*/UHT/*"), *out.glob("*.said.txt")]:
@@ -343,7 +374,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     what.add_argument("--only", metavar="REGEX", help="read the groups that hold a file with this in its path")
     parser.add_argument("--built", type=pathlib.Path, metavar="FOLDER", help="the built checkout to take the options from")
     parser.add_argument("--out", type=pathlib.Path, metavar="FOLDER", help="where it writes, instead of game/Intermediate/CompileCheck")
-    parser.add_argument("--workers", type=int, default=3, help="compilers at a time")
+    parser.add_argument("--workers", type=int, default=2, help="compilers at a time")
     parser.add_argument("--most", type=int, default=20, help="lines shown of one group")
     try:
         return check(parser.parse_args(argv))

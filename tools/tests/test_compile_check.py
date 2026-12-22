@@ -108,7 +108,7 @@ class Desktop:
     def run(self, command, **more):
         said, code = "", 0
         if command[0] == "git":
-            said = {"diff": "\n".join(self.changed), "ls-files": "", "merge-base": "a" * 40 + "\n",
+            said = {"diff": "\n".join(self.changed), "ls-files": "", "merge-base": "a" * 40 + "\n", "rev-parse": f"{self.root}\n",
                     "worktree": f"worktree {self.root}\nHEAD 1\n\nworktree {self.built}\nHEAD 2\n"}[command[1]]
         elif "-Mode=UnrealHeaderTool" in command:
             code = self.header_tool
@@ -228,6 +228,26 @@ def test_nothing_changed_and_no_build_to_read_from_are_not_the_same_answer(deskt
     (desktop.built / compile_check.MANIFEST).unlink()
     assert compile_check.main([]) == 2
     assert "no checkout on this machine has been built" in capsys.readouterr().out
+
+
+def test_a_second_check_waits_until_the_first_has_ended(desktop, capsys, monkeypatch):
+    place = desktop.root / "cataclysm-compile-check"
+    place.touch()
+    waited = []
+
+    def the_other_ends(seconds):
+        assert desktop.read == [], "nothing is read while it waits"
+        waited.append(seconds)
+        if len(waited) == 3:
+            place.unlink()
+    monkeypatch.setattr(compile_check.time, "sleep", the_other_ends)
+    assert compile_check.main([]) == 0
+    assert len(waited) == 3 and desktop.read and not place.exists()
+    assert capsys.readouterr().out.count("Another compile check runs") == 1
+
+    desktop.header_tool = 6
+    assert compile_check.main([]) == 1
+    assert not place.exists(), "a check that fails gives its place back"
 
 
 def test_other_build_rules_than_the_built_ones_are_named(desktop, capsys):
