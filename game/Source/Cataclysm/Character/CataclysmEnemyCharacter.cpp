@@ -41,6 +41,7 @@
 #include "Character/CataclysmHitLog.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
 // For what a kill drops. The rules live in the item module; this file
 // only says when they run and where the result lands.
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -1583,6 +1584,23 @@ float ACataclysmEnemyCharacter::FeastingMultiplier() const
 	return 1.0f + Stacks * PerStack / 100.0f;
 }
 
+int32 ACataclysmEnemyCharacter::NoteHealthForFeedingDark(float HealthPercentNow, bool bLostInside, float StepPercent)
+{
+	if (bLostInside)
+	{
+		UnpaidForFeedingDarkPercent += FMath::Max(0.0f, LowestHealthNotedForFeedingDark - HealthPercentNow);
+	}
+	LowestHealthNotedForFeedingDark = FMath::Min(LowestHealthNotedForFeedingDark, HealthPercentNow);
+	if (StepPercent <= 0.0f)
+	{
+		return 0;
+	}
+	// A HUNDREDTH OF A PERCENT OF ROOM, so shares that sum to a whole step are not a rounding short of it.
+	const int32 Steps = FMath::FloorToInt32((UnpaidForFeedingDarkPercent + 0.01f) / StepPercent);
+	UnpaidForFeedingDarkPercent = FMath::Max(0.0f, UnpaidForFeedingDarkPercent - Steps * StepPercent);
+	return Steps;
+}
+
 float ACataclysmEnemyCharacter::GroundDownPercentNow() const
 {
 	const UWorld* World = GetWorld();
@@ -2574,6 +2592,13 @@ void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
 	const UDataTable* ModifierTable = UCataclysmEnemyModifiers::LoadEnemyModifierTable();
 	TArray<FName> NotToDraw = ModifierRows;
 	NotToDraw.Append(UCataclysmEnemyModifiers::ClosedByInnateEffects(ModifierTable, DamageType, InnateEffectNames()));
+
+	// AND NO GATEKEEPER DRAWS VOID TWIN, which would stand a second one beside it: a floor's boss or a Cataclysm's own is
+	// one creature, and its floor knows it by this class. So its panel never names a modifier that does nothing. 2026-12-22.
+	if (IsA<ACataclysmGatekeeperCharacter>())
+	{
+		NotToDraw.Add(FName(FCataclysmVoidModifiers::VoidTwinRow));
+	}
 	const TArray<FName> Drawn = UCataclysmEnemyModifiers::Draw(
 		ModifierTable, DamageType, Shortfall, Stream, NotToDraw);
 
@@ -2751,7 +2776,9 @@ void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller, bool
 		const float ScaledHealth = StartingMaxHealth * HealthScale
 			* UCataclysmEnemyModifiers::MaxHealthMultiplier(ModifierRows)
 			* CommanderHealthMultiplier
-			+ OneOnOneAddedMaxHealth;
+			+ OneOnOneAddedMaxHealth
+			// AND WHAT THE SECOND HALF OF A SPLIT CREATURE NEEDS TO HOLD ITS SHARE, for the same reason. 2026-12-22.
+			+ VoidModifierState.AddedMaxHealth;
 
 		// MAXIMUM FIRST, THEN CURRENT, and the order is not incidental. The vital
 		// attribute set clamps health to the maximum in PreAttributeChange, so
@@ -3230,6 +3257,8 @@ void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (EndPlayReason == EEndPlayReason::Destroyed)
 	{
 		UCataclysmEnemyModifiers::EndOneOnOne(this);
+		// AND SO DOES WHAT THE VOID'S MODIFIERS PUT DOWN. After a death there is none: its ground is the floor's. 2026-12-22.
+		FCataclysmVoidModifiers::EndWhatItPutDown(this);
 	}
 	Super::EndPlay(EndPlayReason);
 }

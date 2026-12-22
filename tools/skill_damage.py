@@ -106,7 +106,7 @@ REFERENCE_CRITICAL_MULTIPLIER = 1.5   # judgement: a critical strike deals 150%
 
 #: Reference uptimes and shares: judgements, except where a comment names a source.
 FROM_BEHIND = 0.25
-HEAVILY_ARMOURED = 5.0 / 14.0         # derived by `heavily_armoured_share()`; leaving two creatures out is a judgement
+HEAVILY_ARMOURED = 5.0 / 16.0         # derived by `heavily_armoured_share()`; leaving two creatures out is a judgement
 HEALTH_MISSING = 0.30
 ON_A_BURNING_TARGET = 0.50
 WALL_IMPACT = 0.20
@@ -584,24 +584,14 @@ def scale_of(rows: list[Row], slot: str) -> float:
         * use_time_factor(row, slot_percent))
 
 
-#: Archetype rows no floor of an ordinary run places yet, so not part of "the floor's creatures". War's six were here
-#: until War creature squads slice S1 (2026-12-12) put them in War's squads: they count, which moved `HEAVILY_ARMOURED`
-#: from 3/8 to 5/14 (the Shieldbearer and the Centurion are above the line) and repriced the Heavy skills that read it,
-#: by `tools/reapply_skill_damage_workbook.py`.
-#: THE VOID'S TWO ARE HERE SINCE 2026-12-21, a judgement: only the console opens a Void dungeon, because the Void is not
-#: in `UCataclysmRoster::Built()`. Counted, they move the share to 5/16 and one skill's price by two (Sundering Arc, 307
-#: to 309), which needs the design workbook. The step that lets an ordinary run face the Void takes them out of here and
-#: reprices once, with the Void's other creatures.
-NOT_YET_ON_A_FLOOR: tuple[str, ...] = ("Rift_Duelist", "Voidling")
-
-
 def heavily_armoured_share(path: pathlib.Path = ENEMY_ARCHETYPES_CSV) -> float:
     """The share of the floor's creatures that are heavily armoured: `ArmorShare` above 1.0, as
     `UCataclysmEnemyStrength::IsHeavilyArmoured` reads it, leaving out Baseline (a reading reference) and the
-    Gatekeeper (the boss guard), a judgement."""
+    Gatekeeper (the boss guard), a judgement. A creature no ordinary run meets yet would have to be left out too; there is
+    none since the Void's Rift Duelist and Voidling joined on 2026-12-22, which moved the share from 5/14 to 5/16."""
     with path.open(encoding="utf-8", newline="") as handle:
         rows = [row for row in csv.DictReader(handle)
-                if row["Name"] not in ("Baseline", "Gatekeeper") and row["Name"] not in NOT_YET_ON_A_FLOOR]
+                if row["Name"] not in ("Baseline", "Gatekeeper")]
     return sum(1 for row in rows if float(row["ArmorShare"]) > 1.0) / len(rows)
 
 

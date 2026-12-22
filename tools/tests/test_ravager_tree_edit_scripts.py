@@ -23,6 +23,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 
+import apply_ravager_capstones_2026_12_22 as capstones  # noqa: E402
 import apply_ravager_tree_edit_2026_12_21 as sentences  # noqa: E402
 import generate_datatables as gen  # noqa: E402
 import reapply_ravager_tree_edit_workbook as rows  # noqa: E402
@@ -45,6 +46,8 @@ def _before() -> pathlib.Path:
     folder = pathlib.Path(tempfile.mkdtemp(prefix="before_the_ravager_tree_edit_"))
     for name in (BOOK, *sentences.WORDS):
         shutil.copyfile(DOCS / name, folder / name)
+    # THE SIX NEW CAPSTONE OPTIONS CAME LAST (2026-12-22) and rewrote two of the edit's options.
+    capstones.take_out(folder / BOOK, folder)
     # THE SINGULARITY'S TREE CAME AFTER IT, the same day, and gave No Ground Given and Siege of One a row for each decay they
     # lacked.
     singularity_tree.take_out(folder / BOOK)
@@ -60,7 +63,11 @@ def test_the_tree_files_hold_every_sentence_and_none_it_replaced():
     for tree, pairs in sentences.SENTENCES.items():
         text = (DOCS / tree).read_text(encoding="utf-8")
         for before, after in pairs:
-            assert text.count(after) == 1, after[:80]
+            # RENDERING BLOWS AND NOTHING STOPS IT HOLD THE NEW OPTIONS' SENTENCES since 2026-12-22.
+            now = after
+            for old, new in capstones.WORDS:
+                now = now.replace(f'"{old}"', f'"{new}"')
+            assert text.count(now) == 1, now[:80]
             assert before not in text, before[:80]
 
 
@@ -68,7 +75,8 @@ def test_the_generated_tables_hold_every_sentence():
     held = set()
     for row in _csv("PassiveNodes.csv"):
         held.update((row["Description"], row["Option1Description"], row["Option2Description"], row["Option3Description"]))
-    missing = [after for pairs in sentences.WORDS.values() for _, after in pairs if after not in held]
+    missing = [after for pairs in sentences.WORDS.values() for _, after in pairs
+               if capstones.sentence_now(after) not in held]
     assert not missing, missing
 
 
@@ -101,7 +109,10 @@ def test_the_workbook_script_writes_once_and_take_out_puts_it_back(tmp_path):
     assert sentences.apply(tmp_path) is True
     assert sentences.apply(tmp_path) is False
     for tree in sentences.WORDS:
-        assert (tmp_path / tree).read_bytes() == (DOCS / tree).read_bytes(), tree
+        now = (DOCS / tree).read_bytes().decode("utf-8")
+        if tree == capstones.TREE:
+            now = capstones._swap(now, backwards=True, where=tree)
+        assert (tmp_path / tree).read_bytes().decode("utf-8") == now, tree
 
     sentences.take_out(copy, tmp_path)
     assert rows.base._snapshot(openpyxl.load_workbook(copy)[SHEET]) == before

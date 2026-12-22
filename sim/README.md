@@ -346,8 +346,8 @@ the draws a population of players would meet.
 
 **The built ones come first.** Since the project owner's ruling of 2026-11-26
 ("yeah only draw the ones that are built") the order puts
-`TuningConfig.BUILT_CATACLYSMS` -- Demonic, Death and War -- before the rest, so
-tiers 1 to 3 meet only those. Every campaign figure below tier 8 measured before
+`TuningConfig.BUILT_CATACLYSMS` -- Demonic, Death, War and Void -- before the
+rest, so tiers 1 to 4 meet only those. Every campaign figure below tier 8 measured before
 that day averaged over a draw the model no longer makes. Set
 `BUILT_CATACLYSMS` to the whole roster to measure the old draw.
 

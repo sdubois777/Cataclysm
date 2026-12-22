@@ -160,11 +160,12 @@ def test_every_named_exemption_is_still_needed():
 
 
 def test_every_built_skill_carries_its_weapon_tag():
-    """Exactly one `Item.Weapon.*` tag on a built row with a weapon, and none on a row whose WeaponType is `All`."""
+    """Exactly one `Item.Weapon.*` tag on a built row with a weapon, and none on a row whose WeaponType is `All` or
+    a Corrupted Stalker's own, `Stalker`."""
     wrong = {}
     for row in _built_rows():
         weapons = [tag for tag in _tags(row["Tags"]) if tag.startswith("Item.Weapon.")]
-        if len(weapons) != (0 if row["WeaponType"] == "All" else 1):
+        if len(weapons) != (0 if row["WeaponType"] in ("All", "Stalker") else 1):
             wrong[row["SkillName"]] = (row["WeaponType"], weapons)
     assert wrong == {}
 

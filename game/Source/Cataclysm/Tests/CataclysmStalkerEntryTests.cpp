@@ -382,10 +382,11 @@ bool FCataclysmStalkerEntriesAuthoredTest::RunTest(const FString& Parameters)
 }
 
 /**
- * EACH WEARS ITS SIX SKILLS THROUGH `SkillsFor`, THE CALL `WearTheBuild` MAKES: the weapon's five rows and the type's
- * Aura, one in each slot of the brain's order, each named as the row is and each with a shape, so no slot is the
- * placeholder the brain skips. THE CONTROL: the same call for a weapon the type's kit does not cover, Death's Axe,
- * answers nothing, so the six come from the authored rows and not from the call.
+ * EACH WEARS ITS SIX SKILLS THROUGH THE TWO CALLS `WearTheBuild` MAKES, `SkillsFor` and `WithAStalkersOwn`: the
+ * weapon's five rows and the type's Aura, or a row of a Stalker's own in place of one, as the Void's Undertow is
+ * since 2026-12-22, one in each slot of the brain's order, each named as the row is and each with a shape, so no slot
+ * is the placeholder the brain skips. THE CONTROL: the same call for a weapon the type's kit does not cover, Death's
+ * Axe, answers nothing, so the six come from the authored rows and not from the call.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerEntriesSkillsTest,
 	"Cataclysm.StalkerEntries.EachOfTheSixKitEntriesWearsItsSixSkillsThroughSkillsFor",
@@ -407,8 +408,9 @@ bool FCataclysmStalkerEntriesSkillsTest::RunTest(const FString& Parameters)
 	for (const FExpectedEntry& Expected : TheSixKitEntries())
 	{
 		const FCataclysmStalkerEntry Entry = EntryOf(Expected.DamageType);
-		const TArray<FCataclysmWeaponSkill> Skills =
-			UCataclysmWeaponSkills::SkillsFor(Table, Entry.WeaponType, Entry.DamageType.ToString());
+		const TArray<FCataclysmWeaponSkill> Skills = UCataclysmWeaponSkills::WithAStalkersOwn(
+			Table, Entry.DamageType.ToString(),
+			UCataclysmWeaponSkills::SkillsFor(Table, Entry.WeaponType, Entry.DamageType.ToString()));
 		const FString Type = Expected.DamageType;
 		if (!TestEqual(FString::Printf(TEXT("%s's %s with its Aura is six skills"), *Type, Expected.WeaponType),
 					   Skills.Num(), 6))
@@ -930,11 +932,11 @@ bool FCataclysmStalkerEntriesChaosPickTest::RunTest(const FString& Parameters)
 }
 
 /**
- * THE VOID AURA, UNDERTOW, DRAGS A TARGET 2 m EVERY 6 SECONDS, AS ITS SENTENCE SAYS. The generated row, granted and
- * pulsed by hand: a target 7 m out is dragged to 5 m, and a pulse 6 s later, the row's own interval, drags it the whole
- * 2 m again, to 3 m, because 6 s is outside the 5 s window in which a second displacement moves half as far. THE
- * CONTROL is a second pair pulsed 1 s apart, as the draft's one-second interval would: the second pull is halved, 5 m to
- * 4 m. And the row's interval is held above that window, which is the whole of the retune.
+ * THE VOID STALKER'S OWN AURA, UNDERTOW, DRAGS A TARGET 2 m EVERY 6 SECONDS, AS ITS SENTENCE SAYS. The generated row,
+ * granted and pulsed by hand: a target 7 m out is dragged to 5 m, and a pulse 6 s later, the row's own interval,
+ * drags it the whole 2 m again, to 3 m, because 6 s is outside the 5 s window in which a second displacement moves
+ * half as far. THE CONTROL is a second pair pulsed 1 s apart, as the draft's one-second interval would: the second
+ * pull is halved, 5 m to 4 m. And the row's interval is held above that window, which is the whole of the retune.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerEntriesUndertowTest,
 	"Cataclysm.StalkerEntries.TheVoidAuraDragsATargetTwoMetresEverySixSeconds",
@@ -949,8 +951,11 @@ bool FCataclysmStalkerEntriesUndertowTest::RunTest(const FString& Parameters)
 	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
 	constexpr float Tolerance = 5.0f;
 
-	const FCataclysmWeaponSkill Undertow = RowSkill(TEXT("Greatsword"), TEXT("Void"), Slot::Aura);
-	if (!TestEqual(TEXT("set-up: the Void aura row is Undertow"), Undertow.Name, FString(TEXT("Undertow"))))
+	FCataclysmWeaponSkill Undertow;
+	UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), TEXT("Void_Stalker_Aura"),
+									   Undertow);
+	if (!TestEqual(TEXT("set-up: the Void Stalker's own aura row is Undertow"), Undertow.Name,
+				   FString(TEXT("Undertow"))))
 	{
 		return false;
 	}

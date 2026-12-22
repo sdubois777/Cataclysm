@@ -11,6 +11,8 @@
 
 const TCHAR* UCataclysmWeaponSkills::WeaponIndependent = TEXT("All");
 
+const TCHAR* UCataclysmWeaponSkills::StalkersOwn = TEXT("Stalker");
+
 const TCHAR* UCataclysmWeaponSkills::BasicAttackName = TEXT("Basic Attack");
 
 const TCHAR* UCataclysmWeaponSkills::TableAssetPath =
@@ -211,13 +213,39 @@ TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::SkillsOfDamageType(const U
 		{
 			const ECataclysmAbilitySlot Slot = SlotFromName(Row.Slot);
 			if (Row.SkillName.IsEmpty() || Slot == ECataclysmAbilitySlot::None
-				|| !Row.DamageType.Equals(DamageType, ESearchCase::IgnoreCase))
+				|| !Row.DamageType.Equals(DamageType, ESearchCase::IgnoreCase)
+				|| Row.WeaponType.Equals(StalkersOwn, ESearchCase::IgnoreCase))
 			{
 				return;
 			}
 			Found.Add(WeaponSkillFromRow(RowName, Row, Slot));
 		});
 	return Found;
+}
+
+TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::WithAStalkersOwn(
+	const UDataTable* Table, const FString& DamageType, TArray<FCataclysmWeaponSkill> Kit)
+{
+	for (const FCataclysmWeaponSkill& Own : SkillsFor(Table, StalkersOwn, DamageType))
+	{
+		// `SkillsFor` ADDS THE DAMAGE TYPE'S AURA BESIDE A WEAPON'S ROWS, which is the player's and not the Stalker's
+		// own.
+		if (!Own.WeaponType.Equals(StalkersOwn, ESearchCase::IgnoreCase))
+		{
+			continue;
+		}
+		FCataclysmWeaponSkill* InItsSlot = Kit.FindByPredicate([&Own](const FCataclysmWeaponSkill& Skill)
+			{ return DesignedSlotOf(Skill) == DesignedSlotOf(Own); });
+		if (InItsSlot)
+		{
+			*InItsSlot = Own;
+		}
+		else
+		{
+			Kit.Add(Own);
+		}
+	}
+	return Kit;
 }
 
 TArray<FCataclysmWeaponSkill> UCataclysmWeaponSkills::SkillsFor(

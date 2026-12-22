@@ -7,6 +7,8 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "Character/CataclysmCharacterBase.h"
+#include "Character/CataclysmVoidModifiers.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Interface/CataclysmCombatOverlay.h"
@@ -252,6 +254,24 @@ TArray<FCataclysmPlayerEffect> UCataclysmPlayerEffects::EntriesFor(const AActor*
 		}
 	}
 
+	// AND WHAT LEAVES ONLY THE BASIC ATTACK, by the function a refused press asks. The Void's enemy modifiers, 2026-12-22.
+	const ACataclysmCharacterBase* Affected = Cast<ACataclysmCharacterBase>(Actor);
+	switch (FCataclysmVoidModifiers::LockOn(Actor))
+	{
+	case ECataclysmVoidLock::NullificationField:
+		AddText(Debuffs, TEXT("Nullification Field: basic attack only"), true, AbilitySystem, nullptr);
+		break;
+	case ECataclysmVoidLock::CorruptedGround:
+		AddText(Debuffs, TEXT("Corrupted ground: basic attack only"), true, AbilitySystem, nullptr);
+		break;
+	case ECataclysmVoidLock::Madness:
+		AddText(Debuffs, TEXT("No minion to turn on you: basic attack only"), true, AbilitySystem,
+				TEXT("Status.Debuff.Madness"));
+		break;
+	case ECataclysmVoidLock::None:
+		break;
+	}
+
 	// WHAT IS TAKING HEALTH: each damage over time, then Forced March, then the delayed damage still owed.
 	for (const FGameplayTag& Tag : InNameOrder(DoTTags))
 	{
@@ -267,6 +287,26 @@ TArray<FCataclysmPlayerEffect> UCataclysmPlayerEffects::EntriesFor(const AActor*
 		Debuffs.Add(March);
 	}
 	AddText(Debuffs, Overlay::OwedTextFor(Actor), true, AbilitySystem, nullptr);
+	if (Affected && Affected->VoidEffectsOnIt.bInAVoidRift)
+	{
+		AddText(Debuffs, TEXT("Void Rift"), true, AbilitySystem, nullptr);
+	}
+	// AND WHAT ECHOES OF THE VOID WILL STILL DEAL, before defences, with the seconds to the next of them.
+	if (Affected && !Affected->VoidEffectsOnIt.Echoes.IsEmpty())
+	{
+		FCataclysmPlayerEffect Echoing;
+		float Owed = 0.0f;
+		Echoing.SecondsLeft = FCataclysmVoidModifiers::EchoDelaySeconds;
+		for (const FCataclysmVoidEcho& One : Affected->VoidEffectsOnIt.Echoes)
+		{
+			Owed += One.Damage;
+			Echoing.SecondsLeft = FMath::Min(Echoing.SecondsLeft, One.SecondsLeft);
+		}
+		Echoing.Name = FString::Printf(TEXT("Echoes of the Void %d"), FMath::RoundToInt(Owed));
+		Echoing.bDebuff = true;
+		Debuffs.Add(Echoing);
+	}
+	AddText(Debuffs, Overlay::HeldBackTextFor(Actor), true, AbilitySystem, nullptr);
 
 	// THE REST: the named debuffs the line above the bars named before, in the order it named them, then every other
 	// named debuff, then The Nihil's Embrace's loss.
@@ -298,6 +338,17 @@ TArray<FCataclysmPlayerEffect> UCataclysmPlayerEffects::EntriesFor(const AActor*
 	// ------------------------------------------------------------------------------------------------------------
 	TArray<FCataclysmPlayerEffect> Buffs;
 	AddText(Buffs, Overlay::HeldBuffTextFor(Actor), false, AbilitySystem, nullptr);
+	// THE ARMOUR TAKEN FROM ENEMIES, with the seconds of the last of it. Rendering Blows, 2026-12-22.
+	if (const UCataclysmAbilitySystemComponent* Holder = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
+	{
+		if (const float Taken = Holder->ArmourTakenNow(); Taken > 0.0f)
+		{
+			FCataclysmPlayerEffect Armour;
+			Armour.Name = FString::Printf(TEXT("Armor taken +%d"), FMath::RoundToInt(Taken));
+			Armour.SecondsLeft = Holder->ArmourTakenSecondsLeft();
+			Buffs.Add(Armour);
+		}
+	}
 	AddText(Buffs, Overlay::DamageTypeImmunityTextFor(Actor), false, AbilitySystem, nullptr);
 	AddText(Buffs, Overlay::KeptStacksTextFor(Actor), false, AbilitySystem, nullptr);
 	// THE BERSERKER'S STATE, OR BERSERKING READY: Wrath and Frenzy are states the player is in until the pool empties,

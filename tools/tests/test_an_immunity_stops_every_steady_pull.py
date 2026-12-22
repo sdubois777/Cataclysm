@@ -26,6 +26,8 @@ PULLS = {
     "ACataclysmGraveGatekeeperCharacter::StepTheHarvest",
     "ACataclysmGraveGatekeeperCharacter::StepTheReaping",
     "ACataclysmVoidNexusCharacter::DrawThemIn",
+    # THE RAVAGER'S NEVER LETS GO, which drags a crippled enemy along (2026-12-22).
+    "UCataclysmNeverLetsGo::Step",
 }
 
 

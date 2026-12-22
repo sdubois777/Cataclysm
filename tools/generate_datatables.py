@@ -1237,7 +1237,12 @@ SHAPE_PARAMS = {
     # `RearHitsSeconds` JOINED ON 2026-12-21 (issue #2885): for that many seconds
     # from its start, every hit the caster lands counts as from behind. Grave
     # Shroud. A movement's `RearHits` is about that skill's own blows.
-    "Aura": {"Radius", "Duration", "Interval", "RearHitsSeconds"},
+    # `DeathHealthPercent`, `DeathCooldownSeconds` AND `BossHealthStepPercent`
+    # JOINED ON 2026-12-22: what a death inside the ring pays its holder, and the
+    # share of its maximum health a Boss loses inside it for the same. Feeding
+    # Dark. `check_void_skill_keys` asks for all three together.
+    "Aura": {"Radius", "Duration", "Interval", "RearHitsSeconds", "DeathHealthPercent", "DeathCooldownSeconds",
+             "BossHealthStepPercent"},
     # `KillFervour` JOINED ON 2026-11-24, slice DS3, N6: the Sword's Death
     # Warrant, "if it dies while the warrant holds, you gain 10 Fervour". A
     # curse pays for a death it marks, so `check_death_skill_keys` asks for
@@ -1537,6 +1542,10 @@ def check_war_skill_keys_ws4d(params: dict[str, str], where: str) -> None:
                             f"buff's cast")
 
 
+#: What an aura fed by deaths states, all three together. Feeding Dark, 2026-12-22.
+FED_BY_DEATHS = ("DeathHealthPercent", "DeathCooldownSeconds", "BossHealthStepPercent")
+
+
 def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> None:
     """Refuse the Void weapon skills' keys where they could not do what they say. 2026-12-21.
 
@@ -1574,6 +1583,11 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
     `MaxDamagePercent` no lower: what the enemy it was inside takes, from the
     least to the most, over the seconds the key is held.
 
+    AND THREE WITH THE AURA, the same day. `DeathHealthPercent`,
+    `DeathCooldownSeconds` and `BossHealthStepPercent` (Feeding Dark) are above
+    nought and stated together: what a death pays, and how much of its health a
+    Boss loses for the same.
+
     The engine's `UCataclysmSkillShapes::ParseParams` refuses the same rows, a
     self buff's `KillsBelowPercent` excepted, which it cannot tell from a
     strike's; which shapes may state each key is `SHAPE_PARAMS` and
@@ -1589,7 +1603,7 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
         if key in params and number(key) != 1.0:
             raise DataError(f"{where}: {key}={params[key]} must be 1")
     for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed", "SilenceSeconds", "FearSeconds",
-                "HitsAgainPercent", "HitsAgainAfter"):
+                "HitsAgainPercent", "HitsAgainAfter", *FED_BY_DEATHS):
         if key in params and number(key) <= 0.0:
             raise DataError(f"{where}: {key}={params[key]} must be above nought")
 
@@ -1635,6 +1649,9 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
     if ("HitsAgainPercent" in params) != ("HitsAgainAfter" in params):
         raise DataError(f"{where}: HitsAgainPercent and HitsAgainAfter are stated together: a share of each hit and when "
                         f"it comes again")
+    if 0 < sum(key in params for key in FED_BY_DEATHS) < len(FED_BY_DEATHS):
+        raise DataError(f"{where}: DeathHealthPercent, DeathCooldownSeconds and BossHealthStepPercent are stated "
+                        f"together: what a death pays and how much a Boss loses for the same")
     if "SwapsWithEnemy" in params and not (params.get("Mode") == "Swap" and number("Range") > 0.0):
         raise DataError(f"{where}: SwapsWithEnemy needs Mode=Swap and a Range above nought, or there is no enemy to "
                         f"change places with")
@@ -7212,21 +7229,6 @@ CONDITIONS = {
     # the same thing on both sides of a fight.
     "not_attacked_for_seconds": (0.0, 60.0, "a number of seconds"),
 
-    # "Your first melee attack after moving 5 metres" is
-    # `metres_moved_before_attack` with 5, AT LEAST again. Issue #41, slice 2.
-    #
-    # "FIRST" IS THE RESET RATHER THAN A FLAG. The distance is counted since the
-    # character's own last attack, so the first attack after moving five
-    # metres reads five or more and the next reads about nothing. That is what
-    # makes this a condition rather than an event.
-    #
-    # METRES, WHICH IS WHAT THE ROWS SAY, while the engine measures in
-    # centimetres. `UCataclysmMovement` divides once, where the sample is taken.
-    #
-    # A HUNDRED METRES IS THE SANITY LIMIT, not a design rule: the longest
-    # distance any row states is five, and a floor is not a hundred metres of
-    # walking between two attacks.
-    "metres_moved_before_attack": (0.0, 100.0, "a number of metres"),
     # "You take 25% less damage from enemies more than 6 metres away from you"
     # is `attacker_beyond_metres` with 6. Standing Apart, the Ritualist's
     # 100-point capstone third option, is the node.
@@ -8354,6 +8356,22 @@ SCALES = {
     # minion stat read with the minion asking can use it: today
     # `minion_detonation_damage`. Bounded as `minions_held` is.
     "minions_near_the_minion": (0.0, 10.0, "a number of other minions"),
+
+    # THE RAVAGER'S CAPSTONE OPTIONS, 2026-12-22. Headlong's "Each melee attack
+    # reaches 1 metre further for every 2 metres you have moved on foot since your
+    # last one, up to 5 metres" is `metres_moved_since_melee_attack` with a step of
+    # 2 and a cap of 5. Known only while a melee attack that is no movement skill is
+    # being made, so only a stat read with that figure can use it: today
+    # `melee_reach_metres` (`UCataclysmSkillTemplate::MeleeReachBonusCm`). A hundred
+    # metres is a sanity limit and not a design rule.
+    "metres_moved_since_melee_attack": (0.0, 100.0, "a number of metres"),
+
+    # Rendering Blows' "for those 6 seconds you have that Armor yourself" is
+    # `armour_taken_from_enemies` with a step of 1: what the character holds of the
+    # armour it took (`UCataclysmAbilitySystemComponent::ArmourTakenNow`). The most
+    # armour any enemy has is far below the bound, which refuses a figure typed into
+    # the wrong column.
+    "armour_taken_from_enemies": (0.0, 5000.0, "an amount of armour"),
 }
 
 #: The scale that reads the class resource's maximum with its rows counted, which
@@ -10693,8 +10711,9 @@ ACTION_ONLY_EVENTS = (
     # tags and Type.Melee or Type.Ranged by its shape.
     "attack_use",
     # A PAID USE OF A HEALING SKILL: a skill carrying a tag under
-    # `Stat.Recovery`, which are Living Pyre and Blood Pyre. Ruled 2026-10-10,
-    # for "Using a healing skill grants 10%-20% increased damage for 5
+    # `Stat.Recovery`, which are Living Pyre, Blood Pyre and, since 2026-12-22,
+    # the aura Feeding Dark, used when it is switched on. Ruled 2026-10-10, for
+    # "Using a healing skill grants 10%-20% increased damage for 5
     # seconds". Raised by `UCataclysmAbilitySystemComponent::ActOnSkillUse`
     # after `skill_use` and never for the basic attack. It is an event of its
     # own because a row scaled by `own_stacks` is granted on every event of its
@@ -14922,23 +14941,22 @@ STATS_WITH_AN_ASKER = frozenset({
     # `ProbeCarnageStackSeconds` measures it.
     "retaliation_radius_metres",
     "carnage_stack_seconds",
-    # ADDED 2026-11-24 FOR THE RAVAGER TREE REWORK, three rows scaled by the
+    # ADDED 2026-11-24 FOR THE RAVAGER TREE REWORK, a row scaled by the
     # enemies within 4 metres. `area_of_effect` for Reach, "+1% increased Area
     # of Effect per point for each enemy within 4 metres":
     # `UCataclysmSkillEffects::AsMultiplierForSkill` has asked it through
     # `StatForSkill` with the skill's tags since issue #943, so nothing was
     # built; `ProbeScaledAreaOfEffect` measures the scaled row.
-    # `health_restored_on_kill_at_no_cost` for Long Hold, "Killing an enemy
-    # restores 1% of your maximum health for each enemy within 4 metres of
-    # you": `UCataclysmFervour::RestoreHealthOnKillAtNoCost` asks it through
-    # `StatForSkill`; `ProbeScaledHealthRestoredOnKill` measures it.
-    # `ultimate_fervour_cost_reduction` for Thronged, "Your Ultimate costs 5
-    # less Fervour for each enemy within 4 metres of you when you use it":
-    # `UCataclysmGameplayAbility::FervourCostFor` asks it, built for it;
-    # `ProbeScaledUltimateFervourCostReduction` measures it.
     "area_of_effect",
-    "health_restored_on_kill_at_no_cost",
-    "ultimate_fervour_cost_reduction",
+    # AND THE RAVAGER'S CAPSTONE OPTIONS OF 2026-12-22. `melee_reach_metres` for
+    # Headlong, scaled by the metres moved on foot: `UCataclysmSkillTemplate::
+    # MeleeReachBonusCm` asks it through `StatForSkill` with them;
+    # `ProbeScaledMeleeReach` measures it. `ultimate_cooldown_taken_off_per_second`
+    # for Thronged, "every enemy within 4 metres of you takes half a second off it
+    # each second": `UCataclysmAbilitySystemComponent::StepUltimateCooldown` asks it;
+    # `ProbeUltimateCooldownTakenOff` measures it.
+    "melee_reach_metres",
+    "ultimate_cooldown_taken_off_per_second",
     # THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25). Its
     # radius (Pall of Souls scales it by the Fervour held) and Life Siphon's
     # health (scaled by the enemies in the Siphon): `FCataclysmSiphon` asks each
@@ -15035,8 +15053,7 @@ CONDITIONS_OF_A_BLOW_TAKEN = frozenset({
 })
 
 #: The conditions that ask about A HIT BEING DEALT: the character struck, how
-#: many were struck together, and what the skill cost or how far its user moved
-#: before it. Only a stat asked for while a hit is priced is handed those.
+#: many were struck together, and what the skill cost. Only a stat asked for while a hit is priced is handed those.
 CONDITIONS_OF_A_HIT_DEALT = frozenset({
     # THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): who stands near the character struck, and where in the area it stands.
     "target_neighbours_at_least",
@@ -15046,7 +15063,6 @@ CONDITIONS_OF_A_HIT_DEALT = frozenset({
     "target_carries_bleed",
     "enemies_hit_at_least",
     "enemies_hit_at_most",
-    "metres_moved_before_attack",
     "skill_health_cost_above",
     "target_carries_a_dot",
     "target_carries_any_debuff",
@@ -15404,15 +15420,14 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
 #: Conditions of a hit dealt that a stat's asker does NOT hand over although it
 #: hands over the character struck. Ruled 2026-10-23 (#2235): `dot_damage` is
 #: asked on a tick with the target, its distance and its stagger, and a tick is
-#: no blow, so how many enemies a blow struck together, how far its user moved
-#: before it and what its skill cost are never known there.
+#: no blow, so how many enemies a blow struck together and what its skill
+#: cost are never known there.
 #: `refuse_a_condition_nothing_asks_for` refuses each of these on its stat, which
 #: is what it refused before `dot_damage` was given the target.
 CONDITIONS_OF_A_HIT_DEALT_AN_ASKER_DOES_NOT_PASS: dict[str, frozenset[str]] = {
     "dot_damage": frozenset({
         "enemies_hit_at_least",
         "enemies_hit_at_most",
-        "metres_moved_before_attack",
         "skill_health_cost_above",
         # A TICK STRIKES NO AREA (2026-12-22).
         "target_in_inner_half_of_area",
@@ -15420,12 +15435,11 @@ CONDITIONS_OF_A_HIT_DEALT_AN_ASKER_DOES_NOT_PASS: dict[str, frozenset[str]] = {
     # THE DEATH CLASSES' KILL GENERATOR, 2026-11-24: asked at a kill with the
     # slain creature and nothing else (`UCataclysmFervour::GainOnOwnKill` and
     # `NoteOwnKill`). A kill is no blow being priced, so the blow's own facts --
-    # how many it struck, how far its user moved, what its skill cost, the
+    # how many it struck, what its skill cost, the
     # target's distance and its stagger -- are never handed over there.
     **{stat: frozenset({
         "enemies_hit_at_least",
         "enemies_hit_at_most",
-        "metres_moved_before_attack",
         "skill_health_cost_above",
         "target_within_metres",
         "target_beyond_metres",
@@ -15650,14 +15664,16 @@ def refuse_a_class_point_row_the_game_cannot_count(sheet: str,
 #: two figures may state. Ruled 2026-10-09.
 #:
 #: THE HEALING SKILLS ARE LIVING PYRE AND BLOOD PYRE, the owner's decision of
-#: 2026-10-09, and they are the two skills tagged under `Stat.Recovery`.
+#: 2026-10-09, and since 2026-12-22 the Void's aura FEEDING DARK. They are the
+#: three skills tagged under `Stat.Recovery`.
 #: `tools/tests/test_the_healing_skills_are_the_two_tagged_under_recovery.py`
 #: holds that against `game/Data/WeaponSkills.csv`.
 #:
 #: `healing_skill_health_restored` IS A `more` ROW OF 30 TO 60, for "Healing
 #: skills restore 30%-60% more HP". `UCataclysmRegeneration::HealingSkillAmount`
-#: applies it to the health Living Pyre returns from a blow and to the EXTRA
-#: regeneration a character gets in its own Blood Pyre.
+#: applies it to the health Living Pyre returns from a blow, to the health a
+#: death gives back in Feeding Dark and to the EXTRA regeneration a character
+#: gets in its own Blood Pyre.
 #:
 #: `healing_skill_health_as_energy_shield` IS A `flat` ROW OF 10 TO 20, for
 #: "Healing skills also restore 10%-20% of the healed amount as energy shield".
@@ -21871,6 +21887,12 @@ def validate_upgrade_stone_levels(tables: dict[str, list[dict]]) -> list[str]:
 #: Aura skill is written: one aura per damage type rather than one per weapon.
 WEAPON_INDEPENDENT_SKILL = "All"
 
+#: The other name in that column that is not a weapon: a skill only a Corrupted
+#: Stalker has. `UCataclysmWeaponSkills::WithAStalkersOwn` puts it in place of
+#: the shared row of the same damage type and slot, and no player's list holds
+#: it. Ysolde's Undertow, 2026-12-22.
+STALKERS_OWN_SKILL = "Stalker"
+
 
 def validate_grant_scopes(tables: dict[str, list[dict]], known: set[str]) -> list[str]:
     """Every tag a weapon skill's `Grants` entry is scoped to (`scope=`) must be a tag the game has. Slice WS4a.
@@ -21917,7 +21939,7 @@ def validate_weapon_skill_types(tables: dict[str, list[dict]]) -> list[str]:
     real = {row["WeaponType"] for row in bases if row["WeaponType"]}
     problems = []
     for name in sorted({row["WeaponType"] for row in skills if row["WeaponType"]}):
-        if name != WEAPON_INDEPENDENT_SKILL and name not in real:
+        if name not in (WEAPON_INDEPENDENT_SKILL, STALKERS_OWN_SKILL) and name not in real:
             problems.append(
                 f"WeaponSkills: weapon type {name!r} is not a weapon base. The "
                 f"bases are {sorted(real)}.")

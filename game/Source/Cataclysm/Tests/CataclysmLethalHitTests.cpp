@@ -16,21 +16,20 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Misc/ScopeExit.h"
+#include "Tests/CataclysmReadyUltimate.h"
 
 /**
- * Nothing Stops It, the Ravager's Final Onslaught option 3. Issue #1515.
+ * Nothing Stops It, the Ravager's third choice at 200 points: the hit. Issue #1515, and the owner's text of 2026-12-21.
  *
- * "You cannot be brought below 1 health by a single hit. When a hit would have
- * done so you take no damage for 2 seconds, no more than once every 20 seconds."
+ * "If your Ultimate is ready and you can pay for it, a single hit that would kill you uses it at once instead: you are left
+ * at 1 health and take no damage for 3 seconds."
  *
- * RULED 2026-09-23 UNDER THE OWNER'S DELEGATION: a damage over time tick is not
- * "a single hit", so only a hit is saved, and the window after a save stops all
- * damage, ticks included.
+ * RULED 2026-09-23 UNDER THE OWNER'S DELEGATION: a damage over time tick is not "a single hit", so only a hit is stopped,
+ * and the window after it stops all damage, ticks included.
  *
- * THE STATS ARE GIVEN BY HAND, as the rows will give them: the option has no
- * row yet, and the rows follow when the design workbook comes back to this work.
- * `lethal_hit_survived_every_seconds` is the 20 and `damage_immunity_after_
- * lethal_hit_seconds` the 2.
+ * THE STATS ARE GIVEN BY HAND, `lethal_hit_uses_ultimate` as a flag and `damage_immunity_after_lethal_hit_seconds` as the 3.
+ * A bare actor has no controller to use the Ultimate on the next frame, so these tests call `UseTheUltimateOwed`; that the
+ * player's controller does is `Cataclysm.RavagerCapstones.NothingStopsItUsesTheUltimateOnThePlayersNextFrame`.
  */
 namespace CataclysmLethalHitTest
 {
@@ -99,17 +98,29 @@ namespace CataclysmLethalHitTest
 			AbilitySystem->SetStatInputs(MoveTemp(Inputs));
 		}
 
-		/** Hold the whole option: saved once every 20 seconds, then 2 of nothing. */
+		/** Hold the whole option and an Ultimate that is ready. */
 		void HoldNothingStopsIt()
 		{
-			Hold({{FName(UCataclysmAbilitySystemComponent::LethalHitSurvivedEverySecondsStat),
-				   20.0f},
-				  {FName(UCataclysmAbilitySystemComponent::ImmuneAfterLethalHitSecondsStat),
-				   2.0f}});
+			Hold({{FName(UCataclysmAbilitySystemComponent::LethalHitUsesUltimateStat), 1.0f},
+				  {FName(UCataclysmAbilitySystemComponent::ImmuneAfterLethalHitSecondsStat), 3.0f}});
+			Ultimate = CataclysmReadyUltimate::Give(AbilitySystem, Actor);
+		}
+
+		/** Whether a lethal hit was stopped and its Ultimate is still to be used. */
+		bool OwesTheUltimate() const
+		{
+			return AbilitySystem->UltimateOwedForALethalHit() == ECataclysmAbilitySlot::Ultimate;
+		}
+
+		float Fervour() const
+		{
+			return AbilitySystem->GetNumericAttribute(
+				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute());
 		}
 
 		AActor* Actor = nullptr;
 		UCataclysmAbilitySystemComponent* AbilitySystem = nullptr;
+		UCataclysmSelfBuffSkill* Ultimate = nullptr;
 	};
 
 	/** A blow worth `Damage` from `From` to `To`. */
@@ -128,12 +139,12 @@ namespace CataclysmLethalHitTest
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLethalHitSavedTest,
-	"Cataclysm.LethalHit.ALethalHitLeavesOneHealthAndTheNextTwoSecondsTakeNothing",
+	"Cataclysm.LethalHit.ALethalHitLeavesOneHealthAndTheNextThreeSecondsTakeNothing",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A blow worth five times the pool leaves one health; a blow one second later
- * takes nothing; a blow after the two seconds hurts again.
+ * A blow worth five times the pool leaves one health and owes the Ultimate; a blow
+ * two seconds later takes nothing; a blow after the three seconds hurts again.
  */
 bool FCataclysmLethalHitSavedTest::RunTest(const FString&)
 {
@@ -150,37 +161,35 @@ bool FCataclysmLethalHitSavedTest::RunTest(const FString&)
 	FScopedFighter Ravager(World);
 	Ravager.HoldNothingStopsIt();
 
-	const float SavedAt = World->GetTimeSeconds();
 	Strike(Attacker, Ravager, Pool * 5.0f);
 	TestEqual(TEXT("a blow worth five times the pool leaves one health"),
 			  Ravager.Health(), 1.0f, 0.001f);
-	TestEqual(TEXT("and the next save waits twenty seconds"),
-			  Ravager.AbilitySystem->LethalHitSurvivalAllowedAt() - SavedAt, 20.0f,
-			  0.01f);
+	TestTrue(TEXT("and the Ultimate is still to be used"), Ravager.OwesTheUltimate());
 
-	World->TimeSeconds += 1.0f;
+	World->TimeSeconds += 2.0f;
 	Strike(Attacker, Ravager, 300.0f);
-	TestEqual(TEXT("one second later a blow of 300 takes nothing"),
+	TestEqual(TEXT("two seconds later a blow of 300 takes nothing"),
 			  Ravager.Health(), 1.0f, 0.001f);
 
 	World->TimeSeconds += 1.1f;
 	Strike(Attacker, Ravager, 0.5f);
-	TestEqual(TEXT("and after the two seconds a blow hurts again"),
+	TestEqual(TEXT("and after the three seconds a blow hurts again"),
 			  Ravager.Health(), 0.5f, 0.001f);
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLethalHitUnheldTest,
-	"Cataclysm.LethalHit.WithoutTheIntervalALethalHitKills",
+	"Cataclysm.LethalHit.WithoutTheChoiceOrAReadyUltimateALethalHitKills",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A plain character dies to the blow, and so does one holding only the two
- * seconds: the interval above zero is what says the option is held.
+ * A character with a ready Ultimate and not the choice dies to the blow. So does one with the choice and no Ultimate, one
+ * whose Ultimate is on cooldown, and one that cannot pay its Fervour. THE CONTROL is one with the choice and all of it.
  */
 bool FCataclysmLethalHitUnheldTest::RunTest(const FString&)
 {
 	using namespace CataclysmLethalHitTest;
+	using Resource = UCataclysmClassResourceAttributeSet;
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
@@ -190,16 +199,31 @@ bool FCataclysmLethalHitUnheldTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	FScopedFighter Attacker(World);
-	FScopedFighter Plain(World);
-	FScopedFighter WindowOnly(World);
-	WindowOnly.Hold(
-		{{FName(UCataclysmAbilitySystemComponent::ImmuneAfterLethalHitSecondsStat), 2.0f}});
+	const auto LeftAfterALethalBlow = [&](TFunctionRef<void(FScopedFighter&)> Prepare)
+	{
+		FScopedFighter Struck(World);
+		Struck.HoldNothingStopsIt();
+		Prepare(Struck);
+		Strike(Attacker, Struck, Pool * 5.0f);
+		return Struck.Health();
+	};
 
-	Strike(Attacker, Plain, Pool * 5.0f);
-	Strike(Attacker, WindowOnly, Pool * 5.0f);
-	TestEqual(TEXT("a plain character is killed"), Plain.Health(), 0.0f, 0.001f);
-	TestEqual(TEXT("and so is one holding only the two seconds"),
-			  WindowOnly.Health(), 0.0f, 0.001f);
+	TestEqual(TEXT("control: with the choice and a ready Ultimate one health is left"),
+			  LeftAfterALethalBlow([](FScopedFighter&) {}), 1.0f, 0.001f);
+	TestEqual(TEXT("without the choice the blow kills"), LeftAfterALethalBlow([](FScopedFighter& Who)
+			  { Who.Hold({{FName(UCataclysmAbilitySystemComponent::ImmuneAfterLethalHitSecondsStat), 3.0f}}); }),
+			  0.0f, 0.001f);
+	TestEqual(TEXT("and without an Ultimate"), LeftAfterALethalBlow([](FScopedFighter& Who)
+			  { Who.AbilitySystem->ClearAbility(Who.Ultimate->GetCurrentAbilitySpecHandle()); }), 0.0f, 0.001f);
+	TestEqual(TEXT("and while the Ultimate is on cooldown"), LeftAfterALethalBlow([](FScopedFighter& Who)
+			  {
+				  UCataclysmGameplayAbility::ApplyCooldownEffect(
+					  Who.AbilitySystem, UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Ultimate), 5.0f);
+			  }), 0.0f, 0.001f);
+	TestEqual(TEXT("and with one Fervour less than it costs"), LeftAfterALethalBlow([](FScopedFighter& Who)
+			  { Who.AbilitySystem->SetNumericAttributeBase(Resource::GetClassResourceAttribute(),
+														   Who.Ultimate->FervourCostFor(Who.AbilitySystem) - 1.0f); }),
+			  0.0f, 0.001f);
 	return true;
 }
 
@@ -240,15 +264,16 @@ bool FCataclysmLethalHitTickTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLethalHitIntervalTest,
-	"Cataclysm.LethalHit.TheSaveComesOnceInTwentySecondsAndOnlyForALethalHit",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLethalHitUseTest,
+	"Cataclysm.LethalHit.TheUltimateIsUsedAndPaidForAndTheNextLethalHitKills",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A second lethal hit ten seconds after a save kills; one twenty seconds after
- * is saved again; and a blow that would not kill spends nothing.
+ * The owed Ultimate starts, although the character is stunned, and it costs its Fervour and starts
+ * its cooldown as any use does. A lethal hit after the three seconds then kills, because the Ultimate is not ready. And a
+ * blow that would not kill owes nothing.
  */
-bool FCataclysmLethalHitIntervalTest::RunTest(const FString&)
+bool FCataclysmLethalHitUseTest::RunTest(const FString&)
 {
 	using namespace CataclysmLethalHitTest;
 
@@ -260,30 +285,35 @@ bool FCataclysmLethalHitIntervalTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	FScopedFighter Attacker(World);
-	FScopedFighter Soon(World);
-	FScopedFighter Later(World);
-	FScopedFighter Grazed(World);
-	Soon.HoldNothingStopsIt();
-	Later.HoldNothingStopsIt();
-	Grazed.HoldNothingStopsIt();
+	FScopedFighter Ravager(World);
+	Ravager.HoldNothingStopsIt();
+	if (!TestNotNull(TEXT("an Ultimate"), Ravager.Ultimate))
+	{
+		return false;
+	}
+	const float Cost = Ravager.Ultimate->FervourCostFor(Ravager.AbilitySystem);
+	const float Held = Ravager.Fervour();
 
-	Strike(Attacker, Soon, Pool * 5.0f);
-	Strike(Attacker, Later, Pool * 5.0f);
-	Strike(Attacker, Grazed, 400.0f);
-	TestEqual(TEXT("a blow that would not kill lands in full"), Grazed.Health(),
-			  Pool - 400.0f, 0.001f);
-	TestTrue(TEXT("and spends no save"),
-			 Grazed.AbilitySystem->LethalHitSurvivalAllowedAt() < 0.0f);
+	Strike(Attacker, Ravager, 400.0f);
+	TestEqual(TEXT("a blow that would not kill lands in full"), Ravager.Health(), Pool - 400.0f, 0.001f);
+	TestFalse(TEXT("and owes nothing"), Ravager.OwesTheUltimate());
+	TestFalse(TEXT("so nothing is used"), Ravager.AbilitySystem->UseTheUltimateOwed());
 
-	World->TimeSeconds += 10.0f;
-	Strike(Attacker, Soon, 5.0f);
-	TestEqual(TEXT("ten seconds after a save, a lethal hit kills"), Soon.Health(), 0.0f,
-			  0.001f);
+	UCataclysmSkillEffects::ApplyStun(Attacker.Actor, Ravager.Actor, 2.0f, /*DamageDealt=*/0.0f,
+									  /*bStunIsDesigned=*/true);
+	TestTrue(TEXT("set-up: it is stunned"), UCataclysmSkillEffects::IsStunned(Ravager.Actor));
+	Strike(Attacker, Ravager, Pool * 5.0f);
+	TestEqual(TEXT("set-up: the lethal blow leaves one health"), Ravager.Health(), 1.0f, 0.001f);
+	TestTrue(TEXT("the owed Ultimate is pressed"), Ravager.AbilitySystem->UseTheUltimateOwed());
+	TestTrue(TEXT("and it runs, stunned or not"), Ravager.Ultimate->IsActive());
+	TestFalse(TEXT("nothing is owed any more"), Ravager.OwesTheUltimate());
+	TestTrue(TEXT("control: it costs Fervour"), Cost > 0.0f);
+	TestEqual(TEXT("and its Fervour is paid"), Held - Ravager.Fervour(), Cost, 0.001f);
+	TestTrue(TEXT("and its cooldown has begun"), CataclysmReadyUltimate::CooldownLeft(Ravager.AbilitySystem) > 3.1f);
 
-	World->TimeSeconds += 10.1f;
-	Strike(Attacker, Later, Pool * 5.0f);
-	TestEqual(TEXT("twenty seconds after, one is saved again"), Later.Health(), 1.0f,
-			  0.001f);
+	World->TimeSeconds += 3.1f;
+	Strike(Attacker, Ravager, 5.0f);
+	TestEqual(TEXT("after the three seconds a lethal hit kills"), Ravager.Health(), 0.0f, 0.001f);
 	return true;
 }
 

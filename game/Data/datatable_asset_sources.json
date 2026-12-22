@@ -113,7 +113,7 @@
       "asset": "DT_EnemyModifiers",
       "csv": "EnemyModifiers.csv",
       "rows": 80,
-      "csv_sha256": "deac4f3d3529edc94fc7ff53b438f6f8ef3c398fb81425d6d2288b1b7048d870"
+      "csv_sha256": "451200685fe71fa42ee42dcbe591c9d848c52da2d8545cfa96ffebbc1b504552"
     },
     {
       "asset": "DT_EnemyRarities",
@@ -178,14 +178,14 @@
     {
       "asset": "DT_PassiveEffects",
       "csv": "PassiveEffects.csv",
-      "rows": 1241,
-      "csv_sha256": "5dab426f03b3a419f1e1307662b0c339e5c8833ca5de9057536998da0991fcbd"
+      "rows": 1271,
+      "csv_sha256": "add58ec2fbfe4d90995c252fabc8d0c79371df0beabebd98c2f672f2baa73ffa"
     },
     {
       "asset": "DT_PassiveNodes",
       "csv": "PassiveNodes.csv",
       "rows": 735,
-      "csv_sha256": "abb9f0532a5c0760275720f7b49a1e20d7815bf54da03d924d9265c2ad1de051"
+      "csv_sha256": "642de69a45f01777f49e996f0a15ec9a324bf85d950387e34530ea16feec2efb"
     },
     {
       "asset": "DT_SkillSlots",
@@ -197,7 +197,7 @@
       "asset": "DT_StatusEffects",
       "csv": "StatusEffects.csv",
       "rows": 55,
-      "csv_sha256": "7f6dafd0c3a9ffd2ac084dffc7b69268ba0f249013fdebd86d528c4877795365"
+      "csv_sha256": "183abf79f74a7ffc9f3869f8a940e5b5901f96c7498cce460eceb4ceedbae245"
     },
     {
       "asset": "DT_WeaponMeshes",
@@ -208,8 +208,8 @@
     {
       "asset": "DT_WeaponSkills",
       "csv": "WeaponSkills.csv",
-      "rows": 408,
-      "csv_sha256": "e6df5b1b81c3fa1e0395c03d3c49efb0b78d95b071bc4766126284715c50ae73"
+      "rows": 409,
+      "csv_sha256": "1464210133bcf2f0264d5becf126e0409af7cd79f3814069f635bd59802bb246"
     }
   ]
 }

@@ -284,53 +284,24 @@ public:
 	static float RestoreHealthOnKill(UAbilitySystemComponent* AbilitySystem);
 
 	/**
-	 * How much of a character's maximum health a kill restores AT NO COST, in
-	 * percent. `Ravager_capstone_50`'s third option, Long Hold, is its only
-	 * source. Issue #1515.
+	 * Restore the health a kill restores at no cost, answering how much really arrived: the Soul Collector's Last Breath,
+	 * "Each kill restores 0.5% of your current health per point", `HealthRestoredOnKillOfCurrentPercentStat`.
 	 *
-	 * NOT `HealthRestoredOnKillStat` ABOVE, which Wrung Out's kill buys with
-	 * Fervour and which restores nothing when the Fervour is not there. One
-	 * stat for both would make Long Hold cost Fervour or Wrung Out free.
-	 */
-	static const TCHAR* HealthRestoredOnKillAtNoCostStat;
-
-	/**
-	 * Restore the health a kill restores at no cost, answering how much really
-	 * arrived. Issue #1515.
+	 * NOTHING IS READ FROM THE POOL OR SPENT: this is `RestoreHealthOnKill` without the price, and it heals through the
+	 * same `UCataclysmRegeneration::TopUp`, so it obeys the same ceiling and the same received-healing reductions.
 	 *
-	 * "Killing an enemy restores 5% of your maximum health." NOTHING IS READ
-	 * FROM THE POOL OR SPENT: this is `RestoreHealthOnKill` without the price,
-	 * and it heals through the same `UCataclysmRegeneration::TopUp`, so it
-	 * obeys the same ceiling and the same received-healing reductions.
+	 * IT DOES NOT DECIDE WHETHER THIS CHARACTER KILLED ANYTHING. The death handler on `ACataclysmPlayerCharacter` owns
+	 * that, and calls this BEFORE `RestoreHealthOnKill`: ruled 2026-09-17 under the project owner's delegation, so a kill
+	 * this heals to full leaves Wrung Out nothing to buy, and Wrung Out spends nothing at full health. A follower's kill
+	 * Death's Toll makes the character's calls it too.
 	 *
-	 * IT DOES NOT DECIDE WHETHER THIS CHARACTER KILLED ANYTHING. The death
-	 * handler on `ACataclysmPlayerCharacter` owns that, and calls this BEFORE
-	 * `RestoreHealthOnKill`: ruled 2026-09-17 under the project owner's
-	 * delegation, so a kill this heals to full leaves Wrung Out nothing to buy,
-	 * and Wrung Out spends nothing at full health.
-	 *
-	 * ASKED FOR THROUGH THE PIPELINE WITH THE ATTRIBUTE AS THE FALLBACK, as
-	 * `GainOnMinionDeath` asks and for its reason: the row carries no
-	 * condition, so it is folded into the attribute, and a zero fallback would
-	 * throw it away for an ability system with no stat line recorded.
-	 *
-	 * AND LAST BREATH'S SHARE OF CURRENT HEALTH, since the Soul Collector tree's slice 4 (2026-12-20): "Each kill
-	 * restores 0.5% of your current health per point", `HealthRestoredOnKillOfCurrentPercentStat`. Here, so every kill
-	 * that healed before still heals: the character's own, one a row's action made, and a follower's kill Death's Toll
-	 * makes the character's. BOTH SHARES ARE OF THE HEALTH AT THE KILL, before either heals, and arrive as one
-	 * `TopUp`.
-	 *
-	 * @return the health really restored, which is zero for a character
-	 *         without either option, for one already at full health, and for one
-	 *         with no class resource attribute set
+	 * @return the health really restored, which is zero for a character without the node and for one already at full health
 	 */
 	static float RestoreHealthOnKillAtNoCost(UAbilitySystemComponent* AbilitySystem);
 
 	/**
 	 * How much of a character's CURRENT health a kill restores at no cost, in percent: the Soul Collector's Last Breath,
-	 * "Each kill restores 0.5% of your current health per point". The Soul Collector tree's slice 4 (2026-12-20), which
-	 * moved Last Breath off `HealthRestoredOnKillAtNoCostStat` (a share of maximum health, the Ravager's Long Hold's).
-	 * Read by `RestoreHealthOnKillAtNoCost` with no tags. No attribute.
+	 * "Each kill restores 0.5% of your current health per point". The Soul Collector tree's slice 4 (2026-12-20). Read by `RestoreHealthOnKillAtNoCost` with no tags. No attribute.
 	 */
 	static const TCHAR* HealthRestoredOnKillOfCurrentPercentStat;
 

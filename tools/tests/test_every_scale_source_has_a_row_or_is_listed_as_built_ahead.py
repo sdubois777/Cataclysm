@@ -255,8 +255,11 @@ KNOWN_USED = "debuffs_carried"
 #: AND 68 WITH THE OWNER'S SABOTEUR TREE EDIT (2026-12-21): `minions_held_besides_devices`, the Ritualist's eight nodes and
 #: options. `minions_held` keeps the Necromancer's rows, so none lost its last. 71 sources.
 #: AND 69 WITH THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): `target_neighbours`, Packed Tight's and Bone on Bone's.
-#: AND 70 WITH ITS STAGE 3 (2026-12-22): `percent_nearer_the_centre_of_area`, Heavy Centre's.
-EXPECTED_NAMED_BY_A_ROW = 70
+#: AND 70 WITH THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): `metres_moved_since_melee_attack`, Headlong's, and
+#: `armour_taken_from_enemies`, Rendering Blows'. 73 sources; none lost its last row.
+#: AND 71 WITH BOTH, in the joined branch.
+#: AND 72 WITH THE SINGULARITY'S STAGE 3 (2026-12-22): `percent_nearer_the_centre_of_area`, Heavy Centre's.
+EXPECTED_NAMED_BY_A_ROW = 72
 
 
 def scales_named_by_a_row() -> set[str]:

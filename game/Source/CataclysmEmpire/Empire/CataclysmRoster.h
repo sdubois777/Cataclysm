@@ -97,11 +97,13 @@ public:
 	 * to test stuff that isn't even in the game." Until it, `OrderFor` shuffled all eight alike, so a new character
 	 * usually began against a Cataclysm with nothing behind it -- the owner's Death character drew Famine.
 	 *
-	 * DEMONIC, DEATH AND WAR ARE BUILT. War was in the list as first built and was taken out the same day, the owner
-	 * play-testing: "it put me in the war cataclysm, which as far as i'm aware is not built yet". On 2026-12-03 the
+	 * DEMONIC, DEATH, WAR AND THE VOID ARE BUILT. War was in the list as first built and was taken out the same day, the
+	 * owner play-testing: "it put me in the war cataclysm, which as far as i'm aware is not built yet". On 2026-12-03 the
 	 * owner, asked whether War should count as built now, chose "Count War as built now", and it is in the list again.
-	 * It still has no creatures of its own: a War dungeon is filled with the Demonic ones, dealing War damage. A saved
-	 * run keeps the Cataclysms its record stores;
+	 * THE VOID JOINED ON 2026-12-22, step 7b of the Void plan the owner approved on 2026-12-21. Its caster who pulls
+	 * waits for a model, so the Demonic creatures fill that place and the others it has none of its own for.
+	 *
+	 * A saved run keeps the Cataclysms its record stores;
 	 * a run begun any other way -- a new character's, or a loaded character's whose run could not be read -- draws
 	 * from this list, since `OrderFor` reads it each time, and so does the one Cataclysm the run after a win adds
 	 * (`ActiveAfterAWin`). The run after a win keeps the won run's Cataclysms and the run after a loss keeps the lost

@@ -151,13 +151,14 @@ namespace CataclysmStatTest
 		return Modifier;
 	}
 
-	/** An increase that needs the blow's own snapshot to be AT LEAST this far.
-	 *  The Ravager capstone option Headlong's second clause. #41 */
-	FCataclysmStatModifier IncreasedAfterMovingMetres(float Value, float Metres)
+	/** An increase for every `Metres` moved on foot before the attack, counted
+	 *  for at most `MaxSteps`. Headlong's scale, 2026-12-22. */
+	FCataclysmStatModifier IncreasedPerMetresMoved(float Value, float Metres, int32 MaxSteps)
 	{
 		FCataclysmStatModifier Modifier = Increased(Value);
-		Modifier.Condition = ECataclysmStatCondition::MetresMovedBeforeAttack;
-		Modifier.ConditionValue = Metres;
+		Modifier.Scale = ECataclysmStatScale::PerMetreMovedSinceMeleeAttack;
+		Modifier.ScaleStep = Metres;
+		Modifier.ScaleMaxSteps = MaxSteps;
 		return Modifier;
 	}
 
@@ -795,18 +796,19 @@ bool FCataclysmPipelineMovementStepsTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmStatTest;
 
-	// THREE PREDICATES THAT COMPARE A NUMBER, and all three read AT LEAST.
+	// TWO PREDICATES THAT COMPARE A NUMBER, and both read AT LEAST.
 	// A Bulwark node gives damage reduction "while you have not moved in the
 	// last 2 seconds"; its capstone doubles block "while you have not attacked
-	// in the last 3 seconds"; the Ravager capstone option Headlong gives "your
-	// first melee attack after moving 5 metres" 50% increased damage.
-	// Issue #41, slice 2.
+	// in the last 3 seconds". Issue #41, slice 2.
+	//
+	// AND ONE SCALE BY WHOLE STEPS: the Ravager capstone option Headlong gives 1
+	// for "every 2 metres you have moved on foot", up to 5 (2026-12-22).
 	TArray<FCataclysmStatModifier> Still = {
 		IncreasedWhenStationaryFor(20.0f, 2.0f) };
 	TArray<FCataclysmStatModifier> Quiet = {
 		IncreasedWhenNotAttackedFor(30.0f, 3.0f) };
 	TArray<FCataclysmStatModifier> Walked = {
-		IncreasedAfterMovingMetres(50.0f, 5.0f) };
+		IncreasedPerMetresMoved(10.0f, 2.0f, 5) };
 
 	// BELOW THE THRESHOLD, NOTHING.
 	TestEqual(TEXT("one second still is not two"),
@@ -815,12 +817,12 @@ bool FCataclysmPipelineMovementStepsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("two seconds quiet is not three"),
 		FPipeline::Evaluate(100.0f, Quiet, NoTags, SinceOwnAttack(2.0f)).Final,
 		100.0f, 0.01f);
-	TestEqual(TEXT("four metres is not five"),
-		FPipeline::Evaluate(100.0f, Walked, NoTags, AfterWalking(4.0f)).Final,
+	TestEqual(TEXT("a metre and nine tenths is not one step of two"),
+		FPipeline::Evaluate(100.0f, Walked, NoTags, AfterWalking(1.9f)).Final,
 		100.0f, 0.01f);
 
 	// AT THE THRESHOLD EXACTLY, THE BONUS APPLIES. "At least" is the reading
-	// every one of these three uses, and it matches the window predicates above,
+	// both of these use, and it matches the window predicates above,
 	// which include their last instant. Two predicates disagreeing about their
 	// own boundaries would be worse than either answer.
 	TestEqual(TEXT("exactly two seconds still counts"),
@@ -829,9 +831,12 @@ bool FCataclysmPipelineMovementStepsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("exactly three seconds quiet counts"),
 		FPipeline::Evaluate(100.0f, Quiet, NoTags, SinceOwnAttack(3.0f)).Final,
 		130.0f, 0.01f);
-	TestEqual(TEXT("exactly five metres counts"),
+	TestEqual(TEXT("exactly two metres is one step"),
+		FPipeline::Evaluate(100.0f, Walked, NoTags, AfterWalking(2.0f)).Final,
+		110.0f, 0.01f);
+	TestEqual(TEXT("and five metres are two whole steps"),
 		FPipeline::Evaluate(100.0f, Walked, NoTags, AfterWalking(5.0f)).Final,
-		150.0f, 0.01f);
+		120.0f, 0.01f);
 
 	// AND ABOVE IT, STILL. Unlike a window, none of these runs out: standing
 	// still longer does not stop the character being still.
@@ -841,11 +846,11 @@ bool FCataclysmPipelineMovementStepsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and a minute quiet"),
 		FPipeline::Evaluate(100.0f, Quiet, NoTags, SinceOwnAttack(60.0f)).Final,
 		130.0f, 0.01f);
-	TestEqual(TEXT("and a hundred metres"),
+	TestEqual(TEXT("and a hundred metres count for five steps, the most"),
 		FPipeline::Evaluate(100.0f, Walked, NoTags, AfterWalking(100.0f)).Final,
 		150.0f, 0.01f);
 
-	// A NEGATIVE READING IS REFUSED BY ALL THREE, because it means no character
+	// A NEGATIVE READING IS REFUSED BY BOTH AND COUNTED BY NO STEP, because it means no character
 	// was read rather than a character that has done nothing.
 	TestEqual(TEXT("an unknown standing-still reading is refused"),
 		FPipeline::Evaluate(100.0f, Still, NoTags, Stationary(-1.0f)).Final,
@@ -857,20 +862,11 @@ bool FCataclysmPipelineMovementStepsTest::RunTest(const FString& Parameters)
 		FPipeline::Evaluate(100.0f, Walked, NoTags, AfterWalking(-1.0f)).Final,
 		100.0f, 0.01f);
 
-	// A DISTANCE OF ZERO IS A REAL ANSWER AND NOT AN UNKNOWN ONE, which is why
-	// the unknown value is -1 rather than 0. A blow struck without walking a
-	// step measured nothing walked, and a node asking for five metres refuses
-	// it, while a node asking for none would be satisfied.
-	TArray<FCataclysmStatModifier> AnyDistance = {
-		IncreasedAfterMovingMetres(50.0f, 0.0f) };
-	TestEqual(TEXT("a blow after no walking is refused by a five-metre node"),
+	TestEqual(TEXT("and a blow after no walking gains nothing"),
 		FPipeline::Evaluate(100.0f, Walked, NoTags, AfterWalking(0.0f)).Final,
 		100.0f, 0.01f);
-	TestEqual(TEXT("and satisfies one asking for no distance at all"),
-		FPipeline::Evaluate(100.0f, AnyDistance, NoTags, AfterWalking(0.0f)).Final,
-		150.0f, 0.01f);
 
-	// THE THREE PREDICATES ARE INDEPENDENT, so a state that knows one and not
+	// THE TWO PREDICATES ARE INDEPENDENT, so a state that knows one and not
 	// the others answers each on its own merits rather than returning early.
 	FCataclysmStatConditions StillButNeverAttacked = Stationary(5.0f);
 	TestEqual(TEXT("standing still is judged when the attack clock is unknown"),
@@ -882,7 +878,7 @@ bool FCataclysmPipelineMovementStepsTest::RunTest(const FString& Parameters)
 
 	// AND A THRESHOLD OF NOTHING IS REFUSED WHEN THE DATA IS CHECKED rather
 	// than quietly granting the bonus to everybody. `ValidateModifier` is what
-	// data import calls. All three valued predicates are checked, because a
+	// data import calls. Both valued predicates are checked, because a
 	// bound added for one and forgotten for the others is the likely mistake.
 	TestTrue(TEXT("zero seconds still is reported as illegal"),
 		!FPipeline::ValidateModifier(
@@ -896,12 +892,6 @@ bool FCataclysmPipelineMovementStepsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and a negative one"),
 		!FPipeline::ValidateModifier(
 			IncreasedWhenNotAttackedFor(30.0f, -3.0f)).IsEmpty());
-	TestTrue(TEXT("zero metres walked is reported as illegal"),
-		!FPipeline::ValidateModifier(
-			IncreasedAfterMovingMetres(50.0f, 0.0f)).IsEmpty());
-	TestTrue(TEXT("and a negative one"),
-		!FPipeline::ValidateModifier(
-			IncreasedAfterMovingMetres(50.0f, -5.0f)).IsEmpty());
 
 	TestTrue(TEXT("real thresholds are not"),
 		FPipeline::ValidateModifier(
@@ -909,7 +899,7 @@ bool FCataclysmPipelineMovementStepsTest::RunTest(const FString& Parameters)
 		&& FPipeline::ValidateModifier(
 			IncreasedWhenNotAttackedFor(30.0f, 3.0f)).IsEmpty()
 		&& FPipeline::ValidateModifier(
-			IncreasedAfterMovingMetres(50.0f, 5.0f)).IsEmpty());
+			IncreasedPerMetresMoved(10.0f, 2.0f, 5)).IsEmpty());
 
 	return true;
 }

@@ -1848,6 +1848,9 @@ int32 UCataclysmEnemyModifiers::TimedStep(AActor* Character, float StepSeconds)
 
 	Acted += EnemyModifiersDeathClocksFor(Wearer, StepSeconds);
 
+	// AND THE VOID'S, ON EVERY CHARACTER: what they do to this one, and what this one's own do. 2026-12-22.
+	Acted += FCataclysmVoidModifiers::Step(Wearer, StepSeconds);
+
 	ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Character);
 	if (Enemy == nullptr || Enemy->ModifierRows.IsEmpty())
 	{
@@ -2737,6 +2740,9 @@ bool UCataclysmEnemyModifiers::NoteDeathOfACarrier(AActor* Dying)
 
 	// AND WAR'S 1 ON 1 ENDS WITH ITS CARRIER: the ring comes down, and a warning still running never forms.
 	EndOneOnOne(Enemy);
+
+	// AND THE VOID'S FIELD, RIFTS AND PATCHES END WITH IT, and its Event Horizon opens. 2026-12-22.
+	FCataclysmVoidModifiers::OnDeath(Enemy);
 
 	// -- Final Curse ------------------------------------------------------
 	// "UPON DEATH, CURSE THE PLAYER", whoever or whatever killed it and wherever the player stands: the row names no

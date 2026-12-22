@@ -4,6 +4,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Components/CapsuleComponent.h"
@@ -13,6 +14,7 @@
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Misc/ScopeExit.h"
 
 namespace CataclysmMovementPlaces
 {
@@ -187,6 +189,23 @@ void UCataclysmMovement::BlinkThroughEnemiesAutomatically(AActor* Mover, const F
 	Mover->SetActorLocation(Place, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
 }
 
+void UCataclysmMovement::BringBackFromWhereItMayNotEnd(AActor* Mover, const FVector& From)
+{
+	const FVector Ended = Mover ? Mover->GetActorLocation() : From;
+	if (!Mover || Ended.Equals(From))
+	{
+		return;
+	}
+	// ASKED FROM WHERE IT BEGAN, because leaving an arena is asked of a character that stands inside it.
+	Mover->SetActorLocation(From, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	if (AutomaticMoveMayEndAt(Mover, Ended))
+	{
+		Mover->SetActorLocation(Ended, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+		return;
+	}
+	NoteRelocatedInstantly(Mover, Ended);
+}
+
 void UCataclysmMovement::PlaceBeside(AActor* Mover, const AActor* Creature)
 {
 	if (!Mover || !Creature)
@@ -324,6 +343,19 @@ bool UCataclysmMovement::MoveWithoutSticking(AActor* Actor, const FVector& Delta
 	{
 		return false;
 	}
+	// NOT ON FOOT: a leap, a charge, a shove, a pull or a drag. The steps before it are counted first, and it is not.
+	CountStepsHere(Actor);
+	ON_SCOPE_EXIT
+	{
+		const ACataclysmCharacterBase* Moved = Cast<ACataclysmCharacterBase>(Actor);
+		UCataclysmAbilitySystemComponent* Its =
+			Moved ? Cast<UCataclysmAbilitySystemComponent>(Moved->GetAbilitySystemComponent()) : nullptr;
+		if (Its && Its->AreStepsCounted())
+		{
+			Its->CountStepsTo(Actor->GetActorLocation(), /*bOnFoot=*/false);
+			Its->bMovedNotOnFootSinceTheLastSample = true;
+		}
+	};
 	FHitResult Hit;
 	const ACharacter* Character = Cast<ACharacter>(Actor);
 	UCharacterMovementComponent* Movement = Character ? Character->GetCharacterMovement() : nullptr;
@@ -346,6 +378,18 @@ bool UCataclysmMovement::MoveWithoutSticking(AActor* Actor, const FVector& Delta
 	// A BODY IS OF THE PAWN'S KIND, whichever side it is on, and nothing else in the game is.
 	const UPrimitiveComponent* StoppedBy = Hit.GetComponent();
 	return !StoppedBy || StoppedBy->GetCollisionObjectType() != ECC_Pawn;
+}
+
+void UCataclysmMovement::CountStepsHere(AActor* Character, const bool bStart)
+{
+	const ACataclysmCharacterBase* Base = Cast<ACataclysmCharacterBase>(Character);
+	UCataclysmAbilitySystemComponent* Cataclysm =
+		Base ? Cast<UCataclysmAbilitySystemComponent>(Base->GetAbilitySystemComponent()) : nullptr;
+	if (Cataclysm && (bStart || Cataclysm->AreStepsCounted()))
+	{
+		Cataclysm->CountStepsTo(Base->GetActorLocation(), !Cataclysm->bCarriedAtTheLastSample
+															  && !UCataclysmMovementSkill::IsCarriedByASkill(Base));
+	}
 }
 
 void UCataclysmMovement::NoteRelocatedInstantly(AActor* Character, const FVector& From)
@@ -383,6 +427,12 @@ void UCataclysmMovement::SampleStep(ACataclysmCharacterBase* Character)
 	// first sample starts both.
 	Cataclysm->NoteTravelSampleAt(Now);
 
+	// AND ITS STEPS, APART FROM THE METRES BELOW, which hold a leap, a charge and a shove as well: Headlong counts what was
+	// "moved on foot" (2026-12-22).
+	CountStepsHere(Character, /*bStart=*/true);
+	Cataclysm->bCarriedAtTheLastSample = UCataclysmMovementSkill::IsCarriedByASkill(Character);
+	Cataclysm->bMovedNotOnFootSinceTheLastSample = false;
+
 	if (!Cataclysm->HasSampledLocation())
 	{
 		// NOTHING TO COMPARE AGAINST YET. Remember where it is and report standing
@@ -403,7 +453,7 @@ void UCataclysmMovement::SampleStep(ACataclysmCharacterBase* Character)
 
 	if (Metres >= MovedMetresThreshold)
 	{
-		Cataclysm->NoteMovedMetres(Metres);
+		Cataclysm->NoteMovedMetres(Metres, /*bOnFoot=*/false);
 	}
 	else
 	{

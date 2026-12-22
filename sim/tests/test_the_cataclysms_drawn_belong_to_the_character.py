@@ -163,18 +163,18 @@ class TestTheSeedIsTheCharacter:
         every campaign irreproducible between runs while every test above still
         passed. Hence one hard-coded expected draw.
 
-        THREE BUILT SINCE 2026-12-03, when the owner chose "Count War as built
-        now". With every Cataclysm built the draw is the one this test pinned
-        before the ruling of 2026-11-26, unchanged; with the three that are
-        built, it is that draw with War, Death and Demonic moved to the front in
-        the order it gave them. (From 2026-11-26 to 2026-12-03 only Death and
-        Demonic were built, and the default draw began Death, Demonic, Chaos.)"""
+        FOUR BUILT SINCE 2026-12-22, when the Void joined. With every
+        Cataclysm built the draw is the one this test pinned before the ruling
+        of 2026-11-26, unchanged; with the four that are built, it is that draw
+        with War, Void, Death and Demonic moved to the front in the order it
+        gave them. (From 2026-12-03 the default draw began War, Death, Demonic,
+        and from 2026-11-26 it began Death, Demonic, Chaos.)"""
         everything_built = replace(TuningConfig(), BUILT_CATACLYSMS=ROSTER)
         assert cataclysm_order_for(everything_built, 0) == (
             "Chaos", "Famine", "War", "Void", "Death", "Demonic", "Celestial",
             "Pestilence")
         assert cataclysm_order_for(TuningConfig(), 0) == (
-            "War", "Death", "Demonic", "Chaos", "Famine", "Void", "Celestial",
+            "War", "Void", "Death", "Demonic", "Chaos", "Famine", "Celestial",
             "Pestilence")
 
 

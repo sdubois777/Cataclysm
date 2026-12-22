@@ -792,19 +792,14 @@ public:
 	float PayHitFervourFor(AActor* Firer, float& StatedPaidThisUse) const;
 
 	/**
-	 * How far the character had moved since its own last attack when this skill
-	 * was last used, in metres. Issue #41, slice 2.
+	 * How far the character had moved on foot since its own last melee attack when
+	 * this skill was last used, in metres. Issue #41, slice 2.
 	 *
-	 * WHAT IT IS FOR. Headlong, option 3 of the Ravager capstone at 25 points,
-	 * reads "your first melee attack after moving 5 metres deals 50% increased
-	 * damage". That asks about the attack rather than about this instant, so the
-	 * distance is measured when the skill is paid for and travels with the blow,
-	 * the way the health cost above does.
-	 *
-	 * "FIRST" IS THE RESET RATHER THAN A FLAG. Paying for a skill reads the tally
-	 * the character has been keeping and then clears it, so the next use reads
-	 * whatever has been walked since this one and the second attack in a row
-	 * reads about nothing.
+	 * WHAT IT IS FOR. Headlong, option 3 of the Ravager capstone at 25 points:
+	 * "Each melee attack reaches 1 metre further for every 2 metres you have moved
+	 * on foot since your last one, up to 5 metres" (2026-12-22). That asks about
+	 * the attack rather than about this instant, so the distance is measured when
+	 * the skill is paid for. `MeleeReachBonusCm` reads it while the attack runs.
 	 *
 	 * IT OUTLIVES THE CAST THAT WROTE IT, for the reason the health cost does: an
 	 * ability is instanced per actor, and a projectile that lands seconds later
@@ -814,7 +809,7 @@ public:
 	 *
 	 * -1 MEANS THE SKILL HAS NOT BEEN USED YET, or that there was no ability
 	 * system component of this project's own to ask. Zero means it was used and
-	 * the character had not moved since its own last attack.
+	 * the character had not moved since its own last melee attack.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	float LastMetresMovedBeforeUse = -1.0f;
@@ -1194,6 +1189,9 @@ public:
 
 	/** Whether this is a movement skill, by its shape or by its slot. A press of one ends the skill-use slow. */
 	bool IsAMovementSkill() const;
+
+	/** Whether this is a melee attack that no Movement skill makes: a strike carrying `Type.Melee`. Headlong, 2026-12-22. */
+	bool IsAMeleeAttackOnFoot() const;
 
 	/**
 	 * Whether a press of this skill is never kept waiting by another skill in use: a movement skill, or an aura. The

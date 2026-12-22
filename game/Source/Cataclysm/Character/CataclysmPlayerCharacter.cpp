@@ -1946,12 +1946,9 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			bCreditedAsAKill = UCataclysmFervour::CreditAFollowersKill(Acting, this, Notice);
 		}
 
-		// AND LONG HOLD, BEFORE WRUNG OUT BELOW CAN BUY ANYTHING. Issue #1515.
-		// AND THE SOUL COLLECTOR'S LAST BREATH, a share of current health, in the same call since the Soul Collector
-		// tree's slice 4 (2026-12-20).
-		// `Ravager_capstone_50`'s third option: "Killing an enemy restores 5% of
-		// your maximum health." A kill is this character's kill as above, its
-		// damage over time's included.
+		// AND THE SOUL COLLECTOR'S LAST BREATH, BEFORE WRUNG OUT BELOW CAN BUY ANYTHING: health a kill restores at no
+		// cost. AND THE RAVAGER'S LONG HOLD, whose held-back damage a kill takes from. A kill is this character's kill as
+		// above, its damage over time's included.
 		//
 		// A MINION'S KILL IS NOT ONE OF THEM UNLESS CONDUIT IS TAKEN, since
 		// 2026-09-17. It was until then, because a minion's blow was credited to
@@ -1968,6 +1965,10 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		if (Notice.Killer == this && Notice.Victim)
 		{
 			UCataclysmFervour::RestoreHealthOnKillAtNoCost(Acting);
+			if (Acting)
+			{
+				Acting->RemoveHeldBackDamageForAKill(Notice.Victim);
+			}
 
 			// AND THE SHADOW'S CLEAN KILL, FOR A KILL BY A CRITICAL STRIKE (a tick of damage over time is never one): the
 			// Death trees' slice C4a (2026-11-25). Beside the restoration above, which costs nothing as this does.

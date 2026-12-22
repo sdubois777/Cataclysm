@@ -404,10 +404,10 @@ float UCataclysmSkillTemplate::GetDamagePercent() const
 	// issue #2875, "No damage unless stated (Recommended)": an aura deals damage only if its description says so. Until
 	// then this fell through to the slot below, and five Aura-slot rows whose sentences mention no damage -- Exposing
 	// Light, Miasma, Pall of Ending, Unreason, Gnawing Want -- dealt the slot's 25% of weapon damage a second to
-	// everything in 10 metres, and Undertow its 150% every six seconds. Each is now its effect alone: the poison, the
-	// curse, the pull, the ally bonus. An aura that deals damage states it in its row's Damage Percent, as Conflagration
-	// states its 10% a second (#2869) and Living Pyre its 66.67% a pulse, the Ultimate's 400% spread over its six
-	// pulses (ruled 2026-11-24 on #2875).
+	// everything in 10 metres, and Undertow (a Corrupted Stalker's own since 2026-12-22) its 150% every six seconds.
+	// Each is now its effect alone: the poison, the curse, the pull, the ally bonus. An aura that deals damage states
+	// it in its row's Damage Percent, as Conflagration states its 10% a second (#2869) and Living Pyre its 66.67% a
+	// pulse, the Ultimate's 400% spread over its six pulses (ruled 2026-11-24 on #2875).
 	//
 	// THE SHAPE AND NOT THE SLOT, so the rule holds for an aura on any key and for Living Pyre, an aura made for the
 	// Ultimate slot. A Support aura's slot figure was already nought, so nothing changes for those four.
@@ -607,25 +607,28 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		PayHealthCost();
 	}
 
-	// AND HOW FAR THE CHARACTER HAD MOVED BEFORE THIS USE, READ AND THEN CLEARED.
-	// Issue #41, slice 2. Headlong asks about "your first melee attack after
-	// moving 5 metres", which is a question about this use rather than about the
-	// instant a blow resolves: a swing lands after its wind-up and a projectile
-	// lands later still, by which time the character has walked further.
+	// AND HOW FAR THE CHARACTER HAD MOVED ON FOOT BEFORE THIS USE, READ AND THEN
+	// CLEARED. Issue #41, slice 2. Headlong lengthens a melee attack by the metres
+	// moved since the one before, which is a question about this use rather than
+	// about the instant a blow resolves: a swing lands after its wind-up, by which
+	// time the character has walked further.
 	//
 	// A DIRECT CALL RATHER THAN THROUGH THE SKILL-USED NOTICE ABOVE, because that
 	// notice returns at once when nothing is listening, and this has to happen
 	// whether anything listens or not.
 	//
-	// CLEARING IT HERE IS WHAT MAKES THE NEXT ATTACK THE FIRST ONE. The
-	// character's tally starts again from this moment, so a second attack reads
-	// about nothing unless the character walked again in between.
+	// ONLY A MELEE ATTACK THAT IS NO MOVEMENT SKILL CLEARS IT, since 2026-12-22: "since your last one" is said of melee
+	// attacks, so a spell between two of them costs none of the run.
 	if (UCataclysmAbilitySystemComponent* Cataclysm = bFreeRepeat ? nullptr
 			: Cast<UCataclysmAbilitySystemComponent>(
 				GetAbilitySystemComponentFromActorInfo()))
 	{
-		LastMetresMovedBeforeUse = Cataclysm->MetresMovedSinceOwnAttack();
+		LastMetresMovedBeforeUse = Cataclysm->MetresMovedSinceMeleeAttack();
 		Cataclysm->NoteOwnAttack();
+		if (IsAMeleeAttackOnFoot())
+		{
+			Cataclysm->NoteMeleeAttackBegan();
+		}
 
 		// AND THE NEXT-USE CHARGES THIS USE SPENDS, here for the reason the
 		// tally above is: spent when the use is paid for, ruled 2026-09-24.
@@ -1164,6 +1167,13 @@ bool UCataclysmSkillTemplate::CastDelayHoldsItsCaster() const
 bool UCataclysmSkillTemplate::IsAMovementSkill() const
 {
 	return Shape() == ECataclysmSkillShape::Movement || GetDesignedSlot() == ECataclysmAbilitySlot::Movement;
+}
+
+bool UCataclysmSkillTemplate::IsAMeleeAttackOnFoot() const
+{
+	const FGameplayTag MeleeTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Melee")), /*ErrorIfNotFound=*/false);
+	return Shape() == ECataclysmSkillShape::Strike && !IsAMovementSkill() && MeleeTag.IsValid()
+		&& SkillTags.HasTag(MeleeTag);
 }
 
 bool UCataclysmSkillTemplate::NeverWaitsForAnotherSkill() const
@@ -1729,7 +1739,8 @@ FString UCataclysmSkillTemplate::PressRefusalLine(const UAbilitySystemComponent*
 					: FString(TEXT("charges unread"));
 
 	const bool bLocked = Cataclysm && GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack
-		&& Cataclysm->StatForSkill(FName(UCataclysmSkillSlots::LockedStat), SkillTags, 0.0f) > 0.0f;
+		&& (Cataclysm->StatForSkill(FName(UCataclysmSkillSlots::LockedStat), SkillTags, 0.0f) > 0.0f
+			|| FCataclysmVoidModifiers::OnlyTheBasicAttackFor(Who));
 
 	// AND, FOR A TRAP SKILL, WHETHER ITS TRAP CAN BE PLACED, which `CanActivateAbility` asks since the Saboteur
 	// rework's slice (a) (2026-12-02): its reserve against the pool's room.
@@ -1867,6 +1878,12 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 			{
 				return false;
 			}
+			// AND THE VOID'S ENEMY MODIFIERS, which leave only the basic attack: a Nullification Field, corrupted ground,
+			// or madness with no minion to turn on the player. 2026-12-22. The skill bar asks the same function.
+			if (FCataclysmVoidModifiers::OnlyTheBasicAttackFor(Cataclysm->GetAvatarActor()))
+			{
+				return false;
+			}
 		}
 	}
 
@@ -1887,8 +1904,15 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// rule's copy did not. Beside the lock, for the lock's reason. THE BASIC ATTACK IS INCLUDED: every caller of
 	// `UCataclysmBasicAttack::Swing` asks `MaySwing`, the same question, first. NOT A CAST NAMING ITS CASTER (Q1): a
 	// gadget, trap or Tyrant's Minion casting in the player's name asks its own `CannotAct`; read as Withered Touch reads it.
+	// NOR AN ULTIMATE A LETHAL HIT USES (Nothing Stops It, 2026-12-22): its sentence has no exception for a stunned
+	// character, and a hit that kills often stuns. The two questions further down about a swing drawn back and a sunk
+	// character are not asked of it either, because the skill they are about is ended before it is used.
+	const UCataclysmAbilitySystemComponent* Hit = Cast<const UCataclysmAbilitySystemComponent>(
+		ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr);
+	const bool bForALethalHit =
+		Hit && Hit->IsUltimateForALethalHit() && GetDesignedSlot() == ECataclysmAbilitySlot::Ultimate;
 	const AActor* HardStopped = ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar();
-	if (FreeRepeatCastBy.IsExplicitlyNull()
+	if (!bForALethalHit && FreeRepeatCastBy.IsExplicitlyNull()
 		&& (UCataclysmSkillEffects::CannotAct(HardStopped) || UCataclysmFear::IsFeared(HardStopped)))
 	{
 		return false;
@@ -1978,7 +2002,7 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// ONLY WHEN THE ROW SAYS SO. Backswing is held the same way and states
 	// nothing here, because its own text says only "you cannot move while
 	// holding".
-	if (UCataclysmStrikeSkill::AHeldSwingForbids(
+	if (!bForALethalHit && UCataclysmStrikeSkill::AHeldSwingForbids(
 			ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar(),
 			TEXT("Acting")))
 	{
@@ -1988,7 +2012,7 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 	// A SUNK CHARACTER USES NO OTHER SKILL, ITS BASIC ATTACK INCLUDED (Q16 of Barrow Leap's held sink, DTH-GS-M-4,
 	// 2026-12-13). Its own leap is running, so the engine never asks it to activate again here; its burst is a release.
 	// AND ONE INSIDE AN ENEMY THE SAME WAY (Under Its Skin, 2026-12-22), which `IsSinking` answers for as well.
-	if (UCataclysmMovementSkill::IsSinking(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar()))
+	if (!bForALethalHit && UCataclysmMovementSkill::IsSinking(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar()))
 	{
 		return false;
 	}
@@ -6519,7 +6543,12 @@ float UCataclysmSkillTemplate::MeleeReachBonusCm() const
 	// the new-code drawbacks' slice 6, 2026-12-18) is the centimetres stat below
 	// nothing. Its floor is applied to the whole reach, in
 	// `WithMeleeReachBonusCm`, not here, because the floor is a share of the reach.
-	const float Metres = Mine->StatForSkill(FName(MeleeReachMetresStat), SkillTags, 0.0f);
+	// AND HEADLONG'S METRES ARE A ROW OF THE SAME STAT, scaled by what was moved on foot before THIS attack (2026-12-22).
+	// SAID ONLY WHILE THE ATTACK RUNS: the figure stays on the skill after its use, and between two uses this is asked for
+	// how near to a clicked enemy the character walks, which is the ordinary reach. Never for a Movement skill.
+	const float MovedOnFoot = IsActive() && IsAMeleeAttackOnFoot() ? LastMetresMovedBeforeUse : -1.0f;
+	const float Metres = Mine->StatForSkill(FName(MeleeReachMetresStat), SkillTags, 0.0f, /*SkillHealthCostPercent=*/-1.0f,
+											FCataclysmBlowContext(), /*MetresMovedBeforeBlow=*/MovedOnFoot);
 	const float Centimetres =
 		Mine->StatForSkill(FName(MeleeReachCentimetresStat), SkillTags, 0.0f);
 	const float FromTheStat = Metres * 100.0f + Centimetres;
@@ -7810,7 +7839,14 @@ void UCataclysmSkillTemplate::TakeHealthCost(UAbilitySystemComponent* AbilitySys
 			: 0.0f;
 
 	const float Deferred = DeferredByShare + Unpayable;
-	const float Immediate = Cost - Deferred;
+
+	// A CHARACTER THAT TAKES NO DAMAGE IS NOT KILLED BY WHAT ITS OWN SKILL COSTS, 2026-12-22: the cost leaves it 1 health.
+	// Nothing Stops It leaves its holder 1 health and uses the Ultimate at once, so without this an Ultimate that costs a
+	// share of maximum health would kill the character it saves.
+	const UCataclysmAbilitySystemComponent* Payer = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	const float Immediate = Payer && Payer->IsDamageImmune()
+		? FMath::Min(Cost - Deferred, FMath::Max(0.0f, Current - LeastHealthAfterCurrentHealthCost))
+		: Cost - Deferred;
 
 	// AND THE LOG SAYS WHAT A SKILL CHARGED, WHICH IT DID NOT UNTIL ISSUE #1112.
 	//

@@ -393,6 +393,9 @@ void ACataclysmCharacterBase::RegenerationStep()
 			// Collector tree's slice 4, 2026-12-20), and the fourth vow's faster recovery of running cooldowns (the Death
 			// trees' slice C3d). Its return value is dropped as every call above it is.
 			Returning->FervourThresholdStep(UCataclysmRegeneration::StepSeconds);
+
+			// AND THRONGED'S: the Ultimate's cooldown stands still but for what the enemies near take off (2026-12-22).
+			Returning->StepUltimateCooldown();
 		}
 
 		// AND THE SOUL COLLECTOR'S SIPHON (the Death trees' slice C2, 2026-11-25): who is in it, what each member

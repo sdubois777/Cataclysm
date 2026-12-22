@@ -1296,7 +1296,8 @@ def test_the_multiclassing_check_fires_when_a_two_hander_is_designed_for_all_eig
 
 def _designed_damage_types_by_weapon_type():
     """Every weapon type's designed damage types, read off the weapon skill
-    matrix. The auras' rows, weapon type "All", are not a weapon."""
+    matrix. The auras' rows, weapon type "All", are not a weapon, and nor is a
+    Corrupted Stalker's own row, "Stalker"."""
     import csv
     import pathlib
     path = (pathlib.Path(__file__).resolve().parents[2] / "game" / "Data"
@@ -1306,7 +1307,7 @@ def _designed_damage_types_by_weapon_type():
     designed: dict[str, set[str]] = {}
     with path.open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
-            if row["WeaponType"] != "All":
+            if row["WeaponType"] not in ("All", "Stalker"):
                 designed.setdefault(row["WeaponType"], set()).add(row["DamageType"])
     return designed
 

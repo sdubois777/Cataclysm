@@ -172,11 +172,11 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * a gadget or a creature it lands on is not saved. The owner's ruling of 2026-12-21 for Thorns of Glass: "thorns of
 	 * glass is still ridiculous. I think we just need to make it so it can't kill you."
 	 *
-	 * SET IN ONE PLACE: `UCataclysmRetaliation::StrikeBack`. The effect is stamped with
-	 * `UCataclysmSkillEffects::CannotKillThePlayerDataName`, and `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`
+	 * SET IN TWO PLACES: `UCataclysmRetaliation::StrikeBack`, and an echo of Echoes of the Void (`FCataclysmVoidModifiers`,
+	 * 2026-12-22). The effect is stamped with `UCataclysmSkillEffects::CannotKillThePlayerDataName`, and `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`
 	 * reads it as the first of its saves from a lethal blow, so a save that costs something (a cooldown, the Fervour
 	 * pool, the Demon King's reprieve) is never spent on a blow that could not have killed. A hit only: a damage over
-	 * time tick is not saved by it, which is why `StrikeBack` also carries no ailment chance. AND THE WHOLE BLOW LANDS AT
+	 * time tick is not saved by it, which is why both also carry no ailment chance. AND THE WHOLE BLOW LANDS AT
 	 * ONCE on the player: no share of it is delayed (`UCataclysmDelayedDamage`) and none becomes Bleeding
 	 * (`UCataclysmDamageConversion`), because either could kill afterwards. Ruled by the coordinating session that day.
 	 */
@@ -617,23 +617,24 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	float SkillHealthCostPercent = -1.0f;
 
 	/**
-	 * How far the attacker had moved since its own last attack when the skill
-	 * behind this blow was paid for, in metres. Issue #41, slice 2.
+	 * How far the attacker had moved on foot since its own last melee attack when
+	 * the skill behind this blow was paid for, in metres. Issue #41, slice 2.
 	 *
 	 * HERE FOR THE REASON THE SKILL'S COST ABOVE IS. It belongs to the skill and
 	 * to the moment it was used, and `UCataclysmSkillEffects::ApplyHit` receives
 	 * the skill's tags rather than the skill, so the number has to travel with the
-	 * blow. Headlong's "first melee attack after moving 5 metres" reads it.
+	 * blow, for a damage row scaled by it. No row is today: Headlong reads the
+	 * same figure for the attack's reach, off the skill itself.
 	 *
 	 * NOT THE DISTANCE TO THE TARGET, which the hit notice carries separately
 	 * under that name.
 	 *
 	 * -1 IS THE ORDINARY CASE. A creature's attack, a minion's blow and a burning
-	 * patch of ground never had a skill behind them, and each correctly refuses a
-	 * condition about how far a skill's user had walked.
+	 * patch of ground never had a skill behind them, and each is worth nothing to a
+	 * scale by how far a skill's user had walked.
 	 *
 	 * ZERO IS A REAL ANSWER, so it cannot be the sentinel: it means the attacker
-	 * had not moved since its own last attack.
+	 * had not moved on foot since its own last melee attack.
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
 	float MetresMovedBeforeBlow = -1.0f;
@@ -645,7 +646,7 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 *
 	 * NOT `MetresMovedBeforeBlow` ABOVE, AND THAT FIELD IS UNTOUCHED. That one
 	 * is the distance walked BEFORE the skill was pressed and belongs to
-	 * Headlong and to the condition `metres_moved_before_attack`. This is the
+	 * Headlong and to the scale `metres_moved_since_melee_attack`. This is the
 	 * ground the skill itself covered AFTER the press. A scale on the field
 	 * above would have paid a charge for walking up to the press.
 	 *
