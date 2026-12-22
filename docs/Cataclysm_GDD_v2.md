@@ -768,6 +768,10 @@ Every skill deals a percentage of **weapon damage**, which means the weapon's ow
 
   
 
+**AN ULTIMATE THAT STRIKES MANY TIMES AND KEEPS ITS USER FROM ATTACKING DEALS 450% FOR EVERY SECOND IT LASTS**, to an enemy that takes every strike. The owner's ruling of 2026-12-21, after they had found that such an Ultimate "does basically nothing, which feels pretty bad considering the cost": all its strikes together dealt about what one hit of the slot's 400% deals, although its user can use nothing but movement skills and auras until it ends. **Many Arms, the Void whip's Ultimate, is the only one built so yet**: nine lashes of 200% in 4 seconds, 1,800% to one enemy. The older ones keep their figures until their own change is built. An Ultimate that leaves its user free to attack keeps its figure, because its damage comes on top of theirs. `docs/DECISIONS.md`, 2026-12-21.
+
+  
+
 **IT USED TO BE THE OTHER WAY ROUND AND THAT IS WHY THE TABLE READS AS IT DOES.** A skill had no damage figure of its own: `game/Data/SkillSlots.csv` held one per slot and the game applied it to whatever skill sat there. That worked while a skill could only go in the slot it was designed for. Once any skill may go in any slot it stops working, because a skill's power would follow the key rather than the skill. Decided 2026-08-22.
 
   
@@ -794,7 +798,7 @@ Two things limit how often a skill is used: a cooldown in seconds, and a mana co
 
   
 
-**The table below is the slots' reference figures, not what a skill pays.** It is what a typical skill in each slot was designed around, and the pricing method is built on it: a damage skill pressed on cooldown spends 10 mana a second, the Heavy Attack 10 for every second of its use at the weapon's own attack speed (the slot's reference: 12 for a use of 1.5 swings; 2026-12-16), and an Ultimate is priced against a 400% hit over a 6 m area at 150 mana and 20 seconds. The method, its constants and every judgement made on top of it are in `docs/DECISIONS.md` (2026-12-03) and `tools/skill_costs.py`. The game still falls back to a slot's figure for a skill stating none; since that ruling no named skill outside the Aura slot does. **A skill whose damage is set per skill (the Heavy slot, so far) is priced from its budget rather than from its hit**, so two skills worth the same cost the same and a skill does not also save mana for the hit it gave up; the slot's average cost stays where it was. **A ground counts for half its duration**, since an enemy does not stand in it the whole time; that is a judgement, made with the per-skill damage ruling.
+**The table below is the slots' reference figures, not what a skill pays.** It is what a typical skill in each slot was designed around, and the pricing method is built on it: a damage skill pressed on cooldown spends 10 mana a second, the Heavy Attack 10 for every second of its use at the weapon's own attack speed (the slot's reference: 12 for a use of 1.5 swings; 2026-12-16), and an Ultimate is priced against a 400% hit over a 6 m area at 150 mana and 20 seconds. An Ultimate that deals 450% a second (above) costs what one hit of 400% over its own reach costs, however often it strikes: 234 mana and 31.3 seconds for Many Arms, the only one so far (2026-12-21). The method, its constants and every judgement made on top of it are in `docs/DECISIONS.md` (2026-12-03) and `tools/skill_costs.py`. The game still falls back to a slot's figure for a skill stating none; since that ruling no named skill outside the Aura slot does. **A skill whose damage is set per skill (the Heavy slot, so far) is priced from its budget rather than from its hit**, so two skills worth the same cost the same and a skill does not also save mana for the hit it gave up; the slot's average cost stays where it was. **A ground counts for half its duration**, since an enemy does not stand in it the whole time; that is a judgement, made with the per-skill damage ruling.
 
   
 

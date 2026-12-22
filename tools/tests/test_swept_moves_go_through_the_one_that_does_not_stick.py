@@ -8,6 +8,8 @@ move; this keeps an eighth from being added.
 
 FOUND FROM THE CODE, NOT TYPED HERE. Every `.cpp` under `game/Source` but the tests is read, comments stripped, and a
 call to either function whose arguments end in `true` -- the sweep flag -- is a failure anywhere but inside the helper.
+SO IS ONE THAT ASKS WHAT IT HIT, `true, &Hit`, since 2026-12-21, when the helper began to: it must say whether a wall
+stopped the move.
 """
 import pathlib
 import re
@@ -15,7 +17,7 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "game" / "Source"
 HELPER = SOURCE / "Cataclysm" / "AbilitySystem" / "CataclysmMovement.cpp"
-SWEPT = re.compile(r"\b(?:SetActorLocation|AddActorWorldOffset)\s*\(([^;]*?)\btrue\s*\)\s*;", re.S)
+SWEPT = re.compile(r"\b(?:SetActorLocation|AddActorWorldOffset)\s*\(([^;]*?)\btrue\s*(?:,\s*&\w+\s*)?\)\s*;", re.S)
 
 
 def strip_comments(text):
@@ -46,6 +48,13 @@ def test_the_check_reads_the_game_and_finds_the_helper():
     callers = sum(len(re.findall(r"UCataclysmMovement::MoveWithoutSticking\s*\(", strip_comments(p.read_text(
         encoding="utf-8")))) for p in sources if p != HELPER)
     assert callers >= 7, callers
+
+
+def test_a_swept_move_is_found_in_each_form_it_is_written_in():
+    """The pattern itself: a sweep that asks for nothing, one that asks what it hit, and no plain teleport."""
+    assert SWEPT.search("Actor->AddActorWorldOffset(Delta,  true);")
+    assert SWEPT.search("Self->SetActorLocation(End, true, &Hit);")
+    assert not SWEPT.search("Self->SetActorLocation(End, false, nullptr, ETeleportType::TeleportPhysics);")
 
 
 def test_no_plain_swept_move_outside_the_helper():

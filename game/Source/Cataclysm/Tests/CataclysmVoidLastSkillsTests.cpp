@@ -1122,8 +1122,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWandAndWhipGivenTest,
 /**
  * A weapon carrying Void gives the skills its rows name: five and the Void's Aura for each of the two, in the slots the
  * owner's list of 2026-12-21 gives them, each with a template, a cell the game reads, and its own damage, cooldown and
- * mana. MANY ARMS' DAMAGE IS READ FROM ITS ROW, never stated here, and has to be a figure of its own: with none each of
- * its lashes would deal an Ultimate's whole blow.
+ * mana. MANY ARMS' 200 IS ONE LASH OF NINE, the owner's ruling of that evening for an Ultimate that strikes many times
+ * and keeps its user from attacking: 450% for every second it lasts, at the price of one hit of 400%.
  */
 bool FCataclysmVoidWandAndWhipGivenTest::RunTest(const FString&)
 {
@@ -1136,13 +1136,6 @@ bool FCataclysmVoidWandAndWhipGivenTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	FCataclysmWeaponSkill ManyArms;
-	if (!TestTrue(TEXT("the Void Whip has a row for its Ultimate"),
-				  UCataclysmWeaponSkills::SkillOfRow(Table, FName(TEXT("Void_Whip_Ultimate")), ManyArms)))
-	{
-		return false;
-	}
-	TestTrue(TEXT("which states a damage of its own"), ManyArms.DamagePercent > 0.0f);
 	const FLastVoidRow Expected[] = {
 		{TEXT("Wand"), ESlot::Support, TEXT("Unmaking"), EShape::Debuff, -1.0f, 8.0f, 36.0f},
 		{TEXT("Wand"), ESlot::Heavy, TEXT("Null Bolt"), EShape::Projectile, 151.0f, 0.0f, 9.0f},
@@ -1151,8 +1144,7 @@ bool FCataclysmVoidWandAndWhipGivenTest::RunTest(const FString&)
 		{TEXT("Wand"), ESlot::Special, TEXT("Dread Whisper"), EShape::Debuff, 150.0f, 3.0f, 14.0f},
 		{TEXT("Whip"), ESlot::Support, TEXT("Grasping Dark"), EShape::Aura, -1.0f, 8.0f, 24.0f},
 		{TEXT("Whip"), ESlot::Heavy, TEXT("Crack Together"), EShape::Strike, 224.0f, 0.0f, 9.0f},
-		{TEXT("Whip"), ESlot::Ultimate, TEXT("Many Arms"), EShape::Strike, ManyArms.DamagePercent, ManyArms.Cooldown,
-		 ManyArms.ManaCost},
+		{TEXT("Whip"), ESlot::Ultimate, TEXT("Many Arms"), EShape::Strike, 200.0f, 31.3f, 234.0f},
 		{TEXT("Whip"), ESlot::Movement, TEXT("Dragged Under"), EShape::Movement, -1.0f, 4.4f, 16.0f},
 		{TEXT("Whip"), ESlot::Special, TEXT("Snatch"), EShape::Projectile, -1.0f, 1.4f, 14.0f},
 	};
@@ -1340,8 +1332,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWandNullBoltTest,
 
 /**
  * Null Bolt: four creatures and a boss stand 2.5 m apart in a line. One bolt strikes all five; the four creatures lose
- * the same, and each of the five carries a splinter. THE CONTROL: a creature 3 m beside the line is neither struck nor
- * splintered.
+ * the same, and each of the five carries a splinter. THE CONTROLS: a creature 3 m beside the line, and one 16.5 m away
+ * in it when the bolt flies 14, are neither struck nor splintered.
  */
 bool FCataclysmVoidWandNullBoltTest::RunTest(const FString&)
 {
@@ -1362,13 +1354,14 @@ bool FCataclysmVoidWandNullBoltTest::RunTest(const FString&)
 											   Place == 2 ? ACataclysmEnemyCharacter::FirstBossRarityStep : 0));
 	}
 	FLastVoidCreature Aside(World, FVector(6.0f * LastVoidMetre, 3.0f * LastVoidMetre, 0.0f));
+	FLastVoidCreature Beyond(World, FVector(16.5f * LastVoidMetre, 0.0f, 0.0f));
 	UCataclysmProjectileSkill* Skill = User.GrantRow<UCataclysmProjectileSkill>(TEXT("Void_Wand_Heavy"));
 	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
 	{
 		return false;
 	}
 
-	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, FVector(14.0f * LastVoidMetre, 0.0f, 0.0f)));
+	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, FVector(20.0f * LastVoidMetre, 0.0f, 0.0f)));
 	LastVoidFlyEveryShot(World);
 	const float First = Line[0]->Lost();
 	TestTrue(TEXT("the first enemy is struck"), First > 0.0f);
@@ -1385,6 +1378,8 @@ bool FCataclysmVoidWandNullBoltTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("control: the enemy 3 m beside the line is not struck"), Aside.Lost(), 0.0f, 0.01f);
 	TestFalse(TEXT("control: nor splintered"), Aside.Carries(LastVoidSplinter));
+	TestEqual(TEXT("control: nor is the one 16.5 m away, beyond its 14 m"), Beyond.Lost(), 0.0f, 0.01f);
+	TestFalse(TEXT("control: which is not splintered either"), Beyond.Carries(LastVoidSplinter));
 	return true;
 }
 
@@ -1462,10 +1457,10 @@ bool FCataclysmVoidWandStepBetweenTest::RunTest(const FString&)
 
 	const FVector Arrival(10.0f * LastVoidMetre, 0.0f, 0.0f);
 	const FVector LeftBehindAt(0.0f, 2.0f * LastVoidMetre, 0.0f);
+	const FVector BossAt = Arrival + FVector(0.0f, 2.4f * LastVoidMetre, 0.0f);
 	FLastVoidFighter User(World, FVector::ZeroVector);
 	FLastVoidCreature LeftBehind(World, LeftBehindAt);
-	FLastVoidCreature Boss(World, Arrival + FVector(0.0f, 2.4f * LastVoidMetre, 0.0f),
-						   ACataclysmEnemyCharacter::FirstBossRarityStep);
+	FLastVoidCreature Boss(World, BossAt, ACataclysmEnemyCharacter::FirstBossRarityStep);
 	FLastVoidCreature Neither(World, FVector(5.0f * LastVoidMetre, -5.0f * LastVoidMetre, 0.0f));
 	UCataclysmMovementSkill* Skill = User.GrantRow<UCataclysmMovementSkill>(TEXT("Void_Wand_Movement"));
 	if (!TestNotNull(TEXT("set-up: the row is granted"), Skill))
@@ -1482,7 +1477,7 @@ bool FCataclysmVoidWandStepBetweenTest::RunTest(const FString&)
 	TestTrue(TEXT("the enemy where they left and the boss where they arrived are struck"),
 			 LeftBehind.Lost() > 0.0f && Boss.Lost() > 0.0f);
 	TestTrue(TEXT("and both are silenced"), Silenced(LeftBehind) && Silenced(Boss));
-	TestEqual(TEXT("and neither is moved"), LeftBehind.From(LeftBehindAt), 0.0f, 1.0f);
+	TestEqual(TEXT("and neither is moved"), FMath::Max(LeftBehind.From(LeftBehindAt), Boss.From(BossAt)), 0.0f, 1.0f);
 	TestEqual(TEXT("control: the enemy 7 m from both ends is not struck"), Neither.Lost(), 0.0f, 0.01f);
 	TestFalse(TEXT("control: nor silenced"), Silenced(Neither));
 	CataclysmTestWorld::RunClock(World, 1.2f);
@@ -1605,6 +1600,8 @@ bool FCataclysmVoidWhipGraspingDarkTest::RunTest(const FString&)
 	CataclysmTestWorld::RunClock(World, 1.5f);
 	TestFalse(TEXT("one that comes near after eight seconds is not splintered"), ComesLate.Carries(LastVoidSplinter));
 	TestEqual(TEXT("nor slowed"), Speed(ComesLate), 1.0f, 0.001f);
+	// 9.9 SECONDS ON, and a splinter lasts four: this one was laid after the sixth second.
+	TestTrue(TEXT("and the creature that stayed was splintered to the end"), Stays.Carries(LastVoidSplinter));
 	return true;
 }
 
@@ -1616,10 +1613,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWhipCrackTogetherTest,
 
 /**
  * Crack Together: three creatures stand in the narrow cone, the farthest 4.8 m away. All are struck and splintered; the
- * farthest stays and the other two end beside it. THE CONTROL: a creature 4 m away outside the cone is neither struck
+ * farthest stays and the other two end touching it. THE CONTROL: a creature 4 m away outside the cone is neither struck
  * nor moved. A FARTHEST THAT DIES of the blow still says where the others go, 80 m away, where the other is a boss, and
- * a boss is dragged too. AND A LONE ENEMY STAYS, 160 m away, for it is the farthest itself: nothing is pulled toward
- * the user.
+ * a boss is dragged too, onto the very place, for the dead one's body is in nobody's way. AND A LONE ENEMY STAYS, 160 m
+ * away, for it is the farthest itself: nothing is pulled toward the user.
  */
 bool FCataclysmVoidWhipCrackTogetherTest::RunTest(const FString&)
 {
@@ -1640,10 +1637,13 @@ bool FCataclysmVoidWhipCrackTogetherTest::RunTest(const FString&)
 	const FVector AsideAt = At(4.0f, 70.0f);
 	const FVector Second(0.0f, 80.0f * LastVoidMetre, 0.0f);
 	const FVector Third(0.0f, 160.0f * LastVoidMetre, 0.0f);
+	// TWO CREATURES TOUCH WHEN THEIR MIDDLES ARE 96 CM APART. The one to the left begins 156 cm from the farthest and
+	// comes to it from the side, so that it is not in the way of the nearest, which begins 300 cm from it.
+	constexpr float TouchingCm = 120.0f;
 	FLastVoidFighter User(World, FVector::ZeroVector);
 	FLastVoidCreature Farthest(World, FarthestAt);
 	FLastVoidCreature Near(World, At(1.8f, 0.0f));
-	FLastVoidCreature Left(World, At(3.0f, 15.0f));
+	FLastVoidCreature Left(World, At(4.5f, 19.0f));
 	FLastVoidCreature Aside(World, AsideAt);
 	FLastVoidFighter Killer(World, Second);
 	FLastVoidCreature Dying(World, Second + FarthestAt);
@@ -1665,9 +1665,9 @@ bool FCataclysmVoidWhipCrackTogetherTest::RunTest(const FString&)
 										 && Left.Carries(LastVoidSplinter));
 	TestEqual(TEXT("the farthest stays where it stood"), Farthest.From(FarthestAt), 0.0f, 1.0f);
 	TestTrue(FString::Printf(TEXT("the nearest is dragged to it (%.0f cm away)"), Near.From(FarthestAt)),
-			 Near.From(FarthestAt) < LastVoidHeapedCm);
+			 Near.From(FarthestAt) < TouchingCm);
 	TestTrue(FString::Printf(TEXT("and so is the one to the left (%.0f cm away)"), Left.From(FarthestAt)),
-			 Left.From(FarthestAt) < LastVoidHeapedCm);
+			 Left.From(FarthestAt) < TouchingCm);
 	TestEqual(TEXT("control: the enemy outside the cone is not struck"), Aside.Lost(), 0.0f, 0.01f);
 	TestEqual(TEXT("control: nor moved"), Aside.From(AsideAt), 0.0f, 1.0f);
 
@@ -1677,7 +1677,7 @@ bool FCataclysmVoidWhipCrackTogetherTest::RunTest(const FString&)
 	TestTrue(TEXT("the boss before it is struck"), Boss.Lost() > 0.0f);
 	TestTrue(FString::Printf(TEXT("and dragged to where the other stood (%.0f cm away)"),
 							 Boss.From(Second + FarthestAt)),
-			 Boss.From(Second + FarthestAt) < LastVoidHeapedCm);
+			 Boss.From(Second + FarthestAt) < 20.0f);
 
 	TestTrue(TEXT("one is used on a lone enemy"), Duellist.UseAimedAt(OnOne, Third + Ahead));
 	TestTrue(TEXT("which is struck"), Lone.Lost() > 0.0f);
@@ -1842,10 +1842,12 @@ bool FCataclysmVoidWhipSnatchTest::RunTest(const FString&)
 	TestTrue(TEXT("it is used"), User.UseAimedAt(Skill, Point));
 	TestTrue(TEXT("the creature and the boss are struck"), North.Lost() > 0.0f && Boss.Lost() > 0.0f);
 	TestTrue(TEXT("and splintered"), North.Carries(LastVoidSplinter) && Boss.Carries(LastVoidSplinter));
-	TestTrue(FString::Printf(TEXT("the creature is pulled to the point (%.0f cm from it)"), North.From(Point)),
-			 North.From(Point) < LastVoidHeapedCm);
-	TestTrue(FString::Printf(TEXT("and so is the boss (%.0f cm)"), Boss.From(Point)),
-			 Boss.From(Point) < LastVoidHeapedCm);
+	// THE FIRST OF THE TWO ENDS ON THE POINT AND THE OTHER TOUCHING IT, 148 cm from middle to middle. Each began 270 cm
+	// from the point.
+	const float Nearer = FMath::Min(North.From(Point), Boss.From(Point));
+	const float Farther = FMath::Max(North.From(Point), Boss.From(Point));
+	TestTrue(FString::Printf(TEXT("one of them is pulled onto the point (%.0f cm from it)"), Nearer), Nearer < 20.0f);
+	TestTrue(FString::Printf(TEXT("and the other beside it (%.0f cm)"), Farther), Farther < 170.0f);
 	TestTrue(TEXT("and both are held"), Held(North) && Held(Boss));
 	TestEqual(TEXT("control: the enemy 5 m beyond is not struck"), Outside.Lost(), 0.0f, 0.01f);
 	TestEqual(TEXT("control: nor moved"), Outside.From(OutsideAt), 0.0f, 1.0f);

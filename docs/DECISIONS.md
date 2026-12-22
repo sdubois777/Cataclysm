@@ -586,6 +586,64 @@ hold the save. `tools/tests/test_fourth_skill_enchantments_batch_4.py` holds the
 
 ---
 
+## 2026-12-21 — A leap, a blink, a return or a charge that a wall stops short strikes where it really ends, and puts the enemies it carries down there: a fault corrected, not a new rule
+
+**SAID FIRST.**
+- **Not run in Unreal when this entry was written.** Nobody has played it, and nobody had reported the fault: it was found by reading
+  the code while the Void's blinks were built.
+- **A move that no wall stops strikes whom it always struck.** So does a charge that stops against an enemy's body.
+
+**WHAT WAS WRONG.** The move itself stops at a wall, as the design says ("a wall still stops it", section XI). Whom the arrival strikes
+was looked for before the move, round the point aimed at. So with a wall on the way, an enemy behind the wall was struck, where the
+character never came, and an enemy standing beside the character was not. The enemies that Soul Herd's and Grave Return's enchantments
+carry along were set down round the point aimed at too, out of the character's sight.
+
+**WHAT IS DONE NOW**, by order of the coordinating session, for all of them the same way. When a wall stopped the move, everything the
+arrival does is done where the character stands.
+
+| The move | Done where it really ended | What stays where it began |
+|---|---|---|
+| Leap | The circle it strikes, and the enemies Soul Herd carries | The circle of a leap that an enchantment sends backward |
+| Blink | The circle at its arrival | The circle at the point it left |
+| Return | The circle it strikes, and the enemies Grave Return carries | nothing |
+| Charge that arrives at once | The line it strikes ends there | nothing |
+
+The allies that an area skill strikes too, and the minions that a landing explodes, are looked for in the same circle or on the same
+line. Three enchantments strike the enemy they go to even when the circle does not reach it, and that ends at a wall as well:
+- **Pale Vault's**, which goes over an enemy and lands 3 meters past it. Stopped before that enemy, it went over nobody: no 50% more,
+  and the enemy is struck only when the circle reaches it.
+- **Savage Leap's**, which leaps on to the next enemy, and **Flashpoint's**, which charges on to the next burning one. The next enemy is
+  struck only when the circle, or the line, reaches it from where the wall stopped the character.
+
+**JUDGEMENTS, each labelled as one.**
+1. **A wall is everything that stops the move and is no creature's or character's body**: a pillar, the edge of a pit and ground that
+   rises count as well.
+2. **A vault has gone over its enemy when it ends within its own 3 meters of that enemy with no wall between.** An enemy with its back
+   to a wall is so still vaulted, though there is no room to land behind it.
+
+**LEFT AS IT IS.**
+- **A wall is no cover inside the circle or beside the line.** An enemy behind a wall and within the skill's radius of where the
+  character stands is struck, as before. The searches these moves use (`FindEnemiesInSphere`, `FindEnemiesInLine`) ask for no wall.
+- **A charge that an enemy's body stops strikes its whole line as it was aimed**, also when a wall stands farther along that line.
+- **These moves still choose an enemy behind a wall**: Flashpoint, Pale Stride, Emberhaul and Nail Down, which need an enemy to go to,
+  and the three enchantments above. The character now stops at the wall and strikes what stands on the way it covered. A flicker and
+  Shadow Step pass such an enemy over, by the ruling of 2026-12-19 that an enemy behind a wall is not arrived at. Whether these should
+  as well is not decided here.
+- **Moves this never concerned:** a charge that runs for a time strikes as it goes, a blink that flies lands where its flight ended, and
+  the trades of place, Shadow Step and the flickers are put in place rather than stopped by anything.
+
+**HOW.** `UCataclysmMovement::MoveWithoutSticking` answers whether something other than a body stopped the move.
+`UCataclysmMovementSkill::ActivateAbility` looks for whom it strikes before the move, as ever, and again after it only on that answer.
+`LeapOnOnce` and `DartOnTo` do the same for a move that goes on.
+
+**Tests.** Three in `Cataclysm.MoveStoppedByAWall.` (`CataclysmMovesStoppedByAWallTests.cpp`), each with a wall and, as its control,
+without one: a leap, a blink, a return, a charge and a backward leap past three enemies; the enemies that Soul Herd and Grave Return
+carry; and a vault, a leap and a charge that go on, whose enemy stands behind the wall.
+`tools/tests/test_swept_moves_go_through_the_one_that_does_not_stick.py` finds a sweep that asks what it hit as well, the form the
+helper now has.
+
+---
+
 ## 2026-12-21 — The Ravager tree as the owner approved it: a limit on one hit among enemies, a stun for whoever's crowd control an immunity stops, a pull on every melee hit, repeats and damage over time for each enemy near, and one unused mechanism goes
 
 **SAID FIRST.**
@@ -687,8 +745,10 @@ stand near a Ravager, and how often creatures use crowd control are not measured
 - **Not run in Unreal when this entry was written**, and the editor step that rebuilds `DT_WeaponSkills` from the table had not
   run either. Until it has, the game does not hold these skills.
 - **Nobody has played it.** Every number is a first guess.
-- **MANY ARMS' DAMAGE IS NOT DECIDED.** The owner decides one rule for every Ultimate that hits many times. Until then its row
-  says 100% a lash.
+- **Many Arms is the first Ultimate built under the owner's rule for Ultimates with many hits**: nine lashes of 200%, so 1,800% to
+  one enemy, for 234 mana and 31.3 seconds. The older Ultimates which the same answer changes are not changed here.
+- **A copy of Many Arms that a trap, a gadget or an enchantment makes strikes nine times for 200% too**, by reading the code and not
+  by play. The page the owner answered gives such a copy about 400% in all. That part is not built.
 - **Many Arms lashes nine times and not eight**, as the list the owner read said: once at the press, then every half second for
   4 seconds. War's Whirlwind of Steel, which has the same length and the same interval, also swings nine times. More attack speed
   gives more lashes in the same time, as it does for every skill that spins.
@@ -700,7 +760,28 @@ stand near a Ravager, and how often creatures use crowd control are not measured
 be basically the same thing as the death dagger ultimate everywhere at once. Ultimates with multiple hits - I came across this issue
 for the death dagger ultimate, when an ultimate hits a bunch of times, we've pre nerfed its damage. So what ends up happening is your
 ultimate does basically nothing, which feels pretty bad considering the cost. Seeing "Many Arms" made me think of this. The rest
-seems good". So these ten are written as listed, apart from Many Arms' damage.
+seems good". So nine of these ten are written as listed. Many Arms' damage and price come from the owner's second answer.
+
+**THE OWNER'S RULING ON ULTIMATES WITH MANY HITS, 2026-12-21, 22:39:** "Yes, all four", the first choice of each of four questions
+on a page of the coordinating session. What it says for this skill: an Ultimate that strikes many times and keeps its user from
+attacking deals 450% for every second it lasts, to an enemy that takes every strike, and it costs as much as one hit of 400% that
+reaches as many enemies at once.
+- **The damage.** Many Arms lasts 4 seconds, so 1,800%: nine lashes of 200%.
+- **The price.** One hit of 400%, times 2.5 for its 8 meters and times 1.25 because it drags what it hits, is a value of 1,250. That
+  is 234 mana and 31.3 seconds. `tools/skill_costs.py` answers it for the rows named in `PRICED_AS_ONE_HIT`, which holds Many Arms
+  alone. With each lash counted, Many Arms would stand at the method's limits, 300 mana and 40 seconds.
+- **The two choices not taken** would each have made it nine lashes of 135%: 300% a second for every such Ultimate, or 300% for those
+  whose every strike hits everyone in reach and 450% for those that share their strikes among the enemies.
+- **450 is a judgement of that page**, by its own words a first guess: about one and a half times what a Heavy deals to one enemy in
+  the same time.
+- **What the page compared, read again the same evening.** Path of Exile: [Vaal Cyclone](https://poedb.tw/us/Vaal_Cyclone) deals
+  220.8% of base damage where [Cyclone](https://poedb.tw/us/Cyclone) deals 150%, at the same attack speed, so 1.5 times;
+  [Vaal Flicker Strike](https://poedb.tw/us/Vaal_Flicker_Strike) deals 362.6% at 300% attack speed where
+  [Flicker Strike](https://poedb.tw/us/Flicker_Strike) deals 408.9% at 120%, so 2.2 times if nothing but those figures counts (gem
+  level 20). Diablo III: [Seven-Sided Strike](https://us.diablo3.blizzard.com/en-us/class/monk/active/sevensided-strike) deals 5,677% over
+  seven strikes, [Falling Sword](https://us.diablo3.blizzard.com/en-us/class/crusader/active/falling-sword) 1,700% in one landing, and
+  each has a cooldown of 30 seconds. Diablo IV raised [Lacerate](https://diablo4.wiki.fextralife.com/Lacerate), ten strikes in about 2
+  seconds, from 600% to 900% (a fan page, on patch 3.3.0).
 
 **WHAT.** `tools/reapply_void_last_skills_workbook.py`, which wrote the Fist's and the Spear's ten rows, fills ten more.
 
@@ -713,7 +794,7 @@ seems good". So these ten are written as listed, apart from Many Arms' damage.
 | Dread Whisper | Wand, Special | Strikes an enemy up to 14 meters away and up to 3 more within 4 meters of it. Each runs from the player for 3 seconds | 150% | 3 s | 14 |
 | Grasping Dark | Whip, Support | For 8 seconds every enemy within 5 meters is made 40% slower each second and loses 1% of its current health a second for 4 seconds | none | 8 s | 24 |
 | Crack Together | Whip, Heavy | A narrow cone of 5 meters. Every enemy struck is dragged to the farthest one struck and loses 1% of its current health a second for 4 seconds | 224% | none | 9 |
-| Many Arms | Whip, Ultimate | For 4 seconds every enemy within 8 meters is struck every half second, and each time it is dragged closer to the player: 2 meters, then 1, then half a meter, and so on | not decided; 100% a lash until it is | 40 s | 300 |
+| Many Arms | Whip, Ultimate | For 4 seconds every enemy within 8 meters is struck every half second, and each time it is dragged closer to the player: 2 meters, then 1, then half a meter, and so on | 200% a lash | 31.3 s | 234 |
 | Dragged Under | Whip, Movement | A blink of up to 12 meters. Every enemy within 3 meters is taken along and set down around the player. Every enemy within 3 meters of either end is struck | 100% | 4.4 s | 16 |
 | Snatch | Whip, Special | Every enemy within 3 meters of a point up to 14 meters away is struck, dragged to it, held there for 2 seconds, and loses 1% of its current health a second for 4 seconds | 150% | 1.4 s | 14 |
 
@@ -735,11 +816,12 @@ do nothing.
    from them.
 2. **Crack Together measures who is farthest from the middle of the player to the middle of each enemy, as the lash strikes.** The
    farthest one stays. If the blow kills it, the others are still dragged to where it stood. The rule that a second pull inside 5
-   seconds goes half as far applies, so a second lash at once drags the same enemies half the way.
+   seconds goes half as far applies, so a second lash at once drags the same enemies half the way. So does a second Snatch at once.
 3. **Each lash of Many Arms drags toward where the player stands at that lash.**
 4. **Dragged Under sets the enemies down 2 meters from the player**, spread evenly around, the first on the far side. Two skill
    enchantments already do it so. It is no pull: nothing is halved, and it does not shorten a pull that follows.
-5. **An enemy for whom there is no room around the place of arrival stays where it was**, and is struck there. So does a boss.
+5. **An enemy for whom there is no room around the place of arrival stays where it was**, and is struck there. So does a boss, and
+   so does an enemy that nothing can displace.
 6. **An enemy is never put down behind a wall.** A blink often ends against one. Up to eight spots around the player are tried for
    each enemy, and one counts only when the player's place can see it. The two skill enchantments that carry enemies the same way
    get this rule too: Grave Return's ("every enemy within 4 meters of where you left is dragged with you") and Soul Herd's ("drags
@@ -755,17 +837,19 @@ do nothing.
 **WHAT IT MEETS.** The Null Emperor set's six pieces gain one stack for each hit on a silenced enemy, whoever silenced it. So both of
 the Wand's silences fill it.
 
-**FOUND ON THE WAY, NOT CHANGED.** Soul Herd's enchantment carries the enemies to the point aimed at, also when a wall stops the leap
-short of it. Read in the code, not seen in play.
+**FOUND ON THE WAY.** A move that a wall stops short struck round the point it was aimed at, and Soul Herd's enchantment set its
+enemies down there. Corrected in the entry above this one.
 
-**No genre research for this entry.** It adds no formula: the silence, the fear, the pulls, the hold and the relocation are rules
-this game already has, and every figure is a row's.
+**No other genre research for this entry.** Apart from the ruling on Many Arms it adds no formula: the silence, the fear, the pulls,
+the hold and the relocation are rules this game already has, and every figure is a row's.
 
 **Tests.** `tools/tests/test_void_skill_keys.py` holds each parameter accepted and refused, the simulation's copy, the game's
 parser and the five cells that needed code. `tools/tests/test_reapply_void_last_skills_workbook.py` holds that the workbook holds
-every cell the script writes. **In Unreal**, the twelve tests of `Cataclysm.VoidWandWhipDagger.` (`CataclysmVoidLastSkillsTests.cpp`)
-read the ten rows from the game's own table: what a Void Wand and a Void Whip give, what the four new parameters refuse, and what
-each of the ten skills does.
+every cell the script writes. `tools/tests/test_skill_costs.py` holds that Many Arms costs what that one hit costs, that no other row
+is priced so, and that its lashes come to 450% for every second. **In Unreal**, the twelve tests of
+`Cataclysm.VoidWandWhipDagger.` (`CataclysmVoidLastSkillsTests.cpp`) read the ten rows from the game's own table: what a Void Wand
+and a Void Whip give, what the four new parameters refuse, and what each of the ten skills does. One test of
+`Cataclysm.DeathDelivery.` plays judgement 6 on Grave Return: with a wall behind the shade the enemy lands on the shade's side of it.
 
 ---
 
