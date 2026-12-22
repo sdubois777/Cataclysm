@@ -105,6 +105,8 @@ nothing else used it. A character that chose one of the six keeps the choice and
 - **Never Lets Go** is a steady pull. So an immunity to crowd control stops it and a resistance slows it, as the entry on steady
   pulls of this date says. An enemy in the middle of a charge is not dragged. A dragged enemy goes on attacking. An enemy is
   preparing a marked attack for as long as a warning of its own attack is on the ground, a lobbed shot in the air included.
+  It counts as the drags of Reel, Nail Down and Cavalry Charge do: a move of an enemy, which pays the Singularity's Fervour, and
+  which its Inversion does not turn round.
 - **Headlong** counts metres walked, not metres a skill or an enemy moved the character. Only a melee attack that strikes round
   or before the character uses them up and gets them: a skill that summons, as Exhume does, is not one. A Movement skill neither
   uses them nor gets them. How near the character walks to a clicked enemy does not change.
