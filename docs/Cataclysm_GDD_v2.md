@@ -5020,6 +5020,10 @@ While this modifier is active, one corrupted former player character is placed i
 
   
 
+**It walks at its own build's movement speed**: its class's figure with its gear and its passives, worked out as the player's own is. What slows or speeds up any other creature does the same to it. The corrupted double of section VII walks at the player's speed by the same rule. The project owner's decision of 2026-12-21; until then both walked at 6 metres a second, faster than any class walks before gear.
+
+
+
 **Drops.** On death it drops its equipped items, at the tier it was rebuilt to rather than the tier it was consumed at. This follows the Rogue Exiles in Path of Exile, which drop one item from every equipment slot and are one of that game's most reliably interesting random encounters.
 
   

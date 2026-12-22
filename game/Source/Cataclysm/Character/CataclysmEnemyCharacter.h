@@ -2441,6 +2441,9 @@ public:
 	 * creature, because every creature already sets `MaxWalkSpeed` in its own
 	 * constructor and a second copy of that number would be one that could
 	 * disagree. Zero until BeginPlay has run.
+	 *
+	 * BUT A CREATURE HOLDING A PLAYER'S BUILD NAMES NO SPEED OF ITS OWN and writes this on every frame from its build's
+	 * movement speed, since 2026-12-21: `ACataclysmCorruptedStalkerCharacter::RefreshWalkSpeed`.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float DesignedWalkSpeedCmPerSecond = 0.0f;

@@ -11,8 +11,10 @@
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AIController.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmPrimaryAttributeSet.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -25,6 +27,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Items/CataclysmWeaponMeshes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
@@ -103,12 +106,16 @@ namespace
 	 * a Dagger, Pestilence a Fist, Famine a Sword, Celestial a Warhammer, Chaos a Whip, Void a Greatsword, so
 	 * `WearTheBuild`'s `SkillsFor` finds the weapon's five rows and the type's Aura.
 	 *
-	 * ON THE SHARED `Default` CLASS LINE AND WITH NO PASSIVES, by the coordinating session's reading of the owner's
-	 * answer of 2026-10-25 ("a class or passives only where designed"): on 2026-11-17 `ClassStats.csv` had lines only for
-	 * the three Demonic classes, and only they had trees, so no class line or node was invented for the six. The class
-	 * each was drafted as (Shadow, Virion, Vampire, Nephilim, Agent of Chaos, Singularity) is in its name's epithet only.
-	 * TWO OF THOSE CLASSES HAVE LINES SINCE: the Shadow (2026-11-26, with its tree) and the Singularity (2026-12-21,
-	 * without one). Their entries still stand on `Default`, as the decisions entry of 2026-11-17 has them.
+	 * ON ITS CLASS'S OWN LINE WHERE `ClassStats.csv` HAS ONE, ON THE SHARED `Default` LINE WHERE IT HAS NONE, AND WITH NO
+	 * PASSIVES: the owner's answer of 2026-10-25, "a class or passives only where designed", as the coordinating session
+	 * applied it on 2026-12-21. The classes the six were drafted as are the Shadow (Death), Virion (Pestilence), Vampire
+	 * (Famine), Nephilim (Celestial), Agent of Chaos (Chaos) and Singularity (Void). On 2026-11-17 none of them had a line,
+	 * so all six stood on `Default`. The Shadow has had one since 2026-11-26 and the Singularity since 2026-12-21, so
+	 * Morwen and Ysolde name theirs. NO POINTS IN A TREE FOR ANY OF THE SIX: the Shadow's tree is in the game and Morwen's
+	 * points in it are a later piece; the other five classes have no tree.
+	 *
+	 * A CLASS WITH NO LINE WOULD NOT FAIL: every stat it does not name is the shared line's, so a misspelt class is
+	 * `Default` in silence. `tools/tests/test_stalker_kit_rows.py` asks that each class named here has a line.
 	 *
 	 * KAEDRIC'S EIGHTEEN PIECES, WITH THE ENTRY'S OWN WEAPON, under the owner's delegation of unstated numbers: the same
 	 * armour, rings and jewellery, so every entry is built from one shape of gear and only the weapon differs. Copied
@@ -116,12 +123,13 @@ namespace
 	 * (`PiecesAt`).
 	 */
 	FCataclysmStalkerEntry KitEntry(const TCHAR* DamageType, const TCHAR* Name, const TCHAR* WeaponType,
-									const TCHAR* WeaponBase)
+									const TCHAR* WeaponBase,
+									const FString& ClassName = UCataclysmClassStats::DefaultClassName)
 	{
 		FCataclysmStalkerEntry Entry = DemonicEntry();
 		Entry.DamageType = FName(DamageType);
 		Entry.Name = Name;
-		Entry.ClassName = UCataclysmClassStats::DefaultClassName;
+		Entry.ClassName = ClassName;
 		Entry.WeaponType = WeaponType;
 		Entry.Allocation = FCataclysmPassiveAllocation();
 		for (FCataclysmStalkerPiece& Piece : Entry.Pieces)
@@ -152,6 +160,14 @@ ACataclysmCorruptedStalkerCharacter::ACataclysmCorruptedStalkerCharacter()
 														   UCataclysmWeaponMeshes::RightHandSocket);
 	LeftHandWeapon = ACataclysmPlayerCharacter::MakeHand(this, TEXT("LeftHandWeapon"),
 														  UCataclysmWeaponMeshes::LeftHandSocket);
+
+	// ITS WALK IS DRIVEN BY ACCELERATION, SO IT PLAYS THE RUN. The cause of issue #1174 on the player's copies, corrected
+	// 2026-12-21. `ABP_Unarmed`, which this creature plays since issue #2806, plays its run only while the movement
+	// component's acceleration is not nought. Its brain walks it along a path, and with this setting at the engine's
+	// default a path's walk sets a velocity and leaves the acceleration at nought, so it travelled in its standing pose.
+	// `ACataclysmPlayerCharacter`'s constructor sets the same line and says what else it changes: at the end of a walk the
+	// body brakes over about 15 cm instead of stopping dead.
+	GetCharacterMovement()->GetNavMovementProperties()->bUseAccelerationForPaths = true;
 }
 
 const FLinearColor ACataclysmCorruptedStalkerCharacter::CopyTint(0.30f, 0.02f, 0.02f, 1.0f);
@@ -256,12 +272,13 @@ TArray<FCataclysmStalkerEntry> ACataclysmCorruptedStalkerCharacter::Entries()
 	return {
 		EmptySlotFor(TEXT("War")),
 		DemonicEntry(),
-		KitEntry(TEXT("Death"), TEXT("Morwen the Gravewalker"), TEXT("Dagger"), TEXT("Weapon_Dagger")),
+		KitEntry(TEXT("Death"), TEXT("Morwen the Gravewalker"), TEXT("Dagger"), TEXT("Weapon_Dagger"), TEXT("Shadow")),
 		KitEntry(TEXT("Pestilence"), TEXT("Oswin the Carrier"), TEXT("Fist"), TEXT("Weapon_Fist")),
 		KitEntry(TEXT("Famine"), TEXT("Hesk the Starveling"), TEXT("Sword"), TEXT("Weapon_Sword")),
 		KitEntry(TEXT("Celestial"), TEXT("Aurel the Unbowed"), TEXT("Warhammer"), TEXT("Weapon_Warhammer")),
 		KitEntry(TEXT("Chaos"), TEXT("Tamsin the Unreasoning"), TEXT("Whip"), TEXT("Weapon_Whip")),
-		KitEntry(TEXT("Void"), TEXT("Ysolde the Starless"), TEXT("Greatsword"), TEXT("Weapon_Greatsword")),
+		KitEntry(TEXT("Void"), TEXT("Ysolde the Starless"), TEXT("Greatsword"), TEXT("Weapon_Greatsword"),
+				 TEXT("Singularity")),
 	};
 }
 
@@ -453,6 +470,21 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 	const float Fervour = Read(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute());
 	constexpr float Anywhere = 1000000.0f;
 
+	// A SKILL'S RADIUS AT THIS CREATURE'S OWN AREA OF EFFECT, as its swing measures it (`UCataclysmSkillTemplate::
+	// ScaledRadiusCm`): the radius of a skill with an area tag follows the stat, and a plain strike's reach does not. The
+	// stated radius was read here until 2026-12-21, which was never too far while no Stalker's area was below 100 (Tamsin's
+	// is above it, by the Whip's implicit). The Shadow's line has 90, so Morwen would have started Reaping Hour, 8 m by its
+	// row, from as far as 8 m with a swing that reaches 7.2, and spent the Fervour of her one Ultimate a floor on nobody.
+	const auto RadiusItReachesCm = [Abilities](const FCataclysmWeaponSkill& Held, const FGameplayTagContainer& EffectiveTags)
+	{
+		return EffectiveTags.HasTag(UCataclysmDamageCalculation::AreaDamageTag())
+			? Held.Params.RadiusCm
+				* UCataclysmSkillEffects::AsMultiplierForSkill(
+					Abilities, UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute(),
+					FName(UCataclysmItemModifiers::AreaOfEffectStat), EffectiveTags)
+			: Held.Params.RadiusCm;
+	};
+
 	TArray<FCataclysmEnemyAbility> Choices;
 	for (const ECataclysmAbilitySlot Slot : ChoiceOrder())
 	{
@@ -461,6 +493,12 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 		Choice.WindUpSeconds = 0.0f;
 		const FCataclysmWeaponSkill* Skill = SkillIn(Slot);
 		const FCataclysmSkillSlotNumbers Numbers = UCataclysmSkillSlots::NumbersFor(SlotTable, Slot);
+
+		// ITS TAGS AS ITS WORN ENCHANTMENTS LEAVE THEM, as the cast reads them: the double of a player whose Quench cuts a full
+		// circle holds an area skill, and its row has no area tag. Its reach, its cooldown, its use time and what an aura
+		// holds back are asked with these.
+		const FGameplayTagContainer EffectiveTags = Skill
+			? UCataclysmAbilitySystemComponent::EffectiveTagsIn(Skill->Tags, Abilities) : FGameplayTagContainer();
 
 		// ITS MANA AT THE LEVEL `Trigger` GRANTS AT, which is the level a player's own grant is at too.
 		const float ManaCost = Skill
@@ -484,7 +522,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 			// player's is (issue #3021). Until 2026-11-27 it waited for 30% of its mana, a rule removed with the
 			// drain ("Its aura reserves like the player's").
 			bMay = bMay && MaxMana > 0.0f
-				&& UnreservedMana() >= UCataclysmCommand::ManaReserveFor(Abilities, Numbers.ManaReserved, Skill->Tags);
+				&& UnreservedMana() >= UCataclysmCommand::ManaReserveFor(Abilities, Numbers.ManaReserved, EffectiveTags);
 			break;
 		case ECataclysmAbilitySlot::Support:
 			bMay = bMay && MaxHealth > 0.0f && Health < Effects::CorruptedStalkerSupportBelowHealthShare * MaxHealth;
@@ -495,18 +533,18 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 			break;
 		case ECataclysmAbilitySlot::Ultimate:
 			bMay = bMay && Fervour >= Numbers.FervourCost;
-			Farthest = Skill ? Skill->Params.RadiusCm : 0.0f;
+			Farthest = Skill ? RadiusItReachesCm(*Skill, EffectiveTags) : 0.0f;
 			break;
 		default:
 			// A STRIKE REACHES ITS RADIUS, A SHOT ITS RANGE.
-			Farthest = Skill ? FMath::Max(Skill->Params.RadiusCm, Skill->Params.RangeCm) : 0.0f;
+			Farthest = Skill ? FMath::Max(RadiusItReachesCm(*Skill, EffectiveTags), Skill->Params.RangeCm) : 0.0f;
 			break;
 		}
 		Choice.MinRangeCm = bMay ? Nearest : 1.0f;
 		Choice.MaxRangeCm = bMay ? Farthest : 0.0f;
 		Choice.Shape = Skill ? Skill->Shape : ECataclysmSkillShape::None;
 		Choice.CooldownSeconds = Skill
-			? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Cooldown, Skill->Tags) : 0.0f;
+			? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Cooldown, EffectiveTags) : 0.0f;
 		// A SKILL WITH NO COOLDOWN, A HEAVY SINCE 2026-12-16, WAITS ITS USE TIME instead: its Use Time times this
 		// creature's own swing with the skill's tags, which its attack speed shortens. A judgement the coordinating
 		// session approved that day. Not the Aura, a toggle. Not through `CooldownAfterReduction`, whose Heavy clause
@@ -515,7 +553,7 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 		{
 			const float UseTime = Skill->UseTime > 0.0f ? Skill->UseTime : Numbers.UseTime;
 			Choice.CooldownSeconds = UseTime * UCataclysmBasicAttack::SecondsBetweenSwingsForTags(
-				Cast<const UCataclysmAbilitySystemComponent>(Abilities), Skill->Tags);
+				Cast<const UCataclysmAbilitySystemComponent>(Abilities), EffectiveTags);
 		}
 		Choices.Add(Choice);
 	}
@@ -545,6 +583,28 @@ void ACataclysmCorruptedStalkerCharacter::UseEnemyAbility(int32 Index, AActor* T
 			Brain->StopMovement();
 		}
 	}
+}
+
+void ACataclysmCorruptedStalkerCharacter::RefreshWalkSpeed()
+{
+	const UCataclysmAbilitySystemComponent* Abilities =
+		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
+	if (bHoldsAPlayerBuild && Abilities)
+	{
+		// IMMUNE TO SLOW, IT KEEPS WHAT RAISES ITS SPEED AND DROPS WHAT LOWERS IT, as the player does. `IsImmuneTo` answers
+		// yes as well while a row says that nothing may lower the holder's speed, so this one question asks both of the
+		// player's. The base class asks it again for Cripple and the other slows laid on it.
+		const float MetresPerSecond = ACataclysmPlayerCharacter::MovementSpeedOf(
+			*Abilities, UCataclysmSkillTemplate::IsImmuneTo(this, TEXT("Slow")));
+
+		// A FIGURE OF NOUGHT IS NOT WRITTEN, as the player's is not (`ApplyMovementSpeed`): it would hold the creature where it
+		// stands, and what roots a creature is no stat.
+		if (MetresPerSecond > 0.0f)
+		{
+			DesignedWalkSpeedCmPerSecond = MetresPerSecond * ACataclysmPlayerCharacter::CentimetresPerMetre;
+		}
+	}
+	Super::RefreshWalkSpeed();
 }
 
 float ACataclysmCorruptedStalkerCharacter::DesignedSecondsBetweenAttacks() const
