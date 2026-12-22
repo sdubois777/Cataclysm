@@ -55,7 +55,10 @@ namespace CataclysmSingularityNodeTest
 	/** The tags of a plain melee attack, of a plain spell and of an area attack. */
 	const TCHAR* const SingularityMelee = TEXT("Type.Melee");
 	const TCHAR* const SingularitySpell = TEXT("Type.Spell");
-	const TCHAR* const SingularityArea = TEXT("Type.AOE");
+	// AS A REAL AREA SKILL IS TAGGED. No skill carries the bare `Type.AOE`: every one names which kind of area it is, and a
+	// blow is area damage for the point-blank and the aura tag only (`UCataclysmSkillEffects::IsAreaDamage`). The critical
+	// roll asks its rows with what the blow is, so a row for area skills reads that answer.
+	const TCHAR* const SingularityArea = TEXT("Type.AOE.PointBlank");
 
 	/** One node to take: its points, and the option chosen for a capstone or 0. */
 	struct FSingularityPick
