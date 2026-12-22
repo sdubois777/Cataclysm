@@ -5,7 +5,10 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-22 — Ground that burns a target once a second between its zones does so every second: the Void Nexus's wedges, six dungeon rules and the player's ground of several patches lost up to half of their burns
 
 **SAID FIRST.**
-- **The compiler has read it. Nothing has been run in Unreal yet**, and nobody has played it.
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: a burn that may come only a thousandth of a second early, as
+  before.
+- **Nobody has played it.**
 - **How much stronger each gets, below, is calculated and not measured.** What was measured is the fault: in three logs of the
   practice fight against the Void Nexus its wedges burned the player every 1.21 to 1.28 seconds over half a minute, and
   mostly 2 seconds apart while one wedge burned alone. It should have been every second.
@@ -60,7 +63,10 @@ zones laid a tenth of a second apart have to burn 20 times as well, and not 22.
 ## 2026-12-21 — The Masochist tree as the owner approved it: health you owe counts as missing, retaliation strikes as your own hits do, damage around you that is no hit, health costs that strike and shorten cooldowns, and a copied debuff does what its own text says
 
 **SAID FIRST.**
-- **Not built and not run in Unreal when this was written.** The Unreal tests are written and none has run.
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: a debt that Rock Bottom clears while it drains counted from
+  before that write, a returned blow that is never its dealer's hit, and a debuff that lowers a figure laid for its own
+  seconds.
 - **Nobody has played it.** Every new number is a first guess. **These could be too strong:** Communion of Pain; Reciprocity; Deficit; Doctrine
   Made Flesh with Ceaseless Penance; Water to Blood with The Last Drop and Mana Weaver's 10-piece bonus; Low Life with a Soul Collector tree.
 - **Thirteen skills are stronger in play than before, for every class**, because a Shred of the skill's own damage type now lowers an
@@ -200,9 +206,10 @@ measured, and Doctrine of Pain, Stigmatic, Doctrine Made Flesh, Flagellant and B
 ## 2026-12-21 — The Necromancer tree as the owner approved it: minions with a lifespan die for the ones you keep, a minion raised on a rare enemy's remains takes its rarity, minions take heavy hits for you, strike what you hit and share their own hits, Heavy skills start from a minion, and the health each minion had for every other one goes
 
 **SAID FIRST.**
-- **Only a part of it has run in Unreal.** One short run, at `e8361e7f2`, performed 264 tests: 263 succeeded, and one failed by a
-  mistake of the test itself, corrected since. What came after that commit has been read by the compiler and has not run: where a
-  Heavy skill starts, the new rows, the removal of the old Bound Bones, and the merge with the fourth batch of skill enchantments.
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: Grave Pact with a minion that dies instead from twice as far
+  away, the chained half of a minion's strike setting off more strikes, and a strike that carries you to an enemy
+  starting from the minion nearest the cursor.
 - **Nobody has played it.** Every new number is a first guess. The page said of **Grave Robber, Bone Armour, Gathering Dark and Bound
   Bones** that they could be too strong.
 - **Two changes also take something away.** With 20 minions, Bone Armour and Strength in Numbers each lowered the damage you take by
@@ -322,6 +329,9 @@ the page are worked out from the tables and not from play.
 
 **SAID FIRST.**
 - **Nobody has played it.**
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: a jump that leaves the body parts behind until the physics step,
+  and the engine's switch off.
 - **How much time it saves is not measured yet.** The figures under WHY are from before the change.
 
 **WHY.** The body parts are the arms, legs and tail that a model's physics asset gives it, about 15 for each creature of
@@ -713,10 +723,10 @@ the damage of the table is worked out and not measured.
   No Room to Dodge, Bone on Bone, Toward the Middle, Cut Off, Pulled Short and Nothing to Hold. They are the second and the third
   stage, which wait for the owner's word.
 - **Nobody has played it.** Every number is a first guess. **Slingshot could be too strong.**
-- **What has run in Unreal**: 387 tests of 15 groups on 2026-12-22 at `59fa13112`, after two other branches were joined to this one.
-  384 passed. This tree has 25 tests, nine of them on the tables' own rows, and 24 passed. The one that failed, on Dead Centre, gave
-  its area skill a tag that no skill has; it is corrected and has not run again. The other two failures are in tests of the Ravager
-  tree's edit, which that branch corrects.
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: the same enemy paying again after 0.4 seconds, Fervour lost to
+  the Bulwark's and the Berserker's decay paying nothing, and Overreach not counting an enemy that already stands within
+  its 2 metres.
 
 **WHAT THE OWNER DECIDED.** 2026-12-21, 22:14, on `.claude/windows/tree_singularity_for_the_owner_2026-12-21.md`, a page of 82
 numbered lines and six questions: "I like the singularity tree, should be a fun playstyle". The coordinating session took this as
@@ -845,8 +855,9 @@ of decay fails it until every such sentence has a row for it.
 ## 2026-12-22 — Ten more skill enchantments, a second one for each of ten Heavy skills: Sundering Arc strikes one armoured enemy for everyone in it, Gut Wire is not used up, Molten Crush keeps an enemy down, Emberpierce's wound bursts, Molten Cleave swings from its slag, Searing Hook goes to whoever hit you, Soul Lash moves Necrosis, Backswing walks, Compel's lance arcs on, Marrow Lance's minions drive lances (rows batch 14); and the chained half of a follower's hit is the follower's own blow
 
 **SAID FIRST.**
-- **Compiled file by file, with nothing built, and not run in Unreal when this entry was written.** What the runs print
-  is added here after they run.
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: a lance that a detonated minion drives detonating minions too,
+  Molten Crush keeping one knockdown longer at every blow, and the wearer dealing the chained half of a follower's hit.
 - **Nobody has played it.** No item rolled with these rows has been seen in a game.
 - **The coordinating session accepted the ten and ruled the two corrections on 2026-12-21. The owner was not asked about
   any of them.** What follows "Decided while building" is the building session's judgement. The coordinating session
@@ -979,8 +990,10 @@ hold the save. `tools/tests/test_fourth_skill_enchantments_batch_4.py` holds the
 ## 2026-12-21 — A leap, a blink, a return or a charge that a wall stops short strikes where it really ends, and puts the enemies it carries down there: a fault corrected, not a new rule
 
 **SAID FIRST.**
-- **Not run in Unreal when this entry was written.** Nobody has played it, and nobody had reported the fault: it was found by reading
-  the code while the Void's blinks were built.
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: a move that never says that a wall stopped it.
+- **Nobody has played it**, and nobody had reported the fault: it was found by reading the code while the Void's blinks were
+  built.
 - **A move that no wall stops strikes whom it always struck.** So does a charge that stops against an enemy's body.
 
 **WHAT WAS WRONG.** The move itself stops at a wall, as the design says ("a wall still stops it", section XI). Whom the arrival strikes
@@ -1037,7 +1050,10 @@ helper now has.
 ## 2026-12-21 — The Ravager tree as the owner approved it: a limit on one hit among enemies, a stun for whoever's crowd control an immunity stops, a pull on every melee hit, repeats and damage over time for each enemy near, and one unused mechanism goes
 
 **SAID FIRST.**
-- **Not built and not run in Unreal when this was written.** The Unreal tests are written and none has run.
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: 100 Crowd Control Resistance counting as no immunity, an attack
+  that already moves its enemy pulling it as well, and In Among Them's chance staying the same however many enemies are
+  near.
 - **Nobody has played it.** Every new number is a first guess. **In Among Them and Wade In could be too strong.**
 - **Unbreaking also takes something away.** With three enemies near, every hit and all damage over time was 15% smaller. Now
   only what one hit takes above a quarter of maximum health is cut, so a hit of less than about 29% of it takes more than before.
@@ -1132,8 +1148,9 @@ stand near a Ravager, and how often creatures use crowd control are not measured
 ## 2026-12-21 — The ten Void skills of the Wand and the Whip: two skills that silence, one that frightens, a lash that drags everything to the farthest enemy it hit, and a blink that takes the enemies beside its user along
 
 **SAID FIRST.**
-- **Not run in Unreal when this entry was written**, and the editor step that rebuilds `DT_WeaponSkills` from the table had not
-  run either. Until it has, the game does not hold these skills.
+- **Run in Unreal, joined with seven other parts, at `6a233b8a4`:** 8,553 tests performed, 8,553 succeeded.
+  Its guard proofs failed exactly the tests predicted: Crack Together dragging nobody to the farthest enemy it struck,
+  and an enemy taken along set down behind a wall.
 - **Nobody has played it.** Every number is a first guess.
 - **Many Arms is the first Ultimate built under the owner's rule for Ultimates with many hits**: nine lashes of 200%, so 1,800% to
   one enemy, for 234 mana and 31.3 seconds. The older Ultimates which the same answer changes are not changed here.
