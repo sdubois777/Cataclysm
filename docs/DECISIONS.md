@@ -11,9 +11,9 @@ Decisions made outside the Google Drive documents, newest first.
   values a dungeon for the stacks its clear takes off, so every stack removed there came off by chance.
 
 **The ruling.** Step 7a of the Void plan the project owner approved on 2026-12-21. The plan's words: "Clearing a Void
-dungeon removes 1 void stack from its city. Clearing a Hollow removes 3." The owner, verbatim: "I can agree with the how
-to remove void stacks part, however once a city is lost to the void, it's gone forever. It doesn't get the fallen city
-dungeon mechanic like the rest do."
+dungeon removes 1 stack from its city. Clearing a Hollow removes 3. An erased city never comes back". The owner,
+verbatim: "I can agree with the how to remove void stacks part, however once a city is lost to the void, it's gone
+forever. It doesn't get the fallen city dungeon mechanic like the rest do."
 
 **And on a city that falls with fewer than ten stacks**, asked the same day, the owner, verbatim: "They should be able to
 be retaken, as they weren't consumed by the void. Otherwise you could have one void stack when the city falls and lose
@@ -55,7 +55,7 @@ campaigns a row, the same seeds with the rule off (0 and 0) and on (1 and 3). `t
 | `triage`, no upgrade tree | on | 54.0% (52.5 to 55.5) | 2.47 | 1.67 | 65.5 | 9.3 |
 | `triage`, Explorer tree | off | 51.8% (50.2 to 53.3) | 2.19 | 1.24 | 50.8 | 0 |
 | `triage`, Explorer tree | on | 52.9% (51.4 to 54.4) | 1.82 | 0.87 | 50.8 | 8.2 |
-| nobody clears anything, 2,000 days | off and on | 0% | 16.69 | 13.71 | 191.0 | 0 |
+| nobody clears anything | off and on | 0% | 16.69 | 13.71 | 191.0 | 0 |
 
 - **A defending player loses fewer cities**: 0.52 fewer a campaign without the tree (95% interval 0.47 to 0.56) and 0.37
   fewer with it (0.33 to 0.40), seed by seed. Nearly all of the difference is cities the Void would have erased.
@@ -63,6 +63,8 @@ campaigns a row, the same seeds with the rule off (0 and 0) and on (1 and 3). `t
   without the tree, 1.1 points higher (plus or minus 1.4) with it.
 - **CONTROL: with nobody clearing, all 4,000 campaigns are the same with the rule off and on.** So an empire nobody
   defends falls exactly as fast as before.
+- With nobody clearing, each campaign was stopped on the day the path to the Pillar was lost, and half had stopped by day
+  339. Such a player cannot win, so that row's 0% is not a measurement.
 - These rows are not comparable with October's Void figures, which an older model produced.
 
 **Tests.** `Cataclysm.VoidStackRemoval.` (6), `sim/tests/test_clearing_a_void_dungeon_takes_stacks_off_its_city.py` (7),

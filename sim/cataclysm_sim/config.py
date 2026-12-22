@@ -1488,7 +1488,7 @@ class TuningConfig:
     void_stacks_to_erase: int = 10
 
     # AND CLEARING ONE TAKES STACKS OFF, since 2026-12-21. The project owner
-    # agreed that day to "Clearing a Void dungeon removes 1 void stack from its
+    # agreed that day to "Clearing a Void dungeon removes 1 stack from its
     # city. Clearing a Hollow removes 3.", verbatim: "I can agree with the how to
     # remove void stacks part, however once a city is lost to the void, it's gone
     # forever. It doesn't get the fallen city dungeon mechanic like the rest do."

@@ -774,7 +774,7 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * none for any other.
 	 *
 	 * A PORT OF `Simulation._void_stacks_a_clear_removes`, since 2026-12-21. The
-	 * owner agreed that day to "Clearing a Void dungeon removes 1 void stack from
+	 * owner agreed that day to "Clearing a Void dungeon removes 1 stack from
 	 * its city. Clearing a Hollow removes 3."
 	 *
 	 * THE SAME FOR EVERY ORDINARY VOID DUNGEON, whatever it would have added and
