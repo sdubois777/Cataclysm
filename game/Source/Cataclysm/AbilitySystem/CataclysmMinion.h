@@ -1097,6 +1097,12 @@ public:
 	bool bStrikingAgain = false;
 
 	/**
+	 * True while `UCataclysmNecromancerArmy::StrikeWithYou` has this minion strike an enemy its summoner hit (Strength in
+	 * Numbers, 2026-12-21). `DeliverBlowTo` marks the blow `bIsAStrikeWithTheSummoner`; it is this minion's own in all else.
+	 */
+	bool bStrikingWithItsSummoner = false;
+
+	/**
 	 * What one of this minion's own blows is worth, settled when it was
 	 * summoned. Issue #340.
 	 *

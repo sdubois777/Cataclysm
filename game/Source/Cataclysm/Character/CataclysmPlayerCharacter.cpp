@@ -38,6 +38,7 @@
 // For who commands a killer, so The Swarm hears a kill by one of this
 // character's minions. The demonic tree rework of 2026-11-24.
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 // The Shadow's Afterimage and Shadow Clone, the Death line's finishing slice E (2026-11-26).
 #include "AbilitySystem/CataclysmShadowImages.h"
@@ -1496,6 +1497,14 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// slice C4d2 (2026-11-25). After the hit's own rows, so the kill's rows act on a hit already heard. A follower's hit
 	// credited here under Conduit counts (2026-12-20).
 	UCataclysmFervour::CountAHitOnABoss(Acting, Notice.Target);
+
+	// AND THE CHARACTER'S MINIONS NEAR THE ENEMY STRIKE IT TOO, once this hit's damage is written: Strength in Numbers, the
+	// Necromancer's tree edit of 2026-12-21. A follower's hit credited here under Conduit counts, as it does for every other
+	// rule above, BUT NOT ONE OF THOSE STRIKES: they "never set off more of them".
+	if (!Notice.bStrikeWithTheSummoner)
+	{
+		UCataclysmNecromancerArmy::NoteYourHit(this, Notice.Target);
+	}
 }
 
 void ACataclysmPlayerCharacter::OnSkillWasUsed(

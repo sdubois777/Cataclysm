@@ -2426,6 +2426,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And Bound Bones': whether a hit on one minion is divided among all, read by
 		// UCataclysmNecromancerArmy::OwnPartOfADividedHit.
 		TEXT("minion_hits_divided_among_minions"),
+		// And Strength in Numbers': the share of its own blow a minion deals to an enemy the character hit, read by
+		// UCataclysmNecromancerArmy::NoteYourHit and StrikeWithYou.
+		TEXT("minions_strike_what_you_hit_percent"),
 	};
 	return Stats;
 }

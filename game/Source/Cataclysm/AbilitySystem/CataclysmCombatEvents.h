@@ -181,6 +181,12 @@ struct CATACLYSM_API FCataclysmHitNotice
 	bool bExtraStrike = false;
 
 	/**
+	 * Whether the blow is a minion's strike at an enemy its summoner hit (Strength in Numbers, 2026-12-21). It fires on-hit
+	 * effects as any hit does and sets off no more such strikes. See `FCataclysmHitDelivery::bIsAStrikeWithTheSummoner`.
+	 */
+	bool bStrikeWithTheSummoner = false;
+
+	/**
 	 * Whether the blow is a wearer's share of what another blow did to an ally beside it, and not a blow its attacker
 	 * struck at the target. Ruled 2026-10-15. See `FCataclysmHitDelivery::bIsAShareOfDamageDoneToAnAlly`. The
 	 * attacker and the kill credit are those of the ally's blow; the player's on-hit rows read this and act on none of

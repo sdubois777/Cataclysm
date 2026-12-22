@@ -6496,6 +6496,12 @@ public:
 	 */
 	double MinionTookAHitAtSeconds = -1.0;
 
+	/**
+	 * The enemies this character has hit since its minions last struck with it (Strength in Numbers, the same edit), for
+	 * `UCataclysmNecromancerArmy::StrikeWithYou`.
+	 */
+	TArray<TWeakObjectPtr<AActor>> StruckForItsMinions;
+
 	/** A hit on one of this character's minions whose parts wait to be sent: who dealt it, whom it struck, how much. */
 	struct FDividedHit
 	{

@@ -22838,6 +22838,32 @@ namespace CataclysmStatExemptionTest
 			ACataclysmMinion::Spawn(Commander.Actor, FVector(5.0f * M, 0, 0), 60.0f, false, TEXT("Imp"));
 			Read = [&]() { return Army::OwnPartOfADividedHit(Imp, Other.Actor, 10.0f); };
 			break;
+		case 18:
+		{
+			// STRENGTH IN NUMBERS (2026-12-21): told the commander hit an enemy, the Imp 2 metres from it strikes it. The
+			// commander's side is a creature that owns it.
+			ACataclysmEnemyCharacter* Side =
+				World->SpawnActor<ACataclysmEnemyCharacter>(FVector(0, 500.0f * M, 0), FRotator::ZeroRotator);
+			ACataclysmEnemyCharacter* Enemy =
+				World->SpawnActor<ACataclysmEnemyCharacter>(FVector(5.0f * M, 0, 0), FRotator::ZeroRotator);
+			if (!Test.TestTrue(TEXT("a side for the commander and an enemy"), Side && Enemy))
+			{
+				return;
+			}
+			Side->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+			Commander.Actor->SetOwner(Side);
+			Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Enemy->SetHealth(100000.0f);
+			Stat = Army::StrikesWhatYouHitPercentStat;
+			Value = 25.0f;
+			Read = [&, Enemy]()
+			{
+				Army::NoteYourHit(Commander.Actor, Enemy);
+				Army::StrikeWithYou(Commander.Actor);
+				return static_cast<float>(Imp->AttacksMade);
+			};
+			break;
+		}
 		default:
 			Stat = Army::ReserveStat;
 			Value = 300.0f;
@@ -24213,6 +24239,8 @@ namespace CataclysmStatExemptionTest
 				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 16); }},
 			{TEXT("minion_hits_divided_among_minions"),
 				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 17); }},
+			{TEXT("minions_strike_what_you_hit_percent"),
+				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 18); }},
 			// A BORROWED RELENTLESS'S FLAG (2026-12-16).
 			{TEXT("relentless_regeneration_held"), &ProbeRelentlessRegenerationHeld},
 			// THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5.

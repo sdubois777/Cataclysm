@@ -2336,6 +2336,8 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			BlowDelivery.bIsAnExtraStrike = true;
 			BlowDelivery.bIsARowsAnswerToAnEvent = true;
 		}
+		// AND SO DOES A STRIKE AT AN ENEMY ITS SUMMONER HIT (Strength in Numbers, 2026-12-21).
+		BlowDelivery.bIsAStrikeWithTheSummoner = bStrikingWithItsSummoner;
 		// AND A MASTER'S EDGE CRITICAL STRIKE IS SAID TO BE ONE, at the multiplier already in `Damage`, so the defender
 		// reports it critical and every on-critical effect hears it, and never rolls or multiplies it again. Ruled by the
 		// coordinating session 2026-12-20: until then it was dealt larger and reported as a plain hit, Conduit or not.

@@ -79,6 +79,9 @@ public:
 	/** The world's time when it last took a hit for its summoner (Bone Armour, 2026-12-21); below nought for never. */
 	double TookAHitAtSeconds = -1.0;
 
+	/** The world's time when it last struck an enemy its summoner hit (Strength in Numbers); below nought for never. */
+	double StruckWithYouAtSeconds = -1.0;
+
 	/** Whether the type row's figures below were recorded at the summoning. A save does not keep them: `Spawn` does. */
 	bool bRowFiguresKnown = false;
 	float TypeBaseHealth = 0.0f;
@@ -168,6 +171,8 @@ public:
 	static const TCHAR* ReserveStat;
 	/** Grave Pact: the per cent of its maximum health a permanent minion is restored to when another dies in its place. */
 	static const TCHAR* AnotherDiesForAPermanentOneStat;
+	/** Strength in Numbers: the per cent of its own blow a minion deals to an enemy near it that you hit. */
+	static const TCHAR* StrikesWhatYouHitPercentStat;
 	/** Bone Armour: the per cent of your maximum health a hit must be above for a minion to take it for you. */
 	static const TCHAR* TakesHitsAbovePercentStat;
 	/** Bound Bones: a flag; a hit one of your minions takes is divided among all of them. */
@@ -185,6 +190,9 @@ public:
 	static constexpr float GraveSwapAimToleranceCm = 200.0f;
 	/** Grave Pact's "within 8 metres", from the minion that would die. The sentence's own figure. */
 	static constexpr float AnotherDiesReachCm = 800.0f;
+	/** Strength in Numbers' two figures, the sentence's own: how near the enemy the minion stands, and how often one strikes. */
+	static constexpr float StrikesWithYouReachCm = 1000.0f;
+	static constexpr double OneStrikesWithYouEverySeconds = 1.0;
 	/** Bone Armour's three figures, the sentence's own: how near the minion stands, and how long one and all of them rest. */
 	static constexpr float TakesAHitReachCm = 600.0f;
 	static constexpr double OneTakesAHitEverySeconds = 20.0;
@@ -459,6 +467,29 @@ public:
 	 */
 	static float SplitWithMinions(const UAbilitySystemComponent* Defender, AActor* Attacker, float Damage,
 								  bool bIsDamageOverTime);
+
+	// ------------------------------------------------------------------ Strength in Numbers
+
+	/**
+	 * STRENGTH IN NUMBERS, the owner's Necromancer tree edit of 2026-12-21: "When you hit an enemy, each of your minions
+	 * within 10 metres of it strikes it too, at most once a second each, for 25% of the damage of that minion's own hits.
+	 * These strikes count as the minions' own hits and kills and never set off more of them."
+	 *
+	 * REMEMBERS THE ENEMY, AND THE MINIONS STRIKE WHEN THE FRAME'S TIMERS NEXT RUN (`StrikeWithYou`). A hit is announced
+	 * before its damage is written to its target's health, so a strike dealt inside the announcement could kill an enemy
+	 * the hit itself is about to kill, and the kill would be the minion's.
+	 *
+	 * Called by `ACataclysmPlayerCharacter::OnSomethingWasHit` for every hit that raises `hit_dealt`, a follower's under
+	 * Conduit included, except one of these strikes (`FCataclysmHitNotice::bStrikeWithTheSummoner`).
+	 */
+	static void NoteYourHit(AActor* Commander, AActor* Struck);
+
+	/**
+	 * Have each of `Commander`'s minions that is rested, can act and is not fleeing strike the enemy nearest to it of those
+	 * hit since this last ran, from where it stands. An enemy that has died since is not struck, and uses nobody's turn. A
+	 * placed machine does not strike. A thrall deals its blow at once, as a minion does, with no swing.
+	 */
+	static void StrikeWithYou(AActor* Commander);
 
 	// ------------------------------------------------------------------ Bone Armour
 

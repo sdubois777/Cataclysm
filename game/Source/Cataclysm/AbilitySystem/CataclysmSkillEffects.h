@@ -138,6 +138,18 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	bool bIsAPartOfADividedHit = false;
 
 	/**
+	 * Whether this blow is a minion's strike at an enemy its summoner hit: Strength in Numbers, "These strikes count as the
+	 * minions' own hits and kills and never set off more of them". Under Conduit such a blow is the summoner's hit too, and
+	 * this is what keeps it from setting off the next. Stamped with
+	 * `UCataclysmSkillEffects::StrikeWithTheSummonerDataName`; the hit announcement carries it as
+	 * `FCataclysmHitNotice::bStrikeWithTheSummoner`.
+	 *
+	 * SET IN TWO PLACES, both for `UCataclysmNecromancerArmy::StrikeWithYou`: `ACataclysmMinion::DeliverBlowTo` for a
+	 * minion's blow, and that function itself for a thrall's. The Necromancer tree edit's change 4, 2026-12-21.
+	 */
+	bool bIsAStrikeWithTheSummoner = false;
+
+	/**
 	 * This blow cannot kill the player: when it would take the player's health to nought it leaves 1 instead. A minion,
 	 * a gadget or a creature it lands on is not saved. The owner's ruling of 2026-12-21 for Thorns of Glass: "thorns of
 	 * glass is still ridiculous. I think we just need to make it so it can't kill you."
@@ -2558,6 +2570,9 @@ public:
 	 * A plain name and no gameplay tag, as `RetaliationDataName` is. See `FCataclysmHitDelivery::bIsAPartOfADividedHit`.
 	 */
 	static const TCHAR* PartOfADividedHitDataName;
+
+	/** The stamp `FCataclysmHitDelivery::bIsAStrikeWithTheSummoner` leaves on the effect (Strength in Numbers). */
+	static const TCHAR* StrikeWithTheSummonerDataName;
 
 	/**
 	 * The name an effect is stamped under when its blow cannot be evaded, with any value above nought. Ruled

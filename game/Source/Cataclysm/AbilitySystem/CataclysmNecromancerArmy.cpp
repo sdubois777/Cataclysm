@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmRisingCurse.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -62,6 +63,7 @@ const TCHAR* UCataclysmNecromancerArmy::LoneRevenantHeldStat = TEXT("lone_revena
 const TCHAR* UCataclysmNecromancerArmy::ReserveStat = TEXT("minion_reserve");
 const TCHAR* UCataclysmNecromancerArmy::AnotherDiesForAPermanentOneStat =
 	TEXT("another_minion_dies_for_a_permanent_one_restoring_percent");
+const TCHAR* UCataclysmNecromancerArmy::StrikesWhatYouHitPercentStat = TEXT("minions_strike_what_you_hit_percent");
 const TCHAR* UCataclysmNecromancerArmy::TakesHitsAbovePercentStat = TEXT("minion_takes_hits_above_health_percent");
 const TCHAR* UCataclysmNecromancerArmy::HitsDividedStat = TEXT("minion_hits_divided_among_minions");
 
@@ -1358,6 +1360,89 @@ float UCataclysmNecromancerArmy::SplitWithMinions(const UAbilitySystemComponent*
 		UCataclysmSkillEffects::ApplyDirectDamage(Attacker, Each, Part, SentOn());
 	}
 	return Part;
+}
+
+// ==========================================================================
+// Strength in Numbers
+// ==========================================================================
+
+void UCataclysmNecromancerArmy::NoteYourHit(AActor* Commander, AActor* Struck)
+{
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
+	const UWorld* World = Theirs ? Commander->GetWorld() : nullptr;
+	if (!World || CommanderStat(Commander, StrikesWhatYouHitPercentStat, FGameplayTagContainer()) <= 0.0f
+		|| !UCataclysmTargeting::IsHostileTo(Struck, Commander))
+	{
+		return;
+	}
+	Theirs->StruckForItsMinions.AddUnique(Struck);
+	World->GetTimerManager().SetTimerForNextTick(
+		FTimerDelegate::CreateWeakLambda(Commander, [Commander]() { StrikeWithYou(Commander); }));
+}
+
+void UCataclysmNecromancerArmy::StrikeWithYou(AActor* Commander)
+{
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
+	const UWorld* World = Theirs ? Commander->GetWorld() : nullptr;
+	if (!World || Theirs->StruckForItsMinions.IsEmpty())
+	{
+		return;
+	}
+	const TArray<TWeakObjectPtr<AActor>> Struck = MoveTemp(Theirs->StruckForItsMinions);
+	Theirs->StruckForItsMinions.Reset();
+	const float Share = CommanderStat(Commander, StrikesWhatYouHitPercentStat, FGameplayTagContainer()) / 100.0f;
+	if (Share <= 0.0f)
+	{
+		return;
+	}
+
+	for (AActor* Each : MinionsOf(Commander))
+	{
+		// ABLE TO, as `UCataclysmSkillTemplate::OrderEveryCommandedStrikeOn` asks a creature it orders.
+		UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Each);
+		FVector FleeSource;
+		if (!Mark || !HasRested(World, Mark->StruckWithYouAtSeconds, OneStrikesWithYouEverySeconds)
+			|| UCataclysmSkillEffects::IsDead(Each) || UCataclysmSkillEffects::CannotAct(Each)
+			|| UCataclysmFear::FleeSourceOf(Each, FleeSource))
+		{
+			continue;
+		}
+		AActor* Nearest = nullptr;
+		double NearestSquared = FMath::Square(StrikesWithYouReachCm);
+		for (const TWeakObjectPtr<AActor>& One : Struck)
+		{
+			AActor* Enemy = One.Get();
+			const double Squared =
+				Enemy ? FVector::DistSquared(Enemy->GetActorLocation(), Each->GetActorLocation()) : MAX_dbl;
+			if (Squared <= NearestSquared && !UCataclysmSkillEffects::IsDead(Enemy))
+			{
+				Nearest = Enemy;
+				NearestSquared = Squared;
+			}
+		}
+		if (!Nearest)
+		{
+			continue;
+		}
+
+		// ITS BLOW, NOT ITS ATTACK: a Living Bomb's attack is its detonation, and a thrall's waits for a swing.
+		Mark->StruckWithYouAtSeconds = World->GetTimeSeconds();
+		if (ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Each))
+		{
+			TGuardValue<bool> WithYou(Minion->bStrikingWithItsSummoner, true);
+			Minion->DeliverBlowTo(Nearest, Share);
+		}
+		else if (Each->IsA<ACataclysmEnemyCharacter>())
+		{
+			FCataclysmHitDelivery WithYou;
+			WithYou.bIsAStrikeWithTheSummoner = true;
+			UCataclysmSkillEffects::ApplyHit(Each, Nearest, ACataclysmEnemyCharacter::AttackPercentOfOwnDamage * Share,
+											 UCataclysmSkillShapes::TagsFromCell(ACataclysmEnemyCharacter::BasicAttackTags),
+											 WithYou);
+		}
+	}
 }
 
 // ==========================================================================

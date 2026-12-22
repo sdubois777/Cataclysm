@@ -873,6 +873,155 @@ bool FCataclysmTreeEditBoneArmourTest::RunTest(const FString&)
 }
 
 // ==========================================================================
+// 4. Strength in Numbers
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditStrengthInNumbersTest,
+	"Cataclysm.NecromancerTreeEdit.YourMinionsNearAnEnemyYouHitStrikeItTooOnceASecondEach",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * STRENGTH IN NUMBERS (Necromancer_capstone_25, option 3): "When you hit an enemy, each of your minions within 10 metres of
+ * it strikes it too, at most once a second each, for 25% of the damage of that minion's own hits. These strikes count as the
+ * minions' own hits and kills and never set off more of them." A player hits a creature 20 metres off that has a guard at 5
+ * metres, a Skeletal Mage at 9 and a thrall at 2, and also a guard at 12, a stunned imp and a turret beside it. Every blow
+ * the creature takes is heard with who dealt it and what was sent. The first three strike once a second for a quarter of
+ * their own blow. Of two creatures hit together a minion strikes the one nearest to it, and only that one; for one that the
+ * player's own hit kills nobody uses its turn. Under Conduit a guard's own blow sets the strikes off and a strike does not.
+ * CONTROL: with no row only the player's hit lands.
+ */
+bool FCataclysmTreeEditStrengthInNumbersTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPlayer Player(World);
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestTrue(TEXT("set-up: a player, and the floor's combat events"), Player.IsUsable() && Events))
+	{
+		return false;
+	}
+	const FFoe Struck(World, FVector(20 * M, 0, 0), /*Health=*/10000000.0f);
+	const FFoe Second(World, FVector(15 * M, -3 * M, 0), /*Health=*/10000000.0f);
+	const FFoe Taken(World, FVector(22 * M, 0, 0));
+	Taken.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 400.0f);
+	ACataclysmMinion* Guard = Raise(Player, TEXT("BarrowGuard"), FVector(15 * M, 0, 0), 5.0f);
+	ACataclysmMinion* Mage = Raise(Player, TEXT("SkeletalMage"), FVector(20 * M, 9 * M, 0), 5.0f);
+	ACataclysmMinion* FarGuard = Raise(Player, TEXT("BarrowGuard"), FVector(8 * M, 0, 0), 5.0f);
+	ACataclysmMinion* Stunned = Raise(Player, TEXT("Imp"), FVector(21 * M, 2 * M, 0), 5.0f);
+	ACataclysmMinion* Turret = Raise(Player, TEXT("BoltTurret"), FVector(21 * M, -2 * M, 0), 5.0f);
+	if (!TestTrue(TEXT("set-up: two guards, a mage, an imp and a turret"), Guard && Mage && FarGuard && Stunned && Turret)
+		|| !TestTrue(TEXT("set-up: a thrall"), UCataclysmCommand::Subjugate(Player.Actor, Taken.Actor))
+		|| !TestTrue(TEXT("set-up: the imp is stunned"),
+					 UCataclysmSkillEffects::ApplyStun(Struck.Actor, Stunned, /*DurationSeconds=*/600.0f,
+													   /*DamageDealt=*/0.0f, /*bStunIsDesigned=*/true)))
+	{
+		return false;
+	}
+
+	// WHO STRUCK WHOM, AND FOR WHAT, in the order the blows landed.
+	const TMap<const AActor*, FString> Names{{Player.Actor, TEXT("player")}, {Guard, TEXT("guard")},
+											 {Mage, TEXT("mage")}, {FarGuard, TEXT("far guard")}, {Stunned, TEXT("imp")},
+											 {Turret, TEXT("turret")}, {Taken.Actor, TEXT("thrall")}};
+	TArray<FString> Heard;
+	TMap<FString, float> Sent;
+	const FDelegateHandle Listening = Events->OnHit.AddLambda([&](const FCataclysmHitNotice& Notice)
+	{
+		if (Notice.Target == Struck.Actor || Notice.Target == Second.Actor)
+		{
+			const FString Name = Names.FindRef(Notice.DealtBy);
+			Heard.Add(Notice.Target == Second.Actor ? Name + TEXT(" on the second") : Name);
+			Sent.Add(Name, Notice.Sent);
+		}
+	});
+	const auto AreHeard = [&Heard]()
+	{
+		Heard.Sort();
+		const FString All = FString::Join(Heard, TEXT(", "));
+		Heard.Reset();
+		return All;
+	};
+	const auto YouHit = [&Player](const FFoe& Foe)
+	{
+		UCataclysmSkillEffects::ApplyHit(Player.Actor, Foe.Actor, 100.0f, FGameplayTagContainer(),
+										 FCataclysmHitDelivery());
+	};
+	const FString AllThree(TEXT("guard, mage, player, thrall"));
+
+	// WHAT EACH OF THE THREE DEALS WITH ITS OWN BLOW.
+	Guard->AttackTarget(Struck.Actor);
+	Mage->AttackTarget(Struck.Actor);
+	Taken.Actor->AttackTarget(Struck.Actor);
+	const TMap<FString, float> OwnBlows = Sent;
+	TestEqual(TEXT("set-up: each of the three deals a blow of its own"), AreHeard(), FString(TEXT("guard, mage, thrall")));
+
+	YouHit(Struck);
+	CataclysmTestWorld::RunClock(World, 0.1f);
+	TestEqual(TEXT("CONTROL: with no row your hit is yours alone"), AreHeard(), FString(TEXT("player")));
+
+	const TPair<const TCHAR*, FCataclysmStatModifier> Numbers{UCataclysmNecromancerArmy::StrikesWhatYouHitPercentStat,
+															  Flat(25.0f)};
+	Player.Hold({Numbers});
+	YouHit(Struck);
+	CataclysmTestWorld::RunClock(World, 0.1f);
+	TestEqual(TEXT("**YOUR HIT IS FOLLOWED BY THE GUARD, THE MAGE AND THE THRALL**, and by neither the guard at 12 metres "
+				   "nor the stunned imp nor the turret"), AreHeard(), AllThree);
+	for (const TCHAR* Name : {TEXT("guard"), TEXT("mage"), TEXT("thrall")})
+	{
+		TestEqual(*FString::Printf(TEXT("**the %s's strike is a quarter of its own blow**"), Name), Sent.FindRef(Name),
+				  OwnBlows.FindRef(Name) * 0.25f, OwnBlows.FindRef(Name) * 0.001f);
+	}
+	YouHit(Struck);
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestEqual(TEXT("**your next hit within a second is yours alone**"), AreHeard(), FString(TEXT("player")));
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	YouHit(Struck);
+	CataclysmTestWorld::RunClock(World, 0.1f);
+	TestEqual(TEXT("and after a second they strike again"), AreHeard(), AllThree);
+
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	YouHit(Struck);
+	YouHit(Second);
+	CataclysmTestWorld::RunClock(World, 0.1f);
+	TestEqual(TEXT("**of two enemies hit together each strikes the one nearest to it, and one only**"), AreHeard(),
+			  FString(TEXT("guard on the second, mage, player, player on the second, thrall")));
+
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	{
+		const FFoe Weak(World, FVector(17 * M, 0, 0), /*Health=*/10.0f);
+		YouHit(Weak);
+		TestTrue(TEXT("set-up: your own hit kills this one"), UCataclysmSkillEffects::IsDead(Weak.Actor));
+		CataclysmTestWorld::RunClock(World, 0.1f);
+	}
+	TestEqual(TEXT("nobody strikes an enemy your hit killed"), AreHeard(), FString());
+	YouHit(Struck);
+	CataclysmTestWorld::RunClock(World, 0.1f);
+	TestEqual(TEXT("**and nobody has used its turn on it**"), AreHeard(), AllThree);
+
+	// UNDER CONDUIT A MINION'S HIT IS YOURS. The mage's second runs out a moment after the strikes have landed.
+	Player.Hold({Numbers, {TEXT("minion_hits_count_as_yours"), Flat(1.0f)}});
+	const auto WithTheMageRestedSoonAfter = [World, Mage](const TFunction<void()>& Hit)
+	{
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		UCataclysmArmyMark::On(Mage)->StruckWithYouAtSeconds = World->GetTimeSeconds() - 0.92;
+		Hit();
+		CataclysmTestWorld::RunClock(World, 0.4f);
+	};
+	WithTheMageRestedSoonAfter([&]() { YouHit(Struck); });
+	TestEqual(TEXT("**a strike sets off no more of them, though it is your hit**"), AreHeard(),
+			  FString(TEXT("guard, player, thrall")));
+	WithTheMageRestedSoonAfter([&]() { YouHit(Struck); CataclysmTestWorld::RunClock(World, 0.1f); FarGuard->DeliverBlowTo(Struck.Actor, 1.0f); });
+	TestEqual(TEXT("CONTROL: a minion's own hit does"), AreHeard(),
+			  FString(TEXT("far guard, guard, mage, player, thrall")));
+	Events->OnHit.Remove(Listening);
+	return true;
+}
+
+// ==========================================================================
 // 6. Bound Bones
 // ==========================================================================
 

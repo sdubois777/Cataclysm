@@ -434,6 +434,7 @@ const TCHAR* UCataclysmSkillEffects::FirstHitDealsNoDamageStat = TEXT("first_hit
 const TCHAR* UCataclysmSkillEffects::RetaliationDataName = TEXT("Cataclysm.Retaliation");
 const TCHAR* UCataclysmSkillEffects::MinionsDetonationDataName = TEXT("Cataclysm.MinionsDetonation");
 const TCHAR* UCataclysmSkillEffects::PartOfADividedHitDataName = TEXT("Cataclysm.PartOfADividedHit");
+const TCHAR* UCataclysmSkillEffects::StrikeWithTheSummonerDataName = TEXT("Cataclysm.StrikeWithTheSummoner");
 const TCHAR* UCataclysmSkillEffects::CannotBeEvadedDataName = TEXT("Cataclysm.CannotBeEvaded");
 const TCHAR* UCataclysmSkillEffects::CannotBeMitigatedDataName = TEXT("Cataclysm.CannotBeMitigated");
 const TCHAR* UCataclysmSkillEffects::CannotKillThePlayerDataName = TEXT("Cataclysm.CannotKillThePlayer");
@@ -2696,6 +2697,12 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	if (Delivery.bIsAPartOfADividedHit)
 	{
 		Spec.SetSetByCallerMagnitude(FName(PartOfADividedHitDataName), 1.0f);
+	}
+
+	// AND WHETHER IT IS A MINION'S STRIKE AT AN ENEMY ITS SUMMONER HIT, which sets off no more of them. 2026-12-21.
+	if (Delivery.bIsAStrikeWithTheSummoner)
+	{
+		Spec.SetSetByCallerMagnitude(FName(StrikeWithTheSummonerDataName), 1.0f);
 	}
 
 	// AND WHETHER IT CANNOT BE EVADED, which the target reads before it rolls its evasion. Ruled 2026-10-07.
