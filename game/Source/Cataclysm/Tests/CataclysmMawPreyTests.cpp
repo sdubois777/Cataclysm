@@ -135,7 +135,7 @@ CATACLYSM_MAW_TEST(FCataclysmMawPreyLongTongueTest, "Cataclysm.MawPrey.LongTongu
 	return true;
 }
 
-CATACLYSM_MAW_TEST(FCataclysmMawPreyCarrionTest, "Cataclysm.MawPrey.CarrionEatsEveryDeathWithinFiveMetresButABosss")
+CATACLYSM_MAW_TEST(FCataclysmMawPreyCarrionTest, "Cataclysm.MawPrey.CarrionEatsEveryDeathWithinFiveMetresButABoss")
 {
 	using namespace CataclysmMawPreyTest;
 	CATACLYSM_MAW_PLAYER();
