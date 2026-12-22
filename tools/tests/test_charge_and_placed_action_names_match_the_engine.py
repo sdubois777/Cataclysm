@@ -1077,14 +1077,18 @@ def test_chain_execution_raises_the_next_landed_hits_chance_to_the_ceiling_and_i
     assert "Hit.bNextHitCriticalChargeHeld = Charged->HoldsNextHitCritical();" in vital
     assert vital.index("Hit.bNextHitCriticalChargeHeld = Charged->HoldsNextHitCritical();") < vital.index(
         "if (bCanCriticallyStrike)")
-    assert re.search(r"if \(Hit\.bNextHitCriticalChargeHeld\)\s*\{\s*Hit\.CritChance = Ceiling;\s*\}", vital)
+    # AND SINCE 2026-12-21 VITAL STRIKES RAISES EVERY BLOW OF AN ATTACK AT MAXIMUM FERVOUR THE SAME WAY, and such a blow
+    # leaves a held charge for one that needs it (the owner's Berserker tree edit).
+    assert re.search(r"const bool bRaisedToTheCeiling =\s*"
+                     r"Hit\.bNextHitCriticalChargeHeld \|\| Hit\.bCriticalByARowOfTheAttack;", vital)
+    assert re.search(r"if \(bRaisedToTheCeiling\)\s*\{\s*Hit\.CritChance = Ceiling;\s*\}", vital)
     # CERTAIN ONLY WHILE NOTHING LOWERS THE CEILING, which is what a chance of 100 already is in play.
-    assert re.search(r"const bool bChargeIsCertain =\s*Hit\.bNextHitCriticalChargeHeld && Ceiling >= "
+    assert re.search(r"const bool bChargeIsCertain =\s*bRaisedToTheCeiling && Ceiling >= "
                      r"UCataclysmCombatAttributeSet::CritChanceCap;", vital)
     assert "Hit.bCertainCritical = Hit.bCertainByItsDelivery || bChargeIsCertain;" in vital
     assert "HoldsNextHitCritical()" not in vital.replace("Charged->HoldsNextHitCritical()", "")
     assert re.search(r"if \(Hit\.bNextHitCriticalChargeHeld && Hit\.bAbleToCriticallyStrike && !Hit\.bCertainByItsDelivery"
-                     r"\s*&& !Resolved\.bEvaded && Hit\.Damage > 0\.0f\)\s*\{[^}]*Spending->SpendNextHitCritical\(\);", vital)
+                     r"\s*&& !Hit\.bCriticalByARowOfTheAttack\s*&& !Resolved\.bEvaded && Hit\.Damage > 0\.0f\)\s*\{[^}]*Spending->SpendNextHitCritical\(\);", vital)
     calc = code_without_comments(SOURCE.parent / "CataclysmDamageCalculation.cpp")
     certain = calc.index("if (Hit.bCertainCritical || Roll < Hit.CritChance)")
     assert calc.index("bEvaded = true") < certain

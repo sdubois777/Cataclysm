@@ -2,6 +2,95 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Berserker tree as the owner approved it: critical strikes build a barrier, Iron Will leeches from overkill, an attack at maximum Fervour is always critical, Unstoppable counts the next attacks as at maximum Fervour, Eternal Hunger leaves leech as the only recovery of life, and three unused mechanisms go
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal when this was written.** The Unreal tests are written and none has been compiled.
+- **The design workbook does not hold the edit's rows when this was written.** The committed tables were made from a
+  copy of it by `tools/reapply_berserker_tree_edit_workbook.py`; the Passive Effects sheet goes from 1155 rows to 1156.
+- **Nobody has played it.**
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, on `.claude/windows/berserker_proposal_2026-12-21.md` and
+`Berserker_Class_Tree_Proposed.json`: "Yes, recommended", which accepts every change and the recommended answer to each
+of its eight questions.
+1. The Berserker's core count is maximum Fervour. Whether the Bulwark should name one is left open.
+2. Titan and Thrill of the Hunt stay as they are.
+3. Crimson Pact stays at twice the leech, even for a character whose every blow is a critical strike.
+4. Eternal Hunger makes no exception for Undying, and its sentence names what stops restoring life.
+5. The two names that repeated another node's are changed: the dual-wield Open Wound is Gash, and the dual-wield
+   Hair-Trigger is Quickened Edge. Their node ids stay, so no saved character loses points.
+6. Thick Skin's barrier and Open Wounds' overleech share one barrier with the larger of the two caps.
+7. The split between two-handed and dual-wield nodes stays.
+8. All three shockwaves stay.
+
+The coordinating session ruled that Vital Strikes makes EVERY blow of the attack a critical strike, not only the first.
+
+**WHAT CHANGED, NODE BY NODE.**
+
+| Node | Was | Is | Rows |
+|---|---|---|---|
+| Weaving (`dw_003`) | "each stack you gain costs 3 Fervour", charged 3 for each point, 24 at 8 points | 3 whatever the points, as the sentence says | the `class_resource` -3 row gets Min Points 1 |
+| Overwhelming Force (`twoh_008`) | "30% of your attack damage per point" on a node of one point | "30% of your attack damage" | text only |
+| Crimson Tide (`leech_001`) | the heal for Fervour spent stood after "At 5 points:" | it stands before it, because it pays from the first point | text only |
+| Thick Skin (`trunk_011`) | 1% damage reduction for every 4% of maximum Fervour held | each critical strike adds 1% of Maximum HP to a barrier, up to 20%, lost 4 seconds after the last | the action `critical_strike_barrier` 1 on `critical_strike`, Event Value 20, Stack Seconds 4 |
+| Iron Will (`leech_002`) | 1 maximum Fervour for every 2% increased Maximum HP | 20% of the damage a hit deals past an enemy's remaining life is leeched as life; no stun while leeching life | `overkill_leeched_as_life_percent` 20; `immune_to_stun` 1 under `leeching_life` |
+| Vital Strikes (`capstone_25`, 3) | above 50% Fervour, damage taken reduced by the life leech held | an attack at maximum Fervour is always critical, with 1% increased life leech for every 2 maximum Fervour | `every_blow_is_critical` 1, `life_leech` increased 1 scaled by `max_class_resource` step 2, both under `attack_at_full_fervour` |
+| Unstoppable (`capstone_50`, 1) | above 75% Fervour, no slow, root or knock back | after an attack at maximum Fervour, the next attacks count as at maximum Fervour, one for every 25 maximum Fervour | `attacks_counted_at_full_fervour` 1 scaled by `max_class_resource` step 25, under `wielding_two_handed_weapon` |
+| Cut and Run (`capstone_50`, 2) | 5% movement speed for each enemy near, in Frenzy | each kill in Frenzy moves the character to the nearest other enemy within 6 metres of the one killed | the action `move_to_nearest_of_the_slain` 6 on `kill` |
+| Crimson Pact (`capstone_100`, 3) | 10% critical multiplier for every 1% of life leech | only critical strikes leech life, and they leech twice as much | `life_leech` removed under `blow_was_not_critical`, more 100 under `blow_was_critical` |
+| Eternal Hunger (`capstone_200`, 3) | overleech to 100% above Maximum HP, 50% increased leech | life leech doubled and applied instantly; nothing else restores life | `life_leech` more 100, `leech_payout_rate` 1100, `health_recovered_only_from_leech` 1 |
+
+**REMOVED, BY THE OWNER'S RULE OF 2026-12-20 THAT A MECHANISM WITH NO ROW GOES IN THE SAME CHANGE.** The scale
+`class_resource_held_percent` (Thick Skin's only row), the scale `increased_max_health` (Iron Will's) and the stat
+`pin_suppressed` (Unstoppable's), each with its generator name and its tests.
+
+**ONE CLAIM OF THE PROPOSAL WAS WRONG.** Its section 4 counts "no recovery except leech" as code to write. The game had
+it already: the flag `health_recovered_only_from_leech`, a drawback of 2026-12-18, asked in
+`UCataclysmRegeneration::TopUp`. Eternal Hunger uses that flag, so it stops what the drawback stops.
+
+**THREE POINTS SETTLED BEFORE THE CODE.** Each is the building session's recommendation.
+- **Potions restore nothing under Eternal Hunger**, by the owner's ruling of 2026-12-18 on that same flag. Undying still
+  leaves 1 health and restores nothing after it. A revival still works. The sentence names potions, regeneration,
+  healing, life on kill, Undying, Crimson Tide and Feast.
+- **One barrier, kept while either node keeps it.** For 4 seconds after a critical strike nothing is lost. After that a
+  character with Thick Skin alone loses all of it, and one with Open Wounds as well loses 1% of Maximum HP a second
+  while not leeching. The cap is 20% with Thick Skin alone, 30% with Open Wounds alone and 30% with both. Thick Skin's
+  sentence says so.
+- **Counted attacks cannot run without end.** Only an attack begun with the pool really full grants them, and it SETS
+  their number: 4 at 100 maximum Fervour, 8 at 200. An attack that strikes nobody neither grants nor uses one, and an
+  attack made after putting the two-handed weapon away ends them. The sentence says a counted attack adds no more.
+
+**JUDGEMENTS MADE WHILE BUILDING IT.**
+- **Iron Will's payment is life leech**, so what multiplies the character's life leech multiplies it: Eternal Hunger
+  doubles it, and Crimson Pact pays it, twice, only for a critical strike. The flat leech rows do not add to it. It
+  answers hits, not damage over time or aura pulses.
+- **"Leeching life" is a leech payment of life in the last second**, the reading ruled on 2026-11-25 for Open Wounds.
+- **Vital Strikes raises the critical chance to its ceiling, as a held "next hit is critical" charge does**, so a cap on
+  critical chance still limits it. It adds no chance past 100%, so Hair Trigger gains no multiplier from it, and it
+  leaves a held charge for a blow that needs one. The shockwaves of the attack are blows of it.
+- **Cut and Run moves on every kill in Frenzy**, damage over time's included, with no wait between moves. It moves and
+  does not strike.
+- **Leech paid by retaliation counts as leech from a blow that was not critical**, so Crimson Pact removes it.
+- **The energy shield bar says "barrier"** in place of "overleech" for a character with Thick Skin.
+
+**RESEARCH.** Every quote was fetched again on 2026-12-21 before this entry was written.
+
+| Node | Source | Settled by it | Judgement |
+|---|---|---|---|
+| Thick Skin | None does exactly this. The nearest: Path of Exile's Slayer, Brutal Fervour, "Life Leech effects are not removed when Unreserved Life is Filled" (poedb.tw/us/Slayer) | nothing beyond leech continuing past full life | critical strikes filling the barrier; 1%, 20% and 4 seconds |
+| Iron Will | Path of Exile's Slayer, Endless Hunger: "20% of Overkill Damage is Leeched as Life", "Cannot be Stunned while Leeching" (poedb.tw/us/Slayer) | both parts and the 20% | hits only; what counts as leeching |
+| Vital Strikes | Diablo III Barbarian, Berserker Rage: "You deal 25% additional damage while near maximum Fury." (us.diablo3.blizzard.com/en-us/class/barbarian/passive/) | a reward for acting at a full resource | a certain critical strike, and leech scaled by maximum Fervour |
+| Unstoppable | No source found | nothing | all of it, with one attack for every 25 maximum Fervour |
+| Cut and Run | Path of Exile's Slayer, Headsman: 10% increased movement speed for 20 seconds on a kill (poedb.tw/us/Slayer) | movement as the reward for a kill | a move to the next enemy, and 6 metres |
+| Crimson Pact | Path of Exile's Perfect Agony: "Non-Critical Strikes cannot inflict Ailments" (poedb.tw/us/Perfect_Agony) | an effect kept for critical strikes alone | leech as that effect, and twice as much |
+| Eternal Hunger | Path of Exile's Vaal Pact: "Cannot Recover Life other than from Leech", with instant leech from melee damage (poedb.tw/us/Vaal_Pact) | instant leech, and no other recovery | the doubling, and every leech rather than melee leech |
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. A minion's own leech under Conduit is neither
+removed nor doubled by Crimson Pact. A critical strike raised while another event is being answered adds nothing to the
+barrier, because the engine drops an event raised inside another's handling.
+
+---
+
 ## 2026-12-21 — The Bulwark tree as the owner approved it: Fervour soaks 15% of each hit above 50 and pays a killing hit's overflow, Last Resort spends Fervour to heal, Flesh Oath regenerates from mitigation, Blood Oath adds the retaliation dealt to the next attack, and five nodes take new rows
 
 **SAID FIRST.**

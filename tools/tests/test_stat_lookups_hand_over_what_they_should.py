@@ -1184,10 +1184,18 @@ INVENTORY = {
      'FName(BigHitShareStat), FGameplayTagContainer(), 0.0f'):
         "Absorb and Return's share (V3a, 2026-11-25), asked while retaliation for a big hit is priced; retaliation is "
         "not a skill and carries no tags, and the stat is stated under no condition",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillEffects.cpp',
-     'FName(PinSuppressedStat), FGameplayTagContainer(), 0.0f'):
-        "Unstoppable's flag (the War vow options' second slice, 2026-11-25), asked of the target of a pin before "
-        "anything is applied; whether it holds, not a modifier of a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(AttacksCountedAtFullFervourStat), SkillTags, 0.0f'):
+        "Unstoppable's next attacks counted as at maximum Fervour (the owner's Berserker tree edit, 2026-12-21), asked "
+        "as an attack begun with a full pool strikes; it hands over that attack's tags, so a row may name a kind of it",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmLeech.cpp',
+     'FName(OverkillLeechedStat), SkillTags, 0.0f'):
+        "Iron Will's share of what a hit dealt past the enemy's life (the owner's Berserker tree edit, 2026-12-21), "
+        "asked beside the three leeches with the same tags they are asked with",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
+     'FName(UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat), AssetTags, 0.0f'):
+        "Vital Strikes' flag (the owner's Berserker tree edit, 2026-12-21), asked of the dealer as each blow's critical "
+        "chance is set, with the blow's own tags as its critical chance is asked",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(UCataclysmDamageCalculation::ZoneFirstSweepDamageStat), SkillTags, UCataclysmDamageCalculation::NormalZoneFirstSweepDamage'):
         "the share a skill's zone deals on its first sweep (issue #1686), "
