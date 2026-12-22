@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNamedTag.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmRemains.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -138,7 +139,8 @@ int32 UCataclysmBoneGiants::StartedWithCount(const UWorld* World)
 
 FGameplayTag UCataclysmBoneGiants::AbominationTag()
 {
-	return FGameplayTag::RequestGameplayTag(FName(AbominationTagName), /*ErrorIfNotFound=*/false);
+	static const FCataclysmNamedTag Named(AbominationTagName);
+	return Named.Get();
 }
 
 bool UCataclysmBoneGiants::IsAGiant(const ACataclysmMinion* Minion)
