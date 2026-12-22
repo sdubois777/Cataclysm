@@ -1122,8 +1122,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidWandAndWhipGivenTest,
 /**
  * A weapon carrying Void gives the skills its rows name: five and the Void's Aura for each of the two, in the slots the
  * owner's list of 2026-12-21 gives them, each with a template, a cell the game reads, and its own damage, cooldown and
- * mana. MANY ARMS' DAMAGE IS READ FROM ITS ROW, never stated here, and has to be a figure of its own: with none each of
- * its lashes would deal an Ultimate's whole blow.
+ * mana. MANY ARMS' 200 IS ONE LASH OF NINE, the owner's ruling of that evening for an Ultimate that strikes many times
+ * and keeps its user from attacking: 450% for every second it lasts, at the price of one hit of 400%.
  */
 bool FCataclysmVoidWandAndWhipGivenTest::RunTest(const FString&)
 {
@@ -1136,13 +1136,6 @@ bool FCataclysmVoidWandAndWhipGivenTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	FCataclysmWeaponSkill ManyArms;
-	if (!TestTrue(TEXT("the Void Whip has a row for its Ultimate"),
-				  UCataclysmWeaponSkills::SkillOfRow(Table, FName(TEXT("Void_Whip_Ultimate")), ManyArms)))
-	{
-		return false;
-	}
-	TestTrue(TEXT("which states a damage of its own"), ManyArms.DamagePercent > 0.0f);
 	const FLastVoidRow Expected[] = {
 		{TEXT("Wand"), ESlot::Support, TEXT("Unmaking"), EShape::Debuff, -1.0f, 8.0f, 36.0f},
 		{TEXT("Wand"), ESlot::Heavy, TEXT("Null Bolt"), EShape::Projectile, 151.0f, 0.0f, 9.0f},
@@ -1151,8 +1144,7 @@ bool FCataclysmVoidWandAndWhipGivenTest::RunTest(const FString&)
 		{TEXT("Wand"), ESlot::Special, TEXT("Dread Whisper"), EShape::Debuff, 150.0f, 3.0f, 14.0f},
 		{TEXT("Whip"), ESlot::Support, TEXT("Grasping Dark"), EShape::Aura, -1.0f, 8.0f, 24.0f},
 		{TEXT("Whip"), ESlot::Heavy, TEXT("Crack Together"), EShape::Strike, 224.0f, 0.0f, 9.0f},
-		{TEXT("Whip"), ESlot::Ultimate, TEXT("Many Arms"), EShape::Strike, ManyArms.DamagePercent, ManyArms.Cooldown,
-		 ManyArms.ManaCost},
+		{TEXT("Whip"), ESlot::Ultimate, TEXT("Many Arms"), EShape::Strike, 200.0f, 31.3f, 234.0f},
 		{TEXT("Whip"), ESlot::Movement, TEXT("Dragged Under"), EShape::Movement, -1.0f, 4.4f, 16.0f},
 		{TEXT("Whip"), ESlot::Special, TEXT("Snatch"), EShape::Projectile, -1.0f, 1.4f, 14.0f},
 	};
