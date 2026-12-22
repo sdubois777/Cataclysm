@@ -4047,6 +4047,7 @@ VALUE_IN_WORDS = {
     ("SoulCollector_capstone_25", "fervour_move_decay_per_second"): ("fervour does not decay", 1.0),
     # AND OF THE MAW'S HUNGER, the fifth kind (2026-12-22).
     ("SoulCollector_capstone_25", "fervour_hunger_decay_per_second"): ("fervour does not decay", 1.0),
+    # USED TO POISON'S EIGHT ROWS, one for each damage type's resistance.
     **{("TheMaw_basic_b_c1", stat): ("+2 to all resistances", 2.0) for stat in EVERY_RESISTANCE},
     ("TheMaw_basic_spine_009", "fervour_hunger_decay_per_second"): ("hunger takes 0.1 less fervour per second", -0.1),
     ("Shadow_keystone_spine_002", "fervour_kill_decay_per_second"): ("your fervour does not drain", 1.0),
@@ -5118,7 +5119,7 @@ def text_the_check_looks_for(row: dict) -> tuple[str, ...]:
                  for one in allowed)
 
 
-def test_no_two_flat_rows_on_one_node_look_for_the_same_text(effects, nodes):
+def test_no_two_flat_rows_on_one_node_look_for_the_same_text(effects):
     """Two rows satisfied by the same words are one check, not two.
 
     WHAT THIS CATCHES, and it is the fault issue #990 was opened about. The
@@ -5180,10 +5181,6 @@ def test_no_two_flat_rows_on_one_node_look_for_the_same_text(effects, nodes):
             if count == 1:
                 continue
             stats = sorted(stat for text, stat in entries if text == printed)
-            # THE EIGHT RESISTANCES ARE ONE QUANTITY where a sentence says "all resistances", which has eight rows because
-            # each damage type's is a stat of its own (The Maw's Used to Poison, 2026-12-22). All eight and nothing else.
-            if stats == EVERY_RESISTANCE and "all resistances" in nodes[node]["Description"].lower():
-                continue
             raise AssertionError(
                 f"{node}: {count} flat rows are all checked against the same "
                 f"text {printed!r} -- {', '.join(stats)}. Each row needs an "
