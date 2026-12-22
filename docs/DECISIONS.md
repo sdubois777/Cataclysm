@@ -61,7 +61,7 @@ of the Wraith and the Hellhound come to 0.75 and 0.86.
 
 **READINGS, for the cases the plan does not name.**
 - **It cuts only from inside its own circle.** A wall, a pin or a pit can stop the roll short. Then neither cut happens and
-  the circle goes.
+  the circle goes. Knocked or pulled out of it between the two, it does not make the second.
 - **A stun or fear ends the attack in the frame it comes**, before the first cut or between the two, and so does its death.
   Its brain, which asks four times a second, would have let a stunned creature roll on for up to a quarter of a second.
 - **It never runs round while its Twin Cut could not follow**: not while that cools down, not silenced, not pinned, not in a
@@ -75,8 +75,8 @@ of the Wraith and the Hellhound come to 0.75 and 0.86.
 - **A circle a creature marked itself now goes in the moment it dies, for War's Diver and Centurion too.** The project owner
   asked this of the Psyker on 2026-12-06: the area "should go away if the boss is dead" (issue #3199). A death switches a
   creature's own frame off, and the circles were cleaned up there, so theirs stayed until their time ran out.
-- **A charge with no damage and no shove touches nobody.** Only this creature's roll is one. Without the rule everyone it
-  passed would have taken a hit of nought, which thorns and a block still answer.
+- **A charge with no damage and no shove touches nobody.** Only this creature's roll is one. The damage code already refused a
+  hit of nought, so nobody would have been hurt without the rule; it stops the charge counting whom it passed as struck.
 - The code that puts a body on a War creature moved, unchanged, to a class of its own
   (`ACataclysmDressedCreatureCharacter`), so that a Void creature can use it without being a War creature, which its brain
   and the dungeon would give squads and orders.

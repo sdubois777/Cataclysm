@@ -7674,7 +7674,7 @@ When its Twin Cut is ready and the player is within 6 metres and facing it, it d
 
 A circle 2 metres in radius is marked for 0.97 seconds where the player stood. The creature rolls to within a metre of its middle, harming nobody on the way, and as the marking ends it cuts everything in the circle with one sword. Half a second later it cuts everything in the same circle with the other, and the circle stays marked until it has. Each cut deals 60% of its attack, so a player who stands in both takes 120% where one Movement blow deals 100%, and a player who walks out after the first takes 60%. It is a circle and not an arc in front of the creature, because it may arrive on any side of the player. After the second cut it stands still for half a second, which is the player's opening. The Twin Cut is ready again every 6 seconds.
 
-**It cuts only what it has reached.** A roll that a wall, a pin or a pit stops short leaves it outside its own circle, and then neither cut happens and the circle goes. A stun or fear between the two cuts takes the second one away.
+**It cuts only what it has reached.** A roll that a wall, a pin or a pit stops short leaves it outside its own circle, and then neither cut happens and the circle goes. A stun or fear between the two cuts takes the second one away, and so does a shove or a pull that has it outside its circle when the second is due.
 
   
 

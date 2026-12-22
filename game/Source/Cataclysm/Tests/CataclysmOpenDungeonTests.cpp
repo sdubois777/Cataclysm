@@ -172,21 +172,19 @@ bool FCataclysmOpenDungeonWalkTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("which the Void sent"), Walked->Cataclysm == ECataclysmType::Void);
 	TestTrue(TEXT("so the level's creatures are the Void's"), Scene.Mode->DungeonCataclysm == ECataclysmType::Void);
-	TestTrue(TEXT("an ordinary one, with no sub-type"),
-			 Walked->Type == ECataclysmDungeonType::Basic && Walked->SubType == ECataclysmDungeonSubType::None);
+	TestTrue(TEXT("an ordinary one"), Walked->Type == ECataclysmDungeonType::Basic);
 	int32 Shallower = 0;
 	for (const FCataclysmDungeon& Standing : Run->Dungeons)
 	{
-		Shallower += Standing.Type == ECataclysmDungeonType::Basic && Standing.SubType == ECataclysmDungeonSubType::None
-				&& Standing.Floors < Walked->Floors
-			? 1
-			: 0;
+		Shallower += Standing.Type == ECataclysmDungeonType::Basic && Standing.Floors < Walked->Floors ? 1 : 0;
 	}
 	TestEqual(TEXT("and no shallower one of that kind stands"), Shallower, 0);
-	// THE CORRUPTED STALKER IS NOT COUNTED: one dungeon in twenty carries it beside its slots (issue #1308).
+	// THE CORRUPTED STALKER IS NOT COUNTED: one dungeon in twenty carries it beside its slots (issue #1308). AND A
+	// SACRIFICIAL DUNGEON CARRIES TWICE AS MANY, so the count does not rest on which sub-type this seed's dungeon drew.
 	const FName StalkerRow = UCataclysmDungeonModifierRules::CorruptedStalkerKey();
-	TestEqual(TEXT("with tier 5's five modifiers"),
-			  Walked->Modifiers.FilterByPredicate([&StalkerRow](const FName& Row) { return Row != StalkerRow; }).Num(), 5);
+	TestEqual(TEXT("with tier 5's five modifiers, or ten in a Sacrificial one"),
+			  Walked->Modifiers.FilterByPredicate([&StalkerRow](const FName& Row) { return Row != StalkerRow; }).Num(),
+			  Walked->SubType == ECataclysmDungeonSubType::Sacrificial ? 10 : 5);
 	TestTrue(TEXT("and the line says which dungeon it is"),
 			 Opened.Contains(FString::Printf(TEXT("dungeon %d on "), Walked->DungeonId)));
 

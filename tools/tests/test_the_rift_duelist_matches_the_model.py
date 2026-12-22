@@ -215,8 +215,8 @@ def test_the_roll_the_two_cuts_and_their_clips_follow_one_another():
 
 
 def test_the_roll_harms_nobody():
-    """It is a charge with no damage and no shove, and such a charge touches nobody: it would otherwise deal a hit of
-    nought to whoever it passed, which thorns and every other answer to a hit still answers."""
+    """It is a charge with no damage and no shove, and such a charge touches nobody: whoever it passes is not counted as
+    struck."""
     roll = re.search(r"BeginCharge\((.*?)\);", body_of(CPP, "void ACataclysmRiftDuelistCharacter::RollIn"), re.DOTALL)
     assert roll and re.search(r",\s*0\.0f\s*$", roll.group(1)) and roll.group(1).count(",") == 3, (
         "the roll must give BeginCharge a destination, a speed, a half width and no damage, and nothing after")

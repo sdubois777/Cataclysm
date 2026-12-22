@@ -124,8 +124,7 @@ int32 FCataclysmOpenDungeon::DungeonToWalk(const UCataclysmEmpireRun& Run)
 		{
 			Any = &Dungeon;
 		}
-		if (Dungeon.Type == ECataclysmDungeonType::Basic && Dungeon.SubType == ECataclysmDungeonSubType::None
-			&& (Plain == nullptr || Dungeon.Floors < Plain->Floors))
+		if (Dungeon.Type == ECataclysmDungeonType::Basic && (Plain == nullptr || Dungeon.Floors < Plain->Floors))
 		{
 			Plain = &Dungeon;
 		}
@@ -149,8 +148,9 @@ FString FCataclysmOpenDungeon::Open(UWorld* World, const TArray<FString>& Words)
 		return TEXT("This world has no Cataclysm game instance, so there is nowhere for a run to live.");
 	}
 
-	// EVERY REFUSAL A WALK COULD GIVE IS ASKED BEFORE THE RUN IS TOUCHED, so a line that cannot walk loses nothing. THE
-	// LEVEL'S OWN GAME MODE, found by walking the level as the Walk buttons find it.
+	// WHAT A WALK BUTTON IS REFUSED FOR IS ASKED BEFORE THE RUN IS TOUCHED. One refusal is left for after it: in the
+	// capital, a trip whose records cannot be written (`ACataclysmGameMode::TravelTo`) is refused once the fresh run has
+	// begun, and the answer says both. THE LEVEL'S OWN GAME MODE, found by walking the level as the Walk buttons find it.
 	ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(World);
 	ACataclysmCapitalGameMode* Capital = ACataclysmCapitalGameMode::InWorld(World);
 	if (Mode == nullptr && Capital == nullptr)

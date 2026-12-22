@@ -797,7 +797,7 @@ CATACLYSM_RIFT_DUELIST_TEST(FCataclysmRiftDuelistStunTest,
 /**
  * A PIN STOPS THE ROLL AND NOT THE WIND-UP, so its swords come down where it stands, which is outside its circle: they cut
  * nothing, first or second, and the circle goes. Pinned before it begins, it begins nothing: it would mark a circle it
- * could not reach.
+ * could not reach. And moved out of its circle between its two cuts, as a shove or a pull moves it, it makes no second.
  */
 CATACLYSM_RIFT_DUELIST_TEST(FCataclysmRiftDuelistPinTest,
 	"Cataclysm.VoidDungeon.ARiftDuelistPinnedPartWayCutsNothingAndTakesItsCircleAway")
@@ -843,6 +843,19 @@ CATACLYSM_RIFT_DUELIST_TEST(FCataclysmRiftDuelistPinTest,
 							ECataclysmBrainAction::Pinned);
 		TestEqual(TEXT("winding nothing up"), Fight.Brain->WindingUpAbility, -1);
 		TestEqual(TEXT("and marking nothing"), Fight.Duelist->OwnMarkers.Num(), 0);
+	}
+	{
+		FRiftDuelistFight Fight;
+		if (!BeginsItsTwinCut(*this, Fight)
+			|| !TestTrue(TEXT("the first cut comes"), Fight.RunUntil([&Fight] { return Fight.Duelist->FirstCutCaught >= 0; })))
+		{
+			return false;
+		}
+		const float AfterTheFirst = RiftDuelistTestHealthOf(Fight.Target);
+		Fight.Duelist->SetActorLocation(FVector(100.0, 0.0, 0.0));
+		Fight.RunToSecond(2.5f);
+		TestEqual(TEXT("moved out of its circle between its cuts, it makes no second"), Fight.Duelist->SecondCutCaught, -1);
+		TestEqual(TEXT("and its target took one blow"), RiftDuelistTestHealthOf(Fight.Target), AfterTheFirst);
 	}
 	return true;
 }

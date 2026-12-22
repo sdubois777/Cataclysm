@@ -63,8 +63,8 @@ struct CATACLYSM_API FCataclysmOpenDungeon
 	static FString Read(const TArray<FString>& Words, FRequest& Out);
 
 	/**
-	 * Which of a fresh run's dungeons to walk: the shallowest ordinary one with no sub-type, since a sub-type changes
-	 * how its floors are filled; and when none stands, the shallowest of any kind. `INDEX_NONE` when nothing stands.
+	 * Which of a fresh run's dungeons to walk: the shallowest ordinary one, whatever its sub-type, since every dungeon a
+	 * surge makes has one; and when no ordinary one stands, the shallowest of any kind. `INDEX_NONE` when nothing stands.
 	 */
 	static int32 DungeonToWalk(const UCataclysmEmpireRun& Run);
 

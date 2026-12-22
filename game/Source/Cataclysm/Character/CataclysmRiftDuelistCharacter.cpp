@@ -344,6 +344,13 @@ void ACataclysmRiftDuelistCharacter::StepItsOwnRules()
 		}
 		if (SinceTheFirst >= SecondsBetweenTheCuts)
 		{
+			// ONLY FROM INSIDE ITS CIRCLE, as the first cut: one knocked or pulled out of it between the two cuts nothing
+			// more.
+			if (FVector::Dist2D(GetActorLocation(), TwinCutCentre) > TwinCutRadiusCm)
+			{
+				EndTheTwinCut();
+				return;
+			}
 			DismissOwnMarkers();
 			TwinCut = ERiftDuelistTwinCut::Standing;
 			SecondCutCaught = CutTheCircle();

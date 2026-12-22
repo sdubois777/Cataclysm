@@ -48,7 +48,8 @@ enum class ERiftDuelistTwinCut : uint8
  * neither cut happens and the circle goes. Swords do not cut from where their holder is not.
  *
  * WHAT STOPS IT: anything that stops a wind-up (a stun, fear, death) before the first cut; the same three between the
- * cuts take the second one, its circle and its clip.
+ * cuts take the second one, its circle and its clip, and so does being outside its circle when the second is due (a
+ * shove or a pull).
  *
  * EVERY FIGURE IS THE SIMULATION'S (`ARCHETYPES["Rift Duelist"]`, `ABILITIES["Rift Duelist"]`) or, for the circling and
  * the timing inside the attack, only here; each is a judgement, to be moved by play (`docs/DECISIONS.md`, 2026-12-21).
