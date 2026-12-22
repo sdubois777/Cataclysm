@@ -811,7 +811,7 @@ public:
 
 	/**
 	 * The damage-type crafts for a weapon: below its maximum, "Infuse a random damage type" and one "Add a damage type you
-	 * choose..." row for the types in `Open`, the types designed for it that it lacks (until 2026-12-18 an "Infuse Death"
+	 * choose..." row for the types in `Open`, those with a skill for it that it lacks (until 2026-12-18 an "Infuse Death"
 	 * row for each); and, while `Open` is not empty, "Change War" for each type it carries but, on the weapon made at
 	 * creation, its first (issue #2845). None for an item that is no weapon (`MaxTypes` 0). No type chosen yet.
 	 */

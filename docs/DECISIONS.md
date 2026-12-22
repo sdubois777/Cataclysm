@@ -2,6 +2,87 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A weapon drops with, and the forge adds, only a damage type that has skills written for that weapon type; a weapon that already carries another keeps it
+
+**SAID FIRST.**
+- **Not compiled and not run in Unreal when this was written.** The Python checks of the same tables were run.
+- **A Shield and a two-handed Crossbow now drop with War and nothing else**, because War is the only damage type with
+  skills for either. The enchantment "This weapon has 2-4 damage types" therefore adds nothing on those two, and reaches
+  no more than 2 on an Axe, a Crossbow, a Staff or a Wand, until more skills are written.
+- **Nobody has played it.**
+
+**THE RULING.** The coordinating session, 2026-12-21, on the question the character creation entry below left open:
+"Leave a damage type out of the drop and out of the forge until that weapon has a skill for it, read from the same rule
+as character creation, so each type comes back by itself. Dropped weapons keep their types." And: "If a type list becomes
+empty for some weapon, that weapon draws from the types it has skills for; never a weapon with none."
+
+**WHY.** The design allows 80 pairs of weapon type and damage type. 38 have all their weapon's skills written and 42 have
+none. A drop counted all 80. So, with every weapon type equally likely, the count drawn evenly from 1 to the most the
+weapon can hold, and the types drawn evenly:
+
+| | Before | Now |
+|---|:-:|:-:|
+| Dropped weapons carrying at least one type with no skill for them | 83% | 0 |
+| Dropped weapons carrying only such types, whose holder had the basic attack and nothing else from it | 20% | 0 |
+| Damage types on a dropped weapon, on average | 2.79, of which 1.47 had no skill | 1.86 |
+
+**NO CLASS TREE GETS HARDER TO OPEN.** A weapon's damage types also decide which passive trees a character can spend in.
+The nine trees that have nodes belong to War, Demonic and Death, and every pair the design allows for those three has its
+skills. They come up more often: a dropped weapon carries War 62% of the time (45% before), Demonic 53% (38%) and Death
+48% (33%). Pestilence, Famine, Celestial, Chaos and Void each have skills for one weapon type, and a dropped weapon
+carries each about 5% of the time (26% to 51% before).
+
+| Weapon | Can carry | Not until its skills are written | Most it holds now | Once all are written |
+|---|---|---|:-:|:-:|
+| Sword | War, Demonic, Death, Famine | Pestilence, Celestial, Chaos | 4 | 4 |
+| Dagger | War, Demonic, Death | Pestilence, Famine, Chaos, Void | 3 | 4 |
+| Axe | War, Demonic | Famine, Chaos | 2 | 4 |
+| Fist | War, Demonic, Death, Pestilence | Famine, Chaos, Void | 4 | 4 |
+| Wand | Demonic, Death | Pestilence, Famine, Celestial, Chaos, Void | 2 | 4 |
+| Whip | War, Demonic, Death, Chaos | Pestilence, Famine, Void | 4 | 4 |
+| Shield | War | Celestial, Chaos | 1 | 3 |
+| Crossbow | War, Death | Pestilence, Celestial, Chaos | 2 | 4 |
+| Greatsword | War, Demonic, Death, Void | Celestial, Chaos | 4 | 6 |
+| Greataxe | War, Demonic, Death | Chaos | 3 | 4 |
+| Spear | War, Demonic, Death | Pestilence, Celestial, Chaos, Void | 3 | 7 |
+| Staff | Demonic, Death | Pestilence, Famine, Celestial, Chaos, Void | 2 | 7 |
+| 2H Crossbow | War | Pestilence, Chaos | 1 | 3 |
+| Warhammer | War, Demonic, Celestial | Famine, Chaos, Void | 3 | 6 |
+
+Counted from `game/Data/WeaponSkills.csv` and `ItemBases.csv` at `96da607ad`. The game reads the table each time, so a
+pair comes back when its skills are written and nothing here has to change. Two one-handed weapons still reach more
+damage types than one two-handed weapon: 5 against 4 now, 8 against 7 once every pair is written.
+
+**WHAT CHANGED.**
+- `UCataclysmDropRoll::DamageTypesAvailableTo` lists a damage type only when a row for the weapon type has a skill name and
+  a slot the game has, which are the two things `UCataclysmWeaponSkills::SkillsFor` asks of a row and character creation
+  counts by. A drop, the merchant's stock, the enchantment that adds damage types and the forge all draw from it.
+- The most a weapon can hold is still the lower of its base's limit and the types there are for it. Those are now the types
+  it carries and the types with skills that it lacks, so a weapon that dropped with a type that has no skill is never told
+  it carries more than its most, and can still be given the others.
+- An item's tooltip asks the forge for that number (`UCataclysmForge::MaxDamageTypesOf`) where it worked out its own.
+- The forge's refusal when nothing is left to add says "No other damage type has skills for that weapon."
+- **An older weapon is left as it is.** Nothing changes a saved weapon's types, and the forge's change-a-type craft can
+  still turn a type with no skills into one that has them.
+
+**A WEAPON ROLLED FROM A GIVEN SEED IS A DIFFERENT WEAPON THAN BEFORE**, because fewer or other types are drawn before its
+enchantments. Saves hold their weapons and the merchant's stock as rolled pieces, so nothing a player has is changed.
+
+No genre research: this is what the game hands out while its content is unfinished, not a formula, an affix or a mechanic.
+
+**NOT PROVED.** Nobody has played it. What the new tests measure is written here when they have run.
+
+**Affects:** `game/Source/Cataclysm/Items/CataclysmDropRoll.cpp` and `.h`,
+`game/Source/Cataclysm/Items/CataclysmForge.cpp` and `.h`,
+`game/Source/Cataclysm/Interface/CataclysmItemTooltip.cpp`, comments in `CataclysmForgeLayout.h`,
+`CataclysmForgeWidget.h` and `CataclysmCharacterCreation.h`,
+`game/Source/Cataclysm/Tests/CataclysmWrittenDamageTypesTests.cpp` and `CataclysmWrittenSkillsTestTable.h` (new),
+`CataclysmDropRollTests.cpp`, `CataclysmExtraDamageTypesTests.cpp`, `CataclysmForgeDamageTypesTests.cpp`,
+`CataclysmItemTooltipTests.cpp`, `tools/tests/test_damage_type_availability_matches_the_design.py`,
+`tools/tests/test_the_forge_changes_damage_types.py`, `docs/Cataclysm_GDD_v2.md`, `docs/Play_Loop_Checklist.md`.
+
+---
+
 ## 2026-12-21 — Character creation offers a damage type only when a skill is written for it with the chosen weapon; one the weapon can never carry is still listed greyed, and a saved character keeps the pair it has
 
 **SAID FIRST.**
@@ -9,6 +90,7 @@ Decisions made outside the Google Drive documents, newest first.
 - **It is about the creation screen and the console command only.** A dropped weapon, the forge and an item's tooltip
   still count a damage type whether or not its skills are written, so a weapon found later can still carry a type that
   gives its holder no skill. That is a question put to the coordinating session, not answered when this was written.
+  **It was answered the same day, and all three follow this rule since: the entry on dropped weapons, above.**
 - **Nobody has played it.**
 
 **THE RULING.** The coordinating session, 2026-12-21, on a finding of the open-issue review: "hide the choice, do not

@@ -2497,6 +2497,12 @@ gives the Shadow a ranged option while it moves, and the Soul Collector's siphon
 at range. The two-handed Crossbow stays off Death; it is War's slow siege weapon, and
 the Necromancer's raises are already on the two-handed Greatsword, Greataxe and Staff.
 
+**A weapon drops with, and the forge adds, only a damage type that has skills written
+for that weapon type.** The table is what the design allows, and many of its pairings
+have no skills yet; one of those on a weapon gave its holder nothing to use. A pairing
+joins the drops and the forge when its skills are written, and character creation
+follows the same rule. A weapon that already carries such a damage type keeps it.
+
   
 
 Every one of the 24 classes has at least two weapons available to it under this
@@ -3817,7 +3823,7 @@ A weapon carries two things no other item has: a physical **sub-type**, and a li
 
   
 
-**No difficulty tier caps the count.** A weapon rolls from one damage type up to the lower of its own limit and the number of damage types designed for its weapon type, at any tier: a one-handed weapon up to four, a two-handed weapon up to eight where that many are designed. The owner removed the tier cap on 2026-10-25: a character is already gated by its level in how many class points it can spread across the trees a weapon opens, and a weapon carrying several damage types is for when a player has a really good weapon and needs access to other classes without crafting a whole new one.
+**No difficulty tier caps the count.** A weapon rolls from one damage type up to the lower of its own limit and the number of damage types that have skills for its weapon type (Damage Types and Skill Availability, section V), at any tier: a one-handed weapon up to four, a two-handed weapon up to eight where that many are designed. The owner removed the tier cap on 2026-10-25: a character is already gated by its level in how many class points it can spread across the trees a weapon opens, and a weapon carrying several damage types is for when a player has a really good weapon and needs access to other classes without crafting a whole new one.
 
   
 
@@ -3826,6 +3832,8 @@ A weapon carries two things no other item has: a physical **sub-type**, and a li
 | One one-hander | 4 (3 on a Shield) |
 | One two-hander | 7 on a Staff or Spear, 6 on a Greatsword or Warhammer, 4 on a Greataxe, 3 on a 2H Crossbow |
 | Two one-handers, dual wielding | 8 |
+
+These are the most once every pairing the design allows has its skills. Until then a weapon holds at most as many as have skills for it.
 
   
 

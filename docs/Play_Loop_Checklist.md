@@ -562,7 +562,8 @@ put some in the bag from the console first: `Cataclysm.GrantMaterial Material_El
 `Cataclysm.GrantMaterial Material_Sovereign_Ingot` and `Cataclysm.GrantMaterial Material_Prismatic_Catalyst`.
 
 - **A weapon's detail lists its damage types**: "Damage types: War, Death; 2 of at most 4." A one-handed weapon holds at
-  most 4, a two-handed one 8, and never more than the types designed for its weapon type (a Shield has three).
+  most 4, a two-handed one 8, and never more than the types with skills for its weapon type (a Shield has one, War,
+  until more of its skills are written).
 - **Below its maximum** it has "Infuse a random damage type" and "Infuse Demonic" for each type it can take and lacks;
   **while any type is left** it has "Change War" for each type it carries, at the maximum too.
 - **Click "Infuse a random damage type"**, twice: "Press again to infuse a random damage type: one Elemental Cinder, 450

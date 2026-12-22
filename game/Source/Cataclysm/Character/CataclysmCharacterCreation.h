@@ -149,10 +149,13 @@ public:
 	/**
 	 * The damage types this weapon type may carry, in the design's order.
 	 *
-	 * READ OFF THE WEAPON SKILL MATRIX rather than off the document's table,
-	 * because since issue #857 the matrix is what decides what a weapon can
-	 * carry -- `UCataclysmDropRoll::RollDamageTypes` draws a dropped weapon's
-	 * types from it. Two answers to one question is how they drift.
+	 * READ OFF THE WEAPON SKILL MATRIX rather than off the document's table: it
+	 * holds a row for every pair the design allows, and a test compares the two.
+	 *
+	 * EVERY PAIR THE DESIGN ALLOWS, WRITTEN OR NOT, which is wider than what a drop
+	 * draws from (`UCataclysmDropRoll::DamageTypesAvailableTo`, those with a skill).
+	 * The creator lists a type the weapon can never carry greyed and leaves an
+	 * unwritten one off, so it has to tell the two apart.
 	 *
 	 * @return empty for a weapon type the matrix does not name
 	 */

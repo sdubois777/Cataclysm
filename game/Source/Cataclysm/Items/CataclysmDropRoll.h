@@ -805,20 +805,20 @@ public:
 						  FRandomStream& Stream, const FString& WeaponType = FString());
 
 	/**
-	 * Which damage types a weapon of this type can carry at all.
+	 * Which damage types a weapon of this type can be given: the ones a skill is
+	 * written for. What a drop draws from and what the forge can add.
 	 *
-	 * The design document's Damage Types and Skill Availability table, read
-	 * out of the weapon skill matrix rather than restated. A Wand carries no
-	 * War because War has no caster build; a Shield carries only War,
-	 * Celestial and Chaos.
+	 * ONLY A TYPE WITH A SKILL FOR THIS WEAPON, ruled by the coordinating session
+	 * on 2026-12-21: "read from the same rule as character creation, so each type
+	 * comes back by itself". The weapon skill matrix holds a row for every pair the
+	 * design document's Damage Types and Skill Availability table allows and leaves
+	 * SkillName empty where nobody has written the skill. Until then such a pair
+	 * counted, so a weapon could carry a type that gave its holder no skill: a
+	 * Shield dropped with Celestial or Chaos. Writing the skills in the workbook is
+	 * all it takes to bring a type back.
 	 *
-	 * A PAIRING COUNTS WHETHER OR NOT ITS SKILL IS DESIGNED. The matrix holds
-	 * a row for every combination the design allows and leaves SkillName
-	 * empty where the skill has not been written, so an undesigned pairing is
-	 * visible rather than absent. What a weapon may CARRY is what the design
-	 * allows, so this reads whether the row exists and not what is in it.
-	 * UCataclysmWeaponSkills::SkillsFor does the opposite on purpose, because
-	 * it returns skills rather than availability.
+	 * A WEAPON THAT ALREADY CARRIES ANOTHER TYPE KEEPS IT. Nothing here is asked
+	 * when a saved item loads.
 	 *
 	 * @return the types in UCataclysmItemModifiers::DamageTypeNames order, so
 	 *         one seed rolls one weapon however the rows are sorted
@@ -830,10 +830,11 @@ public:
 	 * The most damage types a weapon of this base can roll, at any tier.
 	 *
 	 * THE LOWER OF TWO LIMITS: the base's own (4 on a one-hander, 8 on a
-	 * two-hander) and how many damage types are designed for its weapon type at
-	 * all. A Shield's base limit is four and only three types exist for it; a
-	 * 2H Crossbow's is eight and only three exist for it. Without the second a
-	 * roll would ask for more distinct types than there are to draw.
+	 * two-hander) and how many damage types there are for it to carry
+	 * (`DamageTypesAvailableTo`). A Shield's base limit is four and the design
+	 * gives it three types; a 2H Crossbow's is eight and the design gives it
+	 * three. Without the second a roll would ask for more distinct types than
+	 * there are to draw.
 	 *
 	 * NO TIER, SINCE 2026-10-25. The project owner removed the tier cap: "I
 	 * think we should remove the tier cap. They're already gated by their level
@@ -890,12 +891,12 @@ public:
 	 * AWAY: a weapon already holding at least that many is left as it is
 	 * (Q-D3).
 	 *
-	 * THE SAME UNIFORM DRAW AS RollDamageTypes, over the types designed for the
+	 * THE SAME UNIFORM DRAW AS RollDamageTypes, over the types with a skill for the
 	 * weapon type that it does not already hold, from the same stream (Q-D4).
 	 * War may be drawn, as any drop can already draw it. Capped by
-	 * `MaxDamageTypesFor`, the base's limit and those designed types, and by no
-	 * tier, which the project owner removed on 2026-10-25. Nothing is drawn when
-	 * nothing is added, so a weapon left as it is leaves the stream where it was.
+	 * `MaxDamageTypesFor`, the base's limit and what it holds plus those types, and
+	 * by no tier, which the project owner removed on 2026-10-25. Nothing is drawn
+	 * when nothing is added, so a weapon left as it is leaves the stream where it was.
 	 */
 	static void TopUpDamageTypes(const UDataTable* WeaponSkillTable,
 								 const FCataclysmItemBaseRow& BaseRow, int32 Count,

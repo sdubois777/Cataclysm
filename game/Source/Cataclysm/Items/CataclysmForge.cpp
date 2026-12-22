@@ -1663,7 +1663,7 @@ TArray<FName> UCataclysmForge::DamageTypesOpenTo(const FCataclysmItem& Item, con
 	{
 		return Open;
 	}
-	// THE DROP'S POOL, the types designed for the weapon's type, less those it carries.
+	// THE DROP'S POOL, the types with a skill for the weapon's type, less those it carries.
 	for (const FName& Type : UCataclysmDropRoll::DamageTypesAvailableTo(WeaponSkillTable, Row->WeaponType))
 	{
 		if (!Item.DamageTypes.Contains(Type))
@@ -1681,9 +1681,11 @@ int32 UCataclysmForge::MaxDamageTypesOf(const FCataclysmItem& Item, const UDataT
 		? BaseTable->FindRow<FCataclysmItemBaseRow>(Item.Base, TEXT("UCataclysmForge::MaxDamageTypesOf"),
 													/*bWarnIfMissing=*/false)
 		: nullptr;
+	// WHAT IT CARRIES AND WHAT IT CAN STILL TAKE, as `UCataclysmDropRoll::TopUpDamageTypes` counts them: a weapon that
+	// dropped with a type that has no skill for it keeps that type, so its most is never below what it carries.
 	return Row != nullptr
 		? UCataclysmDropRoll::MaxDamageTypesFor(
-			  *Row, UCataclysmDropRoll::DamageTypesAvailableTo(WeaponSkillTable, Row->WeaponType).Num())
+			  *Row, Item.DamageTypes.Num() + DamageTypesOpenTo(Item, WeaponSkillTable, BaseTable).Num())
 		: 0;
 }
 
@@ -1788,7 +1790,7 @@ FCataclysmForgeDamageTypeWork UCataclysmForge::DamageTypeWorkOf(const FCataclysm
 	}
 	if (Open.IsEmpty())
 	{
-		Out.Refusal = TEXT("That weapon carries every damage type designed for it.");
+		Out.Refusal = TEXT("No other damage type has skills for that weapon.");
 		return Out;
 	}
 	if (Craft == ECataclysmForgeDamageTypeCraft::InfuseSpecific)

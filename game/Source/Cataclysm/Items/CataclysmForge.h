@@ -1235,7 +1235,7 @@ public:
 	// Cinder | 10 CR | 1", Base Gold 250; "Infuse Specific Damage Type | Sovereign Ingot | 50 CR | 5", Base Gold 1,250;
 	// "Change Damage Type | Prismatic Catalyst | 20 CR | 0", Base Gold 250; through `DaysFor` and `GoldFor` as every
 	// craft. WEAPONS ONLY (Q19): a weapon's damage types are its `DamageTypes`, drawn by the drop among the types
-	// designed for its weapon type (`UCataclysmDropRoll::DamageTypesAvailableTo`).
+	// with a skill for its weapon type (`UCataclysmDropRoll::DamageTypesAvailableTo`).
 	//
 	// THE MAXIMUM IS THE DROP'S, `UCataclysmDropRoll::MaxDamageTypesFor`, and the two infusions are refused at it (Q20).
 	// THE TYPES AN ENCHANTMENT ADDS ARE ALREADY IN THE WEAPON'S LIST: "This weapon has 2-4 damage types"
@@ -1281,13 +1281,16 @@ public:
 	static bool CarriesDamageTypes(const FCataclysmItem& Item, const UDataTable* BaseTable);
 
 	/**
-	 * The damage types designed for the weapon's type that it does not carry, in `DamageTypeNames` order; empty for an
-	 * item that is no weapon.
+	 * The damage types with a skill for the weapon's type that it does not carry, in `DamageTypeNames` order; empty for
+	 * an item that is no weapon.
 	 */
 	static TArray<FName> DamageTypesOpenTo(const FCataclysmItem& Item, const UDataTable* WeaponSkillTable,
 										   const UDataTable* BaseTable);
 
-	/** The most damage types the weapon may carry, `UCataclysmDropRoll::MaxDamageTypesFor`; 0 for no weapon. */
+	/**
+	 * The most damage types the weapon may carry, `UCataclysmDropRoll::MaxDamageTypesFor` of those it carries and those
+	 * open to it; 0 for no weapon. What its tool tip says it holds up to.
+	 */
 	static int32 MaxDamageTypesOf(const FCataclysmItem& Item, const UDataTable* WeaponSkillTable,
 								  const UDataTable* BaseTable);
 

@@ -612,7 +612,7 @@ private:
 	bool bAddAffixPressGoesThrough = false;
 
 	/** THE ENCHANTER'S DAMAGE-TYPE LIST (the owner, 2026-12-18), as the add-an-affix list: open or not, the type chosen
-	 *  from it (None until one is), the types it lists -- those designed for the weapon that it lacks -- and a press of
+	 *  from it (None until one is), the types it lists -- those with a skill for the weapon that it lacks -- and a press of
 	 *  the chooser row made by the confirm or by a choice, which does the craft rather than open the list. */
 	bool bDamageTypeListOpen = false;
 	FName DamageTypePicked;
