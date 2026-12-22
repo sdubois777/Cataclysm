@@ -7,6 +7,7 @@ Decisions made outside the Google Drive documents, newest first.
 **SAID FIRST.**
 - **Nobody has played it, and the owner has not judged it.** It is the sample they asked for ("Make the sample",
   2026-12-22), before any other skill is touched.
+- Run in Unreal, joined with one other part, at `fb6d3b30b`: 8,683 tests performed, 8,683 succeeded.
 - **It needs a pack that is not in git.** Without `game/Content/V1_Pack/`, or when one of a skill's effects does not load, the
   skill draws what every skill draws.
 
@@ -47,7 +48,7 @@ milliseconds, and 0.23 at the highest figures, calculated from the ones above. T
 
 ## 2026-12-22 — The Singularity's passive tree, the last of three stages: how an area skill strikes, and what the enemies near a struck one take
 
-**SAID FIRST.** Nobody has played it. When this was written it had been compiled by the compile check and not run in Unreal. Every number of
+**SAID FIRST.** Nobody has played it. Run in Unreal, joined with one other part, at `fb6d3b30b`: 8,683 tests performed, 8,683 succeeded. Every number of
 the tree is a first guess of the owner's approved page. With it each of the tree's 82 numbered lines has code, and a test.
 
 **HOW AN AREA SKILL STRIKES**, seven lines: Collapsing Star (3), Heavy Centre (7), Lasting Pull (16), Binary (19), Fixed Star (23), Black
