@@ -39,6 +39,10 @@ REQUIRING = ("EnchantmentEffects.csv", "PassiveEffects.csv")
 #: TAGS THE GAME CODE GRANTS, each with the file that grants it and how. Read in
 #: the code on 2026-10-28 for issue #1785.
 ENGINE_GRANTED = {
+    "Minion.Abomination": (
+        "AbilitySystem/CataclysmBoneGiants.cpp",
+        "UCataclysmBoneGiants::RaiseAbomination adds it to the Abomination as it rises, for Many Made One (the "
+        "Necromancer tree edit, 2026-12-21)"),
     "Minion.RaisedOnRemains": (
         "AbilitySystem/CataclysmRemains.cpp",
         "UCataclysmRemains::RaiseOn adds it to a minion a summon skill raised on its summoner's remains (the Death "

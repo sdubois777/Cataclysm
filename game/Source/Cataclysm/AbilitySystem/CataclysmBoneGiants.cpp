@@ -22,6 +22,7 @@
 const TCHAR* UCataclysmBoneGiants::AbominationRisesStat = TEXT("abomination_rises");
 const TCHAR* UCataclysmBoneGiants::AbominationKillPercentLessStat = TEXT("abomination_kill_percent_less");
 const TCHAR* UCataclysmBoneGiants::BoneColossusStat = TEXT("bone_colossus");
+const TCHAR* UCataclysmBoneGiants::AbominationTagName = TEXT("Minion.Abomination");
 const TCHAR* UCataclysmBoneGiants::GiantTypeName = TEXT("BarrowGuard");
 
 namespace
@@ -133,6 +134,11 @@ int32 UCataclysmBoneGiants::StartedWithCount(const UWorld* World)
 {
 	const UCataclysmBoneGiants* Giants = In(World);
 	return Giants ? Giants->StartedCount : 0;
+}
+
+FGameplayTag UCataclysmBoneGiants::AbominationTag()
+{
+	return FGameplayTag::RequestGameplayTag(FName(AbominationTagName), /*ErrorIfNotFound=*/false);
 }
 
 bool UCataclysmBoneGiants::IsAGiant(const ACataclysmMinion* Minion)
@@ -260,6 +266,8 @@ ACataclysmMinion* UCataclysmBoneGiants::RaiseAbomination(AActor* Player, const F
 		Tally.bAbominationRose = false;
 		return nullptr;
 	}
+	// ITS OWN TAG, which its health is asked with below and again at each kill it grows by (`NoteDeath`).
+	Abomination->TypeTags.AddTag(AbominationTag());
 	// IT STANDS UNTIL THE FLOOR IS LEFT: the engine's lifespan of nought never expires, as a permanent raise's.
 	Abomination->SetLifeSpan(0.0f);
 	// AND ITS FIGURES ARE THE DEAD'S, NOT ITS TYPE ROW'S, so they do not follow the row live (step 3, 2026-12-20): its

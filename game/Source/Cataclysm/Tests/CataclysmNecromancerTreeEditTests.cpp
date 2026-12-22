@@ -76,6 +76,13 @@ namespace CataclysmNecromancerTreeEditTest
 		return Row(ECataclysmStatBucket::Increased, Value);
 	}
 
+	/** A row that reaches only what carries `Tag`. */
+	FCataclysmStatModifier Requiring(FCataclysmStatModifier Made, const FGameplayTag& Tag)
+	{
+		Made.RequiredTags.AddTag(Tag);
+		return Made;
+	}
+
 	/** A row that holds while at least this many of the character's minions are within 6 metres of it. */
 	FCataclysmStatModifier WithMinionsNear(FCataclysmStatModifier Made, float AtLeast)
 	{
@@ -1005,6 +1012,110 @@ bool FCataclysmTreeEditFarKillFervourTest::RunTest(const FString&)
 	TestEqual(TEXT("CONTROL: with the nearby half alone an imp's kill 30 metres away pays nothing"),
 			  Gained(FarAway, ByTheFarImp), 0.0f, 0.001f);
 	TestEqual(TEXT("CONTROL: and one 5 metres away pays"), Gained(Beside, ByTheNearImp), 1.5f, 0.001f);
+	return true;
+}
+
+// ==========================================================================
+// 12. Many Made One
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditManyMadeOneTest,
+	"Cataclysm.NecromancerTreeEdit.ManyMadeOneRaisesTheHealthOfPermanentMinionsAndOfTheAbomination",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * MANY MADE ONE (Necromancer_basic_lg_d0): "Your permanent minions and your Abomination have +2% increased health per
+ * point." At 8 points, 16%, beside a row of 20% that reaches every minion: a permanent guard and the Abomination have 1.36
+ * times the health of a holder's without rows, one sum of increases, and a guard with a lifespan 1.2 times. The
+ * Abomination's is asked as it rises and again at the kill it grows by. CONTROL: Standing Army's row, for permanent
+ * minions alone, raises the guard's health and not the Abomination's.
+ */
+bool FCataclysmTreeEditManyMadeOneTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FGameplayTag Permanent = UCataclysmNecromancerArmy::PermanentTag();
+	const FGameplayTag TheAbomination = UCataclysmBoneGiants::AbominationTag();
+	if (!TestTrue(TEXT("set-up: Minion.Permanent and Minion.Abomination are in the tag vocabulary"),
+				  Permanent.IsValid() && TheAbomination.IsValid()))
+	{
+		return false;
+	}
+	TestFalse(TEXT("CONTROL: the type both giants share does not carry the Abomination's tag"),
+			  ACataclysmMinion::TagsOfType(UCataclysmBoneGiants::GiantTypeName).HasTagExact(TheAbomination));
+
+	/** Maximum health: a permanent guard's, one with a lifespan, the Abomination's as it rose, and what one kill added. */
+	struct FHealths
+	{
+		float PermanentGuard = 0.0f;
+		float Guard = 0.0f;
+		float Rose = 0.0f;
+		float Grew = 0.0f;
+	};
+	const auto Measure = [World](const FRows& Rows, float AcrossMetres)
+	{
+		FHealths Out;
+		const FVector At(0.0f, AcrossMetres * M, 0.0f);
+		const FNecromancer Holder(World, At, /*Pool=*/400.0f);
+		Holder.Hold(Rows);
+		UCataclysmSummonSkill* Lasting =
+			Grant<UCataclysmSummonSkill>(Holder, ECataclysmAbilitySlot::Ultimate,
+										 TEXT("Count=1; Minions=BarrowGuard:1; FervourReserve=10; Permanent=1"),
+										 TEXT("Barrow Guard"));
+		UCataclysmSummonSkill* Passing =
+			Grant<UCataclysmSummonSkill>(Holder, ECataclysmAbilitySlot::Special,
+										 TEXT("Count=1; Duration=60; Minions=BarrowGuard:1; FervourReserve=10"),
+										 TEXT("A guard for a minute"));
+		if (!Lasting || !Passing)
+		{
+			return Out;
+		}
+		Out.PermanentGuard = HealthOf(Lasting->SummonOne(), /*bMaximum=*/true);
+		Out.Guard = HealthOf(Passing->SummonOne(), /*bMaximum=*/true);
+
+		const FFoe First(World, At + FVector(30 * M, 0, 0), /*Health=*/100000.0f);
+		const FFoe Second(World, At + FVector(34 * M, 0, 0), /*Health=*/50000.0f);
+		TellTheTally(Holder, First);
+		const ACataclysmMinion* Abomination =
+			UCataclysmBoneGiants::RaiseAbomination(Holder.Actor, At + FVector(20 * M, 0, 0));
+		Out.Rose = HealthOf(Abomination, /*bMaximum=*/true);
+		TellTheTally(Holder, Second);
+		Out.Grew = HealthOf(Abomination, /*bMaximum=*/true) - Out.Rose;
+		return Out;
+	};
+	const auto Health = [](const FCataclysmStatModifier& Line)
+	{
+		return TPair<const TCHAR*, FCataclysmStatModifier>(TEXT("minion_health"), Line);
+	};
+	const FHealths Plain = Measure({}, 0.0f);
+	const FHealths Made = Measure({Health(Increased(20.0f)), Health(Requiring(Increased(16.0f), Permanent)),
+								   Health(Requiring(Increased(16.0f), TheAbomination))},
+								  200.0f);
+	const FHealths Standing =
+		Measure({Health(Increased(20.0f)), Health(Requiring(Increased(16.0f), Permanent))}, 400.0f);
+
+	AddInfo(FString::Printf(TEXT("MANY MADE ONE, permanent guard / guard / Abomination / its growth: %.0f %.0f %.0f %.0f "
+								 "without rows, %.0f %.0f %.0f %.0f with them, %.0f %.0f %.0f %.0f without its own row"),
+							Plain.PermanentGuard, Plain.Guard, Plain.Rose, Plain.Grew, Made.PermanentGuard, Made.Guard,
+							Made.Rose, Made.Grew, Standing.PermanentGuard, Standing.Guard, Standing.Rose, Standing.Grew));
+	if (!TestTrue(TEXT("set-up: all four have health"),
+				  Plain.PermanentGuard > 0.0f && Plain.Guard > 0.0f && Plain.Rose > 0.0f && Plain.Grew > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**a permanent guard has 36% more**"), Made.PermanentGuard / Plain.PermanentGuard, 1.36f, 0.001f);
+	TestEqual(TEXT("**THE ABOMINATION RISES WITH 36% MORE**"), Made.Rose / Plain.Rose, 1.36f, 0.001f);
+	TestEqual(TEXT("**and a kill adds 36% more to it**"), Made.Grew / Plain.Grew, 1.36f, 0.001f);
+	TestEqual(TEXT("CONTROL: a guard with a lifespan has 20% more"), Made.Guard / Plain.Guard, 1.2f, 0.001f);
+	TestEqual(TEXT("CONTROL: the row for permanent minions raises a permanent guard's health"),
+			  Standing.PermanentGuard / Plain.PermanentGuard, 1.36f, 0.001f);
+	TestEqual(TEXT("CONTROL: and not the Abomination's as it rises"), Standing.Rose / Plain.Rose, 1.2f, 0.001f);
+	TestEqual(TEXT("CONTROL: nor what a kill adds to it"), Standing.Grew / Plain.Grew, 1.2f, 0.001f);
 	return true;
 }
 

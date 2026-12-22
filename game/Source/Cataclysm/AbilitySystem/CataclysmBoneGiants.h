@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "TimerManager.h"
 #include "CataclysmBoneGiants.generated.h"
@@ -106,6 +107,15 @@ public:
 	static const TCHAR* AbominationRisesStat;
 	static const TCHAR* AbominationKillPercentLessStat;
 	static const TCHAR* BoneColossusStat;
+
+	/**
+	 * The tag the Abomination alone carries, put on it as it rises, for Many Made One: "Your permanent minions and your
+	 * Abomination have +2% increased health per point". Its row for the Abomination requires this tag and its row for the
+	 * rest requires `Minion.Permanent`, which the Abomination does not carry, so Standing Army's and Lone Revenant's rows
+	 * reach it no more than before. The Bone Colossus, a giant of the same type, carries neither. 2026-12-21.
+	 */
+	static const TCHAR* AbominationTagName;
+	static FGameplayTag AbominationTag();
 
 	/** The sentence's numbers. */
 	static constexpr float AbominationKillPercent = 50.0f;
