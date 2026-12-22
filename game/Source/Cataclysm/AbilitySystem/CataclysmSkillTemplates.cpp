@@ -3121,7 +3121,8 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	{
 		FVector Way = Targets.IsEmpty() || !Targets[0] ? AimDirection() : Targets[0]->GetActorLocation() - Apex;
 		Way.Z = 0.0f;
-		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Apex, Apex + Way.GetSafeNormal() * ScaledRadiusCm());
+		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Apex, Apex + Way.GetSafeNormal() * ScaledRadiusCm(),
+						  /*Body=*/nullptr, ArcDegrees());
 		for (const AActor* Target : Targets)
 		{
 			if (BlowLandedOn(Target))

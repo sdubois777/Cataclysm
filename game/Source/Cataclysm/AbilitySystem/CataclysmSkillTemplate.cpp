@@ -434,12 +434,13 @@ bool UCataclysmSkillTemplate::DrawsItsOwnEffects() const
 }
 
 void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, const FVector& At, const FVector& Toward,
-												const AActor* Body) const
+												const AActor* Body, float AngleDegrees) const
 {
 	FCataclysmVisualPlace Place;
 	Place.At = At;
 	Place.Toward = Toward;
 	Place.RadiusCm = ScaledRadiusCm();
+	Place.AngleDegrees = AngleDegrees;
 	Place.Body = Body;
 	FCataclysmSkillVisuals::Play(Avatar(), SkillRow, Moment, TypeItsEffectsAreDrawnAs(), Place);
 }

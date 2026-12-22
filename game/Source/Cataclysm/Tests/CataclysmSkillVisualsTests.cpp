@@ -19,6 +19,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -178,14 +179,14 @@ bool FCataclysmSkillVisualsWithoutThePackTest::RunTest(const FString&)
 		TestEqual(*FString::Printf(TEXT("%s: bursts at the user"), Which),
 				  UCataclysmCastEffect::TimesAsked - BurstsBefore, Before);
 		TestEqual(*FString::Printf(TEXT("%s: swings"), Which), UCataclysmStrikeEffect::TimesAsked - ArcsBefore, Before);
-		TestEqual(*FString::Printf(TEXT("%s: effects of its own"), Which), Answer.Asked.Num(), bLoads ? 2 : 0);
+		TestEqual(*FString::Printf(TEXT("%s: effects of its own"), Which), Answer.Asked.Num(), bLoads ? 3 : 0);
 	}
 	return true;
 }
 
-CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsEmberpierceTest, "EmberpierceThrustsAtTheEnemyItStrikesAndBurnsIt")
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsEmberpierceTest, "EmberpierceCutsAndThrustsAtTheEnemyItStrikesAndBurnsIt")
 
-/** Aimed along +X, at an enemy a little to the side of that: the thrust goes to the enemy, as far as the stab reaches. */
+/** Aimed along +X, at an enemy a little to the side of that: the cut and the thrust go to the enemy, as far and as wide as the stab reaches. */
 bool FCataclysmSkillVisualsEmberpierceTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillVisualsTest;
@@ -205,14 +206,21 @@ bool FCataclysmSkillVisualsEmberpierceTest::RunTest(const FString&)
 
 	const TArray<FCataclysmSkillVisuals::FAsked> Thrusts = At(Answer, EMoment::Way);
 	const TArray<FCataclysmSkillVisuals::FAsked> Fires = At(Answer, EMoment::Hit);
-	if (!TestEqual(TEXT("one thrust"), Thrusts.Num(), 1) || !TestEqual(TEXT("one fire"), Fires.Num(), 1))
+	if (!TestEqual(TEXT("a cut and a thrust"), Thrusts.Num(), 2) || !TestEqual(TEXT("one fire"), Fires.Num(), 1))
 	{
 		return false;
 	}
-	const FVector Way = Thrusts[0].Toward - Thrusts[0].At;
-	const FVector ToEnemy = Enemy->GetActorLocation() - Thrusts[0].At;
+	const FCataclysmSkillVisuals::FAsked& Cut = Thrusts[0];
+	const FCataclysmSkillVisuals::FAsked& Thrust = Thrusts[1];
+	const FVector Way = Thrust.Toward - Thrust.At;
+	const FVector ToEnemy = Enemy->GetActorLocation() - Thrust.At;
 	TestEqual(TEXT("the thrust is as long as the stab reaches"), static_cast<float>(Way.Size2D()), 2.5f * M, 1.0f);
 	TestTrue(TEXT("and points at the enemy"), FVector::DotProduct(Way.GetSafeNormal2D(), ToEnemy.GetSafeNormal2D()) > 0.999);
+	// A SWEEP BEGINS AT ITS FACING AND GOES LEFT, so half of the 60 degrees to the right puts its middle on the enemy.
+	TestEqual(TEXT("the cut covers 60 of 360 degrees"), Cut.Sweep, 60.0f / 360.0f, 0.001f);
+	TestEqual(TEXT("with its middle on the enemy"), Cut.Yaw, static_cast<float>(ToEnemy.Rotation().Yaw) + 30.0f, 0.1f);
+	TestEqual(TEXT("the thrust covers no arc"), Thrust.Sweep, 0.0f);
+	TestEqual(TEXT("and is turned at the enemy"), Thrust.Yaw, static_cast<float>(ToEnemy.Rotation().Yaw), 0.1f);
 	TestEqual(TEXT("the fire is on the enemy"), Fires[0].At, Enemy->GetActorLocation(), 1.0f);
 	TestEqual(TEXT("in the Demonic colour"), Fires[0].DamageType, FName(TEXT("Demonic")));
 	return true;
@@ -253,6 +261,7 @@ bool FCataclysmSkillVisualsAshwalkTest::RunTest(const FString&)
 	TestEqual(TEXT("and ends where it came out"), Way[0].Toward, Ended, 1.0f);
 	TestEqual(TEXT("it came out where it stands"), Came[0].At, Ended, 1.0f);
 	TestEqual(TEXT("both places are as large as the circle it strikes"), Left[0].Scale, Came[0].Scale);
+	TestTrue(TEXT("set-up: at both, fire and then ash"), FCString::Strcmp(Left[0].Path, Left[1].Path) != 0);
 	return true;
 }
 
@@ -358,6 +367,26 @@ bool FCataclysmSkillVisualsSlipstreamTest::RunTest(const FString&)
 	Stream->NoteBlowLanded(Enemy, Enemy->GetActorLocation(), /*bFromBehind=*/true, /*bCritical=*/false);
 	TestEqual(TEXT("a second has nothing to give back"), At(Answer, EMoment::Hit).Num(), 1);
 	TestEqual(TEXT("and still one glow"), At(Answer, EMoment::While).Num(), 1);
+	return true;
+}
+
+CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsSwitchTest, "SwitchedOffASkillDrawsWhatItDrewBefore")
+
+bool FCataclysmSkillVisualsSwitchTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillVisualsTest;
+	IConsoleVariable* Switch = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.SkillEffects"));
+	if (!TestNotNull(TEXT("the switch is there"), Switch))
+	{
+		return false;
+	}
+	const int32 Was = Switch->GetInt();
+	ON_SCOPE_EXIT { Switch->Set(Was, ECVF_SetByConsole); };
+	FTestAnswer Answer(true);
+	Switch->Set(1, ECVF_SetByConsole);
+	TestTrue(TEXT("on"), FCataclysmSkillVisuals::HasOwn(FName(Heavy)));
+	Switch->Set(0, ECVF_SetByConsole);
+	TestFalse(TEXT("off"), FCataclysmSkillVisuals::HasOwn(FName(Heavy)));
 	return true;
 }
 

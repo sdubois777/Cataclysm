@@ -213,10 +213,15 @@ WAY = {
              "speed": f"float3(30.0 + rand(120.0), (rand(2.0) - 1.0) * 70.0 * {BESIDE}, 10.0 + rand(70.0))", "drag": 1.5,
              "follows": True, "along": True, "size": THICK, "colour": f"{FIRE} * (4.0 + rand(9.0))",
              "alpha": f"{PASSED} * (1.0 - {{age}} * {{age}})", "grow": "1.0 - 0.6 * {age}"},
-    # A line on the ground that cools.
-    "Scorch": {"material": "MI_FX_Scorch", "burst": 2, "after": 0.06, "life": (1.0, 1.4), "wide": (46, 64), "tall": (460, 460),
+    # WHAT STAYS ON THE GROUND until about 1.2 seconds, low and dim, so that no enemy's warning is hidden: embers, and a thin
+    # dark trail that cools under them.
+    "Embers": {"material": "MI_FX_Ember", "burst": 34, "life": (0.8, 1.2), "wide": (4, 8), "tall": (8, 18),
+               "at": f"float3(sqrt({ALONG}) * 395.0, (rand(2.0) - 1.0) * 26.0 * {BESIDE}, 2.0)",
+               "follows": True, "floor": True, "size": THICK, "colour": f"{FIRE} * (2.0 + rand(3.5))",
+               "alpha": f"{PASSED} * (1.0 - {{age}} * {{age}})", "grow": "1.0 - 0.5 * {age}"},
+    "Scorch": {"material": "MI_FX_Scorch", "burst": 2, "after": 0.06, "life": (1.1, 1.2), "wide": (30, 46), "tall": (460, 460),
                "at": "float3(200, 0, 1)", "follows": True, "floor": True, "size": f"float2({THICK}, {S})", "colour": FIRE,
-               "alpha": "1.0 - {age}", "grow": "1.0 - 0.1 * {age}", "behind": True},
+               "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.1 * {age}", "behind": True},
 }
 SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WAY}
 

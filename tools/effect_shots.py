@@ -7,9 +7,9 @@ IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_
 started twice: once for pictures and once to measure cost, by the command `Cataclysm.EffectShots`
 (`CataclysmEffectShots.cpp`), and quits by itself. Only a game this script started is ever ended by it.
 
-WITHOUT `--list` it plays our own two effects, and then the 33 of the V1 pack: each at its own size and colours, then half
-as large in the Demonic colours. The second says whether the pack's `Color` setting colours all of an effect, and whether its
-size follows the scale.
+WITHOUT `--list` it plays our own three effects, and then the 33 of the V1 pack: each at its own size and colours, then half
+as large, which says whether its size follows the scale. A pack effect keeps its own colours: none could be coloured from
+outside (tried 2026-12-22).
 
 THE FOLDER MUST BE OUTSIDE THE REPOSITORY, which is public: no picture of a bought pack's effect may go into it.
 
@@ -50,7 +50,7 @@ MOST_SECONDS = 2700.0
 
 
 def pack_lines() -> list[str]:
-    """The 33 effects, each as it comes and then half as large in the Demonic colours."""
+    """The 33 effects, each as it comes and then half as large."""
     lines = []
     for skill, count in PACK.items():
         for one in range(1, count + 1):

@@ -6,7 +6,6 @@
 
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmParticleEffect.h"
-#include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -105,28 +104,8 @@ namespace CataclysmEffectShots
 			FVector(One.Scale), /*bAutoDestroy=*/true, /*bAutoActivate=*/false, ENCPoolMethod::None, /*bPreCullCheck=*/false);
 		FLinearColor Primary;
 		FLinearColor Secondary;
-		// `Green` IS NO DAMAGE TYPE: a colour none of the effects has, to see where the setting reaches.
-		const bool bGreen = One.DamageType == TEXT("Green");
-		Primary = Secondary = FLinearColor(0.0f, 5.0f, 0.0f);
-		if (Component && (bGreen || UCataclysmElementVisuals::ColoursFor(One.DamageType, Primary, Secondary)))
+		if (Component && UCataclysmElementVisuals::ColoursFor(One.DamageType, Primary, Secondary))
 		{
-			Component->SetVariableLinearColor(FCataclysmSkillVisuals::PackColourParameter, Primary);
-			// AND BY THE SETTING'S OWN TYPE: a value of another type is dropped without a word.
-			if (bGreen)
-			{
-				TArray<FNiagaraVariable> Settings;
-				One.System->GetExposedParameters().GetUserParameters(Settings);
-				for (const FNiagaraVariable& Setting : Settings)
-				{
-					if (Setting.GetName().ToString().EndsWith(FCataclysmSkillVisuals::PackColourParameter.ToString()))
-					{
-						UE_LOG(LogCataclysm, Log, TEXT("EFFECT SETTING %s: %s is a %s"), *One.Name,
-							   *Setting.GetName().ToString(), *Setting.GetType().GetName());
-					}
-				}
-				Component->SetVariableVec4(FCataclysmSkillVisuals::PackColourParameter, FVector4(0.0, 5.0, 0.0, 1.0));
-				Component->SetVariableVec3(FCataclysmSkillVisuals::PackColourParameter, FVector(0.0, 5.0, 0.0));
-			}
 			Component->SetVariableLinearColor(CataclysmEffectParameterNames::ElementColour, Primary);
 			Component->SetVariableLinearColor(CataclysmEffectParameterNames::ElementColourDark, Secondary);
 		}
