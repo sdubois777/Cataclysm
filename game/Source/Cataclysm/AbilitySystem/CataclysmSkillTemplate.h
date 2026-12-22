@@ -19,6 +19,44 @@ class ACataclysmMinion;
 class ACataclysmTerrain;
 
 /**
+ * WHAT ONE USE OF A SKILL HOLDS FOR EVERY BLOW IT DEALS, kept for a blow of that same use which lands after the use has
+ * ended: the second blow of a strike stating `StrikesAgainAfter`, the Void Warhammer's Fault (2026-12-21).
+ *
+ * WHY IT IS COPIED. The second blow is started through `UCataclysmTriggeredSkill::Trigger`, as a trap's or a gadget's
+ * cast is, because the skill's own instance ends with its swing and may be on its next use before the second blow lands.
+ * A free start is no use of the player's, so on its own it carries none of these figures, and "the same blow lands again"
+ * would be a weaker blow for a player whose first one was paid for by a next-use charge or a health cost.
+ *
+ * Taken by `UCataclysmSkillTemplate::FiguresOfThisUse`, given back by `TakeTheFiguresOf`.
+ */
+struct FCataclysmUseFigures
+{
+	/** `UseNumber`: "Each of your skills hits at most one enemy per use" holds both blows to the one enemy. */
+	int32 UseNumber = 0;
+
+	/** `LastNextUseIncreasePercent` and `LastNextUseMoreMultiplier`: what the use's charges and shares bought. */
+	float IncreasePercent = 0.0f;
+	float MoreMultiplier = 1.0f;
+
+	/** `bThisUseDealsNoDamage`: a worn row made the use deal none, so its later blow deals none and leaves no ailment. */
+	bool bDealsNoDamage = false;
+
+	/** `LastMetresMovedBeforeUse` and `LastHealthCostPercentOfMaximum`; -1 for each not known. */
+	float MetresMoved = -1.0f;
+	float HealthCostPercent = -1.0f;
+
+	/** `ThisUseHitsAllWithinCm` and `FervourSpentByThisUse`, which widen the area. */
+	float HitsAllWithinCm = 0.0f;
+	float FervourSpent = 0.0f;
+
+	/** Whether the first blow reached to an enemy's near edge, as a swing from the player's own body does. */
+	bool bReachesToTheBodyEdge = false;
+
+	/** Who the use was cast by when that was not the player: a trap or a gadget (`FreeRepeatCastBy`). */
+	TWeakObjectPtr<AActor> CastBy;
+};
+
+/**
  * What every shape template shares: its designed identity and its numbers.
  *
  * ONE CLASS PER SHAPE, NOT ONE PER SKILL. Issue #37 asks for this directly:
@@ -138,6 +176,22 @@ public:
 	 * the use ends. Weak, so it keeps no gadget alive.
 	 */
 	TWeakObjectPtr<AActor> FreeRepeatCastBy;
+
+	/**
+	 * SET ON A FREE START THAT IS A LATER BLOW OF A USE ALREADY MADE, with that use's figures: Fault's second blow
+	 * (2026-12-21). Set by `UCataclysmTriggeredSkill::Trigger` when its caller gives the figures, and cleared when the
+	 * use ends. Two things read it. `CommitAndBegin` puts the figures in place of a free start's own. And
+	 * `CanActivateAbility` refuses it for nothing the player suffers in between -- a stun, a lock, a weapon left in the
+	 * ground -- because the player acted when the first blow fell; a dead player's second blow is dropped by its caller.
+	 */
+	bool bLaterBlowOfAUse = false;
+	FCataclysmUseFigures FirstBlowsFigures;
+
+	/** This use's figures for a later blow of it. See `FCataclysmUseFigures`. */
+	FCataclysmUseFigures FiguresOfThisUse() const;
+
+	/** Put a use's figures in place of this start's own. Called by `CommitAndBegin` while `bLaterBlowOfAUse` is set. */
+	void TakeTheFiguresOf(const FCataclysmUseFigures& First);
 
 	/**
 	 * The enemy a click swung this use at: the basic attack's alone. Ruled 2026-10-16 by the coordinating session
@@ -483,6 +537,9 @@ public:
 	 * NO RANGE, NO CLAMP: `AimedPointWithin(0)` is the caster's own place, which would turn every pull of a skill
 	 * stating no range (The Gathering, a Strike) into a pull to the caster. Virtual for the projectile with no speed,
 	 * whose seize is centred on the point it stored at the press.
+	 *
+	 * AND THE POINT A ROW'S OWN `Pull` DRAWS TOWARD when it states `PullsToLandingPoint=1` (2026-12-21), which only a
+	 * projectile with no speed may.
 	 */
 	virtual FVector PullTowardAimPoint() const;
 
@@ -2260,7 +2317,8 @@ protected:
 	 *
 	 * DRAG AND PULL ARE ONE DISPLACEMENT APPLIED AT DIFFERENT MOMENTS, which is
 	 * worth stating because the sheet gives them two names. Both haul a target
-	 * toward the caster; the difference is that a Movement shape has already
+	 * toward the caster, or toward the point the use landed at for a row stating
+	 * `PullsToLandingPoint=1`; the difference is that a Movement shape has already
 	 * moved the caster by the time this runs, so `Drag` on the Whip's Reel
 	 * carries its catch along the whole run and dumps it at the destination,
 	 * while `Pull` on The Gathering hauls to a caster that never moved.
@@ -2290,10 +2348,11 @@ protected:
 	bool bLeavesItsPullOut = false;
 
 	/**
-	 * Whether a row has already put `Target` where this use means it to be, so the blow's own `Pull` and `Drag` leave it
-	 * there. Nobody but a leap that carried it (Soul Herd's skill enchantment, DTH-WHP-M-1, 2026-12-14,
-	 * `UCataclysmMovementSkill::StaysWhereARowPutIt`). Read by `ApplyForcedMovementTo`; the holds and a `Launch` are
-	 * unaffected.
+	 * Whether this use has already put `Target` where it means it to be, so the blow's own `Pull` and `Drag` leave it
+	 * there. Nobody, but for two: an enemy a leap carried (Soul Herd's skill enchantment, DTH-WHP-M-1, 2026-12-14,
+	 * `UCataclysmMovementSkill::StaysWhereARowPutIt`), and everybody once a use has made its pull as its cast delay began
+	 * (Fallen Moon, 2026-12-21, `UCataclysmProjectileSkill::StaysWhereARowPutIt`). Read by `ApplyForcedMovementTo`; the
+	 * holds and a `Launch` are unaffected.
 	 */
 	virtual bool StaysWhereARowPutIt(const AActor* Target) const { return false; }
 

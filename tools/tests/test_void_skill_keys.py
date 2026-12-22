@@ -1,0 +1,167 @@
+"""The five shape parameters of the first Void weapon skills, on the generator's side. 2026-12-21.
+
+The Void plan's step 1a, accepted by the coordinating session on 2026-12-21 under the owner's words that day on the ten
+drafted skills: "those skills look like they're gonna be a lot of fun". The rows come with step 1b, so no row states a
+key yet and the cells below are the ones that step writes.
+
+- `PullsToLandingPoint=1` on a Projectile: the row's Pull draws toward where the area lands (No Way Out).
+- `PullsAtDelayStart=1` beside it: the Pull is made as the `CastDelay` begins and not again at the landing (Fallen Moon).
+- `PullsNeighboursWithin=<metres>` on a self buff: each blow draws the enemies near the one struck toward it (Weight).
+- `StrikesAgainAfter=<seconds>` on a Strike: the same blow lands again, where the first one was struck (Fault).
+- `GroundPullSpeed=<metres a second>` on any shape that leaves ground: the ground draws in whoever stands in it (Gravity
+  Well).
+
+EACH KEY IS SHOWN BOTH WAYS, accepted and refused. What each does in play is the Unreal group `Cataclysm.VoidSkillCode`.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import pytest
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "sim"))
+
+import generate_datatables as gen  # noqa: E402
+import skill_costs as sc  # noqa: E402
+import skill_damage as sd  # noqa: E402
+from cataclysm_sim import enemy_abilities  # noqa: E402
+
+WHERE = "Weapon Skills row (Void)"
+PARSER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmSkillShape.cpp"
+
+NO_WAY_OUT = ("Range=14; Radius=10; Speed=0; Pierce=0; ForcedMovement=Pull, Knockdown; ForcedMovementDuration=2; "
+              "PullsToLandingPoint=1")
+FALLEN_MOON = ("Range=8; Radius=6; Speed=0; CastDelay=1.5; ForcedMovement=Pull, Knockdown; ForcedMovementDuration=2; "
+               "PullsToLandingPoint=1; PullsAtDelayStart=1")
+WEIGHT = "Duration=8; EveryBlow=1; ForcedMovement=Pull; ForcedMovementDistance=2; PullsNeighboursWithin=4"
+FAULT = "Radius=4; Angle=360; StrikesAgainAfter=1"
+GRAVITY_WELL = ("Range=14; Radius=5; Speed=0; GroundRadius=5; GroundDuration=6; GroundPercent=16.7; Effect=Cripple; "
+                "EffectMagnitude=40; GroundPullSpeed=1.2")
+
+#: The keys this change added, and the shapes allowed to state each. None for a rider, which every shape may state.
+NEW_KEYS = {
+    "PullsToLandingPoint": {"Projectile"},
+    "PullsAtDelayStart": {"Projectile"},
+    "PullsNeighboursWithin": {"SelfBuff"},
+    "StrikesAgainAfter": {"Strike"},
+    "GroundPullSpeed": None,
+}
+
+PULLED = "Range=14; Radius=10; Speed=0; ForcedMovement=Pull"
+GROUND = "Radius=5; GroundRadius=5; GroundDuration=6; GroundPercent=16.7"
+
+
+def parse(text: str, shape: str) -> dict[str, str]:
+    return gen.parse_shape_params(text, shape, WHERE)
+
+
+def refused(text: str, shape: str) -> str:
+    with pytest.raises(gen.DataError) as raised:
+        parse(text, shape)
+    return str(raised.value)
+
+
+@pytest.mark.parametrize(("text", "shape", "key", "value"), [
+    (NO_WAY_OUT, "Projectile", "PullsToLandingPoint", "1"),
+    (FALLEN_MOON, "Projectile", "PullsAtDelayStart", "1"),
+    (WEIGHT, "SelfBuff", "PullsNeighboursWithin", "4"),
+    (FAULT, "Strike", "StrikesAgainAfter", "1"),
+    (GRAVITY_WELL, "Projectile", "GroundPullSpeed", "1.2"),
+])
+def test_the_cells_the_rows_will_state_are_accepted(text, shape, key, value):
+    assert parse(text, shape)[key] == value
+
+
+@pytest.mark.parametrize(("text", "shape", "says"), [
+    # Every new key's bad value.
+    (f"{PULLED}; PullsToLandingPoint=0", "Projectile", "PullsToLandingPoint=0 must be 1"),
+    (f"{PULLED}; PullsToLandingPoint=2", "Projectile", "PullsToLandingPoint=2 must be 1"),
+    (f"{PULLED}; CastDelay=1; PullsToLandingPoint=1; PullsAtDelayStart=0", "Projectile",
+     "PullsAtDelayStart=0 must be 1"),
+    ("Duration=8; EveryBlow=1; ForcedMovement=Pull; PullsNeighboursWithin=0", "SelfBuff",
+     "PullsNeighboursWithin=0 must be above nought"),
+    ("Radius=4; StrikesAgainAfter=0", "Strike", "StrikesAgainAfter=0 must be above nought"),
+    ("Radius=4; StrikesAgainAfter=-1", "Strike", "StrikesAgainAfter=-1 must be above nought"),
+    (f"{GROUND}; GroundPullSpeed=0", "Projectile", "GroundPullSpeed=0 must be above nought"),
+    (f"{GROUND}; GroundPullSpeed=-1.2", "Projectile", "GroundPullSpeed=-1.2 must be above nought"),
+    # Every new key without its partner, or beside what it cannot work with.
+    ("Range=14; Radius=10; Speed=0; PullsToLandingPoint=1", "Projectile", "needs a ForcedMovement naming Pull"),
+    ("Range=14; Radius=10; Speed=0; ForcedMovement=Knockdown; PullsToLandingPoint=1", "Projectile",
+     "needs a ForcedMovement naming Pull"),
+    ("Range=14; Radius=1; Speed=1800; ForcedMovement=Pull; PullsToLandingPoint=1", "Projectile",
+     "PullsToLandingPoint needs an area placed at the aim"),
+    ("Range=14; Radius=1; Speed=0; Pierce=3; ForcedMovement=Pull; PullsToLandingPoint=1", "Projectile",
+     "PullsToLandingPoint needs an area placed at the aim"),
+    (f"{PULLED}; PullsToLandingPoint=1; PullsAtDelayStart=1", "Projectile", "PullsAtDelayStart needs"),
+    (f"{PULLED}; CastDelay=1; PullsAtDelayStart=1", "Projectile", "PullsAtDelayStart needs"),
+    ("Duration=8; ForcedMovement=Pull; PullsNeighboursWithin=4", "SelfBuff", "PullsNeighboursWithin needs EveryBlow=1"),
+    ("Duration=8; EveryBlow=1; ForcedMovement=Knockdown; PullsNeighboursWithin=4", "SelfBuff",
+     "PullsNeighboursWithin needs EveryBlow=1"),
+    ("Radius=4; Duration=3; Interval=0.5; StrikesAgainAfter=1", "Strike", "StrikesAgainAfter repeats one blow"),
+    ("Radius=4; Angle=360; PlacesTrap=1; StrikesAgainAfter=1", "Strike", "StrikesAgainAfter repeats one blow"),
+    ("Radius=5; GroundPullSpeed=1.2", "Projectile", "GroundPullSpeed needs a GroundRadius"),
+    ("Radius=5; GroundRadius=5; GroundDuration=6; GroundPullSpeed=1.2", "Projectile",
+     "GroundPullSpeed needs a GroundRadius"),
+])
+def test_a_bad_value_or_a_missing_partner_is_refused_with_the_reason(text, shape, says):
+    assert says in refused(text, shape)
+
+
+def test_the_controls_of_the_refusals_are_accepted_without_the_new_keys():
+    """The cells the refusals are built from are good ones, so it is the new key each refusal is about."""
+    for text, shape in ((PULLED, "Projectile"), (f"{PULLED}; CastDelay=1", "Projectile"),
+                        ("Range=14; Radius=1; Speed=1800; ForcedMovement=Pull", "Projectile"),
+                        ("Duration=8; EveryBlow=1; ForcedMovement=Pull", "SelfBuff"),
+                        ("Radius=4; Duration=3; Interval=0.5", "Strike"), (GROUND, "Projectile")):
+        assert not NEW_KEYS.keys() & parse(text, shape).keys()
+
+
+@pytest.mark.parametrize("key", sorted(NEW_KEYS))
+@pytest.mark.parametrize("shape", sorted(gen.SHAPE_PARAMS))
+def test_each_new_key_is_its_own_shapes_alone(key, shape):
+    """Where a key is not listed it is refused by name, before any check of what it says."""
+    shapes = NEW_KEYS[key]
+    if shapes is None:
+        assert key in gen.SHAPE_RIDERS and key not in gen.SHAPE_PARAMS[shape]
+    elif shape in shapes:
+        assert key in gen.SHAPE_PARAMS[shape]
+    else:
+        assert f"has no parameter '{key}'" in refused(f"Radius=3; {key}=1", shape)
+
+
+def test_the_simulation_copy_holds_each_key_on_the_same_shapes():
+    for key, shapes in NEW_KEYS.items():
+        holding = {shape for shape, params in enemy_abilities.SHAPE_PARAMS.items() if key in params}
+        assert holding == (shapes or set()), key
+        assert (key in enemy_abilities.RIDERS) == (shapes is None), key
+
+
+def test_the_cpp_reader_reads_each_key_in_the_second_half_and_refuses_what_the_generator_refuses():
+    source = PARSER.read_text(encoding="utf-8").replace("\r\n", "\n")
+    second_half = source.index("if (!bKeyStillUnread)")
+    for key in NEW_KEYS:
+        assert source.index(f'Key.Equals(TEXT("{key}")') > second_half, key
+    for refusal in ("PullsToLandingPoint=%s must be 1", "PullsAtDelayStart=%s must be 1",
+                    "PullsNeighboursWithin=%s must be above nought", "StrikesAgainAfter=%s must be above nought",
+                    "GroundPullSpeed=%s must be above nought",
+                    "PullsToLandingPoint needs a ForcedMovement naming Pull, or there is no pull for it to aim",
+                    "PullsToLandingPoint needs an area placed at the aim",
+                    "PullsAtDelayStart needs PullsToLandingPoint=1 and a CastDelay above nought",
+                    "PullsNeighboursWithin needs EveryBlow=1 and a ForcedMovement naming Pull, or no blow pulls anything",
+                    "StrikesAgainAfter repeats one blow",
+                    "GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above nought"):
+        assert refusal in source, f"{PARSER.name} no longer refuses with '{refusal}'"
+
+
+def test_a_strike_that_lands_again_is_priced_as_two_blows():
+    """Both pricing tools count Fault twice, so its mana, its use time and its damage percent are those of two blows."""
+    once = parse("Radius=4; Angle=360", "Strike")
+    twice = parse(FAULT, "Strike")
+    slots = {"Heavy": 200.0}
+    assert sc.value_of("Heavy", "Strike", 135.0, twice, slots) == 2.0 * sc.value_of("Heavy", "Strike", 135.0, once, slots)
+    assert sd.spread("Strike", twice) == (2.0, sd.spread("Strike", once)[1])
+    assert sd.spread("Strike", once)[0] == 1.0
