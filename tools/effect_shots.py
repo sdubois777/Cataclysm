@@ -1,6 +1,6 @@
 """Play effects at the game's own camera, and put what was seen on one sheet each and into one table.
 
-    python tools/effect_shots.py run <worktree root> <a new or empty folder> [--list <file>] [--no-cost]
+    python tools/effect_shots.py run <worktree root> <a new or empty folder> [--list <file>] [--no-cost] [--floor dark]
     python tools/effect_shots.py read <a folder a run filled>        # the sheets and the table again, without the game
 
 IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build. The game is
@@ -31,6 +31,9 @@ from PIL import Image, ImageChops, ImageDraw
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 EDITOR = pathlib.Path("C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe")
 MAP = "/Game/Maps/L_Sandbox"
+#: The sandbox's own floor, and the same painted a dark stone. An ordinary dungeon's floor is as light as the sandbox's today
+#: (looked at 2026-12-22); the dark one stands for the dungeons that are planned and for the Void boss's room.
+FLOORS = {"light": "", "dark": " 14110F"}
 WIDTH, HEIGHT = 1920, 1080
 MOMENTS = (0.05, 0.15, 0.3, 0.5, 0.8, 1.2, 2.0, 3.5)
 #: How far the camera stands from the body, and how wide it sees: `CataclysmPlayerCharacter` and the engine's default.
@@ -59,21 +62,22 @@ def pack_lines() -> list[str]:
 
 def our_lines() -> list[str]:
     return [f"{name} /Game/Effects/Systems/Skills/{asset}.{asset} 1 Demonic"
-            for name, asset in (("our_layer", "NS_Layer_Demonic"), ("our_glow", "NS_Body_Glow"))]
+            for name, asset in (("our_layer", "NS_Layer_Demonic"), ("our_glow", "NS_Body_Glow"),
+                                ("our_way", "NS_Way_Demonic"))]
 
 
 def outside_the_repository(folder: pathlib.Path) -> bool:
     return ROOT not in [folder.resolve(), *folder.resolve().parents]
 
 
-def play(root: pathlib.Path, folder: pathlib.Path, what: str) -> str:
+def play(root: pathlib.Path, folder: pathlib.Path, what: str, floor: str) -> str:
     """Start the game once and wait until it has quit. Answers its log."""
     log = folder / f"{what}.log"
     # ONE STRING: the value holds spaces, so its quotes must stand after "ExecCmds=", where the engine looks for them.
     game = subprocess.Popen(
         f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -windowed -ResX={WIDTH} -ResY={HEIGHT} '
         f'-unattended -nosplash -LiveCoding=false "-abslog={log}" "-UserDir={(folder / "user").as_posix()}/" '
-        f'-ExecCmds="Cataclysm.EffectShots {what} {(folder / "list.txt").as_posix()} {folder.as_posix()}"')
+        f'-ExecCmds="Cataclysm.EffectShots {what} {(folder / "list.txt").as_posix()} {folder.as_posix()}{FLOORS[floor]}"')
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:
         time.sleep(1)
@@ -149,7 +153,7 @@ def read(folder: pathlib.Path) -> int:
     return whole
 
 
-def run(root: pathlib.Path, folder: pathlib.Path, lines: list[str], cost: bool) -> int:
+def run(root: pathlib.Path, folder: pathlib.Path, lines: list[str], cost: bool, floor: str = "light") -> int:
     if not outside_the_repository(folder):
         print(f"{folder} is inside the repository, which is public. Choose a folder outside it.")
         return 2
@@ -158,10 +162,10 @@ def run(root: pathlib.Path, folder: pathlib.Path, lines: list[str], cost: bool) 
         print(f"{folder} is not empty; a run needs a folder of its own")
         return 2
     (folder / "list.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    ended = "EFFECT SHOTS: done" in play(root, folder, "pictures")
+    ended = "EFFECT SHOTS: done" in play(root, folder, "pictures", floor)
     whole = read(folder)
     if cost:
-        ended = "EFFECT SHOTS: done" in play(root, folder, "cost") and ended
+        ended = "EFFECT SHOTS: done" in play(root, folder, "cost", floor) and ended
         tables = sorted((folder / "user").rglob("ParticlePerf/**/*.*"))
         print("The engine's own tables of cost: " + (", ".join(map(str, tables)) or "NONE WAS WRITTEN"))
         ended = ended and bool(tables)
@@ -176,12 +180,14 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("folder", type=pathlib.Path)
     one.add_argument("--list", type=pathlib.Path)
     one.add_argument("--no-cost", action="store_true")
+    one.add_argument("--floor", choices=list(FLOORS), default="light")
     what.add_parser("read").add_argument("folder", type=pathlib.Path)
     asked = parser.parse_args(argv)
     if asked.what == "read":
         return 0 if read(asked.folder) else 1
     lines = asked.list.read_text(encoding="utf-8").splitlines() if asked.list else our_lines() + pack_lines()
-    return run(asked.root.resolve(), asked.folder.resolve(), [line for line in lines if line.strip()], not asked.no_cost)
+    return run(asked.root.resolve(), asked.folder.resolve(), [line for line in lines if line.strip()], not asked.no_cost,
+               asked.floor)
 
 
 if __name__ == "__main__":

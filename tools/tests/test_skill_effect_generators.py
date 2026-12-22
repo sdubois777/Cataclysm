@@ -5,67 +5,82 @@ looking at it: `tools/effect_shots.py`.
 """
 from __future__ import annotations
 
-import ast
+import importlib.util
 import pathlib
 import re
+import sys
+from unittest import mock
+
+import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-MATERIALS = ROOT / "tools" / "generate_effect_materials.py"
-SYSTEMS = ROOT / "tools" / "generate_skill_effects.py"
 PLAYED = (ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmSkillVisuals.cpp").read_text(encoding="utf-8")
 
 
-def constant(path: pathlib.Path, name: str):
-    for node in ast.parse(path.read_text(encoding="utf-8")).body:
-        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == name:
-            return node.value
-    raise AssertionError(f"{path.name} has no {name}")
+def tables(name: str):
+    """The script, loaded with nothing behind `unreal`: only what it states is read, and nothing is built."""
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / f"{name}.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    with mock.patch.dict(sys.modules, {"unreal": mock.MagicMock()}):
+        spec.loader.exec_module(module)
+    return module
 
 
-def emitters() -> list[tuple[str, dict[str, object]]]:
-    """Every emitter's settings. A place written with `disc(...)` is left out, because it is calculated."""
-    found = []
-    for table in ("LAYER", "GLOW"):
-        value = constant(SYSTEMS, table)
-        assert isinstance(value, ast.Dict)
-        for name, spec in zip(value.keys, value.values, strict=True):
-            assert isinstance(spec, ast.Dict)
-            found.append((f"{table} {ast.literal_eval(name)}", {
-                ast.literal_eval(key): ast.literal_eval(one) for key, one in zip(spec.keys, spec.values, strict=True)
-                if not isinstance(one, ast.Call)}))
-    return found
+MATERIALS = tables("generate_effect_materials")
+EFFECTS = tables("generate_skill_effects")
+EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in EFFECTS.SYSTEMS.items()
+            for name, spec in emitters.items()]
 
 
 def test_each_picture_a_material_uses_is_committed():
-    pictures = ast.literal_eval(constant(MATERIALS, "PICTURES"))
-    for name in pictures:
+    for name in MATERIALS.PICTURES:
         assert (ROOT / "game" / "SourceArt" / "Effects" / f"{name}.png").is_file(), name
-    for name, (shape, noise, numbers) in ast.literal_eval(constant(MATERIALS, "INSTANCES")).items():
-        assert {shape, noise} <= set(pictures), name
-        assert set(numbers) <= set(ast.literal_eval(constant(MATERIALS, "SCALARS"))), name
-        assert pictures[noise], f"{name}: a noise has to repeat at its edges, or its sliding shows a seam"
+    used = set()
+    for name, (shape, noise, numbers) in MATERIALS.INSTANCES.items():
+        assert set(numbers) <= set(MATERIALS.SCALARS), name
+        assert MATERIALS.PICTURES[noise], f"{name}: a noise has to repeat at its edges, or its sliding shows a seam"
+        used |= {shape, noise}
+    assert used == set(MATERIALS.PICTURES)
 
 
-def test_each_emitter_wears_a_material_the_other_script_builds():
-    built = {*ast.literal_eval(constant(MATERIALS, "INSTANCES")), "M_FX_Haze"}
-    for name, spec in emitters():
-        assert spec["material"] in built, name
+@pytest.mark.parametrize("spec", EMITTERS)
+def test_an_emitter_wears_a_material_the_other_script_builds_or_is_a_light(spec):
+    assert spec.get("material") in {*MATERIALS.INSTANCES, "M_FX_Haze"} if "light" not in spec else "material" not in spec
 
 
-def test_nothing_is_constant_over_a_particles_life():
+@pytest.mark.parametrize("spec", EMITTERS)
+def test_nothing_is_constant_over_a_particles_life(spec):
     """`docs/Niagara_Conventions.md` section 5A: at least two of size, colour, alpha and rotation change."""
-    for name, spec in emitters():
-        assert "{age}" in str(spec["alpha"]) and "{age}" in str(spec["grow"]), name
+    assert "{age}" in spec["alpha"] and ("{age}" in spec["grow"] or "light" in spec)
 
 
-def test_what_ends_by_itself_and_what_lasts_are_not_mixed():
-    for name, spec in emitters():
-        assert ("burst" in spec, "rate" in spec) == ((True, False) if name.startswith("LAYER") else (False, True)), name
+@pytest.mark.parametrize("spec", EMITTERS)
+def test_an_emitter_makes_its_particles_at_once_or_by_the_second(spec):
+    assert ("burst" in spec) != ("rate" in spec)
 
 
-def test_the_game_plays_the_two_systems_the_script_builds():
-    folder = ast.literal_eval(constant(SYSTEMS, "FOLDER"))
-    names = constant(SYSTEMS, "SYSTEMS")
-    assert isinstance(names, ast.Dict)
-    built = {f"{folder}/{ast.literal_eval(key)}" for key in names.keys}
-    assert built == set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED))
+@pytest.mark.parametrize("spec", EMITTERS)
+def test_every_number_inside_rand_has_a_point(spec):
+    """`rand(25)` is another function than `rand(25.0)`: it put every particle ten thousand kilometres up."""
+    whole = [text for text in spec.values() if isinstance(text, str) and re.search(r"rand\(\d+\)", text)]
+    assert not whole
+
+
+def test_what_ends_by_itself_and_what_lasts():
+    lasts = {name for name, emitters in EFFECTS.SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
+    assert lasts == {"NS_Body_Glow"}
+
+
+@pytest.mark.parametrize("name", list(EFFECTS.SYSTEMS))
+def test_an_effect_has_a_flash_something_that_runs_and_something_that_falls_or_cools(name):
+    """The coordinator's judgement of 2026-12-22: shapes that only stand there look flat beside the V1 pack."""
+    emitters = EFFECTS.SYSTEMS[name].values()
+    assert any(spec["life"][1] <= 0.12 for spec in emitters), "no flash of a few frames"
+    assert any("drag" in spec or spec.get("material") == "MI_FX_Slash" for spec in emitters), "nothing runs and slows down"
+    assert any("falls" in spec or spec.get("material") in ("MI_FX_Scorch", "MI_FX_Smoke") for spec in emitters)
+
+
+def test_the_game_plays_only_systems_the_script_builds():
+    built = {f"{EFFECTS.FOLDER}/{name}" for name in EFFECTS.SYSTEMS}
+    assert set(re.findall(r'TEXT\("(/Game/Effects/Systems/Skills/\w+)\.', PLAYED)) <= built

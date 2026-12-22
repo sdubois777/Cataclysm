@@ -10,6 +10,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Components/MeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -18,6 +19,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -38,7 +40,8 @@
  *
  * A LINE OF THE LIST is a name for the pictures, the effect's asset path, a scale, and a damage type or `-` for the
  * effect's own colours, with spaces between, and after those, if it is wanted, how many cm to the right of the body,
-and then settings of the effect as Name=Number.
+ * and then settings of the effect as Name=Number. A colour after the folder, as six hexadecimal digits, paints the ground in
+ * the game's own stone in that colour: no ordinary floor of the game is dark yet, and light effects look another way on one.
  *
  * `pictures` first plays every effect once unseen, so that its shaders are compiled, and waits until none is left to
  * compile. Then it saves one picture with nothing playing and eight of each effect, at the seconds in `Moments`. THE CLOCK
@@ -108,6 +111,22 @@ namespace CataclysmEffectShots
 		if (Component && (bGreen || UCataclysmElementVisuals::ColoursFor(One.DamageType, Primary, Secondary)))
 		{
 			Component->SetVariableLinearColor(FCataclysmSkillVisuals::PackColourParameter, Primary);
+			// AND BY THE SETTING'S OWN TYPE: a value of another type is dropped without a word.
+			if (bGreen)
+			{
+				TArray<FNiagaraVariable> Settings;
+				One.System->GetExposedParameters().GetUserParameters(Settings);
+				for (const FNiagaraVariable& Setting : Settings)
+				{
+					if (Setting.GetName().ToString().EndsWith(FCataclysmSkillVisuals::PackColourParameter.ToString()))
+					{
+						UE_LOG(LogCataclysm, Log, TEXT("EFFECT SETTING %s: %s is a %s"), *One.Name,
+							   *Setting.GetName().ToString(), *Setting.GetType().GetName());
+					}
+				}
+				Component->SetVariableVec4(FCataclysmSkillVisuals::PackColourParameter, FVector4(0.0, 5.0, 0.0, 1.0));
+				Component->SetVariableVec3(FCataclysmSkillVisuals::PackColourParameter, FVector(0.0, 5.0, 0.0));
+			}
 			Component->SetVariableLinearColor(CataclysmEffectParameterNames::ElementColour, Primary);
 			Component->SetVariableLinearColor(CataclysmEffectParameterNames::ElementColourDark, Secondary);
 		}
@@ -271,10 +290,38 @@ namespace CataclysmEffectShots
 			: Next(Run, Now);
 	}
 
+	/** Everything that is not a body: the ground, the walls and what stands on them. */
+	void PaintTheGround(UWorld* World, const FString& ColourHex)
+	{
+		UMaterialInterface* Stone = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Effects/M_WarlordStone.M_WarlordStone"));
+		UMaterialInstanceDynamic* Made = Stone ? UMaterialInstanceDynamic::Create(Stone, World) : nullptr;
+		int32 Painted = 0;
+		for (TActorIterator<AActor> It(World); It && Made; ++It)
+		{
+			if (It->IsA<APawn>() || It->GetOwner() != nullptr)
+			{
+				continue;
+			}
+			It->ForEachComponent<UMeshComponent>(false, [Made, &Painted](UMeshComponent* Mesh)
+			{
+				for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+				{
+					Mesh->SetMaterial(Slot, Made);
+					++Painted;
+				}
+			});
+		}
+		if (Made)
+		{
+			Made->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(ColourHex)));
+		}
+		UE_LOG(LogCataclysm, Log, TEXT("EFFECT SHOTS: %d surfaces painted in %s"), Painted, *ColourHex);
+	}
+
 	void Begin(const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 	{
 		TArray<FString> Lines;
-		if (!World || Args.Num() != 3 || (Args[0] != TEXT("pictures") && Args[0] != TEXT("cost"))
+		if (!World || (Args.Num() != 3 && Args.Num() != 4) || (Args[0] != TEXT("pictures") && Args[0] != TEXT("cost"))
 			|| !FFileHelper::LoadFileToStringArray(Lines, *Args[1]))
 		{
 			Ar.Log(TEXT("Cataclysm.EffectShots pictures|cost <list file> <folder>. Nothing was started."));
@@ -282,6 +329,10 @@ namespace CataclysmEffectShots
 		}
 		const TSharedRef<FRun> Run = MakeShared<FRun>();
 		Run->World = World;
+		if (Args.Num() == 4)
+		{
+			PaintTheGround(World, Args[3]);
+		}
 		Run->bCost = Args[0] == TEXT("cost");
 		Run->Folder = Args[2];
 		for (const FString& Line : Lines)

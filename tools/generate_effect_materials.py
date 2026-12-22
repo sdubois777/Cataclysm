@@ -6,7 +6,7 @@ This runs inside the editor's interpreter, not the system Python. See `tools/run
 nothing: remove what it says exists (`game/Content/Effects/Materials/M_FX_*`, `MI_FX_*` and
 `game/Content/Effects/Textures/T_FX_*`) and run it again.
 
-FIVE PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
+NINE PICTURES from `game/SourceArt/Effects/`, which `tools/generate_effect_textures.py` makes.
 
 M_FX_Sprite, for every sprite that is seen. `docs/Niagara_Conventions.md`, "Movement inside a particle", has the reasons:
 
@@ -16,7 +16,13 @@ M_FX_Sprite, for every sprite that is seen. `docs/Niagara_Conventions.md`, "Move
   parts are left;
 - the blend is alpha composite: `Cover` 0 only adds light, `Cover` 1 also hides what is behind, so an effect shows on a light
   floor and many over each other do not turn white;
-- the colour comes from the particle, so one material serves every damage type.
+- the colour comes from the particle, so one material serves every damage type;
+- FIRE HAS A TEMPERATURE. With `Ramp` 1 a place is black where it is coldest, then the colour's own deep shade (the colour
+  times itself: orange gives a dark red), then the colour, then nearly white, and all of it cools as the particle's alpha
+  falls. One flat colour was what made the first flames look like a drawing (2026-12-22);
+- the shape is bent more the older it is, so a sprite that stands still still burns;
+- with `Slide` 1 the alpha is not the edge but A PLACE: the shape runs through the sprite from below to above as the alpha
+  falls from 1 to 0. That is a stroke: a head, and a tail behind it.
 
 M_FX_Haze bends what is behind it and draws nothing.
 """
@@ -32,7 +38,8 @@ TEXTURES = "/Game/Effects/Textures"
 MATERIALS = "/Game/Effects/Materials"
 
 #: Each picture, and whether it repeats at its edges.
-PICTURES = {"T_FX_Noise": True, "T_FX_Streaks": True, "T_FX_Flame": False, "T_FX_Soft": False, "T_FX_Ember": False}
+PICTURES = {"T_FX_Noise": True, "T_FX_Streaks": True, "T_FX_Flame": False, "T_FX_Soft": False, "T_FX_Ember": False,
+            "T_FX_Ring": False, "T_FX_Comet": False, "T_FX_Chunk": False, "T_FX_Scorch": False}
 
 #: M_FX_Sprite's numbers and their defaults.
 SCALARS = {
@@ -43,18 +50,30 @@ SCALARS = {
     "Softness": 0.25,     # how wide the edge is that eats the shape
     "Heat": 2.0,          # how much brighter the middle is than the edge
     "Cover": 0.5,         # 0 adds light only, 1 hides what is behind
+    "Ramp": 0.0,          # 1: coloured by temperature
+    "MainAt": 0.35,       # the temperature, 0 to 1, at which the colour itself is reached; nearly white begins 0.18 above it
+    "Slide": 0.0,         # 1: the alpha moves the shape along the sprite
     "FadeNear": 25.0,     # fades within this many cm of a floor or a wall behind it
 }
 
 #: Each instance: its shape, its noise, and what differs from the defaults.
 INSTANCES = {
-    "MI_FX_Flame": ("T_FX_Flame", "T_FX_Noise", {"NoiseSpeed": 0.9, "Wobble": 0.45, "Softness": 0.25, "Heat": 2.0,
-                                                   "Cover": 0.7}),
-    "MI_FX_Smoke": ("T_FX_Soft", "T_FX_Noise", {"NoiseSpeed": 0.25, "Softness": 0.5, "Heat": 0.3, "Cover": 1.0}),
+    "MI_FX_Flame": ("T_FX_Flame", "T_FX_Noise", {"NoiseScale": 0.8, "NoiseSpeed": 1.5, "Wobble": 0.5, "Softness": 0.22,
+                                                   "Heat": 3.2, "Cover": 0.97, "Ramp": 1.0, "MainAt": 0.5}),
+    "MI_FX_Smoke": ("T_FX_Soft", "T_FX_Noise", {"NoiseSpeed": 0.3, "NoiseAmount": 0.7, "Wobble": 0.35, "Softness": 0.6, "Heat": 0.3,
+                                                "Cover": 1.0}),
     "MI_FX_Glow": ("T_FX_Soft", "T_FX_Noise", {"NoiseAmount": 0.3, "Wobble": 0.0, "Softness": 1.0, "Heat": 1.0,
                                                "Cover": 0.15}),
     "MI_FX_Ember": ("T_FX_Ember", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 1.0, "Heat": 4.0,
                                                  "Cover": 0.6, "FadeNear": 4.0}),
+    "MI_FX_Ring": ("T_FX_Ring", "T_FX_Noise", {"NoiseScale": 1.5, "NoiseAmount": 0.7, "Wobble": 0.08, "Softness": 0.2,
+                                               "Heat": 4.0, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.5, "FadeNear": 0.5}),
+    "MI_FX_Slash": ("T_FX_Comet", "T_FX_Streaks", {"NoiseSpeed": 2.5, "NoiseAmount": 0.95, "Wobble": 0.2, "Softness": 0.2,
+                                                   "Heat": 4.5, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.3, "Slide": 1.0}),
+    "MI_FX_Chunk": ("T_FX_Chunk", "T_FX_Noise", {"NoiseAmount": 0.0, "Wobble": 0.0, "Softness": 0.1, "Heat": 3.0,
+                                                 "Cover": 1.0, "Ramp": 1.0, "MainAt": 1.1, "FadeNear": 2.0}),
+    "MI_FX_Scorch": ("T_FX_Scorch", "T_FX_Noise", {"NoiseAmount": 0.25, "NoiseSpeed": 0.0, "Wobble": 0.0, "Softness": 0.3,
+                                                   "Heat": 5.0, "Cover": 0.9, "Ramp": 1.0, "MainAt": 0.55, "FadeNear": 0.5}),
 }
 
 LIBRARY = unreal.MaterialEditingLibrary
@@ -163,7 +182,7 @@ class Graph:
 
     def between(self, a, b, how_far):
         made = self.two(unreal.MaterialExpressionLinearInterpolate, a, b)
-        self.wire(how_far, made, "Alpha")
+        self.wire(self.number(how_far) if isinstance(how_far, (int, float)) else how_far, made, "Alpha")
         return made
 
     def scalar(self, name: str):
@@ -203,20 +222,39 @@ def sprite_material(pictures):
     # TIMES THREE: two middle greys multiplied are a quarter, and a flame needs gaps in it.
     noise = g.held(g.times(g.times(one, other), 3.0))
 
-    push = g.times(g.minus(one, 0.5), g.scalar("Wobble"))
-    shape = g.picture("Shape", pictures["T_FX_Soft"], g.add(across, g.pair(push, 0.0)))
+    # BENT BOTH WAYS, and three times as far at the end of its life as at the start.
+    gone = g.minus(1.0, (colour, "A"))
+    slides = g.scalar("Slide")
+    far = g.times(g.scalar("Wobble"), g.between(g.add(1.0, g.times(gone, 2.0)), 1.0, slides))
+    push = g.pair(g.times(g.minus(one, 0.5), far), g.times(g.minus(other, 0.5), far))
+    # SLID ALONG: at alpha 1 the head stands at the lower end, at one half at the upper, and at 0 the tail has left.
+    run = g.times(g.minus(g.times(gone, 2.0), 1.0), slides)
+    shape = g.picture("Shape", pictures["T_FX_Soft"], g.add(g.add(across, push), g.pair(0.0, run)))
     body = g.times(shape, g.between(1.0, noise, g.scalar("NoiseAmount")))
 
-    # THE EDGE THAT EATS THE SHAPE. At alpha 1 it stands below nought, so nothing is eaten; at 0 above everything.
+    # THE EDGE THAT EATS THE SHAPE. At alpha 1 it stands below nought, so nothing is eaten; at 0 above everything. What
+    # slides is eaten a little all the time, which tears its tail.
     soft = g.scalar("Softness")
-    edge = g.minus(g.times(g.minus(1.0, (colour, "A")), g.add(1.0, soft)), soft)
+    eaten = g.between(gone, 0.3, slides)
+    edge = g.minus(g.times(eaten, g.add(1.0, soft)), soft)
     left = g.held(g.over(g.minus(body, edge), soft))
     near = g.node(unreal.MaterialExpressionDepthFade)
     g.wire(g.scalar("FadeNear"), near, "FadeDistance")
-    seen = g.times(g.times(left, shape), near)
+    ramp = g.scalar("Ramp")
+    seen = g.times(g.times(left, g.between(shape, g.held(g.times(shape, 6.0)), ramp)), near)
 
-    glow = g.add(0.5, g.times(g.times(body, body), g.scalar("Heat")))
-    g.out(g.times(g.times((colour, ""), glow), seen), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    own_colour = (colour, "")
+    heat = g.scalar("Heat")
+    plain = g.times(own_colour, g.add(0.5, g.times(g.times(body, body), heat)))
+    warm = g.times(g.times(body, left), g.between(1.0, 0.35, g.between(gone, 0.0, slides)))
+    main_at = g.scalar("MainAt")
+    deep = g.times(g.times(own_colour, own_colour), 0.5)
+    low = g.held(g.over(warm, g.times(main_at, 0.5)))
+    middle = g.held(g.over(g.minus(warm, g.times(main_at, 0.5)), g.times(main_at, 0.5)))
+    high = g.held(g.over(g.minus(warm, g.add(main_at, 0.18)), 0.4))
+    white = g.times(g.between(own_colour, g.number(1.0), 0.6), heat)
+    fire = g.between(g.between(g.times(deep, low), g.times(own_colour, 1.5), middle), white, high)
+    g.out(g.times(g.between(plain, fire, ramp), seen), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     g.out(g.times(seen, g.scalar("Cover")), unreal.MaterialProperty.MP_OPACITY)
     LIBRARY.recompile_material(material)
     save(material)

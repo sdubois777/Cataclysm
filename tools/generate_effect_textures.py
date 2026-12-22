@@ -3,15 +3,18 @@
     python tools/generate_effect_textures.py            # write them
     python tools/generate_effect_textures.py --check    # compare the files with what this makes
 
-FIVE PICTURES, into `game/SourceArt/Effects/`, and each is used by our first two effects (the Demonic layer and the glow
-on the body). `docs/Niagara_Conventions.md`, "Movement inside a particle", says why these: two copies of a noise that
+NINE PICTURES, into `game/SourceArt/Effects/`, and each is used by our own effects. `docs/Niagara_Conventions.md`, "Movement inside a particle", says why these: two copies of a noise that
 slide over each other and are multiplied never seem to repeat, and a soft shape decides where they show.
 
     T_FX_Noise      clouds, repeats at its edges. Mostly middle greys: black in a noise makes holes that visibly slide.
-    T_FX_Streaks    the same stretched upward, repeats at its edges: the licking of a flame.
+    T_FX_Streaks    the same stretched upward, repeats at its edges: what tears along a stroke.
     T_FX_Flame      a tongue of flame, wide below and pointed above.
     T_FX_Soft       a round spot, bright in the middle, that reaches nought before the edge.
     T_FX_Ember      a thin bright splinter with a faint glow.
+    T_FX_Ring       a thin broken ring, sharp outside and trailing inward: what runs along the ground.
+    T_FX_Comet      a sharp head above and a tail that thins out below: a stroke with a direction.
+    T_FX_Chunk      an angular splinter of ash, dark, with a glowing side.
+    T_FX_Scorch     cracks that run out from the middle: what is left on the ground.
 
 EVERYTHING IS CALCULATED HERE from a fixed seed; nothing is copied or taken from an art pack. Only Pillow and the
 standard library are used, because those are what `tools/requirements.txt` has.
@@ -99,12 +102,72 @@ def ember(x: float, y: float) -> float:
     return fall(math.hypot(x / 0.16, y / 0.85), 0.8) + 0.25 * fall(math.hypot(x / 0.6, y), 2.5)
 
 
+def angular(x: float, y: float, seed: int, corners: int) -> float:
+    """How far out a point lies in an irregular shape with straight sides: 0 in the middle, 1 at its edge."""
+    rng = random.Random(seed)
+    turns = sorted((n + 0.7 * rng.random()) / corners * math.tau for n in range(corners))
+    reach = [0.55 + 0.35 * rng.random() for _ in turns]
+    points = [(r * math.cos(t), r * math.sin(t)) for r, t in zip(reach, turns, strict=True)]
+    far = 0.0
+    for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1], strict=True):
+        # The side's outward direction, and how far the point is along it against how far the side is.
+        nx, ny = by - ay, ax - bx
+        far = max(far, (x * nx + y * ny) / (ax * nx + ay * ny))
+    return far
+
+
+def chunk(x: float, y: float) -> float:
+    far = angular(x, y, 5, 6)
+    if far >= 1.0:
+        return 0.0
+    # A dark body and one side that still glows.
+    side = max(0.0, x * 0.8 + y * 0.6)
+    return min(1.0, (1.0 - far) / 0.08) * (0.16 + 0.84 * min(1.0, side * 1.8) * far ** 3)
+
+
+def comet(x: float, y: float) -> float:
+    up = (y + 0.96) / 1.92
+    if not 0.0 < up < 1.0:
+        return 0.0
+    # The head's point stands at the top, it is widest a tenth of the way down, and the tail thins out to nought.
+    width = 0.80 * min(1.0, (1.0 - up) / 0.10) ** 0.6 * up ** 1.6
+    return max(0.0, 1.0 - (abs(x) / max(width, 1e-6)) ** 1.5) * up ** 1.2
+
+
+def ring() -> list[float]:
+    """A ring at four fifths of the way out. The noise is read around it, so it is broken along its length."""
+    noise = clouds(41, 6, 6, 4)
+
+    def at(x: float, y: float) -> float:
+        out = math.hypot(x, y)
+        there = noise[int((y + 1.0) / 2.0 * (SIZE - 1)) * SIZE + int((x + 1.0) / 2.0 * (SIZE - 1))]
+        edge = (out / 0.80) ** 9 if out < 0.80 else max(0.0, 1.0 - (out - 0.80) / 0.05)
+        return edge * min(1.0, 0.25 + 1.1 * there)
+    return drawn(at)
+
+
+def scorch() -> list[float]:
+    """Cracks: where a noise crosses its middle, strongest near the middle of the picture."""
+    noise, torn = clouds(53, 5, 5, 4), clouds(67, 7, 7, 3)
+
+    def at(x: float, y: float) -> float:
+        spot = int((y + 1.0) / 2.0 * (SIZE - 1)) * SIZE + int((x + 1.0) / 2.0 * (SIZE - 1))
+        crack = max(0.0, 1.0 - abs(noise[spot] - 0.55) / 0.07)
+        out = math.hypot(x, y) + 0.35 * (torn[spot] - 0.5)
+        return max(0.0, 1.0 - out / 0.85) ** 0.7 * (0.30 + 0.70 * crack)
+    return drawn(at)
+
+
 PICTURES = {
     "T_FX_Noise": lambda: clouds(11, 4, 4, 5),
     "T_FX_Streaks": lambda: clouds(29, 8, 2, 4),
     "T_FX_Flame": lambda: drawn(flame),
     "T_FX_Soft": lambda: drawn(soft),
     "T_FX_Ember": lambda: drawn(ember),
+    "T_FX_Ring": ring,
+    "T_FX_Comet": lambda: drawn(comet),
+    "T_FX_Chunk": lambda: drawn(chunk),
+    "T_FX_Scorch": scorch,
 }
 
 

@@ -1,21 +1,25 @@
-"""Build our own two skill effects: the Demonic layer and the glow on the body.
+"""Build our own three skill effects: the Demonic flames, the Demonic line and the glow on the body.
 
     python tools/run_editor_python.py tools/generate_skill_effects.py
 
 This runs inside the editor's interpreter, not the system Python (`tools/run_editor_python.py`), after
-`tools/generate_effect_materials.py`. It only builds from nothing: remove
-`game/Content/Effects/Systems/Skills/NS_Layer_Demonic.uasset` and `NS_Body_Glow.uasset` and run it again.
+`tools/generate_effect_materials.py`. It only builds from nothing: remove `NS_Layer_Demonic.uasset`,
+`NS_Way_Demonic.uasset` and `NS_Body_Glow.uasset` from `game/Content/Effects/Systems/Skills/` and run it again.
 
 HOW A SCRIPT CAN BUILD A NIAGARA SYSTEM. Python has no library for it. The engine's tool registry has: the tools the open
 editor offers over its server are run here by `unreal.ToolsetRegistry.execute_tool`, with the same names and the same
 arguments. Found 2026-12-22 by reading the engine's plugin.
 
-THE NUMBERS BELOW ARE THE EFFECT. Every emitter says which of the four layers of `docs/Niagara_Conventions.md` section 5A it
-is. Sizes are in cm at scale 1, and every size and distance is multiplied by the scale the game spawns the effect with
-(`Engine.Owner.Scale.x`), because a sprite's size does not follow it by itself.
+THE NUMBERS BELOW ARE THE EFFECT. Sizes are in cm at scale 1, and every size and distance is multiplied by the scale the game
+spawns the effect with (`Engine.Owner.Scale.x`), because a sprite's size does not follow it by itself.
 
-NS_Layer_Demonic is made 200 cm across and lies on a floor or on what was struck. NS_Body_Glow is made for a body 180 cm
-high, with its middle at the body's middle, and plays until the game stops it. `CataclysmSkillVisuals.cpp` holds both sizes.
+EACH EFFECT HAS A BEGINNING, A STRIKE AND AN END (`docs/Niagara_Conventions.md` section 5A): a flash of a few frames that
+shrinks while everything else grows; something that runs outward and slows down; and what breaks up, falls and cools. Shapes
+that only stood there and were eaten away looked flat beside the V1 pack (seen 2026-12-22).
+
+NS_Layer_Demonic reaches 100 cm from its middle, on a floor or on what was struck. NS_Way_Demonic runs 400 cm along its own X.
+NS_Body_Glow is made for a body 180 cm high, with its middle at the body's middle, and plays until the game stops it.
+`CataclysmSkillVisuals.cpp` holds these sizes. `User.Floor` says how far below the effect the floor lies.
 """
 from __future__ import annotations
 
@@ -30,97 +34,165 @@ FOLDER = "/Game/Effects/Systems/Skills"
 EFFECT_TYPE = "/Game/Effects/EffectTypes/FXT_PlayerSkill.FXT_PlayerSkill"
 MATERIALS = "/Game/Effects/Materials"
 SYSTEM_TOOLS, INFO_TOOLS = "NiagaraToolsets.NiagaraToolset_System", "NiagaraToolsets.NiagaraToolset_Info"
+FLOAT, VECTOR = "/Script/Niagara.NiagaraFloat", "/Script/CoreUObject.Vector3f"
 MINIMAL = "/Niagara/DefaultAssets/Templates/Emitters/Minimal.Minimal"
 START, EMITTER, SPAWN, UPDATE = ("", "EmitterUpdateScript", "ParticleSpawnScript", "ParticleUpdateScript")
 S = "Engine.Owner.Scale.x"
 AGE = "Particles.NormalizedAge"
 
 
-def disc(radius: float, low: float, high: float) -> str:
-    """EVERY NUMBER INSIDE `rand` MUST HAVE A POINT: `rand(25)` is another function than `rand(25.0)`, and what it answers put
-    every particle ten thousand kilometres up (seen 2026-12-22).
-
-    A point inside a circle of this radius, between two heights. The same number twice would be a line, so two are drawn."""
-    return (f"float3((rand(2.0) - 1.0) * {radius * 0.8}, (rand(2.0) - 1.0) * {radius * 0.8}, "
-            f"{float(low)} + rand({float(high - low)}))")
-
+#: EVERY NUMBER INSIDE `rand` MUST HAVE A POINT: `rand(25)` is another function than `rand(25.0)`, and what it answers put
+#: every particle ten thousand kilometres up (seen 2026-12-22).
+NUMBER = "(float)Particles.UniqueID"
+#: Directions a golden angle apart, so that any count is spread evenly around, where random ones leave gaps.
+ROUND = f"{NUMBER} * 2.39996"
+OUT = f"float3(cos({ROUND}), sin({ROUND}), 0.0)"
+#: A place along the way from 0 to 1, spread evenly for any count by the golden ratio, and the same at every reading.
+ALONG = f"frac({NUMBER} * 0.618034)"
+#: The way's head needs this long from one end to the other, and what it leaves behind appears once it has passed.
+RUN = 0.12
+PASSED = f"(Particles.Age < {ALONG} * {RUN} ? 0.0 : 1.0)"
+#: A length grows with the scale, and a way's thickness only a little: a thrust of 2.5 m and a dash of 14 m are both about as
+#: thick as a body is wide.
+THICK = f"pow({S}, 0.4)"
+FIRE = "User.ElementColour.rgb"
+ASH = "User.ElementColourDark.rgb"
+#: Fast at first and slowing down, 0 to 1 over a particle's life.
+EASE = "(1.0 - pow(1.0 - {age}, 3.0))"
 
 #: One emitter: how many, how long, how large, from where, how fast, in what colour, and how it changes.
-#: `burst` makes them at once, `rate` so many a second for as long as the effect lasts. `follows` keeps them on the body.
+#: `burst` makes them at once, `after` that many seconds late; `rate` so many a second for as long as the effect lasts.
+#: `follows` keeps them in the effect's own space. `floor` lays them on the ground. `drag` slows them. `light` makes the
+#: particle a light of that many cm and draws nothing.
 LAYER = {
-    # CORE FLASH: gone before the eye rests on it.
-    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.14, 0.14), "wide": (330, 330), "tall": (330, 330),
-              "at": "float3(0, 0, 35)", "colour": "User.ElementColour.rgb * 9.0", "alpha": "1.0 - {age}",
-              "grow": "0.6 + 0.6 * {age}"},
-    # LIGHT ON THE FLOOR under the flames, which ties them to it.
-    "Glow": {"material": "MI_FX_Glow", "burst": 2, "life": (0.55, 0.75), "wide": (300, 340), "tall": (240, 270),
-             "at": "float3(0, 0, 10)", "colour": "User.ElementColour.rgb * 1.6", "alpha": "1.0 - {age} * {age}",
-             "grow": "0.8 + 0.3 * {age}", "behind": True},
-    # ENERGY AND GLOW, the primary shape: tongues of flame that stand up and are eaten away.
-    "Flames": {"material": "MI_FX_Flame", "burst": 18, "life": (0.4, 1.1), "wide": (70, 115), "tall": (100, 185),
-               "at": disc(80, 10, 45), "speed": "float3((rand(2.0) - 1.0) * 40.0, (rand(2.0) - 1.0) * 40.0, 60.0 + rand(130.0))",
-               "tilt": 22, "colour": "User.ElementColour.rgb * (0.7 + rand(1.1))", "alpha": "1.0 - {age} * {age}",
-               "grow": "0.5 + 0.7 * {age}"},
-    # DARK SMOKE behind the flames, so they show on a light floor.
-    "Smoke": {"material": "MI_FX_Smoke", "burst": 12, "life": (1.0, 1.7), "wide": (170, 250), "tall": (170, 250),
-              "at": disc(75, 20, 60), "speed": "float3(0.0, 0.0, 60.0 + rand(60.0))",
-              "colour": "User.ElementColourDark.rgb * 1.5", "alpha": "1.0 - {age} * {age}",
-              "grow": "0.6 + 0.7 * {age}", "behind": True},
-    # SPARKS: outlive the flash, thrown up and falling back.
-    "Embers": {"material": "MI_FX_Ember", "burst": 40, "life": (0.5, 1.4), "wide": (8, 13), "tall": (30, 55),
-               "at": disc(65, 10, 50),
-               "speed": "float3((rand(2.0) - 1.0) * 260.0, (rand(2.0) - 1.0) * 260.0, 180.0 + rand(300.0))",
-               "falls": -620, "along": True, "colour": "User.ElementColour.rgb * (5.0 + rand(6.0))",
+    # A mark on the ground that cools. It is under everything else.
+    "Scorch": {"material": "MI_FX_Scorch", "burst": 1, "after": 0.05, "life": (1.7, 1.7), "wide": (250, 250),
+               "tall": (250, 250), "at": "float3(0, 0, 1)", "floor": True, "colour": FIRE,
+               "alpha": "1.0 - {age}", "grow": f"0.75 + 0.25 * {EASE}", "behind": True},
+    # THE BEGINNING. White, a few frames, and it shrinks while everything else grows.
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.08, 0.08), "wide": (330, 330), "tall": (330, 330),
+              "at": "float3(0, 0, 20)", "colour": f"({FIRE} * 0.6 + 0.4) * 14.0", "alpha": "1.0 - 0.6 * {age}",
+              "grow": "1.0 - 0.75 * {age}"},
+    # THE AIR AROUND IT GLOWS in the damage type's own colour, which is what ties the fire to the place it is in.
+    "Halo": {"material": "MI_FX_Glow", "burst": 1, "life": (0.5, 0.5), "wide": (560, 560), "tall": (560, 560),
+             "at": "float3(0, 0, 0)", "colour": f"{FIRE} * {FIRE} * 2.2", "alpha": "(1.0 - {age}) * (1.0 - {age})",
+             "grow": f"0.6 + 0.4 * {EASE}", "behind": True},
+    "Light": {"light": 480.0, "burst": 1, "life": (0.55, 0.55), "wide": (1, 1), "tall": (1, 1), "at": "float3(0, 0, 40)",
+              "colour": f"{FIRE} * 30.0", "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
+    # THE STRIKE. Streaks and a ring that run outward and slow down.
+    "Rays": {"material": "MI_FX_Ember", "burst": 18, "life": (0.12, 0.26), "wide": (14, 26), "tall": (90, 190),
+             "at": f"{OUT} * 22.0 + float3(0, 0, 10)", "speed": f"({OUT} + float3(0, 0, rand(0.9))) * (420.0 + rand(420.0))",
+             "drag": 5.0, "along": True, "colour": f"({FIRE} * 0.7 + 0.3) * 9.0", "alpha": "1.0 - {age} * {age}",
+             "grow": "1.0 - 0.6 * {age}"},
+    "Ring": {"material": "MI_FX_Ring", "burst": 1, "life": (0.42, 0.42), "wide": (300, 300), "tall": (300, 300),
+             "at": "float3(0, 0, 0)", "floor": True, "colour": FIRE, "alpha": "1.0 - 0.95 * {age} * {age}",
+             "grow": f"0.12 + 0.88 * {EASE}"},
+    # FIRE THROWN OUTWARD, near the ground, that curls up as it slows.
+    "Skirt": {"material": "MI_FX_Flame", "burst": 15, "life": (0.3, 0.62), "wide": (75, 125), "tall": (95, 170),
+              "at": f"{OUT} * 14.0 + float3(0, 0, -45.0 + rand(25.0))",
+              "speed": f"{OUT} * (240.0 + rand(200.0)) + float3(0, 0, 40.0 + rand(120.0))", "drag": 4.5, "along": True,
+              "colour": f"{FIRE} * (0.7 + rand(0.5))", "alpha": "1.0 - {age}", "grow": f"0.35 + 0.8 * {EASE}"},
+    # AND THE FIRE THAT RISES from the middle, the tallest at once and the last to go.
+    "Flames": {"material": "MI_FX_Flame", "burst": 8, "life": (0.4, 0.85), "wide": (95, 150), "tall": (120, 210),
+               "at": f"{OUT} * rand(30.0) + float3(0, 0, -30.0 + rand(30.0))",
+               "speed": f"{OUT} * (30.0 + rand(90.0)) + float3(0, 0, 130.0 + rand(170.0))", "drag": 2.2, "along": True,
+               "colour": f"{FIRE} * (0.7 + rand(0.5))", "alpha": "1.0 - {age}", "grow": f"0.3 + 0.9 * {EASE}"},
+    # THE END. Smoke that the fire turns into, sparks and splinters of ash that fall.
+    "Smoke": {"material": "MI_FX_Smoke", "burst": 9, "after": 0.12, "life": (0.7, 1.3), "wide": (150, 230), "tall": (150, 230),
+              "at": f"{OUT} * (15.0 + rand(40.0)) + float3(0, 0, rand(40.0))",
+              "speed": f"{OUT} * 45.0 + float3(0, 0, 60.0 + rand(60.0))", "drag": 0.8, "tilt": 180, "colour": f"{ASH} * 1.0",
+              "alpha": "0.85 * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+    "Sparks": {"material": "MI_FX_Ember", "burst": 38, "life": (0.4, 1.1), "wide": (5, 10), "tall": (24, 52),
+               "at": f"{OUT} * 15.0", "speed": f"{OUT} * (120.0 + rand(420.0)) + float3(0, 0, 120.0 + rand(420.0))",
+               "drag": 1.2, "falls": -900, "along": True, "colour": f"{FIRE} * (6.0 + rand(10.0))",
                "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
-    # DISTORTION: heat above it.
-    "Haze": {"material": "M_FX_Haze", "burst": 2, "life": (0.5, 0.8), "wide": (240, 270), "tall": (260, 300),
-             "at": "float3(0, 0, 60)", "speed": "float3(0.0, 0.0, 60.0)", "colour": "float3(1, 1, 1)",
-             "alpha": "1.0 - {age}", "grow": "0.8 + 0.4 * {age}"},
+    "Splinters": {"material": "MI_FX_Chunk", "burst": 16, "life": (0.55, 1.0), "wide": (7, 15), "tall": (12, 28),
+                  "at": f"{OUT} * 20.0 + float3(0, 0, -20)",
+                  "speed": f"{OUT} * (90.0 + rand(260.0)) + float3(0, 0, 200.0 + rand(260.0))", "drag": 0.6, "falls": -980,
+                  "tilt": 180, "spin": 540, "colour": FIRE, "alpha": "1.0 - 0.9 * {age} * {age}",
+                  "grow": "1.0 - 0.4 * {age}"},
 }
 GLOW = {
+    # IT CATCHES: a flash and a burst of flame as it begins, which is also what is seen when the game begins it anew.
+    "Flash": {"material": "MI_FX_Glow", "burst": 1, "life": (0.12, 0.12), "wide": (300, 300), "tall": (380, 380),
+              "at": "float3(0, 0, 0)", "follows": True, "colour": f"{FIRE} * 7.0", "alpha": "1.0 - 0.6 * {age}",
+              "grow": "1.0 - 0.5 * {age}", "behind": True},
+    "Catch": {"material": "MI_FX_Flame", "burst": 14, "life": (0.3, 0.65), "wide": (50, 90), "tall": (100, 180),
+              "at": f"{OUT} * 30.0 + float3(0, 0, -70.0 + rand(40.0))",
+              "speed": f"{OUT} * (70.0 + rand(60.0)) + float3(0, 0, 200.0 + rand(220.0))", "drag": 2.0, "tilt": 16,
+              "colour": f"{FIRE} * (0.8 + rand(0.4))", "alpha": "1.0 - {age}", "grow": f"0.35 + 0.8 * {EASE}"},
     # A soft light around the body, three or four over each other, so that it swells and sinks and never stands still.
-    "Aura": {"material": "MI_FX_Glow", "rate": 3.5, "life": (0.9, 1.2), "wide": (230, 260), "tall": (310, 350),
-             "at": "float3(0, 0, 5)", "follows": True, "colour": "User.ElementColour.rgb * 1.3",
-             "alpha": "min(1.0, {age} * 4.0) * (1.0 - {age} * {age})", "grow": "0.9 + 0.2 * {age}"},
-    # Tongues that lick up the outline.
-    "Licks": {"material": "MI_FX_Flame", "rate": 26, "life": (0.45, 0.85), "wide": (38, 62), "tall": (80, 140),
-              "at": disc(42, -80, 30), "speed": "float3(0.0, 0.0, 60.0 + rand(60.0))", "follows": True,
-              "tilt": 14, "colour": "User.ElementColour.rgb * (0.7 + rand(1.0))", "alpha": "0.95 * (1.0 - {age} * {age})",
-              "grow": "0.5 + 0.6 * {age}"},
+    "Aura": {"material": "MI_FX_Glow", "rate": 3.5, "life": (0.9, 1.2), "wide": (210, 250), "tall": (290, 340),
+             "at": "float3(0, 0, 5)", "follows": True, "colour": f"{FIRE} * 0.9",
+             "alpha": "min(1.0, {age} * 4.0) * (1.0 - {age} * {age})", "grow": "0.9 + 0.2 * {age}", "behind": True},
+    # Tongues that begin at the legs and climb the outline, and stay a little behind a body that moves.
+    "Licks": {"material": "MI_FX_Flame", "rate": 26, "life": (0.4, 0.8), "wide": (42, 72), "tall": (90, 160),
+              "at": f"{OUT} * (30.0 + rand(14.0)) + float3(0, 0, -85.0 + rand(80.0))",
+              "speed": f"{OUT} * rand(18.0) + float3(0.0, 0.0, 110.0 + rand(130.0))", "drag": 0.6, "tilt": 16,
+              "colour": f"{FIRE} * (0.7 + rand(0.5))", "alpha": "1.0 - {age}", "grow": f"0.35 + 0.75 * {EASE}"},
+    "Smoke": {"material": "MI_FX_Smoke", "rate": 7, "life": (0.7, 1.1), "wide": (70, 110), "tall": (70, 110),
+              "at": f"{OUT} * 25.0 + float3(0, 0, 40.0 + rand(40.0))", "speed": "float3(0.0, 0.0, 90.0 + rand(50.0))",
+              "tilt": 180, "colour": f"{ASH} * 1.2", "alpha": "0.6 * (1.0 - {age})", "grow": f"0.5 + 0.8 * {EASE}",
+              "behind": True},
     # Embers that stay behind where the body was, which shows the speed.
-    "Embers": {"material": "MI_FX_Ember", "rate": 20, "life": (0.5, 1.0), "wide": (6, 9), "tall": (22, 36),
-               "at": disc(48, -70, 60),
-               "speed": "float3((rand(2.0) - 1.0) * 45.0, (rand(2.0) - 1.0) * 45.0, 80.0 + rand(110.0))",
-               "along": True, "colour": "User.ElementColour.rgb * (4.0 + rand(5.0))", "alpha": "1.0 - {age} * {age}",
-               "grow": "1.0 - 0.6 * {age}"},
+    "Embers": {"material": "MI_FX_Ember", "rate": 26, "life": (0.45, 1.0), "wide": (5, 9), "tall": (20, 36),
+               "at": f"{OUT} * (25.0 + rand(25.0)) + float3(0, 0, -80.0 + rand(140.0))",
+               "speed": f"{OUT} * (30.0 + rand(60.0)) + float3(0, 0, 110.0 + rand(150.0))", "along": True, "drag": 0.8,
+               "colour": f"{FIRE} * (5.0 + rand(8.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
 }
-# FROM ONE POINT TO ANOTHER, along the effect's own X, 400 cm long at scale one. The length follows the scale and the
-# thickness only a little, so a thrust of 2.5 m and a dash of 14 m are both as thick as a body is wide.
-# As many as a way of 14 m needs. A count worked out from the length drew the flames and lost the smoke and the embers
-# (seen 2026-12-22, not explained).
-THICK = f"pow({S}, 0.4)"
+#: WHAT RUNS: the head goes from one end to the other in the first part of its life, and the tail leaves in the rest.
+HEAD = "1.0 - ({age} < 0.35 ? {age} / 0.7 : 0.5 + ({age} - 0.35) / 1.3)"
 WAY = {
-    # The stroke itself: one bright line, gone at once.
-    "Stroke": {"material": "MI_FX_Ember", "burst": 2, "life": (0.16, 0.26), "wide": (34, 60), "tall": (400, 430),
-               "at": "float3(200, 0, 5)", "speed": "float3(5, 0, 0)", "follows": True, "along": True,
-               "size": f"float2({THICK}, {S})", "colour": "User.ElementColour.rgb * 7.0", "alpha": "1.0 - {age}",
-               "grow": "1.0"},
-    # Flames that lie along the way and are swept forward.
-    "Flames": {"material": "MI_FX_Flame", "burst": 44, "life": (0.3, 0.75), "wide": (46, 80), "tall": (120, 210),
-               "at": "float3(rand(400.0), (rand(2.0) - 1.0) * 18.0, rand(25.0) - 15.0)",
-               "speed": "float3(60.0 + rand(120.0), (rand(2.0) - 1.0) * 14.0, 10.0 + rand(25.0))", "follows": True,
-               "along": True, "size": THICK, "colour": "User.ElementColour.rgb * (0.6 + rand(1.0))",
-               "alpha": "1.0 - {age} * {age}", "grow": "0.6 + 0.5 * {age}"},
-    "Smoke": {"material": "MI_FX_Smoke", "burst": 24, "life": (0.6, 1.1), "wide": (100, 150), "tall": (100, 150),
-              "at": "float3(rand(400.0), (rand(2.0) - 1.0) * 15.0, rand(25.0) - 15.0)",
-              "speed": "float3(20.0, 0.0, 20.0 + rand(20.0))", "follows": True, "size": THICK,
-              "colour": "User.ElementColourDark.rgb * 1.5", "alpha": "1.0 - {age} * {age}",
-              "grow": "0.6 + 0.6 * {age}", "behind": True},
-    "Embers": {"material": "MI_FX_Ember", "burst": 50, "life": (0.35, 1.0), "wide": (7, 11), "tall": (28, 48),
-               "at": "float3(rand(400.0), (rand(2.0) - 1.0) * 20.0, rand(30.0) - 10.0)",
-               "speed": "float3(60.0 + rand(160.0), (rand(2.0) - 1.0) * 90.0, 40.0 + rand(110.0))", "falls": -260,
-               "follows": True, "along": True, "size": THICK, "colour": "User.ElementColour.rgb * (5.0 + rand(5.0))",
-               "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
+    # THE STROKE ITSELF, a white one inside a wider burning one.
+    "Blade": {"material": "MI_FX_Slash", "burst": 1, "life": (0.32, 0.32), "wide": (34, 34), "tall": (430, 430),
+              "at": "float3(200, 0, 5)", "speed": "float3(5, 0, 0)", "follows": True, "along": True,
+              "size": f"float2({THICK}, {S})", "colour": f"{FIRE} * 0.5 + 0.7", "alpha": HEAD, "grow": "1.0 - 0.3 * {age}"},
+    "Burn": {"material": "MI_FX_Slash", "burst": 2, "life": (0.42, 0.55), "wide": (70, 105), "tall": (430, 430),
+             "at": "float3(200, 0, 0)", "speed": "float3(5, 0, 0)", "follows": True, "along": True,
+             "size": f"float2({THICK}, {S})", "colour": FIRE, "alpha": HEAD, "grow": "1.0 - 0.3 * {age}", "behind": True},
+    # THIN STREAKS beside it, each a little shorter and later, so that its edge is torn and not a drawn line.
+    "Streaks": {"material": "MI_FX_Slash", "burst": 7, "life": (0.3, 0.6), "wide": (8, 20), "tall": (200, 330),
+                "at": "float3(110.0 + rand(150.0), (rand(2.0) - 1.0) * 42.0, (rand(2.0) - 1.0) * 30.0)",
+                "speed": "float3(5, 0, 0)", "follows": True, "along": True, "size": f"float2({THICK}, {S})",
+                "colour": f"{FIRE} * (0.8 + rand(0.5))", "alpha": HEAD, "grow": "1.0 - 0.2 * {age}"},
+    # The air along it glows.
+    "Halo": {"material": "MI_FX_Glow", "burst": 1, "life": (0.4, 0.4), "wide": (230, 230), "tall": (560, 560),
+             "at": "float3(200, 0, 0)", "speed": "float3(5, 0, 0)", "follows": True, "along": True,
+             "size": f"float2({THICK}, {S})", "colour": f"{FIRE} * {FIRE} * 2.0", "alpha": "(1.0 - {age}) * (1.0 - {age})",
+             "grow": "0.9 + 0.1 * {age}", "behind": True},
+    # WHERE IT ARRIVES, the moment it does.
+    "Tip": {"material": "MI_FX_Glow", "burst": 1, "after": 0.1, "life": (0.12, 0.12), "wide": (170, 170), "tall": (170, 170),
+            "at": "float3(395, 0, 5)", "follows": True, "size": THICK, "colour": f"({FIRE} * 0.8 + 0.2) * 9.0",
+            "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.7 * {age}"},
+    "Rays": {"material": "MI_FX_Ember", "burst": 14, "after": 0.1, "life": (0.12, 0.28), "wide": (8, 15), "tall": (50, 110),
+             "at": "float3(385, 0, 0)", "follows": True, "along": True, "size": THICK,
+             "speed": f"({OUT} + float3(0.7, 0, rand(0.8))) * (160.0 + rand(260.0))", "drag": 4.0,
+             "colour": f"({FIRE} * 0.7 + 0.3) * 9.0", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.6 * {age}"},
+    "Light": {"light": 420.0, "burst": 1, "after": 0.05, "life": (0.4, 0.4), "wide": (1, 1), "tall": (1, 1),
+              "at": "float3(330, 0, 30)", "follows": True, "colour": f"{FIRE} * 26.0",
+              "alpha": "(1.0 - {age}) * (1.0 - {age})", "grow": "1.0 - 0.1 * {age}"},
+    # WHAT IT LEAVES BEHIND, once the head has passed: more and larger toward the end it runs to.
+    "Flames": {"material": "MI_FX_Flame", "burst": 34, "life": (0.3, 0.7), "wide": (30, 60), "tall": (70, 140),
+               "at": f"float3(sqrt({ALONG}) * 390.0, (rand(2.0) - 1.0) * 10.0, rand(20.0) - 15.0)",
+               "speed": "float3(120.0 + rand(160.0), (rand(2.0) - 1.0) * 60.0, 20.0 + rand(60.0))", "drag": 3.0,
+               "follows": True, "along": True, "size": f"{THICK} * (0.35 + 0.75 * {ALONG})",
+               "colour": f"{FIRE} * (0.8 + rand(0.4))", "alpha": f"{PASSED} * (1.0 - {{age}})",
+               "grow": f"0.5 + 0.6 * {EASE}"},
+    "Sparks": {"material": "MI_FX_Ember", "burst": 40, "life": (0.35, 0.9), "wide": (5, 9), "tall": (22, 46),
+               "at": f"float3(sqrt({ALONG}) * 390.0, 0.0, 0.0)",
+               "speed": f"float3(80.0 + rand(200.0), (frac({NUMBER} * 0.5) < 0.25 ? -1.0 : 1.0) * (60.0 + rand(260.0)), "
+                        "60.0 + rand(200.0))", "drag": 1.5, "falls": -620,
+               "follows": True, "along": True, "size": THICK, "colour": f"{FIRE} * (6.0 + rand(9.0))",
+               "alpha": f"{PASSED} * (1.0 - {{age}} * {{age}})", "grow": "1.0 - 0.7 * {age}"},
+    "Smoke": {"material": "MI_FX_Smoke", "burst": 14, "life": (0.55, 1.0), "wide": (60, 105), "tall": (60, 105),
+              "at": f"float3(sqrt({ALONG}) * 390.0, (rand(2.0) - 1.0) * 12.0, rand(20.0) - 10.0)",
+              "speed": "float3(40.0, (rand(2.0) - 1.0) * 20.0, 45.0 + rand(40.0))", "follows": True, "size": THICK, "tilt": 180,
+              "colour": f"{ASH} * 1.2", "alpha": f"{PASSED} * 0.6 * (1.0 - {{age}})", "grow": f"0.5 + 0.8 * {EASE}",
+              "behind": True},
+    # A line on the ground that cools.
+    "Scorch": {"material": "MI_FX_Scorch", "burst": 2, "after": 0.06, "life": (1.0, 1.4), "wide": (70, 90), "tall": (430, 430),
+               "at": "float3(200, 0, 1)", "follows": True, "floor": True, "size": f"float2({THICK}, {S})", "colour": FIRE,
+               "alpha": "1.0 - {age}", "grow": "1.0 - 0.1 * {age}", "behind": True},
 }
 SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WAY}
 
@@ -167,7 +239,10 @@ class System:
              "defaultValue": {"struct": colour, "value": dict(zip("rgba", default, strict=True))}}
             for user, default, why in (
                 ("ElementColour", (1, 1, 1, 1), "The damage type's main colour, set by the game. White: nothing set it."),
-                ("ElementColourDark", (0, 0, 0, 1), "The damage type's dark colour, set by the game."))])
+                ("ElementColourDark", (0, 0, 0, 1), "The damage type's dark colour, set by the game."))] + [
+            {"name": "User.Floor", "type": {"classStructOrEnum": asset(FLOAT)},
+             "description": "How far below the effect the floor lies, in cm. A body's middle stands 96 above it.",
+             "defaultValue": {"struct": asset(FLOAT), "value": {"value": 94.0}}}])
         tool("SetSystemData", system=asset(self.path),
              systemData={"propertyValues": json.dumps({"EffectType": asset(EFFECT_TYPE)})})
 
@@ -216,20 +291,25 @@ class System:
             tool("SetEmitterData", emitter=self.at(name),
                  emitterData={"propertyValues": json.dumps({"bLocalSpace": True})})
         self.set(name, EMITTER, "EmitterState", Life_Cycle_Mode="Self", Loop_Behavior="Infinite" if lasts else "Once",
-                 Loop_Duration=1.0 if lasts else float(spec["life"][1]))
+                 Loop_Duration=1.0 if lasts else float(spec["life"][1]) + spec.get("after", 0.0))
         if lasts:
             self.module(name, EMITTER, "/Niagara/Modules/Emitter/SpawnRate", SpawnRate=float(spec["rate"]))
         else:
-            self.module(name, EMITTER, "/Niagara/Modules/Emitter/SpawnBurst_Instantaneous", Spawn_Count=spec["burst"])
+            self.module(name, EMITTER, "/Niagara/Modules/Emitter/SpawnBurst_Instantaneous", Spawn_Count=spec["burst"],
+                        Spawn_Time=float(spec.get("after", 0.0)))
 
         def between(pair) -> str:
             return f"{float(pair[0])} + rand({float(pair[1] - pair[0])})"
 
         # A PARTICLE THAT FOLLOWS THE BODY IS PLACED IN THE BODY'S OWN SPACE, which the scale has already stretched.
         far = "1.0" if spec.get("follows") else S
+        place = f"({spec['at']}) * {far}"
+        if spec.get("floor"):
+            # ON THE GROUND, whatever the scale. A follower's own space is stretched, so it is divided by that.
+            place += f" - float3(0.0, 0.0, User.Floor{' / ' + S if spec.get('follows') else ''})"
         self.set(name, SPAWN, "InitializeParticle", Lifetime=f"={between(spec['life'])}", Color_Mode="Direct Set",
                  Color=f"=float4({spec['colour']}, 1.0)", UsePositionOffset=True,
-                 Position_Offset=f"=({spec['at']}) * {far}", Sprite_Size_Mode="Non-Uniform",
+                 Position_Offset=f"={place}", Sprite_Size_Mode="Non-Uniform",
                  Sprite_Size=f"=float2({between(spec['wide'])}, {between(spec['tall'])}) * {spec.get('size', S)}")
         if "tilt" in spec:
             self.set(name, SPAWN, "InitializeParticle", Sprite_Rotation_Mode="Direct Angle (Degrees)",
@@ -239,16 +319,40 @@ class System:
         if "falls" in spec:
             self.module(name, UPDATE, "/Niagara/Modules/Update/Forces/GravityForce",
                         Gravity=f"=float3(0, 0, {spec['falls']}) * {S}")
+        if "drag" in spec:
+            self.module(name, UPDATE, "/Niagara/Modules/Update/Forces/Drag", Drag=float(spec["drag"]))
         if "speed" in spec:
             self.module(name, UPDATE, "/Niagara/Modules/Solvers/SolveForcesAndVelocity")
         self.module(name, UPDATE, "/Niagara/Modules/Update/Color/ScaleColor", ScaleA=True,
                     Scale_Alpha=f"={spec['alpha'].format(age=AGE)}")
         self.module(name, UPDATE, "/Niagara/Modules/Update/Size/ScaleSpriteSize",
                     Scale_Sprite_Size_Mode="Uniform", Uniform_Scale_Factor=f"={spec['grow'].format(age=AGE)}")
+        if "spin" in spec:
+            self.module(name, UPDATE, "/Niagara/Modules/Update/Orientation/SpriteRotationRate",
+                        Rotation_Rate=f"=({NUMBER} * 0.37 - floor({NUMBER} * 0.37) - 0.5) * {float(spec['spin']) * 2.0}")
+        if "light" in spec:
+            self.parameters(name, {"Particles.LightRadius": (FLOAT, {"value": spec["light"]})})
+            tool("RemoveRenderer", rendererToRemove=self.at(name, renderer=0))
+            tool("AddRenderer", newRendererLocation=self.at(name),
+                 rendererClass=asset("/Script/Niagara.NiagaraLightRendererProperties"))
+            # WITHOUT IT the light weakens with the square of the distance and needs a brightness in the thousands.
+            tool("SetRendererData", renderer=self.at(name, renderer=0), rendererData={"propertyValues": json.dumps({
+                "bUseInverseSquaredFalloff": False, "bAlphaScalesBrightness": True, "DefaultExponent": 2.0})})
+            return
+        if spec.get("floor"):
+            self.parameters(name, {"Particles.SpriteFacing": (VECTOR, {"x": 0.0, "y": 0.0, "z": 1.0}),
+                                   "Particles.SpriteAlignment": (VECTOR, {"x": 1.0, "y": 0.0, "z": 0.0})})
         tool("SetRendererData", renderer=self.at(name, renderer=0), rendererData={"propertyValues": json.dumps({
             "Material": asset(f"{MATERIALS}/{spec['material']}.{spec['material']}"), "bCastShadows": False,
-            "Alignment": "VelocityAligned" if spec.get("along") else "Automatic",
+            "Alignment": "CustomAlignment" if spec.get("floor") else "VelocityAligned" if spec.get("along") else "Automatic",
+            "FacingMode": "CustomFacingVector" if spec.get("floor") else "Automatic",
             "SortOrderHint": -1 if spec.get("behind") else 0})})
+
+    def parameters(self, emitter: str, values: dict) -> None:
+        """Set particle values that no module sets."""
+        tool("AddSetParametersModule", moduleLocationRef=self.at(emitter, SPAWN), parameters=[
+            {"variable": {"name": name, "type": {"classStructOrEnum": asset(kind)}},
+             "defaultValue": {"struct": asset(kind), "value": value}} for name, (kind, value) in values.items()])
 
     def save(self) -> None:
         summary = json.dumps(tool("GetSystemSummary", system=asset(self.path)))
