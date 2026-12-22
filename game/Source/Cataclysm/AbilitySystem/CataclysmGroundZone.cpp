@@ -1022,6 +1022,17 @@ float ACataclysmGroundZone::RadiusScaleAfterMerges(int32 Merges)
 	return FMath::Sqrt(1.0f + AreaAdded);
 }
 
+bool ACataclysmGroundZone::BurnIsDue(double& LastSeconds, double NowSeconds)
+{
+	const double Late = NowSeconds - (LastSeconds + TickSeconds);
+	if (Late < -BurnSlackSeconds)
+	{
+		return false;
+	}
+	LastSeconds = Late < BurnSlackSeconds ? LastSeconds + TickSeconds : NowSeconds;
+	return true;
+}
+
 bool FCataclysmOneCastsSweeps::MayDamage(const AActor* Target, double NowSeconds)
 {
 	if (!Target)
@@ -1029,12 +1040,9 @@ bool FCataclysmOneCastsSweeps::MayDamage(const AActor* Target, double NowSeconds
 		return true;
 	}
 	const TWeakObjectPtr<const AActor> Key(Target);
-	if (const double* Last = LastDamagedAt.Find(Key))
+	if (double* Last = LastDamagedAt.Find(Key))
 	{
-		if (NowSeconds - *Last < ACataclysmGroundZone::TickSeconds - ACataclysmFloorHazardSource::BurnSlackSeconds)
-		{
-			return false;
-		}
+		return ACataclysmGroundZone::BurnIsDue(*Last, NowSeconds);
 	}
 	LastDamagedAt.Add(Key, NowSeconds);
 	return true;
