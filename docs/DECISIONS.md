@@ -2,6 +2,80 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Two Corrupted Stalkers stand on their class's own stats, Morwen on the Shadow's and Ysolde on the Singularity's, and a Stalker starts an area skill only where it reaches
+
+**SAID FIRST.**
+- **Not run in Unreal when this entry was written.** Every figure below is worked out with the simulation's arithmetic and not
+  measured in the game.
+- **Nobody has played it.**
+- **Their walking speed does not change.** Their class lines give one, and nothing reads it: only the player's character walks at
+  its movement speed stat. No code sets a Stalker's speed, so all seven walk at Unreal's own default, 6 meters a second, and so
+  does the corrupted double. This is older than this change and left as it is; it is reported to the coordinating session.
+- **What sets a Stalker beside a Boss was fitted to Kaedric**, the Demonic one, and stays: the eight health multipliers and the
+  eight damage multipliers.
+
+**WHY.** The owner's answer of 2026-10-25 is that an entry carries "a class or passives only where designed". On 2026-11-17, when
+six of the seven were written, none of their classes had stats, so all six stood on the shared default line. The Shadow has had
+stats since 2026-11-26 and the Singularity since today. The coordinating session applied the rule to both on 2026-12-21. **Class
+stats only, no passive points:** Morwen's points in the Shadow's tree are a later piece, and the Singularity has no tree yet. The
+Virion, the Vampire, the Nephilim and the Agent of Chaos have no stats, so the other four entries keep the default line.
+
+**WHAT CHANGES, at the level each difficulty tier gives them.** Health is what the player meets, after the tier's multiplier.
+
+| Tier, level | Morwen's health | Ysolde's health | Ysolde's armor |
+|---|---|---|---|
+| 1, level 12 | 340 to 323 | 340 to 351 | 1,354 to 1,424 |
+| 2, level 25 | 951 to 894 | 951 to 985 | 1,666 to 1,794 |
+| 3, level 38 | 1,448 to 1,355 | 1,448 to 1,500 | 2,092 to 2,292 |
+| 4, level 50 | 2,140 to 2,001 | 2,140 to 2,216 | 2,551 to 2,826 |
+| 5, level 62 | 3,163 to 2,960 | 3,163 to 3,272 | 3,221 to 3,590 |
+| 6, level 75 | 5,557 to 5,222 | 5,557 to 5,734 | 4,110 to 4,592 |
+| 7, level 88 | 6,908 to 6,472 | 6,908 to 7,139 | 4,558 to 5,137 |
+| 8, level 100 | 7,724 to 7,220 | 7,724 to 7,989 | 5,087 to 5,772 |
+
+| Other stat | Before, both | Morwen | Ysolde |
+|---|---|---|---|
+| Armor | the table above | unchanged | the table above |
+| Critical strike multiplier, tier 1 and 8 | 166% and 178% | 176% and 188% | unchanged |
+| Area of effect | 100% | 90% | 110% |
+| Maximum mana, tier 1 and 8 | 151 and 704 | unchanged | 172 and 813 |
+| Crowd control resistance, tier 1 and 8 | 0 | unchanged | 6.1 and 14.9 |
+
+- **Morwen** has 5% to 7% less health and is killed that much sooner. The Ultimate, Reaping Hour, reaches 7.2 meters and not 8, the
+  aura, Pall of Ending, 9 and not 10, and Grave Shroud 3.6 and not 4. The other skills are not areas and keep their reach.
+- **Ysolde** has 3% to 4% more health and 5% to 13% more armor, and takes 7% to 10% longer to kill. The Ultimate, Collapse, reaches
+  11 meters and not 10, the aura, Undertow, 8.8 and not 8, Fall Inward 5.5 and not 5, and Erasure 3.85 and not 3.5. Dark Star is
+  not an area skill and keeps its 4 meters.
+
+**HOW THE FIGURES WERE WORKED OUT.** The simulation's count of a Stalker's eighteen pieces (`_stalker_pieces` in
+`sim/cataclysm_sim/fight.py`), with the entry's own weapon in place of the Greataxe and without Kaedric's passive points, every affix
+at half its range, on the class line at the tier's level. The same arithmetic with Kaedric's weapon, class and points gives the
+simulation's own Kaedric exactly, and that one is within 1.8% of the health and 4.4% of the armor the game measured at every tier
+on 2026-11-25. In the game each affix is rolled, so one Stalker differs from another. "Longer to kill" is the reference
+character's hit against both lines, without the Stalker's potions.
+
+**A FAULT THE SHADOW'S LINE WOULD HAVE MADE, corrected here.** A Stalker's brain took the radius a skill's row states as the
+distance to start it from. The swing reaches that radius times the area of effect, for a skill that is an area. That was never too
+far while no entry had less than 100%. With 90%, Morwen would have started Reaping Hour from up to 8 meters away with a swing that
+reaches 7.2, and a Stalker arrives with the Fervour of one Ultimate a floor. Its brain looks four times a second and it walks 1.5
+meters between two looks, so against a player standing still this would have happened about every second time, by estimate and
+not by measurement. `EnemyAbilities` (`CataclysmCorruptedStalkerCharacter.cpp`) reads the area now. A radius that is not an area
+is read as before.
+
+**What that changes for others.** Tamsin's Whip increases area by itself, to 107% at tier 1 and 113% at tier 8, so Tamsin now starts
+Pandemonium from up to 12.8 to 13.6 meters, where it already reached, and not only from 12. The corrupted double has the same
+brain, so a double of a Shadow, a Ritualist, a Saboteur or a Singularity, or of a player wearing increased area, starts its area
+skills where they reach too. The other four Stalkers have 100% and change nothing.
+
+**Tests.** `tools/tests/test_stalker_kit_rows.py` holds the rule both ways round: an entry names the class it was drafted as exactly
+when `game/Data/ClassStats.csv` has a line for it, so a class that gets its stats later fails this check until its Stalker has them.
+**In Unreal**, in `Cataclysm.StalkerEntries.` (`CataclysmStalkerEntryTests.cpp`): the test on the six entries names each one's class
+line and looks it up in the table (its name now ends in `ItsClassLineAndNoPassives`), and a new one,
+`AStalkersBrainStartsAnAreaSkillOnlyWhereItsSwingReaches`, compares the distance the brain uses with what a cast by hand hits. They
+had not run when this entry was written.
+
+---
+
 ## 2026-12-21 — The ten Void skills for the Staff and the Warhammer get their rows, and the Singularity is the first Void class with stats of its own
 
 **SAID FIRST.**

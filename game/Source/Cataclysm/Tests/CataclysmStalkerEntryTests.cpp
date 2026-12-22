@@ -21,6 +21,7 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPlayerClassStats.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmItem.h"
 #include "Player/CataclysmPlayerState.h"
@@ -38,12 +39,12 @@
  * The six Corrupted Stalker entries issue #2580 authored, one for each of Death, Pestilence, Famine, Celestial, Chaos
  * and Void, and the 36 Weapon Skills rows they wear. Ruled by the owner on 2026-11-17.
  *
- * THREE THINGS ARE SHOWN. Each entry is what `docs/DECISIONS.md` says it is: its weapon, the shared `Default` class
- * line, no passives, the eighteen pieces. Each wears its six skills through `UCataclysmWeaponSkills::SkillsFor`, one in
- * each slot of the brain's order, and a Stalker of each type chooses and casts each of them. And the key behaviours the
- * rows rely on, each on the generated row itself: the Death heavy's Necrosis lands on the player, the Chaos support
- * lays one of its two curses a pulse, and the Void and Celestial auras move a target as their sentences say under the
- * five-second halving rule.
+ * THREE THINGS ARE SHOWN. Each entry is what `docs/DECISIONS.md` says it is: its weapon, its class's own line or the
+ * shared `Default` one, no passives, the eighteen pieces. Each wears its six skills through
+ * `UCataclysmWeaponSkills::SkillsFor`, one in each slot of the brain's order, and a Stalker of each type chooses and
+ * casts each of them. And the key behaviours the rows rely on, each on the generated row itself: the Death heavy's
+ * Necrosis lands on the player, the Chaos support lays one of its two curses a pulse, and the Void and Celestial auras
+ * move a target as their sentences say under the five-second halving rule.
  *
  * WRITTEN WITHOUT A BUILD, COMPILED IN PHASE 2. Every figure is reasoned from the code and the rows, and the run that
  * proves them is registered in `docs/DECISIONS.md` before it happens. Every test here reads the generated
@@ -54,35 +55,40 @@ namespace CataclysmStalkerEntryTest
 	constexpr float M = 100.0f;
 	using Slot = ECataclysmAbilitySlot;
 
-	/** One authored entry as `docs/DECISIONS.md` records it, and its six skill names in the brain's order. */
+	/**
+	 * One authored entry as `docs/DECISIONS.md` records it, and its six skill names in the brain's order. ITS CLASS LINE
+	 * is its class's own where the class has one, the Shadow's for Death and the Singularity's for Void since 2026-12-21,
+	 * and the shared `Default` where it has none.
+	 */
 	struct FExpectedEntry
 	{
 		const TCHAR* DamageType;
 		const TCHAR* Name;
 		const TCHAR* WeaponType;
 		const TCHAR* WeaponBase;
+		const TCHAR* ClassName;
 		const TCHAR* Skills[6]; // aura, support, movement, ultimate, heavy, special
 	};
 
 	const TArray<FExpectedEntry>& TheSixKitEntries()
 	{
 		static const TArray<FExpectedEntry> Six = {
-			{TEXT("Death"), TEXT("Morwen the Gravewalker"), TEXT("Dagger"), TEXT("Weapon_Dagger"),
+			{TEXT("Death"), TEXT("Morwen the Gravewalker"), TEXT("Dagger"), TEXT("Weapon_Dagger"), TEXT("Shadow"),
 			 {TEXT("Pall of Ending"), TEXT("Grave Shroud"), TEXT("Veilstep"), TEXT("Reaping Hour"), TEXT("Gravepoint"),
 			  TEXT("Wraith Knife")}},
-			{TEXT("Pestilence"), TEXT("Oswin the Carrier"), TEXT("Fist"), TEXT("Weapon_Fist"),
+			{TEXT("Pestilence"), TEXT("Oswin the Carrier"), TEXT("Fist"), TEXT("Weapon_Fist"), TEXT("Default"),
 			 {TEXT("Miasma"), TEXT("Fevered Blood"), TEXT("Retch Rush"), TEXT("Pandemic"), TEXT("Septic Hook"),
 			  TEXT("Bile Flask")}},
-			{TEXT("Famine"), TEXT("Hesk the Starveling"), TEXT("Sword"), TEXT("Weapon_Sword"),
+			{TEXT("Famine"), TEXT("Hesk the Starveling"), TEXT("Sword"), TEXT("Weapon_Sword"), TEXT("Default"),
 			 {TEXT("Gnawing Want"), TEXT("Blood Hunger"), TEXT("Lean Lunge"), TEXT("The Lean Years"), TEXT("Hollow Cut"),
 			  TEXT("Tithe of Want")}},
-			{TEXT("Celestial"), TEXT("Aurel the Unbowed"), TEXT("Warhammer"), TEXT("Weapon_Warhammer"),
+			{TEXT("Celestial"), TEXT("Aurel the Unbowed"), TEXT("Warhammer"), TEXT("Weapon_Warhammer"), TEXT("Default"),
 			 {TEXT("Exposing Light"), TEXT("Aegis of Dawn"), TEXT("Descent"), TEXT("Heaven's Verdict"), TEXT("Sentence"),
 			  TEXT("Hammer of Dawn")}},
-			{TEXT("Chaos"), TEXT("Tamsin the Unreasoning"), TEXT("Whip"), TEXT("Weapon_Whip"),
+			{TEXT("Chaos"), TEXT("Tamsin the Unreasoning"), TEXT("Whip"), TEXT("Weapon_Whip"), TEXT("Default"),
 			 {TEXT("Unreason"), TEXT("Coin of Misrule"), TEXT("Lurch"), TEXT("Pandemonium"), TEXT("Wild Lash"),
 			  TEXT("Hex of Discord")}},
-			{TEXT("Void"), TEXT("Ysolde the Starless"), TEXT("Greatsword"), TEXT("Weapon_Greatsword"),
+			{TEXT("Void"), TEXT("Ysolde the Starless"), TEXT("Greatsword"), TEXT("Weapon_Greatsword"), TEXT("Singularity"),
 			 {TEXT("Undertow"), TEXT("Swallowed Light"), TEXT("Fall Inward"), TEXT("Collapse"), TEXT("Erasure"),
 			  TEXT("Dark Star")}},
 		};
@@ -291,14 +297,16 @@ namespace CataclysmStalkerEntryTest
 // ==========================================================================
 
 /**
- * EACH OF THE SIX IS AUTHORED AS `docs/DECISIONS.md` RECORDS IT: its name, its weapon type, the shared `Default` class
- * line (no class line exists for its type, and the 2026-10-25 ruling gives an entry "a class or passives only where
- * designed"), no passive points, and eighteen pieces in eighteen slots, each base and affix a row, its weapon the
- * entry's own. THE CONTROLS: War's slot stays empty under the standing no-War order, and Kaedric the Hollowed is still
- * a Ravager with the Greataxe and his thirteen points.
+ * EACH OF THE SIX IS AUTHORED AS `docs/DECISIONS.md` RECORDS IT: its name, its weapon type, its class line, no passive
+ * points, and eighteen pieces in eighteen slots, each base and affix a row, its weapon the entry's own. ITS CLASS LINE,
+ * by the owner's answer of 2026-10-25, "a class or passives only where designed": Morwen the Shadow's and Ysolde the
+ * Singularity's since 2026-12-21, and the other four the shared `Default`, because their classes have none. THE LINE IS
+ * LOOKED UP IN THE TABLE TOO, because a class with no line of its own is given `Default`'s figures in silence.
+ * THE CONTROLS: War's slot stays empty under the standing no-War order, and Kaedric the Hollowed is still a Ravager with
+ * the Greataxe and his thirteen points.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerEntriesAuthoredTest,
-	"Cataclysm.StalkerEntries.EachOfTheSixKitEntriesIsAuthoredWithItsWeaponAndNoClassLineOrPassives",
+	"Cataclysm.StalkerEntries.EachOfTheSixKitEntriesIsAuthoredWithItsWeaponItsClassLineAndNoPassives",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmStalkerEntriesAuthoredTest::RunTest(const FString& Parameters)
@@ -307,7 +315,9 @@ bool FCataclysmStalkerEntriesAuthoredTest::RunTest(const FString& Parameters)
 
 	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
 	const UDataTable* Affixes = UCataclysmDropRoll::LoadAffixTable();
-	if (!TestNotNull(TEXT("set-up: the base table"), Bases) || !TestNotNull(TEXT("set-up: the affix table"), Affixes))
+	const UDataTable* Classes = UCataclysmPlayerClassStats::LoadTable();
+	if (!TestNotNull(TEXT("set-up: the base table"), Bases) || !TestNotNull(TEXT("set-up: the affix table"), Affixes)
+		|| !TestNotNull(TEXT("set-up: the class table"), Classes))
 	{
 		return false;
 	}
@@ -331,8 +341,10 @@ bool FCataclysmStalkerEntriesAuthoredTest::RunTest(const FString& Parameters)
 		}
 		TestEqual(FString::Printf(TEXT("%s's is called %s"), *Type, Expected.Name), Entry.Name,
 				  FString(Expected.Name));
-		TestEqual(FString::Printf(TEXT("%s's is on the shared Default class line"), *Type), Entry.ClassName,
-				  UCataclysmClassStats::DefaultClassName);
+		TestEqual(FString::Printf(TEXT("%s's is on the %s class line"), *Type, Expected.ClassName), Entry.ClassName,
+				  FString(Expected.ClassName));
+		TestTrue(FString::Printf(TEXT("%s: and the class table has that line's own health"), *Type),
+				 UCataclysmClassStats::Overrides(Classes, Entry.ClassName, TEXT("max_health")));
 		TestEqual(FString::Printf(TEXT("%s's carries a %s"), *Type, Expected.WeaponType), Entry.WeaponType,
 				  FString(Expected.WeaponType));
 		TestEqual(FString::Printf(TEXT("%s's spends no passive points"), *Type), Entry.Allocation.Nodes.Num(), 0);
@@ -493,6 +505,123 @@ bool FCataclysmStalkerEntriesChooseTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("%s: with room for its aura, at a fifth of its mana, the aura"), *Type),
 				  Brain->ChooseAbility(2.0f * M), ChoiceIndexOf(Slot::Aura));
 	}
+	return true;
+}
+
+/**
+ * ITS BRAIN STARTS AN AREA SKILL ONLY WHERE THE SWING REACHES, at the area of effect its class line and its gear give
+ * it. Morwen's Shadow line has an area of 90, so Reaping Hour's stated 8 m is 7.2: her brain chooses it at 6.8 m and takes
+ * Wraith Knife at 7.7 m; cast by hand it hurts a player 6.8 m away and not one 7.7 m away, so the brain's limit is the
+ * swing's. Ysolde's Singularity line has 110, so Collapse's 10 m is 11 and Erasure's 3.5 m is 3.85. Tamsin's line has 100
+ * and the Whip's implicit increases it, so Pandemonium is started from farther than the 12 m its row states.
+ *
+ * WHY IT MATTERS. A Stalker arrives with the Fervour of one Ultimate a floor. Until 2026-12-21 its brain read the radius
+ * the row states, which was never too far while no entry's area was below 100; with the Shadow's line Morwen would have
+ * spent hers from up to 8 m, on nobody.
+ *
+ * THE CONTROLS: Morwen's Gravepoint has no area tag, so it stays at its stated reach; and Hesk, on the shared line's 100,
+ * keeps The Lean Years at its stated radius.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerEntriesReachTest,
+	"Cataclysm.StalkerEntries.AStalkersBrainStartsAnAreaSkillOnlyWhereItsSwingReaches",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmStalkerEntriesReachTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmStalkerEntryTest;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	// WITH ITS MANA AND ITS FERVOUR FULL, so a skill's range is what decides.
+	const auto Reaches = [](ACataclysmCorruptedStalkerCharacter* Stalker, Slot In)
+	{
+		const TArray<FCataclysmEnemyAbility> Choices = Stalker->EnemyAbilities();
+		const int32 At = ChoiceIndexOf(In);
+		return Choices.IsValidIndex(At) ? Choices[At].MaxRangeCm : -1.0f;
+	};
+	ACataclysmCorruptedStalkerCharacter* Morwen = AStalkerWearing(World, EntryOf(TEXT("Death")), FVector::ZeroVector);
+	ACataclysmCorruptedStalkerCharacter* Ysolde =
+		AStalkerWearing(World, EntryOf(TEXT("Void")), FVector(100.0f * M, 0.0f, 0.0f));
+	ACataclysmCorruptedStalkerCharacter* Hesk =
+		AStalkerWearing(World, EntryOf(TEXT("Famine")), FVector(200.0f * M, 0.0f, 0.0f));
+	ACataclysmCorruptedStalkerCharacter* Tamsin =
+		AStalkerWearing(World, EntryOf(TEXT("Chaos")), FVector(300.0f * M, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: Morwen"), Morwen) || !TestNotNull(TEXT("set-up: Ysolde"), Ysolde)
+		|| !TestNotNull(TEXT("set-up: Hesk"), Hesk) || !TestNotNull(TEXT("set-up: Tamsin"), Tamsin))
+	{
+		return false;
+	}
+	for (ACataclysmCorruptedStalkerCharacter* Each : {Morwen, Ysolde, Hesk, Tamsin})
+	{
+		StalkerAt(Each, 1.0f, 1.0f, 100.0f);
+	}
+	TestEqual(TEXT("Reaping Hour, 8 m by its row, is started within 7.2 m at Morwen's area of 90"),
+			  Reaches(Morwen, Slot::Ultimate), 7.2f * M, 0.5f);
+	TestEqual(TEXT("Collapse, 10 m by its row, within 11 m at Ysolde's area of 110"),
+			  Reaches(Ysolde, Slot::Ultimate), 11.0f * M, 0.5f);
+	TestEqual(TEXT("and Erasure, 3.5 m by its row, within 3.85 m"), Reaches(Ysolde, Slot::Heavy), 3.85f * M, 0.5f);
+	const float PandemoniumsRowCm = RowSkill(TEXT("Whip"), TEXT("Chaos"), Slot::Ultimate).Params.RadiusCm;
+	const float TamsinsArea = Read(Tamsin, UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute());
+	TestTrue(FString::Printf(TEXT("set-up: the Whip increases Tamsin's area above 100: it is %.1f"), TamsinsArea),
+			 TamsinsArea > 100.5f);
+	TestEqual(TEXT("and Pandemonium is started from its row's reach times that"), Reaches(Tamsin, Slot::Ultimate),
+			  PandemoniumsRowCm * TamsinsArea / 100.0f, 0.5f);
+	TestEqual(TEXT("CONTROL: Morwen's Gravepoint is no area, so its stated reach stays"), Reaches(Morwen, Slot::Heavy),
+			  RowSkill(TEXT("Dagger"), TEXT("Death"), Slot::Heavy).Params.RadiusCm, 0.5f);
+	TestEqual(TEXT("CONTROL: Hesk's area is 100, so The Lean Years keeps its stated radius"),
+			  Reaches(Hesk, Slot::Ultimate), RowSkill(TEXT("Sword"), TEXT("Famine"), Slot::Ultimate).Params.RadiusCm,
+			  0.5f);
+
+	// WHAT HER BRAIN CHOOSES EITHER SIDE OF 7.2 m, with her aura kept out as the test above keeps it.
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Morwen->GetController());
+	UCataclysmAbilitySystemComponent* Holder =
+		Cast<UCataclysmAbilitySystemComponent>(Morwen->GetAbilitySystemComponent());
+	if (!TestNotNull(TEXT("set-up: her brain"), Brain) || !TestNotNull(TEXT("set-up: her ability system"), Holder))
+	{
+		return false;
+	}
+	Holder->HoldAuraReservation(Morwen, FGameplayAbilitySpecHandle(),
+								Read(Morwen, Vital::GetMaxManaAttribute()) - 10.0f, /*bFromHealth=*/false);
+	StalkerAt(Morwen, 0.2f, 1.0f, 100.0f);
+	TestEqual(TEXT("at 6.8 m her brain chooses the ultimate"), Brain->ChooseAbility(6.8f * M),
+			  ChoiceIndexOf(Slot::Ultimate));
+	TestEqual(TEXT("at 7.7 m it takes the special instead"), Brain->ChooseAbility(7.7f * M),
+			  ChoiceIndexOf(Slot::Special));
+
+	// AND WHAT THE SWING REACHES, cast by hand at a player either side of it. THE FIRST FOUR LOSE THEIR AI FIRST, so none
+	// of them thinks while the clock is moved for a swing.
+	for (ACataclysmCorruptedStalkerCharacter* Each : {Morwen, Ysolde, Hesk, Tamsin})
+	{
+		TestTrue(TEXT("set-up: its AI is taken away"), CataclysmTestSwings::TakeTheAIFrom(Each));
+	}
+	const auto HurtsAt = [this, World](float Metres, float Y) -> bool
+	{
+		ACataclysmCorruptedStalkerCharacter* Stalker =
+			AStalkerWearing(World, EntryOf(TEXT("Death")), FVector(0.0f, Y, 0.0f));
+		ACataclysmPlayerCharacter* Player = APlayerAt(World, FVector(Metres * M, Y, 0.0f));
+		if (!TestNotNull(TEXT("set-up: another Morwen"), Stalker) || !TestNotNull(TEXT("set-up: a player"), Player)
+			|| !TestTrue(TEXT("set-up: her AI is taken away, so only the test strikes"),
+						 CataclysmTestSwings::TakeTheAIFrom(Stalker)))
+		{
+			return false;
+		}
+		StalkerAt(Stalker, 1.0f, 1.0f, 100.0f);
+		const float Before = Read(Player, Vital::GetHealthAttribute());
+		const float Mana = Read(Stalker, Vital::GetManaAttribute());
+		Stalker->UseEnemyAbility(ChoiceIndexOf(Slot::Ultimate), Player, Player->GetActorLocation());
+		TestTrue(TEXT("set-up: she paid for the cast, so it started"), Read(Stalker, Vital::GetManaAttribute()) < Mana);
+		TestTrue(TEXT("set-up: and its swing is over"), CataclysmTestSwings::FinishTheSwingsOf(World, Stalker));
+		return Read(Player, Vital::GetHealthAttribute()) < Before;
+	};
+	TestTrue(TEXT("cast at a player 6.8 m away, Reaping Hour hurts them"), HurtsAt(6.8f, 100.0f * M));
+	TestFalse(TEXT("and at 7.7 m, inside the 8 m its row states, it does not"), HurtsAt(7.7f, 200.0f * M));
 	return true;
 }
 

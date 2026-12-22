@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AIController.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmPrimaryAttributeSet.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -103,12 +104,16 @@ namespace
 	 * a Dagger, Pestilence a Fist, Famine a Sword, Celestial a Warhammer, Chaos a Whip, Void a Greatsword, so
 	 * `WearTheBuild`'s `SkillsFor` finds the weapon's five rows and the type's Aura.
 	 *
-	 * ON THE SHARED `Default` CLASS LINE AND WITH NO PASSIVES, by the coordinating session's reading of the owner's
-	 * answer of 2026-10-25 ("a class or passives only where designed"): on 2026-11-17 `ClassStats.csv` had lines only for
-	 * the three Demonic classes, and only they had trees, so no class line or node was invented for the six. The class
-	 * each was drafted as (Shadow, Virion, Vampire, Nephilim, Agent of Chaos, Singularity) is in its name's epithet only.
-	 * TWO OF THOSE CLASSES HAVE LINES SINCE: the Shadow (2026-11-26, with its tree) and the Singularity (2026-12-21,
-	 * without one). Their entries still stand on `Default`, as the decisions entry of 2026-11-17 has them.
+	 * ON ITS CLASS'S OWN LINE WHERE `ClassStats.csv` HAS ONE, ON THE SHARED `Default` LINE WHERE IT HAS NONE, AND WITH NO
+	 * PASSIVES: the owner's answer of 2026-10-25, "a class or passives only where designed", as the coordinating session
+	 * applied it on 2026-12-21. The classes the six were drafted as are the Shadow (Death), Virion (Pestilence), Vampire
+	 * (Famine), Nephilim (Celestial), Agent of Chaos (Chaos) and Singularity (Void). On 2026-11-17 none of them had a line,
+	 * so all six stood on `Default`. The Shadow has had one since 2026-11-26 and the Singularity since 2026-12-21, so
+	 * Morwen and Ysolde name theirs. NO POINTS IN A TREE FOR ANY OF THE SIX: the Shadow's tree is in the game and Morwen's
+	 * points in it are a later piece; the other five classes have no tree.
+	 *
+	 * A CLASS WITH NO LINE WOULD NOT FAIL: every stat it does not name is the shared line's, so a misspelt class is
+	 * `Default` in silence. `tools/tests/test_stalker_kit_rows.py` asks that each class named here has a line.
 	 *
 	 * KAEDRIC'S EIGHTEEN PIECES, WITH THE ENTRY'S OWN WEAPON, under the owner's delegation of unstated numbers: the same
 	 * armour, rings and jewellery, so every entry is built from one shape of gear and only the weapon differs. Copied
@@ -116,12 +121,13 @@ namespace
 	 * (`PiecesAt`).
 	 */
 	FCataclysmStalkerEntry KitEntry(const TCHAR* DamageType, const TCHAR* Name, const TCHAR* WeaponType,
-									const TCHAR* WeaponBase)
+									const TCHAR* WeaponBase,
+									const FString& ClassName = UCataclysmClassStats::DefaultClassName)
 	{
 		FCataclysmStalkerEntry Entry = DemonicEntry();
 		Entry.DamageType = FName(DamageType);
 		Entry.Name = Name;
-		Entry.ClassName = UCataclysmClassStats::DefaultClassName;
+		Entry.ClassName = ClassName;
 		Entry.WeaponType = WeaponType;
 		Entry.Allocation = FCataclysmPassiveAllocation();
 		for (FCataclysmStalkerPiece& Piece : Entry.Pieces)
@@ -256,12 +262,13 @@ TArray<FCataclysmStalkerEntry> ACataclysmCorruptedStalkerCharacter::Entries()
 	return {
 		EmptySlotFor(TEXT("War")),
 		DemonicEntry(),
-		KitEntry(TEXT("Death"), TEXT("Morwen the Gravewalker"), TEXT("Dagger"), TEXT("Weapon_Dagger")),
+		KitEntry(TEXT("Death"), TEXT("Morwen the Gravewalker"), TEXT("Dagger"), TEXT("Weapon_Dagger"), TEXT("Shadow")),
 		KitEntry(TEXT("Pestilence"), TEXT("Oswin the Carrier"), TEXT("Fist"), TEXT("Weapon_Fist")),
 		KitEntry(TEXT("Famine"), TEXT("Hesk the Starveling"), TEXT("Sword"), TEXT("Weapon_Sword")),
 		KitEntry(TEXT("Celestial"), TEXT("Aurel the Unbowed"), TEXT("Warhammer"), TEXT("Weapon_Warhammer")),
 		KitEntry(TEXT("Chaos"), TEXT("Tamsin the Unreasoning"), TEXT("Whip"), TEXT("Weapon_Whip")),
-		KitEntry(TEXT("Void"), TEXT("Ysolde the Starless"), TEXT("Greatsword"), TEXT("Weapon_Greatsword")),
+		KitEntry(TEXT("Void"), TEXT("Ysolde the Starless"), TEXT("Greatsword"), TEXT("Weapon_Greatsword"),
+				 TEXT("Singularity")),
 	};
 }
 
@@ -453,6 +460,21 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 	const float Fervour = Read(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute());
 	constexpr float Anywhere = 1000000.0f;
 
+	// A SKILL'S RADIUS AT THIS CREATURE'S OWN AREA OF EFFECT, as its swing measures it (`UCataclysmSkillTemplate::
+	// ScaledRadiusCm`): the radius of a skill with an area tag follows the stat, and a plain strike's reach does not. The
+	// stated radius was read here until 2026-12-21, which was never too far while no Stalker's area was below 100 (Tamsin's
+	// is above it, by the Whip's implicit). The Shadow's line has 90, so Morwen would have started Reaping Hour, 8 m by its
+	// row, from as far as 8 m with a swing that reaches 7.2, and spent the Fervour of her one Ultimate a floor on nobody.
+	const auto RadiusItReachesCm = [Abilities](const FCataclysmWeaponSkill& Held)
+	{
+		return Held.Tags.HasTag(UCataclysmDamageCalculation::AreaDamageTag())
+			? Held.Params.RadiusCm
+				* UCataclysmSkillEffects::AsMultiplierForSkill(
+					Abilities, UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute(),
+					FName(UCataclysmItemModifiers::AreaOfEffectStat), Held.Tags)
+			: Held.Params.RadiusCm;
+	};
+
 	TArray<FCataclysmEnemyAbility> Choices;
 	for (const ECataclysmAbilitySlot Slot : ChoiceOrder())
 	{
@@ -494,11 +516,11 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 			break;
 		case ECataclysmAbilitySlot::Ultimate:
 			bMay = bMay && Fervour >= Numbers.FervourCost;
-			Farthest = Skill ? Skill->Params.RadiusCm : 0.0f;
+			Farthest = Skill ? RadiusItReachesCm(*Skill) : 0.0f;
 			break;
 		default:
 			// A STRIKE REACHES ITS RADIUS, A SHOT ITS RANGE.
-			Farthest = Skill ? FMath::Max(Skill->Params.RadiusCm, Skill->Params.RangeCm) : 0.0f;
+			Farthest = Skill ? FMath::Max(RadiusItReachesCm(*Skill), Skill->Params.RangeCm) : 0.0f;
 			break;
 		}
 		Choice.MinRangeCm = bMay ? Nearest : 1.0f;

@@ -101,7 +101,9 @@ public:
 	 * EVERY TYPE BUT WAR IS AUTHORED. War waits under the standing order of no War work in the game, a named slot.
 	 * Demonic was the only entry from 2026-10-25, ruled by the coordinating session, because the other six types' weapon
 	 * skills were undesigned placeholders; issue #2580 authored one weapon kit for each of the six on the owner's rulings
-	 * of 2026-11-17, and its entry for each wears that weapon on the shared `Default` class line with no passives.
+	 * of 2026-11-17, and its entry for each wears that weapon with no passives, on its class's own `ClassStats` line where
+	 * there is one (Death's the Shadow's and Void's the Singularity's, since 2026-12-21) and on the shared `Default` line
+	 * where there is none.
 	 */
 	static TArray<FCataclysmStalkerEntry> Entries();
 
@@ -170,8 +172,9 @@ public:
 	 * auras leave unreserved (since 2026-11-27, as the player's); the support skill at `CorruptedStalkerSupportBelowHealthShare` health or
 	 * above, or while its buff runs; the ultimate while it channels or without its Fervour; any without its mana.
 	 * The movement skill reaches only beyond `CorruptedStalkerMovementBeyondCm`; the others reach as far as their
-	 * shapes. Each cooldown is its slot's, after the Stalker's cooldown reduction, and the support skill's is at least
-	 * its buff's duration, so two of its buffs never stack.
+	 * shapes, a radius that is an area at this creature's own area of effect (since 2026-12-21). Each cooldown is its
+	 * slot's, after the Stalker's cooldown reduction, and the support skill's is at least its buff's duration, so two of its
+	 * buffs never stack.
 	 */
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
 
