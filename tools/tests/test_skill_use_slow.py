@@ -102,7 +102,10 @@ def test_every_write_of_the_walking_speed_goes_through_the_writer_that_applies_t
     writer = squeeze(body(code(PLAYER_CPP), "void ACataclysmPlayerCharacter::ApplyWalkSpeedWithTheSkillUseSlow(",
                           "the player"))
     assert "IsSlowedBySkillUse()" in writer, "the writer no longer asks whether a use is slowing the player"
-    assert "MetresPerSecond * SkillUseMovementSpeedShare" in writer, (
+    # THE CONSTANT'S SHARE, OR SINCE 2026-12-21 THE ONE A HELD SWING STATES IN ITS PLACE (Backswing's skill enchantment,
+    # DEM-GS-H-2: "You can walk at 30% speed while holding Backswing").
+    assert "Share = SkillUseMovementSpeedShare;" in writer, "a use that slows the player no longer leaves the constant's share"
+    assert "ApplyMovementSpeed(MetresPerSecond * Share);" in writer, (
         "the writer no longer multiplies the speed it was given, which already holds every increase, by the share")
 
 
