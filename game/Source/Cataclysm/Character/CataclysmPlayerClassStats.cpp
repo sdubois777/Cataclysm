@@ -2417,6 +2417,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And Grave Pact's: what a permanent minion is restored to when another dies in its place, read by
 		// UCataclysmNecromancerArmy::AnotherDiesFor.
 		TEXT("another_minion_dies_for_a_permanent_one_restoring_percent"),
+		// And Grave Robber's: whether a minion raised on remains takes the dead creature's rarity, read by
+		// UCataclysmRemains::RarityTakenFrom.
+		TEXT("minion_on_remains_takes_rarity"),
 	};
 	return Stats;
 }

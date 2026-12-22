@@ -18,6 +18,7 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
+#include "AbilitySystem/CataclysmRemains.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -33,6 +34,8 @@
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmSkillLevels.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -350,6 +353,26 @@ namespace CataclysmNecromancerTreeEditTest
 		return Minion ? Minion->OwnDamagePerHit * 3.0f : 0.0f;
 	}
 
+	/** Barrow Guard's own cells, one guard a use. */
+	const TCHAR* const OneGuard = TEXT("Radius=5; Minions=BarrowGuard:1; FervourReserve=10; Permanent=1");
+
+	/** Remains of `Fallen` left for `Holder` this many metres from the origin, as if it had been of this rung. */
+	ACataclysmRemainsMarker* LeaveRemains(const FHolder& Holder, const FFoe& Fallen, int32 Rung, float XMetres)
+	{
+		ACataclysmRemainsMarker* Left = UCataclysmRemains::LeaveFor(
+			Holder.Actor, Fallen.Actor, FVector(XMetres * M, 0, 0), /*bEvenWithoutTheFlag=*/true);
+		if (Left)
+		{
+			Left->RarityStep = Rung;
+		}
+		return Left;
+	}
+
+	bool RoseOnRemains(const ACataclysmMinion* Minion)
+	{
+		return Minion && Minion->TypeTags.HasTagExact(UCataclysmRemains::RaisedOnRemainsTag());
+	}
+
 	/** Tell the giants' tally `Holder` killed `Victim`, as a death notice does. */
 	void TellTheTally(const FHolder& Holder, const FFoe& Victim)
 	{
@@ -465,6 +488,232 @@ bool FCataclysmTreeEditGravePactTest::RunTest(const FString&)
 	WouldKill(OtherGuard);
 	TestTrue(TEXT("CONTROL: without the node a guard dies and the imp beside it stands"),
 			 !Stands(OtherGuard) && Stands(Beside));
+	return true;
+}
+
+// ==========================================================================
+// 2. Grave Robber
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditGraveRobberTest,
+	"Cataclysm.NecromancerTreeEdit.AMinionRaisedOnARarerEnemysRemainsTakesItsSizeHealthDamageAndPrice",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * GRAVE ROBBER (Necromancer_keystone_os_kB): "Minions raised on an Elite's, Legendary's or Herald's remains have that
+ * rarity's size and extra health and damage, and reserve 1.5, 2 or 3 times the Fervour. A Boss counts as a Herald. The
+ * nearest remains you have room for are used; their tag shows the rarity." One guard raised as usual, then one on the
+ * remains of each rung, compared with it: 85, 242 and 533% more health, 40, 96 and 174% more damage, the rung's size, a
+ * reach longer by what its body grew, the price, and the words on the tag. A Common's remains and a minion's, which have
+ * no rung, change nothing. A skill that raises at 60% raises at 60% of an Elite's figures, and a row that comes later
+ * reaches that guard at the same share. CONTROL: without the node a guard rises on a Herald's remains as on any others.
+ */
+bool FCataclysmTreeEditGraveRobberTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector, /*Pool=*/1000.0f);
+	const FFoe Fallen(World, FVector(60 * M, 0, 0));
+	UCataclysmSummonSkill* Guards =
+		Grant<UCataclysmSummonSkill>(Holder, ECataclysmAbilitySlot::Ultimate, OneGuard, TEXT("Barrow Guard"));
+	const ACataclysmMinion* Usual = Guards ? Guards->SummonOne() : nullptr;
+	if (!TestTrue(TEXT("set-up: a guard raised as usual, reserving Fervour"), Usual && Usual->ReservedFervour > 0.0f))
+	{
+		return false;
+	}
+	const float UsualHealth = HealthOf(Usual, /*bMaximum=*/true);
+	const float UsualBody = Usual->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const auto SizeOf = [Usual](const ACataclysmMinion* Guard)
+	{
+		return static_cast<float>(Guard->GetActorScale3D().X / Usual->GetActorScale3D().X);
+	};
+	const auto RaisedOn = [&Holder, &Fallen, Guards](int32 Rung, FString& OutTag)
+	{
+		OutTag = UCataclysmRemains::TagOf(Holder.Actor, LeaveRemains(Holder, Fallen, Rung, 2.0f));
+		return Guards->SummonOne();
+	};
+	const TPair<const TCHAR*, FCataclysmStatModifier> Reaches{UCataclysmRemains::RaiseReachMetresStat, Flat(5.0f)};
+	const TPair<const TCHAR*, FCataclysmStatModifier> Robber{UCataclysmRemains::TakesRarityStat, Flat(1.0f)};
+
+	struct FRung
+	{
+		int32 Rung;
+		const TCHAR* Tag;
+		float Health;
+		float Damage;
+		float Size;
+		float Price;
+	};
+	const FRung Rungs[] = {
+		{-1, TEXT("Remains"), 1.0f, 1.0f, 1.0f, 1.0f},
+		{0, TEXT("Remains"), 1.0f, 1.0f, 1.0f, 1.0f},
+		{1, TEXT("Elite remains"), 1.85f, 1.40f, 1.2f, 1.5f},
+		{2, TEXT("Legendary remains"), 3.42f, 1.96f, 1.44f, 2.0f},
+		{3, TEXT("Herald remains"), 6.33f, 2.74f, 1.728f, 3.0f},
+		{4, TEXT("Herald remains"), 6.33f, 2.74f, 1.728f, 3.0f},
+		{5, TEXT("Herald remains"), 6.33f, 2.74f, 1.728f, 3.0f},
+	};
+	Holder.Hold({Reaches, Robber});
+	for (const FRung& Each : Rungs)
+	{
+		FString Tag;
+		ACataclysmMinion* Guard = RaisedOn(Each.Rung, Tag);
+		const FString On = FString::Printf(TEXT("on the remains of rung %d, "), Each.Rung);
+		if (!TestTrue(*(On + TEXT("set-up: a guard rises")), RoseOnRemains(Guard)))
+		{
+			continue;
+		}
+		TestEqual(*(On + TEXT("its health against a usual guard's")), HealthOf(Guard, /*bMaximum=*/true) / UsualHealth,
+				  Each.Health, 0.01f);
+		TestEqual(*(On + TEXT("which it has in full")), HealthOf(Guard), HealthOf(Guard, /*bMaximum=*/true), 0.01f);
+		TestEqual(*(On + TEXT("its own hit")), Guard->OwnDamagePerHit / Usual->OwnDamagePerHit, Each.Damage, 0.01f);
+		TestEqual(*(On + TEXT("its size")), SizeOf(Guard), Each.Size, 0.001f);
+		TestEqual(*(On + TEXT("its reach, longer by what its body grew")), Guard->ReachCm - Usual->ReachCm,
+				  UsualBody * (Each.Size - 1.0f), 0.1f);
+		TestEqual(*(On + TEXT("the Fervour it reserves")), Guard->ReservedFervour / Usual->ReservedFervour, Each.Price,
+				  0.001f);
+		TestEqual(*(On + TEXT("the words on the tag")), Tag, FString(Each.Tag));
+		Guard->Destroy();
+	}
+
+	// AT 60% BY ITS SKILL, as Exhume's two Reapers are, and on an Elite's remains: the two shares multiply.
+	FString Unused;
+	const TPair<const TCHAR*, FCataclysmStatModifier> AtSixty{UCataclysmSummonSkill::SummonHealthAndDamageStat,
+															  Row(ECataclysmStatBucket::More, -40.0f)};
+	Holder.Hold({Reaches, Robber, AtSixty});
+	ACataclysmMinion* Weaker = RaisedOn(1, Unused);
+	if (TestTrue(TEXT("set-up: a guard at 60% rises on an Elite's remains"), RoseOnRemains(Weaker)))
+	{
+		TestEqual(TEXT("**60% of an Elite's health**"), HealthOf(Weaker, /*bMaximum=*/true) / UsualHealth, 0.6f * 1.85f,
+				  0.01f);
+		TestEqual(TEXT("**and of its damage**"), Weaker->OwnDamagePerHit / Usual->OwnDamagePerHit, 0.6f * 1.4f, 0.01f);
+		Holder.Hold({Reaches, Robber, AtSixty, {TEXT("minion_health"), Increased(50.0f)}});
+		UCataclysmNecromancerArmy::HealthStep(Weaker);
+		TestEqual(TEXT("**and 50% increased minion health taken later reaches it at that share**"),
+				  HealthOf(Weaker, /*bMaximum=*/true) / UsualHealth, 0.6f * 1.85f * 1.5f, 0.02f);
+	}
+
+	Holder.Hold({Reaches});
+	FString PlainTag;
+	const ACataclysmMinion* Plain = RaisedOn(3, PlainTag);
+	TestTrue(TEXT("CONTROL: without the node a guard on a Herald's remains is a usual one"),
+			 RoseOnRemains(Plain) && FMath::IsNearlyEqual(HealthOf(Plain, /*bMaximum=*/true), UsualHealth, 0.5f)
+				 && FMath::IsNearlyEqual(Plain->OwnDamagePerHit, Usual->OwnDamagePerHit, 0.01f)
+				 && FMath::IsNearlyEqual(SizeOf(Plain), 1.0f, 0.001f)
+				 && FMath::IsNearlyEqual(Plain->ReservedFervour, Usual->ReservedFervour, 0.001f));
+	TestEqual(TEXT("CONTROL: and the tag says no rarity"), PlainTag, FString(TEXT("Remains")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditGraveRobberRoomTest,
+	"Cataclysm.NecromancerTreeEdit.TheNearestRemainsYouHaveRoomForAreRaisedOnAndWithNoneAMinionRisesAsUsual",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "The nearest remains you have room for are used", with a pool of 25 and a guard's 10. A Herald's remains 1 metre off,
+ * where a guard would reserve 30, and an Elite's 2 metres off, where it reserves 15. The first guard rises on the Elite's;
+ * the second, with 10 left, rises as usual at the origin and the Herald's stay; a third has no room. CONTROL: without the
+ * node, with the two guards gone, one rises on the Herald's for 10, because they are the nearest.
+ */
+bool FCataclysmTreeEditGraveRobberRoomTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FNecromancer Holder(World, FVector::ZeroVector, /*Pool=*/25.0f);
+	const FFoe Fallen(World, FVector(60 * M, 0, 0));
+	UCataclysmSummonSkill* Guards =
+		Grant<UCataclysmSummonSkill>(Holder, ECataclysmAbilitySlot::Ultimate, OneGuard, TEXT("Barrow Guard"));
+	const ACataclysmRemainsMarker* Heralds = LeaveRemains(Holder, Fallen, 3, 1.0f);
+	const ACataclysmRemainsMarker* Elites = LeaveRemains(Holder, Fallen, 1, 2.0f);
+	if (!TestTrue(TEXT("set-up: the skill and two remains"), Guards && Heralds && Elites))
+	{
+		return false;
+	}
+	Holder.Hold({{UCataclysmRemains::RaiseReachMetresStat, Flat(5.0f)}, {UCataclysmRemains::TakesRarityStat, Flat(1.0f)}});
+
+	ACataclysmMinion* First = Guards->SummonOne();
+	TestTrue(TEXT("**the first guard rises on the Elite's remains and not on the Herald's, which are nearer**"),
+			 RoseOnRemains(First) && !IsValid(Elites) && IsValid(Heralds));
+	TestEqual(TEXT("and reserves one and a half times its 10"), First ? First->ReservedFervour : -1.0f, 15.0f, 0.01f);
+
+	ACataclysmMinion* Second = Guards->SummonOne();
+	TestTrue(TEXT("**with 10 left the second rises as usual and the Herald's remains stay**"),
+			 Second && !RoseOnRemains(Second) && IsValid(Heralds));
+	TestEqual(TEXT("for its 10"), Second ? Second->ReservedFervour : -1.0f, 10.0f, 0.01f);
+	TestTrue(TEXT("where a guard rises, not where the remains lie"),
+			 Second && FVector::Dist2D(Second->GetActorLocation(), FVector::ZeroVector) < 0.5f * M);
+	TestNull(TEXT("and a third has no room"), Guards->SummonOne());
+	if (!First || !Second)
+	{
+		return false;
+	}
+
+	First->Destroy();
+	Second->Destroy();
+	Holder.Hold({{UCataclysmRemains::RaiseReachMetresStat, Flat(5.0f)}});
+	const ACataclysmMinion* Plain = Guards->SummonOne();
+	TestTrue(TEXT("CONTROL: without the node one rises on the Herald's, the nearest"),
+			 RoseOnRemains(Plain) && !IsValid(Heralds));
+	TestEqual(TEXT("CONTROL: for its 10"), Plain ? Plain->ReservedFervour : -1.0f, 10.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTreeEditGraveRobberRepriceTest,
+	"Cataclysm.NecromancerTreeEdit.AGuardRaisedOnAHeraldsRemainsKeepsAHeraldsPriceWhenItsSkillLevels",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A skill's level lowers what its standing minions reserve. A guard raised on a Herald's remains reserves 30 at level 1 and
+ * 30 x 0.72028 at level 10, not a usual guard's 10 x 0.72028, which the guard beside it, the CONTROL, goes down to. The
+ * minion form of `Cataclysm.LevelCosts.AHeraldThrallIsRepricedAtAHeraldsFigureWhenItsSkillLevels`.
+ */
+bool FCataclysmTreeEditGraveRobberRepriceTest::RunTest(const FString&)
+{
+	using namespace CataclysmNecromancerTreeEditTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPlayer Player(World);
+	const FFoe Fallen(World, FVector(60 * M, 0, 0));
+	const ACataclysmPlayerCharacter* Character = Cast<ACataclysmPlayerCharacter>(Player.Actor);
+	ACataclysmPlayerState* State = Character ? Character->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	UCataclysmSummonSkill* Guards = Player.IsUsable()
+		? Grant<UCataclysmSummonSkill>(Player, ECataclysmAbilitySlot::Ultimate, OneGuard, TEXT("Barrow Guard"))
+		: nullptr;
+	if (!TestTrue(TEXT("set-up: a possessed player with the summon skill"), State && Guards))
+	{
+		return false;
+	}
+	const FName Skill(TEXT("Death_Greatsword_Ultimate"));
+	Guards->SkillRow = Skill;
+	const ACataclysmMinion* Usual = Guards->SummonOne();
+	Player.Hold({{UCataclysmRemains::RaiseReachMetresStat, Flat(5.0f)}, {UCataclysmRemains::TakesRarityStat, Flat(1.0f)}});
+	LeaveRemains(Player, Fallen, 3, 2.0f);
+	const ACataclysmMinion* Heralds = Guards->SummonOne();
+	if (!TestTrue(TEXT("set-up: a usual guard and one on a Herald's remains"), Usual && RoseOnRemains(Heralds))
+		|| !TestEqual(TEXT("set-up: at level 1 they reserve 10"), Usual->ReservedFervour, 10.0f, 0.01f)
+		|| !TestEqual(TEXT("set-up: and 30"), Heralds->ReservedFervour, 30.0f, 0.01f))
+	{
+		return false;
+	}
+
+	State->SetSkillExperience(Skill, UCataclysmSkillLevels::ExperienceToReach(10));
+	TestEqual(TEXT("set-up: the skill is at level 10"), State->SkillLevelOf(Skill), 10);
+	TestEqual(TEXT("CONTROL: the usual guard reserves 10 x 0.72028"), Usual->ReservedFervour, 7.2028f, 0.01f);
+	TestEqual(TEXT("**and the one on a Herald's remains three times that**"), Heralds->ReservedFervour, 21.6084f, 0.01f);
 	return true;
 }
 

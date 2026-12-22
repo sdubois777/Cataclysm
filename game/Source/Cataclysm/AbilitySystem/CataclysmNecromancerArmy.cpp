@@ -657,7 +657,11 @@ void UCataclysmNecromancerArmy::FiguresStep(ACataclysmMinion* Minion)
 			const float Range =
 				UCataclysmCommand::SummonerMultiplierFor(Summoner, TEXT("minion_range"), Minion->TypeTags);
 			const float Lengthened = Range > 0.0f ? Range : 1.0f;
-			Minion->ReachCm = Mark->TypeReachCm * Lengthened;
+			// THE REACH FROM ITS BODY'S EDGE, because it is measured centre to centre and a minion raised on a rarer creature's
+			// remains has a bigger body (Grave Robber, 2026-12-21), as the Bone Colossus's is kept. Nothing for a body of its
+			// type's size, and never shortened for a smaller one, as an enemy's is not.
+			Minion->ReachCm = Mark->TypeReachCm * Lengthened
+				+ FMath::Max(0.0f, ACataclysmEnemyCharacter::CapsuleGrowthCm(Minion->GetCapsuleComponent()));
 			Minion->NoticeRadiusCm = Mark->TypeNoticeRadiusCm * Lengthened;
 		}
 	}
@@ -948,11 +952,12 @@ void UCataclysmNecromancerArmy::RaiseAtAShareOfItsRow(ACataclysmMinion* Risen, f
 	{
 		Risen->OwnDamagePerHit *= DamageShare;
 	}
-	// AND THE SHARES KEPT, so a later change to its row's figures reaches it at the share it was raised with.
+	// AND THE SHARES KEPT, so a later change to its row's figures reaches it at the share it was raised with; times what it
+	// already had, as the two figures above are.
 	if (UCataclysmArmyMark* Shares = UCataclysmArmyMark::On(Risen))
 	{
-		Shares->HealthShare = HealthShare > 0.0f ? HealthShare : 1.0f;
-		Shares->DamageShare = DamageShare >= 0.0f ? DamageShare : 1.0f;
+		Shares->HealthShare *= HealthShare > 0.0f ? HealthShare : 1.0f;
+		Shares->DamageShare *= DamageShare >= 0.0f ? DamageShare : 1.0f;
 	}
 }
 

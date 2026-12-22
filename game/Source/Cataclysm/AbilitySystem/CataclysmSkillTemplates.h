@@ -6333,8 +6333,9 @@ public:
 	 * given, is whose reductions apply, for a transient skill priced for a screen that has no avatar (issue #2804).
 	 *
 	 * `Taken`, when given, is the creature a thrall is or would be: Subjugate's figure rises with its rarity, the owner's
-	 * ruling of 2026-11-24, "Reserve grows with rarity" (`UCataclysmCommand::ThrallReserveScaleFor`). Without it, and
-	 * for every skill that does not possess, the figure is a Common's, which is what a screen shows.
+	 * ruling of 2026-11-24, "Reserve grows with rarity" (`UCataclysmCommand::ThrallReserveScaleFor`). Or a standing minion,
+	 * whose figure rises the same way when it took a rarity from the remains it was raised on (Grave Robber, 2026-12-21,
+	 * `UCataclysmArmyMark::RaisedAtRarityStep`). Without it the figure is a Common's, which is what a screen shows.
 	 */
 	float FervourReserveOfOne(const AActor* Commander = nullptr, const AActor* Taken = nullptr) const;
 

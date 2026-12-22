@@ -14401,7 +14401,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionArmyMarkLoadTest,
  * A Barrow Guard made permanent and marked as a Death summon's (`UCataclysmNecromancerArmy::MakePermanent`, `NoteMadeBy`),
  * hurt to 70%, saved inside a dungeon and loaded: it comes back with the maximum and health it had and its army mark's
  * four fields, and the mark's health rule (`HealthStep`) then changes nothing. RAISED AT 60% OF ITS ROW since 2026-12-21,
- * as Exhume's two Bone Reapers are (`RaiseAtAShareOfItsRow`): the two shares and its blow come back too. CONTROL: the same record put back with
+ * as Exhume's two Bone Reapers are (`RaiseAtAShareOfItsRow`): the two shares and its blow come back too, and so does the
+ * rarity it took from the remains it was raised on (Grave Robber). CONTROL: the same record put back with
  * the mark's `HealthFromRows` at nought, as a mark made fresh holds it, is rewritten by `HealthStep`, its maximum raised
  * by 60% of its whole type health again, the share it was raised at. That is why the mark's fields are saved. Prints
  * "ARMY MARK LOAD".
@@ -14443,6 +14444,7 @@ bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 			return false;
 		}
 		UCataclysmNecromancerArmy::RaiseAtAShareOfItsRow(Guard, 0.6f, 0.6f);
+		UCataclysmArmyMark::On(Guard)->RaisedAtRarityStep = 3;
 		SavedBlow = Guard->OwnDamagePerHit;
 		if (!TestTrue(TEXT("set-up: raised at a share of its row, which its mark keeps"),
 					  Mark->HealthShare == 0.6f && Mark->DamageShare == 0.6f && SavedBlow > 0.0f))
@@ -14528,6 +14530,7 @@ bool FCataclysmMinionArmyMarkLoadTest::RunTest(const FString&)
 	TestEqual(TEXT("and the part its summoner's rows gave"), Mark->HealthFromRows, SavedFromRows, 0.01f);
 	TestEqual(TEXT("and the share of its row's health it was raised with"), Mark->HealthShare, 0.6f, 0.001f);
 	TestEqual(TEXT("and of its blow"), Mark->DamageShare, 0.6f, 0.001f);
+	TestEqual(TEXT("and the rarity its remains gave it, which prices its reserve"), Mark->RaisedAtRarityStep, 3);
 	TestEqual(TEXT("which is the blow it had"), Guard->OwnDamagePerHit, SavedBlow, 0.01f);
 	TestEqual(TEXT("so the mark's health rule changes nothing"), AfterTheStep, GuardFigures);
 	TestTrue(TEXT("it still carries Minion.Permanent"), UCataclysmNecromancerArmy::IsPermanentMinion(Guard));

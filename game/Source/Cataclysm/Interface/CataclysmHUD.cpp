@@ -2229,12 +2229,13 @@ void ACataclysmHUD::DrawRemainsNames()
 	UCataclysmRemains::RemainsToName(LocalPawn, LocalPawn->GetActorLocation(), UCataclysmDropPickup::NameShownRangeCm,
 									 Nearby);
 	TArray<FVector> Over;
+	TArray<FString> Words;
 	for (const ACataclysmRemainsMarker* Remains : Nearby)
 	{
 		Over.Add(Remains->GetActorLocation());
+		Words.Add(UCataclysmRemains::TagOf(LocalPawn, Remains));
 	}
-	DrawPlainTags(Over, ACataclysmRemainsMarker::NameHeightCm, FString(ACataclysmRemainsMarker::NameText),
-				  ACataclysmRemainsMarker::NameColour());
+	DrawPlainTags(Over, ACataclysmRemainsMarker::NameHeightCm, Words, ACataclysmRemainsMarker::NameColour());
 }
 
 void ACataclysmHUD::DrawHarvestedSoulNames()
@@ -2289,27 +2290,38 @@ void ACataclysmHUD::DrawSoulShardNames()
 void ACataclysmHUD::DrawPlainTags(const TArray<FVector>& Over, float HeightCm, const FString& Words,
 								  const FLinearColor& Ink)
 {
-	// A PLAIN BORDER, as a floor object's: a soul has no rarity to show. Measured first and drawn after, so two souls
-	// together do not print over each other.
+	TArray<FString> ForEach;
+	ForEach.Init(Words, Over.Num());
+	DrawPlainTags(Over, HeightCm, ForEach, Ink);
+}
+
+void ACataclysmHUD::DrawPlainTags(const TArray<FVector>& Over, float HeightCm, const TArray<FString>& Words,
+								  const FLinearColor& Ink)
+{
+	// A PLAIN BORDER, as a floor object's: a soul has no rarity to show, and remains say theirs in words. Measured first and
+	// drawn after, so two souls together do not print over each other.
 	constexpr int32 BorderPx = 1;
 	TArray<FBox2D> Boxes;
-	for (const FVector& Point : Over)
+	TArray<FString> Shown;
+	for (int32 Index = 0; Index < Over.Num() && Index < Words.Num(); ++Index)
 	{
-		const FVector Screen = Project(Point + FVector(0.0f, 0.0f, HeightCm), /*bClampToZeroPlane=*/false);
+		const FVector Screen = Project(Over[Index] + FVector(0.0f, 0.0f, HeightCm), /*bClampToZeroPlane=*/false);
 		if (Screen.Z <= 0.0f)
 		{
 			continue;
 		}
-		Boxes.Add(UCataclysmDropPickup::TagAround(MeasureTextCentred(Words, Screen.X, Screen.Y, 1.0f), BorderPx));
+		Boxes.Add(UCataclysmDropPickup::TagAround(MeasureTextCentred(Words[Index], Screen.X, Screen.Y, 1.0f), BorderPx));
+		Shown.Add(Words[Index]);
 	}
 
 	UCataclysmDropPickup::SeparateOverlappingNames(Boxes, UCataclysmDropPickup::NameGapPx);
 
 	const float Inset = static_cast<float>(UCataclysmDropPickup::NameBorderPaddingPx + BorderPx);
-	for (const FBox2D& Tag : Boxes)
+	for (int32 Index = 0; Index < Boxes.Num(); ++Index)
 	{
+		const FBox2D& Tag = Boxes[Index];
 		DrawBorder(Tag, static_cast<float>(BorderPx), Ink);
-		DrawOutlinedText(Words, Ink, Tag.Min.X + Inset, Tag.Min.Y + Inset, 1.0f);
+		DrawOutlinedText(Shown[Index], Ink, Tag.Min.X + Inset, Tag.Min.Y + Inset, 1.0f);
 	}
 }
 

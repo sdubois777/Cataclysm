@@ -22442,6 +22442,18 @@ namespace CataclysmStatExemptionTest
 						  bWith);
 			return;
 		}
+		case 13:
+		{
+			ACataclysmRemainsMarker* Elites = Remains();
+			Elites->RarityStep = 1;
+			const int32 Plain = UCataclysmRemains::RarityTakenFrom(Holder.Actor, Elites);
+			GrantFlat(Holder.Actor, UCataclysmRemains::TakesRarityStat, 1.0f);
+			const int32 With = UCataclysmRemains::RarityTakenFrom(Holder.Actor, Elites);
+			Test.TestEqual(TEXT("minion_on_remains_takes_rarity: control, without it an Elite's remains are any others"),
+						   Plain, 0);
+			Test.TestEqual(TEXT("and with it a raise takes the Elite's rung, so RarityTakenFrom really reads it"), With, 1);
+			return;
+		}
 		case 2:
 		{
 			const float Plain = UCataclysmRemains::ReserveOnRemains(Holder.Actor, 10.0f);
@@ -24159,6 +24171,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("abomination_rises"), [](FAutomationTestBase& Test) { ProbeRemains(Test, 10); }},
 			{TEXT("abomination_kill_percent_less"), [](FAutomationTestBase& Test) { ProbeRemains(Test, 11); }},
 			{TEXT("bone_colossus"), [](FAutomationTestBase& Test) { ProbeRemains(Test, 12); }},
+			{TEXT("minion_on_remains_takes_rarity"), [](FAutomationTestBase& Test) { ProbeRemains(Test, 13); }},
 			// THE NECROMANCER'S ARMY, the Death line's finishing slice B (2026-11-26).
 			{TEXT("summon_without_room_heals_permanent_percent"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 0); }},
 			{TEXT("minion_crit_share_of_yours_percent"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 1); }},

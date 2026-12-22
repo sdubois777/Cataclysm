@@ -225,12 +225,18 @@ def test_every_weapon_skills_landing_detonates_remains_before_the_minions_rule()
 def test_a_summon_chooses_its_remains_before_the_reserve_and_raises_on_them_after_holding_it():
     body = _code(_function_body(SOURCE / "AbilitySystem" / "CataclysmSkillTemplates.cpp",
                                 "ACataclysmMinion* UCataclysmSummonSkill::SummonOne()"))
-    choose = body.index("UCataclysmRemains::ChooseToRaiseOn(Self, RiftLocation)")
-    lowered = body.index("UCataclysmRemains::ReserveOnRemains(Self, Reserve)")
-    room = body.index("UCataclysmCommand::HasRoomToReserve(Self, Reserve)")
-    held = body.index("UCataclysmCommand::HoldReserve(Self, Minion, Reserve")
-    raised = body.index("UCataclysmRemains::RaiseOn(Self, Minion, RisesOn)")
-    assert choose < lowered < room < held < raised
+    flat = re.sub(r"\s+", " ", re.sub(r"/\*.*?\*/", "", body))
+    # EACH REMAINS IS ASKED WHETHER ITS OWN RAISE FITS, since Grave Robber (2026-12-21) prices a raise by the dead's rarity:
+    # Bone-Bound's reduction of the figure that rarity gives.
+    lowered = flat.index("return UCataclysmRemains::ReserveOnRemains( Self, FervourReserveFor(Self, Params, SkillTags, this,"
+                         " nullptr, UCataclysmRemains::RarityTakenFrom(Self, Remains)));")
+    choose = flat.index("UCataclysmRemains::ChooseToRaiseOn( Self, RiftLocation,")
+    fits = flat.index("UCataclysmCommand::HasRoomToReserve(Self, ReserveOn(Each))")
+    usual = flat.index("const float Reserve = RisesOn ? ReserveOn(RisesOn) : FervourReserveFor(Self, Params, SkillTags, this);")
+    room = flat.index("UCataclysmCommand::HasRoomToReserve(Self, Reserve)")
+    held = flat.index("UCataclysmCommand::HoldReserve(Self, Minion, Reserve")
+    raised = flat.index("UCataclysmRemains::RaiseOn(Self, Minion, RisesOn)")
+    assert lowered < choose < fits < usual < room < held < raised
 
 
 def test_the_floor_population_notes_what_the_floor_started_with_on_a_carved_arena_only():

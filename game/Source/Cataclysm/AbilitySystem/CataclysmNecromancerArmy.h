@@ -69,6 +69,13 @@ public:
 	float HealthShare = 1.0f;
 	float DamageShare = 1.0f;
 
+	/**
+	 * The rung of the enemies' rarity it took from the remains it was raised on (Grave Robber, 2026-12-21,
+	 * `UCataclysmRemains::RarityTakenFrom`); 0 for every other minion. Its reserve is priced by it, at the raise and again
+	 * when its skill's level rises (`UCataclysmSummonSkill::FervourReserveOfOne`). A save keeps it.
+	 */
+	int32 RaisedAtRarityStep = 0;
+
 	/** Whether the type row's figures below were recorded at the summoning. A save does not keep them: `Spawn` does. */
 	bool bRowFiguresKnown = false;
 	float TypeBaseHealth = 0.0f;
@@ -400,7 +407,8 @@ public:
 	/**
 	 * Set what has just risen to a share of its type row's maximum health and of its own blow, full of health, and keep
 	 * the two shares on its army mark, so a later change to its row's figures reaches it at the share it was raised with.
-	 * `RaiseHusk` and `UCataclysmSummonSkill::RecordTheSkillOn` call it, once, as the body rises. A health share of nought
+	 * `RaiseHusk`, `UCataclysmSummonSkill::RecordTheSkillOn` and `UCataclysmRemains::RaiseOn` call it as the body rises, and
+	 * TWO SHARES MULTIPLY: Exhume's Reaper at 60%, raised on an Elite's remains, has 60% of 185%. A health share of nought
 	 * or less, and a blow share below nought, leave that figure alone.
 	 */
 	static void RaiseAtAShareOfItsRow(ACataclysmMinion* Risen, float HealthShare, float DamageShare);

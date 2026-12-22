@@ -1380,6 +1380,14 @@ struct CATACLYSM_API FCataclysmSavedMinion
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float DamageShare = 1.0f;
+
+	/**
+	 * The rung of the enemies' rarity it took from the remains it was raised on (`UCataclysmArmyMark::RaisedAtRarityStep`,
+	 * Grave Robber, 2026-12-21), which its reserve is priced by when its skill's level rises. NO VERSION OF ITS OWN: a file
+	 * written before it reads as 0, which every minion rose at until then. Its size is `Scale`.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 RaisedAtRarityStep = 0;
 };
 
 USTRUCT(BlueprintType)

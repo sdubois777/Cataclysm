@@ -161,7 +161,8 @@ namespace
 							const FCataclysmSkillShapeParams& Params,
 							const FGameplayTagContainer& SkillTags,
 							const UGameplayAbility* Skill,
-							const AActor* Taken = nullptr)
+							const AActor* Taken = nullptr,
+							int32 RaisedAtStep = 0)
 	{
 		// THE SKILL'S LEVEL FIRST, ON ITS STATED FIGURE, AND THE COMMANDER'S REDUCTIONS AFTER. Issue #2802.
 		//
@@ -169,7 +170,10 @@ namespace
 		// reductions. The owner's ruling of 2026-11-24, "Reserve grows with rarity": the row's figure is a Common's, and
 		// `UCataclysmCommand::ThrallReserveScaleFor` scales it. One for anything else: no creature named, a row that does
 		// not possess, and a creature that is not a designed one.
-		const float ByRarity = Params.bPossess ? UCataclysmCommand::ThrallReserveScaleFor(Taken) : 1.0f;
+		// AND A MINION'S RISES THE SAME WAY WITH THE RARITY IT TAKES FROM THE REMAINS IT IS RAISED ON, Grave Robber's
+		// (`UCataclysmRemains::RarityTakenFrom`, 2026-12-21). One for every other minion.
+		const float ByRarity = Params.bPossess ? UCataclysmCommand::ThrallReserveScaleFor(Taken)
+											   : UCataclysmCommand::ReserveScaleForRarityStep(RaisedAtStep);
 		// AND ASKED WITH `Minion.Permanent` WHEN THE ROW MAKES A PERMANENT MINION OR TAKES A THRALL, so the Necromancer's
 		// Lighter Bones and Lone Revenant reach that reserve and no other (the Death line's finishing slice B, 2026-11-26).
 		const float OnesOwn = UCataclysmCommand::ReserveFor(
@@ -14398,7 +14402,9 @@ ACataclysmMinion* UCataclysmSummonSkill::SummonReplacementAt(const FVector& Loca
 
 float UCataclysmSummonSkill::FervourReserveOfOne(const AActor* Commander, const AActor* Taken) const
 {
-	return FervourReserveFor(Commander ? Commander : Avatar(), Params, SkillTags, this, Taken);
+	const UCataclysmArmyMark* Mark = UCataclysmArmyMark::Of(Taken);
+	return FervourReserveFor(Commander ? Commander : Avatar(), Params, SkillTags, this, Taken,
+							 Mark ? Mark->RaisedAtRarityStep : 0);
 }
 
 const TCHAR* UCataclysmSummonSkill::SummonHealthAndDamageStat = TEXT("summon_health_and_damage");
@@ -14934,15 +14940,21 @@ ACataclysmMinion* UCataclysmSummonSkill::SummonOne()
 	// limit: a press is refused, with nothing made and nothing destroyed, when it cannot hold the new imp's reserve
 	// (issue #1934, ruling R1).
 	//
-	// AND GRAVEFINDER'S REMAINS, CHOSEN BEFORE THE RESERVE IS ASKED: the Death finish's slice D (2026-11-26). The nearest
-	// of the caster's own remains within its reach of where this rises; the minion rises on them, and Bone-Bound lowers
-	// what it reserves, so a raise on remains can fit where one off them would not.
-	ACataclysmRemainsMarker* RisesOn = UCataclysmRemains::ChooseToRaiseOn(Self, RiftLocation);
-	float Reserve = FervourReserveFor(Self, Params, SkillTags, this);
-	if (RisesOn)
+	// AND GRAVEFINDER'S REMAINS, CHOSEN BEFORE THE RESERVE IS HELD: the Death finish's slice D (2026-11-26). The nearest of
+	// the caster's own remains within its reach of where this rises that the pool has room to raise it on: Bone-Bound lowers
+	// what such a minion reserves, so it can fit where one off them would not, and Grave Robber (2026-12-21) raises it with
+	// the dead creature's rarity, so nearer remains can cost too much where others do not. WITH NONE THAT FITS IT RISES AS
+	// USUAL, at the plain figure.
+	const auto ReserveOn = [this, Self](const ACataclysmRemainsMarker* Remains)
 	{
-		Reserve = UCataclysmRemains::ReserveOnRemains(Self, Reserve);
-	}
+		return UCataclysmRemains::ReserveOnRemains(
+			Self, FervourReserveFor(Self, Params, SkillTags, this, /*Taken=*/nullptr,
+									UCataclysmRemains::RarityTakenFrom(Self, Remains)));
+	};
+	ACataclysmRemainsMarker* RisesOn = UCataclysmRemains::ChooseToRaiseOn(
+		Self, RiftLocation, [Self, &ReserveOn](const ACataclysmRemainsMarker* Each)
+		{ return UCataclysmCommand::HasRoomToReserve(Self, ReserveOn(Each)); });
+	const float Reserve = RisesOn ? ReserveOn(RisesOn) : FervourReserveFor(Self, Params, SkillTags, this);
 	if (!UCataclysmCommand::HasRoomToReserve(Self, Reserve))
 	{
 		UE_LOG(LogCataclysm, Verbose,
@@ -14987,8 +14999,8 @@ ACataclysmMinion* UCataclysmSummonSkill::SummonOne()
 		// Offering's spend (the Death trees' slice C3b).
 		UCataclysmCommand::HoldReserve(Self, Minion, Reserve, &SkillTags);
 
-		// AND RAISED ON THE REMAINS GRAVEFINDER CHOSE: its tag (Raised on Bones), the event (Bone Fuse's and Grave
-		// Robber's Fervour) and the remains consumed unless Two From One keeps them. The Death finish's slice D.
+		// AND RAISED ON THE REMAINS GRAVEFINDER CHOSE: its tag (Raised on Bones), the dead creature's rarity (Grave Robber),
+		// the event (Bone Fuse's Fervour) and the remains consumed unless Two From One keeps them. The Death finish's slice D.
 		if (RisesOn)
 		{
 			UCataclysmRemains::RaiseOn(Self, Minion, RisesOn);

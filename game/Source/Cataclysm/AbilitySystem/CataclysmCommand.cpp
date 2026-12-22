@@ -978,13 +978,14 @@ TArray<ACataclysmCharacterBase*> UCataclysmCommand::ReleasableOldestFirst(const 
 float UCataclysmCommand::ThrallReserveScaleFor(const AActor* Taken)
 {
 	const ACataclysmEnemyCharacter* Creature = Cast<const ACataclysmEnemyCharacter>(Taken);
-	if (!Creature)
-	{
-		return 1.0f;
-	}
+	return Creature ? ReserveScaleForRarityStep(Creature->RarityStep) : 1.0f;
+}
+
+float UCataclysmCommand::ReserveScaleForRarityStep(int32 RarityStep)
+{
 	// BY THE RUNG, as `game/Data/EnemyRarities.csv` numbers it: Common 0, Elite 1, Legendary 2, Herald 3. The header
 	// says why these four. A boss's rungs answer the Herald's, never asked since a boss cannot be taken.
-	switch (Creature->RarityStep)
+	switch (FMath::Max(0, RarityStep))
 	{
 	case 0:
 		return 1.0f;

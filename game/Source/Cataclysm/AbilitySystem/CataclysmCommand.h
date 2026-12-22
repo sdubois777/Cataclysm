@@ -457,6 +457,13 @@ public:
 	static float ThrallReserveScaleFor(const AActor* Taken);
 
 	/**
+	 * The same four figures by the rung itself. Asked too of the rung a minion takes from the remains it is raised on: Grave
+	 * Robber's "reserve 1.5, 2 or 3 times the Fervour" (2026-12-21), the owner's answer that a stronger minion costs what a
+	 * thrall of that rarity does. 1 for a rung of nought or below.
+	 */
+	static float ReserveScaleForRarityStep(int32 RarityStep);
+
+	/**
 	 * Whether a thrall reserving `PerThrall` fits now, or would fit once every follower `ReleasableOldestFirst` names
 	 * were released. Issue #2856. What `UCataclysmSummonSkill::Possess` asks before its blow, to know whether the
 	 * target is one it could take.
