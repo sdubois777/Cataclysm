@@ -2,11 +2,57 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Fourteen skill enchantments get their workbook rows, twelve of them for skills no item could enchant, so every War, Death and Demonic skill and aura has at least one an item can roll (rows batch 12); and four that make a skill strike an area tag it so; Infernal Sacrifice's sentence says what it does
+
+**SAID FIRST.**
+- **Not run in Unreal when this entry was written.** What the run prints is added here after it.
+- **Nobody has played it.** No item rolled with these rows has been seen in a game.
+
+**WHAT.** `tools/apply_code_built_rows_batch12_2026_12_21.py` writes the rows of the twelve enchantments of the two
+entries below, and of two that were built in code earlier and never given a row: Smoke Bomb's throw (WAR-DAG-P-4,
+2026-12-10) and Shield Charge's turning walk (WAR-SHD-M-6, 2026-12-09). The coordinating session gave the workbook.
+
+**THE ROWS, READ RATHER THAN CHOSEN.** The sentence and the weight are each pool row's own in
+`docs/Skill_Enchantments.md`; the stat, the value and the scope are the ones each batch's own entry records in its table.
+Every scope is the skill's weapon, element and slot tags and reaches exactly one skill. Shield Charge has two rows,
+`charge_turn_degrees` 90 and `skill_range` 40 increased, which makes its 10 metres the sentence's 14; Smoke Bomb's one is
+`buff_ground_thrown_metres` 10.
+
+**FOUR OLDER ENCHANTMENTS NOW TAG THE AREA THEY MAKE** (issue #3265). Snare Line's 360 degrees (WAR-WHP-S-1), Gut Wire's
+1 metre (WAR-DAG-H-7), Quench's full circle (DEM-SW-H-5) and Flaying Lash's 60 degree fan (WAR-WHP-H-2) each gain one row
+that adds `Type.AOE.PointBlank` to the skill while the enchantment is worn, and does nothing else. The tag was ruled by the
+coordinating session on 2026-12-21, Flaying Lash's fan included because it starts at the player. No other built row was
+found that turns a skill striking one enemy into one striking an area and leaves the tag off, apart from separate parts
+such as bursts, which the issue leaves out.
+
+**What the tag changes for those four skills, so it is not a surprise.** Their hits become area damage, which is not evaded
+in the ordinary way. Their size follows the character's area of effect, and no longer its attack range. And every row
+scoped to `Type.AOE` or `Type.AOE.PointBlank` reaches them: one Berserker passive (`Berserker_twoh_014`) and five
+enchantments, all five drawbacks.
+
+**ONE ENEMY MODIFIER'S SENTENCE NOW SAYS WHAT THE GAME DOES** (issue #2876), in the same workbook pass. Infernal Sacrifice
+read "Sacrifice nearby allies to heal yourself and gain temporary damage buffs". The design had chosen Commander for that
+buff on 2026-09-05, which raises movement and attack speed and no damage, so the code was right and the sentence was not. It
+now reads "Sacrifice a nearby ally every 6 seconds to heal yourself for a quarter of your maximum health and gain Commander
+(20% increased movement speed and attack speed) for 8 seconds", the text the issue holds. Its figures are the game's own and
+did not change, and nothing a creature does changes. `tools/apply_infernal_sacrifice_text_2026_12_21.py` wrote it, and
+`tools/tests/test_apply_infernal_sacrifice_text.py` holds the sentence to the code's figures.
+
+**WHAT ELSE MOVED.** The fourteen Status cells say BUILT and name the script. The pins become 1016 effect rows over
+811 enchantments, and `docs/README.md`'s two sheet counts follow. `test_apply_code_built_rows_batch11.py` keeps only its
+tests that need no workbook copy, the owner's choice of 2026-12-11; the new `test_apply_code_built_rows_batch12.py` holds
+the round trip. The older scripts that wrote the four enchantments leave a later tag row out of their own count
+(`effect_rows_of` in `tools/apply_skill_enchantments_2026_12_04.py`). The learned enchantments count in
+`CataclysmLearnedEnchantmentsTests.cpp` is predicted at 568 (554 and fourteen, none a set's), and the seeded draws in
+`CataclysmSkillEnchantmentRollTests.cpp` are recorded from the Unreal run, as batch 11 did.
+
+---
+
 ## 2026-12-21 — Six more skill enchantments for skills that had none an item could roll: Ashen Edge's third hit consumes the fire, Hex of Cinders' burn ticks splash, Blood Frenzy bleeds the enemies around, Cold Blood takes kills for time, Exhume raises two weaker Reapers, Grim Reach's grip slides back; built in code with their workbook rows waiting
 
 **SAID FIRST.**
 - **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
-- **Code only.** No workbook row gives any of these yet, so no item can roll them.
+- **Code only in this entry.** The workbook rows that let an item roll them are the entry of 2026-12-21 above (rows batch 12).
 - **Nobody has played it.**
 - **Exhume's sentence is changed.** The pool read "Exhume raises 2 Bone Reapers, each with 40% less health and damage".
   Each Reaper reserves 15 Fervour of its own, so the sentence hid a second reserve. Ruled by the coordinating session on
@@ -31,9 +77,7 @@ action `roll_skill_ailments` has been in the game since 2026-12-05 with no row u
 generator held its radius to 10 metres; that limit is now 15, Blood Frenzy's own radius.
 
 **What each row does, and the figures its sentence does not state.** Every point below is the building session's
-judgement, accepted as written by the coordinating session on 2026-12-21, except where a ruling is named. Not yet
-accepted, because they were written after it read this entry: how the skill bar rounds Exhume's shared reserve, how a
-second such row shares it, and what Bone Lord's two more reserve.
+judgement, accepted as written by the coordinating session on 2026-12-21, except where a ruling is named.
 
 - **Ashen Edge (DEM-SW-P-1).** One count for the whole buff, across every enemy, so hits on three different burning
   enemies reach the third as three on one do. A hit counts when it lands on an enemy already burning: the character's own
@@ -104,7 +148,7 @@ in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Pyth
 
 **SAID FIRST.**
 - **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
-- **Code only.** No workbook row gives any of these stats yet, so no item can roll them.
+- **Code only in this entry.** The workbook rows that let an item roll them are the entry of 2026-12-21 above (rows batch 12).
 - **Nobody has played it.**
 - **The Gathering's sentence is built, which replaces the set-aside of 2026-12-18.** That day it was set aside as a repeat
   of the pull toward the aim. The owner's option B of 2026-12-19 lets a delivery recur in another element and calls it a
@@ -133,8 +177,7 @@ the reason and the entry that gives it.
 All six stats are new. `swap_ground_follows_partner` is a yes when above nought; the other five add.
 
 **What each row does, and the figures its sentence does not state.** Every point below is the building session's
-judgement. The coordinating session read as far as Phalanx Stance and accepted those as written on 2026-12-21. Pale
-Rider's, the last, is not yet accepted.
+judgement, accepted as written by the coordinating session on 2026-12-21.
 
 - **Slipstream (DEM-DAG-P-2).** The second is counted from the end of the last skill used from the Movement slot, the
   clock other rows already read. A hit landed during the move is judged by where the attacker stands, since the sentence

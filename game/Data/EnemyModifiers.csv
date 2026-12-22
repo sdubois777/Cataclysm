@@ -1,7 +1,7 @@
 Name,CataclysmType,ModifierName,Description
 Demonic_Hellfire_Aura,Demonic,Hellfire Aura,Emits a burning aura that deals constant fire damage to nearby players
 Demonic_Beguiling,Demonic,Beguiling,"When hit by a player's attack or skill, charm them for 2 seconds. Players cannot deal direct damage to you while charmed. Auras and damage over time do not set it off."
-Demonic_Infernal_Sacrifice,Demonic,Infernal Sacrifice,Sacrifice nearby allies to heal yourself and gain temporary damage buffs.
+Demonic_Infernal_Sacrifice,Demonic,Infernal Sacrifice,Sacrifice a nearby ally every 6 seconds to heal yourself for a quarter of your maximum health and gain Commander (20% increased movement speed and attack speed) for 8 seconds.
 Demonic_Unholy_Sigils,Demonic,Unholy Sigils,Create a large demonic sigil on the ground. Allies in this sigil cannot be killed.
 Demonic_Abyssal_Aura,Demonic,Abyssal Aura,This enemy is surrounded by an aura of pure demonic energy. Players within the aura's radius will have their Demonic resistance reduced by 25%.
 Demonic_Sacrificial_Bond,Demonic,Sacrificial Bond,All damage taken is redirected and divided among nearby allies.
