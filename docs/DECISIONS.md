@@ -104,16 +104,20 @@ in. `tools/tests/test_second_skill_enchantments_batch_2.py` holds the parts Pyth
 - **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
 - **Code only.** No workbook row gives any of these stats yet, so no item can roll them.
 - **Nobody has played it.**
-- **The Gathering's sentence was set aside on 2026-12-18** as a repeat of the pull toward the aim. That was before the
-  owner's option B of 2026-12-19, under which a delivery may recur in another element and a repeat is a build of one
-  element meeting the same effect twice. No other Demonic enchantment gathers a whole pack at a chosen point, so it is
-  built here. The coordinating session was told on 2026-12-21 and can still refuse it.
+- **The Gathering's sentence is built, which replaces the set-aside of 2026-12-18.** That day it was set aside as a repeat
+  of the pull toward the aim. The owner's option B of 2026-12-19 lets a delivery recur in another element and calls it a
+  repeat only when a build of one element would meet the same effect twice; the rows that pull toward the aim are all of
+  another element. Approved by the coordinating session on 2026-12-21.
 
 **What this is.** On `5ce232722`, 12 of the 168 weapon skills and auras of War, Death and Demonic had no enchantment an
 item could roll. The coordinating session's task of 2026-12-21 is to finish the skill enchantments, those skills first.
 This batch is six of the twelve. Two more rows for skills that have one already, Smoke Bomb's (WAR-DAG-P-4) and Shield
 Charge's (WAR-SHD-M-6), were built in code on 2026-12-10 and 2026-12-09 and never given a workbook row; their pool cells
 still said NEW and now say CODE BUILT. The count is in `.claude/windows/skill_enchantments_left_2026-12-21.md`.
+
+**Sixteen more cells of the pool are corrected** (`docs/Skill_Enchantments.md`). Their sentences were set aside on
+2026-12-18 and 2026-12-19 in this file only, so the pool still offered them as unbuilt ideas. Each now says NOT BUILT,
+the reason and the entry that gives it.
 
 | Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
 |---|---|---|---|---|---|
