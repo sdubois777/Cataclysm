@@ -2,7 +2,7 @@
 
 WHY THIS EXISTS. Several Claude sessions now work on this repository at once, in
 separate git worktrees. Opening the editor, running the automation tests, and
-regenerating the DataTable assets all drive one editor on one machine, so exactly
+regenerating the DataTable assets all start the editor on one machine, so exactly
 one session may do any of them at a time. tools/unreal_lock.py is how a session
 claims that right; these tests are what say it actually holds.
 

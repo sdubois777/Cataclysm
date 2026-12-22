@@ -31,6 +31,8 @@
 #include "AIController.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "GameFramework/PlayerController.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Navigation/PathFollowingComponent.h"
@@ -2790,6 +2792,24 @@ namespace CataclysmSteadyWalkTest
 	};
 
 	/**
+	 * Gives the player a controller and a player state. NOTHING CHASES A PLAYER WITHOUT A PLAYER STATE: its ability system
+	 * is the state's, and a creature's search passes over whatever has none (`UCataclysmTargeting::MatchesAttitude`).
+	 * Without this the Brute stood still and no frame was read (2026-12-21).
+	 */
+	bool MakeItAPlayerToChase(UWorld& World, ACataclysmPlayerCharacter& Player)
+	{
+		APlayerController* Controller = World.SpawnActor<APlayerController>();
+		ACataclysmPlayerState* State = World.SpawnActor<ACataclysmPlayerState>();
+		if (!Controller || !State)
+		{
+			return false;
+		}
+		Controller->SetPlayerState(State);
+		Controller->Possess(&Player);
+		return Player.GetAbilitySystemComponent() != nullptr;
+	}
+
+	/**
 	 * Runs the whole world for `Seconds` and reads the walker's speed on each settled frame. `BeforeEachFrame` moves
 	 * whoever is walked to, and answers whether that disturbed the walk, which starts the settling again.
 	 *
@@ -2871,12 +2891,15 @@ bool FCataclysmSteadyWalkBruteTest::RunTest(const FString& Parameters)
 	ACataclysmBruteCharacter* Brute = Setup.World->SpawnActor<ACataclysmBruteCharacter>(
 		ACataclysmBruteCharacter::StaticClass(), Corners[0] + FVector(0.0, 0.0, 120.0), FRotator(0.0, 45.0, 0.0), Params);
 	ACataclysmEnemyController* Brain = Brute ? Cast<ACataclysmEnemyController>(Brute->GetController()) : nullptr;
-	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a Brute with its brain"), Brain))
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a Brute with its brain"), Brain)
+		|| !TestTrue(TEXT("set-up: the player can be chased"), MakeItAPlayerToChase(*Setup.World, *Player)))
 	{
 		return false;
 	}
 	// IT NOTICES THE WHOLE SQUARE: its own ten metres would lose the player each time it is moved.
 	Brute->NoticeRadiusCm = 3000.0f;
+	// AND ITS ROCK HURTS NOBODY, so the player it chases is alive at the end.
+	Brute->SetAttackDamage(0.0f);
 
 	int32 At = 1;
 	const auto KeepAhead = [&](int32)
@@ -2918,9 +2941,10 @@ bool FCataclysmSteadyWalkBruteTest::RunTest(const FString& Parameters)
 				Params);
 			ACataclysmEnemyController* Driver =
 				Walker ? Cast<ACataclysmEnemyController>(Walker->GetController()) : nullptr;
-			if (Goal && Driver)
+			if (Goal && Driver && MakeItAPlayerToChase(*Bare, *Goal))
 			{
 				Walker->NoticeRadiusCm = 3000.0f;
+				Walker->SetAttackDamage(0.0f);
 				int32 GoalAt = 1;
 				NoMesh = RunAndRead(*Bare, *Walker, *Driver, ECataclysmBrainAction::Chasing, 20.0f, [&](int32)
 				{

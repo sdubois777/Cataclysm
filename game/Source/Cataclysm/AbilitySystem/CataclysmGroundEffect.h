@@ -68,9 +68,10 @@ public:
 	 * where the damage stops, which is the whole job of this effect -- a player
 	 * decides where to stand by looking at it.
 	 *
-	 * CLAMPED AT BOTH ENDS, AND THE BOUNDS ARE GUARDS RATHER THAN DESIGN. The
-	 * designed ground zones run from 3 metres to 7, so neither bound is a number
-	 * anything designed asks for.
+	 * CLAMPED AT BOTH ENDS, AND THE BOUNDS ARE GUARDS RATHER THAN DESIGN, as
+	 * `UCataclysmStrikeEffect::ScaleFor`'s are and with its upper figure. It was
+	 * 12 metres until 2026-12-21, and the Carrion Feast altar's 15 metre circle
+	 * was drawn at 12.
 	 *
 	 * SEPARATE AND STATIC SO A TEST CAN REACH IT, because issue #559 records
 	 * that no test here can observe the spawn itself.
@@ -79,7 +80,7 @@ public:
 
 	/** The smallest and largest `User.Scale` a zone may ask for. */
 	static constexpr float MinimumScale = 0.5f;
-	static constexpr float MaximumScale = 12.0f;
+	static constexpr float MaximumScale = 100.0f;
 
 	/**
 	 * How many copies cover a zone of this length end to end.

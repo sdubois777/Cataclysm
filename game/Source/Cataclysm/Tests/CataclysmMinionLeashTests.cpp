@@ -1078,6 +1078,50 @@ bool FCataclysmMinionHeldMageTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmMinionLeashTest
+{
+	/** A commander at the origin, a Succubus it has taken 25 m off, walking back to it, and a monster 6 m from her. */
+	struct FHeldThrall
+	{
+		ACataclysmEnemyCharacter* Commander = nullptr;
+		ACataclysmSuccubusCharacter* Thrall = nullptr;
+		ACataclysmEnemyCharacter* Enemy = nullptr;
+		ACataclysmEnemyController* Brain = nullptr;
+	};
+
+	/** Spawns them. False, having said which, when a part of it failed. */
+	bool SpawnHeldThrall(FAutomationTestBase& Test, UWorld* World, FHeldThrall& Out)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Out.Commander = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
+		// FACING THE MONSTER, +Y of it: nothing here ticks a turn, and Soulfire is not begun until it faces its target.
+		Out.Thrall = World->SpawnActor<ACataclysmSuccubusCharacter>(ACataclysmSuccubusCharacter::StaticClass(),
+			FVector(25.0f * M, 0.0f, 0.0f), FRotator(0.0f, 90.0f, 0.0f), Params);
+		if (!Test.TestNotNull(TEXT("set-up: a commander"), Out.Commander)
+			|| !Test.TestNotNull(TEXT("set-up: a Succubus"), Out.Thrall))
+		{
+			return false;
+		}
+		Out.Commander->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+		Out.Thrall->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Out.Enemy = World->SpawnActor<ACataclysmEnemyCharacter>(ACataclysmEnemyCharacter::StaticClass(),
+			FVector(25.0f * M, 6.0f * M, 0.0f), FRotator::ZeroRotator, Params);
+		Out.Brain = Cast<ACataclysmEnemyController>(Out.Thrall->GetController());
+		if (!Test.TestNotNull(TEXT("set-up: a monster 6 m from it"), Out.Enemy)
+			|| !Test.TestNotNull(TEXT("set-up: its brain"), Out.Brain))
+		{
+			return false;
+		}
+		Out.Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Out.Enemy->SetHealth(100000.0f);
+		return Test.TestTrue(TEXT("set-up: the commander takes it"),
+							 UCataclysmCommand::Subjugate(Out.Commander, Out.Thrall))
+			&& BreakOff(Test, Out.Brain, Out.Brain->Think());
+	}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionHeldThrallTest,
 	"Cataclysm.MinionHeldBack.ATakenSuccubusThatCannotMoveOnItsWayBackFiresTheBoltItBegan",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -1093,30 +1137,13 @@ bool FCataclysmMinionHeldThrallTest::RunTest(const FString&)
 
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	ACataclysmEnemyCharacter* Commander = World->SpawnActor<ACataclysmEnemyCharacter>(
-		ACataclysmEnemyCharacter::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
-	// FACING THE MONSTER, +Y of it: nothing here ticks a turn, and Soulfire is not begun until it faces its target.
-	ACataclysmSuccubusCharacter* Thrall = World->SpawnActor<ACataclysmSuccubusCharacter>(
-		ACataclysmSuccubusCharacter::StaticClass(), FVector(25.0f * M, 0.0f, 0.0f), FRotator(0.0f, 90.0f, 0.0f), Params);
-	if (!TestNotNull(TEXT("set-up: a commander"), Commander) || !TestNotNull(TEXT("set-up: a Succubus"), Thrall))
+	FHeldThrall Held;
+	if (!SpawnHeldThrall(*this, World, Held))
 	{
 		return false;
 	}
-	Commander->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
-	Thrall->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
-	ACataclysmEnemyCharacter* Enemy = World->SpawnActor<ACataclysmEnemyCharacter>(
-		ACataclysmEnemyCharacter::StaticClass(), FVector(25.0f * M, 6.0f * M, 0.0f), FRotator::ZeroRotator, Params);
-	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Thrall->GetController());
-	if (!TestNotNull(TEXT("set-up: a monster 6 m from it"), Enemy) || !TestNotNull(TEXT("set-up: its brain"), Brain)
-		|| !TestTrue(TEXT("set-up: the commander takes it"), UCataclysmCommand::Subjugate(Commander, Thrall))
-		|| !BreakOff(*this, Brain, Brain->Think()))
-	{
-		return false;
-	}
-	Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
-	Enemy->SetHealth(100000.0f);
+	const ACataclysmSuccubusCharacter* Thrall = Held.Thrall;
+	ACataclysmEnemyController* Brain = Held.Brain;
 
 	World->TimeSeconds += PastTheHeldSecond;
 	ECataclysmBrainAction Action = Brain->Think();
@@ -1140,6 +1167,57 @@ bool FCataclysmMinionHeldThrallTest::RunTest(const FString&)
 	Brain->Think();
 	TestEqual(TEXT("**and when the wind-up is over it fires**"), Brain->AbilitiesUsed, 1);
 	TestTrue(TEXT("still on its way back"), Brain->IsReturningToCommander());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionHeldThrallQuarryTest,
+	"Cataclysm.MinionHeldBack.ATakenSuccubusHeldBesideItsCommandersQuarryCastsAgainSoonerAndDoesNotSwing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The same Succubus, the monster marked as its commander's Quarry, which makes it attack that monster 1.3 times as often.
+ * It fires, and once that shorter interval has passed and its ordinary one has not, it begins its next Soulfire. Written
+ * first, before the change it asks for: its abilities waited for the ordinary interval and its plain attack for the
+ * shorter one, so it struck a blow at a monster 6 m away in place of the bolt.
+ */
+bool FCataclysmMinionHeldThrallQuarryTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionLeashTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FHeldThrall Held;
+	if (!SpawnHeldThrall(*this, World, Held)
+		|| !TestTrue(TEXT("set-up: the commander's Quarry mark lands on the monster"),
+					 UCataclysmSkillEffects::ApplyNamedEffect(Held.Commander, Held.Enemy, UCataclysmCommand::QuarryTag(),
+															  /*DurationSeconds=*/60.0f, /*Magnitude=*/0.0f, NAME_None)))
+	{
+		return false;
+	}
+	const float Ordinary = Held.Thrall->SecondsBetweenAttacks();
+	const float Hurried = Ordinary * UCataclysmCommand::AttackIntervalScaleFor(Held.Thrall, Held.Enemy);
+	if (!TestTrue(FString::Printf(TEXT("set-up: it attacks the marked monster every %.2f s and any other every %.2f s"),
+								  Hurried, Ordinary),
+				  Hurried > 0.0f && Hurried < 0.9f * Ordinary))
+	{
+		return false;
+	}
+
+	World->TimeSeconds += PastTheHeldSecond;
+	Held.Brain->Think();
+	World->TimeSeconds += ACataclysmSuccubusCharacter::SoulfireWindUpSeconds + 0.05f;
+	Held.Brain->Think();
+	if (!TestEqual(TEXT("set-up: it has fired once"), Held.Brain->AbilitiesUsed, 1))
+	{
+		return false;
+	}
+
+	World->TimeSeconds += 0.5f * (Hurried + Ordinary);
+	const ECataclysmBrainAction Action = Held.Brain->Think();
+	TestEqual(FString::Printf(TEXT("**half way between the two intervals it begins its next bolt** (%s)"),
+							  *ActionName(Action)),
+			  static_cast<int32>(Action), static_cast<int32>(ECataclysmBrainAction::WindingUp));
+	TestEqual(TEXT("**and has struck no plain blow**"), Held.Brain->AttacksOrdered, 0);
 	return true;
 }
 

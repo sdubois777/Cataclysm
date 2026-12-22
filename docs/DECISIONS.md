@@ -165,9 +165,8 @@ character's state already, so the row's condition is judged. `CONDITIONED_STATS_
   step. This is the code they need, with tests that hold the ten rows' parameters by hand.
 - **Not built in Unreal when this was written.** The Python tests of the new parameters had passed; no automation test had
   run.
-- **Nobody has seen the falling moon or the new drawing.** A test can only count that a drawing was asked for.
-- **An area wider than 8 metres is drawn at 8.** That limit is the existing effect's (`UCataclysmStrikeEffect::MaximumScale`)
-  and was left alone. No Way Out strikes a 10 metre area, so its last 2 metres will strike without being drawn.
+- **Nobody has seen the falling moon, the new drawing, or a strike drawn wider than 8 metres.** A test can only count that
+  a drawing was asked for, and at what size.
 
 **THE OWNER'S WORDS, 2026-12-21.** On the ten drafted skills for the Staff and the Warhammer: "those skills look like
 they're gonna be a lot of fun. Are the rest for the other weapons available to void being designed?" They are built as
@@ -189,6 +188,15 @@ nothing.
 caster and a burst on each enemy it struck, and nothing at the point, so one that struck nobody showed nothing there. This
 reaches four skills already in the game: Grasping Dead (Death Staff), Compel (Demonic Staff), Suppressing Fire (War Crossbow)
 and Worldbreaker (War Warhammer).
+
+**And every area is now drawn at the size it has.** The effect that draws a strike stopped at 8 metres. That was a guard
+against a mistyped row, set on 2026-08-22 when the widest strike was 7 metres, and the skills written since grew past it:
+thirteen strikes in the game reach further and were drawn at 8, Extinction (15 metres), The Gathering and Requiem (14) among
+them. No Way Out, at 10, would have been the fourteenth. The coordinating session asked for the true size, because a player
+would learn a wrong one. The limit is now 100 metres, which Extinction reaches only with its area more than six times as
+wide. The ring drawn on ground that does not hurt the player had the same kind of limit at 12 metres and has the same new
+one: the Carrion Feast altar's 15 metre circle was drawn at 12. `tools/tests/test_drawn_area_limits.py` reads every skill's
+radius against both limits.
 
 **JUDGEMENTS, each labelled as one, for the owner to change after playing.**
 1. **Fault's second blow is dealt at the first one's figures**: its damage increases, the share of health it cost, how far the
@@ -753,8 +761,8 @@ it just doesn't fire." A press attacked only with the cursor exactly on a creatu
 any other press did nothing.
 
 **The rules, the same for every weapon.**
-1. A press within 1 m of an enemy's body, along the floor, is a press on that enemy. Between two it is the nearer. The
-   name of a drop or of a floor object under the cursor is taken first.
+1. A press within 1 m of an enemy's body, along the floor, is a press on that enemy. Between two it is the nearer. With
+   the cursor beside an enemy and not on it, the name of a drop or of a floor object under the cursor is taken first.
 2. Under keyboard movement a press on open ground attacks toward the cursor, and holding the button keeps attacking toward
    wherever the cursor then points.
 3. Under mouse movement a press on open ground is still a walk. With the stand-still key held it attacks toward the
@@ -783,7 +791,18 @@ within a metre of one of them. War's shield line stands 1.5 m from centre to cen
 walk begun on open ground and dragged there still steers through.
 
 **A held attack ends by itself** when a menu screen opens, the game pauses, the player dies or the controller lets go of
-the character (`EndTheHeldAttack`). Until this only letting the button go, or a new press, ended one.
+the character (`EndTheHeldAttack`). Until this only letting the button go, or a new press, ended one. If the button is
+still down when the game runs again after a pause, the engine reports a new press and the attack starts again, as it
+already did for a held skill key.
+
+**Two faults in this were found by reading it a second time, before it was compiled.**
+- A mouse button let go of while a screen held the pause was never reported to the engine (`InputKey` had taken it since
+  2026-12-13), which counted it as still down. When the screen closed, the engine reported a new press. With this change
+  that would have been an endless attack toward the cursor. The release now goes on to the engine. It was already a fault
+  for the right button, whose skill was used by itself until the button was pressed and let go of again.
+- On the first paused frame the engine reports a held button's action as completed, and the controller read that as the
+  player letting go: an attack held on an enemy became a click on it, and the character went on to it after the pause. It
+  now ends the attack.
 
 ### A charge lane, a cone sweep and a reach area show their whole edge from the start (#553)
 
@@ -819,17 +838,24 @@ packaged game's log will show whether the count falls.
 
 **The fault.** A reading that is exactly on a step can be held as a hair under it, 9.999999 for 10, and rounding down
 then paid one step too few. **All 22 places** in the stat pipeline that count whole steps now go through one function that
-allows a ten-thousandth of a step.
+allows a ten-thousandth of a step, and never more than half a unit of what is counted: a ten-thousandth of a step of
+100,000 kills is 10 kills.
 
 ### Tests
 
-Six new, and two extended. `Cataclysm.HeldTables.`, one: every table is held after it is loaded. `Cataclysm.StatPipeline.`,
-one: a reading a hair under a step counts as on it. `Cataclysm.BasicReach.`, three: a press beside an enemy; a press on open
-ground under keyboard movement; the same under mouse movement, with and without the stand-still key. The basic gadget's
-click test also presses open ground. `Cataclysm.Telegraph.`, one: the outline of a lane, a cone and a reach area is drawn
-round its edge, opaque at a clock of 100 seconds, above the floor, and nowhere inside; the test of the designed colours now
-reads a lane's strips. **The tests are told where the cursor is; the trace that finds it in play, and the walk
-a press orders, are not driven.**
+Eleven new, and two extended.
+- `Cataclysm.HeldTables.`, one: every table is held after it is loaded.
+- `Cataclysm.StatPipeline.`, one: a reading a hair under a step counts as on it.
+- `Cataclysm.BasicReach.`, six: a press beside an enemy; a press on open ground under keyboard movement; the same under
+  mouse movement, with and without the stand-still key; a press between two enemies 2.5 m apart; a held attack ended by a
+  screen, a pause and the player's death; and a click on an enemy beside a screen already open.
+- `Cataclysm.Pause.`, two, with real keys: a mouse button let go of while a screen pauses the dungeon; and an attack held
+  on an enemy as the game pauses.
+- `Cataclysm.Telegraph.`, one: the outline of a lane, a cone and a reach area is drawn round its edge, opaque at a clock of
+  100 seconds, above the floor, and nowhere inside.
+- The basic gadget's click test also presses open ground, and the test of the designed colours now reads a lane's strips.
+
+**The tests are told where the cursor is; the trace that finds it in play, and the walk a press orders, are not driven.**
 
 ---
 
@@ -855,7 +881,9 @@ Singularity Well, left its fire on a line it never flew.
 **What was built.** The shot records each corner of its flight (`ACataclysmProjectile::PathFlown`). One patch is laid along
 each straight piece, and a minion within the shot's width of any piece is set off once. The patches of one shot damage an
 enemy once a second between them, through the rule the patches of one cast already follow, so an enemy standing where two
-pieces meet is not burned twice. A shot that flew straight out and back leaves one patch, as before.
+pieces meet is not burned twice. A shot that flew straight out and back leaves one patch, as before. **Only the damage is
+shared.** An enchantment that gives the ground an ailment or a stagger lays it from each piece; a second one of either only
+refreshes the first.
 
 **The way back counts where it is a different line from the way out:** after a glance, after a bend, or to a thrower who
 has moved. A judgement: Emberhurl's text says "leaving its flight path burning", and the return is part of its flight.
@@ -903,8 +931,9 @@ in a row are drawn on all sides. The first is still drawn where the player aimed
 
 ### Tests
 
-Seven new: `Cataclysm.ShotPath.`, three (a pierced shot bent by a well burns where it flew and not on the straight line; a
-glancing shot sets off the minions on its way and no other; an enemy where two pieces meet is burned once a second); two in
+Eight new: `Cataclysm.ShotPath.`, four (a pierced shot bent by a well burns where it flew and not on the straight line; a
+glancing shot sets off the minions on its way and no other; an enemy where two pieces meet is burned once a second; a shot
+that flies on past where it turned, to a thrower ahead of it, burns that part too); two in
 `Cataclysm.BallistaFan.`; one in `Cataclysm.WarSkills.` with Impaler as its control; one in `Cataclysm.Effects.` with a cone
 as its control. **The last reads the direction the slash was asked for. No test can see it drawn.**
 
@@ -940,12 +969,13 @@ as built.**
 
 **Its basic attack only.** A thrall whose basic attack is an ability with a wind-up (a Succubus's Soulfire) begins that
 and is no longer walked out of it. A charge, a leap or any other ability is not used, because it would carry on after a
-way had opened.
+way had opened. Beside its commander's Quarry, which it attacks 1.3 times as often, it casts at that rate.
 
-**Tests**, `Cataclysm.MinionHeldBack.`, five: a held Imp attacks after a second and stops once it has moved; a walking one
+**Tests**, `Cataclysm.MinionHeldBack.`, six: a held Imp attacks after a second and stops once it has moved; a walking one
 attacks nobody (control); one held with nobody in reach only walks back (control); a held Skeletal Mage casts at an enemy
-six metres off; a held Succubus thrall fires the bolt it began. **No test here blocks a minion with bodies.** A minion
-that is not moved between two thinking passes is what a blocked one looks like to its brain.
+six metres off; a held Succubus thrall fires the bolt it began; and beside its commander's Quarry she begins the next one
+sooner and strikes no plain blow. **No test here blocks a minion with bodies.** A minion that is not moved between two
+thinking passes is what a blocked one looks like to its brain.
 
 ### The Gatekeeper's called Imps hit, and have an Imp's health (#3040)
 
@@ -1018,7 +1048,7 @@ and fails on the next one.
 ## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
 
 **SAID FIRST.**
-- **Nobody has played it.** Its Unreal evidence is in the pull request; this entry records the ruling and the shape.
+- **Nobody has played it.** What was run is under EVIDENCE.
 - **The description says so.** The design workbook's Enemy Modifiers sheet, Thorns of Glass, now ends
   "It cannot kill you, and its damage to you is never delayed or turned into Bleeding."
   (`tools/apply_thorns_cannot_kill_2026_12_21.py`), and `game/Data/EnemyModifiers.csv` carries it.
@@ -1076,7 +1106,21 @@ drawback the player chose to wear.
 - `AStrikeBackOnAPlayerWhoseDamageIsDelayedLandsAtOnceAndLeavesOne`
 - `AStrikeBackOnAPlayerTurningDamageIntoBleedingLandsAtOnceAndLeavesOne`
 
-Their run and the guard proofs are recorded in the pull request.
+Measured on 2026-12-21 at `983e97499`, the commit that holds the rebuilt `DT_EnemyModifiers`:
+- `Cataclysm.ThornsOfGlass.`: "19 tests performed, 19 succeeded, 0 failed". `Cataclysm.AnswersHitsOnly.`: "10 tests
+  performed, 10 succeeded, 0 failed".
+- The whole suite, in four editors: "8123 tests performed, 8123 succeeded, 0 failed", of which 104 skipped part of what
+  they check, none of them in those two groups; "8123 performed, gap 0".
+- Three guard proofs. In each, exactly the tests predicted failed with the break in, and all 19 passed with it out:
+
+| What was broken | Tests that failed |
+|---|---|
+| The strike-back is not marked `bCannotKillThePlayer` | 5: the first, third, fourth, sixth and seventh above |
+| The save asks for any body rather than the player | 1: `AMinionCanStillBeKilledByAStrikeBack` |
+| The blow is turned into bleeding and delayed like any other | 2: the sixth and seventh above |
+
+**NOT PROVED.** No guard proof covers the ailment half; its test's control is an ordinary blow by the same creature, which
+does lay a bleed. No test covers the drawback under KNOWN AND LEFT.
 
 ---
 
@@ -1247,13 +1291,23 @@ desktop, so every branch waits for the whole run of the one before it.
 | What a filter picks | Every test whose full name holds it anywhere, whatever the case | Measured: that rule gives exactly the tests each of four editors ran. `CLAUDE.md` said "prefix". `Cataclysm.A`, `Cataclysm.I` and `Cataclysm.T` also picked eight tests of `Cataclysm.CreatureCataclysm.` |
 | What proves the division complete | After the run, every declared name and every name in the engine's own list must have run exactly once | A check of the plan alone passed the division that ran 8 tests twice |
 | A crashed editor | The whole run has no count and fails | Otherwise a shorter run reads as a pass |
+| A run in one editor, and a narrower prefix | The declared names are compared with the tests that ran there too | Less than 18,400 MB of free memory makes the plain command run in one editor by itself, and a declared test that did not run then left the exit code at 0. A review the same day found it |
+| The code an editor ends with | Any other than 0 fails the run | An editor that crashes after its last test has every result in its log, so nothing else shows it; the same review. Measured the same day: an editor with 12 failed tests of 815 ended with 0, and so did two whose 285 tests all passed |
+| Names that cannot all run | A name declared more than once, a declared name without `Cataclysm` in it, and a group of several that ran no test each fail the run | The same review: a test never ran, and the exit code was 0 |
 | How many editors | 4, fewer when less than 6,200 MB for each and 6,000 MB besides are free | 4 is what was measured. From 4 to 6 could save about 2 minutes, and other sessions use the desktop |
-| Guard proofs and narrower prefixes | One editor, as before | Their results are read from one log, and each editor takes about 28 seconds to reach its first test |
+| Guard proofs and narrower prefixes | One editor, as before | Their results are read from one log, and an editor takes about 15 seconds to reach its first test when it starts alone, 16 to 30 when four start together |
 | Making single tests faster | None changed | None could be made faster by a change that is plainly equivalent and stays out of game code |
+
+**A SENTENCE IN THE TEXT OF #3489 MISLEADS.** It says that up to about 500 s of the run in one editor passed before log
+lines about Paragon art that is not on the disk, and that each creature looks for the missing files again. Counted again
+from the same log, it is 396 s before 671,976 such lines. That is the time from each line back to the line before it. It
+also holds the rest of creating the creature and the test's own work, so it is no estimate of what looking for the files
+costs. That had not been measured when this was written.
 
 **Affects:** the new `tools/unreal_parallel.py`, `tools/unreal_test_times.json` and
 `tools/tests/test_unreal_parallel.py`; `tools/unreal_build.py` (the `tests` command, `--processes`, the declared count,
-the `Group` lines); `tools/tests/conftest.py`, where no Python test can start an editor; `CLAUDE.md`; `.gitignore`.
+the `Group` lines); `tools/tests/conftest.py`, so that no Python test can start an editor that runs the automation tests;
+`CLAUDE.md`; `.gitignore`.
 
 ---
 

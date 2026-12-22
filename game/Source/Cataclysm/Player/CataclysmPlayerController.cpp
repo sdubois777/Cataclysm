@@ -541,7 +541,9 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 		{
 			PausedAbilities->ClearAbilityInput();
 		}
-		EndTheHeldAttack(); // As the skill keys above: an attack held into a pause does not go on after it.
+		// AND OF AN ATTACK THE LEFT BUTTON HOLDS, as of the skill keys above. `Input_MoveToCursorReleased` has already ended
+		// it if the engine reported the button's action completed, which it does on the first paused frame.
+		EndTheHeldAttack();
 		bSteeredByAKeyThisFrame = false;
 		RefreshGroundItemHover();
 		Super::PostProcessInput(DeltaTime, bGamePaused);
@@ -662,12 +664,15 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 		}
 	}
 
-	// A MENU SCREEN OPENED WITHOUT A PAUSE, outside a dungeon, AND THE PLAYER'S DEATH END A HELD ATTACK AS A PAUSE DOES.
-	// Issue #2949. BEFORE `UpdatePendingAttack`, so the frame the screen opens on starts no swing.
-	if (IsAMenuScreenOpen() || UCataclysmSkillEffects::IsDead(GetPawn()))
+	// A MENU SCREEN THAT OPENS AND THE PLAYER'S DEATH END A HELD ATTACK AS A PAUSE DOES. Issue #2949. BEFORE
+	// `UpdatePendingAttack`, so the frame the screen opens on starts no swing. ONLY THE FRAME IT OPENS ON: outside a dungeon
+	// a screen pauses nothing, and a click on an enemy beside an open one is still an order to walk there and strike.
+	const bool bMenuScreenIsOpen = IsAMenuScreenOpen();
+	if ((bMenuScreenIsOpen && !bMenuScreenWasOpen) || UCataclysmSkillEffects::IsDead(GetPawn()))
 	{
 		EndTheHeldAttack();
 	}
+	bMenuScreenWasOpen = bMenuScreenIsOpen;
 
 	UpdatePendingPickup();
 	UpdatePendingObject();
@@ -888,10 +893,19 @@ bool ACataclysmPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		// THE MOUSE BUTTONS. A press acts only where the running game's would: a left press on a skill box on the
 		// heads-up bar opens the skill screen on that key, as `Input_MoveToCursorStarted` does, asked first for the
 		// reason it gives; a press on the open inventory is the inventory's (`CursorIsOverInterface`, as
-		// `Input_MoveToCursorStarted` and `Input_AbilitySlotPressed` ask). A release, and a press anywhere else, is
-		// taken and does nothing, so a click on the world while paused moves nothing and attacks nothing.
+		// `Input_MoveToCursorStarted` and `Input_AbilitySlotPressed` ask). A press anywhere else is taken and does nothing,
+		// so a click on the world while paused moves nothing and attacks nothing.
+		//
+		// A RELEASE GOES ON TO THE ENGINE, which counts the keys that are down and starts nothing on one coming up. Until
+		// 2026-12-21 it was taken here too: a button pressed before the screen opened and let go of over it stayed down for
+		// the engine, which reported it as a new press when the screen closed, so the character attacked, or used the right
+		// button's skill, by itself.
 		if (Params.Key == EKeys::LeftMouseButton || Params.Key == EKeys::RightMouseButton)
 		{
+			if (Params.Event == IE_Released)
+			{
+				return Super::InputKey(Params);
+			}
 			if (bPress)
 			{
 				const bool bLeft = Params.Key == EKeys::LeftMouseButton;
@@ -2727,6 +2741,15 @@ void ACataclysmPlayerController::Input_MoveToCursorReleased()
 		bPressBeganOnInterface = false;
 		FollowTime = 0.0f;
 		return;
+	}
+
+	// WHILE PAUSED THIS IS NOT THE PLAYER LETTING GO. No action here triggers while paused (`bTriggerWhenPaused` on the
+	// asset), so the engine reports a held one completed on the first paused frame, the button still down or not. Read as a
+	// release, it would make an attack held on an enemy a click on it, whose order stands, and the character would go on to
+	// it after the pause. So the attack ends instead. A button still down when the game runs again is a new press.
+	if (IsPaused())
+	{
+		EndTheHeldAttack();
 	}
 
 	// THE PRESS WAS AN ATTACK TOWARD THE CURSOR, so releasing it ends that attack and orders nothing. Issue #2949. And
