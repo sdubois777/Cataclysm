@@ -130,9 +130,6 @@ public:
 	const TArray<FCataclysmForgeAffixChangeAction>& AffixChangeActionsShown() const { return ShownAffixChangeActions; }
 	void ClickAffixChangeActionForTests(FName ButtonName) { HandleActionClicked(ButtonName); }
 
-	/** The affix the chooser shows, by its place among those the piece can take. It is added at its lowest tier (#2919). */
-	int32 AddAffixChosenForTests() const { return AddAffixChosen; }
-
 	/** THE ADD-AN-AFFIX LIST (2026-12-18, the owner's request): whether it is open in the actions column, its rows, the
 	 *  affix chosen from it (None for none), and a press of the add row or of a row of the list, by the handler. */
 	bool IsAddAffixListOpen() const { return bAddAffixListOpen; }
