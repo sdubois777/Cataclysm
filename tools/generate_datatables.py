@@ -7268,6 +7268,11 @@ CONDITIONS = {
     # the same thing on both sides of a fight.
     "not_attacked_for_seconds": (0.0, 60.0, "a number of seconds"),
 
+    # THE BLOW IT TOOK IS THIS ONE: "while no enemy has hit you in the last 3
+    # seconds", the Avatar of Madness' Quiet Corner (2026-12-22), also AT LEAST,
+    # and met by a character nobody has hit yet.
+    "not_hit_for_seconds": (0.0, 60.0, "a number of seconds"),
+
     # "You take 25% less damage from enemies more than 6 metres away from you"
     # is `attacker_beyond_metres` with 6. Standing Apart, the Ritualist's
     # 100-point capstone third option, is the node.

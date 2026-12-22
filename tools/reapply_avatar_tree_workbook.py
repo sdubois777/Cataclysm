@@ -170,7 +170,7 @@ NODES: tuple[Node, ...] = (
     Node(AVATAR + "basic_d_a1", "Wild Swings", (R("damage_reduction", "flat", 1.5, cond="opponent_is_mad"),)),
     # QUIET CORNER: health regeneration for each whole 100 of maximum health, as the Singularity's Warm Core is.
     Node(AVATAR + "basic_d_a2", "Quiet Corner",
-         (R("health_regen", "flat", 0.25, scale="max_health", step=100, cond="not_attacked_for_seconds", cond_value=3),)),
+         (R("health_regen", "flat", 0.25, scale="max_health", step=100, cond="not_hit_for_seconds", cond_value=3),)),
     Node(AVATAR + "basic_d_b0", "Bad Aim",
          (R("damage_reduction", "flat", 1.5, cond="hit_is_ranged_attack"),
           R("damage_reduction", "flat", 1.5, cond="hit_is_spell"))),

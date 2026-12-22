@@ -2374,6 +2374,14 @@ enum class ECataclysmStatCondition : uint8
 	/** Another enemy stands within `ConditionValue` metres of the character struck. The Avatar of Madness' Close Quarters. */
 	TargetHasAnotherEnemyWithinMetres
 		UMETA(DisplayName = "Target Has Another Enemy Within Metres"),
+
+	/**
+	 * No enemy has hit the character for at least `ConditionValue` seconds: "while no enemy has hit you in the last 3 seconds",
+	 * the Avatar of Madness' Quiet Corner. MET BY A CHARACTER NOBODY HAS HIT YET. A hit is what `NoteHitTaken` counts, an
+	 * evaded or blocked one included; a tick is none. `NotAttackedForSeconds` is another question: the character's OWN attack.
+	 */
+	NotHitForSeconds
+		UMETA(DisplayName = "Not Hit For Seconds"),
 };
 
 /**
@@ -7088,7 +7096,7 @@ public:
 	 *
 	 * FOR A TEST THAT HAS TO COVER ALL OF THEM RATHER THAN A LIST WRITTEN OUT
 	 * TWICE. A test naming the conditions by hand passes for ever after somebody
-	 * adds a hundred-and-forty-third, which is the drift that put the passive tree eight
+	 * adds a hundred-and-forty-fourth, which is the drift that put the passive tree eight
 	 * names behind this table in the first place.
 	 */
 	static void AllConditionNames(TArray<FString>& OutNames);
@@ -7106,7 +7114,7 @@ public:
 	 * Whether a condition compares `ConditionValue` against anything.
 	 * Issue #1581.
 	 *
-	 * SEVENTY OF THE HUNDRED-AND-FORTY-TWO COMPARE NOTHING. They are the case labels
+	 * SEVENTY OF THE HUNDRED-AND-FORTY-THREE COMPARE NOTHING. They are the case labels
 	 * before the first `return false;` in `ConditionTakesAValue`, and this
 	 * sentence no longer lists them by hand: the hand list rotted with the
 	 * count. Both numbers are read out of the code by

@@ -15,6 +15,7 @@
 #include "AbilitySystem/CataclysmRuntimeEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Cataclysm.h"
@@ -377,8 +378,9 @@ namespace
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(By));
 		const FCataclysmAilmentKind* const Madness = UCataclysmAilments::KindNamed(TEXT("Madness"));
 		const float Within = UCataclysmMadness::StatOf(Theirs, UCataclysmMadness::KillMaddensWithinMetresStat);
-		if (Chance <= 0.0f || Within <= 0.0f || !Madness || !UCataclysmMadnessSpread::HitsMaddenByChance(Theirs) || !UCataclysmSkillEffects::IsDead(Killed)
-			|| !UCataclysmTargeting::IsHostileTo(Killed, By))
+		// THE SIDES ASKED OF `UCataclysmTeams`: `UCataclysmTargeting::IsHostileTo` says no of everything dead.
+		if (Within <= 0.0f || !Madness || !UCataclysmMadnessSpread::HitsMaddenByChance(Theirs)
+			|| !UCataclysmSkillEffects::IsDead(Killed) || UCataclysmTeams::AttitudeBetween(By, Killed) != ETeamAttitude::Hostile)
 		{
 			return false;
 		}
@@ -386,7 +388,7 @@ namespace
 		{
 			Chance += UCataclysmMadness::StatOf(Theirs, UCataclysmMadness::ChanceOnCriticalStrikesStat, Killed);
 		}
-		if (Chance < UCataclysmAilments::ChanceCap && AilmentRoll(HitOf) >= Chance)
+		if (Chance <= 0.0f || (Chance < UCataclysmAilments::ChanceCap && AilmentRoll(HitOf) >= Chance))
 		{
 			return false;
 		}
@@ -830,6 +832,14 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 			continue;
 		}
 
+		// STRAIGHT TO THE HEAD: a critical strike has more chance to madden. Asked here, because whether a hit is one is not
+		// known where its chances are worked out. BEFORE A TOTAL OF NOUGHT IS LEFT OUT: it may be all the chance there is.
+		if (bCritical && Kind.Shape == EShape::AtItsRowsDuration)
+		{
+			Total += UCataclysmMadness::StatOf(
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(AppliedBy)),
+				UCataclysmMadness::ChanceOnCriticalStrikesStat, Defender);
+		}
 		// STEADY VOICE: "your hits no longer madden by chance", whatever gave the chance.
 		if (Total <= 0.0f
 			|| (Kind.Shape == EShape::AtItsRowsDuration
@@ -837,14 +847,6 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 					Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(AppliedBy)))))
 		{
 			continue;
-		}
-		// STRAIGHT TO THE HEAD: a critical strike has more chance to madden. Asked here, because whether a hit is one is not
-		// known where its chances are worked out.
-		if (bCritical && Kind.Shape == EShape::AtItsRowsDuration)
-		{
-			Total += UCataclysmMadness::StatOf(
-				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(AppliedBy)),
-				UCataclysmMadness::ChanceOnCriticalStrikesStat, Defender);
 		}
 		// A BLEED ONLY FROM A BLOW THAT REACHED HEALTH: "bleed should be the only ailment that doesn't apply against
 		// energy shield" (the owner, 2026-11-26).
