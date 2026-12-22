@@ -223,7 +223,9 @@ void ACataclysmDressedCreatureCharacter::UpdateLoopingAnimation()
 			return;
 		}
 		UCataclysmCreatureAnimInstance::StopOneShots(MeshComponent);
-		OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds());
+		// NOUGHT AND NOT NOW: the world's time is a double, and its `float` can be a little later than now, so the clip would
+		// count as playing for one more step.
+		OneShotEndsAtSeconds = 0.0f;
 	}
 	UAnimSequence* Wanted = bMoving ? JogAnimation.Get() : IdleAnimation.Get();
 	if (!Wanted || Wanted == CurrentLoopingAnimation)

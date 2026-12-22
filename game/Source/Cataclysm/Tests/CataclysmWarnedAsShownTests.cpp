@@ -149,6 +149,15 @@ bool FCataclysmWalksOutOfItsClipTest::RunTest(const FString&)
 		return false;
 	}
 
+	// A TIME WHOSE `float` IS A LITTLE LATER THAN IT IS. A clip ended by writing down that `float` counts as playing for one
+	// more step: the Rift Duelist's did, in the first whole run of the second joined branch (2026-12-21).
+	World->TimeSeconds = 0.1;
+	if (!TestTrue(TEXT("set-up: the world's time is later as a float than it is"),
+				  static_cast<float>(World->GetTimeSeconds()) > World->GetTimeSeconds()))
+	{
+		return false;
+	}
+
 	/** Whether `Playing` still plays after one frame at `Speed`, when it is the clip of `Ability` or a hit reaction. */
 	const auto StillPlaysAfterAFrame = [World, Clip](ACataclysmDressedCreatureCharacter* Creature, int32 Ability,
 													 UAnimSequence* Playing, float Speed)
