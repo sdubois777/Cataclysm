@@ -664,8 +664,8 @@ bool FCataclysmHexOfCindersCopySplashTest::RunTest(const FString&)
 		{TEXT("CONTROL, copied by Malefice without the row"), EWay::Malefice, false},
 	};
 	FCataclysmWeaponSkill HexRow;
-	if (!TestTrue(TEXT("set-up: Hex of Cinders is found by its name"),
-				  UCataclysmTriggeredSkill::FindSkillRowNamed(FName(TEXT("Hex of Cinders")), TEXT("Demonic"), HexRow)))
+	if (!TestTrue(TEXT("set-up: Hex of Cinders is found by its row's key"),
+				  UCataclysmTriggeredSkill::FindSkillRowNamed(FName(TEXT("Demonic_Wand_Support")), TEXT("Demonic"), HexRow)))
 	{
 		return false;
 	}
