@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -173,7 +174,10 @@ namespace CataclysmSaboteurTreeEditTest
 						FGameplayTag::RequestGameplayTag(FName(Each.RequiredTag), /*ErrorIfNotFound=*/false));
 				}
 				FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(Each.Stat));
-				Line.Base = 0.0f;
+				// HOW WIDE A SKILL REACHES AND HOW LONG DAMAGE OVER TIME LASTS ARE PERCENTAGES OF THE SKILL'S OWN, so their line
+				// starts at 100 as a real character's does. On nought no increase counts: nothing is reached, nothing lasts.
+				const FString Stat(Each.Stat);
+				Line.Base = Stat == TEXT("area_of_effect") || Stat == TEXT("dot_duration") ? 100.0f : 0.0f;
 				Line.Modifiers.Add(Row);
 			}
 			System->SetStatInputs(MoveTemp(Stats));
@@ -2212,7 +2216,10 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditArmyOfOneTest,
 	const float Cast = TreeEditTakenFrom(Southern);
 	if (TestTrue(*FString::Printf(TEXT("set-up: its cast takes %.2f"), Cast), Cast > 0.0f))
 	{
-		TestEqual(TEXT("a quarter of it is struck too"), TreeEditTakenFrom(Next) - ByStrikes, 0.25f * Cast, 0.001f * Cast);
+		// THE WHIP'S 10% MORE TO HEALTH IS NOT IN IT: a slashing weapon's bonus belongs to the blow that reaches the health,
+		// and the player's strike carries no weapon's. A turret's hit above has none.
+		const float Hit = Cast / (1.0f + UCataclysmDamageCalculation::SubtypeBonus / 100.0f);
+		TestEqual(TEXT("a quarter of the hit is struck too"), TreeEditTakenFrom(Next) - ByStrikes, 0.25f * Hit, 0.001f * Hit);
 	}
 
 	// CONTROL: the row that no strike fired is fired by a blow of the player's own.
