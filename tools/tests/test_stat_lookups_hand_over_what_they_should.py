@@ -1939,6 +1939,30 @@ INVENTORY = {
         "tags before the swing's blow; it is the tear's own figure, and each "
         "enemy the tear strikes is priced by `ApplyHit`",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeOntoOneArmouredPercentPerOtherStat), SkillTags, 0.0f'):
+        "how much more a swing turned onto one heavily armoured enemy deals it "
+        "for each of the others (Sundering Arc's skill enchantment, "
+        "WAR-GAX-H-6, 2026-12-21), asked with the skill's tags once the swing "
+        "knows whom it would strike, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeMoreToTheDownedPercentStat), SkillTags, 0.0f'):
+        "how much more a blow deals an enemy that is knocked down, once a "
+        "knockdown (Molten Crush's skill enchantment, DEM-HAM-H-5, "
+        "2026-12-21), asked with the skill's tags; who is on the floor is "
+        "asked of the enemy by the caller, and a crush no worn row changes "
+        "never asks",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeKeepsDownLongerSecondsStat), SkillTags, 0.0f'):
+        "for how much longer a swing keeps an enemy down that is knocked down "
+        "(the same enchantment), asked with the skill's tags before the "
+        "swing's blows; it is a time and no blow's figure",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(TrapCutsEachForSecondsStat), SkillTags, 0.0f'):
+        "for how many seconds the trap a skill places stands for each enemy "
+        "once, and whether it stands so at all (Gut Wire's skill enchantment, "
+        "WAR-DAG-H-2, 2026-12-21), asked with the skill's tags as the trap is "
+        "placed, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(CashInDealtToStruckPercentStat), SkillTags, 0.0f'):
         "the share of a cash-in the enemy struck loses as well (Quietus's "
         "skill enchantment, DTH-FST-U-1, 2026-12-21), asked with the skill's "

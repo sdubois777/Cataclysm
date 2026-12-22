@@ -7479,6 +7479,13 @@ public:
 	TWeakObjectPtr<AActor> SkillTrapRaisingItsTrigger;
 
 	/**
+	 * The knockdown on this character that a strike has already been asked to lengthen, so it is asked once each time this
+	 * character is knocked down (`UCataclysmSkillEffects::KeepKnockedDownLonger`, Molten Crush's DEM-HAM-H-5, 2026-12-21). A
+	 * later knockdown is another effect and has another handle.
+	 */
+	FActiveGameplayEffectHandle KnockdownKeptLonger;
+
+	/**
 	 * A blow of the trap `CastBy` names has landed on `Struck`, taking `DealtToHealth` (and `Landed` in all, its shield's
 	 * part included, when the caller gives it): if a slow waits for it and the blow dealt more than nought (the owner's
 	 * ruling of 2026-11-26; a tenth of maximum health, #917, until then), lay the slow and stop waiting. Whether a slow was laid. Asked by

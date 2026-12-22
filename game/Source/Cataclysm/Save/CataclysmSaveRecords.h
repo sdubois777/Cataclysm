@@ -1277,6 +1277,15 @@ struct CATACLYSM_API FCataclysmSavedMinion
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bSkillTrapOwnRowIsALeftTrap = false;
 
+	/**
+	 * Whether a worn row keeps that trap standing for each enemy once, instead of being used up by the first
+	 * (`ACataclysmMinion::StayForEachEnemyOnce`, Gut Wire's WAR-DAG-H-2, 2026-12-21): its own row does not say so. NO
+	 * VERSION OF ITS OWN: a file written before it reads as false, which every such trap was. WHOM IT HAS CUT IS NOT KEPT, as
+	 * it is not for the trap Vanishing Trap leaves, so a loaded one may cut an enemy a second time.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bSkillTrapStaysForEach = false;
+
 	/** Gadgets bolted onto it: each held attack's slot and figure, and how many gadgets it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<ECataclysmAbilitySlot> BoltedAttackSlots;

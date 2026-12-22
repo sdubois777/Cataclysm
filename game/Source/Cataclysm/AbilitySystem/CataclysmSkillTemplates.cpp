@@ -73,6 +73,8 @@
 #include "Character/CataclysmPlayerCharacter.h"
 // For a thrall's Compel strike, ordered as a rule's. Issue #783.
 #include "Character/CataclysmEnemyCharacter.h"
+// For which enemy in Sundering Arc is heavily armoured (WAR-GAX-H-6, 2026-12-21).
+#include "Dungeon/CataclysmEnemyStrength.h"
 // For the target a minion's brain chooses, which Mercy Stroke's skill enchantment strikes (DTH-SW-H-3).
 #include "Character/CataclysmEnemyController.h"
 // For Hollow Step's step out of an enemy's body: the capsules' radii (the Death trees' slice C6e).
@@ -749,6 +751,59 @@ void UCataclysmStrikeSkill::TearTheWeaponOutOf(AActor* Pinned, const FVector& St
 	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' was torn out of %s, striking %d for %.0f%% weapon damage."), *SkillName,
 		   *GetNameSafe(Pinned), Struck, Percent);
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikeOntoOneArmouredPercentPerOtherStat =
+	TEXT("strike_onto_one_armoured_percent_per_other");
+
+float UCataclysmStrikeSkill::OntoOneArmouredPercentPerOther() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, so the row reaches Sundering Arc and no other skill. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine
+		? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeOntoOneArmouredPercentPerOtherStat), SkillTags, 0.0f))
+		: 0.0f;
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikeMoreToTheDownedPercentStat = TEXT("strike_more_to_the_downed_percent");
+const TCHAR* UCataclysmStrikeSkill::StrikeKeepsDownLongerSecondsStat = TEXT("strike_keeps_down_longer_seconds");
+
+float UCataclysmStrikeSkill::MoreToTheDownedPercent() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, so the row reaches Molten Crush and no other skill. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeMoreToTheDownedPercentStat), SkillTags, 0.0f))
+				: 0.0f;
+}
+
+float UCataclysmStrikeSkill::KeepsDownLongerSeconds() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, as the one above. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeKeepsDownLongerSecondsStat), SkillTags, 0.0f))
+				: 0.0f;
+}
+
+bool UCataclysmStrikeSkill::LeavesTheKnockbackOff(const AActor* Target) const
+{
+	return Target && FoundDownThisSwing.Contains(Target);
+}
+
+float UCataclysmStrikeSkill::MoreDamageMultiplierAgainst(const AActor* Target) const
+{
+	float Multiplier = 1.0f;
+	if (Target && StruckAlone.Get() == Target)
+	{
+		Multiplier *= 1.0f + MoreToTheOneStruckAlonePercent / 100.0f;
+	}
+	if (Target && FoundDownThisSwing.Contains(Target))
+	{
+		Multiplier *= 1.0f + MoreToTheDownedPercent() / 100.0f;
+	}
+	return Multiplier;
 }
 
 const TCHAR* UCataclysmStrikeSkill::CashInDealtToStruckPercentStat = TEXT("cash_in_dealt_to_struck_percent");
@@ -2051,6 +2106,11 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	bRearBlowLandedThisSwing = false;
 	StruckThisSwing.Reset();
 	MovedBehindLastSwing.Reset();
+	// AND TURNED ONTO NOBODY, WITH NOBODY FOUND ON THE FLOOR (Sundering Arc's WAR-GAX-H-6 and Molten Crush's DEM-HAM-H-5,
+	// 2026-12-21).
+	StruckAlone.Reset();
+	MoreToTheOneStruckAlonePercent = 0.0f;
+	FoundDownThisSwing.Reset();
 
 	// Aimed at the cursor rather than at wherever the character happens to be
 	// facing. A top-down game gives the player no other way to point a cone.
@@ -2183,6 +2243,24 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// AND NOBODY ANOTHER CAST OF ITS VOLLEY STRUCK, among those the parts above added (2026-12-21): before the hauls, and
 	// before the fires go out, so an enemy this cast may not strike keeps its fire.
 	LeaveOutWhomAnotherCastStruck(Targets);
+
+	// AND A SWING WITH A HEAVILY ARMOURED ENEMY IN IT STRIKES THAT ONE ALONE, WHEN A ROW SAYS SO, for more damage for each of
+	// the others (Sundering Arc's skill enchantment, WAR-GAX-H-6, 2026-12-21; `StrikeOntoOneArmouredPercentPerOtherStat`).
+	// Once everybody the swing would strike is known, and before anything is done to them. The nearest such enemy: the
+	// list is nearest first.
+	if (const float PerOther = OntoOneArmouredPercentPerOther(); PerOther > 0.0f)
+	{
+		AActor* const* const Armoured = Targets.FindByPredicate(
+			[](const AActor* Enemy) { return UCataclysmEnemyStrength::IsHeavilyArmoured(Enemy); });
+		if (Armoured)
+		{
+			AActor* const TheOne = *Armoured;
+			MoreToTheOneStruckAlonePercent = PerOther * static_cast<float>(Targets.Num() - 1);
+			StruckAlone = TheOne;
+			Targets.Reset();
+			Targets.Add(TheOne);
+		}
+	}
 
 	// AND A SWING A ROW HAULS ONE AT A TIME STRIKES NOBODY NOW: each enemy it caught is struck in turn, nearest first,
 	// over the row's seconds (Last Toll's skill enchantment, DTH-WHP-U-4, 2026-12-19). See
@@ -2318,6 +2396,21 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		}
 	}
 
+	// AND THE ENEMIES ON THE FLOOR AS THIS SWING STRIKES, WHEN A ROW DEALS THEM MORE AND KEEPS THEM THERE (Molten Crush's
+	// skill enchantment, DEM-HAM-H-5, 2026-12-21; `StrikeMoreToTheDownedPercentStat`). BEFORE THE BLOW, which reads them.
+	// Not one whose knockdown a strike has kept longer already: "once each time it is knocked down".
+	const float KeptDownLongerSeconds = KeepsDownLongerSeconds();
+	if (KeptDownLongerSeconds > 0.0f || MoreToTheDownedPercent() > 0.0f)
+	{
+		for (const AActor* Target : Targets)
+		{
+			if (UCataclysmSkillEffects::IsKnockedDownAndNotKeptLonger(Target))
+			{
+				FoundDownThisSwing.AddUnique(Target);
+			}
+		}
+	}
+
 	// The knockback goes with it. It used to be applied here, for Strikes only;
 	// issue #626 moved it into HitTargets so that every shape can shove, which
 	// is what making it a rider means.
@@ -2419,6 +2512,16 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	for (const TPair<AActor*, FVector>& Each : AlreadyPinned)
 	{
 		TearTheWeaponOutOf(Each.Key, Each.Value, TearPercent);
+	}
+
+	// AND EACH ENEMY FOUND ON THE FLOOR STAYS THERE LONGER, IF THE BLOW LANDED ON IT, WHEN A ROW SAYS SO, after the blow
+	// (DEM-HAM-H-5, 2026-12-21). See `StrikeKeepsDownLongerSecondsStat`.
+	for (AActor* Struck : Landed)
+	{
+		if (FoundDownThisSwing.Contains(Struck))
+		{
+			UCataclysmSkillEffects::KeepKnockedDownLonger(Self, Struck, KeptDownLongerSeconds);
+		}
 	}
 
 	// AND EACH ENEMY A SWING BEFORE THE FINAL HIT LANDED ON IS RECORDED, for a row that reaches it (WAR-GAX-U-5).

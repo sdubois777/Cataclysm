@@ -603,6 +603,7 @@
 				"bSkillTrapCastsItsOwnRow": true,
 				"SkillTrapOwnRow": "War_Dagger_Special",
 				"bSkillTrapOwnRowIsALeftTrap": true,
+				"bSkillTrapStaysForEach": true,
 				"BoltedAttackSlots": [
 					"Heavy"
 				],

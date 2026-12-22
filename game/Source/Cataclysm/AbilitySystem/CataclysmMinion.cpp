@@ -5236,8 +5236,20 @@ bool ACataclysmMinion::SkillTrapStrikesEachEnemyOnce() const
 
 bool ACataclysmMinion::SkillTrapHasStruck(const AActor* Enemy) const
 {
-	return Enemy && SkillTrapEnemiesStruck.ContainsByPredicate(
-		[Enemy](const TWeakObjectPtr<AActor>& Struck) { return Struck.Get() == Enemy; });
+	return Enemy
+		&& (SkillTrapEnemiesStruck.ContainsByPredicate(
+				[Enemy](const TWeakObjectPtr<AActor>& Struck) { return Struck.Get() == Enemy; })
+			|| !FCataclysmStruckOnce::MayStrike(WentOffTogetherWith.Get(), Enemy));
+}
+
+void ACataclysmMinion::StayForEachEnemyOnce()
+{
+	bSkillTrapStaysForEach = true;
+	SkillTrapOwnRow.Params.bTrapStrikesEach = true;
+	if (!WentOffTogetherWith.IsValid())
+	{
+		WentOffTogetherWith = MakeShared<FCataclysmStruckOnce>();
+	}
 }
 
 bool ACataclysmMinion::GoOffWhereItStands()

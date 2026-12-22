@@ -2090,8 +2090,20 @@ public:
 	/** The enemies a trap that strikes each once has struck, each once (P16). Empty for every other trap. Read by tests. */
 	TArray<TWeakObjectPtr<AActor>> SkillTrapEnemiesStruck;
 
-	/** Whether this trap has already struck `Enemy` (P16). */
+	/** Whether this trap has already struck `Enemy` (P16), or the group it goes off with has (`WentOffTogetherWith`). */
 	bool SkillTrapHasStruck(const AActor* Enemy) const;
+
+	/**
+	 * Keep this trap standing for every enemy once, instead of being used up by the first: Gut Wire's skill enchantment
+	 * (`UCataclysmSkillTemplate::TrapCutsEachForSecondsStat`, WAR-DAG-H-2, 2026-12-21). Its row strikes each enemy once from
+	 * now on (`SkillTrapStrikesEachEnemyOnce`), and every blow it lands is kept in a record of its own
+	 * (`WentOffTogetherWith`), so an enemy it cut beside the one that set it off is not cut again. NOT LIFTED BY
+	 * `can_shotgun`: "once each" is the sentence. Its life is the caller's.
+	 */
+	void StayForEachEnemyOnce();
+
+	/** Whether `StayForEachEnemyOnce` was called on it. Saved, because its own row does not say it. */
+	bool bSkillTrapStaysForEach = false;
 
 	/**
 	 * THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972, P20): set this skill trap off where it stands, with no enemy
@@ -2262,7 +2274,7 @@ public:
 	 * any remaining mines detonate simultaneously"). `UCataclysmSkillTemplate::HitTargets` asks it for the blows of this
 	 * trap's cast, so an enemy in reach of several of the ring's traps is struck by the first (`FCataclysmStruckOnce`, the
 	 * shotgun stat ruled 2026-12-05). Null for a trap an enemy sets off on its own, whenever it comes, and for a ring
-	 * whose skill can shotgun.
+	 * whose skill can shotgun. BUT ONE THAT STAYS FOR EACH ENEMY ONCE HAS A RECORD OF ITS OWN (`StayForEachEnemyOnce`).
 	 */
 	TSharedPtr<FCataclysmStruckOnce> WentOffTogetherWith;
 

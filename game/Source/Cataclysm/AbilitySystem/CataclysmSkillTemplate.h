@@ -474,6 +474,21 @@ public:
 	float TrapWornRearmSeconds() const;
 
 	/**
+	 * `trap_cuts_each_for_seconds`: "Your Gut Wire is not used up: it cuts each enemy that crosses it, once each, for 5
+	 * seconds" (Gut Wire's skill enchantment, WAR-DAG-H-2, accepted by the coordinating session 2026-12-21). Asked with the
+	 * skill's tags; flat; rows from several items ADD. Above nought, a use of a row stating `PlacesTrap=1` places a trap
+	 * that stands for that many seconds, goes off for every enemy within its trigger radius it has not struck yet, and is
+	 * not used up: `TrapLifeSeconds` and `TrapStrikesEach`, which Vanishing Trap's blade trap has from its row. So, as that
+	 * one's, its life is lengthened by the player's rows on how long traps last and is not made endless by "Traps do not
+	 * expire". ONCE EACH FOR AS LONG AS IT STANDS (`ACataclysmMinion::StayForEachEnemyOnce`): an enemy cut beside the one
+	 * that set the wire off, by a row widening its cut, is not cut again when it crosses. No gameplay attribute.
+	 */
+	static const TCHAR* TrapCutsEachForSecondsStat;
+
+	/** The seconds `trap_cuts_each_for_seconds` gives this skill, asked with its tags: nought for a trap used up once. */
+	float TrapCutsEachForSeconds() const;
+
+	/**
 	 * `terrain_wall_ring_metres`: the radius of a ring of wall a skill whose row raises a wall raises round the caster
 	 * instead of a wall along a line, Upthrust's skill enchantment (DEM-HAM-S-2, accepted by the coordinating session
 	 * 2026-12-13), "Upthrust raises a 5 meter ring of rock around you instead of a line". Read by `LeaveTerrainAlong`,
@@ -2402,6 +2417,21 @@ protected:
 	 * `ApplyForcedMovementTo`; every other movement and hold is unaffected.
 	 */
 	virtual bool LeavesThePinOff(const AActor* Target) const { return false; }
+
+	/**
+	 * Whether a row has this use leave `Target` where it is instead of knocking it back. Nobody but a strike that finds an
+	 * enemy on the floor (Molten Crush's skill enchantment, DEM-HAM-H-5, 2026-12-21,
+	 * `UCataclysmStrikeSkill::LeavesTheKnockbackOff`). Read by `LayTheLandedBlowsHolds`, which then neither shoves it nor
+	 * throws it into others; every other movement and hold is unaffected.
+	 */
+	virtual bool LeavesTheKnockbackOff(const AActor* Target) const { return false; }
+
+	/**
+	 * What a row multiplies this skill's blow on `Target` by, beside the two the skill's own row may state
+	 * (`MoreDamageFromBehind`, `MoreAgainstHeavilyArmoured`): 1 for everybody but the enemies two strikes' rows speak of
+	 * (`UCataclysmStrikeSkill::MoreDamageMultiplierAgainst`, 2026-12-21). Read by `HitEveryTarget` for each enemy it strikes.
+	 */
+	virtual float MoreDamageMultiplierAgainst(const AActor* Target) const { return 1.0f; }
 
 	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.

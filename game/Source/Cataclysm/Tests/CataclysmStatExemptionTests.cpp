@@ -17512,6 +17512,67 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * THE FOURTH BATCH'S STATS OF A HEAVY STRIKE, 2026-12-21, each asked in one way: `Read`, its one reader, answers nought
+	 * with nothing granted; `Answer` once `Granted` is granted on a line requiring `Slot.Heavy`; and nought once the same
+	 * skill is retagged off that slot. What each does to a swing is `Cataclysm.FourthSkillEnchantment.`'s.
+	 */
+	void ProbeAHeavyStrikesStat(FAutomationTestBase& Test, const TCHAR* Stat, const TCHAR* Cell, float Granted, float Answer,
+								TFunctionRef<float(const UCataclysmStrikeSkill&)> Read)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Heavy, Cell, TEXT("Type.Strike, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a heavy strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(*FString::Printf(TEXT("%s: nothing granted gives nought"), Stat), Read(*Skill), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, Stat, Granted, TEXT("Slot.Heavy"));
+		Test.TestEqual(*FString::Printf(TEXT("%s is read: %.1f granted"), Stat, Granted), Read(*Skill), Answer, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(*FString::Printf(TEXT("%s: the same skill retagged off the heavy slot gives nought"), Stat),
+					   Read(*Skill), 0.0f, 0.01f);
+	}
+
+	/** `strike_onto_one_armoured_percent_per_other`: Sundering Arc, WAR-GAX-H-6. */
+	void ProbeStrikeOntoOneArmoured(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeOntoOneArmouredPercentPerOtherStat,
+							   TEXT("Radius=4; Angle=120"), 25.0f, 25.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.OntoOneArmouredPercentPerOther(); });
+	}
+
+	/** `strike_more_to_the_downed_percent`: Molten Crush, DEM-HAM-H-5. */
+	void ProbeStrikeMoreToTheDowned(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeMoreToTheDownedPercentStat,
+							   TEXT("Radius=3.5; Angle=80; Knockback=3"), 60.0f, 60.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.MoreToTheDownedPercent(); });
+	}
+
+	/** `strike_keeps_down_longer_seconds`: Molten Crush, DEM-HAM-H-5. */
+	void ProbeStrikeKeepsDownLonger(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmStrikeSkill::StrikeKeepsDownLongerSecondsStat,
+							   TEXT("Radius=3.5; Angle=80; Knockback=3"), 2.0f, 2.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.KeepsDownLongerSeconds(); });
+	}
+
+	/** `trap_cuts_each_for_seconds`: Gut Wire, WAR-DAG-H-2, a strike that places a trap. */
+	void ProbeTrapCutsEachForSeconds(FAutomationTestBase& Test)
+	{
+		ProbeAHeavyStrikesStat(Test, UCataclysmSkillTemplate::TrapCutsEachForSecondsStat,
+							   TEXT("PlacesTrap=1; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1"), 5.0f, 5.0f,
+							   [](const UCataclysmStrikeSkill& Skill) { return Skill.TrapCutsEachForSeconds(); });
+	}
+
+	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
 	 * passively". The flag is granted after the turrets are placed, so each turret's step is called once by hand,
@@ -23662,6 +23723,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("trap_blast_grows_metres_per_second"), &ProbeTrapBlastGrowsMetresPerSecond},
 			{TEXT("projectile_fired_from_a_gadget"), &ProbeProjectileFiredFromAGadget},
 			{TEXT("tether_most_enemies"), &ProbeTetherMostEnemies},
+			{TEXT("strike_onto_one_armoured_percent_per_other"), &ProbeStrikeOntoOneArmoured},
+			{TEXT("strike_more_to_the_downed_percent"), &ProbeStrikeMoreToTheDowned},
+			{TEXT("strike_keeps_down_longer_seconds"), &ProbeStrikeKeepsDownLonger},
+			{TEXT("trap_cuts_each_for_seconds"), &ProbeTrapCutsEachForSeconds},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},

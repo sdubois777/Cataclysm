@@ -3235,6 +3235,28 @@ public:
 							   bool bKnockdownIsDesigned);
 
 	/**
+	 * Keep a knocked down `Target` on the floor `Seconds` longer, once each time it is knocked down: Molten Crush's skill
+	 * enchantment (`UCataclysmStrikeSkill::StrikeKeepsDownLongerSecondsStat`, DEM-HAM-H-5, 2026-12-21).
+	 *
+	 * WHAT SHORTENS A KNOCKDOWN SHORTENS THIS: the target's crowd control resistance, and a row of the instigator's that
+	 * refuses to hold a target above a share of its health; and what lengthens one, the instigator's debuff duration and the
+	 * target's own, lengthens it. The running effect is moved, not laid anew, so nothing waiting for it to end sees it end.
+	 *
+	 * AND THE IMMUNITY LASTS AS MUCH LONGER, a judgement of the building session: the 5 seconds run from the start of a hold
+	 * and leave the target the rest of them to act, which the design document names as what the longest stun is capped for.
+	 * Without this, a 3 second knockdown kept down 2 more would leave none, and the next could follow at once.
+	 *
+	 * ONCE EACH KNOCKDOWN, by whichever strike comes first and whether or not anything was added: the knockdown is noted on
+	 * the target (`UCataclysmAbilitySystemComponent::KnockdownKeptLonger`), and one laid later is another.
+	 *
+	 * @return whether it stays down longer. False for one that is standing, or already kept longer, or fully resistant.
+	 */
+	static bool KeepKnockedDownLonger(AActor* Instigator, AActor* Target, float Seconds);
+
+	/** Whether this actor is on the floor by a knockdown `KeepKnockedDownLonger` has not been asked to lengthen yet. */
+	static bool IsKnockedDownAndNotKeptLonger(const AActor* Actor);
+
+	/**
 	 * Hold a target where it stands for a duration, and optionally make it take
 	 * more damage while held.
 	 *

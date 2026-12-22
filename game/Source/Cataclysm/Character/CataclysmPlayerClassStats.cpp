@@ -1478,6 +1478,23 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmProjectileSkill::TetherMostEnemies: "Tether binds up to 3-4 enemies into one burning web instead of 2"
 		// (DEM-WHP-S-2).
 		TEXT("tether_most_enemies"),
+		// The percent more damage a strike turned onto one heavily armoured enemy deals it for each other enemy the strike
+		// would have hit, read by UCataclysmStrikeSkill::OntoOneArmouredPercentPerOther: "When a heavily armoured enemy
+		// stands in your Sundering Arc, the arc strikes only that enemy, for 25% more damage for each other enemy in it"
+		// (WAR-GAX-H-6).
+		TEXT("strike_onto_one_armoured_percent_per_other"),
+		// The percent more damage a strike deals an enemy that is knocked down, once a knockdown, read by
+		// UCataclysmStrikeSkill::MoreToTheDownedPercent: "Molten Crush on an enemy that is knocked down does not knock it
+		// back: it deals 60% more damage and keeps it down 2 seconds longer, once each time it is knocked down"
+		// (DEM-HAM-H-5).
+		TEXT("strike_more_to_the_downed_percent"),
+		// For how many seconds longer a strike keeps an enemy down that is knocked down, once a knockdown, read by
+		// UCataclysmStrikeSkill::KeepsDownLongerSeconds: the same sentence.
+		TEXT("strike_keeps_down_longer_seconds"),
+		// For how many seconds the trap a skill places stands and strikes each enemy once, instead of being used up, read by
+		// UCataclysmSkillTemplate::TrapCutsEachForSeconds as the trap is placed: "Your Gut Wire is not used up: it cuts each
+		// enemy that crosses it, once each, for 5 seconds" (WAR-DAG-H-2).
+		TEXT("trap_cuts_each_for_seconds"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.

@@ -3973,8 +3973,21 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 		{
 			Place = ThrownLandingWithin(ThrownCm);
 		}
-		ACataclysmMinion* Placed = ACataclysmMinion::PlaceRowTrap(Self, RowForItsTrap(), Place);
+		// AND STANDING FOR EACH ENEMY ONCE, FOR A TIME, INSTEAD OF BEING USED UP BY THE FIRST, while
+		// `trap_cuts_each_for_seconds` gives this skill a figure (WAR-DAG-H-2, 2026-12-21).
+		FCataclysmWeaponSkill ItsRow = RowForItsTrap();
+		const float CutsEachSeconds = TrapCutsEachForSeconds();
+		if (CutsEachSeconds > 0.0f)
+		{
+			ItsRow.Params.TrapLifeSeconds = CutsEachSeconds;
+			ItsRow.Params.bTrapStrikesEach = true;
+		}
+		ACataclysmMinion* Placed = ACataclysmMinion::PlaceRowTrap(Self, ItsRow, Place);
 		PutInItsVolley(Placed);
+		if (Placed && CutsEachSeconds > 0.0f)
+		{
+			Placed->StayForEachEnemyOnce();
+		}
 		if (Placed && WornRearmSeconds > 0.0f)
 		{
 			Placed->WearOn(Self, WornRearmSeconds);
@@ -4555,6 +4568,10 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 			PercentThisBlow *= 1.0f + Params.MoreAgainstHeavilyArmouredPercent / 100.0f;
 		}
 
+		// AND WHAT A WORN ROW MULTIPLIES THIS SKILL'S BLOW ON THIS ENEMY BY (2026-12-21): Sundering Arc turned onto one
+		// heavily armoured enemy, and Molten Crush on one on the floor. 1 for everybody else.
+		PercentThisBlow *= MoreDamageMultiplierAgainst(Target);
+
 		// WHAT BECAME OF THE BLOW, WHICH THE RETURN VALUE CANNOT SAY. Issue
 		// #1156. `Dealt` is the figure this caster SENT; evasion, block, armour,
 		// resistance and flat reduction are all applied afterwards inside the
@@ -5085,15 +5102,16 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	{
 		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(), RowPullCm);
 	}
-	else if (!bDisplacesNothing && ApplyKnockbackTo(Self, Target))
+	else if (!bDisplacesNothing && !LeavesTheKnockbackOff(Target) && ApplyKnockbackTo(Self, Target))
 	{
 		StrikeTheWallImpact(Self, Target);
 	}
 
 	// AND A BODY THE KNOCKBACK MOVED IS THROWN INTO THE ENEMIES ON ITS PATH, for a row of
 	// `KnockbackThrowsIntoOthersPercentStat` (Molten Crush, DEM-HAM-H-1, 2026-12-18): after the shove and its wall impact,
-	// along the path the target actually moved. Not for a row's pull, which replaced the knockback. Nothing with no row.
-	if (!bRowPulls && !bDisplacesNothing)
+	// along the path the target actually moved. Not for a row's pull, which replaced the knockback, nor for one a row left
+	// where it lies (Molten Crush, DEM-HAM-H-5, 2026-12-21). Nothing with no row.
+	if (!bRowPulls && !bDisplacesNothing && !LeavesTheKnockbackOff(Target))
 	{
 		ThrowIntoOthers(Self, Target, StoodBeforeTheShove, Dealt);
 	}
@@ -6025,6 +6043,17 @@ float UCataclysmSkillTemplate::TrapWornRearmSeconds() const
 		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
 		: nullptr;
 	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(TrapWornRearmSecondsStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+const TCHAR* UCataclysmSkillTemplate::TrapCutsEachForSecondsStat = TEXT("trap_cuts_each_for_seconds");
+
+float UCataclysmSkillTemplate::TrapCutsEachForSeconds() const
+{
+	// ASKED WITH THE SKILL'S TAGS, as `TrapWornRearmSeconds` asks, so a row scoped to Gut Wire's tags reaches it alone.
+	// NEVER BELOW NOUGHT: nought or less is a trap its first enemy uses up.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(TrapCutsEachForSecondsStat), SkillTags, 0.0f)) : 0.0f;
 }
 
 float UCataclysmSkillTemplate::PullTowardAimCm() const

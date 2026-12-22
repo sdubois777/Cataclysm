@@ -5852,6 +5852,50 @@ bool UCataclysmSkillEffects::ApplyKnockdown(AActor* Instigator, AActor* Target,
 	return true;
 }
 
+bool UCataclysmSkillEffects::IsKnockedDownAndNotKeptLonger(const AActor* Actor)
+{
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
+	const FRunningApplication Running = RunningApplicationOf(Theirs, KnockedDownTag());
+	return Running.bFound && Running.Handle != Theirs->KnockdownKeptLonger;
+}
+
+bool UCataclysmSkillEffects::KeepKnockedDownLonger(AActor* Instigator, AActor* Target, float Seconds)
+{
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target));
+	const FRunningApplication Running = RunningApplicationOf(Theirs, KnockedDownTag());
+	if (!Running.bFound || Running.Handle == Theirs->KnockdownKeptLonger)
+	{
+		return false;
+	}
+	// ONCE EACH KNOCKDOWN, WHATEVER COMES OF IT: noted before anything below may refuse.
+	Theirs->KnockdownKeptLonger = Running.Handle;
+
+	// THE REFUSAL AND THE SHARES `ApplyKnockdown` AND `ApplyTagForDuration` GIVE A KNOCKDOWN, in their order. The header
+	// says why none of the anti-stun-lock rules is asked: this is no second hold.
+	if (Seconds <= 0.0f || CrowdControlRefusedByHealthCeiling(Instigator, Target))
+	{
+		return false;
+	}
+	float Longer = HeldSecondsAfterCrowdControlResistance(Target, Seconds);
+	if (UCataclysmTargeting::IsHostileTo(Target, Instigator))
+	{
+		Longer *= DebuffDurationMultiplierOf(UCataclysmTargeting::AbilitySystemOf(Instigator));
+	}
+	Longer = UCataclysmDebuffs::DurationOn(Theirs, Longer, FGameplayTagContainer(KnockedDownTag()));
+	if (Longer <= 0.0f)
+	{
+		return false;
+	}
+
+	// BOTH RUNNING EFFECTS MOVED BY AS MUCH, the hold and the immunity it opened. One with no end is left as it is.
+	RefreshRunningApplication(Theirs, Running, Running.SecondsLeft + Longer);
+	const FRunningApplication Immune = RunningApplicationOf(Theirs, StunImmuneTag());
+	RefreshRunningApplication(Theirs, Immune, Immune.SecondsLeft + Longer);
+	return true;
+}
+
 bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 									  float DurationSeconds,
 									  float DamageTakenIncrease)

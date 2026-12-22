@@ -1675,4 +1675,76 @@ bool FCataclysmSaveRunFileWithoutMinionShares::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * A RUN FILE WHOSE TRAP HAS NO `bSkillTrapStaysForEach` STILL LOADS, and the trap is one that is used up. The key came with
+ * Gut Wire's skill enchantment (WAR-DAG-H-2, 2026-12-21), after version 23 files were written without it.
+ *
+ * Built as the test above builds its older file: from the committed one, with the one key taken out.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveRunFileWithoutATrapStandingForEach,
+	"Cataclysm.SaveRecords.ARunFileWithoutATrapsStandingForEachLoadsItAsUsedUpOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveRunFileWithoutATrapStandingForEach::RunTest(const FString&)
+{
+	const TCHAR* const Key = TEXT("bSkillTrapStaysForEach");
+	FString Text;
+	FString Reason;
+	if (!CataclysmSaveFixtures::Read(TEXT("Run_v23.json"), Text, Reason))
+	{
+		AddError(Reason);
+		return false;
+	}
+	const TSharedPtr<FJsonObject> Json = CataclysmSaveFixtures::Parse(Text);
+	const TSharedPtr<FJsonObject>* Floor = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* Minions = nullptr;
+	const TSharedPtr<FJsonObject>* Minion = nullptr;
+	if (!Json.IsValid() || !Json->TryGetObjectField(TEXT("Floor"), Floor) || Floor == nullptr || !Floor->IsValid()
+		|| !(*Floor)->TryGetArrayField(TEXT("Minions"), Minions) || Minions == nullptr || Minions->Num() != 1
+		|| !(*Minions)[0].IsValid() || !(*Minions)[0]->TryGetObject(Minion) || Minion == nullptr || !Minion->IsValid())
+	{
+		AddError(TEXT("Run_v23.json does not hold one minion on its floor, so this test would prove nothing"));
+		return false;
+	}
+
+	// THE CONTROL. The committed file must hold the key, as true, or the false below would pass for the wrong reason.
+	bool bHeld = false;
+	if (!TestTrue(TEXT("CONTROL: the committed file holds the key"), (*Minion)->TryGetBoolField(Key, bHeld))
+		|| !TestTrue(TEXT("CONTROL: as true"), bHeld))
+	{
+		return false;
+	}
+	(*Minion)->RemoveField(Key);
+
+	FString Older;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Older);
+	if (!TestTrue(TEXT("set-up: the file without the key was written back to text"),
+				  FJsonSerializer::Serialize(Json.ToSharedRef(), Writer))
+		|| !TestFalse(TEXT("the older shape really is missing the key"), Older.Contains(Key)))
+	{
+		return false;
+	}
+
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	FString Message;
+	UCataclysmRunSave* Read = Cast<UCataclysmRunSave>(
+		FCataclysmSaveStorage::FromJson(Older, UCataclysmRunSave::StaticClass(), GetTransientPackage(), Result,
+										Message));
+	AddInfo(FString::Printf(TEXT("RUN FILE WITHOUT A TRAP'S STANDING FOR EACH: %s -- %s"),
+							FCataclysmSaveStorage::Describe(Result), *Message));
+	if (!TestNotNull(TEXT("a run file without the key still loads"), Read)
+		|| !TestEqual(TEXT("with its minion"), Read->Floor.Minions.Num(), 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and nothing was refused"), static_cast<int32>(Result),
+			  static_cast<int32>(ECataclysmSaveLoadResult::Loaded));
+	TestFalse(TEXT("**THE TRAP IS ONE THAT IS USED UP**"), Read->Floor.Minions[0].bSkillTrapStaysForEach);
+
+	// AND NOTHING ELSE OF THE MINION WAS LOST WITH IT.
+	TestTrue(TEXT("it still casts its own row"), Read->Floor.Minions[0].bSkillTrapCastsItsOwnRow);
+	TestEqual(TEXT("and its health still reads"), Read->Floor.Minions[0].Health, 140.5f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

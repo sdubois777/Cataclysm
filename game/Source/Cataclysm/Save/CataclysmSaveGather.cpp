@@ -179,6 +179,7 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 	{
 		Saved.SkillTrapOwnRow = Minion.SkillTrapOwnRow.RowName;
 		Saved.bSkillTrapOwnRowIsALeftTrap = Minion.bSkillTrapOwnRowIsALeftTrap;
+		Saved.bSkillTrapStaysForEach = Minion.bSkillTrapStaysForEach;
 	}
 
 	for (const ACataclysmMinion::FBoltedAttack& Attack : Minion.BoltedAttacks)

@@ -14709,6 +14709,93 @@ bool FCataclysmMinionTrapRowLoadTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTrapStandingForEachLoadTest,
+	"Cataclysm.SaveLoad.ATrapStandingForEachEnemyOnceComesBackStandingForEachOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A GUT WIRE THAT IS NOT USED UP (its skill enchantment, WAR-DAG-H-2, 2026-12-21) stands for every enemy once, which the
+ * row it casts does not say: `FCataclysmSavedMinion::bSkillTrapStaysForEach` is written with the wire and read back. Two
+ * wires are put back, one with the key and one without, and one enemy stands on each. The first goes off, still stands, and
+ * does not go off at that enemy again; CONTROL, the second goes off and is used up. Prints "TRAP STANDING FOR EACH".
+ */
+bool FCataclysmTrapStandingForEachLoadTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmMinionSaveTest;
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	RoomForTheMinionsFervour(*Scene.Character);
+
+	const FVector At = Scene.Character->GetActorLocation();
+	FCataclysmSavedMinion StaysSaved;
+	StaysSaved.TypeName = FString(ACataclysmMinion::SkillTrapTypeName);
+	StaysSaved.Location = At + FVector(800.0f, 0.0f, 0.0f);
+	StaysSaved.MaxHealth = 50.0f;
+	StaysSaved.Health = 50.0f;
+	StaysSaved.LifeSecondsLeft = 4.0f;
+	StaysSaved.ReservedFervour = 5.0f;
+	StaysSaved.SkillTrapSlot = ECataclysmAbilitySlot::Heavy;
+	StaysSaved.bSkillTrapArmed = true;
+	StaysSaved.bSkillTrapCastsItsOwnRow = true;
+	StaysSaved.SkillTrapOwnRow = FName(TEXT("War_Dagger_Heavy"));
+	StaysSaved.bSkillTrapStaysForEach = true;
+	FCataclysmSavedMinion OnceSaved = StaysSaved;
+	OnceSaved.Location = At + FVector(-800.0f, 0.0f, 0.0f);
+	OnceSaved.bSkillTrapStaysForEach = false;
+
+	ACataclysmMinion* Stays = FCataclysmSaveApply::MinionInto(*Scene.World, StaysSaved, *Scene.Character);
+	ACataclysmMinion* Once = FCataclysmSaveApply::MinionInto(*Scene.World, OnceSaved, *Scene.Character);
+	if (!TestNotNull(TEXT("the wire that stays came back"), Stays) || !TestNotNull(TEXT("CONTROL: and the other"), Once))
+	{
+		return false;
+	}
+	TestTrue(TEXT("IT STANDS FOR EACH ENEMY ONCE"), Stays->SkillTrapStrikesEachEnemyOnce());
+	TestTrue(TEXT("and a save written now says so"), FCataclysmSaveGather::MinionFrom(*Stays).bSkillTrapStaysForEach);
+	TestFalse(TEXT("CONTROL: the other does not"), Once->SkillTrapStrikesEachEnemyOnce());
+	TestFalse(TEXT("CONTROL: nor does its save say so"), FCataclysmSaveGather::MinionFrom(*Once).bSkillTrapStaysForEach);
+
+	// ONE ENEMY ON EACH, SPAWNED AFTER THE LOAD, and each wire stepped by hand: a test world runs no quarter-second step.
+	for (const ACataclysmMinion* Trap : {Stays, Once})
+	{
+		FActorSpawnParameters Always;
+		Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Enemy = Scene.World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), Trap->GetActorLocation() + FVector(100.0f, 0.0f, 0.0f),
+			FRotator::ZeroRotator, Always);
+		if (!TestNotNull(TEXT("set-up: an enemy on the wire"), Enemy))
+		{
+			return false;
+		}
+		Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Enemy->SetHealth(100000.0f);
+	}
+	const bool bStaysWentOff = Stays->StepSkillTrap();
+	const bool bStaysStands = !Stays->IsActorBeingDestroyed();
+	const bool bStaysWentOffAgain = bStaysStands && Stays->StepSkillTrap();
+	const bool bOnceWentOff = Once->StepSkillTrap();
+	const bool bOnceStands = !Once->IsActorBeingDestroyed();
+	AddInfo(FString::Printf(TEXT("TRAP STANDING FOR EACH: with the key it went off %d, stands %d, went off at the same enemy "
+								 "again %d; without it it went off %d, stands %d"),
+							bStaysWentOff ? 1 : 0, bStaysStands ? 1 : 0, bStaysWentOffAgain ? 1 : 0, bOnceWentOff ? 1 : 0,
+							bOnceStands ? 1 : 0));
+	TestTrue(TEXT("the wire that stays goes off at the enemy on it"), bStaysWentOff);
+	TestTrue(TEXT("AND STILL STANDS"), bStaysStands);
+	TestFalse(TEXT("and does not go off at that enemy again"), bStaysWentOffAgain);
+	TestTrue(TEXT("CONTROL: the other goes off as well"), bOnceWentOff);
+	TestFalse(TEXT("CONTROL: and is used up"), bOnceStands);
+	return true;
+}
+
 namespace CataclysmSaveLoadTest
 {
 	/** `Times` beats of the floor's rules, each `SecondsBetweenWaveChecks` long, as `BeatOnce`. */

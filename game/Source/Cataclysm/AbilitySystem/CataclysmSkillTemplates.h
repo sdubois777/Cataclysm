@@ -791,6 +791,53 @@ public:
 	virtual bool LeavesThePinOff(const AActor* Target) const override;
 
 	/**
+	 * `strike_onto_one_armoured_percent_per_other`: "When a heavily armoured enemy stands in your Sundering Arc, the arc
+	 * strikes only that enemy, for 25% more damage for each other enemy in it" (Sundering Arc's skill enchantment,
+	 * WAR-GAX-H-6, accepted by the coordinating session 2026-12-21). Flat, asked with the skill's tags; rows from several
+	 * items ADD. Above nought, a swing with a heavily armoured enemy among those it would strike strikes the NEAREST such
+	 * one and nobody else, for that percent more for each of the others, a second heavily armoured one among them included
+	 * ("only that enemy"). No cap: at 25% each of the others adds less than the whole blow it is spared. ONE MULTIPLIER of
+	 * its own, as the row's `MoreAgainstHeavilyArmoured` is, and the two multiply. "Heavily armoured" is that key's own
+	 * test (`UCataclysmEnemyStrength::IsHeavilyArmoured`). With no such enemy in it the arc strikes as without the row.
+	 * Allies a row strikes with this skill, and enemies at its back, are struck as usual. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeOntoOneArmouredPercentPerOtherStat;
+
+	/** What `StrikeOntoOneArmouredPercentPerOtherStat` comes to for this skill, in percent; never below nought. */
+	float OntoOneArmouredPercentPerOther() const;
+
+	/** The one enemy the last swing struck by that row, and how much more its blow was, in percent. Read by tests. */
+	TWeakObjectPtr<const AActor> StruckAlone;
+	float MoreToTheOneStruckAlonePercent = 0.0f;
+
+	/**
+	 * `strike_more_to_the_downed_percent` and `strike_keeps_down_longer_seconds`: "Molten Crush on an enemy that is knocked
+	 * down does not knock it back: it deals 60% more damage and keeps it down 2 seconds longer, once each time it is knocked
+	 * down" (Molten Crush's skill enchantment, DEM-HAM-H-5, accepted by the coordinating session 2026-12-21). Both flat,
+	 * asked with the skill's tags; rows from several items ADD. With either above nought, an enemy ON THE FLOOR AS THE SWING
+	 * STRIKES, whoever put it there, is struck for the first more, one multiplier of its own; it is not knocked back
+	 * (`LeavesTheKnockbackOff`), and so not thrown into others; and if the blow landed, its knockdown lasts the second's
+	 * seconds longer (`UCataclysmSkillEffects::KeepKnockedDownLonger`, which states what shortens them).
+	 * ONCE EACH TIME IT IS KNOCKED DOWN, by anybody's strike: the next blow on the same knockdown is an ordinary one, and
+	 * knocks it back. Without that, one enemy could be kept on the floor for as long as the hammer swings. A STANDING ENEMY
+	 * is struck as without the rows, and a boss cannot be knocked down. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeMoreToTheDownedPercentStat;
+	static const TCHAR* StrikeKeepsDownLongerSecondsStat;
+
+	/** What `StrikeMoreToTheDownedPercentStat` comes to for this skill, in percent; never below nought. */
+	float MoreToTheDownedPercent() const;
+
+	/** What `StrikeKeepsDownLongerSecondsStat` comes to for this skill, in seconds; never below nought. */
+	float KeepsDownLongerSeconds() const;
+
+	/** Whether the last swing found `Target` on the floor, with those rows: it is not knocked back. */
+	virtual bool LeavesTheKnockbackOff(const AActor* Target) const override;
+
+	/** The two rows' multipliers above, for the enemy each speaks of; 1 for every other. */
+	virtual float MoreDamageMultiplierAgainst(const AActor* Target) const override;
+
+	/**
 	 * `cash_in_dealt_to_struck_percent`: "Quietus's strike also deals the enemy you strike 30%-50% of everything its cash-in
 	 * dealt; that added damage cannot be a critical strike" (Quietus's skill enchantment, DTH-FST-U-1, accepted by the
 	 * coordinating session 2026-12-21). Flat, asked with the skill's tags; rows from several items ADD. Above nought, for a
@@ -1169,6 +1216,9 @@ private:
 
 	/** The enemies already pinned when a swing of this use struck them, for `LeavesThePinOff`. Emptied by each use. */
 	TArray<TWeakObjectPtr<const AActor>> FoundPinnedThisUse;
+
+	/** The enemies the last swing found on the floor, for `StrikeMoreToTheDownedPercentStat`. Emptied by each swing. */
+	TArray<TWeakObjectPtr<const AActor>> FoundDownThisSwing;
 
 	/** For a row of `CashInDealtToStruckPercentStat`: strike the nearest living enemy of `Landed` for its share of the cash-in. */
 	void DealTheCashInToTheStruck(const TArray<AActor*>& Landed);
