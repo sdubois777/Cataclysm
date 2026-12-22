@@ -57,17 +57,17 @@ LAYER = {
              "at": "float3(0, 0, 10)", "colour": "User.ElementColour.rgb * 1.6", "alpha": "1.0 - {age} * {age}",
              "grow": "0.8 + 0.3 * {age}", "behind": True},
     # ENERGY AND GLOW, the primary shape: tongues of flame that stand up and are eaten away.
-    "Flames": {"material": "MI_FX_Flame", "burst": 16, "life": (0.4, 0.85), "wide": (70, 115), "tall": (100, 185),
+    "Flames": {"material": "MI_FX_Flame", "burst": 18, "life": (0.4, 1.1), "wide": (70, 115), "tall": (100, 185),
                "at": disc(80, 10, 45), "speed": "float3((rand(2.0) - 1.0) * 40.0, (rand(2.0) - 1.0) * 40.0, 60.0 + rand(130.0))",
-               "colour": "User.ElementColour.rgb * (1.6 + rand(1.6))", "alpha": "1.0 - {age} * {age}",
+               "tilt": 22, "colour": "User.ElementColour.rgb * (0.7 + rand(1.1))", "alpha": "1.0 - {age} * {age}",
                "grow": "0.5 + 0.7 * {age}"},
     # DARK SMOKE behind the flames, so they show on a light floor.
-    "Smoke": {"material": "MI_FX_Smoke", "burst": 9, "life": (0.8, 1.3), "wide": (150, 220), "tall": (150, 220),
+    "Smoke": {"material": "MI_FX_Smoke", "burst": 12, "life": (1.0, 1.7), "wide": (170, 250), "tall": (170, 250),
               "at": disc(75, 20, 60), "speed": "float3(0.0, 0.0, 60.0 + rand(60.0))",
-              "colour": "User.ElementColourDark.rgb * 1.5", "alpha": "0.95 * (1.0 - {age})",
+              "colour": "User.ElementColourDark.rgb * 1.5", "alpha": "1.0 - {age} * {age}",
               "grow": "0.6 + 0.7 * {age}", "behind": True},
     # SPARKS: outlive the flash, thrown up and falling back.
-    "Embers": {"material": "MI_FX_Ember", "burst": 34, "life": (0.45, 1.1), "wide": (8, 13), "tall": (30, 55),
+    "Embers": {"material": "MI_FX_Ember", "burst": 40, "life": (0.5, 1.4), "wide": (8, 13), "tall": (30, 55),
                "at": disc(65, 10, 50),
                "speed": "float3((rand(2.0) - 1.0) * 260.0, (rand(2.0) - 1.0) * 260.0, 180.0 + rand(300.0))",
                "falls": -620, "along": True, "colour": "User.ElementColour.rgb * (5.0 + rand(6.0))",
@@ -85,7 +85,7 @@ GLOW = {
     # Tongues that lick up the outline.
     "Licks": {"material": "MI_FX_Flame", "rate": 26, "life": (0.45, 0.85), "wide": (38, 62), "tall": (80, 140),
               "at": disc(42, -80, 30), "speed": "float3(0.0, 0.0, 60.0 + rand(60.0))", "follows": True,
-              "colour": "User.ElementColour.rgb * (1.4 + rand(1.4))", "alpha": "0.95 * (1.0 - {age} * {age})",
+              "tilt": 14, "colour": "User.ElementColour.rgb * (0.7 + rand(1.0))", "alpha": "0.95 * (1.0 - {age} * {age})",
               "grow": "0.5 + 0.6 * {age}"},
     # Embers that stay behind where the body was, which shows the speed.
     "Embers": {"material": "MI_FX_Ember", "rate": 20, "life": (0.5, 1.0), "wide": (6, 9), "tall": (22, 36),
@@ -94,7 +94,33 @@ GLOW = {
                "along": True, "colour": "User.ElementColour.rgb * (4.0 + rand(5.0))", "alpha": "1.0 - {age} * {age}",
                "grow": "1.0 - 0.6 * {age}"},
 }
-SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW}
+# FROM ONE POINT TO ANOTHER, along the effect's own X, 400 cm long at scale one. The length follows the scale and the
+# thickness only a little, so a thrust of 2.5 m and a dash of 14 m are both as thick as a body is wide.
+THICK = f"pow({S}, 0.4)"
+WAY = {
+    # The stroke itself: one bright line, gone at once.
+    "Stroke": {"material": "MI_FX_Ember", "burst": 2, "life": (0.16, 0.26), "wide": (34, 60), "tall": (400, 430),
+               "at": "float3(200, 0, 5)", "speed": "float3(5, 0, 0)", "follows": True, "along": True,
+               "size": f"float2({THICK}, {S})", "colour": "User.ElementColour.rgb * 7.0", "alpha": "1.0 - {age}",
+               "grow": "1.0"},
+    # Flames that lie along the way and are swept forward.
+    "Flames": {"material": "MI_FX_Flame", "burst": 26, "life": (0.3, 0.75), "wide": (46, 80), "tall": (120, 210),
+               "at": "float3(rand(400.0), (rand(2.0) - 1.0) * 18.0, rand(25.0) - 15.0)",
+               "speed": "float3(60.0 + rand(120.0), (rand(2.0) - 1.0) * 14.0, 10.0 + rand(25.0))", "follows": True,
+               "along": True, "size": THICK, "colour": "User.ElementColour.rgb * (0.8 + rand(1.2))",
+               "alpha": "1.0 - {age} * {age}", "grow": "0.6 + 0.5 * {age}"},
+    "Smoke": {"material": "MI_FX_Smoke", "burst": 14, "life": (0.6, 1.1), "wide": (100, 150), "tall": (100, 150),
+              "at": "float3(rand(400.0), (rand(2.0) - 1.0) * 15.0, rand(25.0) - 15.0)",
+              "speed": "float3(20.0, 0.0, 20.0 + rand(20.0))", "follows": True, "size": THICK,
+              "colour": "User.ElementColourDark.rgb * 1.5", "alpha": "1.0 - {age} * {age}",
+              "grow": "0.6 + 0.6 * {age}", "behind": True},
+    "Embers": {"material": "MI_FX_Ember", "burst": 34, "life": (0.35, 1.0), "wide": (7, 11), "tall": (28, 48),
+               "at": "float3(rand(400.0), (rand(2.0) - 1.0) * 20.0, rand(30.0) - 10.0)",
+               "speed": "float3(60.0 + rand(160.0), (rand(2.0) - 1.0) * 90.0, 40.0 + rand(110.0))", "falls": -260,
+               "follows": True, "along": True, "size": THICK, "colour": "User.ElementColour.rgb * (5.0 + rand(5.0))",
+               "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
+}
+SYSTEMS = {"NS_Layer_Demonic": LAYER, "NS_Body_Glow": GLOW, "NS_Way_Demonic": WAY}
 
 
 def stop(why: str) -> None:
@@ -202,7 +228,10 @@ class System:
         self.set(name, SPAWN, "InitializeParticle", Lifetime=f"={between(spec['life'])}", Color_Mode="Direct Set",
                  Color=f"=float4({spec['colour']}, 1.0)", UsePositionOffset=True,
                  Position_Offset=f"=({spec['at']}) * {far}", Sprite_Size_Mode="Non-Uniform",
-                 Sprite_Size=f"=float2({between(spec['wide'])}, {between(spec['tall'])}) * {S}")
+                 Sprite_Size=f"=float2({between(spec['wide'])}, {between(spec['tall'])}) * {spec.get('size', S)}")
+        if "tilt" in spec:
+            self.set(name, SPAWN, "InitializeParticle", Sprite_Rotation_Mode="Direct Angle (Degrees)",
+                     Sprite_Rotation_Angle=f"=(rand(2.0) - 1.0) * {float(spec['tilt'])}")
         if "speed" in spec:
             self.module(name, SPAWN, "/Niagara/Modules/Spawn/Velocity/AddVelocity", Velocity=f"=({spec['speed']}) * {far}")
         if "falls" in spec:

@@ -37,7 +37,8 @@
  * what comes out. Written 2026-12-22 for the Demonic Dagger's sample.
  *
  * A LINE OF THE LIST is a name for the pictures, the effect's asset path, a scale, and a damage type or `-` for the
- * effect's own colours, with spaces between, and after those, if it is wanted, how many cm to the right of the body.
+ * effect's own colours, with spaces between, and after those, if it is wanted, how many cm to the right of the body,
+and then settings of the effect as Name=Number.
  *
  * `pictures` first plays every effect once unseen, so that its shaders are compiled, and waits until none is left to
  * compile. Then it saves one picture with nothing playing and eight of each effect, at the seconds in `Moments`. THE CLOCK
@@ -65,6 +66,8 @@ namespace CataclysmEffectShots
 		float Scale = 1.0f;
 		FName DamageType;
 		float RightCm = BesideCm;
+		/** Settings of the effect by name, `Name=Number` in the line. */
+		TMap<FName, float> Settings;
 		TWeakObjectPtr<UNiagaraSystem> System;
 	};
 
@@ -94,8 +97,8 @@ namespace CataclysmEffectShots
 			return nullptr;
 		}
 		UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-			World, One.System.Get(), Pawn->GetActorLocation() + FVector(0.0f, One.RightCm, 0.0f), FRotator::ZeroRotator, FVector(One.Scale),
-			/*bAutoDestroy=*/true, /*bAutoActivate=*/false, ENCPoolMethod::None, /*bPreCullCheck=*/false);
+			World, One.System.Get(), Pawn->GetActorLocation() + FVector(0.0f, One.RightCm, 0.0f), FRotator::ZeroRotator,
+			FVector(One.Scale), /*bAutoDestroy=*/true, /*bAutoActivate=*/false, ENCPoolMethod::None, /*bPreCullCheck=*/false);
 		FLinearColor Primary;
 		FLinearColor Secondary;
 		if (Component && UCataclysmElementVisuals::ColoursFor(One.DamageType, Primary, Secondary))
@@ -106,6 +109,10 @@ namespace CataclysmEffectShots
 		}
 		if (Component)
 		{
+			for (const TPair<FName, float>& Setting : One.Settings)
+			{
+				Component->SetVariableFloat(Setting.Key, Setting.Value);
+			}
 			Component->Activate(/*bReset=*/true);
 		}
 		return Component;
@@ -286,6 +293,15 @@ namespace CataclysmEffectShots
 			One.Scale = FCString::Atof(*Parts[2]);
 			One.DamageType = Parts[3] == TEXT("-") ? NAME_None : FName(*Parts[3]);
 			One.RightCm = Parts.Num() > 4 ? FCString::Atof(*Parts[4]) : BesideCm;
+			for (int32 Part = 5; Part < Parts.Num(); ++Part)
+			{
+				FString Name;
+				FString Value;
+				if (Parts[Part].Split(TEXT("="), &Name, &Value))
+				{
+					One.Settings.Add(FName(*Name), FCString::Atof(*Value));
+				}
+			}
 			UNiagaraSystem* System = Cast<UNiagaraSystem>(FCataclysmParticleEffect::Load(*One.Path));
 			if (!System)
 			{

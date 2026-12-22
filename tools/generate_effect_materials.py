@@ -48,7 +48,7 @@ SCALARS = {
 
 #: Each instance: its shape, its noise, and what differs from the defaults.
 INSTANCES = {
-    "MI_FX_Flame": ("T_FX_Flame", "T_FX_Streaks", {"NoiseSpeed": 0.9, "Wobble": 0.45, "Softness": 0.2, "Heat": 3.0,
+    "MI_FX_Flame": ("T_FX_Flame", "T_FX_Noise", {"NoiseSpeed": 0.9, "Wobble": 0.45, "Softness": 0.25, "Heat": 2.0,
                                                    "Cover": 0.7}),
     "MI_FX_Smoke": ("T_FX_Soft", "T_FX_Noise", {"NoiseSpeed": 0.25, "Softness": 0.5, "Heat": 0.3, "Cover": 1.0}),
     "MI_FX_Glow": ("T_FX_Soft", "T_FX_Noise", {"NoiseAmount": 0.3, "Wobble": 0.0, "Softness": 1.0, "Heat": 1.0,
