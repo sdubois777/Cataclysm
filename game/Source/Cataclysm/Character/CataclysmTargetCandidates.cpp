@@ -3,6 +3,7 @@
 #include "Character/CataclysmTargetCandidates.h"
 // For a minion type row's threat of nought, which no creature's search seeks. Issue #2553.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmMadness.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -402,7 +403,9 @@ AActor* UCataclysmTargetCandidates::NearestHostile(const ACataclysmCharacterBase
 				|| CandidateHiddenByShadowStep(Candidate)
 				// AND A THRALL ITS OLD PACK STILL COUNTS ONE OF THEIRS, for a monster of that pack (Subjugate's skill
 				// enchantment, DEM-STF-U-5, 2026-12-19). A taunt, asked before this search, still outranks it.
-				|| ACataclysmEnemyCharacter::OldPackPassesOver(Searcher, Candidate))
+				|| ACataclysmEnemyCharacter::OldPackPassesOver(Searcher, Candidate)
+				// AND THE CHARACTER WHOSE DOING ITS MADNESS IS, for an enemy that leaves it alone (Not You, 2026-12-22).
+				|| UCataclysmMadness::PassesOver(Searcher, Candidate))
 			{
 				continue;
 			}

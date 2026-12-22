@@ -847,9 +847,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 
 			// EMPTY STARE OF THE AVATAR OF MADNESS: an enemy mad or frightened because of that character takes more damage,
 			// whoever deals it, ticks included. AND A BLOW BETWEEN ENEMIES, which Bad Blood and Drag Them Down raise.
-			Hit.Damage *= UCataclysmMadness::DamageTakenMultiplierOf(CataclysmDefendingBody(*this));
+			// THE BLOW IS READ FIRST, because Flailing passes on what it was worth before this enemy's madness raised it.
 			FCataclysmMadnessBlow MadnessBlow =
 				UCataclysmMadness::ReadABlow(CataclysmDefendingBody(*this), Data.EffectSpec, Hit);
+			Hit.Damage *= UCataclysmMadness::DamageTakenMultiplierOf(CataclysmDefendingBody(*this));
 
 			// AND WHETHER THE BLOW ITSELF SAYS IT CANNOT BE EVADED. Ruled 2026-10-07.
 			// `FCataclysmHitDelivery::bCannotBeEvaded` is stamped on the effect by
@@ -2538,6 +2539,13 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// holds the Ritualist keystone Conduit. Reading the instigator
 				// here would answer "the minion" always and the keystone would
 				// apply to the kill credit and not to this.
+				if (AsEnemy && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse
+					&& !UCataclysmSkillEffects::IsStampedNotAHit(Data.EffectSpec))
+				{
+					// AND IT IS THE LAST ENEMY THIS ATTACKER HIT: Point the Finger of the Avatar of Madness, 2026-12-22.
+					UCataclysmMadness::NoteEnemyHit(UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()),
+													CataclysmDefendingBody(*this));
+				}
 				if (AsEnemy && AsEnemy->IsBoss())
 				{
 					if (UCataclysmAbilitySystemComponent* Striker =

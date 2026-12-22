@@ -200,6 +200,95 @@ namespace CataclysmAvatarStatTest
 			 {{TEXT("AvatarofMadness_keystone_spine_002"), 1, 0}, {TEXT("Singularity_basic_b_b0"), 8, 0}},
 			 [](const FSingularityPlayer& Player, UWorld* World) { return FervourForADeathByAMadOne(Player, World); },
 			 0.0f, 4.0f, 0.001f},
+			{TEXT("madness_end_returns_damage_percent"),
+			 TEXT("Sweet Relief: when its madness ends, an enemy takes half of what its blow dealt to another, in percent"),
+			 {{TEXT("AvatarofMadness_keystone_a_kB"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Striker = StrikerAt(World, 5.0f, 0.0f);
+				 Madden(Player, Striker);
+				 const float Dealt = Strikes(Striker, SingularityCreatureAt(World, 5.0f, 2.0f)).DealtToHealth;
+				 const float Took = TakenFrom(Striker, [&]
+											  {
+												  Calm(Striker);
+												  CataclysmTestWorld::RunClock(World, 0.1f);
+											  });
+				 return Dealt > 0.0f ? Took / Dealt * 100.0f : -1.0f;
+			 },
+			 0.0f, 50.0f, 0.1f},
+			{TEXT("mad_blow_draws_enemies_within_metres"),
+			 TEXT("Mob Rule: the enemy a mad one strikes attacks it, though you stand nearer"),
+			 {{TEXT("AvatarofMadness_keystone_a_kC"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Striker = StrikerAt(World, 3.0f, 7.0f);
+				 ACataclysmEnemyCharacter* Struck = SingularityCreatureAt(World, 3.0f, 0.0f);
+				 Madden(Player, Striker);
+				 Strikes(Striker, Struck);
+				 return ChoiceOf(Struck) == Striker ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("mad_enemies_do_not_attack_you"),
+			 TEXT("Not You: a mad enemy passes over you and attacks another, though you stand nearer"),
+			 {{TEXT("AvatarofMadness_keystone_d_kA"), 1, 0}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Mad = StrikerAt(World, 3.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Other = SingularityCreatureAt(World, 3.0f, 7.0f);
+				 Madden(Player, Mad);
+				 return ChoiceOf(Mad) == Other ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("mad_blow_madness_chance"),
+			 TEXT("Catching: a mad enemy's blow maddens the enemy it strikes on a roll of 19.5"),
+			 {{TEXT("AvatarofMadness_capstone_25"), 1, 3}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 const CataclysmTestWorld::FScopedAilmentRoll Pinned(19.5f);
+				 ACataclysmEnemyCharacter* Striker = StrikerAt(World, 5.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Struck = SingularityCreatureAt(World, 5.0f, 2.0f);
+				 Madden(Player, Striker);
+				 Strikes(Striker, Struck);
+				 return UCataclysmTeams::IsMaddened(Struck) ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("mad_enemies_attack_your_last_hit_within_metres"),
+			 TEXT("Point the Finger: a mad enemy attacks the last enemy you hit, though you stand nearer"),
+			 {{TEXT("AvatarofMadness_capstone_50"), 1, 2}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Mad = StrikerAt(World, 3.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Hit = SingularityCreatureAt(World, 3.0f, 7.0f);
+				 Madden(Player, Mad);
+				 Player.Hit(Hit, SingularityMelee);
+				 return ChoiceOf(Mad) == Hit ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
+			{TEXT("mad_blow_also_strikes_near_percent"),
+			 TEXT("Flailing: an enemy near a mad one takes 60% of what its blow on another deals"),
+			 {{TEXT("AvatarofMadness_capstone_50"), 1, 3}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+				 ACataclysmEnemyCharacter* Striker = StrikerAt(World, 9.0f, 0.0f);
+				 ACataclysmEnemyCharacter* Struck = SingularityCreatureAt(World, 9.0f, 2.0f);
+				 ACataclysmEnemyCharacter* Near = SingularityCreatureAt(World, 9.0f, -2.0f);
+				 Madden(Player, Striker);
+				 float Blow = 0.0f;
+				 const float Also = TakenFrom(Near, [&] { Blow = Strikes(Striker, Struck).DealtToHealth; });
+				 return Blow > 0.0f ? Also / Blow * 100.0f : -1.0f;
+			 },
+			 0.0f, 60.0f, 0.2f},
+			{TEXT("mad_enemies_strike_themselves"),
+			 TEXT("Turned Inward: what a mad enemy does in its own attack takes health from itself"),
+			 {{TEXT("AvatarofMadness_capstone_100"), 1, 3}},
+			 [](const FSingularityPlayer& Player, UWorld* World)
+			 {
+				 ACataclysmEnemyCharacter* Mad = StrikerAt(World, 1.5f, 0.0f);
+				 Madden(Player, Mad);
+				 return TakenFrom(Mad, [&] { BrainOf(Mad)->Think(); }) > 0.0f ? 1.0f : 0.0f;
+			 },
+			 0.0f, 1.0f, 0.0f},
 		};
 		return Cases;
 	}

@@ -3220,6 +3220,22 @@ void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 	UCataclysmMadness::NoteAttackConnects(this, AttackPercentOfOwnDamage);
 }
 
+void ACataclysmEnemyCharacter::StrikeItself()
+{
+	// ONE WHOSE ORDINARY ATTACK IS AN ABILITY, a shot for example, cannot aim it at itself: what one blow of it deals lands at
+	// once. Every other one makes its swing, and the blow lands when the swing connects.
+	for (const FCataclysmEnemyAbility& Ability : EnemyAbilities())
+	{
+		if (Ability.bIsBasicAttack && Ability.DamagePercent > 0.0f)
+		{
+			PlayAttackAnimation();
+			UCataclysmSkillEffects::ApplyHit(this, this, Ability.DamagePercent, UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
+			return;
+		}
+	}
+	AttackTarget(this);
+}
+
 UAbilitySystemComponent* ACataclysmEnemyCharacter::GetAbilitySystemComponent() const
 {
 	return AbilitySystemComponent;

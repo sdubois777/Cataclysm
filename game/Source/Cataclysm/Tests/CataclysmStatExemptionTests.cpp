@@ -25213,6 +25213,13 @@ namespace CataclysmStatExemptionTest
 			{TEXT("mad_enemy_damage_taken"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_enemy_damage_taken")); }},
 			{TEXT("boss_gains_madness_stacks"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("boss_gains_madness_stacks")); }},
 			{TEXT("blows_between_enemies_are_your_kills"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("blows_between_enemies_are_your_kills")); }},
+			{TEXT("madness_end_returns_damage_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("madness_end_returns_damage_percent")); }},
+			{TEXT("mad_blow_draws_enemies_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_blow_draws_enemies_within_metres")); }},
+			{TEXT("mad_enemies_do_not_attack_you"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_enemies_do_not_attack_you")); }},
+			{TEXT("mad_blow_madness_chance"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_blow_madness_chance")); }},
+			{TEXT("mad_enemies_attack_your_last_hit_within_metres"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_enemies_attack_your_last_hit_within_metres")); }},
+			{TEXT("mad_blow_also_strikes_near_percent"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_blow_also_strikes_near_percent")); }},
+			{TEXT("mad_enemies_strike_themselves"), [](FAutomationTestBase& Test) { CataclysmAvatarStatTest::ProbeStat(Test, TEXT("mad_enemies_strike_themselves")); }},
 			{TEXT("melee_arc_full_circle"), &ProbeMeleeArcFullCircle},
 			// THE SHOTGUN STAT (ruled 2026-12-05): a flag asked with the skill's tags where a group's record is made.
 			{TEXT("can_shotgun"), &ProbeCanShotgun},

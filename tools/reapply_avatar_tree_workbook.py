@@ -65,6 +65,16 @@ A_MAD_ENEMY_NEAR = dict(cond="mad_enemy_near")
 NODES: tuple[Node, ...] = (
     Node(AVATAR + "keystone_spine_001", "Broken Mind", (R("boss_gains_madness_stacks", "flat", 1),)),
     Node(AVATAR + "keystone_spine_002", "Whose Kill", (R("blows_between_enemies_are_your_kills", "flat", 1),)),
+    # STEP 2: what follows a mad enemy's blow, and whom a mad enemy attacks.
+    Node(AVATAR + "keystone_a_kA", "Every Hand", (R("enemy_blow_weapon_percent", "flat", 30),)),
+    Node(AVATAR + "keystone_a_kB", "Sweet Relief", (R("madness_end_returns_damage_percent", "flat", 50),)),
+    Node(AVATAR + "keystone_a_kC", "Mob Rule", (R("mad_blow_draws_enemies_within_metres", "flat", 4),)),
+    Node(AVATAR + "keystone_d_kA", "Not You", (R("mad_enemies_do_not_attack_you", "flat", 1),)),
+    Node(AVATAR + "capstone_25", "Catching", (R("mad_blow_madness_chance", "flat", 20),), option=3),
+    Node(AVATAR + "capstone_50", "Point the Finger",
+         (R("mad_enemies_attack_your_last_hit_within_metres", "flat", 12),), option=2),
+    Node(AVATAR + "capstone_50", "Flailing", (R("mad_blow_also_strikes_near_percent", "flat", 60),), option=3),
+    Node(AVATAR + "capstone_100", "Turned Inward", (R("mad_enemies_strike_themselves", "flat", 1),), option=3),
 
     # FERVOUR, the first node: the chance, 5 for each enemy maddened or frightened, 1 for each blow between enemies, 1 for each
     # hit on a Boss and 5 lost to an enemy's hit. The seconds and "at most once a second" are the game's. A HIT-FIRED ACTION

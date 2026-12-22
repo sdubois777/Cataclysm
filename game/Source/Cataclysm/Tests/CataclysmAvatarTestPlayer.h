@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmMadness.h"
+#include "Character/CataclysmEnemyController.h"
 
 /**
  * What the tests of the Avatar of Madness' passive tree share. The player and the creatures are the Singularity's tests': they
@@ -56,6 +57,29 @@ namespace CataclysmAvatarTest
 		ACataclysmEnemyCharacter* Made = SingularityCreatureAt(World, X, Y, RarityStep);
 		Made->SetAttackDamage(100.0f);
 		return Made;
+	}
+
+	/** Give a creature its brain back, which `SingularityCreatureAt` takes away. Nothing ticks it: a test asks it. */
+	inline ACataclysmEnemyController* BrainOf(ACataclysmEnemyCharacter* Creature)
+	{
+		if (!Creature->GetController())
+		{
+			Creature->SpawnDefaultController();
+		}
+		ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Creature->GetController());
+		check(Brain);
+		return Brain;
+	}
+
+	/** Whom it would attack now, or null. */
+	inline AActor* ChoiceOf(ACataclysmEnemyCharacter* Creature) { return BrainOf(Creature)->ChooseTarget(); }
+
+	/** What `Act` takes from this creature's health. */
+	inline float TakenFrom(const ACataclysmEnemyCharacter* Creature, TFunctionRef<void()> Act)
+	{
+		const float Before = SingularityHealthOf(Creature);
+		Act();
+		return Before - SingularityHealthOf(Creature);
 	}
 
 	/** What `Act` adds to the Fervour of a player who held 50 before it. */

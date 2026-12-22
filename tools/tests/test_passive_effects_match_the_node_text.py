@@ -3699,6 +3699,11 @@ VALUE_FORMS = {
     "fervour_per_death_by_an_enemys_blow": "generates {value:g} Fervour",
     "enemy_blow_damage": "deal {value:g}% increased damage",
     "enemy_blow_weapon_percent": "deals {value:g}% of your weapon damage",
+    # ITS STEP 2: Mob Rule, Catching, Point the Finger and Flailing.
+    "mad_blow_draws_enemies_within_metres": "every other enemy within {value:g} metres of it",
+    "mad_blow_madness_chance": "a {value:g}% chance to madden the enemy it strikes",
+    "mad_enemies_attack_your_last_hit_within_metres": "within {value:g} metres of you attack the last enemy you hit",
+    "mad_blow_also_strikes_near_percent": "for {value:g}% of its own damage",
     "mad_enemy_attack_speed": "attack {value:g}% faster",
     "mad_enemy_damage_taken": "take {value:g}% increased damage from all sources",
     "fervour_move_decay_per_second": "decays at {value:g} per second",
@@ -3968,6 +3973,9 @@ VALUE_IN_WORDS = {
     # THE AVATAR OF MADNESS' TWO SWITCHES, 2026-12-22.
     ("AvatarofMadness_keystone_spine_001", "boss_gains_madness_stacks"): ("it gains a stack instead", 1.0),
     ("AvatarofMadness_keystone_spine_002", "blows_between_enemies_are_your_kills"): ("counts as your kill", 1.0),
+    ("AvatarofMadness_keystone_a_kB", "madness_end_returns_damage_percent"): ("half of the damage its own blows dealt", 50.0),
+    ("AvatarofMadness_keystone_d_kA", "mad_enemies_do_not_attack_you"): ("mad enemies do not attack you", 1.0),
+    ("AvatarofMadness_capstone_100", "mad_enemies_strike_themselves"): ("mad enemies strike themselves", 1.0),
     ("Singularity_keystone_c_kB", "lone_enemy_counts_as_a_crowd"): ("counts as having at least 4 other enemies", 1.0),
     ("Singularity_keystone_d_kA", "cannot_be_moved"): ("you cannot be pulled, pushed or knocked down", 1.0),
     ("Singularity_capstone_25", "pulls_go_to_the_strongest"): ("your pulls go toward the strongest enemy", 1.0),

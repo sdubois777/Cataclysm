@@ -2177,6 +2177,14 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("mad_enemy_damage_taken"),
 		TEXT("boss_gains_madness_stacks"),
 		TEXT("blows_between_enemies_are_your_kills"),
+		// AND STEP 2: what follows a mad enemy's blow, and whom a mad enemy attacks.
+		TEXT("madness_end_returns_damage_percent"),
+		TEXT("mad_blow_draws_enemies_within_metres"),
+		TEXT("mad_enemies_do_not_attack_you"),
+		TEXT("mad_blow_madness_chance"),
+		TEXT("mad_enemies_attack_your_last_hit_within_metres"),
+		TEXT("mad_blow_also_strikes_near_percent"),
+		TEXT("mad_enemies_strike_themselves"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic

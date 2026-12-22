@@ -401,6 +401,13 @@ namespace
 	}
 }
 
+bool UCataclysmAilments::MaddenByChance(AActor* By, AActor* Target, float Chance)
+{
+	const FCataclysmAilmentKind* const Madness = KindNamed(TEXT("Madness"));
+	return By && Target && Madness && Chance > 0.0f && (Chance >= ChanceCap || AilmentRoll(/*HitOf=*/nullptr) < Chance)
+		&& Apply(By, Target, *Madness, /*Magnitude=*/1.0f);
+}
+
 int32 UCataclysmAilments::RollForAFollowersBlow(AActor* Follower, AActor* Defender, float Landed, float DealtToHealth,
 												bool bCritical, bool bEvadedOrRefused, const AActor* MinionChancesOf,
 												const FGameplayTagContainer& MinionTags, bool bArea, float LevelFactor,
