@@ -1076,6 +1076,13 @@ INVENTORY = {
         "what a move of an enemy does (the Singularity's tree, stage 2, "
         "2026-12-22): each of its nodes' own figures or switches, asked of the "
         "character that moved it when the move has ended, which is no blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEnemyMoves.cpp',
+     'FName(HitPullsTheStruckMetresStat), HitTags, 0.0f'):
+        "how far a hit pulls the enemy it struck (the Singularity's starting node, 2026-12-22), asked once the hit has "
+        "landed, with the hit's tags, which say whether it is the basic attack's; no row states a condition",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEnemyMoves.cpp',
+     'FName(HitPullsTheStruckMetresStat), BasicAttack, 0.0f'):
+        "the same distance, asked a frame later when the pull is made, as the basic attack's",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmNeighbours.cpp',
      'FName(CrowdOfOneStat), FGameplayTagContainer(), 0.0f'):
         "the Singularity's keystone A Crowd of One (2026-12-22), a switch of the "

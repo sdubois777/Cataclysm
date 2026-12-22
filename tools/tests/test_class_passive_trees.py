@@ -1232,13 +1232,16 @@ def test_the_singularitys_generator_says_what_fills_it_and_what_empties_it():
     they_empty` asks of the Ravager. The same figures stand in the design document's generator table, so both are
     read here: a change to one alone fails."""
     text = [n["data"]["description"] for n in load("Singularity")["nodes"] if n["data"]["name"] == "Fervour"][0]
+    assert ("Your basic attack pulls each enemy it hits 1 metre toward you, at most once every 2 seconds for each enemy."
+            in text), text
     assert "generates 2 Fervour, at most once a second for each enemy" in text, text
     assert "Your hits on a Boss generate 1 each" in text, text
     assert "decays at 5 per second after 4 seconds without either" in text, text
 
     document = " ".join(GDD.read_text(encoding="utf-8").split())
     assert ("| Singularity (Void) | 2 for each enemy it moves, at most once a second for each enemy, and 1 for each "
-            "of its hits on a Boss | Fervour decays at 5 per second after 4 seconds without either |") in document
+            "of its hits on a Boss. Its basic attack pulls each enemy it hits 1 metre toward it, at most once every 2 seconds "
+            "for each enemy | Fervour decays at 5 per second after 4 seconds without either |") in document
 
 
 def test_the_ritualist_tree_grows_the_army_by_growing_the_pool():

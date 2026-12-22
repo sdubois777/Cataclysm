@@ -1452,8 +1452,9 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	Acting->SetHitBeingAnnouncedSent(WasHitSent);
 	Acting->SetAttackBeingAnnouncedSent(WasSent);
 
-	// AND MUTUAL ATTRACTION OF THE SINGULARITY'S TREE, on the same hits: "when you hit an enemy" (2026-12-22).
-	UCataclysmEnemyMoves::NoteHit(Acting, Notice.Target);
+	// AND MUTUAL ATTRACTION OF THE SINGULARITY'S TREE, on the same hits: "when you hit an enemy" (2026-12-22). With the hit's
+	// tags, which say whether it is the basic attack's, for the pull of that tree's starting node.
+	UCataclysmEnemyMoves::NoteHit(Acting, Notice.Target, EventTags ? *EventTags : FGameplayTagContainer());
 
 	// AND A HIT ON A BOSS STARTS THE SINGULARITY'S WAIT BEFORE DECAY AGAIN, as a move of an enemy does: "Fervour decays at
 	// 5 per second after 4 seconds without either" (2026-12-21). HERE, ON EXACTLY THE HITS THAT RAISE `hit_dealt`, because

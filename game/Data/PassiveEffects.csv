@@ -1169,6 +1169,7 @@ Singularity_basic_spine_000#1,Singularity_basic_spine_000,fervour_per_enemy_move
 Singularity_basic_spine_000#2,Singularity_basic_spine_000,,,1.0,,target_is_boss,0.0,,0.0,0,-1.0,0,0,class_resource,hit_dealt,points,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Singularity_basic_spine_000#3,Singularity_basic_spine_000,fervour_move_decay_per_second,flat,5.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Singularity_basic_spine_000#4,Singularity_basic_spine_000,fervour_move_decay_grace_seconds,flat,4.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
+Singularity_basic_spine_000#5,Singularity_basic_spine_000,hit_pulls_the_struck_metres,flat,1.0,Slot.Basic,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Singularity_basic_spine_001#1,Singularity_basic_spine_001,attack_damage,increased,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Singularity_basic_spine_001#2,Singularity_basic_spine_001,spell_damage,increased,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Singularity_basic_spine_001#3,Singularity_basic_spine_001,attack_damage,increased,1.0,,target_is_staggered,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
