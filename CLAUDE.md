@@ -111,14 +111,33 @@ python tools/unreal_build.py tests --prefix Cataclysm.Brute   # one group only
 python tools/unreal_build.py tests --processes 1   # the whole suite in one editor
 ```
 
-**The whole suite runs in several editors at once; a narrower `--prefix`, and every guard proof, runs in one.**
-`--processes N` sets the count for either, and fewer editors start when too little memory is free; the run says so.
-`tools/unreal_parallel.py` divides the tests by the times recorded in `tools/unreal_test_times.json` and gives each
-editor its own log and its own `game/Saved_Tests<n>` folder, which a clean run deletes. The logs are joined into
-`game/Saved/Logs/Cataclysm.log`, each under a line `==== The log of test process N`. **The run fails, and its last
-lines say why, when an editor crashes or never starts, and when a test that the source declares or the engine lists did
-not run exactly once.** If one process takes much longer than the others, record the times again from a passing whole
-run: `python tools/unreal_parallel.py record-times game/Saved/Logs/Cataclysm.log`.
+**The whole suite runs in 4 editors at once; a narrower `--prefix`, and every guard proof, runs in one.** On 2026-12-21
+it took 357 s and 385 s in four, with the processor 52% and 60% busy, and about 23 minutes in one. Fewer editors start
+when less than 30,800 MB of memory is free, and the run says so. `--processes N` sets the count for any prefix; more
+than 4 has not been measured. A whole run that passed, on commit `4851beb2e`, ended:
+
+```
+Process 1 of 4: 1881 tests performed, 1881 succeeded, 0 failed. 356 s, at most 4,973 MB.
+Process 2 of 4: 1450 tests performed, 1450 succeeded, 0 failed. 372 s, at most 5,827 MB.
+Process 3 of 4: 2222 tests performed, 2222 succeeded, 0 failed. 378 s, at most 5,348 MB.
+Process 4 of 4: 2555 tests performed, 2555 succeeded, 0 failed. 349 s, at most 4,998 MB.
+Tests: 8108 tests performed, 8108 succeeded, 0 failed. 104 skipped part of what they check: <their names>
+Test saves: 1470 written and deleted, 0 left behind
+MCP server: not started (no start-up line in the log)
+Declared: 8108 tests in the tree at 4851beb2e; 8108 performed, gap 0; every declared test was reported by the run. Issue #1707.
+```
+
+**A last line that starts with `FAILED:` says why a run failed, and the exit code is 1.** The run fails when an editor
+crashes or never starts, and when a test that the source declares or the engine lists did not run exactly once, though
+every test passed. **When a test fails, run it alone before you look for its fault**
+(`--prefix <its full name>`): the engine charges an error it logs to whichever test is running, so a file two editors
+write can fail a test that has nothing to do with it.
+
+`tools/unreal_parallel.py` divides the tests by the times in `tools/unreal_test_times.json`. Each editor has its own
+log and its own `game/Saved_Tests<n>` folder, which a clean run deletes and a failed one keeps. The logs are joined into
+`game/Saved/Logs/Cataclysm.log`, each under a line `==== The log of test process N`. When one editor takes much longer
+than the others, record the times again from a passing whole run:
+`python tools/unreal_parallel.py record-times game/Saved/Logs/Cataclysm.log`.
 
 That wrapper exits non-zero when the build fails, when a test fails, and when no
 test results could be read at all. Until issue #436 it had no entry point, so
@@ -379,18 +398,22 @@ assert result.proved             # failed with the break in, passed with it out
 **Note the trailing dot on the prefix.** The engine picks every test whose full
 name holds the filter's text **anywhere**, whatever the case; it is not a group
 name. So `Cataclysm.Skills` also selects the group `Cataclysm.SkillShape`, and
-`Cataclysm.A` also selects `Cataclysm.CreatureCataclysm.AFallenCitys...`. Measured on `development`: `Cataclysm.Skills` performs **218** tests and
+`Cataclysm.A` also selects `Cataclysm.CreatureCataclysm.AFallenCitys...`. Measured
+on `development`: `Cataclysm.Skills` performs **218** tests and
 `Cataclysm.Skills.` performs **208**. Four builds are spent either way, so the
 ten extra are ten tests' worth of run time for nothing, and a count registered
 before the run will not match.
 
-**No static count of the Unreal suite is exact, so take the absolute total from
+**A static count of the Unreal suite can be wrong, so take the absolute total from
 a run and the delta from a diff.** Counting the registration macro is short
 (file-local wrapper macros hide tests from it) and counting name literals is
 long (some are not registered); three static methods gave 1,411, 1,564 and
 1,726 against a measured 1,664. When a run has to be predicted, register
 "the base's last measured total plus the tests this branch adds by name", and
-quote only what the run prints. Issues #1629 and #1665.
+quote only what the run prints. Issues #1629 and #1665. The `Declared:` count
+missed 51 tests until 2026-12-21, whose macros have a digit in the name. With
+that corrected it named the same tests as each of the three whole runs it was
+compared with.
 
 **`assert result.proved`, for the same reason as the Python example above.**
 `prove_cpp_guard` has run both halves since the change for issue #1663, and
@@ -555,7 +578,7 @@ one of three module libraries built and an hour of diagnosis.
 
 **One session at a time may drive the editor, and nothing enforces that for
 you.** Opening the interactive editor, running `python tools/unreal_build.py
-tests`, and regenerating the DataTable assets all drive one editor on one
+tests`, and regenerating the DataTable assets all start the editor on this one
 machine. Claim it before you start and release it the moment you finish, not at
 the end of your session:
 
