@@ -86,6 +86,10 @@ DREAD_WHISPER = "Range=14; Radius=4; MaxTargets=4; FearSeconds=3"
 CRACK_TOGETHER = "Radius=5; Angle=45; Ailment=VoidSplinter; ForcedMovement=Pull; PullsToFarthest=1"
 DRAGGED_UNDER = "Mode=Blink; Range=12; Radius=3; TakesEnemiesAlong=1"
 
+#: The five cells of the Wand and the Whip that needed code.
+WAND_AND_WHIP_CELLS = {"Silence": SILENCE, "Step Between": STEP_BETWEEN, "Dread Whisper": DREAD_WHISPER,
+                       "Crack Together": CRACK_TOGETHER, "Dragged Under": DRAGGED_UNDER}
+
 #: The keys these changes added, and the shapes allowed to state each. None for a rider, which every shape may state.
 NEW_KEYS = {
     "PullsToLandingPoint": {"Projectile"},
@@ -158,8 +162,9 @@ def test_the_cells_here_and_in_the_unreal_tests_are_the_rows_own():
         assert "".join(re.findall(r'"([^"]*)"', typed)) == cell, name
 
 
-def test_the_five_cells_of_the_fist_and_the_spear_here_are_the_rows_own():
-    assert cells_of_the_table(FIST_AND_SPEAR_CELLS) == FIST_AND_SPEAR_CELLS
+@pytest.mark.parametrize("cells", [FIST_AND_SPEAR_CELLS, WAND_AND_WHIP_CELLS], ids=["Fist and Spear", "Wand and Whip"])
+def test_the_five_cells_of_each_later_pair_of_weapons_here_are_the_rows_own(cells):
+    assert cells_of_the_table(cells) == cells
 
 
 @pytest.mark.parametrize(("text", "shape", "says"), [
