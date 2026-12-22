@@ -8,6 +8,7 @@
 #include "CataclysmDebuffs.generated.h"
 
 class UAbilitySystemComponent;
+class UCataclysmAbilitySystemComponent;
 
 /**
  * How many distinct debuffs a character is carrying, and whether one of them is
