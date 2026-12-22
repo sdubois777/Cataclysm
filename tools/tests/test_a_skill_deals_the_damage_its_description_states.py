@@ -82,6 +82,9 @@ NOT_THE_BLOW = {
     # its closing hit, `FinalHitPercent=300`. Its ticks took the slot's figure until issue #3019 (ruled 2026-12-02)
     # gave them 57.14% each, the Ultimate's 400% over seven swings.
     "Annihilator",
+    # Under Its Skin (2026-12-22): 400% to 900% is what the enemy its user was inside takes, `MinDamagePercent` and
+    # `MaxDamagePercent`. Its Damage Percent is the 300% that every other enemy takes.
+    "Under Its Skin",
 }
 
 
