@@ -320,7 +320,9 @@ rather than technique.
    owner, 2026-12-22): "V1 - Combat VFX [Top-Down]", in `game/Content/V1_Pack/`.
    Its licence mark does not allow this project's tools to open, read or copy what
    is in it, so its systems are used from outside only: their paths, their public
-   `Color` setting and the scale they are spawned with. They carry no effect type of
+   settings and the scale they are spawned with. Their colour cannot be changed that
+   way: `Color`, set by its own type before the effect starts, moved nothing in any of
+   the nine that have it (2026-12-22). They carry no effect type of
    ours, so `FCataclysmSkillVisuals` (`CataclysmSkillVisuals.h`) limits how many of
    each play at once.
 
@@ -959,7 +961,7 @@ not finished.
 
 ### Movement inside a particle, so that few particles look like many
 
-**Written 2026-12-22, for the project's own two skill effects.** Everything under "Practice" is from Julian Love's
+**Written 2026-12-22, for the project's own skill effects.** Everything under "Practice" is from Julian Love's
 account of how the effects of Diablo III were made, except where another source is named. **What was not read:** two
 talks on the same subject (*The VFX of Diablo* and *Attention Overload: Creating Readable VFX*, both in the Game
 Developers Conference vault) were found and only their descriptions read, not the talks.
@@ -987,9 +989,38 @@ that rises through the shape, so the thin parts go first and the brightest last.
 a flame being turned down.
 
 **How the project's own effects are built.** Three scripts, each of which only builds from nothing:
-`tools/generate_effect_textures.py` makes the five pictures, `tools/generate_effect_materials.py` the materials, and
-`tools/generate_skill_effects.py` the two systems, whose numbers can be read and changed there. The last one runs the
-engine's own Niagara tools from a script; section 5A's list of layers is the first word of each emitter's comment in it.
+`tools/generate_effect_textures.py` makes the pictures, `tools/generate_effect_materials.py` the materials, and
+`tools/generate_skill_effects.py` the three systems, whose numbers can be read and changed there. The last one runs the
+engine's own Niagara tools from a script, without the open editor.
+
+### A strike has a beginning, a blow and an end
+
+**Written 2026-12-22, after our first flames stood beside the bought pack's and looked flat.** They kept one shape from
+beginning to end and had one colour. What was added, in the order it is seen:
+
+| When | What | Emitters of `NS_Layer_Demonic` and `NS_Way_Demonic` that do it |
+| :-- | :-- | :-- |
+| the first 0.05 to 0.1 s | a flash near white, and a light on the ground around it | flash, tip, light |
+| to about 0.3 s | something runs outward or along: a ring that breaks up, a line with a sharp head and a thin tail | ring, blade, streaks |
+| to about 0.6 s | flames, sparks that fly and fall, pieces of stone | flames, sparks, splinters |
+| to about 1.2 s | what stays: smoke, embers and a dark mark on the ground, low and dim | smoke, dust, embers, scorch |
+
+**Practice.** That order, and the layers in it, are from two artists' accounts of their own fire and explosion effects
+(80 Level, in the sources below).
+
+**Judgement: fire is coloured by its temperature and not by one colour.** `M_FX_Sprite` reads the brightness of the flame's
+picture as heat: near white where it is hottest, then the damage type's colour, then a deep red, then smoke.
+
+**Two traps, both seen in pictures and in no error message:**
+
+1. **The last emitter a script adds is left with its last steps not compiled.** It drew as a small white ball. The script adds
+   one more emitter and removes it again.
+2. **A light renderer weakens with the square of the distance unless told otherwise**, and then lights nothing at any
+   sensible brightness: switch `bUseInverseSquaredFalloff` off.
+
+**A player's effect is drawn before every warning on the ground**, by a translucent sort priority below the warnings'
+(`BeforeWarnings` in `CataclysmSkillVisuals.cpp`). Otherwise the two are ordered by their distance to the camera, and fire at
+the height of a body stands nearer than the ground.
 
 ### Value and colour have working ranges, and the ends are not in them
 
@@ -1270,6 +1301,17 @@ Added 2026-12-22 for "Movement inside a particle" in section 5A:
 - Found and NOT watched, only their descriptions: *The VFX of Diablo*,
   <https://gdcvault.com/play/1017660>, and *Attention Overload: Creating Readable VFX*,
   <https://gdcvault.com/play/1034360/Attention-Overload-Creating-Readable-VFX>
+
+Added 2026-12-22 for "A strike has a beginning, a blow and an end" in section 5A, both read:
+
+- 80 Level, an explosion in the manner of League of Legends:
+  <https://80.lv/articles/creating-league-of-legends-inspired-explosion-vfx-with-ue5>
+- 80 Level, a fire and lightning spell taken apart:
+  <https://80.lv/articles/vfx-breakdown-fire-lightning-spell-in-ue4>
+- Found by a search and NOT read beyond what the search showed, on dissolving, trails and sliding pictures:
+  <https://realtimevfx.com/t/niagara-5-4-dissolve-static-mesh-mini-tutorial/28075>,
+  <https://forums.unrealengine.com/t/niagara-ribbon-uv-and-trail-effect/479832>,
+  <https://dev.epicgames.com/documentation/unreal-engine/animating-uv-coordinates-in-unreal-engine>
 
 The engine defaults in section 4 were read from the local Unreal 5.8.1 install
 under `Engine/Plugins/FX/Niagara/`, not from documentation. The naming audit

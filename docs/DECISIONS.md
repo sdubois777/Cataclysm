@@ -2,6 +2,45 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Demonic Dagger's five skills draw effects of their own, as a sample: a bought pack played unchanged together with three effects of ours; the other 223 skills with a shape draw what they drew
+
+**SAID FIRST.**
+- **Nobody has played it, and the owner has not judged it.** It is the sample they asked for ("Make the sample",
+  2026-12-22), before any other skill is touched.
+- **It needs a pack that is not in git.** Without `game/Content/V1_Pack/`, or when one of a skill's effects does not load, the
+  skill draws what every skill draws.
+
+**THE STANDARD.** The owner, 2026-12-22, of the pack "V1 - Combat VFX [Top-Down]": "this is the quality I want the game and
+it's effects to be". The pack may not be opened by this project's tools, so its effects are played unchanged and ours were
+learned from open sources (`docs/Niagara_Conventions.md`, section 5A).
+
+**WHAT EACH SKILL DRAWS**, every size from the skill's own numbers:
+
+| Skill | The pack's | Ours |
+| :-- | :-- | :-- |
+| Emberpierce | a sweep cut to the skill's 60 degrees and 2.5 m | a line of flame through it, and flames on the enemy struck |
+| Everywhere at Once | a small sweep at each arrival, two at once at most | flames at each arrival and where the user goes and comes back, three at once at most |
+| Ashwalk | dust at both ends | flames at both ends and a line of flame between them |
+| Echo | a burst where the user returns | flames in it, and a line of flame on the way back |
+| Slipstream | nothing | a glow on the body while it lasts, and flames each time it gives the movement skill back |
+
+**WHAT WAS DECIDED ON THE WAY:**
+- **The pack's straight effects are left out.** They are about 11 m long at every scale, and these skills reach 2.5 to 14 m.
+- **The pack's effects keep their own colours.** Their colour setting changes nothing from outside. So the pack can only serve
+  damage types near its red and its violet: by a judgement from pictures, 37 of the 228 skills that have a shape.
+- **No marker and no ring stays on the floor for a player's skill** (the owner's ruling of 2026-12-14). Our line leaves embers
+  and a thin dark trail until about 1.2 seconds.
+- **An enemy's warning on the ground is drawn over all of these effects.**
+- **A switch, `Cataclysm.SkillEffects 0`, draws the five as before**, to compare the two.
+
+**WHAT IT COSTS**, on the game thread, measured on this desktop in an editor build with each effect started three times a second,
+as an average over its life: our flames 45 to 50 microseconds, our glow 33 to 34, our line 51 to 54 before its trail was made
+to last longer; the pack's sweep 54 and burst 20. The most at once, in Everywhere at Once, is two sweeps and three
+flames: about 0.25 milliseconds together, calculated from the figures above. Three and four would have been 0.36, over the 0.3
+this work was given.
+
+---
+
 ## 2026-12-22 — Ground that burns a target once a second between its zones does so every second: the Void Nexus's wedges, six dungeon rules and the player's ground of several patches lost up to half of their burns
 
 **SAID FIRST.**

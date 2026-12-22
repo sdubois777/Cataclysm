@@ -37,6 +37,8 @@
 #include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
 
+#include <initializer_list>
+
 #if WITH_EDITOR
 #include "ShaderCompiler.h"
 #endif
@@ -85,43 +87,55 @@ namespace CataclysmSkillFilm
 		float WalkSeconds = 0.0f;
 	};
 
+	/** Where an enemy stands, and which way it looks. */
+	struct FStand
+	{
+		FVector2D At = FVector2D::ZeroVector;
+		float Yaw = 0.0f;
+	};
+
 	struct FTake
 	{
 		const TCHAR* Name = nullptr;
 		float Seconds = 0.0f;
 		FVector2D PlayerAt = FVector2D::ZeroVector;
-		/** Where each enemy stands, and which way it looks. */
-		TArray<TPair<FVector2D, float>> Enemies;
-		TArray<FAct> Acts;
 		/** The middle of the warning drawn in the third mode. */
 		FVector2D WarningAt = FVector2D::ZeroVector;
+		TArray<FStand> Enemies;
+		TArray<FAct> Acts;
 	};
 
 	/** RIGHT IN THE PICTURE IS +Y. */
 	TArray<FTake> Takes()
 	{
 		using ESlot = ECataclysmAbilitySlot;
-		return {
-			{TEXT("emberpierce"), 3.0f, {0.0, -80.0}, {{{0.0, 100.0}, -90.0f}},
-			 {{PressSeconds, ESlot::Heavy, {0.0, 100.0}}}, {0.0, 60.0}},
-			{TEXT("ashwalk"), 3.6f, {0.0, -300.0}, {{{100.0, -330.0}, -90.0f}, {{-90.0, 330.0}, -90.0f}, {{80.0, 390.0}, -90.0f}},
-			 {{PressSeconds, ESlot::Movement, {0.0, 300.0}}}, {0.0, 300.0}},
-			{TEXT("echo"), 5.0f, {0.0, -200.0}, {{{170.0, -260.0}, 0.0f}, {{-150.0, -130.0}, 0.0f}},
-			 {{PressSeconds, ESlot::Special, {0.0, 0.0}},
-			  {PressSeconds + 0.3f, ESlot::None, {0.0, 500.0}, 0.9f},
-			  {1.8f, ESlot::Special, {0.0, -200.0}}},
-			 {0.0, -200.0}},
-			{TEXT("everywhere_at_once"), 5.2f, {0.0, 0.0},
-			 {{{250.0, -350.0}, 0.0f}, {{-220.0, -250.0}, 0.0f}, {{230.0, 300.0}, 180.0f}, {{-200.0, 380.0}, 180.0f}},
-			 {{PressSeconds, ESlot::Ultimate, {250.0, -350.0}}}, {0.0, 0.0}},
-			// THE BLINK PUTS THE USER BEHIND THE ENEMY and leaves the movement skill recovering, which is what the strike gives back.
-			{TEXT("slipstream"), 4.6f, {0.0, -300.0}, {{{0.0, 150.0}, -90.0f}},
-			 {{PressSeconds, ESlot::Support, {0.0, 0.0}},
-			  {1.2f, ESlot::Movement, {0.0, 290.0}},
-			  {1.8f, ESlot::BasicAttack, {0.0, 150.0}},
-			  {3.0f, ESlot::None, {0.0, -300.0}, 1.2f}},
-			 {0.0, 200.0}},
+		using FAt = FVector2D;
+		TArray<FTake> All;
+		const auto Add = [&All](FTake Take, std::initializer_list<FStand> Enemies, std::initializer_list<FAct> Acts)
+		{
+			Take.Enemies = Enemies;
+			Take.Acts = Acts;
+			All.Add(MoveTemp(Take));
 		};
+		Add({TEXT("emberpierce"), 3.0f, FAt(0.0, -80.0), FAt(0.0, 60.0)}, {FStand{FAt(0.0, 100.0), -90.0f}},
+			{FAct{PressSeconds, ESlot::Heavy, FAt(0.0, 100.0)}});
+		Add({TEXT("ashwalk"), 3.6f, FAt(0.0, -300.0), FAt(0.0, 300.0)},
+			{FStand{FAt(100.0, -330.0), -90.0f}, FStand{FAt(-90.0, 330.0), -90.0f}, FStand{FAt(80.0, 390.0), -90.0f}},
+			{FAct{PressSeconds, ESlot::Movement, FAt(0.0, 300.0)}});
+		Add({TEXT("echo"), 5.0f, FAt(0.0, -200.0), FAt(0.0, -200.0)},
+			{FStand{FAt(170.0, -260.0), 0.0f}, FStand{FAt(-150.0, -130.0), 0.0f}},
+			{FAct{PressSeconds, ESlot::Special, FAt(0.0, 0.0)},
+			 FAct{PressSeconds + 0.3f, ESlot::None, FAt(0.0, 500.0), 0.9f},
+			 FAct{1.8f, ESlot::Special, FAt(0.0, -200.0)}});
+		Add({TEXT("everywhere_at_once"), 5.2f, FAt(0.0, 0.0), FAt(0.0, 0.0)},
+			{FStand{FAt(250.0, -350.0), 0.0f}, FStand{FAt(-220.0, -250.0), 0.0f}, FStand{FAt(230.0, 300.0), 180.0f},
+			 FStand{FAt(-200.0, 380.0), 180.0f}},
+			{FAct{PressSeconds, ESlot::Ultimate, FAt(250.0, -350.0)}});
+		// THE BLINK PUTS THE USER BEHIND THE ENEMY and leaves the movement skill recovering, which is what the strike gives back.
+		Add({TEXT("slipstream"), 4.6f, FAt(0.0, -300.0), FAt(0.0, 200.0)}, {FStand{FAt(0.0, 150.0), -90.0f}},
+			{FAct{PressSeconds, ESlot::Support, FAt(0.0, 0.0)}, FAct{1.2f, ESlot::Movement, FAt(0.0, 290.0)},
+			 FAct{1.8f, ESlot::BasicAttack, FAt(0.0, 150.0)}, FAct{3.0f, ESlot::None, FAt(0.0, -300.0), 1.2f}});
+		return All;
 	}
 
 	struct FRun
@@ -254,14 +268,14 @@ namespace CataclysmSkillFilm
 		Player.TeleportTo(Spot(Run, Take.PlayerAt, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
 						  FRotator(0.0f, 90.0f, 0.0f), /*bIsATest=*/false, /*bNoCheck=*/true);
 		UCataclysmMovement::NoteRelocatedInstantly(&Player, Was);
-		for (const TPair<FVector2D, float>& One : Take.Enemies)
+		for (const FStand& One : Take.Enemies)
 		{
 			FActorSpawnParameters Parameters;
 			Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 			const float HalfHeight =
 				GetDefault<ACataclysmImpCharacter>()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 			ACataclysmEnemyCharacter* Enemy = Run.World->SpawnActor<ACataclysmImpCharacter>(
-				ACataclysmImpCharacter::StaticClass(), Spot(Run, One.Key, HalfHeight), FRotator(0.0f, One.Value, 0.0f),
+				ACataclysmImpCharacter::StaticClass(), Spot(Run, One.At, HalfHeight), FRotator(0.0f, One.Yaw, 0.0f),
 				Parameters);
 			if (!Enemy)
 			{

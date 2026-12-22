@@ -51,30 +51,31 @@ namespace CataclysmSkillVisualsFile
 		// Emberpierce: a cut as wide and as long as the stab reaches, the stab through it, and fire on the enemy it struck.
 		{TEXT("Demonic_Dagger_Heavy"), EMoment::Way, Sweep, ESize::Radius, SweepRadiusCm, 2},
 		{TEXT("Demonic_Dagger_Heavy"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
-		{TEXT("Demonic_Dagger_Heavy"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 4},
+		{TEXT("Demonic_Dagger_Heavy"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 3},
 
-		// Everywhere at Once: a small cut and fire at each enemy it arrives at, three times a second, so few at once; and
-		// fire where the user goes and comes back.
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Leave, DemonicLayer, ESize::Body, LayerBodyCm, 4},
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, Sweep, ESize::Body, SweepBodyCm, 3},
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 4},
-		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Arrive, DemonicLayer, ESize::Body, LayerBodyCm, 4},
+		// Everywhere at Once: a small cut and fire at each enemy it arrives at, three times a second, so few at once: two
+		// cuts and three fires cost the game thread about 0.25 ms (measured one by one, 2026-12-22). And fire where the user
+		// goes and comes back.
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Leave, DemonicLayer, ESize::Body, LayerBodyCm, 3},
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, Sweep, ESize::Body, SweepBodyCm, 2},
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 3},
+		{TEXT("Demonic_Dagger_Ultimate"), EMoment::Arrive, DemonicLayer, ESize::Body, LayerBodyCm, 3},
 
 		// Ashwalk: fire and ash over both circles it strikes, and a line of fire between them.
-		{TEXT("Demonic_Dagger_Movement"), EMoment::Leave, DemonicLayer, ESize::Radius, LayerRadiusCm, 4},
+		{TEXT("Demonic_Dagger_Movement"), EMoment::Leave, DemonicLayer, ESize::Radius, LayerRadiusCm, 3},
 		{TEXT("Demonic_Dagger_Movement"), EMoment::Leave, Dust, ESize::Radius, DustRadiusCm, 4},
 		{TEXT("Demonic_Dagger_Movement"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
-		{TEXT("Demonic_Dagger_Movement"), EMoment::Arrive, DemonicLayer, ESize::Radius, LayerRadiusCm, 4},
+		{TEXT("Demonic_Dagger_Movement"), EMoment::Arrive, DemonicLayer, ESize::Radius, LayerRadiusCm, 3},
 		{TEXT("Demonic_Dagger_Movement"), EMoment::Arrive, Dust, ESize::Radius, DustRadiusCm, 4},
 
 		// Echo's return: the line back to the image, and the image's burst.
 		{TEXT("Demonic_Dagger_Special"), EMoment::Way, DemonicWay, ESize::Length, WayLengthCm, 2},
 		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, Burst, ESize::Radius, BurstRadiusCm, 2},
-		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, DemonicLayer, ESize::Radius, LayerInBurstCm, 4},
+		{TEXT("Demonic_Dagger_Special"), EMoment::Arrive, DemonicLayer, ESize::Radius, LayerInBurstCm, 3},
 
 		// Slipstream: the body burns while it lasts, and flares each time it gives the movement skill back.
 		{TEXT("Demonic_Dagger_Support"), EMoment::While, BodyGlow, ESize::Body, GlowBodyCm, 2},
-		{TEXT("Demonic_Dagger_Support"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 4},
+		{TEXT("Demonic_Dagger_Support"), EMoment::Hit, DemonicLayer, ESize::Body, LayerBodyCm, 3},
 	};
 
 	/** The two names the pack's sweeps have for how much of a turn they cover: a part of one, so a half is 0.5. */
