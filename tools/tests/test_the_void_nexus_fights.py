@@ -160,6 +160,8 @@ def test_it_waits_for_the_player_and_leaves_nothing_behind() -> None:
     assert waits < tick.index("FightBeganAt = ") < tick.index("PullThePlayer(DeltaSeconds);")
     for ends in ("void ACataclysmVoidNexusCharacter::HandleDeath(", "void ACataclysmVoidNexusCharacter::EndPlay("):
         assert "ClearTheFloorOfItsAttacks();" in body(nexus, ends), ends
+    assert "Brain->CancelWindUp();" in body(nexus, "void ACataclysmVoidNexusCharacter::HandleDeath("), (
+        "a Smash's warning, which its brain draws, stays on the floor when it dies")
     pull = body(nexus, "void ACataclysmVoidNexusCharacter::PullThePlayer(")
     assert "ACataclysmNexusSeal::Under(" in pull, "a seal no longer stops the pull"
 
@@ -175,6 +177,7 @@ def test_its_tests_are_registered() -> None:
         "TwoOfItsWedgesOverOneBodyBurnItOnceASecond",
         "BelowAQuarterItRoarsAndEraseBurnsStraightAcrossTheRoomToo",
         "WhenItDiesItsWedgesAndMarkersGoAndItsPullStops",
+        "KilledWhileItMarksASmashItLeavesNoWarningAndStrikesNobody",
         "AMinuteOfItIsOneMarkedAttackAtATimeAndThreeErasesInEachHalf",
         "AWedgeOfGroundCoversItsAngleAndNothingElseAndIsDrawnAsOne",
     }

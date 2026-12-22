@@ -329,19 +329,26 @@ void ACataclysmVoidNexusCharacter::StartPendingWindUpClip()
 void ACataclysmVoidNexusCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt)
 {
 	DismissItsMarkers();
+	PendingWindUpAbility = INDEX_NONE;
 	switch (Index)
 	{
 	case EraseAbility:
 		LayTheWedges(AimedAt);
-		return;
+		break;
 	case SmashAbility:
 		LandTheSmash(AimedAt);
-		return;
+		break;
 	case BlackShotAbility:
 		FireTheBlackShot(AimedAt);
-		return;
+		break;
 	default:
 		return;
+	}
+
+	// THE ROAR IT HELD BACK while this attack was marked (`PlayPhaseChangeClip`), in what is left of its phase change.
+	if (IsChangingPhase())
+	{
+		PlayPhaseChangeClip(PhaseChangeEndsAtSeconds - static_cast<float>(GetWorld()->GetTimeSeconds()));
 	}
 }
 
@@ -429,6 +436,11 @@ void ACataclysmVoidNexusCharacter::ClearTheFloorOfItsAttacks()
 void ACataclysmVoidNexusCharacter::HandleDeath()
 {
 	ClearTheFloorOfItsAttacks();
+	// AND A SMASH'S WARNING, which its brain draws and not it: that blow will not land.
+	if (ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController()))
+	{
+		Brain->CancelWindUp();
+	}
 	Super::HandleDeath();
 }
 

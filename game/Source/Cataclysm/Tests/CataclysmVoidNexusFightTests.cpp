@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "Animation/AnimSequence.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -89,6 +90,16 @@ namespace CataclysmVoidNexusFightTest
 		System->SetNumericAttributeBase(Vital::GetHealthAttribute(),
 										System->GetNumericAttribute(Vital::GetMaxHealthAttribute()) * Fraction);
 		Boss->RefreshPhase();
+	}
+
+	/** One blow no health survives. */
+	void KillTheNexus(AActor* By, FNexus* Boss)
+	{
+		FCataclysmHitDelivery Delivery;
+		Delivery.bCannotCriticallyStrike = true;
+		Delivery.bCannotBeEvaded = true;
+		Delivery.bCannotBeMitigated = true;
+		UCataclysmSkillEffects::ApplyDirectDamage(By, Boss, 1.0e9f, Delivery);
 	}
 
 	/** The Nexus in its room with a player who can live through all of it, and its brain taken away when asked. */
@@ -604,7 +615,7 @@ bool FCataclysmNexusTwoWedgesTest::RunTest(const FString&)
 /**
  * Above a quarter of its health an Erase is one wedge. As it crosses that it roars for 2.5 seconds, during which its brain
  * starts nothing, and from then an Erase marks and burns a second wedge straight across the room. One already marked when
- * it crosses stays one wedge. Prints "NEXUS ROAR".
+ * it crosses stays one wedge, and the roar's clip is played when that has landed and not over it. Prints "NEXUS ROAR".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusRoarTest,
 	"Cataclysm.VoidNexusFight.BelowAQuarterItRoarsAndEraseBurnsStraightAcrossTheRoomToo",
@@ -623,6 +634,16 @@ bool FCataclysmNexusRoarTest::RunTest(const FString&)
 	}
 	Fight.PutThePlayer(180.0, 900.0);
 	const FVector There = Fight.Player->GetActorLocation();
+	// WHERE THE GOLEM'S ART IS ABSENT ANOTHER CLIP STANDS FOR ITS ROAR: what is asked is when it is played.
+	if (!Boss->SoulfallAnimation)
+	{
+		Boss->SoulfallAnimation = LoadObject<UAnimSequence>(
+			nullptr, TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01.MM_Attack_01"));
+	}
+	if (!TestNotNull(TEXT("set-up: a clip for its roar"), Boss->SoulfallAnimation.Get()))
+	{
+		return false;
+	}
 
 	WoundTo(Boss, 0.26f);
 	TestFalse(TEXT("**at 26% it has not roared**"), Boss->IsChangingPhase());
@@ -631,8 +652,11 @@ bool FCataclysmNexusRoarTest::RunTest(const FString&)
 
 	WoundTo(Boss, 0.25f);
 	TestTrue(TEXT("**at 25% it roars**"), Boss->IsChangingPhase());
+	TestFalse(TEXT("**its clip is not played over the attack it had marked**"),
+			  Boss->LastPlayedAnimation == Boss->SoulfallAnimation);
 	Boss->UseEnemyAbility(FNexus::EraseAbility, Fight.Player, There);
 	TestEqual(TEXT("**the Erase it had marked stays one wedge**"), Boss->BurningWedges().Num(), 1);
+	TestTrue(TEXT("**and its clip is played now that has landed**"), Boss->LastPlayedAnimation == Boss->SoulfallAnimation);
 
 	int32 Started = 0;
 	float Roared = 0.0f;
@@ -707,11 +731,7 @@ bool FCataclysmNexusDeathTest::RunTest(const FString&)
 	Boss->BeginEnemyAbilityWindUp(FNexus::EraseAbility, Fight.Player);
 	TestEqual(TEXT("set-up: another Erase is marked"), Warnings(Fight.Room.World).Num(), 1);
 
-	FCataclysmHitDelivery Delivery;
-	Delivery.bCannotCriticallyStrike = true;
-	Delivery.bCannotBeEvaded = true;
-	Delivery.bCannotBeMitigated = true;
-	UCataclysmSkillEffects::ApplyDirectDamage(Fight.Player, Boss, 1.0e9f, Delivery);
+	KillTheNexus(Fight.Player, Boss);
 	TestTrue(TEXT("set-up: it is dead"), UCataclysmSkillEffects::IsDead(Boss));
 
 	int32 Left = 0;
@@ -733,6 +753,47 @@ bool FCataclysmNexusDeathTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("NEXUS DEAD: alive %.1f cm and %.1f health in 1.1 s; dead %.1f cm and %.1f in 2 s, %d left "
 								 "on the floor"),
 							Slid, Burned, Drawn, Lost, Left));
+	return true;
+}
+
+/**
+ * A Smash's warning is drawn by its brain and not by it, and goes with it as well: killed while it marks one, it leaves no
+ * warning on the floor, and in the two seconds after none comes and the player loses nothing.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusDeathInASmashTest,
+	"Cataclysm.VoidNexusFight.KilledWhileItMarksASmashItLeavesNoWarningAndStrikesNobody",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNexusDeathInASmashTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidNexusFightTest;
+
+	FNexusFight Fight(*this);
+	FNexus* Boss = StandTheNexus(*this, Fight, /*bWithItsBrain=*/true);
+	const ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: with its brain"), Brain))
+	{
+		return false;
+	}
+
+	// 4 m FROM IT, WHERE IT SMASHES, until it marks its first.
+	for (int32 Steps = 0; Steps < 100 && Brain->WindingUpAbility == INDEX_NONE; ++Steps)
+	{
+		Fight.PutThePlayer(180.0, 400.0);
+		Fight.Pass(Boss, 0.05f);
+	}
+	TestTrue(TEXT("set-up: it marks a Smash"), Brain->WindingUpAbility == FNexus::SmashAbility);
+	TestEqual(TEXT("set-up: with one warning on the floor"), Warnings(Fight.Room.World).Num(), 1);
+
+	KillTheNexus(Fight.Player, Boss);
+	TestTrue(TEXT("set-up: it is dead"), UCataclysmSkillEffects::IsDead(Boss));
+	TestEqual(TEXT("**killed, it leaves no warning**"), Warnings(Fight.Room.World).Num(), 0);
+	int32 Seen = 0;
+	const float Lost = LostTo(Fight, [&]() {
+		Fight.Pass(Boss, 2.0f, [&Fight, &Seen]() { Seen += Warnings(Fight.Room.World).Num(); });
+	});
+	TestEqual(TEXT("**and none comes in the two seconds after**"), Seen, 0);
+	TestTrue(FString::Printf(TEXT("**and nobody is struck (%.1f)**"), Lost), IsSameLoss(Lost, 0.0f));
 	return true;
 }
 
@@ -761,6 +822,10 @@ bool FCataclysmNexusMinuteTest::RunTest(const FString&)
 	{
 		return false;
 	}
+
+	// TURNED TO THE PLAYER'S BEARING FOR ALL OF IT: a Black Shot begins only when it faces them, and `Pass` does not tick the
+	// movement that turns it, which `Cataclysm.VoidNexus.ItTurnsToThePlayerAndNeverWalks` does.
+	Boss->SetActorRotation(FRotator(0.0, 36.0, 0.0));
 
 	int32 Begun[2][FNexus::AttackCount] = {};
 	int32 Unmarked = 0, Stray = 0, MostBurning = 0, ShortWarnings = 0;

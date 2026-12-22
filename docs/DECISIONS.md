@@ -10,8 +10,8 @@ Decisions made outside the Google Drive documents, newest first.
   clips fit its attacks. The moment each clip strikes is a guess; `tools/measure_prime_helix_clips.py` measures it in the
   editor and has not been run.
 - **Half of the fight is not here:** Devour, the seals going dark, the page's "one lit seal is always left clear" by Erase,
-  which matters once Devour is there, and the voidlings. A campaign that faces the Void still fights the plain Gatekeeper
-  in this room.
+  which matters once Devour is there, the arrows at the screen's edge that point to the lit seals, the roar at 60% health,
+  and the voidlings that begin with it. A campaign that faces the Void still fights the plain Gatekeeper in this room.
 
 **THE OWNER, 2026-12-21**, read a page of the whole fight and accepted it with the coordinating session's picks for its
 three questions ("Yes, all five", which counts two of another session's). The figures below are that page's.
@@ -58,7 +58,7 @@ that the loss is shown first. No source gave a figure for a steady pull or for a
 own: every warning and reach follows the project's walk-out rule, by which a player at 5.92 metres a second who does
 nothing for 0.3 seconds can still walk out.
 
-**TESTS.** Eleven in `Cataclysm.VoidNexusFight.`: when an Erase falls due; every attack marked for 1 to 2 seconds and left
+**TESTS.** Twelve in `Cataclysm.VoidNexusFight.`: when an Erase falls due; every attack marked for 1 to 2 seconds and left
 in time from every 5 centimetres of the room, pulled all the while; the pull, and the seal that stops it; each of the three
 attacks on its own; two wedges over one body; the roar; its death; a minute of the fight chosen by its own brain; and the
 wedge of ground with another boss as its owner. `tools/tests/test_the_void_nexus_fights.py` holds this table, the design
