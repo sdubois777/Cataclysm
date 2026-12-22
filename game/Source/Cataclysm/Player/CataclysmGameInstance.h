@@ -266,12 +266,25 @@ public:
 		int32 LethalityRung = 0,
 		int32 DifficultyTier = 0);
 
+	/**
+	 * Throws away whatever run was in progress and starts one that faces exactly `Facing`, in its order, whatever the
+	 * character's seed would draw. FOR LOOKING AT ONE CATACLYSM: `Cataclysm.OpenDungeon` (`FCataclysmOpenDungeon`) is its
+	 * only caller, and nothing a player does in play reaches it.
+	 *
+	 * `DifficultyTier` IS AS IN `BeginEmpireRun`, 0 taking the tier the game is being played at. The tier still gives
+	 * every dungeon its count of modifiers when `Facing` names fewer Cataclysms than the tier's own count.
+	 *
+	 * THE ESCALATION AND THE LETHALITY ARE THE REPLACED RUN'S, as the run after a win keeps them; with none in progress,
+	 * the plain ones.
+	 */
+	UCataclysmEmpireRun* BeginEmpireRunFacing(int32 Seed, const TArray<ECataclysmType>& Facing, int32 DifficultyTier = 0);
+
 private:
 	/**
 	 * `BeginACharactersEmpireRun`, facing `Facing` in its order rather than the character's draw at the tier
 	 * (`UCataclysmEmpireRun::BeginForCharacterFacing`): the run after a win and the run after a loss keep the Cataclysms
 	 * the character already faced. An empty `Facing` draws, which is how `BeginACharactersEmpireRun` calls it. Ruled
-	 * 2026-12-05. Private, since those two are its only other callers.
+	 * 2026-12-05. Private: its other callers are those two and `BeginEmpireRunFacing`, all in this class.
 	 */
 	UCataclysmEmpireRun* BeginACharactersEmpireRunFacing(int32 Seed, int32 CataclysmOrderSeed, ECataclysmSurgeMode Mode,
 														 int32 LethalityRung, int32 DifficultyTier,

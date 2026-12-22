@@ -1,0 +1,221 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Dungeon/CataclysmOpenDungeon.h"
+
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Empire/CataclysmDungeonKind.h"
+#include "Empire/CataclysmEmpireMap.h"
+#include "Empire/CataclysmEmpireRun.h"
+#include "Empire/CataclysmSurge.h"
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "Interface/CataclysmWalkFromTheScreen.h"
+#include "Misc/DateTime.h"
+#include "Player/CataclysmCapitalGameMode.h"
+#include "Player/CataclysmGameInstance.h"
+#include "Player/CataclysmGameMode.h"
+
+namespace
+{
+	/** The two words a line may hold besides the name and the numbers. */
+	const TCHAR* OpenDungeonBossWord()
+	{
+		return TEXT("boss");
+	}
+
+	const TCHAR* OpenDungeonYesWord()
+	{
+		return TEXT("yes");
+	}
+
+	/** Digits and nothing else, so "-1" and "2nd" are words the line does not know rather than numbers. */
+	bool IsAWholeNumberInTheLine(const FString& Word)
+	{
+		for (const TCHAR Character : Word)
+		{
+			if (!FChar::IsDigit(Character))
+			{
+				return false;
+			}
+		}
+		return !Word.IsEmpty();
+	}
+
+	/** "day 12 at difficulty tier 1, facing Demonic, War": the run a line without `yes` would throw away. */
+	FString TheRunThatWouldGo(const UCataclysmEmpireRun& Run)
+	{
+		TArray<FString> Facing;
+		for (const ECataclysmType Cataclysm : Run.ActiveCataclysms)
+		{
+			Facing.Add(UCataclysmRoster::NameFor(Cataclysm).ToString());
+		}
+		return FString::Printf(TEXT("day %d at difficulty tier %d, facing %s"), Run.Day(), Run.DifficultyTier,
+							   Facing.IsEmpty() ? TEXT("nobody") : *FString::Join(Facing, TEXT(", ")));
+	}
+}
+
+FString FCataclysmOpenDungeon::UsageText()
+{
+	TArray<FString> Names;
+	for (const ECataclysmType Cataclysm : UCataclysmRoster::All())
+	{
+		Names.Add(UCataclysmRoster::NameFor(Cataclysm).ToString());
+	}
+	return FString::Printf(TEXT("Write Cataclysm.OpenDungeon <cataclysm> [tier %d to %d] [boss] [seed] yes. The Cataclysms: "
+								"%s."),
+						   ACataclysmGameMode::LowestDifficultyTier, ACataclysmGameMode::HighestDifficultyTier,
+						   *FString::Join(Names, TEXT(", ")));
+}
+
+FString FCataclysmOpenDungeon::Read(const TArray<FString>& Words, FRequest& Out)
+{
+	Out = FRequest();
+	if (Words.IsEmpty())
+	{
+		return UsageText();
+	}
+
+	for (const ECataclysmType Cataclysm : UCataclysmRoster::All())
+	{
+		if (UCataclysmRoster::NameFor(Cataclysm).ToString().Equals(Words[0], ESearchCase::IgnoreCase))
+		{
+			Out.Cataclysm = Cataclysm;
+		}
+	}
+	if (Out.Cataclysm == ECataclysmType::None)
+	{
+		return FString::Printf(TEXT("'%s' is not a Cataclysm. %s"), *Words[0], *UsageText());
+	}
+
+	// THE FIRST NUMBER IS THE TIER AND THE SECOND THE SEED, wherever the two words stand among them.
+	int32 NumbersRead = 0;
+	for (int32 Index = 1; Index < Words.Num(); ++Index)
+	{
+		const FString& Word = Words[Index];
+		if (Word.Equals(OpenDungeonBossWord(), ESearchCase::IgnoreCase))
+		{
+			Out.bBoss = true;
+		}
+		else if (Word.Equals(OpenDungeonYesWord(), ESearchCase::IgnoreCase))
+		{
+			Out.bMayThrowTheRunAway = true;
+		}
+		else if (NumbersRead == 0 && IsAWholeNumberInTheLine(Word))
+		{
+			// REFUSED OUTSIDE THE EIGHT RATHER THAN HELD TO THEM: the line throws a run away, so a typed 9 is asked about
+			// before anything is lost.
+			Out.Tier = FCString::Atoi(*Word);
+			if (Out.Tier < ACataclysmGameMode::LowestDifficultyTier || Out.Tier > ACataclysmGameMode::HighestDifficultyTier)
+			{
+				return FString::Printf(TEXT("There is no difficulty tier %s. %s"), *Word, *UsageText());
+			}
+			++NumbersRead;
+		}
+		else if (NumbersRead == 1 && IsAWholeNumberInTheLine(Word))
+		{
+			Out.Seed = FCString::Atoi(*Word);
+			++NumbersRead;
+		}
+		else
+		{
+			return FString::Printf(TEXT("'%s' is not understood here. %s"), *Word, *UsageText());
+		}
+	}
+	return FString();
+}
+
+int32 FCataclysmOpenDungeon::DungeonToWalk(const UCataclysmEmpireRun& Run)
+{
+	const FCataclysmDungeon* Plain = nullptr;
+	const FCataclysmDungeon* Any = nullptr;
+	for (const FCataclysmDungeon& Dungeon : Run.Dungeons)
+	{
+		if (Any == nullptr || Dungeon.Floors < Any->Floors)
+		{
+			Any = &Dungeon;
+		}
+		if (Dungeon.Type == ECataclysmDungeonType::Basic && Dungeon.SubType == ECataclysmDungeonSubType::None
+			&& (Plain == nullptr || Dungeon.Floors < Plain->Floors))
+		{
+			Plain = &Dungeon;
+		}
+	}
+	const FCataclysmDungeon* Chosen = Plain != nullptr ? Plain : Any;
+	return Chosen != nullptr ? Chosen->DungeonId : INDEX_NONE;
+}
+
+FString FCataclysmOpenDungeon::Open(UWorld* World, const TArray<FString>& Words)
+{
+	FRequest Request;
+	const FString NotUnderstood = Read(Words, Request);
+	if (!NotUnderstood.IsEmpty())
+	{
+		return NotUnderstood;
+	}
+
+	UCataclysmGameInstance* Instance = World ? Cast<UCataclysmGameInstance>(World->GetGameInstance()) : nullptr;
+	if (Instance == nullptr)
+	{
+		return TEXT("This world has no Cataclysm game instance, so there is nowhere for a run to live.");
+	}
+
+	// EVERY REFUSAL A WALK COULD GIVE IS ASKED BEFORE THE RUN IS TOUCHED, so a line that cannot walk loses nothing. THE
+	// LEVEL'S OWN GAME MODE, found by walking the level as the Walk buttons find it.
+	ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(World);
+	ACataclysmCapitalGameMode* Capital = ACataclysmCapitalGameMode::InWorld(World);
+	if (Mode == nullptr && Capital == nullptr)
+	{
+		return FCataclysmWalkFromTheScreen::NotADungeonLevelText();
+	}
+	if (Mode != nullptr && Mode->EmpireDungeonId != INDEX_NONE)
+	{
+		return FCataclysmWalkFromTheScreen::NoLeavingEarlyText(Mode->EmpireDungeonId);
+	}
+
+	// AND THE RUN IN PROGRESS IS NAMED BEFORE IT GOES. With none in progress there is nothing to ask about.
+	const UCataclysmEmpireRun* InProgress = UCataclysmGameInstance::EmpireRunFor(World, /*bStartIfNone=*/false);
+	if (InProgress != nullptr && !Request.bMayThrowTheRunAway)
+	{
+		return FString::Printf(TEXT("This would throw away the run in progress: %s. Nothing has changed. Add the word %s "
+									"to do it."),
+							   *TheRunThatWouldGo(*InProgress), OpenDungeonYesWord());
+	}
+
+	// A SEED FROM THE CLOCK WHEN NONE IS NAMED, as `UCataclysmGameInstance::GetOrBeginEmpireRun` takes one, and printed
+	// either way, so the same floors can be opened again.
+	const int32 Seed = Request.Seed.IsSet() ? Request.Seed.GetValue()
+											: static_cast<int32>(FDateTime::Now().GetTicks() & 0x7FFFFFFF);
+	UCataclysmEmpireRun* Run = Instance->BeginEmpireRunFacing(Seed, {Request.Cataclysm}, Request.Tier);
+	const FString Begun = FString::Printf(TEXT("A fresh run, seed %d, difficulty tier %d, facing only %s."), Seed,
+										  Run->DifficultyTier, *UCataclysmRoster::NameFor(Request.Cataclysm).ToString());
+
+	const int32 DungeonId = Request.bBoss ? Run->OpenTheBossDungeonOf(Request.Cataclysm) : DungeonToWalk(*Run);
+	const FString Refusal = FCataclysmWalkFromTheScreen::Walk(Run, Mode, DungeonId, Capital);
+	const FCataclysmDungeon* Dungeon = Run->FindDungeon(DungeonId);
+	if (!Refusal.IsEmpty() || Dungeon == nullptr)
+	{
+		return Begun + TEXT(" ") + Refusal;
+	}
+
+	const TCHAR* Doing = Mode != nullptr ? TEXT("Walking") : TEXT("Travelling to");
+	if (Request.bBoss)
+	{
+		return FString::Printf(TEXT("%s %s its boss dungeon."), *Begun, Doing);
+	}
+	const FCataclysmCity* City = Run->Map != nullptr ? Run->Map->Find(Dungeon->CityId) : nullptr;
+	return FString::Printf(TEXT("%s %s dungeon %d on %s, %d floors deep."), *Begun, Doing, DungeonId,
+						   City != nullptr ? *City->Name : TEXT("no city"), Dungeon->Floors);
+}
+
+static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmOpenDungeon(
+	TEXT("Cataclysm.OpenDungeon"),
+	TEXT("Walk a dungeon of one Cataclysm at any difficulty tier: Cataclysm.OpenDungeon <cataclysm> [tier 1-8] [boss] "
+		 "[seed] yes. It begins a fresh empire run that faces only that Cataclysm and walks the shallowest ordinary "
+		 "dungeon it sent, or with the word boss its boss dungeon. THROWS AWAY THE RUN IN PROGRESS, so while there is one "
+		 "nothing happens without the word yes. Works in the capital and in a dungeon level, and not while a walk is under "
+		 "way: there is no leaving a dungeon early."),
+	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
+		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
+		{
+			Ar.Log(FCataclysmOpenDungeon::Open(World, Args));
+		}));
