@@ -30027,6 +30027,11 @@ bool ACataclysmDungeonGameMode::LoseTheRunForADeath(UCataclysmEmpireRun& Run, in
 
 FString ACataclysmDungeonGameMode::DeathCostLine() const
 {
+	// A DEATH IN A PRACTICE FIGHT LOST NO RUN OF THE CHARACTER'S, whatever the fight's own run says. Ruled 2026-12-21.
+	if (UCataclysmKeptCampaign::IsKeptIn(this))
+	{
+		return TEXT("The practice fight is over. Nothing of it is kept.");
+	}
 	// AFTER A DEATH THAT LOST THE RUN, THE LOST-RUN LINE, read from the run begun after it: the coordinating session's
 	// ruling R2 of 2026-12-04 on issue #3034. A death that lost the run cost no days, so the death line has nothing to
 	// say. Every other death's line is what it cost, as before.

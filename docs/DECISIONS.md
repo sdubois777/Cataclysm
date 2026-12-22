@@ -41,8 +41,10 @@ A page of the fight was then put to the owner, and the owner took the coordinati
 - The character and its run are written to disk first, a walk under way with its floor. If either write fails the command
   refuses, nothing has changed and the level goes on saving.
 - From then on the level saves nothing. The fight's run is one that faces that Cataclysm alone at that tier.
-- When the boss dies, when the player dies, or on `end`, the character is loaded again from those two records: in the
-  dungeon it was walking, or in the capital. A fight begun on the sandbox floor of the dungeon level ends in the capital.
+- When the boss is dead and the player has taken the stairs in the middle of the room, when the player dies, or on `end`,
+  the character is loaded again from those two records: in the dungeon it was walking, or in the capital. A fight begun on
+  the sandbox floor of the dungeon level ends in the capital. After a death the screen says "The practice fight is over.
+  Nothing of it is kept.", because no run of the character's was lost (the coordinating session's ruling, 2026-12-21).
 - **It lasts as long as its level.** Leaving the level any other way, through the front end for example, also drops the
   run, the gold and the empire points the fight gained, and the next level saves what it loads or makes. A quit or a
   crash leaves the two records as they were written.
@@ -61,10 +63,11 @@ A page of the fight was then put to the owner, and the owner took the coordinati
    They are at 29.6% brightness, under the design's 30% for ground.
 4. **The boss is about 7.2 metres tall and 9.7 across its arms** on the Cataclysm Boss rung, near the Gatekeeper's 7.7 and
    the Psyker's 7.1. Worked out from the mesh file's own bounds, not measured in the editor.
-5. **Nothing pushes or pulls it**, by a skill or by ground that draws enemies in: the shove still lands and staggers, and
-   the whole distance counts as lost, as into a wall. It is the one exception to "a boss can be pushed", and the design
-   document says so. The other choice was to let it be pushed and walk back, which contradicts "never walks". Put to the
-   coordinating session, which had not answered when this was written.
+5. **Nothing pushes or pulls it**, by a skill or by ground that draws enemies in: the shove still lands and staggers. It is
+   the one exception to "a boss can be pushed", and the design document says so. The other choice was to let it be pushed
+   and walk back, which contradicts "never walks". **And it has hit no wall**: a skill that pays for a knockback into a
+   wall, the War Fist's Haymaker with another 100% weapon damage for one, pays nothing against it. That is the coordinating
+   session's ruling of 2026-12-21; before it the shove counted as stopped by a wall and always paid.
 6. **A campaign keeps the plain Gatekeeper until the Nexus has its attacks**, because the Void can come up in a campaign
    from tier 4 and its boss there must fight back. Only a practice fight stands the Nexus. Put to the coordinating session
    too, not answered when this was written.

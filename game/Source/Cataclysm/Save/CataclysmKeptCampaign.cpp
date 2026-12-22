@@ -39,6 +39,7 @@ bool UCataclysmKeptCampaign::Keep()
 		return false;
 	}
 
+	GoldPickedUpBefore = Instance->GoldPickedUpThisWalk;
 	const ACataclysmDungeonGameMode* Floors = ACataclysmDungeonGameMode::InWorld(World);
 	bInAWalk = Floors && Floors->EmpireDungeonId != INDEX_NONE;
 	CharacterId = Writer->HandOver(/*bWithItsFloor=*/bInAWalk);
@@ -67,12 +68,13 @@ void UCataclysmKeptCampaign::Deinitialize()
 {
 	// WHAT WAS PLAYED WHILE THE CAMPAIGN WAS KEPT GOES WITH ITS LEVEL: the run, the account record with the gold and the
 	// empire upgrade points it gained -- never written, so the next reader reads the slot -- and the account of a walk's
-	// days away, which the capital would say on arrival.
+	// days away, which the capital would say on arrival. The count of a walk's gold is the kept walk's again.
 	if (CharacterId.IsValid() && Instance.IsValid())
 	{
 		Instance->EmpireRun = nullptr;
 		Instance->HeldAccount = nullptr;
 		Instance->PlayLoopAwayAccount.Reset();
+		Instance->GoldPickedUpThisWalk = GoldPickedUpBefore;
 		UE_LOG(LogCataclysm, Log, TEXT("The level ended with a campaign kept, so nothing that was played in it goes on."));
 	}
 	Super::Deinitialize();

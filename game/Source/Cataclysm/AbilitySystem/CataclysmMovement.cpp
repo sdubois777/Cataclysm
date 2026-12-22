@@ -148,7 +148,7 @@ void UCataclysmMovement::MoveWithoutSticking(AActor* Actor, const FVector& Delta
 	{
 		return;
 	}
-	// A CREATURE NOTHING CAN MOVE ENDS EVERY PUSH WHERE IT BEGAN, as one against a wall does.
+	// A CREATURE NOTHING CAN MOVE ENDS EVERY PUSH WHERE IT BEGAN.
 	if (const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Actor); Fixed && Fixed->NothingMovesIt())
 	{
 		return;

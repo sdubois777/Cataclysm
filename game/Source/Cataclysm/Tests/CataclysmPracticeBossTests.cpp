@@ -221,6 +221,9 @@ namespace CataclysmPracticeBossTest
 		int32 DungeonId = INDEX_NONE;
 		FString Held;
 
+		/** The gold its walk had picked up. */
+		int64 WalksGold = 0;
+
 		/** Its run's, its character's and its account's slots, and what they held once the fight had begun. */
 		TArray<FString> Slots;
 		TArray<TArray<uint8>> Bytes;
@@ -318,6 +321,7 @@ namespace CataclysmPracticeBossTest
 		{
 			return false;
 		}
+		Instance.GoldPickedUpThisWalk = Campaign.WalksGold = 250;
 		if (!Test.TestEqual(TEXT("set-up: the fight began"), Level.Mode->BeginPracticeFight(ECataclysmType::Void, 1),
 							FString())
 			|| !Test.TestNotNull(TEXT("set-up: the boss stands"), Level.Floors->CataclysmBossNow()))
@@ -328,6 +332,7 @@ namespace CataclysmPracticeBossTest
 		Level.Floors->WakeTheCataclysmBoss(TEXT("the test's set-up"));
 		bool bIntoTheCharacter = false;
 		UCataclysmGameInstance::AddGoldFor(Level.World, 1000, bIntoTheCharacter);
+		Instance.GoldPickedUpThisWalk += 1000;
 		Level.State->SetLevelAndExperience(30, 0);
 		return Test.TestTrue(TEXT("set-up: the fight's level and gold are held while it lasts"),
 							 PracticeHeld(Level, Instance).StartsWith(TEXT("level 30"))
@@ -383,6 +388,8 @@ namespace CataclysmPracticeBossTest
 	void CheckTheCampaignIsBack(FAutomationTestBase& Test, UCataclysmGameInstance& Instance,
 								const FPracticeCampaign& Campaign, bool bWithFloors)
 	{
+		Test.TestEqual(TEXT("**its walk's gold is counted without the fight's**"), Instance.GoldPickedUpThisWalk,
+					   Campaign.WalksGold);
 		FPracticeLevel Next;
 		if (!Next.Open(Test, Instance, bWithFloors))
 		{
@@ -726,6 +733,9 @@ bool FCataclysmPracticePlayerDiesTest::RunTest(const FString&)
 	}
 	CheckTheSlotsAreUntouched(*this, Campaign);
 	Level.Character->Revive();
+	TestEqual(TEXT("**the screen says that the fight is over, and not that a run was lost**"),
+			  Level.Character->DeathCostNoticeAt(Level.Character->DeathCostNoticePostedAtSeconds()),
+			  FString(TEXT("The practice fight is over. Nothing of it is kept.")));
 
 	CheckItIsGivenBack(*this, Level, *Instance, Campaign, UCataclysmCharacterSelectWidget::DungeonMap);
 	CheckTheSlotsAreUntouched(*this, Campaign);

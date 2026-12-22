@@ -476,8 +476,9 @@ public:
 	 * Whether nothing can move this character: no knockback, pull, launch, tether or other push of a rule or a skill.
 	 *
 	 * ONE CREATURE SAYS SO, the Void Nexus, "which stands in the middle and never walks" (the owner, 2026-12-21). A shove
-	 * on it still lands -- it staggers, and it counts as crowd control -- and moves it nowhere, as one into a wall does.
-	 * Asked in the one place every such move is made, `UCataclysmMovement::MoveWithoutSticking`.
+	 * on it still lands -- it staggers, and it counts as crowd control -- and moves it nowhere, and that is no wall: a
+	 * skill that hurts who it knocks into one does not. Asked where every such move is made,
+	 * `UCataclysmMovement::MoveWithoutSticking`, and where a shove says that a wall stopped it.
 	 *
 	 * NOT THE DEPLOYED GADGETS OF `StaysWhereItIsPut`, which a shove does move.
 	 */

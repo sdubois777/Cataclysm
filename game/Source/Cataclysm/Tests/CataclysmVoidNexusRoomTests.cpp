@@ -558,8 +558,9 @@ bool FCataclysmNexusStandsTest::RunTest(const FString&)
 
 /**
  * Nothing moves the Nexus: a knockback, a push aside, a pull and a launch of 4 m each leave it where it stood, and the
- * knockback says it was stopped short, as one against a wall does. CONTROL: a Gatekeeper at the same rung, made anew for
- * each so that the halving of repeated displacement plays no part, is moved by every one. Prints "NEXUS SHOVED".
+ * knockback does not say that a wall stopped it, so a skill that hurts who it knocks into one does not. CONTROL: a
+ * Gatekeeper at the same rung, made anew for each so that the halving of repeated displacement plays no part, is moved by
+ * every one. Prints "NEXUS SHOVED".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusIsNotMovedTest,
 	"Cataclysm.VoidNexus.NoKnockbackPushPullOrLaunchMovesIt",
@@ -613,7 +614,7 @@ bool FCataclysmNexusIsNotMovedTest::RunTest(const FString&)
 		if (FCString::Strcmp(Shove.Name, TEXT("knockback")) == 0)
 		{
 			TestFalse(TEXT("CONTROL: the Gatekeeper's knockback ran its whole way"), bWalkerStopped);
-			TestTrue(TEXT("**the Nexus's was stopped short, as one against a wall is**"), bStoppedShort);
+			TestFalse(TEXT("**nor does the Nexus's say that a wall stopped it**"), bStoppedShort);
 		}
 	}
 	AddInfo(FString::Printf(TEXT("NEXUS SHOVED%s"), *Said));

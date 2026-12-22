@@ -71,5 +71,8 @@ private:
 	/** The game instance `Keep` was asked in, for the level's end, when the world may have let go of its own. */
 	TWeakObjectPtr<UCataclysmGameInstance> Instance;
 
+	/** The game instance's count of the gold its walk had picked up (`GoldPickedUpThisWalk`), put back at the level's end. */
+	int64 GoldPickedUpBefore = 0;
+
 	FString LevelAsked;
 };

@@ -640,6 +640,7 @@ public:
 	 *
 	 * AFTER A DEATH THAT LOST THE RUN, the lost-run line of the run begun after it instead
 	 * (`UCataclysmEmpireMapLayout::LastRunLostLine`): the coordinating session's ruling R2 of 2026-12-04 on issue #3034.
+	 * AND AFTER A DEATH IN A PRACTICE FIGHT, that the fight is over and nothing of it is kept (`BeginPracticeFight`).
 	 *
 	 * HERE BECAUSE `ACataclysmPlayerCharacter::Revive` NEEDS THE RUN THIS GAME MODE USES, and a test world's run is
 	 * handed to the game mode through `SetEmpireRunForTests` rather than found on a game instance.
