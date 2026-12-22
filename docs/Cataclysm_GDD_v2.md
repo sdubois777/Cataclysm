@@ -197,6 +197,10 @@ The following are default controls. Players with multiple damage types can map m
 
   
 
+**A click does not have to be exactly on an enemy.** A press within a metre of an enemy's body, along the floor, is a press on that enemy, and between two it is the nearer. The name of a dropped item or of a floor object under the cursor is taken first, so an item beside a creature can still be picked up. **And a press on open ground can attack:** under keyboard movement it attacks toward the cursor, and under mouse movement it does so while Left Shift is held and is a walk otherwise. Holding the button keeps attacking toward wherever the cursor then points. Both are the same for every weapon. With the basic attack converted into a skill gadget or trap, only a press on an enemy places one. This answers the project owner's play test of 2026-11-26, "it's too strict with where the mouse cursor has to be, so you can't really run and gun because it just doesn't fire" (issue #2949).
+
+  
+
 **Every ability aims at the cursor, never the way the character is walking.** The project owner, 2026-11-23: "It should be towards the cursor." A basic attack clicked on an enemy is aimed at that enemy. An ability on a key is aimed at the point under the cursor, and when the cursor is on an enemy, at that enemy rather than at the floor seen behind its body. Only when the cursor points at nothing in the world, past the floor's edge, does an ability go the way the character faces.
 
   
@@ -209,7 +213,7 @@ The following are default controls. Players with multiple damage types can map m
 
 | Input | Action |
 | :-: | :-: |
-| LMB | Attack the enemy under the cursor, pick up the dropped item under the cursor, or move to the point clicked. Which one is decided by what is under the cursor. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
+| LMB | Attack the enemy under or beside the cursor, pick up the dropped item under the cursor, or move to the point clicked. Which one is decided by what is under the cursor. With Left Shift held, a press on open ground attacks toward the cursor instead of moving. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
 | Left Shift | Held: stand still. Abilities fire without the character moving. |
 | RMB | Heavy ability |
 | Q | Special ability |
@@ -243,7 +247,7 @@ WASD moves the character, so the Support ability moves off W to 1. The left mous
 | Input | Action |
 | :-: | :-: |
 | WASD | Directional movement |
-| LMB | Attack the enemy under the cursor, or pick up the dropped item under the cursor. It does not move the character; the keys do that. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
+| LMB | Attack the enemy under or beside the cursor, pick up the dropped item under the cursor, or attack toward the cursor on open ground. It does not move the character; the keys do that. On a skill box of the bar it opens the skill choice screen with that key selected, and is neither an attack nor a move (issue #837, ruled 2026-11-24); "K: skills" is written by the bar. |
 | Left Shift | Held: stand still. Abilities fire without the character moving. |
 | RMB | Heavy ability |
 | Q | Special ability |
