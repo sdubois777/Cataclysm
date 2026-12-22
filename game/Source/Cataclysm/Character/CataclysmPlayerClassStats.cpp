@@ -2099,6 +2099,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fervour_per_enemy_moved"),
 		TEXT("fervour_move_decay_per_second"),
 		TEXT("fervour_move_decay_grace_seconds"),
+		// ITS KEYSTONE A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four
+		// other enemies near it. Asked by UCataclysmNeighbours::CountsAsACrowd. No attribute and no base.
+		TEXT("lone_enemy_counts_as_a_crowd"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic

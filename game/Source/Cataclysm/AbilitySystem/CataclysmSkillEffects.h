@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AbilitySystem/CataclysmStruckArea.h"
 #include "AttributeSet.h"
 #include "GameplayTagContainer.h"
 #include "Templates/Function.h"
@@ -844,6 +845,13 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 */
 	bool bStruckFromAPoint = false;
 	FVector StruckFromPoint = FVector::ZeroVector;
+
+	/**
+	 * The area this blow is part of, unset for one that strikes none. Read only while the blow is priced, by a row that asks
+	 * where in the area its target stands (`TargetInInnerHalfOfArea`, the Singularity's tree, 2026-12-21). It changes nothing
+	 * by itself: `bIsArea` says whether a blow is area damage.
+	 */
+	TOptional<FCataclysmStruckArea> StruckArea;
 
 	/**
 	 * Whether this blow is a wearer's share of what another blow did to an ally beside it: the blow

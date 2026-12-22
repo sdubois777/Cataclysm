@@ -58,6 +58,12 @@ TOO_GENERAL_TO_READ_BACKWARDS = {
 
 #: (node, option, condition): how a sentence that says the condition's words carries it without that condition.
 EXPRESSED_ANOTHER_WAY = {
+    ("Singularity_keystone_c_kB", "0", "target_neighbours_at_least"):
+        "A Crowd of One says what counts as a neighbour; its stat, lone_enemy_counts_as_a_crowd, raises the count the "
+        "condition reads (UCataclysmNeighbours::Count, 2026-12-22)",
+    ("Singularity_keystone_c_kB", "0", "target_stands_alone"):
+        "A Crowd of One's 'any enemy with no other enemy within 4 metres of it' is asked by the same function, "
+        "UCataclysmNeighbours::CountsAsACrowd (2026-12-22)",
     ("Berserker_dw_005", "0", "dual_wielding"):
         "Relentless' 'Dual wield only' is carried by its row's 'in_frenzy': Frenzy begins only for a character the "
         "dual_wielding condition holds for (Berserker_dw_001's frenzy_on_full_fervour), so a row under in_frenzy "

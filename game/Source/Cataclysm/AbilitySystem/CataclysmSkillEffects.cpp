@@ -1152,16 +1152,20 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// not from where the striker stands. 2026-12-21. Put back after, because one hit can set off another.
 	UCataclysmAbilitySystemComponent* const Pricing = Cast<UCataclysmAbilitySystemComponent>(Source);
 	const TOptional<FVector> StrikingFromBefore = Pricing ? Pricing->StrikingFrom() : TOptional<FVector>();
+	const TOptional<FCataclysmStruckArea> StrikingAreaBefore =
+		Pricing ? Pricing->StrikingArea() : TOptional<FCataclysmStruckArea>();
 	if (Pricing)
 	{
 		Pricing->SetStrikingFrom(Delivery.bStruckFromAPoint ? TOptional<FVector>(Delivery.StruckFromPoint)
 															: TOptional<FVector>());
+		Pricing->SetStrikingArea(Delivery.StruckArea);
 	}
 	ON_SCOPE_EXIT
 	{
 		if (Pricing)
 		{
 			Pricing->SetStrikingFrom(StrikingFromBefore);
+			Pricing->SetStrikingArea(StrikingAreaBefore);
 		}
 	};
 

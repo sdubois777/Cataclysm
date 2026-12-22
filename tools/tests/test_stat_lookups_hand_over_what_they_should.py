@@ -1071,6 +1071,10 @@ INVENTORY = {
         "the commander's share of its minion's damage leeched as health (the "
         "Death trees' slice C6d2, Shared Leech), asked of the commander with its "
         "own state; the blow is the minion's, not the commander's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNeighbours.cpp',
+     'FName(CrowdOfOneStat), FGameplayTagContainer(), 0.0f'):
+        "the Singularity's keystone A Crowd of One (2026-12-22), a switch of the "
+        "character's own; which enemy it is asked about is judged beside it",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmNecromancerArmy.cpp',
      'FName(Stat), Tags, 0.0f'):
         "one of the Necromancer's army stats (the Death line's finishing slice "

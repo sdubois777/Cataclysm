@@ -254,7 +254,8 @@ KNOWN_USED = "debuffs_carried"
 #: their last rows, Thick Skin's and Iron Will's, and were removed from the game with them. 70 sources.
 #: AND 68 WITH THE OWNER'S SABOTEUR TREE EDIT (2026-12-21): `minions_held_besides_devices`, the Ritualist's eight nodes and
 #: options. `minions_held` keeps the Necromancer's rows, so none lost its last. 71 sources.
-EXPECTED_NAMED_BY_A_ROW = 68
+#: AND 69 WITH THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): `target_neighbours`, Packed Tight's and Bone on Bone's.
+EXPECTED_NAMED_BY_A_ROW = 69
 
 
 def scales_named_by_a_row() -> set[str]:

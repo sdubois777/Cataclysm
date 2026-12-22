@@ -2,6 +2,34 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Singularity's passive tree, the second of three stages: who stands near an enemy, where in an area it stands, and what a move does to it
+
+**SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the owner's approved page. The third stage, how an area
+skill strikes and what the enemies near the struck one take, is not in this change, and its lines still do nothing.
+
+**THREE CONDITIONS AND A SCALE.**
+
+| Name | Holds when | Nodes |
+|---|---|---|
+| `target_neighbours_at_least` | the enemy struck has at least that many other enemies within 2 metres | Shoulder to Shoulder (39) with 1, No Room to Dodge (43) with 2 |
+| `target_stands_alone` | it has no other enemy within 4 metres | Cut Off (61), Nothing to Hold (67) |
+| `target_in_inner_half_of_area` | it stands at most half the reach from the middle of the area the blow strikes | Toward the Middle (53) |
+| the scale `target_neighbours` | counts the other enemies within 2 metres, up to 4 for these two nodes | Packed Tight (42), Bone on Bone (44) |
+
+The keystone A Crowd of One (11) is the switch `lone_enemy_counts_as_a_crowd`: a Boss, and an enemy with nobody within 4 metres, counts
+as having at least 4 others near it. It raises the count of `target_neighbours_at_least` and of `target_neighbours`. It does not change
+`target_stands_alone`, as its sentence says.
+
+**JUDGEMENTS MADE WHILE BUILDING IT.** They are the building session's. None was put to the owner.
+- **The distance between two enemies is measured from middle to middle, along the floor.** A tall creature's middle is higher than a
+  small one's, and height would otherwise count as distance.
+- **An area has one middle, and a blink that strikes where it left and where it arrived has two**; an enemy is measured from the nearer.
+- **A beam, a charge's path, a single shot's contact and an aura strike no area**, so Toward the Middle gives nothing for them. Neither
+  does a placed skill that can hit one enemy only. A sweep from the player always strikes one, the basic attack in melee included, as
+  the approved page says.
+
+---
+
 ## 2026-12-22 — Creatures, minions and turrets attack as often as they are stated to: enemies attack 4% to 14% more often, and the player's minions stay as strong as they were
 
 **SAID FIRST.** Nobody has played it. Run in Unreal, joined with four other parts, at `c884fb7c2`: 8,620 tests performed, 8,620 succeeded. The percentages are calculated and not measured in the game.

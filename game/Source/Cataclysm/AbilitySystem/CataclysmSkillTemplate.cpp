@@ -4669,6 +4669,8 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// `FCataclysmHitDelivery::bStruckFromAPoint`.
 	Delivery.bStruckFromAPoint = StartsElsewhere();
 	Delivery.StruckFromPoint = CastOrigin();
+	// AND THE AREA IT STRIKES, when it strikes one.
+	Delivery.StruckArea = StrikingArea;
 
 	// AND HOW MANY ENEMIES THIS ATTACK STRUCK TOGETHER, with any damage it bought
 	// with Fervour. Issue #1515. Begun here only when no attack is already in

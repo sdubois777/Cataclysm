@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmStruckArea.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "CataclysmSkillTemplate.generated.h"
 
@@ -2546,6 +2547,22 @@ protected:
 	 * `ApplyForcedMovementTo`, and the enemy so pulled passes the user's own body, which can stand on its way.
 	 */
 	TOptional<FVector> PullsThisUseToward;
+
+	/**
+	 * THE AREA THE BLOWS BEING DEALT STRIKE, set around the call that deals them by each place that strikes a circle or a
+	 * sweep, and unset otherwise. `HitEveryTarget` puts it on every blow (`FCataclysmHitDelivery::StruckArea`), so a row can ask
+	 * where in the area an enemy stands. The Singularity's tree, stage 2 (2026-12-21). A CIRCLE THAT CAN TAKE ONE
+	 * ENEMY ONLY IS NO AREA (`AreaFor`), a judgement of the building session: such a blow is aimed at that enemy. A sweep
+	 * from the player always is one, as the owner's page says of the basic attack.
+	 */
+	TOptional<FCataclysmStruckArea> StrikingArea;
+
+	/** An area round one place, or none for a strike limited to one enemy. */
+	static TOptional<FCataclysmStruckArea> AreaFor(const FVector& Centre, float RadiusCm, int32 MostTargets = 0)
+	{
+		return MostTargets == 1 ? TOptional<FCataclysmStruckArea>()
+								: TOptional<FCataclysmStruckArea>(FCataclysmStruckArea(Centre, RadiusCm));
+	}
 
 	/**
 	 * Whether this use has already put `Target` where it means it to be, so the blow's own `Pull` and `Drag` leave it

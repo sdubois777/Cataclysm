@@ -2900,6 +2900,14 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// on an enemy is not counted as a second enemy struck together.
 	const bool bBeganForTheUser =
 		(WearerStruck || !Rear.IsEmpty() || !FromGround.IsEmpty() || bBursts) && BeginAttackOn(StruckTogether);
+	// THE AREA IT SWEEPS IS ITS REACH ROUND ITS APEX, for a row that asks where in it an enemy stands (2026-12-21), however
+	// many enemies it can take: "for a strike around you or in front of you, your basic attack in melee included, the
+	// centre is you" (the owner's page). NONE for one a minion deals at its own target, one turned onto one armoured enemy,
+	// and one that strikes a ring of wall.
+	const bool bSweepsAnArea = !bDealtByMinion && !StruckAlone.IsValid() && RingCm <= 0.0f;
+	const float SweptCm = FMath::Max(ThisUseHitsAllWithinCm, SwingReachCm());
+	TGuardValue<TOptional<FCataclysmStruckArea>> Sweeping(
+		StrikingArea, bSweepsAnArea ? AreaFor(Apex, SweptCm) : TOptional<FCataclysmStruckArea>());
 	if (DamagePercent >= 0.0f)
 	{
 		HitTargetsSharingWithAllies(Blows, DamagePercent, AlliesStruck);
@@ -2920,10 +2928,15 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	}
 	if (!Rear.IsEmpty())
 	{
+		TGuardValue<TOptional<FCataclysmStruckArea>> Behind(StrikingArea, AreaFor(Apex, RearCm));
 		HitTargets(Rear, UsersPercent * RearPercent / 100.0f);
 	}
 	if (!FromGround.IsEmpty())
 	{
+		FCataclysmStruckArea RoundEachPatch;
+		RoundEachPatch.Centres.Append(OwnGround);
+		RoundEachPatch.RadiusCm = SwingReachCm();
+		TGuardValue<TOptional<FCataclysmStruckArea>> FromPatches(StrikingArea, RoundEachPatch);
 		HitTargets(FromGround, UsersPercent * FromGroundPercent / 100.0f);
 	}
 	if (WearerStruck)
@@ -3700,6 +3713,8 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 	// is the unarmed base, and the eruption is the weapon's own blow. Without this line it would be priced as a punch.
 	Sword->HandBack();
 	// AND THE ALLIES IN THE SAME ATTACK, after the enemies, for their share. Ruled 2026-10-15.
+	TGuardValue<TOptional<FCataclysmStruckArea>> RoundTheSword(
+		StrikingArea, AreaFor(Where, ScaledRadiusCm(), Params.MaxTargets));
 	Erupted = HitScaledSharingWithAllies(Caught, TArray<AActor*>(), CaughtAllies);
 	// AND THE ROW'S NAMED EFFECTS ON WHAT IT LANDED ON, as `SwingOnce` lays them after its blow. Issue #3098, ruled by the
 	// coordinating session 2026-12-05: until then the eruption laid none. Buried Fire states none, so nothing it does
@@ -4704,6 +4719,7 @@ int32 UCataclysmProjectileSkill::SwingAround(AActor* Caster)
 	// `ForcedMovementDistance=12` is longer than any reach the swing has, so every one arrives. AND ITS CRIPPLE ON EACH
 	// THE BLOW LANDED ON, as a beam's landing lays its named effects: a named effect is laid without a roll, so "100%
 	// Cripple chance" is what the cell already does.
+	TGuardValue<TOptional<FCataclysmStruckArea>> SwungRound(StrikingArea, AreaFor(Origin, ReachCm));
 	HitTargets(Targets);
 	for (AActor* Target : Targets)
 	{
@@ -5830,6 +5846,8 @@ void UCataclysmProjectileSkill::EruptOnce(FVector Point, int32 Shot, float Perce
 		{
 			EruptionStruckBy.FindOrAdd(Target, Shot);
 		}
+		TGuardValue<TOptional<FCataclysmStruckArea>> Erupting(
+			StrikingArea, AreaFor(Point, ScaledRadiusCm(), Params.MaxTargets));
 		HitTargets(Again, Percent);
 		for (AActor* Target : Again)
 		{
@@ -5929,7 +5947,11 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 		{
 			Targets.RemoveAll([&StruckThisThrow](AActor* One) { return StruckThisThrow.Contains(One); });
 		}
-		HitTargets(Targets);
+		{
+			TGuardValue<TOptional<FCataclysmStruckArea>> LandingHere(
+				StrikingArea, AreaFor(Point, ScaledRadiusCm(), Params.MaxTargets));
+			HitTargets(Targets);
+		}
 		for (AActor* Target : Targets)
 		{
 			StruckThisThrow.Add(Target);
@@ -5982,6 +6004,8 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 					}
 					TArray<AActor*> Again = UCataclysmTargeting::FindEnemiesInSphere(
 						GetWorld(), Bursting, Point, ScaledRadiusCm(), Params.MaxTargets);
+					TGuardValue<TOptional<FCataclysmStruckArea>> BurstingAgain(
+						StrikingArea, AreaFor(Point, ScaledRadiusCm(), Params.MaxTargets));
 					HitTargets(Again, Percent);
 					for (AActor* Target : Again)
 					{
@@ -7441,7 +7465,13 @@ int32 UCataclysmProjectileSkill::Land()
 		: UCataclysmDeployableSelfBlast::WearerInSphere(
 			GetWorld(), Self, FreeRepeatCastBy.Get(), Destination, ScaledRadiusCm(), FreeRepeatCastBy);
 	const bool bBeganForTheUser = StruckWearer && BeginAttackOn(Targets);
-	HitTargets(Targets);
+	{
+		// NOT FOR A BEAM, whose line is a path and not an area.
+		TGuardValue<TOptional<FCataclysmStruckArea>> LandingHere(
+			StrikingArea, Pierces > 0 ? TOptional<FCataclysmStruckArea>()
+									  : AreaFor(Destination, ScaledRadiusCm(), Params.MaxTargets));
+		HitTargets(Targets);
+	}
 
 	// AND THE EFFECTS THE ROW NAMES, ON EVERY TARGET THE BLOW LANDED ON, as a Strike lays them once its blows are
 	// dealt. Ruled by the coordinating session 2026-11-17 (issue #2580): a projectile delivers what any hit does, and
@@ -12699,6 +12729,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	}
 	else if (Vaulted && !UCataclysmSkillEffects::IsDead(Vaulted))
 	{
+		// AN AREA ROUND WHERE IT LANDED, for the vaulted enemy too, which can stand past its edge.
+		TGuardValue<TOptional<FCataclysmStruckArea>> LandedHere(StrikingArea, AreaFor(End, ScaledRadiusCm()));
 		// THE VAULTED ENEMY'S BLOW TAKES THE ROW'S MORE, and every other enemy the landing's own blow (DTH-SPR-M-4,
 		// 2026-12-14). It is struck whether or not the landing circle reaches it.
 		Targets.AddUnique(Vaulted);
@@ -12727,6 +12759,21 @@ void UCataclysmMovementSkill::ActivateAbility(
 					< FVector::DistSquared2D(B.GetActorLocation(), Start);
 			});
 		}
+		// THE AREA IT STRIKES: round both ends for a blink that searched both, and round one for the rest. NONE for a trade
+		// with one enemy, which strikes that enemy.
+		TOptional<FCataclysmStruckArea> Arriving = AreaFor(LeapsBackward() ? Start : End, ScaledRadiusCm(), Params.MaxTargets);
+		const bool bBothEnds = (Params.MovementMode == ECataclysmMovementMode::Blink
+								|| Params.MovementMode == ECataclysmMovementMode::Swap)
+			&& !bForwardThroughEnemies;
+		if (bBothEnds)
+		{
+			Arriving = FCataclysmStruckArea(Start, End, ScaledRadiusCm());
+		}
+		if (SwappedTarget || (Params.bSwapsWithEnemy && TradePartner))
+		{
+			Arriving.Reset();
+		}
+		TGuardValue<TOptional<FCataclysmStruckArea>> StrikingRound(StrikingArea, Arriving);
 		HitScaledSharingWithAllies(Targets, Consumed, Allies);
 	}
 	IgniteAroundConsumed(Consumed);
@@ -13599,6 +13646,7 @@ void UCataclysmMovementSkill::ComeOut()
 	}
 	EnemiesHit = Everyone.Num();
 	const bool bBegan = BeginAttackOn(Everyone);
+	TGuardValue<TOptional<FCataclysmStruckArea>> RoundTheHost(StrikingArea, AreaFor(HostStoodAt, ScaledRadiusCm()));
 	if (bHostLives)
 	{
 		// ALWAYS FROM BEHIND, whichever way it turned and wherever there was room to come out. THIS BLOW ALONE.
@@ -13984,6 +14032,8 @@ void UCataclysmMovementSkill::LeapOnOnce()
 	}
 	EnemiesHit += Slammed.Num();
 	const bool bBegan = BeginAttackOn(Slammed);
+	TGuardValue<TOptional<FCataclysmStruckArea>> SlammingHere(
+		StrikingArea, AreaFor(ArrivedAt, ScaledRadiusCm(), Params.MaxTargets));
 	HitTargets(Slammed, PercentHitScaledGivesAnAlly(TArray<AActor*>()) * ChainedSlamShare);
 	if (bBegan)
 	{
@@ -14565,6 +14615,7 @@ void UCataclysmMovementSkill::BurstTheDecoy(ACataclysmMinion* Decoy)
 	// with the skill's burn chance, which `HitTargets` carries.
 	const FVector Where = Decoy->GetActorLocation();
 	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInSphere(World, Self, Where, ScaledRadiusCm());
+	TGuardValue<TOptional<FCataclysmStruckArea>> RoundTheDecoy(StrikingArea, AreaFor(Where, ScaledRadiusCm()));
 	HitTargets(Caught, DecoyBurstPercent);
 	++DecoysBurst;
 	DecoyBurstBlows += Caught.Num();
@@ -16047,6 +16098,8 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 	// THE BLOW, THEN THE CURSE ON WHAT IT LANDED ON, as `UCataclysmStrikeSkill::SwingOnce` orders them. AT THE ROW'S OWN
 	// FIGURE when it states one, as it always was (-1 asks `GetDamagePercent`, which answers it); AND AT A ROW'S
 	// `summon_arrival_damage_percent` OTHERWISE, which `GetDamagePercent` would not answer: it would answer the slot's.
+	TGuardValue<TOptional<FCataclysmStruckArea>> RisingHere(
+		StrikingArea, AreaFor(RiftLocation, ScaledRadiusCm(), Params.MaxTargets));
 	HitTargets(Struck, DamagePercentOverride > 0.0f ? -1.0f : ArrivalDamagePercent());
 	PutTheSpentFiguresBack();
 	for (AActor* Target : Struck)
@@ -16985,6 +17038,7 @@ void UCataclysmSummonSkill::Collapse()
 
 		// THE COLLAPSE COMES AFTER THE CAST, so Chorus does not repeat it.
 		TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
+		TGuardValue<TOptional<FCataclysmStruckArea>> Collapsing(StrikingArea, AreaFor(RiftLocation, ScaledRadiusCm()));
 		HitTargets(Caught, Params.FinalHitPercent);
 	}
 

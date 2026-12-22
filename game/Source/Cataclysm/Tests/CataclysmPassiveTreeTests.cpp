@@ -3532,6 +3532,9 @@ namespace CataclysmPassiveConditionTest
 			// running. A state too, so no value. `channelling_for_under_seconds`
 			// compares its seconds and is deliberately absent.
 			|| Name == TEXT("while_channelling")
+			// THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): two states of the character struck.
+			|| Name == TEXT("target_stands_alone")
+			|| Name == TEXT("target_in_inner_half_of_area")
 			|| Name == TEXT("class_resource_at_maximum")
 			|| Name == TEXT("hit_is_melee_attack")
 			|| Name == TEXT("hit_is_ranged_attack")

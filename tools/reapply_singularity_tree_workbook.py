@@ -1,4 +1,4 @@
-"""Write the rows of the Singularity's passive tree, stage 1, into the design workbook's Passive Effects sheet.
+"""Write the rows of the Singularity's passive tree, stages 1 and 2, into the design workbook's Passive Effects sheet.
 
     python tools/reapply_singularity_tree_workbook.py
     python tools/reapply_singularity_tree_workbook.py --check
@@ -8,7 +8,9 @@ THE OWNER APPROVED THE TREE ON 2026-12-21. Its sentences are in `docs/Singularit
 `docs/DECISIONS.md` has the record. This writes the 48 of its 82 nodes and options that work after the first of three
 stages: the 41 that the game's stats, conditions and actions state already, and the seven that ask about an enemy the
 character moved (Fervour, Carried Along, Weight Behind It, Greater Mass, Afterglow, Everything Feeds It and Slingshot).
-The other 34 have no row and do nothing yet.
+STAGE 2 (2026-12-22) adds what asks about the other enemies near the one struck, where in an area it stands, and what a
+move does. The nodes that still wait have no row and do nothing yet; `tools/tests/test_singularity_tree_workbook_script.py`
+lists them.
 
 AND FOUR NODES OF OTHER CLASSES, because a character can hold several classes and each class that loses Fervour by itself
 has a rate of its own, of which the Singularity's, `fervour_move_decay_per_second`, is the fourth. ONE SENTENCE HAS ONE
@@ -63,6 +65,10 @@ IN_THE_THICK = dict(cond="enemies_in_reach_at_least", cond_value=3, reach=8)
 EVERY_20_FERVOUR = dict(scale=base.HELD, step=20)
 #: "While you hold 50 or more Fervour".
 AT_50_FERVOUR = dict(cond="class_resource_points_at_least", cond_value=50)
+#: "For each other enemy within 2 metres of the enemy you hit, up to 4"; the 2 metres are the game's.
+EACH_NEIGHBOUR = dict(scale="target_neighbours", step=1, cap=4)
+#: "Against an enemy with no other enemy within 4 metres of it"; the 4 metres are the game's.
+ALONE = dict(cond="target_stands_alone")
 
 #: The four rates at which a class loses Fervour by itself: the Ravager's; the Bulwark's and the Berserker's; the Soul
 #: Collector's and the Shadow's; and the Singularity's. A NODE'S ROWS ARE IN THE SECOND ORDER, the owner's Ravager tree edit's.
@@ -111,11 +117,20 @@ TREE: tuple[Node, ...] = (
     Node(SING + "basic_spine_009", "Afterglow", (R("fervour_decay_grace_seconds", "flat", 1),)),
     Node(SING + "basic_spine_010", "Stored Force", damage("increased", 1, **EVERY_20_FERVOUR)),
 
+    # A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four others near it.
+    Node(SING + "keystone_c_kB", "A Crowd of One", (R("lone_enemy_counts_as_a_crowd", "flat", 1),)),
+
     # ---- the first arm: many enemies close together
+    Node(SING + "basic_a_stem0", "Shoulder to Shoulder",
+         damage("increased", 2, cond="target_neighbours_at_least", cond_value=1)),
     Node(SING + "basic_a_stem1", "Off Balance",
          (R("stagger_duration", "increased", 15), R("stagger_root_seconds", "flat", 0.5, min_points=6))),
     Node(SING + "basic_a_stem2", "No Room to Swing",
          (R("damage_reduction", "flat", 1.5, cond="opponent_is_staggered"),)),
+    Node(SING + "basic_a_a0", "Packed Tight", damage("increased", 1, **EACH_NEIGHBOUR)),
+    Node(SING + "basic_a_a1", "No Room to Dodge",
+         (R("crit_chance", "flat", 1.5, cond="target_neighbours_at_least", cond_value=2),)),
+    Node(SING + "basic_a_a2", "Bone on Bone", (R("crit_multiplier", "flat", 1, **EACH_NEIGHBOUR),)),
     Node(SING + "basic_a_b0", "All on One", damage("increased", 2, cond="enemies_hit_at_most", cond_value=1)),
     Node(SING + "basic_a_b1", "In the Thick", (R("attack_speed", "increased", 1, **IN_THE_THICK),)),
     Node(SING + "basic_a_b2", "Fed by Many", (R("life_leech", "flat", 0.5, **IN_THE_THICK),)),
@@ -127,6 +142,7 @@ TREE: tuple[Node, ...] = (
     Node(SING + "basic_b_stem0", "Wider Ring", (R("area_of_effect", "increased", 2),)),
     Node(SING + "basic_b_stem1", "Ground Gives Way", damage("increased", 3, tags="Type.AOE")),
     Node(SING + "basic_b_stem2", "Quick Return", (R("cooldown_reduction", "flat", 3, tags="Type.AOE"),)),
+    Node(SING + "basic_b_a0", "Toward the Middle", damage("increased", 3, cond="target_in_inner_half_of_area")),
     Node(SING + "basic_b_a1", "Lasting Ground",
          (R("persistent_area_duration", "increased", 5),) + damage("increased", 1, cond="target_in_your_zone")
          + (R("zone_staggers_on_entry", "flat", 1, min_points=8),)),
@@ -141,6 +157,7 @@ TREE: tuple[Node, ...] = (
     Node(SING + "basic_b_c1", "Drawn Fire", damage("increased", 4, tags="Type.Projectile", **STAGGERED)),
 
     # ---- the third arm: one strong enemy
+    Node(SING + "basic_c_stem0", "Cut Off", damage("increased", 2, **ALONE)),
     Node(SING + "basic_c_stem1", "Strain",
          damage("increased", 3, **STAGGERED, cond2="target_rarity_at_least", cond_value2=ELITE)),
     Node(SING + "basic_c_stem2", "Broken Guard", (R("armor_penetration", "flat", 3, **STAGGERED),)),
@@ -148,6 +165,7 @@ TREE: tuple[Node, ...] = (
          (R("crit_chance", "flat", 1.5, cond="target_rarity_at_least", cond_value=ELITE),)),
     Node(SING + "basic_c_a2", "One to Face",
          (R("damage_reduction", "flat", 1, cond="opponent_rarity_at_least", cond_value=ELITE),)),
+    Node(SING + "basic_c_b0", "Nothing to Hold", (R("crit_multiplier", "flat", 4, **ALONE),)),
     Node(SING + "basic_c_b1", "No Help Coming", damage("increased", 3, cond="target_is_boss")),
     Node(SING + "basic_c_b2", "Without Rest",
          (R("attack_speed", "increased", 1, cond="seconds_after_striking_a_boss", cond_value=2),)),

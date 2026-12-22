@@ -20,6 +20,7 @@
 // it here does not make a circle.
 #include "AbilitySystem/CataclysmStacks.h"
 // For the casts of a gadget's volley, kept by their use numbers (2026-12-21).
+#include "AbilitySystem/CataclysmStruckArea.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 // For the potion heal this component carries. Issue #806. Its header
 // forward-declares this class, so including it here does not make a circle.
@@ -1093,6 +1094,13 @@ public:
 	 */
 	void SetStrikingFrom(const TOptional<FVector>& Place) { StrikingFromPlace = Place; }
 	const TOptional<FVector>& StrikingFrom() const { return StrikingFromPlace; }
+
+	/**
+	 * The area the hit now being priced strikes, unset for a hit that strikes none: what `target_in_inner_half_of_area`
+	 * measures in. Set around each hit by `UCataclysmSkillEffects::ApplyHit`, from `FCataclysmHitDelivery::StruckArea`.
+	 */
+	void SetStrikingArea(const TOptional<FCataclysmStruckArea>& Area) { AreaBeingStruck = Area; }
+	const TOptional<FCataclysmStruckArea>& StrikingArea() const { return AreaBeingStruck; }
 
 	/** Patient Blade's clock: record a payment for a Boss tick now. The Death trees' slice C4d2 (2026-11-25). */
 	void NoteBossTickPaid();
@@ -9525,6 +9533,9 @@ protected:
 
 	/** Set only around a hit struck from another place. See `SetStrikingFrom`. */
 	TOptional<FVector> StrikingFromPlace;
+
+	/** Set only around a hit that strikes an area. See `SetStrikingArea`. */
+	TOptional<FCataclysmStruckArea> AreaBeingStruck;
 
 	/** When the last Boss tick was paid for, in world seconds; -1 for never. See `NoteBossTickPaid`. */
 	float BossTickPaidAtSeconds = -1.0f;

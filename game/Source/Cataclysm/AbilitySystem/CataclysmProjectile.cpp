@@ -1330,6 +1330,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	// AND WHERE ITS USE WAS CAST FROM, for the distance to the target. Ruled 2026-10-14: a gadget's copy.
 	Delivery.bStruckFromAPoint = bStrikesFromAPoint;
 	Delivery.StruckFromPoint = StrikesFromPoint;
+	Delivery.StruckArea = BurstArea;
 
 	// AND WHETHER ITS BLOWS APPLY ITS FIRER'S ON-HIT MODIFIERS: not for the Psyker's pillar shots. 2026-12-05. ABOVE
 	// THE TWO SPENT FIGURES, which `TestADeployablesBlastStrikesItsWearer` reads as the last fields of this list.
@@ -1616,6 +1617,7 @@ void ACataclysmProjectile::StrikeTheWearerInItsBlast(AActor* Wearer, int32 Conta
 	Delivery.SkillTagsWithNoSkill = FiringSkill.IsStale() ? &SkillTags : nullptr;
 	Delivery.bStruckFromAPoint = bStrikesFromAPoint;
 	Delivery.StruckFromPoint = StrikesFromPoint;
+	Delivery.StruckArea = BurstArea;
 	Delivery.bAppliesNoOnHitModifiers = bAppliesNoOnHitModifiers;
 	Delivery.IncreasedDamageSpentPercent = SpentIncreasePercent;
 	Delivery.DamageMultiplierSpent = SpentMoreMultiplier;
@@ -2329,6 +2331,8 @@ void ACataclysmProjectile::Finish()
 			// the count moves by one afterwards if any of them was landed on.
 			const int32 LandedBefore = LandedContacts;
 			bool bAnyLanded = false;
+			TGuardValue<TOptional<FCataclysmStruckArea>> Bursting(
+				BurstArea, FCataclysmStruckArea(GetActorLocation(), RadiusCm));
 			for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(
 					GetWorld(), Firer, GetActorLocation(), RadiusCm))
 			{
@@ -2399,6 +2403,8 @@ void ACataclysmProjectile::Finish()
 			const float ShotPercent = DamagePercent;
 			DamagePercent = ShotPercent * EndBurstDamagePercent / 100.0f;
 			bool bAnyLanded = false;
+			TGuardValue<TOptional<FCataclysmStruckArea>> Bursting(
+				BurstArea, FCataclysmStruckArea(GetActorLocation(), EndBurstRadiusCm));
 			for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(
 					GetWorld(), Firer, GetActorLocation(), EndBurstRadiusCm))
 			{

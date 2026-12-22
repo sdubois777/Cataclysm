@@ -929,7 +929,9 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: Presence, Mechanical Familiar and Army of One each go to one row (from two, four and four); Symbiosis, Persistent
 #: Systems, Volatile Mixture, Death Ground, Reinforced Frame, Field Engineer, Combat Engineer and Trapsmith each gain one;
 #: every other node rewritten keeps its count, the Ritualist's eight among them.
-AUTHORED_ROWS = 1241
+#: 1253 SINCE THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): twelve rows on eight nodes that ask who stands near an enemy or
+#: where in an area it stands.
+AUTHORED_ROWS = 1253
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1472,7 +1474,8 @@ AUTHORED_ROWS = 1241
 #: AND 661, EVERY NODE, SINCE THE WAR WEAPON SKILLS' SLICE WS1 (issue #2972, 2026-11-28) gave Colossus its row.
 #: AND 709 SINCE THE SINGULARITY'S TREE, STAGE 1 (2026-12-21): 48 of its 74 nodes. The other 26, its four capstones among
 #: them, wait for its stages 2 and 3 and are listed in `test_singularity_tree_workbook_script.py`.
-AUTHORED_NODES = 709
+#: AND 717 SINCE ITS STAGE 2 (2026-12-22): eight more of its nodes.
+AUTHORED_NODES = 717
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -2256,6 +2259,10 @@ CONDITION_WORDS = {
     # Reduction ... against staggered enemies" (the enemy that strikes), "for hits that strike only one enemy", "enemies
     # inside them take 1% increased damage from you" (the areas your skills leave), and "against ranged attacks and spells".
     "seconds_after_enemy_moved": ("after you move an enemy", "{value:g} second"),
+    # AND ITS STAGE 2'S THREE, 2026-12-22.
+    "target_neighbours_at_least": ("within 2 metres of it", {1.0: "has another enemy", 2.0: "two or more other enemies"}),
+    "target_stands_alone": ("no other enemy within 4 metres of it", None),
+    "target_in_inner_half_of_area": ("in the inner half of an area you strike", None),
     "opponent_is_staggered": ("against staggered enemies", None),
     "enemies_hit_at_most": ("hits that strike only", {1.0: "hits that strike only one enemy"}),
     "target_in_your_zone": ("areas your skills leave on the ground", None),
@@ -2961,6 +2968,8 @@ SCALE_WORDS = {
     # increased movement speed, a scale the rework added ("for every 2% increased
     # Movement Speed you have").
     "target_debuffs": (("for each debuff", ("they carry", "it carries")), None, None),
+    # THE SINGULARITY'S PACKED TIGHT AND BONE ON BONE, 2026-12-22.
+    "target_neighbours": (("for each other enemy within 2 metres of the enemy you hit",), None, None),
     "metres_to_target": (("for every", "metres between you and"), "{value:g} metres",
                          None),
     "increased_movement_speed": (("for every", "increased movement speed"),
@@ -3852,6 +3861,8 @@ VALUE_FORMS = {
 #:
 #: KEYED BY NODE AND STAT, so it exempts one row rather than a stat everywhere.
 VALUE_IN_WORDS = {
+    # THE SINGULARITY'S SWITCH, its tree's stage 2 (2026-12-22).
+    ("Singularity_keystone_c_kB", "lone_enemy_counts_as_a_crowd"): ("counts as having at least 4 other enemies", 1.0),
     # GRAVE COLD: "Every hit your minions land inflicts Necrosis", a minion chance of 100. Until 2026-12-06 it was an
     # `apply_status` row on `minion_hit` (the Death trees' slice C6d1); the owner moved it onto the minion's own chance:
     # "oh, yeah those should be moved to minion chance".
