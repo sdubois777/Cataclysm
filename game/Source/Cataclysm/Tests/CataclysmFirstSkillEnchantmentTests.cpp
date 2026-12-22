@@ -427,8 +427,9 @@ bool FCataclysmVesselstepGroundFollowsTest::RunTest(const FString&)
 		const float LostBefore = LostBy(There);
 
 		Imp->SetActorLocation(FVector(Goes.X, Goes.Y, Imp->GetActorLocation().Z));
-		Left->Tick(0.05f);
-		Arrived->Tick(0.05f);
+		// `FollowStep` IS WHAT A PATCH'S OWN TICK CALLS, and is public where the tick is not.
+		Left->FollowStep(0.05f);
+		Arrived->FollowStep(0.05f);
 		Left->Sweep();
 		AddInfo(FString::Printf(TEXT("VESSELSTEP lane %d: the left patch is %.1f cm from the Imp; its sweep found %d; the "
 									 "enemy there lost %.1f"),
@@ -443,7 +444,7 @@ bool FCataclysmVesselstepGroundFollowsTest::RunTest(const FString&)
 			TestTrue(TEXT("it ticks by itself in play"), Left->IsActorTickEnabled());
 
 			Imp->Destroy();
-			Left->Tick(0.05f);
+			Left->FollowStep(0.05f);
 			TestTrue(TEXT("AND STAYS WHERE IT WAS ONCE THE CREATURE IS GONE"), Apart(Left, Goes) < 1.0f);
 		}
 		else
