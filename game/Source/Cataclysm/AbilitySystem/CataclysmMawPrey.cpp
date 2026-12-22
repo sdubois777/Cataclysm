@@ -18,6 +18,7 @@
 #include "AbilitySystem/CataclysmWarFervour.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Engine/World.h"
+#include "Misc/ScopeExit.h"
 
 const TCHAR* UCataclysmMawPrey::PulledIsEatenSecondsStat = TEXT("pulled_enemies_are_eaten_seconds");
 const TCHAR* UCataclysmMawPrey::EatsTheDeadStat = TEXT("eats_the_dead_within_metres");
@@ -67,10 +68,10 @@ namespace
 		return Creature && Creature->RarityStep >= UCataclysmEating::EliteRung ? Creature : nullptr;
 	}
 
-	float MawPreyNow(const UCataclysmAbilitySystemComponent* Eater)
+	double MawPreyNow(const UCataclysmAbilitySystemComponent* Eater)
 	{
 		const UWorld* World = Eater ? Eater->GetWorld() : nullptr;
-		return World ? World->GetTimeSeconds() : 0.0f;
+		return World ? World->GetTimeSeconds() : 0.0;
 	}
 }
 
@@ -83,7 +84,7 @@ void UCataclysmMawPrey::NotePulled(AActor* Puller, AActor* Enemy)
 	{
 		return;
 	}
-	const float Until = MawPreyNow(Eater) + Seconds;
+	const double Until = MawPreyNow(Eater) + Seconds;
 	for (FCataclysmPulledPrey& Each : Eater->MawPrey.Pulled)
 	{
 		if (Each.Enemy.Get() == Enemy)
@@ -98,7 +99,7 @@ void UCataclysmMawPrey::NotePulled(AActor* Puller, AActor* Enemy)
 
 bool UCataclysmMawPrey::IsPulled(const UCataclysmAbilitySystemComponent* Eater, const AActor* Enemy)
 {
-	const float Now = MawPreyNow(Eater);
+	const double Now = MawPreyNow(Eater);
 	return Eater && Enemy && Eater->MawPrey.Pulled.ContainsByPredicate([Enemy, Now](const FCataclysmPulledPrey& Each)
 																	   { return Each.Enemy.Get() == Enemy && Each.UntilSeconds >= Now; });
 }
@@ -161,6 +162,11 @@ void UCataclysmMawPrey::NoteHit(UCataclysmAbilitySystemComponent* Eater, AActor*
 		return;
 	}
 	const float Weapon = UCataclysmSkillEffects::WeaponDamageOf(Eater);
+
+	// THE HIT'S OWN RESULT IS PUT BACK AT THE END: whoever dealt it reads the last one on record as its own, and both rules below
+	// deal damage to the same enemy inside the hit.
+	const FCataclysmDamageResult OfTheHit = Theirs->GetLastResolvedHit();
+	ON_SCOPE_EXIT { Theirs->RecordResolvedHit(OfTheHit); };
 
 	// BITE OFF MORE: "At full Fervour your next hit on an Elite or stronger enemy within 3 metres spends all your Fervour and
 	// eats that enemy, whatever its health. A Boss takes 1,000% of your weapon damage instead."
@@ -236,7 +242,7 @@ void UCataclysmMawPrey::NoteEaten(UCataclysmAbilitySystemComponent* Eater, const
 		if (UCataclysmDebuffs::RemoveTheOldest(Eater, &Removed))
 		{
 			TArray<FCataclysmRefusedEffect>& Refused = Eater->MawPrey.Refused;
-			const float Now = MawPreyNow(Eater);
+			const double Now = MawPreyNow(Eater);
 			Refused.RemoveAll([Now](const FCataclysmRefusedEffect& Each) { return Each.UntilSeconds <= Now; });
 			for (const FGameplayTag& Each : Removed)
 			{
@@ -286,7 +292,7 @@ void UCataclysmMawPrey::OpenMouths(AActor* Striker, const TArray<FVector>& Centr
 	{
 		return;
 	}
-	const float Now = MawPreyNow(Eater);
+	const double Now = MawPreyNow(Eater);
 	for (const FVector& Centre : Centres)
 	{
 		// ONE THAT IS OPEN THERE ALREADY STAYS OPEN LONGER, so a skill that strikes one place many times leaves one.
@@ -298,7 +304,7 @@ void UCataclysmMawPrey::OpenMouths(AActor* Striker, const TArray<FVector>& Centr
 			Mouth->Centre = Centre;
 		}
 		Mouth->UntilSeconds = Now + Seconds;
-		if (Mouth->DrawnUntilSeconds <= Now + Seconds / 2.0f)
+		if (Mouth->DrawnUntilSeconds <= Now + Seconds / 2.0)
 		{
 			Mouth->DrawnUntilSeconds = Now + Seconds;
 			ACataclysmGroundZone::SpawnSeen(Striker, Centre, MouthMetres * UCataclysmNova::CentimetresPerMetre, Seconds,
@@ -315,7 +321,7 @@ void UCataclysmMawPrey::Step(UCataclysmAbilitySystemComponent* Eater)
 		return;
 	}
 	FCataclysmMawPreyState& State = Eater->MawPrey;
-	const float Now = MawPreyNow(Eater);
+	const double Now = MawPreyNow(Eater);
 
 	// LEAN: "While your belly is empty you pass through enemies." When it ends inside an enemy's body the character walks out of
 	// it first, so nobody is caught in one.
@@ -394,7 +400,7 @@ bool UCataclysmMawPrey::RefusesTheEffect(const AActor* Who, const FGameplayTag& 
 	{
 		return false;
 	}
-	const float Now = MawPreyNow(Holder);
+	const double Now = MawPreyNow(Holder);
 	return Holder->MawPrey.Refused.ContainsByPredicate([&Effect, Now](const FCataclysmRefusedEffect& Each)
 													   { return Each.Effect == Effect && Each.UntilSeconds > Now; });
 }

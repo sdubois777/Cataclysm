@@ -9,19 +9,22 @@
 
 class UCataclysmAbilitySystemComponent;
 
-/** An enemy one of this character's skills has pulled: until when it is eaten without a hit, at any distance. */
+/**
+ * An enemy one of this character's skills has pulled: until when it is eaten without a hit, at any distance. EVERY MOMENT HERE IS A
+ * DOUBLE, as the world's clock is.
+ */
 struct FCataclysmPulledPrey
 {
 	TWeakObjectPtr<AActor> Enemy;
-	float UntilSeconds = 0.0f;
+	double UntilSeconds = 0.0;
 };
 
 /** A mouth in the ground: where it is, until when it eats, and until when it is drawn. */
 struct FCataclysmGroundMouth
 {
 	FVector Centre = FVector::ZeroVector;
-	float UntilSeconds = 0.0f;
-	float DrawnUntilSeconds = 0.0f;
+	double UntilSeconds = 0.0;
+	double DrawnUntilSeconds = 0.0;
 };
 
 /** What this character has taken off one Boss, and how many pieces it has bitten off it. */
@@ -36,7 +39,7 @@ struct FCataclysmBossBites
 struct FCataclysmRefusedEffect
 {
 	FGameplayTag Effect;
-	float UntilSeconds = 0.0f;
+	double UntilSeconds = 0.0;
 };
 
 /** What the rest of The Maw's keystones and choices remember. One on each ability system, empty for everyone else. */

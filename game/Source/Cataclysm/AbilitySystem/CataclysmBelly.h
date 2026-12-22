@@ -28,8 +28,8 @@ struct FCataclysmBellyState
 	/** While they are being worked off, so that only the outermost call does. */
 	bool bDraining = false;
 
-	/** When this character last digested a meal, in world seconds; negative means never. */
-	float LastDigestedAtSeconds = -1.0f;
+	/** When this character last digested a meal, in world seconds; negative means never. A DOUBLE, as the world's clock is. */
+	double LastDigestedAtSeconds = -1.0;
 
 	/** How many meals the last use of an Ultimate digested first: Everything at Once. */
 	int32 DigestedByUltimate = 0;

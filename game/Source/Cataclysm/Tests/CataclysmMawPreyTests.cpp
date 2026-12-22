@@ -444,6 +444,9 @@ CATACLYSM_MAW_TEST(FCataclysmMawPreyGnawTest, "Cataclysm.MawPrey.GnawTakesThreeP
 	TestEqual(TEXT("**and a Boss as an Elite**"), Takes(Boss) - PlainOnABoss, Weapon, Weapon * 0.02f);
 	TestEqual(TEXT("a Common enemy nothing more"), Takes(Common), Plain, Weapon * 0.02f);
 	TestEqual(TEXT("nor one 3.2 metres away"), Takes(Far), Plain, Weapon * 0.02f);
+	World->TimeSeconds += 1.1f;
+	TestEqual(TEXT("**and the hit's own result is the hit's, not this damage's**"), Player.Hit(Elite, SingularityMelee).DealtToHealth,
+			  Plain, Weapon * 0.02f);
 	Takes(Elite);
 	World->TimeSeconds -= 1.0f;
 	const float Again = Takes(Elite);

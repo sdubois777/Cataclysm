@@ -375,8 +375,8 @@ void UCataclysmBelly::DealDigestDamage(const UCataclysmAbilitySystemComponent* E
 float UCataclysmBelly::SecondsSinceDigested(const UCataclysmAbilitySystemComponent* Eater)
 {
 	const UWorld* World = Eater ? Eater->GetWorld() : nullptr;
-	return World && Eater->Belly.LastDigestedAtSeconds >= 0.0f
-		? FMath::Max(0.0f, World->GetTimeSeconds() - Eater->Belly.LastDigestedAtSeconds)
+	return World && Eater->Belly.LastDigestedAtSeconds >= 0.0
+		? static_cast<float>(FMath::Max(0.0, World->GetTimeSeconds() - Eater->Belly.LastDigestedAtSeconds))
 		: -1.0f;
 }
 

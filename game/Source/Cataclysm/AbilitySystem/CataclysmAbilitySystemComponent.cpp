@@ -4518,7 +4518,7 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// AND ITS BELLY: the meals are gone, and none of them is digested.
 	Belly.Meals.Reset();
 	Belly.DigestsWaiting = 0;
-	Belly.LastDigestedAtSeconds = -1.0f;
+	Belly.LastDigestedAtSeconds = -1.0;
 	Belly.DigestedByUltimate = 0;
 	Belly.SecondsTowardJaws = 0.0f;
 	Belly.SecondsTowardHungerDigest = 0.0f;
