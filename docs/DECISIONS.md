@@ -2,6 +2,50 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A character's body parts go to the physics scene once a frame, and a jump takes them along at once
+
+**SAID FIRST.**
+- **Nobody has played it.**
+- **How much time it saves is not measured yet.** The figures under WHY are from before the change.
+
+**WHY.** The body parts are the arms, legs and tail that a model's physics asset gives it, about 15 for each creature of
+the frame benchmark's scene. A round area hits a character that it touches at the capsule or at one of them. In the
+scene, recorded once on 2026-12-21 without a window, with about 220 creatures standing, handing the parts to the physics
+scene took 2.6 ms of the game thread in a frame of 21.8 ms: 211 times a frame after a new pose, and 49 times after a step.
+Issue #3032 asks for a steady 60 frames a second, which is 16.67 ms a frame.
+
+**WHAT CHANGED.** The parts of all characters now wait for the physics step of the frame and are handed over there
+together. It is the engine's own switch, `bDeferKinematicBoneUpdate`, set in `ACataclysmCharacterBase::BeginPlay` for the
+player, the minions and the creatures alike. It is set only in a world that steps its physics. The automation tests' worlds
+do not, except the new tests', so the other tests run without it.
+
+**A JUMP IS HANDED OVER AT ONCE.** `ACataclysmCharacterBase::BringBodyPartsAlong` looks after every move how far the parts
+are behind, and brings them along when it is more than half a metre (`BodyPartsMayLagCm`). Half a metre is a judgement:
+more than one step of the fastest designed walk at 20 frames a second (the Hellhound's 750 cm a second make 37.5 cm). A
+jump shorter than that waits like a step. The rule goes by the distance because a blink and several bosses move a character
+far without telling the engine that it is a teleport.
+
+**WHAT IT DOES IN PLAY.** Between a step and the physics step of the same frame, a round area can find an arm or a leg
+where it was before the step. That is the part of the frame in which the player's key presses are read and projectiles
+fly. The difference is one step: at 60 frames a second 12.5 cm for the fastest designed walk, 33 cm for the Warlord's
+charge, and never more than half a metre. A turn on the spot waits as well, whatever its angle, so a hand or a tail can be
+found where it was before the turn. What runs on a timer comes after the physics step and finds every part where the body
+is. The capsule, by which lines, cones and walking go, is not touched.
+
+**IF THE GAME EVER HAS RAGDOLLS**, this has to be looked at again. The public project ALS-Refactored
+(`Source/ALS/Private/AlsCharacter.cpp`, read 2026-12-21) leaves the same switch off, because a body that becomes a ragdoll
+then does not take over the character's speed. This game has none.
+
+**TESTS**, in a world whose physics steps every frame, with the game's own search and a sphere of 3 cm at the part that
+stands out farthest:
+- `Cataclysm.BodyParts.AStepWaitsForThePhysicsStepOfTheFrame`
+- `Cataclysm.BodyParts.AfterEveryFrameASearchFindsThePartWhereTheBodyIs`: thirty frames, falling and swinging its arms.
+- `Cataclysm.BodyParts.AJumpTakesThePartsAlongAtOnce`: a plain move and a teleport of 5 m, and steps that add up.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmCharacterBase.*`.
+
+---
+
 ## 2026-12-21 — A creature that is not drawn advances its animation one frame in four
 
 **SAID FIRST.**
