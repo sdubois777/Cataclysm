@@ -145,8 +145,9 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * `UCataclysmSkillEffects::StrikeWithTheSummonerDataName`; the hit announcement carries it as
 	 * `FCataclysmHitNotice::bStrikeWithTheSummoner`.
 	 *
-	 * SET IN TWO PLACES, both for `UCataclysmNecromancerArmy::StrikeWithYou`: `ACataclysmMinion::DeliverBlowTo` for a
-	 * minion's blow, and that function itself for a thrall's. The Necromancer tree edit's change 4, 2026-12-21.
+	 * SET FOR `UCataclysmNecromancerArmy::StrikeWithYou`, by `ACataclysmMinion::DeliverBlowTo` for a minion's blow and by
+	 * that function itself for a thrall's, AND KEPT ON THE HALF OF ONE THAT UNCHAINED FURY CHAINS TO ANOTHER ENEMY
+	 * (`UCataclysmSkillEffects::SetOffTheCommandersOnHitEffects`). The Necromancer tree edit's change 4, 2026-12-21.
 	 */
 	bool bIsAStrikeWithTheSummoner = false;
 
@@ -1240,7 +1241,8 @@ public:
 	 * NOT KNOWN HERE: which other enemies the same swing struck. Unchained Fury's chain leaves those out for a skill of the
 	 * wearer's; for the few creatures whose one swing or charge strikes several, a chain may fall on one of them.
 	 *
-	 * @param Blow        how it was delivered: melee, ranged or area, and whether it is itself an extra strike
+	 * @param Blow        how it was delivered: melee, ranged or area, and whether it is itself an extra strike or a strike
+	 *                    with the summoner (Strength in Numbers), which the chained half of it is then as well
 	 * @param HitAsDealt  the blow as it was sent, before the struck enemy's defences: what a chain deals half of
 	 */
 	static void SetOffTheCommandersOnHitEffects(AActor* Follower, AActor* Target, const FCataclysmHitDelivery& Blow,

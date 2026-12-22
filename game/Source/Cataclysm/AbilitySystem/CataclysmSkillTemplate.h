@@ -2050,9 +2050,10 @@ protected:
 	 * two shapes every Heavy row has. A held swing calls it when it is let go, because the player aims until then.
 	 *
 	 * NOTHING FOR A COPY, which was given its place or its caster. A REPEAT ON THE SAME INSTANCE STARTS WHERE THE USE BEFORE
-	 * IT DID (`LastStart`).
+	 * IT DID (`LastStart`), unless it has been `bAimedAnew`: a swing that has gone to an enemy of its own since the press
+	 * (Searing Hook's skill enchantment) starts from whoever stands nearest to that enemy, a repeat's too.
 	 */
-	void ChooseWhereItStarts(AActor* NamedByARow = nullptr);
+	void ChooseWhereItStarts(AActor* NamedByARow = nullptr, bool bAimedAnew = false);
 
 	/**
 	 * W8, A TRAP THAT CASTS ITS OWN ROW (the War weapon skills, issue #2972, slice WS3). For a row stating

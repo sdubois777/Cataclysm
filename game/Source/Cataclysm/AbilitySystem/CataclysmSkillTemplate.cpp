@@ -3993,7 +3993,7 @@ void UCataclysmSkillTemplate::StartFrom(AActor* Body)
 	}
 }
 
-void UCataclysmSkillTemplate::ChooseWhereItStarts(AActor* NamedByARow)
+void UCataclysmSkillTemplate::ChooseWhereItStarts(AActor* NamedByARow, bool bAimedAnew)
 {
 	// A COPY STARTS WHERE IT WAS TOLD TO: a gadget's and a trap's from their place, a follower's from the follower, which
 	// is its avatar. "Your Heavy skills" are the ones the player uses.
@@ -4003,7 +4003,7 @@ void UCataclysmSkillTemplate::ChooseWhereItStarts(AActor* NamedByARow)
 	}
 	// FOLLOW THROUGH REPEATS A USE, SO IT STARTS WHERE THAT USE DID, and it has looked for its enemy from there. A free start
 	// on an instance of its own, a row's second swing, has no use before it and chooses by the same aim as the first.
-	if (bFreeRepeat && LastStart.IsSet())
+	if (bFreeRepeat && LastStart.IsSet() && !bAimedAnew)
 	{
 		StartsFrom = LastStart.GetValue();
 		return;
