@@ -3,7 +3,8 @@
     python -P reapply_void_enemy_modifiers_workbook.py <workbook>            write the cells
     python -P reapply_void_enemy_modifiers_workbook.py <workbook> --check    say what would change, write nothing
 
-Six cells: five on "Enemy Modifiers" and one on "DoTs". The owner approved the eight on 2026-12-22 ("Yes, as written").
+Six cells: five on "Enemy Modifiers" and one on "DoTs". The owner approved the eight on 2026-12-22 ("Yes, as written")
+and renamed the first the same day ("Void Twin"), because the Void has a creature called the Voidling.
 
 It finds each cell by the name before its colon, so it works on a newer workbook. It stops when a cell holds neither the
 old text nor the new. A second run changes nothing. It reads the saved file back and stops when any other cell changed.
@@ -38,20 +39,24 @@ EDITS = (
      "Enemies create small void zones that deal heavy damage over time to the player."),
 )
 
+#: The name a modifier has in the new text, where it is another than the one it had.
+RENAMED = {"Voidlings": "Void Twin"}
+
 
 def plan(book):
     """(sheet, coordinate, old value, new value) for every cell still to write."""
     writes = []
     for sheet, name, old, new in EDITS:
+        called = RENAMED.get(name, name)
         found = [cell for row in book[sheet].iter_rows() for cell in row
-                 if isinstance(cell.value, str) and cell.value.startswith(f"{name}: ")]
+                 if isinstance(cell.value, str) and cell.value.startswith((f"{name}: ", f"{called}: "))]
         if len(found) != 1:
             sys.exit(f"refused: {sheet!r} has {len(found)} cells called {name!r}")
         held = found[0].value
-        if held not in (f"{name}: {old}", f"{name}: {new}"):
+        if held not in (f"{name}: {old}", f"{name}: {new}", f"{called}: {new}"):
             sys.exit(f"refused: {sheet} {found[0].coordinate} holds {held!r}, neither the old text nor the new")
-        if held != f"{name}: {new}":
-            writes.append((sheet, found[0].coordinate, held, f"{name}: {new}"))
+        if held != f"{called}: {new}":
+            writes.append((sheet, found[0].coordinate, held, f"{called}: {new}"))
     return writes
 
 

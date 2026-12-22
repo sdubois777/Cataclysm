@@ -22,7 +22,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import reapply_void_enemy_modifiers_workbook as script  # noqa: E402
 
 EIGHT = {
-    "Void_Voidlings", "Void_Void_Rift", "Void_Nullification_Field", "Void_Crawling_Insanity",
+    "Void_Void_Twin", "Void_Void_Rift", "Void_Nullification_Field", "Void_Crawling_Insanity",
     "Void_Echoes_of_the_Void", "Void_All_Consuming", "Void_Corrupted", "Void_Event_Horizon",
 }
 
@@ -49,7 +49,7 @@ def test_the_code_names_exactly_the_eight_rows():
 
 
 @pytest.mark.parametrize(("key", "stated", "held"), [
-    ("Void_Voidlings", "takes more than {:.0f}% of its health", lambda: figure("SplitAtShareOfMaxHealth") * 100),
+    ("Void_Void_Twin", "takes more than {:.0f}% of its health", lambda: figure("SplitAtShareOfMaxHealth") * 100),
     ("Void_Nullification_Field", "Every {:.0f} seconds a field stands",
      lambda: figure("FieldStandsSeconds") + figure("FieldGoneSeconds")),
     ("Void_Nullification_Field", "stands around it for {:.0f} seconds", lambda: figure("FieldStandsSeconds")),
@@ -65,7 +65,7 @@ def test_a_figure_is_the_one_its_sentence_states(key, stated, held):
 
 def test_each_half_has_half():
     assert figure("SplitHalfShare") == 0.5
-    assert "Each has half of the health that was left." in sentence("Void_Voidlings")
+    assert "Each has half of the health that was left." in sentence("Void_Void_Twin")
 
 
 def test_all_consumings_share_and_seconds_are_the_splinters_own_times_its_stacks():
@@ -81,7 +81,7 @@ def test_an_echo_cannot_kill_as_its_sentence_says():
     assert "Delivery.bCannotKillThePlayer = true;" in BODY.read_text(encoding="utf-8")
 
 
-def test_voidlings_is_told_whether_the_loss_was_a_hit():
+def test_void_twin_is_told_whether_the_loss_was_a_hit():
     """The sentence says "one hit", so the damage code must not call a tick or an aura's pulse one."""
     damage = (SOURCE / "AbilitySystem" / "CataclysmVitalAttributeSet.cpp").read_text(encoding="utf-8")
     call = re.search(r"FCataclysmVoidModifiers::OnHealthLost\((.*?)\);", damage, re.S)
@@ -121,6 +121,7 @@ def test_the_script_writes_six_cells_once_and_refuses_a_changed_one(tmp_path):
     script.main(str(path))
     written = openpyxl.load_workbook(path)
     assert script.plan(written) == []
+    assert written["Enemy Modifiers"].cell(2, 1).value == f"Void Twin: {script.EDITS[0][3]}"
     assert written["DoTs"].cell(7, 1).value == f"Void Rift: {script.EDITS[-1][3]}"
 
     a_book({"Voidlings": "somebody else's text"}).save(path)

@@ -47,7 +47,7 @@
  * `game/Data/EnemyModifiers.csv`; every figure is in `FCataclysmVoidModifiers` and `docs/DECISIONS.md`.
  *
  * THE RIG IS THE WAR MODIFIER TESTS': a possessed player with 1000 health and nothing that could turn a blow aside, and
- * creatures a few metres off with 1000 health and hits of 20. Voidlings and Event Horizon use a built floor, because
+ * creatures a few metres off with 1000 health and hits of 20. Void Twin and Event Horizon use a built floor, because
  * only the dungeon can place a creature and only a floor has stairs.
  *
  * NOTHING TICKS A TEST WORLD, so a test takes the quarter-second steps itself.
@@ -135,7 +135,7 @@ namespace CataclysmVoidModifiersTest
 	/** Every one of the eight on one creature. */
 	void VoidCarryAll(ACataclysmEnemyCharacter* Creature)
 	{
-		for (const TCHAR* Row : {Void::VoidlingsRow, Void::VoidRiftRow, Void::NullificationFieldRow,
+		for (const TCHAR* Row : {Void::VoidTwinRow, Void::VoidRiftRow, Void::NullificationFieldRow,
 								 Void::CrawlingInsanityRow, Void::EchoesOfTheVoidRow, Void::AllConsumingRow,
 								 Void::CorruptedRow, Void::EventHorizonRow})
 		{
@@ -327,8 +327,8 @@ namespace CataclysmVoidModifiersTest
 	} \
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); }
 
-CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierVoidlingsTest,
-	"Cataclysm.VoidModifiers.VoidlingsSplitsOnceIntoTwoHalvesAtTheFirstHitAboveATenth")
+CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierVoidTwinTest,
+	"Cataclysm.VoidModifiers.VoidTwinSplitsOnceIntoTwoHalvesAtTheFirstHitAboveATenth")
 {
 	using namespace CataclysmVoidModifiersTest;
 	CATACLYSM_VOID_MODIFIER_WORLD();
@@ -341,8 +341,8 @@ CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierVoidlingsTest,
 	}
 	ACataclysmEnemyCharacter* Plain = VoidEliteImp(World, Mode, FVector(-400.0f, 0.0f, 0.0f), 1000.0f, nullptr);
 	ACataclysmEnemyCharacter* Splitter =
-		VoidEliteImp(World, Mode, FVector(400.0f, 0.0f, 0.0f), 1000.0f, Void::VoidlingsRow);
-	if (!TestNotNull(TEXT("set-up: a plain Elite"), Plain) || !TestNotNull(TEXT("set-up: a Voidlings Elite"), Splitter))
+		VoidEliteImp(World, Mode, FVector(400.0f, 0.0f, 0.0f), 1000.0f, Void::VoidTwinRow);
+	if (!TestNotNull(TEXT("set-up: a plain Elite"), Plain) || !TestNotNull(TEXT("set-up: a Void Twin Elite"), Splitter))
 	{
 		return false;
 	}
@@ -385,7 +385,7 @@ CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierVoidlingsTest,
 			 UCataclysmCombatOverlay::StatusLineFor(Half).Contains(TEXT("Split")));
 
 	// ONCE IN ITS LIFE, AND A SECOND HALF NEVER, even if it carried the row.
-	Half->ModifierRows.AddUnique(FName(Void::VoidlingsRow));
+	Half->ModifierRows.AddUnique(FName(Void::VoidTwinRow));
 	const float Again = VoidBlowTook(Player.Character, Splitter, 200.0f);
 	const float OnTheHalf = VoidBlowTook(Player.Character, Half, 200.0f);
 	TestTrue(*FString::Printf(TEXT("set-up: both are hit hard again: %.1f and %.1f"), Again, OnTheHalf),
@@ -854,7 +854,7 @@ CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierNoHostileActionTest,
 }
 
 CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierEndsWithItsCreatureTest,
-	"Cataclysm.VoidModifiers.WhatACreaturePutDownEndsWhenItDiesAndWhenItIsTaken")
+	"Cataclysm.VoidModifiers.TheGroundACreatureLeftStaysWhenItDiesOrIsTakenAndTheRestEnds")
 {
 	using namespace CataclysmVoidModifiersTest;
 
@@ -897,9 +897,6 @@ CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierEndsWithItsCreatureTest,
 		}
 		TestFalse(*FString::Printf(TEXT("%s: the field's ring is gone"), How), Ring.IsValid());
 		TestFalse(*FString::Printf(TEXT("%s: and the field"), How), Creature->VoidModifierState.bFieldStands);
-		TestEqual(*FString::Printf(TEXT("%s: and the rift"), How), VoidGroundIn(World, ECataclysmVoidGround::Rift).Num(), 0);
-		TestEqual(*FString::Printf(TEXT("%s: and the patch"), How),
-				  VoidGroundIn(World, ECataclysmVoidGround::Corrupted).Num(), 0);
 		VoidSteps(Player.Character, VoidStepsIn(4.0f));
 		TestEqual(*FString::Printf(TEXT("%s: and the echo never lands"), How), Player.Health(), Health, 0.01f);
 
@@ -907,22 +904,46 @@ CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierEndsWithItsCreatureTest,
 		{
 			// AND A THRALL PUTS NOTHING DOWN AGAIN.
 			VoidSteps(Creature, VoidStepsIn(8.0f));
-			TestTrue(TEXT("a thrall raises no field, rift or patch"),
-					 !Creature->VoidModifierState.bFieldStands && VoidGroundIn(World, ECataclysmVoidGround::Rift).IsEmpty()
-						 && VoidGroundIn(World, ECataclysmVoidGround::Corrupted).IsEmpty());
+			TestFalse(TEXT("a thrall raises no field"), Creature->VoidModifierState.bFieldStands);
 		}
+		else
+		{
+			// AND ITS BODY GOES, as the game removes one. A zone whose owner is gone deals nothing.
+			Creature->Destroy();
+		}
+
+		// THE GROUND STAYS AND DOES WHAT IT DID, with the figures the rift's and the patch's own tests measure.
+		const TArray<ACataclysmGroundZone*> Rifts = VoidGroundIn(World, ECataclysmVoidGround::Rift);
+		const TArray<ACataclysmGroundZone*> Patches = VoidGroundIn(World, ECataclysmVoidGround::Corrupted);
+		if (!TestEqual(*FString::Printf(TEXT("%s: the rift stays, and no other opens"), How), Rifts.Num(), 1)
+			|| !TestEqual(*FString::Printf(TEXT("%s: the patch stays, and no other is left"), How), Patches.Num(), 1))
+		{
+			return false;
+		}
+		Player.Expose();
+		Rifts[0]->Sweep();
+		TestEqual(*FString::Printf(TEXT("%s: a second in the rift still takes half of a hit"), How),
+				  VoidModifiersMostHealth - Player.Health(), VoidModifiersHit * 0.5f, 0.05f);
+		Player.Expose();
+		Player.Character->SetActorLocation(FVector(300.0f, 0.0f, 0.0f));
+		Patches[0]->Sweep();
+		TestEqual(*FString::Printf(TEXT("%s: a second in the patch still takes a tenth of a hit"), How),
+				  VoidModifiersMostHealth - Player.Health(), VoidModifiersHit * 0.1f, 0.02f);
+		VoidSteps(Player.Character, 1);
+		TestEqual(*FString::Printf(TEXT("%s: and it still leaves only the basic attack"), How), VoidLockOn(Player),
+				  static_cast<int32>(ECataclysmVoidLock::CorruptedGround));
 	}
 	return true;
 }
 
 CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierNoSecondBossTest,
-	"Cataclysm.VoidModifiers.AGatekeeperNeverDrawsVoidlingsSoNoBossStandsTwice")
+	"Cataclysm.VoidModifiers.AGatekeeperNeverDrawsVoidTwinSoNoBossStandsTwice")
 {
 	using namespace CataclysmVoidModifiersTest;
 	CATACLYSM_VOID_MODIFIER_WORLD();
 
 	// AT ONE RUNG AND ON THE SAME SEEDS, a Gatekeeper and a plain creature of the Void's draw their modifiers. THE CONTROL
-	// is the plain one, which draws Voidlings on some of them. Prints "VOIDLINGS DRAWN".
+	// is the plain one, which draws Void Twin on some of them. Prints "VOID TWIN DRAWN".
 	constexpr int32 Seeds = 60;
 	constexpr int32 LegendaryRung = 2;
 	int32 ByABoss = 0;
@@ -947,15 +968,15 @@ CATACLYSM_VOID_MODIFIER_TEST(FCataclysmVoidModifierNoSecondBossTest,
 			Creature->SetModifierSeedForTests(Seed);
 			Creature->SetRarityStep(LegendaryRung);
 			Creature->DrawModifiersForRarity();
-			const bool bDrew = Creature->ModifierRows.Contains(FName(Void::VoidlingsRow));
+			const bool bDrew = Creature->ModifierRows.Contains(FName(Void::VoidTwinRow));
 			(bBoss ? ByABoss : ByAPlainOne) += bDrew ? 1 : 0;
 			BossesThatDrewTheirCount += bBoss && Creature->ModifierRows.Num() == Count ? 1 : 0;
 			Creature->Destroy();
 		}
 	}
-	AddInfo(FString::Printf(TEXT("VOIDLINGS DRAWN: %d of %d Gatekeepers, %d of %d plain creatures"), ByABoss, Seeds,
+	AddInfo(FString::Printf(TEXT("VOID TWIN DRAWN: %d of %d Gatekeepers, %d of %d plain creatures"), ByABoss, Seeds,
 							ByAPlainOne, Seeds));
-	TestEqual(TEXT("no Gatekeeper draws Voidlings"), ByABoss, 0);
+	TestEqual(TEXT("no Gatekeeper draws Void Twin"), ByABoss, 0);
 	TestEqual(TEXT("and each still draws its rung's count"), BossesThatDrewTheirCount, Seeds);
 	TestTrue(TEXT("CONTROL: a plain creature on the same seeds does"), ByAPlainOne > 0);
 	return true;

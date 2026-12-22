@@ -47,7 +47,7 @@ tree, 2,000 campaigns that each face one Cataclysm alone. The Void is won about 
 
 ---
 
-## 2026-12-22 — The Void's eight enemy modifiers do what they say: Voidlings, Void Rift, Nullification Field, Crawling Insanity, Echoes of the Void, All Consuming, Corrupted and Event Horizon
+## 2026-12-22 — The Void's eight enemy modifiers do what they say: Void Twin, Void Rift, Nullification Field, Crawling Insanity, Echoes of the Void, All Consuming, Corrupted and Event Horizon
 
 **SAID FIRST.** Nobody has played it, and every figure is a judgement unless a source is named. Of the Void's nine enemy
 modifiers only Touch of Nothing did anything before; creatures drew the other eight and the panel named them.
@@ -58,7 +58,7 @@ pieces a boss always drops included.
 
 | Modifier | What it does | Where the figure or the shape comes from |
 | :-- | :-- | :-- |
-| Voidlings | The first time one hit takes more than 10% of its maximum health and it lives, it splits, once in its life. A Common of its kind stands beside it, and each has half of the health that was left. The copy pays nothing | Diablo IV's Splitter makes "2 non-Elite mobs of the same type". Sharing the health, so that the fight is not longer, is a judgement |
+| Void Twin | The first time one hit takes more than 10% of its maximum health and it lives, it splits, once in its life. A Common of its kind stands beside it, and each has half of the health that was left. The copy pays nothing | Diablo IV's Splitter makes "2 non-Elite mobs of the same type". Sharing the health, so that the fight is not longer, is a judgement |
 | Void Rift | Every 6 s, with a player within 20 m: a 2 m circle at the player's feet, and 1 s later a rift there for 5 s, half of one of its hits a second | Diablo III's Desecrator and Poison Enchanted, World of Warcraft's Void Zone; 6 s and 20 m are Artillery Barrage's |
 | Nullification Field | A 4 m ring round it for 4 s, then none for 4 s. Inside it only the basic attack works | A judgement. A ring that never went away would leave a melee character the basic attack for the whole fight |
 | Crawling Insanity | Its hits madden for 3 s, inside the 5 s limit stun and fear share | The status row's 3 s; the limit is the rule of 2026-09-25 |
@@ -74,13 +74,18 @@ floor's rule waits for are not drops.
 own: a player wearing a dead creature's modifiers (issue #2899) is not lent them, as War's are not.
 
 **FIVE CHOICES OF THE BUILDING SESSION.**
-- **What a creature put down ends when it dies or is taken as a thrall:** its field, its rifts, its patches and its echoes.
+- **The ground a creature left stays for its own time when the creature dies or is taken as a thrall:** a rift and a corrupted
+  patch, with their damage and the patch's lock. That is what the older modifiers' ground does: Lingering Decay's zones stay for
+  their 10 seconds and Funeral Pyre's pyres still explode. Its field, a circle no rift has opened in yet, and its echoes end.
 - **Madness on a player has one meaning, whatever laid it.** A maddened player with no living minion has only the basic attack. So this
   now also holds after an Insanity Burst that maddened, if the last minion dies before the madness ends.
 - **Damage over time counts for an echo and not for the split.** The sentences say "the health you take from it" and "one hit".
 - **An echo goes to whoever dealt the damage**, so a minion takes the echo of its own blows.
-- **No Gatekeeper and no Cataclysm's own boss draws Voidlings.** Split, it would stand twice on its floor, and the floor's rules know
+- **No Gatekeeper and no Cataclysm's own boss draws Void Twin.** Split, it would stand twice on its floor, and the floor's rules know
   their boss by its kind. It draws another modifier in its place, so its panel never names one that does nothing.
+
+**THE FIRST WAS CALLED VOIDLINGS.** The owner renamed it on 2026-12-22 ("Void Twin"), because the Void has a creature called the
+Voidling. A save from before holds the old row key, `Void_Voidlings`, and it is read as `Void_Void_Twin`.
 
 **SENTENCES.** Five modifiers' sentences and the status row Void Rift changed (`tools/reapply_void_enemy_modifiers_workbook.py`).
 `tools/tests/test_void_enemy_modifiers_match_their_rows.py` holds the figures against them.
@@ -90,7 +95,8 @@ own: a player wearing a dead creature's modifiers (issue #2899) is not lent them
 - Whether Corrupted and Void Rift on one creature leave a player enough free ground.
 - Whether echoes are too strong on bosses. By the model at tier 8, before defences, all echoes of one creature's life add up to 11% of the
   reference character's health for an Elite, 71% for a Boss and 136% for a Cataclysm Boss.
-- None of this is saved: a creature restored from a save starts its clocks again and can split once more.
+- The modifiers' clocks, fields, rifts, patches and echoes are not saved: a creature restored from a save starts its clocks again.
+  Whether it has split is saved, so it splits once in its life across a load too.
 
 ---
 

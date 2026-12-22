@@ -2550,11 +2550,11 @@ void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
 	TArray<FName> NotToDraw = ModifierRows;
 	NotToDraw.Append(UCataclysmEnemyModifiers::ClosedByInnateEffects(ModifierTable, DamageType, InnateEffectNames()));
 
-	// AND NO GATEKEEPER DRAWS VOIDLINGS, which would stand a second one beside it: a floor's boss or a Cataclysm's own is
+	// AND NO GATEKEEPER DRAWS VOID TWIN, which would stand a second one beside it: a floor's boss or a Cataclysm's own is
 	// one creature, and its floor knows it by this class. So its panel never names a modifier that does nothing. 2026-12-22.
 	if (IsA<ACataclysmGatekeeperCharacter>())
 	{
-		NotToDraw.Add(FName(FCataclysmVoidModifiers::VoidlingsRow));
+		NotToDraw.Add(FName(FCataclysmVoidModifiers::VoidTwinRow));
 	}
 	const TArray<FName> Drawn = UCataclysmEnemyModifiers::Draw(
 		ModifierTable, DamageType, Shortfall, Stream, NotToDraw);
@@ -3214,7 +3214,7 @@ void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (EndPlayReason == EEndPlayReason::Destroyed)
 	{
 		UCataclysmEnemyModifiers::EndOneOnOne(this);
-		// AND SO DOES WHAT THE VOID'S MODIFIERS PUT DOWN: a field, a rift, a corrupted patch. 2026-12-22.
+		// AND SO DOES WHAT THE VOID'S MODIFIERS PUT DOWN. After a death there is none: its ground is the floor's. 2026-12-22.
 		FCataclysmVoidModifiers::EndWhatItPutDown(this);
 	}
 	Super::EndPlay(EndPlayReason);

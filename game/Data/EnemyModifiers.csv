@@ -60,7 +60,7 @@ Chaos_Anarchy_Aura,Chaos,Anarchy Aura,Randomly buff or debuff nearby allies and 
 Chaos_Mutating_Form,Chaos,Mutating Form,Gain a random new ability or attack every 5 seconds.
 Chaos_Temporal_Shifter,Chaos,Temporal Shifter,"This enemy's movement, cast, and attack speed will randomly increase or decrease every few seconds"
 Chaos_Mirror_Image,Chaos,Mirror Image,"Every time you hit this enemy, there is a 10% chance it swaps positions with you."
-Void_Voidlings,Void,Voidlings,"The first time one hit takes more than 10% of its health, it splits in two. Each has half of the health that was left."
+Void_Void_Twin,Void,Void Twin,"The first time one hit takes more than 10% of its health, it splits in two. Each has half of the health that was left."
 Void_Void_Rift,Void,Void Rift,Enemies create small void zones that deal heavy damage over time to players who remain in them.
 Void_Nullification_Field,Void,Nullification Field,Every 8 seconds a field stands around it for 4 seconds. Inside it you can only use your basic attack.
 Void_Crawling_Insanity,Void,Crawling Insanity,"Its attacks inflict madness for 3 seconds: your minions turn on you, or, if you have none, you can only use your basic attack."

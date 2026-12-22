@@ -916,6 +916,10 @@ bool FCataclysmSaveRisenCreatureStaysRisen::RunTest(const FString&)
 		return false;
 	}
 	Risen->bRisenFromTheDead = true;
+	// AND IT IS THE SECOND HALF OF ONE THAT SPLIT, which is marked risen as well. The Void's Void Twin, 2026-12-22.
+	Risen->VoidModifierState.bHasSplit = true;
+	Risen->VoidModifierState.bIsASplitHalf = true;
+	Risen->VoidModifierState.AddedMaxHealth = 50.0f;
 	TestFalse(TEXT("a risen creature pays nothing before it is saved"), Risen->PaysForItsDeath());
 
 	const FCataclysmSavedFloor Floor = FCataclysmSaveGather::FloorFrom(
@@ -931,6 +935,9 @@ bool FCataclysmSaveRisenCreatureStaysRisen::RunTest(const FString&)
 	if (TestNotNull(TEXT("it came back"), Back))
 	{
 		TestTrue(TEXT("still risen"), Back->bRisenFromTheDead);
+		TestTrue(TEXT("still one that has split, so it does not split again"), Back->VoidModifierState.bHasSplit);
+		TestTrue(TEXT("still a second half"), Back->VoidModifierState.bIsASplitHalf);
+		TestEqual(TEXT("with the health added to it"), Back->VoidModifierState.AddedMaxHealth, 50.0f);
 		TestFalse(TEXT("so it still pays nothing"), Back->PaysForItsDeath());
 	}
 
@@ -976,8 +983,16 @@ bool FCataclysmSaveOrdinaryCreatureStillSaved::RunTest(const FString&)
 	if (TestNotNull(TEXT("it came back"), Back))
 	{
 		TestFalse(TEXT("not risen"), Back->bRisenFromTheDead);
+		TestFalse(TEXT("and not one that has split"), Back->VoidModifierState.bHasSplit);
 		TestTrue(TEXT("so it pays as any creature does"), Back->PaysForItsDeath());
 	}
+
+	// AND THE ENEMY MODIFIER SAVED UNDER ITS OLD KEY COMES BACK UNDER THE NEW ONE. Void Twin was called Voidlings.
+	FCataclysmSavedCreature Older = Floor.Creatures[0];
+	Older.ModifierRows = {FName(TEXT("Void_Voidlings"))};
+	const ACataclysmEnemyCharacter* OlderBack = FCataclysmSaveApply::CreatureInto(*World, Older);
+	TestTrue(TEXT("an older save's Voidlings is read as Void Twin"),
+			 OlderBack && OlderBack->ModifierRows == TArray<FName>{FName(FCataclysmVoidModifiers::VoidTwinRow)});
 
 	World->DestroyWorld(false);
 	return true;

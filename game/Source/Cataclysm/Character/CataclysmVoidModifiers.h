@@ -39,12 +39,13 @@ struct FCataclysmVoidEcho
 };
 
 /**
- * What the Void's enemy modifiers keep on the creature that carries them. NOT SAVED, as the Death and War modifiers' own
- * state is not: a creature restored from a save starts its clocks again, and may split once more.
+ * What the Void's enemy modifiers keep on the creature that carries them. OF THIS A SAVE KEEPS THE SPLIT ALONE
+ * (`bHasSplit`, `bIsASplitHalf`, `AddedMaxHealth`), because it is once in a creature's life. The clocks are not saved, as
+ * the Death and War modifiers' own are not: a creature restored from a save starts them again.
  */
 struct FCataclysmVoidModifierState
 {
-	/** Voidlings: whether a blow heavy enough has landed and the split is still to be made; whether it has split. */
+	/** Void Twin: whether a blow heavy enough has landed and the split is still to be made; whether it has split. */
 	bool bSplitWaits = false;
 	bool bHasSplit = false;
 	/** Whether this creature is the second half of one that split. */
@@ -66,7 +67,7 @@ struct FCataclysmVoidModifierState
 	/** Corrupted: its clock. */
 	float SecondsSinceCorruptedPatch = 0.0f;
 
-	/** Every rift and patch it left that may still lie there. They end with it. */
+	/** Every rift and patch it left that may still lie there. The floor's from its death or its taking on. */
 	TArray<TWeakObjectPtr<ACataclysmGroundZone>> Ground;
 };
 
@@ -82,15 +83,16 @@ struct FCataclysmVoidEffectsOnACharacter
 };
 
 /**
- * The Void's eight enemy modifiers beside Touch of Nothing: Voidlings, Void Rift, Nullification Field, Crawling Insanity,
+ * The Void's eight enemy modifiers beside Touch of Nothing: Void Twin, Void Rift, Nullification Field, Crawling Insanity,
  * Echoes of the Void, All Consuming, Corrupted and Event Horizon. 2026-12-22; `docs/DECISIONS.md` holds the entry with
  * where each figure comes from.
  *
  * RULES THAT HOLD FOR ALL EIGHT:
  * - A creature that takes no hostile action does none of them (the medic's rule, #1680).
  * - They are a creature's own. A player wearing a dead creature's modifiers (#2899) is not lent them, as War's are not.
- * - What a creature put down ends when it dies, is destroyed or is taken as a thrall: its field, its rifts, its patches
- *   and its echoes. The Event Horizon is the one thing that begins then.
+ * - What goes on from the creature itself ends when it dies or is taken as a thrall: its field, a circle no rift has
+ *   opened in yet, and its echoes. THE GROUND IT LEFT STAYS FOR ITS OWN TIME, a rift and a corrupted patch, as Lingering
+ *   Decay's zones and Funeral Pyre's pyres do. The Event Horizon is the one thing that begins then.
  *
  * EACH FIGURE IS WRITTEN HERE AND NOWHERE ELSE, and `tools/tests/test_void_enemy_modifiers_match_their_rows.py` holds it
  * against the sentence the player reads.
@@ -98,7 +100,7 @@ struct FCataclysmVoidEffectsOnACharacter
 struct CATACLYSM_API FCataclysmVoidModifiers
 {
 	/** The row keys in `game/Data/EnemyModifiers.csv`. */
-	static const TCHAR* VoidlingsRow;
+	static const TCHAR* VoidTwinRow;
 	static const TCHAR* VoidRiftRow;
 	static const TCHAR* NullificationFieldRow;
 	static const TCHAR* CrawlingInsanityRow;
@@ -113,7 +115,7 @@ struct CATACLYSM_API FCataclysmVoidModifiers
 	/** Void Rift and Corrupted act only with a player this near: Artillery Barrage's reach. */
 	static constexpr float ReachCm = 2000.0f;
 
-	// -- Voidlings: "The first time one hit takes more than 10% of its health, it splits in two." ---------------------
+	// -- Void Twin: "The first time one hit takes more than 10% of its health, it splits in two." ---------------------
 	static constexpr float SplitAtShareOfMaxHealth = 0.10f;
 	/** "Each has half of the health that was left." */
 	static constexpr float SplitHalfShare = 0.5f;
@@ -170,15 +172,22 @@ struct CATACLYSM_API FCataclysmVoidModifiers
 	static void OnHit(AActor* Attacker, AActor* Target);
 
 	/**
-	 * `Struck` lost `HealthLost` to `Striker`. Echoes of the Void answers every loss, a tick's as a hit's; Voidlings
+	 * `Struck` lost `HealthLost` to `Striker`. Echoes of the Void answers every loss, a tick's as a hit's; Void Twin
 	 * answers one hit, which is `bAHit`.
 	 */
 	static void OnHealthLost(AActor* Struck, AActor* Striker, float HealthLost, bool bAHit);
 
-	/** A creature died: what it put down ends, and an Event Horizon opens. */
+	/** A creature died: it lets go of what it put down, and an Event Horizon opens. */
 	static void OnDeath(ACataclysmEnemyCharacter* Fallen);
 
-	/** Takes away everything a creature's Void modifiers put down. Safe to call twice. */
+	/**
+	 * A creature died or was taken as a thrall. Its rifts and patches become the floor's, so they hurt the player's side
+	 * as before until their own time is up; everything else it put down ends. THE FLOOR'S, because a zone whose owner is
+	 * gone deals nothing, and a zone a thrall owns hurts the thrall's enemies. Safe to call twice.
+	 */
+	static void LetGoOfWhatItPutDown(ACataclysmEnemyCharacter* Creature);
+
+	/** A creature left the world without dying: everything it still holds goes with it. Safe to call twice. */
 	static void EndWhatItPutDown(ACataclysmEnemyCharacter* Creature);
 
 	/**

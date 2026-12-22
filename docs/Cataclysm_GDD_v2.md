@@ -6322,12 +6322,13 @@ This is the opposite of dungeon modifiers, which do carry a score. That differen
 ### **The Void's enemy modifiers**
 
 All nine work since 2026-12-22. Touch of Nothing is the ninth; its sentence says all of it. A creature that takes no
-hostile action does none of them, and what one put down ends when it dies or is taken as a thrall. A Gatekeeper and a
-Cataclysm's own boss never draw Voidlings, because each is the only one of its kind on its floor.
+hostile action does none of them. When one dies or is taken as a thrall, its field and its echoes end, and a rift or a
+patch it left stays for its own time, as Lingering Decay's zones do. A Gatekeeper and a Cataclysm's own boss
+never draw Void Twin, because each is the only one of its kind on its floor.
 
 | Modifier | What it does |
 |---|---|
-| Voidlings | The first time one hit takes more than 10% of its maximum health and it lives, it splits, once in its life: a Common of its kind stands beside it and each has half of the health that was left. The copy pays nothing |
+| Void Twin | The first time one hit takes more than 10% of its maximum health and it lives, it splits, once in its life: a Common of its kind stands beside it and each has half of the health that was left. The copy pays nothing |
 | Void Rift | Every 6 seconds, with a player within 20 metres, a 2 metre circle is drawn at the player's feet. A second later a rift opens there for 5 seconds and deals half of one of its hits each second |
 | Nullification Field | A 4 metre ring stands round it for 4 seconds, then is gone for 4. Inside it a player can use only the basic attack |
 | Crawling Insanity | Its hits inflict madness for 3 seconds, inside the 5 second limit that stun and fear share |

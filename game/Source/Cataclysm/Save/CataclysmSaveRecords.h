@@ -390,6 +390,21 @@ struct CATACLYSM_API FCataclysmSavedCreature
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bInCurrentWave = false;
+
+	/**
+	 * VOID TWIN, the Void's enemy modifier: whether this creature has split, whether it is the second half of one that
+	 * did, and the maximum health added so that a half can hold what it was given (`FCataclysmVoidModifierState`). A
+	 * creature splits once in its life, so a load must not give it a second time. NOT A VERSION BUMP: a file without them
+	 * reads false, false and 0, which is what every creature was before any split. 2026-12-22.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bHasSplit = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bIsASplitHalf = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float SplitHalfHealthAdded = 0.0f;
 };
 
 /**

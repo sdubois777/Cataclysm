@@ -24,7 +24,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
-const TCHAR* FCataclysmVoidModifiers::VoidlingsRow = TEXT("Void_Voidlings");
+const TCHAR* FCataclysmVoidModifiers::VoidTwinRow = TEXT("Void_Void_Twin");
 const TCHAR* FCataclysmVoidModifiers::VoidRiftRow = TEXT("Void_Void_Rift");
 const TCHAR* FCataclysmVoidModifiers::NullificationFieldRow = TEXT("Void_Nullification_Field");
 const TCHAR* FCataclysmVoidModifiers::CrawlingInsanityRow = TEXT("Void_Crawling_Insanity");
@@ -92,7 +92,7 @@ namespace CataclysmVoidModifierParts
 		return true;
 	}
 
-	/** Voidlings: the split a heavy blow asked for. Made here and not inside the blow that asked. */
+	/** Void Twin: the split a heavy blow asked for. Made here and not inside the blow that asked. */
 	int32 StepTheSplit(ACataclysmEnemyCharacter* Creature)
 	{
 		FCataclysmVoidModifierState& State = Creature->VoidModifierState;
@@ -101,7 +101,7 @@ namespace CataclysmVoidModifierParts
 			return 0;
 		}
 		State.bSplitWaits = false;
-		if (State.bHasSplit || !ActsOn(Creature, Modifiers::VoidlingsRow))
+		if (State.bHasSplit || !ActsOn(Creature, Modifiers::VoidTwinRow))
 		{
 			return 0;
 		}
@@ -113,7 +113,7 @@ namespace CataclysmVoidModifierParts
 			return 0;
 		}
 		Modifiers::ShareHealthWithASecondHalf(*Creature, *Half);
-		UE_LOG(LogCataclysm, Log, TEXT("Voidlings: %s split; each half has %.0f health."), *Creature->GetName(),
+		UE_LOG(LogCataclysm, Log, TEXT("Void Twin: %s split; each half has %.0f health."), *Creature->GetName(),
 			   Half->GetAbilitySystemComponent()
 				   ? Half->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetHealthAttribute()) : 0.0f);
 		return 1;
@@ -381,7 +381,7 @@ void FCataclysmVoidModifiers::OnHealthLost(AActor* Struck, AActor* Striker, floa
 	}
 
 	// NOTED HERE AND MADE ON ITS NEXT STEP: this runs inside the creature's own damage.
-	if (bAHit && ActsOn(Creature, VoidlingsRow) && !Creature->VoidModifierState.bHasSplit)
+	if (bAHit && ActsOn(Creature, VoidTwinRow) && !Creature->VoidModifierState.bHasSplit)
 	{
 		const UAbilitySystemComponent* Own = Creature->GetAbilitySystemComponent();
 		const float Most = Own ? Own->GetNumericAttribute(Vital::GetMaxHealthAttribute()) : 0.0f;
@@ -412,6 +412,24 @@ void FCataclysmVoidModifiers::OnHealthLost(AActor* Struck, AActor* Striker, floa
 		Now->SecondsLeft = EchoDelaySeconds;
 	}
 	Now->Damage += HealthLost * EchoShareOfHealthLost;
+}
+
+void FCataclysmVoidModifiers::LetGoOfWhatItPutDown(ACataclysmEnemyCharacter* Creature)
+{
+	if (!Creature)
+	{
+		return;
+	}
+	for (const TWeakObjectPtr<ACataclysmGroundZone>& One : Creature->VoidModifierState.Ground)
+	{
+		if (ACataclysmGroundZone* Zone = One.Get())
+		{
+			Zone->BelongToTheFloor();
+		}
+	}
+	// NO LONGER ITS OWN, so the end below leaves it where it lies.
+	Creature->VoidModifierState.Ground.Reset();
+	EndWhatItPutDown(Creature);
 }
 
 void FCataclysmVoidModifiers::EndWhatItPutDown(ACataclysmEnemyCharacter* Creature)
@@ -445,7 +463,7 @@ void FCataclysmVoidModifiers::OnDeath(ACataclysmEnemyCharacter* Fallen)
 	{
 		return;
 	}
-	EndWhatItPutDown(Fallen);
+	LetGoOfWhatItPutDown(Fallen);
 	if (CataclysmVoidModifierParts::ActsOn(Fallen, EventHorizonRow))
 	{
 		ACataclysmEventHorizon::Open(

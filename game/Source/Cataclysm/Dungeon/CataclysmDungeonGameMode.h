@@ -3958,7 +3958,7 @@ public:
 
 	/**
 	 * A Common of `Living`'s kind on the nearest cell beside it, on the floor's list: the second half of a creature that
-	 * the enemy modifier Voidlings splits. Beside it and not on its cell, because `Living` still stands there. Null for a
+	 * the enemy modifier Void Twin splits. Beside it and not on its cell, because `Living` still stands there. Null for a
 	 * kind this dungeon does not place, and with no floor. 2026-12-22.
 	 */
 	ACataclysmEnemyCharacter* PlaceACommonBeside(const ACataclysmEnemyCharacter& Living);

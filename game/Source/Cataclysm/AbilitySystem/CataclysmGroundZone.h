@@ -700,6 +700,14 @@ public:
 	 */
 	ECataclysmVoidGround VoidGround = ECataclysmVoidGround::None;
 
+	/**
+	 * The floor owns this patch from now on (`ACataclysmFloorHazardSource`), so it goes on hurting the player's side for the
+	 * rest of its time when the creature that left it is gone. A patch whose owner is gone deals nothing, and one whose owner
+	 * was taken as a thrall would hurt the thrall's enemies. FOR A PATCH THAT STATES ITS OWN `DamageType`, because the floor
+	 * has none. A floor's patch deals a floor rule's blow (`Sweep`). 2026-12-22, the Void's rifts and corrupted patches.
+	 */
+	void BelongToTheFloor();
+
 	/** Whether this point falls inside this patch. Read by tests. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Ground Zone")
 	bool Covers(const FVector& Point) const;
