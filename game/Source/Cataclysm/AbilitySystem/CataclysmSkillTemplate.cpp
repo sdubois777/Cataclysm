@@ -5031,6 +5031,19 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 		ThrowIntoOthers(Self, Target, StoodBeforeTheShove, Dealt);
 	}
 
+	// AND A MELEE ATTACK THAT MOVES NOBODY ITSELF PULLS WHAT IT HIT NEAR ITS USER, for Overreach (`Ravager_keystone_b_kC`,
+	// the owner's Ravager tree edit of 2026-12-21). Before the stun and the holds, so a pinned enemy is held where the pull
+	// put it. TOWARD THE USER WHEREVER THE BLOW WAS CAST, a trap's blow and a gadget's copy included, because the sentence
+	// says "of you". AN ENEMY ALREADY THAT NEAR IS LEFT ALONE, to a centimetre: a pull of nought is the whole way
+	// (`ApplyPullFrom`), and one of a hair would stagger it and spend its displacement share on every swing.
+	const float PullToWithinCm = bRowPulls || bDisplacesNothing ? 0.0f : MeleePullToWithinCm();
+	const float TooFarCm = static_cast<float>(FVector::Dist2D(Self->GetActorLocation(), Target->GetActorLocation()))
+		- PullToWithinCm;
+	if (PullToWithinCm > 0.0f && TooFarCm > 1.0f)
+	{
+		UCataclysmSkillEffects::ApplyPull(Self, Target, TooFarCm);
+	}
+
 	// AND SO IS A STUN. Issue #1195: four rows state a `StunSeconds` and
 	// nothing read it, so no player skill in the game stunned anything.
 	// They are spread over two shapes -- Shield Bash is a Strike and the
@@ -5985,6 +5998,33 @@ float UCataclysmSkillTemplate::GathersAtAimWithinCm() const
 		: nullptr;
 	const float Metres = Mine ? Mine->StatForSkill(FName(GathersAtAimWithinMetresStat), SkillTags, 0.0f) : 0.0f;
 	return FMath::Max(0.0f, Metres) * 100.0f;
+}
+
+const TCHAR* UCataclysmSkillTemplate::MeleeHitsPullToWithinMetresStat = TEXT("melee_hits_pull_to_within_metres");
+
+float UCataclysmSkillTemplate::MeleePullToWithinCm() const
+{
+	// ASKED WITH THE SKILL'S TAGS, as `GathersAtAimWithinCm` asks its stat.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(MeleeHitsPullToWithinMetresStat), SkillTags, 0.0f) : 0.0f;
+	if (Metres <= 0.0f || IsAMovementSkill())
+	{
+		return 0.0f;
+	}
+
+	// AND AN ATTACK THAT ALREADY MOVES WHAT IT STRIKES PULLS NOTHING: a knockback, a pull, a drag or a launch of its own,
+	// with the player's rows in them (`ParamsNow`), as `ApplyForcedMovementTo` reads them.
+	const FCataclysmSkillShapeParams Now = ParamsNow();
+	const auto Names = [&Now](const TCHAR* Verb)
+	{
+		return UCataclysmShapeParamRows::ListHolds(Now.ForcedMovement, Verb);
+	};
+	const bool bMovesThemItself =
+		Now.KnockbackCm > 0.0f || Names(TEXT("Pull")) || Names(TEXT("Drag")) || Names(TEXT("Launch"));
+	return bMovesThemItself ? 0.0f : Metres * 100.0f;
 }
 
 FVector UCataclysmSkillTemplate::PullTowardAimPoint() const

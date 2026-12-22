@@ -328,7 +328,7 @@ public:
 	/**
 	 * The flat reach a STRIKE gains from `melee_reach_metres` and
 	 * `melee_reach_centimetres` together, in centimetres, or nothing. Issue #1515: `Ravager_keystone_b_kC` Overreach, "Your melee
-	 * attacks reach 2 metres further than the skill states."
+	 * attacks reach 2 metres further". The rest of its sentence is `MeleePullToWithinCm`.
 	 *
 	 * IT MAY BE BELOW NOTHING since the new-code drawbacks' slice 6 (2026-12-18): "Your melee skills reach 50-100
 	 * centimetres less far" (D3-2) is the centimetres stat at -50 to -100. Nothing adds it alone: every reader goes
@@ -377,6 +377,22 @@ public:
 	 * coordinating session on 2026-11-25. MeleeReachBonusCm reads both.
 	 */
 	static const TCHAR* MeleeReachCentimetresStat;
+
+	/**
+	 * `melee_hits_pull_to_within_metres`: how near every landed blow of this skill pulls its target, in metres from the
+	 * skill's user. Overreach (`Ravager_keystone_b_kC`), the owner's Ravager tree edit of 2026-12-21: "Your melee attacks
+	 * reach 2 metres further and pull each enemy they hit to within 2 metres of you. Attacks that already move enemies get
+	 * only the reach, and Movement skills get neither." Asked with the skill's tags, so the row's `Type.Melee` scope decides
+	 * which skills it reaches. No gameplay attribute; in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* MeleeHitsPullToWithinMetresStat;
+
+	/**
+	 * The centimetres `MeleeHitsPullToWithinMetresStat` gives this skill: nought with no row, for a Movement skill, and for
+	 * a skill whose own cells move what it strikes (a `Knockback`, or a `ForcedMovement` of Pull, Drag or Launch). What
+	 * `LayTheLandedBlowsHolds` reads, and what the stat's exemption probe observes.
+	 */
+	float MeleePullToWithinCm() const;
 
 	/**
 	 * The stats that lengthen what a skill itself sets going. Issue #1833,
@@ -2296,6 +2312,9 @@ protected:
 	 * above nought the target is dragged toward `PullTowardAimPoint`, and the skill's own Knockback, Pull, Drag and
 	 * Launch are skipped on that blow; its holds (Knockdown, Pin) and its stun still apply, after the pull. Ruled by the
 	 * coordinating session 2026-12-04; `docs/DECISIONS.md` has the sentences.
+	 *
+	 * A PULL TOWARD THE USER (`MeleePullToWithinCm`, Overreach) is laid on a blow that nothing else moved, before the stun
+	 * and the holds.
 	 *
 	 * @return whether the blow pinned the target
 	 */

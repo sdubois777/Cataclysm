@@ -143,6 +143,47 @@ namespace CataclysmRavagerTreeEditTest
 			SetHealthShare(1.0f);
 		}
 
+		/** The weapon skill table's own row `Row`, granted as a weapon grants it. Null when its skill is not `Name`. */
+		UCataclysmSkillTemplate* GrantRow(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* Name,
+										  FGameplayAbilitySpecHandle& OutHandle) const
+		{
+			FCataclysmWeaponSkill Skill;
+			if (!Test.TestTrue(*FString::Printf(TEXT("set-up: the row %s exists"), Row),
+							   UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(),
+																  FName(Row), Skill))
+				|| !Test.TestEqual(*FString::Printf(TEXT("set-up: the skill of the row %s"), Row), Skill.Name,
+								   FString(Name)))
+			{
+				return nullptr;
+			}
+			OutHandle = System->GiveAbilityInSlot(UCataclysmWeaponSkills::TemplateFor(Skill.Shape), Skill.Slot,
+												  /*Level=*/100, Character);
+			FGameplayAbilitySpec* Spec = OutHandle.IsValid() ? System->FindAbilitySpecFromHandle(OutHandle) : nullptr;
+			UCataclysmSkillTemplate* Held = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Test.TestNotNull(*FString::Printf(TEXT("set-up: %s is granted"), Name), Held))
+			{
+				UCataclysmWeaponSkills::StampOnto(*Held, Skill);
+			}
+			return Held;
+		}
+
+		/** A strike in the Heavy slot at the character's whole weapon damage, with these cells and these tags. */
+		UCataclysmStrikeSkill* GrantSwing(const TCHAR* Cells, const TCHAR* Tags, FGameplayAbilitySpecHandle& OutHandle) const
+		{
+			OutHandle = System->GiveAbilityInSlot(UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy,
+												  /*Level=*/100, Character);
+			FGameplayAbilitySpec* Spec = OutHandle.IsValid() ? System->FindAbilitySpecFromHandle(OutHandle) : nullptr;
+			UCataclysmStrikeSkill* Swing = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Swing)
+			{
+				Swing->SkillName = TEXT("Test Swing");
+				Swing->Params = UCataclysmSkillShapes::ParseParams(Cells);
+				Swing->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
+				Swing->DamagePercentOverride = 100.0f;
+			}
+			return Swing;
+		}
+
 		float MaxHealth() const { return System->GetNumericAttribute(Vital::GetMaxHealthAttribute()); }
 		float Health() const { return System->GetNumericAttribute(Vital::GetHealthAttribute()); }
 		void SetHealthShare(float Share) const
@@ -276,23 +317,12 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerFollowThroughTest,
 
 	const auto KillRepeats = [this, &Player](const TCHAR* Row, const TCHAR* Name) -> bool
 	{
-		FCataclysmWeaponSkill Skill;
-		if (!TestTrue(*FString::Printf(TEXT("set-up: the row %s exists"), Row),
-					  UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), FName(Row), Skill))
-			|| !TestEqual(*FString::Printf(TEXT("set-up: the skill of the row %s"), Row), Skill.Name, FString(Name)))
+		FGameplayAbilitySpecHandle Handle;
+		if (!Player.GrantRow(*this, Row, Name, Handle))
 		{
 			return false;
 		}
-		const FGameplayAbilitySpecHandle Handle = Player.System->GiveAbilityInSlot(
-			UCataclysmWeaponSkills::TemplateFor(Skill.Shape), Skill.Slot, /*Level=*/100, Player.Character);
-		FGameplayAbilitySpec* Spec = Handle.IsValid() ? Player.System->FindAbilitySpecFromHandle(Handle) : nullptr;
-		UCataclysmSkillTemplate* Held = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
-		if (!TestNotNull(*FString::Printf(TEXT("set-up: %s is granted"), Name), Held))
-		{
-			return false;
-		}
-		UCataclysmWeaponSkills::StampOnto(*Held, Skill);
-		const bool bEarned = UCataclysmFollowThrough::NoteMeleeKill(Player.Character, FName(*Skill.Name));
+		const bool bEarned = UCataclysmFollowThrough::NoteMeleeKill(Player.Character, FName(Name));
 		TestEqual(*FString::Printf(TEXT("%s: a repeat waits exactly when one was earned"), Name),
 				  Player.System->PendingFollowThrough().IsValid(), bEarned);
 		Player.System->ClearPendingFollowThrough();
@@ -430,6 +460,127 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerUnbreakingTest,
 	Player.Take({{TEXT("Ravager_keystone_a_kA"), 1, 0}, {TEXT("Bulwark_keystone_trunk_001"), 1, 0}});
 	Player.SetFervour(80.0f);
 	TestEqual(TEXT("with Unbroken above 50 Fervour, 85% of the quarter"), LostTo(0.6f), 0.2125f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Overreach
+// ---------------------------------------------------------------------------
+
+CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerOverreachTest,
+	"Cataclysm.RavagerTreeEdit.OverreachPullsEachEnemyAMeleeAttackHitsUnlessTheAttackMovesItAlready")
+{
+	using namespace CataclysmRavagerTreeEditTest;
+	// OVERREACH (Ravager_keystone_b_kC): "Your melee attacks reach 2 metres further and pull each enemy they hit to within
+	// 2 metres of you. Attacks that already move enemies get only the reach, and Movement skills get neither." One strike
+	// all round at a creature in front of the player, a new creature each time. THE CONTROLS: the same strikes without the
+	// node, and a strike that is no melee attack.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FRavagerEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable())
+		|| !Player.WearGreataxeOf(*this, {FName(TEXT("Demonic"))}))
+	{
+		return false;
+	}
+
+	/** One strike at a creature `Metres` ahead: whether it was hit, where it ends in metres, and what holds it. */
+	struct FStruck
+	{
+		bool bHit = false;
+		float Metres = 0.0f;
+		bool bStaggered = false;
+		bool bPinned = false;
+	};
+	const auto StrikeAt = [this, World, &Player](float Metres, const TCHAR* Cells, const TCHAR* Tags) -> FStruck
+	{
+		constexpr float Health = 1000000.0f;
+		FGameplayAbilitySpecHandle Handle;
+		UCataclysmStrikeSkill* Swing = Player.GrantSwing(Cells, Tags, Handle);
+		ACataclysmEnemyCharacter* Enemy = RavagerEditCreatureAt(World, Metres, 0.0f, Health);
+		FStruck Found;
+		if (TestTrue(TEXT("set-up: a swing and a creature"), Swing && Enemy))
+		{
+			Swing->SwingOnce();
+			const UAbilitySystemComponent* Its = Enemy->GetAbilitySystemComponent();
+			Found.bHit = Its->GetNumericAttribute(Vital::GetHealthAttribute()) < Health;
+			Found.Metres = static_cast<float>(Enemy->GetActorLocation().Size2D()) / 100.0f;
+			Found.bStaggered = Its->HasMatchingGameplayTag(UCataclysmSkillEffects::StaggeredTag());
+			Found.bPinned = Its->HasMatchingGameplayTag(UCataclysmSkillEffects::PinnedTag());
+			Enemy->Destroy();
+		}
+		Player.System->ClearAbility(Handle);
+		return Found;
+	};
+	const TCHAR* Melee = TEXT("Type.Melee, Type.Strike");
+
+	Player.Take({});
+	TestFalse(TEXT("control: without the node a strike of 3 metres does not reach a creature at 4.5"),
+			  StrikeAt(4.5f, TEXT("Radius=3; Angle=360"), Melee).bHit);
+	const FStruck Plain = StrikeAt(4.5f, TEXT("Radius=5; Angle=360"), Melee);
+	TestTrue(TEXT("control: one of 5 metres does"), Plain.bHit);
+	TestEqual(TEXT("control: and leaves it at 4.5 metres"), Plain.Metres, 4.5f, 0.02f);
+
+	Player.Take({{TEXT("Ravager_keystone_b_kC"), 1, 0}});
+	const FStruck Pulled = StrikeAt(4.5f, TEXT("Radius=3; Angle=360"), Melee);
+	TestTrue(TEXT("**with it the strike of 3 metres reaches the creature at 4.5**"), Pulled.bHit);
+	TestEqual(TEXT("**and pulls it to 2 metres**"), Pulled.Metres, 2.0f, 0.02f);
+	TestTrue(TEXT("a pull staggers, as every pull does"), Pulled.bStaggered);
+
+	const FStruck AlreadyNear = StrikeAt(1.5f, TEXT("Radius=3; Angle=360"), Melee);
+	TestTrue(TEXT("a creature at 1.5 metres is hit"), AlreadyNear.bHit);
+	TestEqual(TEXT("and stays there"), AlreadyNear.Metres, 1.5f, 0.02f);
+	TestFalse(TEXT("and is not staggered, because nothing pulled it"), AlreadyNear.bStaggered);
+
+	const FStruck Pinned = StrikeAt(4.5f, TEXT("Radius=3; Angle=360; ForcedMovement=Pin; ForcedMovementDuration=2"), Melee);
+	TestEqual(TEXT("an attack that pins pulls first"), Pinned.Metres, 2.0f, 0.02f);
+	TestTrue(TEXT("and pins the creature there"), Pinned.bPinned);
+
+	const FStruck Knocked = StrikeAt(4.5f, TEXT("Radius=3; Angle=360; Knockback=1"), Melee);
+	TestTrue(TEXT("**an attack that knocks back gets the reach**"), Knocked.bHit);
+	TestEqual(TEXT("**and only knocks back**"), Knocked.Metres, 5.5f, 0.02f);
+
+	const FStruck NoMelee = StrikeAt(4.5f, TEXT("Radius=5; Angle=360"), TEXT("Type.Strike"));
+	TestTrue(TEXT("control: a strike that is no melee attack hits"), NoMelee.bHit);
+	TestEqual(TEXT("control: and moves nobody"), NoMelee.Metres, 4.5f, 0.02f);
+
+	// THE GAME'S OWN LIMIT ON EVERY DISPLACEMENT: a second one within 5 seconds moves a target half as far.
+	FGameplayAbilitySpecHandle Handle;
+	UCataclysmStrikeSkill* Swing = Player.GrantSwing(TEXT("Radius=3; Angle=360"), Melee, Handle);
+	ACataclysmEnemyCharacter* Again = RavagerEditCreatureAt(World, 4.5f, 0.0f, 1000000.0f);
+	if (!TestTrue(TEXT("set-up: a swing and a creature"), Swing && Again))
+	{
+		return false;
+	}
+	Swing->SwingOnce();
+	Again->SetActorLocation(FVector(400.0f, 0.0f, 0.0f));
+	Swing->SwingOnce();
+	TestEqual(TEXT("a second pull within 5 seconds, from 4 metres, goes half the way"),
+			  static_cast<float>(Again->GetActorLocation().Size2D()) / 100.0f, 3.0f, 0.02f);
+	Player.System->ClearAbility(Handle);
+
+	// AND WHAT THE WEAPONS' OWN SKILLS GET, by the table's rows.
+	const auto Expect = [this, &Player](const TCHAR* Row, const TCHAR* Name, float ReachCm, float PullCm)
+	{
+		FGameplayAbilitySpecHandle Granted;
+		if (const UCataclysmSkillTemplate* Skill = Player.GrantRow(*this, Row, Name, Granted))
+		{
+			TestEqual(*FString::Printf(TEXT("%s: the reach it gains"), Name), Skill->MeleeReachBonusCm(), ReachCm, 0.01f);
+			TestEqual(*FString::Printf(TEXT("%s: how near it pulls"), Name), Skill->MeleePullToWithinCm(), PullCm, 0.01f);
+			Player.System->ClearAbility(Granted);
+		}
+	};
+	Expect(TEXT("War_Axe_Heavy"), TEXT("Cleaving Blow"), 200.0f, 200.0f);
+	Expect(TEXT("Demonic_Spear_Heavy"), TEXT("Impale"), 200.0f, 200.0f);
+	Expect(TEXT("War_Fist_Heavy"), TEXT("Haymaker"), 200.0f, 0.0f);
+	Expect(TEXT("Void_Fist_Heavy"), TEXT("Beckon"), 200.0f, 0.0f);
+	Expect(TEXT("Demonic_Warhammer_Special"), TEXT("Upthrust"), 200.0f, 0.0f);
+	Expect(TEXT("War_Greataxe_Movement"), TEXT("Savage Leap"), 0.0f, 0.0f);
+	Expect(TEXT("Demonic_Dagger_Ultimate"), TEXT("Everywhere at Once"), 0.0f, 0.0f);
 	return true;
 }
 

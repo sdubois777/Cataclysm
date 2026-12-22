@@ -7667,6 +7667,32 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `melee_hits_pull_to_within_metres`, read by `UCataclysmSkillTemplate::MeleePullToWithinCm` with the skill's tags,
+	 * which `LayTheLandedBlowsHolds` asks on every landed blow. Overreach, the owner's Ravager tree edit of 2026-12-21. The
+	 * projectile skill above: nought with nothing granted, and 2 metres granted reads as 200 centimetres. Whom the pull
+	 * moves, and how far, is `Cataclysm.RavagerTreeEdit.`.
+	 */
+	void ProbeMeleeHitsPullToWithinMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no pull"), Skill->MeleePullToWithinCm(), 0.0f, 0.01f);
+		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::MeleeHitsPullToWithinMetresStat, 2.0f);
+		Test.TestEqual(TEXT("melee_hits_pull_to_within_metres is read: 2 granted gives 200 cm"),
+					   Skill->MeleePullToWithinCm(), 200.0f, 0.01f);
+	}
+
+	/**
 	 * `trap_thrown_metres`, read by `UCataclysmSkillTemplate::TrapThrownCm` with the skill's tags, which
 	 * `PlaceItsTrapInstead` asks as a row that places a trap is used. Proximity Mine's enchantment, WAR-DAG-S-3, ruled
 	 * 2026-12-09. The projectile skill above: nought with nothing granted, and 10 metres granted reads as 1000
@@ -23771,6 +23797,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
 			{TEXT("projectile_end_burst_damage"), &ProbeProjectileEndBurstDamage},
 			{TEXT("pull_toward_aim_metres"), &ProbePullTowardAimMetres},
+			{TEXT("melee_hits_pull_to_within_metres"), &ProbeMeleeHitsPullToWithinMetres},
 			{TEXT("minion_range"), &ProbeMinionRange},
 			{TEXT("critical_armor_penetration"), &ProbeCriticalArmorPenetration},
 			{TEXT("max_crit_chance"), &ProbeMaxCritChance},

@@ -18340,9 +18340,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveOverreachOnARealCharacterTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ravager_keystone_b_kC` Overreach, from its row, on a real Ravager.
+ * `Ravager_keystone_b_kC` Overreach, from its first row, on a real Ravager.
  *
- * "Your melee attacks reach 2 metres further than the skill states."
+ * "Your melee attacks reach 2 metres further and pull each enemy they hit to
+ * within 2 metres of you." The pull, its second row since 2026-12-21, is
+ * measured by `Cataclysm.RavagerTreeEdit.`.
  *
  * THE REAL BASIC ATTACK OF A REAL SWORD, equipped on the character's own weapon
  * slots, whose reach comes from the item base table. Read from the row and
@@ -18382,7 +18384,7 @@ bool FCataclysmPassiveOverreachOnARealCharacterTest::RunTest(const FString&)
 	const FName Node(TEXT("Ravager_keystone_b_kC"));
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node);
-	if (!TestEqual(TEXT("Overreach carries one row"), Effects.Num(), 1))
+	if (!TestEqual(TEXT("Overreach carries two rows, the reach first"), Effects.Num(), 2))
 	{
 		AddError(TEXT("The node's row is missing from the data, so it grants "
 					  "nothing in play. Author it in the Passive Effects sheet "
