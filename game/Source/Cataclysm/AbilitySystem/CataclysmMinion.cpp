@@ -70,6 +70,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -344,7 +345,7 @@ namespace
 
 const UDataTable* ACataclysmMinion::LoadTypeTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, MinionTypeTablePath);
+	const UDataTable* Table = CataclysmHeldTable::Load(MinionTypeTablePath);
 	if (!Table)
 	{
 		// Loudly, and naming both scripts, because the two failures look the
@@ -1962,8 +1963,13 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 		// zero -- which it was written for a type row that states no health. No
 		// shipped data reaches -100% minion health; this says what would happen
 		// rather than adding a floor nobody chose.
+		//
+		// AND THE SHARE OF ITS TYPE'S HEALTH THE SKILL THAT DEPLOYED IT STATES, before anything else multiplies it: Iron
+		// Fortress's 150 is its "50% increased HP" (issue #2927, 2026-12-21). Recorded first, because the live re-read
+		// (`HealthStep`) asks the same function.
+		Minion->DeployedHealthPercent = HealthPercent;
 		const float OwnHealth =
-			RaisedByLevel(Type->BaseHealth, Type->HealthPerLevel, Level)
+			RaisedByLevel(Type->BaseHealth, Type->HealthPerLevel, Level) * Minion->DeployedHealthShare()
 			* UCataclysmCommand::SummonerMultiplierFor(InSummoner, TEXT("minion_health"), Minion->TypeTags);
 		if (Minion->AbilitySystemComponent && OwnHealth > 0.0f)
 		{
@@ -1991,12 +1997,6 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 				 "defaults instead. Run tools/generate_datatable_assets.py."),
 			*InTypeName);
 	}
-
-	// HEALTH FROM THE TYPE IS SET ABOVE, WHERE THE ROW IS IN HAND. This one is
-	// the share a DEPLOYED machine was told to start at, which is a different
-	// number: Iron Fortress deploys a ballista at a stated percentage. It is
-	// recorded and not yet applied -- issue #340's remaining half.
-	Minion->DeployedHealthPercent = HealthPercent;
 
 	// The summoner's side, not one of its own. A Ritualist's imps must be
 	// friendly to a second player in the party, not merely to the Ritualist,
@@ -2723,8 +2723,7 @@ TArray<FCataclysmMachineExtraBolt> ACataclysmMinion::ExtraBoltsOfAShot() const
 	}
 	// THE FAN'S SOURCE (WAR-SPR-S-1): asked with this machine's type tags AND its placing skill's row tags, so a row
 	// requiring `Item.Weapon.Spear, Element.War, Slot.Special` reaches Ballista's ballista and not Iron Fortress's. A
-	// WHOLE NUMBER OF BOLTS, rounded; the generator refuses a row stating a fraction of one. Issue #3267's
-	// `projectile_count` source is added below this, as more entries in the same list.
+	// WHOLE NUMBER OF BOLTS, rounded; the generator refuses a row stating a fraction of one.
 	const FGameplayTagContainer Asking = TypeAndPlacingSkillTags();
 	const int32 Bolts = FMath::Max(0, FMath::RoundToInt(Theirs->StatForSkill(FName(MachineExtraBoltsStat), Asking, 0.0f)));
 	const float LessPercent =
@@ -2734,6 +2733,18 @@ TArray<FCataclysmMachineExtraBolt> ACataclysmMinion::ExtraBoltsOfAShot() const
 		FCataclysmMachineExtraBolt Bolt;
 		Bolt.DamageFactor = 1.0f - LessPercent / 100.0f;
 		Extra.Add(Bolt);
+	}
+
+	// AND `projectile_count`'S, ONE MORE BOLT FOR EACH, AT THE WHOLE BLOW, as a projectile skill's extra shots deal the whole
+	// of theirs (issue #3267; the owner, 2026-12-10, chose "Add machine bolts"). ONLY FOR A MACHINE WHOSE PLACING SKILL IS
+	// TAGGED `Type.Projectile`, Ballista and Bolt Turret: asked here, and not left to the row, because Soul Collector's
+	// capstone row requires no tag and would otherwise reach Iron Fortress's ballistas and a Skeletal Mage. Rounded and
+	// never below nought, as `UCataclysmProjectileSkill::ExtraProjectilesWithRows` reads it.
+	const FGameplayTag Projectile = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Projectile")), /*ErrorIfNotFound=*/false);
+	if (Projectile.IsValid() && Asking.HasTag(Projectile))
+	{
+		const float Added = Theirs->StatForSkill(FName(UCataclysmProjectileSkill::ProjectileCountStat), Asking, 0.0f);
+		Extra.AddDefaulted(FMath::Max(0, FMath::RoundToInt(Added)));
 	}
 	return Extra;
 }

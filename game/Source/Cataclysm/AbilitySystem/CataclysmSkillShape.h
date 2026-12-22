@@ -527,6 +527,7 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * N17, slice DS4: the Fist's Hemlock ("every blow you land while it lasts Poisons what it hits"), the Whip's Death
 	 * Grip ("every blow you land drags what it hits 1 meter toward you") and the Spear's Grim Reach ("every hit you land
 	 * Cripples what it hits"). `UCataclysmSelfBuffSkill::NoteBlowLanded` lays them, as Groundbreaker's fissure is laid.
+	 * `PullsNeighboursWithin` below turns the row's Pull from the enemy struck onto the enemies near it (2026-12-21).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bEveryBlow = false;
@@ -1959,6 +1960,53 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float WallSheltersPercent = 0.0f;
+
+	/**
+	 * THE FIRST VOID WEAPON SKILLS (2026-12-21), five keys. `PullsToLandingPoint=1` on a Projectile that lands at once at
+	 * its aim (no `Speed`, no `Pierce`), beside a `ForcedMovement` naming Pull: the Pull draws what the landing struck
+	 * toward THE POINT IT LANDED AT, not toward the caster. The Void Staff's No Way Out and the Void Warhammer's Fallen
+	 * Moon. The parser refuses any figure but 1, and the key with no Pull or with a Speed or a Pierce.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bPullsToLandingPoint = false;
+
+	/**
+	 * `PullsAtDelayStart=1` beside `PullsToLandingPoint=1` and a `CastDelay`: every enemy within the row's `Radius` of the
+	 * marked point is drawn to it WHEN THE DELAY BEGINS, by a pull that strikes nobody
+	 * (`UCataclysmProjectileSkill::PullToTheMarkedPoint`), and the landing then lays the row's other verbs and not the
+	 * Pull again. Fallen Moon: "drags every enemy near the point to it", and the moon lands 1.5 seconds later.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bPullsAtDelayStart = false;
+
+	/**
+	 * `PullsNeighboursWithin=<metres>` beside `EveryBlow=1` and a `ForcedMovement` naming Pull on a self buff: each blow
+	 * the buff's holder lands draws every OTHER enemy within this distance of the enemy struck toward that enemy, by the
+	 * row's `ForcedMovementDistance`, and leaves the enemy struck where it is
+	 * (`UCataclysmSelfBuffSkill::PullTheNeighboursOf`). The Void Warhammer's Weight. Centimetres; nought for every row
+	 * that states none.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float PullsNeighboursWithinCm = 0.0f;
+
+	/**
+	 * `StrikesAgainAfter=<seconds>` on a Strike: the same blow lands once more, in the same place, this long after it
+	 * first landed, wherever its user has gone since (`UCataclysmStrikeSkill::StrikeAgainLater`). The Void Warhammer's
+	 * Fault. Nought for every row that states none. The parser refuses it beside a spin, a held swing, a placed trap and
+	 * a planted weapon, none of which lands one blow.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float StrikesAgainAfterSeconds = 0.0f;
+
+	/**
+	 * `GroundPullSpeed=<metres a second>` beside the Ground riders: the ground the skill leaves draws every enemy inside
+	 * it toward its centre at this speed for as long as it lasts (`ACataclysmGroundZone::PullStep`), as a well in a Void
+	 * dungeon draws the player. A STEADY DRAW IS NOT A SHOVE: the rule that halves each displacement inside 5 seconds
+	 * does not apply to it, the owner's ruling of 2026-12-21 ("your rec"). The Void Staff's Gravity Well. Centimetres a
+	 * second; nought for every row that states none.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float GroundPullCmPerSecond = 0.0f;
 
 	/**
 	 * Whether this row leaves a trap of its own blast: at a move's departure point, where each scattered shot lands, or

@@ -1487,6 +1487,23 @@ class TuningConfig:
     void_dungeons_add_stacks: bool = True
     void_stacks_to_erase: int = 10
 
+    # AND CLEARING ONE TAKES STACKS OFF, since 2026-12-21. The project owner
+    # agreed that day to "Clearing a Void dungeon removes 1 stack from its
+    # city. Clearing a Hollow removes 3.", verbatim: "I can agree with the how to
+    # remove void stacks part, however once a city is lost to the void, it's gone
+    # forever. It doesn't get the fallen city dungeon mechanic like the rest do."
+    # Only from a city that still stands, and never below none
+    # (`Simulation._remove_void_stacks`). 0 and 0 is the model as it was: nothing
+    # but a retake took a stack off a city.
+    #
+    # AND THE SAME DAY THE OWNER RULED WHAT THE COORDINATING SESSION HAD ON
+    # 2026-10-16, that a city felled with fewer than ten can be retaken,
+    # verbatim: "They should be able to be retaken, as they weren't consumed by
+    # the void. Otherwise you could have one void stack when the city falls and
+    # lose it forever."
+    void_stacks_a_clear_removes: int = 1
+    void_stacks_a_hollows_clear_removes: int = 3
+
     # THE HOLLOW, THE VOID'S QUEST DUNGEON, since 2026-10-18, as the plan the
     # coordinating session accepted on 2026-10-16 has it. From the day after it
     # is made it loses `hollow_floors_lost_per_day` floors a day, down to

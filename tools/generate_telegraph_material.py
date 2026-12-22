@@ -154,6 +154,9 @@ DEFAULT_OPACITY = 1.0
 #: seconds, four thousand times this.
 SMALLEST_DURATION = 0.0001
 
+#: "Apply Fogging" on the material, `UMaterial::bUseTranslucencyVertexFog`. See `build`.
+APPLY_FOGGING_PROPERTY = "use_translucency_vertex_fog"
+
 
 def srgb_to_linear(channel: int) -> float:
     """One 0-255 sRGB channel as linear 0-1, the same curve the engine uses."""
@@ -369,6 +372,15 @@ def build() -> None:
     # around it stay at opacity 1, where a translucent material draws the same
     # result an opaque one would.
     material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+
+    # NOT FOGGED. The engine colours a translucent material with the level's height fog unless this is off, and it is on
+    # in a new material. Necrotic Ground covers a whole floor in fog, and by issue #3251's arithmetic it would replace
+    # 33 to 55 percent of a marker's colour. The owner ruled that every boss attack is visible (2026-12-09), and the
+    # Death boss's arena always has that fog. READ BACK, because a value that was ignored would leave no other sign.
+    material.set_editor_property(APPLY_FOGGING_PROPERTY, False)
+    if material.get_editor_property(APPLY_FOGGING_PROPERTY):
+        unreal.log_error(f"{APPLY_FOGGING_PROPERTY} did not turn off, so fog would still colour every marker.")
+        raise SystemExit(1)
 
     colour = vector(material, PARAMETER_NAME, unreal.LinearColor(
         srgb_to_linear(DEFAULT_COLOUR_SRGB[0]),

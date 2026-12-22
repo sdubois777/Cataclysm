@@ -37,6 +37,7 @@
 #include "AbilitySystem/CataclysmTauntAura.h"
 // For Chronomancer's Time-Lock's temporal rift, which appears by itself. Ruled 2026-10-19.
 #include "AbilitySystem/CataclysmTimeLockRift.h"
+#include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmTimerSpread.h"
 // For the capsule whose mask filter says which bodies pass through it. Issue #2861.
@@ -75,13 +76,10 @@ void ACataclysmCharacterBase::WearBodyBeforeComponentsRegister(const TCHAR* Body
 
 	// THE SAME LOAD BeginPlay DOES. With the art present, the first character of
 	// each kind in a session now loads the asset here instead of in BeginPlay,
-	// and every later call finds it already loaded. Without the art both calls
-	// fail. The engine reports a missing asset only a couple of times a session
-	// however often it is asked -- 2 "Failed to find object" lines for 8,848
-	// Hellhounds spawned without their pack, counted on 2026-09-10 -- so the
-	// second attempt should add nothing to such a checkout's log.
+	// and every later call finds it already loaded. Without the art neither
+	// finds one, and only the first in the process looks on the disk.
 	if (USkeletalMesh* Body =
-			Cast<USkeletalMesh>(FSoftObjectPath(BodyMeshPath).TryLoad()))
+			Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(BodyMeshPath)))
 	{
 		MeshComponent->SetSkeletalMesh(Body);
 	}

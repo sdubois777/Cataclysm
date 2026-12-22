@@ -24,6 +24,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/ScopeExit.h"
+#include "ProceduralMeshComponent.h"
+#include "Tests/CataclysmMarkerMaterialTest.h"
 
 #include <utility>
 
@@ -906,7 +908,7 @@ namespace CataclysmTelegraphTest
 {
 	/** The colour a component's material was actually given, or black with a
 	 *  failed flag when there is no dynamic instance to ask. */
-	static bool ColourOf(UStaticMeshComponent* Component, FLinearColor& OutColour)
+	static bool ColourOf(UMeshComponent* Component, FLinearColor& OutColour)
 	{
 		if (!Component)
 		{
@@ -956,11 +958,8 @@ namespace CataclysmTelegraphTest
 	 * A vector parameter's value on a component's material.
 	 *
 	 * IT RESOLVES THROUGH THE PARENT MATERIAL when the instance does not
-	 * override the parameter. That is deliberate and is the whole point of the
-	 * ring assertions below: the rings are never told anything about the sweep,
-	 * so what this returns for them IS the material's own default, and a
-	 * default that moved off zero would make every ring sweep with no code
-	 * change anywhere.
+	 * override the parameter, so a parameter the marker never set reads as the
+	 * material's own default.
 	 */
 	static bool VectorOf(UStaticMeshComponent* Component, const TCHAR* Name,
 						 FLinearColor& OutValue)
@@ -1162,15 +1161,20 @@ bool FCataclysmTelegraphMarkerUsesTheDesignedColours::RunTest(const FString&)
 	{
 		const TCHAR* Which = Marker->IsLane() ? TEXT("lane") : TEXT("circle");
 
+		const TArray<UMeshComponent*> Bands = Marker->GetOutlineBands();
+		if (!TestEqual(FString::Printf(TEXT("the %s has three outline bands"), Which), Bands.Num(), 3))
+		{
+			return false;
+		}
 		FLinearColor Rim;
 		FLinearColor Ring;
 		FLinearColor Inner;
 		if (!TestTrue(FString::Printf(TEXT("the %s's outer ring has a colour"), Which),
-					  ColourOf(Marker->GetEdge(), Rim))
+					  ColourOf(Bands[0], Rim))
 			|| !TestTrue(FString::Printf(TEXT("and the %s's bright ring does"), Which),
-						 ColourOf(Marker->GetRing(), Ring))
+						 ColourOf(Bands[1], Ring))
 			|| !TestTrue(FString::Printf(TEXT("and the %s's inner line does"), Which),
-						 ColourOf(Marker->GetInner(), Inner)))
+						 ColourOf(Bands[2], Inner)))
 		{
 			return false;
 		}
@@ -1623,6 +1627,195 @@ bool FCataclysmTelegraphOnlyTheFillSweeps::RunTest(const FString&)
 	TestEqual(TEXT("and the fill's progress follows the wind-up, unlike the "
 				   "three bands above"), FillDuration, 1.4f, 0.001f);
 
+	return true;
+}
+
+namespace CataclysmTelegraphTest
+{
+	/** Whether a mesh built by hand covers `Point`, looking straight down: any of its triangles, in the world's plane. */
+	static bool BuiltMeshCovers(UMeshComponent* Component, const FVector& Point)
+	{
+		UProceduralMeshComponent* Built = Cast<UProceduralMeshComponent>(Component);
+		const FProcMeshSection* Section = Built ? Built->GetProcMeshSection(0) : nullptr;
+		if (!Section)
+		{
+			return false;
+		}
+		const FTransform ToWorld = Built->GetComponentTransform();
+		auto Corner = [&](int32 Index)
+		{
+			const FVector World = ToWorld.TransformPosition(Section->ProcVertexBuffer[Section->ProcIndexBuffer[Index]].Position);
+			return FVector2D(World.X - Point.X, World.Y - Point.Y);
+		};
+		for (int32 First = 0; First + 2 < Section->ProcIndexBuffer.Num(); First += 3)
+		{
+			const FVector2D A = Corner(First);
+			const FVector2D B = Corner(First + 1);
+			const FVector2D C = Corner(First + 2);
+			const double AB = FVector2D::CrossProduct(A, B);
+			const double BC = FVector2D::CrossProduct(B, C);
+			const double CA = FVector2D::CrossProduct(C, A);
+			// A TRIANGLE WITH NO AREA COVERS NOTHING, and a point on the side two triangles share is covered: in square
+			// centimetres, so rounding cannot put it outside both.
+			constexpr double Slack = 0.01;
+			if (FMath::Abs(AB + BC + CA) > Slack
+				&& ((AB >= -Slack && BC >= -Slack && CA >= -Slack) || (AB <= Slack && BC <= Slack && CA <= Slack)))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+/**
+ * EVERY SHAPE BUT A CIRCLE HAS ITS OUTLINE DRAWN ROUND ITS EDGE, WHERE THE PLAYER CAN SEE IT. Issue #553.
+ *
+ * A lane's and a cone's three outline bands were given a colour and an opacity and nothing else, and the marker's
+ * material draws a mesh told no more than that fully transparent once the world clock runs. So a charge lane and a
+ * sweep's cone were a growing see-through fill with no edge. A reach area's bands were drawn, but its dark one lay
+ * 2.4 cm below a marker placed 2 cm above the floor.
+ *
+ * READ AT A CLOCK OF 100 SECONDS, because a test world's own clock reads nought, at which the old bands showed.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmTelegraphOutlineIsDrawnRoundEveryShape,
+	"Cataclysm.Telegraph.ALanesAConesAndAReachAreasOutlineIsDrawnRoundItsEdge",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmTelegraphOutlineIsDrawnRoundEveryShape::RunTest(const FString&)
+{
+	using namespace CataclysmTelegraphTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	AActor* Caster = World->SpawnActor<AActor>();
+	if (!TestNotNull(TEXT("caster"), Caster))
+	{
+		return false;
+	}
+
+	// ALONG +Y, so an outline that ignored the marker's facing would be found in the wrong place.
+	const FVector From(300.0f, 400.0f, 0.0f);
+	ACataclysmTelegraphMarker* Lane = ACataclysmTelegraphMarker::ShowLine(
+		Caster, From, From + FVector(0.0f, 10.0f * M, 0.0f), /*HalfWidthCm=*/1.0f * M, /*Seconds=*/1.0f);
+	ACataclysmTelegraphMarker* Cone = ACataclysmTelegraphMarker::ShowCone(
+		Caster, From, FVector(0.0f, 1.0f, 0.0f), /*RadiusCm=*/3.0f * M, /*AngleDegrees=*/120.0f, /*Seconds=*/1.0f);
+	// 36 RAYS, ALL 4 M, ROUND AN UNMARKED MIDDLE OF 1.5 M, as the Warlord's volley leaves one round its stone.
+	TArray<float> Rays;
+	Rays.Init(4.0f * M, 36);
+	ACataclysmTelegraphMarker* Reach = ACataclysmTelegraphMarker::ShowReach(Caster, From, Rays, /*Seconds=*/1.0f,
+																			 /*InnerRadiusCm=*/1.5f * M);
+	if (!TestNotNull(TEXT("a lane is drawn"), Lane) || !TestNotNull(TEXT("a cone is drawn"), Cone)
+		|| !TestNotNull(TEXT("a reach area is drawn"), Reach))
+	{
+		return false;
+	}
+
+	// POINTS ON EACH SHAPE'S EDGE AND THE WAY OUT OF IT, in the marker's own axes: +X is the way it faces. The cone's
+	// two sides are met half way along, 1.5 m out at 60 degrees either side.
+	struct FEdgePoint
+	{
+		FVector2D On;
+		FVector2D Out;
+	};
+	const double Sine = FMath::Sin(FMath::DegreesToRadians(60.0));
+	struct FShape
+	{
+		const TCHAR* Name;
+		ACataclysmTelegraphMarker* Marker;
+		TArray<FEdgePoint> Edge;
+	};
+	const TArray<FShape> Shapes = {
+		{TEXT("lane"), Lane,
+		 {{FVector2D(500.0, 0.0), FVector2D(1.0, 0.0)}, {FVector2D(-500.0, 0.0), FVector2D(-1.0, 0.0)},
+		  {FVector2D(0.0, 100.0), FVector2D(0.0, 1.0)}, {FVector2D(0.0, -100.0), FVector2D(0.0, -1.0)}}},
+		{TEXT("cone"), Cone,
+		 {{FVector2D(300.0, 0.0), FVector2D(1.0, 0.0)}, {FVector2D(75.0, 150.0 * Sine), FVector2D(-Sine, 0.5)},
+		  {FVector2D(75.0, -150.0 * Sine), FVector2D(-Sine, -0.5)}}},
+		{TEXT("reach area"), Reach,
+		 {{FVector2D(400.0, 0.0), FVector2D(1.0, 0.0)}, {FVector2D(0.0, -400.0), FVector2D(0.0, -1.0)},
+		  {FVector2D(150.0, 0.0), FVector2D(-1.0, 0.0)}}},
+	};
+
+	// THE MIDDLE OF EACH BAND, OUTWARDS FROM THE EDGE: the light line, the bright ring, the dark rim.
+	using Marking = ACataclysmTelegraphMarker;
+	const TCHAR* BandNames[] = {TEXT("dark rim"), TEXT("bright ring"), TEXT("light line")};
+	const double BandMiddleCm[] = {Marking::RimLightCm + Marking::RimBrightCm + Marking::RimDarkCm * 0.5,
+								   Marking::RimLightCm + Marking::RimBrightCm * 0.5, Marking::RimLightCm * 0.5};
+
+	for (const FShape& Shape : Shapes)
+	{
+		const TArray<UMeshComponent*> Bands = Shape.Marker->GetOutlineBands();
+		if (!TestEqual(FString::Printf(TEXT("the %s has three outline bands"), Shape.Name), Bands.Num(), 3))
+		{
+			return false;
+		}
+		const FTransform Placed(Shape.Marker->GetActorRotation(), Shape.Marker->GetActorLocation());
+		for (int32 Band = 0; Band < 3; ++Band)
+		{
+			UProceduralMeshComponent* Strip = Cast<UProceduralMeshComponent>(Bands[Band]);
+			const FProcMeshSection* Section = Strip ? Strip->GetProcMeshSection(0) : nullptr;
+			if (!TestTrue(FString::Printf(TEXT("the %s's %s has a mesh"), Shape.Name, BandNames[Band]),
+						  Section != nullptr && Section->ProcVertexBuffer.Num() > 0))
+			{
+				return false;
+			}
+			TestTrue(FString::Printf(TEXT("the %s's %s is shown"), Shape.Name, BandNames[Band]), Strip->IsVisible());
+
+			const UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Strip->GetMaterial(0));
+			float LeastShown = 1.0f;
+			double Lowest = TNumericLimits<double>::Max();
+			for (const FProcMeshVertex& Vertex : Section->ProcVertexBuffer)
+			{
+				LeastShown = FMath::Min(LeastShown, CataclysmMarkerMaterialTest::MarkerMaterialShows(
+					Paint, Vertex.Position, CataclysmMarkerMaterialTest::WellIntoAFloorSeconds));
+				Lowest = FMath::Min(Lowest, Strip->GetComponentTransform().TransformPosition(Vertex.Position).Z);
+			}
+			TestEqual(FString::Printf(TEXT("**the %s's %s is drawn opaque once the clock runs**"), Shape.Name,
+				BandNames[Band]), LeastShown, 1.0f, 0.0001f);
+
+			// A MARKER IS PLACED `LiftCm` ABOVE THE FLOOR, so a corner that far below it is on the floor or under it.
+			TestTrue(FString::Printf(TEXT("**the %s's %s lies above the floor**: its lowest corner is %.2f cm from the "
+				"marker, and the floor %.2f cm below it"), Shape.Name, BandNames[Band],
+				Lowest - Shape.Marker->GetActorLocation().Z, CataclysmEffectPlacement::LiftCm),
+				Lowest > Shape.Marker->GetActorLocation().Z - CataclysmEffectPlacement::LiftCm);
+
+			for (const FEdgePoint& Edge : Shape.Edge)
+			{
+				// EACH BAND COVERS ITS OWN MIDDLE AND NEITHER OF THE OTHERS', and none covers the ground that hurts.
+				for (int32 Other = 0; Other < 3; ++Other)
+				{
+					const FVector There = Placed.TransformPosition(FVector(Edge.On + Edge.Out * BandMiddleCm[Other], 0.0));
+					TestTrue(FString::Printf(TEXT("the %s's %s, and it alone, covers its own width: at %.0f, %.0f, %.0f cm "
+						"out"), Shape.Name, BandNames[Band], Edge.On.X, Edge.On.Y, BandMiddleCm[Other]),
+						BuiltMeshCovers(Strip, There) == (Other == Band));
+				}
+				const FVector Within = Placed.TransformPosition(FVector(Edge.On - Edge.Out * 20.0, 0.0));
+				TestFalse(FString::Printf(TEXT("**the %s's %s leaves the marked ground alone**, 20 cm inside %.0f, %.0f"),
+					Shape.Name, BandNames[Band], Edge.On.X, Edge.On.Y), BuiltMeshCovers(Strip, Within));
+			}
+		}
+	}
+
+	// GROUND THAT HURTS KEEPS NO OUTLINE, as the owner asked on 2026-12-12: a long zone drawn with its own material
+	// hides its strips as a round one hides its rings.
+	ACataclysmTelegraphMarker* Hurting = ACataclysmTelegraphMarker::ShowGroundHazard(
+		Caster, From, From + FVector(0.0f, 8.0f * M, 0.0f), /*RadiusCm=*/1.0f * M, FLinearColor::Red);
+	if (!TestNotNull(TEXT("a long hurting zone is marked"), Hurting)
+		|| !TestTrue(TEXT("with its own material"), Hurting->bHazardDrawnWithItsOwnMaterial))
+	{
+		return false;
+	}
+	for (const UMeshComponent* Band : Hurting->GetOutlineBands())
+	{
+		TestFalse(TEXT("**a long hurting zone's outline band is hidden**"), Band->IsVisible());
+	}
 	return true;
 }
 

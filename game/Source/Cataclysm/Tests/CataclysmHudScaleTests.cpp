@@ -1,6 +1,9 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
 #include "Interface/CataclysmHudScale.h"
 #include "Interface/CataclysmFloorMap.h"
 #include "Interface/CataclysmHUD.h"
@@ -806,3 +809,5 @@ bool FCataclysmHudScaleMapTest::RunTest(const FString& Parameters)
 	}
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

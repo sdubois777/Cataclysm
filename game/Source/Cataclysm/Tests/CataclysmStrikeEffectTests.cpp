@@ -303,25 +303,30 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStrikeArcSizeFollowsTheSwing,
 
 bool FCataclysmStrikeArcSizeFollowsTheSwing::RunTest(const FString& Parameters)
 {
-	// THE DESIGNED STRIKES, IN CENTIMETRES, taken from the ShapeParams column of
-	// game/Data/WeaponSkills.csv where they are written in metres. Emberpierce
-	// and Searing Hook are the narrowest at 2.5 metres; Rain of Cinders and
-	// Firestorm of Lashes the widest at 7.
+	// DESIGNED STRIKES, IN CENTIMETRES, taken from the ShapeParams column of
+	// game/Data/WeaponSkills.csv where they are written in metres. Gut Wire is
+	// the narrowest at 1 metre and Extinction the widest at 15.
 	TestEqual(TEXT("a 2.5 metre swing draws a 2.5 metre arc"),
 		UCataclysmStrikeEffect::ScaleFor(250.0f), 2.5f);
 	TestEqual(TEXT("a 4 metre swing draws a 4 metre arc"),
 		UCataclysmStrikeEffect::ScaleFor(400.0f), 4.0f);
 	TestEqual(TEXT("a 7 metre swing draws a 7 metre arc"),
 		UCataclysmStrikeEffect::ScaleFor(700.0f), 7.0f);
+	TestEqual(TEXT("a 15 metre swing, Extinction's, draws a 15 metre arc"),
+		UCataclysmStrikeEffect::ScaleFor(1500.0f), 15.0f);
+	TestEqual(TEXT("and with its area doubled a 30 metre one"),
+		UCataclysmStrikeEffect::ScaleFor(3000.0f), 30.0f);
 
 	// EVERY DESIGNED SWING SITS INSIDE THE CLAMPS, which is what makes them
 	// guards rather than design. If a designed radius were clamped, the arc would
-	// silently stop matching the cone that decides who was hit.
+	// silently stop matching the cone that decides who was hit: until 2026-12-21
+	// the upper clamp was 8 metres and thirteen strikes were drawn at it.
+	// `tools/tests/test_drawn_area_limits.py` reads every row against it.
 	TestTrue(TEXT("the narrowest designed swing is above the lower clamp"),
-		UCataclysmStrikeEffect::ScaleFor(250.0f)
+		UCataclysmStrikeEffect::ScaleFor(100.0f)
 			> UCataclysmStrikeEffect::MinimumScale);
 	TestTrue(TEXT("the widest designed swing is below the upper clamp"),
-		UCataclysmStrikeEffect::ScaleFor(700.0f)
+		UCataclysmStrikeEffect::ScaleFor(1500.0f)
 			< UCataclysmStrikeEffect::MaximumScale);
 
 	// AND THE CLAMPS HOLD AT BOTH ENDS. A row asking for zero would draw an

@@ -80,7 +80,8 @@ ACTION_PHRASE_TO_INPUT_ACTION = {
     # attacks in both schemes, picks up in both, and moves in one, so the cell
     # begins with the job it always has and the rest of the sentence says the
     # rest. One phrase covers both tables.
-    "Attack the enemy under the cursor": "IA_MoveToCursor",
+    # "or beside" since issue #2949: a press within a metre of an enemy is a press on it.
+    "Attack the enemy under or beside the cursor": "IA_MoveToCursor",
     "Held: stand still": "IA_StandStill",
     "Heavy ability": "IA_SlotHeavy",
     "Special ability": "IA_SlotSpecial",

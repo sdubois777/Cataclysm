@@ -130,6 +130,35 @@ struct CATACLYSM_API FCataclysmEnchantmentSet
 
 
 /**
+ * Everything a draw of enchantments reads from the two enchantment tables for one gear slot.
+ *
+ * MADE ONCE, DRAWN FROM MANY TIMES. `UCataclysmDropRoll::EnchantmentPoolFor` makes it and `RollEnchantmentsFrom` draws
+ * from it. Making one reads every row of both tables several times. `RollEnchantments` makes one for each item, as it
+ * always has, so a loop of 60,000 draws in one test took 66 seconds in a whole test run on 2026-12-21.
+ *
+ * FOR ONE LOOP, NOT FOR KEEPING. It holds what the tables said when it was made, and a table loaded again does not
+ * reach it.
+ */
+struct FCataclysmEnchantmentPool
+{
+	/** The gear slot it was made for. A draw names it in the log. */
+	FString Slot;
+
+	/** The ordinary rows the slot may draw, by weight band: `EnchantmentCandidatesByWeight`. */
+	TArray<TArray<FName>> PositivesByWeight;
+	TArray<TArray<FName>> NegativesByWeight;
+
+	/** What each of those rows weighs in the draw: `EnchantmentRowDrawWeight`. */
+	TMap<FName, float> PositiveWeights;
+	TMap<FName, float> NegativeWeights;
+
+	/** The named sets the slot may draw, `EnchantmentSetsFor`, and what each one weighs. */
+	TArray<FCataclysmEnchantmentSet> Sets;
+	float SetWeight = 0.0f;
+};
+
+
+/**
  * What a drop is: which rarity it rolls, how many sockets it has, and what it is
  * called. Ported from `sim/cataclysm_sim/loot.py` and
  * `sim/cataclysm_sim/naming.py`, which are where the rules were argued out.
@@ -1275,6 +1304,24 @@ public:
 		TArray<FCataclysmRolledEnchantment>& OutRolled,
 		const TArray<FCataclysmRolledEnchantment>* AlreadyOn = nullptr,
 		const TArray<FCataclysmWeaponCarrying>* Favoured = nullptr);
+
+	/**
+	 * What `RollEnchantments` reads from the two tables before it draws, for one slot and one `Favoured`. It takes no
+	 * stream, so making one moves no draw.
+	 */
+	static FCataclysmEnchantmentPool EnchantmentPoolFor(const UDataTable* PositiveTable,
+														const UDataTable* NegativeTable, const FString& Slot,
+														const TArray<FCataclysmWeaponCarrying>* Favoured = nullptr);
+
+	/**
+	 * The draw `RollEnchantments` makes, from a pool already made. For a loop that draws many items from the same tables
+	 * on the same slot: the same seed draws the same pairs as `RollEnchantments` does.
+	 *
+	 * @param AlreadyOn  as `RollEnchantments` takes it
+	 */
+	static bool RollEnchantmentsFrom(const FCataclysmEnchantmentPool& Pool, int32 Count, FRandomStream& Stream,
+									 TArray<FCataclysmRolledEnchantment>& OutRolled,
+									 const TArray<FCataclysmRolledEnchantment>* AlreadyOn = nullptr);
 
 	/**
 	 * The weapons whose skill-specific enchantments an item favours, for `RollEnchantments`: for a weapon, that weapon

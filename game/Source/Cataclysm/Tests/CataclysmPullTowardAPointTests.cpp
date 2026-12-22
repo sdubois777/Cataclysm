@@ -12,6 +12,8 @@
 
 #include "Misc/AutomationTest.h"
 
+#if WITH_AUTOMATION_TESTS
+
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
@@ -889,3 +891,5 @@ bool FCataclysmPullTowardAimSoulSnareTest::RunTest(const FString&)
 			  3.0f * PullMetre, PullPlaceAllowance);
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

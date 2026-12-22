@@ -3544,8 +3544,11 @@ public:
 	 * FALSE WHEN THE TWO ARE IN THE SAME PLACE, because there is no direction
 	 * between them to judge, and false for anything with no facing at all.
 	 *
+	 * TRUE WHEREVER THE ATTACKER STANDS while a buff of its own counts its hits after a movement skill as from behind
+	 * (`UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving`, 2026-12-21).
+	 *
 	 * @return whether the attacker is inside `RearArcDegrees` about the target's
-	 *         back
+	 *         back, or its buff says it counts as there
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill Effects")
 	static bool IsBehind(const AActor* Attacker, const AActor* Target);
@@ -3686,6 +3689,9 @@ public:
 	 */
 	static void NoteCrowdControlReceived(const AActor* Instigator, AActor* Target, bool bRefused);
 
+	/** The imported status effect table, held for the game's life. Public as every other table's loader is. Issue #2969. */
+	static const UDataTable* LoadStatusEffectTable();
+
 private:
 	/**
 	 * `ApplyNamedEffect` without the rules Madness takes. The public function asks
@@ -3698,8 +3704,6 @@ private:
 
 	/** Where the imported status effect table lives. */
 	static const TCHAR* StatusEffectTableAssetPath;
-
-	static const UDataTable* LoadStatusEffectTable();
 
 	/**
 	 * Apply a damage-carrying effect with the attacker's damage type on it.

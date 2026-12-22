@@ -1,6 +1,9 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmImpactEffect.h"
@@ -719,3 +722,5 @@ bool FCataclysmImpactSkipsWhatIsNotABlow::RunTest(const FString& Parameters)
 
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

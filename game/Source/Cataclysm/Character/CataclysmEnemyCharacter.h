@@ -2288,10 +2288,20 @@ public:
 	 * Whether this creature's death is to pay nothing: a Blood Bond's elite, which dies because
 	 * the player did, and a Plague Convergence creature, which a clock sent. Issues #1820 and
 	 * #41. Set by the dungeon game mode -- on the elite immediately before its death, on a
-	 * convergence creature as it spawns -- and by nothing else.
+	 * convergence creature as it spawns -- and by a creature that calls others during its fight:
+	 * the Gatekeeper on the Imps of Call the Damned (issue #3051), a taken one's included.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bDiesUnpaid = false;
+
+	/**
+	 * Whether a free creature called this one onto a dungeon's floor during the fight: an Imp of the Gatekeeper's Call the
+	 * Damned. Issue #3051. It is what a save knows a called creature by (`ACataclysmDungeonGameMode::RaisedByOf`), so a
+	 * load puts it back as one, still paying nothing. Set by `ACataclysmDungeonGameMode::NoteACalledCreature` and by a
+	 * load, and by nothing else; false for an Imp a taken Gatekeeper calls, which is no creature of the floor.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bCalledOntoTheFloor = false;
 
 	/** The point `FleeFrom` last named, and the clock time it lasts until. */
 	FVector FleeingFrom = FVector::ZeroVector;

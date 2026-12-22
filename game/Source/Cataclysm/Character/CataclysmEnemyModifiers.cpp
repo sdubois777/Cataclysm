@@ -42,6 +42,7 @@
 #include "TimerManager.h"
 // For the Death modifiers on any wearer, issue #2899: the rows Wearer of the Dead lends.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "Data/CataclysmHeldTable.h"
 
 const TCHAR* UCataclysmEnemyModifiers::GenericCataclysm = TEXT("Generic");
 
@@ -130,8 +131,7 @@ const TCHAR* UCataclysmEnemyModifiers::OneOnOneRow =
 
 const UDataTable* UCataclysmEnemyModifiers::LoadEnemyModifierTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(
-		nullptr, TEXT("/Game/Data/DT_EnemyModifiers.DT_EnemyModifiers"));
+	const UDataTable* Table = CataclysmHeldTable::Load(TEXT("/Game/Data/DT_EnemyModifiers.DT_EnemyModifiers"));
 	if (!Table)
 	{
 		// NAMES BOTH SCRIPTS, because the two failures look the same from here:
@@ -2070,11 +2070,10 @@ int32 UCataclysmEnemyModifiers::TimedStep(AActor* Character, float StepSeconds)
 						Max * SacrificeHealShareOfHealth);
 				}
 
-				// AND COMMANDER, WHICH THE DESIGN CHOSE FOR THE ROW'S "temporary damage buffs": "The damage buff
-				// is Commander" (docs/DECISIONS.md, 2026-09-05), rather than inventing a second buff. Commander is
-				// 20% increased movement speed and attack speed (`Buff_Commander`, the owner's two stats of
-				// 2026-08-20), so it hits more often, not harder. The row's own text still says "damage buffs";
-				// issue #2876 is that wording, which lives in the design workbook and is changed there.
+				// AND COMMANDER, WHICH THE ROW NAMES since 2026-12-21 (issue #2876). The design had chosen it for the row's
+				// older words, "temporary damage buffs": "The damage buff is Commander" (docs/DECISIONS.md, 2026-09-05),
+				// rather than inventing a second buff. Commander is 20% increased movement speed and attack speed
+				// (`Buff_Commander`, the owner's two stats of 2026-08-20), so it hits more often, not harder.
 				const FGameplayTag Buff =
 					UCataclysmSkillShapes::StatusTagFor(TEXT("Commander"));
 				if (Buff.IsValid())

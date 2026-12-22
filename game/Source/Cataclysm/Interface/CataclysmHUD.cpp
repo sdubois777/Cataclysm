@@ -61,6 +61,7 @@ ACataclysmHUD::ACataclysmHUD()
 
 void ACataclysmHUD::DrawHUD()
 {
+	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(CataclysmHud);
 	Super::DrawHUD();
 
 	// A HEADS-UP DISPLAY WITH NO CANVAS IS NOT AN ERROR. PostRender only

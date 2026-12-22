@@ -88,12 +88,13 @@ public:
 	 * divided by 100", and `UCataclysmProjectileEffect::ScaleFor` does the same
 	 * arithmetic on a body radius.
 	 *
-	 * CLAMPED AT BOTH ENDS, AND THE BOUNDS ARE GUARDS RATHER THAN DESIGN. The
-	 * designed strikes run from 2.5 metres (Emberpierce, Searing Hook) to 7
-	 * (Rain of Cinders, Firestorm of Lashes), so neither bound is a number
-	 * anything designed asks for. They exist so a future data row asking for
-	 * zero cannot draw an invisible swing and one asking for a kilometre cannot
-	 * fill the level.
+	 * CLAMPED AT BOTH ENDS, AND THE BOUNDS ARE GUARDS RATHER THAN DESIGN: a data
+	 * row asking for zero cannot draw an invisible swing, and one asking for a
+	 * kilometre cannot fill the level. NO SKILL MAY REACH EITHER, or it is drawn
+	 * at a size it does not have. The upper one was 8 metres until 2026-12-21,
+	 * set when the widest designed strike was 7; by then thirteen strikes reached
+	 * past it, Extinction's 15 metres the widest, and each was drawn at 8.
+	 * `tools/tests/test_drawn_area_limits.py` fails before a row reaches it again.
 	 *
 	 * SEPARATE AND STATIC SO A TEST CAN REACH IT. Nothing here needs a world, a
 	 * component or a rendering device, so the automation harness can exercise it
@@ -103,7 +104,7 @@ public:
 
 	/** The smallest and largest `User.Scale` a swing may ask for. */
 	static constexpr float MinimumScale = 0.5f;
-	static constexpr float MaximumScale = 8.0f;
+	static constexpr float MaximumScale = 100.0f;
 
 	/**
 	 * Which way the arc points, given where the caster aimed.
@@ -120,6 +121,22 @@ public:
 	 * yet -- which is every automation test.
 	 */
 	static FRotator FacingFor(const FVector& Direction);
+
+	/**
+	 * How much further round the caster each swing of a spin is drawn than the one before it. Issue #813, 2026-12-21.
+	 *
+	 * THE ARC IS ONE SLASH IN ONE DIRECTION, and a strike all round hits in every direction: six swings of Pyroclasm with
+	 * the cursor still drew six arcs on top of each other. A third of a turn, so any three swings in a row are drawn on
+	 * all sides. A FIXED TURN AND NOT A SHARE OF THE USE, so it does not change with how many swings attack speed gives.
+	 */
+	static constexpr float SpinTurnDegrees = 120.0f;
+
+	/**
+	 * Which way swing number `SwingIndex` of one use is drawn, the first being nought: where the caster aimed, turned by
+	 * `SpinTurnDegrees` for each swing before it when the strike hits all round. A cone is drawn where it was aimed,
+	 * every swing.
+	 */
+	static FVector DirectionOfSwing(const FVector& Aim, int32 SwingIndex, bool bAllRound);
 
 	/**
 	 * Which damage type the arc draws in.
@@ -185,6 +202,9 @@ public:
 	 * no guard at all on whether it is still wired up.
 	 */
 	static int32 TimesAsked;
+
+	/** The direction the last arc was asked for in. Kept for the reason `TimesAsked` is: no test can see the arc. */
+	static FVector LastDirectionAsked;
 
 	/**
 	 * Draws the swing.

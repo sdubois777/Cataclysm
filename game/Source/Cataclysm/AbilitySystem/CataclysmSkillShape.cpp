@@ -1489,6 +1489,58 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			}
 			Params.WallSheltersPercent = Number;
 		}
+		// --- The first Void weapon skills (2026-12-21) -----------------------------------------------------------------
+		else if (Key.Equals(TEXT("PullsToLandingPoint"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: the Pull draws toward where the row landed. What it needs beside it is asked after the loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("PullsToLandingPoint=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bPullsToLandingPoint = true;
+		}
+		else if (Key.Equals(TEXT("PullsAtDelayStart"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: the Pull is made when the `CastDelay` begins and not again at the landing.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("PullsAtDelayStart=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bPullsAtDelayStart = true;
+		}
+		else if (Key.Equals(TEXT("PullsNeighboursWithin"), ESearchCase::IgnoreCase))
+		{
+			// How far from the enemy struck its neighbours are drawn to it. Refused at nought or less, which draws nobody.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("PullsNeighboursWithin=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.PullsNeighboursWithinCm = Number * ToCm;
+		}
+		else if (Key.Equals(TEXT("StrikesAgainAfter"), ESearchCase::IgnoreCase))
+		{
+			// The seconds between a strike's blow and the same blow again. Refused at nought or less, which would land two
+			// blows at once and is a damage percent stated badly.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("StrikesAgainAfter=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.StrikesAgainAfterSeconds = Number;
+		}
+		else if (Key.Equals(TEXT("GroundPullSpeed"), ESearchCase::IgnoreCase))
+		{
+			// Metres a second. Refused at nought or less: ground that draws nobody states nothing, and none pushes.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("GroundPullSpeed=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.GroundPullCmPerSecond = Number * ToCm;
+		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{
 			Params.bRearHits = Number != 0.0f;
@@ -1742,6 +1794,42 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	if (Params.WallSheltersPercent > 0.0f && !Params.Terrain.Equals(TEXT("Wall"), ESearchCase::IgnoreCase))
 	{
 		Fail(TEXT("WallSheltersPercent needs Terrain=Wall, or there is no wall to shelter behind"));
+	}
+
+	// THE FIRST VOID WEAPON SKILLS (2026-12-21), asked here after every entry for the same reason: the cell may state them
+	// in any order. `check_void_skill_keys` in `tools/generate_datatables.py` refuses the same rows, and holds the shapes
+	// that may state each key.
+	const bool bNamesPull = UCataclysmShapeParamRows::ListHolds(Params.ForcedMovement, TEXT("Pull"));
+	if (Params.bPullsToLandingPoint && !bNamesPull)
+	{
+		Fail(TEXT("PullsToLandingPoint needs a ForcedMovement naming Pull, or there is no pull for it to aim"));
+	}
+	if (Params.bPullsToLandingPoint && (Params.SpeedCmPerSecond > 0.0f || Params.Pierce > 0))
+	{
+		Fail(TEXT("PullsToLandingPoint needs an area placed at the aim: a Speed or a Pierce strikes along a line and lands "
+				  "at no one point"));
+	}
+	if (Params.bPullsAtDelayStart && (!Params.bPullsToLandingPoint || Params.CastDelaySeconds <= 0.0f))
+	{
+		Fail(TEXT("PullsAtDelayStart needs PullsToLandingPoint=1 and a CastDelay above nought, or there is no delay whose "
+				  "start could pull"));
+	}
+	if (Params.PullsNeighboursWithinCm > 0.0f && (!Params.bEveryBlow || !bNamesPull))
+	{
+		Fail(TEXT("PullsNeighboursWithin needs EveryBlow=1 and a ForcedMovement naming Pull, or no blow pulls anything"));
+	}
+	if (Params.StrikesAgainAfterSeconds > 0.0f
+		&& (Params.Duration > 0.0f || Params.Interval > 0.0f || Params.ChargeTime > 0.0f || Params.bPlacesTrap
+			|| Params.bDisarmsUntilRecalled))
+	{
+		Fail(TEXT("StrikesAgainAfter repeats one blow: a spin, a held swing, a placed trap and a planted weapon land none "
+				  "for it to repeat"));
+	}
+	if (Params.GroundPullCmPerSecond > 0.0f
+		&& (Params.GroundRadiusCm <= 0.0f || Params.GroundDuration <= 0.0f || Params.GroundPercent <= 0.0f))
+	{
+		Fail(TEXT("GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above nought, or no ground is "
+				  "left to pull"));
 	}
 
 	if (!Params.bValid && OutError)

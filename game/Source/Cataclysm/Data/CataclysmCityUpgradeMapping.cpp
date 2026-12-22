@@ -4,6 +4,7 @@
 
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
+#include "Data/CataclysmHeldTable.h"
 #include "Engine/DataTable.h"
 #include "Items/CataclysmDropRoll.h"
 
@@ -57,9 +58,10 @@ namespace
 
 			// Explorer, the four sub-type rows. Issue #41. THREE OF THESE FOUR
 			// NAMES END IN A DEDUPLICATION SUFFIX, because all four sentences
-			// begin with the same words; the fourth is told apart by a spelling
-			// mistake in the source sheet. The test checks each row's sentence
-			// names the sub-type it was mapped to.
+			// begin with the same words; the fourth keeps the name it was given
+			// while the sheet spelled "this" as "thie", corrected 2026-12-21
+			// (issue #1285). The test checks each row's sentence names the
+			// sub-type it was mapped to.
 			{ TEXT("Explorer_Increases_the_chance_of_dungeons_on_this"),
 			  ECataclysmCityUpgradeEffect::SubTypeChanceHorde },
 			{ TEXT("Explorer_Increases_the_chance_of_dungeons_on_this_1"),
@@ -136,7 +138,7 @@ bool UCataclysmCityUpgradeMapping::HasTier(const FCataclysmCityUpgradeRow& Row, 
 
 const UDataTable* UCataclysmCityUpgradeMapping::LoadGeneratedTable()
 {
-	const UDataTable* Table = LoadObject<UDataTable>(nullptr, TableAssetPath);
+	const UDataTable* Table = CataclysmHeldTable::Load(TableAssetPath);
 	if (!Table)
 	{
 		// Naming both scripts, because the two failures look the same from

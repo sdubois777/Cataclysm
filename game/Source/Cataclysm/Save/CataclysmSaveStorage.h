@@ -144,27 +144,27 @@ public:
 	/**
 	 * Write a record to a slot without stalling the frame.
 	 *
-	 * THE JSON IS BUILT HERE, ON THE CALLING THREAD, AND ONLY THE BYTES GO
-	 * AWAY. That is not an optimisation, it is the whole reason this exists:
-	 * `UGameplayStatics::AsyncSaveGameToSlot` takes the record object and
-	 * serialises it with the engine's binary archive, which would throw away
-	 * the readable file section 4 chose JSON for. Building the text first and
-	 * handing `ISaveGameSystem::SaveGameAsync` a byte array is the same call
-	 * `AsyncSaveGameToSlot` makes once it has finished serialising.
+	 * THE RECORD'S PERSISTED FIELDS ARE COPIED HERE, ON THE CALLING THREAD, AND
+	 * THE SAVE'S OWN TASK TURNS THE COPY INTO JSON AND WRITES IT. Until
+	 * 2026-12-21 the JSON was built here too, on the game thread. NOT
+	 * `UGameplayStatics::AsyncSaveGameToSlot`, which serialises the object with
+	 * the engine's binary archive and would throw away the readable file section
+	 * 4 chose JSON for.
 	 *
 	 * SINCE #2494 THE BYTES GO TO THIS FILE'S OWN PIPE INSTEAD, whose task does
 	 * what `SaveGameAsync` does: the blocking `ISaveGameSystem::SaveGame`, then
 	 * `WhenDone` on the core ticker. The engine returns no task to wait on, and
 	 * `WriteToSlot` must wait for this slot's writes before it writes.
 	 *
-	 * IT ALSO MEANS THE RECORD IS READ BEFORE THIS RETURNS, so the caller may
-	 * change or discard it immediately. A record handed to a background thread
+	 * THE RECORD ITSELF IS READ ONLY BEFORE THIS RETURNS, so the caller may
+	 * change or discard it immediately. The record handed to a background thread
 	 * and read there would be a race against the next frame's gather.
 	 *
 	 * @param WhenDone  called on the GAME THREAD when the write finishes, with
 	 *                  whether it worked. May be unset.
-	 * @return whether the write was STARTED. A true answer says the bytes were
-	 *         built and handed over, not that they reached the disk.
+	 * @return whether the write was STARTED. A true answer says the copy was
+	 *         handed over, not that it became text or reached the disk; either
+	 *         failing is logged with its reason and told to `WhenDone`.
 	 */
 	static bool WriteToSlotAsync(const UCataclysmSaveRecord* Record,
 								 const FString& SlotName, int32 UserIndex,
