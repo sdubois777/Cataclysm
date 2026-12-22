@@ -59,20 +59,25 @@ distance to start it from. The swing reaches that radius times the area of effec
 far while no entry had less than 100%. With 90%, Morwen would have started Reaping Hour from up to 8 meters away with a swing that
 reaches 7.2, and a Stalker arrives with the Fervour of one Ultimate a floor. Its brain looks four times a second and it walks 1.5
 meters between two looks, so against a player standing still this would have happened about every second time, by estimate and
-not by measurement. `EnemyAbilities` (`CataclysmCorruptedStalkerCharacter.cpp`) reads the area now. A radius that is not an area
-is read as before.
+not by measurement. `EnemyAbilities` (`CataclysmCorruptedStalkerCharacter.cpp`) reads the area now, with the tags worn
+enchantments leave the skill, as the cast does. A radius that is not an area is read as before.
 
 **What that changes for others.** Tamsin's Whip increases area by itself, to 107% at tier 1 and 113% at tier 8, so Tamsin now starts
 Pandemonium from up to 12.8 to 13.6 meters, where it already reached, and not only from 12. The corrupted double has the same
 brain, so a double of a Shadow, a Ritualist, a Saboteur or a Singularity, or of a player wearing increased area, starts its area
 skills where they reach too. The other four Stalkers have 100% and change nothing.
 
+**One case starts too far since this change, and is left as it is:** the double of a Soul Collector with points in Gathered Weight,
+"+1% increased Area of Effect per point for every 40 Fervour you hold". A cast takes its Fervour, 50 for an Ultimate, before the
+swing is measured, so the swing can reach less far than the brain counted. With all six points and no other area of effect the
+double starts it up to 12% too far, for Reaping Hour about one meter.
+
 **Tests.** `tools/tests/test_stalker_kit_rows.py` holds the rule both ways round: an entry names the class it was drafted as exactly
 when `game/Data/ClassStats.csv` has a line for it, so a class that gets its stats later fails this check until its Stalker has them.
 **In Unreal**, in `Cataclysm.StalkerEntries.` (`CataclysmStalkerEntryTests.cpp`): the test on the six entries names each one's class
 line and looks it up in the table (its name now ends in `ItsClassLineAndNoPassives`), and a new one,
-`AStalkersBrainStartsAnAreaSkillOnlyWhereItsSwingReaches`, compares the distance the brain uses with what a cast by hand hits. They
-had not run when this entry was written.
+`AStalkersBrainStartsAnAreaSkillOnlyWhereItsSwingReaches`, compares the distance the brain uses with what a cast by hand hits, and
+adds an area tag to a skill as an enchantment does. They had not run when this entry was written.
 
 ---
 

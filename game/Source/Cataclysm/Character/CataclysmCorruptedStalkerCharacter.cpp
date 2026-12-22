@@ -465,13 +465,16 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 	// stated radius was read here until 2026-12-21, which was never too far while no Stalker's area was below 100 (Tamsin's
 	// is above it, by the Whip's implicit). The Shadow's line has 90, so Morwen would have started Reaping Hour, 8 m by its
 	// row, from as far as 8 m with a swing that reaches 7.2, and spent the Fervour of her one Ultimate a floor on nobody.
+	// WITH THE TAGS ITS WORN ENCHANTMENTS LEAVE THE SKILL, as the cast reads them: the double of a player whose Quench cuts
+	// a full circle holds an area skill, and its row has no area tag.
 	const auto RadiusItReachesCm = [Abilities](const FCataclysmWeaponSkill& Held)
 	{
-		return Held.Tags.HasTag(UCataclysmDamageCalculation::AreaDamageTag())
+		const FGameplayTagContainer Tags = UCataclysmAbilitySystemComponent::EffectiveTagsIn(Held.Tags, Abilities);
+		return Tags.HasTag(UCataclysmDamageCalculation::AreaDamageTag())
 			? Held.Params.RadiusCm
 				* UCataclysmSkillEffects::AsMultiplierForSkill(
 					Abilities, UCataclysmCombatAttributeSet::GetAreaOfEffectAttribute(),
-					FName(UCataclysmItemModifiers::AreaOfEffectStat), Held.Tags)
+					FName(UCataclysmItemModifiers::AreaOfEffectStat), Tags)
 			: Held.Params.RadiusCm;
 	};
 

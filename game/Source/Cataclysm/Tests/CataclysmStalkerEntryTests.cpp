@@ -520,7 +520,8 @@ bool FCataclysmStalkerEntriesChooseTest::RunTest(const FString& Parameters)
  * spent hers from up to 8 m, on nobody.
  *
  * THE CONTROLS: Morwen's Gravepoint has no area tag, so it stays at its stated reach; and Hesk, on the shared line's 100,
- * keeps The Lean Years at its stated radius.
+ * keeps The Lean Years at its stated radius. WITH AN AREA TAG FROM A WORN ENCHANTMENT Gravepoint follows her area too,
+ * because the cast reads the tags the enchantments leave.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmStalkerEntriesReachTest,
 	"Cataclysm.StalkerEntries.AStalkersBrainStartsAnAreaSkillOnlyWhereItsSwingReaches",
@@ -579,7 +580,6 @@ bool FCataclysmStalkerEntriesReachTest::RunTest(const FString& Parameters)
 			  Reaches(Hesk, Slot::Ultimate), RowSkill(TEXT("Sword"), TEXT("Famine"), Slot::Ultimate).Params.RadiusCm,
 			  0.5f);
 
-	// WHAT HER BRAIN CHOOSES EITHER SIDE OF 7.2 m, with her aura kept out as the test above keeps it.
 	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Morwen->GetController());
 	UCataclysmAbilitySystemComponent* Holder =
 		Cast<UCataclysmAbilitySystemComponent>(Morwen->GetAbilitySystemComponent());
@@ -587,6 +587,19 @@ bool FCataclysmStalkerEntriesReachTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+
+	// THE SAME GRAVEPOINT WITH AN AREA TAG A WORN ENCHANTMENT ADDS, as Quench's row adds it, and then without it again.
+	FCataclysmSkillTagChange MakesItAnArea;
+	MakesItAnArea.RequiredTags.AddTag(
+		UGameplayTagsManager::Get().RequestGameplayTag(FName(TEXT("Slot.Heavy")), /*ErrorIfNotFound=*/false));
+	MakesItAnArea.Adds.AddTag(
+		UGameplayTagsManager::Get().RequestGameplayTag(FName(TEXT("Type.AOE.PointBlank")), /*ErrorIfNotFound=*/false));
+	Holder->SetSkillTagChanges(TArray<FCataclysmSkillTagChange>({MakesItAnArea}));
+	TestEqual(TEXT("with an area tag from an enchantment, Gravepoint's 2.5 m is started within 2.25 m"),
+			  Reaches(Morwen, Slot::Heavy), 2.25f * M, 0.5f);
+	Holder->SetSkillTagChanges(TArray<FCataclysmSkillTagChange>());
+
+	// WHAT HER BRAIN CHOOSES EITHER SIDE OF 7.2 m, with her aura kept out as the test above keeps it.
 	Holder->HoldAuraReservation(Morwen, FGameplayAbilitySpecHandle(),
 								Read(Morwen, Vital::GetMaxManaAttribute()) - 10.0f, /*bFromHealth=*/false);
 	StalkerAt(Morwen, 0.2f, 1.0f, 100.0f);
