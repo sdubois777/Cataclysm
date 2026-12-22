@@ -64,7 +64,8 @@ public:
 	/**
 	 * `Row` made the blast a trap it leaves casts, as `RowForALeftTrap` makes this skill's. Static and public so a
 	 * save's load can rebuild a standing left trap's row from the weapon-skills table when the skill that left it is
-	 * not held (`FCataclysmSaveApply::MinionInto`, 2026-12-04). ONE FUNCTION, so the two cannot drift apart.
+	 * not held (`FCataclysmSaveApply::MinionInto`, 2026-12-04). ONE FUNCTION, so the two cannot drift apart. Its tags are
+	 * the row's without the delivery tags (`WithoutDeliveryTags`, issue #3260).
 	 */
 	static FCataclysmWeaponSkill LeftTrapRowFrom(FCataclysmWeaponSkill Row);
 

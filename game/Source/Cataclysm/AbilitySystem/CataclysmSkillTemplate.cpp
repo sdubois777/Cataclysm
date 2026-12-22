@@ -3975,6 +3975,12 @@ FCataclysmWeaponSkill UCataclysmSkillTemplate::LeftTrapRowFrom(FCataclysmWeaponS
 		Blast.AilmentMagnitude = Source.TrapAilmentMagnitude > 0.0f ? Source.TrapAilmentMagnitude : 1.0f;
 	}
 	Row.Params = Blast;
+
+	// AND NONE OF THE DELIVERY TAGS (issue #3260, 2026-12-21), as the ground a skill leaves carries none: Grapple is a
+	// melee charge and the mine it leaves is not a melee blow. With the tag the blast spent what Nothing Wasted held for
+	// the player's next melee attack, and the rows naming melee raised it. `Type.Trap` stays, so a row naming traps reaches
+	// it. A trap a skill PLACES (`RowForItsTrap`, Gut Wire and Impaler) keeps the skill's tags: its blast is the skill.
+	Row.Tags = WithoutDeliveryTags(Row.Tags);
 	return Row;
 }
 
