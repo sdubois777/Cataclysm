@@ -784,8 +784,9 @@ protected:
 
 	/**
 	 * WHETHER IT LOGS EVERY CLIP IT STARTS AND EVERY BLOW IT STRIKES, a blow that catches nothing included, so a play's
-	 * log shows each swing beside its blow. Only the Warlord says yes: the owner's play of 2026-12-12 said his attacks'
-	 * "timing is off", and a log that shows only the blows that landed cannot say why (fix/warlord-play-1).
+	 * log shows each swing beside its blow. The Warlord and the Void Nexus say yes: the owner's play of 2026-12-12 said
+	 * the Warlord's attacks' "timing is off", and a log that shows only the blows that landed cannot say why
+	 * (fix/warlord-play-1).
 	 */
 	virtual bool LogsItsClipsAndBlows() const { return false; }
 

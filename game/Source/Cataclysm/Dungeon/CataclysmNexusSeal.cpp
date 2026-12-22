@@ -6,6 +6,7 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmRoundMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -78,4 +79,19 @@ ACataclysmNexusSeal* ACataclysmNexusSeal::Raise(UWorld* World, const ACataclysmD
 		}
 	}
 	return Seal;
+}
+
+ACataclysmNexusSeal* ACataclysmNexusSeal::Under(const UWorld* World, const FVector& Where)
+{
+	if (World)
+	{
+		for (TActorIterator<ACataclysmNexusSeal> It(World); It; ++It)
+		{
+			if (FVector::DistSquared2D(It->GetActorLocation(), Where) <= FMath::Square(RadiusCm))
+			{
+				return *It;
+			}
+		}
+	}
+	return nullptr;
 }

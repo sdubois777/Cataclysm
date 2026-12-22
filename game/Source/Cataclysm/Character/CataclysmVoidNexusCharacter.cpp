@@ -2,15 +2,28 @@
 
 #include "Character/CataclysmVoidNexusCharacter.h"
 
+#include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Animation/AnimSequence.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmArtLookup.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmNexusSeal.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/SoftObjectPath.h"
@@ -22,10 +35,22 @@ const TCHAR* ACataclysmVoidNexusCharacter::NexusAnimationFolder =
 	TEXT("/Game/ParagonMinions/Characters/Minions/Prime_Helix/Animations");
 const TCHAR* ACataclysmVoidNexusCharacter::VisorBrightnessParameter = TEXT("VisorIntensity");
 
+// CHOSEN FROM THE NAMES OF THE PACK'S EFFECTS, NOT YET LOOKED AT: a mortar's charge for Erase, both fists on the ground
+// for Smash, and a muzzle flash for the Black Shot.
+const TCHAR* const ACataclysmVoidNexusCharacter::AttackClipNames[] = {
+	TEXT("Attack_Special_1"), TEXT("Attack_Special_3"), TEXT("Primary_Fire")};
+const float ACataclysmVoidNexusCharacter::AttackClipStrikeSeconds[] = {1.2f, 1.0f, 0.6f};
+const TCHAR* ACataclysmVoidNexusCharacter::RoarClipName = TEXT("Spawn");
+
+static_assert(FCataclysmVoidNexusFight::RoomReachCm == ACataclysmDungeonFloor::NexusRoomWallRadiusCm,
+	"A wedge and a Black Shot must end at the room's wall.");
+static_assert(FCataclysmVoidNexusFight::EraseBurnSeconds <= FCataclysmVoidNexusFight::RoundSeconds,
+	"A wedge must have burned out when the Erase one round later lands, or more would burn at once than a round has.");
+
 ACataclysmVoidNexusCharacter::ACataclysmVoidNexusCharacter()
 {
-	// NO PHASES WHILE IT HAS NO ATTACKS TO ADD IN ONE, so its health bar draws no marks.
-	PhaseHealthFractions.Reset();
+	PhaseHealthFractions = {FCataclysmVoidNexusFight::TwoWedgesHealthFraction};
+	WedgesBurn = MakeShared<FCataclysmOneCastsSweeps>();
 	GetCapsuleComponent()->InitCapsuleSize(NexusCapsuleRadius, NexusCapsuleHalfHeight);
 	SetHitReactionClipsIn(NexusAnimationFolder, TEXT("Hitreact_Fwd"), TEXT("Hitreact_Bwd"), TEXT("Hitreact_Left"),
 						  TEXT("Hitreact_Right"));
@@ -101,19 +126,28 @@ bool ACataclysmVoidNexusCharacter::ResolveBody(bool bIncludeAnimation)
 		IdleAnimation = Load(TEXT("Idle"));
 		DeathAnimations.Reset();
 		DeathAnimations.Add(Load(TEXT("Death")));
-		// NONE OF THE GATEKEEPER'S CLIPS: it neither walks nor attacks.
+		// ITS ROAR IS IN SOULFALL'S PLACE, because the clip the Gatekeeper plays in a phase change, which this keeps
+		// (`PlayPhaseChangeClip`), is that one. It has no other clip of the Gatekeeper's: it never walks, and its own
+		// attacks are in `AttackClips`.
+		SoulfallAnimation = Load(RoarClipName);
 		JogAnimation = nullptr;
 		CleaveAnimation = nullptr;
-		SoulfallAnimation = nullptr;
 		CallAnimation = nullptr;
 		UltimateAnimation = nullptr;
+		AttackClips.Reset();
+		for (const TCHAR* Name : AttackClipNames)
+		{
+			AttackClips.Add(Load(Name));
+		}
 
 		LoadHitReactionClips();
 		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
-		if (!IdleAnimation || !DeathAnimations[0])
+		if (!IdleAnimation || !DeathAnimations[0] || !SoulfallAnimation || AttackClips.Contains(nullptr))
 		{
-			UE_LOG(LogCataclysm, Warning, TEXT("Void Nexus animations missing: idle %s, death %s."),
-				   IdleAnimation ? TEXT("found") : TEXT("MISSING"), DeathAnimations[0] ? TEXT("found") : TEXT("MISSING"));
+			UE_LOG(LogCataclysm, Warning, TEXT("Void Nexus animations missing: idle %s, death %s, roar %s, attacks %s."),
+				   IdleAnimation ? TEXT("found") : TEXT("MISSING"), DeathAnimations[0] ? TEXT("found") : TEXT("MISSING"),
+				   SoulfallAnimation ? TEXT("found") : TEXT("MISSING"),
+				   AttackClips.Contains(nullptr) ? TEXT("MISSING at least one") : TEXT("found"));
 		}
 	}
 
@@ -123,4 +157,283 @@ bool ACataclysmVoidNexusCharacter::ResolveBody(bool bIncludeAnimation)
 	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("The Void Nexus is wearing %s."), NexusMeshPath);
 	return true;
+}
+
+// ----------------------------------------------------------------------
+// The fight. Its figures and their reasons are `FCataclysmVoidNexusFight`'s.
+// ----------------------------------------------------------------------
+
+TArray<FCataclysmEnemyAbility> ACataclysmVoidNexusCharacter::EnemyAbilities() const
+{
+	using Fight = FCataclysmVoidNexusFight;
+
+	// IN THE ORDER OF THE HEADER'S ENUM, which its brain reads as the order to choose in.
+	TArray<FCataclysmEnemyAbility> Abilities;
+
+	FCataclysmEnemyAbility& Erase = Abilities.AddDefaulted_GetRef();
+	Erase.Name = TEXT("Erase");
+	Erase.Phase = IsEraseDue() ? 1 : PhaseNeverReached;
+	Erase.MaxRangeCm = NexusReachCm;
+	Erase.WindUpSeconds = Fight::EraseWarningSeconds;
+	Erase.Shape = ECataclysmSkillShape::Strike;
+	// IT DRAWS ITS OWN, `BeginEnemyAbilityWindUp`: a slice of the room, and two of them late in the fight.
+	Erase.bDrawsNoMarker = true;
+
+	const bool bRound = Fight::IsRoundSmash(SmashesLanded);
+	FCataclysmEnemyAbility& Smash = Abilities.AddDefaulted_GetRef();
+	Smash.Name = TEXT("Smash");
+	Smash.MaxRangeCm = Fight::SmashReachCm;
+	Smash.WindUpSeconds = bRound ? Fight::RoundSmashWarningSeconds : Fight::SmashWarningSeconds;
+	Smash.Shape = ECataclysmSkillShape::Strike;
+	Smash.MarkerRadiusCm = Fight::SmashReachCm;
+	Smash.ConeAngleDegrees = bRound ? 360.0f : Fight::SmashAngleDegrees;
+	Smash.bIsBasicAttack = true;
+
+	// ITS BASIC ATTACK AS WELL, at the distance Smash does not reach, so a silence takes Erase from it and nothing else.
+	FCataclysmEnemyAbility& Shot = Abilities.AddDefaulted_GetRef();
+	Shot.Name = TEXT("Black Shot");
+	Shot.MinRangeCm = Fight::SmashReachCm;
+	Shot.MaxRangeCm = NexusReachCm;
+	Shot.WindUpSeconds = Fight::ShotWarningSeconds;
+	Shot.Shape = ECataclysmSkillShape::Projectile;
+	// AND IT DRAWS ITS OWN LANE, to the wall: the brain's ends where it aimed, and the ball goes on.
+	Shot.bDrawsNoMarker = true;
+	Shot.MarkerRadiusCm = Fight::ShotRadiusCm;
+	Shot.bIsBasicAttack = true;
+
+	return Abilities;
+}
+
+bool ACataclysmVoidNexusCharacter::IsEraseDue() const
+{
+	const UWorld* World = GetWorld();
+	return World && FightBeganAt >= 0.0f
+		&& FCataclysmVoidNexusFight::ErasesDueBy(static_cast<float>(World->GetTimeSeconds()) - FightBeganAt) > ErasesBegun;
+}
+
+FVector ACataclysmVoidNexusCharacter::FloorBelowIt() const
+{
+	return ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
+}
+
+void ACataclysmVoidNexusCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	// NOTHING OF ITS OWN WHILE IT WAITS FOR THE PLAYER'S FIRST ACTION, its pull and its clock included.
+	const UWorld* World = GetWorld();
+	if (!World || bWaitsForThePlayersFirstAction || UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+	if (FightBeganAt < 0.0f)
+	{
+		FightBeganAt = static_cast<float>(World->GetTimeSeconds());
+	}
+
+	// AN ATTACK THAT WILL NOT LAND MARKS NOTHING: its brain has given up the wind-up its markers were drawn for.
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (!Brain || Brain->WindingUpAbility == INDEX_NONE)
+	{
+		DismissItsMarkers();
+	}
+	PullThePlayer(DeltaSeconds);
+}
+
+void ACataclysmVoidNexusCharacter::PullThePlayer(float DeltaSeconds)
+{
+	// THROUGH THE PLAYER'S OWN SWEEP, as the Death boss's Harvest pulls: the boss's body and the wall hold it, and no
+	// immunity to a knockback is asked, because this is the ground moving and not a blow.
+	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+	{
+		ACataclysmPlayerCharacter* Player = *It;
+		if (!IsValid(Player) || UCataclysmSkillEffects::IsDead(Player)
+			|| ACataclysmNexusSeal::Under(GetWorld(), Player->GetActorLocation()))
+		{
+			continue;
+		}
+		const FVector From = Player->GetActorLocation();
+		const FVector To = FCataclysmGraveHarvest::MovedTowards(From, GetActorLocation(),
+																FCataclysmVoidNexusFight::PullCmPerSecond, DeltaSeconds);
+		UCataclysmMovement::MoveWithoutSticking(Player, To - From);
+	}
+}
+
+void ACataclysmVoidNexusCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Target)
+{
+	using Fight = FCataclysmVoidNexusFight;
+	DismissItsMarkers();
+	PendingWindUpAbility = INDEX_NONE;
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	WindUpBeganAtSeconds = static_cast<float>(World->GetTimeSeconds());
+	PendingWindUpAbility = Index;
+
+	// WHERE ITS BRAIN AIMED, which is what the blow is given when it lands.
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	const FVector AimedAt = Brain && Brain->WindingUpAbility == Index
+		? Brain->WindUpAimedAt
+		: ACataclysmEnemyController::FloorUnder(this, (Target ? Target : this)->GetActorLocation());
+
+	// EACH MARKER OUTLASTS THE BLOW BY A THOUGHT, as the brain's own do; the blow takes it away.
+	const FVector Middle = FloorBelowIt();
+	const FVector Way = Fight::WayTo(Middle, AimedAt, GetActorForwardVector());
+	if (Index == EraseAbility)
+	{
+		// ONE LET GO BY IS NOT MADE UP FOR, so a roar never leaves it with two to do in a row.
+		ErasesBegun = Fight::ErasesDueBy(WindUpBeganAtSeconds - FightBeganAt);
+		bErasingTwice = ErasesTwice();
+		for (const FVector& Facing : Fight::EraseFacings(Way, bErasingTwice))
+		{
+			AttackMarkers.Add(ACataclysmTelegraphMarker::ShowCone(
+				this, Middle, Facing, Fight::RoomReachCm, Fight::EraseAngleDegrees,
+				Fight::EraseWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
+		}
+	}
+	else if (Index == BlackShotAbility)
+	{
+		AttackMarkers.Add(ACataclysmTelegraphMarker::ShowLine(
+			this, Middle, Middle + Way * Fight::RoomReachCm, Fight::ShotRadiusCm,
+			Fight::ShotWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
+	}
+}
+
+void ACataclysmVoidNexusCharacter::StartPendingWindUpClip()
+{
+	if (PendingWindUpAbility == INDEX_NONE)
+	{
+		return;
+	}
+	const UWorld* World = GetWorld();
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (!World || !Brain || Brain->WindingUpAbility != PendingWindUpAbility)
+	{
+		PendingWindUpAbility = INDEX_NONE;
+		return;
+	}
+	const float Strike = AttackClipStrikeSeconds[PendingWindUpAbility];
+	const float LandsAfter = Brain->WindUpLandsAt - WindUpBeganAtSeconds;
+	if (World->GetTimeSeconds() - WindUpBeganAtSeconds + UE_KINDA_SMALL_NUMBER
+		< StrikeAlignedDelaySeconds(Strike, LandsAfter, MinimumPlayRate, MaximumPlayRate))
+	{
+		return;
+	}
+	UAnimSequence* Clip = AttackClips.IsValidIndex(PendingWindUpAbility) ? AttackClips[PendingWindUpAbility].Get() : nullptr;
+	PendingWindUpAbility = INDEX_NONE;
+	PlayOneShotAtRate(Clip, StrikeAlignedPlayRate(Strike, LandsAfter, MinimumPlayRate, MaximumPlayRate));
+}
+
+void ACataclysmVoidNexusCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt)
+{
+	DismissItsMarkers();
+	switch (Index)
+	{
+	case EraseAbility:
+		LayTheWedges(AimedAt);
+		return;
+	case SmashAbility:
+		LandTheSmash(AimedAt);
+		return;
+	case BlackShotAbility:
+		FireTheBlackShot(AimedAt);
+		return;
+	default:
+		return;
+	}
+}
+
+void ACataclysmVoidNexusCharacter::LandTheSmash(const FVector& AimedAt)
+{
+	using Fight = FCataclysmVoidNexusFight;
+	const bool bRound = Fight::IsRoundSmash(SmashesLanded);
+	++SmashesLanded;
+
+	// THE GROUND ITS BRAIN MARKED: from the floor below it, towards where the wind-up was aimed.
+	const FVector Middle = FloorBelowIt();
+	StrikeThese(UCataclysmTargeting::FindEnemiesInCone(
+					GetWorld(), this, Middle, Fight::WayTo(Middle, AimedAt, GetActorForwardVector()), Fight::SmashReachCm,
+					bRound ? 360.0f : Fight::SmashAngleDegrees),
+				Fight::SmashDamagePercent, CleaveTags, bRound ? TEXT("Smash all round") : TEXT("Smash"));
+}
+
+void ACataclysmVoidNexusCharacter::FireTheBlackShot(const FVector& AimedAt)
+{
+	using Fight = FCataclysmVoidNexusFight;
+	const FVector Middle = FloorBelowIt();
+	const FVector From = Middle + FVector(0.0, 0.0, Fight::ShotHeightCm);
+	LastBlackShot = ACataclysmProjectile::Fire(
+		this, From, From + Fight::WayTo(Middle, AimedAt, GetActorForwardVector()) * Fight::RoomReachCm, Fight::ShotRadiusCm,
+		Fight::ShotSpeedCmPerSecond, Fight::ShotPierce, /*bInReturns=*/false, Fight::ShotDamagePercent,
+		UCataclysmSkillShapes::TagsFromCell(SoulfallTags), /*bInBurns=*/false);
+}
+
+void ACataclysmVoidNexusCharacter::LayTheWedges(const FVector& AimedAt)
+{
+	using Fight = FCataclysmVoidNexusFight;
+	Wedges.RemoveAll([](const TWeakObjectPtr<ACataclysmGroundZone>& Wedge) { return !Wedge.IsValid(); });
+
+	// PRICED ONCE, WHEN IT IS LAID, off its own attack damage, as the Gatekeeper's burning ground is.
+	const float PerSecond = UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(this))
+		* Fight::EraseBurnPercent / 100.0f;
+	const FVector Middle = FloorBelowIt();
+	for (const FVector& Facing :
+		 Fight::EraseFacings(Fight::WayTo(Middle, AimedAt, GetActorForwardVector()), bErasingTwice))
+	{
+		if (ACataclysmGroundZone* Wedge = ACataclysmGroundZone::SpawnWedge(
+				this, Middle, Facing, Fight::RoomReachCm, Fight::EraseAngleDegrees, Fight::EraseBurnSeconds, PerSecond))
+		{
+			Wedge->OneCastsSweeps = WedgesBurn;
+			Wedges.Add(Wedge);
+		}
+	}
+}
+
+TArray<ACataclysmGroundZone*> ACataclysmVoidNexusCharacter::BurningWedges() const
+{
+	TArray<ACataclysmGroundZone*> Burning;
+	for (const TWeakObjectPtr<ACataclysmGroundZone>& Wedge : Wedges)
+	{
+		if (Wedge.IsValid())
+		{
+			Burning.Add(Wedge.Get());
+		}
+	}
+	return Burning;
+}
+
+void ACataclysmVoidNexusCharacter::DismissItsMarkers()
+{
+	for (const TWeakObjectPtr<ACataclysmTelegraphMarker>& Marker : AttackMarkers)
+	{
+		if (Marker.IsValid())
+		{
+			Marker->Dismiss();
+		}
+	}
+	AttackMarkers.Reset();
+}
+
+void ACataclysmVoidNexusCharacter::ClearTheFloorOfItsAttacks()
+{
+	DismissItsMarkers();
+	for (ACataclysmGroundZone* Wedge : BurningWedges())
+	{
+		Wedge->Destroy();
+	}
+	Wedges.Reset();
+}
+
+void ACataclysmVoidNexusCharacter::HandleDeath()
+{
+	ClearTheFloorOfItsAttacks();
+	Super::HandleDeath();
+}
+
+void ACataclysmVoidNexusCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	ClearTheFloorOfItsAttacks();
+	Super::EndPlay(EndPlayReason);
 }

@@ -36,6 +36,9 @@ public:
 	/** Seal `Which` of `Floor`, 0 to `ACataclysmDungeonFloor::NexusSealCount` - 1, or null with no world. */
 	static ACataclysmNexusSeal* Raise(UWorld* World, const ACataclysmDungeonFloor& Floor, int32 Which);
 
+	/** The seal of `World` whose disc holds `Where`, its height left out, or null when it is on none. */
+	static ACataclysmNexusSeal* Under(const UWorld* World, const FVector& Where);
+
 	/** Which seal it is, 0 to 4: 0 along plus X, the top of the screen, and the rest in turn towards plus Y. */
 	int32 Which() const { return Index; }
 

@@ -4,19 +4,28 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmVoidNexusFight.h"
 #include "CataclysmVoidNexusCharacter.generated.h"
+
+class ACataclysmGroundZone;
+class ACataclysmProjectile;
+class ACataclysmTelegraphMarker;
+class UAnimSequence;
+struct FCataclysmOneCastsSweeps;
 
 /**
  * THE VOID NEXUS, THE VOID CATACLYSM'S BOSS. A Gatekeeper by class, as the other Cataclysm bosses are, so it keeps the
  * Gatekeeper's row of stats, its hit reactions and its clip player.
  *
- * SLICE 1, 2026-12-21: ITS BODY, AND NO ATTACK. It stands in the middle of its room (`ACataclysmDungeonFloor`, the
- * Nexus room), turns to face the player, never walks, and nothing can move it. It can be hurt and killed. The owner
- * accepted that much on 2026-12-21; its attacks wait for the owner's answers about them.
+ * IT STANDS IN THE MIDDLE OF ITS ROOM (`ACataclysmDungeonFloor`, the Nexus room), turns to face the player, never walks,
+ * and nothing can move it. From the player's first action it pulls the player towards it, and it has three attacks, each
+ * marked on the floor first: Smash near it, the Black Shot further away, and Erase, which leaves a slice of the room
+ * burning. Below a quarter of its health it roars and Erase marks two slices. The figures and their reasons are
+ * `FCataclysmVoidNexusFight`'s. Its Devour and its voidlings are not built yet.
  *
  * ONLY A PRACTICE FIGHT RAISES IT TODAY (`Cataclysm.PracticeBoss Void <tier>`,
- * `ACataclysmDungeonGameMode::CataclysmBossClassHere`). A campaign can draw the Void from tier 4, and a campaign's boss
- * must be a fight, so there the Gatekeeper stands in its room until this creature has its attacks.
+ * `ACataclysmDungeonGameMode::CataclysmBossClassHere`). A campaign can draw the Void from tier 4, and there the
+ * Gatekeeper stands in its room until this fight is whole.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmVoidNexusCharacter : public ACataclysmGatekeeperCharacter
@@ -26,11 +35,57 @@ class CATACLYSM_API ACataclysmVoidNexusCharacter : public ACataclysmGatekeeperCh
 public:
 	ACataclysmVoidNexusCharacter();
 
-	/** NONE YET, so no phase changes either (`PhaseHealthFractions` is empty). */
-	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override { return {}; }
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void HandleDeath() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	/** IT DOES NOTHING TO ANYBODY YET, its modifiers' own attacks included. */
-	virtual bool TakesNoHostileAction() const override { return true; }
+	// ----------------------------------------------------------------------
+	// Its attacks. Its brain chooses the first of the three it can use, one at a time, so no two are marked at once.
+	// ----------------------------------------------------------------------
+
+	enum : int32
+	{
+		/** First, so it is chosen whenever it is due (`IsEraseDue`), and held back by its phase whenever it is not. */
+		EraseAbility = 0,
+		/** Within 6 m of it. */
+		SmashAbility = 1,
+		/** Beyond that. */
+		BlackShotAbility = 2,
+	};
+	static constexpr int32 AttackCount = 3;
+
+	/** A phase no fight reaches: an ability held back has it (the Death boss's `PhaseNeverReached`). */
+	static constexpr int32 PhaseNeverReached = 1000;
+
+	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
+	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
+	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
+	virtual float DesignedSecondsBetweenAttacks() const override { return FCataclysmVoidNexusFight::SecondsBetweenAttacks; }
+	virtual float PhaseChangeLengthSeconds() const override { return FCataclysmVoidNexusFight::RoarSeconds; }
+
+	/** Whether an Erase has fallen due that it has not begun. */
+	bool IsEraseDue() const;
+
+	/** Whether an Erase marks two wedges now: it is past the last of its health's marks. */
+	bool ErasesTwice() const { return CurrentPhase() > PhaseHealthFractions.Num(); }
+
+	/** The wedges burning now. */
+	TArray<ACataclysmGroundZone*> BurningWedges() const;
+
+	/** The markers it has drawn itself for the attack it is winding up: Erase's and the Black Shot's. Read by tests. */
+	const TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>>& Markers() const { return AttackMarkers; }
+
+	/** The last Black Shot it fired. Read by tests. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<ACataclysmProjectile> LastBlackShot;
+
+	/** How many Smashes have landed, which decides whether the next goes all the way round. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	int32 SmashesLanded = 0;
+
+	/** When its fight began, in world seconds: the player's first action. Below nought until then. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	float FightBeganAt = -1.0f;
 
 	/** "It stands in the middle and never walks": no knockback, pull or drag moves it either. */
 	virtual bool NothingMovesIt() const override { return true; }
@@ -56,6 +111,18 @@ public:
 
 	static const TCHAR* NexusMeshPath;
 	static const TCHAR* NexusAnimationFolder;
+
+	/** Each attack's clip in that folder, by the attack's index: chosen from what the pack's effects beside each are. */
+	static const TCHAR* const AttackClipNames[AttackCount];
+
+	/**
+	 * How far into each of those clips the blow is, in seconds. GUESSES: `tools/measure_prime_helix_clips.py` measures
+	 * them in the editor and has not been run.
+	 */
+	static const float AttackClipStrikeSeconds[AttackCount];
+
+	/** The clip of its phase change, a roar. */
+	static const TCHAR* RoarClipName;
 
 	/**
 	 * THE MESH IS MADE ABOUT 480 cm TALL AND 648 cm WIDE, so it is drawn at 0.6 of that before its rarity grows it. On the
@@ -95,7 +162,46 @@ public:
 	static const TCHAR* VisorBrightnessParameter;
 	static constexpr float VisorBrightness = 0.4f;
 
+protected:
+	/** Starts the clip of the attack it is winding up once what is left of the warning is the clip's way to its blow. */
+	virtual void StartPendingWindUpClip() override;
+
+	virtual bool LogsItsClipsAndBlows() const override { return true; }
+
 private:
 	/** Gives every material slot an instance of its own and writes `Tints` and the eye's brightness to it. */
 	void WearItsColours();
+
+	/** The floor under its middle: every wedge's point, every Smash's centre and every Black Shot's start. */
+	FVector FloorBelowIt() const;
+
+	/** Moves every living player towards it by one frame of the pull, but one standing on a seal. */
+	void PullThePlayer(float DeltaSeconds);
+
+	void LandTheSmash(const FVector& AimedAt);
+	void FireTheBlackShot(const FVector& AimedAt);
+
+	/** Sets each wedge the last Erase marked alight. */
+	void LayTheWedges(const FVector& AimedAt);
+
+	void DismissItsMarkers();
+
+	/** Everything it has drawn or left on the floor goes: it is dead or gone. */
+	void ClearTheFloorOfItsAttacks();
+
+	/** Its attacks' clips, by the attack's index. Empty where the art is absent. */
+	UPROPERTY()
+	TArray<TObjectPtr<UAnimSequence>> AttackClips;
+
+	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> AttackMarkers;
+	TArray<TWeakObjectPtr<ACataclysmGroundZone>> Wedges;
+
+	/** Whom its wedges have burned and when, so a body in two of them burns once a second and not twice. */
+	TSharedPtr<FCataclysmOneCastsSweeps> WedgesBurn;
+
+	/** How many of the Erases fallen due (`FCataclysmVoidNexusFight::ErasesDueBy`) it has begun or let go by. */
+	int32 ErasesBegun = 0;
+
+	/** Whether the Erase being marked has two wedges, held from the warning to the blow so a roar between adds none. */
+	bool bErasingTwice = false;
 };
