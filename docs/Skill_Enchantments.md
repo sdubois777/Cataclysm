@@ -1841,8 +1841,9 @@ Read-only, at `origin/development` `f0bc369d3`. Paths are relative to the reposi
   `smite_nearby_by_hit` and `smite_line_by_hit` take `hit_dealt`/`first_hit_dealt`/`critical_strike` only (gen:9095);
   `knock_back_target` takes `STRIKE_TARGET_EVENTS`, which include `hit_dealt`; `echo_strike_later` and
   `gadgets_attack_hit_enemy` take `hit_dealt` only, and `cast_earthquake_by_fervour` takes `movement_skill_ends` only
-  (gen:9800); `execute_target` takes `hit_dealt` only (gen:9843); `burst_slain_for_share_of_maximum_health`,
-  `dash_to_strongest_and_strike` and `copy_last_trap_at_kill` take `kill` (gen:17862, 17923, 10043); `repeat_skill`
+  (gen:9800); `execute_target` takes `hit_dealt` only (gen:9843); `burst_slain_for_share_of_maximum_health` and
+  `dash_to_strongest_and_strike` take `kill` (gen:17862, 17923); `copy_last_trap` takes `kill`, `dodge` and
+  `movement_skill` (since 2026-12-21; until then `copy_last_trap_at_kill`, on `kill` only); `repeat_skill`
   takes `skill_use`/`attack_use` (gen:9520).
 - **N3 Machines cannot be singled out today.** Ballista and Iron Fortress's ballistas are the MinionTypes row
   `Ballista`, whose Tags cell is identical to `BoltTurret`'s (`game/Data/MinionTypes.csv`). Gadget stats, `minion_*`
@@ -2034,7 +2035,7 @@ Built: yes (`PlacesTrap`, `PlaceItsTrapInstead` ST.cpp:3040; slice WS3).
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
 |---|---|---|---|---|---|---|---|---|
-| WAR-SPR-H-1 | An enemy killed by your Impaler leaves an armed copy of your last trap where it fell | Kills plant more traps. | Trap players. | EXISTS: `copy_last_trap_at_kill` on `kill` (the trap's cast carries Impaler's tags, N5). NOT BUILT: the figures are unstated, it chains trap copies, and the order it relies on is inferred | S | 1 | D4 Eyes in the Dark (trap rearms) | Saboteur Where They Fall uses the same action on any kill near a trap; Calculated Chaos removes the reserve limit |
+| WAR-SPR-H-1 | An enemy killed by your Impaler leaves an armed copy of your last trap where it fell | Kills plant more traps. | Trap players. | EXISTS: `copy_last_trap` on `kill` (the trap's cast carries Impaler's tags, N5). NOT BUILT: the figures are unstated, it chains trap copies, and the order it relies on is inferred | S | 1 | D4 Eyes in the Dark (trap rearms) | Saboteur Where They Fall uses the same action on any kill near a trap; Calculated Chaos removes the reserve limit |
 | WAR-SPR-H-2 | Your Impaler's spike circle grows by 0.5 meters for each second it waits armed, up to 5 meters | Plant it early and the eruption covers a room. | Trap players who set up ahead. | PARTIAL when proposed. BUILT 2026-12-21 as `trap_blast_grows_metres_per_second` 0.5 (the code 2026-12-21); its workbook row was written 2026-12-21 by `tools/apply_code_built_rows_batch13_2026_12_21.py`. Counted without steps from the moment the trap is armed, so the skill's own 2 metres are 5 after 6 seconds; a trap armed again starts again from 2; area of effect then widens what it has grown to; how near an enemy must come to set it off is unchanged (2026-12-21) | M | 2 | PoE Cleave of Rage (area grows) | Saboteur Precision Placement also raises a single trap's area |
 | WAR-SPR-H-3 | Your Impaler pulls every enemy within 4 meters into its circle before the spikes erupt | The trap gathers before it pins. | Trap players. | PARTIAL: `ForcedMovement=Pull,Pin` is Snare Line's (ST.cpp:4217) | S | 2 | Original | Saboteur Overwhelming Presence doubles trigger radius |
 | WAR-SPR-H-4 | Your Impaler's spikes stay up for 3 seconds as a thicket enemies cannot cross | Pins become a barricade. | Control players. | PARTIAL: `Terrain=Thicket` (ST.cpp:4526-4592) | M | 3 | Original | - |
