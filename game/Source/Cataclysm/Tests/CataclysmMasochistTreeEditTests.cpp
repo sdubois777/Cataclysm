@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmContagion.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
@@ -105,7 +106,9 @@ namespace CataclysmMasochistTreeEditTest
 				"Name,Node,Stat,ValueKind,ValuePerPoint,RequiredTags,Condition,ConditionValue,Scale,ScaleStep,Option,ReachMetres,MinPoints,ScaleMaxSteps\r\n"
 				// 8, Deficit.
 				"MasochistEdit#1,Masochist_capstone_100,deferred_health_cost_share,flat,50,,,0,,0,1,-1,0,0\r\n"
-				"MasochistEdit#2,Masochist_capstone_100,health_owed_counts_as_missing,flat,1,,,0,,0,1,-1,0,0\r\n"));
+				"MasochistEdit#2,Masochist_capstone_100,health_owed_counts_as_missing,flat,1,,,0,,0,1,-1,0,0\r\n"
+				// 10, Doctrine Made Flesh.
+				"MasochistEdit#3,Masochist_capstone_100,debuffs_copied_seconds,flat,2,,,0,,0,3,-1,0,0\r\n"));
 			if (!Table.IsValid() || Problems.Num() > 0)
 			{
 				Table.Reset();
@@ -114,6 +117,7 @@ namespace CataclysmMasochistTreeEditTest
 			// The rows the edit takes out, by node and option.
 			const TArray<TPair<FString, int32>> Replaced = {
 				{TEXT("Masochist_capstone_100"), 1},
+				{TEXT("Masochist_capstone_100"), 3},
 			};
 			TArray<FName> Gone;
 			Table->ForeachRow<FCataclysmPassiveEffectRow>(TEXT("MasochistEditRows"),
@@ -281,6 +285,29 @@ namespace CataclysmMasochistTreeEditTest
 	{
 		const UAbilitySystemComponent* Its = IsValid(Actor) ? UCataclysmTargeting::AbilitySystemOf(Actor) : nullptr;
 		return Its ? Its->GetNumericAttribute(Vital::GetHealthAttribute()) : 0.0f;
+	}
+
+	/** One of a creature's figures now. */
+	float MasochistEditRead(const AActor* Actor, const FGameplayAttribute& Attribute)
+	{
+		const UAbilitySystemComponent* Its = IsValid(Actor) ? UCataclysmTargeting::AbilitySystemOf(Actor) : nullptr;
+		return Its ? Its->GetNumericAttribute(Attribute) : 0.0f;
+	}
+
+	/** How long the debuff of this name still runs on `Actor`, or 0 when it carries none. */
+	float MasochistEditSecondsLeft(const AActor* Actor, const FGameplayTag& Debuff)
+	{
+		const UAbilitySystemComponent* Its = IsValid(Actor) ? UCataclysmTargeting::AbilitySystemOf(Actor) : nullptr;
+		float Longest = 0.0f;
+		if (Its)
+		{
+			for (const float Seconds : Its->GetActiveEffectsTimeRemaining(
+					 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Debuff))))
+			{
+				Longest = FMath::Max(Longest, Seconds);
+			}
+		}
+		return Longest;
 	}
 
 	/** A blow of `Damage` that is neither evaded nor critical, and the health it took. */
@@ -674,6 +701,263 @@ bool FCataclysmMasochistEditPayingCrossesNothingTest::RunTest(const FString&)
 	TestEqual(TEXT("and the line at 44.5% was never crossed"), MasochistEditHeard(Player, TEXT("health_falls_below")), 0);
 	Player.SetHealthShare(0.4f);
 	TestEqual(TEXT("control: a real loss crosses it"), MasochistEditHeard(Player, TEXT("health_falls_below")), 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditCopyStrengthTest,
+	"Cataclysm.MasochistTreeEdit.ACopiedDebuffDoesToAnEnemyWhatItsTextSays",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "A copy is as strong as the debuff's own text says." Each debuff is copied onto a creature of its own, which has 100 attack
+ * damage, 40 resistance and 60,000 of its 100,000 health. THE CONTROL IS THE SAME FIGURE READ BEFORE THE COPY. A debuff
+ * written for a player moves nothing on a creature and is carried all the same, for as long as the game lays it.
+ */
+bool FCataclysmMasochistEditCopyStrengthTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Player.Take({});
+
+	const FGameplayAttribute Attack = Combat::GetAttackDamageAttribute();
+	const FGameplayAttribute Resistance = UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute();
+	const FGameplayAttribute LessHealing = Vital::GetHealingReceivedReductionAttribute();
+	int32 Row = 0;
+	const auto Fresh = [World, &Row, &Attack, &Resistance]()
+	{
+		ACataclysmEnemyCharacter* Made = MasochistEditCreatureAt(World, 4.0f, 4.0f * ++Row);
+		if (Made)
+		{
+			Made->GetAbilitySystemComponent()->SetNumericAttributeBase(Attack, 100.0f);
+			Made->GetAbilitySystemComponent()->SetNumericAttributeBase(Resistance, 40.0f);
+			Made->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 60000.0f);
+		}
+		return Made;
+	};
+
+	struct FCopied
+	{
+		const TCHAR* Debuff;
+		FGameplayAttribute Moves;
+		float Before;
+		float After;
+		float Seconds;
+	};
+	const FCopied Moving[] = {
+		{TEXT("Weaken"), Attack, 100.0f, 80.0f, 5.0f},
+		{TEXT("Shred"), Resistance, 40.0f, 30.0f, 6.0f},
+		{TEXT("Abyssal Aura"), Resistance, 40.0f, 15.0f, 2.0f},
+		{TEXT("Battle Cry"), Resistance, 40.0f, 15.0f, 5.0f},
+		{TEXT("Haunting"), Resistance, 40.0f, 15.0f, 5.0f},
+		{TEXT("Starving Aura"), LessHealing, 0.0f, 50.0f, 2.0f},
+		{TEXT("Lingering Decay"), LessHealing, 0.0f, 50.0f, 2.0f},
+	};
+	for (const FCopied& Each : Moving)
+	{
+		ACataclysmEnemyCharacter* Creature = Fresh();
+		const FGameplayTag Debuff = UCataclysmSkillShapes::StatusTagFor(Each.Debuff);
+		if (!TestTrue(FString::Printf(TEXT("set-up: a creature for %s"), Each.Debuff), Creature && Debuff.IsValid()))
+		{
+			return false;
+		}
+		TestEqual(FString::Printf(TEXT("%s: before the copy"), Each.Debuff), MasochistEditRead(Creature, Each.Moves),
+				  Each.Before, 0.01f);
+		TestTrue(FString::Printf(TEXT("%s: the copy lands"), Each.Debuff),
+				 UCataclysmContagion::SpreadOne(Player.Character, Creature, Debuff));
+		TestEqual(FString::Printf(TEXT("%s: and does what its text says"), Each.Debuff),
+				  MasochistEditRead(Creature, Each.Moves), Each.After, 0.01f);
+		TestTrue(FString::Printf(TEXT("%s: the creature carries it"), Each.Debuff),
+				 UCataclysmSkillEffects::HasTag(Creature, Debuff));
+		TestEqual(FString::Printf(TEXT("%s: for its own seconds"), Each.Debuff), MasochistEditSecondsLeft(Creature, Debuff),
+				  Each.Seconds, 0.01f);
+	}
+
+	// A SLOW IS READ OFF THE NAME, by its row's strength.
+	ACataclysmEnemyCharacter* Slowed = Fresh();
+	UCataclysmContagion::SpreadOne(Player.Character, Slowed, UCataclysmSkillShapes::StatusTagFor(TEXT("Cripple")));
+	TestEqual(TEXT("Cripple: 30% slower"), UCataclysmSkillEffects::CrippleMultiplierOn(Slowed), 0.7f, 0.001f);
+	ACataclysmEnemyCharacter* Withered = Fresh();
+	UCataclysmContagion::SpreadOne(Player.Character, Withered, UCataclysmSkillShapes::StatusTagFor(TEXT("Wither")));
+	TestEqual(TEXT("Wither: 30% slower"), UCataclysmSkillEffects::WitherMultiplierOn(Withered), 0.7f, 0.001f);
+
+	// MORTAL REMINDER HOLDS HEALING TO THE HEALTH THE CREATURE HAS NOW.
+	ACataclysmEnemyCharacter* Reminded = Fresh();
+	TestEqual(TEXT("Mortal Reminder: no ceiling before the copy"),
+			  UCataclysmEnemyModifiers::RecoveryCeilingOn(*Reminded->GetAbilitySystemComponent()), -1.0f, 0.01f);
+	TestTrue(TEXT("Mortal Reminder: the copy lands"),
+			 UCataclysmContagion::SpreadOne(Player.Character, Reminded,
+											UCataclysmSkillShapes::StatusTagFor(TEXT("Mortal Reminder"))));
+	TestEqual(TEXT("Mortal Reminder: and holds its healing to the health it has"),
+			  UCataclysmEnemyModifiers::RecoveryCeilingOn(*Reminded->GetAbilitySystemComponent()), 60000.0f, 0.5f);
+
+	// WRITTEN FOR A PLAYER: the name alone, and it counts.
+	const TPair<const TCHAR*, float> NamesOnly[] = {
+		{TEXT("Infernal Brand"), 8.0f}, {TEXT("Withering"), 8.0f}, {TEXT("Touch of Nothing"), 8.0f},
+		{TEXT("Final Curse"), 5.0f}, {TEXT("Soul Tether"), 4.0f}, {TEXT("Beguiling"), 2.0f},
+	};
+	for (const TPair<const TCHAR*, float>& Each : NamesOnly)
+	{
+		ACataclysmEnemyCharacter* Creature = Fresh();
+		const FGameplayTag Debuff = UCataclysmSkillShapes::StatusTagFor(Each.Key);
+		TestTrue(FString::Printf(TEXT("%s: the copy lands"), Each.Key),
+				 UCataclysmContagion::SpreadOne(Player.Character, Creature, Debuff));
+		TestEqual(FString::Printf(TEXT("%s: for as long as the game lays it"), Each.Key),
+				  MasochistEditSecondsLeft(Creature, Debuff), Each.Value, 0.01f);
+		TestEqual(FString::Printf(TEXT("%s: and it is one debuff on the creature"), Each.Key),
+				  UCataclysmDebuffs::CountOn(Creature->GetAbilitySystemComponent()), 1);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditDoctrineMadeFleshTest,
+	"Cataclysm.MasochistTreeEdit.DoctrineMadeFleshGivesEveryDebuffButAStunAndMadnessToEnemiesNearYou",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Every second, every debuff on you except a stun or Madness is also put on each enemy within 6 metres, for 2 seconds."
+ *
+ * The player carries a Weaken, an Infernal Brand, a stun and a Madness for half a minute; one creature stands five metres
+ * off and one eight. The clock runs, so the player's own step does the copying. Then the player walks away and the copies
+ * end. THE CONTROL IS THE SAME PLAYER WITHOUT THE OPTION, in a world of its own.
+ */
+bool FCataclysmMasochistEditDoctrineMadeFleshTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	const FGameplayTag Weaken = UCataclysmSkillShapes::StatusTagFor(TEXT("Weaken"));
+	const FGameplayTag Brand = UCataclysmSkillShapes::StatusTagFor(TEXT("Infernal Brand"));
+	const FGameplayTag Stunned = UCataclysmSkillEffects::StunnedTag();
+	const FGameplayTag Madness = UCataclysmTeams::MadnessTag();
+	if (!TestTrue(TEXT("set-up: the four names"),
+				  Weaken.IsValid() && Brand.IsValid() && Stunned.IsValid() && Madness.IsValid()))
+	{
+		return false;
+	}
+
+	for (const bool bHeld : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FMasochistEditPlayer Player(World);
+		ACataclysmEnemyCharacter* Near = MasochistEditCreatureAt(World, 5.0f, 0.0f);
+		ACataclysmEnemyCharacter* Far = MasochistEditCreatureAt(World, -8.0f, 0.0f);
+		if (!TestTrue(TEXT("set-up: a possessed player and two creatures"), Player.IsUsable() && Near && Far))
+		{
+			return false;
+		}
+		Near->GetAbilitySystemComponent()->SetNumericAttributeBase(Combat::GetAttackDamageAttribute(), 100.0f);
+		TArray<FMasochistEditPick> Picks;
+		if (bHeld)
+		{
+			Picks.Add({TEXT("Masochist_capstone_100"), 1, 3});
+		}
+		Player.Take(Picks);
+		for (const FGameplayTag& Each : {Weaken, Brand, Stunned, Madness})
+		{
+			if (!TestTrue(FString::Printf(TEXT("set-up: the player carries %s"), *Each.ToString()),
+						  UCataclysmSkillEffects::ApplyTagForDuration(Far, Player.Character, Each, 30.0f)))
+			{
+				return false;
+			}
+		}
+
+		CataclysmTestWorld::RunClock(World, 1.1f);
+		if (!bHeld)
+		{
+			TestEqual(TEXT("control: without the option the creature near you carries nothing"),
+					  UCataclysmDebuffs::CountOn(Near->GetAbilitySystemComponent()), 0);
+			continue;
+		}
+
+		TestTrue(TEXT("after a second the creature near you carries your Weaken"),
+				 UCataclysmSkillEffects::HasTag(Near, Weaken));
+		TestEqual(TEXT("and deals a fifth less for it"), MasochistEditRead(Near, Combat::GetAttackDamageAttribute()), 80.0f,
+				  0.01f);
+		TestTrue(TEXT("and carries your Infernal Brand"), UCataclysmSkillEffects::HasTag(Near, Brand));
+		TestTrue(TEXT("for 2 seconds, of which some have passed"), MasochistEditSecondsLeft(Near, Weaken) > 1.0f
+																	   && MasochistEditSecondsLeft(Near, Weaken) <= 2.0f);
+		TestFalse(TEXT("it is not stunned"), UCataclysmSkillEffects::HasTag(Near, Stunned));
+		TestFalse(TEXT("nor maddened"), UCataclysmSkillEffects::HasTag(Near, Madness));
+		TestEqual(TEXT("the creature eight metres off carries nothing"),
+				  UCataclysmDebuffs::CountOn(Far->GetAbilitySystemComponent()), 0);
+
+		CataclysmTestWorld::RunClock(World, 3.0f);
+		TestTrue(TEXT("three seconds later it still carries it, for it stands near you"),
+				 UCataclysmSkillEffects::HasTag(Near, Weaken));
+
+		Player.Character->SetActorLocation(FVector(0.0f, 40.0f * MasochistEditMetre, 0.0f));
+		CataclysmTestWorld::RunClock(World, 2.2f);
+		TestEqual(TEXT("two seconds after you left it carries nothing"),
+				  UCataclysmDebuffs::CountOn(Near->GetAbilitySystemComponent()), 0);
+		TestEqual(TEXT("and deals its whole damage again"), MasochistEditRead(Near, Combat::GetAttackDamageAttribute()),
+				  100.0f, 0.01f);
+
+		// THE SAME TWO EXCEPTIONS FOR BEACON OF DESPAIR AND CONTAGIOUS TORMENT, which choose from the same list; a
+		// dying enemy's Madness may still pass.
+		TestTrue(TEXT("a dying carrier may pass a Madness on"),
+				 UCataclysmContagion::EverySpreadable(Player.System).Contains(Madness));
+		TestFalse(TEXT("and you may not"), UCataclysmContagion::EveryGivable(Player.System).Contains(Madness));
+		TestFalse(TEXT("nor a stun"), UCataclysmContagion::EveryGivable(Player.System).Contains(Stunned));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditStunEndsTest,
+	"Cataclysm.MasochistTreeEdit.CeaselessPenanceHoldsEveryDebuffButAStun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Debuffs on you, except a stun, no longer expire while you are above 50% health." A stun and a Weaken of two seconds
+ * each on a player at full health, and three seconds of the clock. THE CONTROL IS BELOW HALF HEALTH, where the Weaken ends.
+ */
+bool FCataclysmMasochistEditStunEndsTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Enemy = MasochistEditCreatureAt(World, 20.0f, 0.0f);
+	const FGameplayTag Weaken = UCataclysmSkillShapes::StatusTagFor(TEXT("Weaken"));
+	const FGameplayTag Stunned = UCataclysmSkillEffects::StunnedTag();
+	if (!TestTrue(TEXT("set-up: a possessed player and an enemy"), Player.IsUsable() && Enemy != nullptr))
+	{
+		return false;
+	}
+	Player.Take({{TEXT("Masochist_capstone_50"), 1, 3}});
+	TestTrue(TEXT("set-up: the player is stunned"),
+			 UCataclysmSkillEffects::ApplyStun(Enemy, Player.Character, 2.0f, /*DamageDealt=*/0.0f, /*bStunIsDesigned=*/true));
+	TestTrue(TEXT("set-up: and weakened"),
+			 UCataclysmSkillEffects::ApplyTagForDuration(Enemy, Player.Character, Weaken, 2.0f));
+	TestTrue(TEXT("set-up: it carries both"), UCataclysmSkillEffects::HasTag(Player.Character, Stunned)
+												  && UCataclysmSkillEffects::HasTag(Player.Character, Weaken));
+
+	CataclysmTestWorld::RunClock(World, 3.0f);
+	TestFalse(TEXT("above half health the stun has ended"), UCataclysmSkillEffects::HasTag(Player.Character, Stunned));
+	TestTrue(TEXT("and the Weaken has not"), UCataclysmSkillEffects::HasTag(Player.Character, Weaken));
+
+	Player.SetHealthShare(0.3f);
+	CataclysmTestWorld::RunClock(World, 2.3f);
+	TestFalse(TEXT("control: below half health the Weaken ends too"), UCataclysmSkillEffects::HasTag(Player.Character, Weaken));
 	return true;
 }
 

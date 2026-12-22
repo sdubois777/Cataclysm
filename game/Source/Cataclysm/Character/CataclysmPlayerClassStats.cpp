@@ -2412,6 +2412,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// THE OWNER'S MASOCHIST TREE EDIT OF 2026-12-21. Deficit's "Health you owe counts as missing for everything that
 		// asks how low your health is", a flag read by UCataclysmHealthDebt::HealthCounted.
 		TEXT("health_owed_counts_as_missing"),
+		// Doctrine Made Flesh's "for 2 seconds", read by UCataclysmContagion::CopyEveryDebuff. Above nought means held.
+		TEXT("debuffs_copied_seconds"),
 	};
 	return Stats;
 }

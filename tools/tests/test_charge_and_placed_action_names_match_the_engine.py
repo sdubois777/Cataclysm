@@ -1723,7 +1723,9 @@ def test_a_followers_death_is_told_to_its_commander_and_eternal_army_comes_first
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     start = vitals.index("void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero(")
     body = vitals[start:vitals.index("\n}\n", start)]
-    assert re.search(r"if \(AbovePercent > 0\.0f && TheirMaximum > 0\.0f && TheirHealth / TheirMaximum \* 100\.0f > "
+    # THE COMMANDER'S HEALTH AS IT COUNTS since the owner's Masochist tree edit of 2026-12-21, so what a commander owes
+    # under Deficit is missing here too.
+    assert re.search(r"if \(AbovePercent > 0\.0f && UCataclysmHealthDebt::HealthCountedPercent\(Theirs\) > "
                      r"AbovePercent\)\s*\{\s*const_cast<UAbilitySystemComponent\*>\(AbilitySystem\)->"
                      r"SetNumericAttributeBase\(GetHealthAttribute\(\), 1\.0f\);\s*return;", body)
     assert body.index("MinionCannotDieAboveHealthPercentStat") < body.index("UCataclysmFervour::GainOnMinionDeath(")

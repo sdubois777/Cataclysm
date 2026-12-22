@@ -6005,6 +6005,13 @@ public:
 	float SiphonPulseSeconds = 0.0f;
 
 	/**
+	 * Count one step toward the next whole second, and answer whether that second has now passed. One clock for all a
+	 * character does "every second" because time passed, so that several such effects act in the same moment and in one
+	 * order (the owner's Masochist tree edit of 2026-12-21). What is left of a step is kept, as `SiphonPulseSeconds` is.
+	 */
+	bool CountTowardTheNextSecond(float StepSeconds);
+
+	/**
 	 * On a character in somebody's Siphon: record that it deals `Percent` less until `UntilSeconds` (the Death trees'
 	 * slice C2: Sapping Cold and Enfeeble). The largest of several Siphons holds, as one Siphon's effects do not stack
 	 * with another's. Read by `UCataclysmDebuffs::DealLessPercentOn` through `SiphonDamageCutPercentNow`.
@@ -7827,6 +7834,9 @@ protected:
 	 * dying is not a reason for a once-a-while effect to be ready again.
 	 */
 	TMap<FName, float> TriggerReadyAtSeconds;
+
+	/** What `CountTowardTheNextSecond` has counted since the last whole second. */
+	float SecondsTowardTheNext = 0.0f;
 
 	/** Whether this action may fire now, as far as its trigger cooldown goes. */
 	bool TriggerReady(const FCataclysmPoolAction& Action) const;

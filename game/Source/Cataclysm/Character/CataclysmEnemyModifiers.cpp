@@ -2358,7 +2358,7 @@ namespace
 	 * THE TAG IS LAID EVEN WHEN NOTHING IS LEFT TO CUT, as the named-effect path lays a tag whose stats a target
 	 * does not hold, so the status line still says the player is haunted.
 	 */
-	bool EnemyModifiersApplyHauntingCut(AActor* Haunter, AActor* Haunted)
+	bool EnemyModifiersApplyHauntingCut(AActor* Haunter, AActor* Haunted, float HauntingLasts)
 	{
 		UAbilitySystemComponent* Defender = UCataclysmTargeting::AbilitySystemOf(Haunted);
 		const FGameplayTag HauntingTag = UCataclysmSkillShapes::StatusTagFor(TEXT("Haunting"));
@@ -2367,7 +2367,7 @@ namespace
 			return false;
 		}
 		const float HauntedSeconds = UCataclysmDebuffs::DurationOn(
-			Defender, UCataclysmEnemyModifiers::HauntingSeconds, FGameplayTagContainer(HauntingTag));
+			Defender, HauntingLasts, FGameplayTagContainer(HauntingTag));
 		if (HauntedSeconds <= 0.0f)
 		{
 			return false;
@@ -2514,6 +2514,88 @@ bool UCataclysmEnemyModifiers::MortalReminderOnHit(AActor* Attacker, AActor* Tar
 	UE_LOG(LogCataclysm, Log, TEXT("%s's Mortal Reminder holds %s's healing to %.0f health for %.0f seconds."),
 		   *Attacker->GetName(), *GetNameSafe(Target), Reminded->MortalReminderCeiling, MortalReminderSeconds);
 	return true;
+}
+
+float UCataclysmEnemyModifiers::SecondsOfACopy(const FGameplayTag& Debuff)
+{
+	const auto Is = [&Debuff](const TCHAR* Name) { return Debuff == UCataclysmSkillShapes::StatusTagFor(Name); };
+	if (!Debuff.IsValid())
+	{
+		return CopySecondsWhenNoneIsStated;
+	}
+	if (Is(TEXT("Infernal Brand")))
+	{
+		return UCataclysmStacks::WindowSecondsFor(ECataclysmStackKind::InfernalBrand);
+	}
+	if (Is(TEXT("Withering")))
+	{
+		return UCataclysmStacks::WindowSecondsFor(ECataclysmStackKind::Withering);
+	}
+	if (Is(TEXT("Touch of Nothing")))
+	{
+		return UCataclysmStacks::WindowSecondsFor(ECataclysmStackKind::TouchOfNothing);
+	}
+	if (Is(TEXT("Mortal Reminder")))
+	{
+		return MortalReminderSeconds;
+	}
+	if (Is(TEXT("Haunting")))
+	{
+		return HauntingSeconds;
+	}
+	if (Is(TEXT("Final Curse")))
+	{
+		return FinalCurseSeconds;
+	}
+	if (Is(TEXT("Soul Tether")))
+	{
+		return SoulTetherSeconds;
+	}
+	return CopySecondsWhenNoneIsStated;
+}
+
+TOptional<bool> UCataclysmEnemyModifiers::LayACopy(AActor* By, AActor* On, const FGameplayTag& Debuff, float Seconds)
+{
+	const auto Is = [&Debuff](const TCHAR* Name) { return Debuff == UCataclysmSkillShapes::StatusTagFor(Name); };
+	if (!Debuff.IsValid())
+	{
+		return TOptional<bool>();
+	}
+	if (Is(TEXT("Haunting")))
+	{
+		return EnemyModifiersApplyHauntingCut(By, On, Seconds);
+	}
+	if (Is(TEXT("Starving Aura")))
+	{
+		return EnemyModifiersApplyStarvingAura(By, On, Debuff, Seconds,
+											   UCataclysmSkillEffects::NumbersForEffectTag(Debuff).Strength);
+	}
+	if (Is(TEXT("Lingering Decay")))
+	{
+		// THE ZONE CUTS THE HEALING OF WHOEVER STANDS IN IT, and a copy has no zone, so the copy carries the zone's
+		// figure itself, on the attribute Starving Aura moves.
+		return EnemyModifiersApplyStarvingAura(By, On, Debuff, Seconds, LingeringDecayHealingLessPercent);
+	}
+	if (Is(TEXT("Mortal Reminder")))
+	{
+		UCataclysmAbilitySystemComponent* Reminded =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(On));
+		const UWorld* World = On ? On->GetWorld() : nullptr;
+		if (!Reminded || !World || !UCataclysmSkillEffects::ApplyTagForDuration(By, On, Debuff, Seconds))
+		{
+			return false;
+		}
+		// THE CEILING STANDS AS LONG AS THE NAME DOES, by the same two multipliers `ApplyTagForDuration` has just used.
+		const float Lasts = UCataclysmDebuffs::DurationOn(
+			Reminded, Seconds * UCataclysmSkillEffects::DebuffDurationMultiplierOf(UCataclysmTargeting::AbilitySystemOf(By)),
+			FGameplayTagContainer(Debuff));
+		Reminded->MortalReminderCeiling =
+			Reminded->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		Reminded->MortalReminderEndsAtSeconds =
+			FMath::Max<double>(Reminded->MortalReminderEndsAtSeconds, World->GetTimeSeconds() + Lasts);
+		return true;
+	}
+	return TOptional<bool>();
 }
 
 float UCataclysmEnemyModifiers::RecoveryCeilingOn(const UAbilitySystemComponent& AbilitySystem)
@@ -2892,7 +2974,7 @@ bool UCataclysmEnemyModifiers::HauntOnHit(AActor* Attacker, AActor* Target)
 		return false;
 	}
 
-	if (!EnemyModifiersApplyHauntingCut(Attacker, Target))
+	if (!EnemyModifiersApplyHauntingCut(Attacker, Target, HauntingSeconds))
 	{
 		return false;
 	}

@@ -6336,11 +6336,20 @@ bool UCataclysmSkillEffects::ApplyNamedEffectOnly(
 	// all still takes the tag, so a curse is never silently refused for want of
 	// a stat it does not carry.
 	TArray<FGameplayAttribute> Held;
+	const FGameplayAttribute OneForEveryType = UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute();
 	for (const FGameplayAttribute& Stat : Stats)
 	{
 		if (Defender->HasAttributeSetForAttribute(Stat))
 		{
 			Held.Add(Stat);
+		}
+		// A CREATURE HAS ONE RESISTANCE, WHICH MEETS EVERY TYPE, so an effect whose row names a player's eight lowers that
+		// one, once. Haunting's cut has read it so since 2026-11-24 (`EnemyModifiersApplyHauntingCut`). Until 2026-12-21
+		// a Battle Cry or an Abyssal Aura on a creature was its name and lowered nothing.
+		else if (DamageType.IsNone() && Stat.GetAttributeSetClass() == UCataclysmResistanceAttributeSet::StaticClass()
+				 && Defender->HasAttributeSetForAttribute(OneForEveryType))
+		{
+			Held.AddUnique(OneForEveryType);
 		}
 	}
 

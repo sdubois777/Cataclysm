@@ -399,6 +399,16 @@ void ACataclysmCharacterBase::RegenerationStep()
 	// IT REFUSES A CORPSE ITSELF, the same as the nova and for the same reason.
 	UCataclysmContagion::AuraStep(this);
 
+	// AND WHAT A CHARACTER DOES EVERY SECOND BECAUSE A SECOND HAS PASSED, on one clock, so that all of it happens in the
+	// same moment and in this order. The owner's Masochist tree edit of 2026-12-21. Doctrine Made Flesh: "Every second,
+	// every debuff on you except a stun or Madness is also put on each enemy within 6 metres, for 2 seconds."
+	if (UCataclysmAbilitySystemComponent* EachSecond =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(this));
+		EachSecond && EachSecond->CountTowardTheNextSecond(UCataclysmRegeneration::StepSeconds))
+	{
+		UCataclysmContagion::CopyEveryDebuff(this);
+	}
+
 	// AND THE DEBUFFS ON A CHARACTER MAY BE HELD STILL RATHER THAN COUNTING
 	// DOWN. Issue #1070. The Masochist's Ceaseless Penance reads "Debuffs on you
 	// no longer expire while you are above 50% health", and something has to

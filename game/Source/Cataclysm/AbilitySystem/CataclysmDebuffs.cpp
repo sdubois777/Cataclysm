@@ -868,7 +868,11 @@ int32 UCataclysmDebuffs::HoldStep(AActor* Character, float StepSeconds)
 		return 0;
 	}
 
-	const FGameplayTagContainer Roots = DebuffRoots();
+	// NOT THE STUN, which always ends: "Debuffs on you, except a stun, no longer
+	// expire". A stun is an effect of its own granting this one tag, so leaving
+	// its root out of the query leaves out the whole of it and nothing else.
+	FGameplayTagContainer Roots = DebuffRoots();
+	Roots.RemoveTag(UCataclysmSkillEffects::StunnedTag());
 	if (Roots.IsEmpty())
 	{
 		// THE VOCABULARY HAS LOST EVERY ROOT, which `DebuffRoots` allows rather

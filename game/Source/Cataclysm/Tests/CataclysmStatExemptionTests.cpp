@@ -14,6 +14,7 @@
 // For the split of a buried weapon, its three stats. Ruled 2026-12-10.
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmChorus.h"
+#include "AbilitySystem/CataclysmContagion.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmDelayedDamage.h"
 #include "AbilitySystem/CataclysmDeployableSelfBlast.h"
@@ -23425,6 +23426,37 @@ namespace CataclysmStatExemptionTest
 					   UCataclysmHealthDebt::HealthCountedPercent(Owing.AbilitySystem), 75.0f, 0.01f);
 	}
 
+	/**
+	 * `debuffs_copied_seconds`, read by `UCataclysmContagion::CopyEveryDebuff`. Doctrine Made Flesh: "every debuff on you
+	 * ... is also put on each enemy within 6 metres, for 2 seconds". A weakened holder and a creature a metre from it.
+	 */
+	void ProbeDebuffsCopiedSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		ACataclysmEnemyCharacter* Creature = Holder ? RavagerReworkCreatureNear(Test, World) : nullptr;
+		UCataclysmAbilitySystemComponent* System =
+			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
+		const FGameplayTag Weaken = UCataclysmSkillShapes::StatusTagFor(TEXT("Weaken"));
+		if (!Creature || !System
+			|| !Test.TestTrue(TEXT("set-up: the holder is weakened"),
+							  UCataclysmSkillEffects::ApplyTagForDuration(Creature, Holder, Weaken, 30.0f)))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("without debuffs_copied_seconds nothing is given to the creature near it"),
+					   UCataclysmContagion::CopyEveryDebuff(Holder), 0);
+		HoldOnlyFlat(System, UCataclysmContagion::CopiedSecondsStat, 2.0f);
+		Test.TestEqual(TEXT("and with it the one debuff is given to the one creature"),
+					   UCataclysmContagion::CopyEveryDebuff(Holder), 1);
+		Test.TestTrue(TEXT("which then carries it"), UCataclysmSkillEffects::HasTag(Creature, Weaken));
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
 		static const TMap<FString, FProbe> Made = []
@@ -24134,6 +24166,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("hit_chance_rolls_twice_worse_kept"), &ProbeHitChanceRollsTwiceWorseKept},
 			// THE OWNER'S MASOCHIST TREE EDIT (2026-12-21).
 			{TEXT("health_owed_counts_as_missing"), &ProbeHealthOwedCountsAsMissing},
+			{TEXT("debuffs_copied_seconds"), &ProbeDebuffsCopiedSeconds},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())

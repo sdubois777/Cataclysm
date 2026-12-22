@@ -16,8 +16,12 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 // For the two spread rolls, drawn below 100. Issue #2201.
 #include "AbilitySystem/CataclysmPercentDraw.h"
+// For Madness's tag, which a character's own auras never give.
+#include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystemComponent.h"
 #include "Cataclysm.h"
+// For the four debuffs a creature's modifier lays in code.
+#include "Character/CataclysmEnemyModifiers.h"
 #include "Engine/World.h"
 
 const TCHAR* UCataclysmContagion::AuraDurationStat =
@@ -29,9 +33,12 @@ const TCHAR* UCataclysmContagion::TormentChanceStat =
 const TCHAR* UCataclysmContagion::DeathChanceStat =
 	TEXT("debuff_spread_on_death_chance");
 
+const TCHAR* UCataclysmContagion::CopiedSecondsStat =
+	TEXT("debuffs_copied_seconds");
+
 bool UCataclysmContagion::SpreadOne(AActor* Instigator, AActor* Target,
 									const FGameplayTag& EffectTag,
-									float ExtraDurationPercent)
+									float ExtraDurationPercent, float StatedSeconds)
 {
 	if (!Instigator || !Target || !EffectTag.IsValid())
 	{
@@ -52,12 +59,15 @@ bool UCataclysmContagion::SpreadOne(AActor* Instigator, AActor* Target,
 	const FCataclysmStatusEffectNumbers Numbers =
 		UCataclysmSkillEffects::StatusEffectNumbers(*RowString, *RowString);
 
-	// A ROW WITH NO DURATION IS AN EFFECT NOBODY WROTE. 41 of the 52 rows state
-	// neither a duration nor an amount, and putting one of those on an enemy
-	// would be a debuff that ends the instant it lands.
-	if (Numbers.DurationSeconds <= 0.0f)
+	// HOW LONG: what the node states, else what the row states, else as long as
+	// the game lays this debuff. A row with no time is one a creature's modifier
+	// times in code, and until 2026-12-21 it was refused here.
+	float BaseSeconds = StatedSeconds;
+	if (BaseSeconds <= 0.0f)
 	{
-		return false;
+		BaseSeconds = Numbers.DurationSeconds > 0.0f
+			? Numbers.DurationSeconds
+			: UCataclysmEnemyModifiers::SecondsOfACopy(EffectTag);
 	}
 
 	// AND THE NODE'S OWN BONUS ON TOP. Beacon of Despair lengthens what its aura
@@ -66,12 +76,10 @@ bool UCataclysmContagion::SpreadOne(AActor* Instigator, AActor* Target,
 	// clamped rather than trusted.
 	const float Multiplier =
 		1.0f + FMath::Max(ExtraDurationPercent, 0.0f) / 100.0f;
-	const float Duration = Numbers.DurationSeconds * Multiplier;
+	const float Duration = BaseSeconds * Multiplier;
 
 	// WHICH APPLIER, DECIDED BY WHAT THE ROW STATES RATHER THAN BY WHICH TAG
-	// BRANCH IT CAME FROM. See the header: six rows state an amount and are
-	// damage over time; five state a duration and no amount, and are a debuff
-	// whose magnitude this project has no hook for yet.
+	// BRANCH IT CAME FROM. See the header.
 	if (Numbers.bUsable)
 	{
 		// bScalesWithInstigator LEFT TRUE, so the spreader's own damage over
@@ -91,8 +99,17 @@ bool UCataclysmContagion::SpreadOne(AActor* Instigator, AActor* Target,
 			Numbers.PercentOfCurrentHealth / 100.0f, Duration, EffectTag);
 	}
 
-	return UCataclysmSkillEffects::ApplyTagForDuration(Instigator, Target,
-													   EffectTag, Duration);
+	// THE FOUR A CREATURE'S MODIFIER LAYS IN CODE, whose rows name no stat to move.
+	const TOptional<bool> Laid = UCataclysmEnemyModifiers::LayACopy(Instigator, Target, EffectTag, Duration);
+	if (Laid.IsSet())
+	{
+		return Laid.GetValue();
+	}
+
+	// AND EVERY OTHER BY ITS ROW: what the row moves, by the row's own strength.
+	// NO DAMAGE TYPE, so a Shred lowers the one resistance an enemy has.
+	return UCataclysmSkillEffects::ApplyNamedEffect(Instigator, Target,
+													EffectTag, Duration);
 }
 
 TArray<FGameplayTag> UCataclysmContagion::EverySpreadable(
@@ -116,10 +133,17 @@ TArray<FGameplayTag> UCataclysmContagion::EverySpreadable(
 	return Candidates;
 }
 
+TArray<FGameplayTag> UCataclysmContagion::EveryGivable(const UAbilitySystemComponent* Carrier)
+{
+	TArray<FGameplayTag> Candidates = EverySpreadable(Carrier);
+	Candidates.Remove(UCataclysmTeams::MadnessTag());
+	return Candidates;
+}
+
 FGameplayTag UCataclysmContagion::PickSpreadable(
 	const UAbilitySystemComponent* Carrier, int32 PinnedIndex)
 {
-	const TArray<FGameplayTag> Candidates = EverySpreadable(Carrier);
+	const TArray<FGameplayTag> Candidates = EveryGivable(Carrier);
 	if (Candidates.IsEmpty())
 	{
 		return FGameplayTag();
@@ -206,6 +230,39 @@ int32 UCataclysmContagion::AuraStep(AActor* Character, int32 PinnedIndex)
 	AbilitySystem->NoteAuraApplied(AuraIntervalSeconds);
 
 	return Applied;
+}
+
+int32 UCataclysmContagion::CopyEveryDebuff(AActor* Character)
+{
+	UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Character));
+	if (!AbilitySystem || UCataclysmSkillEffects::IsDead(Character))
+	{
+		return 0;
+	}
+	const float Seconds = AbilitySystem->StatForSkill(FName(CopiedSecondsStat), FGameplayTagContainer(), 0.0f);
+	if (Seconds <= 0.0f)
+	{
+		return 0;
+	}
+
+	// THE LIST FIRST AND THEN THE ENEMIES, so that a burn given to an enemy, which may set the character itself alight
+	// (Stigmata), adds nothing to what this second gives.
+	const TArray<FGameplayTag> Carried = EveryGivable(AbilitySystem);
+	if (Carried.IsEmpty())
+	{
+		return 0;
+	}
+	int32 Copies = 0;
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(
+			 Character->GetWorld(), Character, Character->GetActorLocation(), RadiusMetres * CentimetresPerMetre))
+	{
+		for (const FGameplayTag& Debuff : Carried)
+		{
+			Copies += SpreadOne(Character, Enemy, Debuff, /*ExtraDurationPercent=*/0.0f, Seconds) ? 1 : 0;
+		}
+	}
+	return Copies;
 }
 
 int32 UCataclysmContagion::SpreadOnDebuffDamage(AActor* Character,

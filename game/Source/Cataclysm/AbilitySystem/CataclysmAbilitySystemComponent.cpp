@@ -8254,6 +8254,17 @@ bool UCataclysmAbilitySystemComponent::SavesLethalBlowByCrossing(
 	return false;
 }
 
+bool UCataclysmAbilitySystemComponent::CountTowardTheNextSecond(float StepSeconds)
+{
+	SecondsTowardTheNext += FMath::Max(0.0f, StepSeconds);
+	if (SecondsTowardTheNext < 1.0f - KINDA_SMALL_NUMBER)
+	{
+		return false;
+	}
+	SecondsTowardTheNext = FMath::Max(0.0f, SecondsTowardTheNext - 1.0f);
+	return true;
+}
+
 bool UCataclysmAbilitySystemComponent::TriggerCoolingDown(FName TriggerKey) const
 {
 	const UWorld* World = GetWorld();

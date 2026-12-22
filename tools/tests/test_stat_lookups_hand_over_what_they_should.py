@@ -583,6 +583,10 @@ INVENTORY = {
         "an aura's duration and chance, asked of the character rather "
         'than of a blow',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmContagion.cpp',
+     'FName(CopiedSecondsStat), FGameplayTagContainer(), 0.0f'):
+        "how long Doctrine Made Flesh's copies last, asked of the character "
+        'once a second; no skill and no blow is in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmContagion.cpp',
      'FName(TormentChanceStat), FGameplayTagContainer(), 0.0f'):
         "an aura's duration and chance, asked of the character rather "
         'than of a blow',

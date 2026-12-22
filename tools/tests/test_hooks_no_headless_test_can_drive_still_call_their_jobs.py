@@ -111,6 +111,10 @@ HOOKS = {
                 "the nova a character at very low health releases, issue #1050",
             "UCataclysmContagion::AuraStep":
                 "the aura that puts a debuff on whatever stands near, #1057",
+            "UCataclysmContagion::CopyEveryDebuff":
+                "once a second, every debuff on a character put on each enemy "
+                "near it, Doctrine Made Flesh, the owner's Masochist tree edit "
+                "of 2026-12-21",
             "UCataclysmDebuffs::HoldStep":
                 "the debuffs on a character being held still rather than "
                 "counting down, issue #1070",
