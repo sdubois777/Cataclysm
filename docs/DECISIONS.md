@@ -216023,8 +216023,6 @@ days and no floors, which is a 56-point sub-build with its amount overstated by
 The owner's balance target that makes this preset load-bearing is the
 entry below, dated the same day.
 
----
-
 ## 2026-09-06 — The game is balanced around a player fully invested in the Explorer tree
 
 **Affects:** every future tuning decision. Issue
@@ -216348,8 +216346,6 @@ free neighbour instead. The all-neighbours-besieged case is built the same way,
 and each has a control proving the besieged city would otherwise be a legal
 target.
 
----
-
 ## 2026-09-06 — The empire layer learns which Cataclysm is running, and the Cataclysm dungeon unlocks at half of them
 
 **Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmRoster.h` and `.cpp`
@@ -216502,8 +216498,6 @@ is what failed and made this necessary.
 **`sim/experiments.py` has not been re-run.** It already owed a run for the Quest
 relocation rule; this is the second reason.
 
----
-
 ## 2026-09-06 — What the game counts when a dungeon is beaten, and the one number it refuses to invent
 
 **Affects:** `game/Source/CataclysmEmpire/Empire/CataclysmEmpireRun.h` and
@@ -216634,8 +216628,6 @@ All four are corrected and the corrections are recorded in the comment rather
 than made silently, because a comment saying a feature is absent is read as
 evidence that it is. **That is the fifth time on issue #1324 that a note nobody
 re-read turned out to be false.**
-
----
 
 ## 2026-09-06 — The Cow Level stays at 7 and only the five take the Siege's slack, so a Cow Level is the rarest thing again
 
@@ -216771,8 +216763,6 @@ EverySubTypeCarriesTheWeightTheDesignGivesIt
 
 The old ladder would have reported nothing at all for that break.
 
----
-
 ## 2026-09-06 — What a Quest dungeon's move means: the rim counts, the dungeon keeps everything, and moving is a chance
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` sections VIII and IX,
@@ -216867,8 +216857,6 @@ is built in both implementations. See
 at the top of this page, which supersedes this section. The design document no
 longer says only “may”: it states the chance and the 38% of timers it works out
 to in play.
-
----
 
 ## 2026-09-06 — Halve the Siege's rate and cut its growth, so the earned win route survives
 
@@ -217085,8 +217073,6 @@ exposed it. It now exempts only neighbours whose own outward shields fell that
 same day, and counts how often it does: **once in 191 stayed-put cases over 1,095
 quest timers**, so the check is still doing its work.
 
----
-
 ## 2026-09-06 — A Quest dungeon moves to an ADJACENT city, and the simulation was wrong
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` section VIII, the Dungeon Types table.
@@ -217166,8 +217152,6 @@ anywhere on the map. A dungeon’s position decides which cities it threatens, s
 the sweeps in `sim/experiments.py` have not been re-run against the new rule and
 the numbers in this file and in the design document predate it.
 
----
-
 ## 2026-09-06 — Pestilence asks for 5 quest objectives and The Void for 5
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` section XI. Issues
@@ -217230,8 +217214,6 @@ running. Issue [#1357](https://github.com/sdubois777/Cataclysm/issues/1357).
 whose own comment admits it is the midpoint of the stated numbers rather than a
 ruling. Every balance figure this project holds was measured at 8 for every
 Cataclysm, and the model cannot express a per-Cataclysm count today.
-
----
 
 ## 2026-09-06 — The population multiplier's shape: base points × living over maximum, per dungeon, no floor
 
@@ -217551,9 +217533,6 @@ figure above was measured before
 ruling is reflected everywhere, and under flat damage raising a city's maximum
 population genuinely protects it, so the fraction will sit higher and the swing
 will narrow. Re-derive rather than reusing these numbers.
-
----
-
 ## 2026-09-06 — A Cataclysm dungeon cannot roll the Cow Level sub-type
 
 **Affects:** `sim/cataclysm_sim/config.py` and `sim/cataclysm_sim/engine.py`,
@@ -217687,8 +217666,6 @@ depth. A port test fails if it goes back.
   collapse should be near-fatal, and this changed neither the ruling nor,
   measurably, the number under it.
 
----
-
 ## 2026-09-06 — The Cataclysm draw is per character and a failed run replays the same ones
 
 **Affects:** `docs/Cataclysm_GDD_v2.md`, the Game Start and Ending a Run
@@ -217821,8 +217798,6 @@ entries in this log were left alone, because a decision log is a record of what
 was decided on what evidence at the time, and nobody has swept them for which
 figures in them are campaign figures below tier 8.
 
----
-
 ## 2026-09-06 — Population kept alive scales empire progression
 
 **Affects:** `docs/Cataclysm_GDD_v2.md`, the Empire-Wide Upgrades and Roguelike
@@ -217922,8 +217897,6 @@ has the formula. Line numbers have deliberately been removed from this
 paragraph rather than refreshed: the two it carried were already stale within a
 day.
 
----
-
 ## 2026-09-06 — The order the Cataclysms are added in is randomised per character
 
 **Affects:** `docs/Cataclysm_GDD_v2.md`, the Game Start section. Applied to the
@@ -217990,8 +217963,6 @@ decision from what the game does: a model that randomises measures the average a
 player meets, and a model with a fixed order measures one case precisely. Both
 are defensible for a balance tool and the choice should be recorded rather than
 inherited. Issue #1338 carries it.
-
----
 
 ## 2026-09-06 — The Siege sub-type is modelled, and keeps percentage damage on purpose
 
@@ -218111,8 +218082,6 @@ fraction of the rolled share rather than as a second copy of a measured figure.
   winning or losing — is issue
   [#1336](https://github.com/sdubois777/Cataclysm/issues/1336) and is present on
   `development`.
-
----
 
 ## 2026-09-06 — City damage is a number of points, not a share of the city's own maximum
 
@@ -218336,9 +218305,6 @@ not a re-tune.
   on #1327 and not decided here.
 - **The bias table** — which Cataclysm damages defence and which damages
   population — is proposed on #1327 and waits on the dungeon sub-type spawn odds.
-
----
-
 ## 2026-09-06 — A fallen city becomes a dungeon, and comes back at half
 
 **Affects:** `docs/Cataclysm_GDD_v2.md`,
@@ -218406,8 +218372,6 @@ change that wants a sweep behind it.
 count. Placing them on floors is the dungeon runtime's work, issue
 [#41](https://github.com/sdubois777/Cataclysm/issues/41), and nothing reads the
 count yet.
-
----
 
 ## 2026-09-06 — The Last Stand happens twice as often and is harder to win than the figures on record
 
@@ -218553,8 +218517,6 @@ decision stands; only the numbers under it were wrong.** A reader meeting a
 corrected figure that underpins a ruling should not have to work out whether the
 ruling survived it.
 
----
-
 ## 2026-09-06 — Only ordinary dungeons deepen the Cataclysm boss, and the Last Stand takes none of it
 
 **Affects:** `sim/cataclysm_sim/config.py`, `sim/cataclysm_sim/engine.py`,
@@ -218666,8 +218628,6 @@ That is issue [#1333](https://github.com/sdubois777/Cataclysm/issues/1333), left
 alone because the owner scoped this work as leaving the Last Stand's construction
 untouched. The earned boss uses a new helper, `Simulation._walk_days`, which keeps
 both halves of the rule.
-
----
 
 ## 2026-09-06 — Every dungeon a surge creates has a sub-type; the no-sub-type outcome is removed
 
@@ -218828,8 +218788,6 @@ dungeon modifier Weight column is a danger score, not a spawn frequency".
 
 `tools/tests/test_dungeon_subtype_port.py` now holds three copies in agreement —
 the model, the C++ port and the design document — rather than two.
-
----
 
 ## 2026-09-05 — The Architect preset's city damage multiplier is the eleven damage-reduction nodes, and nothing else
 
@@ -219329,8 +219287,6 @@ the figure at tier 8 is unknown. Nothing here depends on it: the ruling is that
 collapse should be near-fatal, not that it should be near-fatal by exactly this
 margin.
 
----
-
 ## 2026-09-05 — OVERTURNED: a Generic dungeon modifier is drawn from every pool, and it takes a slot
 
 > **THE READING BELOW WAS REJECTED BY THE PROJECT OWNER ON 2026-09-05.** The
@@ -219584,8 +219540,6 @@ besieged city at the same time; there is a comment at the blocking code saying
 so.
 
 `ECataclysmCityUpgradeResult::CityIsBesieged` is what a refused purchase answers.
-
----
 
 ## 2026-09-05 — The Architect empire tree branch gets nothing added, and a defensive branch is worth what the surges make it worth
 
@@ -220018,8 +219972,6 @@ choice for anybody. The correction is also recorded as a comment on the issue.
 dated entry is what was true when it was written and rewriting one hides that the
 mistake was made.
 
----
-
 ## 2026-09-05 — The remaining six Demonic enemy modifiers, and a debuff that stacks
 
 The last six of the eight Demonic modifiers, built in one change. Every one of
@@ -220127,8 +220079,6 @@ damage share and the twelve second interval are judgements.
 is every modifier a Demonic creature can draw. The other 61 rows belong to
 Cataclysms this game has no creatures for yet.
 
----
-
 ## 2026-09-05 — The ten Generic enemy modifiers all do something, and Abyssal Aura works
 
 Six modifiers built in one change rather than one at a time. The project owner
@@ -220209,8 +220159,6 @@ Infernal Sacrifice, Unholy Sigils, Sacrificial Bond, Inferno Charge and Infernal
 Brand each need a system this game does not have, and each states a rule or a
 number that no row supplies.
 
----
-
 ## 2026-09-05 — Crowd control resistance shortens a stun and a shove, and at 100 stops them
 
 **Decided by the project owner on 2026-09-05.** Before it, the
@@ -220282,8 +220230,6 @@ component cannot be moved by `AddActorWorldOffset`.
 **Without those control assertions all four tests would have passed while proving
 nothing.** A creature is not stunned when nothing can stun it either way.
 
----
-
 ## 2026-09-05 — A creature's modifiers are drawn by a spawner, not by the rarity setter
 
 **This corrects a fault shipped the same day**, in the change that gave five
@@ -220324,8 +220270,6 @@ setting a rung draws nothing, and asking draws exactly the rung's count.
 integration does not run the Unreal tests at all -- issue #20, still waiting on a
 self-hosted runner -- so a local run is the only check there is, and a single one
 is not enough when anything in the suite rolls dice.
-
----
 
 ## 2026-09-05 — A status effect's strength says which stat it moves, in data
 
@@ -220403,8 +220347,6 @@ subtracts the strength from every stat the column names. Moving them across mean
 deleting what applies them now, which is a change to how two curses behave and
 wants its own testing. Issue #1256 carries it, and records that Cripple's
 magnitude reaches nothing today as a result.
-
----
 
 ## 2026-09-05 — Thorns of Glass reflects half a hit, and five enemy modifiers now do something
 
@@ -220486,8 +220428,6 @@ as one of the two that apply it. An aura has no hit to measure a threshold
 against, and one that only caught a player who had just been hit hard would not
 be an aura.
 
----
-
 ## 2026-09-05 — A creature is given its modifiers, and which ones it may draw
 
 Made while building the enemy modifier draw, issue #742. Before it, no creature
@@ -220566,8 +220506,6 @@ mostly the answer is still no.** The effects are being built after this, and a
 creature carrying a name whose effect does not exist behaves exactly as it did
 before. The hover panel shows what the creature is supposed to be doing either
 way, which is what makes the gap visible rather than silent.
-
----
 
 ## 2026-09-05 — The character sheet shows the model's 46 stats, in the model's groups
 
@@ -220670,8 +220608,6 @@ and shows the refusal reason that call returns rather than inventing one.
 
 **It cannot take a point back.** Respeccing is the Trainer's job in the capital,
 which does not exist. Issue #48.
-
----
 
 ## 2026-09-05 — An evaded attack applies nothing it was carrying
 
@@ -221033,8 +220969,6 @@ a Succubus to be the curser, and a Succubus grants Commander to the allies aroun
 it, so the Imp was buffed by 20% and every figure came out 1.2 times what it
 should be. It uses a second Imp now.
 
----
-
 ## 2026-09-04 — Movement speed is a boots modifier worth 35%
 
 ### What was decided
@@ -221112,8 +221046,6 @@ comes from its own designed constant times the Commander multiplier and the
 attribute is not read, which is why the Cripple curse slows nothing. That is
 issue #1152, whose body and comment both state the broader claim that nothing at
 all reads the attribute; that is wrong about the player and right about enemies.
-
----
 
 ## 2026-09-04 — The four skills that state a stun duration now stun
 
@@ -221198,8 +221130,6 @@ rather than the duration.
 It now casts a cell naming stunning as its effect and stating no seconds, which
 is a combination no designed row has and the only one whose outcome turns on the
 duration alone. Breaking the duration read now fails it.
-
----
 
 ## 2026-09-04 — An energy shield refills in five seconds, whatever built it
 
@@ -221316,8 +221246,6 @@ the rule were each shown failing.
 existing one could not be: it puts a real Vestment on a spawned character, writes
 nothing by hand, and walks the refill one quarter-second step at a time. It was
 shown failing by making the item pipeline apply only a base's first implicit.
-
----
 
 ## 2026-09-04 — A stated floor per affix, and seven tops moved to make room for one
 
@@ -221465,8 +221393,6 @@ Three consequences, all recorded rather than papered over:
 - **`ENEMY_MITIGATION_CEILING` is 89%**, chosen to sit below what the player
   stops. It still does, with more room than before.
 
----
-
 ## 2026-09-04 — Durable Modifications is a multiplicative damage reduction node
 
 ### The question
@@ -221506,8 +221432,6 @@ sentence in the design document, so neither can move without the other. That is
 the guard #1232 did not leave behind, which is why the same number went wrong
 twice. Both halves were shown failing with `prove_guard`: once with the document
 holding the old count, and once with the word taken back off the node.
-
----
 
 ## 2026-09-04 — The item tool tip says which numbers are percentages, and one affix is renamed
 
@@ -221605,8 +221529,6 @@ of its own that only this change could expose: it searched for the substring
 `0% increased`, which is inside `400% increased`. It now reads each phrase's
 number instead of searching for one.
 
----
-
 ## 2026-09-04 — The difficulty tier takes resistance off the player, so resistance affixes can carry real numbers
 
 ### What was wrong
@@ -221697,9 +221619,6 @@ rule is that a console command is not a system's user interface. #1233 tracks
 the character sheet.
 
 Issue #1229.
-
----
-
 ## 2026-09-03 — Retaliation is a share of the blow taken, not a flat amount
 
 ### What was wrong, measured
@@ -221966,8 +221885,6 @@ ladder can rescue them. That is issue #858 and needs their values raised.
 - Path of Exile, item level gating tiers rather than scaling values: https://www.pathofexile.com/forum/view-thread/693405/page/1#p6002952
 - Path of Exile, modifiers and tiers: https://pathofexile.fandom.com/wiki/Modifiers
 
----
-
 ## 2026-09-03 — The basic attack fires on the left mouse button, and WASD is the default, which supersedes two earlier entries
 
 **Affects:** `docs/Cataclysm_GDD_v2.md` (Controls and Key Bindings, and Combat
@@ -222062,8 +221979,6 @@ Turtle Beach and Dexerto guides.
 **What settled it was not research.** It was how the automatic attack felt in
 play on 2026-09-02, which is a kind of evidence the earlier entry could not have
 had.
-
----
 
 ## 2026-09-03 — Three weapon damage questions from a play test, and two of the three answers are "the design is right"
 
@@ -222220,8 +222135,6 @@ working as designed.
 - Diablo 4, attack speed mechanics: https://maxroll.gg/d4/resources/attack-speed-mechanics
 - Last Epoch, dual wield mechanics: https://devtrackers.gg/last-epoch/p/8bcd18da-dual-wield-mechanics
 - Last Epoch, damage calculation: https://maxroll.gg/last-epoch/resources/damage-explained
-
----
 
 ## 2026-09-02 — A charge shoves for 2 metres, and the audit that found it is now a test
 
@@ -228265,7 +228178,6 @@ The condition is `seconds_after_foreign_damage`, beside
 window, so the two are doing separate work rather than being two names for one
 timer.
 
----
 
 ## 2026-08-25 — A node that reads like a rule change can still be a stat, and that is worth trying first
 
@@ -228317,8 +228229,6 @@ drops any stat missing from it before anything could ask for it.
 `Cataclysm.CooldownSkipRoll` pins it, matching `Cataclysm.CritRoll`. A test
 asserting that a skill did or did not go on cooldown would otherwise pass most of
 the time and fail the rest, which is worse than failing outright.
-
----
 
 ## 2026-08-25 — A skill's health cost and a character's are added, and they are measured against different things
 
@@ -228379,8 +228289,6 @@ twice the character's whole pool to show it. **Whether reaching zero this way
 also KILLS is not established**, because the cost is taken with a direct
 attribute write rather than a gameplay effect, and the death check runs from the
 gameplay effect hook. Issue #971 carries the question and how to settle it.
-
----
 
 ## 2026-08-25 — A bonus that grows with a state counts whole steps, rounded down
 
@@ -228449,8 +228357,6 @@ onto a gameplay attribute: it would be stale the moment the next blow landed.
 `UCataclysmAbilitySystemComponent::StatForSkill` runs the pipeline again at the
 moment the stat is used, which is the only place such a bonus can be correct.
 
----
-
 ## 2026-08-25 — A timed window is named for the event that opens it, and it includes its last instant
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmStatPipeline.h` and
@@ -228505,8 +228411,6 @@ minute, and — worse — accepted a percentage written in the seconds column:
 `seconds_after_health_cost` with 35 is a thirty-five second window, which nothing
 at run time would report. `tools/generate_datatables.py` now holds a range and a
 unit description per condition.
-
----
 
 ## 2026-08-25 — "Increased damage" on a passive node means attack damage and spell damage, and not damage over time
 
@@ -228614,8 +228518,6 @@ should: a character's damage comes from the weapon in its hands, which carries a
 supplying a stat, alongside a class line, an attribute and a flat passive row. A
 rolled affix deliberately does not, because it may never roll, and an increase on
 a stat only an affix supplies really is worth nothing to most characters.
-
----
 
 ## 2026-08-25 — A passive bonus can depend on the character's state, and it is never written onto the stat
 
@@ -230370,7 +230272,6 @@ reduction, which turns a 4 second skill into one waiting 3.28 seconds.
 
 Nobody has played it.
 
----
 
 ## 2026-08-24 — A damage over time effect's stated number is per tick, not a total
 
@@ -230430,7 +230331,6 @@ real play rather than chosen to preserve a figure that came from a misreading.
 Nine of the eleven ailments state a duration of zero and zero damage, so this
 reading applies to Burn alone until #904 fills the rest in.
 
----
 
 ## 2026-08-23 — Every gear rarity drops at every difficulty tier; the cap becomes a penalty
 
@@ -231389,8 +231289,6 @@ here, unlike the projectile head, because nothing destroys a hit burst early.
 counts them and requires exactly one, on the core. A light per layer would put
 several dynamic lights on screen for a single blow.
 
----
-
 ## 2026-08-22 — The projectile head is an octahedron, not a round dot, and it is as wide as the projectile hits
 
 **Affects:** `docs/Niagara_Conventions.md` section 5A,
@@ -231431,8 +231329,6 @@ bolt is a judgement the project owner has not made yet. It was looked at in the
 sandbox at its real size and it does have a clear outline; whether it is the
 right outline for this game is a separate question.
 
----
-
 ## 2026-08-22 — The cast effect fires when the skill fires, not before it, because no skill has a cast time
 
 **Affects:** `docs/Niagara_Conventions.md` section 5, which names the shape
@@ -231466,8 +231362,6 @@ timing rather than to the asset.
 only through the player's weapon slots, so nothing an enemy does reaches this
 shape. Every other authored system takes `FXT_Enemy` under the rule that a shape
 with two casters takes the tighter distance.
-
----
 
 ## 2026-08-22 — A hit's damage type answers two questions, and they have different answers
 
@@ -231512,8 +231406,6 @@ of a colour change. Both are worse than one extra tag.
 colour, because a zone carries no skill tags of its own. Nothing measures what
 any of the effects cost — issue #547.
 
----
-
 ## 2026-08-22 — Effect colours are used at a per-emitter gain, not at the value in the table
 
 **Affects:** `docs/Niagara_Conventions.md` section 5, `docs/Cataclysm_GDD_v2.md`
@@ -231556,8 +231448,6 @@ have not moved; only the gain has.
 **Not yet judged against real play.** These numbers came from a static capture of
 a single effect on an empty floor, not from a fight. A dungeon floor is darker
 than the sandbox and has twenty creatures on it. Expect the gains to come down.
-
----
 
 ## 2026-08-22 — A melee swing gets its own effect shape, and it is the ninth
 
