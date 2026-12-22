@@ -18,9 +18,16 @@ are the kind of claim that goes quietly wrong when the design document moves:
    report happens to print.
 3. A rate multiplier preserves the gradient, which is why it is the recommended
    shape.
-4. The script's shape table agrees with the shipped `Simulation.run_days_for`.
-   Section 2 of the report recomputes walk days rather than running campaigns, so
-   it could drift from the engine and print a table that describes nothing.
+4. Every candidate is a `TuningConfig` and an `EmpireTree`, so none needs a new
+   engine mechanism.
+
+UNTIL 2026-12-21 two more checks held the script's shape table to the live
+`Simulation.run_days_for` (`test_the_shape_table_matches_the_engine` and
+`test_a_cow_level_keeps_its_doubled_walk_under_every_candidate`). That day the
+simulation began rounding a walk to the nearest whole day, the owner's rule for
+the game, while this script keeps rounding up as the record of the 2026-12-06
+sizing, so both were removed. The Cow Level's doubled walk is still checked
+against the engine itself in `sim/tests/test_engine.py`.
 
 `sim/tests/test_analysis_scripts.py` checks that the script runs and prints
 something; the conclusions live here, which is the arrangement
@@ -388,25 +395,8 @@ def test_a_rate_is_faster_than_no_tree_at_every_ordinary_depth(report):
 
 
 # --------------------------------------------------------------------------
-# Claim 4: the table describes the engine
+# Claim 4: every candidate is expressible in the engine's own fields
 # --------------------------------------------------------------------------
-
-def test_the_shape_table_matches_the_engine(report):
-    """Section 2 recomputes walk days instead of running campaigns, so it can
-    drift from `Simulation.run_days_for` and print a table about nothing.
-
-    Every shape at every quoted depth, against a real `Simulation` built from
-    that shape's own config.
-    """
-    _printed, namespace = report
-    base = namespace["BASE"]
-    for shape in namespace["SHAPES"]:
-        sim = Simulation(shape.config(base), seed=0)
-        for floors in namespace["QUOTED_DEPTHS"]:
-            adjusted = max(1, int(round(floors + shape.floor_delta)))
-            assert shape.days(floors, base) == sim.run_days_for(adjusted), (
-                f"{shape.label} at {floors} floors")
-
 
 def test_every_candidate_is_expressible_in_fields_the_engine_already_has(report):
     """The report's opening claim, and the reason no engine method is
@@ -438,18 +428,3 @@ def test_raising_the_run_day_floor_is_the_one_candidate_that_taxes_no_tree(repor
         if shape.minimum != base.run_days_min:
             continue
         assert shape.config(base).run_days_min == base.run_days_min
-
-
-def test_a_cow_level_keeps_its_doubled_walk_under_every_candidate(report):
-    """No candidate overrides an engine method, so every one of them inherits
-    the rule in `_walk_days` that a Cow Level's time "is doubled and cannot be
-    reduced". Checked rather than assumed, because a candidate that reached the
-    walk time by overriding `run_days_for` on a subclass would silently apply
-    itself to the one sub-type the design exempts."""
-    _printed, namespace = report
-    base = namespace["BASE"]
-    for shape in namespace["SHAPES"]:
-        sim = Simulation(shape.config(base), seed=0)
-        adjusted = max(1, int(round(30 + shape.floor_delta)))
-        assert sim._walk_days(adjusted, "Cow Level") == adjusted * 2
-        assert sim._walk_days(adjusted, "None") == shape.days(30, base)

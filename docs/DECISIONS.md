@@ -2,6 +2,139 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Dungeons with the same days left are listed, and removed by city upgrades, in the order they arrived
+
+**SAID FIRST.**
+- **Nobody has played it.**
+- **Built and run in Unreal on 2026-12-21**, in one window with the entry below, which holds the counts and the times.
+- **The guard proof.** With the order of arrival taken out of `SortSoonestFirst`, `Cataclysm.TiedDungeons.` failed all
+  three of its tests; with it back, all three passed. In that broken build the city screen listed the three tied dungeons
+  last arrival first, the upgrade removed the second to arrive, and the cleanse left the first standing.
+- **It follows from the entry below.** Timers became whole days there, so two dungeons on one city now often have the
+  same days left. Before that a tie was rare.
+
+**WHAT WAS DECIDED.** The coordinating session ruled it on 2026-12-21, on this session's proposal. It is not the owner's
+ruling and no genre research was done for it. Until this, three places sorted dungeons by days left alone with an engine
+sort that does not keep tied items in the order they came: read from its code, three tied dungeons A, B, C come out as
+B, C, A.
+
+**WHAT CHANGED.**
+- `UCataclysmEmpireRun::SortSoonestFirst` puts dungeons in the order they resolve, and tied dungeons in the order of
+  their identifiers. That is the order they arrived on the map, because `NextDungeonId` only counts up. A Quest dungeon
+  that moved to another city keeps its identifier, so it counts from when it first arrived.
+- The city screen's list, the city upgrade that removes a share of a city's dungeons, and the cleanse all read it. Each
+  held its own copy of the sort. The empire tree's removal (`TheWarlordsDungeonOn`) already took the first to arrive.
+- `FCataclysmDungeon::WalkDaysPerFloor` is removed. Only tests read it. They read the stored walk now, and two checks
+  that repeated the one beside them are gone. What an unset walk costs is held by the test in
+  `CataclysmEmpireTreeWalkTests.cpp` that walks 12 floors with nothing stored.
+
+**NOT CHANGED.** A dungeon from a save made before whole-day timers keeps its fraction, so two such dungeons that show the
+same whole days can still differ by part of a day, and the sooner one is first.
+
+**TESTS.** `Cataclysm.TiedDungeons.`, three tests, each with three dungeons tied: the city screen's list, the removal of a
+quarter of four, and the cleanse's half of three.
+
+---
+
+## 2026-12-21 — A dungeon's walk and its timer are whole days: the walk is rounded to the nearest day where it is worked out, each floor is charged whole days, a new timer is rounded where it is rolled, and no day figure is printed with a fraction
+
+**SAID FIRST.**
+- **Nobody has played it.**
+- **Built and run in Unreal on 2026-12-21, at e43b66fe8**, in one window for this entry and the one above. Every step
+  matched what was registered before it:
+
+  | Step | Result | Time |
+  |---|---|---|
+  | Full build | 111 files compiled | 7 min 5 s |
+  | Ten test groups | "263 tests performed, 263 succeeded, 0 failed" | 3 min 47 s |
+  | Three guard proofs | each failed exactly the tests predicted, and passed once restored | 2 min 46 s |
+  | Whole run, four editors | "8116 tests performed, 8116 succeeded, 0 failed", "1470 written and deleted, 0 left behind", every declared test reported | 6 min 58 s |
+
+  104 of those tests skipped part of what they check.
+- **The guard proofs of this entry.** The third is in the entry above.
+  - The walk and a new timer left unrounded, in one build: `AReducedWalkIsRoundedToTheNearestWholeDay`,
+    `NoWalkFigureReachesTheScreenWithAFraction` and `ARolledTimerIsWholeAndTheScreenShowsTheDayItBites` failed. 14,198 of
+    14,520 walks had a fraction, and 24 of 40 timers showed a day other than the one they bit on.
+  - Every floor charged the walk's days divided by its floors, rounded up:
+    `EveryFloorIsChargedWholeDaysAndAWalkSpendsTheFigureShown` and `AWalkReducedBelowADayStillCostsOne` failed.
+- **Python, on this desktop:** the 617 test files that read this branch or development's changes, at 96cc3b923: 11,560
+  passed, 10 skipped, 0 failed. e43b66fe8 adds the parallel Unreal test tool to that commit. The tests that read what it
+  added were stopped before they finished, so the pull request's own run is the first of the two together.
+- **A TIMER WHOSE FRACTION WAS BELOW A HALF NOW BITES A DAY SOONER.** The clock bit on the first whole day at or after
+  the timer, so a timer of 12.3 days bit on day 13 while the screens printed "12". It is now rolled as 12 and bites on
+  day 12. A fraction of a half or more bites on the same day as before.
+- **Nothing rounds a loaded save.** A timer already in one keeps its fraction until that dungeon resolves. A part of a
+  day already spent stays on the run's clock for the rest of that run and never becomes a day, because only whole days
+  are added to it now.
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, verbatim: "for some reason i'm getting dungeon walk times of decimals. We've been
+over this, you can't have .x of a day. It's either a day or it isn't. So we need to fix that. It's from the run time
+reductions, but it needs to round to the nearest whole number." The coordinating session ruled the same day that the
+timers are rounded too, that the simulation's walk follows the game, and that each floor is charged whole days.
+
+**THE RULE IS THE OWNER'S, NOT DERIVED FROM RESEARCH.** No genre research was done for this entry. A half rounds up,
+because `FMath::RoundToFloat` is the floor of the figure plus a half.
+
+**WHAT CHANGED.**
+- `UCataclysmDayClock::WholeDays` gives the nearest whole day, never below 0. It is the one place the rounding is
+  written.
+- `UCataclysmEmpireRun::EffectiveWalkDaysFor` rounds the reduced walk before its minimum (half the base floors, at least
+  1). The empire tree's share nodes (Pacing, Rapid Descent, Fleet Footed) were the only source of a fraction; the flat
+  nodes and the city upgrade remove whole days.
+- `UCataclysmEmpireRun::WalkDaysForFloor` replaces `WalkDaysPerFloorFor`. It charges the floor just reached its whole
+  share of the walk, spread so the floors of a whole walk add up to exactly the figure shown. A float rate's floors did
+  not add up exactly, and `UCataclysmDayClock::TakeAWholeDay` carried the remainder into the next walk. Its only caller
+  in game code is `UCataclysmEmpireRun::SpendFloorTime`, which the game mode now calls with whole days.
+- `UCataclysmSurgeScheduler::MakeDungeon` rounds the jittered timer where it is rolled.
+- **Two empire tree rewards read the rounded walk**, because they read `EffectiveWalkDaysFor`. The days a walk was
+  shortened by, which Speed Runner and Efficiency Premium count in whole days, are now the default walk less the figure
+  on the screen: a 20-day walk cut to 10.4 counts 10 days removed, where it counted 9. A walk that rounds to its minimum
+  now is at its minimum for One-Day Specialist, so 10.4 against a minimum of 10 doubles, where it did not.
+- **Two dungeons on one city now often have the same days left**, because timers are whole. The city screen's order and
+  the upgrades that remove the soonest dungeons took tied dungeons in an order nothing stated. The entry above changes
+  that, in the same pull request.
+- The map's walk text prints whole days; its surge label reads the status bar's whole figure
+  (`UCataclysmEmpireStatusBar::DaysToNextSurgeIn`), so the two cannot differ by a day; two debug lines print whole days.
+- **The simulation's `run_days_for` rounds to the nearest whole day, at least 1.** It rounded up until this entry.
+  `experiments.py` was not run.
+- **The design document's paragraph on a floor's starting rate states the whole-day rule and the shortest walk**, half
+  the starting depth. It still said an invested player could run a fifty floor dungeon "in a couple of days", which the
+  owner's ruling of 2026-12-17 had ended. `game/README.md` and the comments that said a floor costs part of a day are
+  corrected with it.
+
+**THE TWO EXPLORER ANALYSIS SCRIPTS KEEP ROUNDING UP**, as records of the 2026-12-06 sizing of the walk-time nodes
+(`sim/analyse_explorer_rate.py`, `sim/analyse_explorer_shape.py`), and are unchanged. Moving them to the new rounding
+would move their recorded conclusions: the multiplier window's lower bound from x0.125 to x0.1875, and the per-point
+values inside it from 0.025 and 0.03 to 0.025 alone. Three tests whose only job was to hold the scripts' walk formula to
+the live simulation are removed, by the coordinating session's ruling of 2026-12-21, because from this entry the two
+differ by design:
+- `sim/tests/test_explorer_rate.py::test_the_scripts_walk_days_match_the_shipped_engine`
+- `sim/tests/test_explorer_shape.py::test_the_shape_table_matches_the_engine`
+- `sim/tests/test_explorer_shape.py::test_a_cow_level_keeps_its_doubled_walk_under_every_candidate`
+
+The scripts' conclusion tests are unchanged and pass. **The shipped walk-node values do not depend on this**: 0.01 a point
+for Pacing, 0.025 for Rapid Descent and 0.12 for Fleet Footed are the empire tree's own data.
+
+**NOT CHANGED.**
+- The simulation's resolve timers keep their fractions.
+- `UCataclysmEmpireRun::AddDungeon`'s default timer is `ResolveDaysFor(floors)`, unrounded. Every path in the game sets
+  the rolled timer straight after, so no game timer keeps it.
+- Forge days, city upgrade build days, respec and death days were already whole.
+
+**TESTS.**
+- `Cataclysm.WholeDayWalk.`, five tests: a reduced walk is rounded to the nearest day (8.4 to 8, 7.5 to 8); a walk
+  reduced below a day costs 1; every floor is charged whole days and a whole walk spends the figure shown; no walk
+  figure has a fraction, over 14,520 combinations of the walk nodes; a rolled timer is whole and the screen shows the day
+  it bites.
+- The surge, rift, empire tree walk, empire screen and city screen tests that expected fractions now expect whole days.
+- `tools/tests/test_day_figures_are_whole_on_screen.py`: no format string in game code prints a figure with decimal
+  places followed straight after by "day" or "days". On its first run it found one game line, the run's description of
+  its dungeons ("%.1f days until it resolves"), changed here; the walk console command's "%.1f days" was changed before
+  the check was written.
+- `sim/tests/test_engine.py`: the simulation rounds to the nearest (7.5 to 8, 8.4 to 8, 5.6 to 6) and never below 1.
+
+---
+
 ## 2026-12-21 — A whole Unreal test run is divided between 4 editors by pieces of test names, and fails unless every test ran exactly once
 
 **SAID FIRST.**

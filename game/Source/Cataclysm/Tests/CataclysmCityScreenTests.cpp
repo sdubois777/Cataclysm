@@ -1183,10 +1183,11 @@ bool FCataclysmCityScreenWalkTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Run->ChangeTreeBonuses(Held);
-	Check(TEXT("Pacing and Fleet Footed"), { TEXT("walk 17.5 days"), TEXT("walk 11.1 days"), TEXT("walk 23.9 days") });
+	// IN WHOLE DAYS SINCE THE OWNER'S RULE OF 2026-12-21: 17.51, 11.14 and 23.88, rounded to the nearest day.
+	Check(TEXT("Pacing and Fleet Footed"), { TEXT("walk 18 days"), TEXT("walk 11 days"), TEXT("walk 24 days") });
 	TestEqual(TEXT("the ordinary line in full, its days until it bites unmoved"),
 			  UCataclysmCityScreenLayout::DungeonLinesFor(Run, CityId)[0],
-			  FString(TEXT("22 floors, walk 17.5 days, 9 days until it bites")));
+			  FString(TEXT("22 floors, walk 18 days, 9 days until it bites")));
 	return true;
 }
 

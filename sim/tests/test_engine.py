@@ -69,6 +69,26 @@ class TestFixedDesignRules:
         for floors in (1, 15, 60):
             assert sim.run_days_for(floors) >= 1
 
+    def test_a_reduced_walk_rounds_to_the_nearest_whole_day(self):
+        """The owner, 2026-12-21: a walk is whole days, rounded to the nearest.
+
+        0.75 of 10 floors is 7.5, exact in binary, and rounds up to 8; 0.7 of 12
+        is 8.4 and rounds down to 8, where rounding up gave 9; 0.7 of 8 is 5.6
+        and rounds up to 6. The game rounds the same way
+        (`UCataclysmDayClock::WholeDays`).
+        """
+        def days(mult, floors):
+            cfg = TuningConfig().with_tree(EmpireTree(name=f"m{mult}", run_days_mult=mult))
+            return Simulation(cfg, seed=0).run_days_for(floors)
+
+        assert days(0.75, 10) == 8
+        assert days(0.7, 12) == 8
+        assert days(0.7, 8) == 6
+
+    def test_a_walk_reduced_below_a_day_costs_one(self):
+        cfg = TuningConfig().with_tree(EmpireTree(name="steep", run_days_mult=0.3))
+        assert Simulation(cfg, seed=0).run_days_for(1) == 1
+
     def test_flat_day_reduction_shortens_runs(self):
         plain = Simulation(TuningConfig(), seed=0).run_days_for(30)
         cfg = TuningConfig().with_tree(EmpireTree(name="fast", run_days_flat=10))

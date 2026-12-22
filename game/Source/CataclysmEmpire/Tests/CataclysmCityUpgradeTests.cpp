@@ -233,7 +233,7 @@ bool FCataclysmCityUpgradeWhichAreBuiltTest::RunTest(const FString& Parameters)
 	// where that is written down. `DungeonFloorsFewer` buys speed by giving up
 	// depth, reward and resolve time; `DungeonWalkDaysFewer` buys speed and gives
 	// up none of them, which is what lets an invested player run a fifty floor
-	// dungeon in two days. Both are built and neither replaces the other.
+	// dungeon in as few as 25 days. Both are built and neither replaces the other.
 	TestTrue(TEXT("fewer floors is built"),
 			 UCataclysmCityUpgradeRules::IsBuilt(
 				 ECataclysmCityUpgradeEffect::DungeonFloorsFewer));
