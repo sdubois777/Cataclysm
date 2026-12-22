@@ -51,7 +51,7 @@ root. Neither takes the Unreal lock, so another session may be using the engine:
 
 ```
 python tools/compile_check.py          # what this branch changes since it left origin/development
-python tools/compile_check.py --all    # every file; it took 274 seconds on 2026-12-21
+python tools/compile_check.py --all    # every file; some minutes
 ```
 
 It makes the generated headers, puts the source files into the groups

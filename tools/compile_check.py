@@ -2,7 +2,7 @@
 
     python tools/compile_check.py                     what this branch changes since it left origin/development
     python tools/compile_check.py --since HEAD~1      what has changed since a commit
-    python tools/compile_check.py --all               every file, about 4 minutes
+    python tools/compile_check.py --all               every file, some minutes
     python tools/compile_check.py --only ForgeTests   the groups that hold a source file with this in its path
 
 WHEN TO USE IT. Before asking for a turn on the machine's one Unreal Engine. On 2026-12-21 four compile faults in new tests
@@ -11,8 +11,8 @@ that followed passed at once.
 
 WHAT IT DOES. It makes the generated headers with Unreal Header Tool in a folder of its own, puts the source files into the
 same groups as UnrealBuildTool, and has cl.exe read each group with `/Zs`, which checks and writes nothing. It takes neither the
-Unreal lock nor UnrealBuildTool's, starts no editor and changes no file git knows. Two compilers run at a time, below normal
-priority, and one check at a time on this machine: a second one waits.
+Unreal lock nor UnrealBuildTool's, starts no editor and changes no file git knows. Two compilers run at a time, at the lowest
+priority, so that a build beside it goes first. One check runs at a time on this machine: a second one waits.
 
 WHAT IT NEEDS. One checkout on this machine that has been built: its compiler options and its precompiled header of the engine
 are read. This checkout's own build is taken when there is one, then the main checkout's, then the newest other one.
@@ -53,8 +53,8 @@ FEWEST = 32  # a module with fewer source files is not grouped
 #: How often a check that waits for another one looks again.
 WAIT_SECONDS = 5
 
-#: Below normal priority and without a window, which only Windows has.
-QUIET = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+#: The lowest priority, because a build's own compilers already run below normal; and without a window. Only Windows has both.
+QUIET = getattr(subprocess, "IDLE_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 MARKUP = re.compile(r"^\s*(?:UCLASS|USTRUCT|UENUM|UINTERFACE|UDELEGATE)\b", re.M)
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)
