@@ -98,7 +98,7 @@ skin its mesh is saved with, the third of the pack's three; nobody has chosen be
 hand, 187.6 cm tall; its triangles were not counted. Its section below says how it was read.
 
 **The Void's Voidling wears `Dusk_Minions/Meshes/Minion_Lane_Melee_Dusk`** (step 5b of the Void plan, 2026-12-21), the
-Imp's own minion in the pack's Dusk colours, at 0.7 of the size it was authored. No other creature wears a Dusk minion.
+pack's Dusk version of the minion the Imp wears, at 0.7 of the size it was authored. No other creature wears a Dusk minion.
 Its triangles and bones were not counted.
 
 ### Three of these models carry cloth, and no enemy simulates it
@@ -1257,11 +1257,14 @@ skeleton the Imp's clips are made for, `Minion_Lane_Core_Skeleton`, and the pack
 the moments the swipes connect, are the Imp's above; nothing was measured again.
 
 **It is worn at 0.7 of the size it was authored, a judgement**, so that a voidling reads as smaller than an Imp, which
-wears the same minion in the Dawn colours at full size. The Imp's mesh is 175.9 cm tall, and the Dusk one is taken to be
-the same, which nobody has measured: that makes a voidling 123 cm. A smaller body takes a shorter stride, so its walk at
-650 cm/s plays at 650 ÷ (382.6 × 0.7) = 2.427, under the ceiling of 2.50. Below 0.68 it would need more than the ceiling
-and its feet would slide; `CataclysmVoidlingCharacter.h` does not compile then. Its shoulders are 44.5 cm across at that
-size, narrower than the 60 cm its designed body radius gives it, which is the Imp's.
+wears the pack's Dawn minion at full size. **The Dusk mesh is 171.5 cm tall as authored**, 4.4 cm less than the Imp's: the
+test `Cataclysm.Voidling.ItWearsTheDuskMinionAndHidesThePlaceholder` measured it in the editor on 2026-12-21. So a voidling
+stands 120 cm. Its capsule was made from the Imp's height before that and is 123 cm tall.
+
+A smaller body takes a shorter stride, so its walk at 650 cm/s plays at 650 ÷ (382.6 × 0.7) = 2.427, under the ceiling of
+2.50. Below 0.68 it would need more than the ceiling and its feet would slide; `CataclysmVoidlingCharacter.h` does not
+compile then. The Imp's shoulders, 63.5 cm across, would be 44.5 cm at that size, narrower than the 60 cm the designed body
+radius gives both creatures; nobody has measured the Dusk mesh's.
 
 **Nobody has seen it in the game.**
 

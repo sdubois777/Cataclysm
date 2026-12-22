@@ -345,9 +345,10 @@ stands out farthest:
 ## 2026-12-21 — The Voidling, the Void's second creature: small and fast, it clings to the player and weakens them until they stand in light; a Void dungeon's floors place three together and have three lights of their own
 
 **SAID FIRST.**
-- **Not built in Unreal when this was written**, and no automation test had run. The compiler had read every changed C++
-  file without a complaint, and Python tests that read the source had passed.
-- **Nobody has seen it.** Its body and its clips were read from the art pack's files, with no editor and nothing drawn in the
+- **Run in Unreal once when this was written**, at 15fb49d05, which holds the second joined branch of that day as well: 166
+  tests, all passed, the 13 new ones among them. The whole Unreal suite had not run with it, and no guard proof had been
+  made.
+- **Nobody has seen it.** A test loaded its body and its clips from the art pack and measured them; nothing was drawn in the
   game. A voidling that clings is not drawn on the player: it is gone from the floor, and the panel and an arrow say so.
 - **One judgement of 2026-09-25 is replaced**, the one that a voidling is an Imp carrying a flag ("Void Parasite: a creature
   the player kills leaves a voidling one time in ten", below). It is a creature of its own now, and that flag is gone.
@@ -389,8 +390,8 @@ raised it (`ACataclysmDungeonGameMode::ClassToRestore`).
 **JUDGEMENTS OF THE WRITING SESSION, each labelled as one.**
 - **A voidling that flees in fear does not cling either.** A creature in fear makes no attack in this game, and one that ran
   from the player and clung to them on the way would be an exception to that.
-- **It is worn at 0.7 of the minion's size**, so that it reads as smaller than an Imp, which wears the same minion in other
-  colours. That is almost as small as its walk allows (`game/docs/enemy-source-assets.md`).
+- **It is worn at 0.7 of the minion's size**, so that it reads as smaller than an Imp, which wears the same pack's Dawn
+  minion at full size. That is almost as small as its walk allows (`game/docs/enemy-source-assets.md`).
 - **No floor rule picks a voidling for a part**: not as the floor's medic or its Commander, a leader of morale, a bearer of a
   Soul Chain or of a seal, a Plague Harbinger, the Plaguebearer or half of a Blood Bond. A voidling leaves the floor without
   dying when it clings, so a part that ends with its holder's death would not end, and what such a death pays could not be
