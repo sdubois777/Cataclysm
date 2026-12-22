@@ -3205,9 +3205,10 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		FVector Way = Targets.IsEmpty() || !Targets[0] ? AimDirection() : Targets[0]->GetActorLocation() - Apex;
 		Way.Z = 0.0f;
 		DrawItsOwnEffects(ECataclysmVisualMoment::Way, Apex, Apex + Way.GetSafeNormal() * ScaledRadiusCm());
-		for (const AActor* Target : Targets)
+		// `Landed` AND NOT `BlowLandedOn`, whose record the blows since the swing's own have emptied.
+		for (const AActor* Target : Landed)
 		{
-			if (BlowLandedOn(Target))
+			if (IsValid(Target))
 			{
 				DrawItsOwnEffects(ECataclysmVisualMoment::Hit, Target->GetActorLocation(), Target->GetActorLocation(),
 								  Target);
