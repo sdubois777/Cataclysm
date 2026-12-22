@@ -10761,6 +10761,7 @@ bool UCataclysmMovementSkill::CanBeRelocatedByARow(const AActor* Target)
 void UCataclysmMovementSkill::CarryEnemiesTo(const FVector& From, const FVector& To)
 {
 	EnemiesCarried.Reset();
+	CarriedFrom.Reset();
 	AActor* Self = Avatar();
 	UWorld* World = GetWorld();
 	// A RETURN'S ROW OR A LEAP'S: each answers nought for the other mode. OR THE SKILL'S OWN RADIUS, for a blink
@@ -10823,9 +10824,31 @@ void UCataclysmMovementSkill::CarryEnemiesTo(const FVector& From, const FVector&
 			Creature->NoteDisplaced();
 		}
 		EnemiesCarried.Add(Enemy);
+		CarriedFrom.Add(Was);
 	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' carried %d of %d enemies to its mark."), *SkillName,
 		   EnemiesCarried.Num(), Carried.Num());
+}
+
+void UCataclysmMovementSkill::PutTheCarriedBack()
+{
+	for (int32 Index = 0; Index < EnemiesCarried.Num() && Index < CarriedFrom.Num(); ++Index)
+	{
+		AActor* Enemy = EnemiesCarried[Index].Get();
+		if (!IsValid(Enemy))
+		{
+			continue;
+		}
+		const FVector Was = Enemy->GetActorLocation();
+		Enemy->TeleportTo(CarriedFrom[Index], Enemy->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true);
+		UCataclysmMovement::NoteRelocatedInstantly(Enemy, Was);
+		if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy))
+		{
+			Creature->NoteDisplaced();
+		}
+	}
+	EnemiesCarried.Reset();
+	CarriedFrom.Reset();
 }
 
 const TCHAR* UCataclysmMovementSkill::MovementSwapsWithTargetStat = TEXT("movement_swaps_with_target");
@@ -11437,89 +11460,98 @@ void UCataclysmMovementSkill::ActivateAbility(
 		CarryEnemiesTo(Start, End);
 	}
 
+	// WHO THE ARRIVAL STRIKES, on the line or round the ends from `Start` to `End`, and the allies it reaches. Asked
+	// here, before the move, and again after it only when a wall stopped the move short of `End` (2026-12-21, below).
 	TArray<AActor*> Targets;
-	switch (Params.MovementMode)
-	{
-	case ECataclysmMovementMode::Charge:
-		// "Barrelling through any enemies in your path": everything on the line.
-		Targets = UCataclysmTargeting::FindEnemiesInLine(
-			GetWorld(), Self, Start, End, ScaledRadiusCm(), Params.MaxTargets);
-		break;
-
-	case ECataclysmMovementMode::Swap:
-		// "HELLFIRE ERUPTS AT BOTH ENDS OF THE TRADE, SETTING ALIGHT
-		// EVERYTHING NEAR EITHER POINT." Word for word the same search a blink
-		// makes, so it shares the branch rather than copying it: two circles,
-		// merged, and nothing in between.
-	case ECataclysmMovementMode::Blink:
-		// "Enemies at the point you left and the point you arrive": both ends,
-		// nothing between. Gathered from both and merged, because an enemy
-		// standing between the two circles is hit by neither and one standing in
-		// both must still only be hit once.
-		//
-		// AND ONLY WHERE IT LANDS, FOR A ROW THAT LAUNCHES IT FORWARD: "its blast goes off where you land"
-		// (WAR-2HXB-M-5, 2026-12-12). The circle it left is not searched.
-		if (!bForwardThroughEnemies)
-		{
-			Targets = UCataclysmTargeting::FindEnemiesInSphere(
-				GetWorld(), Self, Start, ScaledRadiusCm());
-		}
-		for (AActor* Far : UCataclysmTargeting::FindEnemiesInSphere(
-				GetWorld(), Self, End, ScaledRadiusCm()))
-		{
-			Targets.AddUnique(Far);
-		}
-		break;
-
-	case ECataclysmMovementMode::Recall:
-		// "THE IMAGE BURSTS AS YOU ARRIVE, SETTING ALIGHT EVERYTHING WITHIN 3
-		// METERS": the arrival only, which is the same search the Leap below
-		// makes. Named here rather than left to fall through, because a mode
-		// reaching `default` by accident is exactly what issue #1139 was about
-		// -- Recall, Flicker and Swap all silently ran the Leap code, and two of
-		// those were wrong.
-	case ECataclysmMovementMode::Leap:
-	default:
-		// "Slam down, dealing damage in a 5 meter radius on impact": where it
-		// lands only. Nothing under the arc is touched.
-		//
-		// AND ROUND WHERE IT LEFT FOR A LEAP A ROW SENDS BACKWARD: "looses its bolt at the nearest enemy to where you
-		// left" (DTH-XB-M-3, 2026-12-14). Searched now, before the move, so the character still stands at `Start`.
-		Targets = UCataclysmTargeting::FindEnemiesInSphere(
-			GetWorld(), Self, LeapsBackward() ? Start : End, ScaledRadiusCm(), Params.MaxTargets);
-		break;
-	}
-
-	// A STRIDE THAT SWAPPED STRIKES THE ENEMY IT SWAPPED WITH AND NO OTHER, where the character stood (DTH-SW-M-5,
-	// 2026-12-14): "cutting and Crippling it where you stood".
-	if (SwappedTarget)
-	{
-		Targets = {SwappedTarget};
-	}
-
-	// A VAULT STRIKES THE ENEMY IT WENT OVER, whether or not the landing circle reaches it (DTH-SPR-M-4, 2026-12-14).
-	if (Vaulted)
-	{
-		Targets.AddUnique(Vaulted);
-	}
-
-	// AND EVERY ALLY INSIDE THE SAME LINE OR SPHERE, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15, for
-	// "Your AOE skills deal 50%-75% of their damage to nearby allies as well as enemies" (R2, R3): the Charge's line
-	// and the Leap's and the Recall's sphere where they land, and NO OTHER MODE, because the ruling names those two
-	// sites and no point-blank skill is a blink or a trade. Found before the move, as the enemies are.
 	TArray<AActor*> Allies;
-	if (AreaShareOnAlliesPercent() > 0.0f)
+	const auto FindWhoIsStruck = [&]()
 	{
-		if (Params.MovementMode == ECataclysmMovementMode::Charge)
+		Targets.Reset();
+		Allies.Reset();
+		switch (Params.MovementMode)
 		{
-			Allies = UCataclysmAreaShareOnAllies::AlliesInLine(GetWorld(), Self, Start, End, ScaledRadiusCm());
+		case ECataclysmMovementMode::Charge:
+			// "Barrelling through any enemies in your path": everything on the line.
+			Targets = UCataclysmTargeting::FindEnemiesInLine(
+				GetWorld(), Self, Start, End, ScaledRadiusCm(), Params.MaxTargets);
+			break;
+
+		case ECataclysmMovementMode::Swap:
+			// "HELLFIRE ERUPTS AT BOTH ENDS OF THE TRADE, SETTING ALIGHT
+			// EVERYTHING NEAR EITHER POINT." Word for word the same search a blink
+			// makes, so it shares the branch rather than copying it: two circles,
+			// merged, and nothing in between.
+		case ECataclysmMovementMode::Blink:
+			// "Enemies at the point you left and the point you arrive": both ends,
+			// nothing between. Gathered from both and merged, because an enemy
+			// standing between the two circles is hit by neither and one standing in
+			// both must still only be hit once.
+			//
+			// AND ONLY WHERE IT LANDS, FOR A ROW THAT LAUNCHES IT FORWARD: "its blast goes off where you land"
+			// (WAR-2HXB-M-5, 2026-12-12). The circle it left is not searched.
+			if (!bForwardThroughEnemies)
+			{
+				Targets = UCataclysmTargeting::FindEnemiesInSphere(
+					GetWorld(), Self, Start, ScaledRadiusCm());
+			}
+			for (AActor* Far : UCataclysmTargeting::FindEnemiesInSphere(
+					GetWorld(), Self, End, ScaledRadiusCm()))
+			{
+				Targets.AddUnique(Far);
+			}
+			break;
+
+		case ECataclysmMovementMode::Recall:
+			// "THE IMAGE BURSTS AS YOU ARRIVE, SETTING ALIGHT EVERYTHING WITHIN 3
+			// METERS": the arrival only, which is the same search the Leap below
+			// makes. Named here rather than left to fall through, because a mode
+			// reaching `default` by accident is exactly what issue #1139 was about
+			// -- Recall, Flicker and Swap all silently ran the Leap code, and two of
+			// those were wrong.
+		case ECataclysmMovementMode::Leap:
+		default:
+			// "Slam down, dealing damage in a 5 meter radius on impact": where it
+			// lands only. Nothing under the arc is touched.
+			//
+			// AND ROUND WHERE IT LEFT FOR A LEAP A ROW SENDS BACKWARD: "looses its bolt at the nearest enemy to where
+			// you left" (DTH-XB-M-3, 2026-12-14). Round `Start`, wherever the leap ends.
+			Targets = UCataclysmTargeting::FindEnemiesInSphere(
+				GetWorld(), Self, LeapsBackward() ? Start : End, ScaledRadiusCm(), Params.MaxTargets);
+			break;
 		}
-		else if (Params.MovementMode == ECataclysmMovementMode::Leap
-				 || Params.MovementMode == ECataclysmMovementMode::Recall)
+
+		// A STRIDE THAT SWAPPED STRIKES THE ENEMY IT SWAPPED WITH AND NO OTHER, where the character stood (DTH-SW-M-5,
+		// 2026-12-14): "cutting and Crippling it where you stood".
+		if (SwappedTarget)
 		{
-			Allies = UCataclysmAreaShareOnAllies::AlliesInSphere(GetWorld(), Self, End, ScaledRadiusCm());
+			Targets = {SwappedTarget};
 		}
-	}
+
+		// A VAULT STRIKES THE ENEMY IT WENT OVER, whether or not the landing circle reaches it (DTH-SPR-M-4,
+		// 2026-12-14).
+		if (Vaulted)
+		{
+			Targets.AddUnique(Vaulted);
+		}
+
+		// AND EVERY ALLY INSIDE THE SAME LINE OR SPHERE, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15,
+		// for "Your AOE skills deal 50%-75% of their damage to nearby allies as well as enemies" (R2, R3): the Charge's
+		// line and the Leap's and the Recall's sphere where they land, and NO OTHER MODE, because the ruling names
+		// those two sites and no point-blank skill is a blink or a trade. Found when the enemies are.
+		if (AreaShareOnAlliesPercent() > 0.0f)
+		{
+			if (Params.MovementMode == ECataclysmMovementMode::Charge)
+			{
+				Allies = UCataclysmAreaShareOnAllies::AlliesInLine(GetWorld(), Self, Start, End, ScaledRadiusCm());
+			}
+			else if (Params.MovementMode == ECataclysmMovementMode::Leap
+					 || Params.MovementMode == ECataclysmMovementMode::Recall)
+			{
+				Allies = UCataclysmAreaShareOnAllies::AlliesInSphere(GetWorld(), Self, End, ScaledRadiusCm());
+			}
+		}
+	};
+	FindWhoIsStruck();
 
 	// The ground is left BEFORE the move for a blink, because Emberstep burns
 	// "both points", and the point left behind stops being the caster's position
@@ -11591,6 +11623,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 		bHollowStep || bForwardThroughEnemies || bPloughs || bClearsBodies || !EnemiesCarried.IsEmpty();
 	// AND A GRAVE SWAP'S HALF THE SAME WAY, its fit asked by `UCataclysmNecromancerArmy::ChooseGraveSwapPartner`.
 	// AND PALE STRIDE'S SWAP'S HALF, its fit asked by `FitInEachOthersPlaces` (DTH-SW-M-5, 2026-12-14).
+	bool bStoppedByAWall = false;
 	if (Params.MovementMode == ECataclysmMovementMode::Swap || bGraveSwapped || SwappedTarget)
 	{
 		// THE CASTER'S HALF OF THE EXCHANGE: unswept, and unchecked because `ChooseTradePartner` asked the fit.
@@ -11609,7 +11642,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 		{
 			PassThroughEnemies(true);
 		}
-		UCataclysmMovement::MoveWithoutSticking(Self, End - Self->GetActorLocation());
+		bStoppedByAWall = UCataclysmMovement::MoveWithoutSticking(Self, End - Self->GetActorLocation());
 		ArrivedAt = Self->GetActorLocation();
 		if (bThroughEnemies)
 		{
@@ -11618,6 +11651,36 @@ void UCataclysmMovementSkill::ActivateAbility(
 		}
 	}
 	ArrivedAt = Self->GetActorLocation();
+
+	// A MOVE THAT A WALL STOPPED SHORT ENDS WHERE THE CHARACTER STANDS, AND SO DOES ALL THAT ITS ARRIVAL DOES: the
+	// circle a leap, a blink and a return strike, the line of a charge, the allies either reaches, the minions it
+	// explodes, and the enemies a leap or a return carries. Corrected 2026-12-21, ordered by the coordinating session.
+	// UNTIL THEN all of that was round the point AIMED AT, so an enemy behind the wall was struck and one beside the
+	// character was not.
+	//
+	// ONLY THEN: the search above is made again and nothing else is touched, so a move that nothing stops strikes whom
+	// it always struck, and so does one that a body stops. WHAT IS LEFT WHERE IT BEGAN STAYS THERE: a blink's first
+	// circle, a backward leap's, the ground and the trap at the point left.
+	if (bStoppedByAWall)
+	{
+		End = ArrivedAt;
+		// THE ENEMIES IT CARRIED FIRST, so that the search finds them where they are put down.
+		if (Params.MovementMode == ECataclysmMovementMode::Leap
+			|| Params.MovementMode == ECataclysmMovementMode::Recall)
+		{
+			PutTheCarriedBack();
+			CarryEnemiesTo(Start, End);
+		}
+		// A VAULT THE WALL STOPPED BEFORE ITS ENEMY WENT OVER NOBODY. A whole one lands `VaultsOverCm` past the enemy,
+		// so one that ends farther from it than that, or with the wall between the two, never reached it.
+		if (Vaulted && (FVector::Dist2D(End, Vaulted->GetActorLocation()) > VaultsOverCm()
+						|| !UCataclysmMovement::CanSee(Self, Vaulted)))
+		{
+			Vaulted = nullptr;
+			VaultedOver.Reset();
+		}
+		FindWhoIsStruck();
+	}
 
 	// AND A TRADE SAYS WHO WENT WHERE, so a playtest's log shows whether the two exchanged places. Issue #2792:
 	// the owner's log held a cost line for each of 18 casts and nothing that said where anyone ended.
@@ -12747,7 +12810,7 @@ void UCataclysmMovementSkill::LeapOnOnce()
 	FVector To = Next->GetActorLocation();
 	To.Z = SelfWas.Z;
 	PassThroughEnemies(true);
-	UCataclysmMovement::MoveWithoutSticking(Self, To - SelfWas);
+	const bool bStoppedByAWall = UCataclysmMovement::MoveWithoutSticking(Self, To - SelfWas);
 	PassThroughEnemies(false);
 	StepOutOfEnemies(SelfWas);
 	ArrivedAt = Self->GetActorLocation();
@@ -12757,10 +12820,14 @@ void UCataclysmMovementSkill::LeapOnOnce()
 
 	// THE SLAM: the leap's own radius where it landed, at 70% of the first slam's figure, leaving out what an earlier slam
 	// of this use struck unless the skill can shotgun. THE ENEMY IT LEAPT TO IS SLAMMED whether or not the circle reaches
-	// its centre, as a vaulted enemy is.
+	// its centre, as a vaulted enemy is, UNLESS A WALL STOPPED THE LEAP BEFORE IT: then the circle alone says who is
+	// struck (2026-12-21, as `ActivateAbility` says).
 	TArray<AActor*> Slammed =
 		UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, ArrivedAt, ScaledRadiusCm(), Params.MaxTargets);
-	Slammed.AddUnique(Next);
+	if (!bStoppedByAWall)
+	{
+		Slammed.AddUnique(Next);
+	}
 	if (!CanShotgun())
 	{
 		Slammed.RemoveAll([this, Next](const AActor* One)
@@ -12800,15 +12867,30 @@ void UCataclysmMovementSkill::DartOnTo(AActor* Next)
 		return;
 	}
 
-	// WHO STANDS BY THE LINE TO IT, FOUND BEFORE THE MOVE, as the first arrival's are (`ActivateAbility`): every enemy within
-	// the skill's radius of the line, leaving out what an earlier burst of this use struck unless the skill can shotgun. THE
-	// ENEMY IT DARTS TO IS STRUCK whatever the search answers. And the allies on it, when a row strikes allies too.
+	// THE MOVE, THROUGH ENEMY BODIES, AND OUT OF ANY IT ENDS INSIDE. The enemy just struck usually stands between.
 	const FVector SelfWas = Self->GetActorLocation();
 	FVector To = Next->GetActorLocation();
 	To.Z = SelfWas.Z;
+	PassThroughEnemies(true);
+	const bool bStoppedByAWall = UCataclysmMovement::MoveWithoutSticking(Self, To - SelfWas);
+	PassThroughEnemies(false);
+	StepOutOfEnemies(SelfWas);
+	ArrivedAt = Self->GetActorLocation();
+
+	// WHO STANDS BY THE LINE TO IT, as the first arrival's are found (`ActivateAbility`): every enemy within the
+	// skill's radius of the line, leaving out what an earlier burst of this use struck unless the skill can shotgun.
+	// THE ENEMY IT DARTS TO IS STRUCK whatever the search answers. And the allies on it, when a row strikes allies too.
+	// A WALL THAT STOPPED IT ENDS THE LINE WHERE IT STOPPED (2026-12-21): then the search alone says who is struck.
+	if (bStoppedByAWall)
+	{
+		To = ArrivedAt;
+	}
 	TArray<AActor*> Struck =
 		UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Self, SelfWas, To, ScaledRadiusCm(), Params.MaxTargets);
-	Struck.AddUnique(Next);
+	if (!bStoppedByAWall)
+	{
+		Struck.AddUnique(Next);
+	}
 	if (!CanShotgun())
 	{
 		Struck.RemoveAll([this, Next](const AActor* One)
@@ -12819,13 +12901,6 @@ void UCataclysmMovementSkill::DartOnTo(AActor* Next)
 	const TArray<AActor*> Allies = AreaShareOnAlliesPercent() > 0.0f
 		? UCataclysmAreaShareOnAllies::AlliesInLine(GetWorld(), Self, SelfWas, To, ScaledRadiusCm())
 		: TArray<AActor*>();
-
-	// THE MOVE, THROUGH ENEMY BODIES, AND OUT OF ANY IT ENDS INSIDE. The enemy just struck usually stands between.
-	PassThroughEnemies(true);
-	UCataclysmMovement::MoveWithoutSticking(Self, To - SelfWas);
-	PassThroughEnemies(false);
-	StepOutOfEnemies(SelfWas);
-	ArrivedAt = Self->GetActorLocation();
 	--LeapChainLeft;
 	++LeapsChained;
 	LeptFrom = Next;

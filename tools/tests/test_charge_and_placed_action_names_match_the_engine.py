@@ -1837,13 +1837,17 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
 
     AND A RETURN THAT CARRIED ENEMIES TO ITS MARK (Grave Return, DTH-WND-M-6,
     2026-12-14) passes through bodies too, gaining no line hit: a carried enemy
-    may be put down on the side the character arrives from."""
+    may be put down on the side the character arrives from.
+
+    THE MOVE'S ANSWER IS KEPT since 2026-12-21: whether a wall stopped it, which
+    ends what the arrival does where the character stands."""
     base = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmCharacterBase.cpp")
     assert "Capsule->SetMaskFilterOnBodyInstance(bHostile ? HostileBodyMaskBit : OwnBit);" in base
     assert "Capsule->SetMoveIgnoreMask(MovesThroughMaskFor(OwnBit));" in base
     templates = code_without_comments(SOURCE.parent / "CataclysmSkillTemplates.cpp")
     assert re.search(r"if \(bThroughEnemies\)\s*\{\s*PassThroughEnemies\(true\);\s*\}\s*"
-                     r"UCataclysmMovement::MoveWithoutSticking\(Self, End - Self->GetActorLocation\(\)\);\s*"
+                     r"bStoppedByAWall = UCataclysmMovement::MoveWithoutSticking\("
+                     r"Self, End - Self->GetActorLocation\(\)\);\s*"
                      r"ArrivedAt = Self->GetActorLocation\(\);\s*if \(bThroughEnemies\)\s*\{\s*"
                      r"PassThroughEnemies\(false\);\s*StepOutOfEnemies\(Start\);", templates)
     assert re.search(r"if \(bHollowStep\)\s*\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets\);", templates)

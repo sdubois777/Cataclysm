@@ -299,21 +299,30 @@ bool UCataclysmMovement::PlaceBehindInSight(AActor* Mover, const AActor* Creatur
 	return true;
 }
 
-void UCataclysmMovement::MoveWithoutSticking(AActor* Actor, const FVector& Delta)
+bool UCataclysmMovement::MoveWithoutSticking(AActor* Actor, const FVector& Delta)
 {
 	if (!Actor || Delta.IsNearlyZero())
 	{
-		return;
+		return false;
 	}
+	FHitResult Hit;
 	const ACharacter* Character = Cast<ACharacter>(Actor);
 	UCharacterMovementComponent* Movement = Character ? Character->GetCharacterMovement() : nullptr;
 	if (Movement && Movement->UpdatedComponent)
 	{
-		FHitResult Hit;
 		Movement->SafeMoveUpdatedComponent(Delta, Actor->GetActorQuat(), /*bSweep=*/true, Hit);
-		return;
 	}
-	Actor->AddActorWorldOffset(Delta, /*bSweep=*/true);
+	else
+	{
+		Actor->AddActorWorldOffset(Delta, /*bSweep=*/true, &Hit);
+	}
+	if (!Hit.bBlockingHit)
+	{
+		return false;
+	}
+	// A BODY IS OF THE PAWN'S KIND, whichever side it is on, and nothing else in the game is.
+	const UPrimitiveComponent* StoppedBy = Hit.GetComponent();
+	return !StoppedBy || StoppedBy->GetCollisionObjectType() != ECC_Pawn;
 }
 
 void UCataclysmMovement::NoteRelocatedInstantly(AActor* Character, const FVector& From)

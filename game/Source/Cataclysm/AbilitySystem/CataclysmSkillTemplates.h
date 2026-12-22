@@ -4871,6 +4871,8 @@ public:
 	 * - with no such enemy in reach, or the leaps spent, the use ends where it stands. A first landing with no enemy in
 	 *   reach of it ends as it does without the rows (ruled 2026-12-19).
 	 * While it runs, the player's other skills wait (`ItsWholeRunBlocksOtherSkills`), as a chained flicker's run does.
+	 * A WALL ON THE WAY STOPS A LEAP OR A CHARGE THAT GOES ON, and then it strikes where it stopped, the enemy it went
+	 * for only when that reaches it (2026-12-21).
 	 *
 	 * A CHARGE GOES ON AS IT ARRIVED (`DartOnTo`), by the same choice of enemy, the same time between and the same end:
 	 * - ONLY TO WHAT ITS ROW MAY REACH: a row stating `Requires=Burning`, as Flashpoint does, goes on only to a burning
@@ -4951,7 +4953,8 @@ public:
 	 * tags. ONLY A RETURN. Before the arrival's burst looks for what it strikes, each living enemy within this many
 	 * metres of where the character pressed is put, unswept, `CarriedDropCm` from the mark, the carried spread evenly
 	 * round it from the side away from where they came (`CarryEnemiesTo`); so the burst strikes and throws it as it does
-	 * anything within its radius, and the return's detonations reach it. NOT CARRIED, accepted 2026-12-14: an enemy
+	 * anything within its radius, and the return's detonations reach it. A RETURN A WALL STOPS SHORT OF ITS MARK PUTS
+	 * THEM ROUND WHERE IT ENDS, since 2026-12-21 (`ActivateAbility`). NOT CARRIED, accepted 2026-12-14: an enemy
 	 * `CanBeRelocatedByARow` refuses (a Boss, or one immune to displacement), and one for which `UWorld::FindTeleportSpot`
 	 * finds no room. A return that carried anything passes through enemy bodies, so none it carried stops it short. The
 	 * two Grave Return rows combine (the owner's rule of 2026-12-05): the mark a return leaves is where it was pressed,
@@ -4970,9 +4973,8 @@ public:
 	 * before the landing looks for what it strikes, so the landing strikes it. NOT CARRIED, as a return's: a Boss, an
 	 * enemy immune to displacement, and one with no room. AND A CARRIED ENEMY IS NOT MOVED AGAIN BY THE LANDING'S OWN
 	 * PULL OR DRAG (`StaysWhereARowPutIt`), so it ends where it was put rather than pulled into the leaper (the
-	 * coordinating session, 2026-12-14). The point it is carried to is the aimed landing: a leap a wall stops short puts
-	 * the carried round the aimed point, where `FindTeleportSpot` finds room. A judgement of the building session. No
-	 * gameplay attribute.
+	 * coordinating session, 2026-12-14). A LEAP A WALL STOPS SHORT PUTS THEM ROUND WHERE IT ENDS, since 2026-12-21
+	 * (`ActivateAbility`): until then it put them round the point aimed at. No gameplay attribute.
 	 */
 	static const TCHAR* MovementLeapCarriesMetresStat;
 
@@ -4993,6 +4995,9 @@ public:
 
 	/** The enemies the last return carried, in the order they were put down. Read by tests. */
 	TArray<TWeakObjectPtr<AActor>> EnemiesCarried;
+
+	/** Where each of `EnemiesCarried` stood before it was carried, in the same order. See `PutTheCarriedBack`. */
+	TArray<FVector> CarriedFrom;
 
 	/**
 	 * `movement_swaps_with_target`: "Your Pale Stride swaps places with its target, cutting and Crippling it where you
@@ -5024,7 +5029,8 @@ public:
 	 * reaches it, for `VaultedOverMorePercent` more (a More, a separate multiplier on the skill's percent): every other
 	 * enemy in the circle takes the landing's own blow, and the row's effects land on all of them. A BOSS MAY BE VAULTED
 	 * (accepted 2026-12-14): the vault does not move it. Aimed at no such enemy, the leap is unchanged. "From behind" is
-	 * where the leaper lands; nothing else is asked of it. No gameplay attribute.
+	 * where the leaper lands; nothing else is asked of it. A VAULT A WALL STOPS BEFORE ITS ENEMY WENT OVER NOBODY, and
+	 * the circle where it ended alone says who is struck, since 2026-12-21 (`ActivateAbility`). No gameplay attribute.
 	 */
 	static const TCHAR* MovementVaultsOverMetresStat;
 
@@ -5584,6 +5590,13 @@ private:
 	 * with no such spot stays where it is. Records those moved in `EnemiesCarried`.
 	 */
 	void CarryEnemiesTo(const FVector& From, const FVector& To);
+
+	/**
+	 * Put every enemy in `EnemiesCarried` back where it stood. FOR A LEAP OR A RETURN THAT A WALL STOPPED SHORT
+	 * (2026-12-21): the carry is made before the move, to the point aimed at, so it is undone and made again to where
+	 * the character stands (`ActivateAbility`).
+	 */
+	void PutTheCarriedBack();
 
 	/**
 	 * The direction a wearer of `movement_random_direction` is sent, along the ground and of length one.

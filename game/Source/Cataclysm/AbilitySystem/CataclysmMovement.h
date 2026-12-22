@@ -116,8 +116,13 @@ public:
 	 *
 	 * THE ONE PLACE A SWEPT RELOCATION IS MADE. `tools/tests/test_swept_moves_go_through_the_one_that_does_not_stick.py`
 	 * fails on a plain swept `SetActorLocation` or `AddActorWorldOffset` anywhere else in the game's source.
+	 *
+	 * @return whether something that is not a body stopped it short: a wall, a pillar, ground that rises. A movement
+	 * skill asks, so that what its arrival does is done where it really ended (2026-12-21). FALSE WHEN A BODY STOPPED
+	 * IT, a creature's or a character's: a charge that stops against the first enemy still strikes the whole line it
+	 * was aimed along.
 	 */
-	static void MoveWithoutSticking(AActor* Actor, const FVector& Delta);
+	static bool MoveWithoutSticking(AActor* Actor, const FVector& Delta);
 
 	/**
 	 * A mover whose capsule overlaps a living hostile creature is put back along the line toward `LineStart`, in steps
