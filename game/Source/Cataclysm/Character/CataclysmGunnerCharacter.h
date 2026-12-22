@@ -13,7 +13,7 @@ class ACataclysmProjectile;
  * 2026-12-10; `docs/Proposal_War_Creatures.md` ("Murdock, all black | Gunner | Behind the shield line, at its centre").
  *
  * TWO ATTACKS IN SLICE 1B, in priority order:
- * - **The Eleven** (Heavy, Projectile, 8 s): a long shot down a lane 14 m long and 1 m in radius, marked for 0.69 s,
+ * - **The Eleven** (Heavy, Projectile, 8 s): a long shot down a lane 14 m long and 1 m in radius, marked for 0.80 s,
  *   at 200%. Murdock's `TheEleven`.
  * - **Spread Shot** (Basic, Projectile): three pellets in a fan, a quick cast with no marker, each at 40%. Murdock's
  *   `SpreadShot`.
@@ -87,8 +87,11 @@ public:
 	static constexpr float SpreadShotDegreesBetweenPellets = 15.0f;
 	/** EACH PELLET'S SHARE, a judgement: 40%, so all three together are the Basic slot's 100% and a fifth more. */
 	static constexpr float SpreadShotDamagePercent = 40.0f;
-	/** Seconds into `SpreadShot` (1.233 s) at which it fires. A judgement, half the clip, until measured. */
-	static constexpr float SpreadShotReleaseSeconds = 0.617f;
+	/**
+	 * Seconds into `SpreadShot` (1.233 s) at which it fires. MEASURED 2026-12-21, as The Eleven's: the frame its shotgun is
+	 * level, before the shot throws it up. It replaced 0.617, half the clip, a judgement.
+	 */
+	static constexpr float SpreadShotReleaseSeconds = 0.167f;
 	static const TCHAR* SpreadShotTags;
 
 	/** The pellets the last spread shot fired. For the tests. */
@@ -109,12 +112,21 @@ public:
 	static constexpr int32 TheElevenPierce = 2;
 	static constexpr float TheElevenSpeedCmPerSecond = 3000.0f;
 	static constexpr float TheElevenCooldownSeconds = 8.0f;
-	/** 0.4 + 1.0 / 3.5, from the wind-up rule. */
-	static constexpr float TheElevenWindUpSeconds = 0.6857f;
+	/**
+	 * Seconds into `TheEleven` (3.433 s) at which it fires. MEASURED 2026-12-21, from the clip's own file: the last moment
+	 * its gun stands still. By 0.833 s the shot has thrown it 34 cm back (`game/docs/enemy-source-assets.md`, "War's measured
+	 * strikes"). It replaced 1.717, half the clip, a judgement.
+	 */
+	static constexpr float TheElevenReleaseSeconds = 0.8f;
+	/**
+	 * AS LONG AS THE ANIMATION THAT SHOWS IT, to the shot. The design's rule of 2026-12-21: a wind-up is at least as long as
+	 * the animation that shows it. It was 0.6857 until then, what the marker's own rule gives a 1 m lane (0.4 + 1.0 / 3.5),
+	 * and the clip was played at 2.5 times its speed.
+	 */
+	static constexpr float TheElevenWindUpSeconds = 0.8f;
+	static_assert(TheElevenWindUpSeconds >= TheElevenReleaseSeconds, "Its clip would be played faster than it was made.");
 	/** The Heavy slot's 200%, as the Shieldbearer's wide swing. */
 	static constexpr float TheElevenDamagePercent = 200.0f;
-	/** Seconds into `TheEleven` (3.433 s) at which it fires. A judgement, half the clip, until measured. */
-	static constexpr float TheElevenReleaseSeconds = 1.717f;
 	static const TCHAR* TheElevenTags;
 
 	/** The last long shot it fired. For the tests. */

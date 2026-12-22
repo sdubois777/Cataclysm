@@ -843,7 +843,8 @@ void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
 	bStrikesFromAPoint = Parent.bStrikesFromAPoint;
 	StrikesFromPoint = Parent.StrikesFromPoint;
 	CastBy = Parent.CastBy;
-	// AND OF THE SAME USE, for "one enemy per use" and for the cast of a gadget's volley its parent was (2026-12-21).
+	// AND OF THE SAME USE, for "one enemy per use" (D1-1) and for the cast of a gadget's volley its parent was: `Fire` gave it
+	// the number of the skill's use now, which for a basic attack is often the next one (2026-12-21).
 	UseNumber = Parent.UseNumber;
 	HitFervourStatedInItsUse = Parent.HitFervourStatedInItsUse;
 	bPaidManaOnHit = Parent.bPaidManaOnHit;

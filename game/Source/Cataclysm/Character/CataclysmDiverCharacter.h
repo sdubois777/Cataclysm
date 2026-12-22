@@ -127,8 +127,12 @@ public:
 	static constexpr float WingFlapKnockbackCm = 400.0f;
 	/** The Special slot's figure for a strike whose point is the shove: 100%, a judgement. */
 	static constexpr float WingFlapDamagePercent = 100.0f;
-	/** Seconds into `E_Ability_Wing_Flap` (1.933 s) at which the wings beat. A judgement, half the clip, until measured. */
-	static constexpr float WingFlapReleaseSeconds = 0.967f;
+	/**
+	 * Seconds into `E_Ability_Wing_Flap` (1.933 s) at which the wings beat. MEASURED 2026-12-21, from the clip's own file:
+	 * the wings' peak speed and lowest point agree (`game/docs/enemy-source-assets.md`, "War's measured strikes"). It
+	 * replaced 0.967, half the clip, a judgement.
+	 */
+	static constexpr float WingFlapReleaseSeconds = 0.278f;
 	static const TCHAR* WingFlapTags;
 
 	/** How many the last wing flap struck, and how many of those it moved. For the tests. */

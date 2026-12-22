@@ -206,7 +206,7 @@ CATACLYSM_RANGED_MANA_TEST(FCataclysmRangedManaLandsTest,
 	const float Before = Target.Health();
 	if (!TestNotNull(TEXT("set-up: the basic attack's shot"), Basic)
 		|| !TestTrue(TEXT("set-up: it is used"), UseShot(Caster, Basic))
-		|| !TestNotNull(TEXT("set-up: at a speed, a shot is in the air"), Basic->InFlight.Get()))
+		|| !TestEqual(TEXT("set-up: at a speed, one shot is in the air"), Basic->FiredThisUse.Num(), 1))
 	{
 		return false;
 	}

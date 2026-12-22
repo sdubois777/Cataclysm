@@ -167,6 +167,15 @@ protected:
 	/** When each ability clip releases its blow, in seconds into the clip at its authored speed. */
 	TArray<float> AbilityReleaseSeconds;
 
+	/**
+	 * THE ABILITIES IT STANDS STILL FOR, as indices into `EnemyAbilities`: once such a blow has landed, what is left of its
+	 * clip ends as soon as the creature walks, so it does not slide over the floor in the end of a shot. Since 2026-12-21,
+	 * when these clips were lined up by their measured moments and began to run for up to 2.6 seconds after the blow. NOT
+	 * FOR AN ABILITY THAT CARRIES THE CREATURE, a dive or a lunge, whose clip would end in the middle of it. The clip of one
+	 * not named here runs to its end.
+	 */
+	TArray<int32> AbilitiesItStandsFor;
+
 	/** Half the capsule's height: the mesh is dropped by this so its feet stand on the capsule's bottom. */
 	float CapsuleHalfHeightCm = 90.4f;
 
@@ -227,6 +236,7 @@ protected:
 
 private:
 	void UpdateLoopingAnimation();
+	bool WalksOutOfTheClip() const;
 	void StartPendingWindUpClip();
 	void DropAbandonedOwnMarkers();
 };

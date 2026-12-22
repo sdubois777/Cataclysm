@@ -117,6 +117,14 @@ void StandFacing(AActor* Mover, const AActor* Creature, const FVector& Spot)
 		Mover->SetActorRotation(FRotator(0.0f, Toward.Rotation().Yaw, 0.0f));
 	}
 }
+
+/** Put `Mover` at `Creature`'s feet, unswept, and then out of every enemy's body back toward where it stood. NOTES NOTHING. */
+void StandBeside(AActor* Mover, const AActor* Creature)
+{
+	const FVector From = Mover->GetActorLocation();
+	Mover->SetActorLocation(FeetOf(Creature, Mover), /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	UCataclysmMovement::StepOutOfEnemies(Mover, From);
+}
 }
 
 bool UCataclysmMovement::StepOutOfEnemies(AActor* Mover, const FVector& LineStart)
@@ -186,9 +194,7 @@ void UCataclysmMovement::PlaceBeside(AActor* Mover, const AActor* Creature)
 		return;
 	}
 	const FVector From = Mover->GetActorLocation();
-	Mover->SetActorLocation(CataclysmMovementPlaces::FeetOf(Creature, Mover), /*bSweep=*/false, nullptr,
-							ETeleportType::TeleportPhysics);
-	StepOutOfEnemies(Mover, From);
+	CataclysmMovementPlaces::StandBeside(Mover, Creature);
 	NoteRelocatedInstantly(Mover, From);
 }
 
@@ -267,11 +273,13 @@ void UCataclysmMovement::PlaceBehind(AActor* Mover, const AActor* Creature)
 	{
 		return;
 	}
-	// ROOM FIRST. With no room near the place behind it at all the mover is put beside the creature instead.
+	// ROOM FIRST. With no room near the place behind it at all the mover is put beside the creature instead, AND THAT IS NOT
+	// NOTED HERE EITHER: the caller notes the move, once. Until 2026-12-21 it went by `PlaceBeside`, which notes it too, and a
+	// move noted twice is counted as that much ground walked.
 	FVector Spot = Mover->GetActorLocation();
 	if (!CataclysmMovementPlaces::RoomBehind(Mover, Creature, Spot))
 	{
-		PlaceBeside(Mover, Creature);
+		CataclysmMovementPlaces::StandBeside(Mover, Creature);
 		return;
 	}
 	CataclysmMovementPlaces::StandFacing(Mover, Creature, Spot);

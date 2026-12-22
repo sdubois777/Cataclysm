@@ -485,15 +485,28 @@ against swings of 2,423 to 2,865 cm/s, Feng Mao's at 13 cm/s against cuts of 10,
 | Shieldbearer | `Primary_Melee_C_slow` | 0.394 s | peak speed and furthest reach agree |
 | Shieldbearer | `Primary_Melee_D_slow` | **not measured** | the three rules disagree by 0.178 s. **Not played**: dropped from the swings on 2026-12-10 rather than judged by eye |
 | Shieldbearer | `Q_swing_B` (the Wide Swing) | 0.355 s | peak speed and furthest reach agree. It replaced 1.55 s, half the clip, slice 1a's placeholder |
-| Archer | `Primary_Fire_Fast` | **not measured** | the three rules disagree by 0.195 s. The arrow leaves 0.3 s in, a judgement, for now |
+| Archer | `Primary_Fire_Fast` | **not measured** | the three rules disagree by 0.195 s. The arrow leaves 0.3 s in, a judgement, for now. Read from the file on 2026-12-21: the clip begins with the bow drawn, its string is let go within the first 0.033 s, and it is drawn again from 0.27 to 0.40 s |
 | Legionary | `Melee_A_Fast` | 0.126 s | peak speed and furthest reach agree |
 | Legionary | `Melee_B_Fast` | 0.271 s | peak speed and furthest reach agree |
 | Legionary | `Melee_C_Fast` | 0.120 s | peak speed and furthest reach agree |
 | Legionary | `Dash_Attack` (the Lunge) | 0.242 s | peak speed and furthest reach agree. It replaced 0.5 s, about half the clip, slice 1a's placeholder |
 
-**The Gunner's, the Diver's and the Centurion's clips are not measured yet.** Their swings land at once and their
-abilities' release times are half of each clip, the placeholder slice 1a used, until the same measurement is run on
-them.
+**Five more, read on 2026-12-21 from the pack's files, with no editor.** A script that is not in the repository reads a
+clip's stored positions and turns, puts the skeleton together and applies the same three rules. Its control is six
+clips the editor had measured: the Shieldbearer's `Q_swing_B`, `Primary_Melee_A_slow` and `Primary_Melee_B_slow` came out
+within 0.001 s of the table above, and three of the Brute's put its hands where the editor had. Against each creature's
+`Idle`: the Gunner's gun and hands move less than 5 cm in it, the Centurion's sword peaks at 7 cm/s, and the Diver's wings,
+which sway as it stands, peak at 26 cm/s against 8,677 in the wing beat.
+
+| Creature | Clip | Strikes at | Method |
+|---|---|:-:|---|
+| Gunner | `TheEleven` | 0.800 s | the rules do not agree, so read from the kick: the gun stands still from 0.3 s until 0.800 s and is 34 cm farther back at 0.833 s. It replaced 1.717 s, half the clip |
+| Gunner | `SpreadShot` | 0.167 s | the rules do not agree, so read from the kick: the shotgun is level at 0.167 s and is thrown up after it. It replaced 0.617 s, half the clip |
+| Diver | `E_Ability_Wing_Flap` | 0.278 s | the wings' peak speed (0.282 s) and lowest point (0.274 s) agree. It replaced 0.967 s, half the clip |
+| Centurion | `Ability_Q_Throw` | 0.443 s | the sword's peak speed (2,628 cm/s) and furthest reach agree. It replaced 1.25 s, half the clip |
+| Centurion | `Ability_Q_Catch` | 0.333 s | the frame the sword is back in the hand, 10 cm from it; one frame before it was 1.5 m away. It replaced 0.583 s, half the clip |
+
+**The swings of the Gunner, the Diver and the Centurion are not measured yet**, and land at once.
 
 ### The Rift Duelist's measured strikes
 
@@ -1091,7 +1104,7 @@ holds the same body in parts and is unused. **Its height was not measured**, so
 | Animation | Length | What plays it |
 |---|:-:|---|
 | `Anim_Attack4_Lich` | 1.0000 | Grave Bolt's quick cast. The only attack clip short enough for a bolt every second |
-| `Anim_Attack2_Lich` | 2.4667 | Grave Burst, lined up so its release falls as the 1.26 s wind-up ends |
+| `Anim_Attack2_Lich` | 2.4667 | Grave Burst, lined up so its release, 1.007 s in, falls as the 1.26 s wind-up ends |
 | `Anim_Attack1_Lich` | 3.9333 | Raise the Fallen, lined up the same way |
 | `Anim_Idle1_Lich` | 1.4667 | Standing |
 | `Anim_WalkingF_Lich` | 1.1000 | Walking, at its authored rate: its stride was not measured |
@@ -1111,6 +1124,13 @@ carry the body forward. The attack clips are named only `Attack1` to `Attack5`
 and were chosen by length. Each release moment is one named constant in
 `ACataclysmLichCharacter.h` -- `GraveBoltReleaseSeconds`,
 `GraveBurstReleaseSeconds`, `RaiseReleaseSeconds` -- so a correction is one line.
+
+**Grave Burst's was read on 2026-12-21**, from the clip's file as War's five were:
+the Lich leaps and comes down on its left hand, whose furthest reach and lowest
+point are both at 1.007 s. The bolt's is left at 0.5 s, half of `Attack4`: its
+hands give 0.43 to 0.50. The raise's is left at 2.0 s: `Attack1`'s left hand is
+fastest and furthest at 0.78 s, but the raise's wind-up is as long as its
+release, so a player's time to interrupt it would change too.
 
 ### The Hellhound — IggyScorch
 

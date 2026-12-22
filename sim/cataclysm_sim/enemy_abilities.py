@@ -1126,6 +1126,12 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # by simply walking during the 0.83 second wind-up -- which is the
             # test a charge has to pass to be worth having at all.
             #
+            # ITS ANIMATION TAKES 1.1333 SECONDS AND IS PLAYED FASTER TO FIT. It
+            # is the one exception to "a wind-up is at least as long as the
+            # animation that shows it", so it names no `animation_seconds`: the
+            # owner answered "Keep them as they are" on 2026-11-21 when asked
+            # about the area attacks, both charges included (issue #2808).
+            #
             # The trail is the same three riders Flamedart carries.
             #
             # **IT NO LONGER BURNS THE HELLHOUND OR ITS ALLIES**, and it did
@@ -1910,13 +1916,17 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             shape="Projectile",
             slot="Heavy",
             # A LONG SHOT DOWN A LANE MARKED FOR THE WHOLE WIND-UP (the proposal; Murdock's `TheEleven`). Radius 1.0,
-            # the smallest marker the telegraph rules allow, so the lane is 2 metres wide and marked for
-            # 0.4 + 1.0 / 3.5 = 0.69 seconds. 14 metres, the Corrupted Sentinel's, the longest any player attack
-            # reaches. 3000 cm/s, twice the Archer's arrow: a rifle shot, whose warning is the lane, not the flight.
-            # Eight seconds, the Heavy slot's answer, as the Shieldbearer's wide swing.
+            # the smallest marker the telegraph rules allow, so the lane is 2 metres wide. 14 metres, the Corrupted
+            # Sentinel's, the longest any player attack reaches. 3000 cm/s, twice the Archer's arrow: a rifle shot,
+            # whose warning is the lane, not the flight. Eight seconds, the Heavy slot's answer, as the Shieldbearer's
+            # wide swing.
+            #
+            # MARKED FOR AS LONG AS ITS ANIMATION TAKES TO THE SHOT, 0.80 seconds, measured on 2026-12-21. The lane's
+            # width asks for 0.4 + 1.0 / 3.5 = 0.69, which it was until then, with the clip at 2.5 times its speed.
             params={"Range": 14, "Radius": 1.0, "Speed": 3000},
+            animation_seconds=0.8,
             cooldown=8.0,
-            note="A long shot down a straight lane 14 metres long, marked for 0.69 seconds before it fires.",
+            note="A long shot down a straight lane 14 metres long, marked for 0.80 seconds before it fires.",
         ),
         Ability(
             name="Spread Shot",

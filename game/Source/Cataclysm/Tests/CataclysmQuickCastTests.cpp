@@ -233,7 +233,8 @@ bool FCataclysmQuickCastOnlyTheTwoBoltsAreQuick::RunTest(const FString&)
 
 	// EVERY ENEMY ABILITY'S RELEASE TIME, AS A LITERAL. An attack lands at its wind-up's own length since issue
 	// #2808, so this is when each is released. The areas, lobs and charges are the figures they had before the
-	// issue, which the owner chose to keep on 2026-11-21: "Keep them as they are".
+	// issue, which the owner chose to keep on 2026-11-21: "Keep them as they are". ALL BUT ONE: Rip and Toss was 1.0
+	// until 2026-12-21, when its warning was made as long as its animation.
 	//
 	// AND ITS COOLDOWN, AS A LITERAL. The same issue made both bolts repeat every second by shortening the two
 	// creatures' attack intervals, which gate every ability; each other ability keeps its own cooldown, so it comes

@@ -159,8 +159,13 @@ def test_a_projectile_skills_act_ends_when_its_shots_leave() -> None:
     # THE DELAY IS CHOSEN AFTER THE RELEASE IS NAMED, since 2026-12-14: a row may fire the shot straight up to fall where
     # its caster stood (WAR-2HXB-U-5), and its seconds replace the row's `CastDelay`.
     release = release[:release.index("const bool bFallsWhereCast = LandsWhereCastAfterSeconds > 0.0f;")]
-    assert squeeze(release).rstrip().endswith("NoteTheActIsOver(); };"), (
-        "a projectile skill no longer ends its act when the last shot of a use leaves")
+    # ONE THING MAY FOLLOW, since 2026-12-21: a ranged basic attack's whole use ends there too, so the next swing waits for
+    # the weapon's interval and for no flight.
+    ends = ("NoteTheActIsOver(); if (UseEndsAsItsShotsLeave()) { InFlight = nullptr; AlsoInFlight.Reset(); "
+            "EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false); } };")
+    assert squeeze(release).rstrip().endswith(ends), (
+        "a projectile skill no longer ends its act when the last shot of a use leaves, or something other than the end of "
+        "a ranged basic attack's use follows it")
 
 
 def test_the_slow_is_held_a_named_grace_past_the_swing() -> None:

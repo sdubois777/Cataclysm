@@ -25,6 +25,8 @@
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
@@ -2400,6 +2402,166 @@ bool FCataclysmThrallSaveRoundTripTest::RunTest(const FString&)
 			  LevelTenFactor, 1.0e-5f);
 	TestTrue(TEXT("CONTROL: the creature beside it names no skill"), Other->TakenBySkillRow.IsNone());
 	TestEqual(TEXT("CONTROL: and carries a factor of 1"), Other->TakenLevelFactorOnCreatures, 1.0f);
+	return true;
+}
+
+/**
+ * THE IMPS A TAKEN GATEKEEPER CALLED COME BACK ON THE PLAYER'S SIDE. Until 2026-12-21 a save named only the creatures the
+ * player commands itself, so a load put these Imps back as the player's enemies, on the list that holds the stairs shut.
+ *
+ * Two Gatekeepers are taken on a dungeon's second floor and each calls its Imps; then the second dies. After a save, and
+ * a load in another world, every Imp is on the player's side, is not one of the floor's enemies and pays nothing. The
+ * living Gatekeeper's belong to it again and count toward the most it may have alive, so its next two calls bring it to
+ * that number and no further. The dead one's belong to nobody, as before the save. One Imp is hurt first, and comes back
+ * as hurt as it was.
+ *
+ * THE CONTROL: the floor's own creatures come back on its list, as many as stood there. Prints "THRALL FOLLOWERS LOAD".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrallFollowerSaveTest,
+	"Cataclysm.ThrallFollowerSave.ATakenGatekeepersImpsComeBackOnThePlayersSide",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmThrallFollowerSaveTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	constexpr float HurtTo = 7.0f;
+	constexpr int32 ACall = Gatekeeper_t::CallTheDamnedCount;
+	constexpr int32 MostAlive = Gatekeeper_t::CallTheDamnedMaxAlive;
+	const auto Call = [](Gatekeeper_t& One)
+	{
+		One.UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, One.GetActorLocation());
+	};
+
+	FSavedInADungeon Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	const bool bSaved = SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/2, Saved,
+									   ECataclysmType::None, [&](FDungeonScene& Scene)
+	{
+		const auto Take = [&Scene](float AlongCm) -> Gatekeeper_t*
+		{
+			FActorSpawnParameters Spawn;
+			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			Gatekeeper_t* One = Scene.Base.World->SpawnActor<Gatekeeper_t>(
+				Gatekeeper_t::StaticClass(), Scene.Base.Character->GetActorLocation() + FVector(AlongCm, 0.0f, 0.0f),
+				FRotator::ZeroRotator, Spawn);
+			return One && UCataclysmCommand::Subjugate(Scene.Base.Character, One) ? One : nullptr;
+		};
+		Gatekeeper_t* Lives = Take(300.0f);
+		Gatekeeper_t* Dies = Take(-300.0f);
+		if (!TestNotNull(TEXT("set-up: the player took a Gatekeeper"), Lives)
+			|| !TestNotNull(TEXT("set-up: and another"), Dies))
+		{
+			return false;
+		}
+		Call(*Lives);
+		Call(*Dies);
+		if (!TestEqual(TEXT("set-up: the first called its Imps"), Lives->ImpsStillAlive(), ACall)
+			|| !TestEqual(TEXT("set-up: and the second"), Dies->ImpsStillAlive(), ACall))
+		{
+			return false;
+		}
+		ACataclysmImpCharacter* Hurt = Lives->CalledImps[0].Get();
+		if (UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Hurt))
+		{
+			Theirs->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), HurtTo);
+		}
+		UCataclysmSkillEffects::ReduceHealthDirectly(Dies, Dies, 1.0e9f);
+		return TestEqual(TEXT("set-up: one Imp of the first was hurt"), Hurt ? HealthOfActor(*Hurt) : -1.0f, HurtTo, 0.01f)
+			&& TestTrue(TEXT("set-up: the second Gatekeeper died"), UCataclysmSkillEffects::IsDead(Dies))
+			&& TestFalse(TEXT("set-up: and the first did not"), UCataclysmSkillEffects::IsDead(Lives));
+	});
+	if (!bSaved
+		|| !TestEqual(TEXT("set-up: the save holds the floor's creatures, the living Gatekeeper and every Imp"),
+					  Saved.CreaturesSaved, Saved.StandingWhenSaved + 1 + 2 * ACall))
+	{
+		return false;
+	}
+
+	FDungeonScene Scene = MakeDungeonScene();
+	if (!TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+	{
+		if (Scene.Base.World)
+		{
+			Scene.Base.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character,
+																			 Saved.CharacterId);
+
+	Gatekeeper_t* Loaded = nullptr;
+	int32 Taken = 0;
+	for (TActorIterator<Gatekeeper_t> It(Scene.Base.World); It; ++It)
+	{
+		if (IsValid(*It) && UCataclysmCommand::CommanderOf(*It) == Scene.Base.Character)
+		{
+			Loaded = *It;
+			++Taken;
+		}
+	}
+	if (!TestEqual(TEXT("set-up: the load put the character and its run back"),
+				   static_cast<int32>(Report.Outcome), static_cast<int32>(ECataclysmLoadOutcome::Loaded))
+		|| !TestEqual(TEXT("set-up: and the one living Gatekeeper, the player's"), Taken, 1) || Loaded == nullptr)
+	{
+		return false;
+	}
+
+	/** The world's Imps on the player's side: of the loaded Gatekeeper, of nobody, and what each is to the floor. */
+	struct FImps
+	{
+		int32 OfTheGatekeeper = 0;
+		int32 OfNobody = 0;
+		int32 Hostile = 0;
+		int32 OnTheFloorsList = 0;
+		int32 Paying = 0;
+		int32 AsHurt = 0;
+	};
+	const auto Count = [&Scene, Loaded, HurtTo]()
+	{
+		FImps Out;
+		for (TActorIterator<ACataclysmImpCharacter> It(Scene.Base.World); It; ++It)
+		{
+			ACataclysmImpCharacter* Imp = *It;
+			if (!IsValid(Imp) || UCataclysmTeams::TeamOf(Imp) != UCataclysmTeams::TeamOf(Scene.Base.Character))
+			{
+				continue;
+			}
+			const AActor* Commander = UCataclysmCommand::CommanderOf(Imp);
+			Out.OfTheGatekeeper += Commander == Loaded ? 1 : 0;
+			Out.OfNobody += Commander == nullptr ? 1 : 0;
+			Out.Hostile += UCataclysmTargeting::IsHostileTo(Imp, Scene.Base.Character) ? 1 : 0;
+			Out.OnTheFloorsList += Scene.Mode->FloorEnemies.Contains(Imp) ? 1 : 0;
+			Out.Paying += Imp->PaysForItsDeath() ? 1 : 0;
+			Out.AsHurt += FMath::IsNearlyEqual(HealthOfActor(*Imp), HurtTo, 0.01f) ? 1 : 0;
+		}
+		return Out;
+	};
+	const FImps Back = Count();
+	const int32 FloorsOwn = UnruledStanding(*Scene.Mode).Num();
+	Call(*Loaded);
+	const int32 AfterOne = Count().OfTheGatekeeper;
+	Call(*Loaded);
+	const int32 AfterTwo = Count().OfTheGatekeeper;
+
+	AddInfo(FString::Printf(TEXT("THRALL FOLLOWERS LOAD: %s (%s); on the player's side %d Imps of its Gatekeeper and %d of "
+								 "nobody, %d hostile, %d on the floor's list, %d paying, %d as hurt as it was; the floor's "
+								 "own %d of %d; %d after one more call, %d after two"),
+							FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why, Back.OfTheGatekeeper, Back.OfNobody,
+							Back.Hostile, Back.OnTheFloorsList, Back.Paying, Back.AsHurt, FloorsOwn,
+							Saved.StandingWhenSaved, AfterOne, AfterTwo));
+
+	TestEqual(TEXT("**the living Gatekeeper's Imps are on the player's side and its own**"), Back.OfTheGatekeeper, ACall);
+	TestEqual(TEXT("**the dead one's are on the player's side and nobody's**"), Back.OfNobody, ACall);
+	TestEqual(TEXT("none is hostile to the player"), Back.Hostile, 0);
+	TestEqual(TEXT("none is on the list that holds the stairs shut"), Back.OnTheFloorsList, 0);
+	TestEqual(TEXT("and none pays for its death"), Back.Paying, 0);
+	TestEqual(TEXT("the hurt one came back as hurt as it was"), Back.AsHurt, 1);
+	TestEqual(TEXT("CONTROL: the floor's own creatures, and no more, are on its list"), FloorsOwn,
+			  Saved.StandingWhenSaved);
+	TestEqual(TEXT("its next call adds up to the most alive, those that came back counted"), AfterOne, MostAlive);
+	TestEqual(TEXT("and one more adds none"), AfterTwo, MostAlive);
 	return true;
 }
 

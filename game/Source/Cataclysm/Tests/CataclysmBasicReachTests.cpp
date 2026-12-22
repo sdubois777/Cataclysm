@@ -1047,8 +1047,8 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachOpenGroundTest,
 	TestTrue(TEXT("held, the next frame after the interval swings again"), SecondSwing > FirstSwing);
 	TestEqual(TEXT("and no walk was ordered by any of it"), Rig.Controller->AttackWalksOrderedForTest(), WalksBefore);
 
-	// RELEASED. The bolt is landed too: a swing's use lasts until its bolt has, and until then nothing could swing whether
-	// the button were let go of or not.
+	// RELEASED. The second swing is finished first: until its shot has left the hand nothing could swing, whether the button
+	// were let go of or not. Its bolt is landed too, though no swing waits for one (ruled 2026-12-21).
 	Rig.Controller->ReleaseTheButtonForTest();
 	ReachFinishTheSwing(World, Basic);
 	ReachLandEveryProjectile(World, Done);
@@ -1115,7 +1115,7 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachStandStillTest,
 	}
 
 	Rig.Controller->HoldStandStillForTest(false);
-	// THE BOLT LANDED, because a swing's use lasts until its bolt has, and nothing here ticks one.
+	// THE BOLT LANDED, since nothing here ticks one. No swing waits for it (ruled 2026-12-21).
 	TSet<const ACataclysmProjectile*> Done;
 	ReachLandEveryProjectile(World, Done);
 	CataclysmTestWorld::RunClock(World, UCataclysmBasicAttack::SecondsBetweenSwingsFor(Rig.System) + 0.1f);
@@ -1355,6 +1355,138 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachFromWhereTheyAreTest,
 }
 
 /**
+ * A PLAYER WHO CANNOT WALK ATTACKS AN ENEMY OUT OF REACH FROM WHERE THEY STAND, TOWARD THAT ENEMY. Ruled by the
+ * coordinating session on 2026-12-21; until then no walk into reach was ordered for them and nothing else was done, so the
+ * press did nothing. Each frame is the controller's own, `PostProcessInput`, under mouse movement.
+ *
+ * TWICE, each with its own player, whose skill can ask the cursor (`FReachRig` says why such a one swings only once):
+ * PINNED, and ROOTED BY THEIR OWN SKILL, with the line `cannot_walk` that War's Fortify and Fortress lay while they run.
+ *
+ * THE CONTROL, FIRST: before either, the press on an enemy 12 m away, past the wand's range, starts no swing and its frame
+ * orders the walk. THE CASE: rooted, the enemy pressed on and the cursor moved off it before the frame, that frame swings
+ * and orders no walk. The bolt strikes an enemy 5 m along the way to the one pressed on, and not one 5 m along the cursor's
+ * new way, which is the facing. THE MOMENT THEY MAY WALK AGAIN, the button still down, the next frame orders the walk.
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmRootedPressTest,
+	"Cataclysm.RootedPress.APlayerWhoCannotWalkAttacksAnEnemyOutOfReachFromWhereTheyStand")
+{
+	using namespace CataclysmBasicReachTest;
+
+	FReachWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	UInputMappingContext* Mouse = LoadObject<UInputMappingContext>(
+		nullptr, TEXT("/Game/Input/IMC_MouseMovement.IMC_MouseMovement"));
+	constexpr float FrameSeconds = 1.0f / 60.0f;
+	TSet<const ACataclysmProjectile*> Done;
+
+	for (const bool bPinned : {true, false})
+	{
+		const FString Which = bPinned ? TEXT("pinned") : TEXT("rooted by their own skill");
+		const FVector Home(bPinned ? 0.0f : 60.0f * M, 0.0f, 0.0f);
+		FReachRig Rig(World, Home, TEXT("Wand"), /*bAimsAtItsCursor=*/true);
+		FCataclysmWeaponSkill Row;
+		UCataclysmSkillTemplate* Basic = nullptr;
+		if (!Rig.IsUsable(*this, TEXT("Wand"), Row, Basic))
+		{
+			return false;
+		}
+		Rig.Controller->UseControlSchemeForTest(Mouse);
+		ACataclysmEnemyCharacter* PressedOn = ReachEnemy(World, Home + FVector(0.0f, 12.0f * M, 0.0f));
+		ACataclysmEnemyCharacter* OnTheWay = ReachEnemy(World, Home + FVector(0.0f, 5.0f * M, 0.0f));
+		ACataclysmEnemyCharacter* AlongTheFacing = ReachEnemy(World, Home + FVector(5.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(*(Which + TEXT(": set-up: three enemies")), PressedOn && OnTheWay && AlongTheFacing)
+			|| !TestTrue(*FString::Printf(TEXT("set-up: the wand's range, %.1f cm, lies between 5 m and 12 m"),
+										  Row.Params.RangeCm),
+				   Row.Params.RangeCm > 5.5f * M && Row.Params.RangeCm < 11.0f * M))
+		{
+			return false;
+		}
+		// THEY DO NOT THINK: their AI would walk and swing while the clock is moved on.
+		for (ACataclysmEnemyCharacter* Each : {PressedOn, OnTheWay, AlongTheFacing})
+		{
+			Each->DetachFromControllerPendingDestroy();
+		}
+		const auto LastSwing = [&Rig] { return Rig.Controller->LastSwingSecondsForTest(); };
+		const auto WalksOrdered = [&Rig] { return Rig.Controller->AttackWalksOrderedForTest(); };
+		const auto CannotWalk = [&Rig]
+		{
+			return UCataclysmSkillEffects::IsPinned(Rig.Player) || UCataclysmSkillEffects::CannotWalkByARow(Rig.Player);
+		};
+
+		// THE CONTROL: a player who may walk.
+		const float NeverSwung = LastSwing();
+		TestFalse(*(Which + TEXT(": control: before it the player may walk")), CannotWalk());
+		int32 Walks = WalksOrdered();
+		Rig.Controller->PointCursorForTest(PressedOn, PressedOn->GetActorLocation());
+		Rig.Controller->PressOnTheWorldForTest();
+		Rig.Controller->PostProcessInput(FrameSeconds, /*bGamePaused=*/false);
+		TestEqual(*(Which + TEXT(": control: then the press starts no swing")), LastSwing(), NeverSwung, 0.0001f);
+		TestEqual(*(Which + TEXT(": control: and its frame orders the walk")), WalksOrdered() - Walks, 1);
+		Rig.Controller->ReleaseTheButtonForTest();
+
+		// ROOTED. Laying the line writes the player's stat line again, so the weapon damage is given a second time.
+		int32 Line = 0;
+		if (bPinned)
+		{
+			UCataclysmSkillEffects::ApplyPin(PressedOn, Rig.Player, /*DurationSeconds=*/60.0f);
+		}
+		else
+		{
+			FCataclysmStatModifier Rooted;
+			Rooted.Bucket = ECataclysmStatBucket::Flat;
+			Rooted.Source = ECataclysmModifierSource::SkillBuff;
+			Rooted.Value = 1.0f;
+			Line = Rig.System->AddSkillBuffStatLine(FName(UCataclysmSkillEffects::CannotWalkStat), Rooted);
+			Rig.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+		}
+		if (!TestTrue(*(Which + TEXT(": set-up: the player cannot walk")), CannotWalk()))
+		{
+			return false;
+		}
+
+		// THE CASE.
+		Walks = WalksOrdered();
+		Rig.Controller->PressOnTheWorldForTest();
+		Rig.Controller->PointCursorForTest(nullptr, Home + FVector(5.0f * M, 0.0f, 0.0f));
+		Rig.Controller->PostProcessInput(FrameSeconds, /*bGamePaused=*/false);
+		TestTrue(*(Which + TEXT(": THE FRAME OF THE PRESS SWINGS")), LastSwing() > NeverSwung);
+		TestEqual(*(Which + TEXT(": and orders no walk")), WalksOrdered(), Walks);
+		TestTrue(*(Which + TEXT(": the enemy pressed on stays the target")),
+			Rig.Controller->PendingAttackForTest() == PressedOn);
+		const bool bConnected = ReachFinishTheSwing(World, Basic);
+		ReachLandEveryProjectile(World, Done);
+		TestTrue(*(Which + TEXT(": set-up: the swing connected once the clock was moved on")), bConnected);
+		AddInfo(FString::Printf(TEXT("ROOTED PRESS, %s: %.1f of 50000 left to the enemy on the way to the one pressed on, "
+									 "%.1f to the one the cursor's way"), *Which, ReachHealthOf(OnTheWay),
+								ReachHealthOf(AlongTheFacing)));
+		TestTrue(*(Which + TEXT(": ITS BOLT WENT TOWARD THE ENEMY PRESSED ON")), ReachHealthOf(OnTheWay) < 50000.0f);
+		TestEqual(*(Which + TEXT(": and not the way the cursor points now")), ReachHealthOf(AlongTheFacing), 50000.0f, 0.001f);
+
+		// AND THE WALK BEGINS ONCE THEY MAY WALK, the button still down.
+		if (bPinned)
+		{
+			UCataclysmSkillEffects::ReleasePin(Rig.Player);
+		}
+		else
+		{
+			Rig.System->RemoveSkillBuffStatLine(Line);
+		}
+		TestFalse(*(Which + TEXT(": set-up: the player may walk again")), CannotWalk());
+		Walks = WalksOrdered();
+		Rig.Controller->PostProcessInput(FrameSeconds, /*bGamePaused=*/false);
+		TestEqual(*(Which + TEXT(": THE NEXT FRAME ORDERS THE WALK")), WalksOrdered() - Walks, 1);
+
+		Rig.Controller->ReleaseTheButtonForTest();
+		Rig.RemoveTheBasicAttack();
+	}
+	return true;
+}
+
+/**
  * AN ATTACK HELD ON AN ENEMY THAT DIES GOES ON TOWARD THE CURSOR WHERE A PRESS ON OPEN GROUND ATTACKS: under keyboard
  * movement, and under mouse movement while the stand-still key is held. Under mouse movement without it the attack ends, so
  * that the character does not set off by itself. Issue #2949, ruled by the coordinating session on 2026-12-21, because an
@@ -1552,7 +1684,7 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachHeldAttackEndsTest,
 	constexpr float FrameSeconds = 1.0f / 60.0f;
 	const float Interval = UCataclysmBasicAttack::SecondsBetweenSwingsFor(Rig.System);
 	const auto LastSwing = [&Rig] { return Rig.Controller->LastSwingSecondsForTest(); };
-	// THE BOLT LANDED TOO, because a swing's use lasts until its bolt has, and nothing here ticks one.
+	// THE BOLT LANDED TOO, since nothing here ticks one. No swing waits for it (ruled 2026-12-21).
 	TSet<const ACataclysmProjectile*> Done;
 	const auto WaitForTheWeapon = [World, Basic, Interval, &Done]
 	{

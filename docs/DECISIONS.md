@@ -2,6 +2,127 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Creatures' blows fall when their animations show them: six moments that were taken as half a clip are measured, The Eleven is warned of for 0.80 seconds, and the Hellhound's charge keeps its 0.83
+
+**SAID FIRST.**
+- **Not run in Unreal when this was written**, and nobody has played it.
+- **The first figures given for this were wrong.** The Gunner's shot was said to come 1.72 seconds into its animation and the
+  Centurion's sword to leave its hand after 1.25. The code calls both "a judgement, half the clip, until measured", and they
+  were passed on as facts, to the owner's list too. Measured, they are 0.80 and 0.443. The coordinating session corrected its
+  ruling and the list the same day.
+- **Five of the attacks below now begin with the creature standing still for a quarter of a second or more**, because an
+  animation is never slowed and starts late instead. How long is in the table. Nobody has looked at it.
+
+**THE RULINGS.** The coordinating session, 2026-12-21, under the owner's delegation:
+- The design's sentence "A wind-up is at least as long as the animation that shows it" holds for The Eleven, so its warning
+  is 0.80 seconds. The sentence was written for the Brute's rock throw, earlier the same day.
+- The sword throw's warning stays 0.97 seconds. It is already longer than the animation takes to the throw.
+- The other moments that the code takes as half a clip are measured in the same change, and corrected where the measured one
+  differs by more than a tenth of a second and the warning does not change by it.
+
+**The Hellhound's charge is the one exception to the design's sentence.** It was to follow it as well, until an older answer
+of the owner was found. On 2026-11-21 the owner, asked about the area attacks, both charges included, said: "Keep them as they
+are" (issue #2808). The coordinating session: no ruling of its own replaces an owner's own answer. The design names the
+exception beside the rule. The longer warning would also have made the Hellhound charge less often, only from 8.5 to 10
+metres away and not from 6.2, because its shortest charge is what it could walk while it winds up.
+
+**WHAT CHANGED.** In seconds. "Early" is how long before the blow a player had already seen it in the animation:
+
+| Attack | Its moment was | Measured | Its warning | Played at | Early, before | The creature stands first |
+| :-- | :-: | :-: | :-: | :-: | :-: | :-: |
+| the Gunner's The Eleven | 1.717 | 0.800 | 0.80, was 0.69 | 1.0, was 2.5 | 0.37 | 0, as before |
+| the Centurion's Sword Throw | 1.25 | 0.443 | 0.97 | 1.0, was 1.29 | 0.63 | 0.53, was 0 |
+| the Centurion's Return to the Sword | 0.583 | 0.333 | 0.97 | 1.0 | 0.25 | 0.64, was 0.39 |
+| the Gunner's Spread Shot | 0.617 | 0.167 | none, a 0.5 cast | 1.0, was 1.23 | 0.37 | 0.33, was 0 |
+| the Diver's Wing Flap | 0.967 | 0.278 | 0.97 | 1.0 | 0.69 | 0.69, was 0 |
+| the Lich's Grave Burst | 1.2 | 1.007 | 1.26 | 1.0 | 0.19 | 0.25, was 0.06 |
+
+Now each blow falls as its animation shows it. The Gatekeeper already stands for 0.69 seconds before it swings its hammer, for
+the same reason.
+
+**LEFT AS THEY ARE:**
+
+| Attack | Its moment in the code | Measured | Why it is left |
+| :-- | :-: | :-: | :-- |
+| the Archer's arrow | 0.3 | 0.033 at the latest | its clip begins with the bow drawn and lets the string go at once, so the creature would stand for 0.47 seconds and shoot without a sign. Today the drawn bow is seen 0.3 seconds before the arrow leaves |
+| the Lich's Grave Bolt, and the grave-risen's blow, the same clip | 0.5 | 0.43 to 0.50 | under a tenth of a second |
+| the Lich's Raise the Fallen | 2.0 | 0.78 | its wind-up is as long as this moment, so the time to interrupt it would change |
+
+**HOW THEY WERE MEASURED.** From the art packs' files, with no editor, by a script that is not in the repository. It applies
+the three rules of `tools/measure_attack_impact.py`, and gave the recorded moments of six clips that the editor had measured.
+For the Gunner's two shots the rules do not agree, so the moment is the last one before the gun is thrown back. For the return
+it is the frame the sword is back in the Centurion's hand. `game/docs/enemy-source-assets.md` has a line for each.
+
+**ONE ADDITION THAT WAS NOT RULED: WHAT IS LEFT OF A CLIP GIVES WAY TO WALKING.** At its own speed The Eleven's animation runs
+on for 2.63 seconds after the shot, where it was 0.69, and the Gunner kneels in most of it. The throw's runs on for 2.06, the
+Wing Flap's for 1.66, the Spread Shot's for 1.07 and the return's for 0.83. A creature that walked would have slid over the
+floor in it. For these five it now ends as soon as the creature walks, once the blow has landed, as the Rift Duelist's cut
+does (`AbilitiesItStandsFor` in `CataclysmDressedCreatureCharacter.h`). Other creatures' animations run to their end as before.
+
+**ATTACKS THAT STILL BREAK THE SENTENCE, OR MAY, NOT CHANGED HERE.** Read from the constants in the code, not looked at in
+play:
+
+| Attack | Its animation | Its warning | Played at | Is it too fast? |
+| :-- | :-: | :-: | :-: | :-- |
+| the Void's Rift Duelist, Twin Cut: the roll | 1.967 | 0.9714 | 2.02 | yes |
+| the same: its first cut, at the end of the roll | 0.568 to the blow | the last 0.227 | 2.50 | yes |
+| the Gatekeeper's Soulfall | 1.8333, the whole clip | 1.2571 | 1.46 | not known: the blow's moment is not recorded |
+| the Gatekeeper's Soul Harvest | 2.6333, the whole clip | 2.0 | 1.32 | not known, as above |
+| the Wraith's Soul Grab | 2.292, the whole clip | 1.54 | 1.49 | not known, as above |
+
+**Tests:** `Cataclysm.WarnedAsShown.`, two: The Eleven is fired when its new warning ends and not before, and walking ends
+what is left of the clips named above and of no others. `test_no_marked_attack_is_warned_of_for_less_time_than_its_animation_takes_to_the_blow`
+compares every creature header's warnings with the animation times it states. The measured moments are compared with the table in
+`game/docs/enemy-source-assets.md`. `Cataclysm.QuickCast.` holds the Hellhound's 0.83.
+
+---
+
+## 2026-12-21 — A player who cannot walk attacks an enemy out of reach from where they stand
+
+**SAID FIRST. Not run in Unreal when this was written**, and nobody has played it. Found by reading, not in play.
+
+**The fault.** A press on an enemy out of reach walks the character into reach and then swings. A player who is pinned, or
+whom a skill of their own roots, is not walked, and nothing else was done for them: the press did nothing for as long as it
+lasted. **War's Fortify, on the two-handed crossbow, roots the player for 10 seconds so that they can shoot**, and with it
+running a press on an enemy past the crossbow's reach fired nothing. Fortress, on the shield, roots for 5.
+
+**The rule** (the coordinating session, 2026-12-21, under the owner's delegation): the press does what a press on open
+ground does, it attacks from where the player stands, and it attacks toward that enemy.
+
+**What follows from it:**
+- The attack goes toward the enemy pressed on wherever the cursor goes next, as a swing at an enemy in reach does. While a
+  movement key steers or Left Shift is held it goes toward the cursor, as ruled earlier the same day.
+- The enemy stays the target. Once the player may walk again, the walk into reach begins, with the button still down or
+  after a click: a click on an enemy follows it until the swing in reach (the owner, 2026-12-09).
+- A stunned or feared player still cannot attack, and a player whom a running skill holds or carries waits for its end.
+
+**Tests:** `Cataclysm.RootedPress.`, one: pinned, and rooted by the line Fortify lays.
+
+---
+
+## 2026-12-21 — The Imps a taken Gatekeeper called come back on the player's side after a load
+
+**SAID FIRST.** Not run in Unreal when this was written, and nobody has played it. Found by reading, not in play.
+
+**WHAT WAS WRONG.** A taken Gatekeeper's Imps fight for the player and stay on the player's side after it dies. A save named
+only the creatures the player commands itself, so a load put the Imps back as enemies, on the list that holds the stairs
+shut, and beside a Gatekeeper that did not count them.
+
+**WHAT CHANGED.**
+- A saved creature says whether it follows a thrall, and which saved creature that is: `bFollowsAThrall` and
+  `CommandersRecord`, new, -1 when that one is dead. No version step: a file without them reads "follows none", and its
+  creature comes back as it did before.
+- **A load puts such a creature on the player's side, off the floor's list, paying nothing for its death.** Its Gatekeeper
+  has it again, and counts it toward the six it may have alive. The dead Gatekeeper's belong to nobody, as before the save.
+
+**A JUDGEMENT OF THE COORDINATING SESSION**, 2026-12-21, on the recommendation in the list of faults. The owner's "Keep them
+(Recommended)" of 2026-12-04 was about the player's own minions, gadgets and traps; this follows it. Leaving the Imps out of
+the save was the other way, and was not taken: a player would lose them by loading.
+
+**Tests:** `Cataclysm.ThrallFollowerSave.`, one, through a save and a load; the example run file holds both fields.
+
+---
+
 ## 2026-12-21 — Two Corrupted Stalkers stand on their class's own stats, Morwen on the Shadow's and Ysolde on the Singularity's; every Stalker and the corrupted double walk at their own build's movement speed; and a Stalker starts an area skill only where it reaches
 
 **SAID FIRST.**
@@ -428,6 +549,44 @@ sentences on clinging and on lights to the figures of the rule.
 
 **Design document.** The Voidling has a subsection beside the other designed creatures, and its row in the table that says which
 attacks are marked.
+
+---
+
+## 2026-12-21 — A held basic attack swings at the weapon's stated speed: a ranged one's use ends as the shot leaves the hand, and no interval is rounded up to a whole frame
+
+**SAID FIRST.**
+- **Not run in Unreal when this was written**, and nobody has played it. The shots a second below were worked out from the
+  item rows and the swing's clip, not measured.
+
+**WHAT WAS WRONG.** A ranged basic attack counted as in use until its shot had finished its flight, and no swing starts while
+the last use runs. So once the wind-up and the flight together took longer than the weapon's interval, a held attack fired
+more slowly than the weapon states, and attack speed stopped paying. A Two-Handed Crossbow, whose bolt flies 12 m at 18 m a
+second, comes to about 1.0 shot a second where 1.3 are stated, and to about 1.1 where 50% increased attack speed states 1.95.
+
+**THE RULING.** The coordinating session, 2026-12-21, under the owner's delegation: "For the basic attack only, the use ends
+as the shot leaves the hand; skills keep the rule of 2026-10-12. The stated attack speed is what the player gets."
+
+**WHAT CHANGED.**
+- **The use of a player's own ranged basic attack is over as its shots leave the hand**, one or several.
+- **What a shot leaves where it ends is left all the same**: its ground, the zone a worn row gives it, the explosions of the
+  minions on its line, the curses it spreads. It is left as part of the use that fired the shot, though the next has begun by
+  then: priced with the charges that use spent, and counted as that use's by "each of your skills hits at most one enemy per
+  use". A split shot now carries its parent's use too.
+- **A hit during a wind-up can cut that swing short although an earlier shot is still in the air.** What a hit cannot take is
+  a projectile that has left, and this swing's has not.
+- **A basic attack started in the player's name keeps the old end**: a trap's, a gadget's, an afterimage's, a Stalker's. Each
+  is an ability of its own that is removed when its use ends, and no swing waits for it.
+
+- **A held attack's interval is no longer rounded up to a whole number of frames, melee and ranged alike.** A swing starts
+  in the first frame after it is due, and the next one was counted from that frame. It is now counted from when the swing was
+  due, if that was within the frame. At 60 frames a second and 2.7 attacks a second the old count comes to 2.61; at 20 frames
+  to 2.5. Found while building this, under the same sentence of the ruling. A swing due earlier than that, because nothing
+  was held, is counted from the frame it starts in, so none is ever owed.
+
+**WHAT DOES NOT CHANGE.** Every other skill runs until its last projectile has finished (2026-10-12). Another skill still
+waits for the whole swing of a basic attack.
+
+**Tests:** `Cataclysm.BasicAttackPace.`, six.
 
 ---
 
@@ -1216,6 +1375,16 @@ looked at in play. Whether they follow the same rule is asked of the coordinatin
 
 The Gatekeeper's Soulfall and Soul Harvest play whole clips of 1.833 and 2.633 seconds inside warnings of 1.257 and 2.0.
 When the blow falls inside those clips is not recorded, so whether they are too fast is not known.
+
+*Corrected and answered the same day. The Gunner's and the Centurion's figures in this table are half of each clip, which the
+code took until somebody measured them. Measured, they are 0.80, 0.443 and 0.167 seconds, so only The Eleven was warned of for
+less time than its animation takes. The Hellhound's charge is the rule's one exception, by the owner's own answer. See
+"Creatures' blows fall when their animations show them".*
+
+**TWO ANSWERS OF THE OWNER WERE READ FOR THIS THROW.** On 2026-08-09, from playing it, that the arms move too fast (above). On
+2026-11-21, when the throw was 1.0 second, asked whether the area attacks should become quicker: "Keep them as they are" (issue
+#2808). The coordinating session, 2026-12-21: the longer warning answers the first, and the second answered another question.
+It tells the owner so with the merge. If they want 1.0 back, it is one commit.
 
 **WHAT WAS WRONG WITH THE ROCK.** Its material came with the art pack, and four of its texture nodes name no texture, so it
 does not compile for a packaged game (the packaging log of 2026-11-28, and again of 2026-12-21). A packaged game drew the
@@ -21399,7 +21568,7 @@ It replaces, for menu screens in a dungeon, the rule the entry of 2026-11-24 kep
 
 `ApplyThePause` sets the engine's pause (`APlayerController::SetPause`) to what `PauseIsWanted` says: **paused while the pause screen is up, while a resumed walk is held for its first press (#2970), or while a menu screen is open in a dungeon**, and running when none holds. It is the only `SetPause` in the controller; `tools/tests/test_menu_screens_pause_the_dungeon.py` holds that.
 
-- **It runs every frame**, from `PlayerTick`, which the engine calls on paused frames too. A screen closes by many routes -- its own Close button, Esc, `CloseEmpireScreens` when a walk starts, a console command -- and one check each frame covers all of them, where a call in each toggle could miss one and leave the game paused with nothing open. The frame a screen opens on runs once before the pause takes. A judgement. No automation test reaches `PlayerTick` (it needs a local player), so the hook test pins the call.
+- **It runs every frame**, from `PlayerTick` and, since 2026-12-21, from `PostProcessInput` on a paused frame. The engine does not call `PlayerTick` on a paused frame; this entry said it did, and a dungeon could stay paused after a screen's own Close button. A screen closes by many routes -- its own Close button, Esc, `CloseEmpireScreens` when a walk starts, a console command -- and one check each frame covers all of them, where a call in each toggle could miss one and leave the game paused with nothing open. The frame a screen opens on runs once before the pause takes. A judgement. No automation test reaches `PlayerTick` (it needs a local player), so the hook test pins the call.
 - **It also runs as `PressEscape`, `PauseTheGame`, `ResumeTheGame`, `HoldUntilFirstInput` and `ReleaseTheHold` finish**, so each takes effect at once. Before this, `ResumeTheGame` and `ReleaseTheHold` each unpaused directly and would have let the game run under an open inventory.
 - **Esc decides by whether the pause screen is up, not by whether the game is paused.** `EscapeDoes`'s truth table is unchanged; its second fact was `IsPaused()` and is `IsPauseScreenWanted()`. Read the old way, Esc in a dungeon with the inventory open would "resume" a game the inventory still held, and leave the inventory open.
 

@@ -4619,7 +4619,9 @@ void ACataclysmDungeonGameMode::WarnOfTheDouble(const FString& Words)
 	ACataclysmPlayerCharacter* Player = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
 	if (Player && !Words.IsEmpty())
 	{
-		Player->PostDoubleWarning(Words);
+		// A PRACTICE FIGHT LOSES NO RUN, so its notices do not say that one is lost. Ruled 2026-12-21.
+		Player->PostDoubleWarning(UCataclysmKeptCampaign::IsKeptIn(this)
+			? Words.Replace(FCataclysmDoubleWarning::Consequence, TEXT("")).TrimEnd() : Words);
 		DoubleHunt.bWarnedThisFloor = true; // Only once somebody was there to be told.
 	}
 }
@@ -27017,12 +27019,23 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 	// AND THE CORRUPTED DOUBLE: when it comes, or that it is here and what killing it does. Issue #2688.
 	if (bDoubleHuntsThisFloor || DoubleHunt.Creature.IsValid())
 	{
-		Counting.Add(FName(UCataclysmFloorModifierPanelLayout::ConsumptionDoubleKey), DoubleHunt.Creature.IsValid()
-			? FString(TEXT("it is on this floor; if it kills you, the run is lost; killing it clears the mark and your worn "
-						   "residue"))
-			: FString::Printf(TEXT("it comes %.0f seconds into the floor; if it kills you, the run is lost"),
-							  DoubleHunt.bHasHunted ? Effects::CorruptedStalkerFollowSeconds
-													: Effects::CorruptedStalkerFirstFloorSeconds));
+		// A PRACTICE FIGHT LOSES NO RUN AND KEEPS NOTHING, so its line promises neither. Ruled 2026-12-21.
+		const bool bPractice = UCataclysmKeptCampaign::IsKeptIn(this);
+		FString Line;
+		if (DoubleHunt.Creature.IsValid())
+		{
+			Line = bPractice ? TEXT("it is on this floor")
+							 : TEXT("it is on this floor; if it kills you, the run is lost; killing it clears the mark and your "
+									"worn residue");
+		}
+		else
+		{
+			Line = FString::Printf(TEXT("it comes %.0f seconds into the floor%s"),
+								   DoubleHunt.bHasHunted ? Effects::CorruptedStalkerFollowSeconds
+														 : Effects::CorruptedStalkerFirstFloorSeconds,
+								   bPractice ? TEXT("") : TEXT("; if it kills you, the run is lost"));
+		}
+		Counting.Add(FName(UCataclysmFloorModifierPanelLayout::ConsumptionDoubleKey), Line);
 	}
 
 	// AND THE CATACLYSM BOSS: that it stands and seals the stairs, or that it is dead and they are open. A Horde wave has

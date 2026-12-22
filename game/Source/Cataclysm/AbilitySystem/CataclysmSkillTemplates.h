@@ -1440,8 +1440,30 @@ public:
 	 * can leave the ground the flight earned; it has nothing more to do itself.
 	 * The ruling keeps "a projectile in flight", so there is nothing a hit could
 	 * take from it, and ending it would only change what its end is called.
+	 *
+	 * THE BASIC ATTACK'S USE IS OVER BY THEN (`UseEndsAsItsShotsLeave`), so a hit meets either no use or its next wind-up,
+	 * which it cuts short whatever is still in the air.
 	 */
 	virtual bool CanBeInterruptedByAHit() const override;
+
+	/**
+	 * Whether this use ends as its last shot leaves the hand, and not when that shot has finished its flight. TRUE FOR THE
+	 * BASIC ATTACK, AND FOR NO OTHER SKILL. Ruled by the coordinating session on 2026-12-21: "For the basic attack only, the
+	 * use ends as the shot leaves the hand; skills keep the rule of 2026-10-12. The stated attack speed is what the player
+	 * gets."
+	 *
+	 * WHY. The basic attack starts no swing while its last use runs (`UCataclysmBasicAttack::Swing`). A bolt flying its
+	 * whole range is in the air for longer than what is left of the interval once it has left the hand, so a held attack
+	 * waited for each bolt to stop and fired more slowly than the weapon states.
+	 *
+	 * WHAT THE SHOT STILL LEAVES WHERE IT ENDS IS LEFT ALL THE SAME: `OnProjectileFinished` hears it and says nothing about
+	 * the use, which may be the next one by then.
+	 *
+	 * NOT FOR A BASIC ATTACK STARTED IN THE USER'S NAME (`bFreeRepeat`): a trap's, a gadget's, an afterimage's, a Stalker's.
+	 * Each is an ability of its own, granted for one use and removed as that use ends (`UCataclysmTriggeredSkill`), so ending
+	 * it at the release would lose what its shot leaves, and no swing ever waits for it.
+	 */
+	bool UseEndsAsItsShotsLeave() const;
 
 	/**
 	 * Resolve the hit as a beam, with no actor and no flight.
@@ -1503,7 +1525,8 @@ public:
 	 * a beam and puts nothing in the air. `ProjectilesOfOneUse` answers one for both.
 	 *
 	 * THE USE IS STILL ONE USE: one cost, one cooldown, one announcement. It ends when the last of its projectiles
-	 * has finished, and until then a hit does not cut it short, as with one shot in the air.
+	 * has finished, and until then a hit does not cut it short, as with one shot in the air. THE BASIC ATTACK'S ENDS AS
+	 * THEY LEAVE THE HAND: see `UseEndsAsItsShotsLeave`.
 	 */
 	static const TCHAR* ProjectileCountStat;
 
@@ -2066,23 +2089,27 @@ public:
 	/**
 	 * Every projectile the last use fired, in the order it fired them, the first being the one furthest to one
 	 * side. One entry for a use with no row. Empty for a beam and for a skill that throws repeatedly. Emptied when
-	 * the next use begins. A finished projectile stays listed until the engine collects it. Read by tests.
+	 * the next use fires. A finished projectile stays listed until the engine collects it. Read by tests.
 	 */
 	UPROPERTY()
 	TArray<TObjectPtr<ACataclysmProjectile>> FiredThisUse;
 
 	/**
 	 * The projectiles of this use still in the air beside `InFlight`, in the order they were fired. When `InFlight`
-	 * finishes, the first of these takes its place, so `InFlight` is null only when none of the use is in the air.
+	 * finishes, the first of these takes its place, so `InFlight` is null only when none of the use is in the air. EMPTY FOR
+	 * THE BASIC ATTACK, whose use is over by then (`UseEndsAsItsShotsLeave`).
 	 */
 	UPROPERTY()
 	TArray<TObjectPtr<ACataclysmProjectile>> AlsoInFlight;
 
-	/** How many times it has landed or a projectile of its has finished. */
+	/** How many times the latest use has landed or a projectile of its has finished. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 Landings = 0;
 
-	/** The projectile in flight, or null when there is none. Read by tests. */
+	/**
+	 * The projectile this use waits for, or null when there is none. Read by tests. NULL FOR THE BASIC ATTACK, whose use ends
+	 * as its shots leave (`UseEndsAsItsShotsLeave`); `FiredThisUse` still lists them.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	TObjectPtr<ACataclysmProjectile> InFlight;
 
@@ -2726,7 +2753,10 @@ private:
 	 */
 	void DrawTheLanding() const;
 
-	/** Called when a fired projectile stops. Leaves ground and ends the ability. */
+	/**
+	 * Called when a fired projectile stops. Leaves ground and ends the ability, unless the use ended as the projectile left
+	 * (`UseEndsAsItsShotsLeave`): then it leaves what it leaves and nothing about any use.
+	 */
 	void OnProjectileFinished(ACataclysmProjectile* Projectile);
 
 	/**
@@ -2740,6 +2770,10 @@ private:
 	 * What one finished projectile of this skill leaves, whatever threw it: the ground or the row's zone where its flight
 	 * ended, the caster's minions on its line detonated, the curses on what it struck spread, what it pinned bound into a
 	 * line, and its weapon buried. Shared by a single throw's projectiles and a rack's, so every instance leaves the same.
+	 *
+	 * AS PART OF THE USE THAT FIRED IT: while it runs, the skill's own record of its latest use (its number, and what it
+	 * bought with charges) holds what the projectile copied as it was fired. A later use may have written the skill's own
+	 * over by now, which for the basic attack is the ordinary case since 2026-12-21.
 	 */
 	void FinishOneShot(ACataclysmProjectile* Projectile);
 
