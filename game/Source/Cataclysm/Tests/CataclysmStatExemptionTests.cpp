@@ -23773,6 +23773,35 @@ namespace CataclysmStatExemptionTest
 		}
 	}
 
+	/** `ultimate_fervour_shortfall_paid_from_health`. Sanguine Ledger: an Ultimate asks 50 Fervour of a holder of 20. */
+	void ProbeFervourShortfallPaidFromHealth(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		Holder.Set(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+		Holder.Set(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 20.0f);
+		const UCataclysmProjectileSkill* Ultimate = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=3; Speed=0"), TEXT("Slot.Ultimate"));
+		const UCataclysmProjectileSkill* Heavy = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Heavy, TEXT("Radius=3; Speed=0"), TEXT("Slot.Heavy"));
+		if (!Test.TestTrue(TEXT("set-up: an Ultimate and a Heavy skill"), Ultimate && Heavy))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("without ultimate_fervour_shortfall_paid_from_health no missing Fervour may be paid with health"),
+					   Ultimate->FervourShortfallPaidFromHealth(Holder.AbilitySystem, 50.0f), 0.0f, 0.01f);
+		HoldOnlyFlat(Holder.AbilitySystem, UCataclysmGameplayAbility::FervourShortfallPaidFromHealthStat, 1.0f);
+		Test.TestEqual(TEXT("with ultimate_fervour_shortfall_paid_from_health the 30 missing may be"),
+					   Ultimate->FervourShortfallPaidFromHealth(Holder.AbilitySystem, 50.0f), 30.0f, 0.01f);
+		Test.TestEqual(TEXT("and what a Heavy skill is short of may not"),
+					   Heavy->FervourShortfallPaidFromHealth(Holder.AbilitySystem, 50.0f), 0.0f, 0.01f);
+	}
+
 	/** `debuff_spent_on_a_big_hit`. Stigmatic: a hit of a fifth of maximum health costs the one debuff carried. */
 	void ProbeDebuffSpentOnABigHit(FAutomationTestBase& Test)
 	{
@@ -24524,6 +24553,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("healing_overflow_barrier_cap_percent"), &ProbeHealingOverflowBarrierCap},
 			{TEXT("fervour_held_counts_twice_up_to"), &ProbeFervourHeldCountsTwice},
 			{TEXT("damage_over_time_dealt_at_once_when_it_would_kill"), &ProbeDamageOverTimeDealtAtOnce},
+			{TEXT("ultimate_fervour_shortfall_paid_from_health"), &ProbeFervourShortfallPaidFromHealth},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())

@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -639,6 +640,84 @@ bool FCataclysmSkillBarWaterToBloodTest::RunTest(const FString& Parameters)
 				  Box->bAffordable);
 	}
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarHealthLimitsTest,
+	"Cataclysm.SkillBar.ACostPaidFromHealthIsShownAsPayableWithinItsTwoLimits",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Water to Blood's two limits, on the bar: "a skill cannot be used when this cost would take your last health at once, or when
+ * it is higher than your maximum health". The Masochist tree edit, 2026-12-21. What is owed is not taken at once, so owing
+ * half of a cost halves what the first limit asks and owing all of it leaves the second alone.
+ */
+bool FCataclysmSkillBarHealthLimitsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSkillBarTest;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FBarCharacter Who(World);
+	Who.AbilitySystem->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Who.Actor));
+	const UCataclysmStrikeSkill* Strike = Grant<UCataclysmStrikeSkill>(
+		Who, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4; Angle=360"), TEXT("Slot.Heavy"));
+	if (!TestNotNull(TEXT("a heavy skill was granted"), Strike))
+	{
+		return false;
+	}
+	FCataclysmStatModifier Traded;
+	Traded.Bucket = ECataclysmStatBucket::Flat;
+	Traded.Source = ECataclysmModifierSource::PassiveKeystone;
+	Traded.Value = 1.0f;
+	FCataclysmStatInputs Inputs;
+	Inputs.Base = 0.0f;
+	Inputs.Modifiers.Add(Traded);
+	TMap<FName, FCataclysmStatInputs> Stats;
+	Stats.Add(FName(UCataclysmSkillTemplate::ManaPoolBecomesHealthStat), Inputs);
+	Who.AbilitySystem->SetStatInputs(MoveTemp(Stats));
+
+	const float Cost = Strike->ManaCostFor(Who.AbilitySystem);
+	if (!TestTrue(FString::Printf(TEXT("the heavy skill costs more than 4 (%.1f)"), Cost), Cost > 4.0f))
+	{
+		return false;
+	}
+
+	struct FCase
+	{
+		const TCHAR* When;
+		float OwedShare;
+		float MaximumHealth;
+		float Health;
+		bool bPayable;
+	};
+	for (const FCase& Each : {FCase{TEXT("one health less than the cost"), 0.0f, 100000.0f, Cost - 1.0f, false},
+							  FCase{TEXT("one health more than the cost"), 0.0f, 100000.0f, Cost + 1.0f, true},
+							  FCase{TEXT("owing half, one health less than the other half"), 50.0f, 100000.0f,
+									Cost * 0.5f - 1.0f, false},
+							  FCase{TEXT("owing half, one health more than the other half"), 50.0f, 100000.0f,
+									Cost * 0.5f + 1.0f, true},
+							  FCase{TEXT("owing all of it, with 1 health"), 100.0f, 100000.0f, 1.0f, true},
+							  FCase{TEXT("owing all of it, above maximum health"), 100.0f, Cost - 1.0f, Cost - 1.0f, false}})
+	{
+		Who.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetDeferredHealthCostShareAttribute(), Each.OwedShare);
+		Who.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), Each.MaximumHealth);
+		Who.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), Each.Health);
+		const TArray<FCataclysmSkillBarSlot> Bar = UCataclysmSkillBar::Read(Who.Actor);
+		const FCataclysmSkillBarSlot* Box = BoxFor(Bar, ECataclysmAbilitySlot::Heavy);
+		if (!TestNotNull(TEXT("the bar draws the heavy skill"), Box))
+		{
+			return false;
+		}
+		TestEqual(FString::Printf(TEXT("%s: shown as payable"), Each.When), Box->bAffordable, Each.bPayable);
+	}
 	return true;
 }
 

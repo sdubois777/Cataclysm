@@ -641,8 +641,9 @@ public:
 	 * cooldown but does use it's mana cost". Read only while `bFreeRepeat` is set: `CheckCost` answers for real, so
 	 * a character with too little is refused, and `UCataclysmSkillTemplate::CommitAndBegin` pays the cost and
 	 * nothing else. Everything else a free start skips is still skipped: no cooldown is waited for or started, no
-	 * skill-used notice is sent and no next-use charge is spent. THE COST IS THE WHOLE OF WHAT A PRESS PAYS through
-	 * `ApplyCost`: mana or what the character pays in its place, and the Fervour an ultimate costs.
+	 * skill-used notice is sent and no next-use charge is spent. THE COST IS THE MANA AND THE FERVOUR A PRESS ASKS, or
+	 * what the character pays in place of either: `ApplyCost` takes from the pools, and what health pays is taken by
+	 * `UCataclysmSkillTemplate::PayTheCostMovedOntoHealth`.
 	 */
 	bool bFreeRepeatPaysCost = false;
 

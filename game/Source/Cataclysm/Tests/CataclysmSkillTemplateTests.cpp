@@ -5502,9 +5502,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillWaterToBloodRefusalTest,
  * WHY IT IS ASKED AS STRICTLY MORE THAN, WHERE MANA ASKS FOR AT LEAST. A cost
  * that took a character to exactly zero health would kill it, and no skill
  * should be able to do that by being cast. The design gives its own health costs
- * their own floor rules, and Rock Bottom -- the first option of the next
- * capstone, which is not built -- is the node that says what happens at the
- * bottom. Until then the cast is refused rather than fatal.
+ * their own floor rules, and Rock Bottom, the first option of the next
+ * capstone, is what lifts this one: a character without it is refused the cast
+ * rather than killed by it. See
+ * `Cataclysm.MasochistTreeEdit.WaterToBloodRefusesACostThatTakesYourLastHealthOrIsAboveYourMaximum`.
  */
 bool FCataclysmSkillWaterToBloodRefusalTest::RunTest(const FString&)
 {

@@ -616,9 +616,9 @@ public:
 	 * Grand Tithe node asks about "a skill whose health cost is above 10% of
 	 * your maximum health", and nothing anywhere recorded what a skill had cost.
 	 *
-	 * WHAT WAS REALLY CHARGED, NOT WHAT THE SKILL ROW STATES. The total is the
-	 * skill's own share of CURRENT health plus the character's added share of
-	 * MAXIMUM health, so it depends on where the character's health stood at the
+	 * WHAT WAS REALLY CHARGED, NOT WHAT THE SKILL ROW STATES. The total is a mana
+	 * cost this character pays from health, plus the skill's own share of CURRENT
+	 * health, plus the character's added share of MAXIMUM health, so it depends on where the character's health stood at the
 	 * moment of the cast and on how many points are in Deeper Cuts. Neither is
 	 * knowable from the skill row alone.
 	 *

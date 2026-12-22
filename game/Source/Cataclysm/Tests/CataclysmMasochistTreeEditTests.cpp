@@ -32,6 +32,7 @@
 #include "Data/CataclysmDataRows.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmItem.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "AbilitySystemComponent.h"
@@ -127,7 +128,9 @@ namespace CataclysmMasochistTreeEditTest
 				"MasochistEdit#12,Masochist_basic_bt_a0,damage_reduction,flat,0.1,,,0,health_owed,5,0,-1,0,0\r\n"
 				"MasochistEdit#13,Masochist_keystone_ll_kC,fervour_held_counts_twice_up_to,flat,100,,health_at_or_below,35,,0,0,-1,0,0\r\n"
 				// 17, Flagellant.
-				"MasochistEdit#14,Masochist_keystone_fl_kC,damage_over_time_dealt_at_once_when_it_would_kill,flat,1,,,0,,0,0,-1,0,0\r\n"));
+				"MasochistEdit#14,Masochist_keystone_fl_kC,damage_over_time_dealt_at_once_when_it_would_kill,flat,1,,,0,,0,0,-1,0,0\r\n"
+				// 15, Sanguine Ledger.
+				"MasochistEdit#15,Masochist_keystone_spine_002,ultimate_fervour_shortfall_paid_from_health,flat,1,,,0,,0,0,-1,0,0\r\n"));
 			if (!Table.IsValid() || Problems.Num() > 0)
 			{
 				Table.Reset();
@@ -147,6 +150,7 @@ namespace CataclysmMasochistTreeEditTest
 				{TEXT("Masochist_capstone_25"), 3},
 				{TEXT("Masochist_capstone_100"), 2},
 				{TEXT("Masochist_keystone_ll_kC"), 0},
+				{TEXT("Masochist_keystone_spine_002"), 0},
 			};
 			TArray<FName> Gone;
 			Table->ForeachRow<FCataclysmPassiveEffectRow>(TEXT("MasochistEditRows"),
@@ -246,25 +250,82 @@ namespace CataclysmMasochistTreeEditTest
 		/** What one of its stats comes to now, with no tags. */
 		float Stat(const TCHAR* Name) const { return System->StatForSkill(FName(Name), FGameplayTagContainer(), 0.0f); }
 
+		/** What its mana pool holds. */
+		float Mana() const { return System->GetNumericAttribute(Vital::GetManaAttribute()); }
+
+		/** A skill of the test's own in this slot, granted and not used. Null if it was not. */
+		template <typename T>
+		T* GiveASkill(ECataclysmAbilitySlot Slot, const TCHAR* Cell) const
+		{
+			const FGameplayAbilitySpecHandle Handle =
+				System->GiveAbilityInSlot(T::StaticClass(), Slot, /*Level=*/100, Character);
+			FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+			T* Skill = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Skill)
+			{
+				Skill->SkillName = TEXT("A skill of the test's own");
+				Skill->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			}
+			return Skill;
+		}
+
+		/** Uses it, once. False if refused. */
+		bool Use(const UCataclysmSkillTemplate* Skill) const
+		{
+			return Skill
+				&& System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
+		}
+
 		/**
 		 * Uses a skill of the test's own in this slot, once, costing this percentage of current health. False if refused.
 		 * It waits this many seconds before it can be used again, or its slot's.
 		 */
 		bool UseASkill(ECataclysmAbilitySlot Slot, float HealthCostPercent, float CooldownSeconds = -1.0f) const
 		{
-			const FGameplayAbilitySpecHandle Handle =
-				System->GiveAbilityInSlot(UCataclysmProjectileSkill::StaticClass(), Slot, /*Level=*/100, Character);
-			FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
-			UCataclysmProjectileSkill* Skill = Spec ? Cast<UCataclysmProjectileSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			UCataclysmProjectileSkill* Skill = GiveASkill<UCataclysmProjectileSkill>(Slot, TEXT("Radius=3; Speed=0"));
 			if (!Skill)
 			{
 				return false;
 			}
-			Skill->SkillName = TEXT("A skill of the test's own");
-			Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Speed=0"));
 			Skill->Params.HealthCostPercent = HealthCostPercent;
 			Skill->CooldownOverride = CooldownSeconds;
-			return System->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false);
+			return Use(Skill);
+		}
+
+		/** The same with no cooldown, asking this much mana and this much Fervour in place of its slot's. */
+		bool UseASkillAsking(ECataclysmAbilitySlot Slot, float ManaAsked, float FervourAsked = 0.0f,
+							 float HealthCostPercent = 0.0f) const
+		{
+			UCataclysmProjectileSkill* Skill = GiveASkill<UCataclysmProjectileSkill>(Slot, TEXT("Radius=3; Speed=0"));
+			if (!Skill)
+			{
+				return false;
+			}
+			Skill->Params.HealthCostPercent = HealthCostPercent;
+			Skill->ManaCostOverride = ManaAsked;
+			Skill->FervourCostOverride = FervourAsked;
+			Skill->CooldownOverride = 0.0f;
+			return Use(Skill);
+		}
+
+		/** Wears a helm with these enchantments' good halves, each beside `Bad`. `Take` after it, which counts what is worn. */
+		bool Wear(const TArray<const TCHAR*>& Good, const TCHAR* Bad) const
+		{
+			FCataclysmItem Helm;
+			Helm.Base = FName(TEXT("Head_Helm"));
+			for (const TCHAR* Each : Good)
+			{
+				FCataclysmRolledEnchantment Rolled;
+				Rolled.Positive = FName(Each);
+				Rolled.Negative = FName(Bad);
+				Helm.Enchantments.Add(Rolled);
+			}
+			Helm.EnchantmentCount = Helm.Enchantments.Num();
+			FCataclysmItem Removed;
+			FCataclysmItem AlsoRemoved;
+			ECataclysmGearSlot Into = ECataclysmGearSlot::Count;
+			const ECataclysmEquipResult Worn = Equipment->Equip(Helm, Removed, AlsoRemoved, Into);
+			return Worn == ECataclysmEquipResult::Equipped || Worn == ECataclysmEquipResult::Swapped;
 		}
 
 		/** One hit of the player's whole attack damage on `Target`, with these tags. Answers what it took from health. */
@@ -371,6 +432,24 @@ namespace CataclysmMasochistTreeEditTest
 	{
 		return Player.System->OwnStacksHeld(FName(*FString::Printf(TEXT("Test:%s"), Event)));
 	}
+
+	/** How many times this ability system raises `Event` while this is in scope. It takes the place of no worn row's action. */
+	struct FMasochistEditEvents
+	{
+		FMasochistEditEvents(UCataclysmAbilitySystemComponent* InSystem, const TCHAR* Event)
+			: System(InSystem), Counted(Event)
+		{
+			Listening = System->OnActionEvent.AddLambda([this](FName Raised) { Count += Raised == Counted ? 1 : 0; });
+		}
+		~FMasochistEditEvents() { System->OnActionEvent.Remove(Listening); }
+		FMasochistEditEvents(const FMasochistEditEvents&) = delete;
+		FMasochistEditEvents& operator=(const FMasochistEditEvents&) = delete;
+
+		UCataclysmAbilitySystemComponent* System = nullptr;
+		FName Counted;
+		FDelegateHandle Listening;
+		int32 Count = 0;
+	};
 
 	/** Every blow one attacker lands while this is in scope: how many, how many marked not a hit, and what they took. */
 	struct FMasochistEditBlows
@@ -1920,6 +1999,406 @@ bool FCataclysmMasochistEditFlagellantTest::RunTest(const FString&)
 	TestTrue(TEXT("control: the player still burns"), MasochistEditSecondsLeft(Player.Character, Burn) > 0.0f);
 	TestEqual(TEXT("control: without the keystone nothing is dealt at once"),
 			  UCataclysmSkillEffects::DealAtOnceWhatWouldKill(Without), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditWaterToBloodTest,
+	"Cataclysm.MasochistTreeEdit.WaterToBloodsCostIsAHealthCostLikeAnyOther",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "All maximum mana is converted into added maximum health, and every ability costs health instead of mana. This is a health
+ * cost like any other".
+ *
+ * A skill asks two fifths of maximum health in mana. What it takes gives Fervour through the tree's first node, is heard once
+ * as a health cost, is taken before a share of current health, and is owed where Deferred Payment owes a cost. THE CONTROL IS
+ * THE SAME SKILL WITHOUT THE OPTION: it takes mana, no health, and gives no Fervour.
+ */
+bool FCataclysmMasochistEditWaterToBloodTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	FMasochistEditEvents Costs(Player.System, TEXT("health_cost"));
+	const FMasochistEditPick First = {TEXT("Masochist_basic_spine_000"), 1, 0};
+	const FMasochistEditPick Vow = {TEXT("Masochist_capstone_25"), 1, 1};
+
+	/** One use from full health, and what it came to, in shares of maximum health. */
+	const auto UseOne = [this, &Player, &Costs](const TCHAR* When, float HealthCostPercent, bool bFromHealth, float Taken,
+												float Owed)
+	{
+		const float Asked = Player.MaxHealth() * 0.4f;
+		const float ManaBefore = Player.Mana();
+		const int32 HeardBefore = Costs.Count;
+		if (!TestTrue(FString::Printf(TEXT("%s: the skill is used"), When),
+					  Player.UseASkillAsking(ECataclysmAbilitySlot::Heavy, Asked, /*FervourAsked=*/0.0f, HealthCostPercent)))
+		{
+			return;
+		}
+		TestEqual(FString::Printf(TEXT("%s: the mana it takes"), When), ManaBefore - Player.Mana(),
+				  bFromHealth ? 0.0f : Asked, 0.5f);
+		TestEqual(FString::Printf(TEXT("%s: the health it takes at once"), When), 1.0f - Player.HealthShare(), Taken, 0.001f);
+		TestEqual(FString::Printf(TEXT("%s: the health it owes"), When), Player.OwedShare(), Owed, 0.001f);
+		TestEqual(FString::Printf(TEXT("%s: the Fervour it gives, for what is paid or owed"), When), Player.Fervour(),
+				  (Taken + Owed) * 100.0f, 0.1f);
+		TestEqual(FString::Printf(TEXT("%s: how often a health cost is heard"), When), Costs.Count - HeardBefore,
+				  Taken + Owed > 0.0f ? 1 : 0);
+	};
+
+	Player.Take({First});
+	UseOne(TEXT("control, without the option"), 0.0f, /*bFromHealth=*/false, 0.0f, 0.0f);
+	Player.Take({First, Vow});
+	UseOne(TEXT("with the option"), 0.0f, /*bFromHealth=*/true, 0.4f, 0.0f);
+	// 5% OF THE 60% IT LEAVES, WHICH IS 3, AND NOT 5% OF THE WHOLE.
+	Player.Take({First, Vow});
+	UseOne(TEXT("costing a twentieth of current health beside"), 5.0f, /*bFromHealth=*/true, 0.43f, 0.0f);
+	// HALF OF THE 40 IS OWED, SO 80 IS LEFT AND A TWENTIETH OF IT IS 4: 44 in all, half of it owed.
+	Player.Take({First, Vow, {TEXT("Masochist_basic_bt_a0"), 5, 0}});
+	UseOne(TEXT("owing half of every cost"), 5.0f, /*bFromHealth=*/true, 0.22f, 0.22f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditWaterToBloodLimitsTest,
+	"Cataclysm.MasochistTreeEdit.WaterToBloodRefusesACostThatTakesYourLastHealthOrIsAboveYourMaximum",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "...with two limits: a skill cannot be used when this cost would take your last health at once, or when it is higher than
+ * your maximum health."
+ *
+ * WHAT IS OWED IS NOT TAKEN AT ONCE, so owing half of a cost halves what the first limit asks, and owing all of it leaves the
+ * second alone. ROCK BOTTOM turns what cannot be paid into debt and lifts the first. THE LAST DROP makes the cost nothing
+ * below 20% health and lifts both. AND A COST THAT WAS ALLOWED LEAVES A LAST HEALTH, though Death's Final Curse takes its 5%
+ * between the check and the payment.
+ */
+bool FCataclysmMasochistEditWaterToBloodLimitsTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const FMasochistEditPick Vow = {TEXT("Masochist_capstone_25"), 1, 1};
+	const TCHAR* const DeferredPayment = TEXT("Masochist_basic_bt_a0");
+
+	const auto Refuses = [this, &Player](const TCHAR* When, float Held, float Asked)
+	{
+		Player.Set(Vital::GetHealthAttribute(), Held);
+		TestFalse(FString::Printf(TEXT("%s: refused"), When),
+				  Player.UseASkillAsking(ECataclysmAbilitySlot::Heavy, Asked));
+		TestEqual(FString::Printf(TEXT("%s: and nothing is taken"), When), Player.Health(), Held, 0.01f);
+	};
+	const auto Allows = [this, &Player](const TCHAR* When, float Held, float Asked, float Left, float Owed)
+	{
+		Player.Set(Vital::GetHealthAttribute(), Held);
+		TestTrue(FString::Printf(TEXT("%s: used"), When), Player.UseASkillAsking(ECataclysmAbilitySlot::Heavy, Asked));
+		TestEqual(FString::Printf(TEXT("%s: the health it leaves"), When), Player.Health(), Left, 0.5f);
+		TestEqual(FString::Printf(TEXT("%s: the health owed"), When), Player.OwedShare() * Player.MaxHealth(), Owed, 0.5f);
+	};
+
+	Player.Take({Vow});
+	const float Most = Player.MaxHealth();
+	const float Asks = Most * 0.4f;
+	Refuses(TEXT("with one health less than it costs"), Asks - 1.0f, Asks);
+	Allows(TEXT("with one health more than it costs"), Asks + 1.0f, Asks, 1.0f, 0.0f);
+
+	Player.Take({Vow, {DeferredPayment, 5, 0}});
+	Refuses(TEXT("owing half, with one health less than the other half"), Asks * 0.5f - 1.0f, Asks);
+	Allows(TEXT("owing half, with one health more than the other half"), Asks * 0.5f + 1.0f, Asks, 1.0f, Asks * 0.5f);
+
+	Player.Take({Vow, {DeferredPayment, 10, 0}});
+	Allows(TEXT("owing all of it, at a tenth of maximum health"), Most * 0.1f, Most - 1.0f, Most * 0.1f, Most - 1.0f);
+	Player.Take({Vow, {DeferredPayment, 10, 0}});
+	Refuses(TEXT("owing all of it, above maximum health"), Most, Most + 1.0f);
+
+	// ROCK BOTTOM, from a health already below the line it clears debt at, so only this cost's own debt is read.
+	Player.Take({Vow, {TEXT("Masochist_capstone_50"), 1, 1}});
+	Player.SetHealthShare(0.15f);
+	Allows(TEXT("with Rock Bottom, at 15% health"), Most * 0.15f, Asks, 1.0f, Asks - (Most * 0.15f - 1.0f));
+	Refuses(TEXT("with Rock Bottom, above maximum health"), Most * 0.15f, Most + 1.0f);
+
+	Player.Take({Vow, {TEXT("Masochist_capstone_200"), 1, 1}});
+	Refuses(TEXT("with The Last Drop, at 30% health"), Most * 0.3f, Asks);
+	Allows(TEXT("with The Last Drop, at 15% health and above maximum health"), Most * 0.15f, Most * 2.0f, Most * 0.15f, 0.0f);
+
+	// FINAL CURSE. Without the cut, the cost would be taken whole from what the curse left and the player would die of it.
+	Player.Take({Vow});
+	const FGameplayTag Curse = UCataclysmSkillShapes::StatusTagFor(TEXT("Final Curse"));
+	if (TestTrue(TEXT("set-up: the player carries a Final Curse"),
+				 Curse.IsValid()
+					 && UCataclysmSkillEffects::ApplyTagForDuration(Player.Character, Player.Character, Curse, 30.0f)))
+	{
+		Allows(TEXT("under a Final Curse"), Asks + Most * 0.005f, Asks, 1.0f, 0.0f);
+		TestFalse(TEXT("and the player lives"), UCataclysmSkillEffects::IsDead(Player.Character));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditManaCostsFromHealthTest,
+	"Cataclysm.MasochistTreeEdit.EachEnchantmentThatMovesAManaCostOntoHealthMakesItAHealthCost",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner's answer to question 4: a mana cost paid from health counts as a health cost for the three enchantments as well.
+ *
+ * EACH IS WORN AS ITS REAL ROW, by a player holding the tree's first node, so what it pays reads off as Fervour. THE CONTROL
+ * IS THE SAME HELM WHERE ITS ROW DOES NOT ACT: at 60% health, or with mana enough. AND THE RESULT THE PAGE NAMES: a skill of
+ * 40 mana paid with 120 health at 3:1, worn beside "Skills that cost HP restore that amount as mana", restores 120 mana.
+ */
+bool FCataclysmMasochistEditManaCostsFromHealthTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	FMasochistEditEvents Costs(Player.System, TEXT("health_cost"));
+	const FMasochistEditPick First = {TEXT("Masochist_basic_spine_000"), 1, 0};
+	const TCHAR* const RestoresIt = TEXT("Positive_Skills_that_cost_HP_restore_that_amount_as_mana");
+	const TCHAR* const Harmless = TEXT("Negative_Can_t_use_a_basic_attack");
+
+	const auto UseOne = [this, &Player, &Costs](const TCHAR* When, float HealthShare, float ManaHeld, float Asked,
+												float HealthPaid, float ManaAfter)
+	{
+		Player.SetHealthShare(HealthShare);
+		Player.Set(Vital::GetManaAttribute(), ManaHeld);
+		Player.SetFervour(0.0f);
+		const float Before = Player.Health();
+		const int32 HeardBefore = Costs.Count;
+		if (!TestTrue(FString::Printf(TEXT("%s: the skill is used"), When),
+					  Player.UseASkillAsking(ECataclysmAbilitySlot::Heavy, Asked)))
+		{
+			return;
+		}
+		TestEqual(FString::Printf(TEXT("%s: the health it takes"), When), Before - Player.Health(), HealthPaid, 0.05f);
+		TestEqual(FString::Printf(TEXT("%s: the mana held after it"), When), Player.Mana(), ManaAfter, 0.05f);
+		TestEqual(FString::Printf(TEXT("%s: the Fervour it gives"), When), Player.Fervour(),
+				  HealthPaid / Player.MaxHealth() * 100.0f, 0.05f);
+		TestEqual(FString::Printf(TEXT("%s: how often a health cost is heard"), When), Costs.Count - HeardBefore,
+				  HealthPaid > 0.0f ? 1 : 0);
+	};
+
+	if (TestTrue(TEXT("set-up: a helm whose bad half moves every mana cost onto health"),
+				 Player.Wear({RestoresIt}, TEXT("Negative_Your_skills_cost_health_instead_of_mana"))))
+	{
+		Player.Take({First});
+		UseOne(TEXT("skills cost health instead of mana"), 1.0f, 1000.0f, 400.0f, 400.0f, 1400.0f);
+	}
+	if (TestTrue(TEXT("set-up: a helm that does so below half health, for half the cost"),
+				 Player.Wear({TEXT("Positive_While_below_50_HP_all_skills_cost_HP_instead_o")}, Harmless)))
+	{
+		Player.Take({First});
+		UseOne(TEXT("control, above half health"), 0.6f, 1000.0f, 400.0f, 0.0f, 600.0f);
+		UseOne(TEXT("below half health"), 0.4f, 1000.0f, 400.0f, 200.0f, 1000.0f);
+	}
+	if (TestTrue(TEXT("set-up: a helm that pays 3 health for each mana when mana is short"),
+				 Player.Wear({TEXT("Positive_Skills_can_spend_HP_instead_of_mana_at_a_3_1_rat"), RestoresIt}, Harmless)))
+	{
+		Player.Take({First});
+		UseOne(TEXT("control, with mana enough"), 1.0f, 50.0f, 40.0f, 0.0f, 10.0f);
+		UseOne(TEXT("with too little mana"), 1.0f, 10.0f, 40.0f, 120.0f, 130.0f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditFreeStartPaysTest,
+	"Cataclysm.MasochistTreeEdit.AFreeStartThatPaysTakesWhatHealthPaysForItsManaAndNoOtherHealthCost",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A skill that a row starts for its mana cost, as Spellblade's Will does, pays that cost out of health under Water to Blood,
+ * and it is a health cost. THE SKILL'S OWN HEALTH COST IS NOT PAID, as before: a free start is no use of the skill. THE CONTROL
+ * IS A FREE START THAT PAYS NOTHING.
+ */
+bool FCataclysmMasochistEditFreeStartPaysTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	for (const bool bPays : {false, true})
+	{
+		const TCHAR* const Which = bPays ? TEXT("a free start that pays") : TEXT("control, a free start that pays nothing");
+		Player.Take({{TEXT("Masochist_basic_spine_000"), 1, 0}, {TEXT("Masochist_capstone_25"), 1, 1}});
+		FMasochistEditEvents Costs(Player.System, TEXT("health_cost"));
+		UCataclysmProjectileSkill* Skill =
+			Player.GiveASkill<UCataclysmProjectileSkill>(ECataclysmAbilitySlot::Heavy, TEXT("Radius=3; Speed=0"));
+		if (!TestNotNull(TEXT("set-up: a skill"), Skill))
+		{
+			return false;
+		}
+		Skill->ManaCostOverride = Player.MaxHealth() * 0.4f;
+		Skill->Params.HealthCostPercent = 5.0f;
+		Skill->bFreeRepeat = true;
+		Skill->bFreeRepeatPaysCost = bPays;
+		TestTrue(FString::Printf(TEXT("%s: it starts"), Which), Player.Use(Skill));
+		TestEqual(FString::Printf(TEXT("%s: the health left"), Which), Player.HealthShare(), bPays ? 0.6f : 1.0f, 0.001f);
+		TestEqual(FString::Printf(TEXT("%s: the Fervour it gives"), Which), Player.Fervour(), bPays ? 40.0f : 0.0f, 0.1f);
+		TestEqual(FString::Printf(TEXT("%s: how often a health cost is heard"), Which), Costs.Count, bPays ? 1 : 0);
+		if (bPays)
+		{
+			TestEqual(TEXT("and its blows say what it cost, in per cent of maximum health"),
+					  Skill->LastHealthCostPercentOfMaximum, 40.0f, 0.1f);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditSanguineLedgerTest,
+	"Cataclysm.MasochistTreeEdit.SanguineLedgerPaysForMissingFervourWithHealthOnceEveryTwentySeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When you have too little Fervour for your Ultimate, you can still use it, once every 20 seconds. Each Fervour you are short
+ * costs 1% of your current health, a health cost like any other."
+ *
+ * An Ultimate asks 50 Fervour of a player holding 20. THE CONTROL IS THE SAME PLAYER WITHOUT THE KEYSTONE, whom it refuses.
+ */
+bool FCataclysmMasochistEditSanguineLedgerTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	FMasochistEditEvents Costs(Player.System, TEXT("health_cost"));
+	const FMasochistEditPick First = {TEXT("Masochist_basic_spine_000"), 1, 0};
+	const FMasochistEditPick Ledger = {TEXT("Masochist_keystone_spine_002"), 1, 0};
+	const auto Presses = [&Player](ECataclysmAbilitySlot Slot, float FervourHeld)
+	{
+		Player.SetFervour(FervourHeld);
+		return Player.UseASkillAsking(Slot, /*ManaAsked=*/0.0f, /*FervourAsked=*/50.0f);
+	};
+
+	Player.Take({First});
+	TestFalse(TEXT("control: without the keystone 20 Fervour do not pay for an Ultimate that asks 50"),
+			  Presses(ECataclysmAbilitySlot::Ultimate, 20.0f));
+
+	// WITH FERVOUR ENOUGH NO HEALTH IS TAKEN AND NO WAIT BEGINS, or the short use after it would be refused.
+	Player.Take({First, Ledger});
+	TestTrue(TEXT("with 50 Fervour the Ultimate is used"), Presses(ECataclysmAbilitySlot::Ultimate, 50.0f));
+	TestEqual(TEXT("for Fervour alone"), Player.HealthShare(), 1.0f, 0.0001f);
+	TestEqual(TEXT("and all of it"), Player.Fervour(), 0.0f, 0.01f);
+
+	Player.SetHealthShare(0.8f);
+	TestFalse(TEXT("a Heavy skill that asks as much Fervour is not helped"), Presses(ECataclysmAbilitySlot::Heavy, 20.0f));
+	TestTrue(TEXT("with 20 Fervour the Ultimate is used"), Presses(ECataclysmAbilitySlot::Ultimate, 20.0f));
+	TestEqual(TEXT("it takes 30% of current health, 1% for each Fervour missing"), Player.HealthShare(), 0.56f, 0.001f);
+	TestEqual(TEXT("it spends the 20 held, and its health cost of 24% of maximum health gives 24"), Player.Fervour(), 24.0f,
+			  0.1f);
+	TestEqual(TEXT("and is heard as one health cost"), Costs.Count, 1);
+
+	TestFalse(TEXT("used again at once it is refused"), Presses(ECataclysmAbilitySlot::Ultimate, 20.0f));
+	MasochistEditPass(World, 19.0f);
+	TestFalse(TEXT("and after 19 seconds"), Presses(ECataclysmAbilitySlot::Ultimate, 20.0f));
+	TestEqual(TEXT("a refused use takes no health"), Player.HealthShare(), 0.56f, 0.001f);
+	MasochistEditPass(World, 2.0f);
+	TestTrue(TEXT("after 21 seconds it is used"), Presses(ECataclysmAbilitySlot::Ultimate, 20.0f));
+	TestEqual(TEXT("for 30% of what was left"), Player.HealthShare(), 0.392f, 0.001f);
+
+	MasochistEditPass(World, 21.0f);
+	Player.Set(Vital::GetHealthAttribute(), 1.0f);
+	TestTrue(TEXT("at 1 health it is used"), Presses(ECataclysmAbilitySlot::Ultimate, 0.0f));
+	TestEqual(TEXT("and leaves that 1"), Player.Health(), 1.0f, 0.001f);
+
+	// WITH THE LAST DROP, BELOW 20% HEALTH: "your skills cost no health, and every skill you cast grants 10 Fervour".
+	MasochistEditPass(World, 21.0f);
+	Player.Take({First, Ledger, {TEXT("Masochist_capstone_200"), 1, 1}});
+	Player.SetHealthShare(0.15f);
+	TestTrue(TEXT("with The Last Drop, at 15% health, it is used"), Presses(ECataclysmAbilitySlot::Ultimate, 0.0f));
+	TestEqual(TEXT("for no health"), Player.HealthShare(), 0.15f, 0.0001f);
+	TestEqual(TEXT("and gives that option's 10 Fervour"), Player.Fervour(), 10.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMasochistEditSpendsAllFervourTest,
+	"Cataclysm.MasochistTreeEdit.AnUltimateThatSpendsAllFervourCountsNoneThatHealthPaidFor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Requiem strikes harder for each Fervour its use spent. With Sanguine Ledger a use that asks 50 of a player holding 20 spends
+ * 20 and pays the rest with health, so it counts 20. THE CONTROL HOLDS 80 AND COUNTS ALL OF IT, its cost of 50 among it.
+ */
+bool FCataclysmMasochistEditSpendsAllFervourTest::RunTest(const FString&)
+{
+	using namespace CataclysmMasochistTreeEditTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FMasochistEditPlayer Player(World);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	for (const float Held : {80.0f, 20.0f})
+	{
+		Player.Take({{TEXT("Masochist_keystone_spine_002"), 1, 0}});
+		Player.SetFervour(Held);
+		UCataclysmStrikeSkill* Wave = Player.GiveASkill<UCataclysmStrikeSkill>(
+			ECataclysmAbilitySlot::Ultimate,
+			TEXT("Radius=3; Angle=360; SpendsAllFervour=1; MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=600"));
+		if (!TestNotNull(TEXT("set-up: an Ultimate that spends all Fervour"), Wave))
+		{
+			return false;
+		}
+		Wave->DamagePercentOverride = 250.0f;
+		Wave->ManaCostOverride = 0.0f;
+		Wave->FervourCostOverride = 50.0f;
+		Wave->CooldownOverride = 0.0f;
+		TestTrue(FString::Printf(TEXT("holding %.0f Fervour: it is used"), Held), Player.Use(Wave));
+		TestEqual(FString::Printf(TEXT("holding %.0f Fervour: the Fervour it counts as spent"), Held),
+				  Wave->FervourSpentThisUse, Held, 0.01f);
+		TestEqual(FString::Printf(TEXT("holding %.0f Fervour: none is left"), Held), Player.Fervour(), 0.0f, 0.01f);
+		TestEqual(FString::Printf(TEXT("holding %.0f Fervour: the health left"), Held), Player.HealthShare(),
+				  Held < 50.0f ? 0.7f : 1.0f, 0.001f);
+	}
 	return true;
 }
 
