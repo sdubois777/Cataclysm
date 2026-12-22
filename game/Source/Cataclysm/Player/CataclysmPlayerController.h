@@ -1294,6 +1294,22 @@ private:
 	void UpdatePendingAttack();
 
 	/**
+	 * End the attack the held left button is making, whether it began on an enemy or on open ground: nothing more is
+	 * swung or followed until the next press. Issue #2949. A click already let go is not a hold, and is left alone.
+	 *
+	 * FOR WHEN THE BUTTON'S RELEASE MAY NEVER REACH THIS CONTROLLER, so the character cannot go on attacking by itself: a
+	 * paused frame, an open menu screen, the player's death, and the pawn being let go of. A held skill key is let go of
+	 * by the first, the third and the last already. THE WINDOW LOSING FOCUS NEEDS NO CALL: the engine lets go of every
+	 * key then (`UInputSettings::bShouldFlushPressedKeysOnViewportFocusLost`, on by default and not changed by this
+	 * project), which is a release. NOR DOES A NEW FLOOR OF THE SAME DUNGEON: the button is still down and its release
+	 * still arrives, and an enemy held on is gone with its floor.
+	 */
+	void EndTheHeldAttack();
+
+	/** The basic attack's gadget or trap may be placed by a click again, as after the button comes up. */
+	void LetTheNextClickPlaceAgain();
+
+	/**
 	 * Whether this button moves the character as well as attacking with it.
 	 *
 	 * TRUE UNDER MOUSE MOVEMENT AND FALSE UNDER KEYBOARD MOVEMENT, and read off
@@ -1557,9 +1573,15 @@ private:
 	 * True while the left button is held after a press on open ground that attacks toward the cursor. Issue #2949.
 	 * DECIDED AT THE PRESS AND REMEMBERED, for `bPressBeganOnAnEnemy`'s reason: letting go of the stand-still key while
 	 * the button is held must not turn the attack into a walk. `UpdatePendingAttack` swings again whenever the weapon is
-	 * ready, each time toward where the cursor then points; the button's release ends it.
+	 * ready, each time toward where the cursor then points; the button's release ends it, and so does `EndTheHeldAttack`.
 	 */
 	bool bPressAttacksTowardTheCursor = false;
+
+	/**
+	 * True from the moment `EndTheHeldAttack` ends a held attack until the button's release or the next press on the
+	 * world. While it is set, the rest of the hold steers nothing and its release orders no walk. Issue #2949.
+	 */
+	bool bHeldAttackWasEnded = false;
 
 	/**
 	 * True when a movement key moved the character this frame.

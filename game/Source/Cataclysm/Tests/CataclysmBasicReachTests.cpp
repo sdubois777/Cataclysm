@@ -1073,6 +1073,158 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachStandStillTest,
 }
 
 /**
+ * UNDER MOUSE MOVEMENT A PLAYER CAN STILL WALK BETWEEN TWO ENEMIES BY CLICKING THE GROUND BETWEEN THEM, when the gap is
+ * wider than the margin on both sides. Issue #2949; asked for by the coordinating session, 2026-12-21: a margin that
+ * stopped walking through a pack would be worse than the fault. Two enemies stand with 2.5 m between their bodies. A
+ * press midway names neither and starts no attack, so its release is the walk it was before. THE CONTROL: 90 cm from the
+ * nearer one's body the press is on it. THE WALK ITSELF IS NOT DRIVEN, for the reason the test above gives. A gap
+ * narrower than twice the margin cannot be clicked into: every point of it is within the margin of one of the two.
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachWalkBetweenTest,
+	"Cataclysm.BasicReach.UnderMouseMovementAPressMidwayBetweenTwoEnemiesTwoAndAHalfMetresApartAttacksNeither")
+{
+	using namespace CataclysmBasicReachTest;
+
+	FReachWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FReachRig Rig(World, FVector::ZeroVector, TEXT("Wand"));
+	FCataclysmWeaponSkill Row;
+	UCataclysmSkillTemplate* Basic = nullptr;
+	if (!Rig.IsUsable(*this, TEXT("Wand"), Row, Basic))
+	{
+		return false;
+	}
+	Rig.Controller->UseControlSchemeForTest(LoadObject<UInputMappingContext>(
+		nullptr, TEXT("/Game/Input/IMC_MouseMovement.IMC_MouseMovement")));
+	const FVector OneAt(5.0f * M, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* One = ReachEnemy(World, OneAt);
+	if (!TestNotNull(TEXT("set-up: an enemy"), One)
+		|| !TestTrue(TEXT("set-up: under this scheme the left button also moves the character (the asset is made by "
+						  "tools/generate_input_assets.py)"), Rig.Controller->LeftButtonAlsoMovesForTest()))
+	{
+		return false;
+	}
+	const float Body = UCataclysmTargeting::BodyRadiusOf(One);
+	constexpr float GapCm = 250.0f;
+	ACataclysmEnemyCharacter* Other = ReachEnemy(World, OneAt + FVector(0.0f, 2.0f * Body + GapCm, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a second enemy"), Other)
+		|| !TestEqual(TEXT("set-up: with the first one's body"), UCataclysmTargeting::BodyRadiusOf(Other), Body, 0.1f))
+	{
+		return false;
+	}
+
+	const float NeverSwung = Rig.Controller->LastSwingSecondsForTest();
+	Rig.Controller->PointCursorForTest(nullptr, OneAt + FVector(0.0f, Body + 0.5f * GapCm, 0.0f));
+	Rig.Controller->PressOnTheWorldForTest();
+	Rig.Controller->UpdatePendingAttackForTest();
+	TestNull(TEXT("a press midway between the two is a press on neither"), Rig.Controller->PendingAttackForTest());
+	TestEqual(TEXT("and starts no swing"), Rig.Controller->LastSwingSecondsForTest(), NeverSwung, 0.0001f);
+
+	Rig.Controller->PointCursorForTest(nullptr, OneAt + FVector(0.0f, Body + 90.0f, 0.0f));
+	Rig.Controller->PressOnTheWorldForTest();
+	TestTrue(TEXT("control: a press 90 cm from the first one's body is a press on it"),
+		Rig.Controller->PendingAttackForTest() == One);
+	return true;
+}
+
+/**
+ * AN ATTACK HELD WITH THE LEFT BUTTON ENDS WHEN A MENU SCREEN OPENS AND WHEN THE GAME PAUSES, whether it was pressed on
+ * open ground or on an enemy, because the button's release may never reach the controller then. Issue #2949, asked for by
+ * the coordinating session on 2026-12-21. Each of the four is driven through the controller's own frame,
+ * `PostProcessInput`. THE CONTROL, IN EACH: held, with no screen and no pause, the frame after the interval swings. Then
+ * the interval passes, the screen opens or the game pauses for one frame, and neither that frame nor one an interval
+ * later swings, with the button never let go of. And the next press attacks again.
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachHeldAttackEndsTest,
+	"Cataclysm.BasicReach.AHeldAttackEndsWhenAScreenOpensAndWhenTheGamePauses")
+{
+	using namespace CataclysmBasicReachTest;
+
+	FReachWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FReachRig Rig(World, FVector::ZeroVector, TEXT("Wand"));
+	FCataclysmWeaponSkill Row;
+	UCataclysmSkillTemplate* Basic = nullptr;
+	if (!Rig.IsUsable(*this, TEXT("Wand"), Row, Basic))
+	{
+		return false;
+	}
+	Rig.Controller->UseControlSchemeForTest(LoadObject<UInputMappingContext>(
+		nullptr, TEXT("/Game/Input/IMC_KeyboardMovement.IMC_KeyboardMovement")));
+	ACataclysmEnemyCharacter* Enemy = ReachEnemy(World, FVector(5.0f * M, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: an enemy 5 m away"), Enemy)
+		|| !TestFalse(TEXT("set-up: under this scheme the left button does not move the character (the asset is made by "
+						   "tools/generate_input_assets.py)"), Rig.Controller->LeftButtonAlsoMovesForTest()))
+	{
+		return false;
+	}
+
+	constexpr float FrameSeconds = 1.0f / 60.0f;
+	const float Interval = UCataclysmBasicAttack::SecondsBetweenSwingsFor(Rig.System);
+	const auto LastSwing = [&Rig] { return Rig.Controller->LastSwingSecondsForTest(); };
+	const auto WaitForTheWeapon = [World, Basic, Interval]
+	{
+		ReachFinishTheSwing(World, Basic);
+		CataclysmTestWorld::RunClock(World, Interval + 0.1f);
+	};
+
+	for (const bool bOnAnEnemy : {false, true})
+	{
+		for (const bool bByAPause : {false, true})
+		{
+			const FString Which = FString::Printf(TEXT("%s, %s"), bOnAnEnemy ? TEXT("held on an enemy") : TEXT("held on open ground"),
+				bByAPause ? TEXT("the game pauses") : TEXT("a screen opens"));
+			if (bOnAnEnemy)
+			{
+				Rig.Controller->PointCursorForTest(Enemy, Enemy->GetActorLocation());
+			}
+			else
+			{
+				Rig.Controller->PointCursorForTest(nullptr, FVector(0.0f, 5.0f * M, 0.0f));
+			}
+
+			WaitForTheWeapon();
+			const float BeforeThePress = LastSwing();
+			Rig.Controller->PressOnTheWorldForTest();
+			const float AtThePress = LastSwing();
+			WaitForTheWeapon();
+			Rig.Controller->PostProcessInput(FrameSeconds, /*bGamePaused=*/false);
+			const float Held = LastSwing();
+			if (!TestTrue(*(Which + TEXT(": the press starts a swing")), AtThePress > BeforeThePress)
+				|| !TestTrue(*(Which + TEXT(": control: held, the frame after the interval swings again")), Held > AtThePress))
+			{
+				return false;
+			}
+
+			WaitForTheWeapon();
+			Rig.Controller->SetInventoryOpenForTest(!bByAPause);
+			Rig.Controller->PostProcessInput(FrameSeconds, /*bGamePaused=*/bByAPause);
+			Rig.Controller->SetInventoryOpenForTest(false);
+			TestEqual(*(Which + TEXT(": that frame starts no swing")), LastSwing(), Held, 0.0001f);
+			TestNull(*(Which + TEXT(": and no enemy is left to attack")), Rig.Controller->PendingAttackForTest());
+			WaitForTheWeapon();
+			Rig.Controller->PostProcessInput(FrameSeconds, /*bGamePaused=*/false);
+			TestEqual(*(Which + TEXT(": and nor does a frame after it, with the button never let go")), LastSwing(), Held,
+				0.0001f);
+
+			// THE NEXT PRESS IS A NEW ONE, with the release still never seen.
+			Rig.Controller->PressOnTheWorldForTest();
+			TestTrue(*(Which + TEXT(": the next press attacks")), LastSwing() > Held);
+			Rig.Controller->ReleaseTheButtonForTest();
+		}
+	}
+	return true;
+}
+
+/**
  * A PLANTED WEAPON'S ERUPTION STILL REACHES ONLY TO AN ENEMY'S CENTRE. The owner's ruling of 2026-12-09 measures a
  * strike from the player's own body to an enemy's near edge; the coordinating session ruled the same day that the
  * eruption is not one, because it starts where the weapon is planted (`UCataclysmStrikeSkill::PullTheWeaponFree`). So a

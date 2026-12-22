@@ -406,6 +406,8 @@ void ACataclysmPlayerController::OnUnPossess()
 		// AND A PRESS SAVED WHILE ANOTHER SKILL WAS IN USE, which no later frame of this controller would try.
 		ASC->ForgetTheSavedPress();
 	}
+	// AND THE LEFT BUTTON'S ATTACK, or the next pawn would start with it. Before the pawn goes, which it is let go of on.
+	EndTheHeldAttack();
 
 	Super::OnUnPossess();
 }
@@ -539,6 +541,7 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 		{
 			PausedAbilities->ClearAbilityInput();
 		}
+		EndTheHeldAttack(); // As the skill keys above: an attack held into a pause does not go on after it.
 		bSteeredByAKeyThisFrame = false;
 		RefreshGroundItemHover();
 		Super::PostProcessInput(DeltaTime, bGamePaused);
@@ -657,6 +660,13 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 			UCataclysmShoulderThrough::Step(
 				ControlledPawn, Walker->GetCharacterMovement()->GetCurrentAcceleration());
 		}
+	}
+
+	// A MENU SCREEN OPENED WITHOUT A PAUSE, outside a dungeon, AND THE PLAYER'S DEATH END A HELD ATTACK AS A PAUSE DOES.
+	// Issue #2949. BEFORE `UpdatePendingAttack`, so the frame the screen opens on starts no swing.
+	if (IsAMenuScreenOpen() || UCataclysmSkillEffects::IsDead(GetPawn()))
+	{
+		EndTheHeldAttack();
 	}
 
 	UpdatePendingPickup();
@@ -2508,6 +2518,7 @@ void ACataclysmPlayerController::Input_MoveToCursorStarted()
 
 void ACataclysmPlayerController::PressOnTheWorld()
 {
+	bHeldAttackWasEnded = false; // A new press: what ended the last one does not reach it.
 	AActor* Enemy = EnemyAPressMeans();
 	PressOnAnEnemy(Enemy);
 
@@ -2622,6 +2633,32 @@ void ACataclysmPlayerController::PressOnAnEnemy(AActor* Enemy)
 	}
 }
 
+void ACataclysmPlayerController::LetTheNextClickPlaceAgain()
+{
+	if (UCataclysmAbilitySystemComponent* Releasing = GetCataclysmAbilitySystem())
+	{
+		Releasing->ReleaseOfASkillGadgetSlot(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack));
+		// AND THE NEXT CLICK MAY PLACE A BASIC TRAP AGAIN. Ruled 2026-10-21 (traps layer 2, L1).
+		Releasing->ReleaseOfASkillTrapSlot(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack));
+	}
+}
+
+void ACataclysmPlayerController::EndTheHeldAttack()
+{
+	if (!bPressBeganOnAnEnemy && !bPressAttacksTowardTheCursor)
+	{
+		// NOTHING IS HELD. A click already let go is an order that stands: its enemy is still walked to and struck.
+		return;
+	}
+
+	bPressBeganOnAnEnemy = false;
+	bPressAttacksTowardTheCursor = false;
+	PendingAttack = nullptr;
+	bFollowTheClickedEnemy = false;
+	LetTheNextClickPlaceAgain();
+	bHeldAttackWasEnded = true;
+}
+
 void ACataclysmPlayerController::Input_MoveToCursorHeld()
 {
 	// DECIDED AT THE PRESS AND NOT HERE. A player who presses on a cell and
@@ -2641,7 +2678,9 @@ void ACataclysmPlayerController::Input_MoveToCursorHeld()
 	// enemy is not driving the character across the floor.
 	//
 	// AND NOR IS ONE HOLDING IT TO ATTACK TOWARD THE CURSOR, which `UpdatePendingAttack` keeps doing. Issue #2949.
-	if (bPressBeganOnAnEnemy || bPressAttacksTowardTheCursor)
+	//
+	// NOR ONE WHOSE ATTACK A SCREEN, A PAUSE OR A DEATH ENDED: the rest of that hold is not a walk either.
+	if (bPressBeganOnAnEnemy || bPressAttacksTowardTheCursor || bHeldAttackWasEnded)
 	{
 		return;
 	}
@@ -2678,12 +2717,7 @@ void ACataclysmPlayerController::Input_MoveToCursorReleased()
 	// 2026-10-16 (skill gadgets stack 2, item 2). FIRST, before any branch returns: the press debounces until this,
 	// so without it every later click on an enemy would be swallowed, neither moving the gadget nor swinging. Both
 	// the Completed and the Canceled events reach here. Nothing for a player whose basic attack is not converted.
-	if (UCataclysmAbilitySystemComponent* Releasing = GetCataclysmAbilitySystem())
-	{
-		Releasing->ReleaseOfASkillGadgetSlot(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack));
-		// AND THE NEXT CLICK MAY PLACE A BASIC TRAP AGAIN. Ruled 2026-10-21 (traps layer 2, L1).
-		Releasing->ReleaseOfASkillTrapSlot(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::BasicAttack));
-	}
+	LetTheNextClickPlaceAgain();
 
 	// THE PRESS BEGAN ON AN OPEN SCREEN, so releasing it finishes nothing in the
 	// world. Cleared here and on the Canceled event this is also bound to, so a
@@ -2695,10 +2729,12 @@ void ACataclysmPlayerController::Input_MoveToCursorReleased()
 		return;
 	}
 
-	// THE PRESS WAS AN ATTACK TOWARD THE CURSOR, so releasing it ends that attack and orders nothing. Issue #2949.
-	if (bPressAttacksTowardTheCursor)
+	// THE PRESS WAS AN ATTACK TOWARD THE CURSOR, so releasing it ends that attack and orders nothing. Issue #2949. And
+	// so does the release of a press whose attack was ended while the button was down (`EndTheHeldAttack`).
+	if (bPressAttacksTowardTheCursor || bHeldAttackWasEnded)
 	{
 		bPressAttacksTowardTheCursor = false;
+		bHeldAttackWasEnded = false;
 		FollowTime = 0.0f;
 		return;
 	}
