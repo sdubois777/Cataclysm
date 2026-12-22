@@ -260,8 +260,9 @@ character's state already, so the row's condition is judged. `CONDITIONED_STATS_
 **SAID FIRST.**
 - **No skill in the game uses any of this yet.** The ten skills are rows of the design workbook, and those are the next
   step. This is the code they need, with tests that hold the ten rows' parameters by hand.
-- **Not built in Unreal when this was written.** The Python tests of the new parameters had passed; no automation test had
-  run.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: a landing's pull that goes to the caster,
+  Fault's second blow struck from where the player stands, and every well an enemy stands in drawing it.
 - **Nobody has seen the falling moon, the new drawing, or a strike drawn wider than 8 metres.** A test can only count that
   a drawing was asked for, and at what size.
 
@@ -332,7 +333,8 @@ parser, and that both pricing tools count Fault as two blows. The Unreal group `
 ## 2026-12-21 — Fourteen skill enchantments get their workbook rows, twelve of them for skills no item could enchant, so every War, Death and Demonic skill and aura has at least one an item can roll (rows batch 12); and four that make a skill strike an area tag it so; Infernal Sacrifice's sentence says what it does
 
 **SAID FIRST.**
-- **Not run in Unreal when this entry was written.** What the run prints is added here after it.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  The seeded draws moved, as they do when rows are added, and were recorded again from the run.
 - **Nobody has played it.** No item rolled with these rows has been seen in a game.
 
 **WHAT.** `tools/apply_code_built_rows_batch12_2026_12_21.py` writes the rows of the twelve enchantments of the two
@@ -384,7 +386,9 @@ the round trip. The older scripts that wrote the four enchantments leave a later
 ## 2026-12-21 — Six more skill enchantments for skills that had none an item could roll: Ashen Edge's third hit consumes the fire, Hex of Cinders' burn ticks splash, Blood Frenzy bleeds the enemies around, Cold Blood takes kills for time, Exhume raises two weaker Reapers, Grim Reach's grip slides back; built in code with their workbook rows waiting
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: Ashen Edge's third hit dealing no more, and Exhume's
+  Reapers keeping their whole health and damage. The others have a test and no guard proof.
 - **Code only in this entry.** The workbook rows that let an item roll them are the entry of 2026-12-21 above (rows batch 12).
 - **Nobody has played it.**
 - **Exhume's sentence is changed.** The pool read "Exhume raises 2 Bone Reapers, each with 40% less health and damage".
@@ -616,7 +620,9 @@ barrier, because the engine drops an event raised inside another's handling.
 ## 2026-12-21 — Six skill enchantments for skills that had none an item could roll: Slipstream's rear hits after a move, Vesselstep's ground follows the creature, The Gathering gathers at the aim, Whisper of Madness spreads, Phalanx Stance has its gadgets fire, Pale Rider's kills lengthen the charge; built in code with their workbook rows waiting
 
 **SAID FIRST.**
-- **Not compiled and not run in Unreal when this entry was written.** What the runs print is added here after they run.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: a hit after a move under Slipstream not counted as
+  from behind. The others have a test and no guard proof.
 - **Code only in this entry.** The workbook rows that let an item roll them are the entry of 2026-12-21 above (rows batch 12).
 - **Nobody has played it.**
 - **The Gathering's sentence is built, which replaces the set-aside of 2026-12-18.** That day it was set aside as a repeat
@@ -715,8 +721,10 @@ with a lane that has no row as its control. The six stats are in the four lists 
 ## 2026-12-21 — Clearing a Void dungeon takes 1 Void stack off its city and clearing a Hollow takes 3, while the city stands; a city that fell with fewer than ten can be retaken, now by the owner's own ruling
 
 **SAID FIRST.**
-- **Not built in Unreal and not run when this was written.** The Python suite reads the game's source; no automation
-  test had run against it. Nobody has played it, and nobody has seen the new words on the city screen.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: a clear that takes nothing off, a fallen city
+  treated as a standing one, and a count not held at none.
+- **Nobody has played it, and nobody has seen the new words on the city screen.**
 - **The measurement understates what the rule is worth to a player who uses it.** No way of playing in the simulation
   values a dungeon for the stacks its clear takes off, so every stack removed there came off by chance.
 
@@ -789,8 +797,8 @@ the game. It said "Built in the simulation only" until this entry, which had bee
 ## 2026-12-21 — The Imps a Gatekeeper calls are the floor's creatures and pay nothing, and a picked-up piece goes on by itself when a slot is empty (#3051, #2981)
 
 **SAID FIRST.**
-- **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
-  line.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  No guard proof was made for this entry's changes.
 - **Nobody has played it.**
 
 **Affects:** `CataclysmDungeonGameMode.h` and `.cpp`; `CataclysmGatekeeperCharacter.cpp`; `CataclysmEnemyCharacter.h`;
@@ -846,8 +854,11 @@ threshold; and the player's own click.
 ## 2026-12-21 — Four more faults a player would notice: a click that had to be exactly on an enemy, charge lanes and sweeps warned of with no outline, tables read from disk again during play, and a bonus that paid one step too few (#2949, #553, #2969, #2905)
 
 **SAID FIRST.**
-- **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
-  line.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: a press that needs an enemy exactly under the
+  cursor (#2949), and an outline that is not drawn (#553). The others have tests and no guard proof.
+- **The first whole run found a fault in the correction for #2905:** 99,999 kills paid a step of 100,000. Two tests of the
+  enchantments failed on it. The allowance was limited to half a unit, and the run above came after that.
 - **Nobody has played it.**
 - **The one metre is a judgement**, to be tuned in play.
 - **The missing outlines were worked out from the material's own terms and the drawn heights.** Nobody has looked at a
@@ -930,8 +941,8 @@ and no generated asset changes. A long zone of ground that hurts still shows no 
 **The fault.** Fifteen loaders kept nothing. In a packaged game the engine frees such a table at its next garbage
 collection, about once a minute, and the next read loads it from disk again on the frame that asked.
 
-**What was built.** Every loader goes through `CataclysmHeldTable::Load`, which keeps the table for the game's life. A
-Python test fails when a loader is written without it.
+**What was built.** Each of the fifteen now goes through `CataclysmHeldTable::Load`, which keeps the table for the game's
+life. The loaders in four other files already kept theirs. A Python test fails when a loader keeps nothing.
 
 **How much it is worth is not known.** The owner's log of 2026-12-21 holds 304 loads during play, in 151 groups. Half took
 1 ms or less, nine in ten 3 ms or less, and the longest 26 ms. That these tables caused them has not been shown. The next
@@ -965,8 +976,8 @@ Eleven new, and two extended.
 ## 2026-12-21 — Five more faults a player would notice: fire laid where the axe did not fly, a mine that spent a melee bonus, bolts projectile count never added, Iron Fortress's missing health, and a spin drawn as one slash (#3250, #3260, #3267, #2927, #813)
 
 **SAID FIRST.**
-- **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
-  line.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  No guard proof was made for this entry's changes.
 - **Nobody has played it.**
 - **Two of these rest on a reading, ruled by the coordinating session on 2026-12-21 under the owner's delegation:** the
   way back is part of a shot's path (#3250), and only a trap a skill leaves behind loses its tags (#3260).
@@ -1045,8 +1056,9 @@ as its control. **The last reads the direction the slash was asked for. No test 
 ## 2026-12-21 — Five faults a player would notice: minions that stand and are struck, the Gatekeeper's Imps that hit for nothing, Necrotic Ground's fog that was never drawn, warnings the fog would colour, and a walk read frame by frame (#3024, #3040, #3251, #3023, #3256)
 
 **SAID FIRST.**
-- **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
-  line.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: a held minion that waits a thousand times longer
+  (#3024). For the fog (#3251) the test failed on the old materials and passes on the rebuilt ones.
 - **Nobody has played it.**
 - **#3023, the stuttering walk, is measured here and not repaired.** See its section.
 
@@ -1131,6 +1143,11 @@ this is what was seen is an inference and not shown.**
 `Cataclysm.SteadyWalk.` runs the whole world, brain and crowd included, on a real mesh and reads the walking speed on
 every frame. A chasing Brute may have no settled frame under half its speed; the same Brute stopped four times a second
 is the control. The walk with no mesh is printed only.
+
+**What they printed at `90f013243`:** on the mesh none of the Brute's 226 frames was slow; stopped four times a second, 170 of
+193 were. With no mesh all 570 frames were slow, one after another, so that walk did not stop and start either. **The
+stutter of the report was not reproduced with a Brute, and its cause is still not shown.** The following Skeletal Mage did
+stop and start: 105 of 570 frames were slow, in 13 dips.
 
 **A following minion is printed and not asserted.** It walks at 1.25 times its player's speed, the owner's ruling of
 2026-11-20, and stops 3 metres from it, so it is expected to catch up, stop and set off again, over and over. **Ruled by
@@ -1417,8 +1434,10 @@ the `Group` lines); `tools/tests/conftest.py`, so that no Python test can start 
 ## 2026-12-21 — A fight is saved once as it starts, not once for each creature in it, and a save's text is built away from the game thread
 
 **SAID FIRST.**
-- **Not built, not run and not measured when this was written.** The frame benchmark (issue #3032) has not run yet, so
-  no figure here says what either change saves.
+- **Run in Unreal with five other branches joined to it, at `90f013243`:** 8,207 tests performed, 8,207 succeeded.
+  Its guard proofs failed exactly the tests predicted: every creature's notice saved, a boss treated like
+  any other creature, and a save's task that reads the record and not the copy.
+- **Not measured.** No figure here says what either change saves (issue #3032).
 - **Nobody has played it.**
 - **The build to compare with is `ddc6a5da0`**, which has the benchmark and not this change. It is older than the change
   to difficulty tiers 3 to 8 of the same day, which the build with this change contains. The benchmark's creatures are
