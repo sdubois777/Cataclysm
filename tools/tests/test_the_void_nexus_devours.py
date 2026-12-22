@@ -123,12 +123,15 @@ def figure_once(name: str) -> float:
 
 
 def test_a_lit_seal_is_reached_on_foot_whichever_two_are_lit() -> None:
-    """AT 4 METRES A SECOND, THE WALK A CHARACTER BEGINS WITH, from 2.1 and from 6 metres out. The boss's capsule is 1.74 m."""
+    """AT 4 METRES A SECOND, THE WALK A CHARACTER BEGINS WITH, from 2.2 and from 6 metres out.
+
+    The boss's body has a radius of 1.74 m and the player's one of 0.42, so 2.162 m is as near as they come.
+    """
     bearings = [360.0 / constant(FLOOR_H, "NexusSealCount") * which for which in range(5)]
-    for along in (210.0, 600.0):
+    for along in (220.0, 600.0):
         for bearing in range(0, 360, 12):
             at = (along * math.cos(math.radians(bearing)), along * math.sin(math.radians(bearing)))
-            each = [seconds_to(seal, at, 400.0, 208.2) for seal in bearings]
+            each = [seconds_to(seal, at, 400.0, 216.2) for seal in bearings]
             for one, other in itertools.combinations(each, 2):
                 assert min(one, other) < math.inf, f"from {along:.0f} cm out at {bearing} degrees neither of two is reached"
 

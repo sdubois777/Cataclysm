@@ -907,7 +907,7 @@ bool FCataclysmGroundWedgeTest::RunTest(const FString&)
 				 Wedge->Covers(Fight.Room.At(Point.Bearing, Point.Along, 0.0)) == Point.bInside);
 	}
 
-	// A BODY COUNTS WHERE ITS EDGE TOUCHES THE WEDGE'S, as in every cone search: 34 cm is 3.9 degrees at 5 m.
+	// A BODY COUNTS WHERE ITS EDGE TOUCHES THE WEDGE'S, as in every cone search: 42 cm is 4.8 degrees at 5 m.
 	const auto FoundAt = [&Fight, Wedge](double Bearing)
 	{
 		Fight.PutThePlayer(Bearing, 500.0);
@@ -916,7 +916,7 @@ bool FCataclysmGroundWedgeTest::RunTest(const FString&)
 	};
 	TestEqual(TEXT("**its burn finds a player in its middle**"), FoundAt(90.0), 1);
 	TestEqual(TEXT("**and one whose edge is over its edge, 3 degrees outside**"), FoundAt(113.0), 1);
-	TestEqual(TEXT("**and none 5 degrees outside**"), FoundAt(115.0), 0);
+	TestEqual(TEXT("**and none 6 degrees outside**"), FoundAt(116.0), 0);
 
 	ACataclysmTelegraphMarker* Drawn = Wedge->GetHazardMarker();
 	FLinearColor Primary, Secondary;

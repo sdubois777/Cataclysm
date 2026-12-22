@@ -141,7 +141,7 @@ The damage is what lands on the character at the end of tier 1, who has 708 heal
   none, and is lit again at the third Devour after. So 4 are lit after the first, 3 after the second and 2 from then on. A
   dark seal is ordinary floor: it stops no pull, no drag and no hit.
 - **An Erase always leaves one lit seal clear.** When it would burn every lit seal still clear at the next Devour, it is
-  turned by the fewest degrees that spare one, at most 31.4. It is marked where it will burn.
+  turned by the fewest degrees that spare one, at most 31.7. It is marked where it will burn.
 - **The boss bar counts down**, "Devour in 12", after the boss's name.
 - **An arrow at the edge of the screen points at each lit seal out of sight**, from before the first action until the boss
   is dead. They are the Death boss's headstone arrows, drawn in the seals' own colour.
