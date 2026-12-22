@@ -17138,10 +17138,12 @@ void UCataclysmAuraSkill::ActivateAbility(
 	BlowsTaken = 0;
 	HealthReturned = 0.0f;
 	BurnsPassedOn = 0;
+	TimesFed = 0;
 
 	// A BURNING ENEMY THAT DIES IN THE RING PASSES ITS BURN ON, for a row stating it: Demonic's Conflagration, the
-	// owner's ruling of 2026-11-25 ("Go with A"). Bound while the aura runs and removed in `EndAbility`.
-	if (Params.BurnPassesOnDeath > 0.0f)
+	// owner's ruling of 2026-11-25 ("Go with A"). Bound while the aura runs and removed in `EndAbility`. AND A DEATH IN
+	// THE RING FEEDS THE CASTER, for the Void's Feeding Dark (the owner's choice of 2026-12-21).
+	if (Params.BurnPassesOnDeath > 0.0f || Params.DeathHealthPercent > 0.0f)
 	{
 		if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World))
 		{
@@ -17171,6 +17173,11 @@ void UCataclysmAuraSkill::ActivateAbility(
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 		return;
 	}
+
+	// AND A BOSS ALREADY INSIDE IS LOOKED AT NOW, so what it loses before the first pulse counts and what it had lost
+	// before the aura was switched on does not.
+	BossesInside.Reset();
+	NoteWhatBossesLost(EnemiesInsideAnyRing());
 
 	if (Reserves(ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr))
 	{
@@ -17386,28 +17393,21 @@ int32 UCataclysmAuraSkill::Pulse()
 	// every enemy inside any ring, for the effects and shares below, which are laid once.
 	TArray<AActor*> Struck = Inside;
 	ReplicatedRingsLastPulse = 0;
-	if (!bSetOnAnEnemy && ReplicatedOnMinions())
+	for (AActor* Follower : FollowersWithARing())
 	{
-		for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Self))
+		const TArray<AActor*> InsideItsRing = UCataclysmTargeting::FindEnemiesInSphere(
+			GetWorld(), Self, Follower->GetActorLocation(), ScaledRadiusCm());
 		{
-			if (!IsValid(Follower) || Follower == MinionHost.Get())
-			{
-				continue;
-			}
-			const TArray<AActor*> InsideItsRing = UCataclysmTargeting::FindEnemiesInSphere(
-				GetWorld(), Self, Follower->GetActorLocation(), ScaledRadiusCm());
-			{
-				TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
-				TGuardValue<bool> OwnPulse(bInItsOwnPulse, true);
-				TGuardValue<bool> Still(bDisplacesNothing, true);
-				HitTargets(InsideItsRing, Percent * Period);
-			}
-			for (AActor* Enemy : InsideItsRing)
-			{
-				Struck.AddUnique(Enemy);
-			}
-			++ReplicatedRingsLastPulse;
+			TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
+			TGuardValue<bool> OwnPulse(bInItsOwnPulse, true);
+			TGuardValue<bool> Still(bDisplacesNothing, true);
+			HitTargets(InsideItsRing, Percent * Period);
 		}
+		for (AActor* Enemy : InsideItsRing)
+		{
+			Struck.AddUnique(Enemy);
+		}
+		++ReplicatedRingsLastPulse;
 	}
 
 	// AND THE EFFECT THE ROW NAMES GOES ON WHAT IS STANDING IN THE RING.
@@ -17452,6 +17452,9 @@ int32 UCataclysmAuraSkill::Pulse()
 	// AND WHAT A ROW HOLDS ON WHAT STANDS INSIDE: War's Blood and Iron, 2026-11-25. Inside any ring, Hive Mind's
 	// included: a share is the larger, not the sum, so it is held once.
 	HoldSharesInside(Struck);
+
+	// AND WHAT A BOSS INSIDE HAS LOST SINCE THE LAST PULSE FEEDS THE CASTER: the Void's Feeding Dark.
+	Feed(NoteWhatBossesLost(Struck));
 
 	// AND THE ALLIES INSIDE ARE HELPED. Conflagration: "allies within it deal 8%
 	// increased fire damage." The aura never looked for an ally at all before
@@ -17760,19 +17763,35 @@ float UCataclysmAuraSkill::NoteBlowTaken(float DealtToHealth)
 	// that row multiplies: 25% with 50% more is 37.5% of the blow. It is settled
 	// before the healing row above multiplies the amount, so a holder of both
 	// rows has both: 37.5% with 60% more is 60% of the blow.
-	using Vitals = UCataclysmVitalAttributeSet;
-	const float Before = AbilitySystem->GetNumericAttribute(Vitals::GetHealthAttribute());
-	const float Returned = DealtToHealth * MoreEffective(Params.HealthFromHitTaken) / 100.0f;
-	const float Offered = UCataclysmRegeneration::HealingSkillAmount(*AbilitySystem, Returned);
-	UCataclysmRegeneration::TopUp(*AbilitySystem, Vitals::GetHealthAttribute(),
-								  Vitals::GetMaxHealthAttribute(), Offered);
-	const float Given = AbilitySystem->GetNumericAttribute(Vitals::GetHealthAttribute()) - Before;
-
+	const float Given =
+		RestoreAsAHealingSkill(*AbilitySystem, DealtToHealth * MoreEffective(Params.HealthFromHitTaken) / 100.0f);
 	if (Given <= 0.0f)
 	{
 		return 0.0f;
 	}
 
+	UE_LOG(LogCataclysm, Verbose,
+		TEXT("'%s' returned %.1f health from a blow that dealt %.1f, and is now "
+			 "%d hits hotter."),
+		*SkillName, Given, DealtToHealth, BlowsTaken);
+
+	return Given;
+}
+
+float UCataclysmAuraSkill::RestoreAsAHealingSkill(UAbilitySystemComponent& AbilitySystem, float Amount)
+{
+	// THE ONE PLACE AN AURA RESTORES HEALTH, for Living Pyre and Feeding Dark. `NoteBlowTaken` above says why each step
+	// is here.
+	using Vitals = UCataclysmVitalAttributeSet;
+	const float Before = AbilitySystem.GetNumericAttribute(Vitals::GetHealthAttribute());
+	const float Offered = UCataclysmRegeneration::HealingSkillAmount(AbilitySystem, Amount);
+	UCataclysmRegeneration::TopUp(AbilitySystem, Vitals::GetHealthAttribute(),
+								  Vitals::GetMaxHealthAttribute(), Offered);
+	const float Given = AbilitySystem.GetNumericAttribute(Vitals::GetHealthAttribute()) - Before;
+	if (Given <= 0.0f)
+	{
+		return 0.0f;
+	}
 	HealthReturned += Given;
 
 	// AND A SHARE OF THE HEALTH RETURNED ARRIVES AS ENERGY SHIELD. Ruled
@@ -17782,14 +17801,88 @@ float UCataclysmAuraSkill::NoteBlowTaken(float DealtToHealth)
 	// shield, and the return above this line has already left when nothing
 	// arrived. The shield is not part of what this function answers, which
 	// stays the health returned.
-	UCataclysmRegeneration::GiveHealingSkillShield(*AbilitySystem, Given);
-
-	UE_LOG(LogCataclysm, Verbose,
-		TEXT("'%s' returned %.1f health from a blow that dealt %.1f, and is now "
-			 "%d hits hotter."),
-		*SkillName, Given, DealtToHealth, BlowsTaken);
-
+	UCataclysmRegeneration::GiveHealingSkillShield(AbilitySystem, Given);
 	return Given;
+}
+
+void UCataclysmAuraSkill::Feed(int32 Times)
+{
+	UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	if (Times <= 0 || !Mine || UCataclysmSkillEffects::IsDead(Avatar()))
+	{
+		return;
+	}
+	TimesFed += Times;
+
+	// "YOU RECOVER 2% OF YOUR MAXIMUM HEALTH", as a healing skill's health is recovered (the coordinating session's
+	// ruling of 2026-12-21).
+	const float Maximum = Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+	const float Given =
+		RestoreAsAHealingSkill(*Mine, Maximum * MoreEffective(Params.DeathHealthPercent) / 100.0f * Times);
+
+	// "AND THE REMAINING COOLDOWNS OF YOUR SKILLS BECOME 0.5 SECONDS SHORTER": every skill's, on a key or off it, through
+	// the same reduction a row's `cooldown_reduce_all` makes. `Percent` holds the seconds.
+	FCataclysmPoolAction Shorter;
+	Shorter.CooldownReduce = ECataclysmCooldownReset::All;
+	Shorter.Percent = MoreEffective(Params.DeathCooldownSeconds) * Times;
+	Mine->ReduceCooldowns(Shorter);
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' fed %d times: %.1f health and %.2f seconds off every cooldown."), *SkillName,
+		   Times, Given, Shorter.Percent);
+}
+
+TArray<AActor*> UCataclysmAuraSkill::EnemiesInsideAnyRing()
+{
+	const AActor* Self = Avatar();
+	TArray<AActor*> Inside = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, PulseCentre(), ScaledRadiusCm());
+	for (const AActor* Follower : FollowersWithARing())
+	{
+		for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Follower->GetActorLocation(),
+																	   ScaledRadiusCm()))
+		{
+			Inside.AddUnique(Enemy);
+		}
+	}
+	return Inside;
+}
+
+TArray<AActor*> UCataclysmAuraSkill::FollowersWithARing() const
+{
+	TArray<AActor*> Followers;
+	if (!bSetOnAnEnemy && ReplicatedOnMinions())
+	{
+		Followers = UCataclysmCommand::ThingsCommandedBy(Avatar());
+		Followers.RemoveAll([this](const AActor* Follower)
+		{
+			return !IsValid(Follower) || Follower == MinionHost.Get();
+		});
+	}
+	return Followers;
+}
+
+int32 UCataclysmAuraSkill::NoteWhatBossesLost(const TArray<AActor*>& InsideNow)
+{
+	if (Params.BossHealthStepPercent <= 0.0f)
+	{
+		return 0;
+	}
+	int32 Times = 0;
+	TSet<TWeakObjectPtr<AActor>> Now;
+	for (AActor* Enemy : InsideNow)
+	{
+		ACataclysmEnemyCharacter* Boss = Cast<ACataclysmEnemyCharacter>(Enemy);
+		const float HealthPercent = HealthShareOf(Enemy);
+		if (!Boss || !Boss->IsBoss() || HealthPercent < 0.0f)
+		{
+			continue;
+		}
+		// ONLY WHAT IT LOST WHILE INSIDE: a Boss that has just come in is measured now and pays from here on.
+		Times += Boss->NoteHealthForFeedingDark(HealthPercent, BossesInside.Contains(Enemy), Params.BossHealthStepPercent);
+		Now.Add(Enemy);
+	}
+	BossesInside = MoveTemp(Now);
+	return Times;
 }
 
 bool UCataclysmAuraSkill::IsHelping(const AActor* Ally) const
@@ -18100,7 +18193,7 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 {
 	AActor* Self = Avatar();
 	AActor* Victim = Notice.Victim;
-	if (!Self || !IsValid(Victim) || Victim == Self || Params.BurnPassesOnDeath <= 0.0f)
+	if (!Self || !IsValid(Victim) || Victim == Self)
 	{
 		return;
 	}
@@ -18114,7 +18207,27 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 	}
 
 	// THAT DIED INSIDE THE RING: where the death notice says it fell, against the ring as it stands now.
-	if (FVector::DistSquared(Notice.Location, RingCentre()) > FMath::Square(ScaledRadiusCm()))
+	const auto FellWithin = [&Notice, this](const FVector& Centre)
+	{
+		return FVector::DistSquared(Notice.Location, Centre) <= FMath::Square(ScaledRadiusCm());
+	};
+	const bool bInMyRing = FellWithin(RingCentre());
+
+	// AND FEEDS THE CASTER, ONCE HOWEVER MANY RINGS IT FELL IN, a follower's among them (Hive Mind; the coordinating
+	// session's ruling of 2026-12-21). A BOSS ALSO PAYS FOR WHAT IT LOST SINCE THE LAST PULSE, which the killing blow is
+	// part of.
+	if (Params.DeathHealthPercent > 0.0f
+		&& (bInMyRing || FollowersWithARing().ContainsByPredicate([&FellWithin](const AActor* Follower)
+			{ return FellWithin(Follower->GetActorLocation()); })))
+	{
+		ACataclysmEnemyCharacter* Boss = Cast<ACataclysmEnemyCharacter>(Victim);
+		const int32 LastSteps = Boss && BossesInside.Remove(Victim) > 0
+			? Boss->NoteHealthForFeedingDark(0.0f, /*bLostInside=*/true, Params.BossHealthStepPercent)
+			: 0;
+		Feed(1 + LastSteps);
+	}
+
+	if (!bInMyRing || Params.BurnPassesOnDeath <= 0.0f)
 	{
 		return;
 	}
@@ -18361,6 +18474,7 @@ void UCataclysmAuraSkill::EndAbility(
 	StopHelpingEveryone();
 	StopSharingImmunities();
 	ReleaseEveryShare();
+	BossesInside.Reset();
 	SetOnEnemies.RemoveAll([this](const TWeakObjectPtr<UCataclysmAuraSkill>& Aura)
 	{
 		return !Aura.IsValid() || Aura.Get() == this;

@@ -204,6 +204,19 @@ public:
 	static const TCHAR* WeaponIndependent;
 
 	/**
+	 * The weapon type used by rows only a Corrupted Stalker uses, one per damage type and slot at most. No weapon has
+	 * this type, so no player's list, screen or random draw holds such a row: `SkillsFor` and `PoolFor` are asked for
+	 * the weapons that are held, and `SkillsOfDamageType` leaves these rows out. A Stalker's kit takes one in place of
+	 * the weapon's skill for the same slot (`WithAStalkersOwn`). Ysolde the Starless keeps Undertow this way, which the
+	 * player's Void aura was until 2026-12-22.
+	 */
+	static const TCHAR* StalkersOwn;
+
+	/** `Kit` with each skill the damage type's `StalkersOwn` rows state in place of the one in the same slot. */
+	static TArray<FCataclysmWeaponSkill> WithAStalkersOwn(const UDataTable* Table, const FString& DamageType,
+														   TArray<FCataclysmWeaponSkill> Kit);
+
+	/**
 	 * Every skill available with this weapon and damage type, at most one per
 	 * slot.
 	 *
@@ -220,7 +233,8 @@ public:
 												   const FString& DamageType);
 
 	/**
-	 * Every named skill of a damage type, on every weapon type and the weapon-independent rows, in table order.
+	 * Every named skill of a damage type a player can hold, on every weapon type and the weapon-independent rows, in table
+	 * order. A Corrupted Stalker's own (`StalkersOwn`) are left out.
 	 *
 	 * NOT WHAT A CHARACTER HOLDS: `SkillsFor` answers that, for one weapon. This is the whole list a damage type has,
 	 * which is what `Chaos_Wild_Magic` draws from. A row with no skill name or no readable slot is left out, as

@@ -257,11 +257,13 @@ public:
 	 * restore 30%-60% more HP": a `more` row of 30 to 60.
 	 *
 	 * THE HEALING SKILLS ARE LIVING PYRE AND BLOOD PYRE, the owner's decision of
-	 * 2026-10-09, and they are the two skills tagged under `Stat.Recovery`.
+	 * 2026-10-09, AND FEEDING DARK, the Void's aura, since 2026-12-22 (a ruling of
+	 * the coordinating session, 2026-12-21). All are tagged under `Stat.Recovery`.
 	 *
 	 * READ BY `HealingSkillAmount` AND BY NOTHING ELSE, and that function is
-	 * called at two places: `UCataclysmAuraSkill::NoteBlowTaken`, for the health
-	 * Living Pyre returns from a blow, and `ApplyStep`, for the EXTRA health
+	 * called at two places: `UCataclysmAuraSkill::RestoreAsAHealingSkill`, for the
+	 * health Living Pyre returns from a blow and Feeding Dark from a death or from
+	 * what a Boss lost, and `ApplyStep`, for the EXTRA health
 	 * regeneration a character gets from standing in its own Blood Pyre. The
 	 * character's base regeneration is not multiplied.
 	 *

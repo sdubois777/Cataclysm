@@ -820,9 +820,9 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * Percentage points of INCREASED damage an aura grants everyone on the
 	 * caster's side who is standing inside it.
 	 *
-	 * FIVE ROWS STATE ONE, each 8: Exposing Light, Miasma, Undertow, Unreason and
-	 * Gnawing Want. Conflagration stated it from issue #1182 until 2026-11-25,
-	 * when the owner replaced its ally half ("Go with A") and Pall of Ending's
+	 * FIVE ROWS STATE ONE, each 8: Exposing Light, Miasma, Unreason, Gnawing Want
+	 * and Undertow, which is a Corrupted Stalker's own since 2026-12-22.
+	 * Conflagration stated it from issue #1182 until 2026-11-25, when the owner replaced its ally half ("Go with A") and Pall of Ending's
 	 * became `AllyMoreDamage`; War's Blood and Iron never stated it.
 	 *
 	 * THE ADDITIVE BUCKET, BECAUSE THE ROW SAYS `increased`. That word is not
@@ -2084,6 +2084,25 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	float HitsAgainAfterSeconds = 0.0f;
+
+	/**
+	 * THE VOID'S FEEDING DARK (2026-12-22), three keys of an aura, stated together. "When an enemy dies within it, you
+	 * recover 2% of your maximum health and the remaining cooldowns of your skills become 0.5 seconds shorter. The same
+	 * happens each time a Boss within it has lost 2% of its maximum health."
+	 *
+	 * `DeathHealthPercent=<percent>` of the caster's maximum health and `DeathCooldownSeconds=<seconds>` off every
+	 * running cooldown are what one death pays. `BossHealthStepPercent=<percent>` is how much of its maximum health a
+	 * Boss loses for each further payment. A row making the caster's auras more effective raises the first two and not
+	 * the third. `UCataclysmAuraSkill::Feed`. The parser refuses nought or less, and one of the three without the others.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float DeathHealthPercent = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float DeathCooldownSeconds = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float BossHealthStepPercent = 0.0f;
 
 	/**
 	 * `SwapsWithEnemy=1` on a Movement skill of `Mode=Swap`: the caster changes places with the enemy nearest the aim

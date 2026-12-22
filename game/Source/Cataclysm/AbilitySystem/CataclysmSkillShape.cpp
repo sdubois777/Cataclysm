@@ -1626,6 +1626,33 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			}
 			Params.HitsAgainAfterSeconds = Number;
 		}
+		else if (Key.Equals(TEXT("DeathHealthPercent"), ESearchCase::IgnoreCase))
+		{
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("DeathHealthPercent=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.DeathHealthPercent = Number;
+		}
+		else if (Key.Equals(TEXT("DeathCooldownSeconds"), ESearchCase::IgnoreCase))
+		{
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("DeathCooldownSeconds=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.DeathCooldownSeconds = Number;
+		}
+		else if (Key.Equals(TEXT("BossHealthStepPercent"), ESearchCase::IgnoreCase))
+		{
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("BossHealthStepPercent=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.BossHealthStepPercent = Number;
+		}
 		else if (Key.Equals(TEXT("SwapsWithEnemy"), ESearchCase::IgnoreCase))
 		{
 			// A switch written 1: the swap is with an enemy. What it needs beside it is asked after the loop.
@@ -1978,6 +2005,15 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	{
 		Fail(TEXT("Mode=Inside needs a Range, a Radius, a Duration and a MinDamagePercent above nought, and a "
 				  "MaxDamagePercent no lower than that"));
+	}
+
+	// THE VOID AURA'S (2026-12-22), refused by the same function of the generator.
+	const int32 FeedingKeys = (Params.DeathHealthPercent > 0.0f ? 1 : 0) + (Params.DeathCooldownSeconds > 0.0f ? 1 : 0)
+		+ (Params.BossHealthStepPercent > 0.0f ? 1 : 0);
+	if (FeedingKeys != 0 && FeedingKeys != 3)
+	{
+		Fail(TEXT("DeathHealthPercent, DeathCooldownSeconds and BossHealthStepPercent are stated together: what a death "
+				  "pays and how much a Boss loses for the same"));
 	}
 
 	if (!Params.bValid && OutError)

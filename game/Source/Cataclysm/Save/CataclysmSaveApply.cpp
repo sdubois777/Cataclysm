@@ -327,6 +327,8 @@ ACataclysmEnemyCharacter* FCataclysmSaveApply::CreatureInto(
 	// AND HOW FAR IT SEES AND WHICH OF ITS ROWS THE FLOOR GAVE, each its own default when not saved. Issue #753, Group 3a.
 	Creature->SightRadiusMultiplier = Saved.SightRadiusMultiplier;
 	Creature->FloorRealityRow = Saved.FloorRealityRow;
+	// AND WHAT FEEDING DARK HAS PAID FOR, so a load pays nothing twice. 2026-12-22.
+	Creature->LowestHealthNotedForFeedingDark = Saved.LowestHealthNotedForFeedingDark;
 
 	// AND THE VITALS LAST, AFTER THE CREATURE HAS APPLIED ITS OWN STAT BLOCK.
 	// `ApplyStartingAttributes` runs from BeginPlay and writes the archetype's

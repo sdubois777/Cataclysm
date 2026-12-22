@@ -86,6 +86,7 @@ FCataclysmSavedCreature FCataclysmSaveGather::CreatureFrom(
 	Saved.PlacedDamageMultiplier = Creature.GetPlacedDamageMultiplier();
 	Saved.SightRadiusMultiplier = Creature.SightRadiusMultiplier;
 	Saved.FloorRealityRow = Creature.FloorRealityRow;
+	Saved.LowestHealthNotedForFeedingDark = Creature.LowestHealthNotedForFeedingDark;
 	// WHERE IT STANDS, which is where it is unless it is part-way into a movement a load does not resume (slice 3c).
 	Saved.Location = Creature.LocationToSave();
 
