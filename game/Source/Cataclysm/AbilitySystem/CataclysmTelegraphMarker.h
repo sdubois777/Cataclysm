@@ -275,6 +275,13 @@ public:
 													   float RadiusCm, const FLinearColor& Colour);
 
 	/**
+	 * The same for a wedge of ground: `AngleDegrees` wide and `RadiusCm` long from `Apex` toward `Facing`. Built for the
+	 * Void Nexus's Erase, 2026-12-21. Refused where `ShowCone` refuses, which draws the warning before it.
+	 */
+	static ACataclysmTelegraphMarker* ShowWedgeHazard(AActor* Owner, const FVector& Apex, const FVector& Facing,
+													  float RadiusCm, float AngleDegrees, const FLinearColor& Colour);
+
+	/**
 	 * Draw the ground an attack from `Centre` reaches, and nothing beyond it: ray `i` of the N in `ReachByRayCm` runs
 	 * at i/N of a turn from +X and ends `ReachByRayCm[i]` out, so the floor a wall or a pillar shelters is left
 	 * unmarked. Built for the Psyker's Psychic Nova, 2026-12-05, on the owner's ruling that a telegraph must not
@@ -590,6 +597,9 @@ protected:
 
 	/** Paints a ground hazard with `M_HazardGround`, or returns false, having painted nothing, if it is missing. */
 	bool PaintTheHazard();
+
+	/** The mesh this marker's ground is drawn with: a cone's and a reach area's is their own fan. */
+	class UMeshComponent* FillMesh() const;
 
 	/** The fill sized to a lane `InLengthCm` long and `HalfWidthCm` either side, and the three bands round it, on a
 	 *  marker already rotated along the lane and placed at its middle. Sets `RadiusCm` and `LengthCm`; does not
